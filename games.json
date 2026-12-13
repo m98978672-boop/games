@@ -4,6 +4,26 @@
   "comment": "Каталог доступных игр. URL — относительный путь от корня сайта; обложка — путь к изображению. Остальные прежние игры из тега archive/full-games-2026-12-10 добавляются отдельно.",
   "games": [
     {
+      "id": "isocity",
+      "title": "Изосити",
+      "genre": "sandbox",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "isocity/cover.svg",
+      "url": "isocity/",
+      "description": "Управляй грузовиком в изометрическом городе, доставляй грузы и покупай технику у дилера.",
+      "authors": [
+        "Games"
+      ],
+      "tags": [
+        "3D",
+        "город",
+        "песочница",
+        "транспорт"
+      ],
+      "description_en": "Drive trucks, deliver cargo and buy new vehicles in an isometric 3D city."
+    },
+    {
       "id": "miniforge-worlds",
       "title": "MiniForge Worlds",
       "genre": "sandbox",

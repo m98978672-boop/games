@@ -7,6 +7,18 @@
 
   const GAMES_CATALOG = [
     {
+      id: 'isocity', title: 'ИЗОСИТИ', subtitle: 'Город в миниатюре',
+      version: 'v1.0', badge: 'Новинка · 3D-город', isNew: true,
+      featured: 104, releaseOrder: 20, accent: '#e8b45a',
+      dimension: '3D · Песочница', categories: ['new', '3d', 'sim'],
+      tech: 'RatCore · Three.js', controls: 'Мышь / сенсор / Q и E',
+      description: 'Садись за руль грузовика, доставляй грузы, зарабатывай репутацию и покупай новую технику у дилера.',
+      features: ['Изометрический 3D-город с кварталами, транспортом и зданиями', 'Управление грузовиком и заказы на перевозку', 'Покупка грузовиков, репутация и спецзаказы у дилера', 'Смена дня и ночи, редактор города'],
+      cover: { src: 'isocity/cover.svg', alt: 'Изометрический город с машинами и домами' },
+      play: 'isocity/index.html', info: 'isocity/README.md', infoLabel: 'Об игре',
+      keywords: 'город изометрия машины грузовики здания строительство 3d',
+    },
+    {
       id: 'polycity',
       title: 'ПОЛИС / 32',
       subtitle: 'Город геометрии: 100 кварталов для прогулки',

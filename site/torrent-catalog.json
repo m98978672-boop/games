@@ -3,15 +3,101 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 238,
-    "storefront": 22,
+    "games": 239,
+    "storefront": 23,
     "collection": 216,
-    "files": 2357,
-    "totalBytes": 90653630,
-    "chunks": 544,
+    "files": 2370,
+    "totalBytes": 92912429,
+    "chunks": 553,
     "blockedFiles": 5
   },
   "games": [
+    {
+      "gameId": "isocity",
+      "title": "ИЗОСИТИ",
+      "subtitle": "Город в миниатюре",
+      "accent": "#e8b45a",
+      "version": "v1.0",
+      "play": "isocity/index.html",
+      "cover": "isocity/cover.svg",
+      "dir": "isocity",
+      "infoHash": "c91e646ac72ac7140335632ad21c5c31994a2872627a83c77b325385e8cb57a7",
+      "totalSize": 2251714,
+      "chunkSize": 262144,
+      "chunkCount": 9,
+      "fileCount": 13,
+      "files": [
+        {
+          "path": "cover.svg",
+          "size": 2185,
+          "sha256": "ac74b7fb53b80e0aa78df66809ba14be9083aa6b041dafd10db92ab62f30a450"
+        },
+        {
+          "path": "index.html",
+          "size": 7105,
+          "sha256": "eed15861af80d5a985bd3c70a56240b4444d961fe2229d6162e3a38f7846ba17"
+        },
+        {
+          "path": "src/city.js",
+          "size": 13086,
+          "sha256": "a1469cf11d8f3285f789cb2d9f8ed92aa192afbac3bc3082945a96c15e883953"
+        },
+        {
+          "path": "src/driver.js",
+          "size": 13331,
+          "sha256": "4911cc45c5b8b7befc2c3fe579d4ce32da4e39bcd4aa07101a10da933638f5c2"
+        },
+        {
+          "path": "src/logistics.js",
+          "size": 5702,
+          "sha256": "d4767b01133108baec0af7df898221b2242621fac416e629d24ba676d6097d5e"
+        },
+        {
+          "path": "src/main.js",
+          "size": 17198,
+          "sha256": "9c06a183cb1bcbdcdf41968dfd9b1ecc815f6b237db74ff41167aaa20c7e7a22"
+        },
+        {
+          "path": "src/models.js",
+          "size": 34341,
+          "sha256": "adcb776283a870044ffc148f050c6bc3e7ef83036ffa6b419af8e868ac04f293"
+        },
+        {
+          "path": "src/responsive.js",
+          "size": 521,
+          "sha256": "0c2059fe282368b45c4acf73a8f0606f317ee933adb9f7eb1554c631ee4c28c0"
+        },
+        {
+          "path": "src/traffic.js",
+          "size": 11057,
+          "sha256": "994092368b34f82305d4f0a584c1b81313694fe39fb32f8215218682e0c7ccfb"
+        },
+        {
+          "path": "style.css",
+          "size": 12409,
+          "sha256": "98ab1b425f9a26eb21beac8302fd32775de7fc45a1c3ce910ac47eac57721b0a"
+        },
+        {
+          "path": "vendor/THREE-LICENSE.txt",
+          "size": 1081,
+          "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+        },
+        {
+          "path": "vendor/three.core.js",
+          "size": 1474798,
+          "sha256": "f2292eeef3332bf736b6be376d8dd8748f6f412ed484cbd58f529b2b7a6cc368"
+        },
+        {
+          "path": "vendor/three.module.js",
+          "size": 658900,
+          "sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
     {
       "gameId": "polycity",
       "title": "ПОЛИС / 32",
@@ -7652,8 +7738,8 @@
       "play": "roxtown/",
       "cover": "roxtown/docs/screenshot.png",
       "dir": "roxtown",
-      "infoHash": "bba52a1a502b4bfb2f1cdc0681df73948fd29f2a52d3e63f27edee2aba64260a",
-      "totalSize": 3428064,
+      "infoHash": "874c6de004db7be31ba5bd85fdcd56dff3cc3fd8b7c49a09d9100edcf257b8b5",
+      "totalSize": 3435149,
       "chunkSize": 262144,
       "chunkCount": 14,
       "fileCount": 37,
@@ -7690,8 +7776,8 @@
         },
         {
           "path": "index.html",
-          "size": 119566,
-          "sha256": "fe148418b9092539887548edb81f09202d34c3dfefaf6ad50520bf3bdb940ed6"
+          "size": 119620,
+          "sha256": "40f7a08dc4045b4e14f173c0432f5dd89b853b6658ff92f3b2e5cf7e4e9ed185"
         },
         {
           "path": "package.json",
@@ -7705,8 +7791,8 @@
         },
         {
           "path": "public/client.js",
-          "size": 542376,
-          "sha256": "4ca5dfacb92978160c6609a3a255e089f9632261d4c052cd67075cfce8664eec"
+          "size": 544092,
+          "sha256": "307596ab65777b1aca2a842223786927e8fabd84c3769946e3c49b0dd415f862"
         },
         {
           "path": "public/i18n.js",
@@ -7715,13 +7801,13 @@
         },
         {
           "path": "public/index.html",
-          "size": 119460,
-          "sha256": "b36801091f4a27dec7133d92aa5b738dbc824b50a285b85e6a703303df0a8ec2"
+          "size": 119514,
+          "sha256": "5112e2c729dfd88e1afe0fdf7d215d526e9077e90cce6f341ceb7c0c2545b966"
         },
         {
           "path": "public/realtime-room.js",
-          "size": 7696,
-          "sha256": "3f15f234b1100a034e2a558fae23cea589683444db4577abf6e9e874c1f235db"
+          "size": 12058,
+          "sha256": "c0aa817c5b149a35acc6dffead4b9e0b4af64134329e6a01bef5dc1c912f2937"
         },
         {
           "path": "public/realtime-sdk-entry.js",
@@ -7735,8 +7821,8 @@
         },
         {
           "path": "public/room.js",
-          "size": 31909,
-          "sha256": "84896db041c8a1871f1e4acd22c80ec1575cee461afdc03a38ce8a3b8e2557c4"
+          "size": 32808,
+          "sha256": "91026712252840557145dfc8325ce453591e185093f473b82dcc162ed4c58c4c"
         },
         {
           "path": "public/ru-01-race-start.mp3",
@@ -7816,7 +7902,7 @@
         {
           "path": "shared/shared.js",
           "size": 114171,
-          "sha256": "0364d183582871b5387ab2e735cbda34422dcc1d256cdf0de17a95045beed6ee"
+          "sha256": "9653b190132e2ddf2e59099074add8bff156987bc2f08b3c339d0b5bee0d62b5"
         },
         {
           "path": "shared/story.js",

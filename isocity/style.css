@@ -1,0 +1,314 @@
+@import url("../shared/tokens.css");
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+}
+
+body { display: flex; flex-direction: column; }
+
+/* ---------- верхняя панель ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  z-index: 10;
+}
+.brand {
+  color: var(--ink-dim);
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+.brand:hover { color: var(--accent); }
+.app-title { display: flex; flex-direction: column; line-height: 1.1; }
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: var(--accent);
+  font-weight: 700;
+}
+.app-title h1 { margin: 0; font-size: 20px; letter-spacing: 0.06em; }
+.hud-nav { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.hud-btn {
+  width: 36px; height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: 17px;
+  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.hud-btn:hover { border-color: var(--accent); color: var(--accent-2); }
+.hud-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.clock {
+  min-width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent-2);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 8px;
+  font-size: 14px;
+}
+
+/* ---------- сцена ---------- */
+.stage { position: relative; flex: 1; min-height: 0; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+.hint {
+  position: absolute;
+  left: 12px; top: 10px;
+  max-width: min(420px, 70vw);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  pointer-events: none;
+}
+.stats {
+  position: absolute;
+  right: 12px; top: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 7px 11px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.toast {
+  position: absolute;
+  left: 50%; bottom: 14px;
+  transform: translate(-50%, 16px);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  color: var(--accent-2);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 13.5px;
+  opacity: 0;
+  transition: opacity 0.25s, transform 0.25s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- карточка объекта ---------- */
+.info-card {
+  position: absolute;
+  right: 12px; bottom: 12px;
+  width: 230px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  padding: 14px 16px;
+  transform: translateY(14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.info-card.show { opacity: 1; transform: none; pointer-events: auto; }
+.info-card h2 { margin: 2px 0 10px; font-size: 17px; }
+.info-close {
+  position: absolute; right: 8px; top: 6px;
+  background: none; border: none;
+  color: var(--ink-dim); font-size: 20px; cursor: pointer;
+}
+.info-close:hover { color: var(--ink); }
+.info-body { display: flex; flex-direction: column; gap: 6px; }
+.info-body div { display: flex; justify-content: space-between; font-size: 13px; }
+.info-body span { color: var(--ink-dim); }
+.info-body b { color: var(--accent-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- нижняя панель ---------- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  z-index: 10;
+}
+.tool-group { display: flex; align-items: center; gap: 7px; }
+.tool-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--ink-faint);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.tool-btn {
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tool-btn:hover { border-color: var(--accent); color: var(--accent-2); }
+.tool-btn.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.tool-btn.danger:hover { border-color: var(--red); color: var(--red); }
+.tool-btn.danger.active { background: var(--red); color: #fff; border-color: var(--red); }
+.mode-btn { margin-left: auto; }
+.tool-group select {
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 9px;
+  font-size: 13px;
+}
+.tool-group label {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12.5px; color: var(--ink-dim);
+}
+.tool-group input[type="range"] { width: 110px; accent-color: var(--accent); }
+.tool-group .check { cursor: pointer; }
+.tool-group input[type="checkbox"] { accent-color: var(--accent); }
+
+/* ---------- диалог помощи ---------- */
+dialog {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 22px 26px;
+  max-width: min(460px, 92vw);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.55); }
+dialog h2 { margin: 4px 0 14px; }
+.dialog-close { position: absolute; right: 10px; top: 8px; }
+.dialog-close button {
+  background: none; border: none; color: var(--ink-dim);
+  font-size: 22px; cursor: pointer;
+}
+.help-row { display: flex; gap: 12px; padding: 5px 0; font-size: 13.5px; }
+.help-row b { min-width: 150px; color: var(--accent-2); font-weight: 600; }
+.help-row span { color: var(--ink-dim); }
+dialog p { color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+.primary-button {
+  background: var(--accent); color: var(--accent-ink);
+  border: none; border-radius: 10px;
+  padding: 10px 18px; font-size: 14px; font-weight: 700;
+  cursor: pointer; margin-top: 8px;
+}
+
+/* плашка движка RatCore */
+.engine-hud-slot { position: fixed; left: 10px; bottom: 64px; z-index: 20; }
+
+@media (max-width: 760px) {
+  .topbar { gap: 6px; padding: 6px; }
+  .brand span, .app-title .eyebrow { display: none; }
+  .hud-nav { gap: 3px; }
+  .hud-btn { width: 30px; height: 32px; }
+  .toolbar { max-height: 32vh; overflow-y: auto; gap: 8px; padding: 7px; }
+  .app-title h1 { font-size: 14px; }
+  .hint { display: none; }
+  .tool-group input[type="range"] { width: 76px; }
+  .info-card { width: 200px; }
+}
+
+/* Карьера водителя */
+[hidden] { display: none !important; }
+.driver-hud, .driver-panel { position:absolute; z-index:3; background:rgba(16,20,19,.95); border:1px solid rgba(242,236,223,.2); border-radius:14px; color:var(--ink); box-shadow:0 8px 30px #0004; }
+.driver-hud { left:12px; top:12px; width:310px; padding:13px; font-size:13px; }
+.driver-title { font-size:10px; letter-spacing:.13em; color:var(--accent); font-weight:800; margin-bottom:7px; }
+.driver-title span { float:right; color:#83c998; letter-spacing:0; }
+.driver-hud strong { display:block; font-size:14px; }
+.driver-route { display:flex; align-items:center; gap:8px; color:#c4c2b9; margin:9px 0; }
+#routeArrow { display:inline-block; font-size:22px; color:var(--accent); line-height:1; }
+.driver-buttons { display:flex; gap:6px; }
+.driver-buttons button, .driver-action { border:1px solid var(--line-strong); border-radius:8px; background:#262c28; color:var(--ink); padding:7px 9px; cursor:pointer; font-size:12px; }
+.driver-buttons button:hover, .driver-action:hover { border-color:var(--accent); }
+.driver-buttons button.active { background:var(--accent); color:var(--accent-ink); }
+.driver-action:disabled { opacity:.45; cursor:not-allowed; }
+.driver-panel { left:12px; top:150px; width:310px; max-height:calc(100% - 165px); overflow:auto; padding:14px; font-size:12px; }
+.driver-panel h2 { margin:0 25px 10px 0; font-size:16px; }
+.driver-panel p { margin:5px 0; color:var(--ink-dim); line-height:1.4; }
+.driver-panel .driver-emphasis { color:var(--ink); font-weight:700; }
+.driver-close { position:absolute; right:12px; top:9px; background:none; border:0; color:white; font-size:23px; cursor:pointer; }
+.offer { padding:9px 0; border-top:1px solid var(--line); margin-top:8px; }
+.drive-controls { position:absolute; z-index:2; right:12px; bottom:12px; display:flex; align-items:center; gap:5px; }
+.drive-controls div { display:flex; flex-direction:column; gap:5px; }
+.drive-controls button { touch-action:none; width:43px; height:43px; border:1px solid var(--line-strong); border-radius:10px; background:rgba(16,20,19,.85); color:white; font-size:18px; user-select:none; }
+.drive-controls button:active { background:var(--accent); color:var(--accent-ink); }
+.hint { display:none; }
+@media (max-width:760px) {
+  .driver-hud { left:6px; top:6px; width:min(280px, calc(100vw - 12px)); padding:9px; }
+  .driver-panel { left:6px; top:130px; width:min(280px, calc(100vw - 12px)); max-height:calc(100% - 140px); }
+  .stats { display:none; }
+}
+
+/* Адаптивная сцена: безопасные поля, компактные панели и прокручиваемые инструменты. */
+html, body { width: 100%; height: 100%; }
+body { height: 100vh; height: 100dvh; min-width: 0; }
+.topbar { flex: none; min-width: 0; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); padding-top: max(8px, env(safe-area-inset-top)); }
+.stage { min-width: 0; overflow: hidden; }
+.toolbar { flex: none; min-width: 0; padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); padding-bottom: max(9px, env(safe-area-inset-bottom)); }
+.tool-group { flex: none; }
+.toast { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+dialog { max-height: calc(100dvh - 24px); overflow: auto; }
+.drive-controls { right: max(12px, env(safe-area-inset-right)); }
+.driver-panel { overscroll-behavior: contain; }
+
+@media (max-width: 900px) {
+  .topbar { gap: 6px; padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+  .app-title .eyebrow, .brand span { display: none; }
+  .app-title h1 { font-size: 15px; }
+  .hud-nav { min-width: 0; overflow-x: auto; scrollbar-width: thin; flex: 1; justify-content: flex-end; }
+  .hud-btn { flex: 0 0 40px; width: 40px; height: 40px; }
+  .clock { flex: 0 0 auto; }
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; gap: 10px; max-height: none; padding: 7px max(8px, env(safe-area-inset-right)) max(7px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); scrollbar-width: thin; }
+  .mode-btn { margin-left: 0; }
+  .tool-btn, .tool-group select { min-height: 40px; }
+  .tool-group input[type="range"] { width: 90px; }
+  .engine-hud-slot { display: none; }
+}
+@media (max-width: 520px) {
+  .app-title { display: none; }
+  .hud-nav { justify-content: flex-start; }
+  .driver-hud { width: min(280px, calc(100% - 12px)); }
+  /* На маленьком экране открытая панель заменяет карточку HUD, а не накладывается на неё. */
+  .driver-panel { top: 6px; bottom: 6px; left: 6px; max-height: none; width: min(320px, calc(100% - 12px)); }
+  .info-card { left: 6px; right: auto; bottom: 6px; width: min(190px, calc(100% - 145px)); }
+  .help-row { flex-direction: column; gap: 2px; }
+  .help-row b { min-width: 0; }
+}
+@media (max-height: 500px) {
+  .driver-title { display: none; }
+  .driver-hud { padding: 7px; }
+  .driver-route { margin: 4px 0; }
+  .driver-panel { top: 6px; bottom: 6px; left: 6px; max-height: none; width: min(320px, calc(100% - 12px)); }
+  .drive-controls { bottom: 6px; }
+  .drive-controls button { width: 40px; height: 40px; }
+}
+
+.toolbar-scroll-hint { display: none; }
+@media (max-width: 900px) {
+  .toolbar-scroll-hint { display: block; flex: none; color: var(--ink-dim); font-size: 11px; white-space: nowrap; }
+}
+@media (max-width: 360px) {
+  .hud-btn { flex-basis: 36px; width: 36px; }
+}

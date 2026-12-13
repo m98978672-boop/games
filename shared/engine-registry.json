@@ -18,6 +18,14 @@
   ],
   "sections": [
     {
+      "id": "isocity",
+      "path": "isocity/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "footer",
+      "note": "Изосити — изометрический город, модели транспорта и зданий"
+    },
+    {
       "id": "polycity",
       "path": "polycity/index.html",
       "kind": "game",

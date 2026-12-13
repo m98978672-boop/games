@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0c">
+  <meta name="description" content="ИЗОСИТИ — изометрический 3D-город: управляй грузовиком, доставляй грузы, зарабатывай репутацию и покупай новую технику у дилера.">
+  <title>ИЗОСИТИ — изометрический город: машины, грузовики, здания</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="../shared/engine.js"></script>
+</head>
+<body>
+  <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
+
+  <header class="topbar">
+    <a class="brand" href="../index.html" aria-label="На главную страницу игр">← <span>GAMES</span></a>
+    <div class="app-title">
+      <span class="eyebrow">ИЗОМЕТРИЧЕСКИЙ МИР</span>
+      <h1>ИЗОСИТИ</h1>
+    </div>
+    <nav class="hud-nav" aria-label="Камера и время">
+      <button class="hud-btn" id="rotL" title="Повернуть камеру влево (Q)">⟲</button>
+      <button class="hud-btn" id="rotR" title="Повернуть камеру вправо (E)">⟳</button>
+      <button class="hud-btn" id="topView" title="Вид сверху / изометрия">⤒</button>
+      <button class="hud-btn" id="dayNight" title="День / ночь">☀</button>
+      <span class="clock" id="clock">10:30</span>
+      <button class="hud-btn" id="pause" title="Пауза трафика">⏸</button>
+      <button class="hud-btn" id="help" title="Помощь">?</button>
+    </nav>
+  </header>
+
+  <main class="stage" id="viewport">
+    <canvas id="scene" aria-label="Изометрический город ИЗОСИТИ"></canvas>
+
+    <section class="driver-hud" aria-label="Карьера водителя">
+      <div class="driver-title">КАРЬЕРА ВОДИТЕЛЯ <span>● В РЕЙСЕ</span></div>
+      <strong id="driverSummary"></strong>
+      <div class="driver-route"><span id="routeArrow" aria-hidden="true">↑</span><span id="driverGoal"></span></div>
+      <div class="driver-buttons">
+        <button id="ordersButton">Заказы</button><button id="dealerButton">Дилер</button><button id="followButton" class="active" title="Камера следует за грузовиком">Камера</button>
+      </div>
+    </section>
+    <aside class="driver-panel" id="driverPanel" hidden aria-label="Карьера водителя">
+      <button id="driverClose" class="driver-close" aria-label="Закрыть">×</button>
+      <h2>Карьера водителя</h2>
+      <div id="ordersContent"></div><div id="dealerContent" hidden></div>
+    </aside>
+    <div class="drive-controls" aria-label="Управление грузовиком">
+      <button data-drive="KeyA" aria-label="Поворот влево">◀</button>
+      <div><button data-drive="KeyW" aria-label="Газ">▲</button><button data-drive="KeyS" aria-label="Назад и тормоз">▼</button></div>
+      <button data-drive="KeyD" aria-label="Поворот вправо">▶</button>
+    </div>
+    <div class="hint" id="hint"></div>
+    <div class="stats" id="stats"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <aside class="info-card" id="infoCard">
+      <button class="info-close" id="infoClose" aria-label="Закрыть">×</button>
+      <span class="eyebrow">ОБЪЕКТ</span>
+      <h2 id="infoTitle">—</h2>
+      <div class="info-body" id="infoBody"></div>
+    </aside>
+  </main>
+
+  <footer class="toolbar" aria-label="Инструменты города, прокрутите горизонтально" tabindex="0">
+    <span class="toolbar-scroll-hint" aria-hidden="true">Инструменты ↔</span>
+    <div class="tool-group">
+      <span class="tool-label">Транспорт</span>
+      <button class="tool-btn" data-mode="car">＋ Машина</button>
+      <button class="tool-btn" data-mode="truck">＋ Грузовик</button>
+    </div>
+    <div class="tool-group">
+      <span class="tool-label">Стройка</span>
+      <select id="buildKind" aria-label="Тип здания"></select>
+      <button class="tool-btn" data-mode="build">Построить</button>
+      <button class="tool-btn danger" data-mode="demolish">Снести</button>
+    </div>
+    <div class="tool-group sliders">
+      <label>Трафик <input type="range" id="density" min="0" max="64" value="26"></label>
+      <label>Время <input type="range" id="timeSlider" min="0" max="24" step="0.1" value="10.5"></label>
+      <label class="check"><input type="checkbox" id="autoTime"> Сутки сами</label>
+    </div>
+    <button class="tool-btn mode-btn active" data-mode="select">Осмотр</button>
+  </footer>
+
+  <dialog id="helpDialog">
+    <form method="dialog" class="dialog-close"><button aria-label="Закрыть">×</button></form>
+    <span class="eyebrow">ИЗОСИТИ</span>
+    <h2>Как играть</h2>
+    <div class="help-row"><b>WASD / стрелки</b><span>Управление своим грузовиком; пробел — тормоз. На телефоне используйте кнопки на экране.</span></div>
+    <div class="help-row"><b>Заказы и дилер</b><span>Возьмите заказ, остановитесь у жёлтых маркеров погрузки и доставки. Голубой маркер — дилер. Репутация открывает спецзаказ тягача.</span></div>
+    <div class="help-row"><b>Перетаскивание</b><span>Панорама по городу</span></div>
+    <div class="help-row"><b>Колесо / щипок</b><span>Масштаб камеры</span></div>
+    <div class="help-row"><b>Q / E или ⟲ ⟳</b><span>Поворот камеры на 45°</span></div>
+    <div class="help-row"><b>Клик по объекту</b><span>Информация о машине или здании</span></div>
+    <div class="help-row"><b>«＋ Машина» / «＋ Грузовик»</b><span>Клик по дороге — новый транспорт</span></div>
+    <div class="help-row"><b>«Построить»</b><span>Клик по кварталу — здание выбранного типа</span></div>
+    <div class="help-row"><b>«Снести»</b><span>Убрать машину или очистить квартал</span></div>
+    <p>Город, машины, грузовики и здания собраны кодом из примитивов. Ночью загораются окна и фары, полиция мигает.</p>
+    <button class="primary-button" id="helpClose">Понятно</button>
+  </dialog>
+
+  <script src="../shared/engine-bootstrap.js" defer></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
