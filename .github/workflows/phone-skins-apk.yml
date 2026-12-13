@@ -59,12 +59,6 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # Заводские ассеты APK обязаны совпадать с веб-кодом байт-в-байт:
-      # пересобираем их из веба прямо перед компиляцией (откат к заводской
-      # восстанавливает именно этот код, текстуры и файлы).
-      - name: Синхронизация заводских ассетов из веба
-        run: node phone-skins/android/tools/sync-factory-assets.mjs
-
       - name: Сборка APK (постоянная release-подпись проекта)
         working-directory: phone-skins/android
         run: |

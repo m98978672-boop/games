@@ -146,81 +146,96 @@ for (const ws of ['glass', 'flat', 'retro', 'paper', 'neon']) {
 const alerts = (js.match(/\balert\s*\(/g) || []).length;
 ok(alerts === 0, 'нет блокирующих alert (найдено ' + alerts + ')');
 
-// --- Android: APK-проект, заводской эталон, автообновление, откат файлами
+// --- Android: настоящий лаунчер, моды, автообновление, откат к заводской
 const androidFiles = [
   'android/settings.gradle', 'android/build.gradle', 'android/app/build.gradle',
   'android/app/src/main/AndroidManifest.xml',
-  'android/app/src/main/java/com/games/phoneskins/MainActivity.java',
+  'android/app/src/main/java/com/games/phoneskins/LauncherActivity.java',
+  'android/app/src/main/java/com/games/phoneskins/ModsActivity.java',
+  'android/app/src/main/java/com/games/phoneskins/Theme.java',
+  'android/app/src/main/java/com/games/phoneskins/ThemeStore.java',
+  'android/app/src/main/java/com/games/phoneskins/Presets.java',
+  'android/app/src/main/java/com/games/phoneskins/AppRepository.java',
+  'android/app/src/main/java/com/games/phoneskins/ThemeRenderer.java',
   'android/app/src/main/java/com/games/phoneskins/SkinFiles.java',
-  'android/app/src/main/java/com/games/phoneskins/SkinBridge.java',
   'android/app/src/main/java/com/games/phoneskins/UpdateChecker.java',
-  'android/app/src/main/assets/factory/index.html',
-  'android/app/src/main/assets/factory/style.css',
-  'android/app/src/main/assets/factory/app.js',
-  'android/tools/sync-factory-assets.mjs',
-  'packs/catalog.json',
+  'android/app/src/main/res/anim/ps_pop_in.xml',
+  'android/app/src/main/res/anim/ps_slide_in.xml',
+  'android/app/src/main/res/anim/ps_bounce_in.xml',
+  'android/app/src/main/res/xml/file_paths.xml',
+  'packs/android-catalog.json',
   '../.github/workflows/phone-skins-apk.yml'
 ];
 for (const f of androidFiles) ok(existsSync(join(root, f)), 'есть файл: ' + f);
 
 const manifest = readFileSync(join(root, androidFiles[3]), 'utf8');
-ok(manifest.includes('android.permission.INTERNET'), 'манифест: интернет для обнов с GitHub');
+ok(manifest.includes('android.intent.category.HOME'), 'манифест: лаунчер можно сделать домашним (CATEGORY_HOME)');
+ok(manifest.includes('android.intent.category.LAUNCHER'), 'манифест: значок в ящике приложений (CATEGORY_LAUNCHER)');
+ok(manifest.includes('<queries>'), 'манифест: <queries> для списка настоящих приложений');
 ok(manifest.includes('REQUEST_INSTALL_PACKAGES'), 'манифест: разрешение установки обновы');
 ok(manifest.includes('FileProvider'), 'манифест: FileProvider для установщика APK');
-ok(manifest.includes('.MainActivity'), 'манифест: MainActivity как лаунчер');
+ok(manifest.includes('.LauncherActivity') && manifest.includes('.ModsActivity'), 'манифест: активности лаунчера и модов');
 
-// заводской эталон = веб-код байт-в-байт (app.js/style.css), index без движка
-const factoryJs = readFileSync(join(root, 'android/app/src/main/assets/factory/app.js'), 'utf8');
-ok(factoryJs === js, 'factory/app.js совпадает с веб app.js байт-в-байт');
-const factoryCss = readFileSync(join(root, 'android/app/src/main/assets/factory/style.css'), 'utf8');
-ok(factoryCss === css, 'factory/style.css совпадает с веб style.css байт-в-байт');
-const factoryHtml = readFileSync(join(root, 'android/app/src/main/assets/factory/index.html'), 'utf8');
-ok(!factoryHtml.includes('shared/engine'), 'factory/index.html самодостаточен (без тегов движка)');
-ok(factoryHtml.includes('id="btn-factory"') && factoryHtml.includes('id="btn-upload"'), 'factory/index.html содержит все кнопки интерфейса');
-
-// нативный слой: снимки папок, заводской откат, автообновление с GitHub
-const skinFiles = readFileSync(join(root, androidFiles[5]), 'utf8');
+const launcher = readFileSync(join(root, androidFiles[4]), 'utf8');
 for (const [needle, label] of [
-  ['snapshotState', 'нативный снимок состояния в файлы приложения'],
-  ['restoreState', 'восстановление снимка целиком'],
-  ['factoryReset', 'заводская внешность из эталона APK'],
-  ['MAX_SNAPSHOTS', 'хранятся последние 10 снимков состояния']
-]) ok(skinFiles.includes(needle), 'SkinFiles: ' + label);
-const updater = readFileSync(join(root, androidFiles[7]), 'utf8');
+  ['makeHomeCell(', 'настоящая сетка приложений на рабочем экране'],
+  ['openFolder(', 'папки поверх настоящего экрана'],
+  ['openDrawer(', 'ящик всех приложений'],
+  ['startDragAndDrop(', 'перетаскивание значков/в папки/в док'],
+  ['buildPages(', 'страницы рабочего экрана']
+]) ok(launcher.includes(needle), 'LauncherActivity: ' + label);
+ok(!launcher.includes('WebView'), 'LauncherActivity: нативный экран без WebView (не фейковый телефон)');
+ok(!launcher.includes('ensureBootCopy'), 'LauncherActivity: без ручной распаковки файлов при старте');
+
+const presetsJava = readFileSync(join(root, androidFiles[8]), 'utf8');
+ok((presetsJava.match(/make\("/g) || []).length >= 6, 'Presets: не меньше 6 встроенных модов внешности');
+
+const themeJava = readFileSync(join(root, androidFiles[6]), 'utf8');
+ok(themeJava.includes('validate()') && themeJava.includes('permissionsFor('), 'Theme: валидация мода и доступы по диффу');
+
+const storeJava = readFileSync(join(root, androidFiles[7]), 'utf8');
+for (const [needle, label] of [
+  ['snapshotCurrent(', 'снимок темы перед установкой'],
+  ['restoreSnapshot(', 'откат темы из снимка целиком'],
+  ['defaults(', 'заводская раскладка рабочего экрана']
+]) ok(storeJava.includes(needle), 'ThemeStore: ' + label);
+
+const modsJava = readFileSync(join(root, androidFiles[5]), 'utf8');
+for (const [needle, label] of [
+  ['showPreview(', 'превью мода с диффом до установки'],
+  ['installTheme(', 'установка мода со снимком'],
+  ['factoryReset()', 'возврат к заводской внешности']
+]) ok(modsJava.includes(needle), 'ModsActivity: ' + label);
+ok(modsJava.includes('CATEGORY_HOME'), 'ModsActivity: переход на настоящий домашний экран после установки');
+
+const updater = readFileSync(join(root, androidFiles[12]), 'utf8');
 for (const [needle, label] of [
   ['api.github.com/repos/m98978672-boop/games/releases', 'проверка релизов на GitHub'],
   ['phone-skins-v', 'теги релизов phone-skins-v*'],
   ['phone-skins.apk', 'имя APK-файла обновы'],
-  ['packs/catalog.json', 'пак модов с GitHub']
+  ['packs/android-catalog.json', 'пак Android-модов с GitHub']
 ]) ok(updater.includes(needle), 'UpdateChecker: ' + label);
-const bridge = readFileSync(join(root, androidFiles[6]), 'utf8');
-ok(bridge.includes('snapshotDir') && bridge.includes('factoryReset'), 'SkinBridge отдаёт веб-интерфейсу снимок и заводской откат');
-const mainAct = readFileSync(join(root, androidFiles[4]), 'utf8');
-ok(mainAct.includes('WebViewAssetLoader') && mainAct.includes('appassets.androidplatform.net'), 'MainActivity отдаёт ассеты через WebViewAssetLoader (без ручной распаковки)');
-ok(!mainAct.includes('ensureBootCopy'), 'MainActivity не распаковывает файлы вручную (рабочая папка не нужна)');
-ok(readFileSync(join(root, androidFiles[2]), 'utf8').includes('androidx.webkit'), 'в gradle подключён androidx.webkit');
-ok(js.includes('window.AndroidSkin') && js.includes('resetToFactory'), 'web app.js ходит в нативный мост при наличии APK');
-ok(js.includes('fetchModByLink'), 'web умеет качать мод по ссылке');
-ok(html.includes('id="btn-fetch-mod"') && html.includes('id="btn-factory"'), 'в разметке есть «мод по ссылке» и «к заводской»');
 
-const workflow = readFileSync(join(root, androidFiles[13]), 'utf8');
-for (const [needle, label] of [
-  ['assembleRelease', 'CI собирает APK (release-подпись постоянного ключа)'],
-  ['action-gh-release', 'CI публикует релиз GitHub'],
-  ['sync-factory-assets', 'CI синхронизирует заводские ассеты из веба']
-]) ok(workflow.includes(needle), label);
+const gradleApp = readFileSync(join(root, androidFiles[2]), 'utf8');
+ok(!gradleApp.includes('androidx.webkit'), 'gradle: WebView-библиотека не нужна нативному лаунчеру');
+ok(/versionCode\s+3/.test(gradleApp), 'gradle: versionCode поднят до 3 (апдейт починит установленный v1)');
+
+const workflow = readFileSync(join(root, androidFiles[18]), 'utf8');
+ok(workflow.includes('assembleRelease'), 'CI собирает APK (release-подпись постоянного ключа)');
+ok(workflow.includes('action-gh-release'), 'CI публикует релиз GitHub');
 ok(workflow.includes('phone-skins-v'), 'CI стартует по тегу phone-skins-v*');
+ok(!workflow.includes('sync-factory-assets'), 'CI больше не синхронизирует веб-ассеты (лаунчер нативный)');
 
-// packs/catalog.json: валидный пак для автообновления модов
 try {
-  const packs = JSON.parse(readFileSync(join(root, 'packs/catalog.json'), 'utf8'));
-  ok(packs.format === 'phone-skins-packs/1' && Array.isArray(packs.mods) && packs.mods.length >= 6,
-    'packs/catalog.json раздаёт не меньше 6 модов');
-  const packCheck = C.validateMod(packs.mods.find((m) => m.id === 'neon'), C.STOCK_THEME, null);
-  ok(packCheck.ok === true, 'мод из пака проходит validateMod');
+  const packs = JSON.parse(readFileSync(join(root, 'packs/android-catalog.json'), 'utf8'));
+  ok(packs.format === 'phone-skins-android-packs/1' && Array.isArray(packs.mods) && packs.mods.length >= 6,
+    'packs/android-catalog.json раздаёт не меньше 6 Android-модов');
+  ok(packs.mods.every((m) => m.wallpaper && m.wallpaper.type && m.iconShape && m.folderStyle && m.windowAnim),
+    'каждый Android-мод из пака задаёт обои, иконки, папки и анимацию');
 } catch (err) {
-  ok(false, 'packs/catalog.json читается — ' + err.message);
+  ok(false, 'packs/android-catalog.json читается — ' + err.message);
 }
+
 // --- движок RatCore подключён по правилам репозитория
 ok(html.includes('<script src="../shared/engine.js"></script>'), 'подключён shared/engine.js');
 ok(html.includes('shared/engine-bootstrap.js'), 'подключён engine-bootstrap.js');

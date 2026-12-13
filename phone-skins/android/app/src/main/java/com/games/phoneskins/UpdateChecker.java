@@ -34,7 +34,7 @@ import java.nio.charset.StandardCharsets;
  *    обычными, поэтому ссылка стабильна, пока не выйдет другой релиз —
  *    внутри приложения поиск идёт по тегам и от этого не зависит.)
  *
- * 2. Моды: phone-skins/packs/catalog.json с ветки main скачивается
+ * 2. Моды: phone-skins/packs/android-catalog.json с ветки main скачивается
  *    молча и подмешивается веб-интерфейсом в каталог (новые моды
  *    появляются без переустановки приложения).
  *
@@ -46,7 +46,7 @@ final class UpdateChecker {
     private static final String RELEASES_URL =
             "https://api.github.com/repos/m98978672-boop/games/releases?per_page=30";
     private static final String PACKS_URL =
-            "https://raw.githubusercontent.com/m98978672-boop/games/main/phone-skins/packs/catalog.json";
+            "https://raw.githubusercontent.com/m98978672-boop/games/main/phone-skins/packs/android-catalog.json";
     private static final String APK_NAME = "phone-skins.apk";
 
     private UpdateChecker() {
