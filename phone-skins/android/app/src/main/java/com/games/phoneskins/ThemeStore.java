@@ -393,4 +393,39 @@ final class ThemeStore {
         Collections.sort(ids, Collections.reverseOrder());
         return ids;
     }
+
+    // ---------- PIN нашего экрана блокировки ----------
+
+    static boolean hasPin(android.content.Context c) {
+        return c.getSharedPreferences("shell_prefs", android.content.Context.MODE_PRIVATE)
+                .contains("lock_pin_hash");
+    }
+
+    static void setPin(android.content.Context c, String pin) {
+        c.getSharedPreferences("shell_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().putString("lock_pin_hash", sha256(pin)).apply();
+    }
+
+    static void clearPin(android.content.Context c) {
+        c.getSharedPreferences("shell_prefs", android.content.Context.MODE_PRIVATE)
+                .edit().remove("lock_pin_hash").apply();
+    }
+
+    static boolean checkPin(android.content.Context c, String pin) {
+        String stored = c.getSharedPreferences("shell_prefs", android.content.Context.MODE_PRIVATE)
+                .getString("lock_pin_hash", "");
+        return stored != null && !stored.isEmpty() && stored.equals(sha256(pin));
+    }
+
+    private static String sha256(String text) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
 }

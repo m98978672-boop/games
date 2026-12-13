@@ -2,12 +2,19 @@ package com.games.phoneskins;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.StatusBarManager;
+import android.app.role.RoleManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.graphics.drawable.Icon;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
@@ -39,6 +46,8 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 
 /**
  * Экран модов внешности настоящего рабочего экрана:
@@ -54,12 +63,14 @@ public class ModsActivity extends Activity {
     private LinearLayout catalogBox;
     private LinearLayout snapshotsBox;
     private TextView currentLine;
+    private TextView shellStatusView;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         store = new ThemeStore(this);
         buildUi();
+        UpdateChecker.checkOnStart(this);
     }
 
     @Override
@@ -69,6 +80,7 @@ public class ModsActivity extends Activity {
             rebuildCatalog();
             rebuildSnapshots();
             updateCurrentLine();
+            updateShellStatus();
         }
     }
 
@@ -106,6 +118,81 @@ public class ModsActivity extends Activity {
         col.addView(hint);
         col.addView(button("🏠 Сделать домашним лаунчером", new View.OnClickListener() {
             @Override public void onClick(View v) { openSystemLauncherSettings(); }
+        }));
+
+
+        // ===== Оболочка телефона целиком (не только рабочий экран) =====
+        col.addView(sectionTitle("Оболочка телефона целиком"));
+        TextView shellHint = new TextView(this);
+        shellHint.setText("Мод меняет не только рабочий экран: системные обои (дом + экран блокировки), "
+                + "наш экран блокировки, шторку с настоящими уведомлениями, недавние приложения, "
+                + "клавиатуру во всех приложениях и голосового ассистента. Части оболочки включаются "
+                + "вашими разрешениями в системных настройках — кнопки ниже их открывают, а активный "
+                + "мод решает, что из этого включено (превью мода показывает всё до установки).");
+        shellHint.setTextColor(0xFF9FB0C7);
+        shellHint.setTextSize(12);
+        col.addView(shellHint);
+
+        shellStatusView = new TextView(this);
+        shellStatusView.setTextColor(0xFFCFE0F2);
+        shellStatusView.setTextSize(13);
+        shellStatusView.setPadding(0, ThemeRenderer.dp(this, 8), 0, ThemeRenderer.dp(this, 8));
+        col.addView(shellStatusView);
+
+        col.addView(button("🖼 Системные обои активного мода сейчас (дом + блокировка)", new View.OnClickListener() {
+            @Override public void onClick(View v) { applyWallpaperNow(); }
+        }));
+        col.addView(button("🌌 Выбрать живые обои нашей оболочки", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!Shells.openLiveWallpaper(ModsActivity.this)) {
+                    toast("Системный выбор обоев недоступен на этом устройстве.", true);
+                }
+            }
+        }));
+        col.addView(button("🔒 Экран блокировки оболочки: вкл/выкл в текущем моде", new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleLock(); }
+        }));
+        col.addView(button("👀 Предпросмотр экрана блокировки", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(ModsActivity.this, LockActivity.class)); }
+                catch (Exception e) { toast("Не удалось открыть экран блокировки.", true); }
+            }
+        }));
+        col.addView(button("🔢 PIN нашего экрана блокировки: задать/сбросить", new View.OnClickListener() {
+            @Override public void onClick(View v) { pinDialog(); }
+        }));
+        col.addView(button("⌨ Клавиатура оболочки: выбрать в настройках ввода", new View.OnClickListener() {
+            @Override public void onClick(View v) { openSettingsAction(Settings.ACTION_INPUT_METHOD_SETTINGS); }
+        }));
+        col.addView(button("🔔 Шторка: доступ к настоящим уведомлениям телефона", new View.OnClickListener() {
+            @Override public void onClick(View v) { openSettingsAction(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS); }
+        }));
+        col.addView(button("🔔 Открыть нашу шторку (предпросмотр)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(ModsActivity.this, NotificationsActivity.class)); }
+                catch (Exception e) { toast("Не удалось открыть шторку.", true); }
+            }
+        }));
+        col.addView(button("🕘 Недавние оболочки: доступ к истории использований", new View.OnClickListener() {
+            @Override public void onClick(View v) { openSettingsAction(Settings.ACTION_USAGE_ACCESS_SETTINGS); }
+        }));
+        col.addView(button("🕘 Открыть наши недавние (предпросмотр)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { startActivity(new Intent(ModsActivity.this, RecentsActivity.class)); }
+                catch (Exception e) { toast("Не удалось открыть недавние.", true); }
+            }
+        }));
+        col.addView(button("🎙 Наш ассистент: занять кнопку ассистента телефона", new View.OnClickListener() {
+            @Override public void onClick(View v) { requestAssistantRole(); }
+        }));
+        col.addView(button("⚙ Ядро оболочки (спец. возможности: недавние и блокировка)", new View.OnClickListener() {
+            @Override public void onClick(View v) { openSettingsAction(Settings.ACTION_ACCESSIBILITY_SETTINGS); }
+        }));
+        col.addView(button("🧩 Добавить плитку «Шторка» в шторку телефона", new View.OnClickListener() {
+            @Override public void onClick(View v) { addQsTile(); }
+        }));
+        col.addView(button("⛏ ADB-команда глубокой смены оболочки (один раз с компьютера)", new View.OnClickListener() {
+            @Override public void onClick(View v) { showAdbCommand(); }
         }));
 
         // Действия с откатом.
@@ -402,7 +489,9 @@ public class ModsActivity extends Activity {
                 @Override public void onClick(View v) {
                     Theme t = store.restoreSnapshot(s.id);
                     if (t != null) {
-                        toast("Внешность «" + t.name + "» возвращена.");
+                        Shells.applySystemWallpaper(ModsActivity.this, t);
+                        Shells.startShellService(ModsActivity.this);
+                        toast("Внешность «" + t.name + "» возвращена целиком, включая оболочку.");
                         goHome();
                     } else {
                         toast("Не удалось восстановить снимок.", true);
@@ -570,6 +659,8 @@ public class ModsActivity extends Activity {
                     store.saveCustom(toSave);
                 }
                 store.saveCurrent(toSave);
+                Shells.applySystemWallpaper(ModsActivity.this, toSave);
+                Shells.startShellService(ModsActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         toast("Внешность «" + toSave.name + "» установлена на ваш рабочий экран. Откат — кнопкой в модах.");
@@ -613,7 +704,9 @@ public class ModsActivity extends Activity {
         }
         Theme t = store.restoreSnapshot(snaps.get(0).id);
         if (t != null) {
-            toast("Откат выполнен: вернули внешность «" + t.name + "».");
+            Shells.applySystemWallpaper(this, t);
+            Shells.startShellService(this);
+            toast("Откат выполнен: вернули внешность «" + t.name + "». Оболочка и системные обои тоже откачены.");
             goHome();
         } else {
             toast("Не удалось выполнить откат.", true);
@@ -626,6 +719,8 @@ public class ModsActivity extends Activity {
         store.saveCurrent(factory);
         List<AppRepository.AppItem> allApps = AppRepository.loadLaunchable(this);
         store.saveLayout(ThemeStore.LayoutState.defaults(allApps));
+        Shells.applySystemWallpaper(this, factory);
+        Shells.startShellService(this);
         toast("Заводская внешность возвращена (код и текстуры — из APK). Снимок прошлого мода сохранён.");
         goHome();
     }
@@ -852,6 +947,183 @@ public class ModsActivity extends Activity {
         } catch (Exception ignored) {
         }
         return name != null ? name : "mod.json";
+    }
+
+
+    // ---------- оболочка телефона целиком ----------
+
+    private void updateShellStatus() {
+        if (shellStatusView == null) return;
+        try {
+            shellStatusView.setText(Shells.status(this, store.loadCurrent()));
+        } catch (Exception e) {
+            shellStatusView.setText("Состояние оболочки: ошибка чтения доступов.");
+        }
+    }
+
+    private void applyShellAfterTheme(Theme t) {
+        Shells.applySystemWallpaper(this, t);
+        Shells.startShellService(this);
+        updateShellStatus();
+    }
+
+    private void applyWallpaperNow() {
+        final Theme cur = store.loadCurrent();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final boolean ok = Shells.applySystemWallpaper(ModsActivity.this, cur);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        toast(ok ? "Системные обои мода «" + cur.name + "» стоят на домашнем экране и экране блокировки телефона."
+                                : "Не удалось поставить системные обои: система отказала.", !ok);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void toggleLock() {
+        Theme cur = store.loadCurrent().copy();
+        cur.shellLock = !cur.shellLock;
+        store.saveCurrent(cur);
+        if (cur.shellLock) Shells.startShellService(this);
+        updateShellStatus();
+        toast(cur.shellLock
+                ? "Наш экран блокировки включён в текущем моде. Для кнопки недавних и надёжной блокировки включите ядро оболочки в спец. возможностях (кнопка ниже)."
+                : "Наш экран блокировки выключен в текущем моде: останется системный экран блокировки телефона.");
+    }
+
+    private void pinDialog() {
+        final EditText input = new EditText(this);
+        input.setHint("4 цифры");
+        input.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setSingleLine(true);
+        new AlertDialog.Builder(this)
+                .setTitle(ThemeStore.hasPin(this) ? "Новый PIN экрана блокировки" : "PIN экрана блокировки оболочки")
+                .setMessage("4 цифры. Без PIN работает кнопка разблокировки и свайп вверх.\nPIN хранится только на телефоне (хэш).")
+                .setView(input)
+                .setPositiveButton("Сохранить PIN", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String pin = input.getText().toString().trim();
+                        if (pin.length() != 4 || !pin.matches("\\d{4}")) {
+                            toast("PIN должен быть ровно 4 цифры.", true);
+                            return;
+                        }
+                        ThemeStore.setPin(ModsActivity.this, pin);
+                        toast("PIN экрана блокировки задан.");
+                    }
+                })
+                .setNeutralButton("Сбросить PIN", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        ThemeStore.clearPin(ModsActivity.this);
+                        toast("PIN экрана блокировки сброшен.");
+                    }
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void requestAssistantRole() {
+        if (Build.VERSION.SDK_INT < 29) {
+            toast("На этой версии Android роль ассистента выдают только настройки голосового ввода.", true);
+            openSettingsAction(Settings.ACTION_VOICE_INPUT_SETTINGS);
+            return;
+        }
+        try {
+            RoleManager rm = getSystemService(RoleManager.class);
+            if (rm == null || !rm.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                toast("Система не предлагает роль ассистента этому приложению.", true);
+                openSettingsAction(Settings.ACTION_VOICE_INPUT_SETTINGS);
+                return;
+            }
+            if (rm.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                toast("Наш ассистент уже назначен: долгое нажатие Home/кнопки ассистента открывает экран ассистента оболочки.");
+                return;
+            }
+            startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 77);
+        } catch (Exception e) {
+            openSettingsAction(Settings.ACTION_VOICE_INPUT_SETTINGS);
+        }
+    }
+
+    private void addQsTile() {
+        if (Build.VERSION.SDK_INT < 33) {
+            toast("Откройте системную шторку телефона → карандаш редактирования → добавьте плитку «Шторка Phone Skins».");
+            return;
+        }
+        try {
+            StatusBarManager sbm = getSystemService(StatusBarManager.class);
+            if (sbm == null) {
+                toast("Системная шторка недоступна на этом устройстве.", true);
+                return;
+            }
+            ComponentName cn = new ComponentName(this, ShellTileService.class);
+            Icon icon = Icon.createWithResource(this, R.drawable.ps_tile);
+            sbm.requestAddTileService(cn, "Шторка Phone Skins", icon,
+                    new Executor() {
+                        @Override public void execute(Runnable command) { command.run(); }
+                    },
+                    new Consumer<Integer>() {
+                        @Override public void accept(final Integer result) {
+                            runOnUiThread(new Runnable() {
+                                @Override public void run() {
+                                    int code = result != null ? result : -1;
+                                    if (code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED) {
+                                        toast("Плитка «Шторка Phone Skins» добавлена в системную шторку.");
+                                    } else if (code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                                        toast("Плитка «Шторка Phone Skins» уже есть в системной шторке.");
+                                    } else {
+                                        toast("Система не добавила плитку (код " + code + "). Добавьте вручную: шторка → карандаш → «Шторка Phone Skins».");
+                                    }
+                                }
+                            });
+                        }
+                    });
+        } catch (Exception e) {
+            toast("Не удалось попросить систему добавить плитку: " + e.getMessage(), true);
+        }
+    }
+
+    private void showAdbCommand() {
+        final String cmd = Shells.adbCommand(this, store.loadCurrent());
+        TextView body = new TextView(this);
+        body.setText(cmd);
+        body.setTextIsSelectable(true);
+        body.setTextSize(12);
+        body.setPadding(ThemeRenderer.dp(this, 16), ThemeRenderer.dp(this, 10),
+                ThemeRenderer.dp(this, 16), ThemeRenderer.dp(this, 10));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(body);
+        new AlertDialog.Builder(this)
+                .setTitle("Глубокая смена оболочки по ADB")
+                .setView(sv)
+                .setPositiveButton("Скопировать команды", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            if (cm != null) {
+                                cm.setPrimaryClip(ClipData.newPlainText("phone-skins-shell-adb", cmd));
+                                toast("ADB-команды скопированы: вставьте в терминал на компьютере, телефон — по USB с отладкой.");
+                            }
+                        } catch (Exception e) {
+                            toast("Не удалось скопировать: выделите текст длинным нажатием.", true);
+                        }
+                    }
+                })
+                .setNegativeButton("Закрыть", null)
+                .show();
+    }
+
+    private void openSettingsAction(String action) {
+        try {
+            startActivity(new Intent(action));
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+            toast("Системный экран не открылся на этом устройстве.", true);
+        }
     }
 
     private void toast(String msg) {

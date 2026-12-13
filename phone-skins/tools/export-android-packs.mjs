@@ -32,6 +32,15 @@ function androidWallpaper(m) {
   return { type: 'solid', color: '#2f6fd6' };
 }
 
+const SHELL_BY_ID = {
+  factory: { shellLock: true, shellKeyboard: true, shellShade: true, shellRecents: true, shellAssistant: true, wallpaperTarget: 'both', lockStyle: 'clock' },
+  retro: { shellLock: false, shellKeyboard: true, shellShade: true, shellRecents: false, shellAssistant: false, wallpaperTarget: 'home', lockStyle: 'clock' },
+  neon: { shellLock: true, shellKeyboard: true, shellShade: true, shellRecents: true, shellAssistant: true, wallpaperTarget: 'both', lockStyle: 'pin' },
+  paper: { shellLock: true, shellKeyboard: true, shellShade: true, shellRecents: true, shellAssistant: true, wallpaperTarget: 'both', lockStyle: 'clock' },
+  acid: { shellLock: true, shellKeyboard: true, shellShade: true, shellRecents: true, shellAssistant: true, wallpaperTarget: 'both', lockStyle: 'pin' },
+  mono: { shellLock: true, shellKeyboard: true, shellShade: true, shellRecents: true, shellAssistant: true, wallpaperTarget: 'both', lockStyle: 'minimal' }
+};
+
 const mods = (web.mods || []).map((m) => ({
   id: m.id,
   name: m.name,
@@ -50,7 +59,8 @@ const mods = (web.mods || []).map((m) => ({
   label: m.onWall || '#ffffff',
   panel: m.surface || '#ffffff',
   ink: m.ink || '#17202c',
-  radius: typeof m.radius === 'number' ? m.radius : 18
+  radius: typeof m.radius === 'number' ? m.radius : 18,
+  ...(SHELL_BY_ID[m.id] || SHELL_BY_ID.factory)
 }));
 
 const catalog = {

@@ -52,7 +52,11 @@ final class UpdateChecker {
     private UpdateChecker() {
     }
 
+    private static volatile boolean checkedThisProcess = false;
+
     static void checkOnStart(final Activity act) {
+        if (checkedThisProcess) return;
+        checkedThisProcess = true;
         new Thread(new Runnable() {
             @Override
             public void run() {

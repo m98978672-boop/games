@@ -23,6 +23,9 @@ final class Presets {
         t.windowAnim = windowAnim; t.dockStyle = dockStyle; t.gridCols = cols;
         t.widget = widget; t.accent = accent; t.label = label; t.panel = panel;
         t.ink = ink; t.radius = radius;
+        t.shellLock = true; t.shellKeyboard = true; t.shellShade = true;
+        t.shellRecents = true; t.shellAssistant = true;
+        t.wallpaperTarget = "both"; t.lockStyle = "clock";
         return t;
     }
 
@@ -37,31 +40,40 @@ final class Presets {
                 "gradient", "#2f6fd6", "#37d5c4", 135,
                 "squircle", "color", "grid", "pop", "pill", 4, true,
                 "#2f7bff", "#ffffff", "#ffffff", "#17202c", 18));
-        out.add(make("retro", "Ретро 2007",
-                "Кнопочный телефон: зелёное поле, контурные квадратные иконки, папки списком.",
+        Theme retro = make("retro", "Ретро 2007",
+                "Кнопочный телефон: зелёное поле, контурные квадратные иконки, папки списком. Экран блокировки и ассистент — системные, как в 2007-м.",
                 "gradient", "#6db3e8", "#3c7a26", 90,
                 "square", "outline", "list", "flip", "bar", 3, false,
-                "#5da244", "#ffffff", "#d4d0c8", "#1c1c1c", 4));
-        out.add(make("neon", "Неон Токио",
+                "#5da244", "#ffffff", "#d4d0c8", "#1c1c1c", 4);
+        retro.shellLock = false; retro.shellAssistant = false; retro.shellRecents = false;
+        retro.wallpaperTarget = "home";
+        out.add(retro);
+        Theme neon = make("neon", "Неон Токио",
                 "Тёмная тема с розовым неоном: круглые иконки, папки-пузыри, прыгающие окна.",
                 "gradient", "#3b1054", "#07030f", 135,
                 "circle", "color", "bubbles", "bounce", "floating", 4, true,
-                "#ff2ea6", "#ffe9f8", "#150826", "#f2e9ff", 24));
+                "#ff2ea6", "#ffe9f8", "#150826", "#f2e9ff", 24);
+        neon.lockStyle = "pin";
+        out.add(neon);
         out.add(make("paper", "Бумага и чернила",
                 "Тёплая бумага: монохромные иконки, папки стопкой, плавные окна.",
                 "gradient", "#f7f0dd", "#e9dfc6", 170,
                 "square", "mono", "stack", "fade", "bar", 3, true,
                 "#b3541e", "#4a3a20", "#fdf7e7", "#3d2f16", 6));
-        out.add(make("acid", "Кислотный пиксель",
+        Theme acid = make("acid", "Кислотный пиксель",
                 "Лайм и фиолет: иконки-капли, папки на весь экран, окна выезжают снизу.",
                 "gradient", "#b6ff00", "#7a3cff", 135,
                 "blob", "color", "drawer", "slide", "pill", 5, false,
-                "#5b21b6", "#14260a", "#ffffff", "#131313", 10));
-        out.add(make("mono", "Минимал • Монохром",
+                "#5b21b6", "#14260a", "#ffffff", "#131313", 10);
+        acid.lockStyle = "pin";
+        out.add(acid);
+        Theme mono = make("mono", "Минимал • Монохром",
                 "Белый минимализм: круглые монохромные иконки, папки списком, без дока.",
                 "gradient", "#f4f5f7", "#dfe3e8", 90,
                 "circle", "mono", "list", "fade", "hidden", 3, true,
-                "#111418", "#22262c", "#ffffff", "#22262c", 2));
+                "#111418", "#22262c", "#ffffff", "#22262c", 2);
+        mono.lockStyle = "minimal";
+        out.add(mono);
         return out;
     }
 

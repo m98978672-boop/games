@@ -6,6 +6,12 @@
     <!-- Самообновление: приложение скачивает новый APK с GitHub-релиза
          и открывает установщик (подтверждение — за пользователем). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Системные обои мода (домашний экран + экран блокировки) и живые обои оболочки. -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- После перезагрузки оболочки заново ставит системные обои активного мода. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- История запусков для наших недавних приложений (доступ выдаётся в настройках). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
     <!-- Видимость чужих приложений для настоящего рабочего экрана (Android 11+). -->
     <queries>
@@ -20,8 +26,8 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
-        <!-- Настоящий домашний экран: HOME + DEFAULT => система предложит
-             этот лаунчер домашним. LAUNCHER => значок в ящике приложений. -->
+        <!-- 1) Домашний экран: HOME + DEFAULT => система предложит этот лаунчер
+             домашним. LAUNCHER => значок в ящике приложений. -->
         <activity
             android:name=".LauncherActivity"
             android:exported="true"
@@ -34,10 +40,153 @@
             </intent-filter>
         </activity>
 
+        <!-- 2) Экран блокировки оболочки: показывается поверх системного keyguard. -->
+        <activity
+            android:name=".LockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+
+        <!-- 3) Наша шторка с настоящими уведомлениями. -->
+        <activity
+            android:name=".NotificationsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+
+        <!-- 4) Наши недавние приложения оболочки. -->
+        <activity
+            android:name=".RecentsActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+
+        <!-- 5) Наш ассистент оболочки: долгое нажатие Home/пилюли, кнопка ассистента. -->
+        <activity
+            android:name=".AssistantActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Каталог модов и центр управления оболочкой. -->
         <activity
             android:name=".ModsActivity"
-            android:exported="false"
+            android:exported="true"
             android:label="Моды внешности" />
+
+        <!-- Ядро оболочки в спец. возможностях: кнопка недавних, включение экрана. -->
+        <service
+            android:name=".ShellAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/shell_accessibility" />
+        </service>
+
+        <!-- Сервис-фолбэк ядра: экран блокировки без спец. возможностей. -->
+        <service
+            android:name=".ShellService"
+            android:exported="false" />
+
+        <!-- Слушатель настоящих уведомлений для нашей шторки. -->
+        <service
+            android:name=".ShellNotificationListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Клавиатура оболочки: печатает во всех приложениях в оформлении мода. -->
+        <service
+            android:name=".ShellIme"
+            android:exported="true"
+            android:label="Phone Skins — клавиатура"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/shell_ime" />
+        </service>
+
+        <!-- Живые обои оболочки: системные обои телефона в оформлении активной темы. -->
+        <service
+            android:name=".ShellWallpaperService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.wallpaper"
+                android:resource="@xml/shell_wallpaper" />
+        </service>
+
+        <!-- Плитка быстрой шторки в системной шторке. -->
+        <service
+            android:name=".ShellTileService"
+            android:exported="true"
+            android:icon="@drawable/ps_tile"
+            android:label="Шторка Phone Skins"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
+
+        <!-- Голосовая служба ассистента оболочки. -->
+        <service
+            android:name=".ShellVoiceService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/shell_voice" />
+        </service>
+
+        <service
+            android:name=".ShellRecognitionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SPEECH_SERVICE">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.speech"
+                android:resource="@xml/shell_recognition" />
+        </service>
+
+        <!-- После перезагрузки: системные обои активного мода снова на месте. -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

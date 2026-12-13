@@ -28,7 +28,14 @@
       "label": "#ffffff",
       "panel": "#ffffff",
       "ink": "#17202c",
-      "radius": 18
+      "radius": 18,
+      "shellLock": true,
+      "shellKeyboard": true,
+      "shellShade": true,
+      "shellRecents": true,
+      "shellAssistant": true,
+      "wallpaperTarget": "both",
+      "lockStyle": "clock"
     },
     {
       "id": "retro",
@@ -55,7 +62,14 @@
       "label": "#ffffff",
       "panel": "#d4d0c8",
       "ink": "#1c1c1c",
-      "radius": 4
+      "radius": 4,
+      "shellLock": false,
+      "shellKeyboard": true,
+      "shellShade": true,
+      "shellRecents": false,
+      "shellAssistant": false,
+      "wallpaperTarget": "home",
+      "lockStyle": "clock"
     },
     {
       "id": "neon",
@@ -82,7 +96,14 @@
       "label": "#ffe9f8",
       "panel": "#150826",
       "ink": "#f2e9ff",
-      "radius": 24
+      "radius": 24,
+      "shellLock": true,
+      "shellKeyboard": true,
+      "shellShade": true,
+      "shellRecents": true,
+      "shellAssistant": true,
+      "wallpaperTarget": "both",
+      "lockStyle": "pin"
     },
     {
       "id": "paper",
@@ -109,7 +130,14 @@
       "label": "#4a3a20",
       "panel": "#fdf7e7",
       "ink": "#3d2f16",
-      "radius": 6
+      "radius": 6,
+      "shellLock": true,
+      "shellKeyboard": true,
+      "shellShade": true,
+      "shellRecents": true,
+      "shellAssistant": true,
+      "wallpaperTarget": "both",
+      "lockStyle": "clock"
     },
     {
       "id": "acid",
@@ -136,7 +164,14 @@
       "label": "#14260a",
       "panel": "#ffffff",
       "ink": "#131313",
-      "radius": 10
+      "radius": 10,
+      "shellLock": true,
+      "shellKeyboard": true,
+      "shellShade": true,
+      "shellRecents": true,
+      "shellAssistant": true,
+      "wallpaperTarget": "both",
+      "lockStyle": "pin"
     },
     {
       "id": "mono",
@@ -163,7 +198,14 @@
       "label": "#22262c",
       "panel": "#ffffff",
       "ink": "#22262c",
-      "radius": 2
+      "radius": 2,
+      "shellLock": true,
+      "shellKeyboard": true,
+      "shellShade": true,
+      "shellRecents": true,
+      "shellAssistant": true,
+      "wallpaperTarget": "both",
+      "lockStyle": "minimal"
     }
   ]
 }

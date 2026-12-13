@@ -21,6 +21,13 @@ import java.util.List;
  * windowAnim: pop|slide|fade|bounce|flip
  * dockStyle: pill|bar|floating|hidden
  * accent/label/panel/ink: #rrggbb
+ *
+ * Оболочка телефона целиком (v1.2.0, поля опциональны, старые моды годятся):
+ * shellLock/shellKeyboard/shellShade/shellRecents/shellAssistant — какие части
+ * системной оболочки мод заменяет своими (экран блокировки, клавиатура,
+ * шторка уведомлений, недавние, голосовой ассистент);
+ * wallpaperTarget: both|home|lock — куда ставить системные обои при установке;
+ * lockStyle: clock|pin|minimal — вид нашего экрана блокировки.
  */
 public class Theme {
 
@@ -29,6 +36,8 @@ public class Theme {
     static final List<String> FOLDER_STYLES = Arrays.asList("grid", "stack", "bubbles", "list", "drawer");
     static final List<String> WINDOW_ANIMS = Arrays.asList("pop", "slide", "fade", "bounce", "flip");
     static final List<String> DOCK_STYLES = Arrays.asList("pill", "bar", "floating", "hidden");
+    static final List<String> WALLPAPER_TARGETS = Arrays.asList("both", "home", "lock");
+    static final List<String> LOCK_STYLES = Arrays.asList("clock", "pin", "minimal");
 
     String id = "factory";
     String name = "Заводская";
@@ -56,6 +65,15 @@ public class Theme {
     String ink = "#17202c";     // текст на панелях
     int radius = 18;
 
+    // Части системной оболочки, которые заменяет мод (если выдан доступ в настройках).
+    boolean shellLock = true;
+    boolean shellKeyboard = true;
+    boolean shellShade = true;
+    boolean shellRecents = true;
+    boolean shellAssistant = true;
+    String wallpaperTarget = "both"; // both | home | lock
+    String lockStyle = "clock";      // clock | pin | minimal
+
     boolean builtin = false;
 
     Theme copy() {
@@ -68,6 +86,10 @@ public class Theme {
         t.windowAnim = windowAnim; t.dockStyle = dockStyle; t.gridCols = gridCols;
         t.widget = widget; t.accent = accent; t.label = label; t.panel = panel;
         t.ink = ink; t.radius = radius; t.builtin = builtin;
+        t.shellLock = shellLock; t.shellKeyboard = shellKeyboard;
+        t.shellShade = shellShade; t.shellRecents = shellRecents;
+        t.shellAssistant = shellAssistant; t.wallpaperTarget = wallpaperTarget;
+        t.lockStyle = lockStyle;
         return t;
     }
 
@@ -94,6 +116,10 @@ public class Theme {
             o.put("dockStyle", dockStyle); o.put("gridCols", gridCols);
             o.put("widget", widget); o.put("accent", accent); o.put("label", label);
             o.put("panel", panel); o.put("ink", ink); o.put("radius", radius);
+            o.put("shellLock", shellLock); o.put("shellKeyboard", shellKeyboard);
+            o.put("shellShade", shellShade); o.put("shellRecents", shellRecents);
+            o.put("shellAssistant", shellAssistant);
+            o.put("wallpaperTarget", wallpaperTarget); o.put("lockStyle", lockStyle);
         } catch (JSONException ignored) {
         }
         return o;
@@ -133,6 +159,13 @@ public class Theme {
         t.panel = o.optString("panel", t.panel);
         t.ink = o.optString("ink", t.ink);
         t.radius = o.optInt("radius", t.radius);
+        t.shellLock = o.optBoolean("shellLock", t.shellLock);
+        t.shellKeyboard = o.optBoolean("shellKeyboard", t.shellKeyboard);
+        t.shellShade = o.optBoolean("shellShade", t.shellShade);
+        t.shellRecents = o.optBoolean("shellRecents", t.shellRecents);
+        t.shellAssistant = o.optBoolean("shellAssistant", t.shellAssistant);
+        t.wallpaperTarget = o.optString("wallpaperTarget", t.wallpaperTarget);
+        t.lockStyle = o.optString("lockStyle", t.lockStyle);
         return t;
     }
 
@@ -160,6 +193,8 @@ public class Theme {
         }
         if (gridCols < 3 || gridCols > 5) e.add("gridCols: от 3 до 5.");
         if (radius < 0 || radius > 40) e.add("radius: от 0 до 40.");
+        if (!WALLPAPER_TARGETS.contains(wallpaperTarget)) e.add("wallpaperTarget: both|home|lock.");
+        if (!LOCK_STYLES.contains(lockStyle)) e.add("lockStyle: clock|pin|minimal.");
         if (!Arrays.asList("gradient", "solid", "image", "imageUrl").contains(wallpaperType)) {
             e.add("wallpaper.type: gradient|solid|image|imageUrl.");
         }
@@ -195,7 +230,30 @@ public class Theme {
         add(out, a, b, "label", "Текст на обоях", a.label, b.label, !a.label.equals(b.label));
         add(out, a, b, "ink", "Текст в папках", a.ink, b.ink, !a.ink.equals(b.ink));
         add(out, a, b, "radius", "Скругление", a.radius + " dp", b.radius + " dp", a.radius != b.radius);
+        add(out, a, b, "shellLock", "Экран блокировки оболочки", onOff(a.shellLock), onOff(b.shellLock), a.shellLock != b.shellLock);
+        add(out, a, b, "shellKeyboard", "Клавиатура во всех приложениях", onOff(a.shellKeyboard), onOff(b.shellKeyboard), a.shellKeyboard != b.shellKeyboard);
+        add(out, a, b, "shellShade", "Шторка уведомлений оболочки", onOff(a.shellShade), onOff(b.shellShade), a.shellShade != b.shellShade);
+        add(out, a, b, "shellRecents", "Недавние приложения оболочки", onOff(a.shellRecents), onOff(b.shellRecents), a.shellRecents != b.shellRecents);
+        add(out, a, b, "shellAssistant", "Голосовой ассистент оболочки", onOff(a.shellAssistant), onOff(b.shellAssistant), a.shellAssistant != b.shellAssistant);
+        add(out, a, b, "wallpaperTarget", "Системные обои ставить", wallpaperTargetText(a.wallpaperTarget), wallpaperTargetText(b.wallpaperTarget), !a.wallpaperTarget.equals(b.wallpaperTarget));
+        add(out, a, b, "lockStyle", "Вид экрана блокировки", lockStyleText(a.lockStyle), lockStyleText(b.lockStyle), !a.lockStyle.equals(b.lockStyle));
         return out;
+    }
+
+    static String onOff(boolean v) {
+        return v ? "наша оболочка" : "системное";
+    }
+
+    static String wallpaperTargetText(String t) {
+        if ("home".equals(t)) return "только домашний экран";
+        if ("lock".equals(t)) return "только экран блокировки";
+        return "дом + блокировка";
+    }
+
+    static String lockStyleText(String t) {
+        if ("pin".equals(t)) return "часы + PIN-код";
+        if ("minimal".equals(t)) return "минимал";
+        return "часы";
     }
 
     private static String wallpaperText(Theme t) {
@@ -212,8 +270,18 @@ public class Theme {
     static List<String[]> permissionsFor(List<Diff> diffs) {
         java.util.LinkedHashMap<String, String[]> map = new java.util.LinkedHashMap<>();
         for (Diff d : diffs) {
-            if ("wallpaper".equals(d.field)) {
-                map.put("wallpaper", new String[]{"Обои рабочего экрана", "заменить фон домашнего экрана"});
+            if ("wallpaper".equals(d.field) || "wallpaperTarget".equals(d.field)) {
+                map.put("wallpaper", new String[]{"Системные обои", "поставить обои мода на домашний экран и/или экран блокировки телефона"});
+            } else if ("shellLock".equals(d.field) || "lockStyle".equals(d.field)) {
+                map.put("shellLock", new String[]{"Экран блокировки нашей оболочки", "показывать наш экран блокировки при включении экрана (доступ: спец. возможности → Phone Skins)"});
+            } else if ("shellKeyboard".equals(d.field)) {
+                map.put("shellKeyboard", new String[]{"Клавиатура нашей оболочки", "печатать нашей клавиатурой во всех приложениях (выбор в настройках ввода)"});
+            } else if ("shellShade".equals(d.field)) {
+                map.put("shellShade", new String[]{"Шторка с настоящими уведомлениями", "читать уведомления для нашей шторки (доступ к уведомлениям)"});
+            } else if ("shellRecents".equals(d.field)) {
+                map.put("shellRecents", new String[]{"Недавние приложения нашей оболочки", "видеть историю запуска для нашего списка недавних (доступ к истории использований)"});
+            } else if ("shellAssistant".equals(d.field)) {
+                map.put("shellAssistant", new String[]{"Голосовой ассистент оболочки", "заменять ассистента по долгому нажатию/Home (роль ассистента)"});
             } else if ("folderStyle".equals(d.field)) {
                 map.put("folders", new String[]{"Папки", "изменить вид папок и их открытие"});
             } else if ("windowAnim".equals(d.field) || "radius".equals(d.field) || "panel".equals(d.field) || "ink".equals(d.field)) {

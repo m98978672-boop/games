@@ -86,6 +86,8 @@ public class LauncherActivity extends Activity {
         for (AppRepository.AppItem a : apps) byKey.put(a.key, a);
         layout = store.loadLayout(apps);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        Shells.startShellService(this);
+        UpdateChecker.checkOnStart(this);
         rebuildAll();
     }
 
@@ -1365,6 +1367,8 @@ public class LauncherActivity extends Activity {
         menu.getMenu().add(0, 1, 0, "🎨 Моды внешности");
         menu.getMenu().add(0, 2, 0, "Все приложения");
         menu.getMenu().add(0, 3, 0, "Родной лаунчер телефона");
+        menu.getMenu().add(0, 4, 0, "🔔 Шторка оболочки");
+        menu.getMenu().add(0, 5, 0, "🕘 Недавние оболочки");
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(MenuItem item) {
                 if (item.getItemId() == 1) {
@@ -1373,6 +1377,10 @@ public class LauncherActivity extends Activity {
                     openDrawer();
                 } else if (item.getItemId() == 3) {
                     openSystemLauncherSettings();
+                } else if (item.getItemId() == 4) {
+                    try { startActivity(new Intent(LauncherActivity.this, NotificationsActivity.class)); } catch (Exception ignored) { }
+                } else if (item.getItemId() == 5) {
+                    try { startActivity(new Intent(LauncherActivity.this, RecentsActivity.class)); } catch (Exception ignored) { }
                 }
                 return true;
             }

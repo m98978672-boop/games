@@ -218,7 +218,7 @@ for (const [needle, label] of [
 
 const gradleApp = readFileSync(join(root, androidFiles[2]), 'utf8');
 ok(!gradleApp.includes('androidx.webkit'), 'gradle: WebView-библиотека не нужна нативному лаунчеру');
-ok(/versionCode\s+3/.test(gradleApp), 'gradle: versionCode поднят до 3 (апдейт починит установленный v1)');
+ok(/versionCode\s+4/.test(gradleApp), 'gradle: versionCode поднят до 4 (v1.2.0 оболочка поверх v1.1)');
 
 const workflow = readFileSync(join(root, androidFiles[18]), 'utf8');
 ok(workflow.includes('assembleRelease'), 'CI собирает APK (release-подпись постоянного ключа)');
@@ -234,6 +234,105 @@ try {
     'каждый Android-мод из пака задаёт обои, иконки, папки и анимацию');
 } catch (err) {
   ok(false, 'packs/android-catalog.json читается — ' + err.message);
+}
+
+
+// --- Android: оболочка телефона целиком (блокировка, шторка, недавние, клавиатура, ассистент)
+const shellFiles = {
+  shells: 'android/app/src/main/java/com/games/phoneskins/Shells.java',
+  accessibility: 'android/app/src/main/java/com/games/phoneskins/ShellAccessibilityService.java',
+  shellService: 'android/app/src/main/java/com/games/phoneskins/ShellService.java',
+  boot: 'android/app/src/main/java/com/games/phoneskins/BootReceiver.java',
+  lock: 'android/app/src/main/java/com/games/phoneskins/LockActivity.java',
+  shade: 'android/app/src/main/java/com/games/phoneskins/NotificationsActivity.java',
+  recents: 'android/app/src/main/java/com/games/phoneskins/RecentsActivity.java',
+  assistant: 'android/app/src/main/java/com/games/phoneskins/AssistantActivity.java',
+  ime: 'android/app/src/main/java/com/games/phoneskins/ShellIme.java',
+  notifListener: 'android/app/src/main/java/com/games/phoneskins/ShellNotificationListener.java',
+  tile: 'android/app/src/main/java/com/games/phoneskins/ShellTileService.java',
+  voice: 'android/app/src/main/java/com/games/phoneskins/ShellVoiceService.java',
+  recognition: 'android/app/src/main/java/com/games/phoneskins/ShellRecognitionService.java',
+  liveWallpaper: 'android/app/src/main/java/com/games/phoneskins/ShellWallpaperService.java',
+  accessibilityXml: 'android/app/src/main/res/xml/shell_accessibility.xml',
+  imeXml: 'android/app/src/main/res/xml/shell_ime.xml',
+  wallpaperXml: 'android/app/src/main/res/xml/shell_wallpaper.xml',
+  tileDrawable: 'android/app/src/main/res/drawable/ps_tile.xml'
+};
+for (const [name, f] of Object.entries(shellFiles)) ok(existsSync(join(root, f)), 'оболочка: есть файл ' + name);
+
+const shellManifest = readFileSync(join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+for (const [needle, label] of [
+  ['BIND_ACCESSIBILITY_SERVICE', 'ядро оболочки в спец. возможностях'],
+  ['BIND_NOTIFICATION_LISTENER_SERVICE', 'слушатель настоящих уведомлений'],
+  ['BIND_INPUT_METHOD', 'клавиатура оболочки во всех приложениях'],
+  ['BIND_WALLPAPER', 'живые обои оболочки'],
+  ['BIND_QUICK_SETTINGS_TILE', 'плитка быстрой шторки'],
+  ['BIND_VOICE_INTERACTION', 'голосовая служба ассистента'],
+  ['android.intent.action.BOOT_COMPLETED', 'перезапуск оболочки после перезагрузки'],
+  ['android:showWhenLocked="true"', 'экран блокировки поверх системного keyguard'],
+  ['PACKAGE_USAGE_STATS', 'история запусков для недавних оболочки'],
+  ['SET_WALLPAPER', 'системные обои мода на дом+блокировку']
+]) ok(shellManifest.includes(needle), 'манифест оболочки: ' + label);
+
+const themeShell = readFileSync(join(root, 'android/app/src/main/java/com/games/phoneskins/Theme.java'), 'utf8');
+for (const [needle, label] of [
+  ['shellLock', 'мод включает экран блокировки оболочки'],
+  ['shellKeyboard', 'мод включает клавиатуру оболочки'],
+  ['shellShade', 'мод включает шторку оболочки'],
+  ['shellRecents', 'мод включает недавние оболочки'],
+  ['shellAssistant', 'мод включает ассистента оболочки'],
+  ['wallpaperTarget', 'мод решает, куда ставить системные обои'],
+  ['LOCK_STYLES', 'валидация вида экрана блокировки']
+]) ok(themeShell.includes(needle), 'Theme оболочки: ' + label);
+
+const shellsJava = readFileSync(join(root, shellFiles.shells), 'utf8');
+for (const [needle, label] of [
+  ['applySystemWallpaper(', 'ставит обои на домашний экран и блокировку телефона'],
+  ['WallpaperManager.FLAG_LOCK', 'обои именно на экран блокировки тоже'],
+  ['openLiveWallpaper', 'выбор живых обоев оболочки'],
+  ['cmd package set-home-activity', 'ADB-команда глубокого домашнего экрана'],
+  ['window_animation_scale', 'ADB меняет системные масштабы анимаций окон'],
+  ['isAccessibilityOn(', 'статусы выданных доступов оболочки']
+]) ok(shellsJava.includes(needle), 'Shells: ' + label);
+
+const lockJava = readFileSync(join(root, shellFiles.lock), 'utf8');
+ok(lockJava.includes('setShowWhenLocked(true)'), 'LockActivity: экран поверх системного keyguard');
+ok(lockJava.includes('requestDismissKeyguard'), 'LockActivity: кнопка системной разблокировки');
+ok(lockJava.includes('checkPin'), 'LockActivity: PIN оболочки');
+
+const imeJava = readFileSync(join(root, shellFiles.ime), 'utf8');
+ok(imeJava.includes('extends InputMethodService'), 'ShellIme: настоящая клавиатура во все приложения');
+ok(imeJava.includes('commitText'), 'ShellIme: печать через InputConnection');
+
+const shadeJava = readFileSync(join(root, shellFiles.shade), 'utf8');
+ok(shadeJava.includes('ShellNotificationListener'), 'NotificationsActivity: настоящие уведомления телефона');
+
+const recentsJava = readFileSync(join(root, shellFiles.recents), 'utf8');
+ok(recentsJava.includes('UsageStatsManager'), 'RecentsActivity: порядок запуска из истории телефона');
+ok(recentsJava.includes('ACTION_USAGE_ACCESS_SETTINGS'), 'RecentsActivity: доступ к истории выдаётся в настройках');
+
+const modsShellJava = readFileSync(join(root, 'android/app/src/main/java/com/games/phoneskins/ModsActivity.java'), 'utf8');
+for (const [needle, label] of [
+  ['Оболочка телефона целиком', 'центр управления оболочкой в модах'],
+  ['applySystemWallpaper(this, t)', 'откат тоже возвращает системные обои'],
+  ['applySystemWallpaper(ModsActivity.this, toSave)', 'установка мода ставит системные обои'],
+  ['ACTION_INPUT_METHOD_SETTINGS', 'выбор клавиатуры оболочки в настройках ввода'],
+  ['ROLE_ASSISTANT', 'наш ассистент занимает роль ассистента'],
+  ['requestAddTileService', 'плитка шторки добавляется в системную шторку'],
+  ['showAdbCommand', 'ADB-команда глубокой оболочки показывается и копируется']
+]) ok(modsShellJava.includes(needle), 'ModsActivity оболочка: ' + label);
+
+const launcherShellJava = readFileSync(join(root, 'android/app/src/main/java/com/games/phoneskins/LauncherActivity.java'), 'utf8');
+ok(launcherShellJava.includes('Шторка оболочки'), 'LauncherActivity: шторка и недавние оболочки из меню домашнего экрана');
+ok(launcherShellJava.includes('UpdateChecker.checkOnStart(this)'), 'LauncherActivity: проверка обновы при входе реально вызывается');
+
+try {
+  const packs2 = JSON.parse(readFileSync(join(root, 'packs/android-catalog.json'), 'utf8'));
+  ok(packs2.mods.every((m) => typeof m.shellLock === 'boolean' && typeof m.shellKeyboard === 'boolean'
+      && m.wallpaperTarget && m.lockStyle),
+    'паки Android-модов задают всю оболочку: блокировку, клавиатуру, обои и стиль lock');
+} catch (err) {
+  ok(false, 'packs/android-catalog.json оболочка читается — ' + err.message);
 }
 
 // --- движок RatCore подключён по правилам репозитория
