@@ -238,3 +238,61 @@ test('low-risk inspection actions are declared in the risk map', () => {
     assert.equal(DEVICE_ACTION_RISK[id] ?? 'sensitive', 'sensitive');
   }
 });
+
+test('app control actions validate package ids and launch like the home screen', async () => {
+  assert.deepEqual(
+    validateDeviceActionSpec({ action: 'close_app', package: 'com.instagram.android' }),
+    { action: 'close_app', params: { package: 'com.instagram.android' } },
+  );
+  assert.deepEqual(validateDeviceActionSpec({ action: 'go_home' }), { action: 'go_home', params: {} });
+  assert.throws(() => validateDeviceActionSpec({ action: 'close_app', package: 'not a package' }), /application id/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'uninstall_app', package: '../etc' }), /application id/);
+
+  const launches = [];
+  const calls = [];
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async (action, params) => launches.push({ action, params }) },
+    linking: { openURL: async () => { calls.push('linking'); } },
+    deviceTools: {
+      deviceReport: () => ({}),
+      launchApp: (pkg) => { calls.push(`launch:${pkg}`); return { ok: true }; },
+      closeApp: (pkg) => { calls.push(`close:${pkg}`); return { ok: true, method: 'background-processes' }; },
+      goHome: () => { calls.push('home'); return true; },
+    },
+    fileSystem: {},
+    appSource: {},
+  });
+  const base = { kind: 'native-action', dataClass: 'local-only', userConfirmed: true };
+
+  await worker.executor.execute({ ...base, actionId: 'open_app', payload: { package: 'com.instagram.android' } });
+  assert.ok(calls.includes('launch:com.instagram.android'));
+  assert.ok(!calls.includes('linking'), 'launchApp is preferred over the package:// link hack');
+
+  const closed = await worker.executor.execute({ ...base, actionId: 'close_app', payload: { package: 'com.instagram.android' } });
+  assert.ok(closed.output.includes('Фоновые процессы'));
+  assert.ok(calls.includes('close:com.instagram.android'));
+
+  await worker.executor.execute({ ...base, actionId: 'go_home', payload: {} });
+  assert.ok(calls.includes('home'));
+
+  await worker.executor.execute({ ...base, actionId: 'uninstall_app', payload: { package: 'com.instagram.android' } });
+  assert.deepEqual(launches, [{ action: 'android.intent.action.DELETE', params: { data: 'package:com.instagram.android' } }]);
+
+  // Missing apps surface a real error instead of the generic fallback text.
+  const picky = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    deviceTools: {
+      launchApp: () => ({ ok: false, error: 'app-not-found' }),
+      closeApp: () => ({ ok: false, error: 'app-not-found' }),
+    },
+  });
+  await assert.rejects(
+    picky.executor.execute({ ...base, actionId: 'open_app', payload: { package: 'com.missing.app' } }),
+    /не установлено/,
+  );
+  await assert.rejects(
+    picky.executor.execute({ ...base, actionId: 'close_app', payload: { package: 'com.missing.app' } }),
+    /не установлено/,
+  );
+});

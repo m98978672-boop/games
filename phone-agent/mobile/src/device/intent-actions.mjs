@@ -34,6 +34,9 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'open_maps',
   'set_alarm',
   'add_calendar_event',
+  'close_app',
+  'go_home',
+  'uninstall_app',
   'read_device_report',
   'list_files',
   'read_file',
@@ -47,6 +50,9 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   open_url: 'Открыть ссылку',
   open_uri: 'Открыть ссылку или экран приложения',
   open_app: 'Открыть приложение',
+  close_app: 'Закрыть приложение',
+  go_home: 'Вернуться на рабочий стол',
+  uninstall_app: 'Удалить приложение',
   open_settings: 'Открыть настройки',
   dial: 'Набрать номер',
   send_email: 'Подготовить письмо',
@@ -145,6 +151,19 @@ export function validateDeviceActionSpec(spec) {
       if (!PACKAGE_PATTERN.test(pkg)) throw new TypeError('package must be an Android/iOS application id');
       return { action, params: { package: pkg } };
     }
+    case 'close_app': {
+      const pkg = requireText(spec.package, 'package', { max: 120 });
+      if (!PACKAGE_PATTERN.test(pkg)) throw new TypeError('package must be an Android/iOS application id');
+      return { action, params: { package: pkg } };
+    }
+    case 'uninstall_app': {
+      const pkg = requireText(spec.package, 'package', { max: 120 });
+      if (!PACKAGE_PATTERN.test(pkg)) throw new TypeError('package must be an Android/iOS application id');
+      return { action, params: { package: pkg } };
+    }
+    case 'go_home': {
+      return { action, params: {} };
+    }
     case 'open_settings': {
       const panel = requireText(spec.panel, 'panel', { max: 40 });
       if (!Object.hasOwn(SETTINGS_PANELS, panel)) {
@@ -242,6 +261,9 @@ export function describeDeviceAction(spec) {
   switch (action) {
     case 'open_url': return `${label}: ${params.url}`;
     case 'open_app': return `${label}: ${params.package}`;
+    case 'close_app': return `${label}: ${params.package}`;
+    case 'uninstall_app': return `${label}: ${params.package}`;
+    case 'go_home': return label;
     case 'open_settings': return `${label}: ${params.panel}`;
     case 'dial': return `${label}: ${params.number}`;
     case 'send_email': return `${label}: ${params.to}${params.subject ? ` — ${params.subject}` : ''}`;
@@ -276,7 +298,10 @@ export const DEVICE_ACTIONS_SYSTEM_PROMPT = `On this device you can also PROPOSE
 
 The block contains exactly one JSON object with "action" and its exact fields:
 - open_url: {"action":"open_url","url":"https://…"} (HTTPS links only)
-- open_app: {"action":"open_app","package":"com.example.app"}
+- open_app: {"action":"open_app","package":"com.example.app"} (launches the app like its home-screen icon; find the package name with read_device_report first)
+- close_app: {"action":"close_app","package":"com.example.app"} (ends the app's background processes; Android never allows apps to force-kill a foreground app, so say it closes the app)
+- go_home: {"action":"go_home"} (shows the home screen/desktop)
+- uninstall_app: {"action":"uninstall_app","package":"com.example.app"} (opens the system uninstall dialog; the user confirms there too)
 - open_settings: {"action":"open_settings","panel":"wifi"|"bluetooth"|"display"|"sound"|"battery"|"location"|"airplane"|"hotspot"|"network"|"apps"|"security"|"privacy"|"accessibility"|"about"}
 - dial: {"action":"dial","number":"+15551234567"}
 - send_email: {"action":"send_email","to":"a@b.com","subject":"…","body":"…"}
@@ -480,12 +505,41 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
             case 'open_url':
               await startActivity('android.intent.action.VIEW', { data: params.url });
               break;
-            case 'open_app':
+            case 'open_app': {
+              const launched = deviceTools?.launchApp?.(params.package);
+              if (launched?.ok === true) break;
+              if (launched && launched.ok === false && launched.error === 'app-not-found') {
+                throw Object.assign(new Error('Приложение не установлено на этом телефоне.'), { isActionError: true });
+              }
               await linking.openURL(`${params.package}://`).catch(async () => {
                 await startActivity('android.settings.APPLICATION_DETAILS_SETTINGS', {
                   data: `package:${params.package}`,
                 });
               });
+              break;
+            }
+            case 'close_app': {
+              const closed = deviceTools?.closeApp?.(params.package);
+              if (closed?.ok === true) {
+                return {
+                  status: 'device-action-opened',
+                  actionId: task.actionId,
+                  detail,
+                  output: `Фоновые процессы ${params.package} завершены. Android не позволяет приложениям принудительно закрывать активное приложение — если оно было открыто, сверните его или вернитесь на рабочий стол.`,
+                };
+              }
+              if (closed && closed.error === 'app-not-found') {
+                throw Object.assign(new Error('Приложение не установлено на этом телефоне.'), { isActionError: true });
+              }
+              throw Object.assign(new Error('Не удалось завершить фоновые процессы приложения.'), { isActionError: true });
+            }
+            case 'go_home': {
+              const went = deviceTools?.goHome?.();
+              if (went === true) break;
+              throw Object.assign(new Error('Не удалось открыть рабочий стол.'), { isActionError: true });
+            }
+            case 'uninstall_app':
+              await startActivity('android.intent.action.DELETE', { data: `package:${params.package}` });
               break;
             case 'open_settings':
               await startActivity(SETTINGS_PANELS[params.panel]);
@@ -528,7 +582,7 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
               throw new TypeError('Unsupported device action.');
           }
         } catch (error) {
-          if (error?.name === 'AbortError') throw error;
+          if (error?.name === 'AbortError' || error?.isActionError) throw error;
           throw new Error('The system surface for this action could not be opened. Nothing else was changed.');
         }
         return {

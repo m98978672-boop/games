@@ -40,4 +40,18 @@ export const deviceTools = {
     if (!native) return false;
     return native.openUri(uri) === true;
   },
+  launchApp(packageName) {
+    if (!native) return { ok: false, error: 'unavailable' };
+    return native.launchApp(packageName);
+  },
+  closeApp(packageName) {
+    if (!native) return { ok: false, error: 'unavailable' };
+    return native.closeApp(packageName);
+  },
+  goHome() {
+    return native ? native.goHome() === true : false;
+  },
+  uninstallApp(packageName) {
+    return native ? native.uninstallApp(packageName) === true : false;
+  },
 };
