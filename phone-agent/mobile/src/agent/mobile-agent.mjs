@@ -243,17 +243,15 @@ export class MobileAgent {
     const verifiedModel = validateLocalModelRegistration(model);
     if (typeof this.#modelRuntime.loadModel !== 'function') throw new Error('Local inference runtime is unavailable.');
 
+    // Persist the verified registration first: even if loading the model into
+    // memory fails or is interrupted, the downloaded file stays registered and
+    // the user never has to download the same model twice.
+    await this.#storage.setItem(MODEL_CONFIG_KEY, JSON.stringify(verifiedModel));
+    this.#configuredModel = verifiedModel;
+
     if (this.#localModelWorker) await this.#modelRuntime.unload?.();
     this.#localModelWorker = null;
     await this.#modelRuntime.loadModel(verifiedModel);
-    try {
-      await this.#storage.setItem(MODEL_CONFIG_KEY, JSON.stringify(verifiedModel));
-    } catch (error) {
-      await this.#modelRuntime.unload?.();
-      throw error;
-    }
-
-    this.#configuredModel = verifiedModel;
     this.#localModelWorker = createLocalModelWorker({ model: verifiedModel, runtime: this.#modelRuntime });
     return { ...verifiedModel };
   }

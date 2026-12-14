@@ -26,7 +26,7 @@ import * as SecureStore from 'expo-secure-store';
 import { MobileAgent } from './src/agent/mobile-agent.mjs';
 import { LlamaRnRuntime } from './src/models/llama-rn-runtime.mjs';
 import { APPROVED_OPEN_MODEL_LICENSES } from './src/models/local-model-worker.mjs';
-import { downloadRecommendedLocalModel, RECOMMENDED_LOCAL_MODEL } from './src/models/curated-model.mjs';
+import { downloadRecommendedLocalModel, inspectModelDownloadState, RECOMMENDED_LOCAL_MODEL } from './src/models/curated-model.mjs';
 import {
   OPENROUTER_MODEL_NAME,
   OPENROUTER_MODEL_PAGE_URL,
@@ -293,7 +293,7 @@ function ModelSetupModal({
             </Pressable>
           </View>
           <Text style={ui.bodyText}>
-            Модель выбирается из файла на телефоне. Поддерживаются GGUF-файлы строго меньше 40 десятичных GB. Файл копируется в кэш и может быть очищен ОС; реальная загрузка зависит от памяти и чипа телефона. Если не хотите искать файл вручную, скачайте рекомендованную модель прямо в карточке ниже — она проверяется по SHA-256.
+            Модель выбирается из файла на телефоне. Поддерживаются GGUF-файлы строго меньше 40 десятичных GB. Файл копируется в кэш и может быть очищен ОС; реальная загрузка зависит от памяти и чипа телефона. Если не хотите искать файл вручную, скачайте рекомендованную модель прямо в карточке ниже — она проверяется по SHA-256, сохраняется один раз и не скачивается повторно.
           </Text>
 
           <View style={ui.formGroup}>
@@ -752,26 +752,61 @@ export default function App() {
       setSelectedModelFile(null);
       setNotice('Модель загружена локально. Запросы остаются на устройстве.');
     } catch (error) {
-      await FileSystem.deleteAsync(imported.modelPath, { idempotent: true }).catch(() => {});
+      const configured = agentRef.current?.getConfiguredModel?.();
+      if (configured?.modelPath !== imported.modelPath) {
+        await FileSystem.deleteAsync(imported.modelPath, { idempotent: true }).catch(() => {});
+      }
       throw error;
     }
   };
 
-  const onDownloadRecommendedModel = () => {
-    void perform(async () => {
-      setModelDownload({ phase: 'download', bytesWritten: 0, bytesExpected: RECOMMENDED_LOCAL_MODEL.fileBytes });
+  const modelDownloadInFlightRef = useRef(false);
+  const autoResumeAttemptedRef = useRef(false);
+
+  const startRecommendedModelDownload = async () => {
+    if (modelDownloadInFlightRef.current) return;
+    if (agentRef.current?.getConfiguredModel()?.id === RECOMMENDED_LOCAL_MODEL.id) return;
+    modelDownloadInFlightRef.current = true;
+    setError('');
+    setModelDownload({ phase: 'download', bytesWritten: 0, bytesExpected: RECOMMENDED_LOCAL_MODEL.fileBytes });
+    try {
+      const model = await downloadRecommendedLocalModel({
+        fileSystem: FileSystem,
+        onProgress: (progress) => setModelDownload(progress),
+      });
+      setModelDownload({ phase: 'load', bytesWritten: model.modelBytes, bytesExpected: model.modelBytes });
+      await agentRef.current.loadLocalModel(model);
+      setNotice(`${RECOMMENDED_LOCAL_MODEL.name} загружена, проверена по SHA-256 и работает локально.`);
+    } catch (error) {
+      setError(safeErrorMessage(error));
+    } finally {
+      setModelDownload(null);
+      modelDownloadInFlightRef.current = false;
+      await refresh().catch(() => {});
+    }
+  };
+
+  useEffect(() => {
+    if (!ready || autoResumeAttemptedRef.current) return undefined;
+    autoResumeAttemptedRef.current = true;
+    void (async () => {
       try {
-        const model = await downloadRecommendedLocalModel({
-          fileSystem: FileSystem,
-          onProgress: (progress) => setModelDownload(progress),
-        });
-        setModelDownload({ phase: 'load', bytesWritten: model.modelBytes, bytesExpected: model.modelBytes });
-        await agentRef.current.loadLocalModel(model);
-        setNotice(`${RECOMMENDED_LOCAL_MODEL.name} загружена, проверена по SHA-256 и работает локально.`);
-      } finally {
-        setModelDownload(null);
+        if (agentRef.current?.getConfiguredModel()) return;
+        const state = await inspectModelDownloadState({ fileSystem: FileSystem });
+        if (state === 'partial') {
+          setNotice('Продолжаем прерванную загрузку модели в фоне — с места остановки, без повторной загрузки.');
+          await startRecommendedModelDownload();
+        }
+      } catch {
+        // Background resume is best-effort; the download can be retried manually.
       }
-    });
+    })();
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  const onDownloadRecommendedModel = () => {
+    void startRecommendedModelDownload();
   };
 
   const connectOpenRouter = async (apiKey) => {
@@ -1075,7 +1110,7 @@ export default function App() {
               {RECOMMENDED_LOCAL_MODEL.license} · {formatBytes(RECOMMENDED_LOCAL_MODEL.fileBytes)} · SHA-256 {RECOMMENDED_LOCAL_MODEL.sha256.slice(0, 12)}…
             </Text>
             <Text style={ui.helperText}>
-              Скачивается с Hugging Face, проверяется по SHA-256 и работает полностью на устройстве. Рекомендуется Wi-Fi.
+              Скачивается один раз и остаётся в памяти приложения — повторно скачивать не нужно. Прерванная загрузка продолжается в фоне с места остановки, приложением можно пользоваться дальше. Проверяется по SHA-256, работает полностью на устройстве. Рекомендуется Wi-Fi.
             </Text>
             {modelDownload ? (
               <View style={ui.progressWrap}>
@@ -1103,8 +1138,8 @@ export default function App() {
               <PrimaryButton
                 title="Скачать и проверить модель"
                 onPress={onDownloadRecommendedModel}
-                busy={busy}
-                disabled={busy}
+                busy={Boolean(modelDownload)}
+                disabled={Boolean(modelDownload)}
               />
             )}
           </View>

@@ -169,7 +169,73 @@ async function removeFile(fileSystem, fileUri) {
   }
 }
 
-/** Download, size-check and SHA-256 verify one fixed, app-reviewed GGUF manifest. */
+const RESUME_STATE_SUFFIX = '.resume.json';
+
+function resumeStateUriFor(partial) {
+  return `${partial}${RESUME_STATE_SUFFIX}`;
+}
+
+async function readResumeToken(fileSystem, resumeStateUri) {
+  try {
+    const raw = await fileSystem.readAsStringAsync(resumeStateUri, { encoding: 'utf8' });
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (typeof parsed === 'string' && parsed) return parsed;
+      if (typeof parsed?.resumeData === 'string' && parsed.resumeData) return parsed.resumeData;
+      return null;
+    } catch {
+      // The resume token can be an opaque, non-JSON string.
+      return raw.trim();
+    }
+  } catch {
+    // Missing or unreadable resume state falls back to a fresh download.
+    return null;
+  }
+}
+
+function saveResumeToken(fileSystem, resumeStateUri, downloadRef, bytesWritten, tracker) {
+  if (typeof fileSystem?.writeAsStringAsync !== 'function') return;
+  if (Math.abs(bytesWritten - tracker.savedAtBytes) < 2_000_000) return;
+  tracker.savedAtBytes = bytesWritten;
+  try {
+    const savable = typeof downloadRef.current?.savable === 'function' ? downloadRef.current.savable() : null;
+    const token = typeof savable === 'string' ? savable : savable?.resumeData ?? savable;
+    if (token === null || token === undefined) return;
+    const payload = typeof token === 'string' ? token : JSON.stringify(token);
+    const write = fileSystem.writeAsStringAsync(resumeStateUri, payload);
+    if (write && typeof write.catch === 'function') void write.catch(() => {});
+  } catch {
+    // Resume-state persistence is best-effort; the partial file is kept either way.
+  }
+}
+
+/**
+ * Reports whether the curated model is already installed ('installed'), is
+ * mid-download ('partial'), or has never been downloaded ('absent').
+ */
+export async function inspectModelDownloadState({ fileSystem, model = RECOMMENDED_LOCAL_MODEL } = {}) {
+  ensureRecommendedModelShape(model);
+  if (typeof fileSystem?.getInfoAsync !== 'function') throw new TypeError('FileSystem.getInfoAsync is required');
+  const directory = modelDirectory(fileSystem);
+  const destination = `${directory}${model.fileName}`;
+  const partial = `${destination}.part`;
+
+  const installed = await fileSystem.getInfoAsync(destination);
+  if (installed?.exists === true && installed.size === model.fileBytes) return 'installed';
+  const inProgress = await fileSystem.getInfoAsync(partial);
+  if (inProgress?.exists === true && Number.isSafeInteger(inProgress.size) && inProgress.size > 0) {
+    return 'partial';
+  }
+  return 'absent';
+}
+
+/**
+ * Download, size-check and SHA-256 verify one fixed, app-reviewed GGUF manifest.
+ * The model is stored in persistent app storage exactly once: an already
+ * verified install is reused without touching the network, and an interrupted
+ * download is resumed from its partial file instead of restarting.
+ */
 export async function downloadVerifiedLocalModel({
   fileSystem,
   model = RECOMMENDED_LOCAL_MODEL,
@@ -189,6 +255,7 @@ export async function downloadVerifiedLocalModel({
   await makeDirectory(fileSystem, directory);
   const destination = `${directory}${model.fileName}`;
   const partial = `${destination}.part`;
+  const resumeStateUri = resumeStateUriFor(partial);
 
   const existing = await fileSystem.getInfoAsync(destination);
   if (existing?.exists === true && existing.size === model.fileBytes) {
@@ -203,38 +270,80 @@ export async function downloadVerifiedLocalModel({
     }
   }
   if (existing?.exists === true) await removeFile(fileSystem, destination);
-  await removeFile(fileSystem, partial);
 
-  try {
-    let result;
-    if (typeof fileSystem.createDownloadResumable === 'function') {
-      const download = fileSystem.createDownloadResumable(
+  const canResume = typeof fileSystem.createDownloadResumable === 'function';
+  if (!canResume) {
+    // Plain downloads cannot continue a partial file; start clean instead.
+    await removeFile(fileSystem, partial);
+    await removeFile(fileSystem, resumeStateUri);
+  }
+
+  let result = null;
+  const maxAttempts = canResume ? 2 : 1;
+  for (let attempt = 0; attempt < maxAttempts && !result; attempt++) {
+    const partialInfo = await fileSystem.getInfoAsync(partial);
+    const hasPartial = partialInfo?.exists === true && Number.isSafeInteger(partialInfo.size) && partialInfo.size > 0;
+    const tryResume = canResume && attempt === 0 && hasPartial;
+
+    if (canResume) {
+      const resumeToken = tryResume ? await readResumeToken(fileSystem, resumeStateUri) : null;
+      if (tryResume && resumeToken === null) {
+        await removeFile(fileSystem, partial);
+        await removeFile(fileSystem, resumeStateUri);
+      }
+      const downloadRef = { current: null };
+      const tracker = { savedAtBytes: -2_000_000 };
+      const resumeTokenNow = tryResume && resumeToken !== null ? resumeToken : undefined;
+      downloadRef.current = fileSystem.createDownloadResumable(
         model.downloadUrl,
         partial,
         {},
         (progress) => {
+          const written = Math.max(0, progress?.totalBytesWritten ?? 0);
           const total = Number.isFinite(progress?.totalBytesExpectedToWrite) && progress.totalBytesExpectedToWrite > 0
             ? progress.totalBytesExpectedToWrite
             : model.fileBytes;
-          onProgress?.({
-            phase: 'download',
-            bytesWritten: Math.max(0, progress?.totalBytesWritten ?? 0),
-            bytesExpected: total,
-          });
+          onProgress?.({ phase: 'download', bytesWritten: written, bytesExpected: total });
+          saveResumeToken(fileSystem, resumeStateUri, downloadRef, written, tracker);
         },
+        ...(resumeTokenNow !== undefined ? [resumeTokenNow] : []),
       );
-      result = await download.downloadAsync();
+      try {
+        result = resumeTokenNow !== undefined
+          ? await downloadRef.current.resumeAsync()
+          : await downloadRef.current.downloadAsync();
+      } catch {
+        result = null;
+      }
     } else {
-      onProgress?.({ phase: 'download', bytesWritten: 0, bytesExpected: model.fileBytes });
-      result = await fileSystem.downloadAsync(model.downloadUrl, partial);
-      onProgress?.({ phase: 'download', bytesWritten: model.fileBytes, bytesExpected: model.fileBytes });
+      try {
+        onProgress?.({ phase: 'download', bytesWritten: 0, bytesExpected: model.fileBytes });
+        result = await fileSystem.downloadAsync(model.downloadUrl, partial);
+        onProgress?.({ phase: 'download', bytesWritten: model.fileBytes, bytesExpected: model.fileBytes });
+      } catch {
+        result = null;
+      }
     }
 
-    if (!result || !Number.isInteger(result.status) || result.status < 200 || result.status >= 300) {
-      throw new Error('The model download did not complete successfully. Check your connection and try again.');
+    const ok = result && Number.isInteger(result.status) && result.status >= 200 && result.status < 300;
+    if (!ok) {
+      result = null;
+      if (attempt + 1 >= maxAttempts) {
+        throw new Error(canResume
+          ? 'The model download was interrupted. The partial file is kept: the next attempt resumes from where it stopped.'
+          : 'The model download did not complete successfully. Check your connection and try again.');
+      }
+      // A failed resume falls back to one fresh download attempt.
+      await removeFile(fileSystem, partial);
+      await removeFile(fileSystem, resumeStateUri);
     }
+  }
+
+  try {
     const downloaded = await fileSystem.getInfoAsync(partial);
     if (downloaded?.exists !== true || downloaded.size !== model.fileBytes) {
+      await removeFile(fileSystem, partial);
+      await removeFile(fileSystem, resumeStateUri);
       throw new Error('The model download is incomplete. No model was installed; try again on Wi-Fi.');
     }
 
@@ -245,10 +354,13 @@ export async function downloadVerifiedLocalModel({
       onProgress,
     });
     if (actualHash !== model.sha256.toLowerCase()) {
+      await removeFile(fileSystem, partial);
+      await removeFile(fileSystem, resumeStateUri);
       throw new Error('The downloaded model failed its SHA-256 check. It was deleted and was not installed.');
     }
 
     await fileSystem.moveAsync({ from: partial, to: destination });
+    await removeFile(fileSystem, resumeStateUri);
     const installed = await fileSystem.getInfoAsync(destination);
     if (installed?.exists !== true || installed.size !== model.fileBytes) {
       await removeFile(fileSystem, destination);
@@ -257,7 +369,9 @@ export async function downloadVerifiedLocalModel({
     onProgress?.({ phase: 'ready', bytesWritten: model.fileBytes, bytesExpected: model.fileBytes });
     return createRecommendedModelRegistration(destination, model);
   } catch (error) {
-    await removeFile(fileSystem, partial);
+    // Keep the partial download and its resume state (saved during download)
+    // so the next attempt continues instead of downloading the whole model
+    // again. Only size/hash failures above delete them before throwing.
     throw error;
   }
 }

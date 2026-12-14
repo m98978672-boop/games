@@ -245,3 +245,33 @@ test('disconnecting OpenRouter removes the protected key and disables cloud rout
   assert.equal(agent.getCloudConnectionStatus().configured, false);
   assert.equal(secureStore.values.size, 0);
 });
+
+test('a failed runtime load keeps the model registered so the user never downloads it twice', async () => {
+  const storage = new MemoryStorage();
+  const failingRuntime = {
+    async loadModel() { throw new Error('llama init failed on this device'); },
+    async unload() {},
+    async execute() { throw new Error('not loaded'); },
+  };
+  const agent = new MobileAgent({
+    storage,
+    shareApi: { async share() { return {}; } },
+    localModelRuntime: failingRuntime,
+    idFactory: () => `task-${Math.random().toString(36).slice(2)}`,
+  });
+
+  await assert.rejects(agent.loadLocalModel(localModel()), /llama init failed/);
+  const saved = JSON.parse(await storage.getItem('phone-agent.local-model.v1'));
+  assert.equal(saved.id, 'open-small-1');
+  assert.equal(saved.modelPath, 'file:///models/open-small.gguf');
+  assert.equal(agent.getConfiguredModel().id, 'open-small-1');
+
+  // The next launch restores the same registration: loading it again needs no
+  // download and no re-verification of the file.
+  const runtimeCalls = [];
+  const { agent: restarted } = makeAgent({ storage, runtimeCalls });
+  await restarted.initialize();
+  assert.equal(restarted.getConfiguredModel().id, 'open-small-1');
+  await restarted.loadConfiguredModel();
+  assert.deepEqual(runtimeCalls.slice(0, 1), [['load', 'open-small-1']]);
+});
