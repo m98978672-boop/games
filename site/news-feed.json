@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-13T21:18:24.326Z",
+  "updatedAt": "2026-12-14T13:47:31.923Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-13T21:18:24.326Z",
+    "lastRunAt": "2026-12-14T13:47:31.923Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 44,
+    "totalRuns": 45,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,1328 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-habr-news-82180a911b",
+      "code": "T-083",
+      "category": "tech",
+      "title": "Исследователь с помощью ChatGPT нашёл закрытый ключ для технологии защиты медиаконтента HDCP",
+      "summary": "Один из основных разработчиков отладчика Binary Ninja Ли Сюйшэн обнаружил в прошивке монитора сертификат и закрытый ключ для технологии защиты медиаконтента HDCP (High‑bandwidth Digital Content Protection). Это произошло",
+      "body": [
+        "Один из основных разработчиков отладчика Binary Ninja Ли Сюйшэн обнаружил в прошивке монитора сертификат и закрытый ключ для технологии защиты медиаконтента HDCP (High‑bandwidth Digital Content Protection). Это произошло, когда он при помощи ChatGPT выполнял проверку прошивок на предмет возможной отправки данных на внешние серверы."
+      ],
+      "tags": [
+        "hdcp",
+        "защита контента",
+        "hdmi",
+        "4k"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1119920/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119920",
+      "publishedAt": "2026-12-14T13:47:18.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1119920/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119920"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-083.svg",
+      "imageCaption": "Обложка рубрики: Исследователь с помощью ChatGPT нашёл закрытый ключ для технологии защ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-594530982a",
+      "code": "T-084",
+      "category": "tech",
+      "title": "«Яндекс Книги» подвели итоги года: 80% времени пользователи слушали аудио",
+      "summary": "В 2026 году подписчики «Яндекс Книг» в среднем проводили за чтением и прослушиванием книг на 20% больше времени в месяц, чем годом ранее. К концу года уже 8 млн пользователей читают и слушают книги в сервисе, рассказали ",
+      "body": [
+        "В 2026 году подписчики «Яндекс Книг» в среднем проводили за чтением и прослушиванием книг на 20% больше времени в месяц, чем годом ранее. К концу года уже 8 млн пользователей читают и слушают книги в сервисе, рассказали Хабру в пресс‑службе компании."
+      ],
+      "tags": [
+        "яндекс книги",
+        "яндекс",
+        "итоги года 2026",
+        "аудиокниги"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1119922/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119922",
+      "publishedAt": "2026-12-14T13:45:53.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1119922/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119922"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-084.svg",
+      "imageCaption": "Обложка рубрики: «Яндекс Книги» подвели итоги года: 80% времени пользователи слушали ау",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-ec22ecfe19",
+      "code": "G-056",
+      "category": "games",
+      "title": "Авторы Nioh 3 задумались о будущем серии и возможных изменениях в четвертой части",
+      "summary": "17 декабря Nioh 3 получит дополнение Bloody Insurrection.",
+      "body": [
+        "17 декабря Nioh 3 получит дополнение Bloody Insurrection.",
+        "Студия Team NINJA и издательство Koei Tecmo рассматривают перспективы дальнейшего развития серии Nioh. По словам продюсера Кохэя Сибаты, если франшиза получит продолжение, разработчикам придется придумать новый игровой опыт, который позволит ей выделиться на фоне других представителей жанра Soulslike.",
+        "В интервью японскому изданию 4Gamer Сибата отметил, что сейчас команда полностью сосредоточена на создании дополнения Bloody Insurrection для Nioh 3, поэтому обсуждать конкретные планы на будущее пока преждевременно. При этом он лично хотел бы продолжать работу над серией, пока она пользуется поддержкой игроков.",
+        "По мнению продюсера, со времен выхода первой Nioh соулслайки значительно изменились. Если раньше подобные игры были относительно новым явлением, то теперь они стали привычной частью игровой индустрии. Поэтому разработчикам, планирующим выпуск следующей части, необходимо предложить аудитории что-то принципиально новое."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/14/avtory-nioh-3-zadumalis-o-budushhem-serii-i-vozmoznyx-izmeneniiax-v-cetvertoi-casti.html",
+      "publishedAt": "2026-12-14T13:45:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/14/avtory-nioh-3-zadumalis-o-budushhem-serii-i-vozmoznyx-izmeneniiax-v-cetvertoi-casti.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-056.svg",
+      "imageCaption": "Обложка рубрики: Авторы Nioh 3 задумались о будущем серии и возможных изменениях в четв",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-d5fbf314d7",
+      "code": "W-078",
+      "category": "world",
+      "title": "SHAMAN рассказал о концертах в ресторанах в 15 лет",
+      "summary": "SHAMAN рассказал о концертах в ресторанах в 15 лет",
+      "body": [
+        "SHAMAN рассказал о концертах в ресторанах в 15 лет. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Культура"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/14/shaman-rasskazal-o-kontsertah-v-restoranah-v-15-let/",
+      "publishedAt": "2026-12-14T13:41:10.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/14/shaman-rasskazal-o-kontsertah-v-restoranah-v-15-let/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-078.svg",
+      "imageCaption": "Обложка рубрики: SHAMAN рассказал о концертах в ресторанах в 15 лет",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-3e00781d1b",
+      "code": "W-076",
+      "category": "world",
+      "title": "Выбраны главные мемы уходящего года",
+      "summary": "Выбраны главные мемы уходящего года",
+      "body": [
+        "Выбраны главные мемы уходящего года. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Лента · Главное"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/extlink/2026/12/14/vybrany-glavnye-memy-uhodyaschego-goda/",
+      "publishedAt": "2026-12-14T13:41:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/extlink/2026/12/14/vybrany-glavnye-memy-uhodyaschego-goda/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-076.svg",
+      "imageCaption": "Обложка рубрики: Выбраны главные мемы уходящего года",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-eab65e9c3d",
+      "code": "W-077",
+      "category": "world",
+      "title": "Россиянка выставила властям счет за лечение кошки",
+      "summary": "Россиянка выставила властям счет за лечение кошки",
+      "body": [
+        "Россиянка выставила властям счет за лечение кошки. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Лента · Главное"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/extlink/2026/12/14/rossiyanka-vystavila-vlastyam-schet-za-lechenie-koshki/",
+      "publishedAt": "2026-12-14T13:41:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/extlink/2026/12/14/rossiyanka-vystavila-vlastyam-schet-za-lechenie-koshki/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-077.svg",
+      "imageCaption": "Обложка рубрики: Россиянка выставила властям счет за лечение кошки",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-031ff0d5ad",
+      "code": "T-085",
+      "category": "tech",
+      "title": "SensitiveData: от защиты переменных Kotlin до защищённого выполнения методов и нативного отображения данных",
+      "summary": "Для SensitiveData я написал небольшую виртуальную машину на C++, которая выполняет поддерживаемые операции из Kotlin-методов. В этой версии я добавил изменяемые значения ( var ) с отдельным состоянием для каждого экземпл",
+      "body": [
+        "Для SensitiveData я написал небольшую виртуальную машину на C++, которая выполняет поддерживаемые операции из Kotlin-методов. В этой версии я добавил изменяемые значения ( var ) с отдельным состоянием для каждого экземпляра класса и выполнение защищённых методов через @SensitiveMethod . Аннотация @SensitiveOutput позволяет выводить значение на экран напрямую из C++, без передачи открытого текста в Kotlin."
+      ],
+      "tags": [
+        "android",
+        "jni",
+        "c++",
+        "apk"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1119916/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119916",
+      "publishedAt": "2026-12-14T13:36:54.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1119916/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119916"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-085.svg",
+      "imageCaption": "Обложка рубрики: SensitiveData: от защиты переменных Kotlin до защищённого выполнения м",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-c58fa50544",
+      "code": "T-086",
+      "category": "tech",
+      "title": "Код за 20 долларов, генерация техдолга и агентная экономика: каким стал бэкенд в эпоху ИИ",
+      "summary": "Привет, Хабр! На связи Дмитрий Виноградов, руководитель разработки Центра гибридного интеллекта Рунити. Хотите знать, как ваши коллеги осваивают агентную разработку, пересматривают привычные инженерные подходы и решают з",
+      "body": [
+        "Привет, Хабр! На связи Дмитрий Виноградов, руководитель разработки Центра гибридного интеллекта Рунити. Хотите знать, как ваши коллеги осваивают агентную разработку, пересматривают привычные инженерные подходы и решают задачи, которых ещё пару лет назад не существовало ни в одном бэклоге? Мы тоже хотели. Поэтому расспросили Диму о том, как меняется его инженерная практика.",
+        "Дима проектирует агентные системы, экспериментирует с LLM, пишет код и уже двадцать лет проводит технические собеседования. Подозреваем, что многие из вопросов, которые мы задали ему, вы и сами не раз крутили у себя в голове. Стоит ли менять архитектуру приложения с оглядкой на ИИ? Какие навыки будут отличать сильного бэкендера? Сколько интеллекта нужно вашему продукту и как не разориться на инференсе? Собрали несколько инсайтов из практики нашей команды: от ренессанса TDD до первых опытов жизни в агентной экономике.",
+        "Будет и немного экзотики: обсудим инференс вместо зарплаты техписа, пользу нечитаемой для человека документации и перспективы бизнеса, клиентами которого становятся агенты. Надеемся, после прочтения вам захочется поспорить с Димой, поделиться своими находками или опробовать пару подходов на ближайшем спринте. За первыми двумя пунктами — добро пожаловать в комментарии."
+      ],
+      "tags": [
+        "бэкенд",
+        "ИИ-агенты",
+        "LLM",
+        "агентная разработка"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/runity/articles/1119914/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119914",
+      "publishedAt": "2026-12-14T13:36:05.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/runity/articles/1119914/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119914"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-086.svg",
+      "imageCaption": "Обложка рубрики: Код за 20 долларов, генерация техдолга и агентная экономика: каким ста",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-c66b831766",
+      "code": "G-057",
+      "category": "games",
+      "title": "Injustice 3 получит семь дополнительных бойцов после релиза",
+      "summary": "До релиза игры еще далеко, а разработчик уже подумывают, как ее нарезать на платный контент.",
+      "body": [
+        "До релиза игры еще далеко, а разработчик уже подумывают, как ее нарезать на платный контент.",
+        "NetherRealm Studios планирует выпустить семь дополнительных персонажей для файтинга Injustice 3 после его релиза.",
+        "Согласно описанию издания Premium Edition стоимостью $110, его владельцы получат доступ ко всем семи бойцам на неделю раньше остальных игроков. В состав расширенного издания также войдут альтернативный облик Хэла Джордана для Зеленого Фонаря и 1000 кристаллов Source Crystals.",
+        "Последняя валюта появилась еще в Injustice 2. С ее помощью можно приобретать косметические предметы, улучшать персонажей и открывать дополнительные возможности. В предыдущей игре кристаллы также продавались за реальные деньги. Warner Bros. Games пока не уточняла, сохранится ли такая система в третьей части."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/14/injustice-3-polucit-sem-dopolnitelnyx-boicov-posle-reliza.html",
+      "publishedAt": "2026-12-14T13:33:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/14/injustice-3-polucit-sem-dopolnitelnyx-boicov-posle-reliza.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-057.svg",
+      "imageCaption": "Обложка рубрики: Injustice 3 получит семь дополнительных бойцов после релиза",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-nplus1-0eadd50c6c",
+      "code": "S-700",
+      "category": "science",
+      "title": "С мезолитического охотника сняли скальп",
+      "summary": "Первобытный охотник-собиратель, который жил примерно семь тысяч лет назад на севере современной Германии, получил перед смертью как минимум две черепно-мозговые травмы, на что указал анализ его останков, найденных почти ",
+      "body": [
+        "Первобытный охотник-собиратель, который жил примерно семь тысяч лет назад на севере современной Германии, получил перед смертью как минимум две черепно-мозговые травмы, на что указал анализ его останков, найденных почти сто лет назад. Помимо прочего, европейские ученые зафиксировали на его костях многочисленные порезы, которые указали на то, что с этого представителя археологической культуры эртебёлле, по-видимому, сняли скальп. Об этом исследователи пишут в статье, которую опубликовали в Journal of Archaeological Science: Reports."
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/12/14/mesolithic-cranium-from-drigge",
+      "publishedAt": "2026-12-14T13:33:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/12/14/mesolithic-cranium-from-drigge"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-700.svg",
+      "imageCaption": "Обложка рубрики: С мезолитического охотника сняли скальп",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-0128268cce",
+      "code": "G-058",
+      "category": "games",
+      "title": "PlayStation рассчитывает использовать ИИ для сокращения расходов на разработку игр",
+      "summary": "Бюджеты многих игр уже давно перешагнули отметку в 200 млн долларов. Риски для студий просто огромные.",
+      "body": [
+        "Бюджеты многих игр уже давно перешагнули отметку в 200 млн долларов. Риски для студий просто огромные.",
+        "Технический директор PlayStation Studios Луис Вильегас считает, что искусственный интеллект может помочь игровым студиям справиться с растущими затратами на производство AAA-проектов. По его мнению, технологии позволят оптимизировать рабочие процессы и освободить сотрудников от выполнения рутинных задач, не прибегая к сокращению персонала.",
+        "Выступая на мероприятии Globant Converge, Вильегас рассказал о мерах, которые PlayStation рассматривает для сдерживания растущих бюджетов. По его словам, разработка некоторых современных игр обходится в 200 миллионов долларов и даже больше, что создает серьезные финансовые риски для издателей.",
+        "Мы говорим о бюджетах в 200 миллионов долларов, а в некоторых случаях и выше. Мы стараемся удерживать их на более низком уровне, но реальность такова, что некоторые игры получаются настолько масштабными, что становятся слишком большими, чтобы потерпеть неудачу. Таким образом, риски накапливаются, и я считаю это опасным для всей индустрии. Если провалится слишком много таких проектов, игровая индустрия начнет рушиться."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/14/playstation-rasscityvaet-ispolzovat-ii-dlia-sokrashheniia-rasxodov-na-razrabotku-igr.html",
+      "publishedAt": "2026-12-14T13:07:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/14/playstation-rasscityvaet-ispolzovat-ii-dlia-sokrashheniia-rasxodov-na-razrabotku-igr.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-058.svg",
+      "imageCaption": "Обложка рубрики: PlayStation рассчитывает использовать ИИ для сокращения расходов на ра",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-352086b906",
+      "code": "C-849",
+      "category": "security",
+      "title": "Человечество десятилетиями не могло разобраться даже с π + e. OpenAI пошла гораздо дальше",
+      "summary": "В основе новых доказательств OpenAI лежит арифметическая геометрия тензоров, выросшая из исследований вычислительной сложности.",
+      "body": [
+        "В основе новых доказательств OpenAI лежит арифметическая геометрия тензоров, выросшая из исследований вычислительной сложности."
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585543.php",
+      "publishedAt": "2026-12-14T13:05:15.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585543.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-849.svg",
+      "imageCaption": "Обложка рубрики: Человечество десятилетиями не могло разобраться даже с π + e. OpenAI п",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-baa87b3ebf",
+      "code": "W-075",
+      "category": "world",
+      "title": "Минобороны России объявило три перемирия в зоне СВО",
+      "summary": "Минобороны России объявило три перемирия в зоне СВО",
+      "body": [
+        "Минобороны России объявило три перемирия в зоне СВО. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/14/minoborony-vypustilo-zayavlenie-po-rezhimam-prekrascheniya-ognya-v-zone-svo/",
+      "publishedAt": "2026-12-14T13:04:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/14/minoborony-vypustilo-zayavlenie-po-rezhimam-prekrascheniya-ognya-v-zone-svo/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-075.svg",
+      "imageCaption": "Обложка рубрики: Минобороны России объявило три перемирия в зоне СВО",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-55119974be",
+      "code": "G-059",
+      "category": "games",
+      "title": "Обзор GTA VI, главные консольные эксклюзивы прошлого на ПК — самые интересные материалы за неделю",
+      "summary": "Краткий дайджест всех наших материалов за прошлую неделю, в которых мы всячески разбирали развлекательную индустрию.",
+      "body": [
+        "Краткий дайджест всех наших материалов за прошлую неделю, в которых мы всячески разбирали развлекательную индустрию.",
+        "Консольные эксклюзивы годами остаются недоступными для ПК-игроков — но не для энтузиастов . Фанатские порты на основе статической рекомпиляции и оболочек уже позволяют запустить на компьютере God of War, Bloodborne, The Legend of Zelda: The Wind Waker, Super Mario Odyssey и Forza Horizon 2 — с 4K, ультраширокими мониторами и высоким FPS",
+        "На длинной дистанции Джонни Джостар и Джайро Цеппели нужны друг другу. На финишной прямой каждый хочет оставить товарища позади. Лучшее в первых двенадцати сериях Гонки «Стальной Шар» — как раз эти минуты, когда трудно решить, за кого болеть",
+        "Happy Wheels — это безумная и кровавая игра . Редкий случай, когда кривизна идет на пользу, а популярность достигается усилиями фанатов. Здесь уровни удивляют и раздражают, но редко разочаровывают"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/14/obzor-gta-vi-glavnye-konsolnye-ekskliuzivy-proslogo-na-pk-samye-interesnye-materialy-za-nedeliu.html",
+      "publishedAt": "2026-12-14T12:51:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/14/obzor-gta-vi-glavnye-konsolnye-ekskliuzivy-proslogo-na-pk-samye-interesnye-materialy-za-nedeliu.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-059.svg",
+      "imageCaption": "Обложка рубрики: Обзор GTA VI, главные консольные эксклюзивы прошлого на ПК — самые инт",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-537fdbf00d",
+      "code": "C-915",
+      "category": "security",
+      "title": "Владельцам роутеров на OpenWrt пора проверить прошивки. В Dropbear обнаружена утечка секретных ключей",
+      "summary": "Кто-то шлёт вашему роутеру запросы и засекает паузы.",
+      "body": [
+        "Кто-то шлёт вашему роутеру запросы и засекает паузы."
+      ],
+      "tags": [
+        "Уязвимости нулевого дня/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585576.php",
+      "publishedAt": "2026-12-14T12:44:17.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585576.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-915.svg",
+      "imageCaption": "Обложка рубрики: Владельцам роутеров на OpenWrt пора проверить прошивки. В Dropbear обн",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-827241621a",
+      "code": "C-791",
+      "category": "security",
+      "title": "Провайдер заменил 11 тысяч абонентских устройств после взлома через уязвимость в прошивке",
+      "summary": "Даже исправное оборудование пришлось вывести из эксплуатации.",
+      "body": [
+        "Даже исправное оборудование пришлось вывести из эксплуатации."
+      ],
+      "tags": [
+        "Кибератаки/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585568.php",
+      "publishedAt": "2026-12-14T12:27:04.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585568.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-791.svg",
+      "imageCaption": "Обложка рубрики: Провайдер заменил 11 тысяч абонентских устройств после взлома через уя",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-nplus1-eff7645f3b",
+      "code": "S-889",
+      "category": "science",
+      "title": "Лак и конопляная ткань указали на вероятное место производства средневековой тарелки",
+      "summary": "Китайские ученые описали неплохо сохранившуюся тарелку, которую археологи обнаружили много лет назад в Синьцзяне во время раскопок некрополя Астана. Артефакт представлял собой деревянное изделие, которое покрыто слоями и",
+      "body": [
+        "Китайские ученые описали неплохо сохранившуюся тарелку, которую археологи обнаружили много лет назад в Синьцзяне во время раскопок некрополя Астана. Артефакт представлял собой деревянное изделие, которое покрыто слоями из конопляной ткани и лака. По всей видимости, ценный предмет, относящийся к VII веку нашей эры, попал на северо-запад современного Китая по Великому шелковому пути, а изготовили эту вещь, вполне вероятно, в районе среднего течения реки Янцзы, о чем исследователи пишут в статье, которую опубликовали в журнале Archaeological Research in Asi"
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/12/14/lacquered-plate-from-turpan",
+      "publishedAt": "2026-12-14T12:15:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/12/14/lacquered-plate-from-turpan"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-889.svg",
+      "imageCaption": "Обложка рубрики: Лак и конопляная ткань указали на вероятное место производства среднев",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-fce23c6497",
+      "code": "C-802",
+      "category": "security",
+      "title": "Исследователи заставили ИИ-агентов играть в Тетрис. Всё, чтобы защитить уязвимую инфраструктуру от атаки",
+      "summary": "Некоторые модели настолько увлеклись процессом, что забыли о первоначальной задаче.",
+      "body": [
+        "Некоторые модели настолько увлеклись процессом, что забыли о первоначальной задаче."
+      ],
+      "tags": [
+        "Отчеты/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585551.php",
+      "publishedAt": "2026-12-14T12:01:15.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585551.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-802.svg",
+      "imageCaption": "Обложка рубрики: Исследователи заставили ИИ-агентов играть в Тетрис. Всё, чтобы защитит",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-nplus1-ac9327a441",
+      "code": "S-803",
+      "category": "science",
+      "title": "Дикие рыбы различили дайверов в одинаковой одежде",
+      "summary": "Этологи выяснили, что дикие рыбы могут научиться различать дайверов в одинаковых гидрокостюмах. В полевых экспериментах чернохвостых облад и карасей-многозубов обучили различать двух дайверов в ластах и костюмах разных ц",
+      "body": [
+        "Этологи выяснили, что дикие рыбы могут научиться различать дайверов в одинаковых гидрокостюмах. В полевых экспериментах чернохвостых облад и карасей-многозубов обучили различать двух дайверов в ластах и костюмах разных цветов, а затем одели ныряльщиков одинаково. Сначала рыбы путали дайверов, но спустя 40 испытаний снова могли различить их. Ученые предположили, что рыбы опирались на другие, менее очевидные признаки — цвет волос, которые не спрятаны, или характер движений. Работа опубликована в журнале Biology Letters."
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/12/14/what-is-the-difference",
+      "publishedAt": "2026-12-14T11:56:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/12/14/what-is-the-difference"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-803.svg",
+      "imageCaption": "Обложка рубрики: Дикие рыбы различили дайверов в одинаковой одежде",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-4c7578938c",
+      "code": "C-001",
+      "category": "security",
+      "title": "Your CI/CD Pipeline Has Production Access. Who Controls It?",
+      "summary": "CI/CD pipeline security requires controlling who can modify workflows, which production systems jobs can access and how deployment credentials are used. CI/CD workflows with production access should be governed like any ",
+      "body": [
+        "CI/CD pipeline security requires controlling who can modify workflows, which production systems jobs can access and how deployment credentials are used. CI/CD workflows with production access should be governed like any other privileged identity.",
+        "A typical deployment job might retrieve a cloud credential, publish a container image and update a production service. If a third-party component"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2026/12/your-cicd-pipeline-has-production.html",
+      "publishedAt": "2026-12-14T11:40:03.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2026/12/your-cicd-pipeline-has-production.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-001.svg",
+      "imageCaption": "Обложка рубрики: Your CI/CD Pipeline Has Production Access. Who Controls It?",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-6adb7f7768",
+      "code": "T-087",
+      "category": "tech",
+      "title": "«Последняя надежда на то, что наш геймдев может»: в Steam стартовало открытое тестирование российского боевика «Война Миров: Сибирь»",
+      "summary": "Амбициозный приключенческий экшен «Война Миров: Сибирь» от основанной выходцами из 1C Game Studios российской студии «Мгла» пока не спешит к релизу, однако попробовать игру можно уже сейчас. Источник изображений: «Мгла»",
+      "body": [
+        "Амбициозный приключенческий экшен «Война Миров: Сибирь» от основанной выходцами из 1C Game Studios российской студии «Мгла» пока не спешит к релизу, однако попробовать игру можно уже сейчас. Источник изображений: «Мгла»"
+      ],
+      "tags": [
+        "- игры"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152606",
+      "publishedAt": "2026-12-14T11:16:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152606"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-087.svg",
+      "imageCaption": "Обложка рубрики: «Последняя надежда на то, что наш геймдев может»: в Steam стартовало о",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-30eca9f4e6",
+      "code": "W-080",
+      "category": "world",
+      "title": "Israel's new cabinet approves inquiry into 7 October 2023 attack",
+      "summary": "It is the first time Israel will investigate the authorities' failures which enabled the deadly Hamas-led attack.",
+      "body": [
+        "It is the first time Israel will investigate the authorities' failures which enabled the deadly Hamas-led attack."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cm930evq1nv1o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-14T11:03:53.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cm930evq1nv1o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-080.svg",
+      "imageCaption": "Обложка рубрики: Israel's new cabinet approves inquiry into 7 October 2023 attack",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-hackernews-sec-c89f7e7a58",
+      "code": "C-002",
+      "category": "security",
+      "title": "Malware Found in Official Mailbird Email Client Installers and In-App Updates for Windows",
+      "summary": "Some official Windows installers and in-app updates for Mailbird Next, the rebuilt version of the Mailbird email client, were modified to include malware, the company said over the weekend.",
+      "body": [
+        "Some official Windows installers and in-app updates for Mailbird Next, the rebuilt version of the Mailbird email client, were modified to include malware, the company said over the weekend.",
+        "The malware gave a potential attacker a way into an affected computer, and the company cannot confirm whether anyone used it. Genuine and tampered packages carried the same version number, 4.38.2, so"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2026/12/malware-found-in-official-mailbird.html",
+      "publishedAt": "2026-12-14T10:59:08.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2026/12/malware-found-in-official-mailbird.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-002.svg",
+      "imageCaption": "Обложка рубрики: Malware Found in Official Mailbird Email Client Installers and In-App ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nplus1-934baf1eab",
+      "code": "S-739",
+      "category": "science",
+      "title": "Колебания микрозеркала приблизили к квантовому пределу",
+      "summary": "Физики из США приблизили колебания микрозеркала к уровню нулевых квантовых флуктуаций. Они непрерывно следили за движением зеркала с помощью лазера и по записи измерений восстановили состояние, в котором минимальная дисп",
+      "body": [
+        "Физики из США приблизили колебания микрозеркала к уровню нулевых квантовых флуктуаций. Они непрерывно следили за движением зеркала с помощью лазера и по записи измерений восстановили состояние, в котором минимальная дисперсия составила 1,07 ± 0,04 от значения в основном квантовом состоянии. Это примерно в тысячу раз меньше, чем в предыдущем эксперименте с тем же методом. Статья опубликована в Nature Physics."
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/12/14/squeezing-to-quantum-regim",
+      "publishedAt": "2026-12-14T10:56:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/12/14/squeezing-to-quantum-regim"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-739.svg",
+      "imageCaption": "Обложка рубрики: Колебания микрозеркала приблизили к квантовому пределу",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-de696c3c4a",
+      "code": "T-088",
+      "category": "tech",
+      "title": "Рукотворное «солнце» горело 5,5 часов — китайский токамак побил 23-летний рекорд",
+      "summary": "Китайская компания Energy Singularity сообщила о новом достижении своего экспериментального термоядерного реактора HH70: 11 декабря 2026 года установка обеспечила непрерывное удержание плазмы в течение 19 835 секунд, или",
+      "body": [
+        "Китайская компания Energy Singularity сообщила о новом достижении своего экспериментального термоядерного реактора HH70: 11 декабря 2026 года установка обеспечила непрерывное удержание плазмы в течение 19 835 секунд, или приблизительно 5 часов 30 минут. Длительная работа реакторов необходима для функционирования коммерческих термоядерных электростанций и считается ключевым условием их повсеместного распространения. Источник изображения: ИИ-генерация ChatGPT/3DNews"
+      ],
+      "tags": [
+        "- на острие науки"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152607",
+      "publishedAt": "2026-12-14T10:45:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152607"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-088.svg",
+      "imageCaption": "Обложка рубрики: Рукотворное «солнце» горело 5,5 часов — китайский токамак побил 23-лет",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-top-902159e4a2",
+      "code": "F-712",
+      "category": "facts",
+      "title": "«Экзокостюм» разработчика: как мы переносим мобильные виджеты в BDUI с помощью ИИ‑агентов",
+      "summary": "При переносе мобильных виджетов приходится снова и снова проходить один и тот же путь — от разбора старого кода до проверки на двух платформах. В Яндекс Еде нам предстояло перевести около 100 виджетов с нативной реализац",
+      "body": [
+        "При переносе мобильных виджетов приходится снова и снова проходить один и тот же путь — от разбора старого кода до проверки на двух платформах. В Яндекс Еде нам предстояло перевести около 100 виджетов с нативной реализации на Backend‑Driven UI (BDUI). Так мы хотели унифицировать разработку интерфейсов, сократить дублирование между iOS и Android и быстрее доставлять изменения пользователям.",
+        "Для каждого виджета нужно разобраться в поведении на обеих платформах, сопоставить его с дизайном, восстановить контракты данных. Затем перенести логику, представление, навигацию и аналитику и проверить результат в пользовательских сценариях. Шаги повторяются, но у каждого виджета свои особенности, поэтому одних шаблонов для переноса недостаточно.",
+        "Мы попробовали поручить агенту анализ легаси‑кода, сравнение реализаций iOS и Android и подготовку изменений. Но одного запроса «Перенеси виджет на BDUI» оказалось мало. Чтобы повторять этот процесс для десятков компонентов, пришлось подготовить окружение, задать порядок работы, каждый раз сохранять результаты этапов и проверять сгенерированный код. Так задача миграции привела нас к идее «ИИ‑экзокостюма» разработчика.",
+        "Всем привет! Меня зовут Лев, я старший мобильный инженер в Яндекс Еде и в хорошем смысле слова вайбкодер. В статье я расскажу, как мы собрали этот «экзокостюм», какие ошибки он помогает ловить и где всё ещё нужны руки разработчика."
+      ],
+      "tags": [
+        "BDUI",
+        "ИИ-агенты",
+        "мобильная разработка",
+        "автоматизация разработки"
+      ],
+      "sourceName": "Хабр Популярное",
+      "sourceUrl": "https://habr.com/ru/companies/yandex/articles/1118376/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1118376",
+      "publishedAt": "2026-12-14T10:04:21.000Z",
+      "readMin": 1,
+      "icon": "⚡",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Популярное)",
+          "url": "https://habr.com/ru/companies/yandex/articles/1118376/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1118376"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/f-712.svg",
+      "imageCaption": "Обложка рубрики: «Экзокостюм» разработчика: как мы переносим мобильные виджеты в BDUI с",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-hackernews-sec-0b2eff589d",
+      "code": "C-003",
+      "category": "security",
+      "title": "Etherscan Says Attackers Exploited ASP.NET and IIS Flaws to Breach Some Servers",
+      "summary": "Ethereum blockchain explorer and search engine Etherscan disclosed on Monday that some of its servers were compromised by exploiting two recently disclosed security flaws in Microsoft ASP.NET and Internet Information Ser",
+      "body": [
+        "Ethereum blockchain explorer and search engine Etherscan disclosed on Monday that some of its servers were compromised by exploiting two recently disclosed security flaws in Microsoft ASP.NET and Internet Information Services (IIS), known as NemesIIS and IIS2Bleed, respectively.",
+        "\"In light of the recently disclosed NemesIIS vulnerability (CVE-2026-142748) and IIS2Bleed (CVE-2026-145705)"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2026/12/etherscan-says-attackers-exploited.html",
+      "publishedAt": "2026-12-14T10:03:00.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2026/12/etherscan-says-attackers-exploited.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-003.svg",
+      "imageCaption": "Обложка рубрики: Etherscan Says Attackers Exploited ASP.NET and IIS Flaws to Breach Som",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-636110e589",
+      "code": "T-089",
+      "category": "tech",
+      "title": "На 3DNews началось голосование за лучшую игру 2026 года по версии пользователей",
+      "summary": "Уходящий год прошёл под знаком нашумевшего криминального боевика с открытым миром GTA VI, однако на хите Rockstar Games свет клином не сошёлся. На 3DNews стартовало голосование за лучшую игру 2026 года. Источник изображе",
+      "body": [
+        "Уходящий год прошёл под знаком нашумевшего криминального боевика с открытым миром GTA VI, однако на хите Rockstar Games свет клином не сошёлся. На 3DNews стартовало голосование за лучшую игру 2026 года. Источник изображения: Rockstar Games"
+      ],
+      "tags": [
+        "- игры"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152590",
+      "publishedAt": "2026-12-14T09:45:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152590"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-089.svg",
+      "imageCaption": "Обложка рубрики: На 3DNews началось голосование за лучшую игру 2026 года по версии поль",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-c70b0b8373",
+      "code": "W-079",
+      "category": "world",
+      "title": "China earthquake kills 61 as rescuers search for survivors in freezing weather",
+      "summary": "Dozens are believed to be trapped as the quake in Gansu collapsed buildings and homes.",
+      "body": [
+        "Dozens are believed to be trapped as the quake in Gansu collapsed buildings and homes."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c6p9d30727jro?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-14T09:43:56.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c6p9d30727jro?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-079.svg",
+      "imageCaption": "Обложка рубрики: China earthquake kills 61 as rescuers search for survivors in freezing",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-hackernews-sec-ce24b80731",
+      "code": "C-746",
+      "category": "security",
+      "title": "India Orders WhatsApp, Telegram, and Signal to Bind Accounts to SIMs From January 2027",
+      "summary": "The Indian government has ordered major instant messaging apps like WhatsApp, Telegram, and Signal to allow new accounts to be created only with SIM binding starting January 1, 2027.",
+      "body": [
+        "The Indian government has ordered major instant messaging apps like WhatsApp, Telegram, and Signal to allow new accounts to be created only with SIM binding starting January 1, 2027.",
+        "\"Effective 1 January 2027, the app providers are required to create new user accounts only with SIM binding and to carry out SIM binding for user accounts already existing on 31 December 2026 in an automated manner"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2026/12/india-orders-whatsapp-telegram-and.html",
+      "publishedAt": "2026-12-14T09:28:23.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2026/12/india-orders-whatsapp-telegram-and.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-746.svg",
+      "imageCaption": "Обложка рубрики: India Orders WhatsApp, Telegram, and Signal to Bind Accounts to SIMs F",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-ee90b3cee9",
+      "code": "T-090",
+      "category": "tech",
+      "title": "OpenAI взяла реванш после провала GPT-6.2 — GPT-6.3 Astra ворвалась в число лучших ИИ-моделей",
+      "summary": "Разработанная OpenAI модель GPT-6.3 Astra показала высокие результаты в тестах и получила положительные отзывы от первых пользователей, позволив компании реабилитироваться после неудачи её предшественницы. «Пожалуйста, п",
+      "body": [
+        "Разработанная OpenAI модель GPT-6.3 Astra показала высокие результаты в тестах и получила положительные отзывы от первых пользователей, позволив компании реабилитироваться после неудачи её предшественницы. «Пожалуйста, простите нас за предыдущую модель, — написал глава OpenAI Сэм Альтман (Sam Altman) в анонсе нового релиза. — Мы вернулись в строй! Команда проделала блестящую работу». Источник изображения: OpenAI"
+      ],
+      "tags": [
+        "3DNews"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152600",
+      "publishedAt": "2026-12-14T09:26:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152600"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-090.svg",
+      "imageCaption": "Обложка рубрики: OpenAI взяла реванш после провала GPT-6.2 — GPT-6.3 Astra ворвалась в ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-0384f4a496",
+      "code": "W-081",
+      "category": "world",
+      "title": "Burnham says he will call out Putin if he joins G20 via video",
+      "summary": "The prime minister says he will demand an immediate ceasefire in Ukraine in any meeting with the Russian president.",
+      "body": [
+        "The prime minister says he will demand an immediate ceasefire in Ukraine in any meeting with the Russian president."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cmwy0zje01glo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-14T09:15:49.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cmwy0zje01glo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-081.svg",
+      "imageCaption": "Обложка рубрики: Burnham says he will call out Putin if he joins G20 via video",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-0273071bee",
+      "code": "W-082",
+      "category": "world",
+      "title": "Race to find survivors as dozens feared trapped in India coal mine",
+      "summary": "More than 50 workers are feared trapped underground after an explosion at a coal mine in West Bengal.",
+      "body": [
+        "More than 50 workers are feared trapped underground after an explosion at a coal mine in West Bengal."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c32l5875vrpqo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-14T06:57:45.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c32l5875vrpqo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-082.svg",
+      "imageCaption": "Обложка рубрики: Race to find survivors as dozens feared trapped in India coal mine",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nasa-787c9296a4",
+      "code": "S-904",
+      "category": "science",
+      "title": "APOD: 2026 December 14 – Wings of the Seagull Nebula",
+      "summary": "APOD: 2026 December 14 –…",
+      "body": [
+        "APOD: 2026 December 14 –…",
+        "Astronomy Picture of the Day",
+        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
+        "Wings of the Seagull Nebula"
+      ],
+      "tags": [
+        "APOD"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://science.nasa.gov/image-article/apod/apod-2026-december-14-wings-of-the-seagull-nebula/",
+      "publishedAt": "2026-12-14T05:05:00.000Z",
+      "readMin": 1,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://science.nasa.gov/image-article/apod/apod-2026-december-14-wings-of-the-seagull-nebula/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-904.svg",
+      "imageCaption": "Обложка рубрики: APOD: 2026 December 14 – Wings of the Seagull Nebula",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nasa-a1baac2e58",
+      "code": "S-935",
+      "category": "science",
+      "title": "Record Heat in California’s Coastal Waters",
+      "summary": "Record Heat in California’s…",
+      "body": [
+        "Record Heat in California’s…",
+        "Remote Sensing Technology",
+        "Blue Marble: Next Generation",
+        "The waters off the coast of California are running hot. The effects of a strengthening El Niño, stacked on top of an existing marine heat wave and long-term ocean warming, pushed sea surface temperatures into record-breaking territory in autumn 2026. What’s more, the thermal expansion of water has led to significant temporary rises in sea level along the coast, and the prolonged stretch of unusual ocean heat is disrupting fisheries and marine ecosystems."
+      ],
+      "tags": [
+        "Earth Observatory",
+        "Ocean Temperature"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://science.nasa.gov/earth/earth-observatory/record-heat-in-californias-coastal-waters/",
+      "publishedAt": "2026-12-14T05:01:00.000Z",
+      "readMin": 1,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://science.nasa.gov/earth/earth-observatory/record-heat-in-californias-coastal-waters/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-14",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-935.svg",
+      "imageCaption": "Обложка рубрики: Record Heat in California’s Coastal Waters",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-a9e4b16b69",
       "code": "W-744",
       "category": "world",
@@ -2754,1343 +4076,6 @@
       "autoPosted": true,
       "image": "site/assets/news/t-704.svg",
       "imageCaption": "Обложка рубрики: Пока Яндекс модерировал мою первую игру, я сделал ещё две",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-437164fc2b",
-      "code": "T-078",
-      "category": "tech",
-      "title": "Ответ на статью «Ролевая трансформация IT‑команд под влиянием ИИ»",
-      "summary": "Мой бывший коллега и один из очень немногих менеджеров, чье мнение мне по-настоящему важно, Сергей Гончарук, недавно написал статью “ Ролевая трансформация IT-команд под влиянием ИИ ”. Меня самого эта тема тоже давно инт",
-      "body": [
-        "Мой бывший коллега и один из очень немногих менеджеров, чье мнение мне по-настоящему важно, Сергей Гончарук, недавно написал статью “ Ролевая трансформация IT-команд под влиянием ИИ ”. Меня самого эта тема тоже давно интересует, так что я решил ответить на его статью отдельным небольшим материалом.",
-        "На мой взгляд, основные проблемы лежат не в том, где брать джунов, как выращивать новые кадры и в кого трансформировать текущих инженеров, тут всё как раз более-менее понятно. Посмотреть можно на модель Linux Kernel и дистрибутивов Linux. Если раньше любой уважающий себя системный администратор собирал свой Linux, то со временем эта функция отошла специальным командам на стороне вендоров/сообществ (создателей дистрибутивов) и сообществу Linux Kernel. И это никак не убило и не испортило системных администраторов: просто им больше не надо знать все нюансы "
-      ],
-      "tags": [
-        "будущее",
-        "будущее здесь",
-        "будущее человечества",
-        "будущее программирования"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/companies/aenix/articles/1119614/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119614",
-      "publishedAt": "2026-12-13T20:32:01.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/companies/aenix/articles/1119614/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119614"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-078.svg",
-      "imageCaption": "Обложка рубрики: Ответ на статью «Ролевая трансформация IT‑команд под влиянием ИИ»",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-d1d9babe43",
-      "code": "T-079",
-      "category": "tech",
-      "title": "Отпуск 2027 год: как получить максимум кэша на лапку в отпуске. Пособие для хитрых",
-      "summary": "До 17 декабря кадровые службы (а может, у вас этим занимается бухгалтерия) должны утвердить график отпусков на 2027 год — закон отводит на это минимум две недели до нового года (ч. 1 ст. 123 ТК РФ). Если не согласовать д",
-      "body": [
-        "До 17 декабря кадровые службы (а может, у вас этим занимается бухгалтерия) должны утвердить график отпусков на 2027 год — закон отводит на это минимум две недели до нового года (ч. 1 ст. 123 ТК РФ). Если не согласовать даты до четверга, компания проставит их сама и отправит вас отдыхать без всякого заявления.",
-        "Самое неприятное здесь даже не сам факт, а деньги. На одном и том же окладе две недели отпуска в январе и в марте могут дать ощутимую разницу.",
-        "Многие не знают, что без вашего письменного согласия компания не может сама нарезать 28 дней на куски . Но есть возможность навязанный отпуск реально сдвинуть, если кадры ошибутся в процедуре. Об этом внутри обзора."
-      ],
-      "tags": [
-        "отпуск 2027",
-        "график отпусков",
-        "трудовой кодекс",
-        "тк рф"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1119612/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119612",
-      "publishedAt": "2026-12-13T20:30:24.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1119612/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119612"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-079.svg",
-      "imageCaption": "Обложка рубрики: Отпуск 2027 год: как получить максимум кэша на лапку в отпуске. Пособи",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-8c4ff0810c",
-      "code": "W-073",
-      "category": "world",
-      "title": "What we know about the deadly Serbia factory blast",
-      "summary": "Authorities have not ruled out the possibility of sabotage triggering multiple explosions that killed 14 people and injured hundreds.",
-      "body": [
-        "Authorities have not ruled out the possibility of sabotage triggering multiple explosions that killed 14 people and injured hundreds."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c6jrevxpgnrgo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-13T20:26:25.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c6jrevxpgnrgo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-073.svg",
-      "imageCaption": "Обложка рубрики: What we know about the deadly Serbia factory blast",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-ce209404b0",
-      "code": "G-051",
-      "category": "games",
-      "title": "Терре-Хот в American Truck Simulator — новые скриншоты дополнения про штат Индиана",
-      "summary": "Географию миря ATS скоро расширят.",
-      "body": [
-        "Географию миря ATS скоро расширят.",
-        "Недавно авторы симулятора водителя-дальнобойщика American Truck Simulator опубликовали новый дневник, посвящённый разработке дополнения Indiana.",
-        "SCS Software предложила игрокам рассмотреть город Терре-Хот, который располагается в западной части штата Индиана на берегу реки Уобаш:",
-        "Город был основан в 1816 году, и его долгая история связана с транспортом, торговлей и промышленностью. Название происходит из французского языка и означает «высокая земля» — так назвали возвышенность над рекой Уобаш. Со временем город вырос и стал региональным центром, чему способствовали река, железные дороги и Национальная дорога [первая крупная дорога в США, построенная федеральным правительством]."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/terre-xot-v-american-truck-simulator-novye-skrinsoty-dopolneniia-pro-stat-indiana.html",
-      "publishedAt": "2026-12-13T20:26:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/terre-xot-v-american-truck-simulator-novye-skrinsoty-dopolneniia-pro-stat-indiana.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-051.svg",
-      "imageCaption": "Обложка рубрики: Терре-Хот в American Truck Simulator — новые скриншоты дополнения про ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-51780735a3",
-      "code": "W-068",
-      "category": "world",
-      "title": "На Западе назвали два условия, при которых Зеленский согласится на мир с Россией. Президента Украины призывают заключить сделку",
-      "summary": "На Западе назвали два условия, при которых Зеленский согласится на мир с Россией. Президента Украины призывают заключить сделку",
-      "body": [
-        "На Западе назвали два условия, при которых Зеленский согласится на мир с Россией. Президента Украины призывают заключить сделку. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/13/long-na-zapade-nazvali-dva-usloviya-pri-kotoryh-zelenskiy-soglasitsya-na-mir-s-rossiey-prezidenta-ukrainy-prizyvayut-zaklyuchit-sdelku/",
-      "publishedAt": "2026-12-13T20:19:27.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/13/long-na-zapade-nazvali-dva-usloviya-pri-kotoryh-zelenskiy-soglasitsya-na-mir-s-rossiey-prezidenta-ukrainy-prizyvayut-zaklyuchit-sdelku/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-068.svg",
-      "imageCaption": "Обложка рубрики: На Западе назвали два условия, при которых Зеленский согласится на мир",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-f4044a4d9d",
-      "code": "G-052",
-      "category": "games",
-      "title": "Скриншоты обновления Honkai Star Rail 4.8. miHoYo показала героев из ZZZ и скин Яо Гуан",
-      "summary": "Гардероб и линейку персонажей HSR скоро расширят.",
-      "body": [
-        "Гардероб и линейку персонажей HSR скоро расширят.",
-        "Недавно разработчики Honkai Star Rail провели презентацию грядущего обновления 4.8, получившего название Traveler from the Film Reel (или «Путешественник на киноплёнке» в русской локализации). После шоу miHoYo (HoYoverse) традиционно представила подборку скриншотов контента, который скоро появится в игре.",
-        "В версии Honkai Star Rail 4.8 будет коллаб с другой игрой miHoYo — в игре появятся играбельные персонажи из мира Zenless Zone Zero. Гостями станут: Астра Яо, а также Эллен Джо. По лору пара девушек отправляется из Нью-Эриду в Двумернию на отдых, однако в итоге оказываются вовлечены вместе с Первопроходцами в кризис связанный с аномалиями: теперь им предстоит разобраться с возникшими проблемами.",
-        "Источник изображения: miHoYo (HoYoverse) Источник изображения: miHoYo (HoYoverse) Авторы Honkai Star Rail 4.8 также показали скин — Яо Гуан сможет примерить новый образ:"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/skrinsoty-obnovleniia-honkai-star-rail-48-mihoyo-pokazala-geroev-iz-zzz-i-skin-iao-guan.html",
-      "publishedAt": "2026-12-13T20:14:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/skrinsoty-obnovleniia-honkai-star-rail-48-mihoyo-pokazala-geroev-iz-zzz-i-skin-iao-guan.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-052.svg",
-      "imageCaption": "Обложка рубрики: Скриншоты обновления Honkai Star Rail 4.8. miHoYo показала героев из Z",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-7a1d27a5e2",
-      "code": "G-053",
-      "category": "games",
-      "title": "Новые тизеры The Expanse: Osiris Reborn — Owlcat показала варианты происхождения главного героя, открывающие уникальные сюжетные арки",
-      "summary": "Решения игроков будут иметь далекоидущие последствия ещё на этапе создания персонажа.",
-      "body": [
-        "Решения игроков будут иметь далекоидущие последствия ещё на этапе создания персонажа.",
-        "Недавно студия Owlcat Games вновь напомнила игрокам про The Expanse: Osiris Reborn. Авторы научно-фантастической экшен-RPG опубликовали в социальной сети несколько тизеров.",
-        "На этот раз они выполнены в формате промо-баннеров — разработчики предложили игрокам рассмотреть три варианта происхождения главного героя. В игре будут представлены опции: землянин, марсианин, а также астер:",
-        "Owlcat Games объяснила, что для каждого происхождения будет доступна уникальная сюжетная арка: «целая цепочка квестов будет посвящена уникальным для каждого происхождения заданиям, которые помогут вам заслужить доверие и получить помощь от вашей фракции». Также выбор повлияет на отношения с соответствующей фракцией и будет «куча возможностей для отыгрыша»."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/novye-tizery-the-expanse-osiris-reborn-owlcat-pokazala-varianty-proisxozdeniia-glavnogo-geroia-otkryvaiushhie-unikalnye-siuzetnye-arki.html",
-      "publishedAt": "2026-12-13T19:56:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/novye-tizery-the-expanse-osiris-reborn-owlcat-pokazala-varianty-proisxozdeniia-glavnogo-geroia-otkryvaiushhie-unikalnye-siuzetnye-arki.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-053.svg",
-      "imageCaption": "Обложка рубрики: Новые тизеры The Expanse: Osiris Reborn — Owlcat показала варианты про",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-45e8d4505a",
-      "code": "G-712",
-      "category": "games",
-      "title": "Игроки вернулись в Dota 2 — Valve представила нового героя и обновила режим «Балаган безумия»",
-      "summary": "Некоторые игроки считают, что баланс стоит доработать.",
-      "body": [
-        "Некоторые игроки считают, что баланс стоит доработать.",
-        "В декабре Valve вернулась к Dota 2. Авторы условно-бесплатной MOBA-игры представили обновление с новым героем Bex & Bogg, а также расширили режим «Балаган безумия».",
-        "Разработчики позиционируют Bex & Bogg как новый геройский дуэт:",
-        "Выйдя на поле боя, неразлучные Бекс и Богг ведут себя как самые обыкновенные лучшие друзья: порождают неописуемые вселенские ужасы, доводят врагов до кровожадной потери рассудка и сливаются в кошмарный шар, пожирающий всё на своём пути."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/igroki-vernulis-v-dota-2-valve-predstavila-novogo-geroia-i-obnovila-rezim-balagan-bezumiia.html",
-      "publishedAt": "2026-12-13T19:46:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/igroki-vernulis-v-dota-2-valve-predstavila-novogo-geroia-i-obnovila-rezim-balagan-bezumiia.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-712.svg",
-      "imageCaption": "Обложка рубрики: Игроки вернулись в Dota 2 — Valve представила нового героя и обновила ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-2908e5ff06",
-      "code": "C-741",
-      "category": "security",
-      "title": "Веками люди боролись с хаосом ради точности часов. Квантовая физика предлагает обратное",
-      "summary": "Всего 11 квантовых спинов могут подсказать, как точнее измерять время.",
-      "body": [
-        "Всего 11 квантовых спинов могут подсказать, как точнее измерять время."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585523.php",
-      "publishedAt": "2026-12-13T19:32:41.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585523.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-741.svg",
-      "imageCaption": "Обложка рубрики: Веками люди боролись с хаосом ради точности часов. Квантовая физика пр",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-58d49cc4e6",
-      "code": "C-764",
-      "category": "security",
-      "title": "«Звёздные войны» становятся реальностью: Lockheed Martin готовит к запуску перехватчик ракет для боя в космосе",
-      "summary": "Понадобилось всего 17 месяцев, чтобы создать аппарат и подготовить его к первому полёту.",
-      "body": [
-        "Понадобилось всего 17 месяцев, чтобы создать аппарат и подготовить его к первому полёту."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585522.php",
-      "publishedAt": "2026-12-13T18:18:02.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585522.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-764.svg",
-      "imageCaption": "Обложка рубрики: «Звёздные войны» становятся реальностью: Lockheed Martin готовит к зап",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-3dnews-3e4228a732",
-      "code": "T-080",
-      "category": "tech",
-      "title": "Microsoft начала брать $20 в год за игру в «Солитер» без рекламы — но она всё равно появляется",
-      "summary": "Знакомый многим пользователям Windows пасьянс «Солитер» теперь предлагает платное отключение рекламы. Microsoft продаёт подписку Premium за $3 в месяц или $20 в год, хотя сама игра остаётся бесплатной. При этом некоторые",
-      "body": [
-        "Знакомый многим пользователям Windows пасьянс «Солитер» теперь предлагает платное отключение рекламы. Microsoft продаёт подписку Premium за $3 в месяц или $20 в год, хотя сама игра остаётся бесплатной. При этом некоторые пользователи утверждают, что рекламные объявления продолжают появляться даже после оплаты. Источник изображений: techspot.com"
-      ],
-      "tags": [
-        "- игры"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152585",
-      "publishedAt": "2026-12-13T18:05:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152585"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-080.svg",
-      "imageCaption": "Обложка рубрики: Microsoft начала брать $20 в год за игру в «Солитер» без рекламы — но ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-87b511e8c7",
-      "code": "T-081",
-      "category": "tech",
-      "title": "Голуби-биодроны Neiry оказались под вопросом — учёные усомнились в характеристиках и этичности",
-      "summary": "Сообщение российской нейротехнологической компании Neiry о создании управляемых голубей-биодронов вызвали сомнения у независимых учёных. Специалисты ставят под вопрос не только возможности технологии, но и её безопасност",
-      "body": [
-        "Сообщение российской нейротехнологической компании Neiry о создании управляемых голубей-биодронов вызвали сомнения у независимых учёных. Специалисты ставят под вопрос не только возможности технологии, но и её безопасность для птиц, а также этичность подобных экспериментов. Сама компания пока не представила независимых доказательств заявленных возможностей своих разработок, но заявляет, что «вся работа с птицами ведётся в соответствии с утверждённым этическим протоколом». Источник изображения: Neiry"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152583",
-      "publishedAt": "2026-12-13T17:57:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152583"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-081.svg",
-      "imageCaption": "Обложка рубрики: Голуби-биодроны Neiry оказались под вопросом — учёные усомнились в хар",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-a613c87cc2",
-      "code": "C-856",
-      "category": "security",
-      "title": "Роскомнадзор, у нас проблемы с Python. Остался последний рабочий IP",
-      "summary": "Из четырёх IPv4-адресов PyPI только один стабильно доступен из большинства проверенных российских сетей.",
-      "body": [
-        "Из четырёх IPv4-адресов PyPI только один стабильно доступен из большинства проверенных российских сетей."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585544.php",
-      "publishedAt": "2026-12-13T17:03:56.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585544.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-856.svg",
-      "imageCaption": "Обложка рубрики: Роскомнадзор, у нас проблемы с Python. Остался последний рабочий IP",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-cb26bf8a91",
-      "code": "S-804",
-      "category": "science",
-      "title": "Kazakhstan Joins Artemis Accords as NASA Reaches Record Signing Year",
-      "summary": "NASA Administrator Jared Isaacman, right, President Kassym-Jomart Tokayev of the Republic of Kazakhstan, center left, and Zhaslan Madiyev, Deputy Prime Minister and Minister of Artificial Intelligence and Digital Develop",
-      "body": [
-        "NASA Administrator Jared Isaacman, right, President Kassym-Jomart Tokayev of the Republic of Kazakhstan, center left, and Zhaslan Madiyev, Deputy Prime Minister and Minister of Artificial Intelligence and Digital Development of the Republic of Kazakhstan, upper left, are seen during a bilateral meeting during the G20 following the signing of the Artemis Accords, Sunday, Dec. 13, 2026, in Miami Beach, Fla.",
-        "The Republic of Kazakhstan became the 79th signatory to the Artemis Accords Sunday, expanding the coalition of like-minded nations working alongside the United States to advance safe and transparent space exploration. This signature brought the number of countries joining the Artemis Accords in 2026 to a record 20, the most in a single year.",
-        "Kazakhstan Deputy Prime Minister and Minister of Artificial Intelligence and Digital Development Zhaslan Madiyev signed the accords in Miami Beach on the sidelines of the Group of 20 Leaders’ Summit. NASA Administrator Jared Isaacman and State Department Assistant Secretary for South and Central Asian Affairs S. Paul Kapur were also present.",
-        "“Kazakhstan has been at the center of humanity’s journey into space from the very beginning, and today we are proud to welcome them to the Artemis Accords and the growing coalition helping shape the future of exploration,” said Isaacman. “As we return astronauts to the Moon, establish an enduring presence there, and prepare for Mars, we have an extraordinary opportunity to build upon that legacy. It is fitting that a nation with such a remarkable place in the history of human spaceflight will now help write its next great chapter.”"
-      ],
-      "tags": [
-        "Artemis Accords"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://www.nasa.gov/news-release/kazakhstan-joins-artemis-accords-as-nasa-reaches-record-signing-year/",
-      "publishedAt": "2026-12-13T16:59:26.000Z",
-      "readMin": 2,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://www.nasa.gov/news-release/kazakhstan-joins-artemis-accords-as-nasa-reaches-record-signing-year/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-804.svg",
-      "imageCaption": "Обложка рубрики: Kazakhstan Joins Artemis Accords as NASA Reaches Record Signing Year",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-7f70c88fb7",
-      "code": "C-824",
-      "category": "security",
-      "title": "Запрет на взлом шифров развяжет руки хакерам: криптографы восстали против ограничений OpenAI и Anthropic",
-      "summary": "Разработчики нейросетей опасаются последствий собственных открытий.",
-      "body": [
-        "Разработчики нейросетей опасаются последствий собственных открытий."
-      ],
-      "tags": [
-        "Информация/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585510.php",
-      "publishedAt": "2026-12-13T16:11:20.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585510.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-824.svg",
-      "imageCaption": "Обложка рубрики: Запрет на взлом шифров развяжет руки хакерам: криптографы восстали про",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-d265611714",
-      "code": "G-049",
-      "category": "games",
-      "title": "Две героини из Zenless Zone Zero появятся в Honkai: Star Rail с 23 декабря",
-      "summary": "В Honkai: Star Rail версии 4.8 пройдёт совместное событие с Zenless Zone Zero. В Двумернию прибудут гости из Нью-Эриду — Эллен и Астра Яо. Вместе с Первопроходцами они окажутся в эпицентре аномального бедствия, вызванног",
-      "body": [
-        "В Honkai: Star Rail версии 4.8 пройдёт совместное событие с Zenless Zone Zero. В Двумернию прибудут гости из Нью-Эриду — Эллен и Астра Яо. Вместе с Первопроходцами они окажутся в эпицентре аномального бедствия, вызванного неуправляемыми эфемерами и таинственной чёрной дырой. Также грядёт коллаборация с серией ремейков Final Fantasy VII, но не в ближайшем патче, а в 2027 году.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73885/dve_geroini_iz_zenless_zone_zero_poyavyatsya_v_honkai_star_rail_s_23_dekabrya",
-      "publishedAt": "2026-12-13T15:44:04.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73885/dve_geroini_iz_zenless_zone_zero_poyavyatsya_v_honkai_star_rail_s_23_dekabrya"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-049.svg",
-      "imageCaption": "Обложка рубрики: Две героини из Zenless Zone Zero появятся в Honkai: Star Rail с 23 дек",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-512b3925ac",
-      "code": "T-082",
-      "category": "tech",
-      "title": "ИИ целиком прошёл Cyberpunk 2077 без помощи человека менее чем за сутки — а ещё победил почти всех боссов в Black Myth: Wukong",
-      "summary": "Исследователи из ведущих университетов Сингапура представили ИИ-агента под названием Lumine 2, созданного на базе модели Qwen3.5-9B. Его главная особенность: возможность проходить современные видеоигры целиком без участи",
-      "body": [
-        "Исследователи из ведущих университетов Сингапура представили ИИ-агента под названием Lumine 2, созданного на базе модели Qwen3.5-9B. Его главная особенность: возможность проходить современные видеоигры целиком без участия игрока-человека. Источник изображения: Cyberpunk 2077, CD Projekt RED"
-      ],
-      "tags": [
-        "- игры"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152579",
-      "publishedAt": "2026-12-13T15:41:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152579"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-082.svg",
-      "imageCaption": "Обложка рубрики: ИИ целиком прошёл Cyberpunk 2077 без помощи человека менее чем за сутк",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-b93331f2cc",
-      "code": "F-978",
-      "category": "facts",
-      "title": "Вайб‑импотенция",
-      "summary": "Термин «вайб-импотенция», конечно, выдуманный. Я не смог подобрать более ёмкого определения для явления, о котором хочу поговорить. Надеюсь, в тексте мне удастся передать его суть, хоть это и нелегко.",
-      "body": [
-        "Термин «вайб-импотенция», конечно, выдуманный. Я не смог подобрать более ёмкого определения для явления, о котором хочу поговорить. Надеюсь, в тексте мне удастся передать его суть, хоть это и нелегко.",
-        "Нелегко потому, что явление это – очень свежее. Оно буквально рождается на наших глазах, прямо сейчас. Кратко, вайб-импотенция – это неспособность решить сложную рабочую задачу без нейросети."
-      ],
-      "tags": [
-        "черт знает что"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1119526/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119526",
-      "publishedAt": "2026-12-13T14:15:20.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1119526/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119526"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-978.svg",
-      "imageCaption": "Обложка рубрики: Вайб‑импотенция",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-76dd66f8fd",
-      "code": "T-706",
-      "category": "tech",
-      "title": "Люди хотят, чтобы ИИ работал за них, но не думал вместо них — Anthropic опросила почти полмиллиона пользователей",
-      "summary": "Anthropic опубликовала результаты масштабного исследования отношения людей к искусственному интеллекту. Компания собрала почти 490 тыс. интервью в 180 странах, выяснив, чего пользователи ждут от ИИ, какие сферы жизни хот",
-      "body": [
-        "Anthropic опубликовала результаты масштабного исследования отношения людей к искусственному интеллекту. Компания собрала почти 490 тыс. интервью в 180 странах, выяснив, чего пользователи ждут от ИИ, какие сферы жизни хотели бы изменить с его помощью и что предпочли бы оставить нетронутым. Оказалось, что жители более богатых стран чаще призывают уделять внимание безопасности ИИ, тогда как в менее богатых регионах на первый план выходит доступность технологии. Источник изображения: Anthropic"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152578",
-      "publishedAt": "2026-12-13T13:50:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152578"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-706.svg",
-      "imageCaption": "Обложка рубрики: Люди хотят, чтобы ИИ работал за них, но не думал вместо них — Anthropi",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-3093ea9f6e",
-      "code": "F-832",
-      "category": "facts",
-      "title": "Глазами противника: как в 1997 году без исходников вписали в DOOM2.EXE «картинку в картинке»",
-      "summary": "Кто играл в Doom II по модему, через нуль‑модемный кабель или по IPX в компьютерном классе, помнит deathmatch. Второй игрок прячется где‑то на MAP01, и единственное, что ты о нём знаешь, это цифра FRAG на статус‑баре.",
-      "body": [
-        "Кто играл в Doom II по модему, через нуль‑модемный кабель или по IPX в компьютерном классе, помнит deathmatch. Второй игрок прячется где‑то на MAP01, и единственное, что ты о нём знаешь, это цифра FRAG на статус‑баре.",
-        "А теперь представьте, что в правом верхнем углу экрана есть маленькое окошко, в котором видно то, что видит соперник. Не карта и не точка на радаре, а настоящая трёхмерная картинка из его глаз, отрисованная движком Doom в реальном времени. Под окошком счёт фрагов, слева его здоровье. Когда он погибает, окошко заранее показывает, где он возродится.",
-        "Всё это существовало в 1997 году. Это сделал неизвестный автор (или если он известен — отзовись! — ибо страна должна знать своих героев), однозначно из постсоветского пространства, и сделал это без исходного кода Doom : дописал 5,4 КБ ассемблерного кода прямо внутрь скомпилированного DOOM2.EXE ."
-      ],
-      "tags": [
-        "doom 2"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1119488/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119488",
-      "publishedAt": "2026-12-13T11:40:35.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1119488/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119488"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-832.svg",
-      "imageCaption": "Обложка рубрики: Глазами противника: как в 1997 году без исходников вписали в DOOM2.EXE",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-ca0f3cfbdc",
-      "code": "W-074",
-      "category": "world",
-      "title": "Republicans win last two House seats of midterms following Louisiana runoffs",
-      "summary": "Saturday's vote was triggered after no candidate won a majority in November's midterm elections.",
-      "body": [
-        "Saturday's vote was triggered after no candidate won a majority in November's midterm elections."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cky86e85y1p2o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-13T11:33:40.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cky86e85y1p2o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-074.svg",
-      "imageCaption": "Обложка рубрики: Republicans win last two House seats of midterms following Louisiana r",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-b429dbfcb1",
-      "code": "W-072",
-      "category": "world",
-      "title": "Smoke rises from site of Serbia blast as cause remains unclear",
-      "summary": "The blast killed 13 people and injured almost 1,800 others, with residents still not allowed to return to their homes.",
-      "body": [
-        "The blast killed 13 people and injured almost 1,800 others, with residents still not allowed to return to their homes."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/videos/cq39gmk09wk7o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-13T10:38:08.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/videos/cq39gmk09wk7o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-072.svg",
-      "imageCaption": "Обложка рубрики: Smoke rises from site of Serbia blast as cause remains unclear",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-7b399b66c5",
-      "code": "F-841",
-      "category": "facts",
-      "title": "Гид по накопителям энергии: Часть I. Гравитация против здравого смысла",
-      "summary": "Литий-ионная батарея — лучшее, что случилось с вашим смартфоном и худшее, что может произойти с энергосистемой целой страны.",
-      "body": [
-        "Литий-ионная батарея — лучшее, что случилось с вашим смартфоном и худшее, что может произойти с энергосистемой целой страны.",
-        "Я серьёзно. Пока техноблогеры обсуждают ёмкость очередного iPhone, инженеры-энергетики решают задачу другого порядка: как запитать десятимиллионный мегаполис безветренной пасмурной ночью, когда солнечные панели бесполезны, ветряки стоят, а литий-ионные батареи нужного объёма стоят бы как годовой бюджет небольшой страны. Срок жизни химических аккумуляторов 10–15 лет, со временем они деградируют и требуют для производства редких металлов, которые еще нужно где-то добыть. В общем, это не самый удачный фундамент для энергосистемы, которая должна проработать ",
-        "Так что же делать? Инженеры по всему миру предлагают неожиданные решения: забыть про сложную химию и вернуться к тому, что мы проходили на физике в восьмом классе. Гравитация, давление, температура, кинетическая энергия — порой для решения масштабных проблем, нужно мыслить фундаментальными силами."
-      ],
-      "tags": [
-        "энергетика",
-        "зеленая энергия",
-        "накопители энергии",
-        "история"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1119302/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119302",
-      "publishedAt": "2026-12-13T08:31:08.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1119302/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119302"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-841.svg",
-      "imageCaption": "Обложка рубрики: Гид по накопителям энергии: Часть I. Гравитация против здравого смысла",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-58bafc4b24",
-      "code": "F-957",
-      "category": "facts",
-      "title": "В прошлую субботу в Fortnite одновременно играли почти 20 миллионов человек. Это главная игра поколения",
-      "summary": "В прошлую субботу, 5 декабря, в Fortnite одновременно находилось почти 20 миллионов человек. Поводом стало масштабное внутриигровое событие Out of Time, которым Epic Games завершила седьмую главу королевской битвы. По да",
-      "body": [
-        "В прошлую субботу, 5 декабря, в Fortnite одновременно находилось почти 20 миллионов человек. Поводом стало масштабное внутриигровое событие Out of Time, которым Epic Games завершила седьмую главу королевской битвы. По данным API компании, пиковый показатель составил около 19,3 млн игроков. Для сравнения: знаменитое событие с Галактусом в 2020 году собрало 15,3 млн человек.",
-        "И знаете, что самое интересное? Fortnite уже давно перестал быть просто мультяшной стрелялкой, где сто человек высаживаются на остров, собирают оружие и пытаются перестрелять друг друга."
-      ],
-      "tags": [
-        "fortnite",
-        "epic games",
-        "игровая индустрия",
-        "геймдев"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/companies/timeweb/articles/1118330/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1118330",
-      "publishedAt": "2026-12-13T08:05:06.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/companies/timeweb/articles/1118330/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1118330"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-957.svg",
-      "imageCaption": "Обложка рубрики: В прошлую субботу в Fortnite одновременно играли почти 20 миллионов че",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-fd5b7b3554",
-      "code": "C-742",
-      "category": "security",
-      "title": "China-Linked Hackers Use Nepal-Tibet Flood Lures in Sliver Phishing Campaign Targeting Over 200",
-      "summary": "A China-nexus threat actor has been observed leveraging lures related to the August 2026 Nepal-Tibet floods to target Tibetan organizations with an aim to deliver the Sliver implant.",
-      "body": [
-        "A China-nexus threat actor has been observed leveraging lures related to the August 2026 Nepal-Tibet floods to target Tibetan organizations with an aim to deliver the Sliver implant.",
-        "The targeted spear-phishing campaigns have been attributed to a cyber espionage group that Volexity tracks as StormBamboo (formerly StormCloud), which overlaps with clusters known as Bronze Highland,"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/china-linked-hackers-use-nepal-tibet.html",
-      "publishedAt": "2026-12-13T06:14:43.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/china-linked-hackers-use-nepal-tibet.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-742.svg",
-      "imageCaption": "Обложка рубрики: China-Linked Hackers Use Nepal-Tibet Flood Lures in Sliver Phishing Ca",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-77e07cfa92",
-      "code": "S-715",
-      "category": "science",
-      "title": "APOD: 2026 December 13 – Geminid Meteors over MAGIC Telescopes",
-      "summary": "APOD: 2026 December 13 –…",
-      "body": [
-        "APOD: 2026 December 13 –…",
-        "Astronomy Picture of the Day",
-        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
-        "Geminid Meteors over MAGIC Telescopes"
-      ],
-      "tags": [
-        "APOD"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://science.nasa.gov/image-article/apod-2026-december-13-geminid-meteors-over-magic-telescopes/",
-      "publishedAt": "2026-12-13T05:05:00.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://science.nasa.gov/image-article/apod-2026-december-13-geminid-meteors-over-magic-telescopes/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-715.svg",
-      "imageCaption": "Обложка рубрики: APOD: 2026 December 13 – Geminid Meteors over MAGIC Telescopes",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-news-d39d742594",
-      "code": "T-070",
-      "category": "tech",
-      "title": "Быть забытым хуже, чем нелюбимым: что нужно Pascal, чтобы его выбирали для новых проектов",
-      "summary": "2 декабря 2026 года RemObjects опубликовала транскрипт доклада «What Could Object Pascal Look Like in 2030?». Его прочитал на немецкой конференции EKON Дэйв Миллингтон, который в RemObjects работает над компилятором Oxyg",
-      "body": [
-        "2 декабря 2026 года RemObjects опубликовала транскрипт доклада «What Could Object Pascal Look Like in 2030?». Его прочитал на немецкой конференции EKON Дэйв Миллингтон, который в RemObjects работает над компилятором Oxygene. Привожу здесь обзор доклада с некоторыми моими комментариями."
-      ],
-      "tags": [
-        "pascal",
-        "lazarus ide",
-        "oxygene",
-        "kylix"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1119298/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119298",
-      "publishedAt": "2026-12-13T04:01:49.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1119298/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119298"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-070.svg",
-      "imageCaption": "Обложка рубрики: Быть забытым хуже, чем нелюбимым: что нужно Pascal, чтобы его выбирали",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-9fa63c20d1",
-      "code": "W-062",
-      "category": "world",
-      "title": "Дерматолог назвала главную ошибку в уходе за проблемной кожей в холода",
-      "summary": "Дерматолог назвала главную ошибку в уходе за проблемной кожей в холода",
-      "body": [
-        "Дерматолог назвала главную ошибку в уходе за проблемной кожей в холода. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Забота о себе"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/13/dermatolog-nazvala-glavnuyu-oshibku-v-uhode-za-problemnoy-kozhey-v-holoda/",
-      "publishedAt": "2026-12-13T04:00:32.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/13/dermatolog-nazvala-glavnuyu-oshibku-v-uhode-za-problemnoy-kozhey-v-holoda/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-062.svg",
-      "imageCaption": "Обложка рубрики: Дерматолог назвала главную ошибку в уходе за проблемной кожей в холода",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-cdd2e09651",
-      "code": "W-063",
-      "category": "world",
-      "title": "Появились кадры мощного пожара в административном здании в Ставрополе",
-      "summary": "Появились кадры мощного пожара в административном здании в Ставрополе",
-      "body": [
-        "Появились кадры мощного пожара в административном здании в Ставрополе. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/13/poyavilis-kadry-moschnogo-pozhara-v-administrativnom-zdanii-v-stavropole/",
-      "publishedAt": "2026-12-13T03:55:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/13/poyavilis-kadry-moschnogo-pozhara-v-administrativnom-zdanii-v-stavropole/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-063.svg",
-      "imageCaption": "Обложка рубрики: Появились кадры мощного пожара в административном здании в Ставрополе",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-7ff77a88c0",
-      "code": "W-706",
-      "category": "world",
-      "title": "Украина столкнулась с серьезной проблемой",
-      "summary": "Украина столкнулась с серьезной проблемой",
-      "body": [
-        "Украина столкнулась с серьезной проблемой. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Бывший СССР"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/13/ukraina-stolknulas-s-serieznoy-problemoy/",
-      "publishedAt": "2026-12-13T03:50:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/13/ukraina-stolknulas-s-serieznoy-problemoy/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-706.svg",
-      "imageCaption": "Обложка рубрики: Украина столкнулась с серьезной проблемой",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-ee83123ef3",
-      "code": "G-045",
-      "category": "games",
-      "title": "«Это конец для CDPR»: Авторов The Witcher 4 раскритиковали за появление Леди Гаги в игре — фанаты «Ведьмака» заступились за знаменитость",
-      "summary": "Не всех радует перспектива появления звезды в игре.",
-      "body": [
-        "Не всех радует перспектива появления звезды в игре.",
-        "В ходе The Game Awards 2026 авторы The Witcher 4 опубликовали новый трейлер. CD Projekt RED подтвердила давнюю фанатскую теорию: к проекту привлекли Леди Гагу — известную певицу, а также актрису.",
-        "В The Witcher 4 она исполнит роль губернатора Цинтры по имени Аурелия Вандерхофф. Объявление об участии звезды получило смешанные отзывы: некоторые пользователи и медиа выступили с критикой. По мнению недовольных «известное лицо» будет мешать погружению в фэнтезийный мир.",
-        "Однако на защиту Леди Гаги встали фанаты «Ведьмака». Участники сообщества отметили, что её внешность подходит героине, роль которой она исполняет (Гага также записывала движения для Аурелии)."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/eto-konec-dlia-cdpr-avtorov-the-witcher-4-raskritikovali-za-privlecenie-ledi-gagi-fanaty-zastupilis-za-znamenitost.html",
-      "publishedAt": "2026-12-13T03:36:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/eto-konec-dlia-cdpr-avtorov-the-witcher-4-raskritikovali-za-privlecenie-ledi-gagi-fanaty-zastupilis-za-znamenitost.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-045.svg",
-      "imageCaption": "Обложка рубрики: «Это конец для CDPR»: Авторов The Witcher 4 раскритиковали за появлени",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-271257ff08",
-      "code": "G-046",
-      "category": "games",
-      "title": "CDPR представила праздничный постер The Witcher 4 — игра получила миллион вишлистов менее чем за 24 часа",
-      "summary": "Разработчики привлекли к себе много внимания.",
-      "body": [
-        "Разработчики привлекли к себе много внимания.",
-        "Недавно CD Projekt RED показала новый трейлер The Witcher 4 в ходе The Game Awards 2026, а также открыла страницу в Steam. Игроки начали активно добавлять проект в «список желаемого» и вскоре разработчики отметили первую веху.",
-        "Авторы The Witcher 4 представили праздничный постер в честь первого миллиона вишлистов и поблагодарили сообщество за поддержку:",
-        "1 МИЛЛИОН вишлистов менее чем за 24 часа. Спасибо всем за доверие и поддержку! Мы просто потрясены той любовью, которую получаем."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/cdpr-predstavila-prazdnicnyi-poster-the-witcher-4-igra-polucila-million-vislistov-menee-cem-za-24-casa.html",
-      "publishedAt": "2026-12-13T03:28:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/cdpr-predstavila-prazdnicnyi-poster-the-witcher-4-igra-polucila-million-vislistov-menee-cem-za-24-casa.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-046.svg",
-      "imageCaption": "Обложка рубрики: CDPR представила праздничный постер The Witcher 4 — игра получила милл",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-054f1c70be",
-      "code": "T-071",
-      "category": "tech",
-      "title": "Как в мой открытый телесуфлёр за неделю пришли 12 контрибьюторов",
-      "summary": "Я делаю Суфлёр, телесуфлёр для Android под лицензией GPL-3.0. Он распознаёт речь на телефоне и прокручивает сценарий поверх камеры, инсты, тиктока и других приложений. С 5 по 11 декабря в проект прислали реквесто 12 новы",
-      "body": [
-        "Я делаю Суфлёр, телесуфлёр для Android под лицензией GPL-3.0. Он распознаёт речь на телефоне и прокручивает сценарий поверх камеры, инсты, тиктока и других приложений. С 5 по 11 декабря в проект прислали реквесто 12 новых авторов, а за два месяца до этого их было трое. Что я поменял в репозитории и как бот оставил двух человек без ответа?"
-      ],
-      "tags": [
-        "open source",
-        "github",
-        "pull request",
-        "контрибьюторы"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1119378/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119378",
-      "publishedAt": "2026-12-13T03:04:05.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1119378/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1119378"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-071.svg",
-      "imageCaption": "Обложка рубрики: Как в мой открытый телесуфлёр за неделю пришли 12 контрибьюторов",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-2e97e69fae",
-      "code": "G-047",
-      "category": "games",
-      "title": "Звезда GTA VI хочет вернуть своего персонажа в DLC — многие игроки с ним согласны",
-      "summary": "У Рэймонда мало экранного времени, но некоторые его хорошо запомнили.",
-      "body": [
-        "У Рэймонда мало экранного времени, но некоторые его хорошо запомнили.",
-        "Недавно исполнитель роли Рэймонда из Grand Theft Auto VI Джейми Линкольн Смит (Jaime Lincoln Smith) дал интервью и рассказал, что хотел бы увидеть возвращение своего персонажа в DLC-контенте.",
-        "В оригинальной игре персонаж появляется в 3-й главе в миссии Bricked Up, когда по сюжету главные герои отправляются за посылкой и прибывают в многоквартирный дом. После серии событий Джейсон и Лусия скрываются, а сам Рэймонд исчезает из истории.",
-        "Во время беседы с пользователем andersonburak актёр, исполнивший роль Рэймонда, поделился, что фанаты GTA VI часто спрашивают о потенциальном возвращении его персонажа. Он про это ничего не значет — решение за Rockstar Games:"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/zvezda-gta-vi-xocet-vernut-svoego-personaza-v-dlc-mnogie-igroki-s-nim-soglasny.html",
-      "publishedAt": "2026-12-13T02:52:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/zvezda-gta-vi-xocet-vernut-svoego-personaza-v-dlc-mnogie-igroki-s-nim-soglasny.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-047.svg",
-      "imageCaption": "Обложка рубрики: Звезда GTA VI хочет вернуть своего персонажа в DLC — многие игроки с н",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-b1aeb8f7b3",
-      "code": "G-048",
-      "category": "games",
-      "title": "Скандал с Cyberpunk 2077 не забыт — игроки не верят что графика The Witcher 4 будет выглядеть так же хорошо, как и в трейлере",
-      "summary": "Сначала игроки хотят всё увидеть своими глазами.",
-      "body": [
-        "Сначала игроки хотят всё увидеть своими глазами.",
-        "У Cyberpunk 2077 была яркая маркетинговая кампания, но версия 1.0 встретила игроков внушительным количеством багов и некоторые вещи не добавили в игру. Теперь игроки с осторожностью относятся к новым промо CD Projekt RED и обещаниям разработчиков.",
-        "Недавно разработчики опубликовали новый трейлер The Witcher 4 и в ходе беседы с Find Your Next Game директор по синематикам рассказал, что показанные кадры были сняты на движке игры:",
-        "Эти сцены были созданы специально для трейлера в рамках нашего игрового мира. Они демонстрируют творческое направление и масштабность проекта."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/13/skandal-s-cyberpunk-2077-ne-zabyt-igroki-ne-veriat-cto-grafika-the-witcher-4-budet-vygliadet-tak-ze-xoroso-kak-i-v-treilere.html",
-      "publishedAt": "2026-12-13T02:46:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/13/skandal-s-cyberpunk-2077-ne-zabyt-igroki-ne-veriat-cto-grafika-the-witcher-4-budet-vygliadet-tak-ze-xoroso-kak-i-v-treilere.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-13",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-048.svg",
-      "imageCaption": "Обложка рубрики: Скандал с Cyberpunk 2077 не забыт — игроки не верят что графика The Wi",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
     },
