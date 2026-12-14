@@ -167,7 +167,8 @@ jobs:
           echo "--- app/src/main/assets ---"
           find app/src/main/assets -type f 2>/dev/null | sed 's|app/src/main/assets/||' | head -30
           for f in assets/antiblock/index.html assets/antiblock/app.js assets/antiblock/style.css \
-                   assets/antiblock/vendor/hls.min.js assets/shared/tokens.css; do
+                   assets/antiblock/vendor/hls.min.js assets/shared/tokens.css \
+                   assets/ratcore/ratcore.bundle.js assets/site/assets/icon.svg; do
             unzip -l "$apk" | grep -q " $f$" || { echo "::error::в APK нет $f"; exit 1; }
           done
           echo "::notice title=APK::Антиблок $APP_VERSION, $(stat -c %s "$apk") байт, ключ $got"

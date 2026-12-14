@@ -52,8 +52,21 @@ app_log() { cat "$APP_LOG" 2>/dev/null || true; }
 start_app_logcat() {
   adb logcat -c || true
   : > "$APP_LOG"
-  adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V >> "$APP_LOG" 2>&1 &
+  # stdbuf: без него adb копит вывод по 4 КБ и проверять журнал в реальном
+  # времени нельзя — строки появлялись бы в файле с задержкой.
+  if command -v stdbuf >/dev/null 2>&1; then
+    stdbuf -oL adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V >> "$APP_LOG" 2>&1 &
+  else
+    adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V >> "$APP_LOG" 2>&1 &
+  fi
   LOGCAT_PID=$!
+}
+
+# Чистим буфер и журнал: после перезапуска приложения ждать нужно новые
+# строки, а не те, что остались от прошлого процесса.
+reset_app_logcat() {
+  stop_app_logcat
+  start_app_logcat
 }
 
 stop_app_logcat() {
@@ -287,7 +300,8 @@ for line in sys.stdin:
         break
 ' "$sw" || true)"
   if [ -z "$frame" ]; then
-    log "не нашёл окно диалога приложения"
+    log "не нашёл окно диалога приложения (экран $size; окна: $(adb shell dumpsys window windows 2>/dev/null \
+      | grep -E 'Window\{.*com\.antiblock\.app/|mFrame=Rect' | tr -d '\r' | tr '\n' ' ' | cut -c1-300))"
     return 1
   fi
   read -r l t r b <<< "$frame" || true
@@ -398,11 +412,16 @@ report() {
         main && n >= 24 { exit }
       ' | cut -c1-200 || true
     fi
+    echo "--- запуск и состояние пакета"
+    adb shell cmd package resolve-activity --brief "$PKG/.MainActivity" 2>&1 | tr -d '\r' | head -n 3 || true
+    adb shell pm list packages -d 2>/dev/null | grep "$PKG" | tr -d '\r' || true
+    adb shell dumpsys package "$PKG" 2>/dev/null \
+      | grep -E 'stopped=|enabled=|hidden=|installerPackageName|User 0:' | head -n 6 | cut -c1-160 || true
     echo "--- logcat: предупреждения и ошибки"
-    adb logcat -d -t 3000 2>/dev/null \
+    adb logcat -d -t 4000 2>/dev/null \
       | grep -E ' [WEF] | [IWEF] (Antiblock|AntiblockUpdate|AntiblockPage|PackageInstaller|PackageManager|DownloadManager|DownloadThread|DownloadProvider|ActivityManager|ActivityTaskManager|WindowManager|WebView|WebViewFactory|AndroidRuntime|InstallStart|InstallFailed)' \
-      | grep -v -E 'GnssLocationProvider|WakeLock' \
-      | tail -n 30 | cut -c1-200 || true
+      | grep -v -E 'GnssLocationProvider|WakeLock|memtrack|android\.os\.Debug|storaged|DnsTlsSocket' \
+      | tail -n 45 | cut -c1-200 || true
     echo "--- пакет"
     adb shell dumpsys package "$PKG" 2>/dev/null \
       | grep -E 'version(Code|Name)=|firstInstallTime|lastUpdateTime|installerPackageName' | head -n 6 || true
@@ -455,10 +474,34 @@ install_apk() {
   fail "не установился $what"
 }
 
-# Запуск приложения: ошибку am start не считаем фатальной — решает журнал.
+# Запуск приложения. am start может напечатать ошибку и всё равно вернуть 0,
+# поэтому его ответ не выбрасываем, а показываем в шагах.
 start_app() {
-  adb shell am start -W -n "$PKG/.MainActivity" "$@" >/dev/null 2>&1 \
-    || log "am start ответил ошибкой — смотрим журнал"
+  local out=""
+  out="$(adb shell am start -W -n "$PKG/.MainActivity" "$@" 2>&1 | tr -d '\r' \
+    | grep -v -E '^(Starting:|Activity:|LaunchState:|TotalTime:|WaitTime:|Complete|Status: ok|$)' \
+    | head -n 6 || true)"
+  if [ -n "$out" ]; then log "am start: $out"; fi
+}
+
+# Приложение должно появиться в списке процессов. Если нет — пробуем ещё раз
+# и, если снова пусто, сразу падаем с отчётом, а не ждём 300 секунд.
+wait_app_up() {
+  local tries=0 i
+  while [ "$tries" -lt 2 ]; do
+    i=0
+    while [ "$i" -lt 20 ]; do
+      if adb shell pidof "$PKG" >/dev/null 2>&1; then return 0; fi
+      sleep 1
+      i=$((i + 1))
+    done
+    tries=$((tries + 1))
+    if [ "$tries" -lt 2 ]; then
+      log "приложение не запустилось — пробую ещё раз"
+      start_app "$@"
+    fi
+  done
+  fail "приложение не запустилось: $PKG"
 }
 
 adb wait-for-device
@@ -548,6 +591,7 @@ log "право ставить обновления: $(adb shell appops get "$PK
 
 # ── Запуск и страница ─────────────────────────────────────────────────────
 start_app
+wait_app_up
 wait_log "page loaded" 300 "страница загрузилась"
 wait_log "page state" 60 "состояние страницы"
 app_log | grep -q "appassets.androidplatform.net/assets/antiblock/index.html" || fail "открылась не та страница"
@@ -598,8 +642,16 @@ if [ -n "$PREV_VER" ]; then
   [ "$got" = "$want" ] || fail "версия не обновилась: в системе $got, ждали $want"
   log "обновление $PREV_VER → $VERSION установлено"
 
-  adb logcat -c || true
-  start_app
+  # Установщик показывает «Приложение установлено»: жмём «Открыть» — так
+  # приложение запускает сам установщик, как у человека. Сразу после замены
+  # пакета am start может не сработать: система ещё дочищает старую версию.
+  reset_app_logcat
+  clear_anr
+  if ! tap_any "Open" "Открыть"; then
+    log "кнопки «Открыть» нет — запускаю через am start"
+    start_app
+  fi
+  wait_app_up
   wait_log "page loaded" 300 "страница в новой версии"
 else
   wait_log "update check: installed=" 300 "проверка обновлений"
@@ -611,8 +663,10 @@ fi
 
 # ── Новое окно: window.open('about:blank') не должен сносить страницу ─────
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb logcat -c || true
+sleep 2
+reset_app_logcat
 start_app --es apkcheck popup
+wait_app_up --es apkcheck popup
 wait_log_unless 'selfcheck: "popup=object' 'selfcheck: "(popup=null|error)' 300 "window.open вернул окно"
 app_log | grep -q 'next=1"' || fail "страница пропала после window.open"
 log "window.open возвращает окно, страница на месте"

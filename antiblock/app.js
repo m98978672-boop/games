@@ -491,6 +491,13 @@ async function getMethods(svc) {
   return methods;
 }
 
+/* AbortController есть не в каждом WebView (Android 8 без обновлений —
+   Chrome младше 66). Без него запрос идёт без отмены, а исход решает
+   таймаут — так же, как раньше. */
+function makeAbort() {
+  return typeof AbortController === 'function' ? new AbortController() : null;
+}
+
 /* ---------- Проверка адреса ----------
    no-cors-запрос с таймаутом: Promise fulfilled — адрес жив,
    reject/timeout — не ответили (блокировка, RST, чёрная дыра).
@@ -507,7 +514,7 @@ function probeUrl(url, timeoutMs) {
       u.searchParams.set('_p', Math.random().toString(36).slice(2, 10));
       target = u.toString();
     } catch (err) { /* оставляем как есть */ }
-    const ctrl = new AbortController();
+    const ctrl = makeAbort();
     let settled = false;
     function finish(ok) {
       if (settled) return;
@@ -517,10 +524,10 @@ function probeUrl(url, timeoutMs) {
       resolve(ok);
     }
     const killer = setTimeout(() => {
-      try { ctrl.abort(); } catch (err) { /* уже отменён */ }
+      try { if (ctrl) ctrl.abort(); } catch (err) { /* уже отменён */ }
       finish(false);
     }, limit);
-    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal })
+    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined })
       .then(() => finish(true))
       .catch(() => finish(false));
   });
@@ -539,7 +546,7 @@ function probeTimed(url, timeoutMs) {
       u.searchParams.set('_t', Math.random().toString(36).slice(2, 10));
       target = u.toString();
     } catch (err) { /* оставляем как есть */ }
-    const ctrl = new AbortController();
+    const ctrl = makeAbort();
     let settled = false;
     const t0 = performance.now();
     function finish(ok) {
@@ -549,10 +556,10 @@ function probeTimed(url, timeoutMs) {
       resolve({ ok: ok, ms: ok ? performance.now() - t0 : null });
     }
     const killer = setTimeout(() => {
-      try { ctrl.abort(); } catch (err) { /* уже отменён */ }
+      try { if (ctrl) ctrl.abort(); } catch (err) { /* уже отменён */ }
       finish(false);
     }, limit);
-    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal })
+    fetch(target, { mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined })
       .then(() => finish(true))
       .catch(() => finish(false));
   });
@@ -677,10 +684,10 @@ async function probeSubsChannel() {
   for (const ch of SUBS_BASES) {
     let n = 0;
     try {
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 7000);
+      const ctl = makeAbort();
+      const timer = setTimeout(() => { if (ctl) ctl.abort(); }, 7000);
       try {
-        const res = await fetch(ch.base + 'mobile.txt', { cache: 'no-store', signal: ctl.signal, referrerPolicy: 'no-referrer' });
+        const res = await fetch(ch.base + 'mobile.txt', { cache: 'no-store', signal: ctl ? ctl.signal : undefined, referrerPolicy: 'no-referrer' });
         if (res.ok) {
           const text = await res.text();
           n = (text.match(/vless:\/\//g) || []).length;
@@ -1390,11 +1397,11 @@ const DIRECT_TARGETS = [
 const DOH_TEST_DOMAINS = ['www.youtube.com', 'web.telegram.org'];
 
 function dohResolve(provider, name) {
-  const ctrl = new AbortController();
-  const killer = setTimeout(() => { try { ctrl.abort(); } catch (err) { /* noop */ } }, 6000);
+  const ctrl = makeAbort();
+  const killer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (err) { /* noop */ } }, 6000);
   const headers = provider.accept ? { accept: 'application/dns-json' } : {};
   return fetch(provider.url + (provider.url.includes('?') ? '&' : '?') + 'name=' + encodeURIComponent(name) + '&type=A', {
-    headers: headers, cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl.signal,
+    headers: headers, cache: 'no-store', referrerPolicy: 'no-referrer', signal: ctrl ? ctrl.signal : undefined,
   })
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
@@ -1402,8 +1409,12 @@ function dohResolve(provider, name) {
       const a = data.Answer.find((x) => x && x.type === 1);
       return a && a.data ? String(a.data) : null;
     })
-    .catch(() => null)
-    .finally(() => clearTimeout(killer));
+    // Таймер снимаем в обоих исходах. finally() есть не в каждом WebView
+    // (Chrome младше 63), поэтому обходимся then(успех, ошибка).
+    .then(
+      (ip) => { clearTimeout(killer); return ip; },
+      () => { clearTimeout(killer); return null; }
+    );
 }
 
 function diagLine(text, cls) {
@@ -1478,14 +1489,14 @@ async function checkWarp() {
 async function measureYtSpeed(samples) {
   const times = [];
   await Promise.all(Array.from({ length: samples }, async (unused, i) => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const ctrl = makeAbort();
+    const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, 6000);
     const t0 = performance.now();
     try {
       await fetch(YT_IMG_PROBE + '?ab=' + Date.now().toString(36) + i, {
         mode: 'no-cors',
         cache: 'no-store',
-        signal: ctrl.signal,
+        signal: ctrl ? ctrl.signal : undefined,
         referrerPolicy: 'no-referrer',
       });
       times.push(performance.now() - t0);

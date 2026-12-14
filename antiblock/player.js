@@ -353,12 +353,13 @@ async function fetchJson(url, opts) {
   const o = opts || {};
   const f = o.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   if (!f || !url) return null;
-  const ctrl = new AbortController();
+  // AbortController есть не в каждом WebView: без него запрос идёт без отмены.
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = setTimeout(() => {
-    try { ctrl.abort(); } catch (err) { /* уже отменён */ }
+    try { if (ctrl) ctrl.abort(); } catch (err) { /* уже отменён */ }
   }, o.timeoutMs || 8000);
   try {
-    const res = await f(url, { signal: ctrl.signal, cache: 'no-store', referrerPolicy: 'no-referrer' });
+    const res = await f(url, { signal: ctrl ? ctrl.signal : undefined, cache: 'no-store', referrerPolicy: 'no-referrer' });
     if (!res || res.ok !== true || typeof res.json !== 'function') return null;
     return await res.json();
   } catch (err) {
