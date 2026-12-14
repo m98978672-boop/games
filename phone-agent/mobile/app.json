@@ -2,6 +2,7 @@
   "expo": {
     "name": "Phone Agent",
     "slug": "phone-agent",
+    "scheme": "phoneagent",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",

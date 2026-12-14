@@ -2,7 +2,7 @@ import { TaskCoordinator } from '../../../core/coordinator.mjs';
 import { JsonTaskStore } from '../../../core/task-store.mjs';
 import { createLocalModelWorker, validateLocalModelRegistration } from '../models/local-model-worker.mjs';
 import { createShareActionWorker } from '../device/share-action.mjs';
-import { createDeviceIntentActionWorker, describeDeviceAction, validateDeviceActionSpec } from '../device/intent-actions.mjs';
+import { createDeviceIntentActionWorker, describeDeviceAction, DEVICE_ACTIONS_SYSTEM_PROMPT, validateDeviceActionSpec } from '../device/intent-actions.mjs';
 import {
   createOpenRouterWorker,
   OPENROUTER_MODEL_ID,
@@ -279,7 +279,7 @@ export class MobileAgent {
     this.#configuredModel = null;
   }
 
-  async queueLocalPrompt(prompt) {
+  async queueLocalPrompt(prompt, { deviceActions = false } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new TypeError('prompt must not be empty');
     if (prompt.length > MAX_PROMPT_CHARS) throw new RangeError(`prompt must be at most ${MAX_PROMPT_CHARS} characters`);
     const id = this.#idFactory();
@@ -290,7 +290,13 @@ export class MobileAgent {
       dataClass: 'local-only',
       routePreference: 'local',
       idempotencyKey: `local-${id}`,
-      payload: { prompt: prompt.trim() },
+      payload: {
+        prompt: prompt.trim(),
+        // Local prompts may request allowlisted device actions as a fenced
+        // block the app parses and asks the user to confirm. The cloud route
+        // never gets this capability.
+        ...(deviceActions === true ? { systemExtension: DEVICE_ACTIONS_SYSTEM_PROMPT } : {}),
+      },
     });
     return this.#store.get(id);
   }

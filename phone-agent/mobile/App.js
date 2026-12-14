@@ -32,6 +32,8 @@ import {
   OPENROUTER_MODEL_PAGE_URL,
 } from './src/models/openrouter-worker.mjs';
 import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/model-file-picker.mjs';
+import { parseDeviceActionFromReply } from './src/device/intent-actions.mjs';
+import { floatingBubble } from './src/device/floating-bubble.mjs';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
 import {
   checkForPhoneAgentUpdate,
@@ -40,6 +42,13 @@ import {
 } from './src/updates/github-updates.mjs';
 
 const UPDATE_CHECK_COOLDOWN_MS = 60 * 60 * 1_000;
+const APP_PACKAGE = 'com.anonymous.phoneagent';
+const CHAT_SUGGESTIONS = [
+  'Что ты умеешь? Объясни простыми словами',
+  'Открой настройки Wi-Fi',
+  'Составь план моего дня',
+  'Напиши короткое поздравление другу',
+];
 
 const COLORS = {
   ink: '#18332E',
@@ -157,9 +166,11 @@ function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
   const waitingConsent = task.state === 'awaiting-consent';
   const blocked = task.state === 'blocked';
   const cloudTask = task.kind === 'model' && task.routePreference === 'cloud';
-  const shareTask = task.kind === 'native-action';
+  const shareTask = task.kind === 'native-action' && task.actionId === 'share.text';
+  const deviceTask = task.kind === 'native-action' && !shareTask;
   const taskTitle = shareTask
     ? 'Передача через системное меню'
+    : deviceTask ? 'Действие устройства'
     : cloudTask ? `Запрос · ${OPENROUTER_MODEL_NAME}` : 'Локальный запрос';
   return (
     <View style={[ui.taskCard, waitingApproval && ui.taskCardApproval, blocked && ui.taskCardBlocked]}>
@@ -176,6 +187,12 @@ function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
           <Text selectable style={ui.previewText}>{task.payload?.message ?? ''}</Text>
         </View>
       ) : null}
+      {deviceTask && task.summary ? (
+        <View style={ui.previewBox}>
+          <Text style={ui.previewLabel}>ЧТО БУДЕТ ОТКРЫТО</Text>
+          <Text selectable style={ui.previewText}>{task.summary}</Text>
+        </View>
+      ) : null}
       {task.kind === 'model' && task.payload?.prompt ? (
         <Text style={ui.taskBody} numberOfLines={3}>{task.payload.prompt}</Text>
       ) : null}
@@ -186,12 +203,15 @@ function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
             : 'Для этой задачи требуется отдельное разрешение на облачную обработку.'}
         </Text>
       ) : null}
-      {task.kind === 'native-action' && task.state === 'succeeded' ? (
+      {shareTask && task.state === 'succeeded' ? (
         <Text style={ui.helperText}>
           {task.result?.status === 'native-share-sheet-dismissed'
             ? 'Системное меню закрыто без выбора получателя.'
             : 'Системное меню закрыто; получателя выбирали вы, а не Phone Agent.'}
         </Text>
+      ) : null}
+      {deviceTask && task.state === 'succeeded' ? (
+        <Text style={ui.helperText}>✓ {task.result?.detail ?? 'Действие выполнено.'}</Text>
       ) : null}
       {typeof task.result?.text === 'string' ? (
         <View style={ui.resultBox}>
@@ -209,6 +229,11 @@ function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
             <>
               <PrimaryButton title="Подтвердить и открыть меню" onPress={() => onApprove(task.id)} busy={busy} />
               <PrimaryButton title="Не делиться" onPress={() => onDeny(task.id)} secondary disabled={busy} />
+            </>
+          ) : deviceTask ? (
+            <>
+              <PrimaryButton title="Подтвердить действие" onPress={() => onApprove(task.id)} busy={busy} />
+              <PrimaryButton title="Не выполнять" onPress={() => onDeny(task.id)} secondary disabled={busy} />
             </>
           ) : (
             <>
@@ -243,8 +268,10 @@ function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
           ) : null}
           <PrimaryButton title="Отменить задачу" onPress={() => onCancel(task.id)} secondary disabled={busy} />
         </View>
-      ) : task.state === 'running' && task.kind === 'native-action' ? (
+      ) : task.state === 'running' && shareTask ? (
         <Text style={ui.helperText}>Чтобы отменить передачу, закройте системное меню без выбора получателя.</Text>
+      ) : task.state === 'running' && deviceTask ? (
+        <Text style={ui.helperText}>Открываем системное приложение…</Text>
       ) : null}
     </View>
   );
@@ -864,7 +891,7 @@ export default function App() {
       return;
     }
     perform(async () => {
-      await agentRef.current.queueLocalPrompt(value);
+      await agentRef.current.queueLocalPrompt(value, { deviceActions: true });
       setPrompt('');
       if (!agentRef.current.getLoadedModelId()) {
         setNotice('Запрос сохранён только в локальной очереди. Загрузите совместимую модель, чтобы выполнить его.');
@@ -937,6 +964,120 @@ export default function App() {
     ]);
   };
 
+  const [tab, setTab] = useState('chat');
+  const [bubbleOn, setBubbleOn] = useState(false);
+  const [bubbleGranted, setBubbleGranted] = useState(false);
+  const bubbleOnRef = useRef(false);
+  const chatInputRef = useRef(null);
+  const handledProposalsRef = useRef(new Set());
+
+  useEffect(() => {
+    bubbleOnRef.current = bubbleOn;
+  }, [bubbleOn]);
+
+  const requestOverlayPermission = async () => {
+    if (Platform.OS !== 'android') return;
+    try {
+      await IntentLauncher.startActivityAsync('android.settings.action.MANAGE_OVERLAY_PERMISSION', {
+        data: `package:${APP_PACKAGE}`,
+      });
+    } catch {
+      setError('Не удалось открыть настройки разрешений. Откройте «Показ поверх других приложений» для Phone Agent вручную.');
+    }
+  };
+
+  const onToggleBubble = (value) => {
+    if (Platform.OS !== 'android' || !floatingBubble.isAvailable()) return;
+    setBubbleOn(value);
+    bubbleOnRef.current = value;
+    if (!value) {
+      floatingBubble.hideBubble();
+      setNotice('Плавающий чат выключен.');
+      return;
+    }
+    if (!floatingBubble.isOverlayPermissionGranted()) {
+      setNotice('Для плавающего чата разрешите отображение поверх других окон — кнопка «Разрешить» ниже, после разрешения пузырь включится сам.');
+      setBubbleGranted(false);
+      void requestOverlayPermission();
+      return;
+    }
+    setBubbleGranted(true);
+    floatingBubble.showBubble();
+    setNotice('Плавающий чат включён — коснитесь пузыря в любом приложении, чтобы открыть ИИ.');
+  };
+
+  useEffect(() => {
+    if (!ready || Platform.OS !== 'android') return undefined;
+    const syncBubble = () => {
+      const granted = floatingBubble.isAvailable() && floatingBubble.isOverlayPermissionGranted();
+      setBubbleGranted(granted);
+      if (granted && bubbleOnRef.current) floatingBubble.showBubble();
+    };
+    syncBubble();
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') syncBubble();
+    });
+    return () => subscription.remove();
+  }, [ready]);
+
+  useEffect(() => {
+    const onUrl = ({ url }) => {
+      if (typeof url === 'string' && url.startsWith('phoneagent://')) {
+        setTab('chat');
+        setTimeout(() => chatInputRef.current?.focus?.(), 120);
+      }
+    };
+    const subscription = Linking.addEventListener('url', onUrl);
+    Linking.getInitialURL()
+      .then((url) => { if (typeof url === 'string' && url.startsWith('phoneagent://')) setTab('chat'); })
+      .catch(() => {});
+    return () => subscription.remove();
+  }, []);
+
+  // When a local reply proposes an allowlisted device action, queue it as a
+  // task with its own confirmation card. Nothing runs without user approval.
+  useEffect(() => {
+    if (!ready) return;
+    for (const task of tasks) {
+      if (task.kind !== 'model' || task.state !== 'succeeded') continue;
+      if (handledProposalsRef.current.has(task.id)) continue;
+      handledProposalsRef.current.add(task.id);
+      const parsed = parseDeviceActionFromReply(String(task.result?.text ?? ''));
+      if (!parsed.spec) continue;
+      void (async () => {
+        try {
+          await agentRef.current.prepareDeviceAction(parsed.spec);
+          setNotice(`ИИ предлагает действие: ${parsed.description}. Подтвердите или отмените его в чате.`);
+          await refresh();
+        } catch (error) {
+          setError(safeErrorMessage(error));
+        }
+      })();
+      break;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, ready]);
+
+  const chatItems = [];
+  for (const task of tasks) {
+    if (task.kind === 'model') {
+      chatItems.push({ kind: 'user', key: `${task.id}-q`, text: task.payload?.prompt ?? '' });
+      if (task.state === 'succeeded') {
+        chatItems.push({
+          kind: 'assistant',
+          key: `${task.id}-a`,
+          text: parseDeviceActionFromReply(String(task.result?.text ?? '')).text || 'Готово.',
+        });
+      } else if (['failed', 'cancelled', 'expired', 'blocked'].includes(task.state)) {
+        chatItems.push({ kind: 'error', key: `${task.id}-e`, text: task.lastError?.message ?? STATUS_LABELS[task.state] ?? task.state });
+      } else {
+        chatItems.push({ kind: 'working', key: `${task.id}-w`, task });
+      }
+    } else {
+      chatItems.push({ kind: 'action', key: task.id, task });
+    }
+  }
+
   const pendingApprovals = tasks.filter((task) => task.state === 'awaiting-confirmation' || task.state === 'awaiting-consent');
   const recentTasks = tasks.filter((task) => !['awaiting-confirmation', 'awaiting-consent'].includes(task.state)).reverse().slice(0, 8);
 
@@ -967,17 +1108,36 @@ export default function App() {
   return (
     <SafeAreaView style={ui.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.page} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
-          <View style={ui.header}>
-            <View style={ui.brandMark}><Text style={ui.brandGlyph}>P</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={ui.brand}>PHONE AGENT</Text>
-              <Text style={ui.brandSub}>Ваш телефон. Ваш контроль.</Text>
-            </View>
-            <Pill tone={loadedModelId ? 'green' : 'orange'}>{loadedModelId ? 'НА УСТРОЙСТВЕ' : 'НАСТРОЙКА'}</Pill>
-          </View>
+      <View style={ui.header}>
+        <View style={ui.brandMark}><Text style={ui.brandGlyph}>P</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={ui.brand}>PHONE AGENT</Text>
+          <Text style={ui.brandSub}>Ваш телефон. Ваш контроль.</Text>
+        </View>
+        <Pill tone={loadedModelId ? 'green' : 'orange'}>{loadedModelId ? 'НА УСТРОЙСТВЕ' : 'НАСТРОЙКА'}</Pill>
+      </View>
 
+      <View style={ui.tabBar}>
+        <Pressable accessibilityRole="button" onPress={() => setTab('chat')} style={[ui.tabButton, tab === 'chat' && ui.tabButtonActive]}>
+          <Text style={[ui.tabButtonText, tab === 'chat' && ui.tabButtonTextActive]}>Чат</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setTab('tasks')} style={[ui.tabButton, tab === 'tasks' && ui.tabButtonActive]}>
+          <Text style={[ui.tabButtonText, tab === 'tasks' && ui.tabButtonTextActive]}>Задачи{pendingApprovals.length ? ` · ${pendingApprovals.length}` : ''}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setTab('settings')} style={[ui.tabButton, tab === 'settings' && ui.tabButtonActive]}>
+          <Text style={[ui.tabButtonText, tab === 'settings' && ui.tabButtonTextActive]}>Настройки</Text>
+        </Pressable>
+      </View>
+
+      {notice ? <View style={ui.noticeBox}><Text style={ui.noticeText}>{notice}</Text></View> : null}
+      {error ? <View style={ui.errorBox}><Text style={ui.errorText}>{error}</Text></View> : null}
+
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {tab !== 'chat' ? (
+        <ScrollView contentContainerStyle={ui.page} keyboardShouldPersistTaps="handled">
+
+          {tab === 'settings' ? (
+          <>
           <View style={ui.hero}>
             <View style={ui.heroTop}>
               <View style={ui.heroCopy}>
@@ -1172,62 +1332,6 @@ export default function App() {
             </View>
           </View>
 
-          <SectionTitle eyebrow={promptMode === 'cloud' ? 'СПРОСИТЬ В ОБЛАКЕ' : 'СПРОСИТЬ ЛОКАЛЬНО'} title="Новый запрос" />
-          <View style={ui.composerCard}>
-            <View style={ui.routeSelector}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setPromptMode('local')}
-                style={[ui.routeOption, promptMode === 'local' && ui.routeOptionActive]}
-              >
-                <Text style={[ui.routeOptionText, promptMode === 'local' && ui.routeOptionTextActive]}>На устройстве</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setPromptMode('cloud')}
-                style={[ui.routeOption, promptMode === 'cloud' && ui.routeOptionActive]}
-              >
-                <Text style={[ui.routeOptionText, promptMode === 'cloud' && ui.routeOptionTextActive]}>Облако · OpenRouter</Text>
-              </Pressable>
-            </View>
-            {promptMode === 'cloud' && !cloudConnected ? (
-              <View style={ui.cloudHint}>
-                <Text style={ui.helperText}>Сначала подключите OpenRouter — ключ хранится только в защищённом хранилище устройства.</Text>
-                <PrimaryButton title="Подключить OpenRouter" onPress={() => setCloudSetupVisible(true)} secondary />
-              </View>
-            ) : null}
-            <TextInput
-              value={prompt}
-              onChangeText={setPrompt}
-              placeholder={promptMode === 'cloud'
-                ? 'Что спросить у облачной модели?'
-                : loadedModelId ? 'Что нужно сделать или объяснить?' : 'Сначала добавьте и загрузите локальную модель'}
-              placeholderTextColor="#87938F"
-              multiline
-              editable={((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && !busy}
-              maxLength={8_000}
-              style={[ui.composerInput, !((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && ui.inputDisabled]}
-              textAlignVertical="top"
-            />
-            <View style={ui.composerFooter}>
-              <Text style={ui.helperText}>
-                {prompt.length}/8000 · {promptMode === 'cloud' ? 'cloud · подтверждение перед отправкой' : 'local-only · без интернета'}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={onAsk}
-                disabled={busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)}
-                style={({ pressed }) => [
-                  ui.sendButton,
-                  (busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)) && ui.sendButtonDisabled,
-                  pressed && ui.buttonPressed,
-                ]}
-              >
-                {busy ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={ui.sendGlyph}>↑</Text>}
-              </Pressable>
-            </View>
-          </View>
-
           <SectionTitle eyebrow="ДЕЙСТВИЕ УСТРОЙСТВА" title="Поделиться текстом" />
           <View style={ui.shareCard}>
             <Text style={ui.bodyText}>Сначала покажем точный текст и запросим подтверждение. Затем откроется системное меню Android/iOS; приложение не выбирает получателя.</Text>
@@ -1248,6 +1352,10 @@ export default function App() {
             </View>
           </View>
 
+          </>
+          ) : null}
+          {tab === 'tasks' ? (
+          <>
           {pendingApprovals.length > 0 ? (
             <>
               <SectionTitle eyebrow="ВАШЕ РЕШЕНИЕ НУЖНО СЕЙЧАС" title="Подтверждение" right={<Pill tone="orange">{pendingApprovals.length}</Pill>} />
@@ -1298,8 +1406,40 @@ export default function App() {
             </View>
           )}
 
-          {notice ? <View style={ui.noticeBox}><Text style={ui.noticeText}>{notice}</Text></View> : null}
-          {error ? <View style={ui.errorBox}><Text style={ui.errorText}>{error}</Text></View> : null}
+          </>
+          ) : null}
+
+          <SectionTitle eyebrow="ПЛАВАЮЩЕЕ ОКНО" title="Чат всегда под рукой" />
+          <View style={ui.cloudCard}>
+            <Text style={ui.bodyText}>Пузырь-кнопка висит поверх любых приложений: коснитесь — откроется чат с ИИ, а перетаскивание уберёт его с дороги. Пузырь только открывает чат — он ничего не нажимает в ваших приложениях и не читает экраны.</Text>
+            {Platform.OS !== 'android' ? (
+              <Text style={ui.helperText}>Плавающее окно доступно в Android-версии.</Text>
+            ) : (
+              <>
+                <View style={ui.bubbleRow}>
+                  <Text style={[ui.modelInfo, { flex: 1 }]}>
+                    {!floatingBubble.isAvailable()
+                      ? 'Пузырь недоступен в этой сборке.'
+                      : bubbleOn && bubbleGranted
+                        ? 'Пузырь активен — чат доступен поверх экранов.'
+                        : bubbleOn
+                          ? 'Нужно разрешение на отображение поверх окон — после него пузырь включится сам.'
+                          : 'Пузырь выключен.'}
+                  </Text>
+                  <Switch
+                    value={bubbleOn}
+                    onValueChange={onToggleBubble}
+                    trackColor={{ true: COLORS.green, false: '#CCD6CF' }}
+                    thumbColor={COLORS.white}
+                    disabled={!floatingBubble.isAvailable()}
+                  />
+                </View>
+                {!bubbleGranted && floatingBubble.isAvailable() ? (
+                  <PrimaryButton title="Разрешить отображение поверх окон" secondary onPress={() => perform(requestOverlayPermission)} disabled={busy} />
+                ) : null}
+              </>
+            )}
+          </View>
 
           <View style={ui.footer}>
             <Text style={ui.footerTitle}>Безопасные границы</Text>
@@ -1307,6 +1447,144 @@ export default function App() {
             <Text style={ui.footerVersion}>PHONE AGENT · MOBILE PREVIEW 0.1.0</Text>
           </View>
         </ScrollView>
+        ) : null}
+
+        {tab === 'chat' ? (
+          <View style={ui.chatWrap}>
+            <ScrollView contentContainerStyle={ui.chatFeedContent} keyboardShouldPersistTaps="handled">
+              {chatItems.length === 0 ? (
+                <View style={ui.chatWelcome}>
+                  <Text style={ui.chatWelcomeTitle}>Чат с ИИ</Text>
+                  <Text style={ui.bodyText}>
+                    Задавайте вопросы, просите написать или объяснить текст, а также попросите выполнить действие на телефоне —
+                    открыть настройки, ссылку, карту, поставить будильник. Любое действие сначала показывается вам точным
+                    описанием и выполняется только после вашего подтверждения.
+                  </Text>
+                  <View style={ui.chatChips}>
+                    {CHAT_SUGGESTIONS.map((suggestion) => (
+                      <Pressable key={suggestion} style={ui.chip} onPress={() => setPrompt(suggestion)}>
+                        <Text style={ui.chipText}>{suggestion}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                </View>
+              ) : (
+                chatItems.map((item) => {
+                  if (item.kind === 'user') {
+                    return (
+                      <View key={item.key} style={ui.chatRowUser}>
+                        <View style={ui.chatBubbleUser}>
+                          <Text selectable style={ui.chatBubbleTextUser}>{item.text}</Text>
+                        </View>
+                      </View>
+                    );
+                  }
+                  if (item.kind === 'assistant') {
+                    return (
+                      <View key={item.key} style={ui.chatRow}>
+                        <View style={ui.chatBubble}>
+                          <Text selectable style={ui.chatBubbleText}>{item.text}</Text>
+                        </View>
+                      </View>
+                    );
+                  }
+                  if (item.kind === 'working') {
+                    return (
+                      <View key={item.key} style={ui.chatRow}>
+                        <View style={ui.chatBubbleMuted}>
+                          <Text style={ui.chatWorking}>
+                            {item.task.state === 'running'
+                              ? 'ИИ думает…'
+                              : item.task.state === 'queued'
+                                ? item.task.routePreference === 'cloud' ? 'Ждёт подключённого OpenRouter…' : 'Ждёт локальную модель…'
+                                : STATUS_LABELS[item.task.state] ?? item.task.state}
+                          </Text>
+                        </View>
+                      </View>
+                    );
+                  }
+                  if (item.kind === 'error') {
+                    return (
+                      <View key={item.key} style={ui.chatRow}>
+                        <View style={ui.chatBubbleError}>
+                          <Text style={ui.chatErrorText}>{item.text}</Text>
+                        </View>
+                      </View>
+                    );
+                  }
+                  return (
+                    <View key={item.key} style={ui.chatActionRow}>
+                      <TaskCard
+                        task={item.task}
+                        onApprove={onApprove}
+                        onDeny={onDeny}
+                        onCancel={onCancel}
+                        onShareResult={onShareResult}
+                        busy={busy && busyTaskId === item.task.id}
+                      />
+                    </View>
+                  );
+                })
+              )}
+            </ScrollView>
+
+            <View style={ui.composerDock}>
+              <View style={ui.routeSelector}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setPromptMode('local')}
+                  style={[ui.routeOption, promptMode === 'local' && ui.routeOptionActive]}
+                >
+                  <Text style={[ui.routeOptionText, promptMode === 'local' && ui.routeOptionTextActive]}>На устройстве</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setPromptMode('cloud')}
+                  style={[ui.routeOption, promptMode === 'cloud' && ui.routeOptionActive]}
+                >
+                  <Text style={[ui.routeOptionText, promptMode === 'cloud' && ui.routeOptionTextActive]}>Облако · OpenRouter</Text>
+                </Pressable>
+              </View>
+              {promptMode === 'cloud' && !cloudConnected ? (
+                <View style={ui.cloudHint}>
+                  <Text style={ui.helperText}>Сначала подключите OpenRouter — ключ хранится только в защищённом хранилище устройства.</Text>
+                  <PrimaryButton title="Подключить OpenRouter" onPress={() => setCloudSetupVisible(true)} secondary />
+                </View>
+              ) : null}
+              <View style={ui.composerRow}>
+                <TextInput
+                  ref={chatInputRef}
+                  value={prompt}
+                  onChangeText={setPrompt}
+                  placeholder={promptMode === 'cloud'
+                    ? 'Что спросить у облачной модели?'
+                    : loadedModelId ? 'Напишите сообщение ИИ…' : 'Сначала добавьте и загрузите локальную модель'}
+                  placeholderTextColor="#87938F"
+                  multiline
+                  editable={((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && !busy}
+                  maxLength={8_000}
+                  style={[ui.chatInput, !((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && ui.inputDisabled]}
+                  textAlignVertical="top"
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onAsk}
+                  disabled={busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)}
+                  style={({ pressed }) => [
+                    ui.sendButton,
+                    (busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)) && ui.sendButtonDisabled,
+                    pressed && ui.buttonPressed,
+                  ]}
+                >
+                  {busy ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={ui.sendGlyph}>↑</Text>}
+                </Pressable>
+              </View>
+              <Text style={ui.helperText}>
+                {prompt.length}/8000 · {promptMode === 'cloud' ? 'cloud · подтверждение перед отправкой' : 'local-only · без интернета'} · действия ИИ — только после вашего подтверждения
+              </Text>
+            </View>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
 
       <ModelSetupModal
@@ -1480,4 +1758,31 @@ const ui = StyleSheet.create({
   verificationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line },
   verificationText: { flex: 1, color: COLORS.ink, fontSize: 12, lineHeight: 18, fontWeight: '600' },
   modalFootnote: { color: COLORS.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' },
+  tabBar: { flexDirection: 'row', gap: 6, backgroundColor: '#E9EEEB', borderRadius: 15, padding: 4, marginTop: 10 },
+  tabButton: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
+  tabButtonActive: { backgroundColor: COLORS.green },
+  tabButtonText: { color: COLORS.muted, fontSize: 12, fontWeight: '800' },
+  tabButtonTextActive: { color: COLORS.white },
+  chatWrap: { flex: 1 },
+  chatFeedContent: { paddingVertical: 14, paddingHorizontal: 4, gap: 10 },
+  chatWelcome: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line, padding: 18, gap: 12, marginTop: 8 },
+  chatWelcomeTitle: { color: COLORS.ink, fontSize: 21, fontWeight: '800' },
+  chatChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { backgroundColor: COLORS.mint, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 13 },
+  chipText: { color: COLORS.greenDark, fontSize: 12, fontWeight: '700' },
+  chatRow: { flexDirection: 'row', justifyContent: 'flex-start' },
+  chatRowUser: { flexDirection: 'row', justifyContent: 'flex-end' },
+  chatBubble: { backgroundColor: COLORS.surface, borderRadius: 17, borderBottomLeftRadius: 5, borderWidth: 1, borderColor: COLORS.line, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
+  chatBubbleUser: { backgroundColor: COLORS.greenDark, borderRadius: 17, borderBottomRightRadius: 5, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
+  chatBubbleMuted: { backgroundColor: '#E9EEEB', borderRadius: 17, borderBottomLeftRadius: 5, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
+  chatBubbleError: { backgroundColor: COLORS.redBg, borderRadius: 17, borderBottomLeftRadius: 5, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
+  chatBubbleText: { color: COLORS.ink, fontSize: 14, lineHeight: 20 },
+  chatBubbleTextUser: { color: COLORS.white, fontSize: 14, lineHeight: 20 },
+  chatWorking: { color: COLORS.muted, fontSize: 13, fontStyle: 'italic' },
+  chatErrorText: { color: COLORS.red, fontSize: 13, lineHeight: 19 },
+  chatActionRow: { width: '100%' },
+  composerDock: { backgroundColor: COLORS.surface, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, padding: 12, gap: 8 },
+  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  chatInput: { flex: 1, minHeight: 44, maxHeight: 132, backgroundColor: '#F2F5F1', borderRadius: 14, paddingHorizontal: 13, paddingVertical: 11, color: COLORS.ink, fontSize: 14 },
+  bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createDeviceIntentActionWorker,
   describeDeviceAction,
+  DEVICE_ACTIONS_SYSTEM_PROMPT,
   INTENT_ACTION_IDS,
   parseDeviceActionFromReply,
   SETTINGS_PANELS,
@@ -122,4 +123,22 @@ test('a failing system intent never pretends the action ran', async () => {
     }),
     /could not be opened/,
   );
+});
+
+test('validateDeviceActionSpec accepts flat and normalized shapes', () => {
+  const flat = validateDeviceActionSpec({ action: 'open_settings', panel: 'wifi' });
+  assert.equal(flat.action, 'open_settings');
+  assert.deepEqual(flat.params, { panel: 'wifi' });
+  const nested = validateDeviceActionSpec({ action: 'open_settings', params: { panel: 'wifi' } });
+  assert.deepEqual(nested, flat);
+  assert.throws(() => validateDeviceActionSpec({ action: 'share_text', message: 'hi' }), /Unsupported device action/);
+});
+
+test('device actions system prompt teaches the fenced proposal contract', () => {
+  assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes('```device-action'));
+  assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes('"action":"open_settings"'));
+  assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes('confirm'));
+  for (const id of INTENT_ACTION_IDS) {
+    assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes(id), `prompt must document ${id}`);
+  }
 });

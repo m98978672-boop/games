@@ -1,6 +1,6 @@
 # Phone Agent Mobile
 
-Cross-platform Expo native shell for the platform-neutral orchestration core in `../core/`. The first vertical slice runs on Android and iOS and implements an encrypted local queue, a user-imported GGUF model runtime, and one narrow native action: opening the OS share sheet after a separate in-app confirmation.
+Cross-platform Expo native shell for the platform-neutral orchestration core in `../core/`. The vertical slices run on Android and iOS: an encrypted local queue, a dedicated chat screen with message bubbles, a draggable floating chat bubble over other apps (Android), a user-imported GGUF model runtime, confirmed allowlisted device intents (open settings/link/map, dial, alarm, calendar…), and one narrow native action: opening the OS share sheet after a separate in-app confirmation.
 
 ## Run / build
 

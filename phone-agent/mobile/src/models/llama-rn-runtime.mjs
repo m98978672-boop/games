@@ -71,11 +71,14 @@ export class LlamaRnRuntime {
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
+      const baseSystemPrompt = 'You are Phone Agent, a helpful assistant running locally on the user’s device. Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for, in the user’s language. Always deliver the finished text deliverable instead of refusing.';
+      const textOnlyBoundary = 'You can only produce text and cannot control the device; never claim to have run apps or system actions. If the task is to send or forward something, produce the final message and tell the user to use the in-app share button, which asks for their confirmation before opening the system share menu.';
+      const systemExtension = typeof task.payload.systemExtension === 'string' ? task.payload.systemExtension.trim() : '';
       const result = await context.completion({
         messages: [
           {
             role: 'system',
-            content: 'You are Phone Agent, a helpful assistant running locally on the user’s device. Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for, in the user’s language. Always deliver the finished text deliverable instead of refusing. You can only produce text and cannot control the device; never claim to have run apps or system actions. If the task is to send or forward something, produce the final message and tell the user to use the in-app share button, which asks for their confirmation before opening the system share menu.',
+            content: `${baseSystemPrompt} ${systemExtension || textOnlyBoundary}`,
           },
           { role: 'user', content: task.payload.prompt },
         ],

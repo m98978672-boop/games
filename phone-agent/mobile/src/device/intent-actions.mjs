@@ -44,7 +44,6 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   open_maps: 'Открыть карту',
   set_alarm: 'Установить будильник',
   add_calendar_event: 'Добавить событие в календарь',
-  share_text: 'Поделиться текстом',
 });
 
 function requireText(value, field, { max = MAX_TEXT } = {}) {
@@ -61,6 +60,11 @@ function requireText(value, field, { max = MAX_TEXT } = {}) {
 export function validateDeviceActionSpec(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
     throw new TypeError('An action object is required');
+  }
+  // Accept both the flat wire shape ({action, url, …}) and the normalized
+  // shape returned by this function ({action, params:{…}}).
+  if (spec.params && typeof spec.params === 'object' && !Array.isArray(spec.params)) {
+    spec = { action: spec.action, ...spec.params };
   }
   const action = spec.action;
   if (typeof action !== 'string') throw new TypeError('action is required');
@@ -134,10 +138,6 @@ export function validateDeviceActionSpec(spec) {
         params: { title, beginMs, endMs, description },
       };
     }
-    case 'share_text': {
-      const message = requireText(spec.message, 'message', { max: 12_000 });
-      return { action, params: { message } };
-    }
     default:
       throw new TypeError(`Unsupported device action: ${String(action).slice(0, 40)}`);
   }
@@ -158,12 +158,35 @@ export function describeDeviceAction(spec) {
     case 'open_maps': return `${label}: ${params.query}`;
     case 'set_alarm': return `${label}: ${String(params.hour).padStart(2, '0')}:${String(params.minute).padStart(2, '0')}${params.label ? ` — ${params.label}` : ''}`;
     case 'add_calendar_event': return `${label}: ${params.title}`;
-    case 'share_text': return `${label}: ${params.message.slice(0, 60)}${params.message.length > 60 ? '…' : ''}`;
     default: return label;
   }
 }
 
 const DEVICE_ACTION_BLOCK = /```device-action\s*([\s\S]*?)```/;
+
+/**
+ * System-prompt extension for the local model: it teaches the model to
+ * REQUEST allowlisted device actions as a fenced block the app parses. The
+ * app always shows the exact action and asks the user before anything opens,
+ * so the model must phrase the block as a proposal, never as a done deed.
+ */
+export const DEVICE_ACTIONS_SYSTEM_PROMPT = `On this device you can also PROPOSE allowlisted phone actions. When the user's request calls for one, end your reply with exactly one fenced block:
+
+\`\`\`device-action
+{"action":"open_settings","panel":"wifi"}
+\`\`\`
+
+The block contains exactly one JSON object with "action" and its exact fields:
+- open_url: {"action":"open_url","url":"https://…"} (HTTPS links only)
+- open_app: {"action":"open_app","package":"com.example.app"}
+- open_settings: {"action":"open_settings","panel":"wifi"|"bluetooth"|"display"|"sound"|"battery"|"location"|"airplane"|"hotspot"|"network"|"apps"|"security"|"privacy"|"accessibility"|"about"}
+- dial: {"action":"dial","number":"+15551234567"}
+- send_email: {"action":"send_email","to":"a@b.com","subject":"…","body":"…"}
+- open_maps: {"action":"open_maps","query":"coffee near me"}
+- set_alarm: {"action":"set_alarm","time":"07:30","label":"…"}
+- add_calendar_event: {"action":"add_calendar_event","title":"…","begin":"2026-01-01T10:00:00Z","end":"2026-01-01T11:00:00Z","description":"…"}
+
+No other actions exist. The app shows the exact action and the user must confirm before anything opens, so describe it as a proposal ("Я могу открыть…"), never claim it already happened. For plain text requests answer normally without the block.`;
 
 /**
  * Extract one device-action request from a model reply. Returns

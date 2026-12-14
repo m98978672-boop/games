@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { MobileAgent } from '../src/agent/mobile-agent.mjs';
 import { JsonTaskStore } from '../../core/task-store.mjs';
 import { OPENROUTER_MODEL_ID } from '../src/models/openrouter-worker.mjs';
+import { parseDeviceActionFromReply } from '../src/device/intent-actions.mjs';
 
 class MemoryStorage {
   values = new Map();
@@ -313,4 +314,37 @@ test('device actions are unavailable without a system intent launcher instead of
     agent.prepareDeviceAction({ action: 'open_settings', panel: 'wifi' }),
     /unavailable/,
   );
+});
+
+test('local prompts can carry the device-action capability while cloud prompts never do', async () => {
+  const launches = [];
+  let n = 0;
+  const agent = new MobileAgent({
+    storage: new MemoryStorage(),
+    shareApi: { async share() { return {}; } },
+    localModelRuntime: {
+      async loadModel() {},
+      async unload() {},
+      async execute() { return { text: 'ok' }; },
+    },
+    intentLauncher: { startActivityAsync: async (action, params) => launches.push({ action, params }) },
+    linking: { openURL: async () => {} },
+    idFactory: () => `capability-${++n}`,
+  });
+
+  const withActions = await agent.queueLocalPrompt('Открой настройки Wi-Fi', { deviceActions: true });
+  assert.ok(withActions.payload.systemExtension.includes('```device-action'));
+  const plain = await agent.queueLocalPrompt('Просто текст');
+  assert.equal(plain.payload.systemExtension, undefined);
+  assert.equal(plain.payload.prompt, 'Просто текст');
+
+  // A parsed model reply feeds prepareDeviceAction unchanged.
+  const parsed = parseDeviceActionFromReply('Открываю.\n```device-action\n{"action":"open_settings","panel":"wifi"}\n```');
+  const task = await agent.prepareDeviceAction(parsed.spec);
+  assert.equal(task.actionId, 'open_settings');
+  assert.equal(task.payload.panel, 'wifi');
+  assert.equal(task.summary, 'Открыть настройки: wifi');
+  const done = await agent.resolveApproval(task.id, true);
+  assert.equal(done.state, 'succeeded');
+  assert.deepEqual(launches, [{ action: 'android.settings.WIFI_SETTINGS', params: undefined }]);
 });
