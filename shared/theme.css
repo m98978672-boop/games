@@ -309,6 +309,7 @@ kbd, .kbd {
   flex-direction: column;
   align-items: center;
   gap: 5px;
+  max-width: calc(100vw - 24px); /* запасной вариант для WebView без min() */
   max-width: min(420px, calc(100vw - 24px));
   pointer-events: none;
 }
@@ -339,10 +340,24 @@ kbd, .kbd {
 
 /* ------------------------------ модалки ------------------------------ */
 
-.modal-root { position: fixed; inset: 0; z-index: 60; display: none; }
+/* Старый WebView не знает inset: без top/right/bottom/left модалка схлопывается в ноль. */
+.modal-root {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  z-index: 60;
+  display: none;
+}
 .modal-root.open { display: block; }
 .modal-backdrop {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   background: rgba(5, 8, 7, 0.72);
   backdrop-filter: blur(5px);

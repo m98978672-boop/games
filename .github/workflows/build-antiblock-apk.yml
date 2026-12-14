@@ -347,5 +347,6 @@ jobs:
         if: failure()
         run: |
           sleep 3
-          antiblock-android/ci/annotate-log.sh /tmp/job.log "Эмулятор" 6
-          antiblock-android/ci/annotate-log.sh /tmp/emulator-diag.txt "Эмулятор: устройство" 3
+          antiblock-android/ci/annotate-log.sh "$RUNNER_TEMP/smoke-report.txt" "Смоук-тест: отчёт" 5 error head
+          antiblock-android/ci/annotate-log.sh /tmp/job.log "Эмулятор" 2
+          antiblock-android/ci/annotate-log.sh /tmp/emulator-diag.txt "Эмулятор: устройство" 2

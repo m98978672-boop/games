@@ -12,69 +12,227 @@
 # 5. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
 #
 # Эмулятор на runner'е идёт без KVM (программно), поэтому все ожидания
-# с запасом, а число попыток большое.
+# с запасом, а число попыток большое. При падении пишет подробный отчёт
+# в $RUNNER_TEMP/smoke-report.txt и в лог: по нему видно, на каком шаге
+# и что именно было на экране.
 set -euo pipefail
 
 APK="${1:?путь к APK}"
 VERSION="${2:?версия}"
 PKG="com.antiblock.app"
 REPO="m98978672-boop/games"
+TMP="${RUNNER_TEMP:-/tmp}"
+STEPS="$TMP/smoke-steps.log"
+APP_LOG="$TMP/smoke-app.log"
+REPORT="$TMP/smoke-report.txt"
+START="$(date +%s)"
+LOGCAT_PID=""
 
-log() { echo "[test] $*"; }
+: > "$STEPS"
+
+log() {
+  local line="[test +$(( $(date +%s) - START ))с] $*"
+  echo "$line"
+  echo "$line" >> "$STEPS"
+}
+
+# Сообщение в аннотации GitHub Actions (перевод строки — %0A).
+annotate() {
+  local level="$1" title="$2" text="$3" pct='%25' nl='%0A'
+  text="${text//%/$pct}"
+  text="${text//$'\n'/$nl}"
+  echo "::$level title=$title::$text"
+}
+
+app_log() { cat "$APP_LOG" 2>/dev/null || true; }
+
+# Журнал приложения читаем из файла: один фоновый logcat вместо adb logcat -d
+# каждую секунду (на программном эмуляторе это заметно).
+start_app_logcat() {
+  adb logcat -c || true
+  : > "$APP_LOG"
+  adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V >> "$APP_LOG" 2>&1 &
+  LOGCAT_PID=$!
+}
+
+stop_app_logcat() {
+  if [ -n "$LOGCAT_PID" ]; then
+    kill "$LOGCAT_PID" 2>/dev/null || true
+    LOGCAT_PID=""
+  fi
+}
+
+# ── Отчёт ─────────────────────────────────────────────────────────────────
+
+screen_texts() {
+  ui_dump | python3 -c '
+import html, re, sys
+
+xml = sys.stdin.read()
+for m in re.finditer(r"<node\b[^>]*>", xml):
+    tag = m.group(0)
+
+    def attr(name):
+        a = re.search(r"\b" + name + r"=\"([^\"]*)\"", tag)
+        return html.unescape(a.group(1)).strip() if a else ""
+
+    text, desc, rid = attr("text"), attr("content-desc"), attr("resource-id")
+    if not text and not desc:
+        continue
+    b = re.search(r"\bbounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    mark = "*" if "clickable=\"true\"" in tag else " "
+    line = mark + "\"" + (text or desc) + "\""
+    if desc and text:
+        line += " desc=\"" + desc + "\""
+    if rid:
+        line += " id=" + rid.rsplit("/", 1)[-1]
+    if b:
+        line += " " + b.group(0)
+    print(line)
+' || true
+}
+
+report() {
+  local why="${1:-}"
+  {
+    echo "===== смоук-тест: отчёт ====="
+    if [ -n "$why" ]; then echo "FAIL: $why"; fi
+    echo "--- шаги"
+    tail -n 60 "$STEPS" 2>/dev/null || true
+    echo "--- журнал приложения"
+    tail -n 80 "$APP_LOG" 2>/dev/null || true
+    echo "--- что на экране (* — нажимаемое)"
+    screen_texts
+    echo "--- окно на переднем плане"
+    adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 6 || true
+    adb shell dumpsys activity activities 2>/dev/null | grep -E 'topActivity|ResumedActivity' | head -n 4 || true
+    echo "--- пакет"
+    adb shell dumpsys package "$PKG" 2>/dev/null \
+      | grep -E 'version(Code|Name)=|firstInstallTime|lastUpdateTime|installerPackageName' | head -n 8 || true
+    echo "--- загрузки"
+    adb shell dumpsys download 2>/dev/null \
+      | grep -i -E 'antiblock|status|reason|uri|total_bytes|bytes_downloaded' | head -n 30 || true
+    echo "--- падения"
+    adb logcat -d -b crash 2>/dev/null | tail -n 30 || true
+    echo "--- logcat: предупреждения и ошибки"
+    adb logcat -d -t 4000 2>/dev/null \
+      | grep -E ' [WEF]/| [IWEF]/(Antiblock|AntiblockUpdate|AntiblockPage|PackageInstaller|PackageManager|DownloadManager|DownloadThread|DownloadProvider|ActivityManager|ActivityTaskManager|WindowManager|WebView|WebViewFactory|AndroidRuntime|InstallStart|InstallFailed)' \
+      | grep -v -E 'GnssLocationProvider|WakeLock' \
+      | tail -n 90 || true
+  } > "$REPORT" 2>&1 || true
+  cat "$REPORT" 2>/dev/null || true
+}
 
 fail() {
-  echo "[test] FAIL: $*"
-  echo "----- logcat -----"
-  adb logcat -d -t 500 || true
+  log "FAIL: $*"
+  report "$*"
+  stop_app_logcat
+  annotate error "Смоук-тест" "$(printf 'FAIL: %s\n%s' "$*" "$(tail -n 30 "$STEPS" 2>/dev/null || true)")"
   exit 1
 }
 
-app_log() { adb logcat -d -s Antiblock:I AntiblockUpdate:I 2>/dev/null || true; }
+# ── Ожидания ──────────────────────────────────────────────────────────────
 
 wait_log() {
   local pattern="$1" seconds="$2" what="$3" i=0
   while [ "$i" -lt "$seconds" ]; do
-    if app_log | grep -q -- "$pattern"; then return 0; fi
+    if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
+    if [ "$i" -gt 0 ] && [ $((i % 30)) -eq 0 ]; then log "жду: $what ($i с)"; fi
     sleep 1
     i=$((i + 1))
   done
   fail "не дождались: $what"
 }
 
-# Нажимает на кнопку с таким текстом (диалоги приложения и установщика).
-# Регистр не важен: тема может выводить кнопки капсом.
-tap_text() {
-  local text="$1" i=0 xml coords cx cy
-  while [ "$i" -lt 40 ]; do
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    xml="$(adb shell cat /sdcard/ui.xml 2>/dev/null || true)"
+# То же, но сдаётся сразу, если в журнале появилась строка об ошибке
+# (ждать полные 300 с, когда приложение уже сказало «не получилось», незачем).
+wait_log_unless() {
+  local pattern="$1" bad="$2" seconds="$3" what="$4" i=0
+  while [ "$i" -lt "$seconds" ]; do
+    if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
+    if grep -E -q -- "$bad" "$APP_LOG" 2>/dev/null; then
+      fail "приложение сообщило об ошибке вместо «$what»"
+    fi
+    if [ "$i" -gt 0 ] && [ $((i % 30)) -eq 0 ]; then log "жду: $what ($i с)"; fi
+    sleep 1
+    i=$((i + 1))
+  done
+  fail "не дождались: $what"
+}
+
+# Дерево элементов экрана: сначала напрямую в stdout, если не вышло — через файл.
+ui_dump() {
+  local xml
+  xml="$(timeout 30 adb exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  case "$xml" in
+    *"<hierarchy"*) printf '%s' "$xml"; return 0 ;;
+  esac
+  timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null || true
+}
+
+# Нажимает на первую найденную кнопку из списка (регистр не важен: тема
+# может выводить кнопки капсом). Все варианты проверяются по одному снимку
+# экрана, а не по очереди — так быстрее на программном эмуляторе.
+tap_any() {
+  local timeout="${TAP_TIMEOUT:-90}" i=0 xml coords cx cy matched
+  while [ "$i" -lt "$timeout" ]; do
+    xml="$(ui_dump)"
     coords="$(printf '%s' "$xml" | python3 -c '
 import html, re, sys
 
 xml = sys.stdin.read()
-want = sys.argv[1].strip().lower()
+wanted = [w.strip().lower() for w in sys.argv[1:] if w.strip()]
+nodes = []
 for m in re.finditer(r"<node\b[^>]*>", xml):
     tag = m.group(0)
-    t = re.search(r"\btext=\"([^\"]*)\"", tag)
+
+    def attr(name):
+        a = re.search(r"\b" + name + r"=\"([^\"]*)\"", tag)
+        return html.unescape(a.group(1)).strip() if a else ""
+
     b = re.search(r"\bbounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
-    if not t or not b:
-        continue
-    if html.unescape(t.group(1)).strip().lower() != want:
+    if not b:
         continue
     x1, y1, x2, y2 = (int(v) for v in b.groups())
-    print((x1 + x2) // 2, (y1 + y2) // 2)
-    break
-' "$text" || true)"
+    if x2 <= x1 or y2 <= y1:
+        continue
+    nodes.append({
+        "text": attr("text").lower(),
+        "desc": attr("content-desc").lower(),
+        "raw": attr("text") or attr("content-desc"),
+        "clickable": "clickable=\"true\"" in tag,
+        "cx": (x1 + x2) // 2,
+        "cy": (y1 + y2) // 2,
+    })
+
+# 1) точное совпадение текста или описания
+for w in wanted:
+    for n in nodes:
+        if n["text"] == w or n["desc"] == w:
+            print(n["cx"], n["cy"], n["raw"].replace(" ", "_"))
+            sys.exit(0)
+# 2) нажимаемая кнопка, подпись которой начинается с нужного слова
+for w in wanted:
+    if len(w) < 4:
+        continue
+    for n in nodes:
+        label = n["text"] or n["desc"]
+        if n["clickable"] and label.startswith(w) and len(label) <= len(w) + 14:
+            print(n["cx"], n["cy"], n["raw"].replace(" ", "_"))
+            sys.exit(0)
+sys.exit(1)
+' "$@" || true)"
     if [ -n "$coords" ]; then
-      cx="${coords%% *}"
-      cy="${coords##* }"
-      log "нажимаю «$text» ($cx, $cy)"
+      read -r cx cy matched <<< "$coords" || true
+      log "нажимаю «${matched//_/ }» ($cx, $cy)"
       adb shell input tap "$cx" "$cy"
       return 0
     fi
-    sleep 1
-    i=$((i + 1))
+    sleep 2
+    i=$((i + 2))
   done
+  log "не нашёл на экране: $*"
   return 1
 }
 
@@ -119,8 +277,8 @@ adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -i "current webview package" || true
-adb logcat -c || true
+log "WebView: $(adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -i "current webview package" | tr -d '\r' || true)"
+start_app_logcat
 
 # ── Что ставим: прошлый релиз (если есть) или текущую сборку ──────────────
 PREV_VER=""
@@ -184,12 +342,13 @@ fi
 
 if [ -n "$PREV_URL" ]; then
   log "есть прошлый релиз $PREV_VER — проверяем обновление поверх него"
-  curl -fsSL -o /tmp/prev.apk "$PREV_URL" || fail "не скачался прошлый релиз"
-  install_apk /tmp/prev.apk "прошлый релиз"
+  curl -fsSL -o "$TMP/prev.apk" "$PREV_URL" || fail "не скачался прошлый релиз"
+  install_apk "$TMP/prev.apk" "прошлый релиз"
 else
   log "прошлого релиза нет — проверяем текущую сборку $VERSION"
   install_apk "$APK" "APK"
 fi
+log "установлено: versionCode=$(installed_code)"
 
 # Разрешаем приложению ставить обновления (иначе оно откроет настройки).
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
@@ -206,13 +365,12 @@ log "страница на месте"
 # ── Обновление ────────────────────────────────────────────────────────────
 if [ -n "$PREV_VER" ]; then
   wait_log "update dialog shown" 300 "диалог обновления"
-  tap_text "Скачать и установить" || fail "нет кнопки «Скачать и установить»"
+  tap_any "Скачать и установить" || fail "нет кнопки «Скачать и установить»"
   wait_log "download started" 60 "начало загрузки"
-  wait_log "download complete" 300 "загрузка обновления"
-  wait_log "install prompt launched" 120 "запуск установщика"
-  tap_text "Install" || tap_text "Установить" || tap_text "Update" || tap_text "Обновить" \
-    || tap_text "Install anyway" || tap_text "Установить всё равно" \
-    || tap_text "Continue" || tap_text "Продолжить" || tap_text "OK" || tap_text "ОК" \
+  wait_log_unless "download complete" "download failed" 300 "загрузка обновления"
+  wait_log_unless "install prompt launched" "install failed" 120 "запуск установщика"
+  tap_any "Install" "Установить" "Update" "Обновить" "Install anyway" "Установить всё равно" \
+    "Continue" "Продолжить" "OK" "ОК" \
     || fail "в установщике нет кнопки установки"
 
   want="$(code_of "$VERSION")"
@@ -242,7 +400,7 @@ fi
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb logcat -c || true
 start_app --es apkcheck popup
-wait_log 'selfcheck: "popup=object' 300 "window.open вернул окно"
+wait_log_unless 'selfcheck: "popup=object' 'selfcheck: "(popup=null|error)' 300 "window.open вернул окно"
 app_log | grep -q 'next=1"' || fail "страница пропала после window.open"
 log "window.open возвращает окно, страница на месте"
 
@@ -271,4 +429,6 @@ if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
   fail "в журнале есть падение приложения"
 fi
 log "падений нет"
+stop_app_logcat
+annotate notice "Смоук-тест" "$(tail -n 40 "$STEPS" 2>/dev/null || true)"
 echo "[test] OK"
