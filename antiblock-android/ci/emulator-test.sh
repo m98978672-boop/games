@@ -246,62 +246,44 @@ clear_anr() {
   done
 }
 
-# Запасной способ нажать «Установить»: снимок экрана не получился, поэтому
-# берём рамку окна установщика и жмём в правый нижний угол — там его кнопка.
-tap_installer_corner() {
-  local frame l t r b density x y
-  frame="$(adb shell dumpsys window windows 2>/dev/null | awk '
-    /Window\{.*com\.android\.packageinstaller/ { inw = 1; next }
-    inw && /mFrame=Rect\(/ { print; exit }
-  ' | grep -o -E '[0-9]+, [0-9]+ - [0-9]+, [0-9]+' | head -n 1 || true)"
-  if [ -z "$frame" ]; then
-    log "не нашёл окно установщика"
-    return 1
-  fi
-  frame="$(printf '%s' "$frame" | tr -d ' ' | tr '-' ',')"
-  IFS=, read -r l t r b <<< "$frame" || true
-  density="$(adb shell wm density 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+' | head -n 1 || true)"
-  [ -n "$density" ] || density=420
-  x=$(( r - 56 * density / 160 ))
-  y=$(( b - 40 * density / 160 ))
-  log "окно установщика [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
-  adb shell input tap "$x" "$y"
-}
-
-# Запасной способ нажать кнопку диалога обновления: снимок экрана не
-# получился, поэтому берём рамку окна диалога приложения (оно уже экрана,
-# окно активности — во весь экран) и жмём в правую нижнюю часть: там
-# положительная кнопка «Скачать и установить».
-tap_dialog_corner() {
-  local size sw frame l t r b density x y
-  size="$(adb shell wm size 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+x[0-9]+' | head -n 1 || true)"
-  sw="${size%x*}"
-  if [ -z "$sw" ]; then
-    log "не удалось узнать размер экрана"
-    return 1
-  fi
-  frame="$(adb shell dumpsys window windows 2>/dev/null | awk '
-    /Window\{.*com\.antiblock\.app\/com\.antiblock\.app\.MainActivity/ { inw = 1; next }
-    /^[[:space:]]*Window #/ { inw = 0 }
-    inw && /mFrame=Rect\(/ { print; inw = 0 }
-  ' | python3 -c '
+# Рамка окна из вывода dumpsys window windows. Формат зависит от версии
+# Android: mFrame=[l,t][r,b] или mFrame=Rect(l, t - r, b).
+#   window_frame <шаблон заголовка окна> [макс. ширина]
+window_frame() {
+  python3 -c '
 import re, sys
 
-sw = int(sys.argv[1])
+title = re.compile(sys.argv[1])
+max_w = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+on = False
 for line in sys.stdin:
-    m = re.search(r"mFrame=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)", line)
+    if "Window{" in line:
+        on = bool(title.search(line))
+        continue
+    if re.match(r"\s*Window #", line):
+        on = False
+        continue
+    if not on:
+        continue
+    m = re.match(r"\s*mFrame=(?:Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)|\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\])", line)
     if not m:
         continue
-    l, t, r, b = (int(v) for v in m.groups())
+    l, t, r, b = (int(v) for v in m.groups() if v is not None)
     if r - l <= 0 or b - t <= 0:
         continue
-    if (r - l) * 10 < sw * 9:
-        print(l, t, r, b)
-        break
-' "$sw" || true)"
+    if max_w and r - l >= max_w:
+        continue
+    print(l, t, r, b)
+    break
+' "$@"
+}
+
+# Кнопка в правой нижней части окна с двумя кнопками: положительная справа,
+# полоса кнопок высотой 48dp с отступом 6dp.
+tap_corner() {
+  local frame="$1" what="$2" l t r b density x y
   if [ -z "$frame" ]; then
-    log "не нашёл окно диалога приложения (экран $size; окна: $(adb shell dumpsys window windows 2>/dev/null \
-      | grep -E 'Window\{.*com\.antiblock\.app/|mFrame=Rect' | tr -d '\r' | tr '\n' ' ' | cut -c1-300))"
+    log "не нашёл окно: $what"
     return 1
   fi
   read -r l t r b <<< "$frame" || true
@@ -309,8 +291,40 @@ for line in sys.stdin:
   [ -n "$density" ] || density=420
   x=$(( l + (r - l) * 3 / 4 ))
   y=$(( b - 24 * density / 160 ))
-  log "окно диалога [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
+  log "окно «$what» [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
   adb shell input tap "$x" "$y"
+}
+
+# Запасной способ нажать «Установить»: снимок экрана не получился, поэтому
+# берём рамку окна установщика и жмём в правую нижнюю часть — там его кнопка.
+tap_installer_corner() {
+  local frame
+  frame="$(adb shell dumpsys window windows 2>/dev/null \
+    | window_frame 'com\.android\.packageinstaller' || true)"
+  tap_corner "$frame" "установщик"
+}
+
+# Запасной способ нажать кнопку диалога обновления: снимок экрана не
+# получился, поэтому берём рамку окна диалога приложения (оно уже экрана,
+# окно активности — во весь экран) и жмём в правую нижнюю часть: там
+# положительная кнопка «Скачать и установить».
+tap_dialog_corner() {
+  local size sw frame
+  size="$(adb shell wm size 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+x[0-9]+' | head -n 1 || true)"
+  sw="${size%x*}"
+  if [ -z "$sw" ]; then
+    log "не удалось узнать размер экрана"
+    return 1
+  fi
+  # Окно диалога уже экрана, окно активности — во весь экран.
+  frame="$(adb shell dumpsys window windows 2>/dev/null \
+    | window_frame 'com\.antiblock\.app/com\.antiblock\.app\.MainActivity' $(( sw * 9 / 10 )) || true)"
+  if [ -z "$frame" ]; then
+    log "не нашёл окно диалога приложения (экран $size; окна: $(adb shell dumpsys window windows 2>/dev/null \
+      | grep -E 'Window\{.*com\.antiblock\.app/|mFrame=' | tr -d '\r' | tr '\n' ' ' | cut -c1-300))"
+    return 1
+  fi
+  tap_corner "$frame" "диалог обновления"
 }
 
 # ── Ожидания ──────────────────────────────────────────────────────────────
@@ -335,6 +349,23 @@ wait_log() {
   wait_log_opt "$pattern" "$seconds" "$what" || fail "не дождались: $what"
 }
 
+# Ждёт, пока в журнале появится ещё одна строка с этим текстом: после
+# «Назад» страница загружается заново, а старая строка в журнале уже есть.
+wait_log_more() {
+  local pattern="$1" before="$2" seconds="$3" what="$4" i=0 now
+  while [ "$i" -lt "$seconds" ]; do
+    now="$(grep -c -- "$pattern" "$APP_LOG" 2>/dev/null || true)"
+    if [ "${now:-0}" -gt "$before" ]; then return 0; fi
+    if [ "$i" -gt 0 ] && [ $((i % 10)) -eq 9 ]; then
+      if [ $((i % 30)) -eq 29 ]; then log "жду: $what ($i с)"; fi
+      clear_anr
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  fail "не дождались: $what"
+}
+
 # То же, но сдаётся сразу, если в журнале появилась строка об ошибке
 # (ждать полные 300 с, когда приложение уже сказало «не получилось», незачем).
 wait_log_unless() {
@@ -352,35 +383,6 @@ wait_log_unless() {
     i=$((i + 1))
   done
   fail "не дождались: $what"
-}
-
-# После загрузки система ещё занята (dexopt, System UI). Если начать сразу,
-# System UI не успевает ответить и показывает диалог «не отвечает».
-# Ждём, пока загрузка процессора упадёт, но не дольше 150 с.
-wait_calm() {
-  local max="${1:-150}" i=0 calm=0 miss=0 total=""
-  while [ "$i" -lt "$max" ]; do
-    total="$(adb shell dumpsys cpuinfo 2>/dev/null | grep -m1 -o -E '[0-9]+% TOTAL' | grep -o -E '[0-9]+' || true)"
-    if [ -z "$total" ]; then
-      miss=$((miss + 1))
-      if [ "$miss" -ge 2 ]; then
-        log "загрузку процессора узнать не удалось — продолжаю"
-        return 0
-      fi
-    elif [ "$total" -lt 50 ]; then
-      calm=$((calm + 1))
-      if [ "$calm" -ge 2 ]; then
-        log "система успокоилась: CPU ${total}%"
-        return 0
-      fi
-    else
-      calm=0
-      if [ $((i % 30)) -eq 0 ]; then log "система занята: CPU ${total}%"; fi
-    fi
-    sleep 10
-    i=$((i + 10))
-  done
-  log "система не успокоилась за $max с — продолжаю"
 }
 
 # ── Отчёт ─────────────────────────────────────────────────────────────────
@@ -511,7 +513,6 @@ adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-wait_calm 150
 log "WebView: $(adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -i "current webview package" | tr -d '\r' || true)"
 start_app_logcat
 
@@ -670,6 +671,18 @@ wait_app_up --es apkcheck popup
 wait_log_unless 'selfcheck: "popup=object' 'selfcheck: "(popup=null|error)' 300 "window.open вернул окно"
 app_log | grep -q 'next=1"' || fail "страница пропала после window.open"
 log "window.open возвращает окно, страница на месте"
+
+# ── Ссылка на другой раздел витрины ───────────────────────────────────────
+# В APK лежит только «Антиблок»: ссылка на главную витрины должна уйти на сайт,
+# а не показать экран ошибки.
+PAGE_LOG="page loaded: https://appassets.androidplatform.net/assets/antiblock/index.html"
+loaded_before="$(grep -c "$PAGE_LOG" "$APP_LOG" 2>/dev/null || true)"
+clear_anr
+tap_any "Games — на главную" || fail "на странице нет ссылки на витрину"
+wait_log "other section → https://m98978672-boop.github.io/games/index.html" 30 "ссылка на витрину ушла на сайт"
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+wait_log_more "$PAGE_LOG" "${loaded_before:-0}" 120 "возврат на страницу приложения"
+log "ссылка на другой раздел открывает сайт, «Назад» возвращает в приложение"
 
 # ── Поворот экрана и «Назад» ──────────────────────────────────────────────
 clear_anr

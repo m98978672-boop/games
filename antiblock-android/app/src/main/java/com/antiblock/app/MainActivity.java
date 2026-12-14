@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     private static final String TAG = "Antiblock";
     /** Та же страница в интернете — для пункта «Открыть в браузере». */
     private static final String SITE_URL = "https://m98978672-boop.github.io/games/antiblock/";
+    /** Корень витрины: остальные её разделы лежат в интернете, а не в APK. */
+    private static final String SITE_ROOT = "https://m98978672-boop.github.io/games/";
     private static final int MENU_UPDATES = 1;
     private static final int MENU_RELOAD = 2;
     private static final int MENU_BROWSER = 3;
@@ -418,7 +420,16 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
-            return handleUrl(uri == null ? null : uri.toString());
+            if (uri == null) return false;
+            if (request.isForMainFrame()) {
+                String site = siteUrlForOtherSection(uri.toString());
+                if (site != null && web != null) {
+                    Log.i(TAG, "other section → " + site);
+                    web.loadUrl(site);
+                    return true;
+                }
+            }
+            return handleUrl(uri.toString());
         }
 
         @Override
@@ -628,7 +639,12 @@ public class MainActivity extends Activity {
     private void openPopup(String url, final WebView popup) {
         boolean handled = false;
         if (url != null) {
-            if (handleUrl(url)) {
+            String site = siteUrlForOtherSection(url);
+            if (site != null && web != null) {
+                Log.i(TAG, "other section → " + site);
+                web.loadUrl(site);
+                handled = true;
+            } else if (handleUrl(url)) {
                 handled = true;
             } else if (isHttp(url) && web != null) {
                 web.loadUrl(url);
@@ -636,6 +652,37 @@ public class MainActivity extends Activity {
             }
         }
         if (handled) closePopupLater(popup);
+    }
+
+    /**
+     * Адрес другого раздела витрины (главная, VPN…) в интернете.
+     *
+     * В APK лежит только «Антиблок» и общие файлы, поэтому ссылка вида
+     * appassets.androidplatform.net/assets/vpn/ внутри приложения дала бы
+     * ошибку 404. Такой адрес переписываем на публичный: страница откроется
+     * из сети в том же окне.
+     *
+     * @return публичный адрес раздела или null, если ссылка ведёт внутрь APK
+     */
+    private static String siteUrlForOtherSection(String url) {
+        if (url == null) return null;
+        Uri uri;
+        try {
+            uri = Uri.parse(url);
+        } catch (Exception e) {
+            return null;
+        }
+        if (!PageServer.HOST.equals(uri.getHost())) return null;
+        String path = uri.getPath();
+        if (path == null || !path.startsWith("/assets/")) return null;
+        String rel = path.substring("/assets/".length());
+        if (rel.isEmpty() || rel.contains("..")) return null;
+        if (rel.startsWith("antiblock/") || rel.startsWith("shared/")
+                || rel.startsWith("ratcore/") || rel.startsWith("site/")) return null;
+        StringBuilder out = new StringBuilder(SITE_ROOT).append(rel);
+        if (uri.getEncodedQuery() != null) out.append('?').append(uri.getEncodedQuery());
+        if (uri.getEncodedFragment() != null) out.append('#').append(uri.getEncodedFragment());
+        return out.toString();
     }
 
     /** Убираем окно не прямо в его обработчике, а следующим шагом. */

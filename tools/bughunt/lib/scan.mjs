@@ -2,6 +2,7 @@
    Ничего не исполняет — только читает каталоги. */
 
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, relative, extname, basename } from 'node:path';
 
 /* каталоги, в которые заходить бессмысленно или опасно */
@@ -18,7 +19,30 @@ export function isTextFile(path) {
   return TEXT_EXT.has(extname(path).toLowerCase());
 }
 
-/* все файлы репозитория, кроме пропущенных каталогов */
+/* Файлы, которые git игнорирует, — артефакты сборки: копия страницы в APK,
+   отчёты бота, кэши, локальные базы. В них ссылки «ломаются» по построению
+   (в копии страницы нет соседних разделов сайта), и находки получаются
+   ложными. Поэтому такие файлы не читаем. Если git недоступен — не фильтруем. */
+export function gitIgnored(root, files) {
+  if (!files.length || !existsSync(join(root, '.git'))) return new Set();
+  try {
+    const out = execFileSync('git', ['check-ignore', '-z', '--stdin'], {
+      cwd: root,
+      input: files.join('\0'),
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    return new Set(out.toString('utf8').split('\0').filter(Boolean));
+  } catch (err) {
+    // Код 1 — ни один файл не игнорируется, это не ошибка.
+    if (err && err.status === 1 && err.stdout) {
+      return new Set(err.stdout.toString('utf8').split('\0').filter(Boolean));
+    }
+    return new Set();
+  }
+}
+
+/* все файлы репозитория, кроме пропущенных каталогов и артефактов */
 export function walk(root, dir = root, out = []) {
   let entries;
   try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
@@ -28,6 +52,10 @@ export function walk(root, dir = root, out = []) {
     const full = join(dir, e.name);
     if (e.isDirectory()) walk(root, full, out);
     else if (e.isFile()) out.push(relative(root, full));
+  }
+  if (dir === root) {
+    const ignored = gitIgnored(root, out);
+    if (ignored.size) return out.filter((f) => !ignored.has(f));
   }
   return out;
 }
