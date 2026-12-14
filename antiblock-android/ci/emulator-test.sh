@@ -7,7 +7,9 @@
 #    так проверяется настоящее обновление поверх старой версии.
 # 2. Запускает приложение и ждёт, пока страница из APK загрузится.
 # 3. Если версия устарела — ждёт диалог обновления, качает APK с GitHub,
-#    подтверждает установку и проверяет, что версия сменилась.
+#    подтверждает установку и проверяет, что версия сменилась. GitHub
+#    ограничивает запросы к API (60 в час с одного адреса), поэтому при
+#    отказе тест ждёт сброса лимита и запускает приложение заново.
 # 4. Проверяет, что window.open не сносит страницу.
 # 5. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
 #
@@ -599,8 +601,83 @@ app_log | grep -q "next=1" || fail "на странице нет панели «
 log "страница на месте"
 
 # ── Обновление ────────────────────────────────────────────────────────────
+
+# Сколько секунд ждать, пока GitHub снова разрешит запросы к API. Печатает
+# число секунд; если лимит исчерпан, а сброс дальше, чем мы готовы ждать —
+# возвращает ошибку. Адрес runner'а общий, поэтому лимит может кончиться
+# из-за чужих задач, и прошлый релиз (он умеет только API) обновления не найдёт.
+rate_limit_wait() {
+  local cap=600 body remaining reset now secs
+  body="$(curl -fsS --max-time 20 -A "AntiblockSmoke/1.0" https://api.github.com/rate_limit 2>/dev/null || true)"
+  if [ -z "$body" ]; then
+    echo 60
+    return 0
+  fi
+  read -r remaining reset <<< "$(printf '%s' "$body" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    r = d.get("rate") or d.get("resources", {}).get("core") or {}
+    print(int(r.get("remaining", -1)), int(r.get("reset", 0)))
+except Exception:
+    print(-1, 0)
+' || true)" || true
+  if [ -z "${remaining:-}" ] || [ -z "${reset:-}" ] || [ "$remaining" -lt 0 ] || [ "$reset" -le 0 ]; then
+    echo 60
+    return 0
+  fi
+  if [ "$remaining" -gt 0 ]; then
+    # Лимит не исчерпан: сбой был случайным, хватит короткой паузы.
+    echo 60
+    return 0
+  fi
+  now="$(date +%s)"
+  secs=$(( reset - now + 15 ))
+  [ "$secs" -ge 15 ] || secs=15
+  [ "$secs" -le "$cap" ] || return 1
+  echo "$secs"
+}
+
+# Ждём диалог обновления. Если приложение не смогло проверить обновление
+# (GitHub отказал), один раз ждём и запускаем приложение заново: без данных
+# приложение проверяет обновление сразу, не через шесть часов.
+wait_update_dialog() {
+  local i=0 secs reason
+  while :; do
+    i=0
+    while [ "$i" -lt 300 ]; do
+      if grep -q "update dialog shown" "$APP_LOG" 2>/dev/null; then return 0; fi
+      if grep -q "update check failed" "$APP_LOG" 2>/dev/null; then break; fi
+      if [ $((i % 30)) -eq 29 ]; then
+        log "жду: диалог обновления ($i с)"
+        clear_anr
+      fi
+      sleep 1
+      i=$((i + 1))
+    done
+    if grep -q "update dialog shown" "$APP_LOG" 2>/dev/null; then return 0; fi
+    reason="$(app_log | grep -o 'update check failed: .*' | tail -n 1 || true)"
+    log "обновление не проверено: ${reason:-причина неизвестна}"
+    if ! app_log | grep -q "update check failed"; then
+      fail "не дождались: диалог обновления"
+    fi
+    if ! secs="$(rate_limit_wait)"; then
+      fail "не дождались: диалог обновления — ${reason:-GitHub не ответил}; лимит API сбросится позже, чем мы готовы ждать"
+    fi
+    log "жду $secs с и запускаю приложение заново"
+    sleep "$secs"
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+    adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+    reset_app_logcat
+    start_app
+    wait_app_up
+    wait_log "page loaded" 300 "страница загрузилась"
+  done
+}
+
 if [ -n "$PREV_VER" ]; then
-  wait_log "update dialog shown" 300 "диалог обновления"
+  wait_update_dialog
   clear_anr
   # Новые версии сами пишут координаты своей кнопки — снимок экрана не нужен.
   # В прошлых релизах этого нет: тогда жмём в правый нижний угол окна диалога.
