@@ -23,6 +23,7 @@ import android.widget.VideoView;
 import com.antiblock.app.logic.PlayerLogic;
 import com.antiblock.app.logic.Tasks;
 import com.antiblock.app.logic.Texts;
+import com.antiblock.app.model.Method;
 import com.antiblock.app.ui.Ui;
 
 import java.util.ArrayList;
@@ -234,8 +235,9 @@ public class PlayerActivity extends Activity {
                 if (result == null || result.info == null) {
                     Log.i(TAG, "player result none id=" + id);
                     title.setText("Не нашлось потоков");
-                    status.setText("❌ Ни один клиент не отдал потоки. Открой видео в браузере или включи VPN (1.1.1.1).");
+                    status.setText("❌ Ни один клиент не отдал потоки. Открой видео другим способом ниже или включи VPN (1.1.1.1).");
                     status.setTextColor(Ui.BAD);
+                    showFallback(id);
                     return;
                 }
                 Log.i(TAG, "player result ok id=" + id + " source=" + sourceLabel(result.info));
@@ -243,6 +245,46 @@ public class PlayerActivity extends Activity {
                 if (result.alts != null) queue.addAll(result.alts);
                 collectMore(result.more);
                 show(result.info);
+            }
+        });
+    }
+
+    /**
+     * Потоков нет — показываем обычные способы открыть видео (как в разделе
+     * «Ссылка»): мобильный YouTube, альтернативные клиенты, ретранслятор.
+     */
+    private void showFallback(final String id) {
+        engine.prepareLink("https://www.youtube.com/watch?v=" + id, new Engine.Done<Engine.Prepared>() {
+            @Override
+            public void on(final Engine.Prepared prepared) {
+                int count = prepared == null || !prepared.target.ok ? 0 : prepared.built.methods.size();
+                Log.i(TAG, "player fallback methods=" + count);
+                if (count == 0) {
+                    Ui.add(list, Ui.hint(PlayerActivity.this, "Других способов открыть видео не нашлось."), 8);
+                    return;
+                }
+                Ui.add(list, Ui.title(PlayerActivity.this, "Открыть другим способом"), 10);
+                Ui.add(list, Ui.button(PlayerActivity.this, "🚀 Открыть автоматически", true, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        engine.openLink(prepared.target, null, new Engine.Done<Engine.LinkResult>() {
+                            @Override
+                            public void on(Engine.LinkResult result) {
+                                if (result == null || result.outcome == null || result.outcome.opened == null) {
+                                    engine.toast("Ни один способ не ответил");
+                                }
+                            }
+                        });
+                    }
+                }), 8);
+                for (final Method m : prepared.built.methods) {
+                    Ui.add(list, Ui.wideButton(PlayerActivity.this, m.label, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            engine.openUri(m.url, false);
+                        }
+                    }), 6);
+                }
             }
         });
     }

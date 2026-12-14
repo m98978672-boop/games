@@ -949,9 +949,18 @@ public final class Engine {
         @Override
         public String get(String url, int timeoutMs) {
             Http.Resp resp = Http.get(url, timeoutMs, true, 4 * 1024 * 1024, "application/json");
-            return resp != null && resp.ok() ? resp.body : null;
+            if (resp != null && resp.ok()) return resp.body;
+            // По журналу видно, почему клиент не отдал потоки: не ответил или ответил ошибкой.
+            Log.i(TAG, "player fetch " + (resp == null ? "no answer" : "http " + resp.code) + " " + hostOf(url));
+            return null;
         }
     };
+
+    private static String hostOf(String url) {
+        int start = url.indexOf("://");
+        int end = start < 0 ? -1 : url.indexOf('/', start + 3);
+        return start < 0 ? url : url.substring(start + 3, end < 0 ? url.length() : end);
+    }
 
     private List<PlayerLogic.Candidate> candidates(boolean forVideo) {
         loadInstances();

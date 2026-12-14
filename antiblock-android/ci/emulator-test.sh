@@ -808,6 +808,10 @@ start_app --es apkcheck player --es id dQw4w9WgXcQ
 wait_log "player ready" 120 "плеер открыт"
 wait_log "player result" 180 "плеер получил ответ от клиентов"
 log "плеер: $(app_log | grep -o 'player result.*' | tail -n 1 || true)"
+# Потоков может не быть (клиенты не отвечают с этой сети) — тогда плеер
+# показывает запасные способы открыть видео.
+wait_log "player fallback" 90 "запасные способы открыть видео"
+log "запасные способы: $(app_log | grep -o 'player fallback.*' | tail -n 1 || true)"
 app_running || fail "приложение упало в плеере"
 clear_anr
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
