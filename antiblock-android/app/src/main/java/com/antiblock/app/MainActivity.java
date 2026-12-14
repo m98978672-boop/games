@@ -104,6 +104,8 @@ public class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView web;
+    /** В окне открыт другой раздел витрины из сети, а не страница из APK. */
+    private boolean awayFromPage;
     private ProgressBar progress;
     private View errorView;
     private View fullscreenView;
@@ -247,6 +249,15 @@ public class MainActivity extends Activity {
         if (web != null && web.canGoBack()) {
             hideError();
             web.goBack();
+            return;
+        }
+        if (web != null && awayFromPage) {
+            // Страница из сети ещё не начала загружаться, и истории «назад»
+            // у WebView нет: возвращаемся в приложение сами, иначе кнопка
+            // «Назад» просто закрыла бы его.
+            awayFromPage = false;
+            hideError();
+            web.loadUrl(PageServer.PAGE_URL);
             return;
         }
         super.onBackPressed();
@@ -425,6 +436,7 @@ public class MainActivity extends Activity {
                 String site = siteUrlForOtherSection(uri.toString());
                 if (site != null && web != null) {
                     Log.i(TAG, "other section → " + site);
+                    awayFromPage = true;
                     web.loadUrl(site);
                     return true;
                 }
@@ -434,6 +446,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if (url != null && url.startsWith(PageServer.BASE)) awayFromPage = false;
             hideError();
             progress.setVisibility(View.VISIBLE);
         }
@@ -642,6 +655,7 @@ public class MainActivity extends Activity {
             String site = siteUrlForOtherSection(url);
             if (site != null && web != null) {
                 Log.i(TAG, "other section → " + site);
+                awayFromPage = true;
                 web.loadUrl(site);
                 handled = true;
             } else if (handleUrl(url)) {

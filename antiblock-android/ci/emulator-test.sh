@@ -246,15 +246,14 @@ clear_anr() {
   done
 }
 
-# Рамка окна из вывода dumpsys window windows. Формат зависит от версии
-# Android: mFrame=[l,t][r,b] или mFrame=Rect(l, t - r, b).
-#   window_frame <шаблон заголовка окна> [макс. ширина]
+# Рамки окон из вывода dumpsys window windows, по одной на окно. Формат
+# зависит от версии Android: mFrame=[l,t][r,b] или mFrame=Rect(l, t - r, b).
+#   window_frame <шаблон заголовка окна>
 window_frame() {
   python3 -c '
 import re, sys
 
 title = re.compile(sys.argv[1])
-max_w = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 on = False
 for line in sys.stdin:
     if "Window{" in line:
@@ -269,17 +268,32 @@ for line in sys.stdin:
     if not m:
         continue
     l, t, r, b = (int(v) for v in m.groups() if v is not None)
-    if r - l <= 0 or b - t <= 0:
-        continue
-    if max_w and r - l >= max_w:
-        continue
-    print(l, t, r, b)
-    break
+    if r - l > 0 and b - t > 0:
+        print(l, t, r, b)
 ' "$@"
 }
 
-# Кнопка в правой нижней части окна с двумя кнопками: положительная справа,
-# полоса кнопок высотой 48dp с отступом 6dp.
+# Самое маленькое из окон: диалог всегда меньше активности под ним.
+#   smallest_frame <сколько окон должно быть>
+smallest_frame() {
+  local need="$1" best="" best_area=0 n=0 l t r b area
+  while read -r l t r b; do
+    [ -n "${l:-}" ] || continue
+    n=$((n + 1))
+    area=$(( (r - l) * (b - t) ))
+    if [ "$best_area" = 0 ] || [ "$area" -lt "$best_area" ]; then
+      best_area=$area
+      best="$l $t $r $b"
+    fi
+  done
+  [ "$n" -ge "$need" ] || return 1
+  printf '%s' "$best"
+}
+
+# Кнопка в правой нижней части окна с двумя кнопками. Положительная кнопка
+# справа; её центр — примерно на 70% ширины окна и на 48dp выше нижнего края
+# (проверено на диалоге обновления: кнопка на (704, 1711) в окне
+# [28,433 - 1052,1841] при плотности 420).
 tap_corner() {
   local frame="$1" what="$2" l t r b density x y
   if [ -z "$frame" ]; then
@@ -289,19 +303,10 @@ tap_corner() {
   read -r l t r b <<< "$frame" || true
   density="$(adb shell wm density 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+' | head -n 1 || true)"
   [ -n "$density" ] || density=420
-  x=$(( l + (r - l) * 3 / 4 ))
-  y=$(( b - 24 * density / 160 ))
+  x=$(( l + (r - l) * 7 / 10 ))
+  y=$(( b - 48 * density / 160 ))
   log "окно «$what» [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
   adb shell input tap "$x" "$y"
-}
-
-# Запасной способ нажать «Установить»: снимок экрана не получился, поэтому
-# берём рамку окна установщика и жмём в правую нижнюю часть — там его кнопка.
-tap_installer_corner() {
-  local frame
-  frame="$(adb shell dumpsys window windows 2>/dev/null \
-    | window_frame 'com\.android\.packageinstaller' || true)"
-  tap_corner "$frame" "установщик"
 }
 
 # Запасной способ нажать кнопку диалога обновления: снимок экрана не
@@ -309,19 +314,13 @@ tap_installer_corner() {
 # окно активности — во весь экран) и жмём в правую нижнюю часть: там
 # положительная кнопка «Скачать и установить».
 tap_dialog_corner() {
-  local size sw frame
-  size="$(adb shell wm size 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+x[0-9]+' | head -n 1 || true)"
-  sw="${size%x*}"
-  if [ -z "$sw" ]; then
-    log "не удалось узнать размер экрана"
-    return 1
-  fi
-  # Окно диалога уже экрана, окно активности — во весь экран.
-  frame="$(adb shell dumpsys window windows 2>/dev/null \
-    | window_frame 'com\.antiblock\.app/com\.antiblock\.app\.MainActivity' $(( sw * 9 / 10 )) || true)"
+  local frames frame
+  frames="$(adb shell dumpsys window windows 2>/dev/null \
+    | window_frame 'com\.antiblock\.app/com\.antiblock\.app\.MainActivity' || true)"
+  # Диалог — второе окно приложения поверх активности.
+  frame="$(printf '%s\n' "$frames" | smallest_frame 2 || true)"
   if [ -z "$frame" ]; then
-    log "не нашёл окно диалога приложения (экран $size; окна: $(adb shell dumpsys window windows 2>/dev/null \
-      | grep -E 'Window\{.*com\.antiblock\.app/|mFrame=' | tr -d '\r' | tr '\n' ' ' | cut -c1-300))"
+    log "не нашёл окно диалога приложения (окна: $(printf '%s' "$frames" | tr '\n' ' ' | cut -c1-200))"
     return 1
   fi
   tap_corner "$frame" "диалог обновления"
@@ -625,10 +624,11 @@ if [ -n "$PREV_VER" ]; then
   fi
   wait_log_unless "download complete" "download failed" 300 "загрузка обновления"
   wait_log_unless "install prompt launched" "install failed" 120 "запуск установщика"
-  if ! tap_any "Install" "Установить" "Update" "Обновить" "Install anyway" "Установить всё равно" \
-      "Continue" "Продолжить" "OK" "ОК"; then
-    tap_installer_corner || fail "в установщике нет кнопки установки"
-  fi
+  # В установщике снимок экрана берётся надёжно (это обычное приложение,
+  # без WebView), поэтому запасного нажатия наугад здесь нет: промах мог бы
+  # попасть по «Отмена».
+  TAP_TIMEOUT=240 tap_any "Install" "Установить" "Update" "Обновить" "Install anyway" "Установить всё равно" \
+      "Continue" "Продолжить" "OK" "ОК" || fail "в установщике нет кнопки установки"
 
   want="$(code_of "$VERSION")"
   got=""
