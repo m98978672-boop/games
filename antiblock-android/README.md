@@ -66,4 +66,8 @@ GitHub из этой среды было нельзя. **Лучше перене
 - `ci/setup-android-sdk.sh` — ставит Android SDK на runner'е (свой, без
   стороннего action); `ci/annotate-log.sh` — выносит причину ошибки сборки
   в аннотации; `ci/stage-assets.sh` — копирует страницу в `app/src/main/assets`.
+- `ci/create-avd.sh` — создаёт виртуальное устройство и следит, чтобы
+  `avdmanager` и эмулятор смотрели в один каталог (новые cmdline-tools при
+  заданном `XDG_CONFIG_HOME` кладут AVD туда, куда эмулятор не заглядывает);
+  `ci/emulator-diag.sh` — собирает сведения об AVD и эмуляторе для аннотаций.
 - `ci/make-icons.py`, `ci/make-keystore.sh` — как сделаны иконки и ключ.

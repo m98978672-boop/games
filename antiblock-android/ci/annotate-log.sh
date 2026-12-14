@@ -2,11 +2,12 @@
 # Печатает самое важное из лога в аннотации GitHub Actions.
 # Аннотации видны через API даже там, где нет доступа к самим логам.
 #
-#   annotate-log.sh <лог> [заголовок]
+#   annotate-log.sh <лог> [заголовок] [сколько аннотаций]
 set -uo pipefail
 
 file="${1:?путь к логу}"
 title="${2:-лог}"
+max="${3:-9}"
 tmp="${RUNNER_TEMP:-/tmp}"
 
 if [ ! -f "$file" ]; then
@@ -14,23 +15,32 @@ if [ ! -f "$file" ]; then
   exit 0
 fi
 
+# Полосы прогресса sdkmanager и эмулятора занимают почти весь лог, а нужные
+# строки лежат в самом конце. Поэтому выкидываем их и показываем хвост первым:
+# раньше из-за лимита аннотаций до конца лога дело просто не доходило.
+clean="$tmp/annot-clean.log"
+tr '\r' '\n' < "$file" \
+  | grep -v -E '^[[:space:]]*\[=*[[:space:]]*\][[:space:]]*[0-9]+%([[:space:]]|$)|Unzipping\.\.\.|Downloading |^Loading (local repository|package information)|^Fetch remote repository|^Computing updates' \
+  > "$clean" 2>/dev/null || true
+
 {
-  grep -n -i -E "what went wrong|error|exception|failed|failure|caused by" "$file" | head -n 40
   echo "----- последние строки -----"
-  tail -n 90 "$file"
+  tail -n 70 "$clean"
+  echo "----- строки с ошибками -----"
+  grep -n -i -E "what went wrong|error|exception|failed|failure|caused by" "$clean" | tail -n 25
 } > "$tmp/annot.txt" 2>/dev/null || true
 
-python3 - "$title" "$tmp/annot.txt" <<'PY'
+python3 - "$title" "$tmp/annot.txt" "$max" <<'PY'
 import sys
 
-title, path = sys.argv[1], sys.argv[2]
+title, path, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
 try:
     text = open(path, encoding='utf-8', errors='replace').read().strip()
 except OSError:
     text = ''
 if not text:
     text = 'лог пуст'
-chunks = [text[i:i + 1800] for i in range(0, len(text), 1800)][:9]
+chunks = [text[i:i + 1800] for i in range(0, len(text), 1800)][:limit]
 for i, chunk in enumerate(chunks, 1):
     message = chunk.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
     print(f'::error title={title} ({i}/{len(chunks)})::{message}')

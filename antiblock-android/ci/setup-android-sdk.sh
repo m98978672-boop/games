@@ -36,14 +36,22 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   echo "$sdk_dir/emulator" >> "$GITHUB_PATH"
 fi
 
+# Хвост журнала sdkmanager без полос прогресса: иначе одна строка с \r
+# занимает весь лог и вытесняет из аннотаций всё остальное.
+sdk_tail() {
+  tr '\r' '\n' < "$1" \
+    | grep -v -E '^[[:space:]]*\[=*[[:space:]]*\][[:space:]]*[0-9]+%' \
+    | tail -n "${2:-6}" || true
+}
+
 sdkmanager --version
 yes | sdkmanager --licenses >/dev/null 2>&1 || true
 
 if [ "$#" -gt 0 ]; then
   if ! sdkmanager "$@" > "$tmp/sdkmanager.log" 2>&1; then
     echo "sdkmanager не смог поставить: $*"
-    tail -n 60 "$tmp/sdkmanager.log"
+    sdk_tail "$tmp/sdkmanager.log" 60
     exit 1
   fi
-  tail -n 6 "$tmp/sdkmanager.log"
+  sdk_tail "$tmp/sdkmanager.log" 6
 fi

@@ -219,6 +219,10 @@ jobs:
             # Пересборка даёт другой файл: обновляем и его, и заметки с SHA-256.
             gh release upload "$tag" "antiblock-$APP_VERSION.apk" "antiblock-$APP_VERSION.apk.sha256" --clobber
             gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+            # Тег должен указывать на коммит, из которого собран выложенный APK.
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null 2>&1 \
+              || echo "::warning title=Релиз::не удалось переставить тег $tag на $GITHUB_SHA"
           else
             gh release create "$tag" "antiblock-$APP_VERSION.apk" "antiblock-$APP_VERSION.apk.sha256" \
               --title "Антиблок $APP_VERSION" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"
@@ -267,12 +271,21 @@ jobs:
       - name: Виртуальное устройство
         run: |
           exec > >(tee -a /tmp/job.log) 2>&1
-          echo no | avdmanager create avd -n test -k "system-images;android-28;default;x86_64" \
-            --device "pixel_5" --force
+          antiblock-android/ci/create-avd.sh test "system-images;android-28;default;x86_64" pixel_5
 
       - name: Запуск эмулятора
         run: |
           exec > >(tee -a /tmp/job.log) 2>&1
+          die() {
+            echo "::error::$1"
+            tail -n 60 /tmp/emulator.log || true
+            antiblock-android/ci/emulator-diag.sh /tmp/emulator-diag.txt
+            exit 1
+          }
+          antiblock-android/ci/emulator-diag.sh /tmp/emulator-diag.txt
+          if ! emulator -list-avds | grep -qx test; then
+            die "эмулятор не видит AVD test"
+          fi
           accel=on
           if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
             echo "KVM есть — аппаратное ускорение"
@@ -290,9 +303,7 @@ jobs:
           seen=0
           for i in $(seq 1 360); do
             if ! kill -0 "$emu_pid" 2>/dev/null && ! pgrep -f "qemu-system" >/dev/null 2>&1; then
-              echo "::error::эмулятор завершился до загрузки"
-              tail -n 60 /tmp/emulator.log
-              exit 1
+              die "эмулятор завершился до загрузки"
             fi
             state="$(adb devices | awk 'NR>1 && $1 ~ /^emulator-/ {print $2; exit}')"
             if [ "$state" = "device" ]; then
@@ -311,10 +322,7 @@ jobs:
             sleep 5
           done
           if [ "$booted" != 1 ]; then
-            echo "::error::эмулятор не загрузился за 30 минут"
-            tail -n 60 /tmp/emulator.log
-            adb devices || true
-            exit 1
+            die "эмулятор не загрузился за 30 минут"
           fi
           # Ждём, пока менеджер пакетов начнёт отвечать.
           ready=0
@@ -322,7 +330,7 @@ jobs:
             if adb shell pm path android >/dev/null 2>&1; then ready=1; break; fi
             sleep 2
           done
-          [ "$ready" = 1 ] || { echo "::error::менеджер пакетов не отвечает"; exit 1; }
+          [ "$ready" = 1 ] || die "менеджер пакетов не отвечает"
           adb shell input keyevent 82 || true
           adb shell wm dismiss-keyguard || true
           echo "эмулятор загружен"
@@ -339,4 +347,5 @@ jobs:
         if: failure()
         run: |
           sleep 3
-          antiblock-android/ci/annotate-log.sh /tmp/job.log "Эмулятор"
+          antiblock-android/ci/annotate-log.sh /tmp/job.log "Эмулятор" 6
+          antiblock-android/ci/annotate-log.sh /tmp/emulator-diag.txt "Эмулятор: устройство" 3
