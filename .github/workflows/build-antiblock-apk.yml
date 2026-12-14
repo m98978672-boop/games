@@ -345,8 +345,12 @@ jobs:
 
       - name: Разбор ошибки
         if: failure()
+        env:
+          ANNOT_CHUNK: 3200
         run: |
           sleep 3
+          # На один job GitHub принимает не больше десяти аннотаций: пять —
+          # под отчёт смоук-теста, по одной на лог задачи и состояние устройства.
           antiblock-android/ci/annotate-log.sh "$RUNNER_TEMP/smoke-report.txt" "Смоук-тест: отчёт" 5 error head
-          antiblock-android/ci/annotate-log.sh /tmp/job.log "Эмулятор" 2
-          antiblock-android/ci/annotate-log.sh /tmp/emulator-diag.txt "Эмулятор: устройство" 2
+          antiblock-android/ci/annotate-log.sh /tmp/job.log "Эмулятор" 1
+          antiblock-android/ci/annotate-log.sh /tmp/emulator-diag.txt "Эмулятор: устройство" 1

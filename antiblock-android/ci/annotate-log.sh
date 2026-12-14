@@ -3,6 +3,8 @@
 # Аннотации видны через API даже там, где нет доступа к самим логам.
 #
 #   annotate-log.sh <лог> [заголовок] [сколько аннотаций] [error|notice] [tail|head]
+#
+# Размер одной аннотации — $ANNOT_CHUNK символов (по умолчанию 1800).
 set -uo pipefail
 
 file="${1:?путь к лога}"
@@ -28,7 +30,7 @@ tr '\r' '\n' < "$file" \
 {
   if [ "$mode" = "head" ]; then
     # Отчёт смоук-теста: причина и шаги лежат в начале.
-    head -n 160 "$clean"
+    head -n 400 "$clean"
   else
     echo "----- последние строки -----"
     tail -n 70 "$clean"
@@ -37,17 +39,18 @@ tr '\r' '\n' < "$file" \
   fi
 } > "$tmp/annot.txt" 2>/dev/null || true
 
-python3 - "$title" "$tmp/annot.txt" "$max" "$level" <<'PY'
+python3 - "$title" "$tmp/annot.txt" "$max" "$level" "${ANNOT_CHUNK:-1800}" <<'PY'
 import sys
 
 title, path, limit, level = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+size = max(200, int(sys.argv[5] or 1800))
 try:
     text = open(path, encoding='utf-8', errors='replace').read().strip()
 except OSError:
     text = ''
 if not text:
     text = 'лог пуст'
-chunks = [text[i:i + 1800] for i in range(0, len(text), 1800)][:limit]
+chunks = [text[i:i + size] for i in range(0, len(text), size)][:limit]
 for i, chunk in enumerate(chunks, 1):
     message = chunk.replace('%', '%25').replace('\r', '').replace('\n', '%0A')
     print(f'::{level} title={title} ({i}/{len(chunks)})::{message}')

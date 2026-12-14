@@ -27,6 +27,7 @@ APP_LOG="$TMP/smoke-app.log"
 REPORT="$TMP/smoke-report.txt"
 START="$(date +%s)"
 LOGCAT_PID=""
+ANR_APP=0
 
 : > "$STEPS"
 
@@ -62,110 +63,10 @@ stop_app_logcat() {
   fi
 }
 
-# ── Отчёт ─────────────────────────────────────────────────────────────────
+# ── Экран ─────────────────────────────────────────────────────────────────
 
-screen_texts() {
-  ui_dump | python3 -c '
-import html, re, sys
-
-xml = sys.stdin.read()
-for m in re.finditer(r"<node\b[^>]*>", xml):
-    tag = m.group(0)
-
-    def attr(name):
-        a = re.search(r"\b" + name + r"=\"([^\"]*)\"", tag)
-        return html.unescape(a.group(1)).strip() if a else ""
-
-    text, desc, rid = attr("text"), attr("content-desc"), attr("resource-id")
-    if not text and not desc:
-        continue
-    b = re.search(r"\bbounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
-    mark = "*" if "clickable=\"true\"" in tag else " "
-    line = mark + "\"" + (text or desc) + "\""
-    if desc and text:
-        line += " desc=\"" + desc + "\""
-    if rid:
-        line += " id=" + rid.rsplit("/", 1)[-1]
-    if b:
-        line += " " + b.group(0)
-    print(line)
-' || true
-}
-
-report() {
-  local why="${1:-}"
-  {
-    echo "===== смоук-тест: отчёт ====="
-    if [ -n "$why" ]; then echo "FAIL: $why"; fi
-    echo "--- шаги"
-    tail -n 60 "$STEPS" 2>/dev/null || true
-    echo "--- журнал приложения"
-    tail -n 80 "$APP_LOG" 2>/dev/null || true
-    echo "--- что на экране (* — нажимаемое)"
-    screen_texts
-    echo "--- окно на переднем плане"
-    adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 6 || true
-    adb shell dumpsys activity activities 2>/dev/null | grep -E 'topActivity|ResumedActivity' | head -n 4 || true
-    echo "--- окна"
-    adb shell dumpsys window windows 2>/dev/null | grep -E 'Window #|mFrame=Rect' | head -n 30 || true
-    echo "--- пакет"
-    adb shell dumpsys package "$PKG" 2>/dev/null \
-      | grep -E 'version(Code|Name)=|firstInstallTime|lastUpdateTime|installerPackageName' | head -n 8 || true
-    echo "--- загрузки"
-    adb shell dumpsys download 2>/dev/null \
-      | grep -i -E 'antiblock|status|reason|uri|total_bytes|bytes_downloaded' | head -n 30 || true
-    echo "--- падения"
-    adb logcat -d -b crash 2>/dev/null | tail -n 30 || true
-    echo "--- logcat: предупреждения и ошибки"
-    adb logcat -d -t 4000 2>/dev/null \
-      | grep -E ' [WEF]/| [IWEF]/(Antiblock|AntiblockUpdate|AntiblockPage|PackageInstaller|PackageManager|DownloadManager|DownloadThread|DownloadProvider|ActivityManager|ActivityTaskManager|WindowManager|WebView|WebViewFactory|AndroidRuntime|InstallStart|InstallFailed)' \
-      | grep -v -E 'GnssLocationProvider|WakeLock' \
-      | tail -n 90 || true
-  } > "$REPORT" 2>&1 || true
-  cat "$REPORT" 2>/dev/null || true
-}
-
-fail() {
-  log "FAIL: $*"
-  report "$*"
-  stop_app_logcat
-  annotate error "Смоук-тест" "$(printf 'FAIL: %s\n%s' "$*" "$(tail -n 30 "$STEPS" 2>/dev/null || true)")"
-  exit 1
-}
-
-# ── Ожидания ──────────────────────────────────────────────────────────────
-
-# Ждёт строку в журнале приложения; по таймауту возвращает 1 (без fail).
-wait_log_opt() {
-  local pattern="$1" seconds="$2" what="${3:-}" i=0
-  while [ "$i" -lt "$seconds" ]; do
-    if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
-    if [ -n "$what" ] && [ "$i" -gt 0 ] && [ $((i % 30)) -eq 0 ]; then log "жду: $what ($i с)"; fi
-    sleep 1
-    i=$((i + 1))
-  done
-  return 1
-}
-
-wait_log() {
-  local pattern="$1" seconds="$2" what="$3"
-  wait_log_opt "$pattern" "$seconds" "$what" || fail "не дождались: $what"
-}
-
-# То же, но сдаётся сразу, если в журнале появилась строка об ошибке
-# (ждать полные 300 с, когда приложение уже сказало «не получилось», незачем).
-wait_log_unless() {
-  local pattern="$1" bad="$2" seconds="$3" what="$4" i=0
-  while [ "$i" -lt "$seconds" ]; do
-    if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
-    if grep -E -q -- "$bad" "$APP_LOG" 2>/dev/null; then
-      fail "приложение сообщило об ошибке вместо «$what»"
-    fi
-    if [ "$i" -gt 0 ] && [ $((i % 30)) -eq 0 ]; then log "жду: $what ($i с)"; fi
-    sleep 1
-    i=$((i + 1))
-  done
-  fail "не дождались: $what"
+focus_window() {
+  adb shell dumpsys window windows 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r' || true
 }
 
 # Дерево элементов экрана. uiautomator ждёт, пока интерфейс «успокоится»
@@ -188,15 +89,10 @@ ui_dump() {
   printf '%s' "$xml"
 }
 
-# Нажимает на первую найденную кнопку из списка (регистр не важен: тема
-# может выводить кнопки капсом). Все варианты проверяются по одному снимку
-# экрана, а не по очереди — так быстрее на программном эмуляторе.
-tap_any() {
-  local timeout="${TAP_TIMEOUT:-120}" deadline i=0 xml coords cx cy matched err
-  deadline=$(( $(date +%s) + timeout ))
-  while [ "$(date +%s)" -lt "$deadline" ]; do
-    xml="$(ui_dump)"
-    coords="$(printf '%s' "$xml" | python3 -c '
+# Ищет в снимке экрана первую кнопку из списка (регистр не важен: тема
+# может выводить кнопки капсом) и печатает «x y подпись».
+find_label() {
+  python3 -c '
 import html, re, sys
 
 xml = sys.stdin.read()
@@ -240,22 +136,101 @@ for w in wanted:
             print(n["cx"], n["cy"], n["raw"].replace(" ", "_"))
             sys.exit(0)
 sys.exit(1)
-' "$@" || true)"
-    if [ -n "$coords" ]; then
-      read -r cx cy matched <<< "$coords" || true
-      log "нажимаю «${matched//_/ }» ($cx, $cy)"
-      adb shell input tap "$cx" "$cy"
-      return 0
-    fi
-    i=$((i + 1))
-    if [ $((i % 5)) -eq 1 ]; then
-      err="$(cat /tmp/ui-dump.err 2>/dev/null || true)"
-      log "ищу на экране: $* (снимок: ${#xml} симв., ${err:-ок})"
-    fi
+' "$@"
+}
+
+screen_texts() {
+  ui_dump | python3 -c '
+import html, re, sys
+
+xml = sys.stdin.read()
+for m in re.finditer(r"<node\b[^>]*>", xml):
+    tag = m.group(0)
+
+    def attr(name):
+        a = re.search(r"\b" + name + r"=\"([^\"]*)\"", tag)
+        return html.unescape(a.group(1)).strip() if a else ""
+
+    text, desc, rid = attr("text"), attr("content-desc"), attr("resource-id")
+    if not text and not desc:
+        continue
+    b = re.search(r"\bbounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    mark = "*" if "clickable=\"true\"" in tag else " "
+    line = mark + "\"" + (text or desc) + "\""
+    if desc and text:
+        line += " desc=\"" + desc + "\""
+    if rid:
+        line += " id=" + rid.rsplit("/", 1)[-1]
+    if b:
+        line += " " + b.group(0)
+    print(line)
+' || true
+}
+
+# Один снимок экрана и нажатие, если кнопка нашлась.
+tap_once() {
+  local xml="" coords="" cx="" cy="" matched="" err=""
+  xml="$(ui_dump)"
+  coords="$(printf '%s' "$xml" | find_label "$@" || true)"
+  if [ -z "$coords" ]; then
+    err="$(cat /tmp/ui-dump.err 2>/dev/null || true)"
+    log "нет на экране: $* (снимок: ${#xml} симв., ${err:-ок})"
+    return 1
+  fi
+  read -r cx cy matched <<< "$coords" || true
+  log "нажимаю «${matched//_/ }» ($cx, $cy)"
+  adb shell input tap "$cx" "$cy"
+}
+
+# Нажимает на первую найденную кнопку из списка, повторяя попытки.
+tap_any() {
+  local timeout="${TAP_TIMEOUT:-120}" deadline
+  deadline=$(( $(date +%s) + timeout ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    clear_anr
+    if tap_once "$@"; then return 0; fi
     sleep 2
   done
   log "не нашёл на экране: $*"
   return 1
+}
+
+# На программном эмуляторе System UI иногда не успевает ответить системе:
+# поверх всего появляется диалог «System UI isn't responding» и перехватывает
+# нажатия. Пока он на экране, до приложения не достучаться — закрываем его.
+# Диалог самого приложения — тревожный признак: отмечаем его в шагах.
+clear_anr() {
+  local focus tries=0 first second who
+  while :; do
+    focus="$(focus_window)"
+    case "$focus" in
+      *"Application Not Responding"*) ;;
+      *) return 0 ;;
+    esac
+    tries=$((tries + 1))
+    [ "$tries" -le 6 ] || fail "системный диалог «не отвечает» не закрывается: $focus"
+    who="$(printf '%s' "$focus" | sed -n 's/.*Not Responding: //p' | tr -d '}' | cut -c1-60)"
+    if [ "$tries" -le 2 ]; then
+      first="Wait"; second="Подождать"
+    else
+      # «Подождать» не помогло — перезапускаем зависший System UI.
+      first="Close app"; second="Закрыть приложение"
+    fi
+    case "$focus" in
+      *"$PKG"*)
+        if [ "$ANR_APP" = 0 ]; then
+          log "ВНИМАНИЕ: приложение не отвечало на запросы системы ($who)"
+          ANR_APP=1
+        fi
+        ;;
+    esac
+    log "на экране диалог «не отвечает»: $who — нажимаю «$first»"
+    if ! tap_once "$first" "$second"; then
+      log "кнопки в снимке нет — жду и пробую снова"
+      sleep 5
+    fi
+    sleep 4
+  done
 }
 
 # Запасной способ нажать «Установить»: снимок экрана не получился, поэтому
@@ -279,6 +254,178 @@ tap_installer_corner() {
   log "окно установщика [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
   adb shell input tap "$x" "$y"
 }
+
+# Запасной способ нажать кнопку диалога обновления: снимок экрана не
+# получился, поэтому берём рамку окна диалога приложения (оно уже экрана,
+# окно активности — во весь экран) и жмём в правую нижнюю часть: там
+# положительная кнопка «Скачать и установить».
+tap_dialog_corner() {
+  local size sw frame l t r b density x y
+  size="$(adb shell wm size 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+x[0-9]+' | head -n 1 || true)"
+  sw="${size%x*}"
+  if [ -z "$sw" ]; then
+    log "не удалось узнать размер экрана"
+    return 1
+  fi
+  frame="$(adb shell dumpsys window windows 2>/dev/null | awk '
+    /Window\{.*com\.antiblock\.app\/com\.antiblock\.app\.MainActivity/ { inw = 1; next }
+    /^[[:space:]]*Window #/ { inw = 0 }
+    inw && /mFrame=Rect\(/ { print; inw = 0 }
+  ' | python3 -c '
+import re, sys
+
+sw = int(sys.argv[1])
+for line in sys.stdin:
+    m = re.search(r"mFrame=Rect\((-?\d+), (-?\d+) - (-?\d+), (-?\d+)\)", line)
+    if not m:
+        continue
+    l, t, r, b = (int(v) for v in m.groups())
+    if r - l <= 0 or b - t <= 0:
+        continue
+    if (r - l) * 10 < sw * 9:
+        print(l, t, r, b)
+        break
+' "$sw" || true)"
+  if [ -z "$frame" ]; then
+    log "не нашёл окно диалога приложения"
+    return 1
+  fi
+  read -r l t r b <<< "$frame" || true
+  density="$(adb shell wm density 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+' | head -n 1 || true)"
+  [ -n "$density" ] || density=420
+  x=$(( l + (r - l) * 3 / 4 ))
+  y=$(( b - 24 * density / 160 ))
+  log "окно диалога [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
+  adb shell input tap "$x" "$y"
+}
+
+# ── Ожидания ──────────────────────────────────────────────────────────────
+
+# Ждёт строку в журнале приложения; по таймауту возвращает 1 (без fail).
+wait_log_opt() {
+  local pattern="$1" seconds="$2" what="${3:-}" i=0
+  while [ "$i" -lt "$seconds" ]; do
+    if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
+    if [ "$i" -gt 0 ] && [ $((i % 10)) -eq 9 ]; then
+      if [ -n "$what" ] && [ $((i % 30)) -eq 29 ]; then log "жду: $what ($i с)"; fi
+      clear_anr
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
+wait_log() {
+  local pattern="$1" seconds="$2" what="$3"
+  wait_log_opt "$pattern" "$seconds" "$what" || fail "не дождались: $what"
+}
+
+# То же, но сдаётся сразу, если в журнале появилась строка об ошибке
+# (ждать полные 300 с, когда приложение уже сказало «не получилось», незачем).
+wait_log_unless() {
+  local pattern="$1" bad="$2" seconds="$3" what="$4" i=0
+  while [ "$i" -lt "$seconds" ]; do
+    if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
+    if grep -E -q -- "$bad" "$APP_LOG" 2>/dev/null; then
+      fail "приложение сообщило об ошибке вместо «$what»"
+    fi
+    if [ "$i" -gt 0 ] && [ $((i % 10)) -eq 9 ]; then
+      if [ $((i % 30)) -eq 29 ]; then log "жду: $what ($i с)"; fi
+      clear_anr
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  fail "не дождались: $what"
+}
+
+# После загрузки система ещё занята (dexopt, System UI). Если начать сразу,
+# System UI не успевает ответить и показывает диалог «не отвечает».
+# Ждём, пока загрузка процессора упадёт, но не дольше 150 с.
+wait_calm() {
+  local max="${1:-150}" i=0 calm=0 miss=0 total=""
+  while [ "$i" -lt "$max" ]; do
+    total="$(adb shell dumpsys cpuinfo 2>/dev/null | grep -m1 -o -E '[0-9]+% TOTAL' | grep -o -E '[0-9]+' || true)"
+    if [ -z "$total" ]; then
+      miss=$((miss + 1))
+      if [ "$miss" -ge 2 ]; then
+        log "загрузку процессора узнать не удалось — продолжаю"
+        return 0
+      fi
+    elif [ "$total" -lt 50 ]; then
+      calm=$((calm + 1))
+      if [ "$calm" -ge 2 ]; then
+        log "система успокоилась: CPU ${total}%"
+        return 0
+      fi
+    else
+      calm=0
+      if [ $((i % 30)) -eq 0 ]; then log "система занята: CPU ${total}%"; fi
+    fi
+    sleep 10
+    i=$((i + 10))
+  done
+  log "система не успокоилась за $max с — продолжаю"
+}
+
+# ── Отчёт ─────────────────────────────────────────────────────────────────
+
+report() {
+  local why="${1:-}" pid=""
+  {
+    echo "===== смоук-тест: отчёт ====="
+    if [ -n "$why" ]; then echo "FAIL: $why"; fi
+    echo "--- шаги"
+    tail -n 25 "$STEPS" 2>/dev/null || true
+    echo "--- журнал приложения"
+    tail -n 25 "$APP_LOG" 2>/dev/null | cut -c1-260 || true
+    echo "--- что на экране (* — нажимаемое)"
+    screen_texts
+    echo "--- окно на переднем плане"
+    focus_window
+    adb shell dumpsys activity activities 2>/dev/null | grep -E 'topActivity|ResumedActivity' | head -n 3 || true
+    echo "--- поток main приложения"
+    pid="$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}' || true)"
+    if [ -n "$pid" ]; then
+      adb shell kill -3 "$pid" >/dev/null 2>&1 || true
+      sleep 6
+      adb shell cat /data/anr/traces.txt 2>/dev/null | awk -v p="$pid" '
+        $0 ~ "^----- pid " p " at " { on = 1 }
+        on && /^----- end / { on = 0 }
+        on && /"main" prio=/ { main = 1 }
+        main { print; n++ }
+        main && n >= 24 { exit }
+      ' | cut -c1-200 || true
+    fi
+    echo "--- logcat: предупреждения и ошибки"
+    adb logcat -d -t 3000 2>/dev/null \
+      | grep -E ' [WEF] | [IWEF] (Antiblock|AntiblockUpdate|AntiblockPage|PackageInstaller|PackageManager|DownloadManager|DownloadThread|DownloadProvider|ActivityManager|ActivityTaskManager|WindowManager|WebView|WebViewFactory|AndroidRuntime|InstallStart|InstallFailed)' \
+      | grep -v -E 'GnssLocationProvider|WakeLock' \
+      | tail -n 30 | cut -c1-200 || true
+    echo "--- пакет"
+    adb shell dumpsys package "$PKG" 2>/dev/null \
+      | grep -E 'version(Code|Name)=|firstInstallTime|lastUpdateTime|installerPackageName' | head -n 6 || true
+    echo "--- загрузки"
+    adb shell dumpsys download 2>/dev/null \
+      | grep -i -E 'antiblock|status|reason|uri|total_bytes|bytes_downloaded' | head -n 15 | cut -c1-200 || true
+    echo "--- падения"
+    adb logcat -d -b crash 2>/dev/null | tail -n 20 | cut -c1-200 || true
+    echo "--- окна"
+    adb shell dumpsys window windows 2>/dev/null | grep -E 'Window #|mFrame=Rect' | head -n 24 | cut -c1-160 || true
+  } > "$REPORT" 2>&1 || true
+  cat "$REPORT" 2>/dev/null || true
+}
+
+fail() {
+  log "FAIL: $*"
+  report "$*"
+  stop_app_logcat
+  annotate error "Смоук-тест" "$(printf 'FAIL: %s\n%s' "$*" "$(tail -n 25 "$STEPS" 2>/dev/null || true)")"
+  exit 1
+}
+
+# ── Приложение ────────────────────────────────────────────────────────────
 
 app_running() {
   adb shell pidof "$PKG" >/dev/null 2>&1 || return 1
@@ -321,6 +468,7 @@ adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+wait_calm 150
 log "WebView: $(adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -i "current webview package" | tr -d '\r' || true)"
 start_app_logcat
 
@@ -409,8 +557,10 @@ log "страница на месте"
 # ── Обновление ────────────────────────────────────────────────────────────
 if [ -n "$PREV_VER" ]; then
   wait_log "update dialog shown" 300 "диалог обновления"
-  # Приложение само пишет координаты своей кнопки — снимок экрана не нужен.
-  if wait_log_opt "update dialog button at" 30; then
+  clear_anr
+  # Новые версии сами пишут координаты своей кнопки — снимок экрана не нужен.
+  # В прошлых релизах этого нет: тогда жмём в правый нижний угол окна диалога.
+  if wait_log_opt "update dialog button at" 10; then
     xy="$(grep -o 'update dialog button at [0-9]*,[0-9]*' "$APP_LOG" | tail -n 1 | grep -o '[0-9]*,[0-9]*' || true)"
     if [ -n "$xy" ]; then
       log "нажимаю кнопку диалога (${xy%,*}, ${xy#*,})"
@@ -419,9 +569,15 @@ if [ -n "$PREV_VER" ]; then
       fail "не удалось разобрать координаты кнопки диалога"
     fi
   else
-    tap_any "Скачать и установить" || fail "нет кнопки «Скачать и установить»"
+    tap_dialog_corner || true
   fi
-  wait_log "download started" 60 "начало загрузки"
+  if ! wait_log_opt "download started" 25; then
+    clear_anr
+    if ! app_log | grep -q "download started"; then
+      tap_any "Скачать и установить" "Установить" || fail "нет кнопки «Скачать и установить»"
+      wait_log "download started" 60 "начало загрузки"
+    fi
+  fi
   wait_log_unless "download complete" "download failed" 300 "загрузка обновления"
   wait_log_unless "install prompt launched" "install failed" 120 "запуск установщика"
   if ! tap_any "Install" "Установить" "Update" "Обновить" "Install anyway" "Установить всё равно" \
@@ -435,6 +591,7 @@ if [ -n "$PREV_VER" ]; then
   while [ "$i" -lt 180 ]; do
     got="$(installed_code)"
     if [ "$got" = "$want" ]; then break; fi
+    if [ $((i % 10)) -eq 9 ]; then clear_anr; fi
     sleep 1
     i=$((i + 1))
   done
@@ -461,6 +618,7 @@ app_log | grep -q 'next=1"' || fail "страница пропала после 
 log "window.open возвращает окно, страница на месте"
 
 # ── Поворот экрана и «Назад» ──────────────────────────────────────────────
+clear_anr
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
 sleep 5
@@ -471,6 +629,7 @@ log "поворот экрана пережили"
 
 i=0
 while [ "$i" -lt 6 ]; do
+  clear_anr
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 3
   if ! app_running; then break; fi
