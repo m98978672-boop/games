@@ -275,3 +275,42 @@ test('a failed runtime load keeps the model registered so the user never downloa
   await restarted.loadConfiguredModel();
   assert.deepEqual(runtimeCalls.slice(0, 1), [['load', 'open-small-1']]);
 });
+
+test('a model-requested device action runs only after explicit user confirmation', async () => {
+  const launches = [];
+  let n = 0;
+  const agent = new MobileAgent({
+    storage: new MemoryStorage(),
+    shareApi: { async share() { return {}; } },
+    localModelRuntime: {
+      async loadModel() {},
+      async unload() {},
+      async execute() { return { text: 'ok' }; },
+    },
+    intentLauncher: { startActivityAsync: async (action, params) => launches.push({ action, params }) },
+    linking: { openURL: async () => {} },
+    idFactory: () => `device-${++n}`,
+  });
+
+  const task = await agent.prepareDeviceAction({ action: 'open_settings', panel: 'bluetooth' });
+  assert.equal(task.state, 'awaiting-confirmation');
+  assert.equal(task.actionId, 'open_settings');
+  assert.deepEqual(launches, [], 'nothing may run before the confirmation');
+
+  const done = await agent.resolveApproval(task.id, true);
+  assert.equal(done.state, 'succeeded');
+  assert.deepEqual(launches, [{ action: 'android.settings.BLUETOOTH_SETTINGS', params: undefined }]);
+
+  const denied = await agent.prepareDeviceAction({ action: 'dial', number: '12345' });
+  const deniedTask = await agent.resolveApproval(denied.id, false);
+  assert.equal(deniedTask.state, 'cancelled');
+  assert.equal(launches.length, 1, 'a denied action never reaches the system');
+});
+
+test('device actions are unavailable without a system intent launcher instead of failing silently', async () => {
+  const { agent } = makeAgent();
+  await assert.rejects(
+    agent.prepareDeviceAction({ action: 'open_settings', panel: 'wifi' }),
+    /unavailable/,
+  );
+});

@@ -2,6 +2,7 @@ import { TaskCoordinator } from '../../../core/coordinator.mjs';
 import { JsonTaskStore } from '../../../core/task-store.mjs';
 import { createLocalModelWorker, validateLocalModelRegistration } from '../models/local-model-worker.mjs';
 import { createShareActionWorker } from '../device/share-action.mjs';
+import { createDeviceIntentActionWorker, describeDeviceAction, validateDeviceActionSpec } from '../device/intent-actions.mjs';
 import {
   createOpenRouterWorker,
   OPENROUTER_MODEL_ID,
@@ -48,6 +49,7 @@ export class MobileAgent {
   #store;
   #coordinator;
   #shareWorker;
+  #deviceIntentWorker = null;
   #modelRuntime;
   #secureStore;
   #cloudWorker;
@@ -64,6 +66,8 @@ export class MobileAgent {
     secureStore,
     cloudWorkerFactory = createOpenRouterWorker,
     idFactory = defaultIdFactory,
+    intentLauncher,
+    linking,
   } = {}) {
     if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
       throw new TypeError('storage must implement getItem() and setItem()');
@@ -97,11 +101,23 @@ export class MobileAgent {
       throw new TypeError('cloudWorkerFactory must create a worker with describe() and execute()');
     }
     this.#idFactory = idFactory;
+    this.#deviceIntentWorker = (typeof intentLauncher?.startActivityAsync === 'function' || typeof linking?.openURL === 'function')
+      ? createDeviceIntentActionWorker({ intentLauncher, linking })
+      : null;
+    const executors = new Map([
+      [this.#shareWorker.descriptor.id, this.#shareWorker.executor],
+      ['local-model', { execute: (task, context) => this.#modelRuntime.execute(task, context) }],
+      [this.#cloudWorker.descriptor.id, this.#cloudWorker],
+    ]);
+    if (this.#deviceIntentWorker) {
+      executors.set(this.#deviceIntentWorker.descriptor.id, this.#deviceIntentWorker.executor);
+    }
     this.#coordinator = new TaskCoordinator({
       store: this.#store,
       workers: async () => {
         const workers = [
           this.#shareWorker.descriptor,
+          ...(this.#deviceIntentWorker ? [this.#deviceIntentWorker.descriptor] : []),
           ...(this.#localModelWorker ? [this.#localModelWorker.descriptor] : []),
         ];
         if (this.#cloudConfigured) {
@@ -113,11 +129,7 @@ export class MobileAgent {
         }
         return workers;
       },
-      executors: new Map([
-        [this.#shareWorker.descriptor.id, this.#shareWorker.executor],
-        ['local-model', { execute: (task, context) => this.#modelRuntime.execute(task, context) }],
-        [this.#cloudWorker.descriptor.id, this.#cloudWorker],
-      ]),
+      executors,
     });
   }
 
@@ -351,6 +363,31 @@ export class MobileAgent {
       risk: 'sensitive',
       dataClass: 'local-only',
       payload: { message: message.trim() },
+    });
+    await this.#coordinator.runBatch();
+    return this.#store.get(id);
+  }
+
+  /**
+   * Queue one allowlisted device action requested by the model. The task
+   * always passes through an explicit user confirmation before it can run.
+   */
+  async prepareDeviceAction(spec) {
+    if (!this.#deviceIntentWorker) {
+      throw new Error('Device action support is unavailable in this build.');
+    }
+    const { action, params } = validateDeviceActionSpec(spec);
+    const id = this.#idFactory();
+    await this.#coordinator.enqueue({
+      id,
+      kind: 'native-action',
+      capability: 'native-action.intent',
+      actionId: action,
+      risk: 'sensitive',
+      dataClass: 'local-only',
+      idempotencyKey: `device-action-${id}`,
+      payload: { ...params },
+      summary: describeDeviceAction({ action, params }),
     });
     await this.#coordinator.runBatch();
     return this.#store.get(id);
