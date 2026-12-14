@@ -756,15 +756,49 @@ log "window.open возвращает окно, страница на месте
 
 # ── Ссылка на другой раздел витрины ───────────────────────────────────────
 # В APK лежит только «Антиблок»: ссылка на главную витрины должна уйти на сайт,
-# а не показать экран ошибки.
+# а не показать экран ошибки. «Назад» возвращает в приложение — и пока сайт
+# ещё грузится, и когда он уже открыт.
 PAGE_LOG="page loaded: https://appassets.androidplatform.net/assets/antiblock/index.html"
-loaded_before="$(grep -c "$PAGE_LOG" "$APP_LOG" 2>/dev/null || true)"
-clear_anr
-tap_any "Games — на главную" || fail "на странице нет ссылки на витрину"
-wait_log "other section → https://m98978672-boop.github.io/games/index.html" 30 "ссылка на витрину ушла на сайт"
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-wait_log_more "$PAGE_LOG" "${loaded_before:-0}" 120 "возврат на страницу приложения"
-log "ссылка на другой раздел открывает сайт, «Назад» возвращает в приложение"
+PAGE_STATE='page state: ".*https://appassets.androidplatform.net/assets/antiblock/index.html|next=1'
+SITE_LOG="page loaded: https://m98978672-boop.github.io/games/index.html"
+
+# Сценарий: открыть витрину, нажать «Назад», дождаться страницы приложения
+# и убедиться, что на экране именно она (а не сайт, который мог загрузиться
+# с опозданием).
+#   other_section_back <ждать ли загрузки сайта> <что проверяем>
+other_section_back() {
+  local wait_site="$1" what="$2" loaded_before state_before site_before i=0
+  loaded_before="$(grep -c "$PAGE_LOG" "$APP_LOG" 2>/dev/null || true)"
+  state_before="$(grep -c "$PAGE_STATE" "$APP_LOG" 2>/dev/null || true)"
+  site_before="$(grep -c "$SITE_LOG" "$APP_LOG" 2>/dev/null || true)"
+  clear_anr
+  tap_any "Games — на главную" || fail "на странице нет ссылки на витрину"
+  wait_log "other section → https://m98978672-boop.github.io/games/index.html" 30 "ссылка на витрину ушла на сайт"
+  if [ "$wait_site" = yes ]; then
+    wait_log_more "$SITE_LOG" "${site_before:-0}" 240 "сайт витрины загрузился"
+  fi
+  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+  wait_log_more "$PAGE_LOG" "${loaded_before:-0}" 120 "возврат на страницу приложения"
+  wait_log_more "$PAGE_STATE" "${state_before:-0}" 60 "страница приложения на экране"
+  # Сайт мог начать загружаться с опозданием: даём ему время и смотрим, что на экране.
+  while [ "$i" -lt 45 ]; do
+    if app_log | grep "page state" | tail -n 1 \
+        | grep -q "appassets.androidplatform.net/assets/antiblock/index.html"; then break; fi
+    sleep 2
+    i=$((i + 1))
+  done
+  sleep 5
+  app_log | grep "page state" | tail -n 1 \
+    | grep -q "appassets.androidplatform.net/assets/antiblock/index.html" \
+    || fail "после возврата на экране не страница приложения ($what)"
+  if app_log | grep -q "stale navigation"; then
+    log "замечание: зависший переход на сайт отменён через пересоздание WebView ($what)"
+  fi
+  log "$what"
+}
+
+other_section_back no "«Назад» во время загрузки сайта возвращает в приложение"
+other_section_back yes "«Назад» с открытого сайта возвращает в приложение"
 
 # ── Поворот экрана и «Назад» ──────────────────────────────────────────────
 clear_anr

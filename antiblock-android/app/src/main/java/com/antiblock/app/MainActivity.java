@@ -104,8 +104,10 @@ public class MainActivity extends Activity {
 
     private FrameLayout root;
     private WebView web;
-    /** В окне открыт другой раздел витрины из сети, а не страница из APK. */
+    /** В окне открыта чужая страница (другой раздел витрины из сети), а не страница из APK. */
     private boolean awayFromPage;
+    /** Чужая страница уже начала загружаться: её переход записан в историю WebView. */
+    private boolean siteStarted;
     private ProgressBar progress;
     private View errorView;
     private View fullscreenView;
@@ -246,18 +248,20 @@ public class MainActivity extends Activity {
             exitFullscreen();
             return;
         }
+        if (web != null && awayFromPage && !siteStarted) {
+            // Чужая страница ещё не начала загружаться. WebView уже считает этот
+            // переход историей, но goBack() его не отменяет — поэтому
+            // останавливаем загрузку сами и открываем страницу приложения.
+            returnToPage();
+            return;
+        }
         if (web != null && web.canGoBack()) {
             hideError();
             web.goBack();
             return;
         }
         if (web != null && awayFromPage) {
-            // Страница из сети ещё не начала загружаться, и истории «назад»
-            // у WebView нет: возвращаемся в приложение сами, иначе кнопка
-            // «Назад» просто закрыла бы его.
-            awayFromPage = false;
-            hideError();
-            web.loadUrl(PageServer.PAGE_URL);
+            returnToPage();
             return;
         }
         super.onBackPressed();
@@ -385,7 +389,7 @@ public class MainActivity extends Activity {
                 return;
             }
             if (isHttp(fallback)) {
-                web.loadUrl(fallback);
+                loadExternal(fallback);
             } else {
                 toast(getString(R.string.no_app_for_link));
             }
@@ -397,7 +401,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(intent);
         } catch (ActivityNotFoundException e) {
-            if (isHttp(fallback)) web.loadUrl(fallback);
+            if (isHttp(fallback)) loadExternal(fallback);
             else toast(getString(R.string.no_app_for_link));
         } catch (Exception e) {
             Log.w(TAG, "intent failed", e);
@@ -432,21 +436,47 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             if (uri == null) return false;
-            if (request.isForMainFrame()) {
-                String site = siteUrlForOtherSection(uri.toString());
-                if (site != null && web != null) {
-                    Log.i(TAG, "other section → " + site);
-                    awayFromPage = true;
-                    web.loadUrl(site);
+            String url = uri.toString();
+            if (request.isForMainFrame() && web != null && !url.startsWith(PageServer.BASE)) {
+                String site = siteUrlForOtherSection(url);
+                if (site != null) {
+                    openOtherSection(site);
                     return true;
                 }
+                if (handleUrl(url)) return true;
+                // Чужая страница остаётся в нашем окне: запоминаем, что ушли
+                // со своей, — «Назад» должна вернуть в приложение.
+                awayFromPage = true;
+                siteStarted = false;
+                return false;
             }
-            return handleUrl(uri.toString());
+            return handleUrl(url);
         }
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
-            if (url != null && url.startsWith(PageServer.BASE)) awayFromPage = false;
+            if (url != null) {
+                Log.i(TAG, "page started: " + url);
+                if (url.startsWith(PageServer.BASE)) {
+                    awayFromPage = false;
+                    siteStarted = false;
+                } else if (awayFromPage) {
+                    siteStarted = true;
+                } else {
+                    // Переход на чужую страницу, который мы уже отменили, всё-таки
+                    // начался. Остановить его нельзя — поднимаем WebView заново,
+                    // чтобы приложение не показало чужое вместо своей страницы.
+                    Log.w(TAG, "stale navigation → " + url);
+                    final WebView stale = view;
+                    root.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (web == stale) recreateWebView();
+                        }
+                    });
+                    return;
+                }
+            }
             hideError();
             progress.setVisibility(View.VISIBLE);
         }
@@ -476,6 +506,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (!request.isForMainFrame()) return;
+            if (isStale(request)) return;
             Log.w(TAG, "main frame error " + error.getErrorCode() + " " + error.getDescription()
                     + " " + request.getUrl());
             showError();
@@ -484,6 +515,7 @@ public class MainActivity extends Activity {
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse response) {
             if (!request.isForMainFrame() || response.getStatusCode() < 400) return;
+            if (isStale(request)) return;
             Log.w(TAG, "main frame http error " + response.getStatusCode() + " " + request.getUrl());
             showError();
         }
@@ -654,18 +686,51 @@ public class MainActivity extends Activity {
         if (url != null) {
             String site = siteUrlForOtherSection(url);
             if (site != null && web != null) {
-                Log.i(TAG, "other section → " + site);
-                awayFromPage = true;
-                web.loadUrl(site);
+                openOtherSection(site);
                 handled = true;
             } else if (handleUrl(url)) {
                 handled = true;
             } else if (isHttp(url) && web != null) {
-                web.loadUrl(url);
+                loadExternal(url);
                 handled = true;
             }
         }
         if (handled) closePopupLater(popup);
+    }
+
+    /** Другой раздел витрины: в APK его нет, открываем из сети в этом же окне. */
+    private void openOtherSection(String site) {
+        Log.i(TAG, "other section → " + site);
+        awayFromPage = true;
+        siteStarted = false;
+        web.loadUrl(site);
+    }
+
+    /**
+     * Чужая страница в нашем окне. Приложение должно помнить, что ушло со своей
+     * страницы: «Назад» вернёт в приложение, а зависший переход не покажет
+     * чужое поверх своей страницы.
+     */
+    private void loadExternal(String url) {
+        awayFromPage = true;
+        siteStarted = false;
+        web.loadUrl(url);
+    }
+
+    /** Возврат на страницу приложения: останавливаем чужую загрузку и открываем свою. */
+    private void returnToPage() {
+        Log.i(TAG, "back → page");
+        awayFromPage = false;
+        siteStarted = false;
+        hideError();
+        web.stopLoading();
+        web.loadUrl(PageServer.PAGE_URL);
+    }
+
+    /** Ошибка зависшего перехода на чужую страницу, который мы уже отменили. */
+    private boolean isStale(WebResourceRequest request) {
+        Uri uri = request.getUrl();
+        return uri != null && !awayFromPage && !uri.toString().startsWith(PageServer.BASE);
     }
 
     /**
