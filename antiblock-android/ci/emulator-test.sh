@@ -640,9 +640,10 @@ except Exception:
 
 # Ждём диалог обновления. Если приложение не смогло проверить обновление
 # (GitHub отказал), один раз ждём и запускаем приложение заново: без данных
-# приложение проверяет обновление сразу, не через шесть часов.
+# приложение проверяет обновление сразу, не через шесть часов. Вторая
+# неудача подряд — уже не случайность, дальше ждать нечего.
 wait_update_dialog() {
-  local i=0 secs reason
+  local i=0 secs reason attempt=0
   while :; do
     i=0
     while [ "$i" -lt 300 ]; do
@@ -656,8 +657,12 @@ wait_update_dialog() {
       i=$((i + 1))
     done
     if grep -q "update dialog shown" "$APP_LOG" 2>/dev/null; then return 0; fi
+    attempt=$((attempt + 1))
     reason="$(app_log | grep -o 'update check failed: .*' | tail -n 1 || true)"
     log "обновление не проверено: ${reason:-причина неизвестна}"
+    if [ "$attempt" -gt 1 ]; then
+      fail "не дождались: диалог обновления — после повторной проверки: ${reason:-причина неизвестна}"
+    fi
     if ! app_log | grep -q "update check failed"; then
       fail "не дождались: диалог обновления"
     fi
