@@ -78,6 +78,30 @@ export function validateOpenRouterApiKey(apiKey) {
   return normalized;
 }
 
+export const NETWORK_BLOCKED_MESSAGE = 'Домен отвечает страницей блокировки (защита Cloudflare): так провайдер или регион закрывают доступ к openrouter.ai. Ключ можно получить с другого устройства или через VPN и вставить здесь. Если заблокирован и сам API — введите адрес совместимого зеркала/прокси в поле «Адрес API» в настройках подключения.';
+
+/**
+ * Normalize a user-supplied OpenRouter-compatible API base. HTTPS only, no
+ * embedded credentials; a trailing slash is enforced so relative endpoint
+ * paths resolve correctly.
+ */
+export function validateOpenRouterApiBase(value) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string') throw new TypeError('The API address must be a URL.');
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 300) throw new TypeError('The API address is empty or too long.');
+  let url;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new TypeError('The API address must be a valid URL, for example https://openrouter.ai/api/v1/');
+  }
+  if (url.protocol !== 'https:') throw new TypeError('The API address must use HTTPS.');
+  if (url.username || url.password) throw new TypeError('The API address must not contain credentials.');
+  if (!url.pathname.endsWith('/')) url.pathname += '/';
+  return url.href;
+}
+
 function readDailyFreeQuota(payload) {
   const quota = payload?.data?.free_model_daily_requests ?? payload?.free_model_daily_requests;
   const remaining = Number(quota?.remaining);
@@ -114,14 +138,24 @@ export class OpenRouterWorker {
   #tokenProvider;
   #fetch;
   #now;
+  #apiBase;
+  #apiBaseProvider;
 
-  constructor({ tokenProvider, fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+  constructor({
+    tokenProvider,
+    fetchImpl = globalThis.fetch,
+    now = () => Date.now(),
+    apiBase,
+    apiBaseProvider,
+  } = {}) {
     if (typeof tokenProvider !== 'function') throw new TypeError('tokenProvider must be a function');
     if (typeof fetchImpl !== 'function') throw new TypeError('fetch is not available; provide fetchImpl');
     if (typeof now !== 'function') throw new TypeError('now must be a function');
     this.#tokenProvider = tokenProvider;
     this.#fetch = fetchImpl;
     this.#now = now;
+    this.#apiBase = apiBase === undefined ? null : validateOpenRouterApiBase(apiBase);
+    this.#apiBaseProvider = typeof apiBaseProvider === 'function' ? apiBaseProvider : null;
     this.descriptor = Object.freeze({
       id: WORKER_ID,
       type: 'cloud',
@@ -135,6 +169,18 @@ export class OpenRouterWorker {
       estimatedTotalMs: 30_000,
       modelId: OPENROUTER_MODEL_ID,
     });
+  }
+
+  async #resolveBase() {
+    let base = this.#apiBase;
+    if (this.#apiBaseProvider) {
+      try {
+        base = validateOpenRouterApiBase(await this.#apiBaseProvider()) ?? base;
+      } catch {
+        // A malformed stored value falls back to the fixed default endpoint.
+      }
+    }
+    return base ?? OPENROUTER_BASE_URL;
   }
 
   async #readToken() {
@@ -175,7 +221,7 @@ export class OpenRouterWorker {
     try {
       let response;
       try {
-        response = await this.#fetch(new URL(path, OPENROUTER_BASE_URL).href, {
+        response = await this.#fetch(new URL(path, await this.#resolveBase()).href, {
           method,
           headers,
           body: serializedBody,
@@ -193,6 +239,14 @@ export class OpenRouterWorker {
         throw new OpenRouterExecutionError('network-error', 'Could not reach OpenRouter. Check the connection; the request was not retried.');
       }
 
+      // An HTML page here means the network or a security service (usually
+      // Cloudflare) blocked the domain — common for openrouter.ai in some
+      // regions/ISPs. Surface that as its own actionable error instead of a
+      // generic key/connection problem.
+      const contentType = String(response?.headers?.get?.('content-type') ?? '').toLowerCase();
+      if (contentType.includes('text/html')) {
+        throw new OpenRouterExecutionError('network-blocked', NETWORK_BLOCKED_MESSAGE);
+      }
       if (!response?.ok) throw errorForHttpStatus(response?.status ?? 0, operation);
       const advertisedLength = Number(response.headers?.get?.('content-length'));
       if (Number.isFinite(advertisedLength) && advertisedLength > maxResponseBytes) {

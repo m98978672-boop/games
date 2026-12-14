@@ -5,6 +5,7 @@ import {
   OpenRouterWorker,
   OPENROUTER_MODEL_ID,
   OPENROUTER_MODEL_LICENSE,
+  validateOpenRouterApiBase,
   validateOpenRouterApiKey,
 } from '../src/models/openrouter-worker.mjs';
 
@@ -171,4 +172,63 @@ test('cancelled cloud requests are aborted rather than retried', async () => {
   await start;
   controller.abort();
   await assert.rejects(operation, { name: 'AbortError' });
+});
+
+test('custom OpenRouter-compatible API bases are normalized and used for requests', async () => {
+  assert.equal(validateOpenRouterApiBase('https://mirror.example.org/v1'), 'https://mirror.example.org/v1/');
+  assert.equal(validateOpenRouterApiBase('https://mirror.example.org/v1/'), 'https://mirror.example.org/v1/');
+  assert.equal(validateOpenRouterApiBase(''), null);
+  assert.throws(() => validateOpenRouterApiBase('http://mirror.example.org/v1/'), /HTTPS/);
+  assert.throws(() => validateOpenRouterApiBase('https://user:pass@mirror.example.org/'), /credentials/);
+  assert.throws(() => validateOpenRouterApiBase('not a url'), /valid URL/);
+
+  const requests = [];
+  const worker = new OpenRouterWorker({
+    tokenProvider: async () => API_KEY,
+    apiBase: 'https://mirror.example.org/v1',
+    fetchImpl: async (url) => {
+      requests.push(url);
+      if (new URL(url).pathname.endsWith('/key')) return response(quotaResponse());
+      return response(modelCatalog());
+    },
+  });
+  await worker.describe();
+  assert.ok(requests.every((url) => url.startsWith('https://mirror.example.org/v1/')));
+});
+
+test('a stored custom base from apiBaseProvider is applied per request', async () => {
+  const requests = [];
+  const worker = new OpenRouterWorker({
+    tokenProvider: async () => API_KEY,
+    apiBaseProvider: async () => 'https://gateway.example.net/openrouter/api/v1',
+    fetchImpl: async (url) => {
+      requests.push(url);
+      if (new URL(url).pathname.endsWith('/key')) return response(quotaResponse());
+      return response(modelCatalog());
+    },
+  });
+  await worker.describe();
+  assert.ok(requests.every((url) => url.startsWith('https://gateway.example.net/openrouter/api/v1/')));
+});
+
+test('an HTML block page is reported as a network block instead of a bad key', async () => {
+  const html = '<html><body>К сожалению, вы заблокированы</body></html>';
+  const worker = new OpenRouterWorker({
+    tokenProvider: async () => API_KEY,
+    fetchImpl: async () => ({
+      ok: false,
+      status: 403,
+      headers: {
+        get: (name) => name.toLowerCase() === 'content-type' ? 'text/html; charset=utf-8'
+          : name.toLowerCase() === 'content-length' ? String(html.length) : null,
+      },
+      async text() { return html; },
+    }),
+  });
+  await assert.rejects(worker.describe(), (error) => {
+    assert.ok(error instanceof OpenRouterExecutionError);
+    assert.equal(error.code, 'network-blocked');
+    assert.ok(error.safeMessage.includes('заблокирован'));
+    return true;
+  });
 });

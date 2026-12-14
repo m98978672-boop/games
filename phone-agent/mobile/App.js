@@ -399,13 +399,15 @@ function ModelSetupModal({
 
 function CloudSetupModal({ visible, onClose, onConnect, busy }) {
   const [apiKey, setApiKey] = useState('');
+  const [apiBase, setApiBase] = useState('');
   const [connectionError, setConnectionError] = useState('');
 
   const connect = async () => {
     setConnectionError('');
-    const result = await onConnect(apiKey);
+    const result = await onConnect(apiKey, apiBase.trim());
     if (result?.ok) {
       setApiKey('');
+      setApiBase('');
       setConnectionError('');
     } else {
       setConnectionError(result?.message ?? 'Не удалось проверить ключ. Проверьте его и повторите попытку.');
@@ -422,6 +424,7 @@ function CloudSetupModal({ visible, onClose, onConnect, busy }) {
 
   const close = () => {
     setApiKey('');
+    setApiBase('');
     setConnectionError('');
     onClose();
   };
@@ -452,6 +455,9 @@ function CloudSetupModal({ visible, onClose, onConnect, busy }) {
           <Text style={ui.bodyText}>
             Создайте собственный API-ключ OpenRouter. Ключ хранится только в Android Keystore / iOS Keychain; в APK и обычной очереди его нет. Приложение перед каждым облачным запросом проверяет бесплатную цену и доступный дневной лимит.
           </Text>
+          <Text style={ui.helperText}>
+            Если openrouter.ai показывает «Вы заблокированы» (Cloudflare) — это блокировка по региону/провайдеру или из-за встроенных переводчиков браузера. Создайте ключ с другого устройства или через VPN: ключ — это просто строка, которую можно вставить сюда. Если провайдер блокирует и сам API — введите адрес совместимого зеркала/прокси ниже.
+          </Text>
           <Pressable accessibilityRole="link" onPress={openKeys} style={ui.externalLink}>
             <Text style={ui.linkText}>Создать API-ключ на OpenRouter ↗</Text>
           </Pressable>
@@ -471,6 +477,24 @@ function CloudSetupModal({ visible, onClose, onConnect, busy }) {
               editable={!busy}
               accessibilityLabel="OpenRouter API key"
             />
+          </View>
+
+          <View style={ui.formGroup}>
+            <Text style={ui.inputLabel}>Адрес API — только если openrouter.ai заблокирован</Text>
+            <TextInput
+              value={apiBase}
+              onChangeText={(value) => { setApiBase(value); setConnectionError(''); }}
+              placeholder="https://openrouter.ai/api/v1/ (по умолчанию)"
+              placeholderTextColor="#87938F"
+              style={ui.textField}
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!busy}
+              accessibilityLabel="OpenRouter-compatible API base URL"
+            />
+            <Text style={ui.helperText}>
+              Необязательно. Адрес OpenRouter-совместимого зеркала или прокси, если провайдер закрывает доступ к openrouter.ai. Только HTTPS. Проверяйте источник зеркала: через него увидит и ключ, и запросы.
+            </Text>
           </View>
 
           <View style={ui.privacyNotice}>
@@ -836,12 +860,12 @@ export default function App() {
     void startRecommendedModelDownload();
   };
 
-  const connectOpenRouter = async (apiKey) => {
+  const connectOpenRouter = async (apiKey, apiBase) => {
     setError('');
     setNotice('');
     setBusy(true);
     try {
-      const connection = await agentRef.current.connectCloudApiKey(apiKey);
+      const connection = await agentRef.current.connectCloudApiKey(apiKey, apiBase ? { apiBase } : {});
       setCloudConnected(true);
       setCloudQuota({ remaining: connection.quotaRemainingRequests, limit: connection.dailyRequestLimit });
       setPromptMode('cloud');

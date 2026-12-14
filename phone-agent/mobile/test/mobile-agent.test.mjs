@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MobileAgent } from '../src/agent/mobile-agent.mjs';
 import { JsonTaskStore } from '../../core/task-store.mjs';
-import { OPENROUTER_MODEL_ID } from '../src/models/openrouter-worker.mjs';
+import { OPENROUTER_MODEL_ID, OpenRouterWorker } from '../src/models/openrouter-worker.mjs';
 import { parseDeviceActionFromReply } from '../src/device/intent-actions.mjs';
 
 class MemoryStorage {
@@ -347,4 +347,36 @@ test('local prompts can carry the device-action capability while cloud prompts n
   const done = await agent.resolveApproval(task.id, true);
   assert.equal(done.state, 'succeeded');
   assert.deepEqual(launches, [{ action: 'android.settings.WIFI_SETTINGS', params: undefined }]);
+});
+
+test('connectCloudApiKey accepts and stores a custom API base for blocked regions', async () => {
+  const storage = new MemoryStorage();
+  const secure = new MemorySecureStore();
+  const requests = [];
+  const { agent } = makeAgent({
+    storage,
+    secureStore: secure,
+    cloudWorkerFactory: ({ tokenProvider, apiBase }) => {
+      const worker = new OpenRouterWorker({
+        tokenProvider,
+        ...(apiBase ? { apiBase } : {}),
+        fetchImpl: async (url) => {
+          requests.push(url);
+          if (new URL(url).pathname.endsWith('/key')) {
+            return { ok: true, status: 200, headers: { get: () => null }, async text() { return JSON.stringify({ data: { free_model_daily_requests: { remaining: 5, limit: 50 } } }); } };
+          }
+          return { ok: true, status: 200, headers: { get: () => null }, async text() { return JSON.stringify({ data: [{ id: OPENROUTER_MODEL_ID, pricing: { prompt: '0', completion: '0' } }] }); } };
+        },
+      });
+      return worker;
+    },
+  });
+
+  const connection = await agent.connectCloudApiKey(`sk-or-v1-${'k'.repeat(48)}`, { apiBase: 'https://mirror.example.org/v1' });
+  assert.equal(connection.apiBase, 'https://mirror.example.org/v1/');
+  assert.ok(requests.every((url) => url.startsWith('https://mirror.example.org/v1/')));
+  assert.equal(secure.values.get('phone-agent.openrouter-api-base.v1'), 'https://mirror.example.org/v1/');
+
+  await agent.disconnectCloud();
+  assert.equal(secure.values.has('phone-agent.openrouter-api-base.v1'), false);
 });

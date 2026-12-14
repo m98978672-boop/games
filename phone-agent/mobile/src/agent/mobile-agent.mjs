@@ -5,13 +5,16 @@ import { createShareActionWorker } from '../device/share-action.mjs';
 import { createDeviceIntentActionWorker, describeDeviceAction, DEVICE_ACTIONS_SYSTEM_PROMPT, validateDeviceActionSpec } from '../device/intent-actions.mjs';
 import {
   createOpenRouterWorker,
+  OPENROUTER_BASE_URL,
   OPENROUTER_MODEL_ID,
   OPENROUTER_MODEL_NAME,
+  validateOpenRouterApiBase,
   validateOpenRouterApiKey,
 } from '../models/openrouter-worker.mjs';
 
 const MODEL_CONFIG_KEY = 'phone-agent.local-model.v1';
 const OPENROUTER_API_KEY_NAME = 'phone-agent.openrouter-api-key.v1';
+const OPENROUTER_API_BASE_NAME = 'phone-agent.openrouter-api-base.v1';
 const MAX_PROMPT_CHARS = 8_000;
 const MAX_SHARE_CHARS = 12_000;
 
@@ -94,6 +97,10 @@ export class MobileAgent {
       tokenProvider: async () => {
         if (!this.#secureStore) return null;
         return this.#secureStore.getItemAsync(OPENROUTER_API_KEY_NAME, secureStoreOptions(this.#secureStore));
+      },
+      apiBaseProvider: async () => {
+        if (!this.#secureStore) return null;
+        return this.#secureStore.getItemAsync(OPENROUTER_API_BASE_NAME, secureStoreOptions(this.#secureStore));
       },
     });
     if (typeof this.#cloudWorker?.describe !== 'function' || typeof this.#cloudWorker?.execute !== 'function'
@@ -202,10 +209,14 @@ export class MobileAgent {
     };
   }
 
-  async connectCloudApiKey(apiKey) {
+  async connectCloudApiKey(apiKey, { apiBase } = {}) {
     if (!this.#secureStore) throw new Error('OS-protected credential storage is unavailable.');
     const normalizedKey = validateOpenRouterApiKey(apiKey);
-    const temporaryWorker = this.#cloudWorkerFactory({ tokenProvider: async () => normalizedKey });
+    const normalizedBase = validateOpenRouterApiBase(apiBase ?? null);
+    const temporaryWorker = this.#cloudWorkerFactory({
+      tokenProvider: async () => normalizedKey,
+      ...(normalizedBase ? { apiBase: normalizedBase } : {}),
+    });
     if (typeof temporaryWorker?.describe !== 'function') throw new TypeError('Cloud worker must implement describe().');
     const status = await temporaryWorker.describe();
     try {
@@ -214,6 +225,15 @@ export class MobileAgent {
         normalizedKey,
         secureStoreOptions(this.#secureStore),
       );
+      if (normalizedBase) {
+        await this.#secureStore.setItemAsync(
+          OPENROUTER_API_BASE_NAME,
+          normalizedBase,
+          secureStoreOptions(this.#secureStore),
+        );
+      } else {
+        await this.#secureStore.deleteItemAsync(OPENROUTER_API_BASE_NAME, secureStoreOptions(this.#secureStore)).catch(() => {});
+      }
     } catch {
       throw new Error('Could not save the OpenRouter key in OS-protected storage.');
     }
@@ -223,6 +243,7 @@ export class MobileAgent {
       modelId: status.modelId,
       quotaRemainingRequests: status.quotaRemainingRequests,
       dailyRequestLimit: status.dailyRequestLimit,
+      apiBase: normalizedBase ?? OPENROUTER_BASE_URL,
     };
   }
 
@@ -240,6 +261,7 @@ export class MobileAgent {
     }
     try {
       await this.#secureStore.deleteItemAsync(OPENROUTER_API_KEY_NAME, secureStoreOptions(this.#secureStore));
+      await this.#secureStore.deleteItemAsync(OPENROUTER_API_BASE_NAME, secureStoreOptions(this.#secureStore)).catch(() => {});
     } catch {
       throw new Error('Could not remove the OpenRouter key from OS-protected storage.');
     }
