@@ -106,6 +106,8 @@ report() {
     echo "--- окно на переднем плане"
     adb shell dumpsys window windows 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -n 6 || true
     adb shell dumpsys activity activities 2>/dev/null | grep -E 'topActivity|ResumedActivity' | head -n 4 || true
+    echo "--- окна"
+    adb shell dumpsys window windows 2>/dev/null | grep -E 'Window #|mFrame=Rect' | head -n 30 || true
     echo "--- пакет"
     adb shell dumpsys package "$PKG" 2>/dev/null \
       | grep -E 'version(Code|Name)=|firstInstallTime|lastUpdateTime|installerPackageName' | head -n 8 || true
@@ -133,15 +135,21 @@ fail() {
 
 # ── Ожидания ──────────────────────────────────────────────────────────────
 
-wait_log() {
-  local pattern="$1" seconds="$2" what="$3" i=0
+# Ждёт строку в журнале приложения; по таймауту возвращает 1 (без fail).
+wait_log_opt() {
+  local pattern="$1" seconds="$2" what="${3:-}" i=0
   while [ "$i" -lt "$seconds" ]; do
     if grep -q -- "$pattern" "$APP_LOG" 2>/dev/null; then return 0; fi
-    if [ "$i" -gt 0 ] && [ $((i % 30)) -eq 0 ]; then log "жду: $what ($i с)"; fi
+    if [ -n "$what" ] && [ "$i" -gt 0 ] && [ $((i % 30)) -eq 0 ]; then log "жду: $what ($i с)"; fi
     sleep 1
     i=$((i + 1))
   done
-  fail "не дождались: $what"
+  return 1
+}
+
+wait_log() {
+  local pattern="$1" seconds="$2" what="$3"
+  wait_log_opt "$pattern" "$seconds" "$what" || fail "не дождались: $what"
 }
 
 # То же, но сдаётся сразу, если в журнале появилась строка об ошибке
@@ -160,23 +168,33 @@ wait_log_unless() {
   fail "не дождались: $what"
 }
 
-# Дерево элементов экрана: сначала напрямую в stdout, если не вышло — через файл.
+# Дерево элементов экрана. uiautomator ждёт, пока интерфейс «успокоится»
+# (до 10 с), и на программном эмуляторе с WebView это небыстро, поэтому
+# снимок один на попытку, а не на каждый вариант подписи.
+# Ошибку пишем в файл: ui_dump вызывается через подстановку команды, и
+# переменная из неё наружу не выйдет.
 ui_dump() {
-  local xml
-  xml="$(timeout 30 adb exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+  local xml="" msg=""
+  : > /tmp/ui-dump.err
+  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
+  if ! timeout 45 adb shell uiautomator dump /sdcard/ui.xml > /tmp/ui-dump.out 2>&1; then
+    msg="$(tr '\n' ' ' < /tmp/ui-dump.out | cut -c1-300)"
+  fi
+  xml="$(timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null || true)"
   case "$xml" in
-    *"<hierarchy"*) printf '%s' "$xml"; return 0 ;;
+    *"<hierarchy"*) ;;
+    *) printf '%s' "${msg:-нет файла /sdcard/ui.xml} размер=${#xml}" > /tmp/ui-dump.err ;;
   esac
-  timeout 30 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  timeout 30 adb shell cat /sdcard/ui.xml 2>/dev/null || true
+  printf '%s' "$xml"
 }
 
 # Нажимает на первую найденную кнопку из списка (регистр не важен: тема
 # может выводить кнопки капсом). Все варианты проверяются по одному снимку
 # экрана, а не по очереди — так быстрее на программном эмуляторе.
 tap_any() {
-  local timeout="${TAP_TIMEOUT:-90}" i=0 xml coords cx cy matched
-  while [ "$i" -lt "$timeout" ]; do
+  local timeout="${TAP_TIMEOUT:-120}" deadline i=0 xml coords cx cy matched err
+  deadline=$(( $(date +%s) + timeout ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
     xml="$(ui_dump)"
     coords="$(printf '%s' "$xml" | python3 -c '
 import html, re, sys
@@ -229,11 +247,37 @@ sys.exit(1)
       adb shell input tap "$cx" "$cy"
       return 0
     fi
+    i=$((i + 1))
+    if [ $((i % 5)) -eq 1 ]; then
+      err="$(cat /tmp/ui-dump.err 2>/dev/null || true)"
+      log "ищу на экране: $* (снимок: ${#xml} симв., ${err:-ок})"
+    fi
     sleep 2
-    i=$((i + 2))
   done
   log "не нашёл на экране: $*"
   return 1
+}
+
+# Запасной способ нажать «Установить»: снимок экрана не получился, поэтому
+# берём рамку окна установщика и жмём в правый нижний угол — там его кнопка.
+tap_installer_corner() {
+  local frame l t r b density x y
+  frame="$(adb shell dumpsys window windows 2>/dev/null | awk '
+    /Window\{.*com\.android\.packageinstaller/ { inw = 1; next }
+    inw && /mFrame=Rect\(/ { print; exit }
+  ' | grep -o -E '[0-9]+, [0-9]+ - [0-9]+, [0-9]+' | head -n 1 || true)"
+  if [ -z "$frame" ]; then
+    log "не нашёл окно установщика"
+    return 1
+  fi
+  frame="$(printf '%s' "$frame" | tr -d ' ' | tr '-' ',')"
+  IFS=, read -r l t r b <<< "$frame" || true
+  density="$(adb shell wm density 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+' | head -n 1 || true)"
+  [ -n "$density" ] || density=420
+  x=$(( r - 56 * density / 160 ))
+  y=$(( b - 40 * density / 160 ))
+  log "окно установщика [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
+  adb shell input tap "$x" "$y"
 }
 
 app_running() {
@@ -365,13 +409,25 @@ log "страница на месте"
 # ── Обновление ────────────────────────────────────────────────────────────
 if [ -n "$PREV_VER" ]; then
   wait_log "update dialog shown" 300 "диалог обновления"
-  tap_any "Скачать и установить" || fail "нет кнопки «Скачать и установить»"
+  # Приложение само пишет координаты своей кнопки — снимок экрана не нужен.
+  if wait_log_opt "update dialog button at" 30; then
+    xy="$(grep -o 'update dialog button at [0-9]*,[0-9]*' "$APP_LOG" | tail -n 1 | grep -o '[0-9]*,[0-9]*' || true)"
+    if [ -n "$xy" ]; then
+      log "нажимаю кнопку диалога (${xy%,*}, ${xy#*,})"
+      adb shell input tap "${xy%,*}" "${xy#*,}"
+    else
+      fail "не удалось разобрать координаты кнопки диалога"
+    fi
+  else
+    tap_any "Скачать и установить" || fail "нет кнопки «Скачать и установить»"
+  fi
   wait_log "download started" 60 "начало загрузки"
   wait_log_unless "download complete" "download failed" 300 "загрузка обновления"
   wait_log_unless "install prompt launched" "install failed" 120 "запуск установщика"
-  tap_any "Install" "Установить" "Update" "Обновить" "Install anyway" "Установить всё равно" \
-    "Continue" "Продолжить" "OK" "ОК" \
-    || fail "в установщике нет кнопки установки"
+  if ! tap_any "Install" "Установить" "Update" "Обновить" "Install anyway" "Установить всё равно" \
+      "Continue" "Продолжить" "OK" "ОК"; then
+    tap_installer_corner || fail "в установщике нет кнопки установки"
+  fi
 
   want="$(code_of "$VERSION")"
   got=""

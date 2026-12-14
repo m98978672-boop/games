@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
+import android.widget.Button;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
@@ -307,7 +308,7 @@ final class UpdateManager {
         if (!size.isEmpty()) msg.append(" (").append(size).append(')');
         String notes = UpdateLogic.shortenNotes(apk.notes, 400);
         if (!notes.isEmpty()) msg.append("\n\n").append(notes);
-        new AlertDialog.Builder(activity)
+        AlertDialog dialog = new AlertDialog.Builder(activity)
                 .setTitle(R.string.update_title)
                 .setMessage(msg.toString())
                 .setPositiveButton(ready ? R.string.update_install : R.string.update_download,
@@ -319,8 +320,35 @@ final class UpdateManager {
                             }
                         })
                 .setNegativeButton(R.string.update_later, null)
-                .show();
+                .create();
+        dialog.show();
+        logDialogButton(dialog);
         Log.i(TAG, "update dialog shown for " + apk.version + (ready ? " (already downloaded)" : ""));
+    }
+
+    /**
+     * Пишет в журнал координаты кнопки диалога. По ним смоук-тест нажимает её,
+     * не полагаясь на uiautomator: пока в окне WebView, он иногда не может
+     * дождаться «тишины» интерфейса и снимок экрана не получается.
+     */
+    private void logDialogButton(final AlertDialog dialog) {
+        final Button button = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
+        if (button == null) return;
+        button.post(new Runnable() {
+            private int tries = 0;
+
+            @Override
+            public void run() {
+                if (button.getWidth() == 0 && tries++ < 50) {
+                    button.postDelayed(this, 100);
+                    return;
+                }
+                int[] loc = new int[2];
+                button.getLocationOnScreen(loc);
+                Log.i(TAG, "update dialog button at "
+                        + (loc[0] + button.getWidth() / 2) + "," + (loc[1] + button.getHeight() / 2));
+            }
+        });
     }
 
     private void download(UpdateLogic.Apk apk) {
