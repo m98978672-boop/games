@@ -437,18 +437,21 @@ public class MainActivity extends Activity {
             Uri uri = request.getUrl();
             if (uri == null) return false;
             String url = uri.toString();
-            if (request.isForMainFrame() && web != null && !url.startsWith(PageServer.BASE)) {
+            if (request.isForMainFrame() && web != null) {
+                // Другой раздел витрины лежит в интернете: в APK его нет.
                 String site = siteUrlForOtherSection(url);
                 if (site != null) {
                     openOtherSection(site);
                     return true;
                 }
-                if (handleUrl(url)) return true;
-                // Чужая страница остаётся в нашем окне: запоминаем, что ушли
-                // со своей, — «Назад» должна вернуть в приложение.
-                awayFromPage = true;
-                siteStarted = false;
-                return false;
+                if (!url.startsWith(PageServer.BASE)) {
+                    if (handleUrl(url)) return true;
+                    // Чужая страница остаётся в нашем окне: запоминаем, что ушли
+                    // со своей, — «Назад» должна вернуть в приложение.
+                    awayFromPage = true;
+                    siteStarted = false;
+                    return false;
+                }
             }
             return handleUrl(url);
         }
