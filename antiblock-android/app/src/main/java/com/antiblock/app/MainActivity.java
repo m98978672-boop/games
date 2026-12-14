@@ -15,7 +15,6 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.Button;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -30,6 +29,7 @@ import com.antiblock.app.ui.DiagSection;
 import com.antiblock.app.ui.HomeSection;
 import com.antiblock.app.ui.LinkSection;
 import com.antiblock.app.ui.MirrorsSection;
+import com.antiblock.app.ui.OneTapSection;
 import com.antiblock.app.ui.PlayerSection;
 import com.antiblock.app.ui.QrView;
 import com.antiblock.app.ui.Section;
@@ -39,6 +39,7 @@ import com.antiblock.app.ui.ToolsSection;
 import com.antiblock.app.ui.Ui;
 import com.antiblock.app.util.Qr;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +50,11 @@ import java.util.concurrent.Callable;
  * обычных View, сеть и выбор способа делает {@link Engine}, а адреса
  * открывает система (браузер или установленное приложение).
  *
+ * Две вкладки: «Включить» (одна кнопка на всё) и «Разделы» (всё остальное).
+ *
  * Для смоук-теста в CI: запуск с extra
  *   apkcheck=1        — прогнать самопроверку логики (журнал: «selfcheck ok»);
+ *   apkcheck=onetap   — нажать кнопку «Включить всё» (журнал: «onetap done …»);
  *   apkcheck=open     — открыть адрес из extra url;
  *   apkcheck=player   — открыть видео из extra id во встроенном плеере;
  *   section=<id>      — сразу показать раздел (журнал: «section shown <id>»).
@@ -71,15 +75,24 @@ public class MainActivity extends Activity {
     private Engine engine;
     private UpdateManager updates;
     private LinearLayout content;
-    private LinearLayout nav;
+    /** Вкладка «Разделы»: список разделов. */
+    private LinearLayout sectionsList;
+    /** Вкладка «Разделы»: открытый раздел. */
+    private LinearLayout sectionBox;
+    private OneTapSection oneTap;
+    private Button tabStart;
+    private Button tabSections;
     private ScrollView scroll;
     private TextView statusStrip;
     private Button favButton;
     private final Map<String, Section> sections = new LinkedHashMap<String, Section>();
-    private final Map<String, Button> navButtons = new LinkedHashMap<String, Button>();
+    private String tab = "";
     private String current = "";
     private boolean selfCheckRunning;
     private boolean dataLogged;
+    /** Идёт проверка всех способов; ждущие её получат тот же ответ. */
+    private boolean checking;
+    private final List<Engine.Done<int[]>> checkWaiters = new ArrayList<Engine.Done<int[]>>();
 
     // ─── Жизненный цикл ────────────────────────────────────────────────────
 
@@ -97,9 +110,9 @@ public class MainActivity extends Activity {
                 if (home instanceof HomeSection) ((HomeSection) home).onTimed(timed);
             }
         });
-        showSection("vpn");
+        showTab("start");
         refreshStatus();
-        Log.i(TAG, "ui ready sections=" + sections.size() + " secure=" + engine.store.isSecure());
+        Log.i(TAG, "ui ready sections=" + sections.size() + " tabs=2 secure=" + engine.store.isSecure());
         handleIntent(getIntent());
         engine.ensureData(new Engine.Done<Void>() {
             @Override
@@ -122,11 +135,14 @@ public class MainActivity extends Activity {
         super.onResume();
         updates.onResume();
         refreshStatus();
-        engine.checkWarp(false, new Engine.Done<String>() {
+        // Если WARP был выключен, его могли только что включить в 1.1.1.1 —
+        // в этом случае кэш не годится, проверяем заново.
+        engine.checkWarp(!"on".equals(engine.warpState()), new Engine.Done<String>() {
             @Override
             public void on(String trace) {
                 Section home = sections.get("vpn");
                 if (home instanceof HomeSection) ((HomeSection) home).showWarp(trace);
+                oneTap.onWarp(trace);
                 refreshStatus();
             }
         });
@@ -147,8 +163,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (!"vpn".equals(current)) {
-            showSection("vpn");
+        if ("sections".equals(tab)) {
+            // Открытый раздел → список разделов → вкладка «Включить» → выход.
+            showTab(current.isEmpty() ? "start" : "sections");
             return;
         }
         super.onBackPressed();
@@ -168,25 +185,34 @@ public class MainActivity extends Activity {
         TextView title = Ui.text(this, "Антиблок", Ui.INK, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(title, Ui.grow());
-        top.addView(Ui.button(this, "📲", false, new View.OnClickListener() {
+        favButton = Ui.button(this, "⭐", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                openWarp();
+                openFav();
             }
-        }));
-        top.addView(Ui.button(this, "↗", false, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                share();
-            }
-        }));
-        top.addView(Ui.button(this, "⚙", false, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showSection("settings");
-            }
-        }));
+        });
+        favButton.setVisibility(View.GONE);
+        top.addView(favButton);
         Ui.add(header, top, 0);
+
+        LinearLayout tabs = Ui.row(this);
+        tabStart = Ui.button(this, "⚡ Включить", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showTab("start");
+            }
+        });
+        tabSections = Ui.button(this, "🗂 Разделы", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showTab("sections");
+            }
+        });
+        tabs.addView(tabStart, Ui.grow());
+        LinearLayout.LayoutParams second = Ui.grow();
+        second.leftMargin = Ui.dp(this, 8);
+        tabs.addView(tabSections, second);
+        Ui.add(header, tabs, 10);
 
         statusStrip = Ui.status(this, "Загружаю списки…");
         statusStrip.setOnClickListener(new View.OnClickListener() {
@@ -195,30 +221,7 @@ public class MainActivity extends Activity {
                 showSection("diag");
             }
         });
-        Ui.add(header, statusStrip, 6);
-
-        LinearLayout actions = Ui.row(this);
-        favButton = Ui.button(this, "⭐", false, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openFav();
-            }
-        });
-        favButton.setVisibility(View.GONE);
-        actions.addView(favButton);
-        actions.addView(Ui.button(this, "🔄 Проверить всё", false, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                checkAll();
-            }
-        }));
-        Ui.add(header, actions, 8);
-
-        HorizontalScrollView navScroll = new HorizontalScrollView(this);
-        navScroll.setHorizontalScrollBarEnabled(false);
-        nav = Ui.row(this);
-        navScroll.addView(nav);
-        Ui.add(header, navScroll, 8);
+        Ui.add(header, statusStrip, 8);
         root.addView(header);
 
         scroll = new ScrollView(this);
@@ -231,6 +234,25 @@ public class MainActivity extends Activity {
     }
 
     private void addSections() {
+        oneTap = new OneTapSection(this);
+        content.addView(oneTap.view(), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        sectionsList = Ui.column(this);
+        Ui.add(sectionsList, Ui.hint(this, "Всё остальное — здесь. Выбери раздел:"), 4);
+        sectionBox = Ui.column(this);
+        sectionBox.setVisibility(View.GONE);
+        Ui.add(sectionBox, Ui.wideButton(this, "← Все разделы", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showTab("sections");
+            }
+        }), 0);
+        content.addView(sectionsList, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        content.addView(sectionBox, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         addSection(new HomeSection(this));
         addSection(new LinkSection(this));
         addSection(new PlayerSection(this));
@@ -244,31 +266,42 @@ public class MainActivity extends Activity {
 
     private void addSection(final Section section) {
         sections.put(section.id(), section);
-        content.addView(section.view(), new LinearLayout.LayoutParams(
+        sectionBox.addView(section.view(), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         section.view().setVisibility(View.GONE);
-        Button button = Ui.button(this, section.title(), false, new View.OnClickListener() {
+        Ui.add(sectionsList, Ui.wideButton(this, section.title(), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showSection(section.id());
             }
-        });
-        navButtons.put(section.id(), button);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = Ui.dp(this, 8);
-        nav.addView(button, lp);
+        }), 8);
     }
 
-    /** Показать раздел по имени. */
+    /** Показать вкладку: «start» — одна кнопка, «sections» — список разделов. */
+    public void showTab(String id) {
+        boolean start = !"sections".equals(id);
+        tab = start ? "start" : "sections";
+        current = "";
+        Ui.style(tabStart, start);
+        Ui.style(tabSections, !start);
+        oneTap.view().setVisibility(start ? View.VISIBLE : View.GONE);
+        sectionsList.setVisibility(start ? View.GONE : View.VISIBLE);
+        sectionBox.setVisibility(View.GONE);
+        for (Section section : sections.values()) section.view().setVisibility(View.GONE);
+        scroll.scrollTo(0, 0);
+        Log.i(TAG, "tab shown " + tab);
+        if (start) oneTap.onShow();
+    }
+
+    /** Показать раздел по имени — на вкладке «Разделы». */
     public void showSection(String id) {
         Section next = sections.get(id);
         if (next == null) return;
+        if (!"sections".equals(tab)) showTab("sections");
+        sectionsList.setVisibility(View.GONE);
+        sectionBox.setVisibility(View.VISIBLE);
         for (String key : sections.keySet()) {
             sections.get(key).view().setVisibility(key.equals(id) ? View.VISIBLE : View.GONE);
-        }
-        for (String key : navButtons.keySet()) {
-            Ui.style(navButtons.get(key), key.equals(id));
         }
         if (!id.equals(current)) {
             current = id;
@@ -281,12 +314,11 @@ public class MainActivity extends Activity {
     /** Пересобрать все разделы — после сброса настроек. */
     public void rebuildUi() {
         sections.clear();
-        navButtons.clear();
-        nav.removeAllViews();
         content.removeAllViews();
+        tab = "";
         current = "";
         addSections();
-        showSection("vpn");
+        showTab("start");
         refreshStatus();
     }
 
@@ -309,12 +341,28 @@ public class MainActivity extends Activity {
 
     /** Проверить все способы всех сервисов. */
     public void checkAll() {
+        checkAll(null);
+    }
+
+    /**
+     * То же со своим ответом. Если проверка уже идёт — не запускаем вторую,
+     * а дожидаемся первой: и автопроверка при запуске, и кнопка «Включить всё»
+     * получают один и тот же результат.
+     */
+    public void checkAll(final Engine.Done<int[]> done) {
+        if (done != null) checkWaiters.add(done);
+        if (checking) return;
+        checking = true;
         statusStrip.setText("Проверяю все способы…");
         engine.checkAll(new Engine.Done<int[]>() {
             @Override
             public void on(int[] count) {
+                checking = false;
                 refreshStatus();
                 if (count != null) Log.i(TAG, "check all done ok=" + count[0] + " total=" + count[1]);
+                List<Engine.Done<int[]>> waiters = new ArrayList<Engine.Done<int[]>>(checkWaiters);
+                checkWaiters.clear();
+                for (Engine.Done<int[]> waiter : waiters) waiter.on(count);
             }
         });
     }
@@ -486,6 +534,8 @@ public class MainActivity extends Activity {
         String check = intent.getStringExtra(EXTRA_CHECK);
         if ("1".equals(check)) {
             runSelfCheck(true, null);
+        } else if ("onetap".equals(check)) {
+            oneTap.start();
         } else if ("open".equals(check)) {
             boolean ok = engine.openUri(intent.getStringExtra(EXTRA_URL), true);
             Log.i(TAG, "apkcheck open " + (ok ? "ok" : "failed"));

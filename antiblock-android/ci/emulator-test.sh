@@ -11,7 +11,7 @@
 #    ограничивает запросы к API (60 в час с одного адреса), поэтому при
 #    отказе тест ждёт сброса лимита и запускает приложение заново.
 # 4. Проверяет нативную часть новой версии: самопроверку логики, все разделы,
-#    открытие ссылки системой, встроенный плеер.
+#    кнопку «Включить всё», открытие ссылки системой, встроенный плеер.
 # 5. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
 #
 # Эмулятор на runner'е идёт без KVM (программно), поэтому все ожидания
@@ -763,6 +763,7 @@ fi
 
 # ── Нативный интерфейс ────────────────────────────────────────────────────
 app_log | grep -q "ui ready sections=9" || fail "приложение не собрало разделы (нет «ui ready sections=9»)"
+app_log | grep -q "tab shown start" || fail "нет вкладки «Включить» (нет «tab shown start»)"
 wait_log "data ready" 180 "списки инстансов и прокси загружены"
 log "списки: $(app_log | grep -o 'data ready.*' | tail -n 1 || true)"
 
@@ -784,6 +785,24 @@ for section in link player mirrors subs diag tools settings about; do
   app_running || fail "приложение упало на разделе $section"
 done
 log "все разделы открываются"
+
+# ── Одна кнопка «Включить всё» ────────────────────────────────────────────
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+reset_app_logcat
+start_app --es apkcheck onetap
+wait_app_up --es apkcheck onetap
+wait_log "ui ready" 300 "приложение запустилось"
+wait_log_unless "onetap done" "onetap failed" 600 "кнопка «Включить всё»"
+log "одна кнопка: $(app_log | grep -o 'onetap done.*' | tail -n 1 || true)"
+app_running || fail "приложение упало на кнопке «Включить всё»"
+# Кнопка могла открыть 1.1.1.1 (на эмуляторе его нет — откроется браузер):
+# возвращаемся в приложение.
+clear_anr
+start_app --es section vpn
+wait_app_up
+wait_log "section shown vpn" 60 "возврат в приложение"
+app_running || fail "приложение не вернулось после кнопки «Включить всё»"
 
 # ── Открытие ссылки системой ──────────────────────────────────────────────
 resolver="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://example.com 2>/dev/null \

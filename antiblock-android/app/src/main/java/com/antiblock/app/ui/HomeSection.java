@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Главный раздел: VPN в один тап, пошаговые инструкции и карточки сервисов
+ * Раздел «Сервисы»: VPN в один тап, пошаговые инструкции и карточки сервисов
  * с автоматическим подбором рабочего способа.
  */
 public final class HomeSection implements Section {
@@ -59,7 +59,7 @@ public final class HomeSection implements Section {
 
     @Override
     public String title() {
-        return "🚀 Главная";
+        return "🚀 Сервисы";
     }
 
     @Override
