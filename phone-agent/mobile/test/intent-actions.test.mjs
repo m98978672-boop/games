@@ -4,6 +4,7 @@ import {
   createDeviceIntentActionWorker,
   describeDeviceAction,
   DEVICE_ACTIONS_SYSTEM_PROMPT,
+  DEVICE_ACTION_RISK,
   INTENT_ACTION_IDS,
   parseDeviceActionFromReply,
   SETTINGS_PANELS,
@@ -140,5 +141,100 @@ test('device actions system prompt teaches the fenced proposal contract', () => 
   assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes('confirm'));
   for (const id of INTENT_ACTION_IDS) {
     assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes(id), `prompt must document ${id}`);
+  }
+});
+
+test('inspection and file actions validate with strict paths, schemes and bounds', () => {
+  assert.deepEqual(validateDeviceActionSpec({ action: 'read_device_report' }), { action: 'read_device_report', params: {} });
+  assert.equal(
+    validateDeviceActionSpec({ action: 'list_files', path: '/sdcard/Download' }).params.path,
+    '/storage/emulated/0/Download',
+  );
+  assert.throws(() => validateDeviceActionSpec({ action: 'read_file', path: '/data/data/secret' }), /shared device storage/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'read_file', path: '/storage/emulated/0/../data' }), /\.\./);
+  const write = validateDeviceActionSpec({ action: 'write_file', path: '/storage/emulated/0/Download/a.txt', text: 'hi' });
+  assert.equal(write.params.text, 'hi');
+  assert.throws(() => validateDeviceActionSpec({ action: 'open_uri', uri: 'javascript:alert(1)' }), /not allowed/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'open_uri', uri: 'file:///etc/passwd' }), /not allowed/);
+  assert.equal(validateDeviceActionSpec({ action: 'open_uri', uri: 'spotify:' }).params.uri, 'spotify:');
+  assert.equal(validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: 120 }).params.value, 120);
+  assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: 999 }), /0\.\.255/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'airplane', value: 1 }), /setting must be one of/);
+});
+
+test('read-only inspections run without confirmation; writes and opens never do', async () => {
+  const launches = [];
+  const files = new Map([['/storage/emulated/0/Download/notes.txt', 'список дел']]);
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async (action, params) => launches.push({ action, params }) },
+    linking: { openURL: async () => {} },
+    deviceTools: {
+      deviceReport: () => ({ device: { model: 'Pixel' }, battery: { percent: 50 } }),
+      setSystemSetting: () => ({}),
+      openUri: () => false,
+    },
+    fileSystem: {
+      async readDirectoryAsync(path) { return path === '/storage/emulated/0/Download' ? ['notes.txt'] : []; },
+      async getInfoAsync(path) { return files.has(path) ? { exists: true, size: 10 } : { exists: false }; },
+      async readAsStringAsync(path) { return files.get(path); },
+      async writeAsStringAsync(path, text) { files.set(path, text); },
+    },
+    appSource: {
+      describeAppSourceCatalog: () => 'каталог кода',
+      readAppSourceFile: (file) => ({ path: file, text: `код ${file}`, truncated: false, totalChars: 8 }),
+    },
+  });
+
+  const base = { kind: 'native-action', dataClass: 'local-only' };
+  // Low-risk inspections run with no user confirmation.
+  const report = await worker.executor.execute({ ...base, actionId: 'read_device_report', payload: {}, risk: 'low' });
+  assert.ok(report.output.includes('Pixel'));
+
+  // Sensitive actions still refuse to run without confirmation.
+  await assert.rejects(
+    worker.executor.execute({ ...base, actionId: 'read_file', payload: { path: '/storage/emulated/0/Download/notes.txt' } }),
+    /explicit confirmation/,
+  );
+
+  const read = await worker.executor.execute({
+    ...base, actionId: 'read_file', userConfirmed: true,
+    payload: { path: '/storage/emulated/0/Download/notes.txt' },
+  });
+  assert.ok(read.output.includes('список дел'));
+
+  const listing = await worker.executor.execute({
+    ...base, actionId: 'list_files', userConfirmed: true, payload: { path: '/storage/emulated/0/Download' },
+  });
+  assert.ok(listing.output.includes('notes.txt'));
+
+  const write = await worker.executor.execute({
+    ...base, actionId: 'write_file', userConfirmed: true,
+    payload: { path: '/storage/emulated/0/Download/out.txt', text: 'готово' },
+  });
+  assert.equal(files.get('/storage/emulated/0/Download/out.txt'), 'готово');
+  assert.ok(write.output.includes('out.txt'));
+
+  const source = await worker.executor.execute({
+    ...base, actionId: 'read_app_source', risk: 'low', payload: { file: 'mobile/App.js' },
+  });
+  assert.ok(source.output.includes('код mobile/App.js'));
+
+  const setting = await worker.executor.execute({
+    ...base, actionId: 'set_setting', userConfirmed: true, payload: { setting: 'brightness', value: 80 },
+  });
+  assert.ok(setting.output.includes('brightness'));
+
+  await worker.executor.execute({
+    ...base, actionId: 'open_uri', userConfirmed: true, payload: { uri: 'spotify:' },
+  });
+  assert.deepEqual(launches, [{ action: 'android.intent.action.VIEW', params: { data: 'spotify:' } }]);
+});
+
+test('low-risk inspection actions are declared in the risk map', () => {
+  for (const id of ['read_device_report', 'list_app_source', 'read_app_source']) {
+    assert.equal(DEVICE_ACTION_RISK[id], 'low');
+  }
+  for (const id of ['write_file', 'read_file', 'list_files', 'set_setting', 'open_uri', 'open_url']) {
+    assert.equal(DEVICE_ACTION_RISK[id] ?? 'sensitive', 'sensitive');
   }
 });

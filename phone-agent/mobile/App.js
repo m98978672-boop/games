@@ -34,6 +34,8 @@ import {
 import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/model-file-picker.mjs';
 import { parseDeviceActionFromReply } from './src/device/intent-actions.mjs';
 import { floatingBubble } from './src/device/floating-bubble.mjs';
+import { deviceTools } from './src/device/device-tools.mjs';
+import * as appSource from './src/device/app-source.mjs';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
 import {
   checkForPhoneAgentUpdate,
@@ -45,8 +47,10 @@ const UPDATE_CHECK_COOLDOWN_MS = 60 * 60 * 1_000;
 const APP_PACKAGE = 'com.anonymous.phoneagent';
 const CHAT_SUGGESTIONS = [
   'Что ты умеешь? Объясни простыми словами',
+  'Что у меня на телефоне? Проверь батарею и память',
+  'Покажи код App.js',
   'Открой настройки Wi-Fi',
-  'Составь план моего дня',
+  'Что есть в папке Загрузки?',
   'Напиши короткое поздравление другу',
 ];
 
@@ -211,7 +215,15 @@ function TaskCard({ task, onApprove, onDeny, onCancel, onShareResult, busy }) {
         </Text>
       ) : null}
       {deviceTask && task.state === 'succeeded' ? (
-        <Text style={ui.helperText}>✓ {task.result?.detail ?? 'Действие выполнено.'}</Text>
+        <>
+          <Text style={ui.helperText}>✓ {task.result?.detail ?? 'Действие выполнено.'}</Text>
+          {typeof task.result?.output === 'string' && task.result.output ? (
+            <View style={ui.previewBox}>
+              <Text style={ui.previewLabel}>РЕЗУЛЬТАТ</Text>
+              <Text selectable style={ui.previewText}>{task.result.output}</Text>
+            </View>
+          ) : null}
+        </>
       ) : null}
       {typeof task.result?.text === 'string' ? (
         <View style={ui.resultBox}>
@@ -718,6 +730,11 @@ export default function App() {
         localModelRuntime: runtime,
         secureStore: SecureStore,
         idFactory: () => Crypto.randomUUID(),
+        intentLauncher: IntentLauncher,
+        linking: Linking,
+        deviceTools,
+        fileSystem: FileSystem,
+        appSource,
       });
       agentRef.current = agent;
       const initialized = await agent.initialize();
@@ -991,6 +1008,8 @@ export default function App() {
   const [tab, setTab] = useState('chat');
   const [bubbleOn, setBubbleOn] = useState(false);
   const [bubbleGranted, setBubbleGranted] = useState(false);
+  const [permFiles, setPermFiles] = useState(false);
+  const [permSettings, setPermSettings] = useState(false);
   const bubbleOnRef = useRef(false);
   const chatInputRef = useRef(null);
   const handledProposalsRef = useRef(new Set());
@@ -998,6 +1017,24 @@ export default function App() {
   useEffect(() => {
     bubbleOnRef.current = bubbleOn;
   }, [bubbleOn]);
+
+  const checkDevicePerms = useCallback(() => {
+    try {
+      setPermFiles(deviceTools.isAvailable() && deviceTools.hasAllFilesAccess());
+      setPermSettings(deviceTools.isAvailable() && deviceTools.canWriteSystemSettings());
+    } catch {
+      // Permission probes are best-effort.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return undefined;
+    checkDevicePerms();
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') checkDevicePerms();
+    });
+    return () => subscription.remove();
+  }, [ready, checkDevicePerms]);
 
   const requestOverlayPermission = async () => {
     if (Platform.OS !== 'android') return;
@@ -1070,8 +1107,12 @@ export default function App() {
       if (!parsed.spec) continue;
       void (async () => {
         try {
-          await agentRef.current.prepareDeviceAction(parsed.spec);
-          setNotice(`ИИ предлагает действие: ${parsed.description}. Подтвердите или отмените его в чате.`);
+          const actionTask = await agentRef.current.prepareDeviceAction(parsed.spec);
+          if (['awaiting-confirmation', 'awaiting-consent', 'pending', 'queued'].includes(actionTask?.state)) {
+            setNotice(`ИИ предлагает действие: ${parsed.description}. Подтвердите или отмените его в чате.`);
+          } else {
+            setNotice(`ИИ запросил: ${parsed.description} — выполняю сразу, это только чтение.`);
+          }
           await refresh();
         } catch (error) {
           setError(safeErrorMessage(error));
@@ -1432,6 +1473,49 @@ export default function App() {
 
           </>
           ) : null}
+
+          <SectionTitle eyebrow="РАСШИРЕННЫЕ ПРАВА" title="Что ИИ может делать на телефоне" />
+          <View style={ui.cloudCard}>
+            <Text style={ui.bodyText}>
+              Помощник работает в пределах возможностей обычного Android-приложения: он открывает системные экраны,
+              читает и пишет файлы общего хранилища, показывает отчёт об устройстве и код самого приложения,
+              меняет яркость/громкость/таймер экрана. Всё — только через карточки подтверждения в чате
+              (мгновенно выполняются лишь безобидные чтения: отчёт и код приложения). Без root телефон не даёт
+              приложениям запускать shell-команды, читать чужие личные данные или скрытно нажимать в других приложениях —
+              таких действий здесь нет и не будет.
+            </Text>
+            <View style={ui.bubbleRow}>
+              <Text style={[ui.modelInfo, { flex: 1 }]}>
+                Файлы устройства (/storage/emulated/0): {permFiles ? 'доступ выдан' : 'не выдан'}
+              </Text>
+              <PrimaryButton
+                title={permFiles ? 'Выдано' : 'Разрешить доступ к файлам'}
+                secondary
+                disabled={permFiles || busy}
+                onPress={() => perform(async () => {
+                  if (!deviceTools.requestAllFilesAccess()) throw new Error('Не удалось открыть настройки разрешений.');
+                  setNotice('Открыты системные настройки: разрешите «Доступ ко всем файлам» для Phone Agent и вернитесь в приложение.');
+                })}
+              />
+            </View>
+            <View style={ui.bubbleRow}>
+              <Text style={[ui.modelInfo, { flex: 1 }]}>
+                Системные настройки (яркость, громкость, таймер экрана): {permSettings ? 'доступ выдан' : 'не выдан'}
+              </Text>
+              <PrimaryButton
+                title={permSettings ? 'Выдано' : 'Разрешить изменение настроек'}
+                secondary
+                disabled={permSettings || busy}
+                onPress={() => perform(async () => {
+                  if (!deviceTools.requestWriteSystemSettings()) throw new Error('Не удалось открыть настройки разрешений.');
+                  setNotice('Открыты системные настройки: разрешите изменение системных настроек для Phone Agent и вернитесь в приложение.');
+                })}
+              />
+            </View>
+            {deviceTools.isAvailable() ? null : (
+              <Text style={ui.helperText}>Расширенные инструменты доступны в Android-версии.</Text>
+            )}
+          </View>
 
           <SectionTitle eyebrow="ПЛАВАЮЩЕЕ ОКНО" title="Чат всегда под рукой" />
           <View style={ui.cloudCard}>

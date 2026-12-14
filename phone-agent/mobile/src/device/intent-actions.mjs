@@ -26,6 +26,7 @@ export const SETTINGS_PANELS = Object.freeze({
 
 export const INTENT_ACTION_IDS = Object.freeze([
   'open_url',
+  'open_uri',
   'open_app',
   'open_settings',
   'dial',
@@ -33,10 +34,18 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'open_maps',
   'set_alarm',
   'add_calendar_event',
+  'read_device_report',
+  'list_files',
+  'read_file',
+  'write_file',
+  'list_app_source',
+  'read_app_source',
+  'set_setting',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
   open_url: 'Открыть ссылку',
+  open_uri: 'Открыть ссылку или экран приложения',
   open_app: 'Открыть приложение',
   open_settings: 'Открыть настройки',
   dial: 'Набрать номер',
@@ -44,6 +53,54 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   open_maps: 'Открыть карту',
   set_alarm: 'Установить будильник',
   add_calendar_event: 'Добавить событие в календарь',
+  read_device_report: 'Показать отчёт об устройстве',
+  list_files: 'Показать файлы папки',
+  read_file: 'Прочитать файл',
+  write_file: 'Записать файл',
+  list_app_source: 'Показать каталог кода приложения',
+  read_app_source: 'Прочитать код приложения',
+  set_setting: 'Изменить системную настройку',
+});
+
+/**
+ * Read-only inspections run immediately after queueing; everything that can
+ * open a system surface, touch user files or change a setting requires an
+ * explicit confirmation card first.
+ */
+export const DEVICE_ACTION_RISK = Object.freeze({
+  read_device_report: 'low',
+  list_app_source: 'low',
+  read_app_source: 'low',
+});
+
+const PATH_PREFIXES = ['/storage/emulated/0/', '/sdcard/'];
+const URI_SCHEME_BLOCKLIST = new Set(['javascript', 'file', 'content', 'data', 'blob', 'about', 'android-app', 'resource', 'jar', 'classpath']);
+
+export function validateSharedPath(value) {
+  const path = requireText(value, 'path', { max: 300 });
+  if (/[\u0000-\u001f\u007f]/.test(path)) throw new TypeError('path must not contain control characters');
+  if (path.split('/').includes('..')) throw new TypeError('path must not contain .. segments');
+  const matched = PATH_PREFIXES.find((prefix) => path === prefix.slice(0, -1) || path.startsWith(prefix));
+  if (!matched) throw new TypeError('path must live under /storage/emulated/0/ (shared device storage)');
+  return path.startsWith('/sdcard/') ? `/storage/emulated/0/${path.slice('/sdcard/'.length)}` : path;
+}
+
+export function validateOpenUri(value) {
+  const uri = requireText(value, 'uri', { max: 2_048 });
+  if (/[\s\u0000-\u001f\u007f]/.test(uri)) throw new TypeError('uri must not contain whitespace or control characters');
+  const match = /^([a-z][a-z0-9+\-.]*):/i.exec(uri);
+  if (!match) throw new TypeError('uri must start with a scheme like https:, tel: or intent:');
+  if (URI_SCHEME_BLOCKLIST.has(match[1].toLowerCase())) throw new TypeError(`the ${match[1]} scheme is not allowed`);
+  return uri;
+}
+
+const SET_SETTING_BOUNDS = Object.freeze({
+  brightness: { min: 0, max: 255 },
+  screen_timeout: { min: 15_000, max: 600_000 },
+  media_volume: { min: 0, max: 20 },
+  ring_volume: { min: 0, max: 20 },
+  alarm_volume: { min: 0, max: 20 },
+  notification_volume: { min: 0, max: 20 },
 });
 
 function requireText(value, field, { max = MAX_TEXT } = {}) {
@@ -138,6 +195,39 @@ export function validateDeviceActionSpec(spec) {
         params: { title, beginMs, endMs, description },
       };
     }
+    case 'open_uri': {
+      return { action, params: { uri: validateOpenUri(spec.uri) } };
+    }
+    case 'read_device_report': {
+      return { action, params: {} };
+    }
+    case 'list_files': {
+      return { action, params: { path: validateSharedPath(spec.path) } };
+    }
+    case 'read_file': {
+      return { action, params: { path: validateSharedPath(spec.path) } };
+    }
+    case 'write_file': {
+      return { action, params: { path: validateSharedPath(spec.path), text: requireText(spec.text, 'text', { max: 20_000 }) } };
+    }
+    case 'list_app_source': {
+      return { action, params: {} };
+    }
+    case 'read_app_source': {
+      const file = requireText(spec.file, 'file', { max: 200 });
+      if (!/^[A-Za-z0-9/._-]+$/.test(file)) throw new TypeError('file must be a plain source path');
+      return { action, params: { file } };
+    }
+    case 'set_setting': {
+      const setting = requireText(spec.setting, 'setting', { max: 40 });
+      const bounds = SET_SETTING_BOUNDS[setting];
+      if (!bounds) throw new TypeError(`setting must be one of: ${Object.keys(SET_SETTING_BOUNDS).join(', ')}`);
+      const value = Number(spec.value);
+      if (!Number.isInteger(value) || value < bounds.min || value > bounds.max) {
+        throw new TypeError(`value for ${setting} must be an integer ${bounds.min}..${bounds.max}`);
+      }
+      return { action, params: { setting, value } };
+    }
     default:
       throw new TypeError(`Unsupported device action: ${String(action).slice(0, 40)}`);
   }
@@ -158,6 +248,14 @@ export function describeDeviceAction(spec) {
     case 'open_maps': return `${label}: ${params.query}`;
     case 'set_alarm': return `${label}: ${String(params.hour).padStart(2, '0')}:${String(params.minute).padStart(2, '0')}${params.label ? ` — ${params.label}` : ''}`;
     case 'add_calendar_event': return `${label}: ${params.title}`;
+    case 'open_uri': return `${label}: ${params.uri}`;
+    case 'read_device_report': return label;
+    case 'list_files': return `${label}: ${params.path}`;
+    case 'read_file': return `${label}: ${params.path}`;
+    case 'write_file': return `${label}: ${params.path} (${params.text.length} символов)`;
+    case 'list_app_source': return label;
+    case 'read_app_source': return `${label}: ${params.file}`;
+    case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
   }
 }
@@ -186,7 +284,17 @@ The block contains exactly one JSON object with "action" and its exact fields:
 - set_alarm: {"action":"set_alarm","time":"07:30","label":"…"}
 - add_calendar_event: {"action":"add_calendar_event","title":"…","begin":"2026-01-01T10:00:00Z","end":"2026-01-01T11:00:00Z","description":"…"}
 
-No other actions exist. The app shows the exact action and the user must confirm before anything opens, so describe it as a proposal ("Я могу открыть…"), never claim it already happened. For plain text requests answer normally without the block.`;
+Inspection actions (run instantly, read-only):
+- read_device_report: {"action":"read_device_report"} (battery, storage, memory, network, Android version, installed apps)
+- list_files: {"action":"list_files","path":"/storage/emulated/0/Download"} (shared storage folders)
+- read_file: {"action":"read_file","path":"/storage/emulated/0/Download/notes.txt"}
+- write_file: {"action":"write_file","path":"/storage/emulated/0/Download/result.txt","text":"…"}
+- list_app_source: {"action":"list_app_source"} (catalog of this app's own source code)
+- read_app_source: {"action":"read_app_source","file":"mobile/App.js"}
+- set_setting: {"action":"set_setting","setting":"brightness"|"screen_timeout"|"media_volume"|"ring_volume"|"alarm_volume"|"notification_volume","value":0..255 or ms 15000..600000 or volume 0..20}
+- open_uri: {"action":"open_uri","uri":"any app deep link like spotify: or https://… or intent:#Intent;…;end"}
+
+No other actions exist. File writes, settings changes and anything that opens a system surface show an exact preview card and run only after the user confirms — describe those as proposals ("Я могу открыть…"), never claim they already happened. The inspection actions run immediately and you get their output as the action result. For plain text requests answer normally without the block.`;
 
 /**
  * Extract one device-action request from a model reply. Returns
@@ -218,7 +326,37 @@ export function parseDeviceActionFromReply(reply) {
  * surface (browser, settings, dialer, calendar…); the app never performs
  * hidden actions and never skips the in-app confirmation.
  */
-export function createDeviceIntentActionWorker({ intentLauncher, linking } = {}) {
+function formatDeviceReport(report) {
+  const device = report?.device ?? {};
+  const battery = report?.battery ?? {};
+  const storage = report?.storage ?? {};
+  const memory = report?.memory ?? {};
+  const apps = report?.apps ?? {};
+  const perms = report?.permissions ?? {};
+  const fmtBytes = (value) => typeof value === 'number' ? `${(value / 1024 ** 3).toFixed(1)} ГБ` : '—';
+  const lines = [
+    `Устройство: ${device.manufacturer ?? ''} ${device.model ?? ''} · Android ${device.androidVersion ?? '?'} (SDK ${device.sdkInt ?? '?'})`,
+    `Экран: ${device.screenWidthPx ?? '?'}×${device.screenHeightPx ?? '?'} px`,
+    `Батарея: ${battery.percent ?? '?'}%${battery.charging ? ' · заряжается' : ''}${battery.onWiredPower ? ' · на питании' : ''}`,
+    `Память (оперативная): свободно ${fmtBytes(memory.freeBytes)} из ${fmtBytes(memory.totalBytes)}${memory.lowMemory ? ' · МАЛО ПАМЯТИ' : ''}`,
+    `Хранилище внутреннее: свободно ${fmtBytes(storage.internal?.freeBytes)} из ${fmtBytes(storage.internal?.totalBytes)}`,
+    `Хранилище общее (/storage/emulated/0): свободно ${fmtBytes(storage.shared?.freeBytes)} из ${fmtBytes(storage.shared?.totalBytes)}`,
+    `Сеть: ${report?.network?.type ?? '?'}`,
+    `Разрешения: файлы устройства ${perms.allFilesAccess ? 'ВЫДАНЫ' : 'не выданы'} · системные настройки ${perms.writeSystemSettings ? 'ВЫДАНЫ' : 'не выданы'}`,
+    `Приложений установлено: ${apps.count ?? '?'}`,
+  ];
+  const list = Array.isArray(apps.apps) ? apps.apps : [];
+  const userApps = list.filter((entry) => entry.system === false);
+  const shown = (userApps.length ? userApps : list).slice(0, 40);
+  if (shown.length) {
+    lines.push('', 'Приложения (название — пакет):');
+    for (const entry of shown) lines.push(`- ${entry.name} — ${entry.package}`);
+    if ((userApps.length || list.length) > shown.length) lines.push(`… и ещё ${(userApps.length || list.length) - shown.length}`);
+  }
+  return lines.join('\n');
+}
+
+export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource } = {}) {
   if (typeof intentLauncher?.startActivityAsync !== 'function' && typeof linking?.openURL !== 'function') {
     throw new TypeError('IntentLauncher.startActivityAsync or Linking.openURL is required');
   }
@@ -229,6 +367,27 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking } = {})
       return;
     }
     throw new Error('The Android system intent launcher is unavailable.');
+  }
+
+  function requireDeviceTools() {
+    if (!deviceTools || typeof deviceTools.deviceReport !== 'function') {
+      throw new Error('Device inspection is unavailable in this build.');
+    }
+    return deviceTools;
+  }
+
+  function requireFileSystem() {
+    if (!fileSystem || typeof fileSystem.readAsStringAsync !== 'function') {
+      throw new Error('File access is unavailable in this build.');
+    }
+    return fileSystem;
+  }
+
+  function requireAppSource() {
+    if (!appSource || typeof appSource.readAppSourceFile !== 'function') {
+      throw new Error('The app source catalog is unavailable in this build.');
+    }
+    return appSource;
   }
 
   return {
@@ -246,8 +405,11 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking } = {})
         if (task?.kind !== 'native-action' || !INTENT_ACTION_IDS.includes(task.actionId)) {
           throw new TypeError('Only allowlisted intent device actions are supported.');
         }
-        if (task.dataClass !== 'local-only' || task.userConfirmed !== true) {
-          throw new Error('Device actions require a local-only task and explicit confirmation.');
+        if (task.dataClass !== 'local-only') {
+          throw new Error('Device actions are always local-only.');
+        }
+        if ((task.risk ?? 'sensitive') === 'sensitive' && task.userConfirmed !== true) {
+          throw new Error('This device action requires explicit confirmation.');
         }
         if (signal?.aborted) {
           const error = new Error('Device action was cancelled.');
@@ -256,6 +418,63 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking } = {})
         }
 
         const params = task.payload ?? {};
+        const detail = describeDeviceAction({ action: task.actionId, params });
+
+        // Inspections and file reads/writes run in-process; their own errors
+        // surface unchanged so the user sees the real reason.
+        switch (task.actionId) {
+          case 'read_device_report': {
+            const report = requireDeviceTools().deviceReport();
+            return { status: 'device-tool', actionId: task.actionId, detail, output: formatDeviceReport(report) };
+          }
+          case 'list_files': {
+            const fs = requireFileSystem();
+            const entries = await fs.readDirectoryAsync(params.path);
+            const sorted = [...entries].sort();
+            const shown = sorted.slice(0, 200);
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `${params.path} — объектов: ${entries.length}\n${shown.join('\n')}${entries.length > shown.length ? `\n… и ещё ${entries.length - shown.length}` : ''}`,
+            };
+          }
+          case 'read_file': {
+            const fs = requireFileSystem();
+            const info = await fs.getInfoAsync(params.path);
+            if (!info?.exists || info.isDirectory) throw new Error('Файл не найден или это папка.');
+            if (typeof info.size === 'number' && info.size > 2_000_000) throw new Error('Файл больше 2 МБ — укажите файл поменьше.');
+            const text = await fs.readAsStringAsync(params.path);
+            const clipped = text.length > 20_000 ? `${text.slice(0, 20_000)}\n… [обрезано]` : text;
+            return { status: 'device-tool', actionId: task.actionId, detail, output: `${params.path}\n${clipped}` };
+          }
+          case 'write_file': {
+            const fs = requireFileSystem();
+            await fs.writeAsStringAsync(params.path, params.text);
+            return { status: 'device-tool', actionId: task.actionId, detail, output: `Записано в ${params.path} (${params.text.length} символов).` };
+          }
+          case 'list_app_source': {
+            return { status: 'device-tool', actionId: task.actionId, detail, output: requireAppSource().describeAppSourceCatalog() };
+          }
+          case 'read_app_source': {
+            const source = requireAppSource().readAppSourceFile(params.file);
+            return { status: 'device-tool', actionId: task.actionId, detail, output: `${source.path}\n${source.text}` };
+          }
+          case 'set_setting': {
+            requireDeviceTools().setSystemSetting(params.setting, params.value);
+            return { status: 'device-tool', actionId: task.actionId, detail, output: `Настройка применена: ${params.setting} = ${params.value}.` };
+          }
+          case 'open_uri': {
+            const opened = deviceTools?.openUri?.(params.uri);
+            if (opened !== true) {
+              await startActivity('android.intent.action.VIEW', { data: params.uri });
+            }
+            return { status: 'device-action-opened', actionId: task.actionId, detail };
+          }
+          default:
+            break;
+        }
+
         try {
           switch (task.actionId) {
             case 'open_url':
@@ -315,7 +534,7 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking } = {})
         return {
           status: 'device-action-opened',
           actionId: task.actionId,
-          detail: describeDeviceAction({ action: task.actionId, params }),
+          detail,
         };
       },
     },

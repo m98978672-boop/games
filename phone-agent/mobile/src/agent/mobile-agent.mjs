@@ -2,7 +2,7 @@ import { TaskCoordinator } from '../../../core/coordinator.mjs';
 import { JsonTaskStore } from '../../../core/task-store.mjs';
 import { createLocalModelWorker, validateLocalModelRegistration } from '../models/local-model-worker.mjs';
 import { createShareActionWorker } from '../device/share-action.mjs';
-import { createDeviceIntentActionWorker, describeDeviceAction, DEVICE_ACTIONS_SYSTEM_PROMPT, validateDeviceActionSpec } from '../device/intent-actions.mjs';
+import { createDeviceIntentActionWorker, describeDeviceAction, DEVICE_ACTIONS_SYSTEM_PROMPT, DEVICE_ACTION_RISK, validateDeviceActionSpec } from '../device/intent-actions.mjs';
 import {
   createOpenRouterWorker,
   OPENROUTER_BASE_URL,
@@ -71,6 +71,9 @@ export class MobileAgent {
     idFactory = defaultIdFactory,
     intentLauncher,
     linking,
+    deviceTools,
+    fileSystem,
+    appSource,
   } = {}) {
     if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
       throw new TypeError('storage must implement getItem() and setItem()');
@@ -109,7 +112,7 @@ export class MobileAgent {
     }
     this.#idFactory = idFactory;
     this.#deviceIntentWorker = (typeof intentLauncher?.startActivityAsync === 'function' || typeof linking?.openURL === 'function')
-      ? createDeviceIntentActionWorker({ intentLauncher, linking })
+      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource })
       : null;
     const executors = new Map([
       [this.#shareWorker.descriptor.id, this.#shareWorker.executor],
@@ -411,7 +414,7 @@ export class MobileAgent {
       kind: 'native-action',
       capability: 'native-action.intent',
       actionId: action,
-      risk: 'sensitive',
+      risk: DEVICE_ACTION_RISK[action] ?? 'sensitive',
       dataClass: 'local-only',
       idempotencyKey: `device-action-${id}`,
       payload: { ...params },
