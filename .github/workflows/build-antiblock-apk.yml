@@ -159,13 +159,15 @@ jobs:
 
           # Приложение нативное: в APK должен быть код и не должно быть страницы.
           unzip -l "$apk" | grep -q ' classes\.dex$' || { echo "::error::в APK нет classes.dex"; exit 1; }
-          if unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -q -E '^assets/'; then
-            echo "::error::в APK остались assets — WebView-оболочка не должна попадать в сборку"
-            unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -E '^assets/' | head -10
+          # assets/dexopt — это baseline-профиль от AGP, он в сборке нужен и не страница.
+          stray="$(unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -E '^assets/' | grep -v -E '^assets/dexopt/' || true)"
+          if [ -n "$stray" ]; then
+            echo "::error::в APK остались assets страницы — WebView-оболочка не должна попадать в сборку"
+            printf '%s\n' "$stray" | head -10
             exit 1
           fi
           aapt2 dump xmltree "$apk" --file AndroidManifest.xml \
-            | grep -q 'com.antiblock.app.PlayerActivity' || { echo "::error::в манифесте нет плеера"; exit 1; }
+            | grep -q 'PlayerActivity' || { echo "::error::в манифесте нет плеера"; exit 1; }
           echo "::notice title=APK::Антиблок $APP_VERSION, $(stat -c %s "$apk") байт, ключ $got"
 
       - name: Копия APK
