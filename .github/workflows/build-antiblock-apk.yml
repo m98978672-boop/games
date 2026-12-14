@@ -196,7 +196,8 @@ jobs:
           prev="$(git tag -l 'apk-v*' --sort=-v:refname | grep -v "^$tag$" | head -n 1 || true)"
           changes=""
           if [ -n "$prev" ]; then
-            changes="$(git log "$prev..HEAD" --pretty=format:'- %s' -- antiblock-android antiblock shared | sed '/^$/d' || true)"
+            # Шаг идёт из antiblock-android, поэтому пути — от корня репозитория (:/).
+            changes="$(git log "$prev..HEAD" --pretty=format:'- %s' -- :/antiblock-android :/antiblock :/shared | sed '/^$/d' || true)"
           fi
           {
             echo "## Антиблок $APP_VERSION"
