@@ -4,12 +4,12 @@ Phone Agent — тестовый Android/iOS прототип. Модель в �
 
 ## Установка на Android
 
-1. Откройте [standalone-релиз 15.1](https://github.com/m98978672-boop/games/releases/tag/phone-agent-preview-15-1) или [страницу всех Phone Agent Releases](https://github.com/m98978672-boop/games/releases) и выберите самый новый prerelease `phone-agent-preview-…`.
+1. Откройте [standalone-релиз 16.1](https://github.com/m98978672-boop/games/releases/tag/phone-agent-preview-16-1) или [страницу всех Phone Agent Releases](https://github.com/m98978672-boop/games/releases) и выберите самый новый prerelease `phone-agent-preview-…`.
 2. Скачайте asset **`PhoneAgent-Android-preview.apk`**. Это standalone APK: он собран Android Release-вариантом и содержит JavaScript bundle, поэтому для запуска не нужны Metro, компьютер или USB.
 3. Откройте загруженный APK. Если Android попросит разрешить установку из браузера/файлового менеджера, разрешите её для этого источника и вернитесь к установщику.
 4. Подтвердите установку. Новый APK рассчитан на обновление поверх предыдущего Phone Agent; удалять приложение перед обновлением не нужно.
 
-> `phone-agent-preview-10-1` был Debug-вариантом и без Metro показывал **“Unable to load script”**. Исправленный standalone APK уже опубликован в prerelease **15.1**: скачайте asset **`PhoneAgent-Android-preview.apk`**. В новых prerelease выбирайте этот же asset. Не скачивайте старый `PhoneAgent-Android-debug.apk`.
+> `phone-agent-preview-10-1` был Debug-вариантом и без Metro показывал **“Unable to load script”**. Исправленный standalone APK уже опубликован в prerelease **16.1**: скачайте asset **`PhoneAgent-Android-preview.apk`**. В новых prerelease выбирайте этот же asset. Не скачивайте старый `PhoneAgent-Android-debug.apk`.
 
 ## Первый запуск и локальная модель
 
