@@ -78,6 +78,12 @@ for m in re.finditer(r"<node\b[^>]*>", xml):
   return 1
 }
 
+app_running() {
+  adb shell pidof "$PKG" >/dev/null 2>&1 || return 1
+  # Процесс может остаться в кэше после закрытия окна — смотрим, жива ли активность.
+  adb shell dumpsys activity activities 2>/dev/null | grep -q "$PKG/.MainActivity"
+}
+
 installed_code() {
   adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 | tr -d '\r' || true
 }
@@ -187,6 +193,7 @@ fi
 
 # Разрешаем приложению ставить обновления (иначе оно откроет настройки).
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
+log "право ставить обновления: $(adb shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r' || true)"
 
 # ── Запуск и страница ─────────────────────────────────────────────────────
 start_app
@@ -204,6 +211,8 @@ if [ -n "$PREV_VER" ]; then
   wait_log "download complete" 300 "загрузка обновления"
   wait_log "install prompt launched" 120 "запуск установщика"
   tap_text "Install" || tap_text "Установить" || tap_text "Update" || tap_text "Обновить" \
+    || tap_text "Install anyway" || tap_text "Установить всё равно" \
+    || tap_text "Continue" || tap_text "Продолжить" || tap_text "OK" || tap_text "ОК" \
     || fail "в установщике нет кнопки установки"
 
   want="$(code_of "$VERSION")"
@@ -243,17 +252,17 @@ adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
 sleep 5
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 sleep 5
-adb shell pidof "$PKG" >/dev/null 2>&1 || fail "приложение упало после поворота экрана"
+app_running || fail "приложение упало после поворота экрана"
 log "поворот экрана пережили"
 
 i=0
 while [ "$i" -lt 6 ]; do
   adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
   sleep 3
-  if ! adb shell pidof "$PKG" >/dev/null 2>&1; then break; fi
+  if ! app_running; then break; fi
   i=$((i + 1))
 done
-if adb shell pidof "$PKG" >/dev/null 2>&1; then
+if app_running; then
   fail "приложение не закрылось по кнопке «Назад»"
 fi
 log "«Назад» закрывает приложение"

@@ -215,7 +215,9 @@ jobs:
             echo "SHA-256 файла: \`$sum\` (файл \`antiblock-$APP_VERSION.apk.sha256\` лежит рядом)."
           } > "$RUNNER_TEMP/notes.md"
           if gh release view "$tag" >/dev/null 2>&1; then
+            # Пересборка даёт другой файл: обновляем и его, и заметки с SHA-256.
             gh release upload "$tag" "antiblock-$APP_VERSION.apk" "antiblock-$APP_VERSION.apk.sha256" --clobber
+            gh release edit "$tag" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$tag" "antiblock-$APP_VERSION.apk" "antiblock-$APP_VERSION.apk.sha256" \
               --title "Антиблок $APP_VERSION" --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"
@@ -258,13 +260,13 @@ jobs:
         run: |
           exec > >(tee -a /tmp/job.log) 2>&1
           antiblock-android/ci/setup-android-sdk.sh \
-            "platform-tools" "emulator" "system-images;android-30;default;x86_64"
+            "platform-tools" "emulator" "system-images;android-28;default;x86_64"
 
       # avdmanager появляется в PATH только в следующем шаге (так работает GITHUB_PATH).
       - name: Виртуальное устройство
         run: |
           exec > >(tee -a /tmp/job.log) 2>&1
-          echo no | avdmanager create avd -n test -k "system-images;android-30;default;x86_64" \
+          echo no | avdmanager create avd -n test -k "system-images;android-28;default;x86_64" \
             --device "pixel_5" --force
 
       - name: Запуск эмулятора
@@ -276,26 +278,41 @@ jobs:
           else
             # На обычных runner'ах KVM нет: без этих двух строк эмулятор x86_64
             # отказывается стартовать, а с ними идёт программно (медленно).
-            echo "KVM нет — программная эмуляция, загрузка может занять 10-20 минут"
+            echo "KVM нет — программная эмуляция"
             accel=off
             export ANDROID_I_WANT_MY_TCG=yes
           fi
           nohup emulator -avd test -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-            -no-snapshot -accel "$accel" -memory 2048 > /tmp/emulator.log 2>&1 &
-          timeout 600 adb wait-for-device
+            -no-snapshot -no-metrics -accel "$accel" -memory 2048 > /tmp/emulator.log 2>&1 &
+          emu_pid=$!
           booted=0
-          for i in $(seq 1 600); do
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then booted=1; break; fi
-            if ! pgrep -f "qemu-system" >/dev/null 2>&1 && ! pgrep -x emulator >/dev/null 2>&1; then
+          seen=0
+          for i in $(seq 1 360); do
+            if ! kill -0 "$emu_pid" 2>/dev/null && ! pgrep -f "qemu-system" >/dev/null 2>&1; then
               echo "::error::эмулятор завершился до загрузки"
-              tail -n 40 /tmp/emulator.log
+              tail -n 60 /tmp/emulator.log
               exit 1
             fi
-            sleep 2
+            state="$(adb devices | awk 'NR>1 && $1 ~ /^emulator-/ {print $2; exit}')"
+            if [ "$state" = "device" ]; then
+              if [ "$seen" = 0 ]; then
+                echo "[boot] adb видит устройство через $((i * 5)) с"
+                seen=1
+              fi
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+                booted=1
+                break
+              fi
+            fi
+            if [ $((i % 12)) -eq 0 ]; then
+              echo "[boot] $((i * 5)) с: устройство=${state:-нет}, bootanim=$(adb shell getprop init.svc.bootanim 2>/dev/null | tr -d '\r' || true)"
+            fi
+            sleep 5
           done
           if [ "$booted" != 1 ]; then
-            echo "::error::эмулятор не загрузился за 20 минут"
-            tail -n 40 /tmp/emulator.log
+            echo "::error::эмулятор не загрузился за 30 минут"
+            tail -n 60 /tmp/emulator.log
+            adb devices || true
             exit 1
           fi
           # Ждём, пока менеджер пакетов начнёт отвечать.
