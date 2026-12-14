@@ -378,8 +378,7 @@ public class LockActivity extends Activity {
                     }
                 });
             } else {
-                boolean dismissed = km.dismissKeyguard();
-                if (dismissed || !hasPin) unlock();
+                if (!hasPin) unlock();
             }
         } catch (Exception e) {
             if (!hasPin) unlock();

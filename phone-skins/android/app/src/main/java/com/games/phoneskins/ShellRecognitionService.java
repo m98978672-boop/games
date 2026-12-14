@@ -13,7 +13,7 @@ public class ShellRecognitionService extends RecognitionService {
     @Override
     protected void onStartListening(Intent recognitionIntent, Callback callback) {
         try {
-            callback.error(ERROR_CLIENT);
+            callback.error(android.speech.SpeechRecognizer.ERROR_CLIENT);
         } catch (Exception ignored) {
         }
     }

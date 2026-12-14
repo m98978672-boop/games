@@ -15,18 +15,6 @@ import java.util.ArrayList;
  */
 public class ShellVoiceService extends VoiceInteractionService {
 
-    @Override
-    public ArrayList<String> onGetSupportedVoiceActions() {
-        ArrayList<String> actions = new ArrayList<>();
-        actions.add(Intent.ACTION_ASSIST);
-        return actions;
-    }
-
-    @Override
-    public Session onNewSession(Bundle args) {
-        return new ShellSession(this);
-    }
-
     static class ShellSession extends VoiceInteractionSession {
         ShellSession(Context context) {
             super(context);

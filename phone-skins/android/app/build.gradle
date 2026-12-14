@@ -12,8 +12,8 @@ android {
         targetSdk 34
         // versionCode дублируется в теге релиза: phone-skins-v<versionName>-<versionCode>.
         // Приложение сравнивает его с последним релизом на GitHub и предлагает обнову.
-        versionCode 4
-        versionName '1.2.0'
+        versionCode 5
+        versionName '1.2.1'
     }
 
     // Постоянный ключ проекта (release/phone-skins.keystore): без него

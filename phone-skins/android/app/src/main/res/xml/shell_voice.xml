@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <voice-interaction xmlns:android="http://schemas.android.com/apk/res/android"
-    android:sessionService="com.games.phoneskins.ShellVoiceService"
+    android:sessionService="com.games.phoneskins.ShellVoiceSessionService"
     android:recognitionService="com.games.phoneskins.ShellRecognitionService"
     android:supportsAssist="true"
     android:supportsLaunchVoiceAssistFromKeyguard="true" />

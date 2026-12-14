@@ -1,7 +1,7 @@
 package com.games.phoneskins;
 
 import android.app.ActivityManager;
-import android.app.RoleManager;
+import android.app.role.RoleManager;
 import android.app.WallpaperManager;
 import android.app.usage.UsageStatsManager;
 import android.content.ComponentName;
@@ -61,13 +61,13 @@ final class Shells {
     static boolean openLiveWallpaper(Context ctx) {
         try {
             ComponentName cn = new ComponentName(ctx, ShellWallpaperService.class);
-            Intent i = new Intent(Intent.ACTION_SET_WALLPAPER);
-            i.putExtra(Intent.EXTRA_WALLPAPER_COMPONENT, cn);
+            Intent i = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
+            i.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, cn);
             ctx.startActivity(i);
             return true;
         } catch (Exception e) {
             try {
-                ctx.startActivity(new Intent(Settings.ACTION_WALLPAPER_SETTINGS));
+                ctx.startActivity(new Intent(Intent.ACTION_SET_WALLPAPER));
                 return true;
             } catch (Exception ignored) {
                 return false;
@@ -104,8 +104,8 @@ final class Shells {
         try {
             Intent i = new Intent(Intent.ACTION_MAIN);
             i.addCategory(Intent.CATEGORY_HOME);
-            ComponentName cn = ctx.getPackageManager().resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY);
-            return cn != null && ctx.getPackageName().equals(cn.getPackageName());
+            android.content.pm.ResolveInfo info = ctx.getPackageManager().resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null && ctx.getPackageName().equals(info.activityInfo.packageName);
         } catch (Exception e) {
             return false;
         }

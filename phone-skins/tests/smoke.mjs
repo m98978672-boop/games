@@ -218,7 +218,7 @@ for (const [needle, label] of [
 
 const gradleApp = readFileSync(join(root, androidFiles[2]), 'utf8');
 ok(!gradleApp.includes('androidx.webkit'), 'gradle: WebView-библиотека не нужна нативному лаунчеру');
-ok(/versionCode\s+4/.test(gradleApp), 'gradle: versionCode поднят до 4 (v1.2.0 оболочка поверх v1.1)');
+ok(/versionCode\s+5/.test(gradleApp), 'gradle: versionCode 5 (v1.2.1)');
 
 const workflow = readFileSync(join(root, androidFiles[18]), 'utf8');
 ok(workflow.includes('assembleRelease'), 'CI собирает APK (release-подпись постоянного ключа)');
