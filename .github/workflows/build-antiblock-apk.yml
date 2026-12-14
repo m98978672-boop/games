@@ -100,11 +100,6 @@ jobs:
             exit 1
           fi
 
-      - name: Страница в assets
-        run: |
-          exec > >(tee -a /tmp/job.log) 2>&1
-          antiblock-android/ci/stage-assets.sh
-
       - name: Тесты, lint и сборка
         working-directory: antiblock-android
         env:
@@ -162,15 +157,15 @@ jobs:
           printf '%s\n' "$badging" | grep -q "versionName='$APP_VERSION'" || { echo "::error::не та версия"; exit 1; }
           printf '%s\n' "$badging" | grep -q "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" || { echo "::error::нет права ставить обновления"; exit 1; }
 
-          echo "--- assets в APK ---"
-          unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -E '^assets/' | head -30
-          echo "--- app/src/main/assets ---"
-          find app/src/main/assets -type f 2>/dev/null | sed 's|app/src/main/assets/||' | head -30
-          for f in assets/antiblock/index.html assets/antiblock/app.js assets/antiblock/style.css \
-                   assets/antiblock/vendor/hls.min.js assets/shared/tokens.css \
-                   assets/ratcore/ratcore.bundle.js assets/site/assets/icon.svg; do
-            unzip -l "$apk" | grep -q " $f$" || { echo "::error::в APK нет $f"; exit 1; }
-          done
+          # Приложение нативное: в APK должен быть код и не должно быть страницы.
+          unzip -l "$apk" | grep -q ' classes\.dex$' || { echo "::error::в APK нет classes.dex"; exit 1; }
+          if unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -q -E '^assets/'; then
+            echo "::error::в APK остались assets — WebView-оболочка не должна попадать в сборку"
+            unzip -l "$apk" | awk 'NR>3 {print $4}' | grep -E '^assets/' | head -10
+            exit 1
+          fi
+          aapt2 dump xmltree "$apk" --file AndroidManifest.xml \
+            | grep -q 'com.antiblock.app.PlayerActivity' || { echo "::error::в манифесте нет плеера"; exit 1; }
           echo "::notice title=APK::Антиблок $APP_VERSION, $(stat -c %s "$apk") байт, ключ $got"
 
       - name: Копия APK

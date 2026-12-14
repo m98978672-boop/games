@@ -8,9 +8,6 @@ def defaultVersion = rootProject.file('VERSION').exists() ? rootProject.file('VE
 def appVersionName = (project.findProperty('versionName') ?: defaultVersion).toString()
 def appVersionCode = Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
 
-// Страница и общие токены едут в APK как есть: приложение открывает их
-// локально, без сети, и обновляется вместе с APK. В app/src/main/assets их
-// кладёт ci/stage-assets.sh, он же проверяет, что файлы на месте.
 
 android {
     namespace 'com.antiblock.app'
@@ -63,8 +60,6 @@ android {
     lint {
         abortOnError true
         checkReleaseBuilds true
-        // Страница «Антиблок» — это и есть приложение, без JavaScript она не работает.
-        disable 'SetJavaScriptEnabled'
     }
 }
 

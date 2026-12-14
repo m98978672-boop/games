@@ -3,22 +3,11 @@
     <string name="app_name">Антиблок</string>
 
     <string name="menu_check_updates">Проверить обновления</string>
-    <string name="menu_reload">Обновить страницу</string>
-    <string name="menu_open_in_browser">Открыть в браузере</string>
+    <string name="menu_open_in_browser">Открыть страницу в браузере</string>
     <string name="menu_about">О приложении</string>
 
-    <string name="about_title">О приложении</string>
-    <string name="about_message">Антиблок %1$s (сборка %2$d)\n\nСтраница «Антиблок» внутри приложения: встроенный плеер, подбор зеркал и подписки в один тап. Обновления приходят с GitHub — приложение само проверяет новую версию при запуске.</string>
 
-    <string name="error_title">Не удалось загрузить страницу</string>
-    <string name="error_sub">Проверьте подключение к интернету и попробуйте ещё раз.</string>
-    <string name="error_retry">Повторить</string>
-    <string name="error_back">Назад</string>
 
-    <string name="no_app_for_link">На устройстве нет приложения для этой ссылки</string>
-    <string name="open_in_browser_failed">Не удалось открыть браузер</string>
-    <string name="download_only_in_browser">Такой файл скачать нельзя</string>
-    <string name="download_in_browser">Скачивание откроется в браузере</string>
 
     <string name="update_checking">Проверяю обновления…</string>
     <string name="update_none">Релизов с приложением пока нет</string>

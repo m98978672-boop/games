@@ -5,18 +5,20 @@
 #
 # 1. Ставит APK. Если в репозитории уже есть прошлый релиз — ставит его:
 #    так проверяется настоящее обновление поверх старой версии.
-# 2. Запускает приложение и ждёт, пока страница из APK загрузится.
+# 2. Запускает приложение и ждёт, пока оно соберёт интерфейс.
 # 3. Если версия устарела — ждёт диалог обновления, качает APK с GitHub,
 #    подтверждает установку и проверяет, что версия сменилась. GitHub
 #    ограничивает запросы к API (60 в час с одного адреса), поэтому при
 #    отказе тест ждёт сброса лимита и запускает приложение заново.
-# 4. Проверяет, что window.open не сносит страницу.
+# 4. Проверяет нативную часть новой версии: самопроверку логики, все разделы,
+#    открытие ссылки системой, встроенный плеер.
 # 5. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
 #
 # Эмулятор на runner'е идёт без KVM (программно), поэтому все ожидания
 # с запасом, а число попыток большое. При падении пишет подробный отчёт
 # в $RUNNER_TEMP/smoke-report.txt и в лог: по нему видно, на каком шаге
 # и что именно было на экране.
+
 set -euo pipefail
 
 APK="${1:?путь к APK}"
@@ -57,9 +59,9 @@ start_app_logcat() {
   # stdbuf: без него adb копит вывод по 4 КБ и проверять журнал в реальном
   # времени нельзя — строки появлялись бы в файле с задержкой.
   if command -v stdbuf >/dev/null 2>&1; then
-    stdbuf -oL adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V >> "$APP_LOG" 2>&1 &
+    stdbuf -oL adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V AntiblockPlayer:V >> "$APP_LOG" 2>&1 &
   else
-    adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V >> "$APP_LOG" 2>&1 &
+    adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V AntiblockPlayer:V >> "$APP_LOG" 2>&1 &
   fi
   LOGCAT_PID=$!
 }
@@ -514,7 +516,6 @@ adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 adb shell svc power stayon true >/dev/null 2>&1 || true
 adb shell input keyevent 82 >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-log "WebView: $(adb shell dumpsys webviewupdate 2>/dev/null | grep -m1 -i "current webview package" | tr -d '\r' || true)"
 start_app_logcat
 
 # ── Что ставим: прошлый релиз (если есть) или текущую сборку ──────────────
@@ -591,14 +592,30 @@ log "установлено: versionCode=$(installed_code)"
 adb shell appops set "$PKG" REQUEST_INSTALL_PACKAGES allow >/dev/null 2>&1 || true
 log "право ставить обновления: $(adb shell appops get "$PKG" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r' || true)"
 
-# ── Запуск и страница ─────────────────────────────────────────────────────
+# ── Запуск ────────────────────────────────────────────────────────────────
+# Новая версия пишет «ui ready», прошлая (WebView-оболочка) — «page loaded».
+wait_startup() {
+  local what="${1:-приложение запустилось}" i=0
+  while [ "$i" -lt 300 ]; do
+    if grep -q -E "ui ready|page loaded" "$APP_LOG" 2>/dev/null; then return 0; fi
+    if [ $((i % 30)) -eq 29 ]; then
+      log "жду: $what ($i с)"
+      clear_anr
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  fail "не дождались: $what"
+}
+
 start_app
 wait_app_up
-wait_log "page loaded" 300 "страница загрузилась"
-wait_log "page state" 60 "состояние страницы"
-app_log | grep -q "appassets.androidplatform.net/assets/antiblock/index.html" || fail "открылась не та страница"
-app_log | grep -q "next=1" || fail "на странице нет панели «что нажать дальше»"
-log "страница на месте"
+wait_startup "приложение запустилось"
+if grep -q "ui ready" "$APP_LOG" 2>/dev/null; then
+  log "нативный интерфейс на месте"
+else
+  log "запущена прошлая версия (WebView-оболочка) — ждём обновление"
+fi
 
 # ── Обновление ────────────────────────────────────────────────────────────
 
@@ -677,7 +694,7 @@ wait_update_dialog() {
     reset_app_logcat
     start_app
     wait_app_up
-    wait_log "page loaded" 300 "страница загрузилась"
+    wait_startup "приложение запустилось заново"
   done
 }
 
@@ -735,7 +752,7 @@ if [ -n "$PREV_VER" ]; then
     start_app
   fi
   wait_app_up
-  wait_log "page loaded" 300 "страница в новой версии"
+  wait_startup "приложение в новой версии"
 else
   wait_log "update check: installed=" 300 "проверка обновлений"
   if app_log | grep -q "update dialog shown"; then
@@ -744,61 +761,59 @@ else
   log "обновлений нет — так и должно быть"
 fi
 
-# ── Новое окно: window.open('about:blank') не должен сносить страницу ─────
+# ── Нативный интерфейс ────────────────────────────────────────────────────
+app_log | grep -q "ui ready sections=9" || fail "приложение не собрало разделы (нет «ui ready sections=9»)"
+wait_log "data ready" 180 "списки инстансов и прокси загружены"
+log "списки: $(app_log | grep -o 'data ready.*' | tail -n 1 || true)"
+
+# ── Самопроверка логики ───────────────────────────────────────────────────
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 sleep 2
 reset_app_logcat
-start_app --es apkcheck popup
-wait_app_up --es apkcheck popup
-wait_log_unless 'selfcheck: "popup=object' 'selfcheck: "(popup=null|error)' 300 "window.open вернул окно"
-app_log | grep -q 'next=1"' || fail "страница пропала после window.open"
-log "window.open возвращает окно, страница на месте"
+start_app --es apkcheck 1
+wait_app_up --es apkcheck 1
+wait_log "ui ready" 300 "приложение запустилось"
+wait_log_unless "selfcheck ok" "selfcheck failed" 300 "самопроверка логики"
+log "самопроверка логики пройдена"
 
-# ── Ссылка на другой раздел витрины ───────────────────────────────────────
-# В APK лежит только «Антиблок»: ссылка на главную витрины должна уйти на сайт,
-# а не показать экран ошибки. «Назад» возвращает в приложение — и пока сайт
-# ещё грузится, и когда он уже открыт.
-PAGE_LOG="page loaded: https://appassets.androidplatform.net/assets/antiblock/index.html"
-PAGE_STATE='page state: ".*https://appassets.androidplatform.net/assets/antiblock/index.html|next=1'
-SITE_LOG="page loaded: https://m98978672-boop.github.io/games/index.html"
-
-# Сценарий: открыть витрину, нажать «Назад», дождаться страницы приложения
-# и убедиться, что на экране именно она (а не сайт, который мог загрузиться
-# с опозданием).
-#   other_section_back <ждать ли загрузки сайта> <что проверяем>
-other_section_back() {
-  local wait_site="$1" what="$2" loaded_before state_before site_before i=0
-  loaded_before="$(grep -c "$PAGE_LOG" "$APP_LOG" 2>/dev/null || true)"
-  state_before="$(grep -c "$PAGE_STATE" "$APP_LOG" 2>/dev/null || true)"
-  site_before="$(grep -c "$SITE_LOG" "$APP_LOG" 2>/dev/null || true)"
+# ── Разделы ───────────────────────────────────────────────────────────────
+for section in link player mirrors subs diag tools settings about; do
   clear_anr
-  tap_any "Games — на главную" || fail "на странице нет ссылки на витрину"
-  wait_log "other section → https://m98978672-boop.github.io/games/index.html" 30 "ссылка на витрину ушла на сайт"
-  if [ "$wait_site" = yes ]; then
-    wait_log_more "$SITE_LOG" "${site_before:-0}" 240 "сайт витрины загрузился"
-  fi
-  adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-  wait_log_more "$PAGE_LOG" "${loaded_before:-0}" 120 "возврат на страницу приложения"
-  wait_log_more "$PAGE_STATE" "${state_before:-0}" 60 "страница приложения на экране"
-  # Сайт мог начать загружаться с опозданием: даём ему время и смотрим, что на экране.
-  while [ "$i" -lt 45 ]; do
-    if app_log | grep "page state" | tail -n 1 \
-        | grep -q "appassets.androidplatform.net/assets/antiblock/index.html"; then break; fi
-    sleep 2
-    i=$((i + 1))
-  done
-  sleep 5
-  app_log | grep "page state" | tail -n 1 \
-    | grep -q "appassets.androidplatform.net/assets/antiblock/index.html" \
-    || fail "после возврата на экране не страница приложения ($what)"
-  if app_log | grep -q "stale navigation"; then
-    log "замечание: зависший переход на сайт отменён через пересоздание WebView ($what)"
-  fi
-  log "$what"
-}
+  start_app --es section "$section"
+  wait_log "section shown $section" 60 "раздел $section"
+  app_running || fail "приложение упало на разделе $section"
+done
+log "все разделы открываются"
 
-other_section_back no "«Назад» во время загрузки сайта возвращает в приложение"
-other_section_back yes "«Назад» с открытого сайта возвращает в приложение"
+# ── Открытие ссылки системой ──────────────────────────────────────────────
+resolver="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -d https://example.com 2>/dev/null \
+  | tr -d '\r' | grep -v '^$' | tail -n 1 || true)"
+log "чем откроется https://example.com: ${resolver:-никто}"
+start_app --es apkcheck open --es url https://example.com
+if [ -n "$resolver" ] && [ "${resolver#No activity}" = "$resolver" ]; then
+  wait_log "apkcheck open ok" 60 "ссылка открылась системой"
+else
+  wait_log "apkcheck open failed" 60 "отказ открыть ссылку (нет браузера)"
+fi
+sleep 3
+clear_anr
+start_app --es section vpn
+wait_app_up
+wait_log "section shown vpn" 60 "возврат в приложение"
+app_running || fail "приложение не вернулось после открытия ссылки"
+
+# ── Встроенный плеер ──────────────────────────────────────────────────────
+reset_app_logcat
+start_app --es apkcheck player --es id dQw4w9WgXcQ
+wait_log "player ready" 120 "плеер открыт"
+wait_log "player result" 180 "плеер получил ответ от клиентов"
+log "плеер: $(app_log | grep -o 'player result.*' | tail -n 1 || true)"
+app_running || fail "приложение упало в плеере"
+clear_anr
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 3
+app_running || fail "приложение не вернулось из плеера"
+log "плеер закрывается, приложение на месте"
 
 # ── Поворот экрана и «Назад» ──────────────────────────────────────────────
 clear_anr
