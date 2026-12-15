@@ -17,7 +17,12 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * «Погодка» (прогноз прогнозов) — тонкая WebView-обёртка над www/.
@@ -30,6 +35,15 @@ public class MainActivity extends Activity {
 
     private static final String ASSET_HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + ASSET_HOST + "/assets/www/index.html";
+    // Погодные API ходим нативным HTTP из Java — мимо CORS/особенностей fetch в WebView.
+    private static final String[] PROXY_HOSTS = {
+            "api.open-meteo.com",
+            "geocoding-api.open-meteo.com",
+            "ensemble-api.open-meteo.com",
+            "api.met.no",
+            "api.bigdatacloud.net",
+            "wttr.in"
+    };
     private static final int LOCATION_REQUEST = 1001;
 
     private WebView webView;
@@ -62,7 +76,13 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri == null || !ASSET_HOST.equals(uri.getHost())) {
+                if (uri == null) {
+                    return null;
+                }
+                if (isProxyHost(uri.getHost())) {
+                    return proxyRequest(request);
+                }
+                if (!ASSET_HOST.equals(uri.getHost())) {
                     return null;
                 }
                 String path = uri.getPath();
@@ -108,6 +128,54 @@ public class MainActivity extends Activity {
         }
 
         webView.loadUrl(START_URL);
+    }
+
+
+    private static boolean isProxyHost(String host) {
+        if (host == null) {
+            return false;
+        }
+        for (String h : PROXY_HOSTS) {
+            if (h.equals(host)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Нативный проксирующий GET к погодному API: возвращает JSON WebView-странице
+     * с CORS-заголовками. Вызывается на фоновом потоке WebView, таймауты ограничены.
+     * При ошибке прокси возвращает null — WebView тогда пробует прямой запрос.
+     */
+    private WebResourceResponse proxyRequest(WebResourceRequest request) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(request.getUrl().toString()).openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+            conn.setUseCaches(false);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "Pogodka/1.1.2 (Android) weather-app");
+            int code = conn.getResponseCode();
+            InputStream in = code >= 400 ? conn.getErrorStream() : conn.getInputStream();
+            if (in == null) {
+                in = new ByteArrayInputStream(new byte[0]);
+            }
+            String ct = conn.getContentType();
+            String mime = ct == null ? "application/json" : ct.split(";")[0].trim();
+            Map<String, String> headers = new HashMap<>();
+            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("Access-Control-Allow-Methods", "GET, OPTIONS");
+            headers.put("Access-Control-Allow-Headers", "*");
+            String reason = conn.getResponseMessage();
+            return new WebResourceResponse(mime, "UTF-8", in, code,
+                    reason == null ? "" : reason, headers);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     @Override

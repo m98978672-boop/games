@@ -18,6 +18,9 @@ const MODELS = [
 ];
 const OM_MODELS = MODELS.filter((m) => m.source !== "metno");
 const MET_MODEL = MODELS.find((m) => m.id === "metno");
+const BEST_MODEL = { id: "best_match", name: "Сводка", short: "СВ", color: "#ffffff", provider: "Open-Meteo · сводная модель", res: "микс моделей", source: "best" };
+const WTTR_MODEL = { id: "wttr", name: "wttr.in", short: "WT", color: "#93c5fd", provider: "wttr.in · резервный агрегатор", res: "—", source: "wttr" };
+const CUSTOM_MODELS = [BEST_MODEL, WTTR_MODEL];
 const DEFAULT_LOC = { name: "Амстердам", country: "Нидерланды", admin: "", lat: 52.3676, lon: 4.9041 };
 const POPULAR = [
   DEFAULT_LOC,
@@ -223,7 +226,7 @@ const state = {
   focus: "now", selectedHourIdx: 0, selectedDate: null,
   hiddenChart: new Set(), highlightModel: null, demo: false,
   ensemble: null, _hourCache: null, _dayCache: null, dateIdxs: {},
-  manualLoc: false, autoGeoTried: false, loadSeq: 0, loadingNow: false,
+  manualLoc: false, autoGeoTried: false, loadSeq: 0, loadingNow: false, diag: {},
 };
 
 /* ---------------- fetching ---------------- */
@@ -240,11 +243,15 @@ function forecastUrl(loc, modelId, days, core) {
 async function fetchJson(url, timeoutMs) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+  let host = "";
+  try { host = new URL(url).host; } catch (e) {}
   try {
-    const res = await fetch(url, { signal: ctrl.signal });
-    if (!res.ok) throw new Error("HTTP " + res.status);
+    let res;
+    try { res = await fetch(url, { signal: ctrl.signal }); }
+    catch (e) { throw new Error(host + ": " + (e && e.name === "AbortError" ? "таймаут запроса" : "сеть/CORS не прошла")); }
+    if (!res.ok) throw new Error("HTTP " + res.status + " · " + host);
     const j = await res.json();
-    if (j && j.error) throw new Error(j.reason || "API error");
+    if (j && j.error) throw new Error((j.reason || "API error") + " · " + host);
     return j;
   } finally { clearTimeout(t); }
 }
@@ -252,7 +259,7 @@ async function fetchBest(loc) {
   const p = new URLSearchParams({
     latitude: loc.lat, longitude: loc.lon,
     current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
-    hourly: "temperature_2m,uv_index,sunshine_duration",
+    hourly: HOURLY_VARS + ",sunshine_duration",
     daily: DAILY_VARS + ",sunrise,sunset",
     timezone: "auto", forecast_days: "10",
   });
@@ -441,6 +448,52 @@ async function fetchMetNo(loc) {
   return { model: MET_MODEL, json: { _met: true, entries: series }, ok: true };
 }
 
+
+/* ---------------- wttr.in: резервный источник, если все API недоступны ---------------- */
+async function fetchWttr(loc) {
+  const j = await fetchJson("https://wttr.in/" + loc.lat + "," + loc.lon + "?format=j1", 10000);
+  const H = { time: [], temperature_2m: [], apparent_temperature: [], precipitation: [], rain: [], snowfall: [], weather_code: [], cloud_cover: [], precipitation_probability: [], wind_speed_10m: [], wind_gusts_10m: [], relative_humidity_2m: [], uv_index: [], is_day: [] };
+  const pad = (n) => String(n).padStart(2, "0");
+  (j.weather || []).forEach((day) => {
+    (day.hourly || []).forEach((h) => {
+      const hourNum = Math.floor(parseInt(h.time || "0", 10) / 100);
+      const temp = parseFloat(h.tempC);
+      const precip = parseFloat(h.PrecipMM || "0") || 0;
+      const isSnow = precip > 0 && Number.isFinite(temp) && temp <= 1;
+      const cloud = parseInt(h.cloudcover || "0", 10);
+      H.time.push(day.date + "T" + pad(hourNum) + ":00");
+      H.temperature_2m.push(Number.isFinite(temp) ? temp : null);
+      const feels = parseFloat(h.FeelsLikeC); H.apparent_temperature.push(Number.isFinite(feels) ? feels : null);
+      H.precipitation.push(precip);
+      H.rain.push(isSnow ? 0 : precip);
+      H.snowfall.push(isSnow ? precip : 0);
+      H.weather_code.push(precip > 0 ? (isSnow ? 73 : (precip >= 2 ? 63 : 61)) : (cloud > 80 ? 3 : cloud > 40 ? 2 : 0));
+      H.cloud_cover.push(Number.isFinite(cloud) ? cloud : null);
+      H.precipitation_probability.push(null);
+      const ws = parseFloat(h.windspeedKmph); H.wind_speed_10m.push(Number.isFinite(ws) ? ws : null);
+      const wg = parseFloat(h.WindGustKmph); H.wind_gusts_10m.push(Number.isFinite(wg) ? wg : null);
+      const hum = parseInt(h.humidity || "", 10); H.relative_humidity_2m.push(Number.isFinite(hum) ? hum : null);
+      const uv = parseFloat(h.uvIndex); H.uv_index.push(Number.isFinite(uv) ? uv : null);
+      H.is_day.push(hourNum >= 8 && hourNum <= 17 ? 1 : 0);
+    });
+  });
+  if (!H.time.length || !vals(H.temperature_2m).length) throw new Error("wttr.in: пустой ответ");
+  return { model: WTTR_MODEL, json: { hourly: H, daily: { time: [] } }, ok: true };
+}
+function diagText() {
+  const d = state.diag || {};
+  const parts = [];
+  parts.push("моделей: " + (d.modelsOk || 0) + "/" + MODELS.length);
+  parts.push("сводка Open-Meteo: " + (d.bestOk ? "есть" : "нет"));
+  parts.push("MET Norway: " + (d.metOk ? "есть" : "нет"));
+  parts.push("ансамбль: " + (d.ensOk ? "есть" : "нет"));
+  if (d.fallback) parts.push("резерв: " + d.fallback);
+  if (d.wttrErr) parts.push(d.wttrErr);
+  if (d.renderErr) parts.push("обработка данных: " + d.renderErr);
+  if (d.error) parts.push(d.error);
+  return parts.join(" · ");
+}
+
 /* ---------------- cache ---------------- */
 const CACHE_KEY = "metapogoda-cache-v2";
 function readCache(loc) {
@@ -457,7 +510,7 @@ function writeCache(loc, best, results, ensemble) {
 }
 function reviveResults(raw) {
   return raw.map((r) => {
-    const model = MODELS.find((m) => m.id === r.modelId);
+    const model = MODELS.concat(CUSTOM_MODELS).find((m) => m.id === r.modelId);
     return model ? { model, json: r.json, ok: true } : null;
   }).filter(Boolean);
 }
@@ -574,7 +627,14 @@ function makeDemo(loc) {
 
 /* ---------------- data processing ---------------- */
 function processData(loc, best, results, ensemble) {
-  if (!best || !best.hourly || !best.hourly.time) best = results[0].json;
+  if (!best || !best.hourly || !best.hourly.time) {
+    const alt = results.find((r) => r.ok && r.json && r.json.hourly && r.json.hourly.time);
+    if (alt) best = alt.json;
+    else {
+      const metAlt = results.find((r) => r.ok && r.json && r.json._met);
+      if (metAlt) { metAlt.json = normalizeMetJson(metAlt.json, 0); best = metAlt.json; }
+    }
+  }
   state.loc = loc; state.best = best;
   state.tz = best.timezone || ""; state.utcOffset = best.utc_offset_seconds || 0;
   state.times = best.hourly.time.slice();
@@ -1331,12 +1391,14 @@ function hideLoading() {
   $("#errorState").hidden = true;
   setLoadingUI(false);
 }
-function showError(msg) {
+function showError(msg, diag) {
   $("#loadingState").hidden = true;
   $("#content").hidden = true;
   $("#errorState").hidden = false;
   setLoadingUI(false);
   if (msg) $("#errorText").textContent = msg;
+  const dg = $("#errorDiag");
+  if (dg) { dg.textContent = diag || ""; dg.hidden = !diag; }
 }
 async function loadLocation(loc, opts) {
   opts = opts || {};
@@ -1366,6 +1428,7 @@ async function loadLocation(loc, opts) {
   } else {
     showLoading();
   }
+  state.diag = { modelsOk: 0, metOk: false, bestOk: false, ensOk: false, fallback: "" };
   let done = 0;
   const onOne = (model, ok) => {
     done++;
@@ -1385,11 +1448,38 @@ async function loadLocation(loc, opts) {
     const metRes = settled[2];
     const ens = settled[3] || null;
     const results = [].concat(omResults, [metRes]);
-    const okResults = results.filter((r) => r.ok);
-    if (!okResults.length) throw new Error("no data");
-    processData(loc, best, results, ens);
+    let okResults = results.filter((r) => r.ok);
+    state.diag.modelsOk = okResults.filter((r) => r.model.source !== "metno").length;
+    state.diag.metOk = !!(metRes && metRes.ok);
+    state.diag.bestOk = !!best;
+    state.diag.ensOk = !!ens;
+    if (!okResults.length && best && hasTempData(best)) {
+      results.push({ model: BEST_MODEL, json: best, ok: true });
+      okResults = results.filter((r) => r.ok);
+      state.diag.fallback = "сводная модель Open-Meteo";
+    }
+    if (!okResults.length) {
+      try {
+        const wr = await fetchWttr(loc);
+        if (seq !== state.loadSeq) return;
+        results.push(wr);
+        okResults = results.filter((r) => r.ok);
+        state.diag.fallback = "wttr.in";
+      } catch (we) {
+        state.diag.wttrErr = we && we.message ? we.message : "wttr.in недоступен";
+      }
+    }
+    if (!okResults.length) throw new Error("все источники недоступны");
+    try { processData(loc, best, results, ens); }
+    catch (pe) { state.diag.renderErr = pe && pe.message ? pe.message : String(pe); throw pe; }
     state.loadingNow = false;
-    hideLoading(); renderAll();
+    hideLoading();
+    try { renderAll(); }
+    catch (re) {
+      state.diag.renderErr = re && re.message ? re.message : String(re);
+      showError("Прогноз загрузился, но экран не отрисовался.", diagText());
+      return;
+    }
     writeCache(loc, best || okResults[0].json, results, ens);
     if (opts.announce) toast("Прогноз обновлён");
   } catch (e) {
@@ -1399,7 +1489,12 @@ async function loadLocation(loc, opts) {
       setLoadingUI(false);
       toast("Не удалось обновить — показываю сохранённый прогноз");
     } else {
-      showError("Не получилось связаться с источниками прогноза. Проверь интернет (приложению нужен доступ к сети) и попробуй ещё раз.");
+      state.diag = state.diag || {};
+      if (e && e.message) state.diag.error = e.message;
+      showError(state.diag.renderErr
+        ? "Не удалось обработать данные прогноза."
+        : "Не получилось связаться с источниками прогноза. Проверь интернет (приложению нужен доступ к сети) и попробуй ещё раз.",
+        diagText());
     }
   }
 }

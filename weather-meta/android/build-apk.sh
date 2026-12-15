@@ -48,8 +48,8 @@ echo "==> Собираю базовый APK (aapt2 link)"
     --auto-add-overlay \
     "${WORK}/res.zip" \
     -A "${WORK}/assets" \
-    --version-code 3 \
-    --version-name 1.1.1
+    --version-code 4 \
+    --version-name 1.1.2
 
 echo "==> Компилирую Java-обёртку (javac)"
 mapfile -t SOURCES < <(find "${SCRIPT_DIR}/java" -name '*.java' | sort)

@@ -231,6 +231,7 @@ body.loading #refreshIcon{animation:spin 1s linear infinite}
 .load-dot.fail{opacity:.6;background:rgba(248,113,113,.13);border-color:rgba(248,113,113,.35);text-decoration:line-through}
 .error-card{text-align:center;padding:28px 20px}
 .error-card p{color:var(--muted);line-height:1.5}
+.error-diag{font-size:12px;color:var(--muted2);line-height:1.5;word-break:break-word;margin-top:4px}
 .error-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
 .btn-primary{background:#fff;color:#16233f;font-weight:800;padding:13px 24px;border-radius:999px;transition:transform .3s var(--ease)}
 .btn-ghost{border:1px solid var(--glass-border);background:rgba(255,255,255,.1);font-weight:700;padding:13px 24px;border-radius:999px}
