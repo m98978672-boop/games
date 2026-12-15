@@ -1,0 +1,102 @@
+name: Pocket One APK
+
+# Нативное Android-приложение (Java, без WebView).
+# Сборка идёт на раннере GitHub — здесь есть Android SDK.
+# На тег pocket-one-vX.Y.Z собирается релиз, из которого приложение обновляет себя само.
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'android/**'
+      - '.github/workflows/pocket-one-apk.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Сборка APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Версия из тега
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#pocket-one-v}"
+          else
+            VERSION="0.0.0-${GITHUB_SHA::7}"
+          fi
+          CODE=$(python3 -c "
+v='${VERSION}'.split('-')[0].split('.')
+v=(v+['0','0','0'])[:3]
+try:
+    print(int(v[0])*10000+int(v[1])*100+int(v[2]))
+except ValueError:
+    print(1)
+")
+          echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Проверки проекта (без Android SDK)
+        working-directory: .
+        run: node android/tests/project.mjs
+
+      - name: Сборка release APK
+        run: |
+          gradle :app:assembleRelease --no-daemon \
+            -PpocketVersionName="${{ steps.version.outputs.name }}" \
+            -PpocketVersionCode="${{ steps.version.outputs.code }}"
+
+      - name: Подготовить артефакт
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/pocket-one.apk
+          ls -lh dist/pocket-one.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-one-apk
+          path: android/dist/pocket-one.apk
+          retention-days: 30
+
+  release:
+    name: Релиз для автообновления
+    if: startsWith(github.ref, 'refs/tags/pocket-one-v')
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pocket-one-apk
+          path: dist
+
+      - name: Выложить APK в Release
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "Pocket One ${TAG#pocket-one-v}" \
+              --notes "Нативная сборка: XMB × Xbox Guide, без WebView. Автообновление берёт APK из этого релиза."
+          gh release upload "$TAG" dist/pocket-one.apk --clobber

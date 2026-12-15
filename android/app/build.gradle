@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    def pocketVersionName = project.findProperty('pocketVersionName') ?: '1.0.0'
+    def pocketVersionCode = (project.findProperty('pocketVersionCode') ?: '1') as Integer
+
+    namespace 'com.pocketone.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.pocketone.app'
+        minSdk 24
+        targetSdk 34
+        versionCode pocketVersionCode
+        versionName pocketVersionName
+        resConfigs 'ru', 'en'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            // CI подписывает release debug-ключом, чтобы APK ставился с телефона.
+            // Для публикации замените на свой keystore (см. android/README.md).
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources.excludes += ['META-INF/*.kotlin_module']
+    }
+}
+
+dependencies {
+    // Единственная зависимость: FileProvider для установки скачанного APK.
+    implementation 'androidx.core:core:1.13.1'
+}

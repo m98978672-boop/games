@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// ============================================================
+// Проверки Android-проекта Pocket One без Android SDK.
+// Запуск: node android/tests/project.mjs
+//
+// 1. Все обязательные файлы проекта на месте.
+// 2. Кода с WebView нет вообще (требование владельца: «без веб в приложухе»).
+// 3. Манифест содержит нужные разрешения и FileProvider.
+// 4. Версия и имя пакета согласованы, автообновление смотрит на этот репозиторий.
+// 5. CI собирает APK и выкладывает его в Release (без этого автообновление мертво).
+// ============================================================
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const A = 'android';
+let failed = 0;
+
+function ok(cond, msg) {
+  if (cond) console.log('  ✓ ' + msg);
+  else {
+    console.error('  ✗ ' + msg);
+    failed++;
+  }
+}
+
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+const requires = [
+  'settings.gradle',
+  'build.gradle',
+  'gradle.properties',
+  'app/build.gradle',
+  'app/src/main/AndroidManifest.xml',
+  'app/src/main/java/com/pocketone/app/MainActivity.java',
+  'app/src/main/java/com/pocketone/app/ui/XmbView.java',
+  'app/src/main/java/com/pocketone/app/ui/GuideView.java',
+  'app/src/main/java/com/pocketone/app/ui/BootView.java',
+  'app/src/main/java/com/pocketone/app/data/Catalog.java',
+  'app/src/main/java/com/pocketone/app/data/GameLibrary.java',
+  'app/src/main/java/com/pocketone/app/update/Updater.java',
+  'app/src/main/res/values/styles.xml',
+  'app/src/main/res/xml/file_paths.xml',
+  'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+  'README.md'
+];
+
+console.log('POCKET ONE — проверка Android-проекта');
+
+for (const file of requires) {
+  ok(existsSync(join(ROOT, A, file)), 'есть ' + file);
+}
+
+// --- нет веба -------------------------------------------------
+const javaFiles = [
+  'MainActivity.java',
+  'ui/XmbView.java',
+  'ui/GuideView.java',
+  'ui/BootView.java',
+  'data/Catalog.java',
+  'data/GameLibrary.java',
+  'update/Updater.java'
+].map((p) => `${A}/app/src/main/java/com/pocketone/app/${p}`);
+
+const javaSources = javaFiles.map(read).join('\n');
+const forbidden = [/android\.webkit\.WebView/, /\bloadUrl\s*\(/, /javascript:/i, /<iframe/i];
+for (const pattern of forbidden) {
+  ok(!pattern.test(javaSources), 'нет ' + pattern.source + ' в коде приложения');
+}
+ok(!/WebView/i.test(read(`${A}/app/src/main/AndroidManifest.xml`)), 'манифест не подключает WebView');
+ok(/Canvas/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`)),
+  'меню рисуется на Canvas (родные View)');
+
+// --- манифест -------------------------------------------------
+const manifest = read(`${A}/app/src/main/AndroidManifest.xml`);
+for (const permission of [
+  'android.permission.INTERNET',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
+  'android.permission.READ_EXTERNAL_STORAGE'
+]) {
+  ok(manifest.includes(`android:name="${permission}"`), 'разрешение ' + permission.split('.').pop());
+}
+ok(manifest.includes('androidx.core.content.FileProvider'), 'есть FileProvider для установки APK');
+ok(manifest.includes('<queries>'), 'есть <queries> для поиска эмуляторов на Android 11+');
+ok(manifest.includes('android:screenOrientation="sensorLandscape"'), 'интерфейс рассчитан на ландшафт');
+
+// --- версия и обновления -------------------------------------
+const appGradle = read(`${A}/app/build.gradle`);
+ok(/namespace 'com\.pocketone\.app'/.test(appGradle), 'namespace com.pocketone.app');
+ok(/minSdk 24/.test(appGradle), 'minSdk 24');
+ok(/targetSdk 34/.test(appGradle), 'targetSdk 34');
+ok(/buildConfig true/.test(appGradle), 'BuildConfig включён (нужен для VERSION_CODE)');
+ok(/pocketVersionCode/.test(appGradle), 'версия подставляется из CI');
+
+const updater = read(`${A}/app/src/main/java/com/pocketone/app/update/Updater.java`);
+ok(/OWNER = "m98978672-boop"/.test(updater), 'обновления берутся из этого репозитория');
+ok(/REPO = "games"/.test(updater), 'репозиторий games');
+ok(/TAG_PREFIX = "pocket-one-v"/.test(updater), 'теги релиза pocket-one-v*');
+ok(/api\.github\.com\/repos\//.test(updater), 'используется GitHub Releases API');
+ok(/DownloadManager/.test(updater), 'скачивание через DownloadManager');
+ok(/FileProvider\.getUriForFile/.test(updater), 'установка через FileProvider');
+ok(/MANAGE_UNKNOWN_APP_SOURCES/.test(updater), 'запрос разрешения на установку, без обходов');
+ok(/VERSION_CODE/.test(updater), 'версия сравнивается с BuildConfig.VERSION_CODE');
+
+// --- загрузочная анимация ------------------------------------
+const boot = read(`${A}/app/src/main/java/com/pocketone/app/ui/BootView.java`);
+ok(/drawWaves/.test(boot) && /drawFlare/.test(boot) && /drawMark/.test(boot),
+  'загрузка: волны → вспышка → знак');
+ok(/onTouchEvent/.test(boot), 'анимацию можно пропустить тапом');
+
+// --- гибрид двух стилей --------------------------------------
+const xmb = read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`);
+ok(/drawCategories/.test(xmb) && /drawItems/.test(xmb), 'XMB: столбец категорий + ряд предметов');
+ok(/PS_BLUE|2B7FFF/.test(xmb) && /XB_GREEN|10B981/.test(xmb),
+  'в палитре есть и PlayStation-синий, и Xbox-зелёный');
+const guide = read(`${A}/app/src/main/java/com/pocketone/app/ui/GuideView.java`);
+ok(/GUIDE/.test(guide), 'панель Guide в стиле Xbox');
+ok(/ValueAnimator/.test(guide), 'панель выезжает с анимацией');
+
+// --- CI -------------------------------------------------------
+const workflowPath = '.github/workflows/pocket-one-apk.yml';
+ok(existsSync(join(ROOT, workflowPath)), 'есть workflow сборки APK');
+if (existsSync(join(ROOT, workflowPath))) {
+  const workflow = read(workflowPath);
+  ok(/assembleRelease/.test(workflow), 'CI собирает release APK');
+  ok(/upload-artifact/.test(workflow), 'APK выгружается артефактом');
+  ok(/gh release (create|upload)/.test(workflow), 'CI публикует APK в Release (источник автообновления)');
+  ok(/pocket-one-v/.test(workflow), 'релиз привязан к тегу pocket-one-v*');
+  ok(/node android\/tests\/project\.mjs/.test(workflow), 'CI прогоняет эти проверки');
+}
+
+if (failed) {
+  console.error(`\n✗ Провалено проверок: ${failed}`);
+  process.exit(1);
+}
+console.log('\n✓ Android-проект готов к сборке APK на раннере GitHub.');
