@@ -7,6 +7,7 @@ name: Pocket One APK
 on:
   push:
     branches: [main, 'arena/**']
+    tags: ['pocket-one-v*']
     paths:
       - 'android/**'
       - '.github/workflows/pocket-one-apk.yml'
