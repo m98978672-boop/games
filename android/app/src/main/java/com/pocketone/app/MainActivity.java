@@ -310,7 +310,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 catalogQuery.isEmpty() ? "найдите игру по названию, жанру или режиму"
                         : "запрос: " + catalogQuery, 0, "search", false, Icons.CAT_CATALOG, 1));
         gamesCat.items.add(new XmbView.Item("Игры с GitHub (" + GitHubGames.ALL.size() + ")",
-                "существующие игры с открытым кодом · Скачать APK одним нажатием", green,
+                "существующие игры с открытым кодом · APK одним нажатием · всё для телефона", green,
                 "go:" + SCREEN_ALL, false, Icons.GAME, 1));
         gamesCat.items.add(new XmbView.Item("Каталоги (" + GitHubGames.folders().size() + ")",
                 "папки по режимам и жанрам — внутри лежат игры", blue,
@@ -324,7 +324,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Лобби",
                 "играть с другом по Wi-Fi · пинг и объяснение серверов", 0,
                 "go:" + SCREEN_LOBBY, false, Icons.CAT_LOBBY, 1));
-        gamesCat.summary = "существующие игры, каталоги, эмуляторы, лобби";
+        gamesCat.summary = GitHubGames.ALL.size() + " игр для телефона · каталоги · эмуляторы · лобби";
         categories.add(gamesCat);
 
         XmbView.Category updatesCat = new XmbView.Category("ОБНОВЛЕНИЯ", Icons.CAT_UPDATES);

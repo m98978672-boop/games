@@ -9,9 +9,9 @@ GitHub Releases и загрузочная анимация из двух фаз.
 
 Сборка зелёная, файл лежит в релизе (≈1,44 МБ, ставится на телефон напрямую):
 
-**https://github.com/m98978672-boop/games/releases/download/pocket-one-v1.4.0/pocket-one.apk**
+**https://github.com/m98978672-boop/games/releases/download/pocket-one-v1.5.0/pocket-one.apk**
 
-Страница релиза: **https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.4.0**
+Страница релиза: **https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.5.0**
 
 > **Важно при переходе с 1.0.0/1.1.0:** те сборки подписывались случайным debug-ключом раннера,
 > поэтому Android отвечал «Приложение не установлено, так как оно конфликтует с другим пакетом».
@@ -31,6 +31,21 @@ GitHub Releases и загрузочная анимация из двух фаз.
 
 - **Actions → Pocket One APK → artifact `pocket-one-apk`** — после любого пуша в `android/**`;
 - **Releases** с тегом `pocket-one-v1.1.0` — оттуда приложение обновляет себя само.
+
+## Что нового в 1.5.0
+
+- **Больше игр — 20**, все ставятся одним нажатием прямо в приложении:
+  Shattered Pixel Dungeon, Mindustry, Unciv, Luanti, Cataclysm: DDA, Cataclysm: Bright Nights,
+  Simon Tatham's Puzzles, DevilutionX (Diablo с PS1), OpenBOR, TIC-80, SuperTuxKart, Lichess,
+  Simutrans, RetroWars, ROTA: Bend Gravity, Klooni 1010!, 2048, Судоку, Сапёр, Мемори.
+- **Игры «с плоек» и переделанные с веба** собраны в отдельный каталог «Ретро и консоли»:
+  DevilutionX (PlayStation 1), OpenBOR (аркадные beat'em up), TIC-80 (фэнтези-консоль),
+  RetroWars и ROTA — аркадные, 2048 / Судоку / Сапёр / Мемори / Klooni 1010! — веб-классика,
+  переписанная нативно под тач.
+- **Эмуляторов стало пять:** ARMSX2 (PS2), Vita3K (PS Vita), SkyEmu (GBA/NDS),
+  Flycast (Dreamcast), Azahar (3DS). Каждый — одна кнопка и APK с GitHub.
+- Всё рассчитано на телефон: интерфейс ландшафтный, игры тач-ориентированные,
+  никаких клавиатур и ПК-требований.
 
 ## Что нового в 1.4.0
 

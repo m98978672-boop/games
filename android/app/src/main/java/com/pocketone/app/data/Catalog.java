@@ -27,7 +27,9 @@ public final class Catalog {
     public static final Emulator[] EMULATORS = new Emulator[]{
             new Emulator("ARMSX2", "com.armsx2", "PlayStation 2", "ISO, CHD · APK прямо с GitHub"),
             new Emulator("Vita3K", "org.vita3k.emulator", "PlayStation Vita", "VPK, ZIP · APK с GitHub"),
-            new Emulator("SkyEmu", "org.libsdl.app", "GBA / NDS / 3DS", "GBA, NDS, 3DS · APK с GitHub")
+            new Emulator("SkyEmu", "org.libsdl.app", "GBA / NDS", "GBA, NDS · APK с GitHub"),
+            new Emulator("Flycast", "com.flycast.emulator", "Dreamcast", "GDI, CDI, CHD · APK с GitHub"),
+            new Emulator("Azahar", "org.azahar_emu.azahar", "Nintendo 3DS", "3DS, CCI, CIA · APK с GitHub")
     };
 
     /** расширение образа -> пакет эмулятора */
@@ -41,9 +43,11 @@ public final class Catalog {
         EXT_TO_PKG.put("gbc", "org.libsdl.app");
         EXT_TO_PKG.put("gb", "org.libsdl.app");
         EXT_TO_PKG.put("nds", "org.libsdl.app");
-        EXT_TO_PKG.put("3ds", "org.libsdl.app");
-        EXT_TO_PKG.put("cci", "org.libsdl.app");
-        EXT_TO_PKG.put("cia", "org.libsdl.app");
+        EXT_TO_PKG.put("gdi", "com.flycast.emulator");
+        EXT_TO_PKG.put("cdi", "com.flycast.emulator");
+        EXT_TO_PKG.put("3ds", "org.azahar_emu.azahar");
+        EXT_TO_PKG.put("cci", "org.azahar_emu.azahar");
+        EXT_TO_PKG.put("cia", "org.azahar_emu.azahar");
     }
 
     private Catalog() {

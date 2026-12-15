@@ -25,7 +25,8 @@ import java.util.Map;
  * кладёт его через DownloadManager и сразу предлагает установку.
  *
  * Здесь только проекты, которые реально выкладывают APK в GitHub Releases:
- *   ARMSX2 (PlayStation 2), Vita3K (PS Vita), SkyEmu (GBA / NDS / 3DS)
+ *   ARMSX2 (PlayStation 2), Vita3K (PS Vita), SkyEmu (GBA / NDS / 3DS),
+ *   Flycast (Dreamcast), Azahar (3DS)
  * плюс игры из GitHubGames.
  */
 public final class EmulatorInstaller {
@@ -44,6 +45,8 @@ public final class EmulatorInstaller {
         SOURCES.put("com.armsx2", new String[]{"ARMSX2/ARMSX2", "Android-arm64"});
         SOURCES.put("org.vita3k.emulator", new String[]{"Vita3K/Vita3K", "android-latest"});
         SOURCES.put("org.libsdl.app", new String[]{"skylersaleh/SkyEmu", "Android"});
+        SOURCES.put("com.flycast.emulator", new String[]{"flyinghead/flycast", "flycast-"});
+        SOURCES.put("org.azahar_emu.azahar", new String[]{"azahar-emu/azahar", "vanilla"});
     }
 
     private EmulatorInstaller() {
