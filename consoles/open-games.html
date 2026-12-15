@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d0c">
+<meta name="description" content="Открытые игры по режимам: 1 на 1, 2 на 2, все против всех, компания и одиночные. Только проекты с открытым кодом и свободной лицензией, с весом и путями к исходникам.">
+<title>Открытые игры по режимам — 1 на 1, 2 на 2, все против всех</title>
+<link rel="icon" href="../site/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+.sheet { width: min(1040px, 100% - 24px); margin: 0 auto; padding: 18px 0 56px; }
+.sheet h1 { margin: 4px 0 8px; font-size: clamp(23px, 6vw, 33px); line-height: 1.12; letter-spacing: -0.02em; }
+.sheet h2 { margin: 30px 0 8px; font-size: clamp(17px, 4.4vw, 21px); }
+.sheet p { margin: 8px 0; color: var(--ink-dim); font-size: 14px; }
+.crumb { font-size: 12.5px; color: var(--ink-faint); }
+.crumb a { color: var(--ink-dim); text-decoration: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 4px; }
+.tile { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(16,20,19,.85); }
+.tile b { display: block; font-size: 21px; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.tile span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 600px; }
+th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: #121716; color: var(--accent); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tfoot td { font-weight: 700; background: rgba(232,180,90,.07); border-top: 1px solid var(--line-strong); }
+code { padding: 1px 5px; border-radius: 5px; background: rgba(242,236,223,.07); color: var(--ink); font-size: 12px; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 6px; background: rgba(90,169,230,.14); color: #9fd0f2; font-size: 11px; white-space: nowrap; }
+.tag.ok { background: rgba(111,191,139,.14); color: #a8dcbc; }
+.tag.no { background: rgba(226,96,79,.14); color: #f0a194; }
+.note { padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; background: rgba(232,180,90,.07); color: var(--ink-dim); font-size: 13px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.box { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(16,20,19,.8); }
+.box h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent-2); }
+.box ol, .box ul { margin: 0; padding-left: 18px; color: var(--ink-dim); font-size: 13px; }
+.box li { margin: 4px 0; }
+a { color: var(--accent-2); }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <p class="crumb"><a href="index.html">← Консоли</a> · <a href="phone.html">Сборка на телефон</a> · <a href="../index.html">Каталог Games</a></p>
+
+  <h1>Открытые игры по режимам</h1>
+  <p>«Каталог» здесь = формат боя: <b>1 на 1</b>, <b>2 на 2</b>, <b>все против всех</b>, <b>компания</b>, <b>одиночная</b>. В списке только то, где есть исходники и лицензия, разрешающая смотреть, менять и запускать: 28 браузерных игр из папки <code>collection/</code> (MIT / Apache-2.0) и 12 больших открытых проектов с GitHub. Пиратских образов нет — всё это скачивается с GitHub как обычный код.</p>
+
+  <div class="tiles">
+    <div class="tile"><b>28</b><span>браузерных игр в репозитории</span></div>
+    <div class="tile"><b>12</b><span>открытых PC-проектов</span></div>
+    <div class="tile"><b>2,1 МБ</b><span>вес браузерной сборки</span></div>
+    <div class="tile"><b>7,6 ГБ</b><span>вес PC-набора</span></div>
+    <div class="tile"><b>0 ₽</b><span>все лицензии свободные</span></div>
+  </div>
+
+  <h2>1. 1 на 1 — 10 игр (браузер, код в репозитории)</h2>
+  <p>Хот-сит: два игрока на одном телефоне. Все проверены по коду — вторая сторона реально управляется, а не «против ИИ».</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Игра</th><th>Как играется</th><th>Лицензия</th><th class="num">Вес</th><th>Где код</th></tr></thead>
+      <tbody>
+        <tr><td>Шахматы</td><td>по очереди, полноценные правила</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">60 КБ</td><td><code>collection/chess-game/</code></td></tr>
+        <tr><td>4 в ряд</td><td>1 на 1, поле 7×6</td><td><span class="tag ok">MIT</span></td><td class="num">10 КБ</td><td><code>collection/connect-four-game/</code></td></tr>
+        <tr><td>Теннис</td><td>1 на 1, два счёта, две ракетки</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">10 КБ</td><td><code>collection/tennis/</code></td></tr>
+        <tr><td>Кости</td><td>1 на 1, броски по очереди</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">65 КБ</td><td><code>collection/dice-game/</code></td></tr>
+        <tr><td>Dinoffline</td><td>1 на 1: W/пробел против стрелок</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">65 КБ</td><td><code>collection/dinoffline/</code></td></tr>
+        <tr><td>Hit Your Friend</td><td>1 на 1, стрельба по сопернику</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">14 КБ</td><td><code>collection/hityourfriend/</code></td></tr>
+        <tr><td>Flame Fighter</td><td>1 на 1, файтинг</td><td><span class="tag ok">MIT</span></td><td class="num">9 КБ</td><td><code>collection/flame-fighter/</code></td></tr>
+        <tr><td>Render Riot</td><td>1 на 1 на реакцию</td><td><span class="tag ok">MIT</span></td><td class="num">13 КБ</td><td><code>collection/render-riot/</code></td></tr>
+        <tr><td>Persona Quiz</td><td>1 на 1: угадать ответ другого</td><td><span class="tag ok">MIT</span></td><td class="num">13 КБ</td><td><code>collection/persona-quiz/</code></td></tr>
+        <tr><td>Крестики-нолики</td><td>1 на 1 или против компьютера</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">57 КБ</td><td><code>collection/tic-tac-toe/</code></td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Итого 10 игр</td><td class="num">316 КБ</td><td>весь код — обычный JS</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>2. Все против всех и компания — 6 игр</h2>
+  <p>Здесь «каталог» — это уже не пара, а стол на несколько человек. Все игры из репозитория, лицензии свободные.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Игра</th><th>Игроков</th><th>Лицензия</th><th class="num">Вес</th><th>Где код</th></tr></thead>
+      <tbody>
+        <tr><td>UNO с компьютером</td><td>до 4, каждый сам за себя</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">516 КБ</td><td><code>collection/uno-game-with-computer/</code></td></tr>
+        <tr><td>Thirteen</td><td>4 игрока (вьетнамская карточная)</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">20 КБ</td><td><code>collection/thirteen/</code></td></tr>
+        <tr><td>Pictionary</td><td>2–8, командами</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">8 КБ</td><td><code>collection/pictionary-game/</code></td></tr>
+        <tr><td>Bingo Caller</td><td>ведущий + любое число карточек</td><td><span class="tag ok">MIT</span></td><td class="num">22 КБ</td><td><code>collection/bingo-caller/</code></td></tr>
+        <tr><td>Wheel of Fortune</td><td>компания, по очереди</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">12 КБ</td><td><code>collection/wheel-of-fortune/</code></td></tr>
+        <tr><td>Quizify</td><td>компания, викторина</td><td><span class="tag ok">Apache-2.0</span></td><td class="num">31 КБ</td><td><code>collection/quizify/</code></td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Итого 6 игр</td><td class="num">609 КБ</td><td>хот-сит на одном устройстве</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>3. 2 на 2 и команды — открытые PC-проекты</h2>
+  <div class="note">Честно: в браузерной коллекции <b>нет ни одной игры с настоящим 2 на 2</b> — там всё либо пара, либо вечеринка. Командные режимы есть в больших открытых проектах ниже: код на GitHub, сборки под Windows/Linux/Android, лицензии GPL/zlib.</div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Проект</th><th>Режимы</th><th>До игроков</th><th>Лицензия</th><th class="num">Вес</th><th>Репозиторий</th></tr></thead>
+      <tbody>
+        <tr><td>Teeworlds</td><td>1 на 1, 2 на 2, все против всех, CTF</td><td>16</td><td><span class="tag ok">zlib</span></td><td class="num">20 МБ</td><td><code>teeworlds/teeworlds</code></td></tr>
+        <tr><td>Xonotic</td><td>дуэль, TDM, CTF, deathmatch</td><td>32</td><td><span class="tag ok">GPL-2.0+</span></td><td class="num">1,1 ГБ</td><td><code>xonotic/xonotic</code></td></tr>
+        <tr><td>OpenRA</td><td>RTS, 1 на 1 … 4 на 4</td><td>8</td><td><span class="tag ok">GPL-3.0</span></td><td class="num">0,4 ГБ</td><td><code>OpenRA/OpenRA</code></td></tr>
+        <tr><td>0 A.D.</td><td>RTS, команды до 4 на 4</td><td>8</td><td><span class="tag ok">GPL-2.0+</span></td><td class="num">1,4 ГБ</td><td><code>0ad/0ad</code></td></tr>
+        <tr><td>Beyond All Reason</td><td>RTS, 8 на 8</td><td>16</td><td><span class="tag ok">GPL-2.0</span></td><td class="num">2,0 ГБ</td><td><code>beyond-all-reason/Beyond-All-Reason</code></td></tr>
+        <tr><td>SuperTuxKart</td><td>гонки, команды, арена</td><td>8</td><td><span class="tag ok">GPL-3.0</span></td><td class="num">0,7 ГБ</td><td><code>supertuxkart/stk-code</code></td></tr>
+        <tr><td>Mindustry</td><td>кооп и PvP-волны</td><td>10</td><td><span class="tag ok">GPL-3.0</span></td><td class="num">0,1 ГБ</td><td><code>Anuken/Mindustry</code></td></tr>
+        <tr><td>Luanti (Minetest)</td><td>свой сервер, мини-игры</td><td>10+</td><td><span class="tag ok">LGPL-2.1</span></td><td class="num">0,04 ГБ</td><td><code>luanti-org/luanti</code></td></tr>
+        <tr><td>Unvanquished</td><td>FPS/RTS, TDM, все против всех</td><td>32</td><td><span class="tag ok">GPL-3.0</span></td><td class="num">1,0 ГБ</td><td><code>Unvanquished/Unvanquished</code></td></tr>
+        <tr><td>Veloren</td><td>MMO, отряды</td><td>сервер</td><td><span class="tag ok">GPL-3.0</span></td><td class="num">0,8 ГБ</td><td><code>veloren/veloren</code></td></tr>
+        <tr><td>OpenTTD</td><td>кооп-сеть, до 15 компаний</td><td>15</td><td><span class="tag ok">GPL-2.0</span></td><td class="num">0,05 ГБ</td><td><code>OpenTTD/OpenTTD</code></td></tr>
+        <tr><td>Lichess</td><td>шахматы 1 на 1 онлайн (сервер)</td><td>2</td><td><span class="tag ok">AGPL-3.0</span></td><td class="num">сервер</td><td><code>lichess-org/lila</code></td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="4">Итого PC-набор</td><td class="num">7,6 ГБ</td><td>12 проектов, все с открытым кодом</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>4. Одиночные — 12 игр (браузер, код в репозитории)</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Игра</th><th>Жанр</th><th>Лицензия</th><th class="num">Вес</th><th>Где код</th></tr></thead>
+      <tbody>
+        <tr><td>Snake</td><td>аркада</td><td><span class="tag ok">MIT</span></td><td class="num">8 КБ</td><td><code>collection/snake-clone/</code></td></tr>
+        <tr><td>Tetris</td><td>головоломка</td><td><span class="tag ok">MIT</span></td><td class="num">9 КБ</td><td><code>collection/tetris/</code></td></tr>
+        <tr><td>Minesweeper</td><td>логика</td><td><span class="tag ok">MIT</span></td><td class="num">10 КБ</td><td><code>collection/minesweeper-game/</code></td></tr>
+        <tr><td>Flappy Bird</td><td>аркада</td><td><span class="tag ok">MIT</span></td><td class="num">9 КБ</td><td><code>collection/flappy-bird-game/</code></td></tr>
+        <tr><td>Arkanoid</td><td>аркада</td><td><span class="tag ok">MIT</span></td><td class="num">12 КБ</td><td><code>collection/arkanoid-game/</code></td></tr>
+        <tr><td>Pac-Man</td><td>лабиринт</td><td><span class="tag ok">MIT</span></td><td class="num">44 КБ</td><td><code>collection/pac-man-game/</code></td></tr>
+        <tr><td>Sudoku</td><td>логика</td><td><span class="tag ok">MIT</span></td><td class="num">12 КБ</td><td><code>collection/suduko-clone/</code></td></tr>
+        <tr><td>Frogger</td><td>аркада</td><td><span class="tag ok">MIT</span></td><td class="num">12 КБ</td><td><code>collection/frogger-clone/</code></td></tr>
+        <tr><td>Tower Defence</td><td>стратегия</td><td><span class="tag ok">MIT</span></td><td class="num">294 КБ</td><td><code>collection/tower-defence-game/</code></td></tr>
+        <tr><td>City Builder</td><td>симулятор</td><td><span class="tag ok">MIT</span></td><td class="num">12 КБ</td><td><code>collection/city-builder-game/</code></td></tr>
+        <tr><td>Asteroids 3D</td><td>космос</td><td><span class="tag ok">MIT</span></td><td class="num">715 КБ</td><td><code>collection/asteroids-3d/</code></td></tr>
+        <tr><td>Atari Breakout</td><td>аркада</td><td><span class="tag ok">MIT</span></td><td class="num">12 КБ</td><td><code>collection/atari-breakout/</code></td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Итого 12 игр</td><td class="num">1,15 МБ</td><td>все на чистом JS</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>5. Общий вес</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Набор</th><th>Игр</th><th class="num">Вес</th><th>Комментарий</th></tr></thead>
+      <tbody>
+        <tr><td>Браузерный набор (таблицы 1, 2, 4)</td><td>28</td><td class="num">2,1 МБ</td><td>вся сборка — меньше одного фото</td></tr>
+        <tr><td>Вся коллекция репозитория</td><td>219</td><td class="num">14,4 МБ</td><td>MIT/Apache-2.0, раздаётся через «Торрент»</td></tr>
+        <tr><td>PC-набор (командные и большие)</td><td>12</td><td class="num">7,6 ГБ</td><td>Xonotic, 0 A.D., BAR, Unvanquished и др.</td></tr>
+        <tr><td>Телефонная консоль из <a href="phone.html">phone.html</a></td><td>22</td><td class="num">42,3 ГБ</td><td>эмуляторы + образы со своих дисков</td></tr>
+      </tbody>
+      <tfoot><tr><td>Всё открытое вместе</td><td>40</td><td class="num">≈ 7,6 ГБ</td><td>без пиратских файлов вообще</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>6. Где копаться</h2>
+  <div class="grid2">
+    <div class="box">
+      <h3>Браузерные (в репозитории)</h3>
+      <ol>
+        <li>Папка <code>collection/&lt;id&gt;/</code> — там <code>index.html</code> и JS, без сборки и зависимостей.</li>
+        <li>Запуск локально: <code>python3 -m http.server</code> в корне репозитория, затем открыть <code>/collection/tennis/</code>.</li>
+        <li>Лицензии лежат в <code>collection/licenses/</code>, автор и игра — в <code>collection/manifest.json</code>.</li>
+        <li>Правило: изменённую игру можно публиковать, если сохранить уведомление MIT/Apache-2.0 об авторстве.</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h3>PC-проекты (GitHub)</h3>
+      <ol>
+        <li>Клонируй: <code>git clone https://github.com/&lt;репозиторий&gt;</code>.</li>
+        <li>Сборки для игроков — в разделе Releases; исходники собираются CMake / Meson / cargo / dotnet.</li>
+        <li>Свои карты и правила — самая быстрая точка входа: у Teeworlds, OpenRA, Luanti и Mindustry есть каталоги модов.</li>
+        <li>Хочешь свой режим «1 на 1 … 10 на 10» — начинай с Teeworlds (20 МБ) или Mindustry, а не с 0 A.D.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="note" style="margin-top:14px">
+    Итог: <b>1 на 1 — 10 игр (316 КБ)</b>, <b>все против всех / компания — 6 игр (609 КБ)</b>, <b>одиночные — 12 игр (1,15 МБ)</b>, <b>2 на 2 и до 32 игроков — 12 открытых PC-проектов (7,6 ГБ)</b>. Всё скачивается с GitHub и правится: лицензии MIT, Apache-2.0, GPL, zlib, AGPL — ни одного закрытого файла.
+  </div>
+
+  <p class="crumb" style="margin-top:18px"><a href="index.html">← Эмуляторы и бесплатные игры</a> · <a href="phone.html">Сборка на телефон (42 ГБ)</a></p>
+</div>
+
+<div class="engine-hud-slot" data-engine-badge style="position:fixed;right:10px;bottom:10px;z-index:9"></div>
+<script src="../shared/engine.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>
