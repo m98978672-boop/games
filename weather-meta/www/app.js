@@ -678,9 +678,10 @@ function processData(loc, best, results, ensemble) {
     if (alt) best = alt.json;
     else {
       const metAlt = results.find((r) => r.ok && r.json && r.json._met);
-      if (metAlt) { metAlt.json = normalizeMetJson(metAlt.json, 0); best = metAlt.json; }
+      if (metAlt) { try { metAlt.json = normalizeMetJson(metAlt.json, 0); best = metAlt.json; } catch (e) {} }
     }
   }
+  if (!best || !best.hourly || !best.hourly.time || !best.hourly.time.length) throw new Error("нет пригодных данных прогноза");
   state.loc = loc; state.best = best;
   state.tz = best.timezone || ""; state.utcOffset = best.utc_offset_seconds || 0;
   state.times = best.hourly.time.slice();
@@ -688,7 +689,7 @@ function processData(loc, best, results, ensemble) {
   state.times.forEach((t) => { const d = t.slice(0, 10); if (!state.dates.includes(d)) state.dates.push(d); });
   state.models = results.filter((r) => r.ok && r.json).map((r) => ({
     model: r.model, json: r.json,
-    hMap: new Map((r.json.hourly.time || []).map((t, i) => [t, i])),
+    hMap: new Map(((r.json.hourly && r.json.hourly.time) || []).map((t, i) => [t, i])),
     dMap: r.json.daily ? new Map((r.json.daily.time || []).map((t, i) => [t, i])) : new Map(),
   }));
   // --- предрасчёт для скорости: индексы по датам, кеши, выровненные массивы моделей ---
@@ -702,9 +703,11 @@ function processData(loc, best, results, ensemble) {
   state.models.forEach((md) => {
     md.dayCache = new Map();
     if (md.json && md.json._met) {
-      md.json = normalizeMetJson(md.json, state.utcOffset || 0);
-      md.hMap = new Map((md.json.hourly.time || []).map((t, i) => [t, i]));
-      md.dMap = md.json.daily ? new Map((md.json.daily.time || []).map((t, i) => [t, i])) : new Map();
+      try {
+        md.json = normalizeMetJson(md.json, state.utcOffset || 0);
+        md.hMap = new Map(((md.json.hourly && md.json.hourly.time) || []).map((t, i) => [t, i]));
+        md.dMap = md.json.daily ? new Map((md.json.daily.time || []).map((t, i) => [t, i])) : new Map();
+      } catch (e) { md.hMap = new Map(); md.dMap = new Map(); }
     }
     const A = {};
     Object.keys(FIELD_MAP).forEach((k) => { A[k] = new Array(state.times.length).fill(null); });
