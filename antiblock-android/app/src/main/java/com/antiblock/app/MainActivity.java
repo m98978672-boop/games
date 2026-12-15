@@ -23,6 +23,9 @@ import com.antiblock.app.logic.Catalog;
 import com.antiblock.app.logic.InstanceLogic;
 import com.antiblock.app.logic.OpenLogic;
 import com.antiblock.app.logic.PlayerLogic;
+import com.antiblock.app.logic.SubsLogic;
+import com.antiblock.app.logic.VlessLogic;
+import com.antiblock.app.logic.VpnLogic;
 import com.antiblock.app.model.Service;
 import com.antiblock.app.ui.AboutSection;
 import com.antiblock.app.ui.DiagSection;
@@ -139,14 +142,14 @@ public class MainActivity extends Activity {
         super.onResume();
         updates.onResume();
         refreshStatus();
-        // Если WARP был выключен, его могли только что включить в 1.1.1.1 —
-        // в этом случае кэш не годится, проверяем заново.
-        engine.checkWarp(!"on".equals(engine.warpState()), new Engine.Done<String>() {
+        // VPN могли только что включить или выключить в клиенте — кэш не
+        // годится, проверяем заново.
+        engine.checkVpn(true, new Engine.Done<Engine.VpnState>() {
             @Override
-            public void on(String trace) {
+            public void on(Engine.VpnState state) {
                 Section home = sections.get("vpn");
-                if (home instanceof HomeSection) ((HomeSection) home).showWarp(trace);
-                oneTap.onWarp(trace);
+                if (home instanceof HomeSection) ((HomeSection) home).showVpn(state);
+                oneTap.onVpn(state);
                 refreshStatus();
             }
         });
@@ -384,7 +387,7 @@ public class MainActivity extends Activity {
     public void refreshStatus() {
         if (statusStrip == null) return;
         statusStrip.setText(engine.summary());
-        statusStrip.setTextColor("on".equals(engine.warpState()) ? Ui.OK : Ui.DIM);
+        statusStrip.setTextColor(engine.vpnWorks() ? Ui.OK : Ui.DIM);
         Service fav = engine.service(engine.prefs.fav);
         favButton.setVisibility(fav == null ? View.GONE : View.VISIBLE);
         if (fav != null) favButton.setText("⭐ " + fav.name);
@@ -415,16 +418,96 @@ public class MainActivity extends Activity {
         engine.toast(text);
     }
 
-    /** Кнопка «VPN в один тап»: открыть приложение 1.1.1.1 или его сайт. */
-    public void openWarp() {
-        if (engine.installed(Catalog.WARP_PACKAGE)) {
-            if (engine.launchPackage(Catalog.WARP_PACKAGE)) {
-                Log.i(TAG, "warp: launched app");
-                return;
-            }
+    /** Похоже ли сеть на «белый список»: контрольные адреса не отвечают. */
+    public boolean restricted() {
+        Engine.VpnState vpn = engine.lastVpn();
+        return vpn != null && vpn.controlOk == 0;
+    }
+
+    /**
+     * «VPN в один тап»: открыть установленный клиент, а если подписки в нём
+     * ещё нет — сначала добавить её. Клиента нет — открыть страницу установки.
+     */
+    public void openVpn() {
+        final VpnLogic.Client client = engine.vpnClient();
+        if (client == null) {
+            engine.openWeb(VpnLogic.CLIENTS.get(0).page);
+            Log.i(TAG, "vpn: no client, opened page");
+            return;
         }
-        engine.openWeb(Catalog.WARP_SITE);
-        Log.i(TAG, "warp: opened site");
+        if (engine.subsKnown()) {
+            deliverVpn(client, false);
+            return;
+        }
+        toast("Проверяю, откуда скачать подписку…");
+        engine.checkSubs(new Engine.Done<Engine.SubsState>() {
+            @Override
+            public void on(Engine.SubsState state) {
+                deliverVpn(client, false);
+            }
+        });
+    }
+
+    /** Кнопка конкретного клиента: добавить подписку заново, а если его нет — открыть страницу установки. */
+    public void openVpnClient(String id) {
+        VpnLogic.Client client = VpnLogic.byId(id);
+        if (client == null) return;
+        if (!engine.installed(client)) {
+            engine.openWeb(client.page);
+            Log.i(TAG, "vpn: client " + id + " not installed, opened page");
+            return;
+        }
+        deliverVpn(client, true);
+    }
+
+    private void deliverVpn(VpnLogic.Client client, boolean force) {
+        engine.prefs.vpnClient = client.id;
+        engine.prefs.save(engine.store);
+        Engine.VpnState vpn = engine.lastVpn();
+        String url = engine.vpnSubUrl(restricted(), vpn != null && vpn.relayOk);
+        if (!force && !engine.firstImport(client, url)) {
+            engine.launchClient(client);
+            Log.i(TAG, "vpn: launched " + client.id);
+            return;
+        }
+        if (engine.openUri(VpnLogic.subLink(client, url, SubsLogic.APP_NAME), true)) {
+            Log.i(TAG, "vpn: subscription sent to " + client.id);
+            toast("Открыл " + client.name + " — подтверди добавление подписки и включи VPN");
+        } else {
+            // Клиент не откликнулся на ссылку — в следующий раз попробуем снова.
+            engine.forgetImport();
+            copy("Подписка VPN", url);
+            toast("Клиент не открылся — ссылка скопирована, добавь её в " + client.name + " вручную");
+        }
+    }
+
+    /** Добавить один узел в установленный клиент (или скопировать, если клиент так не умеет). */
+    public void openNode(VlessLogic.Node node) {
+        if (node == null) return;
+        VpnLogic.Client client = engine.vpnClient();
+        String link = VpnLogic.nodeLink(client, node.raw, node.name);
+        if (!link.isEmpty() && engine.openUri(link, true)) {
+            Log.i(TAG, "vpn: node sent to " + client.id);
+            toast("Открыл " + client.name + " — подтверди добавление узла");
+            return;
+        }
+        copy("Узел VPN", node.raw);
+        toast(client == null ? "VPN-клиент не установлен — узел скопирован"
+                : "Узел скопирован — добавь его в " + client.name + " из буфера обмена");
+    }
+
+    /** Текст из буфера обмена; пустая строка — там ничего нет. */
+    public String clipboardText() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) return "";
+            ClipData clip = cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return "";
+            CharSequence text = clip.getItemAt(0).coerceToText(this);
+            return text == null ? "" : text.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     public void openPlayer(String videoId) {

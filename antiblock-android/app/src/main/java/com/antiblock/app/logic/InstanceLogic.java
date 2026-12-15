@@ -204,16 +204,4 @@ public final class InstanceLogic {
         }
         return list;
     }
-
-    /** Поле ответа https://1.1.1.1/cdn-cgi/trace (строки «ключ=значение»). */
-    public static String traceField(String trace, String name) {
-        if (trace == null) return "";
-        String value = "";
-        for (String line : trace.split("\n")) {
-            int i = line.indexOf('=');
-            if (i <= 0) continue;
-            if (line.substring(0, i).trim().equals(name)) value = line.substring(i + 1).trim();
-        }
-        return value;
-    }
 }

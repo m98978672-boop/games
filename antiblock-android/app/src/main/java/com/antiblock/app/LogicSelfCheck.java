@@ -13,6 +13,7 @@ import com.antiblock.app.logic.SubsLogic;
 import com.antiblock.app.logic.Tasks;
 import com.antiblock.app.logic.Texts;
 import com.antiblock.app.logic.VlessLogic;
+import com.antiblock.app.logic.VpnLogic;
 import com.antiblock.app.logic.WhiteListLogic;
 import com.antiblock.app.model.LinkTarget;
 import com.antiblock.app.model.Method;
@@ -75,6 +76,7 @@ public final class LogicSelfCheck {
         instanceLogic();
         diagLogic();
         subsLogic();
+        vpnLogic();
         texts();
         catalog();
         qr();
@@ -704,10 +706,6 @@ public final class LogicSelfCheck {
         eq("instances: прошлый источник первым", "https://a3", ranked.get(0).base);
         ranked = InstanceLogic.rankCandidates(inv, apis, c, false, PlayerLogic.KIND_PIPED, "", 0L, 1000L);
         ok("instances: без прошлого источника", !"https://a3".equals(ranked.get(0).base));
-
-        eq("instances: поле trace", "on", InstanceLogic.traceField("ip=1.2.3.4\nwarp=on\nloc=NL\n", "warp"));
-        eq("instances: поле trace — страна", "NL", InstanceLogic.traceField("ip=1.2.3.4\nwarp=on\nloc=NL\n", "loc"));
-        eq("instances: поля нет", "", InstanceLogic.traceField("ip=1.2.3.4\n", "warp"));
     }
 
     // ─── Диагностика ───────────────────────────────────────────────────────
@@ -733,6 +731,8 @@ public final class LogicSelfCheck {
                 "{\"Answer\":[{\"type\":5,\"data\":\"cname\"},{\"type\":1,\"data\":\"1.2.3.4\"}]}")));
         eq("diag: ответ DoH — нет A-записи", null, DiagLogic.dohAnswer(Json.parseOrNull("{\"Answer\":[{\"type\":5,\"data\":\"c\"}]}")));
         eq("diag: ответ DoH — пусто", null, DiagLogic.dohAnswer(Json.parseOrNull("{}")));
+        eq("diag: VPN включён", DiagLogic.OK, Integer.valueOf(DiagLogic.vpn(true).level));
+        eq("diag: VPN выключен", DiagLogic.NEUTRAL, Integer.valueOf(DiagLogic.vpn(false).level));
     }
 
     // ─── Подписки ──────────────────────────────────────────────────────────
@@ -744,13 +744,78 @@ public final class LogicSelfCheck {
         eq("subs: оба мертвы", null, SubsLogic.pick(Arrays.asList(SubsLogic.JSDELIVR, SubsLogic.MIRROR), Arrays.asList(0, 0)));
         eq("subs: адрес", "https://cdn.jsdelivr.net/gh/indelingDanil/MyAppVPN-subs@output/vless.txt",
                 SubsLogic.subUrl(SubsLogic.JSDELIVR, "vless.txt"));
-        eq("subs: v2rayNG", "v2rayng://install-sub?url=https%3A%2F%2Fx#%D0%90%D0%BD%D1%82%D0%B8%D0%B1%D0%BB%D0%BE%D0%BA",
-                SubsLogic.appLink("v2rayng", "https://x"));
-        eq("subs: Hiddify", "hiddify://import/https://x#%D0%90%D0%BD%D1%82%D0%B8%D0%B1%D0%BB%D0%BE%D0%BA",
-                SubsLogic.appLink("hiddify", "https://x"));
+        ok("subs: независимый список", SubsLogic.IGARECK_RAW.endsWith("/") && SubsLogic.IGARECK_CHECKED.endsWith(".txt"));
+        ok("subs: зеркало для белых списков", SubsLogic.IGARECK_MIRROR.contains(SubsLogic.IGARECK_CHECKED));
+        ok("subs: статус без WARP", !SubsLogic.status(null, 0).contains("WARP"));
         eq("subs: все адреса", 4, Integer.valueOf(SubsLogic.urls(SubsLogic.MIRROR).size()));
         ok("subs: статус жив", SubsLogic.status(SubsLogic.JSDELIVR, 500).contains("500"));
         ok("subs: статус мёртв", SubsLogic.status(null, 0).contains("недоступны"));
+    }
+
+    // ─── VPN-клиенты ───────────────────────────────────────────────────────
+
+    static void vpnLogic() {
+        eq("vpn: клиент по id", VpnLogic.HIDDIFY, VpnLogic.byId("hiddify"));
+        eq("vpn: чужой id", null, VpnLogic.byId("wireguard"));
+        eq("vpn: клиентов", 4, Integer.valueOf(VpnLogic.CLIENTS.size()));
+
+        eq("vpn: установлен один", VpnLogic.V2RAYNG, VpnLogic.pick("", Arrays.asList("com.v2ray.ang")));
+        eq("vpn: сборка F-Droid", VpnLogic.V2RAYNG, VpnLogic.pick("", Arrays.asList("com.v2ray.ang.fdroid")));
+        eq("vpn: ничего не установлено", null, VpnLogic.pick("", new ArrayList<String>()));
+        eq("vpn: помним прошлый клиент", VpnLogic.KARING,
+                VpnLogic.pick("karing", Arrays.asList("app.hiddify.com", "com.nebula.karing")));
+        eq("vpn: прошлый клиент не установлен", VpnLogic.HIDDIFY,
+                VpnLogic.pick("karing", Arrays.asList("app.hiddify.com")));
+        eq("vpn: чужой пакет", null, VpnLogic.pick("", Arrays.asList("com.example.app")));
+        eq("vpn: null вместо списка", null, VpnLogic.pick("", null));
+        ok("vpn: пакет клиента", VpnLogic.NEKOBOX.has("moe.nb4a"));
+        ok("vpn: чужой пакет клиенту", !VpnLogic.NEKOBOX.has("moe.matsuri.lite"));
+        ok("vpn: страница установки", VpnLogic.HIDDIFY.page.startsWith("https://github.com/"));
+
+        String name = "%D0%90%D0%BD%D1%82%D0%B8%D0%B1%D0%BB%D0%BE%D0%BA";
+        eq("vpn: ссылка Hiddify", "hiddify://install-config?url=https%3A%2F%2Fx#" + name,
+                VpnLogic.subLink(VpnLogic.HIDDIFY, "https://x", "Антиблок"));
+        eq("vpn: ссылка v2rayNG", "v2rayng://install-sub?url=https%253A%252F%252Fx#" + name,
+                VpnLogic.subLink(VpnLogic.V2RAYNG, "https://x", "Антиблок"));
+        eq("vpn: ссылка NekoBox", "sn://subscription?url=https%3A%2F%2Fx&name=" + name,
+                VpnLogic.subLink(VpnLogic.NEKOBOX, "https://x", "Антиблок"));
+        eq("vpn: ссылка Karing", "karing://install-config?url=https%3A%2F%2Fx&name=" + name,
+                VpnLogic.subLink(VpnLogic.KARING, "https://x", "Антиблок"));
+        eq("vpn: без имени", "hiddify://install-config?url=https%3A%2F%2Fx", VpnLogic.subLink(VpnLogic.HIDDIFY, "https://x", ""));
+        eq("vpn: пустой адрес", "", VpnLogic.subLink(VpnLogic.HIDDIFY, "", "x"));
+        eq("vpn: нет клиента", "", VpnLogic.subLink(null, "https://x", "x"));
+
+        // v2rayNG декодирует параметр дважды: как часть адреса, затем как форму.
+        String tricky = "https://x/a?b=1&c=%20+d#e";
+        String link = VpnLogic.subLink(VpnLogic.V2RAYNG, tricky, "имя");
+        String param = link.substring(link.indexOf("?url=") + 5, link.indexOf('#'));
+        eq("vpn: v2rayNG после двух декодирований", tricky, Urls.decodeQuery(Urls.decodeComponent(param)));
+        // Остальные клиенты декодируют один раз.
+        String once = VpnLogic.subLink(VpnLogic.HIDDIFY, tricky, "имя");
+        String onceParam = once.substring(once.indexOf("?url=") + 5, once.indexOf('#'));
+        eq("vpn: Hiddify после одного декодирования", tricky, Urls.decodeComponent(onceParam));
+
+        String node = "vless://u@203.0.113.7:443?security=reality&sni=ya.ru&path=%2F#Узел";
+        eq("vpn: узел в Hiddify", "hiddify://install-config?url=" + Urls.encodeComponent(node) + "#" + name,
+                VpnLogic.nodeLink(VpnLogic.HIDDIFY, node, "Антиблок"));
+        eq("vpn: узел в Karing", "karing://install-config?url=" + Urls.encodeComponent(node) + "&name=" + name,
+                VpnLogic.nodeLink(VpnLogic.KARING, node, "Антиблок"));
+        String nodeLink = VpnLogic.nodeLink(VpnLogic.V2RAYNG, node, "Антиблок");
+        ok("vpn: узел в v2rayNG", nodeLink.startsWith("v2rayng://install-config?url="));
+        String nodeParam = nodeLink.substring(nodeLink.indexOf("?url=") + 5, nodeLink.indexOf('#'));
+        eq("vpn: узел в v2rayNG после двух декодирований", node, Urls.decodeQuery(Urls.decodeComponent(nodeParam)));
+        eq("vpn: NekoBox узел не умеет", "", VpnLogic.nodeLink(VpnLogic.NEKOBOX, node, "Антиблок"));
+        ok("vpn: NekoBox не принимает узел", !VpnLogic.NEKOBOX.acceptsNode());
+        ok("vpn: Hiddify принимает узел", VpnLogic.HIDDIFY.acceptsNode());
+
+        eq("vpn: работает", VpnLogic.VPN_WORKS, Integer.valueOf(VpnLogic.decide(true, 3, true)));
+        eq("vpn: туннель без интернета", VpnLogic.VPN_NO_INTERNET, Integer.valueOf(VpnLogic.decide(true, 0, true)));
+        eq("vpn: клиент есть, выключен", VpnLogic.VPN_TURN_ON, Integer.valueOf(VpnLogic.decide(false, 0, true)));
+        eq("vpn: клиента нет", VpnLogic.VPN_NO_CLIENT, Integer.valueOf(VpnLogic.decide(false, 0, false)));
+        ok("vpn: строка состояния", VpnLogic.status(VpnLogic.VPN_WORKS, VpnLogic.HIDDIFY, 3, 4).contains("Hiddify"));
+        ok("vpn: строка без клиента", VpnLogic.status(VpnLogic.VPN_NO_CLIENT, null, 0, 4).contains("Hiddify"));
+        ok("vpn: короткая строка", VpnLogic.brief(VpnLogic.VPN_TURN_ON, VpnLogic.KARING).contains("Karing"));
+        ok("vpn: строка состояния без действий", !VpnLogic.state(VpnLogic.VPN_TURN_ON, VpnLogic.KARING).contains("открыл"));
     }
 
     // ─── Тексты и каталог ──────────────────────────────────────────────────
@@ -905,8 +970,10 @@ public final class LogicSelfCheck {
                 Integer.valueOf(WhiteListLogic.classify(list)));
         eq("белый список: офлайн", WhiteListLogic.KIND_OFFLINE, Integer.valueOf(WhiteListLogic.classify(none)));
         eq("белый список: частично", WhiteListLogic.KIND_PARTIAL, Integer.valueOf(WhiteListLogic.classify(part)));
-        ok("белый список: warp отвечает", WhiteListLogic.isUp(all, WhiteListLogic.WARP_ID));
-        ok("белый список: warp молчит", !WhiteListLogic.isUp(none, WhiteListLogic.WARP_ID));
+        ok("белый список: фронт отвечает", WhiteListLogic.isUp(all, "jsdelivr"));
+        ok("белый список: фронт молчит", !WhiteListLogic.isUp(none, "jsdelivr"));
+        ok("белый список: без WARP", hostIndex("warp") < 0 && hostIndex("trace") < 0);
+        ok("белый список: зеркало списков", hostIndex("githubraw") >= 0 && hostIndex("yandextr") >= 0);
         ok("белый список: заголовок", WhiteListLogic.title(WhiteListLogic.KIND_WHITELIST, list).contains("белый"));
 
         ok("белый список: sni vk", WhiteListLogic.allowedSni("www.vk.com"));
@@ -969,16 +1036,20 @@ public final class LogicSelfCheck {
         eq("белый список: счёт", 1, Integer.valueOf(WhiteListLogic.count(verdicts, WhiteListLogic.GOOD)));
 
         ok("белый список: совет открыт",
-                WhiteListLogic.advice(WhiteListLogic.KIND_OPEN, false, false, 0, 0, "", false).get(0)
+                WhiteListLogic.advice(WhiteListLogic.KIND_OPEN, false, 0, 0, "", false, "").get(0)
                         .contains("ограничений нет"));
-        List<String> adv = WhiteListLogic.advice(WhiteListLogic.KIND_WHITELIST, true, false, 1, 10, "Лучший", false);
+        List<String> adv = WhiteListLogic.advice(WhiteListLogic.KIND_WHITELIST, true, 1, 10, "Лучший", false, "Hiddify");
         ok("белый список: совет узел", adv.get(0).contains("Лучший"));
+        ok("белый список: совет клиент", adv.get(0).contains("Hiddify"));
         ok("белый список: совет ретранслятор", adv.get(1).contains("Ретранслятор"));
+        ok("белый список: совет без WARP", !adv.toString().contains("WARP"));
         ok("белый список: совет отобранный список",
-                WhiteListLogic.advice(WhiteListLogic.KIND_WHITELIST, false, false, 0, 10, "", true).get(0)
+                WhiteListLogic.advice(WhiteListLogic.KIND_WHITELIST, false, 0, 10, "", true, "").get(0)
                         .contains("списка для белых списков"));
+        ok("белый список: совет без списков",
+                WhiteListLogic.advice(-1, false, 0, 0, "", false, "").get(0).contains("не скачался"));
         eq("белый список: совет офлайн", 1,
-                Integer.valueOf(WhiteListLogic.advice(WhiteListLogic.KIND_OFFLINE, false, false, 0, 0, "", false).size()));
+                Integer.valueOf(WhiteListLogic.advice(WhiteListLogic.KIND_OFFLINE, false, 0, 0, "", false, "").size()));
     }
 
     public static void main(String[] args) {

@@ -10,6 +10,7 @@ import com.antiblock.app.Engine;
 import com.antiblock.app.Guides;
 import com.antiblock.app.MainActivity;
 import com.antiblock.app.logic.SubsLogic;
+import com.antiblock.app.logic.VpnLogic;
 
 import java.util.List;
 
@@ -101,20 +102,17 @@ public final class SubsSection implements Section {
         Context c = host;
         rows.removeAllViews();
         final String main = SubsLogic.subUrl(channel, SubsLogic.DEFAULT_PATH);
-        LinearLayout add = Ui.row(c);
-        Button hiddify = Ui.button(c, "➕ В Hiddify", true, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                host.engine().openUri(SubsLogic.appLink("hiddify", main), false);
-            }
-        });
-        add.addView(hiddify, Ui.grow());
-        add.addView(Ui.button(c, "➕ В v2rayNG", false, new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                host.engine().openUri(SubsLogic.appLink("v2rayng", main), false);
-            }
-        }));
+        // Кнопки на каждый клиент: подписка добавляется в тот, который нажали.
+        Ui.Flow add = Ui.flow(c);
+        for (int i = 0; i < VpnLogic.CLIENTS.size(); i++) {
+            final VpnLogic.Client client = VpnLogic.CLIENTS.get(i);
+            add.addView(Ui.button(c, "➕ В " + client.name, i == 0, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    host.engine().openUri(VpnLogic.subLink(client, main, SubsLogic.APP_NAME), false);
+                }
+            }));
+        }
         Ui.add(rows, add, 4);
 
         List<String> urls = Engine.subUrls(channel);

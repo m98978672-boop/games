@@ -9,9 +9,8 @@ import android.widget.TextView;
 import com.antiblock.app.Engine;
 import com.antiblock.app.Guides;
 import com.antiblock.app.MainActivity;
-import com.antiblock.app.logic.InstanceLogic;
 import com.antiblock.app.logic.OpenLogic;
-import com.antiblock.app.logic.SubsLogic;
+import com.antiblock.app.logic.VpnLogic;
 import com.antiblock.app.model.Method;
 import com.antiblock.app.model.Service;
 
@@ -33,6 +32,7 @@ public final class HomeSection implements Section {
     private final Map<String, Button> byUrl = new LinkedHashMap<String, Button>();
 
     private TextView vpnStatus;
+    private LinearLayout clientsBox;
     private LinearLayout alertBox;
     private Ui.Flow nextTabs;
     private LinearLayout nextSteps;
@@ -70,6 +70,7 @@ public final class HomeSection implements Section {
     @Override
     public void onShow() {
         rebuildCards();
+        if (clientsBox.getChildCount() == 0) renderClients();
         if (!subsChecked) {
             subsChecked = true;
             host.engine().checkSubs(null);
@@ -80,32 +81,34 @@ public final class HomeSection implements Section {
 
     private View buildVpn() {
         Context c = host;
-        LinearLayout panel = Ui.panel(c, "🚀 VPN в один тап — Cloudflare 1.1.1.1 (WARP)");
+        LinearLayout panel = Ui.panel(c, "🛡 VPN в один тап");
         Ui.add(panel, Ui.hint(c, Guides.VPN_HINT), 8);
         Ui.add(panel, Ui.hint(c, Guides.VPN_HINT_2));
         Ui.add(panel, Ui.hint(c, Guides.VPN_HINT_3));
-        Ui.add(panel, Ui.button(c, "🚀 Включить в один тап", true, new View.OnClickListener() {
+        Ui.add(panel, Ui.button(c, "🚀 Включить VPN", true, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                host.openWarp();
+                host.openVpn();
             }
         }), 12);
-        vpnStatus = Ui.status(c, "WARP: проверяю…");
+        vpnStatus = Ui.status(c, "VPN: проверяю…");
         Ui.add(panel, vpnStatus);
-        Ui.add(panel, Ui.button(c, "🔍 Проверить, что всё работает", false, new View.OnClickListener() {
+        Ui.add(panel, Ui.button(c, "🔍 Проверить", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                vpnStatus.setText("WARP: проверяю…");
+                vpnStatus.setText("VPN: проверяю…");
                 vpnStatus.setTextColor(Ui.DIM);
-                host.engine().checkWarp(true, new Engine.Done<String>() {
+                host.engine().checkVpn(true, new Engine.Done<Engine.VpnState>() {
                     @Override
-                    public void on(String trace) {
-                        showWarp(trace);
+                    public void on(Engine.VpnState state) {
+                        showVpn(state);
                     }
                 });
             }
         }));
-        Ui.add(panel, Ui.button(c, "❗ Пишет «Устройство не прошло проверку»?", false, new View.OnClickListener() {
+        clientsBox = Ui.column(c);
+        Ui.add(panel, clientsBox, 6);
+        Ui.add(panel, Ui.button(c, "❗ Не подключается?", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 alertBox.setVisibility(alertBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
@@ -113,32 +116,49 @@ public final class HomeSection implements Section {
         }));
         alertBox = Ui.column(c);
         alertBox.setVisibility(View.GONE);
-        Ui.add(alertBox, Ui.text(c, Guides.WARP_ALERT, Ui.WARN, 14), 10);
-        for (String step : Guides.WARP_ALERT_STEPS) {
+        Ui.add(alertBox, Ui.text(c, Guides.VPN_TROUBLE, Ui.WARN, 14), 10);
+        for (String step : Guides.VPN_TROUBLE_STEPS) {
             Ui.add(alertBox, Ui.hint(c, "• " + step), 6);
         }
         Ui.add(panel, alertBox);
         return panel;
     }
 
-    /** Показать состояние WARP по ответу trace (null — не ответил). */
-    public void showWarp(String trace) {
+    /** Показать состояние VPN и кнопки клиентов. */
+    public void showVpn(Engine.VpnState state) {
         if (vpnStatus == null) return;
-        if (trace == null) {
-            vpnStatus.setText("WARP: не удалось проверить (1.1.1.1 не отвечает)");
+        if (state == null) {
+            vpnStatus.setText("VPN: не удалось проверить");
             vpnStatus.setTextColor(Ui.DIM);
+            renderClients();
             return;
         }
-        String warp = InstanceLogic.traceField(trace, "warp");
-        String loc = InstanceLogic.traceField(trace, "loc");
-        String ip = InstanceLogic.traceField(trace, "ip");
-        String tail = (loc.isEmpty() ? "" : " · страна: " + loc) + (ip.isEmpty() ? "" : " · IP: " + ip);
-        if ("on".equals(warp)) {
-            vpnStatus.setText("✅ WARP включён — трафик идёт через Cloudflare" + tail);
-            vpnStatus.setTextColor(Ui.OK);
-        } else {
-            vpnStatus.setText("WARP выключен. Нажми кнопку выше и включи его в приложении." + tail);
-            vpnStatus.setTextColor(Ui.DIM);
+        int decision = state.decision();
+        vpnStatus.setText(VpnLogic.status(decision, state.client, state.controlOk, state.controlTotal));
+        vpnStatus.setTextColor(decision == VpnLogic.VPN_WORKS ? Ui.OK
+                : decision == VpnLogic.VPN_NO_CLIENT ? Ui.DIM : Ui.WARN);
+        renderClients();
+    }
+
+    /** Кнопки клиентов: установлен — открыть, не установлен — страница установки. */
+    private void renderClients() {
+        Context c = host;
+        clientsBox.removeAllViews();
+        boolean any = false;
+        for (final VpnLogic.Client client : VpnLogic.CLIENTS) {
+            final boolean has = host.engine().installed(client);
+            any = any || has;
+            Ui.add(clientsBox, Ui.button(c, has ? "✅ " + client.name + " — открыть" : "⬇ " + client.name + " — скачать",
+                    false, new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (has) host.engine().launchClient(client);
+                            else host.engine().openWeb(client.page);
+                        }
+                    }), 6);
+        }
+        if (!any) {
+            Ui.add(clientsBox, Ui.hint(c, "Ни один VPN-клиент не установлен — выбери, что скачать:"), 6);
         }
     }
 
@@ -193,13 +213,8 @@ public final class HomeSection implements Section {
 
     private void nextAction(String action) {
         if (action == null || action.isEmpty()) return;
-        if ("warp".equals(action)) {
-            host.openWarp();
-            return;
-        }
-        if ("hiddify".equals(action) || "v2rayng".equals(action)) {
-            String url = SubsLogic.subUrl(host.engine().subChannel(), SubsLogic.DEFAULT_PATH);
-            host.engine().openUri(SubsLogic.appLink(action, url), false);
+        if (action.startsWith("vpn:")) {
+            host.openVpnClient(action.substring(4));
             return;
         }
         host.engine().openUri(action, false);
@@ -266,7 +281,7 @@ public final class HomeSection implements Section {
                             + (outcome.win.ms > 0 ? " · " + outcome.win.ms + " мс" : ""));
                     card.status.setTextColor(Ui.OK);
                 } else {
-                    card.status.setText("❌ Ни один способ не ответил. Попробуй VPN (1.1.1.1) или диагностику.");
+                    card.status.setText("❌ Ни один способ не ответил. Попробуй VPN (панель выше) или диагностику.");
                     card.status.setTextColor(Ui.BAD);
                 }
             }

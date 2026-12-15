@@ -14,14 +14,16 @@ import com.antiblock.app.Engine;
 import com.antiblock.app.EventLog;
 import com.antiblock.app.MainActivity;
 import com.antiblock.app.logic.InstanceLogic;
+import com.antiblock.app.logic.VpnLogic;
 
 /**
  * Первая вкладка приложения: одна кнопка «Включить всё».
  *
  * Нажал — и приложение само проходит по шагам: списки → способы → подписки →
- * зеркала → VPN (1.1.1.1). У каждого шага своя строка: что делается и что
- * получилось. Если VPN выключен, открывается приложение 1.1.1.1 (или его
- * сайт) — включить тумблер в нём может только человек.
+ * зеркала → VPN. У каждого шага своя строка: что делается и что получилось.
+ * На последнем шаге приложение проверяет, включён ли VPN-туннель. Если нет —
+ * открывает VPN-клиент (Hiddify, v2rayNG, NekoBox, Karing) и добавляет в него
+ * подписку: включить подключение в клиенте может только человек.
  *
  * Всё остальное живёт на вкладке «Разделы».
  */
@@ -35,7 +37,7 @@ public final class OneTapSection implements Section {
             "проверяю, какие отвечают…",
             "ищу живой канал…",
             "проверяю…",
-            "проверяю 1.1.1.1…",
+            "проверяю VPN…",
     };
     private static final int LAST = NAMES.length - 1;
     private static final String BUTTON_LABEL = "🚀 Включить всё";
@@ -81,7 +83,8 @@ public final class OneTapSection implements Section {
 
         LinearLayout panel = Ui.panel(c, "⚡ Всё — одной кнопкой");
         Ui.add(panel, Ui.hint(c, "Одна кнопка: приложение само загрузит списки, проверит способы, подписки и зеркала, "
-                + "а если VPN (1.1.1.1) выключен — откроет его. Всё остальное — на вкладке «Разделы»."), 8);
+                + "а если VPN выключен — откроет VPN-клиент и добавит в него подписку. "
+                + "Всё остальное — на вкладке «Разделы»."), 8);
 
         power = Ui.button(c, BUTTON_LABEL, true, new View.OnClickListener() {
             @Override
@@ -153,14 +156,21 @@ public final class OneTapSection implements Section {
         run(0);
     }
 
-    /** Приложение вернулось на экран: WARP могли включить в 1.1.1.1. */
-    public void onWarp(String trace) {
-        if (running || trace == null) return;
-        if ("on".equals(InstanceLogic.traceField(trace, "warp"))) {
-            set(LAST, OK, "VPN: WARP включён");
-            if (finished) updateSummary();
-        } else if (finished && states[LAST] == OK) {
-            set(LAST, WARN, "VPN: WARP выключен");
+    /** Приложение вернулось на экран: VPN могли включить в клиенте. */
+    public void onVpn(Engine.VpnState state) {
+        if (running || state == null) return;
+        int decision = state.decision();
+        if (!finished) {
+            // До первого нажатия показываем то, что уже известно.
+            set(LAST, decision == VpnLogic.VPN_WORKS ? OK : decision == VpnLogic.VPN_NO_CLIENT ? PENDING : WARN,
+                    VpnLogic.state(decision, state.client));
+            return;
+        }
+        if (decision == VpnLogic.VPN_WORKS) {
+            set(LAST, OK, VpnLogic.state(decision, state.client));
+            updateSummary();
+        } else if (states[LAST] == OK) {
+            set(LAST, WARN, VpnLogic.state(decision, state.client));
             updateSummary();
         }
     }
@@ -205,10 +215,10 @@ public final class OneTapSection implements Section {
                 });
                 break;
             default:
-                host.engine().checkWarp(true, new Engine.Done<String>() {
+                host.engine().checkVpn(true, new Engine.Done<Engine.VpnState>() {
                     @Override
-                    public void on(String trace) {
-                        onStep(gen, LAST, trace);
+                    public void on(Engine.VpnState state) {
+                        onStep(gen, LAST, state);
                     }
                 });
                 break;
@@ -277,15 +287,14 @@ public final class OneTapSection implements Section {
                 return;
             }
             default: {
-                String trace = (String) value;
-                if (trace != null && "on".equals(InstanceLogic.traceField(trace, "warp"))) {
-                    set(LAST, OK, "VPN: WARP включён");
+                Engine.VpnState state = (Engine.VpnState) value;
+                if (state == null) {
+                    set(LAST, FAIL, "VPN: не удалось проверить");
                     return;
                 }
-                host.openWarp();
-                set(LAST, WARN, trace == null
-                        ? "VPN: не удалось проверить — открыл 1.1.1.1, включи его там"
-                        : "VPN: открыл 1.1.1.1 — включи переключатель в нём");
+                int decision = state.decision();
+                if (decision != VpnLogic.VPN_WORKS) host.openVpn();
+                set(LAST, decision == VpnLogic.VPN_WORKS ? OK : WARN, VpnLogic.brief(decision, state.client));
             }
         }
     }
@@ -324,9 +333,7 @@ public final class OneTapSection implements Section {
     /** До первого нажатия: что известно уже сейчас. */
     private void showIdle() {
         for (int i = 0; i < rows.length; i++) set(i, PENDING, LABELS[i]);
-        String warp = host.engine().warpState();
-        if ("on".equals(warp)) set(LAST, OK, "VPN: WARP включён");
-        else if ("off".equals(warp)) set(LAST, WARN, "VPN: WARP выключен");
+        onVpn(host.engine().lastVpn());
     }
 
     private void updateSummary() {

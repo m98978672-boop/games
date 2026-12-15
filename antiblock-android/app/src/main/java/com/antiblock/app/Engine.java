@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Handler;
@@ -25,12 +27,14 @@ import com.antiblock.app.logic.ProbeCache;
 import com.antiblock.app.logic.SubsLogic;
 import com.antiblock.app.logic.Tasks;
 import com.antiblock.app.logic.VlessLogic;
+import com.antiblock.app.logic.VpnLogic;
 import com.antiblock.app.logic.WhiteListLogic;
 import com.antiblock.app.model.LinkTarget;
 import com.antiblock.app.model.Method;
 import com.antiblock.app.model.Service;
 import com.antiblock.app.net.Http;
 import com.antiblock.app.util.Json;
+import com.antiblock.app.util.Urls;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -93,11 +97,12 @@ public final class Engine {
     private static final String K_PROXIES = "proxies";
     private static final String K_FASTEST = "fastest";
     private static final String K_CUSTOM = "custom";
-    private static final String K_WARP = "warp";
+    private static final String K_VPN = "vpn_import";
     private static final String K_PLAYER = "player_src";
     private static final long INSTANCES_TTL_MS = 12L * 3600L * 1000L;
     private static final long PROXIES_TTL_MS = 6L * 3600L * 1000L;
-    private static final long WARP_TTL_MS = 30L * 60L * 1000L;
+    /** Сколько миллисекунд ответ проверки VPN считается свежим. */
+    private static final long VPN_TTL_MS = 15_000L;
 
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -125,8 +130,9 @@ public final class Engine {
     private volatile List<MethodLogic.Proxy> autoProxies;
     private volatile SubsLogic.Channel bestChannel;
     private volatile int bestNodes;
-    private volatile String warpText;
-    private volatile long warpTs;
+    private volatile VpnState lastVpn;
+    private volatile long vpnTs;
+    private volatile boolean subsChecked;
     private boolean released;
 
     /** Слушатель обновления точек в списках (ставит экран). */
@@ -138,11 +144,6 @@ public final class Engine {
         prefs = Prefs.load(store);
         loadFastest();
         loadCustom();
-        Json.Value warp = parse(store.read(K_WARP));
-        if (warp != null && warp.isObject()) {
-            warpText = str(warp.get("text"));
-            warpTs = (long) num(warp.get("ts"));
-        }
     }
 
     public void setTimedListener(OpenLogic.TimedListener listener) {
@@ -781,45 +782,183 @@ public final class Engine {
         }
     }
 
-    // ─── WARP ──────────────────────────────────────────────────────────────
+    // ─── VPN ───────────────────────────────────────────────────────────────
 
-    /** Статус WARP: текст trace (или null, если не удалось) — уже с кэшем. */
-    public void checkWarp(final boolean force, Done<String> done) {
-        final long op = EventLog.begin("Проверка WARP");
-        submit(new Callable<String>() {
+    /** Что сейчас с VPN на устройстве. */
+    public static final class VpnState {
+        /** Включён ли системный VPN-туннель. */
+        public final boolean tunnel;
+        /** Сколько контрольных адресов отвечает (без VPN они обычно закрыты). */
+        public final int controlOk;
+        public final int controlTotal;
+        /** Установленный VPN-клиент; null — нет. */
+        public final VpnLogic.Client client;
+        /** Отвечает ли ретранслятор (проверяется, только если каналы подписки молчат). */
+        public final boolean relayOk;
+
+        VpnState(boolean tunnel, int controlOk, int controlTotal, VpnLogic.Client client, boolean relayOk) {
+            this.tunnel = tunnel;
+            this.controlOk = controlOk;
+            this.controlTotal = controlTotal;
+            this.client = client;
+            this.relayOk = relayOk;
+        }
+
+        /** Что делать дальше: см. VpnLogic.VPN_*. */
+        public int decision() {
+            return VpnLogic.decide(tunnel, controlOk, client != null);
+        }
+    }
+
+    /** Последний ответ проверки VPN; null — ещё не проверяли. */
+    public VpnState lastVpn() {
+        return lastVpn;
+    }
+
+    /** Работает ли VPN по последней проверке. */
+    public boolean vpnWorks() {
+        VpnState vpn = lastVpn;
+        return vpn != null && vpn.decision() == VpnLogic.VPN_WORKS;
+    }
+
+    /**
+     * Проверить, включён ли VPN и идёт ли через него интернет. force — не
+     * брать недавний ответ из кэша (после возврата из клиента).
+     */
+    public void checkVpn(final boolean force, Done<VpnState> done) {
+        final VpnState cached = lastVpn;
+        if (!force && cached != null && System.currentTimeMillis() - vpnTs < VPN_TTL_MS) {
+            if (done != null) done.on(cached);
+            return;
+        }
+        final long op = EventLog.begin("Проверка VPN");
+        submit(new Callable<VpnState>() {
             @Override
-            public String call() {
-                return trace(force);
-            }
-        }, new Done<String>() {
-            @Override
-            public void on(String text) {
-                if (text == null) {
-                    EventLog.end(op, EventLog.WARN, "1.1.1.1 не ответил");
-                } else {
-                    EventLog.end(op, EventLog.INFO, "on".equals(warpState()) ? "WARP включён" : "WARP выключен");
+            public VpnState call() {
+                boolean tunnel = tunnelUp();
+                final List<WhiteListLogic.Host> hosts = WhiteListLogic.HOSTS;
+                final boolean[] ok = new boolean[hosts.size()];
+                Tasks.Latch latch = new Tasks.Latch(hosts.size());
+                for (int i = 0; i < hosts.size(); i++) {
+                    final int index = i;
+                    pool.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                ok[index] = hosts.get(index).group == WhiteListLogic.GROUP_CONTROL
+                                        && Http.probe(hosts.get(index).url, 4000);
+                            } catch (Exception e) {
+                                ok[index] = false;
+                            } finally {
+                                latch.done();
+                            }
+                        }
+                    });
                 }
-                if (done != null) done.on(text);
+                latch.await(10_000L);
+                int controlOk = 0;
+                int controlTotal = 0;
+                for (int i = 0; i < hosts.size(); i++) {
+                    if (hosts.get(i).group != WhiteListLogic.GROUP_CONTROL) continue;
+                    controlTotal++;
+                    if (ok[i]) controlOk++;
+                }
+                // Каналы подписки молчат — тогда важно, отвечает ли ретранслятор:
+                // через него клиент и скачает подписку.
+                boolean relayOk = false;
+                if (bestChannel == null) {
+                    MethodLogic.Relay relay = prefs.relay();
+                    relayOk = relay.enabled && Http.probe(relay.base, 5000);
+                }
+                return new VpnState(tunnel, controlOk, controlTotal, vpnClient(), relayOk);
+            }
+        }, new Done<VpnState>() {
+            @Override
+            public void on(VpnState state) {
+                if (state != null) {
+                    lastVpn = state;
+                    vpnTs = System.currentTimeMillis();
+                }
+                if (state == null) {
+                    EventLog.end(op, EventLog.ERROR, "не удалось проверить");
+                } else {
+                    int decision = state.decision();
+                    EventLog.end(op, decision == VpnLogic.VPN_WORKS ? EventLog.INFO : EventLog.WARN,
+                            VpnLogic.state(decision, state.client));
+                }
+                if (done != null) done.on(state);
             }
         });
     }
 
-    private String trace(boolean force) {
-        long now = System.currentTimeMillis();
-        if (!force && warpText != null && !warpText.isEmpty() && now - warpTs >= 0L && now - warpTs < WARP_TTL_MS) {
-            return warpText;
+    /** Включён ли на устройстве VPN-туннель (любой клиент, не только наш). */
+    private boolean tunnelUp() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network network = cm.getActiveNetwork();
+            NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+            return caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        } catch (Exception e) {
+            return false;
         }
-        String text = Http.text(Catalog.WARP_TRACE, 6000);
-        if (text == null) return null;
-        warpText = text;
-        warpTs = now;
-        store.write(K_WARP, Json.stringify(Json.object().put("ts", now).put("text", text)));
-        return text;
     }
 
-    /** Включён ли WARP прямо сейчас (по последнему ответу trace). */
-    public String warpState() {
-        return InstanceLogic.traceField(warpText, "warp");
+    /** Какой VPN-клиент установлен: тот, которым пользовались, или первый по списку. */
+    public VpnLogic.Client vpnClient() {
+        List<String> installed = new ArrayList<String>();
+        for (VpnLogic.Client client : VpnLogic.CLIENTS) {
+            for (String pkg : client.packages) {
+                if (installed(pkg)) installed.add(pkg);
+            }
+        }
+        return VpnLogic.pick(prefs.vpnClient, installed);
+    }
+
+    /** Установлен ли такой клиент. */
+    public boolean installed(VpnLogic.Client client) {
+        if (client == null) return false;
+        for (String pkg : client.packages) {
+            if (installed(pkg)) return true;
+        }
+        return false;
+    }
+
+    /** Запустить клиент; false — он не установлен или не открылся. */
+    public boolean launchClient(VpnLogic.Client client) {
+        if (client == null) return false;
+        for (String pkg : client.packages) {
+            if (installed(pkg) && launchPackage(pkg)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Адрес подписки для клиента. restricted — сеть с «белым списком»: берём
+     * список, отобранный под неё. Если каналы подписки молчат, а ретранслятор
+     * отвечает — отдаём адрес через ретранслятор.
+     */
+    public String vpnSubUrl(boolean restricted, boolean relayOk) {
+        String direct = SubsLogic.subUrl(subChannel(), restricted ? SubsLogic.PROBE_FILE : SubsLogic.DEFAULT_PATH);
+        if (bestChannel != null || !relayOk) return direct;
+        MethodLogic.Relay relay = prefs.relay();
+        return relay.enabled ? relay.wrap(direct) : direct;
+    }
+
+    /**
+     * true, если подписку ещё не добавляли в этот клиент: запоминает адрес и
+     * разрешает добавить. Повторный запуск просто откроет клиент.
+     */
+    public boolean firstImport(VpnLogic.Client client, String url) {
+        String key = client.id + "|" + url;
+        if (key.equals(store.read(K_VPN))) return false;
+        store.write(K_VPN, key);
+        return true;
+    }
+
+    /** Забыть, что подписку добавляли: следующая кнопка снова её отправит. */
+    public void forgetImport() {
+        store.write(K_VPN, "");
     }
 
     // ─── Подписки ──────────────────────────────────────────────────────────
@@ -831,6 +970,11 @@ public final class Engine {
 
     public int subNodes() {
         return bestNodes;
+    }
+
+    /** Проверяли ли уже каналы подписки. */
+    public boolean subsKnown() {
+        return subsChecked;
     }
 
     /** Что известно о каналах подписки. */
@@ -886,6 +1030,7 @@ public final class Engine {
         }, new Done<SubsState>() {
             @Override
             public void on(SubsState state) {
+                subsChecked = true;
                 if (state == null || state.best == null) {
                     EventLog.end(op, EventLog.WARN, "каналы подписки не ответили");
                 } else {
@@ -1007,8 +1152,7 @@ public final class Engine {
                 if (example != null) report.lines.add(DiagLogic.dohExample(Catalog.DOH_TEST_DOMAINS.get(0), example));
 
                 // 4) Настоящий VPN.
-                boolean warpOn = "on".equals(InstanceLogic.traceField(trace(false), "warp"));
-                report.lines.add(DiagLogic.warp(warpOn));
+                report.lines.add(DiagLogic.vpn(tunnelUp()));
 
                 DiagLogic.verdict(report, online, directOk > 0, !working.isEmpty(), relayOk);
                 return new Diag(report, directOk, targets.length, working.size(), relayOk);
@@ -1170,13 +1314,11 @@ public final class Engine {
         public final boolean[] ok;
         public final int kind;
         public final boolean relayOk;
-        public final boolean warpOk;
 
-        WhiteListState(boolean[] ok, int kind, boolean relayOk, boolean warpOk) {
+        WhiteListState(boolean[] ok, int kind, boolean relayOk) {
             this.ok = ok;
             this.kind = kind;
             this.relayOk = relayOk;
-            this.warpOk = warpOk;
         }
     }
 
@@ -1207,8 +1349,7 @@ public final class Engine {
                 latch.await(25_000L);
                 MethodLogic.Relay relay = prefs.relay();
                 boolean relayOk = relay.enabled && Http.probe(relay.base, 5000);
-                return new WhiteListState(ok, WhiteListLogic.classify(ok), relayOk,
-                        WhiteListLogic.isUp(ok, WhiteListLogic.WARP_ID));
+                return new WhiteListState(ok, WhiteListLogic.classify(ok), relayOk);
             }
         }, new Done<WhiteListState>() {
             @Override
@@ -1249,103 +1390,99 @@ public final class Engine {
     /** Сколько узлов проверяем: подписка бывает на сотни узлов. */
     private static final int MAX_NODE_CHECKS = 40;
 
-    /** Скачать подписку и проверить, какие её узлы проходят через сеть. */
+    /** Сколько источников проверяем, если в предыдущих не нашлось проходимого узла. */
+    private static final int MAX_SOURCES = 3;
+
+    /** Откуда берём узлы: адреса списка и признак «отобран для белых списков». */
+    private static final class NodeSource {
+        final String label;
+        final String[] urls;
+        final boolean curated;
+
+        NodeSource(String label, String[] urls, boolean curated) {
+            this.label = label;
+            this.urls = urls;
+            this.curated = curated;
+        }
+    }
+
+    /** Скачанный список и откуда он пришёл. */
+    private static final class Fetch {
+        final String text;
+        final String from;
+
+        Fetch(String text, String from) {
+            this.text = text;
+            this.from = from;
+        }
+    }
+
+    /**
+     * Источники узлов по порядку: сначала списки, отобранные для «белых
+     * списков», в конце — общий список подписки.
+     */
+    private List<NodeSource> nodeSources() {
+        List<SubsLogic.Channel> channels = new ArrayList<SubsLogic.Channel>();
+        channels.add(subChannel());
+        for (SubsLogic.Channel ch : SubsLogic.CHANNELS) {
+            if (!channels.contains(ch)) channels.add(ch);
+        }
+        List<NodeSource> out = new ArrayList<NodeSource>();
+        for (String path : new String[] { SubsLogic.PROBE_FILE, SubsLogic.DEFAULT_PATH }) {
+            boolean curated = path.equals(SubsLogic.PROBE_FILE);
+            String[] urls = new String[channels.size()];
+            for (int i = 0; i < channels.size(); i++) urls[i] = channels.get(i).base + path;
+            out.add(new NodeSource(curated ? "список для белых списков" : "общий список подписки", urls, curated));
+        }
+        // Независимый источник: серверы стоят в белых сетях операторов.
+        out.add(1, new NodeSource("проверенный список для белых сетей", new String[] {
+                SubsLogic.IGARECK_RAW + SubsLogic.IGARECK_CHECKED,
+                SubsLogic.IGARECK_CDN + SubsLogic.IGARECK_CHECKED }, true));
+        out.add(2, new NodeSource("полный список для белых сетей", new String[] {
+                SubsLogic.IGARECK_RAW + SubsLogic.IGARECK_MOBILE,
+                SubsLogic.IGARECK_CDN + SubsLogic.IGARECK_MOBILE }, true));
+        return out;
+    }
+
+    /** Скачать список: сначала напрямую, потом через ретранслятор. */
+    private Fetch fetchNodes(NodeSource source) {
+        for (String url : source.urls) {
+            String text = Http.text(url, 8000);
+            if (text != null && text.length() > 2) return new Fetch(text, Urls.hostOf(url));
+        }
+        Http.Resp via = relayGet(source.urls[0], 12_000, 4 * 1024 * 1024, "*/*");
+        if (via != null && via.ok() && via.body != null && via.body.length() > 2) {
+            return new Fetch(via.body, "ретранслятор");
+        }
+        return null;
+    }
+
+    private static NodesState emptyNodes() {
+        return new NodesState(new ArrayList<VlessLogic.Node>(), new ArrayList<WhiteListLogic.Verdict>(), 0, "", false);
+    }
+
+    /**
+     * Скачать списки узлов и проверить, какие проходят через сеть. Источники
+     * перебираются по порядку, пока не найдётся проходимый узел.
+     */
     public void checkNodes(Done<NodesState> done) {
         final long op = EventLog.begin("Проверка узлов VPN");
         submit(new Callable<NodesState>() {
             @Override
             public NodesState call() {
-                String source = "";
-                boolean curated = false;
-                List<SubsLogic.Channel> channels = new ArrayList<SubsLogic.Channel>();
-                channels.add(subChannel());
-                for (SubsLogic.Channel ch : SubsLogic.CHANNELS) {
-                    if (!channels.contains(ch)) channels.add(ch);
+                NodesState last = null;
+                int tried = 0;
+                for (NodeSource source : nodeSources()) {
+                    Fetch fetch = fetchNodes(source);
+                    if (fetch == null) continue;
+                    VlessLogic.Parsed parsed = VlessLogic.parse(fetch.text);
+                    // Вместо списка пришла страница-заглушка или файл пуст — берём следующий.
+                    if (parsed.nodes.isEmpty()) continue;
+                    last = probeNodes(parsed, fetch.from + " · " + source.label, source.curated);
+                    tried++;
+                    if (WhiteListLogic.count(last.verdicts, WhiteListLogic.GOOD) > 0 || tried >= MAX_SOURCES) break;
                 }
-                // Сначала список «для белых списков» (узлы уже отобраны под них),
-                // потом общий список подписки. Если вместо списка пришла страница
-                // заглушки или файл пуст — берём следующий.
-                VlessLogic.Parsed parsed = VlessLogic.parse(null);
-                String[] paths = { SubsLogic.PROBE_FILE, SubsLogic.DEFAULT_PATH };
-                for (int p = 0; p < paths.length && parsed.nodes.isEmpty(); p++) {
-                    String text = null;
-                    String from = "";
-                    for (SubsLogic.Channel ch : channels) {
-                        text = Http.text(ch.base + paths[p], 8000);
-                        if (text != null && text.length() > 2) {
-                            from = ch.name;
-                            break;
-                        }
-                        text = null;
-                    }
-                    if (text == null) {
-                        Http.Resp via = relayGet(SubsLogic.JSDELIVR.base + paths[p], 12_000, 4 * 1024 * 1024, "*/*");
-                        if (via != null && via.ok() && via.body != null && via.body.length() > 2) {
-                            text = via.body;
-                            from = "ретранслятор";
-                        }
-                    }
-                    if (text == null) continue;
-                    VlessLogic.Parsed candidate = VlessLogic.parse(text);
-                    if (candidate.nodes.isEmpty()) continue;
-                    parsed = candidate;
-                    source = from;
-                    curated = p == 0;
-                }
-                final List<VlessLogic.Node> picked = WhiteListLogic.pick(parsed.nodes, MAX_NODE_CHECKS);
-
-                // Сначала домены SNI (у соседних узлов они часто общие), потом порты серверов.
-                final List<String> snis = new ArrayList<String>();
-                for (VlessLogic.Node n : picked) {
-                    String host = sniHost(n);
-                    if (host != null && !snis.contains(host)) snis.add(host);
-                }
-                final boolean[] sniOk = new boolean[snis.size()];
-                Tasks.Latch latch1 = new Tasks.Latch(snis.size());
-                for (int i = 0; i < snis.size(); i++) {
-                    final int index = i;
-                    pool.execute(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                sniOk[index] = Http.probe("https://" + snis.get(index) + "/", 3000);
-                            } catch (Exception e) {
-                                sniOk[index] = false;
-                            } finally {
-                                latch1.done();
-                            }
-                        }
-                    });
-                }
-                latch1.await(30_000L);
-
-                final boolean[] tcpOk = new boolean[picked.size()];
-                Tasks.Latch latch2 = new Tasks.Latch(picked.size());
-                for (int i = 0; i < picked.size(); i++) {
-                    final int index = i;
-                    pool.execute(new Runnable() {
-                        @Override
-                        public void run() {
-                            try {
-                                tcpOk[index] = Http.tcp(picked.get(index).address, picked.get(index).port, 3000);
-                            } catch (Exception e) {
-                                tcpOk[index] = false;
-                            } finally {
-                                latch2.done();
-                            }
-                        }
-                    });
-                }
-                latch2.await(40_000L);
-
-                List<WhiteListLogic.Verdict> verdicts = new ArrayList<WhiteListLogic.Verdict>();
-                for (int i = 0; i < picked.size(); i++) {
-                    String host = sniHost(picked.get(i));
-                    verdicts.add(WhiteListLogic.judge(picked.get(i), tcpOk[i],
-                            host != null && sniOk[snis.indexOf(host)], curated));
-                }
-                WhiteListLogic.sort(picked, verdicts);
-                return new NodesState(picked, verdicts, parsed.nodes.size(), source, curated);
+                return last != null ? last : emptyNodes();
             }
         }, new Done<NodesState>() {
             @Override
@@ -1361,6 +1498,94 @@ public final class Engine {
                 if (done != null) done.on(state);
             }
         });
+    }
+
+    /** Проверить узлы из текста (буфер обмена): сюда попадает всё, что вставил человек. */
+    public void checkNodeText(final String text, Done<NodesState> done) {
+        final long op = EventLog.begin("Проверка узла из буфера");
+        submit(new Callable<NodesState>() {
+            @Override
+            public NodesState call() {
+                String body = text == null ? "" : text;
+                // Ссылка может быть внутри адреса страницы — тогда она закодирована.
+                if (body.toLowerCase(Locale.US).contains("vless%3a")) body = Urls.decodeComponent(body);
+                VlessLogic.Parsed parsed = VlessLogic.parse(body);
+                if (parsed.nodes.isEmpty()) return emptyNodes();
+                return probeNodes(parsed, "буфер обмена", false);
+            }
+        }, new Done<NodesState>() {
+            @Override
+            public void on(NodesState state) {
+                if (state == null || state.nodes.isEmpty()) {
+                    EventLog.end(op, EventLog.WARN, "в буфере нет ссылок vless://");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "узлов: " + state.total + ", подходит: "
+                            + WhiteListLogic.count(state.verdicts, WhiteListLogic.GOOD));
+                }
+                if (done != null) done.on(state);
+            }
+        });
+    }
+
+    /**
+     * Проверить узлы: сначала домены SNI (у соседних узлов они часто общие),
+     * потом порты серверов. Вызывается в фоновом потоке.
+     */
+    private NodesState probeNodes(VlessLogic.Parsed parsed, String source, boolean curated) {
+        final List<VlessLogic.Node> picked = WhiteListLogic.pick(parsed.nodes, MAX_NODE_CHECKS);
+
+        // Сначала домены SNI (у соседних узлов они часто общие), потом порты серверов.
+        final List<String> snis = new ArrayList<String>();
+        for (VlessLogic.Node n : picked) {
+            String host = sniHost(n);
+            if (host != null && !snis.contains(host)) snis.add(host);
+        }
+        final boolean[] sniOk = new boolean[snis.size()];
+        Tasks.Latch latch1 = new Tasks.Latch(snis.size());
+        for (int i = 0; i < snis.size(); i++) {
+            final int index = i;
+            pool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        sniOk[index] = Http.probe("https://" + snis.get(index) + "/", 3000);
+                    } catch (Exception e) {
+                        sniOk[index] = false;
+                    } finally {
+                        latch1.done();
+                    }
+                }
+            });
+        }
+        latch1.await(30_000L);
+
+        final boolean[] tcpOk = new boolean[picked.size()];
+        Tasks.Latch latch2 = new Tasks.Latch(picked.size());
+        for (int i = 0; i < picked.size(); i++) {
+            final int index = i;
+            pool.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        tcpOk[index] = Http.tcp(picked.get(index).address, picked.get(index).port, 3000);
+                    } catch (Exception e) {
+                        tcpOk[index] = false;
+                    } finally {
+                        latch2.done();
+                    }
+                }
+            });
+        }
+        latch2.await(40_000L);
+
+        List<WhiteListLogic.Verdict> verdicts = new ArrayList<WhiteListLogic.Verdict>();
+        for (int i = 0; i < picked.size(); i++) {
+            String host = sniHost(picked.get(i));
+            verdicts.add(WhiteListLogic.judge(picked.get(i), tcpOk[i],
+                    host != null && sniOk[snis.indexOf(host)], curated));
+        }
+        WhiteListLogic.sort(picked, verdicts);
+        return new NodesState(picked, verdicts, parsed.nodes.size(), source, curated);
     }
 
     /** Домен SNI, который можно проверить как обычный сайт; null — проверять нечего. */
@@ -1413,6 +1638,7 @@ public final class Engine {
         prefs.playerFirst = true;
         prefs.timeout = 5;
         prefs.fav = "";
+        prefs.vpnClient = "";
         prefs.proxies.clear();
         prefs.relay = Catalog.DEFAULT_RELAY_BASE;
         custom.clear();
@@ -1420,19 +1646,21 @@ public final class Engine {
         cache.clear();
         autoProxies = null;
         instances = null;
-        warpText = null;
-        warpTs = 0L;
+        lastVpn = null;
+        vpnTs = 0L;
+        subsChecked = false;
         EventLog.info("Настройки", "всё сброшено");
     }
 
     /** Короткая сводка для строки статуса. */
     public String summary() {
-        String warp = warpState();
-        String warpLabel = "on".equals(warp) ? "вкл" : "off".equals(warp) ? "выкл" : "неизвестно";
+        VpnState vpn = lastVpn;
+        String vpnLabel = vpn == null ? "неизвестно" : !vpn.tunnel ? "выкл"
+                : vpn.controlOk > 0 ? "вкл" : "вкл, нет интернета";
         int proxies = autoProxies != null ? autoProxies.size() : 0;
         int inv = instances != null ? instances.inv.size() : 0;
         int piped = instances != null ? instances.piped.size() : 0;
-        return "WARP: " + warpLabel + " · автопрокси: " + proxies + " · клиенты YouTube: " + inv + " + " + piped
+        return "VPN: " + vpnLabel + " · автопрокси: " + proxies + " · клиенты YouTube: " + inv + " + " + piped
                 + (prefs.relay().enabled ? " · ретранслятор: вкл" : " · ретранслятор: выкл");
     }
 

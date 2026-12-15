@@ -31,6 +31,8 @@ public final class Prefs {
     public final List<String> proxies = new ArrayList<String>();
     /** Адрес ретранслятора; пустая строка — выключен. */
     public volatile String relay = Catalog.DEFAULT_RELAY_BASE;
+    /** VPN-клиент, которым пользовались в прошлый раз (id из VpnLogic); "" — не выбран. */
+    public volatile String vpnClient = "";
 
     public static Prefs load(Store store) {
         Prefs p = new Prefs();
@@ -45,6 +47,8 @@ public final class Prefs {
         if (fav != null && fav.isString()) p.fav = fav.asString("");
         Json.Value relay = v.get("relay");
         if (relay != null && relay.isString()) p.relay = relay.asString("").trim();
+        Json.Value vpnClient = v.get("vpnClient");
+        if (vpnClient != null && vpnClient.isString()) p.vpnClient = vpnClient.asString("").trim();
         Json.Value proxies = v.get("proxies");
         if (proxies != null && proxies.isArray()) {
             for (Json.Value x : proxies.items()) {
@@ -64,7 +68,8 @@ public final class Prefs {
                 .put("playerFirst", playerFirst)
                 .put("timeout", timeout)
                 .put("fav", fav)
-                .put("relay", relay);
+                .put("relay", relay)
+                .put("vpnClient", vpnClient);
         Json.Value list = Json.array();
         for (String proxy : proxies) list.add(proxy);
         v.put("proxies", list);

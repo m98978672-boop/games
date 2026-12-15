@@ -30,10 +30,9 @@ public final class Catalog {
             "https://fastly.jsdelivr.net/gh/m98978672-boop/games@main/antiblock/",
             "https://raw.githubusercontent.com/m98978672-boop/games/main/antiblock/");
 
-    public static final String WARP_PACKAGE = "com.cloudflare.onedotonedotonedotone";
-    public static final String WARP_SITE = "https://1.1.1.1/";
-    public static final String WARP_REG_HOST = "https://api.cloudflareclient.com/";
-    public static final String WARP_TRACE = "https://1.1.1.1/cdn-cgi/trace";
+    // WARP (1.1.1.1) здесь больше не упоминается: на части сетей он не работает
+    // совсем, и приложение на него не опирается. VPN — это клиент с подпиской,
+    // см. VpnLogic.
     /** Картинка с CDN YouTube: по времени её загрузки видно троттлинг. */
     public static final String YT_IMG_PROBE = "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg";
     public static final String INVIDIOUS_API = "https://api.invidious.io/instances.json?pretty=0";
@@ -72,20 +71,23 @@ public final class Catalog {
             "79.137.196.223|443|eeee525b778775d1c3b1e2beb8af08e2017777772e636c6f7564666c6172652e636f6d|seed",
             "79.137.196.223|8443|eeeeacd334a255675ccc880cb6b8c9caf07777772e636c6f7564666c6172652e636f6d|seed");
 
-    /** Провайдеры шифрованного DNS (DoH): адрес и нужен ли заголовок application/dns-json. */
+    /**
+     * Провайдеры шифрованного DNS (DoH): адрес и способ добавить параметры
+     * ("" — через «?», "1" — через «&»). Все отвечают в формате application/dns-json.
+     */
     public static final String[][] DOH_PROVIDERS = {
-            { "Cloudflare DoH по IP (1.1.1.1)", "https://1.1.1.1/dns-query", "1" },
-            { "Cloudflare DoH домен", "https://cloudflare-dns.com/dns-query", "1" },
             { "Google DoH по IP (8.8.8.8)", "https://8.8.8.8/resolve", "" },
             { "Google DoH домен (dns.google)", "https://dns.google/resolve", "" },
+            { "Quad9 DoH", "https://dns.quad9.net/dns-query", "" },
+            { "AdGuard DoH", "https://dns.adguard-dns.com/dns-query", "" },
     };
     public static final String[][] DIRECT_TARGETS = {
             { "youtube.com", "https://www.youtube.com" },
             { "web.telegram.org", "https://web.telegram.org" },
             { "google.com", "https://www.google.com" },
             { "tiktok.com", "https://www.tiktok.com" },
-            { "1.1.1.1 (Cloudflare)", "https://1.1.1.1" },
-            { "сервер регистрации WARP (api.cloudflareclient.com)", WARP_REG_HOST },
+            { "jsDelivr CDN (списки узлов)", "https://cdn.jsdelivr.net" },
+            { "GitHub raw (зеркало списков)", "https://raw.githubusercontent.com" },
     };
     public static final List<String> DOH_TEST_DOMAINS = Arrays.asList("www.youtube.com", "web.telegram.org");
 
@@ -95,8 +97,9 @@ public final class Catalog {
                     + "именно эта картина. Веб-способы (Piped, Invidious, ретранслятор) скорость видео не чинят — "
                     + "они спасают, когда доступ заблокирован совсем.\n"
                     + "Что реально возвращает скорость:\n"
-                    + "1) 1.1.1.1 (Cloudflare WARP) — https://one.one.one.one — бесплатное приложение без своего "
-                    + "сервера: шифрует трафик, и замедлению не видно, что это YouTube;\n"
+                    + "1) VPN-клиент с подпиской (Hiddify, v2rayNG, NekoBox, Karing) — подписка добавляется одной "
+                    + "кнопкой в панели «VPN в один тап» выше: трафик шифруется, и замедлению не видно, что это "
+                    + "YouTube;\n"
                     + "2) свой VPN на бесплатном VPS — " + SITE_ROOT + "vpn/ — инструкция и скрипты: WireGuard "
                     + "(если UDP режут — сменить порт) или Shadowsocks по TCP 443 (маскируется под обычный HTTPS);\n"
                     + "3) мобильный интернет — замедление часто навязывают только домашним провайдерам.";

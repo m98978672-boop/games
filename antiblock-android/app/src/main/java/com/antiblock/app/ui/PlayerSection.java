@@ -98,7 +98,7 @@ public final class PlayerSection implements Section {
             public void on(PlayerLogic.SearchResult found) {
                 results.removeAllViews();
                 if (found == null || found.items.isEmpty()) {
-                    status.setText("❌ Ни один клиент не ответил. Попробуй VPN (1.1.1.1) или открой видео по прямой ссылке.");
+                    status.setText("❌ Ни один клиент не ответил. Попробуй VPN (раздел «Сервисы») или открой видео по прямой ссылке.");
                     status.setTextColor(Ui.BAD);
                     return;
                 }

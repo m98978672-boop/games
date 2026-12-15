@@ -7,9 +7,13 @@
     <!-- Нужно, чтобы приложение могло само поставить скачанное обновление (Android 8+). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <!-- Чтобы открывать 1.1.1.1 по имени пакета (Android 11+ прячет чужие пакеты). -->
+    <!-- Чтобы узнавать установленные VPN-клиенты и открывать их (Android 11+ прячет чужие пакеты). -->
     <queries>
-        <package android:name="com.cloudflare.onedotonedotonedotone" />
+        <package android:name="app.hiddify.com" />
+        <package android:name="com.v2ray.ang" />
+        <package android:name="com.v2ray.ang.fdroid" />
+        <package android:name="moe.nb4a" />
+        <package android:name="com.nebula.karing" />
     </queries>
 
     <application

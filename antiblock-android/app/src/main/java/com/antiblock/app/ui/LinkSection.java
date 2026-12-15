@@ -175,7 +175,7 @@ public final class LinkSection implements Section {
                             + (res.outcome.win.ms > 0 ? " · " + res.outcome.win.ms + " мс" : ""));
                     status.setTextColor(Ui.OK);
                 } else {
-                    status.setText("❌ Ни один способ не ответил. Попробуй VPN (1.1.1.1) или диагностику.");
+                    status.setText("❌ Ни один способ не ответил. Попробуй VPN (раздел «Сервисы») или диагностику.");
                     status.setTextColor(Ui.BAD);
                 }
             }

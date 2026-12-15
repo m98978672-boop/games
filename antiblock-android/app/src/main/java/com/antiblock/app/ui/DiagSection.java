@@ -12,7 +12,7 @@ import com.antiblock.app.logic.DiagLogic;
 
 /**
  * Диагностика сети: прямой доступ к ключевым адресам, шифрованный DNS,
- * ретранслятор, скорость CDN YouTube и состояние WARP.
+ * ретранслятор, скорость CDN YouTube и включён ли VPN.
  */
 public final class DiagSection implements Section {
 

@@ -1,7 +1,5 @@
 package com.antiblock.app.logic;
 
-import com.antiblock.app.util.Urls;
-
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,6 +8,10 @@ import java.util.List;
  * VLESS/Reality-подписки: два независимых CDN раздают одни и те же файлы.
  * Приложение само измеряет, какой канал жив от сети пользователя, и
  * перенаправляет кнопки копирования на рабочий.
+ *
+ * Кроме основного проекта есть независимый источник узлов для «белых
+ * списков» — списки igareck (обновляются ежедневно, GPL-3.0). Приложение
+ * только читает их как данные: разбирает в логике и никогда не выполняет.
  */
 public final class SubsLogic {
 
@@ -39,6 +41,23 @@ public final class SubsLogic {
     public static final String PROBE_FILE = "mobile.txt";
     public static final String DEFAULT_PATH = "vless.txt";
     public static final String APP_NAME = "Антиблок";
+
+    /** Независимый источник узлов для «белых списков»: списки igareck. */
+    public static final String IGARECK_RAW =
+            "https://raw.githubusercontent.com/igareck/vpn-configs-for-russia/main/";
+    public static final String IGARECK_CDN =
+            "https://cdn.jsdelivr.net/gh/igareck/vpn-configs-for-russia@main/";
+    /** Проверенный автором короткий список: серверы в белых сетях VK, Яндекса, CDNvideo, Beeline. */
+    public static final String IGARECK_CHECKED = "WHITE-CIDR-RU-checked.txt";
+    /** Полный список для телефона: 120+ узлов в белых сетях. */
+    public static final String IGARECK_MOBILE = "Vless-Reality-White-Lists-Rus-Mobile.txt";
+    /**
+     * Зеркало того же списка для «белых списков»: страница открывается через
+     * Яндекс, когда GitHub закрыт. Адрес взят из README автора списков;
+     * приложение его не проверяет — только показывает кнопку.
+     */
+    public static final String IGARECK_MIRROR = "https://translate.yandex.ru/translate?url="
+            + "https://bitbucket.org/igareck/vpn-configs-for-russia/raw/main/" + IGARECK_CHECKED + "&lang=de-de";
     /** Сколько узлов считается «канал здоров». */
     public static final int HEALTHY_NODES = 10;
 
@@ -81,9 +100,9 @@ public final class SubsLogic {
     /** Строка статуса каналов. */
     public static String status(Channel best, int nodes) {
         if (best == null) {
-            return "⚠ Оба канала подписки недоступны отсюда — жми «🆘 Резервная подписка» или включай WARP "
-                    + "(кнопка «🚀 Включить в один тап» наверху). Кнопки копирования работают как обычно: твой "
-                    + "клиент может дотянуться до них по своей сети.";
+            return "⚠ Оба канала подписки недоступны отсюда — жми «🆘 Резервная подписка» или открой раздел "
+                    + "«🛡 Белый список»: там другие источники узлов. Кнопки копирования работают как обычно: "
+                    + "твой клиент может дотянуться до них по своей сети.";
         }
         if (nodes >= HEALTHY_NODES) {
             return "📡 Подписка жива: " + nodes + " узлов · канал: " + best.name + " ✓"
@@ -94,13 +113,6 @@ public final class SubsLogic {
 
     public static String subUrl(Channel channel, String path) {
         return (channel != null ? channel.base : JSDELIVR.base) + path;
-    }
-
-    /** Глубокая ссылка, которая сама добавляет подписку в клиент. */
-    public static String appLink(String app, String url) {
-        String name = Urls.encodeComponent(APP_NAME);
-        if ("v2rayng".equals(app)) return "v2rayng://install-sub?url=" + Urls.encodeComponent(url) + "#" + name;
-        return "hiddify://import/" + url + "#" + name;
     }
 
     /** Все адреса подписок для выбранного канала. */

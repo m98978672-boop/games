@@ -237,7 +237,7 @@ public class PlayerActivity extends Activity {
                     Log.i(TAG, "player result none id=" + id);
                     EventLog.warn("Плеер", "клиенты не отдали потоки для " + id);
                     title.setText("Не нашлось потоков");
-                    status.setText("❌ Ни один клиент не отдал потоки. Открой видео другим способом ниже или включи VPN (1.1.1.1).");
+                    status.setText("❌ Ни один клиент не отдал потоки. Открой видео другим способом ниже или включи VPN (раздел «Сервисы»).");
                     status.setTextColor(Ui.BAD);
                     showFallback(id);
                     return;
@@ -363,7 +363,7 @@ public class PlayerActivity extends Activity {
             show(next);
             return;
         }
-        status.setText("❌ " + why + ". Открой видео в браузере или включи VPN (1.1.1.1).");
+        status.setText("❌ " + why + ". Открой видео в браузере или включи VPN (раздел «Сервисы»).");
         status.setTextColor(Ui.BAD);
         EventLog.error("Плеер", why + " — источники кончились");
     }

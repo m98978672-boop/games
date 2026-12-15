@@ -14,6 +14,9 @@ import java.util.Set;
  * Здесь три вещи: какие адреса проверяем, как по ответам понять, что сеть
  * ограничена, и какие узлы уже готового VPN проходят. Проверка сети —
  * в движке; здесь только чистая логика, поэтому она покрыта тестами.
+ *
+ * Адреса WARP (1.1.1.1) отсюда убраны: на части сетей он не работает совсем,
+ * и приложение на него не опирается.
  */
 public final class WhiteListLogic {
 
@@ -30,7 +33,7 @@ public final class WhiteListLogic {
 
     /** Разрешённые сервисы: обычно открыты в белом списке. */
     public static final int GROUP_ALLOWED = 0;
-    /** Фронты: через них может пойти VPN или ретранслятор. */
+    /** Фронты: через них скачиваются списки узлов и работает ретранслятор. */
     public static final int GROUP_FRONT = 1;
     /** Контрольные: в белом списке закрыты, в обычной сети открыты. */
     public static final int GROUP_CONTROL = 2;
@@ -50,8 +53,6 @@ public final class WhiteListLogic {
         }
     }
 
-    public static final String WARP_ID = "warp";
-
     public static final List<Host> HOSTS = Arrays.asList(
             host("ya", "Яндекс", "https://ya.ru", GROUP_ALLOWED),
             host("market", "Яндекс Маркет", "https://market.yandex.ru", GROUP_ALLOWED),
@@ -65,10 +66,10 @@ public final class WhiteListLogic {
             host("avito", "Авито", "https://www.avito.ru", GROUP_ALLOWED),
             host("dzen", "Дзен", "https://dzen.ru", GROUP_ALLOWED),
             host("vkvideo", "VK Видео", "https://vkvideo.ru", GROUP_ALLOWED),
-            host(WARP_ID, "WARP (Cloudflare)", "https://api.cloudflareclient.com", GROUP_FRONT),
-            host("trace", "1.1.1.1", Catalog.WARP_TRACE, GROUP_FRONT),
             host("jsdelivr", "jsDelivr (CDN)", "https://cdn.jsdelivr.net", GROUP_FRONT),
+            host("githubraw", "GitHub raw (зеркало списков)", "https://raw.githubusercontent.com", GROUP_FRONT),
             host("yacloud", "Яндекс Облако", "https://storage.yandexcloud.net", GROUP_FRONT),
+            host("yandextr", "Яндекс Переводчик (зеркало списков)", "https://translate.yandex.ru", GROUP_FRONT),
             host("google", "Google", "https://www.google.com", GROUP_CONTROL),
             host("youtube", "YouTube", "https://www.youtube.com", GROUP_CONTROL),
             host("wikipedia", "Википедия", "https://ru.wikipedia.org", GROUP_CONTROL),
@@ -158,9 +159,12 @@ public final class WhiteListLogic {
         }
     }
 
-    /** Что делать дальше. */
-    public static List<String> advice(int kind, boolean relayOk, boolean warpOk, int good, int totalNodes,
-                                      String bestName, boolean curated) {
+    /**
+     * Что делать дальше. clientName — установленный VPN-клиент (пустая строка,
+     * если его нет).
+     */
+    public static List<String> advice(int kind, boolean relayOk, int good, int totalNodes,
+                                      String bestName, boolean curated, String clientName) {
         List<String> out = new ArrayList<String>();
         if (kind == KIND_OPEN) {
             out.add("VPN должен работать как обычно — ограничений нет.");
@@ -170,18 +174,19 @@ public final class WhiteListLogic {
             out.add("Сначала верни сеть: мобильный интернет или Wi-Fi.");
             return out;
         }
+        String client = clientName == null || clientName.isEmpty() ? "VPN-клиент" : clientName;
         if (good > 0) {
-            out.add("Готовый VPN: подходит узел «" + bestName + "». Скопируй его и добавь в Hiddify "
-                    + "или v2rayNG из буфера обмена.");
+            out.add("Готовый VPN: подходит узел «" + bestName + "». Нажми «➕ В клиент» — или скопируй "
+                    + "и добавь в " + client + " из буфера обмена.");
         } else if (totalNodes > 0) {
             out.add("Готовый VPN: среди " + totalNodes + " узлов "
                     + (curated ? "списка для белых списков" : "подписки") + " проходимых нет. Нужен узел на порту 443 "
                     + "с SNI из белого списка (например, www.vk.com, ya.ru, www.ozon.ru).");
         } else {
-            out.add("Готовый VPN: список узлов не скачался — включи VPN и повтори.");
+            out.add("Готовый VPN: список узлов не скачался ни напрямую, ни через ретранслятор. "
+                    + "Открой зеркало списков в браузере, скопируй узел и нажми «Проверить узел из буфера».");
         }
         if (relayOk) out.add("Ретранслятор отвечает: списки и ссылки приложение качает через него.");
-        if (warpOk) out.add("WARP отвечает: можно включить 1.1.1.1.");
         out.add("Свой сервер: поставь Xray с Reality, в serverNames укажи домены из белого списка, порт 443 — "
                 + "тогда существующий VPN пойдёт под видом разрешённого сайта.");
         return out;
