@@ -59,6 +59,7 @@ jobs:
           case "$MINOR" in ''|*[!0-9]*) MINOR=0 ;; esac
           case "$PATCH" in ''|*[!0-9]*) PATCH=0 ;; esac
           CODE=$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))
+          if [ "$CODE" -lt 1 ]; then CODE=1; fi
           echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "code=${CODE}" >> "$GITHUB_OUTPUT"
 
