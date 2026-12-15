@@ -94,7 +94,7 @@ jobs:
             echo '## Android build stopped before Gradle started' >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          diagnostics="$(grep -Ei 'FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|Exception|Caused by:|Task .* FAILED|AAR metadata|requires|compileSdk|compile against|Android APIs|version [0-9]+' "$log" | tail -n 40 || true)"
+          diagnostics="$(grep -Ei '^e: |FAILURE:|What went wrong|Execution failed|Could not resolve|Could not find|error:|Exception|Caused by:|Task .* FAILED|AAR metadata|requires|compileSdk|compile against|Android APIs|version [0-9]+' "$log" | tail -n 60 || true)"
           if [[ -z "$diagnostics" ]]; then
             diagnostics="$(tail -n 25 "$log")"
           fi

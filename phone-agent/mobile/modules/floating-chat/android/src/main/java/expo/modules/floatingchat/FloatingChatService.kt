@@ -48,6 +48,7 @@ class FloatingChatService : Service() {
     return START_STICKY
   }
 
+  @Suppress("DEPRECATION")
   private fun startAsForeground() {
     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -68,7 +69,6 @@ class FloatingChatService : Service() {
     val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       Notification.Builder(this, CHANNEL_ID)
     } else {
-      @Suppress("DEPRECATION")
       Notification.Builder(this)
     }
     val notification = builder
