@@ -82,6 +82,10 @@ jobs:
         run: |
           BLOCK=$(awk '/What went wrong/{flag=1} flag' build.log | head -18 | tr '\n' '~')
           echo "::error::${BLOCK:0:1200}"
+          JAVAC=$(grep -E "\.java:[0-9]+: error:" build.log | head -10 | tr '\n' '~')
+          [ -n "$JAVAC" ] && echo "::error::${JAVAC:0:1200}"
+          SYMBOLS=$(grep -A2 "\.java:[0-9]*: error:" build.log | grep -E "symbol:|location:" | head -6 | tr '\n' '~')
+          [ -n "$SYMBOLS" ] && echo "::error::${SYMBOLS:0:1200}"
           CAUSE=$(grep -m3 -B2 -A4 "Could not resolve" build.log | tr '\n' '~')
           echo "::error::${CAUSE:0:1200}"
           exit 1
