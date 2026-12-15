@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Сборка GolosNeba.apk без Gradle/AGP: aapt2 + javac + d8 + zipalign + apksigner.
+# Сборка Pogodka.apk без Gradle/AGP: aapt2 + javac + d8 + zipalign + apksigner.
 # Требования: JDK 17 и Android SDK (platforms;android-35, build-tools;35.0.0).
-# Результат: weather-meta/GolosNeba.apk
+# Результат: weather-meta/Pogodka.apk
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -48,8 +48,8 @@ echo "==> Собираю базовый APK (aapt2 link)"
     --auto-add-overlay \
     "${WORK}/res.zip" \
     -A "${WORK}/assets" \
-    --version-code 2 \
-    --version-name 1.1.0
+    --version-code 3 \
+    --version-name 1.1.1
 
 echo "==> Компилирую Java-обёртку (javac)"
 mapfile -t SOURCES < <(find "${SCRIPT_DIR}/java" -name '*.java' | sort)
@@ -74,9 +74,9 @@ if [[ ! -f "${KEYSTORE_PATH}" ]]; then
     keytool -genkeypair -keystore "${KEYSTORE_PATH}" -alias "${KEY_ALIAS}" \
         -keyalg RSA -keysize 2048 -validity 10000 \
         -storepass "${KEYSTORE_PASSWORD}" -keypass "${KEYSTORE_PASSWORD}" \
-        -dname "CN=GolosNeba,O=GolosNeba,C=NL" >/dev/null 2>&1
+        -dname "CN=Pogodka,O=Pogodka,C=NL" >/dev/null 2>&1
 fi
-OUT="${ROOT}/GolosNeba.apk"
+OUT="${ROOT}/Pogodka.apk"
 "${APKSIGNER}" sign \
     --ks "${KEYSTORE_PATH}" \
     --ks-pass "pass:${KEYSTORE_PASSWORD}" \

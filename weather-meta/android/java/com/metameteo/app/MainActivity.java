@@ -20,7 +20,7 @@ import android.widget.Toast;
 import java.io.InputStream;
 
 /**
- * «Голос Неба» (прогноз прогнозов) — тонкая WebView-обёртка над www/.
+ * «Погодка» (прогноз прогнозов) — тонкая WebView-обёртка над www/.
  *
  * Веб-ассеты отдаются через shouldInterceptRequest под https-хостом
  * appassets.androidplatform.net: так у страницы нормальный origin,

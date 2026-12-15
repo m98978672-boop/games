@@ -1,4 +1,4 @@
-# Голос Неба — прогноз прогнозов
+# Погодка — прогноз прогнозов
 
 Android-приложение (APK), которое собирает прогноз **сразу у девяти метеомоделей
 и ансамбля ECMWF** и показывает не одно число, а честный «спор моделей»:
@@ -48,7 +48,7 @@ MET Norway, а главное — ансамбль ECMWF из 51 прогона,
 
 ## Установка APK
 
-1. Скачай `GolosNeba.apk` (в этом репозитории: `weather-meta/GolosNeba.apk`).
+1. Скачай `Pogodka.apk` (в этом репозитории: `weather-meta/Pogodka.apk`).
 2. Открой файл на телефоне и разреши установку из этого источника (Android спросит).
 3. Нужно: Android 8.0+ и интернет — прогнозы грузятся напрямую с бесплатных API
    (Open-Meteo, MET Norway), без ключей и аккаунтов.
@@ -82,7 +82,7 @@ weather-meta/
     java/com/metameteo/app/MainActivity.java   WebView-обёртка + геолокация
     AndroidManifest.xml, res/                  манифест, иконка, строки
     build-apk.sh                               сборка APK без Gradle
-  GolosNeba.apk        готовая сборка (артефакт CI)
+  Pogodka.apk        готовая сборка (артефакт CI)
 ```
 
 APK собирается так: `aapt2` (ресурсы+манифест+ассеты) → `javac` → `d8` (dex) →
@@ -100,7 +100,7 @@ framework-классы, а ассеты отдаются под https-хосто
 # нужны JDK 17 и Android SDK (platforms;android-35, build-tools;35.0.0)
 export ANDROID_HOME=$HOME/Android/Sdk
 bash weather-meta/android/build-apk.sh
-# результат: weather-meta/GolosNeba.apk
+# результат: weather-meta/Pogodka.apk
 ```
 
 ## Веб-версия и демо
