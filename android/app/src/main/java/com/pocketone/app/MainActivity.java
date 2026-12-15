@@ -940,10 +940,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (gameHost != null) {
-                gameHost.requestExit();
-                return true;
-            }
             if (pongView != null) {
                 pongView.requestExit();
                 return true;
