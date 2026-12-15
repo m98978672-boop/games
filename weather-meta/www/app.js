@@ -740,6 +740,19 @@ function processData(loc, best, results, ensemble) {
   state.selectedHourIdx = nowIdx;
   state.todayDate = state.times[nowIdx].slice(0, 10);
   state.selectedDate = state.todayDate;
+  if (!state.current && best.hourly) {
+    const H = best.hourly;
+    const hv = (k) => (Array.isArray(H[k]) && typeof H[k][nowIdx] === "number" ? H[k][nowIdx] : null);
+    state.current = {
+      time: state.times[nowIdx],
+      temperature_2m: hv("temperature_2m"), apparent_temperature: hv("apparent_temperature"),
+      relative_humidity_2m: hv("relative_humidity_2m"), is_day: hv("is_day"),
+      weather_code: hv("weather_code"), cloud_cover: hv("cloud_cover"),
+      precipitation: hv("precipitation"), rain: hv("rain"), snowfall: hv("snowfall"),
+      wind_speed_10m: hv("wind_speed_10m"), wind_gusts_10m: hv("wind_gusts_10m"),
+      wind_direction_10m: hv("wind_direction_10m"), pressure_msl: hv("pressure_msl"),
+    };
+  }
   // sunrise/sunset from best daily
   state.sunByDate = {};
   if (best.daily && best.daily.time) {
@@ -1721,7 +1734,9 @@ async function checkForUpdate(force) {
   const now = Date.now();
   const last = +storeGet("pogodka-update-check", 0) || 0;
   if (state._updateChecking) return null;
-  if (!force && now - last < 6 * 3600 * 1000) return null;
+  const seenApp = +storeGet("pogodka-app-version", 0) || 0;
+  if (seenApp !== APP_VERSION_CODE) { force = true; storeSet("pogodka-app-version", String(APP_VERSION_CODE)); }
+  if (!force && now - last < 10 * 60 * 1000) return null;
   state._updateChecking = true;
   let info = null;
   try {
@@ -1744,7 +1759,6 @@ async function checkForUpdate(force) {
       toast("У тебя последняя версия Погодки");
     }
   } catch (e) {
-    storeSet("pogodka-update-check", now);
     if (force) toast("Не удалось проверить обновление");
   } finally { state._updateChecking = false; }
   return info;

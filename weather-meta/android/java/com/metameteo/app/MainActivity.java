@@ -248,7 +248,7 @@ public class MainActivity extends Activity {
                     conn.setUseCaches(false);
                     conn.setInstanceFollowRedirects(true);
                     conn.setRequestProperty("Accept", "application/json");
-                    conn.setRequestProperty("User-Agent", "Pogodka/1.1.4 (Android) weather-app");
+                    conn.setRequestProperty("User-Agent", "Pogodka/1.1.5 (Android) weather-app");
                     status = conn.getResponseCode();
                     InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
                     if (in != null) {
@@ -280,7 +280,7 @@ public class MainActivity extends Activity {
                     conn.setReadTimeout(30000);
                     conn.setUseCaches(false);
                     conn.setInstanceFollowRedirects(true);
-                    conn.setRequestProperty("User-Agent", "Pogodka/1.1.4 (Android) weather-app");
+                    conn.setRequestProperty("User-Agent", "Pogodka/1.1.5 (Android) weather-app");
                     int code = conn.getResponseCode();
                     if (code < 200 || code >= 300) {
                         throw new Exception("HTTP " + code);
