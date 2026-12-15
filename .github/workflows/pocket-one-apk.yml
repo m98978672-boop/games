@@ -1,0 +1,137 @@
+name: Pocket One APK
+
+# Нативное Android-приложение (Java, без WebView).
+# Сборка идёт на раннере GitHub — здесь есть Android SDK.
+# На тег pocket-one-vX.Y.Z собирается релиз, из которого приложение обновляет себя само.
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    tags: ['pocket-one-v*']
+    paths:
+      - 'android/**'
+      - '.github/workflows/pocket-one-apk.yml'
+  pull_request:
+    paths:
+      - 'android/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Сборка APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Версия из тега
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#pocket-one-v}"
+          else
+            VERSION="0.0.0-${GITHUB_SHA::7}"
+          fi
+          CORE="${VERSION%%-*}"
+          MAJOR="${CORE%%.*}"
+          REST="${CORE#*.}"
+          MINOR=0
+          PATCH=0
+          if [ "$REST" != "$CORE" ]; then
+            MINOR="${REST%%.*}"
+            MAYBE="${REST#*.}"
+            if [ "$MAYBE" != "$REST" ]; then PATCH="$MAYBE"; fi
+          fi
+          case "$MAJOR" in ''|*[!0-9]*) MAJOR=0 ;; esac
+          case "$MINOR" in ''|*[!0-9]*) MINOR=0 ;; esac
+          case "$PATCH" in ''|*[!0-9]*) PATCH=0 ;; esac
+          CODE=$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))
+          if [ "$CODE" -lt 1 ]; then CODE=1; fi
+          echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "code=${CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Проверки проекта (без Android SDK)
+        working-directory: .
+        run: node android/tests/project.mjs
+
+      - name: Сборка release APK
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon \
+            -PpocketVersionName="${{ steps.version.outputs.name }}" \
+            -PpocketVersionCode="${{ steps.version.outputs.code }}" 2>&1 | tee build.log
+
+      - name: Показать ошибки сборки в аннотациях
+        if: steps.build.outcome != 'success'
+        run: |
+          BLOCK=$(awk '/What went wrong/{flag=1} flag' build.log | head -18 | tr '\n' '~')
+          echo "::error::${BLOCK:0:1200}"
+          JAVAC=$(grep -E "\.java:[0-9]+: error:" build.log | head -10 | tr '\n' '~')
+          [ -n "$JAVAC" ] && echo "::error::${JAVAC:0:1200}"
+          SYMBOLS=$(grep -A2 "\.java:[0-9]*: error:" build.log | grep -E "symbol:|location:" | head -6 | tr '\n' '~')
+          [ -n "$SYMBOLS" ] && echo "::error::${SYMBOLS:0:1200}"
+          CAUSE=$(grep -m3 -B2 -A4 "Could not resolve" build.log | tr '\n' '~')
+          echo "::error::${CAUSE:0:1200}"
+          exit 1
+
+      - name: Отпечаток подписи
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER=$(find "$SDK/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk \
+            | grep -E "certificate (SHA-256|DN)" | tee fingerprint.txt
+          echo "Ключ подписи должен совпадать у всех версий, иначе Android не обновит приложение."
+
+      - name: Подготовить артефакт
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/pocket-one.apk
+          if [ -f fingerprint.txt ]; then cp fingerprint.txt dist/fingerprint.txt; fi
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-one-apk
+          path: android/dist/
+          retention-days: 30
+
+  release:
+    name: Релиз для автообновления
+    if: startsWith(github.ref, 'refs/tags/pocket-one-v')
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pocket-one-apk
+          path: dist
+
+      - name: Выложить APK в Release
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#pocket-one-v}"
+          FP=$(grep -m1 "certificate SHA-256" dist/fingerprint.txt 2>/dev/null || echo "dev-ключ (см. android/signing)")
+          NOTES=$(printf 'Pocket One %s — нативная оболочка (XMB × Xbox Guide), без WebView.\n\nПодпись APK: %s\n\nЕсли Android пишет «конфликтует с другим пакетом» — удалите старую версию и поставьте эту, дальше обновления будут ставиться поверх.' "$VER" "$FP")
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "Pocket One ${VER}" --notes "$NOTES"
+          gh release upload "$TAG" dist/pocket-one.apk --clobber

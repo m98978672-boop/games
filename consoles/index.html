@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d0c">
+  <meta name="robots" content="index, follow">
+  <meta name="description" content="Консоли Games: каталог открытых эмуляторов PS1–PS4, Xbox и Xbox 360 с GitHub, требования к BIOS и бесплатные homebrew-игры, которые можно скачать легально.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Games — Библиотека игр (Библ Игры)">
+  <meta property="og:url" content="https://m98978672-boop.github.io/games/consoles/index.html">
+  <meta property="og:title" content="Консоли — открытые эмуляторы PlayStation и Xbox">
+  <meta property="og:description" content="PS2, PS3, PS4, Xbox, Xbox 360: открытые эмуляторы с GitHub, что нужно для запуска и где брать игры легально.">
+  <title>Консоли — открытые эмуляторы PS1–PS4 и Xbox | Games</title>
+  <link rel="canonical" href="https://m98978672-boop.github.io/games/consoles/index.html">
+  <link rel="icon" href="../site/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="../index.html" aria-label="Games — на главную">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span class="brand-text">
+          <strong>GAMES</strong>
+          <small>КОНСОЛИ И ЭМУЛЯТОРЫ</small>
+        </span>
+      </a>
+      <div class="engine-hud-slot" data-engine-badge aria-label="Движок RatCore"></div>
+      <nav class="site-nav" aria-label="Навигация раздела">
+        <a href="../index.html">← Каталог игр</a>
+        <a href="../developers/index.html">Разработчикам</a>
+        <a href="#emulators">Эмуляторы</a>
+        <a href="#free-games">Бесплатные игры</a>
+        <a href="phone.html">Сборка на телефон</a>
+        <a href="open-games.html">Открытые игры по режимам</a>
+        <a href="#legal">Права</a>
+        <button class="lang-toggle" id="lang-toggle" type="button" aria-label="Язык">EN</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow">ОТКРЫТЫЙ КОД · GITHUB · БЕЗ ROM-САЙТОВ</p>
+        <h1 data-i18n="title">Консольные игры и открытые эмуляторы</h1>
+        <p class="hero-lede" data-i18n="lede">Здесь собраны открытые проекты с GitHub, которые запускают игры PlayStation и Xbox, и отдельно — бесплатные игры, которые уже лежат внутри проектов и скачиваются легально. Образов коммерческих игр в этом разделе нет и не будет.</p>
+
+        <div class="stats" aria-label="Статистика каталога">
+          <div class="stat">
+            <span class="stat-value" id="stat-projects">15</span>
+            <span class="stat-label" id="stat-projects-label">эмуляторов</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-stars">—</span>
+            <span class="stat-label" id="stat-stars-label">звёзд на GitHub</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-systems">—</span>
+            <span class="stat-label" id="stat-systems-label">платформ</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-updated">2026-12-15</span>
+            <span class="stat-label" id="stat-updated-label">данные GitHub на</span>
+          </div>
+        </div>
+      </section>
+
+      <p class="quiet-note" style="margin-top:14px">
+        Нужен готовый список под телефон — <a href="phone.html"><b>карманная консоль на 42 ГБ</b></a>:
+        10 мультиплеерных и 12 одиночных игр, вес, сжатие под загрузку за минуту и схема передачи файлов.
+      </p>
+      <p class="quiet-note">
+        Нужны игры с открытым кодом — <a href="open-games.html"><b>каталог по режимам</b></a>:
+        1 на 1, все против всех, компания, одиночные, только MIT/Apache/GPL репозитории.
+      </p>
+      <p class="quiet-note">
+        Нужна оболочка-приставка на Android — <a href="../android/README.md"><b>Pocket One</b></a>:
+        гибрид меню PlayStation XMB и Xbox Guide, без WebView, с автообновлением и загрузочной анимацией.
+        APK собирает GitHub Actions (<code>Pocket One APK</code>),
+        готовый файл — <a href="https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.4.0">в релизе pocket-one-v1.0.0</a> (1,4 МБ).
+      </p>
+
+      <section id="emulators" aria-labelledby="emulators-title">
+        <div class="section-head">
+          <h2 id="emulators-title" data-i18n="emuHeading">Эмуляторы: PS1–PS4, Xbox, Xbox 360</h2>
+          <span class="badge-soft">github api · 2026-12-15</span>
+        </div>
+        <p class="section-note" data-i18n="emuNote">Проект — это программа, а не библиотека игр. Игры в неё не входят: свои диски игрок снимает сам, homebrew берётся из блока ниже.</p>
+
+        <div class="toolbar">
+          <div class="search-wrap">
+            <input id="console-search" type="search" autocomplete="off" spellcheck="false" placeholder="Поиск: PS2, Xbox, DuckStation…" aria-label="Поиск по эмуляторам">
+          </div>
+          <div class="select-wrap">
+            <select id="console-sort" aria-label="Сортировка">
+              <option value="stars">По звёздам на GitHub</option>
+              <option value="name">По названию</option>
+              <option value="system">По платформе</option>
+            </select>
+          </div>
+          <div class="chips" id="console-chips" role="group" aria-label="Фильтр по платформам"></div>
+        </div>
+
+        <div class="grid" id="console-grid"></div>
+        <p class="empty" id="console-empty" hidden>Ничего не нашлось. Попробуйте «PS4», «Xbox» или «DuckStation».</p>
+      </section>
+
+      <section id="free-games" aria-labelledby="free-title">
+        <div class="section-head">
+          <h2 id="free-title" data-i18n="freeHeading">Где игры уже есть</h2>
+          <span class="badge-soft" id="free-count">8 источников</span>
+        </div>
+        <p class="section-note" data-i18n="freeNote">Эти проекты и архивы содержат сами игры — автор или правообладатель разрешил их распространять. Это не пиратские ROM-сайты.</p>
+        <div class="free-grid" id="free-grid"></div>
+      </section>
+
+      <section aria-labelledby="how-title">
+        <div class="section-head">
+          <h2 id="how-title" data-i18n="howHeading">Как начать за четыре шага</h2>
+        </div>
+        <div class="panel">
+          <ol class="steps" id="steps-list">
+            <li class="step"><span class="step-number">01</span><span class="step-text">Выберите консоль и скачайте эмулятор со страницы релизов на GitHub.</span></li>
+            <li class="step"><span class="step-number">02</span><span class="step-text">Снимите образ игры со своего диска или скачайте бесплатную homebrew-игру.</span></li>
+            <li class="step"><span class="step-number">03</span><span class="step-text">Снимите BIOS или прошивку со своей консоли, если эмулятор её требует.</span></li>
+            <li class="step"><span class="step-number">04</span><span class="step-text">Запустите образ в эмуляторе и настройте геймпад.</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="legal" aria-labelledby="legal-title">
+        <div class="section-head">
+          <h2 id="legal-title" data-i18n="legalHeading">Что здесь можно, а что нет</h2>
+        </div>
+        <div class="split">
+          <div class="panel panel-ok">
+            <h3 data-i18n="legalOkTitle">Можно</h3>
+            <ul class="legal-list" id="legal-ok"></ul>
+          </div>
+          <div class="panel panel-no">
+            <h3 data-i18n="legalNoTitle">Нельзя</h3>
+            <ul class="legal-list" id="legal-no"></ul>
+          </div>
+        </div>
+        <p class="quiet-note">Эмулятор сам по себе легален: он не содержит кода консоли. Всё решает происхождение образа игры и BIOS. Официальные альтернативы — PlayStation Plus Premium, Antstream Arcade и переиздания классики.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p id="footer-note">Каталог — справочник ссылок на открытые проекты. Права на игры принадлежат их авторам и правообладателям.</p>
+      <p>
+        <a href="../index.html">Каталог игр</a> ·
+        <a href="../ratcore/README.md">Движок RatCore</a> ·
+        <a href="https://github.com/m98978672-boop/games" target="_blank" rel="noopener noreferrer">GitHub репозитория ↗</a>
+      </p>
+    </footer>
+  </div>
+
+  <noscript><p style="padding:16px">Для каталога нужен JavaScript: список эмуляторов рендерится из consoles-data.js.</p></noscript>
+
+  <!-- 1. Движок — ДО прикладных скриптов -->
+  <script src="../shared/engine.js"></script>
+  <!-- 2. Плашка с версией в едином HUD-стиле -->
+  <script src="../shared/engine-bootstrap.js" defer></script>
+  <script src="consoles-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

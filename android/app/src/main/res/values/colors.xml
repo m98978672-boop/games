@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- палитра гибрида: PlayStation-синий + Xbox-зелёный -->
+    <color name="ps_blue">#2B7FFF</color>
+    <color name="ps_cyan">#63D9FF</color>
+    <color name="xbox_green">#10B981</color>
+    <color name="xbox_lime">#7CFFB2</color>
+    <color name="ink">#F2ECDF</color>
+    <color name="bg_deep">#05070A</color>
+</resources>

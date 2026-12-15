@@ -1,0 +1,67 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    def pocketVersionName = project.findProperty('pocketVersionName') ?: '1.4.0'
+    def pocketVersionCode = (project.findProperty('pocketVersionCode') ?: '10400') as Integer
+
+    namespace 'com.pocketone.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.pocketone.app'
+        minSdk 24
+        targetSdk 34
+        versionCode pocketVersionCode
+        versionName pocketVersionName
+        resConfigs 'ru', 'en'
+    }
+
+    def devKeystore = rootProject.file('signing/pocket-one-dev.p12')
+    def keystorePath = System.getenv('POCKET_KEYSTORE_PATH')
+    def useKeystore = keystorePath ? file(keystorePath) : (devKeystore.exists() ? devKeystore : null)
+
+    signingConfigs {
+        release {
+            if (useKeystore != null) {
+                storeFile useKeystore
+                storePassword System.getenv('POCKET_STORE_PASSWORD') ?: 'pocketone-dev-pass'
+                keyAlias System.getenv('POCKET_KEY_ALIAS') ?: 'pocketone'
+                keyPassword System.getenv('POCKET_KEY_PASSWORD') ?: 'pocketone-dev-pass'
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            // Постоянный ключ из android/signing: без него обновления не ставятся
+            // поверх старой версии (Android видит разные сертификаты).
+            signingConfig useKeystore != null ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources.excludes += ['META-INF/*.kotlin_module']
+    }
+}
+
+dependencies {
+    // Единственная зависимость: FileProvider для установки скачанного APK.
+    implementation 'androidx.core:core:1.13.1'
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pocket One</string>
+    <string name="guide_title">GUIDE</string>
+    <string name="cat_games">Игры</string>
+    <string name="cat_emulators">Эмуляторы</string>
+    <string name="cat_updates">Обновления</string>
+    <string name="cat_settings">Настройки</string>
+    <string name="no_games">Игр не найдено — добавьте папку с образами</string>
+    <string name="check_update">Проверить обновление</string>
+    <string name="auto_update">Автообновление</string>
+    <string name="scan_folder">Добавить папку с играми</string>
+    <string name="version_fmt">Версия %1$s (сборка %2$d)</string>
+</resources>

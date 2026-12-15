@@ -18,6 +18,14 @@
   ],
   "sections": [
     {
+      "id": "consoles",
+      "path": "consoles/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Консоли — каталог открытых эмуляторов PS1–PS4, Xbox и бесплатных homebrew-игр"
+    },
+    {
       "id": "isocity",
       "path": "isocity/index.html",
       "kind": "game",
