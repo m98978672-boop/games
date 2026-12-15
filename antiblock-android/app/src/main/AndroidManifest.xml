@@ -40,6 +40,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Отдельное окно журнала: ошибки, запуски и время, которое прошло. -->
+        <activity
+            android:name=".LogActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Встроенный плеер: видео с альтернативных клиентов YouTube. -->
         <activity
             android:name=".PlayerActivity"

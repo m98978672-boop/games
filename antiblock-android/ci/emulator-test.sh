@@ -10,8 +10,9 @@
 #    подтверждает установку и проверяет, что версия сменилась. GitHub
 #    ограничивает запросы к API (60 в час с одного адреса), поэтому при
 #    отказе тест ждёт сброса лимита и запускает приложение заново.
-# 4. Проверяет нативную часть новой версии: самопроверку логики, все разделы,
-#    кнопку «Включить всё», открытие ссылки системой, встроенный плеер.
+# 4. Проверяет нативную часть новой версии: самопроверку логики, окно журнала,
+#    все разделы, белый список, кнопку «Включить всё», открытие ссылки
+#    системой, встроенный плеер.
 # 5. Поворачивает экран и жмёт «Назад»: приложение не должно падать.
 #
 # Эмулятор на runner'е идёт без KVM (программно), поэтому все ожидания
@@ -762,7 +763,7 @@ else
 fi
 
 # ── Нативный интерфейс ────────────────────────────────────────────────────
-app_log | grep -q "ui ready sections=9" || fail "приложение не собрало разделы (нет «ui ready sections=9»)"
+app_log | grep -q "ui ready sections=10" || fail "приложение не собрало разделы (нет «ui ready sections=10»)"
 app_log | grep -q "tab shown start" || fail "нет вкладки «Включить» (нет «tab shown start»)"
 wait_log "data ready" 180 "списки инстансов и прокси загружены"
 log "списки: $(app_log | grep -o 'data ready.*' | tail -n 1 || true)"
@@ -777,14 +778,30 @@ wait_log "ui ready" 300 "приложение запустилось"
 wait_log_unless "selfcheck ok" "selfcheck failed" 300 "самопроверка логики"
 log "самопроверка логики пройдена"
 
+# ── Окно журнала ──────────────────────────────────────────────────────────
+start_app --es apkcheck log
+wait_log "log window shown" 60 "окно журнала открылось"
+app_running || fail "приложение упало в окне журнала"
+clear_anr
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+wait_log "log window closed" 60 "окно журнала закрылось"
+app_running || fail "приложение не вернулось из окна журнала"
+log "окно журнала открывается и закрывается"
+
 # ── Разделы ───────────────────────────────────────────────────────────────
-for section in link player mirrors subs diag tools settings about; do
+for section in link player mirrors subs whitelist diag tools settings about; do
   clear_anr
   start_app --es section "$section"
   wait_log "section shown $section" 60 "раздел $section"
   app_running || fail "приложение упало на разделе $section"
 done
 log "все разделы открываются"
+
+# ── Белый список и узлы VPN ───────────────────────────────────────────────
+start_app --es apkcheck whitelist
+wait_log_unless "whitelist done" "whitelist failed" 400 "проверка белого списка и узлов VPN"
+log "белый список: $(app_log | grep -o 'whitelist done.*' | tail -n 1 || true)"
+app_running || fail "приложение упало на проверке белого списка"
 
 # ── Одна кнопка «Включить всё» ────────────────────────────────────────────
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true

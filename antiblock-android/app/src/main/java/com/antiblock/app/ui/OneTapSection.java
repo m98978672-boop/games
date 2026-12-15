@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.antiblock.app.Engine;
+import com.antiblock.app.EventLog;
 import com.antiblock.app.MainActivity;
 import com.antiblock.app.logic.InstanceLogic;
 
@@ -69,6 +70,7 @@ public final class OneTapSection implements Section {
     private boolean running;
     private boolean finished;
     private int step;
+    private long op;
     /** Номер запуска: ответы прошлого запуска не трогают строки нового. */
     private int generation;
 
@@ -140,6 +142,7 @@ public final class OneTapSection implements Section {
         finished = false;
         step = 0;
         generation++;
+        op = EventLog.begin("Включить всё");
         power.setEnabled(false);
         power.setText("⏳ Включаю…");
         summary.setVisibility(View.GONE);
@@ -219,6 +222,7 @@ public final class OneTapSection implements Section {
             describe(index, value);
         } catch (RuntimeException e) {
             Log.e(TAG, "onetap failed at " + NAMES[index] + ": " + e, e);
+            EventLog.error("Включить всё", "шаг «" + LABELS[index] + "»: " + e);
             set(index, FAIL, LABELS[index] + ": ошибка — см. журнал");
         }
         if (index < LAST) run(index + 1);
@@ -297,11 +301,15 @@ public final class OneTapSection implements Section {
         updateSummary();
         int ok = 0;
         int failed = 0;
+        int warned = 0;
         for (int state : states) {
             if (state == OK) ok++;
             else if (state == FAIL) failed++;
+            else if (state == WARN) warned++;
         }
         Log.i(TAG, "onetap done ok=" + ok + " failed=" + failed + " of=" + rows.length);
+        EventLog.end(op, failed > 0 ? EventLog.ERROR : warned > 0 ? EventLog.WARN : EventLog.LAUNCH,
+                "успешно: " + ok + ", с предупреждением: " + warned + ", ошибок: " + failed);
         host.refreshStatus();
     }
 

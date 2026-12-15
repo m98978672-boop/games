@@ -5,6 +5,8 @@ import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URL;
 import java.util.Locale;
 
@@ -109,6 +111,27 @@ public final class Http {
             if (to.startsWith("http://") && url.regionMatches(true, 0, "https://", 0, 8)) return false;
         }
         return true;
+    }
+
+    /**
+     * Открыт ли TCP-порт: без TLS и без HTTP. В белом списке соединение с
+     * сервером VPN может проходить на уровне TCP, а может обрываться —
+     * это и проверяем.
+     */
+    public static boolean tcp(String host, int port, int timeoutMs) {
+        Socket socket = new Socket();
+        try {
+            socket.connect(new InetSocketAddress(host, port), timeoutMs);
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            try {
+                socket.close();
+            } catch (Exception ignored) {
+                // сокет уже закрыт
+            }
+        }
     }
 
     private static String read(HttpURLConnection conn, int code, int maxBytes) {

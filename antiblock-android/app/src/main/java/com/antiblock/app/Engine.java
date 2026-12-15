@@ -24,6 +24,8 @@ import com.antiblock.app.logic.PlayerLogic;
 import com.antiblock.app.logic.ProbeCache;
 import com.antiblock.app.logic.SubsLogic;
 import com.antiblock.app.logic.Tasks;
+import com.antiblock.app.logic.VlessLogic;
+import com.antiblock.app.logic.WhiteListLogic;
 import com.antiblock.app.model.LinkTarget;
 import com.antiblock.app.model.Method;
 import com.antiblock.app.model.Service;
@@ -33,6 +35,7 @@ import com.antiblock.app.util.Json;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -164,6 +167,7 @@ public final class Engine {
                     value = job.call();
                 } catch (Exception e) {
                     Log.w(TAG, "задача упала: " + e, e);
+                    EventLog.error("Движок", "задача упала: " + e);
                     value = null;
                 }
                 final T result = value;
@@ -321,6 +325,7 @@ public final class Engine {
 
     /** Подгрузить списки инстансов и прокси (кэш → сеть → резерв). */
     public void ensureData(Done<Void> done) {
+        final long op = EventLog.begin("Загрузка списков");
         submit(new Callable<Void>() {
             @Override
             public Void call() {
@@ -328,7 +333,19 @@ public final class Engine {
                 loadInstances();
                 return null;
             }
-        }, done);
+        }, new Done<Void>() {
+            @Override
+            public void on(Void value) {
+                InstanceLogic.Instances inst = instances;
+                if (inst == null) {
+                    EventLog.end(op, EventLog.WARN, "списки не загрузились — встроенный резерв");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "прокси: " + autoProxies().size()
+                            + ", клиенты YouTube: " + inst.inv.size() + " + " + inst.piped.size());
+                }
+                if (done != null) done.on(value);
+            }
+        });
     }
 
     /** Скачать файл с сайта. База, которая ответила, запоминается и пробуется первой. */
@@ -346,7 +363,21 @@ public final class Engine {
                 return body;
             }
         }
+        // Сайт закрыт (блокировка или белый список) — последний шанс: ретранслятор.
+        Http.Resp via = relayGet(Catalog.SITE_ROOT + "antiblock/" + name, 12_000, 4 * 1024 * 1024, "*/*");
+        if (via != null && via.ok() && via.body != null && via.body.length() > 2) {
+            Log.i(TAG, "asset via relay " + name);
+            return via.body;
+        }
+        EventLog.error("Списки", "не скачался " + name + " ни с сайта, ни через ретранслятор");
         return null;
+    }
+
+    /** Скачать адрес через ретранслятор (если он включён). */
+    private Http.Resp relayGet(String url, int timeoutMs, int maxBytes, String accept) {
+        MethodLogic.Relay relay = prefs.relay();
+        if (!relay.enabled || !isHttp(url)) return null;
+        return Http.get(relay.wrap(url), timeoutMs, true, maxBytes, accept);
     }
 
     private void loadInstances() {
@@ -509,6 +540,7 @@ public final class Engine {
 
     /** Открыть сервис: приложение → быстрый путь → гонка. */
     public void openService(final Service svc, final OpenLogic.Progress progress, Done<OpenLogic.Outcome> done) {
+        final long op = EventLog.begin("Открываю «" + svc.name + "»");
         submit(new Callable<OpenLogic.Outcome>() {
             @Override
             public OpenLogic.Outcome call() {
@@ -518,7 +550,13 @@ public final class Engine {
                 saveFastest();
                 return outcome;
             }
-        }, done);
+        }, new Done<OpenLogic.Outcome>() {
+            @Override
+            public void on(OpenLogic.Outcome outcome) {
+                noteOutcome(op, outcome);
+                if (done != null) done.on(outcome);
+            }
+        });
     }
 
     /** Что получилось из ссылки. */
@@ -547,6 +585,7 @@ public final class Engine {
 
     /** Разобрать ввод и собрать способы (в фоне: может понадобиться сеть). */
     public void prepareLink(final String raw, Done<Prepared> done) {
+        final long op = EventLog.begin("Разбор ссылки");
         submit(new Callable<Prepared>() {
             @Override
             public Prepared call() {
@@ -557,11 +596,23 @@ public final class Engine {
                         : new LinkLogic.Built();
                 return new Prepared(target, built);
             }
-        }, done);
+        }, new Done<Prepared>() {
+            @Override
+            public void on(Prepared prepared) {
+                if (prepared == null || !prepared.target.ok) {
+                    EventLog.end(op, EventLog.WARN, "ссылка не распознана");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "распознано: " + prepared.target.label
+                            + ", способов: " + prepared.built.methods.size());
+                }
+                if (done != null) done.on(prepared);
+            }
+        });
     }
 
     /** Открыть разобранную ссылку. */
     public void openLink(final LinkTarget target, final OpenLogic.Progress progress, Done<LinkResult> done) {
+        final long op = EventLog.begin("Открываю ссылку");
         submit(new Callable<LinkResult>() {
             @Override
             public LinkResult call() {
@@ -572,11 +623,18 @@ public final class Engine {
                 saveFastest();
                 return new LinkResult(target, built, outcome);
             }
-        }, done);
+        }, new Done<LinkResult>() {
+            @Override
+            public void on(LinkResult result) {
+                noteOutcome(op, result == null ? null : result.outcome);
+                if (done != null) done.on(result);
+            }
+        });
     }
 
     /** Проверить все способы всех сервисов; возвращает, сколько ответило. */
     public void checkAll(Done<int[]> done) {
+        final long op = EventLog.begin("Проверка способов");
         submit(new Callable<int[]>() {
             @Override
             public int[] call() {
@@ -614,7 +672,19 @@ public final class Engine {
                 saveFastest();
                 return count;
             }
-        }, done);
+        }, new Done<int[]>() {
+            @Override
+            public void on(int[] count) {
+                if (count == null) {
+                    EventLog.end(op, EventLog.ERROR, "не удалось проверить");
+                } else if (count[0] == 0) {
+                    EventLog.end(op, EventLog.WARN, "ни один способ не ответил (проверяли " + count[1] + ")");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "отвечают " + count[0] + " из " + count[1]);
+                }
+                if (done != null) done.on(count);
+            }
+        });
     }
 
     // ─── Открытие адресов системой ─────────────────────────────────────────
@@ -631,13 +701,16 @@ public final class Engine {
         try {
             activity.startActivity(intent);
             Log.i(TAG, "open external ok " + schemeOf(url));
+            EventLog.launch("Открытие", "открыто: " + brief(url));
             return true;
         } catch (ActivityNotFoundException e) {
             Log.i(TAG, "open external failed " + schemeOf(url) + ": no app");
+            EventLog.error("Открытие", "нет приложения для " + brief(url));
             if (!quiet) toast("На устройстве нет приложения для этой ссылки");
             return false;
         } catch (Exception e) {
             Log.w(TAG, "open external failed " + schemeOf(url) + ": " + e);
+            EventLog.error("Открытие", "не удалось открыть " + brief(url) + ": " + e);
             if (!quiet) toast("Не удалось открыть ссылку");
             return false;
         }
@@ -673,8 +746,10 @@ public final class Engine {
             if (intent == null) return false;
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             activity.startActivity(intent);
+            EventLog.launch("Запуск", "запущено приложение " + pkg);
             return true;
         } catch (Exception e) {
+            EventLog.warn("Запуск", "не удалось запустить " + pkg);
             return false;
         }
     }
@@ -710,12 +785,23 @@ public final class Engine {
 
     /** Статус WARP: текст trace (или null, если не удалось) — уже с кэшем. */
     public void checkWarp(final boolean force, Done<String> done) {
+        final long op = EventLog.begin("Проверка WARP");
         submit(new Callable<String>() {
             @Override
             public String call() {
                 return trace(force);
             }
-        }, done);
+        }, new Done<String>() {
+            @Override
+            public void on(String text) {
+                if (text == null) {
+                    EventLog.end(op, EventLog.WARN, "1.1.1.1 не ответил");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "on".equals(warpState()) ? "WARP включён" : "WARP выключен");
+                }
+                if (done != null) done.on(text);
+            }
+        });
     }
 
     private String trace(boolean force) {
@@ -761,6 +847,7 @@ public final class Engine {
     }
 
     public void checkSubs(Done<SubsState> done) {
+        final long op = EventLog.begin("Проверка подписок");
         submit(new Callable<SubsState>() {
             @Override
             public SubsState call() {
@@ -796,7 +883,17 @@ public final class Engine {
                 bestNodes = count;
                 return new SubsState(best, count, alive);
             }
-        }, done);
+        }, new Done<SubsState>() {
+            @Override
+            public void on(SubsState state) {
+                if (state == null || state.best == null) {
+                    EventLog.end(op, EventLog.WARN, "каналы подписки не ответили");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "канал: " + state.best.name + ", узлов: " + state.nodes);
+                }
+                if (done != null) done.on(state);
+            }
+        });
     }
 
     // ─── Диагностика ───────────────────────────────────────────────────────
@@ -819,6 +916,7 @@ public final class Engine {
     }
 
     public void runDiagnostics(Done<Diag> done) {
+        final long op = EventLog.begin("Диагностика сети");
         submit(new Callable<Diag>() {
             @Override
             public Diag call() {
@@ -915,13 +1013,25 @@ public final class Engine {
                 DiagLogic.verdict(report, online, directOk > 0, !working.isEmpty(), relayOk);
                 return new Diag(report, directOk, targets.length, working.size(), relayOk);
             }
-        }, done);
+        }, new Done<Diag>() {
+            @Override
+            public void on(Diag diag) {
+                if (diag == null) {
+                    EventLog.end(op, EventLog.ERROR, "диагностика не завершилась");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "прямые адреса: " + diag.directOk + " из " + diag.directTotal
+                            + ", DoH: " + diag.dohOk + ". " + diag.report.verdict);
+                }
+                if (done != null) done.on(diag);
+            }
+        });
     }
 
     // ─── Зеркала ───────────────────────────────────────────────────────────
 
     /** Проверить зеркала страницы; массив: 1 — отвечает, 0 — нет. */
     public void checkMirrors(Done<int[]> done) {
+        final long op = EventLog.begin("Проверка зеркал");
         submit(new Callable<int[]>() {
             @Override
             public int[] call() {
@@ -940,7 +1050,21 @@ public final class Engine {
                 latch.await(10_000L);
                 return result;
             }
-        }, done);
+        }, new Done<int[]>() {
+            @Override
+            public void on(int[] result) {
+                int ok = 0;
+                if (result != null) {
+                    for (int v : result) {
+                        if (v == 1) ok++;
+                    }
+                }
+                if (result == null) EventLog.end(op, EventLog.WARN, "не удалось проверить");
+                else EventLog.end(op, ok > 0 ? EventLog.INFO : EventLog.WARN,
+                        "отвечают " + ok + " из " + result.length);
+                if (done != null) done.on(result);
+            }
+        });
     }
 
     // ─── Встроенный плеер ──────────────────────────────────────────────────
@@ -950,8 +1074,16 @@ public final class Engine {
         public String get(String url, int timeoutMs) {
             Http.Resp resp = Http.get(url, timeoutMs, true, 4 * 1024 * 1024, "application/json");
             if (resp != null && resp.ok()) return resp.body;
+            String how = resp == null ? "no answer" : "http " + resp.code;
+            // Напрямую клиент не ответил (блокировка или белый список) — пробуем ретранслятор.
+            Http.Resp via = relayGet(url, 12_000, 4 * 1024 * 1024, "application/json");
+            if (via != null && via.ok() && via.body != null && via.body.length() > 1) {
+                Log.i(TAG, "player fetch via relay " + hostOf(url));
+                return via.body;
+            }
             // По журналу видно, почему клиент не отдал потоки: не ответил или ответил ошибкой.
-            Log.i(TAG, "player fetch " + (resp == null ? "no answer" : "http " + resp.code) + " " + hostOf(url));
+            Log.i(TAG, "player fetch " + how + " " + hostOf(url));
+            EventLog.warn("Плеер", "клиент не ответил: " + hostOf(url));
             return null;
         }
     };
@@ -974,6 +1106,7 @@ public final class Engine {
 
     /** Запросить инфо о видео у живых инстансов. */
     public void fetchVideo(final String id, Done<PlayerLogic.VideoResult> done) {
+        final long op = EventLog.begin("Поиск потоков видео");
         submit(new Callable<PlayerLogic.VideoResult>() {
             @Override
             public PlayerLogic.VideoResult call() {
@@ -984,11 +1117,23 @@ public final class Engine {
                 opts.max = 3;
                 return PlayerLogic.fetchVideo(candidates(true), id, fetcher, pool, opts);
             }
-        }, done);
+        }, new Done<PlayerLogic.VideoResult>() {
+            @Override
+            public void on(PlayerLogic.VideoResult result) {
+                if (result != null && result.info != null) {
+                    EventLog.end(op, EventLog.INFO, "потоки получены: "
+                            + (result.info.source != null ? result.info.source.label() : "неизвестный источник"));
+                } else {
+                    EventLog.end(op, EventLog.WARN, "ни один клиент не отдал потоки");
+                }
+                if (done != null) done.on(result);
+            }
+        });
     }
 
     /** Поиск по YouTube через альтернативные клиенты. */
     public void search(final String query, Done<PlayerLogic.SearchResult> done) {
+        final long op = EventLog.begin("Поиск видео");
         submit(new Callable<PlayerLogic.SearchResult>() {
             @Override
             public PlayerLogic.SearchResult call() {
@@ -999,7 +1144,15 @@ public final class Engine {
                 opts.max = 1;
                 return PlayerLogic.fetchSearch(candidates(false), query, fetcher, pool, opts);
             }
-        }, done);
+        }, new Done<PlayerLogic.SearchResult>() {
+            @Override
+            public void on(PlayerLogic.SearchResult result) {
+                int found = result == null || result.items == null ? 0 : result.items.size();
+                EventLog.end(op, found > 0 ? EventLog.INFO : EventLog.WARN,
+                        found > 0 ? "найдено видео: " + found : "ничего не найдено");
+                if (done != null) done.on(result);
+            }
+        });
     }
 
     /** Запомнить источник, который реально отдал видео: в следующий раз его пробуем первым. */
@@ -1009,7 +1162,247 @@ public final class Engine {
                 .put("base", source.base).put("ts", System.currentTimeMillis())));
     }
 
+    // ─── Белый список ──────────────────────────────────────────────────────
+
+    /** Что отвечает в сети прямо сейчас. */
+    public static final class WhiteListState {
+        /** По порядку WhiteListLogic.HOSTS. */
+        public final boolean[] ok;
+        public final int kind;
+        public final boolean relayOk;
+        public final boolean warpOk;
+
+        WhiteListState(boolean[] ok, int kind, boolean relayOk, boolean warpOk) {
+            this.ok = ok;
+            this.kind = kind;
+            this.relayOk = relayOk;
+            this.warpOk = warpOk;
+        }
+    }
+
+    /** Проверить, что открыто в сети: разрешённые сервисы, фронты и контрольные адреса. */
+    public void checkWhiteList(Done<WhiteListState> done) {
+        final long op = EventLog.begin("Проверка белого списка");
+        submit(new Callable<WhiteListState>() {
+            @Override
+            public WhiteListState call() {
+                final List<WhiteListLogic.Host> hosts = WhiteListLogic.HOSTS;
+                final boolean[] ok = new boolean[hosts.size()];
+                Tasks.Latch latch = new Tasks.Latch(hosts.size());
+                for (int i = 0; i < hosts.size(); i++) {
+                    final int index = i;
+                    pool.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                ok[index] = Http.probe(hosts.get(index).url, 4000);
+                            } catch (Exception e) {
+                                ok[index] = false;
+                            } finally {
+                                latch.done();
+                            }
+                        }
+                    });
+                }
+                latch.await(25_000L);
+                MethodLogic.Relay relay = prefs.relay();
+                boolean relayOk = relay.enabled && Http.probe(relay.base, 5000);
+                return new WhiteListState(ok, WhiteListLogic.classify(ok), relayOk,
+                        WhiteListLogic.isUp(ok, WhiteListLogic.WARP_ID));
+            }
+        }, new Done<WhiteListState>() {
+            @Override
+            public void on(WhiteListState state) {
+                if (state == null) {
+                    EventLog.end(op, EventLog.ERROR, "не удалось проверить");
+                } else {
+                    EventLog.end(op, state.kind == WhiteListLogic.KIND_OPEN ? EventLog.INFO : EventLog.WARN,
+                            WhiteListLogic.title(state.kind, state.ok));
+                }
+                if (done != null) done.on(state);
+            }
+        });
+    }
+
+    /** Узлы подписки и насколько они проходимы. */
+    public static final class NodesState {
+        /** Проверенные узлы, от лучших к худшим. */
+        public final List<VlessLogic.Node> nodes;
+        public final List<WhiteListLogic.Verdict> verdicts;
+        /** Сколько узлов всего в подписке. */
+        public final int total;
+        /** Откуда скачали («jsDelivr», «зеркало», «ретранслятор») или "" — не скачалось. */
+        public final String source;
+        /** Узлы из списка «для белых списков»: порт и SNI уже проверены автором списка. */
+        public final boolean curated;
+
+        NodesState(List<VlessLogic.Node> nodes, List<WhiteListLogic.Verdict> verdicts, int total, String source,
+                   boolean curated) {
+            this.nodes = nodes;
+            this.verdicts = verdicts;
+            this.total = total;
+            this.source = source;
+            this.curated = curated;
+        }
+    }
+
+    /** Сколько узлов проверяем: подписка бывает на сотни узлов. */
+    private static final int MAX_NODE_CHECKS = 40;
+
+    /** Скачать подписку и проверить, какие её узлы проходят через сеть. */
+    public void checkNodes(Done<NodesState> done) {
+        final long op = EventLog.begin("Проверка узлов VPN");
+        submit(new Callable<NodesState>() {
+            @Override
+            public NodesState call() {
+                String source = "";
+                boolean curated = false;
+                List<SubsLogic.Channel> channels = new ArrayList<SubsLogic.Channel>();
+                channels.add(subChannel());
+                for (SubsLogic.Channel ch : SubsLogic.CHANNELS) {
+                    if (!channels.contains(ch)) channels.add(ch);
+                }
+                // Сначала список «для белых списков» (узлы уже отобраны под них),
+                // потом общий список подписки. Если вместо списка пришла страница
+                // заглушки или файл пуст — берём следующий.
+                VlessLogic.Parsed parsed = VlessLogic.parse(null);
+                String[] paths = { SubsLogic.PROBE_FILE, SubsLogic.DEFAULT_PATH };
+                for (int p = 0; p < paths.length && parsed.nodes.isEmpty(); p++) {
+                    String text = null;
+                    String from = "";
+                    for (SubsLogic.Channel ch : channels) {
+                        text = Http.text(ch.base + paths[p], 8000);
+                        if (text != null && text.length() > 2) {
+                            from = ch.name;
+                            break;
+                        }
+                        text = null;
+                    }
+                    if (text == null) {
+                        Http.Resp via = relayGet(SubsLogic.JSDELIVR.base + paths[p], 12_000, 4 * 1024 * 1024, "*/*");
+                        if (via != null && via.ok() && via.body != null && via.body.length() > 2) {
+                            text = via.body;
+                            from = "ретранслятор";
+                        }
+                    }
+                    if (text == null) continue;
+                    VlessLogic.Parsed candidate = VlessLogic.parse(text);
+                    if (candidate.nodes.isEmpty()) continue;
+                    parsed = candidate;
+                    source = from;
+                    curated = p == 0;
+                }
+                final List<VlessLogic.Node> picked = WhiteListLogic.pick(parsed.nodes, MAX_NODE_CHECKS);
+
+                // Сначала домены SNI (у соседних узлов они часто общие), потом порты серверов.
+                final List<String> snis = new ArrayList<String>();
+                for (VlessLogic.Node n : picked) {
+                    String host = sniHost(n);
+                    if (host != null && !snis.contains(host)) snis.add(host);
+                }
+                final boolean[] sniOk = new boolean[snis.size()];
+                Tasks.Latch latch1 = new Tasks.Latch(snis.size());
+                for (int i = 0; i < snis.size(); i++) {
+                    final int index = i;
+                    pool.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                sniOk[index] = Http.probe("https://" + snis.get(index) + "/", 3000);
+                            } catch (Exception e) {
+                                sniOk[index] = false;
+                            } finally {
+                                latch1.done();
+                            }
+                        }
+                    });
+                }
+                latch1.await(30_000L);
+
+                final boolean[] tcpOk = new boolean[picked.size()];
+                Tasks.Latch latch2 = new Tasks.Latch(picked.size());
+                for (int i = 0; i < picked.size(); i++) {
+                    final int index = i;
+                    pool.execute(new Runnable() {
+                        @Override
+                        public void run() {
+                            try {
+                                tcpOk[index] = Http.tcp(picked.get(index).address, picked.get(index).port, 3000);
+                            } catch (Exception e) {
+                                tcpOk[index] = false;
+                            } finally {
+                                latch2.done();
+                            }
+                        }
+                    });
+                }
+                latch2.await(40_000L);
+
+                List<WhiteListLogic.Verdict> verdicts = new ArrayList<WhiteListLogic.Verdict>();
+                for (int i = 0; i < picked.size(); i++) {
+                    String host = sniHost(picked.get(i));
+                    verdicts.add(WhiteListLogic.judge(picked.get(i), tcpOk[i],
+                            host != null && sniOk[snis.indexOf(host)], curated));
+                }
+                WhiteListLogic.sort(picked, verdicts);
+                return new NodesState(picked, verdicts, parsed.nodes.size(), source, curated);
+            }
+        }, new Done<NodesState>() {
+            @Override
+            public void on(NodesState state) {
+                if (state == null) {
+                    EventLog.end(op, EventLog.ERROR, "не удалось проверить");
+                } else if (state.nodes.isEmpty()) {
+                    EventLog.end(op, EventLog.WARN, "подписка недоступна или пуста");
+                } else {
+                    EventLog.end(op, EventLog.INFO, "узлов: " + state.total + ", подходит: "
+                            + WhiteListLogic.count(state.verdicts, WhiteListLogic.GOOD));
+                }
+                if (done != null) done.on(state);
+            }
+        });
+    }
+
+    /** Домен SNI, который можно проверить как обычный сайт; null — проверять нечего. */
+    private static String sniHost(VlessLogic.Node node) {
+        String sni = node.sni;
+        if (sni.isEmpty() || VlessLogic.isIp(sni)) return null;
+        for (int i = 0; i < sni.length(); i++) {
+            char c = sni.charAt(i);
+            boolean okChar = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                    || c == '.' || c == '-';
+            if (!okChar) return null;
+        }
+        return sni.toLowerCase(Locale.US);
+    }
+
     // ─── Прочее ────────────────────────────────────────────────────────────
+
+    /** Адрес без параметров — для журнала. */
+    static String brief(String url) {
+        if (url == null) return "";
+        String s = url.trim();
+        int q = s.indexOf('?');
+        if (q >= 0) s = s.substring(0, q);
+        int h = s.indexOf('#');
+        if (h >= 0) s = s.substring(0, h);
+        if (s.length() > 80) s = s.substring(0, 77) + "…";
+        return s;
+    }
+
+    /** Запись в журнал о том, чем закончилось открытие. */
+    private static void noteOutcome(long op, OpenLogic.Outcome outcome) {
+        if (outcome == null) {
+            EventLog.end(op, EventLog.ERROR, "не удалось проверить способы");
+        } else if ("app".equals(outcome.opened)) {
+            EventLog.end(op, EventLog.LAUNCH, "открыто в приложении");
+        } else if ("web".equals(outcome.opened) && outcome.win != null) {
+            EventLog.end(op, EventLog.LAUNCH, "открыто: " + outcome.win.m.label
+                    + (outcome.win.ms > 0 ? " · " + outcome.win.ms + " мс" : ""));
+        } else {
+            EventLog.end(op, EventLog.ERROR, "ни один способ не ответил");
+        }
+    }
 
     /** Сбросить настройки, свои сервисы и кэши. */
     public void resetAll() {
@@ -1029,6 +1422,7 @@ public final class Engine {
         instances = null;
         warpText = null;
         warpTs = 0L;
+        EventLog.info("Настройки", "всё сброшено");
     }
 
     /** Короткая сводка для строки статуса. */

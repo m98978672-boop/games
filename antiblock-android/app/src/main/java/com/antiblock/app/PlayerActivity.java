@@ -71,6 +71,7 @@ public class PlayerActivity extends Activity {
         engine = new Engine(this);
         setContentView(build());
         Log.i(TAG, "player ready");
+        EventLog.launch("Плеер", "плеер открыт");
         String id = getIntent().getStringExtra(EXTRA_ID);
         String query = getIntent().getStringExtra(EXTRA_QUERY);
         if (id != null && PlayerLogic.isVideoId(id)) {
@@ -234,6 +235,7 @@ public class PlayerActivity extends Activity {
                 loading = false;
                 if (result == null || result.info == null) {
                     Log.i(TAG, "player result none id=" + id);
+                    EventLog.warn("Плеер", "клиенты не отдали потоки для " + id);
                     title.setText("Не нашлось потоков");
                     status.setText("❌ Ни один клиент не отдал потоки. Открой видео другим способом ниже или включи VPN (1.1.1.1).");
                     status.setTextColor(Ui.BAD);
@@ -241,6 +243,7 @@ public class PlayerActivity extends Activity {
                     return;
                 }
                 Log.i(TAG, "player result ok id=" + id + " source=" + sourceLabel(result.info));
+                EventLog.info("Плеер", "потоки получены: " + sourceLabel(result.info));
                 engine.rememberPlayerSource(result.info.source);
                 if (result.alts != null) queue.addAll(result.alts);
                 collectMore(result.more);
@@ -343,6 +346,7 @@ public class PlayerActivity extends Activity {
 
     private void onStreamError(int what, int extra) {
         Log.i(TAG, "player stream error what=" + what + " extra=" + extra + " id=" + videoId);
+        EventLog.error("Плеер", "поток не воспроизвёлся (код " + what + "/" + extra + ")");
         if (!hlsTried && current != null && !audioOnly.isChecked()
                 && current.hls != null && !current.hls.isEmpty()) {
             start(current.hls, "HLS", true);
@@ -361,6 +365,7 @@ public class PlayerActivity extends Activity {
         }
         status.setText("❌ " + why + ". Открой видео в браузере или включи VPN (1.1.1.1).");
         status.setTextColor(Ui.BAD);
+        EventLog.error("Плеер", why + " — источники кончились");
     }
 
     private void togglePlay() {

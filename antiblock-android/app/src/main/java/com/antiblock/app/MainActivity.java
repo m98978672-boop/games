@@ -37,6 +37,7 @@ import com.antiblock.app.ui.SettingsSection;
 import com.antiblock.app.ui.SubsSection;
 import com.antiblock.app.ui.ToolsSection;
 import com.antiblock.app.ui.Ui;
+import com.antiblock.app.ui.WhiteListSection;
 import com.antiblock.app.util.Qr;
 
 import java.util.ArrayList;
@@ -55,6 +56,8 @@ import java.util.concurrent.Callable;
  * Для смоук-теста в CI: запуск с extra
  *   apkcheck=1        — прогнать самопроверку логики (журнал: «selfcheck ok»);
  *   apkcheck=onetap   — нажать кнопку «Включить всё» (журнал: «onetap done …»);
+ *   apkcheck=log      — открыть окно журнала (журнал: «log window shown»);
+ *   apkcheck=whitelist — проверить белый список и узлы VPN (журнал: «whitelist done …»);
  *   apkcheck=open     — открыть адрес из extra url;
  *   apkcheck=player   — открыть видео из extra id во встроенном плеере;
  *   section=<id>      — сразу показать раздел (журнал: «section shown <id>»).
@@ -71,6 +74,7 @@ public class MainActivity extends Activity {
     private static final int MENU_SHARE = 2;
     private static final int MENU_BROWSER = 3;
     private static final int MENU_ABOUT = 4;
+    private static final int MENU_LOG = 5;
 
     private Engine engine;
     private UpdateManager updates;
@@ -158,6 +162,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         updates.release();
         engine.release();
+        EventLog.cancelAll("приложение закрыто");
         super.onDestroy();
     }
 
@@ -185,6 +190,12 @@ public class MainActivity extends Activity {
         TextView title = Ui.text(this, "Антиблок", Ui.INK, 22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         top.addView(title, Ui.grow());
+        top.addView(Ui.button(this, "📜", false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openLog();
+            }
+        }));
         favButton = Ui.button(this, "⭐", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -258,6 +269,7 @@ public class MainActivity extends Activity {
         addSection(new PlayerSection(this));
         addSection(new MirrorsSection(this));
         addSection(new SubsSection(this));
+        addSection(new WhiteListSection(this));
         addSection(new DiagSection(this));
         addSection(new ToolsSection(this));
         addSection(new SettingsSection(this));
@@ -307,6 +319,7 @@ public class MainActivity extends Activity {
             current = id;
             scroll.scrollTo(0, 0);
             Log.i(TAG, "section shown " + id);
+            EventLog.info("Экран", "открыт раздел: " + next.title());
         }
         next.onShow();
     }
@@ -415,9 +428,15 @@ public class MainActivity extends Activity {
     }
 
     public void openPlayer(String videoId) {
+        EventLog.launch("Плеер", "открыт плеер: " + videoId);
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra(PlayerActivity.EXTRA_ID, videoId);
         startActivity(intent);
+    }
+
+    /** Отдельное окно журнала: ошибки, запуски и время, которое прошло. */
+    public void openLog() {
+        startActivity(new Intent(this, LogActivity.class));
     }
 
     public void checkUpdates() {
@@ -519,6 +538,8 @@ public class MainActivity extends Activity {
                 selfCheckRunning = false;
                 boolean passed = Boolean.TRUE.equals(ok);
                 Log.i(TAG, "selfcheck " + (passed ? "ok" : "failed"));
+                EventLog.add(passed ? EventLog.INFO : EventLog.ERROR, "Самопроверка",
+                        passed ? "логика в порядке" : "самопроверка не пройдена");
                 if (!silent && done == null) {
                     toast(passed ? "Самопроверка пройдена" : "Самопроверка не пройдена — см. журнал");
                 }
@@ -536,6 +557,12 @@ public class MainActivity extends Activity {
             runSelfCheck(true, null);
         } else if ("onetap".equals(check)) {
             oneTap.start();
+        } else if ("log".equals(check)) {
+            openLog();
+        } else if ("whitelist".equals(check)) {
+            showSection("whitelist");
+            Section list = sections.get("whitelist");
+            if (list instanceof WhiteListSection) ((WhiteListSection) list).check();
         } else if ("open".equals(check)) {
             boolean ok = engine.openUri(intent.getStringExtra(EXTRA_URL), true);
             Log.i(TAG, "apkcheck open " + (ok ? "ok" : "failed"));
@@ -567,6 +594,7 @@ public class MainActivity extends Activity {
         menu.add(Menu.NONE, MENU_SHARE, Menu.NONE, "Поделиться");
         menu.add(Menu.NONE, MENU_BROWSER, Menu.NONE, R.string.menu_open_in_browser);
         menu.add(Menu.NONE, MENU_ABOUT, Menu.NONE, R.string.menu_about);
+        menu.add(Menu.NONE, MENU_LOG, Menu.NONE, "Журнал");
         return true;
     }
 
@@ -584,6 +612,9 @@ public class MainActivity extends Activity {
                 return true;
             case MENU_ABOUT:
                 showSection("about");
+                return true;
+            case MENU_LOG:
+                openLog();
                 return true;
             default:
                 return super.onOptionsItemSelected(item);

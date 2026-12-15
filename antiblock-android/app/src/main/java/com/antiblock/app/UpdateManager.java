@@ -278,6 +278,7 @@ final class UpdateManager {
             // Сеть могла отвалиться на минуту: не ждём полные 6 часов, пробуем ещё раз через полчаса.
             prefs.edit().putLong(KEY_LAST_CHECK, now - CHECK_INTERVAL_MS + RETRY_INTERVAL_MS).apply();
             Log.w(TAG, "update check failed: " + result.error);
+            EventLog.error("Обновление", "проверка не удалась: " + result.error);
             if (manual) toast(result.error);
             return;
         }
@@ -285,12 +286,15 @@ final class UpdateManager {
         UpdateLogic.Apk apk = result.apk;
         if (apk == null) {
             Log.i(TAG, "update check: no apk release yet");
+            EventLog.info("Обновление", "релизов с приложением пока нет");
             if (manual) toast(activity.getString(R.string.update_none));
             return;
         }
         int cmp = UpdateLogic.compare(apk.version, BuildConfig.VERSION_NAME);
         Log.i(TAG, "update check: installed=" + BuildConfig.VERSION_NAME
                 + " latest=" + apk.version + " newer=" + (cmp > 0));
+        EventLog.info("Обновление", cmp > 0 ? "найдено обновление " + apk.version
+                : "установлена последняя версия " + BuildConfig.VERSION_NAME);
         if (cmp <= 0) {
             if (manual) toast(activity.getString(R.string.update_up_to_date, BuildConfig.VERSION_NAME));
             return;
@@ -403,9 +407,11 @@ final class UpdateManager {
                     .apply();
             toast(activity.getString(R.string.update_download_started));
             Log.i(TAG, "download started id=" + id + " version=" + apk.version);
+            EventLog.info("Обновление", "скачиваю версию " + apk.version);
             watchDownloads();
         } catch (Exception e) {
             Log.e(TAG, "download failed", e);
+            EventLog.error("Обновление", "не удалось начать загрузку: " + e);
             toast(activity.getString(R.string.update_download_failed));
         }
     }
@@ -414,9 +420,11 @@ final class UpdateManager {
         int status = downloadStatus(id);
         if (status == DownloadManager.STATUS_SUCCESSFUL) {
             Log.i(TAG, "download complete id=" + id);
+            EventLog.info("Обновление", "обновление скачано");
             installPending();
         } else if (status == DownloadManager.STATUS_FAILED) {
             Log.w(TAG, "download failed id=" + id);
+            EventLog.error("Обновление", "загрузка не удалась");
             toast(activity.getString(R.string.update_download_failed));
             clearPending();
         }
@@ -469,8 +477,10 @@ final class UpdateManager {
             prefs.edit().putBoolean(KEY_INSTALL_SHOWN, true).apply();
             activity.startActivity(intent);
             Log.i(TAG, "install prompt launched for " + prefs.getString(KEY_PENDING_VERSION, "?"));
+            EventLog.launch("Обновление", "открыт установщик " + prefs.getString(KEY_PENDING_VERSION, "?"));
         } catch (Exception e) {
             Log.e(TAG, "install failed", e);
+            EventLog.error("Обновление", "не удалось открыть установщик: " + e);
             toast(activity.getString(R.string.update_install_failed));
         }
     }
@@ -482,6 +492,7 @@ final class UpdateManager {
             activity.startActivity(intent);
         } catch (Exception e) {
             Log.w(TAG, "cannot open install settings", e);
+            EventLog.error("Обновление", "не удалось открыть настройки установки");
             toast(activity.getString(R.string.update_install_failed));
         }
     }

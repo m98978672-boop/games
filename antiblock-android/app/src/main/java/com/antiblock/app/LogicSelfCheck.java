@@ -12,6 +12,8 @@ import com.antiblock.app.logic.ProbeCache;
 import com.antiblock.app.logic.SubsLogic;
 import com.antiblock.app.logic.Tasks;
 import com.antiblock.app.logic.Texts;
+import com.antiblock.app.logic.VlessLogic;
+import com.antiblock.app.logic.WhiteListLogic;
 import com.antiblock.app.model.LinkTarget;
 import com.antiblock.app.model.Method;
 import com.antiblock.app.model.Service;
@@ -76,6 +78,8 @@ public final class LogicSelfCheck {
         texts();
         catalog();
         qr();
+        vless();
+        whiteList();
     }
 
     // ─── JSON ──────────────────────────────────────────────────────────────
@@ -818,6 +822,163 @@ public final class LogicSelfCheck {
         StringBuilder sb = new StringBuilder(s.length() * n);
         for (int i = 0; i < n; i++) sb.append(s);
         return sb.toString();
+    }
+
+    // ─── Узлы подписки и белый список ──────────────────────────────────────
+
+    private static final String VLESS_LIST =
+            "vless://a@h1.example:443?security=tls&sni=a.example#one\n"
+                    + "vless://b@h2.example:443?security=reality&sni=b.example#two\n"
+                    + "vmess://xxx\n";
+
+    static void vless() {
+        eq("vless: base64", "hello", VlessLogic.decodeBase64("aGVsbG8="));
+        eq("vless: base64 без отступа", "hello", VlessLogic.decodeBase64("aGVsbG8"));
+        eq("vless: base64 обычный", "  >", VlessLogic.decodeBase64("ICA+"));
+        eq("vless: base64 url-safe", "  >", VlessLogic.decodeBase64("ICA-"));
+        eq("vless: base64 url-safe _", "  ?", VlessLogic.decodeBase64("ICA_"));
+        ok("vless: не base64", VlessLogic.decodeBase64("привет") == null);
+
+        String raw = "vless://11111111-2222-3333-4444-555555555555@203.0.113.7:443?encryption=none&security=reality"
+                + "&sni=www.vk.com&fp=chrome&pbk=AbC%2Bdef&sid=12ab&type=tcp&flow=xtls-rprx-vision"
+                + "#%D0%A3%D0%B7%D0%B5%D0%BB%20VK";
+        VlessLogic.Node n = VlessLogic.parseNode(raw);
+        ok("vless: узел разобран", n != null);
+        eq("vless: имя", "Узел VK", n.name);
+        eq("vless: адрес", "203.0.113.7", n.address);
+        eq("vless: порт", 443, Integer.valueOf(n.port));
+        eq("vless: security", "reality", n.security);
+        eq("vless: sni", "www.vk.com", n.sni);
+        eq("vless: type", "tcp", n.type);
+        ok("vless: pbk", n.hasPbk);
+        ok("vless: ip", n.ip);
+        ok("vless: secure", n.secure());
+
+        VlessLogic.Node v6 = VlessLogic.parseNode("vless://uuid@[2001:db8::1]:8443?security=tls&sni=example.org#v6");
+        eq("vless: ipv6 адрес", "2001:db8::1", v6.address);
+        eq("vless: ipv6 порт", 8443, Integer.valueOf(v6.port));
+        ok("vless: ipv6 ip", v6.ip);
+        eq("vless: tls", "tls", v6.security);
+
+        VlessLogic.Parsed plain = VlessLogic.parse(VLESS_LIST);
+        eq("vless: список текстом", 2, Integer.valueOf(plain.nodes.size()));
+        eq("vless: список текстом, имена", "one", plain.nodes.get(0).name);
+        eq("vless: другие протоколы", 1, Integer.valueOf(plain.other));
+
+        VlessLogic.Parsed packed = VlessLogic.parse(
+                "dmxlc3M6Ly9hQGgxLmV4YW1wbGU6NDQzP3NlY3VyaXR5PXRscyZzbmk9YS5leGFtcGxlI29uZQp2bGVzczovL2JAaDIuZXhh"
+                        + "bXBsZTo0NDM/c2VjdXJpdHk9cmVhbGl0eSZzbmk9Yi5leGFtcGxlI3R3bwp2bWVzczovL3h4eAo=");
+        eq("vless: список в base64", 2, Integer.valueOf(packed.nodes.size()));
+        eq("vless: список в base64, имена", "two", packed.nodes.get(1).name);
+        eq("vless: base64, другие протоколы", 1, Integer.valueOf(packed.other));
+
+        ok("vless: без @", VlessLogic.parseNode("vless://no-at-sign") == null);
+        ok("vless: порт вне диапазона", VlessLogic.parseNode("vless://u@h.example:99999") == null);
+        ok("vless: пусто", VlessLogic.parse("").nodes.isEmpty());
+        ok("vless: ip4", VlessLogic.isIp("203.0.113.7"));
+        ok("vless: ip4 256", !VlessLogic.isIp("256.0.0.1"));
+        ok("vless: домен", !VlessLogic.isIp("vk.com"));
+        ok("vless: ip6", VlessLogic.isIp("2001:db8::1"));
+    }
+
+    private static int hostIndex(String id) {
+        for (int i = 0; i < WhiteListLogic.HOSTS.size(); i++) {
+            if (WhiteListLogic.HOSTS.get(i).id.equals(id)) return i;
+        }
+        return -1;
+    }
+
+    static void whiteList() {
+        int count = WhiteListLogic.HOSTS.size();
+        boolean[] all = new boolean[count];
+        boolean[] list = new boolean[count];
+        boolean[] none = new boolean[count];
+        for (int i = 0; i < count; i++) {
+            all[i] = true;
+            list[i] = WhiteListLogic.HOSTS.get(i).group == WhiteListLogic.GROUP_ALLOWED;
+        }
+        boolean[] part = new boolean[count];
+        part[hostIndex("google")] = true;
+
+        eq("белый список: открытая сеть", WhiteListLogic.KIND_OPEN, Integer.valueOf(WhiteListLogic.classify(all)));
+        eq("белый список: только разрешённые", WhiteListLogic.KIND_WHITELIST,
+                Integer.valueOf(WhiteListLogic.classify(list)));
+        eq("белый список: офлайн", WhiteListLogic.KIND_OFFLINE, Integer.valueOf(WhiteListLogic.classify(none)));
+        eq("белый список: частично", WhiteListLogic.KIND_PARTIAL, Integer.valueOf(WhiteListLogic.classify(part)));
+        ok("белый список: warp отвечает", WhiteListLogic.isUp(all, WhiteListLogic.WARP_ID));
+        ok("белый список: warp молчит", !WhiteListLogic.isUp(none, WhiteListLogic.WARP_ID));
+        ok("белый список: заголовок", WhiteListLogic.title(WhiteListLogic.KIND_WHITELIST, list).contains("белый"));
+
+        ok("белый список: sni vk", WhiteListLogic.allowedSni("www.vk.com"));
+        ok("белый список: sni yandex", WhiteListLogic.allowedSni("yandex.ru"));
+        ok("белый список: sni чужой", !WhiteListLogic.allowedSni("vk.com.evil.example"));
+        ok("белый список: sni example", !WhiteListLogic.allowedSni("example.com"));
+        ok("белый список: sni ip", !WhiteListLogic.allowedSni("1.2.3.4"));
+
+        VlessLogic.Node good = VlessLogic.parseNode("vless://u@203.0.113.7:443?security=reality&sni=www.vk.com&pbk=x#ok");
+        WhiteListLogic.Verdict v = WhiteListLogic.judge(good, true, true, false);
+        eq("белый список: подходит", WhiteListLogic.GOOD, Integer.valueOf(v.level));
+        ok("белый список: причина", v.reason.contains("www.vk.com"));
+        eq("белый список: без tcp", WhiteListLogic.BAD,
+                Integer.valueOf(WhiteListLogic.judge(good, false, true, false).level));
+        eq("белый список: sni закрыт", WhiteListLogic.RISKY,
+                Integer.valueOf(WhiteListLogic.judge(good, true, false, false).level));
+        VlessLogic.Node plainNode = VlessLogic.parseNode("vless://u@203.0.113.7:443?type=tcp#plain");
+        eq("белый список: без шифрования", WhiteListLogic.BAD,
+                Integer.valueOf(WhiteListLogic.judge(plainNode, true, true, false).level));
+        VlessLogic.Node other = VlessLogic.parseNode("vless://u@203.0.113.7:8443?security=tls&sni=ya.ru#port");
+        eq("белый список: порт", WhiteListLogic.RISKY,
+                Integer.valueOf(WhiteListLogic.judge(other, true, true, false).level));
+        ok("белый список: описание", WhiteListLogic.describe(good).contains("Reality"));
+
+        // Узел из списка «для белых списков»: порт и SNI уже проверены автором списка.
+        WhiteListLogic.Verdict cur = WhiteListLogic.judge(other, true, false, true);
+        eq("белый список: отобранный узел", WhiteListLogic.GOOD, Integer.valueOf(cur.level));
+        ok("белый список: отобранный узел, причина", cur.reason.contains("для белых списков"));
+        ok("белый список: отобранный узел, порт", cur.reason.contains("8443"));
+        ok("белый список: отобранный лучше обычного",
+                cur.score > WhiteListLogic.judge(other, true, true, false).score);
+        eq("белый список: отобранный без tcp", WhiteListLogic.BAD,
+                Integer.valueOf(WhiteListLogic.judge(other, false, true, true).level));
+        eq("белый список: отобранный без шифрования", WhiteListLogic.BAD,
+                Integer.valueOf(WhiteListLogic.judge(plainNode, true, true, true).level));
+
+        VlessLogic.Node foreign = VlessLogic.parseNode("vless://u@203.0.113.8:443?security=tls&sni=example.com#foreign");
+        List<VlessLogic.Node> nodes = new ArrayList<VlessLogic.Node>();
+        nodes.add(plainNode);
+        nodes.add(other);
+        nodes.add(foreign);
+        nodes.add(good);
+        nodes.add(VlessLogic.parseNode("vless://u@203.0.113.7:443?security=reality&sni=www.vk.com&pbk=x#dup"));
+        List<VlessLogic.Node> picked = WhiteListLogic.pick(nodes, 10);
+        eq("белый список: отсев повторов", 4, Integer.valueOf(picked.size()));
+        eq("белый список: сначала sni из белого списка", "ok", picked.get(0).name);
+        eq("белый список: потом 443", "foreign", picked.get(1).name);
+        eq("белый список: потом шифрованные", "port", picked.get(2).name);
+        eq("белый список: в конце без шифрования", "plain", picked.get(3).name);
+        eq("белый список: не больше max", 2, Integer.valueOf(WhiteListLogic.pick(nodes, 2).size()));
+
+        List<VlessLogic.Node> sorted = new ArrayList<VlessLogic.Node>();
+        List<WhiteListLogic.Verdict> verdicts = new ArrayList<WhiteListLogic.Verdict>();
+        sorted.add(plainNode);
+        verdicts.add(WhiteListLogic.judge(plainNode, true, true, false));
+        sorted.add(good);
+        verdicts.add(WhiteListLogic.judge(good, true, true, false));
+        WhiteListLogic.sort(sorted, verdicts);
+        eq("белый список: сортировка", "ok", sorted.get(0).name);
+        eq("белый список: счёт", 1, Integer.valueOf(WhiteListLogic.count(verdicts, WhiteListLogic.GOOD)));
+
+        ok("белый список: совет открыт",
+                WhiteListLogic.advice(WhiteListLogic.KIND_OPEN, false, false, 0, 0, "", false).get(0)
+                        .contains("ограничений нет"));
+        List<String> adv = WhiteListLogic.advice(WhiteListLogic.KIND_WHITELIST, true, false, 1, 10, "Лучший", false);
+        ok("белый список: совет узел", adv.get(0).contains("Лучший"));
+        ok("белый список: совет ретранслятор", adv.get(1).contains("Ретранслятор"));
+        ok("белый список: совет отобранный список",
+                WhiteListLogic.advice(WhiteListLogic.KIND_WHITELIST, false, false, 0, 10, "", true).get(0)
+                        .contains("списка для белых списков"));
+        eq("белый список: совет офлайн", 1,
+                Integer.valueOf(WhiteListLogic.advice(WhiteListLogic.KIND_OFFLINE, false, false, 0, 0, "", false).size()));
     }
 
     public static void main(String[] args) {
