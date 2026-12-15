@@ -37,6 +37,7 @@ const POPULAR = [
 const HOURLY_VARS = "temperature_2m,apparent_temperature,precipitation,rain,snowfall,weather_code,cloud_cover,precipitation_probability,wind_speed_10m,wind_gusts_10m,relative_humidity_2m,uv_index,is_day";
 const HOURLY_CORE = "temperature_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,relative_humidity_2m";
 const DAILY_VARS = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max";
+const DAILY_CORE = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,snowfall_sum";
 const API = "https://api.open-meteo.com/v1/forecast";
 const GEO_API = "https://geocoding-api.open-meteo.com/v1/search";
 const ENSEMBLE_API = "https://ensemble-api.open-meteo.com/v1/ensemble";
@@ -230,15 +231,41 @@ const state = {
 };
 
 /* ---------------- fetching ---------------- */
-function forecastUrl(loc, modelId, days, core) {
+function forecastUrl(loc, modelId, days, core, noDaily) {
   const p = new URLSearchParams({
     latitude: loc.lat, longitude: loc.lon,
     hourly: core ? HOURLY_CORE : HOURLY_VARS,
-    daily: DAILY_VARS,
     timezone: "auto", forecast_days: String(days),
   });
+  if (!noDaily) p.set("daily", core ? DAILY_CORE : DAILY_VARS);
   if (modelId) p.set("models", modelId);
   return API + "?" + p.toString();
+}
+const nativeHttpPending = new Map();
+let nativeHttpSeq = 0;
+window.__nativeHttp = function (id, status, body) {
+  const entry = nativeHttpPending.get(id);
+  if (!entry) return;
+  nativeHttpPending.delete(id);
+  clearTimeout(entry.timer);
+  if (status >= 200 && status < 300) {
+    try { entry.resolve(JSON.parse(body)); } catch (e) { entry.reject(e); }
+  } else if (status === -1) {
+    entry.reject(new Error("native HTTP: " + body));
+  } else {
+    entry.reject(new Error("HTTP " + status));
+  }
+};
+function fetchViaBridge(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const bridge = window.PogodkaBridge;
+    if (!bridge || typeof bridge.httpGet !== "function") { reject(new Error("no bridge")); return; }
+    const id = "n" + (++nativeHttpSeq) + "_" + Date.now().toString(36);
+    const timer = setTimeout(() => { nativeHttpPending.delete(id); reject(new Error("native HTTP: таймаут")); }, (timeoutMs || 15000) + 5000);
+    nativeHttpPending.set(id, { resolve, reject, timer });
+    try { bridge.httpGet(url, id); }
+    catch (e) { clearTimeout(timer); nativeHttpPending.delete(id); reject(e); }
+  });
 }
 async function fetchJson(url, timeoutMs) {
   const ctrl = new AbortController();
@@ -253,17 +280,26 @@ async function fetchJson(url, timeoutMs) {
     const j = await res.json();
     if (j && j.error) throw new Error((j.reason || "API error") + " · " + host);
     return j;
+  } catch (err) {
+    clearTimeout(t);
+    if (window.PogodkaBridge && typeof window.PogodkaBridge.httpGet === "function") {
+      try { return await fetchViaBridge(url, timeoutMs); }
+      catch (be) { throw new Error(host + ": " + (be && be.message ? be.message : "native HTTP не прошёл")); }
+    }
+    throw err;
   } finally { clearTimeout(t); }
 }
-async function fetchBest(loc) {
+async function fetchBest(loc, minimal) {
   const p = new URLSearchParams({
     latitude: loc.lat, longitude: loc.lon,
-    current: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
-    hourly: HOURLY_VARS + ",sunshine_duration",
-    daily: DAILY_VARS + ",sunrise,sunset",
-    timezone: "auto", forecast_days: "10",
+    current: minimal
+      ? "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+      : "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m",
+    hourly: minimal ? HOURLY_CORE : HOURLY_VARS + ",sunshine_duration",
+    daily: (minimal ? DAILY_CORE : DAILY_VARS) + ",sunrise,sunset",
+    timezone: "auto", forecast_days: minimal ? "7" : "10",
   });
-  return fetchJson(API + "?" + p.toString(), 18000);
+  return fetchJson(API + "?" + p.toString(), minimal ? 12000 : 15000);
 }
 function markLoadDot(modelId, ok) {
   const el = document.querySelector('.load-dot[data-model="' + modelId + '"]');
@@ -273,12 +309,12 @@ async function fetchModel(model, loc) {
   const attempts = [
     { days: 10, core: false },
     { days: 10, core: true },
-    { days: 3, core: true },
+    { days: 7, core: true, noDaily: true },
   ];
   let lastErr = null;
   for (const a of attempts) {
     try {
-      const j = await fetchJson(forecastUrl(loc, model.id, a.days, a.core), 15000);
+      const j = await fetchJson(forecastUrl(loc, model.id, a.days, a.core, a.noDaily), 10000);
       if (!j.hourly || !Array.isArray(j.hourly.time) || !j.hourly.time.length) throw new Error("empty hourly");
       if (!vals(j.hourly.temperature_2m || []).length) throw new Error("no temp data");
       return { model, json: j, ok: true };
@@ -317,34 +353,44 @@ function extractMultiModel(j, modelId, claimed) {
   }
   return { hourly, daily, timezone: j.timezone, utc_offset_seconds: j.utc_offset_seconds };
 }
-async function fetchModelsOm(loc, onOne) {
+async function tryMulti(loc, core, days, onOne) {
   const ids = OM_MODELS.map((m) => m.id).join(",");
-  try {
-    const p = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, hourly: HOURLY_VARS, daily: DAILY_VARS, timezone: "auto", forecast_days: "10", models: ids });
-    const j = await fetchJson(API + "?" + p.toString(), 18000);
-    if (!j.hourly || !j.hourly.time) throw new Error("empty multi");
-    const claimed = {};
-    const results = [];
-    const missing = [];
-    OM_MODELS.forEach((m) => {
-      const pseudo = extractMultiModel(j, m.id, claimed);
-      if (pseudo && hasTempData(pseudo)) { results.push({ model: m, json: pseudo, ok: true }); if (onOne) onOne(m, true); }
-      else missing.push(m);
-    });
-    if (missing.length) {
-      const indiv = await Promise.all(missing.map((m) => fetchModel(m, loc).then((r) => { if (onOne) onOne(m, r.ok); return r; })));
-      indiv.forEach((r) => results.push(r));
+  const p = new URLSearchParams({
+    latitude: loc.lat, longitude: loc.lon,
+    hourly: core ? HOURLY_CORE : HOURLY_VARS,
+    daily: core ? DAILY_CORE : DAILY_VARS,
+    timezone: "auto", forecast_days: String(days), models: ids,
+  });
+  const j = await fetchJson(API + "?" + p.toString(), 15000);
+  if (!j.hourly || !j.hourly.time) throw new Error("empty multi");
+  const claimed = {};
+  const results = [];
+  const missing = [];
+  OM_MODELS.forEach((m) => {
+    const pseudo = extractMultiModel(j, m.id, claimed);
+    if (pseudo && hasTempData(pseudo)) { results.push({ model: m, json: pseudo, ok: true }); if (onOne) onOne(m, true); }
+    else missing.push(m);
+  });
+  if (missing.length) {
+    const indiv = await Promise.all(missing.map((m) => fetchModel(m, loc).then((r) => { if (onOne) onOne(m, r.ok); return r; })));
+    indiv.forEach((r) => results.push(r));
+  }
+  return results;
+}
+async function fetchModelsOm(loc, onOne) {
+  try { return await tryMulti(loc, false, 10, onOne); }
+  catch (e) {
+    try { return await tryMulti(loc, true, 7, onOne); }
+    catch (e2) {
+      return Promise.all(OM_MODELS.map((m) => fetchModel(m, loc).then((r) => { if (onOne) onOne(m, r.ok); return r; })));
     }
-    return results;
-  } catch (e) {
-    return Promise.all(OM_MODELS.map((m) => fetchModel(m, loc).then((r) => { if (onOne) onOne(m, r.ok); return r; })));
   }
 }
 
 /* ---------------- ECMWF ensemble: честная вероятность в % ---------------- */
 async function fetchEnsemble(loc) {
   const p = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, hourly: "snowfall,rain", models: "ecmwf_ifs025_ensemble", timezone: "auto", forecast_days: "3" });
-  const j = await fetchJson(ENSEMBLE_API + "?" + p.toString(), 18000);
+  const j = await fetchJson(ENSEMBLE_API + "?" + p.toString(), 12000);
   const H = j && j.hourly;
   if (!H || !H.time) return null;
   const snowKeys = Object.keys(H).filter((k) => k === "snowfall" || /^snowfall_member\d+$/.test(k));
@@ -495,7 +541,7 @@ function diagText() {
 }
 
 /* ---------------- cache ---------------- */
-const CACHE_KEY = "metapogoda-cache-v2";
+const CACHE_KEY = "metapogoda-cache-v3";
 function readCache(loc) {
   const c = storeGet(CACHE_KEY, null);
   if (!c || !c.best || !c.results || !c.loc) return null;
@@ -1370,6 +1416,10 @@ function closeSheet() {
   document.body.style.overflow = "";
 }
 
+function withTimeout(promise, ms, fallback) {
+  return Promise.race([promise, new Promise((resolve) => setTimeout(() => resolve(fallback), ms))]);
+}
+
 /* ---------------- loading flow ---------------- */
 function setLoadingUI(on) {
   document.body.classList.toggle("loading", on);
@@ -1437,8 +1487,8 @@ async function loadLocation(loc, opts) {
     if (ls && !renderedFromCache) ls.textContent = "Спрашиваем модели… готово " + Math.min(done, MODELS.length) + " из " + MODELS.length;
   };
   try {
-    const bestPromise = fetchBest(loc).catch(() => null);
-    const omPromise = fetchModelsOm(loc, onOne);
+    const bestPromise = fetchBest(loc, false).catch(() => fetchBest(loc, true).catch(() => null));
+    const omPromise = withTimeout(fetchModelsOm(loc, onOne), 25000, []);
     const metPromise = fetchMetNo(loc).then((r) => { onOne(r.model, true); return r; }).catch(() => { onOne(MET_MODEL, false); return { model: MET_MODEL, json: null, ok: false }; });
     const ensPromise = fetchEnsemble(loc).catch(() => null);
     const settled = await Promise.all([bestPromise, omPromise, metPromise, ensPromise]);
@@ -1453,22 +1503,23 @@ async function loadLocation(loc, opts) {
     state.diag.metOk = !!(metRes && metRes.ok);
     state.diag.bestOk = !!best;
     state.diag.ensOk = !!ens;
-    if (!okResults.length && best && hasTempData(best)) {
+    const fallbackLabels = [];
+    if (state.diag.modelsOk === 0 && best && hasTempData(best)) {
       results.push({ model: BEST_MODEL, json: best, ok: true });
-      okResults = results.filter((r) => r.ok);
-      state.diag.fallback = "сводная модель Open-Meteo";
+      fallbackLabels.push("сводная Open-Meteo");
     }
-    if (!okResults.length) {
+    if (state.diag.modelsOk === 0 || (okResults.length === 1 && state.diag.metOk)) {
       try {
         const wr = await fetchWttr(loc);
         if (seq !== state.loadSeq) return;
         results.push(wr);
-        okResults = results.filter((r) => r.ok);
-        state.diag.fallback = "wttr.in";
+        fallbackLabels.push("wttr.in");
       } catch (we) {
         state.diag.wttrErr = we && we.message ? we.message : "wttr.in недоступен";
       }
     }
+    okResults = results.filter((r) => r.ok);
+    if (fallbackLabels.length) state.diag.fallback = fallbackLabels.join(" + ");
     if (!okResults.length) throw new Error("все источники недоступны");
     try { processData(loc, best, results, ens); }
     catch (pe) { state.diag.renderErr = pe && pe.message ? pe.message : String(pe); throw pe; }
@@ -1621,11 +1672,101 @@ function tryAutoLocate() {
   attempt(false);
 }
 
+
+/* ---------------- автообновление Погодки ---------------- */
+const APP_VERSION_CODE_RAW = "__APP_VERSION_CODE__";
+const APP_VERSION_NAME_RAW = "__APP_VERSION_NAME__";
+const APP_VERSION_CODE = parseInt(APP_VERSION_CODE_RAW, 10) || 0;
+const APP_VERSION_NAME = APP_VERSION_NAME_RAW.indexOf("__") === 0 ? "dev" : APP_VERSION_NAME_RAW;
+const UPDATE_RAW_BASE = "https://raw.githubusercontent.com/m98978672-boop/games/arena/9ca74945-games/weather-meta/";
+function showUpdateBanner(info) {
+  const b = $("#updateBanner"); if (!b) return;
+  const t = $("#updateTitle"); if (t) t.textContent = "Доступна Погодка " + (info.version || "");
+  const sub = $("#updateSub"); if (sub) sub.textContent = info.notes || "Приложение само скачает новую версию";
+  b.hidden = false;
+}
+function hideUpdateBanner() { const b = $("#updateBanner"); if (b) b.hidden = true; }
+function startAutoDownload(info) {
+  const url = info.apkUrl || (UPDATE_RAW_BASE + (info.apk || "Pogodka.apk"));
+  state._updateAction = "downloading";
+  const btn = $("#updateBtn"); if (btn) { btn.disabled = true; btn.textContent = "Загружаем…"; }
+  try { window.PogodkaBridge.downloadUpdate(url, info.sha256 || ""); }
+  catch (e) {
+    const sub = $("#updateSub"); if (sub) sub.textContent = "Не удалось начать загрузку обновления";
+    if (btn) { btn.disabled = false; btn.textContent = "Повторить"; }
+    state._updateAction = "download";
+  }
+}
+window.__updateStatus = function (status, msg) {
+  const sub = $("#updateSub"); const btn = $("#updateBtn"); if (!sub) return;
+  if (status === "progress") { sub.textContent = "Загружаем обновление… " + msg; }
+  else if (status === "ready") {
+    sub.textContent = "Загружено — открылся установщик Android, нажми «Установить»";
+    if (btn) { btn.disabled = false; btn.textContent = "Установить"; }
+    state._updateAction = "download";
+  } else if (status === "need-permission") {
+    sub.textContent = "Android не даёт ставить без разрешения: разреши Погодке установку, затем нажми кнопку";
+    if (btn) { btn.disabled = false; btn.textContent = "Разрешить установку"; }
+    state._updateAction = "settings";
+  } else if (status === "error") {
+    sub.textContent = "Не удалось загрузить обновление: " + msg;
+    if (btn) { btn.disabled = false; btn.textContent = "Повторить"; }
+    state._updateAction = "download";
+  }
+};
+async function checkForUpdate(force) {
+  const now = Date.now();
+  const last = +storeGet("pogodka-update-check", 0) || 0;
+  if (state._updateChecking) return null;
+  if (!force && now - last < 6 * 3600 * 1000) return null;
+  state._updateChecking = true;
+  let info = null;
+  try {
+    info = await fetchJson(UPDATE_RAW_BASE + "version.json?t=" + now, 8000);
+    storeSet("pogodka-update-check", now);
+    const code = parseInt(info && info.versionCode, 10) || 0;
+    const dismissed = +storeGet("pogodka-dismissed-version", 0) || 0;
+    if (code > APP_VERSION_CODE && code !== dismissed) {
+      state._updateInfo = info;
+      showUpdateBanner(info);
+      const already = +storeGet("pogodka-auto-downloaded", 0) || 0;
+      if (window.PogodkaBridge && typeof window.PogodkaBridge.downloadUpdate === "function" && already !== code) {
+        storeSet("pogodka-auto-downloaded", String(code));
+        startAutoDownload(info);
+      } else {
+        state._updateAction = "open-link";
+        const btn = $("#updateBtn"); if (btn) { btn.disabled = false; btn.textContent = "Обновить"; }
+      }
+    } else if (force) {
+      toast("У тебя последняя версия Погодки");
+    }
+  } catch (e) {
+    storeSet("pogodka-update-check", now);
+    if (force) toast("Не удалось проверить обновление");
+  } finally { state._updateChecking = false; }
+  return info;
+}
+
 /* ---------------- events ---------------- */
 function bindEvents() {
   $("#refreshBtn").addEventListener("click", refreshNow);
   $("#retryBtn").addEventListener("click", refreshNow);
   $("#demoBtn").addEventListener("click", () => { state.demo = true; loadDemo(state.loc || DEFAULT_LOC, { announce: true }); toast("Демо: завтра снег видят не все модели"); });
+  const updBtn = $("#updateBtn");
+  if (updBtn) updBtn.addEventListener("click", () => {
+    const info = state._updateInfo; if (!info) return;
+    if (state._updateAction === "settings" && window.PogodkaBridge) { try { window.PogodkaBridge.openInstallPermissionSettings(); } catch (e) {} return; }
+    if (state._updateAction === "open-link") { window.open(info.apkUrl || (UPDATE_RAW_BASE + (info.apk || "Pogodka.apk")), "_blank"); return; }
+    if (window.PogodkaBridge && typeof window.PogodkaBridge.downloadUpdate === "function") startAutoDownload(info);
+  });
+  const updLater = $("#updateLater");
+  if (updLater) updLater.addEventListener("click", () => {
+    const code = parseInt(state._updateInfo && state._updateInfo.versionCode, 10) || 0;
+    if (code) storeSet("pogodka-dismissed-version", String(code));
+    hideUpdateBanner();
+  });
+  const chkBtn = $("#checkUpdateBtn");
+  if (chkBtn) chkBtn.addEventListener("click", () => checkForUpdate(true));
   $("#geoBtn").addEventListener("click", locateMe);
   $("#locBtn").addEventListener("click", openSearch);
   $("#searchBtn").addEventListener("click", openSearch);
@@ -1729,11 +1870,14 @@ function bindEvents() {
   state.demo = demo;
   loc.name = loc.name || DEFAULT_LOC.name;
   $("#locName").textContent = loc.name;
+  const chkLbl = $("#checkUpdateBtn");
+  if (chkLbl) chkLbl.textContent = "Погодка " + APP_VERSION_NAME + " · проверить обновление";
   initBg();
   bindEvents();
   if (demo) { loadDemo(loc, {}); }
   else {
     loadLocation(loc, { force: false });
     if (!state.manualLoc) setTimeout(tryAutoLocate, 900);
+    setTimeout(() => checkForUpdate(false), 4000);
   }
 })();

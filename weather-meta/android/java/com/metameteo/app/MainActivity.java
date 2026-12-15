@@ -2,12 +2,18 @@ package com.metameteo.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ContentProvider;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.database.Cursor;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
+import android.provider.Settings;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -18,11 +24,20 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.security.MessageDigest;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONObject;
 
 /**
  * «Погодка» (прогноз прогнозов) — тонкая WebView-обёртка над www/.
@@ -47,6 +62,9 @@ public class MainActivity extends Activity {
     private static final int LOCATION_REQUEST = 1001;
 
     private WebView webView;
+    private final ExecutorService httpExecutor = Executors.newFixedThreadPool(4);
+    private static final String UPDATE_AUTHORITY = "com.metameteo.app.updates";
+    private static final String UPDATE_FILE_NAME = "Pogodka-update.apk";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -72,6 +90,7 @@ public class MainActivity extends Activity {
                 callback.invoke(origin, true, false);
             }
         });
+        webView.addJavascriptInterface(new Bridge(), "PogodkaBridge");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -178,6 +197,186 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    private void postToJs(String js) {
+        if (webView != null) {
+            webView.post(() -> webView.evaluateJavascript(js, null));
+        }
+    }
+
+    private void postUpdateStatus(String state, String msg) {
+        postToJs("window.__updateStatus&&window.__updateStatus(" + JSONObject.quote(state) + "," + JSONObject.quote(msg) + ")");
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
+    }
+
+    private void installDownloadedApk(File apkFile) {
+        try {
+            Uri uri = new Uri.Builder()
+                    .scheme("content")
+                    .authority(UPDATE_AUTHORITY)
+                    .path("/" + UPDATE_FILE_NAME)
+                    .build();
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/vnd.android.package-archive");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            postUpdateStatus("error", String.valueOf(e));
+        }
+    }
+
+    /** Мост для JS: нативный HTTP-запрос и скачивание/установка обновления. */
+    private class Bridge {
+        @JavascriptInterface
+        public void httpGet(String urlStr, String callbackId) {
+            final String cb = callbackId == null ? "" : callbackId.replaceAll("[^A-Za-z0-9_]", "");
+            httpExecutor.execute(() -> {
+                int status = -1;
+                String body = "";
+                try {
+                    HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(20000);
+                    conn.setUseCaches(false);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setRequestProperty("Accept", "application/json");
+                    conn.setRequestProperty("User-Agent", "Pogodka/1.1.3 (Android) weather-app");
+                    status = conn.getResponseCode();
+                    InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                    if (in != null) {
+                        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            baos.write(buf, 0, n);
+                        }
+                        body = new String(baos.toByteArray(), StandardCharsets.UTF_8);
+                    }
+                } catch (Exception e) {
+                    status = -1;
+                    body = String.valueOf(e);
+                }
+                final int st = status;
+                final String bd = body;
+                postToJs("window.__nativeHttp&&window.__nativeHttp(" + JSONObject.quote(cb) + "," + st + "," + JSONObject.quote(bd) + ")");
+            });
+        }
+
+        @JavascriptInterface
+        public void downloadUpdate(String urlStr, String sha256Hex) {
+            httpExecutor.execute(() -> {
+                try {
+                    postUpdateStatus("progress", "0%");
+                    HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setUseCaches(false);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setRequestProperty("User-Agent", "Pogodka/1.1.3 (Android) weather-app");
+                    int code = conn.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        throw new Exception("HTTP " + code);
+                    }
+                    File dir = new File(getCacheDir(), "updates");
+                    if (!dir.exists()) {
+                        dir.mkdirs();
+                    }
+                    File outFile = new File(dir, UPDATE_FILE_NAME);
+                    long total = conn.getContentLengthLong();
+                    long readTotal = 0;
+                    int lastPct = -1;
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(outFile)) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                            digest.update(buf, 0, n);
+                            readTotal += n;
+                            if (total > 0) {
+                                int pct = (int) (readTotal * 100 / total);
+                                if (pct >= lastPct + 5) {
+                                    lastPct = pct;
+                                    postUpdateStatus("progress", pct + "%");
+                                }
+                            }
+                        }
+                    }
+                    String sha = toHex(digest.digest());
+                    if (sha256Hex != null && sha256Hex.length() > 0 && !sha.equalsIgnoreCase(sha256Hex.trim())) {
+                        throw new Exception("контрольная сумма не совпала");
+                    }
+                    if (!getPackageManager().canRequestPackageInstalls()) {
+                        postUpdateStatus("need-permission", "");
+                        return;
+                    }
+                    postUpdateStatus("ready", "");
+                    installDownloadedApk(outFile);
+                } catch (Exception e) {
+                    postUpdateStatus("error", String.valueOf(e));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openInstallPermissionSettings() {
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    /** Отдаёт скачанный APK системному установщику через content:// без AndroidX FileProvider. */
+    public static class UpdateProvider extends ContentProvider {
+        @Override
+        public boolean onCreate() {
+            return true;
+        }
+
+        @Override
+        public String getType(Uri uri) {
+            return "application/vnd.android.package-archive";
+        }
+
+        @Override
+        public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            File f = new File(getContext().getCacheDir(), "updates/" + UPDATE_FILE_NAME);
+            return ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
+        }
+
+        @Override
+        public Cursor query(Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
+            return null;
+        }
+
+        @Override
+        public Uri insert(Uri uri, ContentValues values) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int delete(Uri uri, String selection, String[] selectionArgs) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -220,6 +419,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        httpExecutor.shutdown();
         if (webView != null) {
             webView.destroy();
             webView = null;

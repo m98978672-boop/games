@@ -364,3 +364,12 @@ body.loading #content{opacity:.68}
 #refreshBtn:disabled{opacity:.85}
 .ensemble-card{border-style:dashed;cursor:default}
 .ensemble-card:hover{background:rgba(6,12,30,.32);transform:none}
+.update-banner{display:flex;align-items:center;gap:12px;margin-top:14px;padding:14px 16px;border-radius:20px;background:linear-gradient(160deg,rgba(56,189,248,.30),rgba(13,22,48,.88));border:1px solid rgba(125,211,252,.55);box-shadow:var(--shadow);animation:fadeUp .6s var(--ease) both}
+.update-banner[hidden]{display:none}
+.update-text{flex:1;min-width:0}
+.update-text b{font-size:15px}
+.update-text span{display:block;color:var(--muted);font-size:12.5px;line-height:1.4;margin-top:2px}
+.update-btn{background:#fff;color:#16233f;font-weight:800;padding:11px 18px;border-radius:999px;flex:none}
+.update-btn:disabled{opacity:.65}
+.update-later{color:var(--muted);font-weight:700;padding:10px 8px;flex:none}
+.check-update-btn{display:block;margin:14px auto 0;color:var(--muted);font-size:12.5px;font-weight:700;padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(6,12,30,.35)}

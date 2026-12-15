@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.metameteo.app"
-    android:versionCode="4"
-    android:versionName="1.1.2">
+    android:versionCode="5"
+    android:versionName="1.1.3">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -32,6 +33,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name=".MainActivity$UpdateProvider"
+            android:authorities="com.metameteo.app.updates"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
     </application>
 </manifest>

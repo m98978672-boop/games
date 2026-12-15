@@ -1,3 +1,2 @@
 android/build-work/
-android/*.keystore
-*.keystore
+# android/release.keystore НЕ игнорируем: постоянный ключ подписи нужен для автообновлений

@@ -9,6 +9,8 @@ ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${HOME}/Android/Sdk}}"
 API_LEVEL="${API_LEVEL:-35}"
 BUILD_TOOLS="${BUILD_TOOLS:-35.0.0}"
+VERSION_CODE=5
+VERSION_NAME=1.1.3
 PLATFORM_JAR="${ANDROID_HOME}/platforms/android-${API_LEVEL}/android.jar"
 AAPT2="${ANDROID_HOME}/build-tools/${BUILD_TOOLS}/aapt2"
 D8="${ANDROID_HOME}/build-tools/${BUILD_TOOLS}/d8"
@@ -34,6 +36,8 @@ mkdir -p "${WORK}/classes" "${WORK}/dex" "${WORK}/assets/www"
 
 echo "==> Копирую веб-ассеты в APK (assets/www)"
 cp -R "${ROOT}/www/." "${WORK}/assets/www/"
+# Вшиваем версию в копию JS внутри APK (исходник в репозитории не трогаем)
+sed -i "s/__APP_VERSION_CODE__/${VERSION_CODE}/g; s/__APP_VERSION_NAME__/${VERSION_NAME}/g" "${WORK}/assets/www/app.js" 2>/dev/null || true
 
 echo "==> Компилирую ресурсы (aapt2)"
 "${AAPT2}" compile --dir "${SCRIPT_DIR}/res" -o "${WORK}/res.zip"
@@ -48,8 +52,8 @@ echo "==> Собираю базовый APK (aapt2 link)"
     --auto-add-overlay \
     "${WORK}/res.zip" \
     -A "${WORK}/assets" \
-    --version-code 4 \
-    --version-name 1.1.2
+    --version-code ${VERSION_CODE} \
+    --version-name ${VERSION_NAME}
 
 echo "==> Компилирую Java-обёртку (javac)"
 mapfile -t SOURCES < <(find "${SCRIPT_DIR}/java" -name '*.java' | sort)
@@ -70,7 +74,8 @@ echo "==> Выравниваю APK (zipalign)"
 "${ZIPALIGN}" -f -p 4 "${WORK}/app-unsigned.apk" "${WORK}/app-aligned.apk"
 
 echo "==> Подписываю APK (apksigner)"
-KEYSTORE_PATH="${KEYSTORE_PATH:-${WORK}/release.keystore}"
+# Постоянный ключ (android/release.keystore) — без него автообновление не встанет поверх.
+KEYSTORE_PATH="${KEYSTORE_PATH:-${SCRIPT_DIR}/release.keystore}"
 KEYSTORE_PASSWORD="${KEYSTORE_PASSWORD:-metameteo}"
 KEY_ALIAS="${KEY_ALIAS:-metameteo}"
 if [[ ! -f "${KEYSTORE_PATH}" ]]; then
@@ -92,4 +97,20 @@ OUT="${ROOT}/Pogodka.apk"
 echo "==> Проверяю подпись"
 "${APKSIGNER}" verify --verbose "${OUT}" | head -20
 ls -lh "${OUT}"
+
+echo "==> Пишу version.json для автообновления"
+if command -v sha256sum >/dev/null 2>&1; then
+    SHA256=$(sha256sum "${OUT}" | awk '{print $1}')
+else
+    SHA256=$(shasum -a 256 "${OUT}" | awk '{print $1}')
+fi
+cat > "${ROOT}/version.json" <<EOF
+{
+  "version": "${VERSION_NAME}",
+  "versionCode": ${VERSION_CODE},
+  "sha256": "${SHA256}",
+  "apk": "Pogodka.apk",
+  "notes": "Исправлена загрузка прогноза; автообновление и резервные источники"
+}
+EOF
 echo "Готово: ${OUT}"

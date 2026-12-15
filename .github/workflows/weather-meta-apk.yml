@@ -42,7 +42,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add weather-meta/Pogodka.apk
+          git add weather-meta/Pogodka.apk weather-meta/version.json weather-meta/android/release.keystore
           if git diff --cached --quiet; then
             echo "APK не изменился — коммит не нужен"
             exit 0

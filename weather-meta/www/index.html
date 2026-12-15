@@ -57,6 +57,12 @@
     <p class="loc-meta" id="locMeta"></p>
   </section>
 
+  <div class="update-banner" id="updateBanner" hidden>
+    <div class="update-text"><b id="updateTitle">Доступна новая Погодка</b><span id="updateSub"></span></div>
+    <button type="button" class="update-btn" id="updateBtn">Обновить</button>
+    <button type="button" class="update-later" id="updateLater" aria-label="Позже">Позже</button>
+  </div>
+
   <main>
     <!-- LOADING -->
     <div id="loadingState">
@@ -133,6 +139,7 @@
         «Прогноз прогнозов» — медианы и голоса моделей: если модели спорят, виден диапазон, а не одно число.
         Обновлено: <span id="updatedAt">—</span>
       </p>
+      <button type="button" class="check-update-btn" id="checkUpdateBtn">Погодка · проверить обновление</button>
     </div>
 
     <!-- ERROR -->
