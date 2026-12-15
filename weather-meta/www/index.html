@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1530">
+<meta name="description" content="Прогноз прогнозов: ECMWF, ICON, GFS и другие модели голосуют — снег, дождь и солнце с вероятностями, по часам и дням.">
+<title>Прогноз Прогнозов — MetaПогода</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body data-sky="cloud">
+
+<div class="sky" aria-hidden="true">
+  <div class="sky-layer sky-sun"></div>
+  <div class="sky-layer sky-snow"></div>
+  <div class="sky-layer sky-rain"></div>
+  <div class="sky-layer sky-cloud"></div>
+  <div class="sky-layer sky-night"></div>
+  <div class="sky-layer sky-storm"></div>
+  <div class="sky-shade"></div>
+</div>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="34" height="34"><circle cx="20" cy="18" r="8" fill="#ffc94d"/><g stroke="#ffc94d" stroke-width="3" stroke-linecap="round"><line x1="20" y1="3" x2="20" y2="7"/><line x1="6" y1="18" x2="10" y2="18"/><line x1="34" y1="18" x2="38" y2="18"/><line x1="10" y1="8" x2="13" y2="11"/><line x1="30" y1="8" x2="27" y2="11"/></g><path d="M10 38a8 8 0 0 1 .6-16A12 12 0 0 1 34 19a9 9 0 0 1 4 16.6Z" fill="#eaf3ff"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong>МЕТА·ПОГОДА</strong>
+        <small>прогноз прогнозов</small>
+      </span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="geoBtn" type="button" aria-label="Моё местоположение" title="Моё местоположение">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7.5"/><line x1="12" y1="1.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22.5" y2="12"/></svg>
+      </button>
+      <button class="icon-btn" id="searchBtn" type="button" aria-label="Найти город" title="Найти город">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+      </button>
+      <button class="icon-btn" id="refreshBtn" type="button" aria-label="Обновить прогноз" title="Обновить">
+        <svg id="refreshIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><polyline points="20 3.5 20 8.5 15 8.5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <section class="loc-head" style="--d:.05s">
+    <button class="loc-btn" id="locBtn" type="button" aria-label="Сменить город">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.6 2.6 0 1 1 12 6.4a2.6 2.6 0 0 1 0 5.1Z"/></svg>
+      <span id="locName">Загрузка…</span>
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <p class="loc-meta" id="locMeta"></p>
+  </section>
+
+  <main>
+    <!-- LOADING -->
+    <div id="loadingState">
+      <div class="skel skel-hero"></div>
+      <div class="skel skel-card"></div>
+      <div class="skel skel-card short"></div>
+      <p class="load-status" id="loadStatus">Спрашиваем метеомодели…</p>
+      <div class="load-models" id="loadModels"></div>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="content" hidden>
+      <section class="card hero" id="heroCard" style="--d:.08s"></section>
+
+      <section class="card" id="consensusCard" style="--d:.14s">
+        <div class="card-head">
+          <div>
+            <h2>Сводка моделей</h2>
+            <p class="card-sub">сколько моделей за снег, дождь и солнце</p>
+          </div>
+          <div class="seg" id="focusSeg" role="tablist" aria-label="Период сводки">
+            <button type="button" data-focus="now" class="active">Сейчас</button>
+            <button type="button" data-focus="today">Сегодня</button>
+            <button type="button" data-focus="tomorrow">Завтра</button>
+          </div>
+        </div>
+        <div id="consensusBody"></div>
+      </section>
+
+      <section class="card" style="--d:.2s">
+        <div class="card-head">
+          <div>
+            <h2>Температура · спор моделей</h2>
+            <p class="card-sub">каждая линия — одна модель, жирная белая — медиана. Нажми на график</p>
+          </div>
+        </div>
+        <div id="chartWrap"></div>
+        <div class="chart-legend" id="chartLegend"></div>
+      </section>
+
+      <section class="card" style="--d:.26s">
+        <div class="card-head">
+          <div>
+            <h2>По часам</h2>
+            <p class="card-sub">нажми на час — откроются детали по каждой модели</p>
+          </div>
+        </div>
+        <div class="hour-strip" id="hourStrip"></div>
+      </section>
+
+      <section class="card" style="--d:.32s">
+        <div class="card-head">
+          <div>
+            <h2>По дням</h2>
+            <p class="card-sub">нажми на день — сколько снега и дождя ждут модели</p>
+          </div>
+        </div>
+        <div id="dayList"></div>
+      </section>
+
+      <section class="card" style="--d:.38s">
+        <div class="card-head">
+          <div>
+            <h2>Голоса моделей</h2>
+            <p class="card-sub">что говорит каждая модель сегодня</p>
+          </div>
+        </div>
+        <div class="model-grid" id="modelGrid"></div>
+      </section>
+
+      <p class="foot-note">
+        Данные: Open-Meteo (ECMWF, DWD ICON, NOAA GFS, GEM, Météo-France, UK Met Office, KNMI).
+        «Прогноз прогнозов» — медианы и голоса моделей: если модели спорят, виден диапазон, а не одно число.
+        Обновлено: <span id="updatedAt">—</span>
+      </p>
+    </div>
+
+    <!-- ERROR -->
+    <div id="errorState" class="card error-card" hidden>
+      <h2>Не получилось загрузить прогноз</h2>
+      <p id="errorText">Проверь интернет и попробуй ещё раз.</p>
+      <div class="error-actions">
+        <button type="button" class="btn-primary" id="retryBtn">Повторить</button>
+        <button type="button" class="btn-ghost" id="demoBtn">Показать демо-данные</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- SEARCH OVERLAY -->
+<div class="search-overlay" id="searchOverlay" aria-hidden="true">
+  <div class="search-panel">
+    <div class="search-row">
+      <button class="icon-btn" id="searchClose" type="button" aria-label="Закрыть поиск">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="14 6 8 12 14 18"/></svg>
+      </button>
+      <label class="search-box">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><line x1="15.5" y1="15.5" x2="21" y2="21"/></svg>
+        <input id="searchInput" type="search" placeholder="Город: Амстердам, Москва…" autocomplete="off" enterkeyhint="search">
+      </label>
+    </div>
+    <div class="search-section">
+      <p class="search-title">Популярные</p>
+      <div class="chips" id="popularChips"></div>
+    </div>
+    <div class="search-section" id="recentWrap" hidden>
+      <p class="search-title">Недавние</p>
+      <div class="chips" id="recentChips"></div>
+    </div>
+    <div class="search-results" id="searchResults">
+      <p class="search-hint">Начни вводить название города — подскажем варианты со всего мира.</p>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM SHEET -->
+<div class="sheet-backdrop" id="sheetBackdrop"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Детали прогноза">
+  <div class="sheet-handle-row">
+    <span class="sheet-handle"></span>
+    <button class="icon-btn sheet-close" id="sheetClose" type="button" aria-label="Закрыть детали">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="sheet-body" id="sheetBody"></div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="./app.js" defer></script>
+</body>
+</html>

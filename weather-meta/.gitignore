@@ -1,0 +1,3 @@
+android/build-work/
+android/*.keystore
+*.keystore

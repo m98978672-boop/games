@@ -1,0 +1,46 @@
+name: Weather Meta APK
+
+# Собирает MetaMeteo.apk («Прогноз Прогнозов») на GitHub-раннере:
+# там есть JDK 17 и Android SDK. В песочнице агента сети к Google/Gradle нет,
+# поэтому сборка APK вынесена сюда.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "weather-meta/**"
+      - ".github/workflows/weather-meta-apk.yml"
+      - "!weather-meta/*.apk"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+
+      - name: Build APK
+        run: bash weather-meta/android/build-apk.sh
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: weather-meta-apk
+          path: weather-meta/MetaMeteo.apk
+          if-no-files-found: error
+          retention-days: 30
