@@ -79,7 +79,7 @@ jobs:
         if: steps.build.outcome != 'success'
         run: |
           echo "Сборка упала — ниже последние строки лога Gradle."
-          grep -nE "error:|FAILURE:|What went wrong|Caused by|> Task .* FAILED" build.log | head -40 | while IFS= read -r line; do
+          tail -n 60 build.log | while IFS= read -r line; do
             echo "::error::${line}"
           done
           exit 1
