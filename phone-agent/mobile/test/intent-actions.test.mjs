@@ -14,7 +14,7 @@ import {
 test('every allowlisted device action validates and normalizes its parameters', () => {
   assert.deepEqual(validateDeviceActionSpec({ action: 'open_url', url: 'https://example.com/x' }), {
     action: 'open_url',
-    params: { url: 'https://example.com/x' },
+    params: { url: 'https://example.com/x', browser: 'default' },
   });
   assert.deepEqual(validateDeviceActionSpec({ action: 'open_app', package: 'com.android.settings' }), {
     action: 'open_app',
@@ -295,4 +295,51 @@ test('app control actions validate package ids and launch like the home screen',
     picky.executor.execute({ ...base, actionId: 'close_app', payload: { package: 'com.missing.app' } }),
     /не установлено/,
   );
+});
+
+test('web navigation opens sites and searches in the requested browser', async () => {
+  const withBrowser = validateDeviceActionSpec({ action: 'open_url', url: 'https://github.com', browser: 'yandex' });
+  assert.equal(withBrowser.params.browser, 'yandex');
+  assert.equal(validateDeviceActionSpec({ action: 'open_url', url: 'https://github.com' }).params.browser, 'default');
+  assert.equal(validateDeviceActionSpec({ action: 'web_search', query: 'погода в Москве' }).params.query, 'погода в Москве');
+  assert.throws(() => validateDeviceActionSpec({ action: 'open_url', url: 'https://github.com', browser: 'opera' }), /yandex, chrome or default/);
+
+  const launches = [];
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: {
+      startActivityAsync: async (action, params) => {
+        launches.push({ action, params });
+        if (params?.packageName === 'com.yandex.browser' && launches.some((l) => l.failed)) throw new Error('no yandex');
+      },
+    },
+    linking: { openURL: async () => {} },
+    deviceTools: { openUri: () => false },
+  });
+  const base = { kind: 'native-action', dataClass: 'local-only', userConfirmed: true };
+
+  await worker.executor.execute({ ...base, actionId: 'open_url', payload: { url: 'https://github.com/', browser: 'yandex' } });
+  assert.deepEqual(launches[0], {
+    action: 'android.intent.action.VIEW',
+    params: { data: 'https://github.com/', packageName: 'com.yandex.browser' },
+  });
+
+  const search = await worker.executor.execute({ ...base, actionId: 'web_search', payload: { query: 'как сварить борщ', browser: 'default' } });
+  assert.equal(launches[1].params.data, 'https://ya.ru/search/?text=' + encodeURIComponent('как сварить борщ'));
+  assert.equal(search.output.includes('ya.ru'), true);
+
+  // If the chosen browser is missing, the default one still opens the link.
+  const fallbackLaunches = [];
+  const fallback = createDeviceIntentActionWorker({
+    intentLauncher: {
+      startActivityAsync: async (action, params) => {
+        fallbackLaunches.push({ action, params });
+        if (params?.packageName) throw new Error('not installed');
+      },
+    },
+    linking: { openURL: async () => {} },
+    deviceTools: { openUri: () => false },
+  });
+  await fallback.executor.execute({ ...base, actionId: 'open_url', payload: { url: 'https://github.com/', browser: 'chrome' } });
+  assert.equal(fallbackLaunches.length, 2);
+  assert.equal(fallbackLaunches[1].params.packageName, undefined);
 });

@@ -31,10 +31,14 @@ function walk(dir, match, out) {
   } catch {
     return;
   }
+  const prebuildOutputs = [join(root, 'mobile', 'android'), join(root, 'mobile', 'ios')];
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (['node_modules', 'dist', 'build', 'generated', 'test', 'android', 'ios', 'assets'].includes(entry.name)) continue;
+      if (['node_modules', 'dist', 'build', 'generated', 'test', 'assets'].includes(entry.name)) continue;
+      // Skip only the generated prebuild output at mobile/ root — the native
+      // module sources under modules/*/android must be bundled.
+      if (prebuildOutputs.includes(full)) continue;
       walk(full, match, out);
     } else if (entry.isFile() && match(entry.name)) {
       out.push(full);

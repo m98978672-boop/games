@@ -26,6 +26,7 @@ export const SETTINGS_PANELS = Object.freeze({
 
 export const INTENT_ACTION_IDS = Object.freeze([
   'open_url',
+  'web_search',
   'open_uri',
   'open_app',
   'open_settings',
@@ -66,6 +67,7 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   list_app_source: 'Показать каталог кода приложения',
   read_app_source: 'Прочитать код приложения',
   set_setting: 'Изменить системную настройку',
+  web_search: 'Поиск в интернете',
 });
 
 /**
@@ -81,6 +83,20 @@ export const DEVICE_ACTION_RISK = Object.freeze({
 
 const PATH_PREFIXES = ['/storage/emulated/0/', '/sdcard/'];
 const URI_SCHEME_BLOCKLIST = new Set(['javascript', 'file', 'content', 'data', 'blob', 'about', 'android-app', 'resource', 'jar', 'classpath']);
+const BROWSER_PACKAGES = Object.freeze({
+  yandex: 'com.yandex.browser',
+  chrome: 'com.android.chrome',
+  default: null,
+});
+
+function validateBrowser(value) {
+  if (value === undefined || value === null || value === '') return 'default';
+  const browser = requireText(String(value), 'browser', { max: 20 }).toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(BROWSER_PACKAGES, browser)) {
+    throw new TypeError('browser must be yandex, chrome or default');
+  }
+  return browser;
+}
 
 export function validateSharedPath(value) {
   const path = requireText(value, 'path', { max: 300 });
@@ -144,7 +160,11 @@ export function validateDeviceActionSpec(spec) {
       if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
         throw new TypeError('url must be a valid HTTPS link without embedded credentials');
       }
-      return { action, params: { url: parsed.href } };
+      return { action, params: { url: parsed.href, browser: validateBrowser(spec.browser) } };
+    }
+    case 'web_search': {
+      const query = requireText(spec.query, 'query', { max: 300 });
+      return { action, params: { query, browser: validateBrowser(spec.browser) } };
     }
     case 'open_app': {
       const pkg = requireText(spec.package, 'package', { max: 120 });
@@ -259,7 +279,8 @@ export function describeDeviceAction(spec) {
   const { action, params } = validateDeviceActionSpec(flat);
   const label = DEVICE_ACTION_LABELS[action] ?? action;
   switch (action) {
-    case 'open_url': return `${label}: ${params.url}`;
+    case 'open_url': return `${label}: ${params.url}${params.browser && params.browser !== 'default' ? ` (браузер: ${params.browser})` : ''}`;
+    case 'web_search': return `${label}: «${params.query}»${params.browser && params.browser !== 'default' ? ` (браузер: ${params.browser})` : ''}`;
     case 'open_app': return `${label}: ${params.package}`;
     case 'close_app': return `${label}: ${params.package}`;
     case 'uninstall_app': return `${label}: ${params.package}`;
@@ -297,7 +318,10 @@ export const DEVICE_ACTIONS_SYSTEM_PROMPT = `On this device you can also PROPOSE
 \`\`\`
 
 The block contains exactly one JSON object with "action" and its exact fields:
-- open_url: {"action":"open_url","url":"https://…"} (HTTPS links only)
+- open_url: {"action":"open_url","url":"https://…","browser":"yandex"|"chrome"|"default"} (HTTPS links only; browser is optional)
+
+NAVIGATION RULE: when the user asks to go to a site or app («зайди на гитхаб», «открой youtube», «зайди в вк», «поищи в интернете») you MUST request the action instead of only describing it. Map popular services: github → https://github.com, youtube → https://m.youtube.com, vk → https://m.vk.com, telegram → https://web.telegram.org, google → https://www.google.com, yandex → https://ya.ru. For anything else use web_search with the user's phrase as the query — the browser opens the search results and you can continue from there.
+- web_search: {"action":"web_search","query":"погода в Москве","browser":"yandex"} (opens an internet search page; browser is optional, yandex opens Yandex Browser)
 - open_app: {"action":"open_app","package":"com.example.app"} (launches the app like its home-screen icon; find the package name with read_device_report first)
 - close_app: {"action":"close_app","package":"com.example.app"} (ends the app's background processes; Android never allows apps to force-kill a foreground app, so say it closes the app)
 - go_home: {"action":"go_home"} (shows the home screen/desktop)
@@ -392,6 +416,24 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
       return;
     }
     throw new Error('The Android system intent launcher is unavailable.');
+  }
+
+  /**
+   * Open a web link in the requested browser (Yandex/Chrome) or in whatever
+   * browser the user keeps as the system default. A missing chosen browser
+   * falls back to the default one instead of failing.
+   */
+  async function openWebLink(url, browser) {
+    const packageName = BROWSER_PACKAGES[browser] ?? null;
+    if (packageName && typeof intentLauncher?.startActivityAsync === 'function') {
+      try {
+        await intentLauncher.startActivityAsync('android.intent.action.VIEW', { data: url, packageName });
+        return;
+      } catch {
+        // The chosen browser is not installed; open the default one.
+      }
+    }
+    await startActivity('android.intent.action.VIEW', { data: url });
   }
 
   function requireDeviceTools() {
@@ -503,8 +545,18 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
         try {
           switch (task.actionId) {
             case 'open_url':
-              await startActivity('android.intent.action.VIEW', { data: params.url });
+              await openWebLink(params.url, params.browser);
               break;
+            case 'web_search': {
+              const searchUrl = `https://ya.ru/search/?text=${encodeURIComponent(params.query)}`;
+              await openWebLink(searchUrl, params.browser);
+              return {
+                status: 'device-action-opened',
+                actionId: task.actionId,
+                detail,
+                output: `Открыт поиск в интернете: ${searchUrl}`,
+              };
+            }
             case 'open_app': {
               const launched = deviceTools?.launchApp?.(params.package);
               if (launched?.ok === true) break;
