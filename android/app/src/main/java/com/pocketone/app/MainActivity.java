@@ -18,8 +18,10 @@ import android.widget.Toast;
 
 import com.pocketone.app.data.Catalog;
 import com.pocketone.app.data.GameLibrary;
+import com.pocketone.app.data.Storage;
 import com.pocketone.app.ui.BootView;
 import com.pocketone.app.ui.GuideView;
+import com.pocketone.app.ui.Icons;
 import com.pocketone.app.ui.XmbView;
 import com.pocketone.app.update.Updater;
 
@@ -46,6 +48,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private BootView boot;
 
     private final List<GameLibrary.Game> games = new ArrayList<>();
+    private final List<GameLibrary.Game> visibleGames = new ArrayList<>();
+    private long budgetUsed;
     private Updater.Update pendingUpdate;
     private String pendingVersion;
     private long pendingDownloadId = -1;
@@ -126,50 +130,75 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     private void buildCategories() {
         List<XmbView.Category> categories = new ArrayList<>();
+        int green = android.graphics.Color.parseColor("#10B981");
+        int blue = android.graphics.Color.parseColor("#2B7FFF");
 
-        XmbView.Category gamesCat = new XmbView.Category("ИГРЫ");
-        for (GameLibrary.Game game : games) {
-            gamesCat.items.add(new XmbView.Item(game.title, game.subtitle(), 0, game));
+        XmbView.Category gamesCat = new XmbView.Category("ИГРЫ", Icons.CAT_GAMES);
+        for (GameLibrary.Game game : visibleGames) {
+            gamesCat.items.add(new XmbView.Item(game.title, game.subtitle(), 0, game,
+                    false, Icons.forExtension(game.ext), 1));
         }
+        gamesCat.summary = Storage.summary(visibleGames.size(), games.size(), budgetUsed);
         categories.add(gamesCat);
 
-        XmbView.Category emuCat = new XmbView.Category("ЭМУЛЯТОРЫ");
+        XmbView.Category emuCat = new XmbView.Category("ЭМУЛЯТОРЫ", Icons.CAT_EMULATORS);
         for (Catalog.Emulator emulator : Catalog.EMULATORS) {
             boolean installed = isInstalled(emulator.pkg);
             emuCat.items.add(new XmbView.Item(
                     emulator.name,
-                    emulator.system + " · " + (installed ? "установлен" : "не установлен"),
-                    installed ? android.graphics.Color.parseColor("#10B981")
-                            : android.graphics.Color.parseColor("#2B7FFF"),
-                    emulator));
+                    emulator.system + " · " + (installed ? "установлен · Открыть" : "нет · Скачать"),
+                    installed ? green : blue,
+                    emulator, false, Icons.forEmulator(emulator.pkg), installed ? 1 : 2));
         }
+        int installedCount = 0;
+        for (Catalog.Emulator emulator : Catalog.EMULATORS) {
+            if (isInstalled(emulator.pkg)) installedCount++;
+        }
+        emuCat.summary = installedCount + " из " + Catalog.EMULATORS.length + " установлено";
         categories.add(emuCat);
 
-        XmbView.Category updatesCat = new XmbView.Category("ОБНОВЛЕНИЯ");
+        XmbView.Category updatesCat = new XmbView.Category("ОБНОВЛЕНИЯ", Icons.CAT_UPDATES);
         updatesCat.items.add(new XmbView.Item("Проверить обновление",
-                "GitHub Releases · " + AppVersion.name(), 0, "check_update"));
+                "GitHub Releases · сейчас " + AppVersion.name(), 0, "check_update",
+                false, Icons.CAT_UPDATES, 2));
         updatesCat.items.add(new XmbView.Item("Автообновление",
                 prefs.getBoolean(KEY_AUTO_UPDATE, true) ? "включено · проверка при запуске" : "выключено",
-                0, "toggle_auto", prefs.getBoolean(KEY_AUTO_UPDATE, true)));
+                0, "toggle_auto", prefs.getBoolean(KEY_AUTO_UPDATE, true), Icons.CAT_UPDATES, 1));
         if (pendingUpdate != null) {
             updatesCat.items.add(new XmbView.Item("Установить " + pendingUpdate.version,
-                    "скачать APK и обновить приложение", 0, "install_update"));
+                    "скачать APK и обновить приложение", 0, "install_update",
+                    false, Icons.CAT_UPDATES, 2));
         }
+        updatesCat.summary = "версия " + AppVersion.name();
         categories.add(updatesCat);
 
-        XmbView.Category settingsCat = new XmbView.Category("НАСТРОЙКИ");
-        settingsCat.items.add(new XmbView.Item("Добавить папку с играми",
-                "выбрать папку с образами (SAF)", 0, "add_folder"));
+        XmbView.Category settingsCat = new XmbView.Category("НАСТРОЙКИ", Icons.CAT_SETTINGS);
+        settingsCat.items.add(new XmbView.Item("Хранилище игр",
+                Storage.locationLabel(treeUri()) + " · свободно " + Storage.human(Storage.freeBytes()),
+                0, "storage_info", false, Icons.CAT_SETTINGS, 1));
+        settingsCat.items.add(new XmbView.Item("Выбрать папку с играми",
+                "SAF: внутренняя память, SD-карта или диск", 0, "add_folder",
+                false, Icons.CAT_SETTINGS, 1));
+        settingsCat.items.add(new XmbView.Item("Лимит библиотеки",
+                "60 ГБ · занято " + Storage.human(budgetUsed), 0, "budget_info",
+                false, Icons.CAT_SETTINGS, 1));
         settingsCat.items.add(new XmbView.Item("Загрузочная анимация",
                 prefs.getBoolean(KEY_ANIMATION, true) ? "включена · волны PS + вспышка Xbox" : "выключена",
-                0, "toggle_animation", prefs.getBoolean(KEY_ANIMATION, true)));
+                0, "toggle_animation", prefs.getBoolean(KEY_ANIMATION, true), Icons.CAT_SETTINGS, 1));
         settingsCat.items.add(new XmbView.Item("Пересканировать файлы",
-                "MediaStore + выбранная папка", 0, "rescan"));
+                "MediaStore + выбранная папка", 0, "rescan", false, Icons.CAT_SETTINGS, 1));
         settingsCat.items.add(new XmbView.Item("О приложении",
-                "Pocket One " + AppVersion.name() + " · без WebView", 0, "about"));
+                "Pocket One " + AppVersion.name() + " · без WebView", 0, "about",
+                false, Icons.CAT_SETTINGS, 1));
+        settingsCat.summary = Storage.human(Storage.freeBytes()) + " свободно на устройстве";
         categories.add(settingsCat);
 
         xmb.setCategories(categories);
+    }
+
+    private Uri treeUri() {
+        String raw = prefs.getString(KEY_TREE, null);
+        return raw == null ? null : Uri.parse(raw);
     }
 
     private static final class AppVersion {
@@ -264,6 +293,14 @@ public class MainActivity extends Activity implements XmbView.Callback {
             case "rescan":
                 rescan();
                 break;
+            case "storage_info":
+                xmb.showMessage("Игры: " + Storage.locationLabel(treeUri())
+                        + " · свободно " + Storage.human(Storage.freeBytes()));
+                break;
+            case "budget_info":
+                xmb.showMessage("Лимит 60 ГБ · занято " + Storage.human(budgetUsed)
+                        + " · игр " + visibleGames.size() + " из " + games.size());
+                break;
             case "about":
                 xmb.showMessage("Pocket One " + AppVersion.name() + " · XMB × GUIDE · 0% WebView");
                 break;
@@ -321,10 +358,17 @@ public class MainActivity extends Activity implements XmbView.Callback {
             runOnUiThread(() -> {
                 games.clear();
                 games.addAll(found);
+                visibleGames.clear();
+                visibleGames.addAll(Storage.withinBudget(found, Storage.BUDGET_BYTES));
+                budgetUsed = Storage.gamesBytes(visibleGames);
                 buildCategories();
-                xmb.showMessage(games.isEmpty()
-                        ? "Игры не найдены — добавьте папку в настройках"
-                        : "Найдено игр: " + games.size());
+                if (found.isEmpty()) {
+                    xmb.showMessage("Игры не найдены — выберите папку в настройках");
+                } else {
+                    xmb.showMessage("Найдено " + found.size() + " игр · "
+                            + visibleGames.size() + " в лимите 60 ГБ · занято "
+                            + Storage.human(budgetUsed));
+                }
             });
         }, "pocket-one-scan").start();
     }

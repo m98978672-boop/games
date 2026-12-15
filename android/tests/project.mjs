@@ -38,6 +38,8 @@ const requires = [
   'app/src/main/java/com/pocketone/app/ui/BootView.java',
   'app/src/main/java/com/pocketone/app/data/Catalog.java',
   'app/src/main/java/com/pocketone/app/data/GameLibrary.java',
+  'app/src/main/java/com/pocketone/app/data/Storage.java',
+  'app/src/main/java/com/pocketone/app/ui/Icons.java',
   'app/src/main/java/com/pocketone/app/update/Updater.java',
   'app/src/main/res/values/styles.xml',
   'app/src/main/res/xml/file_paths.xml',
@@ -57,12 +59,15 @@ const javaFiles = [
   'ui/XmbView.java',
   'ui/GuideView.java',
   'ui/BootView.java',
+  'ui/Icons.java',
   'data/Catalog.java',
   'data/GameLibrary.java',
   'update/Updater.java'
 ].map((p) => `${A}/app/src/main/java/com/pocketone/app/${p}`);
 
 const javaSources = javaFiles.map(read).join('\n');
+ok(javaFiles.includes(`${A}/app/src/main/java/com/pocketone/app/ui/Icons.java`),
+  'иконки вынесены в Icons.java');
 const forbidden = [/android\.webkit\.WebView/, /\bloadUrl\s*\(/, /javascript:/i, /<iframe/i];
 for (const pattern of forbidden) {
   ok(!pattern.test(javaSources), 'нет ' + pattern.source + ' в коде приложения');
@@ -116,6 +121,32 @@ ok(/PS_BLUE|2B7FFF/.test(xmb) && /XB_GREEN|10B981/.test(xmb),
 const guide = read(`${A}/app/src/main/java/com/pocketone/app/ui/GuideView.java`);
 ok(/GUIDE/.test(guide), 'панель Guide в стиле Xbox');
 ok(/ValueAnimator/.test(guide), 'панель выезжает с анимацией');
+
+
+// --- иконки и лимит 60 ГБ ------------------------------------
+const main = read(`${A}/app/src/main/java/com/pocketone/app/MainActivity.java`);
+const icons = read(`${A}/app/src/main/java/com/pocketone/app/ui/Icons.java`);
+const iconIds = (icons.match(/public static final int [A-Z0-9_]+ = \d+;/g) || []).length;
+ok(iconIds >= 15, 'иконок объявлено: ' + iconIds + ' (вкладки + консоли)');
+for (const kind of ['CAT_GAMES', 'CAT_EMULATORS', 'CAT_UPDATES', 'CAT_SETTINGS',
+  'PS1', 'PS2', 'PSP', 'GC', 'NDS', 'GBA', 'N64', 'RETRO']) {
+  ok(icons.includes('int ' + kind + ' ='), 'есть иконка ' + kind);
+}
+ok(/forExtension\(String ext\)/.test(icons), 'иконка подбирается по расширению образа');
+ok(/forEmulator\(String pkg\)/.test(icons), 'иконка подбирается по пакету эмулятора');
+ok(/Icons\.draw\(canvas, category\.icon/.test(xmb), 'у каждой вкладки своя иконка');
+ok(/Icons\.draw\(canvas, item\.icon/.test(xmb), 'у каждой карточки эмулятора/игры своя иконка');
+ok(/item\.action == 2/.test(xmb), 'на карточке рисуется значок «Скачать»');
+ok(/Хранилище игр/.test(main), 'в настройках есть место хранения игр');
+ok(/Скачать/.test(main) && /Открыть/.test(main), 'карточки эмуляторов пишут «Скачать»/«Открыть»');
+
+const storage = read(`${A}/app/src/main/java/com/pocketone/app/data/Storage.java`);
+ok(/BUDGET_BYTES = 60L \* 1024L \* 1024L \* 1024L/.test(storage), 'лимит библиотеки 60 ГБ');
+ok(/withinBudget/.test(storage), 'игры фильтруются по лимиту 60 ГБ');
+ok(/locationLabel/.test(storage), 'показывается, где лежат игры');
+ok(/freeBytes/.test(storage), 'считается свободное место на устройстве');
+ok(/withinBudget\(found, Storage\.BUDGET_BYTES\)/.test(main), 'сканер учитывает лимит 60 ГБ');
+ok(/Storage\.summary/.test(main), 'на вкладке «Игры» видно «X из 60 ГБ»');
 
 // --- CI -------------------------------------------------------
 const workflowPath = '.github/workflows/pocket-one-apk.yml';

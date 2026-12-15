@@ -42,26 +42,44 @@ public class XmbView extends View {
         public final int accent;
         public final Object tag;
         public final boolean toggleOn;
+        /** см. Icons.*: иконка карточки */
+        public final int icon;
+        /** 0 — просто запуск, 1 — «Открыть», 2 — «Скачать» */
+        public final int action;
 
         public Item(String title, String subtitle, int accent, Object tag) {
-            this(title, subtitle, accent, tag, false);
+            this(title, subtitle, accent, tag, false, 0, 1);
         }
 
         public Item(String title, String subtitle, int accent, Object tag, boolean toggleOn) {
+            this(title, subtitle, accent, tag, toggleOn, 0, 1);
+        }
+
+        public Item(String title, String subtitle, int accent, Object tag, boolean toggleOn,
+                    int icon, int action) {
             this.title = title;
             this.subtitle = subtitle;
             this.accent = accent;
             this.tag = tag;
             this.toggleOn = toggleOn;
+            this.icon = icon;
+            this.action = action;
         }
     }
 
     public static final class Category {
         public final String title;
+        public final int icon;
         public final List<Item> items = new ArrayList<>();
+        public String summary;
 
         public Category(String title) {
+            this(title, 0);
+        }
+
+        public Category(String title, int icon) {
             this.title = title;
+            this.icon = icon;
         }
     }
 
@@ -86,6 +104,7 @@ public class XmbView extends View {
     private Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Paint textBold = new Paint(Paint.ANTI_ALIAS_FLAG);
     private Path wavePath = new Path();
+    private Path badgePath = new Path();
     private RectF cardRect = new RectF();
     private RectF tmpRect = new RectF();
     private Shader background;
@@ -319,10 +338,16 @@ public class XmbView extends View {
                         hit.bottom - 12 * density, fill);
             }
 
+            float iconR = 9 * density;
+            float iconX = hit.left + 15 * density + iconR;
+            Icons.draw(canvas, category.icon == 0 ? Icons.CAT_GAMES : category.icon,
+                    iconX, hit.centerY(), iconR,
+                    selected ? PS_CYAN : Color.argb(160, 169, 162, 148), fill, line);
+
             textBold.setColor(selected ? INK : INK_DIM);
-            textBold.setTextSize((selected ? 17 : 14) * density);
-            canvas.drawText(category.title, hit.left + 16 * density, hit.centerY() + 5 * density,
-                    textBold);
+            textBold.setTextSize((selected ? 16.5f : 13.5f) * density);
+            canvas.drawText(category.title, iconX + iconR + 10 * density,
+                    hit.centerY() + 5 * density, textBold);
 
             text.setColor(selected ? PS_CYAN : Color.argb(90, 169, 162, 148));
             text.setTextSize(11 * density);
@@ -387,11 +412,9 @@ public class XmbView extends View {
             line.setStrokeWidth(1.4f * density);
             canvas.drawCircle(iconX, iconY, iconR, line);
 
-            textBold.setColor(INK);
-            textBold.setTextSize(cw * 0.17f);
-            String glyph = item.title.isEmpty() ? "?" : item.title.substring(0, 1).toUpperCase(Locale.getDefault());
-            float gw = textBold.measureText(glyph);
-            canvas.drawText(glyph, iconX - gw / 2f, iconY + cw * 0.06f, textBold);
+            Icons.draw(canvas, item.icon == 0 ? Icons.GAME : item.icon,
+                    iconX, iconY, iconR * 0.62f,
+                    withAlpha(accent, i == itemIndex ? 235 : 155), fill, line);
 
             textBold.setColor(INK);
             textBold.setTextSize(cw * 0.105f);
@@ -402,6 +425,31 @@ public class XmbView extends View {
             text.setTextSize(cw * 0.082f);
             drawWrapped(canvas, item.subtitle, cardRect.left + cw * 0.1f, cardRect.top + ch * 0.88f,
                     cw * 0.8f, cw * 0.082f * 1.2f, 1, text);
+
+            if (item.action != 0) {
+                float br = cw * 0.075f;
+                float bx = cardRect.right - br * 1.8f;
+                float by = cardRect.bottom - br * 1.8f;
+                fill.setColor(withAlpha(item.action == 2 ? XB_GREEN : PS_CYAN,
+                        i == itemIndex ? 240 : 170));
+                canvas.drawCircle(bx, by, br, fill);
+                if (item.action == 2) {
+                    line.setStyle(Paint.Style.STROKE);
+                    line.setColor(Color.argb(240, 5, 7, 10));
+                    line.setStrokeWidth(br * 0.24f);
+                    canvas.drawLine(bx, by - br * 0.45f, bx, by + br * 0.2f, line);
+                    canvas.drawLine(bx - br * 0.32f, by - br * 0.08f, bx, by + br * 0.32f, line);
+                    canvas.drawLine(bx + br * 0.32f, by - br * 0.08f, bx, by + br * 0.32f, line);
+                } else {
+                    badgePath.reset();
+                    badgePath.moveTo(bx - br * 0.25f, by - br * 0.38f);
+                    badgePath.lineTo(bx + br * 0.45f, by);
+                    badgePath.lineTo(bx - br * 0.25f, by + br * 0.38f);
+                    badgePath.close();
+                    fill.setColor(Color.argb(240, 5, 7, 10));
+                    canvas.drawPath(badgePath, fill);
+                }
+            }
 
             if (item.toggleOn) {
                 tmpRect.set(cardRect.right - cw * 0.16f, cardRect.top + ch * 0.06f,
@@ -417,6 +465,14 @@ public class XmbView extends View {
         canvas.drawText(category.title.toUpperCase(Locale.getDefault()) + "  ·  " +
                         (itemIndex + 1) + " / " + category.items.size(),
                 w * 0.05f, h - 58 * density, text);
+
+        if (category.summary != null) {
+            text.setColor(Color.argb(170, 124, 255, 178));
+            text.setTextSize(11 * density);
+            text.setTextAlign(Paint.Align.RIGHT);
+            canvas.drawText(category.summary, w - 40 * density, h - 58 * density, text);
+            text.setTextAlign(Paint.Align.LEFT);
+        }
     }
 
     private void drawHints(Canvas canvas, float w, float h) {
