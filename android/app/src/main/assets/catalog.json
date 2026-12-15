@@ -1,0 +1,3635 @@
+{
+ "version": 2,
+ "updated": "2026-12-15",
+ "comment": "Каталог Pocket One: открытые игры (MIT/Apache-2.0/GPL), эмуляторы и PC-проекты. Собран tools/build-android-catalog.mjs",
+ "total": 236,
+ "modes": [
+  {
+   "id": "duel",
+   "label": "1 на 1"
+  },
+  {
+   "id": "ffa",
+   "label": "все против всех"
+  },
+  {
+   "id": "party",
+   "label": "компания"
+  },
+  {
+   "id": "coop",
+   "label": "кооп"
+  },
+  {
+   "id": "solo",
+   "label": "одиночная"
+  }
+ ],
+ "items": [
+  {
+   "id": "science-lab",
+   "title": "science-lab",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 48,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/science-lab/index.html"
+  },
+  {
+   "id": "tap-the-bubble",
+   "title": "tap-the-bubble",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 53,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/tap-the-bubble/index.html"
+  },
+  {
+   "id": "farm-life",
+   "title": "farm-life",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 36,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/farm-life/index.html"
+  },
+  {
+   "id": "potion-mixer",
+   "title": "potion-mixer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 32,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/potion-mixer/index.html"
+  },
+  {
+   "id": "city-builder",
+   "title": "city-builder",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 33,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/city-builder/index.html"
+  },
+  {
+   "id": "light-ball-trail",
+   "title": "light-ball-trail",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 24,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/light-ball-trail/index.html"
+  },
+  {
+   "id": "pet-care",
+   "title": "pet-care",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 33,
+   "tags": [
+    "гонки",
+    "симулятор"
+   ],
+   "url": "collection/pet-care/index.html"
+  },
+  {
+   "id": "precision-archer",
+   "title": "precision-archer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 25,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/precision-archer/index.html"
+  },
+  {
+   "id": "cosmic-defender",
+   "title": "cosmic-defender",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 28,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/cosmic-defender/index.html"
+  },
+  {
+   "id": "geography-explorer",
+   "title": "geography-explorer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 27,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/geography-explorer/index.html"
+  },
+  {
+   "id": "number-weave",
+   "title": "number-weave",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 23,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/number-weave/index.html"
+  },
+  {
+   "id": "history-timeline",
+   "title": "history-timeline",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 27,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/history-timeline/index.html"
+  },
+  {
+   "id": "ufo-escape",
+   "title": "ufo-escape",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 21,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/ufo-escape/index.html"
+  },
+  {
+   "id": "balloon-jumper",
+   "title": "balloon-jumper",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 21,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/balloon-jumper/index.html"
+  },
+  {
+   "id": "color-rush",
+   "title": "Color-Rush",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 27,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/color-rush/index.html"
+  },
+  {
+   "id": "chroma-cascade",
+   "title": "chroma-cascade",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 23,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/chroma-cascade/index.html"
+  },
+  {
+   "id": "trivia-master",
+   "title": "trivia-master",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 24,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/trivia-master/index.html"
+  },
+  {
+   "id": "terris-clone",
+   "title": "terris-clone",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 17,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/terris-clone/index.html"
+  },
+  {
+   "id": "quantum-quirk",
+   "title": "quantum-quirk",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 20,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/quantum-quirk/index.html"
+  },
+  {
+   "id": "karaoke-star",
+   "title": "karaoke-star",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 25,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/karaoke-star/index.html"
+  },
+  {
+   "id": "starry-night-sky",
+   "title": "starry-night-sky",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 19,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/starry-night-sky/index.html"
+  },
+  {
+   "id": "tab-holder",
+   "title": "tab holder",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 16,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/tab-holder/index.html"
+  },
+  {
+   "id": "music-bubble-pop",
+   "title": "music-bubble-pop",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 18,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/music-bubble-pop/index.html"
+  },
+  {
+   "id": "pinball-wizard",
+   "title": "pinball-wizard",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 16,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/pinball-wizard/index.html"
+  },
+  {
+   "id": "coin-toss-simulator",
+   "title": "coin toss simulator",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 29,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/coin-toss-simulator/index.html"
+  },
+  {
+   "id": "spelling-champion",
+   "title": "spelling-champion",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 21,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/spelling-champion/index.html"
+  },
+  {
+   "id": "audio-visulizer",
+   "title": "audio visulizer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 15,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/audio-visulizer/index.html"
+  },
+  {
+   "id": "roulette-wheel",
+   "title": "roulette-wheel",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 23,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/roulette-wheel/index.html"
+  },
+  {
+   "id": "guitar-simulator",
+   "title": "guitar-simulator",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 20,
+   "tags": [
+    "симулятор",
+    "обучение и творчество"
+   ],
+   "url": "collection/guitar-simulator/index.html"
+  },
+  {
+   "id": "maze-runner",
+   "title": "maze-runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "головоломка",
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/maze-runner/index.html"
+  },
+  {
+   "id": "bingo-caller",
+   "title": "bingo-caller",
+   "kind": "browser",
+   "system": "Вечеринка",
+   "mode": "party",
+   "modeLabel": "компания",
+   "players": 8,
+   "license": "MIT",
+   "sizeKb": 22,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/bingo-caller/index.html"
+  },
+  {
+   "id": "atari-breakout",
+   "title": "atari-breakout",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/atari-breakout/index.html"
+  },
+  {
+   "id": "logic-chain",
+   "title": "Logic-Chain",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 17,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/logic-chain/index.html"
+  },
+  {
+   "id": "blackjack",
+   "title": "blackjack",
+   "kind": "browser",
+   "system": "Карточные",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 17,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/blackjack/index.html"
+  },
+  {
+   "id": "adventure-game-new",
+   "title": "adventure game new",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/adventure-game-new/index.html"
+  },
+  {
+   "id": "angle-shot",
+   "title": "angle shot",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/angle-shot/index.html"
+  },
+  {
+   "id": "race-track",
+   "title": "race-track",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "гонки"
+   ],
+   "url": "collection/race-track/index.html"
+  },
+  {
+   "id": "frogger-clone",
+   "title": "frogger clone",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/frogger-clone/index.html"
+  },
+  {
+   "id": "clicker-farmer",
+   "title": "Clicker Farmer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 14,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/clicker-farmer/index.html"
+  },
+  {
+   "id": "sliding-puzzle",
+   "title": "sliding-puzzle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/sliding-puzzle/index.html"
+  },
+  {
+   "id": "typing-test",
+   "title": "typing-test",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 14,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/typing-test/index.html"
+  },
+  {
+   "id": "persona-quiz",
+   "title": "persona quiz",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/persona-quiz/index.html"
+  },
+  {
+   "id": "minesweeper-game",
+   "title": "minesweeper-game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/minesweeper-game/index.html"
+  },
+  {
+   "id": "rippleweaver",
+   "title": "rippleweaver",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/rippleweaver/index.html"
+  },
+  {
+   "id": "bubble-shooter",
+   "title": "bubble-shooter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "аркада",
+    "экшен"
+   ],
+   "url": "collection/bubble-shooter/index.html"
+  },
+  {
+   "id": "shortest-path",
+   "title": "shortest path",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/shortest-path/index.html"
+  },
+  {
+   "id": "word-chain-puzzle",
+   "title": "word-chain-puzzle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 14,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/word-chain-puzzle/index.html"
+  },
+  {
+   "id": "fruit-slicer",
+   "title": "fruit-slicer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/fruit-slicer/index.html"
+  },
+  {
+   "id": "colorspin",
+   "title": "ColorSpin",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 14,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/colorspin/index.html"
+  },
+  {
+   "id": "local-storage",
+   "title": "local storage",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/local-storage/index.html"
+  },
+  {
+   "id": "balance-bar",
+   "title": "balance bar",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/balance-bar/index.html"
+  },
+  {
+   "id": "rhythm-tap",
+   "title": "rhythm-tap",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 19,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/rhythm-tap/index.html"
+  },
+  {
+   "id": "doodle-jump-game",
+   "title": "doodle-jump-game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/doodle-jump-game/index.html"
+  },
+  {
+   "id": "cooking-challenge",
+   "title": "cooking-challenge",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 14,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/cooking-challenge/index.html"
+  },
+  {
+   "id": "gravity-flip",
+   "title": "gravity flip",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/gravity-flip/index.html"
+  },
+  {
+   "id": "color-switch",
+   "title": "color-switch",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 15,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/color-switch/index.html"
+  },
+  {
+   "id": "bloom-catch",
+   "title": "bloom-catch",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/bloom-catch/index.html"
+  },
+  {
+   "id": "pong-game",
+   "title": "pong game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/pong-game/index.html"
+  },
+  {
+   "id": "voyger-viewpoint",
+   "title": "voyger viewpoint",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/voyger-viewpoint/index.html"
+  },
+  {
+   "id": "skyline-sprint",
+   "title": "skyline-sprint",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/skyline-sprint/index.html"
+  },
+  {
+   "id": "shadow-catcher",
+   "title": "shadow-catcher",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 16,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/shadow-catcher/index.html"
+  },
+  {
+   "id": "render-riot",
+   "title": "render riot",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "MIT",
+   "sizeKb": 13,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/render-riot/index.html"
+  },
+  {
+   "id": "color-palate",
+   "title": "color palate",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/color-palate/index.html"
+  },
+  {
+   "id": "un-tangle",
+   "title": "un-tangle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/un-tangle/index.html"
+  },
+  {
+   "id": "suduko-clone",
+   "title": "suduko clone",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/suduko-clone/index.html"
+  },
+  {
+   "id": "word-scrumble",
+   "title": "word-scrumble",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/word-scrumble/index.html"
+  },
+  {
+   "id": "pixel-harmony",
+   "title": "pixel-harmony",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 16,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/pixel-harmony/index.html"
+  },
+  {
+   "id": "plinko-drop",
+   "title": "plinko drop",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/plinko-drop/index.html"
+  },
+  {
+   "id": "math-flacecard",
+   "title": "math flacecard",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "головоломка",
+    "гонки",
+    "карты и настолки"
+   ],
+   "url": "collection/math-flacecard/index.html"
+  },
+  {
+   "id": "tiny-tower-tactics",
+   "title": "tiny-tower-tactics",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/tiny-tower-tactics/index.html"
+  },
+  {
+   "id": "color-catch",
+   "title": "color catch",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "аркада",
+    "обучение и творчество"
+   ],
+   "url": "collection/color-catch/index.html"
+  },
+  {
+   "id": "shadow-shift",
+   "title": "shadow-shift",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/shadow-shift/index.html"
+  },
+  {
+   "id": "brick-breaker",
+   "title": "brick-breaker",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/brick-breaker/index.html"
+  },
+  {
+   "id": "flappy-bird-game",
+   "title": "flappy-bird-game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/flappy-bird-game/index.html"
+  },
+  {
+   "id": "calculator",
+   "title": "calculator",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/calculator/index.html"
+  },
+  {
+   "id": "horizon-runner",
+   "title": "horizon runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/horizon-runner/index.html"
+  },
+  {
+   "id": "convoy-walk",
+   "title": "convoy walk",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/convoy-walk/index.html"
+  },
+  {
+   "id": "fishing-frenzy",
+   "title": "fishing-frenzy",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/fishing-frenzy/index.html"
+  },
+  {
+   "id": "right-click",
+   "title": "right click",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/right-click/index.html"
+  },
+  {
+   "id": "maze-master",
+   "title": "maze-master",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/maze-master/index.html"
+  },
+  {
+   "id": "ripple-runner",
+   "title": "ripple-runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/ripple-runner/index.html"
+  },
+  {
+   "id": "sequence-master",
+   "title": "sequence master",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/sequence-master/index.html"
+  },
+  {
+   "id": "chain-game",
+   "title": "chain game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/chain-game/index.html"
+  },
+  {
+   "id": "shape-shifter",
+   "title": "shape-shifter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/shape-shifter/index.html"
+  },
+  {
+   "id": "perfect-aim",
+   "title": "perfect-aim",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/perfect-aim/index.html"
+  },
+  {
+   "id": "treasure-seeker",
+   "title": "treasure-seeker",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/treasure-seeker/index.html"
+  },
+  {
+   "id": "shooting-range",
+   "title": "shooting-range",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/shooting-range/index.html"
+  },
+  {
+   "id": "colour-wheel",
+   "title": "colour-wheel",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "карты и настолки",
+    "обучение и творчество"
+   ],
+   "url": "collection/colour-wheel/index.html"
+  },
+  {
+   "id": "math-sprint",
+   "title": "math-sprint",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "головоломка",
+    "гонки",
+    "обучение и творчество"
+   ],
+   "url": "collection/math-sprint/index.html"
+  },
+  {
+   "id": "the-floor-is-lava",
+   "title": "the-floor-is-lava",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/the-floor-is-lava/index.html"
+  },
+  {
+   "id": "pixel-array",
+   "title": "pixel array",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/pixel-array/index.html"
+  },
+  {
+   "id": "moving-imposter",
+   "title": "moving imposter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/moving-imposter/index.html"
+  },
+  {
+   "id": "flame-fighter",
+   "title": "flame fighter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/flame-fighter/index.html"
+  },
+  {
+   "id": "whack-a-mole-game",
+   "title": "whack-a-mole-game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/whack-a-mole-game/index.html"
+  },
+  {
+   "id": "image-runner",
+   "title": "image runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/image-runner/index.html"
+  },
+  {
+   "id": "tetris",
+   "title": "tetris",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/tetris/index.html"
+  },
+  {
+   "id": "button-walk",
+   "title": "button walk",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/button-walk/index.html"
+  },
+  {
+   "id": "adventure-game",
+   "title": "adventure game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/adventure-game/index.html"
+  },
+  {
+   "id": "slot-spinner",
+   "title": "slot-spinner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 16,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/slot-spinner/index.html"
+  },
+  {
+   "id": "connect-four-game",
+   "title": "connect-four-game",
+   "kind": "browser",
+   "system": "Настольные",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/connect-four-game/index.html"
+  },
+  {
+   "id": "cookie-cutter",
+   "title": "cookie cutter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/cookie-cutter/index.html"
+  },
+  {
+   "id": "snake-clone",
+   "title": "snake-clone",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/snake-clone/index.html"
+  },
+  {
+   "id": "shape-shooter",
+   "title": "shape-shooter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/shape-shooter/index.html"
+  },
+  {
+   "id": "grid-explorer",
+   "title": "grid explorer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/grid-explorer/index.html"
+  },
+  {
+   "id": "space-dominators",
+   "title": "Space Dominators",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 189,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/space-dominators/index.html"
+  },
+  {
+   "id": "dot-box-game",
+   "title": "Dot Box Game",
+   "kind": "browser",
+   "system": "Настольные",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 116,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/dot-box-game/index.html"
+  },
+  {
+   "id": "flappy-bubble-sofa",
+   "title": "Flappy Bubble Sofa",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 304,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/flappy-bubble-sofa/index.html"
+  },
+  {
+   "id": "copycat",
+   "title": "CopyCat",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 68,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/copycat/index.html"
+  },
+  {
+   "id": "lost-in-the-maze-3d",
+   "title": "Lost In The Maze 3D",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 64,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/lost-in-the-maze-3d/index.html"
+  },
+  {
+   "id": "asteroids-3d",
+   "title": "Asteroids 3D",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 715,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/asteroids-3d/index.html"
+  },
+  {
+   "id": "block-ninja",
+   "title": "Block Ninja",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 61,
+   "tags": [
+    "головоломка",
+    "экшен"
+   ],
+   "url": "collection/block-ninja/index.html"
+  },
+  {
+   "id": "death-by-hamster",
+   "title": "Death by Hamster",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 64,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/death-by-hamster/index.html"
+  },
+  {
+   "id": "solitaire",
+   "title": "Solitaire",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 671,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/solitaire/index.html"
+  },
+  {
+   "id": "shroomknight",
+   "title": "ShroomKnight",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 711,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/shroomknight/index.html"
+  },
+  {
+   "id": "chess-game",
+   "title": "Chess Game",
+   "kind": "browser",
+   "system": "Настольные",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 60,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/chess-game/index.html"
+  },
+  {
+   "id": "dinoffline",
+   "title": "Dinoffline",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 65,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/dinoffline/index.html"
+  },
+  {
+   "id": "puzzle-game",
+   "title": "Puzzle Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 785,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/puzzle-game/index.html"
+  },
+  {
+   "id": "the-labyrinth-of-death",
+   "title": "The labyrinth of death",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 41,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/the-labyrinth-of-death/index.html"
+  },
+  {
+   "id": "chess-game-computer",
+   "title": "Chess Game computer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 40,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/chess-game-computer/index.html"
+  },
+  {
+   "id": "matching-pair",
+   "title": "Matching pair",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 614,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/matching-pair/index.html"
+  },
+  {
+   "id": "uno-game-with-computer",
+   "title": "UNO game with Computer",
+   "kind": "browser",
+   "system": "Карточные",
+   "mode": "ffa",
+   "modeLabel": "все против всех",
+   "players": 4,
+   "license": "Apache-2.0",
+   "sizeKb": 516,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/uno-game-with-computer/index.html"
+  },
+  {
+   "id": "gofish",
+   "title": "GoFish",
+   "kind": "browser",
+   "system": "Карточные",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 617,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/gofish/index.html"
+  },
+  {
+   "id": "free-bird",
+   "title": "Free Bird",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 39,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/free-bird/index.html"
+  },
+  {
+   "id": "jigsaw-puzzle",
+   "title": "Jigsaw Puzzle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 36,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/jigsaw-puzzle/index.html"
+  },
+  {
+   "id": "elemental-flux",
+   "title": "Elemental Flux",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 594,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/elemental-flux/index.html"
+  },
+  {
+   "id": "fruit-catching-game",
+   "title": "Fruit Catching Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 505,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/fruit-catching-game/index.html"
+  },
+  {
+   "id": "3d-snake",
+   "title": "3d Snake",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 30,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/3d-snake/index.html"
+  },
+  {
+   "id": "slide-master-puzzle",
+   "title": "Slide Master Puzzle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 487,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/slide-master-puzzle/index.html"
+  },
+  {
+   "id": "king-sword-runner",
+   "title": "King Sword Runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 106,
+   "tags": [
+    "головоломка",
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/king-sword-runner/index.html"
+  },
+  {
+   "id": "puzzel-winner",
+   "title": "Puzzel winner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 346,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/puzzel-winner/index.html"
+  },
+  {
+   "id": "tower-defence-game",
+   "title": "Tower Defence Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 294,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/tower-defence-game/index.html"
+  },
+  {
+   "id": "mancala-game",
+   "title": "Mancala Game",
+   "kind": "browser",
+   "system": "Настольные",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 356,
+   "tags": [
+    "головоломка",
+    "карты и настолки"
+   ],
+   "url": "collection/mancala-game/index.html"
+  },
+  {
+   "id": "which-color",
+   "title": "Which Color",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 365,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/which-color/index.html"
+  },
+  {
+   "id": "dot-dash",
+   "title": "Dot Dash",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 324,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/dot-dash/index.html"
+  },
+  {
+   "id": "thirteen",
+   "title": "Thirteen",
+   "kind": "browser",
+   "system": "Карточные",
+   "mode": "ffa",
+   "modeLabel": "все против всех",
+   "players": 4,
+   "license": "Apache-2.0",
+   "sizeKb": 20,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/thirteen/index.html"
+  },
+  {
+   "id": "elephant-ant-man",
+   "title": "Elephant ant man",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 339,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/elephant-ant-man/index.html"
+  },
+  {
+   "id": "dsa-quiz-game",
+   "title": "Dsa quiz game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 19,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/dsa-quiz-game/index.html"
+  },
+  {
+   "id": "pac-man-game",
+   "title": "Pac Man Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 44,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/pac-man-game/index.html"
+  },
+  {
+   "id": "alien-invasion",
+   "title": "Alien Invasion",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 258,
+   "tags": [
+    "экшен"
+   ],
+   "url": "collection/alien-invasion/index.html"
+  },
+  {
+   "id": "dot-connect",
+   "title": "Dot Connect",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 227,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/dot-connect/index.html"
+  },
+  {
+   "id": "ball-and-glass",
+   "title": "Ball and glass",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 203,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/ball-and-glass/index.html"
+  },
+  {
+   "id": "bounce-ball",
+   "title": "Bounce Ball",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 57,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/bounce-ball/index.html"
+  },
+  {
+   "id": "save-princess",
+   "title": "Save Princess",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 21,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/save-princess/index.html"
+  },
+  {
+   "id": "hityourfriend",
+   "title": "HitYourFriend",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 14,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/hityourfriend/index.html"
+  },
+  {
+   "id": "css-crossword",
+   "title": "CSS Crossword",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 16,
+   "tags": [
+    "головоломка",
+    "экшен",
+    "обучение и творчество"
+   ],
+   "url": "collection/css-crossword/index.html"
+  },
+  {
+   "id": "atlas-game",
+   "title": "Atlas Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 136,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/atlas-game/index.html"
+  },
+  {
+   "id": "number-recall-game",
+   "title": "Number Recall Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 161,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/number-recall-game/index.html"
+  },
+  {
+   "id": "math-race-game",
+   "title": "Math Race Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 122,
+   "tags": [
+    "головоломка",
+    "гонки",
+    "обучение и творчество"
+   ],
+   "url": "collection/math-race-game/index.html"
+  },
+  {
+   "id": "archery",
+   "title": "Archery",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 86,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/archery/index.html"
+  },
+  {
+   "id": "arkanoid-game",
+   "title": "Arkanoid Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 12,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/arkanoid-game/index.html"
+  },
+  {
+   "id": "maze-explorer",
+   "title": "Maze Explorer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 64,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/maze-explorer/index.html"
+  },
+  {
+   "id": "brain-card-game",
+   "title": "Brain card game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 88,
+   "tags": [
+    "головоломка",
+    "гонки",
+    "карты и настолки"
+   ],
+   "url": "collection/brain-card-game/index.html"
+  },
+  {
+   "id": "rocket-ride",
+   "title": "Rocket Ride",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 11,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/rocket-ride/index.html"
+  },
+  {
+   "id": "screen-pet-game",
+   "title": "Screen Pet Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 98,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/screen-pet-game/index.html"
+  },
+  {
+   "id": "wheel-of-fortune",
+   "title": "Wheel of fortune",
+   "kind": "browser",
+   "system": "Вечеринка",
+   "mode": "party",
+   "modeLabel": "компания",
+   "players": 8,
+   "license": "Apache-2.0",
+   "sizeKb": 12,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/wheel-of-fortune/index.html"
+  },
+  {
+   "id": "pong",
+   "title": "Pong",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 33,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/pong/index.html"
+  },
+  {
+   "id": "chrome-dino-game",
+   "title": "Chrome Dino Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 32,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/chrome-dino-game/index.html"
+  },
+  {
+   "id": "path-finder-challenge",
+   "title": "Path Finder Challenge",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 58,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/path-finder-challenge/index.html"
+  },
+  {
+   "id": "witty-word-quest",
+   "title": "witty word quest",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 10,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/witty-word-quest/index.html"
+  },
+  {
+   "id": "city-builder-game",
+   "title": "City Builder Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 12,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/city-builder-game/index.html"
+  },
+  {
+   "id": "fidget-spinner-game",
+   "title": "Fidget Spinner Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 77,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/fidget-spinner-game/index.html"
+  },
+  {
+   "id": "shadow-runner",
+   "title": "Shadow Runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 10,
+   "tags": [
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/shadow-runner/index.html"
+  },
+  {
+   "id": "elemental-riddles",
+   "title": "Elemental Riddles",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/elemental-riddles/index.html"
+  },
+  {
+   "id": "single-player-solitaire",
+   "title": "Single Player Solitaire",
+   "kind": "browser",
+   "system": "Карточные",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 14,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/single-player-solitaire/index.html"
+  },
+  {
+   "id": "balloon-buster",
+   "title": "Balloon Buster",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 11,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/balloon-buster/index.html"
+  },
+  {
+   "id": "guess-the-friends-name",
+   "title": "Guess the friends name",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 93,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/guess-the-friends-name/index.html"
+  },
+  {
+   "id": "minesweeper-easy",
+   "title": "MineSweeper Easy",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 27,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/minesweeper-easy/index.html"
+  },
+  {
+   "id": "othello",
+   "title": "Othello",
+   "kind": "browser",
+   "system": "Настольные",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 9,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/othello/index.html"
+  },
+  {
+   "id": "hole-and-mole-game",
+   "title": "Hole And Mole Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 69,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/hole-and-mole-game/index.html"
+  },
+  {
+   "id": "etch-a-sketch-2",
+   "title": "Etch a Sketch 2",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 60,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/etch-a-sketch-2/index.html"
+  },
+  {
+   "id": "rock-paper",
+   "title": "Rock-Paper",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 78,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/rock-paper/index.html"
+  },
+  {
+   "id": "bouncing-ball-game",
+   "title": "Bouncing Ball Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 7,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/bouncing-ball-game/index.html"
+  },
+  {
+   "id": "hexsweep-game",
+   "title": "Hexsweep-Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/hexsweep-game/index.html"
+  },
+  {
+   "id": "my-mine-sweeper",
+   "title": "my mine sweeper",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/my-mine-sweeper/index.html"
+  },
+  {
+   "id": "airhocky-game",
+   "title": "Airhocky game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 18,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/airhocky-game/index.html"
+  },
+  {
+   "id": "maze-runner-7",
+   "title": "Maze Runner",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 7,
+   "tags": [
+    "головоломка",
+    "аркада",
+    "гонки"
+   ],
+   "url": "collection/maze-runner-7/index.html"
+  },
+  {
+   "id": "16-puzzle",
+   "title": "16 Puzzle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/16-puzzle/index.html"
+  },
+  {
+   "id": "memorization-card",
+   "title": "Memorization card",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 10,
+   "tags": [
+    "головоломка",
+    "гонки",
+    "карты и настолки"
+   ],
+   "url": "collection/memorization-card/index.html"
+  },
+  {
+   "id": "forest-guardian",
+   "title": "Forest Guardian",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/forest-guardian/index.html"
+  },
+  {
+   "id": "tic-tac-toe",
+   "title": "Tic-tac-toe",
+   "kind": "browser",
+   "system": "Настольные",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 57,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/tic-tac-toe/index.html"
+  },
+  {
+   "id": "dice-game",
+   "title": "Dice Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 65,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/dice-game/index.html"
+  },
+  {
+   "id": "sliding-puzzle-13",
+   "title": "Sliding puzzle",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 9,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/sliding-puzzle-13/index.html"
+  },
+  {
+   "id": "color-swap",
+   "title": "Color Swap",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/color-swap/index.html"
+  },
+  {
+   "id": "box-merge",
+   "title": "Box Merge",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/box-merge/index.html"
+  },
+  {
+   "id": "wheel-of-fortunes",
+   "title": "Wheel of Fortunes",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 47,
+   "tags": [
+    "карты и настолки"
+   ],
+   "url": "collection/wheel-of-fortunes/index.html"
+  },
+  {
+   "id": "dna-sequencer",
+   "title": "DNA Sequencer",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 7,
+   "tags": [
+    "головоломка",
+    "симулятор"
+   ],
+   "url": "collection/dna-sequencer/index.html"
+  },
+  {
+   "id": "pictionary-game",
+   "title": "Pictionary Game",
+   "kind": "browser",
+   "system": "Вечеринка",
+   "mode": "party",
+   "modeLabel": "компания",
+   "players": 8,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/pictionary-game/index.html"
+  },
+  {
+   "id": "sky-lift-dash",
+   "title": "Sky Lift Dash",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 17,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/sky-lift-dash/index.html"
+  },
+  {
+   "id": "block-buster",
+   "title": "Block Buster",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 5,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/block-buster/index.html"
+  },
+  {
+   "id": "pixel-pirate",
+   "title": "pixel-pirate",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 7,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/pixel-pirate/index.html"
+  },
+  {
+   "id": "margin-misson",
+   "title": "margin misson",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 12,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/margin-misson/index.html"
+  },
+  {
+   "id": "rpg-game",
+   "title": "rpg game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/rpg-game/index.html"
+  },
+  {
+   "id": "word-racing",
+   "title": "word racing",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/word-racing/index.html"
+  },
+  {
+   "id": "todolist",
+   "title": "todolist",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 11,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/todolist/index.html"
+  },
+  {
+   "id": "neon-orbit",
+   "title": "neon-orbit",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/neon-orbit/index.html"
+  },
+  {
+   "id": "sliding-tile",
+   "title": "sliding tile",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/sliding-tile/index.html"
+  },
+  {
+   "id": "shadow-sprint",
+   "title": "Shadow Sprint",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 10,
+   "tags": [
+    "гонки"
+   ],
+   "url": "collection/shadow-sprint/index.html"
+  },
+  {
+   "id": "stack-tower",
+   "title": "stack-tower",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/stack-tower/index.html"
+  },
+  {
+   "id": "color-harmony",
+   "title": "color-harmony",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/color-harmony/index.html"
+  },
+  {
+   "id": "bar-graph",
+   "title": "bar graph",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/bar-graph/index.html"
+  },
+  {
+   "id": "block-stack",
+   "title": "block-stack",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 7,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/block-stack/index.html"
+  },
+  {
+   "id": "emj-guess",
+   "title": "emj guess",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 9,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/emj-guess/index.html"
+  },
+  {
+   "id": "island-survival",
+   "title": "island-survival",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "симулятор"
+   ],
+   "url": "collection/island-survival/index.html"
+  },
+  {
+   "id": "cookiexo",
+   "title": "cookieXO",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "MIT",
+   "sizeKb": 8,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/cookiexo/index.html"
+  },
+  {
+   "id": "roadfighter",
+   "title": "RoadFighter",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 772,
+   "tags": [
+    "гонки",
+    "экшен"
+   ],
+   "url": "collection/roadfighter/index.html"
+  },
+  {
+   "id": "tennis",
+   "title": "Tennis",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "duel",
+   "modeLabel": "1 на 1",
+   "players": 2,
+   "license": "Apache-2.0",
+   "sizeKb": 10,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/tennis/index.html"
+  },
+  {
+   "id": "path-finder",
+   "title": "path finder",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/path-finder/index.html"
+  },
+  {
+   "id": "catch-the-falling-object",
+   "title": "Catch The Falling Object",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 7,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/catch-the-falling-object/index.html"
+  },
+  {
+   "id": "pattern-creation-game",
+   "title": "Pattern Creation Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 8,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/pattern-creation-game/index.html"
+  },
+  {
+   "id": "block-dodger",
+   "title": "Block Dodger",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 7,
+   "tags": [
+    "головоломка"
+   ],
+   "url": "collection/block-dodger/index.html"
+  },
+  {
+   "id": "quizify",
+   "title": "Quizify",
+   "kind": "browser",
+   "system": "Вечеринка",
+   "mode": "party",
+   "modeLabel": "компания",
+   "players": 8,
+   "license": "Apache-2.0",
+   "sizeKb": 31,
+   "tags": [
+    "головоломка",
+    "обучение и творчество"
+   ],
+   "url": "collection/quizify/index.html"
+  },
+  {
+   "id": "intellect-quest",
+   "title": "Intellect Quest",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 6,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/intellect-quest/index.html"
+  },
+  {
+   "id": "falling-ball",
+   "title": "Falling Ball",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 6,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/falling-ball/index.html"
+  },
+  {
+   "id": "color-switch-challenger",
+   "title": "color switch challenger",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 5,
+   "tags": [
+    "обучение и творчество"
+   ],
+   "url": "collection/color-switch-challenger/index.html"
+  },
+  {
+   "id": "emoji-intruder",
+   "title": "Emoji Intruder",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 5,
+   "tags": [
+    "мини-игра"
+   ],
+   "url": "collection/emoji-intruder/index.html"
+  },
+  {
+   "id": "drop-dash-game",
+   "title": "Drop Dash Game",
+   "kind": "browser",
+   "system": "Браузер",
+   "mode": "solo",
+   "modeLabel": "одиночная",
+   "players": 1,
+   "license": "Apache-2.0",
+   "sizeKb": 5,
+   "tags": [
+    "аркада"
+   ],
+   "url": "collection/drop-dash-game/index.html"
+  },
+  {
+   "id": "pc-teeworlds",
+   "title": "Teeworlds",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "1 на 1, 2 на 2, все против всех",
+   "players": 16,
+   "license": "zlib",
+   "sizeKb": 20000,
+   "tags": [
+    "экшен",
+    "сетевая"
+   ],
+   "url": "https://github.com/teeworlds/teeworlds"
+  },
+  {
+   "id": "pc-xonotic",
+   "title": "Xonotic",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "дуэль, TDM, CTF",
+   "players": 32,
+   "license": "GPL-2.0+",
+   "sizeKb": 1150000,
+   "tags": [
+    "шутер",
+    "сетевая"
+   ],
+   "url": "https://github.com/xonotic/xonotic"
+  },
+  {
+   "id": "pc-openra",
+   "title": "OpenRA",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "RTS до 4 на 4",
+   "players": 8,
+   "license": "GPL-3.0",
+   "sizeKb": 400000,
+   "tags": [
+    "стратегия",
+    "сетевая"
+   ],
+   "url": "https://github.com/OpenRA/OpenRA"
+  },
+  {
+   "id": "pc-0ad",
+   "title": "0 A.D.",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "RTS командами",
+   "players": 8,
+   "license": "GPL-2.0+",
+   "sizeKb": 1400000,
+   "tags": [
+    "стратегия",
+    "сетевая"
+   ],
+   "url": "https://github.com/0ad/0ad"
+  },
+  {
+   "id": "pc-bar",
+   "title": "Beyond All Reason",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "RTS 8 на 8",
+   "players": 16,
+   "license": "GPL-2.0",
+   "sizeKb": 2000000,
+   "tags": [
+    "стратегия",
+    "сетевая"
+   ],
+   "url": "https://github.com/beyond-all-reason/Beyond-All-Reason"
+  },
+  {
+   "id": "pc-stk",
+   "title": "SuperTuxKart",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "гонки до 8",
+   "players": 8,
+   "license": "GPL-3.0",
+   "sizeKb": 700000,
+   "tags": [
+    "гонки",
+    "сетевая"
+   ],
+   "url": "https://github.com/supertuxkart/stk-code"
+  },
+  {
+   "id": "pc-mindustry",
+   "title": "Mindustry",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "кооп и PvP",
+   "players": 10,
+   "license": "GPL-3.0",
+   "sizeKb": 100000,
+   "tags": [
+    "стратегия",
+    "кооп"
+   ],
+   "url": "https://github.com/Anuken/Mindustry"
+  },
+  {
+   "id": "pc-luanti",
+   "title": "Luanti (Minetest)",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "свой сервер",
+   "players": 10,
+   "license": "LGPL-2.1",
+   "sizeKb": 40000,
+   "tags": [
+    "песочница",
+    "сетевая"
+   ],
+   "url": "https://github.com/luanti-org/luanti"
+  },
+  {
+   "id": "pc-unvanquished",
+   "title": "Unvanquished",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "FPS/RTS до 32",
+   "players": 32,
+   "license": "GPL-3.0",
+   "sizeKb": 1000000,
+   "tags": [
+    "шутер",
+    "сетевая"
+   ],
+   "url": "https://github.com/Unvanquished/Unvanquished"
+  },
+  {
+   "id": "pc-veloren",
+   "title": "Veloren",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "MMO",
+   "players": 40,
+   "license": "GPL-3.0",
+   "sizeKb": 800000,
+   "tags": [
+    "RPG",
+    "сетевая"
+   ],
+   "url": "https://github.com/veloren/veloren"
+  },
+  {
+   "id": "pc-openttd",
+   "title": "OpenTTD",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "ffa",
+   "modeLabel": "кооп-сеть до 15",
+   "players": 15,
+   "license": "GPL-2.0",
+   "sizeKb": 50000,
+   "tags": [
+    "симулятор",
+    "сетевая"
+   ],
+   "url": "https://github.com/OpenTTD/OpenTTD"
+  },
+  {
+   "id": "pc-lila",
+   "title": "Lichess",
+   "kind": "pc",
+   "system": "PC (открытый код)",
+   "mode": "duel",
+   "modeLabel": "шахматы 1 на 1",
+   "players": 2,
+   "license": "AGPL-3.0",
+   "sizeKb": 300000,
+   "tags": [
+    "настольные",
+    "сетевая"
+   ],
+   "url": "https://github.com/lichess-org/lila"
+  },
+  {
+   "id": "emu-aethersx2",
+   "title": "AetherSX2 / NetherSX2",
+   "kind": "emulator",
+   "system": "PlayStation 2",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "iso, chd"
+   ],
+   "url": "xyz.aethersx2.android"
+  },
+  {
+   "id": "emu-ppsspp",
+   "title": "PPSSPP",
+   "kind": "emulator",
+   "system": "PSP",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "iso, cso, pbp"
+   ],
+   "url": "org.ppsspp.ppsspp"
+  },
+  {
+   "id": "emu-duckstation",
+   "title": "DuckStation",
+   "kind": "emulator",
+   "system": "PlayStation 1",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "cue/bin, chd"
+   ],
+   "url": "com.github.stenzek.duckstation"
+  },
+  {
+   "id": "emu-dolphin",
+   "title": "Dolphin",
+   "kind": "emulator",
+   "system": "GameCube / Wii",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "rvz, wbfs"
+   ],
+   "url": "org.dolphinemu.dolphinemu"
+  },
+  {
+   "id": "emu-melonds",
+   "title": "melonDS",
+   "kind": "emulator",
+   "system": "Nintendo DS",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "nds"
+   ],
+   "url": "me.magnum.melonds"
+  },
+  {
+   "id": "emu-mgba",
+   "title": "mGBA",
+   "kind": "emulator",
+   "system": "Game Boy / GBA",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "gba, gbc, gb"
+   ],
+   "url": "io.mgba.mgba"
+  },
+  {
+   "id": "emu-mupen64",
+   "title": "Mupen64Plus",
+   "kind": "emulator",
+   "system": "Nintendo 64",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "n64, z64"
+   ],
+   "url": "org.mupen64plusae.v3.alpha"
+  },
+  {
+   "id": "emu-retroarch",
+   "title": "RetroArch",
+   "kind": "emulator",
+   "system": "Мультисистема",
+   "mode": "solo",
+   "modeLabel": "оболочка",
+   "players": 1,
+   "license": "GPL/BSD",
+   "sizeKb": 0,
+   "tags": [
+    "эмулятор",
+    "nes, md, sfc"
+   ],
+   "url": "com.retroarch"
+  }
+ ]
+}

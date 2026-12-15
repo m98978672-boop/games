@@ -17,6 +17,8 @@ public final class Icons {
     public static final int CAT_EMULATORS = 2;
     public static final int CAT_UPDATES = 3;
     public static final int CAT_SETTINGS = 4;
+    public static final int CAT_CATALOG = 5;
+    public static final int CAT_LOBBY = 6;
     // консоли
     public static final int PS1 = 10;
     public static final int PS2 = 11;
@@ -65,6 +67,24 @@ public final class Icons {
                     canvas.drawLine(cx + r * 0.55f, cy + i * r * 0.3f, cx + r * 0.82f, cy + i * r * 0.3f, line);
                 }
                 canvas.drawCircle(cx, cy, r * 0.18f, fill);
+                break;
+            case CAT_CATALOG:
+                for (int row = 0; row < 2; row++) {
+                    for (int col = 0; col < 2; col++) {
+                        RECT.set(cx - r * 0.78f + col * r * 0.86f, cy - r * 0.78f + row * r * 0.86f,
+                                cx - r * 0.12f + col * r * 0.86f, cy - r * 0.12f + row * r * 0.86f);
+                        if (row == 0 && col == 1) canvas.drawRoundRect(RECT, r * 0.14f, r * 0.14f, fill);
+                        else canvas.drawRoundRect(RECT, r * 0.14f, r * 0.14f, line);
+                    }
+                }
+                break;
+            case CAT_LOBBY:
+                canvas.drawCircle(cx, cy - r * 0.55f, r * 0.2f, fill);
+                canvas.drawCircle(cx - r * 0.55f, cy + r * 0.5f, r * 0.2f, fill);
+                canvas.drawCircle(cx + r * 0.55f, cy + r * 0.5f, r * 0.2f, fill);
+                canvas.drawLine(cx, cy - r * 0.35f, cx - r * 0.42f, cy + r * 0.32f, line);
+                canvas.drawLine(cx, cy - r * 0.35f, cx + r * 0.42f, cy + r * 0.32f, line);
+                canvas.drawLine(cx - r * 0.36f, cy + r * 0.5f, cx + r * 0.36f, cy + r * 0.5f, line);
                 break;
             case CAT_UPDATES:
                 canvas.drawLine(cx, cy - r * 0.75f, cx, cy + r * 0.35f, line);

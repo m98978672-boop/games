@@ -42,6 +42,12 @@ const requires = [
   'app/src/main/java/com/pocketone/app/ui/Icons.java',
   'app/src/main/java/com/pocketone/app/update/Updater.java',
   'app/src/main/res/values/styles.xml',
+  'app/src/main/assets/catalog.json',
+  'app/src/main/assets/servers.json',
+  'app/src/main/java/com/pocketone/app/data/CatalogData.java',
+  'app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java',
+  'app/src/main/java/com/pocketone/app/data/LanLobby.java',
+  'app/src/main/java/com/pocketone/app/ui/PongView.java',
   'app/src/main/res/xml/file_paths.xml',
   'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
   'README.md'
@@ -61,6 +67,10 @@ const javaFiles = [
   'ui/BootView.java',
   'ui/Icons.java',
   'data/Catalog.java',
+  'data/CatalogData.java',
+  'data/EmulatorInstaller.java',
+  'data/LanLobby.java',
+  'ui/PongView.java',
   'data/GameLibrary.java',
   'update/Updater.java'
 ].map((p) => `${A}/app/src/main/java/com/pocketone/app/${p}`);
@@ -147,6 +157,48 @@ ok(/locationLabel/.test(storage), 'показывается, где лежат �
 ok(/freeBytes/.test(storage), 'считается свободное место на устройстве');
 ok(/withinBudget\(found, Storage\.BUDGET_BYTES\)/.test(main), 'сканер учитывает лимит 60 ГБ');
 ok(/Storage\.summary/.test(main), 'на вкладке «Игры» видно «X из 60 ГБ»');
+
+
+// --- каталог, поиск, фильтры, лобби --------------------------
+const catalogJson = JSON.parse(read(`${A}/app/src/main/assets/catalog.json`));
+ok(catalogJson.total >= 100, 'в каталоге ' + catalogJson.total + ' игр (нужно ≥ 100)');
+ok(catalogJson.items.filter((i) => i.kind === 'browser').length >= 200,
+  'браузерных открытых игр: ' + catalogJson.items.filter((i) => i.kind === 'browser').length);
+ok(catalogJson.items.filter((i) => i.mode !== 'solo').length >= 25,
+  'сетевых и компанейских: ' + catalogJson.items.filter((i) => i.mode !== 'solo').length);
+ok(catalogJson.items.every((i) => i.license && i.title && i.modeLabel), 'у каждой записи есть лицензия, название и режим');
+
+const catalogData = read(`${A}/app/src/main/java/com/pocketone/app/data/CatalogData.java`);
+ok(/public static List<Entry> filter/.test(catalogData), 'в каталоге есть поиск и фильтры');
+ok(/query.*mode.*kind/s.test(catalogData), 'фильтр по запросу, режиму и типу');
+ok(/catalog\.json/.test(catalogData), 'каталог читается из assets');
+
+const installer = read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`);
+ok(/releases\/latest/.test(installer), 'эмуляторы скачиваются из GitHub Releases');
+ok(/hrydgard\/ppsspp/.test(installer) && /stenzek\/duckstation/.test(installer)
+  && /dolphin-emu\/dolphin/.test(installer), 'есть официальные репозитории PPSSPP, DuckStation, Dolphin');
+ok(/DownloadManager/.test(installer), 'скачивание APK через DownloadManager');
+ok(/FALLBACK_PAGES/.test(installer), 'для эмуляторов без APK — официальная страница');
+
+const lobby = read(`${A}/app/src/main/java/com/pocketone/app/data/LanLobby.java`);
+ok(/DISCOVERY_PORT/.test(lobby) && /GAME_PORT/.test(lobby), 'лобби ищет друзей в Wi-Fi и держит TCP-порт');
+ok(/ping\(String host, int port/.test(lobby), 'есть замер пинга до серверов');
+ok(/public static ServerSocket host/.test(lobby), 'можно создать лобби');
+ok(/public static Socket join/.test(lobby), 'можно подключиться к другу');
+
+const serversJson = JSON.parse(read(`${A}/app/src/main/assets/servers.json`));
+ok(Array.isArray(serversJson.servers) && serversJson.servers.length >= 3, 'в списке серверов ' + serversJson.servers.length + ' точек');
+ok(serversJson.servers.some((s) => s.host === '77.88.8.8'), 'есть российская точка для низкого пинга');
+
+const pong = read(`${A}/app/src/main/java/com/pocketone/app/ui/PongView.java`);
+ok(/MODE_HOST/.test(pong) && /MODE_CLIENT/.test(pong), 'пинг-понг работает по сети (хост/клиент)');
+ok(/DataInputStream/.test(pong), 'состояние игры передаётся по сокету');
+ok(/onTouchEvent/.test(pong), 'управление ракеткой пальцем');
+
+ok(/showSearch|searchBar/.test(main), 'в приложении есть экран поиска');
+ok(/cycle_mode/.test(main) && /cycle_kind/.test(main), 'фильтры каталога переключаются в меню');
+ok(/ЛОББИ/.test(main), 'есть вкладка лобби');
+ok(/openEmulator/.test(main) && /EmulatorInstaller/.test(main), 'эмуляторы ставятся из приложения');
 
 // --- CI -------------------------------------------------------
 const workflowPath = '.github/workflows/pocket-one-apk.yml';
