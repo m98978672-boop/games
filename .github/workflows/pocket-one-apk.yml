@@ -67,10 +67,22 @@ jobs:
         run: node android/tests/project.mjs
 
       - name: Сборка release APK
+        id: build
+        continue-on-error: true
         run: |
+          set -o pipefail
           gradle :app:assembleRelease --no-daemon \
             -PpocketVersionName="${{ steps.version.outputs.name }}" \
-            -PpocketVersionCode="${{ steps.version.outputs.code }}"
+            -PpocketVersionCode="${{ steps.version.outputs.code }}" 2>&1 | tee build.log
+
+      - name: Показать ошибки сборки в аннотациях
+        if: steps.build.outcome != 'success'
+        run: |
+          echo "Сборка упала — ниже последние строки лога Gradle."
+          grep -nE "error:|FAILURE:|What went wrong|Caused by|> Task .* FAILED" build.log | head -40 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          exit 1
 
       - name: Подготовить артефакт
         run: |
