@@ -78,13 +78,10 @@ jobs:
       - name: Показать ошибки сборки в аннотациях
         if: steps.build.outcome != 'success'
         run: |
-          echo "Сборка упала — ниже последние строки лога Gradle."
-          grep -A10 "What went wrong" build.log | head -11 | while IFS= read -r line; do
-            echo "::error::${line}"
-          done
-          grep -E "^e: |error:|Execution failed" build.log | head -6 | while IFS= read -r line; do
-            echo "::error::${line}"
-          done
+          BLOCK=$(awk '/What went wrong/{flag=1} flag' build.log | head -18 | tr '\n' '~')
+          echo "::error::${BLOCK:0:1200}"
+          CAUSE=$(grep -m3 -B2 -A4 "Could not resolve" build.log | tr '\n' '~')
+          echo "::error::${CAUSE:0:1200}"
           exit 1
 
       - name: Подготовить артефакт
