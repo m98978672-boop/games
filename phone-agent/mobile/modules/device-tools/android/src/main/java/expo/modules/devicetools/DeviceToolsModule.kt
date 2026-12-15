@@ -211,7 +211,7 @@ class DeviceToolsModule : Module() {
         "package" to info.packageName,
         "system" to ((info.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
       )
-    }.sortedWith(compareBy({ (it["system"] as? Boolean) == true }, { it["name"] as? String ?: "" }))
+    }.sortedWith(compareBy<Map<String, Any?>>({ (it["system"] as? Boolean) == true }, { it["name"] as? String ?: "" }))
     return mapOf(
       "count" to entries.size,
       "apps" to entries.take(120),
