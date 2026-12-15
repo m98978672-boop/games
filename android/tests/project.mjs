@@ -164,13 +164,19 @@ ok(/Storage\.summary/.test(main), 'на вкладке «Игры» видно �
 // --- игры с открытым кодом из GitHub -------------------------
 const ghGames = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
 const gameEntries = (ghGames.match(/new Game\(/g) || []).length;
-ok(gameEntries >= 10, 'игр с открытым кодом из GitHub: ' + gameEntries);
+ok(gameEntries >= 18, 'игр с открытым кодом из GitHub: ' + gameEntries);
 const apkRepos = [...ghGames.matchAll(/new Game\(\s*"[^"]+",\s*"([^"]+)"/g)].map((m) => m[1]);
-ok(apkRepos.length >= 10, 'у каждой игры указан репозиторий GitHub: ' + apkRepos.length);
+ok(apkRepos.length >= 18, 'у каждой игры указан репозиторий GitHub: ' + apkRepos.length);
 for (const repo of ['00-Evan/shattered-pixel-dungeon', 'Anuken/MindustryBuilds', 'yairm210/Unciv',
-  'luanti-org/luanti', 'diasurgical/devilutionX', 'supertuxkart/stk-code']) {
+  'luanti-org/luanti', 'diasurgical/devilutionX', 'supertuxkart/stk-code',
+  'SecUSo/privacy-friendly-2048', 'SecUSo/privacy-friendly-sudoku',
+  'SecUSo/privacy-friendly-minesweeper', 'SecUSo/privacy-friendly-memory',
+  'LonamiWebs/Klooni1010', 'HarmonyHoney/ROTA', 'retrowars/retrowars',
+  'simutrans/simutrans', 'cataclysmbnteam/Cataclysm-BN']) {
   ok(ghGames.includes(repo), 'есть проверенный репозиторий ' + repo);
 }
+ok(/Ретро и консоли/.test(ghGames), 'есть каталог «Ретро и консоли»');
+ok(/переделан|с веба|веб-классика|с веба/.test(ghGames), 'отмечены игры, переделанные с веба');
 ok(/public static final List<Game> ALL/.test(ghGames), 'каталог игр — готовый список');
 ok(/public static List<Folder> folders/.test(ghGames), 'каталоги — папки по режимам и жанрам');
 ok(/public static List<Game> search/.test(ghGames), 'поиск по играм каталога');
@@ -183,7 +189,8 @@ ok(/findPackage/.test(apps), 'пакет находится по названи�
 const installer = read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`);
 ok(/releases\/latest/.test(installer), 'APK ищется в последнем релизе GitHub');
 ok(/ARMSX2\/ARMSX2/.test(installer) && /Vita3K\/Vita3K/.test(installer)
-  && /skylersaleh\/SkyEmu/.test(installer), 'эмуляторы с APK прямо в GitHub Releases');
+  && /skylersaleh\/SkyEmu/.test(installer) && /flyinghead\/flycast/.test(installer)
+  && /azahar-emu\/azahar/.test(installer), 'эмуляторы с APK прямо в GitHub Releases');
 ok(/DownloadManager/.test(installer), 'скачивание APK через DownloadManager');
 ok(!/FALLBACK_PAGES|ACTION_VIEW/.test(installer), 'никаких страниц вместо скачивания');
 ok(/public static void resolve\(String repo/.test(installer), 'один резолвер для игр и эмуляторов');

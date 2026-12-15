@@ -86,6 +86,30 @@ public final class GitHubGames {
                 ".apk", "гонки", "ffa", "1–8", "GPL-3.0", "карты, оружие, сетевые гонки"));
         ALL.add(new Game("Lichess", "lichess-org/lichobile", "org.lichess.mobileapp",
                 "app-release", "настольные", "duel", "2", "GPL-3.0", "шахматы: онлайн и с ботом"));
+        ALL.add(new Game("2048 (классика с веба)", "SecUSo/privacy-friendly-2048",
+                "org.secuso.privacyfriendly2048", "release", "логика", "solo", "1",
+                "GPL-3.0", "та же 2048, но нативная для телефона"));
+        ALL.add(new Game("Судоку", "SecUSo/privacy-friendly-sudoku",
+                "org.secuso.privacyfriendlysudoku", "release", "логика", "solo", "1",
+                "GPL-3.0", "сетки 4 уровней, без рекламы"));
+        ALL.add(new Game("Сапёр", "SecUSo/privacy-friendly-minesweeper",
+                "org.secuso.privacyfriendlyminesweeper", "release", "логика", "solo", "1",
+                "GPL-3.0", "мины, флажки, три сложности"));
+        ALL.add(new Game("Мемори", "SecUSo/privacy-friendly-memory",
+                "org.secuso.privacyfriendlymemory", "release", "логика", "solo", "1",
+                "GPL-3.0", "карточки на память, несколько наборов"));
+        ALL.add(new Game("Klooni 1010!", "LonamiWebs/Klooni1010", "dev.lonami.klooni",
+                "Klooni", "логика", "solo", "1", "GPL-3.0", "1010! с веба, тач-управление"));
+        ALL.add(new Game("ROTA: Bend Gravity", "HarmonyHoney/ROTA",
+                "org.godotengine.rota", "ROTA", "платформер", "solo", "1", "MIT",
+                "гравитация, блоки, один палец"));
+        ALL.add(new Game("RetroWars", "retrowars/retrowars", "com.serwylo.retrowars",
+                "retrowars", "аркада", "ffa", "2–4", "GPL-3.0", "ретро-аркады против друзей"));
+        ALL.add(new Game("Simutrans", "simutrans/simutrans", "org.simutrans.simutrans",
+                "simuandroid", "стратегия", "solo", "1", "Artistic-1.0", "транспортная империя"));
+        ALL.add(new Game("Cataclysm: Bright Nights", "cataclysmbnteam/Cataclysm-BN",
+                "com.cataclysmbnteam.cataclysm_bn", "x64", "рогалик", "solo", "1",
+                "CC-BY-SA", "сборка CDDA с упором на бой"));
     }
 
     private GitHubGames() {
@@ -102,7 +126,23 @@ public final class GitHubGames {
         folders.add(folder("racing", "Гонки", "скорость и трассы", "genre:гонки"));
         folders.add(folder("table", "Настольные", "шахматы и логика", "genre:настольные"));
         folders.add(folder("sandbox", "Песочницы", "открытый мир", "genre:песочница"));
+        folders.add(folder("logic", "Логика", "2048, судоку, сапёр, мемори", "genre:логика"));
+        folders.add(folder("platform", "Платформеры", "прыжки и гравитация", "genre:платформер"));
+        folders.add(retro());
         return folders;
+    }
+
+    /** Отдельная папка для игр «с плоек» и аркад: порты и открытые движки. */
+    private static Folder retro() {
+        Folder folder = new Folder("retro", "Ретро и консоли",
+                "PS1, аркады, фэнтези-консоль — всё с телефона");
+        for (String title : new String[]{"DevilutionX", "OpenBOR", "TIC-80", "RetroWars",
+                "ROTA: Bend Gravity", "Klooni 1010!"}) {
+            for (Game game : ALL) {
+                if (game.title.equals(title)) folder.games.add(game);
+            }
+        }
+        return folder;
     }
 
     private static Folder folder(String id, String title, String subtitle, String key) {
