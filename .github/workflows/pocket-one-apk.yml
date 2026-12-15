@@ -45,14 +45,20 @@ jobs:
           else
             VERSION="0.0.0-${GITHUB_SHA::7}"
           fi
-          CODE=$(python3 -c "
-v='${VERSION}'.split('-')[0].split('.')
-v=(v+['0','0','0'])[:3]
-try:
-    print(int(v[0])*10000+int(v[1])*100+int(v[2]))
-except ValueError:
-    print(1)
-")
+          CORE="${VERSION%%-*}"
+          MAJOR="${CORE%%.*}"
+          REST="${CORE#*.}"
+          MINOR=0
+          PATCH=0
+          if [ "$REST" != "$CORE" ]; then
+            MINOR="${REST%%.*}"
+            MAYBE="${REST#*.}"
+            if [ "$MAYBE" != "$REST" ]; then PATCH="$MAYBE"; fi
+          fi
+          case "$MAJOR" in ''|*[!0-9]*) MAJOR=0 ;; esac
+          case "$MINOR" in ''|*[!0-9]*) MINOR=0 ;; esac
+          case "$PATCH" in ''|*[!0-9]*) PATCH=0 ;; esac
+          CODE=$((10#$MAJOR * 10000 + 10#$MINOR * 100 + 10#$PATCH))
           echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "code=${CODE}" >> "$GITHUB_OUTPUT"
 
