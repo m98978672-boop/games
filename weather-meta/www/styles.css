@@ -2,9 +2,9 @@
   --text:#f5f8ff;
   --muted:rgba(230,238,255,.72);
   --muted2:rgba(230,238,255,.5);
-  --glass:linear-gradient(160deg,rgba(255,255,255,.15),rgba(255,255,255,.055));
+  --glass:linear-gradient(160deg,rgba(24,38,72,.86),rgba(13,22,48,.82));
   --glass-border:rgba(255,255,255,.18);
-  --shadow:0 18px 44px rgba(3,8,25,.35);
+  --shadow:0 10px 28px rgba(3,8,25,.30);
   --radius:26px;
   --ease:cubic-bezier(.32,.72,.24,1);
   --snow:#aee1ff;
@@ -54,8 +54,7 @@ body[data-sky="cloud"] .sky-cloud,body[data-sky="night"] .sky-night,body[data-sk
 .top-actions{display:flex;gap:8px}
 .icon-btn{
   width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;
-  background:rgba(255,255,255,.13);border:1px solid var(--glass-border);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  background:rgba(16,28,58,.72);border:1px solid var(--glass-border);
   transition:transform .25s var(--ease),background .25s;
 }
 .icon-btn:hover{background:rgba(255,255,255,.22)}
@@ -74,7 +73,6 @@ body.loading #refreshIcon{animation:spin 1s linear infinite}
 .card{
   margin-top:16px;border-radius:var(--radius);padding:20px 18px;
   background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--shadow);
-  backdrop-filter:blur(20px) saturate(1.25);-webkit-backdrop-filter:blur(20px) saturate(1.25);
 }
 .card h2{margin:0;font-size:18px;font-weight:750}
 .card-sub{margin:3px 0 0;color:var(--muted);font-size:13px;line-height:1.35}
@@ -241,8 +239,7 @@ body.loading #refreshIcon{animation:spin 1s linear infinite}
 .search-overlay{position:fixed;inset:0;z-index:40;visibility:hidden}
 .search-overlay.open{visibility:visible}
 .search-panel{
-  position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,20,45,.97),rgba(11,20,45,.94));
-  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,20,45,.99),rgba(11,20,45,.97));
   padding:calc(14px + env(safe-area-inset-top)) 18px 20px;overflow-y:auto;
   opacity:0;transform:translateY(-18px);transition:opacity .45s var(--ease),transform .45s var(--ease);
 }
@@ -267,7 +264,7 @@ body.loading #refreshIcon{animation:spin 1s linear infinite}
 .cc-badge{margin-left:auto;flex:none;font-size:11px;font-weight:800;letter-spacing:.06em;background:rgba(255,255,255,.12);padding:5px 9px;border-radius:8px;color:var(--muted)}
 
 /* ---------- bottom sheet ---------- */
-.sheet-backdrop{position:fixed;inset:0;z-index:50;background:rgba(3,7,20,.55);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .45s var(--ease)}
+.sheet-backdrop{position:fixed;inset:0;z-index:50;background:rgba(3,7,20,.6);opacity:0;pointer-events:none;transition:opacity .45s var(--ease)}
 .sheet-backdrop.open{opacity:1;pointer-events:auto}
 .sheet{
   position:fixed;left:0;right:0;bottom:0;z-index:51;max-width:640px;margin:0 auto;
@@ -330,3 +327,39 @@ body.loading #refreshIcon{animation:spin 1s linear infinite}
   *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
   html{scroll-behavior:auto}
 }
+
+/* ---------- perf: статичные иконки в лентах ---------- */
+.static-icons .wi-sun,.static-icons .wi-cloud,.static-icons .wi-snowdot,.static-icons .wi-raindrop{animation:none!important}
+
+/* ---------- snow probability gauge ---------- */
+.snow-gauge{display:flex;align-items:center;gap:16px;padding:4px 2px 14px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.snow-ring-wrap{position:relative;width:96px;height:96px;flex:none}
+.snow-ring-wrap svg{transform:rotate(-90deg)}
+.snow-ring-bg{fill:none;stroke:rgba(255,255,255,.14);stroke-width:9}
+.snow-ring-fg{fill:none;stroke:url(#snowGrad);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset 1.2s var(--ease)}
+.snow-ring-pct{position:absolute;inset:0;display:grid;place-items:center;font-size:23px;font-weight:800}
+.snow-gauge-title{font-size:15px;font-weight:800;letter-spacing:.02em}
+.snow-gauge-sub{display:block;color:var(--snow);font-size:12.5px;font-weight:700;margin-top:3px}
+.snow-gauge-detail{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:4px}
+.hero-snowpill{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:7px 12px;border-radius:999px;background:rgba(174,225,255,.16);border:1px solid rgba(174,225,255,.35);color:#dff3ff;font-size:13px;font-weight:750}
+
+/* ---------- refresh progress + pull-to-refresh ---------- */
+.refresh-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:90;opacity:0;transition:opacity .3s;pointer-events:none;overflow:hidden}
+.refresh-progress.active{opacity:1}
+.refresh-progress span{display:block;height:100%;width:38%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#aee1ff,#ffd25e);animation:refreshSlide 1.15s ease-in-out infinite}
+@keyframes refreshSlide{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+.ptr-indicator{
+  position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:89;width:46px;height:46px;border-radius:50%;
+  display:grid;place-items:center;color:#dff3ff;background:rgba(16,28,58,.92);border:1px solid var(--glass-border);
+  box-shadow:var(--shadow);opacity:0;transform:translate(-50%,-64px);transition:transform .5s var(--ease),opacity .3s;
+  pointer-events:none;
+}
+.ptr-indicator.dragging{transition:none}
+.ptr-indicator.show{opacity:1}
+.ptr-indicator.refreshing svg{animation:spin .9s linear infinite}
+body.loading #content{opacity:.68}
+#content{transition:opacity .35s ease}
+#refreshBtn.spinning svg{animation:spin .9s linear infinite}
+#refreshBtn:disabled{opacity:.85}
+.ensemble-card{border-style:dashed;cursor:default}
+.ensemble-card:hover{background:rgba(6,12,30,.32);transform:none}

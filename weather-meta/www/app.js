@@ -13,7 +13,11 @@ const MODELS = [
   { id: "meteofrance_seamless",name:"ARPEGE",    short: "MF", color: "#fb7185", provider: "Франция · Météo-France",res: "25 км" },
   { id: "ukmo_seamless",      name: "UKMO",      short: "UK", color: "#38bdf8", provider: "Великобритания · Met Office", res: "10 км" },
   { id: "knmi_seamless",      name: "HARMONIE",  short: "KN", color: "#fb923c", provider: "Нидерланды · KNMI",     res: "2 км" },
+  { id: "jma_seamless",       name: "JMA GSM",   short: "JM", color: "#f472b6", provider: "Япония · JMA",          res: "55 км" },
+  { id: "metno",              name: "MET Norway",short: "MN", color: "#2dd4bf", provider: "Норвегия · MET Norway", res: "1–9 км" , source: "metno" },
 ];
+const OM_MODELS = MODELS.filter((m) => m.source !== "metno");
+const MET_MODEL = MODELS.find((m) => m.id === "metno");
 const DEFAULT_LOC = { name: "Амстердам", country: "Нидерланды", admin: "", lat: 52.3676, lon: 4.9041 };
 const POPULAR = [
   DEFAULT_LOC,
@@ -32,6 +36,10 @@ const HOURLY_CORE = "temperature_2m,precipitation,rain,snowfall,weather_code,clo
 const DAILY_VARS = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,rain_sum,snowfall_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,uv_index_max";
 const API = "https://api.open-meteo.com/v1/forecast";
 const GEO_API = "https://geocoding-api.open-meteo.com/v1/search";
+const ENSEMBLE_API = "https://ensemble-api.open-meteo.com/v1/ensemble";
+const MET_API = "https://api.met.no/weatherapi/locationforecast/2.0/compact";
+const HOURLY_LIST = HOURLY_VARS.split(",");
+const DAILY_LIST = DAILY_VARS.split(",");
 
 /* ---------------- utils ---------------- */
 const $ = (s, el) => (el || document).querySelector(s);
@@ -214,6 +222,8 @@ const state = {
   sunByDate: {}, fetchedAt: null,
   focus: "now", selectedHourIdx: 0, selectedDate: null,
   hiddenChart: new Set(), highlightModel: null, demo: false,
+  ensemble: null, _hourCache: null, _dayCache: null, dateIdxs: {},
+  manualLoc: false, autoGeoTried: false, loadSeq: 0, loadingNow: false,
 };
 
 /* ---------------- fetching ---------------- */
@@ -263,23 +273,185 @@ async function fetchModel(model, loc) {
     try {
       const j = await fetchJson(forecastUrl(loc, model.id, a.days, a.core), 15000);
       if (!j.hourly || !Array.isArray(j.hourly.time) || !j.hourly.time.length) throw new Error("empty hourly");
+      if (!vals(j.hourly.temperature_2m || []).length) throw new Error("no temp data");
       return { model, json: j, ok: true };
     } catch (e) { lastErr = e; }
   }
   return { model, json: null, ok: false, error: lastErr };
 }
 
+
+/* ---------------- multi-model fetch (1 запрос вместо 7) ---------------- */
+function hasTempData(json) {
+  return !!json && !!json.hourly && vals(json.hourly.temperature_2m || []).length > 0;
+}
+function extractMultiModel(j, modelId, claimed) {
+  if (!j.hourly || !j.hourly.time) return null;
+  const suffix = "_" + modelId;
+  const hasSuf = Array.isArray(j.hourly["temperature_2m" + suffix]);
+  const useUnsuffixed = !hasSuf && Array.isArray(j.hourly.temperature_2m) && !claimed.hourly;
+  if (!hasSuf && !useUnsuffixed) return null;
+  if (useUnsuffixed) claimed.hourly = true;
+  const hourly = { time: j.hourly.time };
+  HOURLY_LIST.forEach((v) => {
+    const key = v + suffix;
+    hourly[v] = Array.isArray(j.hourly[key]) ? j.hourly[key] : (useUnsuffixed ? (j.hourly[v] || null) : null);
+  });
+  const daily = { time: [] };
+  if (j.daily && j.daily.time) {
+    daily.time = j.daily.time;
+    const hasDSuf = Array.isArray(j.daily["temperature_2m_max" + suffix]);
+    const useDU = !hasDSuf && Array.isArray(j.daily.temperature_2m_max) && !claimed.daily;
+    if (useDU) claimed.daily = true;
+    DAILY_LIST.forEach((v) => {
+      const key = v + suffix;
+      daily[v] = Array.isArray(j.daily[key]) ? j.daily[key] : (useDU ? (j.daily[v] || null) : null);
+    });
+  }
+  return { hourly, daily, timezone: j.timezone, utc_offset_seconds: j.utc_offset_seconds };
+}
+async function fetchModelsOm(loc, onOne) {
+  const ids = OM_MODELS.map((m) => m.id).join(",");
+  try {
+    const p = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, hourly: HOURLY_VARS, daily: DAILY_VARS, timezone: "auto", forecast_days: "10", models: ids });
+    const j = await fetchJson(API + "?" + p.toString(), 18000);
+    if (!j.hourly || !j.hourly.time) throw new Error("empty multi");
+    const claimed = {};
+    const results = [];
+    const missing = [];
+    OM_MODELS.forEach((m) => {
+      const pseudo = extractMultiModel(j, m.id, claimed);
+      if (pseudo && hasTempData(pseudo)) { results.push({ model: m, json: pseudo, ok: true }); if (onOne) onOne(m, true); }
+      else missing.push(m);
+    });
+    if (missing.length) {
+      const indiv = await Promise.all(missing.map((m) => fetchModel(m, loc).then((r) => { if (onOne) onOne(m, r.ok); return r; })));
+      indiv.forEach((r) => results.push(r));
+    }
+    return results;
+  } catch (e) {
+    return Promise.all(OM_MODELS.map((m) => fetchModel(m, loc).then((r) => { if (onOne) onOne(m, r.ok); return r; })));
+  }
+}
+
+/* ---------------- ECMWF ensemble: честная вероятность в % ---------------- */
+async function fetchEnsemble(loc) {
+  const p = new URLSearchParams({ latitude: loc.lat, longitude: loc.lon, hourly: "snowfall,rain", models: "ecmwf_ifs025_ensemble", timezone: "auto", forecast_days: "3" });
+  const j = await fetchJson(ENSEMBLE_API + "?" + p.toString(), 18000);
+  const H = j && j.hourly;
+  if (!H || !H.time) return null;
+  const snowKeys = Object.keys(H).filter((k) => k === "snowfall" || /^snowfall_member\d+$/.test(k));
+  const rainKeys = Object.keys(H).filter((k) => k === "rain" || /^rain_member\d+$/.test(k));
+  if (!snowKeys.length) return null;
+  const byTime = {};
+  H.time.forEach((t, i) => {
+    const sv = vals(snowKeys.map((k) => H[k][i]));
+    const rv = vals(rainKeys.map((k) => H[k][i]));
+    byTime[t] = {
+      snowProb: sv.length ? Math.round(100 * sv.filter((v) => v >= 0.1).length / sv.length) : 0,
+      rainProb: rv.length ? Math.round(100 * rv.filter((v) => v >= 0.1).length / rv.length) : 0,
+      snowMed: median(sv), rainMed: median(rv),
+    };
+  });
+  const byDate = {};
+  const dateOrder = [];
+  H.time.forEach((t) => { const d = t.slice(0, 10); if (!byDate[d]) { byDate[d] = { snow: [], rain: [] }; dateOrder.push(d); } });
+  snowKeys.forEach((k) => {
+    const sums = {};
+    H.time.forEach((t, i) => { const v = H[k][i]; if (typeof v === "number") { const d = t.slice(0, 10); sums[d] = (sums[d] || 0) + v; } });
+    dateOrder.forEach((d) => { if (sums[d] !== undefined) byDate[d].snow.push(sums[d]); });
+  });
+  rainKeys.forEach((k) => {
+    const sums = {};
+    H.time.forEach((t, i) => { const v = H[k][i]; if (typeof v === "number") { const d = t.slice(0, 10); sums[d] = (sums[d] || 0) + v; } });
+    dateOrder.forEach((d) => { if (sums[d] !== undefined) byDate[d].rain.push(sums[d]); });
+  });
+  dateOrder.forEach((d) => {
+    const sv = byDate[d].snow, rv = byDate[d].rain;
+    byDate[d] = {
+      snowProb: sv.length ? Math.round(100 * sv.filter((v) => v >= 0.1).length / sv.length) : null,
+      rainProb: rv.length ? Math.round(100 * rv.filter((v) => v >= 0.5).length / rv.length) : null,
+      snowMed: median(sv), rainMed: median(rv),
+    };
+  });
+  return { byTime, byDate, members: snowKeys.length };
+}
+
+/* ---------------- MET Norway: независимый источник ---------------- */
+function metSymbolInfo(sym) {
+  let isDay = null;
+  let base = sym || "";
+  if (base.endsWith("_day")) { isDay = 1; base = base.slice(0, -4); }
+  else if (base.endsWith("_night")) { isDay = 0; base = base.slice(0, -6); }
+  const CODE = { clear: 0, fair: 1, partlycloudy: 2, cloudy: 3, fog: 45, lightsnowshowers: 85, snowshowers: 86, heavysnowshowers: 86, lightsnow: 71, snow: 73, heavysnow: 75, lightrainshowers: 80, rainshowers: 81, heavyrainshowers: 82, lightrain: 51, rain: 61, heavyrain: 65, lightsleetshowers: 85, sleetshowers: 85, heavysleetshowers: 86, lightsleet: 66, sleet: 66, heavysleet: 67 };
+  let code = CODE[base];
+  let kind = "none";
+  if (base.includes("thunder")) { code = 95; kind = base.includes("snow") ? "snow" : (base.includes("rain") ? "rain" : "none"); }
+  else {
+    if (code === undefined) code = 3;
+    if (base.includes("sleet")) kind = "mix";
+    else if (base.includes("snow")) kind = "snow";
+    else if (base.includes("rain")) kind = "rain";
+  }
+  return { code, kind, isDay };
+}
+function normalizeMetJson(raw, utcOffset) {
+  const entries = raw.entries || [];
+  const H = { time: [], temperature_2m: [], apparent_temperature: [], precipitation: [], rain: [], snowfall: [], weather_code: [], cloud_cover: [], precipitation_probability: [], wind_speed_10m: [], wind_gusts_10m: [], relative_humidity_2m: [], uv_index: [], is_day: [] };
+  const pad = (n) => String(n).padStart(2, "0");
+  entries.forEach((en) => {
+    const ms = Date.parse(en.time);
+    if (isNaN(ms)) return;
+    const local = new Date(ms + (utcOffset || 0) * 1000);
+    const t = local.getUTCFullYear() + "-" + pad(local.getUTCMonth() + 1) + "-" + pad(local.getUTCDate()) + "T" + pad(local.getUTCHours()) + ":00";
+    const det = (en.data && en.data.instant && en.data.instant.details) || {};
+    const block = (en.data && en.data.next_1_hours) || (en.data && en.data.next_6_hours) || {};
+    const block12 = (en.data && en.data.next_12_hours) || {};
+    const sym = (block.summary && block.summary.symbol_code) || (block12.summary && block12.summary.symbol_code) || "cloudy";
+    const amt = block.details && typeof block.details.precipitation_amount === "number" ? block.details.precipitation_amount : null;
+    const info = metSymbolInfo(sym);
+    let snowfall = null, rain = null;
+    if (amt !== null) {
+      if (info.kind === "snow") { snowfall = amt; rain = 0; }
+      else if (info.kind === "rain") { rain = amt; snowfall = 0; }
+      else if (info.kind === "mix") { snowfall = amt / 2; rain = amt / 2; }
+      else { rain = amt > 0 ? amt : 0; snowfall = 0; }
+    }
+    H.time.push(t);
+    H.temperature_2m.push(typeof det.air_temperature === "number" ? det.air_temperature : null);
+    H.apparent_temperature.push(null);
+    H.precipitation.push(amt);
+    H.rain.push(rain);
+    H.snowfall.push(snowfall);
+    H.weather_code.push(info.code);
+    H.cloud_cover.push(typeof det.cloud_area_fraction === "number" ? Math.round(det.cloud_area_fraction) : null);
+    H.precipitation_probability.push(null);
+    H.wind_speed_10m.push(typeof det.wind_speed === "number" ? Math.round(det.wind_speed * 3.6) : null);
+    H.wind_gusts_10m.push(null);
+    H.relative_humidity_2m.push(typeof det.relative_humidity === "number" ? Math.round(det.relative_humidity) : null);
+    H.uv_index.push(null);
+    H.is_day.push(info.isDay !== null ? info.isDay : (local.getUTCHours() >= 8 && local.getUTCHours() <= 17 ? 1 : 0));
+  });
+  return { hourly: H, daily: { time: [] } };
+}
+async function fetchMetNo(loc) {
+  const j = await fetchJson(MET_API + "?lat=" + loc.lat + "&lon=" + loc.lon, 12000);
+  const series = j && j.properties && j.properties.timeseries;
+  if (!series || !series.length) throw new Error("metno empty");
+  return { model: MET_MODEL, json: { _met: true, entries: series }, ok: true };
+}
+
 /* ---------------- cache ---------------- */
-const CACHE_KEY = "metapogoda-cache-v1";
+const CACHE_KEY = "metapogoda-cache-v2";
 function readCache(loc) {
   const c = storeGet(CACHE_KEY, null);
   if (!c || !c.best || !c.results || !c.loc) return null;
   if (Math.abs(c.loc.lat - loc.lat) > 0.01 || Math.abs(c.loc.lon - loc.lon) > 0.01) return null;
   return c;
 }
-function writeCache(loc, best, results) {
+function writeCache(loc, best, results, ensemble) {
   storeSet(CACHE_KEY, {
-    loc, fetchedAt: Date.now(), best,
+    loc, fetchedAt: Date.now(), best, ensemble: ensemble || null,
     results: results.filter((r) => r.ok).map((r) => ({ modelId: r.model.id, json: r.json })),
   });
 }
@@ -358,6 +530,7 @@ function makeDemo(loc) {
   const specs = [
     ["ecmwf_ifs025", 0.4, 1.0, 3], ["icon_seamless", 0.9, 0.85, 3], ["gfs_seamless", -0.8, 1.15, 4],
     ["gem_seamless", 1.6, 0, 3], ["meteofrance_seamless", -1.4, 0.55, 4], ["ukmo_seamless", 0.1, 0.95, 3], ["knmi_seamless", 0.6, 1.05, 3],
+    ["jma_seamless", -0.5, 0.7, 3], ["metno", 0.3, 0.9, 4],
   ];
   const results = specs.map((sp, i) => {
     const model = MODELS.find((m) => m.id === sp[0]);
@@ -378,11 +551,29 @@ function makeDemo(loc) {
       sunrise: dates.map((d) => d + "T08:42"), sunset: dates.map((d) => d + "T16:28"),
     }),
   });
-  return { best, results };
+  const ensByTime = {};
+  times.forEach((t, i) => {
+    const dIdx = Math.floor(i / 24), h = i % 24;
+    let sp = 0, rp = 0;
+    if (dIdx === 1 && h >= 1 && h <= 13) sp = Math.round(clamp(80 - Math.abs(h - 6) * 6, 18, 88));
+    if (dIdx === 1 && h >= 14 && h <= 18) rp = 42;
+    if (dIdx === 3 && h >= 8 && h <= 20) rp = 68;
+    if (dIdx === 7 && h > 10 && h < 16) sp = 48;
+    ensByTime[t] = { snowProb: sp, rainProb: rp, snowMed: sp ? +(sp / 24).toFixed(1) : 0, rainMed: rp ? 0.4 : 0 };
+  });
+  const ensByDate = {};
+  dates.forEach((ds, di) => {
+    ensByDate[ds] = di === 1 ? { snowProb: 86, rainProb: 38, snowMed: 3.8, rainMed: 0.4 }
+      : di === 3 ? { snowProb: 0, rainProb: 72, snowMed: 0, rainMed: 5.2 }
+      : di === 7 ? { snowProb: 52, rainProb: 0, snowMed: 0.9, rainMed: 0 }
+      : { snowProb: 0, rainProb: di === 4 ? 30 : 0, snowMed: 0, rainMed: di === 4 ? 1.2 : 0 };
+  });
+  const ensemble = { byTime: ensByTime, byDate: ensByDate, members: 51 };
+  return { best, results, ensemble };
 }
 
 /* ---------------- data processing ---------------- */
-function processData(loc, best, results) {
+function processData(loc, best, results, ensemble) {
   if (!best || !best.hourly || !best.hourly.time) best = results[0].json;
   state.loc = loc; state.best = best;
   state.tz = best.timezone || ""; state.utcOffset = best.utc_offset_seconds || 0;
@@ -394,6 +585,31 @@ function processData(loc, best, results) {
     hMap: new Map((r.json.hourly.time || []).map((t, i) => [t, i])),
     dMap: r.json.daily ? new Map((r.json.daily.time || []).map((t, i) => [t, i])) : new Map(),
   }));
+  // --- предрасчёт для скорости: индексы по датам, кеши, выровненные массивы моделей ---
+  state.dateIdxs = {};
+  state.times.forEach((t, i) => { const d = t.slice(0, 10); (state.dateIdxs[d] = state.dateIdxs[d] || []).push(i); });
+  state._hourCache = new Array(state.times.length);
+  state._dayCache = new Map();
+  state.ensemble = ensemble || null;
+  const timeIdx = new Map(state.times.map((t, i) => [t, i]));
+  const FIELD_MAP = { temp: "temperature_2m", feels: "apparent_temperature", snowfall: "snowfall", rain: "rain", precipitation: "precipitation", code: "weather_code", cloud: "cloud_cover", prob: "precipitation_probability", wind: "wind_speed_10m", gusts: "wind_gusts_10m", hum: "relative_humidity_2m", uv: "uv_index", isDay: "is_day" };
+  state.models.forEach((md) => {
+    md.dayCache = new Map();
+    if (md.json && md.json._met) {
+      md.json = normalizeMetJson(md.json, state.utcOffset || 0);
+      md.hMap = new Map((md.json.hourly.time || []).map((t, i) => [t, i]));
+      md.dMap = md.json.daily ? new Map((md.json.daily.time || []).map((t, i) => [t, i])) : new Map();
+    }
+    const A = {};
+    Object.keys(FIELD_MAP).forEach((k) => { A[k] = new Array(state.times.length).fill(null); });
+    const h = md.json.hourly || {};
+    md.hMap.forEach((mi, t) => {
+      const ci = timeIdx.get(t);
+      if (ci === undefined) return;
+      Object.keys(FIELD_MAP).forEach((k) => { const arr = h[FIELD_MAP[k]]; A[k][ci] = arr != null && arr[mi] !== undefined ? arr[mi] : null; });
+    });
+    md.aligned = A;
+  });
   state.current = best.current || null;
   // now index
   let nowIdx = 0;
@@ -428,6 +644,10 @@ function processData(loc, best, results) {
   state.fetchedAt = new Date();
 }
 function hourVal(md, idx) {
+  if (md.aligned) {
+    const A = md.aligned;
+    return { temp: A.temp[idx], feels: A.feels[idx], snowfall: A.snowfall[idx], rain: A.rain[idx], precipitation: A.precipitation[idx], code: A.code[idx], cloud: A.cloud[idx], prob: A.prob[idx], wind: A.wind[idx], gusts: A.gusts[idx], hum: A.hum[idx], uv: A.uv[idx], isDay: A.isDay[idx] };
+  }
   const t = state.times[idx];
   const mi = md.hMap.get(t);
   const empty = { temp: null, feels: null, snowfall: null, rain: null, precipitation: null, code: null, cloud: null, prob: null, wind: null, gusts: null, hum: null, uv: null, isDay: null };
@@ -441,7 +661,7 @@ function hourVal(md, idx) {
     hum: g("relative_humidity_2m"), uv: g("uv_index"), isDay: g("is_day"),
   };
 }
-function hourConsensus(idx) {
+function computeHourConsensus(idx) {
   const rows = state.models.map((md) => Object.assign({ model: md.model }, hourVal(md, idx)));
   const valid = rows.filter((r) => r.temp !== null && r.temp !== undefined);
   const snowRows = rows.filter((r) => typeof r.snowfall === "number");
@@ -485,13 +705,18 @@ function hourConsensus(idx) {
     majorityCode, isDay,
   };
 }
-function dayModelValues(md, date) {
+function hourConsensus(idx) {
+  if (state._hourCache && state._hourCache[idx]) return state._hourCache[idx];
+  const r = computeHourConsensus(idx);
+  if (state._hourCache) state._hourCache[idx] = r;
+  return r;
+}
+function computeDayModelValues(md, date) {
   const di = md.dMap.get(date);
   const d = md.json.daily || {};
   const dg = (k) => (di !== undefined && d[k] != null ? d[k][di] : null);
   // hourly aggregates as fallback / for cloud & sums check
-  const idxs = [];
-  state.times.forEach((t, i) => { if (t.slice(0, 10) === date) idxs.push(i); });
+  const idxs = (state.dateIdxs && state.dateIdxs[date]) || [];
   const hv = idxs.map((i) => hourVal(md, i));
   const snowH = sum(hv.map((r) => r.snowfall)), rainH = sum(hv.map((r) => r.rain));
   const hasH = hv.some((r) => typeof r.snowfall === "number");
@@ -509,7 +734,15 @@ function dayModelValues(md, date) {
     hasData: di !== undefined || hasH,
   };
 }
-function dayConsensus(date) {
+function dayModelValues(md, date) {
+  if (!md.dayCache) md.dayCache = new Map();
+  const hit = md.dayCache.get(date);
+  if (hit) return hit;
+  const r = computeDayModelValues(md, date);
+  md.dayCache.set(date, r);
+  return r;
+}
+function computeDayConsensus(date) {
   const rows = state.models.map((md) => Object.assign({ model: md.model }, dayModelValues(md, date)));
   const snowRows = rows.filter((r) => typeof r.snow === "number");
   const snowVotes = snowRows.filter((r) => r.snow >= 0.1).length;
@@ -545,6 +778,13 @@ function dayConsensus(date) {
   };
 }
 
+function dayConsensus(date) {
+  if (state._dayCache && state._dayCache.has(date)) return state._dayCache.get(date);
+  const r = computeDayConsensus(date);
+  if (state._dayCache) state._dayCache.set(date, r);
+  return r;
+}
+
 /* ---------------- toast ---------------- */
 let toastTimer = null;
 function toast(msg) {
@@ -559,14 +799,16 @@ function toast(msg) {
 const bg = { mode: "", parts: [], flash: 0, cv: null, ctx: null, raf: 0 };
 function bgResize() {
   const cv = bg.cv; if (!cv || !bg.ctx) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
   bg.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 function bgInit(mode) {
   bg.mode = mode; bg.parts = [];
   const W = innerWidth, H = innerHeight;
-  const n = mode === "snow" ? 130 : mode === "rain" || mode === "storm" ? 150 : mode === "night" ? 140 : mode === "sun" ? 42 : 14;
+  const areaScale = clamp((innerWidth * innerHeight) / (420 * 900), 0.55, 1);
+  const baseN = mode === "snow" ? 85 : mode === "rain" || mode === "storm" ? 95 : mode === "night" ? 95 : mode === "sun" ? 30 : 9;
+  const n = Math.round(baseN * areaScale);
   for (let i = 0; i < n; i++) {
     bg.parts.push({
       x: Math.random() * W, y: Math.random() * H,
@@ -579,6 +821,14 @@ function bgInit(mode) {
 }
 function bgTick(ts) {
   const ctx = bg.ctx; if (!ctx) return;
+  if (bg.paused) {
+    if (!bg._pausedCleared) { bg._pausedCleared = true; try { ctx.clearRect(0, 0, innerWidth, innerHeight); } catch (e) {} }
+    bg.raf = requestAnimationFrame(bgTick);
+    return;
+  }
+  bg._pausedCleared = false;
+  if (bg._lastTs && ts - bg._lastTs < 33) { bg.raf = requestAnimationFrame(bgTick); return; }
+  bg._lastTs = ts;
   const W = innerWidth, H = innerHeight, mode = bg.mode;
   ctx.clearRect(0, 0, W, H);
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -660,11 +910,16 @@ function renderHero() {
   const windSub = compass(cur.wind_direction_10m) ? ", " + compass(cur.wind_direction_10m) : "";
   const gustTxt = gusts ? "порывы " + Math.round(gusts) : "";
   const svgIco = (p) => '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="vertical-align:-2px;margin-right:3px">' + p + "</svg>";
+  const _dcToday = dayConsensus(state.todayDate);
+  const _ensToday = state.ensemble && state.ensemble.byDate[state.todayDate];
+  const _snowPctToday = _ensToday && typeof _ensToday.snowProb === "number" ? _ensToday.snowProb : _dcToday.snowPct;
+  const _snowPill = (_dcToday.snowMedian >= 0.1 || _snowPctToday >= 15)
+    ? '<div><span class="hero-snowpill">Снег сегодня: ' + _snowPctToday + "% · медиана " + fmtAmt(_dcToday.snowMedian) + " см · " + _dcToday.snowVotes + " из " + _dcToday.snowDenom + " моделей</span></div>" : "";
   $("#heroCard").innerHTML =
     '<div class="hero-main">' +
       '<div><div style="display:flex;align-items:flex-start"><span class="hero-temp">' + fmtTempPlain(temp) + '</span></div>' +
       '<div class="hero-desc">' + esc(codeLabel(code, isDay)) + "</div>" +
-      '<div class="hero-feels">ощущается как ' + fmtTemp(feels) + (pressure ? " · " + Math.round(pressure) + " гПа" : "") + "</div></div>" +
+      '<div class="hero-feels">ощущается как ' + fmtTemp(feels) + (pressure ? " · " + Math.round(pressure) + " гПа" : "") + "</div>" + _snowPill + "</div>" +
       '<div class="hero-icon">' + iconSVG(code, isDay, 104) + "</div>" +
     "</div>" +
     '<div class="hero-stats">' +
@@ -712,11 +967,24 @@ function renderConsensus() {
   else if (state.focus === "tomorrow" && tomorrowDate) { c = dayConsensus(tomorrowDate); label = "Завтра · " + weekdayShort(tomorrowDate).toLowerCase(); }
   else { c = hourConsensus(state.selectedHourIdx); label = "Сейчас · " + state.times[state.selectedHourIdx].slice(11, 16); }
   const isDayPeriod = state.focus !== "now";
+  const ens = state.focus === "now"
+    ? (state.ensemble ? state.ensemble.byTime[state.times[state.selectedHourIdx]] : null)
+    : (state.ensemble ? state.ensemble.byDate[state.focus === "today" ? state.todayDate : tomorrowDate] : null);
+  const snowPctMain = ens && typeof ens.snowProb === "number" ? ens.snowProb : c.snowPct;
+  const snowMedMain = ens && typeof ens.snowMed === "number" ? ens.snowMed : c.snowMedian;
+  const gauge = '<div class="snow-gauge"><div class="snow-ring-wrap">' +
+    '<svg width="96" height="96" viewBox="0 0 96 96"><defs><linearGradient id="snowGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc7f5"/><stop offset="1" stop-color="#eaf7ff"/></linearGradient></defs>' +
+    '<circle class="snow-ring-bg" cx="48" cy="48" r="34"/><circle class="snow-ring-fg" id="snowRingFg" cx="48" cy="48" r="34" stroke-dasharray="213.63" stroke-dashoffset="213.63" data-pct="' + snowPctMain + '"/></svg>' +
+    '<div class="snow-ring-pct">' + snowPctMain + '%</div></div>' +
+    '<div><span class="snow-gauge-title">Вероятность снега</span>' +
+    '<span class="snow-gauge-sub">' + (ens ? "Ансамбль ECMWF · 51 прогон" : "Голоса моделей · " + c.snowVotes + " из " + c.snowDenom) + '</span>' +
+    '<span class="snow-gauge-detail">медиана ' + fmtAmt(snowMedMain) + " см" + (c.snowMax > 0 ? " · по моделям до " + fmtAmt(c.snowMax) + " см" : "") + (ens ? " · модели ниже: " + c.snowPct + "% за снег" : "") + "</span></div></div>";
   const snowDetail = c.snowDenom ? (c.snowVotes + " из " + c.snowDenom + " · медиана " + fmtAmt(c.snowMedian) + " см" + (c.snowMax > 0 ? " · до " + fmtAmt(c.snowMax) + " см" : "")) : "нет данных по снегу";
   const rainDetail = c.rainDenom ? (c.rainVotes + " из " + c.rainDenom + " · медиана " + fmtAmt(c.rainMedian) + " мм" + (c.rainMax > 0 ? " · до " + fmtAmt(c.rainMax) + " мм" : "")) : "нет данных по дождю";
   const sunDetail = c.sunVotes + " из " + c.total + " · облачность " + (c.cloudMedian !== null && c.cloudMedian !== undefined ? Math.round(c.cloudMedian) + "%" : (c.uvMedian ? "УФ " + fmt(c.uvMedian, 1) : "—"));
   const agreeWord = c.agreement >= 80 ? "модели почти единогласны" : c.agreement >= 60 ? "модели в основном согласны" : c.agreement >= 45 ? "модели частично спорят" : "модели сильно расходятся";
   $("#consensusBody").innerHTML =
+    gauge +
     consRowHTML("snow", "Снег", snowDetail, c.snowPct) +
     consRowHTML("rain", "Дождь", rainDetail, c.rainPct) +
     consRowHTML("sun", "Солнце / ясно", sunDetail, c.sunPct) +
@@ -724,6 +992,8 @@ function renderConsensus() {
     '<div class="agree-bar"><div class="agree-fill" data-w="' + c.agreement + '"></div></div></div>' +
     '<p class="cons-sentence">' + consSentence(c, label, isDayPeriod) + "</p>";
   requestAnimationFrame(() => requestAnimationFrame(() => {
+    const ring = $("#snowRingFg");
+    if (ring) ring.style.strokeDashoffset = (213.63 * (1 - clamp(+ring.dataset.pct || 0, 0, 100) / 100)).toFixed(1);
     $$("#consensusBody [data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
   }));
   $$("#focusSeg button").forEach((b) => b.classList.toggle("active", b.dataset.focus === state.focus));
@@ -854,38 +1124,16 @@ function renderHours() {
 }
 function renderDays() {
   const consList = state.dates.map((d) => dayConsensus(d));
-  const weekMin = Math.min.apply(null, consList.map((c) => c.tminMedian !== null ? c.tminMedian : 99).filter((v) => v < 99));
-  const weekMax = Math.max.apply(null, consList.map((c) => c.tmaxMedian !== null ? c.tmaxMedian : -99).filter((v) => v > -99));
+  const weekMinRaw = minOf(consList.map((c) => c.tminMedian));
+  const weekMaxRaw = maxOf(consList.map((c) => c.tmaxMedian));
+  const weekMin = weekMinRaw === null ? 0 : weekMinRaw;
+  const weekMax = weekMaxRaw === null ? 10 : weekMaxRaw;
   const span = Math.max(1, weekMax - weekMin);
   let html = "";
   consList.forEach((c) => {
     const date = c.date;
-    const left = ((c.tminMedian - weekMin) / span * 100);
-    const width = Math.max(6, (c.tmaxMedian - c.tminMedian) / span * 100);
-    const sun = state.sunByDate[date] || {};
-    const miniIdxs = [];
-    state.times.forEach((t, i) => { if (t.slice(0, 10) === date) miniIdxs.push(i); });
-    let mini = "";
-    miniIdxs.forEach((idx) => {
-      const hc = hourConsensus(idx);
-      const amtTxt = hc.snowMedian >= 0.1 ? fmtAmt(hc.snowMedian) + " см" : (hc.rainMedian >= 0.1 ? fmtAmt(hc.rainMedian) + " мм" : "");
-      mini += '<button type="button" class="mini-hour" data-idx="' + idx + '"><b>' + state.times[idx].slice(11, 13) + ":00</b>" + iconSVG(hc.majorityCode, hc.isDay, 26) +
-        "<span>" + fmtTempPlain(hc.tempMedian) + "</span><small>" + (amtTxt ? amtTxt : (hc.probMedian !== null ? Math.round(hc.probMedian) + "%" : "")) + "</small></button>";
-    });
-    const dayMaxSnow = Math.max(1, c.snowMax || 0);
-    const dayMaxRain = Math.max(1, c.rainMax || 0);
-    let modelRows = "";
-    c.rows.forEach((r) => {
-      const isSnow = typeof r.snow === "number" && r.snow >= 0.1;
-      const barW = isSnow ? clamp(r.snow / dayMaxSnow * 100, 3, 100) : (typeof r.rain === "number" && r.rain >= 0.1 ? clamp(r.rain / dayMaxRain * 100, 3, 100) : 0);
-      const barCls = isSnow ? "model-bar-snow" : "model-bar-rain";
-      const valsTxt = (r.tmax !== null && r.tmax !== undefined ? "<b>" + fmtTempPlain(r.tmax) + "</b> / " + fmtTempPlain(r.tmin) + " · " : "") +
-        (typeof r.snow === "number" && r.snow >= 0.1 ? "снег <b>" + fmtAmt(r.snow) + " см</b>" : (typeof r.rain === "number" && r.rain >= 0.1 ? "дождь <b>" + fmtAmt(r.rain) + " мм</b>" : "без осадков")) +
-        (typeof r.prob === "number" ? " · " + Math.round(r.prob) + "%" : "");
-      modelRows += '<div class="model-row"><span class="mname"><span class="dot" style="background:' + r.model.color + '"></span>' + esc(r.model.name) + "</span>" +
-        '<span class="model-bar-track"><span class="' + barCls + '" data-w="' + barW.toFixed(1) + '" style="width:0;display:block"></span></span>' +
-        '<span class="model-vals">' + valsTxt + "</span></div>";
-    });
+    const left = clamp(((c.tminMedian === null ? weekMin : c.tminMedian) - weekMin) / span * 100, 0, 100);
+    const width = clamp(Math.max(6, ((c.tmaxMedian || weekMax) - (c.tminMedian || weekMin)) / span * 100), 6, 100);
     const metaSnow = c.snowMedian >= 0.1 ? '<span class="snow-v">снег ' + fmtAmt(c.snowMedian) + " см</span><br>" : "";
     const metaRain = !metaSnow && c.rainMedian >= 0.5 ? '<span class="rain-v">дождь ' + fmtAmt(c.rainMedian) + " мм</span><br>" : "";
     const metaProb = c.probMedian !== null ? '<span class="prob-v">осадки ' + Math.round(c.probMedian) + "%</span>" : "";
@@ -896,26 +1144,57 @@ function renderDays() {
         '<span class="day-temps"><span class="tmin">' + fmtTempPlain(c.tminMedian) + '</span><span class="trange"><span class="trange-fill" style="left:' + left.toFixed(1) + "%;width:" + width.toFixed(1) + '%"></span></span><span>' + fmtTempPlain(c.tmaxMedian) + "</span></span>" +
         '<span class="day-meta">' + metaSnow + metaRain + metaProb + "</span>" +
       "</button>" +
-      '<div class="day-detail"><div class="day-detail-inner"><div class="day-detail-pad">' +
-        '<div class="day-sunline">' +
-          (sun.sunrise ? "<span>Рассвет <b>" + sun.sunrise.slice(11, 16) + "</b></span>" : "") +
-          (sun.sunset ? "<span>Закат <b>" + sun.sunset.slice(11, 16) + "</b></span>" : "") +
-          "<span>Снег: <b>" + c.snowVotes + " из " + c.snowDenom + " моделей</b>, медиана " + fmtAmt(c.snowMedian) + " см (до " + fmtAmt(c.snowMax) + ")</span>" +
-          "<span>Дождь: медиана " + fmtAmt(c.rainMedian) + " мм</span>" +
-        "</div>" +
-        '<div class="mini-hours">' + mini + "</div>" +
-        "<h3>По каждой модели за день</h3>" + modelRows +
-      "</div></div></div></div>";
+      '<div class="day-detail"><div class="day-detail-inner"><div class="day-detail-pad" data-built="0"></div></div></div></div>';
   });
   $("#dayList").innerHTML = html;
   const todayItem = document.querySelector('.day-item[data-date="' + state.todayDate + '"]');
   if (todayItem) requestAnimationFrame(() => openDayItem(todayItem, false));
+}
+function buildDayDetail(item) {
+  const pad = $(".day-detail-pad", item);
+  if (!pad || pad.dataset.built === "1") return;
+  const date = item.dataset.date;
+  const c = dayConsensus(date);
+  const sun = state.sunByDate[date] || {};
+  const miniIdxs = (state.dateIdxs[date] || []).slice();
+  let mini = "";
+  miniIdxs.forEach((idx) => {
+    const hc = hourConsensus(idx);
+    const amtTxt = hc.snowMedian >= 0.1 ? fmtAmt(hc.snowMedian) + " см" : (hc.rainMedian >= 0.1 ? fmtAmt(hc.rainMedian) + " мм" : "");
+    mini += '<button type="button" class="mini-hour" data-idx="' + idx + '"><b>' + state.times[idx].slice(11, 13) + ":00</b>" + iconSVG(hc.majorityCode, hc.isDay, 26) +
+      "<span>" + fmtTempPlain(hc.tempMedian) + "</span><small>" + (amtTxt ? amtTxt : (hc.probMedian !== null ? Math.round(hc.probMedian) + "%" : "")) + "</small></button>";
+  });
+  const dayMaxSnow = Math.max(1, c.snowMax || 0);
+  const dayMaxRain = Math.max(1, c.rainMax || 0);
+  let modelRows = "";
+  c.rows.forEach((r) => {
+    const isSnow = typeof r.snow === "number" && r.snow >= 0.1;
+    const barW = isSnow ? clamp(r.snow / dayMaxSnow * 100, 3, 100) : (typeof r.rain === "number" && r.rain >= 0.1 ? clamp(r.rain / dayMaxRain * 100, 3, 100) : 0);
+    const barCls = isSnow ? "model-bar-snow" : "model-bar-rain";
+    const valsTxt = (r.tmax !== null && r.tmax !== undefined ? "<b>" + fmtTempPlain(r.tmax) + "</b> / " + fmtTempPlain(r.tmin) + " · " : "") +
+      (typeof r.snow === "number" && r.snow >= 0.1 ? "снег <b>" + fmtAmt(r.snow) + " см</b>" : (typeof r.rain === "number" && r.rain >= 0.1 ? "дождь <b>" + fmtAmt(r.rain) + " мм</b>" : "без осадков")) +
+      (typeof r.prob === "number" ? " · " + Math.round(r.prob) + "%" : "");
+    modelRows += '<div class="model-row"><span class="mname"><span class="dot" style="background:' + r.model.color + '"></span>' + esc(r.model.name) + "</span>" +
+      '<span class="model-bar-track"><span class="' + barCls + '" data-w="' + barW.toFixed(1) + '" style="width:0;display:block"></span></span>' +
+      '<span class="model-vals">' + valsTxt + "</span></div>";
+  });
+  pad.innerHTML =
+    '<div class="day-sunline">' +
+      (sun.sunrise ? "<span>Рассвет <b>" + sun.sunrise.slice(11, 16) + "</b></span>" : "") +
+      (sun.sunset ? "<span>Закат <b>" + sun.sunset.slice(11, 16) + "</b></span>" : "") +
+      "<span>Снег: <b>" + c.snowVotes + " из " + c.snowDenom + " моделей</b>, медиана " + fmtAmt(c.snowMedian) + " см (до " + fmtAmt(c.snowMax) + ")</span>" +
+      "<span>Дождь: медиана " + fmtAmt(c.rainMedian) + " мм</span>" +
+    "</div>" +
+    '<div class="mini-hours static-icons">' + mini + "</div>" +
+    "<h3>По каждой модели за день</h3>" + modelRows;
+  pad.dataset.built = "1";
 }
 function openDayItem(item, closeOthers) {
   if (closeOthers) {
     $$(".day-item.open").forEach((el) => { if (el !== item) { el.classList.remove("open"); const b = $(".day-row", el); if (b) b.setAttribute("aria-expanded", "false"); } });
   }
   const opening = !item.classList.contains("open");
+  if (opening) buildDayDetail(item);
   item.classList.toggle("open", opening);
   const btn = $(".day-row", item); if (btn) btn.setAttribute("aria-expanded", String(opening));
   if (opening) {
@@ -927,7 +1206,7 @@ function openDayItem(item, closeOthers) {
   }
 }
 function renderModels() {
-  const html = state.models.map((md) => {
+  let html = state.models.map((md) => {
     const v = dayModelValues(md, state.todayDate);
     const vote = !v.hasData ? '<span class="vote none">нет данных</span>'
       : (v.snow >= 0.1 ? '<span class="vote snow">за снег · ' + fmtAmt(v.snow) + " см</span>"
@@ -940,6 +1219,14 @@ function renderModels() {
       '<span class="model-lines" style="display:block">сегодня: снег <b>' + fmtAmt(v.snow) + " см</b> · дождь <b>" + fmtAmt(v.rain) + " мм</b>" + (typeof v.prob === "number" ? " · осадки <b>" + Math.round(v.prob) + "%</b>" : "") + "</span>" +
       vote + "</button>";
   }).join("");
+  const ensToday = state.ensemble && state.ensemble.byDate[state.todayDate];
+  if (ensToday) {
+    html += '<div class="model-card ensemble-card"><span class="model-card-top"><span class="model-badge" style="background:#dbeafe">51</span>' +
+      "<span><h3>Ансамбль ECMWF</h3><div class='model-prov'>51 прогон · вероятность по прогонам</div></span></span>" +
+      '<span class="model-today"><span class="mt" style="color:var(--snow)">' + (ensToday.snowProb !== null && ensToday.snowProb !== undefined ? ensToday.snowProb + "%" : "—") + '</span><span style="color:var(--muted);font-weight:700">снег сегодня</span></span>' +
+      '<span class="model-lines" style="display:block">медиана снега <b>' + fmtAmt(ensToday.snowMed) + " см</b> · дождь: <b>" + (ensToday.rainProb !== null && ensToday.rainProb !== undefined ? ensToday.rainProb + "%" : "—") + '</b> прогонов</span>' +
+      '<span class="vote snow">честная вероятность</span></div>';
+  }
   $("#modelGrid").innerHTML = html;
 }
 function renderAll() {
@@ -984,6 +1271,7 @@ function openHourSheet(idx) {
   }).join("");
   const snowScaleMax = Math.max(2, Math.ceil((c.snowMax || 0) * 1.15));
   const rainScaleMax = Math.max(5, Math.ceil((c.rainMax || 0) * 1.15));
+  const ensH = state.ensemble ? state.ensemble.byTime[t] : null;
   const cells = [];
   cells.push('<div class="detail-cell"><b>' + fmtTemp(c.tempMedian) + '</b><span>медиана моделей · от ' + fmtTempPlain(c.tempMin) + " до " + fmtTempPlain(c.tempMax) + "</span></div>");
   cells.push('<div class="detail-cell"><b>' + (c.probMedian !== null ? Math.round(c.probMedian) + "%" : "—") + '</b><span>вероятность осадков (медиана) · модели: ' + (c.probMin !== null ? Math.round(c.probMin) + "–" + Math.round(c.probMax) + "%" : "—") + "</span></div>");
@@ -997,8 +1285,8 @@ function openHourSheet(idx) {
       "<div><h2>" + esc(relDayLabel(date)) + ", " + time + '</h2><div class="ssub">' + weekdayFull(date) + ", " + dayMonth(date) + " · " + esc(codeLabel(c.majorityCode, c.isDay)) + "</div></div>" +
       '<div class="sheet-bigtemp">' + fmtTempPlain(c.tempMedian) + "<small>медиана · " + fmtTempPlain(c.tempMin) + "… " + fmtTempPlain(c.tempMax) + "</small></div></div>" +
     '<div class="sheet-section"><div class="detail-grid">' +
-      '<div class="detail-cell"><b style="color:var(--snow)">' + c.snowPct + "%</b><span>моделей за снег · " + c.snowVotes + " из " + c.snowDenom + " · медиана " + fmtAmt(c.snowMedian) + " см</span></div>" +
-      '<div class="detail-cell"><b style="color:var(--rain)">' + c.rainPct + "%</b><span>моделей за дождь · " + c.rainVotes + " из " + c.rainDenom + " · медиана " + fmtAmt(c.rainMedian) + " мм</span></div>" +
+      '<div class="detail-cell"><b style="color:var(--snow)">' + (ensH ? ensH.snowProb : c.snowPct) + "%</b><span>" + (ensH ? "прогонов ECMWF со снегом · " : "моделей за снег · ") + c.snowVotes + " из " + c.snowDenom + " моделей · медиана " + fmtAmt(ensH ? ensH.snowMed : c.snowMedian) + " см</span></div>" +
+      '<div class="detail-cell"><b style="color:var(--rain)">' + (ensH ? ensH.rainProb : c.rainPct) + "%</b><span>" + (ensH ? "прогонов ECMWF с дождём · " : "моделей за дождь · ") + c.rainVotes + " из " + c.rainDenom + " моделей · медиана " + fmtAmt(ensH ? ensH.rainMed : c.rainMedian) + " мм</span></div>" +
       '<div class="detail-cell"><b style="color:var(--sun)">' + c.sunPct + "%</b><span>моделей за солнце / ясно · " + c.sunVotes + " из " + c.total + "</span></div>" +
       '<div class="detail-cell"><b>' + c.agreement + "%</b><span>согласие моделей в этот час</span></div>" +
     "</div></div>" +
@@ -1009,59 +1297,72 @@ function openHourSheet(idx) {
   openSheet();
 }
 function openSheet() {
+  bg.paused = true;
   $("#sheet").classList.add("open");
   $("#sheetBackdrop").classList.add("open");
   document.body.style.overflow = "hidden";
   $("#sheetBody").scrollTop = 0;
 }
 function closeSheet() {
+  bg.paused = false;
   $("#sheet").classList.remove("open");
   $("#sheetBackdrop").classList.remove("open");
   document.body.style.overflow = "";
 }
 
 /* ---------------- loading flow ---------------- */
+function setLoadingUI(on) {
+  document.body.classList.toggle("loading", on);
+  const rp = $("#refreshProgress"); if (rp) rp.classList.toggle("active", on);
+  const rb = $("#refreshBtn"); if (rb) { rb.classList.toggle("spinning", on); rb.disabled = on; }
+  if (!on) { const ptr = $("#ptrIndicator"); if (ptr) { ptr.classList.remove("refreshing", "show"); ptr.style.transform = ""; ptr.style.opacity = ""; } }
+}
 function showLoading() {
   $("#loadingState").hidden = false;
   $("#content").hidden = true;
   $("#errorState").hidden = true;
-  document.body.classList.add("loading");
+  setLoadingUI(true);
   $("#loadModels").innerHTML = MODELS.map((m) => '<span class="load-dot" data-model="' + m.id + '">' + esc(m.name) + "</span>").join("");
-  $("#loadStatus").textContent = "Спрашиваем метеомодели…";
+  $("#loadStatus").textContent = "Спрашиваем модели…";
 }
 function hideLoading() {
   $("#loadingState").hidden = true;
   $("#content").hidden = false;
   $("#errorState").hidden = true;
-  document.body.classList.remove("loading");
+  setLoadingUI(false);
 }
 function showError(msg) {
   $("#loadingState").hidden = true;
   $("#content").hidden = true;
   $("#errorState").hidden = false;
-  document.body.classList.remove("loading");
+  setLoadingUI(false);
   if (msg) $("#errorText").textContent = msg;
 }
 async function loadLocation(loc, opts) {
   opts = opts || {};
+  if (state.loadingNow && !opts.supersede) return;
+  const seq = ++state.loadSeq;
+  state.loadingNow = true;
   state.loc = loc;
   storeSet("metapogoda-loc", loc);
   $("#locName").textContent = loc.name || "…";
-  if (state.demo) return loadDemo(loc, opts);
+  if (state.demo) { state.loadingNow = false; return loadDemo(loc, opts); }
   const cache = readCache(loc);
   const cacheFresh = cache && (Date.now() - cache.fetchedAt < 20 * 60 * 1000);
-  let renderedFromCache = false;
   if (cache && cacheFresh && !opts.force) {
-    processData(cache.loc, cache.best, reviveResults(cache.results));
+    processData(cache.loc, cache.best, reviveResults(cache.results), cache.ensemble || null);
     state.fetchedAt = new Date(cache.fetchedAt);
+    state.loadingNow = false;
     hideLoading(); renderAll();
     return;
   }
+  let renderedFromCache = false;
   if (cache && !opts.force) {
-    processData(cache.loc, cache.best, reviveResults(cache.results));
+    processData(cache.loc, cache.best, reviveResults(cache.results), cache.ensemble || null);
     state.fetchedAt = new Date(cache.fetchedAt);
     hideLoading(); renderAll();
     renderedFromCache = true;
+    setLoadingUI(true);
   } else {
     showLoading();
   }
@@ -1069,33 +1370,42 @@ async function loadLocation(loc, opts) {
   const onOne = (model, ok) => {
     done++;
     markLoadDot(model.id, ok);
-    if (!renderedFromCache) {
-      $("#loadStatus").textContent = "Спрашиваем метеомодели… готово " + done + " из " + MODELS.length;
-    }
+    const ls = $("#loadStatus");
+    if (ls && !renderedFromCache) ls.textContent = "Спрашиваем модели… готово " + Math.min(done, MODELS.length) + " из " + MODELS.length;
   };
   try {
-    const bestPromise = fetchBest(loc).then((j) => j).catch(() => null);
-    const modelPromises = MODELS.map((m) => fetchModel(m, loc).then((r) => { onOne(m, r.ok); return r; }));
-    const settled = await Promise.all([bestPromise].concat(modelPromises));
+    const bestPromise = fetchBest(loc).catch(() => null);
+    const omPromise = fetchModelsOm(loc, onOne);
+    const metPromise = fetchMetNo(loc).then((r) => { onOne(r.model, true); return r; }).catch(() => { onOne(MET_MODEL, false); return { model: MET_MODEL, json: null, ok: false }; });
+    const ensPromise = fetchEnsemble(loc).catch(() => null);
+    const settled = await Promise.all([bestPromise, omPromise, metPromise, ensPromise]);
+    if (seq !== state.loadSeq) return;
     const best = settled[0];
-    const results = settled.slice(1);
+    const omResults = settled[1] || [];
+    const metRes = settled[2];
+    const ens = settled[3] || null;
+    const results = [].concat(omResults, [metRes]);
     const okResults = results.filter((r) => r.ok);
     if (!okResults.length) throw new Error("no data");
-    processData(loc, best, results);
+    processData(loc, best, results, ens);
+    state.loadingNow = false;
     hideLoading(); renderAll();
-    if (!state.demo) writeCache(loc, best || results.find((r) => r.ok).json, results);
+    writeCache(loc, best || okResults[0].json, results, ens);
     if (opts.announce) toast("Прогноз обновлён");
   } catch (e) {
+    if (seq !== state.loadSeq) return;
+    state.loadingNow = false;
     if (renderedFromCache) {
+      setLoadingUI(false);
       toast("Не удалось обновить — показываю сохранённый прогноз");
     } else {
-      showError("Не получилось связаться с Open-Meteo. Проверь интернет (в приложении нужен доступ к сети) и попробуй ещё раз.");
+      showError("Не получилось связаться с источниками прогноза. Проверь интернет (приложению нужен доступ к сети) и попробуй ещё раз.");
     }
   }
 }
 function loadDemo(loc, opts) {
   const d = makeDemo(loc);
-  processData(loc, d.best, d.results);
+  processData(loc, d.best, d.results, d.ensemble || null);
   hideLoading(); renderAll();
   if (opts && opts.announce) toast("Демо-данные загружены");
   return Promise.resolve();
@@ -1135,6 +1445,7 @@ function renderPopular() {
   });
 }
 function chooseLocation(loc) {
+  state.manualLoc = true;
   saveRecent(loc);
   closeSearch();
   state.demo = false;
@@ -1171,6 +1482,7 @@ function locateMe() {
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const loc = { name: "Моё местоположение", country: "", admin: "", lat: +pos.coords.latitude.toFixed(4), lon: +pos.coords.longitude.toFixed(4) };
+      state.manualLoc = true;
       saveRecent(loc);
       state.demo = false;
       loadLocation(loc, { force: true });
@@ -1182,10 +1494,42 @@ function locateMe() {
   );
 }
 
+
+/* ---------------- auto city + refresh helper ---------------- */
+async function reverseCity(lat, lon) {
+  try {
+    const j = await fetchJson("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=ru", 4000);
+    return { name: j.city || j.locality || j.principalSubdivision || "", country: j.countryName || "", admin: j.principalSubdivision || "" };
+  } catch (e) { return { name: "", country: "", admin: "" }; }
+}
+function refreshNow() {
+  if (state.loadingNow) { toast("Уже обновляем прогноз…"); return; }
+  if (state.loc) loadLocation(state.loc, { force: true, announce: true });
+}
+function tryAutoLocate() {
+  if (state.demo || state.manualLoc || state.autoGeoTried) return;
+  if (!navigator.geolocation) return;
+  state.autoGeoTried = true;
+  const attempt = (isRetry) => {
+    navigator.geolocation.getCurrentPosition(async (pos) => {
+      const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
+      if (state.loc && Math.abs(state.loc.lat - lat) < 0.03 && Math.abs(state.loc.lon - lon) < 0.03) return;
+      const rev = await reverseCity(lat, lon);
+      if (state.manualLoc) return;
+      const loc = { name: rev.name || "Моё местоположение", country: rev.country || "", admin: rev.admin || "", lat, lon };
+      loadLocation(loc, { force: true, supersede: true });
+      toast("Твой город: " + loc.name);
+    }, (err) => {
+      if (!isRetry && err && err.code !== 1) setTimeout(() => attempt(true), 2500);
+    }, { enableHighAccuracy: false, timeout: 7000, maximumAge: 300000 });
+  };
+  attempt(false);
+}
+
 /* ---------------- events ---------------- */
 function bindEvents() {
-  $("#refreshBtn").addEventListener("click", () => { if (state.loc) loadLocation(state.loc, { force: true, announce: true }); });
-  $("#retryBtn").addEventListener("click", () => { if (state.loc) loadLocation(state.loc, { force: true, announce: true }); });
+  $("#refreshBtn").addEventListener("click", refreshNow);
+  $("#retryBtn").addEventListener("click", refreshNow);
   $("#demoBtn").addEventListener("click", () => { state.demo = true; loadDemo(state.loc || DEFAULT_LOC, { announce: true }); toast("Демо: завтра снег видят не все модели"); });
   $("#geoBtn").addEventListener("click", locateMe);
   $("#locBtn").addEventListener("click", openSearch);
@@ -1238,6 +1582,44 @@ function bindEvents() {
     const dy = e.touches[0].clientY - touchY;
     if (dy > 24 && $("#sheetBody").scrollTop <= 0) { closeSheet(); touchY = null; }
   }, { passive: true });
+
+  // pull-to-refresh: потяни вниз на самом верху страницы
+  const ptrEl = $("#ptrIndicator");
+  let ptrStartY = null, ptrPull = 0;
+  document.addEventListener("touchstart", (e) => {
+    if (!ptrEl || e.touches.length !== 1) return;
+    if ($("#sheet").classList.contains("open") || $("#searchOverlay").classList.contains("open")) return;
+    const tg = e.target;
+    if (tg && tg.closest && tg.closest("input,textarea,select")) return;
+    if (window.scrollY > 0 || document.documentElement.scrollTop > 0) return;
+    ptrStartY = e.touches[0].clientY; ptrPull = 0;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (ptrStartY === null || !ptrEl || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - ptrStartY;
+    if (dy <= 0) { ptrPull = 0; return; }
+    ptrPull = dy;
+    ptrEl.classList.add("show", "dragging");
+    ptrEl.style.opacity = String(clamp(dy / 70, 0, 1));
+    ptrEl.style.transform = "translate(-50%, " + (-64 + Math.min(dy * 0.55, 72)).toFixed(1) + "px) rotate(" + Math.min(dy * 1.6, 220).toFixed(0) + "deg)";
+  }, { passive: true });
+  const ptrEnd = () => {
+    if (ptrStartY === null || !ptrEl) return;
+    const pull = ptrPull; ptrStartY = null; ptrPull = 0;
+    ptrEl.classList.remove("dragging");
+    if (pull > 72) {
+      ptrEl.classList.add("show", "refreshing");
+      ptrEl.style.opacity = "1";
+      ptrEl.style.transform = "translate(-50%, 8px)";
+      refreshNow();
+      setTimeout(() => { ptrEl.classList.remove("refreshing", "show"); ptrEl.style.transform = ""; ptrEl.style.opacity = ""; }, 5000);
+    } else {
+      ptrEl.classList.remove("show");
+      ptrEl.style.transform = ""; ptrEl.style.opacity = "";
+    }
+  };
+  document.addEventListener("touchend", ptrEnd, { passive: true });
+  document.addEventListener("touchcancel", ptrEnd, { passive: true });
 }
 
 /* ---------------- init ---------------- */
@@ -1245,6 +1627,7 @@ function bindEvents() {
   const params = new URLSearchParams(location.search);
   let loc = storeGet("metapogoda-loc", null) || DEFAULT_LOC;
   if (params.has("lat") && params.has("lon")) {
+    state.manualLoc = true;
     loc = { name: params.get("name") || "Точка на карте", country: params.get("country") || "", admin: "", lat: parseFloat(params.get("lat")), lon: parseFloat(params.get("lon")) };
   }
   const demo = params.get("demo") === "1";
@@ -1254,5 +1637,8 @@ function bindEvents() {
   initBg();
   bindEvents();
   if (demo) { loadDemo(loc, {}); }
-  else loadLocation(loc, { force: false });
+  else {
+    loadLocation(loc, { force: false });
+    if (!state.manualLoc) setTimeout(tryAutoLocate, 900);
+  }
 })();

@@ -20,7 +20,7 @@ import android.widget.Toast;
 import java.io.InputStream;
 
 /**
- * MetaMeteo («Прогноз Прогнозов») — тонкая WebView-обёртка над www/.
+ * «Голос Неба» (прогноз прогнозов) — тонкая WebView-обёртка над www/.
  *
  * Веб-ассеты отдаются через shouldInterceptRequest под https-хостом
  * appassets.androidplatform.net: так у страницы нормальный origin,

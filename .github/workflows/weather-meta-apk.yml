@@ -1,6 +1,6 @@
 name: Weather Meta APK
 
-# Собирает MetaMeteo.apk («Прогноз Прогнозов») на GitHub-раннере:
+# Собирает GolosNeba.apk («Голос Неба») на GitHub-раннере:
 # там есть JDK 17 и Android SDK. В песочнице агента сети к Google/Gradle нет,
 # поэтому сборка APK вынесена сюда.
 
@@ -42,18 +42,18 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add weather-meta/MetaMeteo.apk
+          git add weather-meta/GolosNeba.apk
           if git diff --cached --quiet; then
             echo "APK не изменился — коммит не нужен"
             exit 0
           fi
-          git commit -m "CI: собранный MetaMeteo.apk (#${{ github.run_number }})"
+          git commit -m "CI: собранный GolosNeba.apk (#${{ github.run_number }})"
           git push origin "HEAD:${{ github.ref_name }}"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: weather-meta-apk
-          path: weather-meta/MetaMeteo.apk
+          path: weather-meta/GolosNeba.apk
           if-no-files-found: error
           retention-days: 30
