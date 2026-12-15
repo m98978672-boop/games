@@ -1,7 +1,7 @@
 {
-  "version": "1.1.4",
-  "versionCode": 6,
-  "sha256": "5ffa613bce7c2d5ff206ad3838e6c679bdd12ee124fa4afbcbe52c6c43b5cc15",
+  "version": "1.1.5",
+  "versionCode": 7,
+  "sha256": "559b864797b4cc57b9fd9e3bcfb014b9503d3de8e46359547f5776ab34dbaaaf",
   "apk": "Pogodka.apk",
   "notes": "Исправлена загрузка прогноза; автообновление и резервные источники"
 }
