@@ -1,6 +1,7 @@
 package com.pocketone.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -24,12 +25,11 @@ import android.widget.Toast;
 
 import com.pocketone.app.data.Catalog;
 import com.pocketone.app.data.EmulatorInstaller;
+import com.pocketone.app.data.Apps;
 import com.pocketone.app.data.GameLibrary;
+import com.pocketone.app.data.GitHubGames;
 import com.pocketone.app.data.LanLobby;
 import com.pocketone.app.data.Storage;
-import com.pocketone.app.games.Game;
-import com.pocketone.app.games.GameCatalog;
-import com.pocketone.app.games.GameHostView;
 import com.pocketone.app.ui.BootView;
 import com.pocketone.app.ui.GuideView;
 import com.pocketone.app.ui.Icons;
@@ -46,9 +46,9 @@ import java.util.Locale;
 
 /**
  * Один экран: загрузка → гибридное меню (XMB + Guide) → игра/лобби поверх.
- * Раздел «Игры»: встроенные нативные игры, каталоги-папки, образы пользователя,
- * эмуляторы и лобби. Все игры нарисованы на Canvas внутри APK.
- * Без WebView, без браузера, без интернета для самой игры.
+ * Раздел «Игры»: существующие игры с открытым кодом из GitHub Releases (одно нажатие —
+ * загрузка APK, установка и запуск), каталоги-папки, эмуляторы, свои образы и лобби.
+ * Ни WebView, ни браузера: APK качается и ставится самим приложением.
  */
 public class MainActivity extends Activity implements XmbView.Callback {
 
@@ -82,13 +82,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private long pendingDownloadId = -1;
 
     private String pendingEmuPkg;
+    private String pendingEmuTitle;
     private String pendingEmuVersion;
     private long pendingEmuDownloadId = -1;
 
     private String catalogQuery = "";
     private String screen = SCREEN_ROOT;
     private String folderId;
-    private GameHostView gameHost;
 
     private final List<LanLobby.Server> servers = new ArrayList<>();
     private final List<LanLobby.Peer> peers = new ArrayList<>();
@@ -112,11 +112,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
             if (id == pendingEmuDownloadId && pendingEmuPkg != null) {
                 File apk = EmulatorInstaller.apkFile(MainActivity.this, pendingEmuPkg, pendingEmuVersion);
                 if (apk.exists()) {
-                    xmb.showMessage("Устанавливаю " + Catalog.emulatorName(pendingEmuPkg));
+                    String title = pendingEmuTitle == null ? "приложение" : pendingEmuTitle;
+                    xmb.showMessage("Устанавливаю " + title + " — потом нажмите карточку, чтобы открыть");
                     Updater.install(MainActivity.this, apk);
                 } else {
-                    xmb.showMessage("APK не найден — попробуйте ещё раз");
+                    xmb.showMessage("APK не скачался — нажмите карточку ещё раз");
                 }
+                pendingEmuDownloadId = 0;
             }
         }
     };
@@ -189,7 +191,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         if (SCREEN_FOLDERS.equals(screen)) {
             XmbView.Category folderCat = new XmbView.Category("КАТАЛОГИ", Icons.CAT_CATALOG);
             folderCat.items.add(backItem());
-            for (GameCatalog.Folder folder : GameCatalog.folders()) {
+            for (GitHubGames.Folder folder : GitHubGames.folders()) {
                 folderCat.items.add(new XmbView.Item(folder.title,
                         folder.games.size() + " игр · " + folder.subtitle, blue,
                         "folder:" + folder.id, false, Icons.CAT_CATALOG, 1));
@@ -201,12 +203,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
 
         if (SCREEN_FOLDER.equals(screen)) {
-            GameCatalog.Folder folder = GameCatalog.folderById(folderId);
+            GitHubGames.Folder folder = GitHubGames.folderById(folderId);
             XmbView.Category folderView = new XmbView.Category(
                     folder == null ? "КАТАЛОГ" : upper(folder.title), Icons.CAT_CATALOG);
             folderView.items.add(backItem());
             if (folder != null) {
-                for (GameCatalog.Entry entry : folder.games) folderView.items.add(entryItem(entry, green));
+                for (GitHubGames.Game game : folder.games) folderView.items.add(entryItem(game, green));
                 folderView.summary = folder.games.size() + " игр · " + folder.subtitle;
             }
             categories.add(folderView);
@@ -215,16 +217,16 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
 
         if (SCREEN_ALL.equals(screen)) {
-            List<GameCatalog.Entry> found = GameCatalog.search(catalogQuery);
-            XmbView.Category allCat = new XmbView.Category("ВСЕ ИГРЫ", Icons.CAT_GAMES);
+            List<GitHubGames.Game> found = GitHubGames.search(catalogQuery);
+            XmbView.Category allCat = new XmbView.Category("ИГРЫ С GITHUB", Icons.CAT_GAMES);
             allCat.items.add(backItem());
             allCat.items.add(new XmbView.Item("Поиск",
                     catalogQuery.isEmpty() ? "нажмите и введите название"
                             : "запрос: " + catalogQuery,
                     0, "search", false, Icons.CAT_CATALOG, 1));
-            for (GameCatalog.Entry entry : found) allCat.items.add(entryItem(entry, green));
-            allCat.summary = found.size() + " из " + GameCatalog.all().size()
-                    + " · всё внутри APK";
+            for (GitHubGames.Game game : found) allCat.items.add(entryItem(game, green));
+            allCat.summary = found.size() + " из " + GitHubGames.ALL.size()
+                    + " · APK ставится в одно нажатие";
             categories.add(allCat);
             xmb.setCategories(categories);
             return;
@@ -252,10 +254,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
             XmbView.Category emuCat = new XmbView.Category("ЭМУЛЯТОРЫ", Icons.CAT_EMULATORS);
             emuCat.items.add(backItem());
             for (Catalog.Emulator emulator : Catalog.EMULATORS) {
-                boolean installed = isInstalled(emulator.pkg);
-                boolean github = EmulatorInstaller.hasGithubSource(emulator.pkg);
+                boolean installed = Apps.isInstalled(this, emulator.pkg);
                 String action = installed ? "установлен · Открыть"
-                        : github ? "Скачать APK из GitHub" : "Открыть страницу загрузки";
+                        : "Скачать APK с GitHub — одно нажатие";
                 emuCat.items.add(new XmbView.Item(
                         emulator.name,
                         emulator.system + " · " + action,
@@ -271,11 +272,15 @@ public class MainActivity extends Activity implements XmbView.Callback {
         if (SCREEN_LOBBY.equals(screen)) {
             XmbView.Category lobbyCat = new XmbView.Category("ЛОББИ", Icons.CAT_LOBBY);
             lobbyCat.items.add(backItem());
+            lobbyCat.items.add(new XmbView.Item("Как это работает",
+                    "зачем серверы, что такое пинг и где он ниже в России", 0,
+                    "servers_help", false, Icons.CAT_LOBBY, 1));
             String serverName = servers.isEmpty()
                     ? "нет списка" : servers.get(serverIndex % servers.size()).name;
             lobbyCat.items.add(new XmbView.Item("Сервер: " + serverName,
-                    serverPing >= 0 ? "пинг " + serverPing + " мс · тап — следующий"
-                            : "тап — выбрать и замерить",
+                    servers.isEmpty() ? "список серверов пуст"
+                            : servers.get(serverIndex % servers.size()).note
+                            + (serverPing >= 0 ? " · пинг " + serverPing + " мс" : " · тап — замерить"),
                     0, "cycle_server", false, Icons.CAT_LOBBY, 1));
             lobbyCat.items.add(new XmbView.Item("Замерить пинг всех",
                     "бесплатные точки: Яндекс, Cloudflare, Google", 0, "ping_all",
@@ -301,24 +306,25 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
 
         XmbView.Category gamesCat = new XmbView.Category("ИГРЫ", Icons.CAT_GAMES);
-        gamesCat.items.add(new XmbView.Item("Все игры",
-                GameCatalog.all().size() + " встроенных игр · работают без интернета", green,
+        gamesCat.items.add(new XmbView.Item("Поиск",
+                catalogQuery.isEmpty() ? "найдите игру по названию, жанру или режиму"
+                        : "запрос: " + catalogQuery, 0, "search", false, Icons.CAT_CATALOG, 1));
+        gamesCat.items.add(new XmbView.Item("Игры с GitHub (" + GitHubGames.ALL.size() + ")",
+                "существующие игры с открытым кодом · Скачать APK одним нажатием", green,
                 "go:" + SCREEN_ALL, false, Icons.GAME, 1));
-        gamesCat.items.add(new XmbView.Item("Каталоги",
-                GameCatalog.folders().size()
-                        + " папок: 1 на 1, 2 на 2, все против всех, одиночные, жанры", blue,
+        gamesCat.items.add(new XmbView.Item("Каталоги (" + GitHubGames.folders().size() + ")",
+                "папки по режимам и жанрам — внутри лежат игры", blue,
                 "go:" + SCREEN_FOLDERS, false, Icons.CAT_CATALOG, 1));
+        gamesCat.items.add(new XmbView.Item("Эмуляторы (" + Catalog.EMULATORS.length + ")",
+                installedCount() + " установлено · нажатие — загрузка и установка", 0,
+                "go:" + SCREEN_EMULATORS, false, Icons.CAT_EMULATORS, 1));
         gamesCat.items.add(new XmbView.Item("Мои образы",
                 visibleGames.size() + " файлов · запуск в эмуляторе", 0, "go:" + SCREEN_MINE,
                 false, Icons.RETRO, 1));
-        gamesCat.items.add(new XmbView.Item("Эмуляторы",
-                installedCount() + " из " + Catalog.EMULATORS.length
-                        + " установлено · скачивание с GitHub", 0, "go:" + SCREEN_EMULATORS,
-                false, Icons.CAT_EMULATORS, 1));
         gamesCat.items.add(new XmbView.Item("Лобби",
-                "играть с другом по Wi-Fi · пинг бесплатных серверов", 0, "go:" + SCREEN_LOBBY,
-                false, Icons.CAT_LOBBY, 1));
-        gamesCat.summary = "игры, каталоги, эмуляторы и лобби — всё в разделе «Игры»";
+                "играть с другом по Wi-Fi · пинг и объяснение серверов", 0,
+                "go:" + SCREEN_LOBBY, false, Icons.CAT_LOBBY, 1));
+        gamesCat.summary = "существующие игры, каталоги, эмуляторы, лобби";
         categories.add(gamesCat);
 
         XmbView.Category updatesCat = new XmbView.Category("ОБНОВЛЕНИЯ", Icons.CAT_UPDATES);
@@ -352,8 +358,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
         settingsCat.items.add(new XmbView.Item("Пересканировать файлы",
                 "MediaStore + выбранная папка", 0, "rescan", false, Icons.CAT_SETTINGS, 1));
         settingsCat.items.add(new XmbView.Item("О приложении",
-                "Pocket One " + BuildConfig.VERSION_NAME + " · " + GameCatalog.all().size()
-                        + " встроенных игр · без WebView", 0, "about",
+                "Pocket One " + BuildConfig.VERSION_NAME + " · " + GitHubGames.ALL.size()
+                        + " игр с GitHub · без WebView", 0, "about",
                 false, Icons.CAT_SETTINGS, 1));
         settingsCat.summary = Storage.human(Storage.freeBytes()) + " свободно на устройстве";
         categories.add(settingsCat);
@@ -366,17 +372,19 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 false, Icons.CAT_GAMES, 1);
     }
 
-    private XmbView.Item entryItem(GameCatalog.Entry entry, int accent) {
-        String subtitle = entry.subtitle + " · " + GameCatalog.modeName(entry.mode)
-                + " · " + entry.players + " чел."
-                + (entry.action == null ? "" : " · по Wi-Fi");
-        return new XmbView.Item(entry.title, subtitle, accent, entry, false, Icons.GAME, 1);
+    private XmbView.Item entryItem(GitHubGames.Game game, int accent) {
+        boolean installed = Apps.isInstalled(this, game.pkg);
+        String status = installed ? "открыть" : "скачать APK с GitHub";
+        String subtitle = game.cardSubtitle() + " · " + GitHubGames.modeName(game.mode)
+                + " · " + status;
+        return new XmbView.Item(game.title, subtitle, accent, game, false, Icons.GAME,
+                installed ? 1 : 2);
     }
 
     private int installedCount() {
         int count = 0;
         for (Catalog.Emulator emulator : Catalog.EMULATORS) {
-            if (isInstalled(emulator.pkg)) count++;
+            if (Apps.isInstalled(this, emulator.pkg)) count++;
         }
         return count;
     }
@@ -401,15 +409,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
         return raw == null ? null : Uri.parse(raw);
     }
 
-    private boolean isInstalled(String pkg) {
-        try {
-            getPackageManager().getPackageInfo(pkg, 0);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private void buildGuideEntries() {
         List<GuideView.Entry> entries = new ArrayList<>();
         entries.add(new GuideView.Entry("Игры", "▶", () -> openScreen(SCREEN_ALL)));
@@ -431,8 +430,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     @Override
     public void onItemActivated(XmbView.Category category, XmbView.Item item) {
-        if (item.tag instanceof GameCatalog.Entry) {
-            openEntry((GameCatalog.Entry) item.tag);
+        if (item.tag instanceof GitHubGames.Game) {
+            openEntry((GitHubGames.Game) item.tag);
             return;
         }
         if (item.tag instanceof GameLibrary.Game) {
@@ -467,6 +466,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 break;
             case "search":
                 showSearch();
+                break;
+            case "servers_help":
+                showServersHelp();
                 break;
             case "noop":
                 break;
@@ -519,77 +521,82 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 break;
             case "about":
                 xmb.showMessage("Pocket One " + BuildConfig.VERSION_NAME + " · "
-                        + GameCatalog.all().size() + " встроенных игр · всё внутри APK, без WebView");
+                        + GitHubGames.ALL.size() + " игр с GitHub · APK качается в одно нажатие");
                 break;
             default:
                 break;
         }
     }
 
-    private void openEntry(GameCatalog.Entry entry) {
-        if ("pong".equals(entry.action)) {
-            openPong(null, false);
+    private void openEntry(GitHubGames.Game game) {
+        if (Apps.launch(this, game.pkg, game.title)) return;
+        if (pendingEmuDownloadId > 0) {
+            xmb.showMessage("Дождитесь окончания текущей загрузки");
             return;
         }
-        Game game = entry.create();
-        if (game == null) {
-            xmb.showMessage("Эта игра недоступна");
-            return;
-        }
-        if (gameHost != null) return;
-        GameHostView host = new GameHostView(this, game);
-        gameHost = host;
-        host.setExitListener(() -> {
-            root.removeView(host);
-            gameHost = null;
-            buildCategories();
+        xmb.showMessage("Ищу APK " + game.title + " на GitHub…");
+        EmulatorInstaller.resolve(game.repo, game.assetHint, game.pkg, (url, version, error) -> {
+            if (error != null || url == null) {
+                xmb.showMessage("Не вышло: " + (error == null ? "в релизе нет APK" : error));
+                return;
+            }
+            startApkDownload(game.pkg, game.title, url, version);
         });
-        root.addView(host, matchParent());
-        host.requestFocus();
+    }
+
+    private void startApkDownload(String pkg, String title, String url, String version) {
+        pendingEmuPkg = pkg;
+        pendingEmuTitle = title;
+        pendingEmuVersion = version;
+        pendingEmuDownloadId = EmulatorInstaller.download(this, pkg, title, url, version);
+        if (pendingEmuDownloadId < 0) {
+            pendingEmuDownloadId = 0;
+            xmb.showMessage("DownloadManager недоступен");
+        } else {
+            xmb.showMessage("Качаю " + title + "… установка начнётся сама");
+        }
     }
 
     private void openEmulator(String pkg) {
-        if (isInstalled(pkg)) {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-            if (launch != null) {
-                startActivity(launch);
+        if (Apps.launch(this, pkg, Catalog.emulatorName(pkg))) return;
+        if (pendingEmuDownloadId > 0) {
+            xmb.showMessage("Дождитесь окончания текущей загрузки");
+            return;
+        }
+        xmb.showMessage("Ищу APK " + Catalog.emulatorName(pkg) + " на GitHub…");
+        EmulatorInstaller.resolveApk(pkg, (url, version, error) -> {
+            if (error != null || url == null) {
+                xmb.showMessage("Не вышло: " + (error == null ? "нет APK" : error));
                 return;
             }
-        }
-        if (EmulatorInstaller.hasGithubSource(pkg)) {
-            xmb.showMessage("Ищу APK в GitHub Releases…");
-            EmulatorInstaller.resolveApk(pkg, (url, version, error) -> {
-                if (error != null || url == null) {
-                    openUrl(EmulatorInstaller.fallbackPage(pkg) != null
-                            ? EmulatorInstaller.fallbackPage(pkg)
-                            : "https://play.google.com/store/apps/details?id=" + pkg);
-                    return;
-                }
-                pendingEmuPkg = pkg;
-                pendingEmuVersion = version;
-                pendingEmuDownloadId = EmulatorInstaller.download(this, pkg, url, version);
-                if (pendingEmuDownloadId < 0) {
-                    xmb.showMessage("Не удалось начать скачивание");
-                } else {
-                    xmb.showMessage("Скачиваю " + Catalog.emulatorName(pkg) + " " + version + "…");
-                }
-            });
-            return;
-        }
-        String page = EmulatorInstaller.fallbackPage(pkg);
-        openUrl(page != null ? page : "https://play.google.com/store/apps/details?id=" + pkg);
+            startApkDownload(pkg, Catalog.emulatorName(pkg), url, version);
+        });
     }
 
-    private void openUrl(String url) {
-        if (url == null || url.isEmpty()) {
-            xmb.showMessage("Ссылка недоступна");
-            return;
-        }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (Exception e) {
-            Toast.makeText(this, "Нет приложения для ссылки", Toast.LENGTH_SHORT).show();
-        }
+    private void showServersHelp() {
+        String text = "Как устроена сеть в Pocket One\n\n"
+                + "1. Игра идёт напрямую между телефонами по Wi-Fi (TCP, порт "
+                + LanLobby.GAME_PORT + "). Сервер для самой игры не нужен: чем ближе "
+                + "друг, тем ниже пинг. В одной комнате это 0–5 мс — лучший результат, "
+                + "который возможен в России.\n\n"
+                + "2. Список серверов нужен для двух вещей: найти друга в сети "
+                + "и честно замерить качество канала. Это бесплатные публичные точки — "
+                + "Яндекс 77.88.8.8 (российская, обычно самая быстрая), Cloudflare 1.1.1.1 "
+                + "и Google 8.8.8.8 (резерв). Кнопка «Замерить пинг всех» показывает "
+                + "миллисекунды до каждой: меньше 50 мс — отлично, 50–120 — играбельно, "
+                + "больше 150 — будут рывки.\n\n"
+                + "3. Чтобы играть через интернет (друг в другом городе), нужен свой relay: "
+                + "на ПК или VPS запустите node tools/p2p-server/server.mjs и впишите его "
+                + "адрес в assets/servers.json. Это единственный бесплатный способ без "
+                + "платных подписок.\n\n"
+                + "4. Пинг в игре — это время сигнала туда и обратно. Он зависит от "
+                + "Wi-Fi, мобильной сети и расстояния, а не от количества игр. "
+                + "Проводной интернет на ПК-хосте обычно даёт пинг ниже.";
+        new AlertDialog.Builder(this)
+                .setTitle("Серверы и пинг — простыми словами")
+                .setMessage(text)
+                .setPositiveButton("Понятно", null)
+                .show();
     }
 
     // ------------------------------------------------------------------ поиск
@@ -602,10 +609,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
         searchBar = new EditText(this);
         searchBar.setSingleLine(true);
         searchBar.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        searchBar.setHint("Поиск по встроенным играм: змейка, 2048, 1 на 1…");
+        searchBar.setHint("Поиск игры: shattered, гонки, шахматы, 1 на 1…");
         searchBar.setTextColor(Color.parseColor("#F2ECDF"));
         searchBar.setHintTextColor(Color.parseColor("#6F6A5F"));
-        searchBar.setTextSize(16);
+        searchBar.setTextSize(18);
         searchBar.setBackgroundColor(Color.parseColor("#101413"));
         searchBar.setPadding(28, 18, 28, 18);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -635,8 +642,29 @@ public class MainActivity extends Activity implements XmbView.Callback {
             hideSearch();
             return true;
         });
+        searchBar.setCompoundDrawablesWithIntrinsicBounds(0, 0,
+                android.R.drawable.ic_menu_close_clear_cancel, 0);
+        searchBar.setOnTouchListener((view, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_UP) {
+                android.graphics.drawable.Drawable end = searchBar.getCompoundDrawables()[2];
+                if (end != null && event.getX() >= searchBar.getRight() - searchBar.getLeft()
+                        - end.getBounds().width() - 40) {
+                    searchBar.setText("");
+                    screen = SCREEN_ALL;
+                    buildCategories();
+                    return true;
+                }
+            }
+            return false;
+        });
         root.addView(searchBar);
         searchBar.requestFocus();
+        searchBar.post(() -> {
+            android.view.inputmethod.InputMethodManager keyboard =
+                    (android.view.inputmethod.InputMethodManager)
+                            getSystemService(INPUT_METHOD_SERVICE);
+            if (keyboard != null) keyboard.showSoftInput(searchBar, 0);
+        });
     }
 
     private void hideSearch() {

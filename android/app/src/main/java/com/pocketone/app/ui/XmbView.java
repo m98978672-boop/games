@@ -416,6 +416,10 @@ public class XmbView extends View {
                     iconX, iconY, iconR * 0.62f,
                     withAlpha(accent, i == itemIndex ? 235 : 155), fill, line);
 
+            int saveCount = canvas.save();
+            canvas.clipRect(cardRect.left + 2 * density, cardRect.top + ch * 0.55f,
+                    cardRect.right - 2 * density, cardRect.bottom - 2 * density);
+
             textBold.setColor(INK);
             textBold.setTextSize(cw * 0.105f);
             drawWrapped(canvas, item.title, cardRect.left + cw * 0.1f, cardRect.top + ch * 0.66f,
@@ -425,6 +429,7 @@ public class XmbView extends View {
             text.setTextSize(cw * 0.082f);
             drawWrapped(canvas, item.subtitle, cardRect.left + cw * 0.1f, cardRect.top + ch * 0.88f,
                     cw * 0.8f, cw * 0.082f * 1.2f, 1, text);
+            canvas.restoreToCount(saveCount);
 
             if (item.action != 0) {
                 float br = cw * 0.075f;
@@ -470,7 +475,8 @@ public class XmbView extends View {
             text.setColor(Color.argb(170, 124, 255, 178));
             text.setTextSize(11 * density);
             text.setTextAlign(Paint.Align.RIGHT);
-            canvas.drawText(category.summary, w - 40 * density, h - 58 * density, text);
+            canvas.drawText(cutToWidth(category.summary, text, w * 0.52f),
+                    w - 40 * density, h - 58 * density, text);
             text.setTextAlign(Paint.Align.LEFT);
         }
     }
@@ -496,30 +502,47 @@ public class XmbView extends View {
         textBold.setColor(INK);
         textBold.setTextSize(12.5f * density);
         textBold.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(message, w / 2f, tmpRect.centerY() + 4.5f * density, textBold);
+        canvas.drawText(cutToWidth(message, textBold, bw - 40 * density),
+                w / 2f, tmpRect.centerY() + 4.5f * density, textBold);
         textBold.setTextAlign(Paint.Align.LEFT);
     }
 
     private void drawWrapped(Canvas canvas, String value, float x, float y, float maxW,
                              float lineH, int maxLines, Paint paint) {
+        if (value == null) return;
         String[] words = value.split(" ");
-        StringBuilder current = new StringBuilder();
+        int index = 0;
         int drawn = 0;
         float cursor = y;
-        for (String word : words) {
-            String candidate = current.length() == 0 ? word : current + " " + word;
-            if (paint.measureText(candidate) > maxW && current.length() > 0) {
-                canvas.drawText(current.toString(), x, cursor, paint);
-                drawn++;
-                cursor += lineH;
-                if (drawn >= maxLines) return;
-                current = new StringBuilder(word);
-            } else {
-                current = new StringBuilder(candidate);
+        while (index < words.length && drawn < maxLines) {
+            StringBuilder line = new StringBuilder();
+            while (index < words.length) {
+                String candidate = line.length() == 0 ? words[index] : line + " " + words[index];
+                if (line.length() > 0 && paint.measureText(candidate) > maxW) break;
+                line = new StringBuilder(candidate);
+                index++;
             }
+            boolean more = index < words.length;
+            String text = cutToWidth(line.toString(), paint, maxW);
+            if (more && drawn == maxLines - 1) text = cutToWidth(line + "…", paint, maxW);
+            canvas.drawText(text, x, cursor, paint);
+            drawn++;
+            cursor += lineH;
         }
-        if (current.length() > 0 && drawn < maxLines) canvas.drawText(current.toString(), x, cursor, paint);
     }
+
+    /** Обрезает строку по ширине и ставит многоточие, чтобы текст не вылезал из рамки. */
+    private static String cutToWidth(String value, Paint paint, float maxW) {
+        if (value == null) return "";
+        if (maxW <= 0 || paint.measureText(value) <= maxW) return value;
+        String ellipsis = "…";
+        int length = value.length();
+        while (length > 1 && paint.measureText(value.substring(0, length) + ellipsis) > maxW) {
+            length--;
+        }
+        return value.substring(0, length) + ellipsis;
+    }
+
 
     private static int withAlpha(int color, int alpha) {
         return Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color));

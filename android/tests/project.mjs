@@ -46,9 +46,8 @@ const requires = [
   'app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java',
   'app/src/main/java/com/pocketone/app/data/LanLobby.java',
   'app/src/main/java/com/pocketone/app/ui/PongView.java',
-  'app/src/main/java/com/pocketone/app/games/Game.java',
-  'app/src/main/java/com/pocketone/app/games/GameHostView.java',
-  'app/src/main/java/com/pocketone/app/games/GameCatalog.java',
+  'app/src/main/java/com/pocketone/app/data/GitHubGames.java',
+  'app/src/main/java/com/pocketone/app/data/Apps.java',
   'app/src/main/res/xml/file_paths.xml',
   'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
   'README.md'
@@ -68,9 +67,9 @@ const javaFiles = [
   'ui/BootView.java',
   'ui/Icons.java',
   'data/Catalog.java',
-  'games/Game.java',
-  'games/GameHostView.java',
-  'games/GameCatalog.java',
+  'data/GitHubGames.java',
+  'data/Apps.java',
+  'data/EmulatorInstaller.java',
   'data/EmulatorInstaller.java',
   'data/LanLobby.java',
   'ui/PongView.java',
@@ -162,41 +161,32 @@ ok(/withinBudget\(found, Storage\.BUDGET_BYTES\)/.test(main), 'сканер уч
 ok(/Storage\.summary/.test(main), 'на вкладке «Игры» видно «X из 60 ГБ»');
 
 
-// --- встроенные нативные игры --------------------------------
-const gamesDir = `${A}/app/src/main/java/com/pocketone/app/games`;
-const gameFiles = readdirSync(join(ROOT, gamesDir)).filter((f) => f.endsWith('.java'));
-const gameSources = gameFiles.map((f) => read(`${gamesDir}/${f}`));
-const playable = gameFiles.filter((f, i) => /extends Game\b/.test(gameSources[i]) && f !== 'Game.java');
-ok(playable.length >= 12, 'встроенных играбельных игр (классов): ' + playable.length);
-for (const required of ['snake', 'tetris', 'breakout', '2048', 'minesweeper', 'fifteen',
-  'invaders', 'flappy', 'memory', 'tictactoe', 'rps', 'reaction', 'pong-duo', 'arena']) {
-  ok(gameSources.some((src) => src.includes('"' + required)), 'есть игра ' + required);
+// --- игры с открытым кодом из GitHub -------------------------
+const ghGames = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
+const gameEntries = (ghGames.match(/new Game\(/g) || []).length;
+ok(gameEntries >= 10, 'игр с открытым кодом из GitHub: ' + gameEntries);
+const apkRepos = [...ghGames.matchAll(/new Game\(\s*"[^"]+",\s*"([^"]+)"/g)].map((m) => m[1]);
+ok(apkRepos.length >= 10, 'у каждой игры указан репозиторий GitHub: ' + apkRepos.length);
+for (const repo of ['00-Evan/shattered-pixel-dungeon', 'Anuken/MindustryBuilds', 'yairm210/Unciv',
+  'luanti-org/luanti', 'diasurgical/devilutionX', 'supertuxkart/stk-code']) {
+  ok(ghGames.includes(repo), 'есть проверенный репозиторий ' + repo);
 }
-const gameCatalog = read(`${gamesDir}/GameCatalog.java`);
-const entryCount = (gameCatalog.match(/new Entry\(/g) || []).length;
-ok(entryCount >= 15, 'записей в разделе «Игры»: ' + entryCount);
-for (const mode of ['mode:duel', 'mode:duo', 'mode:ffa', 'mode:solo']) {
-  ok(gameCatalog.includes(mode), 'есть каталог режима ' + mode.split(':')[1]);
-}
-ok(/public static List<Folder> folders/.test(gameCatalog), 'каталоги — это папки с играми');
-ok(/public static List<Entry> search/.test(gameCatalog), 'поиск по встроенным играм');
-ok(!/http/.test(gameCatalog), 'в каталоге игр нет ссылок в интернет');
+ok(/public static final List<Game> ALL/.test(ghGames), 'каталог игр — готовый список');
+ok(/public static List<Folder> folders/.test(ghGames), 'каталоги — папки по режимам и жанрам');
+ok(/public static List<Game> search/.test(ghGames), 'поиск по играм каталога');
+ok(!/http/.test(ghGames), 'в каталоге нет ссылок в браузер');
 
-const host = read(`${gamesDir}/GameHostView.java`);
-ok(/extends View/.test(host) && /onDraw/.test(host), 'игра рисуется родным View');
-ok(/postInvalidateOnAnimation/.test(host), 'игровой цикл на кадрах');
-ok(/onTouchEvent/.test(host) && /KeyEvent.KEYCODE_BACK/.test(host), 'управление касаниями и выход по BACK');
-
-const allGameSources = [host].concat(gameSources).join('\n');
-ok(!/WebView|loadUrl|Intent\.ACTION_VIEW/.test(allGameSources),
-  'в играх нет браузера и переходов по ссылкам');
+const apps = read(`${A}/app/src/main/java/com/pocketone/app/data/Apps.java`);
+ok(/getLaunchIntentForPackage/.test(apps), 'установленная игра запускается из приложения');
+ok(/findPackage/.test(apps), 'пакет находится по названию, даже если он отличается');
 
 const installer = read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`);
-ok(/releases\/latest/.test(installer), 'эмуляторы скачиваются из GitHub Releases');
-ok(/hrydgard\/ppsspp/.test(installer) && /stenzek\/duckstation/.test(installer)
-  && /dolphin-emu\/dolphin/.test(installer), 'есть официальные репозитории PPSSPP, DuckStation, Dolphin');
+ok(/releases\/latest/.test(installer), 'APK ищется в последнем релизе GitHub');
+ok(/ARMSX2\/ARMSX2/.test(installer) && /Vita3K\/Vita3K/.test(installer)
+  && /skylersaleh\/SkyEmu/.test(installer), 'эмуляторы с APK прямо в GitHub Releases');
 ok(/DownloadManager/.test(installer), 'скачивание APK через DownloadManager');
-ok(/FALLBACK_PAGES/.test(installer), 'для эмуляторов без APK — официальная страница');
+ok(!/FALLBACK_PAGES|ACTION_VIEW/.test(installer), 'никаких страниц вместо скачивания');
+ok(/public static void resolve\(String repo/.test(installer), 'один резолвер для игр и эмуляторов');
 
 const lobby = read(`${A}/app/src/main/java/com/pocketone/app/data/LanLobby.java`);
 ok(/DISCOVERY_PORT/.test(lobby) && /GAME_PORT/.test(lobby), 'лобби ищет друзей в Wi-Fi и держит TCP-порт');
@@ -214,9 +204,12 @@ ok(/DataInputStream/.test(pong), 'состояние игры передаётс
 ok(/onTouchEvent/.test(pong), 'управление ракеткой пальцем');
 
 ok(/showSearch|searchBar/.test(main), 'в приложении есть экран поиска');
-ok(/GameCatalog\.folders\(\)/.test(main), 'каталоги открываются как папки в разделе «Игры»');
-ok(/GameCatalog\.search\(/.test(main), 'поиск идёт по встроенным играм');
-ok(/GameHostView/.test(main) && /openEntry/.test(main), 'игра запускается внутри приложения');
+ok(/GitHubGames\.folders\(\)/.test(main), 'каталоги открываются как папки в разделе «Игры»');
+ok(/GitHubGames\.search\(/.test(main), 'поиск идёт по играм каталога');
+ok(/openEntry/.test(main) && /Apps\.launch/.test(main),
+  'игра качается и запускается из приложения');
+ok(/startApkDownload/.test(main), 'нажатие карточки сразу начинает загрузку APK');
+ok(/showServersHelp/.test(main), 'у серверов есть объяснение');
 ok(!/CatalogData/.test(main), 'браузерного каталога в приложении нет');
 ok(/SCREEN_FOLDERS/.test(main) && /SCREEN_ALL/.test(main), 'раздел «Игры» с подразделами');
 ok(/ЛОББИ/.test(main), 'есть раздел лобби');
