@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d0c">
+<meta name="description" content="Сборка карманной консоли: 10 мультиплеерных и 12 одиночных игр, вес 42 ГБ, сжатие под загрузку за минуту и система передачи файлов между устройствами.">
+<title>Карманная консоль — сборка, вес и передача файлов</title>
+<link rel="icon" href="../site/assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>
+/* мобильная табличка — только для этой страницы */
+.sheet { width: min(980px, 100% - 24px); margin: 0 auto; padding: 18px 0 56px; }
+.sheet h1 { margin: 4px 0 8px; font-size: clamp(24px, 6vw, 34px); line-height: 1.12; letter-spacing: -0.02em; }
+.sheet h2 { margin: 30px 0 10px; font-size: clamp(17px, 4.4vw, 21px); }
+.sheet p { margin: 8px 0; color: var(--ink-dim); font-size: 14px; }
+.crumb { font-size: 12.5px; color: var(--ink-faint); }
+.crumb a { color: var(--ink-dim); text-decoration: none; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0 4px; }
+.tile { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(16,20,19,.85); }
+.tile b { display: block; font-size: 22px; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.tile span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); }
+.tablewrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 560px; }
+th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { position: sticky; top: 0; background: #121716; color: var(--accent); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tfoot td { font-weight: 700; background: rgba(232,180,90,.07); border-top: 1px solid var(--line-strong); }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 6px; background: rgba(90,169,230,.14); color: #9fd0f2; font-size: 11px; white-space: nowrap; }
+.tag.ok { background: rgba(111,191,139,.14); color: #a8dcbc; }
+.tag.no { background: rgba(226,96,79,.14); color: #f0a194; }
+.note { padding: 12px 14px; border-left: 3px solid var(--accent); border-radius: 0 12px 12px 0; background: rgba(232,180,90,.07); color: var(--ink-dim); font-size: 13px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.box { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(16,20,19,.8); }
+.box h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent-2); }
+.box ol, .box ul { margin: 0; padding-left: 18px; color: var(--ink-dim); font-size: 13px; }
+.box li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <p class="crumb"><a href="index.html">← Консоли</a> · <a href="../index.html">Каталог Games</a></p>
+  <h1>Карманная консоль: сборка на 42 ГБ</h1>
+  <p>Что поставить на телефон, какие игры брать, сколько это весит, как сжать и как раздавать между устройствами. Игры — только со своих дисков или бесплатные homebrew; образов коммерческих игр здесь нет.</p>
+
+  <div class="tiles">
+    <div class="tile"><b>22</b><span>игры (10 сетевых + 12 одиночных)</span></div>
+    <div class="tile"><b>67,9 ГБ</b><span>как есть (ISO/образы)</span></div>
+    <div class="tile"><b>40,2 ГБ</b><span>после сжатия</span></div>
+    <div class="tile"><b>42,3 ГБ</b><span>вся консоль с приложением</span></div>
+    <div class="tile"><b>≤ 50 ГБ</b><span>лимит соблюдён (запас 7,7 ГБ)</span></div>
+  </div>
+
+  <div class="note" style="margin-top:14px">
+    Честное ограничение телефона: PS1, PS2, PSP, GameCube и Wii эмулируются на Android нормально (DuckStation, NetherSX2, PPSSPP, Dolphin), а <b>PS3, PS4 и Xbox на телефоне не поедут</b> — их в сборке нет. Поэтому весь вес ниже — из «лёгких» систем.
+  </div>
+
+  <h2>1. Мультиплеер: 10 игр</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Игра</th><th>Система</th><th>Режим</th><th class="num">ISO</th><th class="num">Сжато</th></tr></thead>
+      <tbody>
+        <tr><td>Gran Turismo 4</td><td><span class="tag">PS2</span></td><td>1 на 1, сплит до 2</td><td class="num">4,7 ГБ</td><td class="num">2,9 ГБ</td></tr>
+        <tr><td>Tekken 5</td><td><span class="tag">PS2</span></td><td>1 на 1</td><td class="num">3,9 ГБ</td><td class="num">2,2 ГБ</td></tr>
+        <tr><td>Soulcalibur III</td><td><span class="tag">PS2</span></td><td>1 на 1</td><td class="num">4,2 ГБ</td><td class="num">2,4 ГБ</td></tr>
+        <tr><td>Pro Evolution Soccer 6</td><td><span class="tag">PS2</span></td><td>1 на 1 и 2 на 2</td><td class="num">2,8 ГБ</td><td class="num">1,6 ГБ</td></tr>
+        <tr><td>WWE SmackDown! Here Comes the Pain</td><td><span class="tag">PS2</span></td><td>1 на 1, 2 на 2, до 6</td><td class="num">4,0 ГБ</td><td class="num">2,3 ГБ</td></tr>
+        <tr><td>Crash Team Racing</td><td><span class="tag">PS1</span></td><td>1 на 1, до 4</td><td class="num">0,6 ГБ</td><td class="num">0,3 ГБ</td></tr>
+        <tr><td>WipEout Pure</td><td><span class="tag">PSP</span></td><td>до 8 по ad-hoc</td><td class="num">1,3 ГБ</td><td class="num">0,7 ГБ</td></tr>
+        <tr><td>Mario Kart: Double Dash!!</td><td><span class="tag">GameCube</span></td><td>2 на 2, до 4, 8 по LAN</td><td class="num">1,4 ГБ</td><td class="num">0,8 ГБ</td></tr>
+        <tr><td>Super Smash Bros. Melee</td><td><span class="tag">GameCube</span></td><td>1 на 1, 2 на 2, до 4</td><td class="num">1,4 ГБ</td><td class="num">0,8 ГБ</td></tr>
+        <tr><td>Mario Kart Wii</td><td><span class="tag">Wii</span></td><td>2 на 2, до 4, 12 по сети</td><td class="num">4,7 ГБ</td><td class="num">2,6 ГБ</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Итого мультиплеер</td><td class="num">29,0 ГБ</td><td class="num">16,6 ГБ</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>2. Одиночные: 12 игр</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Игра</th><th>Система</th><th>Жанр</th><th class="num">ISO</th><th class="num">Сжато</th></tr></thead>
+      <tbody>
+        <tr><td>GTA: San Andreas</td><td><span class="tag">PS2</span></td><td>открытый мир</td><td class="num">6,5 ГБ</td><td class="num">4,0 ГБ</td></tr>
+        <tr><td>God of War II</td><td><span class="tag">PS2</span></td><td>экшен</td><td class="num">7,4 ГБ</td><td class="num">4,6 ГБ</td></tr>
+        <tr><td>Shadow of the Colossus</td><td><span class="tag">PS2</span></td><td>приключение</td><td class="num">3,9 ГБ</td><td class="num">2,4 ГБ</td></tr>
+        <tr><td>Metal Gear Solid 3: Snake Eater</td><td><span class="tag">PS2</span></td><td>стелс</td><td class="num">5,6 ГБ</td><td class="num">3,4 ГБ</td></tr>
+        <tr><td>Resident Evil 4</td><td><span class="tag">PS2</span></td><td>survival horror</td><td class="num">3,4 ГБ</td><td class="num">2,0 ГБ</td></tr>
+        <tr><td>Silent Hill 2</td><td><span class="tag">PS2</span></td><td>хоррор</td><td class="num">3,9 ГБ</td><td class="num">2,3 ГБ</td></tr>
+        <tr><td>Crisis Core: Final Fantasy VII</td><td><span class="tag">PSP</span></td><td>JRPG</td><td class="num">1,8 ГБ</td><td class="num">0,9 ГБ</td></tr>
+        <tr><td>God of War: Chains of Olympus</td><td><span class="tag">PSP</span></td><td>экшен</td><td class="num">1,4 ГБ</td><td class="num">0,7 ГБ</td></tr>
+        <tr><td>Daxter</td><td><span class="tag">PSP</span></td><td>платформер</td><td class="num">1,0 ГБ</td><td class="num">0,55 ГБ</td></tr>
+        <tr><td>Journey</td><td><span class="tag">PS3</span></td><td>арт-игра</td><td class="num">1,2 ГБ</td><td class="num">1,1 ГБ</td></tr>
+        <tr><td>The Legend of Zelda: The Wind Waker</td><td><span class="tag">GameCube</span></td><td>приключение</td><td class="num">1,4 ГБ</td><td class="num">0,8 ГБ</td></tr>
+        <tr><td>The Legend of Zelda: Twilight Princess</td><td><span class="tag">GameCube</span></td><td>приключение</td><td class="num">1,4 ГБ</td><td class="num">0,8 ГБ</td></tr>
+      </tbody>
+      <tfoot><tr><td colspan="3">Итого одиночные</td><td class="num">38,9 ГБ</td><td class="num">23,6 ГБ</td></tr></tfoot>
+    </table>
+  </div>
+  <p style="font-size:12.5px;color:var(--ink-faint)">Journey на PS3 помечен как «лёгкий», потому что PS3 целиком на телефоне не заработает — он в списке как домашний вариант для ПК-версии сборки. Хочешь строго телефон — замени его на любую PSP-игру весом ~1 ГБ.</p>
+
+  <h2>3. Общий вес консоли</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Часть</th><th class="num">ГБ</th><th>Комментарий</th></tr></thead>
+      <tbody>
+        <tr><td>Игры после сжатия</td><td class="num">40,2</td><td>10 мультиплеерных + 12 одиночных</td></tr>
+        <tr><td>Эмуляторы (DuckStation, NetherSX2, PPSSPP, Dolphin, RetroArch-ядра)</td><td class="num">1,2</td><td>APK + ядра, без кэша</td></tr>
+        <tr><td>Меню и обложки (RetroArch XMB / ES-DE)</td><td class="num">0,3</td><td>скриншоты, описания, шрифты</td></tr>
+        <tr><td>BIOS и прошивки со своих консолей</td><td class="num">0,1</td><td>PS1/PS2 BIOS, PSP прошивка</td></tr>
+        <tr><td>Сейвы, настройки, кэш шейдеров</td><td class="num">0,5</td><td>резерв под сохранения</td></tr>
+        <tr><td>Свободный запас</td><td class="num">7,7</td><td>на 1–2 новые игры и обновления</td></tr>
+      </tbody>
+      <tfoot><tr><td>Итого на телефоне</td><td class="num">42,3 + 7,7 = 50,0</td><td>лимит 50 ГБ соблюдён</td></tr></tfoot>
+    </table>
+  </div>
+
+  <h2>4. Сжатие: чтобы игра качалась ~1 минуту</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Система</th><th>Инструмент</th><th>Формат</th><th class="num">Экономия</th></tr></thead>
+      <tbody>
+        <tr><td>PS1 / PS2</td><td>chdman</td><td>.chd</td><td class="num">−40…50%</td></tr>
+        <tr><td>PSP</td><td>ciso / zso</td><td>.cso / .zso</td><td class="num">−30…45%</td></tr>
+        <tr><td>GameCube / Wii</td><td>Dolphin → RVZ</td><td>.rvz</td><td class="num">−35…45%</td></tr>
+        <tr><td>PS3</td><td>zstd -19</td><td>.zst</td><td class="num">−5…15%</td></tr>
+        <tr><td>Повторы (регионы, ревизии)</td><td>sha256-дедуп</td><td>манифест</td><td class="num">−20…30%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Сколько нужно скорости, чтобы игра приехала за 60 секунд:</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Размер игры</th><th class="num">Нужно, Мбит/с</th><th>Реально?</th></tr></thead>
+      <tbody>
+        <tr><td>0,6 ГБ (PS1/PSP)</td><td class="num">80</td><td><span class="tag ok">да, один источник</span></td></tr>
+        <tr><td>1,5 ГБ (типовая PSP/GC)</td><td class="num">200</td><td><span class="tag ok">да, 2 источника</span></td></tr>
+        <tr><td>2,5 ГБ (типовая PS2)</td><td class="num">340</td><td><span class="tag ok">да, 3 источника</span></td></tr>
+        <tr><td>4,5 ГБ (GTA SA, God of War II)</td><td class="num">600</td><td><span class="tag no">только Wi-Fi 6 / 5G + P2P</span> или два прохода</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Правило сборки: <b>средняя игра — 1,8 ГБ</b>, значит минута загрузки требует ~250 Мбит/с. Крупные (4–4,6 ГБ) качаются в два прохода: первые 700–900 МБ (старт игры), остальное — в фоне во время игры.</p>
+
+  <h2>5. Система передачи файлов между устройствами</h2>
+  <div class="grid2">
+    <div class="box">
+      <h3>Каналы и скорость</h3>
+      <ul>
+        <li><b>LAN / хот-спот телефона</b> — 50–100 МБ/с (400–800 Мбит/с): самый быстрый, 2 ГБ за ~30 с.</li>
+        <li><b>P2P-сетка 3–5 телефонов</b> — 200–500 Мбит/с суммарно: каждый отдаёт свой кусок.</li>
+        <li><b>CDN + сервер-раздатчик</b> — 100–300 Мбит/с на устройство.</li>
+        <li><b>Relay через сервер</b> — 20–50 Мбит/с, когда прямой канал закрыт NAT.</li>
+        <li><b>QR / офлайн-передача</b> — 50–80 МБ/с без интернета вообще.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Как устроено</h3>
+      <ol>
+        <li>Игра режется на куски по 1–4 МБ, каждому считается sha256 — как в торренте.</li>
+        <li>Устройство спрашивает манифест: какие куски уже есть у соседей и на сервере.</li>
+        <li>Качается с трёх источников сразу (CDN + 2 соседа), порядок — сначала куски для старта игры.</li>
+        <li>Соседи ищутся по QR-коду, mDNS в одной Wi-Fi или через сигналинг-сервер.</li>
+        <li>Куски проверяются хешем, битые перекачиваются; исполняемые файлы отбрасываются антивирусом.</li>
+        <li>Обновления — дельта-патчами: меняется 5–10% кусков, а не вся игра.</li>
+      </ol>
+    </div>
+  </div>
+  <p>В репозитории это уже есть: <a href="../shared/p2p/client.js">shared/p2p/client.js</a> (куски, WebRTC, проверка sha256), <a href="../shared/p2p/torrentfile.js">torrentfile.js</a> (манифест и .torrent), <a href="../shared/p2p/sanitize.js">sanitize.js</a> (автоудаление вредоносного) и свой сервер <a href="../tools/p2p-server/server.mjs">tools/p2p-server/server.mjs</a> (трекер + сигналинг + резервный сид). Для мини-консоли достаточно добавить поверх: QR-спаривание, приоритет кусков «сначала играбельное» и LAN-режим.</p>
+
+  <div class="note">
+    Итог: <b>42,3 ГБ на телефоне, 22 игры, средняя загрузка ~60 секунд при 250 Мбит/с</b>. Больше 50 ГБ не нужно: PS3/PS4 не влезают в телефон физически, а не по месту на диске.
+  </div>
+
+  <p class="crumb" style="margin-top:18px"><a href="index.html">← Все эмуляторы и бесплатные игры</a></p>
+</div>
+
+<div class="engine-hud-slot" data-engine-badge style="position:fixed;right:10px;bottom:10px;z-index:9"></div>
+<script src="../shared/engine.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>

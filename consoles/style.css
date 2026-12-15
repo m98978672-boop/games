@@ -1,0 +1,587 @@
+@import url("../shared/tokens.css");
+/* ============================================================
+   Консоли Games — каталог открытых эмуляторов и бесплатных игр.
+   Своя вёрстка: из shared берём только токены (tokens.css),
+   полную тему shared/theme.css не подключаем — она ломает чужой HUD.
+   ============================================================ */
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 12% -10%, rgba(232, 180, 90, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 88% 0%, rgba(90, 169, 230, 0.12), transparent 55%),
+    var(--bg);
+  color: var(--ink);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent-2); }
+
+.page {
+  width: min(1180px, 100% - 32px);
+  margin: 0 auto;
+  padding: 22px 0 64px;
+}
+
+/* ---------------------------------------------------------- шапка */
+
+.site-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(160deg, var(--accent-2), var(--accent));
+  color: var(--accent-ink);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.brand-text strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.16em;
+}
+
+.brand-text small {
+  display: block;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+
+.site-nav a { color: var(--ink-dim); text-decoration: none; }
+.site-nav a:hover { color: var(--ink); }
+
+.lang-toggle {
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.lang-toggle:hover { border-color: var(--accent); color: var(--accent-2); }
+
+.engine-hud-slot { display: flex; align-items: center; }
+
+/* ---------------------------------------------------------- герой */
+
+.hero { padding: 42px 0 26px; }
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: var(--accent);
+}
+
+.hero h1 {
+  margin: 0 0 16px;
+  font-size: clamp(30px, 5vw, 52px);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.hero h1 em {
+  font-style: normal;
+  color: var(--accent-2);
+}
+
+.hero-lede {
+  max-width: 74ch;
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: clamp(14.5px, 1.6vw, 17px);
+}
+
+/* ---------------------------------------------------------- статистика */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 26px 0 8px;
+}
+
+.stat {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(232, 180, 90, 0.07), rgba(16, 20, 19, 0.7));
+}
+
+.stat-value {
+  display: block;
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--accent-2);
+  letter-spacing: -0.01em;
+}
+
+.stat-label {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------- панель фильтров */
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 26px 0 18px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(11, 13, 12, 0.88);
+  backdrop-filter: blur(14px);
+}
+
+.search-wrap { position: relative; flex: 1 1 260px; min-width: 200px; }
+
+.search-wrap input {
+  width: 100%;
+  padding: 11px 14px 11px 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.search-wrap input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(232, 180, 90, 0.18);
+}
+
+.search-wrap::before {
+  content: "⌕";
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-faint);
+  font-size: 17px;
+  pointer-events: none;
+}
+
+.select-wrap select {
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1 1 100%;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.chip:hover { color: var(--ink); border-color: var(--accent); }
+
+.chip.is-active {
+  border-color: var(--accent);
+  background: rgba(232, 180, 90, 0.14);
+  color: var(--accent-2);
+}
+
+.chip-count {
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+.chip.is-active .chip-count { color: var(--accent); }
+
+.chip-fav { border-style: dashed; }
+
+/* ---------------------------------------------------------- заголовки блоков */
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 36px 0 6px;
+}
+
+.section-head h2 {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 27px);
+  letter-spacing: -0.01em;
+}
+
+.section-note {
+  max-width: 78ch;
+  margin: 6px 0 18px;
+  color: var(--ink-dim);
+  font-size: 14px;
+}
+
+.badge-soft {
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--ink-faint);
+  font-size: 11.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* ---------------------------------------------------------- карточки эмуляторов */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
+  gap: 14px;
+}
+
+.emu-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(170deg, rgba(19, 24, 23, 0.96), rgba(11, 13, 12, 0.92));
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.emu-card:hover {
+  border-color: rgba(232, 180, 90, 0.45);
+  transform: translateY(-2px);
+}
+
+.emu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.emu-system {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(90, 169, 230, 0.14);
+  border: 1px solid rgba(90, 169, 230, 0.32);
+  color: #9fd0f2;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fav-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fav-button:hover { color: var(--accent-2); border-color: var(--accent); }
+.fav-button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(232, 180, 90, 0.12); }
+
+.emu-name {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+
+.emu-desc {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 13.5px;
+}
+
+.emu-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.emu-meta > div { display: flex; justify-content: space-between; gap: 8px; }
+.emu-meta dt { color: var(--ink-faint); }
+.emu-meta dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.emu-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emu-tags li {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(242, 236, 223, 0.06);
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.emu-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.btn:hover { border-color: var(--accent); color: var(--accent-2); }
+
+.btn-primary {
+  border-color: transparent;
+  background: linear-gradient(160deg, var(--accent-2), var(--accent));
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.btn-primary:hover { color: var(--accent-ink); filter: brightness(1.05); }
+
+/* ---------------------------------------------------------- бесплатные игры */
+
+.free-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
+  gap: 14px;
+}
+
+.free-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(170deg, rgba(23, 28, 20, 0.96), rgba(11, 13, 12, 0.92));
+}
+
+.free-head { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+
+.free-kind {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(111, 191, 139, 0.35);
+  background: rgba(111, 191, 139, 0.12);
+  color: #a8dcbc;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.free-name { margin: 0; font-size: 17px; }
+
+.free-desc { margin: 0; color: var(--ink-dim); font-size: 13px; }
+
+.free-meta { margin: 0; color: var(--ink-faint); font-size: 12px; }
+
+.free-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; flex-wrap: wrap; }
+
+/* ---------------------------------------------------------- шаги и право */
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.panel {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+}
+
+.panel h3 { margin: 0 0 12px; font-size: 16px; letter-spacing: 0.02em; }
+
+.steps,
+.legal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step { display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; color: var(--ink-dim); }
+
+.step-number {
+  flex: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  padding-top: 2px;
+}
+
+.panel-ok { border-color: rgba(111, 191, 139, 0.35); }
+.panel-no { border-color: rgba(226, 96, 79, 0.35); }
+
+.panel-ok h3 { color: #a8dcbc; }
+.panel-no h3 { color: #f0a194; }
+
+.legal-list li {
+  position: relative;
+  padding-left: 18px;
+  color: var(--ink-dim);
+  font-size: 13.5px;
+}
+
+.legal-list li::before {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12px;
+}
+
+.panel-ok .legal-list li::before { content: "✓"; color: var(--green); }
+.panel-no .legal-list li::before { content: "✕"; color: var(--red); }
+
+.quiet-note {
+  margin: 18px 0 0;
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+
+.empty {
+  padding: 28px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+/* ---------------------------------------------------------- подвал */
+
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 46px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-faint);
+  font-size: 12.5px;
+}
+
+.site-footer a { color: var(--ink-dim); text-decoration: none; }
+.site-footer a:hover { color: var(--ink); }
+
+@media (max-width: 620px) {
+  .hero { padding-top: 28px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .emu-meta { grid-template-columns: 1fr; }
+  .toolbar { position: static; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .emu-card:hover { transform: none; }
+}
