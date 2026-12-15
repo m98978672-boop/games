@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    def pocketVersionName = project.findProperty('pocketVersionName') ?: '1.1.0'
-    def pocketVersionCode = (project.findProperty('pocketVersionCode') ?: '10100') as Integer
+    def pocketVersionName = project.findProperty('pocketVersionName') ?: '1.1.1'
+    def pocketVersionCode = (project.findProperty('pocketVersionCode') ?: '10101') as Integer
 
     namespace 'com.pocketone.app'
     compileSdk 34
@@ -18,6 +18,21 @@ android {
         resConfigs 'ru', 'en'
     }
 
+    def devKeystore = rootProject.file('signing/pocket-one-dev.p12')
+    def keystorePath = System.getenv('POCKET_KEYSTORE_PATH')
+    def useKeystore = keystorePath ? file(keystorePath) : (devKeystore.exists() ? devKeystore : null)
+
+    signingConfigs {
+        release {
+            if (useKeystore != null) {
+                storeFile useKeystore
+                storePassword System.getenv('POCKET_STORE_PASSWORD') ?: 'pocketone-dev-pass'
+                keyAlias System.getenv('POCKET_KEY_ALIAS') ?: 'pocketone'
+                keyPassword System.getenv('POCKET_KEY_PASSWORD') ?: 'pocketone-dev-pass'
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
@@ -26,9 +41,9 @@ android {
         release {
             minifyEnabled false
             shrinkResources false
-            // CI подписывает release debug-ключом, чтобы APK ставился с телефона.
-            // Для публикации замените на свой keystore (см. android/README.md).
-            signingConfig signingConfigs.debug
+            // Постоянный ключ из android/signing: без него обновления не ставятся
+            // поверх старой версии (Android видит разные сертификаты).
+            signingConfig useKeystore != null ? signingConfigs.release : signingConfigs.debug
         }
     }
 

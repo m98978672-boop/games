@@ -62,6 +62,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             if (id != pendingDownloadId || pendingVersion == null) return;
             File apk = Updater.apkFile(MainActivity.this, pendingVersion);
             if (apk.exists()) {
+                xmb.showMessage("Устанавливаю… если Android пишет о конфликте — удалите старую версию");
                 Updater.install(MainActivity.this, apk);
             } else {
                 xmb.showMessage("Файл обновления не найден");

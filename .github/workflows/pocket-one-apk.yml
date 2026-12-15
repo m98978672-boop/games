@@ -86,16 +86,25 @@ jobs:
           echo "::error::${CAUSE:0:1200}"
           exit 1
 
+      - name: Отпечаток подписи
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          APKSIGNER=$(find "$SDK/build-tools" -name apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk \
+            | grep -E "certificate (SHA-256|DN)" | tee fingerprint.txt
+          echo "Ключ подписи должен совпадать у всех версий, иначе Android не обновит приложение."
+
       - name: Подготовить артефакт
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/pocket-one.apk
-          ls -lh dist/pocket-one.apk
+          if [ -f fingerprint.txt ]; then cp fingerprint.txt dist/fingerprint.txt; fi
+          ls -lh dist/
 
       - uses: actions/upload-artifact@v4
         with:
           name: pocket-one-apk
-          path: android/dist/pocket-one.apk
+          path: android/dist/
           retention-days: 30
 
   release:
@@ -116,7 +125,9 @@ jobs:
       - name: Выложить APK в Release
         run: |
           TAG="${GITHUB_REF_NAME}"
+          VER="${TAG#pocket-one-v}"
+          FP=$(grep -m1 "certificate SHA-256" dist/fingerprint.txt 2>/dev/null || echo "dev-ключ (см. android/signing)")
+          NOTES=$(printf 'Pocket One %s — нативная оболочка (XMB × Xbox Guide), без WebView.\n\nПодпись APK: %s\n\nЕсли Android пишет «конфликтует с другим пакетом» — удалите старую версию и поставьте эту, дальше обновления будут ставиться поверх.' "$VER" "$FP")
           gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "Pocket One ${TAG#pocket-one-v}" \
-              --notes "Нативная сборка: XMB × Xbox Guide, без WebView. Автообновление берёт APK из этого релиза."
+            gh release create "$TAG" --title "Pocket One ${VER}" --notes "$NOTES"
           gh release upload "$TAG" dist/pocket-one.apk --clobber
