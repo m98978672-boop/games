@@ -171,8 +171,8 @@ public class MainActivity extends Activity {
             headers.put("Access-Control-Allow-Methods", "GET, OPTIONS");
             headers.put("Access-Control-Allow-Headers", "*");
             String reason = conn.getResponseMessage();
-            return new WebResourceResponse(mime, "UTF-8", in, code,
-                    reason == null ? "" : reason, headers);
+            return new WebResourceResponse(mime, "UTF-8", code,
+                    reason == null ? "" : reason, headers, in);
         } catch (Exception e) {
             return null;
         }
