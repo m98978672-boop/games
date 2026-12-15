@@ -53,9 +53,13 @@ echo "==> Собираю базовый APK (aapt2 link)"
 
 echo "==> Компилирую Java-обёртку (javac)"
 mapfile -t SOURCES < <(find "${SCRIPT_DIR}/java" -name '*.java' | sort)
-javac -encoding UTF-8 -source 17 -target 17 \
+if ! javac -encoding UTF-8 -source 17 -target 17 \
     -classpath "${PLATFORM_JAR}" \
-    -d "${WORK}/classes" "${SOURCES[@]}"
+    -d "${WORK}/classes" "${SOURCES[@]}" > "${WORK}/javac.log" 2>&1; then
+    grep -E "error:|[.]java:" "${WORK}/javac.log" | head -20 | while IFS= read -r line; do echo "::error::${line}"; done
+    cat "${WORK}/javac.log"
+    exit 1
+fi
 ( cd "${WORK}/classes" && jar cf "${WORK}/classes.jar" . )
 
 echo "==> Конвертирую в dex (d8)"
