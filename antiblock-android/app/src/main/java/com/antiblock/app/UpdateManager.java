@@ -15,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
 import android.widget.Toast;
 
@@ -338,12 +339,17 @@ final class UpdateManager {
     private void logDialogButton(final AlertDialog dialog) {
         final Button button = dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE);
         if (button == null) return;
+        final View decor = dialog.getWindow() == null ? null : dialog.getWindow().getDecorView();
         button.post(new Runnable() {
             private int tries = 0;
 
             @Override
             public void run() {
-                if (button.getWidth() == 0 && tries++ < 50) {
+                // Координаты годятся, только когда окно уже на экране и в
+                // фокусе: до этого getLocationOnScreen отдаёт положение кнопки
+                // внутри окна, без его смещения на экране, и нажатие промахнётся.
+                boolean settled = button.getWidth() > 0 && decor != null && decor.hasWindowFocus();
+                if (!settled && tries++ < 50) {
                     button.postDelayed(this, 100);
                     return;
                 }

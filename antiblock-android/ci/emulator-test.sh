@@ -83,8 +83,9 @@ stop_app_logcat() {
 
 # ── Экран ─────────────────────────────────────────────────────────────────
 
+# Таймаут: зависшее устройство иначе держит тест до конца задачи.
 focus_window() {
-  adb shell dumpsys window windows 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r' || true
+  timeout 30 adb shell dumpsys window windows 2>/dev/null | grep -m1 'mCurrentFocus' | tr -d '\r' || true
 }
 
 # Дерево элементов экрана. uiautomator ждёт, пока интерфейс «успокоится»
@@ -197,7 +198,7 @@ tap_once() {
   fi
   read -r cx cy matched <<< "$coords" || true
   log "нажимаю «${matched//_/ }» ($cx, $cy)"
-  adb shell input tap "$cx" "$cy"
+  timeout 30 adb shell input tap "$cx" "$cy" || log "нажатие не отправилось"
 }
 
 # Нажимает на первую найденную кнопку из списка, повторяя попытки.
@@ -213,12 +214,36 @@ tap_any() {
   return 1
 }
 
+# Кнопка «Wait» в системном диалоге «не отвечает». Снимок экрана на
+# программном эмуляторе часто не получается, поэтому жмём по рамке окна.
+# В Material-теме кнопки делят ширину с учётом своей: при двух кнопках
+# «Wait» занимает левую половину, при трёх (Android 9 добавляет «Report»)
+# — середину; 30% ширины попадает в неё в обоих случаях, а 48dp выше
+# нижнего края — в ряд кнопок.
+tap_anr_wait() {
+  local frames frame l t r b density x y
+  frames="$(timeout 30 adb shell dumpsys window windows 2>/dev/null \
+    | window_frame 'Application Not Responding' || true)"
+  frame="$(printf '%s\n' "$frames" | smallest_frame 1 || true)"
+  if [ -z "$frame" ]; then return 1; fi
+  read -r l t r b <<< "$frame" || true
+  density="$(adb shell wm density 2>/dev/null | tail -n 1 | grep -o -E '[0-9]+' | head -n 1 || true)"
+  [ -n "$density" ] || density=420
+  x=$(( l + (r - l) * 3 / 10 ))
+  y=$(( b - 48 * density / 160 ))
+  log "окно «не отвечает» [$l,$t - $r,$b], плотность $density: нажимаю «Wait» ($x, $y)"
+  timeout 30 adb shell input tap "$x" "$y" || true
+}
+
 # На программном эмуляторе System UI иногда не успевает ответить системе:
 # поверх всего появляется диалог «System UI isn't responding» и перехватывает
 # нажатия. Пока он на экране, до приложения не достучаться — закрываем его.
 # Диалог самого приложения — тревожный признак: отмечаем его в шагах.
+# «Close app» не нажимаем никогда: закрытие System UI на программном
+# эмуляторе роняет системный сервер, и тест идёт дальше по мёртвому
+# устройству. Не закрылся за восемь попыток — падаем с понятной причиной.
 clear_anr() {
-  local focus tries=0 first second who
+  local focus tries=0 who
   while :; do
     focus="$(focus_window)"
     case "$focus" in
@@ -226,14 +251,8 @@ clear_anr() {
       *) return 0 ;;
     esac
     tries=$((tries + 1))
-    [ "$tries" -le 6 ] || fail "системный диалог «не отвечает» не закрывается: $focus"
+    [ "$tries" -le 8 ] || fail "системный диалог «не отвечает» не закрывается: $focus"
     who="$(printf '%s' "$focus" | sed -n 's/.*Not Responding: //p' | tr -d '}' | cut -c1-60)"
-    if [ "$tries" -le 2 ]; then
-      first="Wait"; second="Подождать"
-    else
-      # «Подождать» не помогло — перезапускаем зависший System UI.
-      first="Close app"; second="Закрыть приложение"
-    fi
     case "$focus" in
       *"$PKG"*)
         if [ "$ANR_APP" = 0 ]; then
@@ -242,10 +261,15 @@ clear_anr() {
         fi
         ;;
     esac
-    log "на экране диалог «не отвечает»: $who — нажимаю «$first»"
-    if ! tap_once "$first" "$second"; then
-      log "кнопки в снимке нет — жду и пробую снова"
-      sleep 5
+    log "на экране диалог «не отвечает»: $who — нажимаю «Wait»"
+    # Первые попытки — по рамке окна (быстро и без снимка экрана); если не
+    # помогло — пробуем снимок экрана, он точнее.
+    if [ "$tries" -le 3 ]; then
+      tap_anr_wait || tap_once "Wait" "Подождать" \
+        || log "кнопки «Wait» нет — жду и пробую снова"
+    else
+      tap_once "Wait" "Подождать" || tap_anr_wait \
+        || log "кнопки «Wait» нет — жду и пробую снова"
     fi
     sleep 4
   done
@@ -311,7 +335,7 @@ tap_corner() {
   x=$(( l + (r - l) * 7 / 10 ))
   y=$(( b - 48 * density / 160 ))
   log "окно «$what» [$l,$t - $r,$b], плотность $density: нажимаю ($x, $y)"
-  adb shell input tap "$x" "$y"
+  timeout 30 adb shell input tap "$x" "$y" || true
 }
 
 # Запасной способ нажать кнопку диалога обновления: снимок экрана не
@@ -392,14 +416,24 @@ wait_log_unless() {
 # ── Отчёт ─────────────────────────────────────────────────────────────────
 
 report() {
-  local why="${1:-}" pid=""
+  local why="${1:-}" pid="" dump=""
   {
     echo "===== смоук-тест: отчёт ====="
     if [ -n "$why" ]; then echo "FAIL: $why"; fi
     echo "--- шаги"
     tail -n 25 "$STEPS" 2>/dev/null || true
+    # Сначала самое нужное: что приложение сказало про обновление и загрузку,
+    # последние строки журнала и окна. Аннотации GitHub показывают только
+    # начало отчёта — до полного logcat дело не доходит.
+    echo "--- журнал приложения: обновление и загрузка"
+    app_log | grep -E "AntiblockUpdate" | tail -n 16 | cut -c1-230 || true
     echo "--- журнал приложения"
-    tail -n 25 "$APP_LOG" 2>/dev/null | cut -c1-260 || true
+    tail -n 14 "$APP_LOG" 2>/dev/null | cut -c1-230 || true
+    echo "--- окна"
+    dump="$(timeout 30 adb shell dumpsys window windows 2>/dev/null | tr -d '\r' || true)"
+    printf '%s\n' "$dump" | grep -E 'Window #|mFrame=|mCurrentFocus' | head -n 24 | cut -c1-170 || true
+    echo "--- System UI (pid)"
+    timeout 30 adb shell pidof com.android.systemui 2>/dev/null | tr -d '\r' || true
     echo "--- что на экране (* — нажимаемое)"
     screen_texts
     echo "--- окно на переднем плане"
@@ -436,8 +470,6 @@ report() {
       | grep -i -E 'antiblock|status|reason|uri|total_bytes|bytes_downloaded' | head -n 15 | cut -c1-200 || true
     echo "--- падения"
     adb logcat -d -b crash 2>/dev/null | tail -n 20 | cut -c1-200 || true
-    echo "--- окна"
-    adb shell dumpsys window windows 2>/dev/null | grep -E 'Window #|mFrame=Rect' | head -n 24 | cut -c1-160 || true
   } > "$REPORT" 2>&1 || true
   cat "$REPORT" 2>/dev/null || true
 }
@@ -453,13 +485,13 @@ fail() {
 # ── Приложение ────────────────────────────────────────────────────────────
 
 app_running() {
-  adb shell pidof "$PKG" >/dev/null 2>&1 || return 1
+  timeout 30 adb shell pidof "$PKG" >/dev/null 2>&1 || return 1
   # Процесс может остаться в кэше после закрытия окна — смотрим, жива ли активность.
-  adb shell dumpsys activity activities 2>/dev/null | grep -q "$PKG/.MainActivity"
+  timeout 30 adb shell dumpsys activity activities 2>/dev/null | grep -q "$PKG/.MainActivity"
 }
 
 installed_code() {
-  adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 | tr -d '\r' || true
+  timeout 30 adb shell dumpsys package "$PKG" 2>/dev/null | grep -m1 -o 'versionCode=[0-9]*' | cut -d= -f2 | tr -d '\r' || true
 }
 
 code_of() {
@@ -484,7 +516,7 @@ install_apk() {
 # поэтому его ответ не выбрасываем, а показываем в шагах.
 start_app() {
   local out=""
-  out="$(adb shell am start -W -n "$PKG/.MainActivity" "$@" 2>&1 | tr -d '\r' \
+  out="$(timeout 180 adb shell am start -W -n "$PKG/.MainActivity" "$@" 2>&1 | tr -d '\r' \
     | grep -v -E '^(Starting:|Activity:|LaunchState:|TotalTime:|WaitTime:|Complete|Status: ok|$)' \
     | head -n 6 || true)"
   if [ -n "$out" ]; then log "am start: $out"; fi
@@ -699,28 +731,105 @@ wait_update_dialog() {
   done
 }
 
+# Ждём, пока окно приложения окажется в фокусе и поверх него не будет
+# системного диалога «не отвечает». Пустой ответ dumpsys — не «всё чисто»,
+# а «не знаю»: на занятом устройстве он молчит, и нажимать вслепую нельзя.
+wait_app_focus() {
+  local limit="${1:-90}" i=0 dump focus anr
+  while [ "$i" -lt "$limit" ]; do
+    dump="$(timeout 30 adb shell dumpsys window windows 2>/dev/null | tr -d '\r' || true)"
+    focus="$(printf '%s\n' "$dump" | grep -m1 'mCurrentFocus' || true)"
+    anr="$(printf '%s\n' "$dump" | window_frame 'Application Not Responding' || true)"
+    if [ -n "$anr" ]; then
+      # Диалог «не отвечает» на экране. Если он уже в фокусе — закрывает его
+      # clear_anr; если ещё не успел забрать фокус — жмём «Wait» по рамке.
+      case "$focus" in
+        *"Application Not Responding"*) clear_anr ;;
+        *) tap_anr_wait || true ;;
+      esac
+    elif [ -n "$focus" ]; then
+      case "$focus" in
+        *"$PKG"*) return 0 ;;
+        *) if [ $((i % 10)) -eq 0 ]; then
+             log "в фокусе не приложение: $(printf '%s' "$focus" | cut -c1-90)"
+           fi ;;
+      esac
+    elif [ $((i % 10)) -eq 0 ]; then
+      log "устройство не ответило на dumpsys window ($i с)"
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
 if [ -n "$PREV_VER" ]; then
   wait_update_dialog
-  clear_anr
-  # Новые версии сами пишут координаты своей кнопки — снимок экрана не нужен.
-  # В прошлых релизах этого нет: тогда жмём в правый нижний угол окна диалога.
-  if wait_log_opt "update dialog button at" 10; then
-    xy="$(grep -o 'update dialog button at [0-9]*,[0-9]*' "$APP_LOG" | tail -n 1 | grep -o '[0-9]*,[0-9]*' || true)"
-    if [ -n "$xy" ]; then
-      log "нажимаю кнопку диалога (${xy%,*}, ${xy#*,})"
-      adb shell input tap "${xy%,*}" "${xy#*,}"
-    else
-      fail "не удалось разобрать координаты кнопки диалога"
+  # Нажимаем кнопку диалога обновления. Слепое нажатие опасно: если в этот
+  # миг поверх диалога окажется системный диалог «не отвечает» (а dumpsys
+  # при занятом оконном менеджере может не ответить и диалог не заметить),
+  # нажатие попадёт по «Close app» и убьёт System UI. Поэтому сначала ждём,
+  # пока окно приложения действительно в фокусе и чужих диалогов нет, а
+  # после нажатия проверяем, началась ли загрузка, и пробуем другие способы.
+  started=0
+  for attempt in 1 2 3; do
+    if ! wait_app_focus 90; then
+      focus_now="$(focus_window)"
+      if [ -z "$focus_now" ]; then
+        fail "устройство не отвечает на dumpsys window — не нажать кнопку диалога обновления"
+      fi
+      fail "окно приложения не в фокусе: $(printf '%s' "$focus_now" | cut -c1-100)"
     fi
-  else
-    tap_dialog_corner || true
-  fi
-  if ! wait_log_opt "download started" 25; then
-    clear_anr
-    if ! app_log | grep -q "download started"; then
-      tap_any "Скачать и установить" "Установить" || fail "нет кнопки «Скачать и установить»"
-      wait_log "download started" 60 "начало загрузки"
-    fi
+    failed_before="$(grep -c "download failed" "$APP_LOG" 2>/dev/null || true)"
+    case "$attempt" in
+      1)
+        # Новые версии сами пишут координаты своей кнопки — снимок экрана не нужен.
+        # В прошлых релизах этого нет: тогда жмём в правый нижний угол окна диалога.
+        if wait_log_opt "update dialog button at" 10; then
+          sleep 2
+          xy="$(grep -o 'update dialog button at [0-9]*,[0-9]*' "$APP_LOG" | tail -n 1 | grep -o '[0-9]*,[0-9]*' || true)"
+          if [ -n "$xy" ]; then
+            log "нажимаю кнопку диалога (${xy%,*}, ${xy#*,})"
+            timeout 30 adb shell input tap "${xy%,*}" "${xy#*,}" || true
+          else
+            log "не удалось разобрать координаты кнопки диалога — жму по рамке окна"
+            tap_dialog_corner || true
+          fi
+        else
+          tap_dialog_corner || true
+        fi
+        ;;
+      2)
+        tap_dialog_corner || true
+        ;;
+      3)
+        TAP_TIMEOUT=60 tap_any "Скачать и установить" "Установить" || true
+        ;;
+    esac
+    i=0
+    while [ "$i" -lt 25 ]; do
+      if grep -q -E "download started|download already in progress" "$APP_LOG" 2>/dev/null; then
+        started=1
+        break
+      fi
+      # Новая строка «download failed» — приложение уже попробовало и не смогло.
+      failed_now="$(grep -c "download failed" "$APP_LOG" 2>/dev/null || true)"
+      if [ "${failed_now:-0}" -gt "${failed_before:-0}" ]; then
+        fail "загрузка обновления не началась: $(app_log | grep -o 'download failed.*' | tail -n 1 || true)"
+      fi
+      if [ $((i % 5)) -eq 4 ]; then
+        case "$(focus_window)" in
+          *"Application Not Responding"*) clear_anr ;;
+        esac
+      fi
+      sleep 1
+      i=$((i + 1))
+    done
+    if [ "$started" = 1 ]; then break; fi
+    log "загрузка не началась после нажатия (попытка $attempt из 3)"
+  done
+  if [ "$started" != 1 ]; then
+    fail "нет кнопки «Скачать и установить»: $(app_log | grep -o -E 'update (check|dialog).*|download .*' | tail -n 1 || true)"
   fi
   wait_log_unless "download complete" "download failed" 300 "загрузка обновления"
   wait_log_unless "install prompt launched" "install failed" 120 "запуск установщика"
