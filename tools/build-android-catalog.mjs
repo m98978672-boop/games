@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ============================================================
-// Собирает каталог игр для Android-оболочки Pocket One:
-//   android/app/src/main/assets/catalog.json
+// Собирает каталог открытых игр для сайта: consoles/catalog.json.
+// В APK этот каталог больше не кладётся: в приложении только нативные игры
+// (android/app/src/main/java/com/pocketone/app/games), без браузера и WebView.
 //
 // Источники:
 //   1. collection/manifest.json — 216 открытых браузерных игр (MIT/Apache-2.0)
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = join(ROOT, 'android/app/src/main/assets/catalog.json');
+const OUT = join(ROOT, 'consoles/catalog.json');
 
 // Режимы, проверенные по коду (см. consoles/open-games.html)
 const MODES = {
@@ -201,7 +202,7 @@ if (process.argv.includes('--check')) {
   const current = existsSync(OUT) ? readFileSync(OUT, 'utf8') : '';
   const next = JSON.stringify(catalog, null, 1);
   if (current.trim() !== next.trim()) {
-    console.error('✗ catalog.json устарел — пересоберите: node tools/build-android-catalog.mjs');
+    console.error('✗ consoles/catalog.json устарел — пересоберите: node tools/build-android-catalog.mjs');
     process.exit(1);
   }
   console.log(`✓ catalog.json актуален: ${catalog.total} записей`);

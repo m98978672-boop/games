@@ -23,11 +23,13 @@ import android.widget.FrameLayout;
 import android.widget.Toast;
 
 import com.pocketone.app.data.Catalog;
-import com.pocketone.app.data.CatalogData;
 import com.pocketone.app.data.EmulatorInstaller;
 import com.pocketone.app.data.GameLibrary;
 import com.pocketone.app.data.LanLobby;
 import com.pocketone.app.data.Storage;
+import com.pocketone.app.games.Game;
+import com.pocketone.app.games.GameCatalog;
+import com.pocketone.app.games.GameHostView;
 import com.pocketone.app.ui.BootView;
 import com.pocketone.app.ui.GuideView;
 import com.pocketone.app.ui.Icons;
@@ -44,9 +46,9 @@ import java.util.Locale;
 
 /**
  * Один экран: загрузка → гибридное меню (XMB + Guide) → игра/лобби поверх.
- * Внутри: локальные образы, каталог 236 открытых игр с поиском и фильтрами,
- * лобби с бесплатными точками пинга, скачивание эмуляторов с GitHub.
- * Без WebView.
+ * Раздел «Игры»: встроенные нативные игры, каталоги-папки, образы пользователя,
+ * эмуляторы и лобби. Все игры нарисованы на Canvas внутри APK.
+ * Без WebView, без браузера, без интернета для самой игры.
  */
 public class MainActivity extends Activity implements XmbView.Callback {
 
@@ -55,9 +57,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private static final String KEY_AUTO_UPDATE = "auto_update";
     private static final String KEY_TREE = "tree_uri";
     private static final String KEY_ANIMATION = "boot_animation";
-    private static final String KEY_FILTER = "catalog_filter";
-    private static final String KEY_KIND = "catalog_kind";
-    private static final String PUBLIC_SITE = "https://m98978672-boop.github.io/games/";
+    private static final String SCREEN_ROOT = "root";
+    private static final String SCREEN_ALL = "all";
+    private static final String SCREEN_FOLDERS = "folders";
+    private static final String SCREEN_FOLDER = "folder";
+    private static final String SCREEN_MINE = "mine";
+    private static final String SCREEN_EMULATORS = "emulators";
+    private static final String SCREEN_LOBBY = "lobby";
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -80,8 +86,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private long pendingEmuDownloadId = -1;
 
     private String catalogQuery = "";
-    private String catalogMode;
-    private String catalogKind;
+    private String screen = SCREEN_ROOT;
+    private String folderId;
+    private GameHostView gameHost;
 
     private final List<LanLobby.Server> servers = new ArrayList<>();
     private final List<LanLobby.Peer> peers = new ArrayList<>();
@@ -118,8 +125,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        catalogMode = prefs.getString(KEY_FILTER, "all");
-        catalogKind = prefs.getString(KEY_KIND, "all");
         goFullscreen();
 
         root = new FrameLayout(this);
@@ -181,74 +186,140 @@ public class MainActivity extends Activity implements XmbView.Callback {
         int green = Color.parseColor("#10B981");
         int blue = Color.parseColor("#2B7FFF");
 
-        XmbView.Category gamesCat = new XmbView.Category("ИГРЫ", Icons.CAT_GAMES);
-        for (GameLibrary.Game game : visibleGames) {
-            gamesCat.items.add(new XmbView.Item(game.title, game.subtitle(), 0, game,
-                    false, Icons.forExtension(game.ext), 1));
+        if (SCREEN_FOLDERS.equals(screen)) {
+            XmbView.Category folderCat = new XmbView.Category("КАТАЛОГИ", Icons.CAT_CATALOG);
+            folderCat.items.add(backItem());
+            for (GameCatalog.Folder folder : GameCatalog.folders()) {
+                folderCat.items.add(new XmbView.Item(folder.title,
+                        folder.games.size() + " игр · " + folder.subtitle, blue,
+                        "folder:" + folder.id, false, Icons.CAT_CATALOG, 1));
+            }
+            folderCat.summary = "каталог — это папка с играми, а не игра";
+            categories.add(folderCat);
+            xmb.setCategories(categories);
+            return;
         }
-        gamesCat.summary = Storage.summary(visibleGames.size(), games.size(), budgetUsed);
-        categories.add(gamesCat);
 
-        XmbView.Category catalogCat = new XmbView.Category("КАТАЛОГ", Icons.CAT_CATALOG);
-        catalogCat.items.add(new XmbView.Item("Поиск",
-                catalogQuery.isEmpty() ? "нажмите и введите название" : "запрос: " + catalogQuery,
-                0, "search", false, Icons.CAT_CATALOG, 1));
-        catalogCat.items.add(new XmbView.Item("Режим: " + modeLabel(catalogMode),
-                "тап — следующий режим", 0, "cycle_mode", false, Icons.CAT_CATALOG, 1));
-        catalogCat.items.add(new XmbView.Item("Тип: " + kindLabel(catalogKind),
-                "браузер · PC · эмуляторы", 0, "cycle_kind", false, Icons.CAT_CATALOG, 1));
-        List<CatalogData.Entry> entries = CatalogData.filter(this, catalogQuery, catalogMode, catalogKind);
-        int limit = Math.min(entries.size(), 80);
-        for (int i = 0; i < limit; i++) {
-            CatalogData.Entry entry = entries.get(i);
-            int accent = "emulator".equals(entry.kind) ? green : blue;
-            catalogCat.items.add(new XmbView.Item(entry.title, entry.subtitle(), accent, entry,
-                    false, "emulator".equals(entry.kind) ? Icons.RETRO : Icons.GAME, 1));
+        if (SCREEN_FOLDER.equals(screen)) {
+            GameCatalog.Folder folder = GameCatalog.folderById(folderId);
+            XmbView.Category folderView = new XmbView.Category(
+                    folder == null ? "КАТАЛОГ" : upper(folder.title), Icons.CAT_CATALOG);
+            folderView.items.add(backItem());
+            if (folder != null) {
+                for (GameCatalog.Entry entry : folder.games) folderView.items.add(entryItem(entry, green));
+                folderView.summary = folder.games.size() + " игр · " + folder.subtitle;
+            }
+            categories.add(folderView);
+            xmb.setCategories(categories);
+            return;
         }
-        catalogCat.summary = entries.size() + " игр · поиск и фильтры";
-        categories.add(catalogCat);
 
-        XmbView.Category lobbyCat = new XmbView.Category("ЛОББИ", Icons.CAT_LOBBY);
-        String serverName = servers.isEmpty() ? "нет списка" : servers.get(serverIndex % servers.size()).name;
-        lobbyCat.items.add(new XmbView.Item("Сервер: " + serverName,
-                serverPing >= 0 ? "пинг " + serverPing + " мс · тап — следующий" : "тап — выбрать и замерить",
-                0, "cycle_server", false, Icons.CAT_LOBBY, 1));
-        lobbyCat.items.add(new XmbView.Item("Замерить пинг всех",
-                "бесплатные точки: Яндекс, Cloudflare, Google", 0, "ping_all",
-                false, Icons.CAT_LOBBY, 1));
-        lobbyCat.items.add(new XmbView.Item("Найти друга в Wi-Fi",
-                "поиск хоста в этой же сети (0–5 мс)", 0, "discover",
-                false, Icons.CAT_LOBBY, 1));
-        lobbyCat.items.add(new XmbView.Item("Создать игру (хост)",
-                "ждём друга на порту " + LanLobby.GAME_PORT, 0, "host",
-                false, Icons.CAT_LOBBY, 1));
-        lobbyCat.items.add(new XmbView.Item("Пинг-понг 1 на 1",
-                "локально на одном телефоне", 0, "pong_local", false, Icons.CAT_LOBBY, 1));
-        for (LanLobby.Peer peer : peers) {
-            lobbyCat.items.add(new XmbView.Item("Войти: " + peer.name,
-                    peer.address + " · " + LanLobby.GAME_PORT, green, peer,
+        if (SCREEN_ALL.equals(screen)) {
+            List<GameCatalog.Entry> found = GameCatalog.search(catalogQuery);
+            XmbView.Category allCat = new XmbView.Category("ВСЕ ИГРЫ", Icons.CAT_GAMES);
+            allCat.items.add(backItem());
+            allCat.items.add(new XmbView.Item("Поиск",
+                    catalogQuery.isEmpty() ? "нажмите и введите название"
+                            : "запрос: " + catalogQuery,
+                    0, "search", false, Icons.CAT_CATALOG, 1));
+            for (GameCatalog.Entry entry : found) allCat.items.add(entryItem(entry, green));
+            allCat.summary = found.size() + " из " + GameCatalog.all().size()
+                    + " · всё внутри APK";
+            categories.add(allCat);
+            xmb.setCategories(categories);
+            return;
+        }
+
+        if (SCREEN_MINE.equals(screen)) {
+            XmbView.Category mineCat = new XmbView.Category("МОИ ОБРАЗЫ", Icons.CAT_GAMES);
+            mineCat.items.add(backItem());
+            for (GameLibrary.Game game : visibleGames) {
+                mineCat.items.add(new XmbView.Item(game.title, game.subtitle(), blue, game,
+                        false, Icons.forExtension(game.ext), 1));
+            }
+            if (visibleGames.isEmpty()) {
+                mineCat.items.add(new XmbView.Item("Пусто",
+                        "выберите папку с образами: Настройки → «Выбрать папку с играми»",
+                        0, "add_folder", false, Icons.CAT_SETTINGS, 1));
+            }
+            mineCat.summary = Storage.summary(visibleGames.size(), games.size(), budgetUsed);
+            categories.add(mineCat);
+            xmb.setCategories(categories);
+            return;
+        }
+
+        if (SCREEN_EMULATORS.equals(screen)) {
+            XmbView.Category emuCat = new XmbView.Category("ЭМУЛЯТОРЫ", Icons.CAT_EMULATORS);
+            emuCat.items.add(backItem());
+            for (Catalog.Emulator emulator : Catalog.EMULATORS) {
+                boolean installed = isInstalled(emulator.pkg);
+                boolean github = EmulatorInstaller.hasGithubSource(emulator.pkg);
+                String action = installed ? "установлен · Открыть"
+                        : github ? "Скачать APK из GitHub" : "Открыть страницу загрузки";
+                emuCat.items.add(new XmbView.Item(
+                        emulator.name,
+                        emulator.system + " · " + action,
+                        installed ? green : blue,
+                        emulator, false, Icons.forEmulator(emulator.pkg), installed ? 1 : 2));
+            }
+            emuCat.summary = installedCount() + " из " + Catalog.EMULATORS.length + " установлено";
+            categories.add(emuCat);
+            xmb.setCategories(categories);
+            return;
+        }
+
+        if (SCREEN_LOBBY.equals(screen)) {
+            XmbView.Category lobbyCat = new XmbView.Category("ЛОББИ", Icons.CAT_LOBBY);
+            lobbyCat.items.add(backItem());
+            String serverName = servers.isEmpty()
+                    ? "нет списка" : servers.get(serverIndex % servers.size()).name;
+            lobbyCat.items.add(new XmbView.Item("Сервер: " + serverName,
+                    serverPing >= 0 ? "пинг " + serverPing + " мс · тап — следующий"
+                            : "тап — выбрать и замерить",
+                    0, "cycle_server", false, Icons.CAT_LOBBY, 1));
+            lobbyCat.items.add(new XmbView.Item("Замерить пинг всех",
+                    "бесплатные точки: Яндекс, Cloudflare, Google", 0, "ping_all",
                     false, Icons.CAT_LOBBY, 1));
+            lobbyCat.items.add(new XmbView.Item("Найти друга в Wi-Fi",
+                    "поиск хоста в этой же сети (0–5 мс)", 0, "discover",
+                    false, Icons.CAT_LOBBY, 1));
+            lobbyCat.items.add(new XmbView.Item("Создать игру (хост)",
+                    "ждём друга на порту " + LanLobby.GAME_PORT, 0, "host",
+                    false, Icons.CAT_LOBBY, 1));
+            lobbyCat.items.add(new XmbView.Item("Пинг-понг 1 на 1",
+                    "локально на одном телефоне", 0, "pong_local", false, Icons.CAT_LOBBY, 1));
+            for (LanLobby.Peer peer : peers) {
+                lobbyCat.items.add(new XmbView.Item("Войти: " + peer.name,
+                        peer.address + " · " + LanLobby.GAME_PORT, green, peer,
+                        false, Icons.CAT_LOBBY, 1));
+            }
+            lobbyCat.summary = (serverPing >= 0 ? "пинг " + serverPing + " мс" : "пинг не измерен")
+                    + " · друзей в сети: " + peers.size();
+            categories.add(lobbyCat);
+            xmb.setCategories(categories);
+            return;
         }
-        lobbyCat.summary = (serverPing >= 0 ? "пинг " + serverPing + " мс" : "пинг не измерен")
-                + " · друзей в сети: " + peers.size();
-        categories.add(lobbyCat);
 
-        XmbView.Category emuCat = new XmbView.Category("ЭМУЛЯТОРЫ", Icons.CAT_EMULATORS);
-        int installedCount = 0;
-        for (Catalog.Emulator emulator : Catalog.EMULATORS) {
-            boolean installed = isInstalled(emulator.pkg);
-            if (installed) installedCount++;
-            boolean github = EmulatorInstaller.hasGithubSource(emulator.pkg);
-            String action = installed ? "установлен · Открыть"
-                    : github ? "Скачать APK из GitHub" : "Открыть страницу загрузки";
-            emuCat.items.add(new XmbView.Item(
-                    emulator.name,
-                    emulator.system + " · " + action,
-                    installed ? green : blue,
-                    emulator, false, Icons.forEmulator(emulator.pkg), installed ? 1 : 2));
-        }
-        emuCat.summary = installedCount + " из " + Catalog.EMULATORS.length + " установлено";
-        categories.add(emuCat);
+        XmbView.Category gamesCat = new XmbView.Category("ИГРЫ", Icons.CAT_GAMES);
+        gamesCat.items.add(new XmbView.Item("Все игры",
+                GameCatalog.all().size() + " встроенных игр · работают без интернета", green,
+                "go:" + SCREEN_ALL, false, Icons.GAME, 1));
+        gamesCat.items.add(new XmbView.Item("Каталоги",
+                GameCatalog.folders().size()
+                        + " папок: 1 на 1, 2 на 2, все против всех, одиночные, жанры", blue,
+                "go:" + SCREEN_FOLDERS, false, Icons.CAT_CATALOG, 1));
+        gamesCat.items.add(new XmbView.Item("Мои образы",
+                visibleGames.size() + " файлов · запуск в эмуляторе", 0, "go:" + SCREEN_MINE,
+                false, Icons.RETRO, 1));
+        gamesCat.items.add(new XmbView.Item("Эмуляторы",
+                installedCount() + " из " + Catalog.EMULATORS.length
+                        + " установлено · скачивание с GitHub", 0, "go:" + SCREEN_EMULATORS,
+                false, Icons.CAT_EMULATORS, 1));
+        gamesCat.items.add(new XmbView.Item("Лобби",
+                "играть с другом по Wi-Fi · пинг бесплатных серверов", 0, "go:" + SCREEN_LOBBY,
+                false, Icons.CAT_LOBBY, 1));
+        gamesCat.summary = "игры, каталоги, эмуляторы и лобби — всё в разделе «Игры»";
+        categories.add(gamesCat);
 
         XmbView.Category updatesCat = new XmbView.Category("ОБНОВЛЕНИЯ", Icons.CAT_UPDATES);
         updatesCat.items.add(new XmbView.Item("Проверить обновление",
@@ -281,7 +352,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
         settingsCat.items.add(new XmbView.Item("Пересканировать файлы",
                 "MediaStore + выбранная папка", 0, "rescan", false, Icons.CAT_SETTINGS, 1));
         settingsCat.items.add(new XmbView.Item("О приложении",
-                "Pocket One " + BuildConfig.VERSION_NAME + " · без WebView", 0, "about",
+                "Pocket One " + BuildConfig.VERSION_NAME + " · " + GameCatalog.all().size()
+                        + " встроенных игр · без WebView", 0, "about",
                 false, Icons.CAT_SETTINGS, 1));
         settingsCat.summary = Storage.human(Storage.freeBytes()) + " свободно на устройстве";
         categories.add(settingsCat);
@@ -289,34 +361,39 @@ public class MainActivity extends Activity implements XmbView.Callback {
         xmb.setCategories(categories);
     }
 
-    private static String modeLabel(String mode) {
-        if (mode == null || "all".equals(mode)) return "все";
-        switch (mode) {
-            case "duel":
-                return "1 на 1";
-            case "ffa":
-                return "все против всех";
-            case "party":
-                return "компания";
-            case "solo":
-                return "одиночные";
-            default:
-                return mode;
-        }
+    private XmbView.Item backItem() {
+        return new XmbView.Item("◀ Назад", "вернуться в раздел «Игры»", 0, "back",
+                false, Icons.CAT_GAMES, 1);
     }
 
-    private static String kindLabel(String kind) {
-        if (kind == null || "all".equals(kind)) return "все";
-        switch (kind) {
-            case "browser":
-                return "браузер";
-            case "pc":
-                return "PC";
-            case "emulator":
-                return "эмуляторы";
-            default:
-                return kind;
+    private XmbView.Item entryItem(GameCatalog.Entry entry, int accent) {
+        String subtitle = entry.subtitle + " · " + GameCatalog.modeName(entry.mode)
+                + " · " + entry.players + " чел."
+                + (entry.action == null ? "" : " · по Wi-Fi");
+        return new XmbView.Item(entry.title, subtitle, accent, entry, false, Icons.GAME, 1);
+    }
+
+    private int installedCount() {
+        int count = 0;
+        for (Catalog.Emulator emulator : Catalog.EMULATORS) {
+            if (isInstalled(emulator.pkg)) count++;
         }
+        return count;
+    }
+
+    private void openScreen(String id) {
+        screen = id;
+        hideSearch();
+        buildCategories();
+        xmb.setCategoryIndex(0);
+    }
+
+    private void goBack() {
+        if (SCREEN_FOLDER.equals(screen)) screen = SCREEN_FOLDERS;
+        else screen = SCREEN_ROOT;
+        hideSearch();
+        buildCategories();
+        xmb.setCategoryIndex(0);
     }
 
     private Uri treeUri() {
@@ -335,13 +412,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     private void buildGuideEntries() {
         List<GuideView.Entry> entries = new ArrayList<>();
-        entries.add(new GuideView.Entry("Игры", "▶", () -> selectCategory(0)));
-        entries.add(new GuideView.Entry("Каталог", "▦", () -> selectCategory(1)));
-        entries.add(new GuideView.Entry("Лобби", "◎", () -> selectCategory(2)));
-        entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> selectCategory(3)));
+        entries.add(new GuideView.Entry("Игры", "▶", () -> openScreen(SCREEN_ALL)));
+        entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
+        entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
+        entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> openScreen(SCREEN_EMULATORS)));
         entries.add(new GuideView.Entry("Поиск", "⌕", this::showSearch));
         entries.add(new GuideView.Entry("Пинг серверов", "⟳", this::pingAllServers));
-        entries.add(new GuideView.Entry("Настройки", "⚙", () -> selectCategory(5)));
+        entries.add(new GuideView.Entry("Настройки", "⚙", () -> openScreen(SCREEN_ROOT)));
         entries.add(new GuideView.Entry("Выход", "⏻", this::finish));
         guide.setEntries(entries);
     }
@@ -354,37 +431,44 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     @Override
     public void onItemActivated(XmbView.Category category, XmbView.Item item) {
+        if (item.tag instanceof GameCatalog.Entry) {
+            openEntry((GameCatalog.Entry) item.tag);
+            return;
+        }
         if (item.tag instanceof GameLibrary.Game) {
             GameLibrary.launch(this, (GameLibrary.Game) item.tag);
             return;
         }
         if (item.tag instanceof Catalog.Emulator) {
-            Catalog.Emulator emulator = (Catalog.Emulator) item.tag;
-            openEmulator(emulator.pkg);
-            return;
-        }
-        if (item.tag instanceof CatalogData.Entry) {
-            openCatalogEntry((CatalogData.Entry) item.tag);
+            openEmulator(((Catalog.Emulator) item.tag).pkg);
             return;
         }
         if (item.tag instanceof LanLobby.Peer) {
             joinPeer((LanLobby.Peer) item.tag);
             return;
         }
+
         String action = String.valueOf(item.tag);
+        if (action.startsWith("go:")) {
+            openScreen(action.substring(3));
+            return;
+        }
+        if (action.startsWith("folder:")) {
+            folderId = action.substring(7);
+            screen = SCREEN_FOLDER;
+            buildCategories();
+            xmb.setCategoryIndex(0);
+            return;
+        }
+
         switch (action) {
+            case "back":
+                goBack();
+                break;
             case "search":
                 showSearch();
                 break;
-            case "cycle_mode":
-                catalogMode = nextMode(catalogMode);
-                prefs.edit().putString(KEY_FILTER, catalogMode).apply();
-                buildCategories();
-                break;
-            case "cycle_kind":
-                catalogKind = nextKind(catalogKind);
-                prefs.edit().putString(KEY_KIND, catalogKind).apply();
-                buildCategories();
+            case "noop":
                 break;
             case "cycle_server":
                 cycleServer();
@@ -426,7 +510,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 rescan();
                 break;
             case "storage_info":
-                xmb.showMessage("Игры: " + Storage.locationLabel(treeUri())
+                xmb.showMessage("Образы: " + Storage.locationLabel(treeUri())
                         + " · свободно " + Storage.human(Storage.freeBytes()));
                 break;
             case "budget_info":
@@ -434,42 +518,34 @@ public class MainActivity extends Activity implements XmbView.Callback {
                         + " · игр " + visibleGames.size() + " из " + games.size());
                 break;
             case "about":
-                xmb.showMessage("Pocket One " + BuildConfig.VERSION_NAME
-                        + " · каталог " + CatalogData.all(this).size() + " игр · без WebView");
+                xmb.showMessage("Pocket One " + BuildConfig.VERSION_NAME + " · "
+                        + GameCatalog.all().size() + " встроенных игр · всё внутри APK, без WebView");
                 break;
             default:
                 break;
         }
     }
 
-    private static String nextMode(String current) {
-        String[] order = {"all", "duel", "ffa", "party", "solo"};
-        int index = 0;
-        for (int i = 0; i < order.length; i++) {
-            if (order[i].equals(current)) index = i;
-        }
-        return order[(index + 1) % order.length];
-    }
-
-    private static String nextKind(String current) {
-        String[] order = {"all", "browser", "pc", "emulator"};
-        int index = 0;
-        for (int i = 0; i < order.length; i++) {
-            if (order[i].equals(current)) index = i;
-        }
-        return order[(index + 1) % order.length];
-    }
-
-    private void openCatalogEntry(CatalogData.Entry entry) {
-        if ("emulator".equals(entry.kind)) {
-            openEmulator(entry.url);
+    private void openEntry(GameCatalog.Entry entry) {
+        if ("pong".equals(entry.action)) {
+            openPong(null, false);
             return;
         }
-        if ("pc".equals(entry.kind)) {
-            openUrl(entry.url);
+        Game game = entry.create();
+        if (game == null) {
+            xmb.showMessage("Эта игра недоступна");
             return;
         }
-        openUrl(PUBLIC_SITE + entry.url);
+        if (gameHost != null) return;
+        GameHostView host = new GameHostView(this, game);
+        gameHost = host;
+        host.setExitListener(() -> {
+            root.removeView(host);
+            gameHost = null;
+            buildCategories();
+        });
+        root.addView(host, matchParent());
+        host.requestFocus();
     }
 
     private void openEmulator(String pkg) {
@@ -526,7 +602,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         searchBar = new EditText(this);
         searchBar.setSingleLine(true);
         searchBar.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        searchBar.setHint("Поиск: шахматы, гонки, 1 на 1…");
+        searchBar.setHint("Поиск по встроенным играм: змейка, 2048, 1 на 1…");
         searchBar.setTextColor(Color.parseColor("#F2ECDF"));
         searchBar.setHintTextColor(Color.parseColor("#6F6A5F"));
         searchBar.setTextSize(16);
@@ -546,8 +622,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 catalogQuery = s.toString();
+                screen = SCREEN_ALL;
                 buildCategories();
-                xmb.setCategoryIndex(1);
+                xmb.setCategoryIndex(0);
             }
 
             @Override
@@ -835,6 +912,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (gameHost != null) {
+                gameHost.requestExit();
+                return true;
+            }
             if (pongView != null) {
                 pongView.requestExit();
                 return true;
@@ -845,6 +926,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
             if (guide.isOpen()) {
                 guide.close();
+                return true;
+            }
+            if (!SCREEN_ROOT.equals(screen)) {
+                goBack();
                 return true;
             }
             finish();

@@ -9,7 +9,7 @@
 // 4. Версия и имя пакета согласованы, автообновление смотрит на этот репозиторий.
 // 5. CI собирает APK и выкладывает его в Release (без этого автообновление мертво).
 // ============================================================
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -42,12 +42,13 @@ const requires = [
   'app/src/main/java/com/pocketone/app/ui/Icons.java',
   'app/src/main/java/com/pocketone/app/update/Updater.java',
   'app/src/main/res/values/styles.xml',
-  'app/src/main/assets/catalog.json',
   'app/src/main/assets/servers.json',
-  'app/src/main/java/com/pocketone/app/data/CatalogData.java',
   'app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java',
   'app/src/main/java/com/pocketone/app/data/LanLobby.java',
   'app/src/main/java/com/pocketone/app/ui/PongView.java',
+  'app/src/main/java/com/pocketone/app/games/Game.java',
+  'app/src/main/java/com/pocketone/app/games/GameHostView.java',
+  'app/src/main/java/com/pocketone/app/games/GameCatalog.java',
   'app/src/main/res/xml/file_paths.xml',
   'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
   'README.md'
@@ -67,7 +68,9 @@ const javaFiles = [
   'ui/BootView.java',
   'ui/Icons.java',
   'data/Catalog.java',
-  'data/CatalogData.java',
+  'games/Game.java',
+  'games/GameHostView.java',
+  'games/GameCatalog.java',
   'data/EmulatorInstaller.java',
   'data/LanLobby.java',
   'ui/PongView.java',
@@ -159,19 +162,34 @@ ok(/withinBudget\(found, Storage\.BUDGET_BYTES\)/.test(main), 'сканер уч
 ok(/Storage\.summary/.test(main), 'на вкладке «Игры» видно «X из 60 ГБ»');
 
 
-// --- каталог, поиск, фильтры, лобби --------------------------
-const catalogJson = JSON.parse(read(`${A}/app/src/main/assets/catalog.json`));
-ok(catalogJson.total >= 100, 'в каталоге ' + catalogJson.total + ' игр (нужно ≥ 100)');
-ok(catalogJson.items.filter((i) => i.kind === 'browser').length >= 200,
-  'браузерных открытых игр: ' + catalogJson.items.filter((i) => i.kind === 'browser').length);
-ok(catalogJson.items.filter((i) => i.mode !== 'solo').length >= 25,
-  'сетевых и компанейских: ' + catalogJson.items.filter((i) => i.mode !== 'solo').length);
-ok(catalogJson.items.every((i) => i.license && i.title && i.modeLabel), 'у каждой записи есть лицензия, название и режим');
+// --- встроенные нативные игры --------------------------------
+const gamesDir = `${A}/app/src/main/java/com/pocketone/app/games`;
+const gameFiles = readdirSync(join(ROOT, gamesDir)).filter((f) => f.endsWith('.java'));
+const gameSources = gameFiles.map((f) => read(`${gamesDir}/${f}`));
+const playable = gameFiles.filter((f, i) => /extends Game\b/.test(gameSources[i]) && f !== 'Game.java');
+ok(playable.length >= 12, 'встроенных играбельных игр (классов): ' + playable.length);
+for (const required of ['snake', 'tetris', 'breakout', '2048', 'minesweeper', 'fifteen',
+  'invaders', 'flappy', 'memory', 'tictactoe', 'rps', 'reaction', 'pong-duo', 'arena']) {
+  ok(gameSources.some((src) => src.includes('"' + required)), 'есть игра ' + required);
+}
+const gameCatalog = read(`${gamesDir}/GameCatalog.java`);
+const entryCount = (gameCatalog.match(/new Entry\(/g) || []).length;
+ok(entryCount >= 15, 'записей в разделе «Игры»: ' + entryCount);
+for (const mode of ['mode:duel', 'mode:duo', 'mode:ffa', 'mode:solo']) {
+  ok(gameCatalog.includes(mode), 'есть каталог режима ' + mode.split(':')[1]);
+}
+ok(/public static List<Folder> folders/.test(gameCatalog), 'каталоги — это папки с играми');
+ok(/public static List<Entry> search/.test(gameCatalog), 'поиск по встроенным играм');
+ok(!/http/.test(gameCatalog), 'в каталоге игр нет ссылок в интернет');
 
-const catalogData = read(`${A}/app/src/main/java/com/pocketone/app/data/CatalogData.java`);
-ok(/public static List<Entry> filter/.test(catalogData), 'в каталоге есть поиск и фильтры');
-ok(/query.*mode.*kind/s.test(catalogData), 'фильтр по запросу, режиму и типу');
-ok(/catalog\.json/.test(catalogData), 'каталог читается из assets');
+const host = read(`${gamesDir}/GameHostView.java`);
+ok(/extends View/.test(host) && /onDraw/.test(host), 'игра рисуется родным View');
+ok(/postInvalidateOnAnimation/.test(host), 'игровой цикл на кадрах');
+ok(/onTouchEvent/.test(host) && /KeyEvent.KEYCODE_BACK/.test(host), 'управление касаниями и выход по BACK');
+
+const allGameSources = [host].concat(gameSources).join('\n');
+ok(!/WebView|loadUrl|Intent\.ACTION_VIEW/.test(allGameSources),
+  'в играх нет браузера и переходов по ссылкам');
 
 const installer = read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`);
 ok(/releases\/latest/.test(installer), 'эмуляторы скачиваются из GitHub Releases');
@@ -196,8 +214,12 @@ ok(/DataInputStream/.test(pong), 'состояние игры передаётс
 ok(/onTouchEvent/.test(pong), 'управление ракеткой пальцем');
 
 ok(/showSearch|searchBar/.test(main), 'в приложении есть экран поиска');
-ok(/cycle_mode/.test(main) && /cycle_kind/.test(main), 'фильтры каталога переключаются в меню');
-ok(/ЛОББИ/.test(main), 'есть вкладка лобби');
+ok(/GameCatalog\.folders\(\)/.test(main), 'каталоги открываются как папки в разделе «Игры»');
+ok(/GameCatalog\.search\(/.test(main), 'поиск идёт по встроенным играм');
+ok(/GameHostView/.test(main) && /openEntry/.test(main), 'игра запускается внутри приложения');
+ok(!/CatalogData/.test(main), 'браузерного каталога в приложении нет');
+ok(/SCREEN_FOLDERS/.test(main) && /SCREEN_ALL/.test(main), 'раздел «Игры» с подразделами');
+ok(/ЛОББИ/.test(main), 'есть раздел лобби');
 ok(/openEmulator/.test(main) && /EmulatorInstaller/.test(main), 'эмуляторы ставятся из приложения');
 
 // --- CI -------------------------------------------------------
