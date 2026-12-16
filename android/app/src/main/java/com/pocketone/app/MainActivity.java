@@ -1432,6 +1432,25 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     }
 
+    private void openTanks(int players) {
+        if (tanksView != null) return;
+        TanksView view = new TanksView(this);
+        tanksView = view;
+        view.setListener(this::closeTanks);
+        root.addView(view, matchParent());
+        view.requestFocus();
+        view.start(players);
+    }
+
+    private void closeTanks() {
+        if (tanksView == null) return;
+        tanksView.stop();
+        root.removeView(tanksView);
+        tanksView = null;
+        keepSelection = true;
+        buildCategories();
+    }
+
     private void openPong(Socket socket, boolean client) {
         if (pongView != null) return;
         PongView view = new PongView(this);
