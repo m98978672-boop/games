@@ -276,7 +276,7 @@ ok(/applyCategories/.test(main) && /keepSelection/.test(main),
   'после закрытия карточки курсор остаётся на той же игре');
 ok(/sameCard/.test(main), 'установка не закрывает чужую карточку');
 ok(/openDetail\(/.test(main), 'удаление живёт в подробной карточке игры');
-ok(/Apps\.uninstall/.test(main) && /Installed\.forget/.test(main),
+ok(/AppHider\.uninstall|Apps\.uninstall/.test(main) && /Installed\.forget/.test(main),
   'карточка умеет снимать игру с телефона и чистить запись');
 
 const tanks = read(`${A}/app/src/main/java/com/pocketone/app/ui/TanksView.java`);
@@ -330,6 +330,23 @@ for (const repo of ['Dariasteam/TowerJumper', 'HarmonyHoney/tiny_crate', 'HurTen
   'sidhant947/ArrowEscape', 'meikpiep/gauguin']) {
   ok(gh2.includes(repo), 'новая игра: ' + repo);
 }
+
+// --- 1.17.0: спрятать иконки и не потерять игру --------------------
+const hider = read(`${A}/app/src/main/java/com/pocketone/app/data/AppHider.java`);
+ok(/isDeviceOwner/.test(hider) && /setApplicationHidden/.test(hider),
+  'иконки прячутся через владельца устройства (Device Owner)');
+ok(/launch\(Context/.test(hider), 'спрятанную игру запускаем из приложения');
+ok(/uninstall\(Context/.test(hider), 'перед удалением иконка возвращается на место');
+ok(/hide_icons/.test(main) && /toggleHiddenIcons/.test(main),
+  'в меню есть переключатель «спрятать иконки»');
+ok(manifest.includes('.data.PocketAdmin') && manifest.includes('BIND_DEVICE_ADMIN'),
+  'админ-компонент объявлен в манифесте');
+ok(existsSync(join(ROOT, 'android/app/src/main/res/xml/device_admin.xml')),
+  'есть описание политик администратора');
+ok(/rescan_installed/.test(main), 'в «Скачанном» есть поиск установленных игр');
+ok(/syncInstalledLibrary\(\);\s*\n\s*buildCategories\(\);\s*\n\s*checkPendingInstall/.test(main),
+  'при возврате в приложение список сверяется с телефоном');
+ok(/'скрыта'|спрятано/.test(main), 'видно, что игра спрятана');
 
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);

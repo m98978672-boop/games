@@ -33,6 +33,7 @@ import android.widget.Toast;
 
 import com.pocketone.app.data.Catalog;
 import com.pocketone.app.data.EmulatorInstaller;
+import com.pocketone.app.data.AppHider;
 import com.pocketone.app.data.Apps;
 import com.pocketone.app.data.GameLibrary;
 import com.pocketone.app.data.GameArt;
@@ -376,6 +377,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
             syncInstalledLibrary();
             XmbView.Category doneCat = new XmbView.Category("СКАЧАННОЕ", Icons.CAT_GAMES);
             doneCat.items.add(backItem());
+            doneCat.items.add(new XmbView.Item("Проверить телефон на игры",
+                    "если игра установилась, но её тут нет — найдём и добавим", 0,
+                    "rescan_installed", false, Icons.GAME, 1));
             int shown = 0;
             int missing = 0;
             java.util.Set<String> seen = new java.util.HashSet<>();
@@ -384,9 +388,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 if (!key.isEmpty() && !seen.add(key)) continue;
                 boolean present = Apps.findPackage(this, item.pkg, item.title) != null;
                 String kind = item.emulator ? "эмулятор" : "игра";
+                boolean hidden = present && AppHider.isHidden(this, item.pkg);
                 doneCat.items.add(new XmbView.Item(
                         present ? item.title : item.title + " (не найдено)",
-                        present ? kind + " · установлено · Открыть"
+                        present ? kind + " · установлено" + (hidden ? " · спрятано" : "") + " · Открыть"
                                 : kind + " · не видно на телефоне · нажмите, чтобы скачать снова",
                         present ? green : 0xFFFFC857,
                         item, false, item.emulator ? Icons.CAT_EMULATORS : Icons.GAME,
@@ -438,6 +443,18 @@ public class MainActivity extends Activity implements XmbView.Callback {
             deskCat.items.add(new XmbView.Item("Как это работает",
                     "почему Android не даёт прятать чужие иконки — и что делаем мы", 0,
                     "desktop_help", false, Icons.CAT_UPDATES, 1));
+            deskCat.items.add(new XmbView.Item(
+                    AppHider.isDeviceOwner(this)
+                            ? (AppHider.isEnabled(this) ? "Иконки игр спрятаны — включено"
+                            : "Спрятать иконки игр (владелец устройства)")
+                            : "Спрятать иконки игр совсем",
+                    AppHider.isDeviceOwner(this)
+                            ? (AppHider.isEnabled(this)
+                            ? "нажмите, чтобы вернуть иконки на рабочий стол"
+                            : "иконки пропадут из лаунчера · игры запускаются только здесь")
+                            : "Android не даёт прятать чужие иконки — включаем режим владельца по ADB",
+                    AppHider.isDeviceOwner(this) ? 0xFF7CFFB2 : 0xFFFFC857,
+                    "hide_icons", false, Icons.CAT_UPDATES, 1));
             deskCat.items.add(new XmbView.Item("Папка игр на столе (виджет)",
                     "Pocket One сам создаёт папку: только ваши игры, тап — запуск", 0,
                     "pin_widget", false, Icons.CAT_UPDATES, 1));
@@ -747,6 +764,19 @@ public class MainActivity extends Activity implements XmbView.Callback {
             case "be_home":
                 becomeHome();
                 break;
+            case "rescan_installed": {
+                syncInstalledLibrary();
+                int found = Installed.count(this);
+                xmb.showMessage(found == 0
+                        ? "Игр не нашли — скачайте что-нибудь из каталога"
+                        : "Нашли и добавили: " + found);
+                keepSelection = true;
+                buildCategories();
+                break;
+            }
+            case "hide_icons":
+                toggleHiddenIcons();
+                break;
             case "pin_widget":
                 pinGamesWidget();
                 break;
@@ -825,14 +855,16 @@ public class MainActivity extends Activity implements XmbView.Callback {
         card.setContent(title, body, meta);
         card.setState(installed, false);
         card.setStatus(installed
-                ? "установлено · «Открыть» запускает игру, «Удалить» убирает с телефона"
+                ? (AppHider.isHidden(this, pkg)
+                ? "спрятано с рабочего стола · «Открыть» запускает, «Удалить» убирает"
+                : "установлено · «Открыть» запускает игру, «Удалить» убирает с телефона")
                 : "нажмите «Скачать APK» — без браузера и страниц");
         card.setActions(new GameCardView.Actions() {
             @Override
             public void onPrimary() {
                 boolean present = Apps.findPackage(MainActivity.this, cardPkg, cardTitle) != null;
                 if (present) {
-                    if (Apps.launch(MainActivity.this, cardPkg, cardTitle)) {
+                    if (AppHider.launch(MainActivity.this, cardPkg, cardTitle)) {
                         Installed.remember(MainActivity.this, cardPkg, cardTitle, false);
                         xmb.showMessage("Открываю " + cardTitle);
                         return;
@@ -858,7 +890,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     xmb.showMessage(cardTitle + " убрана из списка");
                     return;
                 }
-                if (!Apps.uninstall(MainActivity.this, real)) {
+                if (!AppHider.uninstall(MainActivity.this, real)) {
                     xmb.showMessage("Удаление недоступно на этом устройстве");
                     return;
                 }
@@ -978,6 +1010,29 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     }
 
+    /** Спрятать/показать иконки игр (нужен режим владельца устройства). */
+    private void toggleHiddenIcons() {
+        if (!AppHider.isDeviceOwner(this)) {
+            xmb.showMessage("Включите режим владельца: adb shell dpm set-device-owner "
+                    + getPackageName() + "/.data.PocketAdmin");
+            xmb.showMessage("Потом эта кнопка спрячет иконки всех игр");
+            return;
+        }
+        if (AppHider.isEnabled(this)) {
+            int shown = AppHider.showAll(this);
+            xmb.showMessage("Иконки вернулись на рабочий стол: " + shown);
+            keepSelection = true;
+            buildCategories();
+            return;
+        }
+        int hidden = AppHider.hideAll(this);
+        xmb.showMessage(hidden > 0
+                ? "Спрятано игр: " + hidden + " — на столе их больше нет"
+                : "Пока нечего прятать: сначала скачайте игры");
+        keepSelection = true;
+        buildCategories();
+    }
+
     /** Открывает системный выбор домашнего экрана: выбираем Pocket One. */
     private void becomeHome() {
         if (usingHomeMode()) {
@@ -1090,6 +1145,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         final String pkg = real == null ? guess : real;
         Apps.invalidateCache();
         Installed.remember(this, pkg, title, isEmulatorPackage(pkg));
+        if (AppHider.isEnabled(this) && AppHider.isDeviceOwner(this)) {
+            AppHider.setHidden(this, pkg, true);
+        }
         clearPending();
         keepSelection = true;
         buildCategories();
@@ -1589,6 +1647,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             registerReceiver(installReceiver, installs);
         }
         Apps.invalidateCache();
+        syncInstalledLibrary();
         buildCategories();
         checkPendingInstall();
         if (xmb != null && xmb.getVisibility() == View.VISIBLE) maybeCheckUpdate(false);

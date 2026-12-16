@@ -14,6 +14,7 @@ import android.widget.RemoteViews;
 
 import com.pocketone.app.MainActivity;
 import com.pocketone.app.R;
+import com.pocketone.app.data.AppHider;
 import com.pocketone.app.data.Apps;
 import com.pocketone.app.data.Installed;
 
@@ -50,7 +51,7 @@ public class GamesWidgetProvider extends AppWidgetProvider {
         if (ACTION_LAUNCH.equals(action)) {
             String pkg = intent.getStringExtra(EXTRA_PKG);
             String title = intent.getStringExtra(EXTRA_TITLE);
-            if (pkg != null && Apps.launch(context, pkg, title)) return;
+            if (pkg != null && AppHider.launch(context, pkg, title)) return;
             if (pkg != null) Installed.forget(context, pkg);
             openApp(context);
             return;
