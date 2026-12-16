@@ -69,6 +69,54 @@ public final class GitHubGames {
     private static final Map<String, String> DESCRIPTIONS = new LinkedHashMap<>();
 
     static {
+        DESCRIPTIONS.put("Commander Keen 1–7",
+                "Нативный порт всех семи эпизодов Commander Keen — тех самых DOS-платформеров про мальчика-гения. Оригинальные уровни и физика, без эмулятора: движок собран под Android, нужны только файлы игры, которые он находит сам или просит подложить.");
+        DESCRIPTIONS.put("Cube Run",
+                "Трёхмерный раннер: вы куб, дорога сама подкидывает препятствия, надо успеть свернуть. Короткие забеги, простые свайпы, без рекламы и интернета.");
+        DESCRIPTIONS.put("Paper Loop",
+                "Захват территории на бумажном поле: обводите площади, отрезайте соперников, не подставляйте хвост. Есть режим против ботов, работает без сети.");
+        DESCRIPTIONS.put("Samurai Game",
+                "Небольшое приключение про самурая: уровни, враги, прыжки и удары. Сделано на Godot, управление рассчитано на экран телефона.");
+        DESCRIPTIONS.put("Destination Sol",
+                "Продолжение Destination Sol: летаете на корабле по звёздным системам, торгуете, дерётесь с пиратами и апгрейдите корабль. Один большой открытый мир в кармане.");
+        DESCRIPTIONS.put("Quilly's Adventure",
+                "Платформер-приключение с видом сбоку: бег, прыжки, враги и предметы. Написан на Kotlin + LibGDX, отличный пример аккуратной мобильной игры.");
+        DESCRIPTIONS.put("Falling Blocks",
+                "Аркада на реакцию: сверху падают блоки разных цветов, ловите только свои и не давайте им заполнить экран. Просто, быстро, без рекламы.");
+        DESCRIPTIONS.put("Braincup",
+                "Набор коротких упражнений: запомнить последовательность, найти пару, посчитать в уме. Есть статистика прогресса и настройка сложности.");
+        DESCRIPTIONS.put("Pushy Island",
+                "Головоломка про толкание ящиков: каждое движение важно, отменить ход нельзя. Ремейк старой игры из Lernwerkstatt 7 со всеми уровнями.");
+        DESCRIPTIONS.put("Munkiki",
+                "Та самая встроенная игра с кнопочных Nokia: тяните линии, соединяйте точки, не дайте полю заполниться. Ностальгия в чистом виде.");
+        DESCRIPTIONS.put("Pixel Wheels",
+                "Гонки с видом сверху: пиксельные трассы, оружие, апгрейды и несколько машин. Есть кубки, быстрые заезды и разделённый экран на одном устройстве.");
+        DESCRIPTIONS.put("Oubliettes",
+                "Головоломка-нунограммы: по числам в строках и столбцах восстановите стены подземелья. Кампания, случайные уровни и режим на время.");
+        DESCRIPTIONS.put("Chess Puzzles",
+                "Тысячи задач из реальных партий: мат в один, вилка, связка. Решается офлайн, есть подсказки и рейтинг сложности.");
+        DESCRIPTIONS.put("Pocket Broomball",
+                "Спортивная аркада: проведите мяч через поле и забейте в ворота, обходя защитников. Короткие матчи, простые свайпы, без рекламы.");
+        DESCRIPTIONS.put("Compose Bird",
+                "Тот самый полёт между трубами: одно касание — взмах, ошибка — конец. Написан на Compose, весит копейки, работает офлайн.");
+        DESCRIPTIONS.put("Cornucobia",
+                "Быстрая аркада: уклоняйтесь, стреляйте, собирайте бонусы. Сделана на Godot 4 как открытый проект — удобно смотреть, как такие игры устроены.");
+        DESCRIPTIONS.put("Everest",
+                "Расставьте числа так, чтобы все условия сошлись — как восхождение, где каждый шаг опирается на предыдущий. Без таймеров, думать можно сколько угодно.");
+        DESCRIPTIONS.put("CPU Defense",
+                "Волны врагов идут по дорожкам процессора, а вы расставляете «башни»-инструкции. Классическая механика tower defense с необычной темой.");
+        DESCRIPTIONS.put("Cifras y Letras",
+                "Испанская телевикторина: из чисел получить нужное число арифметикой или собрать самое длинное слово из букв. Отличный способ освежить язык и счёт.");
+        DESCRIPTIONS.put("Colorful",
+                "Маленькая цветная аркада, сделанная за 48 часов на Ludum Dare: собирайте оттенки, избегайте столкновений. История в 7 мегабайтах.");
+        DESCRIPTIONS.put("Magic Ling Pixel Dungeon",
+                "Китайская модификация Shattered Pixel Dungeon: новые классы, предметы и баланс. Полностью на китайском — заодно тренировка языка.");
+        DESCRIPTIONS.put("Puzzle Suite",
+                "Сборник маленьких задач на логику и внимание: каждая решается за пару минут, всего их больше трёхсот. Без рекламы и интернета.");
+        DESCRIPTIONS.put("ShootAR",
+                "Дополненная реальность: враги появляются вокруг вас через камеру, стрелять надо наведением. Нужен телефон с поддержкой ARCore.");
+        DESCRIPTIONS.put("Trampoline",
+                "Jeu de lettres: подбрасывайте буквы и составляйте слова — на одном телефоне до четырёх игроков. Интерфейс на французском, словарь тоже.");
         DESCRIPTIONS.put("TowerJumper",
                 "Прыжковый платформер про башню: этаж за этажом, с новыми способностями и "
                         + "ловушками. Управление рассчитано на палец, уровни короткие — удобно "
@@ -224,6 +272,78 @@ public final class GitHubGames {
                 "retrowars", "аркада", "ffa", "2–4", "GPL-3.0", "ретро-аркады против друзей"));
         ALL.add(new Game("Simutrans", "simutrans/simutrans", "org.simutrans.simutrans",
                 "simuandroid", "стратегия", "solo", "1", "Artistic-1.0", "транспортная империя"));
+        ALL.add(new Game("Commander Keen 1–7", "CrossplayGaming/megarocket", "org.crossplaygaming.megarocket", "Android",
+                "аркада", "solo", "1", "GPL-2.0",
+                "все семь частей Commander Keen в одном APK"));
+        ALL.add(new Game("Cube Run", "Eve-146T/cube-run", "com.eve146t.cuberun", "apk",
+                "аркада", "solo", "1", "GPL-3.0",
+                "бесконечный забег, где вы — куб"));
+        ALL.add(new Game("Paper Loop", "Eve-146T/paper-loop", "com.eve146t.paperloop", "arm64-v8a",
+                "аркада", "ffa", "1–4", "GPL-3.0",
+                "paper.io, но лучше и офлайн"));
+        ALL.add(new Game("Samurai Game", "Lucass97/SamuraiGame", "com.lucass97.samuraigame", "SamuraiGame",
+                "аркада", "solo", "1", "GPL-3.0",
+                "приключение самурая на Godot"));
+        ALL.add(new Game("Destination Sol", "MovingBlocks/DestinationSol", "org.destinationsol.android", "android-release",
+                "аркада", "solo", "1", "Apache-2.0",
+                "космический шутер с открытым миром"));
+        ALL.add(new Game("Quilly's Adventure", "Quillraven/Quilly-s-Adventure", "com.quillraven.quillysadventure", "quilly",
+                "платформер", "solo", "1", "MIT",
+                "маленькое приключение на Kotlin"));
+        ALL.add(new Game("Falling Blocks", "Sajeg/falling-blocks", "com.sajeg.fallingblocks", "Android",
+                "логика", "solo", "1", "MIT",
+                "собирайте блоки своего цвета"));
+        ALL.add(new Game("Braincup", "SimonSchubert/Braincup", "com.simonschubert.braincup", "android",
+                "логика", "solo", "1", "Apache-2.0",
+                "тренажёр памяти, внимания и счёта"));
+        ALL.add(new Game("Pushy Island", "SoWieMarkus/pushy-island-android", "com.sowiemarkus.pushyisland", "pushy",
+                "логика", "solo", "1", "открытый код",
+                "ремейк классической Pushy Island"));
+        ALL.add(new Game("Munkiki", "SzJoakim93/Munkiki-android", "com.szjoakim93.munkiki", "Munkiki",
+                "ретро", "solo", "1", "открытый код",
+                "ремейк игры с Nokia 3410"));
+        ALL.add(new Game("Pixel Wheels", "agateau/pixelwheels", "com.agateau.pixelwheels", "apk",
+                "гонки", "ffa", "1–4", "GPL-3.0",
+                "ретро-гонки сверху вниз"));
+        ALL.add(new Game("Oubliettes", "all3f0r1/oubliettes", "com.all3f0r1.oubliettes", "apk",
+                "логика", "solo", "1", "GPL-3.0",
+                "подземелье-логика: найди стены"));
+        ALL.add(new Game("Chess Puzzles", "cocodedk/chess-puzzles", "dk.cocode.chesspuzzles", "ChessPuzzles",
+                "настольные", "duel", "1–2", "Apache-2.0",
+                "тактика из настоящих партий Lichess"));
+        ALL.add(new Game("Pocket Broomball", "dulvui/pocket-broomball", "com.dulvui.pocketbroomball", "PocketBroomball",
+                "аркада", "solo", "1", "AGPL-3.0",
+                "метание мяча клюшкой на льду"));
+        ALL.add(new Game("Compose Bird", "ellisonchan/ComposeBird", "com.ellisonchan.composebird", "ComposeBird",
+                "аркада", "solo", "1", "MIT",
+                "Flappy Bird на Jetpack Compose"));
+        ALL.add(new Game("Cornucobia", "etherealxx/cornucobia", "com.etherealxx.cornucobia", "arm",
+                "аркада", "solo", "1", "Apache-2.0",
+                "аркадная стрелялка на Godot 4"));
+        ALL.add(new Game("Everest", "mwageringel/everest", "de.mwageringel.everest", "everest",
+                "логика", "solo", "1", "GPL-3.0",
+                "математическая головоломка про горы"));
+        ALL.add(new Game("CPU Defense", "ochadenas/cpudefense", "com.ochadenas.cpudefense", "app-release",
+                "стратегия", "solo", "1", "MIT",
+                "tower defense в мире процессоров"));
+        ALL.add(new Game("Cifras y Letras", "pacoandres/cifrasoletras", "com.pacoandres.cifrasoletras", "cifrasoletras",
+                "логика", "solo", "1", "GPL-3.0",
+                "испанская игра «цифры и буквы»"));
+        ALL.add(new Game("Colorful", "suve/LD25", "fi.suve.colorful", "android",
+                "аркада", "solo", "1", "открытый код",
+                "игра с Ludum Dare 2012"));
+        ALL.add(new Game("Magic Ling Pixel Dungeon", "LingASDJ/Magic_Ling_Pixel_Dungeon", "com.magicling.pixeldungeon", "APK",
+                "рогалик", "solo", "1", "GPL-3.0",
+                "Pixel Dungeon на китайском, 5 лет разработки"));
+        ALL.add(new Game("Puzzle Suite", "sidhant947/Puzzle", "com.sidhant.puzzlesuite", "arm64",
+                "логика", "solo", "1", "GPL-3.0",
+                "300+ минималистичных головоломок"));
+        ALL.add(new Game("ShootAR", "AnimaRain/ShootAR", "com.animarain.shootar", "shootar",
+                "аркада", "solo", "1", "MIT",
+                "AR-шутер: враги в вашей комнате"));
+        ALL.add(new Game("Trampoline", "MaximilienNaveau/trampoline", "com.maximilien.trampoline", "android",
+                "настольные", "ffa", "1–4", "GPL-3.0",
+                "французская игра в слова на четверых"));
         ALL.add(new Game("TowerJumper", "Dariasteam/TowerJumper", "com.dariasteam.towerjumper",
                 "TowerJumper", "платформер", "solo", "1", "GPL-3.0",
                 "прыжки по башне, способности и этажи"));
@@ -288,6 +408,7 @@ public final class GitHubGames {
                 "PS1, аркады, фэнтези-консоль — всё с телефона");
         for (String title : new String[]{"DevilutionX", "OpenBOR", "TIC-80", "RetroWars",
                 "Tankzors", "Tanks (Qt, с GitHub)", "Tiny Crate", "Astro Loop", "Tetris",
+                "Commander Keen 1–7", "Munkiki", "Colorful", "Magic Ling Pixel Dungeon",
                 "ROTA: Bend Gravity", "Klooni 1010!"}) {
             for (Game game : ALL) {
                 if (game.title.equals(title)) folder.games.add(game);

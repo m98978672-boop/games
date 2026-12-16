@@ -9,9 +9,9 @@ GitHub Releases и загрузочная анимация из двух фаз.
 
 Сборка зелёная, файл лежит в релизе (≈1,44 МБ, ставится на телефон напрямую):
 
-**https://github.com/m98978672-boop/games/releases/download/pocket-one-v1.18.0/pocket-one.apk**
+**https://github.com/m98978672-boop/games/releases/download/pocket-one-v1.19.0/pocket-one.apk**
 
-Страница релиза: **https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.18.0**
+Страница релиза: **https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.19.0**
 
 > **Важно при переходе с 1.0.0/1.1.0:** те сборки подписывались случайным debug-ключом раннера,
 > поэтому Android отвечал «Приложение не установлено, так как оно конфликтует с другим пакетом».
@@ -31,6 +31,18 @@ GitHub Releases и загрузочная анимация из двух фаз.
 
 - **Actions → Pocket One APK → artifact `pocket-one-apk`** — после любого пуша в `android/**`;
 - **Releases** с тегом `pocket-one-v1.1.0` — оттуда приложение обновляет себя само.
+
+## Что нового в 1.19.0
+
+- **Каталог вырос до 55 игр** (+24 новых), все — с открытым кодом и APK в релизах GitHub.
+- **Старые игры в родном виде:** Commander Keen 1–7 (нативный порт DOS-платформеров),
+  Munkiki (ремейк игры с Nokia 3410), Colorful (Ludum Dare 2012), Magic Ling Pixel Dungeon
+  (китайская модификация Pixel Dungeon), Pushy Island (ремейк из Lernwerkstatt 7),
+  Trampoline (французская игра в слова на 1–4 игроков), Cifras y Letras (испанская викторина).
+- Новые жанры: гонки (Pixel Wheels на 1–4), tower defense (CPU Defense), космический шутер
+  (Destination Sol), шахматные задачи (Chess Puzzles), AR-шутер (ShootAR).
+- **Лимит веса:** APK тяжелее 100 МБ не скачивается — установщик отбрасывает такие файлы
+  ещё на этапе просмотра релиза, так что «случайно 500 МБ» не прилетит.
 
 ## Что нового в 1.18.0
 

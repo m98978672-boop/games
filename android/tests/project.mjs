@@ -369,6 +369,17 @@ ok(/line2/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`)
 ok(/lift/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`)),
   'сообщение не наезжает на плашку загрузки');
 
+// --- 1.19.0: каталог до 55 и лимит веса ------------------------
+ok(/MAX_APK_BYTES/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`)),
+  'APK тяжелее 100 МБ не скачивается');
+const gh3 = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
+for (const repo of ['CrossplayGaming/megarocket', 'agateau/pixelwheels', 'ochadenas/cpudefense',
+  'suve/LD25', 'SzJoakim93/Munkiki-android', 'MaximilienNaveau/trampoline',
+  'LingASDJ/Magic_Ling_Pixel_Dungeon', 'all3f0r1/oubliettes']) {
+  ok(gh3.includes(repo), 'старая игра с GitHub: ' + repo);
+}
+ok(!/com\.simon schubert/.test(gh3), 'у всех игр корректные имена пакетов');
+
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);
