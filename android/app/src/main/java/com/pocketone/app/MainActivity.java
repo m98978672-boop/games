@@ -142,6 +142,19 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     };
 
+    /** Запись экрана «Удаление»: что именно снимать с телефона. */
+    private static final class Remove {
+        final String pkg;
+        final String title;
+        final boolean emulator;
+
+        Remove(String pkg, String title, boolean emulator) {
+            this.pkg = pkg;
+            this.title = title;
+            this.emulator = emulator;
+        }
+    }
+
     private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
