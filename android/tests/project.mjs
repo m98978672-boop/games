@@ -49,6 +49,8 @@ const requires = [
   'app/src/main/java/com/pocketone/app/data/GitHubGames.java',
   'app/src/main/java/com/pocketone/app/data/Apps.java',
   'app/src/main/java/com/pocketone/app/data/Installed.java',
+  'app/src/main/java/com/pocketone/app/data/GameArt.java',
+  'app/src/main/java/com/pocketone/app/ui/GameCardView.java',
   'app/src/main/res/xml/file_paths.xml',
   'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
   'README.md'
@@ -71,6 +73,8 @@ const javaFiles = [
   'data/GitHubGames.java',
   'data/Apps.java',
   'data/Installed.java',
+  'data/GameArt.java',
+  'ui/GameCardView.java',
   'data/EmulatorInstaller.java',
   'data/EmulatorInstaller.java',
   'data/LanLobby.java',
@@ -183,6 +187,21 @@ ok(/public static final List<Game> ALL/.test(ghGames), 'каталог игр �
 ok(/public static List<Folder> folders/.test(ghGames), 'каталоги — папки по режимам и жанрам');
 ok(/public static List<Game> search/.test(ghGames), 'поиск по играм каталога');
 ok(!/http/.test(ghGames), 'в каталоге нет ссылок в браузер');
+const descCount = (ghGames.match(/DESCRIPTIONS\.put\(/g) || []).length;
+ok(descCount >= 18, 'у игр есть описания: ' + descCount);
+
+const art = read(`${A}/app/src/main/java/com/pocketone/app/data/GameArt.java`);
+ok(/getApplicationIcon/.test(art), 'аватарка берётся из иконки установленной игры');
+ok(/github\.com\//.test(art), 'иначе качается картинка проекта с GitHub');
+ok(/fallback/.test(art) && /LinearGradient/.test(art),
+  'если картинки нет — текстура доводится до аватарки');
+ok(/getCacheDir/.test(art), 'аватарки кэшируются, чтобы не качать дважды');
+
+const card = read(`${A}/app/src/main/java/com/pocketone/app/ui/GameCardView.java`);
+ok(/Открыть/.test(card) && /Скачать APK/.test(card) && /Удалить/.test(card),
+  'в карточке есть действия: открыть, скачать, удалить');
+ok(/clipPath/.test(card) && /wrap\(/.test(card),
+  'аватарка вписана в круг, текст переносится по ширине');
 
 const apps = read(`${A}/app/src/main/java/com/pocketone/app/data/Apps.java`);
 ok(/getLaunchIntentForPackage/.test(apps), 'установленная игра запускается из приложения');
@@ -215,8 +234,14 @@ ok(/onTouchEvent/.test(pong), 'управление ракеткой пальц�
 ok(/showSearch|searchBar/.test(main), 'в приложении есть экран поиска');
 ok(/GitHubGames\.folders\(\)/.test(main), 'каталоги открываются как папки в разделе «Игры»');
 ok(/GitHubGames\.search\(/.test(main), 'поиск идёт по играм каталога');
-ok(/openEntry/.test(main) && /Apps\.launch/.test(main),
-  'игра качается и запускается из приложения');
+ok(/openGameCard/.test(main) && /Apps\.launch/.test(main),
+  'у каждой игры своя карточка с запуском');
+ok(/GameCardView/.test(main) && /GameArt/.test(main),
+  'карточка игры показывает аватарку и описание');
+ok(/setStatus|pollInstall/.test(main), 'карточка сообщает о ходе загрузки и установки');
+ok(/KEY_PENDING_PKG/.test(main) && /checkPendingInstall/.test(main),
+  'ожидание установки сохраняется и проверяется после возврата');
+ok(/labelOf|normalize/.test(main), 'установку узнаём и по другому имени пакета');
 ok(/startApkDownload/.test(main), 'нажатие карточки сразу начинает загрузку APK');
 ok(/showServersHelp/.test(main), 'у серверов есть объяснение');
 ok(/SCREEN_DOWNLOADS/.test(main) && /Скачанное/.test(main),
