@@ -77,7 +77,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private static final String SCREEN_EMULATORS = "emulators";
     private static final String SCREEN_LOBBY = "lobby";
     private static final String SCREEN_DOWNLOADS = "downloads";
-    private static final String SCREEN_REMOVE = "remove";
     private static final String SCREEN_DESKTOP = "desktop";
     private static final String KEY_PENDING_PKG = "pending_pkg";
     private static final String KEY_PENDING_TITLE = "pending_title";
@@ -92,6 +91,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private PongView pongView;
     private GameCardView gameCard;
     private GitHubGames.Game cardGame;
+    private String cardPkg;
+    private String cardTitle;
     private static final java.util.Set<String> artRequested = new java.util.HashSet<>();
 
     private final List<GameLibrary.Game> games = new ArrayList<>();
@@ -147,19 +148,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
         }
     };
-
-    /** Запись экрана «Удаление»: что именно снимать с телефона. */
-    private static final class Remove {
-        final String pkg;
-        final String title;
-        final boolean emulator;
-
-        Remove(String pkg, String title, boolean emulator) {
-            this.pkg = pkg;
-            this.title = title;
-            this.emulator = emulator;
-        }
-    }
 
     private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
         @Override
@@ -372,11 +360,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
             syncInstalledLibrary();
             XmbView.Category doneCat = new XmbView.Category("СКАЧАННОЕ", Icons.CAT_GAMES);
             doneCat.items.add(backItem());
-            if (!Installed.all(this).isEmpty()) {
-                doneCat.items.add(new XmbView.Item("✕ Удалить игру",
-                        "убрать с телефона и из этого списка — одной кнопкой", 0,
-                        "go:" + SCREEN_REMOVE, false, Icons.CAT_GAMES, 2));
-            }
             int shown = 0;
             int missing = 0;
             java.util.Set<String> seen = new java.util.HashSet<>();
@@ -422,32 +405,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     : shown + " установлено · всё запускается отсюда"
                     + (missing > 0 ? " · " + missing + " не найдено" : "");
             categories.add(doneCat);
-            xmb.setCategories(categories);
-            return;
-        }
-
-        if (SCREEN_REMOVE.equals(screen)) {
-            XmbView.Category wipeCat = new XmbView.Category("УДАЛЕНИЕ", Icons.CAT_GAMES);
-            wipeCat.items.add(backItem());
-            int total = 0;
-            for (Installed.Item item : Installed.all(this)) {
-                boolean present = Apps.findPackage(this, item.pkg, item.title) != null;
-                wipeCat.items.add(new XmbView.Item(
-                        "✕ " + item.title,
-                        present ? "удалить игру с телефона (спросим подтверждение)"
-                                : "нет на телефоне · убрать из списка",
-                        0xFFE2574C, new Remove(item.pkg, item.title, item.emulator),
-                        false, item.emulator ? Icons.CAT_EMULATORS : Icons.GAME, 2));
-                total++;
-            }
-            if (total == 0) {
-                wipeCat.items.add(new XmbView.Item("Список пуст",
-                        "сначала скачайте игру в каталоге", 0, "go:" + SCREEN_ALL,
-                        false, Icons.GAME, 1));
-            }
-            wipeCat.summary = total == 0 ? "нечего удалять"
-                    : total + " записей · нажатие удаляет игру с телефона";
-            categories.add(wipeCat);
             xmb.setCategories(categories);
             return;
         }
@@ -542,9 +499,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Скачанное (" + Installed.count(this) + ")",
                 "всё, что уже установлено — открыть в один тап, без поиска иконок", green,
                 "go:" + SCREEN_DOWNLOADS, false, Icons.GAME, 1));
-        gamesCat.items.add(new XmbView.Item("Удалить игры",
-                Installed.count(this) + " установлено · кнопка удаления для каждой игры", 0,
-                "go:" + SCREEN_REMOVE, false, Icons.GAME, 2));
         gamesCat.items.add(new XmbView.Item("Рабочий стол",
                 usingHomeMode() ? "иконок игр нет — Pocket One домашний экран"
                         : "скрыть иконки игр с рабочего стола", 0,
@@ -675,7 +629,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
         List<GuideView.Entry> entries = new ArrayList<>();
         entries.add(new GuideView.Entry("Игры", "▶", () -> openScreen(SCREEN_ALL)));
         entries.add(new GuideView.Entry("Скачанное", "▤", () -> openScreen(SCREEN_DOWNLOADS)));
-        entries.add(new GuideView.Entry("Удалить игры", "✕", () -> openScreen(SCREEN_REMOVE)));
         entries.add(new GuideView.Entry("Рабочий стол", "▣", () -> openScreen(SCREEN_DESKTOP)));
         entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
         entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
@@ -699,23 +652,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
             openGameCard((GitHubGames.Game) item.tag);
             return;
         }
-        if (item.tag instanceof Remove) {
-            Remove remove = (Remove) item.tag;
-            boolean present = Apps.findPackage(this, remove.pkg, remove.title) != null;
-            if (!present) {
-                Installed.forget(this, remove.pkg);
-                xmb.showMessage(remove.title + " убрана из списка");
-                openScreen(SCREEN_REMOVE);
-                return;
-            }
-            if (Apps.uninstall(this, remove.pkg)) {
-                xmb.showMessage("Подтвердите удаление " + remove.title);
-            } else {
-                xmb.showMessage("Удаление недоступно на этом устройстве");
-            }
-            return;
-        }
-
         if (item.tag instanceof Installed.Item) {
             Installed.Item done = (Installed.Item) item.tag;
             if (!Apps.launch(this, done.pkg, done.title)) {
@@ -835,42 +771,64 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     private void openGameCard(GitHubGames.Game game) {
-        if (gameCard != null) return;
-        cardGame = game;
-        GameCardView card = new GameCardView(this);
-        gameCard = card;
-        boolean installed = Apps.findPackage(this, game.pkg, game.title) != null;
-        card.setContent(game.title, game.description(),
+        openDetail(game.pkg, game.title, game.description(),
                 game.genre + " · " + GitHubGames.modeName(game.mode) + " · " + game.players
-                        + " чел. · " + game.license + " · " + game.repo);
+                        + " чел. · " + game.license + " · " + game.repo,
+                game);
+    }
+
+    /**
+     * Подробная карточка: описание, аватарка и все действия, включая удаление.
+     * Удаление живёт только здесь — в списках его нет.
+     */
+    private void openDetail(String pkg, String title, String body, String meta,
+                            GitHubGames.Game download) {
+        if (gameCard != null) return;
+        cardGame = download;
+        cardPkg = pkg;
+        cardTitle = title;
+
+        final GameCardView card = new GameCardView(this);
+        gameCard = card;
+        final boolean installed = Apps.findPackage(this, pkg, title) != null;
+        card.setContent(title, body, meta);
         card.setState(installed, false);
         card.setStatus(installed
-                ? "установлено · запускается с телефона"
+                ? "установлено · «Открыть» запускает игру, «Удалить» убирает с телефона"
                 : "нажмите «Скачать APK» — без браузера и страниц");
         card.setActions(new GameCardView.Actions() {
             @Override
             public void onPrimary() {
-                if (Apps.findPackage(MainActivity.this, game.pkg, game.title) != null) {
-                    if (Apps.launch(MainActivity.this, game.pkg, game.title)) {
-                        Installed.remember(MainActivity.this, game.pkg, game.title, false);
+                if (Apps.findPackage(MainActivity.this, cardPkg, cardTitle) != null) {
+                    if (Apps.launch(MainActivity.this, cardPkg, cardTitle)) {
+                        Installed.remember(MainActivity.this, cardPkg, cardTitle, false);
                         return;
                     }
                 }
-                startGameDownload(game);
+                if (cardGame != null) {
+                    startGameDownload(cardGame);
+                } else {
+                    xmb.showMessage("Игра не установлена — найдите её в каталоге");
+                }
             }
 
             @Override
             public void onRemove() {
-                String real = Apps.findPackage(MainActivity.this, game.pkg, game.title);
+                String real = Apps.findPackage(MainActivity.this, cardPkg, cardTitle);
                 if (real == null) {
+                    Installed.forget(MainActivity.this, cardPkg);
+                    GamesWidgetProvider.refresh(MainActivity.this);
                     closeGameCard();
+                    xmb.showMessage(cardTitle + " убрана из списка");
                     return;
                 }
-                try {
-                    startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + real)));
-                } catch (Exception e) {
+                if (!Apps.uninstall(MainActivity.this, real)) {
                     xmb.showMessage("Удаление недоступно на этом устройстве");
+                    return;
                 }
+                Installed.forget(MainActivity.this, real);
+                GamesWidgetProvider.refresh(MainActivity.this);
+                xmb.showMessage("Подтвердите удаление " + cardTitle);
             }
 
             @Override
@@ -879,11 +837,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
         });
 
-        Bitmap icon = GameArt.installedIcon(this, game.pkg, game.title);
+        Bitmap icon = GameArt.installedIcon(this, pkg, title);
         if (icon != null) card.setAvatar(icon);
-        GameArt.load(this, "repo-" + game.pkg, GameArt.avatarUrl(game.repo), 256, bitmap -> {
-            if (gameCard != null && cardGame == game) gameCard.setAvatar(bitmap);
-        });
+        if (download != null) {
+            GameArt.load(this, "repo-" + pkg, GameArt.avatarUrl(download.repo), 256, bitmap -> {
+                if (gameCard == card) card.setAvatar(bitmap);
+            });
+        }
 
         root.addView(card, matchParent());
         card.requestFocus();
