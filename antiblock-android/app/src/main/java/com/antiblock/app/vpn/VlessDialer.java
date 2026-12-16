@@ -1,5 +1,7 @@
 package com.antiblock.app.vpn;
 
+import android.os.Build;
+
 import com.antiblock.app.logic.TunnelLogic;
 import com.antiblock.app.logic.TunRouter;
 import com.antiblock.app.logic.VlessLogic;
@@ -189,7 +191,8 @@ public final class VlessDialer implements TunRouter.Dialer {
                     // имя не похоже на домен — SNI не отправляем
                 }
             }
-            if (alpn != null && !alpn.isEmpty()) {
+            // ALPN появился в Android 10; на более старых оставляем то, что выберет сервер.
+            if (alpn != null && !alpn.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 String[] protocols = alpn.split(",");
                 for (int i = 0; i < protocols.length; i++) protocols[i] = protocols[i].trim();
                 params.setApplicationProtocols(protocols);
