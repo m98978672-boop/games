@@ -261,6 +261,13 @@ public class GameCardView extends View {
         String[] words = value.split(" ");
         StringBuilder line = new StringBuilder();
         for (String word : words) {
+            // слово шире строки — режем по символам, иначе текст вылезет за рамку
+            while (text.measureText(word) > maxWidth && word.length() > 1) {
+                int cut = word.length();
+                while (cut > 1 && text.measureText(word.substring(0, cut)) > maxWidth) cut--;
+                lines.add(word.substring(0, cut));
+                word = word.substring(cut);
+            }
             String candidate = line.length() == 0 ? word : line + " " + word;
             if (line.length() > 0 && text.measureText(candidate) > maxWidth) {
                 lines.add(line.toString());

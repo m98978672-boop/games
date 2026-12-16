@@ -68,7 +68,9 @@ public final class Installed {
             builder.append(pkg).append('|').append(cleanTitle).append('|')
                     .append(emulator ? "1" : "0").append('\n');
         }
-        prefs(context).edit().putString(KEY, builder.toString()).apply();
+        String value = builder.toString();
+        if (value.equals(prefs(context).getString(KEY, ""))) return;   // без изменений — не пишем
+        prefs(context).edit().putString(KEY, value).apply();
     }
 
     /** Убирает запись: игра удалена с телефона или пользователь почистил список. */
@@ -81,7 +83,9 @@ public final class Installed {
             builder.append(item.pkg).append('|').append(item.title).append('|')
                     .append(item.emulator ? "1" : "0").append('\n');
         }
-        prefs(context).edit().putString(KEY, builder.toString()).apply();
+        String value = builder.toString();
+        if (value.equals(prefs(context).getString(KEY, ""))) return;   // без изменений — не пишем
+        prefs(context).edit().putString(KEY, value).apply();
     }
 
     /** Сколько из запомненного действительно стоит на телефоне. */

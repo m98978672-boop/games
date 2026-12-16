@@ -160,6 +160,8 @@ public class TanksView extends View {
         tank.row = row;
         tank.x = col;
         tank.y = row;
+        tank.homeX = col;
+        tank.homeY = row;
         tank.color = color;
         tank.player = true;
         tank.id = id;
@@ -361,20 +363,23 @@ public class TanksView extends View {
                     sparks.add(new Spark(tank.x + 0.5f, tank.y + 0.5f, 0xFFE2574C));
                     if (tank.lives <= 0) {
                         tank.alive = false;
-                        if (tank.player) {
-                            for (Tank other : tanks) {
-                                if (!other.player) other.lives = other.lives;
-                            }
-                        }
+                        if (!tank.player) score += 100;
                     } else if (tank.player) {
-                        tank.x = COLS / 2 - 4;
-                        tank.y = ROWS - 2;
+                        // каждый возвращается на свою позицию, а не в одну точку
+                        tank.x = tank.homeX;
+                        tank.y = tank.homeY;
+                        tank.cooldown = 900;
                     }
                     if (tank.player && !tank.alive && !anyPlayerAlive()) gameOver = true;
                     break;
                 }
             }
             if (hit) iterator.remove();
+        }
+
+        for (int i = tanks.size() - 1; i >= 0; i--) {
+            Tank tank = tanks.get(i);
+            if (!tank.player && !tank.alive) tanks.remove(i);
         }
 
         boolean allPlayersDead = !anyPlayerAlive();
@@ -699,6 +704,8 @@ public class TanksView extends View {
         int moveTimer;
         int color;
         int id;
+        float homeX;
+        float homeY;
         boolean player;
         boolean alive;
         String name;

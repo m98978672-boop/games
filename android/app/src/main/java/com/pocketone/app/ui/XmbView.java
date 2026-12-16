@@ -627,18 +627,49 @@ public class XmbView extends View {
 
     private void drawMessage(Canvas canvas, float w, float h) {
         if (message == null || SystemClock.uptimeMillis() > messageUntil) return;
-        float bw = Math.min(w * 0.7f, text.measureText(message) + 56 * density);
-        tmpRect.set((w - bw) / 2f, h - 108 * density, (w + bw) / 2f, h - 68 * density);
+        // меряем тем же шрифтом, которым рисуем, и переносим длинный текст
+        textBold.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        textBold.setTextSize(12.5f * density);
+        float maxWidth = w * 0.84f - 40 * density;
+        java.util.List<String> lines2 = new java.util.ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        for (String word : message.split(" ")) {
+            String candidate = current.length() == 0 ? word : current + " " + word;
+            if (current.length() > 0 && textBold.measureText(candidate) > maxWidth) {
+                lines2.add(current.toString());
+                current = new StringBuilder(word);
+            } else {
+                current = new StringBuilder(candidate);
+            }
+        }
+        if (current.length() > 0) lines2.add(current.toString());
+        if (lines2.size() > 3) {
+            lines2 = new java.util.ArrayList<>(lines2.subList(0, 3));
+            lines2.set(2, cutToWidth(lines2.get(2) + "…", textBold, maxWidth));
+        }
+
+        float widest = 0f;
+        for (String line2 : lines2) widest = Math.max(widest, textBold.measureText(line2));
+        float bw = Math.min(w * 0.86f, widest + 40 * density);
+        float lineHeight = 12.5f * density * 1.35f;
+        float bh = lines2.size() * lineHeight + 18 * density;
+        float lift = downloadTitle == null ? 0f : 82 * density;   // плашка загрузки снизу
+        tmpRect.set((w - bw) / 2f, h - 68 * density - lift - bh,
+                (w + bw) / 2f, h - 68 * density - lift);
+
         fill.setColor(Color.argb(225, 10, 16, 22));
         canvas.drawRoundRect(tmpRect, 20 * density, 20 * density, fill);
         line.setColor(Color.argb(90, 99, 217, 255));
         line.setStrokeWidth(1f * density);
         canvas.drawRoundRect(tmpRect, 20 * density, 20 * density, line);
+
         textBold.setColor(INK);
-        textBold.setTextSize(12.5f * density);
         textBold.setTextAlign(Paint.Align.CENTER);
-        canvas.drawText(cutToWidth(message, textBold, bw - 40 * density),
-                w / 2f, tmpRect.centerY() + 4.5f * density, textBold);
+        float y = tmpRect.top + 14 * density;
+        for (String line2 : lines2) {
+            canvas.drawText(line2, w / 2f, y + 4 * density, textBold);
+            y += lineHeight;
+        }
         textBold.setTextAlign(Paint.Align.LEFT);
     }
 

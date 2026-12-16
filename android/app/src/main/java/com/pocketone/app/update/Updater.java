@@ -131,18 +131,23 @@ public final class Updater {
 
     public static File apkFile(Context context, String version) {
         File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir == null) dir = context.getCacheDir();
-        if (!dir.exists() && !dir.mkdirs()) dir = context.getCacheDir();
-        return new File(dir, "pocket-one-" + version + ".apk");
+        if (dir == null) return null;
+        if (!dir.exists() && !dir.mkdirs()) return null;
+        File file = new File(dir, "pocket-one-" + version + ".apk");
+        if (file.exists()) {
+            file = new File(dir, "pocket-one-" + version + "-" + System.currentTimeMillis() + ".apk");
+        }
+        return file;
     }
 
     /** Ставит APK в очередь DownloadManager; проверку завершения делает MainActivity. */
+    /** Куда реально скачался APK: имя может отличаться, поэтому запоминаем. */
+    public static File lastFile;
+
     public static long download(Context context, Update update) {
         File target = apkFile(context, update.version);
-        if (target.exists() && !target.delete()) {
-            // не смогли перезаписать — качаем в кэш
-            target = new File(context.getCacheDir(), "pocket-one-" + update.version + ".apk");
-        }
+        if (target == null) return -1;
+        lastFile = target;
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(update.apkUrl));
         request.setTitle("Pocket One " + update.version);
         request.setDescription("Обновление приложения");

@@ -95,6 +95,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private GameCardView gameCard;
     private GitHubGames.Game cardGame;
     private String cardPkg;
+    private File pendingApkFile;
+    private File pendingUpdateFile;
     private String cardTitle;
     private static final java.util.Set<String> artRequested = new java.util.HashSet<>();
 
@@ -127,16 +129,20 @@ public class MainActivity extends Activity implements XmbView.Callback {
         public void onReceive(Context context, Intent intent) {
             long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
             if (id == pendingDownloadId && pendingVersion != null) {
-                File apk = Updater.apkFile(MainActivity.this, pendingVersion);
-                if (apk.exists()) {
+                File apk = resolveDownloaded(id, pendingUpdateFile != null
+                        ? pendingUpdateFile : Updater.apkFile(MainActivity.this, pendingVersion));
+                if (apk != null && apk.exists()) {
                     xmb.showMessage("Устанавливаю… при конфликте удалите старую версию");
                     Updater.install(MainActivity.this, apk);
+                } else {
+                    xmb.showMessage("Обновление не скачалось — попробуйте ещё раз");
                 }
                 return;
             }
             if (id == pendingEmuDownloadId && pendingEmuPkg != null) {
-                File apk = EmulatorInstaller.apkFile(MainActivity.this, pendingEmuPkg, pendingEmuVersion);
-                if (apk.exists()) {
+                File apk = resolveDownloaded(id, pendingApkFile != null ? pendingApkFile
+                        : EmulatorInstaller.apkFile(MainActivity.this, pendingEmuPkg, pendingEmuVersion));
+                if (apk != null && apk.exists()) {
                     String title = pendingEmuTitle == null ? "приложение" : pendingEmuTitle;
                     xmb.setDownload(title, "устанавливаю", -1);
                     Installed.remember(MainActivity.this, pendingEmuPkg, title,
@@ -197,6 +203,31 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
         }
     };
+
+    /**
+     * Настоящий путь скачанного файла: DownloadManager мог сохранить его под другим
+     * именем, поэтому спрашиваем у него, а предполагаемый путь — только запасной вариант.
+     */
+    private File resolveDownloaded(long id, File fallback) {
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (manager != null) {
+            try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(id))) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int index = cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+                    if (index >= 0) {
+                        String uri = cursor.getString(index);
+                        if (uri != null && uri.startsWith("file://")) {
+                            File file = new File(Uri.decode(uri.substring(7)));
+                            if (file.exists()) return file;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+                // упадём на запасной путь
+            }
+        }
+        return fallback;
+    }
 
     private String labelOf(String pkg) {
         try {
@@ -630,7 +661,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 return;
             }
         }
-        if (artRequested.size() > 24 || artRequested.contains(game.pkg)) return;
+        if (artRequested.size() > 12 || artRequested.contains(game.pkg)) return;
         artRequested.add(game.pkg);
         GameArt.load(this, "repo-" + game.pkg, GameArt.avatarUrl(game.repo), 192, bitmap -> {
             item.art = bitmap;
@@ -844,7 +875,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
      */
     private void openDetail(String pkg, String title, String body, String meta,
                             GitHubGames.Game download) {
-        if (gameCard != null) return;
+        if (gameCard != null) {
+            // вместо «ничего не произошло» закрываем прошлую карточку и открываем новую
+            GameCardView stale = gameCard;
+            gameCard = null;
+            root.removeView(stale);
+        }
         cardGame = download;
         cardPkg = pkg;
         cardTitle = title;
@@ -1177,6 +1213,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             gameCard.setStatus("скачиваю APK…");
         }
         pendingEmuDownloadId = EmulatorInstaller.download(this, pkg, title, url, version);
+        if (pendingEmuDownloadId > 0) pendingApkFile = EmulatorInstaller.lastFile;
         if (pendingEmuDownloadId < 0) {
             pendingEmuDownloadId = 0;
             xmb.clearDownload();
@@ -1188,7 +1225,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     /** Плашка загрузки: опрашиваем DownloadManager и показываем проценты. */
+    private int progressGeneration;
+
     private void watchDownload(final long downloadId, final String title, final String pkg) {
+        final int generation = ++progressGeneration;
         new Thread(() -> {
             DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             if (manager == null) return;
@@ -1199,6 +1239,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 } catch (InterruptedException e) {
                     return;
                 }
+                if (generation != progressGeneration) return;
                 long done = -1;
                 long total = -1;
                 int status = -1;
@@ -1374,6 +1415,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     private void hideSearch() {
         if (searchBar == null) return;
+        android.view.inputmethod.InputMethodManager ime =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (ime != null) ime.hideSoftInputFromWindow(searchBar.getWindowToken(), 0);
+        searchBar.clearFocus();
         root.removeView(searchBar);
         searchBar = null;
     }
@@ -1627,6 +1672,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
         xmb.showMessage("Скачиваю " + pendingUpdate.version + "…");
         pendingDownloadId = Updater.download(this, pendingUpdate);
+        if (pendingDownloadId > 0) pendingUpdateFile = Updater.lastFile;
         if (pendingDownloadId < 0) {
             xmb.showMessage("DownloadManager недоступен");
         }
