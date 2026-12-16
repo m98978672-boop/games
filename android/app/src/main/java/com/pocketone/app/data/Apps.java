@@ -12,7 +12,17 @@ import java.util.Locale;
 /** Поиск установленного приложения по пакету или названию и его запуск. */
 public final class Apps {
 
+    /** Кэш списка установленных приложений: без него каждый поиск перебирал всё заново. */
+    private static java.util.Map<String, String> cache;
+    private static long cacheAt;
+
     private Apps() {
+    }
+
+    /** Сбросить кэш: после установки, удаления и при возврате в приложение. */
+    public static synchronized void invalidateCache() {
+        cache = null;
+        cacheAt = 0L;
     }
 
     public static boolean isInstalled(Context context, String pkg) {
@@ -28,13 +38,14 @@ public final class Apps {
     public static String findPackage(Context context, String pkg, String title) {
         if (pkg != null && !pkg.isEmpty() && isInstalled(context, pkg)) return pkg;
         String needle = normalize(title);
-        PackageManager manager = context.getPackageManager();
-        for (ApplicationInfo info : manager.getInstalledApplications(0)) {
-            CharSequence label = manager.getApplicationLabel(info);
-            if (label == null) continue;
-            String value = normalize(label.toString());
-            if (value.isEmpty()) continue;
-            if (value.contains(needle) || needle.contains(value)) return info.packageName;
+        if (needle.isEmpty()) return null;
+        java.util.Map<String, String> index = index(context);
+        String direct = index.get(needle);
+        if (direct != null) return direct;
+        for (java.util.Map.Entry<String, String> entry : index.entrySet()) {
+            String key = entry.getKey();
+            if (key.length() < 4) continue;
+            if (key.contains(needle) || needle.contains(key)) return entry.getValue();
         }
         return null;
     }
@@ -53,15 +64,23 @@ public final class Apps {
     }
 
     /** Все приложения с иконкой в меню: нормализованное название → пакет. */
-    public static java.util.Map<String, String> index(Context context) {
+    public static synchronized java.util.Map<String, String> index(Context context) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (cache != null && now - cacheAt < 5000L) return cache;
         java.util.Map<String, String> result = new java.util.HashMap<>();
         PackageManager manager = context.getPackageManager();
-        for (ApplicationInfo info : manager.getInstalledApplications(0)) {
-            CharSequence label = manager.getApplicationLabel(info);
-            if (label == null) continue;
-            String key = normalize(label.toString());
-            if (!key.isEmpty()) result.put(key, info.packageName);
+        try {
+            for (ApplicationInfo info : manager.getInstalledApplications(0)) {
+                CharSequence label = manager.getApplicationLabel(info);
+                if (label == null) continue;
+                String key = normalize(label.toString());
+                if (!key.isEmpty()) result.put(key, info.packageName);
+            }
+        } catch (Exception ignored) {
+            // без списка пакетов живём на проверке по имени пакета
         }
+        cache = result;
+        cacheAt = now;
         return result;
     }
 

@@ -59,10 +59,15 @@ public final class GameArt {
         return bitmap;
     }
 
+    private static final java.util.HashMap<String, Bitmap> MEMORY = new java.util.HashMap<>();
+
     public static Bitmap cached(Context context, String key) {
+        Bitmap fromMemory = MEMORY.get(key);
+        if (fromMemory != null && !fromMemory.isRecycled()) return fromMemory;
         File file = cacheFile(context, key);
         if (file == null || !file.exists()) return null;
         Bitmap bitmap = BitmapFactory.decodeFile(file.getAbsolutePath());
+        if (bitmap != null) MEMORY.put(key, bitmap);
         return bitmap;
     }
 
@@ -81,6 +86,9 @@ public final class GameArt {
                 bitmap = fallback(key, size);
             } else {
                 save(context, key, bitmap);
+            }
+            synchronized (MEMORY) {
+                MEMORY.put(key, bitmap);
             }
             final Bitmap result = bitmap;
             main.post(() -> listener.onReady(result));

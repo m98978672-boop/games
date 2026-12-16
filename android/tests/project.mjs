@@ -289,6 +289,18 @@ ok(/playerCount/.test(tanks) && /tanks2/.test(main) && /tanks1/.test(main),
 const superTux = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
 ok(/SuperTux\/supertux/.test(superTux), 'в каталоге появился SuperTux с APK в релизах');
 
+// --- 1.14.0: карточка закрывается, интерфейс не висит -------------
+const cardSrc = read(`${A}/app/src/main/java/com/pocketone/app/ui/GameCardView.java`);
+ok(/post\(\(\) -> \{/.test(cardSrc),
+  'кнопки карточки срабатывают после касания, а не внутри него');
+ok(/cornerRect/.test(cardSrc) && /✕/.test(cardSrc),
+  'в углу карточки есть отдельный крестик «закрыть»');
+ok(/ACTION_CANCEL/.test(cardSrc), 'отменённое касание не оставляет нажатую кнопку');
+ok(/invalidateCache/.test(main) && /invalidateCache/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/Apps.java`)),
+  'список приложений кэшируется, а не перебирается на каждый клик');
+ok(/MEMORY/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/GameArt.java`)),
+  'аватарки держатся в памяти, а не декодируются каждый раз');
+
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);

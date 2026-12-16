@@ -37,6 +37,7 @@ public class GameCardView extends View {
     private final RectF primaryRect = new RectF();
     private final RectF removeRect = new RectF();
     private final RectF closeRect = new RectF();
+    private final RectF cornerRect = new RectF();
     private final RectF descViewport = new RectF();
     private final RectF avatarRect = new RectF();
     private final List<String> lines = new ArrayList<>();
@@ -121,11 +122,22 @@ public class GameCardView extends View {
         float textLeft = avatarRect.right + 18 * density;
         float textRight = panel.right - 18 * density;
 
+        cornerRect.set(panel.right - 34 * density, panel.top + 14 * density,
+                panel.right - 12 * density, panel.top + 36 * density);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(pressed == 2 ? 0xFFE2574C : Color.argb(120, 226, 87, 76));
+        canvas.drawRoundRect(cornerRect, 8 * density, 8 * density, paint);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        text.setColor(Color.parseColor("#FFF6F2"));
+        text.setTextSize(13 * density);
+        text.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText("✕", cornerRect.centerX(), cornerRect.centerY() + 4.5f * density, text);
+        text.setTextAlign(Paint.Align.LEFT);
+
         text.setColor(Color.parseColor("#F2ECDF"));
         text.setTextSize(21 * density);
         text.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText(cut(title, text, textRight - textLeft), textLeft,
+        canvas.drawText(cut(title, text, textRight - textLeft - 30 * density), textLeft,
                 panel.top + 46 * density, text);
 
         text.setColor(Color.parseColor("#63D9FF"));
@@ -287,14 +299,21 @@ public class GameCardView extends View {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
-                int was = pressed;
+                final int was = pressed;
                 pressed = -1;
                 invalidate();
                 if (was >= 0 && hit(event.getX(), event.getY()) == was && actions != null) {
-                    if (was == 0) actions.onPrimary();
-                    else if (was == 1) actions.onRemove();
-                    else actions.onClose();
+                    // выносим наружу: удаление вида во время обработки касания ломает очередь событий
+                    post(() -> {
+                        if (was == 0) actions.onPrimary();
+                        else if (was == 1) actions.onRemove();
+                        else actions.onClose();
+                    });
                 }
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                pressed = -1;
+                invalidate();
                 return true;
             default:
                 return super.onTouchEvent(event);
@@ -302,6 +321,7 @@ public class GameCardView extends View {
     }
 
     private int hit(float x, float y) {
+        if (cornerRect.contains(x, y)) return 2;
         if (primaryRect.contains(x, y)) return 0;
         if (installed && removeRect.contains(x, y)) return 1;
         if (closeRect.contains(x, y)) return 2;
