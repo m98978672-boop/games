@@ -46,6 +46,7 @@ import com.pocketone.app.ui.GuideView;
 import com.pocketone.app.ui.Icons;
 import com.pocketone.app.widget.GamesWidgetProvider;
 import com.pocketone.app.ui.PongView;
+import com.pocketone.app.ui.TanksView;
 import com.pocketone.app.ui.XmbView;
 import com.pocketone.app.update.Updater;
 
@@ -89,6 +90,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private BootView boot;
     private EditText searchBar;
     private PongView pongView;
+    private TanksView tanksView;
     private GameCardView gameCard;
     private GitHubGames.Game cardGame;
     private String cardPkg;
@@ -289,6 +291,18 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     // ------------------------------------------------------------------ меню
 
+    private boolean keepSelection;
+
+    /** Пересобрать экран, не сбрасывая выбор пользователя. */
+    private void applyCategories(java.util.List<XmbView.Category> data) {
+        if (keepSelection) {
+            keepSelection = false;
+            xmb.setCategoriesKeepingPosition(data);
+        } else {
+            xmb.setCategories(data);
+        }
+    }
+
     private void buildCategories() {
         List<XmbView.Category> categories = new ArrayList<>();
         int green = Color.parseColor("#10B981");
@@ -304,7 +318,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
             folderCat.summary = "каталог — это папка с играми, а не игра";
             categories.add(folderCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -318,7 +332,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 folderView.summary = folder.games.size() + " игр · " + folder.subtitle;
             }
             categories.add(folderView);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -334,7 +348,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             allCat.summary = found.size() + " из " + GitHubGames.ALL.size()
                     + " · APK ставится в одно нажатие";
             categories.add(allCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -352,7 +366,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
             mineCat.summary = Storage.summary(visibleGames.size(), games.size(), budgetUsed);
             categories.add(mineCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -405,7 +419,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     : shown + " установлено · всё запускается отсюда"
                     + (missing > 0 ? " · " + missing + " не найдено" : "");
             categories.add(doneCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -433,7 +447,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     false, Icons.CAT_UPDATES, 1));
             deskCat.summary = "игры не появляются на столе — они внутри Pocket One";
             categories.add(deskCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -452,7 +466,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
             emuCat.summary = installedCount() + " из " + Catalog.EMULATORS.length + " установлено";
             categories.add(emuCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -480,6 +494,11 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     false, Icons.CAT_LOBBY, 1));
             lobbyCat.items.add(new XmbView.Item("Пинг-понг 1 на 1",
                     "локально на одном телефоне", 0, "pong_local", false, Icons.CAT_LOBBY, 1));
+            lobbyCat.items.add(new XmbView.Item("Танчики: 2 игрока",
+                    "легендарная аркада · каждый со своим крестом и огнём", green,
+                    "tanks2", false, Icons.GAME, 1));
+            lobbyCat.items.add(new XmbView.Item("Танчики против ИИ",
+                    "волны врагов, кирпичи и орёл-база", 0, "tanks1", false, Icons.GAME, 1));
             for (LanLobby.Peer peer : peers) {
                 lobbyCat.items.add(new XmbView.Item("Войти: " + peer.name,
                         peer.address + " · " + LanLobby.GAME_PORT, green, peer,
@@ -488,7 +507,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             lobbyCat.summary = (serverPing >= 0 ? "пинг " + serverPing + " мс" : "пинг не измерен")
                     + " · друзей в сети: " + peers.size();
             categories.add(lobbyCat);
-            xmb.setCategories(categories);
+            applyCategories(categories);
             return;
         }
 
@@ -496,6 +515,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Поиск",
                 catalogQuery.isEmpty() ? "найдите игру по названию, жанру или режиму"
                         : "запрос: " + catalogQuery, 0, "search", false, Icons.CAT_CATALOG, 1));
+        gamesCat.items.add(new XmbView.Item("Танчики (в приложении)",
+                "легендарные танчики: 2 игрока на одном телефоне · волны врагов", green,
+                "tanks2", false, Icons.GAME, 1));
         gamesCat.items.add(new XmbView.Item("Скачанное (" + Installed.count(this) + ")",
                 "всё, что уже установлено — открыть в один тап, без поиска иконок", green,
                 "go:" + SCREEN_DOWNLOADS, false, Icons.GAME, 1));
@@ -558,7 +580,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         settingsCat.summary = Storage.human(Storage.freeBytes()) + " свободно на устройстве";
         categories.add(settingsCat);
 
-        xmb.setCategories(categories);
+        applyCategories(categories);
     }
 
     private XmbView.Item backItem() {
@@ -632,6 +654,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         entries.add(new GuideView.Entry("Рабочий стол", "▣", () -> openScreen(SCREEN_DESKTOP)));
         entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
         entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
+        entries.add(new GuideView.Entry("Танчики", "▚", () -> openTanks(2)));
         entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> openScreen(SCREEN_EMULATORS)));
         entries.add(new GuideView.Entry("Поиск", "⌕", this::showSearch));
         entries.add(new GuideView.Entry("Пинг серверов", "⟳", this::pingAllServers));
@@ -712,6 +735,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 break;
             case "pong_local":
                 openPong(null, false);
+                break;
+            case "tanks1":
+                openTanks(1);
+                break;
+            case "tanks2":
+                openTanks(2);
                 break;
             case "be_home":
                 becomeHome();
@@ -854,6 +883,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         root.removeView(gameCard);
         gameCard = null;
         cardGame = null;
+        keepSelection = true;
         buildCategories();
     }
 
@@ -862,14 +892,17 @@ public class MainActivity extends Activity implements XmbView.Callback {
             xmb.showMessage("Дождитесь окончания текущей загрузки");
             return;
         }
-        if (gameCard != null) gameCard.setStatus("ищу APK на GitHub…");
+        if (gameCard != null && game.pkg.equals(cardPkg)) {
+            gameCard.setStatus("ищу APK на GitHub…");
+        }
         EmulatorInstaller.resolve(game.repo, game.assetHint, game.pkg, (url, version, error) -> {
+            boolean mine = gameCard != null && game.pkg.equals(cardPkg);
             if (error != null || url == null) {
                 xmb.showMessage("Не вышло: " + (error == null ? "в релизе нет APK" : error));
-                if (gameCard != null) gameCard.setStatus("APK не найден — попробуйте позже");
+                if (mine) gameCard.setStatus("APK не найден — попробуйте позже");
                 return;
             }
-            if (gameCard != null) gameCard.setStatus("скачиваю APK…");
+            if (mine) gameCard.setStatus("скачиваю APK…");
             pendingEmuTitle = game.title;
             savePending(game.pkg, game.title);
             startApkDownload(game.pkg, game.title, url, version);
@@ -1040,9 +1073,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
         final String pkg = real == null ? guess : real;
         Installed.remember(this, pkg, title, isEmulatorPackage(pkg));
         clearPending();
+        keepSelection = true;
         buildCategories();
         Bitmap installedIcon = GameArt.installedIcon(this, pkg, title);
-        if (gameCard != null && cardGame != null && cardGame.pkg.equals(pkg)) {
+        final boolean sameCard = gameCard != null && cardPkg != null
+                && (cardPkg.equals(pkg) || cardPkg.equals(guess));
+        if (sameCard) {
             gameCard.setState(true, false);
             gameCard.setStatus("установлено · открываю…");
             if (installedIcon != null) gameCard.setAvatar(installedIcon);
@@ -1051,8 +1087,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
         xmb.showMessage(title + " установлено — открываю");
         xmb.postDelayed(() -> {
             boolean opened = Apps.launch(MainActivity.this, pkg, title);
-            if (opened) closeGameCard();
-            else xmb.showMessage("Откройте игру в разделе «Скачанное»");
+            if (opened && sameCard) closeGameCard();
+            else if (!opened) xmb.showMessage("Откройте игру в разделе «Скачанное»");
         }, 900);
     }
 
@@ -1061,7 +1097,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         pendingEmuTitle = title;
         pendingEmuVersion = version;
         xmb.setDownload(title, "качаю APK", -1);
-        if (gameCard != null) gameCard.setStatus("скачиваю APK…");
+        if (gameCard != null && pkg != null && pkg.equals(cardPkg)) {
+            gameCard.setStatus("скачиваю APK…");
+        }
         pendingEmuDownloadId = EmulatorInstaller.download(this, pkg, title, url, version);
         if (pendingEmuDownloadId < 0) {
             pendingEmuDownloadId = 0;
@@ -1069,12 +1107,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
             xmb.showMessage("DownloadManager недоступен");
         } else {
             xmb.showMessage("Качаю " + title + "… установка начнётся сама");
-            watchDownload(pendingEmuDownloadId, title);
+            watchDownload(pendingEmuDownloadId, title, pkg);
         }
     }
 
     /** Плашка загрузки: опрашиваем DownloadManager и показываем проценты. */
-    private void watchDownload(final long downloadId, final String title) {
+    private void watchDownload(final long downloadId, final String title, final String pkg) {
         new Thread(() -> {
             DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             if (manager == null) return;
@@ -1108,14 +1146,18 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     runOnUiThread(() -> {
                         xmb.clearDownload();
                         xmb.showMessage("Загрузка не удалась — нажмите карточку ещё раз");
-                        if (gameCard != null) gameCard.setStatus("загрузка не удалась");
+                        if (gameCard != null && pkg != null && pkg.equals(cardPkg)) {
+                            gameCard.setStatus("загрузка не удалась");
+                        }
                     });
                     return;
                 }
                 if (state == DownloadManager.STATUS_SUCCESSFUL) {
                     runOnUiThread(() -> {
                         xmb.setDownload(title, "устанавливаю", -1);
-                        if (gameCard != null) gameCard.setStatus("устанавливаю…");
+                        if (gameCard != null && pkg != null && pkg.equals(cardPkg)) {
+                            gameCard.setStatus("устанавливаю…");
+                        }
                     });
                     return;
                 }
@@ -1123,7 +1165,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     lastPercent = percent;
                     runOnUiThread(() -> {
                         xmb.setDownload(title, "качаю APK", percent);
-                        if (gameCard != null) {
+                        if (gameCard != null && pkg != null && pkg.equals(cardPkg)) {
                             gameCard.setStatus(percent >= 0
                                     ? "скачиваю " + percent + "%"
                                     : "скачиваю APK…");
@@ -1538,6 +1580,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (tanksView != null) {
+            return tanksView.onKeyDown(keyCode, event);
+        }
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             if (gameCard != null) {
                 closeGameCard();
@@ -1593,6 +1638,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
             default:
                 return super.onKeyDown(keyCode, event);
         }
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (tanksView != null) return tanksView.onKeyUp(keyCode, event);
+        return super.onKeyUp(keyCode, event);
     }
 
     private static String upper(String value) {
