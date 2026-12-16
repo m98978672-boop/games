@@ -48,6 +48,7 @@ const requires = [
   'app/src/main/java/com/pocketone/app/ui/PongView.java',
   'app/src/main/java/com/pocketone/app/data/GitHubGames.java',
   'app/src/main/java/com/pocketone/app/data/Apps.java',
+  'app/src/main/java/com/pocketone/app/data/Installed.java',
   'app/src/main/res/xml/file_paths.xml',
   'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
   'README.md'
@@ -69,6 +70,7 @@ const javaFiles = [
   'data/Catalog.java',
   'data/GitHubGames.java',
   'data/Apps.java',
+  'data/Installed.java',
   'data/EmulatorInstaller.java',
   'data/EmulatorInstaller.java',
   'data/LanLobby.java',
@@ -217,6 +219,12 @@ ok(/openEntry/.test(main) && /Apps\.launch/.test(main),
   'игра качается и запускается из приложения');
 ok(/startApkDownload/.test(main), 'нажатие карточки сразу начинает загрузку APK');
 ok(/showServersHelp/.test(main), 'у серверов есть объяснение');
+ok(/SCREEN_DOWNLOADS/.test(main) && /Скачанное/.test(main),
+  'есть раздел «Скачанное» — установленные игры не надо искать на телефоне');
+ok(/Installed\.remember/.test(main) && /Installed\.all/.test(main),
+  'приложение запоминает, что скачало');
+ok(/ACTION_PACKAGE_ADDED/.test(main) && /installReceiver/.test(main),
+  'после установки игра открывается сама');
 ok(!/CatalogData/.test(main), 'браузерного каталога в приложении нет');
 ok(/SCREEN_FOLDERS/.test(main) && /SCREEN_ALL/.test(main), 'раздел «Игры» с подразделами');
 ok(/ЛОББИ/.test(main), 'есть раздел лобби');
