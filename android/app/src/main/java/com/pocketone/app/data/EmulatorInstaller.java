@@ -147,17 +147,23 @@ public final class EmulatorInstaller {
 
     public static File apkFile(Context context, String pkg, String version) {
         File dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (dir == null) dir = context.getCacheDir();
-        if (!dir.exists() && !dir.mkdirs()) dir = context.getCacheDir();
+        if (dir == null) return null;
+        if (!dir.exists() && !dir.mkdirs()) return null;
         String safeVersion = version == null || version.isEmpty() ? "latest" : version;
         return new File(dir, "pkg-" + pkg + "-" + safeVersion + ".apk");
     }
 
+    /** Куда реально скачался APK (DownloadManager не перезаписывает файлы). */
+    public static File lastFile;
+
     /** Ставим загрузку в очередь сразу, без промежуточных экранов. */
     public static long download(Context context, String pkg, String title, String url, String version) {
         File target = apkFile(context, pkg, version);
-        if (target.exists() && !target.delete()) {
-            target = new File(context.getCacheDir(), target.getName());
+        if (target == null) return -1;
+        if (target.exists()) {
+            // DownloadManager не перезаписывает файлы — берём новое имя
+            target = new File(target.getParentFile(),
+                    target.getName().replace(".apk", "-" + System.currentTimeMillis() + ".apk"));
         }
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setTitle(title);
@@ -167,6 +173,7 @@ public final class EmulatorInstaller {
         request.setDestinationUri(Uri.fromFile(target));
         DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
         if (manager == null) return -1;
+        lastFile = target;
         return manager.enqueue(request);
     }
 }

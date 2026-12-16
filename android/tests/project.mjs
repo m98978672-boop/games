@@ -348,6 +348,27 @@ ok(/syncInstalledLibrary\(\);\s*\n\s*buildCategories\(\);\s*\n\s*checkPendingIns
   'при возврате в приложение список сверяется с телефоном');
 ok(/'скрыта'|спрятано/.test(main), 'видно, что игра спрятана');
 
+// --- 1.18.0: аудит багов ---------------------------------------
+ok(/resolveDownloaded/.test(main) && /COLUMN_LOCAL_URI/.test(main),
+  'путь скачанного APK берётся у DownloadManager, а не угадывается');
+ok(/lastFile/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`))
+  && /lastFile/.test(read(`${A}/app/src/main/java/com/pocketone/app/update/Updater.java`)),
+  'установщик помнит реальный файл загрузки');
+ok(/return null;\s*\n\s*if \(!dir\.exists\(\)/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`))
+  || /if \(dir == null\) return null;/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`)),
+  'без внешней папки загрузка не падает, а отменяется');
+ok(/progressGeneration/.test(main), 'старый поток прогресса не перебивает новый');
+ok(/homeX/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/TanksView.java`)),
+  'в танчиках каждый игрок возрождается на своей точке');
+ok(/score \+= 100/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/TanksView.java`)),
+  'в танчиках очки начисляются за уничтоженных врагов');
+ok(/без изменений/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/Installed.java`)),
+  'список установленного не перезаписывается без изменений');
+ok(/line2/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`)),
+  'длинные сообщения переносятся, а не обрезаются');
+ok(/lift/.test(read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`)),
+  'сообщение не наезжает на плашку загрузки');
+
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);
