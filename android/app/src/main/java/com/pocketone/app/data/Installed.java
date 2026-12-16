@@ -71,6 +71,19 @@ public final class Installed {
         prefs(context).edit().putString(KEY, builder.toString()).apply();
     }
 
+    /** Убирает запись: игра удалена с телефона или пользователь почистил список. */
+    public static void forget(Context context, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        List<Item> items = all(context);
+        StringBuilder builder = new StringBuilder();
+        for (Item item : items) {
+            if (item.pkg.equals(pkg)) continue;
+            builder.append(item.pkg).append('|').append(item.title).append('|')
+                    .append(item.emulator ? "1" : "0").append('\n');
+        }
+        prefs(context).edit().putString(KEY, builder.toString()).apply();
+    }
+
     /** Сколько из запомненного действительно стоит на телефоне. */
     public static int count(Context context) {
         int count = 0;
