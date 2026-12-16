@@ -70,6 +70,7 @@ public final class Apps {
         if (found == null) return false;
         Intent intent = context.getPackageManager().getLaunchIntentForPackage(found);
         if (intent == null) return false;
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             context.startActivity(intent);
             return true;

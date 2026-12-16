@@ -11,4 +11,6 @@
     <string name="auto_update">Автообновление</string>
     <string name="scan_folder">Добавить папку с играми</string>
     <string name="version_fmt">Версия %1$s (сборка %2$d)</string>
+    <string name="widget_games_title">МОИ ИГРЫ</string>
+    <string name="widget_games_desc">Папка Pocket One с установленными играми прямо на рабочем столе</string>
 </resources>
