@@ -28,6 +28,7 @@ import com.pocketone.app.data.EmulatorInstaller;
 import com.pocketone.app.data.Apps;
 import com.pocketone.app.data.GameLibrary;
 import com.pocketone.app.data.GitHubGames;
+import com.pocketone.app.data.Installed;
 import com.pocketone.app.data.LanLobby;
 import com.pocketone.app.data.Storage;
 import com.pocketone.app.ui.BootView;
@@ -64,6 +65,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private static final String SCREEN_MINE = "mine";
     private static final String SCREEN_EMULATORS = "emulators";
     private static final String SCREEN_LOBBY = "lobby";
+    private static final String SCREEN_DOWNLOADS = "downloads";
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -113,13 +115,35 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 File apk = EmulatorInstaller.apkFile(MainActivity.this, pendingEmuPkg, pendingEmuVersion);
                 if (apk.exists()) {
                     String title = pendingEmuTitle == null ? "приложение" : pendingEmuTitle;
-                    xmb.showMessage("Устанавливаю " + title + " — потом нажмите карточку, чтобы открыть");
+                    Installed.remember(MainActivity.this, pendingEmuPkg, title,
+                            isEmulatorPackage(pendingEmuPkg));
+                    xmb.showMessage("Устанавливаю " + title + " — после установки он будет в разделе «Скачанное»");
                     Updater.install(MainActivity.this, apk);
                 } else {
                     xmb.showMessage("APK не скачался — нажмите карточку ещё раз");
                 }
                 pendingEmuDownloadId = 0;
             }
+        }
+    };
+
+    private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            Uri data = intent.getData();
+            if (data == null) return;
+            String pkg = data.getSchemeSpecificPart();
+            if (pkg == null || pkg.isEmpty()) return;
+            if (pendingEmuPkg != null && !pendingEmuPkg.equals(pkg)) return;
+            String title = pendingEmuTitle == null ? pkg : pendingEmuTitle;
+            Installed.remember(MainActivity.this, pkg, title, isEmulatorPackage(pkg));
+            buildCategories();
+            xmb.showMessage(title + " установлено — открываю");
+            xmb.postDelayed(() -> {
+                if (!Apps.launch(MainActivity.this, pkg, title)) {
+                    xmb.showMessage("Откройте в разделе «Скачанное»");
+                }
+            }, 1500);
         }
     };
 
@@ -250,6 +274,40 @@ public class MainActivity extends Activity implements XmbView.Callback {
             return;
         }
 
+        if (SCREEN_DOWNLOADS.equals(screen)) {
+            XmbView.Category doneCat = new XmbView.Category("СКАЧАННОЕ", Icons.CAT_GAMES);
+            doneCat.items.add(backItem());
+            int shown = 0;
+            for (Installed.Item item : Installed.all(this)) {
+                if (Apps.findPackage(this, item.pkg, item.title) == null) continue;
+                doneCat.items.add(new XmbView.Item(item.title,
+                        (item.emulator ? "эмулятор" : "игра") + " · установлено · Открыть",
+                        green, item, false, item.emulator ? Icons.CAT_EMULATORS : Icons.GAME, 1));
+                shown++;
+            }
+            for (GitHubGames.Game game : GitHubGames.ALL) {
+                if (!Apps.isInstalled(this, game.pkg)) continue;
+                boolean known = false;
+                for (Installed.Item item : Installed.all(this)) {
+                    if (item.pkg.equals(game.pkg)) known = true;
+                }
+                if (known) continue;
+                doneCat.items.add(new XmbView.Item(game.title,
+                        "игра · установлено · Открыть", green, game, false, Icons.GAME, 1));
+                shown++;
+            }
+            if (shown == 0) {
+                doneCat.items.add(new XmbView.Item("Пока пусто",
+                        "нажмите карточку игры в каталоге — APK скачается и установится сам",
+                        0, "go:" + SCREEN_ALL, false, Icons.GAME, 1));
+            }
+            doneCat.summary = shown == 0 ? "здесь появятся игры, которые вы скачали"
+                    : shown + " установлено · всё запускается отсюда";
+            categories.add(doneCat);
+            xmb.setCategories(categories);
+            return;
+        }
+
         if (SCREEN_EMULATORS.equals(screen)) {
             XmbView.Category emuCat = new XmbView.Category("ЭМУЛЯТОРЫ", Icons.CAT_EMULATORS);
             emuCat.items.add(backItem());
@@ -309,6 +367,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Поиск",
                 catalogQuery.isEmpty() ? "найдите игру по названию, жанру или режиму"
                         : "запрос: " + catalogQuery, 0, "search", false, Icons.CAT_CATALOG, 1));
+        gamesCat.items.add(new XmbView.Item("Скачанное (" + Installed.count(this) + ")",
+                "всё, что уже установлено — открыть в один тап, без поиска иконок", green,
+                "go:" + SCREEN_DOWNLOADS, false, Icons.GAME, 1));
         gamesCat.items.add(new XmbView.Item("Игры с GitHub (" + GitHubGames.ALL.size() + ")",
                 "существующие игры с открытым кодом · APK одним нажатием · всё для телефона", green,
                 "go:" + SCREEN_ALL, false, Icons.GAME, 1));
@@ -412,6 +473,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private void buildGuideEntries() {
         List<GuideView.Entry> entries = new ArrayList<>();
         entries.add(new GuideView.Entry("Игры", "▶", () -> openScreen(SCREEN_ALL)));
+        entries.add(new GuideView.Entry("Скачанное", "▤", () -> openScreen(SCREEN_DOWNLOADS)));
         entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
         entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
         entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> openScreen(SCREEN_EMULATORS)));
@@ -432,6 +494,14 @@ public class MainActivity extends Activity implements XmbView.Callback {
     public void onItemActivated(XmbView.Category category, XmbView.Item item) {
         if (item.tag instanceof GitHubGames.Game) {
             openEntry((GitHubGames.Game) item.tag);
+            return;
+        }
+        if (item.tag instanceof Installed.Item) {
+            Installed.Item done = (Installed.Item) item.tag;
+            if (!Apps.launch(this, done.pkg, done.title)) {
+                xmb.showMessage("Не открывается — видимо, приложение удалили");
+                buildCategories();
+            }
             return;
         }
         if (item.tag instanceof GameLibrary.Game) {
@@ -529,7 +599,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     private void openEntry(GitHubGames.Game game) {
-        if (Apps.launch(this, game.pkg, game.title)) return;
+        if (Apps.launch(this, game.pkg, game.title)) {
+            Installed.remember(this, game.pkg, game.title, false);
+            return;
+        }
         if (pendingEmuDownloadId > 0) {
             xmb.showMessage("Дождитесь окончания текущей загрузки");
             return;
@@ -557,8 +630,18 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     }
 
+    private boolean isEmulatorPackage(String pkg) {
+        for (Catalog.Emulator emulator : Catalog.EMULATORS) {
+            if (emulator.pkg.equals(pkg)) return true;
+        }
+        return false;
+    }
+
     private void openEmulator(String pkg) {
-        if (Apps.launch(this, pkg, Catalog.emulatorName(pkg))) return;
+        if (Apps.launch(this, pkg, Catalog.emulatorName(pkg))) {
+            Installed.remember(this, pkg, Catalog.emulatorName(pkg), true);
+            return;
+        }
         if (pendingEmuDownloadId > 0) {
             xmb.showMessage("Дождитесь окончания текущей загрузки");
             return;
@@ -911,11 +994,16 @@ public class MainActivity extends Activity implements XmbView.Callback {
     protected void onResume() {
         super.onResume();
         IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        IntentFilter installs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        installs.addDataScheme("package");
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
+            registerReceiver(installReceiver, installs, Context.RECEIVER_EXPORTED);
         } else {
             registerReceiver(downloadReceiver, filter);
+            registerReceiver(installReceiver, installs);
         }
+        buildCategories();
         if (xmb != null && xmb.getVisibility() == View.VISIBLE) maybeCheckUpdate(false);
     }
 
@@ -924,6 +1012,11 @@ public class MainActivity extends Activity implements XmbView.Callback {
         super.onPause();
         try {
             unregisterReceiver(downloadReceiver);
+        } catch (IllegalArgumentException ignored) {
+            // уже отписались
+        }
+        try {
+            unregisterReceiver(installReceiver);
         } catch (IllegalArgumentException ignored) {
             // уже отписались
         }
