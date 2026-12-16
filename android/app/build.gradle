@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    def pocketVersionName = project.findProperty('pocketVersionName') ?: '1.7.0'
-    def pocketVersionCode = (project.findProperty('pocketVersionCode') ?: '10700') as Integer
+    def pocketVersionName = project.findProperty('pocketVersionName') ?: '1.8.0'
+    def pocketVersionCode = (project.findProperty('pocketVersionCode') ?: '10800') as Integer
 
     namespace 'com.pocketone.app'
     compileSdk 34

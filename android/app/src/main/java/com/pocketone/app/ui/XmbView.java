@@ -118,6 +118,10 @@ public class XmbView extends View {
     private String message;
     private long messageUntil;
     private String updateText;
+    private String downloadTitle;
+    private String downloadStage;
+    private int downloadPercent = -1;
+    private String downloadDone;
     private Callback callback;
 
     public XmbView(Context context) {
@@ -191,6 +195,36 @@ public class XmbView extends View {
         callback.onItemActivated(category, item);
     }
 
+    /** Плашка загрузки: название, стадия и процент (–1 — полоска бежит сама). */
+    public void setDownload(String title, String stage, int percent) {
+        downloadTitle = title;
+        downloadStage = stage;
+        downloadPercent = percent;
+        downloadDone = null;
+        invalidate();
+    }
+
+    public void finishDownload(String title, String stage) {
+        downloadTitle = title;
+        downloadStage = stage;
+        downloadPercent = 100;
+        downloadDone = "готово";
+        invalidate();
+        postDelayed(this::clearDownload, 2600);
+    }
+
+    public void clearDownload() {
+        downloadTitle = null;
+        downloadStage = null;
+        downloadDone = null;
+        downloadPercent = -1;
+        invalidate();
+    }
+
+    public boolean hasDownload() {
+        return downloadTitle != null;
+    }
+
     public void showMessage(String value) {
         message = value;
         messageUntil = SystemClock.uptimeMillis() + 2800;
@@ -232,6 +266,7 @@ public class XmbView extends View {
         drawCategories(canvas, w, h);
         drawItems(canvas, w, h, t);
         drawHints(canvas, w, h);
+        drawDownload(canvas, w, h);
         drawMessage(canvas, w, h);
 
         if (animating) postInvalidateOnAnimation();
@@ -502,6 +537,65 @@ public class XmbView extends View {
         canvas.drawText("◀ ▶ предмет   ▲ ▼ категория   ENTER запуск   ☰ гайд   BACK выход",
                 w / 2f, h - 22 * density, text);
         text.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void drawDownload(Canvas canvas, float w, float h) {
+        if (downloadTitle == null) return;
+        float barW = Math.min(w * 0.62f, 420 * density);
+        float barH = 62 * density;
+        float left = (w - barW) / 2f;
+        float top = h - 150 * density;
+        tmpRect.set(left, top, left + barW, top + barH);
+
+        fill.setColor(Color.argb(238, 9, 15, 21));
+        canvas.drawRoundRect(tmpRect, 16 * density, 16 * density, fill);
+        line.setStrokeWidth(1.2f * density);
+        line.setColor(Color.argb(downloadDone != null ? 200 : 120,
+                downloadDone != null ? 16 : 99,
+                downloadDone != null ? 185 : 217,
+                downloadDone != null ? 129 : 255));
+        canvas.drawRoundRect(tmpRect, 16 * density, 16 * density, line);
+
+        textBold.setColor(INK);
+        textBold.setTextSize(12.5f * density);
+        textBold.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText(cutToWidth(downloadTitle, textBold, barW - 120 * density),
+                tmpRect.left + 16 * density, tmpRect.top + 24 * density, textBold);
+
+        text.setColor(downloadDone != null ? Color.parseColor("#7CFFB2")
+                : Color.parseColor("#63D9FF"));
+        text.setTextSize(11 * density);
+        text.setTextAlign(Paint.Align.RIGHT);
+        String stage = downloadStage == null ? "" : downloadStage;
+        if (downloadPercent >= 0) stage = stage + "  " + downloadPercent + "%";
+        canvas.drawText(cutToWidth(stage, text, barW * 0.5f),
+                tmpRect.right - 16 * density, tmpRect.top + 23 * density, text);
+        text.setTextAlign(Paint.Align.LEFT);
+
+        float trackLeft = tmpRect.left + 16 * density;
+        float trackRight = tmpRect.right - 16 * density;
+        float trackTop = tmpRect.bottom - 22 * density;
+        float trackHeight = 7 * density;
+        tmpRect.set(trackLeft, trackTop, trackRight, trackTop + trackHeight);
+        fill.setColor(Color.argb(60, 242, 236, 223));
+        canvas.drawRoundRect(tmpRect, trackHeight / 2f, trackHeight / 2f, fill);
+
+        if (downloadPercent >= 0) {
+            float fillRight = trackLeft + (trackRight - trackLeft) * Math.min(100, downloadPercent) / 100f;
+            tmpRect.set(trackLeft, trackTop, Math.max(trackLeft + trackHeight, fillRight),
+                    trackTop + trackHeight);
+        } else {
+            // «бегущая» полоска, пока прогресс неизвестен
+            float t = (SystemClock.uptimeMillis() % 1400) / 1400f;
+            float segment = (trackRight - trackLeft) * 0.28f;
+            float start = trackLeft + (trackRight - trackLeft + segment) * t - segment;
+            tmpRect.set(Math.max(trackLeft, start), trackTop,
+                    Math.min(trackRight, start + segment), trackTop + trackHeight);
+        }
+        fill.setColor(Color.parseColor(downloadDone != null ? "#10B981" : "#63D9FF"));
+        canvas.drawRoundRect(tmpRect, trackHeight / 2f, trackHeight / 2f, fill);
+
+        postInvalidateOnAnimation();
     }
 
     private void drawMessage(Canvas canvas, float w, float h) {

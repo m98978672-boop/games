@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -124,11 +125,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 File apk = EmulatorInstaller.apkFile(MainActivity.this, pendingEmuPkg, pendingEmuVersion);
                 if (apk.exists()) {
                     String title = pendingEmuTitle == null ? "приложение" : pendingEmuTitle;
+                    xmb.setDownload(title, "устанавливаю", -1);
                     Installed.remember(MainActivity.this, pendingEmuPkg, title,
                             isEmulatorPackage(pendingEmuPkg));
                     xmb.showMessage("Устанавливаю " + title + " — после установки он будет в разделе «Скачанное»");
                     Updater.install(MainActivity.this, apk);
                 } else {
+                    xmb.clearDownload();
                     xmb.showMessage("APK не скачался — нажмите карточку ещё раз");
                 }
                 pendingEmuDownloadId = 0;
@@ -804,6 +807,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             gameCard.setStatus("установлено · открываю…");
             if (installedIcon != null) gameCard.setAvatar(installedIcon);
         }
+        xmb.finishDownload(title, "установлено");
         xmb.showMessage(title + " установлено — открываю");
         xmb.postDelayed(() -> {
             boolean opened = Apps.launch(MainActivity.this, pkg, title);
@@ -816,13 +820,78 @@ public class MainActivity extends Activity implements XmbView.Callback {
         pendingEmuPkg = pkg;
         pendingEmuTitle = title;
         pendingEmuVersion = version;
+        xmb.setDownload(title, "качаю APK", -1);
+        if (gameCard != null) gameCard.setStatus("скачиваю APK…");
         pendingEmuDownloadId = EmulatorInstaller.download(this, pkg, title, url, version);
         if (pendingEmuDownloadId < 0) {
             pendingEmuDownloadId = 0;
+            xmb.clearDownload();
             xmb.showMessage("DownloadManager недоступен");
         } else {
             xmb.showMessage("Качаю " + title + "… установка начнётся сама");
+            watchDownload(pendingEmuDownloadId, title);
         }
+    }
+
+    /** Плашка загрузки: опрашиваем DownloadManager и показываем проценты. */
+    private void watchDownload(final long downloadId, final String title) {
+        new Thread(() -> {
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (manager == null) return;
+            int lastPercent = -2;
+            while (true) {
+                try {
+                    Thread.sleep(700);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                long done = -1;
+                long total = -1;
+                int status = -1;
+                try (Cursor cursor = manager.query(
+                        new DownloadManager.Query().setFilterById(downloadId))) {
+                    if (cursor == null || !cursor.moveToFirst()) return;
+                    int doneIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                    int totalIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
+                    int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                    if (doneIndex >= 0) done = cursor.getLong(doneIndex);
+                    if (totalIndex >= 0) total = cursor.getLong(totalIndex);
+                    if (statusIndex >= 0) status = cursor.getInt(statusIndex);
+                } catch (Exception e) {
+                    return;
+                }
+
+                final int percent = total > 0 ? (int) Math.max(0, Math.min(100, done * 100 / total)) : -1;
+                final int state = status;
+
+                if (state == DownloadManager.STATUS_FAILED) {
+                    runOnUiThread(() -> {
+                        xmb.clearDownload();
+                        xmb.showMessage("Загрузка не удалась — нажмите карточку ещё раз");
+                        if (gameCard != null) gameCard.setStatus("загрузка не удалась");
+                    });
+                    return;
+                }
+                if (state == DownloadManager.STATUS_SUCCESSFUL) {
+                    runOnUiThread(() -> {
+                        xmb.setDownload(title, "устанавливаю", -1);
+                        if (gameCard != null) gameCard.setStatus("устанавливаю…");
+                    });
+                    return;
+                }
+                if (percent != lastPercent) {
+                    lastPercent = percent;
+                    runOnUiThread(() -> {
+                        xmb.setDownload(title, "качаю APK", percent);
+                        if (gameCard != null) {
+                            gameCard.setStatus(percent >= 0
+                                    ? "скачиваю " + percent + "%"
+                                    : "скачиваю APK…");
+                        }
+                    });
+                }
+            }
+        }, "pocket-one-progress").start();
     }
 
     private boolean isEmulatorPackage(String pkg) {
