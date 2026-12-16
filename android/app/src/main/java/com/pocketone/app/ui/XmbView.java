@@ -143,6 +143,33 @@ public class XmbView extends View {
         this.callback = callback;
     }
 
+    /** Перестроить список, по возможности оставив курсор на том же пункте. */
+    public void setCategoriesKeepingPosition(List<Category> data) {
+        Object tag = null;
+        String title = null;
+        Item current = currentItem();
+        if (current != null) {
+            tag = current.tag;
+            title = current.title;
+        }
+        int keepCategory = categoryIndex;
+        setCategories(data);
+        categoryIndex = Math.max(0, Math.min(categories.size() - 1, keepCategory));
+        Category category = currentCategory();
+        if (category == null) return;
+        for (int i = 0; i < category.items.size(); i++) {
+            Item candidate = category.items.get(i);
+            boolean sameTag = tag != null && tag.equals(candidate.tag);
+            boolean sameTitle = title != null && title.equals(candidate.title);
+            if (sameTag || sameTitle) {
+                itemIndex = i;
+                break;
+            }
+        }
+        itemIndex = Math.max(0, Math.min(itemIndex, Math.max(0, category.items.size() - 1)));
+        invalidate();
+    }
+
     public void setCategories(List<Category> data) {
         categories.clear();
         categories.addAll(data);

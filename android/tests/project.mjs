@@ -267,6 +267,28 @@ if (existsSync(join(ROOT, workflowPath))) {
   ok(/node android\/tests\/project\.mjs/.test(workflow), 'CI прогоняет эти проверки');
 }
 
+// --- 1.13.0: танчики и стабильный выбор -----------------------
+ok(read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`)
+  .includes('setCategoriesKeepingPosition'),
+  'пересборка списка не сбрасывает выбор на первую игру');
+ok(/applyCategories/.test(main) && /keepSelection/.test(main),
+  'после закрытия карточки курсор остаётся на той же игре');
+ok(/sameCard/.test(main), 'установка не закрывает чужую карточку');
+ok(/openDetail\(/.test(main), 'удаление живёт в подробной карточке игры');
+ok(/Apps\.uninstall/.test(main) && /Installed\.forget/.test(main),
+  'карточка умеет снимать игру с телефона и чистить запись');
+
+const tanks = read(`${A}/app/src/main/java/com/pocketone/app/ui/TanksView.java`);
+ok(/class TanksView/.test(tanks), 'танчики — отдельная игра внутри приложения');
+ok(/BRICK/.test(tanks) && /BASE/.test(tanks) && /STEEL/.test(tanks),
+  'кирпичи, сталь и орёл-база на месте');
+ok(/SparseIntArray/.test(tanks), 'у каждого игрока свой палец на управлении');
+ok(/playerCount/.test(tanks) && /tanks2/.test(main) && /tanks1/.test(main),
+  'танчики: 2 игрока на одном телефоне и режим против ИИ');
+
+const superTux = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
+ok(/SuperTux\/supertux/.test(superTux), 'в каталоге появился SuperTux с APK в релизах');
+
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);

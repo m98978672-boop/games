@@ -69,6 +69,10 @@ public final class GitHubGames {
     private static final Map<String, String> DESCRIPTIONS = new LinkedHashMap<>();
 
     static {
+        DESCRIPTIONS.put("SuperTux",
+                "Классический платформер с открытым кодом: пингвин Тикс бежит по заснеженным "
+                        + "уровням, прыгает на врагов и собирает монеты. Android-сборки выходят "
+                        + "прямо в релизах проекта, поэтому игра ставится в одно нажатие.");
         DESCRIPTIONS.put("Shattered Pixel Dungeon",
                 "Классический рогалик: 25 этажей подземелья, шесть героев с разными умениями, "
                         + "сотни предметов и пошаговые бои. Каждый забег уникален, смерть окончательна. "
@@ -184,6 +188,9 @@ public final class GitHubGames {
                 "retrowars", "аркада", "ffa", "2–4", "GPL-3.0", "ретро-аркады против друзей"));
         ALL.add(new Game("Simutrans", "simutrans/simutrans", "org.simutrans.simutrans",
                 "simuandroid", "стратегия", "solo", "1", "Artistic-1.0", "транспортная империя"));
+        ALL.add(new Game("SuperTux", "SuperTux/supertux", "org.supertux",
+                "arm64-v8a", "платформер", "solo", "1", "GPL-3.0",
+                "пингвин, уровни и секреты — сборки APK в релизах"));
         ALL.add(new Game("Cataclysm: Bright Nights", "cataclysmbnteam/Cataclysm-BN",
                 "com.cataclysmbnteam.cataclysm_bn", "x64", "рогалик", "solo", "1",
                 "CC-BY-SA", "сборка CDDA с упором на бой"));
