@@ -69,6 +69,15 @@ public final class GitHubGames {
     private static final Map<String, String> DESCRIPTIONS = new LinkedHashMap<>();
 
     static {
+        DESCRIPTIONS.put("Tanks (Qt, с GitHub)",
+                "Открытая игра студентов БГУ: ограниченная карта со стенами, разными типами "
+                        + "покрытия, препятствиями, бонусами и телепортами. Нужно уничтожить "
+                        + "всех ботов — их три вида, от сонных до тех, что целенаправленно ищут "
+                        + "игрока. Четыре карты, три танка с разными характеристиками.");
+        DESCRIPTIONS.put("Tankzors",
+                "Аркадные танчики родом из j2me: ездите по лабиринту, расстреливайте врагов и "
+                        + "пробивайтесь через уровни. Оригинальный открытый код, портированный на "
+                        + "Android автором проекта.");
         DESCRIPTIONS.put("SuperTux",
                 "Классический платформер с открытым кодом: пингвин Тикс бежит по заснеженным "
                         + "уровням, прыгает на врагов и собирает монеты. Android-сборки выходят "
@@ -188,6 +197,12 @@ public final class GitHubGames {
                 "retrowars", "аркада", "ffa", "2–4", "GPL-3.0", "ретро-аркады против друзей"));
         ALL.add(new Game("Simutrans", "simutrans/simutrans", "org.simutrans.simutrans",
                 "simuandroid", "стратегия", "solo", "1", "Artistic-1.0", "транспортная империя"));
+        ALL.add(new Game("Tanks (Qt, с GitHub)", "anevero/tanks", "org.qtproject.example.tanks",
+                "arm64", "аркада", "solo", "1", "GPL-3.0",
+                "танк против ботов: четыре карты, бонусы, телепорты"));
+        ALL.add(new Game("Tankzors", "CyanogenMod13/TankzorsPro", "com.tankzors.game",
+                "tankzors", "аркада", "solo", "1", "GPL-3.0",
+                "оригинальная аркада про танки, порт с j2me"));
         ALL.add(new Game("SuperTux", "SuperTux/supertux", "org.supertux",
                 "arm64-v8a", "платформер", "solo", "1", "GPL-3.0",
                 "пингвин, уровни и секреты — сборки APK в релизах"));
@@ -221,6 +236,7 @@ public final class GitHubGames {
         Folder folder = new Folder("retro", "Ретро и консоли",
                 "PS1, аркады, фэнтези-консоль — всё с телефона");
         for (String title : new String[]{"DevilutionX", "OpenBOR", "TIC-80", "RetroWars",
+                "Tankzors", "Tanks (Qt, с GitHub)",
                 "ROTA: Bend Gravity", "Klooni 1010!"}) {
             for (Game game : ALL) {
                 if (game.title.equals(title)) folder.games.add(game);
