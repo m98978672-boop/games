@@ -7,7 +7,12 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.SharedPreferences;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -39,6 +44,7 @@ import com.pocketone.app.ui.BootView;
 import com.pocketone.app.ui.GameCardView;
 import com.pocketone.app.ui.GuideView;
 import com.pocketone.app.ui.Icons;
+import com.pocketone.app.widget.GamesWidgetProvider;
 import com.pocketone.app.ui.PongView;
 import com.pocketone.app.ui.XmbView;
 import com.pocketone.app.update.Updater;
@@ -166,6 +172,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())) {
                 if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
                     Installed.forget(MainActivity.this, added);
+                    GamesWidgetProvider.refresh(MainActivity.this);
                     buildCategories();
                     xmb.showMessage("Удалено · список «Скачанное» обновлён");
                 }
@@ -237,6 +244,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         root.addView(guide, matchParent());
 
         servers.addAll(LanLobby.servers(this));
+        String wanted = getIntent() == null ? null
+                : getIntent().getStringExtra(GamesWidgetProvider.EXTRA_SCREEN);
+        if (wanted != null) screen = wanted;
 
         if (prefs.getBoolean(KEY_ANIMATION, true)) {
             boot = new BootView(this);
@@ -244,6 +254,19 @@ public class MainActivity extends Activity implements XmbView.Callback {
             boot.start(this::onBootFinished);
         } else {
             onBootFinished();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getStringExtra(GamesWidgetProvider.EXTRA_SCREEN) != null) {
+            screen = intent.getStringExtra(GamesWidgetProvider.EXTRA_SCREEN);
+            if (xmb != null) {
+                buildCategories();
+                xmb.setCategoryIndex(0);
+            }
         }
     }
 
@@ -442,6 +465,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
             deskCat.items.add(new XmbView.Item("Как это работает",
                     "почему Android не даёт прятать чужие иконки — и что делаем мы", 0,
                     "desktop_help", false, Icons.CAT_UPDATES, 1));
+            deskCat.items.add(new XmbView.Item("Папка игр на столе (виджет)",
+                    "Pocket One сам создаёт папку: только ваши игры, тап — запуск", 0,
+                    "pin_widget", false, Icons.CAT_UPDATES, 1));
+            deskCat.items.add(new XmbView.Item("Ярлык «Скачанное» на стол",
+                    "один значок, который открывает список игр", 0, "pin_shortcut",
+                    false, Icons.CAT_UPDATES, 1));
             deskCat.items.add(new XmbView.Item("Вернуть обычный рабочий стол",
                     "открыть системный выбор домашнего экрана", 0, "home_settings",
                     false, Icons.CAT_UPDATES, 1));
@@ -751,6 +780,12 @@ public class MainActivity extends Activity implements XmbView.Callback {
             case "be_home":
                 becomeHome();
                 break;
+            case "pin_widget":
+                pinGamesWidget();
+                break;
+            case "pin_shortcut":
+                pinDownloadsShortcut();
+                break;
             case "home_settings":
                 startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
                 break;
@@ -953,6 +988,54 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     }
 
+    /** Ставит на рабочий стол виджет-папку «Мои игры». */
+    private void pinGamesWidget() {
+        if (Build.VERSION.SDK_INT < 26) {
+            xmb.showMessage("Долгое нажатие на рабочем столе → Виджеты → Pocket One");
+            return;
+        }
+        try {
+            AppWidgetManager manager = AppWidgetManager.getInstance(this);
+            if (manager == null || !manager.isRequestPinAppWidgetSupported()) {
+                xmb.showMessage("Долгое нажатие на рабочем столе → Виджеты → Pocket One");
+                return;
+            }
+            manager.requestPinAppWidget(
+                    new ComponentName(this, GamesWidgetProvider.class), null, null);
+            GamesWidgetProvider.refresh(this);
+            xmb.showMessage("Подтвердите — папка «Мои игры» появится на столе");
+        } catch (Exception e) {
+            xmb.showMessage("Не вышло — добавьте виджет вручную: Виджеты → Pocket One");
+        }
+    }
+
+    /** Ярлык, который сразу открывает «Скачанное». */
+    private void pinDownloadsShortcut() {
+        if (Build.VERSION.SDK_INT < 26) {
+            xmb.showMessage("Ярлыки поддерживаются с Android 8");
+            return;
+        }
+        try {
+            ShortcutManager manager = getSystemService(ShortcutManager.class);
+            if (manager == null || !manager.isRequestPinShortcutSupported()) {
+                xmb.showMessage("Лаунчер не умеет ярлыки — используйте виджет");
+                return;
+            }
+            ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "downloads")
+                    .setShortLabel("Скачанное")
+                    .setLongLabel("Pocket One — мои игры")
+                    .setIcon(android.graphics.drawable.Icon.createWithResource(this, R.mipmap.ic_launcher))
+                    .setIntent(new Intent(this, MainActivity.class)
+                            .setAction(Intent.ACTION_VIEW)
+                            .putExtra(GamesWidgetProvider.EXTRA_SCREEN, SCREEN_DOWNLOADS))
+                    .build();
+            manager.requestPinShortcut(shortcut, null);
+            xmb.showMessage("Подтвердите ярлык на рабочем столе");
+        } catch (Exception e) {
+            xmb.showMessage("Лаунчер не умеет ярлыки — используйте виджет");
+        }
+    }
+
     private void syncInstalledLibrary() {
         java.util.Map<String, String> installed = Apps.index(this);
         if (installed.isEmpty()) return;
@@ -969,6 +1052,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
             if (pkg != null) Installed.remember(this, pkg, game.title, false);
         }
+        GamesWidgetProvider.refresh(this);
         for (Catalog.Emulator emulator : Catalog.EMULATORS) {
             if (Apps.isInstalled(this, emulator.pkg)) {
                 Installed.remember(this, emulator.pkg, emulator.name, true);
@@ -991,6 +1075,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     private void onInstalled(final String guess, final String title) {
+        GamesWidgetProvider.refresh(this);
         final String real = Apps.findPackage(this, guess, title);
         final String pkg = real == null ? guess : real;
         Installed.remember(this, pkg, title, isEmulatorPackage(pkg));

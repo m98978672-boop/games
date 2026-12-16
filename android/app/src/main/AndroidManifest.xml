@@ -92,6 +92,19 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name=".widget.GamesWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.pocketone.app.WIDGET_LAUNCH" />
+                <action android:name="com.pocketone.app.WIDGET_OPEN" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/games_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
