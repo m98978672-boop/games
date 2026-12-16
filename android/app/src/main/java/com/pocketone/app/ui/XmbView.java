@@ -40,6 +40,8 @@ public class XmbView extends View {
         public final String title;
         public final String subtitle;
         public final int accent;
+        /** Настоящая аватарка игры, если её удалось достать. */
+        public android.graphics.Bitmap art;
         public final Object tag;
         public final boolean toggleOn;
         /** см. Icons.*: иконка карточки */
@@ -412,9 +414,21 @@ public class XmbView extends View {
             line.setStrokeWidth(1.4f * density);
             canvas.drawCircle(iconX, iconY, iconR, line);
 
-            Icons.draw(canvas, item.icon == 0 ? Icons.GAME : item.icon,
-                    iconX, iconY, iconR * 0.62f,
-                    withAlpha(accent, i == itemIndex ? 235 : 155), fill, line);
+            if (item.art != null) {
+                int artSave = canvas.save();
+                badgePath.reset();
+                badgePath.addCircle(iconX, iconY, iconR, Path.Direction.CW);
+                canvas.clipPath(badgePath);
+                tmpRect.set(iconX - iconR, iconY - iconR, iconX + iconR, iconY + iconR);
+                fill.setAlpha(i == itemIndex ? 255 : 210);
+                canvas.drawBitmap(item.art, null, tmpRect, fill);
+                fill.setAlpha(255);
+                canvas.restoreToCount(artSave);
+            } else {
+                Icons.draw(canvas, item.icon == 0 ? Icons.GAME : item.icon,
+                        iconX, iconY, iconR * 0.62f,
+                        withAlpha(accent, i == itemIndex ? 235 : 155), fill, line);
+            }
 
             int saveCount = canvas.save();
             canvas.clipRect(cardRect.left + 2 * density, cardRect.top + ch * 0.55f,

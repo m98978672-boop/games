@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -27,11 +28,13 @@ import com.pocketone.app.data.Catalog;
 import com.pocketone.app.data.EmulatorInstaller;
 import com.pocketone.app.data.Apps;
 import com.pocketone.app.data.GameLibrary;
+import com.pocketone.app.data.GameArt;
 import com.pocketone.app.data.GitHubGames;
 import com.pocketone.app.data.Installed;
 import com.pocketone.app.data.LanLobby;
 import com.pocketone.app.data.Storage;
 import com.pocketone.app.ui.BootView;
+import com.pocketone.app.ui.GameCardView;
 import com.pocketone.app.ui.GuideView;
 import com.pocketone.app.ui.Icons;
 import com.pocketone.app.ui.PongView;
@@ -66,6 +69,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private static final String SCREEN_EMULATORS = "emulators";
     private static final String SCREEN_LOBBY = "lobby";
     private static final String SCREEN_DOWNLOADS = "downloads";
+    private static final String KEY_PENDING_PKG = "pending_pkg";
+    private static final String KEY_PENDING_TITLE = "pending_title";
+    private static final String KEY_PENDING_TIME = "pending_time";
 
     private SharedPreferences prefs;
     private FrameLayout root;
@@ -74,6 +80,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private BootView boot;
     private EditText searchBar;
     private PongView pongView;
+    private GameCardView gameCard;
+    private GitHubGames.Game cardGame;
+    private static final java.util.Set<String> artRequested = new java.util.HashSet<>();
 
     private final List<GameLibrary.Game> games = new ArrayList<>();
     private final List<GameLibrary.Game> visibleGames = new ArrayList<>();
@@ -132,20 +141,54 @@ public class MainActivity extends Activity implements XmbView.Callback {
         public void onReceive(Context context, Intent intent) {
             Uri data = intent.getData();
             if (data == null) return;
-            String pkg = data.getSchemeSpecificPart();
-            if (pkg == null || pkg.isEmpty()) return;
-            if (pendingEmuPkg != null && !pendingEmuPkg.equals(pkg)) return;
-            String title = pendingEmuTitle == null ? pkg : pendingEmuTitle;
-            Installed.remember(MainActivity.this, pkg, title, isEmulatorPackage(pkg));
-            buildCategories();
-            xmb.showMessage(title + " установлено — открываю");
-            xmb.postDelayed(() -> {
-                if (!Apps.launch(MainActivity.this, pkg, title)) {
-                    xmb.showMessage("Откройте в разделе «Скачанное»");
+            String added = data.getSchemeSpecificPart();
+            if (added == null || added.isEmpty()) return;
+
+            String pending = prefs.getString(KEY_PENDING_PKG, null);
+            String pendingTitle = prefs.getString(KEY_PENDING_TITLE, "");
+
+            if (pending == null) {
+                // ставили что-то своё без ожидания — просто покажем сообщение
+                String label = labelOf(added);
+                if (label != null && !label.isEmpty()) {
+                    Installed.remember(MainActivity.this, added, label, isEmulatorPackage(added));
+                    buildCategories();
                 }
-            }, 1500);
+                return;
+            }
+
+            boolean samePkg = pending.equals(added);
+            String label = labelOf(added);
+            boolean sameLabel = label != null && !label.isEmpty() && !pendingTitle.isEmpty()
+                    && (normalize(label).contains(normalize(pendingTitle))
+                    || normalize(pendingTitle).contains(normalize(label)));
+
+            if (samePkg || sameLabel || Apps.findPackage(MainActivity.this, pending, pendingTitle) != null) {
+                Installed.remember(MainActivity.this, added, label == null ? pendingTitle : label,
+                        isEmulatorPackage(added));
+                onInstalled(pending, pendingTitle.isEmpty() ? label : pendingTitle);
+            }
         }
     };
+
+    private String labelOf(String pkg) {
+        try {
+            return String.valueOf(getPackageManager()
+                    .getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String normalize(String value) {
+        if (value == null) return "";
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            char c = Character.toLowerCase(value.charAt(i));
+            if (Character.isLetterOrDigit(c)) builder.append(c);
+        }
+        return builder.toString();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -434,12 +477,34 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     private XmbView.Item entryItem(GitHubGames.Game game, int accent) {
-        boolean installed = Apps.isInstalled(this, game.pkg);
-        String status = installed ? "открыть" : "скачать APK с GitHub";
+        boolean installed = Apps.findPackage(this, game.pkg, game.title) != null;
+        String status = installed ? "Открыть" : "Скачать APK";
         String subtitle = game.cardSubtitle() + " · " + GitHubGames.modeName(game.mode)
                 + " · " + status;
-        return new XmbView.Item(game.title, subtitle, accent, game, false, Icons.GAME,
-                installed ? 1 : 2);
+        XmbView.Item item = new XmbView.Item(game.title, subtitle, accent, game, false,
+                Icons.GAME, installed ? 1 : 2);
+        attachArt(item, game);
+        return item;
+    }
+
+    /** Подтягивает настоящую аватарку: иконку установленной игры или картинку проекта. */
+    private void attachArt(final XmbView.Item item, final GitHubGames.Game game) {
+        Bitmap icon = GameArt.installedIcon(this, game.pkg, game.title);
+        if (icon != null) {
+            item.art = icon;
+            return;
+        }
+        Bitmap cached = GameArt.cached(this, "repo-" + game.pkg);
+        if (cached != null) {
+            item.art = cached;
+            return;
+        }
+        if (artRequested.size() > 24 || artRequested.contains(game.pkg)) return;
+        artRequested.add(game.pkg);
+        GameArt.load(this, "repo-" + game.pkg, GameArt.avatarUrl(game.repo), 192, bitmap -> {
+            item.art = bitmap;
+            if (xmb != null) xmb.refresh();
+        });
     }
 
     private int installedCount() {
@@ -493,7 +558,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     @Override
     public void onItemActivated(XmbView.Category category, XmbView.Item item) {
         if (item.tag instanceof GitHubGames.Game) {
-            openEntry((GitHubGames.Game) item.tag);
+            openGameCard((GitHubGames.Game) item.tag);
             return;
         }
         if (item.tag instanceof Installed.Item) {
@@ -598,23 +663,153 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     }
 
-    private void openEntry(GitHubGames.Game game) {
-        if (Apps.launch(this, game.pkg, game.title)) {
-            Installed.remember(this, game.pkg, game.title, false);
-            return;
-        }
+    private void openGameCard(GitHubGames.Game game) {
+        if (gameCard != null) return;
+        cardGame = game;
+        GameCardView card = new GameCardView(this);
+        gameCard = card;
+        boolean installed = Apps.findPackage(this, game.pkg, game.title) != null;
+        card.setContent(game.title, game.description(),
+                game.genre + " · " + GitHubGames.modeName(game.mode) + " · " + game.players
+                        + " чел. · " + game.license + " · " + game.repo);
+        card.setState(installed, false);
+        card.setStatus(installed
+                ? "установлено · запускается с телефона"
+                : "нажмите «Скачать APK» — без браузера и страниц");
+        card.setActions(new GameCardView.Actions() {
+            @Override
+            public void onPrimary() {
+                if (Apps.findPackage(MainActivity.this, game.pkg, game.title) != null) {
+                    if (Apps.launch(MainActivity.this, game.pkg, game.title)) {
+                        Installed.remember(MainActivity.this, game.pkg, game.title, false);
+                        return;
+                    }
+                }
+                startGameDownload(game);
+            }
+
+            @Override
+            public void onRemove() {
+                String real = Apps.findPackage(MainActivity.this, game.pkg, game.title);
+                if (real == null) {
+                    closeGameCard();
+                    return;
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + real)));
+                } catch (Exception e) {
+                    xmb.showMessage("Удаление недоступно на этом устройстве");
+                }
+            }
+
+            @Override
+            public void onClose() {
+                closeGameCard();
+            }
+        });
+
+        Bitmap icon = GameArt.installedIcon(this, game.pkg, game.title);
+        if (icon != null) card.setAvatar(icon);
+        GameArt.load(this, "repo-" + game.pkg, GameArt.avatarUrl(game.repo), 256, bitmap -> {
+            if (gameCard != null && cardGame == game) gameCard.setAvatar(bitmap);
+        });
+
+        root.addView(card, matchParent());
+        card.requestFocus();
+    }
+
+    private void closeGameCard() {
+        if (gameCard == null) return;
+        root.removeView(gameCard);
+        gameCard = null;
+        cardGame = null;
+        buildCategories();
+    }
+
+    private void startGameDownload(final GitHubGames.Game game) {
         if (pendingEmuDownloadId > 0) {
             xmb.showMessage("Дождитесь окончания текущей загрузки");
             return;
         }
-        xmb.showMessage("Ищу APK " + game.title + " на GitHub…");
+        if (gameCard != null) gameCard.setStatus("ищу APK на GitHub…");
         EmulatorInstaller.resolve(game.repo, game.assetHint, game.pkg, (url, version, error) -> {
             if (error != null || url == null) {
                 xmb.showMessage("Не вышло: " + (error == null ? "в релизе нет APK" : error));
+                if (gameCard != null) gameCard.setStatus("APK не найден — попробуйте позже");
                 return;
             }
+            if (gameCard != null) gameCard.setStatus("скачиваю APK…");
+            pendingEmuTitle = game.title;
+            savePending(game.pkg, game.title);
             startApkDownload(game.pkg, game.title, url, version);
+            pollInstall(game.pkg, game.title);
         });
+    }
+
+    // ---- ожидание установки: система может не прислать событие, если процесс убили ----
+
+    private void savePending(String pkg, String title) {
+        prefs.edit()
+                .putString(KEY_PENDING_PKG, pkg)
+                .putString(KEY_PENDING_TITLE, title)
+                .putLong(KEY_PENDING_TIME, System.currentTimeMillis())
+                .apply();
+    }
+
+    private void clearPending() {
+        prefs.edit()
+                .remove(KEY_PENDING_PKG)
+                .remove(KEY_PENDING_TITLE)
+                .remove(KEY_PENDING_TIME)
+                .apply();
+    }
+
+    private void pollInstall(final String pkg, final String title) {
+        new Thread(() -> {
+            for (int i = 0; i < 150; i++) {
+                try {
+                    Thread.sleep(2000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+                if (Apps.findPackage(MainActivity.this, pkg, title) != null) {
+                    runOnUiThread(() -> onInstalled(pkg, title));
+                    return;
+                }
+            }
+        }, "pocket-one-install").start();
+    }
+
+    private void checkPendingInstall() {
+        final String pkg = prefs.getString(KEY_PENDING_PKG, null);
+        if (pkg == null) return;
+        final String title = prefs.getString(KEY_PENDING_TITLE, "приложение");
+        long when = prefs.getLong(KEY_PENDING_TIME, 0);
+        if (System.currentTimeMillis() - when > 30L * 60L * 1000L) {
+            clearPending();
+            return;
+        }
+        if (Apps.findPackage(this, pkg, title) != null) {
+            onInstalled(pkg, title);
+        }
+    }
+
+    private void onInstalled(final String pkg, final String title) {
+        Installed.remember(this, pkg, title, isEmulatorPackage(pkg));
+        clearPending();
+        buildCategories();
+        Bitmap installedIcon = GameArt.installedIcon(this, pkg, title);
+        if (gameCard != null && cardGame != null && cardGame.pkg.equals(pkg)) {
+            gameCard.setState(true, false);
+            gameCard.setStatus("установлено · открываю…");
+            if (installedIcon != null) gameCard.setAvatar(installedIcon);
+        }
+        xmb.showMessage(title + " установлено — открываю");
+        xmb.postDelayed(() -> {
+            boolean opened = Apps.launch(MainActivity.this, pkg, title);
+            if (opened) closeGameCard();
+            else xmb.showMessage("Откройте игру в разделе «Скачанное»");
+        }, 900);
     }
 
     private void startApkDownload(String pkg, String title, String url, String version) {
@@ -1004,6 +1199,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             registerReceiver(installReceiver, installs);
         }
         buildCategories();
+        checkPendingInstall();
         if (xmb != null && xmb.getVisibility() == View.VISIBLE) maybeCheckUpdate(false);
     }
 
@@ -1033,6 +1229,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (gameCard != null) {
+                closeGameCard();
+                return true;
+            }
             if (pongView != null) {
                 pongView.requestExit();
                 return true;
