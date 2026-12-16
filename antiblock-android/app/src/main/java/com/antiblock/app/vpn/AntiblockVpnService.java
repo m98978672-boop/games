@@ -408,7 +408,7 @@ public final class AntiblockVpnService extends VpnService {
             // 4. Пакеты от приложений. Ждём их через poll: закрытие TUN не
             // будит зависший read, а с poll мы проверяем флаг остановки.
             StructPollfd pfd = new StructPollfd();
-            pfd.fd = descriptor.getFd();
+            pfd.fd = descriptor.getFileDescriptor();
             pfd.events = (short) OsConstants.POLLIN;
             StructPollfd[] pfds = new StructPollfd[] { pfd };
             byte[] buffer = new byte[MTU + 256];
