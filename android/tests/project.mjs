@@ -315,6 +315,22 @@ const installerSrc = read(`${A}/app/src/main/java/com/pocketone/app/data/Emulato
 ok(/releases\?per_page=10/.test(installerSrc),
   'если в свежем релизе нет APK — поиск идёт по прошлым релизам');
 
+// --- 1.16.0: тап запускает, запуск с фолбэком -------------------
+const xmbSrc = read(`${A}/app/src/main/java/com/pocketone/app/ui/XmbView.java`);
+ok(/itemIndex = i;\s*\n\s*invalidate\(\);\s*\n\s*activate\(\);/m.test(xmbSrc),
+  'одно касание по игре сразу открывает её, а не просто выделяет');
+ok(/firstLauncherIntent/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/Apps.java`)),
+  'запуск ищет активность вручную, если обычный launch-intent пуст');
+ok(/система не даёт запустить/.test(main),
+  'если игра стоит, но не запускается — об этом сказано прямо');
+
+const gh2 = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
+for (const repo of ['Dariasteam/TowerJumper', 'HarmonyHoney/tiny_crate', 'HurTeng/StormPlane',
+  'PubDeer/astro-loop', 'Sesu8642/FeudalTactics', 'mykola-dev/Tetris',
+  'sidhant947/ArrowEscape', 'meikpiep/gauguin']) {
+  ok(gh2.includes(repo), 'новая игра: ' + repo);
+}
+
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);

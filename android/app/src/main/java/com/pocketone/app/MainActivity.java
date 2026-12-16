@@ -830,11 +830,16 @@ public class MainActivity extends Activity implements XmbView.Callback {
         card.setActions(new GameCardView.Actions() {
             @Override
             public void onPrimary() {
-                if (Apps.findPackage(MainActivity.this, cardPkg, cardTitle) != null) {
+                boolean present = Apps.findPackage(MainActivity.this, cardPkg, cardTitle) != null;
+                if (present) {
                     if (Apps.launch(MainActivity.this, cardPkg, cardTitle)) {
                         Installed.remember(MainActivity.this, cardPkg, cardTitle, false);
+                        xmb.showMessage("Открываю " + cardTitle);
                         return;
                     }
+                    card.setStatus("система не даёт запустить — попробуйте удалить и поставить заново");
+                    xmb.showMessage(cardTitle + ": запуск не удался, игра стоит на телефоне");
+                    return;
                 }
                 if (cardGame != null) {
                     startGameDownload(cardGame);
