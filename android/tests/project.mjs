@@ -380,6 +380,22 @@ for (const repo of ['CrossplayGaming/megarocket', 'agateau/pixelwheels', 'ochade
 }
 ok(!/com\.simon schubert/.test(gh3), 'у всех игр корректные имена пакетов');
 
+// --- 1.20.0: игры со старых приставок --------------------------
+const retro = read(`${A}/app/src/main/java/com/pocketone/app/data/RetroGames.java`);
+ok(/class RetroGames/.test(retro), 'есть каталог homebrew-игр со старых приставок');
+ok(/Celeste-Classic-GBA/.test(retro) && /EigenlightArts\/HEXES/.test(retro),
+  'в нём Celeste Classic и HEXES для GBA');
+ok(/\"gb\"/.test(retro), 'есть игры и для Game Boy');
+const romInstaller = read(`${A}/app/src/main/java/com/pocketone/app/data/RomInstaller.java`);
+ok(/releases\?per_page=10/.test(romInstaller), 'ROM ищется в релизах GitHub');
+ok(/FileProvider/.test(romInstaller), 'ROM отдаётся эмулятору через FileProvider');
+ok(/\"org\.libsdl\.app\"/.test(romInstaller), 'GBA и GB открываются в SkyEmu');
+ok(/SCREEN_RETRO/.test(main) && /Со старых приставок/.test(main),
+  'раздел «Со старых приставок» доступен из «Игр»');
+ok(/pendingRomId/.test(main), 'завершение загрузки ROM обрабатывается');
+ok(read('android/app/src/main/res/xml/file_paths.xml').includes('roms'),
+  'в FileProvider разрешена папка roms');
+
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
   process.exit(1);

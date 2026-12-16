@@ -3,6 +3,9 @@
     <external-files-path
         name="updates"
         path="Download/" />
+    <external-files-path
+        name="roms"
+        path="Download/roms/" />
     <external-cache-path
         name="cache"
         path="." />

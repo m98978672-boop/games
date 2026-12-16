@@ -40,6 +40,8 @@ import com.pocketone.app.data.GameArt;
 import com.pocketone.app.data.GitHubGames;
 import com.pocketone.app.data.Installed;
 import com.pocketone.app.data.LanLobby;
+import com.pocketone.app.data.RetroGames;
+import com.pocketone.app.data.RomInstaller;
 import com.pocketone.app.data.Storage;
 import com.pocketone.app.ui.BootView;
 import com.pocketone.app.ui.GameCardView;
@@ -80,6 +82,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private static final String SCREEN_LOBBY = "lobby";
     private static final String SCREEN_DOWNLOADS = "downloads";
     private static final String SCREEN_DESKTOP = "desktop";
+    private static final String SCREEN_RETRO = "retro";
     private static final String KEY_PENDING_PKG = "pending_pkg";
     private static final String KEY_PENDING_TITLE = "pending_title";
     private static final String KEY_PENDING_TIME = "pending_time";
@@ -96,6 +99,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private GitHubGames.Game cardGame;
     private String cardPkg;
     private File pendingApkFile;
+    private long pendingRomId;
+    private RetroGames.Rom pendingRom;
+    private RetroGames.Rom cardRom;
     private File pendingUpdateFile;
     private String cardTitle;
     private static final java.util.Set<String> artRequested = new java.util.HashSet<>();
@@ -136,6 +142,26 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     Updater.install(MainActivity.this, apk);
                 } else {
                     xmb.showMessage("Обновление не скачалось — попробуйте ещё раз");
+                }
+                return;
+            }
+            if (id == pendingRomId && pendingRom != null) {
+                File rom = resolveDownloaded(id, RomInstaller.lastFile);
+                pendingRomId = 0;
+                if (rom != null && rom.exists()) {
+                    xmb.finishDownload(pendingRom.title, "ROM готов");
+                    if (gameCard != null && cardRom == pendingRom) {
+                        gameCard.setState(true, false);
+                        gameCard.setStatus("ROM готов · «Открыть» запускает " + pendingRom.emulator);
+                    }
+                    if (Apps.isInstalled(MainActivity.this, "org.libsdl.app")) {
+                        RomInstaller.open(MainActivity.this, rom, pendingRom);
+                    } else {
+                        xmb.showMessage("ROM скачан · поставьте SkyEmu в «Эмуляторах»");
+                    }
+                } else {
+                    xmb.clearDownload();
+                    xmb.showMessage("ROM не скачался — попробуйте ещё раз");
                 }
                 return;
             }
@@ -461,6 +487,26 @@ public class MainActivity extends Activity implements XmbView.Callback {
             return;
         }
 
+        if (SCREEN_RETRO.equals(screen)) {
+            XmbView.Category retroCat = new XmbView.Category("СТАРЫЕ ПРИСТАВКИ", Icons.RETRO);
+            retroCat.items.add(backItem());
+            int ready = 0;
+            for (RetroGames.Rom rom : RetroGames.ALL) {
+                File file = RomInstaller.romFile(this, rom);
+                boolean done = file != null && file.exists();
+                if (done) ready++;
+                retroCat.items.add(new XmbView.Item(rom.title,
+                        rom.system + " · " + rom.emulator + " · " + rom.license + " · "
+                                + (done ? "ROM скачан · Открыть" : "скачать ROM в один тап"),
+                        done ? green : 0, rom, false, Icons.RETRO, done ? 1 : 2));
+            }
+            retroCat.summary = RetroGames.ALL.size() + " открытых сборок · готово " + ready
+                    + " · GBA и GB в SkyEmu";
+            categories.add(retroCat);
+            applyCategories(categories);
+            return;
+        }
+
         if (SCREEN_DESKTOP.equals(screen)) {
             XmbView.Category deskCat = new XmbView.Category("РАБОЧИЙ СТОЛ", Icons.CAT_UPDATES);
             deskCat.items.add(backItem());
@@ -565,6 +611,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Поиск",
                 catalogQuery.isEmpty() ? "найдите игру по названию, жанру или режиму"
                         : "запрос: " + catalogQuery, 0, "search", false, Icons.CAT_CATALOG, 1));
+        gamesCat.items.add(new XmbView.Item("Со старых приставок (" + RetroGames.ALL.size() + ")",
+                "GBA и GB: открытые homebrew-сборки, ROM качается в один тап", green,
+                "go:" + SCREEN_RETRO, false, Icons.RETRO, 1));
         gamesCat.items.add(new XmbView.Item("Скачанное (" + Installed.count(this) + ")",
                 "всё, что уже установлено — открыть в один тап, без поиска иконок", green,
                 "go:" + SCREEN_DOWNLOADS, false, Icons.GAME, 1));
@@ -705,6 +754,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
         entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
         entries.add(new GuideView.Entry("Танчики на двоих", "▚", () -> openTanks(2)));
+        entries.add(new GuideView.Entry("Старые приставки", "▩", () -> openScreen(SCREEN_RETRO)));
         entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> openScreen(SCREEN_EMULATORS)));
         entries.add(new GuideView.Entry("Поиск", "⌕", this::showSearch));
         entries.add(new GuideView.Entry("Пинг серверов", "⟳", this::pingAllServers));
@@ -725,6 +775,11 @@ public class MainActivity extends Activity implements XmbView.Callback {
             openGameCard((GitHubGames.Game) item.tag);
             return;
         }
+        if (item.tag instanceof RetroGames.Rom) {
+            openRomCard((RetroGames.Rom) item.tag);
+            return;
+        }
+
         if (item.tag instanceof Installed.Item) {
             Installed.Item done = (Installed.Item) item.tag;
             if (!Apps.launch(this, done.pkg, done.title)) {
@@ -863,6 +918,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     private void openGameCard(GitHubGames.Game game) {
+        cardRom = null;
         openDetail(game.pkg, game.title, game.description(),
                 game.genre + " · " + GitHubGames.modeName(game.mode) + " · " + game.players
                         + " чел. · " + game.license + " · " + game.repo,
@@ -898,6 +954,21 @@ public class MainActivity extends Activity implements XmbView.Callback {
         card.setActions(new GameCardView.Actions() {
             @Override
             public void onPrimary() {
+                if (cardRom != null) {
+                    File rom = RomInstaller.romFile(MainActivity.this, cardRom);
+                    if (rom != null && rom.exists()) {
+                        if (!Apps.isInstalled(MainActivity.this, "org.libsdl.app")) {
+                            xmb.showMessage("Сначала SkyEmu: «Эмуляторы» → SkyEmu");
+                            return;
+                        }
+                        if (!RomInstaller.open(MainActivity.this, rom, cardRom)) {
+                            xmb.showMessage("Не получилось открыть эмулятор");
+                        }
+                        return;
+                    }
+                    startRomDownload(cardRom);
+                    return;
+                }
                 boolean present = Apps.findPackage(MainActivity.this, cardPkg, cardTitle) != null;
                 if (present) {
                     if (AppHider.launch(MainActivity.this, cardPkg, cardTitle)) {
@@ -918,6 +989,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
             @Override
             public void onRemove() {
+                if (cardRom != null) {
+                    File rom = RomInstaller.romFile(MainActivity.this, cardRom);
+                    if (rom != null && rom.exists()) rom.delete();
+                    closeGameCard();
+                    xmb.showMessage(cardTitle + ": ROM удалён");
+                    return;
+                }
                 String real = Apps.findPackage(MainActivity.this, cardPkg, cardTitle);
                 if (real == null) {
                     Installed.forget(MainActivity.this, cardPkg);
@@ -952,6 +1030,46 @@ public class MainActivity extends Activity implements XmbView.Callback {
         root.addView(card, matchParent());
         card.bringToFront();
         card.requestFocus();
+    }
+
+    private void openRomCard(RetroGames.Rom rom) {
+        cardRom = rom;
+        openDetail("org.libsdl.app", rom.title, rom.description, rom.meta(), null);
+        File file = RomInstaller.romFile(this, rom);
+        boolean done = file != null && file.exists();
+        if (gameCard != null) {
+            gameCard.setState(done, false);
+            gameCard.setStatus(done
+                    ? "ROM на телефоне · «Открыть» запускает " + rom.emulator
+                    : "«Скачать APK» скачает ROM · нужен " + rom.emulator);
+        }
+    }
+
+    private void startRomDownload(final RetroGames.Rom rom) {
+        if (pendingRomId > 0) {
+            xmb.showMessage("Дождитесь окончания загрузки");
+            return;
+        }
+        if (gameCard != null) gameCard.setStatus("ищу ROM в релизах GitHub…");
+        RomInstaller.resolve(rom, (url, version, size, error) -> {
+            if (url == null) {
+                xmb.showMessage("Не вышло: " + (error == null ? "нет файла" : error));
+                if (gameCard != null) gameCard.setStatus("ROM не найден — попробуйте позже");
+                return;
+            }
+            pendingRom = rom;
+            pendingRomId = RomInstaller.download(this, rom, url);
+            if (pendingRomId <= 0) {
+                pendingRomId = 0;
+                xmb.showMessage("DownloadManager недоступен");
+                return;
+            }
+            String megabytes = size > 0 ? " · " + Math.max(1, size / (1024 * 1024)) + " МБ" : "";
+            xmb.setDownload(rom.title, "качаю ROM" + megabytes, -1);
+            if (!Apps.isInstalled(this, "org.libsdl.app")) {
+                xmb.showMessage("Не забудьте SkyEmu: «Эмуляторы» → SkyEmu");
+            }
+        });
     }
 
     private void closeGameCard() {

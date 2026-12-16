@@ -9,9 +9,9 @@ GitHub Releases и загрузочная анимация из двух фаз.
 
 Сборка зелёная, файл лежит в релизе (≈1,44 МБ, ставится на телефон напрямую):
 
-**https://github.com/m98978672-boop/games/releases/download/pocket-one-v1.19.0/pocket-one.apk**
+**https://github.com/m98978672-boop/games/releases/download/pocket-one-v1.20.0/pocket-one.apk**
 
-Страница релиза: **https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.19.0**
+Страница релиза: **https://github.com/m98978672-boop/games/releases/tag/pocket-one-v1.20.0**
 
 > **Важно при переходе с 1.0.0/1.1.0:** те сборки подписывались случайным debug-ключом раннера,
 > поэтому Android отвечал «Приложение не установлено, так как оно конфликтует с другим пакетом».
@@ -31,6 +31,19 @@ GitHub Releases и загрузочная анимация из двух фаз.
 
 - **Actions → Pocket One APK → artifact `pocket-one-apk`** — после любого пуша в `android/**`;
 - **Releases** с тегом `pocket-one-v1.1.0` — оттуда приложение обновляет себя само.
+
+## Что нового в 1.20.0
+
+- **Раздел «Со старых приставок»** в «Играх»: семь открытых homebrew-сборок для GBA и Game Boy.
+  ROM качается в один тап из релизов GitHub и сразу открывается в SkyEmu.
+- В каталоге: Celeste Classic (порт на GBA), HEXES (паззл-шутер с GBA Jam 2022, MIT),
+  Snek (змейка на ассемблере), Galaxian Demake (MIT), Google Dino (MIT),
+  Space Invaders для GB, Cursor Game для GB.
+- `RomInstaller`: поиск файла нужного расширения по релизам, загрузка в
+  `Download/roms/`, передача эмулятору через `FileProvider` (content://, без «голого» пути).
+- Если SkyEmu не установлен — приложение честно говорит об этом и не делает вид, что
+  игра запустилась.
+- Никаких коммерческих ROM: только то, что авторы сами выложили в открытом виде.
 
 ## Что нового в 1.19.0
 
