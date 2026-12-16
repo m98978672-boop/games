@@ -713,23 +713,19 @@ public class XmbView extends View {
 
             for (int i = 0; i < itemHit.size(); i++) {
                 if (itemHit.get(i).contains(event.getX(), event.getY())) {
-                    if (i == itemIndex) activate();
-                    else {
-                        itemIndex = i;
-                        invalidate();
-                    }
+                    // одно касание = выбор И запуск, как в обычном телефоне
+                    itemIndex = i;
+                    invalidate();
+                    activate();
                     return true;
                 }
             }
             for (int i = 0; i < categoryHit.size(); i++) {
                 if (categoryHit.get(i).contains(event.getX(), event.getY())) {
-                    if (i == categoryIndex) activate();
-                    else {
-                        categoryIndex = i;
-                        itemIndex = 0;
-                        scrollOffset = 0f;
-                        invalidate();
-                    }
+                    categoryIndex = i;
+                    itemIndex = 0;
+                    scrollOffset = 0f;
+                    invalidate();
                     return true;
                 }
             }

@@ -44,8 +44,10 @@ public final class Apps {
         if (direct != null) return direct;
         for (java.util.Map.Entry<String, String> entry : index.entrySet()) {
             String key = entry.getKey();
-            if (key.length() < 4) continue;
-            if (key.contains(needle) || needle.contains(key)) return entry.getValue();
+            if (key.length() < 5) continue;
+            if (key.contains(needle) || (needle.length() >= 5 && needle.contains(key))) {
+                return entry.getValue();
+            }
         }
         return null;
     }
@@ -87,7 +89,9 @@ public final class Apps {
     public static boolean launch(Context context, String pkg, String title) {
         String found = findPackage(context, pkg, title);
         if (found == null) return false;
-        Intent intent = context.getPackageManager().getLaunchIntentForPackage(found);
+        PackageManager manager = context.getPackageManager();
+        Intent intent = manager.getLaunchIntentForPackage(found);
+        if (intent == null) intent = firstLauncherIntent(context, found);
         if (intent == null) return false;
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
@@ -96,6 +100,35 @@ public final class Apps {
         } catch (Exception e) {
             Toast.makeText(context, "Не удалось открыть " + title, Toast.LENGTH_SHORT).show();
             return false;
+        }
+    }
+
+    /** У некоторых эмуляторов и портов нет «обычного» launch-intent — ищем активность вручную. */
+    private static Intent firstLauncherIntent(Context context, String pkg) {
+        try {
+            Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            query.setPackage(pkg);
+            java.util.List<android.content.pm.ResolveInfo> list =
+                    context.getPackageManager().queryIntentActivities(query, 0);
+            if (list == null || list.isEmpty()) {
+                query = new Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_LAUNCHER");
+                query.setPackage(pkg);
+                list = context.getPackageManager().queryIntentActivities(query, 0);
+            }
+            if (list == null || list.isEmpty()) {
+                Intent info = new Intent("android.intent.action.MAIN");
+                info.setPackage(pkg);
+                list = context.getPackageManager().queryIntentActivities(info, 0);
+            }
+            if (list == null || list.isEmpty()) return null;
+            android.content.pm.ResolveInfo info = list.get(0);
+            if (info.activityInfo == null) return null;
+            Intent intent = new Intent(Intent.ACTION_MAIN);
+            intent.setComponent(new android.content.ComponentName(info.activityInfo.packageName,
+                    info.activityInfo.name));
+            return intent;
+        } catch (Exception e) {
+            return null;
         }
     }
 
