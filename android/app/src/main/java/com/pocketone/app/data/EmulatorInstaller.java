@@ -65,7 +65,10 @@ public final class EmulatorInstaller {
         resolve(source[0], source[1], pkg, listener);
     }
 
-    /** Ищет APK в последнем релизе репозитория (в фоновом потоке). */
+    /** Больше этого не качаем: обещали игры до 100 МБ. */
+    public static final long MAX_APK_BYTES = 100L * 1024 * 1024;
+
+    /** Ищет APK в релизах репозитория (в фоновом потоке). */
     public static void resolve(String repo, String hint, String pkg, ApkListener listener) {
         String[] cached = RESOLVED.get(repo + "|" + hint);
         if (cached != null) {
@@ -111,6 +114,8 @@ public final class EmulatorInstaller {
                                 String name = asset.optString("name", "");
                                 String lower = name.toLowerCase(Locale.US);
                                 if (!lower.endsWith(".apk")) continue;
+                                long size = asset.optLong("size", 0);
+                                if (size > MAX_APK_BYTES) continue;   // слишком тяжёлый APK
                                 String download = asset.optString("browser_download_url");
                                 if (anyApk == null) anyApk = download;
                                 if (byHint == null && !wanted.isEmpty() && lower.contains(wanted)) {
