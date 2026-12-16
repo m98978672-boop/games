@@ -79,7 +79,7 @@ public final class EmulatorInstaller {
             String error = null;
             HttpURLConnection connection = null;
             try {
-                URL url = new URL("https://api.github.com/repos/" + repo + "/releases/latest");
+                URL url = new URL("https://api.github.com/repos/" + repo + "/releases?per_page=10");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestProperty("Accept", "application/vnd.github+json");
                 connection.setRequestProperty("User-Agent", "PocketOne");
@@ -94,32 +94,41 @@ public final class EmulatorInstaller {
                         String line;
                         while ((line = reader.readLine()) != null) body.append(line);
                     }
-                    JSONObject release = new JSONObject(body.toString());
-                    version = release.optString("tag_name", "").replaceFirst("^[vV]", "");
-                    JSONArray assets = release.optJSONArray("assets");
-                    String byHint = null;
-                    String byArch = null;
-                    String anyApk = null;
+                    JSONArray releases = new JSONArray(body.toString());
                     String wanted = hint == null ? "" : hint.toLowerCase(Locale.US);
-                    if (assets != null) {
-                        for (int i = 0; i < assets.length(); i++) {
-                            JSONObject asset = assets.getJSONObject(i);
-                            String name = asset.optString("name", "");
-                            String lower = name.toLowerCase(Locale.US);
-                            if (!lower.endsWith(".apk")) continue;
-                            String download = asset.optString("browser_download_url");
-                            if (anyApk == null) anyApk = download;
-                            if (byHint == null && !wanted.isEmpty() && lower.contains(wanted)) {
-                                byHint = download;
-                            }
-                            if (byArch == null && (lower.contains("arm64") || lower.contains("aarch64")
-                                    || lower.contains("universal") || lower.contains("signed"))) {
-                                byArch = download;
+                    // свежий релиз может быть без APK (например, только desktop) — смотрим до 10 назад
+                    for (int r = 0; r < releases.length() && foundUrl == null; r++) {
+                        JSONObject release = releases.optJSONObject(r);
+                        if (release == null) continue;
+                        String tag = release.optString("tag_name", "").replaceFirst("^[vV]", "");
+                        JSONArray assets = release.optJSONArray("assets");
+                        String byHint = null;
+                        String byArch = null;
+                        String anyApk = null;
+                        if (assets != null) {
+                            for (int i = 0; i < assets.length(); i++) {
+                                JSONObject asset = assets.getJSONObject(i);
+                                String name = asset.optString("name", "");
+                                String lower = name.toLowerCase(Locale.US);
+                                if (!lower.endsWith(".apk")) continue;
+                                String download = asset.optString("browser_download_url");
+                                if (anyApk == null) anyApk = download;
+                                if (byHint == null && !wanted.isEmpty() && lower.contains(wanted)) {
+                                    byHint = download;
+                                }
+                                if (byArch == null && (lower.contains("arm64") || lower.contains("aarch64")
+                                        || lower.contains("universal") || lower.contains("signed"))) {
+                                    byArch = download;
+                                }
                             }
                         }
+                        String candidate = byHint != null ? byHint : byArch != null ? byArch : anyApk;
+                        if (candidate != null) {
+                            foundUrl = candidate;
+                            version = tag;
+                        }
                     }
-                    foundUrl = byHint != null ? byHint : byArch != null ? byArch : anyApk;
-                    if (foundUrl == null) error = "в релизе нет APK-файла";
+                    if (foundUrl == null) error = "в релизах нет APK-файла";
                     if (foundUrl != null) {
                         RESOLVED.put(repo + "|" + hint, new String[]{foundUrl, version});
                     }

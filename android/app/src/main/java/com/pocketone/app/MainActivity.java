@@ -496,11 +496,11 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     false, Icons.CAT_LOBBY, 1));
             lobbyCat.items.add(new XmbView.Item("Пинг-понг 1 на 1",
                     "локально на одном телефоне", 0, "pong_local", false, Icons.CAT_LOBBY, 1));
-            lobbyCat.items.add(new XmbView.Item("Танчики: 2 игрока",
-                    "легендарная аркада · каждый со своим крестом и огнём", green,
-                    "tanks2", false, Icons.GAME, 1));
-            lobbyCat.items.add(new XmbView.Item("Танчики против ИИ",
-                    "волны врагов, кирпичи и орёл-база", 0, "tanks1", false, Icons.GAME, 1));
+            lobbyCat.items.add(new XmbView.Item("Танчики на двоих (встроенные)",
+                    "мини-игра внутри приложения · два игрока на одном телефоне", 0,
+                    "tanks2", false, Icons.CAT_LOBBY, 1));
+            lobbyCat.items.add(new XmbView.Item("Танчики против ИИ (встроенные)",
+                    "волны врагов, кирпичи и орёл-база", 0, "tanks1", false, Icons.CAT_LOBBY, 1));
             for (LanLobby.Peer peer : peers) {
                 lobbyCat.items.add(new XmbView.Item("Войти: " + peer.name,
                         peer.address + " · " + LanLobby.GAME_PORT, green, peer,
@@ -517,9 +517,6 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Поиск",
                 catalogQuery.isEmpty() ? "найдите игру по названию, жанру или режиму"
                         : "запрос: " + catalogQuery, 0, "search", false, Icons.CAT_CATALOG, 1));
-        gamesCat.items.add(new XmbView.Item("Танчики (в приложении)",
-                "легендарные танчики: 2 игрока на одном телефоне · волны врагов", green,
-                "tanks2", false, Icons.GAME, 1));
         gamesCat.items.add(new XmbView.Item("Скачанное (" + Installed.count(this) + ")",
                 "всё, что уже установлено — открыть в один тап, без поиска иконок", green,
                 "go:" + SCREEN_DOWNLOADS, false, Icons.GAME, 1));
@@ -659,7 +656,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         entries.add(new GuideView.Entry("Рабочий стол", "▣", () -> openScreen(SCREEN_DESKTOP)));
         entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
         entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
-        entries.add(new GuideView.Entry("Танчики", "▚", () -> openTanks(2)));
+        entries.add(new GuideView.Entry("Танчики на двоих", "▚", () -> openTanks(2)));
         entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> openScreen(SCREEN_EMULATORS)));
         entries.add(new GuideView.Entry("Поиск", "⌕", this::showSearch));
         entries.add(new GuideView.Entry("Пинг серверов", "⟳", this::pingAllServers));

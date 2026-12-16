@@ -208,7 +208,8 @@ ok(/getLaunchIntentForPackage/.test(apps), 'установленная игра 
 ok(/findPackage/.test(apps), 'пакет находится по названию, даже если он отличается');
 
 const installer = read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`);
-ok(/releases\/latest/.test(installer), 'APK ищется в последнем релизе GitHub');
+ok(/releases\?per_page=10/.test(installer),
+  'APK ищется по релизам GitHub, начиная с самого свежего');
 ok(/ARMSX2\/ARMSX2/.test(installer) && /Vita3K\/Vita3K/.test(installer)
   && /skylersaleh\/SkyEmu/.test(installer) && /flyinghead\/flycast/.test(installer)
   && /azahar-emu\/azahar/.test(installer), 'эмуляторы с APK прямо в GitHub Releases');
@@ -300,6 +301,19 @@ ok(/invalidateCache/.test(main) && /invalidateCache/.test(read(`${A}/app/src/mai
   'список приложений кэшируется, а не перебирается на каждый клик');
 ok(/MEMORY/.test(read(`${A}/app/src/main/java/com/pocketone/app/data/GameArt.java`)),
   'аватарки держатся в памяти, а не декодируются каждый раз');
+
+// --- 1.15.0: танки с GitHub ----------------------------------
+const ghSrc = read(`${A}/app/src/main/java/com/pocketone/app/data/GitHubGames.java`);
+ok(/anevero\/tanks/.test(ghSrc), 'танки из GitHub: anevero/tanks');
+ok(/CyanogenMod13\/TankzorsPro/.test(ghSrc), 'танки из GitHub: Tankzors');
+ok(/Tanks \(Qt, с GitHub\)/.test(ghSrc) && /Tankzors/.test(ghSrc),
+  'обе игры-танка есть в каталоге и в поиске');
+ok(!/Танчики \(в приложении\)/.test(main),
+  'встроенная мини-игра больше не выдаёт себя за игру из каталога');
+
+const installerSrc = read(`${A}/app/src/main/java/com/pocketone/app/data/EmulatorInstaller.java`);
+ok(/releases\?per_page=10/.test(installerSrc),
+  'если в свежем релизе нет APK — поиск идёт по прошлым релизам');
 
 if (failed) {
   console.error(`\n✗ Провалено проверок: ${failed}`);
