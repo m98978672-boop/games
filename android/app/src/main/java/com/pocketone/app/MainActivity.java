@@ -161,6 +161,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
             if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())) {
                 if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                    Apps.invalidateCache();
                     Installed.forget(MainActivity.this, added);
                     GamesWidgetProvider.refresh(MainActivity.this);
                     buildCategories();
@@ -234,6 +235,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         root.addView(guide, matchParent());
 
         servers.addAll(LanLobby.servers(this));
+        new Thread(() -> Apps.index(this), "pocket-one-apps").start();
         String wanted = getIntent() == null ? null
                 : getIntent().getStringExtra(GamesWidgetProvider.EXTRA_SCREEN);
         if (wanted != null) screen = wanted;
@@ -601,15 +603,18 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     /** Подтягивает настоящую аватарку: иконку установленной игры или картинку проекта. */
     private void attachArt(final XmbView.Item item, final GitHubGames.Game game) {
-        Bitmap icon = GameArt.installedIcon(this, game.pkg, game.title);
-        if (icon != null) {
-            item.art = icon;
-            return;
-        }
         Bitmap cached = GameArt.cached(this, "repo-" + game.pkg);
         if (cached != null) {
             item.art = cached;
             return;
+        }
+        String real = Apps.findPackage(this, game.pkg, game.title);
+        if (real != null) {
+            Bitmap icon = GameArt.installedIcon(this, real, game.title);
+            if (icon != null) {
+                item.art = icon;
+                return;
+            }
         }
         if (artRequested.size() > 24 || artRequested.contains(game.pkg)) return;
         artRequested.add(game.pkg);
@@ -875,14 +880,23 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
 
         root.addView(card, matchParent());
+        card.bringToFront();
         card.requestFocus();
     }
 
     private void closeGameCard() {
         if (gameCard == null) return;
-        root.removeView(gameCard);
+        GameCardView card = gameCard;
         gameCard = null;
         cardGame = null;
+        cardPkg = null;
+        cardTitle = null;
+        card.setVisibility(View.GONE);
+        root.removeView(card);
+        if (xmb != null) {
+            xmb.setVisibility(View.VISIBLE);
+            xmb.requestFocus();
+        }
         keepSelection = true;
         buildCategories();
     }
@@ -1030,6 +1044,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
     }
 
     private void syncInstalledLibrary() {
+        Apps.invalidateCache();
         java.util.Map<String, String> installed = Apps.index(this);
         if (installed.isEmpty()) return;
         for (GitHubGames.Game game : GitHubGames.ALL) {
@@ -1071,6 +1086,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         GamesWidgetProvider.refresh(this);
         final String real = Apps.findPackage(this, guess, title);
         final String pkg = real == null ? guess : real;
+        Apps.invalidateCache();
         Installed.remember(this, pkg, title, isEmulatorPackage(pkg));
         clearPending();
         keepSelection = true;
@@ -1444,9 +1460,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
 
     private void closeTanks() {
         if (tanksView == null) return;
-        tanksView.stop();
-        root.removeView(tanksView);
+        TanksView view = tanksView;
         tanksView = null;
+        view.stop();
+        root.removeView(view);
         keepSelection = true;
         buildCategories();
     }
@@ -1569,6 +1586,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
             registerReceiver(downloadReceiver, filter);
             registerReceiver(installReceiver, installs);
         }
+        Apps.invalidateCache();
         buildCategories();
         checkPendingInstall();
         if (xmb != null && xmb.getVisibility() == View.VISIBLE) maybeCheckUpdate(false);
