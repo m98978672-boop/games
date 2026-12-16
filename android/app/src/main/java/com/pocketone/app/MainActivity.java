@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -70,6 +71,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
     private static final String SCREEN_EMULATORS = "emulators";
     private static final String SCREEN_LOBBY = "lobby";
     private static final String SCREEN_DOWNLOADS = "downloads";
+    private static final String SCREEN_REMOVE = "remove";
+    private static final String SCREEN_DESKTOP = "desktop";
     private static final String KEY_PENDING_PKG = "pending_pkg";
     private static final String KEY_PENDING_TITLE = "pending_title";
     private static final String KEY_PENDING_TIME = "pending_time";
@@ -139,6 +142,19 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     };
 
+    /** Запись экрана «Удаление»: что именно снимать с телефона. */
+    private static final class Remove {
+        final String pkg;
+        final String title;
+        final boolean emulator;
+
+        Remove(String pkg, String title, boolean emulator) {
+            this.pkg = pkg;
+            this.title = title;
+            this.emulator = emulator;
+        }
+    }
+
     private final BroadcastReceiver installReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -146,6 +162,15 @@ public class MainActivity extends Activity implements XmbView.Callback {
             if (data == null) return;
             String added = data.getSchemeSpecificPart();
             if (added == null || added.isEmpty()) return;
+
+            if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())) {
+                if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                    Installed.forget(MainActivity.this, added);
+                    buildCategories();
+                    xmb.showMessage("Удалено · список «Скачанное» обновлён");
+                }
+                return;
+            }
 
             String pending = prefs.getString(KEY_PENDING_PKG, null);
             String pendingTitle = prefs.getString(KEY_PENDING_TITLE, "");
@@ -324,6 +349,11 @@ public class MainActivity extends Activity implements XmbView.Callback {
             syncInstalledLibrary();
             XmbView.Category doneCat = new XmbView.Category("СКАЧАННОЕ", Icons.CAT_GAMES);
             doneCat.items.add(backItem());
+            if (!Installed.all(this).isEmpty()) {
+                doneCat.items.add(new XmbView.Item("✕ Удалить игру",
+                        "убрать с телефона и из этого списка — одной кнопкой", 0,
+                        "go:" + SCREEN_REMOVE, false, Icons.CAT_GAMES, 2));
+            }
             int shown = 0;
             int missing = 0;
             java.util.Set<String> seen = new java.util.HashSet<>();
@@ -369,6 +399,54 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     : shown + " установлено · всё запускается отсюда"
                     + (missing > 0 ? " · " + missing + " не найдено" : "");
             categories.add(doneCat);
+            xmb.setCategories(categories);
+            return;
+        }
+
+        if (SCREEN_REMOVE.equals(screen)) {
+            XmbView.Category wipeCat = new XmbView.Category("УДАЛЕНИЕ", Icons.CAT_GAMES);
+            wipeCat.items.add(backItem());
+            int total = 0;
+            for (Installed.Item item : Installed.all(this)) {
+                boolean present = Apps.findPackage(this, item.pkg, item.title) != null;
+                wipeCat.items.add(new XmbView.Item(
+                        "✕ " + item.title,
+                        present ? "удалить игру с телефона (спросим подтверждение)"
+                                : "нет на телефоне · убрать из списка",
+                        0xFFE2574C, new Remove(item.pkg, item.title, item.emulator),
+                        false, item.emulator ? Icons.CAT_EMULATORS : Icons.GAME, 2));
+                total++;
+            }
+            if (total == 0) {
+                wipeCat.items.add(new XmbView.Item("Список пуст",
+                        "сначала скачайте игру в каталоге", 0, "go:" + SCREEN_ALL,
+                        false, Icons.GAME, 1));
+            }
+            wipeCat.summary = total == 0 ? "нечего удалять"
+                    : total + " записей · нажатие удаляет игру с телефона";
+            categories.add(wipeCat);
+            xmb.setCategories(categories);
+            return;
+        }
+
+        if (SCREEN_DESKTOP.equals(screen)) {
+            XmbView.Category deskCat = new XmbView.Category("РАБОЧИЙ СТОЛ", Icons.CAT_UPDATES);
+            deskCat.items.add(backItem());
+            deskCat.items.add(new XmbView.Item(
+                    usingHomeMode() ? "Pocket One — домашний экран: включено"
+                            : "Убрать иконки игр с рабочего стола",
+                    usingHomeMode()
+                            ? "иконок игр на столе нет: всё только здесь · Открыть настройки"
+                            : "одно нажатие: Pocket One станет домашним экраном без иконок",
+                    0xFFFFC857, "be_home", false, Icons.CAT_UPDATES, 1));
+            deskCat.items.add(new XmbView.Item("Как это работает",
+                    "почему Android не даёт прятать чужие иконки — и что делаем мы", 0,
+                    "desktop_help", false, Icons.CAT_UPDATES, 1));
+            deskCat.items.add(new XmbView.Item("Вернуть обычный рабочий стол",
+                    "открыть системный выбор домашнего экрана", 0, "home_settings",
+                    false, Icons.CAT_UPDATES, 1));
+            deskCat.summary = "игры не появляются на столе — они внутри Pocket One";
+            categories.add(deskCat);
             xmb.setCategories(categories);
             return;
         }
@@ -435,6 +513,13 @@ public class MainActivity extends Activity implements XmbView.Callback {
         gamesCat.items.add(new XmbView.Item("Скачанное (" + Installed.count(this) + ")",
                 "всё, что уже установлено — открыть в один тап, без поиска иконок", green,
                 "go:" + SCREEN_DOWNLOADS, false, Icons.GAME, 1));
+        gamesCat.items.add(new XmbView.Item("Удалить игры",
+                Installed.count(this) + " установлено · кнопка удаления для каждой игры", 0,
+                "go:" + SCREEN_REMOVE, false, Icons.GAME, 2));
+        gamesCat.items.add(new XmbView.Item("Рабочий стол",
+                usingHomeMode() ? "иконок игр нет — Pocket One домашний экран"
+                        : "скрыть иконки игр с рабочего стола", 0,
+                "go:" + SCREEN_DESKTOP, false, Icons.CAT_UPDATES, 1));
         gamesCat.items.add(new XmbView.Item("Игры с GitHub (" + GitHubGames.ALL.size() + ")",
                 "существующие игры с открытым кодом · APK одним нажатием · всё для телефона", green,
                 "go:" + SCREEN_ALL, false, Icons.GAME, 1));
@@ -561,6 +646,8 @@ public class MainActivity extends Activity implements XmbView.Callback {
         List<GuideView.Entry> entries = new ArrayList<>();
         entries.add(new GuideView.Entry("Игры", "▶", () -> openScreen(SCREEN_ALL)));
         entries.add(new GuideView.Entry("Скачанное", "▤", () -> openScreen(SCREEN_DOWNLOADS)));
+        entries.add(new GuideView.Entry("Удалить игры", "✕", () -> openScreen(SCREEN_REMOVE)));
+        entries.add(new GuideView.Entry("Рабочий стол", "▣", () -> openScreen(SCREEN_DESKTOP)));
         entries.add(new GuideView.Entry("Каталоги", "▦", () -> openScreen(SCREEN_FOLDERS)));
         entries.add(new GuideView.Entry("Лобби", "◎", () -> openScreen(SCREEN_LOBBY)));
         entries.add(new GuideView.Entry("Эмуляторы", "▣", () -> openScreen(SCREEN_EMULATORS)));
@@ -583,6 +670,23 @@ public class MainActivity extends Activity implements XmbView.Callback {
             openGameCard((GitHubGames.Game) item.tag);
             return;
         }
+        if (item.tag instanceof Remove) {
+            Remove remove = (Remove) item.tag;
+            boolean present = Apps.findPackage(this, remove.pkg, remove.title) != null;
+            if (!present) {
+                Installed.forget(this, remove.pkg);
+                xmb.showMessage(remove.title + " убрана из списка");
+                openScreen(SCREEN_REMOVE);
+                return;
+            }
+            if (Apps.uninstall(this, remove.pkg)) {
+                xmb.showMessage("Подтвердите удаление " + remove.title);
+            } else {
+                xmb.showMessage("Удаление недоступно на этом устройстве");
+            }
+            return;
+        }
+
         if (item.tag instanceof Installed.Item) {
             Installed.Item done = (Installed.Item) item.tag;
             if (!Apps.launch(this, done.pkg, done.title)) {
@@ -643,6 +747,16 @@ public class MainActivity extends Activity implements XmbView.Callback {
                 break;
             case "pong_local":
                 openPong(null, false);
+                break;
+            case "be_home":
+                becomeHome();
+                break;
+            case "home_settings":
+                startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+                break;
+            case "desktop_help":
+                xmb.showMessage("Android запрещает прятать чужие иконки. "
+                        + "Зато Pocket One может сам быть домашним экраном — тогда игр на столе нет");
                 break;
             case "check_update":
                 maybeCheckUpdate(true);
@@ -806,6 +920,39 @@ public class MainActivity extends Activity implements XmbView.Callback {
      * Сверяет память с телефоном: если игра стоит, но приложение об этом не знает
      * (установили до обновления, событие не пришло), она всё равно попадёт в «Скачанное».
      */
+    /** Pocket One уже выбран домашним экраном? */
+    private boolean usingHomeMode() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo info =
+                    getPackageManager().resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            return info != null && info.activityInfo != null
+                    && getPackageName().equals(info.activityInfo.packageName);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Открывает системный выбор домашнего экрана: выбираем Pocket One. */
+    private void becomeHome() {
+        if (usingHomeMode()) {
+            startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+            return;
+        }
+        try {
+            Intent selector = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_HOME);
+            startActivity(selector);
+            xmb.showMessage("Выберите Pocket One — иконок игр на столе не будет");
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_HOME_SETTINGS));
+            } catch (Exception ignored) {
+                xmb.showMessage("Настройки не открылись — см. Настройки → Приложения → Дом");
+            }
+        }
+    }
+
     private void syncInstalledLibrary() {
         java.util.Map<String, String> installed = Apps.index(this);
         if (installed.isEmpty()) return;
@@ -1307,6 +1454,7 @@ public class MainActivity extends Activity implements XmbView.Callback {
         super.onResume();
         IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
         IntentFilter installs = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        installs.addAction(Intent.ACTION_PACKAGE_REMOVED);
         installs.addDataScheme("package");
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
@@ -1364,6 +1512,10 @@ public class MainActivity extends Activity implements XmbView.Callback {
             }
             if (!SCREEN_ROOT.equals(screen)) {
                 goBack();
+                return true;
+            }
+            if (usingHomeMode()) {
+                xmb.showMessage("Pocket One — домашний экран · MENU открывает гайд");
                 return true;
             }
             finish();

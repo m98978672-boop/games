@@ -2,6 +2,7 @@ package com.pocketone.app.data;
 
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.widget.Toast;
@@ -36,6 +37,19 @@ public final class Apps {
             if (value.contains(needle) || needle.contains(value)) return info.packageName;
         }
         return null;
+    }
+
+    /** Системный запрос на удаление приложения. */
+    public static boolean uninstall(Context context, String pkg) {
+        if (pkg == null || pkg.isEmpty()) return false;
+        try {
+            Intent intent = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Все приложения с иконкой в меню: нормализованное название → пакет. */
