@@ -321,15 +321,26 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
 
         if (SCREEN_DOWNLOADS.equals(screen)) {
+            syncInstalledLibrary();
             XmbView.Category doneCat = new XmbView.Category("СКАЧАННОЕ", Icons.CAT_GAMES);
             doneCat.items.add(backItem());
             int shown = 0;
+            int missing = 0;
+            java.util.Set<String> seen = new java.util.HashSet<>();
             for (Installed.Item item : Installed.all(this)) {
-                if (Apps.findPackage(this, item.pkg, item.title) == null) continue;
-                doneCat.items.add(new XmbView.Item(item.title,
-                        (item.emulator ? "эмулятор" : "игра") + " · установлено · Открыть",
-                        green, item, false, item.emulator ? Icons.CAT_EMULATORS : Icons.GAME, 1));
-                shown++;
+                String key = normalize(item.title);
+                if (!key.isEmpty() && !seen.add(key)) continue;
+                boolean present = Apps.findPackage(this, item.pkg, item.title) != null;
+                String kind = item.emulator ? "эмулятор" : "игра";
+                doneCat.items.add(new XmbView.Item(
+                        present ? item.title : item.title + " (не найдено)",
+                        present ? kind + " · установлено · Открыть"
+                                : kind + " · не видно на телефоне · нажмите, чтобы скачать снова",
+                        present ? green : 0xFFFFC857,
+                        item, false, item.emulator ? Icons.CAT_EMULATORS : Icons.GAME,
+                        present ? 1 : 2));
+                if (present) shown++;
+                else missing++;
             }
             for (GitHubGames.Game game : GitHubGames.ALL) {
                 if (!Apps.isInstalled(this, game.pkg)) continue;
@@ -338,17 +349,25 @@ public class MainActivity extends Activity implements XmbView.Callback {
                     if (item.pkg.equals(game.pkg)) known = true;
                 }
                 if (known) continue;
-                doneCat.items.add(new XmbView.Item(game.title,
-                        "игра · установлено · Открыть", green, game, false, Icons.GAME, 1));
-                shown++;
+                if (!seen.add(normalize(game.title))) continue;
+                boolean present = Apps.findPackage(this, game.pkg, game.title) != null;
+                doneCat.items.add(new XmbView.Item(
+                        present ? game.title : game.title + " (не найдено)",
+                        present ? "игра · установлено · Открыть"
+                                : "игра · не видно на телефоне · нажмите, чтобы скачать снова",
+                        present ? green : 0xFFFFC857, game, false, Icons.GAME, present ? 1 : 2));
+                if (present) shown++;
+                else missing++;
             }
             if (shown == 0) {
                 doneCat.items.add(new XmbView.Item("Пока пусто",
                         "нажмите карточку игры в каталоге — APK скачается и установится сам",
                         0, "go:" + SCREEN_ALL, false, Icons.GAME, 1));
             }
-            doneCat.summary = shown == 0 ? "здесь появятся игры, которые вы скачали"
-                    : shown + " установлено · всё запускается отсюда";
+            doneCat.summary = shown == 0 && missing == 0
+                    ? "здесь появятся игры, которые вы скачали"
+                    : shown + " установлено · всё запускается отсюда"
+                    + (missing > 0 ? " · " + missing + " не найдено" : "");
             categories.add(doneCat);
             xmb.setCategories(categories);
             return;
@@ -783,6 +802,33 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }, "pocket-one-install").start();
     }
 
+    /**
+     * Сверяет память с телефоном: если игра стоит, но приложение об этом не знает
+     * (установили до обновления, событие не пришло), она всё равно попадёт в «Скачанное».
+     */
+    private void syncInstalledLibrary() {
+        java.util.Map<String, String> installed = Apps.index(this);
+        if (installed.isEmpty()) return;
+        for (GitHubGames.Game game : GitHubGames.ALL) {
+            String key = normalize(game.title);
+            String pkg = installed.get(key);
+            if (pkg == null) {
+                for (java.util.Map.Entry<String, String> entry : installed.entrySet()) {
+                    if (entry.getKey().contains(key) || key.contains(entry.getKey())) {
+                        pkg = entry.getValue();
+                        break;
+                    }
+                }
+            }
+            if (pkg != null) Installed.remember(this, pkg, game.title, false);
+        }
+        for (Catalog.Emulator emulator : Catalog.EMULATORS) {
+            if (Apps.isInstalled(this, emulator.pkg)) {
+                Installed.remember(this, emulator.pkg, emulator.name, true);
+            }
+        }
+    }
+
     private void checkPendingInstall() {
         final String pkg = prefs.getString(KEY_PENDING_PKG, null);
         if (pkg == null) return;
@@ -797,7 +843,9 @@ public class MainActivity extends Activity implements XmbView.Callback {
         }
     }
 
-    private void onInstalled(final String pkg, final String title) {
+    private void onInstalled(final String guess, final String title) {
+        final String real = Apps.findPackage(this, guess, title);
+        final String pkg = real == null ? guess : real;
         Installed.remember(this, pkg, title, isEmulatorPackage(pkg));
         clearPending();
         buildCategories();

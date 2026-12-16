@@ -10,6 +10,9 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- приложение работает как лаунчер игр: иначе Android 11+ не показывает,
+         что установленная игра действительно стоит на телефоне -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
     <uses-feature
         android:name="android.hardware.gamepad"
@@ -30,6 +33,33 @@
         <package android:name="com.retroarch" />
         <package android:name="com.retroarch.aarch64" />
         <package android:name="org.mupen64plusae.v3.alpha" />
+        <package android:name="com.armsx2" />
+        <package android:name="org.vita3k.emulator" />
+        <package android:name="org.libsdl.app" />
+        <package android:name="com.flycast.emulator" />
+        <package android:name="org.azahar_emu.azahar" />
+        <!-- игры из каталога: пакеты текущих сборок -->
+        <package android:name="com.shatteredpixel.shatteredpixeldungeon" />
+        <package android:name="io.anuke.mindustry" />
+        <package android:name="com.unciv.app" />
+        <package android:name="org.luanti.luanti" />
+        <package android:name="com.cleverraven.cataclysmdda" />
+        <package android:name="com.cataclysmbnteam.cataclysm_bn" />
+        <package android:name="diasurgical.devilutionx" />
+        <package android:name="org.supertuxkart.stk" />
+        <package android:name="org.lichess.mobileapp" />
+        <package android:name="org.secuso.privacyfriendly2048" />
+        <package android:name="org.secuso.privacyfriendlysudoku" />
+        <package android:name="org.secuso.privacyfriendlyminesweeper" />
+        <package android:name="org.secuso.privacyfriendlymemory" />
+        <package android:name="dev.lonami.klooni" />
+        <package android:name="org.godotengine.rota" />
+        <package android:name="com.serwylo.retrowars" />
+        <!-- любое приложение с иконкой в меню: так видно всё установленное -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="*/*" />

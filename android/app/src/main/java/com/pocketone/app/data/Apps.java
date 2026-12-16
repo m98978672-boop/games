@@ -38,6 +38,19 @@ public final class Apps {
         return null;
     }
 
+    /** Все приложения с иконкой в меню: нормализованное название → пакет. */
+    public static java.util.Map<String, String> index(Context context) {
+        java.util.Map<String, String> result = new java.util.HashMap<>();
+        PackageManager manager = context.getPackageManager();
+        for (ApplicationInfo info : manager.getInstalledApplications(0)) {
+            CharSequence label = manager.getApplicationLabel(info);
+            if (label == null) continue;
+            String key = normalize(label.toString());
+            if (!key.isEmpty()) result.put(key, info.packageName);
+        }
+        return result;
+    }
+
     public static boolean launch(Context context, String pkg, String title) {
         String found = findPackage(context, pkg, title);
         if (found == null) return false;
