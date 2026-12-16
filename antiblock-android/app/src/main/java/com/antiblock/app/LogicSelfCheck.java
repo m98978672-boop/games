@@ -11,6 +11,9 @@ import com.antiblock.app.logic.PlayerLogic;
 import com.antiblock.app.logic.ProbeCache;
 import com.antiblock.app.logic.SubsLogic;
 import com.antiblock.app.logic.Tasks;
+import com.antiblock.app.logic.TunnelLogic;
+import com.antiblock.app.logic.TunRouter;
+import com.antiblock.app.logic.VlessPipe;
 import com.antiblock.app.logic.Texts;
 import com.antiblock.app.logic.VlessLogic;
 import com.antiblock.app.logic.VpnLogic;
@@ -28,6 +31,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Проверка чистой логики приложения — без Android и без сети.
@@ -77,6 +82,7 @@ public final class LogicSelfCheck {
         diagLogic();
         subsLogic();
         vpnLogic();
+        tunnelLogic();
         texts();
         catalog();
         qr();
@@ -816,6 +822,784 @@ public final class LogicSelfCheck {
         ok("vpn: строка без клиента", VpnLogic.status(VpnLogic.VPN_NO_CLIENT, null, 0, 4).contains("Hiddify"));
         ok("vpn: короткая строка", VpnLogic.brief(VpnLogic.VPN_TURN_ON, VpnLogic.KARING).contains("Karing"));
         ok("vpn: строка состояния без действий", !VpnLogic.state(VpnLogic.VPN_TURN_ON, VpnLogic.KARING).contains("открыл"));
+    }
+
+    // ─── Встроенный VPN ────────────────────────────────────────────────────
+
+    private static final String TEST_UUID = "c90395e6-2140-47ad-a54d-9b166729d3ef";
+
+    private static final ArrayBlockingQueue<Object> IDLE = new ArrayBlockingQueue<Object>(1);
+
+    /** Пауза без Thread.sleep и Object.wait: их нет в среде самопроверки. */
+    private static void pause(long ms) {
+        try {
+            IDLE.poll(ms, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    static void tunnelLogic() {
+        String base = "vless://" + TEST_UUID + "@";
+        VlessLogic.Node ws = VlessLogic.parseNode(base + "37.139.40.128:443?encryption=none&security=tls"
+                + "&sni=notes128.gazette.help&fp=edge&type=ws&host=notes128.gazette.help"
+                + "&path=%2Fapi%2Fnotes%2Fv128-fi&alpn=http%2F1.1#%D1%83%D0%B7%D0%B5%D0%BB");
+        ok("tunnel: ws-узел подходит", TunnelLogic.supported(ws));
+        eq("tunnel: uuid", TEST_UUID, ws.uuid);
+        eq("tunnel: путь", "/api/notes/v128-fi", ws.path);
+        eq("tunnel: alpn", "http/1.1", ws.alpn);
+        eq("tunnel: sni", "notes128.gazette.help", TunnelLogic.sniOf(ws));
+        eq("tunnel: имя", "узел", ws.name);
+        VlessLogic.Node tcp = VlessLogic.parseNode(base + "example.org:8443?security=tls&sni=ya.ru&type=tcp#t");
+        ok("tunnel: tcp-узел подходит", TunnelLogic.supported(tcp));
+        ok("tunnel: reality не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                base + "1.2.3.4:443?security=reality&sni=ya.ru&pbk=abc&type=tcp&flow=xtls-rprx-vision#r")));
+        ok("tunnel: xhttp не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                base + "1.2.3.4:443?security=tls&sni=ya.ru&type=xhttp#x")));
+        ok("tunnel: grpc не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                base + "1.2.3.4:443?security=tls&sni=ya.ru&type=grpc#x")));
+        ok("tunnel: без шифрования не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                base + "1.2.3.4:443?security=none&type=tcp#x")));
+        ok("tunnel: без uuid не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                "vless://notauuid@1.2.3.4:443?security=tls&sni=ya.ru&type=tcp#x")));
+        ok("tunnel: без sni не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                base + "1.2.3.4:443?security=tls&type=tcp#x")));
+        ok("tunnel: flow не подходит", !TunnelLogic.supported(VlessLogic.parseNode(
+                base + "1.2.3.4:443?security=tls&sni=ya.ru&type=tcp&flow=xtls-rprx-vision#x")));
+        ok("tunnel: пустой узел", !TunnelLogic.supported(null));
+
+        List<VlessLogic.Node> usable = TunnelLogic.usable(Arrays.asList(tcp, ws, ws, tcp));
+        eq("tunnel: отсев повторов", 2, Integer.valueOf(usable.size()));
+        ok("tunnel: адрес без DNS выше", usable.get(0).ip && !usable.get(1).ip);
+
+        VlessLogic.Node ru = VlessLogic.parseNode(base + "1.2.3.4:443?security=tls&sni=ya.ru&type=tcp#%F0%9F%87%B7%F0%9F%87%BA%20Russia");
+        VlessLogic.Node fi = VlessLogic.parseNode(base + "5.6.7.8:443?security=tls&sni=ya.ru&type=tcp#%F0%9F%87%AB%F0%9F%87%AE%20Finland");
+        ok("tunnel: выход в России", TunnelLogic.russianExit(ru) && !TunnelLogic.russianExit(fi));
+        List<VlessLogic.Node> byExit = TunnelLogic.usable(Arrays.asList(ru, fi));
+        eq("tunnel: зарубежный выход выше", "5.6.7.8", byExit.get(0).address);
+
+        // Встроенный снимок списков: только то, что приложение умеет поднять.
+        StringBuilder seedText = new StringBuilder();
+        for (String link : SubsLogic.SEED) seedText.append(link).append('\n');
+        List<VlessLogic.Node> seed = VlessLogic.parse(seedText.toString()).nodes;
+        int seedOk = 0;
+        for (VlessLogic.Node n : seed) {
+            if (TunnelLogic.supported(n)) seedOk++;
+        }
+        ok("tunnel: снимок не пуст", SubsLogic.SEED.length >= 10);
+        eq("tunnel: снимок разбирается", SubsLogic.SEED.length, Integer.valueOf(seed.size()));
+        eq("tunnel: снимок поддерживается", SubsLogic.SEED.length, Integer.valueOf(seedOk));
+        eq("tunnel: источников", 5, Integer.valueOf(SubsLogic.TUNNEL_SOURCES.length));
+        ok("tunnel: зеркало Яндекса", SubsLogic.yandexMirror("https://a/b?c=d")
+                .startsWith("https://translate.yandex.ru/translate?url="));
+
+        eq("tunnel: uuid 16 байт", 16, Integer.valueOf(TunnelLogic.uuidBytes(TEST_UUID).length));
+        eq("tunnel: uuid без дефисов", 16,
+                Integer.valueOf(TunnelLogic.uuidBytes("c90395e6214047ada54d9b166729d3ef").length));
+        eq("tunnel: uuid короткий", null, TunnelLogic.uuidBytes("c90395e6-2140-47ad-a54d-9b166729d3e"));
+        eq("tunnel: uuid не hex", null, TunnelLogic.uuidBytes("z90395e6-2140-47ad-a54d-9b166729d3ef"));
+        eq("tunnel: uuid пустой", null, TunnelLogic.uuidBytes(""));
+
+        byte[] req = TunnelLogic.vlessRequest(TEST_UUID, "8.8.8.8", 443, TunnelLogic.VLESS_TCP);
+        eq("tunnel: длина запроса", 26, Integer.valueOf(req.length));
+        eq("tunnel: версия", 0, Integer.valueOf(req[0]));
+        eq("tunnel: дополнений нет", 0, Integer.valueOf(req[17]));
+        eq("tunnel: команда", 1, Integer.valueOf(req[18]));
+        eq("tunnel: порт", 443, Integer.valueOf(TunnelLogic.u16(req, 19)));
+        eq("tunnel: тип адреса", 1, Integer.valueOf(req[21]));
+        eq("tunnel: адрес", 8, Integer.valueOf(req[22] & 0xFF));
+        byte[] dom = TunnelLogic.vlessRequest(TEST_UUID, "example.com", 80, TunnelLogic.VLESS_TCP);
+        eq("tunnel: домен", 2, Integer.valueOf(dom[21]));
+        eq("tunnel: длина домена", 11, Integer.valueOf(dom[22] & 0xFF));
+        byte[] v6 = TunnelLogic.vlessRequest(TEST_UUID, "2001:db8::1", 443, TunnelLogic.VLESS_TCP);
+        eq("tunnel: ipv6", 3, Integer.valueOf(v6[21]));
+        eq("tunnel: длина ipv6", 38, Integer.valueOf(v6.length));
+        eq("tunnel: запрос без uuid", null, TunnelLogic.vlessRequest("x", "8.8.8.8", 443, 1));
+        eq("tunnel: запрос с битым портом", null, TunnelLogic.vlessRequest(TEST_UUID, "8.8.8.8", 0, 1));
+        eq("tunnel: ответ из 2 байт", 2, Integer.valueOf(TunnelLogic.vlessResponseSkip(new byte[] { 0, 0 }, 2)));
+        eq("tunnel: ответ с дополнением", 5,
+                Integer.valueOf(TunnelLogic.vlessResponseSkip(new byte[] { 0, 3, 1, 2, 3 }, 5)));
+        eq("tunnel: ответ неполный", -1, Integer.valueOf(TunnelLogic.vlessResponseSkip(new byte[] { 0, 3, 1 }, 3)));
+        eq("tunnel: ответ пустой", -1, Integer.valueOf(TunnelLogic.vlessResponseSkip(new byte[0], 0)));
+
+        eq("tunnel: ipv4", "8.8.8.8", TunnelLogic.ipString(TunnelLogic.ipInt("8.8.8.8")));
+        eq("tunnel: не ipv4", null, TunnelLogic.ipv4Bytes("8.8.8"));
+        eq("tunnel: ipv4 256", null, TunnelLogic.ipv4Bytes("256.1.1.1"));
+        eq("tunnel: ipv4 буквы", null, TunnelLogic.ipv4Bytes("8.8.8.x"));
+        eq("tunnel: ipv6", 16, Integer.valueOf(TunnelLogic.ipv6Bytes("2001:db8::1").length));
+        eq("tunnel: ipv6 полный", 16,
+                Integer.valueOf(TunnelLogic.ipv6Bytes("2001:0db8:0000:0000:0000:0000:0000:0001").length));
+        eq("tunnel: ipv6 не адрес", null, TunnelLogic.ipv6Bytes("2001:db8::1::2"));
+        eq("tunnel: ipv6 с ipv4", 16, Integer.valueOf(TunnelLogic.ipv6Bytes("::ffff:1.2.3.4").length));
+        eq("tunnel: ipv6 короткий", null, TunnelLogic.ipv6Bytes("2001:db8"));
+        eq("tunnel: ipv6 и ipv4 совпали", "1.2.3.4", TunnelLogic.ipString(
+                TunnelLogic.ipInt("1.2.3.4")));
+
+        // Пакеты: заголовки и контрольные суммы.
+        int client = TunnelLogic.ipInt("10.111.222.1");
+        int server = TunnelLogic.ipInt("8.8.8.8");
+        byte[] synOpts = { 2, 4, 5, (byte) 0xDC, 3, 3, 7, 0, 0, 0, 0, 0 };
+        byte[] syn = TunnelLogic.tcpPacket(client, server, 40000, 443, 1000, 0, TunnelLogic.SYN, 65535,
+                synOpts, null, 0, 0);
+        TunnelLogic.Ipv4 ip = TunnelLogic.parseIpv4(syn, syn.length);
+        ok("tunnel: ipv4 разобран", ip != null);
+        eq("tunnel: протокол", 6, Integer.valueOf(ip.protocol));
+        eq("tunnel: длина", syn.length, Integer.valueOf(ip.totalLength));
+        eq("tunnel: сумма заголовка", 0, Integer.valueOf(TunnelLogic.checksum(syn, 0, 20, 0)));
+        TunnelLogic.Tcp t = TunnelLogic.parseTcp(syn, syn.length, 20);
+        eq("tunnel: syn", TunnelLogic.SYN, Integer.valueOf(t.flags));
+        eq("tunnel: seq", 1000L, Long.valueOf(t.seq));
+        eq("tunnel: порт", 443, Integer.valueOf(t.dstPort));
+        eq("tunnel: без данных", 0, Integer.valueOf(t.payloadLength));
+        int mssAt = TunnelLogic.tcpOption(syn, t.optionsOffset, t.optionsLength, 2);
+        eq("tunnel: опция mss", 1500, Integer.valueOf(TunnelLogic.u16(syn, mssAt)));
+        eq("tunnel: опция масштаба", 7,
+                Integer.valueOf(syn[TunnelLogic.tcpOption(syn, t.optionsOffset, t.optionsLength, 3)] & 0xFF));
+        eq("tunnel: опции кончились", -1,
+                Integer.valueOf(TunnelLogic.tcpOption(syn, t.optionsOffset, t.optionsLength, 8)));
+        eq("tunnel: сумма tcp", 0, Integer.valueOf(TunnelLogic.checksum(syn, 20, syn.length - 20,
+                TunnelLogic.pseudo(ip.src, ip.dst, 6, syn.length - 20))));
+        byte[] hello = TunnelLogic.utf8("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n");
+        byte[] data = TunnelLogic.tcpPacket(client, server, 40000, 443, 1001, 5000,
+                TunnelLogic.ACK | TunnelLogic.PSH, 1000, null, hello, 0, hello.length);
+        TunnelLogic.Tcp dt = TunnelLogic.parseTcp(data, data.length, 20);
+        eq("tunnel: данные", hello.length, Integer.valueOf(dt.payloadLength));
+        eq("tunnel: окно", 1000, Integer.valueOf(dt.window));
+        ok("tunnel: тело на месте", Arrays.equals(hello,
+                Arrays.copyOfRange(data, dt.payloadOffset, dt.payloadOffset + dt.payloadLength)));
+        eq("tunnel: сумма tcp с данными", 0, Integer.valueOf(TunnelLogic.checksum(data, 20, data.length - 20,
+                TunnelLogic.pseudo(client, server, 6, data.length - 20))));
+        eq("tunnel: не tcp", null, TunnelLogic.parseTcp(new byte[10], 10, 0));
+        eq("tunnel: не ipv4", null, TunnelLogic.parseIpv4(new byte[20], 20));
+
+        byte[] query = TunnelLogic.dnsQuery(0x1234, "Example.COM", 1);
+        byte[] udp = TunnelLogic.udpPacket(client, server, 5555, 53, query, 0, query.length);
+        TunnelLogic.Udp u = TunnelLogic.parseUdp(udp, udp.length, 20);
+        eq("tunnel: udp порт", 53, Integer.valueOf(u.dstPort));
+        eq("tunnel: udp длина", query.length, Integer.valueOf(u.payloadLength));
+        eq("tunnel: сумма udp", 0, Integer.valueOf(TunnelLogic.checksum(udp, 20, udp.length - 20,
+                TunnelLogic.pseudo(client, server, 17, udp.length - 20))));
+
+        byte[] unreach = TunnelLogic.icmpUnreachable(server, client, syn, syn.length);
+        eq("tunnel: icmp тип", 3, Integer.valueOf(unreach[20]));
+        eq("tunnel: icmp код", 3, Integer.valueOf(unreach[21]));
+        eq("tunnel: сумма icmp", 0, Integer.valueOf(TunnelLogic.checksum(unreach, 20, unreach.length - 20, 0)));
+        byte[] v6pkt = new byte[60];
+        v6pkt[0] = 0x60;
+        v6pkt[6] = 6;
+        v6pkt[7] = 64;
+        byte[] v6un = TunnelLogic.icmpv6Unreachable(v6pkt, v6pkt.length);
+        eq("tunnel: icmpv6 тип", 1, Integer.valueOf(v6un[40]));
+        eq("tunnel: icmpv6 длина", 40 + 8 + 60, Integer.valueOf(v6un.length));
+        int v6sum = 0;
+        for (int i = 8; i < 40; i += 2) v6sum += TunnelLogic.u16(v6un, i);
+        v6sum += 8 + 60 + 58;
+        eq("tunnel: сумма icmpv6", 0, Integer.valueOf(TunnelLogic.checksum(v6un, 40, v6un.length - 40, v6sum)));
+        eq("tunnel: icmpv6 короткий", null, TunnelLogic.icmpv6Unreachable(new byte[20], 20));
+
+        // WebSocket.
+        byte[] mask = { 1, 2, 3, 4 };
+        byte[] frame = TunnelLogic.wsFrame(hello, 0, hello.length, TunnelLogic.WS_BINARY, mask);
+        eq("tunnel: кадр: fin и тип", 0x82, Integer.valueOf(frame[0] & 0xFF));
+        eq("tunnel: кадр: маска и длина", 0x80 | hello.length, Integer.valueOf(frame[1] & 0xFF));
+        TunnelLogic.WsReader reader = new TunnelLogic.WsReader();
+        reader.feed(frame, 0, frame.length);
+        byte[] got = new byte[64];
+        eq("tunnel: кадр прочитан", hello.length, Integer.valueOf(reader.read(got)));
+        ok("tunnel: кадр совпал", Arrays.equals(hello, Arrays.copyOf(got, hello.length)));
+        byte[] big = new byte[300];
+        for (int i = 0; i < big.length; i++) big[i] = (byte) i;
+        frame = TunnelLogic.wsFrame(big, 0, big.length, TunnelLogic.WS_BINARY, mask);
+        eq("tunnel: большой кадр: длина 126", 0x80 | 126, Integer.valueOf(frame[1] & 0xFF));
+        reader = new TunnelLogic.WsReader();
+        reader.feed(frame, 0, 100);
+        eq("tunnel: неполный кадр", 0, Integer.valueOf(reader.read(got)));
+        reader.feed(frame, 100, frame.length - 100);
+        eq("tunnel: большой кадр прочитан", 300, Integer.valueOf(reader.read(new byte[512])));
+        reader = new TunnelLogic.WsReader();
+        reader.feed(serverFrame(false, TunnelLogic.WS_BINARY, new byte[] { 1, 2 }), 0, 4);
+        reader.feed(serverFrame(true, 0, new byte[] { 3 }), 0, 3);
+        eq("tunnel: куски склеены", 3, Integer.valueOf(reader.read(got)));
+        eq("tunnel: куски по порядку", 3, Integer.valueOf(got[2] & 0xFF));
+        reader.feed(serverFrame(true, TunnelLogic.WS_PING, new byte[0]), 0, 2);
+        eq("tunnel: ping пустой", 0, Integer.valueOf(reader.read(got)));
+        ok("tunnel: ping замечен", reader.takePing() && !reader.takePing());
+        reader.feed(serverFrame(true, TunnelLogic.WS_CLOSE, new byte[0]), 0, 2);
+        eq("tunnel: закрытие", -1, Integer.valueOf(reader.read(got)));
+        ok("tunnel: закрыт", reader.closed());
+        byte[] hsBytes = TunnelLogic.wsHandshake("/ws", "example.com", "AQID");
+        StringBuilder hsBuilder = new StringBuilder(hsBytes.length);
+        for (byte b : hsBytes) hsBuilder.append((char) (b & 0xFF));
+        String hs = hsBuilder.toString();
+        ok("tunnel: рукопожатие: путь", hs.startsWith("GET /ws HTTP/1.1\r\n"));
+        ok("tunnel: рукопожатие: хост", hs.contains("Host: example.com\r\n"));
+        ok("tunnel: рукопожатие: ключ", hs.contains("Sec-WebSocket-Key: AQID\r\n"));
+        ok("tunnel: рукопожатие: конец", hs.endsWith("\r\n\r\n"));
+
+        // DNS.
+        eq("tunnel: dns id", 0x1234, Integer.valueOf(TunnelLogic.dnsId(query, query.length)));
+        eq("tunnel: dns имя", "example.com", TunnelLogic.dnsQuestion(query, query.length));
+        eq("tunnel: dns ключ", query.length - 12, Integer.valueOf(TunnelLogic.dnsKey(query, query.length).length() / 2));
+        eq("tunnel: dns битый", "", TunnelLogic.dnsQuestion(new byte[5], 5));
+        byte[] cut = TunnelLogic.dnsTruncate(new byte[600], 512);
+        eq("tunnel: dns обрезан", 512, Integer.valueOf(cut.length));
+        eq("tunnel: dns флаг обрезки", 0x02, Integer.valueOf(cut[2] & 0x02));
+        eq("tunnel: dns не обрезан", 10, Integer.valueOf(TunnelLogic.dnsTruncate(new byte[10], 512).length));
+        byte[] answer = new byte[12];
+        answer[3] = 0;
+        answer[5] = 1;
+        eq("tunnel: dns код", 0, Integer.valueOf(TunnelLogic.dnsRcode(answer, answer.length)));
+        eq("tunnel: dns записей", 1, Integer.valueOf(TunnelLogic.dnsCount(answer, answer.length)));
+
+        eq("tunnel: base64", "AQID", TunnelLogic.base64(new byte[] { 1, 2, 3 }));
+        eq("tunnel: base64 1", "AQ==", TunnelLogic.base64(new byte[] { 1 }));
+        eq("tunnel: base64 2", "AQI=", TunnelLogic.base64(new byte[] { 1, 2 }));
+        eq("tunnel: base64 пусто", "", TunnelLogic.base64(new byte[0]));
+
+        byte[] m1 = new byte[4];
+        byte[] m2 = new byte[4];
+        TunnelLogic.nextMask(m1);
+        TunnelLogic.nextMask(m2);
+        ok("tunnel: маска меняется", !Arrays.equals(m1, m2));
+        byte[] m3 = new byte[13];
+        TunnelLogic.nextMask(m3);
+        eq("tunnel: маска любой длины", 13, Integer.valueOf(m3.length));
+
+        String page = "<div>список</div>\n<p>vless://" + TEST_UUID + "@1.2.3.4:443?security=tls&amp;type=ws#a</p>"
+                + "<a href=\"x\">vless://" + TEST_UUID + "@5.6.7.8:8443?type=tcp</a>\n";
+        List<VlessLogic.Node> found = VlessLogic.parse(TunnelLogic.extractLinks(page)).nodes;
+        eq("tunnel: ссылки из страницы", 2, Integer.valueOf(found.size()));
+        eq("tunnel: ссылка из страницы: параметры", "ws", found.get(0).type);
+        eq("tunnel: ссылка из страницы: порт", 8443, Integer.valueOf(found.get(1).port));
+        eq("tunnel: ссылок нет", "", TunnelLogic.extractLinks("ничего"));
+
+        try {
+            pipes();
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: " + e);
+        }
+        router();
+    }
+
+    private static byte[] cat(byte[]... parts) {
+        int total = 0;
+        for (byte[] part : parts) total += part.length;
+        byte[] out = new byte[total];
+        int k = 0;
+        for (byte[] part : parts) {
+            System.arraycopy(part, 0, out, k, part.length);
+            k += part.length;
+        }
+        return out;
+    }
+
+    private static byte[] len16(int n) {
+        return new byte[] { (byte) (n >> 8), (byte) n };
+    }
+
+    /** Снять маску с кадра WebSocket, который записал поток. */
+    private static byte[] unmask(byte[] frame) {
+        int len = frame[1] & 0x7F;
+        eq("pipe: кадр замаскирован", 0x80, Integer.valueOf(frame[1] & 0x80));
+        if (len == 126) len = TunnelLogic.u16(frame, 4);
+        int at = len == 126 ? 8 : 6;
+        byte[] out = new byte[len];
+        for (int i = 0; i < len; i++) out[i] = (byte) (frame[at + i] ^ frame[at - 4 + (i & 3)]);
+        return out;
+    }
+
+    static void pipes() throws java.io.IOException {
+        VlessLogic.Node tcp = VlessLogic.parseNode("vless://" + TEST_UUID + "@1.2.3.4:443?security=tls&sni=ya.ru&type=tcp#t");
+        VlessLogic.Node ws = VlessLogic.parseNode("vless://" + TEST_UUID + "@1.2.3.4:443?security=tls"
+                + "&sni=notes.gazette.help&host=notes.gazette.help&type=ws&path=%2Fapi%2Fws#w");
+        byte[] hello = TunnelLogic.utf8("hello");
+
+        // TCP: заголовок, ответ, поток.
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        VlessPipe pipe;
+        try {
+            pipe = VlessPipe.open(tcp, "example.com", 80, TunnelLogic.VLESS_TCP,
+                    new java.io.ByteArrayInputStream(cat(new byte[] { 0, 3, 1, 2, 3 }, hello)), out);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: tcp не открылся: " + e);
+        }
+        byte[] sent = out.toByteArray();
+        ok("pipe: tcp-заголовок совпал", Arrays.equals(TunnelLogic.vlessRequest(TEST_UUID, "example.com", 80,
+                TunnelLogic.VLESS_TCP), sent));
+        byte[] got = new byte[32];
+        eq("pipe: tcp данные", 5, Integer.valueOf(pipe.read(got)));
+        ok("pipe: tcp тело", Arrays.equals(hello, Arrays.copyOf(got, 5)));
+        eq("pipe: tcp конец", -1, Integer.valueOf(pipe.read(got)));
+        try {
+            pipe.write(hello, 0, hello.length);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: tcp запись: " + e);
+        }
+        eq("pipe: tcp запись", sent.length + 5, Integer.valueOf(out.toByteArray().length));
+        pipe.close();
+        ok("pipe: закрыт", pipe.isClosed());
+        eq("pipe: чтение после закрытия", -1, Integer.valueOf(pipe.read(got)));
+
+        // WebSocket: переключение, кадры.
+        byte[] upgrade = TunnelLogic.utf8("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                + "Connection: Upgrade\r\n\r\n");
+        byte[] okFrame = serverFrame(true, TunnelLogic.WS_BINARY, cat(new byte[] { 0, 0 }, hello));
+        out = new java.io.ByteArrayOutputStream();
+        try {
+            pipe = VlessPipe.open(ws, "example.com", 443, TunnelLogic.VLESS_TCP,
+                    new java.io.ByteArrayInputStream(cat(upgrade, okFrame)), out);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: ws не открылся: " + e);
+        }
+        sent = out.toByteArray();
+        int end = VlessPipe.headerEnd(sent, sent.length);
+        ok("pipe: ws-запрос", end > 0);
+        StringBuilder request = new StringBuilder();
+        for (int i = 0; i < end; i++) request.append((char) (sent[i] & 0xFF));
+        ok("pipe: ws путь", request.toString().startsWith("GET /api/ws HTTP/1.1\r\n"));
+        ok("pipe: ws хост", request.toString().contains("Host: notes.gazette.help\r\n"));
+        ok("pipe: ws ключ", request.toString().contains("Sec-WebSocket-Key: "));
+        byte[] frame = Arrays.copyOfRange(sent, end, sent.length);
+        ok("pipe: ws заголовок в кадре", Arrays.equals(TunnelLogic.vlessRequest(TEST_UUID, "example.com", 443,
+                TunnelLogic.VLESS_TCP), unmask(frame)));
+        eq("pipe: ws данные", 5, Integer.valueOf(pipe.read(got)));
+        ok("pipe: ws тело", Arrays.equals(hello, Arrays.copyOf(got, 5)));
+        try {
+            pipe.write(hello, 1, 3);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: ws запись: " + e);
+        }
+        sent = out.toByteArray();
+        frame = Arrays.copyOfRange(sent, sent.length - (6 + 3), sent.length);
+        ok("pipe: ws запись в кадре", Arrays.equals(TunnelLogic.utf8("ell"), unmask(frame)));
+        pipe.close();
+
+        // WebSocket: заголовок и данные пришли разными кадрами, ping, закрытие.
+        out = new java.io.ByteArrayOutputStream();
+        byte[] stream = cat(upgrade,
+                serverFrame(true, TunnelLogic.WS_BINARY, new byte[] { 0, 0 }),
+                serverFrame(false, TunnelLogic.WS_BINARY, TunnelLogic.utf8("he")),
+                serverFrame(true, 0, TunnelLogic.utf8("llo")),
+                serverFrame(true, TunnelLogic.WS_PING, new byte[0]),
+                serverFrame(true, TunnelLogic.WS_CLOSE, new byte[0]));
+        try {
+            pipe = VlessPipe.open(ws, "example.com", 443, TunnelLogic.VLESS_TCP,
+                    new java.io.ByteArrayInputStream(stream), out);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: ws куски: " + e);
+        }
+        eq("pipe: ws куски", 5, Integer.valueOf(pipe.read(got)));
+        ok("pipe: ws куски тело", Arrays.equals(hello, Arrays.copyOf(got, 5)));
+        eq("pipe: ws закрыт сервером", -1, Integer.valueOf(pipe.read(got)));
+        sent = out.toByteArray();
+        int pongs = 0;
+        for (int i = 0; i + 1 < sent.length; i++) {
+            if ((sent[i] & 0xFF) == 0x8A && (sent[i + 1] & 0xFF) == 0x80) pongs++;
+        }
+        ok("pipe: ws pong отправлен", pongs >= 1);
+        pipe.close();
+
+        // WebSocket: сервер отказал.
+        out = new java.io.ByteArrayOutputStream();
+        boolean refused = false;
+        try {
+            VlessPipe.open(ws, "example.com", 443, TunnelLogic.VLESS_TCP,
+                    new java.io.ByteArrayInputStream(TunnelLogic.utf8("HTTP/1.1 403 Forbidden\r\n\r\n")), out);
+        } catch (java.io.IOException e) {
+            refused = true;
+        }
+        ok("pipe: ws отказ", refused);
+
+        // Дейтаграммы (UDP через VLESS): длина перед каждым пакетом.
+        out = new java.io.ByteArrayOutputStream();
+        byte[] datagrams = cat(new byte[] { 0, 0 }, len16(5), hello, len16(3), TunnelLogic.utf8("abc"));
+        try {
+            pipe = VlessPipe.open(tcp, "77.88.8.8", 53, TunnelLogic.VLESS_UDP,
+                    new java.io.ByteArrayInputStream(datagrams), out);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: udp не открылся: " + e);
+        }
+        sent = out.toByteArray();
+        eq("pipe: udp команда", TunnelLogic.VLESS_UDP, Integer.valueOf(sent[18]));
+        eq("pipe: udp первая", 5, Integer.valueOf(pipe.read(got)));
+        ok("pipe: udp первая тело", Arrays.equals(hello, Arrays.copyOf(got, 5)));
+        eq("pipe: udp вторая", 3, Integer.valueOf(pipe.read(got)));
+        ok("pipe: udp вторая тело", Arrays.equals(TunnelLogic.utf8("abc"), Arrays.copyOf(got, 3)));
+        eq("pipe: udp конец", -1, Integer.valueOf(pipe.read(got)));
+        try {
+            pipe.write(hello, 0, 2);
+        } catch (java.io.IOException e) {
+            throw new AssertionError("pipe: udp запись: " + e);
+        }
+        sent = out.toByteArray();
+        eq("pipe: udp запись: длина", 2, Integer.valueOf(TunnelLogic.u16(sent, sent.length - 4)));
+        eq("pipe: udp запись: тело", (int) 'h', Integer.valueOf(sent[sent.length - 2] & 0xFF));
+        pipe.close();
+
+        // Битый адрес и пустой ответ.
+        boolean bad = false;
+        try {
+            VlessPipe.open(tcp, "example.com", 0, TunnelLogic.VLESS_TCP,
+                    new java.io.ByteArrayInputStream(new byte[0]), new java.io.ByteArrayOutputStream());
+        } catch (java.io.IOException e) {
+            bad = true;
+        }
+        ok("pipe: битый порт", bad);
+        bad = false;
+        try {
+            VlessPipe.open(tcp, "example.com", 80, TunnelLogic.VLESS_TCP,
+                    new java.io.ByteArrayInputStream(new byte[] { 0 }), new java.io.ByteArrayOutputStream());
+        } catch (java.io.IOException e) {
+            bad = true;
+        }
+        ok("pipe: нет ответа", bad);
+    }
+
+    /** Кадр WebSocket от сервера (без маски). */
+    private static byte[] serverFrame(boolean fin, int opcode, byte[] payload) {
+        byte[] out = new byte[2 + payload.length];
+        out[0] = (byte) ((fin ? 0x80 : 0) | opcode);
+        out[1] = (byte) payload.length;
+        System.arraycopy(payload, 0, out, 2, payload.length);
+        return out;
+    }
+
+    /** Пакеты, которые маршрутизатор отдал системе. */
+    private static final class FakeLink implements TunRouter.Link {
+        final ArrayBlockingQueue<byte[]> incoming = new ArrayBlockingQueue<byte[]>(1024);
+        final List<byte[]> pending = new ArrayList<byte[]>();
+
+        @Override
+        public void send(byte[] packet, int length) {
+            incoming.offer(Arrays.copyOf(packet, length));
+        }
+
+        /** Взять пакет, у которого в TCP-флагах есть все указанные; 0 — любой. */
+        byte[] take(int flags, long timeoutMs) {
+            long end = System.currentTimeMillis() + timeoutMs;
+            while (true) {
+                for (int i = 0; i < pending.size(); i++) {
+                    if (matches(pending.get(i), flags)) return pending.remove(i);
+                }
+                long left = end - System.currentTimeMillis();
+                if (left <= 0) return null;
+                byte[] p;
+                try {
+                    p = incoming.poll(left, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    return null;
+                }
+                if (p != null) pending.add(p);
+            }
+        }
+
+        /** Забыть всё, что накопилось: перед новым сценарием. */
+        void clear() {
+            pending.clear();
+            incoming.clear();
+        }
+
+        private static boolean matches(byte[] p, int flags) {
+            if (flags == 0) return true;
+            TunnelLogic.Ipv4 ip = TunnelLogic.parseIpv4(p, p.length);
+            if (ip == null || ip.protocol != 6) return false;
+            TunnelLogic.Tcp t = TunnelLogic.parseTcp(p, ip.totalLength, ip.headerLength);
+            return t != null && (t.flags & flags) == flags;
+        }
+    }
+
+    /** Очередь байт для подделки узла. */
+    private static final class Bytes {
+        private final ArrayBlockingQueue<byte[]> q = new ArrayBlockingQueue<byte[]>(1024);
+
+        void put(byte[] b, int off, int len) {
+            q.offer(Arrays.copyOfRange(b, off, off + len));
+        }
+
+        int get(byte[] out, long timeoutMs) {
+            long end = System.currentTimeMillis() + timeoutMs;
+            while (true) {
+                long left = end - System.currentTimeMillis();
+                if (left <= 0) return -1;
+                byte[] chunk;
+                try {
+                    chunk = q.poll(left, TimeUnit.MILLISECONDS);
+                } catch (InterruptedException e) {
+                    return -1;
+                }
+                if (chunk == null || chunk.length == 0) return -1;
+                int n = Math.min(chunk.length, out.length);
+                System.arraycopy(chunk, 0, out, 0, n);
+                return n;
+            }
+        }
+
+        void close() {
+            q.offer(new byte[0]);
+        }
+    }
+
+    /** Подделка потока до узла: что стек записал — читаем из up, что отвечаем — кладём в down. */
+    private static final class FakePipe implements TunRouter.Pipe {
+        final Bytes up = new Bytes();
+        final Bytes down = new Bytes();
+        volatile boolean closed;
+
+        @Override
+        public void write(byte[] b, int off, int len) throws java.io.IOException {
+            if (closed) throw new java.io.IOException("закрыт");
+            up.put(b, off, len);
+        }
+
+        @Override
+        public int read(byte[] b) {
+            return down.get(b, 30000);
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+            up.close();
+            down.close();
+        }
+    }
+
+    private static final class FakeDialer implements TunRouter.Dialer {
+        final ArrayBlockingQueue<Integer> gate = new ArrayBlockingQueue<Integer>(8);
+        volatile FakePipe pipe;
+        volatile String host;
+        volatile int port;
+        volatile int dials;
+        volatile boolean fail;
+        /** Пока true — «узел» не отвечает, соединение висит на установке. */
+        volatile boolean hold;
+
+        @Override
+        public TunRouter.Pipe dial(String h, int p) throws java.io.IOException {
+            host = h;
+            port = p;
+            dials++;
+            if (hold) {
+                try {
+                    gate.poll(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            if (fail) throw new java.io.IOException("узел недоступен");
+            FakePipe created = new FakePipe();
+            pipe = created;
+            return created;
+        }
+    }
+
+    private static final class FakeDns implements TunRouter.Dns {
+        volatile byte[] query;
+        volatile int clientPort;
+        volatile String name;
+
+        @Override
+        public void query(byte[] q, int len, int clientIp, int clientPort) {
+            query = Arrays.copyOf(q, len);
+            this.clientPort = clientPort;
+            name = TunnelLogic.dnsQuestion(q, len);
+        }
+    }
+
+    private static TunnelLogic.Tcp tcpOf(byte[] p) {
+        TunnelLogic.Ipv4 ip = TunnelLogic.parseIpv4(p, p.length);
+        return TunnelLogic.parseTcp(p, ip.totalLength, ip.headerLength);
+    }
+
+    static void router() {
+        FakeLink link = new FakeLink();
+        FakeDialer dialer = new FakeDialer();
+        FakeDns dns = new FakeDns();
+        TunRouter router = new TunRouter(link, dialer, dns, 1280);
+        int client = TunnelLogic.ipInt("10.111.222.1");
+        int server = TunnelLogic.ipInt("8.8.8.8");
+        byte[] synOpts = { 2, 4, 5, (byte) 0xDC, 3, 3, 7, 0, 0, 0, 0, 0 };
+        byte[] hello = TunnelLogic.utf8("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n");
+
+        // Установка соединения: узел пока молчит, поэтому соединение висит на SYN.
+        dialer.hold = true;
+        byte[] syn = TunnelLogic.tcpPacket(client, server, 40000, 443, 1000, 0, TunnelLogic.SYN, 65535,
+                synOpts, null, 0, 0);
+        router.handle(syn, syn.length);
+        byte[] synAck = link.take(TunnelLogic.SYN, 3000);
+        ok("router: syn-ack", synAck != null);
+        TunnelLogic.Tcp st = tcpOf(synAck);
+        eq("router: syn-ack флаги", TunnelLogic.SYN | TunnelLogic.ACK, Integer.valueOf(st.flags));
+        eq("router: syn-ack подтверждает", 1001L, Long.valueOf(st.ack));
+        long isn = st.seq;
+        eq("router: syn-ack mss", 1240, Integer.valueOf(TunnelLogic.u16(synAck,
+                TunnelLogic.tcpOption(synAck, st.optionsOffset, st.optionsLength, 2))));
+        eq("router: соединение открыто", 1, Integer.valueOf(router.flowCount()));
+
+        // Повтор SYN — тот же ответ, а не второе соединение.
+        router.handle(syn, syn.length);
+        byte[] again = link.take(TunnelLogic.SYN, 3000);
+        ok("router: повтор syn-ack", again != null && tcpOf(again).seq == isn);
+        eq("router: по-прежнему одно", 1, Integer.valueOf(router.flowCount()));
+        long dialWait = System.currentTimeMillis() + 3000;
+        while (dialer.dials < 1 && System.currentTimeMillis() < dialWait) pause(10);
+        eq("router: узел вызван один раз", 1, Integer.valueOf(dialer.dials));
+        dialer.gate.offer(Integer.valueOf(1));
+
+        byte[] ack = TunnelLogic.tcpPacket(client, server, 40000, 443, 1001, isn + 1, TunnelLogic.ACK, 65535,
+                null, null, 0, 0);
+        router.handle(ack, ack.length);
+
+        // Данные от клиента.
+        byte[] data = TunnelLogic.tcpPacket(client, server, 40000, 443, 1001, isn + 1,
+                TunnelLogic.ACK | TunnelLogic.PSH, 65535, null, hello, 0, hello.length);
+        router.handle(data, data.length);
+        byte[] ackPkt = link.take(TunnelLogic.ACK, 3000);
+        ok("router: подтверждение данных", ackPkt != null);
+        eq("router: ack на данные", 1001L + hello.length, Long.valueOf(tcpOf(ackPkt).ack));
+        long wait = System.currentTimeMillis() + 3000;
+        while (dialer.pipe == null && System.currentTimeMillis() < wait) pause(10);
+        FakePipe pipe = dialer.pipe;
+        ok("router: поток до узла открыт", pipe != null);
+        eq("router: адрес назначения", "8.8.8.8", dialer.host);
+        eq("router: порт назначения", 443, Integer.valueOf(dialer.port));
+        byte[] got = new byte[hello.length];
+        eq("router: данные дошли до узла", hello.length, Integer.valueOf(pipe.up.get(got, 3000)));
+        ok("router: данные совпали", Arrays.equals(hello, got));
+
+        // Повтор того же сегмента: лишнего не отправляем.
+        router.handle(data, data.length);
+        eq("router: повтор не дублируется", (long) hello.length, Long.valueOf(router.bytesUp()));
+
+        // Ответ узла.
+        byte[] resp = TunnelLogic.utf8("HTTP/1.1 200 OK\r\n\r\n");
+        pipe.down.put(resp, 0, resp.length);
+        byte[] seg = link.take(TunnelLogic.PSH, 3000);
+        ok("router: ответ пришёл клиенту", seg != null);
+        TunnelLogic.Tcp rt = tcpOf(seg);
+        eq("router: seq ответа", isn + 1, Long.valueOf(rt.seq));
+        eq("router: длина ответа", resp.length, Integer.valueOf(rt.payloadLength));
+        ok("router: тело ответа", Arrays.equals(resp,
+                Arrays.copyOfRange(seg, rt.payloadOffset, rt.payloadOffset + rt.payloadLength)));
+        eq("router: байт вниз", (long) resp.length, Long.valueOf(router.bytesDown()));
+        eq("router: байт вверх", (long) hello.length, Long.valueOf(router.bytesUp()));
+
+        byte[] ack2 = TunnelLogic.tcpPacket(client, server, 40000, 443, 1001 + hello.length,
+                isn + 1 + resp.length, TunnelLogic.ACK, 65535, null, null, 0, 0);
+        router.handle(ack2, ack2.length);
+
+        // Узел закрывает соединение — клиент получает FIN и подтверждает.
+        pipe.down.close();
+        byte[] fin = link.take(TunnelLogic.FIN, 3000);
+        ok("router: fin клиенту", fin != null);
+        byte[] ackFin = TunnelLogic.tcpPacket(client, server, 40000, 443, 1001 + hello.length,
+                isn + 1 + resp.length + 1, TunnelLogic.ACK, 65535, null, null, 0, 0);
+        router.handle(ackFin, ackFin.length);
+        wait = System.currentTimeMillis() + 3000;
+        while (router.flowCount() != 0 && System.currentTimeMillis() < wait) pause(10);
+        eq("router: соединение закрыто", 0, Integer.valueOf(router.flowCount()));
+
+        // Сегмент к чужому соединению — сброс.
+        link.clear();
+        byte[] orphan = TunnelLogic.tcpPacket(client, server, 40001, 443, 5, 5,
+                TunnelLogic.ACK | TunnelLogic.PSH, 100, null, hello, 0, 5);
+        router.handle(orphan, orphan.length);
+        byte[] rst = link.take(TunnelLogic.RST, 2000);
+        ok("router: rst для чужого", rst != null);
+
+        // DNS-запрос уходит обработчику.
+        byte[] query = TunnelLogic.dnsQuery(0x4321, "example.com", 1);
+        byte[] udp = TunnelLogic.udpPacket(client, server, 51000, 53, query, 0, query.length);
+        router.handle(udp, udp.length);
+        wait = System.currentTimeMillis() + 2000;
+        while (dns.query == null && System.currentTimeMillis() < wait) pause(10);
+        eq("router: dns имя", "example.com", dns.name);
+        eq("router: dns порт клиента", 51000, Integer.valueOf(dns.clientPort));
+
+        // Прочий UDP — «порт недоступен».
+        link.clear();
+        byte[] quic = TunnelLogic.udpPacket(client, server, 51001, 443, hello, 0, 10);
+        router.handle(quic, quic.length);
+        byte[] icmp = link.take(0, 2000);
+        ok("router: icmp на udp", icmp != null && (icmp[20] & 0xFF) == 3 && (icmp[21] & 0xFF) == 3);
+
+        // IPv6 — «адрес недоступен».
+        link.clear();
+        byte[] v6 = new byte[60];
+        v6[0] = 0x60;
+        v6[6] = 6;
+        v6[7] = 64;
+        router.handle(v6, v6.length);
+        byte[] icmp6 = link.take(0, 2000);
+        ok("router: icmpv6", icmp6 != null && (icmp6[0] >> 4) == 6 && (icmp6[6] & 0xFF) == 58
+                && (icmp6[40] & 0xFF) == 1);
+
+        // Ping — ответ.
+        link.clear();
+        byte[] echo = new byte[32];
+        echo[0] = 0x45;
+        TunnelLogic.put16(echo, 2, 32);
+        echo[8] = 64;
+        echo[9] = 1;
+        TunnelLogic.put32(echo, 12, client & 0xFFFFFFFFL);
+        TunnelLogic.put32(echo, 16, server & 0xFFFFFFFFL);
+        TunnelLogic.put16(echo, 10, TunnelLogic.checksum(echo, 0, 20, 0));
+        echo[20] = 8;
+        TunnelLogic.put16(echo, 22, TunnelLogic.checksum(echo, 20, 12, 0));
+        router.handle(echo, echo.length);
+        byte[] reply = link.take(0, 2000);
+        ok("router: ping", reply != null && (reply[20] & 0xFF) == 0);
+        eq("router: сумма ping", 0, Integer.valueOf(TunnelLogic.checksum(reply, 20, 12, 0)));
+
+        // Мусор не роняет маршрутизатор.
+        router.handle(new byte[3], 3);
+        router.handle(new byte[40], 40);
+        eq("router: мусор проигнорирован", 0, Integer.valueOf(router.flowCount()));
+        router.close();
+
+        // Узел недоступен — клиент получает сброс.
+        link.clear();
+        FakeDialer failing = new FakeDialer();
+        failing.fail = true;
+        TunRouter second = new TunRouter(link, failing, dns, 1280);
+        byte[] syn2 = TunnelLogic.tcpPacket(client, server, 40002, 80, 2000, 0, TunnelLogic.SYN, 65535,
+                synOpts, null, 0, 0);
+        second.handle(syn2, syn2.length);
+        ok("router: syn-ack без узла", link.take(TunnelLogic.SYN, 2000) != null);
+        ok("router: rst при недоступном узле", link.take(TunnelLogic.RST, 3000) != null);
+        second.close();
+
+        // Клиент закрыл соединение — узел узнаёт об этом, данные доходят.
+        link.clear();
+        FakeDialer third = new FakeDialer();
+        TunRouter thirdRouter = new TunRouter(link, third, dns, 1280);
+        byte[] syn3 = TunnelLogic.tcpPacket(client, server, 40003, 80, 3000, 0, TunnelLogic.SYN, 65535,
+                synOpts, null, 0, 0);
+        thirdRouter.handle(syn3, syn3.length);
+        byte[] synAck3 = link.take(TunnelLogic.SYN, 3000);
+        long isn3 = tcpOf(synAck3).seq;
+        byte[] finData = TunnelLogic.tcpPacket(client, server, 40003, 80, 3001, isn3 + 1,
+                TunnelLogic.ACK | TunnelLogic.PSH | TunnelLogic.FIN, 65535, null, hello, 0, 5);
+        thirdRouter.handle(finData, finData.length);
+        // FIN тоже занимает номер: подтверждение должно дойти до 3007.
+        byte[] finAck = null;
+        long finWait = System.currentTimeMillis() + 3000;
+        while (finAck == null && System.currentTimeMillis() < finWait) {
+            byte[] candidate = link.take(TunnelLogic.ACK, 500);
+            if (candidate != null && tcpOf(candidate).ack == 3007L) finAck = candidate;
+        }
+        ok("router: fin подтверждён", finAck != null);
+        long thirdWait = System.currentTimeMillis() + 3000;
+        while (third.pipe == null && System.currentTimeMillis() < thirdWait) pause(10);
+        byte[] got3 = new byte[5];
+        FakePipe thirdPipe = third.pipe;
+        ok("router: третий поток открыт", thirdPipe != null);
+        eq("router: данные перед fin дошли", 5, Integer.valueOf(thirdPipe.up.get(got3, 3000)));
+        byte[] late = TunnelLogic.utf8("поздно");
+        thirdPipe.down.put(late, 0, late.length);
+        byte[] lateSeg = link.take(TunnelLogic.PSH, 3000);
+        ok("router: данные после fin клиента доходят", lateSeg != null && tcpOf(lateSeg).payloadLength == late.length);
+        thirdRouter.close();
     }
 
     // ─── Тексты и каталог ──────────────────────────────────────────────────

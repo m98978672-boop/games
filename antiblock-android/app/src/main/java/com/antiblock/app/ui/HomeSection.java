@@ -13,6 +13,7 @@ import com.antiblock.app.logic.OpenLogic;
 import com.antiblock.app.logic.VpnLogic;
 import com.antiblock.app.model.Method;
 import com.antiblock.app.model.Service;
+import com.antiblock.app.vpn.AntiblockVpnService;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -82,15 +83,23 @@ public final class HomeSection implements Section {
     private View buildVpn() {
         Context c = host;
         LinearLayout panel = Ui.panel(c, "🛡 VPN в один тап");
+        Ui.add(panel, Ui.hint(c, "Встроенный VPN: нажми «Включить обход» — приложение само найдёт узел "
+                + "для белых сетей и поднимет туннель. Ни ключей, ни подписок, ни стороннего клиента."), 8);
         Ui.add(panel, Ui.hint(c, Guides.VPN_HINT), 8);
         Ui.add(panel, Ui.hint(c, Guides.VPN_HINT_2));
         Ui.add(panel, Ui.hint(c, Guides.VPN_HINT_3));
-        Ui.add(panel, Ui.button(c, "🚀 Включить VPN", true, new View.OnClickListener() {
+        Ui.add(panel, Ui.button(c, "🟢 Включить обход (встроенный VPN)", true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                host.toggleTunnel();
+            }
+        }), 12);
+        Ui.add(panel, Ui.button(c, "🚀 Открыть VPN-клиент", false, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 host.openVpn();
             }
-        }), 12);
+        }), 6);
         vpnStatus = Ui.status(c, "VPN: проверяю…");
         Ui.add(panel, vpnStatus);
         Ui.add(panel, Ui.button(c, "🔍 Проверить", false, new View.OnClickListener() {
@@ -134,9 +143,15 @@ public final class HomeSection implements Section {
             return;
         }
         int decision = state.decision();
-        vpnStatus.setText(VpnLogic.status(decision, state.client, state.controlOk, state.controlTotal));
-        vpnStatus.setTextColor(decision == VpnLogic.VPN_WORKS ? Ui.OK
-                : decision == VpnLogic.VPN_NO_CLIENT ? Ui.DIM : Ui.WARN);
+        if (AntiblockVpnService.isRunning()) {
+            // Работает встроенный обход — сторонний клиент не нужен.
+            vpnStatus.setText("VPN: работает встроенный обход");
+            vpnStatus.setTextColor(Ui.OK);
+        } else {
+            vpnStatus.setText(VpnLogic.status(decision, state.client, state.controlOk, state.controlTotal));
+            vpnStatus.setTextColor(decision == VpnLogic.VPN_WORKS ? Ui.OK
+                    : decision == VpnLogic.VPN_NO_CLIENT ? Ui.DIM : Ui.WARN);
+        }
         renderClients();
     }
 

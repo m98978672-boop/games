@@ -15,6 +15,7 @@ import com.antiblock.app.EventLog;
 import com.antiblock.app.MainActivity;
 import com.antiblock.app.logic.InstanceLogic;
 import com.antiblock.app.logic.VpnLogic;
+import com.antiblock.app.vpn.AntiblockVpnService;
 
 /**
  * Первая вкладка приложения: одна кнопка «Включить всё».
@@ -166,7 +167,10 @@ public final class OneTapSection implements Section {
                     VpnLogic.state(decision, state.client));
             return;
         }
-        if (decision == VpnLogic.VPN_WORKS) {
+        if (AntiblockVpnService.isRunning()) {
+            set(LAST, OK, "VPN: работает встроенный обход");
+            updateSummary();
+        } else if (decision == VpnLogic.VPN_WORKS) {
             set(LAST, OK, VpnLogic.state(decision, state.client));
             updateSummary();
         } else if (states[LAST] == OK) {
@@ -293,8 +297,18 @@ public final class OneTapSection implements Section {
                     return;
                 }
                 int decision = state.decision();
-                if (decision != VpnLogic.VPN_WORKS) host.openVpn();
-                set(LAST, decision == VpnLogic.VPN_WORKS ? OK : WARN, VpnLogic.brief(decision, state.client));
+                if (AntiblockVpnService.isRunning()) {
+                    // Работает встроенный обход — сторонний клиент не нужен.
+                    set(LAST, OK, "VPN: работает встроенный обход");
+                } else if (decision == VpnLogic.VPN_WORKS) {
+                    set(LAST, OK, VpnLogic.brief(decision, state.client));
+                } else if (state.client != null) {
+                    host.openVpn();
+                    set(LAST, WARN, VpnLogic.brief(decision, state.client));
+                } else {
+                    // Клиента нет: не тянем на страницу установки, а напоминаем про встроенный обход.
+                    set(LAST, WARN, "VPN: нет клиента — включи «Обход белых списков» кнопкой выше");
+                }
             }
         }
     }

@@ -39,9 +39,17 @@ public final class VlessLogic {
         public final boolean hasPbk;
         /** Адрес — IP, а не домен (DNS не нужен). */
         public final boolean ip;
+        /** Идентификатор пользователя: по нему сервер узнаёт своего. */
+        public final String uuid;
+        /** Путь WebSocket-соединения (для type=ws). */
+        public final String path;
+        /** Протоколы ALPN из ссылки, через запятую; "" — не указаны. */
+        public final String alpn;
+        /** Управление потоком XTLS (vision); такие узлы встроенный VPN не поднимает. */
+        public final String flow;
 
         Node(String raw, String name, String address, int port, String security, String sni, String type,
-             String host, boolean hasPbk, boolean ip) {
+             String host, boolean hasPbk, boolean ip, String uuid, String path, String alpn, String flow) {
             this.raw = raw;
             this.name = name;
             this.address = address;
@@ -52,6 +60,10 @@ public final class VlessLogic {
             this.host = host;
             this.hasPbk = hasPbk;
             this.ip = ip;
+            this.uuid = uuid;
+            this.path = path;
+            this.alpn = alpn;
+            this.flow = flow;
         }
 
         /** Ключ для отсева одинаковых узлов. */
@@ -123,6 +135,7 @@ public final class VlessLogic {
         }
         int at = rest.lastIndexOf('@');
         if (at <= 0 || at == rest.length() - 1) return null;
+        String uuid = rest.substring(0, at).trim();
         String hostPort = rest.substring(at + 1);
         String address;
         int port;
@@ -147,8 +160,12 @@ public final class VlessLogic {
         String sni = firstNonEmpty(params.get("sni"), params.get("peer"), params.get("host"));
         String host = params.get("host") == null ? "" : params.get("host").trim();
         boolean hasPbk = !firstNonEmpty(params.get("pbk")).isEmpty();
+        String path = params.get("path") == null ? "" : params.get("path").trim();
+        String alpn = params.get("alpn") == null ? "" : params.get("alpn").trim();
+        String flow = lower(params.get("flow"));
         if (name.isEmpty()) name = address + ":" + port;
-        return new Node(s, name, address, port, security, sni, type, host, hasPbk, isIp(address));
+        return new Node(s, name, address, port, security, sni, type, host, hasPbk, isIp(address),
+                uuid, path, alpn, flow);
     }
 
     private static Map<String, String> params(String query) {

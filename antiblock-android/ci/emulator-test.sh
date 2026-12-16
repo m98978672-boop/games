@@ -60,9 +60,11 @@ start_app_logcat() {
   # stdbuf: без него adb копит вывод по 4 КБ и проверять журнал в реальном
   # времени нельзя — строки появлялись бы в файле с задержкой.
   if command -v stdbuf >/dev/null 2>&1; then
-    stdbuf -oL adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V AntiblockPlayer:V >> "$APP_LOG" 2>&1 &
+    stdbuf -oL adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V AntiblockPlayer:V AntiblockVpn:V \
+      >> "$APP_LOG" 2>&1 &
   else
-    adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V AntiblockPlayer:V >> "$APP_LOG" 2>&1 &
+    adb logcat -s Antiblock:V AntiblockUpdate:V AntiblockPage:V AntiblockPlayer:V AntiblockVpn:V \
+      >> "$APP_LOG" 2>&1 &
   fi
   LOGCAT_PID=$!
 }
@@ -872,7 +874,7 @@ else
 fi
 
 # ── Нативный интерфейс ────────────────────────────────────────────────────
-app_log | grep -q "ui ready sections=10" || fail "приложение не собрало разделы (нет «ui ready sections=10»)"
+app_log | grep -q "ui ready sections=11" || fail "приложение не собрало разделы (нет «ui ready sections=11»)"
 app_log | grep -q "tab shown start" || fail "нет вкладки «Включить» (нет «tab shown start»)"
 wait_log "data ready" 180 "списки инстансов и прокси загружены"
 log "списки: $(app_log | grep -o 'data ready.*' | tail -n 1 || true)"
@@ -898,13 +900,90 @@ app_running || fail "приложение не вернулось из окна 
 log "окно журнала открывается и закрывается"
 
 # ── Разделы ───────────────────────────────────────────────────────────────
-for section in link player mirrors subs whitelist diag tools settings about; do
+for section in tunnel link player mirrors subs whitelist diag tools settings about; do
   clear_anr
   start_app --es section "$section"
   wait_log "section shown $section" 60 "раздел $section"
   app_running || fail "приложение упало на разделе $section"
 done
 log "все разделы открываются"
+
+# ── Встроенный VPN ────────────────────────────────────────────────────────
+# Кнопка «Включить обход»: система показывает диалог согласия — подтверждаем
+# его и ждём либо рабочий узел, либо «не нашёл». С эмулятора узлы могут быть
+# недоступны, поэтому отсутствие рабочего узла ошибкой не считаем: падение
+# приложения или молчание кнопки — считаем.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+reset_app_logcat
+start_app --es apkcheck tunnel
+wait_app_up --es apkcheck tunnel
+wait_log "ui ready" 300 "приложение запустилось"
+i=0
+while [ "$i" -lt 45 ]; do
+  if app_log | grep -q -E "tunnel consent requested|tunnel started"; then break; fi
+  clear_anr
+  sleep 2
+  i=$((i + 1))
+done
+app_log | grep -q -E "tunnel consent requested|tunnel started" \
+  || fail "кнопка «Включить обход» ничего не сделала"
+if app_log | grep -q "tunnel consent requested"; then
+  log "система спросила согласие на VPN — подтверждаю"
+  clear_anr
+  # На Android 9 у диалога есть галочка «I trust this application»: без неё OK неактивна.
+  j=0
+  while [ "$j" -lt 15 ]; do
+    if screen_texts | grep -q -i -E "trust this application|доверяю этому"; then
+      tap_once "I trust this application" "Я доверяю этому приложению" || true
+      sleep 1
+      break
+    fi
+    if screen_texts | grep -q -i -E '"(ok|ок|allow|разрешить)"'; then break; fi
+    clear_anr
+    sleep 2
+    j=$((j + 1))
+  done
+  tap_any "OK" "ОК" "Allow" "Разрешить" || log "диалог согласия не найден"
+fi
+if wait_log_opt "tunnel started" 60 "запуск туннеля"; then
+  i=0
+  while [ "$i" -lt 170 ]; do
+    if app_log | grep -q -E "tunnel node|tunnel failed"; then break; fi
+    if [ $((i % 10)) -eq 9 ]; then log "жду узел ($((i * 2)) с): $(app_log | grep -o 'tunnel probe.*' | tail -n 1 || true)"; fi
+    clear_anr
+    sleep 2
+    i=$((i + 1))
+  done
+  if app_log | grep -q "tunnel node"; then
+    log "встроенный VPN: $(app_log | grep -o 'tunnel node.*' | tail -n 1)"
+    sleep 6
+    tun="$(timeout 30 adb shell ip addr show tun0 2>/dev/null | tr -d '\r' || true)"
+    case "$tun" in
+      *"10.111.222.1"*) log "туннель поднят: $(printf '%s' "$tun" | grep -o 'inet [0-9./]*' | head -n 1)" ;;
+      *) log "ВНИМАНИЕ: в tun0 нет адреса туннеля: ${tun:-пусто}" ;;
+    esac
+    if timeout 60 adb shell ping -c 2 -W 5 ya.ru >/dev/null 2>&1; then
+      log "DNS и трафик через туннель работают (ping ya.ru)"
+    else
+      log "ping ya.ru через туннель не прошёл — с эмулятора узел может быть недоступен"
+    fi
+  else
+    log "встроенный VPN: $(app_log | grep -o -E 'tunnel (failed|probe).*' | tail -n 1 || echo 'нет ответа')"
+  fi
+  # Выключаем туннель, чтобы он не мешал остальным проверкам.
+  if ! app_log | grep -q -E "tunnel failed|tunnel stopped"; then
+    start_app --es apkcheck tunnel
+    wait_log_opt "tunnel stopped" 90 "остановка туннеля" || log "туннель не выключился по кнопке"
+  fi
+else
+  log "туннель не запустился: согласие не подтверждено — идём дальше"
+fi
+app_running || fail "приложение упало на встроенном VPN"
+# На случай, если туннель остался включённым: без него следующие шаги не пройдут.
+adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+sleep 2
+log "встроенный VPN проверен"
 
 # ── Белый список и узлы VPN ───────────────────────────────────────────────
 start_app --es apkcheck whitelist

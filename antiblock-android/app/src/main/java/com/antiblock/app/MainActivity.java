@@ -6,8 +6,11 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.net.VpnService;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
@@ -39,9 +42,11 @@ import com.antiblock.app.ui.Section;
 import com.antiblock.app.ui.SettingsSection;
 import com.antiblock.app.ui.SubsSection;
 import com.antiblock.app.ui.ToolsSection;
+import com.antiblock.app.ui.TunnelSection;
 import com.antiblock.app.ui.Ui;
 import com.antiblock.app.ui.WhiteListSection;
 import com.antiblock.app.util.Qr;
+import com.antiblock.app.vpn.AntiblockVpnService;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -61,6 +66,7 @@ import java.util.concurrent.Callable;
  *   apkcheck=onetap   — нажать кнопку «Включить всё» (журнал: «onetap done …»);
  *   apkcheck=log      — открыть окно журнала (журнал: «log window shown»);
  *   apkcheck=whitelist — проверить белый список и узлы VPN (журнал: «whitelist done …»);
+ *   apkcheck=tunnel    — нажать «Включить обход» (журнал: «tunnel consent requested» / «tunnel started»);
  *   apkcheck=open     — открыть адрес из extra url;
  *   apkcheck=player   — открыть видео из extra id во встроенном плеере;
  *   section=<id>      — сразу показать раздел (журнал: «section shown <id>»).
@@ -78,6 +84,10 @@ public class MainActivity extends Activity {
     private static final int MENU_BROWSER = 3;
     private static final int MENU_ABOUT = 4;
     private static final int MENU_LOG = 5;
+    /** Запрос согласия системы на VPN-туннель. */
+    private static final int REQ_VPN = 4102;
+    /** Запрос права показывать уведомление туннеля (Android 13+). */
+    private static final int REQ_NOTIFY = 4103;
 
     private Engine engine;
     private UpdateManager updates;
@@ -87,6 +97,7 @@ public class MainActivity extends Activity {
     /** Вкладка «Разделы»: открытый раздел. */
     private LinearLayout sectionBox;
     private OneTapSection oneTap;
+    private TunnelSection tunnel;
     private Button tabStart;
     private Button tabSections;
     private ScrollView scroll;
@@ -135,6 +146,18 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleIntent(intent);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (tunnel != null) AntiblockVpnService.addListener(tunnel);
+    }
+
+    @Override
+    protected void onStop() {
+        if (tunnel != null) AntiblockVpnService.removeListener(tunnel);
+        super.onStop();
     }
 
     @Override
@@ -248,6 +271,9 @@ public class MainActivity extends Activity {
     }
 
     private void addSections() {
+        tunnel = new TunnelSection(this);
+        content.addView(tunnel.compactView(), new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         oneTap = new OneTapSection(this);
         content.addView(oneTap.view(), new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -267,6 +293,7 @@ public class MainActivity extends Activity {
         content.addView(sectionBox, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        addSection(tunnel);
         addSection(new HomeSection(this));
         addSection(new LinkSection(this));
         addSection(new PlayerSection(this));
@@ -406,6 +433,87 @@ public class MainActivity extends Activity {
                 if (outcome == null || outcome.opened == null) toast("Ни один способ не ответил");
             }
         });
+    }
+
+    // ─── Встроенный VPN ────────────────────────────────────────────────────
+
+    /**
+     * Кнопка «Включить обход»: туннель уже работает — выключаем, иначе
+     * спрашиваем у системы согласие (один раз) и запускаем.
+     */
+    public void toggleTunnel() {
+        if (AntiblockVpnService.isRunning()) {
+            stopTunnel();
+            return;
+        }
+        Intent prepare = VpnService.prepare(this);
+        if (prepare == null) {
+            startTunnel();
+            return;
+        }
+        Log.i(TAG, "tunnel consent requested");
+        try {
+            startActivityForResult(prepare, REQ_VPN);
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "tunnel consent failed: " + e);
+            toast("Система не дала запросить VPN");
+        }
+    }
+
+    private void startTunnel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, REQ_NOTIFY);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "уведомления: " + e);
+            }
+        }
+        Intent intent = new Intent(this, AntiblockVpnService.class)
+                .setAction(AntiblockVpnService.ACTION_START);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent);
+            else startService(intent);
+            Log.i(TAG, "tunnel started");
+            toast("Включаю обход…");
+        } catch (RuntimeException e) {
+            Log.w(TAG, "tunnel start failed: " + e);
+            toast("Не удалось запустить VPN: " + e);
+        }
+    }
+
+    public void stopTunnel() {
+        try {
+            startService(new Intent(this, AntiblockVpnService.class)
+                    .setAction(AntiblockVpnService.ACTION_STOP));
+            Log.i(TAG, "tunnel stopped");
+        } catch (RuntimeException e) {
+            Log.w(TAG, "tunnel stop failed: " + e);
+        }
+    }
+
+    /** Попросить туннель сменить узел. */
+    public void switchTunnelNode() {
+        if (!AntiblockVpnService.isRunning()) return;
+        try {
+            startService(new Intent(this, AntiblockVpnService.class)
+                    .setAction(AntiblockVpnService.ACTION_SWITCH));
+            toast("Ищу другой узел…");
+        } catch (RuntimeException e) {
+            Log.w(TAG, "tunnel switch failed: " + e);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_VPN) return;
+        if (resultCode == RESULT_OK) {
+            Log.i(TAG, "tunnel consent granted");
+            startTunnel();
+        } else {
+            Log.i(TAG, "tunnel consent denied");
+            toast("Без разрешения VPN обход не включить");
+        }
     }
 
     // ─── Действия для разделов ─────────────────────────────────────────────
@@ -646,6 +754,9 @@ public class MainActivity extends Activity {
             showSection("whitelist");
             Section list = sections.get("whitelist");
             if (list instanceof WhiteListSection) ((WhiteListSection) list).check();
+        } else if ("tunnel".equals(check)) {
+            showSection("tunnel");
+            toggleTunnel();
         } else if ("open".equals(check)) {
             boolean ok = engine.openUri(intent.getStringExtra(EXTRA_URL), true);
             Log.i(TAG, "apkcheck open " + (ok ? "ok" : "failed"));
