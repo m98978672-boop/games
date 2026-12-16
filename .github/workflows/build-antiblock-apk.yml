@@ -115,7 +115,7 @@ jobs:
           exec > >(tee -a /tmp/job.log) 2>&1
           # Maven Central иногда отвечает 429 (общий IP runner'ов) — повторяем.
           ok=0
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if gradle --no-daemon --console=plain \
               :app:testReleaseUnitTest :app:lintRelease :app:assembleRelease \
               -PversionName="$APP_VERSION" -PversionCode="$APP_CODE" 2>&1 | tee "$RUNNER_TEMP/gradle-$attempt.log"; then
@@ -125,8 +125,11 @@ jobs:
             if ! grep -q -E "Too Many Requests|status code 429|Connection reset|Read timed out|Premature end of Content-Length" "$RUNNER_TEMP/gradle-$attempt.log"; then
               break
             fi
-            echo "::warning title=Gradle::сеть ответила ошибкой (попытка $attempt из 3) — жду и повторяю"
-            sleep $((attempt * 30))
+            if [ "$attempt" = 5 ]; then break; fi
+            # Лимит запросов у Maven Central и plugins.gradle.org общий на IP
+            # runner'ов: короткая пауза его не снимает, поэтому ждём минуту и больше.
+            echo "::warning title=Gradle::сеть ответила ошибкой (попытка $attempt из 5) — жду и повторяю"
+            sleep $((attempt * 60))
           done
           [ "$ok" = 1 ]
 
