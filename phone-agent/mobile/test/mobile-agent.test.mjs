@@ -380,3 +380,64 @@ test('connectCloudApiKey accepts and stores a custom API base for blocked region
   await agent.disconnectCloud();
   assert.equal(secure.values.has('phone-agent.openrouter-api-base.v1'), false);
 });
+
+test('local prompts carry the diary memory block so the bot remembers between conversations', async () => {
+  const storage = new MemoryStorage();
+  storage.values.set('phone-agent.diary.v1', JSON.stringify({
+    version: 1,
+    entries: [{ id: 'diary-2000000000-entry001', text: 'Кот пользователя зовут Мурка', createdAt: '2026-12-17T10:00:00.000Z' }],
+  }));
+  const captured = [];
+  const agent = new MobileAgent({
+    storage,
+    shareApi: { async share() { return {}; } },
+    localModelRuntime: {
+      async loadModel() {},
+      async unload() {},
+      async execute(task) {
+        captured.push(task);
+        return { text: 'ok' };
+      },
+    },
+    idFactory: (() => { let n = 0; return () => `mem-${n++}`; })(),
+  });
+  await agent.initialize();
+  await agent.loadLocalModel(localModel());
+
+  await agent.queueLocalPrompt('Что ты знаешь о моём коте?', { deviceActions: true });
+  await agent.runQueuedTasks();
+  assert.equal(captured.length, 1);
+  const withActions = captured[0].payload.systemExtension;
+  assert.ok(withActions.includes('ДНЕВНИК'), 'memory block is labeled');
+  assert.ok(withActions.includes('Мурка'), 'the remembered fact is present');
+  assert.ok(withActions.includes('device-action'), 'device actions stay available');
+
+  captured.length = 0;
+  await agent.queueLocalPrompt('просто поболтать');
+  await agent.runQueuedTasks();
+  assert.equal(captured.length, 1);
+  const plain = captured[0].payload.systemExtension;
+  assert.ok(plain.includes('Мурка'), 'plain prompts remember too');
+  assert.ok(plain.includes('cannot control the device'), 'the text-only honesty boundary stays');
+
+});
+
+test('the cloud route never receives diary contents', async () => {
+  const storage = new MemoryStorage();
+  storage.values.set('phone-agent.diary.v1', JSON.stringify({
+    version: 1,
+    entries: [{ id: 'diary-2000000000-entry002', text: 'Секретный личный факт', createdAt: '2026-12-17T10:00:00.000Z' }],
+  }));
+  const secureStore = new MemorySecureStore();
+  await secureStore.setItemAsync('phone-agent.openrouter-api-key.v1', `sk-or-v1-${'a'.repeat(48)}`);
+  const cloudCalls = [];
+  const { agent } = makeAgent({ storage, secureStore, cloudWorkerFactory: cloudWorkerFactory(cloudCalls) });
+  await agent.initialize();
+
+  await agent.queueCloudPrompt('Расскажи анекдот', { consentConfirmed: true });
+  await agent.runQueuedTasks();
+  const executed = cloudCalls.find(([name]) => name === 'execute');
+  assert.ok(executed, 'the cloud worker ran');
+  assert.equal(executed[1], 'Расскажи анекдот', 'exactly the approved prompt is sent');
+  assert.ok(!JSON.stringify(cloudCalls).includes('Секретный'), 'diary contents never travel to the cloud');
+});

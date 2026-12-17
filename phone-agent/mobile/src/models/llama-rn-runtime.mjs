@@ -4,6 +4,9 @@ function abortError() {
   return error;
 }
 
+/** The honesty boundary used when a prompt carries no device-action extension. */
+export const TEXT_ONLY_BOUNDARY = 'You can only produce text and cannot control the device; never claim to have run apps or system actions. If the task is to send or forward something, produce the final message and tell the user to use the in-app share button, which asks for their confirmation before opening the system share menu.';
+
 /**
  * Thin, injectable wrapper around the MIT-licensed llama.rn binding. A model is
  * never downloaded here; the app only loads a file the user selected locally.
@@ -72,7 +75,7 @@ export class LlamaRnRuntime {
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
       const baseSystemPrompt = 'You are Phone Agent, a helpful assistant running locally on the user’s device. Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for, in the user’s language. Always deliver the finished text deliverable instead of refusing.';
-      const textOnlyBoundary = 'You can only produce text and cannot control the device; never claim to have run apps or system actions. If the task is to send or forward something, produce the final message and tell the user to use the in-app share button, which asks for their confirmation before opening the system share menu.';
+      const textOnlyBoundary = TEXT_ONLY_BOUNDARY;
       const systemExtension = typeof task.payload.systemExtension === 'string' ? task.payload.systemExtension.trim() : '';
       const result = await context.completion({
         messages: [

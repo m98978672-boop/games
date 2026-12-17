@@ -1,8 +1,10 @@
 import { TaskCoordinator } from '../../../core/coordinator.mjs';
 import { JsonTaskStore } from '../../../core/task-store.mjs';
 import { createLocalModelWorker, validateLocalModelRegistration } from '../models/local-model-worker.mjs';
+import { TEXT_ONLY_BOUNDARY } from '../models/llama-rn-runtime.mjs';
 import { createShareActionWorker } from '../device/share-action.mjs';
 import { createDeviceIntentActionWorker, describeDeviceAction, DEVICE_ACTIONS_SYSTEM_PROMPT, DEVICE_ACTION_RISK, validateDeviceActionSpec } from '../device/intent-actions.mjs';
+import { createDiary } from './diary.mjs';
 import {
   createOpenRouterWorker,
   OPENROUTER_BASE_URL,
@@ -61,6 +63,7 @@ export class MobileAgent {
   #idFactory;
   #configuredModel = null;
   #localModelWorker = null;
+  #diary;
 
   constructor({
     storage,
@@ -112,8 +115,9 @@ export class MobileAgent {
       throw new TypeError('cloudWorkerFactory must create a worker with describe() and execute()');
     }
     this.#idFactory = idFactory;
+    this.#diary = createDiary({ storage });
     this.#deviceIntentWorker = (typeof intentLauncher?.startActivityAsync === 'function' || typeof linking?.openURL === 'function')
-      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools })
+      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary: this.#diary })
       : null;
     const executors = new Map([
       [this.#shareWorker.descriptor.id, this.#shareWorker.executor],
@@ -194,6 +198,18 @@ export class MobileAgent {
 
   async listTasks() {
     return this.#store.list();
+  }
+
+  async listDiaryEntries(options) {
+    return this.#diary.list(options);
+  }
+
+  async deleteDiaryEntry(id) {
+    return this.#diary.remove(id);
+  }
+
+  async clearDiary() {
+    return this.#diary.clear();
   }
 
   getConfiguredModel() {
@@ -308,6 +324,12 @@ export class MobileAgent {
   async queueLocalPrompt(prompt, { deviceActions = false } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new TypeError('prompt must not be empty');
     if (prompt.length > MAX_PROMPT_CHARS) throw new RangeError(`prompt must be at most ${MAX_PROMPT_CHARS} characters`);
+    // The diary excerpt is prepended to the local system prompt so the model
+    // remembers the user between conversations. It is local-only data: the
+    // cloud route never receives this extension or the diary contents.
+    const memoryBlock = await this.#diary.formatSystemBlock();
+    const extension = deviceActions === true ? DEVICE_ACTIONS_SYSTEM_PROMPT : TEXT_ONLY_BOUNDARY;
+    const systemExtension = [memoryBlock, extension].filter(Boolean).join('\n\n');
     const id = this.#idFactory();
     await this.#coordinator.enqueue({
       id,
@@ -320,8 +342,9 @@ export class MobileAgent {
         prompt: prompt.trim(),
         // Local prompts may request allowlisted device actions as a fenced
         // block the app parses and asks the user to confirm. The cloud route
-        // never gets this capability.
-        ...(deviceActions === true ? { systemExtension: DEVICE_ACTIONS_SYSTEM_PROMPT } : {}),
+        // never gets this capability. Without actions and without diary
+        // entries the runtime falls back to the same honesty boundary.
+        ...(deviceActions === true || memoryBlock ? { systemExtension } : {}),
       },
     });
     return this.#store.get(id);

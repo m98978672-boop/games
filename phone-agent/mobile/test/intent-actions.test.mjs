@@ -470,3 +470,86 @@ test('tap_screen_text validates its label and taps through the accessibility ser
     /нет элемента/,
   );
 });
+
+test('diary actions validate, remember with confirmation and read instantly', async () => {
+  assert.deepEqual(validateDeviceActionSpec({ action: 'diary_write', text: 'Кот зовут Мурка' }), {
+    action: 'diary_write',
+    params: { text: 'Кот зовут Мурка' },
+  });
+  assert.throws(() => validateDeviceActionSpec({ action: 'diary_write' }), /text to remember/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'diary_write', text: 'x'.repeat(2001) }), /at most 2000/);
+  assert.deepEqual(validateDeviceActionSpec({ action: 'diary_read' }), { action: 'diary_read', params: {} });
+  assert.deepEqual(validateDeviceActionSpec({ action: 'diary_read', query: '  Мурка ' }), {
+    action: 'diary_read',
+    params: { query: 'Мурка' },
+  });
+  assert.throws(() => validateDeviceActionSpec({ action: 'diary_read', query: 'x'.repeat(201) }), /at most 200/);
+  assert.equal(DEVICE_ACTION_RISK['diary_write'], undefined, 'writing a diary entry must confirm first');
+  assert.equal(DEVICE_ACTION_RISK['diary_read'], 'low', 'reading the diary is instant');
+
+  const entries = [];
+  const diary = {
+    async add(text) {
+      const entry = { id: `diary-2000000000-${String(entries.length).padStart(6, 'a')}`, text, createdAt: '2026-12-17T10:00:00.000Z' };
+      entries.push(entry);
+      return entry;
+    },
+    async list({ query = '' } = {}) {
+      const needle = query.toLowerCase();
+      return entries.filter((entry) => entry.text.toLowerCase().includes(needle)).reverse();
+    },
+  };
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    diary,
+  });
+
+  await assert.rejects(
+    worker.executor.execute({ kind: 'native-action', actionId: 'diary_write', dataClass: 'local-only', userConfirmed: false, payload: { text: 'Кот зовут Мурка' } }),
+    /explicit confirmation/,
+  );
+  assert.equal(entries.length, 0, 'nothing may be stored before the user confirms');
+
+  const written = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'diary_write',
+    dataClass: 'local-only',
+    userConfirmed: true,
+    payload: { text: 'Кот зовут Мурка' },
+  });
+  assert.equal(written.status, 'device-tool');
+  assert.ok(written.output.includes('Записано в дневник'));
+  assert.ok(written.output.includes('Мурка'));
+  assert.equal(entries.length, 1);
+
+  const read = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'diary_read',
+    risk: 'low',
+    dataClass: 'local-only',
+    userConfirmed: false,
+    payload: { query: 'мурка' },
+  });
+  assert.equal(read.status, 'device-tool', 'reading the diary runs instantly');
+  assert.ok(read.output.includes('Мурка'));
+
+  const empty = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'diary_read',
+    risk: 'low',
+    dataClass: 'local-only',
+    userConfirmed: false,
+    payload: { query: 'чего нет' },
+  });
+  assert.ok(empty.output.includes('нет записей'));
+
+  const noDiary = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+  });
+  await assert.rejects(
+    noDiary.executor.execute({ kind: 'native-action', actionId: 'diary_read', risk: 'low', dataClass: 'local-only', userConfirmed: false, payload: {} }),
+    /diary is unavailable/,
+  );
+});

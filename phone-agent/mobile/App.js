@@ -1015,6 +1015,7 @@ export default function App() {
   const [permFiles, setPermFiles] = useState(false);
   const [permSettings, setPermSettings] = useState(false);
   const [permScreen, setPermScreen] = useState(false);
+  const [diaryEntries, setDiaryEntries] = useState([]);
   const bubbleOnRef = useRef(false);
   const chatInputRef = useRef(null);
   const handledProposalsRef = useRef(new Set());
@@ -1033,14 +1034,56 @@ export default function App() {
     }
   }, []);
 
+  const refreshDiary = useCallback(async () => {
+    try {
+      const entries = await agentRef.current?.listDiaryEntries({ limit: 50 });
+      setDiaryEntries(Array.isArray(entries) ? entries : []);
+    } catch {
+      setDiaryEntries([]);
+    }
+  }, []);
+
   useEffect(() => {
     if (!ready) return undefined;
     checkDevicePerms();
+    void refreshDiary();
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') checkDevicePerms();
+      if (nextState === 'active') {
+        checkDevicePerms();
+        void refreshDiary();
+      }
     });
     return () => subscription.remove();
-  }, [ready, checkDevicePerms]);
+  }, [ready, checkDevicePerms, refreshDiary]);
+
+  useEffect(() => {
+    if (ready && tab === 'settings') void refreshDiary();
+  }, [ready, tab, refreshDiary]);
+
+  const onDeleteDiaryEntry = (id) => perform(async () => {
+    await agentRef.current.deleteDiaryEntry(id);
+    await refreshDiary();
+    setNotice('Запись удалена из дневника.');
+  });
+
+  const onClearDiary = () => {
+    Alert.alert(
+      'Очистить весь дневник?',
+      'Все запомненные записи будут удалены с телефона. Отменить это будет нельзя.',
+      [
+        { text: 'Отмена', style: 'cancel' },
+        {
+          text: 'Очистить',
+          style: 'destructive',
+          onPress: () => perform(async () => {
+            await agentRef.current.clearDiary();
+            await refreshDiary();
+            setNotice('Дневник очищен.');
+          }),
+        },
+      ],
+    );
+  };
 
   const requestOverlayPermission = async () => {
     if (Platform.OS !== 'android') return;
@@ -1486,7 +1529,8 @@ export default function App() {
               Помощник работает в пределах возможностей обычного Android-приложения: он открывает приложения как с
               рабочего стола, завершает их фоновые процессы («закрывает»), возвращает на рабочий стол, удаляет
               приложения через системный диалог, открывает системные экраны, читает и пишет файлы общего хранилища,
-              ищет в интернете, показывает отчёт об устройстве и код самого приложения, меняет
+              ищет в интернете, запоминает важные факты в зашифрованном дневнике памяти (только на телефоне),
+              показывает отчёт об устройстве и код самого приложения, меняет
               яркость/громкость/таймер экрана, распознаёт содержимое экрана (текст интерфейса, включая кириллицу,
               и текст на картинках через OCR скриншота) и нажимает кнопки на экране по их подписям.
               Всё — только через карточки подтверждения в чате (мгновенно выполняются лишь безобидные чтения:
@@ -1543,6 +1587,37 @@ export default function App() {
             {deviceTools.isAvailable() ? null : (
               <Text style={ui.helperText}>Расширенные инструменты доступны в Android-версии.</Text>
             )}
+          </View>
+
+          <SectionTitle eyebrow="ДНЕВНИК ПАМЯТИ" title="Что бот запоминает" />
+          <View style={ui.cloudCard}>
+            <Text style={ui.bodyText}>
+              Бот сохраняет важные факты из переписки в личный дневник: он зашифрован и хранится только на этом
+              телефоне, показывается здесь целиком и никогда не отправляется в облако — облачный режим не получает
+              доступа к дневнику. Скажите в чате «запомни…» — запись появится здесь после вашего подтверждения.
+              Каждую запись можно удалить.
+            </Text>
+            {diaryEntries.length === 0 ? (
+              <Text style={ui.helperText}>Пока пусто: боту пока нечего запоминать.</Text>
+            ) : (
+              diaryEntries.map((entry) => (
+                <View key={entry.id} style={ui.bubbleRow}>
+                  <Text style={[ui.modelInfo, { flex: 1 }]}>{entry.createdAt.slice(0, 10)} · {entry.text}</Text>
+                  <PrimaryButton
+                    title="Удалить"
+                    secondary
+                    disabled={busy}
+                    onPress={() => onDeleteDiaryEntry(entry.id)}
+                  />
+                </View>
+              ))
+            )}
+            {diaryEntries.length > 0 ? (
+              <PrimaryButton title="Очистить весь дневник" danger disabled={busy} onPress={onClearDiary} />
+            ) : null}
+            {diaryEntries.length >= 50 ? (
+              <Text style={ui.helperText}>Показаны 50 последних записей.</Text>
+            ) : null}
           </View>
 
           <SectionTitle eyebrow="ПЛАВАЮЩЕЕ ОКНО" title="Чат всегда под рукой" />

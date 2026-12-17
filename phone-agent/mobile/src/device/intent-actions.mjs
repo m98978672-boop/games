@@ -52,6 +52,8 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'set_setting',
   'read_screen',
   'tap_screen_text',
+  'diary_write',
+  'diary_read',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
@@ -77,6 +79,8 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   web_search: 'Поиск в интернете',
   read_screen: 'Распознать содержимое экрана',
   tap_screen_text: 'Нажать элемент на экране',
+  diary_write: 'Записать в дневник',
+  diary_read: 'Прочитать дневник',
 });
 
 /**
@@ -88,6 +92,7 @@ export const DEVICE_ACTION_RISK = Object.freeze({
   read_device_report: 'low',
   list_app_source: 'low',
   read_app_source: 'low',
+  diary_read: 'low',
 });
 
 const PATH_PREFIXES = ['/storage/emulated/0/', '/sdcard/'];
@@ -255,6 +260,19 @@ export function validateDeviceActionSpec(spec) {
       if (text.length > 200) throw new Error('tap_screen_text target text must be at most 200 characters.');
       return { action, params: { text } };
     }
+    case 'diary_write': {
+      const text = typeof spec.text === 'string' || typeof spec.params?.text === 'string' ? String(spec.text ?? spec.params?.text).trim() : '';
+      if (!text) throw new Error('diary_write requires the text to remember.');
+      if (text.length > 2_000) throw new Error('diary_write text must be at most 2000 characters.');
+      return { action, params: { text } };
+    }
+    case 'diary_read': {
+      const raw = typeof spec.query === 'string' || typeof spec.params?.query === 'string'
+        ? String(spec.query ?? spec.params?.query).trim()
+        : '';
+      if (raw.length > 200) throw new Error('diary_read query must be at most 200 characters.');
+      return { action, params: raw ? { query: raw } : {} };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -327,6 +345,12 @@ export function describeDeviceAction(spec) {
     case 'list_app_source': return label;
     case 'read_screen': return label;
     case 'tap_screen_text': return `${label}: «${params.text}»`;
+    case 'diary_write': {
+      const text = String(params.text ?? '');
+      const preview = text.length > 120 ? `${text.slice(0, 117)}…` : text;
+      return `${label}: «${preview}»`;
+    }
+    case 'diary_read': return params.query ? `${label}: «${params.query}»` : label;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -376,6 +400,11 @@ Inspection actions (run instantly, read-only):
 SCREEN READING (the user confirms in the app AND in the Android system dialog; the frame is recognized on-device and never uploaded):
 - read_screen: {"action":"read_screen"} (recognizes the text currently visible on the screen — open apps, chats, error dialogs, articles; use it whenever the user asks what is on the screen or to continue work based on what is displayed)
 - tap_screen_text: {"action":"tap_screen_text","text":"the visible label of the control to tap, e.g. Отправить"} (taps the on-screen control whose label contains this text — the user sees the exact label and confirms first; never use it for destructive or account-changing actions)
+
+MEMORY DIARY (the user's private memory stored encrypted on the device only; its current excerpt is the ДНЕВНИК section of this system message; the cloud route never sees the diary):
+- diary_write: {"action":"diary_write","text":"one durable fact or note in the user's language"} (proposes an entry to the user's diary; the user confirms the exact text first)
+- diary_read: {"action":"diary_read","query":"optional search words"} (reads or searches the diary instantly; omit query to list the latest entries)
+Use diary_write whenever the user asks to remember anything («запомни…», «не забудь…») or shares a durable fact about themselves — name, birthday, preferences, plans, people, ongoing projects. Use diary_read when the user asks what you remember or refers to something they said earlier. Never invent diary content: trust only diary_read output and the ДНЕВНИК section.
 
 No other actions exist. File writes, settings changes and anything that opens a system surface show an exact preview card and run only after the user confirms — describe those as proposals ("Я могу открыть…"), never claim they already happened. The inspection actions run immediately and you get their output as the action result. For plain text requests answer normally without the block.`;
 
@@ -439,7 +468,7 @@ function formatDeviceReport(report) {
   return lines.join('\n');
 }
 
-export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools } = {}) {
+export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary } = {}) {
   if (typeof intentLauncher?.startActivityAsync !== 'function' && typeof linking?.openURL !== 'function') {
     throw new TypeError('IntentLauncher.startActivityAsync or Linking.openURL is required');
   }
@@ -496,6 +525,13 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
       throw new Error('Screen recognition is unavailable in this build.');
     }
     return screenTools;
+  }
+
+  function requireDiary() {
+    if (!diary || typeof diary.add !== 'function' || typeof diary.list !== 'function') {
+      throw new Error('The memory diary is unavailable in this build.');
+    }
+    return diary;
   }
 
   return {
@@ -621,6 +657,31 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
               actionId: task.actionId,
               detail,
               output: `Нажато: «${tap.clickedText ?? params.text}»${tap.packageName ? ` (приложение ${tap.packageName})` : ''}.`,
+            };
+          }
+          case 'diary_write': {
+            const saved = await requireDiary().add(params.text);
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Записано в дневник (${saved.createdAt.slice(0, 10)}): «${saved.text}». Запись можно посмотреть и удалить в разделе «Дневник» настроек.`,
+            };
+          }
+          case 'diary_read': {
+            const entries = await requireDiary().list({ query: params.query ?? '', limit: 20 });
+            const heading = params.query
+              ? `Дневник, совпадения по «${params.query}» (${entries.length}):`
+              : `Последние записи дневника (${entries.length}):`;
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: entries.length
+                ? `${heading}\n${entries.map((entry) => `— ${entry.createdAt.slice(0, 10)}: ${entry.text}`).join('\n')}`
+                : params.query
+                  ? `В дневнике нет записей, содержащих «${params.query}».`
+                  : 'Дневник пуст — в нём пока ничего не запомнено.',
             };
           }
           case 'open_uri': {
