@@ -30,6 +30,7 @@ The app currently targets iOS 16.4+ (Expo SDK 58 baseline). Android uses the SDK
 4. Text inference is routed only to the local device worker and remains `local-only`. The current llama.cpp wrapper uses a conservative CPU configuration (`n_gpu_layers: 0`, 2,048 context tokens, at most 512 generated tokens). Speed, RAM and battery need measurement on target phones; acceleration is not enabled by this configuration.
 5. “Share text” is a separate native action. The exact text is previewed in the queue, the user must approve it, and only then does Android/iOS show its share UI. Phone Agent does not select a recipient; the user can dismiss the system sheet.
 6. On restart, tasks found in `running` state become `blocked` for review; the app will not replay a possibly completed native action automatically.
+7. The assistant can keep a **memory diary** of durable facts the user wants remembered. Entries are stored encrypted in the same SQLCipher database, are listed and deletable in the settings tab, and are injected only into local prompts — the cloud route never receives the diary. Writing an entry goes through the same confirmation card as every state-changing action.
 
 ## Android preview updates
 

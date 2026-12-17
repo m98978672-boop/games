@@ -4,12 +4,12 @@ Phone Agent — тестовый Android/iOS прототип. Модель в �
 
 ## Установка на Android
 
-1. Откройте [standalone-релиз 28.1](https://github.com/m98978672-boop/games/releases/tag/phone-agent-preview-28-1) или [страницу всех Phone Agent Releases](https://github.com/m98978672-boop/games/releases) и выберите самый новый prerelease `phone-agent-preview-…`.
+1. Откройте [standalone-релиз 29.1](https://github.com/m98978672-boop/games/releases/tag/phone-agent-preview-29-1) или [страницу всех Phone Agent Releases](https://github.com/m98978672-boop/games/releases) и выберите самый новый prerelease `phone-agent-preview-…`.
 2. Скачайте asset **`PhoneAgent-Android-preview.apk`**. Это standalone APK: он собран Android Release-вариантом и содержит JavaScript bundle, поэтому для запуска не нужны Metro, компьютер или USB.
 3. Откройте загруженный APK. Если Android попросит разрешить установку из браузера/файлового менеджера, разрешите её для этого источника и вернитесь к установщику.
 4. Подтвердите установку. Новый APK рассчитан на обновление поверх предыдущего Phone Agent; удалять приложение перед обновлением не нужно.
 
-> `phone-agent-preview-10-1` был Debug-вариантом и без Metro показывал **“Unable to load script”**. Исправленный standalone APK уже опубликован в prerelease **28.1**: скачайте asset **`PhoneAgent-Android-preview.apk`**. В новых prerelease выбирайте этот же asset. Не скачивайте старый `PhoneAgent-Android-debug.apk`. В builds 18.1/19.1 плавающий пузырь и инструменты устройства из-за ошибки упаковки не работали — начиная с версии 23.1 они собраны правильно, в 24.1 появился чат-интерфейс в стиле DeepSeek, в 25.1 — исправления аудита, а в 28.1 — обновлённый стиль, распознавание содержимого экрана (текст интерфейса и OCR скриншота) и нажатия на кнопки экрана по подписям.
+> `phone-agent-preview-10-1` был Debug-вариантом и без Metro показывал **“Unable to load script”**. Исправленный standalone APK уже опубликован в prerelease **29.1**: скачайте asset **`PhoneAgent-Android-preview.apk`**. В новых prerelease выбирайте этот же asset. Не скачивайте старый `PhoneAgent-Android-debug.apk`. В builds 18.1/19.1 плавающий пузырь и инструменты устройства из-за ошибки упаковки не работали — начиная с версии 23.1 они собраны правильно, в 24.1 появился чат-интерфейс в стиле DeepSeek, в 25.1 — исправления аудита, в 28.1 — обновлённый стиль, распознавание содержимого экрана (текст интерфейса и OCR скриншота) и нажатия на кнопки экрана по подписям, а в 29.1 — дневник памяти бота («запомни…»).
 
 ## Первый запуск и локальная модель
 
