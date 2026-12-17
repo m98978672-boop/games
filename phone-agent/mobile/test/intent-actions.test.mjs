@@ -377,3 +377,47 @@ test('set_setting requires a literal integer value', () => {
   assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: '1e2' }), /integer/);
   assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: '0x10' }), /integer/);
 });
+
+test('read_screen validates, requires confirmation and returns recognized screen text', async () => {
+  assert.deepEqual(validateDeviceActionSpec({ action: 'read_screen' }), { action: 'read_screen', params: {} });
+  assert.equal(DEVICE_ACTION_RISK['read_screen'], undefined, 'screen reading is sensitive and must confirm first');
+
+  const captures = [];
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    screenTools: {
+      captureScreenText: async () => {
+        captures.push(true);
+        return { ok: true, text: 'Настройки\nWi-Fi включён', imagePath: '/storage/emulated/0/Android/data/x/screens/s.png', width: 1080, height: 2400 };
+      },
+    },
+  });
+
+  await assert.rejects(
+    worker.executor.execute({ kind: 'native-action', actionId: 'read_screen', dataClass: 'local-only', userConfirmed: false, payload: {} }),
+    /explicit confirmation/,
+  );
+  assert.equal(captures.length, 0, 'nothing may be captured before the user confirms');
+
+  const result = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'read_screen',
+    dataClass: 'local-only',
+    userConfirmed: true,
+    payload: {},
+  });
+  assert.equal(result.status, 'device-tool');
+  assert.ok(result.output.includes('Настройки'));
+  assert.ok(result.output.includes('s.png'));
+
+  const denied = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    screenTools: { captureScreenText: async () => ({ ok: false, error: 'capture-permission-denied' }) },
+  });
+  await assert.rejects(
+    denied.executor.execute({ kind: 'native-action', actionId: 'read_screen', dataClass: 'local-only', userConfirmed: true, payload: {} }),
+    /распознать экран/,
+  );
+});

@@ -22,6 +22,7 @@ import * as Crypto from 'expo-crypto';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as SecureStore from 'expo-secure-store';
 import { MobileAgent } from './src/agent/mobile-agent.mjs';
 import { LlamaRnRuntime } from './src/models/llama-rn-runtime.mjs';
@@ -35,6 +36,7 @@ import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/mo
 import { parseDeviceActionFromReply } from './src/device/intent-actions.mjs';
 import { floatingBubble } from './src/device/floating-bubble.mjs';
 import { deviceTools } from './src/device/device-tools.mjs';
+import { screenTools } from './src/device/screen-tools.mjs';
 import * as appSource from './src/device/app-source.mjs';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
 import {
@@ -49,6 +51,7 @@ const CHAT_SUGGESTIONS = [
   'Зайди на GitHub',
   'Найди в интернете погоду на завтра',
   'Что у меня на телефоне? Проверь батарею и память',
+  'Что сейчас на моём экране?',
   'Открой YouTube',
   'Закрой ненужные приложения и вернись на рабочий стол',
   'Покажи код App.js',
@@ -735,6 +738,7 @@ export default function App() {
         deviceTools,
         fileSystem: FileSystem,
         appSource,
+        screenTools,
       });
       agentRef.current = agent;
       const initialized = await agent.initialize();
@@ -1174,7 +1178,7 @@ export default function App() {
     <SafeAreaView style={ui.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.page} />
       <View style={ui.header}>
-        <View style={ui.brandMark}><Text style={ui.brandGlyph}>P</Text></View>
+        <LinearGradient colors={['#4D6BFE', '#7C5CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.brandMark}><Text style={ui.brandGlyph}>P</Text></LinearGradient>
         <View style={{ flex: 1 }}>
           <Text style={ui.brand}>PHONE AGENT</Text>
           <Text style={ui.brandSub}>Ваш телефон. Ваш контроль.</Text>
@@ -1203,7 +1207,7 @@ export default function App() {
 
           {tab === 'settings' ? (
           <>
-          <View style={ui.hero}>
+          <LinearGradient colors={['#273059', '#141830']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.hero}>
             <View style={ui.heroTop}>
               <View style={ui.heroCopy}>
                 <Text style={ui.heroEyebrow}>ПРИВАТНО ПО УМОЛЧАНИЮ</Text>
@@ -1221,7 +1225,7 @@ export default function App() {
               </Text>
               <Text style={ui.heroStatusIcon}>✦</Text>
             </View>
-          </View>
+          </LinearGradient>
 
           <View style={ui.updateStrip}>
             <View style={{ flex: 1, gap: 6 }}>
@@ -1564,7 +1568,7 @@ export default function App() {
             <ScrollView contentContainerStyle={ui.chatFeedContent} keyboardShouldPersistTaps="handled">
               {chatItems.length === 0 ? (
                 <View style={ui.chatWelcome}>
-                  <View style={ui.chatWelcomeMark}><Text style={ui.chatWelcomeGlyph}>🐋</Text></View>
+                  <LinearGradient colors={['#4D6BFE', '#7C5CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.chatWelcomeMark}><Text style={ui.chatWelcomeGlyph}>🐋</Text></LinearGradient>
                   <Text style={ui.chatWelcomeTitle}>Привет! Я Phone Agent</Text>
                   <Text style={ui.chatWelcomeSub}>Чем я могу помочь?</Text>
                   <Text style={ui.chatWelcomeBody}>
@@ -1585,9 +1589,9 @@ export default function App() {
                   if (item.kind === 'user') {
                     return (
                       <View key={item.key} style={ui.chatRowUser}>
-                        <View style={ui.chatBubbleUser}>
+                        <LinearGradient colors={['#4D6BFE', '#6E86FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.chatBubbleUser}>
                           <Text selectable style={ui.chatBubbleTextUser}>{item.text}</Text>
-                        </View>
+                        </LinearGradient>
                       </View>
                     );
                   }
@@ -1684,11 +1688,19 @@ export default function App() {
                   disabled={busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)}
                   style={({ pressed }) => [
                     ui.sendButton,
-                    (busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)) && ui.sendButtonDisabled,
                     pressed && ui.buttonPressed,
                   ]}
                 >
-                  {busy ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={ui.sendGlyph}>↑</Text>}
+                  <LinearGradient
+                    colors={busy || !prompt.trim() || (promptMode === 'cloud' ? !cloudConnected : !loadedModelId)
+                      ? ['#C9CEDE', '#C9CEDE']
+                      : ['#4D6BFE', '#7C5CFF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={ui.sendGlyphFill}
+                  >
+                    {busy ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={ui.sendGlyph}>↑</Text>}
+                  </LinearGradient>
                 </Pressable>
               </View>
               <Text style={ui.helperText}>
@@ -1735,26 +1747,34 @@ export default function App() {
   );
 }
 
+const CARD_SHADOW = {
+  shadowColor: '#1F2329',
+  shadowOpacity: 0.07,
+  shadowRadius: 16,
+  shadowOffset: { width: 0, height: 7 },
+  elevation: 3,
+};
+
 const ui = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.page },
   page: { paddingHorizontal: 20, paddingBottom: 44, gap: 18, maxWidth: 760, width: '100%', alignSelf: 'center' },
   bootPage: { flex: 1, backgroundColor: COLORS.page, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
-  bootCard: { width: '100%', backgroundColor: COLORS.surface, padding: 24, borderRadius: 22, gap: 12 },
+  bootCard: { width: '100%', backgroundColor: COLORS.surface, padding: 26, borderRadius: 24, gap: 12, ...CARD_SHADOW },
   bootTitle: { color: COLORS.ink, fontSize: 24, lineHeight: 30, fontWeight: '800' },
   loadingText: { color: COLORS.muted, fontSize: 14, fontWeight: '600' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
-  brandMark: { width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.green, alignItems: 'center', justifyContent: 'center' },
-  brandGlyph: { color: COLORS.white, fontSize: 20, fontWeight: '900' },
-  brand: { color: COLORS.ink, letterSpacing: 1.1, fontSize: 13, fontWeight: '900' },
-  brandSub: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
+  brandMark: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  brandGlyph: { color: COLORS.white, fontSize: 21, fontWeight: '900' },
+  brand: { color: COLORS.ink, letterSpacing: 1.1, fontSize: 14, fontWeight: '900' },
+  brandSub: { color: COLORS.muted, fontSize: 11.5, marginTop: 2 },
   pill: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 10, alignSelf: 'flex-start' },
   pillGreen: { backgroundColor: COLORS.mint },
   pillOrange: { backgroundColor: COLORS.orangeBg },
   pillNeutral: { backgroundColor: '#F2F3F5' },
   pillText: { color: COLORS.ink, fontSize: 9, letterSpacing: 0.45, fontWeight: '900' },
-  hero: { backgroundColor: COLORS.charcoal, padding: 23, borderRadius: 24, gap: 12 },
+  hero: { padding: 24, borderRadius: 26, gap: 12, ...CARD_SHADOW, shadowOpacity: 0.18 },
   heroEyebrow: { color: '#8FA6FF', fontSize: 10, letterSpacing: 1.4, fontWeight: '900' },
-  heroTitle: { color: COLORS.white, fontSize: 29, lineHeight: 34, letterSpacing: -0.8, fontWeight: '800' },
+  heroTitle: { color: COLORS.white, fontSize: 30, lineHeight: 35, letterSpacing: -0.8, fontWeight: '800' },
   heroBody: { color: '#D6DBEA', fontSize: 14, lineHeight: 21 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   heroCopy: { flex: 1, gap: 8 },
@@ -1770,11 +1790,11 @@ const ui = StyleSheet.create({
   statusDotCloud: { backgroundColor: COLORS.lime },
   heroStatusText: { flex: 1, color: '#D6DBEA', fontSize: 11, lineHeight: 16 },
   heroStatusIcon: { color: '#8FA6FF', fontSize: 13 },
-  updateStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.surface, borderRadius: 16, padding: 13, borderWidth: 1, borderColor: COLORS.line },
+  updateStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.surface, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: COLORS.line, ...CARD_SHADOW },
   updateStripTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '700', lineHeight: 17 },
   updateRefreshButton: { width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
   updateRefreshGlyph: { color: COLORS.greenDark, fontSize: 18, fontWeight: '800' },
-  modelCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 14 },
+  modelCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: COLORS.line, gap: 14, ...CARD_SHADOW },
   modelCardTop: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   modelIcon: { width: 42, height: 42, borderRadius: 15, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
   modelIconText: { color: COLORS.greenDark, fontSize: 13, fontWeight: '900', letterSpacing: -0.4 },
@@ -1782,8 +1802,8 @@ const ui = StyleSheet.create({
   modelTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '800', marginTop: 3 },
   modelInfo: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
   modelActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  curatedCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: '#D4DCFF', gap: 12 },
-  cloudCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
+  curatedCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: '#D4DCFF', gap: 12, ...CARD_SHADOW },
+  cloudCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 20, borderWidth: 1, borderColor: COLORS.line, gap: 12, ...CARD_SHADOW },
   progressWrap: { gap: 8 },
   progressTrack: { height: 10, borderRadius: 5, backgroundColor: '#EDEFF3', overflow: 'hidden' },
   progressFill: { height: 10, borderRadius: 5, backgroundColor: COLORS.green },
@@ -1802,30 +1822,30 @@ const ui = StyleSheet.create({
   cloudPayloadBox: { padding: 14, borderRadius: 14, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line, gap: 8 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
   eyebrow: { color: COLORS.green, fontSize: 9, letterSpacing: 1.2, fontWeight: '900', marginBottom: 5 },
-  sectionTitle: { color: COLORS.ink, fontSize: 20, letterSpacing: -0.35, fontWeight: '800' },
-  composerCard: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line, padding: 15 },
+  sectionTitle: { color: COLORS.ink, fontSize: 22, letterSpacing: -0.4, fontWeight: '800' },
+  composerCard: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line, padding: 17, ...CARD_SHADOW },
   composerInput: { minHeight: 84, maxHeight: 160, color: COLORS.ink, fontSize: 15, lineHeight: 22, padding: 0 },
   inputDisabled: { color: '#A5ABB5' },
   composerFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, borderTopWidth: 1, borderTopColor: '#ECEEF2', paddingTop: 11 },
-  sendButton: { backgroundColor: COLORS.green, width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
-  sendButtonDisabled: { backgroundColor: '#C9CEDE' },
+  sendButton: { width: 46, height: 46, borderRadius: 23, overflow: 'hidden', ...CARD_SHADOW, shadowOpacity: 0.14 },
+  sendGlyphFill: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
   sendGlyph: { color: COLORS.white, fontSize: 24, lineHeight: 27, fontWeight: '700' },
-  shareCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
+  shareCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 12, ...CARD_SHADOW },
   bodyText: { color: COLORS.muted, fontSize: 13, lineHeight: 20 },
   shareInput: { minHeight: 76, maxHeight: 140, backgroundColor: '#F5F6F8', borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, padding: 12, color: COLORS.ink, fontSize: 14, lineHeight: 20 },
   shareFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   helperText: { color: COLORS.muted, fontSize: 11, lineHeight: 16, flex: 1 },
-  button: { minHeight: 42, borderRadius: 13, paddingVertical: 11, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  button: { minHeight: 46, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   buttonPrimary: { backgroundColor: COLORS.green },
   buttonSecondary: { backgroundColor: COLORS.mint, borderWidth: 1, borderColor: '#D4DCFF' },
   buttonDanger: { backgroundColor: COLORS.redBg, borderColor: '#F2D1D1' },
   buttonDisabled: { opacity: 0.5 },
   buttonPressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
-  buttonText: { color: COLORS.white, fontSize: 12, fontWeight: '800', textAlign: 'center' },
+  buttonText: { color: COLORS.white, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   buttonTextSecondary: { color: COLORS.greenDark },
   buttonTextDanger: { color: COLORS.red },
   taskList: { gap: 10 },
-  taskCard: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line, borderRadius: 18, padding: 15, gap: 10 },
+  taskCard: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line, borderRadius: 20, padding: 17, gap: 10, ...CARD_SHADOW },
   taskCardApproval: { borderColor: '#E9BC8E', backgroundColor: '#FFFCF8' },
   taskCardBlocked: { borderColor: '#E8C2C2' },
   taskTopline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
@@ -1840,7 +1860,7 @@ const ui = StyleSheet.create({
   resultText: { color: COLORS.ink, fontSize: 13, lineHeight: 20 },
   blockedNote: { color: COLORS.red, fontSize: 12, lineHeight: 18 },
   taskActions: { gap: 8, alignItems: 'stretch' },
-  emptyCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 20, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', gap: 8 },
+  emptyCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 22, borderWidth: 1, borderColor: COLORS.line, alignItems: 'center', gap: 8, ...CARD_SHADOW },
   emptyMark: { color: COLORS.green, fontSize: 24, fontWeight: '900' },
   emptyTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '800' },
   linkText: { color: COLORS.green, fontSize: 12, fontWeight: '800' },
@@ -1855,7 +1875,7 @@ const ui = StyleSheet.create({
   modalSafeArea: { flex: 1, backgroundColor: COLORS.page },
   modalContent: { paddingHorizontal: 20, paddingTop: 15, paddingBottom: 38, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' },
   modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  modalTitle: { color: COLORS.ink, fontSize: 25, fontWeight: '900', letterSpacing: -0.5 },
+  modalTitle: { color: COLORS.ink, fontSize: 22, fontWeight: '900', letterSpacing: -0.5 },
   closeButton: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#F2F3F5' },
   closeButtonText: { color: COLORS.ink, fontWeight: '700', fontSize: 12 },
   formGroup: { gap: 8 },
@@ -1870,35 +1890,35 @@ const ui = StyleSheet.create({
   verificationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line },
   verificationText: { flex: 1, color: COLORS.ink, fontSize: 12, lineHeight: 18, fontWeight: '600' },
   modalFootnote: { color: COLORS.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' },
-  tabBar: { flexDirection: 'row', gap: 6, backgroundColor: '#F2F3F5', borderRadius: 15, padding: 4, marginTop: 10 },
-  tabButton: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
-  tabButtonActive: { backgroundColor: COLORS.green },
-  tabButtonText: { color: COLORS.muted, fontSize: 12, fontWeight: '800' },
-  tabButtonTextActive: { color: COLORS.white },
+  tabBar: { flexDirection: 'row', gap: 6, backgroundColor: '#ECEEF5', borderRadius: 16, padding: 4, marginTop: 12 },
+  tabButton: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: 'center' },
+  tabButtonActive: { backgroundColor: COLORS.surface, shadowColor: '#1F2329', shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tabButtonText: { color: COLORS.muted, fontSize: 12.5, fontWeight: '700' },
+  tabButtonTextActive: { color: COLORS.green, fontWeight: '800' },
   chatWrap: { flex: 1, backgroundColor: COLORS.surface },
-  chatFeedContent: { paddingVertical: 14, paddingHorizontal: 16, gap: 14 },
-  chatWelcome: { alignItems: 'center', paddingVertical: 34, paddingHorizontal: 10, gap: 12, marginTop: 6 },
-  chatWelcomeMark: { width: 64, height: 64, borderRadius: 22, backgroundColor: COLORS.green, alignItems: 'center', justifyContent: 'center' },
-  chatWelcomeGlyph: { fontSize: 30, lineHeight: 38 },
-  chatWelcomeTitle: { color: COLORS.ink, fontSize: 23, fontWeight: '800', textAlign: 'center' },
-  chatWelcomeSub: { color: COLORS.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  chatFeedContent: { paddingVertical: 16, paddingHorizontal: 16, gap: 16 },
+  chatWelcome: { alignItems: 'center', paddingVertical: 38, paddingHorizontal: 10, gap: 13, marginTop: 6 },
+  chatWelcomeMark: { width: 72, height: 72, borderRadius: 26, alignItems: 'center', justifyContent: 'center', ...CARD_SHADOW, shadowOpacity: 0.16 },
+  chatWelcomeGlyph: { fontSize: 32, lineHeight: 40 },
+  chatWelcomeTitle: { color: COLORS.ink, fontSize: 25, fontWeight: '800', textAlign: 'center', letterSpacing: -0.4 },
+  chatWelcomeSub: { color: COLORS.muted, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   chatWelcomeBody: { color: '#A0A6B0', fontSize: 12, lineHeight: 18, textAlign: 'center', maxWidth: 340 },
-  chatChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  chip: { backgroundColor: '#F2F3F5', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: '#E9EAEE' },
-  chipText: { color: '#3D4450', fontSize: 12, fontWeight: '600' },
+  chatChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, justifyContent: 'center' },
+  chip: { backgroundColor: '#F3F4F8', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: '#ECEEF4' },
+  chipText: { color: '#3D4450', fontSize: 13, fontWeight: '600' },
   chatRow: { flexDirection: 'row', justifyContent: 'flex-start' },
   chatRowUser: { flexDirection: 'row', justifyContent: 'flex-end' },
   chatBubble: { backgroundColor: 'transparent', paddingVertical: 3, paddingHorizontal: 2, maxWidth: '100%' },
-  chatBubbleUser: { backgroundColor: COLORS.green, borderRadius: 16, borderTopRightRadius: 5, paddingVertical: 10, paddingHorizontal: 14, maxWidth: '86%' },
-  chatBubbleMuted: { backgroundColor: '#F2F3F5', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, maxWidth: '86%' },
-  chatBubbleError: { backgroundColor: COLORS.redBg, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, maxWidth: '86%' },
-  chatBubbleText: { color: COLORS.ink, fontSize: 15, lineHeight: 23 },
-  chatBubbleTextUser: { color: COLORS.white, fontSize: 14, lineHeight: 21 },
+  chatBubbleUser: { borderRadius: 18, borderTopRightRadius: 6, paddingVertical: 11, paddingHorizontal: 15, maxWidth: '86%' },
+  chatBubbleMuted: { backgroundColor: '#F3F4F8', borderRadius: 13, paddingVertical: 9, paddingHorizontal: 13, maxWidth: '86%' },
+  chatBubbleError: { backgroundColor: COLORS.redBg, borderRadius: 13, paddingVertical: 9, paddingHorizontal: 13, maxWidth: '86%' },
+  chatBubbleText: { color: COLORS.ink, fontSize: 15, lineHeight: 24 },
+  chatBubbleTextUser: { color: COLORS.white, fontSize: 15, lineHeight: 22 },
   chatWorking: { color: COLORS.muted, fontSize: 13, fontStyle: 'italic' },
   chatErrorText: { color: COLORS.red, fontSize: 13, lineHeight: 19 },
   chatActionRow: { width: '100%' },
-  composerDock: { backgroundColor: COLORS.surface, borderRadius: 0, borderWidth: 0, borderTopWidth: 1, borderTopColor: '#ECEEF2', padding: 12, paddingBottom: 10, gap: 8 },
-  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  chatInput: { flex: 1, minHeight: 46, maxHeight: 132, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: '#E5E6EB', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, color: COLORS.ink, fontSize: 15 },
+  composerDock: { backgroundColor: COLORS.surface, borderRadius: 0, borderWidth: 0, borderTopWidth: 1, borderTopColor: '#ECEEF2', padding: 14, paddingBottom: 12, gap: 9 },
+  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
+  chatInput: { flex: 1, minHeight: 48, maxHeight: 140, backgroundColor: '#F3F4F8', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, color: COLORS.ink, fontSize: 15 },
   bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

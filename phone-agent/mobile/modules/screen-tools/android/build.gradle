@@ -1,0 +1,17 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.screentools'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.screentools"
+}
+
+dependencies {
+  // Bundled on-device text recognition (Latin + Cyrillic), no Play Services
+  // and no network: screen content never leaves the device.
+  implementation 'com.google.mlkit:text-recognition-cyrillic:16.0.1'
+}

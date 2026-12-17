@@ -50,6 +50,7 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'list_app_source',
   'read_app_source',
   'set_setting',
+  'read_screen',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
@@ -73,6 +74,7 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   read_app_source: 'Прочитать код приложения',
   set_setting: 'Изменить системную настройку',
   web_search: 'Поиск в интернете',
+  read_screen: 'Распознать содержимое экрана',
 });
 
 /**
@@ -242,6 +244,9 @@ export function validateDeviceActionSpec(spec) {
     case 'open_uri': {
       return { action, params: { uri: validateOpenUri(spec.uri) } };
     }
+    case 'read_screen': {
+      return { action, params: {} };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -312,6 +317,7 @@ export function describeDeviceAction(spec) {
     case 'read_file': return `${label}: ${params.path}`;
     case 'write_file': return `${label}: ${params.path} (${params.text.length} символов)`;
     case 'list_app_source': return label;
+    case 'read_screen': return label;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -357,6 +363,9 @@ Inspection actions (run instantly, read-only):
 - read_app_source: {"action":"read_app_source","file":"mobile/App.js"}
 - set_setting: {"action":"set_setting","setting":"brightness"|"screen_timeout"|"media_volume"|"ring_volume"|"alarm_volume"|"notification_volume","value":0..255 or ms 15000..600000 or volume 0..20}
 - open_uri: {"action":"open_uri","uri":"any app deep link like spotify: or https://… or intent:#Intent;…;end"}
+
+SCREEN READING (the user confirms in the app AND in the Android system dialog; the frame is recognized on-device and never uploaded):
+- read_screen: {"action":"read_screen"} (recognizes the text currently visible on the screen — open apps, chats, error dialogs, articles; use it whenever the user asks what is on the screen or to continue work based on what is displayed)
 
 No other actions exist. File writes, settings changes and anything that opens a system surface show an exact preview card and run only after the user confirms — describe those as proposals ("Я могу открыть…"), never claim they already happened. The inspection actions run immediately and you get their output as the action result. For plain text requests answer normally without the block.`;
 
@@ -420,7 +429,7 @@ function formatDeviceReport(report) {
   return lines.join('\n');
 }
 
-export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource } = {}) {
+export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools } = {}) {
   if (typeof intentLauncher?.startActivityAsync !== 'function' && typeof linking?.openURL !== 'function') {
     throw new TypeError('IntentLauncher.startActivityAsync or Linking.openURL is required');
   }
@@ -470,6 +479,13 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
       throw new Error('The app source catalog is unavailable in this build.');
     }
     return appSource;
+  }
+
+  function requireScreenTools() {
+    if (!screenTools || typeof screenTools.captureScreenText !== 'function') {
+      throw new Error('Screen recognition is unavailable in this build.');
+    }
+    return screenTools;
   }
 
   return {
@@ -545,6 +561,27 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
           case 'set_setting': {
             requireDeviceTools().setSystemSetting(params.setting, params.value);
             return { status: 'device-tool', actionId: task.actionId, detail, output: `Настройка применена: ${params.setting} = ${params.value}.` };
+          }
+          case 'read_screen': {
+            const capture = await requireScreenTools().captureScreenText();
+            if (!capture || capture.ok !== true) {
+              throw Object.assign(
+                new Error('Не удалось распознать экран: ' + (capture?.error ?? 'нет разрешения на захват экрана') + '. Нужно подтвердить захват в системном диалоге Android.'),
+                { isActionError: true },
+              );
+            }
+            const text = typeof capture.text === 'string' ? capture.text.trim() : '';
+            const shot = typeof capture.imagePath === 'string' && capture.imagePath
+              ? `\nСнимок экрана сохранён: ${capture.imagePath}`
+              : '';
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: (text
+                ? `Текст на экране (${capture.width}×${capture.height}):\n${text}`
+                : 'На экране не найдено распознаваемого текста.') + shot,
+            };
           }
           case 'open_uri': {
             const opened = deviceTools?.openUri?.(params.uri);

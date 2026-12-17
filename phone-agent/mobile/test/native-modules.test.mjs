@@ -15,6 +15,11 @@ test('native module sources exist and are not hidden by .gitignore', () => {
     'modules/device-tools/android/build.gradle',
     'modules/device-tools/android/src/main/AndroidManifest.xml',
     'modules/device-tools/android/src/main/java/expo/modules/devicetools/DeviceToolsModule.kt',
+    'modules/screen-tools/android/build.gradle',
+    'modules/screen-tools/android/src/main/AndroidManifest.xml',
+    'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenToolsModule.kt',
+    'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenCaptureActivity.kt',
+    'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenCaptureService.kt',
   ];
   for (const rel of required) {
     assert.ok(existsSync(join(root, rel)), `missing native module file: ${rel}`);
@@ -71,4 +76,21 @@ test('native module classes and functions match what the JS layer requires', () 
   assert.deepEqual(floatingConfig.android.modules, ['expo.modules.floatingchat.FloatingChatModule']);
   const toolsConfig = JSON.parse(readFileSync(join(root, 'modules/device-tools/expo-module.config.json'), 'utf8'));
   assert.deepEqual(toolsConfig.android.modules, ['expo.modules.devicetools.DeviceToolsModule']);
+
+  const screen = readFileSync(
+    join(root, 'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenToolsModule.kt'),
+    'utf8',
+  );
+  for (const symbol of ['class ScreenToolsModule', 'ScreenTools', 'captureScreenText', 'isAvailable', 'ScreenCaptureActivity', 'Coroutine']) {
+    assert.ok(screen.includes(symbol), `ScreenToolsModule.kt must define ${symbol}`);
+  }
+  const screenService = readFileSync(
+    join(root, 'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenCaptureService.kt'),
+    'utf8',
+  );
+  for (const symbol of ['class ScreenCaptureService', 'MediaProjection', 'TextRecognition', 'FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION']) {
+    assert.ok(screenService.includes(symbol), `ScreenCaptureService.kt must define ${symbol}`);
+  }
+  const screenConfig = JSON.parse(readFileSync(join(root, 'modules/screen-tools/expo-module.config.json'), 'utf8'));
+  assert.deepEqual(screenConfig.android.modules, ['expo.modules.screentools.ScreenToolsModule']);
 });
