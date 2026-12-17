@@ -84,7 +84,7 @@ test('native module classes and functions match what the JS layer requires', () 
     join(root, 'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenToolsModule.kt'),
     'utf8',
   );
-  for (const symbol of ['class ScreenToolsModule', 'ScreenTools', 'captureScreenText', 'tapScreenText', 'isAccessibilityEnabled', 'isAvailable', 'ScreenCaptureActivity', 'Coroutine']) {
+  for (const symbol of ['class ScreenToolsModule', 'ScreenTools', 'captureScreenText', 'tapScreenText', 'isAccessibilityEnabled', 'isAvailable', 'ScreenCaptureActivity', 'SuspendBody']) {
     assert.ok(screen.includes(symbol), `ScreenToolsModule.kt must define ${symbol}`);
   }
   const screenReader = readFileSync(

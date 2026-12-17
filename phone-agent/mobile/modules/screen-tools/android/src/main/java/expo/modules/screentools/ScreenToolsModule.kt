@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import kotlinx.coroutines.Dispatchers
@@ -32,9 +31,9 @@ class ScreenToolsModule : Module() {
       ScreenReaderService.isEnabled()
     }
 
-    AsyncFunction("captureScreenText") Coroutine {
+    AsyncFunction("captureScreenText").SuspendBody<Any?> {
       val reactContext = appContext.reactContext
-        ?: return@Coroutine mapOf("ok" to false, "error" to "no-context")
+        ?: return@SuspendBody mapOf("ok" to false, "error" to "no-context")
 
       val screen = withContext(Dispatchers.IO) {
         try {
@@ -85,7 +84,7 @@ class ScreenToolsModule : Module() {
       val captureOk = capture["ok"] == true
       val merged = if (uiText.isNotEmpty()) uiText else ocrText
       if (!captureOk && uiText.isEmpty()) {
-        return@Coroutine mapOf(
+        return@SuspendBody mapOf(
           "ok" to false,
           "error" to (capture["error"] as? String ?: "capture-failed"),
           "accessibilityEnabled" to ScreenReaderService.isEnabled(),
@@ -104,7 +103,7 @@ class ScreenToolsModule : Module() {
       )
     }
 
-    AsyncFunction("tapScreenText") { text: String ->
+    AsyncFunction("tapScreenText").SuspendBody<Any?, String> { text ->
       withContext(Dispatchers.IO) {
         try {
           ScreenReaderService.clickByText(text)
