@@ -6,7 +6,12 @@ const ALLOWED_ORIGINS = [
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
 ];
 const CATEGORIES = ['games', 'currency', 'subscriptions', 'social', 'software', 'telegram_nft', 'other'];
-type SteamItem = { id: number; title: string; price: string | null; imageUrl: string | null; discount: number; source: string; note: string; url: string };
+type FunpayGame = { name?: string; nameRu?: string; subfolders?: Array<{ name?: string; nameRu?: string; url?: string }> };
+let funpayGamesCache: FunpayGame[] | null = null;
+let funpayGamesCacheExpires = 0;
+let funpayGamesRequest: Promise<FunpayGame[] | null> | null = null;
+type SteamItem = { id: number; title: string; price: string | null; priceCurrency: string; imageUrl: string | null; discount: number; source: string; note: string; url: string };
+type SellerOffer = { id: string; title: string; price: string; priceCurrency: string | null; imageUrl: string | null; source: string; note: string; url: string; amount: number | null; sellerName?: string; sellerUrl?: string; sellerRating?: number; sellerReviews?: number };
 function cors(origin: string | null): HeadersInit {
   return {
     'Access-Control-Allow-Origin': origin && ALLOWED_ORIGINS.some((pattern) => pattern.test(origin)) ? origin : 'https://m98978672-boop.github.io',
@@ -117,7 +122,7 @@ function steamSearchTerm(query: string) {
   const withoutPrice = query
     .replace(/[£$€]\s*\d+(?:[.,]\d+)?/gi, ' ')
     .replace(/(?:^|\s)(?:до|under|below|less than|max(?:imum)?|дешевле(?:\s+чем)?)\s*[£$€]?\s*\d+(?:[.,]\d+)?/gi, ' ');
-  const stopWords = new Set(['найди', 'найти', 'покажи', 'мне', 'ищу', 'поиск', 'купить', 'купи', 'подбери', 'товар', 'товары', 'игра', 'игры', 'игру', 'до', 'про', 'для', 'в', 'на', 'из', 'со', 'game', 'games', 'please', 'find', 'search', 'buy', 'cheap', 'cheaper', 'дешевле', 'недорого', 'дешёвый', 'дешевый', 'подешевле', 'лучший', 'лучшая', 'лучшие', 'фунт', 'фунта', 'фунтов', 'рубль', 'рубля', 'рублей', 'евро', 'pounds', 'dollars', 'under', 'below']);
+  const stopWords = new Set(['найди', 'найти', 'покажи', 'мне', 'ищу', 'поиск', 'купить', 'купи', 'подбери', 'товар', 'товары', 'игра', 'игры', 'игру', 'до', 'про', 'для', 'в', 'на', 'из', 'со', 'game', 'games', 'please', 'find', 'search', 'buy', 'me', 'show', 'want', 'the', 'for', 'price', 'prices', 'seller', 'offer', 'offers', 'marketplace', 'cheapest', 'from', 'cheap', 'cheaper', 'дешевле', 'недорого', 'дешёвый', 'дешевый', 'подешевле', 'лучший', 'лучшая', 'лучшие', 'самый', 'самая', 'самое', 'цена', 'цены', 'цену', 'продавца', 'продавцы', 'фунт', 'фунта', 'фунтов', 'рубль', 'рубля', 'рублей', 'евро', 'pounds', 'dollars', 'under', 'below']);
   const words = withoutPrice.split(/\s+/).map((word) => word.replace(/^[^a-z0-9а-яё]+|[^a-z0-9а-яё]+$/giu, '')).filter(Boolean);
   const stripped = words.filter((word) => !stopWords.has(word.toLocaleLowerCase())).join(' ').trim();
   return stripped.length >= 2 ? stripped : query;
@@ -137,7 +142,7 @@ async function searchSteam(query: string): Promise<SteamItem[]> {
         const img = typeof value.tiny_image === 'string' && /^https:\/\/(shared|cdn)\.akamai\.steamstatic\.com\//i.test(value.tiny_image) ? value.tiny_image : null;
         const price = formatPrice(value.price);
         const discount = typeof (value.price as Record<string, unknown> | null)?.discount_percent === 'number' ? (value.price as Record<string, unknown>).discount_percent as number : 0;
-        return [{ id, title, price, imageUrl: img, discount: Math.max(0, Math.min(100, discount)), source: 'Steam', note: 'Цена в Steam для региона Великобритания', url: `https://store.steampowered.com/app/${id}/` }];
+        return [{ id, title, price, priceCurrency: 'GBP', imageUrl: img, discount: Math.max(0, Math.min(100, discount)), source: 'Steam', note: 'Цена в Steam для региона Великобритания', url: `https://store.steampowered.com/app/${id}/` }];
       });
       if (items.length) return items;
     } catch (error: unknown) {
@@ -162,6 +167,205 @@ function relevantSteamItems(items: SteamItem[], query: string, selectedIds: numb
   }).filter((entry) => entry.score >= (tokens.length === 1 ? 45 : 50))
     .sort((a, b) => b.score - a.score).slice(0, 10).map((entry) => entry.item);
 }
+function marketplaceSearchTerm(query: string): string {
+  return steamSearchTerm(query).replace(/(?:ключ(?:и|а|ей)?|keys?|accounts?|аккаунт(?:ы|а)?|подарок|gift|offers?|предложени[ея]|продавц(?:ы|ов)?|seller|marketplace|маркетплейс)/giu, ' ').replace(/\s+/g, ' ').trim();
+}
+function normalizedText(value: string): string {
+  return value.toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ё/g, 'е').replace(/[^a-z0-9а-я]+/giu, ' ').trim();
+}
+function relevantScore(title: string, term: string): number {
+  const normalizedTitle = normalizedText(title); const phrase = normalizedText(term);
+  const tokens = phrase.split(/\s+/).filter((word) => word.length > 1);
+  if (!tokens.length) return 0;
+  const hits = tokens.filter((word) => normalizedTitle.includes(word)).length;
+  return normalizedTitle.includes(phrase) ? 1 : hits / tokens.length;
+}
+function htmlText(value: string): string {
+  return value.replace(/<br\s*\/?\s*>/gi, ' ').replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/\s+/g, ' ').trim();
+}
+function classText(block: string, className: string): string {
+  const match = block.match(new RegExp(`<[^>]+class=["'][^"']*\\b${className}\\b[^"']*["'][^>]*>([\\s\\S]*?)<\\/[^>]+>`, 'i'));
+  return match ? htmlText(match[1]) : '';
+}
+function safeMarketplaceImage(value: string | undefined, hosts: string[], baseHost = 'funpay.com'): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value, `https://${baseHost}`);
+    return url.protocol === 'https:' && hosts.includes(url.hostname) ? url.href : null;
+  } catch { return null; }
+}
+async function fetchText(url: string, host: string, maxBytes = 3_000_000): Promise<string> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' || parsed.hostname !== host) throw new Error('Marketplace URL rejected.');
+  const response = await fetch(parsed, { redirect: 'error', headers: { Accept: 'text/html,application/json', 'User-Agent': 'RatMarket/1.0 (public listing search)' }, signal: AbortSignal.timeout(9000) });
+  if (!response.ok) return '';
+  const text = await response.text();
+  return text.length <= maxBytes ? text : '';
+}
+function parseFunpayOffers(markup: string, gameName: string, query: string): SellerOffer[] {
+  const rows = [...markup.matchAll(/<a\b(?=[^>]*class=["'][^"']*\btc-item\b)[^>]*>[\s\S]*?<\/a>/gi)];
+  const term = marketplaceSearchTerm(query); const results: SellerOffer[] = [];
+  for (const row of rows) {
+    const block = row[0]; const href = block.match(/href=["']([^"']*\/lots\/offer\?id=\d+[^"']*)["']/i)?.[1];
+    const id = href?.match(/[?&]id=(\d+)/)?.[1];
+    const title = classText(block, 'tc-desc') || classText(block, 'tc-title');
+    const seller = classText(block, 'media-user-name'); const price = classText(block, 'tc-price');
+    if (!href || !id || !title || !seller || !price || relevantScore(`${gameName} ${title}`, term) < 0.5) continue;
+    const reviewsText = classText(block, 'rating-count').replace(/[()\s,]/g, '');
+    const sellerReviews = /^\d+$/.test(reviewsText) ? Number(reviewsText) : undefined;
+    const profilePath = block.match(/data-href=["']([^"']*\/users\/\d+\/?[^"']*)["']/i)?.[1];
+    const sellerUrl = profilePath ? new URL(profilePath, 'https://funpay.com').href : undefined;
+    const absolute = new URL(href, 'https://funpay.com').href;
+    if (new URL(absolute).hostname !== 'funpay.com' || (sellerUrl && new URL(sellerUrl).hostname !== 'funpay.com')) continue;
+    const amountMatch = price.match(/[\d][\d\s\u00a0.,]*/);
+    const imageTags = [...block.matchAll(/<img\b([^>]*)>/gi)];
+    const imageTag = imageTags.find((tag) => /\b(?:tc-image|item-image|lot-image|product-image)\b/i.test(tag[1]) && !/avatar|user|seller/i.test(tag[1]))
+      || imageTags.find((tag) => !/avatar|user|seller|logo/i.test(tag[1]));
+    const imageSource = imageTag?.[1].match(/(?:src|data-src|data-original)=["']([^"']+)["']/i)?.[1]
+      || block.match(/background-image\s*:\s*url\((?:["']?)([^)"']+)/i)?.[1];
+    const imageUrl = safeMarketplaceImage(imageSource, ['funpay.com', 'sfunpay.com']);
+    const currency = price.includes('£') ? 'GBP' : price.includes('$') ? 'USD' : price.includes('€') ? 'EUR' : /₽|руб/i.test(price) ? 'RUB' : null;
+    results.push({ id, title, price, priceCurrency: currency, imageUrl, source: 'FunPay', note: 'Проверь регион, состав товара и условия выдачи на FunPay.', url: absolute, amount: amountMatch ? Number(amountMatch[0].replace(/[\s\u00a0]/g, '').replace(',', '.')) : null, sellerName: seller, sellerUrl, sellerReviews });
+  }
+  return results;
+}
+async function getFunpayGames(): Promise<FunpayGame[] | null> {
+  if (funpayGamesCache && Date.now() < funpayGamesCacheExpires) return funpayGamesCache;
+  if (funpayGamesRequest) return funpayGamesRequest;
+  funpayGamesRequest = (async () => {
+    const response = await fetch('https://rmthub.com/api/v1/funpay/games', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+    if (!response.ok) return null;
+    const body = await response.text();
+    if (body.length > 5_000_000) return null;
+    const payload = JSON.parse(body); const games = payload?.data?.games;
+    if (!Array.isArray(games)) return null;
+    funpayGamesCache = games;
+    funpayGamesCacheExpires = Date.now() + 30 * 60 * 1000;
+    return games as FunpayGame[];
+  })();
+  try { return await funpayGamesRequest; }
+  catch (error) { console.warn('FunPay catalog lookup unavailable:', String(error)); return null; }
+  finally { funpayGamesRequest = null; }
+}
+async function searchFunPay(query: string): Promise<SellerOffer[]> {
+  const term = marketplaceSearchTerm(query);
+  const gameTerm = term.replace(/robux|v.?bucks|stars?|primogems?|crystals?|coins?|currency|gold|top.?up|донат|пополн(?:ение|ить)?|примогем(?:ы|ов)?|кристалл(?:ы|ов)?|звезд(?:ы|у|ами)?|валют(?:а|у|ы)?|монет(?:ы|у|ами)?/giu, ' ').replace(/\s+/g, ' ').trim();
+  if (!term || !gameTerm || /telegram|телеграм/i.test(query)) return [];
+  try {
+    const games = await getFunpayGames();
+    if (!games) return [];
+    const tokens = normalizedText(gameTerm).split(/\s+/).filter((word) => word.length > 1);
+    const matched = games.map((game) => ({ game, score: relevantScore(`${game.name || ''} ${game.nameRu || ''}`, gameTerm) }))
+      .filter((entry) => entry.score >= (tokens.length > 1 ? 0.5 : 1))
+      .sort((a: { score: number }, b: { score: number }) => b.score - a.score).slice(0, 1);
+    if (!matched.length) return [];
+    const game = matched[0].game; const folders = Array.isArray(game.subfolders) ? game.subfolders : [];
+    const currencyIntent = /robux|v.?bucks|stars|примогем|кристалл|валют|монет|gold|coins|top.?up|донат|пополн/i.test(query);
+    const wanted = /ключ|key|игр|game|gift|подар/i.test(query) ? /key|игр|game|gift|подар/i
+      : /аккаунт|account/i.test(query) ? /account|аккаунт/i
+      : currencyIntent ? /top.?up|coin|currency|gold|валют|кристалл|звезд|star|донат|пополн|robux|v.?bucks/i
+      : /account|аккаунт|key|ключ|game|игр|other|друг/i;
+    let candidates = folders.filter((folder) => wanted.test(`${folder.name || ''} ${folder.nameRu || ''}`));
+    if (!candidates.length) candidates = folders.slice(0, 2);
+    candidates = candidates.slice(0, 4);
+    const responses = await Promise.all(candidates.map(async (folder) => {
+      try {
+        if (!folder.url) return [];
+        const href = new URL(folder.url);
+        if (href.hostname !== 'funpay.com' || !/^\/(?:en|ru)\/(?:lots|chips)\/\d+\//.test(href.pathname)) return [];
+        const nextPage = new URL(href.href); nextPage.searchParams.set('page', '2');
+        const [firstPage, secondPage] = await Promise.all([
+          fetchText(href.href, 'funpay.com'), fetchText(nextPage.href, 'funpay.com'),
+        ]);
+        return [...parseFunpayOffers(firstPage, game.name || '', query), ...parseFunpayOffers(secondPage, game.name || '', query)];
+      } catch { return []; }
+    }));
+    const unique = new Map<string, SellerOffer>();
+    for (const offer of responses.flat()) unique.set(offer.id, offer);
+    return [...unique.values()].sort((a, b) => a.priceCurrency === b.priceCurrency
+      ? (a.amount ?? Infinity) - (b.amount ?? Infinity)
+      : String(a.priceCurrency || '').localeCompare(String(b.priceCurrency || ''))).slice(0, 16);
+  } catch (error) {
+    console.warn('FunPay public listing search unavailable:', String(error));
+    return [];
+  }
+}
+const PLAYEROK_CATEGORIES: Array<{ pattern: RegExp; path: string }> = [
+  { pattern: /steam.*(?:wallet|баланс|пополн|top.?up)|(?:wallet|баланс|пополн).*steam/i, path: '/steam/top-up' },
+  { pattern: /steam|hades|elden ring|cyberpunk|witcher|hogwarts|gta|red dead|skyrim|игр(?:а|ы|у)/i, path: '/steam/games' },
+  { pattern: /genshin|примогем|кристалл/i, path: '/genshin-impact/coins' },
+  { pattern: /roblox|robux|робукс/i, path: '/roblox/coins' },
+  { pattern: /fortnite|v.?bucks|в.?бакс/i, path: '/fortnite/v-bucks' },
+  { pattern: /valorant|валор|points/i, path: '/valorant/valorant-points' },
+  { pattern: /path of exile|poe|spheres/i, path: '/path-of-exile-2/spheres' },
+  { pattern: /clash royale|клэш рояль/i, path: '/clash-royale/offers' },
+  { pattern: /call of duty mobile|codm/i, path: '/call-of-duty-mobile/coins' },
+];
+function parsePlayerokCards(markup: string, query: string): Array<{ slug: string; title: string; price: string }> {
+  const term = marketplaceSearchTerm(query); const products = new Map<string, { slug: string; title: string; price: string }>();
+  const links = [...markup.matchAll(/<a\b[^>]*href=["'](?:https:\/\/playerok\.com)?\/products\/([^"'?#]+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)];
+  for (const link of links) {
+    const slug = link[1].replace(/\/$/, ''); const title = htmlText(link[2]).slice(0, 220);
+    if (!slug || !title || relevantScore(title, term) < 0.5) continue;
+    const index = link.index || 0; const currentAnchor = markup.indexOf(`/products/${slug}`, index); const previousCardAnchor = markup.lastIndexOf(`/products/${slug}`, Math.max(0, index - 1));
+    const contextStart = previousCardAnchor >= 0 ? previousCardAnchor : currentAnchor >= 0 ? currentAnchor : Math.max(0, index - 350);
+    const context = markup.slice(contextStart, Math.min(markup.length, index + 700));
+    const pricePattern = /(\d[\d\s\u00a0.,]{0,18})\s*(₽|руб\.?|RUB|€|\$|USD|EUR)/gi;
+    const prices = [...context.matchAll(pricePattern)]; const priceMatch = prices[0];
+    if (!priceMatch) continue;
+    const price = `${priceMatch[1].replace(/\s+/g, ' ').trim()} ${priceMatch[2]}`;
+    products.set(slug, { slug, title, price });
+  }
+  return [...products.values()].slice(0, 10);
+}
+function parsePlayerokDetails(markup: string, slug: string, title: string, fallbackPrice: string): SellerOffer | null {
+  if (!markup || /Страница не найдена|Page not found/i.test(htmlText(markup.slice(0, 3000)))) return null;
+  const titleTag = markup.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const actualTitle = titleTag ? htmlText(titleTag) : title;
+  const profile = markup.match(/href=["'](?:https:\/\/playerok\.com)?\/profile\/([^/?#"']+)\/(?:products|reviews)[^"']*["']/i);
+  const seller = profile ? decodeURIComponent(profile[1]) : '';
+  if (!profile || !seller || relevantScore(actualTitle, marketplaceSearchTerm(title)) < 0.5) return null;
+  const profileIndex = markup.indexOf(profile[0]);
+  const ratingContext = markup.slice(Math.max(0, profileIndex - 500), profileIndex + 500);
+  const rating = ratingContext.match(/(\d(?:[.,]\d+)?)\s*[\u00a0 ]+([\d\s\u00a0]+)\s*отзыв/i);
+  const sellerRating = rating ? Number(rating[1].replace(',', '.')) : undefined;
+  const sellerReviews = rating ? Number(rating[2].replace(/\D/g, '')) : undefined;
+  const priceMatch = markup.match(/(?:property=["']product:price:amount["'][^>]*content=["']|"price"\s*:\s*")([\d.,]+)/i);
+  const price = priceMatch ? `${priceMatch[1]} ₽` : fallbackPrice;
+  const priceNumberMatch = price.match(/[\d][\d\s\u00a0.,]*/);
+  const imageSource = markup.match(/<meta\b(?=[^>]*(?:property|name)=[\"'](?:og:image|twitter:image)[\"'])[^>]*content=[\"']([^\"']+)[\"']/i)?.[1]
+    || markup.match(/<meta\b[^>]*content=[\"']([^\"']+)[\"'][^>]*(?:property|name)=[\"'](?:og:image|twitter:image)[\"']/i)?.[1]
+    || markup.match(/<img\b[^>]*(?:data-src|src)=[\"']([^\"']+)[\"']/i)?.[1];
+  const imageUrl = safeMarketplaceImage(imageSource, ['playerok.com', 'www.playerok.com', 'cdn.playerok.com'], 'playerok.com');
+  return { id: slug, title: actualTitle, price, priceCurrency: /₽|руб/i.test(price) ? 'RUB' : null, imageUrl, source: 'Playerok', note: 'Проверь регион, способ передачи и актуальность цены на Playerok.', url: `https://playerok.com/products/${encodeURIComponent(slug)}`, amount: priceNumberMatch ? Number(priceNumberMatch[0].replace(/[\s\u00a0]/g, '').replace(',', '.')) : null, sellerName: seller, sellerUrl: `https://playerok.com/profile/${encodeURIComponent(seller)}/reviews`, sellerRating, sellerReviews };
+}
+async function parsePlayerokSeller(slug: string, title: string, fallbackPrice: string): Promise<SellerOffer | null> {
+  try {
+    const markup = await fetchText(`https://playerok.com/products/${encodeURIComponent(slug)}`, 'playerok.com', 2_000_000);
+    return parsePlayerokDetails(markup, slug, title, fallbackPrice);
+  } catch (error) {
+    console.warn('Playerok listing detail unavailable:', String(error));
+    return null;
+  }
+}
+async function searchPlayerok(query: string): Promise<SellerOffer[]> {
+  const selected = PLAYEROK_CATEGORIES.find((item) => item.pattern.test(query));
+  if (!selected || /telegram|телеграм/i.test(query)) return [];
+  try {
+    const markup = await fetchText(`https://playerok.com${selected.path}`, 'playerok.com', 3_000_000);
+    const cards = parsePlayerokCards(markup, query);
+    const offers = await Promise.all(cards.slice(0, 5).map((card) => parsePlayerokSeller(card.slug, card.title, card.price)));
+    return offers.filter((offer): offer is SellerOffer => offer !== null);
+  } catch (error) {
+    console.warn('Playerok public listing search unavailable:', String(error));
+    return [];
+  }
+}
 function parseAi(text: unknown, allowedIds: Set<number>): { category: string; productIds: number[]; summary: string } {
   if (typeof text !== 'string') throw new Error('AI returned no text.');
   const cleanText = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
@@ -174,7 +378,9 @@ function parseAi(text: unknown, allowedIds: Set<number>): { category: string; pr
     : [];
   return { category, productIds: [...new Set(ids)].slice(0, 10), summary: clean(parsed.summary, 300) || 'Нашёл официальные страницы поиска по запросу.' };
 }
-Deno.serve(async (request: Request) => {
+export { parseFunpayOffers, parsePlayerokCards, parsePlayerokDetails };
+
+if (import.meta.main) Deno.serve(async (request: Request) => {
   const origin = request.headers.get('origin');
   if (origin && !ALLOWED_ORIGINS.some((pattern) => pattern.test(origin))) return reply(403, { error: 'Недопустимый источник запроса.' }, null);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
@@ -185,7 +391,9 @@ Deno.serve(async (request: Request) => {
     if (!query) return reply(400, { error: 'Введи название товара или опиши, что нужно найти.' }, origin);
     await rateLimit(request);
     const telegramNftIntent = isTelegramNftIntent(query);
-    const steamItems = telegramNftIntent ? [] : await searchSteam(query);
+    const [steamItems, funpayOffers, playerokOffers] = telegramNftIntent
+      ? [[], [], []] as [SteamItem[], SellerOffer[], SellerOffer[]]
+      : await Promise.all([searchSteam(query), searchFunPay(query), searchPlayerok(query)]);
     let analysis: ReturnType<typeof parseAi> | null = null;
     const apiKey = Deno.env.get('ARENA_API_KEY');
     if (apiKey && !telegramNftIntent) {
@@ -216,19 +424,26 @@ Deno.serve(async (request: Request) => {
       ? inferredCategory
       : inferredProducts.length ? 'games' : (analysis?.category || 'other');
     const limit = budgetLimit(query);
-    const products = category === 'games' ? inferredProducts.filter((item) => {
+    const steamProducts = category === 'games' ? inferredProducts.filter((item) => {
       const amount = priceAmount(item.price);
       return limit === null || (amount !== null && amount <= limit);
     }) : [];
+    const marketplaceOffers = [...funpayOffers, ...playerokOffers];
+    const products = [...steamProducts, ...marketplaceOffers];
+    const marketplaceSummary = marketplaceOffers.length
+      ? `Проверил живые объявления продавцов: ${marketplaceOffers.length} карточек с ценой и данными продавца (${[...new Set(marketplaceOffers.map((item) => item.source))].join(', ')}). Цены остаются в валюте площадки; бюджет в фунтах применяется только к GBP-ценам, остальные валюты не пересчитываются.`
+      : 'В подключённых seller-поисках подходящих объявлений сейчас не нашёл; ниже останутся официальные каталоги, а не предложения продавцов.';
     const fallbackSummary = telegramNftIntent
-      ? 'Для NFT-подарков Telegram открыл живые объявления Fragment и путь к встроенному Gift Marketplace. Здесь мы не подменяем текущие цены и не оформляем покупку.'
-      : products.length
-        ? `Нашёл ${products.length} ${products.length === 1 ? 'карточку' : 'карточек'} Steam по запросу.`
-        : (analysis?.summary || 'Точных карточек в подключённом каталоге не нашёл.') + ' Ниже — поиск по официальным магазинам.';
-    const summary = telegramNftIntent ? fallbackSummary : (products.length ? fallbackSummary : (analysis?.summary || fallbackSummary)) + (products.length
-      ? ' Цены и карточки получены из каталога Steam. Другие магазины открываются отдельным поиском.'
-      : ' Прямые страницы и поиск официальных магазинов — ниже.');
-    return reply(200, { category, summary, products, stores: storeLinks(category, query), searchedAt: new Date().toISOString(), sourceNote: telegramNftIntent ? 'Fragment live sale listings + Telegram Gift Marketplace' : 'Steam Store API + официальные ссылки поиска по магазинам' }, origin);
+      ? 'Для NFT-подарков Telegram доступны внешние живые страницы Fragment и встроенный Gift Marketplace; отдельные лоты и цены Rat+Market пока не импортирует.'
+      : [
+        steamProducts.length ? `Steam: ${steamProducts.length} карточек с ценой для региона GB.` : '',
+        marketplaceSummary,
+        !steamProducts.length && !marketplaceOffers.length ? (analysis?.summary || '') : '',
+      ].filter(Boolean).join(' ');
+    const summary = telegramNftIntent ? fallbackSummary : fallbackSummary || 'Точных предложений в подключённых источниках не найдено.';
+    const sourceNote = telegramNftIntent ? 'Fragment links; no imported seller cards'
+      : `Steam Store API${marketplaceOffers.length ? ` + live seller listings: ${[...new Set(marketplaceOffers.map((item) => item.source))].join(', ')}` : ''}`;
+    return reply(200, { category, summary, products, stores: storeLinks(category, query), searchedAt: new Date().toISOString(), sourceNote }, origin);
   } catch (error: unknown) {
     const caught = error as { status?: unknown; message?: unknown }; const status = typeof caught?.status === 'number' ? caught.status : 500;
     const message = status === 429 && typeof caught.message === 'string' ? caught.message : 'Не удалось выполнить поиск. Повтори запрос немного позже.';
