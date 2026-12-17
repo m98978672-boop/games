@@ -1,4 +1,9 @@
-import { parseAi, parseFunpayOffers, parsePlayerokCards, parsePlayerokDetails } from '../index.ts';
+import { distinctSearchQueries, parseAi, parseFunpayOffers, parsePlayerokCards, parsePlayerokDetails } from '../index.ts';
+
+Deno.test('Search variants ignore duplicates after normalization and retain likely completions', () => {
+  const terms = distinctSearchQueries('fortn', ['fortn', 'Fortnite', 'Fortnite game', 'Fortnite Battle Royale', 'Fortnite Save the World'], 2);
+  if (terms.length !== 2 || terms[0] !== 'Fortnite' || terms[1] !== 'Fortnite Battle Royale') throw new Error(`Unexpected unique query variants: ${terms.join(', ')}`);
+});
 
 Deno.test('AI query understanding accepts only short string search variants and known Steam IDs', () => {
   const result = parseAi(JSON.stringify({
