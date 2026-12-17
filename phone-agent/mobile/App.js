@@ -55,20 +55,20 @@ const CHAT_SUGGESTIONS = [
 ];
 
 const COLORS = {
-  ink: '#18332E',
-  muted: '#667771',
-  page: '#F4F3ED',
-  surface: '#FFFEFA',
-  line: '#DDE4DC',
-  green: '#1B654E',
-  greenDark: '#124435',
-  mint: '#E5F3E9',
-  lime: '#C5F07D',
+  ink: '#1F2329',
+  muted: '#8A8F99',
+  page: '#F7F8FA',
+  surface: '#FFFFFF',
+  line: '#E5E6EB',
+  green: '#4D6BFE',
+  greenDark: '#3B54D9',
+  mint: '#EDF1FF',
+  lime: '#7C9BFF',
   orange: '#9B4B19',
-  orangeBg: '#FFF1E4',
-  red: '#9D3434',
-  redBg: '#FCEAEA',
-  charcoal: '#102E29',
+  orangeBg: '#FFF4E8',
+  red: '#D83931',
+  redBg: '#FDECEC',
+  charcoal: '#171C2E',
   white: '#FFFFFF',
 };
 
@@ -347,7 +347,7 @@ function ModelSetupModal({
               value={modelId}
               onChangeText={setModelId}
               placeholder="Например, model-1.5b-q4"
-              placeholderTextColor="#87938F"
+              placeholderTextColor="#A5ABB5"
               style={ui.textField}
               autoCapitalize="none"
               editable={!busy}
@@ -377,7 +377,7 @@ function ModelSetupModal({
               value={sourceUrl}
               onChangeText={setSourceUrl}
               placeholder="https://huggingface.co/..."
-              placeholderTextColor="#87938F"
+              placeholderTextColor="#A5ABB5"
               style={ui.textField}
               autoCapitalize="none"
               autoCorrect={false}
@@ -480,7 +480,7 @@ function CloudSetupModal({ visible, onClose, onConnect, busy }) {
               value={apiKey}
               onChangeText={(value) => { setApiKey(value); setConnectionError(''); }}
               placeholder="sk-or-v1-…"
-              placeholderTextColor="#87938F"
+              placeholderTextColor="#A5ABB5"
               style={ui.textField}
               autoCapitalize="none"
               autoCorrect={false}
@@ -497,7 +497,7 @@ function CloudSetupModal({ visible, onClose, onConnect, busy }) {
               value={apiBase}
               onChangeText={(value) => { setApiBase(value); setConnectionError(''); }}
               placeholder="https://openrouter.ai/api/v1/ (по умолчанию)"
-              placeholderTextColor="#87938F"
+              placeholderTextColor="#A5ABB5"
               style={ui.textField}
               autoCapitalize="none"
               autoCorrect={false}
@@ -1404,7 +1404,7 @@ export default function App() {
               value={shareDraft}
               onChangeText={setShareDraft}
               placeholder="Текст, который вы хотите передать…"
-              placeholderTextColor="#87938F"
+              placeholderTextColor="#A5ABB5"
               multiline
               maxLength={12_000}
               editable={!busy}
@@ -1564,8 +1564,10 @@ export default function App() {
             <ScrollView contentContainerStyle={ui.chatFeedContent} keyboardShouldPersistTaps="handled">
               {chatItems.length === 0 ? (
                 <View style={ui.chatWelcome}>
-                  <Text style={ui.chatWelcomeTitle}>Чат с ИИ</Text>
-                  <Text style={ui.bodyText}>
+                  <View style={ui.chatWelcomeMark}><Text style={ui.chatWelcomeGlyph}>🐋</Text></View>
+                  <Text style={ui.chatWelcomeTitle}>Привет! Я Phone Agent</Text>
+                  <Text style={ui.chatWelcomeSub}>Чем я могу помочь?</Text>
+                  <Text style={ui.chatWelcomeBody}>
                     Задавайте вопросы, просите написать или объяснить текст, а также попросите выполнить действие на телефоне —
                     открыть настройки, ссылку, карту, поставить будильник. Любое действие сначала показывается вам точным
                     описанием и выполняется только после вашего подтверждения.
@@ -1669,7 +1671,7 @@ export default function App() {
                   placeholder={promptMode === 'cloud'
                     ? 'Что спросить у облачной модели?'
                     : loadedModelId ? 'Напишите сообщение ИИ…' : 'Сначала добавьте и загрузите локальную модель'}
-                  placeholderTextColor="#87938F"
+                  placeholderTextColor="#A5ABB5"
                   multiline
                   editable={((promptMode === 'cloud' && cloudConnected) || (promptMode === 'local' && Boolean(loadedModelId))) && !busy}
                   maxLength={8_000}
@@ -1748,26 +1750,26 @@ const ui = StyleSheet.create({
   pill: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 10, alignSelf: 'flex-start' },
   pillGreen: { backgroundColor: COLORS.mint },
   pillOrange: { backgroundColor: COLORS.orangeBg },
-  pillNeutral: { backgroundColor: '#E9EEEB' },
+  pillNeutral: { backgroundColor: '#F2F3F5' },
   pillText: { color: COLORS.ink, fontSize: 9, letterSpacing: 0.45, fontWeight: '900' },
   hero: { backgroundColor: COLORS.charcoal, padding: 23, borderRadius: 24, gap: 12 },
-  heroEyebrow: { color: '#93D6BA', fontSize: 10, letterSpacing: 1.4, fontWeight: '900' },
+  heroEyebrow: { color: '#8FA6FF', fontSize: 10, letterSpacing: 1.4, fontWeight: '900' },
   heroTitle: { color: COLORS.white, fontSize: 29, lineHeight: 34, letterSpacing: -0.8, fontWeight: '800' },
-  heroBody: { color: '#D5E0DB', fontSize: 14, lineHeight: 21 },
+  heroBody: { color: '#D6DBEA', fontSize: 14, lineHeight: 21 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   heroCopy: { flex: 1, gap: 8 },
   orbitArt: { width: 104, height: 104, alignItems: 'center', justifyContent: 'center' },
-  orbitRingOuter: { position: 'absolute', width: 104, height: 104, borderRadius: 52, borderWidth: 1.5, borderColor: '#3D5A50' },
-  orbitRingInner: { position: 'absolute', width: 66, height: 66, borderRadius: 33, borderWidth: 1.5, borderColor: '#4C6E62' },
+  orbitRingOuter: { position: 'absolute', width: 104, height: 104, borderRadius: 52, borderWidth: 1.5, borderColor: '#2C3560' },
+  orbitRingInner: { position: 'absolute', width: 66, height: 66, borderRadius: 33, borderWidth: 1.5, borderColor: '#3D4A85' },
   orbitCore: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.lime, alignItems: 'center', justifyContent: 'center' },
   orbitGlyph: { color: COLORS.charcoal, fontSize: 18, fontWeight: '900' },
-  orbitDotOne: { position: 'absolute', top: 8, right: 14, width: 9, height: 9, borderRadius: 5, backgroundColor: '#93D6BA' },
+  orbitDotOne: { position: 'absolute', top: 8, right: 14, width: 9, height: 9, borderRadius: 5, backgroundColor: '#8FA6FF' },
   orbitDotTwo: { position: 'absolute', bottom: 12, left: 10, width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.lime },
-  heroStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#31443E', paddingTop: 12, marginTop: 2 },
-  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#84DBA7' },
+  heroStatusRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderTopColor: '#2A3158', paddingTop: 12, marginTop: 2 },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#7C9BFF' },
   statusDotCloud: { backgroundColor: COLORS.lime },
-  heroStatusText: { flex: 1, color: '#D5E0DB', fontSize: 11, lineHeight: 16 },
-  heroStatusIcon: { color: '#93D6BA', fontSize: 13 },
+  heroStatusText: { flex: 1, color: '#D6DBEA', fontSize: 11, lineHeight: 16 },
+  heroStatusIcon: { color: '#8FA6FF', fontSize: 13 },
   updateStrip: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: COLORS.surface, borderRadius: 16, padding: 13, borderWidth: 1, borderColor: COLORS.line },
   updateStripTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '700', lineHeight: 17 },
   updateRefreshButton: { width: 38, height: 38, borderRadius: 13, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
@@ -1780,13 +1782,13 @@ const ui = StyleSheet.create({
   modelTitle: { color: COLORS.ink, fontSize: 15, fontWeight: '800', marginTop: 3 },
   modelInfo: { color: COLORS.muted, fontSize: 12, lineHeight: 18 },
   modelActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', alignItems: 'center' },
-  curatedCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: '#C7E3D5', gap: 12 },
+  curatedCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: '#D4DCFF', gap: 12 },
   cloudCard: { backgroundColor: COLORS.surface, borderRadius: 22, padding: 18, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
   progressWrap: { gap: 8 },
-  progressTrack: { height: 10, borderRadius: 5, backgroundColor: '#E9EEEB', overflow: 'hidden' },
+  progressTrack: { height: 10, borderRadius: 5, backgroundColor: '#EDEFF3', overflow: 'hidden' },
   progressFill: { height: 10, borderRadius: 5, backgroundColor: COLORS.green },
   progressText: { color: COLORS.greenDark, fontSize: 11, fontWeight: '700', lineHeight: 16 },
-  routeSelector: { flexDirection: 'row', gap: 6, backgroundColor: '#EEF2EF', borderRadius: 14, padding: 4, marginBottom: 12 },
+  routeSelector: { flexDirection: 'row', gap: 4, backgroundColor: '#F2F3F5', borderRadius: 12, padding: 3, marginBottom: 10 },
   routeOption: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
   routeOptionActive: { backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line },
   routeOptionText: { color: COLORS.muted, fontSize: 12, fontWeight: '800' },
@@ -1803,19 +1805,19 @@ const ui = StyleSheet.create({
   sectionTitle: { color: COLORS.ink, fontSize: 20, letterSpacing: -0.35, fontWeight: '800' },
   composerCard: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line, padding: 15 },
   composerInput: { minHeight: 84, maxHeight: 160, color: COLORS.ink, fontSize: 15, lineHeight: 22, padding: 0 },
-  inputDisabled: { color: '#89938F' },
-  composerFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, borderTopWidth: 1, borderTopColor: '#EDF0EE', paddingTop: 11 },
-  sendButton: { backgroundColor: COLORS.green, width: 42, height: 42, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
-  sendButtonDisabled: { backgroundColor: '#A8BAB2' },
+  inputDisabled: { color: '#A5ABB5' },
+  composerFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, borderTopWidth: 1, borderTopColor: '#ECEEF2', paddingTop: 11 },
+  sendButton: { backgroundColor: COLORS.green, width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
+  sendButtonDisabled: { backgroundColor: '#C9CEDE' },
   sendGlyph: { color: COLORS.white, fontSize: 24, lineHeight: 27, fontWeight: '700' },
   shareCard: { backgroundColor: COLORS.surface, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line, gap: 12 },
   bodyText: { color: COLORS.muted, fontSize: 13, lineHeight: 20 },
-  shareInput: { minHeight: 76, maxHeight: 140, backgroundColor: '#F7F9F7', borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, padding: 12, color: COLORS.ink, fontSize: 14, lineHeight: 20 },
+  shareInput: { minHeight: 76, maxHeight: 140, backgroundColor: '#F5F6F8', borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, padding: 12, color: COLORS.ink, fontSize: 14, lineHeight: 20 },
   shareFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   helperText: { color: COLORS.muted, fontSize: 11, lineHeight: 16, flex: 1 },
   button: { minHeight: 42, borderRadius: 13, paddingVertical: 11, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   buttonPrimary: { backgroundColor: COLORS.green },
-  buttonSecondary: { backgroundColor: COLORS.mint, borderWidth: 1, borderColor: '#C7E3D5' },
+  buttonSecondary: { backgroundColor: COLORS.mint, borderWidth: 1, borderColor: '#D4DCFF' },
   buttonDanger: { backgroundColor: COLORS.redBg, borderColor: '#F2D1D1' },
   buttonDisabled: { opacity: 0.5 },
   buttonPressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
@@ -1830,10 +1832,10 @@ const ui = StyleSheet.create({
   taskTitle: { flex: 1, color: COLORS.ink, fontWeight: '800', fontSize: 14 },
   taskMeta: { color: COLORS.muted, fontSize: 10 },
   taskBody: { color: COLORS.ink, fontSize: 13, lineHeight: 19 },
-  previewBox: { padding: 12, borderRadius: 12, backgroundColor: '#F5F6F2', borderWidth: 1, borderColor: '#E9E8DD', gap: 6 },
+  previewBox: { padding: 12, borderRadius: 12, backgroundColor: '#F6F7F9', borderWidth: 1, borderColor: '#E5E6EB', gap: 6 },
   previewLabel: { color: COLORS.orange, fontSize: 9, letterSpacing: 0.8, fontWeight: '900' },
   previewText: { color: COLORS.ink, fontSize: 13, lineHeight: 19 },
-  resultBox: { padding: 12, borderRadius: 12, backgroundColor: '#F2F8F5', borderWidth: 1, borderColor: '#D7E9DF', gap: 6 },
+  resultBox: { padding: 12, borderRadius: 12, backgroundColor: '#EEF2FF', borderWidth: 1, borderColor: '#D4DCFF', gap: 6 },
   resultLabel: { color: COLORS.green, fontSize: 9, letterSpacing: 0.8, fontWeight: '900' },
   resultText: { color: COLORS.ink, fontSize: 13, lineHeight: 20 },
   blockedNote: { color: COLORS.red, fontSize: 12, lineHeight: 18 },
@@ -1849,12 +1851,12 @@ const ui = StyleSheet.create({
   footer: { borderTopWidth: 1, borderTopColor: COLORS.line, paddingTop: 17, gap: 6 },
   footerTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '900' },
   footerText: { color: COLORS.muted, fontSize: 11, lineHeight: 17 },
-  footerVersion: { color: '#8A9691', fontSize: 9, letterSpacing: 1, fontWeight: '800', marginTop: 7 },
+  footerVersion: { color: '#A0A6B0', fontSize: 9, letterSpacing: 1, fontWeight: '800', marginTop: 7 },
   modalSafeArea: { flex: 1, backgroundColor: COLORS.page },
   modalContent: { paddingHorizontal: 20, paddingTop: 15, paddingBottom: 38, gap: 16, maxWidth: 760, width: '100%', alignSelf: 'center' },
   modalHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   modalTitle: { color: COLORS.ink, fontSize: 25, fontWeight: '900', letterSpacing: -0.5 },
-  closeButton: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#E9EEEB' },
+  closeButton: { paddingVertical: 9, paddingHorizontal: 12, borderRadius: 12, backgroundColor: '#F2F3F5' },
   closeButtonText: { color: COLORS.ink, fontWeight: '700', fontSize: 12 },
   formGroup: { gap: 8 },
   inputLabel: { color: COLORS.ink, fontSize: 12, fontWeight: '800' },
@@ -1868,31 +1870,35 @@ const ui = StyleSheet.create({
   verificationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 14, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.line },
   verificationText: { flex: 1, color: COLORS.ink, fontSize: 12, lineHeight: 18, fontWeight: '600' },
   modalFootnote: { color: COLORS.muted, fontSize: 11, lineHeight: 17, textAlign: 'center' },
-  tabBar: { flexDirection: 'row', gap: 6, backgroundColor: '#E9EEEB', borderRadius: 15, padding: 4, marginTop: 10 },
+  tabBar: { flexDirection: 'row', gap: 6, backgroundColor: '#F2F3F5', borderRadius: 15, padding: 4, marginTop: 10 },
   tabButton: { flex: 1, paddingVertical: 10, borderRadius: 11, alignItems: 'center' },
   tabButtonActive: { backgroundColor: COLORS.green },
   tabButtonText: { color: COLORS.muted, fontSize: 12, fontWeight: '800' },
   tabButtonTextActive: { color: COLORS.white },
-  chatWrap: { flex: 1 },
-  chatFeedContent: { paddingVertical: 14, paddingHorizontal: 4, gap: 10 },
-  chatWelcome: { backgroundColor: COLORS.surface, borderRadius: 20, borderWidth: 1, borderColor: COLORS.line, padding: 18, gap: 12, marginTop: 8 },
-  chatWelcomeTitle: { color: COLORS.ink, fontSize: 21, fontWeight: '800' },
-  chatChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { backgroundColor: COLORS.mint, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 13 },
-  chipText: { color: COLORS.greenDark, fontSize: 12, fontWeight: '700' },
+  chatWrap: { flex: 1, backgroundColor: COLORS.surface },
+  chatFeedContent: { paddingVertical: 14, paddingHorizontal: 16, gap: 14 },
+  chatWelcome: { alignItems: 'center', paddingVertical: 34, paddingHorizontal: 10, gap: 12, marginTop: 6 },
+  chatWelcomeMark: { width: 64, height: 64, borderRadius: 22, backgroundColor: COLORS.green, alignItems: 'center', justifyContent: 'center' },
+  chatWelcomeGlyph: { fontSize: 30, lineHeight: 38 },
+  chatWelcomeTitle: { color: COLORS.ink, fontSize: 23, fontWeight: '800', textAlign: 'center' },
+  chatWelcomeSub: { color: COLORS.muted, fontSize: 14, lineHeight: 20, textAlign: 'center' },
+  chatWelcomeBody: { color: '#A0A6B0', fontSize: 12, lineHeight: 18, textAlign: 'center', maxWidth: 340 },
+  chatChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  chip: { backgroundColor: '#F2F3F5', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: '#E9EAEE' },
+  chipText: { color: '#3D4450', fontSize: 12, fontWeight: '600' },
   chatRow: { flexDirection: 'row', justifyContent: 'flex-start' },
   chatRowUser: { flexDirection: 'row', justifyContent: 'flex-end' },
-  chatBubble: { backgroundColor: COLORS.surface, borderRadius: 17, borderBottomLeftRadius: 5, borderWidth: 1, borderColor: COLORS.line, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
-  chatBubbleUser: { backgroundColor: COLORS.greenDark, borderRadius: 17, borderBottomRightRadius: 5, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
-  chatBubbleMuted: { backgroundColor: '#E9EEEB', borderRadius: 17, borderBottomLeftRadius: 5, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
-  chatBubbleError: { backgroundColor: COLORS.redBg, borderRadius: 17, borderBottomLeftRadius: 5, paddingVertical: 10, paddingHorizontal: 13, maxWidth: '86%' },
-  chatBubbleText: { color: COLORS.ink, fontSize: 14, lineHeight: 20 },
-  chatBubbleTextUser: { color: COLORS.white, fontSize: 14, lineHeight: 20 },
+  chatBubble: { backgroundColor: 'transparent', paddingVertical: 3, paddingHorizontal: 2, maxWidth: '100%' },
+  chatBubbleUser: { backgroundColor: COLORS.green, borderRadius: 16, borderTopRightRadius: 5, paddingVertical: 10, paddingHorizontal: 14, maxWidth: '86%' },
+  chatBubbleMuted: { backgroundColor: '#F2F3F5', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, maxWidth: '86%' },
+  chatBubbleError: { backgroundColor: COLORS.redBg, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, maxWidth: '86%' },
+  chatBubbleText: { color: COLORS.ink, fontSize: 15, lineHeight: 23 },
+  chatBubbleTextUser: { color: COLORS.white, fontSize: 14, lineHeight: 21 },
   chatWorking: { color: COLORS.muted, fontSize: 13, fontStyle: 'italic' },
   chatErrorText: { color: COLORS.red, fontSize: 13, lineHeight: 19 },
   chatActionRow: { width: '100%' },
-  composerDock: { backgroundColor: COLORS.surface, borderRadius: 18, borderWidth: 1, borderColor: COLORS.line, padding: 12, gap: 8 },
+  composerDock: { backgroundColor: COLORS.surface, borderRadius: 0, borderWidth: 0, borderTopWidth: 1, borderTopColor: '#ECEEF2', padding: 12, paddingBottom: 10, gap: 8 },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  chatInput: { flex: 1, minHeight: 44, maxHeight: 132, backgroundColor: '#F2F5F1', borderRadius: 14, paddingHorizontal: 13, paddingVertical: 11, color: COLORS.ink, fontSize: 14 },
+  chatInput: { flex: 1, minHeight: 46, maxHeight: 132, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: '#E5E6EB', borderRadius: 24, paddingHorizontal: 16, paddingVertical: 12, color: COLORS.ink, fontSize: 15 },
   bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
