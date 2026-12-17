@@ -21,6 +21,11 @@ export const SETTINGS_PANELS = Object.freeze({
   battery: 'android.settings.BATTERY_SAVER_SETTINGS',
   date_time: 'android.settings.DATE_SETTINGS',
   accessibility: 'android.settings.ACCESSIBILITY_SETTINGS',
+  airplane: 'android.settings.AIRPLANE_MODE_SETTINGS',
+  network: 'android.settings.WIRELESS_SETTINGS',
+  apps: 'android.settings.APPLICATION_SETTINGS',
+  security: 'android.settings.SECURITY_SETTINGS',
+  about: 'android.settings.DEVICE_INFO_SETTINGS',
   all_settings: 'android.settings.SETTINGS',
 });
 
@@ -261,7 +266,14 @@ export function validateDeviceActionSpec(spec) {
       const setting = requireText(spec.setting, 'setting', { max: 40 });
       const bounds = SET_SETTING_BOUNDS[setting];
       if (!bounds) throw new TypeError(`setting must be one of: ${Object.keys(SET_SETTING_BOUNDS).join(', ')}`);
-      const value = Number(spec.value);
+      // Strict integer parsing: reject booleans, empty strings, 1e2-style
+      // exponents and other Number() coercions that are not literal integers.
+      const rawValue = spec.value;
+      const value = typeof rawValue === 'number'
+        ? rawValue
+        : typeof rawValue === 'string' && /^-?\d{1,10}$/.test(rawValue.trim())
+          ? Number(rawValue.trim())
+          : NaN;
       if (!Number.isInteger(value) || value < bounds.min || value > bounds.max) {
         throw new TypeError(`value for ${setting} must be an integer ${bounds.min}..${bounds.max}`);
       }
@@ -290,7 +302,10 @@ export function describeDeviceAction(spec) {
     case 'send_email': return `${label}: ${params.to}${params.subject ? ` — ${params.subject}` : ''}`;
     case 'open_maps': return `${label}: ${params.query}`;
     case 'set_alarm': return `${label}: ${String(params.hour).padStart(2, '0')}:${String(params.minute).padStart(2, '0')}${params.label ? ` — ${params.label}` : ''}`;
-    case 'add_calendar_event': return `${label}: ${params.title}`;
+    case 'add_calendar_event': {
+      const fmt = (ms) => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+      return `${label}: ${params.title} (${fmt(params.beginMs)} — ${fmt(params.endMs)})`;
+    }
     case 'open_uri': return `${label}: ${params.uri}`;
     case 'read_device_report': return label;
     case 'list_files': return `${label}: ${params.path}`;
@@ -326,7 +341,7 @@ NAVIGATION RULE: when the user asks to go to a site or app («зайди на г
 - close_app: {"action":"close_app","package":"com.example.app"} (ends the app's background processes; Android never allows apps to force-kill a foreground app, so say it closes the app)
 - go_home: {"action":"go_home"} (shows the home screen/desktop)
 - uninstall_app: {"action":"uninstall_app","package":"com.example.app"} (opens the system uninstall dialog; the user confirms there too)
-- open_settings: {"action":"open_settings","panel":"wifi"|"bluetooth"|"display"|"sound"|"battery"|"location"|"airplane"|"hotspot"|"network"|"apps"|"security"|"privacy"|"accessibility"|"about"}
+- open_settings: {"action":"open_settings","panel":"wifi"|"bluetooth"|"location"|"display"|"sound"|"battery"|"date_time"|"accessibility"|"airplane"|"network"|"apps"|"security"|"about"|"all_settings"} (all_settings opens the full Settings app; hotspot and privacy live inside network and security)
 - dial: {"action":"dial","number":"+15551234567"}
 - send_email: {"action":"send_email","to":"a@b.com","subject":"…","body":"…"}
 - open_maps: {"action":"open_maps","query":"coffee near me"}

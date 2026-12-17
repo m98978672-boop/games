@@ -343,3 +343,37 @@ test('web navigation opens sites and searches in the requested browser', async (
   assert.equal(fallbackLaunches.length, 2);
   assert.equal(fallbackLaunches[1].params.packageName, undefined);
 });
+
+test('every settings panel named in the system prompt is accepted by the validator', () => {
+  const settingsLine = DEVICE_ACTIONS_SYSTEM_PROMPT
+    .split('\n')
+    .find((line) => line.startsWith('- open_settings:'));
+  assert.ok(settingsLine, 'the prompt must document open_settings panels');
+  const panelListPart = settingsLine.slice(settingsLine.indexOf('"panel":') + '"panel":'.length);
+  const advertised = [...panelListPart.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]);
+  assert.ok(advertised.length >= 9, 'the prompt should list the panels');
+  for (const panel of advertised) {
+    assert.deepEqual(
+      validateDeviceActionSpec({ action: 'open_settings', panel }),
+      { action: 'open_settings', params: { panel } },
+      `panel "${panel}" is advertised in the prompt but rejected by the validator`,
+    );
+  }
+  for (const panel of Object.keys(SETTINGS_PANELS)) {
+    assert.ok(
+      advertised.includes(panel),
+      `panel "${panel}" validates but is not advertised to the model`,
+    );
+  }
+});
+
+test('set_setting requires a literal integer value', () => {
+  assert.equal(
+    validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: '120' }).params.value,
+    120,
+  );
+  assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: '' }), /integer/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: true }), /integer/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: '1e2' }), /integer/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'set_setting', setting: 'brightness', value: '0x10' }), /integer/);
+});

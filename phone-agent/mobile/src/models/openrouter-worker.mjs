@@ -356,6 +356,18 @@ export class OpenRouterWorker {
       error.name = 'AbortError';
       throw error;
     }
+    // OpenRouter can report failures as an error object inside an HTTP 200
+    // response; treat that as a rejected request, not as an empty answer.
+    if (payload && typeof payload === 'object' && payload.error !== undefined && payload.error !== null) {
+      const upstreamStatus = Number(payload.error?.code ?? payload.error?.status);
+      if (upstreamStatus === 429) {
+        throw new OpenRouterExecutionError('free-model-busy', 'The free model is rate-limited or busy. Try again later; no paid fallback is configured.');
+      }
+      if (upstreamStatus === 402) {
+        throw new OpenRouterExecutionError('account-billing-blocked', 'OpenRouter blocked the free request. Check the account balance and free-tier eligibility.');
+      }
+      throw new OpenRouterExecutionError('cloud-request-rejected', 'OpenRouter reported an error for this request. No response text was saved; no paid fallback is configured.');
+    }
     const text = payload?.choices?.[0]?.message?.content;
     if (typeof text !== 'string' || !text.trim()) {
       throw new OpenRouterExecutionError('empty-completion', 'OpenRouter returned no text answer.');

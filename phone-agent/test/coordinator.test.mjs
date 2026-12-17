@@ -177,3 +177,36 @@ test('the coordinator rejects an executor-missing worker instead of silently dis
   await agent.runBatch();
   assert.equal((await agent.get('local-text')).state, 'queued');
 });
+
+test('runBatch chains a follow-up pass so a task enqueued mid-run still dispatches', async () => {
+  let releaseFirst;
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  const executed = [];
+  const agent = coordinator({
+    workers: [phone()],
+    executors: new Map([['phone', { execute: async (task) => {
+      executed.push(task.id);
+      if (task.id === 'job-1') await firstGate;
+      return { answer: task.id };
+    } }]]),
+  });
+
+  await agent.enqueue(modelTask({
+    id: 'job-1', dataClass: 'local-only', routePreference: 'local', idempotencyKey: 'idem-job-1',
+  }));
+  const firstBatch = agent.runBatch();
+  while ((await agent.get('job-1')).state !== 'running') await new Promise((r) => setTimeout(r, 1));
+  await agent.enqueue(modelTask({
+    id: 'job-2', dataClass: 'local-only', routePreference: 'local', idempotencyKey: 'idem-job-2',
+  }));
+  const secondBatch = agent.runBatch();
+  assert.notEqual((await agent.get('job-2')).state, 'succeeded');
+
+  releaseFirst();
+  await Promise.all([firstBatch, secondBatch]);
+
+  assert.deepEqual(executed, ['job-1', 'job-2']);
+  assert.equal((await agent.get('job-2')).state, 'succeeded');
+});

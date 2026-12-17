@@ -95,10 +95,10 @@ class FloatingChatService : Service() {
       text = "✦"
       textSize = 22f
       gravity = Gravity.CENTER
-      setTextColor(0xFF102E29.toInt())
+      setTextColor(0xFFFFFFFF.toInt())
       background = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(0xFFC5F07D.toInt())
+        setColor(0xFF4D6BFE.toInt())
       }
     }
 

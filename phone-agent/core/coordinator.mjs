@@ -116,9 +116,18 @@ export class TaskCoordinator {
   }
 
   runBatch() {
-    if (this.#runningBatch) return this.#runningBatch;
-    this.#runningBatch = this.#runBatch().finally(() => { this.#runningBatch = null; });
-    return this.#runningBatch;
+    // Every caller must observe a dispatch pass that started after its own
+    // enqueue/resolve landed in the store. If a batch is already in flight it
+    // may have snapshotted the store earlier, so chain one follow-up pass
+    // instead of returning the stale in-flight promise.
+    const previous = this.#runningBatch;
+    const wrapped = (previous ? previous.catch(() => {}) : Promise.resolve())
+      .then(() => this.#runBatch())
+      .finally(() => {
+        if (this.#runningBatch === wrapped) this.#runningBatch = null;
+      });
+    this.#runningBatch = wrapped;
+    return wrapped;
   }
 
   async #runBatch() {

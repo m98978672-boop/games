@@ -232,3 +232,22 @@ test('an HTML block page is reported as a network block instead of a bad key', a
     return true;
   });
 });
+
+test('an error object inside an HTTP 200 response is a rejection, not an empty answer', async () => {
+  const rateLimited = createTestWorker({
+    completion: { error: { code: 429, message: 'rate limited' } },
+  });
+  await assert.rejects(rateLimited.worker.execute(task()), (error) => {
+    assert.equal(error.code, 'free-model-busy');
+    return true;
+  });
+
+  const otherError = createTestWorker({
+    completion: { error: { message: 'provider exploded with private prompt text' } },
+  });
+  await assert.rejects(otherError.worker.execute(task()), (error) => {
+    assert.equal(error.code, 'cloud-request-rejected');
+    assert.ok(!error.safeMessage.includes('private prompt text'), 'remote error text must not be surfaced');
+    return true;
+  });
+});
