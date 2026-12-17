@@ -1,4 +1,12 @@
-import { parseFunpayOffers, parsePlayerokCards, parsePlayerokDetails } from '../index.ts';
+import { parseAi, parseFunpayOffers, parsePlayerokCards, parsePlayerokDetails } from '../index.ts';
+
+Deno.test('AI query understanding accepts only short string search variants and known Steam IDs', () => {
+  const result = parseAi(JSON.stringify({
+    category: 'games', productIds: [11, 999, '12'], searchQueries: ['Hollow Knight: Silksong', '  hollow knight  ', 'hollow knight', 42, '', 'x'.repeat(120)], summary: 'Понял опечатку.',
+  }), new Set([11]));
+  if (result.productIds.length !== 1 || result.productIds[0] !== 11) throw new Error('AI may select only known catalog IDs.');
+  if (result.searchQueries.length !== 3 || result.searchQueries[0] !== 'Hollow Knight: Silksong' || result.searchQueries[1] !== 'hollow knight' || result.searchQueries[2].length !== 80) throw new Error('Search variants should be sanitized, deduplicated, and capped.');
+});
 
 Deno.test('FunPay parser returns a concrete offer with seller and displayed price', () => {
   const html = `<a class="tc-item" href="/lots/offer?id=123456">
