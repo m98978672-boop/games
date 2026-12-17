@@ -17,4 +17,4 @@
 
 ## Сервер
 
-`marketplace-ai-search/index.ts` содержит новую реализацию seller-поиска, но изменения текущей ветки ещё не развернуты; production endpoint продолжит отдавать прежнюю версию до redeploy. После проверки развернуть: `supabase functions deploy marketplace-ai-search --no-verify-jwt`. Функция риска уже развёрнута. Arena API key остаётся серверным; endpoint и publishable key находятся в `risk-config.js`. Запросы поиска ограничены 15 в час на IP. Каталог RMTHub анонимный и сам ограничивает запросы; Arena API может расходовать баланс.
+Production `marketplace-ai-search` работает на версии 14; изменения в текущей ветке для проверки релевантности и сохранения карточек без данных продавца ещё не развернуты. После тестов обновить Edge Function: `supabase functions deploy marketplace-ai-search --no-verify-jwt`. Функция риска уже развёрнута. Arena API key остаётся серверным; endpoint и publishable key находятся в `risk-config.js`. Запросы поиска ограничены 15 в час на IP. Каталог RMTHub анонимный и сам ограничивает запросы; Arena API может расходовать баланс.

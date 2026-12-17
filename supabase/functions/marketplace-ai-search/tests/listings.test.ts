@@ -16,6 +16,23 @@ Deno.test('FunPay parser returns a concrete offer with seller and displayed pric
   if (offer.sellerName !== 'seller_one' || offer.sellerReviews !== 248 || offer.sellerUrl !== 'https://funpay.com/users/99887/') throw new Error('Expected seller name and review count.');
 });
 
+Deno.test('FunPay game category does not make unrelated card titles look relevant', () => {
+  const html = `<a class="tc-item" href="/lots/offer?id=123456">
+    <div class="tc-desc">Unrelated item with no game match</div>
+    <span class="media-user-name">seller_one</span><div class="tc-price">£4.99</div>
+  </a>`;
+  const offers = parseFunpayOffers(html, 'Hades', 'Hades key');
+  if (offers.length) throw new Error('An unrelated FunPay title must not pass just because its category matched.');
+});
+
+Deno.test('FunPay listing is retained when public seller label is unavailable', () => {
+  const html = `<a class="tc-item" href="/lots/offer?id=555">
+    <div class="tc-desc">Hades Steam key Global</div><div class="tc-price">£3.50</div>
+  </a>`;
+  const offers = parseFunpayOffers(html, 'Hades', 'Hades key');
+  if (offers.length !== 1 || offers[0].sellerName) throw new Error('Expected a relevant offer even if its seller label is missing.');
+});
+
 Deno.test('Playerok parser keeps a larger set of matching listings rather than truncating at five', () => {
   const html = Array.from({ length: 12 }, (_, index) => `<div class="product-card"><a href="/products/hades-key-${index}">Hades Steam key edition ${index}</a><span>${100 + index} ₽</span></div>`).join('');
   const cards = parsePlayerokCards(html, 'Hades Steam key');
@@ -33,6 +50,12 @@ Deno.test('Playerok listing detail includes the public seller, rating and live p
   const unsafeImage = parsePlayerokDetails(html.replace('https://playerok.com/images/hades.jpg', 'https://attacker.example/fake.jpg'), 'hades-deluxe-key', 'Hades Deluxe Steam key', '1 290 ₽');
   if (unsafeImage?.imageUrl !== null) throw new Error('Expected off-site image URLs to be rejected.');
   if (offer.sellerName !== 'ExampleSeller' || offer.sellerRating !== 5 || offer.sellerReviews !== 1234 || offer.sellerUrl !== 'https://playerok.com/profile/ExampleSeller/reviews') throw new Error('Expected structured seller profile details.');
+});
+
+Deno.test('Playerok detail parser keeps a matching offer when the seller profile is absent', () => {
+  const html = `<h1>Hades Deluxe Steam key</h1><meta property="product:price:amount" content="1290">`;
+  const offer = parsePlayerokDetails(html, 'hades-deluxe-key', 'Hades Deluxe Steam key', '1 290 ₽');
+  if (!offer || offer.title !== 'Hades Deluxe Steam key' || offer.sellerName) throw new Error('Expected a title-and-price offer without requiring seller markup.');
 });
 
 Deno.test('Playerok parser extracts only matching individual product cards and prices', () => {

@@ -207,7 +207,7 @@ async function fetchText(url: string, host: string, maxBytes = 3_000_000): Promi
   const text = await response.text();
   return text.length <= maxBytes ? text : '';
 }
-function parseFunpayOffers(markup: string, gameName: string, query: string): SellerOffer[] {
+function parseFunpayOffers(markup: string, _gameName: string, query: string): SellerOffer[] {
   const rows = [...markup.matchAll(/<a\b(?=[^>]*class=["'][^"']*\btc-item\b)[^>]*>[\s\S]*?<\/a>/gi)];
   const term = marketplaceSearchTerm(query); const results: SellerOffer[] = [];
   for (const row of rows) {
@@ -215,7 +215,7 @@ function parseFunpayOffers(markup: string, gameName: string, query: string): Sel
     const id = href?.match(/[?&]id=(\d+)/)?.[1];
     const title = classText(block, 'tc-desc') || classText(block, 'tc-title');
     const seller = classText(block, 'media-user-name'); const price = classText(block, 'tc-price');
-    if (!href || !id || !title || !seller || !price || relevantScore(`${gameName} ${title}`, term) < 0.5) continue;
+    if (!href || !id || !title || !price || relevantScore(title, term) < 0.5) continue;
     const reviewsText = classText(block, 'rating-count').replace(/[()\s,]/g, '');
     const sellerReviews = /^\d+$/.test(reviewsText) ? Number(reviewsText) : undefined;
     const profilePath = block.match(/data-href=["']([^"']*\/users\/\d+\/?[^"']*)["']/i)?.[1];
@@ -329,9 +329,9 @@ function parsePlayerokDetails(markup: string, slug: string, title: string, fallb
   const actualTitle = titleTag ? htmlText(titleTag) : title;
   const profile = markup.match(/href=["'](?:https:\/\/playerok\.com)?\/profile\/([^/?#"']+)\/(?:products|reviews)[^"']*["']/i);
   const seller = profile ? decodeURIComponent(profile[1]) : '';
-  if (!profile || !seller || relevantScore(actualTitle, marketplaceSearchTerm(title)) < 0.5) return null;
-  const profileIndex = markup.indexOf(profile[0]);
-  const ratingContext = markup.slice(Math.max(0, profileIndex - 500), profileIndex + 500);
+  if (relevantScore(actualTitle, marketplaceSearchTerm(title)) < 0.5) return null;
+  const profileIndex = profile ? markup.indexOf(profile[0]) : -1;
+  const ratingContext = profileIndex >= 0 ? markup.slice(Math.max(0, profileIndex - 500), profileIndex + 500) : '';
   const rating = ratingContext.match(/(\d(?:[.,]\d+)?)\s*[\u00a0 ]+([\d\s\u00a0]+)\s*отзыв/i);
   const sellerRating = rating ? Number(rating[1].replace(',', '.')) : undefined;
   const sellerReviews = rating ? Number(rating[2].replace(/\D/g, '')) : undefined;
@@ -342,7 +342,7 @@ function parsePlayerokDetails(markup: string, slug: string, title: string, fallb
     || markup.match(/<meta\b[^>]*content=[\"']([^\"']+)[\"'][^>]*(?:property|name)=[\"'](?:og:image|twitter:image)[\"']/i)?.[1]
     || markup.match(/<img\b[^>]*(?:data-src|src)=[\"']([^\"']+)[\"']/i)?.[1];
   const imageUrl = safeMarketplaceImage(imageSource, ['playerok.com', 'www.playerok.com', 'cdn.playerok.com'], 'playerok.com');
-  return { id: slug, title: actualTitle, price, priceCurrency: /₽|руб/i.test(price) ? 'RUB' : null, imageUrl, source: 'Playerok', note: 'Проверь регион, способ передачи и актуальность цены на Playerok.', url: `https://playerok.com/products/${encodeURIComponent(slug)}`, amount: priceNumberMatch ? Number(priceNumberMatch[0].replace(/[\s\u00a0]/g, '').replace(',', '.')) : null, sellerName: seller, sellerUrl: `https://playerok.com/profile/${encodeURIComponent(seller)}/reviews`, sellerRating, sellerReviews };
+  return { id: slug, title: actualTitle, price, priceCurrency: /₽|руб/i.test(price) ? 'RUB' : null, imageUrl, source: 'Playerok', note: 'Проверь регион, способ передачи и актуальность цены на Playerok.', url: `https://playerok.com/products/${encodeURIComponent(slug)}`, amount: priceNumberMatch ? Number(priceNumberMatch[0].replace(/[\s\u00a0]/g, '').replace(',', '.')) : null, ...(seller ? { sellerName: seller, sellerUrl: `https://playerok.com/profile/${encodeURIComponent(seller)}/reviews` } : {}), sellerRating, sellerReviews };
 }
 async function parsePlayerokSeller(slug: string, title: string, fallbackPrice: string): Promise<SellerOffer | null> {
   try {
@@ -359,8 +359,20 @@ async function searchPlayerok(query: string): Promise<SellerOffer[]> {
   try {
     const markup = await fetchText(`https://playerok.com${selected.path}`, 'playerok.com', 3_000_000);
     const cards = parsePlayerokCards(markup, query);
-    const offers = await Promise.all(cards.slice(0, 5).map((card) => parsePlayerokSeller(card.slug, card.title, card.price)));
-    return offers.filter((offer): offer is SellerOffer => offer !== null);
+    const offers = await Promise.all(cards.slice(0, 5).map(async (card): Promise<SellerOffer> => {
+      const detailed = await parsePlayerokSeller(card.slug, card.title, card.price);
+      if (detailed) return detailed;
+      const amountMatch = card.price.match(/[\d][\d\s\u00a0.,]*/);
+      return {
+        id: card.slug, title: card.title, price: card.price,
+        priceCurrency: /₽|руб/i.test(card.price) ? 'RUB' : /€/.test(card.price) ? 'EUR' : /\$|USD/i.test(card.price) ? 'USD' : null,
+        imageUrl: null, source: 'Playerok',
+        note: 'Карточка найдена в публичном каталоге; детали и продавец не загрузились — перепроверь объявление на Playerok.',
+        url: `https://playerok.com/products/${encodeURIComponent(card.slug)}`,
+        amount: amountMatch ? Number(amountMatch[0].replace(/[\s\u00a0]/g, '').replace(',', '.')) : null,
+      };
+    }));
+    return offers;
   } catch (error) {
     console.warn('Playerok public listing search unavailable:', String(error));
     return [];
