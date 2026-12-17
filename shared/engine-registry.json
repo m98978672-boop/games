@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 35
+    "sections": 38
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -296,6 +296,14 @@
       "engine": "../shared/engine.js",
       "badge": "footer",
       "note": "МОСТ — телефон ↔ ИИ: гуморальная связь через Supabase (карточки команд, кнопка «Выполнить», отчёт автоматически)"
+    },
+    {
+      "id": "marketplace",
+      "path": "marketplace/index.html",
+      "kind": "department",
+      "engine": "../shared/engine.js",
+      "badge": "auto",
+      "note": "Rat+Market — прототип умного маркетплейса цифровых товаров"
     }
   ],
   "excluded": [
