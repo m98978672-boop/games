@@ -20,6 +20,9 @@ test('native module sources exist and are not hidden by .gitignore', () => {
     'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenToolsModule.kt',
     'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenCaptureActivity.kt',
     'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenCaptureService.kt',
+    'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenReaderService.kt',
+    'modules/screen-tools/android/src/main/res/xml/screen_reader_service_config.xml',
+    'modules/screen-tools/android/src/main/res/values/strings.xml',
   ];
   for (const rel of required) {
     assert.ok(existsSync(join(root, rel)), `missing native module file: ${rel}`);
@@ -81,8 +84,15 @@ test('native module classes and functions match what the JS layer requires', () 
     join(root, 'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenToolsModule.kt'),
     'utf8',
   );
-  for (const symbol of ['class ScreenToolsModule', 'ScreenTools', 'captureScreenText', 'isAvailable', 'ScreenCaptureActivity', 'Coroutine']) {
+  for (const symbol of ['class ScreenToolsModule', 'ScreenTools', 'captureScreenText', 'tapScreenText', 'isAccessibilityEnabled', 'isAvailable', 'ScreenCaptureActivity', 'Coroutine']) {
     assert.ok(screen.includes(symbol), `ScreenToolsModule.kt must define ${symbol}`);
+  }
+  const screenReader = readFileSync(
+    join(root, 'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenReaderService.kt'),
+    'utf8',
+  );
+  for (const symbol of ['class ScreenReaderService', 'AccessibilityService', 'readScreen', 'clickByText', 'ACTION_CLICK']) {
+    assert.ok(screenReader.includes(symbol), `ScreenReaderService.kt must define ${symbol}`);
   }
   const screenService = readFileSync(
     join(root, 'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenCaptureService.kt'),

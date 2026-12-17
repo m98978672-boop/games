@@ -421,3 +421,52 @@ test('read_screen validates, requires confirmation and returns recognized screen
     /распознать экран/,
   );
 });
+
+test('tap_screen_text validates its label and taps through the accessibility service', async () => {
+  assert.deepEqual(validateDeviceActionSpec({ action: 'tap_screen_text', text: 'Отправить' }), {
+    action: 'tap_screen_text',
+    params: { text: 'Отправить' },
+  });
+  assert.throws(() => validateDeviceActionSpec({ action: 'tap_screen_text' }), /visible label/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'tap_screen_text', text: 'x'.repeat(201) }), /at most 200/);
+  assert.equal(DEVICE_ACTION_RISK['tap_screen_text'], undefined, 'tapping must confirm first');
+
+  const taps = [];
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    screenTools: {
+      tapScreenText: async (text) => {
+        taps.push(text);
+        return { ok: true, clickedText: 'Отправить', packageName: 'org.telegram.messenger' };
+      },
+    },
+  });
+
+  await assert.rejects(
+    worker.executor.execute({ kind: 'native-action', actionId: 'tap_screen_text', dataClass: 'local-only', userConfirmed: false, payload: { text: 'Отправить' } }),
+    /explicit confirmation/,
+  );
+  assert.equal(taps.length, 0, 'nothing may be tapped before the user confirms');
+
+  const result = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'tap_screen_text',
+    dataClass: 'local-only',
+    userConfirmed: true,
+    payload: { text: 'Отправить' },
+  });
+  assert.equal(result.status, 'device-tool');
+  assert.ok(result.output.includes('Отправить'));
+  assert.deepEqual(taps, ['Отправить']);
+
+  const missing = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    screenTools: { tapScreenText: async () => ({ ok: false, error: 'text-not-found' }) },
+  });
+  await assert.rejects(
+    missing.executor.execute({ kind: 'native-action', actionId: 'tap_screen_text', dataClass: 'local-only', userConfirmed: true, payload: { text: 'Нет такой' } }),
+    /нет элемента/,
+  );
+});

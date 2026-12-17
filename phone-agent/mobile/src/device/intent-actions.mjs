@@ -51,6 +51,7 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'read_app_source',
   'set_setting',
   'read_screen',
+  'tap_screen_text',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
@@ -75,6 +76,7 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   set_setting: 'Изменить системную настройку',
   web_search: 'Поиск в интернете',
   read_screen: 'Распознать содержимое экрана',
+  tap_screen_text: 'Нажать элемент на экране',
 });
 
 /**
@@ -247,6 +249,12 @@ export function validateDeviceActionSpec(spec) {
     case 'read_screen': {
       return { action, params: {} };
     }
+    case 'tap_screen_text': {
+      const text = typeof spec.text === 'string' || typeof spec.params?.text === 'string' ? String(spec.text ?? spec.params?.text).trim() : '';
+      if (!text) throw new Error('tap_screen_text requires the visible label text of the control.');
+      if (text.length > 200) throw new Error('tap_screen_text target text must be at most 200 characters.');
+      return { action, params: { text } };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -318,6 +326,7 @@ export function describeDeviceAction(spec) {
     case 'write_file': return `${label}: ${params.path} (${params.text.length} символов)`;
     case 'list_app_source': return label;
     case 'read_screen': return label;
+    case 'tap_screen_text': return `${label}: «${params.text}»`;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -366,6 +375,7 @@ Inspection actions (run instantly, read-only):
 
 SCREEN READING (the user confirms in the app AND in the Android system dialog; the frame is recognized on-device and never uploaded):
 - read_screen: {"action":"read_screen"} (recognizes the text currently visible on the screen — open apps, chats, error dialogs, articles; use it whenever the user asks what is on the screen or to continue work based on what is displayed)
+- tap_screen_text: {"action":"tap_screen_text","text":"the visible label of the control to tap, e.g. Отправить"} (taps the on-screen control whose label contains this text — the user sees the exact label and confirms first; never use it for destructive or account-changing actions)
 
 No other actions exist. File writes, settings changes and anything that opens a system surface show an exact preview card and run only after the user confirms — describe those as proposals ("Я могу открыть…"), never claim they already happened. The inspection actions run immediately and you get their output as the action result. For plain text requests answer normally without the block.`;
 
@@ -481,8 +491,8 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
     return appSource;
   }
 
-  function requireScreenTools() {
-    if (!screenTools || typeof screenTools.captureScreenText !== 'function') {
+  function requireScreenTools(method) {
+    if (!screenTools || typeof screenTools[method] !== 'function') {
       throw new Error('Screen recognition is unavailable in this build.');
     }
     return screenTools;
@@ -563,24 +573,54 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
             return { status: 'device-tool', actionId: task.actionId, detail, output: `Настройка применена: ${params.setting} = ${params.value}.` };
           }
           case 'read_screen': {
-            const capture = await requireScreenTools().captureScreenText();
+            const capture = await requireScreenTools('captureScreenText').captureScreenText();
             if (!capture || capture.ok !== true) {
               throw Object.assign(
-                new Error('Не удалось распознать экран: ' + (capture?.error ?? 'нет разрешения на захват экрана') + '. Нужно подтвердить захват в системном диалоге Android.'),
+                new Error('Не удалось распознать экран: ' + (capture?.error ?? 'нет разрешения на захват экрана') + '. Нужно подтвердить захват в системном диалоге Android.') +
+                  (capture?.accessibilityEnabled === false
+                    ? ' Также включите услугу «Phone Agent · распознавание экрана» в Настройки → Специальные возможности, чтобы читать текст интерфейса точнее.'
+                    : ''),
                 { isActionError: true },
               );
             }
             const text = typeof capture.text === 'string' ? capture.text.trim() : '';
+            const app = typeof capture.packageName === 'string' && capture.packageName
+              ? `Приложение на экране: ${capture.packageName}\n`
+              : '';
             const shot = typeof capture.imagePath === 'string' && capture.imagePath
               ? `\nСнимок экрана сохранён: ${capture.imagePath}`
+              : '';
+            const a11yHint = capture.accessibilityEnabled === false
+              ? '\nПодсказка: включите услугу «Phone Agent · распознавание экрана» в Настройки → Специальные возможности, чтобы читать текст интерфейса (в том числе кириллицу) точнее.'
               : '';
             return {
               status: 'device-tool',
               actionId: task.actionId,
               detail,
               output: (text
-                ? `Текст на экране (${capture.width}×${capture.height}):\n${text}`
-                : 'На экране не найдено распознаваемого текста.') + shot,
+                ? `${app}Текст на экране:\n${text}`
+                : `${app}На экране не найдено распознаваемого текста.`) + shot + a11yHint,
+            };
+          }
+          case 'tap_screen_text': {
+            const tap = await requireScreenTools('tapScreenText').tapScreenText(params.text);
+            if (!tap || tap.ok !== true) {
+              throw Object.assign(
+                new Error(
+                  tap?.error === 'accessibility-disabled'
+                    ? 'Не могу нажать: включите услугу «Phone Agent · распознавание экрана» в Настройки → Специальные возможности.'
+                    : tap?.error === 'text-not-found'
+                      ? `На экране нет элемента с подписью «${params.text}» — сначала откройте нужный экран.`
+                      : 'Не удалось нажать элемент: ' + (tap?.error ?? 'неизвестная ошибка') + '.',
+                ),
+                { isActionError: true },
+              );
+            }
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Нажато: «${tap.clickedText ?? params.text}»${tap.packageName ? ` (приложение ${tap.packageName})` : ''}.`,
             };
           }
           case 'open_uri': {

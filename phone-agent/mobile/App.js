@@ -1014,6 +1014,7 @@ export default function App() {
   const [bubbleGranted, setBubbleGranted] = useState(false);
   const [permFiles, setPermFiles] = useState(false);
   const [permSettings, setPermSettings] = useState(false);
+  const [permScreen, setPermScreen] = useState(false);
   const bubbleOnRef = useRef(false);
   const chatInputRef = useRef(null);
   const handledProposalsRef = useRef(new Set());
@@ -1026,6 +1027,7 @@ export default function App() {
     try {
       setPermFiles(deviceTools.isAvailable() && deviceTools.hasAllFilesAccess());
       setPermSettings(deviceTools.isAvailable() && deviceTools.canWriteSystemSettings());
+      setPermScreen(screenTools.isAvailable() && screenTools.isAccessibilityEnabled());
     } catch {
       // Permission probes are best-effort.
     }
@@ -1515,6 +1517,24 @@ export default function App() {
                 onPress={() => perform(async () => {
                   if (!deviceTools.requestWriteSystemSettings()) throw new Error('Не удалось открыть настройки разрешений.');
                   setNotice('Открыты системные настройки: разрешите изменение системных настроек для Phone Agent и вернитесь в приложение.');
+                })}
+              />
+            </View>
+            <View style={ui.bubbleRow}>
+              <Text style={[ui.modelInfo, { flex: 1 }]}>
+                Распознавание экрана (текст интерфейса и нажатия по подписям): {permScreen ? 'услуга включена' : 'услуга выключена'}
+              </Text>
+              <PrimaryButton
+                title={permScreen ? 'Включено' : 'Включить распознавание экрана'}
+                secondary
+                disabled={permScreen || busy}
+                onPress={() => perform(async () => {
+                  try {
+                    await IntentLauncher.startActivityAsync('android.settings.ACCESSIBILITY_SETTINGS');
+                  } catch {
+                    throw new Error('Не удалось открыть настройки специальных возможностей.');
+                  }
+                  setNotice('Включите услугу «Phone Agent · распознавание экрана» в разделе «Специальные возможности» и вернитесь в приложение. Текст экрана читается только на устройстве.');
                 })}
               />
             </View>

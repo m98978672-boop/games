@@ -23,7 +23,7 @@ import android.os.SystemClock
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.cyrillic.CyrillicTextRecognizerOptions
+import com.google.mlkit.vision.text.TextRecognizerOptions
 import java.io.File
 import java.io.FileOutputStream
 
@@ -140,7 +140,7 @@ class ScreenCaptureService : Service() {
         image.close()
         frame = null
 
-        val recognizer = TextRecognition.getClient(CyrillicTextRecognizerOptions.DEFAULT_OPTIONS)
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val text = try {
           val result = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))
           result.text

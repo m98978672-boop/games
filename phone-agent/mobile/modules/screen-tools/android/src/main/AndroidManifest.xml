@@ -14,5 +14,17 @@
       android:name=".ScreenCaptureService"
       android:exported="false"
       android:foregroundServiceType="mediaProjection" />
+    <service
+      android:name=".ScreenReaderService"
+      android:exported="false"
+      android:label="Phone Agent · распознавание экрана"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/screen_reader_service_config" />
+    </service>
   </application>
 </manifest>

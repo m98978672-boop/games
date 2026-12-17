@@ -11,7 +11,9 @@ android {
 }
 
 dependencies {
-  // Bundled on-device text recognition (Latin + Cyrillic), no Play Services
-  // and no network: screen content never leaves the device.
-  implementation 'com.google.mlkit:text-recognition-cyrillic:16.0.1'
+  // Bundled on-device text recognition (Latin script), statically linked:
+  // no Play Services and no network — screen pixels never leave the device.
+  // Interface text (including Cyrillic) is read structurally through the
+  // accessibility service in this module, which needs no OCR model at all.
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
 }

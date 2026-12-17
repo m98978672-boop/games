@@ -8,16 +8,25 @@ try {
 }
 
 /**
- * On-device screen recognition: the Android system dialog grants a one-shot
- * screen capture, one frame is OCR'd with the bundled ML Kit model (Latin +
- * Cyrillic) and the text is returned to the chat. Nothing leaves the device.
+ * Screen understanding fully on-device: the interface text (Cyrillic and not
+ * only) is read structurally through the accessibility service the user once
+ * enables; a screenshot consented in the Android system dialog is OCR'd with
+ * the bundled ML Kit model for images, canvases and games. Taps go through
+ * clickable controls by their visible labels. Nothing leaves the device.
  */
 export const screenTools = {
   isAvailable() {
     return native !== null;
   },
+  isAccessibilityEnabled() {
+    return native ? native.isAccessibilityEnabled() === true : false;
+  },
   async captureScreenText() {
     if (!native) throw new Error('Screen recognition is unavailable in this build.');
     return native.captureScreenText();
+  },
+  async tapScreenText(text) {
+    if (!native) throw new Error('Screen recognition is unavailable in this build.');
+    return native.tapScreenText(String(text ?? ''));
   },
 };

@@ -7,15 +7,18 @@ import android.os.Looper
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * Reads what is currently on the screen: the user grants a one-shot Android
- * screen-capture permission in the system dialog, one frame is captured into
- * app memory, recognized on-device (ML Kit, Latin + Cyrillic) and returned as
- * text. The frame can be kept as a PNG in app storage. Nothing is uploaded.
+ * Screen understanding: the interface text (including Cyrillic) is read
+ * structurally through the accessibility service; a screenshot captured with
+ * the one-shot Android consent is OCR'd on-device (bundled ML Kit) to cover
+ * images, canvases and games. Taps go through clickable controls by label.
+ * Nothing is uploaded anywhere.
  */
 class ScreenToolsModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -25,11 +28,23 @@ class ScreenToolsModule : Module() {
       true
     }
 
+    Function("isAccessibilityEnabled") {
+      ScreenReaderService.isEnabled()
+    }
+
     AsyncFunction("captureScreenText") Coroutine {
       val reactContext = appContext.reactContext
         ?: return@Coroutine mapOf("ok" to false, "error" to "no-context")
 
-      val result = withTimeoutOrNull(45_000) {
+      val screen = withContext(Dispatchers.IO) {
+        try {
+          ScreenReaderService.readScreen()
+        } catch (_: Exception) {
+          null
+        }
+      }
+
+      val capture = withTimeoutOrNull(45_000) {
         suspendCancellableCoroutine<Map<String, Any?>> { continuation ->
           ScreenCaptureBridge.pending = object : ScreenCaptureBridge.Pending {
             override fun succeed(value: Map<String, Any?>) {
@@ -65,7 +80,38 @@ class ScreenToolsModule : Module() {
         }
       } ?: mapOf("ok" to false, "error" to "timeout")
 
-      result
+      val uiText = (screen?.get("text") as? String)?.trim() ?: ""
+      val ocrText = (capture["text"] as? String)?.trim() ?: ""
+      val captureOk = capture["ok"] == true
+      val merged = if (uiText.isNotEmpty()) uiText else ocrText
+      if (!captureOk && uiText.isEmpty()) {
+        return@Coroutine mapOf(
+          "ok" to false,
+          "error" to (capture["error"] as? String ?: "capture-failed"),
+          "accessibilityEnabled" to ScreenReaderService.isEnabled(),
+        )
+      }
+      mapOf(
+        "ok" to true,
+        "text" to merged,
+        "uiText" to uiText,
+        "ocrText" to ocrText,
+        "packageName" to ((screen?.get("packageName") as? String) ?: ""),
+        "imagePath" to ((capture["imagePath"] as? String) ?: ""),
+        "width" to (capture["width"] ?: 0),
+        "height" to (capture["height"] ?: 0),
+        "accessibilityEnabled" to ScreenReaderService.isEnabled(),
+      )
+    }
+
+    AsyncFunction("tapScreenText") { text: String ->
+      withContext(Dispatchers.IO) {
+        try {
+          ScreenReaderService.clickByText(text)
+        } catch (_: Exception) {
+          mapOf("ok" to false, "error" to "tap-failed")
+        }
+      }
     }
   }
 }
