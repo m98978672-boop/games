@@ -241,7 +241,7 @@ export function recolorItem(engine, item, color) {
     extrude: () => build.extrude(args),
     layer: () => build.layer(args),
   }[item.op];
-  if (!rebuild) return item;
+  if (!rebuild) return replaceMesh(engine, item, meshData(engine, item.mesh), { color });
   const mesh = meshOf(unwrap(rebuild(), 'Перекраска'));
   if (!mesh) return item;
   removeItem(engine, item);
