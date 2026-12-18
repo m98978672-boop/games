@@ -251,6 +251,8 @@
 </div>
 
 <script src="../shared/engine.js"></script>
+<!-- Движок должен загрузиться до запуска редактора, даже при медленной сети. -->
+<script src="../ratcore/ratcore.bundle.js" defer></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 <script src="studio.bundle.js?v=1.0.0" defer></script>
 <script src="easy.js" defer></script>
