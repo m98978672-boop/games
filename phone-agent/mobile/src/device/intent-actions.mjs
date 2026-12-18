@@ -54,6 +54,9 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'tap_screen_text',
   'diary_write',
   'diary_read',
+  'download_file',
+  'open_file',
+  'delete_file',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
@@ -81,6 +84,9 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   tap_screen_text: 'Нажать элемент на экране',
   diary_write: 'Записать в дневник',
   diary_read: 'Прочитать дневник',
+  download_file: 'Скачать файл',
+  open_file: 'Открыть файл',
+  delete_file: 'Удалить файл',
 });
 
 /**
@@ -273,6 +279,25 @@ export function validateDeviceActionSpec(spec) {
       if (raw.length > 200) throw new Error('diary_read query must be at most 200 characters.');
       return { action, params: raw ? { query: raw } : {} };
     }
+    case 'download_file': {
+      const url = requireText(spec.url ?? spec.params?.url, 'url', { max: 2_000 });
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch {
+        throw new Error('download_file requires a valid HTTPS URL.');
+      }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        throw new Error('download_file requires a plain HTTPS URL.');
+      }
+      return { action, params: { url, path: validateSharedPath(spec.path ?? spec.params?.path) } };
+    }
+    case 'open_file': {
+      return { action, params: { path: validateSharedPath(spec.path ?? spec.params?.path) } };
+    }
+    case 'delete_file': {
+      return { action, params: { path: validateSharedPath(spec.path ?? spec.params?.path) } };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -351,6 +376,9 @@ export function describeDeviceAction(spec) {
       return `${label}: «${preview}»`;
     }
     case 'diary_read': return params.query ? `${label}: «${params.query}»` : label;
+    case 'download_file': return `${label}: ${params.url} → ${params.path}`;
+    case 'open_file': return `${label}: ${params.path}`;
+    case 'delete_file': return `${label}: ${params.path}`;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -396,6 +424,11 @@ Inspection actions (run instantly, read-only):
 - read_app_source: {"action":"read_app_source","file":"mobile/App.js"}
 - set_setting: {"action":"set_setting","setting":"brightness"|"screen_timeout"|"media_volume"|"ring_volume"|"alarm_volume"|"notification_volume","value":0..255 or ms 15000..600000 or volume 0..20}
 - open_uri: {"action":"open_uri","uri":"any app deep link like spotify: or https://… or intent:#Intent;…;end"}
+
+FILE MANAGEMENT (the user confirms each one first; downloads keep going in the background and resume after interruptions):
+- download_file: {"action":"download_file","url":"https://…","path":"/storage/emulated/0/Download/file.pdf"} (downloads any HTTPS file into shared storage; the file must not exist yet — delete it first or choose another path)
+- open_file: {"action":"open_file","path":"/storage/emulated/0/Download/file.pdf"} (opens the file with the matching system viewer: PDF, images, audio, video, text…)
+- delete_file: {"action":"delete_file","path":"/storage/emulated/0/Download/file.pdf"} (deletes one file from shared storage; never use it on models or anything the user did not name)
 
 SCREEN READING (the user confirms in the app AND in the Android system dialog; the frame is recognized on-device and never uploaded):
 - read_screen: {"action":"read_screen"} (recognizes the text currently visible on the screen — open apps, chats, error dialogs, articles; use it whenever the user asks what is on the screen or to continue work based on what is displayed)
@@ -468,7 +501,7 @@ function formatDeviceReport(report) {
   return lines.join('\n');
 }
 
-export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary } = {}) {
+export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary, downloadTools } = {}) {
   if (typeof intentLauncher?.startActivityAsync !== 'function' && typeof linking?.openURL !== 'function') {
     throw new TypeError('IntentLauncher.startActivityAsync or Linking.openURL is required');
   }
@@ -532,6 +565,49 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
       throw new Error('The memory diary is unavailable in this build.');
     }
     return diary;
+  }
+
+  function requireDownloadTools(method) {
+    if (!downloadTools || typeof downloadTools[method] !== 'function') {
+      throw new Error('File downloads are unavailable in this build.');
+    }
+    return downloadTools;
+  }
+
+  function requireIntentLauncher() {
+    if (!intentLauncher || typeof intentLauncher.startActivityAsync !== 'function') {
+      throw new Error('System surfaces are unavailable in this build.');
+    }
+    return intentLauncher;
+  }
+
+  function guessMimeType(path) {
+    const extension = String(path).toLowerCase().split('.').pop() ?? '';
+    const byExtension = {
+      pdf: 'application/pdf',
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      gif: 'image/gif',
+      webp: 'image/webp',
+      svg: 'image/svg+xml',
+      mp3: 'audio/mpeg',
+      m4a: 'audio/mp4',
+      wav: 'audio/wav',
+      ogg: 'audio/ogg',
+      mp4: 'video/mp4',
+      mkv: 'video/x-matroska',
+      webm: 'video/webm',
+      txt: 'text/plain',
+      md: 'text/markdown',
+      csv: 'text/csv',
+      json: 'application/json',
+      html: 'text/html',
+      htm: 'text/html',
+      zip: 'application/zip',
+      apk: 'application/vnd.android.package-archive',
+    };
+    return byExtension[extension] ?? '*/*';
   }
 
   return {
@@ -682,6 +758,77 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
                 : params.query
                   ? `В дневнике нет записей, содержащих «${params.query}».`
                   : 'Дневник пуст — в нём пока ничего не запомнено.',
+            };
+          }
+          case 'delete_file': {
+            const fs = requireFileSystem();
+            const info = await fs.getInfoAsync(params.path);
+            if (info?.exists !== true) {
+              throw Object.assign(new Error(`Файл не найден: ${params.path}`), { isActionError: true });
+            }
+            if (info.isDirectory === true) {
+              throw Object.assign(new Error('Удалять можно только файлы, не папки.'), { isActionError: true });
+            }
+            await fs.deleteAsync(params.path, { idempotent: true });
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Файл удалён: ${params.path}`,
+            };
+          }
+          case 'open_file': {
+            const fs = requireFileSystem();
+            const info = await fs.getInfoAsync(params.path);
+            if (info?.exists !== true) {
+              throw Object.assign(new Error(`Файл не найден: ${params.path}`), { isActionError: true });
+            }
+            const data = requireDownloadTools('getContentUri').getContentUri(params.path);
+            const mimeType = guessMimeType(params.path);
+            await requireIntentLauncher().startActivityAsync('android.intent.action.VIEW', {
+              data,
+              type: mimeType,
+              flags: 1,
+            });
+            return {
+              status: 'device-action-opened',
+              actionId: task.actionId,
+              detail,
+              output: `Файл открыт в системном просмотрщике (${mimeType}): ${params.path}`,
+            };
+          }
+          case 'download_file': {
+            const fs = requireFileSystem();
+            const existing = await fs.getInfoAsync(params.path);
+            if (existing?.exists === true) {
+              throw Object.assign(
+                new Error(`Файл уже существует: ${params.path}. Удалите его командой delete_file или укажите другой путь.`),
+                { isActionError: true },
+              );
+            }
+            const result = await requireDownloadTools('startDownload').startDownload({
+              url: params.url,
+              destination: params.path,
+            });
+            if (!result || result.ok !== true) {
+              const reason = typeof result?.error === 'string' ? result.error : 'download-failed';
+              const messages = {
+                cancelled: 'Загрузка отменена. Повторная попытка продолжит с того же места.',
+                'sha256-mismatch': 'Файл не прошёл проверку целостности и был удалён.',
+                'size-mismatch': 'Размер файла не совпал с ожидаемым — файл удалён.',
+                'download-busy': 'Другая загрузка уже выполняется. Дождитесь её завершения.',
+              };
+              throw Object.assign(
+                new Error(`Скачивание не удалось: ${messages[reason] ?? 'проверьте подключение к интернету. Повтор продолжит с того же места.'}`),
+                { isActionError: true },
+              );
+            }
+            const mb = Number(result.bytes ?? 0) / (1024 * 1024);
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Файл скачан: ${params.path} (${mb.toFixed(1)} МБ). Загрузка шла в фоне — её можно было продолжить в другом приложении.`,
             };
           }
           case 'open_uri': {

@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   downloadVerifiedLocalModel,
+  installBundledLocalModel,
   sha256File,
+  BUNDLED_ASSET_NAME,
+  BUNDLED_LOCAL_MODEL,
+  RECOMMENDED_LOCAL_MODEL,
 } from '../src/models/curated-model.mjs';
 
 const CONTENT = Buffer.from('abc');
@@ -224,4 +228,127 @@ test('a hash-mismatched resumed download still deletes everything and never inst
   assert.equal(files.has(DEST), false);
   assert.equal(files.has(PARTIAL), false);
   assert.equal(files.has(RESUME_STATE), false);
+});
+
+test('bundled and upgrade model manifests are pinned, verified and trusted', async () => {
+  assert.equal(BUNDLED_LOCAL_MODEL.id, 'qwen3-0.6b-instruct-q4_k_m');
+  assert.match(BUNDLED_LOCAL_MODEL.sha256, /^[a-f0-9]{64}$/);
+  assert.ok(BUNDLED_LOCAL_MODEL.fileBytes > 300_000_000 && BUNDLED_LOCAL_MODEL.fileBytes < 500_000_000);
+  assert.ok(BUNDLED_LOCAL_MODEL.downloadUrl.includes('/resolve/'), 'the download URL is pinned to a commit');
+  assert.ok(BUNDLED_LOCAL_MODEL.downloadUrl.startsWith('https://huggingface.co/'));
+  assert.equal(BUNDLED_LOCAL_MODEL.license, 'Apache-2.0');
+
+  assert.equal(RECOMMENDED_LOCAL_MODEL.id, 'qwen3-1.7b-instruct-q4_k_m');
+  assert.match(RECOMMENDED_LOCAL_MODEL.sha256, /^[a-f0-9]{64}$/);
+  assert.ok(RECOMMENDED_LOCAL_MODEL.fileBytes > 1_000_000_000, 'the upgrade is genuinely larger/stronger');
+  assert.ok(RECOMMENDED_LOCAL_MODEL.downloadUrl.includes('/resolve/'));
+  assert.notEqual(RECOMMENDED_LOCAL_MODEL.sha256, BUNDLED_LOCAL_MODEL.sha256);
+});
+
+test('installBundledLocalModel extracts from APK assets and verifies SHA-256', async () => {
+  const files = new Map();
+  const fileSystem = {
+    documentDirectory: 'file:///data/user/0/app/',
+    async getInfoAsync(uri) {
+      const entry = files.get(uri);
+      return entry ? { exists: true, isDirectory: entry.isDirectory === true, size: entry.size } : { exists: false };
+    },
+    async makeDirectoryAsync(uri) {
+      files.set(uri, { isDirectory: true, size: 0 });
+    },
+    async deleteAsync(uri) {
+      files.delete(uri);
+    },
+    async readAsStringAsync(uri, { length } = {}) {
+      return Buffer.alloc(length ?? 0).toString('base64');
+    },
+    async moveAsync() {},
+    async downloadAsync() {},
+  };
+  const calls = [];
+  const downloadTools = {
+    isAvailable: () => true,
+    async extractBundledAsset({ assetName, destination, expectedBytes }) {
+      calls.push(['extract', assetName, destination, expectedBytes]);
+      files.set(destination, { size: expectedBytes, data: 'x' });
+      return { ok: true, path: destination, bytes: expectedBytes };
+    },
+  };
+
+  await assert.rejects(
+    installBundledLocalModel({ fileSystem, downloadTools: null }),
+    /installer is unavailable/,
+  );
+  const extracted = await assert.rejects(
+    installBundledLocalModel({
+      fileSystem,
+      downloadTools,
+      // Wrong size manifest forces the SHA-256 recheck path to fail honestly.
+      model: { ...BUNDLED_LOCAL_MODEL, sha256: 'a'.repeat(64) },
+    }),
+    /SHA-256/,
+  );
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(0, 2), ['extract', BUNDLED_ASSET_NAME]);
+});
+
+test('downloadVerifiedLocalModel prefers the background engine and keeps the JS fallback', async () => {
+  const calls = [];
+  const files = new Map();
+  const fileSystem = {
+    documentDirectory: 'file:///data/user/0/app/',
+    async getInfoAsync(uri) {
+      const entry = files.get(uri);
+      return entry ? { exists: true, isDirectory: entry.isDirectory === true, size: entry.size } : { exists: false };
+    },
+    async makeDirectoryAsync(uri) {
+      files.set(uri, { isDirectory: true, size: 0 });
+    },
+    async deleteAsync(uri) {
+      files.delete(uri);
+    },
+    async moveAsync({ from, to }) {
+      files.set(to, files.get(from));
+      files.delete(from);
+    },
+    async downloadAsync(url, destination) {
+      calls.push(['js-download', url]);
+      files.set(destination, { size: RECOMMENDED_LOCAL_MODEL.fileBytes });
+      return { status: 200, uri: destination };
+    },
+    async readAsStringAsync(uri, { length } = {}) {
+      return Buffer.alloc(length ?? 0).toString('base64');
+    },
+  };
+  const downloadTools = {
+    isAvailable: () => true,
+    async startDownload({ url, destination, expectedSha256, expectedBytes }) {
+      calls.push(['engine', url, expectedSha256, expectedBytes]);
+      files.set(destination, { size: expectedBytes });
+      return { ok: true, path: destination.replace('file://', ''), bytes: expectedBytes, sha256: expectedSha256 };
+    },
+  };
+
+  const registered = await downloadVerifiedLocalModel({
+    fileSystem,
+    downloadTools,
+    model: RECOMMENDED_LOCAL_MODEL,
+  });
+  assert.equal(calls[0][0], 'engine', 'the background engine downloads when available');
+  assert.equal(calls[0][2], RECOMMENDED_LOCAL_MODEL.sha256, 'the engine verifies the pinned SHA-256');
+  assert.equal(registered.id, RECOMMENDED_LOCAL_MODEL.id);
+  assert.equal(registered.license, 'Apache-2.0');
+
+  calls.length = 0;
+  await assert.rejects(
+    downloadVerifiedLocalModel({
+      fileSystem: { ...fileSystem, getInfoAsync: async () => ({ exists: false }) },
+      downloadTools: {
+        isAvailable: () => true,
+        startDownload: async () => ({ ok: false, error: 'cancelled' }),
+      },
+      model: RECOMMENDED_LOCAL_MODEL,
+    }),
+    /отменена/,
+  );
 });

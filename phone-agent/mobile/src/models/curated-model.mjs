@@ -1,17 +1,37 @@
 import { sha256 } from '@noble/hashes/sha256';
 
 export const RECOMMENDED_LOCAL_MODEL = Object.freeze({
-  id: 'qwen2.5-0.5b-instruct-q4_k_m',
-  name: 'Qwen2.5 0.5B Instruct · Q4_K_M',
-  fileName: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
-  fileBytes: 397_808_192,
-  sha256: '6eb923e7d26e9cea28811e1a8e852009b21242fb157b26149d3b188f3a8c8653',
+  id: 'qwen3-1.7b-instruct-q4_k_m',
+  name: 'Qwen3 1.7B Instruct · Q4_K_M (сильнее)',
+  fileName: 'Qwen3-1.7B-Q4_K_M.gguf',
+  fileBytes: 1_107_409_472,
+  sha256: 'b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897',
   license: 'Apache-2.0',
-  sourceUrl: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF',
-  licenseUrl: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/blob/main/LICENSE',
-  downloadUrl: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/21ef23001f314d0895bd8439b08157c2d4cd9bb7/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
-  verificationId: 'phone-agent-curated-qwen25-05b-q4km-v1',
+  sourceUrl: 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF',
+  licenseUrl: 'https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE',
+  downloadUrl: 'https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf',
+  verificationId: 'phone-agent-curated-qwen3-17b-q4km-v1',
 });
+
+/**
+ * The default model shipped inside the APK itself: no download is needed for
+ * the first launch. The app extracts this file from its own assets on the
+ * device and verifies its SHA-256 before loading it.
+ */
+export const BUNDLED_LOCAL_MODEL = Object.freeze({
+  id: 'qwen3-0.6b-instruct-q4_k_m',
+  name: 'Qwen3 0.6B Instruct · Q4_K_M (встроенная)',
+  fileName: 'Qwen3-0.6B-Q4_K_M.gguf',
+  fileBytes: 396_705_472,
+  sha256: 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a',
+  license: 'Apache-2.0',
+  sourceUrl: 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF',
+  licenseUrl: 'https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/LICENSE',
+  downloadUrl: 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf',
+  verificationId: 'phone-agent-bundled-qwen3-06b-q4km-v1',
+});
+
+export const BUNDLED_ASSET_NAME = 'bundled-model.gguf';
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const BASE64_LOOKUP = new Int16Array(128).fill(-1);
@@ -94,6 +114,54 @@ export function createRecommendedModelRegistration(modelPath, model = RECOMMENDE
     sha256: model.sha256.toLowerCase(),
     licenseVerifiedByApp: model.verificationId,
   };
+}
+
+/**
+ * Install the model that ships inside the APK. The file is copied from the
+ * app's own assets to persistent storage and SHA-256 verified against the
+ * manifest baked into this build — no network access happens at any point.
+ */
+export async function installBundledLocalModel({
+  fileSystem,
+  downloadTools,
+  model = BUNDLED_LOCAL_MODEL,
+  onProgress,
+} = {}) {
+  ensureRecommendedModelShape(model);
+  if (typeof fileSystem?.getInfoAsync !== 'function') throw new TypeError('FileSystem.getInfoAsync is required');
+  if (!downloadTools || typeof downloadTools.extractBundledAsset !== 'function') {
+    throw new Error('The bundled model installer is unavailable in this build.');
+  }
+  const directory = modelDirectory(fileSystem);
+  await makeDirectory(fileSystem, directory);
+  const destination = `${directory}${model.fileName}`;
+
+  const existing = await fileSystem.getInfoAsync(destination);
+  if (existing?.exists === true && existing.size === model.fileBytes) {
+    const existingHash = await sha256File({ fileSystem, fileUri: destination, expectedBytes: model.fileBytes, onProgress });
+    if (existingHash === model.sha256.toLowerCase()) {
+      return createRecommendedModelRegistration(destination, model);
+    }
+    await removeFile(fileSystem, destination);
+  }
+
+  const result = await downloadTools.extractBundledAsset({
+    assetName: BUNDLED_ASSET_NAME,
+    destination,
+    expectedBytes: model.fileBytes,
+    onProgress: onProgress
+      ? ({ bytesWritten, bytesExpected }) => onProgress({ phase: 'extract', bytesWritten, bytesExpected })
+      : undefined,
+  });
+  if (!result || result.ok !== true) {
+    throw new Error('Не удалось распаковать встроенную модель из приложения.');
+  }
+  const hash = await sha256File({ fileSystem, fileUri: destination, expectedBytes: model.fileBytes, onProgress });
+  if (hash !== model.sha256.toLowerCase()) {
+    await removeFile(fileSystem, destination);
+    throw new Error('Встроенная модель не прошла проверку SHA-256 и была удалена.');
+  }
+  return createRecommendedModelRegistration(destination, model);
 }
 
 /**
@@ -240,6 +308,7 @@ export async function downloadVerifiedLocalModel({
   fileSystem,
   model = RECOMMENDED_LOCAL_MODEL,
   onProgress,
+  downloadTools,
 } = {}) {
   ensureRecommendedModelShape(model);
   if (typeof fileSystem?.getInfoAsync !== 'function'
@@ -270,6 +339,36 @@ export async function downloadVerifiedLocalModel({
     }
   }
   if (existing?.exists === true) await removeFile(fileSystem, destination);
+
+  if (downloadTools && typeof downloadTools.startDownload === 'function' && downloadTools.isAvailable?.() === true) {
+    // The native engine downloads in an Android foreground service, so the
+    // transfer continues while the app is in the background, resumes partial
+    // files over HTTP Range and verifies size + SHA-256 before renaming.
+    await removeFile(fileSystem, resumeStateUri);
+    const result = await downloadTools.startDownload({
+      url: model.downloadUrl,
+      destination,
+      expectedSha256: model.sha256,
+      expectedBytes: model.fileBytes,
+      onProgress: onProgress
+        ? ({ bytesWritten, bytesExpected }) => onProgress({ phase: 'download', bytesWritten, bytesExpected })
+        : undefined,
+    });
+    if (!result || result.ok !== true) {
+      const reason = typeof result?.error === 'string' ? result.error : 'download-failed';
+      if (reason === 'cancelled') {
+        throw new Error('Загрузка модели отменена. Частичный файл сохранён — следующая попытка продолжит с того же места.');
+      }
+      if (reason === 'sha256-mismatch' || reason === 'size-mismatch') {
+        throw new Error('Файл не прошёл проверку SHA-256/размера и был удалён. Попробуйте ещё раз.');
+      }
+      if (reason === 'download-busy') {
+        throw new Error('Другая загрузка уже выполняется. Дождитесь её завершения.');
+      }
+      throw new Error('Загрузка модели не удалась. Проверьте подключение — можно повторить, загрузка продолжится с того же места.');
+    }
+    return createRecommendedModelRegistration(destination, model);
+  }
 
   const canResume = typeof fileSystem.createDownloadResumable === 'function';
   if (!canResume) {

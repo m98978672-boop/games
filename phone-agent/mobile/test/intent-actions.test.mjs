@@ -553,3 +553,93 @@ test('diary actions validate, remember with confirmation and read instantly', as
     /diary is unavailable/,
   );
 });
+
+test('file actions validate paths and URLs and download, open, delete with confirmation', async () => {
+  assert.deepEqual(
+    validateDeviceActionSpec({ action: 'download_file', url: 'https://example.com/a.pdf', path: '/storage/emulated/0/Download/a.pdf' }),
+    { action: 'download_file', params: { url: 'https://example.com/a.pdf', path: '/storage/emulated/0/Download/a.pdf' } },
+  );
+  assert.throws(() => validateDeviceActionSpec({ action: 'download_file', url: 'http://example.com/a.pdf', path: '/storage/emulated/0/Download/a.pdf' }), /HTTPS/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'download_file', url: 'https://user:pass@example.com/a.pdf', path: '/storage/emulated/0/Download/a.pdf' }), /plain HTTPS/);
+  assert.throws(() => validateDeviceActionSpec({ action: 'download_file', url: 'https://example.com/a.pdf', path: '/data/data/x' }), /shared device storage/);
+  assert.deepEqual(validateDeviceActionSpec({ action: 'open_file', path: '/storage/emulated/0/Download/a.pdf' }), {
+    action: 'open_file',
+    params: { path: '/storage/emulated/0/Download/a.pdf' },
+  });
+  assert.deepEqual(validateDeviceActionSpec({ action: 'delete_file', path: '/sdcard/Download/a.pdf' }), {
+    action: 'delete_file',
+    params: { path: '/storage/emulated/0/Download/a.pdf' },
+  });
+  for (const action of ['download_file', 'open_file', 'delete_file']) {
+    assert.equal(DEVICE_ACTION_RISK[action], undefined, `${action} must confirm first`);
+    assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes(`"${action}"`), `prompt must document ${action}`);
+  }
+
+  const files = new Map([['/storage/emulated/0/Download/a.pdf', { exists: true, size: 10 }]]);
+  const launches = [];
+  const downloads = [];
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async (action, params) => launches.push({ action, params }) },
+    linking: { openURL: async () => {} },
+    fileSystem: {
+      getInfoAsync: async (path) => files.get(path) ?? { exists: false },
+      deleteAsync: async (path) => files.delete(path),
+      readAsStringAsync: async () => '',
+    },
+    downloadTools: {
+      getContentUri: (path) => `content://com.anonymous.phoneagent.downloadtools.fileprovider/shared/${path.split('/').pop()}`,
+      startDownload: async ({ url, destination }) => {
+        downloads.push({ url, destination });
+        files.set(destination, { exists: true, size: 42 });
+        return { ok: true, path: destination, bytes: 42 };
+      },
+    },
+  });
+
+  const denied = worker.executor.execute({
+    kind: 'native-action', actionId: 'delete_file', dataClass: 'local-only', userConfirmed: false,
+    payload: { path: '/storage/emulated/0/Download/a.pdf' },
+  });
+  await assert.rejects(denied, /explicit confirmation/);
+  assert.ok(files.has('/storage/emulated/0/Download/a.pdf'), 'nothing is deleted before confirmation');
+
+  const opened = await worker.executor.execute({
+    kind: 'native-action', actionId: 'open_file', risk: 'sensitive', dataClass: 'local-only', userConfirmed: true,
+    payload: { path: '/storage/emulated/0/Download/a.pdf' },
+  });
+  assert.equal(opened.status, 'device-action-opened');
+  assert.equal(launches[0].action, 'android.intent.action.VIEW');
+  assert.equal(launches[0].params.type, 'application/pdf');
+  assert.ok(launches[0].params.data.startsWith('content://'));
+
+  const downloaded = await worker.executor.execute({
+    kind: 'native-action', actionId: 'download_file', dataClass: 'local-only', userConfirmed: true,
+    payload: { url: 'https://example.com/b.txt', path: '/storage/emulated/0/Download/b.txt' },
+  });
+  assert.equal(downloaded.status, 'device-tool');
+  assert.ok(downloaded.output.includes('b.txt'));
+  assert.deepEqual(downloads, [{ url: 'https://example.com/b.txt', destination: '/storage/emulated/0/Download/b.txt' }]);
+
+  await assert.rejects(
+    worker.executor.execute({
+      kind: 'native-action', actionId: 'download_file', dataClass: 'local-only', userConfirmed: true,
+      payload: { url: 'https://example.com/a.pdf', path: '/storage/emulated/0/Download/a.pdf' },
+    }),
+    /уже существует/,
+  );
+
+  const deleted = await worker.executor.execute({
+    kind: 'native-action', actionId: 'delete_file', dataClass: 'local-only', userConfirmed: true,
+    payload: { path: '/storage/emulated/0/Download/a.pdf' },
+  });
+  assert.ok(deleted.output.includes('удалён'));
+  assert.equal(files.has('/storage/emulated/0/Download/a.pdf'), false);
+
+  await assert.rejects(
+    worker.executor.execute({
+      kind: 'native-action', actionId: 'delete_file', dataClass: 'local-only', userConfirmed: true,
+      payload: { path: '/storage/emulated/0/Download/missing.pdf' },
+    }),
+    /не найден/,
+  );
+});

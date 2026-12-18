@@ -184,7 +184,26 @@ async function removeFile(fileSystem, fileUri) {
   }
 }
 
-async function downloadToFile(fileSystem, url, destination, { onProgress, bytesExpected } = {}) {
+async function downloadToFile(fileSystem, url, destination, { onProgress, bytesExpected, downloadTools, expectedSha256 = '' } = {}) {
+  if (downloadTools && downloadTools.isAvailable?.() === true) {
+    // The native engine keeps downloading in a foreground service even when
+    // the app is minimized, resumes partial files and verifies the checksum.
+    const result = await downloadTools.startDownload({
+      url,
+      destination,
+      expectedSha256,
+      expectedBytes: Number.isSafeInteger(bytesExpected) && bytesExpected > 0 ? bytesExpected : 0,
+      onProgress,
+    });
+    if (!result || result.ok !== true) {
+      const reason = typeof result?.error === 'string' ? result.error : 'download-failed';
+      if (reason === 'cancelled') {
+        throw new PhoneAgentUpdateError('download-failed', 'Загрузка обновления отменена. Частичный файл сохранён — повтор продолжит с того же места.');
+      }
+      throw new PhoneAgentUpdateError('download-failed', 'Загрузка обновления прервалась. Частичный файл сохранён — повтор продолжит с того же места.');
+    }
+    return { status: 200, uri: `file://${result.path}` };
+  }
   if (typeof fileSystem.createDownloadResumable === 'function') {
     const download = fileSystem.createDownloadResumable(url, destination, {}, (progress) => {
       const total = Number.isFinite(progress?.totalBytesExpectedToWrite) && progress.totalBytesExpectedToWrite > 0
@@ -215,6 +234,7 @@ export async function downloadVerifiedPhoneAgentUpdate({
   fileSystem,
   sha256FileImpl,
   onProgress,
+  downloadTools,
   maxApkBytes = MAX_UPDATE_APK_BYTES,
 } = {}) {
   if (!update || update.supported !== true || update.available !== true || typeof update.apkUrl !== 'string') {
@@ -288,6 +308,8 @@ export async function downloadVerifiedPhoneAgentUpdate({
     result = await downloadToFile(fileSystem, update.apkUrl, partialUri, {
       onProgress,
       bytesExpected: Number.isSafeInteger(update.apkSizeBytes) ? update.apkSizeBytes : undefined,
+      downloadTools,
+      expectedSha256: expectedDigest,
     });
     if (!result || !Number.isInteger(result.status) || result.status < 200 || result.status >= 300) {
       throw new PhoneAgentUpdateError('download-failed', 'The update download did not complete. Check your connection and try again.');

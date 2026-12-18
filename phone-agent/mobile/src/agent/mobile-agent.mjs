@@ -78,6 +78,7 @@ export class MobileAgent {
     fileSystem,
     appSource,
     screenTools,
+    downloadTools,
   } = {}) {
     if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
       throw new TypeError('storage must implement getItem() and setItem()');
@@ -117,7 +118,7 @@ export class MobileAgent {
     this.#idFactory = idFactory;
     this.#diary = createDiary({ storage });
     this.#deviceIntentWorker = (typeof intentLauncher?.startActivityAsync === 'function' || typeof linking?.openURL === 'function')
-      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary: this.#diary })
+      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary: this.#diary, downloadTools })
       : null;
     const executors = new Map([
       [this.#shareWorker.descriptor.id, this.#shareWorker.executor],

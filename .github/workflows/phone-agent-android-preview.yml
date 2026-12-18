@@ -68,6 +68,18 @@ jobs:
         working-directory: phone-agent/mobile
         run: npx expo prebuild --platform android --no-install --clean
 
+      - name: Download and verify the bundled on-device model
+        working-directory: phone-agent/mobile
+        run: |
+          set -euo pipefail
+          model_url='https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf'
+          echo 'ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a  /tmp/bundled-model.gguf' > /tmp/bundled-model.sha256
+          curl -sSL --retry 3 --retry-delay 5 -o /tmp/bundled-model.gguf "$model_url"
+          sha256sum -c /tmp/bundled-model.sha256
+          mkdir -p android/app/src/main/assets
+          cp /tmp/bundled-model.gguf android/app/src/main/assets/bundled-model.gguf
+          ls -lh android/app/src/main/assets/bundled-model.gguf
+
       - name: Verify the stable sideload signing key
         working-directory: phone-agent/mobile
         run: |
@@ -111,6 +123,10 @@ jobs:
           apk_entries="$(unzip -Z1 "$apk_path")"
           if ! grep -Fxq 'assets/index.android.bundle' <<< "$apk_entries"; then
             echo '::error::Standalone APK is missing assets/index.android.bundle; refusing to publish a Metro-dependent app.'
+            exit 1
+          fi
+          if ! grep -Fxq 'assets/bundled-model.gguf' <<< "$apk_entries"; then
+            echo '::error::Standalone APK is missing assets/bundled-model.gguf; refusing to publish an app without its bundled model.'
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/phone-agent-release"

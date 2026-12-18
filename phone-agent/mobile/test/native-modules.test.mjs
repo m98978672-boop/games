@@ -23,6 +23,12 @@ test('native module sources exist and are not hidden by .gitignore', () => {
     'modules/screen-tools/android/src/main/java/expo/modules/screentools/ScreenReaderService.kt',
     'modules/screen-tools/android/src/main/res/xml/screen_reader_service_config.xml',
     'modules/screen-tools/android/src/main/res/values/strings.xml',
+    'modules/download-tools/android/build.gradle',
+    'modules/download-tools/android/src/main/AndroidManifest.xml',
+    'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadToolsModule.kt',
+    'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadService.kt',
+    'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadBridge.kt',
+    'modules/download-tools/android/src/main/res/xml/download_tools_filepaths.xml',
   ];
   for (const rel of required) {
     assert.ok(existsSync(join(root, rel)), `missing native module file: ${rel}`);
@@ -103,4 +109,21 @@ test('native module classes and functions match what the JS layer requires', () 
   }
   const screenConfig = JSON.parse(readFileSync(join(root, 'modules/screen-tools/expo-module.config.json'), 'utf8'));
   assert.deepEqual(screenConfig.android.modules, ['expo.modules.screentools.ScreenToolsModule']);
+
+  const download = readFileSync(
+    join(root, 'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadToolsModule.kt'),
+    'utf8',
+  );
+  for (const symbol of ['class DownloadToolsModule', 'DownloadTools', 'startDownload', 'extractBundledAsset', 'hasBundledAsset', 'getContentUri', 'cancelDownload', 'SuspendBody']) {
+    assert.ok(download.includes(symbol), `DownloadToolsModule.kt must define ${symbol}`);
+  }
+  const downloadService = readFileSync(
+    join(root, 'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadService.kt'),
+    'utf8',
+  );
+  for (const symbol of ['class DownloadService', 'FOREGROUND_SERVICE_TYPE_DATA_SYNC', 'Range', 'SHA-256', 'renameTo']) {
+    assert.ok(downloadService.includes(symbol), `DownloadService.kt must define ${symbol}`);
+  }
+  const downloadConfig = JSON.parse(readFileSync(join(root, 'modules/download-tools/expo-module.config.json'), 'utf8'));
+  assert.deepEqual(downloadConfig.android.modules, ['expo.modules.downloadtools.DownloadToolsModule']);
 });

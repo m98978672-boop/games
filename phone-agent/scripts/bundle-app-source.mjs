@@ -14,11 +14,11 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const outFile = join(root, 'mobile', 'src', 'generated', 'app-source-data.mjs');
 
 const MAX_FILE_BYTES = 48 * 1024;
-const MAX_TOTAL_BYTES = 300 * 1024;
+const MAX_TOTAL_BYTES = 320 * 1024;
 
 const INCLUDE = [
   { dir: 'core', match: (name) => name.endsWith('.mjs') },
-  { dir: 'mobile/src', match: (name) => name.endsWith('.mjs') },
+  { dir: 'mobile/src', match: (name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs') },
   { dir: 'mobile/modules', match: (name) => name.endsWith('.mjs') || name.endsWith('.kt') || name === 'expo-module.config.json' || name === 'build.gradle' || name === 'AndroidManifest.xml' },
   { dir: '.github/workflows', match: (name) => name.endsWith('.yml') },
 ];

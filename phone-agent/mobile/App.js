@@ -27,7 +27,8 @@ import * as SecureStore from 'expo-secure-store';
 import { MobileAgent } from './src/agent/mobile-agent.mjs';
 import { LlamaRnRuntime } from './src/models/llama-rn-runtime.mjs';
 import { APPROVED_OPEN_MODEL_LICENSES } from './src/models/local-model-worker.mjs';
-import { downloadRecommendedLocalModel, inspectModelDownloadState, RECOMMENDED_LOCAL_MODEL } from './src/models/curated-model.mjs';
+import { downloadRecommendedLocalModel, installBundledLocalModel, inspectModelDownloadState, BUNDLED_LOCAL_MODEL, BUNDLED_ASSET_NAME, RECOMMENDED_LOCAL_MODEL } from './src/models/curated-model.mjs';
+import { downloadTools } from './src/device/download-tools.mjs';
 import {
   OPENROUTER_MODEL_NAME,
   OPENROUTER_MODEL_PAGE_URL,
@@ -640,6 +641,7 @@ export default function App() {
       const downloaded = await downloadVerifiedPhoneAgentUpdate({
         update: release,
         fileSystem: FileSystem,
+        downloadTools,
         onProgress: ({ phase, bytesWritten, bytesExpected }) => {
           setUpdateDownload((state) => ({
             ...state,
@@ -739,6 +741,7 @@ export default function App() {
         fileSystem: FileSystem,
         appSource,
         screenTools,
+        downloadTools,
       });
       agentRef.current = agent;
       const initialized = await agent.initialize();
@@ -844,6 +847,7 @@ export default function App() {
     try {
       const model = await downloadRecommendedLocalModel({
         fileSystem: FileSystem,
+        downloadTools,
         onProgress: (progress) => setModelDownload(progress),
       });
       setModelDownload({ phase: 'load', bytesWritten: model.modelBytes, bytesExpected: model.modelBytes });
@@ -864,13 +868,32 @@ export default function App() {
     void (async () => {
       try {
         if (agentRef.current?.getConfiguredModel()) return;
+        // The default model ships inside the APK: install it locally on the
+        // first launch so the assistant works with no download at all.
+        if (downloadTools.isAvailable() && downloadTools.hasBundledAsset(BUNDLED_ASSET_NAME)) {
+          setModelDownload({ phase: 'extract', bytesWritten: 0, bytesExpected: BUNDLED_LOCAL_MODEL.fileBytes });
+          setNotice('Устанавливаем встроенную модель из приложения — скачивать ничего не нужно.');
+          const bundled = await installBundledLocalModel({
+            fileSystem: FileSystem,
+            downloadTools,
+            onProgress: (progress) => setModelDownload(progress),
+          });
+          setModelDownload({ phase: 'load', bytesWritten: bundled.modelBytes, expectedBytes: bundled.modelBytes, bytesExpected: bundled.modelBytes });
+          await agentRef.current.loadLocalModel(bundled);
+          setConfiguredModel(bundled);
+          setLoadedModelId(agentRef.current.getLoadedModelId());
+          setModelDownload(null);
+          setNotice(`${BUNDLED_LOCAL_MODEL.name} установлена из приложения и работает локально.`);
+          return;
+        }
         const state = await inspectModelDownloadState({ fileSystem: FileSystem });
         if (state === 'partial') {
           setNotice('Продолжаем прерванную загрузку модели в фоне — с места остановки, без повторной загрузки.');
           await startRecommendedModelDownload();
         }
-      } catch {
-        // Background resume is best-effort; the download can be retried manually.
+      } catch (error) {
+        setModelDownload(null);
+        setError(safeErrorMessage(error));
       }
     })();
     return undefined;
@@ -1373,18 +1396,21 @@ export default function App() {
             <View style={ui.modelCardTop}>
               <View style={ui.modelIcon}><Text style={ui.modelIconText}>Q</Text></View>
               <View style={{ flex: 1 }}>
-                <Text style={ui.cardEyebrow}>РЕКОМЕНДОВАННАЯ МОДЕЛЬ · СКАЧАТЬ</Text>
+                <Text style={ui.cardEyebrow}>БОЛЕЕ СИЛЬНАЯ МОДЕЛЬ · СКАЧАТЬ</Text>
                 <Text style={ui.modelTitle}>{RECOMMENDED_LOCAL_MODEL.name}</Text>
               </View>
               <Pill tone={configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? 'green' : 'neutral'}>
-                {configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? 'УСТАНОВЛЕНА' : '398 MB'}
+                {configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? 'УСТАНОВЛЕНА' : formatBytes(RECOMMENDED_LOCAL_MODEL.fileBytes)}
               </Pill>
             </View>
             <Text style={ui.modelInfo}>
               {RECOMMENDED_LOCAL_MODEL.license} · {formatBytes(RECOMMENDED_LOCAL_MODEL.fileBytes)} · SHA-256 {RECOMMENDED_LOCAL_MODEL.sha256.slice(0, 12)}…
             </Text>
             <Text style={ui.helperText}>
-              Скачивается один раз и остаётся в памяти приложения — повторно скачивать не нужно. Прерванная загрузка продолжается в фоне с места остановки, приложением можно пользоваться дальше. Проверяется по SHA-256, работает полностью на устройстве. Рекомендуется Wi-Fi.
+              Замена встроенной модели на заметно более сильную. Скачивается один раз и остаётся в памяти приложения.
+              Загрузка идёт в фоне с уведомлением — приложением можно пользоваться дальше или свернуть его; прерванная
+              загрузка продолжается с места остановки. Проверяется по SHA-256, работает полностью на устройстве.
+              Рекомендуется Wi-Fi и примерно 4 ГБ ОЗУ.
             </Text>
             {modelDownload ? (
               <View style={ui.progressWrap}>
@@ -1403,7 +1429,9 @@ export default function App() {
                     ? `Проверяем SHA-256… ${formatBytes(modelDownload.bytesWritten)} из ${formatBytes(modelDownload.bytesExpected)}`
                     : modelDownload.phase === 'load'
                       ? 'Загружаем модель в память…'
-                      : `Скачиваем… ${formatBytes(modelDownload.bytesWritten)} из ${formatBytes(modelDownload.bytesExpected)}`}
+                      : modelDownload.phase === 'extract'
+                        ? `Распаковываем встроенную модель… ${formatBytes(modelDownload.bytesWritten)} из ${formatBytes(modelDownload.bytesExpected)}`
+                        : `Скачиваем… ${formatBytes(modelDownload.bytesWritten)} из ${formatBytes(modelDownload.bytesExpected)}`}
                 </Text>
               </View>
             ) : configuredModel?.id === RECOMMENDED_LOCAL_MODEL.id ? (
