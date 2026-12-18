@@ -794,28 +794,50 @@ export default function App() {
   // the chat while the model is still generating them, instead of after the
   // whole completion. Thoughts render collapsed and expandable.
   const [localStream, setLocalStream] = useState(null);
+  const streamAccumRef = useRef(null);
+  const streamUiTimerRef = useRef(null);
 
   useEffect(() => {
     const agent = agentRef.current;
     if (!ready || typeof agent?.subscribeLocalTokens !== 'function') return undefined;
+    // Tokens arrive many times per second; rendering the whole chat on every
+    // token makes phones lag. Accumulate in a ref and flush the UI at most
+    // every 250ms. The final answer is re-read from the store anyway.
+    const scheduleFlush = () => {
+      if (streamUiTimerRef.current) return;
+      streamUiTimerRef.current = setTimeout(() => {
+        streamUiTimerRef.current = null;
+        setLocalStream(streamAccumRef.current ? { ...streamAccumRef.current } : null);
+      }, 250);
+    };
     const unsubscribe = agent.subscribeLocalTokens(({ taskId, kind, text }) => {
-      setLocalStream((prev) => {
-        const same = prev?.taskId === taskId;
-        return {
-          taskId,
-          answer: (same ? prev.answer : '') + (kind === 'thought' ? '' : text),
-          thought: (same ? prev.thought : '') + (kind === 'thought' ? text : ''),
-        };
-      });
+      const prev = streamAccumRef.current;
+      const same = prev?.taskId === taskId;
+      streamAccumRef.current = {
+        taskId,
+        answer: (same ? prev.answer : '') + (kind === 'thought' ? '' : text),
+        thought: (same ? prev.thought : '') + (kind === 'thought' ? text : ''),
+      };
+      scheduleFlush();
     });
-    return unsubscribe;
+    return () => {
+      unsubscribe();
+      if (streamUiTimerRef.current) {
+        clearTimeout(streamUiTimerRef.current);
+        streamUiTimerRef.current = null;
+      }
+    };
   }, [ready]);
 
   useEffect(() => {
-    if (!localStream) return;
-    const finished = tasks.some((task) => task.id === localStream.taskId
+    const activeId = localStream?.taskId ?? streamAccumRef.current?.taskId;
+    if (!activeId) return;
+    const finished = tasks.some((task) => task.id === activeId
       && ['succeeded', 'failed', 'cancelled', 'expired', 'blocked'].includes(task.state));
-    if (finished) setLocalStream(null);
+    if (finished) {
+      streamAccumRef.current = null;
+      setLocalStream(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks]);
 
@@ -1797,11 +1819,21 @@ export default function App() {
                       && item.task.routePreference !== 'cloud'
                       && localStream?.taskId === item.task.id;
                     const liveText = streamingNow && localStream.answer ? localStream.answer : '';
-                    const liveThoughts = streamingNow && localStream.thought ? localStream.thought : '';
+                    // Live thinking text is not rendered while it streams: huge
+                    // reasoning traces make phones lag. A compact counter is
+                    // shown instead; the full thoughts land in the collapsed
+                    // «Мысли» block when the answer is ready.
+                    const thinkingLive = streamingNow && !liveText && localStream.thought
+                      ? localStream.thought.length
+                      : 0;
                     return (
                       <View key={item.key} style={ui.chatRow}>
                         <View style={{ flexShrink: 1, maxWidth: '88%' }}>
-                          {liveThoughts ? <ThoughtsBlock text={`${liveThoughts}…`} label="Мыслю…" /> : null}
+                          {thinkingLive ? (
+                            <View style={ui.thoughtsWrap}>
+                              <Text style={ui.thoughtsToggleText}>{`💭 Мыслю… ${thinkingLive} символов (скрыто, чтобы не тормозить)`}</Text>
+                            </View>
+                          ) : null}
                           <View style={liveText ? ui.chatBubble : ui.chatBubbleMuted}>
                             <Text selectable={!!liveText} style={liveText ? ui.chatBubbleText : ui.chatWorking}>
                               {liveText
