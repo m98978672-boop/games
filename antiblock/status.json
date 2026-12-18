@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-17T22:17:50.753Z",
+ "updated": "2026-12-18T05:39:58.666Z",
  "relay": true,
  "pages": {
   "antiblock": true,
@@ -7,21 +7,21 @@
  },
  "proxies": {
   "count": 32,
-  "updated": "2026-12-17T18:04:00.413Z"
+  "updated": "2026-12-17T22:29:57.028Z"
  },
  "instances": {
   "invidious": 3,
   "piped": 3,
-  "updated": "2026-12-17T22:17:45.314Z",
+  "updated": "2026-12-18T05:39:55.067Z",
   "stale": false
  },
  "subs": {
-  "jsdelivrVless": 478,
-  "jsdelivrReality": 460,
-  "jsdelivrMobile": 19,
-  "jsdelivrRu": 15,
-  "mirror": 478,
-  "backup": 112
+  "jsdelivrVless": 500,
+  "jsdelivrReality": 495,
+  "jsdelivrMobile": 18,
+  "jsdelivrRu": 7,
+  "mirror": 500,
+  "backup": 142
  },
  "links": {
   "checked": 124,
