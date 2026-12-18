@@ -9,17 +9,21 @@
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="../shared/theme.css">
   <link rel="stylesheet" href="studio.css?v=1.0.0">
+  <link rel="stylesheet" href="easy.css">
 </head>
 <body>
 <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
 
 <div class="studio">
   <header class="topbar">
-    <a class="back" href="../index.html" aria-label="На главную страницу игр">← <span>GAMES</span></a>
+    <a class="back" href="../index.html" aria-label="На главную страницу игр">◈</a>
     <div class="title">
-      <span class="eyebrow">3D-РЕДАКТОР · ДВИЖОК RATCORE</span>
-      <h1>MESH STUDIO</h1>
+      <h1>форма<span>.</span></h1>
+      <span class="eyebrow">твоя 3D-мастерская</span>
     </div>
+    <div class="header-center"><span class="header-active">Редактор</span><span>Создавай без сложностей</span></div>
+    <button class="help-button" id="help-open">✦ &nbsp; Обучение</button>
+    <button class="download-button" id="quick-download">↓ &nbsp; Скачать</button>
     <div class="stats" aria-live="polite">
       <span class="chip" id="stat-meshes">0 моделей</span>
       <span class="chip" id="stat-tris">0 треугольников</span>
@@ -32,11 +36,13 @@
   <main class="workspace">
     <!-- левая панель: создание примитивов и операций -->
     <aside class="panel left" aria-label="Создание модели">
-      <section class="block">
-        <h2>Форма</h2>
+      <div class="panel-heading"><span>БИБЛИОТЕКА</span><b>✳</b></div>
+      <section class="block shapes-block">
+        <div class="section-heading"><div><h2>Добавить форму</h2><p class="hint">Начни с простого объекта</p></div><span>＋</span></div>
         <div class="grid-shapes" id="primitive-list" role="group" aria-label="Добавить примитив"></div>
       </section>
 
+      <details class="advanced"><summary>Дополнительные инструменты <span>⌄</span></summary>
       <section class="block">
         <h2>Самосборка</h2>
         <p class="hint">Нет нужной формы в списке? Напиши название — движок построит её сам.</p>
@@ -116,7 +122,59 @@
       </section>
 
       <section class="block">
-        <h2>Цвет</h2>
+        <h2>Стык моделей</h2>
+        <p class="hint">Зазор считается по мировым габаритам: масштаб и поворот учитываются, поэтому модели встают вплотную, а не «почти».</p>
+        <label class="field compact">
+          <span>Допуск, м</span>
+          <input id="gap-tolerance" type="number" min="0" max="2" step="0.01" value="0.25">
+        </label>
+        <div class="row">
+          <button class="btn" id="btn-snap-x" disabled>Вплотную по X</button>
+          <button class="btn" id="btn-snap-y" disabled>Вплотную по Y</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-close-gaps" disabled>Убрать щели</button>
+        </div>
+        <p class="hint" id="gap-status">Между моделями: —</p>
+      </section>
+      </details>
+      <div class="left-tip"><span>✦</span><div><b>Идея для начала</b><p>Объедини несколько простых форм, чтобы создать что-то своё.</p></div></div>
+    </aside>
+
+    <!-- центр: сцена -->
+    <section class="viewport" aria-label="Сцена">
+      <div class="canvas-heading"><div><span>РАБОЧЕЕ ПРОСТРАНСТВО</span><h2>Твоя сцена <small>✦</small></h2></div><div class="canvas-badge"><i></i> Всё готово к творчеству</div></div>
+      <canvas id="view" tabindex="0" aria-label="Область просмотра модели. Вращение мышью или стрелками, масштаб колесом."></canvas>
+      <div class="viewport-hint" id="viewport-hint">
+        Мышь — вращать · колесо — масштаб · стрелки — вращать · 0 — сброс
+      </div>
+      <div class="edit-overlay" id="edit-overlay" hidden>
+        <span id="edit-gizmo">ПРАВКА</span>
+        <span id="edit-count">выделено 0</span>
+      </div>
+      <div class="viewport-tools" role="group" aria-label="Вид">
+        <button class="vbtn" id="view-front" title="Спереди (1)">Спереди</button>
+        <button class="vbtn" id="view-side" title="Сбоку (3)">Сбоку</button>
+        <button class="vbtn" id="view-top" title="Сверху (7)">Сверху</button>
+        <button class="vbtn" id="view-reset" title="Сброс вида (0)">Сброс</button>
+      </div>
+      <div class="viewport-error" id="viewport-error" hidden>
+        <b>3D недоступен</b>
+        <span id="viewport-error-text">Не удалось создать контекст отрисовки. Модели можно создавать и сохранять — они не пропадут.</span>
+      </div>
+    </section>
+
+    <!-- правая панель: сцена и действия -->
+    <aside class="panel right" aria-label="Модели в сцене">
+      <div class="panel-heading"><span>НАСТРОЙКИ</span><b>⚙</b></div>
+      <section class="block grow">
+        <h2>Объекты сцены <span class="scene-label">СЛОИ</span></h2>
+        <h2 class="scene-counter">В сцене <span class="muted" id="scene-count">0</span></h2>
+        <ul class="scene-list" id="scene-list" aria-label="Список моделей"></ul>
+      </section>
+
+      <section class="block">
+        <h2>Цвет объекта</h2><p class="hint">Выбери оттенок для модели</p>
         <div class="swatches" id="color-row" role="group" aria-label="Цвет модели"></div>
         <label class="field compact">
           <span>Свой цвет</span>
@@ -125,8 +183,8 @@
       </section>
 
       <section class="block texture-block">
-        <h2>Текстура</h2>
-        <p class="hint">Рисунок делает движок и запекает его в модель: цвет каждой грани берётся из текстуры по UV. Модель остаётся одним мешем, и её можно править дальше.</p>
+        <h2>Материалы</h2>
+        <p class="hint">Выбери рисунок и нажми «Наложить».</p>
         <div class="texture-grid" id="texture-list" role="group" aria-label="Текстура модели"></div>
         <div class="row">
           <label class="field compact">
@@ -152,53 +210,6 @@
       </section>
 
       <section class="block">
-        <h2>Стык моделей</h2>
-        <p class="hint">Зазор считается по мировым габаритам: масштаб и поворот учитываются, поэтому модели встают вплотную, а не «почти».</p>
-        <label class="field compact">
-          <span>Допуск, м</span>
-          <input id="gap-tolerance" type="number" min="0" max="2" step="0.01" value="0.25">
-        </label>
-        <div class="row">
-          <button class="btn" id="btn-snap-x" disabled>Вплотную по X</button>
-          <button class="btn" id="btn-snap-y" disabled>Вплотную по Y</button>
-        </div>
-        <div class="row">
-          <button class="btn" id="btn-close-gaps" disabled>Убрать щели</button>
-        </div>
-        <p class="hint" id="gap-status">Между моделями: —</p>
-      </section>
-    </aside>
-
-    <!-- центр: сцена -->
-    <section class="viewport" aria-label="Сцена">
-      <canvas id="view" tabindex="0" aria-label="Область просмотра модели. Вращение мышью или стрелками, масштаб колесом."></canvas>
-      <div class="viewport-hint" id="viewport-hint">
-        Мышь — вращать · колесо — масштаб · стрелки — вращать · 0 — сброс
-      </div>
-      <div class="edit-overlay" id="edit-overlay" hidden>
-        <span id="edit-gizmo">ПРАВКА</span>
-        <span id="edit-count">выделено 0</span>
-      </div>
-      <div class="viewport-tools" role="group" aria-label="Вид">
-        <button class="vbtn" id="view-front" title="Спереди (1)">Спереди</button>
-        <button class="vbtn" id="view-side" title="Сбоку (3)">Сбоку</button>
-        <button class="vbtn" id="view-top" title="Сверху (7)">Сверху</button>
-        <button class="vbtn" id="view-reset" title="Сброс вида (0)">Сброс</button>
-      </div>
-      <div class="viewport-error" id="viewport-error" hidden>
-        <b>3D недоступен</b>
-        <span id="viewport-error-text">Не удалось создать контекст отрисовки. Модели можно создавать и сохранять — они не пропадут.</span>
-      </div>
-    </section>
-
-    <!-- правая панель: сцена и действия -->
-    <aside class="panel right" aria-label="Модели в сцене">
-      <section class="block grow">
-        <h2>В сцене <span class="muted" id="scene-count">0</span></h2>
-        <ul class="scene-list" id="scene-list" aria-label="Список моделей"></ul>
-      </section>
-
-      <section class="block">
         <h2>Действия</h2>
         <div class="actions">
           <button class="btn" id="btn-undo" title="Отменить (Ctrl+Z)">Отменить</button>
@@ -211,10 +222,10 @@
       <section class="block">
         <h2>Сохранить</h2>
         <div class="actions">
-          <button class="btn" id="btn-export-obj">Скачать описание</button>
+          <button class="btn" id="btn-export-obj">Скачать OBJ</button>
           <button class="btn primary" id="btn-export-json">Скачать проект</button>
         </div>
-        <p class="note" id="export-note">JSON — проект целиком: модели, цвета, позиции и операции. Его можно открыть заново и продолжить.</p>
+        <p class="note" id="export-note">OBJ — геометрия модели; JSON — данные проекта.</p>
       </section>
 
       <section class="block">
@@ -224,6 +235,9 @@
     </aside>
   </main>
 
+  <div class="tutorial" id="tutorial" role="dialog" aria-label="Первые шаги" aria-modal="false">
+    <div class="tutorial-icon">✦</div><div class="tutorial-copy"><div class="tutorial-top"><span>ПЕРВЫЕ ШАГИ</span><button id="tutorial-close" aria-label="Закрыть обучение">×</button></div><h3 id="tutorial-title">Привет! Давай творить</h3><p id="tutorial-text">Это твоя мастерская. Здесь можно собрать свою первую 3D-модель всего за пару минут.</p><div class="tutorial-bottom"><div class="tutorial-dots"><i class="active"></i><i></i><i></i><i></i></div><button id="tutorial-next">Начать <span>→</span></button></div></div>
+  </div>
   <footer class="statusbar" role="status" aria-live="polite">
     <span id="status-text">Готово</span>
     <span class="spacer"></span>
@@ -234,5 +248,6 @@
 <script src="../shared/engine.js"></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
 <script src="studio.bundle.js?v=1.0.0" defer></script>
+<script src="easy.js" defer></script>
 </body>
 </html>
