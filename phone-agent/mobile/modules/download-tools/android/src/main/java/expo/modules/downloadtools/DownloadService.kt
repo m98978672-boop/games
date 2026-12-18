@@ -164,7 +164,7 @@ class DownloadService : Service() {
         partial.delete()
       }
       DownloadBridge.progress(target.length(), target.length())
-      return mapOf("ok" to true, "path" to target.absolutePath, "bytes" to target.length(), "sha256" to hash, "resumed" to resumedFrom > 0)
+      return mapOf("ok" to true, "path" to target.absolutePath, "bytes" to target.length(), "sha256" to hash, "resumed" to (resumedFrom > 0))
     } finally {
       connection.disconnect()
     }
