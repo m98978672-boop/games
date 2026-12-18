@@ -9,7 +9,8 @@
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="../shared/theme.css">
   <link rel="stylesheet" href="studio.css?v=1.0.0">
-  <link rel="stylesheet" href="easy.css">
+  <link rel="stylesheet" href="easy.css?v=2">
+  <link rel="stylesheet" href="workspace.css?v=1">
 </head>
 <body>
 <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
@@ -33,23 +34,26 @@
     </div>
   </header>
 
+  <nav class="workspace-toolbar" aria-label="Основные действия">
+    <div class="toolbar-group"><span class="toolbar-label">ИСТОРИЯ</span>
+          <button class="btn" id="btn-undo" title="Отменить (Ctrl+Z)">Отменить</button>
+          <button class="btn" id="btn-redo" title="Повторить (Ctrl+Shift+Z)">Повторить</button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="toolbar-group"><span class="toolbar-label">ОБЪЕКТ</span>
+          <button class="btn" id="btn-duplicate" title="Дублировать выбранную (Ctrl+D)">Дублировать</button>
+          <button class="btn danger" id="btn-delete" title="Удалить выбранную (Delete)">Удалить</button>
+    </div>
+    <span class="toolbar-spacer"></span>
+    <span class="toolbar-hint">Выбери объект справа · создавай формы слева</span>
+  </nav>
   <main class="workspace">
     <!-- левая панель: создание примитивов и операций -->
     <aside class="panel left" aria-label="Создание модели">
-      <div class="panel-heading"><span>БИБЛИОТЕКА</span><b>✳</b></div>
+      <div class="panel-heading"><span>ИНСТРУМЕНТЫ</span><b>＋</b></div>
       <section class="block shapes-block">
         <div class="section-heading"><div><h2>Добавить форму</h2><p class="hint">Начни с простого объекта</p></div><span>＋</span></div>
         <div class="grid-shapes" id="primitive-list" role="group" aria-label="Добавить примитив"></div>
-      </section>
-
-      <details class="advanced"><summary>Дополнительные инструменты <span>⌄</span></summary>
-      <section class="block">
-        <h2>Самосборка</h2>
-        <p class="hint">Нет нужной формы в списке? Напиши название — движок построит её сам.</p>
-        <div class="row">
-          <input class="field" id="auto-name" type="text" placeholder="стол, колесо, бочка, робот…" aria-label="Название модели для самосборки" />
-          <button class="btn" type="button" id="btn-auto">Собрать</button>
-        </div>
       </section>
 
       <section class="block edit-block">
@@ -80,6 +84,17 @@
           <button class="btn" id="btn-edit-cancel" disabled>Отменить правку</button>
         </div>
         <p class="hint" id="edit-status">Правка выключена. Модель выбирается в списке справа.</p>
+      </section>
+
+
+      <details class="advanced"><summary>Дополнительные инструменты <span>⌄</span></summary>
+      <section class="block">
+        <h2>Самосборка</h2>
+        <p class="hint">Нет нужной формы в списке? Напиши название — движок построит её сам.</p>
+        <div class="row">
+          <input class="field" id="auto-name" type="text" placeholder="стол, колесо, бочка, робот…" aria-label="Название модели для самосборки" />
+          <button class="btn" type="button" id="btn-auto">Собрать</button>
+        </div>
       </section>
 
       <section class="block">
@@ -138,12 +153,12 @@
         <p class="hint" id="gap-status">Между моделями: —</p>
       </section>
       </details>
-      <div class="left-tip"><span>✦</span><div><b>Идея для начала</b><p>Объедини несколько простых форм, чтобы создать что-то своё.</p></div></div>
+
     </aside>
 
     <!-- центр: сцена -->
     <section class="viewport" aria-label="Сцена">
-      <div class="canvas-heading"><div><span>РАБОЧЕЕ ПРОСТРАНСТВО</span><h2>Твоя сцена <small>✦</small></h2></div><div class="canvas-badge"><i></i> Всё готово к творчеству</div></div>
+      <div class="canvas-heading"><div><span>3D-ВИД</span></div></div>
       <canvas id="view" tabindex="0" aria-label="Область просмотра модели. Вращение мышью или стрелками, масштаб колесом."></canvas>
       <div class="viewport-hint" id="viewport-hint">
         Мышь — вращать · колесо — масштаб · стрелки — вращать · 0 — сброс
@@ -166,7 +181,7 @@
 
     <!-- правая панель: сцена и действия -->
     <aside class="panel right" aria-label="Модели в сцене">
-      <div class="panel-heading"><span>НАСТРОЙКИ</span><b>⚙</b></div>
+      <div class="panel-heading"><span>СЦЕНА И СВОЙСТВА</span><b>⚙</b></div>
       <section class="block grow">
         <h2>Объекты сцены <span class="scene-label">СЛОИ</span></h2>
         <h2 class="scene-counter">В сцене <span class="muted" id="scene-count">0</span></h2>
@@ -207,16 +222,6 @@
           <button class="btn" id="btn-texture-clear" disabled>Снять</button>
         </div>
         <p class="hint" id="texture-status">Выберите модель и нажмите на рисунок.</p>
-      </section>
-
-      <section class="block">
-        <h2>Действия</h2>
-        <div class="actions">
-          <button class="btn" id="btn-undo" title="Отменить (Ctrl+Z)">Отменить</button>
-          <button class="btn" id="btn-redo" title="Повторить (Ctrl+Shift+Z)">Повторить</button>
-          <button class="btn" id="btn-duplicate" title="Дублировать выбранную (Ctrl+D)">Дублировать</button>
-          <button class="btn danger" id="btn-delete" title="Удалить выбранную (Delete)">Удалить</button>
-        </div>
       </section>
 
       <section class="block">
