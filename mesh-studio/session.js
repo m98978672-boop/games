@@ -230,3 +230,33 @@ export function applyMerge(session, threshold = 1e-4) {
 /* То, чем пользуется интерфейс при выборе мышью: так ему достаточно
    одного импорта из session.js, а не двух. */
 export { pickTriangle, nearestVertex, triangleNormal };
+
+/* Уплотняем сетку без изменения силуэта; общие рёбра имеют общую вершину. */
+export function subdivideForClay(mesh, levels = 1) {
+  let positions = Array.from(mesh.positions), indices = Array.from(mesh.indices);
+  for (let level = 0; level < levels; level++) {
+    const points = [], remap = [], welded = new Map();
+    for (let i = 0; i < positions.length; i += 3) {
+      const key = positions.slice(i, i + 3).map(n => Math.round(n * 1e6)).join(',');
+      if (!welded.has(key)) { welded.set(key, points.length / 3); points.push(...positions.slice(i, i + 3)); }
+      remap.push(welded.get(key));
+    }
+    const edges = new Map(), next = [];
+    function midpoint(a, b) {
+      const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+      if (!edges.has(key)) {
+        const i = points.length / 3;
+        points.push((points[a*3]+points[b*3])/2, (points[a*3+1]+points[b*3+1])/2, (points[a*3+2]+points[b*3+2])/2);
+        edges.set(key, i);
+      }
+      return edges.get(key);
+    }
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = remap[indices[i]], b = remap[indices[i+1]], c = remap[indices[i+2]];
+      const ab = midpoint(a,b), bc = midpoint(b,c), ca = midpoint(c,a);
+      next.push(a,ab,ca, ab,b,bc, ca,bc,c, ab,bc,ca);
+    }
+    positions = points; indices = next;
+  }
+  return { positions, indices };
+}
