@@ -7,6 +7,7 @@
    Здесь только интерфейс. Геометрия и рендер — в движке (RatCore),
    операции над сценой — в core.js, стык с движком — в engine-adapter.js.
    ============================================================ */
+import { fly, look, pan, scaleMesh } from './navigation.js';
 import {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
   createHistory, sceneStats, sceneQuality, sceneBounds, sceneGaps, gapSummary,
@@ -15,7 +16,7 @@ import {
 import {
   SHAPES, createShape, createAuto, measureQuality, createLathe, createExtrude, createLayer,
   moveItem, recolorItem, removeItem as engineRemove, capture, exportScene,
-  meshData, replaceMesh, placeItem, projectPoint, rayFromPixel,
+  meshData, replaceMesh, placeItem, placeMesh, projectPoint, rayFromPixel,
   TEXTURES, generateTexture, applyTexture, bakeTexture, exportOBJ,
   snapTogether, snapAll, closeGaps, gapBetween, touchSides,
 } from './engine-adapter.js';
@@ -48,6 +49,7 @@ const state = {
   viewW: 0,
   viewH: 0,
   // Правка формы: пока выключена, редактор ведёт себя как раньше.
+  freeCamera: false,
   editing: false,
   edit: null,
   drag: null,
@@ -474,6 +476,9 @@ function updateButtons() {
     const el = $(id);
     if (el) el.disabled = !hasSelection;
   }
+  for (const id of ['#scale-apply', '#scale-up', '#scale-down']) {
+    const el = $(id); if (el) el.disabled = !hasSelection || state.editing;
+  }
   for (const id of ['#btn-snap-x', '#btn-snap-y', '#btn-close-gaps']) {
     const el = $(id);
     if (el) el.disabled = state.scene.length < 2;
@@ -618,39 +623,44 @@ function makeLayer() {
   }
 }
 
+function applyObjectScale(factors) {
+  const item = currentItem();
+  if (!item || state.editing) { say('Выберите объект и завершите лепку перед изменением размера.', 'warn'); return; }
+  try {
+    const arrays = scaleMesh(meshData(state.engine, item.mesh), factors);
+    const updated = replaceMesh(state.engine, item, arrays);
+    commit(replaceItem(state.scene, item.id, updated), `Размер изменён: ${item.name}`);
+  } catch (err) { fail(err); }
+}
+
+/* История хранит неизменяемые меши. Возвращаем в движок именно их,
+   а не пытаемся заново собрать изменённые модели по старым рецептам. */
+function restoreHistoryScene(snapshot) {
+  for (const item of state.scene) engineRemove(state.engine, item);
+  return snapshot.map(item => {
+    const placed = placeMesh(state.engine, item.mesh, item.position, item);
+    return { ...item, entityId: placed.id, position: [placed.x, placed.y, placed.h] };
+  });
+}
+
 function doUndo() {
+  if (state.editing) { say('Сначала примените или отмените лепку.', 'warn'); return; }
   const prev = history.undo();
   if (!prev) { say('Отменять нечего'); return; }
-  // Сцену движка приводим к состоянию истории: убираем лишние модели.
-  for (const item of state.scene) {
-    if (!prev.some((m) => m.id === item.id)) engineRemove(state.engine, item);
-  }
-  state.scene = prev;
-  if (state.selected && !state.scene.some((m) => m.id === state.selected)) state.selected = null;
-  renderList();
-  state.dirty = true;
-  scheduleRender();
-  say('Отменено');
+  try { state.scene = restoreHistoryScene(prev); }
+  catch (err) { fail(err); return; }
+  if (state.selected && !state.scene.some(m => m.id === state.selected)) state.selected = null;
+  renderList(); state.dirty = true; scheduleRender(); say('Отменено');
 }
 
 function doRedo() {
+  if (state.editing) { say('Сначала примените или отмените лепку.', 'warn'); return; }
   const next = history.redo();
   if (!next) { say('Повторять нечего'); return; }
-  for (const item of next) {
-    if (!state.scene.some((m) => m.id === item.id)) {
-      // Модель была в истории, но убрана из сцены движка — вернуть нельзя
-      // без повторного создания. Восстанавливаем по рецепту.
-      try {
-        const rebuilt = rebuild(item);
-        if (rebuilt) attach(rebuilt, item);
-      } catch { /* ниже сообщим честно */ }
-    }
-  }
-  state.scene = next;
-  renderList();
-  state.dirty = true;
-  scheduleRender();
-  say('Повторено');
+  try { state.scene = restoreHistoryScene(next); }
+  catch (err) { fail(err); return; }
+  if (state.selected && !state.scene.some(m => m.id === state.selected)) state.selected = null;
+  renderList(); state.dirty = true; scheduleRender(); say('Повторено');
 }
 
 function rebuild(item) {
@@ -672,7 +682,8 @@ function doDuplicate() {
   const item = state.scene.find((m) => m.id === state.selected);
   if (!item) return;
   try {
-    const copy = rebuild(item);
+    const placed = placeMesh(state.engine, item.mesh, item.position, item);
+    const copy = { ...item, id: `copy-${Date.now()}-${placed.id}`, entityId: placed.id, position: [placed.x, placed.y, placed.h] };
     copy.base = item.base;
     const result = duplicateItem(state.scene, item.id, () => copy.id);
     copy.name = result.copy.name;
@@ -725,6 +736,7 @@ function currentItem() {
 /* Начать правку выбранной модели: берём её геометрию у движка и заводим
    сессию. Без движка править нечего — честно говорим об этом. */
 function beginEdit() {
+  setFreeCamera(false);
   const item = currentItem();
   if (!item) { editStatus('Сначала выберите модель в списке справа.', 'error'); return false; }
   try {
@@ -736,6 +748,7 @@ function beginEdit() {
     $('#edit-proportional').checked = true;
     $('#edit-snap').value = '0';
     state.editing = true;
+    updateButtons();
     syncEditUI();
     editStatus(`Правка «${item.name}»: ${arrays.positions.length / 3} вершин, ${arrays.indices.length / 3} граней. Тяните мышью или выберите инструмент.`, 'ok');
     refreshOverlay();
@@ -764,6 +777,7 @@ function endEdit({ apply = false } = {}) {
   }
   state.editing = false;
   state.edit = null;
+  updateButtons();
   state.drag = null;
   syncEditUI();
   refreshOverlay();
@@ -1267,10 +1281,28 @@ function buildSwatches() {
   }
 }
 
+function setFreeCamera(enabled) {
+  if (enabled && state.editing) { say('Сначала примените или отмените лепку.', 'warn'); return; }
+  state.freeCamera = enabled;
+  const button = $('#camera-fly'), pad = $('#camera-pad');
+  if (button) { button.setAttribute('aria-pressed', String(enabled)); button.textContent = enabled ? 'Выйти из свободной камеры' : 'Свободная камера'; }
+  if (pad) pad.hidden = !enabled;
+  const hint = $('#viewport-hint');
+  if (hint) hint.textContent = enabled ? 'Мышь — смотреть · W A S D — двигаться · Q / E — вниз / вверх' : 'Перетаскивание — вращать · Shift + мышь — сдвиг · колесо — приблизить';
+}
+function moveCamera(direction, amount = 0.35) {
+  const dirs = { forward:[1,0,0], back:[-1,0,0], left:[0,-1,0], right:[0,1,0], up:[0,0,1], down:[0,0,-1] };
+  const v = dirs[direction]; if (!v) return;
+  state.camera = fly(state.camera, ...v, amount);
+  state.dirty = true; scheduleRender();
+}
+
 function bindPointer() {
   const canvas = $('#view');
   if (!canvas) return;
   let dragging = false;
+  let dragMode = 'orbit';
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   let lastX = 0;
   let lastY = 0;
 
@@ -1302,6 +1334,8 @@ function bindPointer() {
     }
 
     dragging = true;
+    dragMode = state.freeCamera ? 'look' : (e.shiftKey || e.button === 1 || e.button === 2) ? 'pan' : 'orbit';
+    if (e.preventDefault) e.preventDefault();
     lastX = e.clientX;
     lastY = e.clientY;
     canvas.setPointerCapture(e.pointerId);
@@ -1350,7 +1384,10 @@ function bindPointer() {
       return;
     }
     if (!dragging) return;
-    orbit(e.clientX - lastX, e.clientY - lastY);
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (dragMode === 'look') { state.camera = look(state.camera, dx, dy); state.dirty = true; }
+    else if (dragMode === 'pan') { state.camera = pan(state.camera, dx, dy, state.viewH); state.dirty = true; }
+    else orbit(dx, dy);
     lastX = e.clientX;
     lastY = e.clientY;
     scheduleRender();
@@ -1425,6 +1462,12 @@ function bindKeys() {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const ctrl = e.ctrlKey || e.metaKey;
+    if (state.freeCamera && !ctrl && !e.altKey) {
+      const map = { w:'forward', ц:'forward', s:'back', ы:'back', a:'left', ф:'left', d:'right', в:'right', q:'down', й:'down', e:'up', у:'up' };
+      const direction = map[e.key.toLowerCase()];
+      if (direction) { e.preventDefault(); moveCamera(direction, e.shiftKey ? 0.8 : 0.35); return; }
+      if (e.key === 'Escape') { setFreeCamera(false); return; }
+    }
     if (ctrl && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) doRedo(); else doUndo();
@@ -1459,6 +1502,19 @@ function bindKeys() {
 }
 
 function bindButtons() {
+  const flyButton = $('#camera-fly');
+  if (flyButton) flyButton.addEventListener('click', () => setFreeCamera(!state.freeCamera));
+  const pad = $('#camera-pad');
+  if (pad) pad.addEventListener('click', e => { const button = e.target.closest('[data-fly]'); if (button && state.freeCamera) moveCamera(button.dataset.fly); });
+  const scaleApply = $('#scale-apply');
+  if (scaleApply) scaleApply.addEventListener('click', () => {
+    const inputs = ['#scale-x', '#scale-y', '#scale-z'].map(id => $(id));
+    const factors = inputs.map(el => Number(el.value));
+    applyObjectScale(factors);
+  });
+  const scaleUp = $('#scale-up'), scaleDown = $('#scale-down');
+  if (scaleUp) scaleUp.addEventListener('click', () => applyObjectScale([1.1,1.1,1.1]));
+  if (scaleDown) scaleDown.addEventListener('click', () => applyObjectScale([1/1.1,1/1.1,1/1.1]));
   const autoBtn = $('#btn-auto');
   if (autoBtn) autoBtn.addEventListener('click', makeAuto);
   const autoInput = $('#auto-name');
@@ -1522,6 +1578,7 @@ function boot() {
     state.scene = addItem([], item);
     item.name = 'Куб 1';
     state.selected = item.id;
+    history.init(state.scene);
     renderList();
     resetCamera();
   } catch (err) {

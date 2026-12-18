@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="../shared/tokens.css">
   <link rel="stylesheet" href="studio.css?v=1.0.0">
   <link rel="stylesheet" href="easy.css?v=2">
-  <link rel="stylesheet" href="workspace.css?v=2">
+  <link rel="stylesheet" href="workspace.css?v=3">
 </head>
 <body>
 <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
@@ -163,11 +163,22 @@
       <div class="canvas-heading"><div><span>3D-ВИД</span></div></div>
       <canvas id="view" tabindex="0" aria-label="Область просмотра модели. Вращение мышью или стрелками, масштаб колесом."></canvas>
       <div class="viewport-hint" id="viewport-hint">
-        Мышь — вращать · колесо — масштаб · стрелки — вращать · 0 — сброс
+        Перетаскивание — вращать · Shift + мышь — сдвиг · колесо — приблизить
       </div>
       <div class="edit-overlay" id="edit-overlay" hidden>
         <span id="edit-gizmo">ПРАВКА</span>
         <span id="edit-count">выделено 0</span>
+      </div>
+      <div class="camera-controls" aria-label="Свободная камера">
+        <button class="vbtn" id="camera-fly" type="button" aria-pressed="false" title="Свободная камера: WASD, Q/E, мышь">Свободная камера</button>
+        <div class="camera-pad" id="camera-pad" hidden>
+          <button type="button" class="vbtn" data-fly="up" title="Вверх">↑</button>
+          <button type="button" class="vbtn" data-fly="forward" title="Вперёд">Вперёд</button>
+          <button type="button" class="vbtn" data-fly="down" title="Вниз">↓</button>
+          <button type="button" class="vbtn" data-fly="left" title="Влево">←</button>
+          <button type="button" class="vbtn" data-fly="back" title="Назад">Назад</button>
+          <button type="button" class="vbtn" data-fly="right" title="Вправо">→</button>
+        </div>
       </div>
       <div class="viewport-tools" role="group" aria-label="Вид">
         <button class="vbtn" id="view-front" title="Спереди (1)">Спереди</button>
@@ -188,6 +199,19 @@
         <h2>Объекты сцены <span class="scene-label">СЛОИ</span></h2>
         <h2 class="scene-counter">В сцене <span class="muted" id="scene-count">0</span></h2>
         <ul class="scene-list" id="scene-list" aria-label="Список моделей"></ul>
+      </section>
+
+      <section class="block scale-block">
+        <h2>Размер модели</h2>
+        <p class="hint">Множители относительно текущего размера. 2 — в два раза больше, 0,5 — меньше.</p>
+        <div class="scale-fields">
+          <label class="field"><span>Ширина X</span><input id="scale-x" type="number" min="0.01" max="100" step="0.1" value="1"></label>
+          <label class="field"><span>Высота Y</span><input id="scale-y" type="number" min="0.01" max="100" step="0.1" value="1"></label>
+          <label class="field"><span>Глубина Z</span><input id="scale-z" type="number" min="0.01" max="100" step="0.1" value="1"></label>
+        </div>
+        <button class="btn" id="scale-apply" type="button">Изменить размер</button>
+        <div class="row scale-quick"><button class="btn" id="scale-down" type="button">− Уменьшить</button><button class="btn" id="scale-up" type="button">＋ Увеличить</button></div>
+        <p class="hint">Масштабирование заменяет геометрию; нанесённая текстура может сброситься.</p>
       </section>
 
       <section class="block">
@@ -253,7 +277,7 @@
 <!-- Движок должен загрузиться до запуска редактора, даже при медленной сети. -->
 <script src="../ratcore/ratcore.bundle.js" defer></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
-<script src="studio.bundle.js?v=2.0.0" defer></script>
+<script src="studio.bundle.js?v=3.0.0" defer></script>
 <script src="easy.js" defer></script>
 </body>
 </html>

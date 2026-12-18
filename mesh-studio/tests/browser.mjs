@@ -105,7 +105,7 @@ function makeEl(tag = 'div', id = '') {
 // Поля, кнопки и контейнеры, которые ищет studio.js.
 const ids = [
   'stat-meshes', 'stat-tris', 'stat-scene-tris', 'stat-quality', 'primitive-list',
-  'auto-name', 'btn-auto',
+  'auto-name', 'btn-auto', 'camera-fly', 'camera-pad', 'scale-x', 'scale-y', 'scale-z', 'scale-apply', 'scale-down', 'scale-up',
   'lathe-profile', 'lathe-segments', 'btn-lathe', 'extrude-shape',
   'extrude-depth', 'btn-extrude', 'layer-expr', 'layer-voxel', 'btn-layer',
   'color-row', 'color-custom', 'view', 'viewport-hint', 'viewport-error',
@@ -136,6 +136,7 @@ elements.get('extrude-depth').value = '1';
 elements.get('layer-expr').value = '(0;0)h3(1,0;0,1)';
 elements.get('layer-voxel').value = '0.25';
 elements.get('color-custom').value = '#8fb8d8';
+for (const id of ['scale-x', 'scale-y', 'scale-z']) elements.get(id).value = '1';
 elements.get('auto-name').value = 'стол';
 elements.get('edit-snap').value = '0.1';
 elements.get('edit-radius').value = '0.8';
@@ -593,6 +594,28 @@ console.log('Правка формы: режим, инструменты, при
     elements.get('edit-status').textContent);
   check('сцена на месте после отмены', sceneList3.children.length === countBefore,
     `${countBefore} → ${sceneList3.children.length}`);
+}
+
+console.log('Камера и масштаб');
+{
+  const fly = elements.get('camera-fly');
+  fly.click();
+  check('свободная камера включается', fly.getAttribute('aria-pressed') === 'true');
+  check('панель движения видна', !elements.get('camera-pad').hidden);
+  fly.click();
+  check('свободная камера выключается', fly.getAttribute('aria-pressed') === 'false');
+  const list = elements.get('scene-list');
+  if (list.children.length) {
+    const li = list.children[0];
+    if (li.getAttribute('aria-selected') !== 'true') li.click();
+    elements.get('scale-x').value = '2';
+    elements.get('scale-apply').click();
+    check('масштабирование срабатывает', /Размер изменён/.test(elements.get('status-text').textContent), elements.get('status-text').textContent);
+    elements.get('btn-undo').click();
+    check('масштабирование можно отменить', /Отменено/.test(elements.get('status-text').textContent), elements.get('status-text').textContent);
+    elements.get('btn-redo').click();
+    check('масштабирование можно повторить', /Повторено/.test(elements.get('status-text').textContent), elements.get('status-text').textContent);
+  }
 }
 
 console.log('Статус и плашка движка');

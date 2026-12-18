@@ -6,7 +6,7 @@
   "description": "MESH STUDIO — редактор 3D-моделей на движке RatCore: примитивы, тела вращения, экструзия, воксели и правка формы по вершинам",
   "scripts": {
     "build": "esbuild studio.js --bundle --minify --format=iife --target=es2019 --outfile=studio.bundle.js",
-    "test": "node tests/core.mjs && node tests/edit.mjs && node tests/engine.mjs && node tests/browser.mjs"
+    "test": "node tests/core.mjs && node tests/edit.mjs && node tests/engine.mjs && node tests/browser.mjs && node tests/navigation.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
