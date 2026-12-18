@@ -1,0 +1,85 @@
+name: Phone Agent release asset verification
+
+# Verifies the published release assets by re-downloading them on a GitHub
+# runner (where release storage is reachable) and recording the computed
+# SHA-256 in the release body, which is readable through the API from any
+# environment. Runs only when this file changes, so it never races the APK
+# build workflow.
+
+on:
+  push:
+    branches:
+      - arena/51334623-games
+    paths:
+      - '.github/workflows/phone-agent-verify-release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify-release-assets:
+    name: Re-download release assets and record verified hashes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERIFY_TAG: phone-agent-preview-37-1
+    steps:
+      - name: Download the release assets and verify SHA-256 agreement
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/verify"
+          mkdir -p "$work"
+          cd "$work"
+          gh release download "$VERIFY_TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern 'PhoneAgent-Android-preview.apk' \
+            --pattern 'SHA256SUMS.txt'
+          test -s PhoneAgent-Android-preview.apk
+          test -s SHA256SUMS.txt
+
+          recorded="$(cut -d' ' -f1 SHA256SUMS.txt | tr -d '[:space:]')"
+          actual="$(sha256sum PhoneAgent-Android-preview.apk | cut -d' ' -f1)"
+          apk_size="$(stat -c%s PhoneAgent-Android-preview.apk)"
+          sums_size="$(stat -c%s SHA256SUMS.txt)"
+          status='MISMATCH'
+          if [[ "$recorded" == "$actual" ]]; then
+            status='VERIFIED'
+          fi
+
+          {
+            echo "## Phone Agent release asset verification"
+            echo "- Tag: \`$VERIFY_TAG\`"
+            echo "- Result: **$status**"
+            echo "- APK bytes (as served by GitHub): $apk_size"
+            echo "- APK SHA-256 (computed on the runner): \`$actual\`"
+            echo "- SHA256SUMS.txt bytes: $sums_size, recorded hash: \`$recorded\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Record the verification in the release body (marker-delimited so
+          # re-runs replace the previous block instead of stacking).
+          body="$RUNNER_TEMP/release-body.md"
+          cleaned="$RUNNER_TEMP/release-body-cleaned.md"
+          final="$RUNNER_TEMP/release-body-final.md"
+          gh release view "$VERIFY_TAG" --repo "$GITHUB_REPOSITORY" --json body -q .body > "$body"
+          awk '/<!-- phone-agent-verify:start -->/{skip=1; next} /<!-- phone-agent-verify:end -->/{skip=0; next} !skip{print}' "$body" > "$cleaned"
+          {
+            cat "$cleaned"
+            echo ''
+            echo '<!-- phone-agent-verify:start -->'
+            echo "### Проверка целостности (повторное скачивание из хранилища релизов GitHub)"
+            echo "- Метка: \`$VERIFY_TAG\`"
+            echo "- Результат: **$status** — SHA256SUMS.txt совпадает с APK"
+            echo "- APK в байтах (как отдаёт GitHub): $apk_size"
+            echo "- SHA-256 APK (посчитан на раннере): \`$actual\`"
+            echo "- SHA256SUMS.txt: $sums_size байт, записанный хэш: \`$recorded\`"
+            echo '<!-- phone-agent-verify:end -->'
+          } > "$final"
+          gh release edit "$VERIFY_TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$final"
+
+          if [[ "$status" != 'VERIFIED' ]]; then
+            echo "::error::SHA256SUMS.txt does not match the downloaded APK."
+            exit 1
+          fi
