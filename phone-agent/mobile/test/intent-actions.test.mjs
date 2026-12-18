@@ -12,6 +12,7 @@ import {
   htmlToText,
   parseWebSearchResults,
   buildActionFollowUpPrompt,
+  buildStopReportPrompt,
 } from '../src/device/intent-actions.mjs';
 
 test('every allowlisted device action validates and normalizes its parameters', () => {
@@ -834,4 +835,95 @@ test('the device prompt demands real device facts before answering', () => {
   assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /write_app_source/);
   assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /PhoneAgentProjects/);
   assert.ok(INTENT_ACTION_IDS.includes('draw_image') && INTENT_ACTION_IDS.includes('write_app_source'));
+});
+
+
+test('type_text, press_key and scroll_screen validate and drive the screen tools', async () => {
+  assert.deepEqual(validateDeviceActionSpec({ action: 'type_text', text: 'привет мир', field: 'Поиск' }), {
+    action: 'type_text',
+    params: { text: 'привет мир', field: 'Поиск' },
+  });
+  assert.deepEqual(validateDeviceActionSpec({ action: 'type_text', text: 'bare' }).params, { text: 'bare' });
+  assert.throws(() => validateDeviceActionSpec({ action: 'press_key', key: 'enter' }), /back, home, recents/);
+  assert.deepEqual(validateDeviceActionSpec({ action: 'press_key', key: 'Back' }).params, { key: 'back' });
+  assert.throws(() => validateDeviceActionSpec({ action: 'scroll_screen', direction: 'sideways' }), /down or up/);
+  assert.deepEqual(validateDeviceActionSpec({ action: 'scroll_screen', direction: 'UP' }).params, { direction: 'up' });
+
+  const calls = [];
+  const worker = createDeviceIntentActionWorker({
+    linking: { openURL: async () => {} },
+    screenTools: {
+      typeText: async (text, field) => { calls.push(['typeText', text, field]); return { ok: true, typedLength: text.length, packageName: 'com.android.chrome' }; },
+      pressKey: async (key) => { calls.push(['pressKey', key]); return { ok: true, key }; },
+      scrollScreen: async (direction) => { calls.push(['scrollScreen', direction]); return { ok: true, direction, packageName: 'com.android.chrome' }; },
+    },
+  });
+
+  const typed = await worker.executor.execute({
+    kind: 'native-action', actionId: 'type_text', dataClass: 'local-only', userConfirmed: true,
+    payload: { text: 'аренай игра', field: 'Поиск' },
+  });
+  assert.equal(typed.status, 'device-tool');
+  assert.match(typed.output, /Текст введён \(11 символов\)/);
+  assert.deepEqual(calls[0], ['typeText', 'аренай игра', 'Поиск']);
+
+  const back = await worker.executor.execute({
+    kind: 'native-action', actionId: 'press_key', dataClass: 'local-only', userConfirmed: true,
+    payload: { key: 'back' },
+  });
+  assert.match(back.output, /Назад/);
+
+  const scroll = await worker.executor.execute({
+    kind: 'native-action', actionId: 'scroll_screen', dataClass: 'local-only', userConfirmed: true,
+    payload: { direction: 'down' },
+  });
+  assert.match(scroll.output, /прокручен вниз/);
+  assert.deepEqual(calls[2], ['scrollScreen', 'down']);
+
+  const failing = createDeviceIntentActionWorker({
+    linking: { openURL: async () => {} },
+    screenTools: { typeText: async () => ({ ok: false, error: 'no-editable-field' }) },
+  });
+  await assert.rejects(
+    failing.executor.execute({
+      kind: 'native-action', actionId: 'type_text', dataClass: 'local-only', userConfirmed: true,
+      payload: { text: 'x' },
+    }),
+    /нет поля для ввода/,
+  );
+});
+
+test('work mode prompt teaches autonomous step-by-step operation', () => {
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /WORK MODE/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /EXACTLY ONE device-action block/);
+  assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes('\u00ab\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044c\u00bb'));
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /type_text/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /press_key/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /scroll_screen/);
+});
+
+test('the follow-up prompt carries step history and the stop prompt demands an honest report', () => {
+  const withHistory = buildActionFollowUpPrompt({
+    userPrompt: 'Сделай игру на сайте',
+    actionDescription: 'Ввод текста',
+    output: 'текст введён',
+    hops: 4,
+    maxHops: 25,
+    history: [
+      { description: 'Открыть Chrome', output: 'com.android.chrome открыт' },
+      { description: 'Нажать Поиск', output: 'нажато: Поиск' },
+    ],
+  });
+  assert.match(withHistory, /Шаг 4 из максимума 25/);
+  assert.match(withHistory, /1\. Открыть Chrome → com\.android\.chrome открыт/);
+  assert.match(withHistory, /РОВНО ОДНО следующее действие/);
+
+  const stop = buildStopReportPrompt({
+    userPrompt: 'Сделай игру',
+    history: [{ description: 'Открыть Chrome', output: 'открыт' }],
+  });
+  assert.match(stop, /нажал «Завершить»/);
+  assert.match(stop, /предупреди, если задача не закончена/);
+  assert.match(stop, /Без новых действий/);
+  assert.match(stop, /1\. Открыть Chrome → открыт/);
 });

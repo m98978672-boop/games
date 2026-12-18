@@ -29,4 +29,16 @@ export const screenTools = {
     if (!native) throw new Error('Screen recognition is unavailable in this build.');
     return native.tapScreenText(String(text ?? ''));
   },
+  async typeText(text, label = '') {
+    if (!native) throw new Error('Screen recognition is unavailable in this build.');
+    return native.typeText(String(text ?? ''), String(label ?? ''));
+  },
+  async pressKey(key) {
+    if (!native) throw new Error('Screen recognition is unavailable in this build.');
+    return native.pressKey(String(key ?? ''));
+  },
+  async scrollScreen(direction) {
+    if (!native) throw new Error('Screen recognition is unavailable in this build.');
+    return native.scrollScreen(String(direction ?? 'down'));
+  },
 };

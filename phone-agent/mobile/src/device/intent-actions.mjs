@@ -52,6 +52,9 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'set_setting',
   'read_screen',
   'tap_screen_text',
+  'type_text',
+  'press_key',
+  'scroll_screen',
   'diary_write',
   'diary_read',
   'download_file',
@@ -87,6 +90,9 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   web_search: 'Поиск в интернете',
   read_screen: 'Распознать содержимое экрана',
   tap_screen_text: 'Нажать элемент на экране',
+  type_text: 'Ввести текст в поле',
+  press_key: 'Нажать кнопку навигации',
+  scroll_screen: 'Прокрутить экран',
   diary_write: 'Записать в дневник',
   diary_read: 'Прочитать дневник',
   download_file: 'Скачать файл',
@@ -343,6 +349,30 @@ export function validateDeviceActionSpec(spec) {
         },
       };
     }
+    case 'type_text': {
+      const field = String(spec.field ?? spec.params?.field ?? '').trim().slice(0, 120);
+      return {
+        action,
+        params: {
+          text: requireText(spec.text ?? spec.params?.text, 'text', { max: 2_000 }),
+          ...(field ? { field } : {}),
+        },
+      };
+    }
+    case 'press_key': {
+      const key = String(spec.key ?? spec.params?.key ?? '').trim().toLowerCase();
+      if (!['back', 'home', 'recents', 'notifications'].includes(key)) {
+        throw new Error('press_key key must be one of: back, home, recents, notifications.');
+      }
+      return { action, params: { key } };
+    }
+    case 'scroll_screen': {
+      const direction = String(spec.direction ?? spec.params?.direction ?? 'down').trim().toLowerCase();
+      if (!['down', 'up'].includes(direction)) {
+        throw new Error('scroll_screen direction must be down or up.');
+      }
+      return { action, params: { direction } };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -429,6 +459,9 @@ export function describeDeviceAction(spec) {
     case 'copy_text': return `${label}: «${String(params.text).slice(0, 60)}»`;
     case 'draw_image': return `${label}: ${params.name}.svg`;
     case 'write_app_source': return `${label}: ${params.file}`;
+    case 'type_text': return `${label}: «${String(params.text).slice(0, 40)}»${params.field ? ` → ${params.field}` : ''}`;
+    case 'press_key': return `${label}: ${params.key}`;
+    case 'scroll_screen': return `${label}: ${params.direction}`;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -485,6 +518,9 @@ FILE MANAGEMENT (executed immediately as part of the request; downloads keep goi
 SCREEN READING (executed immediately; Android may still show its own system dialog for the screenshot permission; the frame is recognized on-device and never uploaded):
 - read_screen: {"action":"read_screen"} (recognizes the text currently visible on the screen — open apps, chats, error dialogs, articles; use it whenever the user asks what is on the screen or to continue work based on what is displayed)
 - tap_screen_text: {"action":"tap_screen_text","text":"the visible label of the control to tap, e.g. Отправить"} (taps the on-screen control whose label contains this text right away as part of the request; never use it for destructive or account-changing actions)
+- type_text: {"action":"type_text","text":"the text to type","field":"optional visible label of the input, e.g. Поиск"} (types text into an input field: the named field when field is given, otherwise the focused field — this is how you fill forms, search boxes, chat inputs and web pages)
+- press_key: {"action":"press_key","key":"back"|"home"|"recents"|"notifications"} (global navigation — go back a screen, return home, switch recent windows)
+- scroll_screen: {"action":"scroll_screen","direction":"down"|"up"} (scrolls the active window — read long pages and feeds in parts, reveal content below)
 
 INTERNET READING (you fetch the content yourself, then answer with the facts and real links):
 - web_lookup: {"action":"web_lookup","query":"погода в Москве"} (runs a web search and returns the top results with titles, links and snippets — use it to learn fresh facts and give the user actual links)
@@ -497,12 +533,14 @@ CREATING (the user's request is the confirmation):
 
 APP BUILDING: to create apps or scripts for the user, use write_file with complete source code in ANY language into /storage/emulated/0/Download/PhoneAgentProjects/<ProjectName>/ (Python, JS, HTML, Kotlin, bash…). For an instantly runnable app write a self-contained HTML+JS file and open it with open_file — it runs right away in the system browser.
 
+WORK MODE (autonomous multi-step execution): when the request is a big task («зайди в Chrome и на сайте … сделай игру», «оформи заказ», «найди и сравни варианты…»), work it off STEP BY STEP without waiting for new user messages. Plan briefly in the think block; each reply must contain EXACTLY ONE device-action block for the very next concrete step, then its REAL result returns to you automatically — check it (usually with read_screen) and continue: open apps and windows with open_app / open_uri, type with type_text, click with tap_screen_text, scroll with scroll_screen, go back with press_key, take screenshots to verify visual results, and use internet actions where fetching is enough. Keep working until the goal is FULLY done — switch between windows and apps yourself, write, click, play or test the result like a human would. When the goal is complete (or truly impossible), reply WITHOUT any action block: give the final result and state plainly if anything is unfinished. Never stop early with questions — do everything you can first. If the user presses «Завершить», you receive a status request instead of the result: answer WITHOUT actions, list what is done and what remains, and warn clearly if the task is not finished.
+
 MEMORY DIARY (the user's private memory stored encrypted on the device only; its current excerpt is the ДНЕВНИК section of this system message; the cloud route never sees the diary):
 - diary_write: {"action":"diary_write","text":"one durable fact or note in the user's language"} (proposes an entry to the user's diary; the user confirms the exact text first)
 - diary_read: {"action":"diary_read","query":"optional search words"} (reads or searches the diary instantly; omit query to list the latest entries)
 Use diary_write whenever the user asks to remember anything («запомни…», «не забудь…») or shares a durable fact about themselves — name, birthday, preferences, plans, people, ongoing projects. Use diary_read when the user asks what you remember or refers to something they said earlier. Never invent diary content: trust only diary_read output and the ДНЕВНИК section.
 
-No other actions exist. There is no extra confirmation step anymore: the user's message is the confirmation, so run the requested action immediately and describe it factually before the block («Открываю…», «Скачиваю…»), then report what actually happened. Android system dialogs (uninstall, installer, share target, screenshot permission) still appear when the OS requires them. Always think inside a <think>…</think> block before answering and answer in Russian. For plain text requests answer normally without the action block.`;
+No other actions exist. There is no extra confirmation step anymore: the user's message is the confirmation, so run the requested action immediately and describe it factually before the block («Открываю…», «Скачиваю…»), then report what actually happened. In work mode output exactly ONE action per reply and let its result guide the next step. Android system dialogs (uninstall, installer, share target, screenshot permission) still appear when the OS requires them. Always think inside a <think>…</think> block before answering and answer in Russian. For plain text requests answer normally without the action block.`;
 
 /**
  * Extract one device-action request from a model reply. Returns
@@ -629,14 +667,33 @@ export function parseWebSearchResults(html) {
   return results;
 }
 
+/** Compact history of finished steps for the autonomous loop. */
+function formatStepHistory(history, limit = 8) {
+  const steps = (Array.isArray(history) ? history : []).slice(-limit);
+  if (!steps.length) return '';
+  return '\n' + steps.map((step, index) => {
+    const desc = String(step?.description ?? 'шаг').slice(0, 120);
+    const out = String(step?.output ?? '').replace(/\s+/g, ' ').slice(0, 300);
+    return `${index + 1}. ${desc} → ${out}`;
+  }).join('\n');
+}
+
 /** Build the follow-up prompt that feeds an action result back to the model. */
-export function buildActionFollowUpPrompt({ userPrompt, actionDescription, output, hops = 1, maxHops = 3 } = {}) {
+export function buildActionFollowUpPrompt({ userPrompt, actionDescription, output, hops = 1, maxHops = 3, history = [] } = {}) {
   const result = String(output ?? '').slice(0, 12_000);
   const question = String(userPrompt ?? '').slice(0, 2_000);
+  const steps = formatStepHistory(history);
   if (hops >= maxHops) {
-    return `\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u00ab${actionDescription}\u00bb \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e. \u0415\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442:\n${result}\n\n\u0418\u0441\u0445\u043e\u0434\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u0414\u0430\u0439 \u0444\u0438\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u043e\u0442\u0432\u0435\u0442 \u043f\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0443, \u0431\u0435\u0437 \u043d\u043e\u0432\u044b\u0445 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439 \u2014 \u0442\u043e\u043b\u044c\u043a\u043e \u043e\u0442\u0432\u0435\u0442.`;
+    return `\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u00ab${actionDescription}\u00bb \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e. \u0415\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442:\n${result}${steps}\n\n\u0418\u0441\u0445\u043e\u0434\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u0411\u044e\u0434\u0436\u0435\u0442 \u0448\u0430\u0433\u043e\u0432 \u0438\u0441\u0447\u0435\u0440\u043f\u0430\u043d. \u0414\u0430\u0439 \u0444\u0438\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u043e\u0442\u0432\u0435\u0442 \u043f\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0430\u043c, \u0431\u0435\u0437 \u043d\u043e\u0432\u044b\u0445 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439 \u2014 \u0442\u043e\u043b\u044c\u043a\u043e \u043e\u0442\u0432\u0435\u0442 \u0441 \u0447\u0435\u0441\u0442\u043d\u044b\u043c \u0443\u043a\u0430\u0437\u0430\u043d\u0438\u0435\u043c, \u0447\u0442\u043e \u043d\u0435 \u0443\u0441\u043f\u0435\u043b\u043e \u0441\u0434\u0435\u043b\u0430\u0442\u044c.`;
   }
-  return `\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u00ab${actionDescription}\u00bb \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e. \u0415\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442:\n${result}\n\n\u0418\u0441\u0445\u043e\u0434\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u041e\u0442\u0432\u0435\u0442\u044c \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e \u043f\u043e \u044d\u0442\u043e\u043c\u0443 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0443. \u0415\u0441\u043b\u0438 \u043d\u0443\u0436\u043d\u043e \u0435\u0449\u0451 \u043e\u0434\u043d\u043e \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u2014 \u0432\u044b\u0432\u0435\u0434\u0438 \u043d\u043e\u0432\u044b\u0439 \u0431\u043b\u043e\u043a \`\`\`device-action\`\`\`. \u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u0434\u0443\u043c\u044b\u0432\u0430\u0439: \u0432\u0441\u0451, \u0447\u0442\u043e \u043a\u0430\u0441\u0430\u0435\u0442\u0441\u044f \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430, \u0431\u0435\u0440\u0438 \u0442\u043e\u043b\u044c\u043a\u043e \u0438\u0437 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0430 \u0432\u044b\u0448\u0435.`;
+  return `\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u00ab${actionDescription}\u00bb \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e. \u0415\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442:\n${result}${steps}\n\n\u0418\u0441\u0445\u043e\u0434\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u0428\u0430\u0433 ${hops} \u0438\u0437 \u043c\u0430\u043a\u0441\u0438\u043c\u0443\u043c\u0430 ${maxHops}. \u0415\u0441\u043b\u0438 \u0446\u0435\u043b\u044c \u0435\u0449\u0451 \u043d\u0435 \u0434\u043e\u0441\u0442\u0438\u0433\u043d\u0443\u0442\u0430 \u2014 \u0432\u044b\u0432\u0435\u0434\u0438 \u0420\u041e\u0412\u041d\u041e \u041e\u0414\u041d\u041e \u0441\u043b\u0435\u0434\u0443\u044e\u0449\u0435\u0435 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u0432 \u0431\u043b\u043e\u043a\u0435 device-action \u0438 \u0436\u0434\u0438 \u0435\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442. \u0415\u0441\u043b\u0438 \u0446\u0435\u043b\u044c \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u0430 \u043f\u043e\u043b\u043d\u043e\u0441\u0442\u044c\u044e \u2014 \u0434\u0430\u0439 \u0438\u0442\u043e\u0433\u043e\u0432\u044b\u0439 \u043e\u0442\u0432\u0435\u0442 \u0431\u0435\u0437 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439. \u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u0434\u0443\u043c\u044b\u0432\u0430\u0439: \u0432\u0441\u0451, \u0447\u0442\u043e \u043a\u0430\u0441\u0430\u0435\u0442\u0441\u044f \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430, \u0431\u0435\u0440\u0438 \u0442\u043e\u043b\u044c\u043a\u043e \u0438\u0437 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0430 \u0432\u044b\u0448\u0435.`;
+}
+
+/** Build the status request queued after the user presses «Завершить». */
+export function buildStopReportPrompt({ userPrompt, history = [] } = {}) {
+  const question = String(userPrompt ?? '').slice(0, 2_000);
+  const steps = formatStepHistory(history, 12) || '\n(\u0448\u0430\u0433\u043e\u0432 \u0435\u0449\u0451 \u043d\u0435 \u0431\u044b\u043b\u043e)';
+  return `\u041f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044c \u043d\u0430\u0436\u0430\u043b \u00ab\u0417\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044c\u00bb \u0438 \u043e\u0441\u0442\u0430\u043d\u0430\u0432\u0438\u043b \u0440\u0430\u0431\u043e\u0442\u0443. \u041d\u0435 \u0432\u044b\u043f\u043e\u043b\u043d\u044f\u0439 \u043d\u043e\u0432\u044b\u0445 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439. \u0421\u0434\u0435\u043b\u0430\u0439 \u043a\u043e\u0440\u043e\u0442\u043a\u0438\u0439 \u043e\u0442\u0447\u0451\u0442 \u043f\u043e \u0437\u0430\u0434\u0430\u0447\u0435: \u0447\u0442\u043e \u0443\u0436\u0435 \u0441\u0434\u0435\u043b\u0430\u043d\u043e, \u0447\u0442\u043e \u043e\u0441\u0442\u0430\u043b\u043e\u0441\u044c, \u0438 \u0447\u0451\u0442\u043a\u043e \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0434\u0438, \u0435\u0441\u043b\u0438 \u0437\u0430\u0434\u0430\u0447\u0430 \u043d\u0435 \u0437\u0430\u043a\u043e\u043d\u0447\u0435\u043d\u0430. \u0411\u0435\u0437 \u043d\u043e\u0432\u044b\u0445 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439 \u2014 \u0442\u043e\u043b\u044c\u043a\u043e \u043e\u0442\u0432\u0435\u0442.\n\n\u0417\u0430\u0434\u0430\u0447\u0430 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u0412\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043d\u044b\u0435 \u0448\u0430\u0433\u0438:${steps}`;
 }
 
 export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary, downloadTools, fetchImpl = globalThis.fetch, clipboard = null } = {}) {
@@ -871,6 +928,69 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
               actionId: task.actionId,
               detail,
               output: `Нажато: «${tap.clickedText ?? params.text}»${tap.packageName ? ` (приложение ${tap.packageName})` : ''}.`,
+            };
+          }
+          case 'type_text': {
+            const typed = await requireScreenTools('typeText').typeText(params.text, params.field ?? '');
+            if (!typed || typed.ok !== true) {
+              throw Object.assign(
+                new Error(
+                  typed?.error === 'accessibility-disabled'
+                    ? 'Не могу вводить текст: включите услугу «Phone Agent · распознавание экрана» в Настройки → Специальные возможности.'
+                    : typed?.error === 'field-not-found'
+                      ? `Не нашёл поле с подписью «${params.field}» — откройте нужный экран и попробуйте снова.`
+                      : typed?.error === 'no-editable-field'
+                        ? 'На экране нет поля для ввода — сначала откройте форму, поиск или чат.'
+                        : 'Не удалось ввести текст: ' + (typed?.error ?? 'неизвестная ошибка') + '.',
+                ),
+                { isActionError: true },
+              );
+            }
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Текст введён (${params.text.length} символов)${params.field ? ` в поле «${params.field}»` : ' в активное поле'}${typed.packageName ? ` (приложение ${typed.packageName})` : ''}.`,
+            };
+          }
+          case 'press_key': {
+            const pressed = await requireScreenTools('pressKey').pressKey(params.key);
+            if (!pressed || pressed.ok !== true) {
+              throw Object.assign(
+                new Error(
+                  pressed?.error === 'accessibility-disabled'
+                    ? 'Не могу нажать кнопку: включите услугу «Phone Agent · распознавание экрана» в Настройки → Специальные возможности.'
+                    : 'Не удалось нажать кнопку: ' + (pressed?.error ?? 'неизвестная ошибка') + '.',
+                ),
+                { isActionError: true },
+              );
+            }
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Нажата системная кнопка: ${params.key === 'back' ? 'Назад' : params.key === 'home' ? 'Домой' : params.key === 'recents' ? 'Недавние' : 'Уведомления'}.`,
+            };
+          }
+          case 'scroll_screen': {
+            const scrolled = await requireScreenTools('scrollScreen').scrollScreen(params.direction);
+            if (!scrolled || scrolled.ok !== true) {
+              throw Object.assign(
+                new Error(
+                  scrolled?.error === 'accessibility-disabled'
+                    ? 'Не могу прокрутить: включите услугу «Phone Agent · распознавание экрана» в Настройки → Специальные возможности.'
+                    : scrolled?.error === 'no-scrollable'
+                      ? 'На экране нечего прокручивать — это окно без списка.'
+                      : 'Не удалось прокрутить: ' + (scrolled?.error ?? 'неизвестная ошибка') + '.',
+                ),
+                { isActionError: true },
+              );
+            }
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Экран прокручен ${params.direction === 'down' ? 'вниз (ниже по содержимому)' : 'вверх'}${scrolled.packageName ? ` (приложение ${scrolled.packageName})` : ''}. Проверьте результат действием read_screen.`,
             };
           }
           case 'diary_write': {

@@ -34,7 +34,7 @@ import {
   OPENROUTER_MODEL_PAGE_URL,
 } from './src/models/openrouter-worker.mjs';
 import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/model-file-picker.mjs';
-import { parseDeviceActionFromReply, buildActionFollowUpPrompt } from './src/device/intent-actions.mjs';
+import { parseDeviceActionFromReply, buildActionFollowUpPrompt, buildStopReportPrompt } from './src/device/intent-actions.mjs';
 import { floatingBubble } from './src/device/floating-bubble.mjs';
 import { deviceTools } from './src/device/device-tools.mjs';
 import { screenTools } from './src/device/screen-tools.mjs';
@@ -49,6 +49,7 @@ import {
 } from './src/updates/github-updates.mjs';
 
 const UPDATE_CHECK_COOLDOWN_MS = 60 * 60 * 1_000;
+const WORK_MAX_STEPS = 25; // autonomous loop budget per task
 const APP_PACKAGE = 'com.anonymous.phoneagent';
 const CHAT_SUGGESTIONS = [
   'Зайди на GitHub',
@@ -1037,6 +1038,34 @@ export default function App() {
     })();
   };
 
+  const onFinishWork = () => {
+    const work = workRef.current;
+    if (!work.active || work.stopping) return;
+    work.stopping = true;
+    setWorkInfo({ active: true, stepCount: work.steps.length, stopping: true });
+    for (const task of tasks) {
+      if (!['model', 'native-action'].includes(task.kind)) continue;
+      if (['succeeded', 'failed', 'cancelled', 'expired', 'blocked'].includes(task.state)) continue;
+      void agentRef.current.cancelTask(task.id);
+    }
+    if (!work.stopQueued) {
+      work.stopQueued = true;
+      void (async () => {
+        try {
+          const queued = await agentRef.current.queueLocalPrompt(
+            buildStopReportPrompt({ userPrompt: work.goal, history: work.steps }),
+            { deviceActions: false },
+          );
+          modelHopsRef.current.set(queued.id, WORK_MAX_STEPS + 1);
+          await refresh();
+          dispatchInBackground();
+        } catch (error) {
+          setError(safeErrorMessage(error));
+        }
+      })();
+    }
+  };
+
   const onAsk = () => {
     const value = prompt.trim();
     if (!value) return;
@@ -1066,6 +1095,9 @@ export default function App() {
       });
       setPrompt('');
       setAttachments([]);
+      const isWork = Boolean(agentRef.current.getLoadedModelId());
+      workRef.current = { active: isWork, goal: value, steps: [], stopping: false, stopQueued: false };
+      setWorkInfo(isWork ? { active: true, stepCount: 0, stopping: false } : { active: false, stepCount: 0, stopping: false });
       if (!agentRef.current.getLoadedModelId()) {
         setNotice('Запрос сохранён только в локальной очереди. Загрузите совместимую модель, чтобы выполнить его.');
       }
@@ -1144,6 +1176,8 @@ export default function App() {
   const followUpStartedRef = useRef(new Set());
   const modelHopsRef = useRef(new Map()); // model task id -> follow-up hop count
   const [attachments, setAttachments] = useState([]); // [{ uri, name }]
+  const workRef = useRef({ active: false, goal: '', steps: [], stopping: false, stopQueued: false });
+  const [workInfo, setWorkInfo] = useState({ active: false, stepCount: 0, stopping: false });
 
   useEffect(() => {
     bubbleOnRef.current = bubbleOn;
@@ -1279,13 +1313,21 @@ export default function App() {
       if (handledProposalsRef.current.has(task.id)) continue;
       handledProposalsRef.current.add(task.id);
       const parsed = parseDeviceActionFromReply(String(task.result?.text ?? ''));
-      if (!parsed.spec) continue;
+      if (!parsed.spec) {
+        if (workRef.current.active) {
+          const stopping = workRef.current.stopping;
+          workRef.current = { active: false, goal: '', steps: [], stopping: false, stopQueued: false };
+          setWorkInfo({ active: false, stepCount: 0, stopping: false });
+          if (stopping) setNotice('Работа остановлена. Отчёт по задаче — выше в чате.');
+        }
+        continue;
+      }
       void (async () => {
         try {
           const actionTask = await agentRef.current.prepareDeviceAction(parsed.spec);
           if (actionTask?.id) {
             actionSourceRef.current.set(actionTask.id, {
-              userPrompt: String(task.payload?.prompt ?? ''),
+              userPrompt: workRef.current.active ? workRef.current.goal : String(task.payload?.prompt ?? ''),
               description: parsed.description || 'действие',
               hops: modelHopsRef.current.get(task.id) ?? 0,
             });
@@ -1323,11 +1365,35 @@ export default function App() {
       const output = task.state === 'succeeded'
         ? String(task.result?.output ?? task.result?.detail ?? 'Действие выполнено, дополнительных данных нет.')
         : `Действие не выполнено: ${String(task.lastError?.message ?? 'неизвестная ошибка')}`;
+      const work = workRef.current;
+      work.steps.push({ description: source.description, output });
+      setWorkInfo({ active: work.active, stepCount: work.steps.length, stopping: work.stopping });
+      if (work.stopping) {
+        if (!work.stopQueued) {
+          work.stopQueued = true;
+          void (async () => {
+            try {
+              const queued = await agentRef.current.queueLocalPrompt(
+                buildStopReportPrompt({ userPrompt: work.goal, history: work.steps }),
+                { deviceActions: false },
+              );
+              modelHopsRef.current.set(queued.id, WORK_MAX_STEPS + 1);
+              await refresh();
+              dispatchInBackground();
+            } catch (error) {
+              setError(safeErrorMessage(error));
+            }
+          })();
+        }
+        break;
+      }
       const followUp = buildActionFollowUpPrompt({
         userPrompt: source.userPrompt,
         actionDescription: source.description,
         output,
         hops: source.hops + 1,
+        maxHops: WORK_MAX_STEPS,
+        history: work.steps,
       });
       void (async () => {
         try {
@@ -1983,6 +2049,26 @@ export default function App() {
             </ScrollView>
 
             <View style={ui.composerDock}>
+              {workInfo.active ? (
+                <View style={ui.workBar}>
+                  <ActivityIndicator size="small" color={COLORS.greenDark} />
+                  <Text style={ui.workBarText}>
+                    {workInfo.stopping
+                      ? 'Останавливаю и готовлю отчёт…'
+                      : `ИИ выполняет задачу · шаг ${workInfo.stepCount + 1}`}
+                  </Text>
+                  {!workInfo.stopping ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Завершить работу"
+                      onPress={onFinishWork}
+                      style={({ pressed }) => [ui.workStopButton, pressed && ui.buttonPressed]}
+                    >
+                      <Text style={ui.workStopButtonText}>Завершить</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
               <View style={ui.routeSelector}>
                 <Pressable
                   accessibilityRole="button"
@@ -2277,6 +2363,37 @@ const ui = StyleSheet.create({
   chatErrorText: { color: COLORS.red, fontSize: 13, lineHeight: 19 },
   chatActionRow: { width: '100%' },
   composerDock: { backgroundColor: COLORS.surface, borderRadius: 0, borderWidth: 0, borderTopWidth: 1, borderTopColor: '#ECEEF2', padding: 14, paddingBottom: 12, gap: 9 },
+  workBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.mint,
+    borderColor: COLORS.line,
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  workBarText: {
+    flex: 1,
+    color: COLORS.ink,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  workStopButton: {
+    backgroundColor: COLORS.white,
+    borderColor: '#E4574F',
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+  },
+  workStopButtonText: {
+    color: '#C43A33',
+    fontSize: 13,
+    fontWeight: '700',
+  },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

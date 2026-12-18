@@ -112,5 +112,32 @@ class ScreenToolsModule : Module() {
         }
       }
     }
+    AsyncFunction("typeText").SuspendBody<Any?, String, String> { text, label ->
+      withContext(Dispatchers.IO) {
+        try {
+          ScreenReaderService.typeText(text, label)
+        } catch (_: Exception) {
+          mapOf("ok" to false, "error" to "type-failed")
+        }
+      }
+    }
+    AsyncFunction("pressKey").SuspendBody<Any?, String> { key ->
+      withContext(Dispatchers.IO) {
+        try {
+          ScreenReaderService.pressKey(key)
+        } catch (_: Exception) {
+          mapOf("ok" to false, "error" to "press-failed")
+        }
+      }
+    }
+    AsyncFunction("scrollScreen").SuspendBody<Any?, String> { direction ->
+      withContext(Dispatchers.IO) {
+        try {
+          ScreenReaderService.scrollScreen(direction)
+        } catch (_: Exception) {
+          mapOf("ok" to false, "error" to "scroll-failed")
+        }
+      }
+    }
   }
 }
