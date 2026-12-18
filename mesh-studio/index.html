@@ -7,10 +7,9 @@
   <meta name="description" content="MESH STUDIO — наш 3D-редактор моделей на движке RatCore: примитивы, экструзия, тела вращения, воксели, сборка рецептами, экспорт в OBJ и формат движка. Работает офлайн, без установки.">
   <title>MESH STUDIO — редактор 3D-моделей на движке RatCore</title>
   <link rel="stylesheet" href="../shared/tokens.css">
-  <link rel="stylesheet" href="../shared/theme.css">
   <link rel="stylesheet" href="studio.css?v=1.0.0">
   <link rel="stylesheet" href="easy.css?v=2">
-  <link rel="stylesheet" href="workspace.css?v=1">
+  <link rel="stylesheet" href="workspace.css?v=2">
 </head>
 <body>
 <div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div>
@@ -47,6 +46,9 @@
     <span class="toolbar-spacer"></span>
     <span class="toolbar-hint">Выбери объект справа · создавай формы слева</span>
   </nav>
+  <div class="tutorial" id="tutorial" role="dialog" aria-label="Первые шаги" aria-modal="false">
+    <div class="tutorial-icon">✦</div><div class="tutorial-copy"><div class="tutorial-top"><span>ПЕРВЫЕ ШАГИ</span><button id="tutorial-close" aria-label="Закрыть обучение">×</button></div><h3 id="tutorial-title">Привет! Давай творить</h3><p id="tutorial-text">Это твоя мастерская. Здесь можно собрать свою первую 3D-модель всего за пару минут.</p><div class="tutorial-bottom"><div class="tutorial-dots"><i class="active"></i><i></i><i></i><i></i></div><button id="tutorial-next">Начать <span>→</span></button></div></div>
+  </div>
   <main class="workspace">
     <!-- левая панель: создание примитивов и операций -->
     <aside class="panel left" aria-label="Создание модели">
@@ -240,9 +242,6 @@
     </aside>
   </main>
 
-  <div class="tutorial" id="tutorial" role="dialog" aria-label="Первые шаги" aria-modal="false">
-    <div class="tutorial-icon">✦</div><div class="tutorial-copy"><div class="tutorial-top"><span>ПЕРВЫЕ ШАГИ</span><button id="tutorial-close" aria-label="Закрыть обучение">×</button></div><h3 id="tutorial-title">Привет! Давай творить</h3><p id="tutorial-text">Это твоя мастерская. Здесь можно собрать свою первую 3D-модель всего за пару минут.</p><div class="tutorial-bottom"><div class="tutorial-dots"><i class="active"></i><i></i><i></i><i></i></div><button id="tutorial-next">Начать <span>→</span></button></div></div>
-  </div>
   <footer class="statusbar" role="status" aria-live="polite">
     <span id="status-text">Готово</span>
     <span class="spacer"></span>
