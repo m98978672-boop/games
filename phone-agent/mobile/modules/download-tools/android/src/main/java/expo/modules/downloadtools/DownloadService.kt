@@ -37,7 +37,7 @@ class DownloadService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val url = intent?.getStringExtra(EXTRA_URL) ?: ""
-    val destination = intent?.getStringExtra(EXTRA_DESTINATION) ?: ""
+    val destination = DownloadBridge.toFilePath(intent?.getStringExtra(EXTRA_DESTINATION) ?: "")
     val expectedSha256 = intent?.getStringExtra(EXTRA_EXPECTED_SHA256)?.lowercase() ?: ""
     val expectedBytes = intent?.getLongExtra(EXTRA_EXPECTED_BYTES, 0L) ?: 0L
     if (url.isBlank() || destination.isBlank()) {
@@ -52,6 +52,10 @@ class DownloadService : Service() {
         DownloadBridge.succeed(result)
       } catch (cancelled: DownloadCancelledException) {
         DownloadBridge.fail("cancelled")
+      } catch (reason: IllegalStateException) {
+        // Known failure reasons (sha256-mismatch, size-mismatch, http-<code>)
+        // reach the JS layer so the user gets an accurate message.
+        DownloadBridge.fail(reason.message?.takeIf { it.isNotBlank() } ?: "download-failed")
       } catch (_: Exception) {
         DownloadBridge.fail("download-failed")
       } finally {
@@ -171,7 +175,7 @@ class DownloadService : Service() {
   }
 
   private fun runFresh(url: String, destination: String, expectedSha256: String, expectedBytes: Long): Map<String, Any?> {
-    File("$destination.part").delete()
+    File("${DownloadBridge.toFilePath(destination)}.part").delete()
     return run(url, destination, expectedSha256, expectedBytes)
   }
 

@@ -41,7 +41,7 @@ class DownloadToolsModule : Module() {
       val context = appContext.reactContext
         ?: throw IllegalStateException("no-context")
       val authority = "${context.packageName}.downloadtools.fileprovider"
-      FileProvider.getUriForFile(context, authority, File(path)).toString()
+      FileProvider.getUriForFile(context, authority, File(DownloadBridge.toFilePath(path))).toString()
     }
 
     AsyncFunction("startDownload").SuspendBody<Any?, String, String, String, Double> { url, destination, expectedSha256, expectedBytes ->
@@ -50,6 +50,7 @@ class DownloadToolsModule : Module() {
       if (DownloadBridge.pending != null) {
         return@SuspendBody mapOf("ok" to false, "error" to "download-busy")
       }
+      DownloadBridge.cancelRequested = false
       suspendCancellableCoroutine<Map<String, Any?>> { continuation ->
         DownloadBridge.pending = object : DownloadBridge.Pending {
           override fun succeed(value: Map<String, Any?>) {
@@ -67,7 +68,7 @@ class DownloadToolsModule : Module() {
         val started = try {
           val intent = Intent(reactContext, DownloadService::class.java)
             .putExtra(DownloadService.EXTRA_URL, url)
-            .putExtra(DownloadService.EXTRA_DESTINATION, destination)
+            .putExtra(DownloadService.EXTRA_DESTINATION, DownloadBridge.toFilePath(destination))
             .putExtra(DownloadService.EXTRA_EXPECTED_SHA256, expectedSha256)
             .putExtra(DownloadService.EXTRA_EXPECTED_BYTES, expectedBytes.toLong())
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -94,12 +95,13 @@ class DownloadToolsModule : Module() {
 
     AsyncFunction("extractBundledAsset").SuspendBody<Any?, String, String, Double> { assetName, destination, expectedBytes ->
       withContext(Dispatchers.IO) {
+        val destPath = DownloadBridge.toFilePath(destination)
+        val target = File(destPath)
+        val part = File("$destPath.part")
         try {
           val context = appContext.reactContext
             ?: return@withContext mapOf("ok" to false, "error" to "no-context")
-          val target = File(destination)
           target.parentFile?.mkdirs()
-          val part = File("$destination.part")
           val total = expectedBytes.toLong()
           context.assets.open(assetName).use { input ->
             FileOutputStream(part).use { output ->
@@ -127,8 +129,9 @@ class DownloadToolsModule : Module() {
             part.delete()
           }
           mapOf("ok" to true, "path" to target.absolutePath, "bytes" to target.length())
-        } catch (_: Exception) {
-          mapOf("ok" to false, "error" to "extract-failed")
+        } catch (error: Exception) {
+          part.delete()
+          mapOf("ok" to false, "error" to (error.message ?: "extract-failed"))
         }
       }
     }

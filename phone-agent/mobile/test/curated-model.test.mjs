@@ -351,4 +351,26 @@ test('downloadVerifiedLocalModel prefers the background engine and keeps the JS 
     }),
     /отменена/,
   );
+  await assert.rejects(
+    downloadVerifiedLocalModel({
+      fileSystem: { ...fileSystem, getInfoAsync: async () => ({ exists: false }) },
+      downloadTools: {
+        isAvailable: () => true,
+        startDownload: async () => ({ ok: false, error: 'http-404' }),
+      },
+      model: RECOMMENDED_LOCAL_MODEL,
+    }),
+    /HTTP 404/,
+  );
+  await assert.rejects(
+    downloadVerifiedLocalModel({
+      fileSystem: { ...fileSystem, getInfoAsync: async () => ({ exists: false }) },
+      downloadTools: {
+        isAvailable: () => true,
+        startDownload: async () => ({ ok: false, error: 'download-service-unavailable' }),
+      },
+      model: RECOMMENDED_LOCAL_MODEL,
+    }),
+    /служба загрузок недоступна/,
+  );
 });

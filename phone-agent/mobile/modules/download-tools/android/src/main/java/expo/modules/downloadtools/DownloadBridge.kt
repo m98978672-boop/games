@@ -19,6 +19,13 @@ object DownloadBridge {
   @Volatile
   var cancelRequested: Boolean = false
 
+  /** JS hands over file:// URIs; java.io.File wants plain filesystem paths. */
+  fun toFilePath(uriOrPath: String): String {
+    if (!uriOrPath.startsWith("file:")) return uriOrPath
+    val parsed = android.net.Uri.parse(uriOrPath).path
+    return if (!parsed.isNullOrEmpty()) parsed else uriOrPath.removePrefix("file://").removePrefix("file:")
+  }
+
   fun succeed(value: Map<String, Any?>) {
     val request = pending
     pending = null

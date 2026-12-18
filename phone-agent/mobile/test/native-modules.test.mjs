@@ -114,16 +114,23 @@ test('native module classes and functions match what the JS layer requires', () 
     join(root, 'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadToolsModule.kt'),
     'utf8',
   );
-  for (const symbol of ['class DownloadToolsModule', 'DownloadTools', 'startDownload', 'extractBundledAsset', 'hasBundledAsset', 'getContentUri', 'cancelDownload', 'SuspendBody']) {
+  for (const symbol of ['class DownloadToolsModule', 'DownloadTools', 'startDownload', 'extractBundledAsset', 'hasBundledAsset', 'getContentUri', 'cancelDownload', 'SuspendBody', 'DownloadBridge.toFilePath']) {
     assert.ok(download.includes(symbol), `DownloadToolsModule.kt must define ${symbol}`);
   }
   const downloadService = readFileSync(
     join(root, 'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadService.kt'),
     'utf8',
   );
-  for (const symbol of ['class DownloadService', 'FOREGROUND_SERVICE_TYPE_DATA_SYNC', 'Range', 'SHA-256', 'renameTo']) {
+  for (const symbol of ['class DownloadService', 'FOREGROUND_SERVICE_TYPE_DATA_SYNC', 'Range', 'SHA-256', 'renameTo', 'DownloadBridge.toFilePath', 'catch (reason: IllegalStateException)']) {
     assert.ok(downloadService.includes(symbol), `DownloadService.kt must define ${symbol}`);
   }
+  const downloadBridge = readFileSync(
+    join(root, 'modules/download-tools/android/src/main/java/expo/modules/downloadtools/DownloadBridge.kt'),
+    'utf8',
+  );
+  assert.ok(downloadBridge.includes('fun toFilePath'), 'DownloadBridge.kt must normalize file:// URIs to filesystem paths');
+  const downloadWrapper = readFileSync(join(root, 'src/device/download-tools.mjs'), 'utf8');
+  assert.ok(downloadWrapper.includes('toNativePath'), 'the JS wrapper must normalize destinations at the bridge boundary');
   const downloadConfig = JSON.parse(readFileSync(join(root, 'modules/download-tools/expo-module.config.json'), 'utf8'));
   assert.deepEqual(downloadConfig.android.modules, ['expo.modules.downloadtools.DownloadToolsModule']);
 });

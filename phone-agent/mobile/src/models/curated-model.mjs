@@ -154,7 +154,11 @@ export async function installBundledLocalModel({
       : undefined,
   });
   if (!result || result.ok !== true) {
-    throw new Error('Не удалось распаковать встроенную модель из приложения.');
+    const reason = typeof result?.error === 'string' ? result.error : '';
+    if (reason === 'no-context') {
+      throw new Error('Приложение не готово распаковать модель — перезапустите его и повторите.');
+    }
+    throw new Error('Не удалось распаковать встроенную модель из приложения. Проверьте свободное место на телефоне и повторите установку.');
   }
   const hash = await sha256File({ fileSystem, fileUri: destination, expectedBytes: model.fileBytes, onProgress });
   if (hash !== model.sha256.toLowerCase()) {
@@ -364,6 +368,12 @@ export async function downloadVerifiedLocalModel({
       }
       if (reason === 'download-busy') {
         throw new Error('Другая загрузка уже выполняется. Дождитесь её завершения.');
+      }
+      if (reason === 'download-service-unavailable' || reason === 'invalid-download-request') {
+        throw new Error('Системная служба загрузок недоступна в этой сборке. Переустановите приложение или скачайте модель позже.');
+      }
+      if (/^http-/.test(reason)) {
+        throw new Error(`Сервер не отдал файл модели (HTTP ${reason.slice(5)}). Попробуйте позже — загрузка продолжится с того же места.`);
       }
       throw new Error('Загрузка модели не удалась. Проверьте подключение — можно повторить, загрузка продолжится с того же места.');
     }

@@ -838,6 +838,35 @@ export default function App() {
   const modelDownloadInFlightRef = useRef(false);
   const autoResumeAttemptedRef = useRef(false);
 
+  const installBundledModel = async () => {
+    if (modelDownloadInFlightRef.current) return;
+    if (agentRef.current?.getConfiguredModel()) return;
+    if (!downloadTools.isAvailable() || !downloadTools.hasBundledAsset(BUNDLED_ASSET_NAME)) return;
+    modelDownloadInFlightRef.current = true;
+    setError('');
+    setModelDownload({ phase: 'extract', bytesWritten: 0, bytesExpected: BUNDLED_LOCAL_MODEL.fileBytes });
+    setNotice('Устанавливаем встроенную модель из приложения — скачивать ничего не нужно.');
+    try {
+      const bundled = await installBundledLocalModel({
+        fileSystem: FileSystem,
+        downloadTools,
+        onProgress: (progress) => setModelDownload(progress),
+      });
+      setModelDownload({ phase: 'load', bytesWritten: bundled.modelBytes, bytesExpected: bundled.modelBytes });
+      await agentRef.current.loadLocalModel(bundled);
+      setConfiguredModel(bundled);
+      setLoadedModelId(agentRef.current.getLoadedModelId());
+      setNotice(`${BUNDLED_LOCAL_MODEL.name} установлена из приложения и работает локально.`);
+    } catch (error) {
+      setNotice('');
+      setError(safeErrorMessage(error));
+    } finally {
+      setModelDownload(null);
+      modelDownloadInFlightRef.current = false;
+      await refresh().catch(() => {});
+    }
+  };
+
   const startRecommendedModelDownload = async () => {
     if (modelDownloadInFlightRef.current) return;
     if (agentRef.current?.getConfiguredModel()?.id === RECOMMENDED_LOCAL_MODEL.id) return;
@@ -871,19 +900,7 @@ export default function App() {
         // The default model ships inside the APK: install it locally on the
         // first launch so the assistant works with no download at all.
         if (downloadTools.isAvailable() && downloadTools.hasBundledAsset(BUNDLED_ASSET_NAME)) {
-          setModelDownload({ phase: 'extract', bytesWritten: 0, bytesExpected: BUNDLED_LOCAL_MODEL.fileBytes });
-          setNotice('Устанавливаем встроенную модель из приложения — скачивать ничего не нужно.');
-          const bundled = await installBundledLocalModel({
-            fileSystem: FileSystem,
-            downloadTools,
-            onProgress: (progress) => setModelDownload(progress),
-          });
-          setModelDownload({ phase: 'load', bytesWritten: bundled.modelBytes, expectedBytes: bundled.modelBytes, bytesExpected: bundled.modelBytes });
-          await agentRef.current.loadLocalModel(bundled);
-          setConfiguredModel(bundled);
-          setLoadedModelId(agentRef.current.getLoadedModelId());
-          setModelDownload(null);
-          setNotice(`${BUNDLED_LOCAL_MODEL.name} установлена из приложения и работает локально.`);
+          await installBundledModel();
           return;
         }
         const state = await inspectModelDownloadState({ fileSystem: FileSystem });
@@ -1374,7 +1391,16 @@ export default function App() {
             )}
             <View style={ui.modelActions}>
               {!configuredModel ? (
-                <PrimaryButton title="Добавить свой GGUF-файл" onPress={() => { setError(''); setModelModalVisible(true); }} />
+                <>
+                  {downloadTools.isAvailable() && downloadTools.hasBundledAsset(BUNDLED_ASSET_NAME) ? (
+                    <PrimaryButton
+                      title={modelDownload ? 'Установка…' : 'Установить встроенную модель'}
+                      onPress={installBundledModel}
+                      disabled={busy || !!modelDownload}
+                    />
+                  ) : null}
+                  <PrimaryButton title="Добавить свой GGUF-файл" onPress={() => { setError(''); setModelModalVisible(true); }} />
+                </>
               ) : loadedModelId ? (
                 <>
                   <PrimaryButton title="Выгрузить из памяти" onPress={onUnloadModel} secondary disabled={busy} />
