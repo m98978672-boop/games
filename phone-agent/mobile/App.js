@@ -791,6 +791,30 @@ export default function App() {
       });
   };
 
+  // Streamed local-model tokens: the answer starts appearing in the chat while
+  // the model is still generating it, instead of after the whole completion.
+  const [localStream, setLocalStream] = useState(null);
+
+  useEffect(() => {
+    const agent = agentRef.current;
+    if (!ready || typeof agent?.subscribeLocalTokens !== 'function') return undefined;
+    const unsubscribe = agent.subscribeLocalTokens(({ taskId, text }) => {
+      setLocalStream((prev) => ({
+        taskId,
+        text: (prev?.taskId === taskId ? prev.text : '') + text,
+      }));
+    });
+    return unsubscribe;
+  }, [ready]);
+
+  useEffect(() => {
+    if (!localStream) return;
+    const finished = tasks.some((task) => task.id === localStream.taskId
+      && ['succeeded', 'failed', 'cancelled', 'expired', 'blocked'].includes(task.state));
+    if (finished) setLocalStream(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks]);
+
   const perform = async (operation, { taskId } = {}) => {
     setBusy(true);
     setBusyTaskId(taskId ?? null);
@@ -1756,15 +1780,23 @@ export default function App() {
                     );
                   }
                   if (item.kind === 'working') {
+                    const liveText = item.task.state === 'running'
+                      && item.task.routePreference !== 'cloud'
+                      && localStream?.taskId === item.task.id
+                      && localStream.text
+                      ? localStream.text
+                      : '';
                     return (
                       <View key={item.key} style={ui.chatRow}>
-                        <View style={ui.chatBubbleMuted}>
-                          <Text style={ui.chatWorking}>
-                            {item.task.state === 'running'
-                              ? 'ИИ думает…'
-                              : item.task.state === 'queued'
-                                ? item.task.routePreference === 'cloud' ? 'Ждёт подключённого OpenRouter…' : 'Ждёт локальную модель…'
-                                : STATUS_LABELS[item.task.state] ?? item.task.state}
+                        <View style={liveText ? ui.chatBubble : ui.chatBubbleMuted}>
+                          <Text selectable={!!liveText} style={liveText ? ui.chatBubbleText : ui.chatWorking}>
+                            {liveText
+                              ? `${liveText}▌`
+                              : item.task.state === 'running'
+                                ? 'ИИ думает…'
+                                : item.task.state === 'queued'
+                                  ? item.task.routePreference === 'cloud' ? 'Ждёт подключённого OpenRouter…' : 'Ждёт локальную модель…'
+                                  : STATUS_LABELS[item.task.state] ?? item.task.state}
                           </Text>
                         </View>
                       </View>

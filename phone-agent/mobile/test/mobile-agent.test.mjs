@@ -441,3 +441,48 @@ test('the cloud route never receives diary contents', async () => {
   assert.equal(executed[1], 'Расскажи анекдот', 'exactly the approved prompt is sent');
   assert.ok(!JSON.stringify(cloudCalls).includes('Секретный'), 'diary contents never travel to the cloud');
 });
+
+test('streamed local tokens reach subscribers with their task id and a broken listener cannot break generation', async () => {
+  const storage = new MemoryStorage();
+  const agent = new MobileAgent({
+    storage,
+    shareApi: { async share() { return {}; } },
+    localModelRuntime: {
+      async loadModel() { return { modelId: 'm' }; },
+      async unload() {},
+      async execute(task, context) {
+        context.onToken('Прив');
+        context.onToken('ет');
+        return { text: 'Привет' };
+      },
+    },
+    idFactory: (() => { let n = 0; return () => `stream-${++n}`; })(),
+  });
+  await agent.initialize();
+  await agent.loadLocalModel({
+    id: 'test-model',
+    modelPath: 'file:///models/m.gguf',
+    modelBytes: 100,
+    license: 'Apache-2.0',
+    sourceUrl: 'https://huggingface.co/example/m',
+    licenseVerifiedByUser: true,
+  });
+
+  const received = [];
+  const unsubscribe = agent.subscribeLocalTokens((payload) => received.push(payload));
+  agent.subscribeLocalTokens(() => { throw new Error('listener crash'); });
+
+  await agent.askLocal('Скажи привет.');
+  const [finishedTask] = (await agent.listTasks()).filter((task) => task.id === 'stream-1');
+  assert.equal(finishedTask.state, 'succeeded');
+  assert.deepEqual(received, [
+    { taskId: 'stream-1', text: 'Прив' },
+    { taskId: 'stream-1', text: 'ет' },
+  ]);
+
+  unsubscribe();
+  await agent.queueLocalPrompt('Ещё раз.', { deviceActions: true });
+  await agent.runQueuedTasks();
+  assert.equal(received.length, 2, 'unsubscribe stops the stream');
+  assert.throws(() => agent.subscribeLocalTokens(null), /function/);
+});

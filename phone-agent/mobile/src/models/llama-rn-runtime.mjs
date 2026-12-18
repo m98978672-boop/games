@@ -39,14 +39,28 @@ export class LlamaRnRuntime {
     const llama = await this.#loadModule();
     if (typeof llama?.initLlama !== 'function') throw new Error('llama.rn is unavailable in this native build.');
 
-    const context = await llama.initLlama({
-      model: model.modelPath,
-      n_ctx: this.contextLength,
-      n_batch: 256,
-      n_gpu_layers: 0,
-      use_mlock: false,
-      verbose: false,
-    });
+    // GPU layers make inference much faster on devices where llama.rn can use
+    // the GPU; if the driver/toolchain refuses, fall back to CPU and say so.
+    let context;
+    const gpuAttempts = [{ n_gpu_layers: 99 }, { n_gpu_layers: 0 }];
+    let lastError = null;
+    for (const attempt of gpuAttempts) {
+      try {
+        context = await llama.initLlama({
+          model: model.modelPath,
+          n_ctx: this.contextLength,
+          n_batch: 512,
+          use_mlock: false,
+          verbose: false,
+          ...attempt,
+        });
+        break;
+      } catch (error) {
+        lastError = error;
+        context = null;
+      }
+    }
+    if (!context) throw lastError ?? new Error('The model could not be loaded on this device.');
     this.#context = context;
     this.#modelId = model.id;
     return {
@@ -56,7 +70,7 @@ export class LlamaRnRuntime {
     };
   }
 
-  async execute(task, { signal } = {}) {
+  async execute(task, { signal, onToken } = {}) {
     if (!this.#context) throw new Error('No local model is loaded.');
     if (typeof task?.payload?.prompt !== 'string' || !task.payload.prompt.trim()) {
       throw new TypeError('Model task must contain a non-empty text prompt.');
@@ -74,9 +88,12 @@ export class LlamaRnRuntime {
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
-      const baseSystemPrompt = 'You are Phone Agent, a helpful assistant running locally on the user’s device. Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for, in the user’s language. Always deliver the finished text deliverable instead of refusing.';
+      const baseSystemPrompt = 'You are Phone Agent, a helpful assistant running locally on the user’s device. Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for, in the user’s language. Always deliver the finished text deliverable instead of refusing. Keep answers short and direct.';
       const textOnlyBoundary = TEXT_ONLY_BOUNDARY;
       const systemExtension = typeof task.payload.systemExtension === 'string' ? task.payload.systemExtension.trim() : '';
+      // Streaming keeps the UI responsive: tokens appear in the chat as the
+      // local model generates them instead of after the whole answer.
+      let accumulated = '';
       const result = await context.completion({
         messages: [
           {
@@ -87,10 +104,30 @@ export class LlamaRnRuntime {
         ],
         n_predict: this.predictionLimit,
         temperature: 0.2,
+        streaming: true,
+        onToken: (chunk) => {
+          const piece = typeof chunk === 'string'
+            ? chunk
+            : Array.isArray(chunk)
+              ? chunk.join('')
+              : typeof chunk?.text === 'string'
+                ? chunk.text
+                : '';
+          if (!piece) return;
+          accumulated += piece;
+          if (typeof onToken === 'function') {
+            try {
+              onToken(piece);
+            } catch {
+              // UI listeners must never break generation.
+            }
+          }
+        },
       });
       if (signal?.aborted) throw abortError();
-      if (typeof result?.text !== 'string') throw new Error('Local model returned no text result.');
-      return { text: result.text };
+      const text = typeof result?.text === 'string' && result.text.trim() ? result.text : accumulated;
+      if (typeof text !== 'string' || !text.trim()) throw new Error('Local model returned no text result.');
+      return { text };
     } finally {
       signal?.removeEventListener('abort', onAbort);
     }

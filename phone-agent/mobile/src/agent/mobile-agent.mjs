@@ -63,6 +63,7 @@ export class MobileAgent {
   #idFactory;
   #configuredModel = null;
   #localModelWorker = null;
+  #localTokenListeners = new Set();
   #diary;
 
   constructor({
@@ -122,7 +123,15 @@ export class MobileAgent {
       : null;
     const executors = new Map([
       [this.#shareWorker.descriptor.id, this.#shareWorker.executor],
-      ['local-model', { execute: (task, context) => this.#modelRuntime.execute(task, context) }],
+      ['local-model', {
+        execute: (task, context) => this.#modelRuntime.execute(task, {
+          ...context,
+          onToken: (chunk) => {
+            context?.onToken?.(chunk);
+            this.#emitLocalToken(task.id, chunk);
+          },
+        }),
+      }],
       [this.#cloudWorker.descriptor.id, this.#cloudWorker],
     ]);
     if (this.#deviceIntentWorker) {
@@ -292,6 +301,29 @@ export class MobileAgent {
   async loadConfiguredModel() {
     if (!this.#configuredModel) throw new Error('No verified local model has been configured.');
     return this.loadLocalModel(this.#configuredModel);
+  }
+
+  /**
+   * Subscribe to streamed local-model tokens. The listener receives
+   * `{ taskId, text }` per chunk so the chat can render the answer while the
+   * model is still generating it. Returns an unsubscribe function.
+   */
+  subscribeLocalTokens(listener) {
+    if (typeof listener !== 'function') throw new TypeError('listener must be a function');
+    this.#localTokenListeners.add(listener);
+    return () => this.#localTokenListeners.delete(listener);
+  }
+
+  #emitLocalToken(taskId, text) {
+    if (this.#localTokenListeners.size === 0) return;
+    const payload = { taskId, text: String(text ?? '') };
+    for (const listener of [...this.#localTokenListeners]) {
+      try {
+        listener(payload);
+      } catch {
+        // A broken UI listener must never break generation.
+      }
+    }
   }
 
   async loadLocalModel(model) {

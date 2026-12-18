@@ -136,3 +136,66 @@ test('a selected GGUF is copied to persistent app storage and its actual byte si
   assert.equal(calls.length, 1);
   assert.equal(calls[0].from, 'file:///cache/model.gguf');
 });
+
+test('llama.rn runtime streams tokens to the UI and keeps the assembled answer', async () => {
+  const seen = [];
+  let completionParams = null;
+  const context = {
+    async completion(params) {
+      completionParams = params;
+      params.onToken('Прив');
+      params.onToken(['ет', '!']);
+      params.onToken({ text: ' Как дела?' });
+      return { text: '' };
+    },
+    async release() {},
+  };
+  const runtime = new LlamaRnRuntime({
+    loadModule: async () => ({ async initLlama() { return context; } }),
+    predictionLimit: 64,
+  });
+  await runtime.loadModel(validModel());
+  const result = await runtime.execute(
+    { payload: { prompt: 'Скажи привет.' } },
+    { onToken: (piece) => seen.push(piece) },
+  );
+  assert.equal(completionParams.streaming, true, 'generation must stream');
+  assert.deepEqual(seen, ['Прив', 'ет!', ' Как дела?'], 'array and object chunks are normalized to text pieces');
+  assert.deepEqual(result, { text: 'Привет! Как дела?' }, 'the full answer is assembled even if the binding returns empty text');
+});
+
+test('llama.rn runtime falls back to CPU when the GPU backend refuses to load', async () => {
+  const attempts = [];
+  const context = { async completion() { return { text: 'ok' }; }, async release() {} };
+  const runtime = new LlamaRnRuntime({
+    loadModule: async () => ({
+      async initLlama(options) {
+        attempts.push(options.n_gpu_layers);
+        if (options.n_gpu_layers > 0) throw new Error('vulkan unavailable');
+        return context;
+      },
+    }),
+  });
+  const status = await runtime.loadModel(validModel());
+  assert.deepEqual(attempts, [99, 0], 'GPU is tried first and CPU is the fallback');
+  assert.equal(status.modelId, 'small-open-model');
+  assert.deepEqual(await runtime.execute({ payload: { prompt: 'hi' } }), { text: 'ok' });
+});
+
+test('the local model worker forwards streamed chunks with their task id', async () => {
+  const streamed = [];
+  const worker = createLocalModelWorker({
+    model: validModel(),
+    runtime: {
+      async execute(task, context) {
+        context.onToken('a');
+        context.onToken('b');
+        return { text: 'ab' };
+      },
+    },
+    onToken: (taskId, chunk) => streamed.push([taskId, chunk]),
+  });
+  const result = await worker.executor.execute({ id: 'task-7', kind: 'model', capability: 'text-reasoning' }, {});
+  assert.deepEqual(result, { text: 'ab' });
+  assert.deepEqual(streamed, [['task-7', 'a'], ['task-7', 'b']]);
+});

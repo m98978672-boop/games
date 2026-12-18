@@ -61,10 +61,11 @@ export function validateLocalModelRegistration(model) {
   };
 }
 
-export function createLocalModelWorker({ model, runtime, estimatedTotalMs = 20_000 } = {}) {
+export function createLocalModelWorker({ model, runtime, estimatedTotalMs = 20_000, onToken } = {}) {
   const verifiedModel = validateLocalModelRegistration(model);
   if (!runtime || typeof runtime.execute !== 'function') throw new TypeError('runtime.execute(task, context) is required');
   if (!Number.isFinite(estimatedTotalMs) || estimatedTotalMs < 0) throw new TypeError('estimatedTotalMs must be non-negative');
+  if (typeof onToken !== 'undefined' && typeof onToken !== 'function') throw new TypeError('onToken must be a function');
 
   return {
     descriptor: {
@@ -84,7 +85,15 @@ export function createLocalModelWorker({ model, runtime, estimatedTotalMs = 20_0
         if (task.kind !== 'model' || task.capability !== 'text-reasoning') {
           throw new TypeError('The local model worker only accepts text-reasoning model tasks.');
         }
-        return runtime.execute(task, context);
+        // Streamed token chunks go to the UI listener so the chat can show the
+        // answer while the local model is still generating it.
+        return runtime.execute(task, {
+          ...context,
+          onToken: (chunk) => {
+            context?.onToken?.(chunk);
+            onToken?.(task.id, chunk);
+          },
+        });
       },
     },
     model: verifiedModel,
