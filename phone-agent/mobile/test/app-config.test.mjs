@@ -40,3 +40,24 @@ test('defaults local builds to versionCode 1 and rejects malformed preview tags'
 test('rejects preview tags that overflow Android versionCode', () => {
   assert.throws(() => resolveConfig('phone-agent-preview-2100001-1'), /valid Android versionCode/);
 });
+
+test('self-source edits override the bundled working copy and can persist', async () => {
+  const appSource = await import('../src/device/app-source.mjs');
+  const persisted = [];
+  appSource.configureAppSourceStore({ persist: async (path, text) => persisted.push({ path, text }) });
+  const before = appSource.readAppSourceFile('mobile/App.js');
+  assert.ok(before && typeof before.text === 'string');
+
+  const saved = appSource.writeAppSourceFile('mobile/App.js', '// patched by the user');
+  assert.deepEqual(saved, { path: 'mobile/App.js', text: '// patched by the user' });
+  assert.match(appSource.readAppSourceFile('mobile/App.js').text, /patched by the user/);
+  assert.deepEqual(persisted, [{ path: 'mobile/App.js', text: '// patched by the user' }]);
+  assert.deepEqual(appSource.getAppSourceOverrides()['mobile/App.js'], '// patched by the user');
+  assert.ok(appSource.listAppSourceFiles().some((file) => file.path === 'mobile/App.js'));
+
+  assert.throws(() => appSource.writeAppSourceFile('mobile/Nope.js', 'x'), /Unknown source file/);
+  assert.throws(() => appSource.writeAppSourceFile('mobile/App.js', '   '), /non-empty/);
+
+  appSource.applyAppSourceOverride('mobile/App.js', before.text);
+  appSource.configureAppSourceStore({});
+});

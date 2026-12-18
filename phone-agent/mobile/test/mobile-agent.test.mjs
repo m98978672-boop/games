@@ -337,6 +337,10 @@ test('local prompts can carry the device-action capability while cloud prompts n
   const plain = await agent.queueLocalPrompt('Просто текст');
   assert.equal(plain.payload.systemExtension, undefined);
   assert.equal(plain.payload.prompt, 'Просто текст');
+  const withPhoto = await agent.queueLocalPrompt('Что на фото?', { deviceActions: true, mediaPaths: ['file:///img/a.jpg', '  ', 7] });
+  assert.deepEqual(withPhoto.payload.mediaPaths, ['file:///img/a.jpg']);
+  const noPhoto = await agent.queueLocalPrompt('Без фото');
+  assert.ok(!('mediaPaths' in noPhoto.payload));
 
   // A parsed model reply feeds prepareDeviceAction unchanged.
   const parsed = parseDeviceActionFromReply('Открываю.\n```device-action\n{"action":"open_settings","panel":"wifi"}\n```');
@@ -418,7 +422,7 @@ test('local prompts carry the diary memory block so the bot remembers between co
   assert.equal(captured.length, 1);
   const plain = captured[0].payload.systemExtension;
   assert.ok(plain.includes('Мурка'), 'plain prompts remember too');
-  assert.ok(plain.includes('cannot control the device'), 'the text-only honesty boundary stays');
+  assert.ok(plain.includes('не управляешь устройством'), 'the text-only honesty boundary stays');
 
 });
 

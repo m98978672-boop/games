@@ -34,12 +34,13 @@ import {
   OPENROUTER_MODEL_PAGE_URL,
 } from './src/models/openrouter-worker.mjs';
 import { inspectPickedModel, copyPickedModelToAppStorage } from './src/models/model-file-picker.mjs';
-import { parseDeviceActionFromReply } from './src/device/intent-actions.mjs';
+import { parseDeviceActionFromReply, buildActionFollowUpPrompt } from './src/device/intent-actions.mjs';
 import { floatingBubble } from './src/device/floating-bubble.mjs';
 import { deviceTools } from './src/device/device-tools.mjs';
 import { screenTools } from './src/device/screen-tools.mjs';
 import * as appSource from './src/device/app-source.mjs';
 import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
 import {
   checkForPhoneAgentUpdate,
@@ -1014,6 +1015,28 @@ export default function App() {
     );
   };
 
+  const onAttachImage = () => {
+    void (async () => {
+      try {
+        const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9 });
+        if (result.canceled || !result.assets?.length) return;
+        const picked = result.assets[0];
+        setAttachments((prev) => [...prev, {
+          uri: picked.uri,
+          name: picked.fileName ?? 'изображение',
+        }].slice(0, 4));
+        const modelId = String(agentRef.current?.getLoadedModelId?.() ?? '');
+        if (modelId.includes('qwen3')) {
+          setNotice('Фото прикреплено. Модель Qwen3 — текстовая и не видит изображения: для фото нужна vision-модель (например Gemma 3).');
+        } else {
+          setNotice('Изображение прикреплено к запросу.');
+        }
+      } catch (error) {
+        setError(safeErrorMessage(error));
+      }
+    })();
+  };
+
   const onAsk = () => {
     const value = prompt.trim();
     if (!value) return;
@@ -1024,6 +1047,10 @@ export default function App() {
       }
       // Sending in the cloud mode IS the consent: the user explicitly picked
       // «Облако» and pressed send. Quota and free-model checks still apply.
+      if (attachments.length) {
+        setNotice('Облако не получает изображения — фото остаются на устройстве. Отправьте запрос в режиме «На устройстве».');
+        return;
+      }
       perform(async () => {
         await agentRef.current.queueCloudPrompt(value, { consentConfirmed: true });
         setPrompt('');
@@ -1033,8 +1060,12 @@ export default function App() {
       return;
     }
     perform(async () => {
-      await agentRef.current.queueLocalPrompt(value, { deviceActions: true });
+      await agentRef.current.queueLocalPrompt(value, {
+        deviceActions: true,
+        mediaPaths: attachments.map((item) => item.uri),
+      });
       setPrompt('');
+      setAttachments([]);
       if (!agentRef.current.getLoadedModelId()) {
         setNotice('Запрос сохранён только в локальной очереди. Загрузите совместимую модель, чтобы выполнить его.');
       }
@@ -1109,6 +1140,10 @@ export default function App() {
   const bubbleOnRef = useRef(false);
   const chatInputRef = useRef(null);
   const handledProposalsRef = useRef(new Set());
+  const actionSourceRef = useRef(new Map()); // action task id -> { userPrompt, description, hops }
+  const followUpStartedRef = useRef(new Set());
+  const modelHopsRef = useRef(new Map()); // model task id -> follow-up hop count
+  const [attachments, setAttachments] = useState([]); // [{ uri, name }]
 
   useEffect(() => {
     bubbleOnRef.current = bubbleOn;
@@ -1248,6 +1283,13 @@ export default function App() {
       void (async () => {
         try {
           const actionTask = await agentRef.current.prepareDeviceAction(parsed.spec);
+          if (actionTask?.id) {
+            actionSourceRef.current.set(actionTask.id, {
+              userPrompt: String(task.payload?.prompt ?? ''),
+              description: parsed.description || 'действие',
+              hops: modelHopsRef.current.get(task.id) ?? 0,
+            });
+          }
           if (actionTask?.state === 'awaiting-confirmation') {
             await agentRef.current.resolveApproval(actionTask.id, true);
             setNotice(`Выполняю: ${parsed.description}. Подтверждение — ваше сообщение.`);
@@ -1265,6 +1307,72 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tasks, ready]);
+
+  // Action -> model feedback loop: when a device action finishes, feed its
+  // REAL output back to the model so the final answer is based on facts, not
+  // on invented device contents (the "phantom games" bug).
+  useEffect(() => {
+    if (!ready) return;
+    for (const task of tasks) {
+      if (task.kind !== 'native-action') continue;
+      if (!['succeeded', 'failed'].includes(task.state)) continue;
+      if (task.actionId === 'share.text') continue;
+      const source = actionSourceRef.current.get(task.id);
+      if (!source || followUpStartedRef.current.has(task.id)) continue;
+      followUpStartedRef.current.add(task.id);
+      const output = task.state === 'succeeded'
+        ? String(task.result?.output ?? task.result?.detail ?? 'Действие выполнено, дополнительных данных нет.')
+        : `Действие не выполнено: ${String(task.lastError?.message ?? 'неизвестная ошибка')}`;
+      const followUp = buildActionFollowUpPrompt({
+        userPrompt: source.userPrompt,
+        actionDescription: source.description,
+        output,
+        hops: source.hops + 1,
+      });
+      void (async () => {
+        try {
+          const queued = await agentRef.current.queueLocalPrompt(followUp, { deviceActions: true });
+          modelHopsRef.current.set(queued.id, source.hops + 1);
+          await refresh();
+          dispatchInBackground();
+        } catch (error) {
+          setError(safeErrorMessage(error));
+        }
+      })();
+      break;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, ready]);
+
+  // Self-source edits survive restarts: overrides persist in app storage.
+  useEffect(() => {
+    const overridesPath = `${FileSystem.documentDirectory}app-source-overrides.json`;
+    appSource.configureAppSourceStore({
+      persist: async () => {
+        try {
+          await FileSystem.writeAsStringAsync(
+            overridesPath,
+            JSON.stringify(appSource.getAppSourceOverrides()),
+            { encoding: FileSystem.EncodingType.UTF8 },
+          );
+        } catch {
+          // Best-effort: session overrides keep working without persistence.
+        }
+      },
+    });
+    void (async () => {
+      try {
+        const info = await FileSystem.getInfoAsync(overridesPath);
+        if (!info?.exists) return;
+        const saved = JSON.parse(await FileSystem.readAsStringAsync(overridesPath, { encoding: FileSystem.EncodingType.UTF8 }));
+        for (const [file, text] of Object.entries(saved ?? {})) {
+          if (typeof text === 'string') appSource.applyAppSourceOverride(file, text);
+        }
+      } catch {
+        // A corrupt overrides file must never break boot.
+      }
+    })();
+  }, []);
 
   const chatItems = [];
   for (const task of tasks) {
@@ -1897,7 +2005,30 @@ export default function App() {
                   <PrimaryButton title="Подключить OpenRouter" onPress={() => setCloudSetupVisible(true)} secondary />
                 </View>
               ) : null}
+              {attachments.length ? (
+                <View style={ui.chipRow}>
+                  {attachments.map((item, index) => (
+                    <Pressable
+                      key={`${item.uri}-${index}`}
+                      accessibilityRole="button"
+                      onPress={() => setAttachments((prev) => prev.filter((_, i) => i !== index))}
+                      style={ui.attachmentChip}
+                    >
+                      <Text style={ui.attachmentChipText} numberOfLines={1}>🖼 {item.name} ✕</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
               <View style={ui.composerRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Прикрепить изображение"
+                  onPress={onAttachImage}
+                  disabled={busy}
+                  style={({ pressed }) => [ui.attachButton, pressed && ui.buttonPressed]}
+                >
+                  <Text style={ui.attachGlyph}>＋</Text>
+                </Pressable>
                 <TextInput
                   ref={chatInputRef}
                   value={prompt}
@@ -2146,6 +2277,43 @@ const ui = StyleSheet.create({
   chatErrorText: { color: COLORS.red, fontSize: 13, lineHeight: 19 },
   chatActionRow: { width: '100%' },
   composerDock: { backgroundColor: COLORS.surface, borderRadius: 0, borderWidth: 0, borderTopWidth: 1, borderTopColor: '#ECEEF2', padding: 14, paddingBottom: 12, gap: 9 },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 10,
+  },
+  attachmentChip: {
+    backgroundColor: COLORS.mint,
+    borderColor: COLORS.line,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    maxWidth: 220,
+  },
+  attachmentChipText: {
+    color: COLORS.greenDark,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  attachButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: COLORS.white,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-end',
+  },
+  attachGlyph: {
+    fontSize: 22,
+    lineHeight: 24,
+    color: COLORS.greenDark,
+    fontWeight: '500',
+  },
   composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 9 },
   chatInput: { flex: 1, minHeight: 48, maxHeight: 140, backgroundColor: '#F3F4F8', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 12, color: COLORS.ink, fontSize: 15 },
   bubbleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },

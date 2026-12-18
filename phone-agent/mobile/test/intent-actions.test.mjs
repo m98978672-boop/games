@@ -11,6 +11,7 @@ import {
   validateDeviceActionSpec,
   htmlToText,
   parseWebSearchResults,
+  buildActionFollowUpPrompt,
 } from '../src/device/intent-actions.mjs';
 
 test('every allowlisted device action validates and normalizes its parameters', () => {
@@ -744,4 +745,93 @@ test('htmlToText and parseWebSearchResults are pure and bounded', () => {
   assert.equal(rows[0].url, 'https://ru.wikipedia.org/wiki/Qwen');
   assert.ok(rows[0].snippet.includes('семейство моделей'));
   assert.deepEqual(parseWebSearchResults(''), []);
+});
+
+
+test('draw_image renders an SVG into Download/PhoneAgentImages and rejects markup that is not SVG', async () => {
+  const writes = [];
+  const dirs = [];
+  const worker = createDeviceIntentActionWorker({
+    linking: { openURL: async () => {} },
+    fileSystem: {
+      readAsStringAsync: async () => '',
+      writeAsStringAsync: async (path, text) => writes.push({ path, text }),
+      makeDirectoryAsync: async (dir) => dirs.push(dir),
+    },
+  });
+
+  assert.throws(
+    () => validateDeviceActionSpec({ action: 'draw_image', name: 'sun', svg: '<html>nope</html>' }),
+    /SVG markup/,
+  );
+  const spec = validateDeviceActionSpec({ action: 'draw_image', name: 'sun', svg: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>' });
+  assert.deepEqual(spec.params.name, 'sun');
+
+  const result = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'draw_image',
+    dataClass: 'local-only',
+    userConfirmed: true,
+    payload: spec.params,
+  });
+  assert.equal(result.status, 'device-tool');
+  assert.equal(dirs[0], '/storage/emulated/0/Download/PhoneAgentImages');
+  assert.equal(writes[0].path, '/storage/emulated/0/Download/PhoneAgentImages/sun.svg');
+  assert.match(result.output, /open_file/);
+});
+
+test('write_app_source updates the app working source copy and says the rebuild boundary honestly', async () => {
+  const saved = [];
+  const worker = createDeviceIntentActionWorker({
+    linking: { openURL: async () => {} },
+    appSource: {
+      writeAppSourceFile: (file, text) => {
+        saved.push({ file, text });
+        return { path: file, text };
+      },
+    },
+  });
+
+  const result = await worker.executor.execute({
+    kind: 'native-action',
+    actionId: 'write_app_source',
+    dataClass: 'local-only',
+    userConfirmed: true,
+    payload: { file: 'mobile/App.js', text: '// patched' },
+  });
+  assert.equal(result.status, 'device-tool');
+  assert.deepEqual(saved, [{ file: 'mobile/App.js', text: '// patched' }]);
+  assert.match(result.output, /пересборки/);
+});
+
+test('buildActionFollowUpPrompt feeds the real action output back and caps the hop chain', () => {
+  const prompt = buildActionFollowUpPrompt({
+    userPrompt: 'Какие игры у меня стоят?',
+    actionDescription: 'Список приложений',
+    output: 'com.game.one, com.game.two',
+    hops: 1,
+    maxHops: 3,
+  });
+  assert.match(prompt, /com\.game\.one, com\.game\.two/);
+  assert.match(prompt, /Какие игры у меня стоят\?/);
+  assert.match(prompt, /Ничего не выдумывай/);
+
+  const capped = buildActionFollowUpPrompt({
+    userPrompt: 'Какие игры у меня стоят?',
+    actionDescription: 'Список приложений',
+    output: 'нет',
+    hops: 3,
+    maxHops: 3,
+  });
+  assert.match(capped, /финальный ответ/);
+  assert.ok(!capped.includes('device-action'));
+});
+
+test('the device prompt demands real device facts before answering', () => {
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /never invent what is installed/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /read_device_report \/ list_files \/ read_screen FIRST/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /draw_image/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /write_app_source/);
+  assert.match(DEVICE_ACTIONS_SYSTEM_PROMPT, /PhoneAgentProjects/);
+  assert.ok(INTENT_ACTION_IDS.includes('draw_image') && INTENT_ACTION_IDS.includes('write_app_source'));
 });

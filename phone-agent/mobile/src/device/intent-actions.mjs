@@ -60,6 +60,8 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'web_lookup',
   'read_url',
   'copy_text',
+  'draw_image',
+  'write_app_source',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
@@ -93,6 +95,8 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   web_lookup: 'Найти в интернете',
   read_url: 'Прочитать страницу',
   copy_text: 'Скопировать текст',
+  draw_image: 'Нарисовать изображение',
+  write_app_source: 'Изменить исходник приложения',
 });
 
 /**
@@ -323,6 +327,22 @@ export function validateDeviceActionSpec(spec) {
     case 'copy_text': {
       return { action, params: { text: requireText(spec.text ?? spec.params?.text, 'text', { max: 4_000 }) } };
     }
+    case 'draw_image': {
+      const name = requireText(spec.name ?? spec.params?.name, 'name', { max: 64 }).replace(/[^\w\-. \u0430-\u044F\u0451 -]/gi, '').trim();
+      if (!name) throw new Error('draw_image requires a simple file name.');
+      const svg = requireText(spec.svg ?? spec.params?.svg, 'svg', { max: 200_000 });
+      if (!/<svg[\s>]/i.test(svg)) throw new Error('draw_image requires SVG markup starting with <svg …>.');
+      return { action, params: { name, svg } };
+    }
+    case 'write_app_source': {
+      return {
+        action,
+        params: {
+          file: requireText(spec.file ?? spec.params?.file, 'file', { max: 200 }),
+          text: requireText(spec.text ?? spec.params?.text, 'text', { max: 30_000 }),
+        },
+      };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -407,6 +427,8 @@ export function describeDeviceAction(spec) {
     case 'web_lookup': return `${label}: «${params.query}»`;
     case 'read_url': return `${label}: ${params.url}`;
     case 'copy_text': return `${label}: «${String(params.text).slice(0, 60)}»`;
+    case 'draw_image': return `${label}: ${params.name}.svg`;
+    case 'write_app_source': return `${label}: ${params.file}`;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -443,6 +465,8 @@ NAVIGATION RULE: when the user asks to go to a site or app («зайди на г
 - set_alarm: {"action":"set_alarm","time":"07:30","label":"…"}
 - add_calendar_event: {"action":"add_calendar_event","title":"…","begin":"2026-01-01T10:00:00Z","end":"2026-01-01T11:00:00Z","description":"…"}
 
+DEVICE FACTS RULE: never invent what is installed or stored on the phone. When the user asks about games, apps, files or the screen, you MUST run read_device_report / list_files / read_screen FIRST and answer strictly from their output — if something is not in the output, it does not exist on the device. Never ask the user to "show" what the device can already tell you.
+
 Inspection actions (run instantly, read-only):
 - read_device_report: {"action":"read_device_report"} (battery, storage, memory, network, Android version, installed apps)
 - list_files: {"action":"list_files","path":"/storage/emulated/0/Download"} (shared storage folders)
@@ -466,6 +490,12 @@ INTERNET READING (you fetch the content yourself, then answer with the facts and
 - web_lookup: {"action":"web_lookup","query":"погода в Москве"} (runs a web search and returns the top results with titles, links and snippets — use it to learn fresh facts and give the user actual links)
 - read_url: {"action":"read_url","url":"https://…"} (downloads the page and returns its readable text — read articles, docs and posts before answering)
 - copy_text: {"action":"copy_text","text":"…"} (copies text to the system clipboard so the user can paste it anywhere)
+
+CREATING (the user's request is the confirmation):
+- draw_image: {"action":"draw_image","name":"sunrise","svg":"<svg …>…</svg>"} (renders an image from SVG code and saves it as a picture in Download/PhoneAgentImages — draw illustrations, diagrams, icons, logos, scenes; open it with open_file afterwards to show it)
+- write_app_source: {"action":"write_app_source","file":"mobile/App.js","text":"…"} (updates the app's own working source copy used for self-inspection; compiled behavior changes only after the app is rebuilt — say so honestly)
+
+APP BUILDING: to create apps or scripts for the user, use write_file with complete source code in ANY language into /storage/emulated/0/Download/PhoneAgentProjects/<ProjectName>/ (Python, JS, HTML, Kotlin, bash…). For an instantly runnable app write a self-contained HTML+JS file and open it with open_file — it runs right away in the system browser.
 
 MEMORY DIARY (the user's private memory stored encrypted on the device only; its current excerpt is the ДНЕВНИК section of this system message; the cloud route never sees the diary):
 - diary_write: {"action":"diary_write","text":"one durable fact or note in the user's language"} (proposes an entry to the user's diary; the user confirms the exact text first)
@@ -597,6 +627,16 @@ export function parseWebSearchResults(html) {
     results.push({ title: title.slice(0, 160), url, snippet });
   }
   return results;
+}
+
+/** Build the follow-up prompt that feeds an action result back to the model. */
+export function buildActionFollowUpPrompt({ userPrompt, actionDescription, output, hops = 1, maxHops = 3 } = {}) {
+  const result = String(output ?? '').slice(0, 12_000);
+  const question = String(userPrompt ?? '').slice(0, 2_000);
+  if (hops >= maxHops) {
+    return `\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u00ab${actionDescription}\u00bb \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e. \u0415\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442:\n${result}\n\n\u0418\u0441\u0445\u043e\u0434\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u0414\u0430\u0439 \u0444\u0438\u043d\u0430\u043b\u044c\u043d\u044b\u0439 \u043e\u0442\u0432\u0435\u0442 \u043f\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0443, \u0431\u0435\u0437 \u043d\u043e\u0432\u044b\u0445 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0439 \u2014 \u0442\u043e\u043b\u044c\u043a\u043e \u043e\u0442\u0432\u0435\u0442.`;
+  }
+  return `\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u00ab${actionDescription}\u00bb \u0432\u044b\u043f\u043e\u043b\u043d\u0435\u043d\u043e. \u0415\u0433\u043e \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442:\n${result}\n\n\u0418\u0441\u0445\u043e\u0434\u043d\u044b\u0439 \u0437\u0430\u043f\u0440\u043e\u0441 \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044f: ${question}\n\u041e\u0442\u0432\u0435\u0442\u044c \u043f\u043e\u043b\u044c\u0437\u043e\u0432\u0430\u0442\u0435\u043b\u044e \u043f\u043e \u044d\u0442\u043e\u043c\u0443 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0443. \u0415\u0441\u043b\u0438 \u043d\u0443\u0436\u043d\u043e \u0435\u0449\u0451 \u043e\u0434\u043d\u043e \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u0435 \u2014 \u0432\u044b\u0432\u0435\u0434\u0438 \u043d\u043e\u0432\u044b\u0439 \u0431\u043b\u043e\u043a \`\`\`device-action\`\`\`. \u041d\u0438\u0447\u0435\u0433\u043e \u043d\u0435 \u0432\u044b\u0434\u0443\u043c\u044b\u0432\u0430\u0439: \u0432\u0441\u0451, \u0447\u0442\u043e \u043a\u0430\u0441\u0430\u0435\u0442\u0441\u044f \u0443\u0441\u0442\u0440\u043e\u0439\u0441\u0442\u0432\u0430, \u0431\u0435\u0440\u0438 \u0442\u043e\u043b\u044c\u043a\u043e \u0438\u0437 \u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0430 \u0432\u044b\u0448\u0435.`;
 }
 
 export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary, downloadTools, fetchImpl = globalThis.fetch, clipboard = null } = {}) {
@@ -939,6 +979,34 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
               actionId: task.actionId,
               detail,
               output: `Текст скопирован в буфер обмена (${params.text.length} символов) — его можно вставить в любом приложении.`,
+            };
+          }
+          case 'draw_image': {
+            const fs = requireFileSystem();
+            if (typeof fs.writeAsStringAsync !== 'function' || typeof fs.makeDirectoryAsync !== 'function') {
+              throw Object.assign(new Error('Запись файлов недоступна в этой сборке.'), { isActionError: true });
+            }
+            const directory = '/storage/emulated/0/Download/PhoneAgentImages';
+            await fs.makeDirectoryAsync(directory, { intermediates: true });
+            const path = `${directory}/${params.name}.svg`;
+            await fs.writeAsStringAsync(path, params.svg, { encoding: 'utf8' });
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Изображение нарисовано и сохранено: ${path}. Покажи пользователю: открой его действием open_file. Это векторное изображение (SVG) — иллюстрации, диаграммы, иконки, логотипы, сцены.`,
+            };
+          }
+          case 'write_app_source': {
+            if (!appSource || typeof appSource.writeAppSourceFile !== 'function') {
+              throw Object.assign(new Error('Правка исходников приложения недоступна в этой сборке.'), { isActionError: true });
+            }
+            const saved = appSource.writeAppSourceFile(params.file, params.text);
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Рабочая копия исходника обновлена: ${saved.path} (${saved.text.length} символов). Честно: это меняет копию кода для самопросмотра; поведение приложения изменится только после пересборки APK.`,
             };
           }
           case 'read_url': {

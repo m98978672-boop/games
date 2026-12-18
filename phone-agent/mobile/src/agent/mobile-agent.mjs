@@ -359,7 +359,7 @@ export class MobileAgent {
     this.#configuredModel = null;
   }
 
-  async queueLocalPrompt(prompt, { deviceActions = false } = {}) {
+  async queueLocalPrompt(prompt, { deviceActions = false, mediaPaths = [] } = {}) {
     if (typeof prompt !== 'string' || !prompt.trim()) throw new TypeError('prompt must not be empty');
     if (prompt.length > MAX_PROMPT_CHARS) throw new RangeError(`prompt must be at most ${MAX_PROMPT_CHARS} characters`);
     // The diary excerpt is prepended to the local system prompt so the model
@@ -379,10 +379,14 @@ export class MobileAgent {
       payload: {
         prompt: prompt.trim(),
         // Local prompts may request allowlisted device actions as a fenced
-        // block the app parses and asks the user to confirm. The cloud route
-        // never gets this capability. Without actions and without diary
-        // entries the runtime falls back to the same honesty boundary.
+        // block the app parses and runs automatically. The cloud route never
+        // gets this capability. Without actions and without diary entries the
+        // runtime falls back to the same honesty boundary.
         ...(deviceActions === true || memoryBlock ? { systemExtension } : {}),
+        // Attached images (local file:// URIs) for vision-capable models.
+        ...(Array.isArray(mediaPaths) && mediaPaths.length
+          ? { mediaPaths: mediaPaths.filter((entry) => typeof entry === 'string' && entry.trim()).slice(0, 4) }
+          : {}),
       },
     });
     return this.#store.get(id);

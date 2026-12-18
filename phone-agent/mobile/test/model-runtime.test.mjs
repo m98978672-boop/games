@@ -224,3 +224,43 @@ test('the local model worker forwards streamed chunks with their task id', async
   assert.deepEqual(result, { text: 'ab' });
   assert.deepEqual(streamed, [['task-7', 'a'], ['task-7', 'b']]);
 });
+
+test('attached images are forwarded to llama.rn as media_paths and omitted otherwise', async () => {
+  const calls = [];
+  const context = {
+    async completion(params) { calls.push(params); return { text: 'на фото солнце' }; },
+    async release() {},
+  };
+  const runtime = new LlamaRnRuntime({
+    loadModule: async () => ({ async initLlama() { return context; } }),
+    predictionLimit: 32,
+  });
+  await runtime.loadModel(validModel());
+
+  await runtime.execute({ payload: { prompt: 'Что на фото?', mediaPaths: ['file:///img/one.jpg', 'file:///img/two.jpg'] } });
+  assert.deepEqual(calls[0].media_paths, ['file:///img/one.jpg', 'file:///img/two.jpg']);
+
+  await runtime.execute({ payload: { prompt: 'Привет' } });
+  assert.ok(!('media_paths' in calls[1]));
+
+  await runtime.unload();
+});
+
+test('a media-capability failure with attached photos is reported honestly', async () => {
+  const runtime = new LlamaRnRuntime({
+    loadModule: async () => ({
+      async initLlama() {
+        return {
+          async completion() { throw new Error('mmproj projector not found'); },
+          async release() {},
+        };
+      },
+    }),
+  });
+  await runtime.loadModel(validModel());
+  await assert.rejects(
+    runtime.execute({ payload: { prompt: 'Что на фото?', mediaPaths: ['file:///img/one.jpg'] } }),
+    /vision-модель/,
+  );
+  await runtime.unload();
+});
