@@ -20,7 +20,7 @@ import {
   snapTogether, snapAll, closeGaps, gapBetween, touchSides,
 } from './engine-adapter.js';
 import {
-  createSession, resetSession, selectVertex, selectFace, selectAll,
+  createSession, resetSession, selectVertex, selectFace, selectAll, subdivideForClay,
   clearSelection, activeVerts, selectionInfo, dragTransform, pixelToWorld,
   applyKnife, applyMerge, pickTriangle, nearestVertex,
 } from './session.js';
@@ -214,7 +214,7 @@ function resizeCanvas() {
 /* Кадр рисует движок, а мы переносим его пиксели на canvas.
    Размер кадра держим умеренным: программный рендер на телефоне
    не должен превращаться в слайд-шоу. */
-const RENDER_MAX = 480;
+const RENDER_MAX = 1200;
 
 function renderFrame() {
   if (!state.engine || !state.ctx || state.rendering) return;
@@ -222,7 +222,8 @@ function renderFrame() {
   try {
     const vw = state.viewW || 320;
     const vh = state.viewH || 240;
-    const scale = Math.min(1, RENDER_MAX / Math.max(vw, vh));
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const scale = Math.min(dpr, RENDER_MAX / Math.max(vw, vh));
     const w = Math.max(64, Math.round(vw * scale));
     const h = Math.max(64, Math.round(vh * scale));
 
@@ -264,6 +265,7 @@ function renderFrame() {
     ctx.drawImage(tmp, 0, 0, state.canvas.width, state.canvas.height);
 
     if (scan) {
+      drawEditMesh(ctx, scan);
       state.frame = {
         width: w,
         height: h,
@@ -311,7 +313,7 @@ function previewEdit(w, h) {
   const base = [parseInt(hex.slice(0, 2), 16) || 143, parseInt(hex.slice(2, 4), 16) || 184, parseInt(hex.slice(4, 6), 16) || 216];
 
   const [px, py, pz] = item.position;
-  const yaw = item.yaw || 0;
+  const yaw = (item.yaw || 0) * Math.PI / 180;
   const s = item.scale || 1;
   const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
   const world = (i) => {
@@ -351,7 +353,45 @@ function previewEdit(w, h) {
     rasterize(pixels, depth, w, h, p0, p1, p2, col);
     drawn++;
   }
-  return { pixels, width: w, height: h, tris: drawn };
+  return { pixels, depth, width: w, height: h, tris: drawn };
+}
+
+/* Рёбра и точки поверх предпросмотра; дальняя сторона скрыта по глубине. */
+function drawEditMesh(ctx, scan) {
+  if (typeof ctx.beginPath !== 'function') return;
+  const item = currentItem(), edit = state.edit;
+  if (!item || !edit) return;
+  const { positions, indices } = edit.arrays;
+  const [px, py, pz] = item.position, scale = item.scale || 1;
+  const yaw = (item.yaw || 0) * Math.PI / 180, c = Math.cos(yaw), s = Math.sin(yaw);
+  const size = { width: scan.width, height: scan.height };
+  const sx = state.canvas.width / scan.width, sy = state.canvas.height / scan.height;
+  const pts = [];
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i] * scale, y = positions[i+1] * scale, z = positions[i+2] * scale;
+    const p = projectPoint(state.camera, [px+x*c-z*s, py+y, pz+x*s+z*c], size);
+    const ix = Math.round(p.x), iy = Math.round(p.y);
+    p.front = p.visible && ix >= 0 && iy >= 0 && ix < scan.width && iy < scan.height &&
+      p.depth <= scan.depth[iy * scan.width + ix] + 0.08;
+    pts.push(p);
+  }
+  ctx.save(); ctx.lineWidth = Math.max(1, state.canvas.width / (state.viewW || 1));
+  ctx.strokeStyle = 'rgba(255,198,116,.7)'; ctx.beginPath();
+  const seen = new Set();
+  for (let i = 0; i < indices.length; i += 3) {
+    for (const [a,b] of [[indices[i],indices[i+1]], [indices[i+1],indices[i+2]], [indices[i+2],indices[i]]]) {
+      const key = a < b ? `${a}:${b}` : `${b}:${a}`;
+      if (seen.has(key) || !pts[a].front || !pts[b].front) continue;
+      seen.add(key); ctx.moveTo(pts[a].x*sx, pts[a].y*sy); ctx.lineTo(pts[b].x*sx, pts[b].y*sy);
+    }
+  }
+  ctx.stroke();
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i]; if (!p.front) continue;
+    ctx.beginPath(); ctx.fillStyle = edit.verts.includes(i) ? '#fff4d7' : '#f39a40';
+    ctx.arc(p.x*sx, p.y*sy, Math.max(2, 2.3*sx), 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 /* Заливка треугольника по правилу «ближайший побеждает». Тот же
@@ -688,8 +728,13 @@ function beginEdit() {
   const item = currentItem();
   if (!item) { editStatus('Сначала выберите модель в списке справа.', 'error'); return false; }
   try {
-    const arrays = meshData(state.engine, item.mesh);
+    const original = meshData(state.engine, item.mesh);
+    const levels = original.indices.length / 3 < 128 ? 2 : original.indices.length / 3 < 1000 ? 1 : 0;
+    const arrays = subdivideForClay(original, levels);
     state.edit = createSession(arrays);
+    state.edit.tool = 'move';
+    $('#edit-proportional').checked = true;
+    $('#edit-snap').value = '0';
     state.editing = true;
     syncEditUI();
     editStatus(`Правка «${item.name}»: ${arrays.positions.length / 3} вершин, ${arrays.indices.length / 3} граней. Тяните мышью или выберите инструмент.`, 'ok');
@@ -739,7 +784,7 @@ function syncEditUI() {
   const on = $('#btn-edit-on'), off = $('#btn-edit-off');
   if (on) {
     on.setAttribute('aria-pressed', String(state.editing));
-    on.textContent = state.editing ? 'Правка идёт' : 'Правка: вкл';
+    on.textContent = state.editing ? 'Лепка включена' : 'Лепить форму';
     on.disabled = state.editing;
   }
   // «Выйти» появляется только в режиме правки: две кнопки, одна из которых
@@ -775,7 +820,14 @@ function pickAt(px, py) {
   const size = { width: state.frame.width, height: state.frame.height };
   const scaleX = size.width / (state.canvas.clientWidth || 1);
   const scaleY = size.height / (state.canvas.clientHeight || 1);
-  const ray = rayFromPixel(state.camera, px * scaleX, py * scaleY, size);
+  const worldRay = rayFromPixel(state.camera, px * scaleX, py * scaleY, size);
+  const item = currentItem();
+  if (!item) return null;
+  const [x, y, z] = item.position, scale = item.scale || 1;
+  const yaw = (item.yaw || 0) * Math.PI / 180, c = Math.cos(yaw), s = Math.sin(yaw);
+  const ox = worldRay.origin[0] - x, oy = worldRay.origin[1] - y, oz = -worldRay.origin[2] - z;
+  const dx = worldRay.direction[0], dy = worldRay.direction[1], dz = -worldRay.direction[2];
+  const ray = { origin: [(ox*c+oz*s)/scale, oy/scale, (-ox*s+oz*c)/scale], direction: [dx*c+dz*s, dy, -dx*s+dz*c] };
   return { ray, size };
 }
 
@@ -795,7 +847,7 @@ function selectAtPointer(px, py, { add = false } = {}) {
     ray.origin[2] + ray.direction[2] * hit.distance,
   ];
   const near = nearestVertex(arrays.positions, point);
-  if (near.index >= 0 && near.distance < 0.35) {
+  if (near.index >= 0 && (state.edit.tool === 'move' || near.distance < 0.35)) {
     state.edit = selectVertex(state.edit, near.index, { add });
     editStatus(`Вершина ${near.index} выделена. G — двигать, E — выдавить, K — нож.`);
   } else {
@@ -1090,7 +1142,6 @@ function bindEditUI() {
   if (on) on.addEventListener('click', () => {
     if (state.editing) { editStatus('Правка уже идёт. «Применить» — сохранить, «Отменить» — вернуть.'); return; }
     if (beginEdit()) {
-      state.edit = selectAll(state.edit);
       refreshOverlay();
       state.dirty = true;
       scheduleRender();
@@ -1233,13 +1284,12 @@ function bindPointer() {
       const py = e.clientY - rect.top;
       const tool = state.edit.tool;
       if (tool === 'select' || tool === 'move' || tool === 'rotate' || tool === 'scale' || tool === 'extrude') {
-        const hit = tool === 'select'
-          ? selectAtPointer(px, py, { add: e.shiftKey })
-          : (selectAtPointer(px, py, { add: e.ctrlKey }) || true);
+        const hit = selectAtPointer(px, py, { add: tool === 'select' ? e.shiftKey : e.ctrlKey });
         if (tool === 'select') return;
-        // Начало жеста: запоминаем точку, а смещение считаем от неё.
+        // Каждый новый жест начинается с результата предыдущего.
+        state.edit = { ...state.edit, base: { positions: state.edit.arrays.positions.slice(), indices: state.edit.arrays.indices.slice() } };
         state.drag = { x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, kind: tool, shift: e.shiftKey };
-        if (hit === false && !state.edit.verts.length) {
+        if (hit === false) {
           editStatus('Под курсором ничего нет. Щёлкните по самой модели.', 'warn');
           state.drag = null;
         }
@@ -1267,8 +1317,9 @@ function bindPointer() {
       // поэтому складывать приращения нельзя.
       const dxTotal = e.clientX - d.startX;
       const dyTotal = e.clientY - d.startY;
-      const depth = state.frame ? Math.max(1, state.frame.width / 2) * 0.02 + 2 : 4;
-      const perPixel = pixelToWorld({ width: state.viewW, height: state.viewH }, state.camera.fovDeg, depth);
+      const cam = state.camera;
+      const depth = Math.hypot(cam.x-cam.targetX, cam.y-cam.targetY, cam.h-cam.targetH);
+      const perPixel = pixelToWorld({ width: state.viewW, height: state.viewH }, state.camera.fovDeg, depth) / (currentItem().scale || 1);
       const axes = screenAxes();
       const snap = Number($('#edit-snap').value) || 0;
       const proportional = Boolean($('#edit-proportional').checked);
@@ -1357,23 +1408,16 @@ function bindPointer() {
    двигало вершину туда, куда ведёт курсор, а не по произвольной оси. */
 function screenAxes() {
   const cam = state.camera;
-  const fwd = [-((cam.targetX - cam.x)), -((cam.targetH - cam.h)), (cam.targetY - cam.y)];
-  // Мировые координаты здесь [x, h, y]; для переноса в сцену движок сам
-  // разворачивает Y, поэтому «вправо» = fwd × вверх.
-  const up = [0, 1, 0];
-  const right = [
-    fwd[1] * up[2] - fwd[2] * up[1],
-    fwd[2] * up[0] - fwd[0] * up[2],
-    fwd[0] * up[1] - fwd[1] * up[0],
-  ];
-  const lr = Math.hypot(...right) || 1;
-  const view = [fwd[0], fwd[1], fwd[2]];
-  const lv = Math.hypot(...view) || 1;
-  return {
-    right: [right[0] / lr, right[1] / lr, right[2] / lr],
-    up,
-    view: [view[0] / lv, view[1] / lv, view[2] / lv],
-  };
+  const v = [cam.targetX - cam.x, cam.targetH - cam.h, cam.targetY - cam.y];
+  const len = Math.hypot(...v) || 1;
+  const f = v.map(n => n / len);
+  const rlen = Math.hypot(f[0], f[2]) || 1;
+  const r = [f[2] / rlen, 0, -f[0] / rlen];
+  const u = [r[2]*f[1], r[0]*f[2]-r[2]*f[0], -r[0]*f[1]];
+  const item = currentItem();
+  const yaw = (item && item.yaw || 0) * Math.PI / 180, c = Math.cos(yaw), s = Math.sin(yaw);
+  const local = a => [a[0]*c+a[2]*s, a[1], -a[0]*s+a[2]*c];
+  return { right: local(r), up: local(u), view: local(f) };
 }
 
 function bindKeys() {

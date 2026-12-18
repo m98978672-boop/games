@@ -16,7 +16,7 @@ import {
 import {
   createSession, resetSession, selectVertex, selectFace, selectAll, activeVerts,
   clearSelection, dragTransform, pixelToWorld, applyKnife, applyMerge,
-  selectionInfo, knifePlane,
+  selectionInfo, knifePlane, subdivideForClay,
 } from '../session.js';
 
 let passed = 0;
@@ -239,6 +239,17 @@ console.log('Сессия: сколько мира в пикселе');
   check('шаг положительный', near > 0 && far > 0);
   const info = selectionInfo(selectAll(createSession(CUBE)));
   check('информация о выделении', info.tris === 12 && info.selected === 8, JSON.stringify(info));
+}
+
+console.log('Уплотнение сетки для лепки');
+{
+  const dense = subdivideForClay(CUBE, 2);
+  check('каждый треугольник делится на шестнадцать', dense.indices.length === CUBE.indices.length * 16);
+  check('сетку можно тянуть без изменения исходника', CUBE.indices.length === 36 && dense.positions.length > CUBE.positions.length);
+  check('границы куба не изменились', JSON.stringify(editStats(dense).bounds) === JSON.stringify(editStats(CUBE).bounds));
+  const unique = new Set();
+  for (let i = 0; i < dense.positions.length; i += 3) unique.add(dense.positions.slice(i, i + 3).join(','));
+  check('общие вершины не дублируются', unique.size === dense.positions.length / 3);
 }
 
 console.log(`\nПРАВКА ФОРМЫ: ${passed} пройдено, ${failed} провалено`);

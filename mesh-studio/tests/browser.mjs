@@ -77,6 +77,7 @@ function makeEl(tag = 'div', id = '') {
       if (String(this.className || '').split(' ').includes(want)) return this;
       return null;
     },
+    clientWidth: 640, clientHeight: 420,
     getBoundingClientRect() { return { width: 640, height: 420, left: 0, top: 0 }; },
     getContext(kind) {
       if (kind !== '2d') return null;
@@ -519,7 +520,7 @@ console.log('Правка формы: режим, инструменты, при
   await new Promise((r) => setTimeout(r, 40));
   check('перетаскивание не уронило редактор', elements.get('viewport-error').hidden === true,
     elements.get('viewport-error-text').textContent);
-  check('статус после жеста осмысленный', /Форма|выдел|Под курсором/.test(elements.get('edit-status').textContent),
+  check('жест действительно изменил форму', /Форма изменена/.test(elements.get('edit-status').textContent),
     elements.get('edit-status').textContent);
   check('после жеста счётчик пересчитан', typeof before === 'string');
 
