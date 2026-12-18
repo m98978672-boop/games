@@ -66,7 +66,7 @@ test('llama.rn runtime loads only the selected local file, bounds generation and
   const result = await runtime.execute({ payload: { prompt: 'Summarize locally.' } });
   assert.deepEqual(result, { text: 'local answer' });
   assert.equal(calls[0].model, 'file:///models/model.gguf');
-  assert.equal(calls[0].n_ctx, 2048);
+  assert.equal(calls[0].n_ctx, 4096);
   assert.equal(calls[1].n_predict, 32);
   assert.equal(calls[1].messages[1].content, 'Summarize locally.');
   await runtime.unload();
@@ -141,12 +141,13 @@ test('llama.rn runtime streams tokens to the UI and keeps the assembled answer',
   const seen = [];
   let completionParams = null;
   const context = {
-    async completion(params) {
+    async completion(params, onToken) {
       completionParams = params;
-      params.onToken('Прив');
-      params.onToken(['ет', '!']);
-      params.onToken({ text: ' Как дела?' });
-      return { text: '' };
+      onToken({ token: 'd', reasoning_content: 'Сначала подум' });
+      onToken({ token: 'аю.', reasoning_content: 'аю.' });
+      onToken({ token: 'Прив', content: 'Прив' });
+      onToken({ token: 'ет!', content: 'ет!' });
+      return { text: 'Привет!', reasoning_content: 'Сначала подумаю.' };
     },
     async release() {},
   };
@@ -159,9 +160,33 @@ test('llama.rn runtime streams tokens to the UI and keeps the assembled answer',
     { payload: { prompt: 'Скажи привет.' } },
     { onToken: (piece) => seen.push(piece) },
   );
-  assert.equal(completionParams.streaming, true, 'generation must stream');
-  assert.deepEqual(seen, ['Прив', 'ет!', ' Как дела?'], 'array and object chunks are normalized to text pieces');
-  assert.deepEqual(result, { text: 'Привет! Как дела?' }, 'the full answer is assembled even if the binding returns empty text');
+  assert.equal(completionParams.enable_thinking, true, 'thinking is enabled');
+  assert.equal(completionParams.reasoning_format, 'deepseek');
+  assert.deepEqual(seen, [
+    { kind: 'thought', text: 'Сначала подум' },
+    { kind: 'thought', text: 'аю.' },
+    { kind: 'answer', text: 'Прив' },
+    { kind: 'answer', text: 'ет!' },
+  ], 'thought and answer tokens stream separately');
+  assert.deepEqual(result, { text: 'Привет!', thoughts: 'Сначала подумаю.' });
+});
+
+test('llama.rn runtime assembles the answer from streamed tokens when the binding returns empty text', async () => {
+  const context = {
+    async completion(params, onToken) {
+      onToken({ token: 'раз ' });
+      onToken({ token: 'два' });
+      return { text: '', reasoning_content: '' };
+    },
+    async release() {},
+  };
+  const runtime = new LlamaRnRuntime({
+    loadModule: async () => ({ async initLlama() { return context; } }),
+    predictionLimit: 64,
+  });
+  await runtime.loadModel(validModel());
+  const result = await runtime.execute({ payload: { prompt: 'считай' } }, { onToken: () => {} });
+  assert.deepEqual(result, { text: 'раз два' });
 });
 
 test('llama.rn runtime falls back to CPU when the GPU backend refuses to load', async () => {

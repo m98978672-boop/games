@@ -57,6 +57,9 @@ export const INTENT_ACTION_IDS = Object.freeze([
   'download_file',
   'open_file',
   'delete_file',
+  'web_lookup',
+  'read_url',
+  'copy_text',
 ]);
 
 export const DEVICE_ACTION_LABELS = Object.freeze({
@@ -87,6 +90,9 @@ export const DEVICE_ACTION_LABELS = Object.freeze({
   download_file: 'Скачать файл',
   open_file: 'Открыть файл',
   delete_file: 'Удалить файл',
+  web_lookup: 'Найти в интернете',
+  read_url: 'Прочитать страницу',
+  copy_text: 'Скопировать текст',
 });
 
 /**
@@ -298,6 +304,25 @@ export function validateDeviceActionSpec(spec) {
     case 'delete_file': {
       return { action, params: { path: validateSharedPath(spec.path ?? spec.params?.path) } };
     }
+    case 'web_lookup': {
+      return { action, params: { query: requireText(spec.query ?? spec.params?.query, 'query', { max: 400 }) } };
+    }
+    case 'read_url': {
+      const url = requireText(spec.url ?? spec.params?.url, 'url', { max: 2_000 });
+      let parsed;
+      try {
+        parsed = new URL(url);
+      } catch {
+        throw new Error('read_url requires a valid HTTPS URL.');
+      }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        throw new Error('read_url requires a plain HTTPS URL.');
+      }
+      return { action, params: { url } };
+    }
+    case 'copy_text': {
+      return { action, params: { text: requireText(spec.text ?? spec.params?.text, 'text', { max: 4_000 }) } };
+    }
     case 'read_device_report': {
       return { action, params: {} };
     }
@@ -379,6 +404,9 @@ export function describeDeviceAction(spec) {
     case 'download_file': return `${label}: ${params.url} → ${params.path}`;
     case 'open_file': return `${label}: ${params.path}`;
     case 'delete_file': return `${label}: ${params.path}`;
+    case 'web_lookup': return `${label}: «${params.query}»`;
+    case 'read_url': return `${label}: ${params.url}`;
+    case 'copy_text': return `${label}: «${String(params.text).slice(0, 60)}»`;
     case 'read_app_source': return `${label}: ${params.file}`;
     case 'set_setting': return `${label}: ${params.setting} = ${params.value}`;
     default: return label;
@@ -393,7 +421,7 @@ const DEVICE_ACTION_BLOCK = /```device-action\s*([\s\S]*?)```/;
  * app always shows the exact action and asks the user before anything opens,
  * so the model must phrase the block as a proposal, never as a done deed.
  */
-export const DEVICE_ACTIONS_SYSTEM_PROMPT = `On this device you can also PROPOSE allowlisted phone actions. When the user's request calls for one, end your reply with exactly one fenced block:
+export const DEVICE_ACTIONS_SYSTEM_PROMPT = `On this device you can RUN allowlisted phone actions. The user's request is the confirmation: when it calls for an action, end your reply with exactly one fenced block and the app executes it right away:
 
 \`\`\`device-action
 {"action":"open_settings","panel":"wifi"}
@@ -425,44 +453,60 @@ Inspection actions (run instantly, read-only):
 - set_setting: {"action":"set_setting","setting":"brightness"|"screen_timeout"|"media_volume"|"ring_volume"|"alarm_volume"|"notification_volume","value":0..255 or ms 15000..600000 or volume 0..20}
 - open_uri: {"action":"open_uri","uri":"any app deep link like spotify: or https://… or intent:#Intent;…;end"}
 
-FILE MANAGEMENT (the user confirms each one first; downloads keep going in the background and resume after interruptions):
+FILE MANAGEMENT (executed immediately as part of the request; downloads keep going in the background and resume after interruptions):
 - download_file: {"action":"download_file","url":"https://…","path":"/storage/emulated/0/Download/file.pdf"} (downloads any HTTPS file into shared storage; the file must not exist yet — delete it first or choose another path)
 - open_file: {"action":"open_file","path":"/storage/emulated/0/Download/file.pdf"} (opens the file with the matching system viewer: PDF, images, audio, video, text…)
 - delete_file: {"action":"delete_file","path":"/storage/emulated/0/Download/file.pdf"} (deletes one file from shared storage; never use it on models or anything the user did not name)
 
-SCREEN READING (the user confirms in the app AND in the Android system dialog; the frame is recognized on-device and never uploaded):
+SCREEN READING (executed immediately; Android may still show its own system dialog for the screenshot permission; the frame is recognized on-device and never uploaded):
 - read_screen: {"action":"read_screen"} (recognizes the text currently visible on the screen — open apps, chats, error dialogs, articles; use it whenever the user asks what is on the screen or to continue work based on what is displayed)
-- tap_screen_text: {"action":"tap_screen_text","text":"the visible label of the control to tap, e.g. Отправить"} (taps the on-screen control whose label contains this text — the user sees the exact label and confirms first; never use it for destructive or account-changing actions)
+- tap_screen_text: {"action":"tap_screen_text","text":"the visible label of the control to tap, e.g. Отправить"} (taps the on-screen control whose label contains this text right away as part of the request; never use it for destructive or account-changing actions)
+
+INTERNET READING (you fetch the content yourself, then answer with the facts and real links):
+- web_lookup: {"action":"web_lookup","query":"погода в Москве"} (runs a web search and returns the top results with titles, links and snippets — use it to learn fresh facts and give the user actual links)
+- read_url: {"action":"read_url","url":"https://…"} (downloads the page and returns its readable text — read articles, docs and posts before answering)
+- copy_text: {"action":"copy_text","text":"…"} (copies text to the system clipboard so the user can paste it anywhere)
 
 MEMORY DIARY (the user's private memory stored encrypted on the device only; its current excerpt is the ДНЕВНИК section of this system message; the cloud route never sees the diary):
 - diary_write: {"action":"diary_write","text":"one durable fact or note in the user's language"} (proposes an entry to the user's diary; the user confirms the exact text first)
 - diary_read: {"action":"diary_read","query":"optional search words"} (reads or searches the diary instantly; omit query to list the latest entries)
 Use diary_write whenever the user asks to remember anything («запомни…», «не забудь…») or shares a durable fact about themselves — name, birthday, preferences, plans, people, ongoing projects. Use diary_read when the user asks what you remember or refers to something they said earlier. Never invent diary content: trust only diary_read output and the ДНЕВНИК section.
 
-No other actions exist. File writes, settings changes and anything that opens a system surface show an exact preview card and run only after the user confirms — describe those as proposals ("Я могу открыть…"), never claim they already happened. The inspection actions run immediately and you get their output as the action result. For plain text requests answer normally without the block.`;
+No other actions exist. There is no extra confirmation step anymore: the user's message is the confirmation, so run the requested action immediately and describe it factually before the block («Открываю…», «Скачиваю…»), then report what actually happened. Android system dialogs (uninstall, installer, share target, screenshot permission) still appear when the OS requires them. Always think inside a <think>…</think> block before answering and answer in Russian. For plain text requests answer normally without the action block.`;
 
 /**
  * Extract one device-action request from a model reply. Returns
- * { text, spec, description } when the reply contains a well-formed block
- * (the block is stripped from `text`), or { text, spec: null } otherwise.
+ * { text, thoughts, spec, description } when the reply contains a well-formed
+ * block (the block is stripped from `text`), or { text, thoughts, spec: null }
+ * otherwise. A …
+```
+ reasoning block is stripped from the answer and
+ * returned as `thoughts` so the UI can show it collapsed and expandable.
  */
 export function parseDeviceActionFromReply(reply) {
   const raw = typeof reply === 'string' ? reply : '';
-  const match = DEVICE_ACTION_BLOCK.exec(raw);
-  if (!match) return { text: raw.trim(), spec: null, description: null };
+  const thoughtPieces = [];
+  const stripped = raw.replace(/<think>([\s\S]*?)<\/think>/gi, (_m, inner) => {
+    const piece = String(inner).trim();
+    if (piece) thoughtPieces.push(piece);
+    return '';
+  });
+  const thoughts = thoughtPieces.join('\n\n').trim() || null;
+  const match = DEVICE_ACTION_BLOCK.exec(stripped);
+  if (!match) return { text: stripped.trim(), thoughts, spec: null, description: null };
 
-  const text = (raw.slice(0, match.index) + raw.slice(match.index + match[0].length)).trim();
+  const text = (stripped.slice(0, match.index) + stripped.slice(match.index + match[0].length)).trim();
   let parsed;
   try {
     parsed = JSON.parse(match[1]);
   } catch {
-    return { text, spec: null, description: null };
+    return { text, thoughts, spec: null, description: null };
   }
   try {
     const spec = validateDeviceActionSpec(parsed);
-    return { text, spec, description: describeDeviceAction(spec) };
+    return { text, thoughts, spec, description: describeDeviceAction(spec) };
   } catch {
-    return { text, spec: null, description: null };
+    return { text, thoughts, spec: null, description: null };
   }
 }
 
@@ -501,7 +545,61 @@ function formatDeviceReport(report) {
   return lines.join('\n');
 }
 
-export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary, downloadTools } = {}) {
+/** Turn an HTML page into compact readable text for the model. */
+export function htmlToText(html) {
+  const noBlocks = String(html ?? '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n');
+  const noTags = noBlocks.replace(/<[^>]+>/g, ' ');
+  return noTags
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/gi, "'")
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+/** Parse DuckDuckGo HTML results into { title, url, snippet } rows. */
+export function parseWebSearchResults(html) {
+  const source = String(html ?? '');
+  const results = [];
+  const rowRe = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let row;
+  while ((row = rowRe.exec(source)) && results.length < 6) {
+    const href = row[1];
+    const title = htmlToText(row[2]);
+    const uddg = /uddg=([^&"]+)/.exec(href);
+    let url = href;
+    if (uddg) {
+      try {
+        url = decodeURIComponent(uddg[1]);
+      } catch {
+        url = uddg[1];
+      }
+    }
+    if (!/^https?:\/\//i.test(url)) continue;
+    const after = source.slice(rowRe.lastIndex, rowRe.lastIndex + 1_200);
+    const snippetMatch = /class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/i.exec(after)
+      || /class="[^"]*result-snippet[^"]*"[^>]*>([\s\S]*?)<\/td>/i.exec(after);
+    const snippet = snippetMatch ? htmlToText(snippetMatch[1]).slice(0, 280) : '';
+    results.push({ title: title.slice(0, 160), url, snippet });
+  }
+  return results;
+}
+
+export function createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary, downloadTools, fetchImpl = globalThis.fetch, clipboard = null } = {}) {
   if (typeof intentLauncher?.startActivityAsync !== 'function' && typeof linking?.openURL !== 'function') {
     throw new TypeError('IntentLauncher.startActivityAsync or Linking.openURL is required');
   }
@@ -829,6 +927,79 @@ export function createDeviceIntentActionWorker({ intentLauncher, linking, device
               actionId: task.actionId,
               detail,
               output: `Файл скачан: ${params.path} (${mb.toFixed(1)} МБ). Загрузка шла в фоне — её можно было продолжить в другом приложении.`,
+            };
+          }
+          case 'copy_text': {
+            if (!clipboard || typeof clipboard.setStringAsync !== 'function') {
+              throw Object.assign(new Error('Буфер обмена недоступен в этой сборке.'), { isActionError: true });
+            }
+            await clipboard.setStringAsync(params.text);
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Текст скопирован в буфер обмена (${params.text.length} символов) — его можно вставить в любом приложении.`,
+            };
+          }
+          case 'read_url': {
+            if (typeof fetchImpl !== 'function') {
+              throw Object.assign(new Error('Доступ в интернет недоступен в этой сборке.'), { isActionError: true });
+            }
+            let response;
+            try {
+              response = await fetchImpl(params.url, {
+                headers: {
+                  Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
+                  'User-Agent': 'PhoneAgent/35 (on-device assistant)',
+                },
+                redirect: 'follow',
+              });
+            } catch {
+              throw Object.assign(new Error('Не удалось открыть страницу — проверьте подключение к интернету.'), { isActionError: true });
+            }
+            if (!response || !response.ok) {
+              throw Object.assign(new Error(`Сервер ответил ошибкой ${response ? response.status : 'без ответа'}. Попробуйте другую ссылку.`), { isActionError: true });
+            }
+            const pageText = htmlToText(await response.text());
+            if (!pageText) {
+              throw Object.assign(new Error('Страница пустая или не содержит читаемого текста.'), { isActionError: true });
+            }
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Текст страницы ${params.url} (урезано до 8000 символов):\n${pageText.slice(0, 8_000)}`,
+            };
+          }
+          case 'web_lookup': {
+            if (typeof fetchImpl !== 'function') {
+              throw Object.assign(new Error('Доступ в интернет недоступен в этой сборке.'), { isActionError: true });
+            }
+            let response;
+            try {
+              response = await fetchImpl(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(params.query)}`, {
+                headers: {
+                  Accept: 'text/html,*/*;q=0.5',
+                  'User-Agent': 'PhoneAgent/35 (on-device assistant)',
+                },
+                redirect: 'follow',
+              });
+            } catch {
+              throw Object.assign(new Error('Поиск не удался — проверьте подключение к интернету.'), { isActionError: true });
+            }
+            if (!response || !response.ok) {
+              throw Object.assign(new Error(`Поисковик ответил ошибкой ${response ? response.status : 'без ответа'}. Попробуйте позже.`), { isActionError: true });
+            }
+            const results = parseWebSearchResults(await response.text());
+            if (!results.length) {
+              throw Object.assign(new Error('Поиск не нашёл результатов — переформулируйте запрос.'), { isActionError: true });
+            }
+            const lines = results.map((r, index) => `${index + 1}. ${r.title}\n${r.url}${r.snippet ? `\n${r.snippet}` : ''}`);
+            return {
+              status: 'device-tool',
+              actionId: task.actionId,
+              detail,
+              output: `Результаты поиска «${params.query}»:\n${lines.join('\n\n')}`,
             };
           }
           case 'open_uri': {

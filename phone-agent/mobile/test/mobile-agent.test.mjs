@@ -451,9 +451,10 @@ test('streamed local tokens reach subscribers with their task id and a broken li
       async loadModel() { return { modelId: 'm' }; },
       async unload() {},
       async execute(task, context) {
-        context.onToken('Прив');
-        context.onToken('ет');
-        return { text: 'Привет' };
+        context.onToken({ kind: 'thought', text: 'дум' });
+        context.onToken({ kind: 'answer', text: 'Прив' });
+        context.onToken({ kind: 'answer', text: 'ет' });
+        return { text: 'Привет', thoughts: 'дум' };
       },
     },
     idFactory: (() => { let n = 0; return () => `stream-${++n}`; })(),
@@ -476,13 +477,14 @@ test('streamed local tokens reach subscribers with their task id and a broken li
   const [finishedTask] = (await agent.listTasks()).filter((task) => task.id === 'stream-1');
   assert.equal(finishedTask.state, 'succeeded');
   assert.deepEqual(received, [
-    { taskId: 'stream-1', text: 'Прив' },
-    { taskId: 'stream-1', text: 'ет' },
+    { taskId: 'stream-1', kind: 'thought', text: 'дум' },
+    { taskId: 'stream-1', kind: 'answer', text: 'Прив' },
+    { taskId: 'stream-1', kind: 'answer', text: 'ет' },
   ]);
 
   unsubscribe();
   await agent.queueLocalPrompt('Ещё раз.', { deviceActions: true });
   await agent.runQueuedTasks();
-  assert.equal(received.length, 2, 'unsubscribe stops the stream');
+  assert.equal(received.length, 3, 'unsubscribe stops the stream');
   assert.throws(() => agent.subscribeLocalTokens(null), /function/);
 });

@@ -39,6 +39,7 @@ import { floatingBubble } from './src/device/floating-bubble.mjs';
 import { deviceTools } from './src/device/device-tools.mjs';
 import { screenTools } from './src/device/screen-tools.mjs';
 import * as appSource from './src/device/app-source.mjs';
+import * as Clipboard from 'expo-clipboard';
 import { createSqlCipherKeyValueStorage } from './src/storage/sqlcipher-kv.mjs';
 import {
   checkForPhoneAgentUpdate,
@@ -123,6 +124,46 @@ function Pill({ children, tone = 'neutral' }) {
       ? [ui.pill, ui.pillOrange]
       : [ui.pill, ui.pillNeutral];
   return <View style={styles}><Text style={ui.pillText}>{children}</Text></View>;
+}
+
+/** Model reasoning: collapsed by default, expandable when the user wants it. */
+function ThoughtsBlock({ text, label = 'Мысли' }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return null;
+  return (
+    <View style={ui.thoughtsWrap}>
+      <Pressable onPress={() => setOpen((value) => !value)} style={ui.thoughtsToggle} hitSlop={6}>
+        <Text style={ui.thoughtsToggleText}>{open ? `▾ ${label} (свернуть)` : `▸ ${label} (развернуть)`}</Text>
+      </Pressable>
+      {open ? <Text selectable style={ui.thoughtsText}>{text}</Text> : null}
+    </View>
+  );
+}
+
+/** Renders https links inside chat text as tappable URLs. */
+function LinkifiedText({ style, children }) {
+  const text = String(children ?? '');
+  const pieces = [];
+  const linkRe = /https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"…]/g;
+  let cursor = 0;
+  let match;
+  let key = 0;
+  while ((match = linkRe.exec(text)) !== null) {
+    if (match.index > cursor) pieces.push(<Text key={key++}>{text.slice(cursor, match.index)}</Text>);
+    const url = match[0];
+    pieces.push(
+      <Text
+        key={key++}
+        style={ui.chatLink}
+        onPress={() => { Linking.openURL(url).catch(() => {}); }}
+      >
+        {url}
+      </Text>,
+    );
+    cursor = match.index + url.length;
+  }
+  if (cursor < text.length) pieces.push(<Text key={key++}>{text.slice(cursor)}</Text>);
+  return <Text selectable style={style}>{pieces.length ? pieces : text}</Text>;
 }
 
 function PrimaryButton({ title, onPress, disabled = false, busy = false, secondary = false, danger = false }) {
@@ -532,48 +573,6 @@ function CloudSetupModal({ visible, onClose, onConnect, busy }) {
   );
 }
 
-function CloudConsentModal({ visible, prompt, onCancel, onConfirm, busy }) {
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onCancel}>
-      <SafeAreaView style={ui.modalSafeArea} edges={['top', 'bottom']}>
-        <ScrollView contentContainerStyle={ui.modalContent} keyboardShouldPersistTaps="handled">
-          <View style={ui.modalHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={ui.eyebrow}>ПРОВЕРЬТЕ ПЕРЕД ОТПРАВКОЙ</Text>
-              <Text style={ui.modalTitle}>Отправить в облако?</Text>
-            </View>
-            <Pressable accessibilityRole="button" onPress={onCancel} style={ui.closeButton}>
-              <Text style={ui.closeButtonText}>Назад</Text>
-            </Pressable>
-          </View>
-          <View style={ui.cloudPayloadBox}>
-            <Text style={ui.previewLabel}>ЭТОТ ТЕКСТ БУДЕТ ПЕРЕДАН</Text>
-            <Text selectable style={ui.previewText}>{prompt}</Text>
-          </View>
-          <View style={ui.providerModelCard}>
-            <View style={ui.modelIcon}><Text style={ui.modelIconText}>N</Text></View>
-            <View style={{ flex: 1 }}>
-              <Text style={ui.cardEyebrow}>OPENROUTER</Text>
-              <Text style={ui.modelTitle}>{OPENROUTER_MODEL_NAME} · free</Text>
-            </View>
-          </View>
-          <View style={ui.privacyNotice}>
-            <Text style={ui.privacyNoticeTitle}>Важно</Text>
-            <Text style={ui.privacyNoticeText}>
-              Текст уйдёт OpenRouter и стороннему inference-провайдеру. Провайдер может обрабатывать данные вне ЕС; бесплатный endpoint NVIDIA логирует сессии для безопасности и улучшения сервиса. Не отправляйте секретные или чувствительные данные.
-            </Text>
-            <Text style={ui.privacyNoticeText}>
-              Перед отправкой приложение повторно проверит бесплатную цену и квоту. Если бесплатная модель недоступна, запрос остановится — платная модель не будет выбрана автоматически.
-            </Text>
-          </View>
-          <PrimaryButton title="Подтвердить и отправить" onPress={onConfirm} busy={busy} disabled={!prompt?.trim()} />
-          <PrimaryButton title="Не отправлять" onPress={onCancel} secondary disabled={busy} />
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
-  );
-}
-
 export default function App() {
   const agentRef = useRef(null);
   const pollTimerRef = useRef(null);
@@ -587,7 +586,6 @@ export default function App() {
   const [cloudQuota, setCloudQuota] = useState(null);
   const [promptMode, setPromptMode] = useState('local');
   const [cloudSetupVisible, setCloudSetupVisible] = useState(false);
-  const [cloudConfirmPrompt, setCloudConfirmPrompt] = useState('');
   const [prompt, setPrompt] = useState('');
   const [shareDraft, setShareDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -742,6 +740,7 @@ export default function App() {
         appSource,
         screenTools,
         downloadTools,
+        clipboard: Clipboard,
       });
       agentRef.current = agent;
       const initialized = await agent.initialize();
@@ -791,18 +790,23 @@ export default function App() {
       });
   };
 
-  // Streamed local-model tokens: the answer starts appearing in the chat while
-  // the model is still generating it, instead of after the whole completion.
+  // Streamed local-model tokens: thoughts and answer text start appearing in
+  // the chat while the model is still generating them, instead of after the
+  // whole completion. Thoughts render collapsed and expandable.
   const [localStream, setLocalStream] = useState(null);
 
   useEffect(() => {
     const agent = agentRef.current;
     if (!ready || typeof agent?.subscribeLocalTokens !== 'function') return undefined;
-    const unsubscribe = agent.subscribeLocalTokens(({ taskId, text }) => {
-      setLocalStream((prev) => ({
-        taskId,
-        text: (prev?.taskId === taskId ? prev.text : '') + text,
-      }));
+    const unsubscribe = agent.subscribeLocalTokens(({ taskId, kind, text }) => {
+      setLocalStream((prev) => {
+        const same = prev?.taskId === taskId;
+        return {
+          taskId,
+          answer: (same ? prev.answer : '') + (kind === 'thought' ? '' : text),
+          thought: (same ? prev.thought : '') + (kind === 'thought' ? text : ''),
+        };
+      });
     });
     return unsubscribe;
   }, [ready]);
@@ -996,7 +1000,14 @@ export default function App() {
         setCloudSetupVisible(true);
         return;
       }
-      setCloudConfirmPrompt(value);
+      // Sending in the cloud mode IS the consent: the user explicitly picked
+      // «Облако» and pressed send. Quota and free-model checks still apply.
+      perform(async () => {
+        await agentRef.current.queueCloudPrompt(value, { consentConfirmed: true });
+        setPrompt('');
+        setNotice('Запрос отправлен в OpenRouter (бесплатная модель, без платных замен).');
+        dispatchInBackground();
+      });
       return;
     }
     perform(async () => {
@@ -1009,25 +1020,18 @@ export default function App() {
     });
   };
 
-  const confirmCloudPrompt = () => {
-    const value = cloudConfirmPrompt.trim();
-    if (!value) return;
-    perform(async () => {
-      await agentRef.current.queueCloudPrompt(value, { consentConfirmed: true });
-      setPrompt('');
-      setCloudConfirmPrompt('');
-      setNotice('Запрос одобрен и будет отправлен только в OpenRouter. Можно отменить его, пока он выполняется.');
-      dispatchInBackground();
-    });
-  };
-
   const onPrepareShare = () => {
     const value = shareDraft.trim();
     if (!value) return;
     perform(async () => {
-      await agentRef.current.prepareShare(value);
+      // The «Поделиться» press is the confirmation: open the system share
+      // sheet right away, where the user picks the target app.
+      const shareTask = await agentRef.current.prepareShare(value);
       setShareDraft('');
-      setNotice('Проверьте точный текст и подтвердите действие ниже. Системное меню не откроется до подтверждения.');
+      if (shareTask?.state === 'awaiting-confirmation') {
+        await agentRef.current.resolveApproval(shareTask.id, true);
+      }
+      setNotice('Открываю системное меню «Поделиться» — выберите приложение.');
     });
   };
 
@@ -1208,8 +1212,9 @@ export default function App() {
     return () => subscription.remove();
   }, []);
 
-  // When a local reply proposes an allowlisted device action, queue it as a
-  // task with its own confirmation card. Nothing runs without user approval.
+  // When a local reply requests an allowlisted device action, queue it and run
+  // it right away: the user's message is the confirmation (per the user's
+  // explicit instruction), so there is no extra confirmation card anymore.
   useEffect(() => {
     if (!ready) return;
     for (const task of tasks) {
@@ -1221,8 +1226,11 @@ export default function App() {
       void (async () => {
         try {
           const actionTask = await agentRef.current.prepareDeviceAction(parsed.spec);
-          if (['awaiting-confirmation', 'awaiting-consent', 'pending', 'queued'].includes(actionTask?.state)) {
-            setNotice(`ИИ предлагает действие: ${parsed.description}. Подтвердите или отмените его в чате.`);
+          if (actionTask?.state === 'awaiting-confirmation') {
+            await agentRef.current.resolveApproval(actionTask.id, true);
+            setNotice(`Выполняю: ${parsed.description}. Подтверждение — ваше сообщение.`);
+          } else if (['awaiting-consent', 'pending', 'queued'].includes(actionTask?.state)) {
+            setNotice(`Выполняю: ${parsed.description}.`);
           } else {
             setNotice(`ИИ запросил: ${parsed.description} — выполняю сразу, это только чтение.`);
           }
@@ -1241,10 +1249,12 @@ export default function App() {
     if (task.kind === 'model') {
       chatItems.push({ kind: 'user', key: `${task.id}-q`, text: task.payload?.prompt ?? '' });
       if (task.state === 'succeeded') {
+        const parsedReply = parseDeviceActionFromReply(String(task.result?.text ?? ''));
         chatItems.push({
           kind: 'assistant',
           key: `${task.id}-a`,
-          text: parseDeviceActionFromReply(String(task.result?.text ?? '')).text || 'Готово.',
+          text: parsedReply.text || 'Готово.',
+          thoughts: parsedReply.thoughts || (typeof task.result?.thoughts === 'string' && task.result.thoughts ? task.result.thoughts : ''),
         });
       } else if (['failed', 'cancelled', 'expired', 'blocked'].includes(task.state)) {
         chatItems.push({ kind: 'error', key: `${task.id}-e`, text: task.lastError?.message ?? STATUS_LABELS[task.state] ?? task.state });
@@ -1765,7 +1775,7 @@ export default function App() {
                     return (
                       <View key={item.key} style={ui.chatRowUser}>
                         <LinearGradient colors={['#4D6BFE', '#6E86FF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.chatBubbleUser}>
-                          <Text selectable style={ui.chatBubbleTextUser}>{item.text}</Text>
+                          <LinkifiedText style={ui.chatBubbleTextUser}>{item.text}</LinkifiedText>
                         </LinearGradient>
                       </View>
                     );
@@ -1773,31 +1783,36 @@ export default function App() {
                   if (item.kind === 'assistant') {
                     return (
                       <View key={item.key} style={ui.chatRow}>
-                        <View style={ui.chatBubble}>
-                          <Text selectable style={ui.chatBubbleText}>{item.text}</Text>
+                        <View style={{ flexShrink: 1, maxWidth: '88%' }}>
+                          {item.thoughts ? <ThoughtsBlock text={item.thoughts} /> : null}
+                          <View style={ui.chatBubble}>
+                            <LinkifiedText style={ui.chatBubbleText}>{item.text}</LinkifiedText>
+                          </View>
                         </View>
                       </View>
                     );
                   }
                   if (item.kind === 'working') {
-                    const liveText = item.task.state === 'running'
+                    const streamingNow = item.task.state === 'running'
                       && item.task.routePreference !== 'cloud'
-                      && localStream?.taskId === item.task.id
-                      && localStream.text
-                      ? localStream.text
-                      : '';
+                      && localStream?.taskId === item.task.id;
+                    const liveText = streamingNow && localStream.answer ? localStream.answer : '';
+                    const liveThoughts = streamingNow && localStream.thought ? localStream.thought : '';
                     return (
                       <View key={item.key} style={ui.chatRow}>
-                        <View style={liveText ? ui.chatBubble : ui.chatBubbleMuted}>
-                          <Text selectable={!!liveText} style={liveText ? ui.chatBubbleText : ui.chatWorking}>
-                            {liveText
-                              ? `${liveText}▌`
-                              : item.task.state === 'running'
-                                ? 'ИИ думает…'
-                                : item.task.state === 'queued'
-                                  ? item.task.routePreference === 'cloud' ? 'Ждёт подключённого OpenRouter…' : 'Ждёт локальную модель…'
-                                  : STATUS_LABELS[item.task.state] ?? item.task.state}
-                          </Text>
+                        <View style={{ flexShrink: 1, maxWidth: '88%' }}>
+                          {liveThoughts ? <ThoughtsBlock text={`${liveThoughts}…`} label="Мыслю…" /> : null}
+                          <View style={liveText ? ui.chatBubble : ui.chatBubbleMuted}>
+                            <Text selectable={!!liveText} style={liveText ? ui.chatBubbleText : ui.chatWorking}>
+                              {liveText
+                                ? `${liveText}▌`
+                                : item.task.state === 'running'
+                                  ? 'ИИ думает…'
+                                  : item.task.state === 'queued'
+                                    ? item.task.routePreference === 'cloud' ? 'Ждёт подключённого OpenRouter…' : 'Ждёт локальную модель…'
+                                    : STATUS_LABELS[item.task.state] ?? item.task.state}
+                            </Text>
+                          </View>
                         </View>
                       </View>
                     );
@@ -1919,13 +1934,6 @@ export default function App() {
         busy={busy}
       />
 
-      <CloudConsentModal
-        visible={Boolean(cloudConfirmPrompt)}
-        prompt={cloudConfirmPrompt}
-        onCancel={() => setCloudConfirmPrompt('')}
-        onConfirm={confirmCloudPrompt}
-        busy={busy}
-      />
     </SafeAreaView>
   );
 }
@@ -2096,6 +2104,11 @@ const ui = StyleSheet.create({
   chatBubbleMuted: { backgroundColor: '#F3F4F8', borderRadius: 13, paddingVertical: 9, paddingHorizontal: 13, maxWidth: '86%' },
   chatBubbleError: { backgroundColor: COLORS.redBg, borderRadius: 13, paddingVertical: 9, paddingHorizontal: 13, maxWidth: '86%' },
   chatBubbleText: { color: COLORS.ink, fontSize: 15, lineHeight: 24 },
+  chatLink: { color: '#4D6BFE', textDecorationLine: 'underline' },
+  thoughtsWrap: { alignSelf: 'flex-start', maxWidth: '100%', marginBottom: 6, borderRadius: 12, backgroundColor: 'rgba(77, 107, 254, 0.07)', borderWidth: 1, borderColor: 'rgba(77, 107, 254, 0.18)', paddingHorizontal: 10, paddingVertical: 6 },
+  thoughtsToggle: { alignSelf: 'flex-start' },
+  thoughtsToggleText: { color: '#5B6478', fontSize: 12, fontWeight: '600' },
+  thoughtsText: { color: '#5B6478', fontSize: 12.5, lineHeight: 19, marginTop: 6 },
   chatBubbleTextUser: { color: COLORS.white, fontSize: 15, lineHeight: 22 },
   chatWorking: { color: COLORS.muted, fontSize: 13, fontStyle: 'italic' },
   chatErrorText: { color: COLORS.red, fontSize: 13, lineHeight: 19 },

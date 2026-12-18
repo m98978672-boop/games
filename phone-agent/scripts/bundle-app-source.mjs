@@ -14,7 +14,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const outFile = join(root, 'mobile', 'src', 'generated', 'app-source-data.mjs');
 
 const MAX_FILE_BYTES = 48 * 1024;
-const MAX_TOTAL_BYTES = 320 * 1024;
+const MAX_TOTAL_BYTES = 352 * 1024;
 
 const INCLUDE = [
   { dir: 'core', match: (name) => name.endsWith('.mjs') },

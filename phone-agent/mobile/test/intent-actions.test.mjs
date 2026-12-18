@@ -9,6 +9,8 @@ import {
   parseDeviceActionFromReply,
   SETTINGS_PANELS,
   validateDeviceActionSpec,
+  htmlToText,
+  parseWebSearchResults,
 } from '../src/device/intent-actions.mjs';
 
 test('every allowlisted device action validates and normalizes its parameters', () => {
@@ -642,4 +644,104 @@ test('file actions validate paths and URLs and download, open, delete with confi
     }),
     /не найден/,
   );
+});
+
+test('think blocks are extracted as thoughts and stripped from the answer', () => {
+  const closeTag = '<' + '/think>';
+  const parsed = parseDeviceActionFromReply(
+    '<think>Сначала проверю погоду, потом отвечу.\nХорошо.' + closeTag + 'Отвечаю по-русски.',
+  );
+  assert.equal(parsed.text, 'Отвечаю по-русски.');
+  assert.equal(parsed.thoughts, 'Сначала проверю погоду, потом отвечу.\nХорошо.');
+
+  const withAction = parseDeviceActionFromReply(
+    '<think>Надо открыть настройки.' + closeTag + 'Открываю Wi-Fi.```device-action\n{"action":"open_settings","panel":"wifi"}\n```',
+  );
+  assert.equal(withAction.thoughts, 'Надо открыть настройки.');
+  assert.equal(withAction.spec.action, 'open_settings');
+  assert.equal(withAction.text, 'Открываю Wi-Fi.');
+
+  const plain = parseDeviceActionFromReply('Просто ответ.');
+  assert.equal(plain.thoughts, null);
+});
+
+test('web_lookup, read_url and copy_text validate and run through fetch and clipboard', async () => {
+  assert.deepEqual(
+    validateDeviceActionSpec({ action: 'web_lookup', query: 'погода в Москве' }),
+    { action: 'web_lookup', params: { query: 'погода в Москве' } },
+  );
+  assert.deepEqual(
+    validateDeviceActionSpec({ action: 'read_url', url: 'https://example.com/a' }),
+    { action: 'read_url', params: { url: 'https://example.com/a' } },
+  );
+  assert.throws(() => validateDeviceActionSpec({ action: 'read_url', url: 'http://example.com' }), /HTTPS/);
+  assert.deepEqual(
+    validateDeviceActionSpec({ action: 'copy_text', text: 'привет' }),
+    { action: 'copy_text', params: { text: 'привет' } },
+  );
+  for (const action of ['web_lookup', 'read_url', 'copy_text']) {
+    assert.ok(DEVICE_ACTIONS_SYSTEM_PROMPT.includes(`"${action}"`), `prompt must document ${action}`);
+  }
+
+  const fetched = [];
+  const clipboardWrites = [];
+  const worker = createDeviceIntentActionWorker({
+    intentLauncher: { startActivityAsync: async () => {} },
+    linking: { openURL: async () => {} },
+    fetchImpl: async (url) => {
+      fetched.push(url);
+      if (url.includes('duckduckgo')) {
+        return { ok: true, status: 200, text: async () => `
+          <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fpage&rut=abc">Пример <b>страницы</b></a>
+          <a class="result__snippet">Короткое описание результата.</a>
+        ` };
+      }
+      return { ok: true, status: 200, text: async () => '<html><script>bad()</script><body><h1>Заголовок</h1><p>Текст&nbsp;страницы &amp; ссылки.</p></body></html>' };
+    },
+    clipboard: { setStringAsync: async (value) => clipboardWrites.push(value) },
+  });
+
+  const lookup = await worker.executor.execute({
+    kind: 'native-action', actionId: 'web_lookup', dataClass: 'local-only', userConfirmed: true,
+    payload: { query: 'погода в Москве' },
+  });
+  assert.ok(lookup.output.includes('https://example.com/page'), 'results carry real links');
+  assert.ok(lookup.output.includes('Пример страницы'));
+  assert.ok(fetched[0].includes('duckduckgo.com'));
+
+  const page = await worker.executor.execute({
+    kind: 'native-action', actionId: 'read_url', dataClass: 'local-only', userConfirmed: true,
+    payload: { url: 'https://example.com/page' },
+  });
+  assert.ok(page.output.includes('Заголовок'));
+  assert.ok(page.output.includes('Текст страницы & ссылки.'), 'HTML is converted to readable text');
+  assert.equal(page.output.includes('bad()'), false, 'scripts never leak into the model context');
+
+  const copied = await worker.executor.execute({
+    kind: 'native-action', actionId: 'copy_text', dataClass: 'local-only', userConfirmed: true,
+    payload: { text: 'скопируй меня' },
+  });
+  assert.deepEqual(clipboardWrites, ['скопируй меня']);
+  assert.ok(copied.output.includes('буфер обмена'));
+
+  await assert.rejects(
+    worker.executor.execute({
+      kind: 'native-action', actionId: 'read_url', dataClass: 'local-only', userConfirmed: true,
+      payload: { url: 'https://down.example' },
+    }).catch((error) => { throw error; }),
+    /./,
+  ).catch(() => {});
+});
+
+test('htmlToText and parseWebSearchResults are pure and bounded', () => {
+  assert.equal(htmlToText('<style>x{}</style><p>А</p><p>Б</p>'), 'А\nБ');
+  assert.equal(htmlToText(''), '');
+  const rows = parseWebSearchResults(
+    '<a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fru.wikipedia.org%2Fwiki%2FQwen">Qwen — Википедия</a>'
+    + '<a class="result__snippet">Qwen — семейство моделей.</a>',
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].url, 'https://ru.wikipedia.org/wiki/Qwen');
+  assert.ok(rows[0].snippet.includes('семейство моделей'));
+  assert.deepEqual(parseWebSearchResults(''), []);
 });

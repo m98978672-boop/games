@@ -80,6 +80,7 @@ export class MobileAgent {
     appSource,
     screenTools,
     downloadTools,
+    clipboard,
   } = {}) {
     if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
       throw new TypeError('storage must implement getItem() and setItem()');
@@ -119,7 +120,7 @@ export class MobileAgent {
     this.#idFactory = idFactory;
     this.#diary = createDiary({ storage });
     this.#deviceIntentWorker = (typeof intentLauncher?.startActivityAsync === 'function' || typeof linking?.openURL === 'function')
-      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary: this.#diary, downloadTools })
+      ? createDeviceIntentActionWorker({ intentLauncher, linking, deviceTools, fileSystem, appSource, screenTools, diary: this.#diary, downloadTools, clipboard })
       : null;
     const executors = new Map([
       [this.#shareWorker.descriptor.id, this.#shareWorker.executor],
@@ -314,9 +315,13 @@ export class MobileAgent {
     return () => this.#localTokenListeners.delete(listener);
   }
 
-  #emitLocalToken(taskId, text) {
+  #emitLocalToken(taskId, chunk) {
     if (this.#localTokenListeners.size === 0) return;
-    const payload = { taskId, text: String(text ?? '') };
+    const payload = {
+      taskId,
+      kind: chunk?.kind === 'thought' ? 'thought' : 'answer',
+      text: String(chunk?.text ?? chunk ?? ''),
+    };
     for (const listener of [...this.#localTokenListeners]) {
       try {
         listener(payload);

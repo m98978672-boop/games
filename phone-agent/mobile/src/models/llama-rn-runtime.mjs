@@ -16,11 +16,11 @@ export class LlamaRnRuntime {
   #context = null;
   #modelId = null;
 
-  constructor({ loadModule = () => import('llama.rn'), contextLength = 2048, predictionLimit = 512 } = {}) {
+  constructor({ loadModule = () => import('llama.rn'), contextLength = 4096, predictionLimit = 4096 } = {}) {
     if (typeof loadModule !== 'function') throw new TypeError('loadModule must be a function');
     if (!Number.isInteger(contextLength) || contextLength < 256) throw new TypeError('contextLength must be at least 256');
-    if (!Number.isInteger(predictionLimit) || predictionLimit < 1 || predictionLimit > 2048) {
-      throw new TypeError('predictionLimit must be between 1 and 2048');
+    if (!Number.isInteger(predictionLimit) || predictionLimit < 1 || predictionLimit > 16_384) {
+      throw new TypeError('predictionLimit must be between 1 and 16384');
     }
     this.#loadModule = loadModule;
     this.contextLength = contextLength;
@@ -40,11 +40,16 @@ export class LlamaRnRuntime {
     if (typeof llama?.initLlama !== 'function') throw new Error('llama.rn is unavailable in this native build.');
 
     // GPU layers make inference much faster on devices where llama.rn can use
-    // the GPU; if the driver/toolchain refuses, fall back to CPU and say so.
+    // the GPU; quantized KV cache halves the memory of long answers. Each
+    // feature is tried first and dropped cleanly if this device refuses it.
     let context;
-    const gpuAttempts = [{ n_gpu_layers: 99 }, { n_gpu_layers: 0 }];
+    const loadAttempts = [
+      { n_gpu_layers: 99, cache_type_k: 'q8_0', cache_type_v: 'q8_0' },
+      { n_gpu_layers: 0, cache_type_k: 'q8_0', cache_type_v: 'q8_0' },
+      { n_gpu_layers: 0 },
+    ];
     let lastError = null;
-    for (const attempt of gpuAttempts) {
+    for (const attempt of loadAttempts) {
       try {
         context = await llama.initLlama({
           model: model.modelPath,
@@ -88,12 +93,17 @@ export class LlamaRnRuntime {
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     try {
-      const baseSystemPrompt = 'You are Phone Agent, a helpful assistant running locally on the user’s device. Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for, in the user’s language. Always deliver the finished text deliverable instead of refusing. Keep answers short and direct.';
+      const THINK_TAG_OPEN = String.fromCharCode(60) + 'think' + String.fromCharCode(62);
+      const THINK_TAG_CLOSE = String.fromCharCode(60) + '/think' + String.fromCharCode(62);
+      const baseSystemPrompt = 'You are Phone Agent, a helpful assistant running locally on the user’s device. Always answer in Russian (переключайся на другой язык только если пользователь явно пишет на нём). Actually complete the task in your reply: write the answer, text, message, plan, translation or summary the user asked for. Always deliver the finished text deliverable instead of refusing, and do not limit answer length — long, complete answers are welcome. Before answering, reason step by step inside a ' + THINK_TAG_OPEN + ' ... ' + THINK_TAG_CLOSE + ' block (thoughts may be long), then give only the finished answer after the block.';
       const textOnlyBoundary = TEXT_ONLY_BOUNDARY;
       const systemExtension = typeof task.payload.systemExtension === 'string' ? task.payload.systemExtension.trim() : '';
       // Streaming keeps the UI responsive: tokens appear in the chat as the
-      // local model generates them instead of after the whole answer.
+      // local model generates them instead of after the whole answer. llama.rn
+      // separates reasoning tokens (thoughts) from answer tokens while streaming
+      // and in the final result (`reasoning_content`).
       let accumulated = '';
+      let accumulatedThoughts = '';
       const result = await context.completion({
         messages: [
           {
@@ -104,30 +114,43 @@ export class LlamaRnRuntime {
         ],
         n_predict: this.predictionLimit,
         temperature: 0.2,
-        streaming: true,
-        onToken: (chunk) => {
-          const piece = typeof chunk === 'string'
-            ? chunk
-            : Array.isArray(chunk)
-              ? chunk.join('')
-              : typeof chunk?.text === 'string'
-                ? chunk.text
-                : '';
-          if (!piece) return;
-          accumulated += piece;
+        enable_thinking: true,
+        reasoning_format: 'deepseek',
+      }, (data) => {
+        const thoughtPiece = typeof data?.reasoning_content === 'string' ? data.reasoning_content : '';
+        const answerPiece = typeof data?.content === 'string' && data.content
+          ? data.content
+          : thoughtPiece
+            ? ''
+            : (typeof data?.token === 'string' ? data.token : '');
+        if (thoughtPiece) {
+          accumulatedThoughts += thoughtPiece;
           if (typeof onToken === 'function') {
             try {
-              onToken(piece);
+              onToken({ kind: 'thought', text: thoughtPiece });
             } catch {
               // UI listeners must never break generation.
             }
           }
-        },
+        }
+        if (answerPiece) {
+          accumulated += answerPiece;
+          if (typeof onToken === 'function') {
+            try {
+              onToken({ kind: 'answer', text: answerPiece });
+            } catch {
+              // UI listeners must never break generation.
+            }
+          }
+        }
       });
       if (signal?.aborted) throw abortError();
       const text = typeof result?.text === 'string' && result.text.trim() ? result.text : accumulated;
+      const thoughts = typeof result?.reasoning_content === 'string' && result.reasoning_content.trim()
+        ? result.reasoning_content
+        : accumulatedThoughts;
       if (typeof text !== 'string' || !text.trim()) throw new Error('Local model returned no text result.');
-      return { text };
+      return { text, ...(thoughts ? { thoughts } : {}) };
     } finally {
       signal?.removeEventListener('abort', onAbort);
     }
