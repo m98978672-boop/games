@@ -111,6 +111,10 @@ for x, z in [(-76, -56), (-76, 0), (-76, 56), (76, -56), (76, 0), (76, 56),
 for x in (-28, -20, 20, 28):
     add_part('LobbyShrub', (4, 4, 4), (x, 13, 240), 'leaf', 'SmoothPlastic')
 add_part('LobbySpawn', (6, 1, 6), (0, 12, 270), 'grass', 'SmoothPlastic', 'SpawnLocation', True)
+# A small lobby kiosk; the on-screen button is also accessible from the lobby.
+add_part('IdeaStandBase', (8, 1, 5), (14, 11.5, 270), 'dark', 'Slate')
+add_part('IdeaStandPost', (2, 6, 2), (14, 15, 270), 'wood', 'SmoothPlastic')
+add_part('IdeaStandBoard', (8, 5, 1), (14, 19, 270), 'cobble', 'SmoothPlastic')
 # Self-contained underground cavern, reached through a server-checked entrance.
 add_part('CaveEntrance', (6, 4, 6), (48, 2, -4), 'stone', 'Slate')
 add_part('CaveFloor', (112, 4, 96), (0, -62, 0), 'stone', 'Slate')

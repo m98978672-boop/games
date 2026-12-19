@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
+local Tech = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TechTree"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local GridNav = require(script.Parent:WaitForChild("GridNav"))
 local storeOK, store = pcall(function()
@@ -157,6 +158,7 @@ local crystalMax, crystalLevel = Config.CrystalHealth, 1
 local healer, nextHeal = nil, 0
 local toolLevel = 1
 local swordCrafted, armorCrafted = false, false
+local research = {}
 local surfaceStage, dustMatures = "Grass", nil
 local surfaceOriginal = {}
 local dirt = 0
@@ -268,6 +270,7 @@ local function setState()
     state:SetAttribute("Sword", swordCrafted)
     state:SetAttribute("Armor", armorCrafted)
     state:SetAttribute("Surface", surfaceStage)
+    for _, node in ipairs(Tech.list) do state:SetAttribute("Research" .. node.id, research[node.id] == true) end
     state:SetAttribute("Dirt", dirt)
     state:SetAttribute("Stone", stone)
     state:SetAttribute("Ore", ore)
@@ -384,10 +387,12 @@ local function placeBlock(kind, x, y, z, owner)
     dirt, stone, ore = dirt - spec.dirt, stone - spec.stone, ore - spec.ore
     local tint = kind == "Dirt" and colors.dirt or (kind == "Stone" and colors.stone or Color3.fromRGB(78, 95, 101))
     local blockPart = part(dynamic, kind .. "Block", Vector3.new(4, 4, 4), Vector3.new(x, y, z), tint, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
-    blockPart:SetAttribute("Health", spec.health)
-    blockPart:SetAttribute("MaxHealth", spec.health)
+    local multiplier = 1 + (research.Masonry1 and 0.25 or 0) + (research.Masonry2 and 0.25 or 0)
+    local maximum = math.floor(spec.health * multiplier)
+    blockPart:SetAttribute("Health", maximum)
+    blockPart:SetAttribute("MaxHealth", maximum)
     local blockKey = key(x, y, z)
-    blocks[blockKey] = {part = blockPart, key = blockKey, kind = kind, health = spec.health, maxHealth = spec.health, owner = owner}
+    blocks[blockKey] = {part = blockPart, key = blockKey, kind = kind, health = maximum, maxHealth = maximum, owner = owner}
     blockCount = blockCount + 1
     remote:FireAllClients("BuildFX", blockPart.Position, kind)
     return true
@@ -606,7 +611,9 @@ local function spawnEnemy(index, total)
     end
     addMobFace(model, kind)
     if kind == "Boss" then model:ScaleTo(1.5); model:SetAttribute("VisualScale", 1.5) end
-    table.insert(enemies, {model = model, pos = pos, health = def.health, speed = def.speed, damage = def.damage, nextAttack = 0, dead = false, kind = kind})
+    local toughness, awareness = Rules.enemyAdaptation(wave)
+    table.insert(enemies, {model = model, pos = pos, health = math.floor(def.health * toughness), speed = def.speed, damage = def.damage,
+        nextAttack = 0, dead = false, kind = kind, awareness = awareness, flank = index % 2 == 0 and 1 or -1})
 end
 local function updateSurface(stage)
     surfaceStage = stage
@@ -630,6 +637,7 @@ local function resetRound()
     crystalHealth, crystalMax, crystalLevel = Config.CrystalHealth, Config.CrystalHealth, 1
     healer, nextHeal, toolLevel = nil, 0, 1
     swordCrafted, armorCrafted, dustMatures = false, false, nil
+    research = {}
     updateSurface("Grass")
     local pedestal = part(dynamic, "CrystalPedestal", Vector3.new(10, 2, 10), Vector3.new(0, 1, 0), colors.dark, Enum.Material.Slate)
     crystal = part(dynamic, "Crystal", Vector3.new(4, 8, 4), Vector3.new(0, 6, 0), colors.cyan, Enum.Material.Neon)
@@ -900,7 +908,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         local enemy = nearestEnemy(attackerPos, 14)
         if enemy and (root.Position - (enemy.pos + Vector3.new(0, 3, 0))).Magnitude <= 14 and clearShot(attackerPos, enemy.pos) and visibleToPlayer(player, root.Position, enemy.pos + Vector3.new(0, 3, 0)) then
             local _, damage = Rules.toolPower(toolLevel)
-            damageEnemy(enemy, damage + (swordCrafted and 12 or 0), player)
+            damageEnemy(enemy, damage + (swordCrafted and 12 or 0) + (research.Combat1 and 5 or 0) + (research.Combat2 and 10 or 0), player)
         elseif canAct(player, "AttackMiss", 1.5) then
             remote:FireClient(player, "Notice", "Нет доступного врага рядом.")
         end
@@ -923,12 +931,29 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         end
         if chosen and visibleToPlayer(player, root.Position, chosen.part.Position, chosen.part) then
             local yieldPerHit = Rules.toolPower(toolLevel)
+            yieldPerHit = yieldPerHit + (research.Mining1 and 1 or 0) + (research.Mining2 and 2 or 0)
             local amount = takeFromNode(chosen, yieldPerHit)
             if amount > 0 then remote:FireAllClients("MineFX", chosen.part.Position, chosen.kind) end
             addResource(chosen.kind, amount)
             if contributions[player] then contributions[player].mined = contributions[player].mined + amount end
         else
             remote:FireClient(player, "Notice", "Подойдите ближе к месторождению.")
+        end
+    elseif action == "Research" and canAct(player, action, 1) then
+        local node = type(a) == "string" and Tech.byId[a]
+        if not node then return end
+        if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
+            remote:FireClient(player, "Notice", "Подойдите к кристаллу для исследований.")
+        elseif research[node.id] then
+            remote:FireClient(player, "Notice", "Это исследование уже открыто.")
+        elseif node.requires and not research[node.requires] then
+            remote:FireClient(player, "Notice", "Сначала откройте предыдущее исследование ветки.")
+        elseif stone < node.stone or ore < node.ore then
+            remote:FireClient(player, "Notice", "Для исследования не хватает камня или руды.")
+        else
+            stone, ore = stone - node.stone, ore - node.ore
+            research[node.id] = true
+            announce("Команда открыла исследование: " .. node.name .. "!")
         end
     elseif action == "Workshop" and canAct(player, action, 1) then
         if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
@@ -1401,6 +1426,23 @@ RunService.Heartbeat:Connect(function(dt)
             local nextPos = enemy.pos
             if distance > 5 then nextPos = enemy.pos + toward.Unit * math.min(enemy.speed * step, distance - 5) end
             local obstruction = blocks[key(grid(nextPos.X), 2, grid(nextPos.Z))]
+            if obstruction and enemy.awareness > 0 and distance > 5 then
+                -- Later waves probe a short, fixed set of flank paths instead of
+                -- always attacking the first obstacle. No unbounded pathfinding.
+                local forward = toward.Unit
+                local scout = enemy.awareness == 2 and 8 or 4
+                for _, turn in ipairs({enemy.flank, -enemy.flank}) do
+                    local side = Vector3.new(-forward.Z * turn, 0, forward.X * turn)
+                    local probe = enemy.pos + side * scout
+                    local candidate = enemy.pos + side * math.min(enemy.speed * step, scout)
+                    if not blocks[key(grid(probe.X), 2, grid(probe.Z))]
+                        and not blocks[key(grid(candidate.X), 2, grid(candidate.Z))] then
+                        nextPos = candidate
+                        obstruction = nil
+                        break
+                    end
+                end
+            end
             local closePlayer, closeBot = nearestTarget(origin, 6)
             if enemy.kind == "Creeper" and not enemy.fuseUntil and (obstruction or distance < 8 or closePlayer or closeBot) then
                 enemy.fuseUntil = now + 1.5

@@ -21,11 +21,15 @@ end
 function Rules.waveSize(wave, players, bots)
     local strength = players + bots * 0.6
     local scale = math.max(1, math.min(2, strength / 5.2))
-    return math.min(64, math.floor((5 + wave * 4) * scale))
+    return math.min(128, math.floor((5 + wave * 4) * scale))
 end
 function Rules.waveSpawnInterval(wave, total, baseInterval)
     local baseCount = math.min(5 + wave * 4, total)
     return baseInterval * baseCount / math.max(1, total)
+end
+-- Bounded escalation; higher waves flank and scout farther around obstructions.
+function Rules.enemyAdaptation(wave)
+    return math.min(2.5, 1 + math.max(0, wave - 4) * 0.035), wave >= 10 and 2 or wave >= 5 and 1 or 0
 end
 function Rules.enemyKind(wave, index, total, finalWave, mode)
     local bossWave = mode == "Survival" and wave % finalWave == 0 or mode ~= "Survival" and wave == finalWave

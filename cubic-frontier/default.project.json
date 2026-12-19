@@ -19,6 +19,15 @@
       },
       "GridNav": {
         "$path": "src/server/GridNav.lua"
+      },
+      "SuggestionBoard": {
+        "$path": "src/server/SuggestionBoard.lua"
+      },
+      "Suggestions": {
+        "$path": "src/server/Suggestions.server.lua",
+        "$properties": {
+          "Disabled": false
+        }
       }
     },
     "StarterPlayer": {
@@ -34,6 +43,18 @@
         },
         "PixelMaterials": {
           "$path": "src/client/PixelMaterials.lua"
+        },
+        "Suggestions": {
+          "$path": "src/client/Suggestions.client.lua",
+          "$properties": {
+            "Disabled": false
+          }
+        },
+        "Research": {
+          "$path": "src/client/Research.client.lua",
+          "$properties": {
+            "Disabled": false
+          }
         }
       },
       "$properties": {

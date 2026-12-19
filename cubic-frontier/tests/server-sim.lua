@@ -120,7 +120,7 @@ game = {GetService=function(_,name) return assert(services[name]) end, BindToClo
 script={Parent={WaitForChild=function(_,name) return {Name=name, server=true} end}}
 
 local shared=Instance.new('Folder'); shared.Name='Shared'; shared.Parent=services.ReplicatedStorage
-for _,name in ipairs({'Config','Rules'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
+for _,name in ipairs({'Config','Rules','TechTree'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
 require = function(module)
     local value = dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua')
     if arg and arg[1]=='mobs' and module.Name=='Config' then
@@ -189,7 +189,34 @@ remote.OnServerEvent:Fire(player,'Join', arg and arg[1]=='survival' and 'Surviva
 assert(player:GetAttribute('InMatch') == true)
 assert(state:GetAttribute('Phase') == 'Preparation' and state:GetAttribute('DayNight')=='Day' and services.Lighting.ClockTime==14)
 assert(state:GetAttribute('Bots') == 7)
-if arg and arg[1]=='cave-craft' then
+if arg and arg[1]=='research' then
+    root.Position=Vector3.new(0,4,14)
+    now=now+2; remote.OnServerEvent:Fire(player,'Research','Mining2')
+    assert(not state:GetAttribute('ResearchMining2') and state:GetAttribute('Stone')==35, 'dependency must be enforced')
+    now=now+2; remote.OnServerEvent:Fire(player,'Research','Mining1')
+    assert(state:GetAttribute('ResearchMining1') and state:GetAttribute('Stone')==29 and state:GetAttribute('Ore')==5)
+    root.Position=Vector3.new(-36,4,-20)
+    now=now+2; remote.OnServerEvent:Fire(player,'Mine')
+    assert(state:GetAttribute('Stone')==33, 'first research improves mining')
+    root.Position=Vector3.new(0,4,14)
+    now=now+2; remote.OnServerEvent:Fire(player,'Research','Mining2')
+    assert(state:GetAttribute('ResearchMining2') and state:GetAttribute('Stone')==23 and state:GetAttribute('Ore')==3)
+    root.Position=Vector3.new(-36,4,-20)
+    now=now+2; remote.OnServerEvent:Fire(player,'Mine')
+    assert(state:GetAttribute('Stone')==29, 'second research adds another two mining units')
+    now=now+2; remote.OnServerEvent:Fire(player,'Research','Masonry1')
+    assert(not state:GetAttribute('ResearchMasonry1'), 'remote research must fail')
+    root.Position=Vector3.new(0,4,14)
+    now=now+2; remote.OnServerEvent:Fire(player,'Research','Masonry1')
+    assert(state:GetAttribute('ResearchMasonry1') and state:GetAttribute('Stone')==21)
+    root.Position=Vector3.new(28,4,8)
+    now=now+2; remote.OnServerEvent:Fire(player,'Place','Stone',28,2,0)
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local block=round:WaitForChild('StoneBlock')
+    assert(block:GetAttribute('MaxHealth')==187, 'masonry must strengthen new blocks')
+    print('Server simulation: tech dependencies, cost, mining and masonry bonuses, distance passed')
+    return
+elseif arg and arg[1]=='cave-craft' then
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
     root.Position=Vector3.new(48,4,-4)
     now=now+2; remote.OnServerEvent:Fire(player,'Cave')

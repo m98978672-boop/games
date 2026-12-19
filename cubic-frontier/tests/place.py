@@ -33,14 +33,14 @@ assert camera_ref is not None and camera_ref.text == camera.get('referent'), 'ed
 world = find(workspace, 'CubicFrontierWorld')
 scenery = find(world, 'Scenery')
 parts = scenery.findall('Item')
-assert len(parts) == 532, f'expected 532 static objects, got {len(parts)}'
+assert len(parts) == 535, f'expected 535 static objects, got {len(parts)}'
 names = [item.find('./Properties/string[@name="Name"]').text for item in parts]
 assert names.count('GrassTile') == 388 and names.count('LobbyTile') == 20
 assert names.count('TreeTrunk') == 12 and names.count('TreeLeaves') == 36
 assert 'LobbySign' not in names, 'the oversized lobby sign must not obscure the view'
 for name, kind in [('ArenaGround', 'Part'), ('GrassTop', 'Part'), ('BaseFloor', 'Part'),
                    ('LobbyBase', 'Part'), ('LobbyGrass', 'Part'), ('LobbySpawn', 'SpawnLocation'),
-                   ('CaveEntrance', 'Part'), ('CaveFloor', 'Part'), ('CaveExit', 'Part')]:
+                   ('CaveEntrance', 'Part'), ('CaveFloor', 'Part'), ('CaveExit', 'Part'), ('IdeaStandBoard', 'Part')]:
     item = find(scenery, name)
     assert item.get('class') == kind
     assert item.find('./Properties/bool[@name="Anchored"]').text == 'true'
@@ -58,9 +58,14 @@ assert starter.find('./Properties/token[@name="GameSettingsAvatar"]').text == '0
 boot = find(find(root, 'StarterGui'), 'CubicBoot')
 assert boot.get('class') == 'ScreenGui' and find(boot, 'Status').get('class') == 'TextLabel'
 verify(['ReplicatedStorage','Shared','Config'], 'ModuleScript', 'src/shared/Config.lua')
+verify(['ReplicatedStorage','Shared','TechTree'], 'ModuleScript', 'src/shared/TechTree.lua')
 verify(['ReplicatedStorage','Shared','Rules'], 'ModuleScript', 'src/shared/Rules.lua')
 verify(['ReplicatedStorage','Shared','VisualMath'], 'ModuleScript', 'src/shared/VisualMath.lua')
 verify(['ServerScriptService','ProgressService'], 'ModuleScript', 'src/server/ProgressService.lua')
+verify(['ServerScriptService','SuggestionBoard'], 'ModuleScript', 'src/server/SuggestionBoard.lua')
+verify(['ServerScriptService','Suggestions'], 'Script', 'src/server/Suggestions.server.lua')
+verify(['StarterPlayer','StarterPlayerScripts','Research'], 'LocalScript', 'src/client/Research.client.lua')
+verify(['StarterPlayer','StarterPlayerScripts','Suggestions'], 'LocalScript', 'src/client/Suggestions.client.lua')
 verify(['ServerScriptService','GridNav'], 'ModuleScript', 'src/server/GridNav.lua')
 verify(['ServerScriptService','Main'], 'Script', 'src/server/Main.server.lua')
 verify(['StarterPlayer','StarterPlayerScripts','Main'], 'LocalScript', 'src/client/Main.client.lua')
