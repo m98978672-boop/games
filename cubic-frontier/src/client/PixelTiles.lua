@@ -3,58 +3,33 @@
 -- Merged terrain is tiled at one 16x16 pattern per 4-stud voxel. Only a
 -- bounded neighbourhood of faces is decorated; distant terrain keeps its
 -- normal colour. Neither this module nor its UI affects server physics.
+local PixelMaterials = require(script.Parent:WaitForChild("PixelMaterials"))
 local PixelTiles = {}
-PixelTiles.MAX_PARTS = 24
+PixelTiles.MAX_PARTS = 12
 PixelTiles.MAX_REBUILDS = 2
 PixelTiles.MAX_TILES_PER_FACE = 16
 
--- Each entry is an integral rectangle in a 16-by-16 pixel tile. Transparent
--- black/white ink lets the actual block colour and dust-stage tint show through.
-local patterns = {
-    Stone = {
-        {1,1,3,2,0}, {8,0,4,1,1}, {5,4,2,2,0}, {12,4,3,1,1},
-        {0,7,4,1,1}, {8,7,3,2,0}, {4,10,4,1,1}, {12,11,2,2,0},
-        {0,13,2,2,0}, {8,14,5,1,1}, {15,15,1,1,0},
-    },
-    Dirt = {
-        {0,1,2,2,0}, {6,0,3,1,1}, {11,2,4,2,0}, {4,4,2,1,1},
-        {0,6,3,1,1}, {8,6,2,2,0}, {14,7,2,1,1}, {3,9,3,2,0},
-        {10,11,3,1,1}, {0,13,2,1,0}, {6,14,3,2,1}, {14,14,1,1,0},
-    },
-    Grass = {
-        {1,0,2,2,1}, {6,1,1,2,0}, {11,0,4,1,1}, {3,4,2,1,0},
-        {9,4,3,2,1}, {0,7,3,1,0}, {6,8,3,1,1}, {13,7,2,2,0},
-        {2,11,2,1,1}, {9,11,2,2,0}, {13,13,3,1,1}, {4,15,1,1,0},
-    },
-    Wood = {
-        {2,0,2,7,0}, {7,0,1,4,1}, {12,0,2,6,0}, {5,5,1,7,1},
-        {10,7,2,6,0}, {0,9,2,5,1}, {14,8,1,7,1}, {3,12,1,4,0},
-        {7,14,2,2,0}, {12,14,2,1,1},
-    },
-    Ore = {
-        {1,1,3,2,0}, {8,0,4,1,1}, {5,4,3,3,1}, {12,4,3,2,0},
-        {0,7,4,1,1}, {9,7,3,2,0}, {3,10,4,3,1}, {12,11,2,2,0},
-        {0,13,2,2,0}, {8,14,5,1,1},
-    },
-}
--- A one-pixel outline makes the 4-stud voxel grid visible even on merged
--- geometry, without adding physical parts or using an image asset.
-for _,pattern in pairs(patterns) do
-    pattern[#pattern+1]={0,0,16,1,0}; pattern[#pattern+1]={0,15,16,1,0}
-    pattern[#pattern+1]={0,1,1,14,0}; pattern[#pattern+1]={15,1,1,14,0}
-end
 local function patternFor(part)
-    local kind = part:GetAttribute("VoxelKind")
-    if kind == "Top" then return patterns.Grass end
-    if kind == "Dirt" then return patterns.Dirt end
-    if kind == "Ore" then return patterns.Ore end
-    if part.Name == "TreeWood" then return patterns.Wood end
-    if part.Name == "TreeLeaf" then return patterns.Grass end
-    if part.Name:sub(1,4) == "Clay" or part.Name == "DirtBlock" then return patterns.Dirt end
-    return patterns.Stone
+    local kind = part:GetAttribute("VoxelKind") or part:GetAttribute("ResourceKind")
+    if kind == "Top" then return PixelMaterials.Grass end
+    if kind == "Dirt" then return PixelMaterials.Dirt end
+    if kind == "Ore" then return PixelMaterials.Ore end
+    if kind == "Wood" or part.Name == "TreeWood" then return PixelMaterials.Wood end
+    if kind == "Leaf" or part.Name == "TreeLeaf" then return PixelMaterials.Leaf end
+    if part.Name:sub(1,4) == "Clay" or part.Name == "DirtBlock" then return PixelMaterials.Dirt end
+    if part.Name:sub(1,5) == "Alloy" or part.Name == "ReinforcedBlock" then return PixelMaterials.Reinforced end
+    return PixelMaterials.Stone
+end
+local function pixelColor(part, material, colorIndex)
+    local rgb, ref = material.palette[colorIndex], material.base
+    -- Ore deposits use a grey underlying part; don't tint their gold artwork.
+    if part.Name == "OreDeposit" then return Color3.fromRGB(rgb[1],rgb[2],rgb[3]) end
+    local tint = part.Color
+    return Color3.new(math.min(1,tint.R*rgb[1]/ref[1]),math.min(1,tint.G*rgb[2]/ref[2]),math.min(1,tint.B*rgb[3]/ref[3]))
 end
 local function eligible(part)
     return part:IsA("BasePart") and (part:GetAttribute("VoxelChunk") or part:GetAttribute("Constructed")
+        or part:GetAttribute("ResourceKind") ~= nil
         or part.Name == "TreeWood" or part.Name == "TreeLeaf" or part.Name == "MobGateBlock")
         and part.Transparency < 1
 end
@@ -95,9 +70,10 @@ function PixelTiles.new()
         self.active[part]=nil
     end
     local function add(part,plans,key)
-        local record={surfaces={},bases={},signature=key}
+        local record={surfaces={},colored={},signature=key}
         self.active[part]=record
-        local pattern=patternFor(part)
+        local material=patternFor(part)
+        local rectangles,background=PixelMaterials.rectangles(material)
         for _,p in ipairs(plans) do
             local surface=Instance.new("SurfaceGui")
             surface.Name="CubicPixelTile"
@@ -112,24 +88,24 @@ function PixelTiles.new()
             -- from showing through the deliberately 16x16 pixel artwork.
             local base=Instance.new("Frame")
             base.Name="PixelBase"; base.BorderSizePixel=0
-            base.BackgroundColor3=part.Color; base.Size=UDim2.fromScale(1,1); base.ZIndex=1; base.Parent=surface
-            record.bases[#record.bases+1]=base
+            base.BackgroundColor3=pixelColor(part,material,background); base.Size=UDim2.fromScale(1,1); base.ZIndex=1; base.Parent=surface
+            record.colored[#record.colored+1]={frame=base,color=background}
             for y=p.y,p.y+p.rows-1 do for x=p.x,p.x+p.cols-1 do
-                for _,mark in ipairs(pattern) do
+                for _,mark in ipairs(rectangles) do
                     local pixel=Instance.new("Frame")
                     pixel.Name="PixelInk"
                     pixel.BorderSizePixel=0
-                    pixel.BackgroundColor3=mark[5]==0 and Color3.fromRGB(0,0,0) or Color3.fromRGB(255,255,255)
-                    pixel.BackgroundTransparency=mark[5]==0 and 0.75 or 0.82
+                    pixel.BackgroundColor3=pixelColor(part,material,mark.color)
                     pixel.ZIndex=2
-                    pixel.Position=UDim2.fromOffset(x*16+mark[1],y*16+mark[2])
-                    pixel.Size=UDim2.fromOffset(mark[3],mark[4])
+                    pixel.Position=UDim2.fromOffset(x*16+mark.x,y*16+mark.y)
+                    pixel.Size=UDim2.fromOffset(mark.w,mark.h)
                     pixel.Parent=surface
+                    record.colored[#record.colored+1]={frame=pixel,color=mark.color}
                 end
             end end
         end
         record.colorChanged=part:GetPropertyChangedSignal("Color"):Connect(function()
-            for _,base in ipairs(record.bases) do base.BackgroundColor3=part.Color end
+            for _,entry in ipairs(record.colored) do entry.frame.BackgroundColor3=pixelColor(part,material,entry.color) end
         end)
     end
     function self:update(round,camera)

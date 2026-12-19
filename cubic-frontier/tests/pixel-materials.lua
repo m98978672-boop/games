@@ -1,36 +1,25 @@
--- Check generated, asset-free patterns and their bounded object count.
-local function signal()
-    local s={listeners={}}
-    function s:Connect(f) table.insert(self.listeners,f) end
-    function s:Fire() for _,f in ipairs(self.listeners) do f() end end
-    return s
+-- The material data describes complete 16x16 images, not sparse decorations.
+local art=dofile('src/client/PixelMaterials.lua')
+local names={'Grass','Dirt','Stone','Ore','Wood','Leaf','Reinforced'}
+for _,name in ipairs(names) do
+    local image=assert(art[name])
+    assert(#image.rows==16 and #image.base==3)
+    for _,row in ipairs(image.rows) do assert(#row==16, name..' must be exactly 16 pixels wide') end
+    local rects,bg=art.rectangles(image)
+    assert(#rects>0 and #rects<=40 and image.palette[bg], name..' must be compact and valid')
+    local pixels,seen={},{}
+    for i=0,255 do pixels[i]=bg end
+    for _,r in ipairs(rects) do
+        assert(r.x>=0 and r.y>=0 and r.x+r.w<=16 and r.y+r.h<=16 and image.palette[r.color])
+        for y=r.y,r.y+r.h-1 do for x=r.x,r.x+r.w-1 do
+            local key=y*16+x
+            assert(not seen[key],'compressed rectangles must not overlap')
+            seen[key]=true;pixels[key]=r.color
+        end end
+    end
+    for y=0,15 do for x=0,15 do
+        local expected=tonumber(image.rows[y+1]:sub(x+1,x+1))+1
+        assert(pixels[y*16+x]==expected,name..' must reproduce every original pixel')
+    end end
 end
-local methods, meta = {}, {}
-meta.__index=function(o,k) return methods[k] or o.props[k] end
-meta.__newindex=function(o,k,v)
-    if k=='Parent' then if v then table.insert(v.children,o) end end
-    o.props[k]=v
-end
-function methods:IsA(k) return k=='BasePart' and self.ClassName=='Part' end
-function methods:FindFirstChild(name) for _,c in ipairs(self.children) do if c.Name==name then return c end end end
-function methods:GetAttribute(k) return self.attrs[k] end
-function methods:GetAttributeChangedSignal(k) self.signals[k]=self.signals[k] or signal(); return self.signals[k] end
-local function new(class,name) return setmetatable({props={ClassName=class,Name=name or class},children={},attrs={},signals={}},meta) end
-Instance={new=function(class) return new(class) end}
-Vector2={new=function(...) return {...} end}
-Color3={fromRGB=function(...) return {...} end}
-UDim2={fromScale=function(...) return {...} end}
-Enum={NormalId={Top='Top',Front='Front',Back='Back',Left='Left',Right='Right'}}
-local pixels=dofile('src/client/PixelMaterials.lua')
-for _,name in ipairs({'DirtDeposit','StoneDeposit','OreDeposit'}) do
-    local node=new('Part',name); node.attrs.Remaining=90
-    pixels.decorate(node)
-    assert(#node.children==5, 'a deposit should have exactly five textured faces')
-    for _,face in ipairs(node.children) do assert(#face.children==17 and face.Enabled and face.CanvasSize[1]==16 and face.CanvasSize[2]==16, 'each face is a 16x16 pattern with bounded accents') end
-    pixels.decorate(node)
-    assert(#node.children==5, 'decoration must not duplicate')
-    node.attrs.Remaining=0; node.signals.Remaining:Fire()
-    for _,face in ipairs(node.children) do assert(not face.Enabled, 'depleted blocks hide pixel surfaces') end
-end
-local ordinary=new('Part','StoneBlock'); pixels.decorate(ordinary); assert(#ordinary.children==0, 'placed blocks must not create unbounded GUI instances')
-print('Pixel materials: bounded original patterns, deduplication and depletion passed')
+print('Pixel materials: seven complete 16x16 images and exact rectangle reconstruction passed')
