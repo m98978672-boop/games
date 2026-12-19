@@ -17,6 +17,7 @@ function pngSize(path) {
 
 const SPRITES = [
   'grass-block-1', 'grass-block-2', 'grass-block-3',
+  'grass-top-1', 'grass-top-2', 'grass-top-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
   'tuft-1', 'tuft-2', 'tuft-3',
   'flower-1', 'flower-2', 'flower-3',
@@ -61,11 +62,21 @@ for (const name of ['vendor/three.module.js', 'vendor/three.core.js', 'vendor/TH
 ok(js.includes("from './vendor/three.module.js'"), 'game.js импортирует Three.js из vendor/ игры');
 ok(js.includes('requestPointerLock'), 'обзор мышью от первого лица (pointer lock)');
 ok(js.includes('raycastVoxel'), 'ломание/установка блоков по рейкасту из камеры');
+ok(js.includes("face.kind === 'top' ? 'grass-top-'"), 'верхняя грань блока травы — полностью зелёная grass-top');
 ok(js.includes('camera.rotation.order') && js.includes('player.yaw') && js.includes('player.pitch'),
   'камера от первого лица: yaw/pitch игрока');
 ok((js.match(/pushCrossQuad\(pos, uv, col, ind, d\.x, d\.gy \+ \d, d\.z, 'spruce-/g) || []).length === 3,
   'ёлочка в 3D — три крестовых слоя из трёх картинок');
 ok(html.includes('crosshair') && html.includes('id="hotbar"') && html.includes('id="start-overlay"'),
   'на странице: прицел, хотбар и стартовый экран 3D');
+
+// Звук: синтез WebAudio без файлов, кнопка и клавиша M
+ok(js.includes('AudioContext') && js.includes('playBreak') && js.includes('playPlace') && js.includes('playStep'),
+  'звуки ломания/установки/шагов синтезируются WebAudio');
+ok(html.includes('id="btn-sound"'), 'кнопка звука в шапке');
+const genSource = readFileSync(join(HERE, 'generate-assets.py'), 'utf8');
+ok(!genSource.includes('lean'), 'пучки травы без наклона (не «смотрят» вбок)');
+ok(genSource.includes('(2, 8), (13, 8)') || genSource.includes('(2,8),(13,8)'),
+  'пучки травы зеркально симметричны');
 
 process.exit(failed ? 1 : 0);
