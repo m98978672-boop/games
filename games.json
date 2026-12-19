@@ -115,13 +115,13 @@
     },
     {
       "id": "pixel-world",
-      "title": "Пиксельный мир — блоки 16×16",
+      "title": "Пиксельный мир 3D — блоки 16×16 от первого лица",
       "genre": "sandbox",
       "added": "2026-12",
       "status": "в каталоге",
       "cover": "pixel-world/cover.png",
       "url": "pixel-world/",
-      "description": "Базовый мир из квадратных блоков 16×16: земля и трава, холмы и поляна. Пучки травы и цветы — по три картинки, а ёлочка собирается из трёх картинок 16×16 (верхушка, середина, ствол). Ломай и ставь блоки, сажай ёлочки.",
+      "description": "Трёхмерный мир от первого лица, как в Minecraft: кубы из картинок 16×16 — трава сверху, земля снизу, холмы и поляна. Пучки травы вертикальные, цветы — по три картинки, а ёлочка собирается из трёх картинок 16×16 (верхушка, середина, ствол). Ломай и ставь блоки, сажай ёлочки, летай на F. Звуки синтезируются WebAudio (M — вкл/выкл).",
       "authors": [
         "Games"
       ],
@@ -136,7 +136,7 @@
         "ёлочка",
         "minecraft"
       ],
-      "description_en": "A first-person 3D world like Minecraft: cubes textured with 16x16 pictures — grass on top of dirt, soft hills and a clearing. Grass tufts and flowers each come in three pictures, and every spruce is built from three 16x16 pictures (top, middle, trunk). Break and place blocks, plant spruces, fly with F."
+      "description_en": "A first-person 3D world like Minecraft: cubes textured with 16x16 pictures — grass on top of dirt, soft hills and a clearing. Grass tufts and flowers each come in three pictures, and every spruce is built from three 16x16 pictures (top, middle, trunk). Break and place blocks, plant spruces, fly with F. Sounds are synthesized with WebAudio (M to mute)."
     }
   ]
 }

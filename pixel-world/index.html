@@ -26,6 +26,7 @@
   </div>
   <div class="top-actions">
     <div class="engine-hud-slot" data-engine-badge></div>
+    <button id="btn-sound" class="btn" type="button" aria-pressed="true" title="Звук включён (M)" aria-label="Вкл/выкл звук">🔊</button>
     <button id="btn-save" class="btn" type="button">💾 Сохранить</button>
     <button id="btn-new" class="btn btn-accent" type="button">🌱 Новый мир</button>
   </div>
@@ -43,7 +44,7 @@
         <h2>Пиксельный мир 3D</h2>
         <p>Вид из глаз — как в Minecraft. Кубы 16×16: трава сверху, земля снизу, ёлочки из трёх картинок.</p>
         <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
-        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — сломать · ПКМ — поставить · колесо — инструмент · F — полёт · Esc — курсор</p>
+        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — сломать · ПКМ — поставить · колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
       </div>
     </div>
     <button id="lock-chip" class="lock-chip" type="button" hidden>🖱 Захватить мышь</button>
@@ -155,8 +156,15 @@
       <li><b>Правая кнопка</b> — поставить блок / посадить на траву</li>
       <li><b>Колесо мыши</b> и <b>1–6</b> — выбор инструмента</li>
       <li>Ёлочка, пучок и цветок садятся только сверху на блок травы</li>
+      <li><b>M</b> или кнопка 🔊 — звук вкл/выкл (шаги, ломание, установка, посадка)</li>
     </ul>
     <p class="panel-note">Мир сам сохраняется в браузере после каждого изменения. Картинки можно перерисовать генератором: <code>python3 pixel-world/generate-assets.py</code></p>
+  </aside>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
+pixel-world/generate-assets.py</code></p>
   </aside>
 </main>
 <script type="module" src="game.js"></script>

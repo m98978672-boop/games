@@ -115,35 +115,59 @@ def make_grass_block(variant):
     return px
 
 
+def make_grass_top(variant):
+    """Верхняя грань блока травы в 3D: картинка полностью зелёная, без земли."""
+    rng = random.Random(3000 + variant * 131)
+    px = blank()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            r = rng.random()
+            if r < 0.10:
+                px[y][x] = rgba("#7cc264")   # светлая травинка
+            elif r < 0.18:
+                px[y][x] = rgba(rng.choice(GRASS_DEEP))
+            else:
+                px[y][x] = rgba(rng.choice(GRASS_SHADES))
+    return px
+
+
 # ------------------------------------------------------------------ декор: пучки травы (3 картинки)
 TUFT_SHADES = {"dark": "#2e7d32", "mid": "#43a047", "tip": "#a5d6a7"}
+# Травинки строго ВЕРТИКАЛЬНЫЕ и зеркально симметричные (пары x и 15-x одной высоты):
+# без наклонов и без утолщения только в одну сторону — иначе пучок «смотрит» влево/вправо.
 TUFT_BLADES = {
-    # вариант: [(x, высота в пикселях, наклон вершинки), ...]
-    1: [(2, 8, 0), (3, 11, -1), (5, 7, 0), (7, 12, 0), (9, 9, 1), (11, 13, 0), (13, 10, 1), (14, 6, 0)],
-    2: [(1, 6, 0), (4, 12, 0), (6, 9, -1), (8, 13, 0), (10, 8, 0), (12, 11, 1), (14, 7, 0)],
-    3: [(3, 10, 0), (5, 13, -1), (7, 8, 0), (9, 12, 0), (11, 9, 1), (13, 12, 0), (6, 6, 0), (10, 6, 0)],
+    # вариант: [(центр x, высота в пикселях), ...] — пары (x, 15-x) одинаковой высоты
+    1: [(2, 8), (13, 8), (4, 12), (11, 12), (6, 10), (9, 10), (7, 13), (8, 13)],
+    2: [(3, 10), (12, 10), (5, 13), (10, 13), (7, 9), (8, 9)],
+    3: [(2, 12), (13, 12), (5, 9), (10, 9), (6, 14), (9, 14), (7, 7), (8, 7)],
 }
 
 
 def make_tuft(variant):
     px = blank()
-    for (x, height, lean) in TUFT_BLADES[variant]:
+    for (cx, height) in TUFT_BLADES[variant]:
+        wide_rows = max(2, height // 3)   # нижняя часть травинки шире, но симметрично вокруг центра
         for i in range(height):
             y = SIZE - 1 - i
-            xx = x + (lean if i >= height - 2 else 0)
-            if 0 <= xx < SIZE and y >= 0:
+            if y < 0:
+                continue
+            half = 1 if i < wide_rows else 0
+            for dx in range(-half, half + 1):
+                xx = cx + dx
+                if not (0 <= xx < SIZE):
+                    continue
                 if i >= height - 2:
-                    px[y][xx] = rgba(TUFT_SHADES["tip"])
+                    color = TUFT_SHADES["tip"]
+                elif dx != 0:
+                    color = TUFT_SHADES["mid"] if i >= 3 else TUFT_SHADES["dark"]
                 elif i < 3:
-                    px[y][xx] = rgba(TUFT_SHADES["dark"])
-                    if xx + 1 < SIZE:
-                        px[y][xx + 1] = rgba(TUFT_SHADES["dark"])
+                    color = TUFT_SHADES["dark"]
                 else:
-                    px[y][xx] = rgba(TUFT_SHADES["mid"])
-                    if xx + 1 < SIZE:
-                        px[y][xx + 1] = rgba(TUFT_SHADES["mid"])
-        # тёмная основа пучка
-        px[SIZE - 1][x] = rgba("#1b5e20")
+                    color = TUFT_SHADES["mid"]
+                px[y][xx] = rgba(color)
+    # тёмная основа пучка — после всех травинок, чтобы картинка оставалась симметричной
+    for (cx, _height) in TUFT_BLADES[variant]:
+        px[SIZE - 1][cx] = rgba("#1b5e20")
     return px
 
 
@@ -335,6 +359,7 @@ def main():
     tiles = {}
     for v in (1, 2, 3):
         tiles[f"grass-block-{v}"] = make_grass_block(v)
+        tiles[f"grass-top-{v}"] = make_grass_top(v)
         tiles[f"dirt-block-{v}"] = make_dirt_block(v)
         tiles[f"tuft-{v}"] = make_tuft(v)
         tiles[f"flower-{v}"] = make_flower(v)

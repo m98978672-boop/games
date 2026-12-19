@@ -20,6 +20,7 @@ const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 
 const TEXTURES = [
   'grass-block-1', 'grass-block-2', 'grass-block-3',
+  'grass-top-1', 'grass-top-2', 'grass-top-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
   'tuft-1', 'tuft-2', 'tuft-3',
   'flower-1', 'flower-2', 'flower-3',
@@ -218,7 +219,8 @@ function rebuildBlocks() {
       const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
       if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;   // сосед закрывает грань
       const texName = t === T.DIRT ? 'dirt-block-' + v
-        : face.kind === 'bottom' ? 'dirt-block-' + v : 'grass-block-' + v;
+        : face.kind === 'bottom' ? 'dirt-block-' + v
+        : face.kind === 'top' ? 'grass-top-' + v : 'grass-block-' + v;
       const base = pos.length / 3;
       for (let i = 0; i < 4; i++) {
         const c = face.corners[i];
@@ -332,7 +334,7 @@ function texFromImage(img, cropTop) {
 }
 function buildHand() {
   const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
-  const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1'], true) });
+  const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-top-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
   const mkCube = (mats) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), mats);
@@ -411,7 +413,7 @@ function stepPhysics(dt) {
     player.vel.y = (keys.jump ? speed * 0.9 : 0) + (keys.sprint ? -speed * 0.9 : 0);
     player.grounded = false;
   } else {
-    if (keys.jump && player.grounded) { player.vel.y = 8.8; player.grounded = false; }
+    if (keys.jump && player.grounded) { player.vel.y = 8.8; player.grounded = false; playJump(); }
     player.vel.y = Math.max(player.vel.y - 26 * dt, -42);
   }
   moveAxis('x', player.vel.x * dt);
@@ -464,12 +466,16 @@ function doBreak() {
   const hit = raycastVoxel();
   if (!hit) return false;
   swingT = 1;
+  playSwing();
   if (hit.type === 'decor') {
     decorByKey.delete(hit.decor.x + ',' + hit.decor.z);
+    playBreak('decor');
   } else {
     const [x, y, z] = hit.cell;
-    if (cellOverlapsPlayer(x, y, z)) return false;
+    if (cellOverlapsPlayer(x, y, z)) { playError(); return false; }
+    const wasTile = tiles[idx(x, y, z)];
     tiles[idx(x, y, z)] = T.AIR;
+    playBreak(wasTile === T.GRASS ? 'grass' : 'dirt');
   }
   stats.broken++;
   rebuildWorld();
@@ -480,21 +486,25 @@ function doBreak() {
 function doPlace() {
   const hit = raycastVoxel();
   if (!hit) return false;
+  if (tool === 'eraser') return doBreak();
   swingT = 1;
+  playSwing();
   if (tool === 'grass' || tool === 'dirt') {
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
-    if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.AIR) return false;
-    if (decorAtCell(x, y, z) || cellOverlapsPlayer(x, y, z)) return false;
+    if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.AIR) { playError(); return false; }
+    if (decorAtCell(x, y, z) || cellOverlapsPlayer(x, y, z)) { playError(); return false; }
     tiles[idx(x, y, z)] = tool === 'grass' ? T.GRASS : T.DIRT;
+    playPlace();
   } else if (tool === 'spruce' || tool === 'tuft' || tool === 'flower') {
-    if (hit.type !== 'block' || hit.tile !== T.GRASS || hit.normal[1] !== 1) return false;
+    if (hit.type !== 'block' || hit.tile !== T.GRASS || hit.normal[1] !== 1) { playError(); return false; }
     const [x, gy, z] = hit.cell;
-    if (decorByKey.has(x + ',' + z)) return false;
+    if (decorByKey.has(x + ',' + z)) { playError(); return false; }
     const cells = tool === 'spruce' ? [gy + 1, gy + 2, gy + 3] : [gy + 1];
     for (const cy of cells) {
-      if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) return false;
+      if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) { playError(); return false; }
     }
     decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1 + hash3(x, gy * 7 + 1, z) });
+    playPlant();
   } else {
     return doBreak();
   }
@@ -559,6 +569,127 @@ function loadWorld() {
   }
 }
 
+/* ------------------------------------------------------------ звук: синтезируется WebAudio, звуковых файлов нет */
+let audioCtx = null, masterGain = null, noiseBuffer = null, lastErrorAt = 0;
+let soundOn = true;
+try { soundOn = localStorage.getItem('pixel-world-sound') !== '0'; } catch (err) { /* оставим включённым */ }
+
+function ensureAudio() {
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.45;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+function audioReady() { return soundOn && !!audioCtx; }
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  if (!audioReady()) return;
+  try {
+    const t = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, f0), t);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  } catch (err) { /* звук не критичен */ }
+}
+function noiseHit(dur, vol, type, freq, q = 1, delay = 0) {
+  if (!audioReady()) return;
+  try {
+    if (!noiseBuffer) {
+      const rand = engineRng(987654);
+      noiseBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = rand() * 2 - 1;
+    }
+    const t = audioCtx.currentTime + delay;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.playbackRate.value = 0.9 + Math.random() * 0.25;
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = type; filt.frequency.value = freq; filt.Q.value = q;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(filt); filt.connect(g); g.connect(masterGain);
+    src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+  } catch (err) { /* звук не критичен */ }
+}
+function playBreak(kind) {
+  if (kind === 'decor') {
+    noiseHit(0.18, 0.22, 'bandpass', 2200, 1.2);
+    tone('sine', 700, 300, 0.08, 0.05);
+  } else if (kind === 'grass') {
+    noiseHit(0.16, 0.5, 'lowpass', 900);
+    tone('sine', 190, 70, 0.14, 0.32);
+  } else {
+    noiseHit(0.18, 0.55, 'lowpass', 600);
+    tone('triangle', 140, 55, 0.16, 0.38);
+  }
+}
+function playPlace() {
+  noiseHit(0.07, 0.32, 'bandpass', 1000, 1);
+  tone('triangle', 210, 120, 0.08, 0.22);
+}
+function playPlant() {
+  tone('sine', 480, 920, 0.12, 0.16);
+  noiseHit(0.08, 0.1, 'highpass', 1800);
+}
+function playStep(alt) {
+  noiseHit(0.05, 0.09, 'lowpass', alt ? 500 : 650);
+}
+function playSwing() {
+  noiseHit(0.09, 0.06, 'bandpass', 1400, 0.8);
+}
+function playJump() {
+  noiseHit(0.12, 0.07, 'bandpass', 900, 0.8);
+  tone('sine', 300, 430, 0.1, 0.04);
+}
+function playLand(k) {
+  noiseHit(0.12, 0.3 * k, 'lowpass', 500);
+  tone('sine', 120, 60, 0.12, 0.28 * k);
+}
+function playError() {
+  const now = performance.now();
+  if (now - lastErrorAt < 180) return;
+  lastErrorAt = now;
+  tone('square', 140, 110, 0.07, 0.1);
+}
+function playSelect() {
+  tone('square', 1250, 1250, 0.03, 0.045);
+}
+function playChime() {
+  tone('sine', 660, 660, 0.1, 0.12);
+  tone('sine', 880, 880, 0.14, 0.12, 0.09);
+}
+function setSoundOn(v) {
+  soundOn = v;
+  try { localStorage.setItem('pixel-world-sound', v ? '1' : '0'); } catch (err) { /* не критично */ }
+  const btn = $('btn-sound');
+  if (btn) {
+    btn.textContent = v ? '🔊' : '🔇';
+    btn.setAttribute('aria-pressed', String(v));
+    btn.title = v ? 'Звук включён (M)' : 'Звук выключен (M)';
+  }
+  if (v) { ensureAudio(); playChime(); }
+}
+// первый жест пользователя создаёт AudioContext (политика браузеров)
+document.addEventListener('pointerdown', () => ensureAudio(), { passive: true });
+document.addEventListener('keydown', () => ensureAudio());
+
 /* ------------------------------------------------------------ UI */
 let tool = 'grass';
 let toastTimer = 0;
@@ -575,12 +706,14 @@ function selectTool(name) {
   document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === name)));
   $('tool-hint').textContent = TOOL_HINTS[name] || '';
   for (const [key, obj] of Object.entries(handObjects)) obj.visible = key === name;
+  playSelect();
 }
 document.addEventListener('click', (e) => {
   const btn = e.target.closest && e.target.closest('button[data-tool]');
   if (btn) selectTool(btn.dataset.tool);
 });
-$('btn-save').addEventListener('click', () => saveWorld(true));
+$('btn-sound').addEventListener('click', () => setSoundOn(!soundOn));
+$('btn-save').addEventListener('click', () => { saveWorld(true); playChime(); });
 $('btn-new').addEventListener('click', () => {
   const rand = engineRng((Date.now() % 2147483647) >>> 0);
   generateWorld(Math.floor(rand() * 1000000000));
@@ -588,6 +721,7 @@ $('btn-new').addEventListener('click', () => {
   $('seed-label').textContent = String(seed);
   updateStatLabel();
   saveWorld(false);
+  playChime();
   toast('Новый 3D-мир: сид ' + seed);
 });
 
@@ -613,6 +747,7 @@ document.addEventListener('pointerlockchange', () => {
   if (pointerLocked) $('start-overlay').hidden = true;
 });
 $('btn-play').addEventListener('click', () => {
+  ensureAudio();
   started = true;
   $('start-overlay').hidden = true;
   tryLock();
@@ -682,6 +817,9 @@ window.addEventListener('keydown', (e) => {
     player.fly = !player.fly;
     if (player.fly) player.vel.y = 0;
     toast(player.fly ? 'Полёт включён: пробел вверх, Shift вниз' : 'Полёт выключен');
+  } else if (code === 'KeyM' && !e.repeat) {
+    setSoundOn(!soundOn);
+    toast(soundOn ? 'Звук включён' : 'Звук выключен');
   } else if (/^Digit[1-6]$/.test(code)) selectTool(TOOL_KEYS[Number(code.slice(5)) - 1]);
 });
 window.addEventListener('keyup', (e) => {
@@ -743,6 +881,9 @@ resize();
 selectTool(tool);
 $('seed-label').textContent = String(seed);
 updateStatLabel();
+$('btn-sound').textContent = soundOn ? '🔊' : '🔇';
+$('btn-sound').setAttribute('aria-pressed', String(soundOn));
+$('btn-sound').title = soundOn ? 'Звук включён (M)' : 'Звук выключен (M)';
 if (coarsePointer) $('lock-chip').hidden = true;
 
 const sunDir = new THREE.Vector3();
@@ -750,6 +891,7 @@ let last = performance.now();
 let acc = 0;
 const STEP = 1 / 120;
 let hudTimer = 0;
+let lastStepIdx = -1;
 const DEFAULT_HINT = 'Клик — захватить мышь · WASD идти · пробел прыжок · ЛКМ/ПКМ ломать и ставить';
 
 function animate(now) {
@@ -757,9 +899,18 @@ function animate(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
 
+  const vyBefore = player.vel.y;
+  const groundedBefore = player.grounded;
   acc += dt;
   let hSpeed = 0;
   while (acc >= STEP) { hSpeed = stepPhysics(STEP); acc -= STEP; }
+  if (player.grounded && !groundedBefore && vyBefore < -6) {
+    playLand(Math.min(1, Math.abs(vyBefore) / 16));
+  }
+  if (player.grounded && hSpeed > 0.5) {
+    const si = Math.floor(player.bobPhase * 1.3);
+    if (si !== lastStepIdx) { lastStepIdx = si; playStep(si % 2 === 0); }
+  }
 
   // повтор действий при зажатой кнопке
   if (heldAction && now - lastActionAt > 220) {

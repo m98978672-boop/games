@@ -6,8 +6,8 @@
     "games": 240,
     "storefront": 24,
     "collection": 216,
-    "files": 2929,
-    "totalBytes": 112201164,
+    "files": 2932,
+    "totalBytes": 112210419,
     "chunks": 628,
     "blockedFiles": 5
   },
@@ -10572,18 +10572,18 @@
     },
     {
       "gameId": "pixel-world",
-      "title": "ПИКСЕЛЬНЫЙ МИР",
-      "subtitle": "Блоки 16×16: земля, трава и ёлочки из трёх картинок",
+      "title": "ПИКСЕЛЬНЫЙ МИР 3D",
+      "subtitle": "От первого лица: блоки 16×16, ёлочки из трёх картинок",
       "accent": "#7cc264",
-      "version": "v1.0",
+      "version": "v2.1",
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "52073821db6a9cde85083b22d0120c57d11e2ce705c9682d8f79e03fa62c7d31",
-      "totalSize": 2223595,
+      "infoHash": "54b45d1d87cd28e38a1ff287755530805eac74cf36f2fea48c8c80bc1861735d",
+      "totalSize": 2232850,
       "chunkSize": 262144,
       "chunkCount": 9,
-      "fileCount": 32,
+      "fileCount": 35,
       "files": [
         {
           "path": "assets/dirt-block-1.png",
@@ -10629,6 +10629,21 @@
           "path": "assets/grass-block-3.png",
           "size": 354,
           "sha256": "0f22e7fef8fc140769d68adc292f24a6ed0fab9ffb20c4ffd754b4ea051ba2c7"
+        },
+        {
+          "path": "assets/grass-top-1.png",
+          "size": 304,
+          "sha256": "693ee34dd079d54f473537ff570cd98c51efba4d953261901bd69147b9bdd93e"
+        },
+        {
+          "path": "assets/grass-top-2.png",
+          "size": 301,
+          "sha256": "18ac265714f89de5696f2fab0dc3ac521b4218bbb08450ab277bfd6ce74f6ee4"
+        },
+        {
+          "path": "assets/grass-top-3.png",
+          "size": 303,
+          "sha256": "36e26b4698bb32f4e563d4695dc239d9febaf9b8bd4a3a214658612fa53b263b"
         },
         {
           "path": "assets/player-step.png",
@@ -10687,38 +10702,38 @@
         },
         {
           "path": "assets/tuft-1.png",
-          "size": 152,
-          "sha256": "8949872448f445eda01aa86e581f52726bd96852cc178651b62ca16368671543"
+          "size": 155,
+          "sha256": "46fbee4149f01b1fd38d0d66de15633abecac9baac4f62e304d794c0d6b5a91b"
         },
         {
           "path": "assets/tuft-2.png",
-          "size": 143,
-          "sha256": "b2d8a2f34d20c39f3c67f8da99c7503c410a7bd880ce52bf0156b69fda82e603"
+          "size": 137,
+          "sha256": "e9369be07a66ee33bdb12d092b8a5767c62cbe3f4babd287ecd153af5529ab68"
         },
         {
           "path": "assets/tuft-3.png",
-          "size": 146,
-          "sha256": "e23d74c78a93fff481513c69f49212c64ff603caf5e30916216b65a60a07191c"
+          "size": 153,
+          "sha256": "1471a007ea0c2056113c7dda06a9a2995e198e7f5f40ae38942d36c64f12bac5"
         },
         {
           "path": "cover.png",
-          "size": 7377,
-          "sha256": "17e0e12b8a5ae964ebe35f1a6320267d8ce6bd340eed5bdf0ece1a15bfe3913e"
+          "size": 7372,
+          "sha256": "6abf26a3a72a5e3018628e8ea59ea291f9c62290811dba916ea355096062f16f"
         },
         {
           "path": "game.js",
-          "size": 36078,
-          "sha256": "82062820cc2a149b1e0467ab1d395f3be833ae8c69b1f92d21394bb90dd5f141"
+          "size": 41786,
+          "sha256": "8392509e5e1944cb42312c26e739972d2930c4a3433bc228e32424cab5f3fe30"
         },
         {
           "path": "generate-assets.py",
-          "size": 14047,
-          "sha256": "c1b815493dce310147b946896127f7c943d193c0d68a4ec392b95f0a681cdcbd"
+          "size": 15323,
+          "sha256": "129e58b62caf58417cb9807c4a81f4f35338ee0c7f673570ce5f56a2179f1c03"
         },
         {
           "path": "index.html",
-          "size": 13644,
-          "sha256": "b373c7f1a5838f316e8409211a4bd73e78563e05e2ff5424c8986941bdaca201"
+          "size": 14087,
+          "sha256": "0191c1d075f6c465b19623cff0f6e38cdcd6bba0b3a54eefb54010ba34cd2280"
         },
         {
           "path": "style.css",
@@ -10727,8 +10742,8 @@
         },
         {
           "path": "tests.mjs",
-          "size": 4033,
-          "sha256": "9c8080c75f18aa6768e91f87050c4c75af4c1d135b96d947869f0615f02165d3"
+          "size": 4954,
+          "sha256": "f0e02408296942fcca33583099ec15eb42e9121528ed2bbf7c0edd72bee6c9af"
         },
         {
           "path": "vendor/THREE-LICENSE.txt",
