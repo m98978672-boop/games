@@ -1098,6 +1098,7 @@ export default function App() {
       const isWork = Boolean(agentRef.current.getLoadedModelId());
       workRef.current = { active: isWork, goal: value, steps: [], stopping: false, stopQueued: false };
       setWorkInfo(isWork ? { active: true, stepCount: 0, stopping: false } : { active: false, stepCount: 0, stopping: false });
+      chatNearBottomRef.current = true;
       if (!agentRef.current.getLoadedModelId()) {
         setNotice('Запрос сохранён только в локальной очереди. Загрузите совместимую модель, чтобы выполнить его.');
       }
@@ -1177,6 +1178,8 @@ export default function App() {
   const modelHopsRef = useRef(new Map()); // model task id -> follow-up hop count
   const [attachments, setAttachments] = useState([]); // [{ uri, name }]
   const workRef = useRef({ active: false, goal: '', steps: [], stopping: false, stopQueued: false });
+  const chatScrollRef = useRef(null);
+  const chatNearBottomRef = useRef(true);
   const [workInfo, setWorkInfo] = useState({ active: false, stepCount: 0, stopping: false });
 
   useEffect(() => {
@@ -1946,7 +1949,23 @@ export default function App() {
 
         {tab === 'chat' ? (
           <View style={ui.chatWrap}>
-            <ScrollView contentContainerStyle={ui.chatFeedContent} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              ref={chatScrollRef}
+              contentContainerStyle={ui.chatFeedContent}
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={200}
+              onScroll={(event) => {
+                const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+                chatNearBottomRef.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 140;
+              }}
+              onContentSizeChange={() => {
+                // Open the chat at the newest messages and follow new ones,
+                // unless the user scrolled up to read the history.
+                if (chatNearBottomRef.current) {
+                  chatScrollRef.current?.scrollToEnd({ animated: false });
+                }
+              }}
+            >
               {chatItems.length === 0 ? (
                 <View style={ui.chatWelcome}>
                   <LinearGradient colors={['#4D6BFE', '#7C5CFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={ui.chatWelcomeMark}><Text style={ui.chatWelcomeGlyph}>🐋</Text></LinearGradient>
