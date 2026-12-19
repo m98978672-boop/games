@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-19T16:54:36.487Z",
+  "updatedAt": "2026-12-19T21:09:18.493Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-19T16:54:36.487Z",
+    "lastRunAt": "2026-12-19T21:09:18.493Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 57,
+    "totalRuns": 58,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,697 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-6a4dff866a",
+      "code": "W-170",
+      "category": "world",
+      "title": "В США высказались о возможной амнистии для нелегалов",
+      "summary": "В США высказались о возможной амнистии для нелегалов",
+      "body": [
+        "В США высказались о возможной амнистии для нелегалов. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/19/v-ssha-vyskazalis-o-vozmozhnoy-amnistii-dlya-nelegalov/",
+      "publishedAt": "2026-12-19T20:58:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/19/v-ssha-vyskazalis-o-vozmozhnoy-amnistii-dlya-nelegalov/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-170.svg",
+      "imageCaption": "Обложка рубрики: В США высказались о возможной амнистии для нелегалов",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-ce9641cad4",
+      "code": "W-171",
+      "category": "world",
+      "title": "В Пентагоне заявили о позитивных сигналах в урегулировании на Украине",
+      "summary": "В Пентагоне заявили о позитивных сигналах в урегулировании на Украине",
+      "body": [
+        "В Пентагоне заявили о позитивных сигналах в урегулировании на Украине. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/20/v-pentagone-zayavili-o-pozitivnyh-signalah-v-uregulirovanii-na-ukraine/",
+      "publishedAt": "2026-12-19T20:57:28.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/20/v-pentagone-zayavili-o-pozitivnyh-signalah-v-uregulirovanii-na-ukraine/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-171.svg",
+      "imageCaption": "Обложка рубрики: В Пентагоне заявили о позитивных сигналах в урегулировании на Украине",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-2c4312c05f",
+      "code": "T-173",
+      "category": "tech",
+      "title": "Почему в real‑time face swap лицо «плавает» и как я это чинил",
+      "summary": "Я сделал бесплатную программу для Windows, которая в реальном времени меняет лицо на веб‑камере и отдаёт картинку в OBS Virtual Camera. Дальше её можно выбрать как обычную камеру в OBS, Discord, Telegram или Zoom.",
+      "body": [
+        "Я сделал бесплатную программу для Windows, которая в реальном времени меняет лицо на веб‑камере и отдаёт картинку в OBS Virtual Camera. Дальше её можно выбрать как обычную камеру в OBS, Discord, Telegram или Zoom.",
+        "Сама замена лица — давно решённая задача. Готовых программ много: Deep‑Live‑Cam, FaceFusion, DeepFaceLive, и почти все они работают на одной и той же нейросети, inswapper_128 от InsightFace. Самое интересное началось после того, как лицо впервые появилось на экране. Оно дрожало, отставало от головы, «кипело» текстурой, а на моей RTX 5050 всё это шло со скоростью 7 FPS.",
+        "В статье — что именно было не так и как я это исправлял. С кодом и замерами."
+      ],
+      "tags": [
+        "open source",
+        "обработка изображений"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122494/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122494",
+      "publishedAt": "2026-12-19T20:57:26.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122494/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122494"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-173.svg",
+      "imageCaption": "Обложка рубрики: Почему в real‑time face swap лицо «плавает» и как я это чинил",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-d23a775885",
+      "code": "W-172",
+      "category": "world",
+      "title": "Лубинец сообщил о жалобах на нарушения при мобилизации на Украине",
+      "summary": "Лубинец сообщил о жалобах на нарушения при мобилизации на Украине",
+      "body": [
+        "Лубинец сообщил о жалобах на нарушения при мобилизации на Украине. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/19/lubinets-soobschil-o-zhalobah-na-narusheniya-pri-mobilizatsii-na-ukraine/",
+      "publishedAt": "2026-12-19T20:56:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/19/lubinets-soobschil-o-zhalobah-na-narusheniya-pri-mobilizatsii-na-ukraine/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-172.svg",
+      "imageCaption": "Обложка рубрики: Лубинец сообщил о жалобах на нарушения при мобилизации на Украине",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-c7b09571d3",
+      "code": "T-174",
+      "category": "tech",
+      "title": "Работа в эру ИИ? Please…",
+      "summary": "Навеяно статьей https://habr.com/ru/articles/1122204/ - пунктом про ответственность",
+      "body": [
+        "Навеяно статьей https://habr.com/ru/articles/1122204/ - пунктом про ответственность",
+        "В статье хочется порассуждать о стратегиях и ощущениях об отрасли. Как правило, статистика подхватывает тренды чуть позже. Будущее уже здесь, оно просто неравномерно распределено"
+      ],
+      "tags": [
+        "job security",
+        "будущее разработки"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122380/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122380",
+      "publishedAt": "2026-12-19T20:49:54.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122380/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122380"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-174.svg",
+      "imageCaption": "Обложка рубрики: Работа в эру ИИ? Please…",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-e0b12c48ec",
+      "code": "T-175",
+      "category": "tech",
+      "title": "Эталон один, вариантов много",
+      "summary": "Обзор одноплатных компьютеров формата Raspberry Pi 4 в 2027 году",
+      "body": [
+        "Обзор одноплатных компьютеров формата Raspberry Pi 4 в 2027 году",
+        "Этот обзор о готовых компьютерах размером с Raspberry Pi 4. Точка отсчета — сама Raspberry Pi 4 Model B: каждый участник сравнивается с ней, в чем он ей уступает и в чем превосходит.",
+        "Термины, чтобы не путаться. Одноплатный компьютер — готовый компьютер на одной плате: процессор, память и все разъемы уже распаяны. Формат Raspberry Pi 4 — плата примерно 85×56 мм с 40-контактным разъемом GPIO. Сборка — процессорный модуль, установленный на базовую плату. Такая связка может быть того же размера и с тем же набором разъемов, что и одноплатный компьютер; в обзоре это ELTAY RM66 + BB CM4.",
+        "Обзор одноплатников формата RPi 4 далее"
+      ],
+      "tags": [
+        "Одноплатные компьютеры",
+        "Raspberry Pi 4",
+        "Сравнение SBC",
+        "Компьютерное железо"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122484/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122484",
+      "publishedAt": "2026-12-19T20:18:34.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122484/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122484"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-175.svg",
+      "imageCaption": "Обложка рубрики: Эталон один, вариантов много",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-9a90bbcda4",
+      "code": "G-133",
+      "category": "games",
+      "title": "В American Truck Simulator скоро добавят рыцаря, дракона и танк — новые скриншоты дополнения про Северную Дакоту",
+      "summary": "Разработчики покажут в American Truck Simulator интересные достопримечательности штата.",
+      "body": [
+        "Разработчики покажут в American Truck Simulator интересные достопримечательности штата.",
+        "Недавно авторы симулятора водителя-дальнобойщика American Truck Simulator выпустили новый дневник, посвящённый созданию дополнения North Dakota (Северная Дакота).",
+        "На этот раз студия SCS Software решила продемонстрировать поселения и различные достопримечательности, которые игроки смогут увидеть в процессе выполнения заказов.",
+        "Например, в городе Риджент располагается статуя рыцаря, сражающегося с драконом:"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/19/v-american-truck-simulator-skoro-dobaviat-drakona-i-tank-novye-skrinsoty-dopolneniia-pro-severnuiu-dakotu.html",
+      "publishedAt": "2026-12-19T20:14:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/19/v-american-truck-simulator-skoro-dobaviat-drakona-i-tank-novye-skrinsoty-dopolneniia-pro-severnuiu-dakotu.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-133.svg",
+      "imageCaption": "Обложка рубрики: В American Truck Simulator скоро добавят рыцаря, дракона и танк — новы",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-ee5454ea52",
+      "code": "T-176",
+      "category": "tech",
+      "title": "Хотел просто посмотреть кино, а написал свой плеер",
+      "summary": "Первый коммит Cinebox я сделал 29 августа. Сейчас их 226, а программа работает на Windows, Linux, Android TV и телефонах. Задача у неё одна: найти фильм или сериал и посмотреть его в том же окне, без браузера и без отдел",
+      "body": [
+        "Первый коммит Cinebox я сделал 29 августа. Сейчас их 226, а программа работает на Windows, Linux, Android TV и телефонах. Задача у неё одна: найти фильм или сериал и посмотреть его в том же окне, без браузера и без отдельного плеера.",
+        "Это мой первый плеер и первое такое большое нативное приложение. По дороге я засунул mpv под egui, а потом выкинул его на телевизоре, потому что приставка перезагружалась от моих экспериментов с декодером."
+      ],
+      "tags": [
+        "rust",
+        "egui",
+        "libmpv",
+        "exoplayer"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122482/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122482",
+      "publishedAt": "2026-12-19T20:12:09.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122482/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122482"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-176.svg",
+      "imageCaption": "Обложка рубрики: Хотел просто посмотреть кино, а написал свой плеер",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-fd16e542a5",
+      "code": "G-134",
+      "category": "games",
+      "title": "Геймплейный тизер Warhammer 40,000: Dark Heresy — Owlcat показала Тоуму Ортоса, агента Инквизиции",
+      "summary": "В CRPG будут представлены разнообразные персонажи.",
+      "body": [
+        "В CRPG будут представлены разнообразные персонажи.",
+        "Студия Owlcat Games продолжает знакомить игроков с кастом персонажей Warhammer 40,000: Dark Heresy. Игроки в cRPG смогут встретиться с агентом Инквизиции по имени Тоума Ортос.",
+        "По словам разработчиков, Тоума не стесняется использовать в работе грязные методы, чтобы быстро добиться результата:",
+        "Будучи воспитанником Схолы Прогениум, он стал аколитом инквизитора-пуританина Леандера де Тараала и снискал репутацию хладнокровного, дисциплинированного и беспощадно эффективного слуги Золотого Трона. Тоума предпочитает завершать свои расследования быстро и чисто, однако он никогда не путал эту чистоту с милосердием: запугивание, манипуляции, шантаж и прочие сомнительные методы — всего лишь инструменты, к которым следует прибегать, если того требуют обстоятельства. Его преданность Инквизиции абсолютна, самообладание практически непоколебимо, а способнос"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/19/geimpleinyi-tizer-warhammer-40000-dark-heresy-owlcat-pokazala-toumu-ortosa-agenta-inkvizicii.html",
+      "publishedAt": "2026-12-19T19:59:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/19/geimpleinyi-tizer-warhammer-40000-dark-heresy-owlcat-pokazala-toumu-ortosa-agenta-inkvizicii.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-134.svg",
+      "imageCaption": "Обложка рубрики: Геймплейный тизер Warhammer 40,000: Dark Heresy — Owlcat показала Тоум",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-9d0c15a9c7",
+      "code": "G-135",
+      "category": "games",
+      "title": "«Мы не сумасшедшие»: создатели «Война Миров: Сибирь» отказались использовать Denuvo и объяснили свою политику",
+      "summary": "Игроки приветствуют такое решение разработчиков.",
+      "body": [
+        "Игроки приветствуют такое решение разработчиков.",
+        "Недавно разработчики «Война Миров: Сибирь» (или The War of the Worlds: Siberia в английской локализации) провели стрим и пообщались с сообществом. В ходе трансляции затронули политику разработчиков в отношении защиты игры.",
+        "Сейчас некоторые издатели используют Denuvo — у неё в геймерском сообществе скверная репутация. Есть мнение, что данная DRM приводит к возникновению технических проблем.",
+        "Исполнительный продюсер Сергей Волков заявил:"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/19/my-ne-sumassedsie-sozdateli-voina-mirov-sibir-otkazalis-ispolzovat-denuvo-i-obieiasnili-svoiu-politiku.html",
+      "publishedAt": "2026-12-19T19:52:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/19/my-ne-sumassedsie-sozdateli-voina-mirov-sibir-otkazalis-ispolzovat-denuvo-i-obieiasnili-svoiu-politiku.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-135.svg",
+      "imageCaption": "Обложка рубрики: «Мы не сумасшедшие»: создатели «Война Миров: Сибирь» отказались исполь",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-e78baad157",
+      "code": "W-169",
+      "category": "world",
+      "title": "Снимок с Путиным включили в подборку главных фото 2026 года",
+      "summary": "Снимок с Путиным включили в подборку главных фото 2026 года",
+      "body": [
+        "Снимок с Путиным включили в подборку главных фото 2026 года. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Интернет и СМИ"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/19/snimok-s-putinym-vklyuchili-v-podborku-glavnyh-foto-2026-goda/",
+      "publishedAt": "2026-12-19T19:51:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/19/snimok-s-putinym-vklyuchili-v-podborku-glavnyh-foto-2026-goda/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-169.svg",
+      "imageCaption": "Обложка рубрики: Снимок с Путиным включили в подборку главных фото 2026 года",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-1c752b95e0",
+      "code": "G-136",
+      "category": "games",
+      "title": "Warhammer 40,000: Dawn of War IV получила второй крупный патч — разработчики добавили контент в стиле Astartes II и сбалансировали юнитов Ор",
+      "summary": "Игру продолжают постепенно чинить.",
+      "body": [
+        "Игру продолжают постепенно чинить.",
+        "В середине декабря студия KING Art и Deep Silver объявили о релизе второго крупного патча для Warhammer 40,000: Dawn of War IV. В это обновление включили технические улучшения, правки баланса, а также дополнительный контент для поклонников космодесанта.",
+        "Авторы стратегии решили перебалансировать юнитов Орков, например у Beast Snagga Boyz снизили здоровье и броню; а для Deff Dread, Gorkanaut, Mega Nobz и ряда других юнитов повысили характеристики.",
+        "Разработчики также рассказали, что расширили редактор раскраски армий — добавили более 100 новых декалей (эмблем) для космодесанта. Среди новинок есть символика орденов из анимационного проекта Astartes II."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/19/warhammer-40000-dawn-of-war-iv-polucila-vtoroi-krupnyi-patc-razrabotciki-dobavili-kontent-v-stile-astartes-ii-i-sbalansirovali-iunitov-orkov.html",
+      "publishedAt": "2026-12-19T19:45:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/19/warhammer-40000-dawn-of-war-iv-polucila-vtoroi-krupnyi-patc-razrabotciki-dobavili-kontent-v-stile-astartes-ii-i-sbalansirovali-iunitov-orkov.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-136.svg",
+      "imageCaption": "Обложка рубрики: Warhammer 40,000: Dawn of War IV получила второй крупный патч — разраб",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-7adf0a9889",
+      "code": "W-173",
+      "category": "world",
+      "title": "Top Democrat 'outraged' by US plan to ship $6bn in arms to Israel",
+      "summary": "The US Department of State says it will sell $7.8bn (£6.1bn) in weapons to four allies.",
+      "body": [
+        "The US Department of State says it will sell $7.8bn (£6.1bn) in weapons to four allies."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cqy7r713k6m4o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-19T19:12:38.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cqy7r713k6m4o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-173.svg",
+      "imageCaption": "Обложка рубрики: Top Democrat 'outraged' by US plan to ship $6bn in arms to Israel",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-40b3397f98",
+      "code": "W-174",
+      "category": "world",
+      "title": "Anglo American copper mine in Chile ordered to suspend operations after spill",
+      "summary": "Chile's environmental watchdog has ordered the mine, east of the capital, to halt work for 10 days.",
+      "body": [
+        "Chile's environmental watchdog has ordered the mine, east of the capital, to halt work for 10 days."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cm8686eyen6vo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-19T19:07:20.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cm8686eyen6vo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-174.svg",
+      "imageCaption": "Обложка рубрики: Anglo American copper mine in Chile ordered to suspend operations afte",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-8e4513902c",
+      "code": "C-032",
+      "category": "security",
+      "title": "Комета, планета или фантазия? Тайна Вифлеемской звезды получила неожиданное объяснение",
+      "summary": "Вифлеемская звезда могла существовать только на страницах Евангелия.",
+      "body": [
+        "Вифлеемская звезда могла существовать только на страницах Евангелия."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585744.php",
+      "publishedAt": "2026-12-19T19:05:17.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585744.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-032.svg",
+      "imageCaption": "Обложка рубрики: Комета, планета или фантазия? Тайна Вифлеемской звезды получила неожид",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-8664481e35",
+      "code": "C-033",
+      "category": "security",
+      "title": "Бум ИИ породил новое поколение грабителей. Nvidia едва не лишилась чипов на $200 млн",
+      "summary": "Американские автомагистрали стали новой зоной риска для технологических компаний.",
+      "body": [
+        "Американские автомагистрали стали новой зоной риска для технологических компаний."
+      ],
+      "tags": [
+        "Право/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585729.php",
+      "publishedAt": "2026-12-19T18:04:37.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585729.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-033.svg",
+      "imageCaption": "Обложка рубрики: Бум ИИ породил новое поколение грабителей. Nvidia едва не лишилась чип",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-7d85307e96",
+      "code": "C-034",
+      "category": "security",
+      "title": "ИИ предсказал ещё не открытый сверхпроводник с точностью, которая кажется почти невозможной",
+      "summary": "Природе нейросеть оставила лишь 0,05 градуса на непредсказуемость",
+      "body": [
+        "Природе нейросеть оставила лишь 0,05 градуса на непредсказуемость"
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585737.php",
+      "publishedAt": "2026-12-19T17:05:30.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585737.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-034.svg",
+      "imageCaption": "Обложка рубрики: ИИ предсказал ещё не открытый сверхпроводник с точностью, которая каже",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-stopgame-658104f158",
+      "code": "G-129",
+      "category": "games",
+      "title": "XBOX и Skydance готовят кино по Halo и сериал по Warcraft",
+      "summary": "XBOX объявила о расширении сотрудничества с компанией Skydance. Партнёры намерены выпустить полнометражный фильм по мотивам Halo и телесериал по Warcraft.… […]",
+      "body": [
+        "XBOX объявила о расширении сотрудничества с компанией Skydance. Партнёры намерены выпустить полнометражный фильм по мотивам Halo и телесериал по Warcraft.… […]"
+      ],
+      "tags": [
+        "StopGame"
+      ],
+      "sourceName": "StopGame",
+      "sourceUrl": "https://stopgame.ru/newsdata/73963/xbox_i_skydance_gotovyat_kino_po_halo_i_serial_po_warcraft",
+      "publishedAt": "2026-12-19T16:58:22.000Z",
+      "readMin": 1,
+      "icon": "🎮",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (StopGame)",
+          "url": "https://stopgame.ru/newsdata/73963/xbox_i_skydance_gotovyat_kino_po_halo_i_serial_po_warcraft"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-129.svg",
+      "imageCaption": "Обложка рубрики: XBOX и Skydance готовят кино по Halo и сериал по Warcraft",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-habr-news-bec9c32308",
       "code": "T-166",
       "category": "tech",
@@ -3391,694 +4082,6 @@
       "autoPosted": true,
       "image": "site/assets/news/t-161.svg",
       "imageCaption": "Обложка рубрики: Надёжность PS5 проверяют в испытаниях на экстремальные температуры, за",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-3dfb7f5164",
-      "code": "T-162",
-      "category": "tech",
-      "title": "Kora v2: как я научил русскоязычную модель ловить RVC и flow-matching дипфейки в условиях плохой связи",
-      "summary": "Подробный разбор апгрейда русскоязычного детектора голосовых дипфейков Kora v2: как я пересобрал датасет под RVC и zero-shot клоны голоса, перевёл симуляцию телефонных и мессенджерных помех в динамический режим на лету и",
-      "body": [
-        "Подробный разбор апгрейда русскоязычного детектора голосовых дипфейков Kora v2: как я пересобрал датасет под RVC и zero-shot клоны голоса, перевёл симуляцию телефонных и мессенджерных помех в динамический режим на лету и дообучил модель на базе WavLM без потери базовых навыков первой версии."
-      ],
-      "tags": [
-        "deepfake",
-        "anti-spoofing",
-        "wavlm",
-        "speech synthesis"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122358/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122358",
-      "publishedAt": "2026-12-19T11:23:15.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122358/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122358"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-162.svg",
-      "imageCaption": "Обложка рубрики: Kora v2: как я научил русскоязычную модель ловить RVC и flow-matching ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-03b4bb29a6",
-      "code": "T-163",
-      "category": "tech",
-      "title": "Блюда из Италии, ставшие визитными карточками страны и защищенные с помощью географических указаний",
-      "summary": "Скоро Новый год, и, разумеется, мы не могли пройти мимо еды. И тут не обошлось без защиты интеллектуальной собственности. Перенесемся на юг Европы.",
-      "body": [
-        "Скоро Новый год, и, разумеется, мы не могли пройти мимо еды. И тут не обошлось без защиты интеллектуальной собственности. Перенесемся на юг Европы.",
-        "Италия — настоящий гастрономический центр Европы. Расскажем, как создавались блюда, ставшие своеобразными визитными карточками не только отдельных городов и регионов Аппенинского полуострова, но и всей страны. Большая их часть защищена с помощью географических указаний."
-      ],
-      "tags": [
-        "брендинг",
-        "географические наименовани",
-        "географические указания",
-        "товарный знак"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/companies/onlinepatent/articles/1122354/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122354",
-      "publishedAt": "2026-12-19T11:18:52.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/companies/onlinepatent/articles/1122354/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122354"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-163.svg",
-      "imageCaption": "Обложка рубрики: Блюда из Италии, ставшие визитными карточками страны и защищенные с по",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-f6f075d507",
-      "code": "T-164",
-      "category": "tech",
-      "title": "До свидания, пластик: исследователи вырастили суперматериал, сравнимый по прочности с металлами",
-      "summary": "Исследователи из Университета Райса и Хьюстонского университета выяснили, как заставить бактерии выращивать исключительно прочные материалы, которые однажды смогут заменить традиционные пластмассы в целом ряде отраслей п",
-      "body": [
-        "Исследователи из Университета Райса и Хьюстонского университета выяснили, как заставить бактерии выращивать исключительно прочные материалы, которые однажды смогут заменить традиционные пластмассы в целом ряде отраслей промышленности. Полученный материал сопоставим по прочности с некоторыми металлами, оставаясь при этом гибким, прозрачным и способным выдерживать складывание.",
-        "В исследовании , опубликованном в журнале Nature Communications, представлена масштабируемая технология производства, получившая название динамического биосинтеза. Вместо обработки уже сформировавшихся материалов этот метод позволяет управлять процессом производства целлюлозных волокон бактериями непосредственно во время их роста, и создавать исключительно прочные листы с заданными свойствами.",
-        "В поисках более экологичной альтернативы команда под руководством Мухаммада Максуда Рахмана обратилась к целлюлозе, одному из самых распространённых природных полимеров на Земле. Целлюлоза наиболее известна как вещество, обеспечивающее структуру и прочность клеточных стенок растений. Однако некоторые бактерии также способны производить исключительно чистую целлюлозу в виде сложной сети микроскопических волокон. Этот возобновляемый и биоразлагаемый материал, известный как бактериальная целлюлоза, представляет собой перспективную основу для разработки альт",
-        "Хотя бактериальная целлюлоза обладает перспективными природными свойствами, её волокна обычно растут в случайных направлениях. Такое неупорядоченное расположение ограничивает прочность материала и возможности его использования в областях, предъявляющих высокие требования к эксплуатационным характеристикам."
-      ],
-      "tags": [
-        "бактерии",
-        "пластик"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122244/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122244",
-      "publishedAt": "2026-12-19T11:16:05.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122244/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122244"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-164.svg",
-      "imageCaption": "Обложка рубрики: До свидания, пластик: исследователи вырастили суперматериал, сравнимый",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-2158ece82a",
-      "code": "C-021",
-      "category": "security",
-      "title": "Война с сорняками вышла на новый уровень. Дроны с ИИ сокращают расходы на гербициды почти на 90%",
-      "summary": "Полевые испытания показали, насколько сильно точечная обработка может сократить расход химикатов.",
-      "body": [
-        "Полевые испытания показали, насколько сильно точечная обработка может сократить расход химикатов."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585708.php",
-      "publishedAt": "2026-12-19T11:06:07.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585708.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-021.svg",
-      "imageCaption": "Обложка рубрики: Война с сорняками вышла на новый уровень. Дроны с ИИ сокращают расходы",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-8e91ea2c54",
-      "code": "G-126",
-      "category": "games",
-      "title": "Кровавая месть сына кузнеца — вышел первый трейлер аниме «Кагурабати»",
-      "summary": "Экранизация популярной манги Такэру Хокадзоно стартует в апреле 2027 года.",
-      "body": [
-        "Экранизация популярной манги Такэру Хокадзоно стартует в апреле 2027 года.",
-        "На фестивале Jump Festa 2027 создатели «Кагурабати» (Kagurabachi) представили первый трейлер и новый постер, а также объявили дату премьеры аниме — 3 апреля 2027 года.",
-        "В центре сюжета окажется Тихиро Рокухира, который мечтает пойти по стопам своего отца, прославленного кузнеца Кунисигэ. Однажды колдуны из таинственной организации «Хисяку» убивают мастера и похищают шесть выкованных им зачарованных клинков, каждый из которых способен изменить судьбу целой страны. Вооружившись седьмым клинком по имени «Энтэн», Тихиро отправляется мстить.",
-        "Отдельный ролик и персональный постер создатели аниме посвятили одному из противников главного героя — торговцу оружием Гэнъити Содзё, которому достался один из похищенных клинков. Его озвучит Дзюнъити Сувабэ, известный по роли Рёмэна Сукуны в «Магической битве»."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/19/krovavaia-mest-syna-kuzneca-vysel-pervyi-treiler-anime-kagurabati.html",
-      "publishedAt": "2026-12-19T11:00:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/19/krovavaia-mest-syna-kuzneca-vysel-pervyi-treiler-anime-kagurabati.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-126.svg",
-      "imageCaption": "Обложка рубрики: Кровавая месть сына кузнеца — вышел первый трейлер аниме «Кагурабати»",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-3dnews-a1a4eaddff",
-      "code": "T-172",
-      "category": "tech",
-      "title": "Anthropic запретит Claude помогать в создании новых ИИ-моделей — но для себя сделает исключение",
-      "summary": "Компания Anthropic начнёт блокировать в следующей версии Claude Opus запросы, связанные с исследованиями в области предварительного обучения языковых моделей. Компания опасается, что искусственный интеллект может настоль",
-      "body": [
-        "Компания Anthropic начнёт блокировать в следующей версии Claude Opus запросы, связанные с исследованиями в области предварительного обучения языковых моделей. Компания опасается, что искусственный интеллект может настолько ускорить разработку собственных преемников, что контролировать этот процесс станет значительно сложнее. Источник изображения: anthropic.com"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152858",
-      "publishedAt": "2026-12-19T10:59:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152858"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-172.svg",
-      "imageCaption": "Обложка рубрики: Anthropic запретит Claude помогать в создании новых ИИ-моделей — но дл",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-4ec57ab67b",
-      "code": "G-127",
-      "category": "games",
-      "title": "Anbernic открыла продажи RG 47G1 — портативной консоли с чипом Qualcomm Snapdragon G1 Gen 2",
-      "summary": "Ретрогеймеры и не только теперь могут купить портативную консоль Anbernic RG 47G1 с 4 или 8 ГБ оперативной памяти, 4,7-дюймовым мультитач-дисплеем и чипом Qualcomm Snapdragon G1 Gen 2.",
-      "body": [
-        "Ретрогеймеры и не только теперь могут купить портативную консоль Anbernic RG 47G1 с 4 или 8 ГБ оперативной памяти, 4,7-дюймовым мультитач-дисплеем и чипом Qualcomm Snapdragon G1 Gen 2.",
-        "Компания Anbernic сообщила, что открылись продажи портативной консоли RG 47G1. Благодаря скидке в 10%, которая закончится через 3 дня, версию устройства с 4 ГБ оперативной и 64 ГБ встроенной памяти можно купить за $139,99 (11 651 рубль). А за модель с 8 ГБ + 128 ГБ придётся отдать $164,99 (13 731 рубль).",
-        "Права на изображения принадлежат Anbernic // Источник изображения: Страница консоли на официальном сайте компании Anbernic // https://anbernic.com/products/rg-47g1?variant=51523125018881 Права на изображения принадлежат Anbernic // Источник изображения: Страница консоли на официальном сайте компании Anbernic // https://anbernic.com/products/rg-47g1?variant=51523125018881 Варианты расцветок: жёлтый, ретро-фиолетовый и чёрный. После завершения акции цены будут такими: 4 ГБ + 64 ГБ — $149,99 (12 483 рубля), 8 ГБ + 128 ГБ — $174,99 (14 564 рубля).",
-        "Ролик консоли с YouTube-канала компании Anbernic У консоли есть 4,7-дюймовый мультитач-дисплей с полной ламинацией OCA, разрешением 1280×960 и частотой обновления до 120 Гц, чип Qualcomm Snapdragon G1 Gen 2, графический процессор Qualcomm Adreno A12 и ОС Android 14."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/19/anbernic-otkryla-prodazi-rg-47g1-portativnoi-konsoli-s-cipom-qualcomm-snapdragon-g1-gen-2.html",
-      "publishedAt": "2026-12-19T10:49:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/19/anbernic-otkryla-prodazi-rg-47g1-portativnoi-konsoli-s-cipom-qualcomm-snapdragon-g1-gen-2.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-127.svg",
-      "imageCaption": "Обложка рубрики: Anbernic открыла продажи RG 47G1 — портативной консоли с чипом Qualcom",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-ccaecef241",
-      "code": "G-122",
-      "category": "games",
-      "title": "Создатель BioShock Кен Левин считает, что ИИ полезен для тестирования игр, но не для творчества",
-      "summary": "Гейм-директор Judas и один из создателей BioShock Кен Левин (Ken Levine) поделился своим мнением об использовании искусственного интеллекта в разработке игр. Девелопер считает, что технология способна избавить специалист",
-      "body": [
-        "Гейм-директор Judas и один из создателей BioShock Кен Левин (Ken Levine) поделился своим мнением об использовании искусственного интеллекта в разработке игр. Девелопер считает, что технология способна избавить специалистов от утомительной рутины, например ускорить поиск ошибок и подготовку отчётов. Однако доверять нейросетям оценку творческой составляющей проектов Левин не готов.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73962/sozdatel_bioshock_ken_levin_schitaet_chto_ii_polezen_dlya_testirovaniya_igr_no_ne_dlya_tvorchestva",
-      "publishedAt": "2026-12-19T10:48:37.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73962/sozdatel_bioshock_ken_levin_schitaet_chto_ii_polezen_dlya_testirovaniya_igr_no_ne_dlya_tvorchestva"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-122.svg",
-      "imageCaption": "Обложка рубрики: Создатель BioShock Кен Левин считает, что ИИ полезен для тестирования ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-786ae0726c",
-      "code": "W-155",
-      "category": "world",
-      "title": "В Госдуме оценили влияние отставки Залужного на курс Украины",
-      "summary": "В Госдуме оценили влияние отставки Залужного на курс Украины",
-      "body": [
-        "В Госдуме оценили влияние отставки Залужного на курс Украины. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Бывший СССР"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/v-gosdume-otsenili-vliyanie-otstavki-zaluzhnogo-na-kurs-ukrainy/",
-      "publishedAt": "2026-12-19T10:48:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/v-gosdume-otsenili-vliyanie-otstavki-zaluzhnogo-na-kurs-ukrainy/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-155.svg",
-      "imageCaption": "Обложка рубрики: В Госдуме оценили влияние отставки Залужного на курс Украины",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-a519bac5b8",
-      "code": "G-128",
-      "category": "games",
-      "title": "Дуэйн Джонсон готов сняться в фильме по GTA, но есть одна проблема — Rockstar Games",
-      "summary": "Голливудские студии уже много лет безуспешно пытаются заполучить права на экранизацию Grand Theft Auto.",
-      "body": [
-        "Голливудские студии уже много лет безуспешно пытаются заполучить права на экранизацию Grand Theft Auto.",
-        "Во время промотура «Джуманджи: Великий побег» во Франции ведущий программы 20h30 le dimanche Лоран Делусс спросил Дуэйна Джонсона, уже снявшегося в экранизациях Doom и Rampage, согласился бы тот сыграть в фильме по мотивам Grand Theft Auto:",
-        "«Я бы с радостью ухватился за такую возможность. Дома я играю в GTA вместе со своими детьми, и если бы мне когда-нибудь поступило подобное предложение, я был бы в восторге. […] Думаю, из GTA мог бы получиться очень, очень крутой и убойный фильм».",
-        "— Дуэйн Джонсон Осталось дело за малым — уговорить Rockstar Games. Как в ноябре сообщало издание The Ankler, голливудские студии годами пытаются заполучить права на экранизацию Grand Theft Auto, однако разработчики по-прежнему не заинтересованы в сотрудничестве."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/19/duein-dzonson-gotov-sniatsia-v-filme-po-gta-no-est-odna-problema-rockstar-games.html",
-      "publishedAt": "2026-12-19T10:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/19/duein-dzonson-gotov-sniatsia-v-filme-po-gta-no-est-odna-problema-rockstar-games.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-128.svg",
-      "imageCaption": "Обложка рубрики: Дуэйн Джонсон готов сняться в фильме по GTA, но есть одна проблема — R",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-89be91c9fd",
-      "code": "C-022",
-      "category": "security",
-      "title": "Дайте математику 11 деталей LEGO, и он исчезнет на 20 лет",
-      "summary": "Простая детская игрушка оказалась невероятно сложной комбинаторной задачей.",
-      "body": [
-        "Простая детская игрушка оказалась невероятно сложной комбинаторной задачей."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585746.php",
-      "publishedAt": "2026-12-19T10:10:30.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585746.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-022.svg",
-      "imageCaption": "Обложка рубрики: Дайте математику 11 деталей LEGO, и он исчезнет на 20 лет",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-0903ece3f2",
-      "code": "G-124",
-      "category": "games",
-      "title": "Авторы Vampire Survivors выпустили пати-игру Vampire Party — её можно забрать бесплатно до 20 декабря",
-      "summary": "Анонсирующий трейлер Vampire Party.… […]",
-      "body": [
-        "Анонсирующий трейлер Vampire Party.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73961/avtory_vampire_survivors_vypustili_pati_igru_vampire_party_ee_mozhno_zabrat_besplatno_do_20_dekabrya",
-      "publishedAt": "2026-12-19T10:02:45.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73961/avtory_vampire_survivors_vypustili_pati_igru_vampire_party_ee_mozhno_zabrat_besplatno_do_20_dekabrya"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-124.svg",
-      "imageCaption": "Обложка рубрики: Авторы Vampire Survivors выпустили пати-игру Vampire Party — её можно ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-cbc1ecc31c",
-      "code": "C-023",
-      "category": "security",
-      "title": "Раньше писал код, теперь взялся за эволюцию. Клод раскопал десятки тысяч подсказок на древе жизни",
-      "summary": "В открытом каталоге Anthropic появилось около 60 гипотез о природных механизмах изменения ДНК.",
-      "body": [
-        "В открытом каталоге Anthropic появилось около 60 гипотез о природных механизмах изменения ДНК."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585745.php",
-      "publishedAt": "2026-12-19T09:04:05.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585745.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-023.svg",
-      "imageCaption": "Обложка рубрики: Раньше писал код, теперь взялся за эволюцию. Клод раскопал десятки тыс",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-top-1157ed4600",
-      "code": "F-744",
-      "category": "facts",
-      "title": "Anthropic представила свой язык программирования Rattle",
-      "summary": "Anthropic опубликовала Rattle — экспериментальный язык программирования.",
-      "body": [
-        "Anthropic опубликовала Rattle — экспериментальный язык программирования.",
-        "По синтаксису и системе типов он похож на Rust. Его главная особенность — встроенная система формальной верификации. Она должна помочь создавать программы, корректность которых подтверждается математическими доказательствами, а не только тестами и ревью. То есть, можно формально доказать корректность программы вплоть до машинных инструкций процессора."
-      ],
-      "tags": [
-        "Anthropic",
-        "Rattle",
-        "формальная верификация",
-        "Rust"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/companies/bothub/articles/1122308/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122308",
-      "publishedAt": "2026-12-19T08:30:58.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/companies/bothub/articles/1122308/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122308"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-744.svg",
-      "imageCaption": "Обложка рубрики: Anthropic представила свой язык программирования Rattle",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-a37e2adb07",
-      "code": "W-161",
-      "category": "world",
-      "title": "Chinese premiere of Dune: Part Three cancelled",
-      "summary": "Cinemas in several Chinese cities have also pulled advance screenings.",
-      "body": [
-        "Cinemas in several Chinese cities have also pulled advance screenings."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c6y80857zv9no?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-19T08:04:25.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c6y80857zv9no?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-161.svg",
-      "imageCaption": "Обложка рубрики: Chinese premiere of Dune: Part Three cancelled",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-2fae6fd13e",
-      "code": "C-024",
-      "category": "security",
-      "title": "Хакпокалипсис приближается. Канада советует гражданам запасаться наличными и готовиться к цифровым сбоям",
-      "summary": "Технологии, созданные для удобства, становятся источником системных рисков.",
-      "body": [
-        "Технологии, созданные для удобства, становятся источником системных рисков."
-      ],
-      "tags": [
-        "Отчеты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585706.php",
-      "publishedAt": "2026-12-19T08:03:27.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585706.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-024.svg",
-      "imageCaption": "Обложка рубрики: Хакпокалипсис приближается. Канада советует гражданам запасаться налич",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-3dnews-caf6f1c071",
-      "code": "T-165",
-      "category": "tech",
-      "title": "M**a выпустила ИИ-модель, которая поместилась на одной GeForce RTX 4090 и обошла в тестах триллионные нейросети",
-      "summary": "M**a представила Muse Glimmer 1.5 — плотную мультимодальную ИИ-модель с 30 млрд параметров, которая, согласно результатам независимого тестирования Artificial Analysis, стала самой производительной среди моделей с открыт",
-      "body": [
-        "M**a представила Muse Glimmer 1.5 — плотную мультимодальную ИИ-модель с 30 млрд параметров, которая, согласно результатам независимого тестирования Artificial Analysis, стала самой производительной среди моделей с открытыми весами и числом параметров менее 40 млрд. Новинка обходит даже некоторые триллионные нейросети, причём для её локального запуска достаточно одной потребительской видеокарты Nvidia GeForce RTX 4090 или компьютера Mac с процессором Apple M4 или M5 и 32 Гбайт памяти. Источник изображений: M**a"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152854",
-      "publishedAt": "2026-12-19T07:34:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152854"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-165.svg",
-      "imageCaption": "Обложка рубрики: M**a выпустила ИИ-модель, которая поместилась на одной GeForce RTX 409",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-8a67a4cf78",
-      "code": "W-162",
-      "category": "world",
-      "title": "US says thousands of Somali refugees could be deported",
-      "summary": "The State Department claims Somali refugees present a \"persistent terrorist threat\" to the US.",
-      "body": [
-        "The State Department claims Somali refugees present a \"persistent terrorist threat\" to the US."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c60qjqldx1kxo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-19T07:27:23.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c60qjqldx1kxo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-162.svg",
-      "imageCaption": "Обложка рубрики: US says thousands of Somali refugees could be deported",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
     },
