@@ -320,28 +320,45 @@ local inventoryPanel = frame(hud,"Inventory",UDim2.new(0.92,0,0.8,0),UDim2.fromS
 inventoryPanel.AnchorPoint=Vector2.new(0.5,0.5)
 inventoryPanel.Visible=false
 local inventoryLimit=Instance.new("UISizeConstraint"); inventoryLimit.MaxSize=Vector2.new(570,520); inventoryLimit.Parent=inventoryPanel
-text(inventoryPanel,"ИНВЕНТАРЬ · СТРОИТЕЛЬНЫЕ РЕЦЕПТЫ",UDim2.new(1,-70,0,28),UDim2.fromOffset(12,8),15,palette.light,nil,Enum.Font.GothamBold)
-text(inventoryPanel,"Создавайте у кристалла; выбирайте готовый блок в слот 4.",UDim2.new(1,-24,0,26),UDim2.fromOffset(12,37),11,palette.muted)
+text(inventoryPanel,"ИНВЕНТАРЬ · РЕЦЕПТЫ И СНАРЯЖЕНИЕ",UDim2.new(1,-70,0,28),UDim2.fromOffset(12,8),15,palette.light,nil,Enum.Font.GothamBold)
+text(inventoryPanel,"Создавайте у кристалла: снаряжение используйте, блоки ставьте через слот 4.",UDim2.new(1,-24,0,26),UDim2.fromOffset(12,37),11,palette.muted)
 local inventoryClose=button(inventoryPanel,"×",UDim2.fromOffset(38,30),UDim2.new(1,-44,0,8),slotColor)
 local recipeScroll=Instance.new("ScrollingFrame")
-recipeScroll.Name="RecipeList"; recipeScroll.Size=UDim2.new(1,-24,1,-112); recipeScroll.Position=UDim2.fromOffset(12,66)
+recipeScroll.Name="RecipeList"; recipeScroll.Size=UDim2.new(1,-24,1,-150); recipeScroll.Position=UDim2.fromOffset(12,104)
 recipeScroll.BackgroundTransparency=1; recipeScroll.BorderSizePixel=0; recipeScroll.ScrollBarThickness=5
 recipeScroll.CanvasSize=UDim2.fromOffset(0,0); recipeScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; recipeScroll.Parent=inventoryPanel
 local recipeLayout=Instance.new("UIListLayout"); recipeLayout.Padding=UDim.new(0,4); recipeLayout.SortOrder=Enum.SortOrder.LayoutOrder; recipeLayout.Parent=recipeScroll
 local recipeButtons={}
+local recipeRows={}
 local chosenRecipe
 for index, recipe in ipairs(Rules.CraftRecipes) do
     local row=frame(recipeScroll,"Recipe"..recipe.id,UDim2.new(1,-8,0,52),UDim2.new(),palette.panel)
-    row.LayoutOrder=index
+    row.LayoutOrder=recipe.effect and index-1000 or index
+    recipeRows[#recipeRows+1]={row=row,effect=recipe.effect}
     local title=text(row,recipe.name,UDim2.new(1,-160,0,22),UDim2.fromOffset(8,3),12,palette.light,nil,Enum.Font.GothamBold)
-    local cost=string.format("земля %d · камень %d · руда %d · дерево %d",recipe.dirt,recipe.stone,recipe.ore,recipe.wood)
+    local cost=string.format("%s земля %d · камень %d · руда %d · дерево %d",recipe.description and (recipe.description .. " ·") or "",recipe.dirt,recipe.stone,recipe.ore,recipe.wood)
     text(row,cost,UDim2.new(1,-160,0,19),UDim2.fromOffset(8,27),10,palette.muted)
     local craft=button(row,"СОЗДАТЬ",UDim2.fromOffset(72,38),UDim2.new(1,-151,0,7),palette.green); craft.TextSize=10
     local choose=button(row,"ВЫБРАТЬ",UDim2.fromOffset(72,38),UDim2.new(1,-76,0,7),slotColor); choose.TextSize=10
     craft.Activated:Connect(function() remote:FireServer("Craft",recipe.id) end)
-    choose.Activated:Connect(function() chosenRecipe=recipe.id; customButton.Text="4\n"..recipe.name; inventoryPanel.Visible=false; utility.Visible=false end)
-    recipeButtons[recipe.id]=choose
+    choose.Activated:Connect(function()
+        if recipe.effect then remote:FireServer("UseCraft",recipe.id)
+        else chosenRecipe=recipe.id; customButton.Text="4\n"..recipe.name; inventoryPanel.Visible=false; utility.Visible=false end
+    end)
+    recipeButtons[recipe.id]={button=choose,effect=recipe.effect}
 end
+local function filterRecipes(mode)
+    for _,entry in ipairs(recipeRows) do
+        entry.row.Visible=mode=="all" or (mode=="gear" and entry.effect~=nil) or (mode=="blocks" and entry.effect==nil)
+    end
+end
+local allRecipes=button(inventoryPanel,"ВСЕ",UDim2.new(0.32,0,0,30),UDim2.fromOffset(12,68),slotColor)
+local gearRecipes=button(inventoryPanel,"СНАРЯЖЕНИЕ",UDim2.new(0.32,0,0,30),UDim2.new(0.34,0,0,68),slotColor)
+local blockRecipes=button(inventoryPanel,"БЛОКИ",UDim2.new(0.3,-12,0,30),UDim2.new(0.68,0,0,68),slotColor)
+for _,b in ipairs({allRecipes,gearRecipes,blockRecipes}) do b.TextSize=10 end
+allRecipes.Activated:Connect(function() filterRecipes("all") end)
+gearRecipes.Activated:Connect(function() filterRecipes("gear") end)
+blockRecipes.Activated:Connect(function() filterRecipes("blocks") end)
 local inventoryWorkshop=button(inventoryPanel,"МАСТЕРСКАЯ УЛУЧШЕНИЙ",UDim2.new(1,-24,0,34),UDim2.new(0,12,1,-40),palette.teal)
 inventoryWorkshop.TextSize=11
 inventoryButton.Activated:Connect(function() inventoryPanel.Visible=not inventoryPanel.Visible; utility.Visible=inventoryPanel.Visible end)
@@ -408,7 +425,7 @@ local function update()
     hud.Visible = inMatch
     if not inMatch then workshopPanel.Visible = false; teamPanel.Visible = false; inventoryPanel.Visible=false; utility.Visible=false; questsPanel.Visible=false end
     questsText.Text = "Добудь 20: " .. math.min(20, player:GetAttribute("QuestMined") or 0) .. "/20\nНанеси 100 урона: " .. math.min(100, player:GetAttribute("QuestDamage") or 0) .. "/100\nПочини 5 блоков: " .. math.min(5, player:GetAttribute("QuestRepair") or 0) .. "/5\nВклад учитывается в награде матча."
-    for id, choose in pairs(recipeButtons) do choose.Text = "ВЫБРАТЬ\n" .. (state:GetAttribute("Item"..id) or 0) end
+    for id, entry in pairs(recipeButtons) do entry.button.Text = (entry.effect and "ПРИМЕНИТЬ\n" or "ВЫБРАТЬ\n") .. (state:GetAttribute("Item"..id) or 0) end
     rosterText.Text = "ИГРОКИ\n" .. (state:GetAttribute("PlayerRoster") or "") .. "\n\nСОЮЗНИКИ\n" .. (state:GetAttribute("BotRoster") or "")
     local crystalLevel = state:GetAttribute("CrystalLevel") or 1
     local crystalStone, crystalOre = Rules.crystalUpgradeCost(crystalLevel)

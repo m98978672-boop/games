@@ -61,6 +61,7 @@ assert boot.get('class') == 'ScreenGui' and find(boot, 'Status').get('class') ==
 verify(['ReplicatedStorage','Shared','Config'], 'ModuleScript', 'src/shared/Config.lua')
 assert names.count('VoxelWall') == 4 and names.count('ArenaGround') == 1
 assert 'CaveEntrance' not in names and 'CaveExit' not in names, 'caves must not need a teleport portal'
+verify(['ReplicatedStorage','Shared','Structure'], 'ModuleScript', 'src/shared/Structure.lua')
 verify(['ReplicatedStorage','Shared','VoxelGrid'], 'ModuleScript', 'src/shared/VoxelGrid.lua')
 verify(['ReplicatedStorage','Shared','TechTree'], 'ModuleScript', 'src/shared/TechTree.lua')
 verify(['ReplicatedStorage','Shared','Rules'], 'ModuleScript', 'src/shared/Rules.lua')

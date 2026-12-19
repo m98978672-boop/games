@@ -15,3 +15,11 @@ local limited = GridNav.new(0,0,1000,1000,0,function() return true end)
 while limited:step(80)=='searching' do end
 assert(limited.status=='failed' and limited.expanded==1500)
 print('Grid navigation: detours, unreachable goals and work cap passed')
+
+local voxelGrid={cellAt=function(x,_,z) if x<0 then return nil end; return x,0,z end}
+local voxelData={kind=function(_,x,_,z) if x==4 and z==8 then return nil end; return 'Top' end}
+assert(GridNav.surfaceOpen(4,4,voxelData,voxelGrid))
+assert(not GridNav.surfaceOpen(4,8,voxelData,voxelGrid), 'surface agents must avoid dug out cells')
+assert(not GridNav.surfaceOpen(-1,8,voxelData,voxelGrid), 'surface agents stay within voxel bounds')
+assert(GridNav.surfaceOpen(4,8,nil,voxelGrid), 'empty world fallback')
+print('Navigation: surface holes are not walkable passed')

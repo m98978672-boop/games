@@ -1,6 +1,13 @@
 -- Incremental breadth-first grid search. The caller supplies bounds/collision checks.
 local GridNav = {}
 local function key(x, z) return x .. ":" .. z end
+-- Surface NPCs have no vertical physics: do not route them over dug-out
+-- cells. This is conservative; it does not climb or navigate underground.
+function GridNav.surfaceOpen(x,z,voxelData,voxelGrid)
+    if not voxelData then return true end
+    local vx,_,vz=voxelGrid.cellAt(x,-0.01,z)
+    return vx~=nil and voxelData:kind(vx,0,vz)~=nil
+end
 function GridNav.new(startX, startZ, goalX, goalZ, radius, isOpen)
     local startKey = key(startX, startZ)
     local search = {

@@ -36,6 +36,37 @@ for _, family in ipairs(families) do
             weight=base.weight, dirt=0,stone=0,ore=0, crafted=true, color={variant[2],variant[3],variant[4]}, family=family.base}
     end
 end
+-- Functional equipment and consumables, in addition to cosmetic block variants.
+-- Every tier has an explicit cost and magnitude; all effects are server-side.
+Rules.GearFamilies = {
+    {id="Pick", name="Кирка", effect="Mining", unit="добыча +"},
+    {id="Blade", name="Меч", effect="Attack", unit="урон +"},
+    {id="Vest", name="Броня", effect="Armor", unit="защита % "},
+    {id="Medkit", name="Аптечка", effect="Heal", unit="здоровье +"},
+    {id="CrystalKit", name="Ремкомплект кристалла", effect="Crystal", unit="прочность +"},
+    {id="Charge", name="Боевой заряд", effect="Charge", unit="урон "},
+}
+for _, family in ipairs(Rules.GearFamilies) do
+    for tier=1,10 do
+        local id=family.id..tier
+        local value=family.effect=="Mining" and tier
+            or family.effect=="Attack" and tier*3
+            or family.effect=="Armor" and tier*3
+            or family.effect=="Heal" and (10+tier*5)
+            or family.effect=="Crystal" and tier*25
+            or (20+tier*10)
+        local recipe={id=id,name=family.name.." "..tier,effect=family.effect,value=value,
+            description=family.unit..value,dirt=family.effect=="Heal" and tier or 0,
+            stone=family.effect=="Heal" and 0 or 2+tier,
+            ore=(family.effect=="Heal" and 0 or math.floor(tier/3)),wood=1+math.floor((tier-1)/4)}
+        Rules.CraftRecipes[#Rules.CraftRecipes+1]=recipe
+        Rules.CraftById[id]=recipe
+    end
+end
+function Rules.playerDamage(damage, armorCrafted, armorPercent)
+    local reduction=math.max(armorCrafted and 0.25 or 0,math.max(0,math.min(30,armorPercent or 0))/100)
+    return damage*(1-reduction)
+end
 function Rules.blockCapacity(spec, health)
     return math.max(0, spec.capacity * health / spec.health)
 end

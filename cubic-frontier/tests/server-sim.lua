@@ -81,9 +81,10 @@ end
 function methods:GetAttribute(k) return self.attrs[k] end
 function methods:PivotTo(cf) if self.PrimaryPart then self.PrimaryPart.Position=cf.Position end end
 function methods:ScaleTo(_) end
-local visualEvents = {}
+local visualEvents, lastVisual = {}, {}
 function methods:FireAllClients(action, ...)
     visualEvents[action] = (visualEvents[action] or 0) + 1
+    lastVisual[action] = {...}
 end
 function methods:FireClient(...) end
 function methods:TakeDamage(n) self.Health = self.Health - n end
@@ -120,11 +121,12 @@ game = {GetService=function(_,name) return assert(services[name]) end, BindToClo
 script={Parent={WaitForChild=function(_,name) return {Name=name, server=true} end}}
 
 local shared=Instance.new('Folder'); shared.Name='Shared'; shared.Parent=services.ReplicatedStorage
-for _,name in ipairs({'Config','Rules','TechTree','VoxelGrid'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
+for _,name in ipairs({'Config','Rules','TechTree','VoxelGrid','Structure'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
 require = function(module)
     local value = dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua')
-    if arg and (arg[1]=='mobs' or arg[1]=='gate-spawn') and module.Name=='Config' then
+    if arg and (arg[1]=='mobs' or arg[1]=='gate-spawn' or arg[1]=='gear' or arg[1]=='holes') and module.Name=='Config' then
         value.PreparationTime, value.WaveSpawnInterval = 1, 1
+        if arg[1]=='gear' then value.BotTargetTeamSize,value.BotLimit=1,0 end
     elseif arg and arg[1]=='mobs' and module.Name=='Rules' then
         value.waveSize = function() return 3 end
         value.waveSpawnInterval = function() return 1 end
@@ -188,11 +190,112 @@ end
 remote.OnServerEvent:Fire(player,'Join', arg and arg[1]=='survival' and 'Survival' or nil); tick(0.2)
 assert(player:GetAttribute('InMatch') == true)
 assert(state:GetAttribute('Phase') == 'Preparation' and state:GetAttribute('DayNight')=='Day' and services.Lighting.ClockTime==14)
-assert(state:GetAttribute('Bots') == 7)
-local bot=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round'):WaitForChild('AllyBot')
-assert(bot:WaitForChild('Head').Size.X==head.Size.X and bot:WaitForChild('Head').Size.Y==head.Size.Y, 'players and ally bots must have matching head size')
-assert(bot:WaitForChild('Body').Size.X==2 and bot:WaitForChild('Body').Size.Y==2 and bot:WaitForChild('Head'):FindFirstChild('CubicFace'), 'ally rig and face should match player style')
-if arg and arg[1]=='gate-spawn' then
+assert(state:GetAttribute('Bots') == (arg and arg[1]=='gear' and 0 or 7))
+if not (arg and arg[1]=='gear') then
+    local bot=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round'):WaitForChild('AllyBot')
+    assert(bot:WaitForChild('Head').Size.X==head.Size.X and bot:WaitForChild('Head').Size.Y==head.Size.Y, 'players and ally bots must have matching head size')
+    assert(bot:WaitForChild('Body').Size.X==2 and bot:WaitForChild('Body').Size.Y==2 and bot:WaitForChild('Head'):FindFirstChild('CubicFace'), 'ally rig and face should match player style')
+end
+if arg and arg[1]=='holes' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local chunk=round:WaitForChild('VoxelWorld'):WaitForChild('Chunk_16_9')
+    local top
+    for _,part in ipairs(chunk:GetChildren()) do if part:GetAttribute('TopLayer') then top=part;break end end
+    assert(top)
+    root.Position=Vector3.new(112,4,8)
+    services.Workspace.rayHit={Instance=top,Position=Vector3.new(112,0,0)}
+    now=now+1;remote.OnServerEvent:Fire(player,'MineVoxel',64,0,36)
+    assert(not top.Parent, 'surface cell in mob approach must be mined')
+    services.Workspace.rayHit=nil
+    root.Position=Vector3.new(0,4,20)
+    local saw=false
+    for _=1,80 do
+        tick(0.2)
+        for _,v in ipairs(round:GetChildren()) do
+            if v.Name=='Enemy' and v.PrimaryPart then
+                local p=v.PrimaryPart.Position
+                if p.X>100 then saw=true end
+                assert(not (p.X>=110 and p.X<114 and p.Z>=-2 and p.Z<2), 'mob must not walk through a surface hole')
+            end
+        end
+    end
+    assert(saw, 'the test must observe enemies near the hole')
+    print('Server simulation: mobs avoid mined surface cells passed')
+    return
+elseif arg and arg[1]=='bridge' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    root.Position=Vector3.new(32,4,12)
+    for _,build in ipairs({{'Reinforced',28,2,0},{'Stone',28,6,0},{'Dirt',32,6,0},{'Reinforced',36,2,0},{'Stone',36,6,0}}) do
+        now=now+1;remote.OnServerEvent:Fire(player,'Place',table.unpack(build))
+    end
+    assert(state:GetAttribute('Blocks')==5,'beam should build between two supported columns')
+    local beam
+    for _,v in ipairs(round:GetChildren()) do if v.Name=='DirtBlock' and v.Position.X==32 and v.Position.Y==6 then beam=v end end
+    assert(beam and beam:GetAttribute('Load')>=1)
+    now=now+1;remote.OnServerEvent:Fire(player,'Remove',28,6,0)
+    assert(beam.Parent and state:GetAttribute('Blocks')==4,'beam must remain supported by the other column')
+    now=now+1;remote.OnServerEvent:Fire(player,'Remove',36,6,0)
+    assert(not beam.Parent and state:GetAttribute('Blocks')==2,'beam must collapse when its last support is removed')
+    print('Server simulation: horizontal beam, alternate support and collapse passed')
+    return
+elseif arg and arg[1]=='gear' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    for _,pos in ipairs({{-76,-56},{-76,0},{-76,56}}) do
+        root.Position=Vector3.new(pos[1],4,pos[2]+8)
+        now=now+1;remote.OnServerEvent:Fire(player,'Mine',pos[1],2,pos[2])
+    end
+    assert(state:GetAttribute('Wood')==9)
+    root.Position=Vector3.new(0,4,14)
+    for _,id in ipairs({'Pick1','Blade1','Vest1','Medkit1','CrystalKit1','Charge1'}) do
+        now=now+1;remote.OnServerEvent:Fire(player,'Craft',id)
+        assert(state:GetAttribute('Item'..id)==1,'each gameplay recipe must produce a real item: '..id)
+    end
+    for _,id in ipairs({'Pick1','Blade1','Vest1'}) do
+        now=now+1;remote.OnServerEvent:Fire(player,'UseCraft',id)
+        assert(state:GetAttribute('Item'..id)==0,'equipment must be consumed when equipped')
+    end
+    assert(state:GetAttribute('GearMining')==1 and state:GetAttribute('GearAttack')==3 and state:GetAttribute('GearArmor')==3)
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','Pick10')
+    assert(state:GetAttribute('GearMining')==1,'unowned equipment must not be usable')
+    now=now+1;remote.OnServerEvent:Fire(player,'Craft','Pick1')
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','Pick1')
+    assert(state:GetAttribute('ItemPick1')==1,'non-upgrade must not consume an item')
+    humanoid.Health=50
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','Medkit1')
+    assert(humanoid.Health==65 and state:GetAttribute('ItemMedkit1')==0,'medkit must heal')
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','CrystalKit1')
+    assert(state:GetAttribute('ItemCrystalKit1')==1,'crystal kit must not be lost at full health')
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','Charge1')
+    assert(state:GetAttribute('ItemCharge1')==1,'charge must not be lost without a target')
+    root.Position=Vector3.new(-36,4,-20)
+    local before=state:GetAttribute('Stone')
+    now=now+1;remote.OnServerEvent:Fire(player,'Mine',-36,4,-28)
+    assert(state:GetAttribute('Stone')==before+4,'pickaxe must boost mining')
+    local enemy
+    for _=1,20 do tick(0.2); enemy=round:FindFirstChild('Enemy'); if enemy then break end end
+    assert(enemy and enemy.PrimaryPart)
+    root.Position=enemy.PrimaryPart.Position+Vector3.new(0,0,2)
+    local healthBefore=humanoid.Health
+    tick(0.2)
+    assert(math.abs(humanoid.Health-(healthBefore-9.7))<0.001,'equipped armour must reduce enemy damage')
+    now=now+1;remote.OnServerEvent:Fire(player,'Attack')
+    assert(lastVisual.Hit and lastVisual.Hit[2]==28,'sword must increase the actual attack damage')
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','Charge1')
+    assert(state:GetAttribute('ItemCharge1')==0 and lastVisual.Hit[2]>0,'charge must damage a nearby enemy')
+    root.Position=Vector3.new(70,4,70)
+    for _=1,300 do tick(0.2);if state:GetAttribute('CrystalHealth')<state:GetAttribute('CrystalMax') then break end end
+    local damaged=state:GetAttribute('CrystalHealth')
+    assert(damaged<state:GetAttribute('CrystalMax'),'test enemy must damage the crystal')
+    root.Position=Vector3.new(0,4,14)
+    now=now+1;remote.OnServerEvent:Fire(player,'UseCraft','CrystalKit1')
+    assert(state:GetAttribute('ItemCrystalKit1')==0 and state:GetAttribute('CrystalHealth')==math.min(state:GetAttribute('CrystalMax'),damaged+25),'crystal kit must restore actual health')
+    now=now+1;remote.OnServerEvent:Fire(player,'Leave');tick(10)
+    assert(state:GetAttribute('Phase')=='Lobby' and not player:GetAttribute('InMatch'))
+    now=now+2;remote.OnServerEvent:Fire(player,'Join');tick(0.2)
+    assert(state:GetAttribute('GearMining')==0 and state:GetAttribute('GearAttack')==0 and state:GetAttribute('GearArmor')==0 and state:GetAttribute('ItemPick1')==0,'new match must reset gear and items')
+    print('Server simulation: equipment, consumables, validation, gameplay effects and reset passed')
+    return
+elseif arg and arg[1]=='gate-spawn' then
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
     local mob
     for _=1,50 do

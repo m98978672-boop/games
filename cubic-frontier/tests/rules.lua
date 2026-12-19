@@ -35,10 +35,16 @@ print('Game rules: all tests passed')
 assert(rules.blockCapacity(rules.Blocks.Dirt, 50)==4 and rules.blockCapacity(rules.Blocks.Dirt, 25)==2)
 
 local seen={}
-assert(#rules.CraftRecipes==57, 'there must be 57 construction recipes')
+assert(#rules.CraftRecipes==117, 'there must be 57 blocks and 60 equipment recipes')
+local blocks,gear=0,0
 for _, recipe in ipairs(rules.CraftRecipes) do
-    assert(not seen[recipe.id] and rules.CraftById[recipe.id]==recipe and rules.Blocks[recipe.id].crafted)
+    assert(not seen[recipe.id] and rules.CraftById[recipe.id]==recipe)
     assert(recipe.dirt+recipe.stone+recipe.ore+recipe.wood>0)
+    if recipe.effect then gear=gear+1; assert(recipe.value>0)
+    else blocks=blocks+1; assert(rules.Blocks[recipe.id].crafted) end
     seen[recipe.id]=true
 end
-print('Craft recipes: 57 unique usable building blocks passed')
+assert(blocks==57 and gear==60 and #rules.GearFamilies==6)
+assert(rules.playerDamage(100,false,30)==70 and rules.playerDamage(100,true,0)==75)
+assert(rules.playerDamage(100,true,3)==75 and rules.playerDamage(100,false,900)==70)
+print('Craft recipes: 57 usable blocks and 60 functional equipment/consumables passed')

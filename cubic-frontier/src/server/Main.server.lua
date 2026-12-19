@@ -8,6 +8,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
 local Tech = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TechTree"))
 local VoxelGrid = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VoxelGrid"))
+local Structure = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Structure"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local GridNav = require(script.Parent:WaitForChild("GridNav"))
 local VoxelRuntime = require(script.Parent:WaitForChild("VoxelRuntime"))
@@ -151,6 +152,7 @@ local crystalMax, crystalLevel = Config.CrystalHealth, 1
 local healer, nextHeal = nil, 0
 local toolLevel = 1
 local swordCrafted, armorCrafted = false, false
+local gearMining, gearAttack, gearArmor = 0, 0, 0
 local research = {}
 local surfaceStage, dustMatures = "Grass", nil
 local surfaceOriginal = {}
@@ -268,6 +270,9 @@ local function setState()
     state:SetAttribute("ToolLevel", toolLevel)
     state:SetAttribute("Sword", swordCrafted)
     state:SetAttribute("Armor", armorCrafted)
+    state:SetAttribute("GearMining", gearMining)
+    state:SetAttribute("GearAttack", gearAttack)
+    state:SetAttribute("GearArmor", gearArmor)
     state:SetAttribute("Surface", surfaceStage)
     for _, node in ipairs(Tech.list) do state:SetAttribute("Research" .. node.id, research[node.id] == true) end
     state:SetAttribute("Dirt", dirt)
@@ -347,49 +352,47 @@ local function visibleToPlayer(player, origin, target, expected)
     local hit = Workspace:Raycast(origin, direction, params)
     return not hit or (expected ~= nil and hit.Instance == expected) or (hit.Position - target).Magnitude <= 3.6
 end
+-- Rebuild a support graph after changes. A failed component is removed,
+-- then the remaining graph is recalculated so alternative supports can work.
+local blockSpecs = Rules.Blocks
+local recalculateColumn
 local function destroyBlock(block, collapse)
     if not block or not blocks[block.key] then return end
-    local pos = block.part.Position
-    blocks[block.key] = nil
-    blockCount = math.max(0, blockCount - 1)
-    remote:FireAllClients("BlockDestroyed", pos)
+    local pos=block.part.Position
+    blocks[block.key]=nil
+    blockCount=math.max(0,blockCount-1)
+    remote:FireAllClients("BlockDestroyed",pos)
     block.part:Destroy()
-    -- A column can be at most four blocks high; collapse costs a bounded number of removals.
-    if collapse then
-        for height = pos.Y + Config.Grid, 14, Config.Grid do
-            local above = blocks[key(pos.X, height, pos.Z)]
-            if not above then break end
-            destroyBlock(above, false)
-        end
-    end
+    if collapse then recalculateColumn() end
 end
--- A single block representation and validation path for humans and builders.
-local blockSpecs = Rules.Blocks
--- A bounded vertical load model: the weight of every block above is carried
--- by the block below it. This intentionally does not claim real-world physics.
-local function recalculateColumn(x, z)
-    for _ = 1, 4 do
-        local weight, failed = 0, false
-        for y = 14, 2, -Config.Grid do
-            local block = blocks[key(x, y, z)]
-            if block then
-                local spec = blockSpecs[block.kind]
-                weight = weight + spec.weight
-                local capacity = Rules.blockCapacity(spec, block.health)
-                block.part:SetAttribute("Load", weight)
-                block.part:SetAttribute("Capacity", math.floor(capacity * 10) / 10)
-                if weight > capacity then
-                    block.health = 0
-                    block.part:SetAttribute("Health", 0)
-                    destroyBlock(block, true)
-                    failed = true
-                    break
+recalculateColumn = function()
+    local function grounded(block)
+        local p=block.part.Position
+        if p.Y~=2 then return false end
+        if not voxelWorld then return true end
+        local x,_,z=VoxelGrid.cellAt(p.X,-0.01,p.Z)
+        return x~=nil and voxelWorld.data:kind(x,0,z)~=nil
+    end
+    -- Each non-stable pass removes at least one block; at most BuildLimit
+    -- passes are possible, with a maximum of 512 constructed blocks.
+    for _=1,Config.BuildLimit+1 do
+        local result=Structure.analyze(blocks,blockSpecs,grounded,Config.Grid)
+        for k,weight in pairs(result.load) do
+            local block=blocks[k]
+            local capacity=Rules.blockCapacity(blockSpecs[block.kind],block.health)
+            block.part:SetAttribute("Load",weight)
+            block.part:SetAttribute("Capacity",math.floor(capacity*10)/10)
+        end
+        if #result.unsupported==0 and #result.overloaded==0 then return end
+        for _,list in ipairs({result.unsupported,result.overloaded}) do
+            for _,k in ipairs(list) do
+                local block=blocks[k]
+                if block then
+                    block.health=0; block.part:SetAttribute("Health",0)
+                    destroyBlock(block,false)
                 end
-            else
-                weight = 0
             end
         end
-        if not failed then break end
     end
 end
 local function canPlace(kind, x, y, z)
@@ -400,11 +403,14 @@ local function canPlace(kind, x, y, z)
     if math.abs(x + 12) < 5 and math.abs(z) < 5 then return false end
     if math.abs(x - Config.ArenaSpawn.X) < 8 and math.abs(z - Config.ArenaSpawn.Z) < 8 then return false end
     if math.abs(math.abs(x) - 18) < 5 and math.abs(math.abs(z) - 18) < 5 then return false end
-    if blocks[key(x, y, z)] or (y > 2 and not blocks[key(x, y - 4, z)]) then return false end
-    if y == 2 and voxelWorld then
-        local vx, _, vz = VoxelGrid.cellAt(x, -0.01, z)
-        if not vx or not voxelWorld.data:kind(vx, 0, vz) then return false end
+    if blocks[key(x,y,z)] then return false end
+    local supported=blocks[key(x,y-4,z)] or blocks[key(x-4,y,z)] or blocks[key(x+4,y,z)]
+        or blocks[key(x,y,z-4)] or blocks[key(x,y,z+4)]
+    if y==2 then
+        local vx,_,vz=VoxelGrid.cellAt(x,-0.01,z)
+        if not voxelWorld or (vx and voxelWorld.data:kind(vx,0,vz)) then supported=true end
     end
+    if not supported then return false end
     if spec.crafted and (craftedItems[kind] or 0) < 1 then return false end
     if dirt < spec.dirt or stone < spec.stone or ore < spec.ore then return false end
     for _, node in ipairs(nodes) do
@@ -731,6 +737,7 @@ local function resetRound()
     crystalHealth, crystalMax, crystalLevel = Config.CrystalHealth, Config.CrystalHealth, 1
     healer, nextHeal, toolLevel = nil, 0, 1
     swordCrafted, armorCrafted, dustMatures = false, false, nil
+    gearMining, gearAttack, gearArmor = 0, 0, 0
     research = {}
     updateSurface("Grass")
     voxelTokens, voxelLast = 4, os.clock()
@@ -1095,8 +1102,9 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
                 end
             end
             local resourceKind = kind == "Top" and "Dirt" or kind
-            addResource(resourceKind, 1)
-            if contributions[player] then contributions[player].mined = contributions[player].mined + 1 end
+            local amount = 1 + gearMining
+            addResource(resourceKind, amount)
+            if contributions[player] then contributions[player].mined = contributions[player].mined + amount end
             remote:FireAllClients("MineFX", target, resourceKind)
         end
     elseif action == "Attack" and canAct(player, action, 0.5) then
@@ -1104,7 +1112,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         local enemy = nearestEnemy(attackerPos, 14)
         if enemy and (root.Position - (enemy.pos + Vector3.new(0, 3, 0))).Magnitude <= 14 and clearShot(attackerPos, enemy.pos) and visibleToPlayer(player, root.Position, enemy.pos + Vector3.new(0, 3, 0)) then
             local _, damage = Rules.toolPower(toolLevel)
-            damageEnemy(enemy, damage + (swordCrafted and 12 or 0) + (research.Combat1 and 5 or 0) + (research.Combat2 and 10 or 0), player)
+            damageEnemy(enemy, damage + gearAttack + (swordCrafted and 12 or 0) + (research.Combat1 and 5 or 0) + (research.Combat2 and 10 or 0), player)
         elseif canAct(player, "AttackMiss", 1.5) then
             remote:FireClient(player, "Notice", "Нет доступного врага рядом.")
         end
@@ -1127,7 +1135,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         end
         if chosen and visibleToPlayer(player, root.Position, chosen.part.Position, chosen.part) then
             local yieldPerHit = Rules.toolPower(toolLevel)
-            yieldPerHit = yieldPerHit + (research.Mining1 and 1 or 0) + (research.Mining2 and 2 or 0)
+            yieldPerHit = yieldPerHit + gearMining + (research.Mining1 and 1 or 0) + (research.Mining2 and 2 or 0)
             local amount = takeFromNode(chosen, yieldPerHit)
             if amount > 0 then remote:FireAllClients("MineFX", chosen.part.Position, chosen.kind) end
             addResource(chosen.kind, amount)
@@ -1157,7 +1165,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
             remote:FireClient(player, "Notice", "Подойдите к кристаллу для крафта.")
         elseif (craftedItems[a] or 0) >= 99 then
-            remote:FireClient(player, "Notice", "В инвентаре уже 99 таких блоков.")
+            remote:FireClient(player, "Notice", "В инвентаре уже 99 таких предметов.")
         elseif dirt < recipe.dirt or stone < recipe.stone or ore < recipe.ore or wood < recipe.wood then
             remote:FireClient(player, "Notice", "Не хватает ресурсов для крафта.")
         else
@@ -1165,6 +1173,36 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
             craftedItems[a] = (craftedItems[a] or 0) + 1
             inventoryDirty = true
             remote:FireClient(player, "Notice", "Создан: " .. recipe.name)
+        end
+    elseif action == "UseCraft" and canAct(player, action, 0.6) then
+        local recipe = type(a)=="string" and Rules.CraftById[a] or nil
+        if not recipe or not recipe.effect or (craftedItems[a] or 0)<1 then return end
+        local used=false
+        if recipe.effect=="Mining" and recipe.value>gearMining then
+            gearMining=recipe.value; used=true
+        elseif recipe.effect=="Attack" and recipe.value>gearAttack then
+            gearAttack=recipe.value; used=true
+        elseif recipe.effect=="Armor" and recipe.value>gearArmor then
+            gearArmor=recipe.value; used=true
+        elseif recipe.effect=="Heal" then
+            local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+            if humanoid and humanoid.Health>0 and humanoid.Health<humanoid.MaxHealth then
+                humanoid.Health=math.min(humanoid.MaxHealth,humanoid.Health+recipe.value); used=true
+            end
+        elseif recipe.effect=="Crystal" and (root.Position-Vector3.new(0,0,0)).Magnitude<=22 and crystalHealth<crystalMax then
+            crystalHealth=math.min(crystalMax,crystalHealth+recipe.value); used=true
+        elseif recipe.effect=="Charge" then
+            local origin=Vector3.new(root.Position.X,0,root.Position.Z)
+            local enemy=nearestEnemy(origin,18)
+            if enemy and clearShot(origin,enemy.pos) and visibleToPlayer(player,root.Position,enemy.pos+Vector3.new(0,3,0)) then
+                damageEnemy(enemy,recipe.value,player); used=true
+            end
+        end
+        if used then
+            craftedItems[a]=craftedItems[a]-1; inventoryDirty=true
+            remote:FireClient(player,"Notice","Использован предмет: "..recipe.name)
+        else
+            remote:FireClient(player,"Notice","Сейчас предмет неприменим: проверьте цель, здоровье или уровень экипировки.")
         end
     elseif action == "Workshop" and canAct(player, action, 1) then
         if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
@@ -1252,7 +1290,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
                 addResource("Ore", spec.ore)
             end
         end
-        destroyBlock(block, false)
+        destroyBlock(block, true)
     end
     setState()
 end)
@@ -1314,8 +1352,12 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 -- Bounded, collision-aware local steering. No expensive global path searches.
+local function hasSurface(pos)
+    return GridNav.surfaceOpen(pos.X,pos.Z,voxelWorld and voxelWorld.data or nil,VoxelGrid)
+end
 local function openForBot(pos)
-    if math.abs(pos.X) > Config.BuildHalfSize + 8 or math.abs(pos.Z) > Config.BuildHalfSize + 8 then return false end
+    if math.abs(pos.X) > Config.ArenaHalfSize - 4 or math.abs(pos.Z) > Config.ArenaHalfSize - 4 then return false end
+    if not hasSurface(pos) then return false end
     if blocks[key(grid(pos.X), 2, grid(pos.Z))] then return false end
     for _, node in ipairs(nodes) do
         if node.amount > 0 and math.abs(node.part.Position.X - pos.X) < 5 and math.abs(node.part.Position.Z - pos.Z) < 5 then return false end
@@ -1444,7 +1486,7 @@ local function doBotWork(bot, now, step)
         else
             if not bot.node and now >= bot.nextTask then
                 for _, node in ipairs(nodes) do
-                    if node.amount > 0 and node.kind ~= "Leaf" and node.part.Position.Y > -10 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
+                    if node.amount > 0 and node.kind ~= "Leaf" and node.part.Name ~= "MobGateBlock" and node.part.Position.Y > -10 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
                 end
                 bot.nextTask = now + 2
             end
@@ -1530,7 +1572,7 @@ local function damageArea(position, radius, damage, now, hitCrystal)
         local root = joined[player] and rootOf(player)
         if root and (root.Position - position).Magnitude <= radius and visibleToPlayer(player, position, root.Position) then
             local human = player.Character:FindFirstChildOfClass("Humanoid")
-            if human then human:TakeDamage(armorCrafted and damage * 0.75 or damage) end
+            if human then human:TakeDamage(Rules.playerDamage(damage,armorCrafted,gearArmor)) end
         end
     end
     for _, bot in ipairs(bots) do
@@ -1656,7 +1698,8 @@ RunService.Heartbeat:Connect(function(dt)
             local nextPos = enemy.pos
             if distance > 5 then nextPos = enemy.pos + toward.Unit * math.min(enemy.speed * step, distance - 5) end
             local obstruction = blocks[key(grid(nextPos.X), 2, grid(nextPos.Z))]
-            if obstruction and enemy.awareness > 0 and distance > 5 then
+            local hole = not hasSurface(nextPos)
+            if (hole or (obstruction and enemy.awareness > 0)) and distance > 5 then
                 -- Later waves probe a short, fixed set of flank paths instead of
                 -- always attacking the first obstacle. No unbounded pathfinding.
                 local forward = toward.Unit
@@ -1666,12 +1709,15 @@ RunService.Heartbeat:Connect(function(dt)
                     local probe = enemy.pos + side * scout
                     local candidate = enemy.pos + side * math.min(enemy.speed * step, scout)
                     if not blocks[key(grid(probe.X), 2, grid(probe.Z))]
-                        and not blocks[key(grid(candidate.X), 2, grid(candidate.Z))] then
+                        and not blocks[key(grid(candidate.X), 2, grid(candidate.Z))]
+                        and hasSurface(probe) and hasSurface(candidate) then
                         nextPos = candidate
                         obstruction = nil
+                        hole = false
                         break
                     end
                 end
+                if hole then nextPos=enemy.pos end
             end
             local closePlayer, closeBot = nearestTarget(origin, 6)
             if enemy.kind == "Creeper" and not enemy.fuseUntil and (obstruction or distance < 8 or closePlayer or closeBot) then
@@ -1711,7 +1757,7 @@ RunService.Heartbeat:Connect(function(dt)
                     remote:FireAllClients("Arrow", origin, rangedPosition)
                     if rangedPlayer then
                         local humanoid = rangedPlayer.Character:FindFirstChildOfClass("Humanoid")
-                        if humanoid then humanoid:TakeDamage(armorCrafted and enemy.damage * 0.75 or enemy.damage) end
+                        if humanoid then humanoid:TakeDamage(Rules.playerDamage(enemy.damage,armorCrafted,gearArmor)) end
                     elseif rangedBot then hurtBot(rangedBot, enemy.damage, now) end
                 end
                 if enemy.kind == "Boss" and distance < 24 and now >= (enemy.nextPulse or 0) then
@@ -1724,7 +1770,7 @@ RunService.Heartbeat:Connect(function(dt)
                     if target then
                         swing(enemy.model)
                         local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
-                        if humanoid then humanoid:TakeDamage(armorCrafted and enemy.damage * 0.75 or enemy.damage) end
+                        if humanoid then humanoid:TakeDamage(Rules.playerDamage(enemy.damage,armorCrafted,gearArmor)) end
                         enemy.nextPlayerAttack = now + 1.5
                     elseif targetBot then
                         swing(enemy.model)
