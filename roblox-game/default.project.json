@@ -2,6 +2,23 @@
   "name": "MyGame",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "Baseplate": {
+        "$className": "Part",
+        "Anchored": true,
+        "Size": [512, 20, 512],
+        "Position": [0, -10, 0],
+        "Color": [0.38, 0.55, 0.28],
+        "Material": "Grass"
+      },
+      "SpawnLocation": {
+        "$className": "SpawnLocation",
+        "Anchored": true,
+        "Size": [6, 1, 6],
+        "Position": [0, 0.5, 0]
+      }
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "src/server"

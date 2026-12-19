@@ -4,6 +4,7 @@
 local Config = {
 	GameName = "MyGame",
 	WelcomeMessage = "Добро пожаловать в игру!",
+	CoinReward = 10,
 }
 
 return Config

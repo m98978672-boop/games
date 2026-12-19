@@ -86,7 +86,9 @@ roblox-game/
 ├── rokit.toml               # версия Rojo (если используешь Rokit)
 └── src/
     ├── server/Main.server.lua   # серверные скрипты
+    ├── server/Coins.server.lua  # монеты и лидерборд
     ├── client/Main.client.lua   # клиентские скрипты
+    ├── client/Hud.client.lua    # интерфейс: счётчик монет
     └── shared/Config.lua        # общий модуль (ReplicatedStorage)
 ```
 
