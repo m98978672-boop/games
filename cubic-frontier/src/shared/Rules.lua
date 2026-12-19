@@ -1,10 +1,13 @@
 -- Pure rules shared with the offline tests. No Roblox services are required.
 local Rules = {}
 Rules.Blocks = {
-    Dirt = {health = 50, dirt = 1, stone = 0, ore = 0},
-    Stone = {health = 150, dirt = 0, stone = 3, ore = 0},
-    Reinforced = {health = 250, dirt = 0, stone = 4, ore = 1},
+    Dirt = {health = 50, dirt = 1, stone = 0, ore = 0, weight = 1, capacity = 4},
+    Stone = {health = 150, dirt = 0, stone = 3, ore = 0, weight = 2, capacity = 9},
+    Reinforced = {health = 250, dirt = 0, stone = 4, ore = 1, weight = 3, capacity = 18},
 }
+function Rules.blockCapacity(spec, health)
+    return math.max(0, spec.capacity * health / spec.health)
+end
 function Rules.crystalUpgradeCost(level)
     return 5 + 10 * level, 1 + 2 * level
 end

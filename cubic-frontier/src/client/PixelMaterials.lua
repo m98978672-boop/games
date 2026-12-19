@@ -1,5 +1,5 @@
 -- Original, asset-free pixel patterns for the five resource blocks only.
--- Kept client-side and bounded: 5 faces × 16 pixels per deposit, no per-build-block GUIs.
+-- Original 16×16 pixel artwork: 16 one-pixel accents over a solid base per face.
 local PixelMaterials = {}
 local palettes = {
     Dirt = {{110, 75, 51}, {126, 86, 57}, {142, 100, 65}, {96, 65, 46}},
@@ -16,11 +16,18 @@ function PixelMaterials.decorate(node)
         local surface = Instance.new("SurfaceGui")
         surface.Name = "CubicPixelFace" .. faceIndex
         surface.Face = face
-        surface.CanvasSize = Vector2.new(64, 64)
+        surface.CanvasSize = Vector2.new(16, 16)
+        surface.PixelsPerStud = 2
         surface.LightInfluence = 1
         surface.AlwaysOnTop = false
         surface.Parent = node
         table.insert(guis, surface)
+        local base = Instance.new("Frame")
+        base.Name = "Background"
+        base.BorderSizePixel = 0
+        base.BackgroundColor3 = Color3.fromRGB(table.unpack(palettes[kind][1]))
+        base.Size = UDim2.fromScale(1, 1)
+        base.Parent = surface
         for y = 0, 3 do
             for x = 0, 3 do
                 local palette = palettes[kind]
@@ -32,8 +39,10 @@ function PixelMaterials.decorate(node)
                 pixel.Name = "Pixel"
                 pixel.BorderSizePixel = 0
                 pixel.BackgroundColor3 = Color3.fromRGB(swatch[1], swatch[2], swatch[3])
-                pixel.Size = UDim2.fromScale(0.25, 0.25)
-                pixel.Position = UDim2.fromScale(x / 4, y / 4)
+                pixel.Size = UDim2.fromScale(1 / 16, 1 / 16)
+                local px = x * 4 + ((y + faceIndex) % 4)
+                local py = y * 4 + ((x * 3 + faceIndex) % 4)
+                pixel.Position = UDim2.fromScale(px / 16, py / 16)
                 pixel.Parent = surface
             end
         end

@@ -31,3 +31,5 @@ assert(rules.isFiniteCoordinate(20) and not rules.isFiniteCoordinate(0/0))
 assert(not rules.isFiniteCoordinate(math.huge) and not rules.isFiniteCoordinate('20'))
 assert(rules.snap(5.9, 4) == 4 and rules.snap(-6.1, 4) == -8)
 print('Game rules: all tests passed')
+
+assert(rules.blockCapacity(rules.Blocks.Dirt, 50)==4 and rules.blockCapacity(rules.Blocks.Dirt, 25)==2)

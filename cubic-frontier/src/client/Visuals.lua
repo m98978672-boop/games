@@ -80,13 +80,13 @@ function Visuals.start(player, quality)
         local progress = record.swingStart and (now - record.swingStart) / 0.45 or -1
         local leftLeg, rightLeg, leftArm, rightArm = VisualMath.pose(now * 8 + record.phaseOffset, record.move, progress)
         local scale = model:GetAttribute("VisualScale") or 1
-        limb(body, model:FindFirstChild("LeftLeg"), -0.8, -1, 2, scale, leftLeg)
-        limb(body, model:FindFirstChild("RightLeg"), 0.8, -1, 2, scale, rightLeg)
-        limb(body, model:FindFirstChild("LeftArm"), -2.1, 1.75, 3.5, scale, leftArm)
-        limb(body, model:FindFirstChild("RightArm"), 2.1, 1.75, 3.5, scale, rightArm)
+        limb(body, model:FindFirstChild("LeftLeg"), -0.5, -1, 2, scale, leftLeg)
+        limb(body, model:FindFirstChild("RightLeg"), 0.5, -1, 2, scale, rightLeg)
+        limb(body, model:FindFirstChild("LeftArm"), -1.5, 1, 2, scale, leftArm)
+        limb(body, model:FindFirstChild("RightArm"), 1.5, 1, 2, scale, rightArm)
         local head = model:FindFirstChild("Head")
         if head then
-            head.CFrame = body.CFrame * CFrame.new(0, 3.3 * scale, 0)
+            head.CFrame = body.CFrame * CFrame.new(0, 2 * scale, 0)
                 * CFrame.Angles(0, 0, math.sin(now * 1.6 + record.phaseOffset) * 0.025)
         end
     end

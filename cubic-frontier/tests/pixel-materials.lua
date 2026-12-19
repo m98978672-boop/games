@@ -26,7 +26,7 @@ for _,name in ipairs({'DirtDeposit','StoneDeposit','OreDeposit'}) do
     local node=new('Part',name); node.attrs.Remaining=90
     pixels.decorate(node)
     assert(#node.children==5, 'a deposit should have exactly five textured faces')
-    for _,face in ipairs(node.children) do assert(#face.children==16 and face.Enabled, 'each face has sixteen original pixels') end
+    for _,face in ipairs(node.children) do assert(#face.children==17 and face.Enabled and face.CanvasSize[1]==16 and face.CanvasSize[2]==16, 'each face is a 16x16 pattern with bounded accents') end
     pixels.decorate(node)
     assert(#node.children==5, 'decoration must not duplicate')
     node.attrs.Remaining=0; node.signals.Remaining:Fire()

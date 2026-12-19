@@ -120,7 +120,7 @@ game = {GetService=function(_,name) return assert(services[name]) end, BindToClo
 script={Parent={WaitForChild=function(_,name) return {Name=name, server=true} end}}
 
 local shared=Instance.new('Folder'); shared.Name='Shared'; shared.Parent=services.ReplicatedStorage
-for _,name in ipairs({'Config','Rules','TechTree'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
+for _,name in ipairs({'Config','Rules','TechTree','VoxelGrid'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
 require = function(module)
     local value = dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua')
     if arg and arg[1]=='mobs' and module.Name=='Config' then
@@ -174,7 +174,7 @@ local function tick(seconds)
 end
 tick(0.4)
 assert(state:GetAttribute('ServerReady')==true, 'server must signal readiness after initialization')
-assert(head.Size.X==2 and head.Size.Y==2 and head.Size.Z==2 and not head:FindFirstChild('Mesh'), 'character head should be a cube')
+assert(head.Size.X==1.6 and head.Size.Y==1.6 and head.Size.Z==1.6 and not head:FindFirstChild('Mesh'), 'character head should be a cube')
 assert(character:FindFirstChildOfClass('BodyColors'), 'character should have the game palette')
 assert(state:GetAttribute('Phase')=='Lobby' and state:GetAttribute('DayNight')=='Day')
 if arg and arg[1]=='nostore' then
@@ -189,7 +189,44 @@ remote.OnServerEvent:Fire(player,'Join', arg and arg[1]=='survival' and 'Surviva
 assert(player:GetAttribute('InMatch') == true)
 assert(state:GetAttribute('Phase') == 'Preparation' and state:GetAttribute('DayNight')=='Day' and services.Lighting.ClockTime==14)
 assert(state:GetAttribute('Bots') == 7)
-if arg and arg[1]=='research' then
+local bot=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round'):WaitForChild('AllyBot')
+assert(bot:WaitForChild('Head').Size.X==head.Size.X and bot:WaitForChild('Head').Size.Y==head.Size.Y, 'players and ally bots must have matching head size')
+assert(bot:WaitForChild('Body').Size.X==2 and bot:WaitForChild('Body').Size.Y==2 and bot:WaitForChild('Head'):FindFirstChild('CubicFace'), 'ally rig and face should match player style')
+if arg and arg[1]=='voxel' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local mine=round:WaitForChild('VoxelMine')
+    local chunk=mine:WaitForChild('Chunk_0_0')
+    local hitPart
+    for _,part in ipairs(chunk:GetChildren()) do
+        if part.Position.X-part.Size.X/2<=66 and part.Position.X+part.Size.X/2>=66
+            and part.Position.Z-part.Size.Z/2<=-14 and part.Position.Z+part.Size.Z/2>=-14
+            and part.Position.Y+part.Size.Y/2==0 then hitPart=part; break end
+    end
+    assert(hitPart and hitPart:GetAttribute('VoxelChunk'))
+    root.Position=Vector3.new(66,4,-14)
+    services.Workspace.rayHit={Instance=hitPart,Position=Vector3.new(66,0,-14)}
+    local start=state:GetAttribute('Dirt')
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',0,1,0)
+    assert(state:GetAttribute('Dirt')==start, 'cannot mine a hidden cell inside a merged cuboid')
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',0,0,0)
+    assert(state:GetAttribute('Dirt')==start+1 and not hitPart.Parent, 'surface voxel is mined and chunk rebuilt')
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',0,0,0)
+    assert(state:GetAttribute('Dirt')==start+1, 'removed voxel cannot be mined twice')
+    services.Workspace.rayHit=nil
+    print('Server simulation: voxel validation, hidden-cell rejection and chunk rebuild passed')
+    return
+elseif arg and arg[1]=='load' then
+    root.Position=Vector3.new(28,4,8)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',28,2,0)
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local lower=round:WaitForChild('DirtBlock')
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Reinforced',28,6,0)
+    assert(lower:GetAttribute('Load')==4 and lower:GetAttribute('Capacity')==4)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Stone',28,10,0)
+    assert(state:GetAttribute('Blocks')==0 and lower:GetAttribute('Health')==0 and not lower.Parent, 'overloaded support and column must break')
+    print('Server simulation: support load and overloaded-column collapse passed')
+    return
+elseif arg and arg[1]=='research' then
     root.Position=Vector3.new(0,4,14)
     now=now+2; remote.OnServerEvent:Fire(player,'Research','Mining2')
     assert(not state:GetAttribute('ResearchMining2') and state:GetAttribute('Stone')==35, 'dependency must be enforced')
@@ -217,34 +254,18 @@ if arg and arg[1]=='research' then
     print('Server simulation: tech dependencies, cost, mining and masonry bonuses, distance passed')
     return
 elseif arg and arg[1]=='cave-craft' then
-    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
-    root.Position=Vector3.new(48,4,-4)
-    now=now+2; remote.OnServerEvent:Fire(player,'Cave')
-    assert(root.Position.Y==-57, 'valid entrance must teleport into the cave')
-    local caveNode
-    for _,child in ipairs(round:GetChildren()) do
-        if child.Name=='StoneDeposit' and child.Position.Y<0 then caveNode=child; break end
-    end
-    assert(caveNode, 'cave contains stone with hidden ore')
-    root.Position=caveNode.Position+Vector3.new(0,0,6)
-    local startOre=state:GetAttribute('Ore')
-    for _=1,5 do now=now+1; remote.OnServerEvent:Fire(player,'Mine',caveNode.Position.X,caveNode.Position.Y,caveNode.Position.Z) end
-    assert(state:GetAttribute('Ore')==startOre+1, 'fifth stone hit yields hidden ore')
-    root.Position=Vector3.new(0,-57,40)
-    now=now+2; remote.OnServerEvent:Fire(player,'Cave')
-    assert(root.Position.Y==4 and root.Position.X==48, 'valid exit returns to the surface')
-    root.Position=Vector3.new(0,4,20)
-    now=now+2; remote.OnServerEvent:Fire(player,'Cave')
-    assert(root.Position.Y==4, 'remote cave activation must fail')
+    root.Position=Vector3.new(0,4,-52)
+    now=now+2; remote.OnServerEvent:Fire(player,'Mine')
+    assert(state:GetAttribute('Ore')==9, 'surface ore can be mined')
     root.Position=Vector3.new(0,4,14)
     now=now+2; remote.OnServerEvent:Fire(player,'Workshop','Sword')
-    assert(state:GetAttribute('Sword') and state:GetAttribute('Ore')==startOre-2, 'sword consumes ore once')
+    assert(state:GetAttribute('Sword') and state:GetAttribute('Ore')==6, 'sword consumes ore once')
     local stoneBefore=state:GetAttribute('Stone')
     now=now+2; remote.OnServerEvent:Fire(player,'Workshop','Sword')
     assert(state:GetAttribute('Stone')==stoneBefore, 'duplicate sword must not consume resources')
     now=now+2; remote.OnServerEvent:Fire(player,'Workshop','Armor')
-    assert(state:GetAttribute('Armor') and state:GetAttribute('Ore')==0, 'armor consumes the remaining ore')
-    print('Server simulation: cave portal, hidden ore and crafting passed')
+    assert(state:GetAttribute('Armor') and state:GetAttribute('Ore')==2, 'armor consumes ore')
+    print('Server simulation: ore mining and crafting passed')
     return
 elseif arg and arg[1]=='mobs' then
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')

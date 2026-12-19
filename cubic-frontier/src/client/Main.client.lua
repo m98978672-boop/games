@@ -20,6 +20,10 @@ local rulesModule = shared:WaitForChild("Rules", 10)
 if not rulesModule then failStartup("не найден модуль правил."); return end
 local rulesOK, Rules = pcall(require, rulesModule)
 if not rulesOK then failStartup("ошибка модуля правил: " .. tostring(Rules)); return end
+local voxelModule = shared:WaitForChild("VoxelGrid", 10)
+if not voxelModule then failStartup("не найден модуль шахты."); return end
+local voxelOK, VoxelGrid = pcall(require, voxelModule)
+if not voxelOK then failStartup("ошибка модуля шахты: " .. tostring(VoxelGrid)); return end
 local remote = ReplicatedStorage:WaitForChild("CubicAction", 15)
 local state = ReplicatedStorage:WaitForChild("CubicState", 15)
 if not remote or not state then failStartup("сервер не создал игровые объекты."); return end
@@ -224,7 +228,7 @@ local attackButton = button(controls, "F · УДАР", UDim2.new(), UDim2.new(),
 local buildButton = button(controls, "ПОСТАВИТЬ", UDim2.new(), UDim2.new(), palette.green)
 local removeButton = button(controls, "G · УБРАТЬ", UDim2.new(), UDim2.new(), palette.gold)
 local workshopButton = button(controls, "МАСТЕРСКАЯ", UDim2.new(), UDim2.new(), palette.teal)
-local caveButton = button(controls, "T · ПЕЩЕРА", UDim2.new(), UDim2.new(), palette.panel)
+local caveButton = button(controls, "T · ШАХТА", UDim2.new(), UDim2.new(), palette.panel)
 caveButton.TextColor3 = palette.light
 stoneButton.TextColor3, reinforcedButton.TextColor3, mineButton.TextColor3, repairButton.TextColor3 = palette.light, palette.light, palette.light, palette.light
 for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repairButton, attackButton, buildButton, removeButton, workshopButton, caveButton}) do
@@ -235,7 +239,7 @@ for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repai
     limit.MinTextSize = 8
     limit.Parent = b
 end
-local hint = text(hud, "ЛКМ: добыть / строить · F: удар · T: пещера", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
+local hint = text(hud, "ЛКМ: добыть / строить · F: удар · T: шахта", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
 hint.AnchorPoint = Vector2.new(0.5, 1)
 hint.TextStrokeTransparency = 0.25
 
@@ -270,7 +274,11 @@ healerButton.Activated:Connect(function() remote:FireServer("Workshop", "Healer"
 toolButton.Activated:Connect(function() remote:FireServer("Workshop", "Tools") end)
 swordButton.Activated:Connect(function() remote:FireServer("Workshop", "Sword") end)
 armorButton.Activated:Connect(function() remote:FireServer("Workshop", "Armor") end)
-caveButton.Activated:Connect(function() remote:FireServer("Cave") end)
+local function showMineHelp()
+    notice.Text = "ШАХТА: восток арены, за каменным указателем. Копайте ступеньками!"
+    task.delay(5, function() notice.Text = "" end)
+end
+caveButton.Activated:Connect(showMineHelp)
 
 -- Keep the lobby and match information usable on small landscape screens.
 local function resizeForViewport()
@@ -429,6 +437,7 @@ ghost.Parent = Workspace
 local targetPosition
 local targetBlockPosition
 local targetNodePosition
+local targetVoxel
 local miningHeld = false
 local nextHeldMine = 0
 local touchPosition
@@ -442,12 +451,22 @@ local function aimAt(screenPosition)
     params.FilterDescendantsInstances = player.Character and {player.Character, ghost} or {ghost}
     local hit = Workspace:Raycast(ray.Origin, ray.Direction * 300, params)
     if not hit then
-        targetPosition = nil; targetBlockPosition = nil; targetNodePosition = nil; ghost.Transparency = 1
+        targetPosition = nil; targetBlockPosition = nil; targetNodePosition = nil; targetVoxel = nil; ghost.Transparency = 1
         hint.Text = "ЛКМ: добыть / строить · F: удар · G: убрать"
         return
     end
     local picked = hit.Instance
     hint.Text = "ЛКМ: добыть / строить · F: удар · G: убрать"
+    if picked and picked:IsA("BasePart") and picked:GetAttribute("VoxelChunk") then
+        local inside = hit.Position - hit.Normal * 0.05
+        local x, depth, z = VoxelGrid.cellAt(inside.X, inside.Y, inside.Z)
+        targetVoxel = x and {x, depth, z} or nil
+        targetPosition, targetBlockPosition, targetNodePosition = nil, nil, nil
+        ghost.Transparency = 1
+        if targetVoxel then hint.Text = "ШАХТА · СЛОЙ " .. (depth + 1) .. " / 45 · УДЕРЖИВАЙ ЛКМ / НАЖМИ E" end
+        return
+    end
+    targetVoxel = nil
     local kind = picked and picked:GetAttribute("ResourceKind")
     if picked and picked:IsA("BasePart") and (kind == "Dirt" or kind == "Stone" or kind == "Ore") then
         local names = {Dirt = "ЗЕМЛЯ", Stone = "КАМЕНЬ", Ore = "РУДА"}
@@ -464,7 +483,8 @@ local function aimAt(screenPosition)
         targetBlockPosition = picked.Position
         local health, maximum = picked:GetAttribute("Health"), picked:GetAttribute("MaxHealth")
         if type(health) == "number" and type(maximum) == "number" then
-            hint.Text = "ПРОЧНОСТЬ БЛОКА: " .. health .. " / " .. maximum .. " · G / УБРАТЬ"
+            local load, capacity = picked:GetAttribute("Load"), picked:GetAttribute("Capacity")
+            hint.Text = "ПРОЧНОСТЬ " .. health .. "/" .. maximum .. (load and capacity and (" · НАГРУЗКА " .. load .. "/" .. capacity) or "") .. " · G / УБРАТЬ"
         end
     else
         targetBlockPosition = nil
@@ -476,7 +496,9 @@ local function aimAt(screenPosition)
     ghost.Transparency = 0.45
 end
 mineSelected = function()
-    if targetNodePosition then
+    if targetVoxel then
+        remote:FireServer("MineVoxel", targetVoxel[1], targetVoxel[2], targetVoxel[3])
+    elseif targetNodePosition then
         local p = targetNodePosition
         remote:FireServer("Mine", p.X, p.Y, p.Z)
     else
@@ -515,12 +537,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
     elseif input.KeyCode == Enum.KeyCode.E then mineSelected()
     elseif input.KeyCode == Enum.KeyCode.R then remote:FireServer("Repair")
     elseif input.KeyCode == Enum.KeyCode.F then remote:FireServer("Attack")
-    elseif input.KeyCode == Enum.KeyCode.T then remote:FireServer("Cave")
+    elseif input.KeyCode == Enum.KeyCode.T then showMineHelp()
     elseif input.KeyCode == Enum.KeyCode.G then removeSelected()
     elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not overButton(input.Position) then
         lastInputTouch = false
         aimAt(input.Position)
-        if targetNodePosition then
+        if targetNodePosition or targetVoxel then
             miningHeld = true
             nextHeldMine = os.clock() + 0.75
             mineSelected()
@@ -542,13 +564,14 @@ RunService.RenderStepped:Connect(function(dt)
         targetPosition = nil
         targetBlockPosition = nil
         targetNodePosition = nil
+        targetVoxel = nil
         miningHeld = false
         ghost.Transparency = 1
     elseif UserInputService.MouseEnabled and not lastInputTouch and not workshopPanel.Visible and not teamPanel.Visible then
         local mousePosition = UserInputService:GetMouseLocation()
         if not overButton(mousePosition) then aimAt(mousePosition) else miningHeld = false end
         if miningHeld then
-            if not targetNodePosition then miningHeld = false
+            if not targetNodePosition and not targetVoxel then miningHeld = false
             elseif os.clock() >= nextHeldMine then
                 nextHeldMine = os.clock() + 0.75
                 mineSelected()

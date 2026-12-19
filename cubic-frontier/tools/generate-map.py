@@ -65,15 +65,28 @@ def add_part(name, size, position, color, material, class_name='Part', transpare
         property_(props, 'bool', 'Enabled', 'true')
     return item
 
-add_part('ArenaGround', (224, 8, 224), (0, -4, 0), 'dirt', 'Ground')
-add_part('GrassTop', (224, 1, 224), (0, -0.5, 0), 'grass', 'Grass')
+# Four merged slabs surround a 32×32 dig site; the site itself is generated in Play.
+for x, z, width, depth in ((-32, 0, 192, 256), (112, 0, 32, 256),
+                            (80, -72, 32, 112), (80, 72, 32, 112)):
+    add_part('ArenaGround', (width, 8, depth), (x, -4, z), 'dirt', 'Ground')
+    add_part('GrassTop', (width, 1, depth), (x, -0.5, z), 'grass', 'Grass')
+add_part('VoxelPreview', (32, 4, 32), (80, -2, 0), 'grass', 'Grass')
+add_part('VoxelBedrock', (32, 4, 32), (80, -182, 0), 'dark', 'Slate')
+# Boundary supports keep miners from falling out beneath the surrounding flat map.
+for x in (62, 98):
+    add_part('VoxelWall', (4, 172, 40), (x, -94, 0), 'stone', 'Slate')
+for z in (-18, 18):
+    add_part('VoxelWall', (32, 172, 4), (80, -94, z), 'stone', 'Slate')
+add_part('MineMarker', (4, 4, 4), (60, 2, 0), 'stone', 'Slate')
 # Tiled low-profile grass creates clear voxel seams without one part per tiny pixel.
-for x in range(-104, 105, 16):
-    for z in range(-104, 105, 16):
+for x in range(-120, 121, 16):
+    for z in range(-120, 121, 16):
         # Fine cells near the playable area, merged cells near the perimeter.
         offsets = (-4, 4) if abs(x) <= 56 and abs(z) <= 56 else (0,)
         for ox in offsets:
             for oz in offsets:
+                if 64 <= x + ox < 96 and -16 <= z + oz < 16:
+                    continue
                 shade = ('grass_light', 'grass_mid', 'grass_dark')[((x + ox) // 8 * 7 + (z + oz) // 8 * 11) % 3]
                 width = 7.7 if ox else 15.6
                 add_part('GrassTile', (width, 0.1, width), (x + ox, 0.05, z + oz), shade, 'SmoothPlastic')
@@ -101,7 +114,7 @@ for x in (-32, 32):
         add_part('LobbyPillar', (4, 13, 4), (x, 17, 260 + z), 'stone', 'Slate')
         add_part('PillarLight', (3, 2, 3), (x, 24.5, 260 + z), 'cyan', 'Neon')
 # Voxel trees use a few merged cuboids per tree, all outside the build zone.
-for x, z in [(-76, -56), (-76, 0), (-76, 56), (76, -56), (76, 0), (76, 56),
+for x, z in [(-76, -56), (-76, 0), (-76, 56), (76, -56), (76, 56),
              (-52, -76), (0, -80), (52, -76), (-52, 76), (0, 80), (52, 76)]:
     add_part('TreeTrunk', (4, 12, 4), (x, 6, z), 'wood', 'SmoothPlastic')
     add_part('TreeLeaves', (12, 4, 12), (x, 12, z), 'leaf', 'SmoothPlastic')
@@ -115,18 +128,6 @@ add_part('LobbySpawn', (6, 1, 6), (0, 12, 270), 'grass', 'SmoothPlastic', 'Spawn
 add_part('IdeaStandBase', (8, 1, 5), (14, 11.5, 270), 'dark', 'Slate')
 add_part('IdeaStandPost', (2, 6, 2), (14, 15, 270), 'wood', 'SmoothPlastic')
 add_part('IdeaStandBoard', (8, 5, 1), (14, 19, 270), 'cobble', 'SmoothPlastic')
-# Self-contained underground cavern, reached through a server-checked entrance.
-add_part('CaveEntrance', (6, 4, 6), (48, 2, -4), 'stone', 'Slate')
-add_part('CaveFloor', (112, 4, 96), (0, -62, 0), 'stone', 'Slate')
-add_part('CaveCeiling', (112, 4, 96), (0, -36, 0), 'stone', 'Slate')
-for x in (-56, 56):
-    add_part('CaveWall', (4, 24, 96), (x, -48, 0), 'stone', 'Slate')
-for z in (-48, 48):
-    add_part('CaveWall', (112, 24, 4), (0, -48, z), 'stone', 'Slate')
-for x, z in ((-36, -32), (36, -32), (-36, 20), (36, 20)):
-    add_part('CavePillar', (8, 24, 8), (x, -48, z), 'cobble', 'Slate')
-    add_part('CaveGlow', (2, 2, 2), (x, -48, z + (5 if z < 0 else -5)), 'cyan', 'Neon')
-add_part('CaveExit', (6, 4, 6), (0, -58, 40), 'stone', 'Slate')
 
 # A saved editor camera frames the arena instead of looking into an empty origin.
 root = ET.Element('roblox', {'version': '4'})

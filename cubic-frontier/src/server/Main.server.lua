@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
 local Tech = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TechTree"))
+local VoxelGrid = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VoxelGrid"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local GridNav = require(script.Parent:WaitForChild("GridNav"))
 local storeOK, store = pcall(function()
@@ -90,8 +91,14 @@ end
 -- The fallback also lets source-only deployments build the scenery at runtime.
 if not permanent:FindFirstChild("ArenaGround") then
 -- Large static slabs instead of thousands of individual terrain blocks.
-part(permanent, "ArenaGround", Vector3.new(224, 8, 224), Vector3.new(0, -4, 0), colors.dirt, Enum.Material.Ground)
-part(permanent, "GrassTop", Vector3.new(224, 1, 224), Vector3.new(0, -0.5, 0), colors.grass, Enum.Material.Grass)
+for _, slab in ipairs({{-32, 0, 192, 256}, {112, 0, 32, 256}, {80, -72, 32, 112}, {80, 72, 32, 112}}) do
+    part(permanent, "ArenaGround", Vector3.new(slab[3], 8, slab[4]), Vector3.new(slab[1], -4, slab[2]), colors.dirt, Enum.Material.Ground)
+    part(permanent, "GrassTop", Vector3.new(slab[3], 1, slab[4]), Vector3.new(slab[1], -0.5, slab[2]), colors.grass, Enum.Material.Grass)
+end
+part(permanent, "VoxelPreview", Vector3.new(32, 4, 32), Vector3.new(80, -2, 0), colors.grass, Enum.Material.Grass)
+part(permanent, "VoxelBedrock", Vector3.new(32, 4, 32), Vector3.new(80, -182, 0), colors.dark, Enum.Material.Slate)
+for _, x in ipairs({62, 98}) do part(permanent, "VoxelWall", Vector3.new(4, 172, 40), Vector3.new(x, -94, 0), colors.stone, Enum.Material.Slate) end
+for _, z in ipairs({-18, 18}) do part(permanent, "VoxelWall", Vector3.new(32, 172, 4), Vector3.new(80, -94, z), colors.stone, Enum.Material.Slate) end
 part(permanent, "BaseFloor", Vector3.new(36, 0.3, 36), Vector3.new(0, 0.15, 0), colors.stone, Enum.Material.Slate)
 for _, x in ipairs({-1, 1}) do
     for _, z in ipairs({-1, 1}) do
@@ -117,18 +124,8 @@ for _, x in ipairs({-32, 32}) do
     end
 end
 end
-for _, portal in ipairs({{"CaveEntrance", "ПЕЩЕРА · T"}, {"CaveExit", "НА ПОВЕРХНОСТЬ · T"}}) do
-    local gate = permanent:FindFirstChild(portal[1])
-    if gate then label(gate, portal[2], colors.gold, 170) end
-end
-for _, glow in ipairs(permanent:GetChildren()) do
-    if glow.Name == "CaveGlow" then
-        local lamp = Instance.new("PointLight")
-        lamp.Color = colors.cyan
-        lamp.Brightness, lamp.Range = 1.5, 32
-        lamp.Parent = glow
-    end
-end
+local mineMarker = permanent:FindFirstChild("MineMarker")
+if mineMarker then label(mineMarker, "ШАХТА · ДОБЫВАЙ ВНИЗ", colors.gold, 180) end
 -- Keep the prototype self-contained; no external asset IDs are required.
 local lighting = game:GetService("Lighting")
 lighting.ClockTime = 14
@@ -171,6 +168,8 @@ local bots = {}
 local siteClaims = {}
 local enemies = {}
 local crystal
+local voxelData, voxelRoot, voxelChunks
+local voxelTokens, voxelLast = 4, 0
 local spawnQueued = 0
 local matchRunning = false
 local roundMode = "Classic"
@@ -354,13 +353,39 @@ local function destroyBlock(block, collapse)
 end
 -- A single block representation and validation path for humans and builders.
 local blockSpecs = Rules.Blocks
+-- A bounded vertical load model: the weight of every block above is carried
+-- by the block below it. This intentionally does not claim real-world physics.
+local function recalculateColumn(x, z)
+    for _ = 1, 4 do
+        local weight, failed = 0, false
+        for y = 14, 2, -Config.Grid do
+            local block = blocks[key(x, y, z)]
+            if block then
+                local spec = blockSpecs[block.kind]
+                weight = weight + spec.weight
+                local capacity = Rules.blockCapacity(spec, block.health)
+                block.part:SetAttribute("Load", weight)
+                block.part:SetAttribute("Capacity", math.floor(capacity * 10) / 10)
+                if weight > capacity then
+                    block.health = 0
+                    block.part:SetAttribute("Health", 0)
+                    destroyBlock(block, true)
+                    failed = true
+                    break
+                end
+            else
+                weight = 0
+            end
+        end
+        if not failed then break end
+    end
+end
 local function canPlace(kind, x, y, z)
     local spec = blockSpecs[kind]
     if not spec or math.abs(x) > Config.BuildHalfSize or math.abs(z) > Config.BuildHalfSize or y < 2 or y > 14 then return false end
     if blockCount >= Config.BuildLimit or (math.abs(x) < 10 and math.abs(z) < 10) then return false end
     -- Preserve the shared spawn and the four static pillars.
     if math.abs(x + 12) < 5 and math.abs(z) < 5 then return false end
-    if math.abs(x - Config.CaveEntrance.X) < 7 and math.abs(z - Config.CaveEntrance.Z) < 7 then return false end
     if math.abs(x - Config.ArenaSpawn.X) < 8 and math.abs(z - Config.ArenaSpawn.Z) < 8 then return false end
     if math.abs(math.abs(x) - 18) < 5 and math.abs(math.abs(z) - 18) < 5 then return false end
     if blocks[key(x, y, z)] or (y > 2 and not blocks[key(x, y - 4, z)]) then return false end
@@ -395,6 +420,7 @@ local function placeBlock(kind, x, y, z, owner)
     blocks[blockKey] = {part = blockPart, key = blockKey, kind = kind, health = maximum, maxHealth = maximum, owner = owner}
     blockCount = blockCount + 1
     remote:FireAllClients("BuildFX", blockPart.Position, kind)
+    recalculateColumn(x, z)
     return true
 end
 local function repairBlock(block)
@@ -409,6 +435,7 @@ local function repairBlock(block)
     block.health = math.min(block.maxHealth, block.health + 35)
     block.part:SetAttribute("Health", block.health)
     remote:FireAllClients("RepairFX", block.part.Position)
+    recalculateColumn(block.part.Position.X, block.part.Position.Z)
     return true
 end
 local function addResource(kind, amount)
@@ -437,19 +464,37 @@ local function takeFromNode(node, amount)
     end
     return taken
 end
+local function humanFace(head)
+    if head:FindFirstChild("CubicFace") then return end
+    local face = Instance.new("SurfaceGui")
+    face.Name = "CubicFace"
+    face.Face = Enum.NormalId.Front
+    face.CanvasSize = Vector2.new(16, 16)
+    face.LightInfluence = 1
+    face.Parent = head
+    for _, x in ipairs({4, 10}) do
+        local eye = Instance.new("Frame")
+        eye.BackgroundColor3 = Color3.fromRGB(38, 35, 31)
+        eye.BorderSizePixel = 0
+        eye.Position = UDim2.fromScale(x / 16, 6 / 16)
+        eye.Size = UDim2.fromScale(2 / 16, 2 / 16)
+        eye.Parent = face
+    end
+end
 local function humanoidModel(name, position, bodyColor, accent, tag)
     local model = Instance.new("Model")
     model.Name = name
-    local root = part(model, "Body", Vector3.new(3, 4, 2), position + Vector3.new(0, 3, 0), bodyColor)
+    local root = part(model, "Body", Vector3.new(2, 2, 1), position + Vector3.new(0, 3, 0), bodyColor)
     root.CanCollide = false
-    local head = part(model, "Head", Vector3.new(2.6, 2.6, 2.6), position + Vector3.new(0, 6.3, 0), accent)
+    local head = part(model, "Head", Vector3.new(1.6, 1.6, 1.6), position + Vector3.new(0, 5, 0), accent)
     head.CanCollide = false
-    for _, x in ipairs({-2.1, 2.1}) do
-        local arm = part(model, x < 0 and "LeftArm" or "RightArm", Vector3.new(1, 3.5, 1.2), position + Vector3.new(x, 3, 0), bodyColor)
+    if name == "AllyBot" then humanFace(head) end
+    for _, x in ipairs({-1.5, 1.5}) do
+        local arm = part(model, x < 0 and "LeftArm" or "RightArm", Vector3.new(1, 2, 1), position + Vector3.new(x, 3, 0), name == "AllyBot" and accent or bodyColor)
         arm.CanCollide = false
     end
-    for _, x in ipairs({-0.8, 0.8}) do
-        local leg = part(model, x < 0 and "LeftLeg" or "RightLeg", Vector3.new(1, 2, 1.2), position + Vector3.new(x, 1, 0), colors.dark)
+    for _, x in ipairs({-0.5, 0.5}) do
+        local leg = part(model, x < 0 and "LeftLeg" or "RightLeg", Vector3.new(1, 2, 1), position + Vector3.new(x, 1, 0), name == "AllyBot" and Color3.fromRGB(60, 77, 113) or colors.dark)
         leg.CanCollide = false
     end
     for _, child in ipairs(model:GetChildren()) do
@@ -517,7 +562,7 @@ local function addBot(index)
     local angle = index * math.pi * 2 / Config.BotTargetTeamSize
     local pos = Vector3.new(math.cos(angle) * 8, 0, math.sin(angle) * 8)
     local role = roles[index] or "ЗАЩИТНИК"
-    local model, tagLabel = humanoidModel("AllyBot", pos, Color3.fromRGB(70, 130, 145), Color3.fromRGB(196, 226, 213), role .. " · БОТ · 100")
+    local model, tagLabel = humanoidModel("AllyBot", pos, Color3.fromRGB(64, 143, 130), Color3.fromRGB(216, 178, 139), role .. " · БОТ · 100")
     table.insert(bots, {model = model, tagLabel = tagLabel, pos = pos, angle = angle, role = role, nextAttack = 0, nextTask = 0, carriedAmount = 0, health = 100, nextRest = 0})
 end
 local function syncBots()
@@ -604,8 +649,8 @@ local function spawnEnemy(index, total)
         local left, right = model:FindFirstChild("LeftArm"), model:FindFirstChild("RightArm")
         if left then left:Destroy() end
         if right then right:Destroy() end
-        for _, x in ipairs({-0.8, 0.8}) do
-            local rear = part(model, "RearLeg", Vector3.new(1, 2, 1.2), pos + Vector3.new(x, 1, 1.5), bodies[kind])
+        for _, x in ipairs({-0.5, 0.5}) do
+            local rear = part(model, "RearLeg", Vector3.new(1, 2, 1), pos + Vector3.new(x, 1, 1), bodies[kind])
             rear.CanCollide = false; rear.CanTouch = false; rear.CanQuery = false
         end
     end
@@ -628,6 +673,48 @@ local function updateSurface(stage)
             end
         end
     end
+    if voxelChunks then
+        for _, chunk in pairs(voxelChunks) do
+            for _, object in ipairs(chunk:GetChildren()) do
+                if object:GetAttribute("TopLayer") then
+                    object.Color = stage == "Grass" and colors.grass or stage == "Dust" and Color3.fromRGB(163, 150, 129) or colors.dirt
+                    object.Material = stage == "Grass" and Enum.Material.Grass or stage == "Dust" and Enum.Material.SmoothPlastic or Enum.Material.Ground
+                end
+            end
+        end
+    end
+end
+local function setVoxelPreview(hidden)
+    local preview = permanent:FindFirstChild("VoxelPreview")
+    if preview then
+        preview.Transparency = hidden and 1 or 0
+        preview.CanCollide = not hidden
+        preview.CanQuery = not hidden
+    end
+end
+local function rebuildVoxelChunk(cx, cz)
+    local chunkKey = tostring(cx) .. ":" .. tostring(cz)
+    local previous = voxelChunks[chunkKey]
+    local folder = Instance.new("Folder")
+    folder.Name = "Chunk_" .. cx .. "_" .. cz
+    folder.Parent = voxelRoot
+    for _, box in ipairs(voxelData:mesh(cx, cz)) do
+        local size = Vector3.new(box.sx * 4, box.sd * 4, box.sz * 4)
+        local position = Vector3.new(VoxelGrid.X0 + (box.x + box.sx / 2) * 4,
+            -(box.d + box.sd / 2) * 4, VoxelGrid.Z0 + (box.z + box.sz / 2) * 4)
+        local isTop = box.kind == "Top"
+        local color = isTop and (surfaceStage == "Grass" and colors.grass or surfaceStage == "Dust" and Color3.fromRGB(163, 150, 129) or colors.dirt)
+            or box.kind == "Dirt" and colors.dirt or box.kind == "Ore" and colors.gold or colors.stone
+        local material = isTop and (surfaceStage == "Grass" and Enum.Material.Grass or surfaceStage == "Dust" and Enum.Material.SmoothPlastic or Enum.Material.Ground)
+            or box.kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate
+        local object = part(folder, "VoxelChunk", size, position, color, material)
+        object:SetAttribute("TopLayer", isTop)
+        object:SetAttribute("VoxelChunk", true)
+        object:SetAttribute("ChunkX", cx)
+        object:SetAttribute("ChunkZ", cz)
+    end
+    voxelChunks[chunkKey] = folder
+    if previous then previous:Destroy() end
 end
 local function resetRound()
     dynamic:ClearAllChildren()
@@ -639,6 +726,13 @@ local function resetRound()
     swordCrafted, armorCrafted, dustMatures = false, false, nil
     research = {}
     updateSurface("Grass")
+    voxelData, voxelChunks = VoxelGrid.new(), {}
+    voxelTokens, voxelLast = 4, os.clock()
+    voxelRoot = Instance.new("Folder")
+    voxelRoot.Name = "VoxelMine"
+    voxelRoot.Parent = dynamic
+    for cx = 0, 1 do for cz = 0, 1 do rebuildVoxelChunk(cx, cz) end end
+    setVoxelPreview(true)
     local pedestal = part(dynamic, "CrystalPedestal", Vector3.new(10, 2, 10), Vector3.new(0, 1, 0), colors.dark, Enum.Material.Slate)
     crystal = part(dynamic, "Crystal", Vector3.new(4, 8, 4), Vector3.new(0, 6, 0), colors.cyan, Enum.Material.Neon)
     crystal.Orientation = Vector3.new(0, 45, 0)
@@ -647,9 +741,6 @@ local function resetRound()
         {Vector3.new(-36, 0, -28), "Stone"}, {Vector3.new(36, 0, -28), "Stone"},
         {Vector3.new(-36, 0, 28), "Dirt"}, {Vector3.new(36, 0, 28), "Dirt"},
         {Vector3.new(0, 0, -60), "Ore"},
-        {Vector3.new(-24, -60, -20), "Stone", true}, {Vector3.new(24, -60, -20), "Stone", true},
-        {Vector3.new(-24, -60, 12), "Stone", true}, {Vector3.new(0, -60, -28), "Ore"},
-        {Vector3.new(24, -60, 12), "Ore"},
     }
     for _, item in ipairs(deposits) do
         local position, kind, caveStone = item[1], item[2], item[3]
@@ -707,6 +798,8 @@ local function finishMatch(won)
         teleport(player, Config.LobbyPosition + Vector3.new(0, 3, 10))
     end
     dynamic:ClearAllChildren()
+    setVoxelPreview(false)
+    voxelData, voxelRoot, voxelChunks = nil, nil, nil
     bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
     blockCount, spawnQueued = 0, 0
     setState()
@@ -746,7 +839,8 @@ local function strikeShelters(expectedWave, expectedRound)
                     contributions[block.owner].defended = contributions[block.owner].defended + 1
                     block.defenseCredited = true
                 end
-                if block.health <= 0 then destroyBlock(block, true) end
+                if block.health <= 0 then destroyBlock(block, true)
+                else recalculateColumn(block.part.Position.X, block.part.Position.Z) end
             end
         end
     end
@@ -816,6 +910,8 @@ local function runMatch()
         phase, wave, remaining = "Lobby", 0, 0
         setNight(false)
         dynamic:ClearAllChildren()
+        setVoxelPreview(false)
+        voxelData, voxelRoot, voxelChunks = nil, nil, nil
         bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
         blockCount, spawnQueued = 0, 0
         setState()
@@ -893,15 +989,36 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
     if not joined[player] or (phase ~= "Preparation" and phase ~= "Wave" and phase ~= "Intermission") then return end
     local root = rootOf(player)
     if not root then return end
-    if action == "Cave" and canAct(player, action, 1.5) then
-        if (root.Position - Config.CaveEntrance).Magnitude <= 12 then
-            teleport(player, Config.CaveSpawn)
-            remote:FireClient(player, "Notice", "Пещера: добывайте камень и скрытую в нём руду.")
-        elseif (root.Position - Config.CaveExit).Magnitude <= 12 then
-            teleport(player, Config.CaveReturn)
-            remote:FireClient(player, "Notice", "Вы вернулись на поверхность.")
-        else
-            remote:FireClient(player, "Notice", "Подойдите к входу в пещеру или к выходу.")
+    if action == "MineVoxel" and canAct(player, "Mine", 0.7) then
+        if not validNumber(a) or not validNumber(b) or not validNumber(c) or not VoxelGrid.valid(a, b, c) or not voxelData then return end
+        local kind = voxelData:kind(a, b, c)
+        if not kind then return end
+        local x, y, z = VoxelGrid.center(a, b, c)
+        local target = Vector3.new(x, y, z)
+        local direction = target - root.Position
+        if direction.Magnitude > 16 or direction.Magnitude < 0.01 then return end
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = player.Character and {player.Character} or {}
+        local hit = Workspace:Raycast(root.Position, direction, params)
+        local cx, cz = math.floor(a / VoxelGrid.CHUNK), math.floor(c / VoxelGrid.CHUNK)
+        local chunk = voxelChunks[tostring(cx) .. ":" .. tostring(cz)]
+        if not hit or not hit.Instance or hit.Instance.Parent ~= chunk then return end
+        -- The ray must enter exactly the requested cell, not a hidden voxel inside a merged cuboid.
+        local entry = hit.Position + direction.Unit * 0.05
+        local hx, hd, hz = VoxelGrid.cellAt(entry.X, entry.Y, entry.Z)
+        if hx ~= a or hd ~= b or hz ~= c then return end
+        local now = os.clock()
+        voxelTokens = math.min(4, voxelTokens + math.max(0, now - voxelLast) * 4)
+        voxelLast = now
+        if voxelTokens < 1 then return end
+        voxelTokens = voxelTokens - 1
+        if voxelData:mine(a, b, c) then
+            rebuildVoxelChunk(cx, cz)
+            local resourceKind = kind == "Top" and "Dirt" or kind
+            addResource(resourceKind, 1)
+            if contributions[player] then contributions[player].mined = contributions[player].mined + 1 end
+            remote:FireAllClients("MineFX", target, resourceKind)
         end
     elseif action == "Attack" and canAct(player, action, 0.5) then
         local attackerPos = Vector3.new(root.Position.X, 0, root.Position.Z)
@@ -1061,9 +1178,10 @@ local function setupPlayer(player)
         local head = character:FindFirstChild("Head")
         if head and head:IsA("BasePart") then
             for _, child in ipairs(head:GetChildren()) do
-                if child:IsA("SpecialMesh") then child:Destroy() end
+                if child:IsA("SpecialMesh") or (child:IsA("Decal") and child.Name == "face") then child:Destroy() end
             end
-            head.Size = Vector3.new(2, 2, 2)
+            head.Size = Vector3.new(1.6, 1.6, 1.6)
+            humanFace(head)
         end
         local bodyColors = character:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
         bodyColors.HeadColor3 = Color3.fromRGB(216, 178, 139)
@@ -1190,7 +1308,7 @@ local function setBotVisible(bot, visible)
         if child:IsA("BasePart") then
             child.Transparency = visible and 0 or 1
             for _, adornment in ipairs(child:GetChildren()) do
-                if adornment:IsA("BillboardGui") then adornment.Enabled = visible end
+                if adornment:IsA("BillboardGui") or adornment:IsA("SurfaceGui") then adornment.Enabled = visible end
             end
         end
     end
@@ -1300,7 +1418,8 @@ local function damageStructure(block, damage)
         contributions[block.owner].defended = contributions[block.owner].defended + 1
         block.defenseCredited = true
     end
-    if block.health <= 0 then destroyBlock(block, true) end
+    if block.health <= 0 then destroyBlock(block, true)
+    else recalculateColumn(block.part.Position.X, block.part.Position.Z) end
 end
 local function damageArea(position, radius, damage, now, hitCrystal)
     local victims = {}

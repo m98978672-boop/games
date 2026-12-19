@@ -33,21 +33,22 @@ assert camera_ref is not None and camera_ref.text == camera.get('referent'), 'ed
 world = find(workspace, 'CubicFrontierWorld')
 scenery = find(world, 'Scenery')
 parts = scenery.findall('Item')
-assert len(parts) == 535, f'expected 535 static objects, got {len(parts)}'
+assert len(parts) == 584, f'expected 584 static objects, got {len(parts)}'
 names = [item.find('./Properties/string[@name="Name"]').text for item in parts]
-assert names.count('GrassTile') == 388 and names.count('LobbyTile') == 20
-assert names.count('TreeTrunk') == 12 and names.count('TreeLeaves') == 36
+assert names.count('GrassTile') == 444 and names.count('LobbyTile') == 20
+assert names.count('TreeTrunk') == 11 and names.count('TreeLeaves') == 33
 assert 'LobbySign' not in names, 'the oversized lobby sign must not obscure the view'
 for name, kind in [('ArenaGround', 'Part'), ('GrassTop', 'Part'), ('BaseFloor', 'Part'),
                    ('LobbyBase', 'Part'), ('LobbyGrass', 'Part'), ('LobbySpawn', 'SpawnLocation'),
-                   ('CaveEntrance', 'Part'), ('CaveFloor', 'Part'), ('CaveExit', 'Part'), ('IdeaStandBoard', 'Part')]:
+                   ('IdeaStandBoard', 'Part'),
+                   ('VoxelPreview', 'Part'), ('VoxelBedrock', 'Part'), ('VoxelWall', 'Part')]:
     item = find(scenery, name)
     assert item.get('class') == kind
     assert item.find('./Properties/bool[@name="Anchored"]').text == 'true'
     assert item.find('./Properties/CoordinateFrame[@name="CFrame"]') is not None
     assert item.find('./Properties/Vector3[@name="size"]') is not None
 arena = find(scenery, 'ArenaGround')
-assert [float(arena.find(f'./Properties/Vector3[@name="size"]/{axis}').text) for axis in ('X', 'Y', 'Z')] == [224, 8, 224]
+assert [float(arena.find(f'./Properties/Vector3[@name="size"]/{axis}').text) for axis in ('X', 'Y', 'Z')] == [192, 8, 256]
 spawn = find(scenery, 'LobbySpawn')
 assert float(spawn.find('./Properties/CoordinateFrame[@name="CFrame"]/Z').text) == 270
 assert find(scenery, 'GrassTop').find('./Properties/token[@name="Material"]').text == '1280'
@@ -58,6 +59,9 @@ assert starter.find('./Properties/token[@name="GameSettingsAvatar"]').text == '0
 boot = find(find(root, 'StarterGui'), 'CubicBoot')
 assert boot.get('class') == 'ScreenGui' and find(boot, 'Status').get('class') == 'TextLabel'
 verify(['ReplicatedStorage','Shared','Config'], 'ModuleScript', 'src/shared/Config.lua')
+assert names.count('VoxelWall') == 4 and names.count('ArenaGround') == 4
+assert 'CaveEntrance' not in names and 'CaveExit' not in names, 'caves must not need a teleport portal'
+verify(['ReplicatedStorage','Shared','VoxelGrid'], 'ModuleScript', 'src/shared/VoxelGrid.lua')
 verify(['ReplicatedStorage','Shared','TechTree'], 'ModuleScript', 'src/shared/TechTree.lua')
 verify(['ReplicatedStorage','Shared','Rules'], 'ModuleScript', 'src/shared/Rules.lua')
 verify(['ReplicatedStorage','Shared','VisualMath'], 'ModuleScript', 'src/shared/VisualMath.lua')

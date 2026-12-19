@@ -41,6 +41,7 @@ Instance={new=function(kind) return make(kind) end}
 Vector2={new=function(x,y) return {X=x,Y=y} end}
 local vmeta={}
 vmeta.__mul=function(v,n) return Vector3.new(v.X*n,v.Y*n,v.Z*n) end
+vmeta.__sub=function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 Vector3={new=function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vmeta) end}
 RaycastParams={new=function() return {} end}
 UDim={new=function(...) return {...} end}
@@ -64,6 +65,7 @@ local boot=make('ScreenGui','CubicBoot'); boot.Parent=playerGui
 local status=make('TextLabel','Status'); status.Parent=boot
 local shared=make('Folder','Shared'); shared.Parent=services.ReplicatedStorage
 local rules=make('ModuleScript','Rules'); rules.Parent=shared
+local voxels=make('ModuleScript','VoxelGrid'); voxels.Parent=shared
 local remote=make('RemoteEvent','CubicAction'); remote.OnClientEvent=signal(); remote.Parent=services.ReplicatedStorage
 local state=make('Folder','CubicState'); state.AttributeChanged=signal(); state.Parent=services.ReplicatedStorage
 state:SetAttribute('ServerReady',true)
@@ -78,6 +80,7 @@ require=function(module)
         if arg and arg[1]=='broken-rules' then error('intentional module failure') end
         return dofile('src/shared/Rules.lua')
     end
+    if module.Name=='VoxelGrid' then return dofile('src/shared/VoxelGrid.lua') end
     if module.Name=='Visuals' then return {start=function() return {play=function() end} end} end
     error('unexpected module')
 end
@@ -128,4 +131,11 @@ local function findMine(node)
 end
 assert(findMine(hud),'missing mobile mine button').Activated:Fire()
 assert(sent[4] and sent[4][1]=='Mine' and sent[4][2]==-36, 'mobile mine button must use the selected node')
-print('Client bootstrap: lobby, match HUD, aimed mining and mobile input passed')
+local voxel=make('Part','VoxelChunk'); voxel:SetAttribute('VoxelChunk',true)
+services.Workspace.nextRayHit={Instance=voxel,Position=Vector3.new(66,0,-14),Normal=Vector3.new(0,1,0)}
+services.UserInputService.InputBegan:Fire(click,false)
+assert(sent[5] and sent[5][1]=='MineVoxel' and sent[5][2]==0 and sent[5][3]==0 and sent[5][4]==0, 'click should identify the surface voxel')
+now=now+0.8; services.RunService.RenderStepped:Fire(0.11)
+assert(sent[6] and sent[6][1]=='MineVoxel', 'held input must repeat voxel mining')
+services.UserInputService.InputEnded:Fire(click)
+print('Client bootstrap: lobby, HUD, resource and voxel mining, mobile input passed')
