@@ -1,22 +1,24 @@
-/* «Пиксельный мир»: блоки 16x16, земля с травой, декор из картинок 16x16.
+/* «Пиксельный мир 3D» — вид от первого лица, как в Minecraft.
  *
- * Ёлочка рисуется из ТРЁХ картинок 16x16 (assets/spruce-N-*.png), поставленных
- * друг под другом над блоком травы:
- *   spruce-N-bottom.png — нижняя картинка (низ кроны + ствол) — на блоке травы,
- *   spruce-N-mid.png    — средняя картинка (крона),
- *   spruce-N-top.png    — верхняя картинка (верхушка ёлочки).
- * Пучки травы (tuft-1..3) и цветы (flower-1..3) — тоже отдельные картинки 16x16.
+ * Кубы мира текстурируются теми же картинками 16x16 (assets/*.png), что и раньше:
+ *   grass-block-1..3.png — верх и бок блока травы, dirt-block-1..3.png — земля.
+ * Ёлочка по-прежнему собирается из ТРЁХ картинок 16x16 — spruce-N-bottom
+ * (ствол), spruce-N-mid (крона), spruce-N-top (верхушка) — в 3D каждая
+ * картинка — крестом сложенная «моделька», три слоя дают ёлочку высотой 3 блока.
+ * Пучки травы (tuft-1..3) и цветы (flower-1..3) — тоже крестовые модельки.
+ *
  * Случайность и сид мира берутся из ядра: window.GamesEngine.rng(seed).
+ * Рендер — Three.js (копия в vendor/, как в isocity), текстуры — один атлас из PNG.
  */
-'use strict';
+import * as THREE from './vendor/three.module.js';
 
-const WORLD_W = 160;
-const WORLD_H = 48;
-const SRC = 16;               // исходная картинка блока — 16x16 пикселей
-const SAVE_KEY = 'pixel-world-save-v1';
+const WORLD_W = 64, WORLD_H = 28, WORLD_D = 64;   // x, y, z в блоках
+const SAVE_KEY = 'pixel-world-3d-save-v1';
 const T = { AIR: 0, GRASS: 1, DIRT: 2 };
+const CELL = 16, ATLAS_COLS = 8;
+const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 
-const ASSET_NAMES = [
+const TEXTURES = [
   'grass-block-1', 'grass-block-2', 'grass-block-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
   'tuft-1', 'tuft-2', 'tuft-3',
@@ -24,38 +26,20 @@ const ASSET_NAMES = [
   'spruce-1-top', 'spruce-1-mid', 'spruce-1-bottom',
   'spruce-2-top', 'spruce-2-mid', 'spruce-2-bottom',
   'spruce-3-top', 'spruce-3-mid', 'spruce-3-bottom',
-  'player', 'player-step',
 ];
-
 const TOOL_HINTS = {
-  grass: 'Блок травы: правая кнопка — поставить, левая — сломать. Трава сверху, земля снизу — так выглядит каждый блок.',
-  dirt: 'Блок земли: правая кнопка — поставить, левая — сломать. Копай под землёй или строй холмы.',
-  spruce: 'Ёлочка: кликни по блоку травы (или по клетке над ним) — вырастет ёлочка из 3 картинок: ствол, середина, верхушка.',
-  tuft: 'Пучок травы: кликни по блоку травы — посадится один из трёх пучков (tuft-1, tuft-2, tuft-3).',
-  flower: 'Цветок: кликни по блоку травы — мак, лютик или ромашка (flower-1..3).',
-  eraser: 'Убрать: клик по блоку ломает его, клик по ёлочке, пучку или цветку убирает декор.',
+  grass: 'Блок травы: ЛКМ ломает, ПКМ ставит куб травы туда, куда смотришь.',
+  dirt: 'Блок земли: ЛКМ ломает, ПКМ ставит куб земли. Копай и строй холмы.',
+  spruce: 'Ёлочка: ПКМ по верху блока травы — вырастет ёлочка из 3 картинок (ствол, середина, верхушка).',
+  tuft: 'Пучок травы: ПКМ по верху блока травы — один из трёх пучков (tuft-1..3).',
+  flower: 'Цветок: ПКМ по верху блока травы — мак, лютик или ромашка.',
+  eraser: 'Убрать: клик ломает блок или убирает ёлочку, пучок или цветок.',
 };
 const TOOL_KEYS = ['grass', 'dirt', 'spruce', 'tuft', 'flower', 'eraser'];
+const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', spruce: 'Ёлочка', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать' };
 
-const canvas = document.getElementById('game');
-const stageEl = document.getElementById('stage');
-const ctx = canvas.getContext('2d');
-
-let images = {};
-let tiles = new Uint8Array(WORLD_W * WORLD_H);
-let decorByX = new Map();          // x колонки -> {x, gy, type, variant}
-let seed = 20261219;
-let tool = 'grass';
-let touchMode = 'build';           // на телефоне: 'build' | 'break'
-let tilePx = 48;
-let camX = 0, camY = 0;
-let animTime = 0;
-let mouseTile = null;
-let pointerDownTile = null;
-let stats = { broken: 0, placed: 0 };
-let saveTimer = 0;
-const player = { x: 10, y: 10, w: 0.8, h: 0.95, vx: 0, vy: 0, grounded: false, face: 1 };
-const keys = { left: false, right: false, jump: false };
+const $ = (id) => document.getElementById(id);
+const stageEl = $('stage'), glEl = $('gl');
 
 /* ------------------------------------------------------------ случайность из ядра */
 function engineRng(s) {
@@ -63,7 +47,7 @@ function engineRng(s) {
     const r = window.GamesEngine.rng(s);
     if (r && typeof r.next === 'function') return () => r.next();
   }
-  let a = (Number(s) >>> 0) || 1;   // запасной ГПСЧ, если движок не загрузился
+  let a = (Number(s) >>> 0) || 1;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -71,191 +55,474 @@ function engineRng(s) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function tileVariant(x, y) {
-  let h = Math.imul(x + 0x9e37, 374761393) ^ Math.imul(y + 12345, 668265263);
+async function waitEngine() {
+  try {
+    if (window.GamesEngine && typeof window.GamesEngine.ready === 'function') {
+      await Promise.race([window.GamesEngine.ready(), new Promise((r) => setTimeout(r, 2500))]);
+    }
+  } catch (err) { /* запасной ГПСЧ */ }
+}
+function hash3(x, y, z) {
+  let h = Math.imul(x + 0x9e37, 374761393) ^ Math.imul(y + 12345, 668265263) ^ Math.imul(z + 6789, 1274126177);
   h ^= h >>> 13;
   return ((h % 3) + 3) % 3;
 }
 
-/* ------------------------------------------------------------ мир */
-function idx(x, y) { return y * WORLD_W + x; }
-function tileAt(x, y) {
-  if (x < 0 || x >= WORLD_W || y < 0 || y >= WORLD_H) return T.AIR;
-  return tiles[idx(x, y)];
+/* ------------------------------------------------------------ мир (воксели) */
+let tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
+let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — блок травы (его y)
+let seed = 20261219;
+let stats = { broken: 0, placed: 0 };
+const idx = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
+const inWorld = (x, y, z) => x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D;
+function tileAt(x, y, z) { return inWorld(x, y, z) ? tiles[idx(x, y, z)] : T.AIR; }
+function isSolid(x, y, z) {
+  if (x < 0 || x >= WORLD_W || z < 0 || z >= WORLD_D || y < 0) return true;
+  if (y >= WORLD_H) return false;
+  return tiles[idx(x, y, z)] !== T.AIR;
 }
-function isSolid(x, y) {
-  if (x < 0 || x >= WORLD_W || y >= WORLD_H) return true;
-  if (y < 0) return false;
-  return tiles[idx(x, y)] !== T.AIR;
+
+function valueNoiseGrid(rand, cells) {
+  const g = new Float32Array((cells + 1) * (cells + 1));
+  for (let i = 0; i < g.length; i++) g[i] = rand();
+  return (u, v) => {
+    const x = u * cells, z = v * cells;
+    const x0 = Math.min(cells - 1, Math.floor(x)), z0 = Math.min(cells - 1, Math.floor(z));
+    let tx = x - x0, tz = z - z0;
+    tx = tx * tx * (3 - 2 * tx); tz = tz * tz * (3 - 2 * tz);
+    const a = g[z0 * (cells + 1) + x0], b = g[z0 * (cells + 1) + x0 + 1];
+    const c = g[(z0 + 1) * (cells + 1) + x0], d = g[(z0 + 1) * (cells + 1) + x0 + 1];
+    return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+  };
 }
 
 function generateWorld(newSeed) {
   seed = newSeed >>> 0;
   const rand = engineRng(seed);
-  tiles = new Uint8Array(WORLD_W * WORLD_H);
-  decorByX = new Map();
-
-  // холмы: поверхность плавно бродит, у спавна ровно
-  const heights = new Int32Array(WORLD_W);
-  let h = 24;
-  for (let x = 0; x < WORLD_W; x++) {
-    if (x >= 8 && x <= 20) h = 24;
-    else {
-      const step = rand();
-      if (step < 0.22) h -= 1; else if (step > 0.78) h += 1;
-      h = Math.max(17, Math.min(29, h));
-    }
-    heights[x] = h;
-  }
-  for (let x = 0; x < WORLD_W; x++) {
-    for (let y = heights[x]; y < WORLD_H; y++) {
-      tiles[idx(x, y)] = y === heights[x] ? T.GRASS : T.DIRT;
+  tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
+  decorByKey = new Map();
+  const coarse = valueNoiseGrid(rand, 5);
+  const fine = valueNoiseGrid(rand, 13);
+  const heights = new Int32Array(WORLD_W * WORLD_D);
+  const cx = WORLD_W / 2, cz = WORLD_D / 2;
+  for (let z = 0; z < WORLD_D; z++) {
+    for (let x = 0; x < WORLD_W; x++) {
+      let h = Math.round(7 + coarse(x / WORLD_W, z / WORLD_D) * 6 + (fine(x / WORLD_W, z / WORLD_D) - 0.5) * 2.5);
+      h = Math.max(4, Math.min(15, h));
+      const dist = Math.hypot(x - cx, z - cz);
+      if (dist < 6) h = Math.round(10 + (h - 10) * (dist / 6));   // ровная поляна у спавна
+      heights[z * WORLD_W + x] = h;
+      for (let y = 0; y <= h; y++) tiles[idx(x, y, z)] = y === h ? T.GRASS : T.DIRT;
     }
   }
   // декор поверх травы: ёлочки (3 картинки!), цветы и пучки травы
-  let lastSpruce = -99;
-  for (let x = 2; x < WORLD_W - 2; x++) {
-    if (x >= 9 && x <= 19) continue;              // поляна у спавна — пустая
-    const gy = heights[x];
-    const r = rand();
-    if (r < 0.055 && x - lastSpruce >= 5) {
-      decorByX.set(x, { x, gy, type: 'spruce', variant: 1 + Math.floor(rand() * 3) });
-      lastSpruce = x;
-    } else if (r < 0.12) {
-      decorByX.set(x, { x, gy, type: 'flower', variant: 1 + Math.floor(rand() * 3) });
-    } else if (r < 0.40) {
-      decorByX.set(x, { x, gy, type: 'tuft', variant: 1 + Math.floor(rand() * 3) });
+  const spruces = [];
+  for (let z = 2; z < WORLD_D - 2; z++) {
+    for (let x = 2; x < WORLD_W - 2; x++) {
+      if (Math.hypot(x - cx, z - cz) < 4) continue;
+      const gy = heights[z * WORLD_W + x];
+      const r = rand();
+      if (r < 0.022 && spruces.every(([sx, sz]) => Math.abs(sx - x) + Math.abs(sz - z) >= 4)) {
+        decorByKey.set(x + ',' + z, { x, z, gy, type: 'spruce', variant: 1 + Math.floor(rand() * 3) });
+        spruces.push([x, z]);
+      } else if (r < 0.08) {
+        decorByKey.set(x + ',' + z, { x, z, gy, type: 'flower', variant: 1 + Math.floor(rand() * 3) });
+      } else if (r < 0.30) {
+        decorByKey.set(x + ',' + z, { x, z, gy, type: 'tuft', variant: 1 + Math.floor(rand() * 3) });
+      }
     }
   }
-  const gy = heights[12];
-  player.x = 12.1; player.y = gy - player.h - 0.01;
-  player.vx = 0; player.vy = 0; player.grounded = false; player.face = 1;
-  camX = Math.max(0, Math.min(WORLD_W - viewCols(), player.x - viewCols() / 2));
-  camY = 0;
+  respawn();
   stats = { broken: 0, placed: 0 };
 }
+function pruneDecor() {
+  for (const [key, d] of decorByKey) {
+    if (tileAt(d.x, d.gy, d.z) !== T.GRASS) decorByKey.delete(key);
+  }
+}
+function decorAtCell(x, y, z) {
+  const d = decorByKey.get(x + ',' + z);
+  if (!d) return null;
+  if (d.type === 'spruce') return (y >= d.gy + 1 && y <= d.gy + 3) ? d : null;
+  return y === d.gy + 1 ? d : null;
+}
 
-/* ------------------------------------------------------------ физика (шаг = 1/120 с) */
-function overlapsSolidTiles() {
-  const x0 = Math.floor(player.x), x1 = Math.floor(player.x + player.w - 1e-4);
-  const y0 = Math.floor(player.y), y1 = Math.floor(player.y + player.h - 1e-4);
+/* ------------------------------------------------------------ Three.js сцена */
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+glEl.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 16, 54);
+const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 300);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+let images = {};
+let atlasTex = null, atlasUV = new Map();
+const blockMesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
+const decorMesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
+scene.add(blockMesh, decorMesh);
+
+function buildAtlas() {
+  const rows = Math.ceil(TEXTURES.length / ATLAS_COLS);
+  const cv = document.createElement('canvas');
+  cv.width = ATLAS_COLS * CELL; cv.height = rows * CELL;
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  TEXTURES.forEach((name, i) => {
+    const col = i % ATLAS_COLS, row = Math.floor(i / ATLAS_COLS);
+    const img = images[name];
+    if (img) c.drawImage(img, col * CELL, row * CELL);
+    else { c.fillStyle = name.startsWith('grass') || name.startsWith('tuft') ? '#5da244' : '#8a5a33'; c.fillRect(col * CELL, row * CELL, CELL, CELL); }
+    const u0 = col * CELL / cv.width, u1 = (col + 1) * CELL / cv.width;
+    const vTop = 1 - row * CELL / cv.height, vBot = 1 - (row + 1) * CELL / cv.height;
+    const eu = 0.5 / cv.width, ev = 0.5 / cv.height;
+    atlasUV.set(name, [u0 + eu, u1 - eu, vBot + ev, vTop - ev]);   // [u0,u1,vBottom,vTop]
+  });
+  atlasTex = new THREE.CanvasTexture(cv);
+  atlasTex.magFilter = THREE.NearestFilter;
+  atlasTex.minFilter = THREE.NearestFilter;
+  atlasTex.generateMipmaps = false;
+  atlasTex.colorSpace = THREE.SRGBColorSpace;
+  blockMesh.material = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true });
+  decorMesh.material = new THREE.MeshBasicMaterial({
+    map: atlasTex, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide,
+  });
+}
+function uvOf(name, lu, lv) {
+  const [u0, u1, vb, vt] = atlasUV.get(name);
+  return [u0 + (u1 - u0) * lu, vb + (vt - vb) * lv];
+}
+
+// грани куба: направление, оттенок затенения, вид текстуры, углы + их UV (таблица воксельной геометрии)
+const FACES = [
+  { dir: [-1, 0, 0], kind: 'side', shade: 0.78, corners: [[0, 1, 0], [0, 0, 0], [0, 1, 1], [0, 0, 1]] },
+  { dir: [1, 0, 0], kind: 'side', shade: 0.78, corners: [[1, 1, 1], [1, 0, 1], [1, 1, 0], [1, 0, 0]] },
+  { dir: [0, -1, 0], kind: 'bottom', shade: 0.55, corners: [[1, 0, 1], [0, 0, 1], [1, 0, 0], [0, 0, 0]] },
+  { dir: [0, 1, 0], kind: 'top', shade: 1.0, corners: [[0, 1, 1], [1, 1, 1], [0, 1, 0], [1, 1, 0]] },
+  { dir: [0, 0, -1], kind: 'side', shade: 0.66, corners: [[1, 0, 0], [0, 0, 0], [1, 1, 0], [0, 1, 0]] },
+  { dir: [0, 0, 1], kind: 'side', shade: 0.66, corners: [[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]] },
+];
+const FACE_UV = [[0, 1], [0, 0], [1, 1], [1, 0]];
+
+function rebuildBlocks() {
+  pruneDecor();
+  const pos = [], uv = [], col = [], ind = [];
+  for (let y = 0; y < WORLD_H; y++) for (let z = 0; z < WORLD_D; z++) for (let x = 0; x < WORLD_W; x++) {
+    const t = tiles[idx(x, y, z)];
+    if (t === T.AIR) continue;
+    const v = hash3(x, y, z) + 1;
+    for (const face of FACES) {
+      const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
+      if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;   // сосед закрывает грань
+      const texName = t === T.DIRT ? 'dirt-block-' + v
+        : face.kind === 'bottom' ? 'dirt-block-' + v : 'grass-block-' + v;
+      const base = pos.length / 3;
+      for (let i = 0; i < 4; i++) {
+        const c = face.corners[i];
+        pos.push(x + c[0], y + c[1], z + c[2]);
+        uv.push(...uvOf(texName, FACE_UV[i][0], FACE_UV[i][1]));
+        col.push(face.shade, face.shade, face.shade);
+      }
+      ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(ind);
+  blockMesh.geometry.dispose();
+  blockMesh.geometry = geo;
+}
+
+function pushCrossQuad(pos, uv, col, ind, x, y, z, texName) {
+  const e = 0.03, shade = 1;
+  const quads = [
+    [[x + e, y, z + e], [x + 1 - e, y, z + 1 - e], [x + 1 - e, y + 1, z + 1 - e], [x + e, y + 1, z + e]],
+    [[x + 1 - e, y, z + e], [x + e, y, z + 1 - e], [x + e, y + 1, z + 1 - e], [x + 1 - e, y + 1, z + e]],
+  ];
+  const localUV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (const q of quads) {
+    const base = pos.length / 3;
+    q.forEach((p, i) => {
+      pos.push(...p);
+      uv.push(...uvOf(texName, localUV[i][0], localUV[i][1]));
+      col.push(shade, shade, shade);
+    });
+    ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+
+function rebuildDecor() {
+  const pos = [], uv = [], col = [], ind = [];
+  for (const d of decorByKey.values()) {
+    if (d.type === 'spruce') {
+      // Ёлочка из трёх картинок: слой ствола, слой кроны, слой верхушки — друг над другом
+      pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1, d.z, 'spruce-' + d.variant + '-bottom');
+      pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 2, d.z, 'spruce-' + d.variant + '-mid');
+      pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 3, d.z, 'spruce-' + d.variant + '-top');
+    } else {
+      pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1, d.z, d.type + '-' + d.variant);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(ind);
+  decorMesh.geometry.dispose();
+  decorMesh.geometry = geo;
+}
+function rebuildWorld() { rebuildBlocks(); rebuildDecor(); }
+
+// подсветка выбранного блока
+const highlight = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
+  new THREE.LineBasicMaterial({ color: 0x101010, transparent: true, opacity: 0.85 }),
+);
+highlight.visible = false;
+scene.add(highlight);
+
+// квадратное солнце и блочные облака
+const sun = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 32;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#f9a825'; c.fillRect(0, 0, 32, 32);
+  c.fillStyle = '#ffd54f'; c.fillRect(4, 4, 24, 24);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.magFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false, depthWrite: false }));
+  sp.scale.set(14, 14, 1);
+  scene.add(sp);
+  return sp;
+})();
+const clouds = new THREE.Group();
+{
+  const rand = engineRng(777);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72, fog: false });
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(4 + rand() * 7, 0.7, 3 + rand() * 4), mat);
+    m.position.set(rand() * WORLD_W, WORLD_H + 4 + rand() * 3, rand() * WORLD_D);
+    clouds.add(m);
+  }
+  scene.add(clouds);
+}
+
+// предмет в руке (вид от первого лица): куб блока или картинка модельки
+const handGroup = new THREE.Group();
+camera.add(handGroup);
+handGroup.position.set(0.46, -0.46, -0.68);
+let handObjects = {};
+function texFromImage(img, cropTop) {
+  if (!img) return null;
+  let src = img;
+  if (cropTop) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = CELL;
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    c.drawImage(img, 0, 0, CELL, 5, 0, 0, CELL, CELL);
+    src = cv;
+  }
+  const t = new THREE.CanvasTexture(src);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function buildHand() {
+  const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
+  const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1'], true) });
+  const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
+  const mkCube = (mats) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), mats);
+    m.rotation.set(0.35, 0.7, 0);
+    return m;
+  };
+  const mkPlane = (name) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.36, 0.36),
+      new THREE.MeshBasicMaterial({ map: texFromImage(images[name]), alphaTest: 0.5, side: THREE.DoubleSide }),
+    );
+    m.rotation.y = -0.5;
+    return m;
+  };
+  handObjects = {
+    grass: mkCube([grassSide, grassSide, grassTop, dirtMat, grassSide, grassSide]),
+    dirt: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
+    spruce: mkPlane('spruce-1-mid'),
+    tuft: mkPlane('tuft-1'),
+    flower: mkPlane('flower-1'),
+    eraser: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
+  };
+  for (const o of Object.values(handObjects)) { o.visible = false; handGroup.add(o); }
+}
+
+/* ------------------------------------------------------------ игрок */
+const player = {
+  pos: new THREE.Vector3(WORLD_W / 2 + 0.5, WORLD_H - 4, WORLD_D / 2 + 0.5),
+  vel: new THREE.Vector3(),
+  yaw: 0.7, pitch: -0.12,
+  grounded: false, fly: false, bobPhase: 0,
+};
+const keys = { forward: false, back: false, left: false, right: false, jump: false, sprint: false };
+function respawn() {
+  const gx = Math.floor(WORLD_W / 2), gz = Math.floor(WORLD_D / 2);
+  let gy = 0;
+  for (let y = WORLD_H - 1; y >= 0; y--) if (tileAt(gx, y, gz) !== T.AIR) { gy = y; break; }
+  player.pos.set(gx + 0.5, gy + 1.02, gz + 0.5);
+  player.vel.set(0, 0, 0);
+}
+
+function overlappedCells() {
+  const x0 = Math.floor(player.pos.x - P_HALF), x1 = Math.floor(player.pos.x + P_HALF - 1e-7);
+  const y0 = Math.floor(player.pos.y), y1 = Math.floor(player.pos.y + P_HEIGHT - 1e-7);
+  const z0 = Math.floor(player.pos.z - P_HALF), z1 = Math.floor(player.pos.z + P_HALF - 1e-7);
   const out = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    if (isSolid(x, y)) out.push([x, y]);
+  for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+    if (isSolid(x, y, z)) out.push([x, y, z]);
   }
   return out;
 }
+function moveAxis(axis, amt) {
+  if (!amt) return;
+  player.pos[axis] += amt;
+  for (const [cx, cy, cz] of overlappedCells()) {
+    if (axis === 'x') player.pos.x = amt > 0 ? Math.min(player.pos.x, cx - P_HALF - 0.001) : Math.max(player.pos.x, cx + 1 + P_HALF + 0.001);
+    else if (axis === 'z') player.pos.z = amt > 0 ? Math.min(player.pos.z, cz - P_HALF - 0.001) : Math.max(player.pos.z, cz + 1 + P_HALF + 0.001);
+    else {
+      if (amt > 0) player.pos.y = Math.min(player.pos.y, cy - P_HEIGHT - 0.001);
+      else { player.pos.y = Math.max(player.pos.y, cy + 1); player.grounded = true; }
+    }
+  }
+}
 function stepPhysics(dt) {
-  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-  player.vx = dir * 5.4;
-  if (dir !== 0) player.face = dir;
-  if (keys.jump && player.grounded) { player.vy = -11.8; player.grounded = false; }
-  player.vy = Math.min(player.vy + 28 * dt, 18);
-
-  player.x += player.vx * dt;
-  for (const [tx] of overlapsSolidTiles()) {
-    if (player.vx > 0) player.x = Math.min(player.x, tx - player.w - 0.001);
-    else if (player.vx < 0) player.x = Math.max(player.x, tx + 1 + 0.001);
+  const f = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0);
+  const r = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+  const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+  const wish = fwd.multiplyScalar(f).add(right.multiplyScalar(r));
+  const hasWish = wish.lengthSq() > 0;
+  if (hasWish) wish.normalize();
+  const speed = player.fly ? (keys.sprint ? 13 : 8.5) : (keys.sprint ? 7.4 : 4.6);
+  player.vel.x = wish.x * speed;
+  player.vel.z = wish.z * speed;
+  if (player.fly) {
+    player.vel.y = (keys.jump ? speed * 0.9 : 0) + (keys.sprint ? -speed * 0.9 : 0);
+    player.grounded = false;
+  } else {
+    if (keys.jump && player.grounded) { player.vel.y = 8.8; player.grounded = false; }
+    player.vel.y = Math.max(player.vel.y - 26 * dt, -42);
   }
-  player.x = Math.max(0, Math.min(WORLD_W - player.w, player.x));
-
-  player.y += player.vy * dt;
-  const wasGrounded = player.grounded;
+  moveAxis('x', player.vel.x * dt);
+  moveAxis('z', player.vel.z * dt);
   player.grounded = false;
-  for (const [, ty] of overlapsSolidTiles()) {
-    if (player.vy > 0) { player.y = Math.min(player.y, ty - player.h - 0.001); player.grounded = true; }
-    else if (player.vy < 0) { player.y = Math.max(player.y, ty + 1 + 0.001); }
-  }
-  if (wasGrounded && player.vy > 0) player.vy = 0;
-  if (player.grounded) player.vy = 0;
+  moveAxis('y', player.vel.y * dt);
+  if (player.fly) player.grounded = false;
+  player.pos.x = Math.max(P_HALF + 0.01, Math.min(WORLD_W - P_HALF - 0.01, player.pos.x));
+  player.pos.z = Math.max(P_HALF + 0.01, Math.min(WORLD_D - P_HALF - 0.01, player.pos.z));
+  player.pos.y = Math.max(1.01, player.pos.y);
+  const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+  if (player.grounded && hSpeed > 0.5) player.bobPhase += dt * hSpeed * 1.7;
+  return hSpeed;
 }
 
-/* ------------------------------------------------------------ декор: проверка опоры */
-function pruneDecor() {
-  for (const [x, d] of decorByX) {
-    if (tileAt(d.x, d.gy) !== T.GRASS) decorByX.delete(x);
+/* ------------------------------------------------------------ рейкаст по вокселям (как в Minecraft) */
+function raycastVoxel(maxDist = 7) {
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const origin = camera.position.clone();
+  let prev = null;
+  for (let d = 0; d <= maxDist; d += 0.05) {
+    const p = origin.clone().addScaledVector(dir, d);
+    const cell = [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)];
+    if (prev && cell[0] === prev[0] && cell[1] === prev[1] && cell[2] === prev[2]) continue;
+    let normal = [0, 1, 0];
+    if (prev) {
+      const diff = [prev[0] - cell[0], prev[1] - cell[1], prev[2] - cell[2]];
+      let axis = 0;
+      if (Math.abs(diff[1]) >= Math.abs(diff[axis])) axis = 1;
+      if (Math.abs(diff[2]) >= Math.abs(diff[axis])) axis = 2;
+      normal = [0, 0, 0]; normal[axis] = Math.sign(diff[axis]) || 1;
+    }
+    const decor = decorAtCell(cell[0], cell[1], cell[2]);
+    if (decor) return { type: 'decor', decor, cell, normal, dist: d };
+    if (isSolid(cell[0], cell[1], cell[2]) && inWorld(cell[0], cell[1], cell[2])) {
+      return { type: 'block', tile: tileAt(cell[0], cell[1], cell[2]), cell, normal, dist: d };
+    }
+    prev = cell;
   }
-}
-function decorAtTile(tx, ty) {
-  const d = decorByX.get(tx);
-  if (!d) return null;
-  if (d.type === 'spruce') {
-    if (ty >= d.gy - 3 && ty <= d.gy - 1) return d;
-  } else if (ty === d.gy - 1) return d;
   return null;
 }
-function tileOverlapsPlayer(tx, ty) {
-  return tx + 1 > player.x && tx < player.x + player.w &&
-         ty + 1 > player.y && ty < player.y + player.h;
+function cellOverlapsPlayer(cx, cy, cz) {
+  return cx + 1 > player.pos.x - P_HALF && cx < player.pos.x + P_HALF &&
+         cy + 1 > player.pos.y && cy < player.pos.y + P_HEIGHT &&
+         cz + 1 > player.pos.z - P_HALF && cz < player.pos.z + P_HALF;
 }
-
-/* ------------------------------------------------------------ ломать / ставить */
-function breakAt(tx, ty) {
-  if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return false;
-  const d = decorAtTile(tx, ty);
-  if (d) { decorByX.delete(d.x); stats.broken++; return true; }
-  if (tiles[idx(tx, ty)] === T.AIR) return false;
-  if (tileOverlapsPlayer(tx, ty)) return false;
-  tiles[idx(tx, ty)] = T.AIR;
-  const above = decorByX.get(tx);
-  if (above && above.gy === ty) decorByX.delete(tx);   // выкопали опору — декор упал
+let swingT = 0;
+function doBreak() {
+  const hit = raycastVoxel();
+  if (!hit) return false;
+  swingT = 1;
+  if (hit.type === 'decor') {
+    decorByKey.delete(hit.decor.x + ',' + hit.decor.z);
+  } else {
+    const [x, y, z] = hit.cell;
+    if (cellOverlapsPlayer(x, y, z)) return false;
+    tiles[idx(x, y, z)] = T.AIR;
+  }
   stats.broken++;
+  rebuildWorld();
+  scheduleSave();
+  updateStatLabel();
   return true;
 }
-function groundForPlant(tx, ty) {
-  if (tileAt(tx, ty) === T.GRASS) return ty;
-  if (tileAt(tx, ty) === T.AIR && tileAt(tx, ty + 1) === T.GRASS) return ty + 1;
-  return null;
-}
-function placeAt(tx, ty) {
-  if (tx < 0 || tx >= WORLD_W || ty < 0 || ty >= WORLD_H) return false;
+function doPlace() {
+  const hit = raycastVoxel();
+  if (!hit) return false;
+  swingT = 1;
   if (tool === 'grass' || tool === 'dirt') {
-    if (tiles[idx(tx, ty)] !== T.AIR) return false;
-    if (decorAtTile(tx, ty)) return false;
-    if (tileOverlapsPlayer(tx, ty)) return false;
-    const neighborSolid = isSolid(tx - 1, ty) || isSolid(tx + 1, ty) ||
-                          isSolid(tx, ty - 1) || isSolid(tx, ty + 1);
-    if (!neighborSolid) return false;
-    tiles[idx(tx, ty)] = tool === 'grass' ? T.GRASS : T.DIRT;
-    stats.placed++;
-    return true;
-  }
-  if (tool === 'spruce' || tool === 'tuft' || tool === 'flower') {
-    const gy = groundForPlant(tx, ty);
-    if (gy === null || decorByX.has(tx)) return false;
-    if (tool === 'spruce') {
-      for (let y = gy - 3; y <= gy - 1; y++) {
-        if (tileAt(tx, y) !== T.AIR || tileOverlapsPlayer(tx, y)) return false;
-      }
-      decorByX.set(tx, { x: tx, gy, type: 'spruce', variant: 1 + tileVariant(tx, gy) });
-    } else {
-      if (tileAt(tx, gy - 1) !== T.AIR || tileOverlapsPlayer(tx, gy - 1)) return false;
-      decorByX.set(tx, { x: tx, gy, type: tool, variant: 1 + tileVariant(tx * 3 + 1, gy) });
+    const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
+    if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.AIR) return false;
+    if (decorAtCell(x, y, z) || cellOverlapsPlayer(x, y, z)) return false;
+    tiles[idx(x, y, z)] = tool === 'grass' ? T.GRASS : T.DIRT;
+  } else if (tool === 'spruce' || tool === 'tuft' || tool === 'flower') {
+    if (hit.type !== 'block' || hit.tile !== T.GRASS || hit.normal[1] !== 1) return false;
+    const [x, gy, z] = hit.cell;
+    if (decorByKey.has(x + ',' + z)) return false;
+    const cells = tool === 'spruce' ? [gy + 1, gy + 2, gy + 3] : [gy + 1];
+    for (const cy of cells) {
+      if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) return false;
     }
-    stats.placed++;
-    return true;
+    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1 + hash3(x, gy * 7 + 1, z) });
+  } else {
+    return doBreak();
   }
-  return false;
-}
-function applyTool(tx, ty, mode) {
-  let changed = false;
-  if (mode === 'break' || tool === 'eraser') changed = breakAt(tx, ty);
-  else changed = placeAt(tx, ty);
-  if (changed) scheduleSave();
+  stats.placed++;
+  rebuildWorld();
+  scheduleSave();
   updateStatLabel();
+  return true;
 }
 
 /* ------------------------------------------------------------ сохранение */
+function encodeTiles() {
+  let bin = '';
+  const CH = 8192;
+  for (let i = 0; i < tiles.length; i += CH) {
+    bin += String.fromCharCode.apply(null, tiles.subarray(i, i + CH));
+  }
+  return btoa(bin);
+}
 function serialize() {
   return JSON.stringify({
-    seed, tiles: Array.from(tiles), decor: Array.from(decorByX.values()),
-    player: { x: player.x, y: player.y }, stats,
+    seed, tilesB64: encodeTiles(), decor: Array.from(decorByKey.values()),
+    player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
+    stats, tool,
   });
 }
-function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => saveWorld(false), 400);
-}
+let saveTimer = 0;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveWorld(false), 400); }
 function saveWorld(showToast) {
   try {
     localStorage.setItem(SAVE_KEY, serialize());
@@ -269,15 +536,22 @@ function loadWorld() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     const data = JSON.parse(raw);
-    if (!Array.isArray(data.tiles) || data.tiles.length !== WORLD_W * WORLD_H) return false;
+    const bin = atob(data.tilesB64 || '');
+    if (bin.length !== WORLD_W * WORLD_H * WORLD_D) return false;
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     seed = (data.seed >>> 0) || 20261219;
-    tiles = Uint8Array.from(data.tiles);
-    decorByX = new Map();
-    for (const d of data.decor || []) {
-      if (d && d.x >= 0 && d.x < WORLD_W) decorByX.set(d.x, d);
+    tiles = bytes;
+    decorByKey = new Map();
+    for (const d of data.decor || []) if (d && d.x >= 0 && d.x < WORLD_W && d.z >= 0 && d.z < WORLD_D) decorByKey.set(d.x + ',' + d.z, d);
+    if (data.player) {
+      player.pos.set(data.player.x, data.player.y, data.player.z);
+      player.yaw = data.player.yaw ?? 0.7;
+      player.pitch = data.player.pitch ?? -0.12;
+      player.fly = !!data.player.fly;
     }
-    if (data.player) { player.x = data.player.x; player.y = data.player.y; }
     if (data.stats) stats = data.stats;
+    if (data.tool) tool = data.tool;
     pruneDecor();
     return true;
   } catch (err) {
@@ -285,194 +559,140 @@ function loadWorld() {
   }
 }
 
-/* ------------------------------------------------------------ отрисовка */
-function viewCols() { return Math.max(1, canvas.width / tilePx); }
-function viewRows() { return Math.max(1, canvas.height / tilePx); }
-
-function drawImageOrFallback(img, dx, dy, fallback) {
-  if (img && img.complete && img.naturalWidth) {
-    ctx.drawImage(img, dx, dy, tilePx, tilePx);
-  } else {
-    ctx.fillStyle = fallback;
-    ctx.fillRect(dx, dy, tilePx, tilePx);
-  }
+/* ------------------------------------------------------------ UI */
+let tool = 'grass';
+let toastTimer = 0;
+function toast(text) {
+  const el = $('toast');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
-function pixelCircle(cx, cy, r, color) {
-  ctx.fillStyle = color;
-  const step = 4;
-  for (let y = -r; y < r; y += step) {
-    const w = Math.floor(Math.sqrt(Math.max(0, r * r - y * y)) / step) * step;
-    ctx.fillRect(cx - w, cy + y, w * 2, step);
-  }
-}
-
-function render(dt) {
-  pruneDecor();
-  // камера плавно следует за игроком
-  const tx = Math.max(0, Math.min(Math.max(0, WORLD_W - viewCols()), player.x + player.w / 2 - viewCols() / 2));
-  const ty = Math.max(0, Math.min(Math.max(0, WORLD_H - viewRows()), player.y + player.h / 2 - viewRows() / 2));
-  const k = Math.min(1, dt * 7);
-  camX += (tx - camX) * k;
-  camY += (ty - camY) * k;
-
-  const W = canvas.width, H = canvas.height;
-  // небо полосками по 4 px — чтобы оставалось пиксельным
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#6fc3f7');
-  sky.addColorStop(0.65, '#a5ddfb');
-  sky.addColorStop(1, '#cdeffd');
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  pixelCircle(W - tilePx * 1.6 - camX * tilePx * 0.05 % (tilePx * 3), tilePx * 1.1, tilePx * 0.7, '#ffd54f');
-
-  // пиксельные облака с параллаксом
-  ctx.fillStyle = '#ffffff';
-  for (let i = 0; i < 7; i++) {
-    const cw = tilePx * (2.2 + (i % 3));
-    let cx = (i * 263 + animTime * 7 - camX * tilePx * 0.35) % (W + cw * 2);
-    if (cx < -cw) cx += W + cw * 2;
-    const cy = tilePx * (0.55 + (i % 4) * 0.5);
-    const uh = tilePx / 3;
-    ctx.fillRect(cx, cy, cw, uh);
-    ctx.fillRect(cx + uh * 2, cy - uh, cw - uh * 4, uh);
-  }
-
-  // далёкие холмы (силуэт за блоками мира)
-  ctx.fillStyle = '#5da244';
-  const x0 = Math.floor(camX) - 1, x1 = Math.ceil(camX + viewCols()) + 1;
-  for (let x = x0; x <= x1; x++) {
-    const s = Math.sin(x * 0.32) + Math.sin(x * 0.09 + 2) * 1.6;
-    const top = H * 0.72 - s * tilePx * 0.55 - camY * tilePx * 0.35;
-    ctx.fillRect(Math.round((x - camX) * tilePx), top, tilePx + 1, H - top);
-  }
-
-  // блоки мира: каждый блок — картинка 16x16, растянутая без сглаживания
-  const y0 = Math.max(0, Math.floor(camY)), y1 = Math.min(WORLD_H - 1, Math.ceil(camY + viewRows()));
-  for (let y = y0; y <= y1; y++) {
-    for (let x = Math.max(0, x0); x <= Math.min(WORLD_W - 1, x1); x++) {
-      const t = tiles[idx(x, y)];
-      if (t === T.AIR) continue;
-      const dx = Math.round((x - camX) * tilePx), dy = Math.round((y - camY) * tilePx);
-      const v = tileVariant(x, y) + 1;
-      if (t === T.GRASS) {
-        drawImageOrFallback(images['grass-block-' + v], dx, dy, '#7a4e2b');
-        if (!images['grass-block-' + v]) {
-          ctx.fillStyle = '#5da244'; ctx.fillRect(dx, dy, tilePx, Math.round(tilePx * 0.3));
-        }
-      } else {
-        drawImageOrFallback(images['dirt-block-' + v], dx, dy, '#8a5a33');
-      }
-    }
-  }
-
-  // декор поверх блоков
-  const decors = Array.from(decorByX.values()).sort((a, b) => a.gy - b.gy || a.x - b.x);
-  for (const d of decors) {
-    const dx = Math.round((d.x - camX) * tilePx);
-    if (dx < -tilePx * 3 || dx > W) continue;
-    if (d.type === 'spruce') {
-      // Ёлочка из трёх картинок: bottom (ствол) -> mid (крона) -> top (верхушка)
-      const gyPx = Math.round((d.gy - camY) * tilePx);
-      drawImageOrFallback(images['spruce-' + d.variant + '-bottom'], dx, gyPx - tilePx, '#2e7d32');
-      drawImageOrFallback(images['spruce-' + d.variant + '-mid'], dx, gyPx - tilePx * 2, '#2e7d32');
-      drawImageOrFallback(images['spruce-' + d.variant + '-top'], dx, gyPx - tilePx * 3, '#2e7d32');
-    } else {
-      const dy = Math.round((d.gy - 1 - camY) * tilePx);
-      const img = images[d.type + '-' + d.variant];
-      drawImageOrFallback(img, dx, dy, d.type === 'flower' ? '#e53935' : '#43a047');
-    }
-  }
-
-  // игрок (кадр ходьбы меняется, пока идём по земле)
-  const moving = (keys.left || keys.right) && player.grounded;
-  const stepFrame = moving && Math.floor(animTime * 9) % 2 === 1;
-  const pImg = images[stepFrame ? 'player-step' : 'player'];
-  const pcx = (player.x + player.w / 2 - camX) * tilePx;
-  const pTop = Math.round((player.y - camY) * tilePx);
-  const bob = moving && Math.floor(animTime * 9) % 2 === 1 ? 2 : 0;
-  ctx.save();
-  ctx.translate(Math.round(pcx), pTop + bob);
-  ctx.scale(player.face, 1);
-  if (pImg && pImg.complete && pImg.naturalWidth) {
-    ctx.drawImage(pImg, -tilePx / 2, 0, tilePx, tilePx);
-  } else {
-    ctx.fillStyle = '#26a69a'; ctx.fillRect(-tilePx / 3, 0, tilePx * 2 / 3, tilePx);
-  }
-  ctx.restore();
-
-  // подсветка клетки под курсором
-  if (mouseTile) {
-    const dx = Math.round((mouseTile.x - camX) * tilePx), dy = Math.round((mouseTile.y - camY) * tilePx);
-    ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 4;
-    ctx.strokeRect(dx + 1, dy + 1, tilePx - 2, tilePx - 2);
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
-    ctx.strokeRect(dx + 3, dy + 3, tilePx - 6, tilePx - 6);
-  }
-}
-
-/* ------------------------------------------------------------ ввод */
-function eventTile(e) {
-  const rect = canvas.getBoundingClientRect();
-  const px = (e.clientX - rect.left) * (canvas.width / rect.width);
-  const py = (e.clientY - rect.top) * (canvas.height / rect.height);
-  return {
-    x: Math.floor(px / tilePx + camX),
-    y: Math.floor(py / tilePx + camY),
-  };
-}
-canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-canvas.addEventListener('pointerdown', (e) => {
-  const t = eventTile(e);
-  pointerDownTile = t;
-  mouseTile = t;
-  if (e.pointerType === 'touch') {
-    applyTool(t.x, t.y, touchMode === 'break' ? 'break' : 'build');
-  } else if (e.button === 0) {
-    applyTool(t.x, t.y, 'break');
-  } else if (e.button === 2) {
-    applyTool(t.x, t.y, 'build');
-  }
-});
-canvas.addEventListener('pointermove', (e) => {
-  const t = eventTile(e);
-  mouseTile = t;
-  if (e.buttons > 0 && (!pointerDownTile || pointerDownTile.x !== t.x || pointerDownTile.y !== t.y)) {
-    pointerDownTile = t;
-    if (e.pointerType === 'touch') applyTool(t.x, t.y, touchMode === 'break' ? 'break' : 'build');
-    else if (e.buttons & 1) applyTool(t.x, t.y, 'break');
-    else if (e.buttons & 2) applyTool(t.x, t.y, 'build');
-  }
-});
-canvas.addEventListener('pointerup', () => { pointerDownTile = null; });
-canvas.addEventListener('pointerleave', () => { mouseTile = null; pointerDownTile = null; });
-
+function updateStatLabel() { $('stat-label').textContent = stats.broken + ' / ' + stats.placed; }
 function selectTool(name) {
   tool = name;
-  document.querySelectorAll('#tools button').forEach((b) => {
-    b.setAttribute('aria-pressed', String(b.dataset.tool === name));
-  });
-  document.getElementById('tool-hint').textContent = TOOL_HINTS[name] || '';
+  document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === name)));
+  $('tool-hint').textContent = TOOL_HINTS[name] || '';
+  for (const [key, obj] of Object.entries(handObjects)) obj.visible = key === name;
 }
-document.getElementById('tools').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-tool]');
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest && e.target.closest('button[data-tool]');
   if (btn) selectTool(btn.dataset.tool);
 });
+$('btn-save').addEventListener('click', () => saveWorld(true));
+$('btn-new').addEventListener('click', () => {
+  const rand = engineRng((Date.now() % 2147483647) >>> 0);
+  generateWorld(Math.floor(rand() * 1000000000));
+  rebuildWorld();
+  $('seed-label').textContent = String(seed);
+  updateStatLabel();
+  saveWorld(false);
+  toast('Новый 3D-мир: сид ' + seed);
+});
 
+/* ------------------------------------------------------------ обзор: pointer lock + перетаскивание */
+let started = false;
+let pointerLocked = false;
+let dragging = false, dragLast = null, dragStart = null, dragButton = 0;
+let heldAction = null;              // 'break' | 'place' — зажато, повторяется в цикле
+let lastActionAt = 0;
+const coarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+function tryLock() {
+  if (coarsePointer) return;
+  const c = renderer.domElement;
+  try {
+    const r = c.requestPointerLock && c.requestPointerLock();
+    if (r && typeof r.catch === 'function') r.catch(() => {});
+  } catch (err) { /* останемся в режиме перетаскивания */ }
+}
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === renderer.domElement;
+  $('lock-chip').hidden = pointerLocked || !started || coarsePointer;
+  if (pointerLocked) $('start-overlay').hidden = true;
+});
+$('btn-play').addEventListener('click', () => {
+  started = true;
+  $('start-overlay').hidden = true;
+  tryLock();
+  toast('ЛКМ — ломать · ПКМ — ставить · F — полёт');
+});
+$('lock-chip').addEventListener('click', tryLock);
+
+function rotateView(dx, dy) {
+  player.yaw -= dx * 0.0023;
+  player.pitch = Math.max(-1.55, Math.min(1.55, player.pitch - dy * 0.0023));
+}
+document.addEventListener('mousemove', (e) => {
+  if (pointerLocked) rotateView(e.movementX, e.movementY);
+});
+const canvasEl = renderer.domElement;
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+canvasEl.addEventListener('pointerdown', (e) => {
+  if (!started || $('start-overlay').hidden === false) return;
+  dragLast = { x: e.clientX, y: e.clientY };
+  dragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+  dragButton = e.button;
+  dragging = true;
+  canvasEl.setPointerCapture && e.pointerId !== undefined && canvasEl.setPointerCapture(e.pointerId);
+  if (pointerLocked) {
+    heldAction = e.button === 2 ? 'place' : 'break';
+    if (tool === 'eraser') heldAction = 'break';
+    lastActionAt = 0;   // действие сразу в цикле
+  }
+});
+canvasEl.addEventListener('pointermove', (e) => {
+  if (!dragging || pointerLocked || !dragLast) return;
+  rotateView(e.clientX - dragLast.x, e.clientY - dragLast.y);
+  dragLast = { x: e.clientX, y: e.clientY };
+});
+canvasEl.addEventListener('pointerup', (e) => {
+  const wasDragging = dragging;
+  dragging = false;
+  if (pointerLocked) { heldAction = null; return; }
+  if (!started || !wasDragging || !dragStart) return;
+  const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
+  const quick = performance.now() - dragStart.t < 600;
+  dragStart = null;
+  if (moved < 7 && quick) {
+    if (e.pointerType === 'touch' || dragButton === 0 || tool === 'eraser') doBreak();
+    else doPlace();
+  }
+});
+canvasEl.addEventListener('pointercancel', () => { dragging = false; heldAction = null; });
+canvasEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const i = TOOL_KEYS.indexOf(tool);
+  const next = TOOL_KEYS[(i + (e.deltaY > 0 ? 1 : -1) + TOOL_KEYS.length) % TOOL_KEYS.length];
+  selectTool(next);
+}, { passive: false });
+
+/* ------------------------------------------------------------ клавиатура и сенсорные кнопки */
 window.addEventListener('keydown', (e) => {
   const code = e.code;
-  if (code === 'KeyA' || code === 'ArrowLeft') { keys.left = true; e.preventDefault(); }
+  if (code === 'KeyW' || code === 'ArrowUp') { keys.forward = true; e.preventDefault(); }
+  else if (code === 'KeyS' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveWorld(true); }
+  else if (code === 'KeyS' || code === 'ArrowDown') { keys.back = true; e.preventDefault(); }
+  else if (code === 'KeyA' || code === 'ArrowLeft') { keys.left = true; e.preventDefault(); }
   else if (code === 'KeyD' || code === 'ArrowRight') { keys.right = true; e.preventDefault(); }
-  else if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') { keys.jump = true; e.preventDefault(); }
-  else if (/^Digit[1-6]$/.test(code)) selectTool(TOOL_KEYS[Number(code.slice(5)) - 1]);
+  else if (code === 'Space') { keys.jump = true; e.preventDefault(); }
+  else if (code === 'ShiftLeft' || code === 'ShiftRight') keys.sprint = true;
+  else if (code === 'KeyF' && !e.repeat) {
+    player.fly = !player.fly;
+    if (player.fly) player.vel.y = 0;
+    toast(player.fly ? 'Полёт включён: пробел вверх, Shift вниз' : 'Полёт выключен');
+  } else if (/^Digit[1-6]$/.test(code)) selectTool(TOOL_KEYS[Number(code.slice(5)) - 1]);
 });
 window.addEventListener('keyup', (e) => {
   const code = e.code;
-  if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
+  if (code === 'KeyW' || code === 'ArrowUp') keys.forward = false;
+  else if (code === 'KeyS' || code === 'ArrowDown') keys.back = false;
+  else if (code === 'KeyA' || code === 'ArrowLeft') keys.left = false;
   else if (code === 'KeyD' || code === 'ArrowRight') keys.right = false;
-  else if (code === 'KeyW' || code === 'ArrowUp' || code === 'Space') keys.jump = false;
+  else if (code === 'Space') keys.jump = false;
+  else if (code === 'ShiftLeft' || code === 'ShiftRight') keys.sprint = false;
 });
-
 document.querySelectorAll('[data-hold]').forEach((btn) => {
   const key = btn.dataset.hold;
   const on = (e) => { e.preventDefault(); keys[key] = true; };
@@ -482,101 +702,115 @@ document.querySelectorAll('[data-hold]').forEach((btn) => {
   btn.addEventListener('pointerleave', off);
   btn.addEventListener('pointercancel', off);
 });
-
-const touchModeBtn = document.getElementById('btn-touch-mode');
-touchModeBtn.addEventListener('click', () => {
-  touchMode = touchMode === 'build' ? 'break' : 'build';
-  touchModeBtn.textContent = touchMode === 'build' ? 'На телефоне: ставить блоки' : 'На телефоне: ломать блоки';
-  toast(touchMode === 'build' ? 'Касание ставит выбранный инструмент' : 'Касание ломает блоки и декор');
+[['btn-break', 'break'], ['btn-place', 'place']].forEach(([id, action]) => {
+  const btn = $(id);
+  if (!btn) return;
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); heldAction = action; lastActionAt = 0; });
+  const off = () => { if (heldAction === action) heldAction = null; };
+  btn.addEventListener('pointerup', off);
+  btn.addEventListener('pointerleave', off);
+  btn.addEventListener('pointercancel', off);
 });
 
-let toastTimer = 0;
-function toast(text) {
-  const el = document.getElementById('toast');
-  el.textContent = text;
-  el.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
-}
-function updateStatLabel() {
-  document.getElementById('stat-label').textContent = stats.broken + ' / ' + stats.placed;
-}
-
-document.getElementById('btn-save').addEventListener('click', () => saveWorld(true));
-document.getElementById('btn-new').addEventListener('click', () => {
-  const rand = engineRng((Date.now() % 2147483647) >>> 0);
-  const newSeed = Math.floor(rand() * 1000000000);
-  generateWorld(newSeed);
-  document.getElementById('seed-label').textContent = String(seed);
-  updateStatLabel();
-  saveWorld(false);
-  toast('Новый базовый мир: сид ' + seed);
-});
-
-/* ------------------------------------------------------------ размер холста */
+/* ------------------------------------------------------------ размер */
 function resize() {
   const w = stageEl.clientWidth, h = stageEl.clientHeight;
   if (!w || !h) return;
-  const scale = Math.max(2, Math.min(4, Math.floor(Math.min(w / (22 * SRC), h / (13 * SRC))) || 2));
-  tilePx = SRC * scale;
-  canvas.width = Math.max(tilePx, Math.floor(w / tilePx) * tilePx);
-  canvas.height = Math.max(tilePx, Math.floor(h / tilePx) * tilePx);
-  ctx.imageSmoothingEnabled = false;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
 }
 if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(stageEl);
 window.addEventListener('resize', resize);
 
-/* ------------------------------------------------------------ загрузка картинок и старт */
-function loadImages() {
-  return Promise.all(ASSET_NAMES.map((name) => new Promise((resolve) => {
+/* ------------------------------------------------------------ загрузка и старт */
+function loadImage(name) {
+  return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => { images[name] = img; resolve(); };
-    img.onerror = () => resolve();      // без картинки нарисуется цветной запасной блок
+    img.onerror = () => resolve();
     img.src = 'assets/' + name + '.png';
-  })));
-}
-async function waitEngine() {
-  try {
-    if (window.GamesEngine && typeof window.GamesEngine.ready === 'function') {
-      await Promise.race([
-        window.GamesEngine.ready(),
-        new Promise((resolve) => setTimeout(resolve, 2500)),
-      ]);
-    }
-  } catch (err) { /* движок недоступен — сработает запасной ГПСЧ */ }
+  });
 }
 
-async function init() {
-  resize();
-  const loadingImages = loadImages();
-  await waitEngine();
-  if (!loadWorld()) generateWorld(seed);
-  await loadingImages;
-  selectTool('grass');
-  document.getElementById('seed-label').textContent = String(seed);
-  updateStatLabel();
-  document.getElementById('loading').hidden = true;
-  toast('Мир готов: трава, земля и ёлочки из трёх картинок');
+await Promise.all(TEXTURES.concat(['grass-block-1', 'dirt-block-1']).map(loadImage));
+await waitEngine();
+if (!loadWorld()) generateWorld(seed);
+buildAtlas();
+buildHand();
+rebuildWorld();
+resize();
+selectTool(tool);
+$('seed-label').textContent = String(seed);
+updateStatLabel();
+if (coarsePointer) $('lock-chip').hidden = true;
 
-  let last = performance.now();
-  let acc = 0;
-  const STEP = 1 / 120;
-  let hudTimer = 0;
-  function frame(now) {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    animTime += dt;
-    acc += dt;
-    while (acc >= STEP) { stepPhysics(STEP); acc -= STEP; }
-    render(dt);
-    hudTimer += dt;
-    if (hudTimer > 0.15) {
-      hudTimer = 0;
-      document.getElementById('pos-label').textContent =
-        Math.floor(player.x + player.w / 2) + ' · ' + Math.floor(player.y + player.h / 2);
-    }
-    requestAnimationFrame(frame);
+const sunDir = new THREE.Vector3();
+let last = performance.now();
+let acc = 0;
+const STEP = 1 / 120;
+let hudTimer = 0;
+const DEFAULT_HINT = 'Клик — захватить мышь · WASD идти · пробел прыжок · ЛКМ/ПКМ ломать и ставить';
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+
+  acc += dt;
+  let hSpeed = 0;
+  while (acc >= STEP) { hSpeed = stepPhysics(STEP); acc -= STEP; }
+
+  // повтор действий при зажатой кнопке
+  if (heldAction && now - lastActionAt > 220) {
+    lastActionAt = now;
+    if (heldAction === 'break') doBreak(); else doPlace();
   }
-  requestAnimationFrame(frame);
+
+  const bob = player.grounded && hSpeed > 0.5 ? Math.sin(player.bobPhase * 2) * 0.045 : 0;
+  camera.position.set(player.pos.x, player.pos.y + EYE + bob, player.pos.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  const targetFov = keys.sprint && hSpeed > 1 && !player.fly ? 82 : 75;
+  if (Math.abs(camera.fov - targetFov) > 0.1) {
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 8);
+    camera.updateProjectionMatrix();
+  }
+  camera.updateMatrixWorld();
+
+  // рука: покачивание и взмах при действии
+  if (swingT > 0) swingT = Math.max(0, swingT - dt * 3.2);
+  handGroup.rotation.x = -Math.sin((1 - swingT) * Math.PI) * 0.85;
+  handGroup.position.y = -0.46 + (player.grounded && hSpeed > 0.5 ? Math.abs(Math.sin(player.bobPhase * 2)) * 0.03 : 0);
+
+  // цель и подсказка
+  const hit = raycastVoxel();
+  if (hit) {
+    highlight.visible = true;
+    highlight.position.set(hit.cell[0] + 0.5, hit.cell[1] + 0.5, hit.cell[2] + 0.5);
+    const label = hit.type === 'decor'
+      ? (hit.decor.type === 'spruce' ? 'Ёлочка (3 картинки)' : hit.decor.type === 'tuft' ? 'Пучок травы' : 'Цветок')
+      : (hit.tile === T.GRASS ? 'Блок травы' : 'Земля');
+    $('stage-hint').textContent = label + ' — ЛКМ ломать · ПКМ поставить';
+  } else {
+    highlight.visible = false;
+    $('stage-hint').textContent = DEFAULT_HINT;
+  }
+
+  // солнце всегда над горизонтом впереди, облака дрейфуют
+  camera.getWorldDirection(sunDir);
+  sun.position.copy(camera.position).addScaledVector(sunDir, 110).add(new THREE.Vector3(0, 34, 0));
+  for (const cloud of clouds.children) {
+    cloud.position.x += dt * 0.6;
+    if (cloud.position.x > WORLD_W + 8) cloud.position.x = -8;
+  }
+
+  hudTimer += dt;
+  if (hudTimer > 0.15) {
+    hudTimer = 0;
+    $('pos-label').textContent =
+      Math.floor(player.pos.x) + ' · ' + Math.floor(player.pos.y) + ' · ' + Math.floor(player.pos.z) + (player.fly ? ' ✈' : '');
+  }
+
+  renderer.render(scene, camera);
 }
-init();
+requestAnimationFrame(animate);
