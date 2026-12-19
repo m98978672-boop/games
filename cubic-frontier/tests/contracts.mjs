@@ -17,7 +17,7 @@ const client = read('src/client/Main.client.lua');
 const visuals = read('src/client/Visuals.lua');
 const pixels = read('src/client/PixelMaterials.lua');
 const visualMath = read('src/shared/VisualMath.lua');
-const extra = ['src/shared/VoxelGrid.lua','src/shared/TechTree.lua','src/server/SuggestionBoard.lua','src/server/Suggestions.server.lua','src/client/Suggestions.client.lua','src/client/Research.client.lua'].map(read);
+const extra = ['src/shared/VoxelGrid.lua','src/server/VoxelRuntime.lua','src/shared/TechTree.lua','src/server/SuggestionBoard.lua','src/server/Suggestions.server.lua','src/client/Suggestions.client.lua','src/client/Research.client.lua'].map(read);
 for (const [name, value] of [['BuildLimit', '512'], ['EnemyLimit', '24'], ['BotTargetTeamSize', '8'], ['WaveCount', '4']]) assert.match(config, new RegExp(`${name}\\s*=\\s*${value}`));
 for (const s of ['Players.PlayerAdded:Connect', 'Players.PlayerRemoving:Connect', 'remote.OnServerEvent:Connect', 'Config.BuildLimit', 'Config.EnemyLimit', 'joined[player]', 'validNumber', 'syncBots()', 'phase = "Lobby"', 'BindToClose', 'DataStoreService', 'Workshop', 'processNavigation', 'visibleToPlayer', 'destroyBlock', 'ToolLevel', 'ServerReady', 'BuildFX', 'MineFX', 'RepairFX', 'BlockHit', 'CrystalHit', 'EnemyDeath']) assert.ok(server.includes(s), `missing server contract: ${s}`);
 for (const s of ['LobbyOverlay', 'ПРИСОЕДИНИТЬСЯ', 'НАЧАТЬ ИГРУ', 'InMatch', 'placeAt', 'Mine', 'Attack', 'Repair', 'LocalBuildPreview', 'CosmeticShop', 'Workshop', 'PlayerRoster', 'removeSelected', 'toolButton', 'CubicBoot', 'failStartup', 'ServerReady']) assert.ok(client.includes(s), `missing client contract: ${s}`);

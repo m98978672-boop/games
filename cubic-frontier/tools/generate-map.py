@@ -65,28 +65,19 @@ def add_part(name, size, position, color, material, class_name='Part', transpare
         property_(props, 'bool', 'Enabled', 'true')
     return item
 
-# Four merged slabs surround a 32×32 dig site; the site itself is generated in Play.
-for x, z, width, depth in ((-32, 0, 192, 256), (112, 0, 32, 256),
-                            (80, -72, 32, 112), (80, 72, 32, 112)):
-    add_part('ArenaGround', (width, 8, depth), (x, -4, z), 'dirt', 'Ground')
-    add_part('GrassTop', (width, 1, depth), (x, -0.5, z), 'grass', 'Grass')
-add_part('VoxelPreview', (32, 4, 32), (80, -2, 0), 'grass', 'Grass')
-add_part('VoxelBedrock', (32, 4, 32), (80, -182, 0), 'dark', 'Slate')
-# Boundary supports keep miners from falling out beneath the surrounding flat map.
-for x in (62, 98):
-    add_part('VoxelWall', (4, 172, 40), (x, -94, 0), 'stone', 'Slate')
-for z in (-18, 18):
-    add_part('VoxelWall', (32, 172, 4), (80, -94, z), 'stone', 'Slate')
-add_part('MineMarker', (4, 4, 4), (60, 2, 0), 'stone', 'Slate')
-# Tiled low-profile grass creates clear voxel seams without one part per tiny pixel.
+# Editor preview is hidden in Play while procedural chunks supply the terrain.
+add_part('ArenaGround', (256, 8, 256), (-2, -4, -2), 'dirt', 'Ground')
+add_part('GrassTop', (256, 1, 256), (-2, -0.5, -2), 'grass', 'Grass')
+add_part('VoxelBedrock', (256, 4, 256), (-2, -182, -2), 'dark', 'Slate')
+for x in (-132, 128):
+    add_part('VoxelWall', (4, 180, 260), (x, -90, -2), 'stone', 'Slate')
+for z in (-132, 128):
+    add_part('VoxelWall', (256, 180, 4), (-2, -90, z), 'stone', 'Slate')
 for x in range(-120, 121, 16):
     for z in range(-120, 121, 16):
-        # Fine cells near the playable area, merged cells near the perimeter.
         offsets = (-4, 4) if abs(x) <= 56 and abs(z) <= 56 else (0,)
         for ox in offsets:
             for oz in offsets:
-                if 64 <= x + ox < 96 and -16 <= z + oz < 16:
-                    continue
                 shade = ('grass_light', 'grass_mid', 'grass_dark')[((x + ox) // 8 * 7 + (z + oz) // 8 * 11) % 3]
                 width = 7.7 if ox else 15.6
                 add_part('GrassTile', (width, 0.1, width), (x + ox, 0.05, z + oz), shade, 'SmoothPlastic')

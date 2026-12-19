@@ -1,7 +1,8 @@
--- Compact 8×8×45 dig site. Logical voxels are stored procedurally; only edits
--- are retained. Each 4×4×45 chunk is greedily merged into solid cuboids.
+-- 64×64×45 arena. Logical voxels are procedural; only edits are retained.
+-- Each 4×4×45 chunk is greedily merged into solid cuboids when active.
 local Grid = {}
-Grid.X0, Grid.Z0, Grid.SIZE, Grid.DEPTH, Grid.CELL, Grid.CHUNK = 64, -16, 8, 45, 4, 4
+Grid.X0, Grid.Z0, Grid.SIZE, Grid.DEPTH, Grid.CELL, Grid.CHUNK = -130, -130, 64, 45, 4, 4
+Grid.CHUNKS = Grid.SIZE / Grid.CHUNK
 function Grid.valid(x, d, z)
     return type(x)=='number' and type(d)=='number' and type(z)=='number'
         and x==math.floor(x) and d==math.floor(d) and z==math.floor(z)
@@ -17,20 +18,20 @@ function Grid.center(x,d,z)
     return Grid.X0 + (x+0.5)*Grid.CELL, -(d+0.5)*Grid.CELL, Grid.Z0 + (z+0.5)*Grid.CELL
 end
 local function index(x,d,z) return (d * Grid.SIZE + z) * Grid.SIZE + x + 1 end
-local caves = {{3,16,3}, {5,32,5}}
+local caves = {{12,16,12}, {32,16,32}, {48,16,32}, {20,32,48}, {50,32,52}, {48,10,12}, {12,27,40}, {32,35,15}}
 local function generated(x,d,z)
     if d == 0 then return 'Top' end
     if d < 3 then return 'Dirt' end
     -- Two enclosed caverns. They are uncovered by digging, not by teleport.
     for _, c in ipairs(caves) do
         local dx, dy, dz = x-c[1], (d-c[2])*1.4, z-c[3]
-        if dx*dx+dy*dy+dz*dz <= 6.25 then return nil end
+        if math.abs(dx) <= 4 and math.abs(dy) <= 4 and math.abs(dz) <= 4 and dx*dx+dy*dy+dz*dz <= 12.25 then return nil end
     end
     if d >= 5 and (x*41+z*23+d*17) % 59 == 0 then return 'Ore' end
     return 'Stone'
 end
 function Grid.new()
-    local removed = {}
+    local removed, changedChunks = {}, {}
     local self = {}
     function self:kind(x,d,z)
         if not Grid.valid(x,d,z) or removed[index(x,d,z)] then return nil end
@@ -38,11 +39,23 @@ function Grid.new()
     end
     function self:mine(x,d,z)
         local kind = self:kind(x,d,z)
-        if kind then removed[index(x,d,z)] = true end
+        if kind then
+            removed[index(x,d,z)] = true
+            local key = math.floor(x / Grid.CHUNK) .. ":" .. math.floor(z / Grid.CHUNK)
+            changedChunks[key] = true
+        end
         return kind
     end
+    function self:hasEdits(cx,cz) return changedChunks[cx .. ":" .. cz] == true end
+    function self:restoreTop(x,z)
+        if not Grid.valid(x,0,z) then return false end
+        local id=index(x,0,z)
+        if not removed[id] then return false end
+        removed[id]=nil
+        return true
+    end
     function self:mesh(cx,cz)
-        assert(cx>=0 and cx<2 and cz>=0 and cz<2)
+        assert(cx>=0 and cx<Grid.CHUNKS and cz>=0 and cz<Grid.CHUNKS)
         local x0,z0 = cx*Grid.CHUNK,cz*Grid.CHUNK
         local used, boxes = {}, {}
         local function same(x,d,z,kind)

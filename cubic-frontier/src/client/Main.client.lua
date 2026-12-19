@@ -166,7 +166,7 @@ local healthBack = frame(top, "HealthBack", UDim2.new(1, -30, 0, 9), UDim2.fromO
 local healthFill = frame(healthBack, "HealthFill", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), palette.teal)
 local healthText = text(top, "", UDim2.new(1, -30, 0, 15), UDim2.fromOffset(15, 75), 10, palette.muted)
 
-local resources = frame(hud, "Resources", UDim2.fromOffset(190, 115), UDim2.fromOffset(16, 24), palette.background, 0.12)
+local resources = frame(hud, "Resources", UDim2.fromOffset(190, 133), UDim2.fromOffset(16, 24), palette.background, 0.12)
 local resourceText = text(resources, "", UDim2.new(1, -24, 1, -16), UDim2.fromOffset(12, 8), 12, palette.light, nil, Enum.Font.GothamBold)
 local notice = text(hud, "", UDim2.new(0.8, 0, 0, 36), UDim2.new(0.5, 0, 0, 130), 15, palette.light, Enum.TextXAlignment.Center, Enum.Font.GothamBold)
 notice.AnchorPoint = Vector2.new(0.5, 0)
@@ -275,7 +275,7 @@ toolButton.Activated:Connect(function() remote:FireServer("Workshop", "Tools") e
 swordButton.Activated:Connect(function() remote:FireServer("Workshop", "Sword") end)
 armorButton.Activated:Connect(function() remote:FireServer("Workshop", "Armor") end)
 local function showMineHelp()
-    notice.Text = "ШАХТА: восток арены, за каменным указателем. Копайте ступеньками!"
+    notice.Text = "КОПАЙТЕ ЗЕМЛЮ ВОКРУГ БАЗЫ. Копайте ступеньками, чтобы выбраться!"
     task.delay(5, function() notice.Text = "" end)
 end
 caveButton.Activated:Connect(showMineHelp)
@@ -384,7 +384,7 @@ local function update()
         }):Play()
     end
     healthText.Text = "КРИСТАЛЛ УР. " .. crystalLevel .. "  " .. hp .. " / " .. maxHp
-    resourceText.Text = "ЗЕМЛЯ   " .. (state:GetAttribute("Dirt") or 0) .. "\nКАМЕНЬ   " .. (state:GetAttribute("Stone") or 0) .. "\nРУДА   " .. (state:GetAttribute("Ore") or 0) .. "\nБЛОКИ   " .. (state:GetAttribute("Blocks") or 0) .. " / " .. (state:GetAttribute("BlockLimit") or 0) .. "\nСОЮЗНИКИ-БОТЫ   " .. (state:GetAttribute("Bots") or 0) .. "\n" .. (state:GetAttribute("BotRoles") or "")
+    resourceText.Text = "ЗЕМЛЯ   " .. (state:GetAttribute("Dirt") or 0) .. "\nКАМЕНЬ   " .. (state:GetAttribute("Stone") or 0) .. "\nРУДА   " .. (state:GetAttribute("Ore") or 0) .. "\nДЕРЕВО   " .. (state:GetAttribute("Wood") or 0) .. "\nБЛОКИ   " .. (state:GetAttribute("Blocks") or 0) .. " / " .. (state:GetAttribute("BlockLimit") or 0) .. "\nСОЮЗНИКИ-БОТЫ   " .. (state:GetAttribute("Bots") or 0) .. "\n" .. (state:GetAttribute("BotRoles") or "")
 end
 modeButton.Activated:Connect(function()
     if (state:GetAttribute("Phase") or "Lobby") ~= "Lobby" then return end
@@ -461,15 +461,20 @@ local function aimAt(screenPosition)
         local inside = hit.Position - hit.Normal * 0.05
         local x, depth, z = VoxelGrid.cellAt(inside.X, inside.Y, inside.Z)
         targetVoxel = x and {x, depth, z} or nil
-        targetPosition, targetBlockPosition, targetNodePosition = nil, nil, nil
-        ghost.Transparency = 1
-        if targetVoxel then hint.Text = "ШАХТА · СЛОЙ " .. (depth + 1) .. " / 45 · УДЕРЖИВАЙ ЛКМ / НАЖМИ E" end
+        targetBlockPosition, targetNodePosition = nil, nil
+        -- Mining and placement are separate actions: keep both targets when
+        -- aiming at terrain so the build button can place on the surface.
+        local p = hit.Position + hit.Normal * 2.01
+        local function snap(n) return math.floor(n / 4 + 0.5) * 4 end
+        targetPosition = Vector3.new(snap(p.X), snap(p.Y - 2) + 2, snap(p.Z))
+        ghost.Position, ghost.Transparency = targetPosition, 0.45
+        if targetVoxel then hint.Text = "МИР · СЛОЙ " .. (depth + 1) .. " / 45 · ЛКМ / E: ДОБЫТЬ · ПОСТАВИТЬ: СТРОИТЬ" end
         return
     end
     targetVoxel = nil
     local kind = picked and picked:GetAttribute("ResourceKind")
-    if picked and picked:IsA("BasePart") and (kind == "Dirt" or kind == "Stone" or kind == "Ore") then
-        local names = {Dirt = "ЗЕМЛЯ", Stone = "КАМЕНЬ", Ore = "РУДА"}
+    if picked and picked:IsA("BasePart") and (kind == "Dirt" or kind == "Stone" or kind == "Ore" or kind == "Wood" or kind == "Leaf") then
+        local names = {Dirt = "ЗЕМЛЯ", Stone = "КАМЕНЬ", Ore = "РУДА", Wood = "ДЕРЕВО", Leaf = "ЛИСТВА"}
         targetNodePosition = picked.Position
         targetPosition, targetBlockPosition = nil, nil
         ghost.Transparency = 1

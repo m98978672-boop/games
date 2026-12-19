@@ -41,6 +41,7 @@ Instance={new=function(kind) return make(kind) end}
 Vector2={new=function(x,y) return {X=x,Y=y} end}
 local vmeta={}
 vmeta.__mul=function(v,n) return Vector3.new(v.X*n,v.Y*n,v.Z*n) end
+vmeta.__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 vmeta.__sub=function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 Vector3={new=function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vmeta) end}
 RaycastParams={new=function() return {} end}
@@ -134,8 +135,15 @@ assert(sent[4] and sent[4][1]=='Mine' and sent[4][2]==-36, 'mobile mine button m
 local voxel=make('Part','VoxelChunk'); voxel:SetAttribute('VoxelChunk',true)
 services.Workspace.nextRayHit={Instance=voxel,Position=Vector3.new(66,0,-14),Normal=Vector3.new(0,1,0)}
 services.UserInputService.InputBegan:Fire(click,false)
-assert(sent[5] and sent[5][1]=='MineVoxel' and sent[5][2]==0 and sent[5][3]==0 and sent[5][4]==0, 'click should identify the surface voxel')
+assert(sent[5] and sent[5][1]=='MineVoxel' and sent[5][2]==49 and sent[5][3]==0 and sent[5][4]==29, 'click should identify the surface voxel')
 now=now+0.8; services.RunService.RenderStepped:Fire(0.11)
 assert(sent[6] and sent[6][1]=='MineVoxel', 'held input must repeat voxel mining')
 services.UserInputService.InputEnded:Fire(click)
+local function findBuild(node)
+    if node.ClassName=='TextButton' and node.Text=='ПОСТАВИТЬ' then return node end
+    for _,child in ipairs(node:GetChildren()) do local found=findBuild(child); if found then return found end end
+end
+assert(findBuild(hud),'missing build button').Activated:Fire()
+assert(sent[7] and sent[7][1]=='Place' and sent[7][3]==68 and sent[7][4]==2 and sent[7][5]==-12,
+    'building target must remain available while aiming at terrain')
 print('Client bootstrap: lobby, HUD, resource and voxel mining, mobile input passed')

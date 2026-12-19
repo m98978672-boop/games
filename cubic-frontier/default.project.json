@@ -28,6 +28,9 @@
         "$properties": {
           "Disabled": false
         }
+      },
+      "VoxelRuntime": {
+        "$path": "src/server/VoxelRuntime.lua"
       }
     },
     "StarterPlayer": {

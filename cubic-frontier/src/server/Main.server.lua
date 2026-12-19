@@ -10,6 +10,7 @@ local Tech = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Tech
 local VoxelGrid = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VoxelGrid"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local GridNav = require(script.Parent:WaitForChild("GridNav"))
+local VoxelRuntime = require(script.Parent:WaitForChild("VoxelRuntime"))
 local storeOK, store = pcall(function()
     return game:GetService("DataStoreService"):GetDataStore("CubicFrontierProgress_v1")
 end)
@@ -90,15 +91,12 @@ end
 
 -- The fallback also lets source-only deployments build the scenery at runtime.
 if not permanent:FindFirstChild("ArenaGround") then
--- Large static slabs instead of thousands of individual terrain blocks.
-for _, slab in ipairs({{-32, 0, 192, 256}, {112, 0, 32, 256}, {80, -72, 32, 112}, {80, 72, 32, 112}}) do
-    part(permanent, "ArenaGround", Vector3.new(slab[3], 8, slab[4]), Vector3.new(slab[1], -4, slab[2]), colors.dirt, Enum.Material.Ground)
-    part(permanent, "GrassTop", Vector3.new(slab[3], 1, slab[4]), Vector3.new(slab[1], -0.5, slab[2]), colors.grass, Enum.Material.Grass)
-end
-part(permanent, "VoxelPreview", Vector3.new(32, 4, 32), Vector3.new(80, -2, 0), colors.grass, Enum.Material.Grass)
-part(permanent, "VoxelBedrock", Vector3.new(32, 4, 32), Vector3.new(80, -182, 0), colors.dark, Enum.Material.Slate)
-for _, x in ipairs({62, 98}) do part(permanent, "VoxelWall", Vector3.new(4, 172, 40), Vector3.new(x, -94, 0), colors.stone, Enum.Material.Slate) end
-for _, z in ipairs({-18, 18}) do part(permanent, "VoxelWall", Vector3.new(32, 172, 4), Vector3.new(80, -94, z), colors.stone, Enum.Material.Slate) end
+-- Editor preview and an indestructible floor around the procedural world.
+part(permanent, "ArenaGround", Vector3.new(256, 8, 256), Vector3.new(-2, -4, -2), colors.dirt, Enum.Material.Ground)
+part(permanent, "GrassTop", Vector3.new(256, 1, 256), Vector3.new(-2, -0.5, -2), colors.grass, Enum.Material.Grass)
+part(permanent, "VoxelBedrock", Vector3.new(256, 4, 256), Vector3.new(-2, -182, -2), colors.dark, Enum.Material.Slate)
+for _, x in ipairs({-132, 128}) do part(permanent, "VoxelWall", Vector3.new(4, 180, 260), Vector3.new(x, -90, -2), colors.stone, Enum.Material.Slate) end
+for _, z in ipairs({-132, 128}) do part(permanent, "VoxelWall", Vector3.new(256, 180, 4), Vector3.new(-2, -90, z), colors.stone, Enum.Material.Slate) end
 part(permanent, "BaseFloor", Vector3.new(36, 0.3, 36), Vector3.new(0, 0.15, 0), colors.stone, Enum.Material.Slate)
 for _, x in ipairs({-1, 1}) do
     for _, z in ipairs({-1, 1}) do
@@ -124,8 +122,6 @@ for _, x in ipairs({-32, 32}) do
     end
 end
 end
-local mineMarker = permanent:FindFirstChild("MineMarker")
-if mineMarker then label(mineMarker, "ШАХТА · ДОБЫВАЙ ВНИЗ", colors.gold, 180) end
 -- Keep the prototype self-contained; no external asset IDs are required.
 local lighting = game:GetService("Lighting")
 lighting.ClockTime = 14
@@ -161,6 +157,8 @@ local surfaceOriginal = {}
 local dirt = 0
 local stone = 0
 local ore = 0
+local wood = 0
+local trees = {}
 local blockCount = 0
 local blocks = {}
 local nodes = {}
@@ -168,7 +166,7 @@ local bots = {}
 local siteClaims = {}
 local enemies = {}
 local crystal
-local voxelData, voxelRoot, voxelChunks
+local voxelWorld
 local voxelTokens, voxelLast = 4, 0
 local spawnQueued = 0
 local matchRunning = false
@@ -273,6 +271,7 @@ local function setState()
     state:SetAttribute("Dirt", dirt)
     state:SetAttribute("Stone", stone)
     state:SetAttribute("Ore", ore)
+    state:SetAttribute("Wood", wood)
     state:SetAttribute("Blocks", blockCount)
     state:SetAttribute("BlockLimit", Config.BuildLimit)
     state:SetAttribute("Enemies", #enemies + spawnQueued)
@@ -389,6 +388,10 @@ local function canPlace(kind, x, y, z)
     if math.abs(x - Config.ArenaSpawn.X) < 8 and math.abs(z - Config.ArenaSpawn.Z) < 8 then return false end
     if math.abs(math.abs(x) - 18) < 5 and math.abs(math.abs(z) - 18) < 5 then return false end
     if blocks[key(x, y, z)] or (y > 2 and not blocks[key(x, y - 4, z)]) then return false end
+    if y == 2 and voxelWorld then
+        local vx, _, vz = VoxelGrid.cellAt(x, -0.01, z)
+        if not vx or not voxelWorld.data:kind(vx, 0, vz) then return false end
+    end
     if dirt < spec.dirt or stone < spec.stone or ore < spec.ore then return false end
     for _, node in ipairs(nodes) do
         if node.amount > 0 and math.abs(node.part.Position.Y - y) < 8 and math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
@@ -441,7 +444,8 @@ end
 local function addResource(kind, amount)
     if kind == "Dirt" then dirt = math.min(999, dirt + amount)
     elseif kind == "Stone" then stone = math.min(999, stone + amount)
-    elseif kind == "Ore" then ore = math.min(999, ore + amount) end
+    elseif kind == "Ore" then ore = math.min(999, ore + amount)
+    elseif kind == "Wood" then wood = math.min(999, wood + amount) end
 end
 local function takeFromNode(node, amount)
     local taken = math.min(amount, node.amount)
@@ -461,6 +465,18 @@ local function takeFromNode(node, amount)
         node.part.CanQuery = false
         if node.mark then node.mark.Transparency = 1 end
         if node.tag and node.tag.Parent then node.tag.Parent.Enabled = false end
+        if node.tree and node.kind == "Wood" then
+            -- Remove unsupported tree blocks above a broken trunk; no item drops for collapse.
+            for _, other in ipairs(node.tree) do
+                if other ~= node and other.amount > 0 and other.part.Position.Y > node.part.Position.Y then
+                    other.amount = 0
+                    other.part:SetAttribute("Remaining", 0)
+                    other.part.Transparency = 1
+                    other.part.CanCollide, other.part.CanQuery = false, false
+                    remote:FireAllClients("BlockDestroyed", other.part.Position)
+                end
+            end
+        end
     end
     return taken
 end
@@ -673,70 +689,63 @@ local function updateSurface(stage)
             end
         end
     end
-    if voxelChunks then
-        for _, chunk in pairs(voxelChunks) do
-            for _, object in ipairs(chunk:GetChildren()) do
-                if object:GetAttribute("TopLayer") then
-                    object.Color = stage == "Grass" and colors.grass or stage == "Dust" and Color3.fromRGB(163, 150, 129) or colors.dirt
-                    object.Material = stage == "Grass" and Enum.Material.Grass or stage == "Dust" and Enum.Material.SmoothPlastic or Enum.Material.Ground
-                end
+    if voxelWorld then voxelWorld:setStage() end
+end
+local arenaPreview = {}
+local previewNames = {ArenaGround=true, GrassTop=true, GrassTile=true, BaseFloor=true, CourtyardTile=true,
+    CornerStone=true, HillBase=true, HillMiddle=true, HillTop=true, TreeTrunk=true, TreeLeaves=true}
+local function setVoxelPreview(hidden)
+    for _, object in ipairs(permanent:GetChildren()) do
+        if object:IsA("BasePart") and previewNames[object.Name] then
+            if hidden then
+                arenaPreview[object] = {object.Transparency, object.CanCollide, object.CanQuery}
+                object.Transparency, object.CanCollide, object.CanQuery = 1, false, false
+            elseif arenaPreview[object] then
+                object.Transparency, object.CanCollide, object.CanQuery = table.unpack(arenaPreview[object])
+                arenaPreview[object] = nil
             end
         end
     end
 end
-local function setVoxelPreview(hidden)
-    local preview = permanent:FindFirstChild("VoxelPreview")
-    if preview then
-        preview.Transparency = hidden and 1 or 0
-        preview.CanCollide = not hidden
-        preview.CanQuery = not hidden
-    end
-end
-local function rebuildVoxelChunk(cx, cz)
-    local chunkKey = tostring(cx) .. ":" .. tostring(cz)
-    local previous = voxelChunks[chunkKey]
-    local folder = Instance.new("Folder")
-    folder.Name = "Chunk_" .. cx .. "_" .. cz
-    folder.Parent = voxelRoot
-    for _, box in ipairs(voxelData:mesh(cx, cz)) do
-        local size = Vector3.new(box.sx * 4, box.sd * 4, box.sz * 4)
-        local position = Vector3.new(VoxelGrid.X0 + (box.x + box.sx / 2) * 4,
-            -(box.d + box.sd / 2) * 4, VoxelGrid.Z0 + (box.z + box.sz / 2) * 4)
-        local isTop = box.kind == "Top"
-        local color = isTop and (surfaceStage == "Grass" and colors.grass or surfaceStage == "Dust" and Color3.fromRGB(163, 150, 129) or colors.dirt)
-            or box.kind == "Dirt" and colors.dirt or box.kind == "Ore" and colors.gold or colors.stone
-        local material = isTop and (surfaceStage == "Grass" and Enum.Material.Grass or surfaceStage == "Dust" and Enum.Material.SmoothPlastic or Enum.Material.Ground)
-            or box.kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate
-        local object = part(folder, "VoxelChunk", size, position, color, material)
-        object:SetAttribute("TopLayer", isTop)
-        object:SetAttribute("VoxelChunk", true)
-        object:SetAttribute("ChunkX", cx)
-        object:SetAttribute("ChunkZ", cz)
-    end
-    voxelChunks[chunkKey] = folder
-    if previous then previous:Destroy() end
-end
 local function resetRound()
     dynamic:ClearAllChildren()
-    blocks, nodes, bots, enemies, siteClaims = {}, {}, {}, {}, {}
+    blocks, nodes, bots, enemies, siteClaims, trees = {}, {}, {}, {}, {}, {}
     blockCount, spawnQueued = 0, 0
-    dirt, stone, ore = Config.StartingDirt, Config.StartingStone, Config.StartingOre
+    dirt, stone, ore, wood = Config.StartingDirt, Config.StartingStone, Config.StartingOre, 0
     crystalHealth, crystalMax, crystalLevel = Config.CrystalHealth, Config.CrystalHealth, 1
     healer, nextHeal, toolLevel = nil, 0, 1
     swordCrafted, armorCrafted, dustMatures = false, false, nil
     research = {}
     updateSurface("Grass")
-    voxelData, voxelChunks = VoxelGrid.new(), {}
     voxelTokens, voxelLast = 4, os.clock()
-    voxelRoot = Instance.new("Folder")
-    voxelRoot.Name = "VoxelMine"
-    voxelRoot.Parent = dynamic
-    for cx = 0, 1 do for cz = 0, 1 do rebuildVoxelChunk(cx, cz) end end
+    voxelWorld = VoxelRuntime.new(dynamic, VoxelGrid, part, function() return surfaceStage end, Players, rootOf)
+    voxelWorld:initialize()
     setVoxelPreview(true)
     local pedestal = part(dynamic, "CrystalPedestal", Vector3.new(10, 2, 10), Vector3.new(0, 1, 0), colors.dark, Enum.Material.Slate)
     crystal = part(dynamic, "Crystal", Vector3.new(4, 8, 4), Vector3.new(0, 6, 0), colors.cyan, Enum.Material.Neon)
     crystal.Orientation = Vector3.new(0, 45, 0)
     label(crystal, "КРИСТАЛЛ", colors.cyan)
+    -- Trees are real mineable 4×4×4 blocks, rather than static scenery.
+    for _, position in ipairs({{-76,-56}, {-76,0}, {-76,56}, {76,-56}, {76,56},
+        {-52,-76}, {0,-80}, {52,-76}, {-52,76}, {0,80}, {52,76}}) do
+        local tree = {}
+        local tx, tz = position[1], position[2]
+        trees[key(tx, 0, tz)] = tree
+        local function addTreeBlock(x, y, z, kind)
+            local color = kind == "Wood" and Color3.fromRGB(102,72,47) or Color3.fromRGB(62,120,56)
+            local block = part(dynamic, kind == "Wood" and "TreeWood" or "TreeLeaf", Vector3.new(4,4,4), Vector3.new(x,y,z), color)
+            local capacity = kind == "Wood" and 3 or 1
+            block:SetAttribute("ResourceKind", kind)
+            block:SetAttribute("Capacity", capacity)
+            block:SetAttribute("Remaining", capacity)
+            local entry = {part=block, kind=kind, amount=capacity, tree=tree}
+            table.insert(tree, entry)
+            table.insert(nodes, entry)
+        end
+        for _, y in ipairs({2,6,10}) do addTreeBlock(tx,y,tz,"Wood") end
+        for _, dx in ipairs({-4,0,4}) do for _, dz in ipairs({-4,0,4}) do addTreeBlock(tx+dx,14,tz+dz,"Leaf") end end
+        for _, offset in ipairs({{0,0},{-4,0},{4,0},{0,-4},{0,4}}) do addTreeBlock(tx+offset[1],18,tz+offset[2],"Leaf") end
+    end
     local deposits = {
         {Vector3.new(-36, 0, -28), "Stone"}, {Vector3.new(36, 0, -28), "Stone"},
         {Vector3.new(-36, 0, 28), "Dirt"}, {Vector3.new(36, 0, 28), "Dirt"},
@@ -799,7 +808,7 @@ local function finishMatch(won)
     end
     dynamic:ClearAllChildren()
     setVoxelPreview(false)
-    voxelData, voxelRoot, voxelChunks = nil, nil, nil
+    voxelWorld = nil
     bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
     blockCount, spawnQueued = 0, 0
     setState()
@@ -865,6 +874,7 @@ local function runMatch()
             announce("Пыль превратилась в землю!")
         end
         if Rules.recoveryWave(wave) then
+            if voxelWorld then voxelWorld:beginRestore() end
             updateSurface("Dust")
             dustMatures = Rules.dustMaturesAt(wave)
             announce("Поверхность покрылась одним слоем пыли на три волны!")
@@ -911,7 +921,7 @@ local function runMatch()
         setNight(false)
         dynamic:ClearAllChildren()
         setVoxelPreview(false)
-        voxelData, voxelRoot, voxelChunks = nil, nil, nil
+        voxelWorld = nil
         bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
         blockCount, spawnQueued = 0, 0
         setState()
@@ -990,10 +1000,11 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
     local root = rootOf(player)
     if not root then return end
     if action == "MineVoxel" and canAct(player, "Mine", 0.7) then
-        if not validNumber(a) or not validNumber(b) or not validNumber(c) or not VoxelGrid.valid(a, b, c) or not voxelData then return end
-        local kind = voxelData:kind(a, b, c)
-        if not kind then return end
+        if not validNumber(a) or not validNumber(b) or not validNumber(c) or not VoxelGrid.valid(a, b, c) or not voxelWorld then return end
         local x, y, z = VoxelGrid.center(a, b, c)
+        -- The crystal and respawn column are reserved, including underground.
+        if (math.abs(x) < 10 and math.abs(z) < 10)
+            or (math.abs(x - Config.ArenaSpawn.X) < 8 and math.abs(z - Config.ArenaSpawn.Z) < 8) then return end
         local target = Vector3.new(x, y, z)
         local direction = target - root.Position
         if direction.Magnitude > 16 or direction.Magnitude < 0.01 then return end
@@ -1002,9 +1013,8 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         params.FilterDescendantsInstances = player.Character and {player.Character} or {}
         local hit = Workspace:Raycast(root.Position, direction, params)
         local cx, cz = math.floor(a / VoxelGrid.CHUNK), math.floor(c / VoxelGrid.CHUNK)
-        local chunk = voxelChunks[tostring(cx) .. ":" .. tostring(cz)]
+        local chunk = voxelWorld.chunks[tostring(cx) .. ":" .. tostring(cz)]
         if not hit or not hit.Instance or hit.Instance.Parent ~= chunk then return end
-        -- The ray must enter exactly the requested cell, not a hidden voxel inside a merged cuboid.
         local entry = hit.Position + direction.Unit * 0.05
         local hx, hd, hz = VoxelGrid.cellAt(entry.X, entry.Y, entry.Z)
         if hx ~= a or hd ~= b or hz ~= c then return end
@@ -1013,8 +1023,27 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         voxelLast = now
         if voxelTokens < 1 then return end
         voxelTokens = voxelTokens - 1
-        if voxelData:mine(a, b, c) then
-            rebuildVoxelChunk(cx, cz)
+        if not voxelWorld:makeRoom(cx, cz) then
+            remote:FireClient(player, "Notice", "Слишком много активных участков. Попробуйте позже.")
+            return
+        end
+        local kind = voxelWorld.data:mine(a, b, c)
+        voxelWorld:render(cx, cz)
+        if kind then
+            if b == 0 then
+                local supported = blocks[key(x, 2, z)]
+                if supported then destroyBlock(supported, true) end
+                local tree = trees[key(x, 0, z)]
+                if tree then
+                    for _, node in ipairs(tree) do
+                        if node.amount > 0 then
+                            node.amount = 0; node.part:SetAttribute("Remaining", 0)
+                            node.part.Transparency = 1; node.part.CanCollide = false; node.part.CanQuery = false
+                            remote:FireAllClients("BlockDestroyed", node.part.Position)
+                        end
+                    end
+                end
+            end
             local resourceKind = kind == "Top" and "Dirt" or kind
             addResource(resourceKind, 1)
             if contributions[player] then contributions[player].mined = contributions[player].mined + 1 end
@@ -1345,7 +1374,7 @@ local function doBotWork(bot, now, step)
         else
             if not bot.node and now >= bot.nextTask then
                 for _, node in ipairs(nodes) do
-                    if node.amount > 0 and node.part.Position.Y > -10 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
+                    if node.amount > 0 and node.kind ~= "Leaf" and node.part.Position.Y > -10 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
                 end
                 bot.nextTask = now + 2
             end
@@ -1464,10 +1493,17 @@ end
 -- One bounded simulation loop for all NPCs; no per-NPC scripts or pathfinding storms.
 local accumulator = 0
 local botSync = 0
+local voxelSync = 0
 RunService.Heartbeat:Connect(function(dt)
     if not matchRunning or (phase ~= "Preparation" and phase ~= "Wave" and phase ~= "Intermission") then return end
     accumulator = accumulator + math.min(dt, 0.5)
     botSync = botSync + dt
+    voxelSync = voxelSync + dt
+    if voxelSync >= 1 and voxelWorld then
+        voxelSync = 0
+        voxelWorld:stepRestore()
+        voxelWorld:prefetch()
+    end
     if botSync >= 3 then botSync = 0; syncBots() end
     if accumulator < 0.2 then return end
     local step = math.min(accumulator, 0.4)

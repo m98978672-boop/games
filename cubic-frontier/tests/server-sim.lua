@@ -192,25 +192,42 @@ assert(state:GetAttribute('Bots') == 7)
 local bot=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round'):WaitForChild('AllyBot')
 assert(bot:WaitForChild('Head').Size.X==head.Size.X and bot:WaitForChild('Head').Size.Y==head.Size.Y, 'players and ally bots must have matching head size')
 assert(bot:WaitForChild('Body').Size.X==2 and bot:WaitForChild('Body').Size.Y==2 and bot:WaitForChild('Head'):FindFirstChild('CubicFace'), 'ally rig and face should match player style')
-if arg and arg[1]=='voxel' then
+if arg and arg[1]=='tree' then
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
-    local mine=round:WaitForChild('VoxelMine')
-    local chunk=mine:WaitForChild('Chunk_0_0')
+    local trunk
+    for _,obj in ipairs(round:GetChildren()) do
+        if obj.Name=='TreeWood' and obj.Position.X==-76 and obj.Position.Y==2 and obj.Position.Z==-56 then trunk=obj; break end
+    end
+    assert(trunk)
+    root.Position=Vector3.new(-76,4,-48)
+    now=now+1; remote.OnServerEvent:Fire(player,'Mine',-76,2,-56)
+    assert(state:GetAttribute('Wood')==3 and trunk:GetAttribute('Remaining')==0, 'tree trunk produces wood')
+    for _,obj in ipairs(round:GetChildren()) do
+        if (obj.Name=='TreeWood' or obj.Name=='TreeLeaf') and math.abs(obj.Position.X+76)<=4 and math.abs(obj.Position.Z+56)<=4 then
+            assert(obj:GetAttribute('Remaining')==0, 'tree above a broken trunk must collapse')
+        end
+    end
+    print('Server simulation: tree harvesting, wood and canopy collapse passed')
+    return
+elseif arg and arg[1]=='voxel' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local mine=round:WaitForChild('VoxelWorld')
+    local chunk=mine:WaitForChild('Chunk_12_7')
     local hitPart
     for _,part in ipairs(chunk:GetChildren()) do
-        if part.Position.X-part.Size.X/2<=66 and part.Position.X+part.Size.X/2>=66
-            and part.Position.Z-part.Size.Z/2<=-14 and part.Position.Z+part.Size.Z/2>=-14
+        if part.Position.X-part.Size.X/2<=68 and part.Position.X+part.Size.X/2>=68
+            and part.Position.Z-part.Size.Z/2<=-12 and part.Position.Z+part.Size.Z/2>=-12
             and part.Position.Y+part.Size.Y/2==0 then hitPart=part; break end
     end
     assert(hitPart and hitPart:GetAttribute('VoxelChunk'))
-    root.Position=Vector3.new(66,4,-14)
-    services.Workspace.rayHit={Instance=hitPart,Position=Vector3.new(66,0,-14)}
+    root.Position=Vector3.new(68,4,-12)
+    services.Workspace.rayHit={Instance=hitPart,Position=Vector3.new(68,0,-12)}
     local start=state:GetAttribute('Dirt')
-    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',0,1,0)
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',49,1,29)
     assert(state:GetAttribute('Dirt')==start, 'cannot mine a hidden cell inside a merged cuboid')
-    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',0,0,0)
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',49,0,29)
     assert(state:GetAttribute('Dirt')==start+1 and not hitPart.Parent, 'surface voxel is mined and chunk rebuilt')
-    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',0,0,0)
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',49,0,29)
     assert(state:GetAttribute('Dirt')==start+1, 'removed voxel cannot be mined twice')
     services.Workspace.rayHit=nil
     print('Server simulation: voxel validation, hidden-cell rejection and chunk rebuild passed')
