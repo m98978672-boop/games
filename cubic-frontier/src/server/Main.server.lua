@@ -1,0 +1,1181 @@
+-- Cubic Frontier: server owns the match, resources, combat and NPC simulation.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
+local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
+local GridNav = require(script.Parent:WaitForChild("GridNav"))
+local store = game:GetService("DataStoreService"):GetDataStore("CubicFrontierProgress_v1")
+local progress = ProgressService.new(store)
+local serverId = game:GetService("HttpService"):GenerateGUID(false)
+
+local remote = Instance.new("RemoteEvent")
+remote.Name = "CubicAction"
+remote.Parent = ReplicatedStorage
+local state = Instance.new("Folder")
+state.Name = "CubicState"
+state.Parent = ReplicatedStorage
+
+local world = Instance.new("Folder")
+world.Name = "CubicFrontierWorld"
+world.Parent = Workspace
+local permanent = Instance.new("Folder")
+permanent.Name = "Scenery"
+permanent.Parent = world
+local dynamic = Instance.new("Folder")
+dynamic.Name = "Round"
+dynamic.Parent = world
+
+local function part(parent, name, size, position, color, material)
+    local p = Instance.new("Part")
+    p.Name = name
+    p.Anchored = true
+    p.Size = size
+    p.Position = position
+    p.Color = color
+    p.Material = material or Enum.Material.SmoothPlastic
+    p.TopSurface = Enum.SurfaceType.Smooth
+    p.BottomSurface = Enum.SurfaceType.Smooth
+    p.Parent = parent
+    return p
+end
+
+local colors = {
+    grass = Color3.fromRGB(90, 143, 72), dirt = Color3.fromRGB(120, 81, 55),
+    stone = Color3.fromRGB(111, 120, 117), dark = Color3.fromRGB(43, 52, 57),
+    cyan = Color3.fromRGB(97, 226, 218), gold = Color3.fromRGB(238, 196, 108),
+}
+local function label(adornee, text, color, width)
+    local gui = Instance.new("BillboardGui")
+    gui.Size = UDim2.fromOffset(width or 140, 36)
+    gui.StudsOffset = Vector3.new(0, 4.5, 0)
+    gui.AlwaysOnTop = true
+    gui.Parent = adornee
+    local t = Instance.new("TextLabel")
+    t.Size = UDim2.fromScale(1, 1)
+    t.BackgroundTransparency = 1
+    t.Text = text
+    t.Font = Enum.Font.GothamBold
+    t.TextSize = 14
+    t.TextColor3 = color or Color3.new(1, 1, 1)
+    t.TextStrokeTransparency = 0.35
+    t.Parent = gui
+    return t
+end
+
+-- Large static slabs instead of thousands of individual terrain blocks.
+part(permanent, "ArenaGround", Vector3.new(224, 8, 224), Vector3.new(0, -4, 0), colors.dirt, Enum.Material.Ground)
+part(permanent, "GrassTop", Vector3.new(224, 1, 224), Vector3.new(0, -0.5, 0), colors.grass, Enum.Material.Grass)
+part(permanent, "BaseFloor", Vector3.new(36, 0.3, 36), Vector3.new(0, 0.15, 0), colors.stone, Enum.Material.Slate)
+for _, x in ipairs({-1, 1}) do
+    for _, z in ipairs({-1, 1}) do
+        part(permanent, "CornerStone", Vector3.new(4, 8, 4), Vector3.new(x * 18, 4, z * 18), colors.stone, Enum.Material.Slate)
+    end
+end
+-- Three materials and a few merged corner hills; no voxel-sized terrain grid.
+for _, x in ipairs({-88, 88}) do
+    for _, z in ipairs({-88, 88}) do
+        part(permanent, "HillBase", Vector3.new(28, 4, 28), Vector3.new(x, 2, z), colors.dirt, Enum.Material.Ground)
+        part(permanent, "HillMiddle", Vector3.new(20, 4, 20), Vector3.new(x, 6, z), colors.stone, Enum.Material.Slate)
+        part(permanent, "HillTop", Vector3.new(12, 2, 12), Vector3.new(x, 9, z), colors.grass, Enum.Material.Grass)
+    end
+end
+local lobby = Config.LobbyPosition
+part(permanent, "LobbyBase", Vector3.new(86, 4, 70), lobby - Vector3.new(0, 4, 0), colors.dirt, Enum.Material.Ground)
+part(permanent, "LobbyGrass", Vector3.new(86, 1, 70), lobby - Vector3.new(0, 1.5, 0), colors.grass, Enum.Material.Grass)
+part(permanent, "LobbyPath", Vector3.new(20, 0.3, 35), lobby + Vector3.new(0, -0.85, -4), colors.stone, Enum.Material.Slate)
+for _, x in ipairs({-32, 32}) do
+    for _, z in ipairs({-24, 24}) do
+        local post = part(permanent, "LobbyPillar", Vector3.new(4, 13, 4), lobby + Vector3.new(x, 5, z), colors.stone, Enum.Material.Slate)
+        part(permanent, "PillarLight", Vector3.new(3, 2, 3), post.Position + Vector3.new(0, 7.5, 0), colors.cyan, Enum.Material.Neon)
+    end
+end
+local sign = part(permanent, "LobbySign", Vector3.new(20, 8, 2), lobby + Vector3.new(0, 7, -27), colors.dark)
+label(sign, "КУБИЧЕСКИЙ РУБЕЖ", colors.cyan, 230)
+-- Keep the prototype self-contained; no external asset IDs are required.
+local lighting = game:GetService("Lighting")
+lighting.ClockTime = 14
+lighting.Brightness = 2
+lighting.Ambient = Color3.fromRGB(125, 137, 133)
+
+local joined = {}
+local cooldowns = {}
+local contributions = {}
+local phase = "Lobby"
+local roundNumber = 0
+local wave = 0
+local remaining = 0
+local crystalHealth = Config.CrystalHealth
+local crystalMax, crystalLevel = Config.CrystalHealth, 1
+local healer, nextHeal = nil, 0
+local toolLevel = 1
+local dirt = 0
+local stone = 0
+local ore = 0
+local blockCount = 0
+local blocks = {}
+local nodes = {}
+local bots = {}
+local siteClaims = {}
+local enemies = {}
+local crystal
+local spawnQueued = 0
+local matchRunning = false
+local profileRevisions, pendingAwards, cosmeticBusy = {}, {}, {}
+local closing = false
+local function playerPresent(player) return player.Parent == Players end
+local function applyCosmetic(player, style)
+    local character = player.Character
+    if not character then return end
+    local old = character:FindFirstChild("CubicCosmetic")
+    if old then old:Destroy() end
+    if style ~= "Azure" and style ~= "Gold" then return end
+    local glow = Instance.new("Highlight")
+    glow.Name = "CubicCosmetic"
+    glow.Adornee = character
+    glow.DepthMode = Enum.HighlightDepthMode.Occluded
+    glow.FillTransparency = 0.85
+    glow.OutlineTransparency = 0
+    glow.FillColor = style == "Azure" and Color3.fromRGB(90, 220, 230) or Color3.fromRGB(245, 195, 90)
+    glow.OutlineColor = glow.FillColor
+    glow.Parent = character
+end
+local function publishProfile(player, profile)
+    if not playerPresent(player) then return end
+    local previous = profileRevisions[player] or -1
+    if profile.revision < previous then return end
+    profileRevisions[player] = profile.revision
+    player:SetAttribute("Coins", profile.coins)
+    player:SetAttribute("Wins", profile.wins)
+    player:SetAttribute("Matches", profile.matches)
+    player:SetAttribute("Cosmetic", profile.selected)
+    player:SetAttribute("OwnAzure", profile.owned.Azure == true)
+    player:SetAttribute("OwnGold", profile.owned.Gold == true)
+    applyCosmetic(player, profile.selected)
+    player:SetAttribute("Level", math.floor(profile.matches / 5) + 1)
+    player:SetAttribute("ProfileStatus", (player:GetAttribute("PendingAwards") or 0) > 0 and "Сохранение" or "Сохранено")
+end
+local function loadProfile(player)
+    for attempt = 1, 3 do
+        if not playerPresent(player) then return end
+        local ok, profile = progress:load(player.UserId)
+        if ok then publishProfile(player, profile); return end
+        if attempt < 3 then task.wait(attempt * 2) end
+    end
+    if playerPresent(player) and profileRevisions[player] == nil then player:SetAttribute("ProfileStatus", "Сохранение недоступно") end
+end
+local function tryAward(job)
+    if job.done then return end
+    local ok, result = progress:award(job.userId, job.id, job.coins, job.won)
+    if ok and not job.done then
+        job.done = true
+        pendingAwards[job.id] = nil
+        if playerPresent(job.player) then
+            local count = math.max(0, (job.player:GetAttribute("PendingAwards") or 1) - 1)
+            job.player:SetAttribute("PendingAwards", count)
+            job.player:SetAttribute("ProfileStatus", count > 0 and "Сохранение" or "Сохранено")
+            publishProfile(job.player, result)
+        end
+    elseif not ok and playerPresent(job.player) then
+        job.player:SetAttribute("ProfileStatus", "Ошибка сохранения — повтор")
+    end
+end
+local function queueAward(player, amount, won)
+    local id = serverId .. ":" .. roundNumber .. ":" .. player.UserId
+    if pendingAwards[id] then return end
+    local job = {id = id, player = player, userId = player.UserId, coins = amount, won = won, done = false}
+    pendingAwards[id] = job
+    player:SetAttribute("PendingAwards", (player:GetAttribute("PendingAwards") or 0) + 1)
+    player:SetAttribute("ProfileStatus", "Сохранение")
+    task.spawn(function()
+        local waitTime = 2
+        while not job.done and not closing do
+            tryAward(job)
+            if not job.done then task.wait(waitTime); waitTime = math.min(waitTime * 2, 30) end
+        end
+    end)
+end
+game:BindToClose(function()
+    closing = true
+    -- UpdateAsync + receipt makes this safe even if an earlier attempt is still in flight.
+    for _, job in pairs(pendingAwards) do task.spawn(tryAward, job) end
+    local deadline = os.clock() + 25
+    while next(pendingAwards) and os.clock() < deadline do task.wait(0.25) end
+end)
+
+local function setState()
+    state:SetAttribute("Phase", phase)
+    state:SetAttribute("Wave", wave)
+    state:SetAttribute("Time", math.max(0, math.ceil(remaining)))
+    state:SetAttribute("CrystalHealth", math.max(0, crystalHealth))
+    state:SetAttribute("CrystalMax", crystalMax)
+    state:SetAttribute("CrystalLevel", crystalLevel)
+    state:SetAttribute("Healer", healer ~= nil)
+    state:SetAttribute("ToolLevel", toolLevel)
+    state:SetAttribute("Dirt", dirt)
+    state:SetAttribute("Stone", stone)
+    state:SetAttribute("Ore", ore)
+    state:SetAttribute("Blocks", blockCount)
+    state:SetAttribute("BlockLimit", Config.BuildLimit)
+    state:SetAttribute("Enemies", #enemies + spawnQueued)
+    state:SetAttribute("Bots", #bots)
+    local roleCounts = { ["ДОБЫТЧИК"] = 0, ["СТРОИТЕЛЬ"] = 0, ["ЗАЩИТНИК"] = 0, ["РЕМОНТНИК"] = 0 }
+    for _, bot in ipairs(bots) do roleCounts[bot.role] = roleCounts[bot.role] + 1 end
+    state:SetAttribute("BotRoles", string.format("Д %d · С %d · З %d · Р %d", roleCounts["ДОБЫТЧИК"], roleCounts["СТРОИТЕЛЬ"], roleCounts["ЗАЩИТНИК"], roleCounts["РЕМОНТНИК"]))
+    local playerNames, botNames = {}, {}
+    for _, member in ipairs(Players:GetPlayers()) do
+        if joined[member] then table.insert(playerNames, (member.DisplayName or member.Name) .. " · ИГРОК") end
+    end
+    for i, bot in ipairs(bots) do table.insert(botNames, bot.role .. " " .. i .. " · БОТ") end
+    state:SetAttribute("PlayerRoster", table.concat(playerNames, "\n"))
+    state:SetAttribute("BotRoster", table.concat(botNames, "\n"))
+    state:SetAttribute("Round", roundNumber)
+end
+
+local function rootOf(player)
+    local character = player.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if root and humanoid and humanoid.Health > 0 then return root end
+    return nil
+end
+local function teleport(player, position)
+    local character = player.Character
+    if character then character:PivotTo(CFrame.new(position)) end
+end
+local function announce(text)
+    remote:FireAllClients("Notice", text)
+end
+local function participants()
+    local n = 0
+    for _, player in ipairs(Players:GetPlayers()) do
+        if joined[player] then n = n + 1 end
+    end
+    return n
+end
+local function key(x, y, z)
+    return tostring(x) .. ":" .. tostring(y) .. ":" .. tostring(z)
+end
+local function grid(value)
+    return Rules.snap(value, Config.Grid)
+end
+local function clearShot(from, to)
+    local delta = to - from
+    local count = math.ceil(delta.Magnitude / 3)
+    for i = 1, count do
+        local p = from + delta * (i / count)
+        if blocks[key(grid(p.X), 2, grid(p.Z))] then return false end
+    end
+    return true
+end
+local function visibleToPlayer(player, origin, target, expected)
+    local direction = target - origin
+    if direction.Magnitude < 0.01 then return true end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = player.Character and {player.Character} or {}
+    local hit = Workspace:Raycast(origin, direction, params)
+    return not hit or (expected ~= nil and hit.Instance == expected) or (hit.Position - target).Magnitude <= 3.6
+end
+local function destroyBlock(block, collapse)
+    if not block or not blocks[block.key] then return end
+    local pos = block.part.Position
+    blocks[block.key] = nil
+    blockCount = math.max(0, blockCount - 1)
+    remote:FireAllClients("BlockDestroyed", pos)
+    block.part:Destroy()
+    -- A column can be at most four blocks high; collapse costs a bounded number of removals.
+    if collapse then
+        for height = pos.Y + Config.Grid, 14, Config.Grid do
+            local above = blocks[key(pos.X, height, pos.Z)]
+            if not above then break end
+            destroyBlock(above, false)
+        end
+    end
+end
+-- A single block representation and validation path for humans and builders.
+local blockSpecs = Rules.Blocks
+local function canPlace(kind, x, y, z)
+    local spec = blockSpecs[kind]
+    if not spec or math.abs(x) > Config.BuildHalfSize or math.abs(z) > Config.BuildHalfSize or y < 2 or y > 14 then return false end
+    if blockCount >= Config.BuildLimit or (math.abs(x) < 10 and math.abs(z) < 10) then return false end
+    -- Preserve the shared spawn and the four static pillars.
+    if math.abs(x + 12) < 5 and math.abs(z) < 5 then return false end
+    if math.abs(x - Config.ArenaSpawn.X) < 8 and math.abs(z - Config.ArenaSpawn.Z) < 8 then return false end
+    if math.abs(math.abs(x) - 18) < 5 and math.abs(math.abs(z) - 18) < 5 then return false end
+    if blocks[key(x, y, z)] or (y > 2 and not blocks[key(x, y - 4, z)]) then return false end
+    if dirt < spec.dirt or stone < spec.stone or ore < spec.ore then return false end
+    for _, node in ipairs(nodes) do
+        if math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
+    end
+    local pos = Vector3.new(x, y, z)
+    for _, other in ipairs(Players:GetPlayers()) do
+        local root = rootOf(other)
+        if root and (root.Position - pos).Magnitude < 5 then return false end
+    end
+    for _, bot in ipairs(bots) do
+        if not bot.deadUntil and (bot.pos - Vector3.new(x, 0, z)).Magnitude < 4 then return false end
+    end
+    for _, enemy in ipairs(enemies) do
+        if not enemy.dead and (enemy.pos - Vector3.new(x, 0, z)).Magnitude < 4 then return false end
+    end
+    return true
+end
+local function placeBlock(kind, x, y, z, owner)
+    if not canPlace(kind, x, y, z) then return false end
+    local spec = blockSpecs[kind]
+    dirt, stone, ore = dirt - spec.dirt, stone - spec.stone, ore - spec.ore
+    local tint = kind == "Dirt" and colors.dirt or (kind == "Stone" and colors.stone or Color3.fromRGB(78, 95, 101))
+    local blockPart = part(dynamic, kind .. "Block", Vector3.new(4, 4, 4), Vector3.new(x, y, z), tint, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
+    blockPart:SetAttribute("Health", spec.health)
+    blockPart:SetAttribute("MaxHealth", spec.health)
+    local blockKey = key(x, y, z)
+    blocks[blockKey] = {part = blockPart, key = blockKey, kind = kind, health = spec.health, maxHealth = spec.health, owner = owner}
+    blockCount = blockCount + 1
+    remote:FireAllClients("BuildFX", blockPart.Position, kind)
+    return true
+end
+local function repairBlock(block)
+    if not block or not blocks[block.key] or block.health >= block.maxHealth then return false end
+    if block.kind == "Dirt" then
+        if dirt < 1 then return false end
+        dirt = dirt - 1
+    else
+        if stone < 1 then return false end
+        stone = stone - 1
+    end
+    block.health = math.min(block.maxHealth, block.health + 35)
+    block.part:SetAttribute("Health", block.health)
+    remote:FireAllClients("RepairFX", block.part.Position)
+    return true
+end
+local function addResource(kind, amount)
+    if kind == "Dirt" then dirt = math.min(999, dirt + amount)
+    elseif kind == "Stone" then stone = math.min(999, stone + amount)
+    elseif kind == "Ore" then ore = math.min(999, ore + amount) end
+end
+local function takeFromNode(node, amount)
+    local taken = math.min(amount, node.amount)
+    node.amount = node.amount - taken
+    if node.amount <= 0 then node.part.Transparency = 0.65 end
+    return taken
+end
+local function humanoidModel(name, position, bodyColor, accent, tag)
+    local model = Instance.new("Model")
+    model.Name = name
+    local root = part(model, "Body", Vector3.new(3, 4, 2), position + Vector3.new(0, 3, 0), bodyColor)
+    root.CanCollide = false
+    local head = part(model, "Head", Vector3.new(2.6, 2.6, 2.6), position + Vector3.new(0, 6.3, 0), accent)
+    head.CanCollide = false
+    for _, x in ipairs({-2.1, 2.1}) do
+        local arm = part(model, x < 0 and "LeftArm" or "RightArm", Vector3.new(1, 3.5, 1.2), position + Vector3.new(x, 3, 0), bodyColor)
+        arm.CanCollide = false
+    end
+    for _, x in ipairs({-0.8, 0.8}) do
+        local leg = part(model, x < 0 and "LeftLeg" or "RightLeg", Vector3.new(1, 2, 1.2), position + Vector3.new(x, 1, 0), colors.dark)
+        leg.CanCollide = false
+    end
+    for _, child in ipairs(model:GetChildren()) do
+        if child:IsA("BasePart") then child.CanTouch = false; child.CanQuery = false end
+    end
+    model.PrimaryPart = root
+    model.Parent = dynamic
+    local tagLabel = label(head, tag, nil, 130)
+    return model, tagLabel
+end
+local previousPositions = setmetatable({}, {__mode = "k"})
+local function moveModel(model, pos, target)
+    local direction = Vector3.new(target.X - pos.X, 0, target.Z - pos.Z)
+    if direction.Magnitude < 0.01 then direction = Vector3.new(0, 0, -1) end
+    local previous = previousPositions[model]
+    local bob = previous and (previous - pos).Magnitude > 0.05 and math.sin(os.clock() * 8) * 0.12 or 0
+    previousPositions[model] = pos
+    local body = pos + Vector3.new(0, 3 + bob, 0)
+    model:PivotTo(CFrame.lookAt(body, body + direction))
+end
+local function swing(model)
+    model:SetAttribute("Swing", (model:GetAttribute("Swing") or 0) + 1)
+end
+local function nearestEnemy(pos, radius)
+    local found, best = nil, radius
+    for _, enemy in ipairs(enemies) do
+        local distance = (enemy.pos - pos).Magnitude
+        if not enemy.dead and distance < best then found, best = enemy, distance end
+    end
+    return found
+end
+local function damageEnemy(enemy, amount, player)
+    if not enemy or enemy.dead then return end
+    local dealt = math.min(enemy.health, amount)
+    if player and contributions[player] then
+        contributions[player].damage = contributions[player].damage + dealt
+    end
+    enemy.health = enemy.health - amount
+    if player then remote:FireAllClients("Hit", enemy.pos + Vector3.new(0, 3, 0), dealt) end
+    if enemy.health <= 0 then
+        enemy.dead = true
+        remote:FireAllClients("EnemyDeath", enemy.pos + Vector3.new(0, 3, 0), enemy.kind)
+        if enemy.model.Parent then enemy.model:Destroy() end
+    end
+end
+local roles = {"ДОБЫТЧИК", "ДОБЫТЧИК", "СТРОИТЕЛЬ", "СТРОИТЕЛЬ", "ЗАЩИТНИК", "ЗАЩИТНИК", "РЕМОНТНИК"}
+local function releaseBotSite(bot)
+    if bot.site then
+        local siteKey = key(bot.site.X, bot.site.Y, bot.site.Z)
+        if siteClaims[siteKey] == bot then siteClaims[siteKey] = nil end
+        bot.site = nil
+    end
+end
+local function releaseBotTask(bot)
+    bot.navSearch, bot.navRoute = nil, nil
+    releaseBotSite(bot)
+    if bot.node and bot.node.claim == bot then bot.node.claim = nil end
+    bot.node, bot.targetBlock = nil, nil
+    if bot.carriedAmount and bot.carriedAmount > 0 then
+        addResource(bot.carriedKind, bot.carriedAmount)
+        bot.carriedAmount = 0
+    end
+end
+local function addBot(index)
+    local angle = index * math.pi * 2 / Config.BotTargetTeamSize
+    local pos = Vector3.new(math.cos(angle) * 8, 0, math.sin(angle) * 8)
+    local role = roles[index] or "ЗАЩИТНИК"
+    local model, tagLabel = humanoidModel("AllyBot", pos, Color3.fromRGB(70, 130, 145), Color3.fromRGB(196, 226, 213), role .. " · БОТ · 100")
+    table.insert(bots, {model = model, tagLabel = tagLabel, pos = pos, angle = angle, role = role, nextAttack = 0, nextTask = 0, carriedAmount = 0, health = 100, nextRest = 0})
+end
+local function syncBots()
+    local count = participants()
+    local desired = 0
+    if matchRunning then desired = Rules.desiredBots(count, Config.BotTargetTeamSize, Config.BotLimit) end
+    while #bots < desired do addBot(#bots + 1) end
+    -- Mark all surplus bots; never keep a full group for a minute after a join burst.
+    local now = os.clock()
+    for i, bot in ipairs(bots) do
+        if i <= desired then
+            bot.retireAt = nil
+        elseif not bot.retireAt then
+            bot.retireAt = now + 5 + (#bots - i) * 0.5
+        end
+    end
+    while #bots > desired and bots[#bots].retireAt and now >= bots[#bots].retireAt do
+        local bot = table.remove(bots)
+        releaseBotTask(bot)
+        bot.model:Destroy()
+    end
+end
+local function spawnEnemy(index, total)
+    local angle = (index * 2.39996 + wave * 0.6) % (2 * math.pi)
+    local pos, bestDistance = nil, -1
+    -- Pick the safest of a fixed number of edge candidates; cost stays bounded.
+    for offset = 0, 7 do
+        local candidateAngle = angle + offset * math.pi / 4
+        local candidate = Vector3.new(math.cos(candidateAngle) * 100, 0, math.sin(candidateAngle) * 100)
+        local nearest = math.huge
+        for _, player in ipairs(Players:GetPlayers()) do
+            local root = joined[player] and rootOf(player)
+            if root then nearest = math.min(nearest, (root.Position - candidate).Magnitude) end
+        end
+        if nearest > bestDistance then pos, bestDistance = candidate, nearest end
+        if nearest >= 48 then break end
+    end
+    local kind = Rules.enemyKind(wave, index, total, Config.WaveCount)
+    local defs = {
+        Basic = {name = "КУБЕНЬ", health = 50, speed = 7, damage = 10},
+        Runner = {name = "ПРЫГУН", health = 35, speed = 10, damage = 8},
+        Breaker = {name = "КАМНЕЛОМ", health = 95, speed = 5, damage = 20},
+        Boss = {name = "СТРАЖ РАЗЛОМА", health = 350, speed = 4, damage = 30},
+    }
+    local def = defs[kind]
+    local model = humanoidModel("Enemy", pos, kind == "Boss" and Color3.fromRGB(88, 51, 91) or Color3.fromRGB(129, 75, 68), Color3.fromRGB(185, 115, 96), def.name)
+    if kind == "Boss" then model:ScaleTo(1.5); model:SetAttribute("VisualScale", 1.5) end
+    table.insert(enemies, {model = model, pos = pos, health = def.health, speed = def.speed, damage = def.damage, nextAttack = 0, dead = false, kind = kind})
+end
+local function resetRound()
+    dynamic:ClearAllChildren()
+    blocks, nodes, bots, enemies, siteClaims = {}, {}, {}, {}, {}
+    blockCount, spawnQueued = 0, 0
+    dirt, stone, ore = Config.StartingDirt, Config.StartingStone, Config.StartingOre
+    crystalHealth, crystalMax, crystalLevel = Config.CrystalHealth, Config.CrystalHealth, 1
+    healer, nextHeal, toolLevel = nil, 0, 1
+    local pedestal = part(dynamic, "CrystalPedestal", Vector3.new(10, 2, 10), Vector3.new(0, 1, 0), colors.dark, Enum.Material.Slate)
+    crystal = part(dynamic, "Crystal", Vector3.new(4, 8, 4), Vector3.new(0, 6, 0), colors.cyan, Enum.Material.Neon)
+    crystal.Orientation = Vector3.new(0, 45, 0)
+    label(crystal, "КРИСТАЛЛ", colors.cyan)
+    local deposits = {
+        {Vector3.new(-36, 0, -28), "Stone"}, {Vector3.new(36, 0, -28), "Stone"},
+        {Vector3.new(-36, 0, 28), "Dirt"}, {Vector3.new(36, 0, 28), "Dirt"},
+        {Vector3.new(0, 0, -60), "Ore"},
+    }
+    for _, item in ipairs(deposits) do
+        local position, kind = item[1], item[2]
+        local node = part(dynamic, kind .. "Deposit", Vector3.new(8, 5, 8), position + Vector3.new(0, 2.5, 0), kind == "Dirt" and colors.dirt or colors.stone, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
+        if kind == "Ore" then
+            local mark = part(dynamic, "OreMark", Vector3.new(3, 0.3, 3), position + Vector3.new(0, 5.15, 0), colors.gold)
+            mark.CanCollide = false
+        end
+        local names = {Stone = "КАМЕНЬ · E", Dirt = "ЗЕМЛЯ · E", Ore = "РУДА · E"}
+        label(node, names[kind], colors.gold)
+        table.insert(nodes, {part = node, kind = kind, amount = kind == "Ore" and 45 or 90})
+    end
+end
+local function waitPhase(seconds)
+    remaining = seconds
+    while remaining > 0 and crystalHealth > 0 and participants() > 0 do
+        setState()
+        task.wait(1)
+        remaining = remaining - 1
+    end
+end
+local function finishMatch(won)
+    phase = won and "Victory" or "Defeat"
+    lighting.ClockTime = 14
+    remaining = Config.ResultTime
+    for _, player in ipairs(Players:GetPlayers()) do
+        local stats = contributions[player]
+        if joined[player] and stats then
+            local score = math.floor(stats.damage / 25) + math.min(stats.mined, 50) + math.min(stats.repair, 25) + math.min(stats.defended, 25)
+            local reward = math.min(150, (won and 30 or 10) + wave * 5 + math.floor(score / 3))
+            if os.clock() - stats.joinedAt < 10 then reward = 0 end
+            player:SetAttribute("RoundScore", score)
+            player:SetAttribute("RoundReward", reward)
+            if reward > 0 then queueAward(player, reward, won) end
+        end
+    end
+    announce(won and "Кристалл выстоял! Победа!" or "Кристалл пал. Попробуйте ещё раз!")
+    for _ = Config.ResultTime, 1, -1 do
+        setState()
+        task.wait(1)
+        remaining = remaining - 1
+    end
+    matchRunning = false
+    phase = "Lobby"
+    wave, remaining = 0, 0
+    for _, player in ipairs(Players:GetPlayers()) do
+        joined[player] = nil
+        player:SetAttribute("InMatch", false)
+        teleport(player, Config.LobbyPosition + Vector3.new(0, 3, 10))
+    end
+    dynamic:ClearAllChildren()
+    bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
+    blockCount, spawnQueued = 0, 0
+    setState()
+end
+local function runMatch()
+    roundNumber = roundNumber + 1
+    resetRound()
+    syncBots()
+    phase = "Preparation"
+    lighting.ClockTime = 14
+    announce("Подготовьте защиту кристалла!")
+    waitPhase(Config.PreparationTime)
+    for currentWave = 1, Config.WaveCount do
+        if crystalHealth <= 0 or participants() == 0 then break end
+        wave = currentWave
+        phase = "Wave"
+        lighting.ClockTime = 21
+        local total = Rules.waveSize(wave, participants(), #bots)
+        local spawnInterval = Rules.waveSpawnInterval(wave, total, Config.WaveSpawnInterval)
+        spawnQueued = total
+        remaining = 0
+        announce(wave == Config.WaveCount and "Последняя волна! Приближается страж разлома!" or ("Волна " .. wave .. " начинается!"))
+        local index = 0
+        while (spawnQueued > 0 or #enemies > 0) and crystalHealth > 0 and participants() > 0 do
+            if spawnQueued > 0 and #enemies < Config.EnemyLimit then
+                index = index + 1
+                spawnEnemy(index, total)
+                spawnQueued = spawnQueued - 1
+            end
+            setState()
+            task.wait(spawnInterval)
+        end
+        if currentWave < Config.WaveCount and crystalHealth > 0 and participants() > 0 then
+            phase = "Intermission"
+            lighting.ClockTime = 14
+            announce("Волна отбита! Пополните ресурсы и укрепите базу.")
+            waitPhase(Config.IntermissionTime)
+        end
+    end
+    if participants() == 0 then
+        matchRunning = false
+        phase, wave, remaining = "Lobby", 0, 0
+        lighting.ClockTime = 14
+        dynamic:ClearAllChildren()
+        bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
+        blockCount, spawnQueued = 0, 0
+        setState()
+        return
+    end
+    finishMatch(crystalHealth > 0)
+end
+
+local function canAct(player, name, delay)
+    cooldowns[player] = cooldowns[player] or {}
+    local now = os.clock()
+    if now < (cooldowns[player][name] or 0) then return false end
+    cooldowns[player][name] = now + delay
+    return true
+end
+local function validNumber(n)
+    return Rules.isFiniteCoordinate(n)
+end
+remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
+    if type(action) ~= "string" then return end
+    if action == "Join" then
+        if not canAct(player, "Join", 1) or joined[player] then return end
+        if phase == "Victory" or phase == "Defeat" then return end
+        joined[player] = true
+        player:SetAttribute("InMatch", true)
+        player:SetAttribute("RoundScore", 0)
+        player:SetAttribute("RoundReward", 0)
+        contributions[player] = {damage = 0, mined = 0, repair = 0, defended = 0, joinedAt = os.clock()}
+        teleport(player, Config.ArenaSpawn + Vector3.new(math.random(-8, 8), 0, math.random(-5, 5)))
+        if not matchRunning then
+            matchRunning = true
+            task.spawn(runMatch)
+        else
+            syncBots()
+        end
+        setState()
+        return
+    end
+    if action == "Cosmetic" then
+        local prices = {Default = 0, Azure = 25, Gold = 60}
+        if joined[player] or type(a) ~= "string" or prices[a] == nil or cosmeticBusy[player] then return end
+        if not canAct(player, "Cosmetic", 5) then
+            remote:FireClient(player, "Notice", "Подождите несколько секунд перед сменой облика.")
+            return
+        end
+        cosmeticBusy[player] = true
+        local operationId = game:GetService("HttpService"):GenerateGUID(false)
+        local style, price = a, prices[a]
+        player:SetAttribute("ProfileStatus", "Сохранение")
+        task.spawn(function()
+            local saved = false
+            for attempt = 1, 3 do
+                local ok, result = progress:cosmetic(player.UserId, operationId, style, price)
+                if ok then
+                    saved = true
+                    if playerPresent(player) then
+                        publishProfile(player, result)
+                        remote:FireClient(player, "Notice", result.owned[style] and "Облик выбран!" or "Недостаточно монет.")
+                    end
+                    break
+                end
+                if attempt < 3 then task.wait(attempt * 2) end
+            end
+            if not saved and playerPresent(player) then
+                player:SetAttribute("ProfileStatus", "Магазин недоступен")
+                remote:FireClient(player, "Notice", "Не удалось сохранить облик. Попробуйте позже.")
+            end
+            cosmeticBusy[player] = nil
+        end)
+        return
+    end
+    if not joined[player] or (phase ~= "Preparation" and phase ~= "Wave" and phase ~= "Intermission") then return end
+    local root = rootOf(player)
+    if not root then return end
+    if action == "Attack" and canAct(player, action, 0.5) then
+        local attackerPos = Vector3.new(root.Position.X, 0, root.Position.Z)
+        local enemy = nearestEnemy(attackerPos, 14)
+        if enemy and (root.Position - (enemy.pos + Vector3.new(0, 3, 0))).Magnitude <= 14 and clearShot(attackerPos, enemy.pos) and visibleToPlayer(player, root.Position, enemy.pos + Vector3.new(0, 3, 0)) then
+            local _, damage = Rules.toolPower(toolLevel)
+            damageEnemy(enemy, damage, player)
+        elseif canAct(player, "AttackMiss", 1.5) then
+            remote:FireClient(player, "Notice", "Нет доступного врага рядом.")
+        end
+    elseif action == "Mine" and canAct(player, action, 0.7) then
+        local chosen, best = nil, 16
+        for _, node in ipairs(nodes) do
+            local distance = (node.part.Position - root.Position).Magnitude
+            if node.amount > 0 and distance < best then chosen, best = node, distance end
+        end
+        if chosen and visibleToPlayer(player, root.Position, chosen.part.Position, chosen.part) then
+            local yieldPerHit = Rules.toolPower(toolLevel)
+            local amount = takeFromNode(chosen, yieldPerHit)
+            if amount > 0 then remote:FireAllClients("MineFX", chosen.part.Position, chosen.kind) end
+            addResource(chosen.kind, amount)
+            if contributions[player] then contributions[player].mined = contributions[player].mined + amount end
+        else
+            remote:FireClient(player, "Notice", "Подойдите ближе к месторождению.")
+        end
+    elseif action == "Workshop" and canAct(player, action, 1) then
+        if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
+            remote:FireClient(player, "Notice", "Подойдите к кристаллу для работы мастерской.")
+        elseif a == "Crystal" then
+            local stoneCost, oreCost = Rules.crystalUpgradeCost(crystalLevel)
+            if crystalLevel >= 3 then remote:FireClient(player, "Notice", "Кристалл уже улучшен до максимума.")
+            elseif stone < stoneCost or ore < oreCost then remote:FireClient(player, "Notice", "Недостаточно камня или руды.")
+            else
+                stone, ore = stone - stoneCost, ore - oreCost
+                crystalLevel = crystalLevel + 1
+                crystalMax = crystalMax + 150
+                crystalHealth = math.min(crystalMax, crystalHealth + 150)
+                announce("Команда усилила кристалл!")
+            end
+        elseif a == "Tools" then
+            local stoneCost, oreCost = Rules.toolUpgradeCost(toolLevel)
+            if toolLevel >= 3 then remote:FireClient(player, "Notice", "Инструменты уже улучшены до максимума.")
+            elseif stone < stoneCost or ore < oreCost then remote:FireClient(player, "Notice", "Недостаточно камня или руды.")
+            else
+                stone, ore = stone - stoneCost, ore - oreCost
+                toolLevel = toolLevel + 1
+                announce("Команда улучшила инструменты!")
+            end
+        elseif a == "Healer" then
+            if healer then remote:FireClient(player, "Notice", "Лечебный маяк уже построен.")
+            elseif stone < 10 or ore < 3 then remote:FireClient(player, "Notice", "Для маяка нужно 10 камня и 3 руды.")
+            else
+                stone, ore = stone - 10, ore - 3
+                healer = part(dynamic, "HealingBeacon", Vector3.new(4, 6, 4), Vector3.new(-12, 3, 0), colors.cyan, Enum.Material.Neon)
+                healer.CanCollide = false
+                label(healer, "ЛЕЧЕБНЫЙ МАЯК", colors.cyan, 160)
+                announce("Лечебный маяк готов!")
+            end
+        end
+    elseif action == "Repair" and canAct(player, action, 0.7) then
+        local chosen, best = nil, 14
+        for _, block in pairs(blocks) do
+            local distance = (block.part.Position - root.Position).Magnitude
+            if block.health < block.maxHealth and distance < best then chosen, best = block, distance end
+        end
+        if chosen and visibleToPlayer(player, root.Position, chosen.part.Position, chosen.part) and repairBlock(chosen) then
+            if contributions[player] then contributions[player].repair = contributions[player].repair + 1 end
+        else
+            remote:FireClient(player, "Notice", "Рядом нет повреждённого блока или ресурсов для ремонта.")
+        end
+    elseif action == "Place" and canAct(player, action, 0.15) then
+        if not blockSpecs[a] or not validNumber(b) or not validNumber(c) or not validNumber(d) then return end
+        local x, y, z = grid(b), grid(c - 2) + 2, grid(d)
+        local position = Vector3.new(x, y, z)
+        if (root.Position - position).Magnitude > Config.MaxActionDistance or not visibleToPlayer(player, root.Position, position) then return end
+        if not placeBlock(a, x, y, z, player) then remote:FireClient(player, "Notice", "Здесь нельзя строить или не хватает ресурсов.") end
+    elseif action == "Remove" and canAct(player, action, 0.3) then
+        if not validNumber(a) or not validNumber(b) or not validNumber(c) then return end
+        local x, y, z = grid(a), grid(b - 2) + 2, grid(c)
+        local block = blocks[key(x, y, z)]
+        if not block or (root.Position - block.part.Position).Magnitude > Config.MaxActionDistance then return end
+        if not visibleToPlayer(player, root.Position, block.part.Position, block.part) then return end
+        if block.owner and block.owner ~= player and playerPresent(block.owner) then
+            remote:FireClient(player, "Notice", "Этот блок может убрать его владелец.")
+            return
+        end
+        if blocks[key(x, y + Config.Grid, z)] then
+            remote:FireClient(player, "Notice", "Сначала уберите блок сверху.")
+            return
+        end
+        local spec = blockSpecs[block.kind]
+        if block.health == block.maxHealth and not block.defenseCredited then
+            addResource("Dirt", spec.dirt)
+            addResource("Stone", spec.stone)
+            addResource("Ore", spec.ore)
+        end
+        destroyBlock(block, false)
+    end
+    setState()
+end)
+
+local initializedPlayers = {}
+local function setupPlayer(player)
+    if initializedPlayers[player] then return end
+    initializedPlayers[player] = true
+    player:SetAttribute("InMatch", false)
+    player:SetAttribute("ProfileStatus", "Загрузка")
+    player:SetAttribute("PendingAwards", 0)
+    task.spawn(loadProfile, player)
+    task.spawn(function()
+        while playerPresent(player) do
+            task.wait(60)
+            if playerPresent(player) then loadProfile(player) end
+        end
+    end)
+    local function onCharacter(character)
+        character:WaitForChild("HumanoidRootPart", 10)
+        applyCosmetic(player, player:GetAttribute("Cosmetic") or "Default")
+        task.wait(0.1)
+        if player.Character ~= character then return end
+        if joined[player] and matchRunning then
+            teleport(player, Config.ArenaSpawn)
+        else
+            teleport(player, Config.LobbyPosition + Vector3.new(0, 3, 10))
+        end
+    end
+    player.CharacterAdded:Connect(onCharacter)
+    if player.Character then task.spawn(onCharacter, player.Character) end
+end
+Players.PlayerAdded:Connect(setupPlayer)
+for _, player in ipairs(Players:GetPlayers()) do task.spawn(setupPlayer, player) end
+Players.PlayerRemoving:Connect(function(player)
+    joined[player] = nil
+    cooldowns[player] = nil
+    contributions[player] = nil
+    profileRevisions[player] = nil
+    initializedPlayers[player] = nil
+    task.defer(function() syncBots(); setState() end)
+end)
+
+-- Bounded, collision-aware local steering. No expensive global path searches.
+local function openForBot(pos)
+    if math.abs(pos.X) > Config.BuildHalfSize + 8 or math.abs(pos.Z) > Config.BuildHalfSize + 8 then return false end
+    if blocks[key(grid(pos.X), 2, grid(pos.Z))] then return false end
+    for _, node in ipairs(nodes) do
+        if math.abs(node.part.Position.X - pos.X) < 5 and math.abs(node.part.Position.Z - pos.Z) < 5 then return false end
+    end
+    if math.abs(math.abs(pos.X) - 18) < 3.5 and math.abs(math.abs(pos.Z) - 18) < 3.5 then return false end
+    return true
+end
+-- At most 80 grid expansions per simulation tick, shared by all bots.
+local navQueue = {}
+local function processNavigation()
+    local request = table.remove(navQueue, 1)
+    if not request or request.bot.navSearch ~= request or request.bot.model.Parent ~= dynamic then return end
+    local status, path = request.search:step(80)
+    if status == "searching" then
+        table.insert(navQueue, request)
+    else
+        request.bot.navSearch = nil
+        if status == "found" and #path > 0 then
+            request.bot.navRoute = path
+            request.bot.navIndex = 1
+        else
+            request.bot.navRetryAt = os.clock() + 3
+        end
+    end
+end
+local function moveBotToward(bot, target, stopDistance, step)
+    local delta = target - bot.pos
+    local distanceToGoal = delta.Magnitude
+    local now = os.clock()
+    if distanceToGoal <= stopDistance then
+        bot.navRoute, bot.navSearch = nil, nil
+        return true
+    end
+    if not bot.navTarget or (bot.navTarget - target).Magnitude > 8 or bot.navStop ~= stopDistance then
+        bot.navTarget, bot.navStop = target, stopDistance
+        bot.navSearch, bot.navRoute = nil, nil
+        bot.navBest, bot.navProgressAt = distanceToGoal, now
+    elseif distanceToGoal < (bot.navBest or math.huge) - 1 then
+        bot.navBest, bot.navProgressAt = distanceToGoal, now
+    end
+    if bot.navRoute then
+        local point = bot.navRoute[bot.navIndex]
+        if not point then
+            bot.navRoute = nil
+            bot.navBest, bot.navProgressAt = distanceToGoal, now
+        else
+            local waypoint = Vector3.new(point.x * Config.Grid, 0, point.z * Config.Grid)
+            local travel = waypoint - bot.pos
+            if travel.Magnitude < 0.3 then
+                bot.navIndex = bot.navIndex + 1
+            else
+                local candidate = bot.pos + travel.Unit * math.min(6 * step, travel.Magnitude)
+                if openForBot(candidate) then bot.pos = candidate
+                else bot.navRoute = nil; bot.navRetryAt = now + 0.5 end
+            end
+            return false
+        end
+    end
+    if bot.navSearch then return false end
+    if now - (bot.navProgressAt or now) > 2 and now >= (bot.navRetryAt or 0) and #navQueue < 16 then
+        local request = {bot = bot}
+        request.search = GridNav.new(
+            math.floor(bot.pos.X / Config.Grid + 0.5), math.floor(bot.pos.Z / Config.Grid + 0.5),
+            target.X / Config.Grid, target.Z / Config.Grid, stopDistance / Config.Grid,
+            function(x, z) return openForBot(Vector3.new(x * Config.Grid, 0, z * Config.Grid)) end
+        )
+        bot.navSearch = request
+        table.insert(navQueue, request)
+        return false
+    end
+    local direction = delta.Unit
+    local distance = math.min(6 * step, distanceToGoal - stopDistance)
+    for _, angle in ipairs({0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1}) do
+        local cs, sn = math.cos(angle), math.sin(angle)
+        local candidate = bot.pos + Vector3.new(direction.X * cs - direction.Z * sn, 0, direction.X * sn + direction.Z * cs) * distance
+        if openForBot(candidate) then bot.pos = candidate; break end
+    end
+    return false
+end
+
+local buildSites = {}
+for _, n in ipairs({-12, -8, -4, 0, 4, 8, 12}) do
+    table.insert(buildSites, Vector3.new(n, 2, -28))
+    table.insert(buildSites, Vector3.new(-28, 2, n))
+    table.insert(buildSites, Vector3.new(28, 2, n))
+end
+local function setBotVisible(bot, visible)
+    for _, child in ipairs(bot.model:GetChildren()) do
+        if child:IsA("BasePart") then
+            child.Transparency = visible and 0 or 1
+            for _, adornment in ipairs(child:GetChildren()) do
+                if adornment:IsA("BillboardGui") then adornment.Enabled = visible end
+            end
+        end
+    end
+end
+local function refreshBotLabel(bot)
+    bot.tagLabel.Text = bot.role .. " · БОТ · " .. math.ceil(bot.health)
+end
+local function hurtBot(bot, damage, now)
+    if bot.deadUntil then return end
+    bot.health = math.max(0, bot.health - damage)
+    refreshBotLabel(bot)
+    if bot.health <= 0 then
+        releaseBotTask(bot)
+        bot.deadUntil = now + 12
+        bot.retreating = false
+        setBotVisible(bot, false)
+    end
+end
+local function doBotWork(bot, now, step)
+    if bot.retireAt then return end
+    if bot.taskUntil and now >= bot.taskUntil then
+        if bot.node and bot.node.claim == bot then bot.node.claim = nil end
+        releaseBotSite(bot)
+        bot.node, bot.targetBlock, bot.taskUntil = nil, nil, nil
+        bot.nextTask = now + 2
+    end
+    if bot.role == "ДОБЫТЧИК" then
+        if bot.carriedAmount > 0 then
+            local target = Vector3.new(0, 0, 0)
+            if moveBotToward(bot, target, 10, step) then
+                addResource(bot.carriedKind, bot.carriedAmount)
+                bot.carriedAmount = 0
+            end
+        else
+            if not bot.node and now >= bot.nextTask then
+                for _, node in ipairs(nodes) do
+                    if node.amount > 0 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
+                end
+                bot.nextTask = now + 2
+            end
+            if bot.node then
+                local node = bot.node
+                local p = node.part.Position
+                if moveBotToward(bot, Vector3.new(p.X, 0, p.Z), 9, step) and now >= bot.nextTask then
+                    bot.carriedKind = node.kind
+                    bot.carriedAmount = takeFromNode(node, 6)
+                    if bot.carriedAmount > 0 then
+                        swing(bot.model)
+                        remote:FireAllClients("MineFX", node.part.Position, node.kind)
+                    end
+                    node.claim, bot.node, bot.taskUntil = nil, nil, nil
+                    bot.nextTask = now + 3
+                end
+            end
+        end
+    elseif bot.role == "СТРОИТЕЛЬ" then
+        if not bot.site and now >= bot.nextTask then
+            for _, site in ipairs(buildSites) do
+                local siteKey = key(site.X, site.Y, site.Z)
+                if not siteClaims[siteKey] and canPlace("Stone", site.X, site.Y, site.Z) then
+                    bot.site, bot.taskUntil, siteClaims[siteKey] = site, now + 30, bot
+                    break
+                end
+            end
+            bot.nextTask = now + 2
+        end
+        if bot.site then
+            local site = bot.site
+            if blocks[key(site.X, site.Y, site.Z)] then releaseBotSite(bot); bot.taskUntil = nil
+            elseif moveBotToward(bot, Vector3.new(site.X, 0, site.Z), 6, step) and now >= bot.nextTask then
+                if placeBlock("Stone", site.X, site.Y, site.Z) then swing(bot.model) end
+                releaseBotSite(bot)
+                bot.taskUntil = nil
+                bot.nextTask = now + 3
+            end
+        end
+    elseif bot.role == "РЕМОНТНИК" then
+        if not bot.targetBlock and now >= bot.nextTask then
+            local best = math.huge
+            for _, block in pairs(blocks) do
+                local pos = block.part.Position
+                local distanceFromCrystal = pos.X * pos.X + pos.Z * pos.Z
+                if block.health < block.maxHealth and distanceFromCrystal < best then bot.targetBlock, best, bot.taskUntil = block, distanceFromCrystal, now + 30 end
+            end
+            bot.nextTask = now + 2
+        end
+        local block = bot.targetBlock
+        if block then
+            if not blocks[block.key] or block.health >= block.maxHealth then bot.targetBlock = nil
+            else
+                local pos = block.part.Position
+                if moveBotToward(bot, Vector3.new(pos.X, 0, pos.Z), 7, step) and now >= bot.nextTask then
+                    if repairBlock(block) then swing(bot.model) end
+                    bot.targetBlock = nil
+                    bot.nextTask = now + 2
+                end
+            end
+        end
+    end
+end
+-- One bounded simulation loop for all NPCs; no per-NPC scripts or pathfinding storms.
+local accumulator = 0
+local botSync = 0
+RunService.Heartbeat:Connect(function(dt)
+    if not matchRunning or (phase ~= "Preparation" and phase ~= "Wave" and phase ~= "Intermission") then return end
+    accumulator = accumulator + math.min(dt, 0.5)
+    botSync = botSync + dt
+    if botSync >= 3 then botSync = 0; syncBots() end
+    if accumulator < 0.2 then return end
+    local step = math.min(accumulator, 0.4)
+    accumulator = 0
+    local now = os.clock()
+    processNavigation()
+    if healer and now >= nextHeal then
+        nextHeal = now + 3
+        for _, player in ipairs(Players:GetPlayers()) do
+            local root = joined[player] and rootOf(player)
+            if root and (root.Position - healer.Position).Magnitude <= 24 then
+                local human = player.Character:FindFirstChildOfClass("Humanoid")
+                if human then human.Health = math.min(human.MaxHealth, human.Health + 8) end
+            end
+        end
+        for _, bot in ipairs(bots) do
+            if not bot.deadUntil and (bot.pos - Vector3.new(-12, 0, 0)).Magnitude <= 24 then
+                bot.health = math.min(100, bot.health + 8)
+                refreshBotLabel(bot)
+            end
+        end
+    end
+    for _, bot in ipairs(bots) do
+        if bot.deadUntil and now >= bot.deadUntil then
+            bot.deadUntil = nil
+            bot.health = 100
+            refreshBotLabel(bot)
+            bot.pos = Vector3.new(math.cos(bot.angle) * 8, 0, math.sin(bot.angle) * 8)
+            bot.navTarget, bot.navSearch, bot.navRoute = nil, nil, nil
+            setBotVisible(bot, true)
+        end
+        if not bot.deadUntil then
+            if bot.health <= 30 and not bot.retreating then
+                releaseBotTask(bot)
+                bot.retreating = true
+            elseif bot.health >= 55 then
+                bot.retreating = false
+            end
+            if bot.retreating then
+                local home = Vector3.new(0, 0, 0)
+                moveBotToward(bot, home, 11, step)
+                moveModel(bot.model, bot.pos, home)
+                if bot.pos.Magnitude <= 13 and now >= bot.nextRest then
+                    bot.health = math.min(100, bot.health + 5)
+                    refreshBotLabel(bot)
+                    bot.nextRest = now + 3
+                end
+            else
+                local enemy = nearestEnemy(bot.pos, 40)
+                if enemy then
+                    if bot.node and bot.node.claim == bot then bot.node.claim = nil; bot.node = nil; bot.taskUntil = nil end
+                    local range = clearShot(bot.pos, enemy.pos) and 18 or 5
+                    moveBotToward(bot, enemy.pos, range, step)
+                    moveModel(bot.model, bot.pos, enemy.pos)
+                    if (enemy.pos - bot.pos).Magnitude < 30 and now >= bot.nextAttack and clearShot(bot.pos, enemy.pos) then
+                        swing(bot.model)
+                        damageEnemy(enemy, 12)
+                        bot.nextAttack = now + 1.5
+                    end
+                else
+                    if phase ~= "Wave" or bot.role == "РЕМОНТНИК" then doBotWork(bot, now, step) end
+                    moveModel(bot.model, bot.pos, Vector3.new(0, 0, 0))
+                end
+            end
+        end
+    end
+    for i = #enemies, 1, -1 do
+        local enemy = enemies[i]
+        if enemy.dead then
+            table.remove(enemies, i)
+        else
+            local toward = Vector3.new(-enemy.pos.X, 0, -enemy.pos.Z)
+            local distance = toward.Magnitude
+            local nextPos = enemy.pos
+            if distance > 5 then nextPos = enemy.pos + toward.Unit * math.min(enemy.speed * step, distance - 5) end
+            local cellX, cellZ = grid(nextPos.X), grid(nextPos.Z)
+            local obstruction = blocks[key(cellX, 2, cellZ)]
+            local upperBlocked = blocks[key(cellX, 6, cellZ)] ~= nil
+            local jumping = enemy.kind == "Runner" and now < (enemy.jumpUntil or 0)
+            if enemy.kind == "Runner" and obstruction and not upperBlocked and now >= (enemy.nextJump or 0) then
+                enemy.jumpUntil, enemy.nextJump = now + 0.8, now + 8
+                jumping = true
+            end
+            if obstruction and not (jumping and not upperBlocked) then
+                if now >= enemy.nextAttack then
+                    swing(enemy.model)
+                    obstruction.health = obstruction.health - enemy.damage
+                    remote:FireAllClients("BlockHit", obstruction.part.Position)
+                    obstruction.part:SetAttribute("Health", math.max(0, obstruction.health))
+                    if obstruction.owner and not obstruction.defenseCredited and contributions[obstruction.owner] then
+                        contributions[obstruction.owner].defended = contributions[obstruction.owner].defended + 1
+                        obstruction.defenseCredited = true
+                    end
+                    enemy.nextAttack = now + 1
+                    if obstruction.health <= 0 then destroyBlock(obstruction, true) end
+                end
+            elseif distance > 5 then
+                enemy.pos = nextPos
+            elseif now >= enemy.nextAttack then
+                swing(enemy.model)
+                crystalHealth = math.max(0, crystalHealth - enemy.damage)
+                remote:FireAllClients("CrystalHit", Vector3.new(0, 6, 0))
+                enemy.nextAttack = now + 1
+            end
+            local visualPos = enemy.pos
+            if jumping then
+                local progress = math.clamp(1 - (enemy.jumpUntil - now) / 0.8, 0, 1)
+                visualPos = visualPos + Vector3.new(0, math.sin(progress * math.pi) * 5, 0)
+            end
+            moveModel(enemy.model, visualPos, Vector3.new(0, visualPos.Y, 0))
+            if enemy.kind == "Boss" and distance < 24 and now >= (enemy.nextPulse or 0) then
+                enemy.nextPulse = now + 8
+                remote:FireAllClients("BossPulse", enemy.pos)
+                for _, player in ipairs(Players:GetPlayers()) do
+                    local root = joined[player] and rootOf(player)
+                    if root then
+                        local pos = Vector3.new(root.Position.X, 0, root.Position.Z)
+                        if (root.Position - (visualPos + Vector3.new(0, 3, 0))).Magnitude < 12 and clearShot(enemy.pos, pos) then
+                            local human = player.Character:FindFirstChildOfClass("Humanoid")
+                            if human then human:TakeDamage(20) end
+                        end
+                    end
+                end
+                for _, bot in ipairs(bots) do
+                    if not bot.deadUntil and (bot.pos - enemy.pos).Magnitude < 12 and clearShot(enemy.pos, bot.pos) then
+                        hurtBot(bot, 20, now)
+                    end
+                end
+            end
+            if now >= (enemy.nextPlayerAttack or 0) then
+                local target, targetBot, closest = nil, nil, 5
+                for _, player in ipairs(Players:GetPlayers()) do
+                    local root = joined[player] and rootOf(player)
+                    if root then
+                        local distance = (root.Position - (visualPos + Vector3.new(0, 3, 0))).Magnitude
+                        if distance < closest and clearShot(enemy.pos, Vector3.new(root.Position.X, 0, root.Position.Z)) then
+                            target, targetBot, closest = player, nil, distance
+                        end
+                    end
+                end
+                for _, bot in ipairs(bots) do
+                    local distance = (bot.pos - enemy.pos).Magnitude
+                    if not bot.deadUntil and distance < closest and clearShot(enemy.pos, bot.pos) then
+                        target, targetBot, closest = nil, bot, distance
+                    end
+                end
+                if target then
+                    swing(enemy.model)
+                    local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+                    if humanoid then humanoid:TakeDamage(enemy.damage) end
+                    enemy.nextPlayerAttack = now + 1.5
+                elseif targetBot then
+                    swing(enemy.model)
+                    hurtBot(targetBot, enemy.damage, now)
+                    enemy.nextPlayerAttack = now + 1.5
+                end
+            end
+        end
+    end
+    setState()
+end)
+setState()

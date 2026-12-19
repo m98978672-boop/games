@@ -1,0 +1,334 @@
+-- Small deterministic Roblox API stub. This checks server control flow, not physics or networking.
+local now, jobs = 0, {}
+os.clock = function() return now end
+math.clamp = function(x, a, b) return math.max(a, math.min(x, b)) end
+local function signal()
+    local s = {listeners = {}}
+    function s:Connect(fn) table.insert(self.listeners, fn); return {Disconnect = function() end} end
+    function s:Fire(...) for _, fn in ipairs(self.listeners) do fn(...) end end
+    return s
+end
+task = {}
+function task.spawn(fn, ...)
+    local args = {...}
+    local co = coroutine.create(function() fn(table.unpack(args)) end)
+    table.insert(jobs, {co = co, due = now})
+end
+task.defer = task.spawn
+function task.wait(t) return coroutine.yield(t or 0.01) end
+local function runJobs()
+    local progressed = true
+    while progressed do
+        progressed = false
+        for i = #jobs, 1, -1 do
+            local job = jobs[i]
+            if job.due <= now then
+                progressed = true
+                local ok, delay = coroutine.resume(job.co)
+                assert(ok, delay)
+                if coroutine.status(job.co) == 'dead' then table.remove(jobs, i)
+                else job.due = now + (delay or 0.01) end
+            end
+        end
+    end
+end
+local vmeta = {}
+vmeta.__index = function(v, key)
+    if key == 'Magnitude' then return math.sqrt(v.X*v.X + v.Y*v.Y + v.Z*v.Z) end
+    if key == 'Unit' then local m = math.sqrt(v.X*v.X + v.Y*v.Y + v.Z*v.Z); return Vector3.new(v.X/m,v.Y/m,v.Z/m) end
+end
+vmeta.__add = function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+vmeta.__sub = function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+vmeta.__mul = function(a,b) if type(a)=='number' then return Vector3.new(a*b.X,a*b.Y,a*b.Z) end; return Vector3.new(a.X*b,a.Y*b,a.Z*b) end
+Vector3 = {new = function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vmeta) end}
+RaycastParams = {new = function() return {} end}
+CFrame = {new = function(p) return {Position=p} end, lookAt = function(p) return {Position=p} end}
+Color3 = {new = function(...) return {...} end, fromRGB = function(...) return {...} end}
+UDim2 = {fromOffset=function(...) return {...} end, fromScale=function(...) return {...} end, new=function(...) return {...} end}
+local enum = setmetatable({}, {__index=function(t,k) local v = setmetatable({}, {__index=function(_,n) return n end}); rawset(t,k,v); return v end})
+Enum = enum
+local methods = {}
+local bossSeen = false
+local imeta = {}
+imeta.__index = function(self, k) return methods[k] or self.props[k] end
+imeta.__newindex = function(self,k,v)
+    if k == 'Text' and v == 'СТРАЖ РАЗЛОМА' then bossSeen = true end
+    if k == 'Parent' then
+        local old = self.props.Parent
+        if old then for i,c in ipairs(old.children) do if c == self then table.remove(old.children,i); break end end end
+        if v then table.insert(v.children,self) end
+    end
+    self.props[k] = v
+end
+function methods:GetChildren() return self.children end
+function methods:IsA(kind) return kind == self.props.ClassName or (kind == 'BasePart' and self.props.ClassName == 'Part') end
+function methods:FindFirstChild(name) for _,c in ipairs(self.children) do if c.Name==name then return c end end end
+function methods:FindFirstChildOfClass(name) for _,c in ipairs(self.children) do if c.ClassName==name then return c end end end
+function methods:WaitForChild(name) return assert(self:FindFirstChild(name), 'missing '..name..' in '..tostring(self.Name)) end
+function methods:ClearAllChildren() while #self.children > 0 do self.children[#self.children]:Destroy() end end
+function methods:Destroy() self:ClearAllChildren(); self.Parent=nil end
+local highestWave, resultPhase = 0, nil
+function methods:SetAttribute(k,v) self.attrs[k]=v; if k=='Wave' and type(v)=='number' then highestWave=math.max(highestWave,v) end; if k=='Phase' and (v=='Victory' or v=='Defeat') then resultPhase=v end end
+function methods:GetAttribute(k) return self.attrs[k] end
+function methods:PivotTo(cf) if self.PrimaryPart then self.PrimaryPart.Position=cf.Position end end
+function methods:ScaleTo(_) end
+local visualEvents = {}
+function methods:FireAllClients(action, ...)
+    visualEvents[action] = (visualEvents[action] or 0) + 1
+end
+function methods:FireClient(...) end
+function methods:TakeDamage(n) self.Health = self.Health - n end
+Instance = {new = function(kind)
+    local v = setmetatable({props={ClassName=kind,Name=kind},children={},attrs={}}, imeta)
+    if kind=='RemoteEvent' then v.OnServerEvent=signal() end
+    return v
+end}
+local services = {}
+for _,name in ipairs({'Players','ReplicatedStorage','RunService','Workspace','Lighting'}) do services[name]=Instance.new(name) end
+services.Players.PlayerAdded,services.Players.PlayerRemoving=signal(),signal()
+services.Players.list={}
+function methods:GetPlayers() return self.list end
+function methods:Raycast(origin, direction, params)
+    if self.rayHit then return self.rayHit end
+    if self.blockRay then return {Position=origin + Vector3.new(0,0,-1), Instance=self.blockRay} end
+    return nil
+end
+services.RunService.Heartbeat=signal()
+local data = {u_1={coins=80, wins=0, matches=0, revision=0, receipts={}}}
+local writes = 0
+local guid = 0
+services.DataStoreService={GetDataStore=function() return {
+    GetAsync=function(_,key) return data[key] end,
+    UpdateAsync=function(_,key,fn) data[key]=fn(data[key]); writes=writes+1; if arg and arg[2]=='lost-ack' and writes==1 then error('acknowledgement lost after commit') end; return data[key] end,
+} end}
+services.HttpService={GenerateGUID=function() guid=guid+1; return 'test-'..guid end}
+game = {GetService=function(_,name) return assert(services[name]) end, BindToClose=function(_,fn) end}
+script={Parent={WaitForChild=function(_,name) return {Name=name, server=true} end}}
+
+local shared=Instance.new('Folder'); shared.Name='Shared'; shared.Parent=services.ReplicatedStorage
+for _,name in ipairs({'Config','Rules'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
+require = function(module) return dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua') end
+local player=Instance.new('Player'); player.Name='Tester'; player.UserId=1; player.Parent=services.Players; player.CharacterAdded=signal()
+local character=Instance.new('Model'); character.Name='Character'
+local root=Instance.new('Part'); root.Name='HumanoidRootPart'; root.Position=Vector3.new(0,4,20); root.Parent=character
+local humanoid=Instance.new('Humanoid'); humanoid.Health=100; humanoid.MaxHealth=100; humanoid.Parent=character
+character.PrimaryPart=root; player.Character=character
+services.Players.list={player}
+
+dofile('src/server/Main.server.lua')
+local state=services.ReplicatedStorage:WaitForChild('CubicState')
+local remote=services.ReplicatedStorage:WaitForChild('CubicAction')
+local function tick(seconds)
+    local steps=math.floor(seconds/0.2 + 0.5)
+    for _=1,steps do now=now+0.2; runJobs(); services.RunService.Heartbeat:Fire(0.2); runJobs() end
+end
+tick(0.4)
+assert(state:GetAttribute('Phase')=='Lobby')
+remote.OnServerEvent:Fire(player,'Join'); tick(0.2)
+assert(player:GetAttribute('InMatch') == true)
+assert(state:GetAttribute('Phase') == 'Preparation')
+assert(state:GetAttribute('Bots') == 7)
+root.Position=Vector3.new(28,4,8)
+remote.OnServerEvent:Fire(player,'Place','Dirt',28,2,0)
+assert(state:GetAttribute('Blocks')==1 and state:GetAttribute('Dirt')==44)
+assert(visualEvents.BuildFX == 1, 'successful construction emits a visual event')
+local firstBlock=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round'):WaitForChild('DirtBlock')
+assert(firstBlock:GetAttribute('Health')==50 and firstBlock:GetAttribute('MaxHealth')==50)
+remote.OnServerEvent:Fire(player,'Place','Dirt',28,2,0)
+assert(state:GetAttribute('Blocks')==1) -- cooldown and occupied cell cannot duplicate
+now=now+1
+remote.OnServerEvent:Fire(player,'Place','Reinforced',32,2,0)
+assert(state:GetAttribute('Blocks')==2 and state:GetAttribute('Ore')==5 and state:GetAttribute('Stone')==31)
+-- Upper blocks must be removed first, with exact pristine-cost refunds.
+now=now+1; remote.OnServerEvent:Fire(player,'Place','Stone',28,6,0)
+assert(state:GetAttribute('Blocks')==3 and state:GetAttribute('Stone')==28)
+now=now+1; remote.OnServerEvent:Fire(player,'Remove',28,2,0)
+assert(state:GetAttribute('Blocks')==3 and state:GetAttribute('Dirt')==44)
+now=now+1; remote.OnServerEvent:Fire(player,'Remove',28,6,0)
+assert(state:GetAttribute('Blocks')==2 and state:GetAttribute('Stone')==31)
+now=now+1; remote.OnServerEvent:Fire(player,'Remove',28,2,0)
+assert(state:GetAttribute('Blocks')==1 and state:GetAttribute('Dirt')==45)
+now=now+1; remote.OnServerEvent:Fire(player,'Remove',28,2,0)
+assert(state:GetAttribute('Blocks')==1 and state:GetAttribute('Dirt')==45, 'removal cannot refund twice')
+now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',28,2,0)
+assert(state:GetAttribute('Blocks')==2 and state:GetAttribute('Dirt')==44)
+services.Workspace.blockRay=Instance.new('Part')
+now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',36,2,0)
+assert(state:GetAttribute('Blocks')==2 and state:GetAttribute('Dirt')==44, 'placement through a distant obstruction must fail')
+services.Workspace.blockRay=nil
+now=now+1
+remote.OnServerEvent:Fire(player,'Place','Dirt',0/0,2,0)
+assert(state:GetAttribute('Blocks')==2)
+root.Position=Vector3.new(-36,4,-20)
+local deposits = services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+local stoneDeposit = deposits:WaitForChild('StoneDeposit')
+services.Workspace.rayHit={Instance=stoneDeposit, Position=stoneDeposit.Position + Vector3.new(4,0,0)}
+now=now+1
+remote.OnServerEvent:Fire(player,'Mine')
+services.Workspace.rayHit=nil
+assert(state:GetAttribute('Stone')==34, 'mining should allow the target surface even when it is far from its center')
+assert((visualEvents.MineFX or 0) > 0, 'successful mining emits a visual event')
+remote.OnServerEvent:Fire(player,'Mine')
+assert(state:GetAttribute('Stone')==34, 'mine cooldown should reject repeated requests')
+root.Position=Vector3.new(0,4,24)
+now=now+1
+remote.OnServerEvent:Fire(player,'Place','Dirt',0,2,20)
+assert(state:GetAttribute('Blocks')==2, 'spawn must remain clear')
+now=now+1
+remote.OnServerEvent:Fire(player,'Place','Dirt',60,2,60)
+assert(state:GetAttribute('Blocks')==2, 'distant placement must be rejected')
+root.Position=Vector3.new(0,4,14)
+now=now+1
+remote.OnServerEvent:Fire(player,'Workshop','Crystal')
+assert(state:GetAttribute('CrystalLevel')==2 and state:GetAttribute('CrystalMax')==750 and state:GetAttribute('Ore')==2)
+root.Position=Vector3.new(0,4,-52)
+now=now+1
+remote.OnServerEvent:Fire(player,'Mine')
+assert(state:GetAttribute('Ore')==5)
+root.Position=Vector3.new(0,4,14)
+now=now+1
+remote.OnServerEvent:Fire(player,'Workshop','Healer')
+assert(state:GetAttribute('Healer')==true and state:GetAttribute('Ore')==2)
+now=now+1; remote.OnServerEvent:Fire(player,'Workshop','Tools')
+assert(state:GetAttribute('ToolLevel')==1, 'cannot upgrade without enough resources')
+root.Position=Vector3.new(-36,4,-20)
+for i=1,3 do now=now+1; remote.OnServerEvent:Fire(player,'Mine') end
+assert(state:GetAttribute('Stone')==18)
+root.Position=Vector3.new(0,4,14)
+now=now+1; remote.OnServerEvent:Fire(player,'Workshop','Tools')
+assert(state:GetAttribute('ToolLevel')==2 and state:GetAttribute('Stone')==2 and state:GetAttribute('Ore')==0)
+root.Position=Vector3.new(-36,4,-20)
+now=now+1; remote.OnServerEvent:Fire(player,'Mine')
+assert(state:GetAttribute('Stone')==7, 'upgraded tools must mine five units')
+root.Position=Vector3.new(0,4,14)
+humanoid.Health=50
+tick(3.2)
+assert(humanoid.Health>50, 'beacon should heal nearby players')
+tick(35)
+assert(state:GetAttribute('Blocks') > 2, 'builders should place real blocks during preparation')
+local second=Instance.new('Player'); second.Name='Second'; second.UserId=2; second.Parent=services.Players; second.CharacterAdded=signal()
+local character2=Instance.new('Model')
+local root2=Instance.new('Part'); root2.Name='HumanoidRootPart'; root2.Position=Vector3.new(0,4,20); root2.Parent=character2
+local human2=Instance.new('Humanoid'); human2.Health=100; human2.MaxHealth=100; human2.Parent=character2
+character2.PrimaryPart=root2; second.Character=character2
+services.Players.list={player,second}; services.Players.PlayerAdded:Fire(second); tick(0.4)
+assert(second:GetAttribute('InMatch') == false, 'new player starts in lobby')
+remote.OnServerEvent:Fire(second,'Join'); tick(9)
+assert(state:GetAttribute('Bots') == 6, 'one bot should retire after a new player joins')
+root2.Position=Vector3.new(28,4,8)
+local blocksBefore=state:GetAttribute('Blocks')
+remote.OnServerEvent:Fire(second,'Remove',28,2,0)
+assert(state:GetAttribute('Blocks')==blocksBefore, 'another player cannot remove an active owner’s block')
+now=now+1; remote.OnServerEvent:Fire(second,'Place','Dirt',36,2,0)
+assert(state:GetAttribute('Blocks')==blocksBefore+1)
+root.Position=Vector3.new(28,4,8)
+now=now+1; remote.OnServerEvent:Fire(player,'Remove',36,2,0)
+assert(state:GetAttribute('Blocks')==blocksBefore+1, 'owner protection must apply to both players')
+second.Parent=nil; services.Players.list={player}; services.Players.PlayerRemoving:Fire(second)
+now=now+1; remote.OnServerEvent:Fire(player,'Remove',36,2,0)
+assert(state:GetAttribute('Blocks')==blocksBefore, 'orphaned blocks should be removable')
+tick(4)
+assert(state:GetAttribute('Bots') == 7, 'a bot should return when a player leaves')
+if arg and arg[1]=='collapse' then
+    root.Position=Vector3.new(-28,4,12)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-28,2,4)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-28,6,4)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-32,2,4)
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local function hasBlock(y)
+        for _,child in ipairs(round:GetChildren()) do
+            if child.Name=='DirtBlock' and child.Position.X==-28 and child.Position.Y==y and child.Position.Z==4 then return true end
+        end
+        return false
+    end
+    assert(hasBlock(2) and hasBlock(6), 'test wall must be built')
+    local lower, disposable
+    for _,child in ipairs(round:GetChildren()) do
+        if child.Name=='DirtBlock' and child.Position.Y==2 and child.Position.Z==4 then
+            if child.Position.X==-28 then lower=child elseif child.Position.X==-32 then disposable=child end
+        end
+    end
+    assert(lower and disposable)
+    local members={player}
+    for i=3,17 do
+        local extra=Instance.new('Player'); extra.Name='Extra'..i; extra.UserId=i; extra.Parent=services.Players; extra.CharacterAdded=signal()
+        local body=Instance.new('Model')
+        local hrp=Instance.new('Part'); hrp.Name='HumanoidRootPart'; hrp.Position=Vector3.new(0,4,20); hrp.Parent=body
+        local human=Instance.new('Humanoid'); human.Health=100; human.MaxHealth=100; human.Parent=body
+        body.PrimaryPart=hrp; extra.Character=body
+        table.insert(members,extra); services.Players.list=members; services.Players.PlayerAdded:Fire(extra)
+        remote.OnServerEvent:Fire(extra,'Join')
+    end
+    for _=1,120 do
+        tick(1)
+        if lower:GetAttribute('Health') < 50 then break end
+    end
+    if disposable:GetAttribute('Health') > 0 and disposable:GetAttribute('Health') < 50 then
+        local dirtBeforeRemoval=state:GetAttribute('Dirt')
+        now=now+1; remote.OnServerEvent:Fire(player,'Remove',-32,2,4)
+        assert(state:GetAttribute('Dirt')==dirtBeforeRemoval and not disposable.Parent, 'damaged blocks cannot be refunded')
+    end
+    local damaged=lower:GetAttribute('Health')
+    assert(damaged > 0 and damaged < 50, 'enemy must damage the lower block')
+    local dirtBefore=state:GetAttribute('Dirt')
+    services.Workspace.blockRay=Instance.new('Part')
+    now=now+1; remote.OnServerEvent:Fire(player,'Repair')
+    assert(lower:GetAttribute('Health')==damaged and state:GetAttribute('Dirt')==dirtBefore, 'repair through an obstruction must fail')
+    services.Workspace.blockRay=nil
+    now=now+1; remote.OnServerEvent:Fire(player,'Repair')
+    assert(lower:GetAttribute('Health')==math.min(50, damaged+35) and state:GetAttribute('Dirt')==dirtBefore-1, 'repair must consume one resource and restore health')
+    assert((visualEvents.BlockHit or 0) > 0 and (visualEvents.RepairFX or 0) > 0, 'damage and repair should emit visual events')
+    tick(30)
+    assert(not hasBlock(2) and not hasBlock(6), 'destroyed support must collapse the upper block')
+    assert(lower:GetAttribute('Health')==0, 'damage must update replicated block health')
+    print('Server simulation: enemy damage, paid repair and supported-column collapse passed')
+    return
+end
+tick(80)
+assert(state:GetAttribute('Phase')=='Wave', 'expected first wave after preparation')
+assert(state:GetAttribute('Enemies')>0)
+if arg and arg[1]=='stress' then
+    local members = {player}
+    for i=3,17 do
+        local extra=Instance.new('Player'); extra.Name='Extra'..i; extra.UserId=i; extra.Parent=services.Players; extra.CharacterAdded=signal()
+        local body=Instance.new('Model')
+        local hrp=Instance.new('Part'); hrp.Name='HumanoidRootPart'; hrp.Position=Vector3.new(0,4,20); hrp.Parent=body
+        local human=Instance.new('Humanoid'); human.Health=100; human.MaxHealth=100; human.Parent=body
+        body.PrimaryPart=hrp; extra.Character=body
+        table.insert(members,extra); services.Players.list=members
+        services.Players.PlayerAdded:Fire(extra)
+        remote.OnServerEvent:Fire(extra,'Join')
+    end
+    tick(55)
+    assert(state:GetAttribute('Bots')==0, 'full team should retire all bots')
+    assert(state:GetAttribute('Phase')=='Wave', 'stress test should exercise a live wave')
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local count=0
+    for _, child in ipairs(round:GetChildren()) do if child.Name=='Enemy' then count=count+1 end end
+    assert(count<=24, 'active enemies must be capped')
+    tick(400)
+    assert(resultPhase=='Defeat' and state:GetAttribute('Phase')=='Lobby', 'undefended crystal should lose and return to lobby')
+    assert(data.u_1 and data.u_1.matches==1 and data.u_1.wins==0, 'defeat must be saved once')
+    print('Server simulation: 16 participants, bot retirement, enemy cap and defeat passed')
+elseif arg and arg[1]=='full' then
+    tick(1100)
+    assert(state:GetAttribute('Phase')=='Lobby', 'complete round should return to lobby')
+    assert(highestWave==4 and bossSeen and resultPhase=='Victory', 'full test should defeat the final boss')
+    assert(data.u_1 and data.u_1.matches==1 and data.u_1.coins>0, 'result should be saved exactly once')
+    assert(player:GetAttribute('Coins')==data.u_1.coins and player:GetAttribute('ProfileStatus')=='Сохранено')
+    if arg[2]=='lost-ack' then assert(writes>=2, 'failed acknowledgement must be retried') end
+    local balance = player:GetAttribute('Coins')
+    remote.OnServerEvent:Fire(player, 'Cosmetic', 'Gold'); tick(0.4)
+    assert(player:GetAttribute('OwnGold') and player:GetAttribute('Cosmetic')=='Gold')
+    assert(player:GetAttribute('Coins')==balance-60 and character:FindFirstChild('CubicCosmetic'))
+    tick(5.2); remote.OnServerEvent:Fire(player, 'Cosmetic', 'Default'); tick(0.4)
+    assert(player:GetAttribute('Cosmetic')=='Default' and not character:FindFirstChild('CubicCosmetic'))
+    tick(5.2); remote.OnServerEvent:Fire(player, 'Cosmetic', 'Gold'); tick(0.4)
+    assert(player:GetAttribute('Coins')==balance-60 and player:GetAttribute('Cosmetic')=='Gold')
+    print('Server simulation: full round, reward retry, cosmetic purchase and lobby return passed; highest wave: '..highestWave..'; result: '..tostring(resultPhase))
+else
+    services.Players.list={}; services.Players.PlayerRemoving:Fire(player)
+    tick(10)
+    assert(state:GetAttribute('Phase')=='Lobby', 'empty server should stop its match')
+    print('Server simulation: lobby, mining, line of sight, building/removal, tool upgrades, healing, bots and empty-server reset passed')
+end
