@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VERIFY_TAG: phone-agent-preview-37-1
+      VERIFY_TAG: phone-agent-preview-38-1
     steps:
       - name: Download the release assets and verify SHA-256 agreement
         env:
