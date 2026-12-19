@@ -7,7 +7,7 @@
    Здесь только интерфейс. Геометрия и рендер — в движке (RatCore),
    операции над сценой — в core.js, стык с движком — в engine-adapter.js.
    ============================================================ */
-import { fly, look, pan, scaleMesh } from './navigation.js';
+import { fly, flyVector, look, pan, scaleMesh } from './navigation.js';
 import {
   nextName, addItem, removeItem, replaceItem, duplicateItem,
   createHistory, sceneStats, sceneQuality, sceneBounds, sceneGaps, gapSummary,
@@ -50,6 +50,7 @@ const state = {
   viewH: 0,
   // Правка формы: пока выключена, редактор ведёт себя как раньше.
   freeCamera: false,
+  cameraMoving: false,
   editing: false,
   edit: null,
   drag: null,
@@ -225,7 +226,8 @@ function renderFrame() {
     const vw = state.viewW || 320;
     const vh = state.viewH || 240;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    const scale = Math.min(dpr, RENDER_MAX / Math.max(vw, vh));
+    const limit = state.freeCamera && state.cameraMoving ? 720 : RENDER_MAX;
+    const scale = Math.min(dpr, limit / Math.max(vw, vh));
     const w = Math.max(64, Math.round(vw * scale));
     const h = Math.max(64, Math.round(vh * scale));
 
@@ -1283,13 +1285,48 @@ function buildSwatches() {
   }
 }
 
+const cameraKeys = new Set();
+const padKeys = new Set();
+let cameraLoop = 0, cameraLastTime = 0, cameraFast = false, cameraLookTimer = 0;
+const directionKeys = {
+  KeyW:'forward', KeyS:'back', KeyA:'left', KeyD:'right', KeyQ:'down', KeyE:'up',
+  ArrowUp:'forward', ArrowDown:'back', ArrowLeft:'left', ArrowRight:'right',
+};
+const directionLetters = { w:'forward', ц:'forward', s:'back', ы:'back', a:'left', ф:'left', d:'right', в:'right', q:'down', й:'down', e:'up', у:'up' };
+function cameraDirection(e) { return directionKeys[e.code] || directionLetters[String(e.key || '').toLowerCase()]; }
+function stopCameraMovement() {
+  cameraKeys.clear(); padKeys.clear(); cameraFast = false; cameraLastTime = 0;
+  if (cameraLoop) cancelAnimationFrame(cameraLoop);
+  cameraLoop = 0;
+  if (state.cameraMoving) { state.cameraMoving = false; state.dirty = true; scheduleRender(); }
+}
+function cameraTick(now) {
+  cameraLoop = 0;
+  if (!state.freeCamera || (!cameraKeys.size && !padKeys.size)) { stopCameraMovement(); return; }
+  const time = Number.isFinite(now) ? now : performance.now();
+  const dt = cameraLastTime ? Math.min(0.05, Math.max(0, (time - cameraLastTime) / 1000)) : 0;
+  cameraLastTime = time;
+  const keys = new Set([...cameraKeys, ...padKeys]);
+  const next = flyVector(state.camera, keys, dt * (cameraFast ? 7 : 2.6));
+  if (next !== state.camera && dt > 0) { state.camera = next; state.cameraMoving = true; state.dirty = true; scheduleRender(); }
+  cameraLoop = requestAnimationFrame(cameraTick);
+}
+function startCameraMovement() {
+  if (!cameraLoop) { cameraLastTime = 0; cameraLoop = requestAnimationFrame(cameraTick); }
+}
 function setFreeCamera(enabled) {
   state.freeCamera = enabled;
-  const button = $('#camera-fly'), pad = $('#camera-pad');
+  if (!enabled) {
+    stopCameraMovement();
+    clearTimeout(cameraLookTimer);
+    if (document.pointerLockElement === state.canvas && document.exitPointerLock) document.exitPointerLock();
+  }
+  const button = $('#camera-fly'), pad = $('#camera-pad'), lock = $('#camera-lock');
   if (button) { button.setAttribute('aria-pressed', String(enabled)); button.textContent = enabled ? 'Выйти из свободной камеры' : 'Свободная камера'; }
   if (pad) pad.hidden = !enabled;
+  if (lock) lock.hidden = !enabled;
   const hint = $('#viewport-hint');
-  if (hint) hint.textContent = enabled ? 'Свободная камера: мышь — смотреть · W A S D — двигаться · Q / E — вниз / вверх' : state.editing ? 'ЛКМ — лепить · ПКМ или средняя кнопка — вращать · Shift + средняя — сдвиг · колесо — масштаб' : 'Перетаскивание — вращать · Shift + мышь — сдвиг · колесо — приблизить';
+  if (hint) hint.textContent = enabled ? 'Удерживайте WASD — полёт · Q / E — вниз / вверх · Shift — быстрее · мышь — обзор' : state.editing ? 'ЛКМ — лепить · ПКМ или средняя кнопка — вращать · Shift + средняя — сдвиг · колесо — масштаб' : 'Перетаскивание — вращать · Shift + мышь — сдвиг · колесо — приблизить';
 }
 function moveCamera(direction, amount = 0.35) {
   const dirs = { forward:[1,0,0], back:[-1,0,0], left:[0,-1,0], right:[0,1,0], up:[0,0,1], down:[0,0,-1] };
@@ -1304,6 +1341,17 @@ function bindPointer() {
   let dragging = false;
   let dragMode = 'orbit';
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  document.addEventListener('mousemove', (e) => {
+    if (!state.freeCamera || document.pointerLockElement !== canvas) return;
+    state.camera = look(state.camera, e.movementX || 0, e.movementY || 0);
+    state.cameraMoving = true; state.dirty = true; scheduleRender();
+    clearTimeout(cameraLookTimer);
+    cameraLookTimer = setTimeout(() => { if (!cameraKeys.size && !padKeys.size) { state.cameraMoving = false; state.dirty = true; scheduleRender(); } }, 150);
+  });
+  document.addEventListener('pointerlockchange', () => {
+    const lock = $('#camera-lock');
+    if (lock) lock.textContent = document.pointerLockElement === canvas ? 'Мышь захвачена · Esc — отпустить' : 'Захватить мышь';
+  });
   let lastX = 0;
   let lastY = 0;
 
@@ -1351,6 +1399,7 @@ function bindPointer() {
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (state.freeCamera && document.pointerLockElement === canvas) return;
     if (state.editing && state.edit && state.drag) {
       const d = state.drag;
       const rect = canvas.getBoundingClientRect();
@@ -1394,7 +1443,7 @@ function bindPointer() {
     }
     if (!dragging) return;
     const dx = e.clientX - lastX, dy = e.clientY - lastY;
-    if (dragMode === 'look') { state.camera = look(state.camera, dx, dy); state.dirty = true; }
+    if (dragMode === 'look') { state.camera = look(state.camera, dx, dy); state.cameraMoving = true; state.dirty = true; }
     else if (dragMode === 'pan') { state.camera = pan(state.camera, dx, dy, state.viewH); state.dirty = true; }
     else orbit(dx, dy);
     lastX = e.clientX;
@@ -1413,6 +1462,7 @@ function bindPointer() {
       scheduleRender();
     }
     dragging = false;
+    if (state.freeCamera && state.cameraMoving && !cameraKeys.size && !padKeys.size) { state.cameraMoving = false; state.dirty = true; scheduleRender(); }
     if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) {
       canvas.releasePointerCapture(e.pointerId);
     }
@@ -1422,7 +1472,8 @@ function bindPointer() {
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    zoom(e.deltaY > 0 ? 1.12 : 0.89);
+    if (state.freeCamera) moveCamera(e.deltaY > 0 ? 'back' : 'forward', 0.5);
+    else zoom(e.deltaY > 0 ? 1.12 : 0.89);
     scheduleRender();
   }, { passive: false });
 
@@ -1467,14 +1518,22 @@ function screenAxes() {
 }
 
 function bindKeys() {
+  window.addEventListener('keyup', e => {
+    const direction = cameraDirection(e);
+    if (direction) cameraKeys.delete(direction);
+    if (e.key === 'Shift') cameraFast = false;
+    if (!cameraKeys.size && !padKeys.size) stopCameraMovement();
+  });
+  window.addEventListener('blur', stopCameraMovement);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCameraMovement(); });
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const ctrl = e.ctrlKey || e.metaKey;
     if (state.freeCamera && !ctrl && !e.altKey) {
-      const map = { w:'forward', ц:'forward', s:'back', ы:'back', a:'left', ф:'left', d:'right', в:'right', q:'down', й:'down', e:'up', у:'up' };
-      const direction = map[e.key.toLowerCase()];
-      if (direction) { e.preventDefault(); moveCamera(direction, e.shiftKey ? 0.8 : 0.35); return; }
+      const direction = cameraDirection(e);
+      if (direction) { e.preventDefault(); cameraKeys.add(direction); cameraFast = e.shiftKey; startCameraMovement(); return; }
+      if (e.key === 'Shift') { cameraFast = true; return; }
       if (e.key === 'Escape') { setFreeCamera(false); return; }
     }
     if (ctrl && e.key.toLowerCase() === 'z') {
@@ -1513,8 +1572,26 @@ function bindKeys() {
 function bindButtons() {
   const flyButton = $('#camera-fly');
   if (flyButton) flyButton.addEventListener('click', () => setFreeCamera(!state.freeCamera));
+  const lock = $('#camera-lock');
+  if (lock) lock.addEventListener('click', () => {
+    if (!state.freeCamera || !state.canvas) return;
+    if (document.pointerLockElement === state.canvas) { if (document.exitPointerLock) document.exitPointerLock(); return; }
+    if (!state.canvas.requestPointerLock) { say('Захват мыши не поддерживается. Удерживайте кнопку мыши для обзора.', 'warn'); return; }
+    try { const request = state.canvas.requestPointerLock(); if (request && request.catch) request.catch(() => say('Не удалось захватить мышь. Используйте перетаскивание.', 'warn')); }
+    catch { say('Не удалось захватить мышь. Используйте перетаскивание.', 'warn'); }
+  });
   const pad = $('#camera-pad');
-  if (pad) pad.addEventListener('click', e => { const button = e.target.closest('[data-fly]'); if (button && state.freeCamera) moveCamera(button.dataset.fly); });
+  if (pad) {
+    pad.addEventListener('pointerdown', e => {
+      const button = e.target.closest('[data-fly]');
+      if (!button || !state.freeCamera) return;
+      e.preventDefault(); padKeys.add(button.dataset.fly); startCameraMovement();
+      if (button.setPointerCapture) button.setPointerCapture(e.pointerId);
+    });
+    const release = e => { const button = e.target.closest('[data-fly]'); if (button) padKeys.delete(button.dataset.fly); if (!cameraKeys.size && !padKeys.size) stopCameraMovement(); };
+    pad.addEventListener('pointerup', release); pad.addEventListener('pointercancel', release); pad.addEventListener('lostpointercapture', release);
+    pad.addEventListener('click', e => { const button = e.target.closest('[data-fly]'); if (button && state.freeCamera && e.detail === 0) moveCamera(button.dataset.fly); });
+  }
   const scaleApply = $('#scale-apply');
   if (scaleApply) scaleApply.addEventListener('click', () => {
     const inputs = ['#scale-x', '#scale-y', '#scale-z'].map(id => $(id));
