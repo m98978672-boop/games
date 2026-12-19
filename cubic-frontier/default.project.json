@@ -3,15 +3,24 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
-      "GameServer": { "$path": "src/server" }
+      "GameServer": {
+        "$path": "src/server"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "GameClient": { "$path": "src/client" }
+        "GameClient": {
+          "$path": "src/client"
+        }
       }
+    },
+    "Workspace": {
+      "$path": "src/map/Workspace.rbxmx"
     }
   }
 }

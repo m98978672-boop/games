@@ -4,14 +4,14 @@
 
 ## Открыть и опубликовать
 
-1. Скачайте **`CubicFrontier.rbxlx`** и откройте его в Roblox Studio: **File → Open from File**.
-2. Нажмите **Play**. Для проверки нескольких участников используйте **Test → Server & Clients**.
+1. Распакуйте архив и откройте **`CubicFrontier.rbxlx`** в Roblox Studio через **File → Open from File**. Арена и лобби теперь находятся в Workspace и видны уже в режиме редактирования. Если камера смотрит в пустоту, откройте **View → Explorer**, выберите **Workspace → CubicFrontierWorld → Scenery → ArenaGround** и нажмите **F**.
+2. Нажмите **Play** (не Run), дождитесь лобби и выберите «Начать игру». Кристалл, месторождения, союзники и интерфейс появляются при запуске игры, а не в редакторе. Для проверки нескольких участников используйте **Test → Server & Clients**.
 3. Опубликуйте игру из Studio и установите максимум **16 игроков** в настройках опыта.
 4. Для проверки сохранений в Studio опубликуйте отдельную тестовую копию и включите **Game Settings → Security → Enable Studio Access to API Services**. Это даёт Studio доступ к DataStore опубликованного опыта, поэтому не используйте для экспериментов рабочие данные игроков.
 
 Если DataStore недоступен (например, место не опубликовано или доступ Studio выключен), играть можно, но интерфейс покажет ошибку сохранения. Награды не следует считать сохранёнными, пока статус не станет **«Сохранено»**.
 
-Исходники синхронизируются через [Rojo](https://rojo.space/docs/): из этой папки выполните `rojo serve` и подключитесь плагином Studio. Пересборка place: `rojo build -o CubicFrontier.rbxlx`.
+Исходники синхронизируются через [Rojo](https://rojo.space/docs/): из этой папки выполните `rojo serve` и подключитесь плагином Studio. Статическая карта хранится в `src/map/Workspace.rbxmx`; для восстановления модели из генератора выполните `python3 tools/generate-map.py`. Пересборка place: `rojo build -o CubicFrontier.rbxlx`.
 
 ## Управление и матч
 
@@ -59,6 +59,7 @@ lua tests/navigation.lua
 lua tests/visual-math.lua
 lua tests/visuals-sim.lua
 lua tests/server-sim.lua
+lua tests/server-sim.lua prebuilt
 lua tests/server-sim.lua stress
 lua tests/server-sim.lua collapse
 lua tests/server-sim.lua full lost-ack

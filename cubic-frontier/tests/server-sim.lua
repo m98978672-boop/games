@@ -115,7 +115,22 @@ local humanoid=Instance.new('Humanoid'); humanoid.Health=100; humanoid.MaxHealth
 character.PrimaryPart=root; player.Character=character
 services.Players.list={player}
 
+-- The distributed place has static scenery already; ensure the server reuses it.
+local prebuiltWorld, prebuiltScenery
+if arg and arg[1]=='prebuilt' then
+    prebuiltWorld=Instance.new('Folder'); prebuiltWorld.Name='CubicFrontierWorld'; prebuiltWorld.Parent=services.Workspace
+    prebuiltScenery=Instance.new('Folder'); prebuiltScenery.Name='Scenery'; prebuiltScenery.Parent=prebuiltWorld
+    local ground=Instance.new('Part'); ground.Name='ArenaGround'; ground.Parent=prebuiltScenery
+    local sign=Instance.new('Part'); sign.Name='LobbySign'; sign.Parent=prebuiltScenery
+end
+
 dofile('src/server/Main.server.lua')
+if prebuiltWorld then
+    assert(services.Workspace:FindFirstChild('CubicFrontierWorld')==prebuiltWorld, 'server must reuse editor world')
+    assert(prebuiltWorld:FindFirstChild('Scenery')==prebuiltScenery, 'server must reuse editor scenery')
+    assert(#prebuiltScenery:GetChildren()==2, 'server must not duplicate editor scenery')
+    assert(prebuiltWorld:FindFirstChild('Round'), 'server must still create the round folder')
+end
 local state=services.ReplicatedStorage:WaitForChild('CubicState')
 local remote=services.ReplicatedStorage:WaitForChild('CubicAction')
 local function tick(seconds)

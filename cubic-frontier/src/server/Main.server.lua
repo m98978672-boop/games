@@ -18,15 +18,26 @@ local state = Instance.new("Folder")
 state.Name = "CubicState"
 state.Parent = ReplicatedStorage
 
-local world = Instance.new("Folder")
-world.Name = "CubicFrontierWorld"
-world.Parent = Workspace
-local permanent = Instance.new("Folder")
-permanent.Name = "Scenery"
-permanent.Parent = world
-local dynamic = Instance.new("Folder")
-dynamic.Name = "Round"
-dynamic.Parent = world
+-- The built place includes editor-visible scenery; reuse it instead of duplicating it.
+local world = Workspace:FindFirstChild("CubicFrontierWorld")
+if not world then
+    world = Instance.new("Folder")
+    world.Name = "CubicFrontierWorld"
+    world.Parent = Workspace
+end
+local permanent = world:FindFirstChild("Scenery")
+if not permanent then
+    permanent = Instance.new("Folder")
+    permanent.Name = "Scenery"
+    permanent.Parent = world
+end
+local dynamic = world:FindFirstChild("Round")
+if dynamic then dynamic:ClearAllChildren()
+else
+    dynamic = Instance.new("Folder")
+    dynamic.Name = "Round"
+    dynamic.Parent = world
+end
 
 local function part(parent, name, size, position, color, material)
     local p = Instance.new("Part")
@@ -65,6 +76,8 @@ local function label(adornee, text, color, width)
     return t
 end
 
+-- The fallback also lets source-only deployments build the scenery at runtime.
+if not permanent:FindFirstChild("ArenaGround") then
 -- Large static slabs instead of thousands of individual terrain blocks.
 part(permanent, "ArenaGround", Vector3.new(224, 8, 224), Vector3.new(0, -4, 0), colors.dirt, Enum.Material.Ground)
 part(permanent, "GrassTop", Vector3.new(224, 1, 224), Vector3.new(0, -0.5, 0), colors.grass, Enum.Material.Grass)
@@ -92,8 +105,10 @@ for _, x in ipairs({-32, 32}) do
         part(permanent, "PillarLight", Vector3.new(3, 2, 3), post.Position + Vector3.new(0, 7.5, 0), colors.cyan, Enum.Material.Neon)
     end
 end
-local sign = part(permanent, "LobbySign", Vector3.new(20, 8, 2), lobby + Vector3.new(0, 7, -27), colors.dark)
-label(sign, "КУБИЧЕСКИЙ РУБЕЖ", colors.cyan, 230)
+part(permanent, "LobbySign", Vector3.new(20, 8, 2), lobby + Vector3.new(0, 7, -27), colors.dark)
+end
+local sign = permanent:FindFirstChild("LobbySign")
+if sign then label(sign, "КУБИЧЕСКИЙ РУБЕЖ", colors.cyan, 230) end
 -- Keep the prototype self-contained; no external asset IDs are required.
 local lighting = game:GetService("Lighting")
 lighting.ClockTime = 14
