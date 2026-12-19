@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 38
+    "sections": 39
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -304,6 +304,14 @@
       "engine": "../shared/engine.js",
       "badge": "auto",
       "note": "Rat+Market — прототип умного маркетплейса цифровых товаров"
+    },
+    {
+      "id": "pixel-world",
+      "path": "pixel-world/index.html",
+      "kind": "game",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Пиксельный мир — блоки 16x16 (земля и трава), ёлочка из трёх картинок 16x16, пучки травы и цветы по три варианта"
     }
   ],
   "excluded": [

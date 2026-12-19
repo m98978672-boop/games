@@ -112,6 +112,29 @@
         "winter driving"
       ],
       "description_en": "A winter trucking sim: deliver cargo along snowy roads and plan routes through severe weather."
+    },
+    {
+      "id": "pixel-world",
+      "title": "Пиксельный мир — блоки 16×16",
+      "genre": "sandbox",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "pixel-world/cover.png",
+      "url": "pixel-world/",
+      "description": "Базовый мир из квадратных блоков 16×16: земля и трава, холмы и поляна. Пучки травы и цветы — по три картинки, а ёлочка собирается из трёх картинок 16×16 (верхушка, середина, ствол). Ломай и ставь блоки, сажай ёлочки.",
+      "authors": [
+        "Games"
+      ],
+      "tags": [
+        "2D",
+        "пиксельная графика",
+        "16x16",
+        "блоки",
+        "песочница",
+        "трава",
+        "ёлочка"
+      ],
+      "description_en": "A basic world of 16x16 pixel blocks: grass on top of dirt, soft hills and a clearing. Grass tufts and flowers each come in three pictures, and every spruce is built from three 16x16 pictures (top, middle, trunk). Break and place blocks, plant spruces."
     }
   ]
 }
