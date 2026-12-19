@@ -1,0 +1,13 @@
+{
+  "name": "neboschit-roblox",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playable air-defense simulator for Roblox Studio",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-place.mjs"
+  },
+  "dependencies": {
+    "rbx-dom": "0.3.0"
+  }
+}
