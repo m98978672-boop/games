@@ -825,20 +825,25 @@ local function openAtPage(pageName)
 	if pageRenderer then pageRenderer() end
 end
 
-for _, descendant in ipairs(workspace:GetDescendants()) do
-	if descendant:IsA("ProximityPrompt") and descendant:GetAttribute("OpenPage") then
+local promptPages = {
+	DesignPrompt = "design",
+	AutomationPrompt = "automation",
+	MarketPrompt = "market",
+}
+local function getOpenPage(prompt)
+	return prompt:GetAttribute("OpenPage") or promptPages[prompt.Name]
+end
+local function attachTerminalPrompt(descendant)
+	if descendant:IsA("ProximityPrompt") and getOpenPage(descendant) then
 		descendant.Triggered:Connect(function()
-			openAtPage(descendant:GetAttribute("OpenPage"))
+			openAtPage(getOpenPage(descendant))
 		end)
 	end
 end
-workspace.DescendantAdded:Connect(function(descendant)
-	if descendant:IsA("ProximityPrompt") and descendant:GetAttribute("OpenPage") then
-		descendant.Triggered:Connect(function()
-			openAtPage(descendant:GetAttribute("OpenPage"))
-		end)
-	end
-end)
+for _, descendant in ipairs(workspace:GetDescendants()) do
+	attachTerminalPrompt(descendant)
+end
+workspace.DescendantAdded:Connect(attachTerminalPrompt)
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then

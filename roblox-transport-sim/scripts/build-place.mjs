@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDom, readXml } from "rbx-dom";
+import { createStaticWorld } from "./world-map.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const readSource = (relativePath) => fs.readFileSync(path.join(projectRoot, relativePath), "utf8");
@@ -13,7 +14,10 @@ const catalogSource = readSource("src/ReplicatedStorage/Shared/VehicleCatalog.lu
 const tree = {
   className: "DataModel",
   children: [
-    { className: "Workspace", name: "Workspace" },
+    { className: "Workspace", name: "Workspace", children: [
+      createStaticWorld(),
+      { className: "Folder", name: "PlayerVehicles" },
+    ] },
     { className: "Lighting", name: "Lighting" },
     { className: "ReplicatedStorage", name: "ReplicatedStorage", children: [
       { className: "Folder", name: "Shared", children: [
@@ -52,6 +56,12 @@ if (scripts.length !== 3) {
 for (const script of scripts) {
   if (!script.properties.Source) {
     throw new Error(`Missing Source on ${script.className} ${script.name}.`);
+  }
+}
+const instanceNames = new Set(validated.descendants().map((instance) => instance.name));
+for (const required of ["MotorWorksWorld", "Офис владельца", "WorkshopSpawn", "DesignPrompt", "AutomationPrompt", "MarketPrompt"]) {
+  if (!instanceNames.has(required)) {
+    throw new Error(`Static place is missing ${required}.`);
   }
 }
 

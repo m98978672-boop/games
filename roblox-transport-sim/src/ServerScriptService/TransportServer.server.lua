@@ -112,6 +112,8 @@ end
 
 local function makePrompt(parent, actionText, objectText, openPage)
 	local prompt = Instance.new("ProximityPrompt")
+	local pagePromptNames = { design = "DesignPrompt", automation = "AutomationPrompt", market = "MarketPrompt" }
+	prompt.Name = openPage and (pagePromptNames[openPage] or "OpenPagePrompt") or "VehiclePrompt"
 	prompt.ActionText = actionText
 	prompt.ObjectText = objectText
 	prompt.HoldDuration = 0
@@ -140,6 +142,57 @@ local function makeTerminal(parent, name, position, accent, page, promptText, su
 	return model
 end
 
+local function makeOffice(parent)
+	local office = Instance.new("Model")
+	office.Name = "Офис владельца"
+	office.Parent = parent
+	local wall = Color3.fromRGB(42, 61, 72)
+	local dark = Color3.fromRGB(23, 35, 44)
+	local teal = Color3.fromRGB(64, 215, 196)
+	local wood = Color3.fromRGB(126, 91, 63)
+
+	makePart(office, "OfficeFloor", Vector3.new(28, 0.2, 22), CFrame.new(32, 0.6, -27), Color3.fromRGB(42, 55, 64), Enum.Material.Concrete, true, true)
+	makePart(office, "OfficeBackWall", Vector3.new(28, 9, 0.7), CFrame.new(32, 5.2, -38), wall, Enum.Material.Metal, true, true)
+	makePart(office, "OfficeLeftWall", Vector3.new(0.7, 9, 22), CFrame.new(18, 5.2, -27), wall, Enum.Material.Metal, true, true)
+	makePart(office, "OfficeRightWall", Vector3.new(0.7, 9, 22), CFrame.new(46, 5.2, -27), wall, Enum.Material.Metal, true, true)
+	makePart(office, "OfficeFrontWallLeft", Vector3.new(8, 3.2, 0.7), CFrame.new(22, 2.3, -16), wall, Enum.Material.Metal, true, true)
+	makePart(office, "OfficeFrontWallRight", Vector3.new(8, 3.2, 0.7), CFrame.new(42, 2.3, -16), wall, Enum.Material.Metal, true, true)
+	makePart(office, "OfficeFrontWindowLeft", Vector3.new(8, 4.7, 0.28), CFrame.new(22, 6.25, -16), Color3.fromRGB(108, 187, 198), Enum.Material.Glass, true, false, 0.38)
+	makePart(office, "OfficeFrontWindowRight", Vector3.new(8, 4.7, 0.28), CFrame.new(42, 6.25, -16), Color3.fromRGB(108, 187, 198), Enum.Material.Glass, true, false, 0.38)
+	makePart(office, "OfficeDoorLeft", Vector3.new(0.25, 7.8, 0.5), CFrame.new(27, 4.8, -16), teal, Enum.Material.Neon, true, false, 0.18)
+	makePart(office, "OfficeDoorRight", Vector3.new(0.25, 7.8, 0.5), CFrame.new(37, 4.8, -16), teal, Enum.Material.Neon, true, false, 0.18)
+	makePart(office, "OfficeRoof", Vector3.new(29, 0.8, 23), CFrame.new(32, 10.1, -27), dark, Enum.Material.Metal, true, true)
+	makePart(office, "OfficeRoofGlow", Vector3.new(22, 0.12, 0.22), CFrame.new(32, 9.62, -16), teal, Enum.Material.Neon, true, false)
+
+	makePart(office, "DeskTop", Vector3.new(9, 0.38, 3.2), CFrame.new(33, 1.35, -30), wood, Enum.Material.WoodPlanks, true, true)
+	for _, x in ipairs({ 29.2, 36.8 }) do
+		makePart(office, "DeskLeg", Vector3.new(0.35, 1.2, 0.35), CFrame.new(x, 0.78, -30), dark, Enum.Material.Metal, true, true)
+	end
+	makePart(office, "MonitorStand", Vector3.new(0.35, 0.8, 0.35), CFrame.new(33, 1.88, -31), Color3.fromRGB(105, 124, 135), Enum.Material.Metal, true, true)
+	makePart(office, "Monitor", Vector3.new(3.4, 2, 0.24), CFrame.new(33, 3.16, -31), Color3.fromRGB(18, 40, 50), Enum.Material.SmoothPlastic, true, true)
+	makePart(office, "MonitorScreen", Vector3.new(2.9, 1.5, 0.08), CFrame.new(33, 3.18, -31.18), teal, Enum.Material.Neon, true, false, 0.12)
+	makePart(office, "Keyboard", Vector3.new(2.4, 0.12, 0.72), CFrame.new(33, 1.62, -28.7), Color3.fromRGB(38, 52, 60), Enum.Material.SmoothPlastic, true, true)
+	makePart(office, "OfficeChairSeat", Vector3.new(2.2, 0.35, 2), CFrame.new(33, 1.25, -26.2), Color3.fromRGB(32, 42, 49), Enum.Material.SmoothPlastic, true, true)
+	makePart(office, "OfficeChairBack", Vector3.new(2.2, 2.4, 0.35), CFrame.new(33, 2.5, -25.4), Color3.fromRGB(32, 42, 49), Enum.Material.SmoothPlastic, true, true)
+	makePart(office, "OfficeChairStem", Vector3.new(0.35, 1, 0.35), CFrame.new(33, 0.72, -26.2), Color3.fromRGB(116, 131, 140), Enum.Material.Metal, true, true)
+	makePart(office, "MeetingTable", Vector3.new(6.5, 0.35, 2.8), CFrame.new(24, 1.3, -23), wood, Enum.Material.WoodPlanks, true, true)
+	makePart(office, "PlanningBoard", Vector3.new(10, 3.6, 0.28), CFrame.new(32, 6.25, -37.4), Color3.fromRGB(210, 224, 224), Enum.Material.SmoothPlastic, true, false)
+	makePart(office, "BoardHeader", Vector3.new(8, 0.25, 0.1), CFrame.new(32, 7.2, -37.2), teal, Enum.Material.Neon, true, false)
+	makePart(office, "FileCabinet", Vector3.new(2.4, 4.2, 2), CFrame.new(43.3, 2.8, -21.5), Color3.fromRGB(55, 70, 78), Enum.Material.Metal, true, true)
+	for _, y in ipairs({ 1.8, 2.8, 3.8 }) do
+		makePart(office, "CabinetHandle", Vector3.new(1, 0.08, 0.08), CFrame.new(43.3, y, -20.45), Color3.fromRGB(156, 176, 181), Enum.Material.Metal, true, false)
+	end
+	makePart(office, "DocumentShelf", Vector3.new(2.2, 5.7, 1.5), CFrame.new(20.5, 3.55, -34.7), Color3.fromRGB(47, 63, 72), Enum.Material.Metal, true, true)
+	for _, y in ipairs({ 1.5, 2.8, 4.1, 5.4 }) do
+		makePart(office, "ShelfBoard", Vector3.new(2.4, 0.14, 1.7), CFrame.new(20.5, y, -34.7), Color3.fromRGB(120, 145, 151), Enum.Material.Metal, true, true)
+	end
+	local plant = makePart(office, "OfficePlant", Vector3.new(2.1, 3.3, 2.1), CFrame.new(19.8, 3.75, -19), Color3.fromRGB(75, 158, 110), Enum.Material.LeafyGrass, true, false)
+	plant.Shape = Enum.PartType.Ball
+	makePart(office, "OfficePlantPot", Vector3.new(1.4, 1.5, 1.4), CFrame.new(19.8, 1.55, -19), Color3.fromRGB(181, 124, 77), Enum.Material.Concrete, true, true)
+	local signAnchor = makePart(office, "OfficeSignAnchor", Vector3.new(0.6, 0.6, 0.6), CFrame.new(32, 8, -15.2), dark, Enum.Material.SmoothPlastic, true, false, 1)
+	makeBillboard(signAnchor, "ВАШ ОФИС", "Планирование · контроль производства · продажи", teal)
+end
+
 local function buildWorld()
 	Lighting.ClockTime = 14.2
 	Lighting.Brightness = 2.1
@@ -150,18 +203,19 @@ local function buildWorld()
 	Lighting.FogEnd = 1100
 	Lighting.GlobalShadows = true
 	Workspace.Gravity = 196.2
-	Workspace.FallenPartsDestroyHeight = -80
 
-	local oldWorld = Workspace:FindFirstChild("MotorWorksWorld")
-	if oldWorld then
-		oldWorld:Destroy()
+	local existingWorld = Workspace:FindFirstChild("MotorWorksWorld")
+	local existingVehicles = Workspace:FindFirstChild("PlayerVehicles")
+	if existingWorld then
+		if not existingVehicles then
+			existingVehicles = makeFolder(Workspace, "PlayerVehicles")
+		end
+		return existingWorld, existingVehicles
+	end
+	if existingVehicles then
+		existingVehicles:Destroy()
 	end
 	local world = makeFolder(Workspace, "MotorWorksWorld")
-
-	local oldVehicles = Workspace:FindFirstChild("PlayerVehicles")
-	if oldVehicles then
-		oldVehicles:Destroy()
-	end
 	local vehiclesFolder = makeFolder(Workspace, "PlayerVehicles")
 
 	makePart(world, "Island", Vector3.new(430, 4, 430), CFrame.new(0, -3, 0), Color3.fromRGB(49, 64, 69), Enum.Material.Concrete, true, true)
@@ -230,6 +284,7 @@ local function buildWorld()
 	makePart(world, "RobotArmUpper2", Vector3.new(7, 1, 1), CFrame.new(12.2, 7.6, -4), Color3.fromRGB(63, 197, 185), Enum.Material.Metal, true, true)
 	makePart(world, "RobotTool2", Vector3.new(1, 2.4, 1), CFrame.new(8.8, 6.4, -4), Color3.fromRGB(245, 180, 77), Enum.Material.Metal, true, true)
 
+	makeOffice(world)
 	makeTerminal(world, "КОНСТРУКТОР", Vector3.new(-43, 0.5, 1), Color3.fromRGB(67, 213, 198), "design", "Открыть проектирование", "Выбери кузов и комплектующие")
 	makeTerminal(world, "АВТОЦЕХ", Vector3.new(0, 0.5, -30), Color3.fromRGB(96, 174, 255), "automation", "Улучшить линию", "Автоматическая сборка")
 	makeTerminal(world, "БЮРО ОЦЕНКИ", Vector3.new(43, 0.5, 1), Color3.fromRGB(240, 177, 81), "market", "Оценить или продать", "Спрос меняется со временем")
