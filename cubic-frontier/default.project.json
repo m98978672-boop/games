@@ -58,6 +58,9 @@
           "$properties": {
             "Disabled": false
           }
+        },
+        "PixelTiles": {
+          "$path": "src/client/PixelTiles.lua"
         }
       },
       "$properties": {

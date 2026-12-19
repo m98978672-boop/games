@@ -79,7 +79,7 @@ local function text(parent, value, size, pos, fontSize, color, alignment, font)
     t.Parent = parent
     return t
 end
-local function button(parent, value, size, pos, color)
+local function button(parent, value, size, pos, color, radius)
     local b = Instance.new("TextButton")
     b.Size, b.Position = size, pos
     b.Text = value
@@ -90,7 +90,7 @@ local function button(parent, value, size, pos, color)
     b.AutoButtonColor = true
     b.BorderSizePixel = 0
     b.Parent = parent
-    corner(b)
+    corner(b, radius)
     return b
 end
 
@@ -207,41 +207,75 @@ rosterText.AutomaticSize = Enum.AutomaticSize.Y
 rosterText.TextYAlignment = Enum.TextYAlignment.Top
 teamButton.Activated:Connect(function() teamPanel.Visible = not teamPanel.Visible end)
 
-local controls = frame(hud, "Controls", UDim2.new(0.96, 0, 0, 92), UDim2.new(0.5, 0, 1, -12), palette.background, 0.08)
+-- Eight-slot hotbar, inspired by the supplied sketch. Roblox retains its
+-- native mobile jump/joystick; do not create a competing jump control.
+local controls = frame(hud, "Controls", UDim2.new(0.58, 0, 0, 58), UDim2.new(0.5, 0, 1, -12), Color3.fromRGB(33,33,33), 0.02)
 controls.AnchorPoint = Vector2.new(0.5, 1)
 local controlsConstraint = Instance.new("UISizeConstraint")
-controlsConstraint.MaxSize = Vector2.new(680, 92)
+controlsConstraint.MaxSize = Vector2.new(496, 58)
 controlsConstraint.Parent = controls
 local layout = Instance.new("UIGridLayout")
-layout.CellSize = UDim2.new(0.2, -6, 0, 36)
-layout.CellPadding = UDim2.fromOffset(6, 5)
+layout.CellSize = UDim2.new(0.125, -3, 1, -8)
+layout.CellPadding = UDim2.fromOffset(3, 0)
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 layout.VerticalAlignment = Enum.VerticalAlignment.Center
 layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = controls
-local dirtButton = button(controls, "1 · ЗЕМЛЯ", UDim2.new(), UDim2.new(), palette.gold)
-local stoneButton = button(controls, "2 · КАМЕНЬ", UDim2.new(), UDim2.new(), palette.panel)
-local reinforcedButton = button(controls, "3 · УКРЕПИТЬ", UDim2.new(), UDim2.new(), palette.panel)
-local mineButton = button(controls, "E · ДОБЫТЬ", UDim2.new(), UDim2.new(), palette.panel)
-local repairButton = button(controls, "R · РЕМОНТ", UDim2.new(), UDim2.new(), palette.panel)
-local attackButton = button(controls, "F · УДАР", UDim2.new(), UDim2.new(), palette.red)
-local buildButton = button(controls, "ПОСТАВИТЬ", UDim2.new(), UDim2.new(), palette.green)
-local removeButton = button(controls, "G · УБРАТЬ", UDim2.new(), UDim2.new(), palette.gold)
-local workshopButton = button(controls, "МАСТЕРСКАЯ", UDim2.new(), UDim2.new(), palette.teal)
-local caveButton = button(controls, "T · ШАХТА", UDim2.new(), UDim2.new(), palette.panel)
-caveButton.TextColor3 = palette.light
-stoneButton.TextColor3, reinforcedButton.TextColor3, mineButton.TextColor3, repairButton.TextColor3 = palette.light, palette.light, palette.light, palette.light
-for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repairButton, attackButton, buildButton, removeButton, workshopButton, caveButton}) do
+local slotColor = Color3.fromRGB(198,198,198)
+local dirtButton = button(controls, "1\nЗЕМЛЯ", UDim2.new(), UDim2.new(), slotColor)
+local stoneButton = button(controls, "2\nКАМЕНЬ", UDim2.new(), UDim2.new(), slotColor)
+local reinforcedButton = button(controls, "3\nБРОНЯ", UDim2.new(), UDim2.new(), slotColor)
+local customButton = button(controls, "4\nКРАФТ", UDim2.new(), UDim2.new(), slotColor)
+local mineButton = button(controls, "E\nДОБЫТЬ", UDim2.new(), UDim2.new(), slotColor)
+local repairButton = button(controls, "R\nРЕМОНТ", UDim2.new(), UDim2.new(), slotColor)
+local buildButton = button(controls, "ПОСТАВИТЬ", UDim2.new(), UDim2.new(), slotColor)
+local removeButton = button(controls, "G\nУБРАТЬ", UDim2.new(), UDim2.new(), slotColor)
+for i, b in ipairs({dirtButton,stoneButton,reinforcedButton,customButton,mineButton,repairButton,buildButton,removeButton}) do
     b.LayoutOrder = i
     b.TextScaled = true
+    b.TextColor3 = Color3.fromRGB(25,25,25)
+    stroke(b, Color3.fromRGB(20,20,20))
     local limit = Instance.new("UITextSizeConstraint")
-    limit.MaxTextSize = 14
-    limit.MinTextSize = 8
+    limit.MaxTextSize = 13
+    limit.MinTextSize = 7
     limit.Parent = b
 end
-local hint = text(hud, "ЛКМ: добыть / строить · F: удар · T: шахта", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
+local attackButton = button(hud, "⚔\nАТАКА", UDim2.fromOffset(70,70), UDim2.new(1,-24,1,-95), Color3.fromRGB(178,42,49), 36)
+attackButton.AnchorPoint = Vector2.new(1,1)
+attackButton.TextColor3 = palette.light
+stroke(attackButton, Color3.fromRGB(25,25,25))
+local inventoryButton = button(hud, "ИНВЕНТАРЬ", UDim2.fromOffset(82,48), UDim2.new(1,-104,1,-16), slotColor)
+inventoryButton.AnchorPoint = Vector2.new(1,1)
+inventoryButton.TextSize = 10
+stroke(inventoryButton, Color3.fromRGB(20,20,20))
+local utility = frame(hud,"Utility",UDim2.fromOffset(240,40),UDim2.new(0.5,0,1,-80),palette.background,0.08)
+utility.AnchorPoint = Vector2.new(0.5,1)
+utility.Visible = false
+local workshopButton = button(utility, "МАСТЕРСКАЯ", UDim2.fromOffset(120,34), UDim2.fromOffset(3,3), palette.teal)
+local caveButton = button(utility, "T · ШАХТА", UDim2.fromOffset(110,34), UDim2.fromOffset(127,3), slotColor)
+caveButton.TextSize, workshopButton.TextSize = 11,11
+local hint = text(hud, "ЛКМ: добыть · ПОСТАВИТЬ: строить · F: удар", UDim2.new(0.7, 0, 0, 20), UDim2.new(0.5, 0, 1, -75), 11, palette.light, Enum.TextXAlignment.Center)
 hint.AnchorPoint = Vector2.new(0.5, 1)
 hint.TextStrokeTransparency = 0.25
+local nav = frame(hud,"Navigation",UDim2.fromOffset(352,36),UDim2.fromOffset(14,12),palette.background,1)
+local settingsNav = button(nav,"⚙ НАСТРОЙКИ",UDim2.fromOffset(86,34),UDim2.fromOffset(0,0),slotColor)
+local lobbyNav = button(nav,"ЛОББИ",UDim2.fromOffset(78,34),UDim2.fromOffset(90,0),slotColor)
+local questsNav = button(nav,"КВЕСТЫ",UDim2.fromOffset(78,34),UDim2.fromOffset(172,0),slotColor)
+local storeNav = button(nav,"МАГАЗИН",UDim2.fromOffset(96,34),UDim2.fromOffset(254,0),slotColor)
+for _,b in ipairs({settingsNav,lobbyNav,questsNav,storeNav}) do b.TextSize=10; stroke(b,Color3.fromRGB(20,20,20)) end
+qualityButton.Visible = false
+settingsNav.Activated:Connect(function() qualityButton.Visible = not qualityButton.Visible end)
+lobbyNav.Activated:Connect(function() remote:FireServer("Leave") end)
+storeNav.Activated:Connect(function()
+    remote:FireServer("Leave")
+    lobbyPanel.Visible = false
+    shopPanel.Visible = true
+end)
+local questsPanel = frame(hud,"Quests",UDim2.fromOffset(250,140),UDim2.fromOffset(180,53),palette.background,0.04)
+questsPanel.Visible=false
+text(questsPanel,"ЦЕЛИ МАТЧА",UDim2.new(1,-24,0,24),UDim2.fromOffset(12,6),14,palette.gold,nil,Enum.Font.GothamBold)
+local questsText=text(questsPanel,"",UDim2.new(1,-24,1,-38),UDim2.fromOffset(12,32),12,palette.light)
+questsNav.Activated:Connect(function() questsPanel.Visible=not questsPanel.Visible end)
 
 local workshopPanel = frame(hud, "Workshop", UDim2.new(0.9, 0, 0, 390), UDim2.new(0.5, 0, 0.5, 0), palette.background, 0.03)
 workshopPanel.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -280,6 +314,40 @@ local function showMineHelp()
 end
 caveButton.Activated:Connect(showMineHelp)
 
+-- Shared inventory and recipe list. Crafted blocks are selected into slot 4;
+-- all spending, limits and placement are checked on the server.
+local inventoryPanel = frame(hud,"Inventory",UDim2.new(0.92,0,0.8,0),UDim2.fromScale(0.5,0.48),palette.background,0.02)
+inventoryPanel.AnchorPoint=Vector2.new(0.5,0.5)
+inventoryPanel.Visible=false
+local inventoryLimit=Instance.new("UISizeConstraint"); inventoryLimit.MaxSize=Vector2.new(570,520); inventoryLimit.Parent=inventoryPanel
+text(inventoryPanel,"ИНВЕНТАРЬ · СТРОИТЕЛЬНЫЕ РЕЦЕПТЫ",UDim2.new(1,-70,0,28),UDim2.fromOffset(12,8),15,palette.light,nil,Enum.Font.GothamBold)
+text(inventoryPanel,"Создавайте у кристалла; выбирайте готовый блок в слот 4.",UDim2.new(1,-24,0,26),UDim2.fromOffset(12,37),11,palette.muted)
+local inventoryClose=button(inventoryPanel,"×",UDim2.fromOffset(38,30),UDim2.new(1,-44,0,8),slotColor)
+local recipeScroll=Instance.new("ScrollingFrame")
+recipeScroll.Name="RecipeList"; recipeScroll.Size=UDim2.new(1,-24,1,-112); recipeScroll.Position=UDim2.fromOffset(12,66)
+recipeScroll.BackgroundTransparency=1; recipeScroll.BorderSizePixel=0; recipeScroll.ScrollBarThickness=5
+recipeScroll.CanvasSize=UDim2.fromOffset(0,0); recipeScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; recipeScroll.Parent=inventoryPanel
+local recipeLayout=Instance.new("UIListLayout"); recipeLayout.Padding=UDim.new(0,4); recipeLayout.SortOrder=Enum.SortOrder.LayoutOrder; recipeLayout.Parent=recipeScroll
+local recipeButtons={}
+local chosenRecipe
+for index, recipe in ipairs(Rules.CraftRecipes) do
+    local row=frame(recipeScroll,"Recipe"..recipe.id,UDim2.new(1,-8,0,52),UDim2.new(),palette.panel)
+    row.LayoutOrder=index
+    local title=text(row,recipe.name,UDim2.new(1,-160,0,22),UDim2.fromOffset(8,3),12,palette.light,nil,Enum.Font.GothamBold)
+    local cost=string.format("земля %d · камень %d · руда %d · дерево %d",recipe.dirt,recipe.stone,recipe.ore,recipe.wood)
+    text(row,cost,UDim2.new(1,-160,0,19),UDim2.fromOffset(8,27),10,palette.muted)
+    local craft=button(row,"СОЗДАТЬ",UDim2.fromOffset(72,38),UDim2.new(1,-151,0,7),palette.green); craft.TextSize=10
+    local choose=button(row,"ВЫБРАТЬ",UDim2.fromOffset(72,38),UDim2.new(1,-76,0,7),slotColor); choose.TextSize=10
+    craft.Activated:Connect(function() remote:FireServer("Craft",recipe.id) end)
+    choose.Activated:Connect(function() chosenRecipe=recipe.id; customButton.Text="4\n"..recipe.name; inventoryPanel.Visible=false; utility.Visible=false end)
+    recipeButtons[recipe.id]=choose
+end
+local inventoryWorkshop=button(inventoryPanel,"МАСТЕРСКАЯ УЛУЧШЕНИЙ",UDim2.new(1,-24,0,34),UDim2.new(0,12,1,-40),palette.teal)
+inventoryWorkshop.TextSize=11
+inventoryButton.Activated:Connect(function() inventoryPanel.Visible=not inventoryPanel.Visible; utility.Visible=inventoryPanel.Visible end)
+inventoryClose.Activated:Connect(function() inventoryPanel.Visible=false; utility.Visible=false end)
+inventoryWorkshop.Activated:Connect(function() inventoryPanel.Visible=false; utility.Visible=false; workshopPanel.Visible=true end)
+
 -- Keep the lobby and match information usable on small landscape screens.
 local function resizeForViewport()
     local camera = Workspace.CurrentCamera
@@ -289,7 +357,8 @@ local function resizeForViewport()
     shopScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 330))
     workshopScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 390))
     if viewport.X < 760 then
-        resources.Position = UDim2.fromOffset(10, 126)
+        resources.Position = UDim2.fromOffset(10, 114)
+        top.Position = UDim2.new(0.5, 0, 0, 52)
         qualityButton.Position = UDim2.new(1, -10, 0, 126)
         teamButton.Position = UDim2.new(1, -10, 0, 164)
         teamPanel.Position = UDim2.new(1, -10, 0.5, 0)
@@ -297,7 +366,8 @@ local function resizeForViewport()
         teamPanel.Size = UDim2.fromOffset(math.min(230, viewport.X - 20), math.min(250, viewport.Y - 20))
         notice.Position = UDim2.new(0.5, 0, 0, 219)
     else
-        resources.Position = UDim2.fromOffset(16, 24)
+        resources.Position = UDim2.fromOffset(16, 60)
+        top.Position = UDim2.new(0.5, 0, 0, 24)
         qualityButton.Position = UDim2.new(1, -12, 0, 24)
         teamButton.Position = UDim2.new(1, -100, 0, 24)
         teamPanel.Position = UDim2.new(1, -12, 0, 66)
@@ -306,7 +376,8 @@ local function resizeForViewport()
         notice.Position = UDim2.new(0.5, 0, 0, 130)
     end
     -- Leave space at both bottom corners for Roblox's touch joystick and jump button.
-    controls.Size = UserInputService.TouchEnabled and UDim2.new(1, -144, 0, 92) or UDim2.new(0.96, 0, 0, 92)
+    controls.Size = UserInputService.TouchEnabled and UDim2.fromOffset(math.max(160, viewport.X - 390), 48) or UDim2.new(0.58, 0, 0, 58)
+    if viewport.X >= 760 and viewport.X < 1100 then top.Position = UDim2.new(0.5, 0, 0, 56) end
 end
 local function watchCamera()
     local camera = Workspace.CurrentCamera
@@ -321,12 +392,13 @@ watchCamera()
 local selected = "Dirt"
 local function selectBlock(kind)
     selected = kind
-    dirtButton.BackgroundColor3 = kind == "Dirt" and palette.gold or palette.panel
-    dirtButton.TextColor3 = kind == "Dirt" and palette.background or palette.light
-    stoneButton.BackgroundColor3 = kind == "Stone" and palette.gold or palette.panel
-    stoneButton.TextColor3 = kind == "Stone" and palette.background or palette.light
-    reinforcedButton.BackgroundColor3 = kind == "Reinforced" and palette.gold or palette.panel
-    reinforcedButton.TextColor3 = kind == "Reinforced" and palette.background or palette.light
+    dirtButton.BackgroundColor3 = kind == "Dirt" and palette.gold or slotColor
+    dirtButton.TextColor3 = palette.background
+    stoneButton.BackgroundColor3 = kind == "Stone" and palette.gold or slotColor
+    stoneButton.TextColor3 = palette.background
+    reinforcedButton.BackgroundColor3 = kind == "Reinforced" and palette.gold or slotColor
+    reinforcedButton.TextColor3 = palette.background
+    customButton.BackgroundColor3 = Rules.CraftById[kind] and palette.gold or slotColor
 end
 local lastHealthFraction
 local function update()
@@ -334,7 +406,9 @@ local function update()
     local phase = state:GetAttribute("Phase") or "Lobby"
     lobbyOverlay.Visible = not inMatch
     hud.Visible = inMatch
-    if not inMatch then workshopPanel.Visible = false; teamPanel.Visible = false end
+    if not inMatch then workshopPanel.Visible = false; teamPanel.Visible = false; inventoryPanel.Visible=false; utility.Visible=false; questsPanel.Visible=false end
+    questsText.Text = "Добудь 20: " .. math.min(20, player:GetAttribute("QuestMined") or 0) .. "/20\nНанеси 100 урона: " .. math.min(100, player:GetAttribute("QuestDamage") or 0) .. "/100\nПочини 5 блоков: " .. math.min(5, player:GetAttribute("QuestRepair") or 0) .. "/5\nВклад учитывается в награде матча."
+    for id, choose in pairs(recipeButtons) do choose.Text = "ВЫБРАТЬ\n" .. (state:GetAttribute("Item"..id) or 0) end
     rosterText.Text = "ИГРОКИ\n" .. (state:GetAttribute("PlayerRoster") or "") .. "\n\nСОЮЗНИКИ\n" .. (state:GetAttribute("BotRoster") or "")
     local crystalLevel = state:GetAttribute("CrystalLevel") or 1
     local crystalStone, crystalOre = Rules.crystalUpgradeCost(crystalLevel)
@@ -395,6 +469,7 @@ joinButton.Activated:Connect(function() remote:FireServer("Join", selectedMode) 
 dirtButton.Activated:Connect(function() selectBlock("Dirt") end)
 stoneButton.Activated:Connect(function() selectBlock("Stone") end)
 reinforcedButton.Activated:Connect(function() selectBlock("Reinforced") end)
+customButton.Activated:Connect(function() if chosenRecipe then selectBlock(chosenRecipe) else inventoryPanel.Visible=true end end)
 repairButton.Activated:Connect(function() remote:FireServer("Repair") end)
 local mineSelected = function() remote:FireServer("Mine") end
 mineButton.Activated:Connect(function() mineSelected() end)
@@ -403,7 +478,7 @@ state.AttributeChanged:Connect(update)
 player:GetAttributeChangedSignal("InMatch"):Connect(update)
 player:GetAttributeChangedSignal("RoundScore"):Connect(update)
 player:GetAttributeChangedSignal("RoundReward"):Connect(update)
-for _, attribute in ipairs({"Coins", "Wins", "Matches", "Level", "ProfileStatus", "PendingAwards", "Cosmetic", "OwnAzure", "OwnGold"}) do
+for _, attribute in ipairs({"Coins", "Wins", "Matches", "Level", "ProfileStatus", "PendingAwards", "Cosmetic", "OwnAzure", "OwnGold", "QuestMined", "QuestDamage", "QuestRepair"}) do
     player:GetAttributeChangedSignal(attribute):Connect(update)
 end
 
@@ -484,7 +559,7 @@ local function aimAt(screenPosition)
         return
     end
     targetNodePosition = nil
-    if picked and picked:IsA("BasePart") and (picked.Name == "DirtBlock" or picked.Name == "StoneBlock" or picked.Name == "ReinforcedBlock") then
+    if picked and picked:IsA("BasePart") and (picked:GetAttribute("Constructed") or picked.Name == "DirtBlock" or picked.Name == "StoneBlock" or picked.Name == "ReinforcedBlock") then
         targetBlockPosition = picked.Position
         local health, maximum = picked:GetAttribute("Health"), picked:GetAttribute("MaxHealth")
         if type(health) == "number" and type(maximum) == "number" then
@@ -535,10 +610,11 @@ end
 buildButton.Activated:Connect(function() placeAt(nil) end)
 removeButton.Activated:Connect(removeSelected)
 UserInputService.InputBegan:Connect(function(input, processed)
-    if processed or not player:GetAttribute("InMatch") or workshopPanel.Visible or teamPanel.Visible then return end
+    if processed or not player:GetAttribute("InMatch") or workshopPanel.Visible or teamPanel.Visible or inventoryPanel.Visible then return end
     if input.KeyCode == Enum.KeyCode.One then selectBlock("Dirt")
     elseif input.KeyCode == Enum.KeyCode.Two then selectBlock("Stone")
     elseif input.KeyCode == Enum.KeyCode.Three then selectBlock("Reinforced")
+    elseif input.KeyCode == Enum.KeyCode.Four and chosenRecipe then selectBlock(chosenRecipe)
     elseif input.KeyCode == Enum.KeyCode.E then mineSelected()
     elseif input.KeyCode == Enum.KeyCode.R then remote:FireServer("Repair")
     elseif input.KeyCode == Enum.KeyCode.F then remote:FireServer("Attack")
@@ -572,7 +648,7 @@ RunService.RenderStepped:Connect(function(dt)
         targetVoxel = nil
         miningHeld = false
         ghost.Transparency = 1
-    elseif UserInputService.MouseEnabled and not lastInputTouch and not workshopPanel.Visible and not teamPanel.Visible then
+    elseif UserInputService.MouseEnabled and not lastInputTouch and not workshopPanel.Visible and not teamPanel.Visible and not inventoryPanel.Visible then
         local mousePosition = UserInputService:GetMouseLocation()
         if not overButton(mousePosition) then aimAt(mousePosition) else miningHeld = false end
         if miningHeld then

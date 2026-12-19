@@ -33,3 +33,12 @@ assert(rules.snap(5.9, 4) == 4 and rules.snap(-6.1, 4) == -8)
 print('Game rules: all tests passed')
 
 assert(rules.blockCapacity(rules.Blocks.Dirt, 50)==4 and rules.blockCapacity(rules.Blocks.Dirt, 25)==2)
+
+local seen={}
+assert(#rules.CraftRecipes==57, 'there must be 57 construction recipes')
+for _, recipe in ipairs(rules.CraftRecipes) do
+    assert(not seen[recipe.id] and rules.CraftById[recipe.id]==recipe and rules.Blocks[recipe.id].crafted)
+    assert(recipe.dirt+recipe.stone+recipe.ore+recipe.wood>0)
+    seen[recipe.id]=true
+end
+print('Craft recipes: 57 unique usable building blocks passed')

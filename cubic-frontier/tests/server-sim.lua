@@ -123,7 +123,7 @@ local shared=Instance.new('Folder'); shared.Name='Shared'; shared.Parent=service
 for _,name in ipairs({'Config','Rules','TechTree','VoxelGrid'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
 require = function(module)
     local value = dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua')
-    if arg and arg[1]=='mobs' and module.Name=='Config' then
+    if arg and (arg[1]=='mobs' or arg[1]=='gate-spawn') and module.Name=='Config' then
         value.PreparationTime, value.WaveSpawnInterval = 1, 1
     elseif arg and arg[1]=='mobs' and module.Name=='Rules' then
         value.waveSize = function() return 3 end
@@ -192,7 +192,51 @@ assert(state:GetAttribute('Bots') == 7)
 local bot=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round'):WaitForChild('AllyBot')
 assert(bot:WaitForChild('Head').Size.X==head.Size.X and bot:WaitForChild('Head').Size.Y==head.Size.Y, 'players and ally bots must have matching head size')
 assert(bot:WaitForChild('Body').Size.X==2 and bot:WaitForChild('Body').Size.Y==2 and bot:WaitForChild('Head'):FindFirstChild('CubicFace'), 'ally rig and face should match player style')
-if arg and arg[1]=='tree' then
+if arg and arg[1]=='gate-spawn' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local mob
+    for _=1,50 do
+        tick(0.2)
+        mob=round:FindFirstChild('Enemy')
+        if mob then break end
+    end
+    assert(mob and mob.PrimaryPart, 'wave must spawn an enemy')
+    local p=mob.PrimaryPart.Position
+    assert((math.abs(p.X)>110 and math.abs(p.Z)<2) or (math.abs(p.Z)>110 and math.abs(p.X)<2), 'mob must emerge from an actual cardinal gate')
+    local gate
+    for _,v in ipairs(round:GetChildren()) do if v.Name=='MobGateBlock' and v.Position.X==-8 and v.Position.Y==2 and v.Position.Z==-116 then gate=v;break end end
+    assert(gate and gate:GetAttribute('Remaining')==3,'gate support must be a mineable block')
+    root.Position=Vector3.new(-8,4,-110)
+    now=now+1;remote.OnServerEvent:Fire(player,'Mine',-8,2,-116)
+    assert(gate:GetAttribute('Remaining')==0 and not gate.CanCollide, 'gate support must be destroyable')
+    print('Server simulation: enemies spawn at block exits; supports can be mined passed')
+    return
+elseif arg and arg[1]=='craft-inventory' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local gates=0
+    for _,obj in ipairs(round:GetChildren()) do if obj.Name=='MobGateBlock' then gates=gates+1 end end
+    assert(gates==36, 'four exits must be constructed from 36 blocks')
+    root.Position=Vector3.new(28,4,8)
+    local before=state:GetAttribute('Dirt')
+    now=now+1; remote.OnServerEvent:Fire(player,'Craft','Clay1')
+    assert(state:GetAttribute('Dirt')==before and state:GetAttribute('ItemClay1')==0, 'crafting requires proximity')
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Clay1',28,2,0)
+    assert(state:GetAttribute('Blocks')==0, 'cannot place an uncrafted item')
+    root.Position=Vector3.new(0,4,14)
+    now=now+1; remote.OnServerEvent:Fire(player,'Craft','NotARecipe')
+    now=now+1; remote.OnServerEvent:Fire(player,'Craft','Clay1')
+    assert(state:GetAttribute('Dirt')==before-2 and state:GetAttribute('ItemClay1')==1, 'craft must charge and produce inventory')
+    root.Position=Vector3.new(28,4,8)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Clay1',28,2,0)
+    local block=round:WaitForChild('Clay1Block')
+    assert(block:GetAttribute('Constructed') and state:GetAttribute('ItemClay1')==0 and state:GetAttribute('Blocks')==1)
+    now=now+1; remote.OnServerEvent:Fire(player,'Remove',28,2,0)
+    assert(state:GetAttribute('ItemClay1')==1 and state:GetAttribute('Blocks')==0, 'pristine item returns to inventory')
+    now=now+1; remote.OnServerEvent:Fire(player,'Leave')
+    assert(not player:GetAttribute('InMatch'), 'lobby button leaves match')
+    print('Server simulation: block exits, validated crafting, inventory and lobby return passed')
+    return
+elseif arg and arg[1]=='tree' then
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
     local trunk
     for _,obj in ipairs(round:GetChildren()) do
@@ -212,7 +256,7 @@ if arg and arg[1]=='tree' then
 elseif arg and arg[1]=='voxel' then
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
     local mine=round:WaitForChild('VoxelWorld')
-    local chunk=mine:WaitForChild('Chunk_12_7')
+    local chunk=mine:WaitForChild('Chunk_13_8')
     local hitPart
     for _,part in ipairs(chunk:GetChildren()) do
         if part.Position.X-part.Size.X/2<=68 and part.Position.X+part.Size.X/2>=68
@@ -223,11 +267,11 @@ elseif arg and arg[1]=='voxel' then
     root.Position=Vector3.new(68,4,-12)
     services.Workspace.rayHit={Instance=hitPart,Position=Vector3.new(68,0,-12)}
     local start=state:GetAttribute('Dirt')
-    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',49,1,29)
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',53,1,33)
     assert(state:GetAttribute('Dirt')==start, 'cannot mine a hidden cell inside a merged cuboid')
-    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',49,0,29)
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',53,0,33)
     assert(state:GetAttribute('Dirt')==start+1 and not hitPart.Parent, 'surface voxel is mined and chunk rebuilt')
-    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',49,0,29)
+    now=now+1; remote.OnServerEvent:Fire(player,'MineVoxel',53,0,33)
     assert(state:GetAttribute('Dirt')==start+1, 'removed voxel cannot be mined twice')
     services.Workspace.rayHit=nil
     print('Server simulation: voxel validation, hidden-cell rejection and chunk rebuild passed')
@@ -455,21 +499,21 @@ assert(state:GetAttribute('Blocks')==blocksBefore, 'orphaned blocks should be re
 tick(4)
 assert(state:GetAttribute('Bots') == 7, 'a bot should return when a player leaves')
 if arg and arg[1]=='collapse' then
-    root.Position=Vector3.new(-28,4,12)
-    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-28,2,4)
-    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-28,6,4)
-    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-32,2,4)
+    root.Position=Vector3.new(-28,4,8)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-28,2,0)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-28,6,0)
+    now=now+1; remote.OnServerEvent:Fire(player,'Place','Dirt',-32,2,0)
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
     local function hasBlock(y)
         for _,child in ipairs(round:GetChildren()) do
-            if child.Name=='DirtBlock' and child.Position.X==-28 and child.Position.Y==y and child.Position.Z==4 then return true end
+            if child.Name=='DirtBlock' and child.Position.X==-28 and child.Position.Y==y and child.Position.Z==0 then return true end
         end
         return false
     end
     assert(hasBlock(2) and hasBlock(6), 'test wall must be built')
     local lower, disposable
     for _,child in ipairs(round:GetChildren()) do
-        if child.Name=='DirtBlock' and child.Position.Y==2 and child.Position.Z==4 then
+        if child.Name=='DirtBlock' and child.Position.Y==2 and child.Position.Z==0 then
             if child.Position.X==-28 then lower=child elseif child.Position.X==-32 then disposable=child end
         end
     end
@@ -490,7 +534,7 @@ if arg and arg[1]=='collapse' then
     end
     if disposable:GetAttribute('Health') > 0 and disposable:GetAttribute('Health') < 50 then
         local dirtBeforeRemoval=state:GetAttribute('Dirt')
-        now=now+1; remote.OnServerEvent:Fire(player,'Remove',-32,2,4)
+        now=now+1; remote.OnServerEvent:Fire(player,'Remove',-32,2,0)
         assert(state:GetAttribute('Dirt')==dirtBeforeRemoval and not disposable.Parent, 'damaged blocks cannot be refunded')
     end
     local damaged=lower:GetAttribute('Health')

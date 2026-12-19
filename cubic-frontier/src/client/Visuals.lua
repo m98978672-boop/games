@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VisualMath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VisualMath"))
 local PixelMaterials = require(script.Parent:WaitForChild("PixelMaterials"))
+local PixelTiles = require(script.Parent:WaitForChild("PixelTiles"))
 
 local Visuals = {}
 local effects = {
@@ -30,6 +31,7 @@ local resourceColors = {
 
 function Visuals.start(player, quality)
     local controller = {}
+    local pixelTiles = PixelTiles.new()
     local tracked, round, added, removed = {}, nil, nil, nil
     local fxFolder = Instance.new("Folder")
     fxFolder.Name = "CubicLocalEffects"
@@ -98,6 +100,7 @@ function Visuals.start(player, quality)
             local world = Workspace:FindFirstChild("CubicFrontierWorld")
             local current = world and world:FindFirstChild("Round")
             if current ~= round then bindRound(current) end
+            if pixelTiles.available then pixelTiles:update(round, Workspace.CurrentCamera) end
             local crystal = round and round:FindFirstChild("Crystal")
             if crystal ~= lightCrystal then
                 if light then light:Destroy(); light = nil end

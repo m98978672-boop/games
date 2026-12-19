@@ -1,6 +1,6 @@
 local Config = {
     Grid = 4,
-    ArenaHalfSize = 128,
+    ArenaHalfSize = 144,
     BuildHalfSize = 60,
     BuildLimit = 512,
     BotTargetTeamSize = 8,

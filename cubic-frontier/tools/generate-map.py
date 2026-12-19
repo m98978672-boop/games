@@ -66,15 +66,15 @@ def add_part(name, size, position, color, material, class_name='Part', transpare
     return item
 
 # Editor preview is hidden in Play while procedural chunks supply the terrain.
-add_part('ArenaGround', (256, 8, 256), (-2, -4, -2), 'dirt', 'Ground')
-add_part('GrassTop', (256, 1, 256), (-2, -0.5, -2), 'grass', 'Grass')
-add_part('VoxelBedrock', (256, 4, 256), (-2, -182, -2), 'dark', 'Slate')
-for x in (-132, 128):
-    add_part('VoxelWall', (4, 180, 260), (x, -90, -2), 'stone', 'Slate')
-for z in (-132, 128):
-    add_part('VoxelWall', (256, 180, 4), (-2, -90, z), 'stone', 'Slate')
-for x in range(-120, 121, 16):
-    for z in range(-120, 121, 16):
+add_part('ArenaGround', (288, 8, 288), (-2, -4, -2), 'dirt', 'Ground')
+add_part('GrassTop', (288, 1, 288), (-2, -0.5, -2), 'grass', 'Grass')
+add_part('VoxelBedrock', (288, 4, 288), (-2, -182, -2), 'dark', 'Slate')
+for x in (-148, 144):
+    add_part('VoxelWall', (4, 180, 292), (x, -90, -2), 'stone', 'Slate')
+for z in (-148, 144):
+    add_part('VoxelWall', (288, 180, 4), (-2, -90, z), 'stone', 'Slate')
+for x in range(-136, 137, 16):
+    for z in range(-136, 137, 16):
         offsets = (-4, 4) if abs(x) <= 56 and abs(z) <= 56 else (0,)
         for ox in offsets:
             for oz in offsets:

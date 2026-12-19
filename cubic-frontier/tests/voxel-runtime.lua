@@ -39,11 +39,23 @@ for i=0,47 do
     edited[x..':'..z]=true
 end
 assert(runtime.activeCount==48)
-assert(not runtime:makeRoom(0,3), 'edited chunks must never be replaced by solid proxies')
-assert(runtime.activeCount==48 and runtime.active['0:0'], 'full cache must preserve existing passages')
-edited['0:0']=nil
-assert(runtime:makeRoom(0,3) and not runtime.active['0:0'], 'an unchanged distant chunk may be evicted')
+-- Protect all 48 chunks with players: no near-player eviction is allowed.
+for i=0,47 do
+    local cx,cz=i%16,math.floor(i/16)
+    connected[#connected+1]={root={Position={X=grid.X0+(cx*4+2)*4,Y=-8,Z=grid.Z0+(cz*4+2)*4}}}
+end
+assert(not runtime:makeRoom(0,3), 'chunks close to players must not be replaced by solid proxies')
 assert(runtime.activeCount==48)
+for i=#connected,1,-1 do connected[i]=nil end
+assert(runtime:makeRoom(0,3), 'a distant edited chunk can be evicted without losing logical edits')
+assert(runtime.activeCount==48)
+local evicted
+for i=0,47 do local cx,cz=i%16,math.floor(i/16);if not runtime.active[cx..':'..cz] then evicted={cx,cz};break end end
+assert(evicted and runtime.data:hasEdits(evicted[1],evicted[2]))
+connected[1]={root={Position={X=grid.X0+(evicted[1]*4+2)*4,Y=-8,Z=grid.Z0+(evicted[2]*4+2)*4}}}
+runtime:prefetch()
+assert(runtime.active[evicted[1]..':'..evicted[2]], 'approaching an edited chunk restores its geometry')
+connected[1]=nil
 missing['4:0']=true
 local wx,_,wz=grid.center(4,0,0)
 connected[1]={root={Position={X=wx,Y=0,Z=wz}}}
@@ -52,4 +64,4 @@ assert(missing['4:0'], 'recovery must not refill an occupied top voxel')
 connected[1].root.Position.Y=20
 for _=1,48 do runtime:stepRestore() end
 assert(not missing['4:0'], 'recovery must retry the top voxel after the player moves')
-print('Voxel runtime: edited-chunk safety, cache limit and deferred surface recovery passed')
+print('Voxel runtime: protected eviction, edit persistence, prefetch and deferred recovery passed')

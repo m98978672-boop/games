@@ -1,5 +1,5 @@
 -- Server-only bounded chunk lifecycle. Unloaded chunks retain logical edits;
--- edited chunks remain active so their passages are never replaced with a proxy.
+-- distant chunks may be proxied; edits are restored before nearby players reach them.
 local Runtime = {}
 Runtime.MAX_ACTIVE = 48
 function Runtime.new(parent, grid, makePart, getStage, players, rootOf)
@@ -79,13 +79,12 @@ function Runtime.new(parent, grid, makePart, getStage, players, rootOf)
                 local safe=true
                 for _,player in ipairs(players:GetPlayers()) do
                     local root=rootOf(player)
-                    if root and math.abs(root.Position.X-wx)<32 and math.abs(root.Position.Z-wz)<32 then safe=false; break end
+                    if root and math.abs(root.Position.X-wx)<48 and math.abs(root.Position.Z-wz)<48 then safe=false; break end
                 end
                 local time=self.touched[candidate] or 0
-                -- Never replace edited terrain with a solid proxy: it could
-                -- seal tunnels or entomb someone who enters between ticks.
-                -- If all slots are edited, reject new edits instead.
-                if safe and not self.data:hasEdits(coords[1],coords[2]) and (not oldest or time<oldest) then
+                -- Only evict well away from all players. Logical edits survive;
+                -- approaching players trigger a bounded high-priority prefetch.
+                if safe and (not oldest or time<oldest) then
                     victim,oldest=candidate,time
                 end
             end
@@ -130,9 +129,10 @@ function Runtime.new(parent, grid, makePart, getStage, players, rootOf)
         if changed and self.active[key(cx,cz)] then self:render(cx,cz) end
         if deferred then table.insert(self.restoreQueue,coords) end
     end
-    -- Restore one previously changed nearby chunk per tick, before a player
-    -- reaches a temporary proxy; other players are never entombed by eviction.
+    -- Prioritize each player's current edited chunk, then nearby edits and
+    -- undiscovered cave chunks if underground. Limit expensive rebuilds/tick.
     function self:prefetch()
+        local candidates, seen = {}, {}
         for _,player in ipairs(players:GetPlayers()) do
             local root=rootOf(player)
             if root then
@@ -141,13 +141,24 @@ function Runtime.new(parent, grid, makePart, getStage, players, rootOf)
                     local bx,bz=math.floor(x/grid.CHUNK),math.floor(z/grid.CHUNK)
                     for dx=-1,1 do for dz=-1,1 do
                         local cx,cz=bx+dx,bz+dz
+                        local k=key(cx,cz)
                         if cx>=0 and cx<grid.CHUNKS and cz>=0 and cz<grid.CHUNKS
-                            and self.data:hasEdits(cx,cz) and not self.active[key(cx,cz)] then
-                            if self:makeRoom(cx,cz) then self:render(cx,cz) end
-                            return
+                            and not self.active[k] and not seen[k]
+                            and (self.data:hasEdits(cx,cz) or root.Position.Y < -4) then
+                            seen[k]=true
+                            table.insert(candidates,{cx=cx,cz=cz,priority=math.abs(dx)+math.abs(dz)})
                         end
                     end end
                 end
+            end
+        end
+        table.sort(candidates,function(a,b) return a.priority<b.priority end)
+        local loaded=0
+        for _,candidate in ipairs(candidates) do
+            if self:makeRoom(candidate.cx,candidate.cz) then
+                self:render(candidate.cx,candidate.cz)
+                loaded=loaded+1
+                if loaded>=2 then break end
             end
         end
     end

@@ -1,7 +1,7 @@
--- 64×64×45 arena. Logical voxels are procedural; only edits are retained.
+-- 72×72×45 arena. Logical voxels are procedural; only edits are retained.
 -- Each 4×4×45 chunk is greedily merged into solid cuboids when active.
 local Grid = {}
-Grid.X0, Grid.Z0, Grid.SIZE, Grid.DEPTH, Grid.CELL, Grid.CHUNK = -130, -130, 64, 45, 4, 4
+Grid.X0, Grid.Z0, Grid.SIZE, Grid.DEPTH, Grid.CELL, Grid.CHUNK = -146, -146, 72, 45, 4, 4
 Grid.CHUNKS = Grid.SIZE / Grid.CHUNK
 function Grid.valid(x, d, z)
     return type(x)=='number' and type(d)=='number' and type(z)=='number'
@@ -22,7 +22,7 @@ local caves = {{12,16,12}, {32,16,32}, {48,16,32}, {20,32,48}, {50,32,52}, {48,1
 local function generated(x,d,z)
     if d == 0 then return 'Top' end
     if d < 3 then return 'Dirt' end
-    -- Two enclosed caverns. They are uncovered by digging, not by teleport.
+    -- Eight enclosed caverns. They are uncovered by digging, not by teleport.
     for _, c in ipairs(caves) do
         local dx, dy, dz = x-c[1], (d-c[2])*1.4, z-c[3]
         if math.abs(dx) <= 4 and math.abs(dy) <= 4 and math.abs(dz) <= 4 and dx*dx+dy*dy+dz*dz <= 12.25 then return nil end

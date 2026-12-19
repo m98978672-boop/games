@@ -5,6 +5,37 @@ Rules.Blocks = {
     Stone = {health = 150, dirt = 0, stone = 3, ore = 0, weight = 2, capacity = 9},
     Reinforced = {health = 250, dirt = 0, stone = 4, ore = 1, weight = 3, capacity = 18},
 }
+-- Craftable construction inventory: each recipe yields one distinct, usable
+-- block. Variations deliberately differ in colour and support/health as well
+-- as price; they are building materials, not 57 weapon or tool types.
+Rules.CraftRecipes = {}
+Rules.CraftById = {}
+local variants = {
+    {"Обычный",150,135,115}, {"Светлый",205,196,174}, {"Тёмный",63,63,67},
+    {"Красный",170,74,65}, {"Оранжевый",195,117,62}, {"Золотой",191,159,72},
+    {"Оливковый",116,128,70}, {"Зелёный",71,140,82}, {"Мятный",88,162,131},
+    {"Бирюзовый",63,144,143}, {"Голубой",88,153,181}, {"Синий",65,99,166},
+    {"Сиреневый",130,100,170}, {"Пурпурный",153,79,151}, {"Розовый",196,128,148},
+    {"Коричневый",120,86,64}, {"Песочный",200,178,130}, {"Сланцевый",105,123,130},
+    {"Медный",165,109,72},
+}
+local families = {
+    {id="Clay", name="глиняный", base="Dirt", dirt=2,stone=0,ore=0,wood=0},
+    {id="Masonry", name="каменный", base="Stone", dirt=0,stone=4,ore=0,wood=0},
+    {id="Alloy", name="армированный", base="Reinforced", dirt=0,stone=5,ore=2,wood=0},
+}
+for _, family in ipairs(families) do
+    local base = Rules.Blocks[family.base]
+    for i, variant in ipairs(variants) do
+        local id = family.id .. tostring(i)
+        local recipe = {id=id, name=variant[1] .. " " .. family.name .. " блок", family=family.base,
+            dirt=family.dirt, stone=family.stone, ore=family.ore, wood=family.wood + (i>1 and 1 or 0)}
+        Rules.CraftRecipes[#Rules.CraftRecipes+1] = recipe
+        Rules.CraftById[id] = recipe
+        Rules.Blocks[id] = {health=base.health + ((i-1)%3)*5, capacity=base.capacity + ((i-1)%3),
+            weight=base.weight, dirt=0,stone=0,ore=0, crafted=true, color={variant[2],variant[3],variant[4]}, family=family.base}
+    end
+end
 function Rules.blockCapacity(spec, health)
     return math.max(0, spec.capacity * health / spec.health)
 end

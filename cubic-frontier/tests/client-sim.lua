@@ -135,7 +135,7 @@ assert(sent[4] and sent[4][1]=='Mine' and sent[4][2]==-36, 'mobile mine button m
 local voxel=make('Part','VoxelChunk'); voxel:SetAttribute('VoxelChunk',true)
 services.Workspace.nextRayHit={Instance=voxel,Position=Vector3.new(66,0,-14),Normal=Vector3.new(0,1,0)}
 services.UserInputService.InputBegan:Fire(click,false)
-assert(sent[5] and sent[5][1]=='MineVoxel' and sent[5][2]==49 and sent[5][3]==0 and sent[5][4]==29, 'click should identify the surface voxel')
+assert(sent[5] and sent[5][1]=='MineVoxel' and sent[5][2]==53 and sent[5][3]==0 and sent[5][4]==33, 'click should identify the surface voxel')
 now=now+0.8; services.RunService.RenderStepped:Fire(0.11)
 assert(sent[6] and sent[6][1]=='MineVoxel', 'held input must repeat voxel mining')
 services.UserInputService.InputEnded:Fire(click)
@@ -146,4 +146,23 @@ end
 assert(findBuild(hud),'missing build button').Activated:Fire()
 assert(sent[7] and sent[7][1]=='Place' and sent[7][3]==68 and sent[7][4]==2 and sent[7][5]==-12,
     'building target must remain available while aiming at terrain')
-print('Client bootstrap: lobby, HUD, resource and voxel mining, mobile input passed')
+local inventory=assert(hud:FindFirstChild('Inventory'))
+local recipeList=assert(inventory:FindFirstChild('RecipeList'))
+local rows=0
+for _,child in ipairs(recipeList:GetChildren()) do if child.Name:find('Recipe',1,true)==1 then rows=rows+1 end end
+assert(rows==57,'inventory must show all 57 crafting recipes')
+local function buttonNamed(node,name)
+    if node.ClassName=='TextButton' and node.Text==name then return node end
+    for _,child in ipairs(node:GetChildren()) do local found=buttonNamed(child,name); if found then return found end end
+end
+assert(buttonNamed(hud,'ИНВЕНТАРЬ')).Activated:Fire(); assert(inventory.Visible)
+local row=assert(recipeList:FindFirstChild('RecipeClay1'))
+assert(buttonNamed(row,'СОЗДАТЬ')).Activated:Fire()
+assert(sent[8] and sent[8][1]=='Craft' and sent[8][2]=='Clay1')
+assert(buttonNamed(row,'ВЫБРАТЬ\n0')).Activated:Fire(); assert(not inventory.Visible)
+assert(buttonNamed(hud,'4\nОбычный глиняный блок')).Activated:Fire()
+assert(findBuild(hud)).Activated:Fire()
+assert(sent[9] and sent[9][1]=='Place' and sent[9][2]=='Clay1','crafted block must be usable from slot 4')
+assert(buttonNamed(hud,'ЛОББИ')).Activated:Fire()
+assert(sent[10] and sent[10][1]=='Leave','lobby navigation must send a leave request')
+print('Client bootstrap: lobby, eight-slot hotbar, inventory recipes, resource and voxel mining passed')

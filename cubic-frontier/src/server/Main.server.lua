@@ -92,11 +92,11 @@ end
 -- The fallback also lets source-only deployments build the scenery at runtime.
 if not permanent:FindFirstChild("ArenaGround") then
 -- Editor preview and an indestructible floor around the procedural world.
-part(permanent, "ArenaGround", Vector3.new(256, 8, 256), Vector3.new(-2, -4, -2), colors.dirt, Enum.Material.Ground)
-part(permanent, "GrassTop", Vector3.new(256, 1, 256), Vector3.new(-2, -0.5, -2), colors.grass, Enum.Material.Grass)
-part(permanent, "VoxelBedrock", Vector3.new(256, 4, 256), Vector3.new(-2, -182, -2), colors.dark, Enum.Material.Slate)
-for _, x in ipairs({-132, 128}) do part(permanent, "VoxelWall", Vector3.new(4, 180, 260), Vector3.new(x, -90, -2), colors.stone, Enum.Material.Slate) end
-for _, z in ipairs({-132, 128}) do part(permanent, "VoxelWall", Vector3.new(256, 180, 4), Vector3.new(-2, -90, z), colors.stone, Enum.Material.Slate) end
+part(permanent, "ArenaGround", Vector3.new(288, 8, 288), Vector3.new(-2, -4, -2), colors.dirt, Enum.Material.Ground)
+part(permanent, "GrassTop", Vector3.new(288, 1, 288), Vector3.new(-2, -0.5, -2), colors.grass, Enum.Material.Grass)
+part(permanent, "VoxelBedrock", Vector3.new(288, 4, 288), Vector3.new(-2, -182, -2), colors.dark, Enum.Material.Slate)
+for _, x in ipairs({-148, 144}) do part(permanent, "VoxelWall", Vector3.new(4, 180, 292), Vector3.new(x, -90, -2), colors.stone, Enum.Material.Slate) end
+for _, z in ipairs({-148, 144}) do part(permanent, "VoxelWall", Vector3.new(288, 180, 4), Vector3.new(-2, -90, z), colors.stone, Enum.Material.Slate) end
 part(permanent, "BaseFloor", Vector3.new(36, 0.3, 36), Vector3.new(0, 0.15, 0), colors.stone, Enum.Material.Slate)
 for _, x in ipairs({-1, 1}) do
     for _, z in ipairs({-1, 1}) do
@@ -158,6 +158,8 @@ local dirt = 0
 local stone = 0
 local ore = 0
 local wood = 0
+local craftedItems = {}
+local inventoryDirty = true
 local trees = {}
 local blockCount = 0
 local blocks = {}
@@ -272,6 +274,17 @@ local function setState()
     state:SetAttribute("Stone", stone)
     state:SetAttribute("Ore", ore)
     state:SetAttribute("Wood", wood)
+    if inventoryDirty then
+        for _, recipe in ipairs(Rules.CraftRecipes) do state:SetAttribute("Item" .. recipe.id, craftedItems[recipe.id] or 0) end
+        inventoryDirty = false
+    end
+    for member, stats in pairs(contributions) do
+        if joined[member] then
+            member:SetAttribute("QuestMined", stats.mined)
+            member:SetAttribute("QuestDamage", math.floor(stats.damage))
+            member:SetAttribute("QuestRepair", stats.repair)
+        end
+    end
     state:SetAttribute("Blocks", blockCount)
     state:SetAttribute("BlockLimit", Config.BuildLimit)
     state:SetAttribute("Enemies", #enemies + spawnQueued)
@@ -392,6 +405,7 @@ local function canPlace(kind, x, y, z)
         local vx, _, vz = VoxelGrid.cellAt(x, -0.01, z)
         if not vx or not voxelWorld.data:kind(vx, 0, vz) then return false end
     end
+    if spec.crafted and (craftedItems[kind] or 0) < 1 then return false end
     if dirt < spec.dirt or stone < spec.stone or ore < spec.ore then return false end
     for _, node in ipairs(nodes) do
         if node.amount > 0 and math.abs(node.part.Position.Y - y) < 8 and math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
@@ -413,8 +427,10 @@ local function placeBlock(kind, x, y, z, owner)
     if not canPlace(kind, x, y, z) then return false end
     local spec = blockSpecs[kind]
     dirt, stone, ore = dirt - spec.dirt, stone - spec.stone, ore - spec.ore
-    local tint = kind == "Dirt" and colors.dirt or (kind == "Stone" and colors.stone or Color3.fromRGB(78, 95, 101))
-    local blockPart = part(dynamic, kind .. "Block", Vector3.new(4, 4, 4), Vector3.new(x, y, z), tint, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
+    if spec.crafted then craftedItems[kind] = craftedItems[kind] - 1; inventoryDirty = true end
+    local tint = spec.color and Color3.fromRGB(table.unpack(spec.color)) or (kind == "Dirt" and colors.dirt or (kind == "Stone" and colors.stone or Color3.fromRGB(78, 95, 101)))
+    local blockPart = part(dynamic, kind .. "Block", Vector3.new(4, 4, 4), Vector3.new(x, y, z), tint, (kind == "Dirt" or spec.family == "Dirt") and Enum.Material.Ground or Enum.Material.Slate)
+    blockPart:SetAttribute("Constructed", true)
     local multiplier = 1 + (research.Masonry1 and 0.25 or 0) + (research.Masonry2 and 0.25 or 0)
     local maximum = math.floor(spec.health * multiplier)
     blockPart:SetAttribute("Health", maximum)
@@ -428,7 +444,7 @@ local function placeBlock(kind, x, y, z, owner)
 end
 local function repairBlock(block)
     if not block or not blocks[block.key] or block.health >= block.maxHealth then return false end
-    if block.kind == "Dirt" then
+    if block.kind == "Dirt" or blockSpecs[block.kind].family == "Dirt" then
         if dirt < 1 then return false end
         dirt = dirt - 1
     else
@@ -465,7 +481,7 @@ local function takeFromNode(node, amount)
         node.part.CanQuery = false
         if node.mark then node.mark.Transparency = 1 end
         if node.tag and node.tag.Parent then node.tag.Parent.Enabled = false end
-        if node.tree and node.kind == "Wood" then
+        if node.tree and (node.kind == "Wood" or node.collapseAbove) then
             -- Remove unsupported tree blocks above a broken trunk; no item drops for collapse.
             for _, other in ipairs(node.tree) do
                 if other ~= node and other.amount > 0 and other.part.Position.Y > node.part.Position.Y then
@@ -629,12 +645,11 @@ local function addMobFace(model, kind)
     end
 end
 local function spawnEnemy(index, total)
-    local angle = (index * 2.39996 + wave * 0.6) % (2 * math.pi)
+    -- Four visible block-built exits; prefer the exit farthest from players.
+    local exits = {Vector3.new(0,0,-116), Vector3.new(116,0,0), Vector3.new(0,0,116), Vector3.new(-116,0,0)}
     local pos, bestDistance = nil, -1
-    -- Pick the safest of a fixed number of edge candidates; cost stays bounded.
-    for offset = 0, 7 do
-        local candidateAngle = angle + offset * math.pi / 4
-        local candidate = Vector3.new(math.cos(candidateAngle) * 100, 0, math.sin(candidateAngle) * 100)
+    for offset = 0, 3 do
+        local candidate = exits[((index + wave + offset - 1) % #exits) + 1]
         local nearest = math.huge
         for _, player in ipairs(Players:GetPlayers()) do
             local root = joined[player] and rootOf(player)
@@ -712,6 +727,7 @@ local function resetRound()
     blocks, nodes, bots, enemies, siteClaims, trees = {}, {}, {}, {}, {}, {}
     blockCount, spawnQueued = 0, 0
     dirt, stone, ore, wood = Config.StartingDirt, Config.StartingStone, Config.StartingOre, 0
+    craftedItems = {}; inventoryDirty = true
     crystalHealth, crystalMax, crystalLevel = Config.CrystalHealth, Config.CrystalHealth, 1
     healer, nextHeal, toolLevel = nil, 0, 1
     swordCrafted, armorCrafted, dustMatures = false, false, nil
@@ -725,6 +741,30 @@ local function resetRound()
     crystal = part(dynamic, "Crystal", Vector3.new(4, 8, 4), Vector3.new(0, 6, 0), colors.cyan, Enum.Material.Neon)
     crystal.Orientation = Vector3.new(0, 45, 0)
     label(crystal, "КРИСТАЛЛ", colors.cyan)
+    -- Archways mark the actual mob spawn points. Every block can be mined;
+    -- removing a lower support collapses the upper part of that arch.
+    for _, gate in ipairs({{0,-116,true},{116,0,false},{0,116,true},{-116,0,false}}) do
+        local arch={}
+        local function gateBlock(x,y,z,tint)
+            local block=part(dynamic,"MobGateBlock",Vector3.new(4,4,4),Vector3.new(x,y,z),tint,Enum.Material.Slate)
+            block:SetAttribute("ResourceKind","Stone"); block:SetAttribute("Capacity",3); block:SetAttribute("Remaining",3)
+            local node={part=block,kind="Stone",amount=3,tree=arch,collapseAbove=true}
+            table.insert(arch,node); table.insert(nodes,node)
+        end
+        for _, side in ipairs({-1,1}) do
+            for _, y in ipairs({2,6,10}) do
+                local x = gate[1] + (gate[3] and side * 8 or 0)
+                local z = gate[2] + (gate[3] and 0 or side * 6)
+                gateBlock(x,y,z,colors.stone)
+                trees[key(x,0,z)]=arch
+            end
+        end
+        for _, offset in ipairs({-4,0,4}) do
+            local x = gate[1] + (gate[3] and offset or 0)
+            local z = gate[2] + (gate[3] and 0 or offset)
+            gateBlock(x,10,z,colors.dark)
+        end
+    end
     -- Trees are real mineable 4×4×4 blocks, rather than static scenery.
     for _, position in ipairs({{-76,-56}, {-76,0}, {-76,56}, {76,-56}, {76,56},
         {-52,-76}, {0,-80}, {52,-76}, {-52,76}, {0,80}, {52,76}}) do
@@ -963,6 +1003,16 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         setState()
         return
     end
+    if action == "Leave" then
+        if not joined[player] or not canAct(player, "Leave", 1) then return end
+        joined[player] = nil
+        contributions[player] = nil
+        player:SetAttribute("InMatch", false)
+        teleport(player, Config.LobbyPosition + Vector3.new(0, 3, 10))
+        syncBots()
+        setState()
+        return
+    end
     if action == "Cosmetic" then
         local prices = {Default = 0, Azure = 25, Gold = 60}
         if joined[player] or type(a) ~= "string" or prices[a] == nil or cosmeticBusy[player] then return end
@@ -1101,6 +1151,21 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
             research[node.id] = true
             announce("Команда открыла исследование: " .. node.name .. "!")
         end
+    elseif action == "Craft" and canAct(player, action, 0.3) then
+        local recipe = type(a) == "string" and Rules.CraftById[a] or nil
+        if not recipe then return end
+        if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
+            remote:FireClient(player, "Notice", "Подойдите к кристаллу для крафта.")
+        elseif (craftedItems[a] or 0) >= 99 then
+            remote:FireClient(player, "Notice", "В инвентаре уже 99 таких блоков.")
+        elseif dirt < recipe.dirt or stone < recipe.stone or ore < recipe.ore or wood < recipe.wood then
+            remote:FireClient(player, "Notice", "Не хватает ресурсов для крафта.")
+        else
+            dirt, stone, ore, wood = dirt-recipe.dirt, stone-recipe.stone, ore-recipe.ore, wood-recipe.wood
+            craftedItems[a] = (craftedItems[a] or 0) + 1
+            inventoryDirty = true
+            remote:FireClient(player, "Notice", "Создан: " .. recipe.name)
+        end
     elseif action == "Workshop" and canAct(player, action, 1) then
         if (root.Position - Vector3.new(0, 0, 0)).Magnitude > 22 then
             remote:FireClient(player, "Notice", "Подойдите к кристаллу для работы мастерской.")
@@ -1157,7 +1222,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
             remote:FireClient(player, "Notice", "Рядом нет повреждённого блока или ресурсов для ремонта.")
         end
     elseif action == "Place" and canAct(player, action, 0.15) then
-        if not blockSpecs[a] or not validNumber(b) or not validNumber(c) or not validNumber(d) then return end
+        if type(a) ~= "string" or not blockSpecs[a] or not validNumber(b) or not validNumber(c) or not validNumber(d) then return end
         local x, y, z = grid(b), grid(c - 2) + 2, grid(d)
         local position = Vector3.new(x, y, z)
         if (root.Position - position).Magnitude > Config.MaxActionDistance or not visibleToPlayer(player, root.Position, position) then return end
@@ -1168,7 +1233,7 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         local block = blocks[key(x, y, z)]
         if not block or (root.Position - block.part.Position).Magnitude > Config.MaxActionDistance then return end
         if not visibleToPlayer(player, root.Position, block.part.Position, block.part) then return end
-        if block.owner and block.owner ~= player and playerPresent(block.owner) then
+        if block.owner and block.owner ~= player and playerPresent(block.owner) and joined[block.owner] then
             remote:FireClient(player, "Notice", "Этот блок может убрать его владелец.")
             return
         end
@@ -1178,9 +1243,14 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         end
         local spec = blockSpecs[block.kind]
         if block.health == block.maxHealth and not block.defenseCredited then
-            addResource("Dirt", spec.dirt)
-            addResource("Stone", spec.stone)
-            addResource("Ore", spec.ore)
+            if spec.crafted then
+                craftedItems[block.kind] = math.min(99, (craftedItems[block.kind] or 0) + 1)
+                inventoryDirty = true
+            else
+                addResource("Dirt", spec.dirt)
+                addResource("Stone", spec.stone)
+                addResource("Ore", spec.ore)
+            end
         end
         destroyBlock(block, false)
     end
@@ -1494,15 +1564,20 @@ end
 local accumulator = 0
 local botSync = 0
 local voxelSync = 0
+local restoreSync = 0
 RunService.Heartbeat:Connect(function(dt)
     if not matchRunning or (phase ~= "Preparation" and phase ~= "Wave" and phase ~= "Intermission") then return end
     accumulator = accumulator + math.min(dt, 0.5)
     botSync = botSync + dt
     voxelSync = voxelSync + dt
-    if voxelSync >= 1 and voxelWorld then
+    restoreSync = restoreSync + dt
+    if voxelSync >= 0.25 and voxelWorld then
         voxelSync = 0
-        voxelWorld:stepRestore()
         voxelWorld:prefetch()
+    end
+    if restoreSync >= 1 and voxelWorld then
+        restoreSync = 0
+        voxelWorld:stepRestore()
     end
     if botSync >= 3 then botSync = 0; syncBots() end
     if accumulator < 0.2 then return end
