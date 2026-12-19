@@ -18,6 +18,8 @@ function pngSize(path) {
 const SPRITES = [
   'grass-block-1', 'grass-block-2', 'grass-block-3',
   'grass-top-1', 'grass-top-2', 'grass-top-3',
+  'stone-block-1', 'stone-block-2', 'stone-block-3', 'bedrock',
+  'crack-1', 'crack-2', 'crack-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
   'tuft-1', 'tuft-2', 'tuft-3',
   'flower-1', 'flower-2', 'flower-3',
@@ -78,5 +80,14 @@ const genSource = readFileSync(join(HERE, 'generate-assets.py'), 'utf8');
 ok(!genSource.includes('lean'), 'пучки травы без наклона (не «смотрят» вбок)');
 ok(genSource.includes('(2, 8), (13, 8)') || genSource.includes('(2,8),(13,8)'),
   'пучки травы зеркально симметричны');
+ok(genSource.includes('make_stone_block') && genSource.includes('make_bedrock'),
+  'генератор рисует камень и бедрок (слои мира)');
+ok(js.includes('T.STONE') && js.includes('T.BEDROCK'), 'в мире есть слои камня и бедрока');
+ok(js.includes('mineTick') && js.includes('crack-') && js.includes('hardnessOf'),
+  'добыча удержанием: прочность блоков и трещины');
+ok(js.includes('updateInventoryUI') && js.includes('inv[tool]--') && js.includes('spawnDrop'),
+  'инвентарь: добыча выпадает предметом, строительство тратит инвентарь');
+ok(html.includes('id="inventory"') && html.includes('id="minebar"') && html.includes('data-count="stone"'),
+  'на странице: инвентарь, полоса добычи и счётчик камня в хотбаре');
 
 process.exit(failed ? 1 : 0);
