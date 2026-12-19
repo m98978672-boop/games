@@ -13,8 +13,8 @@
 import * as THREE from './vendor/three.module.js';
 
 const WORLD_W = 64, WORLD_H = 28, WORLD_D = 64;   // x, y, z в блоках
-const SAVE_KEY = 'pixel-world-3d-save-v1';
-const T = { AIR: 0, GRASS: 1, DIRT: 2 };
+const SAVE_KEY = 'pixel-world-3d-save-v2';
+const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4 };
 const CELL = 16, ATLAS_COLS = 8;
 const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 
@@ -22,6 +22,8 @@ const TEXTURES = [
   'grass-block-1', 'grass-block-2', 'grass-block-3',
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
+  'stone-block-1', 'stone-block-2', 'stone-block-3', 'bedrock',
+  'crack-1', 'crack-2', 'crack-3',
   'tuft-1', 'tuft-2', 'tuft-3',
   'flower-1', 'flower-2', 'flower-3',
   'spruce-1-top', 'spruce-1-mid', 'spruce-1-bottom',
@@ -31,13 +33,14 @@ const TEXTURES = [
 const TOOL_HINTS = {
   grass: 'Блок травы: ЛКМ ломает, ПКМ ставит куб травы туда, куда смотришь.',
   dirt: 'Блок земли: ЛКМ ломает, ПКМ ставит куб земли. Копай и строй холмы.',
+  stone: 'Камень: добудь его под землёй, зажав ЛКМ. ПКМ ставит куб камня из инвентаря.',
   spruce: 'Ёлочка: ПКМ по верху блока травы — вырастет ёлочка из 3 картинок (ствол, середина, верхушка).',
   tuft: 'Пучок травы: ПКМ по верху блока травы — один из трёх пучков (tuft-1..3).',
   flower: 'Цветок: ПКМ по верху блока травы — мак, лютик или ромашка.',
   eraser: 'Убрать: клик ломает блок или убирает ёлочку, пучок или цветок.',
 };
-const TOOL_KEYS = ['grass', 'dirt', 'spruce', 'tuft', 'flower', 'eraser'];
-const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', spruce: 'Ёлочка', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать' };
+const TOOL_KEYS = ['grass', 'dirt', 'stone', 'spruce', 'tuft', 'flower', 'eraser'];
+const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', stone: 'Камень', spruce: 'Ёлочка', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать' };
 
 const $ = (id) => document.getElementById(id);
 const stageEl = $('stage'), glEl = $('gl');
@@ -74,6 +77,9 @@ let tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
 let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — блок травы (его y)
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
+let inv = null;
+function starterInventory() { return { grass: 2, dirt: 12, stone: 0, spruce: 1, tuft: 2, flower: 1 }; }
+inv = starterInventory();
 const idx = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
 const inWorld = (x, y, z) => x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D;
 function tileAt(x, y, z) { return inWorld(x, y, z) ? tiles[idx(x, y, z)] : T.AIR; }
@@ -108,12 +114,16 @@ function generateWorld(newSeed) {
   const cx = WORLD_W / 2, cz = WORLD_D / 2;
   for (let z = 0; z < WORLD_D; z++) {
     for (let x = 0; x < WORLD_W; x++) {
-      let h = Math.round(7 + coarse(x / WORLD_W, z / WORLD_D) * 6 + (fine(x / WORLD_W, z / WORLD_D) - 0.5) * 2.5);
-      h = Math.max(4, Math.min(15, h));
+      let h = Math.round(8 + coarse(x / WORLD_W, z / WORLD_D) * 5 + (fine(x / WORLD_W, z / WORLD_D) - 0.5) * 2);
+      h = Math.max(7, Math.min(15, h));
       const dist = Math.hypot(x - cx, z - cz);
       if (dist < 6) h = Math.round(10 + (h - 10) * (dist / 6));   // ровная поляна у спавна
       heights[z * WORLD_W + x] = h;
-      for (let y = 0; y <= h; y++) tiles[idx(x, y, z)] = y === h ? T.GRASS : T.DIRT;
+      // Слои как в Minecraft: трава — только самый верхний слой, ниже земля, глубже камень, на дне бедрок
+      tiles[idx(x, 0, z)] = T.BEDROCK;
+      for (let y = 1; y <= h; y++) {
+        tiles[idx(x, y, z)] = y === h ? T.GRASS : (y >= h - 3 ? T.DIRT : T.STONE);
+      }
     }
   }
   // декор поверх травы: ёлочки (3 картинки!), цветы и пучки травы
@@ -135,6 +145,7 @@ function generateWorld(newSeed) {
   }
   respawn();
   stats = { broken: 0, placed: 0 };
+  inv = starterInventory();
 }
 function pruneDecor() {
   for (const [key, d] of decorByKey) {
@@ -218,7 +229,9 @@ function rebuildBlocks() {
     for (const face of FACES) {
       const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
       if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;   // сосед закрывает грань
-      const texName = t === T.DIRT ? 'dirt-block-' + v
+      const texName = t === T.BEDROCK ? 'bedrock'
+        : t === T.STONE ? 'stone-block-' + v
+        : t === T.DIRT ? 'dirt-block-' + v
         : face.kind === 'bottom' ? 'dirt-block-' + v
         : face.kind === 'top' ? 'grass-top-' + v : 'grass-block-' + v;
       const base = pos.length / 3;
@@ -336,6 +349,7 @@ function buildHand() {
   const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
   const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-top-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
+  const stoneMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['stone-block-1']) });
   const mkCube = (mats) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), mats);
     m.rotation.set(0.35, 0.7, 0);
@@ -352,6 +366,7 @@ function buildHand() {
   handObjects = {
     grass: mkCube([grassSide, grassSide, grassTop, dirtMat, grassSide, grassSide]),
     dirt: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
+    stone: mkCube([stoneMat, stoneMat, stoneMat, stoneMat, stoneMat, stoneMat]),
     spruce: mkPlane('spruce-1-mid'),
     tuft: mkPlane('tuft-1'),
     flower: mkPlane('flower-1'),
@@ -489,11 +504,13 @@ function doPlace() {
   if (tool === 'eraser') return doBreak();
   swingT = 1;
   playSwing();
-  if (tool === 'grass' || tool === 'dirt') {
+  if (tool === 'grass' || tool === 'dirt' || tool === 'stone') {
+    if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ по блоку'); return false; }
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
     if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.AIR) { playError(); return false; }
     if (decorAtCell(x, y, z) || cellOverlapsPlayer(x, y, z)) { playError(); return false; }
-    tiles[idx(x, y, z)] = tool === 'grass' ? T.GRASS : T.DIRT;
+    tiles[idx(x, y, z)] = tool === 'grass' ? T.GRASS : tool === 'stone' ? T.STONE : T.DIRT;
+    inv[tool]--; updateInventoryUI();
     playPlace();
   } else if (tool === 'spruce' || tool === 'tuft' || tool === 'flower') {
     if (hit.type !== 'block' || hit.tile !== T.GRASS || hit.normal[1] !== 1) { playError(); return false; }
@@ -503,7 +520,9 @@ function doPlace() {
     for (const cy of cells) {
       if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) { playError(); return false; }
     }
+    if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ'); return false; }
     decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1 + hash3(x, gy * 7 + 1, z) });
+    inv[tool]--; updateInventoryUI();
     playPlant();
   } else {
     return doBreak();
@@ -513,6 +532,207 @@ function doPlace() {
   scheduleSave();
   updateStatLabel();
   return true;
+}
+
+/* ------------------------------------------------------------ инвентарь, добыча с дропом, распространение травы */
+const ITEM_DEFS = [
+  { type: 'grass', name: 'Трава', img: 'assets/grass-block-1.png' },
+  { type: 'dirt', name: 'Земля', img: 'assets/dirt-block-1.png' },
+  { type: 'stone', name: 'Камень', img: 'assets/stone-block-1.png' },
+  { type: 'spruce', name: 'Ёлочка', img: 'assets/spruce-1-mid.png' },
+  { type: 'tuft', name: 'Пучок травы', img: 'assets/tuft-1.png' },
+  { type: 'flower', name: 'Цветок', img: 'assets/flower-1.png' },
+];
+function buildInventoryUI() {
+  const box = $('inventory');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const def of ITEM_DEFS) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'inv-row';
+    row.dataset.tool = def.type;
+    row.innerHTML = '<img class="px" src="' + def.img + '" width="36" height="36" alt=""><span>' + def.name + '</span><b data-inv-count="' + def.type + '">0</b>';
+    box.appendChild(row);
+  }
+}
+function updateInventoryUI() {
+  document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = String(inv[el.dataset.count] ?? 0); });
+  document.querySelectorAll('[data-inv-count]').forEach((el) => { el.textContent = String(inv[el.dataset.invCount] ?? 0); });
+  document.querySelectorAll('[data-tool]').forEach((b) => {
+    const t = b.dataset.tool;
+    if (t && t !== 'eraser') b.classList.toggle('is-empty', !(inv[t] > 0));
+  });
+}
+
+/* выпавшие предметы: физика, притяжение и подбор в инвентарь */
+const drops = [];
+let dropMats = null, dropCubeGeo = null, dropPlaneGeo = null;
+function buildDropMaterials() {
+  dropCubeGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+  dropPlaneGeo = new THREE.PlaneGeometry(0.36, 0.36);
+  const cube = (name) => new THREE.MeshBasicMaterial({ map: texFromImage(images[name]) });
+  const plane = (name) => new THREE.MeshBasicMaterial({ map: texFromImage(images[name]), alphaTest: 0.5, side: THREE.DoubleSide });
+  dropMats = {
+    grass: cube('grass-block-1'), dirt: cube('dirt-block-1'), stone: cube('stone-block-1'),
+    spruce: plane('spruce-1-mid'), tuft: plane('tuft-1'), flower: plane('flower-1'),
+  };
+}
+function spawnDrop(type, x, y, z) {
+  if (!dropMats) return;
+  const isPlane = type === 'spruce' || type === 'tuft' || type === 'flower';
+  const mesh = new THREE.Mesh(isPlane ? dropPlaneGeo : dropCubeGeo, dropMats[type]);
+  mesh.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
+  mesh.rotation.y = Math.random() * 3;
+  scene.add(mesh);
+  drops.push({
+    type, mesh, age: 0, phase: Math.random() * 6.28, resting: false,
+    vel: new THREE.Vector3((Math.random() - 0.5) * 1.8, 3.2 + Math.random() * 1.4, (Math.random() - 0.5) * 1.8),
+  });
+}
+function groundTopAt(x, z, fromY) {
+  for (let y = Math.min(WORLD_H - 1, Math.floor(fromY)); y >= 0; y--) {
+    if (isSolid(x, y, z)) return y + 1;
+  }
+  return 1;
+}
+function updateDrops(dt, nowSec) {
+  const chest = new THREE.Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z);
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    d.age += dt;
+    const p = d.mesh.position;
+    const toPlayer = chest.clone().sub(p);
+    const dist0 = toPlayer.length();
+    if (dist0 < 2.4 && dist0 > 0.001) {
+      p.addScaledVector(toPlayer.normalize(), dt * (1.2 + (2.4 - dist0) * 2.2));
+      d.vel.set(0, 0, 0);
+      d.resting = false;
+    } else {
+      d.vel.y -= 16 * dt;
+      p.addScaledVector(d.vel, dt);
+      const restY = groundTopAt(Math.floor(p.x), Math.floor(p.z), p.y) + 0.18;
+      if (p.y <= restY && d.vel.y <= 0) {
+        p.y = restY;
+        d.vel.x *= 0.8; d.vel.z *= 0.8;
+        d.resting = true;
+      } else d.resting = false;
+    }
+    d.mesh.rotation.y += dt * 2.2;
+    if (d.resting) p.y += Math.sin(nowSec * 3 + d.phase) * 0.004;
+    if (p.distanceTo(chest) < 0.95) {
+      inv[d.type] = (inv[d.type] || 0) + 1;
+      updateInventoryUI();
+      playPickup();
+      scene.remove(d.mesh);
+      drops.splice(i, 1);
+      continue;
+    }
+    if (d.age > 120) {
+      scene.remove(d.mesh);
+      drops.splice(i, 1);
+    }
+  }
+}
+
+/* добыча удержанием ЛКМ: прогресс, трещины, прочность блоков (бедрок не добывается) */
+const crackMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(1.02, 1.02, 1.02),
+  new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.92, depthWrite: false }),
+);
+crackMesh.visible = false;
+scene.add(crackMesh);
+let crackTexs = [];
+let mineKey = null, mineProgress = 0, mineStage = -1;
+function buildCrackTextures() {
+  crackTexs = [1, 2, 3].map((s) => texFromImage(images['crack-' + s]));
+  crackMesh.material.map = crackTexs[0];
+}
+function hardnessOf(hit) {
+  if (hit.type === 'decor') return hit.decor.type === 'spruce' ? 0.3 : 0.18;
+  if (hit.tile === T.GRASS) return 0.5;
+  if (hit.tile === T.DIRT) return 0.45;
+  if (hit.tile === T.STONE) return 1.7;
+  return Infinity;   // бедрок
+}
+function setMineBar(p) {
+  const bar = $('minebar'), fill = $('minefill');
+  if (!bar || !fill) return;
+  bar.style.opacity = p > 0.02 ? '1' : '0';
+  fill.style.width = Math.round(p * 100) + '%';
+}
+function resetMine() {
+  mineKey = null; mineProgress = 0; mineStage = -1;
+  crackMesh.visible = false;
+  setMineBar(0);
+}
+function completeMine(hit) {
+  swingT = 1;
+  if (hit.type === 'decor') {
+    const d = hit.decor;
+    decorByKey.delete(d.x + ',' + d.z);
+    spawnDrop(d.type, d.x + 0.5, d.gy + 1.7, d.z + 0.5);
+    playBreak('decor');
+  } else {
+    const [x, y, z] = hit.cell;
+    if (cellOverlapsPlayer(x, y, z)) return;
+    const was = tiles[idx(x, y, z)];
+    tiles[idx(x, y, z)] = T.AIR;
+    const kind = was === T.GRASS ? 'grass' : was === T.DIRT ? 'dirt' : 'stone';
+    spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
+    playBreak(kind);
+  }
+  stats.broken++;
+  rebuildWorld();
+  scheduleSave();
+  updateStatLabel();
+}
+function mineTick(dt) {
+  const hit = raycastVoxel();
+  if (!hit) { if (mineKey) resetMine(); return; }
+  const key = hit.type === 'decor' ? 'd' + hit.decor.x + ',' + hit.decor.z : 'b' + hit.cell.join(',');
+  if (key !== mineKey) { mineKey = key; mineProgress = 0; mineStage = -1; }
+  const hard = hardnessOf(hit);
+  crackMesh.position.set(hit.cell[0] + 0.5, hit.cell[1] + 0.5, hit.cell[2] + 0.5);
+  if (!isFinite(hard)) {
+    crackMesh.visible = false;
+    playError();
+    setMineBar(0);
+    return;
+  }
+  mineProgress += dt / hard;
+  const stage = Math.min(2, Math.floor(mineProgress * 3));
+  if (stage !== mineStage) {
+    mineStage = stage;
+    crackMesh.material.map = crackTexs[stage] || crackTexs[0];
+    crackMesh.material.needsUpdate = true;
+    playMineTick();
+  }
+  crackMesh.visible = true;
+  setMineBar(mineProgress);
+  if (mineProgress >= 1) {
+    completeMine(hit);
+    resetMine();
+  }
+}
+
+/* распространение травы: открытая поверхность земли рядом с травой зарастает (трава — только сверху) */
+let spreadTimer = 0;
+function spreadGrass(dt) {
+  spreadTimer += dt;
+  if (spreadTimer < 1.6) return;
+  spreadTimer = 0;
+  let changed = false;
+  for (let z = 1; z < WORLD_D - 1; z++) for (let x = 1; x < WORLD_W - 1; x++) {
+    let top = -1;
+    for (let y = WORLD_H - 1; y >= 0; y--) if (isSolid(x, y, z)) { top = y; break; }
+    if (top < 0 || tiles[idx(x, top, z)] !== T.DIRT) continue;
+    if (isSolid(x, top + 1, z)) continue;
+    const nearGrass = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
+      tileAt(x + dx, top, z + dz) === T.GRASS || tileAt(x + dx, top + 1, z + dz) === T.GRASS);
+    if (nearGrass) { tiles[idx(x, top, z)] = T.GRASS; changed = true; }
+  }
+  if (changed) { rebuildWorld(); scheduleSave(); }
 }
 
 /* ------------------------------------------------------------ сохранение */
@@ -528,7 +748,7 @@ function serialize() {
   return JSON.stringify({
     seed, tilesB64: encodeTiles(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool,
+    stats, tool, inv,
   });
 }
 let saveTimer = 0;
@@ -562,6 +782,7 @@ function loadWorld() {
     }
     if (data.stats) stats = data.stats;
     if (data.tool) tool = data.tool;
+    if (data.inv) inv = Object.assign(starterInventory(), data.inv);
     pruneDecor();
     return true;
   } catch (err) {
@@ -675,6 +896,12 @@ function playChime() {
   tone('sine', 660, 660, 0.1, 0.12);
   tone('sine', 880, 880, 0.14, 0.12, 0.09);
 }
+function playPickup() {
+  tone('sine', 700, 1150, 0.09, 0.14);
+}
+function playMineTick() {
+  noiseHit(0.04, 0.08, 'bandpass', 800, 1);
+}
 function setSoundOn(v) {
   soundOn = v;
   try { localStorage.setItem('pixel-world-sound', v ? '1' : '0'); } catch (err) { /* не критично */ }
@@ -771,10 +998,9 @@ canvasEl.addEventListener('pointerdown', (e) => {
   dragButton = e.button;
   dragging = true;
   canvasEl.setPointerCapture && e.pointerId !== undefined && canvasEl.setPointerCapture(e.pointerId);
-  if (pointerLocked) {
+  if (e.pointerType !== 'touch') {
     heldAction = e.button === 2 ? 'place' : 'break';
-    if (tool === 'eraser') heldAction = 'break';
-    lastActionAt = 0;   // действие сразу в цикле
+    lastActionAt = 0;   // действие сразу в цикле; добыча идёт удержанием в mineTick
   }
 });
 canvasEl.addEventListener('pointermove', (e) => {
@@ -785,15 +1011,13 @@ canvasEl.addEventListener('pointermove', (e) => {
 canvasEl.addEventListener('pointerup', (e) => {
   const wasDragging = dragging;
   dragging = false;
-  if (pointerLocked) { heldAction = null; return; }
+  heldAction = null;
   if (!started || !wasDragging || !dragStart) return;
   const moved = Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y);
-  const quick = performance.now() - dragStart.t < 600;
+  const quick = performance.now() - dragStart.t < 300;
   dragStart = null;
-  if (moved < 7 && quick) {
-    if (e.pointerType === 'touch' || dragButton === 0 || tool === 'eraser') doBreak();
-    else doPlace();
-  }
+  // Быстрый тап по экрану на телефоне ставит выбранное; добыча на телефоне — кнопка с киркой.
+  if (e.pointerType === 'touch' && moved < 7 && quick) doPlace();
 });
 canvasEl.addEventListener('pointercancel', () => { dragging = false; heldAction = null; });
 canvasEl.addEventListener('wheel', (e) => {
@@ -820,7 +1044,7 @@ window.addEventListener('keydown', (e) => {
   } else if (code === 'KeyM' && !e.repeat) {
     setSoundOn(!soundOn);
     toast(soundOn ? 'Звук включён' : 'Звук выключен');
-  } else if (/^Digit[1-6]$/.test(code)) selectTool(TOOL_KEYS[Number(code.slice(5)) - 1]);
+  } else if (/^Digit[1-7]$/.test(code)) selectTool(TOOL_KEYS[Number(code.slice(5)) - 1]);
 });
 window.addEventListener('keyup', (e) => {
   const code = e.code;
@@ -873,14 +1097,20 @@ function loadImage(name) {
 
 await Promise.all(TEXTURES.concat(['grass-block-1', 'dirt-block-1']).map(loadImage));
 await waitEngine();
-if (!loadWorld()) generateWorld(seed);
+const hadSave = loadWorld();
+if (!hadSave) generateWorld(seed);
 buildAtlas();
 buildHand();
+buildDropMaterials();
+buildCrackTextures();
+buildInventoryUI();
+updateInventoryUI();
 rebuildWorld();
 resize();
 selectTool(tool);
 $('seed-label').textContent = String(seed);
 updateStatLabel();
+if (!hadSave) toast('Зажми ЛКМ по блоку, чтобы добыть его. Добыча падает в инвентарь — ПКМ ставит оттуда.');
 $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 $('btn-sound').setAttribute('aria-pressed', String(soundOn));
 $('btn-sound').title = soundOn ? 'Звук включён (M)' : 'Звук выключен (M)';
@@ -913,10 +1143,17 @@ function animate(now) {
   }
 
   // повтор действий при зажатой кнопке
-  if (heldAction && now - lastActionAt > 220) {
-    lastActionAt = now;
-    if (heldAction === 'break') doBreak(); else doPlace();
+  if (heldAction === 'break' && tool === 'eraser') {
+    if (now - lastActionAt > 220) { lastActionAt = now; doBreak(); }
+    if (mineKey) resetMine();
+  } else if (heldAction === 'break') {
+    mineTick(dt);
+  } else {
+    if (mineKey) resetMine();
+    if (heldAction === 'place' && now - lastActionAt > 220) { lastActionAt = now; doPlace(); }
   }
+  spreadGrass(dt);
+  updateDrops(dt, now / 1000);
 
   const bob = player.grounded && hSpeed > 0.5 ? Math.sin(player.bobPhase * 2) * 0.045 : 0;
   camera.position.set(player.pos.x, player.pos.y + EYE + bob, player.pos.z);
@@ -938,9 +1175,10 @@ function animate(now) {
   if (hit) {
     highlight.visible = true;
     highlight.position.set(hit.cell[0] + 0.5, hit.cell[1] + 0.5, hit.cell[2] + 0.5);
+    highlight.material.color.set(hit.type === 'block' && hit.tile === T.BEDROCK ? 0xff5555 : 0x101010);
     const label = hit.type === 'decor'
       ? (hit.decor.type === 'spruce' ? 'Ёлочка (3 картинки)' : hit.decor.type === 'tuft' ? 'Пучок травы' : 'Цветок')
-      : (hit.tile === T.GRASS ? 'Блок травы' : 'Земля');
+      : (hit.tile === T.GRASS ? 'Блок травы' : hit.tile === T.DIRT ? 'Земля' : hit.tile === T.STONE ? 'Камень' : 'Бедрок — не добывается');
     $('stage-hint').textContent = label + ' — ЛКМ ломать · ПКМ поставить';
   } else {
     highlight.visible = false;

@@ -6,8 +6,8 @@
     "games": 240,
     "storefront": 24,
     "collection": 216,
-    "files": 2932,
-    "totalBytes": 112210419,
+    "files": 2939,
+    "totalBytes": 112228178,
     "chunks": 628,
     "blockedFiles": 5
   },
@@ -10575,16 +10575,36 @@
       "title": "ПИКСЕЛЬНЫЙ МИР 3D",
       "subtitle": "От первого лица: блоки 16×16, ёлочки из трёх картинок",
       "accent": "#7cc264",
-      "version": "v2.1",
+      "version": "v3.0",
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "54b45d1d87cd28e38a1ff287755530805eac74cf36f2fea48c8c80bc1861735d",
-      "totalSize": 2232850,
+      "infoHash": "4dd7bed6cece2aea39f74ef6b021f7dee71feae8a65fd48f079a587de425ac90",
+      "totalSize": 2250609,
       "chunkSize": 262144,
       "chunkCount": 9,
-      "fileCount": 35,
+      "fileCount": 42,
       "files": [
+        {
+          "path": "assets/bedrock.png",
+          "size": 245,
+          "sha256": "37c1da3c0f2ee32e2bea93fea25721f16c7a2b24abe55aa2022797ecf9401034"
+        },
+        {
+          "path": "assets/crack-1.png",
+          "size": 100,
+          "sha256": "16345adc5ceed3b767a8a28b15e77b488bd3a93fa4c4d53df1d0343a24ffd287"
+        },
+        {
+          "path": "assets/crack-2.png",
+          "size": 115,
+          "sha256": "8bf512bf82ef2fcf2e15e6d39fa1f7984608288f7428003606ad9823a0015f33"
+        },
+        {
+          "path": "assets/crack-3.png",
+          "size": 140,
+          "sha256": "a8a3417a6b9d1ebe90f8570a25837b2fb878c317cd7647763f9f542b905eaa20"
+        },
         {
           "path": "assets/dirt-block-1.png",
           "size": 314,
@@ -10701,6 +10721,21 @@
           "sha256": "3cd16fe57fc63d1c10eee5e6a3f423a1f4a356c136feb6f62728fd4e26b2e05f"
         },
         {
+          "path": "assets/stone-block-1.png",
+          "size": 301,
+          "sha256": "cf49ceb959b0b9aaa6020f8273de9b7127902cd9a2f79bd8f8a0df7ef0c96fc9"
+        },
+        {
+          "path": "assets/stone-block-2.png",
+          "size": 297,
+          "sha256": "b5b5f7f64c1471014cafee83f6a5919d4992a09aeb5296ef92907e19a4b48692"
+        },
+        {
+          "path": "assets/stone-block-3.png",
+          "size": 298,
+          "sha256": "fe422205ff943ee22f2e2b17dbd1ac421c9f9f75dd793833cdeeffb521f0c9c1"
+        },
+        {
           "path": "assets/tuft-1.png",
           "size": 155,
           "sha256": "46fbee4149f01b1fd38d0d66de15633abecac9baac4f62e304d794c0d6b5a91b"
@@ -10722,28 +10757,28 @@
         },
         {
           "path": "game.js",
-          "size": 41786,
-          "sha256": "8392509e5e1944cb42312c26e739972d2930c4a3433bc228e32424cab5f3fe30"
+          "size": 52167,
+          "sha256": "2bb96a284c091ef47ce9fc1c47934977f797c92fa22c66d207a644eea52aedcc"
         },
         {
           "path": "generate-assets.py",
-          "size": 15323,
-          "sha256": "129e58b62caf58417cb9807c4a81f4f35338ee0c7f673570ce5f56a2179f1c03"
+          "size": 17457,
+          "sha256": "4b83362735e192abdf8c89712c1c2a5ac10b4a45a1e637490820d4eae271dbe2"
         },
         {
           "path": "index.html",
-          "size": 14087,
-          "sha256": "0191c1d075f6c465b19623cff0f6e38cdcd6bba0b3a54eefb54010ba34cd2280"
+          "size": 15639,
+          "sha256": "deafa46e8aea0369c3cc4c6de5ab8704e2400adc1a6889c01baad4c16e43bcb7"
         },
         {
           "path": "style.css",
-          "size": 8691,
-          "sha256": "3af03a993323fc93e4c1f31bf4f03f26329f954162970c37498246c0acdbe519"
+          "size": 9869,
+          "sha256": "10462faef16331379a5bb927014db1ab4b54a7baa2bc23f00057fafe897b3bc3"
         },
         {
           "path": "tests.mjs",
-          "size": 4954,
-          "sha256": "f0e02408296942fcca33583099ec15eb42e9121528ed2bbf7c0edd72bee6c9af"
+          "size": 5972,
+          "sha256": "4e75229069688c5df4a31aca7efd7080ad9527d0d5a4bacaa26378e654a4a126"
         },
         {
           "path": "vendor/THREE-LICENSE.txt",

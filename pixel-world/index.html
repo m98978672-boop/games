@@ -36,6 +36,7 @@
   <section class="stage" id="stage" aria-label="Трёхмерный пиксельный мир от первого лица">
     <div id="gl"></div>
     <div class="crosshair" aria-hidden="true"></div>
+    <div class="minebar" id="minebar"><div class="minefill" id="minefill"></div></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <div class="start-overlay" id="start-overlay">
@@ -44,18 +45,19 @@
         <h2>Пиксельный мир 3D</h2>
         <p>Вид из глаз — как в Minecraft. Кубы 16×16: трава сверху, земля снизу, ёлочки из трёх картинок.</p>
         <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
-        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — сломать · ПКМ — поставить · колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
+        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ держать — добывать · ПКМ — ставить · колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
       </div>
     </div>
     <button id="lock-chip" class="lock-chip" type="button" hidden>🖱 Захватить мышь</button>
 
     <div class="hotbar" id="hotbar" aria-label="Панель инструментов">
-      <button type="button" data-tool="grass" aria-pressed="true"><img class="px" src="assets/grass-block-1.png" width="40" height="40" alt="Блок травы"><b>1</b></button>
-      <button type="button" data-tool="dirt" aria-pressed="false"><img class="px" src="assets/dirt-block-1.png" width="40" height="40" alt="Блок земли"><b>2</b></button>
-      <button type="button" data-tool="spruce" aria-pressed="false"><img class="px" src="assets/spruce-1-mid.png" width="40" height="40" alt="Ёлочка"><b>3</b></button>
-      <button type="button" data-tool="tuft" aria-pressed="false"><img class="px" src="assets/tuft-1.png" width="40" height="40" alt="Пучок травы"><b>4</b></button>
-      <button type="button" data-tool="flower" aria-pressed="false"><img class="px" src="assets/flower-1.png" width="40" height="40" alt="Цветок"><b>5</b></button>
-      <button type="button" data-tool="eraser" aria-pressed="false"><span class="eraser-icon small" aria-hidden="true">⌫</span><b>6</b></button>
+      <button type="button" data-tool="grass" aria-pressed="true"><img class="px" src="assets/grass-block-1.png" width="40" height="40" alt="Блок травы"><b>1</b><span class="count" data-count="grass">0</span></button>
+      <button type="button" data-tool="dirt" aria-pressed="false"><img class="px" src="assets/dirt-block-1.png" width="40" height="40" alt="Блок земли"><b>2</b><span class="count" data-count="dirt">0</span></button>
+      <button type="button" data-tool="stone" aria-pressed="false"><img class="px" src="assets/stone-block-1.png" width="40" height="40" alt="Камень"><b>3</b><span class="count" data-count="stone">0</span></button>
+      <button type="button" data-tool="spruce" aria-pressed="false"><img class="px" src="assets/spruce-1-mid.png" width="40" height="40" alt="Ёлочка"><b>4</b><span class="count" data-count="spruce">0</span></button>
+      <button type="button" data-tool="tuft" aria-pressed="false"><img class="px" src="assets/tuft-1.png" width="40" height="40" alt="Пучок травы"><b>5</b><span class="count" data-count="tuft">0</span></button>
+      <button type="button" data-tool="flower" aria-pressed="false"><img class="px" src="assets/flower-1.png" width="40" height="40" alt="Цветок"><b>6</b><span class="count" data-count="flower">0</span></button>
+      <button type="button" data-tool="eraser" aria-pressed="false"><span class="eraser-icon small" aria-hidden="true">⌫</span><b>7</b><span class="count">∞</span></button>
     </div>
 
     <div class="touch-controls" aria-label="Сенсорное управление">
@@ -85,20 +87,26 @@
       <button type="button" data-tool="dirt" aria-pressed="false">
         <img class="px" src="assets/dirt-block-1.png" width="48" height="48" alt=""><span>Земля<b>2</b></span>
       </button>
+      <button type="button" data-tool="stone" aria-pressed="false">
+        <img class="px" src="assets/stone-block-1.png" width="48" height="48" alt=""><span>Камень<b>3</b></span>
+      </button>
       <button type="button" data-tool="spruce" aria-pressed="false">
-        <img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt=""><span>Ёлочка · 3 картинки<b>3</b></span>
+        <img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt=""><span>Ёлочка · 3 картинки<b>4</b></span>
       </button>
       <button type="button" data-tool="tuft" aria-pressed="false">
-        <img class="px" src="assets/tuft-1.png" width="48" height="48" alt=""><span>Пучок травы<b>4</b></span>
+        <img class="px" src="assets/tuft-1.png" width="48" height="48" alt=""><span>Пучок травы<b>5</b></span>
       </button>
       <button type="button" data-tool="flower" aria-pressed="false">
-        <img class="px" src="assets/flower-1.png" width="48" height="48" alt=""><span>Цветок<b>5</b></span>
+        <img class="px" src="assets/flower-1.png" width="48" height="48" alt=""><span>Цветок<b>6</b></span>
       </button>
       <button type="button" data-tool="eraser" aria-pressed="false">
-        <span class="eraser-icon" aria-hidden="true">⌫</span><span>Убрать<b>6</b></span>
+        <span class="eraser-icon" aria-hidden="true">⌫</span><span>Убрать<b>7</b></span>
       </button>
     </div>
     <p class="tool-hint" id="tool-hint"></p>
+    <h2>Инвентарь</h2>
+    <p class="panel-note">Добытое падает под ноги — подбери его, чтобы оно оказалось здесь. Строительство тратит инвентарь. Клик по строке берёт предмет в руку.</p>
+    <div id="inventory" class="inventory"></div>
 
     <h2>Картинки 16×16</h2>
     <p class="panel-note">Каждый блок — картинка 16×16 пикселей в текстуре-атласе. У травы и земли — по 3 варианта.</p>
@@ -152,9 +160,10 @@
       <li><b>Мышь</b> — обзор (клик по миру захватывает курсор)</li>
       <li><b>W A S D</b> — идти · <b>Пробел</b> — прыжок · <b>Shift</b> — бег</li>
       <li><b>F</b> — полёт вкл/выкл (в полёте пробел вверх, Shift вниз)</li>
-      <li><b>Левая кнопка</b> — сломать блок или убрать декор</li>
-      <li><b>Правая кнопка</b> — поставить блок / посадить на траву</li>
-      <li><b>Колесо мыши</b> и <b>1–6</b> — выбор инструмента</li>
+      <li><b>ЛКМ держать</b> — добывать: блок покрывается трещинами и выпадает предметом (камень копается дольше земли)</li>
+      <li><b>ПКМ</b> — поставить выбранное из инвентаря · <b>Колесо</b> и <b>1–7</b> — инструмент</li>
+      <li>Слои мира: сверху трава, под ней земля, глубже камень, на самом дне бедрок (не добывается)</li>
+      <li>Трава растёт только на поверхности: открытая земля рядом с травой со временем зарастает</li>
       <li>Ёлочка, пучок и цветок садятся только сверху на блок травы</li>
       <li><b>M</b> или кнопка 🔊 — звук вкл/выкл (шаги, ломание, установка, посадка)</li>
     </ul>

@@ -121,7 +121,7 @@
       "status": "в каталоге",
       "cover": "pixel-world/cover.png",
       "url": "pixel-world/",
-      "description": "Трёхмерный мир от первого лица, как в Minecraft: кубы из картинок 16×16 — трава сверху, земля снизу, холмы и поляна. Пучки травы вертикальные, цветы — по три картинки, а ёлочка собирается из трёх картинок 16×16 (верхушка, середина, ствол). Ломай и ставь блоки, сажай ёлочки, летай на F. Звуки синтезируются WebAudio (M — вкл/выкл).",
+      "description": "Трёхмерный мир от первого лица со слоями как в Minecraft: трава только сверху, под ней земля, глубже камень, на дне бедрок. Добывай блоки удержанием ЛКМ с трещинами — добыча выпадает предметом в инвентарь, стройка тратит инвентарь. Ёлочка собирается из трёх картинок 16×16, пучки травы вертикальные. Звуки WebAudio (M).",
       "authors": [
         "Games"
       ],
@@ -136,7 +136,7 @@
         "ёлочка",
         "minecraft"
       ],
-      "description_en": "A first-person 3D world like Minecraft: cubes textured with 16x16 pictures — grass on top of dirt, soft hills and a clearing. Grass tufts and flowers each come in three pictures, and every spruce is built from three 16x16 pictures (top, middle, trunk). Break and place blocks, plant spruces, fly with F. Sounds are synthesized with WebAudio (M to mute)."
+      "description_en": "A first-person 3D world with Minecraft-style layers: grass only on top, dirt below, then stone, bedrock at the bottom. Hold LMB to mine with cracks, pick up drops into your inventory, and build using your inventory. Each spruce is built from three 16x16 pictures. Synthesized WebAudio sounds (M to mute)."
     }
   ]
 }

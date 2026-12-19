@@ -131,6 +131,60 @@ def make_grass_top(variant):
     return px
 
 
+STONE_SHADES = ["#7d7d7d", "#6f6f6f", "#8a8a8a", "#757575", "#666666"]
+
+
+def make_stone_block(variant):
+    """Камень (подземный слой): серая зернистая картинка, как земля, но серая."""
+    rng = random.Random(5000 + variant * 131)
+    px = blank()
+    pebbles = PEBBLES[variant]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if (x, y) in pebbles:
+                px[y][x] = rgba("#555555")
+            elif rng.random() < 0.08:
+                px[y][x] = rgba("#9a9a9a")
+            elif rng.random() < 0.12:
+                px[y][x] = rgba("#5c5c5c")
+            else:
+                px[y][x] = rgba(rng.choice(STONE_SHADES))
+    return px
+
+
+def make_bedrock():
+    """Бедрок (самое дно): тёмные пятна 2x2, неразрушаемый слой."""
+    rng = random.Random(6000)
+    cells = [[rng.choice(["#2b2b2b", "#3d3d3d", "#565656", "#1f1f1f"]) for _ in range(8)] for _ in range(8)]
+    px = blank()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            base = cells[y // 2][x // 2]
+            if rng.random() < 0.10:
+                px[y][x] = rgba("#6e6e6e")
+            elif rng.random() < 0.08:
+                px[y][x] = rgba("#141414")
+            else:
+                px[y][x] = rgba(base)
+    return px
+
+
+def make_crack(stage):
+    """Трещины на блоке во время добычи: stage 1..3 — чем дольше копаешь, тем больше трещин."""
+    rng = random.Random(8000 + stage * 17)
+    px = blank()
+    dark = (24, 18, 12, 225)
+    lines = 2 + stage * 2
+    for _ in range(lines):
+        x = rng.randint(4, 11); y = rng.randint(4, 11)
+        steps = 3 + stage * 3 + rng.randint(0, 2)
+        for _ in range(steps):
+            if 0 <= x < SIZE and 0 <= y < SIZE:
+                px[y][x] = dark
+            x += rng.choice([-1, 0, 1]); y += rng.choice([-1, 0, 1])
+    return px
+
+
 # ------------------------------------------------------------------ декор: пучки травы (3 картинки)
 TUFT_SHADES = {"dark": "#2e7d32", "mid": "#43a047", "tip": "#a5d6a7"}
 # Травинки строго ВЕРТИКАЛЬНЫЕ и зеркально симметричные (пары x и 15-x одной высоты):
@@ -361,11 +415,15 @@ def main():
         tiles[f"grass-block-{v}"] = make_grass_block(v)
         tiles[f"grass-top-{v}"] = make_grass_top(v)
         tiles[f"dirt-block-{v}"] = make_dirt_block(v)
+        tiles[f"stone-block-{v}"] = make_stone_block(v)
         tiles[f"tuft-{v}"] = make_tuft(v)
         tiles[f"flower-{v}"] = make_flower(v)
         tiles[f"spruce-{v}-top"] = spruce_layer(v, SPRUCE_TOP_W, 0)
         tiles[f"spruce-{v}-mid"] = spruce_layer(v, SPRUCE_MID_W, 1)
         tiles[f"spruce-{v}-bottom"] = spruce_layer(v, SPRUCE_BOTTOM_W, 2)
+    tiles["bedrock"] = make_bedrock()
+    for stage in (1, 2, 3):
+        tiles[f"crack-{stage}"] = make_crack(stage)
     tiles["player"] = make_player(False)
     tiles["player-step"] = make_player(True)
 
