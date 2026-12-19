@@ -6,9 +6,9 @@
     "games": 240,
     "storefront": 24,
     "collection": 216,
-    "files": 2926,
-    "totalBytes": 110048037,
-    "chunks": 620,
+    "files": 2929,
+    "totalBytes": 112201164,
+    "chunks": 628,
     "blockedFiles": 5
   },
   "games": [
@@ -10579,11 +10579,11 @@
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "6a543998afeaddccda5fa1616492f9969d942955737de7f0f458038885f05a1f",
-      "totalSize": 70468,
+      "infoHash": "52073821db6a9cde85083b22d0120c57d11e2ce705c9682d8f79e03fa62c7d31",
+      "totalSize": 2223595,
       "chunkSize": 262144,
-      "chunkCount": 1,
-      "fileCount": 29,
+      "chunkCount": 9,
+      "fileCount": 32,
       "files": [
         {
           "path": "assets/dirt-block-1.png",
@@ -10707,8 +10707,8 @@
         },
         {
           "path": "game.js",
-          "size": 24166,
-          "sha256": "52ebad9b3532091ad6ff4be5734622e6f624f6c77d7e826de4dfe23dc29f8f92"
+          "size": 36078,
+          "sha256": "82062820cc2a149b1e0467ab1d395f3be833ae8c69b1f92d21394bb90dd5f141"
         },
         {
           "path": "generate-assets.py",
@@ -10717,18 +10717,33 @@
         },
         {
           "path": "index.html",
-          "size": 10898,
-          "sha256": "d54bc0a2f2405509de8d6771f7db58f8465483c4fdf0f9299672a0921e4e5448"
+          "size": 13644,
+          "sha256": "b373c7f1a5838f316e8409211a4bd73e78563e05e2ff5424c8986941bdaca201"
         },
         {
           "path": "style.css",
-          "size": 6285,
-          "sha256": "6792ad1ae9511ddfd6672da2e6aa77d227d5acf8bd03704c7a636c4cf068e37c"
+          "size": 8691,
+          "sha256": "3af03a993323fc93e4c1f31bf4f03f26329f954162970c37498246c0acdbe519"
         },
         {
           "path": "tests.mjs",
-          "size": 2749,
-          "sha256": "fa7291a605157433911f102f754af2a025c52c3d1dc7b9d3f2b49cf3aabfee8e"
+          "size": 4033,
+          "sha256": "9c8080c75f18aa6768e91f87050c4c75af4c1d135b96d947869f0615f02165d3"
+        },
+        {
+          "path": "vendor/THREE-LICENSE.txt",
+          "size": 1081,
+          "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+        },
+        {
+          "path": "vendor/three.core.js",
+          "size": 1474798,
+          "sha256": "f2292eeef3332bf736b6be376d8dd8748f6f412ed484cbd58f529b2b7a6cc368"
+        },
+        {
+          "path": "vendor/three.module.js",
+          "size": 658900,
+          "sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
         }
       ],
       "blocked": [],

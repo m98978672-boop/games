@@ -126,15 +126,17 @@
         "Games"
       ],
       "tags": [
-        "2D",
+        "3D",
+        "от первого лица",
         "пиксельная графика",
         "16x16",
         "блоки",
         "песочница",
         "трава",
-        "ёлочка"
+        "ёлочка",
+        "minecraft"
       ],
-      "description_en": "A basic world of 16x16 pixel blocks: grass on top of dirt, soft hills and a clearing. Grass tufts and flowers each come in three pictures, and every spruce is built from three 16x16 pictures (top, middle, trunk). Break and place blocks, plant spruces."
+      "description_en": "A first-person 3D world like Minecraft: cubes textured with 16x16 pictures — grass on top of dirt, soft hills and a clearing. Grass tufts and flowers each come in three pictures, and every spruce is built from three 16x16 pictures (top, middle, trunk). Break and place blocks, plant spruces, fly with F."
     }
   ]
 }

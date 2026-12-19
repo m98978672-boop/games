@@ -53,4 +53,19 @@ ok(js.includes("'-bottom'") && js.includes("'-mid'") && js.includes("'-top'"),
   'game.js рисует ёлочку тремя картинками bottom/mid/top');
 ok(js.includes('GamesEngine.rng'), 'сид мира берётся из GamesEngine.rng');
 
+// 3D от первого лица: Three.js из вендора игры, pointer lock, рейкаст по вокселям
+for (const name of ['vendor/three.module.js', 'vendor/three.core.js', 'vendor/THREE-LICENSE.txt']) {
+  const p = join(HERE, name);
+  ok(existsSync(p) && readFileSync(p).length > 1000, `${name} — локальная копия Three.js`);
+}
+ok(js.includes("from './vendor/three.module.js'"), 'game.js импортирует Three.js из vendor/ игры');
+ok(js.includes('requestPointerLock'), 'обзор мышью от первого лица (pointer lock)');
+ok(js.includes('raycastVoxel'), 'ломание/установка блоков по рейкасту из камеры');
+ok(js.includes('camera.rotation.order') && js.includes('player.yaw') && js.includes('player.pitch'),
+  'камера от первого лица: yaw/pitch игрока');
+ok((js.match(/pushCrossQuad\(pos, uv, col, ind, d\.x, d\.gy \+ \d, d\.z, 'spruce-/g) || []).length === 3,
+  'ёлочка в 3D — три крестовых слоя из трёх картинок');
+ok(html.includes('crosshair') && html.includes('id="hotbar"') && html.includes('id="start-overlay"'),
+  'на странице: прицел, хотбар и стартовый экран 3D');
+
 process.exit(failed ? 1 : 0);
