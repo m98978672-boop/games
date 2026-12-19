@@ -11,7 +11,7 @@
       "status": "в каталоге",
       "cover": "assets/covers/mesh-studio.svg",
       "url": "mesh-studio/index.html",
-      "description": "Создавай и лепи 3D-модели, меняй цвет и материалы и скачивай результат.",
+      "description": "Создавай 3D-модели, выбирай материалы и скачивай их. Прежний редактор с лепкой доступен внутри.",
       "authors": [
         "Games"
       ],
@@ -23,7 +23,7 @@
         "mesh studio",
         "blender"
       ],
-      "description_en": "Create and sculpt 3D models, change colors and materials, and download your work."
+      "description_en": "Create 3D models, choose materials and download them. The previous sculpting editor remains available."
     },
     {
       "id": "isocity",
