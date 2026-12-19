@@ -55,7 +55,12 @@ local services={Workspace=workspace,RunService={RenderStepped=frame},ReplicatedS
     TweenService={Create=function(_,target,info,props) return {Play=function() tweens=tweens+1 end} end},
     Debris={AddItem=function(_,part,lifetime) assert(lifetime>0); scheduled=scheduled+1 end}}
 game={GetService=function(_,name) return assert(services[name],name) end}
-require=function(module) assert(module.Name=='VisualMath'); return dofile('src/shared/VisualMath.lua') end
+script={Parent={WaitForChild=function(_,name) assert(name=='PixelMaterials'); return {Name=name} end}}
+require=function(module)
+    if module.Name=='VisualMath' then return dofile('src/shared/VisualMath.lua') end
+    if module.Name=='PixelMaterials' then return {decorate=function() end} end
+    error('unknown module')
+end
 local player=object('Player'); player.attrs.InMatch=true
 local level=1
 local visuals=dofile('src/client/Visuals.lua').start(player,function() return level end)

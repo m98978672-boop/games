@@ -64,4 +64,5 @@ verify(['ServerScriptService','GridNav'], 'ModuleScript', 'src/server/GridNav.lu
 verify(['ServerScriptService','Main'], 'Script', 'src/server/Main.server.lua')
 verify(['StarterPlayer','StarterPlayerScripts','Main'], 'LocalScript', 'src/client/Main.client.lua')
 verify(['StarterPlayer','StarterPlayerScripts','Visuals'], 'ModuleScript', 'src/client/Visuals.lua')
+verify(['StarterPlayer','StarterPlayerScripts','PixelMaterials'], 'ModuleScript', 'src/client/PixelMaterials.lua')
 print('Place XML: editor map, lobby spawn, camera, services and script sources passed')

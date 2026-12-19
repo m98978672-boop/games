@@ -31,6 +31,9 @@
         },
         "Visuals": {
           "$path": "src/client/Visuals.lua"
+        },
+        "PixelMaterials": {
+          "$path": "src/client/PixelMaterials.lua"
         }
       },
       "$properties": {

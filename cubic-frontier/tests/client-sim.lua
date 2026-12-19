@@ -28,7 +28,7 @@ function methods:GetAttribute(k) return self.attrs[k] end
 function methods:SetAttribute(k,v) self.attrs[k]=v; if self.attrSignals[k] then self.attrSignals[k]:Fire() end; if self.AttributeChanged then self.AttributeChanged:Fire(k) end end
 function methods:GetAttributeChangedSignal(k) self.attrSignals[k]=self.attrSignals[k] or signal(); return self.attrSignals[k] end
 function methods:GetPropertyChangedSignal(k) return signal() end
-function methods:IsA(k) return self.ClassName==k or (k=='GuiButton' and self.ClassName=='TextButton') end
+function methods:IsA(k) return self.ClassName==k or (k=='GuiButton' and self.ClassName=='TextButton') or (k=='BasePart' and self.ClassName=='Part') end
 function methods:GetGuiObjectsAtPosition() return {} end
 local sent={}
 function methods:FireServer(...) table.insert(sent,{...}) end
@@ -39,7 +39,10 @@ local function make(kind,name)
 end
 Instance={new=function(kind) return make(kind) end}
 Vector2={new=function(x,y) return {X=x,Y=y} end}
-Vector3={new=function(x,y,z) return {X=x,Y=y,Z=z} end}
+local vmeta={}
+vmeta.__mul=function(v,n) return Vector3.new(v.X*n,v.Y*n,v.Z*n) end
+Vector3={new=function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vmeta) end}
+RaycastParams={new=function() return {} end}
 UDim={new=function(...) return {...} end}
 UDim2={new=function(...) return {...} end,fromScale=function(...) return {...} end,fromOffset=function(...) return {...} end}
 Color3={fromRGB=function(...) return {...} end}
@@ -48,10 +51,13 @@ Enum=setmetatable({}, {__index=function(t,k) local v=setmetatable({}, {__index=f
 local services={}
 for _,name in ipairs({'Players','ReplicatedStorage','UserInputService','RunService','TweenService','Workspace'}) do services[name]=make(name) end
 services.TweenService.Create=function() return {Play=function() end} end
-services.UserInputService.TouchEnabled=false; services.UserInputService.MouseEnabled=true; services.UserInputService.InputBegan=signal()
+services.UserInputService.TouchEnabled=false; services.UserInputService.MouseEnabled=true; services.UserInputService.InputBegan=signal(); services.UserInputService.InputEnded=signal()
 services.UserInputService.GetMouseLocation=function() return Vector2.new(0,0) end
 services.RunService.RenderStepped=signal()
-local camera=make('Camera'); camera.ViewportSize=Vector2.new(1024,768); services.Workspace.CurrentCamera=camera
+local camera=make('Camera'); camera.ViewportSize=Vector2.new(1024,768)
+camera.ScreenPointToRay=function() return {Origin=Vector3.new(0,0,0), Direction=Vector3.new(0,0,-1)} end
+services.Workspace.CurrentCamera=camera
+services.Workspace.Raycast=function(self) return self.nextRayHit end
 local player=make('Player'); services.Players.LocalPlayer=player
 local playerGui=make('PlayerGui'); playerGui.Parent=player
 local boot=make('ScreenGui','CubicBoot'); boot.Parent=playerGui
@@ -96,4 +102,30 @@ local join=assert(search(lobby),'missing join button'); join.Activated:Fire()
 assert(sent[1] and sent[1][1]=='Join', 'join button must send a server request')
 player:SetAttribute('InMatch',true)
 assert(not lobby.Visible and hud.Visible, 'HUD must appear after the server joins the player')
-print('Client bootstrap: lobby, start button and match HUD passed')
+local function findText(node, fragment)
+    if node.ClassName=='TextLabel' and node.Text and node.Text:find(fragment,1,true) then return true end
+    for _,child in ipairs(node:GetChildren()) do if findText(child, fragment) then return true end end
+    return false
+end
+state:SetAttribute('Phase','Preparation'); assert(findText(hud,'ДЕНЬ'), 'preparation must be identified as daytime')
+state:SetAttribute('Wave',1); state:SetAttribute('Phase','Wave'); assert(findText(hud,'НОЧЬ 1'), 'wave must be identified as nighttime')
+local deposit=make('Part','StoneDeposit'); deposit.Position=Vector3.new(-36,4,-28)
+deposit:SetAttribute('ResourceKind','Stone'); deposit:SetAttribute('Remaining',90); deposit:SetAttribute('Capacity',90)
+services.Workspace.nextRayHit={Instance=deposit}
+local click={UserInputType=Enum.UserInputType.MouseButton1,Position=Vector2.new(200,200)}
+services.UserInputService.InputBegan:Fire(click,false)
+assert(sent[2] and sent[2][1]=='Mine' and sent[2][2]==-36 and sent[2][3]==4 and sent[2][4]==-28, 'click on a resource must mine the aimed node')
+now=now+0.8; services.RunService.RenderStepped:Fire(0.11)
+assert(sent[3] and sent[3][1]=='Mine', 'held mouse should repeat mining at a bounded rate')
+services.UserInputService.InputEnded:Fire(click)
+now=now+0.8; services.RunService.RenderStepped:Fire(0.11)
+assert(#sent==3, 'releasing the mouse must stop mining')
+local touch={UserInputType=Enum.UserInputType.Touch,Position=Vector2.new(200,200)}
+services.UserInputService.InputBegan:Fire(touch,false)
+local function findMine(node)
+    if node.ClassName=='TextButton' and node.Text and node.Text:find('ДОБЫТЬ',1,true) then return node end
+    for _,child in ipairs(node:GetChildren()) do local found=findMine(child); if found then return found end end
+end
+assert(findMine(hud),'missing mobile mine button').Activated:Fire()
+assert(sent[4] and sent[4][1]=='Mine' and sent[4][2]==-36, 'mobile mine button must use the selected node')
+print('Client bootstrap: lobby, match HUD, aimed mining and mobile input passed')

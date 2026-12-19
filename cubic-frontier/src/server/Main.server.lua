@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
@@ -120,6 +121,17 @@ local lighting = game:GetService("Lighting")
 lighting.ClockTime = 14
 lighting.Brightness = 2
 lighting.Ambient = Color3.fromRGB(125, 137, 133)
+local lightTween
+local function setNight(night)
+    if lightTween then lightTween:Cancel() end
+    local settings = night and {
+        ClockTime = 21, Brightness = 1.2, OutdoorAmbient = Color3.fromRGB(75, 87, 112),
+    } or {
+        ClockTime = 14, Brightness = 2, OutdoorAmbient = Color3.fromRGB(135, 145, 133),
+    }
+    lightTween = TweenService:Create(lighting, TweenInfo.new(5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), settings)
+    lightTween:Play()
+end
 
 local joined = {}
 local cooldowns = {}
@@ -228,6 +240,7 @@ end)
 
 local function setState()
     state:SetAttribute("Phase", phase)
+    state:SetAttribute("DayNight", phase == "Wave" and "Night" or "Day")
     state:SetAttribute("Wave", wave)
     state:SetAttribute("Time", math.max(0, math.ceil(remaining)))
     state:SetAttribute("CrystalHealth", math.max(0, crystalHealth))
@@ -329,7 +342,7 @@ local function canPlace(kind, x, y, z)
     if blocks[key(x, y, z)] or (y > 2 and not blocks[key(x, y - 4, z)]) then return false end
     if dirt < spec.dirt or stone < spec.stone or ore < spec.ore then return false end
     for _, node in ipairs(nodes) do
-        if math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
+        if node.amount > 0 and math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
     end
     local pos = Vector3.new(x, y, z)
     for _, other in ipairs(Players:GetPlayers()) do
@@ -380,7 +393,14 @@ end
 local function takeFromNode(node, amount)
     local taken = math.min(amount, node.amount)
     node.amount = node.amount - taken
-    if node.amount <= 0 then node.part.Transparency = 0.65 end
+    node.part:SetAttribute("Remaining", node.amount)
+    if node.amount <= 0 then
+        node.part.Transparency = 1
+        node.part.CanCollide = false
+        node.part.CanQuery = false
+        if node.mark then node.mark.Transparency = 1 end
+        if node.tag and node.tag.Parent then node.tag.Parent.Enabled = false end
+    end
     return taken
 end
 local function humanoidModel(name, position, bodyColor, accent, tag)
@@ -531,14 +551,20 @@ local function resetRound()
     }
     for _, item in ipairs(deposits) do
         local position, kind = item[1], item[2]
-        local node = part(dynamic, kind .. "Deposit", Vector3.new(8, 5, 8), position + Vector3.new(0, 2.5, 0), kind == "Dirt" and colors.dirt or colors.stone, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
+        local node = part(dynamic, kind .. "Deposit", Vector3.new(8, 8, 8), position + Vector3.new(0, 4, 0), kind == "Dirt" and colors.dirt or colors.stone, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
+        local capacity = kind == "Ore" and 45 or 90
+        node:SetAttribute("ResourceKind", kind)
+        node:SetAttribute("Capacity", capacity)
+        node:SetAttribute("Remaining", capacity)
+        local mark
         if kind == "Ore" then
-            local mark = part(dynamic, "OreMark", Vector3.new(3, 0.3, 3), position + Vector3.new(0, 5.15, 0), colors.gold)
+            mark = part(dynamic, "OreMark", Vector3.new(3, 0.3, 3), position + Vector3.new(0, 8.15, 0), colors.gold)
             mark.CanCollide = false
+            mark.CanQuery = false
         end
-        local names = {Stone = "КАМЕНЬ · E", Dirt = "ЗЕМЛЯ · E", Ore = "РУДА · E"}
-        label(node, names[kind], colors.gold)
-        table.insert(nodes, {part = node, kind = kind, amount = kind == "Ore" and 45 or 90})
+        local names = {Stone = "КАМЕНЬ · ЛКМ / E", Dirt = "ЗЕМЛЯ · ЛКМ / E", Ore = "РУДА · ЛКМ / E"}
+        local tag = label(node, names[kind], colors.gold)
+        table.insert(nodes, {part = node, kind = kind, amount = capacity, mark = mark, tag = tag})
     end
 end
 local function waitPhase(seconds)
@@ -551,7 +577,7 @@ local function waitPhase(seconds)
 end
 local function finishMatch(won)
     phase = won and "Victory" or "Defeat"
-    lighting.ClockTime = 14
+    setNight(false)
     remaining = Config.ResultTime
     for _, player in ipairs(Players:GetPlayers()) do
         local stats = contributions[player]
@@ -588,14 +614,14 @@ local function runMatch()
     resetRound()
     syncBots()
     phase = "Preparation"
-    lighting.ClockTime = 14
+    setNight(false)
     announce("Подготовьте защиту кристалла!")
     waitPhase(Config.PreparationTime)
     for currentWave = 1, Config.WaveCount do
         if crystalHealth <= 0 or participants() == 0 then break end
         wave = currentWave
         phase = "Wave"
-        lighting.ClockTime = 21
+        setNight(true)
         local total = Rules.waveSize(wave, participants(), #bots)
         local spawnInterval = Rules.waveSpawnInterval(wave, total, Config.WaveSpawnInterval)
         spawnQueued = total
@@ -613,7 +639,7 @@ local function runMatch()
         end
         if currentWave < Config.WaveCount and crystalHealth > 0 and participants() > 0 then
             phase = "Intermission"
-            lighting.ClockTime = 14
+            setNight(false)
             announce("Волна отбита! Пополните ресурсы и укрепите базу.")
             waitPhase(Config.IntermissionTime)
         end
@@ -621,7 +647,7 @@ local function runMatch()
     if participants() == 0 then
         matchRunning = false
         phase, wave, remaining = "Lobby", 0, 0
-        lighting.ClockTime = 14
+        setNight(false)
         dynamic:ClearAllChildren()
         bots, enemies, blocks, nodes, siteClaims = {}, {}, {}, {}, {}
         blockCount, spawnQueued = 0, 0
@@ -708,9 +734,20 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
         end
     elseif action == "Mine" and canAct(player, action, 0.7) then
         local chosen, best = nil, 16
-        for _, node in ipairs(nodes) do
-            local distance = (node.part.Position - root.Position).Magnitude
-            if node.amount > 0 and distance < best then chosen, best = node, distance end
+        if a ~= nil or b ~= nil or c ~= nil then
+            if not validNumber(a) or not validNumber(b) or not validNumber(c) then return end
+            local requested = Vector3.new(a, b, c)
+            for _, node in ipairs(nodes) do
+                local distance = (node.part.Position - root.Position).Magnitude
+                if node.amount > 0 and (node.part.Position - requested).Magnitude < 0.1 and distance < best then
+                    chosen, best = node, distance
+                end
+            end
+        else
+            for _, node in ipairs(nodes) do
+                local distance = (node.part.Position - root.Position).Magnitude
+                if node.amount > 0 and distance < best then chosen, best = node, distance end
+            end
         end
         if chosen and visibleToPlayer(player, root.Position, chosen.part.Position, chosen.part) then
             local yieldPerHit = Rules.toolPower(toolLevel)
@@ -857,7 +894,7 @@ local function openForBot(pos)
     if math.abs(pos.X) > Config.BuildHalfSize + 8 or math.abs(pos.Z) > Config.BuildHalfSize + 8 then return false end
     if blocks[key(grid(pos.X), 2, grid(pos.Z))] then return false end
     for _, node in ipairs(nodes) do
-        if math.abs(node.part.Position.X - pos.X) < 5 and math.abs(node.part.Position.Z - pos.Z) < 5 then return false end
+        if node.amount > 0 and math.abs(node.part.Position.X - pos.X) < 5 and math.abs(node.part.Position.Z - pos.Z) < 5 then return false end
     end
     if math.abs(math.abs(pos.X) - 18) < 3.5 and math.abs(math.abs(pos.Z) - 18) < 3.5 then return false end
     return true

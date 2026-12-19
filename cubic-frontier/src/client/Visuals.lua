@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local VisualMath = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VisualMath"))
+local PixelMaterials = require(script.Parent:WaitForChild("PixelMaterials"))
 
 local Visuals = {}
 local effects = {
@@ -33,6 +34,7 @@ function Visuals.start(player, quality)
     local tokens, lastBudget = 12, os.clock()
 
     local function watchModel(model)
+        if model:IsA("BasePart") then PixelMaterials.decorate(model) end
         if model:IsA("Model") and (model.Name == "AllyBot" or model.Name == "Enemy") then
             tracked[model] = {lastSwing = model:GetAttribute("Swing") or 0, move = 0, lastMove = 0}
         end

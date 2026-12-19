@@ -229,7 +229,7 @@ for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repai
     limit.MinTextSize = 8
     limit.Parent = b
 end
-local hint = text(hud, "ЛКМ / ПОСТАВИТЬ — строить · G / УБРАТЬ — разобрать", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
+local hint = text(hud, "ЛКМ: добыть / строить · F: удар · G: убрать", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
 hint.AnchorPoint = Vector2.new(0.5, 1)
 hint.TextStrokeTransparency = 0.25
 
@@ -336,11 +336,11 @@ local function update()
     joinButton.Text = active and "ПРИСОЕДИНИТЬСЯ  →" or ((phase == "Victory" or phase == "Defeat") and "МАТЧ ЗАВЕРШАЕТСЯ…" or "НАЧАТЬ ИГРУ  →")
     local currentWave = state:GetAttribute("Wave") or 0
     local seconds = state:GetAttribute("Time") or 0
-    local names = {Preparation = "ПОДГОТОВКА", Wave = "ВОЛНА " .. currentWave .. " / 4", Intermission = "ПЕРЕДЫШКА", Victory = "ПОБЕДА", Defeat = "ПОРАЖЕНИЕ", Lobby = "ЛОББИ"}
+    local names = {Preparation = "ДЕНЬ · ПОДГОТОВКА", Wave = "НОЧЬ " .. currentWave .. " / 4", Intermission = "ДЕНЬ · СБОР РЕСУРСОВ", Victory = "ПОБЕДА", Defeat = "ПОРАЖЕНИЕ", Lobby = "ЛОББИ"}
     phaseText.Text = names[phase] or phase
     phaseText.TextColor3 = (phase == "Wave" or phase == "Defeat") and palette.red or palette.green
     if phase == "Wave" then
-        detailText.Text = "Врагов осталось: " .. (state:GetAttribute("Enemies") or 0)
+        detailText.Text = "ЗАЩИТИ КРИСТАЛЛ · ВРАГОВ: " .. (state:GetAttribute("Enemies") or 0)
     else
         if phase == "Victory" or phase == "Defeat" then
             detailText.Text = "Вклад: " .. (player:GetAttribute("RoundScore") or 0) .. "  ·  Награда: +" .. (player:GetAttribute("RoundReward") or 0)
@@ -366,7 +366,8 @@ dirtButton.Activated:Connect(function() selectBlock("Dirt") end)
 stoneButton.Activated:Connect(function() selectBlock("Stone") end)
 reinforcedButton.Activated:Connect(function() selectBlock("Reinforced") end)
 repairButton.Activated:Connect(function() remote:FireServer("Repair") end)
-mineButton.Activated:Connect(function() remote:FireServer("Mine") end)
+local mineSelected = function() remote:FireServer("Mine") end
+mineButton.Activated:Connect(function() mineSelected() end)
 attackButton.Activated:Connect(function() remote:FireServer("Attack") end)
 state.AttributeChanged:Connect(update)
 player:GetAttributeChangedSignal("InMatch"):Connect(update)
@@ -405,6 +406,9 @@ ghost.Color = palette.teal
 ghost.Parent = Workspace
 local targetPosition
 local targetBlockPosition
+local targetNodePosition
+local miningHeld = false
+local nextHeldMine = 0
 local touchPosition
 local lastInputTouch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 local function aimAt(screenPosition)
@@ -416,12 +420,24 @@ local function aimAt(screenPosition)
     params.FilterDescendantsInstances = player.Character and {player.Character, ghost} or {ghost}
     local hit = Workspace:Raycast(ray.Origin, ray.Direction * 300, params)
     if not hit then
-        targetPosition = nil; targetBlockPosition = nil; ghost.Transparency = 1
-        hint.Text = "ЛКМ / ПОСТАВИТЬ — строить · G / УБРАТЬ — разобрать"
+        targetPosition = nil; targetBlockPosition = nil; targetNodePosition = nil; ghost.Transparency = 1
+        hint.Text = "ЛКМ: добыть / строить · F: удар · G: убрать"
         return
     end
     local picked = hit.Instance
-    hint.Text = "ЛКМ / ПОСТАВИТЬ — строить · G / УБРАТЬ — разобрать"
+    hint.Text = "ЛКМ: добыть / строить · F: удар · G: убрать"
+    local kind = picked and picked:GetAttribute("ResourceKind")
+    if picked and picked:IsA("BasePart") and (kind == "Dirt" or kind == "Stone" or kind == "Ore") then
+        local names = {Dirt = "ЗЕМЛЯ", Stone = "КАМЕНЬ", Ore = "РУДА"}
+        targetNodePosition = picked.Position
+        targetPosition, targetBlockPosition = nil, nil
+        ghost.Transparency = 1
+        local remaining = picked:GetAttribute("Remaining") or 0
+        local capacity = picked:GetAttribute("Capacity") or 0
+        hint.Text = names[kind] .. ": " .. remaining .. " / " .. capacity .. " · УДЕРЖИВАЙ ЛКМ / НАЖМИ E"
+        return
+    end
+    targetNodePosition = nil
     if picked and picked:IsA("BasePart") and (picked.Name == "DirtBlock" or picked.Name == "StoneBlock" or picked.Name == "ReinforcedBlock") then
         targetBlockPosition = picked.Position
         local health, maximum = picked:GetAttribute("Health"), picked:GetAttribute("MaxHealth")
@@ -436,6 +452,14 @@ local function aimAt(screenPosition)
     targetPosition = Vector3.new(snap(p.X), snap(p.Y - 2) + 2, snap(p.Z))
     ghost.Position = targetPosition
     ghost.Transparency = 0.45
+end
+mineSelected = function()
+    if targetNodePosition then
+        local p = targetNodePosition
+        remote:FireServer("Mine", p.X, p.Y, p.Z)
+    else
+        remote:FireServer("Mine")
+    end
 end
 local function placeAt(screenPosition)
     if screenPosition then aimAt(screenPosition) end
@@ -466,13 +490,25 @@ UserInputService.InputBegan:Connect(function(input, processed)
     if input.KeyCode == Enum.KeyCode.One then selectBlock("Dirt")
     elseif input.KeyCode == Enum.KeyCode.Two then selectBlock("Stone")
     elseif input.KeyCode == Enum.KeyCode.Three then selectBlock("Reinforced")
-    elseif input.KeyCode == Enum.KeyCode.E then remote:FireServer("Mine")
+    elseif input.KeyCode == Enum.KeyCode.E then mineSelected()
     elseif input.KeyCode == Enum.KeyCode.R then remote:FireServer("Repair")
     elseif input.KeyCode == Enum.KeyCode.F then remote:FireServer("Attack")
     elseif input.KeyCode == Enum.KeyCode.G then removeSelected()
-    elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not overButton(input.Position) then lastInputTouch = false; placeAt(input.Position)
+    elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not overButton(input.Position) then
+        lastInputTouch = false
+        aimAt(input.Position)
+        if targetNodePosition then
+            miningHeld = true
+            nextHeldMine = os.clock() + 0.75
+            mineSelected()
+        else
+            placeAt(nil)
+        end
     elseif input.UserInputType == Enum.UserInputType.Touch and not overButton(input.Position) then lastInputTouch = true; touchPosition = input.Position; aimAt(touchPosition)
     end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then miningHeld = false end
 end)
 local previewClock = 0
 RunService.RenderStepped:Connect(function(dt)
@@ -482,10 +518,21 @@ RunService.RenderStepped:Connect(function(dt)
     if not player:GetAttribute("InMatch") then
         targetPosition = nil
         targetBlockPosition = nil
+        targetNodePosition = nil
+        miningHeld = false
         ghost.Transparency = 1
     elseif UserInputService.MouseEnabled and not lastInputTouch and not workshopPanel.Visible and not teamPanel.Visible then
         local mousePosition = UserInputService:GetMouseLocation()
-        if not overButton(mousePosition) then aimAt(mousePosition) end
+        if not overButton(mousePosition) then aimAt(mousePosition) else miningHeld = false end
+        if miningHeld then
+            if not targetNodePosition then miningHeld = false
+            elseif os.clock() >= nextHeldMine then
+                nextHeldMine = os.clock() + 0.75
+                mineSelected()
+            end
+        end
+    else
+        miningHeld = false
     end
 end)
 update()

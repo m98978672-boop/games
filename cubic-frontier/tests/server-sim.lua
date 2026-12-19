@@ -45,6 +45,7 @@ Vector3 = {new = function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vmeta) end}
 RaycastParams = {new = function() return {} end}
 CFrame = {new = function(p) return {Position=p} end, lookAt = function(p) return {Position=p} end}
 Color3 = {new = function(...) return {...} end, fromRGB = function(...) return {...} end}
+TweenInfo = {new = function(...) return {...} end}
 UDim2 = {fromOffset=function(...) return {...} end, fromScale=function(...) return {...} end, new=function(...) return {...} end}
 local enum = setmetatable({}, {__index=function(t,k) local v = setmetatable({}, {__index=function(_,n) return n end}); rawset(t,k,v); return v end})
 Enum = enum
@@ -69,7 +70,13 @@ function methods:WaitForChild(name) return assert(self:FindFirstChild(name), 'mi
 function methods:ClearAllChildren() while #self.children > 0 do self.children[#self.children]:Destroy() end end
 function methods:Destroy() self:ClearAllChildren(); self.Parent=nil end
 local highestWave, resultPhase = 0, nil
-function methods:SetAttribute(k,v) self.attrs[k]=v; if k=='Wave' and type(v)=='number' then highestWave=math.max(highestWave,v) end; if k=='Phase' and (v=='Victory' or v=='Defeat') then resultPhase=v end end
+local cycles = {}
+function methods:SetAttribute(k,v)
+    self.attrs[k]=v
+    if k=='Wave' and type(v)=='number' then highestWave=math.max(highestWave,v) end
+    if k=='Phase' and (v=='Victory' or v=='Defeat') then resultPhase=v end
+    if k=='DayNight' and cycles[#cycles]~=v then table.insert(cycles,v) end
+end
 function methods:GetAttribute(k) return self.attrs[k] end
 function methods:PivotTo(cf) if self.PrimaryPart then self.PrimaryPart.Position=cf.Position end end
 function methods:ScaleTo(_) end
@@ -95,6 +102,9 @@ function methods:Raycast(origin, direction, params)
     return nil
 end
 services.RunService.Heartbeat=signal()
+services.TweenService={Create=function(_,instance,_,properties)
+    return {Cancel=function() end, Play=function() for key,value in pairs(properties) do instance[key]=value end end}
+end}
 local data = {u_1={coins=80, wins=0, matches=0, revision=0, receipts={}}}
 local writes = 0
 local guid = 0
@@ -146,7 +156,7 @@ tick(0.4)
 assert(state:GetAttribute('ServerReady')==true, 'server must signal readiness after initialization')
 assert(head.Size.X==2 and head.Size.Y==2 and head.Size.Z==2 and not head:FindFirstChild('Mesh'), 'character head should be a cube')
 assert(character:FindFirstChildOfClass('BodyColors'), 'character should have the game palette')
-assert(state:GetAttribute('Phase')=='Lobby')
+assert(state:GetAttribute('Phase')=='Lobby' and state:GetAttribute('DayNight')=='Day')
 if arg and arg[1]=='nostore' then
     tick(8)
     assert(player:GetAttribute('ProfileStatus')=='Сохранение недоступно', 'failed store must be reported')
@@ -157,8 +167,24 @@ if arg and arg[1]=='nostore' then
 end
 remote.OnServerEvent:Fire(player,'Join'); tick(0.2)
 assert(player:GetAttribute('InMatch') == true)
-assert(state:GetAttribute('Phase') == 'Preparation')
+assert(state:GetAttribute('Phase') == 'Preparation' and state:GetAttribute('DayNight')=='Day' and services.Lighting.ClockTime==14)
 assert(state:GetAttribute('Bots') == 7)
+if arg and arg[1]=='deplete' then
+    root.Position=Vector3.new(-36,4,-20)
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    local node=round:WaitForChild('StoneDeposit')
+    assert(node:GetAttribute('ResourceKind')=='Stone' and node:GetAttribute('Remaining')==90)
+    for _=1,30 do
+        now=now+1
+        remote.OnServerEvent:Fire(player,'Mine',node.Position.X,node.Position.Y,node.Position.Z)
+    end
+    assert(node:GetAttribute('Remaining')==0 and node.Transparency==1 and node.CanCollide==false and node.CanQuery==false, 'exhausted resource must disappear and release collision')
+    assert(state:GetAttribute('Stone')==125, 'all mined resources must go to shared storage')
+    now=now+1; remote.OnServerEvent:Fire(player,'Mine',node.Position.X,node.Position.Y,node.Position.Z)
+    assert(state:GetAttribute('Stone')==125, 'empty nodes cannot produce more resources')
+    print('Server simulation: targeted mining and complete resource depletion passed')
+    return
+end
 root.Position=Vector3.new(28,4,8)
 remote.OnServerEvent:Fire(player,'Place','Dirt',28,2,0)
 assert(state:GetAttribute('Blocks')==1 and state:GetAttribute('Dirt')==44)
@@ -193,11 +219,22 @@ assert(state:GetAttribute('Blocks')==2)
 root.Position=Vector3.new(-36,4,-20)
 local deposits = services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
 local stoneDeposit = deposits:WaitForChild('StoneDeposit')
+now=now+1; remote.OnServerEvent:Fire(player,'Mine',0/0,0,0)
+assert(state:GetAttribute('Stone')==31, 'invalid target cannot fall back to nearest deposit')
+now=now+1; remote.OnServerEvent:Fire(player,'Mine',999,4,-28)
+assert(state:GetAttribute('Stone')==31, 'remote or nonexistent target must fail')
+local farNode
+for _, object in ipairs(deposits:GetChildren()) do
+    if object.Name=='StoneDeposit' and object~=stoneDeposit then farNode=object end
+end
+assert(farNode, 'the second stone node should exist')
+now=now+1; remote.OnServerEvent:Fire(player,'Mine',farNode.Position.X,farNode.Position.Y,farNode.Position.Z)
+assert(state:GetAttribute('Stone')==31 and farNode:GetAttribute('Remaining')==90, 'a real but distant node must not be mineable')
 services.Workspace.rayHit={Instance=stoneDeposit, Position=stoneDeposit.Position + Vector3.new(4,0,0)}
 now=now+1
-remote.OnServerEvent:Fire(player,'Mine')
+remote.OnServerEvent:Fire(player,'Mine',stoneDeposit.Position.X,stoneDeposit.Position.Y,stoneDeposit.Position.Z)
 services.Workspace.rayHit=nil
-assert(state:GetAttribute('Stone')==34, 'mining should allow the target surface even when it is far from its center')
+assert(state:GetAttribute('Stone')==34 and stoneDeposit:GetAttribute('Remaining')==87, 'targeted mining should allow the node surface and update its reserve')
 assert((visualEvents.MineFX or 0) > 0, 'successful mining emits a visual event')
 remote.OnServerEvent:Fire(player,'Mine')
 assert(state:GetAttribute('Stone')==34, 'mine cooldown should reject repeated requests')
@@ -316,7 +353,7 @@ if arg and arg[1]=='collapse' then
     return
 end
 tick(80)
-assert(state:GetAttribute('Phase')=='Wave', 'expected first wave after preparation')
+assert(state:GetAttribute('Phase')=='Wave' and state:GetAttribute('DayNight')=='Night' and services.Lighting.ClockTime==21, 'expected first night after preparation')
 assert(state:GetAttribute('Enemies')>0)
 if arg and arg[1]=='stress' then
     local members = {player}
@@ -345,6 +382,7 @@ elseif arg and arg[1]=='full' then
     tick(1100)
     assert(state:GetAttribute('Phase')=='Lobby', 'complete round should return to lobby')
     assert(highestWave==4 and bossSeen and resultPhase=='Victory', 'full test should defeat the final boss')
+    assert(table.concat(cycles,',')=='Day,Night,Day,Night,Day,Night,Day,Night,Day', 'each of the four nights must be separated by day')
     assert(data.u_1 and data.u_1.matches==1 and data.u_1.coins>0, 'result should be saved exactly once')
     assert(player:GetAttribute('Coins')==data.u_1.coins and player:GetAttribute('ProfileStatus')=='Сохранено')
     if arg[2]=='lost-ack' then assert(writes>=2, 'failed acknowledgement must be retried') end
@@ -360,6 +398,6 @@ elseif arg and arg[1]=='full' then
 else
     services.Players.list={}; services.Players.PlayerRemoving:Fire(player)
     tick(10)
-    assert(state:GetAttribute('Phase')=='Lobby', 'empty server should stop its match')
+    assert(state:GetAttribute('Phase')=='Lobby' and state:GetAttribute('DayNight')=='Day' and services.Lighting.ClockTime==14, 'empty server should stop its match and return to day')
     print('Server simulation: lobby, mining, line of sight, building/removal, tool upgrades, healing, bots and empty-server reset passed')
 end
