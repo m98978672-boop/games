@@ -5,7 +5,8 @@
   "description": "Playable air-defense simulator for Roblox Studio",
   "type": "module",
   "scripts": {
-    "build": "node scripts/build-place.mjs"
+    "check:assets": "node ../assets-vault/tools/check.mjs",
+    "build": "npm run check:assets && node scripts/build-place.mjs"
   },
   "dependencies": {
     "rbx-dom": "0.3.0"

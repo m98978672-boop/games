@@ -30,11 +30,18 @@
 
 Для сохранений в опубликованной игре включи **Game Settings → Security → Enable Studio Access to API Services**. Без этого Play-тест всё равно запускается, но прогресс может не сохраниться после выхода из Studio.
 
-## Исходники
+## Исходники и модели
 
 - Серверная логика: `src/ServerScriptService/PvoServer.server.lua`
 - Клиентский интерфейс: `src/StarterPlayer/StarterPlayerScripts/PvoClient.client.lua`
 - Параметры и ветки развития: `src/ReplicatedStorage/Shared/PvoConfig.lua`
 - Статическая карта: `scripts/world-map.mjs`
+- Импорт и преобразование GLB-моделей: `scripts/glb-to-parts.mjs`
 
-Пересборка place-файла разработчиком: `npm install`, затем `npm run build`.
+В place-файл уже встроены здания, деревья, уличные детали и мебель. Исходные модели Kenney из `assets-vault/packs/kenney-polycity/` проверяются по реестру и SHA-256 при каждой сборке (`npm run build` запускает `npm run check:assets`). Чтобы place был самодостаточным и не требовал ручного импорта GLB в Studio, сборщик переводит геометрию в нативные статические `WedgePart`-детали Roblox и запекает выборку цвета встроенной текстуры в грани.
+
+**Кредиты:** Kenney — City Kit Commercial, City Kit Roads, Furniture Kit и Nature Kit; лицензия CC0 1.0 (атрибуция не обязательна, указана здесь как благодарность). Лицензия и целостность файлов проверяются `assets-vault/tools/check.mjs`.
+
+Пересборка place-файла разработчиком: из корня репозитория зайди в `roblox-pvo-simulator/`, выполни `npm install`, затем `npm run build`.
+
+Автоматическая проверка сборки и XML не заменяет визуальную проверку: Roblox Studio здесь не запускалась, поэтому внешний вид карты и игровой цикл нужно проверить в Studio после открытия place-файла.

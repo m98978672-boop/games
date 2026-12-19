@@ -59,13 +59,19 @@ const names = new Set(instances.map((instance) => instance.name));
 for (const required of [
   "PvoWorld", "Командный офис", "Радарный пост", "Пусковая установка A", "Пусковая установка B",
   "DefensePrompt", "SupplyPrompt", "ResearchPrompt", "FactoryPlot_1", "FactoryPlot_12", "HQSpawn",
+  "Kenney PolyCity — CC0", "KenneyCity_A_01", "KenneyTree_01", "KenneyRoadLight_1",
+  "KenneyOfficePlant_1", "KenneySupplyCrate_01",
 ]) {
   if (!names.has(required)) throw new Error(`Static place is missing ${required}.`);
 }
 if (instances.filter((instance) => instance.className === "Part").length < 100) {
   throw new Error("The place does not contain enough static map geometry.");
 }
+const importedGeometry = instances.filter((instance) => instance.className === "WedgePart").length;
+if (importedGeometry < 3000) {
+  throw new Error(`Expected checked Kenney model geometry (at least 3000 WedgeParts), found ${importedGeometry}.`);
+}
 
 const outputPath = path.join(projectRoot, "Симулятор_ПВО.rbxlx");
 fs.writeFileSync(outputPath, `<?xml version="1.0" encoding="utf-8"?>\n${xml}\n`, "utf8");
-console.log(`Built ${path.relative(projectRoot, outputPath)} (${instances.length} instances, ${scripts.length} scripts).`);
+console.log(`Built ${path.relative(projectRoot, outputPath)} (${instances.length} instances, ${scripts.length} scripts, ${importedGeometry} imported model wedges).`);

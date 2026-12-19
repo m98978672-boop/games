@@ -1,4 +1,5 @@
 import { reflection, types } from "rbx-dom";
+import { createGlbModel } from "./glb-to-parts.mjs";
 
 const v3 = (x, y, z) => types.taggedVariant("Vector3", types.vector3(x, y, z));
 const cf = (x, y, z, yaw = 0, roll = 0) => {
@@ -200,6 +201,80 @@ function factoryPlot(x, z, index) {
   return { className: "Model", name: "FactoryPlot_" + String(index), children: items };
 }
 
+function kenneyAssetDistrict() {
+  const assets = [];
+  const place = (name, assetPath, position, scale, yaw = 0, subdivisions = 1) => {
+    assets.push(createGlbModel({ name, assetPath, position, scale, yaw, subdivisions }));
+  };
+  const cityGround = -0.96;
+
+  // A low-poly skyline creates a visible context beyond the northern perimeter.
+  const buildings = [
+    ["A", "low-detail-building-a.glb", -92, 14, 0.08],
+    ["B", "low-detail-building-b.glb", -62, 13, -0.12],
+    ["F", "low-detail-building-f.glb", -32, 15, 0.05],
+    ["N", "low-detail-building-n.glb", -2, 19, -0.18],
+    ["A", "low-detail-building-a.glb", 28, 13, 0.16],
+    ["B", "low-detail-building-b.glb", 58, 13, -0.07],
+    ["F", "low-detail-building-f.glb", 88, 15, 0.12],
+    ["N", "low-detail-building-n.glb", 118, 18, -0.1],
+  ];
+  buildings.forEach(([variant, file, x, scale, yaw], index) => {
+    place(
+      `KenneyCity_${variant}_${String(index + 1).padStart(2, "0")}`,
+      `city-kit-commercial/${file}`,
+      [x, cityGround, -177 + (index % 2) * 4],
+      scale,
+      yaw,
+    );
+  });
+
+  // Trees frame the outer edge while leaving the base, radar and factory plots clear.
+  const trees = [
+    ["tree-default.glb", -189, -112, 8], ["tree-fat.glb", -189, 108, 9],
+    ["tree-default.glb", 189, -112, 8], ["tree-fat.glb", 189, 108, 9],
+    ["tree-default.glb", -178, 8, 7.5], ["tree-default.glb", 178, 8, 7.5],
+  ];
+  trees.forEach(([file, x, z, scale], index) => {
+    place(
+      `KenneyTree_${String(index + 1).padStart(2, "0")}`,
+      `nature-kit/${file}`,
+      [x, cityGround, z],
+      scale,
+      index % 2 ? Math.PI / 5 : -Math.PI / 7,
+    );
+  });
+
+  // Street furniture and safety props are placed away from gameplay interaction points.
+  for (const [index, [x, z, yaw]] of [
+    [-82, -68, Math.PI / 2], [82, -68, -Math.PI / 2],
+    [-82, 68, Math.PI / 2], [82, 68, -Math.PI / 2],
+  ].entries()) {
+    place(`KenneyRoadLight_${index + 1}`, "city-kit-roads/light-curved.glb", [x, 0.51, z], 9.5, yaw);
+  }
+  for (const [index, [x, z, yaw]] of [
+    [-66, 53, Math.PI / 2], [66, 53, -Math.PI / 2],
+  ].entries()) {
+    place(`KenneyWarningSign_${index + 1}`, "city-kit-roads/road-sign-warning.glb", [x, 0.51, z], 10, yaw);
+  }
+  for (const [index, x] of [-21, 21].entries()) {
+    place(`KenneyBarrier_${index + 1}`, "city-kit-roads/construction-barrier.glb", [x, 0.81, 70], 12, Math.PI / 2);
+  }
+  for (const [index, x] of [-18, -12, 12, 18].entries()) {
+    place(`KenneyCone_${index + 1}`, "city-kit-roads/construction-cone.glb", [x, 0.81, 59], 12.5, index % 2 ? Math.PI / 8 : -Math.PI / 8);
+  }
+
+  // Kenney furniture is embedded as static geometry inside the office and supply zone.
+  for (const [index, x] of [27.4, 50.1].entries()) {
+    place(`KenneyOfficePlant_${index + 1}`, "furniture-kit/pottedplant.glb", [x, 0.74, -15.7], 20, index ? Math.PI / 5 : -Math.PI / 6);
+  }
+  place("KenneyOfficeBin", "furniture-kit/trashcan.glb", [49.2, 0.74, -6.6], 3.5, Math.PI / 8);
+  place("KenneySupplyCrate_01", "furniture-kit/cardboardboxopen.glb", [-14, 0.81, 78], 3.1, 0);
+  place("KenneySupplyCrate_02", "furniture-kit/cardboardboxopen.glb", [-10, 0.81, 78], 3.1, Math.PI / 7);
+
+  return { className: "Folder", name: "Kenney PolyCity — CC0", children: assets };
+}
+
 export function createPvoWorld(factorySlots) {
   const items = [];
   const ground = [47, 62, 68];
@@ -253,6 +328,8 @@ export function createPvoWorld(factorySlots) {
     const slot = factorySlots[index];
     items.push(factoryPlot(slot.x, slot.z, index + 1));
   }
+
+  items.push(kenneyAssetDistrict());
 
   const spawn = {
     className: "SpawnLocation",
