@@ -1,5 +1,5 @@
 /* MiniForge shell cache. Keep unrelated application/model caches untouched. */
-const CACHE_NAME = 'miniforge-shell-v3';
+const CACHE_NAME = 'miniforge-shell-v4';
 const PRECACHE = [
   './',
   './index.html',

@@ -298,3 +298,9 @@ assert.ok(webSiteNode, 'JSON-LD must contain WebSite node');
 assert.ok(Array.isArray(webSiteNode.alternateName) && webSiteNode.alternateName.includes('Библиотека игр') && webSiteNode.alternateName.includes('Библ Игры'), 'JSON-LD WebSite must declare alternateName aliases');
 
 console.log(`Portal checks passed (${catalog.length} games, ${spotlightIds.length} spotlight items, standalone storefront SEO/sitemap/JSON-LD, MiniForge root, 10-pass antivirus & user-games verified).`);
+
+const meshStudio = rootGameCatalog.games.find(game => game.id === 'mesh-studio');
+assert.ok(meshStudio, 'Mesh Studio must be in the root MiniForge catalog');
+assert.equal(meshStudio.url, 'mesh-studio/index.html');
+assert.ok(rootHtml.includes('href="mesh-studio/index.html"'), 'Mesh Studio must have a direct homepage link');
+assert.ok((await readFile(path.join(repositoryRoot, meshStudio.cover), 'utf8')).includes('<svg'), 'Mesh Studio cover must exist');
