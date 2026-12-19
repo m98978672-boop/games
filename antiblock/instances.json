@@ -1,45 +1,53 @@
 {
- "updated": "2026-12-19T05:30:24.283Z",
+ "updated": "2026-12-19T12:35:17.412Z",
  "invidious": [
   {
    "url": "https://invidious.tiekoetter.com",
-   "ms": 698
+   "ms": 497
+  },
+  {
+   "url": "https://yt.chocolatemoo53.com",
+   "ms": 564
   },
   {
    "url": "https://inv.nadeko.net",
-   "ms": 1256
+   "ms": 976
   }
  ],
  "piped": [
   {
-   "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 44
+   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 83
   },
   {
-   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 86
+   "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 111
   },
   {
    "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 91
+   "ms": 123
   }
  ],
  "pipedApis": [
   {
    "url": "https://pipedapi.ducks.party",
-   "ms": 555
+   "ms": 510
   },
   {
    "url": "https://api.piped.private.coffee",
-   "ms": 1592
+   "ms": 1172
   }
  ],
- "player": {},
+ "player": {
+  "https://yt.chocolatemoo53.com": {
+   "p": 0,
+   "h": true
+  }
+ },
  "stale": [],
  "notes": [
   "официальный API Piped не ответил",
-  "фронтенды переключены на запасной API https://pipedapi.ducks.party",
-  "ни один инстанс не отдал потоки встроенному плееру"
+  "фронтенды переключены на запасной API https://pipedapi.ducks.party"
  ],
  "pipedApi": "https://pipedapi.ducks.party"
 }
