@@ -8,19 +8,43 @@
       }
     },
     "ServerScriptService": {
-      "GameServer": {
-        "$path": "src/server"
+      "Main": {
+        "$path": "src/server/Main.server.lua",
+        "$properties": {
+          "Disabled": false
+        }
+      },
+      "ProgressService": {
+        "$path": "src/server/ProgressService.lua"
+      },
+      "GridNav": {
+        "$path": "src/server/GridNav.lua"
       }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "GameClient": {
-          "$path": "src/client"
+        "Main": {
+          "$path": "src/client/Main.client.lua",
+          "$properties": {
+            "Disabled": false
+          }
+        },
+        "Visuals": {
+          "$path": "src/client/Visuals.lua"
         }
+      },
+      "$properties": {
+        "LoadCharacterAppearance": false,
+        "GameSettingsAvatar": "R6"
       }
     },
     "Workspace": {
       "$path": "src/map/Workspace.rbxmx"
+    },
+    "StarterGui": {
+      "CubicBoot": {
+        "$path": "src/map/CubicBoot.rbxmx"
+      }
     }
   }
 }

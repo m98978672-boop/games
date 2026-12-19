@@ -18,6 +18,9 @@ def verify(path, kind, source):
     for name in path:
         item = find(item, name)
     assert item.get('class') == kind, (path, item.get('class'), kind)
+    if kind in ('Script', 'LocalScript'):
+        disabled = item.find('./Properties/bool[@name="Disabled"]')
+        assert disabled is not None and disabled.text == 'false', f'{path} must be enabled'
     source_value = next(p.text for p in item.find('Properties') if p.get('name') == 'Source')
     assert source_value == (base / source).read_text(encoding='utf-8'), source
 
@@ -30,9 +33,13 @@ assert camera_ref is not None and camera_ref.text == camera.get('referent'), 'ed
 world = find(workspace, 'CubicFrontierWorld')
 scenery = find(world, 'Scenery')
 parts = scenery.findall('Item')
-assert len(parts) == 32, f'expected 32 static objects, got {len(parts)}'
+assert len(parts) == 516, f'expected 516 static objects, got {len(parts)}'
+names = [item.find('./Properties/string[@name="Name"]').text for item in parts]
+assert names.count('GrassTile') == 388 and names.count('LobbyTile') == 20
+assert names.count('TreeTrunk') == 12 and names.count('TreeLeaves') == 36
+assert 'LobbySign' not in names, 'the oversized lobby sign must not obscure the view'
 for name, kind in [('ArenaGround', 'Part'), ('GrassTop', 'Part'), ('BaseFloor', 'Part'),
-                   ('LobbyBase', 'Part'), ('LobbyGrass', 'Part'), ('LobbySign', 'Part'), ('LobbySpawn', 'SpawnLocation')]:
+                   ('LobbyBase', 'Part'), ('LobbyGrass', 'Part'), ('LobbySpawn', 'SpawnLocation')]:
     item = find(scenery, name)
     assert item.get('class') == kind
     assert item.find('./Properties/bool[@name="Anchored"]').text == 'true'
@@ -44,12 +51,17 @@ spawn = find(scenery, 'LobbySpawn')
 assert float(spawn.find('./Properties/CoordinateFrame[@name="CFrame"]/Z').text) == 270
 assert find(scenery, 'GrassTop').find('./Properties/token[@name="Material"]').text == '1280'
 
+starter = find(root, 'StarterPlayer')
+assert starter.find('./Properties/bool[@name="LoadCharacterAppearance"]').text == 'false'
+assert starter.find('./Properties/token[@name="GameSettingsAvatar"]').text == '0', 'use the basic R6 rig'
+boot = find(find(root, 'StarterGui'), 'CubicBoot')
+assert boot.get('class') == 'ScreenGui' and find(boot, 'Status').get('class') == 'TextLabel'
 verify(['ReplicatedStorage','Shared','Config'], 'ModuleScript', 'src/shared/Config.lua')
 verify(['ReplicatedStorage','Shared','Rules'], 'ModuleScript', 'src/shared/Rules.lua')
 verify(['ReplicatedStorage','Shared','VisualMath'], 'ModuleScript', 'src/shared/VisualMath.lua')
-verify(['ServerScriptService','GameServer','ProgressService'], 'ModuleScript', 'src/server/ProgressService.lua')
-verify(['ServerScriptService','GameServer','GridNav'], 'ModuleScript', 'src/server/GridNav.lua')
-verify(['ServerScriptService','GameServer','Main'], 'Script', 'src/server/Main.server.lua')
-verify(['StarterPlayer','StarterPlayerScripts','GameClient','Main'], 'LocalScript', 'src/client/Main.client.lua')
-verify(['StarterPlayer','StarterPlayerScripts','GameClient','Visuals'], 'ModuleScript', 'src/client/Visuals.lua')
+verify(['ServerScriptService','ProgressService'], 'ModuleScript', 'src/server/ProgressService.lua')
+verify(['ServerScriptService','GridNav'], 'ModuleScript', 'src/server/GridNav.lua')
+verify(['ServerScriptService','Main'], 'Script', 'src/server/Main.server.lua')
+verify(['StarterPlayer','StarterPlayerScripts','Main'], 'LocalScript', 'src/client/Main.client.lua')
+verify(['StarterPlayer','StarterPlayerScripts','Visuals'], 'ModuleScript', 'src/client/Visuals.lua')
 print('Place XML: editor map, lobby spawn, camera, services and script sources passed')

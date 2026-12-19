@@ -1,5 +1,6 @@
 -- Small deterministic Roblox API stub. This checks server control flow, not physics or networking.
 local now, jobs = 0, {}
+warn = function(...) end
 os.clock = function() return now end
 math.clamp = function(x, a, b) return math.max(a, math.min(x, b)) end
 local function signal()
@@ -97,7 +98,9 @@ services.RunService.Heartbeat=signal()
 local data = {u_1={coins=80, wins=0, matches=0, revision=0, receipts={}}}
 local writes = 0
 local guid = 0
-services.DataStoreService={GetDataStore=function() return {
+services.DataStoreService={GetDataStore=function()
+    if arg and arg[1]=='nostore' then error('DataStore unavailable') end
+    return {
     GetAsync=function(_,key) return data[key] end,
     UpdateAsync=function(_,key,fn) data[key]=fn(data[key]); writes=writes+1; if arg and arg[2]=='lost-ack' and writes==1 then error('acknowledgement lost after commit') end; return data[key] end,
 } end}
@@ -111,6 +114,8 @@ require = function(module) return dofile((module.server and 'src/server/' or 'sr
 local player=Instance.new('Player'); player.Name='Tester'; player.UserId=1; player.Parent=services.Players; player.CharacterAdded=signal()
 local character=Instance.new('Model'); character.Name='Character'
 local root=Instance.new('Part'); root.Name='HumanoidRootPart'; root.Position=Vector3.new(0,4,20); root.Parent=character
+local head=Instance.new('Part'); head.Name='Head'; head.Parent=character
+local mesh=Instance.new('SpecialMesh'); mesh.Name='Mesh'; mesh.Parent=head
 local humanoid=Instance.new('Humanoid'); humanoid.Health=100; humanoid.MaxHealth=100; humanoid.Parent=character
 character.PrimaryPart=root; player.Character=character
 services.Players.list={player}
@@ -138,7 +143,18 @@ local function tick(seconds)
     for _=1,steps do now=now+0.2; runJobs(); services.RunService.Heartbeat:Fire(0.2); runJobs() end
 end
 tick(0.4)
+assert(state:GetAttribute('ServerReady')==true, 'server must signal readiness after initialization')
+assert(head.Size.X==2 and head.Size.Y==2 and head.Size.Z==2 and not head:FindFirstChild('Mesh'), 'character head should be a cube')
+assert(character:FindFirstChildOfClass('BodyColors'), 'character should have the game palette')
 assert(state:GetAttribute('Phase')=='Lobby')
+if arg and arg[1]=='nostore' then
+    tick(8)
+    assert(player:GetAttribute('ProfileStatus')=='Сохранение недоступно', 'failed store must be reported')
+    remote.OnServerEvent:Fire(player,'Join'); tick(0.4)
+    assert(player:GetAttribute('InMatch') and state:GetAttribute('Phase')=='Preparation', 'failed store must not block gameplay')
+    print('Server simulation: unavailable DataStore does not block startup or joining passed')
+    return
+end
 remote.OnServerEvent:Fire(player,'Join'); tick(0.2)
 assert(player:GetAttribute('InMatch') == true)
 assert(state:GetAttribute('Phase') == 'Preparation')

@@ -1,0 +1,99 @@
+-- Small UI/bootstrap stub: control flow only, not Roblox layout, rendering or replication.
+local now = 20
+os.clock = function() return now end
+math.clamp = function(x,a,b) return math.max(a,math.min(x,b)) end
+warn = function() end
+task = {wait=function(t) now=now+(t or 0.1) end, delay=function() end}
+local function signal()
+    local s = {listeners={}}
+    function s:Connect(fn) table.insert(self.listeners,fn); return {Disconnect=function() end} end
+    function s:Fire(...) for _,fn in ipairs(self.listeners) do fn(...) end end
+    return s
+end
+local methods, imeta = {}, {}
+imeta.__index=function(self,k) return methods[k] or self.props[k] end
+imeta.__newindex=function(self,k,v)
+    if k=='Parent' then
+        local old=self.props.Parent
+        if old then for i,c in ipairs(old.children) do if c==self then table.remove(old.children,i); break end end end
+        if v then table.insert(v.children,self) end
+    end
+    self.props[k]=v
+end
+function methods:GetChildren() return self.children end
+function methods:FindFirstChild(name) for _,c in ipairs(self.children) do if c.Name==name then return c end end end
+function methods:WaitForChild(name, timeout) local found=self:FindFirstChild(name); if not found and not timeout then error('missing '..name) end; return found end
+function methods:Destroy() self.Parent=nil; self.destroyed=true end
+function methods:GetAttribute(k) return self.attrs[k] end
+function methods:SetAttribute(k,v) self.attrs[k]=v; if self.attrSignals[k] then self.attrSignals[k]:Fire() end; if self.AttributeChanged then self.AttributeChanged:Fire(k) end end
+function methods:GetAttributeChangedSignal(k) self.attrSignals[k]=self.attrSignals[k] or signal(); return self.attrSignals[k] end
+function methods:GetPropertyChangedSignal(k) return signal() end
+function methods:IsA(k) return self.ClassName==k or (k=='GuiButton' and self.ClassName=='TextButton') end
+function methods:GetGuiObjectsAtPosition() return {} end
+local sent={}
+function methods:FireServer(...) table.insert(sent,{...}) end
+local function make(kind,name)
+    local o=setmetatable({props={ClassName=kind,Name=name or kind},attrs={},attrSignals={},children={}},imeta)
+    if kind=='TextButton' then o.Activated=signal() end
+    return o
+end
+Instance={new=function(kind) return make(kind) end}
+Vector2={new=function(x,y) return {X=x,Y=y} end}
+Vector3={new=function(x,y,z) return {X=x,Y=y,Z=z} end}
+UDim={new=function(...) return {...} end}
+UDim2={new=function(...) return {...} end,fromScale=function(...) return {...} end,fromOffset=function(...) return {...} end}
+Color3={fromRGB=function(...) return {...} end}
+TweenInfo={new=function(...) return {...} end}
+Enum=setmetatable({}, {__index=function(t,k) local v=setmetatable({}, {__index=function(_,n) return n end}); rawset(t,k,v); return v end})
+local services={}
+for _,name in ipairs({'Players','ReplicatedStorage','UserInputService','RunService','TweenService','Workspace'}) do services[name]=make(name) end
+services.TweenService.Create=function() return {Play=function() end} end
+services.UserInputService.TouchEnabled=false; services.UserInputService.MouseEnabled=true; services.UserInputService.InputBegan=signal()
+services.UserInputService.GetMouseLocation=function() return Vector2.new(0,0) end
+services.RunService.RenderStepped=signal()
+local camera=make('Camera'); camera.ViewportSize=Vector2.new(1024,768); services.Workspace.CurrentCamera=camera
+local player=make('Player'); services.Players.LocalPlayer=player
+local playerGui=make('PlayerGui'); playerGui.Parent=player
+local boot=make('ScreenGui','CubicBoot'); boot.Parent=playerGui
+local status=make('TextLabel','Status'); status.Parent=boot
+local shared=make('Folder','Shared'); shared.Parent=services.ReplicatedStorage
+local rules=make('ModuleScript','Rules'); rules.Parent=shared
+local remote=make('RemoteEvent','CubicAction'); remote.OnClientEvent=signal(); remote.Parent=services.ReplicatedStorage
+local state=make('Folder','CubicState'); state.AttributeChanged=signal(); state.Parent=services.ReplicatedStorage
+state:SetAttribute('ServerReady',true)
+if arg and arg[1]=='no-server' then remote.Parent=nil end
+if arg and arg[1]=='no-state' then state.Parent=nil end
+if arg and arg[1]=='not-ready' then state:SetAttribute('ServerReady',false) end
+if arg and arg[1]=='no-rules' then rules.Parent=nil end
+local visuals=make('ModuleScript','Visuals')
+script={Parent={WaitForChild=function(_,name) assert(name=='Visuals'); return visuals end}}
+require=function(module)
+    if module.Name=='Rules' then
+        if arg and arg[1]=='broken-rules' then error('intentional module failure') end
+        return dofile('src/shared/Rules.lua')
+    end
+    if module.Name=='Visuals' then return {start=function() return {play=function() end} end} end
+    error('unexpected module')
+end
+game={GetService=function(_,name) return assert(services[name],name) end}
+dofile('src/client/Main.client.lua')
+if arg and arg[1] then
+    assert(not boot.destroyed and status.Text and status.Text:find('ИГРА НЕ ЗАПУСТИЛАСЬ',1,true), 'startup failure must remain visible')
+    assert(not playerGui:FindFirstChild('CubicFrontierUI'), 'UI must not pretend startup succeeded')
+    print('Client bootstrap: startup failure is visible passed')
+    return
+end
+assert(boot.destroyed, 'startup banner must clear after UI initialization')
+local gui=assert(playerGui:FindFirstChild('CubicFrontierUI'))
+local lobby=assert(gui:FindFirstChild('LobbyOverlay'))
+local hud=assert(gui:FindFirstChild('GameHUD'))
+assert(lobby.Visible and not hud.Visible, 'player must begin in the lobby')
+local function search(node)
+    if node.ClassName=='TextButton' and node.Text and node.Text:find('НАЧАТЬ ИГРУ',1,true) then return node end
+    for _,child in ipairs(node:GetChildren()) do local found=search(child); if found then return found end end
+end
+local join=assert(search(lobby),'missing join button'); join.Activated:Fire()
+assert(sent[1] and sent[1][1]=='Join', 'join button must send a server request')
+player:SetAttribute('InMatch',true)
+assert(not lobby.Visible and hud.Visible, 'HUD must appear after the server joins the player')
+print('Client bootstrap: lobby, start button and match HUD passed')

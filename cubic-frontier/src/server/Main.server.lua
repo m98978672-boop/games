@@ -7,7 +7,16 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
 local ProgressService = require(script.Parent:WaitForChild("ProgressService"))
 local GridNav = require(script.Parent:WaitForChild("GridNav"))
-local store = game:GetService("DataStoreService"):GetDataStore("CubicFrontierProgress_v1")
+local storeOK, store = pcall(function()
+    return game:GetService("DataStoreService"):GetDataStore("CubicFrontierProgress_v1")
+end)
+if not storeOK then
+    warn("[Кубический рубеж] Сохранения недоступны, игра продолжится без них: " .. tostring(store))
+    store = {
+        GetAsync = function() error("DataStore недоступен") end,
+        UpdateAsync = function() error("DataStore недоступен") end,
+    }
+end
 local progress = ProgressService.new(store)
 local serverId = game:GetService("HttpService"):GenerateGUID(false)
 
@@ -105,10 +114,7 @@ for _, x in ipairs({-32, 32}) do
         part(permanent, "PillarLight", Vector3.new(3, 2, 3), post.Position + Vector3.new(0, 7.5, 0), colors.cyan, Enum.Material.Neon)
     end
 end
-part(permanent, "LobbySign", Vector3.new(20, 8, 2), lobby + Vector3.new(0, 7, -27), colors.dark)
 end
-local sign = permanent:FindFirstChild("LobbySign")
-if sign then label(sign, "КУБИЧЕСКИЙ РУБЕЖ", colors.cyan, 230) end
 -- Keep the prototype self-contained; no external asset IDs are required.
 local lighting = game:GetService("Lighting")
 lighting.ClockTime = 14
@@ -807,6 +813,22 @@ local function setupPlayer(player)
     end)
     local function onCharacter(character)
         character:WaitForChild("HumanoidRootPart", 10)
+        -- Use the game's own simple block palette, not the player's Roblox avatar.
+        local head = character:FindFirstChild("Head")
+        if head and head:IsA("BasePart") then
+            for _, child in ipairs(head:GetChildren()) do
+                if child:IsA("SpecialMesh") then child:Destroy() end
+            end
+            head.Size = Vector3.new(2, 2, 2)
+        end
+        local bodyColors = character:FindFirstChildOfClass("BodyColors") or Instance.new("BodyColors")
+        bodyColors.HeadColor3 = Color3.fromRGB(216, 178, 139)
+        bodyColors.LeftArmColor3 = bodyColors.HeadColor3
+        bodyColors.RightArmColor3 = bodyColors.HeadColor3
+        bodyColors.TorsoColor3 = Color3.fromRGB(64, 143, 130)
+        bodyColors.LeftLegColor3 = Color3.fromRGB(60, 77, 113)
+        bodyColors.RightLegColor3 = bodyColors.LeftLegColor3
+        bodyColors.Parent = character
         applyCosmetic(player, player:GetAttribute("Cosmetic") or "Default")
         task.wait(0.1)
         if player.Character ~= character then return end
@@ -1194,3 +1216,5 @@ RunService.Heartbeat:Connect(function(dt)
     setState()
 end)
 setState()
+state:SetAttribute("ServerReady", true)
+print("[Кубический рубеж] Сервер: лобби готово.")

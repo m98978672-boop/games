@@ -5,25 +5,42 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 local player = Players.LocalPlayer
-local Rules = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Rules"))
-local remote = ReplicatedStorage:WaitForChild("CubicAction")
-local state = ReplicatedStorage:WaitForChild("CubicState")
+local playerGui = player:WaitForChild("PlayerGui")
+-- The prebuilt banner is visible even when this script never starts. Keep it
+-- visible until both the server and the actual lobby UI are fully initialized.
+local boot = playerGui:WaitForChild("CubicBoot", 5)
+local bootStatus = boot and boot:FindFirstChild("Status")
+local function failStartup(reason)
+    if bootStatus then bootStatus.Text = "ИГРА НЕ ЗАПУСТИЛАСЬ: " .. reason .. " Откройте View → Output и пришлите красные ошибки." end
+    warn("[Кубический рубеж] " .. reason)
+end
+local shared = ReplicatedStorage:WaitForChild("Shared", 15)
+if not shared then failStartup("не найдены общие модули."); return end
+local rulesModule = shared:WaitForChild("Rules", 10)
+if not rulesModule then failStartup("не найден модуль правил."); return end
+local rulesOK, Rules = pcall(require, rulesModule)
+if not rulesOK then failStartup("ошибка модуля правил: " .. tostring(Rules)); return end
+local remote = ReplicatedStorage:WaitForChild("CubicAction", 15)
+local state = ReplicatedStorage:WaitForChild("CubicState", 15)
+if not remote or not state then failStartup("сервер не создал игровые объекты."); return end
+local deadline = os.clock() + 15
+while not state:GetAttribute("ServerReady") and os.clock() < deadline do task.wait(0.1) end
+if not state:GetAttribute("ServerReady") then failStartup("сервер остановился при запуске."); return end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "CubicFrontierUI"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
-local playerGui = player:WaitForChild("PlayerGui")
 gui.Parent = playerGui
 local palette = {
-    background = Color3.fromRGB(21, 30, 33), panel = Color3.fromRGB(36, 48, 49),
-    light = Color3.fromRGB(236, 241, 220), muted = Color3.fromRGB(168, 185, 174),
-    green = Color3.fromRGB(174, 218, 125), teal = Color3.fromRGB(104, 221, 205),
+    background = Color3.fromRGB(43, 35, 27), panel = Color3.fromRGB(79, 66, 51),
+    light = Color3.fromRGB(245, 237, 213), muted = Color3.fromRGB(190, 181, 155),
+    green = Color3.fromRGB(142, 191, 90), teal = Color3.fromRGB(104, 205, 180),
     gold = Color3.fromRGB(239, 195, 112), red = Color3.fromRGB(239, 129, 112),
 }
 local function corner(parent, radius)
     local object = Instance.new("UICorner")
-    object.CornerRadius = UDim.new(0, radius or 8)
+    object.CornerRadius = UDim.new(0, radius or 1)
     object.Parent = parent
 end
 local function stroke(parent, color, transparency)
@@ -472,3 +489,5 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 update()
+if boot then boot:Destroy() end
+print("[Кубический рубеж] Клиент: лобби готово.")
