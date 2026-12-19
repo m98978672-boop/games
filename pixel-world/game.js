@@ -1,7 +1,8 @@
 /* «Пиксельный мир 3D» — вид от первого лица, как в Minecraft.
  *
  * Кубы мира текстурируются теми же картинками 16x16 (assets/*.png), что и раньше:
- *   grass-block-1..3.png — верх и бок блока травы, dirt-block-1..3.png — земля.
+ *   grass-top-1..3.png — только верх блока травы, dirt-block-1..3.png — бока и земля,
+ *   stone-block-1..3.png — камень, bedrock.png — дно мира.
  * Ёлочка по-прежнему собирается из ТРЁХ картинок 16x16 — spruce-N-bottom
  * (ствол), spruce-N-mid (крона), spruce-N-top (верхушка) — в 3D каждая
  * картинка — крестом сложенная «моделька», три слоя дают ёлочку высотой 3 блока.
@@ -19,7 +20,6 @@ const CELL = 16, ATLAS_COLS = 8;
 const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 
 const TEXTURES = [
-  'grass-block-1', 'grass-block-2', 'grass-block-3',
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
   'stone-block-1', 'stone-block-2', 'stone-block-3', 'bedrock',
@@ -229,11 +229,11 @@ function rebuildBlocks() {
     for (const face of FACES) {
       const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
       if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;   // сосед закрывает грань
+      // Трава — только сверху: зелёная текстура лишь на верхней грани, бока и низ у блока травы — земля.
       const texName = t === T.BEDROCK ? 'bedrock'
         : t === T.STONE ? 'stone-block-' + v
-        : t === T.DIRT ? 'dirt-block-' + v
-        : face.kind === 'bottom' ? 'dirt-block-' + v
-        : face.kind === 'top' ? 'grass-top-' + v : 'grass-block-' + v;
+        : t === T.GRASS && face.kind === 'top' ? 'grass-top-' + v
+        : 'dirt-block-' + v;
       const base = pos.length / 3;
       for (let i = 0; i < 4; i++) {
         const c = face.corners[i];
@@ -346,7 +346,6 @@ function texFromImage(img, cropTop) {
   return t;
 }
 function buildHand() {
-  const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
   const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-top-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
   const stoneMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['stone-block-1']) });
@@ -364,7 +363,7 @@ function buildHand() {
     return m;
   };
   handObjects = {
-    grass: mkCube([grassSide, grassSide, grassTop, dirtMat, grassSide, grassSide]),
+    grass: mkCube([dirtMat, dirtMat, grassTop, dirtMat, dirtMat, dirtMat]),
     dirt: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
     stone: mkCube([stoneMat, stoneMat, stoneMat, stoneMat, stoneMat, stoneMat]),
     spruce: mkPlane('spruce-1-mid'),
@@ -573,8 +572,10 @@ function buildDropMaterials() {
   dropPlaneGeo = new THREE.PlaneGeometry(0.36, 0.36);
   const cube = (name) => new THREE.MeshBasicMaterial({ map: texFromImage(images[name]) });
   const plane = (name) => new THREE.MeshBasicMaterial({ map: texFromImage(images[name]), alphaTest: 0.5, side: THREE.DoubleSide });
+  const dirtM = cube('dirt-block-1');
   dropMats = {
-    grass: cube('grass-block-1'), dirt: cube('dirt-block-1'), stone: cube('stone-block-1'),
+    grass: [dirtM, dirtM, cube('grass-top-1'), dirtM, dirtM, dirtM],
+    dirt: dirtM, stone: cube('stone-block-1'),
     spruce: plane('spruce-1-mid'), tuft: plane('tuft-1'), flower: plane('flower-1'),
   };
 }

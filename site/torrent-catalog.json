@@ -7,7 +7,7 @@
     "storefront": 24,
     "collection": 216,
     "files": 2939,
-    "totalBytes": 112228178,
+    "totalBytes": 112228452,
     "chunks": 628,
     "blockedFiles": 5
   },
@@ -10579,8 +10579,8 @@
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "4dd7bed6cece2aea39f74ef6b021f7dee71feae8a65fd48f079a587de425ac90",
-      "totalSize": 2250609,
+      "infoHash": "41d6eac73f1b2f37133c92a0db68f47c00373092ac1d13f64dd8aaf966dc6e36",
+      "totalSize": 2250883,
       "chunkSize": 262144,
       "chunkCount": 9,
       "fileCount": 42,
@@ -10757,8 +10757,8 @@
         },
         {
           "path": "game.js",
-          "size": 52167,
-          "sha256": "2bb96a284c091ef47ce9fc1c47934977f797c92fa22c66d207a644eea52aedcc"
+          "size": 52273,
+          "sha256": "ae0442525fc200247dc521dae706405a2ab3eec8c423bc849154226deab6fe38"
         },
         {
           "path": "generate-assets.py",
@@ -10777,8 +10777,8 @@
         },
         {
           "path": "tests.mjs",
-          "size": 5972,
-          "sha256": "4e75229069688c5df4a31aca7efd7080ad9527d0d5a4bacaa26378e654a4a126"
+          "size": 6140,
+          "sha256": "3449d2d2a28cc260890eaeb8af0acbcfbc797f0a1a37e29ea1ec8cd88868d970"
         },
         {
           "path": "vendor/THREE-LICENSE.txt",

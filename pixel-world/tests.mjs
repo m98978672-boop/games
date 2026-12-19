@@ -65,6 +65,7 @@ ok(js.includes("from './vendor/three.module.js'"), 'game.js импортируе
 ok(js.includes('requestPointerLock'), 'обзор мышью от первого лица (pointer lock)');
 ok(js.includes('raycastVoxel'), 'ломание/установка блоков по рейкасту из камеры');
 ok(js.includes("face.kind === 'top' ? 'grass-top-'"), 'верхняя грань блока травы — полностью зелёная grass-top');
+ok(js.includes("t === T.GRASS && face.kind === 'top'"), 'трава только сверху: сбоку у блока травы — земля, не зелень');
 ok(js.includes('camera.rotation.order') && js.includes('player.yaw') && js.includes('player.pitch'),
   'камера от первого лица: yaw/pitch игрока');
 ok((js.match(/pushCrossQuad\(pos, uv, col, ind, d\.x, d\.gy \+ \d, d\.z, 'spruce-/g) || []).length === 3,
