@@ -1,0 +1,2031 @@
+<?xml version="1.0" encoding="utf-8"?>
+<roblox version="4">
+  <Item class="Workspace" referent="0">
+    <Properties>
+      <string name="Name">Workspace</string>
+    </Properties>
+  </Item>
+  <Item class="Lighting" referent="1">
+    <Properties>
+      <string name="Name">Lighting</string>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="2">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="3">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">VehicleCatalog</string>
+          <ProtectedString name="Source"><![CDATA[-- Shared catalog used by the server and the in-game configurator.
+-- All prices and statistics are validated again on the server before use.
+local Catalog = {}
+
+Catalog.Metrics = {
+	{ key = "power", label = "Мощность", short = "Тяга" },
+	{ key = "efficiency", label = "Экономичность", short = "Расход" },
+	{ key = "durability", label = "Надёжность", short = "Ресурс" },
+	{ key = "handling", label = "Управляемость", short = "Контроль" },
+	{ key = "utility", label = "Практичность", short = "Полезность" },
+	{ key = "comfort", label = "Комфорт", short = "Комфорт" },
+}
+
+Catalog.Bodies = {
+	city = {
+		id = "city",
+		name = "Городской хэтчбек",
+		description = "Компактный кузов для плотного трафика.",
+		cost = 4500,
+		color = Color3.fromRGB(45, 174, 190),
+		stats = { power = 55, efficiency = 88, durability = 62, handling = 85, utility = 56, comfort = 82 },
+	},
+	van = {
+		id = "van",
+		name = "Грузовой фургон",
+		description = "Большой объём и удобная погрузка.",
+		cost = 6500,
+		color = Color3.fromRGB(226, 159, 72),
+		stats = { power = 62, efficiency = 63, durability = 78, handling = 58, utility = 95, comfort = 70 },
+	},
+	pickup = {
+		id = "pickup",
+		name = "Пикап 4×4",
+		description = "Усиленный кузов для тяжёлых маршрутов.",
+		cost = 7500,
+		color = Color3.fromRGB(123, 159, 112),
+		stats = { power = 74, efficiency = 57, durability = 86, handling = 67, utility = 86, comfort = 67 },
+	},
+}
+
+Catalog.Engines = {
+	eco = {
+		id = "eco",
+		name = "Экономичный",
+		description = "Небольшая мощность, зато низкий расход.",
+		cost = 5000,
+		stats = { power = 45, efficiency = 96, durability = 76, handling = 70, utility = 58, comfort = 70 },
+	},
+	balanced = {
+		id = "balanced",
+		name = "Сбалансированный",
+		description = "Разумный компромисс для ежедневной работы.",
+		cost = 7500,
+		stats = { power = 68, efficiency = 75, durability = 80, handling = 75, utility = 67, comfort = 76 },
+	},
+	sport = {
+		id = "sport",
+		name = "Турбированный",
+		description = "Сильная тяга и быстрый разгон.",
+		cost = 11500,
+		stats = { power = 94, efficiency = 42, durability = 64, handling = 85, utility = 60, comfort = 62 },
+	},
+}
+
+Catalog.Chassis = {
+	light = {
+		id = "light",
+		name = "Лёгкая рама",
+		description = "Меньше масса — легче управлять.",
+		cost = 3500,
+		stats = { power = 75, efficiency = 85, durability = 55, handling = 88, utility = 61, comfort = 72 },
+	},
+	balanced = {
+		id = "balanced",
+		name = "Универсальная рама",
+		description = "Надёжная основа без крайностей.",
+		cost = 5200,
+		stats = { power = 70, efficiency = 72, durability = 76, handling = 75, utility = 72, comfort = 77 },
+	},
+	reinforced = {
+		id = "reinforced",
+		name = "Усиленная рама",
+		description = "Выше ресурс и грузоподъёмность.",
+		cost = 7600,
+		stats = { power = 64, efficiency = 58, durability = 96, handling = 68, utility = 88, comfort = 63 },
+	},
+}
+
+Catalog.Tires = {
+	road = {
+		id = "road",
+		name = "Дорожные",
+		description = "Тихие шины для асфальта.",
+		cost = 1600,
+		stats = { power = 66, efficiency = 82, durability = 62, handling = 91, utility = 55, comfort = 78 },
+	},
+	mixed = {
+		id = "mixed",
+		name = "Универсальные",
+		description = "Одинаково уверенно на дороге и грунте.",
+		cost = 2300,
+		stats = { power = 72, efficiency = 70, durability = 81, handling = 77, utility = 78, comfort = 72 },
+	},
+	offroad = {
+		id = "offroad",
+		name = "Вездеходные",
+		description = "Крупный протектор для сложного покрытия.",
+		cost = 3600,
+		stats = { power = 77, efficiency = 54, durability = 95, handling = 68, utility = 92, comfort = 64 },
+	},
+}
+
+Catalog.MarketProfiles = {
+	{
+		id = "urban",
+		title = "Городской автопарк",
+		buyer = "Парк «Мобильность»",
+		focus = "экономичность, управляемость и комфорт",
+		description = "Покупатель ищет удобный транспорт для ежедневных городских маршрутов.",
+		weights = { power = 0.08, efficiency = 0.25, durability = 0.10, handling = 0.22, utility = 0.10, comfort = 0.25 },
+	},
+	{
+		id = "logistics",
+		title = "Служба доставки",
+		buyer = "Логистическая группа «Поток»",
+		focus = "полезность, ресурс и низкие затраты",
+		description = "Покупателю важны грузовой потенциал и надёжная работа каждый день.",
+		weights = { power = 0.08, efficiency = 0.18, durability = 0.24, handling = 0.08, utility = 0.32, comfort = 0.10 },
+	},
+	{
+		id = "expedition",
+		title = "Экспедиционный клуб",
+		buyer = "Клуб «Дальний маршрут»",
+		focus = "ресурс, тяга и контроль на плохой дороге",
+		description = "Покупатель готов платить за выносливую машину для сложных маршрутов.",
+		weights = { power = 0.18, efficiency = 0.06, durability = 0.30, handling = 0.20, utility = 0.20, comfort = 0.06 },
+	},
+	{
+		id = "eco",
+		title = "Эко-такси",
+		buyer = "Сервис «Чистый город»",
+		focus = "экономичность, комфорт и предсказуемое обслуживание",
+		description = "Покупатель выбирает практичные машины с низким расходом и хорошим ресурсом.",
+		weights = { power = 0.06, efficiency = 0.34, durability = 0.16, handling = 0.12, utility = 0.18, comfort = 0.14 },
+	},
+}
+
+Catalog.LineUpgradeCosts = {
+	[2] = 18000,
+	[3] = 45000,
+	[4] = 88000,
+}
+
+Catalog.MaxLineLevel = 4
+Catalog.BaseBuildSeconds = 18
+
+function Catalog.GetBuild(selection)
+	if type(selection) ~= "table" then
+		return nil
+	end
+
+	local body = Catalog.Bodies[selection.body]
+	local engine = Catalog.Engines[selection.engine]
+	local chassis = Catalog.Chassis[selection.chassis]
+	local tires = Catalog.Tires[selection.tires]
+	if not body or not engine or not chassis or not tires then
+		return nil
+	end
+
+	local stats = {}
+	for _, metric in ipairs(Catalog.Metrics) do
+		local key = metric.key
+		local combined = body.stats[key] + engine.stats[key] + chassis.stats[key] + tires.stats[key]
+		stats[key] = math.clamp(math.floor(combined / 4 + 0.5), 25, 99)
+	end
+
+	return {
+		body = body,
+		engine = engine,
+		chassis = chassis,
+		tires = tires,
+		cost = body.cost + engine.cost + chassis.cost + tires.cost,
+		stats = stats,
+		name = body.name,
+	}
+end
+
+function Catalog.GetMarketProfile(slot)
+	local count = #Catalog.MarketProfiles
+	local index = (slot % count) + 1
+	return Catalog.MarketProfiles[index]
+end
+
+return Catalog
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="5">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="6">
+      <Properties>
+        <string name="Name">TransportServer</string>
+        <bool name="Disabled">false</bool>
+        <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Motor Works: server-authoritative vehicle design, factory line, driving and appraisal.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
+local Lighting = game:GetService("Lighting")
+local Workspace = game:GetService("Workspace")
+
+local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VehicleCatalog"))
+local STARTING_CASH = 35000
+local MARKET_CYCLE_SECONDS = 420
+local SAVE_NAME = "MotorWorks_PlayerData_v1"
+local appraisalRandom = Random.new()
+
+local profileStore
+local storeReady, storeResult = pcall(function()
+	return DataStoreService:GetDataStore(SAVE_NAME)
+end)
+if storeReady then
+	profileStore = storeResult
+end
+
+local profiles = {}
+local buildJobs = {}
+local activeVehicles = {}
+
+local function makeFolder(parent, name)
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
+local remotes = ReplicatedStorage:FindFirstChild("MotorWorksRemotes")
+if remotes then
+	remotes:Destroy()
+end
+remotes = makeFolder(ReplicatedStorage, "MotorWorksRemotes")
+
+local actionRequest = Instance.new("RemoteEvent")
+actionRequest.Name = "ActionRequest"
+actionRequest.Parent = remotes
+
+local stateUpdate = Instance.new("RemoteEvent")
+stateUpdate.Name = "StateUpdate"
+stateUpdate.Parent = remotes
+
+local function makePart(parent, name, size, cframe, color, material, anchored, canCollide, transparency)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color or Color3.fromRGB(70, 82, 92)
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Anchored = anchored ~= false
+	part.CanCollide = canCollide ~= false
+	part.Transparency = transparency or 0
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CastShadow = part.Transparency < 1
+	part.Parent = parent
+	return part
+end
+
+local function makeBillboard(part, title, subtitle, accent)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "WorldLabel"
+	billboard.Size = UDim2.fromOffset(320, 90)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0
+	billboard.MaxDistance = 230
+	billboard.Adornee = part
+	billboard.Parent = part
+
+	local frame = Instance.new("Frame")
+	frame.BackgroundColor3 = Color3.fromRGB(13, 23, 32)
+	frame.BackgroundTransparency = 0.08
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.Parent = billboard
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = frame
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accent or Color3.fromRGB(59, 207, 198)
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.15
+	stroke.Parent = frame
+
+	local heading = Instance.new("TextLabel")
+	heading.BackgroundTransparency = 1
+	heading.Position = UDim2.fromOffset(12, 10)
+	heading.Size = UDim2.new(1, -24, 0, 35)
+	heading.Font = Enum.Font.GothamBold
+	heading.Text = title
+	heading.TextColor3 = Color3.fromRGB(246, 249, 250)
+	heading.TextScaled = true
+	heading.Parent = frame
+
+	local detail = Instance.new("TextLabel")
+	detail.BackgroundTransparency = 1
+	detail.Position = UDim2.fromOffset(14, 48)
+	detail.Size = UDim2.new(1, -28, 0, 25)
+	detail.Font = Enum.Font.GothamMedium
+	detail.Text = subtitle
+	detail.TextColor3 = Color3.fromRGB(175, 195, 202)
+	detail.TextScaled = true
+	detail.Parent = frame
+	return billboard
+end
+
+local function makePrompt(parent, actionText, objectText, openPage)
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+	if openPage then
+		prompt:SetAttribute("OpenPage", openPage)
+	end
+	prompt.Parent = parent
+	return prompt
+end
+
+local function makeTerminal(parent, name, position, accent, page, promptText, subtitle)
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+
+	local base = makePart(model, "TerminalBase", Vector3.new(5, 3, 4), CFrame.new(position + Vector3.new(0, 1.5, 0)), Color3.fromRGB(31, 46, 57), Enum.Material.Metal, true, true)
+	local face = makePart(model, "Screen", Vector3.new(3.4, 1.8, 0.24), CFrame.new(position + Vector3.new(0, 3.3, -1.35)), Color3.fromRGB(10, 25, 33), Enum.Material.SmoothPlastic, true, false)
+	makePart(model, "ScreenGlow", Vector3.new(2.8, 1.3, 0.08), CFrame.new(position + Vector3.new(0, 3.32, -1.51)), accent, Enum.Material.Neon, true, false, 0.18)
+	makePart(model, "StatusLight", Vector3.new(0.34, 0.34, 0.16), CFrame.new(position + Vector3.new(1.55, 2.05, -1.42)), accent, Enum.Material.Neon, true, false)
+	makeBillboard(base, name, subtitle, accent)
+	makePrompt(face, promptText, name, page)
+	return model
+end
+
+local function buildWorld()
+	Lighting.ClockTime = 14.2
+	Lighting.Brightness = 2.1
+	Lighting.Ambient = Color3.fromRGB(109, 127, 141)
+	Lighting.OutdoorAmbient = Color3.fromRGB(151, 171, 183)
+	Lighting.EnvironmentDiffuseScale = 0.55
+	Lighting.EnvironmentSpecularScale = 0.42
+	Lighting.FogEnd = 1100
+	Lighting.GlobalShadows = true
+	Workspace.Gravity = 196.2
+	Workspace.FallenPartsDestroyHeight = -80
+
+	local oldWorld = Workspace:FindFirstChild("MotorWorksWorld")
+	if oldWorld then
+		oldWorld:Destroy()
+	end
+	local world = makeFolder(Workspace, "MotorWorksWorld")
+
+	local oldVehicles = Workspace:FindFirstChild("PlayerVehicles")
+	if oldVehicles then
+		oldVehicles:Destroy()
+	end
+	local vehiclesFolder = makeFolder(Workspace, "PlayerVehicles")
+
+	makePart(world, "Island", Vector3.new(430, 4, 430), CFrame.new(0, -3, 0), Color3.fromRGB(49, 64, 69), Enum.Material.Concrete, true, true)
+	makePart(world, "FactoryFloor", Vector3.new(120, 1, 86), CFrame.new(0, 0, 0), Color3.fromRGB(37, 47, 55), Enum.Material.Concrete, true, true)
+
+	local wall = Color3.fromRGB(33, 48, 59)
+	local trim = Color3.fromRGB(56, 78, 89)
+	makePart(world, "NorthWall", Vector3.new(120, 18, 2), CFrame.new(0, 9.5, -43), wall, Enum.Material.Metal, true, true)
+	makePart(world, "WestWall", Vector3.new(2, 18, 86), CFrame.new(-59, 9.5, 0), wall, Enum.Material.Metal, true, true)
+	makePart(world, "EastWall", Vector3.new(2, 18, 86), CFrame.new(59, 9.5, 0), wall, Enum.Material.Metal, true, true)
+	makePart(world, "SouthWallLeft", Vector3.new(39, 18, 2), CFrame.new(-40.5, 9.5, 43), wall, Enum.Material.Metal, true, true)
+	makePart(world, "SouthWallRight", Vector3.new(39, 18, 2), CFrame.new(40.5, 9.5, 43), wall, Enum.Material.Metal, true, true)
+
+	for _, x in ipairs({ -54, -42, -30, 30, 42, 54 }) do
+		makePart(world, "WallRib", Vector3.new(0.55, 17, 1), CFrame.new(x, 9.5, 41.8), trim, Enum.Material.Metal, true, true)
+	end
+	for _, z in ipairs({ -31, -9, 13, 35 }) do
+		makePart(world, "RoofTruss", Vector3.new(120, 0.9, 1.1), CFrame.new(0, 17.6, z), trim, Enum.Material.Metal, true, true)
+	end
+	for _, x in ipairs({ -37, -12, 13, 38 }) do
+		makePart(world, "CeilingLight", Vector3.new(0.35, 0.15, 17), CFrame.new(x, 16.8, 0), Color3.fromRGB(90, 232, 217), Enum.Material.Neon, true, false, 0.08)
+	end
+	makePart(world, "FactorySignPanel", Vector3.new(42, 5, 0.8), CFrame.new(0, 13.4, 41.7), Color3.fromRGB(16, 29, 38), Enum.Material.Metal, true, false)
+	local signPart = makePart(world, "FactorySignAnchor", Vector3.new(1, 1, 1), CFrame.new(0, 13.4, 40.9), Color3.fromRGB(16, 29, 38), Enum.Material.SmoothPlastic, true, false, 1)
+	makeBillboard(signPart, "МОТОРНЫЙ ЦЕХ", "Инженерия · производство · испытания", Color3.fromRGB(62, 217, 198))
+
+	-- The open asphalt loop connects directly to the factory's wide south gate.
+	local asphalt = Color3.fromRGB(34, 43, 50)
+	local lane = Color3.fromRGB(233, 198, 101)
+	makePart(world, "TrackExit", Vector3.new(24, 0.6, 75), CFrame.new(0, -0.15, 70), asphalt, Enum.Material.Asphalt, true, true)
+	makePart(world, "TrackSouth", Vector3.new(220, 0.6, 21), CFrame.new(0, -0.15, 101), asphalt, Enum.Material.Asphalt, true, true)
+	makePart(world, "TrackNorth", Vector3.new(220, 0.6, 21), CFrame.new(0, -0.15, -101), asphalt, Enum.Material.Asphalt, true, true)
+	makePart(world, "TrackWest", Vector3.new(21, 0.6, 202), CFrame.new(-99.5, -0.15, 0), asphalt, Enum.Material.Asphalt, true, true)
+	makePart(world, "TrackEast", Vector3.new(21, 0.6, 202), CFrame.new(99.5, -0.15, 0), asphalt, Enum.Material.Asphalt, true, true)
+	for z = 45, 92, 16 do
+		makePart(world, "ExitLine", Vector3.new(0.6, 0.08, 7), CFrame.new(0, 0.22, z), lane, Enum.Material.Neon, true, false)
+	end
+	for x = -90, 90, 18 do
+		makePart(world, "TrackMarker", Vector3.new(7, 0.08, 0.45), CFrame.new(x, 0.22, 101), Color3.fromRGB(111, 194, 192), Enum.Material.Neon, true, false)
+	end
+	for _, position in ipairs({ Vector3.new(-99.5, 1, -58), Vector3.new(99.5, 1, 58), Vector3.new(52, 1, 101), Vector3.new(-52, 1, -101) }) do
+		local pylon = makePart(world, "TrackPylon", Vector3.new(2.2, 2.2, 2.2), CFrame.new(position), Color3.fromRGB(245, 180, 77), Enum.Material.Neon, true, false)
+		pylon.Shape = Enum.PartType.Ball
+	end
+	local trackSign = makePart(world, "TrackSignAnchor", Vector3.new(1, 1, 1), CFrame.new(17, 7, 60), Color3.fromRGB(34, 43, 50), Enum.Material.SmoothPlastic, true, false, 1)
+	makeBillboard(trackSign, "ИСПЫТАТЕЛЬНЫЙ КОНТУР", "Проедь 120 м, чтобы получить бонус к оценке", Color3.fromRGB(239, 181, 84))
+
+	-- Industrial assembly line: belts, rollers and simple robotic work cells.
+	makePart(world, "LineBase", Vector3.new(12, 0.8, 31), CFrame.new(0, 0.95, -8), Color3.fromRGB(23, 34, 42), Enum.Material.Metal, true, true)
+	makePart(world, "ConveyorBelt", Vector3.new(9.5, 0.25, 27), CFrame.new(0, 1.48, -8), Color3.fromRGB(25, 37, 43), Enum.Material.DiamondPlate, true, true)
+	for z = -20, 4, 4 do
+		local roller = makePart(world, "ConveyorRoller", Vector3.new(10, 0.48, 0.48), CFrame.new(0, 1.36, z), Color3.fromRGB(82, 105, 111), Enum.Material.Metal, true, true)
+		roller.Shape = Enum.PartType.Cylinder
+		roller.CFrame = CFrame.new(0, 1.36, z) * CFrame.Angles(0, 0, math.rad(90))
+	end
+	for _, x in ipairs({ -7.5, 7.5 }) do
+		makePart(world, "LineStatusPost", Vector3.new(0.7, 8, 0.7), CFrame.new(x, 4.4, -8), Color3.fromRGB(46, 63, 72), Enum.Material.Metal, true, true)
+		makePart(world, "LineStatusLight", Vector3.new(0.9, 0.9, 0.9), CFrame.new(x, 8.6, -8), Color3.fromRGB(53, 221, 184), Enum.Material.Neon, true, false)
+	end
+	makePart(world, "RobotBase", Vector3.new(3.2, 1.1, 3.2), CFrame.new(-16, 0.8, -12), Color3.fromRGB(47, 67, 77), Enum.Material.Metal, true, true)
+	makePart(world, "RobotArmLower", Vector3.new(1.1, 7, 1.1), CFrame.new(-16, 4.4, -12), Color3.fromRGB(63, 197, 185), Enum.Material.Metal, true, true)
+	makePart(world, "RobotArmUpper", Vector3.new(7, 1, 1), CFrame.new(-12.2, 7.6, -12), Color3.fromRGB(63, 197, 185), Enum.Material.Metal, true, true)
+	makePart(world, "RobotTool", Vector3.new(1, 2.4, 1), CFrame.new(-8.8, 6.4, -12), Color3.fromRGB(245, 180, 77), Enum.Material.Metal, true, true)
+	makePart(world, "RobotBase2", Vector3.new(3.2, 1.1, 3.2), CFrame.new(16, 0.8, -4), Color3.fromRGB(47, 67, 77), Enum.Material.Metal, true, true)
+	makePart(world, "RobotArmLower2", Vector3.new(1.1, 7, 1.1), CFrame.new(16, 4.4, -4), Color3.fromRGB(63, 197, 185), Enum.Material.Metal, true, true)
+	makePart(world, "RobotArmUpper2", Vector3.new(7, 1, 1), CFrame.new(12.2, 7.6, -4), Color3.fromRGB(63, 197, 185), Enum.Material.Metal, true, true)
+	makePart(world, "RobotTool2", Vector3.new(1, 2.4, 1), CFrame.new(8.8, 6.4, -4), Color3.fromRGB(245, 180, 77), Enum.Material.Metal, true, true)
+
+	makeTerminal(world, "КОНСТРУКТОР", Vector3.new(-43, 0.5, 1), Color3.fromRGB(67, 213, 198), "design", "Открыть проектирование", "Выбери кузов и комплектующие")
+	makeTerminal(world, "АВТОЦЕХ", Vector3.new(0, 0.5, -30), Color3.fromRGB(96, 174, 255), "automation", "Улучшить линию", "Автоматическая сборка")
+	makeTerminal(world, "БЮРО ОЦЕНКИ", Vector3.new(43, 0.5, 1), Color3.fromRGB(240, 177, 81), "market", "Оценить или продать", "Спрос меняется со временем")
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "WorkshopSpawn"
+	spawn.Size = Vector3.new(9, 1, 9)
+	spawn.CFrame = CFrame.new(-44, 0.9, 24)
+	spawn.Color = Color3.fromRGB(58, 199, 183)
+	spawn.Material = Enum.Material.Neon
+	spawn.Transparency = 0.2
+	spawn.Anchored = true
+	spawn.CanCollide = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Parent = world
+
+	local entranceLabel = makePart(world, "EntranceLabelAnchor", Vector3.new(1, 1, 1), CFrame.new(0, 8, 50), Color3.fromRGB(37, 48, 55), Enum.Material.SmoothPlastic, true, false, 1)
+	makeBillboard(entranceLabel, "ВЫЕЗД НА ПОЛИГОН", "Собери машину · нажми E у терминала · испытай её", Color3.fromRGB(239, 181, 84))
+	return world, vehiclesFolder
+end
+
+local world, vehiclesFolder = buildWorld()
+
+local function getMarketSlot()
+	return math.floor(os.time() / MARKET_CYCLE_SECONDS)
+end
+
+local function marketSnapshot()
+	local profile = Catalog.GetMarketProfile(getMarketSlot())
+	return {
+		id = profile.id,
+		title = profile.title,
+		buyer = profile.buyer,
+		focus = profile.focus,
+		description = profile.description,
+		weights = profile.weights,
+	}
+end
+
+local function newProfile()
+	return { cash = STARTING_CASH, lineLevel = 1 }
+end
+
+local function createLeaderstats(player, profile)
+	local existing = player:FindFirstChild("leaderstats")
+	if existing then
+		existing:Destroy()
+	end
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	leaderstats.Parent = player
+
+	local cash = Instance.new("IntValue")
+	cash.Name = "Рубли"
+	cash.Value = profile.cash
+	cash.Parent = leaderstats
+
+	local level = Instance.new("IntValue")
+	level.Name = "Линия"
+	level.Value = profile.lineLevel
+	level.Parent = leaderstats
+end
+
+local function syncLeaderstats(player)
+	local profile = profiles[player.UserId]
+	if not profile then
+		return
+	end
+	local leaderstats = player:FindFirstChild("leaderstats")
+	if not leaderstats then
+		createLeaderstats(player, profile)
+		return
+	end
+	local cash = leaderstats:FindFirstChild("Рубли")
+	local level = leaderstats:FindFirstChild("Линия")
+	if cash then
+		cash.Value = profile.cash
+	end
+	if level then
+		level.Value = profile.lineLevel
+	end
+end
+
+local function saveProfile(player)
+	local profile = profiles[player.UserId]
+	if not profile or not profileStore then
+		return
+	end
+	local payload = {
+		cash = profile.cash,
+		lineLevel = profile.lineLevel,
+	}
+	local ok, err = pcall(function()
+		profileStore:SetAsync("player_" .. tostring(player.UserId), payload)
+	end)
+	if not ok then
+		warn("Motor Works: сохранение не удалось для " .. player.Name .. ": " .. tostring(err))
+	end
+end
+
+local function loadProfile(player)
+	local profile = newProfile()
+	if profileStore then
+		local ok, saved = pcall(function()
+			return profileStore:GetAsync("player_" .. tostring(player.UserId))
+		end)
+		if ok and type(saved) == "table" then
+			local savedCash = tonumber(saved.cash)
+			local savedLevel = tonumber(saved.lineLevel)
+			if savedCash then
+				profile.cash = math.clamp(math.floor(savedCash), 0, 2000000000)
+			end
+			if savedLevel then
+				profile.lineLevel = math.clamp(math.floor(savedLevel), 1, Catalog.MaxLineLevel)
+			end
+		elseif not ok then
+			warn("Motor Works: не удалось загрузить сохранение для " .. player.Name .. ": " .. tostring(saved))
+		end
+	end
+	profiles[player.UserId] = profile
+	createLeaderstats(player, profile)
+end
+
+local function serializeActive(record)
+	if not record or not record.model or not record.model.Parent then
+		return nil
+	end
+	local appraisal
+	if record.quote then
+		appraisal = {
+			score = record.quote.score,
+			offer = record.quote.offer,
+			report = record.quote.report,
+			buyer = record.quote.buyer,
+			marketTitle = record.quote.marketTitle,
+			testedBonus = record.quote.testedBonus,
+		}
+	end
+	return {
+		name = record.build.name,
+		bodyId = record.build.body.id,
+		engineId = record.build.engine.id,
+		chassisId = record.build.chassis.id,
+		tiresId = record.build.tires.id,
+		cost = record.build.cost,
+		stats = record.build.stats,
+		tested = record.tested,
+		appraisal = appraisal,
+	}
+end
+
+local function stateSnapshot(player)
+	local profile = profiles[player.UserId]
+	if not profile then
+		return nil
+	end
+	local job = buildJobs[player.UserId]
+	local jobInfo
+	if job then
+		jobInfo = {
+			name = job.build.name,
+			finishAt = job.finishAt,
+			seconds = job.seconds,
+		}
+	end
+	return {
+		cash = profile.cash,
+		lineLevel = profile.lineLevel,
+		maxLineLevel = Catalog.MaxLineLevel,
+		job = jobInfo,
+		active = serializeActive(activeVehicles[player.UserId]),
+		market = marketSnapshot(),
+	}
+end
+
+local function pushState(player, notice)
+	if not player or not player.Parent then
+		return
+	end
+	local snapshot = stateSnapshot(player)
+	if not snapshot then
+		return
+	end
+	syncLeaderstats(player)
+	stateUpdate:FireClient(player, {
+		state = snapshot,
+		toast = notice,
+	})
+end
+
+local function createWeldedPart(model, chassis, name, size, baseCFrame, localCFrame, color, material, shape, transparency)
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.CFrame = baseCFrame * localCFrame
+	part.Color = color
+	part.Material = material or Enum.Material.SmoothPlastic
+	part.Shape = shape or Enum.PartType.Block
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanTouch = false
+	part.Massless = true
+	part.Transparency = transparency or 0
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = model
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Name = "VehicleWeld"
+	weld.Part0 = chassis
+	weld.Part1 = part
+	weld.Parent = part
+	return part
+end
+
+local function createVehicle(player, build)
+	local slot = (player.UserId % 3) - 1
+	local baseCFrame = CFrame.new(slot * 15, 1.72, 21) * CFrame.Angles(0, math.pi, 0)
+	local model = Instance.new("Model")
+	model.Name = build.name .. " — " .. player.Name
+	model:SetAttribute("OwnerUserId", player.UserId)
+	model:SetAttribute("VehicleName", build.name)
+	model:SetAttribute("BuildCost", build.cost)
+	model:SetAttribute("BodyId", build.body.id)
+	model:SetAttribute("Power", build.stats.power)
+
+	local chassis = Instance.new("Part")
+	chassis.Name = "Chassis"
+	chassis.Size = Vector3.new(8.2, 0.78, 4.6)
+	chassis.CFrame = baseCFrame
+	chassis.Color = Color3.fromRGB(47, 57, 63)
+	chassis.Material = Enum.Material.Metal
+	chassis.Anchored = false
+	chassis.CanCollide = true
+	chassis.CanTouch = true
+	chassis.Massless = false
+	chassis.CustomPhysicalProperties = PhysicalProperties.new(1.2, 0.65, 0.05, 1, 1)
+	chassis.TopSurface = Enum.SurfaceType.Smooth
+	chassis.BottomSurface = Enum.SurfaceType.Smooth
+	chassis.Parent = model
+	model.PrimaryPart = chassis
+
+	local paint = build.body.color
+	local dark = Color3.fromRGB(30, 38, 44)
+	local glass = Color3.fromRGB(117, 195, 207)
+	local trimColor = Color3.fromRGB(187, 204, 207)
+	local bodyName = build.body.id
+	local isVan = bodyName == "van"
+	local isPickup = bodyName == "pickup"
+
+	createWeldedPart(model, chassis, "LowerBody", Vector3.new(7.8, 1.05, 4.7), baseCFrame, CFrame.new(0, 0.48, 0), paint, Enum.Material.Metal)
+	createWeldedPart(model, chassis, "FrontHood", Vector3.new(7.6, 0.72, 2.35), baseCFrame, CFrame.new(0, 0.66, -2.62), paint, Enum.Material.SmoothPlastic)
+	createWeldedPart(model, chassis, "RearBody", Vector3.new(isVan and 7.7 or 7.2, isVan and 2.25 or 0.95, isVan and 2.8 or 2.0), baseCFrame, CFrame.new(0, isVan and 1.06 or 0.57, 2.45), paint, Enum.Material.Metal)
+
+	local cabinLength = isVan and 3.9 or 3.15
+	local roofHeight = isVan and 2.12 or 1.83
+	createWeldedPart(model, chassis, "CabinRoof", Vector3.new(isVan and 7.3 or 4.5, 0.65, cabinLength), baseCFrame, CFrame.new(0, roofHeight, -0.15), paint, Enum.Material.Metal)
+	createWeldedPart(model, chassis, "Windshield", Vector3.new(isVan and 6.3 or 3.65, 1.05, 0.14), baseCFrame, CFrame.new(0, 1.52, -1.72) * CFrame.Angles(math.rad(-17), 0, 0), glass, Enum.Material.Glass, nil, 0.32)
+	createWeldedPart(model, chassis, "RearGlass", Vector3.new(isVan and 6.1 or 3.5, 0.85, 0.14), baseCFrame, CFrame.new(0, 1.45, 1.65) * CFrame.Angles(math.rad(15), 0, 0), glass, Enum.Material.Glass, nil, 0.38)
+	createWeldedPart(model, chassis, "SideWindowLeft", Vector3.new(0.13, 0.93, isVan and 2.75 or 2.15), baseCFrame, CFrame.new(-2.06, 1.48, -0.13), glass, Enum.Material.Glass, nil, 0.35)
+	createWeldedPart(model, chassis, "SideWindowRight", Vector3.new(0.13, 0.93, isVan and 2.75 or 2.15), baseCFrame, CFrame.new(2.06, 1.48, -0.13), glass, Enum.Material.Glass, nil, 0.35)
+
+	if isPickup then
+		createWeldedPart(model, chassis, "CargoBedFloor", Vector3.new(7.2, 0.22, 2.15), baseCFrame, CFrame.new(0, 1.2, 2.35), dark, Enum.Material.DiamondPlate)
+		createWeldedPart(model, chassis, "BedSideLeft", Vector3.new(0.3, 0.9, 2.6), baseCFrame, CFrame.new(-3.45, 1.55, 2.35), paint, Enum.Material.Metal)
+		createWeldedPart(model, chassis, "BedSideRight", Vector3.new(0.3, 0.9, 2.6), baseCFrame, CFrame.new(3.45, 1.55, 2.35), paint, Enum.Material.Metal)
+	end
+
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriverSeat"
+	seat.Size = Vector3.new(2.2, 0.75, 2.2)
+	seat.CFrame = baseCFrame * CFrame.new(0, 1.18, 0.05)
+	seat.Color = Color3.fromRGB(25, 31, 36)
+	seat.Material = Enum.Material.SmoothPlastic
+	seat.Anchored = false
+	seat.CanCollide = false
+	seat.CanTouch = false
+	seat.Massless = true
+	seat.MaxSpeed = 60
+	seat.Torque = 5000
+	seat.TurnSpeed = 1.6
+	seat.Parent = model
+	local seatWeld = Instance.new("WeldConstraint")
+	seatWeld.Part0 = chassis
+	seatWeld.Part1 = seat
+	seatWeld.Parent = seat
+
+	for _, x in ipairs({ -4.2, 4.2 }) do
+		for _, z in ipairs({ -1.62, 1.62 }) do
+			local tire = createWeldedPart(model, chassis, "AlloyTire", Vector3.new(0.62, 1.55, 1.55), baseCFrame, CFrame.new(x, -0.43, z), Color3.fromRGB(27, 31, 34), Enum.Material.Rubber, Enum.PartType.Cylinder)
+			tire.CanCollide = true
+			local hubOffset = x < 0 and -0.35 or 0.35
+			createWeldedPart(model, chassis, "WheelHub", Vector3.new(0.08, 0.76, 0.76), baseCFrame, CFrame.new(x + hubOffset, -0.43, z), trimColor, Enum.Material.Metal, Enum.PartType.Cylinder)
+			tire:SetAttribute("Decorative", true)
+		end
+	end
+	for _, x in ipairs({ -2.9, 2.9 }) do
+		createWeldedPart(model, chassis, "Headlamp", Vector3.new(0.95, 0.26, 0.12), baseCFrame, CFrame.new(x, 0.56, -3.79), Color3.fromRGB(227, 242, 207), Enum.Material.Neon)
+		createWeldedPart(model, chassis, "TailLamp", Vector3.new(0.8, 0.32, 0.12), baseCFrame, CFrame.new(x, 0.56, 3.25), Color3.fromRGB(239, 83, 74), Enum.Material.Neon)
+	end
+	createWeldedPart(model, chassis, "SideAccent", Vector3.new(0.08, 0.16, 5.2), baseCFrame, CFrame.new(-4.47, 0.43, 0), Color3.fromRGB(82, 223, 208), Enum.Material.Neon)
+	createWeldedPart(model, chassis, "SideAccentRight", Vector3.new(0.08, 0.16, 5.2), baseCFrame, CFrame.new(4.47, 0.43, 0), Color3.fromRGB(82, 223, 208), Enum.Material.Neon)
+
+	model.Parent = vehiclesFolder
+	local prompt = makePrompt(seat, "Сесть за руль", build.name, nil)
+	prompt.MaxActivationDistance = 9
+	prompt.Triggered:Connect(function(triggeringPlayer)
+		if triggeringPlayer.UserId ~= player.UserId then
+			return
+		end
+		local character = triggeringPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and not seat.Occupant then
+			seat:Sit(humanoid)
+		end
+	end)
+
+	pcall(function()
+		chassis:SetNetworkOwner(nil)
+	end)
+	return model, seat, chassis
+end
+
+local function makeAppraisal(record)
+	local market = marketSnapshot()
+	local weightedScore = 0
+	for key, weight in pairs(market.weights) do
+		weightedScore = weightedScore + (record.build.stats[key] or 50) * weight
+	end
+	local score = math.clamp(math.floor(weightedScore + 0.5) + appraisalRandom:NextInteger(-2, 2), 35, 99)
+	local testedBonus = record.tested and 2800 or 0
+	local variation = appraisalRandom:NextInteger(-450, 650)
+	local premium = math.max(2800, math.floor(4800 + (score - 50) * 155 + testedBonus + variation))
+	local offer = math.max(record.build.cost + 1200, record.build.cost + premium)
+
+	local report
+	if score >= 86 then
+		report = "Сильная комплектация: параметры хорошо подходят запросу покупателя. При испытании автомобиль подтвердил заявленный потенциал."
+	elseif score >= 73 then
+		report = "Удачный проект с понятным назначением. Несколько характеристик можно улучшить, но предложение выглядит конкурентоспособно."
+	elseif score >= 59 then
+		report = "Машина рабочая, но комплектующие спорят между собой. Покупатель готов сделать предложение с учётом этих компромиссов."
+	else
+		report = "Покупатель видит несбалансированную конфигурацию. Стоит пересмотреть характеристики под текущий спрос и провести дорожное испытание."
+	end
+	if not record.tested then
+		report = report .. " Испытательный заезд добавит бонус к предложению."
+	end
+
+	return {
+		score = score,
+		offer = offer,
+		report = report,
+		buyer = market.buyer,
+		marketTitle = market.title,
+		testedBonus = testedBonus,
+	}
+end
+
+local function notifyAndPush(player, text)
+	pushState(player, text)
+end
+
+local function isVehicleOccupiedByOwner(record, player)
+	if not record or not record.seat or not record.seat.Occupant then
+		return false
+	end
+	local character = record.seat.Occupant.Parent
+	local occupantPlayer = character and Players:GetPlayerFromCharacter(character)
+	return occupantPlayer == player
+end
+
+local function handleBuild(player, selection)
+	local profile = profiles[player.UserId]
+	if not profile then
+		return
+	end
+	if buildJobs[player.UserId] then
+		notifyAndPush(player, "Сборочная линия уже занята.")
+		return
+	end
+	local existing = activeVehicles[player.UserId]
+	if existing and existing.model and existing.model.Parent then
+		notifyAndPush(player, "Сначала оцени и продай текущую машину.")
+		return
+	end
+	local build = Catalog.GetBuild(selection)
+	if not build then
+		notifyAndPush(player, "В проекте есть неизвестная деталь. Обнови окно и попробуй ещё раз.")
+		return
+	end
+	if profile.cash < build.cost then
+		notifyAndPush(player, "Не хватает средств на выбранную комплектацию.")
+		return
+	end
+
+	profile.cash = profile.cash - build.cost
+	local seconds = math.max(6, Catalog.BaseBuildSeconds - ((profile.lineLevel - 1) * 4))
+	local job = {
+		build = build,
+		seconds = seconds,
+		finishAt = os.time() + seconds,
+	}
+	buildJobs[player.UserId] = job
+	syncLeaderstats(player)
+	saveProfile(player)
+	notifyAndPush(player, "Проект принят: конвейер автоматически соберёт " .. build.name .. ".")
+
+	task.delay(seconds, function()
+		if buildJobs[player.UserId] ~= job then
+			return
+		end
+		buildJobs[player.UserId] = nil
+		if not player.Parent then
+			profile.cash = profile.cash + build.cost
+			return
+		end
+		local ok, model, seat, chassis = pcall(function()
+			return createVehicle(player, build)
+		end)
+		if not ok then
+			warn("Motor Works: не удалось создать автомобиль: " .. tostring(model))
+			profile.cash = profile.cash + build.cost
+			syncLeaderstats(player)
+			saveProfile(player)
+			notifyAndPush(player, "Сборка не завершилась. Стоимость проекта возвращена.")
+			return
+		end
+		activeVehicles[player.UserId] = {
+			model = model,
+			seat = seat,
+			chassis = chassis,
+			build = build,
+			tested = false,
+			driveDistance = 0,
+			lastPosition = chassis.Position,
+			quote = nil,
+		}
+		notifyAndPush(player, "Машина готова. Сядь за руль и проедь по контуру для бонуса.")
+	end)
+end
+
+local function handleAppraise(player)
+	local record = activeVehicles[player.UserId]
+	if not record or not record.model or not record.model.Parent then
+		notifyAndPush(player, "Сначала собери автомобиль на конвейере.")
+		return
+	end
+	if isVehicleOccupiedByOwner(record, player) then
+		notifyAndPush(player, "Выйди из машины перед оценкой.")
+		return
+	end
+	if not record.quote then
+		record.quote = makeAppraisal(record)
+	end
+	notifyAndPush(player, "АСЯ оценила автомобиль: " .. tostring(record.quote.score) .. "/100. Предложение: " .. tostring(record.quote.offer) .. " ₽.")
+end
+
+local function handleSell(player)
+	local profile = profiles[player.UserId]
+	local record = activeVehicles[player.UserId]
+	if not profile or not record or not record.model or not record.model.Parent then
+		notifyAndPush(player, "На продажу пока нечего выставить.")
+		return
+	end
+	if isVehicleOccupiedByOwner(record, player) or record.seat.Occupant then
+		notifyAndPush(player, "Попроси водителя выйти из автомобиля, затем продавай.")
+		return
+	end
+	if not record.quote then
+		record.quote = makeAppraisal(record)
+	end
+	local offer = record.quote.offer
+	local soldName = record.build.name
+	profile.cash = math.min(profile.cash + offer, 2000000000)
+	record.model:Destroy()
+	activeVehicles[player.UserId] = nil
+	syncLeaderstats(player)
+	saveProfile(player)
+	notifyAndPush(player, "Продано: " .. soldName .. " за " .. tostring(offer) .. " ₽. Можно проектировать следующую машину.")
+end
+
+local function handleUpgrade(player)
+	local profile = profiles[player.UserId]
+	if not profile then
+		return
+	end
+	if buildJobs[player.UserId] then
+		notifyAndPush(player, "Дождись завершения текущей сборки перед модернизацией.")
+		return
+	end
+	local nextLevel = profile.lineLevel + 1
+	local price = Catalog.LineUpgradeCosts[nextLevel]
+	if not price then
+		notifyAndPush(player, "Линия уже достигла максимального уровня.")
+		return
+	end
+	if profile.cash < price then
+		notifyAndPush(player, "Не хватает средств на улучшение автоматизации.")
+		return
+	end
+	profile.cash = profile.cash - price
+	profile.lineLevel = nextLevel
+	syncLeaderstats(player)
+	saveProfile(player)
+	notifyAndPush(player, "Автоматизация улучшена до уровня " .. tostring(nextLevel) .. ". Сборка станет быстрее.")
+end
+
+actionRequest.OnServerEvent:Connect(function(player, action, payload)
+	if type(action) ~= "string" then
+		return
+	end
+	if action == "Sync" then
+		pushState(player)
+	elseif action == "Build" then
+		handleBuild(player, payload)
+	elseif action == "Appraise" then
+		handleAppraise(player)
+	elseif action == "Sell" then
+		handleSell(player)
+	elseif action == "Upgrade" then
+		handleUpgrade(player)
+	end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	loadProfile(player)
+	pushState(player, "Добро пожаловать в Моторный цех. Открой конструктор у терминала или кнопкой «ЦЕХ».")
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	local job = buildJobs[player.UserId]
+	if job then
+		local profile = profiles[player.UserId]
+		if profile then
+			profile.cash = profile.cash + job.build.cost
+		end
+		buildJobs[player.UserId] = nil
+	end
+	local record = activeVehicles[player.UserId]
+	if record and record.model and record.model.Parent then
+		record.model:Destroy()
+	end
+	activeVehicles[player.UserId] = nil
+	saveProfile(player)
+	profiles[player.UserId] = nil
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(function()
+		loadProfile(player)
+		pushState(player, "Добро пожаловать в Моторный цех.")
+	end)
+end
+
+RunService.Heartbeat:Connect(function(deltaTime)
+	for userId, record in pairs(activeVehicles) do
+		if not record.model or not record.model.Parent or not record.chassis or not record.chassis.Parent then
+			activeVehicles[userId] = nil
+		else
+			local root = record.chassis
+			local ownerDriving = false
+			local occupant = record.seat and record.seat.Occupant
+			if occupant then
+				local character = occupant.Parent
+				local driver = character and Players:GetPlayerFromCharacter(character)
+				if driver and driver.UserId == userId then
+					ownerDriving = true
+					local throttle = record.seat.ThrottleFloat
+					local steer = record.seat.SteerFloat
+					local velocity = root.AssemblyLinearVelocity
+					local forward = root.CFrame.LookVector
+					local speed = velocity:Dot(forward)
+					local power = record.build.stats.power or 60
+					local acceleration = 13 + (power * 0.12)
+					local maxSpeed = 33 + (power * 0.21)
+
+					if math.abs(throttle) > 0.02 then
+						speed = speed + (throttle * acceleration * deltaTime)
+					else
+					local braking = 7 * deltaTime
+					if math.abs(speed) <= braking then
+						speed = 0
+					else
+						local direction = speed > 0 and 1 or -1
+						speed = speed - (direction * braking)
+					end
+					end
+					speed = math.clamp(speed, -maxSpeed * 0.3, maxSpeed)
+
+					local turnStrength = math.clamp(math.abs(speed) / 12, 0, 1)
+					local turnDirection = speed < 0 and -1 or 1
+					local yaw = steer * turnDirection * 1.35 * turnStrength * deltaTime
+					local oldPosition = root.Position
+					local rotated = root.CFrame * CFrame.Angles(0, yaw, 0)
+					root.CFrame = CFrame.new(oldPosition) * (rotated - rotated.Position)
+					local newForward = root.CFrame.LookVector
+					root.AssemblyLinearVelocity = Vector3.new(newForward.X * speed, velocity.Y, newForward.Z * speed)
+				end
+			end
+
+			local position = root.Position
+			if ownerDriving and record.lastPosition then
+				record.driveDistance = record.driveDistance + (position - record.lastPosition).Magnitude
+			end
+			record.lastPosition = position
+			if ownerDriving and not record.tested and record.driveDistance >= 120 then
+				record.tested = true
+				record.quote = nil
+				local owner = Players:GetPlayerByUserId(userId)
+				if owner then
+					pushState(owner, "Испытательный круг пройден. АСЯ добавит бонус при продаже.")
+				end
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	local currentSlot = getMarketSlot()
+	while true do
+		task.wait(8)
+		local nextSlot = getMarketSlot()
+		if nextSlot ~= currentSlot then
+			currentSlot = nextSlot
+			for _, player in ipairs(Players:GetPlayers()) do
+				pushState(player, "Спрос рынка сменился: " .. marketSnapshot().title .. ".")
+			end
+		end
+	end
+end)
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		saveProfile(player)
+	end
+end)
+]]></ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="7">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="8">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="9">
+        <Properties>
+          <string name="Name">TransportClient</string>
+          <bool name="Disabled">false</bool>
+          <ProtectedString name="Source"><![CDATA[--!nonstrict
+-- Responsive Russian-language UI for Motor Works.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local Catalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("VehicleCatalog"))
+local remotes = ReplicatedStorage:WaitForChild("MotorWorksRemotes")
+local actionRequest = remotes:WaitForChild("ActionRequest")
+local stateUpdate = remotes:WaitForChild("StateUpdate")
+
+local palette = {
+	background = Color3.fromRGB(12, 19, 27),
+	panel = Color3.fromRGB(19, 29, 39),
+	panelLight = Color3.fromRGB(27, 40, 51),
+	panelHover = Color3.fromRGB(36, 53, 65),
+	text = Color3.fromRGB(241, 246, 247),
+	muted = Color3.fromRGB(158, 179, 187),
+	accent = Color3.fromRGB(64, 215, 196),	accentDark = Color3.fromRGB(24, 124, 119),
+	blue = Color3.fromRGB(104, 170, 247),
+	gold = Color3.fromRGB(246, 184, 87),
+	red = Color3.fromRGB(245, 104, 99),
+	green = Color3.fromRGB(93, 218, 155),
+	stroke = Color3.fromRGB(57, 78, 89),
+}
+
+local function create(className, properties, parent)
+	local object = Instance.new(className)
+	for key, value in pairs(properties or {}) do
+		object[key] = value
+	end
+	object.Parent = parent
+	return object
+end
+
+local function addCorner(object, radius)
+	return create("UICorner", { CornerRadius = UDim.new(0, radius or 12) }, object)
+end
+
+local function addStroke(object, color, thickness, transparency)
+	return create("UIStroke", {
+		Color = color or palette.stroke,
+		Thickness = thickness or 1,
+		Transparency = transparency or 0,
+	}, object)
+end
+
+local function formatMoney(value)
+	local text = tostring(math.floor(tonumber(value) or 0))
+	local result = ""
+	for index = 1, #text do
+		if index > 1 and ((#text - index + 1) % 3 == 0) then
+			result = result .. " "
+		end
+		result = result .. string.sub(text, index, index)
+	end
+	return result
+end
+
+local function makeText(parent, text, size, color, font, properties)
+	local values = {
+		BackgroundTransparency = 1,
+		Font = font or Enum.Font.GothamMedium,
+		Text = text or "",
+		TextColor3 = color or palette.text,
+		TextSize = size or 16,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}
+	for key, value in pairs(properties or {}) do
+		values[key] = value
+	end
+	return create("TextLabel", values, parent)
+end
+
+local function makeActionButton(parent, title, callback, color)
+	local button = create("TextButton", {
+		AutoButtonColor = true,
+		BackgroundColor3 = color or palette.accentDark,
+		BorderSizePixel = 0,
+		Font = Enum.Font.GothamBold,
+		Text = title,
+		TextColor3 = palette.text,
+		TextSize = 15,
+		TextWrapped = true,
+		Active = true,
+	}, parent)
+	addCorner(button, 12)
+	addStroke(button, color or palette.accent, 1, 0.35)
+	if callback then
+		button.Activated:Connect(callback)
+	end
+	return button
+end
+
+local screenGui = create("ScreenGui", {
+	Name = "MotorWorksInterface",
+	ResetOnSpawn = false,
+	IgnoreGuiInset = true,
+	DisplayOrder = 20,
+	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+}, player:WaitForChild("PlayerGui"))
+
+local state = nil
+local selection = {
+	body = "city",
+	engine = "balanced",
+	chassis = "balanced",
+	tires = "mixed",
+}
+local activeTab = "design"
+local hasShownIntro = false
+local jobTimerLabel = nil
+local toastToken = 0
+
+local hud = create("Frame", {
+	Name = "StatusHud",
+	Position = UDim2.fromOffset(16, 16),
+	Size = UDim2.fromOffset(255, 80),
+	BackgroundColor3 = palette.background,
+	BackgroundTransparency = 0.08,
+	BorderSizePixel = 0,
+}, screenGui)
+addCorner(hud, 16)
+addStroke(hud, palette.stroke, 1.3, 0.1)
+
+local logoMark = create("Frame", {
+	Position = UDim2.fromOffset(12, 13),
+	Size = UDim2.fromOffset(38, 38),
+	BackgroundColor3 = palette.accent,
+	BorderSizePixel = 0,
+}, hud)
+addCorner(logoMark, 12)
+makeText(logoMark, "M", 23, palette.background, Enum.Font.GothamBlack, {
+	Size = UDim2.fromScale(1, 1),
+	TextXAlignment = Enum.TextXAlignment.Center,
+})
+makeText(hud, "МОТОРНЫЙ ЦЕХ", 12, palette.muted, Enum.Font.GothamBold, {
+	Position = UDim2.fromOffset(61, 9),
+	Size = UDim2.new(1, -70, 0, 18),
+})
+local cashHud = makeText(hud, "Загрузка...", 20, palette.text, Enum.Font.GothamBold, {
+	Position = UDim2.fromOffset(61, 27),
+	Size = UDim2.new(1, -70, 0, 30),
+})
+
+local openButton = makeActionButton(screenGui, "ЦЕХ  ·  B", nil, palette.accentDark)
+openButton.Name = "OpenWorkshop"
+openButton.AnchorPoint = Vector2.new(1, 0)
+openButton.Position = UDim2.new(1, -16, 0, 16)
+openButton.Size = UDim2.fromOffset(145, 46)
+
+local marketChip = create("Frame", {
+	Name = "MarketChip",
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -16, 0, 72),
+	Size = UDim2.fromOffset(230, 48),
+	BackgroundColor3 = palette.background,
+	BackgroundTransparency = 0.12,
+	BorderSizePixel = 0,
+}, screenGui)
+addCorner(marketChip, 12)
+addStroke(marketChip, palette.gold, 1, 0.45)
+local marketChipTitle = makeText(marketChip, "Спрос: определяется...", 12, palette.gold, Enum.Font.GothamBold, {
+	Position = UDim2.fromOffset(11, 5),
+	Size = UDim2.new(1, -20, 0, 18),
+})
+local marketChipSub = makeText(marketChip, "Открой бюро оценки", 11, palette.muted, Enum.Font.Gotham, {
+	Position = UDim2.fromOffset(11, 23),
+	Size = UDim2.new(1, -20, 0, 18),
+})
+
+local openHint = makeText(screenGui, "E у терминала  ·  B — открыть цех", 13, palette.muted, Enum.Font.GothamMedium, {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -14),
+	Size = UDim2.fromOffset(330, 26),
+	TextXAlignment = Enum.TextXAlignment.Center,
+})
+
+local overlay = create("Frame", {
+	Name = "Overlay",
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(4, 8, 13),
+	BackgroundTransparency = 0.35,
+	BorderSizePixel = 0,
+	Visible = false,
+}, screenGui)
+
+local panel = create("Frame", {
+	Name = "WorkshopPanel",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.52),
+	Size = UDim2.new(0.94, 0, 0.86, 0),
+	BackgroundColor3 = palette.panel,
+	BorderSizePixel = 0,
+	Visible = false,
+}, screenGui)
+addCorner(panel, 20)
+addStroke(panel, palette.stroke, 1.5, 0.05)
+create("UISizeConstraint", {
+	MinSize = Vector2.new(320, 390),
+	MaxSize = Vector2.new(1040, 760),
+}, panel)
+
+local header = create("Frame", {
+	Name = "Header",
+	Position = UDim2.fromOffset(18, 14),
+	Size = UDim2.new(1, -36, 0, 58),
+	BackgroundTransparency = 1,
+}, panel)
+makeText(header, "МОТОРНЫЙ ЦЕХ", 21, palette.text, Enum.Font.GothamBlack, {
+	Position = UDim2.fromOffset(2, 0),
+	Size = UDim2.new(1, -70, 0, 29),
+})
+makeText(header, "Проектируй транспорт. Доверь сборку конвейеру.", 12, palette.muted, Enum.Font.Gotham, {
+	Position = UDim2.fromOffset(3, 30),
+	Size = UDim2.new(1, -70, 0, 21),
+})
+local closeButton = makeActionButton(header, "×", nil, palette.panelLight)
+closeButton.Position = UDim2.new(1, -42, 0, 4)
+closeButton.Size = UDim2.fromOffset(40, 40)
+closeButton.TextSize = 25
+
+local nav = create("Frame", {
+	Name = "Navigation",
+	Position = UDim2.fromOffset(18, 80),
+	Size = UDim2.new(1, -36, 0, 42),
+	BackgroundTransparency = 1,
+}, panel)
+local navLayout = create("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal,
+	HorizontalAlignment = Enum.HorizontalAlignment.Left,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+	Padding = UDim.new(0, 8),
+}, nav)
+
+local pageScroll = create("ScrollingFrame", {
+	Name = "PageScroll",
+	Position = UDim2.fromOffset(18, 132),
+	Size = UDim2.new(1, -36, 1, -166),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollBarThickness = 5,
+	ScrollBarImageColor3 = palette.accent,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+}, panel)
+create("UIPadding", {
+	PaddingLeft = UDim.new(0, 2),
+	PaddingRight = UDim.new(0, 7),
+	PaddingTop = UDim.new(0, 4),
+	PaddingBottom = UDim.new(0, 18),
+}, pageScroll)
+local pageLayout = create("UIListLayout", {
+	FillDirection = Enum.FillDirection.Vertical,
+	HorizontalAlignment = Enum.HorizontalAlignment.Left,
+	SortOrder = Enum.SortOrder.LayoutOrder,
+	Padding = UDim.new(0, 11),
+}, pageScroll)
+
+local footer = makeText(panel, "Автоматическая сборка  ·  испытательный полигон  ·  оценка рынка", 10, palette.muted, Enum.Font.Gotham, {
+	Position = UDim2.new(0, 22, 1, -26),
+	Size = UDim2.new(1, -44, 0, 18),
+	TextXAlignment = Enum.TextXAlignment.Center,
+})
+
+local toast = create("Frame", {
+	Name = "Toast",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -54),
+	Size = UDim2.new(0.84, 0, 0, 54),
+	BackgroundColor3 = Color3.fromRGB(14, 27, 36),
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 40,
+}, screenGui)
+addCorner(toast, 14)
+addStroke(toast, palette.accent, 1.2, 0.2)
+local toastText = makeText(toast, "", 14, palette.text, Enum.Font.GothamMedium, {
+	Position = UDim2.fromOffset(14, 5),
+	Size = UDim2.new(1, -28, 1, -10),
+	TextXAlignment = Enum.TextXAlignment.Center,
+	ZIndex = 41,
+})
+
+local function showToast(message)
+	if type(message) ~= "string" or message == "" then
+		return
+	end
+	toastToken = toastToken + 1
+	local token = toastToken
+	toastText.Text = message
+	toast.Visible = true
+	toast.BackgroundTransparency = 0.04
+	toastText.TextTransparency = 0
+	task.delay(4.1, function()
+		if toastToken ~= token then
+			return
+		end
+		local tween = TweenService:Create(toast, TweenInfo.new(0.22), { BackgroundTransparency = 1 })
+		local textTween = TweenService:Create(toastText, TweenInfo.new(0.22), { TextTransparency = 1 })
+		tween:Play()
+		textTween:Play()
+		tween.Completed:Wait()
+		if toastToken == token then
+			toast.Visible = false
+		end
+	end)
+end
+
+local function setPanelVisible(visible)
+	overlay.Visible = visible
+	panel.Visible = visible
+	if visible then
+		panel.Position = UDim2.fromScale(0.5, 0.52)
+	end
+end
+
+local function makePageCard(parent, height, order)
+	local card = create("Frame", {
+		BackgroundColor3 = palette.panelLight,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, -2, 0, height),
+		LayoutOrder = order or 1,
+	}, parent)
+	addCorner(card, 14)
+	addStroke(card, palette.stroke, 1, 0.38)
+	return card
+end
+
+local function sectionTitle(parent, title, subtitle, order)
+	local section = create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, subtitle and 48 or 30),
+		LayoutOrder = order or 1,
+	}, parent)
+	makeText(section, title, 17, palette.text, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(1, 0),
+		Size = UDim2.new(1, -2, 0, 27),
+	})
+	if subtitle then
+		makeText(section, subtitle, 11, palette.muted, Enum.Font.Gotham, {
+			Position = UDim2.fromOffset(2, 27),
+			Size = UDim2.new(1, -4, 0, 18),
+		})
+	end
+	return section
+end
+
+local function addChoiceRow(title, options, selectedId, onSelect, order)
+	local optionList = {}
+	for _, option in pairs(options) do
+		table.insert(optionList, option)
+	end
+	table.sort(optionList, function(a, b)
+		return a.id < b.id
+	end)
+	local wrapper = create("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 118),
+		LayoutOrder = order or 1,
+	}, pageScroll)
+	makeText(wrapper, title, 14, palette.text, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(1, 0),
+		Size = UDim2.new(1, -2, 0, 25),
+	})
+	local row = create("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 30),
+		Size = UDim2.new(1, 0, 0, 84),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		CanvasSize = UDim2.new(0, #optionList * 222, 0, 0),
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = palette.accent,
+		ScrollingDirection = Enum.ScrollingDirection.X,
+	}, wrapper)
+	local layout = create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		HorizontalAlignment = Enum.HorizontalAlignment.Left,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		Padding = UDim.new(0, 8),
+	}, row)
+	create("UIPadding", { PaddingRight = UDim.new(0, 5) }, row)
+
+	for _, option in ipairs(optionList) do
+		local isSelected = option.id == selectedId
+		local card = create("TextButton", {
+			AutoButtonColor = true,
+			BackgroundColor3 = isSelected and Color3.fromRGB(27, 76, 76) or palette.panel,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(214, 78),
+			Text = "",
+			LayoutOrder = 1,
+		}, row)
+		addCorner(card, 12)
+		addStroke(card, isSelected and palette.accent or palette.stroke, isSelected and 1.6 or 1, isSelected and 0.05 or 0.38)
+		makeText(card, option.name, 13, palette.text, Enum.Font.GothamBold, {
+			Position = UDim2.fromOffset(11, 7),
+			Size = UDim2.new(1, -22, 0, 21),
+		})
+		makeText(card, option.description, 10, palette.muted, Enum.Font.Gotham, {
+			Position = UDim2.fromOffset(11, 29),
+			Size = UDim2.new(1, -22, 0, 28),
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		makeText(card, "₽ " .. formatMoney(option.cost), 11, isSelected and palette.accent or palette.gold, Enum.Font.GothamBold, {
+			Position = UDim2.fromOffset(11, 57),
+			Size = UDim2.new(1, -22, 0, 16),
+		})
+		card.Activated:Connect(function()
+			onSelect(option.id)
+		end)
+	end
+	return wrapper
+end
+
+local function buildStatsCard(build, order)
+	local card = makePageCard(pageScroll, 175, order)
+	makeText(card, "ПРОГНОЗ ПРОЕКТА", 12, palette.accent, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(15, 11),
+		Size = UDim2.new(1, -30, 0, 19),
+	})
+	makeText(card, "Комплектующие: " .. build.name .. " / " .. build.engine.name, 11, palette.muted, Enum.Font.Gotham, {
+		Position = UDim2.fromOffset(15, 32),
+		Size = UDim2.new(1, -30, 0, 18),
+	})
+	for index, metric in ipairs(Catalog.Metrics) do
+		local column = (index - 1) % 3
+		local row = math.floor((index - 1) / 3)
+		local x = 0.04 + column * 0.32
+		local y = 61 + row * 50
+		makeText(card, metric.short, 10, palette.muted, Enum.Font.GothamMedium, {
+			Position = UDim2.new(x, 0, 0, y),
+			Size = UDim2.new(0.22, 0, 0, 16),
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		})
+		local bar = create("Frame", {
+			Position = UDim2.new(x, 0, 0, y + 22),
+			Size = UDim2.new(0.28, 0, 0, 7),
+			BackgroundColor3 = Color3.fromRGB(13, 22, 30),
+			BorderSizePixel = 0,
+		}, card)
+		addCorner(bar, 4)
+		local fill = create("Frame", {
+			Size = UDim2.new((build.stats[metric.key] or 0) / 100, 0, 1, 0),
+			BackgroundColor3 = (build.stats[metric.key] or 0) >= 78 and palette.accent or palette.blue,
+			BorderSizePixel = 0,
+		}, bar)
+		addCorner(fill, 4)
+		makeText(card, tostring(build.stats[metric.key] or 0), 9, palette.text, Enum.Font.GothamBold, {
+			Position = UDim2.new(x + 0.22, 0, 0, y),
+			Size = UDim2.new(0.06, 0, 0, 16),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+	end
+	return card
+end
+
+local navButtons = {}
+local pageRenderer
+local function makeNavButton(key, title)
+	local button = create("TextButton", {
+		Name = key,
+		BackgroundColor3 = palette.panelLight,
+		BorderSizePixel = 0,
+		AutoButtonColor = true,
+		Size = UDim2.new(0.333, -6, 1, 0),
+		Font = Enum.Font.GothamBold,
+		Text = title,
+		TextColor3 = palette.muted,
+		TextSize = 13,
+	}, nav)
+	addCorner(button, 11)
+	local stroke = addStroke(button, palette.stroke, 1, 0.5)
+	navButtons[key] = { button = button, stroke = stroke }
+	button.Activated:Connect(function()
+		activeTab = key
+		if activeTab == "market" then
+			actionRequest:FireServer("Sync")
+		end
+		-- The page renderer is assigned below.
+		if pageRenderer then
+			pageRenderer()
+		end
+	end)
+	return button
+end
+
+makeNavButton("design", "КОНСТРУКТОР")
+makeNavButton("automation", "АВТОЦЕХ")
+makeNavButton("market", "РЫНОК")
+
+local function clearPage()
+	for _, child in ipairs(pageScroll:GetChildren()) do
+		if not child:IsA("UIListLayout") and not child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+	jobTimerLabel = nil
+end
+
+local function updateNavigation()
+	for key, item in pairs(navButtons) do
+		local selectedTab = key == activeTab
+		item.button.BackgroundColor3 = selectedTab and Color3.fromRGB(27, 76, 76) or palette.panelLight
+		item.button.TextColor3 = selectedTab and palette.accent or palette.muted
+		item.stroke.Color = selectedTab and palette.accent or palette.stroke
+		item.stroke.Transparency = selectedTab and 0.12 or 0.5
+	end
+end
+
+local function addJobCard(order)
+	if not state or not state.job then
+		return
+	end
+	local card = makePageCard(pageScroll, 78, order)
+	makeText(card, "КОНВЕЙЕР РАБОТАЕТ", 12, palette.accent, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(14, 10),
+		Size = UDim2.new(1, -28, 0, 20),
+	})
+	makeText(card, "Собирается: " .. state.job.name, 12, palette.text, Enum.Font.GothamMedium, {
+		Position = UDim2.fromOffset(14, 32),
+		Size = UDim2.new(0.7, -20, 0, 23),
+	})
+	jobTimerLabel = makeText(card, "", 12, palette.gold, Enum.Font.GothamBold, {
+		Position = UDim2.new(0.7, 0, 0, 32),
+		Size = UDim2.new(0.28, -12, 0, 23),
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+end
+
+local function renderDesignPage()
+	if not state then
+		sectionTitle(pageScroll, "Подключаем производственную линию…", "Загружаем рынок и баланс.", 1)
+		return
+	end
+	local build = Catalog.GetBuild(selection)
+	if not build then
+		sectionTitle(pageScroll, "Не удалось загрузить каталог", "Перезапусти интерфейс кнопкой «ЦЕХ».", 1)
+		return
+	end
+	sectionTitle(pageScroll, "Сконфигурируй транспорт", "Выбери назначение и комплектующие. Производство выполнит конвейер автоматически.", 1)
+	addChoiceRow("01  ·  Кузов", Catalog.Bodies, selection.body, function(id)
+		selection.body = id
+		if pageRenderer then pageRenderer() end
+	end, 2)
+	addChoiceRow("02  ·  Силовой агрегат", Catalog.Engines, selection.engine, function(id)
+		selection.engine = id
+		if pageRenderer then pageRenderer() end
+	end, 3)
+	addChoiceRow("03  ·  Шасси", Catalog.Chassis, selection.chassis, function(id)
+		selection.chassis = id
+		if pageRenderer then pageRenderer() end
+	end, 4)
+	addChoiceRow("04  ·  Шины", Catalog.Tires, selection.tires, function(id)
+		selection.tires = id
+		if pageRenderer then pageRenderer() end
+	end, 5)
+	buildStatsCard(build, 6)
+	addJobCard(7)
+
+	local active = state.active ~= nil
+	local enoughCash = state.cash >= build.cost
+	local canBuild = not state.job and not active and enoughCash
+	local summary = makePageCard(pageScroll, 92, 8)
+	makeText(summary, "СТОИМОСТЬ ПРОЕКТА", 11, palette.muted, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(15, 12),
+		Size = UDim2.new(0.48, 0, 0, 18),
+	})
+	makeText(summary, "₽ " .. formatMoney(build.cost), 22, palette.text, Enum.Font.GothamBlack, {
+		Position = UDim2.fromOffset(15, 32),
+		Size = UDim2.new(0.48, 0, 0, 34),
+	})
+	local buildButtonText = "ЗАПУСТИТЬ СБОРКУ"
+	if state.job then
+		buildButtonText = "КОНВЕЙЕР ЗАНЯТ"
+	elseif active then
+		buildButtonText = "СНАЧАЛА ПРОДАЙ ТЕКУЩЕЕ АВТО"
+	elseif not enoughCash then
+		buildButtonText = "НЕДОСТАТОЧНО СРЕДСТВ"
+	end
+	local buildButton = makeActionButton(summary, buildButtonText, function()
+		actionRequest:FireServer("Build", selection)
+	end, canBuild and palette.accentDark or palette.panel)
+	buildButton.AnchorPoint = Vector2.new(1, 0.5)
+	buildButton.Position = UDim2.new(1, -12, 0.5, 0)
+	buildButton.Size = UDim2.new(0.48, -14, 0, 56)
+	buildButton.TextSize = 12
+	buildButton.Active = canBuild
+	buildButton.AutoButtonColor = canBuild
+end
+
+local function renderAutomationPage()
+	if not state then
+		sectionTitle(pageScroll, "Загружаем цех…", nil, 1)
+		return
+	end
+	local level = state.lineLevel or 1
+	local nextLevel = level + 1
+	local nextCost = Catalog.LineUpgradeCosts[nextLevel]
+	local seconds = math.max(6, Catalog.BaseBuildSeconds - ((level - 1) * 4))
+	sectionTitle(pageScroll, "Автоматизация производства", "Улучшение линии сокращает ожидание сборки. Никакие детали вручную расставлять не нужно.", 1)
+
+	local status = makePageCard(pageScroll, 154, 2)
+	makeText(status, "СБОРОЧНАЯ ЛИНИЯ", 12, palette.accent, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(16, 12),
+		Size = UDim2.new(1, -32, 0, 20),
+	})
+	makeText(status, "УРОВЕНЬ  " .. tostring(level) .. " / " .. tostring(Catalog.MaxLineLevel), 25, palette.text, Enum.Font.GothamBlack, {
+		Position = UDim2.fromOffset(16, 38),
+		Size = UDim2.new(0.52, -16, 0, 34),
+	})
+	makeText(status, "Примерное время одного заказа: " .. tostring(seconds) .. " сек.", 12, palette.muted, Enum.Font.GothamMedium, {
+		Position = UDim2.fromOffset(16, 78),
+		Size = UDim2.new(0.58, -16, 0, 25),
+	})
+	local progressBack = create("Frame", {
+		Position = UDim2.fromOffset(16, 116),
+		Size = UDim2.new(0.56, -16, 0, 10),
+		BackgroundColor3 = Color3.fromRGB(12, 20, 28),
+		BorderSizePixel = 0,
+	}, status)
+	addCorner(progressBack, 5)
+	local progress = create("Frame", {
+		Size = UDim2.new(level / Catalog.MaxLineLevel, 0, 1, 0),
+		BackgroundColor3 = palette.accent,
+		BorderSizePixel = 0,
+	}, progressBack)
+	addCorner(progress, 5)
+	if nextCost then
+		local button = makeActionButton(status, "УЛУЧШИТЬ · ₽ " .. formatMoney(nextCost), function()
+			actionRequest:FireServer("Upgrade")
+		end, palette.accentDark)
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.Position = UDim2.new(1, -14, 0.5, 0)
+		button.Size = UDim2.new(0.38, -12, 0, 58)
+		button.TextSize = 12
+		local canUpgrade = not state.job and state.cash >= nextCost
+		button.Active = canUpgrade
+		button.AutoButtonColor = canUpgrade
+		if not canUpgrade then
+			button.BackgroundColor3 = palette.panel
+		end
+	else
+		local maxLabel = makeText(status, "МАКСИМУМ", 15, palette.gold, Enum.Font.GothamBlack, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -18, 0.5, 0),
+			Size = UDim2.new(0.36, -12, 0, 40),
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+	end
+	addJobCard(3)
+
+	sectionTitle(pageScroll, "Этапы модернизации", "Каждый уровень — быстрее выпуск, а не ручная сборка автомобиля.", 4)
+	for levelIndex = 1, Catalog.MaxLineLevel do
+		local card = makePageCard(pageScroll, 62, 4 + levelIndex)
+		local buildSeconds = math.max(6, Catalog.BaseBuildSeconds - ((levelIndex - 1) * 4))
+		local detail = levelIndex == 1 and "Базовая автоматическая линия" or ("Сборка примерно за " .. tostring(buildSeconds) .. " сек.")
+		local badgeText = levelIndex < level and "ПОЛУЧЕН" or (levelIndex == level and "ТЕКУЩИЙ" or ("₽ " .. formatMoney(Catalog.LineUpgradeCosts[levelIndex] or 0)))
+		local badgeColor = levelIndex <= level and palette.accent or palette.gold
+		makeText(card, "УРОВЕНЬ " .. tostring(levelIndex), 13, palette.text, Enum.Font.GothamBold, {
+			Position = UDim2.fromOffset(14, 9),
+			Size = UDim2.new(0.42, -10, 0, 20),
+		})
+		makeText(card, detail, 10, palette.muted, Enum.Font.Gotham, {
+			Position = UDim2.fromOffset(14, 31),
+			Size = UDim2.new(0.62, -14, 0, 18),
+		})
+		makeText(card, badgeText, 11, badgeColor, Enum.Font.GothamBold, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.new(0.34, -10, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+	end
+end
+
+local function renderMarketPage()
+	if not state then
+		sectionTitle(pageScroll, "Загружаем рынок…", nil, 1)
+		return
+	end
+	local market = state.market or {}
+	sectionTitle(pageScroll, "Бюро оценки АСЯ", "Серверный автооценщик анализирует комплектующие и актуальный спрос.", 1)
+
+	local marketCard = makePageCard(pageScroll, 116, 2)
+	makeText(marketCard, "АКТУАЛЬНЫЙ ПОКУПАТЕЛЬ", 11, palette.gold, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(15, 10),
+		Size = UDim2.new(1, -30, 0, 18),
+	})
+	makeText(marketCard, market.title or "Рынок обновляется", 19, palette.text, Enum.Font.GothamBlack, {
+		Position = UDim2.fromOffset(15, 31),
+		Size = UDim2.new(1, -30, 0, 28),
+	})
+	makeText(market.buyer or "", 11, palette.accent, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(15, 62),
+		Size = UDim2.new(1, -30, 0, 18),
+	})
+	makeText(market.description or "", 10, palette.muted, Enum.Font.Gotham, {
+		Position = UDim2.fromOffset(15, 82),
+		Size = UDim2.new(1, -30, 0, 25),
+		TextYAlignment = Enum.TextYAlignment.Top,
+	})
+
+	local active = state.active
+	if not active then
+		local empty = makePageCard(pageScroll, 112, 3)
+		makeText(empty, "ПОКА НЕТ МАШИНЫ ДЛЯ ПРОДАЖИ", 14, palette.text, Enum.Font.GothamBold, {
+			Position = UDim2.fromOffset(16, 15),
+			Size = UDim2.new(1, -32, 0, 24),
+		})
+		makeText(empty, "Собери проект в конструкторе. После сборки при желании испытай его на контуре и запроси оценку.", 11, palette.muted, Enum.Font.Gotham, {
+			Position = UDim2.fromOffset(16, 43),
+			Size = UDim2.new(1, -32, 0, 42),
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		local goButton = makeActionButton(empty, "ОТКРЫТЬ КОНСТРУКТОР", function()
+			activeTab = "design"
+			if pageRenderer then pageRenderer() end
+		end, palette.accentDark)
+		goButton.Position = UDim2.new(1, -190, 1, -42)
+		goButton.Size = UDim2.fromOffset(176, 31)
+		goButton.TextSize = 10
+		return
+	end
+
+	local vehicleCard = makePageCard(pageScroll, 132, 3)
+	makeText(vehicleCard, active.name, 17, palette.text, Enum.Font.GothamBlack, {
+		Position = UDim2.fromOffset(15, 11),
+		Size = UDim2.new(1, -30, 0, 27),
+	})
+	makeText(vehicleCard, "Себестоимость: ₽ " .. formatMoney(active.cost) .. "     ·     Испытания: " .. (active.tested and "пройдены" or "не пройдены"), 11, active.tested and palette.accent or palette.gold, Enum.Font.GothamBold, {
+		Position = UDim2.fromOffset(15, 42),
+		Size = UDim2.new(1, -30, 0, 20),
+	})
+	local summary = "Параметры: тяга " .. tostring(active.stats.power or 0) .. "  ·  расход " .. tostring(active.stats.efficiency or 0) .. "  ·  ресурс " .. tostring(active.stats.durability or 0)
+	makeText(vehicleCard, summary, 10, palette.muted, Enum.Font.Gotham, {
+		Position = UDim2.fromOffset(15, 68),
+		Size = UDim2.new(1, -30, 0, 22),
+	})
+	makeText(vehicleCard, active.tested and "Бонус за испытания учтён в оценке." or "Проедь не менее 120 м на машине: это улучшит предложение покупателя.", 10, palette.muted, Enum.Font.Gotham, {
+		Position = UDim2.fromOffset(15, 94),
+		Size = UDim2.new(1, -30, 0, 23),
+	})
+
+	if not active.appraisal then
+		local appraiseCard = makePageCard(pageScroll, 74, 4)
+		makeText(appraiseCard, "АСЯ сравнит характеристики автомобиля с текущим спросом.", 11, palette.muted, Enum.Font.Gotham, {
+			Position = UDim2.fromOffset(14, 10),
+			Size = UDim2.new(0.58, -12, 1, -20),
+		})
+		local appraiseButton = makeActionButton(appraiseCard, "ОЦЕНИТЬ АВТО", function()
+			actionRequest:FireServer("Appraise")
+		end, palette.accentDark)
+		appraiseButton.AnchorPoint = Vector2.new(1, 0.5)
+		appraiseButton.Position = UDim2.new(1, -12, 0.5, 0)
+		appraiseButton.Size = UDim2.new(0.36, -8, 0, 48)
+		appraiseButton.TextSize = 12
+	else
+		local quote = active.appraisal
+		local quoteCard = makePageCard(pageScroll, 194, 4)
+		makeText(quoteCard, "ОТЧЁТ АСИ  ·  " .. tostring(quote.score) .. "/100", 14, quote.score >= 75 and palette.accent or palette.gold, Enum.Font.GothamBlack, {
+			Position = UDim2.fromOffset(15, 10),
+			Size = UDim2.new(1, -30, 0, 23),
+		})
+		makeText(quote.buyer or market.buyer or "Покупатель", 10, palette.muted, Enum.Font.GothamBold, {
+			Position = UDim2.fromOffset(15, 36),
+			Size = UDim2.new(1, -30, 0, 18),
+		})
+		makeText(quote.report or "Оценка готова.", 11, palette.text, Enum.Font.Gotham, {
+			Position = UDim2.fromOffset(15, 58),
+			Size = UDim2.new(1, -30, 0, 50),
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
+		makeText(quote.testedBonus and quote.testedBonus > 0 and "Учтён бонус испытаний" or "Испытание ещё можно пройти", 10, palette.accent, Enum.Font.GothamBold, {
+			Position = UDim2.fromOffset(15, 111),
+			Size = UDim2.new(0.48, -8, 0, 18),
+		})
+		makeText("Предложение: ₽ " .. formatMoney(quote.offer), 17, palette.gold, Enum.Font.GothamBlack, {
+			Position = UDim2.new(0.5, 0, 0, 108),
+			Size = UDim2.new(0.47, -12, 0, 27),
+			TextXAlignment = Enum.TextXAlignment.Right,
+		})
+		local sellButton = makeActionButton(quoteCard, "ПРОДАТЬ ЗА ₽ " .. formatMoney(quote.offer), function()
+			actionRequest:FireServer("Sell")
+		end, palette.accentDark)
+		sellButton.Position = UDim2.new(0, 14, 1, -43)
+		sellButton.Size = UDim2.new(1, -28, 0, 32)
+		sellButton.TextSize = 11
+	end
+end
+
+pageRenderer = function()
+	clearPage()
+	updateNavigation()
+	if activeTab == "design" then
+		renderDesignPage()
+	elseif activeTab == "automation" then
+		renderAutomationPage()
+	else
+		renderMarketPage()
+	end
+	pageScroll.CanvasPosition = Vector2.new(0, 0)
+end
+
+openButton.Activated:Connect(function()
+	activeTab = activeTab or "design"
+	setPanelVisible(true)
+	if pageRenderer then pageRenderer() end
+end)
+closeButton.Activated:Connect(function()
+	setPanelVisible(false)
+end)
+
+local function openAtPage(pageName)
+	if pageName == "automation" or pageName == "market" or pageName == "design" then
+		activeTab = pageName
+	end
+	setPanelVisible(true)
+	if pageRenderer then pageRenderer() end
+end
+
+for _, descendant in ipairs(workspace:GetDescendants()) do
+	if descendant:IsA("ProximityPrompt") and descendant:GetAttribute("OpenPage") then
+		descendant.Triggered:Connect(function()
+			openAtPage(descendant:GetAttribute("OpenPage"))
+		end)
+	end
+end
+workspace.DescendantAdded:Connect(function(descendant)
+	if descendant:IsA("ProximityPrompt") and descendant:GetAttribute("OpenPage") then
+		descendant.Triggered:Connect(function()
+			openAtPage(descendant:GetAttribute("OpenPage"))
+		end)
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.B then
+		setPanelVisible(not panel.Visible)
+		if panel.Visible and pageRenderer then pageRenderer() end
+	elseif input.KeyCode == Enum.KeyCode.Escape and panel.Visible then
+		setPanelVisible(false)
+	end
+end)
+
+stateUpdate.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	if type(payload.state) == "table" then
+		state = payload.state
+		cashHud.Text = "₽ " .. formatMoney(state.cash or 0)
+		if state.market then
+			marketChipTitle.Text = "Спрос: " .. (state.market.title or "обновляется")
+			marketChipSub.Text = state.market.focus or "Открой бюро оценки"
+		end
+		if pageRenderer then pageRenderer() end
+		if not hasShownIntro then
+			hasShownIntro = true
+			activeTab = "design"
+			setPanelVisible(true)
+			if pageRenderer then pageRenderer() end
+		end
+	end
+	if payload.toast then
+		showToast(payload.toast)
+	end
+end)
+
+task.spawn(function()
+	while screenGui.Parent do
+		task.wait(1)
+		if jobTimerLabel and state and state.job then
+			local remaining = math.max(0, (state.job.finishAt or os.time()) - os.time())
+			jobTimerLabel.Text = "Осталось " .. tostring(remaining) .. " сек."
+		end
+	end
+end)
+
+actionRequest:FireServer("Sync")
+]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterGui" referent="10">
+    <Properties>
+      <string name="Name">StarterGui</string>
+    </Properties>
+  </Item>
+  <Item class="StarterPack" referent="11">
+    <Properties>
+      <string name="Name">StarterPack</string>
+    </Properties>
+  </Item>
+  <Item class="ServerStorage" referent="12">
+    <Properties>
+      <string name="Name">ServerStorage</string>
+    </Properties>
+  </Item>
+  <Item class="SoundService" referent="13">
+    <Properties>
+      <string name="Name">SoundService</string>
+    </Properties>
+  </Item>
+</roblox>

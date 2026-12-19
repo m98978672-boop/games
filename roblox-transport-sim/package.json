@@ -1,0 +1,13 @@
+{
+  "name": "motor-works-roblox",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Source and place builder for the Motor Works Roblox experience",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-place.mjs"
+  },
+  "dependencies": {
+    "rbx-dom": "0.3.0"
+  }
+}
