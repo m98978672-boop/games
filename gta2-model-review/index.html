@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мастерская моделей — изометрический город</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#">⬡ <span>Мастерская</span></a><div class="top-label">ПРОТОТИП · ИЗОМЕТРИЧЕСКИЙ ГОРОД</div><button id="export" class="export">Экспорт отзывов ↗</button></header>
+<main>
+<section class="intro"><div class="eyebrow"><span class="dot"></span> НАБОР 01 — ГОРОДСКИЕ ОБЪЕКТЫ</div><h1>Оцени <i>модельки.</i><br>Помоги сделать лучше.</h1><p>Выбери объект, покрути ракурс и оставь оценку. Всё нарисовано специально для этого прототипа — отзывы сохраняются в браузере.</p><div class="progress-wrap"><div class="progress-text"><span>ТВОЙ ПРОСМОТР</span><span id="progressText">0 / 8 оценено</span></div><div class="progress"><span id="progressBar"></span></div></div></section>
+<div class="workspace">
+<aside class="sidebar"><div class="side-head"><span>КАТАЛОГ</span><span id="count">08</span></div><div id="modelList" class="model-list"></div><div class="side-note">Выбери модель, чтобы открыть её крупнее и оставить отзыв.</div></aside>
+<section class="stage-wrap"><div class="stage-top"><div><span class="stage-kicker">ПРЕДПРОСМОТР</span><h2 id="modelName">Городской седан</h2></div><div class="stage-tools"><button class="icon-btn" id="rotate" title="Повернуть модель">↻ <span>Повернуть</span></button><button class="icon-btn" id="reset" title="Сбросить ракурс">⟳</button></div></div>
+<div class="stage" id="stage"><div class="stage-grid"></div><div class="sunlight"></div><canvas id="modelCanvas" width="900" height="590" aria-label="Изометрическая модель"></canvas><div class="stage-caption"><span class="live-dot"></span> ИЗОМЕТРИЧЕСКИЙ ПРОСМОТР <span class="caption-sep">/</span> <span id="modelIndex">01 / 08</span></div><div class="drag-hint">↔ ПОВОРАЧИВАЙ КНОПКОЙ ИЛИ СТРЕЛКАМИ</div></div>
+<div class="details"><div><span class="detail-label">ТИП ОБЪЕКТА</span><strong id="modelType">Транспорт · гражданский</strong></div><div><span class="detail-label">СТИЛЬ</span><strong>Низкополигональный · яркая палитра</strong></div><div><span class="detail-label">СОСТОЯНИЕ</span><strong id="modelState">Ждёт твоей оценки</strong></div></div>
+<div class="review"><div class="review-title"><div><span class="stage-kicker">ТВОЙ ОТЗЫВ</span><h3>Как тебе эта модель?</h3></div><span class="review-count" id="reviewCount">0 отзывов</span></div><div class="ratings"><button class="rating" data-rating="good"><span class="rating-icon">✦</span><span><b>Нравится</b><small>Оставить как есть</small></span></button><button class="rating" data-rating="okay"><span class="rating-icon">≈</span><span><b>Неплохо</b><small>Можно улучшить</small></span></button><button class="rating" data-rating="bad"><span class="rating-icon">↻</span><span><b>Переделать</b><small>Не подходит</small></span></button></div><label class="feedback-label" for="feedback">ЧТО ИМЕННО ИЗМЕНИТЬ? <span>необязательно</span></label><div class="feedback-row"><input id="feedback" maxlength="240" placeholder="Например: сделай силуэт ниже, добавь деталей…"><button id="sendFeedback">Отправить отзыв <span>→</span></button></div><div class="thanks" id="thanks">✓ Отзыв сохранён. Он попадёт в экспорт отзывов.</div></div>
+</section></div>
+<footer><span>МАСТЕРСКАЯ МОДЕЛЕЙ <b>·</b> ПРЕДВАРИТЕЛЬНЫЙ ПРОСМОТР</span><span>Оценки сохраняются на этом устройстве</span></footer>
+</main><script src="app.js"></script></body></html>
