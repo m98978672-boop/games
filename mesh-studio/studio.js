@@ -748,6 +748,7 @@ function beginEdit() {
     $('#edit-proportional').checked = true;
     $('#edit-snap').value = '0';
     state.editing = true;
+    setFreeCamera(false);
     updateButtons();
     syncEditUI();
     editStatus(`Правка «${item.name}»: ${arrays.positions.length / 3} вершин, ${arrays.indices.length / 3} граней. Тяните мышью или выберите инструмент.`, 'ok');
@@ -777,6 +778,7 @@ function endEdit({ apply = false } = {}) {
   }
   state.editing = false;
   state.edit = null;
+  setFreeCamera(false);
   updateButtons();
   state.drag = null;
   syncEditUI();
@@ -1282,13 +1284,12 @@ function buildSwatches() {
 }
 
 function setFreeCamera(enabled) {
-  if (enabled && state.editing) { say('Сначала примените или отмените лепку.', 'warn'); return; }
   state.freeCamera = enabled;
   const button = $('#camera-fly'), pad = $('#camera-pad');
   if (button) { button.setAttribute('aria-pressed', String(enabled)); button.textContent = enabled ? 'Выйти из свободной камеры' : 'Свободная камера'; }
   if (pad) pad.hidden = !enabled;
   const hint = $('#viewport-hint');
-  if (hint) hint.textContent = enabled ? 'Мышь — смотреть · W A S D — двигаться · Q / E — вниз / вверх' : 'Перетаскивание — вращать · Shift + мышь — сдвиг · колесо — приблизить';
+  if (hint) hint.textContent = enabled ? 'Свободная камера: мышь — смотреть · W A S D — двигаться · Q / E — вниз / вверх' : state.editing ? 'ЛКМ — лепить · ПКМ или средняя кнопка — вращать · Shift + средняя — сдвиг · колесо — масштаб' : 'Перетаскивание — вращать · Shift + мышь — сдвиг · колесо — приблизить';
 }
 function moveCamera(direction, amount = 0.35) {
   const dirs = { forward:[1,0,0], back:[-1,0,0], left:[0,-1,0], right:[0,1,0], up:[0,0,1], down:[0,0,-1] };
@@ -1307,9 +1308,17 @@ function bindPointer() {
   let lastY = 0;
 
   canvas.addEventListener('pointerdown', (e) => {
-    // В режиме правки мышь не вращает камеру: она тянет вершины. Камера
-    // в этом режиме вращается стрелками и колесом — иначе одно и то же
-    // движение означало бы две разные вещи.
+    // Навигация обрабатывается до лепки: правой/средней кнопкой можно
+    // осматривать сцену, не меняя ни выделение, ни черновик формы.
+    const cameraDrag = state.editing && (state.freeCamera || e.button === 1 || e.button === 2);
+    if (cameraDrag) {
+      dragging = true;
+      dragMode = state.freeCamera ? 'look' : e.shiftKey ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+      if (e.preventDefault) e.preventDefault();
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     if (state.editing && state.edit) {
       const rect = canvas.getBoundingClientRect();
       const px = e.clientX - rect.left;

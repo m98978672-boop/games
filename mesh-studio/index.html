@@ -60,7 +60,7 @@
 
       <section class="block edit-block">
         <h2>Правка формы</h2>
-        <p class="hint" id="edit-hint">Выберите модель и нажмите «Лепить форму». Потяните оранжевые точки мышью: соседние вершины тоже плавно сдвинутся.</p>
+        <p class="hint" id="edit-hint">Выберите модель и нажмите «Лепить форму». ЛКМ тянет точки; ПКМ или средняя кнопка вращает камеру, Shift + средняя — сдвигает. Колесо приближает.</p>
         <div class="row">
           <button class="btn primary" id="btn-edit-on" aria-pressed="false">Лепить форму</button>
           <button class="btn" id="btn-edit-off" hidden>Выйти</button>
@@ -277,7 +277,7 @@
 <!-- Движок должен загрузиться до запуска редактора, даже при медленной сети. -->
 <script src="../ratcore/ratcore.bundle.js" defer></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
-<script src="studio.bundle.js?v=3.0.0" defer></script>
+<script src="studio.bundle.js?v=3.1.0" defer></script>
 <script src="easy.js" defer></script>
 </body>
 </html>

@@ -508,6 +508,22 @@ console.log('Правка формы: режим, инструменты, при
   check('кнопка «Выйти» появилась только в правке', elements.get('btn-edit-off').hidden === false);
   check('подпись режима заполнена', elements.get('edit-status').textContent.length > 0);
 
+  // Камера должна работать, не закрывая лепку и не меняя геометрию.
+  const oldEditFrame = global.__lastFrame;
+  const oldPixels = oldEditFrame && Uint8Array.from(oldEditFrame.data);
+  const sculptCanvas = elements.get('view');
+  sculptCanvas.dispatch('pointerdown', { clientX: 300, clientY: 200, pointerId: 7, button: 2, preventDefault() {} });
+  sculptCanvas.dispatch('pointermove', { clientX: 350, clientY: 220, pointerId: 7 });
+  sculptCanvas.dispatch('pointerup', { pointerId: 7 });
+  await new Promise((r) => setTimeout(r, 30));
+  const turnedFrame = global.__lastFrame;
+  check('ПКМ вращает камеру во время лепки', !!oldPixels && !!turnedFrame && oldPixels.some((v, i) => v !== turnedFrame.data[i]));
+  check('вращение камеры не закрывает лепку', elements.get('edit-overlay').hidden === false && !apply.disabled);
+  elements.get('camera-fly').click();
+  check('свободная камера включается во время лепки', elements.get('camera-fly').getAttribute('aria-pressed') === 'true');
+  elements.get('camera-fly').click();
+  check('после камеры лепка остаётся включённой', elements.get('edit-overlay').hidden === false && !apply.disabled);
+
   // Инструмент «двигать»: жест мышью по модели.
   toolButtons[1].click();
   await new Promise((r) => setTimeout(r, 10));
