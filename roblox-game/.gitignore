@@ -1,0 +1,5 @@
+# Артефакты сборки Rojo (генерируются командой `rojo build`)
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
