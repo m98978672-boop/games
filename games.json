@@ -4,6 +4,28 @@
   "comment": "Каталог доступных игр. URL — относительный путь от корня сайта; обложка — путь к изображению. Остальные прежние игры из тега archive/full-games-2026-12-10 добавляются отдельно.",
   "games": [
     {
+      "id": "mesh-studio",
+      "title": "MESH STUDIO — 3D-редактор",
+      "genre": "sandbox",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "assets/covers/mesh-studio.svg",
+      "url": "mesh-studio/index.html",
+      "description": "Создавай и лепи 3D-модели, меняй цвет и материалы и скачивай результат.",
+      "authors": [
+        "Games"
+      ],
+      "tags": [
+        "3D",
+        "редактор",
+        "модели",
+        "лепка",
+        "mesh studio",
+        "blender"
+      ],
+      "description_en": "Create and sculpt 3D models, change colors and materials, and download your work."
+    },
+    {
       "id": "isocity",
       "title": "Изосити",
       "genre": "sandbox",
