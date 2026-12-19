@@ -99,7 +99,7 @@ local function search(node)
     for _,child in ipairs(node:GetChildren()) do local found=search(child); if found then return found end end
 end
 local join=assert(search(lobby),'missing join button'); join.Activated:Fire()
-assert(sent[1] and sent[1][1]=='Join', 'join button must send a server request')
+assert(sent[1] and sent[1][1]=='Join' and sent[1][2]=='Survival', 'join button must start survival by default')
 player:SetAttribute('InMatch',true)
 assert(not lobby.Visible and hud.Visible, 'HUD must appear after the server joins the player')
 local function findText(node, fragment)

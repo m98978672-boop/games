@@ -15014,6 +15014,470 @@
             <bool name="Enabled">true</bool>
           </Properties>
         </Item>
+        <Item class="Part" referent="RBXPART517">
+          <Properties>
+            <string name="Name">CaveEntrance</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>6</X>
+              <Y>4</Y>
+              <Z>6</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>48</X>
+              <Y>2</Y>
+              <Z>-4</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART518">
+          <Properties>
+            <string name="Name">CaveFloor</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>112</X>
+              <Y>4</Y>
+              <Z>96</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>-62</Y>
+              <Z>0</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART519">
+          <Properties>
+            <string name="Name">CaveCeiling</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>112</X>
+              <Y>4</Y>
+              <Z>96</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>-36</Y>
+              <Z>0</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART520">
+          <Properties>
+            <string name="Name">CaveWall</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>4</X>
+              <Y>24</Y>
+              <Z>96</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>-56</X>
+              <Y>-48</Y>
+              <Z>0</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART521">
+          <Properties>
+            <string name="Name">CaveWall</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>4</X>
+              <Y>24</Y>
+              <Z>96</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>56</X>
+              <Y>-48</Y>
+              <Z>0</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART522">
+          <Properties>
+            <string name="Name">CaveWall</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>112</X>
+              <Y>24</Y>
+              <Z>4</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>-48</Y>
+              <Z>-48</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART523">
+          <Properties>
+            <string name="Name">CaveWall</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>112</X>
+              <Y>24</Y>
+              <Z>4</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>-48</Y>
+              <Z>48</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART524">
+          <Properties>
+            <string name="Name">CavePillar</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7632749</Color3uint8>
+            <Vector3 name="size">
+              <X>8</X>
+              <Y>24</Y>
+              <Z>8</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>-36</X>
+              <Y>-48</Y>
+              <Z>-32</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART525">
+          <Properties>
+            <string name="Name">CaveGlow</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">288</token>
+            <Color3uint8 name="Color3uint8">6415066</Color3uint8>
+            <Vector3 name="size">
+              <X>2</X>
+              <Y>2</Y>
+              <Z>2</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>-36</X>
+              <Y>-48</Y>
+              <Z>-27</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART526">
+          <Properties>
+            <string name="Name">CavePillar</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7632749</Color3uint8>
+            <Vector3 name="size">
+              <X>8</X>
+              <Y>24</Y>
+              <Z>8</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>36</X>
+              <Y>-48</Y>
+              <Z>-32</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART527">
+          <Properties>
+            <string name="Name">CaveGlow</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">288</token>
+            <Color3uint8 name="Color3uint8">6415066</Color3uint8>
+            <Vector3 name="size">
+              <X>2</X>
+              <Y>2</Y>
+              <Z>2</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>36</X>
+              <Y>-48</Y>
+              <Z>-27</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART528">
+          <Properties>
+            <string name="Name">CavePillar</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7632749</Color3uint8>
+            <Vector3 name="size">
+              <X>8</X>
+              <Y>24</Y>
+              <Z>8</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>-36</X>
+              <Y>-48</Y>
+              <Z>20</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART529">
+          <Properties>
+            <string name="Name">CaveGlow</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">288</token>
+            <Color3uint8 name="Color3uint8">6415066</Color3uint8>
+            <Vector3 name="size">
+              <X>2</X>
+              <Y>2</Y>
+              <Z>2</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>-36</X>
+              <Y>-48</Y>
+              <Z>15</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART530">
+          <Properties>
+            <string name="Name">CavePillar</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7632749</Color3uint8>
+            <Vector3 name="size">
+              <X>8</X>
+              <Y>24</Y>
+              <Z>8</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>36</X>
+              <Y>-48</Y>
+              <Z>20</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART531">
+          <Properties>
+            <string name="Name">CaveGlow</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">288</token>
+            <Color3uint8 name="Color3uint8">6415066</Color3uint8>
+            <Vector3 name="size">
+              <X>2</X>
+              <Y>2</Y>
+              <Z>2</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>36</X>
+              <Y>-48</Y>
+              <Z>15</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
+        <Item class="Part" referent="RBXPART532">
+          <Properties>
+            <string name="Name">CaveExit</string>
+            <bool name="Anchored">true</bool>
+            <token name="TopSurface">0</token>
+            <token name="BottomSurface">0</token>
+            <token name="Material">800</token>
+            <Color3uint8 name="Color3uint8">7305333</Color3uint8>
+            <Vector3 name="size">
+              <X>6</X>
+              <Y>4</Y>
+              <Z>6</Z>
+            </Vector3>
+            <CoordinateFrame name="CFrame">
+              <X>0</X>
+              <Y>-58</Y>
+              <Z>40</Z>
+              <R00>1</R00>
+              <R01>0</R01>
+              <R02>0</R02>
+              <R10>0</R10>
+              <R11>1</R11>
+              <R12>0</R12>
+              <R20>0</R20>
+              <R21>0</R21>
+              <R22>1</R22>
+            </CoordinateFrame>
+          </Properties>
+        </Item>
       </Item>
     </Item>
   </Item>

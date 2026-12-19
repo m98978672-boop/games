@@ -18,5 +18,9 @@ local Config = {
     MaxActionDistance = 28,
     LobbyPosition = Vector3.new(0, 12, 260),
     ArenaSpawn = Vector3.new(0, 4, 20),
+    CaveEntrance = Vector3.new(48, 2, -4),
+    CaveSpawn = Vector3.new(0, -57, 32),
+    CaveExit = Vector3.new(0, -58, 40),
+    CaveReturn = Vector3.new(48, 4, 5),
 }
 return Config

@@ -111,6 +111,18 @@ for x, z in [(-76, -56), (-76, 0), (-76, 56), (76, -56), (76, 0), (76, 56),
 for x in (-28, -20, 20, 28):
     add_part('LobbyShrub', (4, 4, 4), (x, 13, 240), 'leaf', 'SmoothPlastic')
 add_part('LobbySpawn', (6, 1, 6), (0, 12, 270), 'grass', 'SmoothPlastic', 'SpawnLocation', True)
+# Self-contained underground cavern, reached through a server-checked entrance.
+add_part('CaveEntrance', (6, 4, 6), (48, 2, -4), 'stone', 'Slate')
+add_part('CaveFloor', (112, 4, 96), (0, -62, 0), 'stone', 'Slate')
+add_part('CaveCeiling', (112, 4, 96), (0, -36, 0), 'stone', 'Slate')
+for x in (-56, 56):
+    add_part('CaveWall', (4, 24, 96), (x, -48, 0), 'stone', 'Slate')
+for z in (-48, 48):
+    add_part('CaveWall', (112, 24, 4), (0, -48, z), 'stone', 'Slate')
+for x, z in ((-36, -32), (36, -32), (-36, 20), (36, 20)):
+    add_part('CavePillar', (8, 24, 8), (x, -48, z), 'cobble', 'Slate')
+    add_part('CaveGlow', (2, 2, 2), (x, -48, z + (5 if z < 0 else -5)), 'cyan', 'Neon')
+add_part('CaveExit', (6, 4, 6), (0, -58, 40), 'stone', 'Slate')
 
 # A saved editor camera frames the arena instead of looking into an empty origin.
 root = ET.Element('roblox', {'version': '4'})

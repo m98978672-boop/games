@@ -42,6 +42,7 @@ vmeta.__add = function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
 vmeta.__sub = function(a,b) return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
 vmeta.__mul = function(a,b) if type(a)=='number' then return Vector3.new(a*b.X,a*b.Y,a*b.Z) end; return Vector3.new(a.X*b,a.Y*b,a.Z*b) end
 Vector3 = {new = function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vmeta) end}
+Vector2 = {new = function(x,y) return {X=x,Y=y} end}
 RaycastParams = {new = function() return {} end}
 CFrame = {new = function(p) return {Position=p} end, lookAt = function(p) return {Position=p} end}
 Color3 = {new = function(...) return {...} end, fromRGB = function(...) return {...} end}
@@ -120,7 +121,23 @@ script={Parent={WaitForChild=function(_,name) return {Name=name, server=true} en
 
 local shared=Instance.new('Folder'); shared.Name='Shared'; shared.Parent=services.ReplicatedStorage
 for _,name in ipairs({'Config','Rules'}) do local m=Instance.new('ModuleScript'); m.Name=name; m.Parent=shared end
-require = function(module) return dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua') end
+require = function(module)
+    local value = dofile((module.server and 'src/server/' or 'src/shared/')..module.Name..'.lua')
+    if arg and arg[1]=='mobs' and module.Name=='Config' then
+        value.PreparationTime, value.WaveSpawnInterval = 1, 1
+    elseif arg and arg[1]=='mobs' and module.Name=='Rules' then
+        value.waveSize = function() return 3 end
+        value.waveSpawnInterval = function() return 1 end
+        value.enemyKind = function(_, index) return ({'Creeper', 'Skeleton', 'Zombie'})[index] end
+    elseif arg and arg[1]=='survival' and module.Name=='Config' then
+        value.PreparationTime, value.IntermissionTime, value.WaveSpawnInterval, value.CrystalHealth = 1, 1, 1, 1000000
+    elseif arg and arg[1]=='survival' and module.Name=='Rules' then
+        value.waveSize = function() return 1 end
+        value.waveSpawnInterval = function() return 1 end
+        value.enemyKind = function() return 'Zombie' end
+    end
+    return value
+end
 local player=Instance.new('Player'); player.Name='Tester'; player.UserId=1; player.Parent=services.Players; player.CharacterAdded=signal()
 local character=Instance.new('Model'); character.Name='Character'
 local root=Instance.new('Part'); root.Name='HumanoidRootPart'; root.Position=Vector3.new(0,4,20); root.Parent=character
@@ -132,18 +149,21 @@ services.Players.list={player}
 
 -- The distributed place has static scenery already; ensure the server reuses it.
 local prebuiltWorld, prebuiltScenery
-if arg and arg[1]=='prebuilt' then
+if arg and (arg[1]=='prebuilt' or arg[1]=='survival') then
     prebuiltWorld=Instance.new('Folder'); prebuiltWorld.Name='CubicFrontierWorld'; prebuiltWorld.Parent=services.Workspace
     prebuiltScenery=Instance.new('Folder'); prebuiltScenery.Name='Scenery'; prebuiltScenery.Parent=prebuiltWorld
     local ground=Instance.new('Part'); ground.Name='ArenaGround'; ground.Parent=prebuiltScenery
     local sign=Instance.new('Part'); sign.Name='LobbySign'; sign.Parent=prebuiltScenery
+    if arg[1]=='survival' then
+        local grass=Instance.new('Part'); grass.Name='GrassTile'; grass.Color=Color3.fromRGB(1,2,3); grass.Material=Enum.Material.Grass; grass.Parent=prebuiltScenery
+    end
 end
 
 dofile('src/server/Main.server.lua')
 if prebuiltWorld then
     assert(services.Workspace:FindFirstChild('CubicFrontierWorld')==prebuiltWorld, 'server must reuse editor world')
     assert(prebuiltWorld:FindFirstChild('Scenery')==prebuiltScenery, 'server must reuse editor scenery')
-    assert(#prebuiltScenery:GetChildren()==2, 'server must not duplicate editor scenery')
+    assert(#prebuiltScenery:GetChildren()==(arg[1]=='survival' and 3 or 2), 'server must not duplicate editor scenery')
     assert(prebuiltWorld:FindFirstChild('Round'), 'server must still create the round folder')
 end
 local state=services.ReplicatedStorage:WaitForChild('CubicState')
@@ -165,10 +185,82 @@ if arg and arg[1]=='nostore' then
     print('Server simulation: unavailable DataStore does not block startup or joining passed')
     return
 end
-remote.OnServerEvent:Fire(player,'Join'); tick(0.2)
+remote.OnServerEvent:Fire(player,'Join', arg and arg[1]=='survival' and 'Survival' or nil); tick(0.2)
 assert(player:GetAttribute('InMatch') == true)
 assert(state:GetAttribute('Phase') == 'Preparation' and state:GetAttribute('DayNight')=='Day' and services.Lighting.ClockTime==14)
 assert(state:GetAttribute('Bots') == 7)
+if arg and arg[1]=='cave-craft' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    root.Position=Vector3.new(48,4,-4)
+    now=now+2; remote.OnServerEvent:Fire(player,'Cave')
+    assert(root.Position.Y==-57, 'valid entrance must teleport into the cave')
+    local caveNode
+    for _,child in ipairs(round:GetChildren()) do
+        if child.Name=='StoneDeposit' and child.Position.Y<0 then caveNode=child; break end
+    end
+    assert(caveNode, 'cave contains stone with hidden ore')
+    root.Position=caveNode.Position+Vector3.new(0,0,6)
+    local startOre=state:GetAttribute('Ore')
+    for _=1,5 do now=now+1; remote.OnServerEvent:Fire(player,'Mine',caveNode.Position.X,caveNode.Position.Y,caveNode.Position.Z) end
+    assert(state:GetAttribute('Ore')==startOre+1, 'fifth stone hit yields hidden ore')
+    root.Position=Vector3.new(0,-57,40)
+    now=now+2; remote.OnServerEvent:Fire(player,'Cave')
+    assert(root.Position.Y==4 and root.Position.X==48, 'valid exit returns to the surface')
+    root.Position=Vector3.new(0,4,20)
+    now=now+2; remote.OnServerEvent:Fire(player,'Cave')
+    assert(root.Position.Y==4, 'remote cave activation must fail')
+    root.Position=Vector3.new(0,4,14)
+    now=now+2; remote.OnServerEvent:Fire(player,'Workshop','Sword')
+    assert(state:GetAttribute('Sword') and state:GetAttribute('Ore')==startOre-2, 'sword consumes ore once')
+    local stoneBefore=state:GetAttribute('Stone')
+    now=now+2; remote.OnServerEvent:Fire(player,'Workshop','Sword')
+    assert(state:GetAttribute('Stone')==stoneBefore, 'duplicate sword must not consume resources')
+    now=now+2; remote.OnServerEvent:Fire(player,'Workshop','Armor')
+    assert(state:GetAttribute('Armor') and state:GetAttribute('Ore')==0, 'armor consumes the remaining ore')
+    print('Server simulation: cave portal, hidden ore and crafting passed')
+    return
+elseif arg and arg[1]=='mobs' then
+    local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')
+    humanoid.Health=10000; humanoid.MaxHealth=10000
+    for _=1,500 do
+        tick(0.2)
+        local wanted=(visualEvents.CreeperBlast or 0)==0 and 'Creeper' or 'Skeleton'
+        for _,child in ipairs(round:GetChildren()) do
+            if child.Name=='Enemy' and child:GetAttribute('MobKind')==wanted then
+                root.Position=child.PrimaryPart.Position+Vector3.new(0,0,2)
+                break
+            end
+        end
+        if (visualEvents.CreeperBlast or 0)>0 and (visualEvents.Arrow or 0)>0 then break end
+    end
+    assert((visualEvents.CreeperFuse or 0)>0 and (visualEvents.CreeperBlast or 0)>0, 'creeper must warn and explode')
+    assert((visualEvents.Arrow or 0)>0 and humanoid.Health<10000, 'skeleton must shoot a visible target')
+    print('Server simulation: creeper fuse and blast, skeleton ranged attack passed')
+    return
+elseif arg and arg[1]=='survival' then
+    local grass=prebuiltScenery:WaitForChild('GrassTile')
+    local placed=false
+    local sawDust, sawEarth, sawArtillery = false, false, false
+    for _=1,10000 do
+        tick(0.2)
+        local wave=state:GetAttribute('Wave')
+        if wave>=9 and wave<10 and not placed then
+            root.Position=Vector3.new(28,4,8)
+            remote.OnServerEvent:Fire(player,'Place','Reinforced',28,2,0)
+            placed=true
+        end
+        if wave==20 and state:GetAttribute('Surface')=='Dust' then sawDust=true end
+        if wave>=23 and state:GetAttribute('Surface')=='Dirt' then sawEarth=true end
+        if (visualEvents.Artillery or 0)>0 then sawArtillery=true end
+        if sawDust and sawEarth and sawArtillery then break end
+    end
+    assert(placed and sawArtillery, 'wave 10 artillery must strike a real shelter')
+    assert(sawDust and sawEarth and highestWave>=23, 'dust must become dirt three waves later')
+    assert(state:GetAttribute('Mode')=='Survival' and state:GetAttribute('Phase')~='Victory', 'survival continues beyond four waves')
+    assert(grass.Material==Enum.Material.Ground, 'surface tile is converted to earth')
+    print('Server simulation: survival, wave 10 artillery and wave 20-23 recovery passed')
+    return
+end
 if arg and arg[1]=='deplete' then
     root.Position=Vector3.new(-36,4,-20)
     local round=services.Workspace:WaitForChild('CubicFrontierWorld'):WaitForChild('Round')

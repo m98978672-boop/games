@@ -21,18 +21,26 @@ end
 function Rules.waveSize(wave, players, bots)
     local strength = players + bots * 0.6
     local scale = math.max(1, math.min(2, strength / 5.2))
-    return math.floor((5 + wave * 4) * scale)
+    return math.min(64, math.floor((5 + wave * 4) * scale))
 end
 function Rules.waveSpawnInterval(wave, total, baseInterval)
-    local baseCount = 5 + wave * 4
-    return baseInterval * baseCount / math.max(baseCount, total)
+    local baseCount = math.min(5 + wave * 4, total)
+    return baseInterval * baseCount / math.max(1, total)
 end
-function Rules.enemyKind(wave, index, total, finalWave)
-    if wave == finalWave and index == total then return "Boss" end
-    if wave >= 3 and index % 5 == 0 then return "Breaker" end
-    if wave >= 2 and index % 3 == 0 then return "Runner" end
-    return "Basic"
+function Rules.enemyKind(wave, index, total, finalWave, mode)
+    local bossWave = mode == "Survival" and wave % finalWave == 0 or mode ~= "Survival" and wave == finalWave
+    if bossWave and index == total then return "Boss" end
+    if wave >= 3 and index % 5 == 0 then return "Creeper" end
+    if wave >= 2 and index % 3 == 0 then return "Skeleton" end
+    return "Zombie"
 end
+function Rules.artilleryWave(wave) return wave > 0 and wave % 10 == 0 end
+function Rules.recoveryWave(wave) return wave > 0 and wave % 20 == 0 end
+function Rules.dustMaturesAt(wave) return wave + 3 end
+Rules.Recipes = {
+    Sword = {stone = 8, ore = 3},
+    Armor = {stone = 10, ore = 4},
+}
 function Rules.isFiniteCoordinate(n)
     return type(n) == "number" and n == n and n > -10000 and n < 10000
 end

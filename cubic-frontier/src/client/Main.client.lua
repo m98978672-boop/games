@@ -98,10 +98,10 @@ lobbyOverlay.BackgroundColor3 = palette.background
 lobbyOverlay.BackgroundTransparency = 0.25
 lobbyOverlay.BorderSizePixel = 0
 lobbyOverlay.Parent = gui
-local lobbyPanel = frame(lobbyOverlay, "LobbyPanel", UDim2.new(0.9, 0, 0, 430), UDim2.new(0.5, 0, 0.5, 0), palette.background, 0.04)
+local lobbyPanel = frame(lobbyOverlay, "LobbyPanel", UDim2.new(0.9, 0, 0, 470), UDim2.new(0.5, 0, 0.5, 0), palette.background, 0.04)
 lobbyPanel.AnchorPoint = Vector2.new(0.5, 0.5)
 local constraint = Instance.new("UISizeConstraint")
-constraint.MaxSize = Vector2.new(570, 430)
+constraint.MaxSize = Vector2.new(570, 470)
 constraint.Parent = lobbyPanel
 local lobbyScale = Instance.new("UIScale")
 lobbyScale.Parent = lobbyPanel
@@ -115,8 +115,12 @@ text(info, "02  СТРОЙ", UDim2.new(0.33, 0, 0, 22), UDim2.new(0.34, 0, 0, 13
 text(info, "03  ЗАЩИЩАЙ", UDim2.new(0.33, -14, 0, 22), UDim2.new(0.68, 0, 0, 13), 11, palette.teal, nil, Enum.Font.GothamBold)
 text(info, "Боты-союзники помогут, если игроков мало.", UDim2.new(1, -28, 0, 28), UDim2.fromOffset(14, 43), 12, palette.muted)
 local lobbyStatus = text(lobbyPanel, "ЛОББИ  •  Ожидание игроков", UDim2.new(1, -48, 0, 32), UDim2.fromOffset(24, 298), 12, palette.muted, nil, Enum.Font.GothamBold)
-local joinButton = button(lobbyPanel, "НАЧАТЬ ИГРУ  →", UDim2.new(1, -48, 0, 52), UDim2.fromOffset(24, 338), palette.green)
-local shopButton = button(lobbyPanel, "МАГАЗИН ОБЛИКОВ  →", UDim2.new(1, -48, 0, 25), UDim2.fromOffset(24, 396), palette.panel)
+local selectedMode = "Survival"
+local modeButton = button(lobbyPanel, "РЕЖИМ: ВЫЖИВАНИЕ ∞", UDim2.new(1, -48, 0, 30), UDim2.fromOffset(24, 331), palette.panel)
+modeButton.TextColor3 = palette.light
+modeButton.TextSize = 12
+local joinButton = button(lobbyPanel, "НАЧАТЬ ИГРУ  →", UDim2.new(1, -48, 0, 48), UDim2.fromOffset(24, 367), palette.green)
+local shopButton = button(lobbyPanel, "МАГАЗИН ОБЛИКОВ  →", UDim2.new(1, -48, 0, 25), UDim2.fromOffset(24, 424), palette.panel)
 shopButton.TextColor3 = palette.light
 shopButton.TextSize = 11
 local shopPanel = frame(lobbyOverlay, "CosmeticShop", UDim2.new(0.9, 0, 0, 330), UDim2.new(0.5, 0, 0.5, 0), palette.background, 0.02)
@@ -220,8 +224,10 @@ local attackButton = button(controls, "F · УДАР", UDim2.new(), UDim2.new(),
 local buildButton = button(controls, "ПОСТАВИТЬ", UDim2.new(), UDim2.new(), palette.green)
 local removeButton = button(controls, "G · УБРАТЬ", UDim2.new(), UDim2.new(), palette.gold)
 local workshopButton = button(controls, "МАСТЕРСКАЯ", UDim2.new(), UDim2.new(), palette.teal)
+local caveButton = button(controls, "T · ПЕЩЕРА", UDim2.new(), UDim2.new(), palette.panel)
+caveButton.TextColor3 = palette.light
 stoneButton.TextColor3, reinforcedButton.TextColor3, mineButton.TextColor3, repairButton.TextColor3 = palette.light, palette.light, palette.light, palette.light
-for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repairButton, attackButton, buildButton, removeButton, workshopButton}) do
+for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repairButton, attackButton, buildButton, removeButton, workshopButton, caveButton}) do
     b.LayoutOrder = i
     b.TextScaled = true
     local limit = Instance.new("UITextSizeConstraint")
@@ -229,15 +235,15 @@ for i, b in ipairs({dirtButton, stoneButton, reinforcedButton, mineButton, repai
     limit.MinTextSize = 8
     limit.Parent = b
 end
-local hint = text(hud, "ЛКМ: добыть / строить · F: удар · G: убрать", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
+local hint = text(hud, "ЛКМ: добыть / строить · F: удар · T: пещера", UDim2.new(0.9, 0, 0, 20), UDim2.new(0.5, 0, 1, -108), 11, palette.light, Enum.TextXAlignment.Center)
 hint.AnchorPoint = Vector2.new(0.5, 1)
 hint.TextStrokeTransparency = 0.25
 
-local workshopPanel = frame(hud, "Workshop", UDim2.new(0.9, 0, 0, 300), UDim2.new(0.5, 0, 0.5, 0), palette.background, 0.03)
+local workshopPanel = frame(hud, "Workshop", UDim2.new(0.9, 0, 0, 390), UDim2.new(0.5, 0, 0.5, 0), palette.background, 0.03)
 workshopPanel.AnchorPoint = Vector2.new(0.5, 0.5)
 workshopPanel.Visible = false
 local workshopLimit = Instance.new("UISizeConstraint")
-workshopLimit.MaxSize = Vector2.new(430, 300)
+workshopLimit.MaxSize = Vector2.new(430, 390)
 workshopLimit.Parent = workshopPanel
 local workshopScale = Instance.new("UIScale")
 workshopScale.Parent = workshopPanel
@@ -247,9 +253,11 @@ text(workshopPanel, "Работает рядом с кристаллом · об
 local upgradeButton = button(workshopPanel, "УСИЛИТЬ КРИСТАЛЛ", UDim2.new(1, -36, 0, 48), UDim2.fromOffset(18, 78), palette.teal)
 local healerButton = button(workshopPanel, "ЛЕЧЕБНЫЙ МАЯК · 10 КАМНЯ + 3 РУДЫ", UDim2.new(1, -36, 0, 48), UDim2.fromOffset(18, 134), palette.green)
 local toolButton = button(workshopPanel, "УЛУЧШИТЬ ИНСТРУМЕНТЫ", UDim2.new(1, -36, 0, 42), UDim2.fromOffset(18, 190), palette.gold)
-local workshopClose = button(workshopPanel, "ЗАКРЫТЬ", UDim2.new(1, -36, 0, 38), UDim2.fromOffset(18, 244), palette.panel)
+local swordButton = button(workshopPanel, "МЕЧ · 8 КАМНЯ + 3 РУДЫ", UDim2.new(1, -36, 0, 38), UDim2.fromOffset(18, 238), palette.gold)
+local armorButton = button(workshopPanel, "БРОНЯ · 10 КАМНЯ + 4 РУДЫ", UDim2.new(1, -36, 0, 38), UDim2.fromOffset(18, 282), palette.gold)
+local workshopClose = button(workshopPanel, "ЗАКРЫТЬ", UDim2.new(1, -36, 0, 38), UDim2.fromOffset(18, 334), palette.panel)
 workshopClose.TextColor3 = palette.light
-for _, b in ipairs({upgradeButton, healerButton, toolButton}) do
+for _, b in ipairs({upgradeButton, healerButton, toolButton, swordButton, armorButton}) do
     b.TextScaled = true
     local size = Instance.new("UITextSizeConstraint")
     size.MaxTextSize = 14
@@ -260,15 +268,18 @@ workshopClose.Activated:Connect(function() workshopPanel.Visible = false end)
 upgradeButton.Activated:Connect(function() remote:FireServer("Workshop", "Crystal") end)
 healerButton.Activated:Connect(function() remote:FireServer("Workshop", "Healer") end)
 toolButton.Activated:Connect(function() remote:FireServer("Workshop", "Tools") end)
+swordButton.Activated:Connect(function() remote:FireServer("Workshop", "Sword") end)
+armorButton.Activated:Connect(function() remote:FireServer("Workshop", "Armor") end)
+caveButton.Activated:Connect(function() remote:FireServer("Cave") end)
 
 -- Keep the lobby and match information usable on small landscape screens.
 local function resizeForViewport()
     local camera = Workspace.CurrentCamera
     if not camera then return end
     local viewport = camera.ViewportSize
-    lobbyScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 430))
+    lobbyScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 470))
     shopScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 330))
-    workshopScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 300))
+    workshopScale.Scale = math.min(1, math.max(0.55, (viewport.Y - 20) / 390))
     if viewport.X < 760 then
         resources.Position = UDim2.fromOffset(10, 126)
         qualityButton.Position = UDim2.new(1, -10, 0, 126)
@@ -324,7 +335,12 @@ local function update()
     local toolLevel = state:GetAttribute("ToolLevel") or 1
     local toolStone, toolOre = Rules.toolUpgradeCost(toolLevel)
     toolButton.Text = toolLevel >= 3 and "ИНСТРУМЕНТЫ УЛУЧШЕНЫ ДО МАКСИМУМА" or ("ИНСТРУМЕНТЫ УР. " .. toolLevel .. "  →  " .. toolStone .. " КАМНЯ + " .. toolOre .. " РУДЫ")
+    swordButton.Text = state:GetAttribute("Sword") and "РУДНЫЙ МЕЧ СОЗДАН" or "МЕЧ · 8 КАМНЯ + 3 РУДЫ"
+    armorButton.Text = state:GetAttribute("Armor") and "РУДНАЯ БРОНЯ СОЗДАНА" or "БРОНЯ · 10 КАМНЯ + 4 РУДЫ"
     local active = phase ~= "Lobby" and phase ~= "Victory" and phase ~= "Defeat"
+    local currentMode = state:GetAttribute("Mode") or "Classic"
+    modeButton.Text = active and ("ИДЁТ: " .. (currentMode == "Survival" and "ВЫЖИВАНИЕ" or "КЛАССИКА"))
+        or (selectedMode == "Survival" and "РЕЖИМ: ВЫЖИВАНИЕ ∞" or "РЕЖИМ: КЛАССИКА · 4 НОЧИ")
     lobbyStatus.Text = active and "ИДЁТ МАТЧ  •  МОЖНО ПРИСОЕДИНИТЬСЯ" or ((phase == "Victory" or phase == "Defeat") and "МАТЧ ЗАВЕРШАЕТСЯ  •  ПОДОЖДИТЕ" or "ЛОББИ  •  Ожидание игроков")
     local profileStatus = player:GetAttribute("ProfileStatus") or "Загрузка"
     local style = player:GetAttribute("Cosmetic") or "Default"
@@ -336,7 +352,8 @@ local function update()
     joinButton.Text = active and "ПРИСОЕДИНИТЬСЯ  →" or ((phase == "Victory" or phase == "Defeat") and "МАТЧ ЗАВЕРШАЕТСЯ…" or "НАЧАТЬ ИГРУ  →")
     local currentWave = state:GetAttribute("Wave") or 0
     local seconds = state:GetAttribute("Time") or 0
-    local names = {Preparation = "ДЕНЬ · ПОДГОТОВКА", Wave = "НОЧЬ " .. currentWave .. " / 4", Intermission = "ДЕНЬ · СБОР РЕСУРСОВ", Victory = "ПОБЕДА", Defeat = "ПОРАЖЕНИЕ", Lobby = "ЛОББИ"}
+    local waveLabel = currentMode == "Survival" and tostring(currentWave) or (currentWave .. " / 4")
+    local names = {Preparation = "ДЕНЬ · ПОДГОТОВКА", Wave = "НОЧЬ " .. waveLabel, Intermission = "ДЕНЬ · СБОР РЕСУРСОВ", Victory = "ПОБЕДА", Defeat = "ПОРАЖЕНИЕ", Lobby = "ЛОББИ"}
     phaseText.Text = names[phase] or phase
     phaseText.TextColor3 = (phase == "Wave" or phase == "Defeat") and palette.red or palette.green
     if phase == "Wave" then
@@ -361,7 +378,12 @@ local function update()
     healthText.Text = "КРИСТАЛЛ УР. " .. crystalLevel .. "  " .. hp .. " / " .. maxHp
     resourceText.Text = "ЗЕМЛЯ   " .. (state:GetAttribute("Dirt") or 0) .. "\nКАМЕНЬ   " .. (state:GetAttribute("Stone") or 0) .. "\nРУДА   " .. (state:GetAttribute("Ore") or 0) .. "\nБЛОКИ   " .. (state:GetAttribute("Blocks") or 0) .. " / " .. (state:GetAttribute("BlockLimit") or 0) .. "\nСОЮЗНИКИ-БОТЫ   " .. (state:GetAttribute("Bots") or 0) .. "\n" .. (state:GetAttribute("BotRoles") or "")
 end
-joinButton.Activated:Connect(function() remote:FireServer("Join") end)
+modeButton.Activated:Connect(function()
+    if (state:GetAttribute("Phase") or "Lobby") ~= "Lobby" then return end
+    selectedMode = selectedMode == "Survival" and "Classic" or "Survival"
+    update()
+end)
+joinButton.Activated:Connect(function() remote:FireServer("Join", selectedMode) end)
 dirtButton.Activated:Connect(function() selectBlock("Dirt") end)
 stoneButton.Activated:Connect(function() selectBlock("Stone") end)
 reinforcedButton.Activated:Connect(function() selectBlock("Reinforced") end)
@@ -493,6 +515,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
     elseif input.KeyCode == Enum.KeyCode.E then mineSelected()
     elseif input.KeyCode == Enum.KeyCode.R then remote:FireServer("Repair")
     elseif input.KeyCode == Enum.KeyCode.F then remote:FireServer("Attack")
+    elseif input.KeyCode == Enum.KeyCode.T then remote:FireServer("Cave")
     elseif input.KeyCode == Enum.KeyCode.G then removeSelected()
     elseif input.UserInputType == Enum.UserInputType.MouseButton1 and not overButton(input.Position) then
         lastInputTouch = false

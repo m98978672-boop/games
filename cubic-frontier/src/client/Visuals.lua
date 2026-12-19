@@ -17,6 +17,10 @@ local effects = {
     RepairFX = {color = Color3.fromRGB(139, 235, 154), count = 6, life = 0.65},
     CrystalHit = {color = Color3.fromRGB(255, 115, 118), count = 7, life = 0.65},
     EnemyDeath = {color = Color3.fromRGB(200, 121, 104), count = 10, life = 0.8},
+    CreeperFuse = {color = Color3.fromRGB(158, 225, 85), count = 6, life = 0.7},
+    CreeperBlast = {color = Color3.fromRGB(243, 180, 83), count = 14, life = 1},
+    Artillery = {color = Color3.fromRGB(245, 144, 76), count = 14, life = 1},
+    Arrow = {color = Color3.fromRGB(225, 220, 202), count = 4, life = 0.4},
     BossPulse = {color = Color3.fromRGB(205, 124, 245), count = 14, life = 1},
 }
 local resourceColors = {
@@ -168,7 +172,7 @@ function Visuals.start(player, quality)
             TweenService:Create(tag, TweenInfo.new(0.7), {StudsOffset = Vector3.new(0, 3, 0)}):Play()
             TweenService:Create(number, TweenInfo.new(0.7), {TextTransparency = 1, TextStrokeTransparency = 1}):Play()
         end
-        if action == "BossPulse" or action == "CrystalHit" then
+        if action == "BossPulse" or action == "CrystalHit" or action == "CreeperBlast" or action == "Artillery" then
             local pulse = Instance.new("Part")
             pulse.Name = "Pulse"
             pulse.Shape = Enum.PartType.Cylinder
@@ -179,7 +183,7 @@ function Visuals.start(player, quality)
             pulse.Size = Vector3.new(0.2, 2, 2)
             pulse.CFrame = CFrame.new(position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
             pulse.Parent = fxFolder
-            local diameter = action == "BossPulse" and 24 or 9
+            local diameter = action == "BossPulse" and 24 or action == "CreeperBlast" and 18 or action == "Artillery" and 14 or 9
             TweenService:Create(pulse, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = Vector3.new(0.2, diameter, diameter), Transparency = 1}):Play()
             Debris:AddItem(pulse, 0.6)
         end

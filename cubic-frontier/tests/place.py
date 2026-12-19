@@ -33,13 +33,14 @@ assert camera_ref is not None and camera_ref.text == camera.get('referent'), 'ed
 world = find(workspace, 'CubicFrontierWorld')
 scenery = find(world, 'Scenery')
 parts = scenery.findall('Item')
-assert len(parts) == 516, f'expected 516 static objects, got {len(parts)}'
+assert len(parts) == 532, f'expected 532 static objects, got {len(parts)}'
 names = [item.find('./Properties/string[@name="Name"]').text for item in parts]
 assert names.count('GrassTile') == 388 and names.count('LobbyTile') == 20
 assert names.count('TreeTrunk') == 12 and names.count('TreeLeaves') == 36
 assert 'LobbySign' not in names, 'the oversized lobby sign must not obscure the view'
 for name, kind in [('ArenaGround', 'Part'), ('GrassTop', 'Part'), ('BaseFloor', 'Part'),
-                   ('LobbyBase', 'Part'), ('LobbyGrass', 'Part'), ('LobbySpawn', 'SpawnLocation')]:
+                   ('LobbyBase', 'Part'), ('LobbyGrass', 'Part'), ('LobbySpawn', 'SpawnLocation'),
+                   ('CaveEntrance', 'Part'), ('CaveFloor', 'Part'), ('CaveExit', 'Part')]:
     item = find(scenery, name)
     assert item.get('class') == kind
     assert item.find('./Properties/bool[@name="Anchored"]').text == 'true'

@@ -116,6 +116,18 @@ for _, x in ipairs({-32, 32}) do
     end
 end
 end
+for _, portal in ipairs({{"CaveEntrance", "ПЕЩЕРА · T"}, {"CaveExit", "НА ПОВЕРХНОСТЬ · T"}}) do
+    local gate = permanent:FindFirstChild(portal[1])
+    if gate then label(gate, portal[2], colors.gold, 170) end
+end
+for _, glow in ipairs(permanent:GetChildren()) do
+    if glow.Name == "CaveGlow" then
+        local lamp = Instance.new("PointLight")
+        lamp.Color = colors.cyan
+        lamp.Brightness, lamp.Range = 1.5, 32
+        lamp.Parent = glow
+    end
+end
 -- Keep the prototype self-contained; no external asset IDs are required.
 local lighting = game:GetService("Lighting")
 lighting.ClockTime = 14
@@ -144,6 +156,9 @@ local crystalHealth = Config.CrystalHealth
 local crystalMax, crystalLevel = Config.CrystalHealth, 1
 local healer, nextHeal = nil, 0
 local toolLevel = 1
+local swordCrafted, armorCrafted = false, false
+local surfaceStage, dustMatures = "Grass", nil
+local surfaceOriginal = {}
 local dirt = 0
 local stone = 0
 local ore = 0
@@ -156,6 +171,7 @@ local enemies = {}
 local crystal
 local spawnQueued = 0
 local matchRunning = false
+local roundMode = "Classic"
 local profileRevisions, pendingAwards, cosmeticBusy = {}, {}, {}
 local closing = false
 local function playerPresent(player) return player.Parent == Players end
@@ -240,6 +256,7 @@ end)
 
 local function setState()
     state:SetAttribute("Phase", phase)
+    state:SetAttribute("Mode", roundMode)
     state:SetAttribute("DayNight", phase == "Wave" and "Night" or "Day")
     state:SetAttribute("Wave", wave)
     state:SetAttribute("Time", math.max(0, math.ceil(remaining)))
@@ -248,6 +265,9 @@ local function setState()
     state:SetAttribute("CrystalLevel", crystalLevel)
     state:SetAttribute("Healer", healer ~= nil)
     state:SetAttribute("ToolLevel", toolLevel)
+    state:SetAttribute("Sword", swordCrafted)
+    state:SetAttribute("Armor", armorCrafted)
+    state:SetAttribute("Surface", surfaceStage)
     state:SetAttribute("Dirt", dirt)
     state:SetAttribute("Stone", stone)
     state:SetAttribute("Ore", ore)
@@ -337,12 +357,13 @@ local function canPlace(kind, x, y, z)
     if blockCount >= Config.BuildLimit or (math.abs(x) < 10 and math.abs(z) < 10) then return false end
     -- Preserve the shared spawn and the four static pillars.
     if math.abs(x + 12) < 5 and math.abs(z) < 5 then return false end
+    if math.abs(x - Config.CaveEntrance.X) < 7 and math.abs(z - Config.CaveEntrance.Z) < 7 then return false end
     if math.abs(x - Config.ArenaSpawn.X) < 8 and math.abs(z - Config.ArenaSpawn.Z) < 8 then return false end
     if math.abs(math.abs(x) - 18) < 5 and math.abs(math.abs(z) - 18) < 5 then return false end
     if blocks[key(x, y, z)] or (y > 2 and not blocks[key(x, y - 4, z)]) then return false end
     if dirt < spec.dirt or stone < spec.stone or ore < spec.ore then return false end
     for _, node in ipairs(nodes) do
-        if node.amount > 0 and math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
+        if node.amount > 0 and math.abs(node.part.Position.Y - y) < 8 and math.abs(node.part.Position.X - x) < 7 and math.abs(node.part.Position.Z - z) < 7 then return false end
     end
     local pos = Vector3.new(x, y, z)
     for _, other in ipairs(Players:GetPlayers()) do
@@ -393,6 +414,14 @@ end
 local function takeFromNode(node, amount)
     local taken = math.min(amount, node.amount)
     node.amount = node.amount - taken
+    if taken > 0 and node.hiddenOre and node.hiddenOre > 0 then
+        node.hits = (node.hits or 0) + 1
+        if node.hits % 5 == 0 then
+            node.hiddenOre = node.hiddenOre - 1
+            addResource("Ore", 1)
+            remote:FireAllClients("MineFX", node.part.Position, "Ore")
+        end
+    end
     node.part:SetAttribute("Remaining", node.amount)
     if node.amount <= 0 then
         node.part.Transparency = 1
@@ -506,6 +535,33 @@ local function syncBots()
         bot.model:Destroy()
     end
 end
+local function addMobFace(model, kind)
+    local head = model:FindFirstChild("Head")
+    if not head then return end
+    local face = Instance.new("SurfaceGui")
+    face.Name = "VoxelFace"
+    face.Face = Enum.NormalId.Front
+    face.CanvasSize = Vector2.new(32, 32)
+    face.LightInfluence = 1
+    face.Parent = head
+    local function mark(x, y, w, h, color)
+        local square = Instance.new("Frame")
+        square.BackgroundColor3 = color
+        square.BorderSizePixel = 0
+        square.Position = UDim2.fromScale(x / 32, y / 32)
+        square.Size = UDim2.fromScale(w / 32, h / 32)
+        square.Parent = face
+    end
+    local ink = Color3.fromRGB(35, 38, 35)
+    mark(6, 9, 6, 6, ink); mark(20, 9, 6, 6, ink)
+    if kind == "Creeper" then
+        mark(12, 17, 8, 7, ink); mark(9, 22, 5, 5, ink); mark(18, 22, 5, 5, ink)
+    elseif kind == "Skeleton" then
+        mark(8, 22, 16, 3, ink)
+    else
+        mark(10, 21, 12, 4, ink)
+    end
+end
 local function spawnEnemy(index, total)
     local angle = (index * 2.39996 + wave * 0.6) % (2 * math.pi)
     local pos, bestDistance = nil, -1
@@ -521,17 +577,50 @@ local function spawnEnemy(index, total)
         if nearest > bestDistance then pos, bestDistance = candidate, nearest end
         if nearest >= 48 then break end
     end
-    local kind = Rules.enemyKind(wave, index, total, Config.WaveCount)
+    local kind = Rules.enemyKind(wave, index, total, Config.WaveCount, roundMode)
     local defs = {
-        Basic = {name = "КУБЕНЬ", health = 50, speed = 7, damage = 10},
-        Runner = {name = "ПРЫГУН", health = 35, speed = 10, damage = 8},
-        Breaker = {name = "КАМНЕЛОМ", health = 95, speed = 5, damage = 20},
+        Zombie = {name = "ЗОМБИ", health = 50, speed = 7, damage = 10},
+        Skeleton = {name = "СКЕЛЕТ", health = 40, speed = 6, damage = 8},
+        Creeper = {name = "КРИПЕР", health = 65, speed = 6, damage = 20},
         Boss = {name = "СТРАЖ РАЗЛОМА", health = 350, speed = 4, damage = 30},
     }
     local def = defs[kind]
-    local model = humanoidModel("Enemy", pos, kind == "Boss" and Color3.fromRGB(88, 51, 91) or Color3.fromRGB(129, 75, 68), Color3.fromRGB(185, 115, 96), def.name)
+    local bodies = {
+        Zombie = Color3.fromRGB(58, 132, 105), Skeleton = Color3.fromRGB(196, 196, 175),
+        Creeper = Color3.fromRGB(77, 157, 62), Boss = Color3.fromRGB(88, 51, 91),
+    }
+    local heads = {
+        Zombie = Color3.fromRGB(85, 157, 79), Skeleton = Color3.fromRGB(223, 220, 197),
+        Creeper = Color3.fromRGB(95, 173, 72), Boss = Color3.fromRGB(185, 115, 96),
+    }
+    local model = humanoidModel("Enemy", pos, bodies[kind], heads[kind], def.name)
+    model:SetAttribute("MobKind", kind)
+    if kind == "Creeper" then
+        local left, right = model:FindFirstChild("LeftArm"), model:FindFirstChild("RightArm")
+        if left then left:Destroy() end
+        if right then right:Destroy() end
+        for _, x in ipairs({-0.8, 0.8}) do
+            local rear = part(model, "RearLeg", Vector3.new(1, 2, 1.2), pos + Vector3.new(x, 1, 1.5), bodies[kind])
+            rear.CanCollide = false; rear.CanTouch = false; rear.CanQuery = false
+        end
+    end
+    addMobFace(model, kind)
     if kind == "Boss" then model:ScaleTo(1.5); model:SetAttribute("VisualScale", 1.5) end
     table.insert(enemies, {model = model, pos = pos, health = def.health, speed = def.speed, damage = def.damage, nextAttack = 0, dead = false, kind = kind})
+end
+local function updateSurface(stage)
+    surfaceStage = stage
+    for _, tile in ipairs(permanent:GetChildren()) do
+        if tile.Name == "GrassTile" or tile.Name == "GrassTop" or tile.Name == "HillTop" then
+            if not surfaceOriginal[tile] then surfaceOriginal[tile] = {tile.Color, tile.Material} end
+            if stage == "Grass" then
+                tile.Color, tile.Material = surfaceOriginal[tile][1], surfaceOriginal[tile][2]
+            else
+                tile.Color = stage == "Dust" and Color3.fromRGB(163, 150, 129) or colors.dirt
+                tile.Material = stage == "Dust" and Enum.Material.SmoothPlastic or Enum.Material.Ground
+            end
+        end
+    end
 end
 local function resetRound()
     dynamic:ClearAllChildren()
@@ -540,6 +629,8 @@ local function resetRound()
     dirt, stone, ore = Config.StartingDirt, Config.StartingStone, Config.StartingOre
     crystalHealth, crystalMax, crystalLevel = Config.CrystalHealth, Config.CrystalHealth, 1
     healer, nextHeal, toolLevel = nil, 0, 1
+    swordCrafted, armorCrafted, dustMatures = false, false, nil
+    updateSurface("Grass")
     local pedestal = part(dynamic, "CrystalPedestal", Vector3.new(10, 2, 10), Vector3.new(0, 1, 0), colors.dark, Enum.Material.Slate)
     crystal = part(dynamic, "Crystal", Vector3.new(4, 8, 4), Vector3.new(0, 6, 0), colors.cyan, Enum.Material.Neon)
     crystal.Orientation = Vector3.new(0, 45, 0)
@@ -548,9 +639,12 @@ local function resetRound()
         {Vector3.new(-36, 0, -28), "Stone"}, {Vector3.new(36, 0, -28), "Stone"},
         {Vector3.new(-36, 0, 28), "Dirt"}, {Vector3.new(36, 0, 28), "Dirt"},
         {Vector3.new(0, 0, -60), "Ore"},
+        {Vector3.new(-24, -60, -20), "Stone", true}, {Vector3.new(24, -60, -20), "Stone", true},
+        {Vector3.new(-24, -60, 12), "Stone", true}, {Vector3.new(0, -60, -28), "Ore"},
+        {Vector3.new(24, -60, 12), "Ore"},
     }
     for _, item in ipairs(deposits) do
-        local position, kind = item[1], item[2]
+        local position, kind, caveStone = item[1], item[2], item[3]
         local node = part(dynamic, kind .. "Deposit", Vector3.new(8, 8, 8), position + Vector3.new(0, 4, 0), kind == "Dirt" and colors.dirt or colors.stone, kind == "Dirt" and Enum.Material.Ground or Enum.Material.Slate)
         local capacity = kind == "Ore" and 45 or 90
         node:SetAttribute("ResourceKind", kind)
@@ -564,7 +658,7 @@ local function resetRound()
         end
         local names = {Stone = "КАМЕНЬ · ЛКМ / E", Dirt = "ЗЕМЛЯ · ЛКМ / E", Ore = "РУДА · ЛКМ / E"}
         local tag = label(node, names[kind], colors.gold)
-        table.insert(nodes, {part = node, kind = kind, amount = capacity, mark = mark, tag = tag})
+        table.insert(nodes, {part = node, kind = kind, amount = capacity, mark = mark, tag = tag, hiddenOre = caveStone and 3 or nil})
     end
 end
 local function waitPhase(seconds)
@@ -609,6 +703,47 @@ local function finishMatch(won)
     blockCount, spawnQueued = 0, 0
     setState()
 end
+local function strikeShelters(expectedWave, expectedRound)
+    task.wait(5)
+    if not matchRunning or phase ~= "Wave" or wave ~= expectedWave or roundNumber ~= expectedRound then return end
+    local targets = {}
+    for _, block in pairs(blocks) do table.insert(targets, block) end
+    table.sort(targets, function(a, b)
+        return a.part.Position.Magnitude < b.part.Position.Magnitude
+    end)
+    if #targets == 0 then
+        announce("Артиллерия не нашла построенных убежищ.")
+        return
+    end
+    -- Three distinct strikes, each applying a single bounded radial hit to blocks.
+    local points = {}
+    for _, block in ipairs(targets) do
+        local position = block.part.Position
+        local separate = true
+        for _, point in ipairs(points) do if (point - position).Magnitude < 12 then separate = false; break end end
+        if separate then table.insert(points, position) end
+        if #points == 3 then break end
+    end
+    for _, point in ipairs(points) do
+        remote:FireAllClients("Artillery", point)
+        local victims = {}
+        for _, block in pairs(blocks) do
+            if (block.part.Position - point).Magnitude <= 7 then table.insert(victims, block) end
+        end
+        for _, block in ipairs(victims) do
+            if blocks[block.key] then
+                block.health = block.health - 80
+                block.part:SetAttribute("Health", math.max(0, block.health))
+                if block.owner and not block.defenseCredited and contributions[block.owner] then
+                    contributions[block.owner].defended = contributions[block.owner].defended + 1
+                    block.defenseCredited = true
+                end
+                if block.health <= 0 then destroyBlock(block, true) end
+            end
+        end
+    end
+    setState()
+end
 local function runMatch()
     roundNumber = roundNumber + 1
     resetRound()
@@ -617,16 +752,39 @@ local function runMatch()
     setNight(false)
     announce("Подготовьте защиту кристалла!")
     waitPhase(Config.PreparationTime)
-    for currentWave = 1, Config.WaveCount do
-        if crystalHealth <= 0 or participants() == 0 then break end
+    local currentWave = 0
+    while crystalHealth > 0 and participants() > 0 do
+        currentWave = currentWave + 1
         wave = currentWave
         phase = "Wave"
+        if dustMatures and wave >= dustMatures then
+            updateSurface("Dirt")
+            dustMatures = nil
+            announce("Пыль превратилась в землю!")
+        end
+        if Rules.recoveryWave(wave) then
+            updateSurface("Dust")
+            dustMatures = Rules.dustMaturesAt(wave)
+            announce("Поверхность покрылась одним слоем пыли на три волны!")
+        end
+        if Rules.artilleryWave(wave) then
+            announce("Артиллерия атакует убежища через 5 секунд!")
+            task.spawn(strikeShelters, wave, roundNumber)
+        end
         setNight(true)
         local total = Rules.waveSize(wave, participants(), #bots)
         local spawnInterval = Rules.waveSpawnInterval(wave, total, Config.WaveSpawnInterval)
         spawnQueued = total
         remaining = 0
-        announce(wave == Config.WaveCount and "Последняя волна! Приближается страж разлома!" or ("Волна " .. wave .. " начинается!"))
+        if Rules.recoveryWave(wave) then
+            announce("Волна " .. wave .. ": пыль и артиллерия! Обстрел через 5 секунд!")
+        elseif Rules.artilleryWave(wave) then
+            announce("Волна " .. wave .. ": артиллерия атакует убежища через 5 секунд!")
+        elseif wave % Config.WaveCount == 0 then
+            announce("Приближается страж разлома! Волна " .. wave)
+        else
+            announce("Волна " .. wave .. " начинается!" .. (surfaceStage == "Dirt" and wave % 20 == 3 and " Пыль стала землёй." or ""))
+        end
         local index = 0
         while (spawnQueued > 0 or #enemies > 0) and crystalHealth > 0 and participants() > 0 do
             if spawnQueued > 0 and #enemies < Config.EnemyLimit then
@@ -637,7 +795,8 @@ local function runMatch()
             setState()
             task.wait(spawnInterval)
         end
-        if currentWave < Config.WaveCount and crystalHealth > 0 and participants() > 0 then
+        if roundMode == "Classic" and currentWave >= Config.WaveCount then break end
+        if crystalHealth > 0 and participants() > 0 then
             phase = "Intermission"
             setNight(false)
             announce("Волна отбита! Пополните ресурсы и укрепите базу.")
@@ -672,6 +831,9 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
     if action == "Join" then
         if not canAct(player, "Join", 1) or joined[player] then return end
         if phase == "Victory" or phase == "Defeat" then return end
+        if not matchRunning then
+            roundMode = a == "Survival" and "Survival" or "Classic"
+        end
         joined[player] = true
         player:SetAttribute("InMatch", true)
         player:SetAttribute("RoundScore", 0)
@@ -723,12 +885,22 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
     if not joined[player] or (phase ~= "Preparation" and phase ~= "Wave" and phase ~= "Intermission") then return end
     local root = rootOf(player)
     if not root then return end
-    if action == "Attack" and canAct(player, action, 0.5) then
+    if action == "Cave" and canAct(player, action, 1.5) then
+        if (root.Position - Config.CaveEntrance).Magnitude <= 12 then
+            teleport(player, Config.CaveSpawn)
+            remote:FireClient(player, "Notice", "Пещера: добывайте камень и скрытую в нём руду.")
+        elseif (root.Position - Config.CaveExit).Magnitude <= 12 then
+            teleport(player, Config.CaveReturn)
+            remote:FireClient(player, "Notice", "Вы вернулись на поверхность.")
+        else
+            remote:FireClient(player, "Notice", "Подойдите к входу в пещеру или к выходу.")
+        end
+    elseif action == "Attack" and canAct(player, action, 0.5) then
         local attackerPos = Vector3.new(root.Position.X, 0, root.Position.Z)
         local enemy = nearestEnemy(attackerPos, 14)
         if enemy and (root.Position - (enemy.pos + Vector3.new(0, 3, 0))).Magnitude <= 14 and clearShot(attackerPos, enemy.pos) and visibleToPlayer(player, root.Position, enemy.pos + Vector3.new(0, 3, 0)) then
             local _, damage = Rules.toolPower(toolLevel)
-            damageEnemy(enemy, damage, player)
+            damageEnemy(enemy, damage + (swordCrafted and 12 or 0), player)
         elseif canAct(player, "AttackMiss", 1.5) then
             remote:FireClient(player, "Notice", "Нет доступного врага рядом.")
         end
@@ -780,6 +952,16 @@ remote.OnServerEvent:Connect(function(player, action, a, b, c, d)
                 stone, ore = stone - stoneCost, ore - oreCost
                 toolLevel = toolLevel + 1
                 announce("Команда улучшила инструменты!")
+            end
+        elseif a == "Sword" or a == "Armor" then
+            local recipe = Rules.Recipes[a]
+            local owned = a == "Sword" and swordCrafted or a == "Armor" and armorCrafted
+            if owned then remote:FireClient(player, "Notice", "Этот предмет уже создан для команды.")
+            elseif stone < recipe.stone or ore < recipe.ore then remote:FireClient(player, "Notice", "Недостаточно камня или руды.")
+            else
+                stone, ore = stone - recipe.stone, ore - recipe.ore
+                if a == "Sword" then swordCrafted = true else armorCrafted = true end
+                announce(a == "Sword" and "Создан рудный меч: +12 урона команде!" or "Создана рудная броня: урон игрокам снижен на 25%!")
             end
         elseif a == "Healer" then
             if healer then remote:FireClient(player, "Notice", "Лечебный маяк уже построен.")
@@ -1020,7 +1202,7 @@ local function doBotWork(bot, now, step)
         else
             if not bot.node and now >= bot.nextTask then
                 for _, node in ipairs(nodes) do
-                    if node.amount > 0 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
+                    if node.amount > 0 and node.part.Position.Y > -10 and not node.claim then bot.node = node; node.claim = bot; bot.taskUntil = now + 30; break end
                 end
                 bot.nextTask = now + 2
             end
@@ -1083,6 +1265,57 @@ local function doBotWork(bot, now, step)
             end
         end
     end
+end
+-- Area damage is computed on the server; no Roblox Explosion physics or client damage.
+local function damageStructure(block, damage)
+    if not block or not blocks[block.key] then return end
+    block.health = block.health - damage
+    block.part:SetAttribute("Health", math.max(0, block.health))
+    if block.owner and not block.defenseCredited and contributions[block.owner] then
+        contributions[block.owner].defended = contributions[block.owner].defended + 1
+        block.defenseCredited = true
+    end
+    if block.health <= 0 then destroyBlock(block, true) end
+end
+local function damageArea(position, radius, damage, now, hitCrystal)
+    local victims = {}
+    for _, block in pairs(blocks) do
+        if (block.part.Position - position).Magnitude <= radius then table.insert(victims, block) end
+    end
+    for _, block in ipairs(victims) do damageStructure(block, damage) end
+    for _, player in ipairs(Players:GetPlayers()) do
+        local root = joined[player] and rootOf(player)
+        if root and (root.Position - position).Magnitude <= radius and visibleToPlayer(player, position, root.Position) then
+            local human = player.Character:FindFirstChildOfClass("Humanoid")
+            if human then human:TakeDamage(armorCrafted and damage * 0.75 or damage) end
+        end
+    end
+    for _, bot in ipairs(bots) do
+        if not bot.deadUntil and (bot.pos + Vector3.new(0, 3, 0) - position).Magnitude <= radius then hurtBot(bot, damage, now) end
+    end
+    if hitCrystal and (Vector3.new(0, 4, 0) - position).Magnitude <= radius then
+        crystalHealth = math.max(0, crystalHealth - damage)
+    end
+end
+local function nearestTarget(origin, radius)
+    local targetPlayer, targetBot, targetPosition, best = nil, nil, nil, radius
+    for _, player in ipairs(Players:GetPlayers()) do
+        local root = joined[player] and rootOf(player)
+        if root then
+            local distance = (root.Position - origin).Magnitude
+            if distance < best and visibleToPlayer(player, origin, root.Position) then
+                targetPlayer, targetBot, targetPosition, best = player, nil, root.Position, distance
+            end
+        end
+    end
+    for _, bot in ipairs(bots) do
+        local position = bot.pos + Vector3.new(0, 3, 0)
+        local distance = (position - origin).Magnitude
+        if not bot.deadUntil and distance < best and clearShot(Vector3.new(origin.X, 0, origin.Z), bot.pos) then
+            targetPlayer, targetBot, targetPosition, best = nil, bot, position, distance
+        end
+    end
+    return targetPlayer, targetBot, targetPosition
 end
 -- One bounded simulation loop for all NPCs; no per-NPC scripts or pathfinding storms.
 local accumulator = 0
@@ -1164,88 +1397,68 @@ RunService.Heartbeat:Connect(function(dt)
         else
             local toward = Vector3.new(-enemy.pos.X, 0, -enemy.pos.Z)
             local distance = toward.Magnitude
+            local origin = enemy.pos + Vector3.new(0, 3, 0)
             local nextPos = enemy.pos
             if distance > 5 then nextPos = enemy.pos + toward.Unit * math.min(enemy.speed * step, distance - 5) end
-            local cellX, cellZ = grid(nextPos.X), grid(nextPos.Z)
-            local obstruction = blocks[key(cellX, 2, cellZ)]
-            local upperBlocked = blocks[key(cellX, 6, cellZ)] ~= nil
-            local jumping = enemy.kind == "Runner" and now < (enemy.jumpUntil or 0)
-            if enemy.kind == "Runner" and obstruction and not upperBlocked and now >= (enemy.nextJump or 0) then
-                enemy.jumpUntil, enemy.nextJump = now + 0.8, now + 8
-                jumping = true
+            local obstruction = blocks[key(grid(nextPos.X), 2, grid(nextPos.Z))]
+            local closePlayer, closeBot = nearestTarget(origin, 6)
+            if enemy.kind == "Creeper" and not enemy.fuseUntil and (obstruction or distance < 8 or closePlayer or closeBot) then
+                enemy.fuseUntil = now + 1.5
+                enemy.model:SetAttribute("Fusing", true)
+                remote:FireAllClients("CreeperFuse", origin)
             end
-            if obstruction and not (jumping and not upperBlocked) then
-                if now >= enemy.nextAttack then
-                    swing(enemy.model)
-                    obstruction.health = obstruction.health - enemy.damage
-                    remote:FireAllClients("BlockHit", obstruction.part.Position)
-                    obstruction.part:SetAttribute("Health", math.max(0, obstruction.health))
-                    if obstruction.owner and not obstruction.defenseCredited and contributions[obstruction.owner] then
-                        contributions[obstruction.owner].defended = contributions[obstruction.owner].defended + 1
-                        obstruction.defenseCredited = true
-                    end
-                    enemy.nextAttack = now + 1
-                    if obstruction.health <= 0 then destroyBlock(obstruction, true) end
-                end
-            elseif distance > 5 then
-                enemy.pos = nextPos
-            elseif now >= enemy.nextAttack then
-                swing(enemy.model)
-                crystalHealth = math.max(0, crystalHealth - enemy.damage)
-                remote:FireAllClients("CrystalHit", Vector3.new(0, 6, 0))
-                enemy.nextAttack = now + 1
-            end
-            local visualPos = enemy.pos
-            if jumping then
-                local progress = math.clamp(1 - (enemy.jumpUntil - now) / 0.8, 0, 1)
-                visualPos = visualPos + Vector3.new(0, math.sin(progress * math.pi) * 5, 0)
-            end
-            moveModel(enemy.model, visualPos, Vector3.new(0, visualPos.Y, 0))
-            if enemy.kind == "Boss" and distance < 24 and now >= (enemy.nextPulse or 0) then
-                enemy.nextPulse = now + 8
-                remote:FireAllClients("BossPulse", enemy.pos)
-                for _, player in ipairs(Players:GetPlayers()) do
-                    local root = joined[player] and rootOf(player)
-                    if root then
-                        local pos = Vector3.new(root.Position.X, 0, root.Position.Z)
-                        if (root.Position - (visualPos + Vector3.new(0, 3, 0))).Magnitude < 12 and clearShot(enemy.pos, pos) then
-                            local human = player.Character:FindFirstChildOfClass("Humanoid")
-                            if human then human:TakeDamage(20) end
+            if enemy.fuseUntil and now >= enemy.fuseUntil then
+                remote:FireAllClients("CreeperBlast", origin)
+                damageArea(origin, 9, 60, now, true)
+                damageEnemy(enemy, enemy.health)
+            else
+                local rangedPlayer, rangedBot, rangedPosition
+                if enemy.kind == "Skeleton" then rangedPlayer, rangedBot, rangedPosition = nearestTarget(origin, 30) end
+                if not enemy.fuseUntil and not rangedPosition then
+                    if obstruction then
+                        if now >= enemy.nextAttack then
+                            swing(enemy.model)
+                            remote:FireAllClients("BlockHit", obstruction.part.Position)
+                            damageStructure(obstruction, enemy.damage)
+                            enemy.nextAttack = now + 1
                         end
+                    elseif distance > 5 then
+                        enemy.pos = nextPos
+                    elseif now >= enemy.nextAttack then
+                        swing(enemy.model)
+                        crystalHealth = math.max(0, crystalHealth - enemy.damage)
+                        remote:FireAllClients("CrystalHit", Vector3.new(0, 6, 0))
+                        enemy.nextAttack = now + 1
                     end
                 end
-                for _, bot in ipairs(bots) do
-                    if not bot.deadUntil and (bot.pos - enemy.pos).Magnitude < 12 and clearShot(enemy.pos, bot.pos) then
-                        hurtBot(bot, 20, now)
-                    end
-                end
-            end
-            if now >= (enemy.nextPlayerAttack or 0) then
-                local target, targetBot, closest = nil, nil, 5
-                for _, player in ipairs(Players:GetPlayers()) do
-                    local root = joined[player] and rootOf(player)
-                    if root then
-                        local distance = (root.Position - (visualPos + Vector3.new(0, 3, 0))).Magnitude
-                        if distance < closest and clearShot(enemy.pos, Vector3.new(root.Position.X, 0, root.Position.Z)) then
-                            target, targetBot, closest = player, nil, distance
-                        end
-                    end
-                end
-                for _, bot in ipairs(bots) do
-                    local distance = (bot.pos - enemy.pos).Magnitude
-                    if not bot.deadUntil and distance < closest and clearShot(enemy.pos, bot.pos) then
-                        target, targetBot, closest = nil, bot, distance
-                    end
-                end
-                if target then
+                local facing = rangedPosition or Vector3.new(0, enemy.pos.Y, 0)
+                moveModel(enemy.model, enemy.pos, facing)
+                if rangedPosition and now >= (enemy.nextRanged or 0) then
+                    enemy.nextRanged = now + 2.2
                     swing(enemy.model)
-                    local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
-                    if humanoid then humanoid:TakeDamage(enemy.damage) end
-                    enemy.nextPlayerAttack = now + 1.5
-                elseif targetBot then
-                    swing(enemy.model)
-                    hurtBot(targetBot, enemy.damage, now)
-                    enemy.nextPlayerAttack = now + 1.5
+                    remote:FireAllClients("Arrow", origin, rangedPosition)
+                    if rangedPlayer then
+                        local humanoid = rangedPlayer.Character:FindFirstChildOfClass("Humanoid")
+                        if humanoid then humanoid:TakeDamage(armorCrafted and enemy.damage * 0.75 or enemy.damage) end
+                    elseif rangedBot then hurtBot(rangedBot, enemy.damage, now) end
+                end
+                if enemy.kind == "Boss" and distance < 24 and now >= (enemy.nextPulse or 0) then
+                    enemy.nextPulse = now + 8
+                    remote:FireAllClients("BossPulse", enemy.pos)
+                    damageArea(origin, 12, 20, now, false)
+                end
+                if enemy.kind ~= "Creeper" and enemy.kind ~= "Skeleton" and now >= (enemy.nextPlayerAttack or 0) then
+                    local target, targetBot = nearestTarget(origin, 5)
+                    if target then
+                        swing(enemy.model)
+                        local humanoid = target.Character:FindFirstChildOfClass("Humanoid")
+                        if humanoid then humanoid:TakeDamage(armorCrafted and enemy.damage * 0.75 or enemy.damage) end
+                        enemy.nextPlayerAttack = now + 1.5
+                    elseif targetBot then
+                        swing(enemy.model)
+                        hurtBot(targetBot, enemy.damage, now)
+                        enemy.nextPlayerAttack = now + 1.5
+                    end
                 end
             end
         end
