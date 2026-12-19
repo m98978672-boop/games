@@ -262,8 +262,10 @@ export function removeItem(engine, item) {
    даже без WebGL, что важно для слабых машин и офлайна. */
 export function capture(engine, camera, width, height) {
   engine.tools.look.at({
-    x: camera.x, y: camera.y, h: camera.h,
-    targetX: camera.targetX, targetY: camera.targetY, targetH: camera.targetH,
+    // Software renderer старой версии считает 0 отсутствующей координатой.
+    // Малый сдвиг сохраняет реальное положение камеры при проходе через ноль.
+    x: camera.x, y: camera.y || 1e-9, h: camera.h || 1e-9,
+    targetX: camera.targetX, targetY: camera.targetY, targetH: camera.targetH || 1e-9,
     fovDeg: camera.fovDeg || 60,
   });
   const data = unwrap(engine.tools.look.capture({ width, height, includePixels: true }), 'Кадр');

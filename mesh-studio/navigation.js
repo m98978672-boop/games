@@ -9,6 +9,14 @@ export function fly(camera, forward, side, up, step = 0.3) {
   return { ...camera, x: camera.x+x, y: camera.y+y, h: camera.h+h,
     targetX: camera.targetX+x, targetY: camera.targetY+y, targetH: camera.targetH+h };
 }
+/* Одновременное нажатие нескольких направлений не ускоряет диагональ. */
+export function flyVector(camera, directions, distance) {
+  const forward = Number(directions.has('forward')) - Number(directions.has('back'));
+  const side = Number(directions.has('right')) - Number(directions.has('left'));
+  const up = Number(directions.has('up')) - Number(directions.has('down'));
+  const n = Math.hypot(forward, side, up);
+  return n ? fly(camera, forward / n, side / n, up / n, distance) : camera;
+}
 export function look(camera, dx, dy) {
   let x = camera.targetX-camera.x, y = camera.targetY-camera.y, h = camera.targetH-camera.h;
   const radius = Math.hypot(x,y,h) || 1;

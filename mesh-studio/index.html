@@ -170,7 +170,8 @@
         <span id="edit-count">выделено 0</span>
       </div>
       <div class="camera-controls" aria-label="Свободная камера">
-        <button class="vbtn" id="camera-fly" type="button" aria-pressed="false" title="Свободная камера: WASD, Q/E, мышь">Свободная камера</button>
+        <button class="vbtn" id="camera-fly" type="button" aria-pressed="false" title="Свободная камера: удерживайте WASD, Q/E, Shift — быстрее">Свободная камера</button>
+        <button class="vbtn" id="camera-lock" type="button" hidden>Захватить мышь</button>
         <div class="camera-pad" id="camera-pad" hidden>
           <button type="button" class="vbtn" data-fly="up" title="Вверх">↑</button>
           <button type="button" class="vbtn" data-fly="forward" title="Вперёд">Вперёд</button>
@@ -277,7 +278,7 @@
 <!-- Движок должен загрузиться до запуска редактора, даже при медленной сети. -->
 <script src="../ratcore/ratcore.bundle.js" defer></script>
 <script src="../shared/engine-bootstrap.js" defer></script>
-<script src="studio.bundle.js?v=3.1.0" defer></script>
+<script src="studio.bundle.js?v=4.0.0" defer></script>
 <script src="easy.js" defer></script>
 </body>
 </html>
