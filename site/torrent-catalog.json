@@ -3,12 +3,12 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 239,
-    "storefront": 23,
+    "games": 240,
+    "storefront": 24,
     "collection": 216,
-    "files": 2897,
-    "totalBytes": 109977569,
-    "chunks": 619,
+    "files": 2926,
+    "totalBytes": 110048037,
+    "chunks": 620,
     "blockedFiles": 5
   },
   "games": [
@@ -10563,6 +10563,172 @@
           "path": "tools/build-realtime-client.mjs",
           "size": 517,
           "sha256": "d50fbb8211f05ad3bfc694c4fb714f8cf2d0013f94d7fca07e5986bc00aff5f7"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
+    {
+      "gameId": "pixel-world",
+      "title": "ПИКСЕЛЬНЫЙ МИР",
+      "subtitle": "Блоки 16×16: земля, трава и ёлочки из трёх картинок",
+      "accent": "#7cc264",
+      "version": "v1.0",
+      "play": "pixel-world/index.html",
+      "cover": "pixel-world/cover.png",
+      "dir": "pixel-world",
+      "infoHash": "6a543998afeaddccda5fa1616492f9969d942955737de7f0f458038885f05a1f",
+      "totalSize": 70468,
+      "chunkSize": 262144,
+      "chunkCount": 1,
+      "fileCount": 29,
+      "files": [
+        {
+          "path": "assets/dirt-block-1.png",
+          "size": 314,
+          "sha256": "4165f7715912f8c53761210ab35480d919f682e33c5261fd72521a019d5eb9b9"
+        },
+        {
+          "path": "assets/dirt-block-2.png",
+          "size": 323,
+          "sha256": "b31abf3fc82ec793c5b8e77b39e457d6bb28d8075fe8f21c0d31e8d51e9efefb"
+        },
+        {
+          "path": "assets/dirt-block-3.png",
+          "size": 325,
+          "sha256": "c1be74df013823f823c48e68d38edc19ba626554d1aa7542acf105305646be77"
+        },
+        {
+          "path": "assets/flower-1.png",
+          "size": 132,
+          "sha256": "788daa9001dcdc70afc8519e3d8b7d20ffca483ccda2d0c6b77f42d334cc8cc5"
+        },
+        {
+          "path": "assets/flower-2.png",
+          "size": 132,
+          "sha256": "a7ec585c4356d4ec58ebf7e07de6ab1bf609e6d98a02ea702f8d7d19d7261932"
+        },
+        {
+          "path": "assets/flower-3.png",
+          "size": 133,
+          "sha256": "40d93ef01f45f7c7fa5f7d44856ad746a7264068d08d5e06b970f86770d6f762"
+        },
+        {
+          "path": "assets/grass-block-1.png",
+          "size": 358,
+          "sha256": "d50f33e1ab2b9c60d6fdd4fe7d5df5743f7aea503897a930d8fb552b82019005"
+        },
+        {
+          "path": "assets/grass-block-2.png",
+          "size": 345,
+          "sha256": "d258897d38b99d0cb5191a7f156c5a2ad1c2819a8a3637f0febe4516b0b0b2ad"
+        },
+        {
+          "path": "assets/grass-block-3.png",
+          "size": 354,
+          "sha256": "0f22e7fef8fc140769d68adc292f24a6ed0fab9ffb20c4ffd754b4ea051ba2c7"
+        },
+        {
+          "path": "assets/player-step.png",
+          "size": 182,
+          "sha256": "557e4a1c9f50e37c8775946502ffd1b41786328940577062b787ebeea4af5cd3"
+        },
+        {
+          "path": "assets/player.png",
+          "size": 182,
+          "sha256": "cf0e643fef8ead739854c08c9d0c750f95d644da4e67234e4a480e619dafdb1b"
+        },
+        {
+          "path": "assets/spruce-1-bottom.png",
+          "size": 184,
+          "sha256": "7bb19daad1b1bf57219ab0dfea26a79800284b2d466a2354b8502cb3d303c1a2"
+        },
+        {
+          "path": "assets/spruce-1-mid.png",
+          "size": 188,
+          "sha256": "90f6378224a721c8e8ff61670a3937d51457c38ec529a138e93dbf0baabf9d08"
+        },
+        {
+          "path": "assets/spruce-1-top.png",
+          "size": 183,
+          "sha256": "72d97f2324f8408a4e9108109feb77ded9a9831de361c5412862404c067bce1c"
+        },
+        {
+          "path": "assets/spruce-2-bottom.png",
+          "size": 195,
+          "sha256": "b739cbf35ac66980a7db70c026a8080ec2438ea0463a7d9325c4c73615871cfe"
+        },
+        {
+          "path": "assets/spruce-2-mid.png",
+          "size": 200,
+          "sha256": "ac6d182ccf6143fa3ba211fb609dd51fa043dd326a99987430049aefe1aec335"
+        },
+        {
+          "path": "assets/spruce-2-top.png",
+          "size": 181,
+          "sha256": "9c89036278315ef1b04c8ff47c60e9bfe0abd88d756c8d6d22fd2a37caa44ea2"
+        },
+        {
+          "path": "assets/spruce-3-bottom.png",
+          "size": 206,
+          "sha256": "b6f13938bf94628aa6776af19b21068b5fdb2a542919673f928ea68481fcb966"
+        },
+        {
+          "path": "assets/spruce-3-mid.png",
+          "size": 205,
+          "sha256": "4b3fc0f8eea5e77d9d7475b1dfcedd4ec9b8c73b7d9a8abd312295011f21d6ce"
+        },
+        {
+          "path": "assets/spruce-3-top.png",
+          "size": 183,
+          "sha256": "3cd16fe57fc63d1c10eee5e6a3f423a1f4a356c136feb6f62728fd4e26b2e05f"
+        },
+        {
+          "path": "assets/tuft-1.png",
+          "size": 152,
+          "sha256": "8949872448f445eda01aa86e581f52726bd96852cc178651b62ca16368671543"
+        },
+        {
+          "path": "assets/tuft-2.png",
+          "size": 143,
+          "sha256": "b2d8a2f34d20c39f3c67f8da99c7503c410a7bd880ce52bf0156b69fda82e603"
+        },
+        {
+          "path": "assets/tuft-3.png",
+          "size": 146,
+          "sha256": "e23d74c78a93fff481513c69f49212c64ff603caf5e30916216b65a60a07191c"
+        },
+        {
+          "path": "cover.png",
+          "size": 7377,
+          "sha256": "17e0e12b8a5ae964ebe35f1a6320267d8ce6bd340eed5bdf0ece1a15bfe3913e"
+        },
+        {
+          "path": "game.js",
+          "size": 24166,
+          "sha256": "52ebad9b3532091ad6ff4be5734622e6f624f6c77d7e826de4dfe23dc29f8f92"
+        },
+        {
+          "path": "generate-assets.py",
+          "size": 14047,
+          "sha256": "c1b815493dce310147b946896127f7c943d193c0d68a4ec392b95f0a681cdcbd"
+        },
+        {
+          "path": "index.html",
+          "size": 10898,
+          "sha256": "d54bc0a2f2405509de8d6771f7db58f8465483c4fdf0f9299672a0921e4e5448"
+        },
+        {
+          "path": "style.css",
+          "size": 6285,
+          "sha256": "6792ad1ae9511ddfd6672da2e6aa77d227d5acf8bd03704c7a636c4cf068e37c"
+        },
+        {
+          "path": "tests.mjs",
+          "size": 2749,
+          "sha256": "fa7291a605157433911f102f754af2a025c52c3d1dc7b9d3f2b49cf3aabfee8e"
         }
       ],
       "blocked": [],
