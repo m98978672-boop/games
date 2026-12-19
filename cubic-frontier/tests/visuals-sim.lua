@@ -42,6 +42,7 @@ local workspace=object('Workspace')
 workspace.CurrentCamera={CFrame=CFrame.new(0,6,0)}
 local world=object('Folder','CubicFrontierWorld'); workspace.children[world.Name]=world
 local round=object('Folder','Round'); round.Parent=world; world.children.Round=round
+local scenery=object('Folder','Scenery'); scenery.Parent=world;world.children.Scenery=scenery
 round.ChildAdded, round.ChildRemoved=signal(),signal()
 local model=object('Model','AllyBot'); model.Parent=round; round.children.Bot=model
 for _,name in ipairs({'Body','Head','LeftArm','RightArm','LeftLeg','RightLeg'}) do
@@ -51,22 +52,30 @@ local crystal=object('Part','Crystal'); crystal.Parent=round; round.children.Cry
 local shared=object('Folder','Shared'); shared.children.VisualMath=object('ModuleScript','VisualMath')
 local storage=object('ReplicatedStorage'); storage.children.Shared=shared
 local frame=signal()
-local services={Workspace=workspace,RunService={RenderStepped=frame},ReplicatedStorage=storage,
+local roster,textureCalls={},{}
+local services={Workspace=workspace,Players={GetPlayers=function() return roster end},RunService={RenderStepped=frame},ReplicatedStorage=storage,
     TweenService={Create=function(_,target,info,props) return {Play=function() tweens=tweens+1 end} end},
     Debris={AddItem=function(_,part,lifetime) assert(lifetime>0); scheduled=scheduled+1 end}}
 game={GetService=function(_,name) return assert(services[name],name) end}
 script={Parent={WaitForChild=function(_,name) assert(name=='PixelTiles'); return {Name=name} end}}
 require=function(module)
     if module.Name=='VisualMath' then return dofile('src/shared/VisualMath.lua') end
-    if module.Name=='PixelTiles' then return {new=function() return {available=false} end} end
+    if module.Name=='PixelTiles' then return {new=function() return {available=true,update=function(_,r,c,s,characters) textureCalls[#textureCalls+1]={round=r,camera=c,scenery=s,characters=characters} end} end} end
     error('unknown module')
 end
 local player=object('Player'); player.attrs.InMatch=true
+player.Character=object('Model','LocalCharacter')
+local localHead=object('Part','Head');localHead.Position=Vector3.new(0,1,0);player.Character.children.Head=localHead
+local other=object('Player');other.Character=object('Model','OtherCharacter')
+roster={player,other}
 local level=1
 local visuals=dofile('src/client/Visuals.lua').start(player,function() return level end)
 local original=model.children.LeftLeg.CFrame
 frame:Fire(0.5)
+assert(#textureCalls==1 and textureCalls[1].round==round and textureCalls[1].scenery==scenery and #textureCalls[1].characters==2 and textureCalls[1].characters[1]==player.Character and textureCalls[1].characters[2]==other.Character, 'renderer receives scenery, remote characters and local character in third person')
 assert(model.children.LeftLeg.CFrame ~= original, 'nearby NPC must be animated')
+localHead.Position=Vector3.new(0,6,0);frame:Fire(0.5)
+assert(#textureCalls[2].characters==1 and textureCalls[2].characters[1]==other.Character,'local character must be excluded in first person')
 local before=model.children.RightArm.CFrame
 model.attrs.Swing=1; model.children.Body.Position=Vector3.new(1,3,0)
 now=now+0.1; frame:Fire(0.1)

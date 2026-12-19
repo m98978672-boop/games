@@ -6,7 +6,13 @@ local function signal()
     return result
 end
 local meta,methods={},{}
-meta.__index=function(o,k) return methods[k] or o.props[k] end
+meta.__index=function(o,k)
+    if k=='CFrame' then return {PointToObjectSpace=function(_,c)
+        if o.props.localPosition then return o.props.localPosition end
+        local p=o.props.Position;return {X=c.X-p.X,Y=c.Y-p.Y,Z=c.Z-p.Z}
+    end} end
+    return methods[k] or o.props[k]
+end
 meta.__newindex=function(o,k,v)
     if k=='Parent' then
         local old=o.props.Parent
@@ -45,7 +51,7 @@ tiles:update(round,camera)
 local count=0
 for _,b in ipairs(blocks) do if #b.children>0 then count=count+1 end end
 assert(count==Tiles.MAX_REBUILDS,'one update must respect rebuild budget')
-for _=1,math.ceil(Tiles.MAX_PARTS/Tiles.MAX_REBUILDS)+2 do tiles:update(round,camera) end
+for _=1,math.ceil(Tiles.LIMITS.terrain/Tiles.MAX_REBUILDS)+2 do tiles:update(round,camera) end
 count=0
 for _,b in ipairs(blocks) do if #b.children>0 then
     count=count+1;assert(#b.children==3,'only camera-facing axes need pixel surfaces')
@@ -73,7 +79,7 @@ for _,b in ipairs(blocks) do if #b.children>0 then
         end end
     end
 end end
-assert(count==Tiles.MAX_PARTS,'must respect the nearby part budget')
+assert(count==Tiles.LIMITS.terrain,'must respect the terrain quota')
 local original=blocks[1].children[1].children[1].BackgroundColor3
 blocks[1].Color=Color3.fromRGB(130,80,50);blocks[1].signals.Color:Fire()
 local changed=blocks[1].children[1].children[1].BackgroundColor3
@@ -102,15 +108,19 @@ local cases={
     {'VoxelChunk','VoxelKind','Top','Grass'}, {'VoxelChunk','VoxelKind','Dirt','Dirt'},
     {'VoxelChunk','VoxelKind','Stone','Stone'}, {'VoxelChunk','VoxelKind','Ore','Ore'},
     {'StoneDeposit','ResourceKind','Stone','Stone'}, {'DirtDeposit','ResourceKind','Dirt','Dirt'},
-    {'OreDeposit','ResourceKind','Ore','Ore'}, {'TreeWood','ResourceKind','Wood','Wood'},
-    {'TreeLeaf','ResourceKind','Leaf','Leaf'}, {'MobGateBlock','ResourceKind','Stone','Stone'},
-    {'Clay1Block','Constructed',true,'Dirt'}, {'Masonry1Block','Constructed',true,'Stone'},
+    {'OreDeposit','ResourceKind','Ore','Ore'}, {'TreeWood','ResourceKind','Wood','WoodTop'},
+    {'TreeLeaf','ResourceKind','Leaf','Leaf'}, {'MobGateBlock','ResourceKind','Stone','Brick'},
+    {'Clay1Block','Constructed',true,'Dirt'}, {'Masonry1Block','Constructed',true,'Brick'},
     {'Alloy1Block','Constructed',true,'Reinforced'},
 }
 for _,case in ipairs(cases) do
     local world=object('Folder','Round');local part=object('Part',case[1]);part.attrs[case[2]]=case[3]
-    if case[1]=='VoxelChunk' then part.attrs.VoxelChunk=true end
-    part.Color=Color3.fromRGB(table.unpack(art[case[4]].base));part.Parent=world
+    if case[1]=='VoxelChunk' then
+        part.attrs.VoxelChunk=true
+        local vw=object('Folder','VoxelWorld');vw.Parent=world
+        local ch=object('Folder','Chunk');ch.Parent=vw;part.Parent=ch
+    else part.Parent=world end
+    part.Color=Color3.fromRGB(table.unpack(art[case[4]].base))
     local renderer=Tiles.new();local cam={CFrame={Position={X=0,Y=10,Z=0}}};renderer:update(world,cam)
     assert(#part.children==3,case[1]..' is not eligible')
     local face=part.children[1];local image=art[case[4]];local pixels={}
@@ -126,4 +136,87 @@ for _,case in ipairs(cases) do
     end end
     renderer:destroy();assert(#part.children==0 and not part.signals.Color.fn,'render cleanup must disconnect and destroy')
 end
-print('Pixel tiles: complete 16x16 source image, exact rendering, bounded updates and no image APIs passed')
+-- Mixed environments, characters and all 20 materials are tested in one scene.
+local function checkImage(face,name)
+    local image=art[name];local pixels={}
+    assert(face and face.CanvasSize.X==16 and face.CanvasSize.Y==16,name..' must fit one tile')
+    for i=0,255 do pixels[i]=face.children[1].BackgroundColor3 end
+    for _,frame in ipairs(face.children) do if frame.Name=='PixelInk' then
+        for y=frame.Position.Y,frame.Position.Y+frame.Size.Y-1 do for x=frame.Position.X,frame.Position.X+frame.Size.X-1 do
+            pixels[y*16+x]=frame.BackgroundColor3
+        end end
+    end end
+    for y=0,15 do for x=0,15 do
+        local rgb=image.palette[tonumber(image.rows[y+1]:sub(x+1,x+1))+1]; local color=pixels[y*16+x]
+        assert(math.abs(color.R*255-rgb[1])<0.001 and math.abs(color.G*255-rgb[2])<0.001 and math.abs(color.B*255-rgb[3])<0.001,name..' pixel mismatch')
+    end end
+end
+local scene=object('Folder','Scenery');local mix=object('Folder','Round')
+local sceneryCases={{'LobbyPath','Cobble'},{'IdeaStandBoard','Planks'},{'VoxelWall','Bedrock'},{'LobbyPillar','Brick'}}
+local sceneParts={}
+for _,case in ipairs(sceneryCases) do
+    local p=object('Part',case[1]); p.Color=Color3.fromRGB(table.unpack(art[case[2]].base));p.Parent=scene;sceneParts[#sceneParts+1]=p
+end
+local crystal=object('Part','Crystal');crystal.Color=Color3.fromRGB(table.unpack(art.Crystal.base));crystal.Parent=mix
+local beacon=object('Part','HealingBeacon');beacon.Color=Color3.fromRGB(table.unpack(art.Crystal.base));beacon.Parent=mix
+local actorCases={{'Zombie','Zombie'},{'Skeleton','Skeleton'},{'Creeper','Creeper'},{'Boss','Boss'}}
+local actorParts={}
+for _,case in ipairs(actorCases) do
+    local npc=object('Model','Enemy');npc.attrs.MobKind=case[1];npc.Parent=mix
+    local body=object('Part','Body');body.Color=Color3.fromRGB(128,128,128);body.Parent=npc
+    local head=object('Part','Head');head.Parent=npc
+    actorParts[#actorParts+1]={body=body,head=head,pattern=case[2]}
+end
+local ally=object('Model','AllyBot');ally.Parent=mix
+local allyBody=object('Part','Body');allyBody.Color=Color3.fromRGB(128,128,128);allyBody.Parent=ally
+local allyArm=object('Part','LeftArm');allyArm.Color=Color3.fromRGB(128,128,128);allyArm.Parent=ally
+local other=object('Model','OtherPlayer')
+local otherBody=object('Part','Torso');otherBody.Color=Color3.fromRGB(128,128,128);otherBody.Parent=other
+local otherHead=object('Part','Head');otherHead.Parent=other
+local renderer=Tiles.new();local cam={CFrame={Position={X=0,Y=10,Z=0}}}
+for _=1,12 do renderer:update(mix,cam,scene,{other}) end
+for i,case in ipairs(sceneryCases) do checkImage(sceneParts[i].children[1],case[2]) end
+checkImage(crystal.children[1],'Crystal');checkImage(beacon.children[1],'Crystal')
+for _,entry in ipairs(actorParts) do checkImage(entry.body.children[1],entry.pattern);assert(#entry.head.children==0,'enemy faces must remain visible') end
+checkImage(allyBody.children[1],'Cloth');checkImage(allyArm.children[1],'Skin')
+checkImage(otherBody.children[1],'Cloth');assert(#otherHead.children==0,'player face must remain visible')
+-- Grass side and log end must select different images than the top/side.
+local top=object('Part','VoxelChunk');top.attrs.VoxelKind='Top';top.attrs.VoxelChunk=true;top.Color=Color3.fromRGB(table.unpack(art.Grass.base))
+local vw=object('Folder','VoxelWorld');vw.Parent=mix;local ch=object('Folder','Chunk');ch.Parent=vw;top.Parent=ch
+local wood=object('Part','TreeWood');wood.attrs.ResourceKind='Wood';wood.Color=Color3.fromRGB(table.unpack(art.Wood.base));wood.Parent=mix
+for _=1,8 do renderer:update(mix,cam,scene,{other}) end
+checkImage(top.children[1],'Grass');checkImage(top.children[2],'GrassSide')
+checkImage(wood.children[1],'WoodTop');checkImage(wood.children[2],'Wood')
+-- Local camera coordinates, not world coordinates, choose rotated faces.
+crystal.localPosition={X=-10,Y=-10,Z=-10};for _=1,8 do renderer:update(mix,cam,scene,{other}) end
+assert(crystal.children[1].Face=='Bottom' and crystal.children[2].Face=='Front' and crystal.children[3].Face=='Left','rotated parts use local face coordinates')
+assert(renderer.frameCount<=Tiles.MAX_FRAMES)
+for group,count in pairs(renderer.framesByGroup) do assert(count<=Tiles.FRAME_LIMITS[group],group..' frame cap exceeded') end
+-- Removing a character or a scenery group must remove frames and connections.
+renderer:update(mix,cam,nil,{})
+assert(#otherBody.children==0 and not otherBody.signals.Color.fn and #sceneParts[1].children==0,'unselected characters and scenery must be cleaned')
+renderer:destroy();assert(renderer.frameCount==0)
+-- Crowded, simultaneous groups retain independent quotas instead of letting
+-- terrain or moving entities starve everything else.
+local crowded=object('Folder','Round');local terrain=object('Folder','VoxelWorld');terrain.Parent=crowded
+local cc=object('Folder','Chunk');cc.Parent=terrain
+local map=object('Folder','Scenery')
+for i=1,30 do
+    local block=object('Part','VoxelChunk');block.attrs.VoxelChunk=true;block.attrs.VoxelKind='Stone';block.Position={X=i/10,Y=0,Z=0};block.Parent=cc
+    local built=object('Part','StoneBlock');built.attrs.Constructed=true;built.Position={X=i/10,Y=0,Z=0};built.Parent=crowded
+    local mapPart=object('Part','LobbyPillar');mapPart.Position={X=i/10,Y=0,Z=0};mapPart.Parent=map
+    local bot=object('Model','AllyBot');bot.Parent=crowded
+    local body=object('Part','Body');body.Position={X=i/10,Y=0,Z=0};body.Parent=bot
+end
+local stress=Tiles.new();cam.CFrame.Position={X=0,Y=10,Z=0}
+for _=1,20 do stress:update(crowded,cam,map,{}) end
+local counts={terrain=0,objects=0,scenery=0,actors=0}
+for _,record in pairs(stress.active) do counts[record.category]=counts[record.category]+1 end
+for category,limit in pairs(Tiles.LIMITS) do
+    assert(counts[category]==limit,category..' must receive its reserved quota in a mixed scene')
+    assert(stress.framesByGroup[category]<=Tiles.FRAME_LIMITS[category],category..' exceeds frame budget')
+end
+assert(stress.frameCount<=Tiles.MAX_FRAMES)
+stress:update(nil,nil,nil,nil);assert(stress.frameCount==0,'loss of camera/world must release every UI frame')
+stress:destroy()
+print('Pixel tiles: 16x16 rendering, scenery, NPCs, players, rotated faces, quotas and cleanup passed')

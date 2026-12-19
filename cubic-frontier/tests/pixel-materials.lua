@@ -1,6 +1,6 @@
 -- The material data describes complete 16x16 images, not sparse decorations.
 local art=dofile('src/client/PixelMaterials.lua')
-local names={'Grass','Dirt','Stone','Ore','Wood','Leaf','Reinforced'}
+local names={'Grass','Dirt','Stone','Ore','Wood','Leaf','Reinforced','GrassSide','WoodTop','Planks','Brick','Cobble','Bedrock','Crystal','Cloth','Skin','Zombie','Skeleton','Creeper','Boss'}
 for _,name in ipairs(names) do
     local image=assert(art[name])
     assert(#image.rows==16 and #image.base==3)
@@ -22,4 +22,4 @@ for _,name in ipairs(names) do
         assert(pixels[y*16+x]==expected,name..' must reproduce every original pixel')
     end end
 end
-print('Pixel materials: seven complete 16x16 images and exact rectangle reconstruction passed')
+print('Pixel materials: twenty complete 16x16 images and exact rectangle reconstruction passed')

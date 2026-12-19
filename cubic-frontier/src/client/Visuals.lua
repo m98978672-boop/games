@@ -1,5 +1,6 @@
 -- Client-only presentation. Neither poses nor particles affect server simulation.
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -98,7 +99,22 @@ function Visuals.start(player, quality)
             local world = Workspace:FindFirstChild("CubicFrontierWorld")
             local current = world and world:FindFirstChild("Round")
             if current ~= round then bindRound(current) end
-            if pixelTiles.available then pixelTiles:update(round, Workspace.CurrentCamera) end
+            if pixelTiles.available then
+                local characters = {}
+                local camera = Workspace.CurrentCamera
+                for _, other in ipairs(Players:GetPlayers()) do
+                    local character = other.Character
+                    if character then
+                        local head = other == player and character:FindFirstChild("Head")
+                        -- Don't draw the local rig around the camera in first person.
+                        if other ~= player or (camera and head and head:IsA("BasePart")
+                            and (camera.CFrame.Position - head.Position).Magnitude > 4) then
+                            characters[#characters + 1] = character
+                        end
+                    end
+                end
+                pixelTiles:update(round, Workspace.CurrentCamera, world and world:FindFirstChild("Scenery"), characters)
+            end
             local crystal = round and round:FindFirstChild("Crystal")
             if crystal ~= lightCrystal then
                 if light then light:Destroy(); light = nil end
