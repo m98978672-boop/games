@@ -244,6 +244,33 @@ def make_planks():
     return px
 
 
+def make_tree_bark(kind):
+    colors = {"birch": ("#e9e7dd", "#bebbb1", "#3e3a36"),
+              "pine": ("#6c4931", "#533625", "#38251d"),
+              "spruce": ("#64432c", "#493022", "#302119")}
+    base, shadow, mark = colors[kind]
+    rng = random.Random({"birch": 3101, "pine": 3102, "spruce": 3103}[kind])
+    px = [[rgba(base if (x % 5 not in (0, 1) or y % 4 == 0) else shadow) for x in range(16)] for y in range(16)]
+    for _ in range(20):
+        x, y = rng.randrange(16), rng.randrange(16)
+        px[y][x] = rgba(mark if kind == "birch" else shadow)
+    return px
+
+
+def make_tree_end(kind):
+    colors = {"birch": ("#eee9da", "#b7a994"), "pine": ("#b58050", "#765237"), "spruce": ("#ae8053", "#6b4a32")}
+    base, rings = colors[kind]
+    return [[rgba(rings if max(abs(x - 7.5), abs(y - 7.5)) in (2.5, 5.5, 7.5) else base) for x in range(16)] for y in range(16)]
+
+
+def make_tree_leaves(kind):
+    shades = {"oak": ("#3f8737", "#33702e", "#5da34d"), "birch": ("#70a54c", "#57893c", "#8fbb64"),
+              "pine": ("#285f4a", "#204d3e", "#3c795e"), "spruce": ("#345c36", "#284b2d", "#477448")}
+    base, dark, light = shades[kind]
+    rng = random.Random({"oak": 7201, "birch": 7202, "pine": 7203, "spruce": 7204}[kind])
+    return [[rgba(rng.choices((base, dark, light), (6, 2, 2))[0]) for x in range(16)] for y in range(16)]
+
+
 def make_surface_block(base, specks, seed):
     rng = random.Random(seed)
     return [[rgba(rng.choice(specks) if rng.random() < 0.32 else base) for x in range(SIZE)] for y in range(SIZE)]
@@ -838,6 +865,11 @@ def main():
         tiles[f"spruce-{v}-mid"] = spruce_layer(v, SPRUCE_MID_W, 1)
         tiles[f"spruce-{v}-bottom"] = spruce_layer(v, SPRUCE_BOTTOM_W, 2)
     tiles["log"] = make_log()
+    for kind in ("birch", "pine", "spruce"):
+        tiles[f"{kind}-log"] = make_tree_bark(kind)
+        tiles[f"{kind}-log-top"] = make_tree_end(kind)
+    for kind in ("oak", "birch", "pine", "spruce"):
+        tiles[f"{kind}-leaves"] = make_tree_leaves(kind)
     for v in (1, 2, 3):
         tiles[f"coal-block-{v}"] = make_coal(v)
         tiles[f"iron-block-{v}"] = make_iron(v)

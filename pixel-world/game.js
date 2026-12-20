@@ -13,10 +13,11 @@
  * Рендер — Three.js (копия в vendor/, как в isocity), текстуры — один атлас из PNG.
  */
 import * as THREE from './vendor/three.module.js';
+import { treeShape } from './tree-shapes.mjs';
 
 const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
 const SAVE_KEY = 'pixel-world-3d-save-v4';
-const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11, SAND: 12, CLAY: 13 };
+const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11, SAND: 12, CLAY: 13, BIRCH_LOG: 14, PINE_LOG: 15, SPRUCE_LOG: 16, OAK_LEAVES: 17, BIRCH_LEAVES: 18, PINE_LEAVES: 19, SPRUCE_LEAVES: 20 };
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
 function treeLayerCount(stage) { return stage <= 1 ? 3 : stage === 2 ? 4 : 5; }
@@ -30,7 +31,7 @@ const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 const TEXTURES = [
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'grass-block-1', 'grass-block-2', 'grass-block-3',
-  'log', 'log-top', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'clay',
+  'log', 'log-top', 'birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'clay',
   'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
   'birch-1-top', 'birch-1-mid', 'birch-1-bottom',
   'pine-1-top', 'pine-1-mid', 'pine-1-bottom',
@@ -55,10 +56,10 @@ const TOOL_HINTS = {
   log: 'Бревно: сруби дерево за ЛКМ по стволу. Из бревна крафтятся доски.',
   planks: 'Доски: крафт из бревна (1 бревно → 4 доски). ПКМ ставит блок досок.',
   stonebrick: 'Каменные кирпичи: крафт из 4 камней. ПКМ ставит блок кирпичей.',
-  spruce: 'Ёлочка: ПКМ по верху блока травы — вырастет ёлочка из 3 картинок (низ, середина, верхушка).',
-  oak: 'Дуб: ПКМ по верху блока травы — широкое дерево из 3 картинок. Рубится в брёвна и саженец.',
-  birch: 'Берёза: ПКМ по верху блока травы — светлое дерево с белым стволом из 3 картинок.',
-  pine: 'Сосна: ПКМ по верху блока травы — стройное бирюзовое дерево из 3 картинок.',
+  spruce: 'Еловый саженец растёт в дерево из блоков.',
+  oak: 'Дубовый саженец вырастает в дерево из блоков.',
+  birch: 'Берёзовый саженец вырастает в дерево с белым блочным стволом.',
+  pine: 'Сосновый саженец вырастает в высокое дерево из блоков.',
   tuft: 'Пучок травы: ПКМ по верху блока травы — один из трёх пучков (tuft-1..3).',
   flower: 'Цветок: ПКМ по верху блока травы — мак, лютик или ромашка.',
   sword: 'Деревянный меч: ЛКМ по мобу — урон. Правый клик ничего не ставит.',
@@ -66,8 +67,10 @@ const TOOL_HINTS = {
   chest: 'Сундук: ломай, чтобы забрать лут из подземелья.',
   eraser: 'Убрать: клик ломает блок или убирает дерево, пучок или цветок.',
 };
+Object.assign(TOOL_HINTS, { birch_log: 'Берёзовое бревно', pine_log: 'Сосновое бревно', spruce_log: 'Еловое бревно' });
 const TOOL_KEYS = ['grass', 'dirt', 'stone', 'log', 'planks', 'stonebrick', 'spruce', 'oak', 'birch', 'pine', 'tuft', 'flower', 'eraser', 'sword', 'isword'];
 const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', sand: 'Песок', clay: 'Глина', stone: 'Камень', log: 'Бревно', planks: 'Доски', stonebrick: 'Каменные кирпичи', spruce: 'Ёлочка', oak: 'Дуб', birch: 'Берёза', pine: 'Сосна', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать', stick: 'Палки', wpick: 'Деревянная кирка', spick: 'Каменная кирка' };
+Object.assign(TOOL_NAMES, { birch_log: 'Берёзовое бревно', pine_log: 'Сосновое бревно', spruce_log: 'Еловое бревно', oak_leaves: 'Листва дуба', birch_leaves: 'Листва берёзы', pine_leaves: 'Хвоя сосны', spruce_leaves: 'Хвоя ели' });
 const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backslash', 'BracketLeft', 'BracketRight'];
 
 const $ = (id) => document.getElementById(id);
@@ -102,6 +105,7 @@ function hash3(x, y, z) {
 
 /* ------------------------------------------------------------ мир (воксели) */
 let tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
+let voxelTrees = new Map(), treeBlockOwners = new Map();
 let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — блок травы (его y)
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
@@ -208,7 +212,7 @@ function generateWorld(newSeed) {
   seed = newSeed >>> 0;
   const rand = engineRng(seed);
   tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
-  decorByKey = new Map();
+  decorByKey = new Map(); voxelTrees = new Map(); treeBlockOwners = new Map();
   dungeonSpawns = [];
   grassCandidates.clear(); grassClock = 0;
   const coarse = valueNoiseGrid(rand, 5);
@@ -257,11 +261,99 @@ function generateWorld(newSeed) {
       }
     }
   }
+  convertLegacyTrees(true, false);
   respawn();
   stats = { broken: 0, placed: 0 };
   inv = starterInventory();
   hotbarSlots = Array(9).fill(null); inventoryStacks = Array(36).fill(null); selectedSlot = 0; tool = null;
 }
+// Старые деревья-спрайты остаются саженцами; выросшие деревья живут в обычных вокселях.
+const TREE_BLOCKS = {
+  oak: { log: T.LOG, leaves: T.OAK_LEAVES, item: 'log' },
+  birch: { log: T.BIRCH_LOG, leaves: T.BIRCH_LEAVES, item: 'birch_log' },
+  pine: { log: T.PINE_LOG, leaves: T.PINE_LEAVES, item: 'pine_log' },
+  spruce: { log: T.SPRUCE_LOG, leaves: T.SPRUCE_LEAVES, item: 'spruce_log' },
+};
+const TREE_TILE_ITEMS = { [T.LOG]: 'log', [T.BIRCH_LOG]: 'birch_log', [T.PINE_LOG]: 'pine_log', [T.SPRUCE_LOG]: 'spruce_log',
+  [T.OAK_LEAVES]: 'oak_leaves', [T.BIRCH_LEAVES]: 'birch_leaves', [T.PINE_LEAVES]: 'pine_leaves', [T.SPRUCE_LEAVES]: 'spruce_leaves' };
+function treeKey(d) { return d.x + ',' + d.z; }
+function treeCells(d, stage = d.stage) {
+  return treeShape(d.type, stage).map(p => ({ x: d.x + p.x, y: d.gy + 1 + p.y, z: d.z + p.z, tile: TREE_BLOCKS[d.type][p.kind], kind: p.kind }));
+}
+function refreshTreeChunks(cells) {
+  const chunks = new Set();
+  for (const p of cells) {
+    const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK);
+    for (const [dx, dz] of [[0,0], ...(p.x % CHUNK === 0 ? [[-1,0]] : []), ...(p.x % CHUNK === CHUNK-1 ? [[1,0]] : []), ...(p.z % CHUNK === 0 ? [[0,-1]] : []), ...(p.z % CHUNK === CHUNK-1 ? [[0,1]] : [])]) {
+      if (cx + dx >= 0 && cz + dz >= 0 && cx + dx < NCX && cz + dz < NCZ) chunks.add((cx + dx) + ',' + (cz + dz));
+    }
+  }
+  for (const key of chunks) { const [cx, cz] = key.split(',').map(Number); buildChunk(cx, cz); }
+}
+function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
+  if (!TREE_BLOCKS[d.type] || tileAt(d.x, d.gy, d.z) !== T.GRASS) return false;
+  const key = treeKey(d), current = voxelTrees.get(key);
+  if (current && current.gy !== d.gy) return false;
+  const missing = new Set(current?.missing || []);
+  const allCells = treeCells(d, stage);
+  if (allCells.some(p => !inWorld(p.x, p.y, p.z))) return false;
+  const cells = allCells.filter(p => !missing.has(idx(p.x, p.y, p.z)));
+  const removeDecor = new Map();
+  for (const p of cells) {
+    const id = idx(p.x, p.y, p.z), own = treeBlockOwners.get(id) === key;
+    if (tileAt(p.x, p.y, p.z) !== T.AIR && !own) return false;
+    if (checkPlayer && !own && cellOverlapsPlayer(p.x, p.y, p.z)) return false;
+    const other = decorAtCell(p.x, p.y, p.z);
+    if (other && other !== d) {
+      if (isTreeType(other.type) || other.planted) return false;
+      removeDecor.set(treeKey(other), other);
+    }
+  }
+  const changed = [];
+  if (current) {
+    for (const p of treeCells(current)) {
+      if (!inWorld(p.x, p.y, p.z)) continue;
+      const id = idx(p.x, p.y, p.z);
+      if (treeBlockOwners.get(id) === key) { tiles[id] = T.AIR; treeBlockOwners.delete(id); changed.push(p); }
+    }
+  }
+  for (const k of removeDecor.keys()) decorByKey.delete(k);
+  decorByKey.delete(key);
+  for (const p of cells) { const id = idx(p.x, p.y, p.z); tiles[id] = p.tile; treeBlockOwners.set(id, key); changed.push(p); }
+  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 30000 + Math.random() * 30000 : 0 };
+  voxelTrees.set(key, record);
+  if (!deferMesh) { refreshTreeChunks(changed); rebuildDecor(); scheduleSave(); }
+  return true;
+}
+function restoreVoxelTrees(saved) {
+  if (!Array.isArray(saved)) return;
+  for (const d of saved) {
+    if (!d || !TREE_BLOCKS[d.type] || !Number.isInteger(d.x) || !Number.isInteger(d.z) || !Number.isInteger(d.gy) || ![2,3].includes(d.stage)) continue;
+    const key = treeKey(d), missing = new Set(Array.isArray(d.missing) ? d.missing.filter(Number.isSafeInteger) : []);
+    d.missing = [...missing]; d.nextGrowAt = Number.isFinite(d.nextGrowAt) ? d.nextGrowAt : Date.now() + 30000;
+    voxelTrees.set(key, d);
+    for (const p of treeCells(d)) if (inWorld(p.x, p.y, p.z)) {
+      const id = idx(p.x, p.y, p.z);
+      if (!missing.has(id) && tiles[id] === p.tile) treeBlockOwners.set(id, key);
+    }
+  }
+}
+function convertLegacyTrees(deferMesh, checkPlayer = true) {
+  for (const d of [...decorByKey.values()]) {
+    if (!isTreeType(d.type)) continue;
+    const stage = Math.min(3, Math.max(1, d.stage || 1));
+    if (stage > 1 && materializeTree(d, stage, deferMesh, checkPlayer)) continue;
+    d.stage = 1;
+    if (!d.nextGrowAt || d.nextGrowAt < 1000000000000) d.nextGrowAt = Date.now() + 30000 + Math.random() * 45000;
+  }
+}
+function forgetTreeBlock(id) {
+  const key = treeBlockOwners.get(id); if (!key) return;
+  const tree = voxelTrees.get(key);
+  if (tree && !tree.missing.includes(id)) tree.missing.push(id);
+  treeBlockOwners.delete(id);
+}
+
 function pruneDecor() {
   for (const [key, d] of decorByKey) {
     if (tileAt(d.x, d.gy, d.z) !== T.GRASS) decorByKey.delete(key);
@@ -346,6 +438,13 @@ function blockTexName(t, face, v) {
   if (t === T.SAND) return 'sand';
   if (t === T.CLAY) return 'clay';
   if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
+  if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
+  if (t === T.PINE_LOG) return face.kind === 'side' ? 'pine-log' : 'pine-log-top';
+  if (t === T.SPRUCE_LOG) return face.kind === 'side' ? 'spruce-log' : 'spruce-log-top';
+  if (t === T.OAK_LEAVES) return 'oak-leaves';
+  if (t === T.BIRCH_LEAVES) return 'birch-leaves';
+  if (t === T.PINE_LEAVES) return 'pine-leaves';
+  if (t === T.SPRUCE_LEAVES) return 'spruce-leaves';
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
   if (t === T.COAL) return 'coal-block-' + v;
@@ -532,6 +631,7 @@ function buildHand() {
   const planksMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['planks']) });
   const brickMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['stonebrick']) });
   const chestMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['chest']) });
+  const treeMaterial = name => new THREE.MeshBasicMaterial({ map: texFromImage(images[name]) });
   const mkCube = (mats) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), mats);
     m.rotation.set(0.35, 0.7, 0);
@@ -553,6 +653,8 @@ function buildHand() {
     log: mkCube([logMat, logMat, logTopMat, logTopMat, logMat, logMat]),
     planks: mkCube([planksMat, planksMat, planksMat, planksMat, planksMat, planksMat]),
     stonebrick: mkCube([brickMat, brickMat, brickMat, brickMat, brickMat, brickMat]),
+    ...Object.fromEntries(['birch', 'pine', 'spruce'].map(kind => { const side = treeMaterial(kind + '-log'), top = treeMaterial(kind + '-log-top'); return [kind + '_log', mkCube([side, side, top, top, side, side])]; })),
+    ...Object.fromEntries(['oak', 'birch', 'pine', 'spruce'].map(kind => [kind + '_leaves', mkCube(Array(6).fill(treeMaterial(kind + '-leaves')))])),
     spruce: mkPlane('spruce-1-mid'),
     oak: mkPlane('oak-1-mid'),
     birch: mkPlane('birch-1-mid'),
@@ -682,25 +784,8 @@ function doBreak() {
     return true;
   }
   const hit = raycastVoxel();
-  if (!hit) return false;
-  swingT = 1;
-  playSwing();
-  if (hit.type === 'decor') {
-    if (isTreeType(hit.decor.type)) startTreeFall(hit.decor);
-    else decorByKey.delete(hit.decor.x + ',' + hit.decor.z);
-    playBreak('decor');
-  } else {
-    const [x, y, z] = hit.cell;
-    if (cellOverlapsPlayer(x, y, z)) { playError(); return false; }
-    const wasTile = tiles[idx(x, y, z)];
-    tiles[idx(x, y, z)] = T.AIR;
-    playBreak(wasTile === T.GRASS ? 'grass' : 'dirt');
-  }
-  stats.broken++;
-  if (hit.type === 'decor') rebuildDecor();
-  else markBlockDirty(hit.cell[0], hit.cell[1], hit.cell[2]);
-  scheduleSave();
-  updateStatLabel();
+  if (!hit || (hit.type === 'block' && hit.tile === T.BEDROCK)) return false;
+  completeMine(hit);
   return true;
 }
 function doPlace() {
@@ -711,7 +796,7 @@ function doPlace() {
   if (tool === 'sword' || tool === 'isword') return false;   // меч не ставит блоки
   swingT = 1;
   playSwing();
-  const blockTile = { grass: T.GRASS, dirt: T.DIRT, sand: T.SAND, clay: T.CLAY, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
+  const blockTile = { grass: T.GRASS, dirt: T.DIRT, sand: T.SAND, clay: T.CLAY, stone: T.STONE, log: T.LOG, birch_log: T.BIRCH_LOG, pine_log: T.PINE_LOG, spruce_log: T.SPRUCE_LOG, oak_leaves: T.OAK_LEAVES, birch_leaves: T.BIRCH_LEAVES, pine_leaves: T.PINE_LEAVES, spruce_leaves: T.SPRUCE_LEAVES, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
   if (blockTile) {
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ по блоку'); return false; }
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
@@ -731,7 +816,7 @@ function doPlace() {
       if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) { playError(); return false; }
     }
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ'); return false; }
-    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1, stage: 1, planted: true, nextGrow: nowSec() + TREE_GROW_MS });
+    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1, stage: 1, planted: true, nextGrowAt: Date.now() + 30000 });
     inv[tool]--; updateInventoryUI();
     playPlant();
     rebuildDecor();
@@ -751,7 +836,14 @@ const ITEM_DEFS = [
   { type: 'sand', name: 'Песок', img: 'assets/sand.png' },
   { type: 'clay', name: 'Глина', img: 'assets/clay.png' },
   { type: 'stone', name: 'Камень', img: 'assets/stone-block-1.png' },
-  { type: 'log', name: 'Бревно', img: 'assets/log.png' },
+  { type: 'log', name: 'Дубовое бревно', img: 'assets/log.png' },
+  { type: 'birch_log', name: 'Берёзовое бревно', img: 'assets/birch-log.png' },
+  { type: 'pine_log', name: 'Сосновое бревно', img: 'assets/pine-log.png' },
+  { type: 'spruce_log', name: 'Еловое бревно', img: 'assets/spruce-log.png' },
+  { type: 'oak_leaves', name: 'Листва дуба', img: 'assets/oak-leaves.png' },
+  { type: 'birch_leaves', name: 'Листва берёзы', img: 'assets/birch-leaves.png' },
+  { type: 'pine_leaves', name: 'Хвоя сосны', img: 'assets/pine-leaves.png' },
+  { type: 'spruce_leaves', name: 'Хвоя ели', img: 'assets/spruce-leaves.png' },
   { type: 'planks', name: 'Доски', img: 'assets/planks.png' },
   { type: 'stonebrick', name: 'Каменные кирпичи', img: 'assets/stonebrick.png' },
   { type: 'spruce', name: 'Ёлочка', img: 'assets/spruce-1-mid.png' },
@@ -779,7 +871,7 @@ function itemDef(type) { return ITEM_DEFS.find((d) => d.type === type); }
 const BLOCK_ICON_TEXTURES = {
   grass: ['grass-top-1', 'grass-block-1'], dirt: ['dirt-block-1', 'dirt-block-1'],
   stone: ['stone-block-1', 'stone-block-1'], sand: ['sand', 'sand'], clay: ['clay', 'clay'],
-  log: ['log-top', 'log'], planks: ['planks', 'planks'], stonebrick: ['stonebrick', 'stonebrick'],
+  log: ['log-top', 'log'], birch_log: ['birch-log-top', 'birch-log'], pine_log: ['pine-log-top', 'pine-log'], spruce_log: ['spruce-log-top', 'spruce-log'], oak_leaves: ['oak-leaves', 'oak-leaves'], birch_leaves: ['birch-leaves', 'birch-leaves'], pine_leaves: ['pine-leaves', 'pine-leaves'], spruce_leaves: ['spruce-leaves', 'spruce-leaves'], planks: ['planks', 'planks'], stonebrick: ['stonebrick', 'stonebrick'],
   chest: ['chest', 'chest'], workbench: ['workbench', 'workbench'],
 };
 const itemIconCache = new Map();
@@ -944,6 +1036,9 @@ function updateInventoryUI() {
 /* крафт: простые рецепты как в Minecraft, без лишнего (порталов и измерениям нечего делать) */
 const RECIPES = [
   { id: 'planks', out: 'planks', outN: 4, needs: { log: 1 } },
+  { id: 'birch_planks', out: 'planks', outN: 4, needs: { birch_log: 1 } },
+  { id: 'pine_planks', out: 'planks', outN: 4, needs: { pine_log: 1 } },
+  { id: 'spruce_planks', out: 'planks', outN: 4, needs: { spruce_log: 1 } },
   { id: 'sticks', out: 'stick', outN: 4, needs: { planks: 2 } },
   { id: 'workbench', out: 'workbench', outN: 1, needs: { planks: 4 } },
   { table: true, id: 'wpick', out: 'wpick', outN: 1, needs: { planks: 3, stick: 2 } },
@@ -965,7 +1060,7 @@ function canCraft(r) {
 }
 // Рецепты задаются как фигуры; пустые края сетки не влияют на результат.
 const CRAFT_PATTERNS = {
-  planks: [['log']], sticks: [['planks'], ['planks']],
+  planks: [['log']], birch_planks: [['birch_log']], pine_planks: [['pine_log']], spruce_planks: [['spruce_log']], sticks: [['planks'], ['planks']],
   workbench: [['planks', 'planks'], ['planks', 'planks']],
   wpick: [['planks', 'planks', 'planks'], [null, 'stick', null], [null, 'stick', null]],
   spick: [['stone', 'stone', 'stone'], [null, 'stick', null], [null, 'stick', null]],
@@ -1077,6 +1172,8 @@ function buildDropMaterials() {
     dirt: dirtM, sand: cube('sand'), clay: cube('clay'), stone: cube('stone-block-1'),
     log: [logM, logM, cube('log-top'), cube('log-top'), logM, logM],
     planks: cube('planks'), stonebrick: cube('stonebrick'),
+    ...Object.fromEntries(['birch', 'pine', 'spruce'].map(k => { const side = cube(k + '-log'), top = cube(k + '-log-top'); return [k + '_log', [side, side, top, top, side, side]]; })),
+    ...Object.fromEntries(['oak', 'birch', 'pine', 'spruce'].map(k => [k + '_leaves', cube(k + '-leaves')])) ,
     spruce: plane('spruce-1-mid'), oak: plane('oak-1-mid'), birch: plane('birch-1-mid'), pine: plane('pine-1-mid'),
     tuft: plane('tuft-1'), flower: plane('flower-1'),
     coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'), workbench: cube('workbench'),
@@ -1196,7 +1293,8 @@ function hardnessOf(hit) {
   if (hit.tile === T.DIRT) return 0.45;
   if (hit.tile === T.SAND) return 0.5;
   if (hit.tile === T.CLAY) return 0.6;
-  if (hit.tile === T.LOG) return 1.1;
+  if ([T.LOG, T.BIRCH_LOG, T.PINE_LOG, T.SPRUCE_LOG].includes(hit.tile)) return 1.1;
+  if ([T.OAK_LEAVES, T.BIRCH_LEAVES, T.PINE_LEAVES, T.SPRUCE_LEAVES].includes(hit.tile)) return 0.22;
   if (hit.tile === T.PLANKS) return 1.0;
   if (hit.tile === T.STONE) return 1.7;
   if (hit.tile === T.STONEBRICK) return 1.9;
@@ -1215,7 +1313,7 @@ function canHarvest(tile, heldTool) {
 function pickFactor(hit) {
   if (hit.type === 'block' && [T.STONE, T.STONEBRICK, T.COAL, T.IRON].includes(hit.tile))
     return tool === 'ipick' ? 4 : tool === 'spick' ? 2.8 : tool === 'wpick' ? 1.8 : 1;
-  if ((hit.type === 'decor' && isTreeType(hit.decor.type)) || (hit.type === 'block' && [T.LOG, T.PLANKS, T.WORKBENCH, T.CHEST].includes(hit.tile)))
+  if ((hit.type === 'decor' && isTreeType(hit.decor.type)) || (hit.type === 'block' && [T.LOG, T.BIRCH_LOG, T.PINE_LOG, T.SPRUCE_LOG, T.PLANKS, T.WORKBENCH, T.CHEST].includes(hit.tile)))
     return tool === 'saxe' ? 2.8 : tool === 'waxe' ? 1.8 : 1;
   if (hit.type === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY].includes(hit.tile)) return tool === 'sshovel' ? 2.8 : tool === 'wshovel' ? 1.8 : 1;
   return 1;
@@ -1248,13 +1346,20 @@ function completeMine(hit) {
   } else {
     const [x, y, z] = hit.cell;
     if (cellOverlapsPlayer(x, y, z)) return;
-    const was = tiles[idx(x, y, z)];
-    tiles[idx(x, y, z)] = T.AIR;
+    const id = idx(x, y, z), was = tiles[id];
+    if (was === T.BEDROCK) return;
+    const ownerKey = treeBlockOwners.get(id), owner = ownerKey && voxelTrees.get(ownerKey);
+    if (owner && x === owner.x && z === owner.z && y === owner.gy + 1 && was === TREE_BLOCKS[owner.type].log) {
+      startVoxelTreeFall(ownerKey); playBreak('log'); stats.broken++; scheduleSave(); updateStatLabel(); return;
+    }
+    forgetTreeBlock(id);
+    tiles[id] = T.AIR;
     let kind = null;
     if (was === T.CHEST) spawnChestLoot(x + 0.5, y + 0.7, z + 0.5);
     else {
-      kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.SAND]: 'sand', [T.CLAY]: 'clay', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
+      kind = TREE_TILE_ITEMS[was] || { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.SAND]: 'sand', [T.CLAY]: 'clay', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
       if (kind && canHarvest(was, tool)) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
+      if (owner && [T.OAK_LEAVES, T.BIRCH_LEAVES, T.PINE_LEAVES, T.SPRUCE_LEAVES].includes(was) && Math.random() < .08) spawnDrop(owner.type, x + 0.5, y + 0.7, z + 0.5);
     }
     playBreak(kind || 'dirt');
     markBlockDirty(x, y, z);
@@ -1660,7 +1765,7 @@ function decodeTilesRle(bin) {
   const bytes = new Uint8Array(WORLD_W * WORLD_H * WORLD_D); let offset = 0;
   for (let i = 0; i < bin.length; i += 2) {
     const run = bin.charCodeAt(i), value = bin.charCodeAt(i + 1);
-    if (!run || offset + run > bytes.length || value > T.CLAY) throw new Error('Invalid world');
+    if (!run || offset + run > bytes.length || value > T.SPRUCE_LEAVES) throw new Error('Invalid world');
     bytes.fill(value, offset, offset + run); offset += run;
   }
   if (offset !== bytes.length) throw new Error('Incomplete world');
@@ -1670,11 +1775,58 @@ function serialize() {
   return JSON.stringify({
     seed, tilesRleB64: encodeTilesRle(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot,
+    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, voxelTrees: Array.from(voxelTrees.values()),
   });
 }
 let saveTimer = 0;
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveWorld(false), 400); }
+
+const fallingVoxelTrees = [];
+const fallingVoxelGeometry = new THREE.BoxGeometry(1, 1, 1);
+const fallingVoxelMaterials = new Map();
+function fallingVoxelMaterial(tile) {
+  if (!fallingVoxelMaterials.has(tile)) {
+    const material = face => new THREE.MeshBasicMaterial({ map: texFromImage(images[blockTexName(tile, {kind: face}, 1)]) });
+    const side = material('side'), top = material('top');
+    fallingVoxelMaterials.set(tile, [side, side, top, top, side, side]);
+  }
+  return fallingVoxelMaterials.get(tile);
+}
+function startVoxelTreeFall(key) {
+  const d = voxelTrees.get(key); if (!d) return false;
+  const group = new THREE.Group(), crown = new THREE.Group(), changed = [];
+  let logs = 0;
+  group.position.set(d.x, d.gy + 1, d.z); group.add(crown);
+  for (const p of treeCells(d)) {
+    if (!inWorld(p.x, p.y, p.z)) continue;
+    const id = idx(p.x, p.y, p.z);
+    if (treeBlockOwners.get(id) !== key || tiles[id] !== p.tile) continue;
+    const mesh = new THREE.Mesh(fallingVoxelGeometry, fallingVoxelMaterial(p.tile));
+    mesh.position.set(p.x - d.x + .5, p.y - d.gy - .5, p.z - d.z + .5);
+    (p.kind === 'leaves' ? crown : group).add(mesh);
+    if (p.kind === 'log') logs++;
+    tiles[id] = T.AIR; treeBlockOwners.delete(id); changed.push(p);
+  }
+  voxelTrees.delete(key);
+  refreshTreeChunks(changed);
+  scene.add(group);
+  fallingVoxelTrees.push({ group, crown, time: 0, d, logs });
+  return true;
+}
+function updateFallingVoxelTrees(dt) {
+  for (let i = fallingVoxelTrees.length - 1; i >= 0; i--) {
+    const f = fallingVoxelTrees[i]; f.time += dt;
+    // Leaves settle slightly as the entire block-built tree tips over at its base.
+    const compress = Math.min(1, f.time / .3);
+    f.crown.scale.y = 1 - .10 * compress;
+    f.group.rotation.z = Math.min(Math.PI / 2, Math.max(0, f.time - .15) * 1.5);
+    if (f.time < 1.3) continue;
+    scene.remove(f.group); fallingVoxelTrees.splice(i, 1);
+    for (let n = 0; n < f.logs; n++) spawnDrop(TREE_BLOCKS[f.d.type].item, f.d.x + .5, f.d.gy + 1.6, f.d.z + .5);
+    spawnDrop(f.d.type, f.d.x + .5, f.d.gy + 2, f.d.z + .5);
+  }
+}
+function clearFallingVoxelTrees() { for (const f of fallingVoxelTrees) scene.remove(f.group); fallingVoxelTrees.length = 0; }
 
 const fallingTrees = [];
 function makeTreePlane(texName) {
@@ -1737,16 +1889,24 @@ function toggleInventory(force) {
   updateInventoryUI();
 }
 
-const TREE_GROW_MS = 30; // секунд между стадиями роста посаженного дерева
+const TREE_GROW_MS = 30; // seconds per stage, persisted as a wall-clock deadline
 function nowSec() { return performance.now() / 1000; }
-function growPlantedTrees(now) {
-  let needRebuild = false;
+let treeGrowCheckAt = 0;
+function growPlantedTrees() {
+  const now = Date.now();
+  if (now < treeGrowCheckAt) return;
+  treeGrowCheckAt = now + 500;
+  let attempts = 0;
   for (const d of decorByKey.values()) {
-    if (isTreeType(d.type) && d.planted && d.stage < 3 && d.nextGrow && now >= d.nextGrow) {
-      d.stage++; d.nextGrow = now + TREE_GROW_MS; needRebuild = true;   // 1 → 2 → 3: чуть больше, потом самое большое
-    }
+    if (!isTreeType(d.type) || (d.stage || 1) !== 1 || !d.nextGrowAt || now < d.nextGrowAt) continue;
+    if (++attempts > 2) return;
+    if (!materializeTree(d, 2)) d.nextGrowAt = now + 10000;
   }
-  if (needRebuild) rebuildDecor();
+  for (const d of voxelTrees.values()) {
+    if (d.stage !== 2 || !d.nextGrowAt || now < d.nextGrowAt) continue;
+    if (++attempts > 2) return;
+    if (!materializeTree(d, 3)) d.nextGrowAt = now + 10000;
+  }
 }
 
 function saveWorld(showToast) {
@@ -1772,7 +1932,7 @@ function loadWorld() {
     }
     seed = (data.seed >>> 0) || 20261219;
     tiles = bytes;
-    decorByKey = new Map();
+    decorByKey = new Map(); voxelTrees = new Map(); treeBlockOwners = new Map();
     for (const d of data.decor || []) if (d && d.x >= 0 && d.x < WORLD_W && d.z >= 0 && d.z < WORLD_D) decorByKey.set(d.x + ',' + d.z, d);
     if (data.player) {
       player.pos.set(data.player.x, data.player.y, data.player.z);
@@ -1798,6 +1958,8 @@ function loadWorld() {
     }
     selectedSlot = Number.isInteger(data.selectedSlot) ? Math.max(0, Math.min(8, data.selectedSlot)) : 0;
     pruneDecor();
+    restoreVoxelTrees(data.voxelTrees);
+    convertLegacyTrees(true);
     return true;
   } catch (err) {
     return false;
@@ -1987,7 +2149,7 @@ $('btn-new').addEventListener('click', async () => {
   $('start-overlay').hidden = false; $('loading-content').hidden = false;
   $('loading-status').textContent = 'Создаём мир…';
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  for (const d of drops) scene.remove(d.mesh); drops.length = 0; clearBreakParticles();
+  for (const d of drops) scene.remove(d.mesh); drops.length = 0; clearBreakParticles(); clearFallingVoxelTrees();
   generateWorld(Math.floor(Math.random() * 1000000000));
   $('loading-status').textContent = 'Строим ландшафт…';
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -2237,6 +2399,7 @@ function animate(now) {
   updateBreakParticles(dt);
   updateDrops(dt, now / 1000);
   updateFalling(dt);
+  updateFallingVoxelTrees(dt);
   growPlantedTrees(now / 1000);
   updateMobs(dt, now);
 
