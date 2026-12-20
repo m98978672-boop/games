@@ -1,3 +1,5 @@
+import {treeChunkVisibility} from './tree-visibility.mjs';
+import {makeCorpse,corpseExpired,restoreCorpses,nearestCorpse,CORPSE_LIFETIME_MS} from './corpse-state.mjs';
 import { validBuiltPhrase, phraseBuilderCoverage, PHRASE_COMBINATIONS } from './phrase-builder.mjs';
 // Проверка «Пиксельного мира»: все картинки — 16x16, ёлочка — из трёх файлов,
 // страница подключена к движку RatCore. Запуск: node pixel-world/tests.mjs
@@ -34,7 +36,7 @@ function pngSize(path) {
 
 const SPRITES = [
   'grass-block-1', 'grass-block-2', 'grass-block-3',
-  'grass-top-1', 'grass-top-2', 'grass-top-3',
+  'grass-top-1', 'grass-top-2', 'grass-top-3', 'sand', 'sand-2', 'sand-3',
   'stone-block-1', 'stone-block-2', 'stone-block-3', 'bedrock',
   'crack-1', 'crack-2', 'crack-3',
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
@@ -119,10 +121,14 @@ ok(js.includes('dist / 20') && js.includes('smooth') && !js.includes('dist < 6')
 ok(html.includes('crosshair') && html.includes('id="hotbar"') && html.includes('id="start-overlay"'),
   'на странице: прицел, хотбар и стартовый экран 3D');
 
-// Звук: синтез WebAudio без файлов, кнопка и клавиша M
+// Звук: локальные сэмплы и тихие синтезированные эффекты, кнопка и клавиша M
 ok(js.includes('AudioContext') && js.includes('playBreak') && js.includes('playPlace') && js.includes('playStep'),
-  'звуки ломания/установки/шагов синтезируются WebAudio');
+  'звуки ломания/установки/шагов воспроизводятся через WebAudio');
 ok(html.includes('id="btn-sound"'), 'кнопка звука в шапке');
+const soundFiles=['mobs_pig','mobs_cow','mobs_sheep','mobs_chicken.1','mobs_chicken.2','default_dig_choppy.1','default_dig_choppy.2','default_dig_choppy.3','default_gravel_dig.1','default_gravel_dig.2','default_gravel_dug.1','default_gravel_dug.2','default_sand_footstep.1','default_sand_footstep.2','default_dig_snappy'];
+ok(soundFiles.every(name=>{const f=join(HERE,'assets','sounds',name+'.ogg');return existsSync(f)&&readFileSync(f).subarray(0,4).toString()==='OggS';}), 'локальные записи животных и материалов имеются и имеют формат Ogg');
+ok(new Set(['sand','sand-2','sand-3'].map(n=>readFileSync(join(HERE,'assets',n+'.png')).toString('base64'))).size===3 && js.includes("v === 1 ? 'sand' : 'sand-' + v"), 'три разные фактуры песка выбираются по стабильной вариации блока');
+
 const genSource = readFileSync(join(HERE, 'generate-assets.py'), 'utf8');
 ok(!genSource.includes('lean'), 'пучки травы без наклона (не «смотрят» вбок)');
 ok(genSource.includes('(2, 8), (13, 8)') || genSource.includes('(2,8),(13,8)'),
@@ -321,6 +327,39 @@ const treeTest = runInNewContext(`
   const restored=treeBlockOwners.get(root)==='10,10' && !treeBlockOwners.has(removedId);
   [blockedByMob,base,blocked,grew,restored];`, { treeShape });
 ok(treeTest.every(Boolean), 'рост не затрагивает животных и постройки и сохраняет срубленные блоки');
+{
+ const newOak=treeShape('oak',3,false,3),oldOak=treeShape('oak',3,false,2);
+ const layers=[...new Set(newOak.filter(p=>p.kind==='leaves').map(p=>p.y))].sort((a,b)=>a-b).map(y=>Math.max(...newOak.filter(p=>p.kind==='leaves'&&p.y===y).map(p=>Math.max(Math.abs(p.x),Math.abs(p.z)))));
+ ok(JSON.stringify(layers)==='[2,3,2,1]' && JSON.stringify(newOak)!==JSON.stringify(oldOak), 'крона дуба имеет единый округлый силуэт, старая форма сохранена для миграции');
+ const migration=runInNewContext(`(() => {
+  const T={AIR:0,GRASS:1,LOG:5,BIRCH_LOG:14,PINE_LOG:15,SPRUCE_LOG:16,OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20};
+  const W=24,H=24,tiles=new Uint8Array(W*W*H),idx=(x,y,z)=>(y*W+z)*W+x,inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<W&&z<W&&y<H,tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+  let voxelTrees=new Map(),treeBlockOwners=new Map(),decorByKey=new Map();
+  const isTreeType=t=>['oak','birch','pine','spruce'].includes(t),decorAtCell=()=>null,cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false;
+  ${treeCode}
+  const d={x:10,z:10,gy:2,type:'oak',stage:3,shapeVersion:2,missing:[]};tiles[idx(10,2,10)]=T.GRASS;
+  for(const p of treeCells(d)){const id=idx(p.x,p.y,p.z);tiles[id]=p.tile;treeBlockOwners.set(id,'10,10');}voxelTrees.set('10,10',d);
+  const damaged=treeCells(d).find(p=>p.kind==='leaves'&&treeCells(d,3,true).some(q=>q.x===p.x&&q.y===p.y&&q.z===p.z));
+  const damageId=idx(damaged.x,damaged.y,damaged.z);forgetTreeBlock(damageId);tiles[damageId]=T.AIR;
+  const newer=new Set(treeCells(d,3,true).map(p=>idx(p.x,p.y,p.z))),removedInNew=treeCells(d).find(p=>p.kind==='leaves'&&!newer.has(idx(p.x,p.y,p.z))),protectedId=idx(removedInNew.x,removedInNew.y,removedInNew.z);
+  tiles[protectedId]=13;
+  const guarded=treeCells(d,3,true).find(p=>p.kind==='leaves'&&idx(p.x,p.y,p.z)!==damageId),obstacle=idx(guarded.x,guarded.y,guarded.z);
+  tiles[obstacle]=13;const blocked=!materializeTree(d,3,true,false)&&tiles[obstacle]===13&&voxelTrees.get('10,10').shapeVersion===2;
+  tiles[obstacle]=T.OAK_LEAVES;const migrated=materializeTree(d,3,true,false)&&voxelTrees.get('10,10').shapeVersion===3&&tiles[damageId]===0&&tiles[protectedId]===13;
+  const current=voxelTrees.get('10,10'),before=treeCells(current).map(p=>tiles[idx(p.x,p.y,p.z)]);voxelTrees=new Map();treeBlockOwners=new Map();restoreVoxelTrees([current]);
+  const restored=treeCells(voxelTrees.get('10,10')).every((p,i)=>tiles[idx(p.x,p.y,p.z)]===before[i])&&!treeBlockOwners.has(damageId);
+  return [blocked,migrated,restored];
+ })()`,{treeShape});
+ ok(migration.every(Boolean),'безопасное обновление старого дуба не удаляет постройки и сохраняет повреждённые блоки');
+}
+{
+ const cells=[{x:-1,y:2,z:0},{x:0,y:2,z:0}],idx=(x,y,z)=>x+','+y+','+z;
+ const hidden=treeChunkVisibility(cells,new Set(),idx,16,'-1,0',new Set(['-1,0']));
+ const ready=treeChunkVisibility(cells,new Set(),idx,16,'-1,0',new Set(['-1,0','0,0']));
+ const cut=treeChunkVisibility(cells,new Set(['0,2,0']),idx,16,'-1,0',new Set(['-1,0']));
+ ok(!hidden.visible&&hidden.dependencies.has('0,0')&&ready.visible&&cut.visible, 'дерево на отрицательной границе ждёт соседний чанк, а удалённые игроком блоки не восстанавливаются');
+}
+
 for (const name of ['birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'])
   ok(pngSize(join(HERE, 'assets', name + '.png'))?.w === 16, `${name}: текстура 16×16`);
 ok(js.includes('startVoxelTreeFall(ownerKey)') && js.includes('updateFallingVoxelTrees(dt)') && js.includes('voxelTrees: Array.from(voxelTrees.values())'), 'блочное дерево падает целиком и сохраняет рост');
@@ -799,7 +838,7 @@ ok(overflowIntegration.every(Boolean), 'природный перелив уде
   const chunkGroup={remove(){}},decorGroup={remove(){}};
   const mesh=()=>({geometry:{dispose(){disposed++;}}});
   const buildChunk=(x,z)=>chunkMeshes.set(x+','+z,mesh());
-  const ensureStreamDecor=()=>{},ensureStreamWater=()=>{},requestChunkCatchup=()=>{};
+  const ensureStreamDecor=()=>{},ensureStreamWater=()=>{},requestChunkCatchup=()=>{},queueTreeDependencyRefresh=()=>{},unregisterTreeChunkDependencies=()=>{},pendingTreeChunkRefresh=new Set();
   const rebuildDecorChunk=(x,z)=>decorMeshes.set(x+','+z,mesh());
   ${code}
   updateChunkWindow(9);
@@ -906,13 +945,46 @@ ok(overflowIntegration.every(Boolean), 'природный перелив уде
   const FACES=[{dir:[1,0,0],kind:'side',shade:1,corners:[[1,0,0],[1,1,0],[1,0,1],[1,1,1]]}];
   class Geometry {setAttribute(k,v){this[k]=v;} setIndex(){} dispose(){}}
   const THREE={BufferGeometry:Geometry,Float32BufferAttribute:class {constructor(a){this.array=a;}},Mesh:class {constructor(g){this.geometry=g;}}};
-  const chunkMeshes=new Map(),chunkGroup={add(){}},blockMaterial={};
+  const chunkMeshes=new Map(),chunkGroup={add(){}},blockMaterial={},TREE_TILE_ITEMS={};
+  const registerTreeChunkDependencies=()=>{},unregisterTreeChunkDependencies=()=>{};
   ${code}
   buildChunk(0,0);return chunkMeshes.get('0,0').geometry.position.array;
  })()`);
  ok(positions.length===24 && positions.slice(12).filter((_,i)=>i%3===1).some(y=>Math.abs(y-1.3)<1e-9), 'меш заполняет перепад между верхней и нижней водой');
 }
 
+
+{
+ const code=js.slice(js.indexOf('function buildChunk('),js.indexOf('function rebuildAllChunks('));
+ const depCode=js.slice(js.indexOf('const treeChunkDependents='),js.indexOf('const dirtyWaterChunks'));
+ const result=runInNewContext(`(() => {
+  const CHUNK=4,WORLD_H=4,T={AIR:0,GRASS:1,WATER:21},TREE_TILE_ITEMS={17:'oak_leaves'};
+  const idx=(x,y,z)=>x+','+y+','+z,waterLevels=new Map();
+  const tiles=new Map([[idx(3,1,1),17],[idx(4,1,1),17]]),tileAt=(x,y,z)=>tiles.get(idx(x,y,z))||0;
+  const record={x:3,z:1,gy:0,type:'oak',stage:2,shapeVersion:3,missing:[]},voxelTrees=new Map([['3,1',record]]);
+  const treeBlockOwners=new Map([[idx(3,1,1),'3,1'],[idx(4,1,1),'3,1']]);
+  const treeCells=()=>[{x:3,y:1,z:1},{x:4,y:1,z:1}],hash3=()=>0,biomeAt=()=>'',blockTexName=()=>'',uvOf=()=>[0,0];
+  const FACES=[{dir:[0,1,0],kind:'top',shade:1,corners:[[0,1,0],[1,1,0],[0,1,1],[1,1,1]]}];
+  class Geometry{setAttribute(k,v){this[k]=v;}setIndex(){}dispose(){}}
+  const THREE={BufferGeometry:Geometry,Float32BufferAttribute:class{constructor(a){this.array=a;}},Mesh:class{constructor(g){this.geometry=g;this.userData={};}}};
+  const chunkMeshes=new Map(),chunkGroup={add(){}},blockMaterial={};
+  ${depCode}
+  ${code}
+  buildChunk(0,0);const hidden=chunkMeshes.get('0,0').geometry.position.array.length===0;
+  buildChunk(1,0);queueTreeDependencyRefresh('1,0');const queued=pendingTreeChunkRefresh.has('0,0');
+  buildChunk(0,0);const ready=chunkMeshes.get('0,0').geometry.position.array.length>0&&chunkMeshes.get('1,0').geometry.position.array.length>0;
+  for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)if((dx||dz)&&!chunkMeshes.has(dx+','+dz))chunkMeshes.set(dx+','+dz,new THREE.Mesh(new Geometry()));
+  buildChunk(0,0);const fastDependency=chunkMeshes.get('0,0').userData.treeDeps.has('1,0');
+  pendingTreeChunkRefresh.clear();unregisterTreeChunkDependencies('1,0',chunkMeshes.get('1,0'));chunkMeshes.delete('1,0');queueTreeDependencyRefresh('1,0');const requeued=pendingTreeChunkRefresh.has('0,0');
+  buildChunk(0,0);return [hidden,queued,ready,fastDependency,requeued,chunkMeshes.get('0,0').geometry.position.array.length===0];
+ })()`,{treeChunkVisibility});
+ ok(result.every(Boolean),'меши показывают приграничное дерево целиком, обновляются при загрузке и выгрузке соседнего чанка');
+}
+{
+ const fn=js.slice(js.indexOf('function isHorizonSurface('),js.indexOf('function updateHorizon('));
+ const result=runInNewContext(`(()=>{const T={GRASS:1,DIRT:2,STONE:3,BEDROCK:4,SAND:12,CLAY:13,WATER:21,WET_SOIL:22,ICE:23,SNOW:24};${fn};return [isHorizonSurface(1),isHorizonSurface(21),isHorizonSurface(5),isHorizonSurface(17),isHorizonSurface(20)];})()`);
+ ok(JSON.stringify(result)==='[true,true,false,false,false]','дальний рельеф не создаёт ложную поверхность из стволов и крон');
+}
 {
  const code=js.slice(js.indexOf('function updateSnowpack('),js.indexOf('function doPlace()'));
  const checks=runInNewContext(`(() => {
@@ -1108,6 +1180,17 @@ ok(overflowIntegration.every(Boolean), 'природный перелив уде
  const page='https://example.com/pixel-world/';
  ok(chatServerURL('/chat',page)==='wss://example.com/chat' && chatServerURL('wss://chat.example/chat',page)==='wss://chat.example/chat' && chatServerURL('ws://chat.example/chat',page)===null && chatServerURL('wss://user:pass@chat.example/chat',page)===null && chatServerURL('javascript:alert(1)',page)===null, 'чат принимает WSS без учётных данных и не допускает смешанный контент');
  ok(validJoin('room_123','Игрок') && !validJoin('../oops','Alice') && !validJoin('room','') && !validJoin('room','a\nb'), 'серверная комната и имя проверяются до подключения');
+}
+
+
+
+{
+ const inventory={wood:17,stone:3},body=makeCorpse({x:2,y:3,z:4},inventory,1000);inventory.wood=0;
+ ok(body.items.wood===17 && !corpseExpired(body,body.expiresAt-1) && corpseExpired(body,body.expiresAt), 'останки копируют вещи и разлагаются по времени независимо от видимости');
+ const farther=makeCorpse({x:8,y:3,z:4},{},1000),expired=makeCorpse({x:3,y:3,z:4},{},0);expired.expiresAt=1000;ok(nearestCorpse([farther,expired,body],{x:0,y:3,z:4},1001)===body && nearestCorpse([body],{x:0,y:9,z:4},1001)===null,'волк выбирает ближайшее доступное тело без сортировки и игнорирует разложившееся');
+ const valid=t=>['wood','stone'].includes(t),inside=(x,y,z)=>x>=0&&y>=0&&z>=0;
+ ok(restoreCorpses([body],valid,inside,body.expiresAt-1)[0]?.items.wood===17 && restoreCorpses([body],valid,inside,body.expiresAt).length===0, 'останки восстанавливаются до срока и удаляются после разложения даже после перезапуска');
+ ok(restoreCorpses([{...body,expiresAt:body.createdAt+CORPSE_LIFETIME_MS+1},{...body,items:{wood:-4,stone:3,evil:1}}],valid,inside,1001).length===1 && Object.keys(restoreCorpses([{...body,items:{wood:-4,stone:3,evil:1}}],valid,inside,1001)[0].items).join()==='stone', 'сохранённые останки и содержимое проверяются');
 }
 
 process.exit(failed ? 1 : 0);

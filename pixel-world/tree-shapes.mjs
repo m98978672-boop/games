@@ -1,5 +1,5 @@
 // Deterministic, relative voxel shapes. dy=0 is the base above the ground.
-export function treeShape(type, stage, legacy = false) {
+export function treeShape(type, stage, legacy = false, shapeVersion = 3) {
   const tall = stage >= 3;
   const height = type === 'birch' ? (tall ? 7 : 5) : type === 'pine' ? (tall ? 8 : 6) : type === 'spruce' ? (tall ? 7 : 5) : (tall ? 6 : 4);
   const blocks = new Map();
@@ -19,7 +19,12 @@ export function treeShape(type, stage, legacy = false) {
   } else {
     const r = type === 'oak' && tall ? 3 : 2;
     for (let y = height - 2; y <= height + 1; y++) {
-      const radius = y >= height ? r - 1 : r;
+      // Oak v3 is a single rounded canopy: a narrower lower rim, one
+      // widest middle layer, and a progressively tapered top. Version 2 is
+      // retained exactly so saved trees can be migrated without losing edits.
+      const radius = type === 'oak' && shapeVersion >= 3
+        ? (y === height - 2 ? r - 1 : y === height - 1 ? r : y === height ? r - 1 : Math.max(1, r - 2))
+        : (y >= height ? r - 1 : r);
       for (let x = -radius; x <= radius; x++) for (let z = -radius; z <= radius; z++) {
         if (Math.abs(x) === radius && Math.abs(z) === radius && radius > 1) continue;
         add(x, y, z, 'leaves');

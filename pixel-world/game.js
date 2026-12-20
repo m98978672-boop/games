@@ -14,6 +14,7 @@
  */
 import * as THREE from './vendor/three.module.js';
 import { treeShape, treeFallPose } from './tree-shapes.mjs';
+import { treeChunkVisibility } from './tree-visibility.mjs';
 import { advanceWater, visibleWaterLevel } from './water-simulation.mjs';
 import { planBucketFlow } from './runoff.mjs';
 import { coastalWaterCells } from './waterways.mjs';
@@ -28,6 +29,7 @@ import { itemName } from './item-localization.mjs';
 import { chatText, applyChatTranslations } from './chat-localization.mjs';
 import { chatServerURL, validJoin } from './chat-client.mjs';
 import { validBuiltPhrase, formatBuiltPhrase, phraseBuilderData } from './phrase-builder.mjs';
+import { makeCorpse, corpseExpired, restoreCorpses, nearestCorpse } from './corpse-state.mjs';
 import { uiText, extraText, applyUITranslations } from './ui-localization.mjs';
 
 const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
@@ -49,7 +51,7 @@ const TEXTURES = [
   ...['cold', 'warm'].flatMap(zone => ['top', 'block'].flatMap(face => [1,2,3].map(v => zone + '-grass-' + face + '-' + v))),
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'grass-block-1', 'grass-block-2', 'grass-block-3',
-  'log', 'log-top', 'birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'clay',
+  'log', 'log-top', 'birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'sand-2', 'sand-3', 'clay',
   ...['log', 'birch-log', 'pine-log', 'spruce-log', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'].flatMap(name => [name + '-2', name + '-3']),
   'oak-sapling', 'birch-sapling', 'pine-sapling', 'spruce-sapling',
   'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
@@ -512,7 +514,8 @@ const TREE_TILE_ITEMS = { [T.LOG]: 'log', [T.BIRCH_LOG]: 'birch_log', [T.PINE_LO
   [T.OAK_LEAVES]: 'oak_leaves', [T.BIRCH_LEAVES]: 'birch_leaves', [T.PINE_LEAVES]: 'pine_leaves', [T.SPRUCE_LEAVES]: 'spruce_leaves' };
 function treeKey(d) { return d.x + ',' + d.z; }
 function treeCells(d, stage = d.stage, modern = false) {
-  return treeShape(d.type, stage, !modern && d.shapeVersion !== 2).map(p => ({ x: d.x + p.x, y: d.gy + 1 + p.y, z: d.z + p.z, tile: TREE_BLOCKS[d.type][p.kind], kind: p.kind }));
+  const version=modern ? (d.type==='oak'?3:2) : (d.shapeVersion || 1);
+  return treeShape(d.type, stage, version===1, version).map(p => ({ x: d.x + p.x, y: d.gy + 1 + p.y, z: d.z + p.z, tile: TREE_BLOCKS[d.type][p.kind], kind: p.kind }));
 }
 function refreshTreeChunks(cells) {
   const chunks = new Set();
@@ -530,13 +533,15 @@ function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   const key = treeKey(d), current = voxelTrees.get(key);
   if (current && current.gy !== d.gy) return false;
   const missing = new Set(current?.missing || []);
+  const oldTiles = new Map(current ? treeCells(current).map(p=>[idx(p.x,p.y,p.z),p.tile]) : []);
   const allCells = treeCells(d, stage, true);
   if (allCells.some(p => !inWorld(p.x, p.y, p.z))) return false;
   const cells = allCells.filter(p => !missing.has(idx(p.x, p.y, p.z)));
   const removeDecor = new Map();
   for (const p of cells) {
-    const id = idx(p.x, p.y, p.z), own = treeBlockOwners.get(id) === key;
-    if (tileAt(p.x, p.y, p.z) !== T.AIR && !own) return false;
+    const id = idx(p.x, p.y, p.z), existing=tileAt(p.x,p.y,p.z);
+    const own = treeBlockOwners.get(id) === key && oldTiles.get(id) === existing;
+    if (existing !== T.AIR && !own) return false;
     if (checkPlayer && !own && (cellOverlapsPlayer(p.x, p.y, p.z) || cellOverlapsMob(p.x, p.y, p.z))) return false;
     const other = decorAtCell(p.x, p.y, p.z);
     if (other && other !== d) {
@@ -549,13 +554,13 @@ function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
     for (const p of treeCells(current)) {
       if (!inWorld(p.x, p.y, p.z)) continue;
       const id = idx(p.x, p.y, p.z);
-      if (treeBlockOwners.get(id) === key) { tiles[id] = T.AIR; treeBlockOwners.delete(id); changed.push(p); }
+      if (treeBlockOwners.get(id) === key) { if(tiles[id]===p.tile) {tiles[id] = T.AIR; changed.push(p);} treeBlockOwners.delete(id); }
     }
   }
   for (const k of removeDecor.keys()) decorByKey.delete(k);
   decorByKey.delete(key);
   for (const p of cells) { const id = idx(p.x, p.y, p.z); tiles[id] = p.tile; treeBlockOwners.set(id, key); changed.push(p); }
-  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, shapeVersion: 2, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 15000 + Math.random() * 5000 : 0 };
+  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, shapeVersion: d.type==='oak'?3:2, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 15000 + Math.random() * 5000 : 0 };
   voxelTrees.set(key, record);
   if (!deferMesh) { refreshTreeChunks(changed); rebuildDecorAt([d, ...removeDecor.values()]); scheduleSave(); }
   return true;
@@ -628,6 +633,20 @@ let decorMaterial = null;
 const CHUNK = 16;
 let NCX = 1, NCZ = 1;
 const chunkMeshes = new Map();
+// Reverse dependency index: only chunks containing trees that cross a changed
+// boundary need a refresh. Updates are budgeted across frames.
+const treeChunkDependents=new Map(), pendingTreeChunkRefresh=new Set();
+function unregisterTreeChunkDependencies(key,mesh) {
+  for(const dep of mesh?.userData?.treeDeps || []) {const set=treeChunkDependents.get(dep);set?.delete(key);if(set && !set.size)treeChunkDependents.delete(dep);}
+}
+function registerTreeChunkDependencies(key,mesh,deps) {
+  mesh.userData ||= {};mesh.userData.treeDeps=deps;
+  for(const dep of deps){let set=treeChunkDependents.get(dep);if(!set)treeChunkDependents.set(dep,set=new Set());set.add(key);}
+}
+function queueTreeDependencyRefresh(key) {
+  for(const dependent of treeChunkDependents.get(key)||[])if(chunkMeshes.has(dependent))pendingTreeChunkRefresh.add(dependent);
+}
+
 const dirtyWaterChunks = new Set();
 function queueWaterChunks(cells) {
   for (const p of cells) {
@@ -697,7 +716,7 @@ function blockTexName(t, face, v, biome = 'temperate') {
   if (t === T.WET_SOIL) return 'wet-soil';
   if (t === T.BEDROCK) return 'bedrock';
   if (t === T.STONE) return 'stone-block-' + v;
-  if (t === T.SAND) return 'sand';
+  if (t === T.SAND) return v === 1 ? 'sand' : 'sand-' + v;
   if (t === T.CLAY) return 'clay';
   if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
   if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
@@ -720,16 +739,42 @@ function blockTexName(t, face, v, biome = 'temperate') {
 function buildChunk(cx, cz) {
   const x0 = cx * CHUNK, x1 = x0 + CHUNK;
   const z0 = cz * CHUNK, z1 = z0 + CHUNK;
-  const pos = [], uv = [], col = [], ind = [];
+  const pos = [], uv = [], col = [], ind = [], key=cx+','+cz, dependencies=new Set(), treeVisibility=new Map();
+  const neighborsReady=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].every(([dx,dz])=>chunkMeshes.has((cx+dx)+','+(cz+dz)));
+  function treeDrawn(t,x,y,z) {
+    if(!TREE_TILE_ITEMS[t])return true;
+    if(neighborsReady) {
+      // Interior chunks need no per-block ownership lookup. Remember only
+      // neighboring chunks touched by tree blocks, so an unload still refreshes.
+      if(x>=x0 && x<x1 && z>=z0 && z<z1) {
+        const dx=x===x0?-1:x===x1-1?1:0,dz=z===z0?-1:z===z1-1?1:0;
+        if(dx)dependencies.add((cx+dx)+','+cz);if(dz)dependencies.add(cx+','+(cz+dz));
+        if(dx && dz)dependencies.add((cx+dx)+','+(cz+dz));
+      }
+      return true;
+    }
+    const owner=treeBlockOwners.get(idx(x,y,z));if(!owner)return true;
+    if(!treeVisibility.has(owner)) {
+      const tree=voxelTrees.get(owner);if(!tree){treeVisibility.set(owner,true);return true;}
+      const radius=tree.type==='oak' && tree.stage>=3?3:2;
+      const lx=tree.x-x0,lz=tree.z-z0;
+      if(lx>=radius && lx<CHUNK-radius && lz>=radius && lz<CHUNK-radius) {treeVisibility.set(owner,true);return true;}
+      const result=treeChunkVisibility(treeCells(tree),new Set(tree.missing||[]),idx,CHUNK,key,chunkMeshes);
+      for(const dep of result.dependencies)dependencies.add(dep);
+      treeVisibility.set(owner,result.visible);
+    }
+    return treeVisibility.get(owner);
+  }
   for (let y = 0; y < WORLD_H; y++)
     for (let z = z0; z < z1; z++)
       for (let x = x0; x < x1; x++) {
         const t = tileAt(x, y, z);
-        if (t === T.AIR) continue;
+        if (t === T.AIR || (TREE_TILE_ITEMS[t] && !treeDrawn(t,x,y,z))) continue;
         const v = hash3(x, y, z) + 1, biome = t === T.GRASS ? biomeAt(x,z) : 'temperate';
         for (const face of FACES) {
           const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
-          const neighbor = tileAt(nx,ny,nz);
+          const rawNeighbor = tileAt(nx,ny,nz);
+          const neighbor = TREE_TILE_ITEMS[rawNeighbor] && !treeDrawn(rawNeighbor,nx,ny,nz) ? T.AIR : rawNeighbor;
           if (neighbor !== T.AIR && (t === T.WATER || neighbor !== T.WATER)) continue;
           const texName = blockTexName(t, face, v, biome);
           const base = pos.length / 3;
@@ -764,15 +809,15 @@ function buildChunk(cx, cz) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(ind);
-  const key = cx + ',' + cz;
   let mesh = chunkMeshes.get(key);
   if (!mesh) { mesh = new THREE.Mesh(geo, blockMaterial); mesh.frustumCulled = true; chunkGroup.add(mesh); chunkMeshes.set(key, mesh); }
-  else { mesh.geometry.dispose(); mesh.geometry = geo; }
+  else { unregisterTreeChunkDependencies(key,mesh); mesh.geometry.dispose(); mesh.geometry = geo; }
+  registerTreeChunkDependencies(key,mesh,dependencies);
 }
 function rebuildAllChunks() {
   dirtyWaterChunks.clear();
   for (const m of chunkMeshes.values()) { chunkGroup.remove(m); m.geometry.dispose(); }
-  chunkMeshes.clear();
+  chunkMeshes.clear();treeChunkDependents.clear();pendingTreeChunkRefresh.clear();
   NCX = Math.ceil(WORLD_W / CHUNK); NCZ = Math.ceil(WORLD_D / CHUNK);
 }
 // перестраиваем ТОЛЬКО чанки вокруг изменённого блока — без лагов при постройке/ломке
@@ -929,7 +974,7 @@ function updateChunkWindow(budget = 2) {
     const [x,z] = key.split(',').map(Number), id = key;
     if (!pendingCatchup.has(key)) chunkLastSimulation.set(key,worldSimulationSeconds);
     const mesh = chunkMeshes.get(id);
-    if (mesh) { chunkGroup.remove(mesh); mesh.geometry.dispose(); chunkMeshes.delete(id); }
+    if (mesh) { unregisterTreeChunkDependencies(id,mesh); chunkGroup.remove(mesh); mesh.geometry.dispose(); chunkMeshes.delete(id); pendingTreeChunkRefresh.delete(id); queueTreeDependencyRefresh(id); }
     const decor = decorMeshes.get(id);
     if (decor) { decorGroup.remove(decor); decor.geometry.dispose(); decorMeshes.delete(id); }
     dirtyWaterChunks.delete(key);
@@ -940,10 +985,13 @@ function updateChunkWindow(budget = 2) {
     if (Math.abs(c.cx * CHUNK) >= WORLD_LIMIT - CHUNK || Math.abs(c.cz * CHUNK) >= WORLD_LIMIT - CHUNK) continue;
     ensureStreamWater(c.cx,c.cz);
     ensureStreamDecor(c.cx,c.cz);
-    buildChunk(c.cx,c.cz); rebuildDecorChunk(c.cx,c.cz);
+    buildChunk(c.cx,c.cz); rebuildDecorChunk(c.cx,c.cz); queueTreeDependencyRefresh(c.key);
     requestChunkCatchup(c.cx,c.cz);
     if (++built >= budget) break;
   }
+  // One extra refresh per frame avoids a burst of chunk rebuilds at borders.
+  const next=pendingTreeChunkRefresh.values().next();
+  if(!next.done) {pendingTreeChunkRefresh.delete(next.value);if(chunkMeshes.has(next.value)){const [x,z]=next.value.split(',').map(Number);buildChunk(x,z);}}
 }
 function rebuildWorld() { rebuildAllChunks(); rebuildDecor(); updateChunkWindow(9); }
 // Prepare nearby external terrain without waiting for the renderer. Existing
@@ -1126,6 +1174,8 @@ function disableHorizon() {
   if(horizonMesh) { scene.remove(horizonMesh); horizonMesh.geometry.dispose(); horizonMesh=null; }
   scene.fog.near=20; scene.fog.far=72;
 }
+// Trees and buildings must never be turned into a floating terrain sheet.
+function isHorizonSurface(t) {return [T.GRASS,T.DIRT,T.STONE,T.BEDROCK,T.SAND,T.CLAY,T.WATER,T.WET_SOIL,T.ICE,T.SNOW].includes(t);}
 function updateHorizon() {
   if(horizonDisabled) return;
   if (!horizonWorker) {
@@ -1161,7 +1211,7 @@ function updateHorizon() {
     if(!inWorld(x,1,z)) continue;
     const central=x>=0&&x<WORLD_W&&z>=0&&z<WORLD_D;
     if(!central && !streamWorld?.loaded.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK))) continue;
-    for(let y=WORLD_H-1;y>=0;y--) { const t=tileAt(x,y,z); if(t!==T.AIR) { job.observedHeight[i]=y+1;job.observedTile[i]=t;break; } }
+    for(let y=WORLD_H-1;y>=0;y--) { const t=tileAt(x,y,z); if(isHorizonSurface(t)) { job.observedHeight[i]=y+1;job.observedTile[i]=t;break; } }
   }
   if(job.index===job.n*job.n) {
     horizonJob=null;
@@ -1604,6 +1654,7 @@ function updateSnowpack(dt) {
   if (dirty.length) { queueWaterChunks(dirty); updateLakes(0,true); scheduleSave(); }
 }
 function doPlace() {
+  if (openAimedCorpse()) return true;
   if (tool === 'map') { openWorldMap(); return true; }
   const hit = raycastVoxel(7, tool === 'bucket' || tool === 'water_bucket');
   if (!hit) return false;
@@ -1838,7 +1889,7 @@ function discardItem(type) {
   if (!(inv[type] > 0)) return;
   inv[type]--;
   const direction = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-  spawnDrop(type, player.pos.x + direction.x * 1.8, player.pos.y + 1, player.pos.z + direction.z * 1.8, 3);
+  spawnDrop(type, player.pos.x + direction.x * 1.8, player.pos.y + 1, player.pos.z + direction.z * 1.8, 8);
   const dropped = drops[drops.length - 1]; if (dropped) dropped.vel.addScaledVector(direction, 3);
   updateInventoryUI(); scheduleSave();
 }
@@ -1851,6 +1902,15 @@ function updateInventoryUI() {
   if (selectedItem && !(inv[selectedItem] > 0)) selectedItem = null;
   buildInventoryUI();
   updateCraftUI();
+}
+
+// A closed inventory does not need 36 slots and the recipe list rebuilt for
+// every pickup. Opening it always performs the full refresh.
+function refreshAfterPickup() {
+  if(invOpen) {updateInventoryUI();return;}
+  reconcileStacks();tool=hotbarSlots[selectedSlot];
+  for(const [key,obj] of Object.entries(handObjects))obj.visible=key===tool;
+  buildHotbar();
 }
 
 /* крафт: простые рецепты как в Minecraft, без лишнего (порталов и измерениям нечего делать) */
@@ -1981,6 +2041,7 @@ function doCraft(id) {
 
 /* выпавшие предметы: физика, притяжение и подбор в инвентарь */
 const drops = [];
+let pendingSavedDrops=[];
 let dropMats = null, dropCubeGeo = null, dropPlaneGeo = null;
 function buildDropMaterials() {
   dropCubeGeo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
@@ -2003,17 +2064,26 @@ function buildDropMaterials() {
     stick: plane('stick'), wpick: plane('wood-pick'), spick: plane('stone-pick'), ipick: plane('iron-pick'), waxe: plane('wood-axe'), saxe: plane('stone-axe'), wshovel: plane('wood-shovel'), sshovel: plane('stone-shovel'), sword: plane('sword-wood'), isword: plane('sword-iron'),
   };
 }
-function spawnDrop(type, x, y, z, pickupDelay = 0) {
-  if (!dropMats) return;
+function spawnDrop(type, x, y, z, pickupDelay = 2.5, notifySave = true) {
+  if (!dropMats || !dropMats[type]) return;
   const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['bucket', 'water_bucket', 'map', 'stick', 'wpick', 'spick', 'ipick', 'waxe', 'saxe', 'wshovel', 'sshovel', 'sword', 'isword'].includes(type);
   const mesh = new THREE.Mesh(isPlane ? dropPlaneGeo : dropCubeGeo, dropMats[type]);
   mesh.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
   mesh.rotation.y = Math.random() * 3;
   scene.add(mesh);
   drops.push({
-    type, mesh, age: 0, pickupDelay, phase: Math.random() * 6.28, resting: false,
+    type, mesh, age: 0, createdAt:Date.now(), pickupDelay, phase: Math.random() * 6.28, resting: false,
     vel: new THREE.Vector3((Math.random() - 0.5) * 1.8, 3.2 + Math.random() * 1.4, (Math.random() - 0.5) * 1.8),
   });
+  if(notifySave)scheduleSave();
+}
+function snapshotDrops() {return drops.map(d=>({type:d.type,x:d.mesh.position.x,y:d.mesh.position.y,z:d.mesh.position.z,createdAt:d.createdAt,pickupDelay:d.pickupDelay}));}
+function restoreDrops() {
+  const now=Date.now();for(const d of pendingSavedDrops) {
+    if(!d || !itemDef(d.type) || !dropMats[d.type] || ![d.x,d.y,d.z,d.createdAt,d.pickupDelay].every(Number.isFinite) || d.createdAt>now || now-d.createdAt>=600000 || d.pickupDelay<0 || d.pickupDelay>60 || !inWorld(Math.floor(d.x),Math.floor(d.y),Math.floor(d.z)))continue;
+    spawnDrop(d.type,d.x,d.y,d.z,d.pickupDelay,false);const drop=drops[drops.length-1];drop.mesh.position.set(d.x,d.y,d.z);drop.createdAt=d.createdAt;drop.age=(now-d.createdAt)/1000;drop.vel.set(0,0,0);
+  }
+  pendingSavedDrops=[];
 }
 function groundTopAt(x, z, fromY) {
   for (let y = Math.min(WORLD_H - 1, Math.floor(fromY)); y >= 0; y--) {
@@ -2021,44 +2091,129 @@ function groundTopAt(x, z, fromY) {
   }
   return 1;
 }
+const dropChest=new THREE.Vector3(),dropToPlayer=new THREE.Vector3();
 function updateDrops(dt, nowSec) {
-  const chest = new THREE.Vector3(player.pos.x, player.pos.y + 0.9, player.pos.z);
+  if(!drops.length)return;
+  const now=Date.now(), chest=dropChest.set(player.pos.x,player.pos.y+0.9,player.pos.z);
+  let inventoryPrepared=false,picked=0,expired=false;
   for (let i = drops.length - 1; i >= 0; i--) {
     const d = drops[i];
+    if (now - d.createdAt >= 600000) {scene.remove(d.mesh);drops.splice(i,1);expired=true;continue;}
     d.age += dt;
-    const p = d.mesh.position;
-    const toPlayer = chest.clone().sub(p);
-    const dist0 = toPlayer.length();
-    if (d.age >= d.pickupDelay && dist0 < 2.4 && dist0 > 0.001) {
-      p.addScaledVector(toPlayer.normalize(), dt * (1.2 + (2.4 - dist0) * 2.2));
-      d.vel.set(0, 0, 0);
-      d.resting = false;
+    const p=d.mesh.position,toPlayer=dropToPlayer.subVectors(chest,p),dist0=toPlayer.length();
+    let eligible=false;
+    if(d.age>=d.pickupDelay && dist0<1.1) {
+      if(!inventoryPrepared){reconcileStacks();inventoryPrepared=true;}
+      eligible=inventoryStacks.some(stack=>!stack || (stack.type===d.type && stack.count<STACK_LIMIT));
+    }
+    if (eligible) {
+      if(dist0 > 0.001)p.addScaledVector(toPlayer.normalize(),dt*(1.2+(1.1-dist0)*2.2));
+      d.vel.set(0,0,0);d.resting=false;
     } else {
-      d.vel.y -= 16 * dt;
-      p.addScaledVector(d.vel, dt);
-      const restY = groundTopAt(Math.floor(p.x), Math.floor(p.z), p.y) + 0.18;
-      if (p.y <= restY && d.vel.y <= 0) {
-        p.y = restY;
-        d.vel.x *= 0.8; d.vel.z *= 0.8;
-        d.resting = true;
-      } else d.resting = false;
+      d.vel.y-=16*dt;p.addScaledVector(d.vel,dt);
+      const restY=groundTopAt(Math.floor(p.x),Math.floor(p.z),p.y)+0.18;
+      if(p.y<=restY && d.vel.y<=0){p.y=restY;d.vel.x*=0.8;d.vel.z*=0.8;d.resting=true;}
+      else d.resting=false;
     }
-    d.mesh.rotation.y += dt * 2.2;
-    if (d.resting) p.y += Math.sin(nowSec * 3 + d.phase) * 0.004;
-    if (d.age >= d.pickupDelay && p.distanceTo(chest) < 0.95) {
-      inv[d.type] = (inv[d.type] || 0) + 1;
-      updateInventoryUI(); scheduleSave();
-      playPickup();
-      scene.remove(d.mesh);
-      drops.splice(i, 1);
-      continue;
-    }
-    if (d.age > 120) {
-      scene.remove(d.mesh);
-      drops.splice(i, 1);
+    d.mesh.rotation.y+=dt*2.2;
+    if(d.resting)p.y+=Math.sin(nowSec*3+d.phase)*0.004;
+    if(eligible && picked<16 && p.distanceTo(chest)<0.55) {
+      // Reserve the slot immediately so the next drop in this frame sees the
+      // real remaining capacity; render the inventory only once per batch.
+      let stack=inventoryStacks.find(v=>v && v.type===d.type && v.count<STACK_LIMIT);
+      if(stack)stack.count++;
+      else {const slot=inventoryStacks.indexOf(null);if(slot<0)continue;inventoryStacks[slot]={type:d.type,count:1};}
+      inv[d.type]=(inv[d.type]||0)+1;picked++;scene.remove(d.mesh);drops.splice(i,1);
     }
   }
+  if(picked){refreshAfterPickup();playPickup();}
+  if(picked || expired)scheduleSave();
 }
+
+// Corpses are persisted as data, not meshes. Expiry uses real time even offline.
+const corpses=[];
+let openedCorpse=null, corpseCheckAt=0, corpseRevision=0;
+const corpseRay=new THREE.Raycaster();
+const corpseLabels={
+ ru:['Останки игрока','Нажмите на предмет, чтобы забрать его. Волки могут съесть останки вместе с вещами.','Разложение через','мин','Забрать всё','Пусто','Инвентарь заполнен'],
+ 'en-US':['Player remains','Click an item to take it. Wolves can eat the remains and their contents.','Decays in','min','Take all','Empty','Inventory full'],
+ es:['Restos del jugador','Pulsa un objeto para recogerlo. Los lobos pueden comer los restos y su contenido.','Se descompone en','min','Tomar todo','Vacío','Inventario lleno'],
+ 'pt-BR':['Restos do jogador','Toque em um item para pegar. Lobos podem comer os restos e os itens.','Decompõe em','min','Pegar tudo','Vazio','Inventário cheio'],
+ fr:['Restes du joueur','Touchez un objet pour le prendre. Les loups peuvent manger les restes et leur contenu.','Décomposition dans','min','Tout prendre','Vide','Inventaire plein'],
+ de:['Überreste des Spielers','Gegenstand zum Nehmen anklicken. Wölfe können Überreste und Inhalt fressen.','Verfall in','Min.','Alles nehmen','Leer','Inventar voll'],
+ hi:['खिलाड़ी के अवशेष','वस्तु लेने के लिए दबाएँ। भेड़िए अवशेष और सामान खा सकते हैं।','सड़ने का समय','मिनट','सब लें','खाली','इन्वेंटरी भरी है'],
+ ar:['رفات اللاعب','اضغط على عنصر لأخذه. يمكن للذئاب أكل الرفات ومحتوياتها.','تتحلل خلال','دقيقة','خذ الكل','فارغ','المخزون ممتلئ'],
+ 'zh-CN':['玩家遗体','点击物品领取。狼可能吃掉遗体及其中物品。','腐烂剩余','分钟','全部领取','空','物品栏已满'],
+ ja:['プレイヤーの遺体','アイテムを押して回収。オオカミが遺体と中身を食べることがあります。','腐敗まで','分','すべて取る','空','インベントリがいっぱいです']
+};
+const corpseHint={ru:'Останки: ПКМ или ＋', 'en-US':'Remains: right-click or ＋',es:'Restos: clic derecho o ＋','pt-BR':'Restos: clique direito ou ＋',fr:'Restes : clic droit ou ＋',de:'Überreste: Rechtsklick oder ＋',hi:'अवशेष: राइट क्लिक या ＋',ar:'الرفات: انقر بالزر الأيمن أو ＋','zh-CN':'遗体：右键或 ＋',ja:'遺体：右クリックか ＋'};
+function addCorpseMesh(body) {
+  const group=new THREE.Group();
+  const shirt=new THREE.MeshBasicMaterial({color:0x398f95}),pants=new THREE.MeshBasicMaterial({color:0x394b80}),skin=new THREE.MeshBasicMaterial({color:0xc89472});
+  function box(w,h,d,material,x,y,z) {const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);group.add(mesh);}
+  box(.55,.22,.65,shirt,0,.20,0);box(.42,.25,.40,skin,0,.22,.52);
+  box(.22,.20,.52,pants,-.16,.17,-.55);box(.22,.20,.52,pants,.16,.17,-.55);
+  box(.17,.16,.55,shirt,-.36,.15,0);box(.17,.16,.55,shirt,.36,.15,0);
+  group.position.set(body.x,body.y,body.z);group.userData.corpse=body;body.mesh=group;corpses.push(body);corpseRevision++;scene.add(group);return body;
+}
+function removeCorpse(body) {
+  const i=corpses.indexOf(body);if(i<0)return;
+  if(openedCorpse===body)closeCorpse();scene.remove(body.mesh);
+  body.mesh.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose();});corpses.splice(i,1);corpseRevision++;
+}
+function clearCorpses() {for(const body of [...corpses])removeCorpse(body);}
+function createDeathCorpse() {
+  if(openedCorpse)closeCorpse();
+  const items={};for(const [type,count] of Object.entries(inv||{}))if(itemDef(type)&&Number.isSafeInteger(count)&&count>0)items[type]=count;
+  const p=player.pos;const floor=groundTopAt(Math.floor(p.x),Math.floor(p.z),p.y);
+  addCorpseMesh(makeCorpse({x:p.x,y:Math.max(0,Math.min(WORLD_H-1,Math.min(p.y,floor))),z:p.z},items));
+  inv=starterInventory();inventoryStacks=Array(36).fill(null);hotbarSlots=Array(9).fill(null);selectedFrom=null;selectedItem=null;tool=null;
+  updateInventoryUI();
+}
+function updateCorpses() {
+  const now=Date.now();if(now<corpseCheckAt)return;corpseCheckAt=now+1000;let changed=false;
+  for(const body of [...corpses])if(corpseExpired(body,now)){removeCorpse(body);changed=true;}
+  if(changed)scheduleSave();if(openedCorpse)renderCorpse();
+}
+function aimedCorpse() {
+  if(!corpses.length)return null;
+  corpseRay.setFromCamera({x:0,y:0},camera);
+  const hits=corpseRay.intersectObjects(corpses.map(c=>c.mesh),true);
+  const hit=hits[0];if(!hit || hit.distance>4.5)return null;
+  const block=raycastVoxel(4.5);if(block && block.dist+0.08<hit.distance)return null;
+  let object=hit.object;while(object && !object.userData.corpse)object=object.parent;
+  return object?.userData.corpse || null;
+}
+function openAimedCorpse() {
+  const body=aimedCorpse();if(!body)return false;
+  if(corpseExpired(body)){removeCorpse(body);scheduleSave();return false;}
+  openedCorpse=body;heldAction=null;for(const key of Object.keys(keys))keys[key]=false;
+  if(document.pointerLockElement)document.exitPointerLock();$('corpse-overlay').hidden=false;renderCorpse();return true;
+}
+function closeCorpse() {openedCorpse=null;$('corpse-overlay').hidden=true;}
+function corpseSpace(type) {
+  reconcileStacks();return inventoryStacks.reduce((n,stack)=>n+(!stack?STACK_LIMIT:stack.type===type?Math.max(0,STACK_LIMIT-stack.count):0),0);
+}
+function takeCorpseItem(type,refresh=true) {
+  if(!worldWritable || !openedCorpse || corpseExpired(openedCorpse))return 0;
+  const available=openedCorpse.items[type]||0;if(!itemDef(type)||!available)return 0;
+  const count=Math.min(available,corpseSpace(type));if(count<=0)return 0;
+  inv[type]=(inv[type]||0)+count;openedCorpse.items[type]-=count;if(!openedCorpse.items[type])delete openedCorpse.items[type];
+  updateInventoryUI();if(refresh){renderCorpse();saveWorld(false);}return count;
+}
+function renderCorpse() {
+  const body=openedCorpse;if(!body)return;
+  const l=corpseLabels[settings.language]||corpseLabels['en-US'];$('corpse-title').textContent=l[0];$('corpse-description').textContent=l[1];
+  $('corpse-time').textContent=l[2]+': '+Math.max(0,Math.ceil((body.expiresAt-Date.now())/60000))+' '+l[3];$('corpse-take-all').textContent=l[4];$('corpse-take-all').disabled=!worldWritable;
+  const list=$('corpse-items');list.replaceChildren();const entries=Object.entries(body.items).filter(([,v])=>v>0);
+  if(!entries.length){list.textContent=l[5];return;}
+  for(const [type,count] of entries) {const def=itemDef(type);if(!def)continue;const button=document.createElement('button'),img=document.createElement('img');
+    img.src=itemIcon(type);img.alt='';button.append(img,document.createTextNode(def.name+' × '+count));button.type='button';button.disabled=!worldWritable;
+    button.addEventListener('click',()=>{if(!takeCorpseItem(type))toast(l[6]);});list.append(button);}
+}
+$('corpse-close').addEventListener('click',closeCorpse);
+$('corpse-overlay').addEventListener('click',e=>{if(e.target===$('corpse-overlay'))closeCorpse();});
+$('corpse-take-all').addEventListener('click',()=>{if(!openedCorpse)return;let moved=0;for(const type of Object.keys(openedCorpse.items))moved+=takeCorpseItem(type,false);if(!moved)toast((corpseLabels[settings.language]||corpseLabels['en-US'])[6]);renderCorpse();if(moved)saveWorld(false);});
 
 /* Короткоживущие пиксельные осколки, материалы и геометрия переиспользуются. */
 const breakParticles = [], particleMaterials = new Map();
@@ -2189,7 +2344,8 @@ function completeMine(hit) {
       if (kind && canHarvest(was, tool)) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
       if (owner && [T.OAK_LEAVES, T.BIRCH_LEAVES, T.PINE_LEAVES, T.SPRUCE_LEAVES].includes(was) && Math.random() < .08) spawnDrop(owner.type, x + 0.5, y + 0.7, z + 0.5);
     }
-    playBreak(kind || 'dirt');
+    const soundKind = [T.STONE,T.STONEBRICK,T.COAL,T.IRON].includes(was)?'stone':was===T.SAND?'sand':TREE_TILE_ITEMS[was]?'log':kind||'dirt';
+    playBreak(soundKind);
     markBlockDirty(x, y, z);
   }
   stats.broken++;
@@ -2216,7 +2372,7 @@ function mineTick(dt) {
     mineStage = stage;
     crackMesh.material.map = crackTexs[stage] || crackTexs[0];
     crackMesh.material.needsUpdate = true;
-    playMineTick();
+    playMineTick(hit.type==='block' ? hit.tile : null);
     spawnBreakParticles(hit, 3);
   }
   crackMesh.visible = true;
@@ -2310,12 +2466,13 @@ function updateRestoration() {
 }
 
 /* ------------------------------------------------------------ мобы: свинья, корова, овца и курица */
-const MOB_TEXTURES = ['mob-pig-face', 'mob-pig-side', 'mob-cow-face', 'mob-cow-side', 'mob-sheep-face', 'mob-sheep-wool', 'mob-chicken-face', 'mob-chicken-side', 'mob-monster-face', 'mob-monster-side'];
+const MOB_TEXTURES = ['mob-pig-face', 'mob-pig-side', 'mob-cow-face', 'mob-cow-side', 'mob-sheep-face', 'mob-sheep-wool', 'mob-chicken-face', 'mob-chicken-side', 'mob-monster-face', 'mob-monster-side', 'mob-wolf-face', 'mob-wolf-side'];
 const MOB_DEFS = {
   pig:     { name: 'Свинья', speed: 1.15, face: 'mob-pig-face',     side: 'mob-pig-side',     leg: 0xe78aa2, dark: 0xd96b88, extra: 0xe97f9a },
   cow:     { name: 'Корова', speed: 1.0,  face: 'mob-cow-face',     side: 'mob-cow-side',     leg: 0x8a5a38, dark: 0x6f4a2f, extra: 0xe8e0c8 },
   sheep:   { name: 'Овца',   speed: 1.05, face: 'mob-sheep-face',   side: 'mob-sheep-wool',   leg: 0x57504a, dark: 0x3d3833, extra: 0x8f857a },
   chicken: { name: 'Курица', speed: 1.45, face: 'mob-chicken-face', side: 'mob-chicken-side', leg: 0xfb8c00, dark: 0xef6c00, extra: 0xe53935 },
+  wolf:    { name: 'Волк', speed: 1.3, face: 'mob-wolf-face', side: 'mob-wolf-side', leg: 0x90918a, dark: 0x51544f, extra: 0xc7c7bd, health: 18 },
   monster: { name: 'Зелёный монстр', speed: 1.7, face: 'mob-monster-face', side: 'mob-monster-side', leg: 0x4f7020, dark: 0x3c5618, extra: 0x86b03f, hostile: true, health: 24, dmg: 9 },
 };
 const mobRoot = new THREE.Group();
@@ -2375,6 +2532,14 @@ function buildMobMesh(type) {
     const cap = mobBox(0.48, 0.14, 0.48, M.side, 0, 1.1, 0.66);
     g.add(body, head, earL, earR, cap);
     addLeg(-0.23, 0.34, 0.15, 0.44); addLeg(0.23, 0.34, 0.15, 0.44); addLeg(-0.23, -0.34, 0.15, 0.44); addLeg(0.23, -0.34, 0.15, 0.44);
+  } else if (type === 'wolf') {
+    body = mobBox(.5,.48,.86,M.side,0,.62,0);bodyY=.62;
+    head = mobBox(.42,.42,.42,[M.side,M.side,M.side,M.side,M.face,M.side],0,.82,.57);
+    const muzzle=mobBox(.25,.18,.16,M.extra,0,.72,.83);
+    const earL=mobBox(.12,.19,.12,M.dark,-.15,1.09,.57),earR=mobBox(.12,.19,.12,M.dark,.15,1.09,.57);
+    const tail=mobBox(.12,.34,.12,M.side,0,.78,-.55);tail.rotation.x=-.7;
+    g.add(body,head,muzzle,earL,earR,tail);
+    addLeg(-.17,.28,.13,.38);addLeg(.17,.28,.13,.38);addLeg(-.17,-.28,.13,.38);addLeg(.17,-.28,.13,.38);
   } else if (type === 'monster') {
     body = mobBox(0.6, 0.7, 0.4, M.side, 0, 0.8, 0); bodyY = 0.8;
     head = mobBox(0.46, 0.46, 0.42, [M.side, M.side, M.side, M.side, M.face, M.side], 0, 1.15, 0.04);
@@ -2402,7 +2567,7 @@ function spawnMobs() {
   mobs.length = 0;
   if (!mobMats) return;
   const rand = engineRng((seed ^ 0x51ab1) >>> 0);
-  const plan = [['pig', 12], ['cow', 10], ['sheep', 12], ['chicken', 14]];
+  const plan = [['pig', 12], ['cow', 10], ['sheep', 12], ['chicken', 14], ['wolf', 8]];
   const cx = WORLD_W / 2, cz = WORLD_D / 2;
   for (const [type, count] of plan) {
     let placed = 0, tries = 0;
@@ -2421,7 +2586,7 @@ function spawnMobs() {
         type, def: MOB_DEFS[type], group: built.group, parts: built.parts,
         yaw: rand() * 6.28, vy: 0, grounded: true,
         state: 'idle', timer: rand() * 3, tx: x, tz: z, fleeT: 0, graze: 0,
-        phase: rand() * 6.28, lastPushAt: -9999,
+        phase: rand() * 6.28, lastPushAt: -9999, health:MOB_DEFS[type].health||12,
       };
       built.group.userData.mob = mob;
       mobRoot.add(built.group);
@@ -2469,13 +2634,12 @@ function pushMob(mob, now) {
   mob.vy = 5;
   mob.tx = p.x + dx * 6; mob.tz = p.z + dz * 6;
   swingT = 1;
-  playMobSound(mob.type, 0.22);
+  // Pushing is not an attack: avoid a loud cry on every bump.
+  if (Math.random() < 0.15) playMobSound(mob.type, 0.06);
 }
 function playMobSound(type, vol) {
-  if (type === 'pig') { tone('square', 320, 170, 0.09, vol); tone('square', 300, 155, 0.09, vol, 0.12); }
-  else if (type === 'cow') { tone('sine', 175, 110, 0.38, vol * 1.5); }
-  else if (type === 'sheep') { tone('sawtooth', 520, 380, 0.15, vol * 0.7); tone('sawtooth', 500, 360, 0.15, vol * 0.7, 0.17); }
-  else { tone('sine', 900, 1500, 0.06, vol); tone('sine', 1150, 1750, 0.06, vol, 0.09); }
+  const clips={pig:['mobs_pig'],cow:['mobs_cow'],sheep:['mobs_sheep'],chicken:['mobs_chicken.1','mobs_chicken.2']};
+  if (clips[type]) playSample(clips[type],vol);
 }
 function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 // Collision samples the mob's own height, never the highest block in the column.
@@ -2556,7 +2720,7 @@ function updateWildlife(dt) {
     mobs.splice(i,1);
   }
   if (mobs.filter(m => !m.def.hostile && Math.hypot(m.group.position.x-player.pos.x,m.group.position.z-player.pos.z)<50).length >= 8) return;
-  const types=['pig','cow','sheep','chicken'];
+  const types=['pig','cow','sheep','chicken','wolf'];
   for (let attempt=0;attempt<18;attempt++) {
     const angle=Math.random()*Math.PI*2, radius=15+Math.random()*22;
     const x=Math.floor(player.pos.x+Math.cos(angle)*radius), z=Math.floor(player.pos.z+Math.sin(angle)*radius);
@@ -2567,7 +2731,7 @@ function updateWildlife(dt) {
     built.group.position.set(x+.5,y,z+.5);
     const mob={type,def:MOB_DEFS[type],group:built.group,parts:built.parts,
       yaw:Math.random()*6.28,vy:0,grounded:true,state:'idle',timer:Math.random()*3,
-      tx:x+.5,tz:z+.5,fleeT:0,graze:0,phase:Math.random()*6.28,lastPushAt:-9999};
+      tx:x+.5,tz:z+.5,fleeT:0,graze:0,phase:Math.random()*6.28,lastPushAt:-9999,health:MOB_DEFS[type].health||12};
     built.group.userData.mob=mob; mobRoot.add(built.group); mobs.push(mob); break;
   }
 }
@@ -2581,6 +2745,20 @@ function updateMobs(dt, now) {
     const dxP = p.x - player.pos.x, dzP = p.z - player.pos.z;
     const distP = Math.hypot(dxP, dzP);
     let moving = false, spd = m.def.speed;
+    // Wolves pursue only corpses in their loaded simulation area. Unloaded
+    // areas still decay by timestamps but cannot simulate an unseen animal.
+    let prey=null;
+    if(m.type==='wolf' && worldWritable && m.fleeT<=0 && corpses.length) {
+      if(m.corpseRevision!==corpseRevision || now>=(m.preyCheckAt||0)) {
+        m.prey=nearestCorpse(corpses,p,Date.now());m.corpseRevision=corpseRevision;m.preyCheckAt=now+1000;
+      }
+      if(m.prey?.mesh?.parent && !corpseExpired(m.prey))prey=m.prey;
+    }
+    if(prey && Math.hypot(prey.x-p.x,prey.z-p.z)<1.1) {
+      m.eating=(m.eating||0)+dt;m.state='idle';m.timer=1;m.graze=.5;
+      if(m.eating>=5) {removeCorpse(prey);m.eating=0;saveWorld(false);}
+    } else if(prey) {m.eating=0;m.state='walk';m.tx=prey.x;m.tz=prey.z;m.timer=1;}
+    else m.eating=0;
     if (m.fleeT > 0) {
       m.fleeT -= dt;
       spd *= 2.2;
@@ -2631,7 +2809,7 @@ function updateMobs(dt, now) {
     const headTarget = (m.graze > 0 && !moving) ? 0.55 : 0;
     m.parts.head.rotation.x += (headTarget - m.parts.head.rotation.x) * Math.min(1, dt * 3);
     m.group.rotation.y = m.yaw;
-    if (distP < 13 && now - mobSoundAt > 1600 && Math.random() < dt * 0.02) {
+    if (distP < 13 && now - mobSoundAt > 12000 && Math.random() < dt * 0.004) {
       mobSoundAt = now;
       playMobSound(m.type, Math.max(0.05, 0.16 * (1 - distP / 13)));
     }
@@ -2662,7 +2840,7 @@ function updateMonster(m, dt, now) {
 function attackMob() {
   const am = aimMob(); if (!am) return;
   const now = performance.now(); if (now - lastAttackAt < 300) return; lastAttackAt = now;
-  swingT = 1; playSwing();
+  swingT = 1; playSwing(); playImpact(); playMobSound(am.mob.type, 0.18);
   const dmg = tool === 'isword' ? 10 : 6;
   am.mob.health -= dmg;
   const p = am.mob.group.position;
@@ -2675,17 +2853,20 @@ function killMob(mob) {
   const i = mobs.indexOf(mob); if (i >= 0) mobs.splice(i, 1);
   const p = mob.group.position;
   if (mob.type === 'monster' && dropMats) { spawnDrop('coal', p.x, p.y + 1, p.z); spawnDrop('iron', p.x, p.y + 1, p.z); }
-  tone('square', 220, 90, 0.18, 0.12);
+  playImpact();
 }
 function damagePlayer(amount) {
   health -= amount; hurtFlashT = 0.5; updateHealthHUD();
-  tone('square', 160, 80, 0.12, 0.18); noiseHit(0.12, 0.2, 'bandpass', 500, 1);
+  playImpact();
   if (health <= 0) {
+    const deathX=Math.floor(player.pos.x),deathZ=Math.floor(player.pos.z);
+    if(worldWritable) createDeathCorpse(); else toast(readOnlyNotice(settings.language));
     health = 100; updateHealthHUD();
     const gx = Math.floor(WORLD_W / 2), gz = Math.floor(WORLD_D / 2);
     let gy = 0; for (let y = WORLD_H - 1; y >= 0; y--) if (tileAt(gx, y, gz) !== T.AIR) { gy = y; break; }
     player.pos.set(gx + 0.5, gy + 1.02, gz + 0.5); player.vel.set(0, 0, 0); player.yaw = 0.7; player.pitch = -0.12;
-    toast(uiText(settings.language,'death')); playChime();
+    if(worldWritable) saveWorld(false);
+    toast(uiText(settings.language,'death')+(worldWritable?' · '+(corpseHint[settings.language]||corpseHint['en-US'])+' ('+deathX+', '+deathZ+')':'')); playChime();
   }
 }
 function updateHealthHUD() {
@@ -2737,7 +2918,7 @@ function serialize() {
   return JSON.stringify({
     seed, tilesRleB64: encodeTilesRle(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, voxelTrees: Array.from(voxelTrees.values()), restorationJobs, lakes, dayTime, climate, dungeonSpawns, snowCells: [...snowCells.values()], worldSimulationSeconds, chunkLastSimulation: snapshotChunkTimes(), mapExplored: [...mapExplored], mapMarkers, streamTerrainVersion: streamWorld?.version ?? 2, streamEdits: streamWorld?.snapshot() || [], streamDecorChunks: [...streamDecorChunks], streamWaterChunks: [...streamWaterChunks],
+    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, droppedItems:snapshotDrops(), corpses:corpses.map(({mesh,...data})=>data), voxelTrees: Array.from(voxelTrees.values()), restorationJobs, lakes, dayTime, climate, dungeonSpawns, snowCells: [...snowCells.values()], worldSimulationSeconds, chunkLastSimulation: snapshotChunkTimes(), mapExplored: [...mapExplored], mapMarkers, streamTerrainVersion: streamWorld?.version ?? 2, streamEdits: streamWorld?.snapshot() || [], streamDecorChunks: [...streamDecorChunks], streamWaterChunks: [...streamWaterChunks],
   });
 }
 let saveTimer = 0, lastSaveStartedAt = 0, dirtySinceSave = false;
@@ -2912,7 +3093,7 @@ function saveWorld(showToast) {
     const snapshot = tiles.slice();
     const state = { seed, decor: Array.from(decorByKey.values()),
       player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-      stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, voxelTrees: Array.from(voxelTrees.values()), restorationJobs, lakes, dayTime, climate, dungeonSpawns, snowCells: [...snowCells.values()], worldSimulationSeconds, chunkLastSimulation: snapshotChunkTimes(), mapExplored: [...mapExplored], mapMarkers, streamTerrainVersion: streamWorld?.version ?? 2, streamEdits: streamWorld?.snapshot() || [], streamDecorChunks: [...streamDecorChunks], streamWaterChunks: [...streamWaterChunks] };
+      stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, droppedItems:snapshotDrops(), corpses:corpses.map(({mesh,...data})=>data), voxelTrees: Array.from(voxelTrees.values()), restorationJobs, lakes, dayTime, climate, dungeonSpawns, snowCells: [...snowCells.values()], worldSimulationSeconds, chunkLastSimulation: snapshotChunkTimes(), mapExplored: [...mapExplored], mapMarkers, streamTerrainVersion: streamWorld?.version ?? 2, streamEdits: streamWorld?.snapshot() || [], streamDecorChunks: [...streamDecorChunks], streamWaterChunks: [...streamWaterChunks] };
     worker.onmessage = ({data}) => { void commit(data); };
     worker.onerror = () => {
       worker.terminate(); saveWorker = null; saveWorkerFailed = true;
@@ -2966,6 +3147,9 @@ async function loadWorld() {
     }
     if (data.stats) stats = data.stats;
     if (typeof data.health === 'number') health = data.health;
+    pendingSavedDrops=Array.isArray(data.droppedItems)?data.droppedItems:[];
+    clearCorpses();
+    for(const body of restoreCorpses(data.corpses,type=>!!itemDef(type),inWorld)) addCorpseMesh(body);
     if (data.tool) tool = data.tool;
     if (data.inv) inv = Object.assign(starterInventory(), data.inv);
     inventoryStacks = Array(36).fill(null);
@@ -3014,7 +3198,7 @@ async function loadWorld() {
       : {elapsed: 0, precip: false, untilChange: 45};
     restoreVoxelTrees(data.voxelTrees);
     // Upgrade old crown geometry only if every new cell is available; never overwrite builds.
-    for (const tree of [...voxelTrees.values()]) if (tree.shapeVersion !== 2) materializeTree(tree, tree.stage, true, false);
+    for (const tree of [...voxelTrees.values()]) if (tree.shapeVersion !== (tree.type==='oak'?3:2)) materializeTree(tree, tree.stage, true, false);
     convertLegacyTrees(true);
     promoteNearbyNaturalTrees(false);
     return true;
@@ -3023,8 +3207,19 @@ async function loadWorld() {
   }
 }
 
-/* ------------------------------------------------------------ звук: синтезируется WebAudio, звуковых файлов нет */
+/* ------------------------------------------------------------ звук: короткие локальные сэмплы и мягкий синтез */
 let audioCtx = null, masterGain = null, musicGain = null, noiseBuffer = null, lastErrorAt = 0;
+const soundBuffers=new Map(); let soundsLoading=false;
+const sampleNames=['mobs_pig','mobs_cow','mobs_sheep','mobs_chicken.1','mobs_chicken.2','default_dig_choppy.1','default_dig_choppy.2','default_dig_choppy.3','default_gravel_dig.1','default_gravel_dig.2','default_gravel_dug.1','default_gravel_dug.2','default_sand_footstep.1','default_sand_footstep.2','default_dig_snappy'];
+function loadSoundSamples() {
+  if(soundsLoading || !audioCtx)return;soundsLoading=true;
+  for(const name of sampleNames) fetch(new URL('./assets/sounds/'+name+'.ogg',import.meta.url)).then(r=>{if(!r.ok)throw Error('sound unavailable');return r.arrayBuffer();}).then(data=>audioCtx.decodeAudioData(data)).then(buffer=>soundBuffers.set(name,buffer)).catch(()=>{});
+}
+function playSample(names,vol=0.2) {
+  if(!audioReady() || !settings.effects || !settings.master || document.hidden)return false;
+  const loaded=names.map(name=>soundBuffers.get(name)).filter(Boolean);if(!loaded.length)return false;
+  try {const source=audioCtx.createBufferSource(),gain=audioCtx.createGain();source.buffer=loaded[Math.floor(Math.random()*loaded.length)];source.playbackRate.value=.96+Math.random()*.08;gain.gain.value=vol;source.connect(gain);gain.connect(masterGain);source.start();return true;}catch(_){return false;}
+}
 let soundOn = true;
 try { soundOn = localStorage.getItem('pixel-world-sound') !== '0'; } catch (err) { /* оставим включённым */ }
 
@@ -3038,6 +3233,7 @@ function ensureAudio() {
       masterGain.connect(audioCtx.destination);
       musicGain = audioCtx.createGain(); musicGain.connect(audioCtx.destination);
       applyAudioSettings();
+      loadSoundSamples();
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
     return true;
@@ -3052,14 +3248,15 @@ function applyAudioSettings() {
   musicGain.gain.value = 0.22 * master * settings.music / 100;
 }
 let musicClock=0, musicStep=0;
-const musicMelody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,246.94,329.63,392,329.63,220,293.66,349.23,293.66];
+// Sparse, low, softly enveloped notes instead of a constant high-pitched beep.
+const musicMelody=[130.81,164.81,196,146.83,174.61,164.81,123.47,146.83];
 function updateMusic(dt) {
   if (!audioCtx || !musicGain || !soundOn || !settings.music || !settings.master || document.hidden) return;
   musicClock -= dt; if(musicClock>0) return;
-  musicClock=1.65; const t=audioCtx.currentTime, osc=audioCtx.createOscillator(), envelope=audioCtx.createGain();
-  osc.type='sine'; osc.frequency.value=musicMelody[musicStep++ % musicMelody.length];
-  envelope.gain.setValueAtTime(.001,t); envelope.gain.linearRampToValueAtTime(.20,t+.12); envelope.gain.exponentialRampToValueAtTime(.001,t+1.5);
-  osc.connect(envelope); envelope.connect(musicGain); osc.start(t); osc.stop(t+1.52);
+  musicClock=8;const t=audioCtx.currentTime,osc=audioCtx.createOscillator(),envelope=audioCtx.createGain();
+  osc.type='sine';osc.frequency.value=musicMelody[musicStep++ % musicMelody.length];
+  envelope.gain.setValueAtTime(.001,t);envelope.gain.linearRampToValueAtTime(.05,t+.9);envelope.gain.exponentialRampToValueAtTime(.001,t+4.5);
+  osc.connect(envelope);envelope.connect(musicGain);osc.start(t);osc.stop(t+4.55);
 }
 function audioReady() { return soundOn && !!audioCtx; }
 function tone(type, f0, f1, dur, vol, delay = 0) {
@@ -3100,62 +3297,24 @@ function noiseHit(dur, vol, type, freq, q = 1, delay = 0) {
   } catch (err) { /* звук не критичен */ }
 }
 function playBreak(kind) {
-  if (kind === 'decor') {
-    noiseHit(0.18, 0.22, 'bandpass', 2200, 1.2);
-    tone('sine', 700, 300, 0.08, 0.05);
-  } else if (kind === 'grass') {
-    noiseHit(0.16, 0.5, 'lowpass', 900);
-    tone('sine', 190, 70, 0.14, 0.32);
-  } else {
-    noiseHit(0.18, 0.55, 'lowpass', 600);
-    tone('triangle', 140, 55, 0.16, 0.38);
-  }
+  const clips = kind==='log'||kind==='planks'||kind==='workbench' ? ['default_dig_choppy.1','default_dig_choppy.2','default_dig_choppy.3'] : kind==='decor' ? ['default_dig_snappy'] : kind==='sand'||kind==='grass'||kind==='dirt'||kind==='clay' ? ['default_sand_footstep.1','default_sand_footstep.2'] : ['default_gravel_dug.1','default_gravel_dug.2'];
+  if(!playSample(clips,.30)) noiseHit(.12,.12,'lowpass',700);
 }
-function playPlace() {
-  noiseHit(0.07, 0.32, 'bandpass', 1000, 1);
-  tone('triangle', 210, 120, 0.08, 0.22);
-}
-function playPlant() {
-  tone('sine', 480, 920, 0.12, 0.16);
-  noiseHit(0.08, 0.1, 'highpass', 1800);
-}
-function playStep(alt) {
-  noiseHit(0.05, 0.09, 'lowpass', alt ? 500 : 650);
-}
-function playSwing() {
-  noiseHit(0.09, 0.06, 'bandpass', 1400, 0.8);
-}
-function playJump() {
-  noiseHit(0.12, 0.07, 'bandpass', 900, 0.8);
-  tone('sine', 300, 430, 0.1, 0.04);
-}
-function playLand(k) {
-  noiseHit(0.12, 0.3 * k, 'lowpass', 500);
-  tone('sine', 120, 60, 0.12, 0.28 * k);
-}
-function playError() {
-  const now = performance.now();
-  if (now - lastErrorAt < 180) return;
-  lastErrorAt = now;
-  tone('square', 140, 110, 0.07, 0.1);
-}
-function playSelect() {
-  tone('square', 1250, 1250, 0.03, 0.045);
-}
-function playChime() {
-  tone('sine', 660, 660, 0.1, 0.12);
-  tone('sine', 880, 880, 0.14, 0.12, 0.09);
-}
-function playPickup() {
-  tone('sine', 700, 1150, 0.09, 0.14);
-}
-function playCraft() {
-  noiseHit(0.06, 0.18, 'bandpass', 900, 1);
-  tone('triangle', 500, 720, 0.09, 0.14, 0.03);
-  tone('sine', 880, 880, 0.1, 0.09, 0.1);
-}
-function playMineTick() {
-  noiseHit(0.04, 0.08, 'bandpass', 800, 1);
+function playPlace() { noiseHit(.06,.13,'lowpass',750); }
+function playPlant() { noiseHit(.07,.10,'lowpass',1000); }
+function playStep(alt) { noiseHit(.045,.065,'lowpass',alt?500:650); }
+function playSwing() { noiseHit(.07,.045,'bandpass',1000,.7); }
+function playImpact() { noiseHit(.10,.22,'lowpass',420);tone('sine',95,55,.10,.12); }
+function playJump() { noiseHit(.07,.045,'lowpass',700); }
+function playLand(k) { noiseHit(.10,.18*k,'lowpass',500); }
+function playError() { const now=performance.now();if(now-lastErrorAt<1200)return;lastErrorAt=now;noiseHit(.04,.035,'lowpass',450); }
+function playSelect() { noiseHit(.02,.025,'lowpass',700); }
+function playChime() { noiseHit(.04,.035,'lowpass',800); }
+function playPickup() { noiseHit(.035,.045,'lowpass',850); }
+function playCraft() { noiseHit(.07,.12,'lowpass',700); }
+function playMineTick(tile) {
+  const clips=[T.LOG,T.BIRCH_LOG,T.PINE_LOG,T.SPRUCE_LOG,T.PLANKS].includes(tile)?['default_dig_choppy.1','default_dig_choppy.2','default_dig_choppy.3']:[T.STONE,T.STONEBRICK,T.COAL,T.IRON].includes(tile)?['default_gravel_dig.1','default_gravel_dig.2']:['default_sand_footstep.1','default_sand_footstep.2'];
+  if(!playSample(clips,.12)) noiseHit(.04,.05,'lowpass',800);
 }
 function setSoundOn(v) {
   soundOn = v;
@@ -3227,7 +3386,7 @@ $('btn-new').addEventListener('click', async () => {
   $('start-overlay').hidden = false; $('loading-content').hidden = false;
   $('loading-status').textContent = uiText(settings.language,'creating');
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  for (const d of drops) scene.remove(d.mesh); drops.length = 0; clearBreakParticles(); clearFallingVoxelTrees();
+  for (const d of drops) scene.remove(d.mesh); drops.length = 0; clearCorpses(); clearBreakParticles(); clearFallingVoxelTrees();
   generateWorld(Math.floor(Math.random() * 1000000000));
   $('loading-status').textContent = uiText(settings.language,'terrain');
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -3282,7 +3441,8 @@ document.addEventListener('mousemove', (e) => {
 const canvasEl = renderer.domElement;
 canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
 canvasEl.addEventListener('pointerdown', (e) => {
-  if (!started || $('start-overlay').hidden === false) return;
+  if (!started || $('start-overlay').hidden === false || !$('corpse-overlay').hidden) return;
+  if (e.pointerType !== 'touch' && e.button === 2 && openAimedCorpse()) {e.preventDefault();return;}
   if (e.pointerType !== 'touch' && e.button === 2 && tool === 'map') { e.preventDefault(); openWorldMap(); return; }
   dragLast = { x: e.clientX, y: e.clientY };
   dragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -3318,6 +3478,7 @@ canvasEl.addEventListener('wheel', (e) => {
 
 /* ------------------------------------------------------------ клавиатура и сенсорные кнопки */
 window.addEventListener('keydown', (e) => {
+  if (!$('corpse-overlay').hidden) { if (e.code === 'Escape') closeCorpse(); return; }
   if (!$('settings-overlay').hidden) { if (e.code === 'Escape') closeSettings(); return; }
   if (!$('communication-overlay').hidden) { if (e.code === 'Escape') closeCommunication(); return; }
   if (layoutEditing) { if (e.code === 'Escape') finishLayout(); return; }
@@ -3416,7 +3577,7 @@ function applyLanguage() {
   for(const el of document.querySelectorAll('[data-extra-title]')) {const text=extraText(settings.language,el.dataset.extraTitle);el.setAttribute('aria-label',text);el.title=text;}
   for(const el of document.querySelectorAll('[data-ui-item]')) {const text=itemDef(el.dataset.uiItem)?.name || '';if(el.tagName==='IMG') el.alt=text;else el.textContent=text;}
   for(const el of document.querySelectorAll('img[data-ui-title]')) el.alt=uiText(settings.language,el.dataset.uiTitle);
-  for(const id of ['settings-overlay','communication-overlay','map-overlay','inv-overlay']) $(id).dir=settings.language==='ar'?'rtl':'ltr';
+  for(const id of ['settings-overlay','communication-overlay','map-overlay','inv-overlay','corpse-overlay']) $(id).dir=settings.language==='ar'?'rtl':'ltr';
   document.querySelector('.panel').dir=settings.language==='ar'?'rtl':'ltr';
   $('btn-sound').setAttribute('aria-label',uiText(settings.language,soundOn?'soundOn':'soundOff'));
   $('btn-play').textContent=knownSavedWorld ? uiText(settings.language,'continue') : translate(settings.language,'play');
@@ -3444,6 +3605,7 @@ function openSettings() {
 }
 function closeSettings() { $('settings-overlay').hidden=true; }
 $('btn-settings').addEventListener('click',openSettings);
+$('btn-stage-settings').addEventListener('click',openSettings);
 $('settings-close').addEventListener('click',closeSettings);
 for(const key of ['language','master','effects','music','fov','quality','sensitivity','buttonSize','invertY']) {
   const el=$('settings-'+key);
@@ -3669,6 +3831,7 @@ await loadingFrame();
 buildAtlas();
 buildHand();
 buildDropMaterials();
+restoreDrops();
 buildCrackTextures();
 buildMobMaterials();
 buildInventoryUI();
@@ -3686,7 +3849,7 @@ $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 $('btn-sound').setAttribute('aria-pressed', String(soundOn));
 $('btn-sound').title = uiText(settings.language,soundOn?'soundOn':'soundOff')+' (M)';
 if (createNew) saveWorld(true);
-started = true; $('start-overlay').hidden = true; $('btn-communication').hidden=false;
+started = true; $('start-overlay').hidden = true; $('btn-communication').hidden=false; $('btn-stage-settings').hidden=false;
 $('btn-save').disabled = !worldWritable; $('btn-new').disabled = !worldWritable;
 if(!worldWritable) { $('btn-save').title=readOnlyNotice(settings.language);$('btn-new').title=readOnlyNotice(settings.language);toast(readOnlyNotice(settings.language)); }
 if (coarsePointer) $('lock-chip').hidden = true;
@@ -3746,6 +3909,7 @@ function animate(now) {
   updateRestoration();
   updateBreakParticles(dt);
   updateDrops(dt, now / 1000);
+  updateCorpses();
   updateFallingVoxelTrees(dt);
   growPlantedTrees(now / 1000);
   updateWildlife(dt);

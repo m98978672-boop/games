@@ -460,3 +460,10 @@ figcaption { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .chat-warning { font-size:12px; margin:5px 0; }
 #chat-network-status,#communication-status { margin:3px 0; }
 @media (max-height:500px) { .communication-messages { height:80px; } }
+
+.stage-settings-chip { position:absolute; top:32px; left:calc(50% + 50px); transform:translateX(-50%); z-index:12; background:#172316cf; color:white; border:1px solid #fff8; border-radius:5px; min-width:38px; min-height:34px; }
+.stage-settings-chip[hidden] { display:none; }
+.corpse-items { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:5px; max-height:40vh; overflow:auto; }
+.corpse-items button { text-align:left; display:flex; align-items:center; gap:6px; }
+.corpse-items img { width:32px; height:32px; image-rendering:pixelated; }
+@media(max-height:500px) { .stage-settings-chip { top:4px; } }
