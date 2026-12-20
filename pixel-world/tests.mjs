@@ -545,7 +545,13 @@ for (const name of treeTextureNames) {
 }
 const texFns = js.slice(js.indexOf('function treeTextureVariant('), js.indexOf('function buildChunk('));
 const texTest = runInNewContext(`(() => { const T = {LOG:5,BIRCH_LOG:14,PINE_LOG:15,SPRUCE_LOG:16,OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20}; ${texFns}; return [blockTexName(5, {kind:'side'}, 1),blockTexName(5,{kind:'side'},2),blockTexName(5,{kind:'top'},3),blockTexName(20,{kind:'top'},3)]; })()`);
-ok(JSON.stringify(texTest) === JSON.stringify(['log','log','log-top','spruce-leaves-3']), 'вариации листвы и оригинальные торцы брёвен');
+ok(JSON.stringify(texTest) === JSON.stringify(['log','log','log-top','spruce-leaves']), 'одинаковая текстура листвы и оригинальные торцы брёвен');
+
+const leafVariants = runInNewContext(`(()=>{const T={OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20}; ${texFns};return [17,18,19,20].map(t=>[1,2,3].map(v=>blockTexName(t,{kind:'top'},v)));})()`);
+ok(leafVariants.every(row=>row.every(name=>name===row[0])), 'все блоки кроны одной породы используют одну исходную текстуру');
+const audioSettingsCode=js.slice(js.indexOf('function applyAudioSettings()'),js.indexOf('let musicClock='));
+const gains=runInNewContext(`(()=>{let audioCtx={}, masterGain={gain:{}}, musicGain={gain:{}},soundOn=true,settings={master:50,effects:40,music:30}; ${audioSettingsCode} applyAudioSettings();const active=[masterGain.gain.value,musicGain.gain.value];soundOn=false;applyAudioSettings();return [active,masterGain.gain.value,musicGain.gain.value]})()`);
+ok(Math.abs(gains[0][0]-.18)<1e-9 && Math.abs(gains[0][1]-.066)<1e-9 && gains[1]===0 && gains[2]===0, 'усиленные звук и музыка учитывают настройки и отключение');
 
 const minecraftTextures = {
   'log': 'log_oak', 'log-top': 'log_oak_top', 'oak-leaves': 'leaves_oak_opaque',

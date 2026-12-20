@@ -52,7 +52,7 @@ const TEXTURES = [
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'grass-block-1', 'grass-block-2', 'grass-block-3',
   'log', 'log-top', 'birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'sand-2', 'sand-3', 'clay',
-  ...['log', 'birch-log', 'pine-log', 'spruce-log', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'].flatMap(name => [name + '-2', name + '-3']),
+  ...['log', 'birch-log', 'pine-log', 'spruce-log'].flatMap(name => [name + '-2', name + '-3']),
   'oak-sapling', 'birch-sapling', 'pine-sapling', 'spruce-sapling',
   'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
   'birch-1-top', 'birch-1-mid', 'birch-1-bottom',
@@ -726,10 +726,10 @@ function blockTexName(t, face, v, biome = 'temperate') {
   if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
   if (t === T.PINE_LOG) return face.kind === 'side' ? 'pine-log' : 'pine-log-top';
   if (t === T.SPRUCE_LOG) return face.kind === 'side' ? 'spruce-log' : 'spruce-log-top';
-  if (t === T.OAK_LEAVES) return treeTextureVariant('oak-leaves', v);
-  if (t === T.BIRCH_LEAVES) return treeTextureVariant('birch-leaves', v);
-  if (t === T.PINE_LEAVES) return treeTextureVariant('pine-leaves', v);
-  if (t === T.SPRUCE_LEAVES) return treeTextureVariant('spruce-leaves', v);
+  if (t === T.OAK_LEAVES) return 'oak-leaves';
+  if (t === T.BIRCH_LEAVES) return 'birch-leaves';
+  if (t === T.PINE_LEAVES) return 'pine-leaves';
+  if (t === T.SPRUCE_LEAVES) return 'spruce-leaves';
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
   if (t === T.COAL) return 'coal-block-' + v;
@@ -794,6 +794,14 @@ function buildChunk(cx, cz) {
             // symmetric texture borders keep the rotated tiles seamless.
             if (t === T.GRASS && face.kind === 'top') {
               const turn = (Math.imul(x, 73) ^ Math.imul(z, 151) ^ (x >>> 3) ^ (z >>> 3)) & 3;
+              if (turn === 1) [lu, lv] = [lv, 1 - lu];
+              else if (turn === 2) { lu = 1 - lu; lv = 1 - lv; }
+              else if (turn === 3) [lu, lv] = [1 - lv, lu];
+            }
+            // Every leaf variant must use the same original texture and tint.
+            // Rotate its UVs instead of mixing in unrelated generated artwork.
+            if (t === T.OAK_LEAVES || t === T.BIRCH_LEAVES || t === T.PINE_LEAVES || t === T.SPRUCE_LEAVES) {
+              const turn = (Math.imul(x, 73) ^ Math.imul(y, 59) ^ Math.imul(z, 151)) & 3;
               if (turn === 1) [lu, lv] = [lv, 1 - lu];
               else if (turn === 2) { lu = 1 - lu; lv = 1 - lv; }
               else if (turn === 3) [lu, lv] = [1 - lv, lu];
@@ -3258,8 +3266,8 @@ function ensureAudio() {
 function applyAudioSettings() {
   if (!audioCtx || !masterGain || !musicGain) return;
   const master = soundOn ? settings.master / 100 : 0;
-  masterGain.gain.value = 0.45 * master * settings.effects / 100;
-  musicGain.gain.value = 0.22 * master * settings.music / 100;
+  masterGain.gain.value = 0.90 * master * settings.effects / 100;
+  musicGain.gain.value = 0.44 * master * settings.music / 100;
 }
 let musicClock=0, musicStep=0;
 // Sparse, low, softly enveloped notes instead of a constant high-pitched beep.
