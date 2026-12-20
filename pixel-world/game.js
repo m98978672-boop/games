@@ -438,14 +438,14 @@ function blockTexName(t, face, v) {
   if (t === T.STONE) return 'stone-block-' + v;
   if (t === T.SAND) return 'sand';
   if (t === T.CLAY) return 'clay';
-  if (t === T.LOG) return face.kind === 'side' ? treeTextureVariant('log', v) : 'log-top';
-  if (t === T.BIRCH_LOG) return face.kind === 'side' ? treeTextureVariant('birch-log', v) : 'birch-log-top';
+  if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
+  if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
   if (t === T.PINE_LOG) return face.kind === 'side' ? treeTextureVariant('pine-log', v) : 'pine-log-top';
-  if (t === T.SPRUCE_LOG) return face.kind === 'side' ? treeTextureVariant('spruce-log', v) : 'spruce-log-top';
-  if (t === T.OAK_LEAVES) return treeTextureVariant('oak-leaves', v);
-  if (t === T.BIRCH_LEAVES) return treeTextureVariant('birch-leaves', v);
+  if (t === T.SPRUCE_LOG) return face.kind === 'side' ? 'spruce-log' : 'spruce-log-top';
+  if (t === T.OAK_LEAVES) return 'oak-leaves';
+  if (t === T.BIRCH_LEAVES) return 'birch-leaves';
   if (t === T.PINE_LEAVES) return treeTextureVariant('pine-leaves', v);
-  if (t === T.SPRUCE_LEAVES) return treeTextureVariant('spruce-leaves', v);
+  if (t === T.SPRUCE_LEAVES) return 'spruce-leaves';
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
   if (t === T.COAL) return 'coal-block-' + v;
@@ -2345,7 +2345,20 @@ window.addEventListener('resize', resize);
 function loadImage(name) {
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => { images[name] = img; resolve(); };
+    img.onload = () => {
+      // Minecraft foliage files are greyscale and receive their biome colour at render time.
+      const foliageTint = { 'oak-leaves': [0x62, 0xa9, 0x37], 'birch-leaves': [0x80, 0xa7, 0x55], 'spruce-leaves': [0x61, 0x99, 0x61] }[name];
+      if (!foliageTint) images[name] = img;
+      else {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;
+        const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0);
+        const pixels = ctx.getImageData(0, 0, 16, 16);
+        for (let i = 0; i < pixels.data.length; i += 4)
+          for (let c = 0; c < 3; c++) pixels.data[i + c] = Math.round(pixels.data[i + c] * foliageTint[c] / 255);
+        ctx.putImageData(pixels, 0, 0); images[name] = canvas;
+      }
+      resolve();
+    };
     img.onerror = () => resolve();
     img.src = 'assets/' + name + '.png';
   });
