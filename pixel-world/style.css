@@ -100,10 +100,11 @@ button { font: inherit; color: inherit; }
 .hotbar {
   position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5;
   display: flex; gap: 4px; background: rgba(16, 24, 14, .72); border: 2px solid rgba(255,255,255,.35);
-  padding: 4px;
+  padding: 4px; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none;
 }
+.hotbar::-webkit-scrollbar { display: none; }
 .hotbar button {
-  position: relative; width: 52px; height: 52px; padding: 4px; cursor: pointer;
+  flex: none; position: relative; width: 52px; height: 52px; padding: 4px; cursor: pointer;
   background: rgba(255,255,255,.08); border: 2px solid transparent; display: flex;
   align-items: center; justify-content: center;
 }
@@ -134,6 +135,21 @@ button { font: inherit; color: inherit; }
 .inv-row b { font-size: 16px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .inv-row[aria-pressed="true"] { border-color: var(--accent); background: #37512f; }
 .inv-row.is-empty { opacity: .5; }
+.inv-row.static { cursor: default; }
+.inv-row .inv-note { display: block; font-style: normal; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 1px; }
+.craft-list { display: grid; gap: 6px; margin: 8px 0 2px; }
+.craft-row {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--panel-2); border: 2px solid var(--line); padding: 5px 8px; min-height: 46px;
+}
+.craft-what { flex: 1; font-size: 13px; font-weight: 600; }
+.craft-what b { color: var(--accent); }
+.needs { display: block; font-style: normal; font-weight: 400; font-size: 11px; margin-top: 2px; }
+.need { margin-right: 7px; color: var(--muted); }
+.need.ok { color: #9ccc65; }
+.need.lack { color: #e57373; }
+.craft-btn { flex: none; }
+.craft-btn:disabled { opacity: .45; cursor: default; }
 
 .stage-hint {
   position: absolute; left: 10px; top: 10px; max-width: 46%;

@@ -9,6 +9,10 @@
         spruce-N-mid.png    — середина кроны (картинка 2 из 3)
         spruce-N-bottom.png — низ кроны и ствол (картинка 3 из 3)
     N = 1..3 — три варианта окраски ёлочки.
+  * дерево (брёвна) и крафт: log.png, log-top.png, planks.png, stonebrick.png,
+        stick.png, wood-pick.png, stone-pick.png
+  * деревья: дуб, берёза и сосна — у каждого свои ТРИ картинки (top/mid/bottom)
+  * мобы: mob-pig/cow/sheep/chicken-face и бока (16x16)
   * игрок:  player.png / player-step.png (16x16, два кадра ходьбы)
 
 Запуск:  python3 pixel-world/generate-assets.py
@@ -70,10 +74,12 @@ PEBBLES = {
     2: [(5, 8), (6, 8), (12, 10), (3, 12), (9, 14), (10, 14), (14, 13)],
     3: [(8, 9), (9, 9), (2, 12), (3, 12), (7, 13), (13, 14), (5, 10)],
 }
+# Глубина зелёной кромки по столбцам сбоку у блока травы — как в Minecraft:
+# сверху ровная зелень, ниже рваные «зубцы» разной длины (от 2 до 6 пикселей).
 GRASS_DEPTHS = {
-    1: [4, 5, 4, 3, 5, 4, 4, 3, 5, 4, 3, 4, 5, 4, 4, 3],
-    2: [3, 4, 5, 4, 4, 3, 5, 4, 3, 5, 4, 4, 3, 5, 4, 5],
-    3: [5, 4, 3, 4, 5, 3, 4, 5, 4, 3, 4, 5, 3, 4, 5, 4],
+    1: [4, 5, 3, 6, 4, 3, 5, 4, 2, 5, 4, 3, 6, 4, 5, 3],
+    2: [3, 6, 4, 5, 3, 4, 6, 4, 3, 5, 4, 6, 3, 4, 5, 4],
+    3: [5, 3, 6, 4, 3, 5, 4, 2, 5, 3, 6, 4, 3, 5, 4, 6],
 }
 
 
@@ -182,6 +188,105 @@ def make_crack(stage):
             if 0 <= x < SIZE and 0 <= y < SIZE:
                 px[y][x] = dark
             x += rng.choice([-1, 0, 1]); y += rng.choice([-1, 0, 1])
+    return px
+
+
+def make_log():
+    """Бревно сбоку: коричневая кора вертикальными прожилками."""
+    rng = random.Random(9000)
+    shades = ["#6b4f2a", "#5d4326", "#75582f", "#66492a"]
+    dark_cols = {2, 7, 11, 14}
+    px = blank()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if x in dark_cols and rng.random() < 0.75:
+                px[y][x] = rgba("#4a351d")
+            elif rng.random() < 0.08:
+                px[y][x] = rgba("#86683d")   # светлая прожилка
+            else:
+                px[y][x] = rgba(rng.choice(shades))
+    return px
+
+
+def make_log_top():
+    """Торец бревна: концентрические кольца годовых слоёв."""
+    rng = random.Random(9100)
+    px = blank()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            d = max(abs(x - 7.5), abs(y - 7.5))
+            if d > 6.5:
+                px[y][x] = rgba("#5d4326")   # кора по краю
+            elif (x in (7, 8) and y in (7, 8)):
+                px[y][x] = rgba("#7a5a30")   # сердцевина
+            elif int(d) % 2 == 0:
+                px[y][x] = rgba("#b0894f" if rng.random() > 0.18 else "#9c7743")
+            else:
+                px[y][x] = rgba("#8a6134" if rng.random() > 0.18 else "#75522a")
+    return px
+
+
+def make_planks():
+    """Доски: тёплое дерево рядами по 4 пикселя со стыками и швами."""
+    rng = random.Random(9200)
+    row_shades = [["#b58a52", "#a87c46"], ["#bd9258", "#ac814a"], ["#b0864e", "#a37a42"], ["#ba8e56", "#ab7f49"]]
+    px = blank()
+    for y in range(SIZE):
+        plank = y // 4
+        joint = (plank * 5 + 3) % 16
+        for x in range(SIZE):
+            if y % 4 == 3 or x == joint:
+                px[y][x] = rgba("#7a5a30")
+            elif rng.random() < 0.03:
+                px[y][x] = rgba("#8a683c")   # сучок
+            else:
+                px[y][x] = rgba(rng.choice(row_shades[plank]))
+    return px
+
+
+def make_stonebrick():
+    """Каменные кирпичи: ряды кладки с тёмными швами (крафт из камня)."""
+    rng = random.Random(9300)
+    px = blank()
+    for y in range(SIZE):
+        row = y // 4
+        offset = (row % 2) * 4
+        for x in range(SIZE):
+            if y % 4 == 3 or (x + offset) % 8 == 0:
+                px[y][x] = rgba("#4f4f4f")
+            elif rng.random() < 0.06:
+                px[y][x] = rgba("#9a9a9a")
+            elif rng.random() < 0.08:
+                px[y][x] = rgba("#5c5c5c")
+            else:
+                px[y][x] = rgba(rng.choice(STONE_SHADES))
+    return px
+
+
+def make_stick():
+    """Палка: диагональный коричневый черенок на прозрачном фоне."""
+    px = blank()
+    for i in range(10):
+        x, y = 3 + i, 12 - i
+        px[y][x] = rgba("#8a5f36")
+        if y + 1 < SIZE:
+            px[y + 1][x] = rgba("#6d4a2a")
+    return px
+
+
+def make_pickaxe(head, head_dark):
+    """Кирка: черенок по диагонали и дуга головы сверху."""
+    px = blank()
+    for i in range(9):
+        x, y = 3 + i, 13 - i
+        px[y][x] = rgba("#8a5f36")
+        if y - 1 >= 0:
+            px[y - 1][x] = rgba("#6d4a2a")
+    for (x, y) in [(4, 2), (5, 2), (6, 1), (7, 1), (8, 1), (9, 2), (10, 2), (11, 3), (12, 4), (13, 5)]:
+        px[y][x] = rgba(head)
+        px[y + 1][x] = rgba(head_dark)
+    px[3][4] = rgba(head_dark)
+    px[6][13] = rgba(head_dark)
     return px
 
 
@@ -305,6 +410,195 @@ def spruce_layer(variant, widths, layer):
     return px
 
 
+# ------------------------------------------------------------------ другие деревья: по ТРИ картинки 16x16
+TREE_PALETTES = {
+    "oak": {"dark": "#2f6b2f", "mid": "#3f8f3a", "light": "#57a84b", "hi": "#7cc264",
+            "trunk": "#6d4c2f", "trunk_dark": "#4e3520", "holes": 0.05},
+    "birch": {"dark": "#3d7d2e", "mid": "#548f3c", "light": "#6db355", "hi": "#a5d6a7",
+              "trunk": "#f0ede4", "trunk_dark": "#d9d4c5", "holes": 0.02},
+    "pine": {"dark": "#1e4d3f", "mid": "#2e6b57", "light": "#3f8a6d", "hi": "#5da88a",
+             "trunk": "#5d4037", "trunk_dark": "#3e2723", "holes": 0.04},
+}
+# Профили полуширины кроны по строкам: [верхняя картинка, средняя, нижняя]
+TREE_PROFILES = {
+    # дуб: широкая округлая крона-«облако»
+    "oak": [
+        [2, 4, 6, 7, 8, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4, 3],
+        [8, 8, 7, 8, 8, 7, 8, 8, 7, 8, 8, 7, 8, 7, 7, 6],
+        [5, 7, 8, 8, 7, 8, 7, 6, 5, 4, 3, 2, 0, 0, 0, 0],
+    ],
+    # берёза: узкая светлая крона на белом стволе
+    "birch": [
+        [1, 2, 3, 4, 5, 5, 6, 6, 6, 5, 5, 4, 4, 3, 3, 2],
+        [6, 6, 7, 7, 6, 7, 7, 6, 6, 7, 6, 6, 5, 5, 4, 4],
+        [4, 5, 6, 6, 5, 6, 5, 4, 3, 0, 0, 0, 0, 0, 0, 0],
+    ],
+    # сосна: высокая стройная, ветки «ёлочкой» реже и длиннее
+    "pine": [
+        [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7, 7],
+        [7, 7, 8, 8, 7, 8, 8, 7, 8, 8, 7, 8, 8, 7, 7, 6],
+        [8, 8, 7, 8, 8, 7, 6, 5, 4, 3, 2, 0, 0, 0, 0, 0],
+    ],
+}
+TREE_TRUNK_FROM = {"oak": 9, "birch": 5, "pine": 9}   # строка, с которой виден ствол в нижней картинке
+
+
+def tree_layer(kind, widths, layer):
+    """Один слой дерева (0 — верх, 1 — середина, 2 — низ со стволом)."""
+    pal = TREE_PALETTES[kind]
+    seed_base = {"oak": 11000, "birch": 12000, "pine": 13000}[kind]
+    rng = random.Random(seed_base + layer * 17)
+    px = blank()
+    for y, w in enumerate(widths):
+        if w == 0:
+            continue
+        x0, x1 = 8 - w, 7 + w
+        for x in range(x0, x1 + 1):
+            edge = x in (x0, x1)
+            if not edge and rng.random() < pal["holes"]:
+                continue   # дырка в кроне — дерево воздушнее
+            if edge:
+                color = pal["dark"]
+            elif x == x0 + 1 and y < 10:
+                color = pal["light"]
+            elif rng.random() < 0.09:
+                color = pal["hi"]
+            elif rng.random() < 0.08:
+                color = pal["dark"]
+            else:
+                color = pal["mid"]
+            px[y][x] = rgba(color)
+    if layer == 2:   # нижняя картинка: ствол и корни
+        for y in range(TREE_TRUNK_FROM[kind], 16):
+            if kind == "birch":
+                px[y][7] = rgba(pal["trunk"] if rng.random() > 0.2 else pal["trunk_dark"])
+                px[y][8] = rgba(pal["trunk"] if rng.random() > 0.3 else pal["trunk_dark"])
+            else:
+                px[y][7] = rgba(pal["trunk"])
+                px[y][8] = rgba(pal["trunk_dark"])
+        if kind == "birch":
+            for (x, y) in [(7, 8), (8, 11), (7, 14)]:
+                px[y][x] = rgba("#333333")   # чёрные черточки на берёзе
+        else:
+            for x in (5, 6, 9, 10):
+                px[15][x] = rgba(pal["trunk_dark"])   # корни
+    return px
+
+
+# ------------------------------------------------------------------ мобы: мордочки и бока 16x16
+def _fill(px, colors, rng):
+    for y in range(SIZE):
+        for x in range(SIZE):
+            px[y][x] = rgba(rng.choice(colors))
+    return px
+
+
+def _rect(px, x0, y0, x1, y1, color):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            px[y][y] = px[y][y]  # noop-защита от случайных правок строк ниже
+            px[y][x] = rgba(color) if isinstance(color, str) else color
+
+
+def _eye(px, x, y):
+    for dy in (0, 1):
+        for dx in (0, 1):
+            px[y + dy][x + dx] = rgba("#ffffff")
+    px[y][x] = rgba("#26221f")
+    px[y + 1][x] = rgba("#26221f")
+
+
+def make_mob_pig_face():
+    rng = random.Random(21000)
+    px = _fill(blank(), ["#f2a0b5", "#efa0b0", "#f5aebf"], rng)
+    _rect(px, 0, 0, 2, 2, "#d97b93"); _rect(px, 13, 0, 15, 2, "#d97b93")   # уши
+    _eye(px, 3, 5); _eye(px, 11, 5)
+    _rect(px, 5, 8, 10, 12, "#f08ba4")                                     # пятачок
+    _rect(px, 5, 8, 10, 8, "#d96b88"); _rect(px, 5, 12, 10, 12, "#d96b88")
+    px[10][6] = rgba("#a44a63"); px[10][9] = rgba("#a44a63")               # ноздри
+    return px
+
+
+def make_mob_pig_side():
+    rng = random.Random(21100)
+    px = _fill(blank(), ["#f0a2b6", "#eda0b2", "#f3abb9"], rng)
+    _rect(px, 2, 4, 4, 6, "#e78aa2"); _rect(px, 10, 7, 13, 9, "#e78aa2")   # пятна
+    _rect(px, 0, 13, 15, 15, "#f8c8d4")                                    # светлое брюхо
+    return px
+
+
+def make_mob_cow_face():
+    rng = random.Random(21200)
+    px = _fill(blank(), ["#9c6b46", "#94643f", "#a5744e"], rng)
+    _rect(px, 6, 0, 9, 2, "#6f4a2f")                                       # чёлка
+    _rect(px, 0, 0, 2, 1, "#e8e0c8"); _rect(px, 13, 0, 15, 1, "#e8e0c8")   # рога
+    _rect(px, 0, 3, 2, 5, "#c98d6b"); _rect(px, 13, 3, 15, 5, "#c98d6b")   # уши
+    _eye(px, 3, 4); _eye(px, 11, 4)
+    _rect(px, 2, 9, 13, 15, "#e6d7bd")                                     # морда
+    _rect(px, 4, 12, 11, 12, "#b99b78")
+    px[13][5] = rgba("#7a5c40"); px[13][10] = rgba("#7a5c40")              # ноздри
+    return px
+
+
+def make_mob_cow_side():
+    rng = random.Random(21300)
+    px = _fill(blank(), ["#8a5a38", "#85552f", "#91633d"], rng)
+    _rect(px, 1, 3, 5, 7, "#efe6d4"); _rect(px, 9, 8, 13, 12, "#efe6d4")   # белые пятна
+    _rect(px, 4, 10, 7, 13, "#e8dcc4")
+    return px
+
+
+def make_mob_sheep_face():
+    rng = random.Random(21400)
+    px = _fill(blank(), ["#6b6259", "#655c53", "#71685f"], rng)
+    _rect(px, 0, 0, 15, 3, "#f4f4f4")                                      # шерстяная шапка
+    for x in range(SIZE):
+        if rng.random() < 0.4:
+            px[3][x] = rgba(rng.choice(["#e2e2e2", "#ffffff"]))
+    _rect(px, 0, 5, 2, 7, "#57504a"); _rect(px, 13, 5, 15, 7, "#57504a")   # уши
+    _eye(px, 4, 6); _eye(px, 10, 6)
+    _rect(px, 7, 12, 8, 13, "#3d3833")                                     # нос
+    return px
+
+
+def make_mob_sheep_wool():
+    rng = random.Random(21500)
+    px = blank()
+    for y in range(SIZE):
+        for x in range(SIZE):
+            r = rng.random()
+            px[y][x] = rgba("#cfcfcf" if r < 0.12 else rng.choice(["#f4f4f4", "#ececec", "#ffffff"]))
+    return px
+
+
+def make_mob_chicken_face():
+    rng = random.Random(21600)
+    px = _fill(blank(), ["#ffffff", "#f2f2f2", "#ececec"], rng)
+    _rect(px, 6, 1, 9, 2, "#e53935"); px[0][6] = rgba("#e53935"); px[0][8] = rgba("#e53935")  # гребешок
+    for (x, y) in [(3, 6), (11, 6)]:
+        _rect(px, x, y, x + 1, y + 1, "#26221f")
+        px[y][x + 1] = rgba("#ffffff")
+    _rect(px, 6, 8, 9, 8, "#fb8c00"); _rect(px, 7, 9, 8, 9, "#ef6c00")     # клюв
+    _rect(px, 7, 11, 8, 12, "#e53935")                                     # серёжки
+    return px
+
+
+def make_mob_chicken_side():
+    rng = random.Random(21700)
+    px = _fill(blank(), ["#ffffff", "#f4f4f4", "#eaeaea"], rng)
+    _rect(px, 3, 7, 10, 11, "#e0e0e0")                                     # крыло
+    _rect(px, 12, 2, 15, 5, "#dcdcdc")                                     # хвост
+    return px
+
+
+MOB_TEXTURE_BUILDERS = {
+    "mob-pig-face": make_mob_pig_face, "mob-pig-side": make_mob_pig_side,
+    "mob-cow-face": make_mob_cow_face, "mob-cow-side": make_mob_cow_side,
+    "mob-sheep-face": make_mob_sheep_face, "mob-sheep-wool": make_mob_sheep_wool,
+    "mob-chicken-face": make_mob_chicken_face, "mob-chicken-side": make_mob_chicken_side,
+}
+
+
 # ------------------------------------------------------------------ игрок (16x16, два кадра)
 PLAYER_PALETTE = {
     "s": rgba("#ffd54f"),   # соломенная шляпа
@@ -421,6 +715,18 @@ def main():
         tiles[f"spruce-{v}-top"] = spruce_layer(v, SPRUCE_TOP_W, 0)
         tiles[f"spruce-{v}-mid"] = spruce_layer(v, SPRUCE_MID_W, 1)
         tiles[f"spruce-{v}-bottom"] = spruce_layer(v, SPRUCE_BOTTOM_W, 2)
+    tiles["log"] = make_log()
+    tiles["log-top"] = make_log_top()
+    tiles["planks"] = make_planks()
+    tiles["stonebrick"] = make_stonebrick()
+    tiles["stick"] = make_stick()
+    tiles["wood-pick"] = make_pickaxe("#9a6b3f", "#6d4c2f")
+    tiles["stone-pick"] = make_pickaxe("#8d8d8d", "#5f5f5f")
+    for kind in ("oak", "birch", "pine"):
+        for layer, part in enumerate(("top", "mid", "bottom")):
+            tiles[f"{kind}-1-{part}"] = tree_layer(kind, TREE_PROFILES[kind][layer], layer)
+    for mob_name, builder in MOB_TEXTURE_BUILDERS.items():
+        tiles[mob_name] = builder()
     tiles["bedrock"] = make_bedrock()
     for stage in (1, 2, 3):
         tiles[f"crack-{stage}"] = make_crack(stage)
