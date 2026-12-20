@@ -21,9 +21,10 @@
   </a>
   <div class="top-actions">
     <div class="engine-hud-slot" data-engine-badge></div>
+    <button id="btn-fullscreen" class="btn" type="button" aria-label="Полный экран" title="Полный экран">⛶</button>
     <button id="btn-sound" class="btn" type="button" aria-pressed="true" title="Звук включён (M)" aria-label="Вкл/выкл звук">🔊</button>
-    <button id="btn-save" class="btn" type="button">💾 Сохранить</button>
-    <button id="btn-new" class="btn btn-accent" type="button">🌱 Новый мир</button>
+    <button id="btn-save" disabled class="btn" type="button">💾 Сохранить</button>
+    <button id="btn-new" disabled class="btn btn-accent" type="button">🌱 Новый мир</button>
   </div>
 </header>
 
@@ -40,11 +41,21 @@
 
     <div class="start-overlay" id="start-overlay">
       <div class="start-card">
-        <img class="px" src="assets/grass-block-1.png" width="64" height="64" alt="">
-        <h2>Пиксельный мир 3D</h2>
-        <p>Вид из глаз — как в Minecraft. Огромная карта 512×512: слои кубов 16×16, четыре вида деревьев (растут в 3 стадии), мобы, крафт, подземелье с пещерами, рудами и данжами, опасные мобы, оружие, день и ночь.</p>
-        <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
-        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — добывать/бить мечом · ПКМ — ставить · E или 🎒 — инвентарь · 1–9,0,−,=,\\, [ , ] — инструменты<br>колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
+        <div id="lobby-content">
+          <img class="px" src="assets/grass-block-1.png" width="64" height="64" alt="">
+          <h2>Пиксельный мир 3D</h2>
+          <p>Лобби · Исследуй мир, добывай ресурсы и создавай предметы.</p>
+          <div class="lobby-actions">
+            <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
+            <button id="btn-lobby-new" class="btn" type="button">🌱 Новый мир</button>
+          </div>
+          <p class="start-keys">WASD — движение · мышь — обзор · E — инвентарь<br>На телефоне используй экранные кнопки.</p>
+        </div>
+        <div id="loading-content" class="loading-content" hidden role="status" aria-live="polite">
+          <div class="loading-block" aria-hidden="true">🌱</div>
+          <h2>Загрузка мира</h2>
+          <p id="loading-status">Подготавливаем ресурсы…</p>
+        </div>
       </div>
     </div>
     <button id="lock-chip" class="lock-chip" type="button" hidden>🖱 Захватить мышь</button>
@@ -115,15 +126,29 @@
 </main>
 
 <div class="inv-overlay" id="inv-overlay" hidden>
-  <div class="inv-window">
-    <button id="btn-inv-close" class="inv-close" type="button" aria-label="Закрыть инвентарь">✕</button>
-    <h2>Инвентарь</h2>
-    <p class="panel-note">Добытое падает под ноги — подбери его, чтобы оно оказалось здесь. Строительство тратит инвентарь. Клик по предмету берёт его в руку.</p>
-    <div id="inventory" class="inventory"></div>
-    <h2>Крафт</h2>
-    <p class="panel-note">Сруби дерево за ЛКМ по стволу → брёвна → доски и палки → кирки. Каменные кирпичи — из 4 камней.</p>
-    <div id="craft-list" class="craft-list"></div>
-  </div>
+  <section class="inv-window mc-window" id="inventory-window" data-station="inventory" role="dialog" aria-modal="true" aria-labelledby="inv-title">
+    <div class="mc-titlebar"><h2 id="inv-title">Создание</h2><button id="btn-inv-close" class="inv-close" type="button" aria-label="Закрыть инвентарь">✕</button></div>
+    <div class="mc-upper">
+      <div class="mc-player-side"><div class="mc-player" aria-label="Персонаж"><img class="px" src="assets/player.png" alt="Персонаж"></div></div>
+      <div class="mc-crafting">
+        <h3 class="mc-crafting-label">Создание</h3>
+        <div class="mc-craft-area">
+          <div id="craft-grid" class="mc-craft-grid" aria-label="Сетка создания"></div>
+          <span class="mc-arrow" aria-hidden="true"></span>
+          <button id="craft-result" class="mc-slot mc-result" type="button" aria-label="Создать предмет"></button>
+        </div>
+        <button id="recipe-toggle" class="mc-book" type="button" aria-controls="recipe-panel" aria-expanded="false" title="Книга рецептов">📖 <span>Рецепты</span></button>
+      </div>
+    </div>
+    <div id="recipe-panel" class="mc-recipe-panel" hidden>
+      <div class="mc-recipe-heading">Книга рецептов <span>Выбери рецепт для сетки</span></div>
+      <div id="craft-list" class="craft-list" aria-label="Книга рецептов"></div>
+    </div>
+    <div class="mc-inventory-header"><h2>Инвентарь</h2><span id="selected-item" aria-live="polite">Выбери предмет</span><button id="inv-drop-selected" class="mc-action" type="button" disabled>Выбросить</button></div>
+    <div id="inventory" class="inventory" aria-label="Предметы"></div>
+    <div id="inventory-hotbar" class="mc-inventory-hotbar" aria-label="Хотбар"></div>
+    <p class="mc-help">Выбери предмет, затем ячейку хотбара или крафта. Нажми на результат, чтобы создать.</p>
+  </section>
 </div>
 
 <script type="module" src="game.js"></script>

@@ -288,3 +288,124 @@ figcaption { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
   .start-card .start-keys { display: none; }
   .start-card .btn.big { font-size: 16px; padding: 8px 20px; }
 }
+
+.lobby-actions { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+.loading-content[hidden], #lobby-content[hidden] { display: none; }
+.loading-block { font-size: 42px; animation: loading-bounce .8s ease-in-out infinite alternate; }
+@keyframes loading-bounce { from { transform: translateY(0) rotate(-8deg); } to { transform: translateY(-12px) rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-block { animation: none; } }
+.inventory { grid-template-columns: 1fr; }
+.inv-row { cursor: default; }
+.inv-row .btn { flex: none; font-size: 12px; padding: 5px 7px; }
+.inv-row button:disabled { opacity: .4; }
+@media (max-width: 400px) { .inv-row { gap: 4px; padding: 4px; } .inv-row span { font-size: 12px; } .inv-row .btn { font-size: 11px; padding: 5px 4px; } }
+.start-overlay { z-index: 20; }
+/* The inventory button remains reachable while the slots scroll on narrow phones. */
+.hotbar .hotbar-inv { position: sticky; right: 0; z-index: 1; background: #36562d; border-color: var(--accent); }
+
+/* Pixel inventory: nine columns, a crafting grid and a separate hotbar. */
+.inv-overlay {
+  --mc-slot: min(46px, calc((100dvw - 52px) / 9), max(25px, (100dvh - 160px) / 7));
+  padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  overflow: auto;
+}
+.mc-window {
+  flex: none; width: calc(var(--mc-slot) * 9 + 24px); max-width: 100%; max-height: 100%;
+  overflow: auto; padding: 8px; background: #c6c6c6; color: #3f3f3f;
+  border: 4px solid; border-color: #fff #555 #555 #fff; box-shadow: 0 4px 0 #222, 0 10px 35px #0009;
+  font-family: monospace; image-rendering: pixelated;
+}
+.mc-window h2 { color: #3f3f3f; font-size: 15px; margin: 0; text-transform: none; letter-spacing: 0; }
+.mc-titlebar { display: flex; justify-content: space-between; align-items: center; height: 24px; }
+.mc-window .inv-close { position: static; width: 25px; height: 23px; background: #999; color: #222; border: 2px solid; border-color: #fff #555 #555 #fff; }
+.mc-upper { display: flex; align-items: center; gap: 10px; min-height: calc(var(--mc-slot) * 2 + 36px); }
+.mc-player-side { width: calc(var(--mc-slot) * 2); flex: none; }
+.mc-player { height: calc(var(--mc-slot) * 2 + 10px); background: #777; border: 3px solid; border-color: #373737 #eee #eee #373737; display: flex; justify-content: center; align-items: center; }
+.mc-player img { height: 90%; width: auto; max-width: 90%; object-fit: contain; }
+.mc-crafting { min-width: 0; flex: 1; }
+.mc-craft-area { display: flex; align-items: center; gap: 5px; }
+.mc-craft-grid { display: grid; gap: 0; }
+.mc-arrow { font-size: 22px; font-weight: bold; color: #777; }
+.mc-window .inventory, .mc-inventory-hotbar { display: grid; grid-template-columns: repeat(9, var(--mc-slot)); gap: 0; margin: 0; }
+.mc-inventory-hotbar { margin-top: 5px; }
+.mc-window .mc-slot, .mc-recipe {
+  position: relative; display: flex; align-items: center; justify-content: center; padding: 2px;
+  width: var(--mc-slot); height: var(--mc-slot); min-width: 0; cursor: pointer;
+  background: #8b8b8b; border: 3px solid; border-color: #555 #fff #fff #555;
+}
+.mc-window .mc-slot:disabled { opacity: 1; cursor: default; }
+.mc-window .mc-slot img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.mc-window .mc-slot:not(:disabled):hover { background: #b1b1b1; }
+.mc-window .mc-slot.mc-active { outline: 2px solid #fff; outline-offset: -4px; z-index: 1; }
+.mc-window .mc-slot.mc-selected { background: #a8bda0; outline: 2px solid #e7ffdd; outline-offset: -4px; }
+.mc-count { position: absolute; right: 3px; bottom: 0; color: white; font: bold 13px monospace; text-shadow: 2px 2px #333; }
+.mc-inventory-header { display: flex; align-items: center; gap: 6px; min-height: 27px; }
+.mc-inventory-header h2 { flex: none; }
+#selected-item { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.mc-action { background: #aaa; color: #222; border: 2px solid; border-color: #fff #555 #555 #fff; font: bold 11px monospace; cursor: pointer; padding: 3px; }
+.mc-action:disabled { opacity: .5; cursor: default; }
+.mc-window .craft-list { display: flex; gap: 2px; overflow-x: auto; margin: 4px 0 0; max-width: calc(var(--mc-slot) * 5 + 15px); }
+.mc-recipe { width: 25px; height: 25px; flex: none; border-width: 2px; padding: 1px; }
+.mc-recipe img { width: 100%; height: 100%; }
+.mc-recipe:disabled { opacity: .45; cursor: default; }
+.mc-help { font-size: 10px; line-height: 1.2; margin: 5px 0 0; }
+@media (max-height: 420px) {
+  .mc-window { padding: 4px; }
+  .mc-titlebar { height: 21px; }
+  .mc-upper { min-height: 0; }
+  .mc-player { height: calc(var(--mc-slot) * 2); }
+  .mc-window .craft-list { margin-top: 1px; }
+  .mc-inventory-header { min-height: 23px; }
+  .mc-help { display: none; }
+}
+:fullscreen body { height: 100dvh; overflow: hidden; }
+:fullscreen .layout { display: block; flex: 1; min-height: 0; }
+:fullscreen .stage { height: 100%; min-height: 0; }
+:fullscreen .panel { display: none; }
+
+/* Shared pixel-panel language, with distinct player and workbench layouts. */
+.mc-window {
+  background: #c6c6c6;
+  border: 4px solid #000;
+  border-radius: 4px;
+  box-shadow: inset 3px 3px #fff, inset -3px -3px #555, 0 8px 28px #000a;
+  padding: 10px;
+}
+.mc-titlebar { height: 23px; }
+.mc-titlebar h2, .mc-inventory-header h2, .mc-crafting-label {
+  font: bold clamp(12px, 2.6vw, 15px) monospace;
+  color: #404040; text-shadow: 1px 1px #ededed; margin: 0;
+}
+.mc-window .inv-close { box-shadow: inset 1px 1px #ddd; }
+.mc-upper { justify-content: space-between; align-items: center; gap: 6px; min-height: calc(var(--mc-slot) * 3 + 22px); }
+.mc-player-side { width: calc(var(--mc-slot) * 2.3); }
+.mc-player { height: calc(var(--mc-slot) * 3); background: #383838; border: 3px solid; border-color: #555 #fff #fff #555; }
+.mc-player img { height: 90%; }
+.mc-crafting { flex: none; }
+.mc-crafting-label { margin-bottom: 5px; }
+.mc-craft-area { gap: 6px; }
+.mc-craft-grid { flex: none; }
+.mc-arrow { display: block; width: calc(var(--mc-slot) * .7); height: calc(var(--mc-slot) * .45); flex: none; background: #888; clip-path: polygon(0 30%, 55% 30%, 55% 0, 100% 50%, 55% 100%, 55% 70%, 0 70%); }
+.mc-window .mc-slot { border-color: #555 #fff #fff #555; background: #8b8b8b; }
+.mc-window .mc-result { margin-left: 2px; }
+.mc-book { display: inline-flex; align-items: center; gap: 3px; margin-top: 5px; padding: 2px 5px; color: #fff; background: #476b30; border: 2px solid; border-color: #a9cf79 #263b1d #263b1d #a9cf79; cursor: pointer; font: bold 11px monospace; }
+.mc-book:hover, .mc-book[aria-expanded="true"] { background: #658e43; }
+.mc-window[data-station="workbench"] .mc-player-side { display: none; }
+.mc-window[data-station="workbench"] .mc-upper { justify-content: center; }
+.mc-window[data-station="workbench"] .mc-crafting { width: auto; }
+.mc-window[data-station="workbench"] .mc-crafting-label { display: none; }
+.mc-recipe-panel { margin: 4px 0; padding: 5px; background: #8b8b8b; border: 3px solid; border-color: #555 #fff #fff #555; }
+.mc-recipe-panel[hidden] { display: none; }
+.mc-recipe-heading { font: bold 11px monospace; color: #202020; }
+.mc-recipe-heading span { font-weight: normal; }
+.mc-window .mc-recipe-panel .craft-list { display: flex; flex-wrap: wrap; max-width: none; max-height: calc(var(--mc-slot) * 2); overflow: auto; gap: 3px; }
+.mc-recipe { width: min(34px, var(--mc-slot)); height: min(34px, var(--mc-slot)); background: #8b8b8b; }
+@media (max-height: 420px) {
+  .mc-window { padding: 5px; }
+  .mc-upper { min-height: 0; }
+  .mc-player { height: calc(var(--mc-slot) * 2.5); }
+  .mc-book { margin-top: 2px; }
+  .mc-book span { display: none; }
+}
+.mc-window { width: calc(var(--mc-slot) * 9 + 28px); }
+@media (max-height: 420px) { .mc-window { width: calc(var(--mc-slot) * 9 + 18px); } }
