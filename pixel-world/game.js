@@ -14,10 +14,30 @@
  */
 import * as THREE from './vendor/three.module.js';
 import { treeShape, treeFallPose } from './tree-shapes.mjs';
+import { advanceWater, visibleWaterLevel } from './water-simulation.mjs';
+import { planBucketFlow } from './runoff.mjs';
+import { coastalWaterCells } from './waterways.mjs';
+import { planChunkWindow, terrainColumn, naturalDecorAt } from './streaming-world.mjs';
+import { hybridIndex, createHybridTiles } from './hybrid-world.mjs';
+import { advanceRiverFlow } from './river-flow.mjs';
+import { createSaveStore } from './save-store.mjs';
+import { estimateChunkGrowth } from './background-simulation.mjs';
+import { loadSettings, storeSettings, sanitizeSettings, LANGUAGES } from './preferences.mjs';
+import { translate, applyTranslations, readOnlyNotice } from './localization.mjs';
+import { itemName } from './item-localization.mjs';
+import { chatText, applyChatTranslations } from './chat-localization.mjs';
+import { chatServerURL, validJoin } from './chat-client.mjs';
+import { validBuiltPhrase, formatBuiltPhrase, phraseBuilderData } from './phrase-builder.mjs';
+import { uiText, extraText, applyUITranslations } from './ui-localization.mjs';
 
 const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
 const SAVE_KEY = 'pixel-world-3d-save-v4';
-const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11, SAND: 12, CLAY: 13, BIRCH_LOG: 14, PINE_LOG: 15, SPRUCE_LOG: 16, OAK_LEAVES: 17, BIRCH_LEAVES: 18, PINE_LEAVES: 19, SPRUCE_LEAVES: 20 };
+const preferenceStorage = (() => { try { return globalThis.localStorage; } catch (_) { return null; } })();
+let settings = loadSettings(preferenceStorage, globalThis.navigator?.languages || globalThis.navigator?.language || []);
+const saveStore = createSaveStore(globalThis.indexedDB, (() => { try { return globalThis.localStorage; } catch (_) { return null; } })(), SAVE_KEY);
+let knownSavedWorld = false, worldWritable = true;
+const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11, SAND: 12, CLAY: 13, BIRCH_LOG: 14, PINE_LOG: 15, SPRUCE_LOG: 16, OAK_LEAVES: 17, BIRCH_LEAVES: 18, PINE_LEAVES: 19, SPRUCE_LEAVES: 20, WATER: 21, WET_SOIL: 22, ICE: 23, SNOW: 24 };
+const HUD_TILE_NAMES = {[T.GRASS]:'grass',[T.DIRT]:'dirt',[T.STONE]:'stone',[T.LOG]:'log',[T.PLANKS]:'planks',[T.STONEBRICK]:'stonebrick',[T.SAND]:'sand',[T.CLAY]:'clay',[T.COAL]:'coal',[T.IRON]:'iron',[T.CHEST]:'chest',[T.WORKBENCH]:'workbench',[T.BIRCH_LOG]:'birch_log',[T.PINE_LOG]:'pine_log',[T.SPRUCE_LOG]:'spruce_log',[T.OAK_LEAVES]:'oak_leaves',[T.BIRCH_LEAVES]:'birch_leaves',[T.PINE_LEAVES]:'pine_leaves',[T.SPRUCE_LEAVES]:'spruce_leaves'};
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
 function setHint(t) { const el = document.getElementById('stage-hint'); if (el) el.textContent = t; }
@@ -25,10 +45,13 @@ const CELL = 16, ATLAS_COLS = 8;
 const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 
 const TEXTURES = [
+  'water', 'wet-soil', 'ice', 'snow', 'bucket', 'water-bucket', 'map',
+  ...['cold', 'warm'].flatMap(zone => ['top', 'block'].flatMap(face => [1,2,3].map(v => zone + '-grass-' + face + '-' + v))),
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'grass-block-1', 'grass-block-2', 'grass-block-3',
   'log', 'log-top', 'birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'clay',
   ...['log', 'birch-log', 'pine-log', 'spruce-log', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'].flatMap(name => [name + '-2', name + '-3']),
+  'oak-sapling', 'birch-sapling', 'pine-sapling', 'spruce-sapling',
   'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
   'birch-1-top', 'birch-1-mid', 'birch-1-bottom',
   'pine-1-top', 'pine-1-mid', 'pine-1-bottom',
@@ -45,6 +68,8 @@ const TEXTURES = [
   'chest', 'sword-wood', 'sword-iron', 'workbench', 'stick', 'wood-pick', 'stone-pick', 'iron-pick', 'wood-axe', 'stone-axe', 'wood-shovel', 'stone-shovel',
 ];
 const TOOL_HINTS = {
+  bucket: 'Ведро: ПКМ по воде — набрать.',
+  water_bucket: 'Ведро воды: ПКМ по земле — вылить.',
   grass: 'Блок травы: зажми ЛКМ, чтобы добыть; ПКМ ставит куб травы из инвентаря. Сверху трава, сбоку — кромка как в Minecraft.',
   sand: 'Песок: быстрее добывается лопатой.',
   clay: 'Глина: быстрее добывается лопатой.',
@@ -102,20 +127,38 @@ function hash3(x, y, z) {
 
 /* ------------------------------------------------------------ мир (воксели) */
 let tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
+let streamWorld = null, streamDecorChunks = new Set(), streamWaterChunks = new Set();
+let worldSimulationSeconds = 0, chunkLastSimulation = new Map();
+let mapExplored = new Map(), mapMarkers = [];
+const WORLD_LIMIT = 1000000;
 let voxelTrees = new Map(), treeBlockOwners = new Map();
+let restorationJobs = [];
+let lakes = [];
+let waterLevels = new Map();
+let snowCells = new Map(), snowTick = 0, snowCursor = 0;
+let climate = { elapsed: 0, precip: false, untilChange: 45, event: 0 };
 let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — блок травы (его y)
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
 let inv = null;
-function starterInventory() { return { grass: 0, dirt: 0, sand: 0, clay: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0, workbench: 0 }; }
+function starterInventory() { return { grass: 0, dirt: 0, sand: 0, clay: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0, workbench: 0, bucket: 0, water_bucket: 0, map: 0 }; }
 inv = starterInventory();
-const idx = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
-const inWorld = (x, y, z) => x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D;
-function tileAt(x, y, z) { return inWorld(x, y, z) ? tiles[idx(x, y, z)] : T.AIR; }
+const idx = (x, y, z) => hybridIndex(x, y, z, WORLD_W, WORLD_D);
+const inWorld = (x, y, z) => x >= -WORLD_LIMIT && x < WORLD_LIMIT && y >= 0 && y < WORLD_H && z >= -WORLD_LIMIT && z < WORLD_LIMIT;
+function enableStreamTiles(snapshot = [], version = 2) {
+  const result = createHybridTiles(tiles, seed, T, WORLD_H, snapshot, version);
+  tiles = result.view; streamWorld = result.chunks;
+}
+function tileAt(x, y, z) {
+  if (!inWorld(x,y,z)) return T.AIR;
+  if (streamWorld && (x < 0 || x >= WORLD_W || z < 0 || z >= WORLD_D)) return streamWorld.get(x,y,z);
+  return tiles[idx(x,y,z)];
+}
 function isSolid(x, y, z) {
-  if (x < 0 || x >= WORLD_W || z < 0 || z >= WORLD_D || y < 0) return true;
+  if (x < -WORLD_LIMIT || x >= WORLD_LIMIT || z < -WORLD_LIMIT || z >= WORLD_LIMIT || y < 0) return true;
   if (y >= WORLD_H) return false;
-  return tiles[idx(x, y, z)] !== T.AIR;
+  const tile = tileAt(x,y,z);
+  return tile !== T.AIR && tile !== T.WATER;
 }
 
 function valueNoiseGrid(rand, cells) {
@@ -205,7 +248,194 @@ function buildDungeonRoom(cx, cy, cz) {
   dungeonSpawns.push({ x: cx, y: cy + 0.3, z: cz });
 }
 
+function treeSiteClear(trees, x, z) {
+  for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++)
+    if (Math.abs(dx) + Math.abs(dz) < 4 && trees.has((x + dx) + ',' + (z + dz))) return false;
+  return true;
+}
+// A connected coastal sea and tidal river share one surface level.
+function createContinentalWater(heights) {
+  const waterY = 24, floor = waterY - 1, cells = coastalWaterCells(WORLD_W, WORLD_D);
+  if (!cells.length || waterY >= WORLD_H - 1) return;
+  for (const c of cells) {
+    const column = c.z * WORLD_W + c.x, old = heights[column];
+    for (let y = old + 1; y <= floor; y++) tiles[idx(c.x,y,c.z)] = T.DIRT;
+    for (let y = floor + 1; y <= Math.max(old,waterY); y++) tiles[idx(c.x,y,c.z)] = T.AIR;
+    tiles[idx(c.x,floor,c.z)] = T.SAND;
+    tiles[idx(c.x,waterY,c.z)] = T.WATER;
+    heights[column] = floor; c.y = waterY;
+    waterLevels.set(idx(c.x,c.y,c.z), .7);
+  }
+  lakes.push({cells, kind:'sea', level:.7, snow:0, drySeconds:0, dried:false});
+}
+// Небольшие природные озёра только при создании нового мира. В старых мирах ничего не выкапываем.
+function createNaturalLakes(rand, heights) {
+  if (WORLD_W < 64 || WORLD_D < 64) return;
+  const target = 8, margin = 6, cx = Math.floor(WORLD_W / 2), cz = Math.floor(WORLD_D / 2);
+  for (let tries = 0; tries < 300 && lakes.length < target; tries++) {
+    const radius = lakes.length >= 6 ? 1 : 3;
+    const x = tries === 0 ? cx + 17 : margin + Math.floor(rand() * (WORLD_W - margin * 2));
+    const z = tries === 0 ? cz : margin + Math.floor(rand() * (WORLD_D - margin * 2));
+    if (x < margin || z < margin || x >= WORLD_W - margin || z >= WORLD_D - margin || Math.hypot(x-cx,z-cz) < 12) continue;
+    if (lakes.some(l => Math.hypot(l.cells[0].x-x, l.cells[0].z-z) < 16)) continue;
+    const cells = [];
+    for (let dz = -radius; dz <= radius; dz++) for (let dx = -radius; dx <= radius; dx++)
+      if (dx * dx + dz * dz <= radius * radius) cells.push({x:x+dx,z:z+dz});
+    if (cells.some(c => tileAt(c.x, heights[c.z * WORLD_W + c.x] + 1, c.z) === T.WATER)) continue;
+    const hs = cells.map(c => heights[c.z * WORLD_W + c.x]);
+    const waterY = Math.min(...hs), high = Math.max(...hs);
+    if (waterY < 5 || waterY >= WORLD_H - 2 || high - waterY > 2) continue;
+    for (const c of cells) {
+      const surface = heights[c.z * WORLD_W + c.x];
+      for (let y = waterY; y <= surface; y++) tiles[idx(c.x,y,c.z)] = T.AIR;
+      tiles[idx(c.x,waterY-1,c.z)] = T.DIRT;
+      tiles[idx(c.x,waterY,c.z)] = T.WATER;
+      heights[c.z * WORLD_W + c.x] = waterY - 1;
+      c.y = waterY;
+    }
+    for (const c of cells) waterLevels.set(idx(c.x,c.y,c.z), .7);
+    lakes.push({cells, kind: radius === 1 ? 'puddle' : 'lake', level:.7, snow:0, drySeconds:0, dried:false});
+  }
+}
+// Three broad latitude bands with gently irregular boundaries; a temperate spawn.
+function biomeAt(x, z) {
+  if (x < 0 || x >= WORLD_W || z < 0 || z >= WORLD_D) return terrainColumn(seed,x,z).biome;
+  const latitude = z / WORLD_D + .045 * Math.sin(x / 60);
+  return latitude < .30 ? 'cold' : latitude > .70 ? 'warm' : 'temperate';
+}
+function worldTemperature(x = WORLD_W / 2, z = WORLD_D / 2) {
+  const zone = biomeAt(x,z), offset = zone === 'cold' ? -13 : zone === 'warm' ? 13 : 0;
+  return 10 + offset + 16 * Math.sin(2 * Math.PI * climate.elapsed / 600) + 6 * Math.sin(2 * Math.PI * (dayTime - .25));
+}
+// A weather front is patchy: neighbouring regions may be dry while it rains here.
+function localPrecipitation(x, z) {
+  if (!climate.precip) return false;
+  if (!Number.isInteger(climate.event)) return true; // older saves/test contexts
+  const gx = Math.floor(x / 96), gz = Math.floor(z / 96), event = climate.event;
+  let h = Math.imul(gx + 41, 73856093) ^ Math.imul(gz + 37, 19349663) ^ Math.imul(event + 1, 83492791) ^ seed;
+  h ^= h >>> 16;
+  const zone = biomeAt(x,z), chance = zone === 'warm' ? 45 : zone === 'cold' ? 55 : 70;
+  return (h >>> 0) % 100 < chance;
+}
+let climateSaveClock = 0;
+function updateClimate(dt) {
+  climate.elapsed = (climate.elapsed + dt) % 600;
+  climate.untilChange -= dt; climateSaveClock += dt;
+  if (climate.untilChange <= 0) {
+    climate.precip = !climate.precip && Math.random() < .65;
+    climate.event = (Number.isInteger(climate.event) ? climate.event + 1 : 1) % 1000000;
+    climate.untilChange = climate.precip ? 30 + Math.random() * 25 : 45 + Math.random() * 40;
+    climateSaveClock = 0; scheduleSave();
+  } else if (climateSaveClock >= 20) { climateSaveClock = 0; scheduleSave(); }
+}
+function rainCanReach(c) {
+  for (let y = c.y + 1; y < WORLD_H; y++) if (tileAt(c.x,y,c.z) !== T.AIR) return false;
+  return true;
+}
+let lakeTick = 0, lakePersistHeat = 0;
+function updateLakes(dt, force = false) {
+  lakeTick += dt;
+  if (lakeTick < 2 && !force) return;
+  const elapsed = force ? 0 : lakeTick;
+  if (!force) lakeTick = 0;
+  const dirty = [];
+  let changed = false, simulated = false;
+  for (const lake of lakes) {
+    if (!lake.cells.length) continue;
+    const origin = lake.cells[Math.floor(lake.cells.length / 2)];
+    let temp = worldTemperature(origin.x, origin.z), precip = localPrecipitation(origin.x, origin.z);
+    // Sample a large connected sea across its extent, rather than using the weather at one end.
+    let seaRain = 0, seaSnow = 0, seaSamples = 0;
+    if (lake.kind === 'sea' || lake.kind === 'ocean') {
+      let tempSum = 0;
+      const step = Math.max(1, Math.floor(lake.cells.length / 32));
+      for (let i=0; i<lake.cells.length && seaSamples<32; i+=step) {
+        const c=lake.cells[i], t=worldTemperature(c.x,c.z); tempSum += t; seaSamples++;
+        if (localPrecipitation(c.x,c.z) && rainCanReach(c)) { if (t <= 0) seaSnow++; else seaRain++; }
+      }
+      temp = tempSum / seaSamples; precip = seaRain + seaSnow > 0;
+    }
+    if (!Number.isFinite(lake.level)) lake.level = lake.cells.filter(c => [T.WATER,T.ICE].includes(tileAt(c.x,c.y,c.z))).length / lake.cells.length;
+    if (!Number.isFinite(lake.snow)) lake.snow = 0;
+    lake.drySeconds = precip ? 0 : (lake.drySeconds || 0) + elapsed;
+    const oldLevel = visibleWaterLevel(lake.level);
+    const sampleStep = Math.max(1, Math.ceil(lake.cells.length / 32));
+    let exposedCount = 0, sampleCount = 0;
+    for (let i=0; i<lake.cells.length; i+=sampleStep) { sampleCount++; if (rainCanReach(lake.cells[i])) exposedCount++; }
+    const exposed = exposedCount / sampleCount;
+    let next;
+    if (lake.kind === 'spill') {
+      if (!lake.flowing && temp > 0) lake.spillAge = Math.min(DAY_LENGTH, (lake.spillAge || 0) + elapsed);
+      next = {level: lake.spillAge >= DAY_LENGTH ? 0 : lake.level, snow: 0};
+      simulated = true;
+    } else if (seaSamples) {
+      next = advanceWater(lake, elapsed, temp, false, precip ? 0 : exposed);
+      const rainLevel = next.level + elapsed * .0005 * seaRain / seaSamples;
+      next.overflow += Math.max(0, rainLevel - 1);
+      next.level = Math.min(1, rainLevel);
+      next.snow += elapsed * .0005 * seaSnow / seaSamples;
+    } else next = advanceWater(lake, elapsed, temp, precip, exposed);
+    simulated ||= Math.abs(next.level-lake.level) > 0.000001 || Math.abs(next.snow-lake.snow) > 0.000001;
+    if (next.overflow > 0) {
+      // Preserve excess as volume until a passable outlet becomes available.
+      lake.overflowVolume = (lake.overflowVolume || 0) + next.overflow * lake.cells.length;
+      simulated = true;
+    }
+    lake.level = next.level; lake.snow = next.snow;
+    const level = visibleWaterLevel(lake.level);
+    let phaseChanges = 0;
+    for (const c of lake.cells) {
+      const id = idx(c.x,c.y,c.z), tile = tiles[id];
+      if (level === 0) {
+        if (tile !== T.WATER) continue;
+        tiles[id] = T.AIR; waterLevels.delete(id); dirty.push(c); changed = true;
+        // Высохшая мелкая стоячая вода оставляет на дне мокрую почву.
+        if ((lake.kind === 'puddle' || (lake.kind === 'spill' && !lake.flowing)) && temp >= 15 && !precip && [T.DIRT,T.GRASS,T.SAND,T.CLAY].includes(tileAt(c.x,c.y-1,c.z))) {
+          tiles[idx(c.x,c.y-1,c.z)] = T.WET_SOIL; dirty.push({x:c.x,y:c.y-1,z:c.z});
+        }
+      } else if (tile === T.AIR) {
+        const bottom = tileAt(c.x,c.y-1,c.z);
+        const supported = lake.kind === 'spill' || lake.naturalRunoff ? isSolid(c.x,c.y-1,c.z) : [T.DIRT,T.GRASS,T.SAND,T.CLAY,T.WET_SOIL,T.STONE].includes(bottom);
+        if (!supported || decorAtCell(c.x,c.y,c.z)) continue;
+        tiles[id] = T.WATER; waterLevels.set(id, level); dirty.push(c); changed = true;
+      } else if (tile === T.WATER || tile === T.ICE) {
+        if (phaseChanges < 16) {
+          const cellTemp = seaSamples ? worldTemperature(c.x,c.z) : temp;
+          if (cellTemp <= 0 && tile === T.WATER && !cellOverlapsPlayer(c.x,c.y,c.z) && !cellOverlapsMob(c.x,c.y,c.z)) {
+            tiles[id] = T.ICE; dirty.push(c); phaseChanges++; changed = true;
+          } else if (cellTemp > 2 && tile === T.ICE) {
+            tiles[id] = T.WATER; dirty.push(c); phaseChanges++; changed = true;
+          }
+        }
+        if (waterLevels.get(id) !== level) { waterLevels.set(id, level); dirty.push(c); changed = true; }
+      }
+    }
+    lake.dried = level === 0;
+    if (oldLevel !== level) changed = true;
+  }
+  if (dirty.length) queueWaterChunks(dirty);
+  if (lakes.some(l => (l.kind === 'spill' || l.naturalRunoff) && l.dried && !(l.overflowVolume > 0))) lakes = lakes.filter(l => !((l.kind === 'spill' || l.naturalRunoff) && l.dried && !(l.overflowVolume > 0)));
+  if (simulated) lakePersistHeat += elapsed;
+  if (changed || lakePersistHeat >= 15) { lakePersistHeat = 0; scheduleSave(); }
+}
+// Higher probability of natural plants near all generated water bodies.
+function shorelinePositions(bodies) {
+  const positions = new Set();
+  for (const body of bodies) for (const c of body.cells) for (let dz=-4; dz<=4; dz++) for (let dx=-4; dx<=4; dx++) {
+    if (dx*dx+dz*dz > 16) continue;
+    const x=c.x+dx, z=c.z+dz;
+    if (x>=0 && z>=0 && x<WORLD_W && z<WORLD_D) positions.add(x+','+z);
+  }
+  return positions;
+}
 function generateWorld(newSeed) {
+  streamWorld = null; streamDecorChunks = new Set(); streamWaterChunks = new Set();
+  mapExplored = new Map(); mapMarkers = [];
+  resetHorizon();
+  worldSimulationSeconds = 0; chunkLastSimulation = new Map(); pendingCatchup.clear();
+  snowCells = new Map(); snowTick = snowCursor = 0;
+  restorationJobs = []; lakes = []; waterLevels = new Map(); climate = { elapsed: 0, precip: false, untilChange: 45, event: 0 };
+  lakeTick = lakePersistHeat = climateSaveClock = runoffTick = runoffCursor = 0;
   seed = newSeed >>> 0;
   const rand = engineRng(seed);
   tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
@@ -226,34 +456,39 @@ function generateWorld(newSeed) {
       h = Math.round(26 + (h - 26) * smooth);
       heights[z * WORLD_W + x] = h;
       // Небольшие участки песка и глины появляются только в новых мирах.
-      const surfaceNoise = fine(x / WORLD_W, z / WORLD_D);
-      const surface = dist < 12 ? T.GRASS : surfaceNoise > 0.76 ? T.SAND : surfaceNoise < 0.22 ? T.CLAY : T.GRASS;
+      const surfaceNoise = fine(x / WORLD_W, z / WORLD_D), zone = biomeAt(x,z);
+      const surface = dist < 12 ? T.GRASS : (zone === 'warm' ? surfaceNoise > .53 : surfaceNoise > .76) ? T.SAND : surfaceNoise < .22 ? T.CLAY : T.GRASS;
       tiles[idx(x, 0, z)] = T.BEDROCK;
       for (let y = 1; y <= h; y++) {
         tiles[idx(x, y, z)] = y === h ? surface : (y >= h - 3 ? T.DIRT : T.STONE);
       }
     }
   }
+  createContinentalWater(heights);
   carveCaves(rand, heights);
   placeOres(rand, heights);
   placeDungeons(rand);
+  createNaturalLakes(rand, heights);
   // декор поверх травы: деревья (4 вида × 3 картинки), цветы и пучки травы
-  const trees = [];
+  const trees = new Set(), shoreline = shorelinePositions(lakes);
   for (let z = 2; z < WORLD_D - 2; z++) {
     for (let x = 2; x < WORLD_W - 2; x++) {
       if (Math.hypot(x - cx, z - cz) < 4) continue;
       const gy = heights[z * WORLD_W + x];
       if (tileAt(x, gy, z) !== T.GRASS) continue;
-      const r = rand();
-      if (r < 0.022 && trees.every(([sx, sz]) => Math.abs(sx - x) + Math.abs(sz - z) >= 4)) {
+      const r = rand(), zone = biomeAt(x,z), nearWater = shoreline.has(x + ',' + z);
+      const treeChance = zone === 'cold' ? .018 : zone === 'warm' ? .014 : .022;
+      const flowerChance = nearWater ? (zone === 'cold' ? .08 : .14) : (zone === 'cold' ? .04 : .08);
+      const tuftChance = nearWater ? (zone === 'cold' ? .28 : .48) : (zone === 'cold' ? .15 : .25);
+      if (r < treeChance && treeSiteClear(trees, x, z)) {
         const tr = rand();
-        const type = tr < 0.4 ? 'spruce' : tr < 0.65 ? 'oak' : tr < 0.85 ? 'birch' : 'pine';
+        const type = zone === 'cold' ? (tr < .68 ? 'spruce' : tr < .9 ? 'pine' : 'birch') : zone === 'warm' ? (tr < .8 ? 'oak' : tr < .95 ? 'pine' : 'birch') : (tr < .4 ? 'spruce' : tr < .65 ? 'oak' : tr < .85 ? 'birch' : 'pine');
         const variant = type === 'spruce' ? 1 + Math.floor(rand() * 3) : 1;
         decorByKey.set(x + ',' + z, { x, z, gy, type, variant, stage: 1 + Math.floor(rand() * 3) });
-        trees.push([x, z]);
-      } else if (r < 0.08) {
+        trees.add(x + ',' + z);
+      } else if (r < flowerChance) {
         decorByKey.set(x + ',' + z, { x, z, gy, type: 'flower', variant: 1 + Math.floor(rand() * 3) });
-      } else if (r < 0.25) {
+      } else if (r < tuftChance) {
         decorByKey.set(x + ',' + z, { x, z, gy, type: 'tuft', variant: 1 + Math.floor(rand() * 3) });
       }
     }
@@ -264,6 +499,7 @@ function generateWorld(newSeed) {
   stats = { broken: 0, placed: 0 };
   inv = starterInventory();
   hotbarSlots = Array(9).fill(null); inventoryStacks = Array(36).fill(null); selectedSlot = 0; tool = null;
+  enableStreamTiles();
 }
 // Старые деревья-спрайты остаются саженцами; выросшие деревья живут в обычных вокселях.
 const TREE_BLOCKS = {
@@ -275,25 +511,26 @@ const TREE_BLOCKS = {
 const TREE_TILE_ITEMS = { [T.LOG]: 'log', [T.BIRCH_LOG]: 'birch_log', [T.PINE_LOG]: 'pine_log', [T.SPRUCE_LOG]: 'spruce_log',
   [T.OAK_LEAVES]: 'oak_leaves', [T.BIRCH_LEAVES]: 'birch_leaves', [T.PINE_LEAVES]: 'pine_leaves', [T.SPRUCE_LEAVES]: 'spruce_leaves' };
 function treeKey(d) { return d.x + ',' + d.z; }
-function treeCells(d, stage = d.stage) {
-  return treeShape(d.type, stage).map(p => ({ x: d.x + p.x, y: d.gy + 1 + p.y, z: d.z + p.z, tile: TREE_BLOCKS[d.type][p.kind], kind: p.kind }));
+function treeCells(d, stage = d.stage, modern = false) {
+  return treeShape(d.type, stage, !modern && d.shapeVersion !== 2).map(p => ({ x: d.x + p.x, y: d.gy + 1 + p.y, z: d.z + p.z, tile: TREE_BLOCKS[d.type][p.kind], kind: p.kind }));
 }
 function refreshTreeChunks(cells) {
   const chunks = new Set();
   for (const p of cells) {
     const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK);
-    for (const [dx, dz] of [[0,0], ...(p.x % CHUNK === 0 ? [[-1,0]] : []), ...(p.x % CHUNK === CHUNK-1 ? [[1,0]] : []), ...(p.z % CHUNK === 0 ? [[0,-1]] : []), ...(p.z % CHUNK === CHUNK-1 ? [[0,1]] : [])]) {
-      if (cx + dx >= 0 && cz + dz >= 0 && cx + dx < NCX && cz + dz < NCZ) chunks.add((cx + dx) + ',' + (cz + dz));
+    const lx = ((p.x % CHUNK) + CHUNK) % CHUNK, lz = ((p.z % CHUNK) + CHUNK) % CHUNK;
+    for (const [dx, dz] of [[0,0], ...(lx === 0 ? [[-1,0]] : []), ...(lx === CHUNK-1 ? [[1,0]] : []), ...(lz === 0 ? [[0,-1]] : []), ...(lz === CHUNK-1 ? [[0,1]] : [])]) {
+      chunks.add((cx + dx) + ',' + (cz + dz));
     }
   }
-  for (const key of chunks) { const [cx, cz] = key.split(',').map(Number); buildChunk(cx, cz); }
+  for (const key of chunks) { const [cx, cz] = key.split(',').map(Number); if (chunkMeshes.has(key)) buildChunk(cx, cz); }
 }
 function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   if (!TREE_BLOCKS[d.type] || tileAt(d.x, d.gy, d.z) !== T.GRASS) return false;
   const key = treeKey(d), current = voxelTrees.get(key);
   if (current && current.gy !== d.gy) return false;
   const missing = new Set(current?.missing || []);
-  const allCells = treeCells(d, stage);
+  const allCells = treeCells(d, stage, true);
   if (allCells.some(p => !inWorld(p.x, p.y, p.z))) return false;
   const cells = allCells.filter(p => !missing.has(idx(p.x, p.y, p.z)));
   const removeDecor = new Map();
@@ -318,16 +555,16 @@ function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   for (const k of removeDecor.keys()) decorByKey.delete(k);
   decorByKey.delete(key);
   for (const p of cells) { const id = idx(p.x, p.y, p.z); tiles[id] = p.tile; treeBlockOwners.set(id, key); changed.push(p); }
-  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 15000 + Math.random() * 5000 : 0 };
+  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, shapeVersion: 2, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 15000 + Math.random() * 5000 : 0 };
   voxelTrees.set(key, record);
-  if (!deferMesh) { refreshTreeChunks(changed); rebuildDecor(); scheduleSave(); }
+  if (!deferMesh) { refreshTreeChunks(changed); rebuildDecorAt([d, ...removeDecor.values()]); scheduleSave(); }
   return true;
 }
 function restoreVoxelTrees(saved) {
   if (!Array.isArray(saved)) return;
   for (const d of saved) {
     if (!d || !TREE_BLOCKS[d.type] || !Number.isInteger(d.x) || !Number.isInteger(d.z) || !Number.isInteger(d.gy) || ![2,3].includes(d.stage)) continue;
-    const key = treeKey(d), missing = new Set(Array.isArray(d.missing) ? d.missing.filter(Number.isSafeInteger) : []);
+    const key = treeKey(d), missing = new Set(Array.isArray(d.missing) ? d.missing.filter(v => Number.isSafeInteger(v) || (typeof v === 'string' && /^@-?\d+,-?\d+,-?\d+$/.test(v))) : []);
     d.missing = [...missing];
     if (d.stage === 2) d.nextGrowAt = Number.isFinite(d.nextGrowAt) && d.nextGrowAt > 0 ? Math.min(d.nextGrowAt, Date.now() + 20000) : Date.now() + 15000;
     voxelTrees.set(key, d);
@@ -343,7 +580,7 @@ function convertLegacyTrees(deferMesh, checkPlayer = true) {
     const stage = Math.min(3, Math.max(1, d.stage || 1));
     if (stage > 1 && materializeTree(d, stage, deferMesh, checkPlayer)) continue;
     d.stage = 1;
-    const deadline = Date.now() + 12000 + Math.random() * 8000;
+    const deadline = Date.now() + 45000 + Math.random() * 45000;
     if (!d.nextGrowAt || d.nextGrowAt < 1000000000000 || d.nextGrowAt > deadline) d.nextGrowAt = deadline;
   }
 }
@@ -356,7 +593,8 @@ function forgetTreeBlock(id) {
 
 function pruneDecor() {
   for (const [key, d] of decorByKey) {
-    if (tileAt(d.x, d.gy, d.z) !== T.GRASS) decorByKey.delete(key);
+    const validGround = d.wild ? isSolid(d.x,d.gy,d.z) : tileAt(d.x,d.gy,d.z) === T.GRASS;
+    if (!validGround || tileAt(d.x,d.gy+1,d.z) !== T.AIR) decorByKey.delete(key);
   }
 }
 function decorAtCell(x, y, z) {
@@ -383,11 +621,30 @@ let atlasTex = null, atlasUV = new Map();
 const blockMaterial = new THREE.MeshBasicMaterial({ map: null, vertexColors: true });
 const chunkGroup = new THREE.Group();
 scene.add(chunkGroup);
-const decorMesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
-scene.add(decorMesh);
+const decorGroup = new THREE.Group();
+scene.add(decorGroup);
+const decorMeshes = new Map();
+let decorMaterial = null;
 const CHUNK = 16;
 let NCX = 1, NCZ = 1;
 const chunkMeshes = new Map();
+const dirtyWaterChunks = new Set();
+function queueWaterChunks(cells) {
+  for (const p of cells) {
+    const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK);
+    const lx = ((p.x % CHUNK) + CHUNK) % CHUNK, lz = ((p.z % CHUNK) + CHUNK) % CHUNK;
+    const offsets = [[0,0], ...(lx === 0 ? [[-1,0]] : []), ...(lx === CHUNK-1 ? [[1,0]] : []),
+      ...(lz === 0 ? [[0,-1]] : []), ...(lz === CHUNK-1 ? [[0,1]] : [])];
+    for (const [dx,dz] of offsets) dirtyWaterChunks.add((cx+dx)+','+(cz+dz));
+  }
+}
+function updateWaterMeshes() {
+  for (let i=0; i<2 && dirtyWaterChunks.size; i++) {
+    const key = dirtyWaterChunks.values().next().value; dirtyWaterChunks.delete(key);
+    const [cx,cz] = key.split(',').map(Number); if (chunkMeshes.has(key)) buildChunk(cx,cz);
+  }
+}
+
 
 function buildAtlas() {
   const rows = Math.ceil(TEXTURES.length / ATLAS_COLS);
@@ -412,7 +669,7 @@ function buildAtlas() {
   atlasTex.colorSpace = THREE.SRGBColorSpace;
   blockMaterial.map = atlasTex;
   blockMaterial.needsUpdate = true;
-  decorMesh.material = new THREE.MeshBasicMaterial({
+  decorMaterial = new THREE.MeshBasicMaterial({
     map: atlasTex, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide,
   });
 }
@@ -433,18 +690,22 @@ const FACES = [
 const FACE_UV = [[0, 1], [0, 0], [1, 1], [1, 0]];
 
 function treeTextureVariant(name, v) { return v === 1 ? name : name + '-' + v; }
-function blockTexName(t, face, v) {
+function blockTexName(t, face, v, biome = 'temperate') {
+  if (t === T.WATER) return 'water';
+  if (t === T.ICE) return 'ice';
+  if (t === T.SNOW) return 'snow';
+  if (t === T.WET_SOIL) return 'wet-soil';
   if (t === T.BEDROCK) return 'bedrock';
   if (t === T.STONE) return 'stone-block-' + v;
   if (t === T.SAND) return 'sand';
   if (t === T.CLAY) return 'clay';
   if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
   if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
-  if (t === T.PINE_LOG) return face.kind === 'side' ? treeTextureVariant('pine-log', v) : 'pine-log-top';
+  if (t === T.PINE_LOG) return face.kind === 'side' ? 'pine-log' : 'pine-log-top';
   if (t === T.SPRUCE_LOG) return face.kind === 'side' ? 'spruce-log' : 'spruce-log-top';
   if (t === T.OAK_LEAVES) return 'oak-leaves';
   if (t === T.BIRCH_LEAVES) return 'birch-leaves';
-  if (t === T.PINE_LEAVES) return treeTextureVariant('pine-leaves', v);
+  if (t === T.PINE_LEAVES) return 'pine-leaves';
   if (t === T.SPRUCE_LEAVES) return 'spruce-leaves';
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
@@ -452,27 +713,30 @@ function blockTexName(t, face, v) {
   if (t === T.IRON) return 'iron-block-' + v;
   if (t === T.CHEST) return 'chest';
   if (t === T.WORKBENCH) return 'workbench';
+  if (t === T.GRASS && biome !== 'temperate' && face.kind !== 'bottom') return biome + '-grass-' + (face.kind === 'top' ? 'top-' : 'block-') + v;
   if (t === T.GRASS) return face.kind === 'top' ? 'grass-top-' + v : face.kind === 'bottom' ? 'dirt-block-' + v : 'grass-block-' + v;
   return 'dirt-block-' + v;
 }
 function buildChunk(cx, cz) {
-  const x0 = cx * CHUNK, x1 = Math.min(x0 + CHUNK, WORLD_W);
-  const z0 = cz * CHUNK, z1 = Math.min(z0 + CHUNK, WORLD_D);
+  const x0 = cx * CHUNK, x1 = x0 + CHUNK;
+  const z0 = cz * CHUNK, z1 = z0 + CHUNK;
   const pos = [], uv = [], col = [], ind = [];
   for (let y = 0; y < WORLD_H; y++)
     for (let z = z0; z < z1; z++)
       for (let x = x0; x < x1; x++) {
-        const t = tiles[idx(x, y, z)];
+        const t = tileAt(x, y, z);
         if (t === T.AIR) continue;
-        const v = hash3(x, y, z) + 1;
+        const v = hash3(x, y, z) + 1, biome = t === T.GRASS ? biomeAt(x,z) : 'temperate';
         for (const face of FACES) {
           const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
-          if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;
-          const texName = blockTexName(t, face, v);
+          const neighbor = tileAt(nx,ny,nz);
+          if (neighbor !== T.AIR && (t === T.WATER || neighbor !== T.WATER)) continue;
+          const texName = blockTexName(t, face, v, biome);
           const base = pos.length / 3;
           for (let i = 0; i < 4; i++) {
             const c = face.corners[i];
-            pos.push(x + c[0], y + c[1], z + c[2]);
+            const surface = t === T.WATER ? (waterLevels.get(idx(x,y,z)) ?? 1) : 1;
+            pos.push(x + c[0], y + c[1] * surface, z + c[2]);
             // ОДИНАКОВАЯ ориентация на всех боковых гранях: фринж травы — строго сверху
             let lu, lv;
             if (face.kind === 'side') { lu = face.dir[0] !== 0 ? c[2] : c[0]; lv = c[1]; }
@@ -481,6 +745,18 @@ function buildChunk(cx, cz) {
             col.push(face.shade, face.shade, face.shade);
           }
           ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+          // Join a higher river surface to adjacent lower water visually. The
+          // ordinary side face above remains, while this fills the vertical gap.
+          if (t === T.WATER && face.kind === 'side' && neighbor === T.AIR && tileAt(nx,y-1,nz) === T.WATER) {
+            const lower = waterLevels.get(idx(nx,y-1,nz)) ?? 1;
+            const start = pos.length / 3;
+            for (const c of face.corners) {
+              pos.push(x+c[0], c[1] ? y : y-1+lower, z+c[2]);
+              uv.push(...uvOf(texName, face.dir[0] !== 0 ? c[2] : c[0], c[1]));
+              col.push(face.shade,face.shade,face.shade);
+            }
+            ind.push(start,start+1,start+2,start+2,start+1,start+3);
+          }
         }
       }
   const geo = new THREE.BufferGeometry();
@@ -488,25 +764,27 @@ function buildChunk(cx, cz) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(ind);
-  const key = cz * NCX + cx;
+  const key = cx + ',' + cz;
   let mesh = chunkMeshes.get(key);
   if (!mesh) { mesh = new THREE.Mesh(geo, blockMaterial); mesh.frustumCulled = true; chunkGroup.add(mesh); chunkMeshes.set(key, mesh); }
   else { mesh.geometry.dispose(); mesh.geometry = geo; }
 }
 function rebuildAllChunks() {
+  dirtyWaterChunks.clear();
   for (const m of chunkMeshes.values()) { chunkGroup.remove(m); m.geometry.dispose(); }
   chunkMeshes.clear();
   NCX = Math.ceil(WORLD_W / CHUNK); NCZ = Math.ceil(WORLD_D / CHUNK);
-  for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) buildChunk(cx, cz);
 }
 // перестраиваем ТОЛЬКО чанки вокруг изменённого блока — без лагов при постройке/ломке
 function markBlockDirty(x, y, z) {
   const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
-  buildChunk(cx, cz);
-  if (x % CHUNK === 0 && cx > 0) buildChunk(cx - 1, cz);
-  if (x % CHUNK === CHUNK - 1 && cx < NCX - 1) buildChunk(cx + 1, cz);
-  if (z % CHUNK === 0 && cz > 0) buildChunk(cx, cz - 1);
-  if (z % CHUNK === CHUNK - 1 && cz < NCZ - 1) buildChunk(cx, cz + 1);
+  const refresh = (x,z) => { if (chunkMeshes.has(x + ',' + z)) buildChunk(x,z); };
+  const lx = ((x % CHUNK) + CHUNK) % CHUNK, lz = ((z % CHUNK) + CHUNK) % CHUNK;
+  refresh(cx, cz);
+  if (lx === 0) refresh(cx - 1, cz);
+  if (lx === CHUNK - 1) refresh(cx + 1, cz);
+  if (lz === 0) refresh(cx, cz - 1);
+  if (lz === CHUNK - 1) refresh(cx, cz + 1);
 }
 
 function pushCrossQuad(pos, uv, col, ind, x, y, z, texName) {
@@ -540,25 +818,361 @@ function pushCrossQuadScaled(pos, uv, col, ind, x, y, z, scale, texName) {
     ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
 }
-function rebuildDecor() {
+// Пересобираем только декор затронутого чанка, а не всю карту при каждом росте дерева.
+function rebuildDecorChunk(cx, cz) {
+  if (!chunkMeshes.has(cx + ',' + cz)) return;
   const pos = [], uv = [], col = [], ind = [];
-  for (const d of decorByKey.values()) {
-    if (isTreeType(d.type)) {
-      // Only stage one uses a sprite; grown trees are solid voxels in chunk meshes.
-      pushCrossQuadScaled(pos, uv, col, ind, d.x, d.gy + 1, d.z, .9, d.type + '-' + d.variant + '-bottom');
-    } else {
-      pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1, d.z, d.type + '-' + d.variant);
+  const x0 = cx * CHUNK, z0 = cz * CHUNK;
+  for (let z = z0; z < z0 + CHUNK; z++)
+    for (let x = x0; x < x0 + CHUNK; x++) {
+      const d = decorByKey.get(x + ',' + z);
+      if (!d) continue;
+      if (isTreeType(d.type)) pushCrossQuadScaled(pos, uv, col, ind, d.x, d.gy + 1, d.z, .9, d.type + '-sapling');
+      else pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1, d.z, d.type + '-' + d.variant);
     }
-  }
+  const key = cx + ',' + cz, old = decorMeshes.get(key);
+  if (old) { decorGroup.remove(old); old.geometry.dispose(); decorMeshes.delete(key); }
+  if (!pos.length) return;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(ind);
-  decorMesh.geometry.dispose();
-  decorMesh.geometry = geo;
+  const mesh = new THREE.Mesh(geo, decorMaterial);
+  mesh.frustumCulled = true; decorGroup.add(mesh); decorMeshes.set(key, mesh);
 }
-function rebuildWorld() { rebuildAllChunks(); rebuildDecor(); }
+function rebuildDecorAt(cells) {
+  const chunks = new Set();
+  for (const p of cells) chunks.add(Math.floor(p.x / CHUNK) + ',' + Math.floor(p.z / CHUNK));
+  for (const key of chunks) { const [cx, cz] = key.split(',').map(Number); rebuildDecorChunk(cx, cz); }
+}
+function rebuildDecor() {
+  for (const mesh of decorMeshes.values()) { decorGroup.remove(mesh); mesh.geometry.dispose(); }
+  decorMeshes.clear();
+}
+// Register generated surface water as connected bodies, including across chunk
+// edges, so bucket use and weather share the same simulation as the spawn area.
+function ensureStreamWater(cx, cz) {
+  if (cx >= 0 && cz >= 0 && cx < NCX && cz < NCZ) return;
+  const chunkKey = cx + ',' + cz;
+  if (streamWaterChunks.has(chunkKey)) return;
+  const pending = new Map(), owners = new Map(), occupied = new Set();
+  const keyOf = (x,y,z) => x+','+y+','+z;
+  for (let z=cz*CHUNK; z<(cz+1)*CHUNK; z++) for (let x=cx*CHUNK; x<(cx+1)*CHUNK; x++) {
+    const column=terrainColumn(seed,x,z,streamWorld?.version ?? 2), y=column.waterY;
+    if (column.water && tileAt(x,y,z) === T.WATER) pending.set(keyOf(x,y,z),{x,y,z,kind:column.water});
+  }
+  if (!pending.size) { streamWaterChunks.add(chunkKey); return; }
+  for (const lake of lakes) for (const c of lake.cells) {
+    const key=keyOf(c.x,c.y,c.z); occupied.add(key);
+    if (lake.kind === 'sea' || lake.kind === 'river') owners.set(key,lake);
+  }
+  for (const key of occupied) pending.delete(key);
+  while (pending.size) {
+    const first=pending.values().next().value, component=[first], neighbours=new Set();
+    pending.delete(keyOf(first.x,first.y,first.z));
+    for (let i=0;i<component.length;i++) {
+      const c=component[i];
+      for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const key=keyOf(c.x+dx,c.y,c.z+dz), found=pending.get(key), body=owners.get(key);
+        if (found) { pending.delete(key); component.push(found); }
+        if (body) neighbours.add(body);
+      }
+    }
+    let body=null;
+    for (const candidate of neighbours) { body=candidate; break; }
+    if (!body) {
+      body={kind:component.some(c=>c.kind==='sea')?'sea':'river',cells:[],level:.7,snow:0,drySeconds:0,dried:false};
+      lakes.push(body);
+    }
+    if (component.some(c=>c.kind==='sea')) body.kind='sea';
+    for (const c of component) {
+      delete c.kind; body.cells.push(c); owners.set(keyOf(c.x,c.y,c.z),body);
+      waterLevels.set(idx(c.x,c.y,c.z),visibleWaterLevel(body.level));
+    }
+    for (const other of neighbours) {
+      if (other===body) continue;
+      const a=body.cells.length, b=other.cells.length;
+      body.level=(body.level*a+other.level*b)/(a+b);
+      body.snow=((body.snow||0)*a+(other.snow||0)*b)/(a+b);
+      body.overflowVolume=(body.overflowVolume||0)+(other.overflowVolume||0);
+      if (other.kind==='sea') body.kind='sea';
+      for (const c of other.cells) { body.cells.push(c); owners.set(keyOf(c.x,c.y,c.z),body); }
+      lakes.splice(lakes.indexOf(other),1);
+    }
+  }
+  streamWaterChunks.add(chunkKey);
+}
+function ensureStreamDecor(cx, cz) {
+  if (cx >= 0 && cz >= 0 && cx < NCX && cz < NCZ) return;
+  const key = cx + ',' + cz;
+  if (streamDecorChunks.has(key)) return;
+  streamDecorChunks.add(key);
+  const changed = [];
+  for (let z = cz * CHUNK; z < (cz + 1) * CHUNK; z++) for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
+    const d = naturalDecorAt(seed,x,z,streamWorld?.version ?? 2);
+    if (!d || tileAt(x,d.gy,z) !== T.GRASS || tileAt(x,d.gy+1,z) !== T.AIR || decorByKey.has(x+','+z)) continue;
+    if (isTreeType(d.type) && d.stage > 1) {
+      if (materializeTree(d,d.stage,true,true)) changed.push(...treeCells(voxelTrees.get(x+','+z)));
+      else decorByKey.set(x+','+z,{...d,stage:1});
+    } else decorByKey.set(x+','+z,d);
+  }
+  if (changed.length) { refreshTreeChunks(changed); rebuildDecorAt(changed); }
+  scheduleSave();
+}
+// Generate and render the surrounding chunks as the player travels.
+function updateChunkWindow(budget = 2) {
+  const cx = Math.floor(player.pos.x / CHUNK), cz = Math.floor(player.pos.z / CHUNK);
+  const loaded = [...chunkMeshes.keys()];
+  const plan = planChunkWindow(cx, cz, 6, loaded);
+  for (const key of plan.unload) {
+    const [x,z] = key.split(',').map(Number), id = key;
+    if (!pendingCatchup.has(key)) chunkLastSimulation.set(key,worldSimulationSeconds);
+    const mesh = chunkMeshes.get(id);
+    if (mesh) { chunkGroup.remove(mesh); mesh.geometry.dispose(); chunkMeshes.delete(id); }
+    const decor = decorMeshes.get(id);
+    if (decor) { decorGroup.remove(decor); decor.geometry.dispose(); decorMeshes.delete(id); }
+    dirtyWaterChunks.delete(key);
+    if (streamWorld) streamWorld.unload(x,z);
+  }
+  let built = 0;
+  for (const c of plan.load) {
+    if (Math.abs(c.cx * CHUNK) >= WORLD_LIMIT - CHUNK || Math.abs(c.cz * CHUNK) >= WORLD_LIMIT - CHUNK) continue;
+    ensureStreamWater(c.cx,c.cz);
+    ensureStreamDecor(c.cx,c.cz);
+    buildChunk(c.cx,c.cz); rebuildDecorChunk(c.cx,c.cz);
+    requestChunkCatchup(c.cx,c.cz);
+    if (++built >= budget) break;
+  }
+}
+function rebuildWorld() { rebuildAllChunks(); rebuildDecor(); updateChunkWindow(9); }
+// Prepare nearby external terrain without waiting for the renderer. Existing
+// edits are applied at adoption, not copied into the worker's stale snapshot.
+let chunkWorker = null, chunkWorkerFailed = false, chunkWorkId = 0, prefetchClock = 0;
+const chunkWork = new Map(), pendingCatchup = new Map();
+function chunkNeighbors(cx,cz) {
+  let neighborPlants=0, wetNeighbors=0, temperature=0;
+  for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+    const nx=cx+dx,nz=cz+dz, x=nx*CHUNK+8,z=nz*CHUNK+8;
+    if (localPrecipitation(x,z)) wetNeighbors++;
+    temperature+=worldTemperature(x,z);
+    for (const [ox,oz] of [[4,4],[4,12],[12,4],[12,12]]) if (decorByKey.has((nx*CHUNK+ox)+','+(nz*CHUNK+oz))) neighborPlants++;
+  }
+  return {neighborPlants,wetNeighbors,temperature:temperature/4};
+}
+function applyChunkCatchup(job,changes) {
+  if (job.world !== streamWorld || !chunkMeshes.has(job.key) || (chunkLastSimulation.get(job.key) ?? 0) !== job.from) return;
+  const changed=[];
+  for (const proposal of changes) {
+    const {x,z}=proposal;
+    if (Math.floor(x/CHUNK)!==job.cx || Math.floor(z/CHUNK)!==job.cz || !inWorld(x,1,z) || decorByKey.has(x+','+z)) continue;
+    const top = proposal.underground ? Math.min(WORLD_H-1,job.playerY+2) : WORLD_H-1;
+    const y=groundTopAt(x,z,top)-1, floor=tileAt(x,y,z);
+    if (![T.GRASS,T.DIRT,T.WET_SOIL,T.SAND,T.CLAY,T.STONE,T.PLANKS,T.STONEBRICK].includes(floor) ||
+        !inWorld(x,y+1,z) || tileAt(x,y+1,z)!==T.AIR || cellOverlapsPlayer(x,y+1,z) || cellOverlapsMob(x,y+1,z)) continue;
+    const d={x,z,gy:y,type:proposal.type==='flower'?'flower':'tuft',variant:Math.max(1,Math.min(3,proposal.variant|0)),wild:true};
+    decorByKey.set(x+','+z,d); changed.push(d);
+  }
+  chunkLastSimulation.set(job.key,job.to);
+  if (changed.length) { rebuildDecorAt(changed); scheduleSave(); }
+}
+function failChunkWorker() {
+  if (chunkWorker) chunkWorker.terminate();
+  chunkWorker=null; chunkWorkerFailed=true;
+  const jobs=[...chunkWork.values()]; chunkWork.clear(); pendingCatchup.clear();
+  for (const job of jobs) if (job.kind==='estimate') applyChunkCatchup(job,estimateChunkGrowth(job.args));
+}
+function ensureChunkWorker() {
+  if (chunkWorkerFailed || typeof Worker === 'undefined') return false;
+  if (chunkWorker) return true;
+  try {
+    chunkWorker = new Worker(new URL('./chunk-worker.mjs', import.meta.url), {type:'module'});
+    chunkWorker.onmessage = ({data}) => {
+      const job=chunkWork.get(data.id); chunkWork.delete(data.id);
+      if (!job) return;
+      if (job.kind === 'estimate') {
+        if (pendingCatchup.get(job.key) === data.id) pendingCatchup.delete(job.key);
+        const changes=data.type==='estimated' && Array.isArray(data.changes) ? data.changes : estimateChunkGrowth(job.args);
+        applyChunkCatchup(job,changes);
+      } else if (data.type === 'generated' && job.world === streamWorld) job.world.acceptGenerated(job.cx,job.cz,data.voxels);
+    };
+    chunkWorker.onerror = failChunkWorker;
+    return true;
+  } catch (_) { chunkWorker=null; chunkWorkerFailed=true; return false; }
+}
+function requestChunkCatchup(cx,cz) {
+  const key=cx+','+cz, from=chunkLastSimulation.get(key) ?? 0, to=worldSimulationSeconds;
+  if (pendingCatchup.has(key)) return;
+  if (Math.floor(to/80) <= Math.floor(from/80)) { chunkLastSimulation.set(key,to); return; }
+  const args={seed,cx,cz,from,to,...chunkNeighbors(cx,cz)};
+  const job={kind:'estimate',key,cx,cz,from,to,args,world:streamWorld,playerY:Math.floor(player.pos.y)};
+  if (!ensureChunkWorker()) { applyChunkCatchup(job,estimateChunkGrowth(args)); return; }
+  const id=++chunkWorkId; chunkWork.set(id,job); pendingCatchup.set(key,id);
+  try { chunkWorker.postMessage({type:'estimate',id,...args}); }
+  catch (_) { chunkWork.delete(id); pendingCatchup.delete(key); applyChunkCatchup(job,estimateChunkGrowth(args)); }
+}
+function updateChunkPrefetch(dt) {
+  prefetchClock += dt;
+  if (prefetchClock < .75 || !streamWorld || !ensureChunkWorker()) return;
+  prefetchClock = 0;
+  try {
+    const cx=Math.floor((player.pos.x+player.vel.x*3)/CHUNK), cz=Math.floor((player.pos.z+player.vel.z*3)/CHUNK);
+    const pendingKeys=new Set([...chunkWork.values()].filter(j=>j.kind==='generate' && j.world===streamWorld).map(j=>j.cx+','+j.cz));
+    for (const c of planChunkWindow(cx,cz,7,streamWorld.loaded.keys()).load) {
+      if (chunkWork.size>=4) break;
+      if (c.cx>=0 && c.cz>=0 && c.cx<NCX && c.cz<NCZ) continue;
+      if (Math.abs(c.cx*CHUNK)>=WORLD_LIMIT-CHUNK || Math.abs(c.cz*CHUNK)>=WORLD_LIMIT-CHUNK || pendingKeys.has(c.key)) continue;
+      const id=++chunkWorkId;
+      chunkWork.set(id,{kind:'generate',world:streamWorld,cx:c.cx,cz:c.cz}); pendingKeys.add(c.key);
+      chunkWorker.postMessage({type:'generate',id,cx:c.cx,cz:c.cz,seed,version:streamWorld.version,tiles:T,height:WORLD_H});
+    }
+  } catch (_) { failChunkWorker(); }
+}
+function snapshotChunkTimes() {
+  const times=new Map(chunkLastSimulation);
+  for (const key of chunkMeshes.keys()) if (!pendingCatchup.has(key)) times.set(key,worldSimulationSeconds);
+  return [...times];
+}
+
+
+// The map stores coarse observations, never generates unexplored chunks.
+// Survey at most one loaded chunk per interval to avoid per-frame world scans.
+let mapSurveyClock = 0, mapCenterX = 0, mapCenterZ = 0, mapScale = .8;
+function surveyMapChunk(cx,cz) {
+  const key=cx+','+cz, samples=[];
+  if (!chunkMeshes.has(key)) return;
+  for (let z=0;z<4;z++) for (let x=0;x<4;x++) {
+    const wx=cx*CHUNK+x*4+2, wz=cz*CHUNK+z*4+2;
+    let tile=T.AIR;
+    for (let y=WORLD_H-1;y>=0;y--) { tile=tileAt(wx,y,wz); if (tile!==T.AIR) break; }
+    samples.push(tile);
+  }
+  mapExplored.set(key,samples);
+  scheduleSave();
+}
+function updateMapSurvey(dt) {
+  mapSurveyClock+=dt;
+  if (mapSurveyClock<.15) return;
+  mapSurveyClock=0;
+  for (const key of chunkMeshes.keys()) if (!mapExplored.has(key)) {
+    const [x,z]=key.split(',').map(Number); surveyMapChunk(x,z); break;
+  }
+}
+const mapColors = {0:'#343b3a',1:'#6b9951',2:'#967454',3:'#85857d',4:'#686860',5:'#775c40',6:'#a98a60',7:'#8f8d83',8:'#74736f',9:'#8c8074',10:'#a38350',11:'#aa8653',12:'#d5c27d',13:'#aa9f8a',14:'#a59f8a',15:'#645740',16:'#645740',17:'#4f813e',18:'#6a974a',19:'#486f45',20:'#426841',21:'#5689ad',22:'#6d5547',23:'#a4d1df',24:'#ecf1e9'};
+function drawWorldMap() {
+  const canvas=$('world-map'), ctx=canvas.getContext('2d'), size=canvas.width;
+  ctx.fillStyle='#343b3a'; ctx.fillRect(0,0,size,size);
+  const left=mapCenterX-size/(2*mapScale), top=mapCenterZ-size/(2*mapScale);
+  const minX=Math.floor(left/16), maxX=Math.floor((left+size/mapScale)/16);
+  const minZ=Math.floor(top/16), maxZ=Math.floor((top+size/mapScale)/16);
+  // Iterate only visible chunk keys, rather than every chunk ever discovered.
+  for (let cz=minZ;cz<=maxZ;cz++) for (let cx=minX;cx<=maxX;cx++) {
+    const samples=mapExplored.get(cx+','+cz); if (!samples) continue;
+    for(let z=0;z<4;z++) for(let x=0;x<4;x++) {
+      ctx.fillStyle=mapColors[samples[z*4+x]] || '#818178';
+      const px=(cx*16+x*4-left)*mapScale, py=(cz*16+z*4-top)*mapScale;
+      ctx.fillRect(Math.floor(px),Math.floor(py),Math.ceil(4*mapScale)+1,Math.ceil(4*mapScale)+1);
+    }
+  }
+  const point=(x,z)=>[(x-left)*mapScale,(z-top)*mapScale];
+  for (const m of mapMarkers) { const [x,z]=point(m.x,m.z); if(x < -20 || z < -20 || x > size+20 || z > size+20) continue;
+    ctx.fillStyle='#b32d26';ctx.beginPath();ctx.arc(x,z,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 12px sans-serif';ctx.fillText(m.name,x+7,z-5);
+  }
+  const [px,pz]=point(player.pos.x,player.pos.z);ctx.fillStyle='#fff';ctx.strokeStyle='#202020';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(px,pz,5,0,Math.PI*2);ctx.fill();ctx.stroke();
+  $('map-coordinates').textContent=uiText(settings.language,'center')+': '+Math.floor(mapCenterX)+', '+Math.floor(mapCenterZ)+' · '+translate(settings.language,'player')+': '+Math.floor(player.pos.x)+', '+Math.floor(player.pos.z);
+  const list=$('map-markers'); list.replaceChildren();
+  for(const [i,m] of mapMarkers.entries()) {
+    const b=document.createElement('button');b.type='button';b.textContent=m.name+' ('+Math.floor(m.x)+', '+Math.floor(m.z)+')';
+    b.title=uiText(settings.language,'showMarker'); b.addEventListener('click',()=>{mapCenterX=m.x;mapCenterZ=m.z;drawWorldMap();});
+    const del=document.createElement('button');del.type='button';del.textContent='×';del.setAttribute('aria-label',uiText(settings.language,'deleteMarker')+' '+m.name);
+    del.addEventListener('click',()=>{mapMarkers.splice(i,1);scheduleSave();drawWorldMap();});list.append(b,del);
+  }
+}
+function openWorldMap() {
+  if (!started || invOpen || !$('map-overlay').hidden) return;
+  heldAction=null; for(const key of Object.keys(keys)) keys[key]=false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  mapCenterX=player.pos.x; mapCenterZ=player.pos.z;
+  const cx=Math.floor(player.pos.x/CHUNK),cz=Math.floor(player.pos.z/CHUNK);
+  surveyMapChunk(cx,cz);
+  $('map-overlay').hidden=false; drawWorldMap();
+}
+function closeWorldMap() { $('map-overlay').hidden=true; }
+function addMapMarker(x,z,name) {
+  if(mapMarkers.length>=100) { toast(uiText(settings.language,'markerLimit')); return; }
+  x=Math.max(-WORLD_LIMIT,Math.min(WORLD_LIMIT-1,Math.floor(x))); z=Math.max(-WORLD_LIMIT,Math.min(WORLD_LIMIT-1,Math.floor(z)));
+  mapMarkers.push({x,z,name:(name.trim() || uiText(settings.language,'marker')).slice(0,32)});
+  scheduleSave(); drawWorldMap();
+}
+$('map-close').addEventListener('click',closeWorldMap);
+$('map-here').addEventListener('click',()=>addMapMarker(player.pos.x,player.pos.z,$('map-name').value));
+$('map-home').addEventListener('click',()=>addMapMarker(player.pos.x,player.pos.z,uiText(settings.language,'home')));
+$('world-map').addEventListener('click',e=>{
+  const rect=e.currentTarget.getBoundingClientRect(), x=(e.clientX-rect.left)/rect.width*512, z=(e.clientY-rect.top)/rect.height*512;
+  addMapMarker(mapCenterX+(x-256)/mapScale,mapCenterZ+(z-256)/mapScale,$('map-name').value);
+});
+for(const [id,dx,dz] of [['map-left',-1,0],['map-right',1,0],['map-up',0,-1],['map-down',0,1]]) $(id).addEventListener('click',()=>{mapCenterX+=dx*160/mapScale;mapCenterZ+=dz*160/mapScale;drawWorldMap();});
+$('map-in').addEventListener('click',()=>{mapScale=Math.min(2,mapScale*2);drawWorldMap();});
+$('map-out').addEventListener('click',()=>{mapScale=Math.max(.125,mapScale/2);drawWorldMap();});
+$('map-center').addEventListener('click',()=>{mapCenterX=player.pos.x;mapCenterZ=player.pos.z;drawWorldMap();});
+
+// A single coarse horizon mesh replaces thousands of distant block meshes.
+// Samples from the starting area and loaded chunks use actual blocks; elsewhere
+// the deterministic terrain generator supplies a deliberately approximate view.
+let horizonWorker=null, horizonMesh=null, horizonJob=null, horizonId=0, horizonDisabled=false, horizonAnchor='';
+function disableHorizon() {
+  if(horizonWorker) horizonWorker.terminate(); horizonWorker=null; horizonDisabled=true; horizonJob=null;
+  if(horizonMesh) { scene.remove(horizonMesh); horizonMesh.geometry.dispose(); horizonMesh=null; }
+  scene.fog.near=20; scene.fog.far=72;
+}
+function updateHorizon() {
+  if(horizonDisabled) return;
+  if (!horizonWorker) {
+    if(typeof Worker==='undefined') { disableHorizon(); return; }
+    try {
+      horizonWorker=new Worker(new URL('./landscape-worker.mjs',import.meta.url),{type:'module'});
+      horizonWorker.onerror=disableHorizon;
+      horizonWorker.onmessage=({data})=>{
+        if(data.id!==horizonId) return;
+        if(data.error || !(data.vertices instanceof Float32Array) || !(data.vertexColors instanceof Float32Array)) { disableHorizon(); return; }
+        const geometry=new THREE.BufferGeometry(); geometry.setAttribute('position',new THREE.BufferAttribute(data.vertices,3)); geometry.setAttribute('color',new THREE.BufferAttribute(data.vertexColors,3)); geometry.computeBoundingSphere();
+        if(horizonMesh) { scene.remove(horizonMesh); horizonMesh.geometry.dispose(); }
+        else scene.fog.near=96;
+        horizonMesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({vertexColors:true}));
+        // Share a single material across rebuilds.
+        if (updateHorizon.material) { horizonMesh.material.dispose(); horizonMesh.material=updateHorizon.material; }
+        else updateHorizon.material=horizonMesh.material;
+        scene.add(horizonMesh); scene.fog.far=320;
+      };
+    } catch (_) { disableHorizon(); return; }
+  }
+  const ax=Math.floor(player.pos.x/32)*32,az=Math.floor(player.pos.z/32)*32,key=ax+','+az;
+  if(key!==horizonAnchor) {
+    horizonAnchor=key; const n=85,step=8;
+    horizonJob={id:++horizonId,seed,version:streamWorld?.version??2,originX:ax-336,originZ:az-336,n,step,index:0,
+      observedHeight:new Float32Array(n*n).fill(-1),observedTile:new Uint8Array(n*n)};
+  }
+  const job=horizonJob; if(!job) return;
+  // Bound the synchronous scan each frame; never load a chunk just to draw it.
+  const end=Math.min(job.n*job.n,job.index+100);
+  for(;job.index<end;job.index++) {
+    const i=job.index,x=job.originX+(i%job.n)*job.step,z=job.originZ+Math.floor(i/job.n)*job.step;
+    if(!inWorld(x,1,z)) continue;
+    const central=x>=0&&x<WORLD_W&&z>=0&&z<WORLD_D;
+    if(!central && !streamWorld?.loaded.has(Math.floor(x/CHUNK)+','+Math.floor(z/CHUNK))) continue;
+    for(let y=WORLD_H-1;y>=0;y--) { const t=tileAt(x,y,z); if(t!==T.AIR) { job.observedHeight[i]=y+1;job.observedTile[i]=t;break; } }
+  }
+  if(job.index===job.n*job.n) {
+    horizonJob=null;
+    try { horizonWorker.postMessage(job,[job.observedHeight.buffer,job.observedTile.buffer]); } catch (_) { disableHorizon(); }
+  }
+}
+function resetHorizon() {
+  horizonAnchor=''; horizonJob=null; horizonId++;
+  if(horizonMesh) {scene.remove(horizonMesh);horizonMesh.geometry.dispose();horizonMesh=null;}
+  scene.fog.near=20;scene.fog.far=72;
+}
 
 // подсветка выбранного блока
 const highlight = new THREE.LineSegments(
@@ -648,6 +1262,7 @@ function buildHand() {
     stonebrick: mkCube([brickMat, brickMat, brickMat, brickMat, brickMat, brickMat]),
     ...Object.fromEntries(['birch', 'pine', 'spruce'].map(kind => { const side = treeMaterial(kind + '-log'), top = treeMaterial(kind + '-log-top'); return [kind + '_log', mkCube([side, side, top, top, side, side])]; })),
     ...Object.fromEntries(['oak', 'birch', 'pine', 'spruce'].map(kind => [kind + '_leaves', mkCube(Array(6).fill(treeMaterial(kind + '-leaves')))])),
+    bucket: mkPlane('bucket'), water_bucket: mkPlane('water-bucket'), map: mkPlane('map'),
     spruce: mkPlane('spruce-1-mid'),
     oak: mkPlane('oak-1-mid'),
     birch: mkPlane('birch-1-mid'),
@@ -726,8 +1341,8 @@ function stepPhysics(dt) {
   player.grounded = false;
   moveAxis('y', player.vel.y * dt);
   if (player.fly) player.grounded = false;
-  player.pos.x = Math.max(P_HALF + 0.01, Math.min(WORLD_W - P_HALF - 0.01, player.pos.x));
-  player.pos.z = Math.max(P_HALF + 0.01, Math.min(WORLD_D - P_HALF - 0.01, player.pos.z));
+  player.pos.x = Math.max(-WORLD_LIMIT + 2, Math.min(WORLD_LIMIT - 2, player.pos.x));
+  player.pos.z = Math.max(-WORLD_LIMIT + 2, Math.min(WORLD_LIMIT - 2, player.pos.z));
   player.pos.y = Math.max(1.01, player.pos.y);
   const hSpeed = Math.hypot(player.vel.x, player.vel.z);
   if (player.grounded && hSpeed > 0.5) player.bobPhase += dt * hSpeed * 1.7;
@@ -735,7 +1350,7 @@ function stepPhysics(dt) {
 }
 
 /* ------------------------------------------------------------ рейкаст по вокселям (как в Minecraft) */
-function raycastVoxel(maxDist = 7) {
+function raycastVoxel(maxDist = 7, includeWater = false) {
   const dir = new THREE.Vector3();
   camera.getWorldDirection(dir);
   const origin = camera.position.clone();
@@ -743,7 +1358,10 @@ function raycastVoxel(maxDist = 7) {
   for (let d = 0; d <= maxDist; d += 0.05) {
     const p = origin.clone().addScaledVector(dir, d);
     const cell = [Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)];
-    if (prev && cell[0] === prev[0] && cell[1] === prev[1] && cell[2] === prev[2]) continue;
+    if (prev && cell[0] === prev[0] && cell[1] === prev[1] && cell[2] === prev[2]) {
+      if (includeWater && tileAt(...cell) === T.WATER && p.y < cell[1] + (waterLevels.get(idx(...cell)) ?? 1)) return {type:'block',tile:T.WATER,cell,normal:[0,1,0],dist:d};
+      continue;
+    }
     let normal = [0, 1, 0];
     if (prev) {
       const diff = [prev[0] - cell[0], prev[1] - cell[1], prev[2] - cell[2]];
@@ -754,6 +1372,7 @@ function raycastVoxel(maxDist = 7) {
     }
     const decor = decorAtCell(cell[0], cell[1], cell[2]);
     if (decor) return { type: 'decor', decor, cell, normal, dist: d };
+    if (includeWater && tileAt(cell[0], cell[1], cell[2]) === T.WATER && p.y < cell[1] + (waterLevels.get(idx(...cell)) ?? 1)) return {type:'block',tile:T.WATER,cell,normal,dist:d};
     if (isSolid(cell[0], cell[1], cell[2]) && inWorld(cell[0], cell[1], cell[2])) {
       return { type: 'block', tile: tileAt(cell[0], cell[1], cell[2]), cell, normal, dist: d };
     }
@@ -781,9 +1400,214 @@ function doBreak() {
   completeMine(hit);
   return true;
 }
+function waterBodyAt(x, y, z) {
+  return lakes.find(lake => lake.cells.some(c => c.x === x && c.y === y && c.z === z)) || null;
+}
+function useBucket(hit) {
+  if (tool === 'bucket') {
+    if (hit.type !== 'block' || hit.tile !== T.WATER || !(inv.bucket > 0)) return false;
+    const body = waterBodyAt(...hit.cell);
+    const liquidCells = body ? body.cells.filter(c => tileAt(c.x,c.y,c.z) === T.WATER).length : 0;
+    if (!body || body.level * liquidCells < 1 - 1e-8) { toast(extraText(settings.language,'waterLow')); return false; }
+    body.level = Math.max(0, body.level - 1 / body.cells.length);
+    inv.bucket--; inv.water_bucket = (inv.water_bucket || 0) + 1;
+  } else {
+    if (!(inv.water_bucket > 0)) return false;
+    let [x,y,z] = hit.cell;
+    if (hit.tile !== T.WATER) { x += hit.normal[0]; y += hit.normal[1]; z += hit.normal[2]; }
+    if (!inWorld(x,y,z)) return false;
+    let body = tileAt(x,y,z) === T.WATER ? waterBodyAt(x,y,z) : null;
+    if (!body) {
+      if (tileAt(x,y,z) !== T.AIR) return false;
+      const floor = groundTopAt(x,z,y);
+      if (!inWorld(x,floor,z) || floor > y) return false;
+      for (let cy = y; cy >= floor; cy--) if (tileAt(x,cy,z) !== T.AIR && tileAt(x,cy,z) !== T.WATER) return false;
+      y = floor;
+      if (tileAt(x,y,z) === T.WATER || tileAt(x,y,z) === T.AIR) body = waterBodyAt(x,y,z);
+    }
+    let plan = null;
+    if (!body) {
+      if (decorAtCell(x,y,z)) return false;
+      const inspect = (nx, fromY, nz) => {
+        if (!inWorld(nx,fromY,nz)) return null;
+        const obstacle = tileAt(nx,fromY,nz);
+        if (obstacle !== T.AIR && obstacle !== T.WATER) return null;
+        const top = groundTopAt(nx,nz,fromY);
+        if (!inWorld(nx,top,nz) || top > fromY || decorAtCell(nx,top,nz)) return null;
+        const target = tileAt(nx,top,nz), found = waterBodyAt(nx,top,nz);
+        if (found) return found.kind !== 'spill' ? {y:top, body:found} : null;
+        return target === T.AIR ? {y:top} : null;
+      };
+      plan = planBucketFlow({x,y,z}, 9, inspect);
+      body = plan.destination;
+    }
+    if (body) {
+      if (body.level + 1 / body.cells.length > 1 + 1e-8) { toast(extraText(settings.language,'waterFull')); return false; }
+      body.level = Math.min(1, body.level + 1 / body.cells.length);
+      if (body.kind === 'spill') body.spillAge = 0;
+    } else {
+      if (lakes.length >= 8192 || !plan.cells.length) return false;
+      const cells = plan.cells.map(({x,y,z})=>({x,y,z}));
+      body = {kind:'spill', cells, level:1/cells.length, snow:0, spillAge:0, flowing:plan.hasSlope, dried:false};
+      lakes.push(body);
+    }
+    inv.water_bucket--; inv.bucket = (inv.bucket || 0) + 1;
+  }
+  // Мгновенно обновляем воду, не ожидая следующего тика погоды.
+  updateLakes(0, true);
+  updateInventoryUI(); playPlace(); scheduleSave(); return true;
+}
+// Re-check bucket spills occasionally, with a fixed budget so a large number cannot stall the frame.
+let runoffTick = 0, runoffCursor = 0;
+function updateRunoff(dt) {
+  runoffTick += dt;
+  if (runoffTick < 10) return;
+  runoffTick = 0;
+  const spills = lakes.filter(l => (l.kind === 'spill' || l.naturalRunoff) && l.cells.length && l.level > 0);
+  if (!spills.length) return;
+  const dirty = [], remove = new Set();
+  for (let n = 0; n < Math.min(8, spills.length); n++) {
+    const spill = spills[(runoffCursor + n) % spills.length];
+    if (spill.cells.some(c => tileAt(c.x,c.y,c.z) === T.ICE)) { spill.flowing = true; continue; }
+    const lowest = spill.cells.reduce((a,b) => a.y <= b.y ? a : b);
+    const inspect = (x, fromY, z) => {
+      if (!inWorld(x,fromY,z)) return null;
+      const obstacle = tileAt(x,fromY,z);
+      const ownerAtHeight = obstacle === T.WATER ? waterBodyAt(x,fromY,z) : null;
+      if (obstacle !== T.AIR && ownerAtHeight !== spill && !(obstacle === T.WATER && ownerAtHeight)) return null;
+      const top = groundTopAt(x,z,fromY);
+      if (!inWorld(x,top,z) || top > fromY || decorAtCell(x,top,z)) return null;
+      const target = tileAt(x,top,z), owner = waterBodyAt(x,top,z);
+      if (owner && owner !== spill) return owner.kind === 'spill' || owner.naturalRunoff ? null : {y:top,body:owner};
+      return target === T.AIR || (target === T.WATER && owner === spill) ? {y:top} : null;
+    };
+    const route = planBucketFlow(lowest, 9, inspect);
+    const volume = spill.level * spill.cells.length;
+    if (route.destination && route.destination.level + volume / route.destination.cells.length > 1 + 1e-8) {
+      spill.flowing = false; continue;
+    }
+    if (!route.hasSlope) { spill.flowing = false; continue; }
+    if (route.destination) route.destination.level = Math.min(1, route.destination.level + volume / route.destination.cells.length);
+    for (const c of spill.cells) if (tileAt(c.x,c.y,c.z) === T.WATER) {
+      tiles[idx(c.x,c.y,c.z)] = T.AIR; waterLevels.delete(idx(c.x,c.y,c.z)); dirty.push(c);
+    }
+    if (route.destination) remove.add(spill);
+    else {
+      spill.cells = route.cells.map(({x,y,z}) => ({x,y,z}));
+      spill.level = Math.min(1, volume / spill.cells.length);
+      spill.spillAge = 0; spill.flowing = true;
+    }
+  }
+  runoffCursor = (runoffCursor + Math.min(8, spills.length)) % spills.length;
+  if (remove.size) lakes = lakes.filter(l => !remove.has(l));
+  if (dirty.length) { refreshTreeChunks(dirty); updateLakes(0, true); scheduleSave(); }
+}
+// Drain accumulated precipitation through an accessible edge without overwriting blocks.
+// Each pass transfers at most one block of water per basin; a blocked basin keeps
+// its excess for a later pass rather than discarding it.
+let naturalOverflowTick = 0;
+function updateNaturalOverflow(dt) {
+  naturalOverflowTick += dt;
+  if (naturalOverflowTick < 10) return;
+  naturalOverflowTick = 0;
+  if (!lakes.some(body => body.kind !== 'spill' && body.overflowVolume >= 0.01)) return;
+  const owners = new Map();
+  for (const lake of lakes) for (const c of lake.cells) owners.set(c.x + ',' + c.y + ',' + c.z, lake);
+  let changed = false;
+  for (const body of [...lakes]) {
+    if (!(body.overflowVolume >= 0.01) || !body.cells.length || body.kind === 'spill') continue;
+    const occupied = new Set(body.cells.map(c => c.x + ',' + c.y + ',' + c.z));
+    let outlet = null;
+    for (const c of body.cells) {
+      if (tileAt(c.x,c.y,c.z) !== T.WATER) continue;
+      for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const x=c.x+dx, z=c.z+dz;
+        if (!inWorld(x,c.y,z) || occupied.has(x+','+c.y+','+z)) continue;
+        const obstacle=tileAt(x,c.y,z);
+        if (obstacle !== T.AIR && obstacle !== T.WATER) continue;
+        const y=groundTopAt(x,z,c.y);
+        if (!inWorld(x,y,z) || y > c.y || decorAtCell(x,y,z)) continue;
+        const tile=tileAt(x,y,z), target=(tile === T.WATER || tile === T.AIR) ? owners.get(x+','+y+','+z) : null;
+        if (target === body || target?.kind === 'spill' || (tile !== T.AIR && !target)) continue;
+        if (target && target.level >= 1 - 1e-9) continue;
+        if (!target && lakes.length >= 8192) continue;
+        if (!outlet || y < outlet.y) outlet={x,y,z,target};
+      }
+    }
+    if (!outlet) continue;
+    let volume = Math.min(1, body.overflowVolume);
+    if (outlet.target) {
+      const target=outlet.target;
+      volume=Math.min(volume, (1-target.level)*target.cells.length);
+      if (volume <= 1e-9) continue;
+      target.level += volume/target.cells.length;
+    } else {
+      const runoff = {kind:'puddle', naturalRunoff:true, flowing:true,
+        cells:[{x:outlet.x,y:outlet.y,z:outlet.z}], level:volume,
+        snow:0, drySeconds:0, dried:false};
+      lakes.push(runoff);
+      owners.set(outlet.x+','+outlet.y+','+outlet.z, runoff);
+    }
+    body.overflowVolume = Math.max(0, body.overflowVolume-volume);
+    changed = true;
+  }
+  if (changed) { updateLakes(0, true); scheduleSave(); }
+}
+// Move water from higher river reaches into lower, accessible connected bodies.
+let riverFlowTick = 0;
+function updateRiverFlow(dt) {
+  riverFlowTick += dt;
+  if (riverFlowTick < 10) return;
+  const elapsed=riverFlowTick; riverFlowTick=0;
+  const amount=advanceRiverFlow(lakes,elapsed,(high,low) =>
+    tileAt(high.x,high.y,high.z) === T.WATER &&
+    [T.WATER,T.AIR].includes(tileAt(low.x,low.y,low.z)) &&
+    tileAt(low.x,high.y,low.z) === T.AIR);
+  if (amount > 0) { updateLakes(0,true); scheduleSave(); }
+}
+// Snow accumulates on exposed nearby ground and becomes natural water at thaw.
+function updateSnowpack(dt) {
+  snowTick += dt;
+  if (snowTick < 2) return;
+  snowTick = 0;
+  const dirty = [], records = [...snowCells.values()];
+  const count = Math.min(32, records.length);
+  for (let i=0; i<count; i++) {
+    const c=records[(snowCursor+i)%records.length], id=idx(c.x,c.y,c.z);
+    if (tileAt(c.x,c.y,c.z)!==T.SNOW) { snowCells.delete(id); continue; }
+    if (worldTemperature(c.x,c.z)<=2) continue;
+    const y=groundTopAt(c.x,c.z,c.y-1);
+    if (!inWorld(c.x,y,c.z) || y>c.y || (y!==c.y && ![T.AIR,T.WATER].includes(tileAt(c.x,y,c.z))) || decorAtCell(c.x,y,c.z)) continue;
+    const existing=waterBodyAt(c.x,y,c.z);
+    if (!existing && tileAt(c.x,y,c.z)===T.WATER) continue;
+    if (!existing && lakes.length>=8192) continue;
+    tiles[id]=T.AIR; snowCells.delete(id); dirty.push(c);
+    if (existing) {
+      const capacity=Math.max(0,1-existing.level)*existing.cells.length, added=Math.min(1,capacity);
+      existing.level+=added/existing.cells.length;
+      existing.overflowVolume=(existing.overflowVolume||0)+1-added;
+    } else {
+      lakes.push({kind:'puddle', naturalRunoff:true, flowing:y<c.y,
+        cells:[{x:c.x,y,z:c.z}], level:1, snow:0, drySeconds:0, dried:false});
+    }
+  }
+  if (records.length) snowCursor=(snowCursor+count)%records.length;
+  for (let i=0;i<4 && snowCells.size<4096;i++) {
+    const x=Math.floor(player.pos.x)+(Math.floor(Math.random()*37)-18);
+    const z=Math.floor(player.pos.z)+(Math.floor(Math.random()*37)-18);
+    if (!inWorld(x,1,z) || !localPrecipitation(x,z) || worldTemperature(x,z)>0) continue;
+    const y=groundTopAt(x,z,WORLD_H-1), below=tileAt(x,y-1,z);
+    if (!inWorld(x,y,z) || tileAt(x,y,z)!==T.AIR || below===T.SNOW || below===T.ICE || isLeafTile(below) || decorAtCell(x,y,z) ||
+        !rainCanReach({x,y,z}) || cellOverlapsPlayer(x,y,z) || cellOverlapsMob(x,y,z)) continue;
+    tiles[idx(x,y,z)]=T.SNOW; const c={x,y,z}; snowCells.set(idx(x,y,z),c); dirty.push(c);
+  }
+  if (dirty.length) { queueWaterChunks(dirty); updateLakes(0,true); scheduleSave(); }
+}
 function doPlace() {
-  const hit = raycastVoxel();
+  if (tool === 'map') { openWorldMap(); return true; }
+  const hit = raycastVoxel(7, tool === 'bucket' || tool === 'water_bucket');
   if (!hit) return false;
+  if (tool === 'bucket' || tool === 'water_bucket') return useBucket(hit);
   if (hit.type === 'block' && hit.tile === T.WORKBENCH) { craftingAtWorkbench = true; toggleInventory(true); return true; }
   if (tool === 'eraser') return doBreak();
   if (tool === 'sword' || tool === 'isword') return false;   // меч не ставит блоки
@@ -791,7 +1615,7 @@ function doPlace() {
   playSwing();
   const blockTile = { grass: T.GRASS, dirt: T.DIRT, sand: T.SAND, clay: T.CLAY, stone: T.STONE, log: T.LOG, birch_log: T.BIRCH_LOG, pine_log: T.PINE_LOG, spruce_log: T.SPRUCE_LOG, oak_leaves: T.OAK_LEAVES, birch_leaves: T.BIRCH_LEAVES, pine_leaves: T.PINE_LEAVES, spruce_leaves: T.SPRUCE_LEAVES, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
   if (blockTile) {
-    if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ по блоку'); return false; }
+    if (inv[tool] <= 0) { playError(); toast(uiText(settings.language,'empty')+': '+(itemDef(tool)?.name || tool)); return false; }
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
     if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.AIR) { playError(); return false; }
     if (decorAtCell(x, y, z) || cellOverlapsPlayer(x, y, z)) { playError(); return false; }
@@ -808,11 +1632,11 @@ function doPlace() {
     for (const cy of cells) {
       if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) { playError(); return false; }
     }
-    if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ'); return false; }
+    if (inv[tool] <= 0) { playError(); toast(uiText(settings.language,'empty')+': '+(itemDef(tool)?.name || tool)); return false; }
     decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1, stage: 1, planted: true, nextGrowAt: Date.now() + TREE_GROW_MS * 1000 });
     inv[tool]--; updateInventoryUI();
     playPlant();
-    rebuildDecor();
+    rebuildDecorAt([{x, z}]);
   } else {
     return false;
   }
@@ -824,6 +1648,9 @@ function doPlace() {
 
 /* ------------------------------------------------------------ инвентарь, добыча с дропом, распространение травы */
 const ITEM_DEFS = [
+  { type: 'map', name: 'Карта', img: 'assets/map.png', placeable: false, note: 'ПКМ — открыть' },
+  { type: 'bucket', name: 'Ведро', img: 'assets/bucket.png' },
+  { type: 'water_bucket', name: 'Ведро воды', img: 'assets/water-bucket.png' },
   { type: 'grass', name: 'Трава', img: 'assets/grass-block-1.png' },
   { type: 'dirt', name: 'Земля', img: 'assets/dirt-block-1.png' },
   { type: 'sand', name: 'Песок', img: 'assets/sand.png' },
@@ -860,7 +1687,7 @@ const ITEM_DEFS = [
   { type: 'chest', name: 'Сундук', img: 'assets/chest.png' },
   { type: 'workbench', name: 'Верстак', img: 'assets/workbench.png' },
 ];
-function itemDef(type) { return ITEM_DEFS.find((d) => d.type === type); }
+function itemDef(type) { const d=ITEM_DEFS.find((v)=>v.type===type); return !d || settings.language==='ru' ? d : {...d,name:itemName(settings.language,type,d.name)}; }
 const BLOCK_ICON_TEXTURES = {
   grass: ['grass-top-1', 'grass-block-1'], dirt: ['dirt-block-1', 'dirt-block-1'],
   stone: ['stone-block-1', 'stone-block-1'], sand: ['sand', 'sand'], clay: ['clay', 'clay'],
@@ -906,7 +1733,7 @@ function buildHotbar() {
   bar.innerHTML = '';
   hotbarSlots.forEach((type, i) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.setAttribute('aria-label', 'Ячейка ' + (i + 1) + (type ? ': ' + itemDef(type).name : ': пусто'));
+    b.type = 'button'; b.setAttribute('aria-label', uiText(settings.language,'slot')+' '+(i + 1) + (type ? ': ' + itemDef(type).name : ': '+uiText(settings.language,'empty')));
     b.setAttribute('aria-pressed', String(i === selectedSlot));
     const def = itemDef(type);
     b.innerHTML = (def ? '<img class="px" src="' + itemIcon(type) + '" width="40" height="40" alt=""><span class="count">' + inventoryStacks[i].count + '</span>' : '') + '<b>' + (i + 1) + '</b>';
@@ -914,7 +1741,7 @@ function buildHotbar() {
     bar.appendChild(b);
   });
   const b = document.createElement('button');
-  b.type = 'button'; b.className = 'hotbar-inv'; b.setAttribute('aria-label', 'Открыть инвентарь'); b.textContent = '🎒';
+  b.type = 'button'; b.className = 'hotbar-inv'; b.setAttribute('aria-label', translate(settings.language,'inventory')); b.textContent = '🎒';
   b.addEventListener('click', () => { craftingAtWorkbench = false; toggleInventory(); });
   bar.appendChild(b);
 }
@@ -980,8 +1807,8 @@ function makeInventorySlot(i) {
   b.innerHTML = slotContents(stack);
   b.classList.toggle('mc-active', i < 9 && selectedSlot === i);
   b.classList.toggle('mc-selected', selectedFrom === i);
-  b.setAttribute('aria-label', (i < 9 ? 'Хотбар ' + (i + 1) : 'Инвентарь ' + (i - 8)) + (def ? ': ' + def.name + ' ×' + stack.count : ': пусто'));
-  b.title = def ? def.name + ' ×' + stack.count : 'Пустая ячейка';
+  b.setAttribute('aria-label', uiText(settings.language,'slot')+' '+(i+1) + (def ? ': ' + def.name + ' ×' + stack.count : ': '+uiText(settings.language,'empty')));
+  b.title = def ? def.name + ' ×' + stack.count : uiText(settings.language,'empty');
   b.addEventListener('pointerdown', e => { if (e.button === 0 && stack) pointerDrag = {from: i, x: e.clientX, y: e.clientY}; });
   b.addEventListener('click', () => { if (suppressSlotClick) { suppressSlotClick = false; return; } clickInventorySlot(i); });
   b.addEventListener('contextmenu', e => { e.preventDefault(); clickInventorySlot(i, true); });
@@ -1004,7 +1831,7 @@ function buildInventoryUI() {
   box.innerHTML = ''; $('inventory-hotbar').innerHTML = '';
   for (let i = 9; i < 36; i++) box.appendChild(makeInventorySlot(i));
   for (let i = 0; i < 9; i++) $('inventory-hotbar').appendChild(makeInventorySlot(i));
-  $('selected-item').textContent = selectedItem && itemDef(selectedItem) ? itemDef(selectedItem).name : 'Выбери предмет';
+  $('selected-item').textContent = selectedItem && itemDef(selectedItem) ? itemDef(selectedItem).name : uiText(settings.language,'chooseItem');
   $('inv-drop-selected').disabled = !selectedItem || !(inv[selectedItem] > 0);
 }
 function discardItem(type) {
@@ -1028,6 +1855,7 @@ function updateInventoryUI() {
 
 /* крафт: простые рецепты как в Minecraft, без лишнего (порталов и измерениям нечего делать) */
 const RECIPES = [
+  { id: 'map', out: 'map', outN: 1, needs: { planks: 2, stick: 1 } },
   { id: 'planks', out: 'planks', outN: 4, needs: { log: 1 } },
   { id: 'birch_planks', out: 'planks', outN: 4, needs: { birch_log: 1 } },
   { id: 'pine_planks', out: 'planks', outN: 4, needs: { pine_log: 1 } },
@@ -1036,6 +1864,7 @@ const RECIPES = [
   { id: 'workbench', out: 'workbench', outN: 1, needs: { planks: 4 } },
   { table: true, id: 'wpick', out: 'wpick', outN: 1, needs: { planks: 3, stick: 2 } },
   { table: true, id: 'spick', out: 'spick', outN: 1, needs: { stone: 3, stick: 2 } },
+  { table: true, id: 'bucket', out: 'bucket', outN: 1, needs: { iron: 3 } },
   { table: true, id: 'ipick', out: 'ipick', outN: 1, needs: { iron: 3, stick: 2 } },
   { table: true, id: 'waxe', out: 'waxe', outN: 1, needs: { planks: 3, stick: 2 } },
   { table: true, id: 'saxe', out: 'saxe', outN: 1, needs: { stone: 3, stick: 2 } },
@@ -1053,10 +1882,12 @@ function canCraft(r) {
 }
 // Рецепты задаются как фигуры; пустые края сетки не влияют на результат.
 const CRAFT_PATTERNS = {
+  map: [['planks', 'planks'], [null, 'stick']],
   planks: [['log']], birch_planks: [['birch_log']], pine_planks: [['pine_log']], spruce_planks: [['spruce_log']], sticks: [['planks'], ['planks']],
   workbench: [['planks', 'planks'], ['planks', 'planks']],
   wpick: [['planks', 'planks', 'planks'], [null, 'stick', null], [null, 'stick', null]],
   spick: [['stone', 'stone', 'stone'], [null, 'stick', null], [null, 'stick', null]],
+  bucket: [['iron', null, 'iron'], [null, 'iron', null]],
   ipick: [['iron', 'iron', 'iron'], [null, 'stick', null], [null, 'stick', null]],
   waxe: [['planks', 'planks'], ['planks', 'stick'], [null, 'stick']],
   saxe: [['stone', 'stone'], ['stone', 'stick'], [null, 'stick']],
@@ -1085,7 +1916,7 @@ function updateCraftUI() {
   const grid = $('craft-grid'), recipes = $('craft-list'), result = $('craft-result');
   if (!grid || !recipes || !result) return;
   const size = craftWidth();
-  $('inv-title').textContent = craftingAtWorkbench ? 'Верстак' : 'Инвентарь';
+  $('inv-title').textContent = craftingAtWorkbench ? itemName(settings.language,'workbench','Верстак') : translate(settings.language,'inventory');
   $('inventory-window').dataset.station = craftingAtWorkbench ? 'workbench' : 'inventory';
   grid.style.gridTemplateColumns = 'repeat(' + size + ', var(--mc-slot))';
   grid.innerHTML = '';
@@ -1094,7 +1925,7 @@ function updateCraftUI() {
     b.type = 'button'; b.className = 'mc-slot';
     const def = itemDef(type);
     b.innerHTML = def ? '<img class="px" src="' + itemIcon(type) + '" alt="">' : '';
-    b.setAttribute('aria-label', 'Крафт ' + (i + 1) + (def ? ': ' + def.name : ': пусто'));
+    b.setAttribute('aria-label', uiText(settings.language,'craft')+' '+(i + 1) + (def ? ': ' + def.name : ': '+uiText(settings.language,'empty')));
     b.addEventListener('click', () => {
       if (type && (!selectedItem || selectedItem === type)) craftCells[i] = null;
       else if (selectedItem) {
@@ -1107,15 +1938,15 @@ function updateCraftUI() {
   }
   const match = currentCraftRecipe();
   result.innerHTML = match ? '<img class="px" src="' + itemIcon(match.out) + '" alt=""><span class="mc-count">' + match.outN + '</span>' : '';
-  result.disabled = !match; result.title = match ? itemDef(match.out).name : 'Нет подходящего рецепта';
-  result.setAttribute('aria-label', match ? 'Создать: ' + itemDef(match.out).name : 'Нет подходящего рецепта');
+  result.disabled = !match; result.title = match ? itemDef(match.out).name : uiText(settings.language,'noRecipe');
+  result.setAttribute('aria-label', match ? uiText(settings.language,'craft')+': ' + itemDef(match.out).name : uiText(settings.language,'noRecipe'));
   recipes.innerHTML = '';
   for (const r of RECIPES) {
     const pattern = CRAFT_PATTERNS[r.id];
     if (r.table && !craftingAtWorkbench || pattern.length > size || pattern[0].length > size) continue;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mc-recipe';
     b.title = itemDef(r.out).name + ' — ' + Object.entries(r.needs).map(([t, n]) => itemDef(t).name + ' ×' + n).join(', ');
-    b.setAttribute('aria-label', 'Рецепт: ' + b.title); b.disabled = !canCraft(r);
+    b.setAttribute('aria-label', translate(settings.language,'recipes')+': ' + b.title); b.disabled = !canCraft(r);
     b.innerHTML = '<img class="px" src="' + itemIcon(r.out) + '" alt="">';
     b.addEventListener('click', () => {
       craftCells = Array(9).fill(null);
@@ -1130,7 +1961,7 @@ $('craft-result').addEventListener('click', () => {
   craftCells = Array(9).fill(null); doCraft(recipe.id);
 });
 $('inv-drop-selected').addEventListener('click', () => { if (selectedItem) discardItem(selectedItem); });
-$('inv-move-mode').addEventListener('click', () => { moveOne = !moveOne; $('inv-move-mode').textContent = moveOne ? 'По одному' : 'Вся стопка'; $('inv-move-mode').setAttribute('aria-pressed', String(moveOne)); });
+$('inv-move-mode').addEventListener('click', () => { moveOne = !moveOne; $('inv-move-mode').textContent = moveOne ? uiText(settings.language,'one') : translate(settings.language,'allStack'); $('inv-move-mode').setAttribute('aria-pressed', String(moveOne)); });
 $('recipe-toggle').addEventListener('click', () => {
   const panel = $('recipe-panel');
   panel.hidden = !panel.hidden;
@@ -1143,9 +1974,7 @@ function doCraft(id) {
   inv[r.out] = (inv[r.out] || 0) + r.outN;
   playCraft();
   const name = itemDef(r.out).name;
-  toast(r.out === 'wpick' ? 'Скрафчено: ' + name + ' — камень копается в 1.8 раза быстрее'
-    : r.out === 'spick' ? 'Скрафчено: ' + name + ' — камень копается в 2.8 раза быстрее'
-    : 'Скрафчено: ' + name + (r.outN > 1 ? ' ×' + r.outN : ''));
+  toast(uiText(settings.language,'crafted')+': '+name+(r.outN > 1 ? ' ×'+r.outN : ''));
   updateInventoryUI();
   scheduleSave();
 }
@@ -1167,6 +1996,7 @@ function buildDropMaterials() {
     planks: cube('planks'), stonebrick: cube('stonebrick'),
     ...Object.fromEntries(['birch', 'pine', 'spruce'].map(k => { const side = cube(k + '-log'), top = cube(k + '-log-top'); return [k + '_log', [side, side, top, top, side, side]]; })),
     ...Object.fromEntries(['oak', 'birch', 'pine', 'spruce'].map(k => [k + '_leaves', cube(k + '-leaves')])) ,
+    bucket: plane('bucket'), water_bucket: plane('water-bucket'), map: plane('map'),
     spruce: plane('spruce-1-mid'), oak: plane('oak-1-mid'), birch: plane('birch-1-mid'), pine: plane('pine-1-mid'),
     tuft: plane('tuft-1'), flower: plane('flower-1'),
     coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'), workbench: cube('workbench'),
@@ -1175,7 +2005,7 @@ function buildDropMaterials() {
 }
 function spawnDrop(type, x, y, z, pickupDelay = 0) {
   if (!dropMats) return;
-  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['stick', 'wpick', 'spick', 'ipick', 'waxe', 'saxe', 'wshovel', 'sshovel', 'sword', 'isword'].includes(type);
+  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['bucket', 'water_bucket', 'map', 'stick', 'wpick', 'spick', 'ipick', 'waxe', 'saxe', 'wshovel', 'sshovel', 'sword', 'isword'].includes(type);
   const mesh = new THREE.Mesh(isPlane ? dropPlaneGeo : dropCubeGeo, dropMats[type]);
   mesh.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
   mesh.rotation.y = Math.random() * 3;
@@ -1283,9 +2113,10 @@ function buildCrackTextures() {
 function hardnessOf(hit) {
   if (hit.type === 'decor') return isTreeType(hit.decor.type) ? 0.3 : 0.18;
   if (hit.tile === T.GRASS) return 0.5;
-  if (hit.tile === T.DIRT) return 0.45;
+  if (hit.tile === T.DIRT || hit.tile === T.WET_SOIL) return 0.45;
   if (hit.tile === T.SAND) return 0.5;
   if (hit.tile === T.CLAY) return 0.6;
+  if (hit.tile === T.ICE) return 0.4;
   if ([T.LOG, T.BIRCH_LOG, T.PINE_LOG, T.SPRUCE_LOG].includes(hit.tile)) return 1.1;
   if ([T.OAK_LEAVES, T.BIRCH_LEAVES, T.PINE_LEAVES, T.SPRUCE_LEAVES].includes(hit.tile)) return 0.22;
   if (hit.tile === T.PLANKS) return 1.0;
@@ -1308,7 +2139,7 @@ function pickFactor(hit) {
     return tool === 'ipick' ? 4 : tool === 'spick' ? 2.8 : tool === 'wpick' ? 1.8 : 1;
   if ((hit.type === 'decor' && isTreeType(hit.decor.type)) || (hit.type === 'block' && [T.LOG, T.BIRCH_LOG, T.PINE_LOG, T.SPRUCE_LOG, T.PLANKS, T.WORKBENCH, T.CHEST].includes(hit.tile)))
     return tool === 'saxe' ? 2.8 : tool === 'waxe' ? 1.8 : 1;
-  if (hit.type === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY].includes(hit.tile)) return tool === 'sshovel' ? 2.8 : tool === 'wshovel' ? 1.8 : 1;
+  if (hit.type === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY, T.WET_SOIL].includes(hit.tile)) return tool === 'sshovel' ? 2.8 : tool === 'wshovel' ? 1.8 : 1;
   return 1;
 }
 function setMineBar(p) {
@@ -1333,24 +2164,28 @@ function completeMine(hit) {
       startTreeFall(d);   // дерево падает целиком, кроны сжимаются под тяжестью — рубить проще
     } else {
       spawnDrop(d.type, d.x + 0.5, d.gy + 1.7, d.z + 0.5);
+      if (d.type === 'tuft' || d.type === 'flower') queueRestoration({kind:'plant', x:d.x, y:d.gy, z:d.z, type:d.type, variant:d.variant, wild:d.wild === true}, 90 + Math.random() * 90);
     }
     playBreak('decor');
-    rebuildDecor();
   } else {
     const [x, y, z] = hit.cell;
     if (cellOverlapsPlayer(x, y, z)) return;
     const id = idx(x, y, z), was = tiles[id];
     if (was === T.BEDROCK) return;
+    if (was === T.ICE) { tiles[id] = T.WATER; markBlockDirty(x,y,z); playBreak('stone'); stats.broken++; scheduleSave(); updateStatLabel(); return; }
     const ownerKey = treeBlockOwners.get(id), owner = ownerKey && voxelTrees.get(ownerKey);
-    if (owner && x === owner.x && z === owner.z && y === owner.gy + 1 && was === TREE_BLOCKS[owner.type].log) {
+    if (owner && x === owner.x && z === owner.z && was === TREE_BLOCKS[owner.type].log) {
       startVoxelTreeFall(ownerKey); playBreak('log'); stats.broken++; scheduleSave(); updateStatLabel(); return;
     }
     forgetTreeBlock(id);
     tiles[id] = T.AIR;
+    const supportedDecor = decorByKey.get(x + ',' + z);
+    if (supportedDecor && supportedDecor.gy === y) { decorByKey.delete(x + ',' + z); rebuildDecorAt([supportedDecor]); }
+    if ([T.DIRT, T.GRASS, T.SAND, T.CLAY, T.STONE, T.COAL, T.IRON].includes(was)) queueRestoration({kind: 'block', x, y, z, tile: was}, 240 + Math.random() * 240);
     let kind = null;
     if (was === T.CHEST) spawnChestLoot(x + 0.5, y + 0.7, z + 0.5);
     else {
-      kind = TREE_TILE_ITEMS[was] || { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.SAND]: 'sand', [T.CLAY]: 'clay', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
+      kind = TREE_TILE_ITEMS[was] || { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.WET_SOIL]: 'dirt', [T.SAND]: 'sand', [T.CLAY]: 'clay', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
       if (kind && canHarvest(was, tool)) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
       if (owner && [T.OAK_LEAVES, T.BIRCH_LEAVES, T.PINE_LEAVES, T.SPRUCE_LEAVES].includes(was) && Math.random() < .08) spawnDrop(owner.type, x + 0.5, y + 0.7, z + 0.5);
     }
@@ -1358,7 +2193,7 @@ function completeMine(hit) {
     markBlockDirty(x, y, z);
   }
   stats.broken++;
-  if (hit.type === 'decor') rebuildDecor();
+  if (hit.type === 'decor') rebuildDecorAt([hit.decor]);
   scheduleSave();
   updateStatLabel();
 }
@@ -1396,7 +2231,7 @@ function mineTick(dt) {
 let spreadTimer = 0, grassClock = 0;
 const grassCandidates = new Map();
 function growGrassAt(x, y, z) {
-  if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.DIRT || groundTopAt(x, z, WORLD_H - 1) !== y + 1) return false;
+  if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.DIRT || tileAt(x,y+1,z) !== T.AIR) return false;
   tiles[idx(x, y, z)] = T.GRASS; return true;
 }
 function spreadGrass(dt) {
@@ -1414,12 +2249,64 @@ function spreadGrass(dt) {
   for (let i = 0; i < 100 && changed.length < 4; i++) {
     const x = Math.floor(player.pos.x) + Math.floor(Math.random() * 25) - 12;
     const z = Math.floor(player.pos.z) + Math.floor(Math.random() * 25) - 12;
-    if (x < 0 || x >= WORLD_W || z < 0 || z >= WORLD_D) continue;
-    const y = groundTopAt(x, z, WORLD_H - 1) - 1;
+    if (!inWorld(x,1,z)) continue;
+    const fromY = i % 2 ? WORLD_H - 1 : Math.min(WORLD_H - 1, Math.floor(player.pos.y) + 2);
+    const y = groundTopAt(x, z, fromY) - 1;
     if (tileAt(x, y, z) === T.DIRT && !grassCandidates.has(x + ',' + y + ',' + z) && Math.random() < .15 && growGrassAt(x, y, z)) changed.push([x, y, z]);
   }
   for (const [x, y, z] of changed) markBlockDirty(x, y, z);
   if (changed.length) scheduleSave();
+}
+
+// Wild plants can reclaim exposed floors even in mines or player buildings.
+// Never replace a block or a player; removing the plant only delays its return.
+let wildGrowthTick = 0;
+function updateWildGrowth(dt) {
+  wildGrowthTick += dt;
+  if (wildGrowthTick < 8) return;
+  wildGrowthTick = 0;
+  for (let i=0;i<12;i++) {
+    const x=Math.floor(player.pos.x)+Math.floor(Math.random()*25)-12;
+    const z=Math.floor(player.pos.z)+Math.floor(Math.random()*25)-12;
+    if (!inWorld(x,1,z) || decorByKey.has(x+','+z)) continue;
+    const y=groundTopAt(x,z,Math.min(WORLD_H-1,Math.floor(player.pos.y)+2))-1;
+    const floor=tileAt(x,y,z);
+    if (![T.GRASS,T.DIRT,T.WET_SOIL,T.SAND,T.CLAY,T.STONE,T.PLANKS,T.STONEBRICK].includes(floor) ||
+        !inWorld(x,y+1,z) || tileAt(x,y+1,z)!==T.AIR || cellOverlapsPlayer(x,y+1,z) || cellOverlapsMob(x,y+1,z)) continue;
+    const d={x,z,gy:y,type:Math.random()<.2?'flower':'tuft',variant:1+Math.floor(Math.random()*3),wild:true};
+    decorByKey.set(x+','+z,d); rebuildDecorAt([d]); scheduleSave(); break;
+  }
+}
+// Мелкие, ограниченные во времени изменения: не заполнять уже занятые клетки.
+function queueRestoration(job, delay) {
+  restorationJobs.push({...job, due: Date.now() + delay * 1000});
+}
+let restorationCheckAt = 0;
+function updateRestoration() {
+  const now = Date.now();
+  if (now < restorationCheckAt) return;
+  restorationCheckAt = now + 2000;
+  let processed = 0, changed = false;
+  for (let i = 0; i < restorationJobs.length && processed < 4;) {
+    const j = restorationJobs[i];
+    if (j.due > now) { i++; continue; }
+    processed++;
+    if (j.kind === 'block') {
+      if (tileAt(j.x,j.y,j.z) !== T.AIR) { restorationJobs.splice(i,1); changed = true; continue; }
+      if (cellOverlapsPlayer(j.x,j.y,j.z) || cellOverlapsMob(j.x,j.y,j.z) || decorAtCell(j.x,j.y,j.z)) { j.due = now + 30000; i++; continue; }
+      tiles[idx(j.x,j.y,j.z)] = j.tile; markBlockDirty(j.x,j.y,j.z);
+    } else {
+      const y = j.wild && j.kind === 'plant' ? j.y : groundTopAt(j.x,j.z,WORLD_H-1) - 1;
+      const validGround = j.wild && j.kind === 'plant' ? isSolid(j.x,y,j.z) : tileAt(j.x,y,j.z) === T.GRASS;
+      if (!validGround || decorByKey.has(j.x+','+j.z) || !inWorld(j.x,y+1,j.z) || tileAt(j.x,y+1,j.z) !== T.AIR || cellOverlapsPlayer(j.x,y+1,j.z) || cellOverlapsMob(j.x,y+1,j.z)) { j.due = now + 30000; i++; continue; }
+      if (j.kind === 'seed' && !isTreeType(j.type)) { restorationJobs.splice(i,1); changed = true; continue; }
+      if (j.kind === 'plant' && !['tuft','flower'].includes(j.type)) { restorationJobs.splice(i,1); changed = true; continue; }
+      decorByKey.set(j.x+','+j.z, {x:j.x,z:j.z,gy:y,type:j.type,variant:j.kind === 'seed' ? 1 : Math.max(1,Math.min(3,Number(j.variant)||1)),stage:1,nextGrowAt:now+60000,wild:j.wild === true});
+      rebuildDecorAt([{x:j.x,z:j.z}]);
+    }
+    restorationJobs.splice(i,1); changed = true;
+  }
+  if (changed) scheduleSave();
 }
 
 /* ------------------------------------------------------------ мобы: свинья, корова, овца и курица */
@@ -1542,9 +2429,8 @@ function spawnMobs() {
       placed++;
     }
   }
-}
-// опасные мобы появляются в данжах подземелья
-for (const sp of dungeonSpawns) {
+  // Опасные мобы появляются после генерации или загрузки данжей.
+  for (const sp of dungeonSpawns) {
   if (!mobMats) break;
   const built = buildMobMesh('monster');
   built.group.position.set(sp.x, sp.y, sp.z);
@@ -1556,6 +2442,7 @@ for (const sp of dungeonSpawns) {
   built.group.userData.mob = mob;
   mobRoot.add(built.group);
   mobs.push(mob);
+  }
 }
 const mobRay = new THREE.Raycaster();
 function aimMob() {
@@ -1655,6 +2542,35 @@ function advanceMobVertical(m, dt) {
     if (mobFootTiles(p.x, p.y, p.z).some(isLeafTile)) recoverMobFromLeaves(m);
   } else { p.y = next; m.grounded = false; }
 }
+// Keep wildlife near the explorer instead of leaving every animal at spawn.
+let wildlifeTick = 0;
+function updateWildlife(dt) {
+  wildlifeTick += dt;
+  if (wildlifeTick < 4 || !mobMats) return;
+  wildlifeTick = 0;
+  for (let i=mobs.length-1;i>=0;i--) {
+    const m=mobs[i], p=m.group.position;
+    if (m.def.hostile || Math.hypot(p.x-player.pos.x,p.z-player.pos.z) <= 100) continue;
+    mobRoot.remove(m.group);
+    m.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    mobs.splice(i,1);
+  }
+  if (mobs.filter(m => !m.def.hostile && Math.hypot(m.group.position.x-player.pos.x,m.group.position.z-player.pos.z)<50).length >= 8) return;
+  const types=['pig','cow','sheep','chicken'];
+  for (let attempt=0;attempt<18;attempt++) {
+    const angle=Math.random()*Math.PI*2, radius=15+Math.random()*22;
+    const x=Math.floor(player.pos.x+Math.cos(angle)*radius), z=Math.floor(player.pos.z+Math.sin(angle)*radius);
+    if (!inWorld(x,1,z)) continue;
+    const y=groundTopAt(x,z,WORLD_H-1), type=types[Math.floor(Math.random()*types.length)];
+    if (tileAt(x,y-1,z)!==T.GRASS || tileAt(x,y,z)!==T.AIR || decorAtCell(x,y,z) || !mobCanEnter(x+.5,y,z+.5,mobHeight(type))) continue;
+    const built=buildMobMesh(type);
+    built.group.position.set(x+.5,y,z+.5);
+    const mob={type,def:MOB_DEFS[type],group:built.group,parts:built.parts,
+      yaw:Math.random()*6.28,vy:0,grounded:true,state:'idle',timer:Math.random()*3,
+      tx:x+.5,tz:z+.5,fleeT:0,graze:0,phase:Math.random()*6.28,lastPushAt:-9999};
+    built.group.userData.mob=mob; mobRoot.add(built.group); mobs.push(mob); break;
+  }
+}
 function updateMobs(dt, now) {
   for (const m of mobs) {
     if (m.type === 'monster') { updateMonster(m, dt, now); continue; }
@@ -1680,8 +2596,8 @@ function updateMobs(dt, now) {
       } else {
         m.state = 'walk';
         const a = Math.random() * 6.28, r = 4 + Math.random() * 9;
-        m.tx = clampNum(p.x + Math.sin(a) * r, 2, WORLD_W - 2);
-        m.tz = clampNum(p.z + Math.cos(a) * r, 2, WORLD_D - 2);
+        m.tx = clampNum(p.x + Math.sin(a) * r, -WORLD_LIMIT + 2, WORLD_LIMIT - 2);
+        m.tz = clampNum(p.z + Math.cos(a) * r, -WORLD_LIMIT + 2, WORLD_LIMIT - 2);
         m.timer = 8;
       }
     }
@@ -1705,8 +2621,8 @@ function updateMobs(dt, now) {
       tryMobMove(m, p.x + dxP / distP * dt * 1.6, p.z + dzP / distP * dt * 1.6);
     }
     advanceMobVertical(m, dt);
-    p.x = clampNum(p.x, 1.5, WORLD_W - 1.5);
-    p.z = clampNum(p.z, 1.5, WORLD_D - 1.5);
+    p.x = clampNum(p.x, -WORLD_LIMIT + 1.5, WORLD_LIMIT - 1.5);
+    p.z = clampNum(p.z, -WORLD_LIMIT + 1.5, WORLD_LIMIT - 1.5);
     // анимация: шаг ног, покачивание тела и щипание травы головой
     if (moving && m.grounded) m.phase += dt * spd * 4.2;
     const sw = moving && m.grounded ? Math.sin(m.phase) * 0.5 : 0;
@@ -1737,7 +2653,7 @@ function updateMonster(m, dt, now) {
   const dyP = Math.abs((player.pos.y + 1) - p.y);
   if (distP < 1.3 && dyP < 2.2 && m.attackCd <= 0 && m.grounded) { m.attackCd = 1.1; damagePlayer(m.def.dmg); }
   advanceMobVertical(m, dt);
-  p.x = clampNum(p.x, 1.5, WORLD_W - 1.5); p.z = clampNum(p.z, 1.5, WORLD_D - 1.5);
+  p.x = clampNum(p.x, -WORLD_LIMIT + 1.5, WORLD_LIMIT - 1.5); p.z = clampNum(p.z, -WORLD_LIMIT + 1.5, WORLD_LIMIT - 1.5);
   m.phase += dt * spd * 4; const sw = Math.sin(m.phase) * 0.6;
   m.parts.legs.forEach((leg, i) => { leg.rotation.x = (i === 0 || i === 3) ? sw : -sw; });
   if (m.parts.arms) m.parts.arms.forEach((arm) => { arm.rotation.x = -1.4 + Math.sin(m.phase) * 0.2; });
@@ -1769,7 +2685,7 @@ function damagePlayer(amount) {
     const gx = Math.floor(WORLD_W / 2), gz = Math.floor(WORLD_D / 2);
     let gy = 0; for (let y = WORLD_H - 1; y >= 0; y--) if (tileAt(gx, y, gz) !== T.AIR) { gy = y; break; }
     player.pos.set(gx + 0.5, gy + 1.02, gz + 0.5); player.vel.set(0, 0, 0); player.yaw = 0.7; player.pitch = -0.12;
-    toast('Вы погибли — возрождение у спавна'); playChime();
+    toast(uiText(settings.language,'death')); playChime();
   }
 }
 function updateHealthHUD() {
@@ -1782,7 +2698,7 @@ function spawnChestLoot(x, y, z) {
   const a = table[Math.floor(r() * table.length)]; inv[a] = (inv[a] || 0) + (a === 'spick' ? 1 : 2);
   const b = table[Math.floor(r() * table.length)]; inv[b] = (inv[b] || 0) + (b === 'spick' ? 1 : 2);
   updateInventoryUI(); scheduleSave();
-  toast('Сундук: +' + a + ' ×' + (a === 'spick' ? 1 : 2) + ', +' + b + ' ×' + (b === 'spick' ? 1 : 2));
+  toast(itemDef('chest').name+': +'+itemDef(a).name+' ×'+(a === 'spick' ? 1 : 2)+', +'+itemDef(b).name+' ×'+(b === 'spick' ? 1 : 2));
 }
 
 
@@ -1811,7 +2727,7 @@ function decodeTilesRle(bin) {
   const bytes = new Uint8Array(WORLD_W * WORLD_H * WORLD_D); let offset = 0;
   for (let i = 0; i < bin.length; i += 2) {
     const run = bin.charCodeAt(i), value = bin.charCodeAt(i + 1);
-    if (!run || offset + run > bytes.length || value > T.SPRUCE_LEAVES) throw new Error('Invalid world');
+    if (!run || offset + run > bytes.length || value > T.SNOW) throw new Error('Invalid world');
     bytes.fill(value, offset, offset + run); offset += run;
   }
   if (offset !== bytes.length) throw new Error('Incomplete world');
@@ -1821,11 +2737,21 @@ function serialize() {
   return JSON.stringify({
     seed, tilesRleB64: encodeTilesRle(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, voxelTrees: Array.from(voxelTrees.values()),
+    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, voxelTrees: Array.from(voxelTrees.values()), restorationJobs, lakes, dayTime, climate, dungeonSpawns, snowCells: [...snowCells.values()], worldSimulationSeconds, chunkLastSimulation: snapshotChunkTimes(), mapExplored: [...mapExplored], mapMarkers, streamTerrainVersion: streamWorld?.version ?? 2, streamEdits: streamWorld?.snapshot() || [], streamDecorChunks: [...streamDecorChunks], streamWaterChunks: [...streamWaterChunks],
   });
 }
-let saveTimer = 0;
-function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveWorld(false), 400); }
+let saveTimer = 0, lastSaveStartedAt = 0, dirtySinceSave = false;
+// Coalesce frequent climate, water and vegetation changes. Manual saves and
+// backgrounding the tab still request an immediate snapshot.
+function scheduleSave() {
+  dirtySinceSave = true;
+  if (saveTimer) return;
+  const delay=Math.max(400,8000-(Date.now()-lastSaveStartedAt));
+  saveTimer=setTimeout(() => { saveTimer=0; saveWorld(false); },delay);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && dirtySinceSave) saveWorld(false);
+});
 
 const fallingVoxelTrees = [];
 const fallingVoxelGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -1876,8 +2802,8 @@ function updateFallingVoxelTrees(dt) {
     if (pose.impact && !f.impacted) {
       f.impacted = true;
       const reach = Math.max(1, f.logs - 1);
-      const x = Math.max(0, Math.min(WORLD_W - 1, Math.floor(f.d.x + f.direction.x * reach)));
-      const z = Math.max(0, Math.min(WORLD_D - 1, Math.floor(f.d.z + f.direction.z * reach)));
+      const x = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT - 1, Math.floor(f.d.x + f.direction.x * reach)));
+      const z = Math.max(-WORLD_LIMIT, Math.min(WORLD_LIMIT - 1, Math.floor(f.d.z + f.direction.z * reach)));
       const y = Math.max(0, groundTopAt(x, z, WORLD_H - 1) - 1);
       spawnBreakParticles({type: 'block', tile: TREE_BLOCKS[f.d.type].log, cell: [x, y, z]}, 9);
       playBreak('log');
@@ -1885,14 +2811,16 @@ function updateFallingVoxelTrees(dt) {
     if (!pose.done) continue;
     scene.remove(f.group); fallingVoxelTrees.splice(i, 1);
     for (let n = 0; n < f.logs; n++) {
-      const x = Math.max(.5, Math.min(WORLD_W - .5, f.d.x + .5 + f.direction.x * n * .8));
-      const z = Math.max(.5, Math.min(WORLD_D - .5, f.d.z + .5 + f.direction.z * n * .8));
+      const x = Math.max(-WORLD_LIMIT + .5, Math.min(WORLD_LIMIT - .5, f.d.x + .5 + f.direction.x * n * .8));
+      const z = Math.max(-WORLD_LIMIT + .5, Math.min(WORLD_LIMIT - .5, f.d.z + .5 + f.direction.z * n * .8));
       const y = groundTopAt(Math.floor(x), Math.floor(z), WORLD_H - 1);
       spawnDrop(TREE_BLOCKS[f.d.type].item, x, y + .6, z);
     }
-    const sx = Math.max(.5, Math.min(WORLD_W - .5, f.d.x + .5 + f.direction.x * f.logs * .8));
-    const sz = Math.max(.5, Math.min(WORLD_D - .5, f.d.z + .5 + f.direction.z * f.logs * .8));
+    const sx = Math.max(-WORLD_LIMIT + .5, Math.min(WORLD_LIMIT - .5, f.d.x + .5 + f.direction.x * f.logs * .8));
+    const sz = Math.max(-WORLD_LIMIT + .5, Math.min(WORLD_LIMIT - .5, f.d.z + .5 + f.direction.z * f.logs * .8));
     spawnDrop(f.d.type, sx, groundTopAt(Math.floor(sx), Math.floor(sz), WORLD_H - 1) + .6, sz);
+    queueRestoration({kind:'seed', x:Math.floor(sx), y:Math.floor(f.d.gy), z:Math.floor(sz), type:f.d.type}, 45 + Math.random() * 45);
+    scheduleSave();
   }
 }
 function clearFallingVoxelTrees() { for (const f of fallingVoxelTrees) scene.remove(f.group); fallingVoxelTrees.length = 0; }
@@ -1900,7 +2828,6 @@ function clearFallingVoxelTrees() { for (const f of fallingVoxelTrees) scene.rem
 function startTreeFall(d) {
   decorByKey.delete(d.x + ',' + d.z);
   spawnDrop(d.type, d.x + .5, d.gy + 1.2, d.z + .5);
-  rebuildDecor();
 }
 let invOpen = false;
 function toggleInventory(force) {
@@ -1914,7 +2841,7 @@ function toggleInventory(force) {
   updateInventoryUI();
 }
 
-const TREE_GROW_MS = 12; // seconds until a planted sapling can first grow
+const TREE_GROW_MS = 60; // seconds until a planted sapling can first grow
 let treeGrowCheckAt = 0;
 function growPlantedTrees() {
   const now = Date.now();
@@ -1922,7 +2849,7 @@ function growPlantedTrees() {
   treeGrowCheckAt = now + 500;
   const near = d => (d.x - player.pos.x) ** 2 + (d.z - player.pos.z) ** 2 <= 48 ** 2;
   const candidates = [];
-  for (const d of decorByKey.values()) if (isTreeType(d.type) && (d.stage || 1) === 1 && d.nextGrowAt && now >= d.nextGrowAt && near(d)) candidates.push({d, stage: 2});
+  for (const d of decorByKey.values()) if (isTreeType(d.type) && (d.stage || 1) === 1 && d.nextGrowAt && now >= d.nextGrowAt && near(d)) candidates.push({d, stage: now - d.nextGrowAt >= 20000 ? 3 : 2});
   for (const d of voxelTrees.values()) if (d.stage === 2 && d.nextGrowAt && now >= d.nextGrowAt && near(d)) candidates.push({d, stage: 3});
   candidates.sort((a, b) => ((a.d.x - player.pos.x) ** 2 + (a.d.z - player.pos.z) ** 2) - ((b.d.x - player.pos.x) ** 2 + (b.d.z - player.pos.z) ** 2));
   for (const {d, stage} of candidates.slice(0, 2)) if (!materializeTree(d, stage)) d.nextGrowAt = now + 10000;
@@ -1950,17 +2877,57 @@ function promoteNearbyNaturalTrees(allowNew = false) {
   }
 }
 
+// Compression runs in a worker; the committed save lives in IndexedDB.
+let saveWorker = null, saveWorkerFailed = false, saveInFlight = false;
+let savePending = false, savePendingToast = false, saveEpoch = 0;
 function saveWorld(showToast) {
+  if (!worldWritable) { if (saveTimer) clearTimeout(saveTimer); saveTimer=0; dirtySinceSave=false; if(showToast) toast(readOnlyNotice(settings.language)); return; }
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer=0; }
+  if (saveInFlight) { savePending = true; savePendingToast ||= showToast; return; }
+  dirtySinceSave = false; lastSaveStartedAt = Date.now();
+  const epoch = saveEpoch;
+  saveInFlight = true;
+  const finish = () => {
+    saveInFlight = false;
+    if (savePending) { const notify = savePendingToast; savePending = savePendingToast = false; saveWorld(notify); }
+  };
+  const commit = async data => {
+    try {
+      if (epoch === saveEpoch) {
+        await saveStore.write(data);
+        knownSavedWorld = true;
+        if (showToast && epoch === saveEpoch) toast(uiText(settings.language,'worldSaved'));
+      }
+    } catch (_) { if (showToast && epoch === saveEpoch) toast(uiText(settings.language,'saveFailed')); }
+    finally { finish(); }
+  };
+  const saveSynchronously = () => {
+    try { void commit(serialize()); }
+    catch (_) { if (showToast) toast(uiText(settings.language,'saveFailed')); finish(); }
+  };
+  if (saveWorkerFailed || typeof Worker === 'undefined') { saveSynchronously(); return; }
   try {
-    localStorage.setItem(SAVE_KEY, serialize());
-    if (showToast) toast('Мир сохранён в браузере');
-  } catch (err) {
-    if (showToast) toast('Не удалось сохранить мир в этом браузере');
+    if (!saveWorker) saveWorker = new Worker('save-worker.js');
+    const worker = saveWorker;
+    const snapshot = tiles.slice();
+    const state = { seed, decor: Array.from(decorByKey.values()),
+      player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
+      stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot, voxelTrees: Array.from(voxelTrees.values()), restorationJobs, lakes, dayTime, climate, dungeonSpawns, snowCells: [...snowCells.values()], worldSimulationSeconds, chunkLastSimulation: snapshotChunkTimes(), mapExplored: [...mapExplored], mapMarkers, streamTerrainVersion: streamWorld?.version ?? 2, streamEdits: streamWorld?.snapshot() || [], streamDecorChunks: [...streamDecorChunks], streamWaterChunks: [...streamWaterChunks] };
+    worker.onmessage = ({data}) => { void commit(data); };
+    worker.onerror = () => {
+      worker.terminate(); saveWorker = null; saveWorkerFailed = true;
+      if (epoch === saveEpoch) saveSynchronously(); else finish();
+    };
+    worker.postMessage({tiles: snapshot, state}, [snapshot.buffer]);
+  } catch (_) {
+    if (saveWorker) saveWorker.terminate();
+    saveWorker = null; saveWorkerFailed = true;
+    saveSynchronously();
   }
 }
-function loadWorld() {
+async function loadWorld() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = await saveStore.read();
     if (!raw) return false;
     const data = JSON.parse(raw);
     let bytes;
@@ -1972,9 +2939,25 @@ function loadWorld() {
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     }
     seed = (data.seed >>> 0) || 20261219;
+    dungeonSpawns = Array.isArray(data.dungeonSpawns) ? data.dungeonSpawns.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z) && inWorld(Math.floor(p.x),Math.floor(p.y),Math.floor(p.z))).slice(0,100) : [];
     tiles = bytes;
+    resetHorizon();
+    mapExplored = new Map(); mapMarkers = [];
+    if (Array.isArray(data.mapExplored)) for (const e of data.mapExplored) {
+      if (Array.isArray(e) && typeof e[0] === 'string' && /^-?\d+,-?\d+$/.test(e[0]) && Array.isArray(e[1]) && e[1].length === 16 && e[1].every(n => Number.isInteger(n) && n >= 0 && n <= 24)) mapExplored.set(e[0],e[1]);
+    }
+    if (Array.isArray(data.mapMarkers)) mapMarkers = data.mapMarkers.filter(m => m && Number.isFinite(m.x) && Number.isFinite(m.z) && m.x>=-WORLD_LIMIT && m.x<WORLD_LIMIT && m.z>=-WORLD_LIMIT && m.z<WORLD_LIMIT && typeof m.name==='string').slice(0,100).map(m=>({x:m.x,z:m.z,name:m.name.slice(0,32)}));
+    worldSimulationSeconds = Number.isFinite(data.worldSimulationSeconds) ? Math.max(0,data.worldSimulationSeconds) : 0;
+    chunkLastSimulation = new Map(); pendingCatchup.clear();
+    if (Array.isArray(data.chunkLastSimulation)) for (const entry of data.chunkLastSimulation) {
+      if (Array.isArray(entry) && typeof entry[0] === 'string' && /^-?\d+,-?\d+$/.test(entry[0]) && Number.isFinite(entry[1]))
+        chunkLastSimulation.set(entry[0],Math.max(0,Math.min(worldSimulationSeconds,entry[1])));
+    }
+    streamDecorChunks = new Set(Array.isArray(data.streamDecorChunks) ? data.streamDecorChunks.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)) : []);
+    streamWaterChunks = new Set(Array.isArray(data.streamWaterChunks) ? data.streamWaterChunks.filter(k => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)) : []);
+    enableStreamTiles(data.streamEdits, data.streamTerrainVersion === 2 ? 2 : 1);
     decorByKey = new Map(); voxelTrees = new Map(); treeBlockOwners = new Map();
-    for (const d of data.decor || []) if (d && d.x >= 0 && d.x < WORLD_W && d.z >= 0 && d.z < WORLD_D) decorByKey.set(d.x + ',' + d.z, d);
+    for (const d of data.decor || []) if (d && Number.isInteger(d.x) && Number.isInteger(d.z) && Number.isInteger(d.gy) && inWorld(d.x,d.gy,d.z)) decorByKey.set(d.x + ',' + d.z, d);
     if (data.player) {
       player.pos.set(data.player.x, data.player.y, data.player.z);
       player.yaw = data.player.yaw ?? 0.7;
@@ -1999,7 +2982,39 @@ function loadWorld() {
     }
     selectedSlot = Number.isInteger(data.selectedSlot) ? Math.max(0, Math.min(8, data.selectedSlot)) : 0;
     pruneDecor();
+    restorationJobs = Array.isArray(data.restorationJobs) ? data.restorationJobs.filter(j => j && Number.isFinite(j.due) && Number.isInteger(j.x) && Number.isInteger(j.y) && Number.isInteger(j.z) && inWorld(j.x, j.y, j.z) && (['seed', 'plant'].includes(j.kind) || (j.kind === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY, T.STONE, T.COAL, T.IRON].includes(j.tile)))) : [];
+    lakes = Array.isArray(data.lakes) ? data.lakes.slice(0, 8192).filter(l => l && Array.isArray(l.cells)).map(l => ({
+      cells: l.cells.filter(c => c && Number.isInteger(c.x) && Number.isInteger(c.y) && Number.isInteger(c.z) && inWorld(c.x,c.y,c.z) && c.y > 0),
+      kind: ['puddle','river','lake','sea','ocean','spill'].includes(l.kind) ? l.kind : 'lake',
+      level: Number.isFinite(l.level) ? Math.max(0, Math.min(1, l.level)) : null,
+      flowing: l.flowing === true,
+      naturalRunoff: l.naturalRunoff === true,
+      overflowVolume: Number.isFinite(l.overflowVolume) ? Math.max(0, l.overflowVolume) : 0,
+      drySeconds: Number.isFinite(l.drySeconds) ? Math.max(0, Math.min(100000, l.drySeconds)) : 0,
+      spillAge: Number.isFinite(l.spillAge) ? Math.max(0, Math.min(200, l.spillAge)) : 0,
+      snow: Number.isFinite(l.snow) ? Math.max(0, Math.min(10, l.snow)) : 0,
+      heat: Number.isFinite(l.heat) ? Math.max(0, Math.min(10000, l.heat)) : 0,
+      puddleHeat: Number.isFinite(l.puddleHeat) ? Math.max(0, Math.min(10000, l.puddleHeat)) : 0,
+      cursor: Number.isInteger(l.cursor) ? Math.max(0, Math.min(100, l.cursor)) : 0,
+      dried: !!l.dried,
+    })) : [];
+    snowCells = new Map(); snowTick = snowCursor = 0;
+    if (Array.isArray(data.snowCells)) for (const c of data.snowCells.slice(0,4096)) {
+      if (c && Number.isInteger(c.x) && Number.isInteger(c.y) && Number.isInteger(c.z) && inWorld(c.x,c.y,c.z) && tileAt(c.x,c.y,c.z) === T.SNOW) snowCells.set(idx(c.x,c.y,c.z),c);
+    }
+    waterLevels = new Map();
+    for (const lake of lakes) {
+      if (lake.level === null) lake.level = lake.cells.length ? lake.cells.filter(c => [T.WATER,T.ICE].includes(tileAt(c.x,c.y,c.z))).length / lake.cells.length : 0;
+      const level = visibleWaterLevel(lake.level);
+      for (const c of lake.cells) if ([T.WATER,T.ICE].includes(tileAt(c.x,c.y,c.z))) waterLevels.set(idx(c.x,c.y,c.z), level);
+    }
+    if (Number.isFinite(data.dayTime)) dayTime = ((data.dayTime % 1) + 1) % 1;
+    climate = data.climate && Number.isFinite(data.climate.elapsed) && Number.isFinite(data.climate.untilChange)
+      ? {elapsed: Math.max(0, data.climate.elapsed % 600), precip: data.climate.precip === true, untilChange: Math.max(0, Math.min(120, data.climate.untilChange)), event: Number.isInteger(data.climate.event) ? Math.max(0, data.climate.event % 1000000) : 0}
+      : {elapsed: 0, precip: false, untilChange: 45};
     restoreVoxelTrees(data.voxelTrees);
+    // Upgrade old crown geometry only if every new cell is available; never overwrite builds.
+    for (const tree of [...voxelTrees.values()]) if (tree.shapeVersion !== 2) materializeTree(tree, tree.stage, true, false);
     convertLegacyTrees(true);
     promoteNearbyNaturalTrees(false);
     return true;
@@ -2009,7 +3024,7 @@ function loadWorld() {
 }
 
 /* ------------------------------------------------------------ звук: синтезируется WebAudio, звуковых файлов нет */
-let audioCtx = null, masterGain = null, noiseBuffer = null, lastErrorAt = 0;
+let audioCtx = null, masterGain = null, musicGain = null, noiseBuffer = null, lastErrorAt = 0;
 let soundOn = true;
 try { soundOn = localStorage.getItem('pixel-world-sound') !== '0'; } catch (err) { /* оставим включённым */ }
 
@@ -2020,14 +3035,31 @@ function ensureAudio() {
       if (!AC) return false;
       audioCtx = new AC();
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = 0.45;
       masterGain.connect(audioCtx.destination);
+      musicGain = audioCtx.createGain(); musicGain.connect(audioCtx.destination);
+      applyAudioSettings();
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
     return true;
   } catch (err) {
     return false;
   }
+}
+function applyAudioSettings() {
+  if (!audioCtx || !masterGain || !musicGain) return;
+  const master = soundOn ? settings.master / 100 : 0;
+  masterGain.gain.value = 0.45 * master * settings.effects / 100;
+  musicGain.gain.value = 0.22 * master * settings.music / 100;
+}
+let musicClock=0, musicStep=0;
+const musicMelody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23,246.94,329.63,392,329.63,220,293.66,349.23,293.66];
+function updateMusic(dt) {
+  if (!audioCtx || !musicGain || !soundOn || !settings.music || !settings.master || document.hidden) return;
+  musicClock -= dt; if(musicClock>0) return;
+  musicClock=1.65; const t=audioCtx.currentTime, osc=audioCtx.createOscillator(), envelope=audioCtx.createGain();
+  osc.type='sine'; osc.frequency.value=musicMelody[musicStep++ % musicMelody.length];
+  envelope.gain.setValueAtTime(.001,t); envelope.gain.linearRampToValueAtTime(.20,t+.12); envelope.gain.exponentialRampToValueAtTime(.001,t+1.5);
+  osc.connect(envelope); envelope.connect(musicGain); osc.start(t); osc.stop(t+1.52);
 }
 function audioReady() { return soundOn && !!audioCtx; }
 function tone(type, f0, f1, dur, vol, delay = 0) {
@@ -2127,12 +3159,14 @@ function playMineTick() {
 }
 function setSoundOn(v) {
   soundOn = v;
+  applyAudioSettings();
   try { localStorage.setItem('pixel-world-sound', v ? '1' : '0'); } catch (err) { /* не критично */ }
   const btn = $('btn-sound');
   if (btn) {
     btn.textContent = v ? '🔊' : '🔇';
     btn.setAttribute('aria-pressed', String(v));
-    btn.title = v ? 'Звук включён (M)' : 'Звук выключен (M)';
+    btn.setAttribute('aria-label',uiText(settings.language,v?'soundOn':'soundOff'));
+    btn.title = uiText(settings.language,v?'soundOn':'soundOff')+' (M)';
   }
   if (v) { ensureAudio(); playChime(); }
 }
@@ -2154,7 +3188,7 @@ function updateStatLabel() { const el = $('stat-label'); if (el) el.textContent 
 function selectTool(name) {
   tool = name;
   document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === name)));
-  const hint = $('tool-hint'); if (hint) hint.textContent = TOOL_HINTS[name] || '';
+  const hint = $('tool-hint'); if (hint) hint.textContent = settings.language==='ru' ? (TOOL_HINTS[name] || '') : (itemDef(name)?.name || '');
   for (const [key, obj] of Object.entries(handObjects)) obj.visible = key === name;
   playSelect();
 }
@@ -2171,11 +3205,11 @@ async function requestGameFullscreen() {
 $('btn-fullscreen').addEventListener('click', async () => {
   if (document.fullscreenElement) {
     try { await document.exitFullscreen(); } catch (_) { /* браузер запретил выход */ }
-  } else if (!await requestGameFullscreen()) toast('Полный экран недоступен в этом браузере');
+  } else if (!await requestGameFullscreen()) toast(extraText(settings.language,'fullscreenFail'));
 });
 document.addEventListener('fullscreenchange', () => {
   const btn = $('btn-fullscreen');
-  btn.setAttribute('aria-label', document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран');
+  btn.setAttribute('aria-label', extraText(settings.language,'fullscreen'));
   btn.title = btn.getAttribute('aria-label');
   resize();
 });
@@ -2184,23 +3218,25 @@ $('btn-save').addEventListener('click', () => { saveWorld(true); playChime(); })
 $('btn-inv-close').addEventListener('click', () => toggleInventory(false));
 $('inv-overlay').addEventListener('click', (e) => { if (e.target === $('inv-overlay')) toggleInventory(false); });
 $('btn-new').addEventListener('click', async () => {
-  if (!confirm('Создать новый мир? Текущее сохранение будет заменено.')) return;
-  started = false; heldAction = null; clearTimeout(saveTimer);
+  if(!worldWritable) {toast(readOnlyNotice(settings.language)); return;}
+  if (!confirm(uiText(settings.language,'confirmNew'))) return;
+  saveEpoch++; savePending = savePendingToast = false;
+  started = false; heldAction = null; clearTimeout(saveTimer); saveTimer = 0; dirtySinceSave = false;
   for (const key of Object.keys(keys)) keys[key] = false;
   if (document.pointerLockElement) document.exitPointerLock();
   $('start-overlay').hidden = false; $('loading-content').hidden = false;
-  $('loading-status').textContent = 'Создаём мир…';
+  $('loading-status').textContent = uiText(settings.language,'creating');
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   for (const d of drops) scene.remove(d.mesh); drops.length = 0; clearBreakParticles(); clearFallingVoxelTrees();
   generateWorld(Math.floor(Math.random() * 1000000000));
-  $('loading-status').textContent = 'Строим ландшафт…';
+  $('loading-status').textContent = uiText(settings.language,'terrain');
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
   rebuildWorld(); spawnMobs();
   health = 100; updateHealthHUD(); updateInventoryUI(); updateStatLabel();
   saveWorld(false);
   started = true; $('start-overlay').hidden = true;
   $('lock-chip').hidden = coarsePointer;
-  playChime(); toast('Новый 3D-мир: сид ' + seed);
+  playChime(); toast(extraText(settings.language,'seed')+': '+seed);
 });
 
 /* ------------------------------------------------------------ обзор: pointer lock + перетаскивание */
@@ -2228,15 +3264,17 @@ let beginWorld;
 const lobbyChoice = new Promise(resolve => { beginWorld = resolve; });
 $('btn-play').addEventListener('click', () => { requestGameFullscreen(); beginWorld(false); }, { once: true });
 $('btn-lobby-new').addEventListener('click', () => {
-  if (hasStoredWorld() && !confirm('Создать новый мир? Текущее сохранение будет заменено.')) return;
+  if(!worldWritable) return;
+  if (hasStoredWorld() && !confirm(uiText(settings.language,'confirmNew'))) return;
   requestGameFullscreen(); beginWorld(true);
 });
-function hasStoredWorld() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }
+function hasStoredWorld() { return knownSavedWorld; }
 $('lock-chip').addEventListener('click', tryLock);
 
 function rotateView(dx, dy) {
-  player.yaw -= dx * 0.0023;
-  player.pitch = Math.max(-1.55, Math.min(1.55, player.pitch - dy * 0.0023));
+  const factor=0.0023 * settings.sensitivity / 100;
+  player.yaw -= dx * factor;
+  player.pitch = Math.max(-1.55, Math.min(1.55, player.pitch - dy * factor * (settings.invertY ? -1 : 1)));
 }
 document.addEventListener('mousemove', (e) => {
   if (pointerLocked) rotateView(e.movementX, e.movementY);
@@ -2245,11 +3283,12 @@ const canvasEl = renderer.domElement;
 canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
 canvasEl.addEventListener('pointerdown', (e) => {
   if (!started || $('start-overlay').hidden === false) return;
+  if (e.pointerType !== 'touch' && e.button === 2 && tool === 'map') { e.preventDefault(); openWorldMap(); return; }
   dragLast = { x: e.clientX, y: e.clientY };
   dragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
   dragButton = e.button;
   dragging = true;
-  canvasEl.setPointerCapture && e.pointerId !== undefined && canvasEl.setPointerCapture(e.pointerId);
+  try { if(canvasEl.setPointerCapture && e.pointerId !== undefined) canvasEl.setPointerCapture(e.pointerId); } catch (_) { /* pointer may already have been released */ }
   if (e.pointerType !== 'touch') {
     heldAction = e.button === 2 ? 'place' : 'break';
     lastActionAt = 0;   // действие сразу в цикле; добыча идёт удержанием в mineTick
@@ -2279,8 +3318,12 @@ canvasEl.addEventListener('wheel', (e) => {
 
 /* ------------------------------------------------------------ клавиатура и сенсорные кнопки */
 window.addEventListener('keydown', (e) => {
+  if (!$('settings-overlay').hidden) { if (e.code === 'Escape') closeSettings(); return; }
+  if (!$('communication-overlay').hidden) { if (e.code === 'Escape') closeCommunication(); return; }
+  if (layoutEditing) { if (e.code === 'Escape') finishLayout(); return; }
   if (!started) return;
   const code = e.code;
+  if (!$('map-overlay').hidden) { if (code === 'Escape') closeWorldMap(); return; }
   if (invOpen && code !== 'KeyE' && code !== 'Escape') return;
   if (code === 'KeyW' || code === 'ArrowUp') { keys.forward = true; e.preventDefault(); }
   else if (code === 'KeyS' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveWorld(true); }
@@ -2292,10 +3335,10 @@ window.addEventListener('keydown', (e) => {
   else if (code === 'KeyF' && !e.repeat) {
     player.fly = !player.fly;
     if (player.fly) player.vel.y = 0;
-    toast(player.fly ? 'Полёт включён: пробел вверх, Shift вниз' : 'Полёт выключен');
+    toast(uiText(settings.language,player.fly?'flyOn':'flyOff'));
   } else if (code === 'KeyM' && !e.repeat) {
     setSoundOn(!soundOn);
-    toast(soundOn ? 'Звук включён' : 'Звук выключен');
+    toast(uiText(settings.language,soundOn?'soundOn':'soundOff'));
   } else if (code === 'KeyE' && !e.repeat) {
     craftingAtWorkbench = false; toggleInventory();
   } else if (code === 'Escape') {
@@ -2323,7 +3366,7 @@ document.querySelectorAll('[data-hold]').forEach((btn) => {
 [['btn-break', 'break'], ['btn-place', 'place']].forEach(([id, action]) => {
   const btn = $(id);
   if (!btn) return;
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); heldAction = action; lastActionAt = 0; });
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (action === 'place' && tool === 'map') { openWorldMap(); return; } heldAction = action; lastActionAt = 0; });
   const off = () => { if (heldAction === action) heldAction = null; };
   btn.addEventListener('pointerup', off);
   btn.addEventListener('pointerleave', off);
@@ -2341,13 +3384,234 @@ function resize() {
 if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(stageEl);
 window.addEventListener('resize', resize);
 
+// Settings are stored independently from the world save.
+let layoutEditing=false, layoutDrag=null;
+const touchRoot=document.querySelector('.touch-controls');
+const touchButtons=[...touchRoot.querySelectorAll('button')];
+function touchKey(button) { return button.dataset.hold || (button.id==='btn-break'?'break':button.id==='btn-place'?'place':null); }
+function renderTouchLayout() {
+  touchRoot.style.setProperty('--touch-scale',String(settings.buttonSize/100));
+  const custom=touchButtons.every(b=>settings.buttons[touchKey(b)]);
+  touchRoot.classList.toggle('custom-layout',custom);
+  if (!custom) { for(const b of touchButtons) {b.style.left='';b.style.top='';} return; }
+  const w=stageEl.clientWidth,h=stageEl.clientHeight;
+  for(const b of touchButtons) {
+    const p=settings.buttons[touchKey(b)];
+    b.style.left=Math.max(0,Math.min(w-b.offsetWidth,p.x*Math.max(0,w-b.offsetWidth)))+'px';
+    b.style.top=Math.max(0,Math.min(h-b.offsetHeight,p.y*Math.max(0,h-b.offsetHeight)))+'px';
+  }
+}
+function localizeEngineBadge() {
+  const el=document.querySelector('.engine-status-text'); if(!el) return;
+  const badge=el.closest('.engine-status-bar');
+  const text=badge?.classList.contains('is-error') ? extraText(settings.language,'engineError') : badge?.classList.contains('is-loading') ? translate(settings.language,'loading') : extraText(settings.language,'engineReady');
+  if(el.textContent!==text) el.textContent=text;
+}
+const engineSlot=document.querySelector('[data-engine-badge]');
+if(engineSlot && typeof MutationObserver==='function') new MutationObserver(localizeEngineBadge).observe(engineSlot,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class']});
+function applyLanguage() {
+  applyTranslations(document,settings.language); applyChatTranslations(document,settings.language); applyUITranslations(document,settings.language); document.documentElement.lang=settings.language;
+  for(const el of document.querySelectorAll('[data-extra]')) el.textContent=extraText(settings.language,el.dataset.extra);
+  for(const el of document.querySelectorAll('[data-i18n-alt]')) el.alt=translate(settings.language,el.dataset.i18nAlt);
+  for(const el of document.querySelectorAll('[data-extra-title]')) {const text=extraText(settings.language,el.dataset.extraTitle);el.setAttribute('aria-label',text);el.title=text;}
+  for(const el of document.querySelectorAll('[data-ui-item]')) {const text=itemDef(el.dataset.uiItem)?.name || '';if(el.tagName==='IMG') el.alt=text;else el.textContent=text;}
+  for(const el of document.querySelectorAll('img[data-ui-title]')) el.alt=uiText(settings.language,el.dataset.uiTitle);
+  for(const id of ['settings-overlay','communication-overlay','map-overlay','inv-overlay']) $(id).dir=settings.language==='ar'?'rtl':'ltr';
+  document.querySelector('.panel').dir=settings.language==='ar'?'rtl':'ltr';
+  $('btn-sound').setAttribute('aria-label',uiText(settings.language,soundOn?'soundOn':'soundOff'));
+  $('btn-play').textContent=knownSavedWorld ? uiText(settings.language,'continue') : translate(settings.language,'play');
+  $('inv-move-mode').textContent=moveOne ? uiText(settings.language,'one') : translate(settings.language,'allStack');
+  if (!worldWritable) for (const id of ['btn-save','btn-new','btn-lobby-new']) $(id).title=readOnlyNotice(settings.language);
+  syncNetworkLocale(); renderCommunicationPhrases(); renderNetworkStatus(); localizeEngineBadge();
+}
+function syncSettings() {
+  for(const key of ['language','master','effects','music','fov','quality','sensitivity','buttonSize']) {
+    const el=$('settings-'+key); el.value=settings[key];
+    const out=el.parentElement.querySelector('output'); if(out) out.textContent=key==='quality'?Math.round(settings[key]*100)+'%':settings[key]+(key==='fov'?'°':'%');
+  }
+  $('settings-invertY').checked=settings.invertY;
+}
+function applySettings(save=true) {
+  camera.fov=settings.fov;camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.max(.5,Math.min(2,(window.devicePixelRatio||1)*settings.quality)));resize();
+  applyAudioSettings();renderTouchLayout();syncSettings();applyLanguage();
+  if(save) storeSettings(preferenceStorage,settings);
+}
+function openSettings() {
+  if (document.pointerLockElement) document.exitPointerLock();
+  heldAction=null;for(const key of Object.keys(keys)) keys[key]=false;
+  $('settings-edit').disabled=!started; $('settings-overlay').hidden=false;syncSettings();
+}
+function closeSettings() { $('settings-overlay').hidden=true; }
+$('btn-settings').addEventListener('click',openSettings);
+$('settings-close').addEventListener('click',closeSettings);
+for(const key of ['language','master','effects','music','fov','quality','sensitivity','buttonSize','invertY']) {
+  const el=$('settings-'+key);
+  el.addEventListener(key==='language' || key==='invertY'?'change':'input',()=>{
+    settings=sanitizeSettings({...settings,[key]:key==='invertY'?el.checked:key==='language'?el.value:Number(el.value)});
+    applySettings();
+    if(started) updateInventoryUI();
+  });
+}
+$('settings-reset').addEventListener('click',()=>{settings=sanitizeSettings();applySettings();});
+$('settings-reset-buttons').addEventListener('click',()=>{settings.buttons={};applySettings();});
+$('settings-edit').addEventListener('click',()=>{
+  if(!started) return;
+  closeSettings(); layoutEditing=true; heldAction=null;
+  touchRoot.classList.add('force-layout');
+  // Capture the current on-screen defaults before switching to absolute layout.
+  requestAnimationFrame(()=>{
+    if(!layoutEditing) return;
+    const r=stageEl.getBoundingClientRect(), positions={};
+    for(const b of touchButtons) {
+      const br=b.getBoundingClientRect();
+      positions[touchKey(b)]={x:Math.max(0,Math.min(1,(br.left-r.left)/Math.max(1,r.width-br.width))),y:Math.max(0,Math.min(1,(br.top-r.top)/Math.max(1,r.height-br.height)))};
+    }
+    settings.buttons=positions;touchRoot.classList.add('layout-edit');renderTouchLayout();
+    $('layout-done').hidden=false;toast(translate(settings.language,'hintEdit'));
+  });
+});
+function finishLayout() {
+  layoutEditing=false;layoutDrag=null;touchRoot.classList.remove('layout-edit','force-layout');$('layout-done').hidden=true;
+  storeSettings(preferenceStorage,settings);renderTouchLayout();
+}
+$('layout-done').addEventListener('click',finishLayout);
+for(const b of touchButtons) {
+  b.addEventListener('pointerdown',e=>{
+    if(!layoutEditing) return;
+    e.preventDefault();e.stopImmediatePropagation();layoutDrag={button:b,id:e.pointerId};try {b.setPointerCapture(e.pointerId);} catch (_) {layoutDrag=null;}
+  },true);
+  b.addEventListener('pointermove',e=>{
+    if(!layoutEditing || !layoutDrag || layoutDrag.id!==e.pointerId || layoutDrag.button!==b) return;
+    e.preventDefault();e.stopImmediatePropagation(); const r=stageEl.getBoundingClientRect();
+    settings.buttons[touchKey(b)]={x:Math.max(0,Math.min(1,(e.clientX-r.left-b.offsetWidth/2)/Math.max(1,r.width-b.offsetWidth))),y:Math.max(0,Math.min(1,(e.clientY-r.top-b.offsetHeight/2)/Math.max(1,r.height-b.offsetHeight)))};
+    renderTouchLayout();
+  },true);
+  const end=e=>{ if(layoutEditing && layoutDrag?.id===e.pointerId) {e.preventDefault();e.stopImmediatePropagation();layoutDrag=null;} };
+  b.addEventListener('pointerup',end,true);b.addEventListener('pointercancel',end,true);
+}
+window.addEventListener('resize',renderTouchLayout);
+
+// Local quick phrases use BroadcastChannel; the remote relay has a limited
+// server-side filter and an optional operator-configured translation service.
+const phraseKeys=['hello','follow','help','here','thanks','danger'];
+let communicationChannel=null, lastPhraseAt=0;
+const communicationMessages=[];
+try { if(typeof BroadcastChannel==='function' && navigator.locks?.request) communicationChannel=new BroadcastChannel('pixel-world-phrases-v1'); } catch (_) {}
+function renderCommunicationPhrases() {
+  const list=$('communication-phrases'); list.replaceChildren();
+  for(const key of phraseKeys) {const b=document.createElement('button');b.type='button';b.textContent=translate(settings.language,key);b.disabled=!communicationChannel && !networkReady;b.addEventListener('click',()=>sendPhrase(key));list.append(b);}
+  renderPhraseBuilder();
+  $('communication-status').textContent=!communicationChannel && !networkReady?translate(settings.language,'noChannel'):!worldWritable?readOnlyNotice(settings.language):'';
+  renderCommunicationMessages();
+}
+function renderCommunicationMessages() {
+  const list=$('communication-messages');list.replaceChildren();
+  for(const m of communicationMessages) {const line=document.createElement('div'); const languageName=m.locale ? [...$('settings-language').options].find(o=>o.value===m.locale)?.textContent : ''; const flag=m.translation==='translated' ? ' ('+chatText(settings.language,'translated')+')'+(languageName?' ['+languageName+']':'') : m.translation==='unavailable' ? ' ('+chatText(settings.language,'translationUnavailable')+')' : ''; const phrase=m.parts?formatBuiltPhrase(settings.language,m.parts):translate(settings.language,m.phrase); line.textContent=m.remote ? m.name+': '+(m.text ?? phrase)+flag : translate(settings.language,m.self?'you':'player')+': '+phrase+' ('+m.x+', '+m.z+')'; list.append(line);}
+  list.scrollTop=list.scrollHeight;
+}
+function receivePhrase(data,self=false) {
+  if(!data || data.version!==1 || data.seed!==seed || !(phraseKeys.includes(data.phrase) || validBuiltPhrase(data.parts)) || !Number.isInteger(data.x) || !Number.isInteger(data.z) || Math.abs(data.x)>WORLD_LIMIT || Math.abs(data.z)>WORLD_LIMIT) return;
+  communicationMessages.push({phrase:data.phrase,parts:validBuiltPhrase(data.parts)?data.parts:null,x:data.x,z:data.z,self});
+  if(!self) playChime();
+  if(communicationMessages.length>40) communicationMessages.shift();
+  renderCommunicationMessages();
+}
+if(communicationChannel) communicationChannel.onmessage=({data})=>receivePhrase(data);
+function sendPhrase(phrase) {
+  if(!phraseKeys.includes(phrase) || performance.now()-lastPhraseAt<1200) return;
+  if(networkReady && networkSocket?.readyState===WebSocket.OPEN) {
+    if(performance.now()-lastNetworkSend<1200) return;
+    lastPhraseAt=lastNetworkSend=performance.now(); networkSocket.send(JSON.stringify({type:'phrase',phrase})); return;
+  }
+  if(!communicationChannel) return;
+  lastPhraseAt=performance.now();const msg={version:1,seed,phrase,x:Math.floor(player.pos.x),z:Math.floor(player.pos.z)};
+  try {communicationChannel.postMessage(msg);receivePhrase(msg,true);} catch (_) { $('communication-status').textContent=translate(settings.language,'noChannel'); }
+}
+function renderPhraseBuilder() {
+  const [labels,...groups]=phraseBuilderData(settings.language);
+  for(const [id,value] of [['builder-title',labels[0]],['builder-label-action',labels[1]],['builder-label-topic',labels[2]],['builder-label-place',labels[3]],['builder-send',labels[4]],['builder-label-preview',labels[5]]]) $(id).textContent=value;
+  ['builder-action','builder-topic','builder-place'].forEach((id,i)=>{
+    const select=$(id),previous=select.selectedIndex;select.replaceChildren();
+    groups[i].forEach((label,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=label;select.append(option);});
+    select.selectedIndex=previous>=0?previous:0;
+  });
+  $('builder-send').disabled=!communicationChannel && !networkReady;
+  updateBuiltPreview();
+}
+function chosenPhrase() {return ['builder-action','builder-topic','builder-place'].map(id=>Number($(id).value));}
+function updateBuiltPreview() {$('builder-preview').textContent=formatBuiltPhrase(settings.language,chosenPhrase());}
+for(const id of ['builder-action','builder-topic','builder-place']) $(id).addEventListener('change',updateBuiltPreview);
+$('builder-send').addEventListener('click',()=>{
+  const parts=chosenPhrase();if(!validBuiltPhrase(parts) || performance.now()-lastPhraseAt<1200)return;
+  if(networkReady && networkSocket?.readyState===WebSocket.OPEN) {
+    if(performance.now()-lastNetworkSend<1200)return;
+    lastPhraseAt=lastNetworkSend=performance.now();networkSocket.send(JSON.stringify({type:'builtPhrase',parts}));return;
+  }
+  if(!communicationChannel)return;
+  lastPhraseAt=performance.now();const msg={version:1,seed,parts,x:Math.floor(player.pos.x),z:Math.floor(player.pos.z)};
+  try {communicationChannel.postMessage(msg);receivePhrase(msg,true);}catch(_) {$('communication-status').textContent=translate(settings.language,'noChannel');}
+});
+let networkSocket=null, networkReady=false, networkStatus='disconnected', networkLocale=null, networkHasTranslation=false, networkHasModeration=false, lastNetworkSend=0;
+function syncNetworkLocale() {
+  if(networkReady && networkSocket?.readyState===WebSocket.OPEN && networkLocale!==settings.language) {networkSocket.send(JSON.stringify({type:'locale',locale:settings.language}));networkLocale=settings.language;}
+}
+function renderNetworkStatus() {
+  $('chat-network-status').textContent=chatText(settings.language,networkStatus);
+  $('chat-translation-status').textContent=networkReady?chatText(settings.language,networkHasTranslation?'translatorOnline':'translatorOffline'):'';
+  $('chat-moderation-status').textContent=networkReady?chatText(settings.language,networkHasModeration?'moderationEnhanced':'moderationBasic'):'';
+  $('chat-connect').textContent=chatText(settings.language,networkSocket?'disconnect':'connect');
+  $('chat-send').disabled=!networkReady;
+  for(const id of ['chat-server','chat-room','chat-name']) $(id).disabled=!!networkSocket;
+}
+function disconnectNetwork() {
+  const socket=networkSocket;networkSocket=null;networkReady=false;networkStatus='disconnected';networkLocale=null;networkHasTranslation=false;networkHasModeration=false;
+  if(socket) socket.close();renderNetworkStatus();renderCommunicationPhrases();
+}
+$('chat-connect').addEventListener('click',()=>{
+  if(networkSocket) {disconnectNetwork();return;}
+  const url=chatServerURL($('chat-server').value,location.href), room=$('chat-room').value.trim(), name=$('chat-name').value.trim();
+  if(!url || !validJoin(room,name)) {networkStatus='invalid';renderNetworkStatus();return;}
+  let socket;try {socket=new WebSocket(url);} catch (_) {networkStatus='error';renderNetworkStatus();return;}
+  networkSocket=socket;networkReady=false;networkStatus='connecting';renderNetworkStatus();
+  socket.onopen=()=>{if(socket===networkSocket){networkLocale=settings.language;socket.send(JSON.stringify({type:'join',room,name,locale:networkLocale}));}};
+  socket.onmessage=({data})=>{
+    if(socket!==networkSocket || typeof data!=='string' || data.length>4096) return;
+    let m;try{m=JSON.parse(data);}catch(_){return;}
+    if(m?.type==='ready') {networkReady=true;networkHasTranslation=m.translation===true;networkHasModeration=m.moderation==='enhanced';networkStatus='connected';syncNetworkLocale();renderNetworkStatus();renderCommunicationPhrases();return;}
+    if(m?.type==='notice' && ['blocked','nameBlocked','translationFiltered','busy','moderationUnavailable'].includes(m.code)) {networkStatus=m.code;renderNetworkStatus();return;}
+    if(!networkReady || typeof m?.name!=='string' || [...m.name].length>20) return;
+    if(m.type==='text' && typeof m.text==='string' && [...m.text].length<=250) communicationMessages.push({remote:true,name:m.name,text:m.text,translation:['translated','unavailable','original'].includes(m.translation)?m.translation:'original',locale:LANGUAGES.includes(m.locale)?m.locale:null});
+    else if(m.type==='builtPhrase' && validBuiltPhrase(m.parts)) communicationMessages.push({remote:true,name:m.name,parts:m.parts});
+    else if(m.type==='phrase' && phraseKeys.includes(m.phrase)) communicationMessages.push({remote:true,name:m.name,phrase:m.phrase});
+    else return;
+    if(communicationMessages.length>40) communicationMessages.shift();renderCommunicationMessages();playChime();
+  };
+  socket.onerror=()=>{if(socket===networkSocket){networkStatus='error';renderNetworkStatus();}};
+  socket.onclose=()=>{if(socket!==networkSocket)return;networkSocket=null;networkReady=false;networkLocale=null;networkHasTranslation=false;networkHasModeration=false;if(!['error','nameBlocked','moderationUnavailable'].includes(networkStatus))networkStatus='disconnected';renderNetworkStatus();renderCommunicationPhrases();};
+});
+$('chat-form').addEventListener('submit',e=>{
+  e.preventDefault();const el=$('chat-text'),text=el.value.trim();
+  if(!networkReady || !networkSocket || !text || performance.now()-lastNetworkSend<1200) return;
+  lastNetworkSend=performance.now();networkSocket.send(JSON.stringify({type:'text',text}));el.value='';
+});
+function openCommunication() {
+  if(!started) return;
+  if(document.pointerLockElement)document.exitPointerLock();heldAction=null;for(const key of Object.keys(keys)) keys[key]=false;
+  $('communication-overlay').hidden=false;renderCommunicationPhrases();
+}
+function closeCommunication() { $('communication-overlay').hidden=true; }
+$('btn-communication').addEventListener('click',openCommunication);
+$('communication-close').addEventListener('click',closeCommunication);
+applySettings(false);
+
 /* ------------------------------------------------------------ загрузка и старт */
 function loadImage(name) {
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
       // Minecraft foliage files are greyscale and receive their biome colour at render time.
-      const foliageTint = { 'oak-leaves': [0x62, 0xa9, 0x37], 'birch-leaves': [0x80, 0xa7, 0x55], 'spruce-leaves': [0x61, 0x99, 0x61] }[name];
+      const foliageTint = { 'oak-leaves': [0x62, 0xa9, 0x37], 'birch-leaves': [0x80, 0xa7, 0x55], 'spruce-leaves': [0x61, 0x99, 0x61], 'pine-leaves': [0x61, 0x99, 0x61] }[name];
       if (!foliageTint) images[name] = img;
       else {
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;
@@ -2364,18 +3628,43 @@ function loadImage(name) {
   });
 }
 
-$('btn-play').textContent = hasStoredWorld() ? '▶ Продолжить мир' : '▶ Играть';
+// One active tab owns write access. Secondary tabs can test communication
+// against the same saved world, but their edits are deliberately read-only.
+if (navigator.locks?.request) {
+  worldWritable = await new Promise(resolve => {
+    try {
+      navigator.locks.request('pixel-world-world-save-v4', {ifAvailable:true}, lock => {
+        resolve(!!lock);
+        // The browser releases the lock when this tab closes.
+        if (lock) return new Promise(() => {});
+      }).catch(()=>resolve(false));
+    } catch (_) { resolve(false); }
+  });
+}
+try { knownSavedWorld = !!(await saveStore.read()); }
+catch (_) {
+  $('btn-play').textContent = uiText(settings.language,'storageFailed');
+  $('btn-lobby-new').disabled = true;
+  await new Promise(() => {}); // Do not overwrite a save that could not be read.
+}
+$('btn-play').disabled = !worldWritable && !knownSavedWorld; $('btn-lobby-new').disabled = !worldWritable;
+if (!worldWritable) { $('btn-lobby-new').title=readOnlyNotice(settings.language); if(!knownSavedWorld) $('btn-play').title=readOnlyNotice(settings.language); }
+$('btn-play').textContent = hasStoredWorld() ? uiText(settings.language,'continue') : translate(settings.language,'play');
 const createNew = await lobbyChoice;
 $('lobby-content').hidden = true; $('loading-content').hidden = false;
 const loadingFrame = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 await loadingFrame();
 await Promise.all(TEXTURES.concat(MOB_TEXTURES).map(loadImage));
 await waitEngine();
-$('loading-status').textContent = createNew ? 'Создаём мир…' : 'Загружаем мир…';
+$('loading-status').textContent = uiText(settings.language,createNew?'creating':'loadingWorld');
 await loadingFrame();
-const hadSave = !createNew && loadWorld();
+const hadSave = !createNew && await loadWorld();
+if (!hadSave && !createNew && knownSavedWorld) {
+  $('loading-status').textContent = uiText(settings.language,'loadFailed');
+  await new Promise(() => {});
+}
 if (!hadSave) generateWorld(createNew ? Math.floor(Math.random() * 1000000000) : seed);
-$('loading-status').textContent = 'Строим ландшафт…';
+$('loading-status').textContent = uiText(settings.language,'terrain');
 await loadingFrame();
 buildAtlas();
 buildHand();
@@ -2392,13 +3681,14 @@ resize();
 selectTool(tool);
 const seedLabel = $('seed-label'); if (seedLabel) seedLabel.textContent = String(seed);
 updateStatLabel();
-if (!hadSave) toast('Зажми ЛКМ по блоку, чтобы добыть его. Добыча падает в инвентарь — ПКМ ставит оттуда.');
+if (!hadSave) toast(uiText(settings.language,'defaultHint'));
 $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 $('btn-sound').setAttribute('aria-pressed', String(soundOn));
-$('btn-sound').title = soundOn ? 'Звук включён (M)' : 'Звук выключен (M)';
+$('btn-sound').title = uiText(settings.language,soundOn?'soundOn':'soundOff')+' (M)';
 if (createNew) saveWorld(true);
-started = true; $('start-overlay').hidden = true;
-$('btn-save').disabled = false; $('btn-new').disabled = false;
+started = true; $('start-overlay').hidden = true; $('btn-communication').hidden=false;
+$('btn-save').disabled = !worldWritable; $('btn-new').disabled = !worldWritable;
+if(!worldWritable) { $('btn-save').title=readOnlyNotice(settings.language);$('btn-new').title=readOnlyNotice(settings.language);toast(readOnlyNotice(settings.language)); }
 if (coarsePointer) $('lock-chip').hidden = true;
 else $('lock-chip').hidden = false;
 
@@ -2414,7 +3704,8 @@ function animate(now) {
   requestAnimationFrame(animate);
   if (!started) { last = now; return; }
   const dt = Math.min(0.1, (now - last) / 1000);
-  last = now;
+  last = now; worldSimulationSeconds += dt;
+  updateMapSurvey(dt); updateHorizon(); updateMusic(dt);
 
   const vyBefore = player.vel.y;
   const groundedBefore = player.grounded;
@@ -2451,10 +3742,13 @@ function animate(now) {
     if (heldAction === 'place' && now - lastActionAt > 220) { lastActionAt = now; doPlace(); }
   }
   spreadGrass(dt);
+  updateWildGrowth(dt);
+  updateRestoration();
   updateBreakParticles(dt);
   updateDrops(dt, now / 1000);
   updateFallingVoxelTrees(dt);
   growPlantedTrees(now / 1000);
+  updateWildlife(dt);
   updateMobs(dt, now);
 
   const bob = player.grounded && hSpeed > 0.5 ? Math.sin(player.bobPhase * 2) * 0.045 : 0;
@@ -2478,18 +3772,22 @@ function animate(now) {
     highlight.visible = true;
     highlight.position.set(hit.cell[0] + 0.5, hit.cell[1] + 0.5, hit.cell[2] + 0.5);
     highlight.material.color.set(hit.type === 'block' && hit.tile === T.BEDROCK ? 0xff5555 : 0x101010);
-    const label = hit.type === 'decor'
-      ? (isTreeType(hit.decor.type) ? TOOL_NAMES[hit.decor.type] + ' (3 картинки)' : TOOL_NAMES[hit.decor.type])
-      : (hit.tile === T.GRASS ? 'Блок травы' : hit.tile === T.DIRT ? 'Земля' : hit.tile === T.STONE ? 'Камень' : hit.tile === T.LOG ? 'Бревно' : hit.tile === T.PLANKS ? 'Доски' : hit.tile === T.STONEBRICK ? 'Каменные кирпичи' : 'Бедрок — не добывается');
-    setHint(label + (hit.type === 'decor' && isTreeType(hit.decor.type) ? ' — зажми ЛКМ, чтобы срубить' : ' — ЛКМ ломать · ПКМ поставить'));
+    const label = hit.type==='decor' ? (itemDef(hit.decor.type)?.name || '') : hit.tile===T.ICE ? extraText(settings.language,'ice') : hit.tile===T.WET_SOIL ? extraText(settings.language,'wetSoil') : hit.tile===T.SNOW ? uiText(settings.language,'snow') : HUD_TILE_NAMES[hit.tile] ? itemDef(HUD_TILE_NAMES[hit.tile]).name : extraText(settings.language,'bedrock');
+    setHint(label+' · '+uiText(settings.language,'defaultHint'));
   } else {
     highlight.visible = false;
     const am = aimMob();
-    setHint(am ? MOB_DEFS[am.mob.type].name + ' — зажми ЛКМ, чтобы подтолкнуть' : DEFAULT_HINT);
+    setHint(am ? uiText(settings.language,am.mob.type)+' · '+uiText(settings.language,'defaultHint') : uiText(settings.language,'defaultHint'));
   }
 
   // статичное солнце: медленно ходит по небу (день/ночь) и не следует за камерой
   dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+  updateClimate(dt);
+  updateSnowpack(dt);
+  updateLakes(dt);
+  updateRunoff(dt);
+  updateRiverFlow(dt);
+  updateNaturalOverflow(dt);
   const sunAng = (dayTime - 0.25) * Math.PI * 2;   // 0.25 — восход, 0.5 — полдень, 0.75 — закат
   sunDir.set(Math.cos(sunAng), Math.sin(sunAng), 0.28).normalize();
   sun.position.copy(camera.position).addScaledVector(sunDir, 140);
@@ -2500,7 +3798,9 @@ function animate(now) {
   const cloudsVisible = daylight > 0.15;
   for (const cloud of clouds.children) { cloud.visible = cloudsVisible; cloud.position.x += dt * 0.6; if (cloud.position.x > WORLD_W + 8) cloud.position.x = -8; }
   const nightEl = $('night-overlay'); if (nightEl) nightEl.style.opacity = String((1 - daylight) * 0.82);
-  const dn = $('daynight'); if (dn) dn.textContent = daylight > 0.55 ? '☀ День' : daylight > 0.12 ? (dayTime < 0.5 ? '🌅 Утро' : '🌇 Вечер') : '🌙 Ночь';
+  const localTemp = worldTemperature(player.pos.x,player.pos.z), localWet = localPrecipitation(player.pos.x,player.pos.z);
+  const dn = $('daynight'); if (dn) dn.textContent = (daylight > 0.55 ? '☀ '+uiText(settings.language,'day') : daylight > 0.12 ? (dayTime < 0.5 ? '🌅 '+uiText(settings.language,'morning') : '🌇 '+uiText(settings.language,'evening')) : '🌙 '+uiText(settings.language,'night')) + ' · ' + Math.round(localTemp) + ' °C' + (localWet ? (localTemp <= 0 ? ' · ❄ '+uiText(settings.language,'snow') : ' · 🌧 '+uiText(settings.language,'rain')) : '');
+  const weather = $('weather-overlay'); if (weather) { const underRoof = groundTopAt(Math.floor(player.pos.x), Math.floor(player.pos.z), WORLD_H - 1) > player.pos.y + EYE; weather.className = 'weather-overlay ' + (localWet && !underRoof ? (localTemp <= 0 ? 'snow' : 'rain') : ''); }
   if (hurtFlashT > 0) { hurtFlashT = Math.max(0, hurtFlashT - dt); }
   const hf = $('hurt-flash'); if (hf) hf.classList.toggle('show', hurtFlashT > 0);
 
@@ -2511,6 +3811,9 @@ function animate(now) {
       Math.floor(player.pos.x) + ' · ' + Math.floor(player.pos.y) + ' · ' + Math.floor(player.pos.z) + (player.fly ? ' ✈' : '');
   }
 
+  updateChunkWindow();
+  updateChunkPrefetch(dt);
+  updateWaterMeshes();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(animate);

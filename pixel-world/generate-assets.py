@@ -38,6 +38,19 @@ def blank():
     return [[TRANSPARENT] * SIZE for _ in range(SIZE)]
 
 
+def make_map_icon():
+    pixels = blank()
+    for y in range(2, 14):
+        for x in range(2, 14):
+            color = (88, 63, 36, 255) if x in (2, 13) or y in (2, 13) else (225, 207, 154, 255)
+            if 4 <= x <= 11 and 4 <= y <= 11:
+                color = (87, 145, 91, 255) if x < 8 + (y // 4) % 2 else (87, 142, 166, 255)
+            if (x, y) in ((7, 6), (8, 6), (7, 7), (8, 7)):
+                color = (185, 50, 42, 255)
+            pixels[y][x] = color
+    return pixels
+
+
 def from_map(rows, palette):
     assert len(rows) == SIZE, f"нужно {SIZE} строк, получено {len(rows)}"
     out = []
@@ -68,8 +81,8 @@ def write_png(path, pixels):
 
 # ------------------------------------------------------------------ блоки
 DIRT_SHADES = ["#8a5a33", "#7a4e2b", "#96683c", "#6e4525", "#845631"]
-GRASS_SHADES = ["#5da244", "#4c8f36", "#6db355", "#3f7d2c"]
-GRASS_DEEP = ["#437f31", "#386c29"]
+GRASS_SHADES = ["#6d8c48", "#648342", "#799651", "#597b3b"]
+GRASS_DEEP = ["#526f38", "#496532"]
 PEBBLES = {
     1: [(2, 9), (3, 9), (11, 12), (12, 12), (6, 14), (13, 7), (4, 13)],
     2: [(5, 8), (6, 8), (12, 10), (3, 12), (9, 14), (10, 14), (14, 13)],
@@ -95,6 +108,42 @@ def dirt_pixel(rng, x, y, variant):
     return rgba(rng.choice(DIRT_SHADES))
 
 
+def make_water():
+    rng = random.Random(6001)
+    return [[rgba(rng.choice(["#347e9f", "#3889a7", "#4291aa", "#4e9bb0"])) for _ in range(SIZE)] for _ in range(SIZE)]
+
+
+def make_bucket(full=False):
+    px = blank()
+    edge, metal, light = rgba("#39424b"), rgba("#9aa5aa"), rgba("#d1d9d9")
+    blue = rgba("#3990b7")
+    for x in range(5, 11): px[2][x] = edge
+    for y in range(3, 7): px[y][4] = edge; px[y][11] = edge
+    for x in range(3, 13): px[6][x] = edge
+    for y in range(7, 14):
+        for x in range(4, 12): px[y][x] = edge if x in (4,11) or y == 13 else light if x == 5 else metal
+    if full:
+        for y in range(7, 10):
+            for x in range(5, 11): px[y][x] = blue
+        for x in (6, 9): px[7][x] = rgba("#8ed5e1")
+    return px
+
+
+def make_ice():
+    rng = random.Random(6003)
+    return [[rgba(rng.choice(["#a4d2df", "#b9e0e9", "#92c6d7", "#cce9ee", "#9acbd9"])) for _ in range(SIZE)] for _ in range(SIZE)]
+
+
+def make_snow():
+    rng = random.Random(6004)
+    return [[rgba(rng.choice(["#edf6f8", "#e4f0f4", "#f7fbfc", "#dcebf1"])) for _ in range(SIZE)] for _ in range(SIZE)]
+
+
+def make_wet_soil():
+    rng = random.Random(6002)
+    return [[rgba(rng.choice(["#45392e", "#514235", "#5c4b3a", "#39362f", "#596052"])) for _ in range(SIZE)] for _ in range(SIZE)]
+
+
 def make_dirt_block(variant):
     rng = random.Random(4000 + variant * 131)
     return [[dirt_pixel(rng, x, y, variant) for x in range(SIZE)] for y in range(SIZE)]
@@ -112,7 +161,7 @@ def make_grass_block(variant):
                 if y == d - 1:
                     px[y][x] = rgba(rng.choice(GRASS_DEEP))
                 elif rng.random() < 0.12:
-                    px[y][x] = rgba("#7cc264")  # блик травинки
+                    px[y][x] = rgba("#8ca55e")  # блик травинки
                 else:
                     px[y][x] = rgba(rng.choice(GRASS_SHADES))
             elif y == d and rng.random() < 0.45:
@@ -130,12 +179,24 @@ def make_grass_top(variant):
         for x in range(SIZE):
             r = rng.random()
             if r < 0.10:
-                px[y][x] = rgba("#7cc264")   # светлая травинка
+                px[y][x] = rgba("#8ca55e")   # светлая травинка
             elif r < 0.18:
                 px[y][x] = rgba(rng.choice(GRASS_DEEP))
             else:
                 px[y][x] = rgba(rng.choice(GRASS_SHADES))
     return px
+
+
+def make_biome_grass(variant, zone, side=False):
+    # Recolour only grass pixels; the soil of the side texture is unchanged.
+    original = GRASS_SHADES + GRASS_DEEP + ["#8ca55e"]
+    palettes = {
+        "cold": ["#d9e9e9", "#d0e0e2", "#e6f2ef", "#c6d9dd", "#adc7ce", "#9db8c2", "#f2f8f4"],
+        "warm": ["#9b9a4a", "#8a8e42", "#b0a95a", "#7e863d", "#747a35", "#686e32", "#c0b769"],
+    }
+    source = make_grass_block(variant) if side else make_grass_top(variant)
+    replacement = {rgba(a): rgba(b) for a, b in zip(original, palettes[zone])}
+    return [[replacement.get(p, p) for p in row] for row in source]
 
 
 STONE_SHADES = ["#7d7d7d", "#6f6f6f", "#8a8a8a", "#757575", "#666666"]
@@ -602,7 +663,7 @@ def make_hand_tool(kind, head, dark):
 
 
 # ------------------------------------------------------------------ декор: пучки травы (3 картинки)
-TUFT_SHADES = {"dark": "#2e7d32", "mid": "#43a047", "tip": "#a5d6a7"}
+TUFT_SHADES = {"dark": "#496532", "mid": "#6d8c48", "tip": "#91a968"}
 # Травинки строго ВЕРТИКАЛЬНЫЕ и зеркально симметричные (пары x и 15-x одной высоты):
 # без наклонов и без утолщения только в одну сторону — иначе пучок «смотрит» влево/вправо.
 TUFT_BLADES = {
@@ -637,7 +698,7 @@ def make_tuft(variant):
                 px[y][xx] = rgba(color)
     # тёмная основа пучка — после всех травинок, чтобы картинка оставалась симметричной
     for (cx, _height) in TUFT_BLADES[variant]:
-        px[SIZE - 1][cx] = rgba("#1b5e20")
+        px[SIZE - 1][cx] = rgba("#415d2f")
     return px
 
 
@@ -725,7 +786,7 @@ def spruce_layer(variant, widths, layer):
 
 # ------------------------------------------------------------------ другие деревья: по ТРИ картинки 16x16
 TREE_PALETTES = {
-    "oak": {"dark": "#2f6b2f", "mid": "#3f8f3a", "light": "#57a84b", "hi": "#7cc264",
+    "oak": {"dark": "#2f6b2f", "mid": "#3f8f3a", "light": "#57a84b", "hi": "#8ca55e",
             "trunk": "#6d4c2f", "trunk_dark": "#4e3520"},
     "birch": {"dark": "#3d7d2e", "mid": "#548f3c", "light": "#6db355", "hi": "#a5d6a7",
               "trunk": "#f0ede4", "trunk_dark": "#d9d4c5"},
@@ -1042,6 +1103,25 @@ def make_cover(tiles):
     return buf
 
 
+def make_sapling(kind):
+    """Отдельный маленький саженец, а не нижняя часть взрослого дерева."""
+    colors = {
+        "oak": ("#507b34", "#6f9a48", "#8bb65e", "#725137"),
+        "birch": ("#6f994a", "#93b965", "#bad48b", "#d4cdb8"),
+        "pine": ("#315d48", "#47805d", "#6c9b73", "#70503c"),
+        "spruce": ("#2f5838", "#407747", "#62945b", "#604532"),
+    }
+    dark, leaf, light, trunk = map(rgba, colors[kind])
+    px = blank()
+    for y in range(7, 16):
+        px[y][7] = trunk; px[y][8] = trunk
+    for y in range(3, 11):
+        radius = (1 if y < 5 else 2 if y < 8 else 3) if kind in ("pine", "spruce") else (2 if y < 5 or y > 8 else 3)
+        for x in range(8 - radius, 8 + radius):
+            px[y][x] = dark if x in (8-radius, 7+radius) or y == 10 else light if (x + 2*y) % 7 == 0 else leaf
+    return px
+
+
 def tree_texture_variant(pixels, variant, foliage=False):
     """Сдвиг и отражение выбранного рисунка без изменения размера или палитры."""
     if variant == 1:
@@ -1058,6 +1138,9 @@ def main():
     for v in (1, 2, 3):
         tiles[f"grass-block-{v}"] = make_grass_block(v)
         tiles[f"grass-top-{v}"] = make_grass_top(v)
+        for zone in ("cold", "warm"):
+            tiles[f"{zone}-grass-top-{v}"] = make_biome_grass(v, zone)
+            tiles[f"{zone}-grass-block-{v}"] = make_biome_grass(v, zone, True)
         tiles[f"dirt-block-{v}"] = make_dirt_block(v)
         tiles[f"stone-block-{v}"] = make_stone_block(v)
         tiles[f"tuft-{v}"] = make_tuft(v)
@@ -1065,6 +1148,14 @@ def main():
         tiles[f"spruce-{v}-top"] = spruce_layer(v, SPRUCE_TOP_W, 0)
         tiles[f"spruce-{v}-mid"] = spruce_layer(v, SPRUCE_MID_W, 1)
         tiles[f"spruce-{v}-bottom"] = spruce_layer(v, SPRUCE_BOTTOM_W, 2)
+    for kind in ("oak", "birch", "pine", "spruce"):
+        tiles[f"{kind}-sapling"] = make_sapling(kind)
+    tiles["bucket"] = make_bucket()
+    tiles["water-bucket"] = make_bucket(True)
+    tiles["ice"] = make_ice()
+    tiles["snow"] = make_snow()
+    tiles["water"] = make_water()
+    tiles["wet-soil"] = make_wet_soil()
     tiles["log"] = make_log()
     for kind in ("birch", "pine", "spruce"):
         tiles[f"{kind}-log"] = make_tree_bark(kind)
@@ -1086,6 +1177,7 @@ def main():
     tiles["workbench"] = make_workbench()
     tiles["sand"] = make_surface_block("#dbc984", ["#cfbd78", "#eadba0", "#c4b173"], 401)
     tiles["clay"] = make_surface_block("#a1a9b3", ["#8e99a5", "#bbc0c5", "#7f8d9a"], 402)
+    tiles["map"] = make_map_icon()
     tiles["stick"] = make_stick()
     tiles["wood-pick"] = make_pickaxe("#9a6b3f", "#6d4c2f")
     tiles["stone-pick"] = make_pickaxe("#8d8d8d", "#5f5f5f")
@@ -1114,6 +1206,7 @@ def main():
         "log": "log_oak", "log-top": "log_oak_top", "oak-leaves": "leaves_oak_opaque",
         "birch-log": "log_birch", "birch-log-top": "log_birch_top", "birch-leaves": "leaves_birch_opaque",
         "spruce-log": "log_spruce", "spruce-log-top": "log_spruce_top", "spruce-leaves": "leaves_spruce_opaque",
+        "pine-log": "log_spruce", "pine-log-top": "log_spruce_top", "pine-leaves": "leaves_spruce_opaque",
     }
     for target, source in original_textures.items():
         shutil.copyfile(HERE / "minecraft-textures" / f"{source}.png", ASSETS / f"{target}.png")

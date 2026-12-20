@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Пиксельный мир 3D — от первого лица, блоки 16×16</title>
+<title data-ui="title">Пиксельный мир 3D</title>
 <meta name="description" content="Трёхмерный пиксельный мир от первого лица, как в Minecraft: блоки 16×16 (земля и трава), деревья из блоков с текстурами 16×16, пучки травы и цветы. Ломай и ставь блоки, сажай деревья.">
 <meta property="og:title" content="Пиксельный мир 3D — от первого лица">
 <meta property="og:description" content="Вид из глаз по кубическому миру из блоков 16×16: трава, земля, деревья, пучки травы и цветы.">
@@ -15,27 +15,29 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="../index.html" title="Все игры">
+  <a class="brand" href="../index.html" title="Все игры" data-extra-title="allGames">
     <img class="px" src="assets/grass-block-1.png" width="32" height="32" alt="">
-    <span class="brand-text"><b>Пиксельный мир 3D</b></span>
+    <span class="brand-text"><b data-ui="title">Пиксельный мир 3D</b></span>
   </a>
   <div class="top-actions">
     <div class="engine-hud-slot" data-engine-badge></div>
-    <button id="btn-fullscreen" class="btn" type="button" aria-label="Полный экран" title="Полный экран">⛶</button>
+    <button id="btn-fullscreen" data-extra-title="fullscreen" class="btn" type="button" aria-label="Полный экран" title="Полный экран">⛶</button>
     <button id="btn-sound" class="btn" type="button" aria-pressed="true" title="Звук включён (M)" aria-label="Вкл/выкл звук">🔊</button>
-    <button id="btn-save" disabled class="btn" type="button">💾 Сохранить</button>
-    <button id="btn-new" disabled class="btn btn-accent" type="button">🌱 Новый мир</button>
+    <button id="btn-save" disabled class="btn" type="button" data-i18n="saveWorld">💾 Сохранить</button>
+    <button id="btn-new" disabled class="btn btn-accent" type="button" data-i18n="newWorld">🌱 Новый мир</button>
+    <button id="btn-settings" class="btn" type="button" data-i18n-title="settings" title="Настройки" aria-label="Настройки">⚙</button>
   </div>
 </header>
 
 <main class="layout">
-  <section class="stage" id="stage" aria-label="Трёхмерный пиксельный мир от первого лица">
+  <section class="stage" id="stage" aria-label="Трёхмерный пиксельный мир от первого лица" data-ui-title="title">
     <div id="gl"></div>
+    <div class="weather-overlay" id="weather-overlay" aria-hidden="true"></div>
     <div class="crosshair" aria-hidden="true"></div>
     <div class="hurt-flash" id="hurt-flash" aria-hidden="true"></div>
     <div class="night-overlay" id="night-overlay" aria-hidden="true"></div>
-    <div class="health" id="health" aria-label="Здоровье"><div class="health-fill" id="health-fill"></div><span class="health-label" id="health-label">❤ 100</span></div>
-    <div class="daynight" id="daynight" aria-label="Время суток"></div>
+    <div class="health" id="health" aria-label="Здоровье" data-extra-title="health"><div class="health-fill" id="health-fill"></div><span class="health-label" id="health-label">❤ 100</span></div>
+    <div class="daynight" id="daynight" aria-label="Время суток" data-extra-title="time"></div>
     <div class="minebar" id="minebar"><div class="minefill" id="minefill"></div></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -43,78 +45,80 @@
       <div class="start-card">
         <div id="lobby-content">
           <img class="px" src="assets/grass-block-1.png" width="64" height="64" alt="">
-          <h2>Пиксельный мир 3D</h2>
-          <p>Лобби · Исследуй мир, добывай ресурсы и создавай предметы.</p>
+          <h2 data-ui="title">Пиксельный мир 3D</h2>
+          <p data-ui="lobby">Исследуй мир, добывай ресурсы и создавай предметы.</p>
           <div class="lobby-actions">
-            <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
-            <button id="btn-lobby-new" class="btn" type="button">🌱 Новый мир</button>
+            <button id="btn-play" disabled class="btn btn-accent big" type="button">▶ Играть</button>
+            <button id="btn-lobby-new" disabled class="btn" type="button" data-i18n="newWorld">🌱 Новый мир</button>
           </div>
-          <p class="start-keys">WASD — движение · мышь — обзор · E — инвентарь<br>На телефоне используй экранные кнопки.</p>
+          <p class="start-keys" data-ui="lobbyKeys">WASD — движение · мышь — обзор · E — инвентарь</p>
         </div>
         <div id="loading-content" class="loading-content" hidden role="status" aria-live="polite">
           <div class="loading-block" aria-hidden="true">🌱</div>
-          <h2>Загрузка мира</h2>
-          <p id="loading-status">Подготавливаем ресурсы…</p>
+          <h2 data-i18n="loading">Загрузка мира</h2>
+          <p id="loading-status" data-ui="preparing">Подготавливаем ресурсы…</p>
         </div>
       </div>
     </div>
-    <button id="lock-chip" class="lock-chip" type="button" hidden>🖱 Захватить мышь</button>
+    <button id="lock-chip" class="lock-chip" type="button" data-extra="capture" hidden>🖱 Захватить мышь</button>
 
-    <div class="hotbar" id="hotbar" aria-label="Панель инструментов"></div>
+    <button id="btn-communication" class="communication-chip" type="button" data-i18n-title="chat" title="Общение" aria-label="Общение" hidden>💬</button>
+    <button id="layout-done" class="layout-done" type="button" data-i18n="done" hidden>Готово</button>
+    <div class="hotbar" id="hotbar" aria-label="Панель инструментов" data-extra-title="hotbar"></div>
 
-    <div class="touch-controls" aria-label="Сенсорное управление">
+    <div class="touch-controls" aria-label="Сенсорное управление" data-ui-title="controls">
       <div class="touch-pad">
-        <button type="button" data-hold="forward" aria-label="Вперёд">▲</button>
+        <button type="button" data-hold="forward" data-extra-title="up" aria-label="Вперёд">▲</button>
         <div>
-          <button type="button" data-hold="left" aria-label="Влево">◀</button>
-          <button type="button" data-hold="back" aria-label="Назад">▼</button>
-          <button type="button" data-hold="right" aria-label="Вправо">▶</button>
+          <button type="button" data-hold="left" data-extra-title="left" aria-label="Влево">◀</button>
+          <button type="button" data-hold="back" data-extra-title="down" aria-label="Назад">▼</button>
+          <button type="button" data-hold="right" data-extra-title="right" aria-label="Вправо">▶</button>
         </div>
       </div>
       <div class="touch-actions">
-        <button type="button" id="btn-break" aria-label="Сломать блок в центре">⛏</button>
-        <button type="button" id="btn-place" aria-label="Поставить блок в центр">＋</button>
-        <button type="button" data-hold="jump" aria-label="Прыжок">⬆</button>
+        <button type="button" id="btn-break" data-extra-title="break" aria-label="Сломать блок в центре">⛏</button>
+        <button type="button" id="btn-place" data-extra-title="place" aria-label="Поставить блок в центр">＋</button>
+        <button type="button" data-hold="jump" data-extra-title="jump" aria-label="Прыжок">⬆</button>
       </div>
     </div>
   </section>
 
-  <aside class="panel" aria-label="Справка по блокам и мобам">
-    <h2>Блоки 16×16</h2>
-    <p class="panel-note">Каждый блок — картинка 16×16 пикселей. У травы и земли — по 3 варианта.</p>
+  <aside class="panel" aria-label="Справка по блокам и мобам" data-ui-title="controls">
+    <h2 data-ui="blocks">Блоки 16×16</h2>
+    <p class="panel-note" data-ui="blocksInfo">Текстуры блоков имеют размер 16×16.</p>
     <div class="sprites">
-      <figure><img class="px" src="assets/grass-block-1.png" width="48" height="48" alt="Блок травы, вариант 1"><figcaption>трава-1</figcaption></figure>
-      <figure><img class="px" src="assets/grass-block-2.png" width="48" height="48" alt="Блок травы, вариант 2"><figcaption>трава-2</figcaption></figure>
-      <figure><img class="px" src="assets/grass-block-3.png" width="48" height="48" alt="Блок травы, вариант 3"><figcaption>трава-3</figcaption></figure>
-      <figure><img class="px" src="assets/dirt-block-1.png" width="48" height="48" alt="Блок земли, вариант 1"><figcaption>земля-1</figcaption></figure>
-      <figure><img class="px" src="assets/dirt-block-2.png" width="48" height="48" alt="Блок земли, вариант 2"><figcaption>земля-2</figcaption></figure>
-      <figure><img class="px" src="assets/dirt-block-3.png" width="48" height="48" alt="Блок земли, вариант 3"><figcaption>земля-3</figcaption></figure>
-      <figure><img class="px" src="assets/log.png" width="48" height="48" alt="Бревно, бок"><figcaption>бревно</figcaption></figure>
-      <figure><img class="px" src="assets/log-top.png" width="48" height="48" alt="Бревно, торец с кольцами"><figcaption>торец</figcaption></figure>
-      <figure><img class="px" src="assets/planks.png" width="48" height="48" alt="Доски"><figcaption>доски</figcaption></figure>
-      <figure><img class="px" src="assets/stonebrick.png" width="48" height="48" alt="Каменные кирпичи"><figcaption>кирпичи</figcaption></figure>
+      <figure><img class="px" src="assets/grass-block-1.png" width="48" height="48" alt="Блок травы, вариант 1" data-ui-item="grass"><figcaption data-ui-item="grass">трава-1</figcaption></figure>
+      <figure><img class="px" src="assets/grass-block-2.png" width="48" height="48" alt="Блок травы, вариант 2" data-ui-item="grass"><figcaption data-ui-item="grass">трава-2</figcaption></figure>
+      <figure><img class="px" src="assets/grass-block-3.png" width="48" height="48" alt="Блок травы, вариант 3" data-ui-item="grass"><figcaption data-ui-item="grass">трава-3</figcaption></figure>
+      <figure><img class="px" src="assets/dirt-block-1.png" width="48" height="48" alt="Блок земли, вариант 1" data-ui-item="dirt"><figcaption data-ui-item="dirt">земля-1</figcaption></figure>
+      <figure><img class="px" src="assets/dirt-block-2.png" width="48" height="48" alt="Блок земли, вариант 2" data-ui-item="dirt"><figcaption data-ui-item="dirt">земля-2</figcaption></figure>
+      <figure><img class="px" src="assets/dirt-block-3.png" width="48" height="48" alt="Блок земли, вариант 3" data-ui-item="dirt"><figcaption data-ui-item="dirt">земля-3</figcaption></figure>
+      <figure><img class="px" src="assets/log.png" width="48" height="48" alt="Бревно, бок" data-ui-item="log"><figcaption data-ui-item="log">бревно</figcaption></figure>
+      <figure><img class="px" src="assets/log-top.png" width="48" height="48" alt="Бревно, торец с кольцами" data-ui-item="log"><figcaption data-ui-item="log">торец</figcaption></figure>
+      <figure><img class="px" src="assets/planks.png" width="48" height="48" alt="Доски" data-ui-item="planks"><figcaption data-ui-item="planks">доски</figcaption></figure>
+      <figure><img class="px" src="assets/stonebrick.png" width="48" height="48" alt="Каменные кирпичи" data-ui-item="stonebrick"><figcaption data-ui-item="stonebrick">кирпичи</figcaption></figure>
     </div>
 
-    <h3>Деревья из блоков</h3>
-    <p class="panel-note">Молодой саженец постепенно вырастает в дерево из блоков древесины и листвы. Дуб, берёза, сосна и ель отличаются формой и древесиной. Для роста дереву нужно место.</p>
+    <h3 data-ui="trees">Деревья из блоков</h3>
+    <p class="panel-note" data-ui="treeInfo">Саженцам нужно место для роста.</p>
     <div class="sprites">
-      <figure><img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt="Ёлочка"><figcaption>ёлочка</figcaption></figure>
-      <figure><img class="px" src="assets/oak-1-mid.png" width="48" height="48" alt="Дуб"><figcaption>дуб</figcaption></figure>
-      <figure><img class="px" src="assets/birch-1-mid.png" width="48" height="48" alt="Берёза"><figcaption>берёза</figcaption></figure>
-      <figure><img class="px" src="assets/pine-1-mid.png" width="48" height="48" alt="Сосна"><figcaption>сосна</figcaption></figure>
+      <figure><img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt="Ёлочка" data-ui-item="spruce"><figcaption data-ui-item="spruce">ёлочка</figcaption></figure>
+      <figure><img class="px" src="assets/oak-1-mid.png" width="48" height="48" alt="Дуб" data-ui-item="oak"><figcaption data-ui-item="oak">дуб</figcaption></figure>
+      <figure><img class="px" src="assets/birch-1-mid.png" width="48" height="48" alt="Берёза" data-ui-item="birch"><figcaption data-ui-item="birch">берёза</figcaption></figure>
+      <figure><img class="px" src="assets/pine-1-mid.png" width="48" height="48" alt="Сосна" data-ui-item="pine"><figcaption data-ui-item="pine">сосна</figcaption></figure>
     </div>
 
-    <h3>Мобы</h3>
-    <p class="panel-note">Свинья, корова, овца и курица бродят по лугам, щиплют траву и убегают от подталкивания ЛКМ. Мордочки — картинки 16×16.</p>
+    <h3 data-ui="mobs">Мобы</h3>
+    <p class="panel-note" data-ui="mobsInfo">Животные гуляют по миру.</p>
     <div class="sprites">
-      <figure><img class="px" src="assets/mob-pig-face.png" width="48" height="48" alt="Свинья"><figcaption>свинья</figcaption></figure>
-      <figure><img class="px" src="assets/mob-cow-face.png" width="48" height="48" alt="Корова"><figcaption>корова</figcaption></figure>
-      <figure><img class="px" src="assets/mob-sheep-face.png" width="48" height="48" alt="Овца"><figcaption>овца</figcaption></figure>
-      <figure><img class="px" src="assets/mob-chicken-face.png" width="48" height="48" alt="Курица"><figcaption>курица</figcaption></figure>
+      <figure><img class="px" src="assets/mob-pig-face.png" width="48" height="48" alt="Свинья" data-ui-title="pig"><figcaption data-ui="pig">свинья</figcaption></figure>
+      <figure><img class="px" src="assets/mob-cow-face.png" width="48" height="48" alt="Корова" data-ui-title="cow"><figcaption data-ui="cow">корова</figcaption></figure>
+      <figure><img class="px" src="assets/mob-sheep-face.png" width="48" height="48" alt="Овца" data-ui-title="sheep"><figcaption data-ui="sheep">овца</figcaption></figure>
+      <figure><img class="px" src="assets/mob-chicken-face.png" width="48" height="48" alt="Курица" data-ui-title="chicken"><figcaption data-ui="chicken">курица</figcaption></figure>
     </div>
 
-    <h3>Управление</h3>
-    <ul class="controls-list">
+    <h3 data-ui="controls">Управление</h3>
+    <ul class="controls-list" data-ui="controlsInfo">
       <li><b>Мышь</b> — обзор (клик по миру захватывает курсор)</li>
       <li><b>W A S D</b> — идти · <b>Пробел</b> — прыжок · <b>Shift</b> — бег</li>
       <li><b>F</b> — полёт вкл/выкл</li>
@@ -125,29 +129,88 @@
   </aside>
 </main>
 
+
+<div id="settings-overlay" class="map-overlay" hidden>
+ <section class="settings-window" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="map-header"><h2 id="settings-title" data-i18n="settings">Настройки</h2><button id="settings-close" type="button" data-i18n-title="close">✕</button></div>
+  <div class="settings-grid">
+   <label><span data-i18n="language">Язык</span><select id="settings-language"><option value="ru">Русский</option><option value="en-US">English (US)</option><option value="es">Español</option><option value="pt-BR">Português (Brasil)</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="hi">हिन्दी</option><option value="ar">العربية</option><option value="zh-CN">简体中文</option><option value="ja">日本語</option></select></label>
+   <label><span data-i18n="master">Общая громкость</span><input id="settings-master" type="range" min="0" max="100" step="1"><output></output></label>
+   <label><span data-i18n="effects">Звуки</span><input id="settings-effects" type="range" min="0" max="100" step="1"><output></output></label>
+   <label><span data-i18n="music">Музыка</span><input id="settings-music" type="range" min="0" max="100" step="1"><output></output></label>
+   <label><span data-i18n="fov">Поле зрения</span><input id="settings-fov" type="range" min="55" max="100" step="1"><output></output></label>
+   <label><span data-i18n="quality">Разрешение</span><input id="settings-quality" type="range" min="0.5" max="2" step="0.1"><output></output></label>
+   <label><span data-i18n="sensitivity">Чувствительность</span><input id="settings-sensitivity" type="range" min="30" max="200" step="5"><output></output></label>
+   <label><span data-i18n="buttonSize">Размер кнопок</span><input id="settings-buttonSize" type="range" min="70" max="150" step="5"><output></output></label>
+   <label class="settings-check"><span data-i18n="invert">Инверсия по вертикали</span><input id="settings-invertY" type="checkbox"></label>
+  </div>
+  <p class="settings-note" data-i18n="localizationNote"></p>
+  <div class="map-controls"><button id="settings-edit" type="button" data-i18n="editButtons">Переместить кнопки</button><button id="settings-reset-buttons" type="button" data-i18n="resetButtons">Сбросить кнопки</button><button id="settings-reset" type="button" data-i18n="reset">Сбросить</button></div>
+ </section>
+</div>
+<div id="communication-overlay" class="map-overlay" hidden>
+ <section class="settings-window" role="dialog" aria-modal="true" aria-labelledby="communication-title">
+  <div class="map-header"><h2 id="communication-title" data-i18n="chat">Общение</h2><button id="communication-close" type="button" data-i18n-title="close">✕</button></div>
+  <p data-chat-i18n="remoteInfo"></p>
+  <div class="chat-connect">
+    <label><span data-chat-i18n="server"></span><input id="chat-server" value="/chat" maxlength="300" autocomplete="url"></label>
+    <label><span data-chat-i18n="room"></span><input id="chat-room" maxlength="32" pattern="[A-Za-z0-9_-]{4,32}" autocomplete="off"></label>
+    <label><span data-chat-i18n="nickname"></span><input id="chat-name" maxlength="20" autocomplete="nickname"></label>
+    <button id="chat-connect" type="button" data-chat-i18n="connect"></button>
+  </div>
+  <p id="chat-network-status" role="status"></p><p id="chat-translation-status" role="status"></p><p id="chat-moderation-status" role="status"></p><p class="chat-warning" data-chat-i18n="security"></p><p class="chat-warning" data-chat-i18n="translationPrivacy"></p>
+  <p class="chat-warning" data-chat-i18n="localInfo"></p><p id="communication-status" role="status"></p>
+  <div id="communication-messages" class="communication-messages" aria-live="polite"></div>
+  <form id="chat-form" class="chat-send"><input id="chat-text" maxlength="250" data-chat-placeholder="message" autocomplete="off"><button id="chat-send" type="submit" data-chat-i18n="send" disabled></button></form>
+  <div id="communication-phrases" class="map-controls"></div>
+  <section class="phrase-builder" aria-labelledby="builder-title">
+   <h3 id="builder-title"></h3>
+   <div class="chat-connect">
+    <label><span id="builder-label-action"></span><select id="builder-action"></select></label>
+    <label><span id="builder-label-topic"></span><select id="builder-topic"></select></label>
+    <label><span id="builder-label-place"></span><select id="builder-place"></select></label>
+    <button id="builder-send" type="button"></button>
+   </div>
+   <p><span id="builder-label-preview"></span>: <output id="builder-preview"></output></p>
+  </section>
+ </section>
+</div>
+
+<div id="map-overlay" class="map-overlay" hidden>
+  <section class="map-window" role="dialog" aria-modal="true" aria-labelledby="map-title">
+    <div class="map-header"><h2 id="map-title" data-i18n="map">Карта мира</h2><button id="map-close" type="button" aria-label="Закрыть карту" data-i18n-title="close">✕</button></div>
+    <p data-i18n="mapHelp">Открытые земли сохраняются. Нажми на карту, чтобы поставить метку.</p>
+    <canvas id="world-map" width="512" height="512" aria-label="Исследованная карта мира" data-i18n-title="map"></canvas>
+    <div class="map-controls"><button id="map-left" type="button">◀</button><button id="map-up" type="button">▲</button><button id="map-down" type="button">▼</button><button id="map-right" type="button">▶</button><button id="map-out" type="button">−</button><button id="map-in" type="button">＋</button><button id="map-center" type="button">Я</button></div>
+    <div class="map-controls"><input id="map-name" maxlength="32" placeholder="Название метки" data-i18n-placeholder="mapName" aria-label="Название метки" data-i18n-title="mapName"><button id="map-here" type="button" data-i18n="markHere">Метка здесь</button><button id="map-home" type="button" data-i18n="homeHere">Дом здесь</button></div>
+    <div id="map-coordinates" class="map-coordinates"></div><div id="map-markers" class="map-markers"></div>
+    <small data-ui="legend">Север сверху · серое — неисследованная область.</small>
+  </section>
+</div>
+
 <div class="inv-overlay" id="inv-overlay" hidden>
   <section class="inv-window mc-window" id="inventory-window" data-station="inventory" role="dialog" aria-modal="true" aria-labelledby="inv-title">
-    <div class="mc-titlebar"><h2 id="inv-title">Создание</h2><button id="btn-inv-close" class="inv-close" type="button" aria-label="Закрыть инвентарь">✕</button></div>
+    <div class="mc-titlebar"><h2 id="inv-title" data-ui="crafting">Создание</h2><button id="btn-inv-close" class="inv-close" type="button" aria-label="Закрыть инвентарь" data-i18n-title="close">✕</button></div>
     <div class="mc-upper">
-      <div class="mc-player-side"><div class="mc-player" aria-label="Персонаж"><img class="px" src="assets/player.png" alt="Персонаж"></div></div>
+      <div class="mc-player-side"><div class="mc-player" aria-label="Персонаж" data-i18n-title="player"><img class="px" src="assets/player.png" alt="Персонаж" data-i18n-alt="player"></div></div>
       <div class="mc-crafting">
-        <h3 class="mc-crafting-label">Создание</h3>
+        <h3 class="mc-crafting-label" data-ui="crafting">Создание</h3>
         <div class="mc-craft-area">
-          <div id="craft-grid" class="mc-craft-grid" aria-label="Сетка создания"></div>
+          <div id="craft-grid" class="mc-craft-grid" aria-label="Сетка создания" data-ui-title="crafting"></div>
           <span class="mc-arrow" aria-hidden="true"></span>
-          <button id="craft-result" class="mc-slot mc-result" type="button" aria-label="Создать предмет"></button>
+          <button id="craft-result" class="mc-slot mc-result" type="button" aria-label="Создать предмет" data-ui-title="craft"></button>
         </div>
-        <button id="recipe-toggle" class="mc-book" type="button" aria-controls="recipe-panel" aria-expanded="false" title="Книга рецептов">📖 <span>Рецепты</span></button>
+        <button id="recipe-toggle" class="mc-book" type="button" aria-controls="recipe-panel" aria-expanded="false" title="Книга рецептов" data-ui-title="recipeBook">📖 <span data-i18n="recipes">Рецепты</span></button>
       </div>
     </div>
     <div id="recipe-panel" class="mc-recipe-panel" hidden>
-      <div class="mc-recipe-heading">Книга рецептов <span>Выбери рецепт для сетки</span></div>
-      <div id="craft-list" class="craft-list" aria-label="Книга рецептов"></div>
+      <div class="mc-recipe-heading"><b data-ui="recipeBook">Книга рецептов</b> <span data-ui="chooseRecipe">Выбери рецепт для сетки</span></div>
+      <div id="craft-list" class="craft-list" aria-label="Книга рецептов" data-ui-title="recipeBook"></div>
     </div>
-    <div class="mc-inventory-header"><h2>Инвентарь</h2><span id="selected-item" aria-live="polite">Выбери предмет</span><button id="inv-move-mode" class="mc-action" type="button" aria-pressed="false">Вся стопка</button><button id="inv-drop-selected" class="mc-action" type="button" disabled>Выбросить</button></div>
-    <div id="inventory" class="inventory" aria-label="Предметы"></div>
-    <div id="inventory-hotbar" class="mc-inventory-hotbar" aria-label="Хотбар"></div>
-    <p class="mc-help">Перетащи предмет или нажми на две ячейки. «По одному» делит стопку; ПКМ тоже переносит по одному. Для крафта выбери предмет и ячейку сетки.</p>
+    <div class="mc-inventory-header"><h2 data-i18n="inventory">Инвентарь</h2><span id="selected-item" aria-live="polite">Выбери предмет</span><button id="inv-move-mode" class="mc-action" type="button" aria-pressed="false">Вся стопка</button><button id="inv-drop-selected" class="mc-action" type="button" data-i18n="drop" disabled>Выбросить</button></div>
+    <div id="inventory" class="inventory" aria-label="Предметы" data-i18n-title="inventory"></div>
+    <div id="inventory-hotbar" class="mc-inventory-hotbar" aria-label="Хотбар" data-extra-title="hotbar"></div>
+    <p class="mc-help" data-ui="inventoryHelp">Перетащи предмет или нажми две ячейки.</p>
   </section>
 </div>
 
