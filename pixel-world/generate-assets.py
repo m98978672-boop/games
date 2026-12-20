@@ -152,7 +152,9 @@ def make_dirt_block(variant):
 def make_grass_block(variant):
     """Uneven grassy turf with a dark root fringe and the original soil below."""
     rng = random.Random(2000 + variant * 131)
-    depths = GRASS_DEPTHS[variant]
+    depths = GRASS_DEPTHS[variant][:]
+    # Neighbouring variants share the same fringe height at each join.
+    depths[0] = depths[-1] = 4
     px = [[dirt_pixel(rng, x, y, variant) for x in range(SIZE)] for y in range(SIZE)]
     for x, depth in enumerate(depths):
         for y in range(depth):
@@ -176,6 +178,11 @@ def make_grass_top(variant):
         px[y][x] = rgba(shade)
         if y > 0 and rng.random() < .45:
             px[y-1][x] = rgba(shade)
+    # All variants share a matching periodic edge, so adjacent blocks and
+    # rotations meet without the hard contrasting tile boundaries.
+    edge = [GRASS_SHADES[i] for i in (0, 1, 0, 2, 0, 3, 0, 1, 1, 0, 3, 0, 2, 0, 1, 0)]
+    for i, color in enumerate(edge):
+        px[0][i] = px[15][i] = px[i][0] = px[i][15] = rgba(color)
     return px
 
 
