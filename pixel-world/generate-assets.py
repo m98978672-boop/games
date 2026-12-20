@@ -462,11 +462,11 @@ def spruce_layer(variant, widths, layer):
 # ------------------------------------------------------------------ другие деревья: по ТРИ картинки 16x16
 TREE_PALETTES = {
     "oak": {"dark": "#2f6b2f", "mid": "#3f8f3a", "light": "#57a84b", "hi": "#7cc264",
-            "trunk": "#6d4c2f", "trunk_dark": "#4e3520", "holes": 0.05},
+            "trunk": "#6d4c2f", "trunk_dark": "#4e3520"},
     "birch": {"dark": "#3d7d2e", "mid": "#548f3c", "light": "#6db355", "hi": "#a5d6a7",
-              "trunk": "#f0ede4", "trunk_dark": "#d9d4c5", "holes": 0.02},
+              "trunk": "#f0ede4", "trunk_dark": "#d9d4c5"},
     "pine": {"dark": "#1e4d3f", "mid": "#2e6b57", "light": "#3f8a6d", "hi": "#5da88a",
-             "trunk": "#5d4037", "trunk_dark": "#3e2723", "holes": 0.04},
+             "trunk": "#5d4037", "trunk_dark": "#3e2723"},
 }
 # Профили полуширины кроны по строкам: [верхняя картинка, средняя, нижняя]
 TREE_PROFILES = {
@@ -503,17 +503,16 @@ def tree_layer(kind, widths, layer):
             continue
         x0, x1 = 8 - w, 7 + w
         for x in range(x0, x1 + 1):
-            edge = x in (x0, x1)
-            if not edge and rng.random() < pal["holes"]:
-                continue   # дырка в кроне — дерево воздушнее
+            lx = min(x - x0, x1 - x)   # расстояние до ближайшего края — симметрия слева/справа
+            edge = lx == 0
             if edge:
                 color = pal["dark"]
-            elif x == x0 + 1 and y < 10:
-                color = pal["light"]
-            elif rng.random() < 0.09:
-                color = pal["hi"]
-            elif rng.random() < 0.08:
-                color = pal["dark"]
+            elif lx == 1 and y < 9:
+                color = pal["light"]   # светлый блик по центру кроны сверху
+            elif (lx + y) % 5 == 0 and y > 2:
+                color = pal["hi"]      # детерминированные светлые блики
+            elif (lx * 2 + y) % 7 == 0:
+                color = pal["dark"]    # детерминированные тёмные крапинки
             else:
                 color = pal["mid"]
             px[y][x] = rgba(color)

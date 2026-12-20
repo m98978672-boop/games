@@ -32,16 +32,8 @@ button { font: inherit; color: inherit; }
 .brand img { border: 2px solid #0c120b; background: #7ec8f7; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text b { font-size: 20px; letter-spacing: .02em; }
-.brand-text i { font-style: normal; font-size: 12px; color: var(--muted); }
-.top-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
-.stat {
-  background: var(--panel-2); border: 2px solid var(--line); padding: 4px 10px;
-  display: flex; flex-direction: column; line-height: 1.2; min-width: 92px;
-}
-.stat span { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-.stat b { font-size: 14px; font-variant-numeric: tabular-nums; }
-.stat.accent b { color: var(--accent); }
-.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.brand-text i { font-style: normal; font-size: 12px; color: var(--muted); display: none; }
+.top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
 .btn {
   background: var(--panel-2); border: 2px solid var(--line); padding: 8px 12px;
   cursor: pointer; font-weight: 600;
@@ -146,6 +138,14 @@ button { font: inherit; color: inherit; }
   color: #fff; text-shadow: 1px 1px 0 #000;
 }
 .hotbar button.is-empty img, .hotbar button.is-empty .eraser-icon { opacity: .35; }
+.hotbar button[aria-pressed="true"] { border-color: #fff; background: rgba(255,255,255,.28); box-shadow: 0 0 0 2px rgba(255,255,255,.55) inset; }
+.hotbar-inv {
+  flex: none; width: 52px; height: 52px; cursor: pointer; font-size: 24px;
+  background: rgba(124,194,100,.30); border: 2px solid var(--accent);
+  display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.hotbar-inv:hover { background: rgba(124,194,100,.5); }
+.hotbar-inv:active { transform: translateY(1px); }
 .minebar {
   position: absolute; left: 50%; top: calc(50% + 20px); transform: translateX(-50%);
   width: 120px; height: 8px; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.75);
@@ -177,11 +177,24 @@ button { font: inherit; color: inherit; }
 .craft-btn { flex: none; }
 .craft-btn:disabled { opacity: .45; cursor: default; }
 
-.stage-hint {
-  position: absolute; left: 10px; top: 10px; max-width: 46%;
-  background: rgba(16, 24, 14, .72); border: 2px solid rgba(255,255,255,.22);
-  padding: 5px 9px; font-size: 12px; color: var(--ink); pointer-events: none; z-index: 4;
+.inv-overlay {
+  position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 14, 7, .62); padding: 16px;
 }
+.inv-overlay[hidden] { display: none; }
+.inv-window {
+  width: min(560px, 94vw); max-height: 86vh; overflow-y: auto;
+  background: rgba(24, 36, 20, .98); border: 3px solid var(--line); padding: 18px 20px 22px;
+  box-shadow: 0 16px 50px rgba(0,0,0,.55); position: relative;
+}
+.inv-window h2 { margin: 4px 0 8px; font-size: 17px; text-transform: uppercase; letter-spacing: .05em; }
+.inv-window h2:not(:first-child) { margin-top: 18px; }
+.inv-close {
+  position: absolute; right: 10px; top: 10px; width: 34px; height: 34px; cursor: pointer;
+  background: var(--panel-2); border: 2px solid var(--line); font-size: 16px; line-height: 1;
+}
+.inv-close:hover { border-color: var(--accent); }
+.inv-window .panel-note { font-size: 12.5px; }
 
 .touch-controls {
   position: absolute; inset: auto 0 0 0; display: none; justify-content: space-between;
@@ -197,7 +210,6 @@ button { font: inherit; color: inherit; }
 .touch-actions { display: flex; flex-direction: column; gap: 6px; }
 @media (pointer: coarse) {
   .touch-controls { display: flex; }
-  .stage-hint { display: none; }
 }
 
 .panel {
