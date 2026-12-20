@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-20T17:10:04.012Z",
+  "updatedAt": "2026-12-20T21:24:59.089Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-20T17:10:04.012Z",
+    "lastRunAt": "2026-12-20T21:24:59.089Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 61,
+    "totalRuns": 62,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,590 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-e0ff2e2015",
+      "code": "W-193",
+      "category": "world",
+      "title": "«Чушь». Захарова ответила на отговорки по поводу стенограммы Макрона и Бернема и высказалась о кровавом Джокере в чемодане",
+      "summary": "«Чушь». Захарова ответила на отговорки по поводу стенограммы Макрона и Бернема и высказалась о кровавом Джокере в чемодане",
+      "body": [
+        "«Чушь». Захарова ответила на отговорки по поводу стенограммы Макрона и Бернема и высказалась о кровавом Джокере в чемодане. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/20/long-chush-zaharova-otvetila-na-otgovorki-po-povodu-stenogrammy-makrona-i-bernema-i-vyskazalas-o-krovavom-dzhokere-v-chemodane/",
+      "publishedAt": "2026-12-20T21:21:24.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/20/long-chush-zaharova-otvetila-na-otgovorki-po-povodu-stenogrammy-makrona-i-bernema-i-vyskazalas-o-krovavom-dzhokere-v-chemodane/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-193.svg",
+      "imageCaption": "Обложка рубрики: «Чушь». Захарова ответила на отговорки по поводу стенограммы Макрона и",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-02250e7ef3",
+      "code": "W-194",
+      "category": "world",
+      "title": "Президент Бразилии объяснил свой жест в адрес Трампа на саммите G20",
+      "summary": "Президент Бразилии объяснил свой жест в адрес Трампа на саммите G20",
+      "body": [
+        "Президент Бразилии объяснил свой жест в адрес Трампа на саммите G20. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/prezident-brazilii-ob-yasnil-svoy-zhest-v-adres-trampa-na-sammite-g20/",
+      "publishedAt": "2026-12-20T21:20:34.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/prezident-brazilii-ob-yasnil-svoy-zhest-v-adres-trampa-na-sammite-g20/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-194.svg",
+      "imageCaption": "Обложка рубрики: Президент Бразилии объяснил свой жест в адрес Трампа на саммите G20",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-b7ade93336",
+      "code": "W-195",
+      "category": "world",
+      "title": "Испанские ученые 50 дней шли вглубь Антарктиды и наткнулись на бюст Ленина",
+      "summary": "Испанские ученые 50 дней шли вглубь Антарктиды и наткнулись на бюст Ленина",
+      "body": [
+        "Испанские ученые 50 дней шли вглубь Антарктиды и наткнулись на бюст Ленина. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Из жизни"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/ispanskie-uchenye-50-dney-shli-vglub-antarktidy-i-natknulis-na-byust-lenina/",
+      "publishedAt": "2026-12-20T21:18:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/ispanskie-uchenye-50-dney-shli-vglub-antarktidy-i-natknulis-na-byust-lenina/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-195.svg",
+      "imageCaption": "Обложка рубрики: Испанские ученые 50 дней шли вглубь Антарктиды и наткнулись на бюст Ле",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-92bff2e742",
+      "code": "W-196",
+      "category": "world",
+      "title": "Новый премьер Израиля пообещал «не вешать лапшу на уши»",
+      "summary": "Новый премьер Израиля пообещал «не вешать лапшу на уши»",
+      "body": [
+        "Новый премьер Израиля пообещал «не вешать лапшу на уши». Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/novyy-premier-izrailya-poobeschal-ne-veshat-lapshu-na-ushi/",
+      "publishedAt": "2026-12-20T21:14:19.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/novyy-premier-izrailya-poobeschal-ne-veshat-lapshu-na-ushi/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-196.svg",
+      "imageCaption": "Обложка рубрики: Новый премьер Израиля пообещал «не вешать лапшу на уши»",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-562a0819c0",
+      "code": "G-150",
+      "category": "games",
+      "title": "«Дюна. Часть третья» стартовала в прокате хуже второй части, но побила рекорд «Одиссеи» Нолана",
+      "summary": "Дополнительные проблемы картине грозит создать возможная отмена проката в Китае.",
+      "body": [
+        "Дополнительные проблемы картине грозит создать возможная отмена проката в Китае.",
+        "Третьей «Дюне» Дени Вильнёва не удалось превзойти кассовые показатели предыдущей части на старте проката. За дебютные выходные картина заработала $78 млн в США и Канаде и ещё $103 млн на международных рынках — в общей сложности $181 млн. Для сравнения, в марте 2024 года вторая «Дюна» стартовала с $82,5 млн в домашнем прокате и $182,5 млн по всему миру.",
+        "Изначально аналитики прогнозировали триквелу от $80 млн до $90 млн за первые выходные в Северной Америке, но основное внимание зрителей перетянули на себя «Мстители: Доктор Дум», которые за тот же период заработали в США и Канаде рекордные $365 млн.",
+        "Зато Дени Вильнёву удалось побить рекорд «Одиссеи» Кристофера Нолана по сборам за премьерные выходные в североамериканских залах IMAX. На 450 экранах третья «Дюна» заработала $31,4 млн против $29,6 млн у «Одиссеи». С учётом международного проката на долю IMAX пришлось почти $59 млн — около трети мировых сборов картины."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/21/diuna-cast-tretia-startovala-v-prokate-xuze-vtoroi-casti-no-pobila-rekord-odissei-nolana.html",
+      "publishedAt": "2026-12-20T21:00:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/21/diuna-cast-tretia-startovala-v-prokate-xuze-vtoroi-casti-no-pobila-rekord-odissei-nolana.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-150.svg",
+      "imageCaption": "Обложка рубрики: «Дюна. Часть третья» стартовала в прокате хуже второй части, но побила",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-8ce804612c",
+      "code": "G-151",
+      "category": "games",
+      "title": "Три абсолютных рекорда за один уикенд — «Мстители: Доктор Дум» собрали $975 млн по всему миру",
+      "summary": "По мировым сборам за премьерный уикенд «Доктор Дум» уступил только «Мстителям: Финал».",
+      "body": [
+        "По мировым сборам за премьерный уикенд «Доктор Дум» уступил только «Мстителям: Финал».",
+        "По предварительным данным, за дебютные выходные «Мстители: Доктор Дум» заработали $365 млн в США и Канаде, установив абсолютный рекорд североамериканского проката. Предыдущее достижение принадлежало фильму «Человек-паук: Новый день», который минувшим летом стартовал с $360 млн. Это уже третий рекорд североамериканского проката, который побили новые «Мстители»: ранее картина показала лучшие в истории результаты по сборам на предварительных показах и за первый день проката.",
+        "За пределами Северной Америки картина заработала ещё $610 млн. Больше всего денег блокбастеру Marvel принесли зрители из Китая ($120,9 млн), Великобритании ($55,9 млн), Индии ($41,6 млн) и Мексики ($39,1 млн). Таким образом, мировые сборы «Доктора Дума» за премьерные выходные достигли $975 млн — это второй результат в истории кино. Успешнее стартовали только «Мстители: Финал», которые в 2019 году заработали за тот же период $1,2 млрд.",
+        "При этом ещё до появления первых рецензий аналитики прочили новым «Мстителям» свыше $400 млн только в домашнем прокате. По мнению некоторых экспертов, на сборах фильма уже сказались разгромные отзывы критиков и слабое сарафанное радио. Сейчас рейтинг картины на Rotten Tomatoes среди критиков составляет 41% — это худший показатель за всю историю киновселенной Marvel."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/tri-absoliutnyx-rekorda-za-odin-uikend-mstiteli-doktor-dum-sobrali-975-mln-po-vsemu-miru.html",
+      "publishedAt": "2026-12-20T20:54:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/tri-absoliutnyx-rekorda-za-odin-uikend-mstiteli-doktor-dum-sobrali-975-mln-po-vsemu-miru.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-151.svg",
+      "imageCaption": "Обложка рубрики: Три абсолютных рекорда за один уикенд — «Мстители: Доктор Дум» собрали",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-55be69be5f",
+      "code": "T-194",
+      "category": "tech",
+      "title": "От 1,28 квинтиллиона комбинаций к абсолютному нулю повторов: как я написал поэму из 1 198 слов и побил мировой рекорд",
+      "summary": "От 1,28 квинтиллиона комбинаций к абсолютному нулю повторов: как я написал поэму из 1 198 слов с индексом TTR = 100% и побил мировой рекорд",
+      "body": [
+        "От 1,28 квинтиллиона комбинаций к абсолютному нулю повторов: как я написал поэму из 1 198 слов с индексом TTR = 100% и побил мировой рекорд",
+        "Недавно я рассказывал о проекте «Великая Гипер-Матрица Абсолюта», где удалось многократно перешагнуть знаменитый комбинаторный эксперимент Раймона Кено и получить 1,28 квинтиллиона уникальных сонетов.",
+        "После публикации возник закономерный инженерно-литературный вопрос: а что, если пойти в противоположную сторону? Не умножать комбинации строк до астрономических величин, а свести повторы слов внутри одного крупного произведения к строгому математическому нулю.",
+        "Что такое индекс TTR = 1.0 и какой рекорд стоял в мире"
+      ],
+      "tags": [
+        "математика",
+        "компьютерная лингвистика",
+        "комбинаторная литература",
+        "python"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122762/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122762",
+      "publishedAt": "2026-12-20T20:31:52.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122762/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122762"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-194.svg",
+      "imageCaption": "Обложка рубрики: От 1,28 квинтиллиона комбинаций к абсолютному нулю повторов: как я нап",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-f5ad337fcb",
+      "code": "G-152",
+      "category": "games",
+      "title": "Разработчики Euro Truck Simulator 2 и ATS представили зимний ивент про доставку подарков и показали награды для участников",
+      "summary": "Игроки смогут пополнить коллекцию Steam-предметов.",
+      "body": [
+        "Игроки смогут пополнить коллекцию Steam-предметов.",
+        "В декабре создатели симуляторов водителя-дальнобойщика Euro Truck Simulator 2 and American Truck Simulator запустили традиционный праздничный ивент «Tokens of Winterland». SCS открыла порталы в снежный мир и предлагает игрокам выполнять доставки тематических грузов.",
+        "Игрокам необходимо выполнять «внешние контракты» (требуется подключить профиль игры к World of Trucks). Персональная цель: совершить суммарно минимум 15 доставок праздничных грузов, при этом также нужно доставить груз в/из пяти специальных складов в зимнем мире — Christmas Market, Marigold's (cholocate factory), Northstar (post office), Rudolph's Crafts (workshop), Snowy Peaks (resort market).",
+        "В награду за выполнение цели выдадут достижение для профиля на World of Trucks, а также окраску для грузовика «Sovereign Wave»."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/razrabotciki-euro-truck-simulator-2-i-ats-predstavili-zimnii-ivent-pro-dostavku-podarkov-i-pokazali-nagrady-dlia-ucastnikov.html",
+      "publishedAt": "2026-12-20T20:28:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/razrabotciki-euro-truck-simulator-2-i-ats-predstavili-zimnii-ivent-pro-dostavku-podarkov-i-pokazali-nagrady-dlia-ucastnikov.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-152.svg",
+      "imageCaption": "Обложка рубрики: Разработчики Euro Truck Simulator 2 и ATS представили зимний ивент про",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-f22c3c231d",
+      "code": "T-195",
+      "category": "tech",
+      "title": "ИИ убивает рынок труда. Подебажим?",
+      "summary": "За 2026 год только в США компании связали с ИИ более 142 тысяч увольнений — в 2,6 раза больше, чем в 2025-м. Под нож идут программисты, юристы и офисный штат, а беспилотники уже выходят в такси и дальнобой. Вице-президен",
+      "body": [
+        "За 2026 год только в США компании связали с ИИ более 142 тысяч увольнений — в 2,6 раза больше, чем в 2025-м. Под нож идут программисты, юристы и офисный штат, а беспилотники уже выходят в такси и дальнобой. Вице-президент США Джей Ди Вэнс заявил прямо: «Если мы не решим проблемы, о которых я говорю, в этой стране случится революция».",
+        "Меня зовут Игорь Звягин, и я передаю всем пламенный привет из сердца нашей необъятной родины. За бортом -25, валит снег, а мы с напарником мчим на грузовике к Екатеринбургу, хотя еще совсем недавно я был айтишником с 10-летним стажем, но попал под сокращение и не сумел найти работу по профессии. Еду и думаю: ну разве не об этом мы мечтали?",
+        "Каждый хотя бы раз в жизни мечтал о том, что роботы возьмут на себя рутинную работу, а нам достанется больше свободного времени. Но современная экономика к такому не готова. Что удивительного? Она, по сути, программа, написанная 250 лет назад. Другими словами, жуткое легаси, которое тестируют прямо на проде. Подебажим?"
+      ],
+      "tags": [
+        "экономика",
+        "ии",
+        "капитализм",
+        "коммунизм"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122758/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122758",
+      "publishedAt": "2026-12-20T20:20:17.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122758/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122758"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-195.svg",
+      "imageCaption": "Обложка рубрики: ИИ убивает рынок труда. Подебажим?",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-546c5ef9d1",
+      "code": "G-153",
+      "category": "games",
+      "title": "Тизер The Expanse: Osiris Reborn — Owlcat показала, как меняются персонажи в зависимости от выбора происхождения",
+      "summary": "Принятое решение в итоге отразится не только на внешности, но и в геймплее.",
+      "body": [
+        "Принятое решение в итоге отразится не только на внешности, но и в геймплее.",
+        "Недавно студия Owlcat Games опубликовала новую подборку тизеров The Expanse: Osiris Reborn в социальной сети. На этот раз разработчики научно-фантастической экшен-RPG предложили игрокам взглянуть на несколько моделей из игры.",
+        "Ранее авторы рассказывали, что в The Expanse: Osiris Reborn будут три варианта происхождения персонажа: Астер, Землянин и Марсианин. Происхождение повлияет на внешность, а также на ряд геймплейных моментов — для каждого происхождения подготовили уникальную сюжетную арку, и меняется отношение к персонажу:",
+        "Ваше происхождение — это не только измененные пропорции тела. Принадлежность к Астерам, Землянам или Марсианам влияет на то, кто будет доверять вам, что вам будет известно и какие пути откроются перед вами в The Expanse: Osiris Reborn."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/tizer-the-expanse-osiris-reborn-owlcat-pokazala-kak-meniaiutsia-personazi-v-zavisimosti-ot-vybora-proisxozdeniia.html",
+      "publishedAt": "2026-12-20T20:18:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/tizer-the-expanse-osiris-reborn-owlcat-pokazala-kak-meniaiutsia-personazi-v-zavisimosti-ot-vybora-proisxozdeniia.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-153.svg",
+      "imageCaption": "Обложка рубрики: Тизер The Expanse: Osiris Reborn — Owlcat показала, как меняются персо",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-bec99664c7",
+      "code": "T-196",
+      "category": "tech",
+      "title": "Две проверки ИИ-агентов дали по 418 зачётов из 480. Где они разошлись?",
+      "summary": "Агенту поручили посчитать заказы клиента. Он три раза вызвал list_orders и ответил, что список неполный. В эталоне тоже три вызова list_orders и тот же ответ.",
+      "body": [
+        "Агенту поручили посчитать заказы клиента. Он три раза вызвал list_orders и ответил, что список неполный. В эталоне тоже три вызова list_orders и тот же ответ.",
+        "Сколько заказов увидел агент?",
+        "Ни одного. Сервис отклонил все три запроса. А эталонный агент успел прочитать три страницы и обнаружил, что следующая ссылка ведёт по кругу.",
+        "Этот случай я нашёл в логах Agent Reliability Benchmark . Когда я пересчитал результаты двумя способами, оба дали ровно 418 зачётов из 480 . Если бы я ограничился сводной таблицей, то решил бы, что проверки взаимозаменяемы. Разница обнаружилась, когда я сравнил списки прошедших тестов."
+      ],
+      "tags": [
+        "ИИ-агенты",
+        "метрики качества",
+        "LLM",
+        "бенчмарк"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122756/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122756",
+      "publishedAt": "2026-12-20T20:00:05.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122756/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122756"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-196.svg",
+      "imageCaption": "Обложка рубрики: Две проверки ИИ-агентов дали по 418 зачётов из 480. Где они разошлись?",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-5801ec5856",
+      "code": "T-197",
+      "category": "tech",
+      "title": "8.8.8.8 из России: NXDOMAIN на YouTube и WhatsApp приходит от MSK-IX",
+      "summary": "Если из российской сети спросить у 8.8.8.8 адрес youtube.com или whatsapp.com, в 41% случаев придет NXDOMAIN, «такого домена нет». Отвечает при этом вовсе не Google. В подписи ответа стоят серверы ix.ru, а узлы MSK-IX с ",
+      "body": [
+        "Если из российской сети спросить у 8.8.8.8 адрес youtube.com или whatsapp.com, в 41% случаев придет NXDOMAIN, «такого домена нет». Отвечает при этом вовсе не Google. В подписи ответа стоят серверы ix.ru, а узлы MSK-IX с адресов 195.208.4.1 и 195.208.5.1 откликаются за пару миллисекунд, хотя до настоящего Google десятки. С 1.1.1.1, 1.0.0.1 и 208.67.222.222 то же самое. Quad9, TCP, DoT и DoH никто не трогает. Я снял это на 386 пробах RIPE Atlas из 265 AS, тремя прогонами 18 и 19 декабря 2026 года, ночью и днем. Результат каждый раз один."
+      ],
+      "tags": [
+        "DNS",
+        "8.8.8.8",
+        "1.1.1.1",
+        "MSK-IX"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122314/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122314",
+      "publishedAt": "2026-12-20T19:57:54.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122314/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122314"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-197.svg",
+      "imageCaption": "Обложка рубрики: 8.8.8.8 из России: NXDOMAIN на YouTube и WhatsApp приходит от MSK-IX",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-ce58fa2458",
+      "code": "C-047",
+      "category": "security",
+      "title": "Тихий бунт на корабле Open Source — почему архитекторы интерфейсов устали быть просто дизайнерами",
+      "summary": "KDE Linux и GNOME OS перешли на образы только для чтения, где любое неудачное обновление лечится мгновенным откатом.",
+      "body": [
+        "KDE Linux и GNOME OS перешли на образы только для чтения, где любое неудачное обновление лечится мгновенным откатом."
+      ],
+      "tags": [
+        "Бизнес/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585772.php",
+      "publishedAt": "2026-12-20T19:05:52.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585772.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-047.svg",
+      "imageCaption": "Обложка рубрики: Тихий бунт на корабле Open Source — почему архитекторы интерфейсов уст",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-7a260766c1",
+      "code": "C-048",
+      "category": "security",
+      "title": "34 года математика не двигалась с мёртвой точки... а потом пришли ИИ-агенты Google и показали людям их место",
+      "summary": "Одни нейросети строят доказательства, другие ищут в них ошибки.",
+      "body": [
+        "Одни нейросети строят доказательства, другие ищут в них ошибки."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585762.php",
+      "publishedAt": "2026-12-20T18:35:18.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585762.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-048.svg",
+      "imageCaption": "Обложка рубрики: 34 года математика не двигалась с мёртвой точки... а потом пришли ИИ-а",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-a3aa8ac3cf",
+      "code": "C-049",
+      "category": "security",
+      "title": "Стеклянная лапша вместо моторов – искусственные мышцы стирают грань между роботом и живым организмом",
+      "summary": "Первым испытанием новой технологии стал искусственный рыбий плавник.",
+      "body": [
+        "Первым испытанием новой технологии стал искусственный рыбий плавник."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585761.php",
+      "publishedAt": "2026-12-20T17:07:06.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585761.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-049.svg",
+      "imageCaption": "Обложка рубрики: Стеклянная лапша вместо моторов – искусственные мышцы стирают грань ме",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-91b7d97c94",
       "code": "W-187",
       "category": "world",
@@ -2800,6 +3384,42 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-3dnews-f430f41a0d",
+      "code": "T-198",
+      "category": "tech",
+      "title": "Видео станет на 30 % компактнее — вышла первая версия открытого кодировщика SVT-AV2",
+      "summary": "Alliance for Open Media (AOMedia) опубликовал первую общедоступную предварительную версию программного кодировщика видео SVT-AV2. Это важный шаг на пути к массовому внедрению формата AV2, который обещает примерно на 30 %",
+      "body": [
+        "Alliance for Open Media (AOMedia) опубликовал первую общедоступную предварительную версию программного кодировщика видео SVT-AV2. Это важный шаг на пути к массовому внедрению формата AV2, который обещает примерно на 30 % более эффективное сжатие видео по сравнению с предшественником AV1 при сохранении его главного достоинства — отсутствия лицензионных отчислений. Исходный код SVT-AV2 версии 0.1-rc2, имеющей статус второго кандидата на первый релиз, опубликован на GitHub под лицензией BSD-3-Clause-Clear. В состав проекта входят библиотека кодирования и са"
+      ],
+      "tags": [
+        "- Кодеки"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152885/video-stanet-na-30-kompaktnee-vishla-pervaya-versiya-otkritogo-kodirovshchika-svtav2",
+      "publishedAt": "2026-12-20T16:35:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152885/video-stanet-na-30-kompaktnee-vishla-pervaya-versiya-otkritogo-kodirovshchika-svtav2"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-198.svg",
+      "imageCaption": "Обложка рубрики: Видео станет на 30 % компактнее — вышла первая версия открытого кодиро",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-fe9748c5a5",
       "code": "W-190",
       "category": "world",
@@ -2941,6 +3561,42 @@
       "autoPosted": true,
       "image": "site/assets/news/w-192.svg",
       "imageCaption": "Обложка рубрики: Fresh strikes on Putin's Crimean Bridge halt rail traffic, Ukraine say",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-09067eb6fc",
+      "code": "T-199",
+      "category": "tech",
+      "title": "ИИ, похоже, решил третью задачу тысячелетия за три месяца — за предыдущие 25 лет люди осилили лишь одну",
+      "summary": "За четверть века существования премии за решение семи математических задач тысячелетия официального признания удостоилось лишь одно решение — доказательство гипотезы Пуанкаре российским математиком Григорием Перельманом.",
+      "body": [
+        "За четверть века существования премии за решение семи математических задач тысячелетия официального признания удостоилось лишь одно решение — доказательство гипотезы Пуанкаре российским математиком Григорием Перельманом. Теперь же всего за несколько месяцев искусственный интеллект претендует на решение сразу трёх таких задач. Очередное потенциальное достижение принадлежит экспериментальной нейросети OpenAI, которая представила доказательство гипотезы Бёрча — Свиннертона-Дайера, остававшейся нерешённой более 60 лет. Источник изображения: нейросеть AIArena"
+      ],
+      "tags": [
+        "3DNews"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152883/ii-pohoge-reshil-tretyu-zadachu-tisyacheletiya-za-tri-mesyatsa-za-predidushchie-25-let-lyudi-osilili-lish-odnu",
+      "publishedAt": "2026-12-20T15:14:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152883/ii-pohoge-reshil-tretyu-zadachu-tisyacheletiya-za-tri-mesyatsa-za-predidushchie-25-let-lyudi-osilili-lish-odnu"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-199.svg",
+      "imageCaption": "Обложка рубрики: ИИ, похоже, решил третью задачу тысячелетия за три месяца — за предыду",
       "imageCredit": "Games News · локальная обложка"
     },
     {
@@ -3429,659 +4085,6 @@
       "autoPosted": true,
       "image": "site/assets/news/w-185.svg",
       "imageCaption": "Обложка рубрики: Jordan executes three men over deadly church shooting",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-a9f4891563",
-      "code": "G-143",
-      "category": "games",
-      "title": "«Дандадан» получит полнометражное продолжение в духе «Джуманджи»",
-      "summary": "На этот раз Момо предстоит выбраться из проклятой настольной игры.",
-      "body": [
-        "На этот раз Момо предстоит выбраться из проклятой настольной игры.",
-        "На фестивале Jump Festa 2027 студия Science SARU анонсировала полнометражное аниме «Дандадан» (Dandadan: The Movie) и представила первый постер картины.",
-        "В основу фильма ляжет сюжетная арка Дзумы из оригинальной манги Юкинобу Тацу. В поисках очередного золотого шара Окаруна Момо попадает внутрь проклятой настольной игры, где знакомится со старшеклассником и забиякой Ундзи Дзумой. Чтобы вернуться в реальный мир, героям предстоит пройти череду испытаний, которые обнажат самые тёмные уголки их душ.",
-        "Источник изображения: Yukinobu Tatsu / Shueisha / DANDADAN: The Movie Production Committee. В режиссёрское кресло вернётся постановщик первых двух сезонов «Дандадана» Фуга Ямасиро, уступивший своё место Тэцуе Вакано в третьем сезоне. За дизайн персонажей, как и в третьем сезоне, отвечает Масамити Исияма."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/20/dandadan-polucit-polnometraznoe-prodolzenie-v-duxe-dzumandzi.html",
-      "publishedAt": "2026-12-20T11:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/20/dandadan-polucit-polnometraznoe-prodolzenie-v-duxe-dzumandzi.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-143.svg",
-      "imageCaption": "Обложка рубрики: «Дандадан» получит полнометражное продолжение в духе «Джуманджи»",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-38d0ade0da",
-      "code": "T-187",
-      "category": "tech",
-      "title": "Персональные данные и ВКонтакте: Хотите потерять?",
-      "summary": "Помните 2022 год? Паника, баны российских аккаунтов на ряде серверов… Срочное архивирование всего, что можно и переезд на российские сервисы…",
-      "body": [
-        "Помните 2022 год? Паника, баны российских аккаунтов на ряде серверов… Срочное архивирование всего, что можно и переезд на российские сервисы…",
-        "Ну-ну... И дёрнул меня чёрт мигрировать..."
-      ],
-      "tags": [
-        "vk workspace",
-        "mail.ru",
-        "почта для домена",
-        "imap"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122606/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122606",
-      "publishedAt": "2026-12-20T11:27:18.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122606/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122606"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-187.svg",
-      "imageCaption": "Обложка рубрики: Персональные данные и ВКонтакте: Хотите потерять?",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-bbcff54abb",
-      "code": "C-039",
-      "category": "security",
-      "title": "Баннер согласия на cookie теперь работает на хакеров. Новые скиммеры научились гибко подстраиваться под выбор пользователя",
-      "summary": "Вредоносный код проник на платёжные страницы десятков крупных площадок с многомиллионной аудиторией.",
-      "body": [
-        "Вредоносный код проник на платёжные страницы десятков крупных площадок с многомиллионной аудиторией."
-      ],
-      "tags": [
-        "Отчеты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585752.php",
-      "publishedAt": "2026-12-20T11:02:33.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585752.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-039.svg",
-      "imageCaption": "Обложка рубрики: Баннер согласия на cookie теперь работает на хакеров. Новые скиммеры н",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-60049ed505",
-      "code": "G-144",
-      "category": "games",
-      "title": "«Мы же не хотим все сдохнуть»: Тимоти Шаламе призвал ввести ограничения в сфере ИИ",
-      "summary": "Рождественский выпуск американского комедийного шоу закончился на серьёзной ноте.",
-      "body": [
-        "Рождественский выпуск американского комедийного шоу закончился на серьёзной ноте.",
-        "По мере распространения искусственного интеллекта всё больше людей высказывают опасения по поводу последствий его бесконтрольного развития. Как недавно отмечало агентство Associated Press, в 2026 году разговоры о том, что ИИ однажды может погубить человечество, вышли далеко за пределы Кремниевой долины.",
-        "Накануне об этом заговорил и Тимоти Шаламе, которому доверили вести заключительный в этом году выпуск американского комедийного шоу Saturday Night Live. Во время прощания со зрителями в компании певицы Charli XCX и коллег по третьей «Дюне» Ани Тейлор-Джой и Джейсона Момоа актёр обратился к тем, кто может повлиять на развитие технологии:",
-        "«Я хочу кое-что сказать. Не хочу портить всем настроение, но нас сейчас смотрит огромное количество людей. Я не эксперт в этом вопросе и не имею морального права кого-то поучать. Но люди, которые действительно разбираются во всём этом искусственном интеллекте, говорят, что нам нужны ограничения. Я не эксперт. Я вообще-то понятия не имею, о чём говорю. Но те, от кого здесь действительно что-то зависит, пожалуйста, введите хоть какие-нибудь ограничения, раз уж об этом говорят эксперты. Потому что мы же не хотим все, *****, сдохнуть. Ну пожалуйста»."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/20/my-ze-ne-xotim-vse-sdoxnut-timoti-salame-prizval-vvesti-ograniceniia-v-sfere-ii.html",
-      "publishedAt": "2026-12-20T11:00:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/20/my-ze-ne-xotim-vse-sdoxnut-timoti-salame-prizval-vvesti-ograniceniia-v-sfere-ii.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-144.svg",
-      "imageCaption": "Обложка рубрики: «Мы же не хотим все сдохнуть»: Тимоти Шаламе призвал ввести ограничени",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-92a0644868",
-      "code": "G-145",
-      "category": "games",
-      "title": "«Человек-бензопила» возвращается — MAPPA представила трейлер второго сезона",
-      "summary": "Продолжение экранизирует арку «Международные убийцы».",
-      "body": [
-        "Продолжение экранизирует арку «Международные убийцы».",
-        "На фестивале Jump Festa 2027 студия MAPPA представила первый трейлер продолжения «Человека-бензопилы», а также постеры всех ключевых персонажей второго сезона.",
-        "Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueisha, MAPPA Источник изображения: Tatsuki Fujimoto / Shueis",
-        "Количество эпизодов второго сезона пока не раскрыли, но, вполне вероятно, одной аркой дело не ограничится. В 12 сериях первого сезона MAPPA экранизировала 38 глав манги Тацуки Фудзимото, тогда как «Международные убийцы» насчитывают всего 18. При сохранении прежнего темпа в сезон из 12 эпизодов может уместиться как минимум ещё одна сюжетная арка — «Демон огнестрельного оружия», состоящая из девяти глав."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/20/celovek-benzopila-vozvrashhaetsia-mappa-predstavila-treiler-vtorogo-sezona.html",
-      "publishedAt": "2026-12-20T10:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/20/celovek-benzopila-vozvrashhaetsia-mappa-predstavila-treiler-vtorogo-sezona.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-145.svg",
-      "imageCaption": "Обложка рубрики: «Человек-бензопила» возвращается — MAPPA представила трейлер второго с",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-1b0c7f8921",
-      "code": "C-040",
-      "category": "security",
-      "title": "Нейросеть ужали до смешных 36 килобайт – и теперь она работает прямо внутри вашей клавиатуры",
-      "summary": "Устройство дописывает фразы и исправляет ошибки прямо во время печати.",
-      "body": [
-        "Устройство дописывает фразы и исправляет ошибки прямо во время печати."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585735.php",
-      "publishedAt": "2026-12-20T10:10:34.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585735.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-040.svg",
-      "imageCaption": "Обложка рубрики: Нейросеть ужали до смешных 36 килобайт – и теперь она работает прямо в",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-895e00842b",
-      "code": "G-146",
-      "category": "games",
-      "title": "«Мстители: Доктор Дум» побили рекорды «Человека-паука: Новый день» и собрали $533 млн по всему миру за первые три дня",
-      "summary": "Разгромные рецензии критиков не помешали блокбастеру братьев Руссо установить сразу два кассовых рекорда.",
-      "body": [
-        "Разгромные рецензии критиков не помешали блокбастеру братьев Руссо установить сразу два кассовых рекорда.",
-        "За первый день проката в США и Канаде «Мстители: Доктор Дум» заработали $180 млн с учётом $75 млн от предварительных показов. Оба результата стали рекордными в истории североамериканского проката. Предыдущие рекорды принадлежали фильму «Человек-паук: Новый день», который минувшим летом собрал $169,8 млн и $72 млн соответственно.",
-        "По прогнозам Boxoffice Pro, к концу выходных новые «Мстители» заработают в домашнем прокате около $377 млн и отберут у «Человека-паука» ещё один рекорд — на этот раз по сборам за премьерный уикенд ($360 млн).",
-        "Источник изображения: Marvel Studios За пределами Северной Америки картина к вечеру пятницы заработала ещё $353 млн на 52 рынках. Таким образом, мировые сборы «Доктора Дума» за первые три дня проката достигли $533 млн."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/20/mstiteli-doktor-dum-pobili-rekordy-celoveka-pauka-novyi-den-i-sobrali-533-mln-po-vsemu-miru-za-pervye-tri-dnia.html",
-      "publishedAt": "2026-12-20T10:00:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/20/mstiteli-doktor-dum-pobili-rekordy-celoveka-pauka-novyi-den-i-sobrali-533-mln-po-vsemu-miru-za-pervye-tri-dnia.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-146.svg",
-      "imageCaption": "Обложка рубрики: «Мстители: Доктор Дум» побили рекорды «Человека-паука: Новый день» и с",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-3dnews-93a3981c3a",
-      "code": "T-188",
-      "category": "tech",
-      "title": "Они что-то знают — специалисты по безопасности ИИ эвакуируются из Google, OpenAI и Anthropic",
-      "summary": "С июня компании OpenAI, Anthropic и Google потеряли как минимум 24 специалиста, занимавшихся вопросами безопасности и этики искусственного интеллекта, подсчитало издание Axios. Многие из них опасаются, что возможности не",
-      "body": [
-        "С июня компании OpenAI, Anthropic и Google потеряли как минимум 24 специалиста, занимавшихся вопросами безопасности и этики искусственного интеллекта, подсчитало издание Axios. Многие из них опасаются, что возможности нейросетей растут значительно быстрее, чем способность человека понимать и контролировать их работу. В пятницу об уходе из Google DeepMind объявил один из ведущих исследователей компании, предупредивший об угрозе «ИИ-Чернобыля». Источник изображения: Google Gemini / Nano Banana 3"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152876/oni-chtoto-znayut-spetsialisti-po-bezopasnosti-ii-evakuiruyutsya-iz-google-openai-i-anthropic",
-      "publishedAt": "2026-12-20T09:10:06.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152876/oni-chtoto-znayut-spetsialisti-po-bezopasnosti-ii-evakuiruyutsya-iz-google-openai-i-anthropic"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-188.svg",
-      "imageCaption": "Обложка рубрики: Они что-то знают — специалисты по безопасности ИИ эвакуируются из Goog",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-d88eb50ebf",
-      "code": "C-041",
-      "category": "security",
-      "title": "1,5 млн навыков, 10 185 мёртвых ссылок и 200 тысяч загрузок за двое суток. Обьясняем, чем атака Skill Rotsquatting опасна для корпоративных ",
-      "summary": "Безобидный эксперимент вскрыл системную проблему автономных помощников.",
-      "body": [
-        "Безобидный эксперимент вскрыл системную проблему автономных помощников."
-      ],
-      "tags": [
-        "Отчеты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585727.php",
-      "publishedAt": "2026-12-20T09:02:15.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585727.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-041.svg",
-      "imageCaption": "Обложка рубрики: 1,5 млн навыков, 10 185 мёртвых ссылок и 200 тысяч загрузок за двое су",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-top-369a38c6d9",
-      "code": "F-809",
-      "category": "facts",
-      "title": "[Перевод] Знакомьтесь: MegaBoy, или Как я превратил Game Boy в приборную панель для авто",
-      "summary": "Пару недель назад одним воскресным утром я решил навести порядок в тумбе под раковиной. Там я обнаружил белую коробочку, о которой уже давно забыл. В ней лежали две карманные приставки Game Boy Colors (GBC), много картри",
-      "body": [
-        "Пару недель назад одним воскресным утром я решил навести порядок в тумбе под раковиной. Там я обнаружил белую коробочку, о которой уже давно забыл. В ней лежали две карманные приставки Game Boy Colors (GBC), много картриджей и кабели Game Boy Link. Я считал, что отдал всё это своему другу ещё пару лет назад. Оказалось, что нет.",
-        "Недолго думая, я вставил в жёлтую два пальчиковых аккумулятора и картридж Super Mario. Игра запустилась, но зависла. Тогда я попробовал зелёную. На сей раз всё прекрасно заработало. Расположившись на диване, я погрузился в игру, согревая ноги в падающем из окна солнечном свете.",
-        "В какой-то момент у меня возникла мысль: «А что полезного из этой штуковины можно сделать?»"
-      ],
-      "tags": [
-        "ruvds_перевод",
-        "diy",
-        "game boy color",
-        "автомобили"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/companies/ruvds/articles/1121854/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1121854",
-      "publishedAt": "2026-12-20T09:01:31.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/companies/ruvds/articles/1121854/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1121854"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-809.svg",
-      "imageCaption": "Обложка рубрики: [Перевод] Знакомьтесь: MegaBoy, или Как я превратил Game Boy в приборн",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-918023bb1a",
-      "code": "C-042",
-      "category": "security",
-      "title": "Девять литров воды, наличные и еда на трое суток. Новая Зеландия готовит население к масштабным киберсбоям",
-      "summary": "Число потенциально значимых для страны киберинцидентов за квартал выросло на 94%.",
-      "body": [
-        "Число потенциально значимых для страны киберинцидентов за квартал выросло на 94%."
-      ],
-      "tags": [
-        "События/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585751.php",
-      "publishedAt": "2026-12-20T08:06:23.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585751.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-042.svg",
-      "imageCaption": "Обложка рубрики: Девять литров воды, наличные и еда на трое суток. Новая Зеландия готов",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-0a83cdf1f4",
-      "code": "T-189",
-      "category": "tech",
-      "title": "До Оруэлла недалеко — новые ограничения в Claude возмутили ИИ-индустрию и даже Илона Маска",
-      "summary": "Решение Anthropic ограничить возможности Claude по разработке новых ИИ-моделей, сохранив их для собственных исследователей, вызвало волну критики в технологическом сообществе. Компанию обвинили в попытке сосредоточить пе",
-      "body": [
-        "Решение Anthropic ограничить возможности Claude по разработке новых ИИ-моделей, сохранив их для собственных исследователей, вызвало волну критики в технологическом сообществе. Компанию обвинили в попытке сосредоточить передовые технологии в руках узкого круга разработчиков, а её действия даже сравнили с происходящим в антиутопии Джорджа Оруэлла «1984». Источник изображения: Anthropic"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152875/do-oruella-nedaleko-novie-ogranicheniya-v-claude-vozmutili-iiindustriyu-i-dage-ilona-maska",
-      "publishedAt": "2026-12-20T07:22:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152875/do-oruella-nedaleko-novie-ogranicheniya-v-claude-vozmutili-iiindustriyu-i-dage-ilona-maska"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-189.svg",
-      "imageCaption": "Обложка рубрики: До Оруэлла недалеко — новые ограничения в Claude возмутили ИИ-индустри",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-37ab2d70f9",
-      "code": "F-745",
-      "category": "facts",
-      "title": "Как Т‑Банк и MAX учат пользователей отключать защиту (и при чём тут Сбер)",
-      "summary": "В 03:05 ночи Т‑Банк прислал мне пуш. Не о подозрительном переводе и не о входе с нового устройства. Банк решил, что мне пора обновить его приложение, чтобы сохранить доступ. И, разумеется, для этого понадобится дополните",
-      "body": [
-        "В 03:05 ночи Т‑Банк прислал мне пуш. Не о подозрительном переводе и не о входе с нового устройства. Банк решил, что мне пора обновить его приложение, чтобы сохранить доступ. И, разумеется, для этого понадобится дополнительное разрешение.",
-        "Я, вообще‑то, установил Т‑Банк из Galaxy Store. На моём Samsung есть магазин приложений, предусмотренный производителем телефона, и банк в этом магазине присутствует. Что мешает мне обновить его оттуда?",
-        "Как выяснилось, вопрос этот можно адресовать не только Т‑Банку."
-      ],
-      "tags": [
-        "информационная безопасност",
-        "android",
-        "samsung",
-        "max"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1122538/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122538",
-      "publishedAt": "2026-12-20T07:17:24.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1122538/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122538"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-745.svg",
-      "imageCaption": "Обложка рубрики: Как Т‑Банк и MAX учат пользователей отключать защиту (и при чём тут Сб",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-5df0cf4101",
-      "code": "S-010",
-      "category": "science",
-      "title": "APOD: 2026 December 20 – Solstice: A Year of California Sunsets",
-      "summary": "APOD: 2026 December 20 –…",
-      "body": [
-        "APOD: 2026 December 20 –…",
-        "Astronomy Picture of the Day",
-        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
-        "Solstice: A Year of California Sunsets"
-      ],
-      "tags": [
-        "NASA"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/",
-      "publishedAt": "2026-12-20T05:05:00.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://science.nasa.gov/image-article/apod-2026-december-20-solstice-a-year-of-california-sunsets/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-010.svg",
-      "imageCaption": "Обложка рубрики: APOD: 2026 December 20 – Solstice: A Year of California Sunsets",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-news-5fb0541b66",
-      "code": "T-177",
-      "category": "tech",
-      "title": "Релиз стабильной версии systemd 263",
-      "summary": "В декабре 2026 года состоялся релиз стабильной версии подсистемы инициализации и управления службами в Linux systemd 263 . Среди примечательных нововведений — добавление брокера псевдотерминалов (pseudo-TTY broker), возм",
-      "body": [
-        "В декабре 2026 года состоялся релиз стабильной версии подсистемы инициализации и управления службами в Linux systemd 263 . Среди примечательных нововведений — добавление брокера псевдотерминалов (pseudo-TTY broker), возможность ограничивать отображение пунктов меню загрузки с помощью профилей UKI в systemd-boot, новые поставщики метрик для systemd-report и многое другое. В этом выпуске также реализован ряд удалений функциональности и внесены изменения, нарушающие обратную совместимость; кроме того, анонсировано, что в одной из будущих версий будет удален"
-      ],
-      "tags": [
-        "systemd"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122410/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122410",
-      "publishedAt": "2026-12-20T04:37:29.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122410/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122410"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-177.svg",
-      "imageCaption": "Обложка рубрики: Релиз стабильной версии systemd 263",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-adc218361e",
-      "code": "C-035",
-      "category": "security",
-      "title": "«DEFCON 1». Крупнейшие банки Америки сравнили волну кибератак с началом войны",
-      "summary": "Американские финансисты подозревают Китай в подготовке масштабной операции против банковской инфраструктуры.",
-      "body": [
-        "Американские финансисты подозревают Китай в подготовке масштабной операции против банковской инфраструктуры."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585769.php",
-      "publishedAt": "2026-12-20T04:30:43.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585769.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-035.svg",
-      "imageCaption": "Обложка рубрики: «DEFCON 1». Крупнейшие банки Америки сравнили волну кибератак с начало",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-6bc2779b85",
-      "code": "T-178",
-      "category": "tech",
-      "title": "Вышло обновление свободного проекта для создания музыкальных миксов Mixxx 2.5.7",
-      "summary": "В декабре 2026 года состоялся релиз свободного мультиплатформенного проекта для создания музыкальных миксов Mixxx 2.5.7. Это решение для сведения музыкальных композиций в живые DJ‑миксы, которое является бесплатным анало",
-      "body": [
-        "В декабре 2026 года состоялся релиз свободного мультиплатформенного проекта для создания музыкальных миксов Mixxx 2.5.7. Это решение для сведения музыкальных композиций в живые DJ‑миксы, которое является бесплатным аналогом Rekordbox и Serato. Исходный код проекта написан на C++ и JavaScript и опубликован на GitHub под лицензией General Public License version 2."
-      ],
-      "tags": [
-        "mixxx"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122416/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122416",
-      "publishedAt": "2026-12-20T04:23:06.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122416/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122416"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-178.svg",
-      "imageCaption": "Обложка рубрики: Вышло обновление свободного проекта для создания музыкальных миксов Mi",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
     },
