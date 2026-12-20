@@ -287,9 +287,11 @@ const treeTest = runInNewContext(`
   const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
   let voxelTrees=new Map(), treeBlockOwners=new Map(), decorByKey=new Map();
   const isTreeType=t=>['oak','birch','pine','spruce'].includes(t);
-  const decorAtCell=()=>null, cellOverlapsPlayer=()=>false;
+  let animalInTree=true;
+  const decorAtCell=()=>null, cellOverlapsPlayer=()=>false, cellOverlapsMob=(x,y,z)=>animalInTree && x===10 && y===3 && z===10;
   ${treeCode}
   const d={x:10,z:10,gy:2,type:'birch',stage:1}; tiles[idx(10,2,10)]=T.GRASS;
+  const blockedByMob=!materializeTree(d,2,true,true); animalInTree=false;
   const built=materializeTree(d,2,true,true), root=idx(10,3,10);
   const base=built && tiles[root]===T.BIRCH_LOG && treeBlockOwners.get(root)==='10,10';
   const tree=voxelTrees.get('10,10');
@@ -302,8 +304,8 @@ const treeTest = runInNewContext(`
   const grew=materializeTree(tree,3,true,true) && tiles[removedId]===0 && voxelTrees.get('10,10').stage===3;
   const saved=Array.from(voxelTrees.values()); voxelTrees=new Map(); treeBlockOwners=new Map(); restoreVoxelTrees(saved);
   const restored=treeBlockOwners.get(root)==='10,10' && !treeBlockOwners.has(removedId);
-  [base,blocked,grew,restored];`, { treeShape });
-ok(treeTest.every(Boolean), 'рост не заменяет постройки и сохраняет срубленные блоки при восстановлении');
+  [blockedByMob,base,blocked,grew,restored];`, { treeShape });
+ok(treeTest.every(Boolean), 'рост не затрагивает животных и постройки и сохраняет срубленные блоки');
 for (const name of ['birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'])
   ok(pngSize(join(HERE, 'assets', name + '.png'))?.w === 16, `${name}: текстура 16×16`);
 ok(js.includes('startVoxelTreeFall(ownerKey)') && js.includes('updateFallingVoxelTrees(dt)') && js.includes('voxelTrees: Array.from(voxelTrees.values())'), 'блочное дерево падает целиком и сохраняет рост');
@@ -320,7 +322,7 @@ const fallTest = runInNewContext(`
   const inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<W&&z<W&&y<H;
   const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
   let voxelTrees=new Map(),treeBlockOwners=new Map(),decorByKey=new Map();
-  const isTreeType=t=>['oak','birch','pine','spruce'].includes(t), decorAtCell=()=>null, cellOverlapsPlayer=()=>false;
+  const isTreeType=t=>['oak','birch','pine','spruce'].includes(t), decorAtCell=()=>null, cellOverlapsPlayer=()=>false, cellOverlapsMob=()=>false;
   const scene={add(){},remove(){}}, images={}, blockTexName=()=>'', texFromImage=()=>null;
   const WORLD_W=24,WORLD_D=24,WORLD_H=24, player={pos:{x:10.5,z:8}}, groundTopAt=()=>3;
   const spawnBreakParticles=()=>{}, playBreak=()=>{};
@@ -377,7 +379,7 @@ const worldSmoke = runInNewContext(`
   const respawn=()=>{player.pos.x=32.5; player.pos.z=32.5;};
   ${worldCode}
   const groundTopAt=(x,z,fromY)=>{for(let y=Math.min(WORLD_H-1,Math.floor(fromY));y>=0;y--) if(isSolid(x,y,z))return y+1;return 1;};
-  const cellOverlapsPlayer=()=>false;
+  const cellOverlapsPlayer=()=>false, cellOverlapsMob=()=>false;
   ${promoteCode}
   generateWorld(20261219);
   const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
@@ -385,5 +387,34 @@ const worldSmoke = runInNewContext(`
   for (const d of voxelTrees.values()) { const x=d.x+.5-player.pos.x,z=d.z+.5-player.pos.z,l=Math.hypot(x,z); if(l>=6&&l<=30&&(x*fx+z*fz)/l>.4)visible++; }
   [voxelTrees.size,visible];`, {treeShape, window:{}, document:{getElementById:()=>null}}, {timeout:30000});
 ok(worldSmoke[0] > 0 && worldSmoke[1] >= 2, 'генерация создаёт взрослые деревья рядом перед игроком');
+
+// Actual collision helpers in a tiny world with a canopy and an ordinary step.
+const mobCode = js.slice(js.indexOf('function isLeafTile('), js.indexOf('function updateMobs('));
+const mobChecks = runInNewContext(`
+  const T={AIR:0,GRASS:1,LOG:5,OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20}, WORLD_H=12;
+  const blocks=new Map(), key=(x,y,z)=>x+','+y+','+z;
+  for(let x=0;x<9;x++)for(let z=0;z<9;z++)blocks.set(key(x,1,z),T.GRASS);
+  const tileAt=(x,y,z)=>blocks.get(key(x,y,z))||0;
+  const inWorld=(x,y,z)=>x>=0&&x<9&&z>=0&&z<9&&y>=0&&y<WORLD_H;
+  const isSolid=(x,y,z)=>!inWorld(x,y,z)||tileAt(x,y,z)!==0;
+  const groundTopAt=(x,z,fromY)=>{for(let y=Math.min(WORLD_H-1,Math.floor(fromY));y>=0;y--)if(isSolid(x,y,z))return y+1;return 1;};
+  const m={type:'cow',group:{position:{x:3.5,y:2,z:3.5}},grounded:true,vy:0}, mobs=[m];
+  ${mobCode}
+  blocks.set(key(3,6,3),T.OAK_LEAVES);
+  advanceMobVertical(m,.1);
+  const noTeleport=m.group.position.y===2 && m.grounded;
+  blocks.set(key(4,2,3),T.OAK_LEAVES);
+  const noLeafJump=!tryMobMove(m,4.5,3.5) && m.vy===0;
+  blocks.set(key(4,2,3),T.LOG);
+  const jumpStart=!tryMobMove(m,4.5,3.5) && m.vy===8.4;
+  for(let i=0;i<6;i++) advanceMobVertical(m,.05);
+  const step=tryMobMove(m,4.5,3.5);
+  for(let i=0;i<16;i++) advanceMobVertical(m,.05);
+  const landed=step && m.group.position.y===3 && m.grounded;
+  m.group.position.x=3.5; m.group.position.y=7; m.group.position.z=3.5; m.grounded=true;
+  const recovered=recoverMobFromLeaves(m) && m.group.position.y===2;
+  const overlap=cellOverlapsMob(3,2,3) && !cellOverlapsMob(8,8,8);
+  [noTeleport,noLeafJump,jumpStart,landed,recovered,overlap];`);
+ok(mobChecks.every(Boolean), 'животные не прыгают на листву, не телепортируются на крону и могут преодолевать обычные ступеньки');
 
 process.exit(failed ? 1 : 0);
