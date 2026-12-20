@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { treeShape } from './tree-shapes.mjs';
+import { treeShape, treeFallPose } from './tree-shapes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -73,8 +73,8 @@ ok(html.includes('data-engine-badge'), 'плашка движка в HUD');
 ok(['top', 'mid', 'bottom'].every(part => existsSync(join(HERE, 'assets', 'spruce-1-' + part + '.png'))), 'три картинки ёлочки доступны игре');
 
 const js = readFileSync(join(HERE, 'game.js'), 'utf8');
-ok(js.includes("'bottom'") && js.includes("'mid'") && js.includes("'top'"),
-  'game.js рисует ёлочку тремя картинками bottom/mid/top');
+ok(js.includes("d.type + '-' + d.variant + '-bottom'") && js.includes('treeShape(d.type, stage)'),
+  'саженец — спрайт, взрослое дерево — блоки');
 ok(js.includes('GamesEngine.rng'), 'сид мира берётся из GamesEngine.rng');
 
 // 3D от первого лица: Three.js из вендора игры, pointer lock, рейкаст по вокселям
@@ -89,8 +89,8 @@ ok(js.includes("face.kind === 'top' ? 'grass-top-'"), 'верхняя грань
 ok(js.includes("'grass-block-' + v"), 'бок блока травы — grass-block с зелёной кромкой как в Minecraft');
 ok(js.includes('camera.rotation.order') && js.includes('player.yaw') && js.includes('player.pitch'),
   'камера от первого лица: yaw/pitch игрока');
-ok(js.includes('isTreeType') && js.includes("d.type + '-' + d.variant + '-' + part"),
-  'каждое дерево в 3D — три крестовых слоя из трёх картинок (bottom/mid/top)');
+ok(js.includes('isTreeType') && js.includes('materializeTree(d, 2') && js.includes('pushCrossQuadScaled'),
+  'деревья переходят от саженца к блокам');
 ok(js.includes("'oak'") && js.includes("'birch'") && js.includes("'pine'"),
   'деревья разнообразны: ёлочка, дуб, берёза и сосна');
 ok(js.includes('WORLD_W = 512') && js.includes('WORLD_D = 512'), 'карта ещё больше: 512×512 блоков');
@@ -308,7 +308,7 @@ for (const name of ['birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 's
   ok(pngSize(join(HERE, 'assets', name + '.png'))?.w === 16, `${name}: текстура 16×16`);
 ok(js.includes('startVoxelTreeFall(ownerKey)') && js.includes('updateFallingVoxelTrees(dt)') && js.includes('voxelTrees: Array.from(voxelTrees.values())'), 'блочное дерево падает целиком и сохраняет рост');
 
-const fallCode = js.slice(js.indexOf('const fallingVoxelTrees ='), js.indexOf('const fallingTrees ='));
+const fallCode = js.slice(js.indexOf('const fallingVoxelTrees ='), js.indexOf('function startTreeFall(d)'));
 const fakeThree = {
   BoxGeometry: class {}, MeshBasicMaterial: class {},
   Group: class { constructor(){this.children=[]; this.position={set(){}}; this.rotation={z:0}; this.scale={y:1};} add(child){this.children.push(child);} },
@@ -322,7 +322,9 @@ const fallTest = runInNewContext(`
   let voxelTrees=new Map(),treeBlockOwners=new Map(),decorByKey=new Map();
   const isTreeType=t=>['oak','birch','pine','spruce'].includes(t), decorAtCell=()=>null, cellOverlapsPlayer=()=>false;
   const scene={add(){},remove(){}}, images={}, blockTexName=()=>'', texFromImage=()=>null;
-  let dropped=[]; const spawnDrop=t=>dropped.push(t);
+  const WORLD_W=24,WORLD_D=24,WORLD_H=24, player={pos:{x:10.5,z:8}}, groundTopAt=()=>3;
+  const spawnBreakParticles=()=>{}, playBreak=()=>{};
+  let dropped=[]; const spawnDrop=(t,x,y,z)=>dropped.push({t,x,y,z});
   ${treeCode}
   ${fallCode}
   refreshTreeChunks=()=>{};
@@ -330,8 +332,58 @@ const fallTest = runInNewContext(`
   const tree=voxelTrees.get('10,10');
   const leaf=treeCells(tree).find(p=>p.kind==='leaves'), leafId=idx(leaf.x,leaf.y,leaf.z);
   forgetTreeBlock(leafId); tiles[leafId]=13;
-  const fell=startVoxelTreeFall('10,10'); updateFallingVoxelTrees(2);
-  [fell,tiles[idx(10,3,10)]===0,tiles[leafId]===13,voxelTrees.size===0,dropped.filter(t=>t==='birch_log').length===5,dropped.includes('birch')];`, {treeShape, THREE: fakeThree});
+  const fell=startVoxelTreeFall('10,10'); const fall = fallingVoxelTrees[0];
+  const direction = fall.direction.x === 0 && fall.direction.z === 1;
+  updateFallingVoxelTrees(.6); const stillVisible = fallingVoxelTrees.length === 1 && fall.group.rotation.z > 0 && fall.group.rotation.z < Math.PI/2;
+  updateFallingVoxelTrees(1.1); const impacted = fall.impacted && fallingVoxelTrees.length === 1;
+  updateFallingVoxelTrees(.7);
+  [fell, direction, stillVisible, impacted, tiles[idx(10,3,10)]===0,tiles[leafId]===13,voxelTrees.size===0, dropped.filter(o=>o.t==='birch_log').length===5,dropped.some(o=>o.t==='birch'), dropped.some(o=>o.z>11)];`, {treeShape, treeFallPose, THREE: fakeThree});
 ok(fallTest.every(Boolean), 'рубка основания валит дерево, выдаёт правильные брёвна и не трогает заменённые блоки');
+
+const p0 = treeFallPose(.25), p1 = treeFallPose(.6), p2 = treeFallPose(1.1), impactPose = treeFallPose(1.7), restPose = treeFallPose(2.4);
+ok(p0.angle < p1.angle && p1.angle < p2.angle && impactPose.impact && !impactPose.done && restPose.done, 'плавное ускорение, удар и пауза до исчезновения дерева');
+const growSchedulingCode = js.slice(js.indexOf('let treeGrowCheckAt ='), js.indexOf('// Upgrade only pre-existing natural saplings'));
+const prioritized = runInNewContext(`
+  let player={pos:{x:0,z:0}}, decorByKey=new Map(), voxelTrees=new Map(), calls=[];
+  const isTreeType=()=>true, materializeTree=(d,stage)=>{ calls.push([d.x,stage]); return true; };
+  const Date={now:()=>20000};
+  for (let i=0;i<1000;i++) decorByKey.set('far'+i,{x:200+i,z:200,type:'oak',stage:1,nextGrowAt:1});
+  decorByKey.set('near',{x:5,z:0,type:'oak',stage:1,nextGrowAt:1});
+  voxelTrees.set('grown',{x:6,z:0,type:'oak',stage:2,nextGrowAt:1});
+  ${growSchedulingCode}
+  growPlantedTrees(); calls;`);
+ok(prioritized.length === 2 && prioritized[0][0] === 5 && prioritized[0][1] === 2 && prioritized[1][0] === 6 && prioritized[1][1] === 3, 'близкие деревья растут без ожидания тысяч далёких');
+ok(js.includes("return y === d.gy + 1 ? d : null") && js.includes("d.variant + '-bottom'"), 'первую стадию видно как небольшой саженец в один блок');
+
+const promoteCode = js.slice(js.indexOf('function promoteNearbyNaturalTrees('), js.indexOf('function saveWorld('));
+const promoted = runInNewContext(`
+  const player={pos:{x:0,z:0},yaw:0};
+  let decorByKey=new Map([
+    ['natural',{x:0,z:-10,type:'oak',stage:1}],
+    ['planted',{x:1,z:-9,type:'birch',stage:1,planted:true}],
+    ['behind',{x:0,z:10,type:'spruce',stage:1}]
+  ]), voxelTrees=new Map(), converted=[];
+  const isTreeType=()=>true, materializeTree=d=>{converted.push(d.type);return true;};
+  ${promoteCode}
+  promoteNearbyNaturalTrees(false); converted;`);
+ok(promoted.length === 1 && promoted[0] === 'oak', 'в старом мире рядом показывается выросшее природное дерево, посаженное игроком не заменяется');
+
+// Run the actual world generator at reduced dimensions, including spawn visibility.
+let worldCode = js.slice(js.indexOf('const WORLD_W ='), js.indexOf('/* ------------------------------------------------------------ Three.js сцена */'));
+worldCode = worldCode.replace('WORLD_W = 512, WORLD_H = 56, WORLD_D = 512', 'WORLD_W = 64, WORLD_H = 56, WORLD_D = 64');
+const worldSmoke = runInNewContext(`
+  const grassCandidates=new Map(); let grassClock=0, hotbarSlots=[],inventoryStacks=[],selectedSlot=0,tool=null;
+  const player={pos:{x:32.5,y:27,z:32.5},yaw:.7};
+  const respawn=()=>{player.pos.x=32.5; player.pos.z=32.5;};
+  ${worldCode}
+  const groundTopAt=(x,z,fromY)=>{for(let y=Math.min(WORLD_H-1,Math.floor(fromY));y>=0;y--) if(isSolid(x,y,z))return y+1;return 1;};
+  const cellOverlapsPlayer=()=>false;
+  ${promoteCode}
+  generateWorld(20261219);
+  const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
+  let visible=0;
+  for (const d of voxelTrees.values()) { const x=d.x+.5-player.pos.x,z=d.z+.5-player.pos.z,l=Math.hypot(x,z); if(l>=6&&l<=30&&(x*fx+z*fz)/l>.4)visible++; }
+  [voxelTrees.size,visible];`, {treeShape, window:{}, document:{getElementById:()=>null}}, {timeout:30000});
+ok(worldSmoke[0] > 0 && worldSmoke[1] >= 2, 'генерация создаёт взрослые деревья рядом перед игроком');
 
 process.exit(failed ? 1 : 0);

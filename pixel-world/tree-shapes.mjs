@@ -27,3 +27,14 @@ export function treeShape(type, stage) {
   for (let y = 0; y < height; y++) add(0, y, 0, 'log');
   return [...blocks.values()];
 }
+
+// Timed fall: a short wobble, accelerating tilt, damped ground impact and rest.
+export function treeFallPose(seconds) {
+  const t = Math.max(0, seconds);
+  if (t < 0.22) return { angle: Math.sin(t * 22) * .016, compression: 0, impact: false, done: false };
+  const progress = Math.min(1, (t - .22) / 1.4);
+  if (progress < 1) return { angle: (Math.PI / 2) * progress * progress, compression: .06 * progress, impact: false, done: false };
+  const sinceImpact = t - 1.62;
+  return { angle: Math.PI / 2 - .07 * Math.exp(-sinceImpact * 5) * Math.abs(Math.sin(sinceImpact * 11)),
+    compression: .06 + .07 * Math.exp(-sinceImpact * 5), impact: true, done: t >= 2.35 };
+}

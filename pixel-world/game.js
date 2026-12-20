@@ -13,17 +13,13 @@
  * Рендер — Three.js (копия в vendor/, как в isocity), текстуры — один атлас из PNG.
  */
 import * as THREE from './vendor/three.module.js';
-import { treeShape } from './tree-shapes.mjs';
+import { treeShape, treeFallPose } from './tree-shapes.mjs';
 
 const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
 const SAVE_KEY = 'pixel-world-3d-save-v4';
 const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11, SAND: 12, CLAY: 13, BIRCH_LOG: 14, PINE_LOG: 15, SPRUCE_LOG: 16, OAK_LEAVES: 17, BIRCH_LEAVES: 18, PINE_LEAVES: 19, SPRUCE_LEAVES: 20 };
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
-function treeLayerCount(stage) { return stage <= 1 ? 3 : stage === 2 ? 4 : 5; }
-function treeScale(stage) { return stage <= 1 ? 1.0 : stage === 2 ? 1.28 : 1.6; }
-function oakTrunkExtension(type, stage) { return type === 'oak' && stage >= 2 ? (stage === 2 ? 1 : 2) : 0; }
-function treeTopBlocks(stage, type) { return Math.ceil(treeLayerCount(stage) * treeScale(stage) * 0.8) + 1 + oakTrunkExtension(type, stage); }
 function setHint(t) { const el = document.getElementById('stage-hint'); if (el) el.textContent = t; }
 const CELL = 16, ATLAS_COLS = 8;
 const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
@@ -263,6 +259,7 @@ function generateWorld(newSeed) {
   }
   convertLegacyTrees(true, false);
   respawn();
+  promoteNearbyNaturalTrees(true);
   stats = { broken: 0, placed: 0 };
   inv = starterInventory();
   hotbarSlots = Array(9).fill(null); inventoryStacks = Array(36).fill(null); selectedSlot = 0; tool = null;
@@ -320,7 +317,7 @@ function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   for (const k of removeDecor.keys()) decorByKey.delete(k);
   decorByKey.delete(key);
   for (const p of cells) { const id = idx(p.x, p.y, p.z); tiles[id] = p.tile; treeBlockOwners.set(id, key); changed.push(p); }
-  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 30000 + Math.random() * 30000 : 0 };
+  const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 15000 + Math.random() * 5000 : 0 };
   voxelTrees.set(key, record);
   if (!deferMesh) { refreshTreeChunks(changed); rebuildDecor(); scheduleSave(); }
   return true;
@@ -330,7 +327,8 @@ function restoreVoxelTrees(saved) {
   for (const d of saved) {
     if (!d || !TREE_BLOCKS[d.type] || !Number.isInteger(d.x) || !Number.isInteger(d.z) || !Number.isInteger(d.gy) || ![2,3].includes(d.stage)) continue;
     const key = treeKey(d), missing = new Set(Array.isArray(d.missing) ? d.missing.filter(Number.isSafeInteger) : []);
-    d.missing = [...missing]; d.nextGrowAt = Number.isFinite(d.nextGrowAt) ? d.nextGrowAt : Date.now() + 30000;
+    d.missing = [...missing];
+    if (d.stage === 2) d.nextGrowAt = Number.isFinite(d.nextGrowAt) && d.nextGrowAt > 0 ? Math.min(d.nextGrowAt, Date.now() + 20000) : Date.now() + 15000;
     voxelTrees.set(key, d);
     for (const p of treeCells(d)) if (inWorld(p.x, p.y, p.z)) {
       const id = idx(p.x, p.y, p.z);
@@ -344,7 +342,8 @@ function convertLegacyTrees(deferMesh, checkPlayer = true) {
     const stage = Math.min(3, Math.max(1, d.stage || 1));
     if (stage > 1 && materializeTree(d, stage, deferMesh, checkPlayer)) continue;
     d.stage = 1;
-    if (!d.nextGrowAt || d.nextGrowAt < 1000000000000) d.nextGrowAt = Date.now() + 30000 + Math.random() * 45000;
+    const deadline = Date.now() + 12000 + Math.random() * 8000;
+    if (!d.nextGrowAt || d.nextGrowAt < 1000000000000 || d.nextGrowAt > deadline) d.nextGrowAt = deadline;
   }
 }
 function forgetTreeBlock(id) {
@@ -362,7 +361,7 @@ function pruneDecor() {
 function decorAtCell(x, y, z) {
   const d = decorByKey.get(x + ',' + z);
   if (!d) return null;
-  if (isTreeType(d.type)) { const top = d.gy + treeTopBlocks(d.stage || 1, d.type); return (y >= d.gy + 1 && y <= top) ? d : null; }
+  if (isTreeType(d.type)) return y === d.gy + 1 ? d : null;
   return y === d.gy + 1 ? d : null;
 }
 
@@ -543,16 +542,8 @@ function rebuildDecor() {
   const pos = [], uv = [], col = [], ind = [];
   for (const d of decorByKey.values()) {
     if (isTreeType(d.type)) {
-      // Дерево растёт в 3 стадии: 1 — маленькое, 2 — побольше, 3 — самое большое (крона выше и шире)
-      const stage = d.stage || 1;
-      const layers = treeLayerCount(stage), scale = treeScale(stage);
-      const extension = oakTrunkExtension(d.type, stage);
-      for (let j = 0; j < extension; j++) pushCrossQuadScaled(pos, uv, col, ind, d.x, d.gy + 1 + j, d.z, 1, 'oak-trunk');
-      for (let i = 0; i < layers; i++) {
-        const part = i === 0 ? 'bottom' : (i === layers - 1 ? 'top' : 'mid');
-        const y = d.gy + 1 + i * (scale * 0.8) + oakTrunkExtension(d.type, stage);
-        pushCrossQuadScaled(pos, uv, col, ind, d.x, y, d.z, scale, d.type + '-' + d.variant + '-' + part);
-      }
+      // Only stage one uses a sprite; grown trees are solid voxels in chunk meshes.
+      pushCrossQuadScaled(pos, uv, col, ind, d.x, d.gy + 1, d.z, .9, d.type + '-' + d.variant + '-bottom');
     } else {
       pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1, d.z, d.type + '-' + d.variant);
     }
@@ -811,12 +802,12 @@ function doPlace() {
     if (hit.type !== 'block' || hit.tile !== T.GRASS || hit.normal[1] !== 1) { playError(); return false; }
     const [x, gy, z] = hit.cell;
     if (decorByKey.has(x + ',' + z)) { playError(); return false; }
-    const cells = isTreeType(tool) ? [gy + 1, gy + 2, gy + 3] : [gy + 1];
+    const cells = [gy + 1];
     for (const cy of cells) {
       if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) { playError(); return false; }
     }
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ'); return false; }
-    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1, stage: 1, planted: true, nextGrowAt: Date.now() + 30000 });
+    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1, stage: 1, planted: true, nextGrowAt: Date.now() + TREE_GROW_MS * 1000 });
     inv[tool]--; updateInventoryUI();
     playPlant();
     rebuildDecor();
@@ -1796,86 +1787,65 @@ function startVoxelTreeFall(key) {
   const d = voxelTrees.get(key); if (!d) return false;
   const group = new THREE.Group(), crown = new THREE.Group(), changed = [];
   let logs = 0;
-  group.position.set(d.x, d.gy + 1, d.z); group.add(crown);
+  // The pivot is at the centre of the stump, so the trunk and crown tip together.
+  const dx = d.x + .5 - player.pos.x, dz = d.z + .5 - player.pos.z;
+  const len = Math.hypot(dx, dz), direction = len > .001 ? { x: dx / len, z: dz / len } : { x: 1, z: 0 };
+  const crownCells = treeCells(d).filter(p => p.kind === 'leaves');
+  const crownY = crownCells.length ? crownCells.reduce((sum, p) => sum + p.y - d.gy - .5, 0) / crownCells.length : 0;
+  group.position.set(d.x + .5, d.gy + 1, d.z + .5);
+  group.rotation.y = Math.atan2(direction.z, -direction.x);
+  crown.position.set(0, crownY, 0); group.add(crown);
   for (const p of treeCells(d)) {
     if (!inWorld(p.x, p.y, p.z)) continue;
     const id = idx(p.x, p.y, p.z);
     if (treeBlockOwners.get(id) !== key || tiles[id] !== p.tile) continue;
     const mesh = new THREE.Mesh(fallingVoxelGeometry, fallingVoxelMaterial(p.tile));
-    mesh.position.set(p.x - d.x + .5, p.y - d.gy - .5, p.z - d.z + .5);
+    const y = p.y - d.gy - .5;
+    mesh.position.set(p.x - d.x, p.kind === 'leaves' ? y - crownY : y, p.z - d.z);
     (p.kind === 'leaves' ? crown : group).add(mesh);
     if (p.kind === 'log') logs++;
     tiles[id] = T.AIR; treeBlockOwners.delete(id); changed.push(p);
   }
-  voxelTrees.delete(key);
-  refreshTreeChunks(changed);
-  scene.add(group);
-  fallingVoxelTrees.push({ group, crown, time: 0, d, logs });
+  voxelTrees.delete(key); refreshTreeChunks(changed); scene.add(group);
+  fallingVoxelTrees.push({ group, crown, time: 0, d, logs, direction, impacted: false });
   return true;
 }
 function updateFallingVoxelTrees(dt) {
   for (let i = fallingVoxelTrees.length - 1; i >= 0; i--) {
     const f = fallingVoxelTrees[i]; f.time += dt;
-    // Leaves settle slightly as the entire block-built tree tips over at its base.
-    const compress = Math.min(1, f.time / .3);
-    f.crown.scale.y = 1 - .10 * compress;
-    f.group.rotation.z = Math.min(Math.PI / 2, Math.max(0, f.time - .15) * 1.5);
-    if (f.time < 1.3) continue;
+    const pose = treeFallPose(f.time);
+    f.group.rotation.z = pose.angle;
+    f.group.position.y = f.d.gy + 1 + Math.max(0, Math.sin(pose.angle)) * .5;
+    f.crown.scale.y = 1 - pose.compression;
+    f.crown.rotation.z = Math.sin(f.time * 9) * .025 * (pose.impact ? Math.exp(-(f.time - 1.62) * 5) : 1);
+    if (pose.impact && !f.impacted) {
+      f.impacted = true;
+      const reach = Math.max(1, f.logs - 1);
+      const x = Math.max(0, Math.min(WORLD_W - 1, Math.floor(f.d.x + f.direction.x * reach)));
+      const z = Math.max(0, Math.min(WORLD_D - 1, Math.floor(f.d.z + f.direction.z * reach)));
+      const y = Math.max(0, groundTopAt(x, z, WORLD_H - 1) - 1);
+      spawnBreakParticles({type: 'block', tile: TREE_BLOCKS[f.d.type].log, cell: [x, y, z]}, 9);
+      playBreak('log');
+    }
+    if (!pose.done) continue;
     scene.remove(f.group); fallingVoxelTrees.splice(i, 1);
-    for (let n = 0; n < f.logs; n++) spawnDrop(TREE_BLOCKS[f.d.type].item, f.d.x + .5, f.d.gy + 1.6, f.d.z + .5);
-    spawnDrop(f.d.type, f.d.x + .5, f.d.gy + 2, f.d.z + .5);
+    for (let n = 0; n < f.logs; n++) {
+      const x = Math.max(.5, Math.min(WORLD_W - .5, f.d.x + .5 + f.direction.x * n * .8));
+      const z = Math.max(.5, Math.min(WORLD_D - .5, f.d.z + .5 + f.direction.z * n * .8));
+      const y = groundTopAt(Math.floor(x), Math.floor(z), WORLD_H - 1);
+      spawnDrop(TREE_BLOCKS[f.d.type].item, x, y + .6, z);
+    }
+    const sx = Math.max(.5, Math.min(WORLD_W - .5, f.d.x + .5 + f.direction.x * f.logs * .8));
+    const sz = Math.max(.5, Math.min(WORLD_D - .5, f.d.z + .5 + f.direction.z * f.logs * .8));
+    spawnDrop(f.d.type, sx, groundTopAt(Math.floor(sx), Math.floor(sz), WORLD_H - 1) + .6, sz);
   }
 }
 function clearFallingVoxelTrees() { for (const f of fallingVoxelTrees) scene.remove(f.group); fallingVoxelTrees.length = 0; }
 
-const fallingTrees = [];
-function makeTreePlane(texName) {
-  const mat = new THREE.MeshBasicMaterial({ map: texFromImage(images[texName]), alphaTest: 0.5, side: THREE.DoubleSide, transparent: true });
-  return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-}
 function startTreeFall(d) {
-  const stage = d.stage || 1;
-  const layers = treeLayerCount(stage), scale = treeScale(stage);
-  const cx = d.x + 0.5, cz = d.z + 0.5;
-  const ground = groundTopAt(d.x, d.z, WORLD_H - 1);
-  for (let j = 0; j < oakTrunkExtension(d.type, stage); j++) {
-    const m = makeTreePlane('oak-trunk'); m.position.set(cx, d.gy + 1.5 + j, cz); scene.add(m);
-    fallingTrees.push({ mesh: m, vy: 0, t: 0, baseScale: 1, isTrunk: false, topLayer: false, type: d.type, x: cx, z: cz, ground });
-  }
-  for (let i = 0; i < layers; i++) {
-    const part = i === 0 ? 'bottom' : (i === layers - 1 ? 'top' : 'mid');
-    const tex = d.type + '-' + d.variant + '-' + part;
-    if (!images[tex]) continue;
-    const m = makeTreePlane(tex);
-    const y = d.gy + 1 + i * (scale * 0.8) + oakTrunkExtension(d.type, stage);
-    m.position.set(cx, y + scale * 0.5, cz);
-    m.scale.set(scale, scale, 1);
-    scene.add(m);
-    fallingTrees.push({ mesh: m, vy: 0, t: 0, baseScale: scale, isTrunk: i === 0, topLayer: i === layers - 1, type: d.type, x: cx, z: cz, ground });
-  }
-  decorByKey.delete(d.x + ',' + d.z);   // убираем стоящее дерево — остаётся только падающее
+  decorByKey.delete(d.x + ',' + d.z);
+  spawnDrop(d.type, d.x + .5, d.gy + 1.2, d.z + .5);
   rebuildDecor();
-}
-function updateFalling(dt) {
-  for (let i = fallingTrees.length - 1; i >= 0; i--) {
-    const f = fallingTrees[i];
-    f.t += dt;
-    const sq = Math.max(0, 1 - f.t / 0.28);          // фаза сжатия кроны под тяжестью веток
-    f.mesh.scale.x = f.baseScale * (1 + 0.5 * sq);
-    f.mesh.scale.y = f.baseScale * (1 - 0.55 * sq);
-    if (sq > 0) { f.mesh.rotation.z = (f.isTrunk ? 0 : 0.35) * sq; }
-    else {
-      f.vy = Math.max(f.vy - 20 * dt, -18);
-      f.mesh.position.y += f.vy * dt;
-      f.mesh.rotation.z += (f.isTrunk ? 0 : 2.2) * dt;
-    }
-    if (f.mesh.position.y <= f.ground + 0.1 || f.t > 1.8) {
-      scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose();
-      fallingTrees.splice(i, 1);
-      if (f.isTrunk) { spawnDrop('log', f.x, f.ground + 0.6, f.z); spawnDrop('log', f.x, f.ground + 0.6, f.z); }
-      else if (f.topLayer) spawnDrop(f.type, f.x, f.ground + 1.2, f.z);   // саженец — пересадка
-    }
-  }
 }
 let invOpen = false;
 function toggleInventory(force) {
@@ -1889,23 +1859,39 @@ function toggleInventory(force) {
   updateInventoryUI();
 }
 
-const TREE_GROW_MS = 30; // seconds per stage, persisted as a wall-clock deadline
-function nowSec() { return performance.now() / 1000; }
+const TREE_GROW_MS = 12; // seconds until a planted sapling can first grow
 let treeGrowCheckAt = 0;
 function growPlantedTrees() {
   const now = Date.now();
   if (now < treeGrowCheckAt) return;
   treeGrowCheckAt = now + 500;
-  let attempts = 0;
-  for (const d of decorByKey.values()) {
-    if (!isTreeType(d.type) || (d.stage || 1) !== 1 || !d.nextGrowAt || now < d.nextGrowAt) continue;
-    if (++attempts > 2) return;
-    if (!materializeTree(d, 2)) d.nextGrowAt = now + 10000;
-  }
-  for (const d of voxelTrees.values()) {
-    if (d.stage !== 2 || !d.nextGrowAt || now < d.nextGrowAt) continue;
-    if (++attempts > 2) return;
-    if (!materializeTree(d, 3)) d.nextGrowAt = now + 10000;
+  const near = d => (d.x - player.pos.x) ** 2 + (d.z - player.pos.z) ** 2 <= 48 ** 2;
+  const candidates = [];
+  for (const d of decorByKey.values()) if (isTreeType(d.type) && (d.stage || 1) === 1 && d.nextGrowAt && now >= d.nextGrowAt && near(d)) candidates.push({d, stage: 2});
+  for (const d of voxelTrees.values()) if (d.stage === 2 && d.nextGrowAt && now >= d.nextGrowAt && near(d)) candidates.push({d, stage: 3});
+  candidates.sort((a, b) => ((a.d.x - player.pos.x) ** 2 + (a.d.z - player.pos.z) ** 2) - ((b.d.x - player.pos.x) ** 2 + (b.d.z - player.pos.z) ** 2));
+  for (const {d, stage} of candidates.slice(0, 2)) if (!materializeTree(d, stage)) d.nextGrowAt = now + 10000;
+}
+// Upgrade only pre-existing natural saplings, never planted or built blocks, near the view.
+function promoteNearbyNaturalTrees(allowNew = false) {
+  const px = player.pos.x, pz = player.pos.z, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const visible = d => {
+    const dx = d.x + .5 - px, dz = d.z + .5 - pz, dist = Math.hypot(dx, dz);
+    return dist >= 6 && dist <= 30 && (dx * fx + dz * fz) / dist > .4;
+  };
+  let count = [...voxelTrees.values()].filter(visible).length;
+  if (count >= 2) return;
+  const natural = [...decorByKey.values()].filter(d => isTreeType(d.type) && !d.planted && visible(d));
+  natural.sort((a, b) => Math.hypot(a.x - px, a.z - pz) - Math.hypot(b.x - px, b.z - pz));
+  for (const d of natural) if (materializeTree(d, 2, true, true) && ++count >= 2) return;
+  if (!allowNew) return;
+  // Only a freshly generated world may receive a new tree in otherwise empty space.
+  for (let r = 8; r <= 25; r += 2) for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r]) {
+    const x = Math.floor(px) + dx, z = Math.floor(pz) + dz;
+    if (x < 3 || z < 3 || x >= WORLD_W - 3 || z >= WORLD_D - 3 || decorByKey.has(x + ',' + z) || voxelTrees.has(x + ',' + z)) continue;
+    const gy = groundTopAt(x, z, WORLD_H - 1) - 1;
+    const d = {x, z, gy, type: 'oak', variant: 1, stage: 1};
+    if (visible(d) && materializeTree(d, 2, true, true) && ++count >= 2) return;
   }
 }
 
@@ -1960,6 +1946,7 @@ function loadWorld() {
     pruneDecor();
     restoreVoxelTrees(data.voxelTrees);
     convertLegacyTrees(true);
+    promoteNearbyNaturalTrees(false);
     return true;
   } catch (err) {
     return false;
@@ -2398,7 +2385,6 @@ function animate(now) {
   spreadGrass(dt);
   updateBreakParticles(dt);
   updateDrops(dt, now / 1000);
-  updateFalling(dt);
   updateFallingVoxelTrees(dt);
   growPlantedTrees(now / 1000);
   updateMobs(dt, now);
