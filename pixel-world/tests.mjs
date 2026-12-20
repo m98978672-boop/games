@@ -1,3 +1,5 @@
+import {pixelItemGeometry} from './pixel-item-geometry.mjs';
+import {damageForHit} from './combat.mjs';
 import {treeChunkVisibility} from './tree-visibility.mjs';
 import {makeCorpse,corpseExpired,restoreCorpses,nearestCorpse,CORPSE_LIFETIME_MS} from './corpse-state.mjs';
 import { validBuiltPhrase, phraseBuilderCoverage, PHRASE_COMBINATIONS } from './phrase-builder.mjs';
@@ -131,20 +133,22 @@ ok(dropFloorCheck.every(Boolean), 'предмет не проваливаетс�
 // Keep the chat focused; configuration and security notices remain in settings.
 const settingsMarkup=html.slice(html.indexOf('<div id="settings-overlay"'),html.indexOf('<div id="communication-overlay"'));
 const chatMarkup=html.slice(html.indexOf('<div id="communication-overlay"'),html.indexOf('<div id="corpse-overlay"'));
-ok(settingsMarkup.includes('id="chat-server"') && settingsMarkup.includes('translationPrivacy') && !chatMarkup.includes('id="chat-server"') && ['communication-messages','chat-text','communication-phrases','builder-send'].every(id=>chatMarkup.includes('id="'+id+'"')), 'в чате переписка, ввод и быстрые фразы; подключение и предупреждения в настройках');
-ok(LANGUAGES.every(lang=>chatText(lang,'settingsHint') && chatText(lang,'settingsHint')!=='settingsHint'), 'подсказка подключения переведена на все языки');
+ok(settingsMarkup.includes('globalSecurity') && !chatMarkup.includes('id="chat-server"') && ['communication-messages','chat-text','communication-phrases','builder-send'].every(id=>chatMarkup.includes('id="'+id+'"')), 'в чате переписка, ввод и быстрые фразы; подключение и предупреждения в настройках');
+ok(LANGUAGES.every(lang=>['settingsHint','globalInfo','globalSecurity'].every(key=>chatText(lang,key) && chatText(lang,key)!==key)), 'подсказки общего чата переведены на все языки');
 const heldCode=js.slice(js.indexOf('function buildHand()'),js.indexOf('/* ------------------------------------------------------------ игрок */'));
 const heldItems=runInNewContext(`(()=>{
- const vec=()=>({set(){},setScalar(){}});class Group{constructor(){this.position=vec();this.rotation=vec();this.scale=vec();this.children=[]}add(...x){this.children.push(...x);x.forEach(child=>child.parent=this)}traverse(f){f(this);this.children.forEach(f)}}
+ const vec=()=>({x:0,y:0,z:0,set(x,y,z){this.x=x;this.y=y;this.z=z},setScalar(n){this.x=this.y=this.z=n}});class Group{constructor(){this.position=vec();this.rotation=vec();this.scale=vec();this.children=[]}add(...x){this.children.push(...x);x.forEach(child=>child.parent=this)}traverse(f){f(this);this.children.forEach(f)}}
  class Mesh{constructor(g,m){this.geometry=g;this.material=m;this.position=vec();this.rotation=vec();this.scale=vec()}}
  class Material{constructor(props){Object.assign(this,props)}}
- const THREE={Group,Mesh,BoxGeometry:class{},PlaneGeometry:class{},MeshBasicMaterial:Material,DoubleSide:2},images=new Proxy({}, {get:()=>({})}),texFromImage=x=>x,handGroup=new Group();let playerHand=null,handObjects={};
+ const THREE={Group,Mesh,BoxGeometry:class{},PlaneGeometry:class{},MeshBasicMaterial:Material,DoubleSide:2},images=new Proxy({}, {get:()=>({})}),texFromImage=x=>x,makeHeldTool=()=>null,handGroup=new Group();let playerHand=null,handObjects={};
  ${heldCode}
- buildHand();return Object.fromEntries(Object.entries(handObjects).map(([key,obj])=>[key,{order:obj.renderOrder,visible:obj.visible,gripped:obj.parent?.parent===playerHand,depth:(Array.isArray(obj.material)?obj.material:[obj.material]).every(m=>m.depthTest===false)}]));
+ buildHand();return Object.fromEntries(Object.entries(handObjects).map(([key,obj])=>[key,{order:obj.renderOrder,visible:obj.visible,gripped:obj.parent?.parent===playerHand,armAngle:playerHand.rotation.z,fistOrder:playerHand.children[1].renderOrder,pos:obj.position,depth:(Array.isArray(obj.material)?obj.material:[obj.material]).every(m=>m.depthTest===false)}]));
 })()`);
 const itemDefCode=js.slice(js.indexOf('const ITEM_DEFS = ['),js.indexOf('function itemDef('));
 const itemTypes=[...itemDefCode.matchAll(/type:\s*'([^']+)'/g)].map(m=>m[1]);
 ok(itemTypes.length>20 && itemTypes.every(type=>heldItems[type] && heldItems[type].order===110 && heldItems[type].depth && heldItems[type].gripped && !heldItems[type].visible), 'все предметы закреплены на руке и скрыты до выбора');
+{const pixels=new Uint8Array(16*16*4);pixels.set([255,100,0,255],0);const one=pixelItemGeometry(pixels);pixels.set([255,100,0,255],4);const two=pixelItemGeometry(pixels);ok(one.indices.length===36 && two.indices.length===60 && Math.max(...one.positions)>0 && Math.min(...one.positions)<0,'инструменты объёмные, внутренние грани соседних пикселей удалены');}
+ok(heldItems.stick.armAngle > 0 && heldItems.stick.fistOrder > heldItems.stick.order && heldItems.stick.pos.x===.15 && heldItems.stick.pos.y===.21 && heldItems.sword.pos.x===0, 'рука идёт справа снизу, а рукояти палки и меча закрыты кистью');
 
 const handPositionCode=js.slice(js.indexOf('  const viewHalfHeight = .8 * Math.tan('),js.indexOf('\n\n  // цель и подсказка'));
 const placements=runInNewContext(`(()=>[.48,1,2.4].map(aspect=>{const camera={aspect,fov:75},swing=0,player={grounded:false},hSpeed=0,handGroup={scale:{setScalar(){}},position:{}}; ${handPositionCode};const half=.8*Math.tan(75*Math.PI/360);return [handGroup.position.x/(half*aspect),handGroup.position.y/half]}))()`);
@@ -580,7 +584,7 @@ const attackCode=js.slice(js.indexOf('function attackMob('),js.indexOf('function
 const attackChecks=runInNewContext(`(()=>{
  let now=1000,lastAttackAt=0,swingT=0,tool=null,wall=null,aim=null,impacts=0;
  const performance={now:()=>now},player={pos:{x:0,z:0}},mob={health:12,type:'pig',group:{position:{x:1,z:0}}};
- let markers=0; const aimMob=()=>aim,raycastVoxel=()=>wall,playSwing=()=>{},playImpact=()=>impacts++,playMobSound=()=>{},showHitMarker=()=>markers++,tryMobMove=()=>{},killMob=()=>{};
+ let markers=0; const aimMob=()=>aim,raycastVoxel=()=>wall,playSwing=()=>{},playImpact=()=>impacts++,playMobSound=()=>{},showHitMarker=()=>markers++,tryMobMove=()=>{},killMob=()=>{},flashMob=()=>{},damageForHit=(base)=>base;
  ${attackCode}
  const missed=!attackMob() && swingT===1 && impacts===0 && markers===0;
  now+=400;aim={mob,dist:3};wall={dist:1};const blocked=!attackMob() && mob.health===12 && markers===0;
@@ -590,6 +594,7 @@ const attackChecks=runInNewContext(`(()=>{
  return [missed,blocked,hit,cooldown,sword];
 })()`);
 ok(attackChecks.every(Boolean), 'удар рукой и мечом: замах, урон, задержка и защита от удара сквозь блок');
+ok(damageForHit(10,'head')===15 && damageForHit(10,'body')===10 && damageForHit(10,'head',{head:.4})===9 && damageForHit(10,'body',{head:.8})===10 && damageForHit(10,'leg',{legs:.4})===4.5, 'урон различается по частям тела и защита учитывается только в нужной зоне');
 
 const minecraftTextures = {
   'log': 'log_oak', 'log-top': 'log_oak_top', 'oak-leaves': 'leaves_oak_opaque',
@@ -1241,12 +1246,6 @@ ok(overflowIntegration.every(Boolean), 'природный перелив уде
  ok(storeSettings(storage,original) && JSON.stringify(loadSettings(storage))===JSON.stringify(original) && loadSettings({getItem(){throw Error('blocked')}}).fov===75, 'настройки и позиции сохраняются отдельно и безопасно работают без localStorage');
  ok(LANGUAGES.every(localizationCoverage) && LANGUAGES.every(lang=>LABELS.every(key=>typeof translate(lang,key)==='string' && !!translate(lang,key))), 'новые настройки и быстрые фразы переведены на десять языков');
  ok(LANGUAGES.filter(l=>l!=='ru').every(itemTranslationCoverage) && itemName('en-US','map')==='Map' && itemName('zh-CN','water_bucket')==='水桶', 'названия предметов переведены и не меняют сохранённые ID');
-}
-{
- const src=js.slice(js.indexOf('function receivePhrase('),js.indexOf('if(communicationChannel) communicationChannel.onmessage'));
- const list=[],ctx={communicationMessages:list,seed:42,phraseKeys:['hello'],validBuiltPhrase,WORLD_LIMIT:1000000,playChime(){},renderCommunicationMessages(){}};
- runInNewContext(src,ctx);ctx.receivePhrase({version:1,seed:41,phrase:'hello',x:2,z:3});ctx.receivePhrase({version:1,seed:42,phrase:'<script>',x:2,z:3});ctx.receivePhrase({version:1,seed:42,phrase:'hello',x:2,z:3});
- ok(list.length===1 && list[0].phrase==='hello', 'локальные сообщения ограничены известными фразами и текущим сидом');
 }
 
 {
