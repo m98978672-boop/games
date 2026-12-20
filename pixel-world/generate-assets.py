@@ -191,9 +191,170 @@ def make_crack(stage):
     return px
 
 
+# Selected by the player from generated artwork, adapted to the 16×16 block grid.
+SELECTED_OAK_BARK_ROWS = [
+    '0123445640766843',
+    '115424541671696A',
+    '12A6202412426966',
+    '121615A532424344',
+    '97A6741242492670',
+    '80A6749262456410',
+    '86A1842662444426',
+    '2209842672466226',
+    '2217778678444626',
+    '8714268658694656',
+    '2631268702694656',
+    '6669262642482656',
+    '6269262568625626',
+    '6469272287526626',
+    '4927812666728526',
+    '2263718266466522',
+]
+SELECTED_OAK_BARK_PALETTE = {'0': rgba('#80654b'), '1': rgba('#654f39'), '2': rgba('#1d140d'), '3': rgba('#3a2e24'), '4': rgba('#735a44'), '5': rgba('#4b3929'), '6': rgba('#7c6149'), '7': rgba('#594533'), '8': rgba('#21170e'), '9': rgba('#352619'), 'A': rgba('#44301e')}
+
+SELECTED_OAK_LEAVES_ROWS = [
+    '0012324555560500',
+    '010789955A55AA50',
+    '014739918B5A5555',
+    '377A5A70B8555AA5',
+    '3C77555BBB75AAA5',
+    '74735777C745DA55',
+    '1A55547BC35AAA55',
+    '199555B7E7002295',
+    '37C555BB111245AA',
+    'B3755550B0DE9877',
+    'E445551110544477',
+    '005555B019A9479C',
+    '30AA5A91A9A4A777',
+    '3BAAAAAD499557B7',
+    'AFA00FG992955479',
+    '4GG0GBG99425556A',
+]
+SELECTED_OAK_LEAVES_PALETTE = {'0': rgba('#91b545'), '1': rgba('#88af3c'), '2': rgba('#4b7a44'), '3': rgba('#669644'), '4': rgba('#588a3a'), '5': rgba('#2f4f36'), '6': rgba('#2e5310'), '7': rgba('#679a3c'), '8': rgba('#78a741'), '9': rgba('#497739'), 'A': rgba('#3a6338'), 'B': rgba('#74a43c'), 'C': rgba('#568a46'), 'D': rgba('#3a5b44'), 'E': rgba('#a2b437'), 'F': rgba('#a0c464'), 'G': rgba('#a3bd4a')}
+
+SELECTED_BIRCH_BARK_ROWS = [
+    '0111000111222110',
+    '1110000000100101',
+    '2233311130111111',
+    '1111100200111100',
+    '1101245632443330',
+    '0020577740001111',
+    '1065004475822001',
+    '0222122000142111',
+    '0200020111222011',
+    '1102200022111111',
+    '1111021111122211',
+    '0111112111045775',
+    '7011005200024557',
+    '0002057775000002',
+    '1111022052100201',
+    '0332200202011111',
+]
+SELECTED_BIRCH_BARK_PALETTE = {'0': rgba('#efe5d0'), '1': rgba('#f9f3e5'), '2': rgba('#e8ddc8'), '3': rgba('#d2d0cd'), '4': rgba('#c5c2bc'), '5': rgba('#4a4037'), '6': rgba('#4a3e36'), '7': rgba('#262729'), '8': rgba('#655b54')}
+
+SELECTED_BIRCH_LEAVES_ROWS = [
+    '0011211344421125',
+    '0154637300011124',
+    '1111343340447245',
+    '7776444345241402',
+    '4334554441124451',
+    '0300561411515441',
+    '5004111114404114',
+    '1054617000441211',
+    '1100063044141111',
+    '6644000041110777',
+    '1322200011160364',
+    '0021140244360000',
+    '4011442150070005',
+    '6124422111000055',
+    '1144040165004011',
+    '3642104460021412',
+]
+SELECTED_BIRCH_LEAVES_PALETTE = {'0': rgba('#21580f'), '1': rgba('#4d8d13'), '2': rgba('#3e8112'), '3': rgba('#6caa13'), '4': rgba('#1c570a'), '5': rgba('#30700e'), '6': rgba('#5da011'), '7': rgba('#629e14')}
+
+SELECTED_PINE_BARK_ROWS = [
+    '0012341544026401',
+    '0053371134816008',
+    '0580661174113008',
+    '4154355600519A41',
+    '21041513A2816600',
+    '1144110002881BC0',
+    '12441150441810A4',
+    '4410185600581040',
+    '06107A17BA08144A',
+    '4406738343451B45',
+    '060138116BA11BA5',
+    '0A51385144054B41',
+    '0881331816014B01',
+    '0081143884A14802',
+    '7440163516714462',
+    '1670735513451080',
+]
+SELECTED_PINE_BARK_PALETTE = {'0': rgba('#78472e'), '1': rgba('#362215'), '2': rgba('#2b170a'), '3': rgba('#a76847'), '4': rgba('#895235'), '5': rgba('#482b1b'), '6': rgba('#9c5e40'), '7': rgba('#9d6342'), '8': rgba('#573421'), '9': rgba('#a0623f'), 'A': rgba('#663b25'), 'B': rgba('#9f613f'), 'C': rgba('#62351b')}
+
+SELECTED_PINE_LEAVES_ROWS = [
+    '0121111034546788',
+    '9A34B04634C744B6',
+    'DD1079614E45DDAD',
+    'FBCCE5156G457ED4',
+    '14599D47EBE56641',
+    '41GD616478E1A661',
+    'FE1B444E487DDD4A',
+    'D14B57E47DE40B4F',
+    '4641E7364DDD1E43',
+    '0C6BH34BDIBE0166',
+    'E51A1JJ9D6845645',
+    'BGA1DDADEB6DG659',
+    '8BG4BDK4A95JDG57',
+    '8ED1D9E1GC51DC67',
+    '3D6LFFBE4615GB4B',
+    '7HH4DEE1BG54CEB0',
+]
+SELECTED_PINE_LEAVES_PALETTE = {'0': rgba('#457847'), '1': rgba('#172c18'), '2': rgba('#2c3f20'), '3': rgba('#645a30'), '4': rgba('#274f2c'), '5': rgba('#65a769'), '6': rgba('#1d3b21'), '7': rgba('#3c7646'), '8': rgba('#706634'), '9': rgba('#5ea062'), 'A': rgba('#5b9e61'), 'B': rgba('#346939'), 'C': rgba('#5aa15e'), 'D': rgba('#0e1b0e'), 'E': rgba('#4f9054'), 'F': rgba('#2a351a'), 'G': rgba('#1f4320'), 'H': rgba('#4d4b24'), 'I': rgba('#5e632c'), 'J': rgba('#639c6a'), 'K': rgba('#413f21'), 'L': rgba('#676640')}
+
+SELECTED_SPRUCE_BARK_ROWS = [
+    '0012322114323041',
+    '2014300414230241',
+    '0010320411433041',
+    '0013322411433041',
+    '0013220041430041',
+    '0423220021432414',
+    '0143020021430414',
+    '0143220021430114',
+    '0120300041432214',
+    '0144300011332214',
+    '0412330211300211',
+    '0014230411020211',
+    '0011230214330211',
+    '0241432111430211',
+    '0201132124132241',
+    '0201134124132221',
+]
+SELECTED_SPRUCE_BARK_PALETTE = {'0': rgba('#392721'), '1': rgba('#19100d'), '2': rgba('#33231c'), '3': rgba('#49372e'), '4': rgba('#271b16')}
+
+SELECTED_SPRUCE_LEAVES_ROWS = [
+    '0000011112000334',
+    '5225511125200554',
+    '2525511152200224',
+    '2222155505500222',
+    '5222255500200222',
+    '1000005500212222',
+    '0000304400111122',
+    '0003004400211222',
+    '2550043300555222',
+    '5550543300555222',
+    '5004400311500002',
+    '5445502521000000',
+    '5440505512000000',
+    '0110501111200440',
+    '0110002121500443',
+    '0111101112500004',
+]
+SELECTED_SPRUCE_LEAVES_PALETTE = {'0': rgba('#194629'), '1': rgba('#0b1e13'), '2': rgba('#0e2718'), '3': rgba('#22543a'), '4': rgba('#2e6752'), '5': rgba('#143921')}
+
 def make_log():
     """Дубовая кора: пиксельные ломаные вертикальные борозды."""
-    return make_tree_bark("oak")
+    return from_map(SELECTED_OAK_BARK_ROWS, SELECTED_OAK_BARK_PALETTE)
 
 
 def make_log_top():
@@ -221,6 +382,12 @@ def make_planks():
 
 def make_tree_bark(kind):
     """Авторская кора: вертикальные полосы и отдельные пиксельные детали."""
+    if kind == "birch":
+        return from_map(SELECTED_BIRCH_BARK_ROWS, SELECTED_BIRCH_BARK_PALETTE)
+    if kind == "pine":
+        return from_map(SELECTED_PINE_BARK_ROWS, SELECTED_PINE_BARK_PALETTE)
+    if kind == "spruce":
+        return from_map(SELECTED_SPRUCE_BARK_ROWS, SELECTED_SPRUCE_BARK_PALETTE)
     colors = {
         "oak": ("#806138", "#6e502e", "#50391f", "#967347"),
         "birch": ("#dddcd3", "#c6c6bc", "#4d4a44", "#f3f0e5"),
@@ -269,6 +436,14 @@ def make_tree_end(kind):
 
 def make_tree_leaves(kind):
     """Сплошной лиственный пиксельный узор: мелкие перекрывающиеся группы."""
+    if kind == "oak":
+        return from_map(SELECTED_OAK_LEAVES_ROWS, SELECTED_OAK_LEAVES_PALETTE)
+    if kind == "birch":
+        return from_map(SELECTED_BIRCH_LEAVES_ROWS, SELECTED_BIRCH_LEAVES_PALETTE)
+    if kind == "pine":
+        return from_map(SELECTED_PINE_LEAVES_ROWS, SELECTED_PINE_LEAVES_PALETTE)
+    if kind == "spruce":
+        return from_map(SELECTED_SPRUCE_LEAVES_ROWS, SELECTED_SPRUCE_LEAVES_PALETTE)
     palettes = {
         "oak": ("#46863b", "#326a2e", "#5a9947", "#254f25", "#78ae5b"),
         "birch": ("#7fae52", "#618c3e", "#98c368", "#4c7134", "#b0d580"),
@@ -866,6 +1041,16 @@ def make_cover(tiles):
     return buf
 
 
+def tree_texture_variant(pixels, variant, foliage=False):
+    """Сдвиг и отражение выбранного рисунка без изменения размера или палитры."""
+    if variant == 1:
+        return [row[:] for row in pixels]
+    # У коры вертикальная ориентация сохраняется; листву можно отражать по обеим осям.
+    return [[pixels[((15 - y if foliage and variant == 3 else y) + (3 if variant == 2 else 7)) % 16]
+                   [((15 - x if variant == 3 else x) + (5 if variant == 2 else 9)) % 16]
+             for x in range(16)] for y in range(16)]
+
+
 def main():
     ASSETS.mkdir(parents=True, exist_ok=True)
     tiles = {}
@@ -885,6 +1070,9 @@ def main():
         tiles[f"{kind}-log-top"] = make_tree_end(kind)
     for kind in ("oak", "birch", "pine", "spruce"):
         tiles[f"{kind}-leaves"] = make_tree_leaves(kind)
+    for name in ("log", "birch-log", "pine-log", "spruce-log", "oak-leaves", "birch-leaves", "pine-leaves", "spruce-leaves"):
+        for variant in (2, 3):
+            tiles[f"{name}-{variant}"] = tree_texture_variant(tiles[name], variant, foliage=name.endswith("-leaves"))
     for v in (1, 2, 3):
         tiles[f"coal-block-{v}"] = make_coal(v)
         tiles[f"iron-block-{v}"] = make_iron(v)
