@@ -1,3 +1,4 @@
+import { validBuiltPhrase, phraseBuilderCoverage, PHRASE_COMBINATIONS } from './phrase-builder.mjs';
 // Проверка «Пиксельного мира»: все картинки — 16x16, ёлочка — из трёх файлов,
 // страница подключена к движку RatCore. Запуск: node pixel-world/tests.mjs
 import { readFileSync, existsSync } from 'node:fs';
@@ -5,6 +6,20 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { treeShape, treeFallPose } from './tree-shapes.mjs';
+import { advanceWater, visibleWaterLevel } from './water-simulation.mjs';
+import { planBucketFlow } from './runoff.mjs';
+import { coastalWaterCells } from './waterways.mjs';
+import { StreamingWorld, terrainColumn, planChunkWindow, naturalDecorAt } from './streaming-world.mjs';
+import { hybridIndex, createHybridTiles } from './hybrid-world.mjs';
+import { advanceRiverFlow } from './river-flow.mjs';
+import { createSaveStore } from './save-store.mjs';
+import { estimateChunkGrowth } from './background-simulation.mjs';
+import { loadSettings, storeSettings, sanitizeSettings, detectLanguage, LANGUAGES } from './preferences.mjs';
+import { translate, LABELS, localizationCoverage } from './localization.mjs';
+import { itemName, itemTranslationCoverage } from './item-localization.mjs';
+import { uiCoverage, extraCoverage, uiText } from './ui-localization.mjs';
+import { chatCoverage, chatAlertCoverage, chatText } from './chat-localization.mjs';
+import { chatServerURL, validJoin } from './chat-client.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -73,7 +88,7 @@ ok(html.includes('data-engine-badge'), 'плашка движка в HUD');
 ok(['top', 'mid', 'bottom'].every(part => existsSync(join(HERE, 'assets', 'spruce-1-' + part + '.png'))), 'три картинки ёлочки доступны игре');
 
 const js = readFileSync(join(HERE, 'game.js'), 'utf8');
-ok(js.includes("d.type + '-' + d.variant + '-bottom'") && js.includes('treeShape(d.type, stage)'),
+ok(js.includes("d.type + '-sapling'") && js.includes('treeShape(d.type, stage,'),
   'саженец — спрайт, взрослое дерево — блоки');
 ok(js.includes('GamesEngine.rng'), 'сид мира берётся из GamesEngine.rng');
 
@@ -155,7 +170,7 @@ ok(js.includes('DAY_LENGTH') && js.includes('sunDir.set(') && !js.includes('came
   'солнце статично: не следует за камерой, а медленно ходит по небу');
 ok(js.includes('dayTime') && js.includes('night-overlay') && js.includes('scene.background.copy'),
   'день и ночь: цикл времени суток и затемнение ночью');
-ok(js.includes("'☀ День'") && js.includes("'🌙 Ночь'"),
+ok(js.includes("uiText(settings.language,'day')") && js.includes("uiText(settings.language,'night')"),
   'на экране показывается время суток (День/Ночь)');
 
 // Здоровье и анимация получения урона
@@ -180,8 +195,8 @@ ok(js.includes('encodeTilesRle') && js.includes('decodeTilesRle') && js.includes
 
 // Исполняем код сохранения на тестовом мире, включая некорректные данные.
 const codec = js.slice(js.indexOf('function encodeTilesRle()'), js.indexOf('function serialize()'));
-const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 7 === 0 ? 20 : 12));
-const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11, CLAY: 13, SPRUCE_LEAVES: 20 }, tiles: sample,
+const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 13 === 0 ? 23 : i % 11 === 0 ? 22 : i % 7 === 0 ? 21 : 12));
+const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11, CLAY: 13, SPRUCE_LEAVES: 20, WATER: 21, WET_SOIL: 22, ICE: 23, SNOW: 24 }, tiles: sample,
   Uint8Array, String, Error, btoa: value => Buffer.from(value, 'binary').toString('base64') };
 runInNewContext(codec, context);
 const encoded = context.encodeTilesRle();
@@ -191,7 +206,7 @@ let corruptRejected = false;
 try { context.decodeTilesRle('\x00\x03'); } catch { corruptRejected = true; }
 ok(corruptRejected, 'повреждённое сохранение отклоняется');
 let unknownTileRejected = false;
-try { context.decodeTilesRle(String.fromCharCode(1, 21)); } catch (err) { unknownTileRejected = err.message === 'Invalid world'; }
+try { context.decodeTilesRle(String.fromCharCode(1, 25)); } catch (err) { unknownTileRejected = err.message === 'Invalid world'; }
 ok(unknownTileRejected, 'неизвестный тип блока отклоняется');
 
 // Проверяем реальные фигуры крафта и доступность верстака.
@@ -244,11 +259,11 @@ const harvestTest = runInNewContext(harvestCode + `
    canHarvest(T.IRON, 'spick'), canHarvest(T.DIRT, null)];`, { T: {STONE:3, STONEBRICK:7, COAL:8, IRON:9, DIRT:2} });
 ok(!harvestTest[0] && harvestTest[1] && !harvestTest[2] && harvestTest[3] && harvestTest[4], 'подходящая кирка нужна для дропа камня и железной руды');
 const growCode = js.slice(js.indexOf('function growGrassAt('), js.indexOf('function spreadGrass('));
-const growContext = { WORLD_H: 56, T: { DIRT: 2, GRASS: 1 }, tiles: new Uint8Array([2]), inWorld: () => true,
-  tileAt: () => growContext.tiles[0], idx: () => 0, groundTopAt: () => 2 };
+const growContext = { WORLD_H: 56, T: { AIR: 0, DIRT: 2, GRASS: 1 }, tiles: new Uint8Array([2]), inWorld: () => true,
+  tileAt: (x,y,z) => y === 2 ? 0 : growContext.tiles[0], idx: () => 0, groundTopAt: () => 2 };
 runInNewContext(growCode, growContext);
 ok(growContext.growGrassAt(0, 1, 0) && growContext.tiles[0] === 1, 'открытая земля зарастает травой');
-growContext.tiles[0] = 2; growContext.groundTopAt = () => 4;
+growContext.tiles[0] = 2; growContext.tileAt = () => 2;
 ok(!growContext.growGrassAt(0, 1, 0) && growContext.tiles[0] === 2, 'закрытая сверху земля не зарастает');
 ok(js.includes('materializeTree') && js.includes('T.OAK_LEAVES'), 'выросший дуб создаётся из блоков древесины и листвы');
 for (const name of ['iron-pick', 'wood-axe', 'stone-axe', 'wood-shovel', 'stone-shovel'])
@@ -324,8 +339,8 @@ const fallTest = runInNewContext(`
   let voxelTrees=new Map(),treeBlockOwners=new Map(),decorByKey=new Map();
   const isTreeType=t=>['oak','birch','pine','spruce'].includes(t), decorAtCell=()=>null, cellOverlapsPlayer=()=>false, cellOverlapsMob=()=>false;
   const scene={add(){},remove(){}}, images={}, blockTexName=()=>'', texFromImage=()=>null;
-  const WORLD_W=24,WORLD_D=24,WORLD_H=24, player={pos:{x:10.5,z:8}}, groundTopAt=()=>3;
-  const spawnBreakParticles=()=>{}, playBreak=()=>{};
+  const WORLD_W=24,WORLD_D=24,WORLD_H=24,WORLD_LIMIT=1000000, player={pos:{x:10.5,z:8}}, groundTopAt=()=>3;
+  const spawnBreakParticles=()=>{}, playBreak=()=>{}, queueRestoration=()=>{}, scheduleSave=()=>{};
   let dropped=[]; const spawnDrop=(t,x,y,z)=>dropped.push({t,x,y,z});
   ${treeCode}
   ${fallCode}
@@ -355,7 +370,7 @@ const prioritized = runInNewContext(`
   ${growSchedulingCode}
   growPlantedTrees(); calls;`);
 ok(prioritized.length === 2 && prioritized[0][0] === 5 && prioritized[0][1] === 2 && prioritized[1][0] === 6 && prioritized[1][1] === 3, 'близкие деревья растут без ожидания тысяч далёких');
-ok(js.includes("return y === d.gy + 1 ? d : null") && js.includes("d.variant + '-bottom'"), 'первую стадию видно как небольшой саженец в один блок');
+ok(js.includes("return y === d.gy + 1 ? d : null") && js.includes("d.type + '-sapling'"), 'первую стадию видно как небольшой саженец в один блок');
 
 const promoteCode = js.slice(js.indexOf('function promoteNearbyNaturalTrees('), js.indexOf('function saveWorld('));
 const promoted = runInNewContext(`
@@ -385,8 +400,12 @@ const worldSmoke = runInNewContext(`
   const fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
   let visible=0;
   for (const d of voxelTrees.values()) { const x=d.x+.5-player.pos.x,z=d.z+.5-player.pos.z,l=Math.hypot(x,z); if(l>=6&&l<=30&&(x*fx+z*fz)/l>.4)visible++; }
-  [voxelTrees.size,visible];`, {treeShape, window:{}, document:{getElementById:()=>null}}, {timeout:30000});
+  tiles[idx(-1,25,0)]=T.PLANKS;
+  streamWorld.unload(-1,0);
+  const outside=tileAt(-1,25,0)===T.PLANKS && inWorld(-1,25,0) && !isSolid(-1,WORLD_H,0);
+  [voxelTrees.size,visible,outside];`, {treeShape, coastalWaterCells, hybridIndex, createHybridTiles, terrainColumn, createSaveStore, pendingCatchup:new Map(), resetHorizon:()=>{}, loadSettings, window:{}, document:{getElementById:()=>null}}, {timeout:30000});
 ok(worldSmoke[0] > 0 && worldSmoke[1] >= 2, 'генерация создаёт взрослые деревья рядом перед игроком');
+ok(worldSmoke[2], 'игровое хранилище доступно за границей старой карты и сохраняет изменение после выгрузки');
 
 // Actual collision helpers in a tiny world with a canopy and an ordinary step.
 const mobCode = js.slice(js.indexOf('function isLeafTile('), js.indexOf('function updateMobs('));
@@ -459,6 +478,7 @@ const minecraftTextures = {
   'log': 'log_oak', 'log-top': 'log_oak_top', 'oak-leaves': 'leaves_oak_opaque',
   'birch-log': 'log_birch', 'birch-log-top': 'log_birch_top', 'birch-leaves': 'leaves_birch_opaque',
   'spruce-log': 'log_spruce', 'spruce-log-top': 'log_spruce_top', 'spruce-leaves': 'leaves_spruce_opaque',
+  'pine-log': 'log_spruce', 'pine-log-top': 'log_spruce_top', 'pine-leaves': 'leaves_spruce_opaque',
 };
 for (const [target, source] of Object.entries(minecraftTextures)) {
   const asset = readFileSync(join(HERE, 'assets', target + '.png'));
@@ -466,5 +486,628 @@ for (const [target, source] of Object.entries(minecraftTextures)) {
   ok(asset.equals(original), `оригинальная текстура ${target} сохранена без изменений`);
 }
 ok(js.includes('foliageTint') && genSource.includes('shutil.copyfile(HERE / "minecraft-textures"'), 'окраска листвы и сохранение оригинальных текстур при генерации');
+
+// Пространственный поиск сохраняет прежнее расстояние между деревьями.
+const siteCode = js.slice(js.indexOf('function treeSiteClear('), js.indexOf('function generateWorld('));
+const siteCheck = runInNewContext(`(() => { ${siteCode} const t = new Set(['5,5']); return [treeSiteClear(t,5,8),treeSiteClear(t,5,9),treeSiteClear(t,7,7)]; })()`);
+ok(JSON.stringify(siteCheck) === JSON.stringify([false,true,true]), 'проверка расстояния деревьев без перебора всех деревьев');
+// Исполняем worker и сверяем RLE с исходными данными, включая серии длиннее 255.
+const workerSource = readFileSync(join(HERE, 'save-worker.js'), 'utf8');
+const workerSelf = {postMessage(value) { this.result = value; }};
+runInNewContext(workerSource, {self: workerSelf, btoa: value => Buffer.from(value, 'binary').toString('base64')});
+const workerTiles = Uint8Array.from([...new Array(300).fill(5), ...new Array(12).fill(0), 3, 2]);
+workerSelf.onmessage({data: {tiles: workerTiles, state: {seed: 123}}});
+const savedWorker = JSON.parse(workerSelf.result), packed = Buffer.from(savedWorker.tilesRleB64, 'base64');
+const expanded = [];
+for (let i = 0; i < packed.length; i += 2) for (let j = 0; j < packed[i]; j++) expanded.push(packed[i + 1]);
+ok(savedWorker.seed === 123 && Buffer.from(expanded).equals(Buffer.from(workerTiles)), 'фоновое сохранение корректно кодирует блоки');
+ok(js.includes('rebuildDecorAt([d, ...removeDecor.values()])') && js.includes('rebuildDecorChunk(cx, cz)'), 'декор при росте перестраивается только в затронутых чанках');
+
+for (const kind of ['oak','birch','pine','spruce']) {
+  const path = join(HERE, 'assets', kind + '-sapling.png');
+  ok(existsSync(path) && pngSize(path).w === 16 && pngSize(path).h === 16, `саженец ${kind} — отдельный спрайт 16×16`);
+}
+for (const kind of ['pine','spruce']) {
+  const leaves = treeShape(kind,3).filter(p => p.kind === 'leaves');
+  const radii = [...new Set(leaves.map(p => p.y))].sort((a,b)=>a-b).map(y => Math.max(...leaves.filter(p=>p.y===y).map(p=>Math.max(Math.abs(p.x),Math.abs(p.z)))));
+  ok(radii.every((v,i)=>i===0||v<=radii[i-1]), `${kind}: единая сужающаяся крона`);
+}
+ok(js.includes("was === TREE_BLOCKS[owner.type].log") && !js.includes("y === owner.gy + 1 && was === TREE_BLOCKS[owner.type].log"), 'рубка любого блока природного ствола запускает падение');
+const regenCode = js.slice(js.indexOf('function queueRestoration('), js.indexOf('/* ------------------------------------------------------------ мобы:'));
+const regenResult = runInNewContext(`(() => {
+ let restorationJobs=[], saved=0, dirty=0;
+ const T={AIR:0,GRASS:1,DIRT:2,COAL:8}, WORLD_H=8, tiles=new Uint8Array(512);
+ const idx=(x,y,z)=>(y*8+z)*8+x, tileAt=(x,y,z)=>tiles[idx(x,y,z)], inWorld=(x,y,z)=>x>=0&&z>=0&&x<8&&z<8&&y>=0&&y<8;
+ const cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,decorAtCell=()=>null,markBlockDirty=()=>dirty++,scheduleSave=()=>saved++;
+ const decorByKey=new Map(), rebuildDecorAt=()=>{},isTreeType=t=>t==='oak',groundTopAt=()=>2;
+ ${regenCode}
+ tiles[idx(3,1,3)]=T.GRASS;
+ queueRestoration({kind:'block',x:2,y:2,z:2,tile:T.COAL}, -1);
+ queueRestoration({kind:'seed',x:3,y:1,z:3,type:'oak'}, -1);
+ updateRestoration();
+ return [tiles[idx(2,2,2)]===T.COAL,decorByKey.get('3,3')?.type==='oak',restorationJobs.length===0,dirty===1,saved===1];
+})()`);
+ok(regenResult.every(Boolean), 'восстановление руды и прорастание семян выполняются и сохраняются');
+
+const lakeCode = js.slice(js.indexOf('function createNaturalLakes('), js.indexOf('function generateWorld('));
+const lakeResult = runInNewContext(`(() => {
+  const WORLD_W=64,WORLD_D=64,WORLD_H=56, T={AIR:0,DIRT:2,GRASS:1,SAND:12,CLAY:13,WATER:21,WET_SOIL:22,ICE:23};
+  const idx=(x,y,z)=>(y*WORLD_D+z)*WORLD_W+x, tiles=new Uint8Array(WORLD_W*WORLD_D*WORLD_H);
+  const tileAt=(x,y,z)=>tiles[idx(x,y,z)];
+  const heights=new Int32Array(WORLD_W*WORLD_D).fill(26);
+  for(let z=0;z<WORLD_D;z++)for(let x=0;x<WORLD_W;x++){tiles[idx(x,25,z)]=T.DIRT;tiles[idx(x,26,z)]=T.GRASS;}
+  let lakes=[], waterLevels=new Map(), dayTime=.5, saves=0, builds=0, blocked=null;
+  const climate={elapsed:0,precip:false,untilChange:45}, scheduleSave=()=>saves++, refreshTreeChunks=c=>builds+=c.length, queueWaterChunks=refreshTreeChunks;
+  const cellOverlapsPlayer=(x,y,z)=>blocked===x+','+y+','+z, cellOverlapsMob=()=>false, decorAtCell=()=>null;
+  ${lakeCode}
+  let n=0; const random=()=> ((++n * 7919) % 10007)/10007;
+  createNaturalLakes(random, heights);
+  const lake=lakes[0], c=lake.cells[0];
+  const initial=lakes.length>0 && tileAt(c.x,c.y,c.z)===T.WATER && lake.level===.7;
+  for(let i=0;i<40;i++) updateLakes(2);
+  const neutral=tileAt(c.x,c.y,c.z)===T.WATER && lake.level===.7;
+  climate.elapsed=450; dayTime=0; blocked=c.x+','+c.y+','+c.z;
+  for(let i=0;i<10;i++) updateLakes(2);
+  const froze=lake.cells.some(q=>tileAt(q.x,q.y,q.z)===T.ICE) && tileAt(c.x,c.y,c.z)===T.WATER;
+  blocked=null; for(let i=0;i<10;i++) updateLakes(2);
+  const freezeAll=lake.cells.every(q=>tileAt(q.x,q.y,q.z)===T.ICE);
+  climate.elapsed=0; dayTime=.5; for(let i=0;i<10;i++) updateLakes(2);
+  const thawed=lake.cells.every(q=>tileAt(q.x,q.y,q.z)===T.WATER);
+  climate.elapsed=150; for(let i=0;i<1100;i++) updateLakes(2);
+  const dried=lake.dried && lake.cells.every(q=>tileAt(q.x,q.y,q.z)===T.AIR);
+  const wet=lake.cells.every(q=>tileAt(q.x,q.y-1,q.z)!==T.WET_SOIL);
+  const occupied=lake.cells[1]; tiles[idx(occupied.x,occupied.y,occupied.z)]=T.DIRT;
+  climate.precip=true; for(let i=0;i<80;i++) updateLakes(2);
+  const protectedCell=tileAt(occupied.x,occupied.y,occupied.z)===T.DIRT;
+  const levels=lake.cells.filter(q=>tileAt(q.x,q.y,q.z)===T.WATER).map(q=>waterLevels.get(idx(q.x,q.y,q.z)));
+  const uniform=levels.length>0 && levels.every(v=>v===levels[0]) && levels[0]>0 && levels[0]<1;
+  const beforeSnow=lake.snow; climate.elapsed=450; dayTime=0; for(let i=0;i<10;i++) updateLakes(2);
+  const snowAccumulated=lake.snow>beforeSnow;
+  const oldSnow=lake.snow, oldLevel=lake.level; climate.elapsed=0; dayTime=.5; climate.precip=false;
+  for(let i=0;i<10;i++) updateLakes(2);
+  const melt=lake.snow<oldSnow && lake.level>oldLevel;
+  return [initial,neutral,froze,freezeAll,thawed,dried,wet,protectedCell,uniform,snowAccumulated,melt,saves>0,builds>0];
+})()`, {advanceWater, visibleWaterLevel});
+ok(lakeResult.every(Boolean), 'одинаковый дробный уровень, дождь, испарение, лёд и тающий снег для озера');
+const bodyLake=advanceWater({kind:'lake',level:.5,snow:0},200,15,true);
+const bodySea=advanceWater({kind:'sea',level:.5,snow:0},200,15,true);
+ok(Math.abs(bodySea.level-.6)<1e-9 && bodyLake.level>bodySea.level && visibleWaterLevel(.56)===.6, 'море поднимается медленнее и уровень виден с точностью 0.1');
+const snowed=advanceWater({kind:'lake',level:.3,snow:0},30,-3,true);
+const melted=advanceWater({kind:'lake',...snowed},30,8,false);
+ok(snowed.snow>0 && Math.abs(melted.level-snowed.level-snowed.snow)<1e-9 && melted.snow<1e-9, 'снег при оттепели превращается в воду');
+const full=advanceWater({kind:'lake',level:.99,snow:0},30,10,true);
+ok(full.level===1 && full.overflow>0, 'модель явно учитывает превышение объёма текущей чаши');
+ok(js.includes('waterLevels.get(idx(x,y,z))') && js.includes('level: Number.isFinite(l.level)') && js.includes('snow: Number.isFinite(l.snow)'), 'дробный уровень используется геометрией и сохраняется вместе со снегом');
+for (const n of ['water','wet-soil','ice']) {
+  const p=join(HERE,'assets',n+'.png');
+  ok(existsSync(p) && pngSize(p).w===16 && pngSize(p).h===16, `${n}: текстура 16×16`);
+}
+ok(js.includes('lakes, dayTime, climate') && js.includes('data.lakes') && js.includes('value > T.SNOW'), 'климат, озёра и новые блоки сохраняются вместе со старыми мирами');
+const climateCode = js.slice(js.indexOf('function biomeAt('), js.indexOf('function rainCanReach('));
+const climateResult = runInNewContext(`(() => {
+ const WORLD_W=512, WORLD_D=512, seed=42; let climate={elapsed:0,precip:false,untilChange:1}, dayTime=.5, saves=0;
+ const scheduleSave=()=>saves++;
+ ${climateCode}
+ const neutral=worldTemperature(); updateClimate(2);
+ return [neutral>0 && neutral<25, climate.elapsed===2, climate.precip, climate.untilChange>0, saves===1];
+})()`, {Math: Object.assign(Object.create(Math),{random:()=>0})});
+ok(climateResult.every(Boolean), 'температура и смена осадков обновляются и сохраняются');
+
+// Bucket runoff: nearest reachable slope, wall avoidance, radius and finite volume.
+const terrain = (x,y,z) => Math.abs(x)>12 || Math.abs(z)>12 ? null : {y: x===3 && z===0 ? 4 : 5};
+const slopePlan = planBucketFlow({x:0,y:5,z:0},9,terrain);
+ok(slopePlan.hasSlope && slopePlan.cells.some(c=>c.x===3&&c.z===0&&c.y===4) && slopePlan.cells.length<=10 && slopePlan.cells.every(c=>Math.abs(c.x)+Math.abs(c.z)<=9), 'ведро ищет ближайший склон и остаётся в радиусе 9');
+const wallPlan=planBucketFlow({x:0,y:5,z:0},9,(x,y,z)=> x===1 && z===0 ? null : terrain(x,y,z));
+ok(wallPlan.hasSlope && !wallPlan.cells.some(c=>c.x===1&&c.z===0), 'сток обходит стены');
+const flatPlan=planBucketFlow({x:0,y:5,z:0},9,(x,y,z)=> ({y:5}));
+ok(!flatPlan.hasSlope && flatPlan.cells.length===10 && Math.abs(flatPlan.cells.length*(1/flatPlan.cells.length)-1)<1e-9, 'ведро на ровной поверхности сохраняет объём и не ищет склон дальше 9');
+const farPlan=planBucketFlow({x:0,y:5,z:0},9,(x,y,z)=>({y:x===10 && z===0 ? 4 : 5}));
+ok(!farPlan.hasSlope, 'склон дальше девяти блоков не используется');
+const puddleEarly=advanceWater({kind:'puddle',level:.5,snow:0,drySeconds:119},20,30,false);
+const puddleLate=advanceWater({kind:'puddle',level:.5,snow:0,drySeconds:121},20,30,false);
+const puddleRain=advanceWater({kind:'puddle',level:.5,snow:0,drySeconds:200},20,30,true);
+ok(puddleEarly.level===.5 && puddleLate.level<.5 && puddleRain.level>.5, 'природные лужи сохнут в жару только после долгой засухи, дождь их пополняет');
+const bucketCode=js.slice(js.indexOf('function waterBodyAt('),js.indexOf('function doPlace()'));
+const bucketResult=runInNewContext(`(() => {
+  const T={AIR:0,GRASS:1,DIRT:2,STONE:3,WATER:21}, WORLD_W=32,WORLD_D=32,WORLD_H=16;
+  const idx=(x,y,z)=>(y*WORLD_D+z)*WORLD_W+x, tiles=new Uint8Array(WORLD_W*WORLD_D*WORLD_H);
+  const inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<WORLD_W&&z<WORLD_D&&y<WORLD_H;
+  const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+  for(let x=0;x<32;x++)for(let z=0;z<32;z++)tiles[idx(x,1,z)]=T.GRASS;
+  let lakes=[], inv={bucket:0,water_bucket:1}, tool='water_bucket', sync=0;
+  const groundTopAt=()=>2,decorAtCell=()=>null,updateInventoryUI=()=>{},playPlace=()=>{},scheduleSave=()=>{},toast=()=>{};
+  const updateLakes=()=>{sync++; for(const l of lakes)for(const c of l.cells)tiles[idx(c.x,c.y,c.z)]=l.level>0?T.WATER:T.AIR;};
+  ${bucketCode}
+  const poured=useBucket({type:'block',tile:T.GRASS,cell:[16,1,16],normal:[0,1,0]});
+  const spill=lakes[0], volume=spill.level*spill.cells.length, state=inv.bucket===1&&inv.water_bucket===0;
+  tool='bucket'; const c=spill.cells[0];
+  const scooped=useBucket({type:'block',tile:T.WATER,cell:[c.x,c.y,c.z]});
+  return [poured, state, Math.abs(volume-1)<1e-8, scooped, inv.bucket===0,inv.water_bucket===1,spill.level===0,sync===2];
+})()`,{planBucketFlow});
+ok(bucketResult.every(Boolean), 'ведро выливает и набирает воду без потери объёма');
+const spillResult=runInNewContext(`(() => {
+ const WORLD_W=16,WORLD_D=16,WORLD_H=8,DAY_LENGTH=200;
+ const T={AIR:0,DIRT:2,GRASS:1,SAND:12,CLAY:13,STONE:3,WATER:21,WET_SOIL:22,ICE:23};
+ const idx=(x,y,z)=>(y*WORLD_D+z)*WORLD_W+x, tiles=new Uint8Array(WORLD_W*WORLD_D*WORLD_H);
+ const tileAt=(x,y,z)=>tiles[idx(x,y,z)]; tiles[idx(3,1,3)]=T.DIRT; tiles[idx(3,2,3)]=T.WATER;
+ let lakes=[{kind:'spill',cells:[{x:3,y:2,z:3}],level:1,snow:0,spillAge:0}], waterLevels=new Map([[idx(3,2,3),1]]),dayTime=.5;
+ const climate={elapsed:0,precip:false,untilChange:45},scheduleSave=()=>{},refreshTreeChunks=()=>{},queueWaterChunks=refreshTreeChunks,cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,decorAtCell=()=>null;
+ ${lakeCode}
+ for(let i=0;i<99;i++)updateLakes(2);
+ const before=tileAt(3,2,3)===T.WATER;
+ updateLakes(2);
+ return [before,tileAt(3,2,3)===T.AIR,lakes.length===0];
+})()`,{advanceWater,visibleWaterLevel});
+ok(spillResult.every(Boolean), 'вода из ведра без приёма водоёмом высыхает за игровой день');
+const shorelineCode=js.slice(js.indexOf('function shorelinePositions('),js.indexOf('function generateWorld('));
+const shore=runInNewContext(`(() => {const WORLD_W=32,WORLD_D=32; ${shorelineCode} const s=shorelinePositions([{cells:[{x:10,z:10}]}]);return [s.has('10,10'),s.has('14,10'),!s.has('15,10')];})()`);
+ok(shore.every(Boolean) && js.includes('const tuftChance = nearWater'), 'растительность при генерации гуще вблизи водоёмов');
+ok(js.includes("id: 'bucket'") && js.includes('useBucket(hit)') && pngSize(join(HERE,'assets/bucket.png')).w===16 && pngSize(join(HERE,'assets/water-bucket.png')).w===16, 'ведро крафтится и доступно в инвентаре');
+
+// Real bucket action and real lake updater together, including a stone floor.
+const bucketIntegration=runInNewContext(`(() => {
+ const WORLD_W=32,WORLD_D=32,WORLD_H=16,DAY_LENGTH=200;
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,SAND:12,CLAY:13,WATER:21,WET_SOIL:22,ICE:23};
+ const idx=(x,y,z)=>(y*WORLD_D+z)*WORLD_W+x,tiles=new Uint8Array(WORLD_W*WORLD_D*WORLD_H);
+ const inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<WORLD_W&&z<WORLD_D&&y<WORLD_H;
+ const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+ const isSolid=(x,y,z)=>tileAt(x,y,z)!==T.AIR && tileAt(x,y,z)!==T.WATER;
+ for(let z=0;z<32;z++)for(let x=0;x<32;x++)tiles[idx(x,1,z)]=T.STONE;
+ let lakes=[],waterLevels=new Map(),dayTime=.5,inv={bucket:0,water_bucket:1},tool='water_bucket';
+ const climate={elapsed:0,precip:false,untilChange:45},scheduleSave=()=>{},refreshTreeChunks=()=>{},queueWaterChunks=refreshTreeChunks,cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,decorAtCell=()=>null;
+ const groundTopAt=()=>2,updateInventoryUI=()=>{},playPlace=()=>{},toast=()=>{};
+ ${lakeCode}
+ ${bucketCode}
+ const poured=useBucket({type:'block',tile:T.STONE,cell:[16,1,16],normal:[0,1,0]});
+ const cells=lakes[0].cells, created=cells.length===10 && cells.every(c=>tileAt(c.x,c.y,c.z)===T.WATER);
+ for(let i=0;i<99;i++)updateLakes(2);
+ const present=cells.every(c=>tileAt(c.x,c.y,c.z)===T.WATER);
+ updateLakes(2);
+ const gone=cells.every(c=>tileAt(c.x,c.y,c.z)===T.AIR) && lakes.length===0;
+ return [poured,created,present,gone,inv.bucket===1 && inv.water_bucket===0];
+})()`,{planBucketFlow,advanceWater,visibleWaterLevel});
+ok(bucketIntegration.every(Boolean), 'ведро создаёт воду на камне и она действительно исчезает через день');
+
+const downhillIntegration=runInNewContext(`(() => {
+ const WORLD_W=32,WORLD_D=32,WORLD_H=16,DAY_LENGTH=200;
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,SAND:12,CLAY:13,WATER:21,WET_SOIL:22,ICE:23};
+ const idx=(x,y,z)=>(y*WORLD_D+z)*WORLD_W+x,tiles=new Uint8Array(WORLD_W*WORLD_D*WORLD_H);
+ const inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<WORLD_W&&z<WORLD_D&&y<WORLD_H;
+ const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+ const isSolid=(x,y,z)=>tileAt(x,y,z)!==T.AIR && tileAt(x,y,z)!==T.WATER;
+ for(let z=0;z<32;z++)for(let x=0;x<32;x++){const top=x<7?2:x<10?1:0;for(let y=0;y<=top;y++)tiles[idx(x,y,z)]=T.STONE;}
+ let lakes=[],waterLevels=new Map(),dayTime=.5,inv={bucket:0,water_bucket:1},tool='water_bucket';
+ const climate={elapsed:0,precip:false,untilChange:45},scheduleSave=()=>{},refreshTreeChunks=()=>{},queueWaterChunks=refreshTreeChunks,cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,decorAtCell=()=>null;
+ const groundTopAt=(x,z,fromY)=>{for(let y=Math.min(fromY,WORLD_H-1);y>=0;y--)if(isSolid(x,y,z))return y+1;return 1;};
+ const updateInventoryUI=()=>{},playPlace=()=>{},toast=()=>{};
+ ${lakeCode}
+ ${bucketCode}
+ const poured=useBucket({type:'block',tile:T.STONE,cell:[5,2,16],normal:[0,1,0]});
+ const spill=lakes[0], first=Math.min(...spill.cells.map(c=>c.y));
+ updateRunoff(10);
+ const second=Math.min(...spill.cells.map(c=>c.y));
+ const flows=spill.flowing && second<first && Math.abs(spill.level*spill.cells.length-1)<1e-9;
+ updateRunoff(10); const stopped=!spill.flowing;
+ for(let i=0;i<100;i++)updateLakes(2);
+ return [poured,first===2,second===1,flows,stopped,lakes.length===0];
+})()`,{planBucketFlow,advanceWater,visibleWaterLevel});
+ok(downhillIntegration.every(Boolean), 'вылитая вода продолжает стекать вниз, сохраняет объём и высыхает после остановки');
+
+const regionCode = js.slice(js.indexOf('function biomeAt('), js.indexOf('function rainCanReach('));
+const regionResult = runInNewContext(`(() => {
+ const WORLD_W=512,WORLD_D=512,seed=42;
+ let climate={elapsed:0,precip:false,untilChange:45,event:0},dayTime=.5;
+ const scheduleSave=()=>{};
+ ${regionCode}
+ const zones=[biomeAt(128,10),biomeAt(128,256),biomeAt(128,500)];
+ const cold=worldTemperature(128,10), middle=worldTemperature(128,256), warm=worldTemperature(128,500);
+ const noRain=!localPrecipitation(128,256); climate.precip=true;
+ let wet=0,dry=0; for(let e=0;e<100;e++){climate.event=e; if(localPrecipitation(128,256))wet++;else dry++;}
+ const stable=localPrecipitation(128,256)===localPrecipitation(128,256);
+ return [zones.join(',')==='cold,temperate,warm',cold<middle && middle<warm,noRain,wet>0,dry>0,stable];
+})()`);
+ok(regionResult.every(Boolean), 'холодная, умеренная и тёплая зоны имеют разную температуру и локальные осадки');
+const shallowDry=advanceWater({kind:'puddle',level:.8,snow:0,drySeconds:200},100,30,false);
+const lakeDry=advanceWater({kind:'lake',level:.8,snow:0,drySeconds:200},100,30,false);
+ok(shallowDry.level < lakeDry.level && lakeDry.level < .8, 'озеро тоже испаряется в жару, но медленнее лужи');
+for (const zone of ['cold','warm']) for (const face of ['top','block']) for (const v of [1,2,3]) {
+ const p=join(HERE,'assets',`${zone}-grass-${face}-${v}.png`);
+ ok(existsSync(p) && pngSize(p).w===16 && pngSize(p).h===16, `${zone}: текстура ${face} ${v} — 16×16`);
+}
+const biomeTextureCode=js.slice(js.indexOf('function treeTextureVariant('),js.indexOf('function buildChunk('));
+const biomeTextureTest=runInNewContext(`(() => {const T={GRASS:1}; ${biomeTextureCode} return [blockTexName(1,{kind:'top'},2,'cold'),blockTexName(1,{kind:'side'},1,'warm'),blockTexName(1,{kind:'bottom'},3,'cold')];})()`);
+ok(JSON.stringify(biomeTextureTest)===JSON.stringify(['cold-grass-top-2','warm-grass-block-1','dirt-block-3']), 'чанки выбирают фактуру по климатической зоне и сохраняют землю снизу');
+
+
+// The generated coastline is one four-connected body and fits the save loader.
+{
+  const cells = coastalWaterCells(512,512);
+  const remaining = new Set(cells.map(c => c.x + ',' + c.z));
+  const queue = [cells[0]]; remaining.delete(cells[0].x + ',' + cells[0].z);
+  for (let i=0; i<queue.length; i++) {
+    const {x,z}=queue[i];
+    for (const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const key=(x+dx)+','+(z+dz);
+      if (remaining.delete(key)) queue.push({x:x+dx,z:z+dz});
+    }
+  }
+  ok(remaining.size === 0 && cells.length > 10000 && cells.length <= 25000, 'река соединена с морем и целиком помещается в сохранение');
+  ok(cells.some(c => c.x < 400) && cells.some(c => c.x > 500), 'море и речное русло проходят через карту');
+}
+
+// Exercise actual overflow routing with a wall, an opening, and a lower surface.
+const overflowIntegration=runInNewContext(`(() => {
+ const WORLD_W=16,WORLD_D=16,WORLD_H=12,DAY_LENGTH=200;
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,SAND:12,CLAY:13,WATER:21,WET_SOIL:22,ICE:23};
+ const idx=(x,y,z)=>(y*WORLD_D+z)*WORLD_W+x, tiles=new Uint8Array(WORLD_W*WORLD_D*WORLD_H);
+ const inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<WORLD_W&&z<WORLD_D&&y<WORLD_H;
+ const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+ const isSolid=(x,y,z)=>tileAt(x,y,z)!==T.AIR && tileAt(x,y,z)!==T.WATER;
+ const groundTopAt=(x,z,fromY)=>{for(let y=fromY;y>=0;y--)if(isSolid(x,y,z))return y+1;return 1;};
+ for(let z=0;z<16;z++)for(let x=0;x<16;x++)tiles[idx(x,1,z)]=T.DIRT;
+ tiles[idx(8,2,8)]=T.DIRT; tiles[idx(8,3,8)]=T.WATER;
+ for(const [x,z] of [[7,8],[9,8],[8,7],[8,9]])tiles[idx(x,3,z)]=T.STONE;
+ let lakes=[{kind:'lake',cells:[{x:8,y:3,z:8}],level:1,snow:0,overflowVolume:1.5}],waterLevels=new Map(),dayTime=.5;
+ const climate={elapsed:0,precip:false,untilChange:45},scheduleSave=()=>{},refreshTreeChunks=()=>{},queueWaterChunks=()=>{},cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,decorAtCell=()=>null;
+ ${lakeCode}
+ ${bucketCode}
+ climate.precip=true; updateLakes(2); climate.precip=false;
+ const accumulated=lakes[0].overflowVolume>1.5, total=lakes[0].overflowVolume;
+ updateNaturalOverflow(10);
+ const blocked=lakes.length===1 && lakes[0].overflowVolume===total;
+ tiles[idx(9,3,8)]=T.AIR;
+ updateNaturalOverflow(10);
+ const out=lakes[1], conservation=out && Math.abs(out.level + lakes[0].overflowVolume - total)<1e-9;
+ const flowed=out && out.kind==='puddle' && out.naturalRunoff && out.cells[0].y===2 && tileAt(9,2,8)===T.WATER;
+ const persisted=JSON.parse(JSON.stringify(lakes))[0].overflowVolume===lakes[0].overflowVolume;
+ return [accumulated,blocked,conservation,flowed,persisted];
+})()`,{advanceWater,visibleWaterLevel,planBucketFlow});
+ok(overflowIntegration.every(Boolean), 'природный перелив удерживается стеной, выходит на склон и сохраняет объём');
+
+// Chunk generation is order-independent, supports negative coordinates and
+// reapplies edits after unloading and restoring a saved snapshot.
+{
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,BEDROCK:4,SAND:12,COAL:8,IRON:9,WATER:21};
+ const a=new StreamingWorld(712,T), b=new StreamingWorld(712,T);
+ const left=a.chunk(-1,0).slice(), right=a.chunk(0,0).slice();
+ const rightOther=b.chunk(0,0), leftOther=b.chunk(-1,0);
+ ok(left.every((v,i)=>v===leftOther[i]) && right.every((v,i)=>v===rightOther[i]), 'генерация чанков не зависит от порядка и работает при отрицательных координатах');
+ const original=a.get(-1,25,0); a.set(-1,25,0,6); a.unload(-1,0);
+ const restoredAfterUnload=a.get(-1,25,0)===6;
+ const saved=JSON.parse(JSON.stringify(a.snapshot())), c=new StreamingWorld(712,T); c.restore(saved);
+ ok(restoredAfterUnload && c.get(-1,25,0)===6 && b.get(-1,25,0)===original, 'изменённый блок сохраняется после выгрузки и загрузки чанка');
+ const different=new StreamingWorld(713,T);
+ ok(JSON.stringify(terrainColumn(712,-16,35))===JSON.stringify(terrainColumn(712,-16,35)) &&
+    Array.from({length:64},(_,i)=>terrainColumn(712,i*73,50).height).some((h,i)=>h!==terrainColumn(713,i*73,50).height), 'ландшафт воспроизводим и зависит от сида');
+ ok(!a.set(0,-1,0,4) && !a.set(0,56,0,4) && a.get(0,-1,0)===T.BEDROCK && a.get(0,56,0)===T.AIR, 'вертикальные границы чанкового мира соблюдаются');
+}
+
+{
+ const p=planChunkWindow(-2,3,1,['-2,3','100,100']);
+ ok(p.load.length===8 && p.unload.length===1 && p.unload[0]==='100,100' && p.load[0].distance===1, 'окно чанков загружается от игрока и выгружает дальние');
+ const sample=[]; for(let z=-30;z<=30;z++)for(let x=-30;x<=30;x++){const d=naturalDecorAt(55,x,z); if(d)sample.push(d);}
+ ok(sample.length>0 && sample.every(d=>d.gy===terrainColumn(55,d.x,d.z).height && JSON.stringify(d)===JSON.stringify(naturalDecorAt(55,d.x,d.z))), 'растительность воспроизводится по глобальным координатам');
+}
+
+// Exercise the game's actual render-window scheduler with a movable player.
+{
+ const code=js.slice(js.indexOf('function updateChunkWindow('),js.indexOf('function rebuildWorld('));
+ const check=runInNewContext(`(() => {
+  const CHUNK=16,NCX=32,NCZ=32,WORLD_LIMIT=1000000,player={pos:{x:128,z:128}},streamWorld=null;
+  const chunkMeshes=new Map(),decorMeshes=new Map(),dirtyWaterChunks=new Set(),pendingCatchup=new Map(),chunkLastSimulation=new Map(),worldSimulationSeconds=100;
+  let disposed=0;
+  const chunkGroup={remove(){}},decorGroup={remove(){}};
+  const mesh=()=>({geometry:{dispose(){disposed++;}}});
+  const buildChunk=(x,z)=>chunkMeshes.set(x+','+z,mesh());
+  const ensureStreamDecor=()=>{},ensureStreamWater=()=>{},requestChunkCatchup=()=>{};
+  const rebuildDecorChunk=(x,z)=>decorMeshes.set(x+','+z,mesh());
+  ${code}
+  updateChunkWindow(9);
+  const initial=chunkMeshes.size===9 && chunkMeshes.has('8,8');
+  player.pos.x=480; player.pos.z=480; updateChunkWindow(2);
+  const moved=chunkMeshes.size===2 && disposed===18 && chunkMeshes.has('30,30');
+  for(let i=0;i<80;i++)updateChunkWindow(2);
+  const within=[...chunkMeshes.keys()].every(k=>{const [x,z]=k.split(',').map(Number);return Math.abs(x-30)<=6 && Math.abs(z-30)<=6;});
+  return [initial,moved,within,chunkMeshes.size===162,decorMeshes.size===162];
+ })()`,{planChunkWindow});
+ ok(check.every(Boolean),'игра поэтапно строит видимые меши и освобождает удалённые');
+}
+
+{
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,BEDROCK:4,SAND:12,COAL:8,IRON:9,WATER:21};
+ const base=new Uint8Array(16*16*56), a=createHybridTiles(base,33,T,56);
+ const inner=hybridIndex(0,3,0,16,16), outer=hybridIndex(-1,3,0,16,16);
+ a.view[inner]=6; a.view[outer]=7; const snapshot=JSON.parse(JSON.stringify(a.chunks.snapshot()));
+ a.chunks.unload(-1,0); const b=createHybridTiles(base.slice(),33,T,56,snapshot);
+ ok(a.view[inner]===6 && a.view[outer]===7 && b.view[outer]===7 && b.view.slice()[inner]===6, 'адаптер объединяет старый массив и внешние чанки, сохраняя отрицательные координаты');
+}
+
+{
+ const code=js.slice(js.indexOf('function ensureStreamWater('),js.indexOf('function ensureStreamDecor('));
+ const result=runInNewContext(`(() => {
+  const NCX=32,NCZ=32,CHUNK=16,seed=42,T={WATER:21},streamWorld=null;
+  const streamWaterChunks=new Set(),waterLevels=new Map(),lakes=[];
+  const idx=(x,y,z)=>x+','+y+','+z;
+  const tileAt=(x,y,z)=>y===24 && z===0 && (x===-17 || x===-16)?21:0;
+  const terrainColumn=()=>({water:'sea',waterY:24});
+  ${code}
+  ensureStreamWater(-2,0); ensureStreamWater(-1,0); ensureStreamWater(-1,0);
+  return [lakes.length===1,lakes[0].cells.length===2,lakes[0].kind==='sea',waterLevels.size===2,streamWaterChunks.size===2];
+ })()`,{visibleWaterLevel});
+ ok(result.every(Boolean),'водоёмы соседних генерируемых чанков соединяются без повторной регистрации');
+}
+
+{
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,BEDROCK:4,SAND:12,COAL:8,IRON:9,WATER:21};
+ const w=new StreamingWorld(123,T,56,2);
+ w.set(-1,5,0,6); w.get(16,5,0); w.get(32,5,0);
+ const bounded=w.loaded.size===2 && !w.loaded.has('-1,0');
+ ok(bounded && w.get(-1,5,0)===6 && w.loaded.size===2, 'кэш чанков ограничен и не теряет изменения при автоматической выгрузке');
+}
+
+{
+ const upstream={kind:'river',cells:[{x:0,y:25,z:0},{x:0,y:25,z:1}],level:.9,overflowVolume:.25};
+ const downstream={kind:'sea',cells:[{x:1,y:24,z:0},{x:1,y:24,z:1}],level:.3,overflowVolume:0};
+ const volume=()=>upstream.level*2+upstream.overflowVolume+downstream.level*2+downstream.overflowVolume;
+ const before=volume(), moved=advanceRiverFlow([upstream,downstream],100);
+ ok(moved>0 && downstream.level>.3 && upstream.level<.9 && Math.abs(volume()-before)<1e-9, 'вода течёт вниз к морю с сохранением объёма');
+ const unchanged=volume(), blocked=advanceRiverFlow([upstream,downstream],100,()=>false);
+ ok(blocked===0 && volume()===unchanged, 'стена или лёд перекрывают течение');
+ downstream.level=1; const stopped=advanceRiverFlow([upstream,downstream],100);
+ ok(stopped===0, 'при заполненном нижнем водоёме лишняя вода не исчезает');
+}
+{
+ const high=terrainColumn(42,-5675,265), low=terrainColumn(42,-5674,265);
+ const old=terrainColumn(42,-5675,265,1);
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,BEDROCK:4,SAND:12,COAL:8,IRON:9,WATER:21};
+ const w=new StreamingWorld(42,T), previous=new StreamingWorld(42,T,56,256,1);
+ ok(high.water==='river' && low.water && high.waterY===low.waterY+1 && w.get(-5675,high.waterY,265)===T.WATER,
+    'генератор создаёт соединённые речные ступени в соседних колонках');
+ ok(old.waterY===24 && previous.get(-5675,24,265)===T.WATER && previous.get(-5675,high.waterY,265)!==T.WATER,
+    'прежняя версия генератора остаётся доступной при загрузке старого мира');
+}
+{
+ const code=js.slice(js.indexOf('let riverFlowTick ='),js.indexOf('function doPlace()'));
+ const result=runInNewContext(`(() => {
+  const T={AIR:0,WATER:21}, high={kind:'river',cells:[{x:0,y:25,z:0}],level:.9}, low={kind:'sea',cells:[{x:1,y:24,z:0}],level:.3};
+  let wall=false,sync=0,saved=0; const lakes=[high,low];
+  const tileAt=(x,y,z)=>x===0&&y===25?21:x===1&&y===24?21:x===1&&y===25&&wall?3:0;
+  const updateLakes=()=>sync++,scheduleSave=()=>saved++;
+  ${code}
+  updateRiverFlow(10); const first=high.level<.9 && low.level>.3 && sync===1 && saved===1;
+  const before=high.level; wall=true;updateRiverFlow(10);
+  return [first,high.level===before,sync===1];
+ })()`,{advanceRiverFlow});
+ ok(result.every(Boolean),'игровой тик запускает речной сток и учитывает поставленную стену');
+}
+
+{
+ const map=new Map([['save','legacy']]);
+ const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const store=createSaveStore(null,storage,'save');
+ ok(await store.read()==='legacy', 'старое сохранение читается без IndexedDB');
+ ok(await store.write('new')==='local' && await store.read()==='new' && map.get('save-backend')==='local', 'при недоступном IndexedDB сохранение записывается в резервное хранилище');
+ const failing={...storage,setItem:(k,v)=>{if(k==='save')throw Error('quota');map.set(k,v);}};
+ map.set('save-backend','indexeddb');
+ let failed=false; try {await createSaveStore(null,failing,'save').write('too large');} catch (_) {failed=true;}
+ ok(failed && map.get('save-backend')==='indexeddb' && map.get('save')==='new', 'ошибка записи не уничтожает предыдущее сохранение и маркер');
+ map.delete('save'); let unavailable=false;
+ try {await createSaveStore(null,storage,'save').read();} catch (_) {unavailable=true;}
+ ok(unavailable, 'временно недоступная база не принимается за отсутствие мира');
+}
+
+{
+ const code=js.slice(js.indexOf('function buildChunk('),js.indexOf('function rebuildAllChunks('));
+ const positions=runInNewContext(`(() => {
+  const CHUNK=1,WORLD_H=4,T={AIR:0,WATER:21,GRASS:1};
+  const idx=(x,y,z)=>x+','+y+','+z,waterLevels=new Map([[idx(0,2,0),.7],[idx(1,1,0),.3]]);
+  const tileAt=(x,y,z)=>x===0&&y===2&&z===0||x===1&&y===1&&z===0?21:0;
+  const hash3=()=>0,biomeAt=()=>'',blockTexName=()=>'',uvOf=()=>[0,0];
+  const FACES=[{dir:[1,0,0],kind:'side',shade:1,corners:[[1,0,0],[1,1,0],[1,0,1],[1,1,1]]}];
+  class Geometry {setAttribute(k,v){this[k]=v;} setIndex(){} dispose(){}}
+  const THREE={BufferGeometry:Geometry,Float32BufferAttribute:class {constructor(a){this.array=a;}},Mesh:class {constructor(g){this.geometry=g;}}};
+  const chunkMeshes=new Map(),chunkGroup={add(){}},blockMaterial={};
+  ${code}
+  buildChunk(0,0);return chunkMeshes.get('0,0').geometry.position.array;
+ })()`);
+ ok(positions.length===24 && positions.slice(12).filter((_,i)=>i%3===1).some(y=>Math.abs(y-1.3)<1e-9), 'меш заполняет перепад между верхней и нижней водой');
+}
+
+{
+ const code=js.slice(js.indexOf('function updateSnowpack('),js.indexOf('function doPlace()'));
+ const checks=runInNewContext(`(() => {
+  const T={AIR:0,GRASS:1,DIRT:2,STONE:3,WATER:21,ICE:23,SNOW:24};
+  const WORLD_H=16, player={pos:{x:5,z:5}},idx=(x,y,z)=>x+','+y+','+z;
+  const tiles={}, tileAt=(x,y,z)=>tiles[idx(x,y,z)]??0;
+  const inWorld=(x,y,z)=>x>=0&&x<10&&z>=0&&z<10&&y>=0&&y<WORLD_H;
+  const groundTopAt=(x,z,fromY)=>{for(let y=fromY;y>=0;y--)if(![T.AIR,T.WATER].includes(tileAt(x,y,z)))return y+1;return 1;};
+  let snowCells=new Map(),snowTick=0,snowCursor=0,lakes=[],temp=-5,rain=true,saved=0;
+  const worldTemperature=()=>temp,localPrecipitation=()=>rain,rainCanReach=()=>true,isLeafTile=()=>false,decorAtCell=()=>null,cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false;
+  const waterBodyAt=(x,y,z)=>lakes.find(l=>l.cells.some(c=>c.x===x&&c.y===y&&c.z===z))||null;
+  const queueWaterChunks=()=>{},scheduleSave=()=>saved++;
+  const updateLakes=()=>{for(const l of lakes)for(const c of l.cells)if(l.level>0&&tileAt(c.x,c.y,c.z)===T.AIR)tiles[idx(c.x,c.y,c.z)]=T.WATER;};
+  const Math=Object.assign(Object.create(globalThis.Math),{random:()=>.5});
+  tiles[idx(5,1,5)]=T.GRASS;
+  ${code}
+  updateSnowpack(2); const snow=tileAt(5,2,5)===T.SNOW&&snowCells.size===1;
+  updateSnowpack(2); const noStack=tileAt(5,3,5)===T.AIR&&snowCells.size===1;
+  temp=8;rain=false;updateSnowpack(2);
+  const melt=tileAt(5,2,5)===T.WATER&&snowCells.size===0&&lakes.length===1&&lakes[0].kind==='puddle'&&lakes[0].level===1;
+  const c={x:5,y:3,z:5};tiles[idx(5,2,5)]=T.GRASS;tiles[idx(5,3,5)]=T.SNOW;snowCells.set(idx(5,3,5),c);
+  lakes=[{kind:'lake',cells:[{x:5,y:3,z:5}],level:.5,overflowVolume:0}];
+  updateSnowpack(2);const joined=lakes[0].level===1 && lakes[0].overflowVolume===.5;
+  return [snow,noStack,melt,joined,saved>0];
+ })()`);
+ ok(checks.every(Boolean), 'снег на земле при оттепели превращается в природную воду и пополняет водоём');
+ ok(pngSize(join(HERE,'assets/snow.png'))?.w===16,'текстура снега — 16×16');
+}
+
+{
+ const code=js.slice(js.indexOf('function ensureStreamWater('),js.indexOf('function ensureStreamDecor('));
+ const result=runInNewContext(`(() => {
+  const NCX=32,NCZ=32,CHUNK=16,seed=42,T={WATER:21},streamWorld=null;
+  const streamWaterChunks=new Set(),waterLevels=new Map(),idx=(x,y,z)=>x+','+y+','+z;
+  const cells=Array.from({length:25001},(_,i)=>({x:i+1000,y:24,z:500}));
+  cells.push({x:-16,y:24,z:0});
+  const lakes=[{kind:'sea',cells,level:.6,snow:0}];
+  const tileAt=(x,y,z)=>x===-17&&y===24&&z===0?21:0;
+  const terrainColumn=()=>({water:'sea',waterY:24});
+  ${code}
+  ensureStreamWater(-2,0);
+  return [lakes.length===1,lakes[0].cells.length===25003,lakes[0].level===.6];
+ })()`,{visibleWaterLevel});
+ ok(result.every(Boolean), 'большое связанное море не делится на независимые уровни при генерации');
+}
+
+{
+ const wildCode=js.slice(js.indexOf('let wildGrowthTick ='),js.indexOf('// Мелкие, ограниченные'));
+ const pruneCode=js.slice(js.indexOf('function pruneDecor('),js.indexOf('function decorAtCell('));
+ const result=runInNewContext(`(() => {
+  const T={AIR:0,GRASS:1,DIRT:2,WET_SOIL:22,SAND:12,CLAY:13,STONE:3,PLANKS:6,STONEBRICK:7},WORLD_H=32;
+  const player={pos:{x:5,y:2,z:5}},decorByKey=new Map();let saves=0,rebuild=0;
+  const inWorld=()=>true,groundTopAt=()=>2,tileAt=(x,y,z)=>y===1?T.PLANKS:T.AIR,isSolid=(x,y,z)=>tileAt(x,y,z)!==T.AIR;
+  const cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,rebuildDecorAt=()=>rebuild++,scheduleSave=()=>saves++;
+  const Math=Object.assign(Object.create(globalThis.Math),{random:()=>.5});
+  ${wildCode}
+  ${pruneCode}
+  updateWildGrowth(8);const d=decorByKey.get('5,5');pruneDecor();
+  return [d?.wild===true,d?.gy===1,d?.type==='tuft',decorByKey.has('5,5'),saves===1,rebuild===1];
+ })()`);
+ ok(result.every(Boolean), 'дикие растения появляются и сохраняются на полу постройки или шахты');
+}
+{
+ const result=runInNewContext(`(() => {
+  let restorationJobs=[]; const T={AIR:0,GRASS:1,PLANKS:6},WORLD_H=16;
+  const tiles={},idx=(x,y,z)=>x+','+y+','+z,tileAt=(x,y,z)=>tiles[idx(x,y,z)]||0;
+  const inWorld=()=>true,isSolid=(x,y,z)=>tileAt(x,y,z)!==0,groundTopAt=()=>12,decorByKey=new Map();
+  const cellOverlapsPlayer=()=>false,cellOverlapsMob=()=>false,decorAtCell=()=>null,markBlockDirty=()=>{},scheduleSave=()=>{},rebuildDecorAt=()=>{},isTreeType=()=>false;
+  ${regenCode}
+  tiles[idx(3,1,3)]=T.PLANKS;
+  queueRestoration({kind:'plant',x:3,y:1,z:3,type:'tuft',variant:1,wild:true},-1);
+  updateRestoration();const d=decorByKey.get('3,3');
+  for(let i=0;i<2100;i++)queueRestoration({kind:'block',x:i,y:2,z:0,tile:3},60);
+  return [d?.wild===true,d?.gy===1,restorationJobs.length===2100];
+ })()`);
+ ok(result.every(Boolean), 'зарастание восстанавливается на исходной высоте и очередь не отбрасывает старые задачи');
+}
+
+{
+ const code=js.slice(js.indexOf('let wildlifeTick ='),js.indexOf('function updateMobs('));
+ const result=runInNewContext(`(() => {
+  const T={AIR:0,GRASS:1,OAK_LEAVES:17},WORLD_H=56,player={pos:{x:0,z:0}},mobMats={};
+  let disposed=0,added=0,removed=0,ground=T.GRASS;
+  const group=(x=0,z=0)=>({position:{x,z,set(a,b,c){this.x=a;this.y=b;this.z=c;}},userData:{},traverse(fn){fn({geometry:{dispose(){disposed++;}}});}});
+  const mobs=[{def:{hostile:false},group:group(200,0)},{def:{hostile:true},group:group(200,0)}];
+  const mobRoot={remove(){removed++;},add(){added++;}},inWorld=()=>true,groundTopAt=()=>2;
+  const tileAt=(x,y,z)=>y===1?ground:T.AIR,decorAtCell=()=>null,mobCanEnter=()=>true,mobHeight=()=>1;
+  const MOB_DEFS={pig:{},cow:{},sheep:{},chicken:{}},buildMobMesh=()=>({group:group(),parts:{}});
+  const Math=Object.assign(Object.create(globalThis.Math),{random:()=>.5});
+  ${code}
+  updateWildlife(4);const first=added===1&&removed===1&&disposed===1&&mobs.some(m=>m.type==='sheep')&&mobs.some(m=>m.def.hostile);
+  ground=T.OAK_LEAVES;updateWildlife(4);
+  return [first,added===1,mobs.length===2];
+ })()`);
+ ok(result.every(Boolean), 'животные появляются рядом с исследователем, не на листве, и дальние меши освобождаются');
+}
+
+{
+ const offsets=[[3,0],[-3,0],[0,3],[0,-3],[2,2],[2,-2],[-2,2],[-2,-2]];
+ let near=0,far=0,nearPlants=0,farPlants=0;
+ for(let x=-5800;x< -5600;x++)for(let z=240;z<300;z++) {
+  const col=terrainColumn(42,x,z);if(col.surface!=='grass'||col.water)continue;
+  const wet=offsets.some(([dx,dz])=>terrainColumn(42,x+dx,z+dz).water);
+  if(wet){near++;if(naturalDecorAt(42,x,z))nearPlants++;}
+  else {far++;if(naturalDecorAt(42,x,z))farPlants++;}
+ }
+ ok(near>100 && far>100 && nearPlants/near>farPlants/far*1.5, 'в генерируемых чанках у воды растёт больше растений');
+}
+
+{
+ const T={AIR:0,GRASS:1,DIRT:2,STONE:3,BEDROCK:4,SAND:12,COAL:8,IRON:9,WATER:21};
+ const w=new StreamingWorld(123,T,56,2), workerCopy=w.generate(-1,0);
+ w.set(-1,5,0,6); w.unload(-1,0);
+ const adopted=w.acceptGenerated(-1,0,workerCopy);
+ const kept=adopted && w.get(-1,5,0)===6;
+ const rejected=!w.acceptGenerated(-1,0,new Uint8Array(workerCopy.length)) && w.get(-1,5,0)===6;
+ ok(kept && rejected && !w.acceptGenerated(3,3,new Uint8Array(1)), 'фоновая генерация учитывает новые изменения и не заменяет уже загруженный чанк');
+}
+
+{
+ const args={seed:123,cx:-3,cz:4,from:0,to:800000,neighborPlants:0,wetNeighbors:0,temperature:10};
+ const a=estimateChunkGrowth(args), b=estimateChunkGrowth(args);
+ ok(JSON.stringify(a)===JSON.stringify(b) && a.length<=16 && a.every(p=>Math.floor(p.x/16)===args.cx && Math.floor(p.z/16)===args.cz), 'фоновый рост детерминирован, ограничен и не выходит за чанк');
+ ok(estimateChunkGrowth({...args,from:args.to}).length===0 && JSON.stringify(a)===JSON.stringify(estimateChunkGrowth({...args,from:args.to-32*80})), 'прошедшее время учитывается с фиксированным пределом работы');
+ let dry=0,wet=0;
+ for(let cx=0;cx<200;cx++) { dry+=estimateChunkGrowth({...args,cx,neighborPlants:0,wetNeighbors:0}).length; wet+=estimateChunkGrowth({...args,cx,neighborPlants:24,wetNeighbors:4}).length; }
+ ok(wet>dry, 'соседние растения и влажность влияют на оценку роста');
+}
+
+{
+ // The asynchronous result must never alter a different world, an unloaded
+ // chunk or an occupied cell, and stale jobs must not advance its clock.
+ const source=js.slice(js.indexOf('function applyChunkCatchup('),js.indexOf('function failChunkWorker('));
+ const world={}, objects=new Map([['1,1',{type:'existing'}]]), times=new Map([['0,0',0]]);
+ const ctx={streamWorld:world,chunkMeshes:new Map([['0,0',{}]]),chunkLastSimulation:times,CHUNK:16,WORLD_H:56,
+  decorByKey:objects,T:{GRASS:1,DIRT:2,WET_SOIL:3,SAND:4,CLAY:5,STONE:6,PLANKS:7,STONEBRICK:8,AIR:0},
+  inWorld:()=>true,groundTopAt:()=>2,tileAt:(x,y)=>y===1?1:0,cellOverlapsPlayer:()=>false,cellOverlapsMob:()=>false,
+  rebuildDecorAt:()=>{},scheduleSave:()=>{}};
+ runInNewContext(source,ctx);
+ const job={world,key:'0,0',cx:0,cz:0,from:0,to:80,playerY:5};
+ const proposals=[{x:1,z:1,type:'tuft',variant:1},{x:2,z:2,type:'flower',variant:1},{x:17,z:2,type:'tuft',variant:1}];
+ ctx.applyChunkCatchup({...job,world:{}},proposals);
+ const wrongWorld=objects.size===1 && times.get('0,0')===0;
+ ctx.chunkMeshes.clear();ctx.applyChunkCatchup(job,proposals);
+ const unloaded=objects.size===1 && times.get('0,0')===0;
+ ctx.chunkMeshes.set('0,0',{});ctx.applyChunkCatchup(job,proposals);
+ const applied=objects.size===2 && objects.get('1,1').type==='existing' && objects.get('2,2').type==='flower' && times.get('0,0')===80;
+ ctx.applyChunkCatchup(job,[{x:3,z:3,type:'tuft',variant:1}]);
+ ok(wrongWorld && unloaded && applied && !objects.has('3,3'), 'запоздавший фоновый результат не меняет постройки, чужой или выгруженный чанк');
+}
+
+{
+ const source=js.slice(js.indexOf('function surveyMapChunk('),js.indexOf('function updateMapSurvey('));
+ const observed=new Map(), meshes=new Map([['-1,0',{}]]);let saves=0;
+ const ctx={mapExplored:observed,chunkMeshes:meshes,CHUNK:16,WORLD_H:4,T:{AIR:0},tileAt:(x,y,z)=>y===2?(x<0?12:1):0,scheduleSave:()=>saves++};
+ runInNewContext(source,ctx);ctx.surveyMapChunk(-1,0);ctx.surveyMapChunk(4,4);
+ ok(observed.size===1 && observed.get('-1,0').length===16 && observed.get('-1,0').every(v=>v===12) && saves===1, 'карта записывает реальные блоки только загруженного чанка, включая отрицательные координаты');
+ ok(js.includes('mapExplored: [...mapExplored], mapMarkers') && js.includes('data.mapExplored') && js.includes('data.mapMarkers'), 'исследованные участки и метки входят в оба пути сохранения и загрузку');
+}
+{
+ const source=readFileSync(join(HERE,'landscape-worker.mjs'),'utf8').replace("import { terrainColumn } from './streaming-world.mjs';",'');
+ let result; const self={postMessage(value){result=value;}};
+ runInNewContext(source,{self,terrainColumn,Float32Array,Uint8Array});
+ const n=15,h=new Float32Array(n*n).fill(-1),t=new Uint8Array(n*n);h[0]=42;t[0]=12;
+ const data={id:1,seed:456,version:2,originX:-56,originZ:-56,step:8,n,observedHeight:h,observedTile:t};
+ self.onmessage({data});const first=Array.from(result.vertices),colors=Array.from(result.vertexColors);
+ self.onmessage({data});
+ ok(!result.error && first.length>0 && first.length===colors.length && first.every(Number.isFinite) && first[1]===41.650001525878906 && JSON.stringify(first)===JSON.stringify(Array.from(result.vertices)), 'дальний рельеф ограничен, детерминирован и учитывает наблюдённую высоту');
+}
+
+{
+ const malicious=sanitizeSettings({language:'xx',master:999,effects:-1,music:'bad',fov:999,quality:0,sensitivity:-3,invertY:'true',buttonSize:999,buttons:{forward:{x:-3,y:9},wrong:{x:1,y:1}}});
+ ok(malicious.language==='ru' && malicious.master===100 && malicious.effects===0 && malicious.music===30 && malicious.fov===100 && malicious.quality===.5 && malicious.sensitivity===30 && !malicious.invertY && malicious.buttonSize===150 && malicious.buttons.forward.x===0 && malicious.buttons.forward.y===1 && !malicious.buttons.wrong, 'настройки проверяются, ограничиваются и не принимают неизвестные кнопки');
+ const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+ const original=sanitizeSettings({language:'en-US',fov:90,music:0,buttons:{jump:{x:.2,y:.7}}});
+ ok(storeSettings(storage,original) && JSON.stringify(loadSettings(storage))===JSON.stringify(original) && loadSettings({getItem(){throw Error('blocked')}}).fov===75, 'настройки и позиции сохраняются отдельно и безопасно работают без localStorage');
+ ok(LANGUAGES.every(localizationCoverage) && LANGUAGES.every(lang=>LABELS.every(key=>typeof translate(lang,key)==='string' && !!translate(lang,key))), 'новые настройки и быстрые фразы переведены на десять языков');
+ ok(LANGUAGES.filter(l=>l!=='ru').every(itemTranslationCoverage) && itemName('en-US','map')==='Map' && itemName('zh-CN','water_bucket')==='水桶', 'названия предметов переведены и не меняют сохранённые ID');
+}
+{
+ const src=js.slice(js.indexOf('function receivePhrase('),js.indexOf('if(communicationChannel) communicationChannel.onmessage'));
+ const list=[],ctx={communicationMessages:list,seed:42,phraseKeys:['hello'],validBuiltPhrase,WORLD_LIMIT:1000000,playChime(){},renderCommunicationMessages(){}};
+ runInNewContext(src,ctx);ctx.receivePhrase({version:1,seed:41,phrase:'hello',x:2,z:3});ctx.receivePhrase({version:1,seed:42,phrase:'<script>',x:2,z:3});ctx.receivePhrase({version:1,seed:42,phrase:'hello',x:2,z:3});
+ ok(list.length===1 && list[0].phrase==='hello', 'локальные сообщения ограничены известными фразами и текущим сидом');
+}
+
+{
+ ok(PHRASE_COMBINATIONS===1600 && LANGUAGES.every(phraseBuilderCoverage), 'конструктор фраз имеет 1600 комбинаций на десяти языках');
+ ok(LANGUAGES.every(l=>uiCoverage(l)&&extraCoverage(l)&&chatCoverage(l)&&chatAlertCoverage(l)), 'основной интерфейс, погода и сетевой чат имеют строки для всех десяти языков');
+ ok(detectLanguage(['xx-YY','pt-PT'])==='pt-BR' && detectLanguage(['en-GB'])==='en-US' && loadSettings(null,['ja-JP']).language==='ja', 'начальный язык выбирается из языковых предпочтений браузера без геолокации');
+ const stored={getItem:()=>JSON.stringify({language:'ru'})}; ok(loadSettings(stored,['en-US']).language==='ru', 'выбранный пользователем язык важнее языка браузера');
+ ok(uiText('en-US','night')==='Night' && uiText('ja','craft')==='作成' && chatText('es','connect')==='Conectar', 'динамические строки и сетевые кнопки переводятся по языку');
+ const page='https://example.com/pixel-world/';
+ ok(chatServerURL('/chat',page)==='wss://example.com/chat' && chatServerURL('wss://chat.example/chat',page)==='wss://chat.example/chat' && chatServerURL('ws://chat.example/chat',page)===null && chatServerURL('wss://user:pass@chat.example/chat',page)===null && chatServerURL('javascript:alert(1)',page)===null, 'чат принимает WSS без учётных данных и не допускает смешанный контент');
+ ok(validJoin('room_123','Игрок') && !validJoin('../oops','Alice') && !validJoin('room','') && !validJoin('room','a\nb'), 'серверная комната и имя проверяются до подключения');
+}
 
 process.exit(failed ? 1 : 0);

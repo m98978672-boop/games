@@ -1,0 +1,17 @@
+{
+  "name": "pixel-world-chat-prototype",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional self-hosted relay for the Pixel World prototype",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs && node simulation-test.mjs && node moderation-test.mjs && node ../roblox-emulation/test.mjs && node race-test.mjs && node builder-test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
