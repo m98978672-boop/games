@@ -6,8 +6,8 @@
     "games": 240,
     "storefront": 24,
     "collection": 216,
-    "files": 2939,
-    "totalBytes": 112228452,
+    "files": 2963,
+    "totalBytes": 112274801,
     "chunks": 628,
     "blockedFiles": 5
   },
@@ -10575,20 +10575,35 @@
       "title": "ПИКСЕЛЬНЫЙ МИР 3D",
       "subtitle": "От первого лица: блоки 16×16, ёлочки из трёх картинок",
       "accent": "#7cc264",
-      "version": "v3.0",
+      "version": "v3.1",
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "41d6eac73f1b2f37133c92a0db68f47c00373092ac1d13f64dd8aaf966dc6e36",
-      "totalSize": 2250883,
+      "infoHash": "c0129224ad756659caba6590acd5a330ff264e2d32cc24dbdeb002d59c371ca4",
+      "totalSize": 2297232,
       "chunkSize": 262144,
       "chunkCount": 9,
-      "fileCount": 42,
+      "fileCount": 66,
       "files": [
         {
           "path": "assets/bedrock.png",
           "size": 245,
           "sha256": "37c1da3c0f2ee32e2bea93fea25721f16c7a2b24abe55aa2022797ecf9401034"
+        },
+        {
+          "path": "assets/birch-1-bottom.png",
+          "size": 191,
+          "sha256": "fdd512e3d6ce5f4a6c548ce9ccade2beb1509dbc5b806848867d5421dae28065"
+        },
+        {
+          "path": "assets/birch-1-mid.png",
+          "size": 202,
+          "sha256": "5bb035c57ba04fef85aeabbd94c1474c988b649fc4a80327af6ce60166ba995c"
+        },
+        {
+          "path": "assets/birch-1-top.png",
+          "size": 164,
+          "sha256": "4eaa7241f9e00977620a456d7cb5f1d72f6fb4dfee383e0b455d518fb621c459"
         },
         {
           "path": "assets/crack-1.png",
@@ -10637,18 +10652,18 @@
         },
         {
           "path": "assets/grass-block-1.png",
-          "size": 358,
-          "sha256": "d50f33e1ab2b9c60d6fdd4fe7d5df5743f7aea503897a930d8fb552b82019005"
+          "size": 362,
+          "sha256": "b0ca3717e59837684d60d4bc662cfb0d8f4458f68188bcd46b942988570b036c"
         },
         {
           "path": "assets/grass-block-2.png",
-          "size": 345,
-          "sha256": "d258897d38b99d0cb5191a7f156c5a2ad1c2819a8a3637f0febe4516b0b0b2ad"
+          "size": 350,
+          "sha256": "692f6798d901f38b33b7cd111922c92dc3c7f5e7555eedafc8ba9208fc7a77e2"
         },
         {
           "path": "assets/grass-block-3.png",
-          "size": 354,
-          "sha256": "0f22e7fef8fc140769d68adc292f24a6ed0fab9ffb20c4ffd754b4ea051ba2c7"
+          "size": 357,
+          "sha256": "aa94c9f28f150960b8128c9307be0a2be1fc65e77ca9c879735912ed81457550"
         },
         {
           "path": "assets/grass-top-1.png",
@@ -10664,6 +10679,91 @@
           "path": "assets/grass-top-3.png",
           "size": 303,
           "sha256": "36e26b4698bb32f4e563d4695dc239d9febaf9b8bd4a3a214658612fa53b263b"
+        },
+        {
+          "path": "assets/log-top.png",
+          "size": 212,
+          "sha256": "50edb37309393c818908a312535ef553b715b625451206bc132d73cde59655a1"
+        },
+        {
+          "path": "assets/log.png",
+          "size": 282,
+          "sha256": "1277fb51e63613b5749dfb3e5e007f567817ca012f6698f4009cb1812a4af93b"
+        },
+        {
+          "path": "assets/mob-chicken-face.png",
+          "size": 257,
+          "sha256": "26f867e1253a2e26078b289ee4e87e15728d0ed22a96a8cefce87bee4fb7098c"
+        },
+        {
+          "path": "assets/mob-chicken-side.png",
+          "size": 217,
+          "sha256": "fab6d64197bdda9d2e760d611a8c8095daeff6202c496124fe21bcac5ac6ab98"
+        },
+        {
+          "path": "assets/mob-cow-face.png",
+          "size": 254,
+          "sha256": "e2763978868bccb30864f18a4ae63448ce4235582cdfbdecd487d2b08034b0ba"
+        },
+        {
+          "path": "assets/mob-cow-side.png",
+          "size": 246,
+          "sha256": "c3264a16df9f3ceab0a565b52e7754f64a81d40aef7b2b6b00479f67eba75f87"
+        },
+        {
+          "path": "assets/mob-pig-face.png",
+          "size": 262,
+          "sha256": "3750037a918ed8804120574c9f0645922ffd4ee925570b51b499948201e07fef"
+        },
+        {
+          "path": "assets/mob-pig-side.png",
+          "size": 231,
+          "sha256": "ee0471fe66f01436c366166e832fcf3a50d0496c4689f01e4c181eeecc6e5610"
+        },
+        {
+          "path": "assets/mob-sheep-face.png",
+          "size": 243,
+          "sha256": "c0204b36cd6e0ac6755e226ede93c73243020247bb961a5b8b1453ef33d08a8f"
+        },
+        {
+          "path": "assets/mob-sheep-wool.png",
+          "size": 239,
+          "sha256": "ec063ff0b7b207049373af7fa30aa41a10fb09596c002a05c32bdb472089b2ba"
+        },
+        {
+          "path": "assets/oak-1-bottom.png",
+          "size": 209,
+          "sha256": "358cfcc3a8dfa94dcc3c00260dfdf2c9a0f710507d0048f2b00fe6bbfa541fa2"
+        },
+        {
+          "path": "assets/oak-1-mid.png",
+          "size": 202,
+          "sha256": "37af933c0e9c875f1bd45142ce80c6598e0dcd64200222032a0716cd15ad1ff1"
+        },
+        {
+          "path": "assets/oak-1-top.png",
+          "size": 208,
+          "sha256": "9a606c159982b49880818d621afd3a140ced2244a7ed82ba902e75fd81f622fe"
+        },
+        {
+          "path": "assets/pine-1-bottom.png",
+          "size": 195,
+          "sha256": "a48f69bf69fd9ae152e156e8b63919fc60a46e0671655b5dbe1eeb694620a88d"
+        },
+        {
+          "path": "assets/pine-1-mid.png",
+          "size": 199,
+          "sha256": "141fcc4129ad9937af3e6ffc048f075b6e80db98d9d603507384e2a886cd1d9c"
+        },
+        {
+          "path": "assets/pine-1-top.png",
+          "size": 170,
+          "sha256": "7af79d641c9590dba751fb7445d6525c1c43d35e186fb0cfab631d4f897190b4"
+        },
+        {
+          "path": "assets/planks.png",
+          "size": 253,
+          "sha256": "dba9001a0b6ff717e68c44093e9d59cac348179f3e218aa933523f698c07d182"
         },
         {
           "path": "assets/player-step.png",
@@ -10721,6 +10821,11 @@
           "sha256": "3cd16fe57fc63d1c10eee5e6a3f423a1f4a356c136feb6f62728fd4e26b2e05f"
         },
         {
+          "path": "assets/stick.png",
+          "size": 90,
+          "sha256": "f17c6fbc3e39c3114248ef4adc942799c9ebd76b724a4b85b0b6c715feb17552"
+        },
+        {
           "path": "assets/stone-block-1.png",
           "size": 301,
           "sha256": "cf49ceb959b0b9aaa6020f8273de9b7127902cd9a2f79bd8f8a0df7ef0c96fc9"
@@ -10734,6 +10839,16 @@
           "path": "assets/stone-block-3.png",
           "size": 298,
           "sha256": "fe422205ff943ee22f2e2b17dbd1ac421c9f9f75dd793833cdeeffb521f0c9c1"
+        },
+        {
+          "path": "assets/stone-pick.png",
+          "size": 123,
+          "sha256": "2a6626edc6a86a8cce37b881d25613e23abcfeb5db2d9000ac64b44fa1dd153d"
+        },
+        {
+          "path": "assets/stonebrick.png",
+          "size": 277,
+          "sha256": "0320b37f4acd3149cd31a8cdeea7c15c38ac397c2d2d7e601b785a3c0410c3a3"
         },
         {
           "path": "assets/tuft-1.png",
@@ -10751,34 +10866,39 @@
           "sha256": "1471a007ea0c2056113c7dda06a9a2995e198e7f5f40ae38942d36c64f12bac5"
         },
         {
+          "path": "assets/wood-pick.png",
+          "size": 123,
+          "sha256": "9977543553f45e83384d850481cbdb9c1d83917ba89505ffd24d72c8330e5932"
+        },
+        {
           "path": "cover.png",
-          "size": 7372,
-          "sha256": "6abf26a3a72a5e3018628e8ea59ea291f9c62290811dba916ea355096062f16f"
+          "size": 7378,
+          "sha256": "3defb478475b58a7ef291e513bde5b4056e3c78bc47223efab2692d35d65da2f"
         },
         {
           "path": "game.js",
-          "size": 52273,
-          "sha256": "ae0442525fc200247dc521dae706405a2ab3eec8c423bc849154226deab6fe38"
+          "size": 74216,
+          "sha256": "8c21d3a88785330cc780013dd72056e0bc8ae291619325410b7ca1fc0b55d5a5"
         },
         {
           "path": "generate-assets.py",
-          "size": 17457,
-          "sha256": "4b83362735e192abdf8c89712c1c2a5ac10b4a45a1e637490820d4eae271dbe2"
+          "size": 30353,
+          "sha256": "6146ca9d182ae567d01b599d2ee4a69a5db5a50efd6c9f42bff486ffabd7fdfc"
         },
         {
           "path": "index.html",
-          "size": 15639,
-          "sha256": "deafa46e8aea0369c3cc4c6de5ab8704e2400adc1a6889c01baad4c16e43bcb7"
+          "size": 19245,
+          "sha256": "be816771cdfff578a960bd5a11cae06004d3864cbfb4943e754f5e11230d9d7a"
         },
         {
           "path": "style.css",
-          "size": 9869,
-          "sha256": "10462faef16331379a5bb927014db1ab4b54a7baa2bc23f00057fafe897b3bc3"
+          "size": 10778,
+          "sha256": "d6ee30881ce5a46e2ecd0bd1107fd413f7692bbaf5bf5b145e6a279c2e68d819"
         },
         {
           "path": "tests.mjs",
-          "size": 6140,
-          "sha256": "3449d2d2a28cc260890eaeb8af0acbcfbc797f0a1a37e29ea1ec8cd88868d970"
+          "size": 8068,
+          "sha256": "6caec8d853c066fd04d4192daf66ef5beed7399f85d6ddf71c06a8400601db3f"
         },
         {
           "path": "vendor/THREE-LICENSE.txt",

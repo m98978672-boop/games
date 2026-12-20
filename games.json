@@ -121,7 +121,7 @@
       "status": "в каталоге",
       "cover": "pixel-world/cover.png",
       "url": "pixel-world/",
-      "description": "Трёхмерный мир от первого лица со слоями как в Minecraft: трава только сверху, под ней земля, глубже камень, на дне бедрок. Добывай блоки удержанием ЛКМ с трещинами — добыча выпадает предметом в инвентарь, стройка тратит инвентарь. Ёлочка собирается из трёх картинок 16×16, пучки травы вертикальные. Звуки WebAudio (M).",
+      "description": "Трёхмерный мир от первого лица на карте 200×200 со слоями как в Minecraft: сбоку у травы зелёная кромка-зубцы, под травой земля, глубже камень, на дне бедрок. Добывай блоки с трещинами, руби четыре вида деревьев (ёлочка, дуб, берёза, сосна — каждое из трёх картинок 16×16) в брёвна и крафти доски, палки, кирки и кирпичи. По лугам бродят свинья, корова, овца и курица. Звуки WebAudio (M).",
       "authors": [
         "Games"
       ],
@@ -136,7 +136,7 @@
         "ёлочка",
         "minecraft"
       ],
-      "description_en": "A first-person 3D world with Minecraft-style layers: grass only on top, dirt below, then stone, bedrock at the bottom. Hold LMB to mine with cracks, pick up drops into your inventory, and build using your inventory. Each spruce is built from three 16x16 pictures. Synthesized WebAudio sounds (M to mute)."
+      "description_en": "A first-person 3D world on a 200x200 map with Minecraft-style layers: the grass side has a jagged green fringe, dirt below, then stone, bedrock at the bottom. Mine blocks with cracks, chop four tree kinds (spruce, oak, birch, pine, each built from three 16x16 pictures) into logs, and craft planks, sticks, pickaxes and stone bricks. Pigs, cows, sheep and chickens roam the meadows. Synthesized WebAudio sounds (M to mute)."
     }
   ]
 }

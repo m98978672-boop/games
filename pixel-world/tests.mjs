@@ -23,6 +23,13 @@ const SPRITES = [
   'dirt-block-1', 'dirt-block-2', 'dirt-block-3',
   'tuft-1', 'tuft-2', 'tuft-3',
   'flower-1', 'flower-2', 'flower-3',
+  'log', 'log-top', 'planks', 'stonebrick',
+  'stick', 'wood-pick', 'stone-pick',
+  'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
+  'birch-1-top', 'birch-1-mid', 'birch-1-bottom',
+  'pine-1-top', 'pine-1-mid', 'pine-1-bottom',
+  'mob-pig-face', 'mob-pig-side', 'mob-cow-face', 'mob-cow-side',
+  'mob-sheep-face', 'mob-sheep-wool', 'mob-chicken-face', 'mob-chicken-side',
   'player', 'player-step',
 ];
 for (const name of SPRITES) {
@@ -65,11 +72,20 @@ ok(js.includes("from './vendor/three.module.js'"), 'game.js импортируе
 ok(js.includes('requestPointerLock'), 'обзор мышью от первого лица (pointer lock)');
 ok(js.includes('raycastVoxel'), 'ломание/установка блоков по рейкасту из камеры');
 ok(js.includes("face.kind === 'top' ? 'grass-top-'"), 'верхняя грань блока травы — полностью зелёная grass-top');
-ok(js.includes("t === T.GRASS && face.kind === 'top'"), 'трава только сверху: сбоку у блока травы — земля, не зелень');
+ok(js.includes("'grass-block-' + v"), 'бок блока травы — grass-block с зелёной кромкой как в Minecraft');
 ok(js.includes('camera.rotation.order') && js.includes('player.yaw') && js.includes('player.pitch'),
   'камера от первого лица: yaw/pitch игрока');
-ok((js.match(/pushCrossQuad\(pos, uv, col, ind, d\.x, d\.gy \+ \d, d\.z, 'spruce-/g) || []).length === 3,
-  'ёлочка в 3D — три крестовых слоя из трёх картинок');
+ok(js.includes('isTreeType') && js.includes("d.type + '-' + d.variant + parts[i]"),
+  'каждое дерево в 3D — три крестовых слоя из трёх картинок (bottom/mid/top)');
+ok(js.includes("'oak'") && js.includes("'birch'") && js.includes("'pine'"),
+  'деревья разнообразны: ёлочка, дуб, берёза и сосна');
+ok(js.includes('WORLD_W = 200') && js.includes('WORLD_D = 200'), 'карта в 10 раз больше: 200×200 блоков');
+ok(js.includes('T.LOG') && js.includes('T.PLANKS') && js.includes('T.STONEBRICK'),
+  'блоки крафта: бревно, доски и каменные кирпичи');
+ok(js.includes('RECIPES') && js.includes('doCraft') && js.includes('pickFactor'),
+  'крафт: рецепты, скрафтить и ускорение добычи кирками');
+ok(js.includes('spawnMobs') && js.includes('updateMobs') && js.includes('Свинья') && js.includes('Корова'),
+  'мобы: спавн и поведение свиньи, коровы, овцы и курицы');
 ok(html.includes('crosshair') && html.includes('id="hotbar"') && html.includes('id="start-overlay"'),
   'на странице: прицел, хотбар и стартовый экран 3D');
 
@@ -83,12 +99,20 @@ ok(genSource.includes('(2, 8), (13, 8)') || genSource.includes('(2,8),(13,8)'),
   'пучки травы зеркально симметричны');
 ok(genSource.includes('make_stone_block') && genSource.includes('make_bedrock'),
   'генератор рисует камень и бедрок (слои мира)');
+ok(genSource.includes('[4, 5, 3, 6, 4, 3, 5, 4, 2, 5, 4, 3, 6, 4, 5, 3]'),
+  'кромка сбоку зубчатая: потёки травы разной длины (2–6 px)');
+ok(genSource.includes('make_log') && genSource.includes('make_planks') && genSource.includes('make_pickaxe'),
+  'генератор рисует бревно, доски и кирки для крафта');
+ok(genSource.includes('tree_layer') && genSource.includes('MOB_TEXTURE_BUILDERS'),
+  'генератор рисует новые деревья и текстуры мобов');
 ok(js.includes('T.STONE') && js.includes('T.BEDROCK'), 'в мире есть слои камня и бедрока');
 ok(js.includes('mineTick') && js.includes('crack-') && js.includes('hardnessOf'),
   'добыча удержанием: прочность блоков и трещины');
 ok(js.includes('updateInventoryUI') && js.includes('inv[tool]--') && js.includes('spawnDrop'),
   'инвентарь: добыча выпадает предметом, строительство тратит инвентарь');
-ok(html.includes('id="inventory"') && html.includes('id="minebar"') && html.includes('data-count="stone"'),
-  'на странице: инвентарь, полоса добычи и счётчик камня в хотбаре');
+ok(html.includes('id="inventory"') && html.includes('id="minebar"') && html.includes('id="craft-list"'),
+  'на странице: инвентарь, полоса добычи и панель крафта');
+ok(js.includes('data-count=') && js.includes('buildHotbar'),
+  'хотбар собирает JS: счётчики предметов в слотах');
 
 process.exit(failed ? 1 : 0);
