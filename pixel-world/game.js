@@ -132,7 +132,9 @@ function generateWorld(newSeed) {
       let h = Math.round(8 + coarse(x / WORLD_W, z / WORLD_D) * 5 + (fine(x / WORLD_W, z / WORLD_D) - 0.5) * 2);
       h = Math.max(7, Math.min(15, h));
       const dist = Math.hypot(x - cx, z - cz);
-      if (dist < 6) h = Math.round(10 + (h - 10) * (dist / 6));   // ровная поляна у спавна
+      const blend = Math.min(1, dist / 16);
+      const smooth = blend * blend * (3 - 2 * blend);   // плавный сглаженный переход: без кратера-стен вокруг спавна
+      h = Math.round(10 + (h - 10) * smooth);
       heights[z * WORLD_W + x] = h;
       // Слои как в Minecraft: трава — только самый верхний слой, ниже земля, глубже камень, на дне бедрок
       tiles[idx(x, 0, z)] = T.BEDROCK;
@@ -156,7 +158,7 @@ function generateWorld(newSeed) {
         trees.push([x, z]);
       } else if (r < 0.08) {
         decorByKey.set(x + ',' + z, { x, z, gy, type: 'flower', variant: 1 + Math.floor(rand() * 3) });
-      } else if (r < 0.30) {
+      } else if (r < 0.25) {
         decorByKey.set(x + ',' + z, { x, z, gy, type: 'tuft', variant: 1 + Math.floor(rand() * 3) });
       }
     }

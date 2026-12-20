@@ -86,6 +86,7 @@ ok(js.includes('RECIPES') && js.includes('doCraft') && js.includes('pickFactor')
   'крафт: рецепты, скрафтить и ускорение добычи кирками');
 ok(js.includes('spawnMobs') && js.includes('updateMobs') && js.includes('Свинья') && js.includes('Корова'),
   'мобы: спавн и поведение свиньи, коровы, овцы и курицы');
+ok(js.includes('dist / 16') && !js.includes('dist < 6'), 'спавн без кратера: мягкое сглаживание рельефа у центра');
 ok(html.includes('crosshair') && html.includes('id="hotbar"') && html.includes('id="start-overlay"'),
   'на странице: прицел, хотбар и стартовый экран 3D');
 
