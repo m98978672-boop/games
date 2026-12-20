@@ -128,6 +128,24 @@ const dropFloorCheck=runInNewContext(`(()=>{
 })()`);
 ok(dropFloorCheck.every(Boolean), 'предмет не проваливается сквозь блоки после долгого покоя и большого скачка кадра');
 
+// Keep the chat focused; configuration and security notices remain in settings.
+const settingsMarkup=html.slice(html.indexOf('<div id="settings-overlay"'),html.indexOf('<div id="communication-overlay"'));
+const chatMarkup=html.slice(html.indexOf('<div id="communication-overlay"'),html.indexOf('<div id="corpse-overlay"'));
+ok(settingsMarkup.includes('id="chat-server"') && settingsMarkup.includes('translationPrivacy') && !chatMarkup.includes('id="chat-server"') && ['communication-messages','chat-text','communication-phrases','builder-send'].every(id=>chatMarkup.includes('id="'+id+'"')), 'в чате переписка, ввод и быстрые фразы; подключение и предупреждения в настройках');
+ok(LANGUAGES.every(lang=>chatText(lang,'settingsHint') && chatText(lang,'settingsHint')!=='settingsHint'), 'подсказка подключения переведена на все языки');
+const heldCode=js.slice(js.indexOf('function buildHand()'),js.indexOf('/* ------------------------------------------------------------ игрок */'));
+const heldItems=runInNewContext(`(()=>{
+ const vec=()=>({set(){},setScalar(){}});class Group{constructor(){this.position=vec();this.rotation=vec();this.scale=vec();this.children=[]}add(...x){this.children.push(...x)}traverse(f){f(this);this.children.forEach(f)}}
+ class Mesh{constructor(g,m){this.geometry=g;this.material=m;this.position=vec();this.rotation=vec();this.scale=vec()}}
+ class Material{constructor(props){Object.assign(this,props)}}
+ const THREE={Group,Mesh,BoxGeometry:class{},PlaneGeometry:class{},MeshBasicMaterial:Material,DoubleSide:2},images=new Proxy({}, {get:()=>({})}),texFromImage=x=>x,handGroup=new Group();let playerHand=null,handObjects={};
+ ${heldCode}
+ buildHand();return Object.fromEntries(Object.entries(handObjects).map(([key,obj])=>[key,{order:obj.renderOrder,visible:obj.visible,depth:(Array.isArray(obj.material)?obj.material:[obj.material]).every(m=>m.depthTest===false)}]));
+})()`);
+const itemDefCode=js.slice(js.indexOf('const ITEM_DEFS = ['),js.indexOf('function itemDef('));
+const itemTypes=[...itemDefCode.matchAll(/type:\s*'([^']+)'/g)].map(m=>m[1]);
+ok(itemTypes.length>20 && itemTypes.every(type=>heldItems[type] && heldItems[type].order===110 && heldItems[type].depth && !heldItems[type].visible), 'все предметы имеют видимую модель в руке, скрытую до выбора и поверх геометрии');
+
 // 3D от первого лица: Three.js из вендора игры, pointer lock, рейкаст по вокселям
 for (const name of ['vendor/three.module.js', 'vendor/three.core.js', 'vendor/THREE-LICENSE.txt']) {
   const p = join(HERE, name);
@@ -551,7 +569,23 @@ const leafVariants = runInNewContext(`(()=>{const T={OAK_LEAVES:17,BIRCH_LEAVES:
 ok(leafVariants.every(row=>row.every(name=>name===row[0])), 'все блоки кроны одной породы используют одну исходную текстуру');
 const audioSettingsCode=js.slice(js.indexOf('function applyAudioSettings()'),js.indexOf('let musicClock='));
 const gains=runInNewContext(`(()=>{let audioCtx={}, masterGain={gain:{}}, musicGain={gain:{}},soundOn=true,settings={master:50,effects:40,music:30}; ${audioSettingsCode} applyAudioSettings();const active=[masterGain.gain.value,musicGain.gain.value];soundOn=false;applyAudioSettings();return [active,masterGain.gain.value,musicGain.gain.value]})()`);
-ok(Math.abs(gains[0][0]-.18)<1e-9 && Math.abs(gains[0][1]-.066)<1e-9 && gains[1]===0 && gains[2]===0, 'усиленные звук и музыка учитывают настройки и отключение');
+ok(Math.abs(gains[0][0]-.27)<1e-9 && Math.abs(gains[0][1]-.099)<1e-9 && gains[1]===0 && gains[2]===0, 'усиленные звук и музыка учитывают настройки и отключение');
+
+// Hits animate even when empty-handed, but damage must not pass through blocks.
+const attackCode=js.slice(js.indexOf('function attackMob('),js.indexOf('function killMob('));
+const attackChecks=runInNewContext(`(()=>{
+ let now=1000,lastAttackAt=0,swingT=0,tool=null,wall=null,aim=null,impacts=0;
+ const performance={now:()=>now},player={pos:{x:0,z:0}},mob={health:12,type:'pig',group:{position:{x:1,z:0}}};
+ let markers=0; const aimMob=()=>aim,raycastVoxel=()=>wall,playSwing=()=>{},playImpact=()=>impacts++,playMobSound=()=>{},showHitMarker=()=>markers++,tryMobMove=()=>{},killMob=()=>{};
+ ${attackCode}
+ const missed=!attackMob() && swingT===1 && impacts===0 && markers===0;
+ now+=400;aim={mob,dist:3};wall={dist:1};const blocked=!attackMob() && mob.health===12 && markers===0;
+ now+=400;wall=null;const hit=attackMob() && mob.health===11 && impacts===1 && markers===1;
+ const cooldown=!attackMob() && mob.health===11;
+ now+=400;tool='sword';const sword=attackMob() && mob.health===5;
+ return [missed,blocked,hit,cooldown,sword];
+})()`);
+ok(attackChecks.every(Boolean), 'удар рукой и мечом: замах, урон, задержка и защита от удара сквозь блок');
 
 const minecraftTextures = {
   'log': 'log_oak', 'log-top': 'log_oak_top', 'oak-leaves': 'leaves_oak_opaque',

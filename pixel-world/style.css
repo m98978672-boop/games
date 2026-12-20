@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; }
 .crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
 .crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
 .crosshair { z-index: 7; }
+.crosshair.hit::before, .crosshair.hit::after { background: #ff4040; }
 
 .night-overlay {
   position: absolute; inset: 0; pointer-events: none; z-index: 3; opacity: 0;
@@ -458,6 +459,9 @@ figcaption { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .chat-connect input,.chat-send input { min-width:0; width:100%; min-height:34px; font:inherit; }
 .chat-send { display:flex; gap:5px; margin-top:5px; } .chat-send input { flex:1; }
 .chat-warning { font-size:12px; margin:5px 0; }
+.chat-settings { margin-top:12px; }
+.chat-settings summary { cursor:pointer; font-weight:bold; }
+.chat-system { color:#65452d; font-size:.9em; }
 #chat-network-status,#communication-status { margin:3px 0; }
 @media (max-height:500px) { .communication-messages { height:80px; } }
 

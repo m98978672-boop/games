@@ -1280,8 +1280,9 @@ const clouds = new THREE.Group();
 // предмет в руке (вид от первого лица): куб блока или картинка модельки
 const handGroup = new THREE.Group();
 camera.add(handGroup);
-handGroup.position.set(0.46, -0.46, -0.68);
+handGroup.position.set(0.35, -0.22, -0.80);
 let handObjects = {};
+let playerHand = null;
 function texFromImage(img, cropTop) {
   if (!img) return null;
   let src = img;
@@ -1297,6 +1298,13 @@ function texFromImage(img, cropTop) {
   return t;
 }
 function buildHand() {
+  // A blocky first-person arm stays visible even with an empty hotbar.
+  playerHand = new THREE.Group();
+  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(.18,.26,.18), new THREE.MeshBasicMaterial({color:0x398f95, depthTest:false}));
+  const fist = new THREE.Mesh(new THREE.BoxGeometry(.18,.19,.18), new THREE.MeshBasicMaterial({color:0xc89472, depthTest:false}));
+  sleeve.position.y = -.24; fist.position.y = -.02;
+  playerHand.add(sleeve, fist); playerHand.position.set(.02,-.10,.02); playerHand.scale.setScalar(.75); playerHand.rotation.z = -.25;
+  playerHand.traverse(o=>{o.renderOrder=100;}); handGroup.add(playerHand);
   const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-top-1']) });
   const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
@@ -1333,12 +1341,13 @@ function buildHand() {
     ...Object.fromEntries(['birch', 'pine', 'spruce'].map(kind => { const side = treeMaterial(kind + '-log'), top = treeMaterial(kind + '-log-top'); return [kind + '_log', mkCube([side, side, top, top, side, side])]; })),
     ...Object.fromEntries(['oak', 'birch', 'pine', 'spruce'].map(kind => [kind + '_leaves', mkCube(Array(6).fill(treeMaterial(kind + '-leaves')))])),
     bucket: mkPlane('bucket'), water_bucket: mkPlane('water-bucket'), map: mkPlane('map'),
-    spruce: mkPlane('spruce-1-mid'),
-    oak: mkPlane('oak-1-mid'),
-    birch: mkPlane('birch-1-mid'),
-    pine: mkPlane('pine-1-mid'),
+    spruce: mkPlane('spruce-sapling'),
+    oak: mkPlane('oak-sapling'),
+    birch: mkPlane('birch-sapling'),
+    pine: mkPlane('pine-sapling'),
     tuft: mkPlane('tuft-1'),
     flower: mkPlane('flower-1'),
+    stick: mkPlane('stick'), coal: mkPlane('coal-block-1'), iron: mkPlane('iron-block-1'),
     eraser: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
     chest: mkCube([chestMat, chestMat, chestMat, chestMat, chestMat, chestMat]),
     workbench: mkCube(Array(6).fill(new THREE.MeshBasicMaterial({ map: texFromImage(images['workbench']) }))),
@@ -1347,7 +1356,14 @@ function buildHand() {
     wpick: mkPlane('wood-pick'), spick: mkPlane('stone-pick'), ipick: mkPlane('iron-pick'),
     waxe: mkPlane('wood-axe'), saxe: mkPlane('stone-axe'), wshovel: mkPlane('wood-shovel'), sshovel: mkPlane('stone-shovel'),
   };
-  for (const o of Object.values(handObjects)) { o.visible = false; handGroup.add(o); }
+  // Render held objects above the arm and nearby world geometry, not behind it.
+  for (const o of Object.values(handObjects)) {
+    o.visible = false; o.position.set(-.02,.06,-.06); o.renderOrder = 110;
+    for (const material of (Array.isArray(o.material) ? o.material : [o.material])) {
+      material.depthTest = false; material.depthWrite = false;
+    }
+    handGroup.add(o);
+  }
 }
 
 /* ------------------------------------------------------------ игрок */
@@ -1455,15 +1471,15 @@ function cellOverlapsPlayer(cx, cy, cz) {
          cy + 1 > player.pos.y && cy < player.pos.y + P_HEIGHT &&
          cz + 1 > player.pos.z - P_HALF && cz < player.pos.z + P_HALF;
 }
-let swingT = 0;
+let swingT = 0, hitMarkerT = 0;
+function showHitMarker() { hitMarkerT = .25; document.querySelector('.crosshair')?.classList.add('hit'); }
 let health = 100, hurtFlashT = 0, lastAttackAt = 0;
 let dayTime = 0.32;
 const DAY_LENGTH = 200;
 function doBreak() {
   const am = aimMob();
   if (am) {
-    if (performance.now() - am.mob.lastPushAt > 350) pushMob(am.mob, performance.now());
-    return true;
+    return attackMob(am);
   }
   const hit = raycastVoxel();
   if (!hit || (hit.type === 'block' && hit.tile === T.BEDROCK)) return false;
@@ -2859,16 +2875,25 @@ function updateMonster(m, dt, now) {
   if (m.parts.arms) m.parts.arms.forEach((arm) => { arm.rotation.x = -1.4 + Math.sin(m.phase) * 0.2; });
   m.group.rotation.y = m.yaw;
 }
-function attackMob() {
-  const am = aimMob(); if (!am) return;
-  const now = performance.now(); if (now - lastAttackAt < 300) return; lastAttackAt = now;
-  swingT = 1; playSwing(); playImpact(); playMobSound(am.mob.type, 0.18);
-  const dmg = tool === 'isword' ? 10 : 6;
+function attackMob(aimed = null) {
+  const now = performance.now(); if (now - lastAttackAt < 300) return false; lastAttackAt = now;
+  // Swing on a miss too; impact audio and damage only occur for a visible target.
+  swingT = 1; playSwing();
+  const am = aimed || aimMob();
+  if (!am) return false;
+  const wall = raycastVoxel();
+  if (wall && am.dist > wall.dist + 0.4) return false;
+  playImpact(); playMobSound(am.mob.type, 0.18); showHitMarker();
+  const dmg = tool === 'isword' ? 10 : tool === 'sword' ? 6 : tool ? 2 : 1;
   am.mob.health -= dmg;
   const p = am.mob.group.position;
   let dx = p.x - player.pos.x, dz = p.z - player.pos.z; const l = Math.hypot(dx, dz) || 1;
-  p.x += dx / l * 0.7; p.z += dz / l * 0.7; am.mob.vy = 3;
+  dx /= l; dz /= l;
+  tryMobMove(am.mob, p.x + dx * 0.7, p.z + dz * 0.7);
+  am.mob.vy = 3; am.mob.fleeT = 2.4; am.mob.state = 'walk';
+  am.mob.tx = p.x + dx * 6; am.mob.tz = p.z + dz * 6;
   if (am.mob.health <= 0) killMob(am.mob);
+  return true;
 }
 function killMob(mob) {
   mobRoot.remove(mob.group);
@@ -3266,8 +3291,8 @@ function ensureAudio() {
 function applyAudioSettings() {
   if (!audioCtx || !masterGain || !musicGain) return;
   const master = soundOn ? settings.master / 100 : 0;
-  masterGain.gain.value = 0.90 * master * settings.effects / 100;
-  musicGain.gain.value = 0.44 * master * settings.music / 100;
+  masterGain.gain.value = 1.35 * master * settings.effects / 100;
+  musicGain.gain.value = 0.66 * master * settings.music / 100;
 }
 let musicClock=0, musicStep=0;
 // Sparse, low, softly enveloped notes instead of a constant high-pitched beep.
@@ -3691,6 +3716,11 @@ function renderCommunicationPhrases() {
 }
 function renderCommunicationMessages() {
   const list=$('communication-messages');list.replaceChildren();
+  if (!networkReady || ['blocked','nameBlocked','translationFiltered','busy','moderationUnavailable'].includes(networkStatus)) {
+    const status=document.createElement('div'); status.className='chat-system';
+    status.textContent=chatText(settings.language,networkStatus)+(!networkReady ? ' · '+chatText(settings.language,'settingsHint') : '');
+    list.append(status);
+  }
   for(const m of communicationMessages) {const line=document.createElement('div'); const languageName=m.locale ? [...$('settings-language').options].find(o=>o.value===m.locale)?.textContent : ''; const flag=m.translation==='translated' ? ' ('+chatText(settings.language,'translated')+')'+(languageName?' ['+languageName+']':'') : m.translation==='unavailable' ? ' ('+chatText(settings.language,'translationUnavailable')+')' : ''; const phrase=m.parts?formatBuiltPhrase(settings.language,m.parts):translate(settings.language,m.phrase); line.textContent=m.remote ? m.name+': '+(m.text ?? phrase)+flag : translate(settings.language,m.self?'you':'player')+': '+phrase+' ('+m.x+', '+m.z+')'; list.append(line);}
   list.scrollTop=list.scrollHeight;
 }
@@ -3747,6 +3777,7 @@ function renderNetworkStatus() {
   $('chat-connect').textContent=chatText(settings.language,networkSocket?'disconnect':'connect');
   $('chat-send').disabled=!networkReady;
   for(const id of ['chat-server','chat-room','chat-name']) $(id).disabled=!!networkSocket;
+  renderCommunicationMessages();
 }
 function disconnectNetwork() {
   const socket=networkSocket;networkSocket=null;networkReady=false;networkStatus='disconnected';networkLocale=null;networkHasTranslation=false;networkHasModeration=false;
@@ -3918,9 +3949,10 @@ function animate(now) {
     const am = aimMob();
     const vh = am ? raycastVoxel() : null;
     if (am && (!vh || am.dist <= vh.dist + 0.4)) {
-      if (now - am.mob.lastPushAt > 380) pushMob(am.mob, now);
+      attackMob(am);
       if (mineKey) resetMine();
     } else {
+      if (now - lastActionAt >= 320) { lastActionAt = now; swingT = 1; playSwing(); }
       mineTick(dt);
     }
     }
@@ -3949,10 +3981,16 @@ function animate(now) {
   }
   camera.updateMatrixWorld();
 
+  if (hitMarkerT > 0 && (hitMarkerT = Math.max(0, hitMarkerT - dt)) === 0) document.querySelector('.crosshair')?.classList.remove('hit');
+
   // рука: покачивание и взмах при действии
   if (swingT > 0) swingT = Math.max(0, swingT - dt * 3.2);
-  handGroup.rotation.x = -Math.sin((1 - swingT) * Math.PI) * 0.85;
-  handGroup.position.y = -0.46 + (player.grounded && hSpeed > 0.5 ? Math.abs(Math.sin(player.bobPhase * 2)) * 0.03 : 0);
+  const swing = Math.sin((1 - swingT) * Math.PI);
+  handGroup.rotation.x = -swing * 0.85;
+  handGroup.rotation.z = -swing * 0.20;
+  // Portrait screens have much less horizontal field of view than desktop.
+  handGroup.position.x = 0.33 * Math.min(1, camera.aspect) - swing * 0.10;
+  handGroup.position.y = -0.27 + swing * 0.12 + (player.grounded && hSpeed > 0.5 ? Math.abs(Math.sin(player.bobPhase * 2)) * 0.03 : 0);
 
   // цель и подсказка
   const hit = raycastVoxel();
