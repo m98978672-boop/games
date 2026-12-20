@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { treeShape } from './tree-shapes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -179,8 +180,8 @@ ok(js.includes('encodeTilesRle') && js.includes('decodeTilesRle') && js.includes
 
 // Исполняем код сохранения на тестовом мире, включая некорректные данные.
 const codec = js.slice(js.indexOf('function encodeTilesRle()'), js.indexOf('function serialize()'));
-const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 7 === 0 ? 13 : 12));
-const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11, CLAY: 13 }, tiles: sample,
+const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 7 === 0 ? 20 : 12));
+const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11, CLAY: 13, SPRUCE_LEAVES: 20 }, tiles: sample,
   Uint8Array, String, Error, btoa: value => Buffer.from(value, 'binary').toString('base64') };
 runInNewContext(codec, context);
 const encoded = context.encodeTilesRle();
@@ -190,7 +191,7 @@ let corruptRejected = false;
 try { context.decodeTilesRle('\x00\x03'); } catch { corruptRejected = true; }
 ok(corruptRejected, 'повреждённое сохранение отклоняется');
 let unknownTileRejected = false;
-try { context.decodeTilesRle(String.fromCharCode(1, 14)); } catch { unknownTileRejected = true; }
+try { context.decodeTilesRle(String.fromCharCode(1, 21)); } catch (err) { unknownTileRejected = err.message === 'Invalid world'; }
 ok(unknownTileRejected, 'неизвестный тип блока отклоняется');
 
 // Проверяем реальные фигуры крафта и доступность верстака.
@@ -249,18 +250,18 @@ runInNewContext(growCode, growContext);
 ok(growContext.growGrassAt(0, 1, 0) && growContext.tiles[0] === 1, 'открытая земля зарастает травой');
 growContext.tiles[0] = 2; growContext.groundTopAt = () => 4;
 ok(!growContext.growGrassAt(0, 1, 0) && growContext.tiles[0] === 2, 'закрытая сверху земля не зарастает');
-ok(js.includes("oakTrunkExtension(d.type, stage)") && pngSize(join(HERE, 'assets/oak-trunk.png'))?.w === 16, 'для выросшего дуба добавлен отдельный ствол 16×16');
+ok(js.includes('materializeTree') && js.includes('T.OAK_LEAVES'), 'выросший дуб создаётся из блоков древесины и листвы');
 for (const name of ['iron-pick', 'wood-axe', 'stone-axe', 'wood-shovel', 'stone-shovel'])
   ok(pngSize(join(HERE, 'assets', name + '.png'))?.w === 16, `новый инструмент ${name} — 16×16`);
 ok(['ipick', 'waxe', 'saxe', 'wshovel', 'sshovel'].every(id => js.includes("id: '" + id + "'")), 'новые рецепты кирки, топоров и лопат');
 
 const boostCode = js.slice(js.indexOf('function pickFactor('), js.indexOf('function setMineBar('));
-const boostContext = { T: {STONE:3, STONEBRICK:7, COAL:8, IRON:9, LOG:5, PLANKS:6, WORKBENCH:11, CHEST:10, DIRT:2, GRASS:1, SAND:12, CLAY:13},
+const boostContext = { T: {STONE:3, STONEBRICK:7, COAL:8, IRON:9, LOG:5, BIRCH_LOG:14, PINE_LOG:15, SPRUCE_LOG:16, PLANKS:6, WORKBENCH:11, CHEST:10, DIRT:2, GRASS:1, SAND:12, CLAY:13},
   tool: null, isTreeType: type => type === 'oak' };
 runInNewContext(boostCode, boostContext);
 const boost = (tool, tile) => { boostContext.tool = tool; return boostContext.pickFactor({type:'block', tile}); };
 ok(boost('wpick', 3) === 1.8 && boost('spick', 8) === 2.8 && boost('ipick', 9) === 4, 'кирки ускоряют камень и руды по уровню');
-ok(boost('waxe', 5) === 1.8 && boost('saxe', 6) === 2.8 && boost('saxe', 3) === 1, 'топоры ускоряют дерево, но не камень');
+ok(boost('waxe', 5) === 1.8 && boost('saxe', 6) === 2.8 && boost('saxe', 14) === 2.8 && boost('saxe', 15) === 2.8 && boost('saxe', 16) === 2.8 && boost('saxe', 3) === 1, 'топоры ускоряют дерево, но не камень');
 ok(boost('wshovel', 12) === 1.8 && boost('sshovel', 13) === 2.8 && boost('sshovel', 2) === 2.8 && boost('sshovel', 5) === 1, 'лопаты ускоряют песок, глину и землю, но не дерево');
 ok(['sand', 'clay'].every(name => pngSize(join(HERE, 'assets', name + '.png'))?.w === 16) && js.includes('T.SAND') && js.includes('T.CLAY'), 'песок и глина: текстуры и блоки');
 ok(js.includes('spawnBreakParticles(hit, 12)') && js.includes('spawnBreakParticles(hit, 3)') && js.includes('updateBreakParticles(dt)') && js.includes('MAX_BREAK_PARTICLES'), 'частицы ударов и разрушения ограничены и обновляются');
@@ -272,5 +273,65 @@ const iconContext = { document: {createElement: () => ({getContext: () => fakeCo
 runInNewContext(iconCode, iconContext);
 const firstIcon = iconContext.itemIcon('grass'); const secondIcon = iconContext.itemIcon('grass');
 ok(firstIcon === secondIcon && iconFaces === 3 && iconEncodes === 1 && iconContext.itemIcon('wpick') === 'wpick.png', 'иконки блоков из трёх граней кэшируются, инструменты остаются пиксельными');
+
+// Геометрия деревьев и настоящая миграция вокселей на маленьком тестовом мире.
+for (const type of ['oak', 'birch', 'pine', 'spruce']) {
+  const a = treeShape(type, 2), b = treeShape(type, 3);
+  ok(a.some(p => p.kind === 'log' && p.x === 0 && p.y === 0 && p.z === 0) && a.some(p => p.kind === 'leaves') && Math.max(...b.map(p => p.y)) > Math.max(...a.map(p => p.y)), `${type}: блочный ствол и крона растут от 2 к 3 стадии`);
+}
+const treeCode = js.slice(js.indexOf('const TREE_BLOCKS ='), js.indexOf('function pruneDecor()'));
+const treeTest = runInNewContext(`
+  const T = { AIR:0, GRASS:1, LOG:5, BIRCH_LOG:14, PINE_LOG:15, SPRUCE_LOG:16, OAK_LEAVES:17, BIRCH_LEAVES:18, PINE_LEAVES:19, SPRUCE_LEAVES:20 };
+  const W=24, H=24, tiles=new Uint8Array(W*W*H);
+  const idx=(x,y,z)=>(y*W+z)*W+x, inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<W&&z<W&&y<H;
+  const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+  let voxelTrees=new Map(), treeBlockOwners=new Map(), decorByKey=new Map();
+  const isTreeType=t=>['oak','birch','pine','spruce'].includes(t);
+  const decorAtCell=()=>null, cellOverlapsPlayer=()=>false;
+  ${treeCode}
+  const d={x:10,z:10,gy:2,type:'birch',stage:1}; tiles[idx(10,2,10)]=T.GRASS;
+  const built=materializeTree(d,2,true,true), root=idx(10,3,10);
+  const base=built && tiles[root]===T.BIRCH_LOG && treeBlockOwners.get(root)==='10,10';
+  const tree=voxelTrees.get('10,10');
+  const removed=treeCells(tree).find(p=>p.kind==='leaves'), removedId=idx(removed.x,removed.y,removed.z);
+  forgetTreeBlock(removedId); tiles[removedId]=0;
+  const extra=treeCells(tree,3).find(p=>tiles[idx(p.x,p.y,p.z)]===0 && idx(p.x,p.y,p.z)!==removedId);
+  const obstacleId=idx(extra.x,extra.y,extra.z); tiles[obstacleId]=13;
+  const blocked=!materializeTree(tree,3,true,true) && tiles[obstacleId]===13 && voxelTrees.get('10,10').stage===2;
+  tiles[obstacleId]=0;
+  const grew=materializeTree(tree,3,true,true) && tiles[removedId]===0 && voxelTrees.get('10,10').stage===3;
+  const saved=Array.from(voxelTrees.values()); voxelTrees=new Map(); treeBlockOwners=new Map(); restoreVoxelTrees(saved);
+  const restored=treeBlockOwners.get(root)==='10,10' && !treeBlockOwners.has(removedId);
+  [base,blocked,grew,restored];`, { treeShape });
+ok(treeTest.every(Boolean), 'рост не заменяет постройки и сохраняет срубленные блоки при восстановлении');
+for (const name of ['birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'])
+  ok(pngSize(join(HERE, 'assets', name + '.png'))?.w === 16, `${name}: текстура 16×16`);
+ok(js.includes('startVoxelTreeFall(ownerKey)') && js.includes('updateFallingVoxelTrees(dt)') && js.includes('voxelTrees: Array.from(voxelTrees.values())'), 'блочное дерево падает целиком и сохраняет рост');
+
+const fallCode = js.slice(js.indexOf('const fallingVoxelTrees ='), js.indexOf('const fallingTrees ='));
+const fakeThree = {
+  BoxGeometry: class {}, MeshBasicMaterial: class {},
+  Group: class { constructor(){this.children=[]; this.position={set(){}}; this.rotation={z:0}; this.scale={y:1};} add(child){this.children.push(child);} },
+  Mesh: class { constructor(){this.position={set(){}};} },
+};
+const fallTest = runInNewContext(`
+  const T = { AIR:0, GRASS:1, LOG:5, BIRCH_LOG:14, PINE_LOG:15, SPRUCE_LOG:16, OAK_LEAVES:17, BIRCH_LEAVES:18, PINE_LEAVES:19, SPRUCE_LEAVES:20 };
+  const W=24,H=24,tiles=new Uint8Array(W*W*H), idx=(x,y,z)=>(y*W+z)*W+x;
+  const inWorld=(x,y,z)=>x>=0&&z>=0&&y>=0&&x<W&&z<W&&y<H;
+  const tileAt=(x,y,z)=>inWorld(x,y,z)?tiles[idx(x,y,z)]:0;
+  let voxelTrees=new Map(),treeBlockOwners=new Map(),decorByKey=new Map();
+  const isTreeType=t=>['oak','birch','pine','spruce'].includes(t), decorAtCell=()=>null, cellOverlapsPlayer=()=>false;
+  const scene={add(){},remove(){}}, images={}, blockTexName=()=>'', texFromImage=()=>null;
+  let dropped=[]; const spawnDrop=t=>dropped.push(t);
+  ${treeCode}
+  ${fallCode}
+  refreshTreeChunks=()=>{};
+  const d={x:10,z:10,gy:2,type:'birch',stage:1}; tiles[idx(10,2,10)]=T.GRASS; materializeTree(d,2,true,true);
+  const tree=voxelTrees.get('10,10');
+  const leaf=treeCells(tree).find(p=>p.kind==='leaves'), leafId=idx(leaf.x,leaf.y,leaf.z);
+  forgetTreeBlock(leafId); tiles[leafId]=13;
+  const fell=startVoxelTreeFall('10,10'); updateFallingVoxelTrees(2);
+  [fell,tiles[idx(10,3,10)]===0,tiles[leafId]===13,voxelTrees.size===0,dropped.filter(t=>t==='birch_log').length===5,dropped.includes('birch')];`, {treeShape, THREE: fakeThree});
+ok(fallTest.every(Boolean), 'рубка основания валит дерево, выдаёт правильные брёвна и не трогает заменённые блоки');
 
 process.exit(failed ? 1 : 0);
