@@ -263,6 +263,23 @@ def make_stonebrick():
     return px
 
 
+def make_ore(v, ore_colors):
+    px = make_stone_block(v)
+    rng = random.Random(9500 + v * 131)
+    for _ in range(26):
+        x = rng.randint(2, 13); y = rng.randint(2, 13)
+        c = rng.choice(ore_colors)
+        px[y][x] = rgba(c)
+        if rng.random() < 0.5 and x + 1 < SIZE:
+            px[y][x + 1] = rgba(c)
+    return px
+
+def make_coal(v):
+    return make_ore(v, ["#161616", "#262626", "#0d0d0d", "#333333"])
+
+def make_iron(v):
+    return make_ore(v, ["#d9c08a", "#c9a86a", "#e8d6a8", "#b89a5a"])
+
 def make_stick():
     """Палка: диагональный коричневый черенок на прозрачном фоне."""
     px = blank()
@@ -273,6 +290,36 @@ def make_stick():
             px[y + 1][x] = rgba("#6d4a2a")
     return px
 
+
+def make_sword(blade, guard, handle):
+    px = blank()
+    for y in range(1, 11):
+        px[y][7] = rgba(blade); px[y][8] = rgba(blade)
+    px[0][7] = rgba(blade); px[0][8] = rgba(blade)
+    for x in range(4, 12):
+        px[11][x] = rgba(guard); px[12][x] = rgba(guard)
+    for y in range(13, 16):
+        px[y][7] = rgba(handle); px[y][8] = rgba(handle)
+    px[13][6] = rgba(handle); px[13][9] = rgba(handle)
+    return px
+
+def make_chest():
+    px = blank()
+    base, dark, lock = "#8a5a2b", "#5e3c18", "#e0b84a"
+    for y in range(3, 14):
+        for x in range(2, 14):
+            px[y][x] = rgba(base)
+    for x in range(2, 14):
+        px[3][x] = rgba(dark); px[13][x] = rgba(dark)
+    for y in range(3, 14):
+        px[2][y] = rgba(dark); px[13][y] = rgba(dark)
+    for x in range(2, 14):
+        px[8][x] = rgba(dark)
+    for y in range(9, 12):
+        for x in range(7, 9):
+            px[y][x] = rgba(lock)
+    px[10][7] = rgba("#7a5c20"); px[10][8] = rgba("#7a5c20")
+    return px
 
 def make_pickaxe(head, head_dark):
     """Кирка: черенок по диагонали и дуга головы сверху."""
@@ -599,11 +646,33 @@ def make_mob_chicken_side():
     return px
 
 
+def make_mob_monster_face():
+    rng = random.Random(21800)
+    px = _fill(blank(), ["#6f9e2b", "#5f8d22", "#7aab33"], rng)
+    _rect(px, 0, 0, 2, 2, "#3f5a16"); _rect(px, 13, 0, 15, 2, "#3f5a16")
+    _eye(px, 3, 5); _eye(px, 11, 5)
+    for (ex, ey) in [(3, 5), (11, 5)]:
+        for dy in (0, 1):
+            for dx in (0, 1):
+                px[ey + dy][ex + dx] = rgba("#ff2b2b")
+    _rect(px, 5, 9, 10, 12, "#3f5a16")
+    for x in (6, 9):
+        px[10][x] = rgba("#1c1c1c")
+    return px
+
+def make_mob_monster_side():
+    rng = random.Random(21900)
+    px = _fill(blank(), ["#6f9e2b", "#5f8d22", "#7aab33"], rng)
+    _rect(px, 2, 4, 4, 6, "#4f7020"); _rect(px, 10, 7, 13, 9, "#4f7020")
+    _rect(px, 0, 13, 15, 15, "#86b03f")
+    return px
+
 MOB_TEXTURE_BUILDERS = {
     "mob-pig-face": make_mob_pig_face, "mob-pig-side": make_mob_pig_side,
     "mob-cow-face": make_mob_cow_face, "mob-cow-side": make_mob_cow_side,
     "mob-sheep-face": make_mob_sheep_face, "mob-sheep-wool": make_mob_sheep_wool,
     "mob-chicken-face": make_mob_chicken_face, "mob-chicken-side": make_mob_chicken_side,
+    "mob-monster-face": make_mob_monster_face, "mob-monster-side": make_mob_monster_side,
 }
 
 
@@ -724,6 +793,12 @@ def main():
         tiles[f"spruce-{v}-mid"] = spruce_layer(v, SPRUCE_MID_W, 1)
         tiles[f"spruce-{v}-bottom"] = spruce_layer(v, SPRUCE_BOTTOM_W, 2)
     tiles["log"] = make_log()
+    for v in (1, 2, 3):
+        tiles[f"coal-block-{v}"] = make_coal(v)
+        tiles[f"iron-block-{v}"] = make_iron(v)
+    tiles["chest"] = make_chest()
+    tiles["sword-wood"] = make_sword("#c9c2b0", "#8a5a2b", "#6d4a2a")
+    tiles["sword-iron"] = make_sword("#d8dde2", "#8d8d8d", "#5f5f5f")
     tiles["log-top"] = make_log_top()
     tiles["planks"] = make_planks()
     tiles["stonebrick"] = make_stonebrick()

@@ -17,7 +17,7 @@
 <header class="topbar">
   <a class="brand" href="../index.html" title="Все игры">
     <img class="px" src="assets/grass-block-1.png" width="32" height="32" alt="">
-    <span class="brand-text"><b>Пиксельный мир 3D</b><i>от первого лица · карта 200×200 · деревья, мобы, крафт</i></span>
+    <span class="brand-text"><b>Пиксельный мир 3D</b><i>от первого лица · карта 512×512 · подземелье · опасные мобы · день/ночь</i></span>
   </a>
   <div class="top-stats">
     <div class="stat accent"><span>Сид мира</span><b id="seed-label">…</b></div>
@@ -36,6 +36,10 @@
   <section class="stage" id="stage" aria-label="Трёхмерный пиксельный мир от первого лица">
     <div id="gl"></div>
     <div class="crosshair" aria-hidden="true"></div>
+    <div class="hurt-flash" id="hurt-flash" aria-hidden="true"></div>
+    <div class="night-overlay" id="night-overlay" aria-hidden="true"></div>
+    <div class="health" id="health" aria-label="Здоровье"><div class="health-fill" id="health-fill"></div><span class="health-label" id="health-label">❤ 100</span></div>
+    <div class="daynight" id="daynight" aria-label="Время суток"></div>
     <div class="minebar" id="minebar"><div class="minefill" id="minefill"></div></div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -43,9 +47,9 @@
       <div class="start-card">
         <img class="px" src="assets/grass-block-1.png" width="64" height="64" alt="">
         <h2>Пиксельный мир 3D</h2>
-        <p>Вид из глаз — как в Minecraft. Большая карта 200×200: слои кубов 16×16, четыре вида деревьев, мобы и крафт.</p>
+        <p>Вид из глаз — как в Minecraft. Огромная карта 512×512: слои кубов 16×16, четыре вида деревьев, мобы, крафт, подземелье с пещерами, рудами и данжами, опасные мобы, оружие, день и ночь.</p>
         <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
-        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ держать — добывать · ПКМ — ставить · колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
+        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — добывать/бить мечом · ПКМ — ставить · E — инвентарь · 1–9,0,−,=,\, [ , ] — инструменты<br>колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
       </div>
     </div>
     <button id="lock-chip" class="lock-chip" type="button" hidden>🖱 Захватить мышь</button>

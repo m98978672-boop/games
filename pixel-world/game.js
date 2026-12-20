@@ -14,9 +14,9 @@
  */
 import * as THREE from './vendor/three.module.js';
 
-const WORLD_W = 200, WORLD_H = 28, WORLD_D = 200;   // x, y, z в блоках (карта в 10 раз больше по площади)
-const SAVE_KEY = 'pixel-world-3d-save-v3';
-const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7 };
+const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
+const SAVE_KEY = 'pixel-world-3d-save-v4';
+const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10 };
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
 const CELL = 16, ATLAS_COLS = 8;
@@ -37,6 +37,9 @@ const TEXTURES = [
   'spruce-1-top', 'spruce-1-mid', 'spruce-1-bottom',
   'spruce-2-top', 'spruce-2-mid', 'spruce-2-bottom',
   'spruce-3-top', 'spruce-3-mid', 'spruce-3-bottom',
+  'coal-block-1', 'coal-block-2', 'coal-block-3',
+  'iron-block-1', 'iron-block-2', 'iron-block-3',
+  'chest', 'sword-wood', 'sword-iron',
 ];
 const TOOL_HINTS = {
   grass: 'Блок травы: зажми ЛКМ, чтобы добыть; ПКМ ставит куб травы из инвентаря. Сверху трава, сбоку — кромка как в Minecraft.',
@@ -51,11 +54,14 @@ const TOOL_HINTS = {
   pine: 'Сосна: ПКМ по верху блока травы — стройное бирюзовое дерево из 3 картинок.',
   tuft: 'Пучок травы: ПКМ по верху блока травы — один из трёх пучков (tuft-1..3).',
   flower: 'Цветок: ПКМ по верху блока травы — мак, лютик или ромашка.',
+  sword: 'Деревянный меч: ЛКМ по мобу — урон. Правый клик ничего не ставит.',
+  isword: 'Железный меч: ЛКМ по мобу — сильный урон.',
+  chest: 'Сундук: ломай, чтобы забрать лут из подземелья.',
   eraser: 'Убрать: клик ломает блок или убирает дерево, пучок или цветок.',
 };
-const TOOL_KEYS = ['grass', 'dirt', 'stone', 'log', 'planks', 'stonebrick', 'spruce', 'oak', 'birch', 'pine', 'tuft', 'flower', 'eraser'];
+const TOOL_KEYS = ['grass', 'dirt', 'stone', 'log', 'planks', 'stonebrick', 'spruce', 'oak', 'birch', 'pine', 'tuft', 'flower', 'eraser', 'sword', 'isword'];
 const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', stone: 'Камень', log: 'Бревно', planks: 'Доски', stonebrick: 'Каменные кирпичи', spruce: 'Ёлочка', oak: 'Дуб', birch: 'Берёза', pine: 'Сосна', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать', stick: 'Палки', wpick: 'Деревянная кирка', spick: 'Каменная кирка' };
-const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backslash'];
+const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backslash', 'BracketLeft', 'BracketRight'];
 
 const $ = (id) => document.getElementById(id);
 const stageEl = $('stage'), glEl = $('gl');
@@ -93,7 +99,7 @@ let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — 
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
 let inv = null;
-function starterInventory() { return { grass: 2, dirt: 12, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 1, oak: 1, birch: 1, pine: 1, tuft: 2, flower: 1, stick: 0, wpick: 0, spick: 0 }; }
+function starterInventory() { return { grass: 2, dirt: 12, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 1, oak: 1, birch: 1, pine: 1, tuft: 2, flower: 1, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0 }; }
 inv = starterInventory();
 const idx = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
 const inWorld = (x, y, z) => x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D;
@@ -118,31 +124,108 @@ function valueNoiseGrid(rand, cells) {
   };
 }
 
+/* ------------------------------------------------------------ подземелье: 3D-шум, пещеры, руды, данжи */
+let dungeonSpawns = [];
+function makeNoise3(sd) {
+  function hash(ix, iy, iz) {
+    let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iy | 0, 668265263) ^ Math.imul(iz | 0, 1274126177) ^ Math.imul(sd | 0, 2654435761);
+    h ^= h >>> 13; h = Math.imul(h, 1274126177); h ^= h >>> 16;
+    return ((h >>> 0) % 100000) / 100000;
+  }
+  const sm = (t) => t * t * (3 - 2 * t);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  return (x, y, z) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), z0 = Math.floor(z);
+    const tx = sm(x - x0), ty = sm(y - y0), tz = sm(z - z0);
+    const c000 = hash(x0, y0, z0), c100 = hash(x0 + 1, y0, z0), c010 = hash(x0, y0 + 1, z0), c110 = hash(x0 + 1, y0 + 1, z0);
+    const c001 = hash(x0, y0, z0 + 1), c101 = hash(x0 + 1, y0, z0 + 1), c011 = hash(x0, y0 + 1, z0 + 1), c111 = hash(x0 + 1, y0 + 1, z0 + 1);
+    const x00 = lerp(c000, c100, tx), x10 = lerp(c010, c110, tx), x01 = lerp(c001, c101, tx), x11 = lerp(c011, c111, tx);
+    return lerp(lerp(x00, x10, ty), lerp(x01, x11, ty), tz);
+  };
+}
+function carveCaves(rand, heights) {
+  const n = makeNoise3((seed ^ 0x9e3779b1) >>> 0);
+  for (let z = 0; z < WORLD_D; z++) for (let x = 0; x < WORLD_W; x++) {
+    const top = heights[z * WORLD_W + x] - 4;
+    if (top < 4) continue;
+    for (let y = 3; y <= top; y++) {
+      if (tiles[idx(x, y, z)] !== T.STONE) continue;
+      const v = n(x * 0.07, y * 0.09, z * 0.07) * 0.65 + n(x * 0.16 + 40, y * 0.13, z * 0.16 + 20) * 0.35;
+      if (v > 0.62) tiles[idx(x, y, z)] = T.AIR;   // пещера
+    }
+  }
+}
+function placeOres(rand, heights) {
+  const n = makeNoise3((seed ^ 0x12345) >>> 0);
+  for (let z = 0; z < WORLD_D; z++) for (let x = 0; x < WORLD_W; x++) {
+    const top = heights[z * WORLD_W + x] - 4;
+    for (let y = 3; y <= top; y++) {
+      if (tiles[idx(x, y, z)] !== T.STONE) continue;
+      const v = n(x * 0.45, y * 0.55, z * 0.45);
+      const df = y / Math.max(1, top);
+      if (v > 0.9) tiles[idx(x, y, z)] = T.COAL;
+      else if (v > 0.84 && df < 0.55) tiles[idx(x, y, z)] = T.IRON;
+    }
+  }
+}
+function placeDungeons(rand) {
+  const cx0 = WORLD_W / 2, cz0 = WORLD_D / 2;
+  let made = 0, tries = 0;
+  while (made < 22 && tries < 600) {
+    tries++;
+    const x = 10 + Math.floor(rand() * (WORLD_W - 20));
+    const z = 10 + Math.floor(rand() * (WORLD_D - 20));
+    if (Math.hypot(x - cx0, z - cz0) < 34) continue;
+    let h = -1; for (let y = WORLD_H - 1; y >= 0; y--) if (tileAt(x, y, z) !== T.AIR) { h = y; break; }
+    if (h < 10) continue;
+    const cy = 4 + Math.floor(rand() * Math.min(h - 7, 22));
+    if (cy < 3 || cy > h - 5) continue;
+    buildDungeonRoom(x, cy, z);
+    made++;
+  }
+}
+function buildDungeonRoom(cx, cy, cz) {
+  const rx = 2, rz = 2;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -rx; dx <= rx; dx++) for (let dz = -rz; dz <= rz; dz++) {
+    const x = cx + dx, y = cy + dy, z = cz + dz;
+    if (!inWorld(x, y, z)) continue;
+    const edge = Math.abs(dx) === rx || Math.abs(dz) === rz || dy === -2 || dy === 2;
+    if (edge) { if (tiles[idx(x, y, z)] === T.AIR || tiles[idx(x, y, z)] === T.STONE) tiles[idx(x, y, z)] = T.STONEBRICK; }
+    else tiles[idx(x, y, z)] = T.AIR;
+  }
+  if (inWorld(cx, cy - 1, cz) && tileAt(cx, cy - 1, cz) === T.AIR) tiles[idx(cx, cy - 1, cz)] = T.CHEST;
+  dungeonSpawns.push({ x: cx, y: cy + 0.3, z: cz });
+}
+
 function generateWorld(newSeed) {
   seed = newSeed >>> 0;
   const rand = engineRng(seed);
   tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
   decorByKey = new Map();
+  dungeonSpawns = [];
   const coarse = valueNoiseGrid(rand, 5);
   const fine = valueNoiseGrid(rand, 13);
   const heights = new Int32Array(WORLD_W * WORLD_D);
   const cx = WORLD_W / 2, cz = WORLD_D / 2;
   for (let z = 0; z < WORLD_D; z++) {
     for (let x = 0; x < WORLD_W; x++) {
-      let h = Math.round(8 + coarse(x / WORLD_W, z / WORLD_D) * 5 + (fine(x / WORLD_W, z / WORLD_D) - 0.5) * 2);
-      h = Math.max(7, Math.min(15, h));
+      let h = Math.round(20 + coarse(x / WORLD_W, z / WORLD_D) * 10 + (fine(x / WORLD_W, z / WORLD_D) - 0.5) * 4);
+      h = Math.max(16, Math.min(36, h));
       const dist = Math.hypot(x - cx, z - cz);
-      const blend = Math.min(1, dist / 16);
+      const blend = Math.min(1, dist / 20);
       const smooth = blend * blend * (3 - 2 * blend);   // плавный сглаженный переход: без кратера-стен вокруг спавна
-      h = Math.round(10 + (h - 10) * smooth);
+      h = Math.round(26 + (h - 26) * smooth);
       heights[z * WORLD_W + x] = h;
-      // Слои как в Minecraft: трава — только самый верхний слой, ниже земля, глубже камень, на дне бедрок
+      // Слои как в Minecraft: трава сверху, ниже земля, глубоко — камень (подземелье), на дне бедрок
       tiles[idx(x, 0, z)] = T.BEDROCK;
       for (let y = 1; y <= h; y++) {
         tiles[idx(x, y, z)] = y === h ? T.GRASS : (y >= h - 3 ? T.DIRT : T.STONE);
       }
     }
   }
+  carveCaves(rand, heights);
+  placeOres(rand, heights);
+  placeDungeons(rand);
   // декор поверх травы: деревья (4 вида × 3 картинки), цветы и пучки травы
   const trees = [];
   for (let z = 2; z < WORLD_D - 2; z++) {
@@ -193,9 +276,14 @@ scene.add(camera);
 
 let images = {};
 let atlasTex = null, atlasUV = new Map();
-const blockMesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
+const blockMaterial = new THREE.MeshBasicMaterial({ map: null, vertexColors: true });
+const chunkGroup = new THREE.Group();
+scene.add(chunkGroup);
 const decorMesh = new THREE.Mesh(new THREE.BufferGeometry(), null);
-scene.add(blockMesh, decorMesh);
+scene.add(decorMesh);
+const CHUNK = 16;
+let NCX = 1, NCZ = 1;
+const chunkMeshes = new Map();
 
 function buildAtlas() {
   const rows = Math.ceil(TEXTURES.length / ATLAS_COLS);
@@ -218,7 +306,8 @@ function buildAtlas() {
   atlasTex.minFilter = THREE.NearestFilter;
   atlasTex.generateMipmaps = false;
   atlasTex.colorSpace = THREE.SRGBColorSpace;
-  blockMesh.material = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true });
+  blockMaterial.map = atlasTex;
+  blockMaterial.needsUpdate = true;
   decorMesh.material = new THREE.MeshBasicMaterial({
     map: atlasTex, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide,
   });
@@ -239,42 +328,70 @@ const FACES = [
 ];
 const FACE_UV = [[0, 1], [0, 0], [1, 1], [1, 0]];
 
-function rebuildBlocks() {
-  pruneDecor();
+function blockTexName(t, face, v) {
+  if (t === T.BEDROCK) return 'bedrock';
+  if (t === T.STONE) return 'stone-block-' + v;
+  if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
+  if (t === T.PLANKS) return 'planks';
+  if (t === T.STONEBRICK) return 'stonebrick';
+  if (t === T.COAL) return 'coal-block-' + v;
+  if (t === T.IRON) return 'iron-block-' + v;
+  if (t === T.CHEST) return 'chest';
+  if (t === T.GRASS) return face.kind === 'top' ? 'grass-top-' + v : face.kind === 'bottom' ? 'dirt-block-' + v : 'grass-block-' + v;
+  return 'dirt-block-' + v;
+}
+function buildChunk(cx, cz) {
+  const x0 = cx * CHUNK, x1 = Math.min(x0 + CHUNK, WORLD_W);
+  const z0 = cz * CHUNK, z1 = Math.min(z0 + CHUNK, WORLD_D);
   const pos = [], uv = [], col = [], ind = [];
-  for (let y = 0; y < WORLD_H; y++) for (let z = 0; z < WORLD_D; z++) for (let x = 0; x < WORLD_W; x++) {
-    const t = tiles[idx(x, y, z)];
-    if (t === T.AIR) continue;
-    const v = hash3(x, y, z) + 1;
-    for (const face of FACES) {
-      const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
-      if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;   // сосед закрывает грань
-      // Блок травы: верх — полностью зелёный grass-top, бока — grass-block с рваной
-      // зелёной кромкой как в Minecraft, низ — земля. Бревно: торец сверху/снизу.
-      const texName = t === T.BEDROCK ? 'bedrock'
-        : t === T.STONE ? 'stone-block-' + v
-        : t === T.LOG ? (face.kind === 'side' ? 'log' : 'log-top')
-        : t === T.PLANKS ? 'planks'
-        : t === T.STONEBRICK ? 'stonebrick'
-        : t === T.GRASS ? (face.kind === 'top' ? 'grass-top-' + v : face.kind === 'bottom' ? 'dirt-block-' + v : 'grass-block-' + v)
-        : 'dirt-block-' + v;
-      const base = pos.length / 3;
-      for (let i = 0; i < 4; i++) {
-        const c = face.corners[i];
-        pos.push(x + c[0], y + c[1], z + c[2]);
-        uv.push(...uvOf(texName, FACE_UV[i][0], FACE_UV[i][1]));
-        col.push(face.shade, face.shade, face.shade);
+  for (let y = 0; y < WORLD_H; y++)
+    for (let z = z0; z < z1; z++)
+      for (let x = x0; x < x1; x++) {
+        const t = tiles[idx(x, y, z)];
+        if (t === T.AIR) continue;
+        const v = hash3(x, y, z) + 1;
+        for (const face of FACES) {
+          const nx = x + face.dir[0], ny = y + face.dir[1], nz = z + face.dir[2];
+          if (inWorld(nx, ny, nz) && tiles[idx(nx, ny, nz)] !== T.AIR) continue;
+          const texName = blockTexName(t, face, v);
+          const base = pos.length / 3;
+          for (let i = 0; i < 4; i++) {
+            const c = face.corners[i];
+            pos.push(x + c[0], y + c[1], z + c[2]);
+            // ОДИНАКОВАЯ ориентация на всех боковых гранях: фринж травы — строго сверху
+            let lu, lv;
+            if (face.kind === 'side') { lu = face.dir[0] !== 0 ? c[2] : c[0]; lv = c[1]; }
+            else { lu = c[0]; lv = c[2]; }
+            uv.push(...uvOf(texName, lu, lv));
+            col.push(face.shade, face.shade, face.shade);
+          }
+          ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+        }
       }
-      ind.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
-    }
-  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setIndex(ind);
-  blockMesh.geometry.dispose();
-  blockMesh.geometry = geo;
+  const key = cz * NCX + cx;
+  let mesh = chunkMeshes.get(key);
+  if (!mesh) { mesh = new THREE.Mesh(geo, blockMaterial); mesh.frustumCulled = true; chunkGroup.add(mesh); chunkMeshes.set(key, mesh); }
+  else { mesh.geometry.dispose(); mesh.geometry = geo; }
+}
+function rebuildAllChunks() {
+  for (const m of chunkMeshes.values()) { chunkGroup.remove(m); m.geometry.dispose(); }
+  chunkMeshes.clear();
+  NCX = Math.ceil(WORLD_W / CHUNK); NCZ = Math.ceil(WORLD_D / CHUNK);
+  for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) buildChunk(cx, cz);
+}
+// перестраиваем ТОЛЬКО чанки вокруг изменённого блока — без лагов при постройке/ломке
+function markBlockDirty(x, y, z) {
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  buildChunk(cx, cz);
+  if (x % CHUNK === 0 && cx > 0) buildChunk(cx - 1, cz);
+  if (x % CHUNK === CHUNK - 1 && cx < NCX - 1) buildChunk(cx + 1, cz);
+  if (z % CHUNK === 0 && cz > 0) buildChunk(cx, cz - 1);
+  if (z % CHUNK === CHUNK - 1 && cz < NCZ - 1) buildChunk(cx, cz + 1);
 }
 
 function pushCrossQuad(pos, uv, col, ind, x, y, z, texName) {
@@ -316,7 +433,7 @@ function rebuildDecor() {
   decorMesh.geometry.dispose();
   decorMesh.geometry = geo;
 }
-function rebuildWorld() { rebuildBlocks(); rebuildDecor(); }
+function rebuildWorld() { rebuildAllChunks(); rebuildDecor(); }
 
 // подсветка выбранного блока
 const highlight = new THREE.LineSegments(
@@ -379,6 +496,7 @@ function buildHand() {
   const logTopMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['log-top']) });
   const planksMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['planks']) });
   const brickMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['stonebrick']) });
+  const chestMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['chest']) });
   const mkCube = (mats) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), mats);
     m.rotation.set(0.35, 0.7, 0);
@@ -406,6 +524,9 @@ function buildHand() {
     tuft: mkPlane('tuft-1'),
     flower: mkPlane('flower-1'),
     eraser: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
+    chest: mkCube([chestMat, chestMat, chestMat, chestMat, chestMat, chestMat]),
+    sword: mkPlane('sword-wood'),
+    isword: mkPlane('sword-iron'),
   };
   for (const o of Object.values(handObjects)) { o.visible = false; handGroup.add(o); }
 }
@@ -512,6 +633,9 @@ function cellOverlapsPlayer(cx, cy, cz) {
          cz + 1 > player.pos.z - P_HALF && cz < player.pos.z + P_HALF;
 }
 let swingT = 0;
+let health = 100, hurtFlashT = 0, lastAttackAt = 0;
+let dayTime = 0.32;
+const DAY_LENGTH = 200;
 function doBreak() {
   const am = aimMob();
   if (am) {
@@ -533,7 +657,8 @@ function doBreak() {
     playBreak(wasTile === T.GRASS ? 'grass' : 'dirt');
   }
   stats.broken++;
-  rebuildWorld();
+  if (hit.type === 'decor') rebuildDecor();
+  else markBlockDirty(hit.cell[0], hit.cell[1], hit.cell[2]);
   scheduleSave();
   updateStatLabel();
   return true;
@@ -542,9 +667,10 @@ function doPlace() {
   const hit = raycastVoxel();
   if (!hit) return false;
   if (tool === 'eraser') return doBreak();
+  if (tool === 'sword' || tool === 'isword') return false;   // меч не ставит блоки
   swingT = 1;
   playSwing();
-  const blockTile = { grass: T.GRASS, dirt: T.DIRT, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK }[tool];
+  const blockTile = { grass: T.GRASS, dirt: T.DIRT, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST }[tool];
   if (blockTile) {
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ по блоку'); return false; }
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
@@ -553,6 +679,7 @@ function doPlace() {
     tiles[idx(x, y, z)] = blockTile;
     inv[tool]--; updateInventoryUI();
     playPlace();
+    markBlockDirty(x, y, z);
   } else if (isTreeType(tool) || tool === 'tuft' || tool === 'flower') {
     if (hit.type !== 'block' || hit.tile !== T.GRASS || hit.normal[1] !== 1) { playError(); return false; }
     const [x, gy, z] = hit.cell;
@@ -565,11 +692,11 @@ function doPlace() {
     decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: (tool === 'oak' || tool === 'birch' || tool === 'pine') ? 1 : 1 + hash3(x, gy * 7 + 1, z) });
     inv[tool]--; updateInventoryUI();
     playPlant();
+    rebuildDecor();
   } else {
     return doBreak();
   }
   stats.placed++;
-  rebuildWorld();
   scheduleSave();
   updateStatLabel();
   return true;
@@ -592,6 +719,11 @@ const ITEM_DEFS = [
   { type: 'stick', name: 'Палки', img: 'assets/stick.png', placeable: false, note: 'для кирок' },
   { type: 'wpick', name: 'Деревянная кирка', img: 'assets/wood-pick.png', placeable: false, note: 'камень ×1.8' },
   { type: 'spick', name: 'Каменная кирка', img: 'assets/stone-pick.png', placeable: false, note: 'камень ×2.8' },
+  { type: 'coal', name: 'Уголь', img: 'assets/coal-block-1.png', placeable: false, note: 'руда' },
+  { type: 'iron', name: 'Железо', img: 'assets/iron-block-1.png', placeable: false, note: 'руда' },
+  { type: 'sword', name: 'Деревянный меч', img: 'assets/sword-wood.png', placeable: false, note: 'урон по мобам' },
+  { type: 'isword', name: 'Железный меч', img: 'assets/sword-iron.png', placeable: false, note: 'сильный урон' },
+  { type: 'chest', name: 'Сундук', img: 'assets/chest.png' },
 ];
 function itemDef(type) { return ITEM_DEFS.find((d) => d.type === type); }
 function buildHotbar() {
@@ -604,7 +736,7 @@ function buildHotbar() {
     b.type = 'button';
     b.dataset.tool = type;
     b.setAttribute('aria-pressed', String(type === tool));
-    const key = i < 9 ? String(i + 1) : i === 9 ? '0' : i === 10 ? '−' : i === 11 ? '=' : '\\';
+    const key = i < 9 ? String(i + 1) : i === 9 ? '0' : i === 10 ? '−' : i === 11 ? '=' : i === 12 ? '\\' : i === 13 ? '[' : ']';
     if (type === 'eraser') {
       b.innerHTML = '<span class="eraser-icon small" aria-hidden="true">⌫</span><b>' + key + '</b><span class="count">∞</span>';
     } else {
@@ -646,9 +778,11 @@ const RECIPES = [
   { id: 'wpick', out: 'wpick', outN: 1, needs: { planks: 3, stick: 2 } },
   { id: 'spick', out: 'spick', outN: 1, needs: { stone: 3, stick: 2 } },
   { id: 'stonebrick', out: 'stonebrick', outN: 4, needs: { stone: 4 } },
+  { id: 'sword', out: 'sword', outN: 1, needs: { planks: 2, stick: 1 } },
+  { id: 'isword', out: 'isword', outN: 1, needs: { iron: 2, stick: 1 } },
 ];
 function canCraft(r) {
-  if ((r.out === 'wpick' || r.out === 'spick') && inv[r.out] > 0) return false;   // кирка одна на всю игру
+  if ((r.out === 'wpick' || r.out === 'spick' || r.out === 'sword' || r.out === 'isword') && inv[r.out] > 0) return false;   // инструмент один на всю игру
   return Object.entries(r.needs).every(([t, n]) => (inv[t] || 0) >= n);
 }
 function buildCraftUI() {
@@ -721,6 +855,7 @@ function buildDropMaterials() {
     planks: cube('planks'), stonebrick: cube('stonebrick'),
     spruce: plane('spruce-1-mid'), oak: plane('oak-1-mid'), birch: plane('birch-1-mid'), pine: plane('pine-1-mid'),
     tuft: plane('tuft-1'), flower: plane('flower-1'),
+    coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'),
   };
 }
 function spawnDrop(type, x, y, z) {
@@ -801,13 +936,16 @@ function hardnessOf(hit) {
   if (hit.tile === T.PLANKS) return 1.0;
   if (hit.tile === T.STONE) return 1.7;
   if (hit.tile === T.STONEBRICK) return 1.9;
+  if (hit.tile === T.COAL) return 1.7;
+  if (hit.tile === T.IRON) return 1.9;
+  if (hit.tile === T.CHEST) return 2.2;
   return Infinity;   // бедрок
 }
 // Кирки из крафта ускоряют добычу: каменная — камень в 2.8 раза, деревянная — в 1.8.
 function pickFactor(hit) {
   const sp = inv.spick > 0, wp = inv.wpick > 0;
   if (!sp && !wp) return 1;
-  if (hit.type === 'block' && (hit.tile === T.STONE || hit.tile === T.STONEBRICK)) return sp ? 2.8 : 1.8;
+  if (hit.type === 'block' && (hit.tile === T.STONE || hit.tile === T.STONEBRICK || hit.tile === T.COAL || hit.tile === T.IRON || hit.tile === T.CHEST)) return sp ? 2.8 : 1.8;
   if (hit.type === 'block' && (hit.tile === T.LOG || hit.tile === T.PLANKS)) return sp ? 1.6 : 1.35;
   return 1.3;
 }
@@ -838,17 +976,23 @@ function completeMine(hit) {
       spawnDrop(d.type, d.x + 0.5, d.gy + 1.7, d.z + 0.5);
     }
     playBreak('decor');
+    rebuildDecor();
   } else {
     const [x, y, z] = hit.cell;
     if (cellOverlapsPlayer(x, y, z)) return;
     const was = tiles[idx(x, y, z)];
     tiles[idx(x, y, z)] = T.AIR;
-    const kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick' }[was];
-    if (kind) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
+    let kind = null;
+    if (was === T.CHEST) spawnChestLoot(x + 0.5, y + 0.7, z + 0.5);
+    else {
+      kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron' }[was];
+      if (kind) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
+    }
     playBreak(kind || 'dirt');
+    markBlockDirty(x, y, z);
   }
   stats.broken++;
-  rebuildWorld();
+  if (hit.type === 'decor') rebuildDecor();
   scheduleSave();
   updateStatLabel();
 }
@@ -888,6 +1032,7 @@ function spreadGrass(dt) {
   if (spreadTimer < 1.6) return;
   spreadTimer = 0;
   let changed = false;
+  const dirtyCols = new Set();
   for (let z = 1; z < WORLD_D - 1; z++) for (let x = 1; x < WORLD_W - 1; x++) {
     let top = -1;
     for (let y = WORLD_H - 1; y >= 0; y--) if (isSolid(x, y, z)) { top = y; break; }
@@ -895,18 +1040,19 @@ function spreadGrass(dt) {
     if (isSolid(x, top + 1, z)) continue;
     const nearGrass = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
       tileAt(x + dx, top, z + dz) === T.GRASS || tileAt(x + dx, top + 1, z + dz) === T.GRASS);
-    if (nearGrass) { tiles[idx(x, top, z)] = T.GRASS; changed = true; }
+    if (nearGrass) { tiles[idx(x, top, z)] = T.GRASS; changed = true; dirtyCols.add(x + ',' + top + ',' + z); }
   }
-  if (changed) { rebuildWorld(); scheduleSave(); }
+  if (changed) { for (const k of dirtyCols) { const [a, b, c] = k.split(',').map(Number); markBlockDirty(a, b, c); } scheduleSave(); }
 }
 
 /* ------------------------------------------------------------ мобы: свинья, корова, овца и курица */
-const MOB_TEXTURES = ['mob-pig-face', 'mob-pig-side', 'mob-cow-face', 'mob-cow-side', 'mob-sheep-face', 'mob-sheep-wool', 'mob-chicken-face', 'mob-chicken-side'];
+const MOB_TEXTURES = ['mob-pig-face', 'mob-pig-side', 'mob-cow-face', 'mob-cow-side', 'mob-sheep-face', 'mob-sheep-wool', 'mob-chicken-face', 'mob-chicken-side', 'mob-monster-face', 'mob-monster-side'];
 const MOB_DEFS = {
   pig:     { name: 'Свинья', speed: 1.15, face: 'mob-pig-face',     side: 'mob-pig-side',     leg: 0xe78aa2, dark: 0xd96b88, extra: 0xe97f9a },
   cow:     { name: 'Корова', speed: 1.0,  face: 'mob-cow-face',     side: 'mob-cow-side',     leg: 0x8a5a38, dark: 0x6f4a2f, extra: 0xe8e0c8 },
   sheep:   { name: 'Овца',   speed: 1.05, face: 'mob-sheep-face',   side: 'mob-sheep-wool',   leg: 0x57504a, dark: 0x3d3833, extra: 0x8f857a },
   chicken: { name: 'Курица', speed: 1.45, face: 'mob-chicken-face', side: 'mob-chicken-side', leg: 0xfb8c00, dark: 0xef6c00, extra: 0xe53935 },
+  monster: { name: 'Зелёный монстр', speed: 1.7, face: 'mob-monster-face', side: 'mob-monster-side', leg: 0x4f7020, dark: 0x3c5618, extra: 0x86b03f, hostile: true, health: 24, dmg: 9 },
 };
 const mobRoot = new THREE.Group();
 scene.add(mobRoot);
@@ -965,6 +1111,16 @@ function buildMobMesh(type) {
     const cap = mobBox(0.48, 0.14, 0.48, M.side, 0, 1.1, 0.66);
     g.add(body, head, earL, earR, cap);
     addLeg(-0.23, 0.34, 0.15, 0.44); addLeg(0.23, 0.34, 0.15, 0.44); addLeg(-0.23, -0.34, 0.15, 0.44); addLeg(0.23, -0.34, 0.15, 0.44);
+  } else if (type === 'monster') {
+    body = mobBox(0.6, 0.7, 0.4, M.side, 0, 0.8, 0); bodyY = 0.8;
+    head = mobBox(0.46, 0.46, 0.42, [M.side, M.side, M.side, M.side, M.face, M.side], 0, 1.15, 0.04);
+    const eyeL = mobBox(0.1, 0.12, 0.05, M.dark, -0.13, 1.2, 0.24);
+    const eyeR = mobBox(0.1, 0.12, 0.05, M.dark, 0.13, 1.2, 0.24);
+    const armL = mobBox(0.16, 0.6, 0.16, M.side, -0.42, 0.95, 0.18, true); armL.rotation.x = -1.4;
+    const armR = mobBox(0.16, 0.6, 0.16, M.side, 0.42, 0.95, 0.18, true); armR.rotation.x = -1.4;
+    g.add(body, head, eyeL, eyeR, armL, armR);
+    g.userData.arms = [armL, armR];
+    addLeg(-0.18, 0, 0.16, 0.55); addLeg(0.18, 0, 0.16, 0.55);
   } else {   // chicken
     body = mobBox(0.38, 0.42, 0.52, M.side, 0, 0.4, 0); bodyY = 0.4;
     head = mobBox(0.3, 0.32, 0.3, [M.side, M.side, M.side, M.side, M.face, M.side], 0, 0.7, 0.3);
@@ -975,7 +1131,7 @@ function buildMobMesh(type) {
     g.add(body, head, beak, comb, wattle, tail);
     addLeg(-0.09, 0.12, 0.06, 0.2); addLeg(0.09, 0.12, 0.06, 0.2); addLeg(-0.09, -0.14, 0.06, 0.2); addLeg(0.09, -0.14, 0.06, 0.2);
   }
-  return { group: g, parts: { legs, head, body, bodyY } };
+  return { group: g, parts: { legs, head, body, bodyY, arms: g.userData.arms || null } };
 }
 function spawnMobs() {
   for (const m of mobs) mobRoot.remove(m.group);
@@ -1009,6 +1165,20 @@ function spawnMobs() {
       placed++;
     }
   }
+}
+// опасные мобы появляются в данжах подземелья
+for (const sp of dungeonSpawns) {
+  if (!mobMats) break;
+  const built = buildMobMesh('monster');
+  built.group.position.set(sp.x, sp.y, sp.z);
+  const mob = {
+    type: 'monster', def: MOB_DEFS.monster, group: built.group, parts: built.parts,
+    yaw: Math.random() * 6.28, vy: 0, grounded: true, state: 'chase', timer: 0, tx: sp.x, tz: sp.z, fleeT: 0, graze: 0,
+    phase: Math.random() * 6.28, lastPushAt: -9999, attackCd: 0, health: MOB_DEFS.monster.health,
+  };
+  built.group.userData.mob = mob;
+  mobRoot.add(built.group);
+  mobs.push(mob);
 }
 const mobRay = new THREE.Raycaster();
 function aimMob() {
@@ -1046,6 +1216,7 @@ function playMobSound(type, vol) {
 function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function updateMobs(dt, now) {
   for (const m of mobs) {
+    if (m.type === 'monster') { updateMonster(m, dt, now); continue; }
     const p = m.group.position;
     m.timer -= dt;
     if (m.graze > 0) m.graze -= dt;
@@ -1118,7 +1289,73 @@ function updateMobs(dt, now) {
   }
 }
 
-/* ------------------------------------------------------------ сохранение */
+/* ------------------------------------------------------------ опасные мобы, оружие, урон, здоровье */
+function updateMonster(m, dt, now) {
+  const p = m.group.position;
+  m.attackCd = Math.max(0, m.attackCd - dt);
+  const dxP = p.x - player.pos.x, dzP = p.z - player.pos.z;
+  const distP = Math.hypot(dxP, dzP);
+  const spd = m.def.speed;
+  const targetYaw = Math.atan2(dxP, dzP);
+  let dy = targetYaw - m.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+  m.yaw += dy * Math.min(1, dt * 4);
+  const nx = p.x + Math.sin(m.yaw) * spd * dt, nz = p.z + Math.cos(m.yaw) * spd * dt;
+  const ng = groundTopAt(Math.floor(nx), Math.floor(nz), WORLD_H - 1);
+  if (ng - p.y > 1.05) { if (m.grounded) m.vy = 8.4; } else { p.x = nx; p.z = nz; }
+  const dyP = Math.abs((player.pos.y + 1) - p.y);
+  if (distP < 1.3 && dyP < 2.2 && m.attackCd <= 0 && m.grounded) { m.attackCd = 1.1; damagePlayer(m.def.dmg); }
+  m.vy = Math.max(m.vy - 24 * dt, -30); p.y += m.vy * dt;
+  const gTop = groundTopAt(Math.floor(p.x), Math.floor(p.z), WORLD_H - 1);
+  if (p.y <= gTop) { p.y = gTop; m.vy = 0; m.grounded = true; } else m.grounded = false;
+  p.x = clampNum(p.x, 1.5, WORLD_W - 1.5); p.z = clampNum(p.z, 1.5, WORLD_D - 1.5);
+  m.phase += dt * spd * 4; const sw = Math.sin(m.phase) * 0.6;
+  m.parts.legs.forEach((leg, i) => { leg.rotation.x = (i === 0 || i === 3) ? sw : -sw; });
+  if (m.parts.arms) m.parts.arms.forEach((arm) => { arm.rotation.x = -1.4 + Math.sin(m.phase) * 0.2; });
+  m.group.rotation.y = m.yaw;
+}
+function attackMob() {
+  const am = aimMob(); if (!am) return;
+  const now = performance.now(); if (now - lastAttackAt < 300) return; lastAttackAt = now;
+  swingT = 1; playSwing();
+  const dmg = tool === 'isword' ? 10 : 6;
+  am.mob.health -= dmg;
+  const p = am.mob.group.position;
+  let dx = p.x - player.pos.x, dz = p.z - player.pos.z; const l = Math.hypot(dx, dz) || 1;
+  p.x += dx / l * 0.7; p.z += dz / l * 0.7; am.mob.vy = 3;
+  if (am.mob.health <= 0) killMob(am.mob);
+}
+function killMob(mob) {
+  mobRoot.remove(mob.group);
+  const i = mobs.indexOf(mob); if (i >= 0) mobs.splice(i, 1);
+  const p = mob.group.position;
+  if (mob.type === 'monster' && dropMats) { spawnDrop('coal', p.x, p.y + 1, p.z); spawnDrop('iron', p.x, p.y + 1, p.z); }
+  tone('square', 220, 90, 0.18, 0.12);
+}
+function damagePlayer(amount) {
+  health -= amount; hurtFlashT = 0.5; updateHealthHUD();
+  tone('square', 160, 80, 0.12, 0.18); noiseHit(0.12, 0.2, 'bandpass', 500, 1);
+  if (health <= 0) {
+    health = 100; updateHealthHUD();
+    const gx = Math.floor(WORLD_W / 2), gz = Math.floor(WORLD_D / 2);
+    let gy = 0; for (let y = WORLD_H - 1; y >= 0; y--) if (tileAt(gx, y, gz) !== T.AIR) { gy = y; break; }
+    player.pos.set(gx + 0.5, gy + 1.02, gz + 0.5); player.vel.set(0, 0, 0); player.yaw = 0.7; player.pitch = -0.12;
+    toast('Вы погибли — возрождение у спавна'); playChime();
+  }
+}
+function updateHealthHUD() {
+  const f = $('health-fill'); if (f) f.style.width = Math.max(0, Math.min(100, health)) + '%';
+  const l = $('health-label'); if (l) l.textContent = '❤ ' + Math.max(0, Math.round(health));
+}
+function spawnChestLoot(x, y, z) {
+  const r = engineRng((seed ^ Math.floor(x * 131 + z * 17 + y * 7)) >>> 0);
+  const table = ['coal', 'iron', 'sword', 'isword', 'stone', 'spick', 'coal', 'iron'];
+  const a = table[Math.floor(r() * table.length)]; inv[a] = (inv[a] || 0) + (a === 'spick' ? 1 : 2);
+  const b = table[Math.floor(r() * table.length)]; inv[b] = (inv[b] || 0) + (b === 'spick' ? 1 : 2);
+  updateInventoryUI(); scheduleSave();
+  toast('Сундук: +' + a + ' ×' + (a === 'spick' ? 1 : 2) + ', +' + b + ' ×' + (b === 'spick' ? 1 : 2));
+}
+
+
 function encodeTiles() {
   let bin = '';
   const CH = 8192;
@@ -1131,7 +1368,7 @@ function serialize() {
   return JSON.stringify({
     seed, tilesB64: encodeTiles(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool, inv,
+    stats, tool, inv, health,
   });
 }
 let saveTimer = 0;
@@ -1164,6 +1401,7 @@ function loadWorld() {
       player.fly = !!data.player.fly;
     }
     if (data.stats) stats = data.stats;
+    if (typeof data.health === 'number') health = data.health;
     if (data.tool) tool = data.tool;
     if (data.inv) inv = Object.assign(starterInventory(), data.inv);
     pruneDecor();
@@ -1406,7 +1644,7 @@ canvasEl.addEventListener('pointerup', (e) => {
   const quick = performance.now() - dragStart.t < 300;
   dragStart = null;
   // Быстрый тап по экрану на телефоне ставит выбранное; добыча на телефоне — кнопка с киркой.
-  if (e.pointerType === 'touch' && moved < 7 && quick) doPlace();
+  if (e.pointerType === 'touch' && moved < 7 && quick) { if (tool === 'sword' || tool === 'isword') attackMob(); else doPlace(); }
 });
 canvasEl.addEventListener('pointercancel', () => { dragging = false; heldAction = null; });
 canvasEl.addEventListener('wheel', (e) => {
@@ -1498,6 +1736,7 @@ buildCraftUI();
 updateInventoryUI();
 rebuildWorld();
 spawnMobs();
+updateHealthHUD();
 resize();
 selectTool(tool);
 $('seed-label').textContent = String(seed);
@@ -1539,6 +1778,9 @@ function animate(now) {
     if (now - lastActionAt > 220) { lastActionAt = now; doBreak(); }
     if (mineKey) resetMine();
   } else if (heldAction === 'break') {
+    if (tool === 'sword' || tool === 'isword') {
+      attackMob();
+    } else {
     const am = aimMob();
     const vh = am ? raycastVoxel() : null;
     if (am && (!vh || am.dist <= vh.dist + 0.4)) {
@@ -1546,6 +1788,7 @@ function animate(now) {
       if (mineKey) resetMine();
     } else {
       mineTick(dt);
+    }
     }
   } else {
     if (mineKey) resetMine();
@@ -1586,13 +1829,21 @@ function animate(now) {
     $('stage-hint').textContent = am ? MOB_DEFS[am.mob.type].name + ' — зажми ЛКМ, чтобы подтолкнуть' : DEFAULT_HINT;
   }
 
-  // солнце всегда над горизонтом впереди, облака дрейфуют
-  camera.getWorldDirection(sunDir);
-  sun.position.copy(camera.position).addScaledVector(sunDir, 110).add(new THREE.Vector3(0, 34, 0));
-  for (const cloud of clouds.children) {
-    cloud.position.x += dt * 0.6;
-    if (cloud.position.x > WORLD_W + 8) cloud.position.x = -8;
-  }
+  // статичное солнце: медленно ходит по небу (день/ночь) и не следует за камерой
+  dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+  const sunAng = (dayTime - 0.25) * Math.PI * 2;   // 0.25 — восход, 0.5 — полдень, 0.75 — закат
+  sunDir.set(Math.cos(sunAng), Math.sin(sunAng), 0.28).normalize();
+  sun.position.copy(camera.position).addScaledVector(sunDir, 140);
+  const daylight = Math.max(0, Math.sin(sunAng));   // 1 — полдень, 0 — ночь
+  const sky = new THREE.Color(0x0a0e1c).lerp(new THREE.Color(0x87ceeb), daylight);
+  scene.background.copy(sky); scene.fog.color.copy(sky);
+  sun.visible = daylight > 0.04;
+  const cloudsVisible = daylight > 0.15;
+  for (const cloud of clouds.children) { cloud.visible = cloudsVisible; cloud.position.x += dt * 0.6; if (cloud.position.x > WORLD_W + 8) cloud.position.x = -8; }
+  const nightEl = $('night-overlay'); if (nightEl) nightEl.style.opacity = String((1 - daylight) * 0.82);
+  const dn = $('daynight'); if (dn) dn.textContent = daylight > 0.55 ? '☀ День' : daylight > 0.12 ? (dayTime < 0.5 ? '🌅 Утро' : '🌇 Вечер') : '🌙 Ночь';
+  if (hurtFlashT > 0) { hurtFlashT = Math.max(0, hurtFlashT - dt); }
+  const hf = $('hurt-flash'); if (hf) hf.classList.toggle('show', hurtFlashT > 0);
 
   hudTimer += dt;
   if (hudTimer > 0.15) {
