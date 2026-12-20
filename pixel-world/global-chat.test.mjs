@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createGlobalChat,getGuestId} from './global-chat.mjs';
+const saved=new Map(),storage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)};
+const random={getRandomValues:a=>{a.fill(171);return a;}};
+assert.equal(getGuestId(storage,random),'ab'.repeat(16));assert.equal(getGuestId(storage,null),'ab'.repeat(16));
+let responseMode='ok',rows=[],calls=[],timers=[],statuses=[],messages=[];
+const fetcher=async(url,opts)=>{calls.push({url,opts});if(responseMode==='offline')throw Error('offline');if(opts.method==='POST')return responseMode==='blocked'?Response.json({error:'blocked'},{status:422}):Response.json({ok:true});return Response.json({messages:rows});};
+const chat=createGlobalChat({url:'https://test.invalid/chat',storage,random,fetcher,active:()=>true,onStatus:s=>statuses.push(s),onMessage:m=>messages.push(m),schedule:(fn,delay)=>{timers.push({fn,delay});return timers.length;},cancel:()=>{}});
+chat.start();await new Promise(r=>setImmediate(r));assert.deepEqual(statuses,['connecting','connected']);assert.equal(timers.at(-1).delay,8000);
+rows=[{id:'1',name:'Player-ABCDEF',type:'text',text:'hello'},{id:'2',name:'Player-ABCDEF',type:'builtPhrase',parts:[4,19,15]},{id:'3',name:'bad name',type:'text',text:'no'}];chat.refresh();await new Promise(r=>setImmediate(r));assert.equal(messages.length,2);chat.refresh();await new Promise(r=>setImmediate(r));assert.equal(messages.length,2);
+let result=await chat.send({type:'text',text:'hello'});assert.equal(result.ok,true);assert.equal(JSON.parse(calls.find(c=>c.opts.method==='POST').opts.body).client,'ab'.repeat(16));
+await new Promise(r=>setImmediate(r));responseMode='blocked';result=await chat.send({type:'text',text:'bad'});assert.equal(result.error,'blocked');assert.equal(statuses.at(-1),'blocked');
+responseMode='offline';chat.refresh();await new Promise(r=>setImmediate(r));assert.equal(statuses.at(-1),'error');result=await chat.send({type:'text',text:'hello'});assert.equal(result.ok,false);
+responseMode='ok';chat.refresh();await new Promise(r=>setImmediate(r));assert.equal(statuses.at(-1),'connected');chat.close();
+console.log('Global chat client: automatic connection, validation, deduplication, failure and recovery OK');

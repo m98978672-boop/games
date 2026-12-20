@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {createHandler} from './index.mjs';
+globalThis.crypto ||= webcrypto;
+const serviceKey='secret-not-for-client', calls=[];let allow=true;
+const handler=createHandler({url:'https://db.invalid',key:serviceKey,now:()=>Date.parse('2026-12-20T12:00:00Z'),fetcher:async(url,opts)=>{
+ calls.push({url,opts});
+ if(url.includes('/rpc/'))return Response.json(allow);
+ return Response.json([{id:2,guest:'Player-ABCDEF',kind:'text',payload:{text:'Hello'}},{id:1,guest:'Player-ABCDEF',kind:'phrase',payload:{phrase:'hello'}}]);
+}});
+const request=(method,data,extra={})=>new Request('https://example.invalid/chat',{method,headers:{origin:'https://m98978672-boop.github.io','cf-connecting-ip':'203.0.113.8',...(data?{'content-type':'application/json'}:{}),...extra},body:data?JSON.stringify(data):undefined});
+let r=await handler(request('OPTIONS'));assert.equal(r.status,204);assert.equal(r.headers.get('access-control-allow-origin'),'https://m98978672-boop.github.io');
+r=await handler(request('GET'));assert.equal(r.status,200);const list=await r.json();assert.deepEqual(list.messages.map(m=>m.id),['1','2']);assert.ok(!JSON.stringify(list).includes(serviceKey));
+const client='abcdef0123456789abcdef0123456789';r=await handler(request('POST',{client,type:'text',text:'Hello world'}));assert.equal(r.status,200);
+let call=calls.at(-1);let params=JSON.parse(call.opts.body);assert.match(params.p_bucket,/^[a-f0-9]{64}$/);assert.notEqual(params.p_bucket,'203.0.113.8');assert.equal(params.p_guest,'Player-ABCDEF');assert.equal(params.p_payload.text,'Hello world');
+let count=calls.length;r=await handler(request('POST',{client,type:'text',text:'f.u.c.k'}));assert.equal(r.status,422);assert.equal(calls.length,count);
+r=await handler(request('POST',{client,type:'builtPhrase',parts:[4,19,15]}));assert.equal(r.status,200);
+r=await handler(request('POST',{client,type:'builtPhrase',parts:[5,19,15]}));assert.equal(r.status,400);
+r=await handler(request('POST',{client,type:'text',text:'x'.repeat(251)}));assert.equal(r.status,400);
+r=await handler(request('POST',{client,type:'phrase',phrase:'hello'},{origin:'https://evil.invalid'}));assert.equal(r.status,403);
+r=await handler(new Request('https://example.invalid/chat',{method:'POST',headers:{origin:'https://m98978672-boop.github.io'},body:JSON.stringify({client,type:'phrase',phrase:'hello'})}));assert.equal(r.status,503);
+allow=false;r=await handler(request('POST',{client,type:'phrase',phrase:'hello'}));assert.equal(r.status,429);
+console.log('Global chat gateway: validation, filtering, CORS, privacy and rate-limit handling OK');

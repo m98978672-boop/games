@@ -27,7 +27,9 @@ import { loadSettings, storeSettings, sanitizeSettings, LANGUAGES } from './pref
 import { translate, applyTranslations, readOnlyNotice } from './localization.mjs';
 import { itemName } from './item-localization.mjs';
 import { chatText, applyChatTranslations } from './chat-localization.mjs';
-import { chatServerURL, validJoin } from './chat-client.mjs';
+import { createGlobalChat } from './global-chat.mjs';
+import { damageForHit } from './combat.mjs';
+import { pixelItemGeometry } from './pixel-item-geometry.mjs';
 import { validBuiltPhrase, formatBuiltPhrase, phraseBuilderData } from './phrase-builder.mjs';
 import { makeCorpse, corpseExpired, restoreCorpses, nearestCorpse } from './corpse-state.mjs';
 import { uiText, extraText, applyUITranslations } from './ui-localization.mjs';
@@ -67,7 +69,7 @@ const TEXTURES = [
   'spruce-3-top', 'spruce-3-mid', 'spruce-3-bottom',
   'coal-block-1', 'coal-block-2', 'coal-block-3',
   'iron-block-1', 'iron-block-2', 'iron-block-3',
-  'chest', 'sword-wood', 'sword-iron', 'workbench', 'stick', 'wood-pick', 'stone-pick', 'iron-pick', 'wood-axe', 'stone-axe', 'wood-shovel', 'stone-shovel',
+  'chest', 'sword-wood', 'sword-stone', 'sword-iron', 'workbench', 'stick', 'wood-pick', 'stone-pick', 'iron-pick', 'wood-axe', 'stone-axe', 'iron-axe', 'wood-shovel', 'stone-shovel', 'iron-shovel',
 ];
 const TOOL_HINTS = {
   bucket: 'Ведро: ПКМ по воде — набрать.',
@@ -143,7 +145,7 @@ let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — 
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
 let inv = null;
-function starterInventory() { return { grass: 0, dirt: 0, sand: 0, clay: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0, workbench: 0, bucket: 0, water_bucket: 0, map: 0 }; }
+function starterInventory() { return { grass: 0, dirt: 0, sand: 0, clay: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, ssword: 0, isword: 0, iaxe: 0, ishovel: 0, chest: 0, workbench: 0, bucket: 0, water_bucket: 0, map: 0 }; }
 inv = starterInventory();
 const idx = (x, y, z) => hybridIndex(x, y, z, WORLD_W, WORLD_D);
 const inWorld = (x, y, z) => x >= -WORLD_LIMIT && x < WORLD_LIMIT && y >= 0 && y < WORLD_H && z >= -WORLD_LIMIT && z < WORLD_LIMIT;
@@ -837,7 +839,7 @@ function buildChunk(cx, cz) {
 function rebuildAllChunks() {
   dirtyWaterChunks.clear();
   for (const m of chunkMeshes.values()) { chunkGroup.remove(m); m.geometry.dispose(); }
-  chunkMeshes.clear();treeChunkDependents.clear();pendingTreeChunkRefresh.clear();
+  chunkMeshes.clear();treeChunkDependents.clear();pendingTreeChunkRefresh.clear(); updateChunkWindow.cache=null;
   NCX = Math.ceil(WORLD_W / CHUNK); NCZ = Math.ceil(WORLD_D / CHUNK);
 }
 // перестраиваем ТОЛЬКО чанки вокруг изменённого блока — без лагов при постройке/ломке
@@ -988,8 +990,14 @@ function ensureStreamDecor(cx, cz) {
 // Generate and render the surrounding chunks as the player travels.
 function updateChunkWindow(budget = 1) {
   const cx = Math.floor(player.pos.x / CHUNK), cz = Math.floor(player.pos.z / CHUNK);
-  const loaded = [...chunkMeshes.keys()];
-  const plan = planChunkWindow(cx, cz, 6, loaded);
+  // Keep the same ordered load plan until the player changes chunks or the
+  // loaded set changes externally. Avoid sorting 169 entries every frame.
+  let cache=updateChunkWindow.cache;
+  if(!cache || cache.cx!==cx || cache.cz!==cz || cache.expectedSize!==chunkMeshes.size) {
+    cache={cx,cz,plan:planChunkWindow(cx,cz,6,[...chunkMeshes.keys()]),index:0,expectedSize:chunkMeshes.size};
+    updateChunkWindow.cache=cache;
+  }
+  const plan=cache.plan;
   for (const key of plan.unload) {
     const [x,z] = key.split(',').map(Number), id = key;
     if (!pendingCatchup.has(key)) chunkLastSimulation.set(key,worldSimulationSeconds);
@@ -1000,8 +1008,11 @@ function updateChunkWindow(budget = 1) {
     dirtyWaterChunks.delete(key);
     if (streamWorld) streamWorld.unload(x,z);
   }
+  plan.unload.length=0;
   let built = 0;
-  for (const c of plan.load) {
+  while (cache.index < plan.load.length) {
+    const c=plan.load[cache.index++];
+    if (chunkMeshes.has(c.key)) continue;
     if (Math.abs(c.cx * CHUNK) >= WORLD_LIMIT - CHUNK || Math.abs(c.cz * CHUNK) >= WORLD_LIMIT - CHUNK) continue;
     ensureStreamWater(c.cx,c.cz);
     ensureStreamDecor(c.cx,c.cz);
@@ -1009,6 +1020,7 @@ function updateChunkWindow(budget = 1) {
     requestChunkCatchup(c.cx,c.cz);
     if (++built >= budget) break;
   }
+  cache.expectedSize=chunkMeshes.size;
   // One extra refresh per frame avoids a burst of chunk rebuilds at borders.
   const next=pendingTreeChunkRefresh.values().next();
   if(!built && !next.done) {pendingTreeChunkRefresh.delete(next.value);if(chunkMeshes.has(next.value)){const [x,z]=next.value.split(',').map(Number);buildChunk(x,z);}}
@@ -1297,16 +1309,27 @@ function texFromImage(img, cropTop) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
+function makeHeldTool(name) {
+  const image=images[name]; if(!image)return null;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=16;
+  const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,16,16);
+  const data=pixelItemGeometry(ctx.getImageData(0,0,16,16).data);
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(data.positions,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(data.colors,3));geo.setIndex(data.indices);
+  return new THREE.Mesh(geo,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
+}
 function buildHand() {
   // A blocky first-person arm stays visible even with an empty hotbar.
   playerHand = new THREE.Group();
-  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(.18,.26,.18), new THREE.MeshBasicMaterial({color:0x398f95, depthTest:false}));
+  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(.18,.48,.18), new THREE.MeshBasicMaterial({color:0x398f95, depthTest:false}));
   const fist = new THREE.Mesh(new THREE.BoxGeometry(.18,.19,.18), new THREE.MeshBasicMaterial({color:0xc89472, depthTest:false}));
-  sleeve.position.y = -.24; fist.position.y = -.02;
-  playerHand.add(sleeve, fist); playerHand.position.set(.02,-.10,.02); playerHand.scale.setScalar(.75); playerHand.rotation.z = -.25;
-  playerHand.traverse(o=>{o.renderOrder=100;}); handGroup.add(playerHand);
-  // The held item shares the arm's transform and its lower edge meets the fist.
-  const itemGrip = new THREE.Group(); itemGrip.position.set(0,.20,-.06); playerHand.add(itemGrip);
+  sleeve.position.y = -.30; fist.position.y = -.02;
+  // Positive rotation makes the forearm enter from the lower right, not the centre.
+  playerHand.add(sleeve, fist); playerHand.scale.setScalar(.75); playerHand.rotation.z = .78;
+  sleeve.renderOrder = 100; fist.renderOrder = 120; handGroup.add(playerHand);
+  // Grip origin is the centre of the fist; each item's handle is placed here.
+  const itemGrip = new THREE.Group(); itemGrip.position.set(0,-.02,-.06); playerHand.add(itemGrip);
   const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-top-1']) });
   const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
@@ -1322,14 +1345,20 @@ function buildHand() {
   const mkCube = (mats) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 0.34), mats);
     m.rotation.set(0.35, 0.7, 0);
+    m.position.y = .18; // lower face rests against the fist
     return m;
   };
   const mkPlane = (name) => {
-    const m = new THREE.Mesh(
+    const tools=['stick','wood-pick','stone-pick','iron-pick','wood-axe','stone-axe','iron-axe','wood-shovel','stone-shovel','iron-shovel','sword-wood','sword-stone','sword-iron'];
+    const m = (tools.includes(name) && makeHeldTool(name)) || new THREE.Mesh(
       new THREE.PlaneGeometry(0.36, 0.36),
       new THREE.MeshBasicMaterial({ map: texFromImage(images[name]), alphaTest: 0.5, side: THREE.DoubleSide }),
     );
-    m.rotation.y = -0.5;
+    m.rotation.y = -0.2;
+    // Tool sprites have their handle at the lower left; swords use the centre.
+    const diagonal = ['stick','wood-pick','stone-pick','iron-pick','wood-axe','stone-axe','iron-axe','wood-shovel','stone-shovel','iron-shovel'].includes(name);
+    m.scale.setScalar(1.5);
+    m.position.set(diagonal ? .15 : 0, .21, 0);
     return m;
   };
   handObjects = {
@@ -1353,10 +1382,10 @@ function buildHand() {
     eraser: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
     chest: mkCube([chestMat, chestMat, chestMat, chestMat, chestMat, chestMat]),
     workbench: mkCube(Array(6).fill(new THREE.MeshBasicMaterial({ map: texFromImage(images['workbench']) }))),
-    sword: mkPlane('sword-wood'),
+    sword: mkPlane('sword-wood'), ssword: mkPlane('sword-stone'),
     isword: mkPlane('sword-iron'),
     wpick: mkPlane('wood-pick'), spick: mkPlane('stone-pick'), ipick: mkPlane('iron-pick'),
-    waxe: mkPlane('wood-axe'), saxe: mkPlane('stone-axe'), wshovel: mkPlane('wood-shovel'), sshovel: mkPlane('stone-shovel'),
+    waxe: mkPlane('wood-axe'), saxe: mkPlane('stone-axe'), iaxe: mkPlane('iron-axe'), wshovel: mkPlane('wood-shovel'), sshovel: mkPlane('stone-shovel'), ishovel: mkPlane('iron-shovel'),
   };
   // Render held objects above the arm and nearby world geometry, not behind it.
   for (const o of Object.values(handObjects)) {
@@ -1699,7 +1728,7 @@ function doPlace() {
   if (tool === 'bucket' || tool === 'water_bucket') return useBucket(hit);
   if (hit.type === 'block' && hit.tile === T.WORKBENCH) { craftingAtWorkbench = true; toggleInventory(true); return true; }
   if (tool === 'eraser') return doBreak();
-  if (tool === 'sword' || tool === 'isword') return false;   // меч не ставит блоки
+  if (tool === 'sword' || tool === 'ssword' || tool === 'isword') return false;   // меч не ставит блоки
   swingT = 1;
   playSwing();
   const blockTile = { grass: T.GRASS, dirt: T.DIRT, sand: T.SAND, clay: T.CLAY, stone: T.STONE, log: T.LOG, birch_log: T.BIRCH_LOG, pine_log: T.PINE_LOG, spruce_log: T.SPRUCE_LOG, oak_leaves: T.OAK_LEAVES, birch_leaves: T.BIRCH_LEAVES, pine_leaves: T.PINE_LEAVES, spruce_leaves: T.SPRUCE_LEAVES, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
@@ -1767,11 +1796,14 @@ const ITEM_DEFS = [
   { type: 'ipick', name: 'Железная кирка', img: 'assets/iron-pick.png' },
   { type: 'waxe', name: 'Деревянный топор', img: 'assets/wood-axe.png' },
   { type: 'saxe', name: 'Каменный топор', img: 'assets/stone-axe.png' },
+  { type: 'iaxe', name: 'Железный топор', img: 'assets/iron-axe.png' },
   { type: 'wshovel', name: 'Деревянная лопата', img: 'assets/wood-shovel.png' },
   { type: 'sshovel', name: 'Каменная лопата', img: 'assets/stone-shovel.png' },
+  { type: 'ishovel', name: 'Железная лопата', img: 'assets/iron-shovel.png' },
   { type: 'coal', name: 'Уголь', img: 'assets/coal-block-1.png', placeable: false, note: 'руда' },
   { type: 'iron', name: 'Железо', img: 'assets/iron-block-1.png', placeable: false, note: 'руда' },
   { type: 'sword', name: 'Деревянный меч', img: 'assets/sword-wood.png', placeable: false, note: 'урон по мобам' },
+  { type: 'ssword', name: 'Каменный меч', img: 'assets/sword-stone.png', placeable: false },
   { type: 'isword', name: 'Железный меч', img: 'assets/sword-iron.png', placeable: false, note: 'сильный урон' },
   { type: 'chest', name: 'Сундук', img: 'assets/chest.png' },
   { type: 'workbench', name: 'Верстак', img: 'assets/workbench.png' },
@@ -1966,10 +1998,16 @@ const RECIPES = [
   { table: true, id: 'ipick', out: 'ipick', outN: 1, needs: { iron: 3, stick: 2 } },
   { table: true, id: 'waxe', out: 'waxe', outN: 1, needs: { planks: 3, stick: 2 } },
   { table: true, id: 'saxe', out: 'saxe', outN: 1, needs: { stone: 3, stick: 2 } },
+  { table: true, id: 'iaxe', out: 'iaxe', outN: 1, needs: { iron: 3, stick: 2 } },
+  { table: true, id: 'waxe_mirror', out: 'waxe', outN: 1, needs: { planks: 3, stick: 2 } },
+  { table: true, id: 'saxe_mirror', out: 'saxe', outN: 1, needs: { stone: 3, stick: 2 } },
+  { table: true, id: 'iaxe_mirror', out: 'iaxe', outN: 1, needs: { iron: 3, stick: 2 } },
   { table: true, id: 'wshovel', out: 'wshovel', outN: 1, needs: { planks: 1, stick: 2 } },
   { table: true, id: 'sshovel', out: 'sshovel', outN: 1, needs: { stone: 1, stick: 2 } },
+  { table: true, id: 'ishovel', out: 'ishovel', outN: 1, needs: { iron: 1, stick: 2 } },
   { table: true, id: 'stonebrick', out: 'stonebrick', outN: 4, needs: { stone: 4 } },
   { table: true, id: 'sword', out: 'sword', outN: 1, needs: { planks: 2, stick: 1 } },
+  { table: true, id: 'ssword', out: 'ssword', outN: 1, needs: { stone: 2, stick: 1 } },
   { table: true, id: 'isword', out: 'isword', outN: 1, needs: { iron: 2, stick: 1 } },
 ];
 let craftingAtWorkbench = false;
@@ -1989,9 +2027,14 @@ const CRAFT_PATTERNS = {
   ipick: [['iron', 'iron', 'iron'], [null, 'stick', null], [null, 'stick', null]],
   waxe: [['planks', 'planks'], ['planks', 'stick'], [null, 'stick']],
   saxe: [['stone', 'stone'], ['stone', 'stick'], [null, 'stick']],
+  iaxe: [['iron','iron'], ['iron','stick'], [null,'stick']],
+  waxe_mirror: [['planks','planks'], ['stick','planks'], ['stick',null]],
+  saxe_mirror: [['stone','stone'], ['stick','stone'], ['stick',null]],
+  iaxe_mirror: [['iron','iron'], ['stick','iron'], ['stick',null]],
   wshovel: [['planks'], ['stick'], ['stick']], sshovel: [['stone'], ['stick'], ['stick']],
+  ishovel: [['iron'], ['stick'], ['stick']],
   stonebrick: [['stone', 'stone'], ['stone', 'stone']],
-  sword: [['planks'], ['planks'], ['stick']], isword: [['iron'], ['iron'], ['stick']],
+  sword: [['planks'], ['planks'], ['stick']], ssword: [['stone'], ['stone'], ['stick']], isword: [['iron'], ['iron'], ['stick']],
 };
 let craftCells = Array(9).fill(null);
 function craftWidth() { return craftingAtWorkbench ? 3 : 2; }
@@ -2099,12 +2142,12 @@ function buildDropMaterials() {
     spruce: plane('spruce-1-mid'), oak: plane('oak-1-mid'), birch: plane('birch-1-mid'), pine: plane('pine-1-mid'),
     tuft: plane('tuft-1'), flower: plane('flower-1'),
     coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'), workbench: cube('workbench'),
-    stick: plane('stick'), wpick: plane('wood-pick'), spick: plane('stone-pick'), ipick: plane('iron-pick'), waxe: plane('wood-axe'), saxe: plane('stone-axe'), wshovel: plane('wood-shovel'), sshovel: plane('stone-shovel'), sword: plane('sword-wood'), isword: plane('sword-iron'),
+    stick: plane('stick'), wpick: plane('wood-pick'), spick: plane('stone-pick'), ipick: plane('iron-pick'), waxe: plane('wood-axe'), saxe: plane('stone-axe'), iaxe: plane('iron-axe'), wshovel: plane('wood-shovel'), sshovel: plane('stone-shovel'), ishovel: plane('iron-shovel'), sword: plane('sword-wood'), ssword: plane('sword-stone'), isword: plane('sword-iron'),
   };
 }
 function spawnDrop(type, x, y, z, pickupDelay = 2.5, notifySave = true) {
   if (!dropMats || !dropMats[type]) return;
-  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['bucket', 'water_bucket', 'map', 'stick', 'wpick', 'spick', 'ipick', 'waxe', 'saxe', 'wshovel', 'sshovel', 'sword', 'isword'].includes(type);
+  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['bucket', 'water_bucket', 'map', 'stick', 'wpick', 'spick', 'ipick', 'waxe', 'saxe', 'iaxe', 'wshovel', 'sshovel', 'ishovel', 'sword', 'ssword', 'isword'].includes(type);
   const mesh = new THREE.Mesh(isPlane ? dropPlaneGeo : dropCubeGeo, dropMats[type]);
   mesh.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
   mesh.rotation.y = Math.random() * 3;
@@ -2333,8 +2376,8 @@ function pickFactor(hit) {
   if (hit.type === 'block' && [T.STONE, T.STONEBRICK, T.COAL, T.IRON].includes(hit.tile))
     return tool === 'ipick' ? 4 : tool === 'spick' ? 2.8 : tool === 'wpick' ? 1.8 : 1;
   if ((hit.type === 'decor' && isTreeType(hit.decor.type)) || (hit.type === 'block' && [T.LOG, T.BIRCH_LOG, T.PINE_LOG, T.SPRUCE_LOG, T.PLANKS, T.WORKBENCH, T.CHEST].includes(hit.tile)))
-    return tool === 'saxe' ? 2.8 : tool === 'waxe' ? 1.8 : 1;
-  if (hit.type === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY, T.WET_SOIL].includes(hit.tile)) return tool === 'sshovel' ? 2.8 : tool === 'wshovel' ? 1.8 : 1;
+    return tool === 'iaxe' ? 4 : tool === 'saxe' ? 2.8 : tool === 'waxe' ? 1.8 : 1;
+  if (hit.type === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY, T.WET_SOIL].includes(hit.tile)) return tool === 'ishovel' ? 4 : tool === 'sshovel' ? 2.8 : tool === 'wshovel' ? 1.8 : 1;
   return 1;
 }
 function setMineBar(p) {
@@ -2600,6 +2643,15 @@ function buildMobMesh(type) {
     g.add(body, head, beak, comb, wattle, tail);
     addLeg(-0.09, 0.12, 0.06, 0.2); addLeg(0.09, 0.12, 0.06, 0.2); addLeg(-0.09, -0.14, 0.06, 0.2); addLeg(0.09, -0.14, 0.06, 0.2);
   }
+  // Tag individual hitboxes, including facial features; limbs remain distinct.
+  for (const mesh of g.children) {
+    if (mesh === head) mesh.userData.hitZone='head';
+    else if (mesh === body) mesh.userData.hitZone='body';
+    else if (legs.includes(mesh)) mesh.userData.hitZone='leg';
+    else if ((g.userData.arms || []).includes(mesh)) mesh.userData.hitZone='arm';
+    else if (Math.abs(mesh.position.y-head.position.y)<.38 && Math.abs(mesh.position.z-head.position.z)<.46) mesh.userData.hitZone='head';
+    else mesh.userData.hitZone='body';
+  }
   return { group: g, parts: { legs, head, body, bodyY, arms: g.userData.arms || null } };
 }
 function spawnMobs() {
@@ -2658,7 +2710,7 @@ function aimMob() {
     if (h.distance > 7.5) return null;
     let o = h.object;
     while (o && !o.userData.mob) o = o.parent;
-    return o ? { mob: o.userData.mob, dist: h.distance } : null;
+    return o ? { mob: o.userData.mob, dist: h.distance, zone: h.object.userData.hitZone || 'body' } : null;
   }
   return null;
 }
@@ -2777,6 +2829,7 @@ function updateWildlife(dt) {
 }
 function updateMobs(dt, now) {
   for (const m of mobs) {
+    if (m.hitFlashUntil && now >= m.hitFlashUntil) restoreMobFlash(m);
     if (m.type === 'monster') { updateMonster(m, dt, now); continue; }
     const p = m.group.position;
     if (m.grounded && mobFootTiles(p.x, p.y, p.z).some(isLeafTile)) recoverMobFromLeaves(m);
@@ -2877,6 +2930,20 @@ function updateMonster(m, dt, now) {
   if (m.parts.arms) m.parts.arms.forEach((arm) => { arm.rotation.x = -1.4 + Math.sin(m.phase) * 0.2; });
   m.group.rotation.y = m.yaw;
 }
+// Materials are normally shared between animals: replace only the hit mob's
+// mesh references, then restore them. Never tint a shared material in place.
+const mobHitMaterial = new THREE.MeshBasicMaterial({color:0xff3333});
+function flashMob(mob, now) {
+  if (!mob.hitFlashMaterials) {
+    mob.hitFlashMaterials=[];
+    mob.group.traverse(mesh=>{if(mesh.isMesh){mob.hitFlashMaterials.push([mesh,mesh.material]);mesh.material=mobHitMaterial;}});
+  }
+  mob.hitFlashUntil=now+1000;
+}
+function restoreMobFlash(mob) {
+  for (const [mesh,material] of mob.hitFlashMaterials || []) mesh.material=material;
+  mob.hitFlashMaterials=null;mob.hitFlashUntil=0;
+}
 function attackMob(aimed = null) {
   const now = performance.now(); if (now - lastAttackAt < 300) return false; lastAttackAt = now;
   // Swing on a miss too; impact audio and damage only occur for a visible target.
@@ -2886,8 +2953,9 @@ function attackMob(aimed = null) {
   const wall = raycastVoxel();
   if (wall && am.dist > wall.dist + 0.4) return false;
   playImpact(); playMobSound(am.mob.type, 0.18); showHitMarker();
-  const dmg = tool === 'isword' ? 10 : tool === 'sword' ? 6 : tool ? 2 : 1;
-  am.mob.health -= dmg;
+  const baseDamage = tool === 'isword' ? 10 : tool === 'ssword' ? 8 : tool === 'sword' ? 6 : tool ? 2 : 1;
+  am.mob.health -= damageForHit(baseDamage, am.zone, am.mob.armor);
+  flashMob(am.mob, now);
   const p = am.mob.group.position;
   let dx = p.x - player.pos.x, dz = p.z - player.pos.z; const l = Math.hypot(dx, dz) || 1;
   dx /= l; dz /= l;
@@ -2899,6 +2967,7 @@ function attackMob(aimed = null) {
 }
 function killMob(mob) {
   mobRoot.remove(mob.group);
+  restoreMobFlash(mob); mob.group.traverse(o=>{if(o.geometry)o.geometry.dispose();});
   const i = mobs.indexOf(mob); if (i >= 0) mobs.splice(i, 1);
   const p = mob.group.position;
   if (mob.type === 'monster' && dropMats) { spawnDrop('coal', p.x, p.y + 1, p.z); spawnDrop('iron', p.x, p.y + 1, p.z); }
@@ -3442,7 +3511,7 @@ $('btn-new').addEventListener('click', async () => {
   rebuildWorld(); spawnMobs();
   health = 100; updateHealthHUD(); updateInventoryUI(); updateStatLabel();
   saveWorld(false);
-  started = true; $('start-overlay').hidden = true;
+  started = true; startGlobalChat(); $('start-overlay').hidden = true;
   $('lock-chip').hidden = coarsePointer;
   playChime(); toast(extraText(settings.language,'seed')+': '+seed);
 });
@@ -3517,7 +3586,7 @@ canvasEl.addEventListener('pointerup', (e) => {
   const quick = performance.now() - dragStart.t < 300;
   dragStart = null;
   // Быстрый тап по экрану на телефоне ставит выбранное; добыча на телефоне — кнопка с киркой.
-  if (e.pointerType === 'touch' && moved < 7 && quick) { if (tool === 'sword' || tool === 'isword') attackMob(); else doPlace(); }
+  if (e.pointerType === 'touch' && moved < 7 && quick) { if (tool === 'sword' || tool === 'ssword' || tool === 'isword') attackMob(); else doPlace(); }
 });
 canvasEl.addEventListener('pointercancel', () => { dragging = false; heldAction = null; });
 canvasEl.addEventListener('wheel', (e) => {
@@ -3703,46 +3772,31 @@ for(const b of touchButtons) {
 }
 window.addEventListener('resize',renderTouchLayout);
 
-// Local quick phrases use BroadcastChannel; the remote relay has a limited
-// server-side filter and an optional operator-configured translation service.
+// A shared global chat; never fall back to local-only delivery silently.
 const phraseKeys=['hello','follow','help','here','thanks','danger'];
-let communicationChannel=null, lastPhraseAt=0;
+let lastPhraseAt=0;
 const communicationMessages=[];
-try { if(typeof BroadcastChannel==='function' && navigator.locks?.request) communicationChannel=new BroadcastChannel('pixel-world-phrases-v1'); } catch (_) {}
+// No local fallback: messages must not appear delivered when the shared chat is offline.
 function renderCommunicationPhrases() {
   const list=$('communication-phrases'); list.replaceChildren();
-  for(const key of phraseKeys) {const b=document.createElement('button');b.type='button';b.textContent=translate(settings.language,key);b.disabled=!communicationChannel && !networkReady;b.addEventListener('click',()=>sendPhrase(key));list.append(b);}
+  for(const key of phraseKeys) {const b=document.createElement('button');b.type='button';b.textContent=translate(settings.language,key);b.disabled=!networkReady;b.addEventListener('click',()=>sendPhrase(key));list.append(b);}
   renderPhraseBuilder();
-  $('communication-status').textContent=!communicationChannel && !networkReady?translate(settings.language,'noChannel'):!worldWritable?readOnlyNotice(settings.language):'';
+  $('communication-status').textContent=!networkReady?translate(settings.language,'noChannel'):'';
   renderCommunicationMessages();
 }
 function renderCommunicationMessages() {
   const list=$('communication-messages');list.replaceChildren();
+  for(const m of communicationMessages) {const line=document.createElement('div'); const languageName=m.locale ? [...$('settings-language').options].find(o=>o.value===m.locale)?.textContent : ''; const flag=m.translation==='translated' ? ' ('+chatText(settings.language,'translated')+')'+(languageName?' ['+languageName+']':'') : m.translation==='unavailable' ? ' ('+chatText(settings.language,'translationUnavailable')+')' : ''; const phrase=m.parts?formatBuiltPhrase(settings.language,m.parts):translate(settings.language,m.phrase); line.textContent=m.remote ? m.name+': '+(m.text ?? phrase)+flag : translate(settings.language,m.self?'you':'player')+': '+phrase+' ('+m.x+', '+m.z+')'; list.append(line);}
   if (!networkReady || ['blocked','nameBlocked','translationFiltered','busy','moderationUnavailable'].includes(networkStatus)) {
     const status=document.createElement('div'); status.className='chat-system';
     status.textContent=chatText(settings.language,networkStatus)+(!networkReady ? ' · '+chatText(settings.language,'settingsHint') : '');
     list.append(status);
   }
-  for(const m of communicationMessages) {const line=document.createElement('div'); const languageName=m.locale ? [...$('settings-language').options].find(o=>o.value===m.locale)?.textContent : ''; const flag=m.translation==='translated' ? ' ('+chatText(settings.language,'translated')+')'+(languageName?' ['+languageName+']':'') : m.translation==='unavailable' ? ' ('+chatText(settings.language,'translationUnavailable')+')' : ''; const phrase=m.parts?formatBuiltPhrase(settings.language,m.parts):translate(settings.language,m.phrase); line.textContent=m.remote ? m.name+': '+(m.text ?? phrase)+flag : translate(settings.language,m.self?'you':'player')+': '+phrase+' ('+m.x+', '+m.z+')'; list.append(line);}
   list.scrollTop=list.scrollHeight;
 }
-function receivePhrase(data,self=false) {
-  if(!data || data.version!==1 || data.seed!==seed || !(phraseKeys.includes(data.phrase) || validBuiltPhrase(data.parts)) || !Number.isInteger(data.x) || !Number.isInteger(data.z) || Math.abs(data.x)>WORLD_LIMIT || Math.abs(data.z)>WORLD_LIMIT) return;
-  communicationMessages.push({phrase:data.phrase,parts:validBuiltPhrase(data.parts)?data.parts:null,x:data.x,z:data.z,self});
-  if(!self) playChime();
-  if(communicationMessages.length>40) communicationMessages.shift();
-  renderCommunicationMessages();
-}
-if(communicationChannel) communicationChannel.onmessage=({data})=>receivePhrase(data);
 function sendPhrase(phrase) {
-  if(!phraseKeys.includes(phrase) || performance.now()-lastPhraseAt<1200) return;
-  if(networkReady && networkSocket?.readyState===WebSocket.OPEN) {
-    if(performance.now()-lastNetworkSend<1200) return;
-    lastPhraseAt=lastNetworkSend=performance.now(); networkSocket.send(JSON.stringify({type:'phrase',phrase})); return;
-  }
-  if(!communicationChannel) return;
-  lastPhraseAt=performance.now();const msg={version:1,seed,phrase,x:Math.floor(player.pos.x),z:Math.floor(player.pos.z)};
-  try {communicationChannel.postMessage(msg);receivePhrase(msg,true);} catch (_) { $('communication-status').textContent=translate(settings.language,'noChannel'); }
+  if(!phraseKeys.includes(phrase) || !networkReady || !networkSocket || performance.now()-lastPhraseAt<1200 || performance.now()-lastNetworkSend<2000) return;
+  lastPhraseAt=lastNetworkSend=performance.now(); void networkSocket.send({type:'phrase',phrase});
 }
 function renderPhraseBuilder() {
   const [labels,...groups]=phraseBuilderData(settings.language);
@@ -3752,70 +3806,59 @@ function renderPhraseBuilder() {
     groups[i].forEach((label,index)=>{const option=document.createElement('option');option.value=String(index);option.textContent=label;select.append(option);});
     select.selectedIndex=previous>=0?previous:0;
   });
-  $('builder-send').disabled=!communicationChannel && !networkReady;
+  $('builder-send').disabled=!networkReady;
   updateBuiltPreview();
 }
 function chosenPhrase() {return ['builder-action','builder-topic','builder-place'].map(id=>Number($(id).value));}
 function updateBuiltPreview() {$('builder-preview').textContent=formatBuiltPhrase(settings.language,chosenPhrase());}
 for(const id of ['builder-action','builder-topic','builder-place']) $(id).addEventListener('change',updateBuiltPreview);
 $('builder-send').addEventListener('click',()=>{
-  const parts=chosenPhrase();if(!validBuiltPhrase(parts) || performance.now()-lastPhraseAt<1200)return;
-  if(networkReady && networkSocket?.readyState===WebSocket.OPEN) {
-    if(performance.now()-lastNetworkSend<1200)return;
-    lastPhraseAt=lastNetworkSend=performance.now();networkSocket.send(JSON.stringify({type:'builtPhrase',parts}));return;
-  }
-  if(!communicationChannel)return;
-  lastPhraseAt=performance.now();const msg={version:1,seed,parts,x:Math.floor(player.pos.x),z:Math.floor(player.pos.z)};
-  try {communicationChannel.postMessage(msg);receivePhrase(msg,true);}catch(_) {$('communication-status').textContent=translate(settings.language,'noChannel');}
+  const parts=chosenPhrase();
+  if(!validBuiltPhrase(parts) || !networkReady || !networkSocket || performance.now()-lastPhraseAt<1200 || performance.now()-lastNetworkSend<2000)return;
+  lastPhraseAt=lastNetworkSend=performance.now();void networkSocket.send({type:'builtPhrase',parts});
 });
-let networkSocket=null, networkReady=false, networkStatus='disconnected', networkLocale=null, networkHasTranslation=false, networkHasModeration=false, lastNetworkSend=0;
-function syncNetworkLocale() {
-  if(networkReady && networkSocket?.readyState===WebSocket.OPEN && networkLocale!==settings.language) {networkSocket.send(JSON.stringify({type:'locale',locale:settings.language}));networkLocale=settings.language;}
-}
+let networkSocket=null, networkReady=false, networkStatus='disconnected', lastNetworkSend=0;
+function syncNetworkLocale() { /* Preset phrases are translated locally for each recipient. */ }
 function renderNetworkStatus() {
   $('chat-network-status').textContent=chatText(settings.language,networkStatus);
-  $('chat-translation-status').textContent=networkReady?chatText(settings.language,networkHasTranslation?'translatorOnline':'translatorOffline'):'';
-  $('chat-moderation-status').textContent=networkReady?chatText(settings.language,networkHasModeration?'moderationEnhanced':'moderationBasic'):'';
-  $('chat-connect').textContent=chatText(settings.language,networkSocket?'disconnect':'connect');
+  $('chat-translation-status').textContent=networkReady?chatText(settings.language,'translatorOffline'):'';
+  $('chat-moderation-status').textContent=networkReady?chatText(settings.language,'moderationBasic'):'';
   $('chat-send').disabled=!networkReady;
-  for(const id of ['chat-server','chat-room','chat-name']) $(id).disabled=!!networkSocket;
   renderCommunicationMessages();
 }
-function disconnectNetwork() {
-  const socket=networkSocket;networkSocket=null;networkReady=false;networkStatus='disconnected';networkLocale=null;networkHasTranslation=false;networkHasModeration=false;
-  if(socket) socket.close();renderNetworkStatus();renderCommunicationPhrases();
+function startGlobalChat() {
+  if(networkSocket)return;
+  try {
+    networkSocket=createGlobalChat({storage:preferenceStorage, enabled:()=>!document.hidden, active:()=>!$('communication-overlay').hidden,
+      onStatus(status) {
+        networkStatus=status==='unavailable'?'error':status;
+        if(['connected','error','connecting'].includes(networkStatus)) networkReady=networkStatus==='connected';
+        renderNetworkStatus();renderCommunicationPhrases();
+      },
+      onMessage(m) {
+        if(m.type==='text') communicationMessages.push({remote:true,name:m.name,text:m.text,translation:'original'});
+        else if(m.type==='builtPhrase') communicationMessages.push({remote:true,name:m.name,parts:m.parts});
+        else if(m.type==='phrase') communicationMessages.push({remote:true,name:m.name,phrase:m.phrase});
+        if(communicationMessages.length>40)communicationMessages.shift();
+        renderCommunicationMessages();
+      }
+    });
+    networkSocket.start();
+  } catch (_) {networkStatus='error';networkReady=false;renderNetworkStatus();renderCommunicationPhrases();}
 }
-$('chat-connect').addEventListener('click',()=>{
-  if(networkSocket) {disconnectNetwork();return;}
-  const url=chatServerURL($('chat-server').value,location.href), room=$('chat-room').value.trim(), name=$('chat-name').value.trim();
-  if(!url || !validJoin(room,name)) {networkStatus='invalid';renderNetworkStatus();return;}
-  let socket;try {socket=new WebSocket(url);} catch (_) {networkStatus='error';renderNetworkStatus();return;}
-  networkSocket=socket;networkReady=false;networkStatus='connecting';renderNetworkStatus();
-  socket.onopen=()=>{if(socket===networkSocket){networkLocale=settings.language;socket.send(JSON.stringify({type:'join',room,name,locale:networkLocale}));}};
-  socket.onmessage=({data})=>{
-    if(socket!==networkSocket || typeof data!=='string' || data.length>4096) return;
-    let m;try{m=JSON.parse(data);}catch(_){return;}
-    if(m?.type==='ready') {networkReady=true;networkHasTranslation=m.translation===true;networkHasModeration=m.moderation==='enhanced';networkStatus='connected';syncNetworkLocale();renderNetworkStatus();renderCommunicationPhrases();return;}
-    if(m?.type==='notice' && ['blocked','nameBlocked','translationFiltered','busy','moderationUnavailable'].includes(m.code)) {networkStatus=m.code;renderNetworkStatus();return;}
-    if(!networkReady || typeof m?.name!=='string' || [...m.name].length>20) return;
-    if(m.type==='text' && typeof m.text==='string' && [...m.text].length<=250) communicationMessages.push({remote:true,name:m.name,text:m.text,translation:['translated','unavailable','original'].includes(m.translation)?m.translation:'original',locale:LANGUAGES.includes(m.locale)?m.locale:null});
-    else if(m.type==='builtPhrase' && validBuiltPhrase(m.parts)) communicationMessages.push({remote:true,name:m.name,parts:m.parts});
-    else if(m.type==='phrase' && phraseKeys.includes(m.phrase)) communicationMessages.push({remote:true,name:m.name,phrase:m.phrase});
-    else return;
-    if(communicationMessages.length>40) communicationMessages.shift();renderCommunicationMessages();playChime();
-  };
-  socket.onerror=()=>{if(socket===networkSocket){networkStatus='error';renderNetworkStatus();}};
-  socket.onclose=()=>{if(socket!==networkSocket)return;networkSocket=null;networkReady=false;networkLocale=null;networkHasTranslation=false;networkHasModeration=false;if(!['error','nameBlocked','moderationUnavailable'].includes(networkStatus))networkStatus='disconnected';renderNetworkStatus();renderCommunicationPhrases();};
-});
-$('chat-form').addEventListener('submit',e=>{
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && networkSocket)networkSocket.refresh();});
+$('chat-form').addEventListener('submit',async e=>{
   e.preventDefault();const el=$('chat-text'),text=el.value.trim();
-  if(!networkReady || !networkSocket || !text || performance.now()-lastNetworkSend<1200) return;
-  lastNetworkSend=performance.now();networkSocket.send(JSON.stringify({type:'text',text}));el.value='';
+  if(!networkReady || !networkSocket || !text || performance.now()-lastNetworkSend<2000) return;
+  lastNetworkSend=performance.now();$('chat-send').disabled=true;
+  const result=await networkSocket.send({type:'text',text});
+  if(result.ok && el.value.trim()===text)el.value='';
+  $('chat-send').disabled=!networkReady;
 });
 function openCommunication() {
   if(!started) return;
   if(document.pointerLockElement)document.exitPointerLock();heldAction=null;for(const key of Object.keys(keys)) keys[key]=false;
-  $('communication-overlay').hidden=false;renderCommunicationPhrases();
+  $('communication-overlay').hidden=false;renderCommunicationPhrases();if(networkSocket)networkSocket.refresh();
 }
 function closeCommunication() { $('communication-overlay').hidden=true; }
 $('btn-communication').addEventListener('click',openCommunication);
@@ -3904,7 +3947,7 @@ $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 $('btn-sound').setAttribute('aria-pressed', String(soundOn));
 $('btn-sound').title = uiText(settings.language,soundOn?'soundOn':'soundOff')+' (M)';
 if (createNew) saveWorld(true);
-started = true; $('start-overlay').hidden = true; $('btn-communication').hidden=false; $('btn-stage-settings').hidden=false;
+started = true; startGlobalChat(); $('start-overlay').hidden = true; $('btn-communication').hidden=false; $('btn-stage-settings').hidden=false;
 $('btn-save').disabled = !worldWritable; $('btn-new').disabled = !worldWritable;
 if(!worldWritable) { $('btn-save').title=readOnlyNotice(settings.language);$('btn-new').title=readOnlyNotice(settings.language);toast(readOnlyNotice(settings.language)); }
 if (coarsePointer) $('lock-chip').hidden = true;
@@ -3945,7 +3988,7 @@ function animate(now) {
     if (now - lastActionAt > 220) { lastActionAt = now; doBreak(); }
     if (mineKey) resetMine();
   } else if (heldAction === 'break') {
-    if (tool === 'sword' || tool === 'isword') {
+    if (tool === 'sword' || tool === 'ssword' || tool === 'isword') {
       attackMob();
     } else {
     const am = aimMob();

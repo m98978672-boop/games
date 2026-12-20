@@ -1182,6 +1182,7 @@ def main():
     tiles["chest"] = make_chest()
     tiles["sword-wood"] = make_sword("#c9c2b0", "#8a5a2b", "#6d4a2a")
     tiles["sword-iron"] = make_sword("#d8dde2", "#8d8d8d", "#5f5f5f")
+    tiles["sword-stone"] = make_sword("#999993", "#696963", "#6d4a2a")
     tiles["log-top"] = make_log_top()
     tiles["planks"] = make_planks()
     tiles["stonebrick"] = make_stonebrick()
@@ -1197,7 +1198,7 @@ def main():
     tiles["stone-pick"] = make_pickaxe("#8d8d8d", "#5f5f5f")
     tiles["iron-pick"] = make_pickaxe("#d8dde2", "#8d8d8d")
     tiles["oak-trunk"] = make_oak_trunk()
-    for material, colors in (("wood", ("#9a6b3f", "#6d4c2f")), ("stone", ("#8d8d8d", "#5f5f5f"))):
+    for material, colors in (("wood", ("#9a6b3f", "#6d4c2f")), ("stone", ("#8d8d8d", "#5f5f5f")), ("iron", ("#d8dde2", "#8d8d8d"))):
         for kind in ("axe", "shovel"):
             tiles[f"{material}-{kind}"] = make_hand_tool(kind, *colors)
     for kind in ("oak", "birch", "pine"):

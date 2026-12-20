@@ -12,7 +12,18 @@ ar:'عنوان الخادم|الغرفة (4–32 حرف ASCII)|الاسم|اتص
 ja:'サーバーアドレス|ルーム（半角英数字など4〜32文字）|名前|接続|切断|送信|メッセージ|別の端末と話すには、同じサーバーとルームを入力してください。|接続中…|接続済み|切断済み|接続できません|サーバー、名前、ルームを確認してください|サーバーがない場合、定型文と座標は同じブラウザの別タブにのみ届きます。|オンラインチャット|ルームはパスワードではありません。サーバーはメッセージとIPを見られます。個人情報を送らないでください。基本フィルターはすべての問題を防げません。'
 };
 const parsed=Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,v.split('|')]));
-const settingsHints={ru:'Подключение — в настройках сетевого чата','en-US':'Connection is in online chat settings',es:'Conexión en ajustes del chat', 'pt-BR':'Conexão nas configurações do chat',fr:'Connexion dans les paramètres du chat',de:'Verbindung in den Online-Chat-Einstellungen',hi:'कनेक्शन ऑनलाइन चैट सेटिंग में है',ar:'الاتصال في إعدادات الدردشة', 'zh-CN':'请在在线聊天设置中连接',ja:'接続はオンラインチャット設定から'};
+const globalLabels={
+ru:['Автоматическое переподключение','Общий чат подключается к Supabase автоматически. Последние сообщения доступны всем игрокам.','Чат публичный: не отправляйте личные данные. Сервер видит сообщения и IP. Имена гостей не подтверждаются; фильтр несовершенен, жалоб и полноценной модерации нет.'],
+'en-US':['Reconnecting automatically','The shared chat connects to Supabase automatically. Recent messages are visible to all players.','Chat is public: do not share personal information. The server sees messages and IP addresses. Guest names are unverified; the filter is imperfect and reporting and comprehensive moderation are unavailable.'],
+es:['Reconexión automática','El chat compartido se conecta automáticamente a Supabase. Los mensajes recientes son públicos.','No compartas datos personales. Los nombres no se verifican y el filtro es limitado. No hay denuncias ni moderación completa.'],
+'pt-BR':['Reconexão automática','O chat compartilhado conecta ao Supabase automaticamente. Mensagens recentes são públicas.','Não compartilhe dados pessoais. Nomes não são verificados e o filtro é limitado. Não há denúncias ou moderação completa.'],
+fr:['Reconnexion automatique','Le chat commun se connecte automatiquement à Supabase. Les messages récents sont publics.','Ne partagez pas de données personnelles. Les noms ne sont pas vérifiés et le filtre est limité. Aucun signalement ni modération complète.'],
+de:['Automatische Wiederverbindung','Der gemeinsame Chat verbindet sich automatisch mit Supabase. Letzte Nachrichten sind öffentlich.','Keine persönlichen Daten teilen. Namen sind ungeprüft und der Filter ist begrenzt. Meldungen und umfassende Moderation fehlen.'],
+hi:['स्वतः पुनः जुड़ना','साझा चैट Supabase से स्वतः जुड़ती है। हाल के संदेश सभी को दिखते हैं।','निजी जानकारी साझा न करें। नाम सत्यापित नहीं हैं और फ़िल्टर सीमित है। रिपोर्टिंग और पूर्ण मॉडरेशन उपलब्ध नहीं हैं।'],
+ar:['إعادة الاتصال تلقائياً','تتصل الدردشة المشتركة بـ Supabase تلقائياً. الرسائل الأخيرة مرئية للجميع.','لا تشارك معلومات شخصية. الأسماء غير موثقة والفلتر محدود. لا تتوفر البلاغات أو المراجعة الكاملة.'],
+'zh-CN':['自动重新连接','共享聊天会自动连接 Supabase。所有玩家都可看到最近消息。','请勿分享个人信息。访客名称未经验证，过滤有限；尚无举报和全面审核。'],
+ja:['自動的に再接続','共通チャットは Supabase に自動接続します。最近のメッセージは全員に表示されます。','個人情報を共有しないでください。名前は未確認でフィルターは限定的です。通報と十分な審査は未整備です。']
+};
 const alertKeys='translated translationUnavailable blocked nameBlocked translationFiltered busy translationPrivacy translatorOnline translatorOffline moderationUnavailable moderationBasic moderationEnhanced'.split(' ');
 const alertRows={
 ru:'переведено|перевод недоступен: оригинал|Сообщение отклонено фильтром. Измените текст.|Имя отклонено фильтром. Выберите другое.|Перевод сообщения скрыт фильтром.|Слишком много запросов, попробуйте позже.|Если оператор включил перевод или дополнительную модерацию, текст отправляется соответствующим сервисам. Язык берётся из настроек, не из местоположения.|Автоперевод включён на сервере|Автоперевод на сервере не настроен|Сервис модерации недоступен. Сообщение не отправлено.|Включён только базовый фильтр слов|Подключён дополнительный сервис модерации',
@@ -27,7 +38,7 @@ ar:'مترجم|الترجمة غير متاحة: النص الأصلي|رفض ا
 ja:'翻訳済み|翻訳不可：原文|メッセージはフィルターに拒否されました。修正してください。|名前はフィルターに拒否されました。別の名前を選んでください。|翻訳文はフィルターで非表示になりました。|リクエストが多すぎます。後で試してください。|運営者が翻訳や審査を有効にすると文章が各サービスに送られます。言語は正確な位置ではなく設定から選ばれます。|サーバー翻訳は有効です|サーバー翻訳は未設定です|審査サービスを利用できません。メッセージは送信されませんでした。|基本的な単語フィルターのみ有効です|追加の審査サービスが有効です'
 };
 const alerts=Object.fromEntries(Object.entries(alertRows).map(([k,v])=>[k,v.split('|')]));
-export function chatText(lang,key){if(key==='settingsHint')return settingsHints[lang]||settingsHints['en-US'];const i=keys.indexOf(key);if(i>=0)return parsed[lang]?.[i]||parsed['en-US'][i]||key;const j=alertKeys.indexOf(key);return j<0?key:alerts[lang]?.[j]||alerts['en-US'][j]||key;}
+export function chatText(lang,key){if(['settingsHint','globalInfo','globalSecurity'].includes(key))return (globalLabels[lang]||globalLabels['en-US'])[['settingsHint','globalInfo','globalSecurity'].indexOf(key)];const i=keys.indexOf(key);if(i>=0)return parsed[lang]?.[i]||parsed['en-US'][i]||key;const j=alertKeys.indexOf(key);return j<0?key:alerts[lang]?.[j]||alerts['en-US'][j]||key;}
 export function chatAlertCoverage(lang){return alerts[lang]?.length===alertKeys.length && alerts[lang].every(Boolean);}
 export function chatCoverage(lang){return parsed[lang]?.length===keys.length && parsed[lang].every(Boolean);}
 export function applyChatTranslations(root,lang){for(const el of root.querySelectorAll('[data-chat-i18n]')) el.textContent=chatText(lang,el.dataset.chatI18n);for(const el of root.querySelectorAll('[data-chat-placeholder]'))el.placeholder=chatText(lang,el.dataset.chatPlaceholder);}
