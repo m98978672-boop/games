@@ -453,6 +453,18 @@ for (const name of treeTextureNames) {
 }
 const texFns = js.slice(js.indexOf('function treeTextureVariant('), js.indexOf('function buildChunk('));
 const texTest = runInNewContext(`(() => { const T = {LOG:5,BIRCH_LOG:14,PINE_LOG:15,SPRUCE_LOG:16,OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20}; ${texFns}; return [blockTexName(5, {kind:'side'}, 1),blockTexName(5,{kind:'side'},2),blockTexName(5,{kind:'top'},3),blockTexName(20,{kind:'top'},3)]; })()`);
-ok(JSON.stringify(texTest) === JSON.stringify(['log','log-2','log-top','spruce-leaves-3']), 'варианты подключены к граням блоков, торцы брёвен сохранены');
+ok(JSON.stringify(texTest) === JSON.stringify(['log','log','log-top','spruce-leaves']), 'оригинальные текстуры одинаковы на гранях блоков, торцы брёвен сохранены');
+
+const minecraftTextures = {
+  'log': 'log_oak', 'log-top': 'log_oak_top', 'oak-leaves': 'leaves_oak_opaque',
+  'birch-log': 'log_birch', 'birch-log-top': 'log_birch_top', 'birch-leaves': 'leaves_birch_opaque',
+  'spruce-log': 'log_spruce', 'spruce-log-top': 'log_spruce_top', 'spruce-leaves': 'leaves_spruce_opaque',
+};
+for (const [target, source] of Object.entries(minecraftTextures)) {
+  const asset = readFileSync(join(HERE, 'assets', target + '.png'));
+  const original = readFileSync(join(HERE, 'minecraft-textures', source + '.png'));
+  ok(asset.equals(original), `оригинальная текстура ${target} сохранена без изменений`);
+}
+ok(js.includes('foliageTint') && genSource.includes('shutil.copyfile(HERE / "minecraft-textures"'), 'окраска листвы и сохранение оригинальных текстур при генерации');
 
 process.exit(failed ? 1 : 0);

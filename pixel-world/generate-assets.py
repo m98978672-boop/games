@@ -18,6 +18,7 @@
 Запуск:  python3 pixel-world/generate-assets.py
 """
 import random
+import shutil
 import struct
 import zlib
 from pathlib import Path
@@ -1107,6 +1108,15 @@ def main():
     for name, px in tiles.items():
         write_png(ASSETS / f"{name}.png", px)
         print(f"assets/{name}.png  16x16")
+    # Unmodified Bedrock texture files are copied after generated assets.
+    # Their greyscale leaves are tinted at runtime, as in Minecraft.
+    original_textures = {
+        "log": "log_oak", "log-top": "log_oak_top", "oak-leaves": "leaves_oak_opaque",
+        "birch-log": "log_birch", "birch-log-top": "log_birch_top", "birch-leaves": "leaves_birch_opaque",
+        "spruce-log": "log_spruce", "spruce-log-top": "log_spruce_top", "spruce-leaves": "leaves_spruce_opaque",
+    }
+    for target, source in original_textures.items():
+        shutil.copyfile(HERE / "minecraft-textures" / f"{source}.png", ASSETS / f"{target}.png")
     write_png(HERE / "cover.png", make_cover(tiles))
     print("cover.png  512x288")
 
