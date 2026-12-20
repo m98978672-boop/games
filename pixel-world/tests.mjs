@@ -38,6 +38,19 @@ for (const name of SPRITES) {
   ok(size && size.w === 16 && size.h === 16, `assets/${name}.png — 16x16`);
 }
 
+// Новые спрайты: руды, сундук, мечи и опасный моб (все 16x16)
+const EXT = [
+  'coal-block-1', 'coal-block-2', 'coal-block-3',
+  'iron-block-1', 'iron-block-2', 'iron-block-3',
+  'chest', 'sword-wood', 'sword-iron',
+  'mob-monster-face', 'mob-monster-side',
+];
+for (const name of EXT) {
+  const p = join(HERE, 'assets', name + '.png');
+  const size = existsSync(p) ? pngSize(p) : null;
+  ok(size && size.w === 16 && size.h === 16, `assets/${name}.png — 16x16`);
+}
+
 // Ёлочка из трёх картинок: у каждого из трёх вариантов есть top/mid/bottom 16x16
 for (const v of [1, 2, 3]) {
   for (const part of ['top', 'mid', 'bottom']) {
@@ -79,14 +92,14 @@ ok(js.includes('isTreeType') && js.includes("d.type + '-' + d.variant + parts[i]
   'каждое дерево в 3D — три крестовых слоя из трёх картинок (bottom/mid/top)');
 ok(js.includes("'oak'") && js.includes("'birch'") && js.includes("'pine'"),
   'деревья разнообразны: ёлочка, дуб, берёза и сосна');
-ok(js.includes('WORLD_W = 200') && js.includes('WORLD_D = 200'), 'карта в 10 раз больше: 200×200 блоков');
+ok(js.includes('WORLD_W = 512') && js.includes('WORLD_D = 512'), 'карта ещё больше: 512×512 блоков');
 ok(js.includes('T.LOG') && js.includes('T.PLANKS') && js.includes('T.STONEBRICK'),
   'блоки крафта: бревно, доски и каменные кирпичи');
 ok(js.includes('RECIPES') && js.includes('doCraft') && js.includes('pickFactor'),
   'крафт: рецепты, скрафтить и ускорение добычи кирками');
 ok(js.includes('spawnMobs') && js.includes('updateMobs') && js.includes('Свинья') && js.includes('Корова'),
   'мобы: спавн и поведение свиньи, коровы, овцы и курицы');
-ok(js.includes('dist / 16') && !js.includes('dist < 6'), 'спавн без кратера: мягкое сглаживание рельефа у центра');
+ok(js.includes('dist / 20') && js.includes('smooth') && !js.includes('dist < 6'), 'спавн без кратера: мягкое сглаживание рельефа у центра');
 ok(html.includes('crosshair') && html.includes('id="hotbar"') && html.includes('id="start-overlay"'),
   'на странице: прицел, хотбар и стартовый экран 3D');
 
@@ -115,5 +128,45 @@ ok(html.includes('id="inventory"') && html.includes('id="minebar"') && html.incl
   'на странице: инвентарь, полоса добычи и панель крафта');
 ok(js.includes('data-count=') && js.includes('buildHotbar'),
   'хотбар собирает JS: счётчики предметов в слотах');
+
+// Подземный мир: пещеры, руды и данжи среди камня
+ok(js.includes('carveCaves') && js.includes('placeOres') && js.includes('placeDungeons') && js.includes('buildDungeonRoom'),
+  'подземелье: пещеры, руды и данжи генерируются под землёй');
+ok(js.includes('T.COAL') && js.includes('T.IRON') && js.includes('T.CHEST'),
+  'в мире есть руды (уголь, железо) и блок сундука');
+ok(js.includes('dungeonSpawns') && js.includes('mob-monster'),
+  'данжи оставляют сундуки и спавнят опасных мобов');
+
+// Оружие: мечи бьют мобов
+ok(js.includes("'sword'") && js.includes("'isword'") && js.includes('attackMob') && js.includes('killMob'),
+  'оружие: деревянный и железный меч атакуют мобов');
+ok(js.includes("id: 'sword'") && js.includes("id: 'isword'"),
+  'крафт мечей: рецепты деревянного и железного меча');
+
+// Опасные мобы
+ok(js.includes('monster: {') && js.includes("name: 'Зелёный монстр'") && js.includes('hostile: true'),
+  'опасный моб: зелёный монстр с флагом hostile');
+ok(js.includes('updateMonster') && js.includes('damagePlayer'),
+  'опасный моб преследует и наносит урон игроку');
+
+// Солнце статичное (не следует за камерой) + день и ночь
+ok(js.includes('DAY_LENGTH') && js.includes('sunDir.set(') && !js.includes('camera.getWorldDirection(sunDir)'),
+  'солнце статично: не следует за камерой, а медленно ходит по небу');
+ok(js.includes('dayTime') && js.includes('night-overlay') && js.includes('scene.background.copy'),
+  'день и ночь: цикл времени суток и затемнение ночью');
+ok(js.includes("'☀ День'") && js.includes("'🌙 Ночь'"),
+  'на экране показывается время суток (День/Ночь)');
+
+// Здоровье и анимация получения урона
+ok(js.includes('const health') || js.includes('let health') || js.includes('health = 100'),
+  'здоровье игрока: переменная health');
+ok(js.includes('updateHealthHUD') && js.includes('hurt-flash') && js.includes('hurtFlashT'),
+  'анимация урона: красная вспышка и полоска здоровья');
+ok(js.includes('spawnChestLoot'),
+  'лут из сундука попадает в инвентарь');
+
+// Чанковый меш: постройка/ломка не пересобирает весь мир (нет лагов)
+ok(js.includes('markBlockDirty') && js.includes('buildChunk') && !js.includes('rebuildBlocks('),
+  'лагов нет: пересобирается только чанк вокруг изменённого блока');
 
 process.exit(failed ? 1 : 0);
