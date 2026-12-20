@@ -16,12 +16,13 @@ import * as THREE from './vendor/three.module.js';
 
 const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
 const SAVE_KEY = 'pixel-world-3d-save-v4';
-const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11 };
+const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11, SAND: 12, CLAY: 13 };
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
 function treeLayerCount(stage) { return stage <= 1 ? 3 : stage === 2 ? 4 : 5; }
 function treeScale(stage) { return stage <= 1 ? 1.0 : stage === 2 ? 1.28 : 1.6; }
-function treeTopBlocks(stage) { return Math.ceil(treeLayerCount(stage) * treeScale(stage) * 0.8) + 1; }
+function oakTrunkExtension(type, stage) { return type === 'oak' && stage >= 2 ? (stage === 2 ? 1 : 2) : 0; }
+function treeTopBlocks(stage, type) { return Math.ceil(treeLayerCount(stage) * treeScale(stage) * 0.8) + 1 + oakTrunkExtension(type, stage); }
 function setHint(t) { const el = document.getElementById('stage-hint'); if (el) el.textContent = t; }
 const CELL = 16, ATLAS_COLS = 8;
 const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
@@ -29,7 +30,7 @@ const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 const TEXTURES = [
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'grass-block-1', 'grass-block-2', 'grass-block-3',
-  'log', 'log-top', 'planks', 'stonebrick',
+  'log', 'log-top', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'clay',
   'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
   'birch-1-top', 'birch-1-mid', 'birch-1-bottom',
   'pine-1-top', 'pine-1-mid', 'pine-1-bottom',
@@ -43,10 +44,12 @@ const TEXTURES = [
   'spruce-3-top', 'spruce-3-mid', 'spruce-3-bottom',
   'coal-block-1', 'coal-block-2', 'coal-block-3',
   'iron-block-1', 'iron-block-2', 'iron-block-3',
-  'chest', 'sword-wood', 'sword-iron', 'workbench', 'stick', 'wood-pick', 'stone-pick',
+  'chest', 'sword-wood', 'sword-iron', 'workbench', 'stick', 'wood-pick', 'stone-pick', 'iron-pick', 'wood-axe', 'stone-axe', 'wood-shovel', 'stone-shovel',
 ];
 const TOOL_HINTS = {
   grass: 'Блок травы: зажми ЛКМ, чтобы добыть; ПКМ ставит куб травы из инвентаря. Сверху трава, сбоку — кромка как в Minecraft.',
+  sand: 'Песок: быстрее добывается лопатой.',
+  clay: 'Глина: быстрее добывается лопатой.',
   dirt: 'Блок земли: зажми ЛКМ, чтобы добыть; ПКМ ставит куб земли. Копай и строй холмы.',
   stone: 'Камень: добудь его под землёй, зажав ЛКМ (кирка ускоряет). ПКМ ставит куб камня из инвентаря.',
   log: 'Бревно: сруби дерево за ЛКМ по стволу. Из бревна крафтятся доски.',
@@ -64,7 +67,7 @@ const TOOL_HINTS = {
   eraser: 'Убрать: клик ломает блок или убирает дерево, пучок или цветок.',
 };
 const TOOL_KEYS = ['grass', 'dirt', 'stone', 'log', 'planks', 'stonebrick', 'spruce', 'oak', 'birch', 'pine', 'tuft', 'flower', 'eraser', 'sword', 'isword'];
-const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', stone: 'Камень', log: 'Бревно', planks: 'Доски', stonebrick: 'Каменные кирпичи', spruce: 'Ёлочка', oak: 'Дуб', birch: 'Берёза', pine: 'Сосна', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать', stick: 'Палки', wpick: 'Деревянная кирка', spick: 'Каменная кирка' };
+const TOOL_NAMES = { grass: 'Блок травы', dirt: 'Земля', sand: 'Песок', clay: 'Глина', stone: 'Камень', log: 'Бревно', planks: 'Доски', stonebrick: 'Каменные кирпичи', spruce: 'Ёлочка', oak: 'Дуб', birch: 'Берёза', pine: 'Сосна', tuft: 'Пучок травы', flower: 'Цветок', eraser: 'Убрать', stick: 'Палки', wpick: 'Деревянная кирка', spick: 'Каменная кирка' };
 const KEY_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'Backslash', 'BracketLeft', 'BracketRight'];
 
 const $ = (id) => document.getElementById(id);
@@ -103,7 +106,7 @@ let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — 
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
 let inv = null;
-function starterInventory() { return { grass: 0, dirt: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0, workbench: 0 }; }
+function starterInventory() { return { grass: 0, dirt: 0, sand: 0, clay: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0, workbench: 0 }; }
 inv = starterInventory();
 const idx = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
 const inWorld = (x, y, z) => x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D;
@@ -207,6 +210,7 @@ function generateWorld(newSeed) {
   tiles = new Uint8Array(WORLD_W * WORLD_H * WORLD_D);
   decorByKey = new Map();
   dungeonSpawns = [];
+  grassCandidates.clear(); grassClock = 0;
   const coarse = valueNoiseGrid(rand, 5);
   const fine = valueNoiseGrid(rand, 13);
   const heights = new Int32Array(WORLD_W * WORLD_D);
@@ -220,10 +224,12 @@ function generateWorld(newSeed) {
       const smooth = blend * blend * (3 - 2 * blend);   // плавный сглаженный переход: без кратера-стен вокруг спавна
       h = Math.round(26 + (h - 26) * smooth);
       heights[z * WORLD_W + x] = h;
-      // Слои как в Minecraft: трава сверху, ниже земля, глубоко — камень (подземелье), на дне бедрок
+      // Небольшие участки песка и глины появляются только в новых мирах.
+      const surfaceNoise = fine(x / WORLD_W, z / WORLD_D);
+      const surface = dist < 12 ? T.GRASS : surfaceNoise > 0.76 ? T.SAND : surfaceNoise < 0.22 ? T.CLAY : T.GRASS;
       tiles[idx(x, 0, z)] = T.BEDROCK;
       for (let y = 1; y <= h; y++) {
-        tiles[idx(x, y, z)] = y === h ? T.GRASS : (y >= h - 3 ? T.DIRT : T.STONE);
+        tiles[idx(x, y, z)] = y === h ? surface : (y >= h - 3 ? T.DIRT : T.STONE);
       }
     }
   }
@@ -236,6 +242,7 @@ function generateWorld(newSeed) {
     for (let x = 2; x < WORLD_W - 2; x++) {
       if (Math.hypot(x - cx, z - cz) < 4) continue;
       const gy = heights[z * WORLD_W + x];
+      if (tileAt(x, gy, z) !== T.GRASS) continue;
       const r = rand();
       if (r < 0.022 && trees.every(([sx, sz]) => Math.abs(sx - x) + Math.abs(sz - z) >= 4)) {
         const tr = rand();
@@ -253,7 +260,7 @@ function generateWorld(newSeed) {
   respawn();
   stats = { broken: 0, placed: 0 };
   inv = starterInventory();
-  hotbarSlots = Array(9).fill(null); selectedSlot = 0; tool = null;
+  hotbarSlots = Array(9).fill(null); inventoryStacks = Array(36).fill(null); selectedSlot = 0; tool = null;
 }
 function pruneDecor() {
   for (const [key, d] of decorByKey) {
@@ -263,7 +270,7 @@ function pruneDecor() {
 function decorAtCell(x, y, z) {
   const d = decorByKey.get(x + ',' + z);
   if (!d) return null;
-  if (isTreeType(d.type)) { const top = d.gy + treeTopBlocks(d.stage || 1); return (y >= d.gy + 1 && y <= top) ? d : null; }
+  if (isTreeType(d.type)) { const top = d.gy + treeTopBlocks(d.stage || 1, d.type); return (y >= d.gy + 1 && y <= top) ? d : null; }
   return y === d.gy + 1 ? d : null;
 }
 
@@ -336,6 +343,8 @@ const FACE_UV = [[0, 1], [0, 0], [1, 1], [1, 0]];
 function blockTexName(t, face, v) {
   if (t === T.BEDROCK) return 'bedrock';
   if (t === T.STONE) return 'stone-block-' + v;
+  if (t === T.SAND) return 'sand';
+  if (t === T.CLAY) return 'clay';
   if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
@@ -438,9 +447,11 @@ function rebuildDecor() {
       // Дерево растёт в 3 стадии: 1 — маленькое, 2 — побольше, 3 — самое большое (крона выше и шире)
       const stage = d.stage || 1;
       const layers = treeLayerCount(stage), scale = treeScale(stage);
+      const extension = oakTrunkExtension(d.type, stage);
+      for (let j = 0; j < extension; j++) pushCrossQuadScaled(pos, uv, col, ind, d.x, d.gy + 1 + j, d.z, 1, 'oak-trunk');
       for (let i = 0; i < layers; i++) {
         const part = i === 0 ? 'bottom' : (i === layers - 1 ? 'top' : 'mid');
-        const y = d.gy + 1 + i * (scale * 0.8);
+        const y = d.gy + 1 + i * (scale * 0.8) + oakTrunkExtension(d.type, stage);
         pushCrossQuadScaled(pos, uv, col, ind, d.x, y, d.z, scale, d.type + '-' + d.variant + '-' + part);
       }
     } else {
@@ -514,6 +525,8 @@ function buildHand() {
   const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
   const stoneMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['stone-block-1']) });
+  const sandMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['sand']) });
+  const clayMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['clay']) });
   const logMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['log']) });
   const logTopMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['log-top']) });
   const planksMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['planks']) });
@@ -535,6 +548,7 @@ function buildHand() {
   handObjects = {
     grass: mkCube([grassSide, grassSide, grassTop, dirtMat, grassSide, grassSide]),
     dirt: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
+    sand: mkCube(Array(6).fill(sandMat)), clay: mkCube(Array(6).fill(clayMat)),
     stone: mkCube([stoneMat, stoneMat, stoneMat, stoneMat, stoneMat, stoneMat]),
     log: mkCube([logMat, logMat, logTopMat, logTopMat, logMat, logMat]),
     planks: mkCube([planksMat, planksMat, planksMat, planksMat, planksMat, planksMat]),
@@ -550,6 +564,8 @@ function buildHand() {
     workbench: mkCube(Array(6).fill(new THREE.MeshBasicMaterial({ map: texFromImage(images['workbench']) }))),
     sword: mkPlane('sword-wood'),
     isword: mkPlane('sword-iron'),
+    wpick: mkPlane('wood-pick'), spick: mkPlane('stone-pick'), ipick: mkPlane('iron-pick'),
+    waxe: mkPlane('wood-axe'), saxe: mkPlane('stone-axe'), wshovel: mkPlane('wood-shovel'), sshovel: mkPlane('stone-shovel'),
   };
   for (const o of Object.values(handObjects)) { o.visible = false; handGroup.add(o); }
 }
@@ -695,13 +711,14 @@ function doPlace() {
   if (tool === 'sword' || tool === 'isword') return false;   // меч не ставит блоки
   swingT = 1;
   playSwing();
-  const blockTile = { grass: T.GRASS, dirt: T.DIRT, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
+  const blockTile = { grass: T.GRASS, dirt: T.DIRT, sand: T.SAND, clay: T.CLAY, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
   if (blockTile) {
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ по блоку'); return false; }
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
     if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.AIR) { playError(); return false; }
     if (decorAtCell(x, y, z) || cellOverlapsPlayer(x, y, z)) { playError(); return false; }
     tiles[idx(x, y, z)] = blockTile;
+    if (blockTile === T.DIRT) grassCandidates.set(x + ',' + y + ',' + z, grassClock + 12 + Math.random() * 8);
     inv[tool]--; updateInventoryUI();
     playPlace();
     markBlockDirty(x, y, z);
@@ -731,6 +748,8 @@ function doPlace() {
 const ITEM_DEFS = [
   { type: 'grass', name: 'Трава', img: 'assets/grass-block-1.png' },
   { type: 'dirt', name: 'Земля', img: 'assets/dirt-block-1.png' },
+  { type: 'sand', name: 'Песок', img: 'assets/sand.png' },
+  { type: 'clay', name: 'Глина', img: 'assets/clay.png' },
   { type: 'stone', name: 'Камень', img: 'assets/stone-block-1.png' },
   { type: 'log', name: 'Бревно', img: 'assets/log.png' },
   { type: 'planks', name: 'Доски', img: 'assets/planks.png' },
@@ -744,6 +763,11 @@ const ITEM_DEFS = [
   { type: 'stick', name: 'Палки', img: 'assets/stick.png', placeable: false, note: 'для кирок' },
   { type: 'wpick', name: 'Деревянная кирка', img: 'assets/wood-pick.png', placeable: false, note: 'камень ×1.8' },
   { type: 'spick', name: 'Каменная кирка', img: 'assets/stone-pick.png', placeable: false, note: 'камень ×2.8' },
+  { type: 'ipick', name: 'Железная кирка', img: 'assets/iron-pick.png' },
+  { type: 'waxe', name: 'Деревянный топор', img: 'assets/wood-axe.png' },
+  { type: 'saxe', name: 'Каменный топор', img: 'assets/stone-axe.png' },
+  { type: 'wshovel', name: 'Деревянная лопата', img: 'assets/wood-shovel.png' },
+  { type: 'sshovel', name: 'Каменная лопата', img: 'assets/stone-shovel.png' },
   { type: 'coal', name: 'Уголь', img: 'assets/coal-block-1.png', placeable: false, note: 'руда' },
   { type: 'iron', name: 'Железо', img: 'assets/iron-block-1.png', placeable: false, note: 'руда' },
   { type: 'sword', name: 'Деревянный меч', img: 'assets/sword-wood.png', placeable: false, note: 'урон по мобам' },
@@ -752,7 +776,46 @@ const ITEM_DEFS = [
   { type: 'workbench', name: 'Верстак', img: 'assets/workbench.png' },
 ];
 function itemDef(type) { return ITEM_DEFS.find((d) => d.type === type); }
+const BLOCK_ICON_TEXTURES = {
+  grass: ['grass-top-1', 'grass-block-1'], dirt: ['dirt-block-1', 'dirt-block-1'],
+  stone: ['stone-block-1', 'stone-block-1'], sand: ['sand', 'sand'], clay: ['clay', 'clay'],
+  log: ['log-top', 'log'], planks: ['planks', 'planks'], stonebrick: ['stonebrick', 'stonebrick'],
+  chest: ['chest', 'chest'], workbench: ['workbench', 'workbench'],
+};
+const itemIconCache = new Map();
+function itemIcon(type) {
+  const def = itemDef(type), faces = BLOCK_ICON_TEXTURES[type];
+  if (!def) return '';
+  if (itemIconCache.has(type)) return itemIconCache.get(type);
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+  if (!faces) {
+    const source = images[def.img.replace(/^assets\//, '').replace(/\.png$/, '')];
+    if (!source) return def.img;
+    // Пиксельный инструмент остаётся узнаваемым, но получает тонкую объёмную кромку.
+    const silhouette = document.createElement('canvas'); silhouette.width = silhouette.height = 16;
+    const sc = silhouette.getContext('2d'); sc.imageSmoothingEnabled = false;
+    sc.drawImage(source, 0, 0, 16, 16); sc.globalCompositeOperation = 'source-in';
+    sc.fillStyle = '#302a26'; sc.fillRect(0, 0, 16, 16);
+    ctx.drawImage(silhouette, 11, 13, 44, 44);
+    ctx.drawImage(silhouette, 10, 12, 44, 44);
+    ctx.drawImage(source, 7, 7, 44, 44);
+    const url = c.toDataURL('image/png'); itemIconCache.set(type, url); return url;
+  }
+  if (!images[faces[0]] || !images[faces[1]]) return def.img;
+  // Каждая сторона — текстурированный параллелограмм, с разной освещённостью.
+  function face(img, matrix, points, shade) {
+    ctx.save(); ctx.transform(...matrix); ctx.drawImage(img, 0, 0, 16, 16); ctx.restore();
+    if (shade) { ctx.save(); ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = 'rgba(0,0,0,' + shade + ')'; ctx.fill(); ctx.restore(); }
+  }
+  face(images[faces[1]], [26/16, 13/16, 0, 25/16, 6, 19], [[6,19],[32,32],[32,57],[6,44]], .25);
+  face(images[faces[1]], [26/16, -13/16, 0, 25/16, 32, 32], [[32,32],[58,19],[58,44],[32,57]], .4);
+  face(images[faces[0]], [26/16, 13/16, -26/16, 13/16, 32, 6], [[32,6],[58,19],[32,32],[6,19]], 0);
+  const url = c.toDataURL('image/png'); itemIconCache.set(type, url); return url;
+}
 let hotbarSlots = Array(9).fill(null), selectedSlot = 0;
+let inventoryStacks = Array(36).fill(null), selectedFrom = null, moveOne = false;
+const STACK_LIMIT = 64;
 function buildHotbar() {
   const bar = $('hotbar');
   bar.innerHTML = '';
@@ -761,7 +824,7 @@ function buildHotbar() {
     b.type = 'button'; b.setAttribute('aria-label', 'Ячейка ' + (i + 1) + (type ? ': ' + itemDef(type).name : ': пусто'));
     b.setAttribute('aria-pressed', String(i === selectedSlot));
     const def = itemDef(type);
-    b.innerHTML = (def ? '<img class="px" src="' + def.img + '" width="40" height="40" alt=""><span class="count">' + inv[type] + '</span>' : '') + '<b>' + (i + 1) + '</b>';
+    b.innerHTML = (def ? '<img class="px" src="' + itemIcon(type) + '" width="40" height="40" alt=""><span class="count">' + inventoryStacks[i].count + '</span>' : '') + '<b>' + (i + 1) + '</b>';
     b.addEventListener('click', () => selectSlot(i));
     bar.appendChild(b);
   });
@@ -771,44 +834,91 @@ function buildHotbar() {
   bar.appendChild(b);
 }
 let selectedItem = null;
-function slotContents(type) {
-  const def = itemDef(type);
-  return def && inv[type] > 0 ? '<img class="px" src="' + def.img + '" alt=""><span class="mc-count">' + inv[type] + '</span>' : '';
+function slotContents(stack) {
+  const def = stack && itemDef(stack.type);
+  return def ? '<img class="px" src="' + itemIcon(stack.type) + '" alt=""><span class="mc-count">' + stack.count + '</span>' : '';
+}
+// inv остаётся общим счётчиком для мира; ячейки сохраняют распределение стопок.
+function reconcileStacks() {
+  for (const def of ITEM_DEFS) {
+    const type = def.type, target = Math.max(0, Math.floor(inv[type] || 0));
+    let have = inventoryStacks.reduce((n, stack) => n + (stack && stack.type === type ? stack.count : 0), 0);
+    let remove = have - target;
+    const order = [selectedFrom, selectedSlot, ...Array.from({length: 36}, (_, i) => i)].filter((v, i, a) => Number.isInteger(v) && a.indexOf(v) === i);
+    for (const i of order) {
+      const stack = inventoryStacks[i]; if (remove <= 0) break;
+      if (!stack || stack.type !== type) continue;
+      const n = Math.min(remove, stack.count); stack.count -= n; remove -= n;
+      if (!stack.count) inventoryStacks[i] = null;
+    }
+    let add = Math.max(0, target - have);
+    for (const stack of inventoryStacks) if (add && stack && stack.type === type && stack.count < STACK_LIMIT) {
+      const n = Math.min(add, STACK_LIMIT - stack.count); stack.count += n; add -= n;
+    }
+    for (let i = 0; add && i < inventoryStacks.length; i++) if (!inventoryStacks[i]) {
+      const n = Math.min(add, STACK_LIMIT); inventoryStacks[i] = {type, count: n}; add -= n;
+    }
+    // Если все ячейки заняты, не теряем ранее добытые ресурсы.
+    if (add) { const stack = inventoryStacks.find(v => v && v.type === type); if (stack) stack.count += add; }
+  }
+  hotbarSlots = inventoryStacks.slice(0, 9).map(stack => stack ? stack.type : null);
+}
+function moveStack(from, to, one) {
+  if (from === to || from < 0 || to < 0 || from >= 36 || to >= 36) return false;
+  const src = inventoryStacks[from], dst = inventoryStacks[to];
+  if (!src) return false;
+  if (dst && dst.type !== src.type) {
+    if (one) return false;
+    inventoryStacks[from] = dst; inventoryStacks[to] = src; return true;
+  }
+  const amount = Math.min(one ? 1 : src.count, dst ? Math.max(0, STACK_LIMIT - dst.count) : STACK_LIMIT);
+  if (!amount) return false;
+  if (dst) dst.count += amount; else inventoryStacks[to] = {type: src.type, count: amount};
+  src.count -= amount; if (!src.count) inventoryStacks[from] = null;
+  return true;
 }
 function selectSlot(i) { selectedSlot = i; selectTool(hotbarSlots[i]); updateInventoryUI(); scheduleSave(); }
+let pointerDrag = null, suppressSlotClick = false;
+function clickInventorySlot(i, single = moveOne) {
+  const stack = inventoryStacks[i];
+  if (selectedFrom !== null && selectedFrom !== i) {
+    if (moveStack(selectedFrom, i, single)) { selectedFrom = null; selectedItem = null; updateInventoryUI(); scheduleSave(); return; }
+  }
+  if (selectedFrom === i) { selectedFrom = null; selectedItem = null; }
+  else { selectedFrom = stack ? i : null; selectedItem = stack ? stack.type : null; }
+  if (i < 9) selectedSlot = i;
+  updateInventoryUI();
+}
+function makeInventorySlot(i) {
+  const stack = inventoryStacks[i], def = stack && itemDef(stack.type);
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'mc-slot'; b.dataset.stackSlot = String(i);
+  b.innerHTML = slotContents(stack);
+  b.classList.toggle('mc-active', i < 9 && selectedSlot === i);
+  b.classList.toggle('mc-selected', selectedFrom === i);
+  b.setAttribute('aria-label', (i < 9 ? 'Хотбар ' + (i + 1) : 'Инвентарь ' + (i - 8)) + (def ? ': ' + def.name + ' ×' + stack.count : ': пусто'));
+  b.title = def ? def.name + ' ×' + stack.count : 'Пустая ячейка';
+  b.addEventListener('pointerdown', e => { if (e.button === 0 && stack) pointerDrag = {from: i, x: e.clientX, y: e.clientY}; });
+  b.addEventListener('click', () => { if (suppressSlotClick) { suppressSlotClick = false; return; } clickInventorySlot(i); });
+  b.addEventListener('contextmenu', e => { e.preventDefault(); clickInventorySlot(i, true); });
+  return b;
+}
+document.addEventListener('pointerup', e => {
+  if (!pointerDrag) return;
+  const drag = pointerDrag; pointerDrag = null;
+  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+  const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-stack-slot]');
+  if (!target) return;
+  suppressSlotClick = true; setTimeout(() => { suppressSlotClick = false; }, 0);
+  if (moveStack(drag.from, Number(target.dataset.stackSlot), moveOne)) {
+    selectedFrom = null; selectedItem = null; updateInventoryUI(); scheduleSave();
+  }
+});
+document.addEventListener('pointercancel', () => { pointerDrag = null; });
 function buildInventoryUI() {
   const box = $('inventory'); if (!box) return;
-  box.innerHTML = '';
-  const items = ITEM_DEFS.filter(def => inv[def.type] > 0 && !hotbarSlots.includes(def.type));
-  for (let i = 0; i < 27; i++) {
-    const def = items[i]; const b = document.createElement('button');
-    b.type = 'button'; b.className = 'mc-slot';
-    b.setAttribute('aria-label', def ? def.name + ': ' + inv[def.type] : 'Пустая ячейка инвентаря');
-    if (def) {
-      b.innerHTML = slotContents(def.type); b.title = def.name;
-      b.classList.toggle('mc-selected', selectedItem === def.type);
-      b.addEventListener('click', () => { selectedItem = selectedItem === def.type ? null : def.type; updateInventoryUI(); });
-    } else b.disabled = true;
-    box.appendChild(b);
-  }
-  const bar = $('inventory-hotbar'); bar.innerHTML = '';
-  hotbarSlots.forEach((type, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'mc-slot';
-    b.innerHTML = slotContents(type);
-    b.classList.toggle('mc-active', selectedSlot === i);
-    b.classList.toggle('mc-selected', !!type && selectedItem === type);
-    b.setAttribute('aria-label', 'Хотбар ' + (i + 1) + (type ? ': ' + itemDef(type).name : ': пусто'));
-    b.title = type ? itemDef(type).name : 'Пустая ячейка хотбара';
-    b.addEventListener('click', () => {
-      if (selectedItem && inv[selectedItem] > 0 && selectedItem !== type) {
-        const old = hotbarSlots.indexOf(selectedItem);
-        if (old !== -1) hotbarSlots[old] = type || null;
-        hotbarSlots[i] = selectedItem; selectedItem = null;
-      } else if (type) selectedItem = selectedItem === type ? null : type;
-      selectSlot(i);
-    });
-    bar.appendChild(b);
-  });
+  box.innerHTML = ''; $('inventory-hotbar').innerHTML = '';
+  for (let i = 9; i < 36; i++) box.appendChild(makeInventorySlot(i));
+  for (let i = 0; i < 9; i++) $('inventory-hotbar').appendChild(makeInventorySlot(i));
   $('selected-item').textContent = selectedItem && itemDef(selectedItem) ? itemDef(selectedItem).name : 'Выбери предмет';
   $('inv-drop-selected').disabled = !selectedItem || !(inv[selectedItem] > 0);
 }
@@ -821,11 +931,8 @@ function discardItem(type) {
   updateInventoryUI(); scheduleSave();
 }
 function updateInventoryUI() {
-  for (let i = 0; i < hotbarSlots.length; i++) if (hotbarSlots[i] && !(inv[hotbarSlots[i]] > 0)) hotbarSlots[i] = null;
-  // New pickups fill empty slots; the player can rearrange them in the inventory.
-  for (const def of ITEM_DEFS) if (inv[def.type] > 0 && !hotbarSlots.includes(def.type)) {
-    const empty = hotbarSlots.indexOf(null); if (empty !== -1) hotbarSlots[empty] = def.type;
-  }
+  reconcileStacks();
+  if (selectedFrom !== null && !inventoryStacks[selectedFrom]) { selectedFrom = null; selectedItem = null; }
   tool = hotbarSlots[selectedSlot];
   for (const [key, obj] of Object.entries(handObjects)) obj.visible = key === tool;
   buildHotbar();
@@ -841,6 +948,11 @@ const RECIPES = [
   { id: 'workbench', out: 'workbench', outN: 1, needs: { planks: 4 } },
   { table: true, id: 'wpick', out: 'wpick', outN: 1, needs: { planks: 3, stick: 2 } },
   { table: true, id: 'spick', out: 'spick', outN: 1, needs: { stone: 3, stick: 2 } },
+  { table: true, id: 'ipick', out: 'ipick', outN: 1, needs: { iron: 3, stick: 2 } },
+  { table: true, id: 'waxe', out: 'waxe', outN: 1, needs: { planks: 3, stick: 2 } },
+  { table: true, id: 'saxe', out: 'saxe', outN: 1, needs: { stone: 3, stick: 2 } },
+  { table: true, id: 'wshovel', out: 'wshovel', outN: 1, needs: { planks: 1, stick: 2 } },
+  { table: true, id: 'sshovel', out: 'sshovel', outN: 1, needs: { stone: 1, stick: 2 } },
   { table: true, id: 'stonebrick', out: 'stonebrick', outN: 4, needs: { stone: 4 } },
   { table: true, id: 'sword', out: 'sword', outN: 1, needs: { planks: 2, stick: 1 } },
   { table: true, id: 'isword', out: 'isword', outN: 1, needs: { iron: 2, stick: 1 } },
@@ -857,6 +969,10 @@ const CRAFT_PATTERNS = {
   workbench: [['planks', 'planks'], ['planks', 'planks']],
   wpick: [['planks', 'planks', 'planks'], [null, 'stick', null], [null, 'stick', null]],
   spick: [['stone', 'stone', 'stone'], [null, 'stick', null], [null, 'stick', null]],
+  ipick: [['iron', 'iron', 'iron'], [null, 'stick', null], [null, 'stick', null]],
+  waxe: [['planks', 'planks'], ['planks', 'stick'], [null, 'stick']],
+  saxe: [['stone', 'stone'], ['stone', 'stick'], [null, 'stick']],
+  wshovel: [['planks'], ['stick'], ['stick']], sshovel: [['stone'], ['stick'], ['stick']],
   stonebrick: [['stone', 'stone'], ['stone', 'stone']],
   sword: [['planks'], ['planks'], ['stick']], isword: [['iron'], ['iron'], ['stick']],
 };
@@ -889,7 +1005,7 @@ function updateCraftUI() {
     const type = craftCells[i], b = document.createElement('button');
     b.type = 'button'; b.className = 'mc-slot';
     const def = itemDef(type);
-    b.innerHTML = def ? '<img class="px" src="' + def.img + '" alt="">' : '';
+    b.innerHTML = def ? '<img class="px" src="' + itemIcon(type) + '" alt="">' : '';
     b.setAttribute('aria-label', 'Крафт ' + (i + 1) + (def ? ': ' + def.name : ': пусто'));
     b.addEventListener('click', () => {
       if (type && (!selectedItem || selectedItem === type)) craftCells[i] = null;
@@ -902,7 +1018,7 @@ function updateCraftUI() {
     grid.appendChild(b);
   }
   const match = currentCraftRecipe();
-  result.innerHTML = match ? '<img class="px" src="' + itemDef(match.out).img + '" alt=""><span class="mc-count">' + match.outN + '</span>' : '';
+  result.innerHTML = match ? '<img class="px" src="' + itemIcon(match.out) + '" alt=""><span class="mc-count">' + match.outN + '</span>' : '';
   result.disabled = !match; result.title = match ? itemDef(match.out).name : 'Нет подходящего рецепта';
   result.setAttribute('aria-label', match ? 'Создать: ' + itemDef(match.out).name : 'Нет подходящего рецепта');
   recipes.innerHTML = '';
@@ -912,7 +1028,7 @@ function updateCraftUI() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mc-recipe';
     b.title = itemDef(r.out).name + ' — ' + Object.entries(r.needs).map(([t, n]) => itemDef(t).name + ' ×' + n).join(', ');
     b.setAttribute('aria-label', 'Рецепт: ' + b.title); b.disabled = !canCraft(r);
-    b.innerHTML = '<img class="px" src="' + itemDef(r.out).img + '" alt="">';
+    b.innerHTML = '<img class="px" src="' + itemIcon(r.out) + '" alt="">';
     b.addEventListener('click', () => {
       craftCells = Array(9).fill(null);
       pattern.forEach((row, y) => row.forEach((type, x) => { craftCells[y * size + x] = type; }));
@@ -926,6 +1042,7 @@ $('craft-result').addEventListener('click', () => {
   craftCells = Array(9).fill(null); doCraft(recipe.id);
 });
 $('inv-drop-selected').addEventListener('click', () => { if (selectedItem) discardItem(selectedItem); });
+$('inv-move-mode').addEventListener('click', () => { moveOne = !moveOne; $('inv-move-mode').textContent = moveOne ? 'По одному' : 'Вся стопка'; $('inv-move-mode').setAttribute('aria-pressed', String(moveOne)); });
 $('recipe-toggle').addEventListener('click', () => {
   const panel = $('recipe-panel');
   panel.hidden = !panel.hidden;
@@ -957,18 +1074,18 @@ function buildDropMaterials() {
   const logM = cube('log');
   dropMats = {
     grass: [cube('grass-block-1'), cube('grass-block-1'), cube('grass-top-1'), dirtM, cube('grass-block-1'), cube('grass-block-1')],
-    dirt: dirtM, stone: cube('stone-block-1'),
+    dirt: dirtM, sand: cube('sand'), clay: cube('clay'), stone: cube('stone-block-1'),
     log: [logM, logM, cube('log-top'), cube('log-top'), logM, logM],
     planks: cube('planks'), stonebrick: cube('stonebrick'),
     spruce: plane('spruce-1-mid'), oak: plane('oak-1-mid'), birch: plane('birch-1-mid'), pine: plane('pine-1-mid'),
     tuft: plane('tuft-1'), flower: plane('flower-1'),
     coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'), workbench: cube('workbench'),
-    stick: plane('stick'), wpick: plane('wood-pick'), spick: plane('stone-pick'), sword: plane('sword-wood'), isword: plane('sword-iron'),
+    stick: plane('stick'), wpick: plane('wood-pick'), spick: plane('stone-pick'), ipick: plane('iron-pick'), waxe: plane('wood-axe'), saxe: plane('stone-axe'), wshovel: plane('wood-shovel'), sshovel: plane('stone-shovel'), sword: plane('sword-wood'), isword: plane('sword-iron'),
   };
 }
 function spawnDrop(type, x, y, z, pickupDelay = 0) {
   if (!dropMats) return;
-  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['stick', 'wpick', 'spick', 'sword', 'isword'].includes(type);
+  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['stick', 'wpick', 'spick', 'ipick', 'waxe', 'saxe', 'wshovel', 'sshovel', 'sword', 'isword'].includes(type);
   const mesh = new THREE.Mesh(isPlane ? dropPlaneGeo : dropCubeGeo, dropMats[type]);
   mesh.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
   mesh.rotation.y = Math.random() * 3;
@@ -1023,6 +1140,43 @@ function updateDrops(dt, nowSec) {
   }
 }
 
+/* Короткоживущие пиксельные осколки, материалы и геометрия переиспользуются. */
+const breakParticles = [], particleMaterials = new Map();
+const particleGeometry = new THREE.BoxGeometry(1, 1, 1);
+const MAX_BREAK_PARTICLES = 96;
+function particleTextureForHit(hit) {
+  if (hit.type === 'decor') {
+    const d = hit.decor;
+    return isTreeType(d.type) ? 'log' : d.type + '-' + d.variant;
+  }
+  return blockTexName(hit.tile, {kind: 'side'}, 1);
+}
+function spawnBreakParticles(hit, count) {
+  const name = particleTextureForHit(hit);
+  if (!particleMaterials.has(name)) particleMaterials.set(name, new THREE.MeshBasicMaterial({ map: texFromImage(images[name]), alphaTest: 0.4 }));
+  const material = particleMaterials.get(name);
+  for (let i = 0; i < count; i++) {
+    if (breakParticles.length >= MAX_BREAK_PARTICLES) { const old = breakParticles.shift(); scene.remove(old.mesh); }
+    const mesh = new THREE.Mesh(particleGeometry, material);
+    const size = 0.075 + Math.random() * 0.09;
+    mesh.scale.setScalar(size);
+    mesh.position.set(hit.cell[0] + 0.2 + Math.random() * 0.6, hit.cell[1] + 0.25 + Math.random() * 0.5, hit.cell[2] + 0.2 + Math.random() * 0.6);
+    mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); scene.add(mesh);
+    breakParticles.push({ mesh, life: 0.45 + Math.random() * 0.45,
+      velocity: new THREE.Vector3((Math.random() - 0.5) * 3, 1.2 + Math.random() * 2.8, (Math.random() - 0.5) * 3) });
+  }
+}
+function updateBreakParticles(dt) {
+  for (let i = breakParticles.length - 1; i >= 0; i--) {
+    const p = breakParticles[i]; p.life -= dt;
+    p.velocity.y -= 10 * dt; p.mesh.position.addScaledVector(p.velocity, dt);
+    p.mesh.rotation.x += dt * 4; p.mesh.rotation.y += dt * 3;
+    p.mesh.scale.multiplyScalar(Math.max(0, 1 - dt * 1.1));
+    if (p.life <= 0) { scene.remove(p.mesh); breakParticles.splice(i, 1); }
+  }
+}
+function clearBreakParticles() { for (const p of breakParticles) scene.remove(p.mesh); breakParticles.length = 0; }
+
 /* добыча удержанием ЛКМ: прогресс, трещины, прочность блоков (бедрок не добывается) */
 const crackMesh = new THREE.Mesh(
   new THREE.BoxGeometry(1.02, 1.02, 1.02),
@@ -1040,6 +1194,8 @@ function hardnessOf(hit) {
   if (hit.type === 'decor') return isTreeType(hit.decor.type) ? 0.3 : 0.18;
   if (hit.tile === T.GRASS) return 0.5;
   if (hit.tile === T.DIRT) return 0.45;
+  if (hit.tile === T.SAND) return 0.5;
+  if (hit.tile === T.CLAY) return 0.6;
   if (hit.tile === T.LOG) return 1.1;
   if (hit.tile === T.PLANKS) return 1.0;
   if (hit.tile === T.STONE) return 1.7;
@@ -1051,12 +1207,18 @@ function hardnessOf(hit) {
   return Infinity;   // бедрок
 }
 // Кирки из крафта ускоряют добычу: каменная — камень в 2.8 раза, деревянная — в 1.8.
+function canHarvest(tile, heldTool) {
+  if (tile === T.IRON) return heldTool === 'spick' || heldTool === 'ipick';
+  if ([T.STONE, T.STONEBRICK, T.COAL].includes(tile)) return ['wpick', 'spick', 'ipick'].includes(heldTool);
+  return true;
+}
 function pickFactor(hit) {
-  const sp = inv.spick > 0, wp = inv.wpick > 0;
-  if (!sp && !wp) return 1;
-  if (hit.type === 'block' && (hit.tile === T.STONE || hit.tile === T.STONEBRICK || hit.tile === T.COAL || hit.tile === T.IRON || hit.tile === T.CHEST)) return sp ? 2.8 : 1.8;
-  if (hit.type === 'block' && (hit.tile === T.LOG || hit.tile === T.PLANKS)) return sp ? 1.6 : 1.35;
-  return 1.3;
+  if (hit.type === 'block' && [T.STONE, T.STONEBRICK, T.COAL, T.IRON].includes(hit.tile))
+    return tool === 'ipick' ? 4 : tool === 'spick' ? 2.8 : tool === 'wpick' ? 1.8 : 1;
+  if ((hit.type === 'decor' && isTreeType(hit.decor.type)) || (hit.type === 'block' && [T.LOG, T.PLANKS, T.WORKBENCH, T.CHEST].includes(hit.tile)))
+    return tool === 'saxe' ? 2.8 : tool === 'waxe' ? 1.8 : 1;
+  if (hit.type === 'block' && [T.DIRT, T.GRASS, T.SAND, T.CLAY].includes(hit.tile)) return tool === 'sshovel' ? 2.8 : tool === 'wshovel' ? 1.8 : 1;
+  return 1;
 }
 function setMineBar(p) {
   const bar = $('minebar'), fill = $('minefill');
@@ -1071,6 +1233,8 @@ function resetMine() {
 }
 function completeMine(hit) {
   swingT = 1;
+  if (hit.type === 'block' && cellOverlapsPlayer(...hit.cell)) return;
+  spawnBreakParticles(hit, 12);
   if (hit.type === 'decor') {
     const d = hit.decor;
     decorByKey.delete(d.x + ',' + d.z);
@@ -1089,8 +1253,8 @@ function completeMine(hit) {
     let kind = null;
     if (was === T.CHEST) spawnChestLoot(x + 0.5, y + 0.7, z + 0.5);
     else {
-      kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
-      if (kind) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
+      kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.SAND]: 'sand', [T.CLAY]: 'clay', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
+      if (kind && canHarvest(was, tool)) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
     }
     playBreak(kind || 'dirt');
     markBlockDirty(x, y, z);
@@ -1120,6 +1284,7 @@ function mineTick(dt) {
     crackMesh.material.map = crackTexs[stage] || crackTexs[0];
     crackMesh.material.needsUpdate = true;
     playMineTick();
+    spawnBreakParticles(hit, 3);
   }
   crackMesh.visible = true;
   setMineBar(mineProgress);
@@ -1130,23 +1295,33 @@ function mineTick(dt) {
 }
 
 /* распространение травы: открытая поверхность земли рядом с травой зарастает (трава — только сверху) */
-let spreadTimer = 0;
+let spreadTimer = 0, grassClock = 0;
+const grassCandidates = new Map();
+function growGrassAt(x, y, z) {
+  if (!inWorld(x, y, z) || tileAt(x, y, z) !== T.DIRT || groundTopAt(x, z, WORLD_H - 1) !== y + 1) return false;
+  tiles[idx(x, y, z)] = T.GRASS; return true;
+}
 function spreadGrass(dt) {
-  spreadTimer += dt;
-  if (spreadTimer < 1.6) return;
+  grassClock += dt; spreadTimer += dt;
+  if (spreadTimer < 1) return;
   spreadTimer = 0;
-  let changed = false;
-  const dirtyCols = new Set();
-  for (let z = 1; z < WORLD_D - 1; z++) for (let x = 1; x < WORLD_W - 1; x++) {
-    let top = -1;
-    for (let y = WORLD_H - 1; y >= 0; y--) if (isSolid(x, y, z)) { top = y; break; }
-    if (top < 0 || tiles[idx(x, top, z)] !== T.DIRT) continue;
-    if (isSolid(x, top + 1, z)) continue;
-    const nearGrass = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
-      tileAt(x + dx, top, z + dz) === T.GRASS || tileAt(x + dx, top + 1, z + dz) === T.GRASS);
-    if (nearGrass) { tiles[idx(x, top, z)] = T.GRASS; changed = true; dirtyCols.add(x + ',' + top + ',' + z); }
+  const changed = [];
+  for (const [key, due] of grassCandidates) {
+    if (due > grassClock || changed.length >= 4) continue;
+    const [x, y, z] = key.split(',').map(Number);
+    if (growGrassAt(x, y, z)) changed.push([x, y, z]);
+    grassCandidates.delete(key);
   }
-  if (changed) { for (const k of dirtyCols) { const [a, b, c] = k.split(',').map(Number); markBlockDirty(a, b, c); } scheduleSave(); }
+  // Независимые выборки открытых поверхностей также восстанавливают рост после загрузки.
+  for (let i = 0; i < 100 && changed.length < 4; i++) {
+    const x = Math.floor(player.pos.x) + Math.floor(Math.random() * 25) - 12;
+    const z = Math.floor(player.pos.z) + Math.floor(Math.random() * 25) - 12;
+    if (x < 0 || x >= WORLD_W || z < 0 || z >= WORLD_D) continue;
+    const y = groundTopAt(x, z, WORLD_H - 1) - 1;
+    if (tileAt(x, y, z) === T.DIRT && !grassCandidates.has(x + ',' + y + ',' + z) && Math.random() < .15 && growGrassAt(x, y, z)) changed.push([x, y, z]);
+  }
+  for (const [x, y, z] of changed) markBlockDirty(x, y, z);
+  if (changed.length) scheduleSave();
 }
 
 /* ------------------------------------------------------------ мобы: свинья, корова, овца и курица */
@@ -1485,7 +1660,7 @@ function decodeTilesRle(bin) {
   const bytes = new Uint8Array(WORLD_W * WORLD_H * WORLD_D); let offset = 0;
   for (let i = 0; i < bin.length; i += 2) {
     const run = bin.charCodeAt(i), value = bin.charCodeAt(i + 1);
-    if (!run || offset + run > bytes.length || value > T.WORKBENCH) throw new Error('Invalid world');
+    if (!run || offset + run > bytes.length || value > T.CLAY) throw new Error('Invalid world');
     bytes.fill(value, offset, offset + run); offset += run;
   }
   if (offset !== bytes.length) throw new Error('Incomplete world');
@@ -1495,7 +1670,7 @@ function serialize() {
   return JSON.stringify({
     seed, tilesRleB64: encodeTilesRle(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool, inv, health, hotbarSlots, selectedSlot,
+    stats, tool, inv, health, hotbarSlots, inventoryStacks, selectedSlot,
   });
 }
 let saveTimer = 0;
@@ -1511,12 +1686,16 @@ function startTreeFall(d) {
   const layers = treeLayerCount(stage), scale = treeScale(stage);
   const cx = d.x + 0.5, cz = d.z + 0.5;
   const ground = groundTopAt(d.x, d.z, WORLD_H - 1);
+  for (let j = 0; j < oakTrunkExtension(d.type, stage); j++) {
+    const m = makeTreePlane('oak-trunk'); m.position.set(cx, d.gy + 1.5 + j, cz); scene.add(m);
+    fallingTrees.push({ mesh: m, vy: 0, t: 0, baseScale: 1, isTrunk: false, topLayer: false, type: d.type, x: cx, z: cz, ground });
+  }
   for (let i = 0; i < layers; i++) {
     const part = i === 0 ? 'bottom' : (i === layers - 1 ? 'top' : 'mid');
     const tex = d.type + '-' + d.variant + '-' + part;
     if (!images[tex]) continue;
     const m = makeTreePlane(tex);
-    const y = d.gy + 1 + i * (scale * 0.85);
+    const y = d.gy + 1 + i * (scale * 0.8) + oakTrunkExtension(d.type, stage);
     m.position.set(cx, y + scale * 0.5, cz);
     m.scale.set(scale, scale, 1);
     scene.add(m);
@@ -1550,7 +1729,7 @@ let invOpen = false;
 function toggleInventory(force) {
   const ov = $('inv-overlay'); if (!ov) return;
   invOpen = (force === undefined) ? !invOpen : !!force;
-  craftCells = Array(9).fill(null); selectedItem = null;
+  craftCells = Array(9).fill(null); selectedItem = null; selectedFrom = null;
   $('recipe-panel').hidden = true; $('recipe-toggle').setAttribute('aria-expanded', 'false');
   ov.hidden = !invOpen;
   if (invOpen) { heldAction = null; for (const key of Object.keys(keys)) keys[key] = false; if (document.pointerLockElement) document.exitPointerLock(); }
@@ -1605,7 +1784,18 @@ function loadWorld() {
     if (typeof data.health === 'number') health = data.health;
     if (data.tool) tool = data.tool;
     if (data.inv) inv = Object.assign(starterInventory(), data.inv);
-    if (Array.isArray(data.hotbarSlots)) hotbarSlots = Array.from({length: 9}, (_, i) => itemDef(data.hotbarSlots[i]) ? data.hotbarSlots[i] : null);
+    inventoryStacks = Array(36).fill(null);
+    if (Array.isArray(data.inventoryStacks)) {
+      inventoryStacks = Array.from({length: 36}, (_, i) => {
+        const v = data.inventoryStacks[i];
+        return v && itemDef(v.type) && Number.isSafeInteger(v.count) && v.count > 0 ? {type: v.type, count: v.count} : null;
+      });
+    } else if (Array.isArray(data.hotbarSlots)) {
+      const remaining = {...inv};
+      data.hotbarSlots.slice(0, 9).forEach((type, i) => {
+        if (itemDef(type) && remaining[type] > 0) { const n = Math.min(STACK_LIMIT, remaining[type]); inventoryStacks[i] = {type, count: n}; remaining[type] -= n; }
+      });
+    }
     selectedSlot = Number.isInteger(data.selectedSlot) ? Math.max(0, Math.min(8, data.selectedSlot)) : 0;
     pruneDecor();
     return true;
@@ -1797,7 +1987,7 @@ $('btn-new').addEventListener('click', async () => {
   $('start-overlay').hidden = false; $('loading-content').hidden = false;
   $('loading-status').textContent = 'Создаём мир…';
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
-  for (const d of drops) scene.remove(d.mesh); drops.length = 0;
+  for (const d of drops) scene.remove(d.mesh); drops.length = 0; clearBreakParticles();
   generateWorld(Math.floor(Math.random() * 1000000000));
   $('loading-status').textContent = 'Строим ландшафт…';
   await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -2044,6 +2234,7 @@ function animate(now) {
     if (heldAction === 'place' && now - lastActionAt > 220) { lastActionAt = now; doPlace(); }
   }
   spreadGrass(dt);
+  updateBreakParticles(dt);
   updateDrops(dt, now / 1000);
   updateFalling(dt);
   growPlantedTrees(now / 1000);
