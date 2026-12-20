@@ -1305,6 +1305,8 @@ function buildHand() {
   sleeve.position.y = -.24; fist.position.y = -.02;
   playerHand.add(sleeve, fist); playerHand.position.set(.02,-.10,.02); playerHand.scale.setScalar(.75); playerHand.rotation.z = -.25;
   playerHand.traverse(o=>{o.renderOrder=100;}); handGroup.add(playerHand);
+  // The held item shares the arm's transform and its lower edge meets the fist.
+  const itemGrip = new THREE.Group(); itemGrip.position.set(0,.20,-.06); playerHand.add(itemGrip);
   const grassTop = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-top-1']) });
   const grassSide = new THREE.MeshBasicMaterial({ map: texFromImage(images['grass-block-1']) });
   const dirtMat = new THREE.MeshBasicMaterial({ map: texFromImage(images['dirt-block-1']) });
@@ -1358,11 +1360,11 @@ function buildHand() {
   };
   // Render held objects above the arm and nearby world geometry, not behind it.
   for (const o of Object.values(handObjects)) {
-    o.visible = false; o.position.set(-.02,.06,-.06); o.renderOrder = 110;
+    o.visible = false; o.renderOrder = 110;
     for (const material of (Array.isArray(o.material) ? o.material : [o.material])) {
       material.depthTest = false; material.depthWrite = false;
     }
-    handGroup.add(o);
+    itemGrip.add(o);
   }
 }
 
@@ -3988,9 +3990,14 @@ function animate(now) {
   const swing = Math.sin((1 - swingT) * Math.PI);
   handGroup.rotation.x = -swing * 0.85;
   handGroup.rotation.z = -swing * 0.20;
-  // Portrait screens have much less horizontal field of view than desktop.
-  handGroup.position.x = 0.33 * Math.min(1, camera.aspect) - swing * 0.10;
-  handGroup.position.y = -0.27 + swing * 0.12 + (player.grounded && hSpeed > 0.5 ? Math.abs(Math.sin(player.bobPhase * 2)) * 0.03 : 0);
+  // Anchor to the bottom right of the camera view, not a fixed world offset:
+  // horizontal field of view changes substantially with device orientation.
+  const viewHalfHeight = .8 * Math.tan(camera.fov * Math.PI / 360);
+  handGroup.scale.setScalar(Math.min(1, camera.aspect * 1.45));
+  // In portrait the touch buttons occupy the extreme right edge.
+  const rightAnchor = .42 + .30 * Math.min(1, Math.max(0, (camera.aspect - .5) * 2));
+  handGroup.position.x = viewHalfHeight * camera.aspect * rightAnchor - swing * 0.10;
+  handGroup.position.y = -viewHalfHeight * .72 + swing * 0.12 + (player.grounded && hSpeed > 0.5 ? Math.abs(Math.sin(player.bobPhase * 2)) * 0.03 : 0);
 
   // цель и подсказка
   const hit = raycastVoxel();

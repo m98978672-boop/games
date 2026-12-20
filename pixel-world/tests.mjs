@@ -135,16 +135,20 @@ ok(settingsMarkup.includes('id="chat-server"') && settingsMarkup.includes('trans
 ok(LANGUAGES.every(lang=>chatText(lang,'settingsHint') && chatText(lang,'settingsHint')!=='settingsHint'), 'подсказка подключения переведена на все языки');
 const heldCode=js.slice(js.indexOf('function buildHand()'),js.indexOf('/* ------------------------------------------------------------ игрок */'));
 const heldItems=runInNewContext(`(()=>{
- const vec=()=>({set(){},setScalar(){}});class Group{constructor(){this.position=vec();this.rotation=vec();this.scale=vec();this.children=[]}add(...x){this.children.push(...x)}traverse(f){f(this);this.children.forEach(f)}}
+ const vec=()=>({set(){},setScalar(){}});class Group{constructor(){this.position=vec();this.rotation=vec();this.scale=vec();this.children=[]}add(...x){this.children.push(...x);x.forEach(child=>child.parent=this)}traverse(f){f(this);this.children.forEach(f)}}
  class Mesh{constructor(g,m){this.geometry=g;this.material=m;this.position=vec();this.rotation=vec();this.scale=vec()}}
  class Material{constructor(props){Object.assign(this,props)}}
  const THREE={Group,Mesh,BoxGeometry:class{},PlaneGeometry:class{},MeshBasicMaterial:Material,DoubleSide:2},images=new Proxy({}, {get:()=>({})}),texFromImage=x=>x,handGroup=new Group();let playerHand=null,handObjects={};
  ${heldCode}
- buildHand();return Object.fromEntries(Object.entries(handObjects).map(([key,obj])=>[key,{order:obj.renderOrder,visible:obj.visible,depth:(Array.isArray(obj.material)?obj.material:[obj.material]).every(m=>m.depthTest===false)}]));
+ buildHand();return Object.fromEntries(Object.entries(handObjects).map(([key,obj])=>[key,{order:obj.renderOrder,visible:obj.visible,gripped:obj.parent?.parent===playerHand,depth:(Array.isArray(obj.material)?obj.material:[obj.material]).every(m=>m.depthTest===false)}]));
 })()`);
 const itemDefCode=js.slice(js.indexOf('const ITEM_DEFS = ['),js.indexOf('function itemDef('));
 const itemTypes=[...itemDefCode.matchAll(/type:\s*'([^']+)'/g)].map(m=>m[1]);
-ok(itemTypes.length>20 && itemTypes.every(type=>heldItems[type] && heldItems[type].order===110 && heldItems[type].depth && !heldItems[type].visible), 'все предметы имеют видимую модель в руке, скрытую до выбора и поверх геометрии');
+ok(itemTypes.length>20 && itemTypes.every(type=>heldItems[type] && heldItems[type].order===110 && heldItems[type].depth && heldItems[type].gripped && !heldItems[type].visible), 'все предметы закреплены на руке и скрыты до выбора');
+
+const handPositionCode=js.slice(js.indexOf('  const viewHalfHeight = .8 * Math.tan('),js.indexOf('\n\n  // цель и подсказка'));
+const placements=runInNewContext(`(()=>[.48,1,2.4].map(aspect=>{const camera={aspect,fov:75},swing=0,player={grounded:false},hSpeed=0,handGroup={scale:{setScalar(){}},position:{}}; ${handPositionCode};const half=.8*Math.tan(75*Math.PI/360);return [handGroup.position.x/(half*aspect),handGroup.position.y/half]}))()`);
+ok(placements.every(([x,y])=>x>.4 && x<.8 && y<-.6) && placements[0][0]<placements[2][0], 'рука остаётся справа внизу и отодвинута от сенсорных кнопок в портретном режиме');
 
 // 3D от первого лица: Three.js из вендора игры, pointer lock, рейкаст по вокселям
 for (const name of ['vendor/three.module.js', 'vendor/three.core.js', 'vendor/THREE-LICENSE.txt']) {
