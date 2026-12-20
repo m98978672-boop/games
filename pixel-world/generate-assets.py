@@ -150,40 +150,61 @@ def make_dirt_block(variant):
 
 
 def make_grass_block(variant):
+    """Uneven grassy turf with a dark root fringe and the original soil below."""
     rng = random.Random(2000 + variant * 131)
     depths = GRASS_DEPTHS[variant]
-    px = blank()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            d = depths[x]
-            if y < d:
-                # зелень: светлее к поверхности, темнее вглубь
-                if y == d - 1:
-                    px[y][x] = rgba(rng.choice(GRASS_DEEP))
-                elif rng.random() < 0.12:
-                    px[y][x] = rgba("#8ca55e")  # блик травинки
-                else:
-                    px[y][x] = rgba(rng.choice(GRASS_SHADES))
-            elif y == d and rng.random() < 0.45:
-                px[y][x] = rgba(rng.choice(GRASS_DEEP))  # корешок-зубчик травы
-            else:
-                px[y][x] = dirt_pixel(rng, x, y, variant)
+    px = [[dirt_pixel(rng, x, y, variant) for x in range(SIZE)] for y in range(SIZE)]
+    for x, depth in enumerate(depths):
+        for y in range(depth):
+            # A shallow tufted edge rather than thick flat stripes.
+            color = rng.choice(GRASS_DEEP) if y == depth - 1 else GRASS_SHADES[(x // 3 + y // 2 + variant) % len(GRASS_SHADES)]
+            if y < depth - 1 and rng.random() < .07:
+                color = "#8ca55e"
+            px[y][x] = rgba(color)
+        if depth < SIZE and rng.random() < .22:
+            px[depth][x] = rgba(rng.choice(GRASS_DEEP))
     return px
 
 
 def make_grass_top(variant):
-    """Верхняя грань блока травы в 3D: картинка полностью зелёная, без земли."""
+    """16px turf with small overlapping irregular blades instead of flat noise."""
     rng = random.Random(3000 + variant * 131)
-    px = blank()
+    px = [[rgba(GRASS_SHADES[(x // 4 + y // 3 + variant) % 4]) for x in range(SIZE)] for y in range(SIZE)]
+    for _ in range(95):
+        x, y = rng.randrange(SIZE), rng.randrange(SIZE)
+        shade = rng.choice(GRASS_SHADES + GRASS_DEEP + ["#8ca55e"])
+        px[y][x] = rgba(shade)
+        if y > 0 and rng.random() < .45:
+            px[y-1][x] = rgba(shade)
+    return px
+
+
+def make_wolf_texture(face=False):
+    """Original 16x16 grey wolf texture for the simple block model."""
+    rng = random.Random(771 if face else 772)
+    palette = ["#aaa9a1", "#b6b5ac", "#989991", "#c1c0b7"]
+    px = [[rgba(palette[rng.randrange(len(palette))]) for x in range(16)] for y in range(16)]
+    if face:
+        for y in (6,7):
+            for x in (4,5,10,11): px[y][x] = rgba("#242722")
+        for y in range(9,14):
+            for x in range(4,12): px[y][x] = rgba("#d1cec1")
+        for x in (7,8): px[10][x] = rgba("#292b28")
+    return px
+
+
+def make_sand(variant):
+    """Fine low-contrast grains, three deterministic 16x16 patterns."""
+    rng = random.Random(4100 + variant * 197)
+    palette = ["#d8c99e", "#d5c69b", "#ddcfa8", "#d1c197", "#e2d5af"]
+    px = [[rgba(palette[0]) for _ in range(SIZE)] for _ in range(SIZE)]
     for y in range(SIZE):
         for x in range(SIZE):
-            r = rng.random()
-            if r < 0.10:
-                px[y][x] = rgba("#8ca55e")   # светлая травинка
-            elif r < 0.18:
-                px[y][x] = rgba(rng.choice(GRASS_DEEP))
-            else:
-                px[y][x] = rgba(rng.choice(GRASS_SHADES))
+            chance = rng.random()
+            if chance < .32: px[y][x] = rgba(palette[1])
+            elif chance < .51: px[y][x] = rgba(palette[2])
+            elif chance < .57: px[y][x] = rgba(palette[3])
+            elif chance < .62: px[y][x] = rgba(palette[4])
     return px
 
 
@@ -675,30 +696,13 @@ TUFT_BLADES = {
 
 
 def make_tuft(variant):
+    """Thin upright mirrored blades with transparent gaps and varied heights."""
     px = blank()
-    for (cx, height) in TUFT_BLADES[variant]:
-        wide_rows = max(2, height // 3)   # нижняя часть травинки шире, но симметрично вокруг центра
+    for root, height in TUFT_BLADES[variant]:
         for i in range(height):
-            y = SIZE - 1 - i
-            if y < 0:
-                continue
-            half = 1 if i < wide_rows else 0
-            for dx in range(-half, half + 1):
-                xx = cx + dx
-                if not (0 <= xx < SIZE):
-                    continue
-                if i >= height - 2:
-                    color = TUFT_SHADES["tip"]
-                elif dx != 0:
-                    color = TUFT_SHADES["mid"] if i >= 3 else TUFT_SHADES["dark"]
-                elif i < 3:
-                    color = TUFT_SHADES["dark"]
-                else:
-                    color = TUFT_SHADES["mid"]
-                px[y][xx] = rgba(color)
-    # тёмная основа пучка — после всех травинок, чтобы картинка оставалась симметричной
-    for (cx, _height) in TUFT_BLADES[variant]:
-        px[SIZE - 1][cx] = rgba("#415d2f")
+            y = 15 - i
+            color = TUFT_SHADES['tip'] if i >= height-2 else TUFT_SHADES['dark'] if i < 2 else TUFT_SHADES['mid']
+            px[y][root] = rgba(color)
     return px
 
 
@@ -1175,7 +1179,10 @@ def main():
     tiles["planks"] = make_planks()
     tiles["stonebrick"] = make_stonebrick()
     tiles["workbench"] = make_workbench()
-    tiles["sand"] = make_surface_block("#dbc984", ["#cfbd78", "#eadba0", "#c4b173"], 401)
+    tiles["mob-wolf-face"] = make_wolf_texture(True)
+    tiles["mob-wolf-side"] = make_wolf_texture()
+    tiles["sand"] = make_sand(1)
+    for v in (2, 3): tiles[f"sand-{v}"] = make_sand(v)
     tiles["clay"] = make_surface_block("#a1a9b3", ["#8e99a5", "#bbc0c5", "#7f8d9a"], 402)
     tiles["map"] = make_map_icon()
     tiles["stick"] = make_stick()
