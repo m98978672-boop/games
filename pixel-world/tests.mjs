@@ -417,4 +417,42 @@ const mobChecks = runInNewContext(`
   [noTeleport,noLeafJump,jumpStart,landed,recovered,overlap];`);
 ok(mobChecks.every(Boolean), 'животные не прыгают на листву, не телепортируются на крону и могут преодолевать обычные ступеньки');
 
+// Оставляем выбранные текстуры 16×16 и их превью доступными после регенерации.
+for (const name of ['log', 'oak-leaves']) {
+  const size = pngSize(join(HERE, 'assets', name + '.png'));
+  ok(size && size.w === 16 && size.h === 16, `выбранная текстура ${name} остаётся 16×16`);
+}
+for (const name of ['oak-bark', 'oak-leaves'])
+  ok(existsSync(join(HERE, 'texture-previews', name + '.png')), `превью выбранной текстуры ${name}`);
+ok(genSource.includes('SELECTED_OAK_BARK_ROWS') && genSource.includes('SELECTED_OAK_LEAVES_ROWS'),
+  'выбранные текстуры не теряются при повторной генерации');
+for (const name of ['birch-log', 'birch-leaves']) {
+  const size = pngSize(join(HERE, 'assets', name + '.png'));
+  ok(size && size.w === 16 && size.h === 16, `выбранная текстура ${name} остаётся 16×16`);
+}
+for (const name of ['birch-bark', 'birch-leaves'])
+  ok(existsSync(join(HERE, 'texture-previews', name + '.png')), `превью выбранной текстуры ${name}`);
+ok(genSource.includes('SELECTED_BIRCH_BARK_ROWS') && genSource.includes('SELECTED_BIRCH_LEAVES_ROWS'),
+  'выбранные текстуры берёзы не теряются при повторной генерации');
+
+for (const name of ['pine-log', 'pine-leaves']) {
+  const size = pngSize(join(HERE, 'assets', name + '.png'));
+  ok(size && size.w === 16 && size.h === 16, `выбранная текстура ${name} остаётся 16×16`);
+}
+for (const name of ['pine-bark', 'pine-leaves'])
+  ok(existsSync(join(HERE, 'texture-previews', name + '.png')), `превью выбранной текстуры ${name}`);
+ok(genSource.includes('SELECTED_PINE_BARK_ROWS') && genSource.includes('SELECTED_PINE_LEAVES_ROWS'),
+  'выбранные текстуры сосны не теряются при повторной генерации');
+
+// У каждой породы — три 16×16 рисунка, выбранные по координатам блока.
+const treeTextureNames = ['log', 'birch-log', 'pine-log', 'spruce-log', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'];
+for (const name of treeTextureNames) {
+  const files = [name, name + '-2', name + '-3'].map(n => join(HERE, 'assets', n + '.png'));
+  ok(files.every(p => existsSync(p) && pngSize(p).w === 16 && pngSize(p).h === 16), `варианты ${name} — 16×16`);
+  ok(new Set(files.map(p => readFileSync(p).toString('base64'))).size === 3, `варианты ${name} различаются`);
+}
+const texFns = js.slice(js.indexOf('function treeTextureVariant('), js.indexOf('function buildChunk('));
+const texTest = runInNewContext(`(() => { const T = {LOG:5,BIRCH_LOG:14,PINE_LOG:15,SPRUCE_LOG:16,OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20}; ${texFns}; return [blockTexName(5, {kind:'side'}, 1),blockTexName(5,{kind:'side'},2),blockTexName(5,{kind:'top'},3),blockTexName(20,{kind:'top'},3)]; })()`);
+ok(JSON.stringify(texTest) === JSON.stringify(['log','log-2','log-top','spruce-leaves-3']), 'варианты подключены к граням блоков, торцы брёвен сохранены');
+
 process.exit(failed ? 1 : 0);

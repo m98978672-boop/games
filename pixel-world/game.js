@@ -28,6 +28,7 @@ const TEXTURES = [
   'grass-top-1', 'grass-top-2', 'grass-top-3',
   'grass-block-1', 'grass-block-2', 'grass-block-3',
   'log', 'log-top', 'birch-log', 'birch-log-top', 'pine-log', 'pine-log-top', 'spruce-log', 'spruce-log-top', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves', 'planks', 'stonebrick', 'oak-trunk', 'sand', 'clay',
+  ...['log', 'birch-log', 'pine-log', 'spruce-log', 'oak-leaves', 'birch-leaves', 'pine-leaves', 'spruce-leaves'].flatMap(name => [name + '-2', name + '-3']),
   'oak-1-top', 'oak-1-mid', 'oak-1-bottom',
   'birch-1-top', 'birch-1-mid', 'birch-1-bottom',
   'pine-1-top', 'pine-1-mid', 'pine-1-bottom',
@@ -431,19 +432,20 @@ const FACES = [
 ];
 const FACE_UV = [[0, 1], [0, 0], [1, 1], [1, 0]];
 
+function treeTextureVariant(name, v) { return v === 1 ? name : name + '-' + v; }
 function blockTexName(t, face, v) {
   if (t === T.BEDROCK) return 'bedrock';
   if (t === T.STONE) return 'stone-block-' + v;
   if (t === T.SAND) return 'sand';
   if (t === T.CLAY) return 'clay';
-  if (t === T.LOG) return face.kind === 'side' ? 'log' : 'log-top';
-  if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
-  if (t === T.PINE_LOG) return face.kind === 'side' ? 'pine-log' : 'pine-log-top';
-  if (t === T.SPRUCE_LOG) return face.kind === 'side' ? 'spruce-log' : 'spruce-log-top';
-  if (t === T.OAK_LEAVES) return 'oak-leaves';
-  if (t === T.BIRCH_LEAVES) return 'birch-leaves';
-  if (t === T.PINE_LEAVES) return 'pine-leaves';
-  if (t === T.SPRUCE_LEAVES) return 'spruce-leaves';
+  if (t === T.LOG) return face.kind === 'side' ? treeTextureVariant('log', v) : 'log-top';
+  if (t === T.BIRCH_LOG) return face.kind === 'side' ? treeTextureVariant('birch-log', v) : 'birch-log-top';
+  if (t === T.PINE_LOG) return face.kind === 'side' ? treeTextureVariant('pine-log', v) : 'pine-log-top';
+  if (t === T.SPRUCE_LOG) return face.kind === 'side' ? treeTextureVariant('spruce-log', v) : 'spruce-log-top';
+  if (t === T.OAK_LEAVES) return treeTextureVariant('oak-leaves', v);
+  if (t === T.BIRCH_LEAVES) return treeTextureVariant('birch-leaves', v);
+  if (t === T.PINE_LEAVES) return treeTextureVariant('pine-leaves', v);
+  if (t === T.SPRUCE_LEAVES) return treeTextureVariant('spruce-leaves', v);
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
   if (t === T.COAL) return 'coal-block-' + v;
