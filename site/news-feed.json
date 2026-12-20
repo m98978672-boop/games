@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-19T21:09:18.493Z",
+  "updatedAt": "2026-12-20T04:42:08.958Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-19T21:09:18.493Z",
+    "lastRunAt": "2026-12-20T04:42:08.958Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 58,
+    "totalRuns": 59,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,680 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-habr-news-5fb0541b66",
+      "code": "T-177",
+      "category": "tech",
+      "title": "Релиз стабильной версии systemd 263",
+      "summary": "В декабре 2026 года состоялся релиз стабильной версии подсистемы инициализации и управления службами в Linux systemd 263 . Среди примечательных нововведений — добавление брокера псевдотерминалов (pseudo-TTY broker), возм",
+      "body": [
+        "В декабре 2026 года состоялся релиз стабильной версии подсистемы инициализации и управления службами в Linux systemd 263 . Среди примечательных нововведений — добавление брокера псевдотерминалов (pseudo-TTY broker), возможность ограничивать отображение пунктов меню загрузки с помощью профилей UKI в systemd-boot, новые поставщики метрик для systemd-report и многое другое. В этом выпуске также реализован ряд удалений функциональности и внесены изменения, нарушающие обратную совместимость; кроме того, анонсировано, что в одной из будущих версий будет удален"
+      ],
+      "tags": [
+        "systemd"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122410/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122410",
+      "publishedAt": "2026-12-20T04:37:29.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122410/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122410"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-177.svg",
+      "imageCaption": "Обложка рубрики: Релиз стабильной версии systemd 263",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-adc218361e",
+      "code": "C-035",
+      "category": "security",
+      "title": "«DEFCON 1». Крупнейшие банки Америки сравнили волну кибератак с началом войны",
+      "summary": "Американские финансисты подозревают Китай в подготовке масштабной операции против банковской инфраструктуры.",
+      "body": [
+        "Американские финансисты подозревают Китай в подготовке масштабной операции против банковской инфраструктуры."
+      ],
+      "tags": [
+        "SecurityLab"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585769.php",
+      "publishedAt": "2026-12-20T04:30:43.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585769.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-035.svg",
+      "imageCaption": "Обложка рубрики: «DEFCON 1». Крупнейшие банки Америки сравнили волну кибератак с начало",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-6bc2779b85",
+      "code": "T-178",
+      "category": "tech",
+      "title": "Вышло обновление свободного проекта для создания музыкальных миксов Mixxx 2.5.7",
+      "summary": "В декабре 2026 года состоялся релиз свободного мультиплатформенного проекта для создания музыкальных миксов Mixxx 2.5.7. Это решение для сведения музыкальных композиций в живые DJ‑миксы, которое является бесплатным анало",
+      "body": [
+        "В декабре 2026 года состоялся релиз свободного мультиплатформенного проекта для создания музыкальных миксов Mixxx 2.5.7. Это решение для сведения музыкальных композиций в живые DJ‑миксы, которое является бесплатным аналогом Rekordbox и Serato. Исходный код проекта написан на C++ и JavaScript и опубликован на GitHub под лицензией General Public License version 2."
+      ],
+      "tags": [
+        "mixxx"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122416/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122416",
+      "publishedAt": "2026-12-20T04:23:06.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122416/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122416"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-178.svg",
+      "imageCaption": "Обложка рубрики: Вышло обновление свободного проекта для создания музыкальных миксов Mi",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-f21801e671",
+      "code": "W-175",
+      "category": "world",
+      "title": "Американская разведка подозревает Россию в причастности к взрыву на оборонном заводе в Сербии. США начали проверку. Что известно?",
+      "summary": "Американская разведка подозревает Россию в причастности к взрыву на оборонном заводе в Сербии. США начали проверку. Что известно?",
+      "body": [
+        "Американская разведка подозревает Россию в причастности к взрыву на оборонном заводе в Сербии. США начали проверку. Что известно?. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/20/long-amerikanskaya-razvedka-podozrevaet-rossiyu-v-prichastnosti-k-vzryvu-na-oboronnom-zavode-v-serbii-ssha-nachali-proverku-chto-izvestno/",
+      "publishedAt": "2026-12-20T04:16:15.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/20/long-amerikanskaya-razvedka-podozrevaet-rossiyu-v-prichastnosti-k-vzryvu-na-oboronnom-zavode-v-serbii-ssha-nachali-proverku-chto-izvestno/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-175.svg",
+      "imageCaption": "Обложка рубрики: Американская разведка подозревает Россию в причастности к взрыву на об",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-1c2cf0e84d",
+      "code": "W-176",
+      "category": "world",
+      "title": "Названо число возбужденных на Украине дел о нарушении мобилизации",
+      "summary": "Названо число возбужденных на Украине дел о нарушении мобилизации",
+      "body": [
+        "Названо число возбужденных на Украине дел о нарушении мобилизации. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/20/nazvano-chislo-vozbuzhdennyh-na-ukraine-del-o-narushenii-mobilizatsii/",
+      "publishedAt": "2026-12-20T04:15:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/20/nazvano-chislo-vozbuzhdennyh-na-ukraine-del-o-narushenii-mobilizatsii/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-176.svg",
+      "imageCaption": "Обложка рубрики: Названо число возбужденных на Украине дел о нарушении мобилизации",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-c95ef14099",
+      "code": "T-179",
+      "category": "tech",
+      "title": "[Перевод] Учителя велели снова писать от руки, и я построил плоттер, который пишет моим почерком",
+      "summary": "Daniel Yordanov построил перьевой плоттер, который пишет на бумаге почерком своего создателя. Шрифтов в нём нет: нейросеть учится движениям пера, записанным с графического планшета, и каждый раз выводит буквы немного по-",
+      "body": [
+        "Daniel Yordanov построил перьевой плоттер, который пишет на бумаге почерком своего создателя. Шрифтов в нём нет: нейросеть учится движениям пера, записанным с графического планшета, и каждый раз выводит буквы немного по-разному. Вторая сеть перечитывает каждую строку, и если прочитанное не совпало с заданным текстом, строка рисуется заново; на почерке автора годными признаны 98 слов из 100 против прежних 91. В переводе рассказа автора — что ломалось по дороге. Планшет записывал только целые пиксели, и модель выучила ступеньки вместо плавных штрихов, а ещ"
+      ],
+      "tags": [
+        "плоттер",
+        "почерк",
+        "рукописный текст",
+        "LSTM"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122554/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122554",
+      "publishedAt": "2026-12-20T04:13:31.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122554/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122554"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-179.svg",
+      "imageCaption": "Обложка рубрики: [Перевод] Учителя велели снова писать от руки, и я построил плоттер, к",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-7e9a296e04",
+      "code": "G-139",
+      "category": "games",
+      "title": "CDPR оставит в The Witcher 4 намёки на события из будущих The Witcher 5 и The Witcher 6",
+      "summary": "Со временем игроки поймут значение некоторых вещей в игре.",
+      "body": [
+        "Со временем игроки поймут значение некоторых вещей в игре.",
+        "В The Witcher 4 протагонистом выступает уже не Геральт, а Цири. Новая часть франшизы должна дать старт трилогии и, как рассказал недавно нарративный директор проекта, в игре будут намёки на события будущих игр.",
+        "В ходе беседы с Bloomberg Филипп Вебер (Philipp Weber) отметил, что сценаристы CD Projekt RED продумывают развитие истории на годы вперёд. После выхода новых игр фанаты смогут вернуться к The Witcher 4 и заметить намёки, которые ранее могли упустить:",
+        "Мы хотим планировать на долгую перспективу. Для нас очень важно держать в уме некоторые вещи и намекать на них в The Witcher 4. Возможно, сейчас вы не осознаёте их значение, но со временем они могут сыграть важную роль."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/cdpr-ostavit-v-the-witcher-4-nameki-na-sobytiia-iz-budushhix-the-witcher-5-i-the-witcher-6.html",
+      "publishedAt": "2026-12-20T04:10:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/cdpr-ostavit-v-the-witcher-4-nameki-na-sobytiia-iz-budushhix-the-witcher-5-i-the-witcher-6.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-139.svg",
+      "imageCaption": "Обложка рубрики: CDPR оставит в The Witcher 4 намёки на события из будущих The Witcher ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-a640ec24d8",
+      "code": "G-140",
+      "category": "games",
+      "title": "Saber подвела итоги года в Warhammer 40,000: Space Marine 2 и показала тизеры нового класса и другого контента",
+      "summary": "Поддержка Warhammer 40,000: Space Marine 2 продолжится в 2027 году. У разработчиков есть план.",
+      "body": [
+        "Поддержка Warhammer 40,000: Space Marine 2 продолжится в 2027 году. У разработчиков есть план.",
+        "Недавно студия Saber Interactive опубликовала новый дневник, посвящённый работе над Warhammer 40,000: Space Marine 2. Разработчики подвели итоги года, а также напомнили о своих планах на 2027 год.",
+        "За минувшие месяцы для Warhammer 40,000: Space Marine 2 выпустили несколько крупных обновлений с новым контентом: стал доступен класс Технодесантник, добавили новый режим «Осада Хаоса» и карты, переработали Бастиона и Авангард, расширили арсенал и бестиарий. Общая аудитория проекта уже преодолела отметку в 15 миллионов игроков.",
+        "В следующем годы авторы Warhammer 40,000: Space Marine 2 продолжат предлагать игрокам бесплатный контент и премиальные дополнения. В первом квартале 2027 года хотят выпустить обновление «Patch 17» — появится класс Апотекарий и новая операция. Разработчики опубликовали тизер класса с силуэтом и показали дополнительное оружие Absolvor Bolt Pistol (болт-пистолет)."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/saber-podvela-itogi-goda-v-warhammer-40000-space-marine-2-i-pokazala-tizery-novogo-klassa-i-drugogo-kontenta.html",
+      "publishedAt": "2026-12-20T04:04:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/saber-podvela-itogi-goda-v-warhammer-40000-space-marine-2-i-pokazala-tizery-novogo-klassa-i-drugogo-kontenta.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-140.svg",
+      "imageCaption": "Обложка рубрики: Saber подвела итоги года в Warhammer 40,000: Space Marine 2 и показала",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-lenta-top-a3e346181c",
+      "code": "W-177",
+      "category": "world",
+      "title": "Россиянам назвали способы защиты телефона от мошенников",
+      "summary": "Россиянам назвали способы защиты телефона от мошенников",
+      "body": [
+        "Россиянам назвали способы защиты телефона от мошенников. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Интернет и СМИ"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/20/rossiyanam-nazvali-sposoby-zaschity-telefona-ot-moshennikov/",
+      "publishedAt": "2026-12-20T04:03:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/20/rossiyanam-nazvali-sposoby-zaschity-telefona-ot-moshennikov/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-177.svg",
+      "imageCaption": "Обложка рубрики: Россиянам назвали способы защиты телефона от мошенников",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-lenta-top-b4df8ce066",
+      "code": "W-178",
+      "category": "world",
+      "title": "Стало известно о кампании офиса Зеленского в британских СМИ",
+      "summary": "Стало известно о кампании офиса Зеленского в британских СМИ",
+      "body": [
+        "Стало известно о кампании офиса Зеленского в британских СМИ. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/20/stalo-izvestno-o-kampanii-ofisa-zelenskogo-v-britanskih-smi/",
+      "publishedAt": "2026-12-20T04:03:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/20/stalo-izvestno-o-kampanii-ofisa-zelenskogo-v-britanskih-smi/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-178.svg",
+      "imageCaption": "Обложка рубрики: Стало известно о кампании офиса Зеленского в британских СМИ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-99ece21bd9",
+      "code": "T-180",
+      "category": "tech",
+      "title": "UUIDv4, UUIDv7 и bigint в PostgreSQL: сравниваем индекс и WAL",
+      "summary": "UUID позволяет выдать идентификатор до записи в базу и получать ключи из нескольких систем без общей последовательности. Для B-tree важен и порядок появления ключей: от него зависит, куда попадёт следующая вставка.",
+      "body": [
+        "UUID позволяет выдать идентификатор до записи в базу и получать ключи из нескольких систем без общей последовательности. Для B-tree важен и порядок появления ключей: от него зависит, куда попадёт следующая вставка.",
+        "Случайные UUIDv4 распределяют новые записи по всему индексу. UUIDv7 содержит время генерации, поэтому близкие по времени ключи обычно оказываются рядом. Проверим, что это меняет для вставки, размера индекса и журнала PostgreSQL. Для сравнения возьмём и bigint identity .",
+        "В опыте на PostgreSQL 19.0 восемь миллионов строк с UUIDv4 вставлялись за 54,6 с, с UUIDv7 — за 21,0 с. Эти числа относятся к последовательной загрузке с CHECKPOINT перед каждым миллионом. Ниже разберём, какую часть различий объясняет устройство индекса и где заканчиваются выводы такого опыта."
+      ],
+      "tags": [
+        "postgresql",
+        "uuidv7",
+        "uuidv4",
+        "bigint"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122352/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122352",
+      "publishedAt": "2026-12-20T04:01:11.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122352/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122352"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-180.svg",
+      "imageCaption": "Обложка рубрики: UUIDv4, UUIDv7 и bigint в PostgreSQL: сравниваем индекс и WAL",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-d546099289",
+      "code": "G-141",
+      "category": "games",
+      "title": "Сама не проводит и другим не даёт: Valve запретила сторонние фестивали демоверсий после отмены Steam Next Fest",
+      "summary": "В конечном итоге всё упирается в проблему с модерацией.",
+      "body": [
+        "В конечном итоге всё упирается в проблему с модерацией.",
+        "Ранее в этом году Valve объявила о том, что было принято решение отменить Steam Next Fest 2027 (или «Играм быть»). Изначально предполагалось, что следующий фестиваль демоверсией проведут в феврале.",
+        "Тогда Valve объяснила, что поступает много заявок на выпуск новых игр в Steam и возникал необходимость пересмотреть «некоторые аспекты организации фестиваля и продвижения игр в рамках мероприятия, чтобы оно было максимально интересным для игроков».",
+        "После объявления об отмене фестиваля, рассказывает Valve, разработчики начали присылать заявки на проведение своих мероприятий (распродаж), ориентированных на демоверсии. Однако Valve отказывает им."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/sama-ne-provodit-i-drugim-ne-daet-valve-zapretila-storonnie-festivali-demoversii-posle-otmeny-steam-next-fest.html",
+      "publishedAt": "2026-12-20T03:57:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/sama-ne-provodit-i-drugim-ne-daet-valve-zapretila-storonnie-festivali-demoversii-posle-otmeny-steam-next-fest.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-141.svg",
+      "imageCaption": "Обложка рубрики: Сама не проводит и другим не даёт: Valve запретила сторонние фестивали",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-57ebb0d2f8",
+      "code": "C-036",
+      "category": "security",
+      "title": "$2 млрд за цифровое казино для детей. TikTok получил крупнейший штраф в истории DSA",
+      "summary": "Брюссель требует пересмотреть фундаментальные принципы работы приложения.",
+      "body": [
+        "Брюссель требует пересмотреть фундаментальные принципы работы приложения."
+      ],
+      "tags": [
+        "Право/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585726.php",
+      "publishedAt": "2026-12-20T03:41:30.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585726.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-036.svg",
+      "imageCaption": "Обложка рубрики: $2 млрд за цифровое казино для детей. TikTok получил крупнейший штраф ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-0c38aebcf5",
+      "code": "G-142",
+      "category": "games",
+      "title": "Mundfish показала 25 минут геймплея Atomic Heart: The CUBE — сражения, модификация оружия и летающий город",
+      "summary": "До уровня Escape from Tarkov далеко, но игроки всё же получат несколько опций для настройки оружия.",
+      "body": [
+        "До уровня Escape from Tarkov далеко, но игроки всё же получат несколько опций для настройки оружия.",
+        "Недавно в сети начали появляться ролики с геймплеем Atomic Heart: The CUBE. Теперь сама студия Mundfish опубликовала расширенную демонстрацию игрового процесса.",
+        "Авторы позиционируют этот проект как многопользовательский RPG-шутер, события которого разворачиваются во вселенной Atomic Heart. Игрокам отводится роль волонтёров, которые будут отправляться в экспедиции (рейды), чтобы исследовать гигантский левитирующий Куб.",
+        "Ряды этого Куба вращаются, что напрямую влияет на игровой процессе. На каждой грани наблюдаются разные аномальные погодные условия, которые могут оказать влияние на экспедицию: «от дождя и снега до тумана и песчаных бурь»."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/20/mundfish-pokazala-25-minut-geimpleia-atomic-heart-the-cube-srazeniia-modifikaciia-oruziia-i-letaiushhii-gorod.html",
+      "publishedAt": "2026-12-20T03:38:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/20/mundfish-pokazala-25-minut-geimpleia-atomic-heart-the-cube-srazeniia-modifikaciia-oruziia-i-letaiushhii-gorod.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-142.svg",
+      "imageCaption": "Обложка рубрики: Mundfish показала 25 минут геймплея Atomic Heart: The CUBE — сражения,",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-884555e673",
+      "code": "C-037",
+      "category": "security",
+      "title": "Microsoft больше не смеет ждать 2029 года: ИИ может добраться до шифрования раньше квантовых компьютеров",
+      "summary": "Инженеры хотят научить системы менять криптографические алгоритмы через обычные настройки.",
+      "body": [
+        "Инженеры хотят научить системы менять криптографические алгоритмы через обычные настройки."
+      ],
+      "tags": [
+        "События/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585763.php",
+      "publishedAt": "2026-12-20T03:07:38.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585763.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-037.svg",
+      "imageCaption": "Обложка рубрики: Microsoft больше не смеет ждать 2029 года: ИИ может добраться до шифро",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-f5b980b101",
+      "code": "W-180",
+      "category": "world",
+      "title": "Serbia seeks international help to investigate factory explosion",
+      "summary": "Serbia says it is not ruling out any cause for the explosion that killed 16 people, while it is alleged that US officials blame Russian spies.",
+      "body": [
+        "Serbia says it is not ruling out any cause for the explosion that killed 16 people, while it is alleged that US officials blame Russian spies."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c8r4g4v691xgo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-20T02:00:53.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c8r4g4v691xgo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-180.svg",
+      "imageCaption": "Обложка рубрики: Serbia seeks international help to investigate factory explosion",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-55ceb51618",
+      "code": "C-038",
+      "category": "security",
+      "title": "Пинг 1200 вместо 30 и обрывы связи: у «Ростелекома» пользователи жалуются на задержки, а у кого-то интернета нет совсем",
+      "summary": "Скорость подключения падает до 10% от заявленной, а сетевые задержки увеличиваются в несколько раз.",
+      "body": [
+        "Скорость подключения падает до 10% от заявленной, а сетевые задержки увеличиваются в несколько раз."
+      ],
+      "tags": [
+        "SecurityLab"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585768.php",
+      "publishedAt": "2026-12-20T01:38:36.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585768.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-038.svg",
+      "imageCaption": "Обложка рубрики: Пинг 1200 вместо 30 и обрывы связи: у «Ростелекома» пользователи жалую",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-056314a1dd",
+      "code": "W-179",
+      "category": "world",
+      "title": "Police officers injured as Israel anti-government protests turn violent",
+      "summary": "Thousands took to the streets in Tel Aviv following calls from the former prime minister Benjamin Netanyahu.",
+      "body": [
+        "Thousands took to the streets in Tel Aviv following calls from the former prime minister Benjamin Netanyahu."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cqp9d9l7lxr5o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-20T00:05:23.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cqp9d9l7lxr5o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-179.svg",
+      "imageCaption": "Обложка рубрики: Police officers injured as Israel anti-government protests turn violen",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-6a4dff866a",
       "code": "W-170",
       "category": "world",
@@ -2714,6 +3388,42 @@
       "imageCaption": "Обложка рубрики: Работа в эру ИИ? Please…",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
+    },
+    {
+      "id": "auto-3dnews-6dd6927231",
+      "code": "T-181",
+      "category": "tech",
+      "title": "Valve запретила проводить в Steam крупные сторонние фестивали демоверсий вместо отменённого «Играм быть»",
+      "summary": "Компания Valve обновила правила организации сторонних мероприятий в Steam, запретив устраивать в магазине общие фестивали демоверсий вместо отменённого «Играм быть» (Steam Next Fest). Получив множество заявок на проведен",
+      "body": [
+        "Компания Valve обновила правила организации сторонних мероприятий в Steam, запретив устраивать в магазине общие фестивали демоверсий вместо отменённого «Играм быть» (Steam Next Fest). Получив множество заявок на проведение альтернативных показов демоверсий в те же сроки (февраль 2027-го), площадка решила впредь отклонять подобные инициативы. Источник изображения: Valve"
+      ],
+      "tags": [
+        "- игры"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152871/valve-zapretila-provodit-v-steam-krupnie-storonnie-festivali-demoversiy-vmesto-otmenyonnogo-igram-bit",
+      "publishedAt": "2026-12-19T20:38:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152871/valve-zapretila-provodit-v-steam-krupnie-storonnie-festivali-demoversiy-vmesto-otmenyonnogo-igram-bit"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-181.svg",
+      "imageCaption": "Обложка рубрики: Valve запретила проводить в Steam крупные сторонние фестивали демоверс",
+      "imageCredit": "Games News · локальная обложка"
     },
     {
       "id": "auto-habr-news-e0b12c48ec",
@@ -3108,6 +3818,42 @@
       "queue": "now"
     },
     {
+      "id": "auto-3dnews-6a04cad658",
+      "code": "T-182",
+      "category": "tech",
+      "title": "FSP представила компьютерные БП со встроенным LiFePO₄-аккумулятором — ПК проработает без розетки до 25 минут",
+      "summary": "Тайваньская компания FSP Group представила серию блоков питания EnerXCube, которые позволяют обойтись без отдельного источника бесперебойного питания (ИБП). В корпусе формата ATX производитель совместил традиционный комп",
+      "body": [
+        "Тайваньская компания FSP Group представила серию блоков питания EnerXCube, которые позволяют обойтись без отдельного источника бесперебойного питания (ИБП). В корпусе формата ATX производитель совместил традиционный компьютерный БП и аккумуляторную батарею, способную поддерживать работу ПК при отключении электричества. Предусмотрена даже возможность резервного питания монитора. Источник изображения: FSP Group"
+      ],
+      "tags": [
+        "3DNews"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152867/fsp-predstavila-kompyuternie-bp-so-vstroennim-lifepoakkumulyatorom-pk-prorabotaet-bez-rozetki-do-25-minut",
+      "publishedAt": "2026-12-19T19:04:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152867/fsp-predstavila-kompyuternie-bp-so-vstroennim-lifepoakkumulyatorom-pk-prorabotaet-bez-rozetki-do-25-minut"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-19",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-182.svg",
+      "imageCaption": "Обложка рубрики: FSP представила компьютерные БП со встроенным LiFePO₄-аккумулятором — ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-securitylab-8664481e35",
       "code": "C-033",
       "category": "security",
@@ -3333,755 +4079,6 @@
       "autoPosted": true,
       "image": "site/assets/news/w-164.svg",
       "imageCaption": "Обложка рубрики: Сыгравшую роль подруги Джеймса Бонда актрису захотели отменить на Укра",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-e7147f6313",
-      "code": "T-168",
-      "category": "tech",
-      "title": "65M параметров и 26 tok/s на голой ESP32-S3 (8 МБ Flash, 2 МБ PSRAM)",
-      "summary": "Недавно по техно-новостям разошлась история про проект esp32-ai ( slvDev ), где на микроконтроллере ESP32-S3 (16 МБ Flash, 8 МБ PSRAM) удалось запустить офлайн-LLM на 28.9M параметров со скоростью ~9.5 tok/s .",
-      "body": [
-        "Недавно по техно-новостям разошлась история про проект esp32-ai ( slvDev ), где на микроконтроллере ESP32-S3 (16 МБ Flash, 8 МБ PSRAM) удалось запустить офлайн-LLM на 28.9M параметров со скоростью ~9.5 tok/s .",
-        "У меня на столе лежала младшая плата — ESP32-S3-N8R2 , у которой вдвое меньше Flash (8 МБ) и вчетверо меньше PSRAM (2 МБ) , да ещё и без слота microSD. Стало интересно: можно ли на урезанном железе не просто повторить этот результат, а обогнать его больше чем в 2 раза и по параметрам, и по скорости ?",
-        "Спойлер: получилось . В финальной версии v3 на голой N8R2 полностью офлайн крутится 8-слойная модель на 65.17M параметров со скоростью 23–26.66 tok/s , весит весь бинарник 6.62 МБ во Flash, а в PSRAM после загрузки остаётся ещё 1.3 МБ запаса."
-      ],
-      "tags": [
-        "esp32",
-        "esp32-s3",
-        "llm",
-        "bitnet"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122426/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122426",
-      "publishedAt": "2026-12-19T16:46:53.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122426/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122426"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-168.svg",
-      "imageCaption": "Обложка рубрики: 65M параметров и 26 tok/s на голой ESP32-S3 (8 МБ Flash, 2 МБ PSRAM)",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-e5c0462d70",
-      "code": "W-165",
-      "category": "world",
-      "title": "В НАТО призвали крупные компании готовиться к войне",
-      "summary": "В НАТО призвали крупные компании готовиться к войне",
-      "body": [
-        "В НАТО призвали крупные компании готовиться к войне. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Экономика"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/vsegda-gotov/",
-      "publishedAt": "2026-12-19T16:42:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/vsegda-gotov/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-165.svg",
-      "imageCaption": "Обложка рубрики: В НАТО призвали крупные компании готовиться к войне",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-news-111f6bef50",
-      "code": "T-169",
-      "category": "tech",
-      "title": "Python обучает, Rust решает: ML-сервис без Python в рантайме",
-      "summary": "Не так давно в одном телеграм-канале увидел дискуссию: можно ли использовать Rust в ML? Я был в недоумении — в машинном обучении почти всегда используют Python. Звучало как смелый эксперимент, и я решил проверить сам.",
-      "body": [
-        "Не так давно в одном телеграм-канале увидел дискуссию: можно ли использовать Rust в ML? Я был в недоумении — в машинном обучении почти всегда используют Python. Звучало как смелый эксперимент, и я решил проверить сам.",
-        "Я создал небольшой антифрод-сервис. Антифрод — это сервис, который банки используют, чтобы контролировать операции: он решает, одобрить оплату, отправить её на проверку или заблокировать. Сервис анализирует, насколько часто вы совершаете покупки, на какую сумму и используете ли новое устройство. Скорость принятия решения очень важна: на решение у банка есть всего несколько десятков миллисекунд.",
-        "Причём же тут Rust? Модель я обучал на Python, потому что это стандарт индустрии и много готовых решений. А Rust дал выигрыш по скорости и памяти примерно в 5 раз.",
-        "Данные для проверки искусственно созданные: настоящие банковские данные — это банковская тайна. Код написан с помощью ИИ-ассистента Claude. Я настроил небольшой стенд для проверки своей, как мне казалось, гениальной идеи: Docker для контейнеризации, Grafana для мониторинга. Также были написаны нагрузочные тесты — я их запускал, проверял и сравнивал результаты с Python-версией."
-      ],
-      "tags": [
-        "rust",
-        "python",
-        "onnx",
-        "fastapi"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122424/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122424",
-      "publishedAt": "2026-12-19T16:35:15.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122424/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122424"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-169.svg",
-      "imageCaption": "Обложка рубрики: Python обучает, Rust решает: ML-сервис без Python в рантайме",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-c97b6e1032",
-      "code": "W-166",
-      "category": "world",
-      "title": "В Госдуме раскрыли шаги помощи столкнувшимся с домашним насилием женщинам",
-      "summary": "В Госдуме раскрыли шаги помощи столкнувшимся с домашним насилием женщинам",
-      "body": [
-        "В Госдуме раскрыли шаги помощи столкнувшимся с домашним насилием женщинам. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/v-gosdume-raskryli-shagi-pomoschi-stolknuvshimsya-s-domashnim-nasiliem-zhenschinam/",
-      "publishedAt": "2026-12-19T16:30:37.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/v-gosdume-raskryli-shagi-pomoschi-stolknuvshimsya-s-domashnim-nasiliem-zhenschinam/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-166.svg",
-      "imageCaption": "Обложка рубрики: В Госдуме раскрыли шаги помощи столкнувшимся с домашним насилием женщи",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-2196c6967a",
-      "code": "W-167",
-      "category": "world",
-      "title": "Romania accuses Russia of attacking three cargo ships in Nato country's waters",
-      "summary": "Concern has been growing across Europe over Russian moves against countries backing Ukraine.",
-      "body": [
-        "Concern has been growing across Europe over Russian moves against countries backing Ukraine."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/ck1wrwzzd1vxo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-19T16:20:25.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/ck1wrwzzd1vxo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-167.svg",
-      "imageCaption": "Обложка рубрики: Romania accuses Russia of attacking three cargo ships in Nato country'",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-49da5b429f",
-      "code": "C-028",
-      "category": "security",
-      "title": "Codex пошёл против биткоина. Математик опубликовал созданный нейросетью алгоритм атаки",
-      "summary": "Математическое открытие пока опережает возможности вычислительной техники.",
-      "body": [
-        "Математическое открытие пока опережает возможности вычислительной техники."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585728.php",
-      "publishedAt": "2026-12-19T16:01:17.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585728.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-028.svg",
-      "imageCaption": "Обложка рубрики: Codex пошёл против биткоина. Математик опубликовал созданный нейросеть",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-e8f17f6f38",
-      "code": "W-168",
-      "category": "world",
-      "title": "Ukraine says it has identified suspect in Kyiv car bomb that killed senior general",
-      "summary": "Ukrainian officials have not released the name of the man they want to charge in absentia with terrorism offences.",
-      "body": [
-        "Ukrainian officials have not released the name of the man they want to charge in absentia with terrorism offences."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cm62p2r1109wo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-19T15:59:59.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cm62p2r1109wo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-168.svg",
-      "imageCaption": "Обложка рубрики: Ukraine says it has identified suspect in Kyiv car bomb that killed se",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-5a110f2c6d",
-      "code": "C-029",
-      "category": "security",
-      "title": "Acronis снова под ударом. Хакеры нашли ещё два способа повысить привилегии на серверах хостинга",
-      "summary": "После установки исправлений администраторам рекомендуют проверить незнакомые команды в настройках.",
-      "body": [
-        "После установки исправлений администраторам рекомендуют проверить незнакомые команды в настройках."
-      ],
-      "tags": [
-        "Уязвимости нулевого дня/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585750.php",
-      "publishedAt": "2026-12-19T15:04:12.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585750.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-029.svg",
-      "imageCaption": "Обложка рубрики: Acronis снова под ударом. Хакеры нашли ещё два способа повысить привил",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-61bc35a0c2",
-      "code": "W-163",
-      "category": "world",
-      "title": "Раскрыта цель просьбы Киева о перемирии на две недели",
-      "summary": "Раскрыта цель просьбы Киева о перемирии на две недели",
-      "body": [
-        "Раскрыта цель просьбы Киева о перемирии на две недели. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Бывший СССР"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/raskryta-tsel-prosby-kieva-o-peremirii-na-dve-nedeli/",
-      "publishedAt": "2026-12-19T14:36:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/raskryta-tsel-prosby-kieva-o-peremirii-na-dve-nedeli/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-163.svg",
-      "imageCaption": "Обложка рубрики: Раскрыта цель просьбы Киева о перемирии на две недели",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-d67883a30d",
-      "code": "T-170",
-      "category": "tech",
-      "title": "Anthropic создала язык программирования Rattle, чтобы заставить ИИ доказывать корректность своего кода",
-      "summary": "В Anthropic считают, что в будущем большую часть программного кода будут писать большие языковые модели. Но чем больше работы программисты поручают искусственному интеллекту, тем сложнее им самостоятельно проверять её ре",
-      "body": [
-        "В Anthropic считают, что в будущем большую часть программного кода будут писать большие языковые модели. Но чем больше работы программисты поручают искусственному интеллекту, тем сложнее им самостоятельно проверять её результаты. Решить эту проблему разработчик Claude предлагает с помощью математики — компания представила экспериментальный язык программирования Rattle, который позволяет ещё на этапе компиляции проверять математические доказательства корректности программ. Источник изображения: Fotis Fotopoulos / unsplash.com"
-      ],
-      "tags": [
-        "- программное обеспечение"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152862",
-      "publishedAt": "2026-12-19T14:25:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152862"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-170.svg",
-      "imageCaption": "Обложка рубрики: Anthropic создала язык программирования Rattle, чтобы заставить ИИ док",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-01733af90b",
-      "code": "C-030",
-      "category": "security",
-      "title": "У каждого свой умный дом, а ключ оказался общим. Govee поставила под угрозу почти 15 млн пользователей",
-      "summary": "Даже расстояние в тысячи километров не мешало управлять бытовой техникой.",
-      "body": [
-        "Даже расстояние в тысячи километров не мешало управлять бытовой техникой."
-      ],
-      "tags": [
-        "Уязвимости нулевого дня/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585732.php",
-      "publishedAt": "2026-12-19T14:04:11.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585732.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-030.svg",
-      "imageCaption": "Обложка рубрики: У каждого свой умный дом, а ключ оказался общим. Govee поставила под у",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-63f48816c0",
-      "code": "G-131",
-      "category": "games",
-      "title": "«Монолог фармацевта» вернётся в апреле — вышел тизер второй половины третьего сезона",
-      "summary": "Маомао и Жэньши продолжат раскрывать тайны западной столицы.",
-      "body": [
-        "Маомао и Жэньши продолжат раскрывать тайны западной столицы.",
-        "18 декабря состоялась премьера 60-го эпизода «Монолога фармацевта», завершившего первую половину третьего сезона. Вскоре после этого TOHO animation представила короткий тизер продолжения и объявила дату премьеры — 2 апреля 2027 года.",
-        "Действие новых эпизодов развернётся в западной столице. Маомао и Жэньши предстоит выяснить, как связаны между собой угроза нашествия саранчи, распространение опиума и появление загадочной женщины с красными глазами.",
-        "За производство анимации отвечает студия OLM, а режиссёром второго сезона выступает Акинори Фудэсака. Сценарий по-прежнему пишет Норихиро Наганума, который также руководил постановкой первого сезона."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/19/monolog-farmacevta-vernetsia-v-aprele-vysel-tizer-vtoroi-poloviny-tretego-sezona.html",
-      "publishedAt": "2026-12-19T13:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/19/monolog-farmacevta-vernetsia-v-aprele-vysel-tizer-vtoroi-poloviny-tretego-sezona.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-131.svg",
-      "imageCaption": "Обложка рубрики: «Монолог фармацевта» вернётся в апреле — вышел тизер второй половины т",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-09079586fe",
-      "code": "C-031",
-      "category": "security",
-      "title": "Не просто чип, а живой орган внутри мозга. Сооснователь Neuralink создаёт имплант из настоящих нейронов",
-      "summary": "Управляемые светом клетки могут стать новым инструментом лечения болезни Паркинсона.",
-      "body": [
-        "Управляемые светом клетки могут стать новым инструментом лечения болезни Паркинсона."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585730.php",
-      "publishedAt": "2026-12-19T13:03:10.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585730.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-031.svg",
-      "imageCaption": "Обложка рубрики: Не просто чип, а живой орган внутри мозга. Сооснователь Neuralink созд",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-2069582e38",
-      "code": "G-132",
-      "category": "games",
-      "title": "Кевин Файги объяснил, почему не стоит ждать Майлза Моралеса в «Мстителях: Секретные войны»",
-      "summary": "Майлз Моралес появится в киновселенной Marvel, но, похоже, позже, чем предсказывали инсайдеры.",
-      "body": [
-        "Майлз Моралес появится в киновселенной Marvel, но, похоже, позже, чем предсказывали инсайдеры.",
-        "В августе известный инсайдер MyTimeToShineHello сообщила, что Майлз Моралес дебютирует в киновселенной Marvel уже в фильме «Мстители: Секретные войны». Тогда же президент Marvel Studios Кевин Файги подтвердил, что планирует ввести персонажа в киновселенную после завершения анимационной трилогии Sony — то есть после выхода мультфильма «Человек-паук: За пределами вселенной», премьера которого состоится 18 июня 2027 года — за полгода до выхода «Секретных войн».",
-        "Однако в свежем интервью Брэндону Дэвису Файги фактически поставил под сомнение августовский инсайд, объяснив подход студии к созданию масштабных кроссоверов:",
-        "«В комиксах авторы задействуют тех персонажей, которые к тому моменту уже стали частью общей истории. В кино мы, разумеется, поступаем точно так же. В комиксах Фантастическая четвёрка сыграла важную роль в „Гражданской войне“. В фильме её не было, поскольку на тот момент она ещё не была частью нашей истории. Майлз пока тоже не часть нашей истории»."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/19/kevin-faigi-obieiasnil-pocemu-ne-stoit-zdat-mailza-moralesa-v-mstiteliax-sekretnye-voiny.html",
-      "publishedAt": "2026-12-19T12:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/19/kevin-faigi-obieiasnil-pocemu-ne-stoit-zdat-mailza-moralesa-v-mstiteliax-sekretnye-voiny.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-132.svg",
-      "imageCaption": "Обложка рубрики: Кевин Файги объяснил, почему не стоит ждать Майлза Моралеса в «Мстител",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-a43c5770ab",
-      "code": "T-171",
-      "category": "tech",
-      "title": "Число взломов с помощью ИИ выросло в 91 раз — бизнес запасается консервами и возвращается к бумаге",
-      "summary": "За четыре месяца число кибервторжений с применением искусственного интеллекта выросло в 91 раз, подсчитали специалисты CrowdStrike. Прокатившаяся по всему миру волна кибератак вызвала в корпоративном секторе настоящий пе",
-      "body": [
-        "За четыре месяца число кибервторжений с применением искусственного интеллекта выросло в 91 раз, подсчитали специалисты CrowdStrike. Прокатившаяся по всему миру волна кибератак вызвала в корпоративном секторе настоящий переполох. Руководители крупных компаний нанимают специалистов по переговорам с вымогателями, поручают сотрудникам распечатывать важные документы и продумывают, как выплачивать зарплату при отказе компьютерных систем. Источник изображения: Sumaid pal Singh Bakshi / unsplash.com"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152860",
-      "publishedAt": "2026-12-19T11:59:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152860"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-171.svg",
-      "imageCaption": "Обложка рубрики: Число взломов с помощью ИИ выросло в 91 раз — бизнес запасается консер",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-063cdb56f1",
-      "code": "W-156",
-      "category": "world",
-      "title": "В Британии признали неспособность повлиять на Россию",
-      "summary": "В Британии признали неспособность повлиять на Россию",
-      "body": [
-        "В Британии признали неспособность повлиять на Россию. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/v-britanii-priznali-nesposobnost-povliyat-na-rossiyu/",
-      "publishedAt": "2026-12-19T11:41:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/v-britanii-priznali-nesposobnost-povliyat-na-rossiyu/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-156.svg",
-      "imageCaption": "Обложка рубрики: В Британии признали неспособность повлиять на Россию",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-cf1c418b65",
-      "code": "W-158",
-      "category": "world",
-      "title": "Врач предупредила о последствиях злоупотребления майонезом",
-      "summary": "Врач предупредила о последствиях злоупотребления майонезом",
-      "body": [
-        "Врач предупредила о последствиях злоупотребления майонезом. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Забота о себе"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/vrach-predupredila-o-posledstviyah-zloupotrebleniya-mayonezom/",
-      "publishedAt": "2026-12-19T11:31:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/vrach-predupredila-o-posledstviyah-zloupotrebleniya-mayonezom/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-158.svg",
-      "imageCaption": "Обложка рубрики: Врач предупредила о последствиях злоупотребления майонезом",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-25af06d3c3",
-      "code": "G-125",
-      "category": "games",
-      "title": "В новом «Гарри Поттере» будет гораздо больше квиддича — первому матчу посвятят целую серию",
-      "summary": "Режиссёр новой экранизации оказался помешан на квиддиче.",
-      "body": [
-        "Режиссёр новой экранизации оказался помешан на квиддиче.",
-        "Одну из восьми серий первого сезона «Гарри Поттера» целиком посвятят дебюту главного героя в качестве ловца сборной Гриффиндора по квиддичу. В интервью Radio Times режиссёр и исполнительный продюсер сериала Марк Майлод признался, что особенно гордится этим эпизодом:",
-        "«Знаю, может показаться, что я помешан на квиддиче. И в какой-то степени так оно и есть. […] Я невероятно горжусь тем, чего нам всем удалось добиться в этой серии. Мне кажется, она позволяет с головой погрузиться в происходящее».",
-        "— Марк Майлод По словам Майлода, читатели во многом полюбили книги Джоан Роулинг благодаря знакомым каждому школьным переживаниям. Поэтому в новой экранизации особое внимание уделили спортивному соперничеству между факультетами Хогвартса и тому, с каким азартом ученики болеют за свои команды:"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/19/v-novom-garri-pottere-budet-gorazdo-bolse-kviddica-pervomu-matcu-posviatiat-celuiu-seriiu.html",
-      "publishedAt": "2026-12-19T11:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/19/v-novom-garri-pottere-budet-gorazdo-bolse-kviddica-pervomu-matcu-posviatiat-celuiu-seriiu.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-125.svg",
-      "imageCaption": "Обложка рубрики: В новом «Гарри Поттере» будет гораздо больше квиддича — первому матчу ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-44469d95ad",
-      "code": "W-159",
-      "category": "world",
-      "title": "Появились подробности о пожаре на детском празднике в московском ресторане",
-      "summary": "Появились подробности о пожаре на детском празднике в московском ресторане",
-      "body": [
-        "Появились подробности о пожаре на детском празднике в московском ресторане. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/19/poyavilis-podrobnosti-o-pozhare-na-detskom-prazdnike-v-moskovskom-restorane/",
-      "publishedAt": "2026-12-19T11:30:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/19/poyavilis-podrobnosti-o-pozhare-na-detskom-prazdnike-v-moskovskom-restorane/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-159.svg",
-      "imageCaption": "Обложка рубрики: Появились подробности о пожаре на детском празднике в московском ресто",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-680300d716",
-      "code": "T-161",
-      "category": "tech",
-      "title": "Надёжность PS5 проверяют в испытаниях на экстремальные температуры, загрязнение пылью и воздействие сигаретного дыма",
-      "summary": "Sony Interactive Entertainment показала, как испытывает консоли PlayStation 5 на качество и надёжность в производственном комплексе Sony Global Manufacturing & Operations (SGMO) в японском городе Кисарадзу. Игровые систе",
-      "body": [
-        "Sony Interactive Entertainment показала, как испытывает консоли PlayStation 5 на качество и надёжность в производственном комплексе Sony Global Manufacturing & Operations (SGMO) в японском городе Кисарадзу. Игровые системы проходят испытания на экстремальные температуры и влажность, падения, воздействие пыли и сигаретного дыма, падения, шум, электромагнитную совместимость, статическое электричество и вибрации при транспортировке."
-      ],
-      "tags": [
-        "ps5",
-        "playstation 5",
-        "sony",
-        "испытания"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122360/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122360",
-      "publishedAt": "2026-12-19T11:24:49.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122360/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122360"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-19",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-161.svg",
-      "imageCaption": "Обложка рубрики: Надёжность PS5 проверяют в испытаниях на экстремальные температуры, за",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
     },
