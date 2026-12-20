@@ -192,38 +192,13 @@ def make_crack(stage):
 
 
 def make_log():
-    """Бревно сбоку: коричневая кора вертикальными прожилками."""
-    rng = random.Random(9000)
-    shades = ["#6b4f2a", "#5d4326", "#75582f", "#66492a"]
-    dark_cols = {2, 7, 11, 14}
-    px = blank()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            if x in dark_cols and rng.random() < 0.75:
-                px[y][x] = rgba("#4a351d")
-            elif rng.random() < 0.08:
-                px[y][x] = rgba("#86683d")   # светлая прожилка
-            else:
-                px[y][x] = rgba(rng.choice(shades))
-    return px
+    """Дубовая кора: пиксельные ломаные вертикальные борозды."""
+    return make_tree_bark("oak")
 
 
 def make_log_top():
-    """Торец бревна: концентрические кольца годовых слоёв."""
-    rng = random.Random(9100)
-    px = blank()
-    for y in range(SIZE):
-        for x in range(SIZE):
-            d = max(abs(x - 7.5), abs(y - 7.5))
-            if d > 6.5:
-                px[y][x] = rgba("#5d4326")   # кора по краю
-            elif (x in (7, 8) and y in (7, 8)):
-                px[y][x] = rgba("#7a5a30")   # сердцевина
-            elif int(d) % 2 == 0:
-                px[y][x] = rgba("#b0894f" if rng.random() > 0.18 else "#9c7743")
-            else:
-                px[y][x] = rgba("#8a6134" if rng.random() > 0.18 else "#75522a")
-    return px
+    """Дубовый торец с корой и квадратными годовыми кольцами."""
+    return make_tree_end("oak")
 
 
 def make_planks():
@@ -245,30 +220,70 @@ def make_planks():
 
 
 def make_tree_bark(kind):
-    colors = {"birch": ("#e9e7dd", "#bebbb1", "#3e3a36"),
-              "pine": ("#6c4931", "#533625", "#38251d"),
-              "spruce": ("#64432c", "#493022", "#302119")}
-    base, shadow, mark = colors[kind]
-    rng = random.Random({"birch": 3101, "pine": 3102, "spruce": 3103}[kind])
-    px = [[rgba(base if (x % 5 not in (0, 1) or y % 4 == 0) else shadow) for x in range(16)] for y in range(16)]
-    for _ in range(20):
-        x, y = rng.randrange(16), rng.randrange(16)
-        px[y][x] = rgba(mark if kind == "birch" else shadow)
+    """Авторская кора: вертикальные полосы и отдельные пиксельные детали."""
+    colors = {
+        "oak": ("#806138", "#6e502e", "#50391f", "#967347"),
+        "birch": ("#dddcd3", "#c6c6bc", "#4d4a44", "#f3f0e5"),
+        "pine": ("#76513a", "#60402d", "#422b20", "#8b6346"),
+        "spruce": ("#624631", "#503724", "#382718", "#78543a"),
+    }
+    base, shade, deep, light = colors[kind]
+    rng = random.Random({"oak": 3100, "birch": 3101, "pine": 3102, "spruce": 3103}[kind])
+    px = blank()
+    if kind == "birch":
+        for y in range(16):
+            for x in range(16):
+                px[y][x] = rgba(shade if (x + y // 5) % 7 == 0 else (light if (x * 3 + y) % 11 == 0 else base))
+        # Короткие горизонтальные чечевички, а не вертикальная тёмная сетка.
+        for x, y, length in [(1,2,4), (10,4,5), (5,6,3), (13,8,3), (0,10,3), (7,12,5), (3,15,4)]:
+            for k in range(length):
+                px[y][(x+k) % 16] = rgba(deep)
+            if y + 1 < 16: px[y+1][(x+1) % 16] = rgba(shade)
+        return px
+    # Вертикальные борозды с неровным сдвигом, перемежающиеся светлыми волокнами.
+    for y in range(16):
+        for x in range(16):
+            column = (x + (y // 5 if kind == "oak" else y // 8)) % 6
+            color = deep if column == 0 else shade if column in (1, 5) else base
+            if column in (2, 3, 4) and rng.random() < .16: color = light
+            if column == 0 and y % 7 == 3: color = shade
+            px[y][x] = rgba(color)
     return px
 
 
 def make_tree_end(kind):
-    colors = {"birch": ("#eee9da", "#b7a994"), "pine": ("#b58050", "#765237"), "spruce": ("#ae8053", "#6b4a32")}
-    base, rings = colors[kind]
-    return [[rgba(rings if max(abs(x - 7.5), abs(y - 7.5)) in (2.5, 5.5, 7.5) else base) for x in range(16)] for y in range(16)]
+    colors = {
+        "oak": ("#b99660", "#977241", "#6e502e"),
+        "birch": ("#e4d9bd", "#c4b597", "#dddcd3"),
+        "pine": ("#bb946d", "#96704d", "#60402d"),
+        "spruce": ("#b1885e", "#86613e", "#503724"),
+    }
+    base, rings, bark = colors[kind]
+    px = blank()
+    for y in range(16):
+        for x in range(16):
+            d = max(abs(x - 7.5), abs(y - 7.5))
+            px[y][x] = rgba(bark if d >= 7.5 else rings if d in (2.5, 5.5) else base)
+    return px
 
 
 def make_tree_leaves(kind):
-    shades = {"oak": ("#3f8737", "#33702e", "#5da34d"), "birch": ("#70a54c", "#57893c", "#8fbb64"),
-              "pine": ("#285f4a", "#204d3e", "#3c795e"), "spruce": ("#345c36", "#284b2d", "#477448")}
-    base, dark, light = shades[kind]
+    """Сплошной лиственный пиксельный узор: мелкие перекрывающиеся группы."""
+    palettes = {
+        "oak": ("#46863b", "#326a2e", "#5a9947", "#254f25", "#78ae5b"),
+        "birch": ("#7fae52", "#618c3e", "#98c368", "#4c7134", "#b0d580"),
+        "pine": ("#376b54", "#285743", "#4b8065", "#204738", "#619676"),
+        "spruce": ("#395e3a", "#2b4c2f", "#4b7547", "#233c28", "#638958"),
+    }
+    base, shadow, light, deep, highlight = palettes[kind]
     rng = random.Random({"oak": 7201, "birch": 7202, "pine": 7203, "spruce": 7204}[kind])
-    return [[rgba(rng.choices((base, dark, light), (6, 2, 2))[0]) for x in range(16)] for y in range(16)]
+    px = [[rgba(base) for _ in range(16)] for _ in range(16)]
+    for _ in range(55):
+        x, y = rng.randrange(16), rng.randrange(16)
+        color = rng.choices((shadow, light, deep, highlight), (5, 5, 2, 1))[0]
+        for dx, dy in ((0,0), (1,0), (0,1), (1,1), (2,1)):
+            if rng.random() < .8: px[(y+dy) % 16][(x+dx) % 16] = rgba(color)
+    return px
 
 
 def make_surface_block(base, specks, seed):

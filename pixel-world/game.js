@@ -299,7 +299,7 @@ function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   for (const p of cells) {
     const id = idx(p.x, p.y, p.z), own = treeBlockOwners.get(id) === key;
     if (tileAt(p.x, p.y, p.z) !== T.AIR && !own) return false;
-    if (checkPlayer && !own && cellOverlapsPlayer(p.x, p.y, p.z)) return false;
+    if (checkPlayer && !own && (cellOverlapsPlayer(p.x, p.y, p.z) || cellOverlapsMob(p.x, p.y, p.z))) return false;
     const other = decorAtCell(p.x, p.y, p.z);
     if (other && other !== d) {
       if (isTreeType(other.type) || other.planted) return false;
@@ -1525,7 +1525,7 @@ function spawnMobs() {
       let top = -1;
       for (let y = WORLD_H - 1; y >= 0; y--) if (tileAt(gx, y, gz) !== T.AIR) { top = y; break; }
       if (top < 0 || tileAt(gx, top, gz) !== T.GRASS) continue;
-      if (decorAtCell(gx, top + 1, gz)) continue;
+      if (decorAtCell(gx, top + 1, gz) || !mobCanEnter(x, top + 1, z, mobHeight(type))) continue;
       const built = buildMobMesh(type);
       built.group.position.set(x, top + 1, z);
       const mob = {
@@ -1576,7 +1576,7 @@ function pushMob(mob, now) {
   let dx = p.x - player.pos.x, dz = p.z - player.pos.z;
   const len = Math.hypot(dx, dz) || 1;
   dx /= len; dz /= len;
-  p.x += dx * 0.4; p.z += dz * 0.4;
+  tryMobMove(mob, p.x + dx * 0.4, p.z + dz * 0.4);
   mob.vy = 5;
   mob.tx = p.x + dx * 6; mob.tz = p.z + dz * 6;
   swingT = 1;
@@ -1589,10 +1589,75 @@ function playMobSound(type, vol) {
   else { tone('sine', 900, 1500, 0.06, vol); tone('sine', 1150, 1750, 0.06, vol, 0.09); }
 }
 function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+// Collision samples the mob's own height, never the highest block in the column.
+function isLeafTile(tile) { return [T.OAK_LEAVES, T.BIRCH_LEAVES, T.PINE_LEAVES, T.SPRUCE_LEAVES].includes(tile); }
+function mobHeight(type) { return type === 'chicken' ? 1 : type === 'monster' ? 1.45 : 1.25; }
+function cellOverlapsMob(x, y, z) {
+  return mobs.some(m => {
+    const p = m.group.position, h = mobHeight(m.type), r = .28;
+    return x + 1 > p.x - r && x < p.x + r && z + 1 > p.z - r && z < p.z + r && y + 1 > p.y && y < p.y + h;
+  });
+}
+function mobFootTiles(x, y, z) {
+  const result = [];
+  for (const dx of [-.28, .28]) for (const dz of [-.28, .28]) result.push(tileAt(Math.floor(x + dx), Math.floor(y - .08), Math.floor(z + dz)));
+  return result;
+}
+function mobSpaceFree(x, y, z, height) {
+  for (const dx of [-.28, .28]) for (const dz of [-.28, .28]) {
+    const cx = Math.floor(x + dx), cz = Math.floor(z + dz);
+    for (let cy = Math.floor(y + .01); cy <= Math.floor(y + height - .01); cy++) if (isSolid(cx, cy, cz)) return false;
+  }
+  return true;
+}
+function mobCanEnter(x, y, z, height) {
+  return mobSpaceFree(x, y, z, height) && !mobFootTiles(x, y, z).some(isLeafTile);
+}
+function tryMobMove(m, nx, nz) {
+  const p = m.group.position, h = mobHeight(m.type);
+  if (mobCanEnter(nx, p.y, nz, h)) { p.x = nx; p.z = nz; return true; }
+  // A single solid step may be jumped, but not onto leaves or through a low ceiling.
+  if (m.grounded && mobCanEnter(nx, p.y + 1.05, nz, h) && mobSpaceFree(p.x, p.y + 1.05, p.z, h)) m.vy = 8.4;
+  return false;
+}
+function recoverMobFromLeaves(m) {
+  const p = m.group.position, h = mobHeight(m.type), ox = Math.floor(p.x), oz = Math.floor(p.z);
+  for (let radius = 0; radius <= 8; radius++) for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
+    if (radius && Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue;
+    const x = ox + dx, z = oz + dz;
+    if (!inWorld(x, 1, z)) continue;
+    for (let y = Math.min(WORLD_H - 2, Math.floor(p.y)); y >= 1; y--) {
+      if (tileAt(x, y, z) !== T.GRASS) continue;
+      if (!mobCanEnter(x + .5, y + 1, z + .5, h)) continue;
+      p.x = x + .5; p.y = y + 1; p.z = z + .5; m.vy = 0; m.grounded = true;
+      return true;
+    }
+  }
+  return false;
+}
+function advanceMobVertical(m, dt) {
+  const p = m.group.position, h = mobHeight(m.type), before = p.y;
+  m.vy = Math.max(m.vy - 24 * dt, -30);
+  const next = before + m.vy * dt;
+  if (m.vy > 0) {
+    if (mobSpaceFree(p.x, next, p.z, h)) p.y = next;
+    else { m.vy = 0; } // Head hits a block; never jump through a canopy.
+    m.grounded = false;
+    return;
+  }
+  let floor = 1;
+  for (const dx of [-.28, .28]) for (const dz of [-.28, .28])
+    floor = Math.max(floor, groundTopAt(Math.floor(p.x + dx), Math.floor(p.z + dz), before + .05));
+  if (next <= floor && before >= floor - .05) {
+    p.y = floor; m.vy = 0; m.grounded = true;
+    if (mobFootTiles(p.x, p.y, p.z).some(isLeafTile)) recoverMobFromLeaves(m);
+  } else { p.y = next; m.grounded = false; }
+}
 function updateMobs(dt, now) {
   for (const m of mobs) {
     if (m.type === 'monster') { updateMonster(m, dt, now); continue; }
     const p = m.group.position;
+    if (m.grounded && mobFootTiles(p.x, p.y, p.z).some(isLeafTile)) recoverMobFromLeaves(m);
     m.timer -= dt;
     if (m.graze > 0) m.graze -= dt;
     const dxP = p.x - player.pos.x, dzP = p.z - player.pos.z;
@@ -1629,24 +1694,15 @@ function updateMobs(dt, now) {
         m.yaw += dy * Math.min(1, dt * 4.5);
         const nx = p.x + Math.sin(m.yaw) * spd * dt;
         const nz = p.z + Math.cos(m.yaw) * spd * dt;
-        const ng = groundTopAt(Math.floor(nx), Math.floor(nz), WORLD_H - 1);
-        if (ng - p.y > 1.05) {
-          if (m.grounded) m.vy = 8.4;   // стенка в блок — прыжок, как мобы в Minecraft
-        } else {
-          p.x = nx; p.z = nz;
-        }
+        if (!tryMobMove(m, nx, nz)) moving = false;
       } else if (m.fleeT <= 0) {
         m.state = 'idle'; m.timer = 1 + Math.random() * 2;
       }
     }
     if (distP > 0.01 && distP < 1.0) {   // не даём игроку залезть внутрь моба
-      p.x += dxP / distP * dt * 1.6;
-      p.z += dzP / distP * dt * 1.6;
+      tryMobMove(m, p.x + dxP / distP * dt * 1.6, p.z + dzP / distP * dt * 1.6);
     }
-    m.vy = Math.max(m.vy - 24 * dt, -30);
-    p.y += m.vy * dt;
-    const gTop = groundTopAt(Math.floor(p.x), Math.floor(p.z), WORLD_H - 1);
-    if (p.y <= gTop) { p.y = gTop; m.vy = 0; m.grounded = true; } else m.grounded = false;
+    advanceMobVertical(m, dt);
     p.x = clampNum(p.x, 1.5, WORLD_W - 1.5);
     p.z = clampNum(p.z, 1.5, WORLD_D - 1.5);
     // анимация: шаг ног, покачивание тела и щипание травы головой
@@ -1675,13 +1731,10 @@ function updateMonster(m, dt, now) {
   let dy = targetYaw - m.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
   m.yaw += dy * Math.min(1, dt * 4);
   const nx = p.x + Math.sin(m.yaw) * spd * dt, nz = p.z + Math.cos(m.yaw) * spd * dt;
-  const ng = groundTopAt(Math.floor(nx), Math.floor(nz), WORLD_H - 1);
-  if (ng - p.y > 1.05) { if (m.grounded) m.vy = 8.4; } else { p.x = nx; p.z = nz; }
+  tryMobMove(m, nx, nz);
   const dyP = Math.abs((player.pos.y + 1) - p.y);
   if (distP < 1.3 && dyP < 2.2 && m.attackCd <= 0 && m.grounded) { m.attackCd = 1.1; damagePlayer(m.def.dmg); }
-  m.vy = Math.max(m.vy - 24 * dt, -30); p.y += m.vy * dt;
-  const gTop = groundTopAt(Math.floor(p.x), Math.floor(p.z), WORLD_H - 1);
-  if (p.y <= gTop) { p.y = gTop; m.vy = 0; m.grounded = true; } else m.grounded = false;
+  advanceMobVertical(m, dt);
   p.x = clampNum(p.x, 1.5, WORLD_W - 1.5); p.z = clampNum(p.z, 1.5, WORLD_D - 1.5);
   m.phase += dt * spd * 4; const sw = Math.sin(m.phase) * 0.6;
   m.parts.legs.forEach((leg, i) => { leg.rotation.x = (i === 0 || i === 3) ? sw : -sw; });
