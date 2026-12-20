@@ -179,16 +179,19 @@ ok(js.includes('encodeTilesRle') && js.includes('decodeTilesRle') && js.includes
 
 // Исполняем код сохранения на тестовом мире, включая некорректные данные.
 const codec = js.slice(js.indexOf('function encodeTilesRle()'), js.indexOf('function serialize()'));
-const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 7 === 0 ? 11 : 0));
-const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11 }, tiles: sample,
+const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 7 === 0 ? 13 : 12));
+const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11, CLAY: 13 }, tiles: sample,
   Uint8Array, String, Error, btoa: value => Buffer.from(value, 'binary').toString('base64') };
 runInNewContext(codec, context);
 const encoded = context.encodeTilesRle();
 const decoded = context.decodeTilesRle(Buffer.from(encoded, 'base64').toString('binary'));
-ok(Buffer.from(decoded).equals(Buffer.from(sample)), 'сжатие и восстановление блоков, включая верстак');
+ok(Buffer.from(decoded).equals(Buffer.from(sample)), 'сжатие и восстановление блоков, включая песок и глину');
 let corruptRejected = false;
 try { context.decodeTilesRle('\x00\x03'); } catch { corruptRejected = true; }
 ok(corruptRejected, 'повреждённое сохранение отклоняется');
+let unknownTileRejected = false;
+try { context.decodeTilesRle(String.fromCharCode(1, 14)); } catch { unknownTileRejected = true; }
+ok(unknownTileRejected, 'неизвестный тип блока отклоняется');
 
 // Проверяем реальные фигуры крафта и доступность верстака.
 const craftCode = js.slice(js.indexOf('const RECIPES = ['), js.indexOf('function buildCraftUI()'));
@@ -214,5 +217,60 @@ const css = readFileSync(join(HERE, 'style.css'), 'utf8');
 ok(html.includes('data-station="inventory"') && js.includes("dataset.station = craftingAtWorkbench ? 'workbench' : 'inventory'"), 'отдельные компоновки инвентаря и верстака');
 ok(html.includes('id="recipe-toggle"') && html.includes('id="recipe-panel"') && js.includes("setAttribute('aria-expanded'"), 'книга рецептов открывается и закрывается');
 ok(css.includes('[data-station="workbench"] .mc-player-side') && css.includes('.mc-recipe-panel[hidden]'), 'окно верстака без персонажа и скрываемая панель рецептов');
+
+// Перемещение стопок: проверяем реальные функции, включая расход и обмен.
+const stackCode = js.slice(js.indexOf('function reconcileStacks()'), js.indexOf('function selectSlot(i)'));
+const stackTest = runInNewContext(`
+  const ITEM_DEFS = [{type:'stone'}, {type:'dirt'}], STACK_LIMIT = 64;
+  let inv = {stone:7, dirt:3}, inventoryStacks = Array(36).fill(null), hotbarSlots = [], selectedFrom = null, selectedSlot = 0;
+  ${stackCode}
+  reconcileStacks();
+  const start = inventoryStacks[0].count === 7 && inventoryStacks[1].count === 3;
+  moveStack(0, 9, true);
+  const one = inventoryStacks[0].count === 6 && inventoryStacks[9].count === 1;
+  moveStack(0, 10, false);
+  const all = inventoryStacks[0] === null && inventoryStacks[10].count === 6;
+  moveStack(1, 10, false);
+  const swap = inventoryStacks[1].type === 'stone' && inventoryStacks[10].type === 'dirt';
+  inv.stone--; selectedFrom = 9; reconcileStacks();
+  const consume = inventoryStacks[9] === null && inventoryStacks[1].count === 6;
+  [start, one, all, swap, consume];`);
+ok(stackTest.every(Boolean), 'ячейки: перенос одного и всей стопки, обмен и учёт расхода без потери');
+ok(js.includes('inventoryStacks, selectedSlot') && js.includes('Array.isArray(data.inventoryStacks)') && js.includes('Array.isArray(data.hotbarSlots)'), 'сохранение ячеек и перенос старых хотбаров');
+const harvestCode = js.slice(js.indexOf('function canHarvest('), js.indexOf('function setMineBar('));
+const harvestTest = runInNewContext(harvestCode + `
+  [canHarvest(T.STONE, null), canHarvest(T.STONE, 'wpick'), canHarvest(T.IRON, 'wpick'),
+   canHarvest(T.IRON, 'spick'), canHarvest(T.DIRT, null)];`, { T: {STONE:3, STONEBRICK:7, COAL:8, IRON:9, DIRT:2} });
+ok(!harvestTest[0] && harvestTest[1] && !harvestTest[2] && harvestTest[3] && harvestTest[4], 'подходящая кирка нужна для дропа камня и железной руды');
+const growCode = js.slice(js.indexOf('function growGrassAt('), js.indexOf('function spreadGrass('));
+const growContext = { WORLD_H: 56, T: { DIRT: 2, GRASS: 1 }, tiles: new Uint8Array([2]), inWorld: () => true,
+  tileAt: () => growContext.tiles[0], idx: () => 0, groundTopAt: () => 2 };
+runInNewContext(growCode, growContext);
+ok(growContext.growGrassAt(0, 1, 0) && growContext.tiles[0] === 1, 'открытая земля зарастает травой');
+growContext.tiles[0] = 2; growContext.groundTopAt = () => 4;
+ok(!growContext.growGrassAt(0, 1, 0) && growContext.tiles[0] === 2, 'закрытая сверху земля не зарастает');
+ok(js.includes("oakTrunkExtension(d.type, stage)") && pngSize(join(HERE, 'assets/oak-trunk.png'))?.w === 16, 'для выросшего дуба добавлен отдельный ствол 16×16');
+for (const name of ['iron-pick', 'wood-axe', 'stone-axe', 'wood-shovel', 'stone-shovel'])
+  ok(pngSize(join(HERE, 'assets', name + '.png'))?.w === 16, `новый инструмент ${name} — 16×16`);
+ok(['ipick', 'waxe', 'saxe', 'wshovel', 'sshovel'].every(id => js.includes("id: '" + id + "'")), 'новые рецепты кирки, топоров и лопат');
+
+const boostCode = js.slice(js.indexOf('function pickFactor('), js.indexOf('function setMineBar('));
+const boostContext = { T: {STONE:3, STONEBRICK:7, COAL:8, IRON:9, LOG:5, PLANKS:6, WORKBENCH:11, CHEST:10, DIRT:2, GRASS:1, SAND:12, CLAY:13},
+  tool: null, isTreeType: type => type === 'oak' };
+runInNewContext(boostCode, boostContext);
+const boost = (tool, tile) => { boostContext.tool = tool; return boostContext.pickFactor({type:'block', tile}); };
+ok(boost('wpick', 3) === 1.8 && boost('spick', 8) === 2.8 && boost('ipick', 9) === 4, 'кирки ускоряют камень и руды по уровню');
+ok(boost('waxe', 5) === 1.8 && boost('saxe', 6) === 2.8 && boost('saxe', 3) === 1, 'топоры ускоряют дерево, но не камень');
+ok(boost('wshovel', 12) === 1.8 && boost('sshovel', 13) === 2.8 && boost('sshovel', 2) === 2.8 && boost('sshovel', 5) === 1, 'лопаты ускоряют песок, глину и землю, но не дерево');
+ok(['sand', 'clay'].every(name => pngSize(join(HERE, 'assets', name + '.png'))?.w === 16) && js.includes('T.SAND') && js.includes('T.CLAY'), 'песок и глина: текстуры и блоки');
+ok(js.includes('spawnBreakParticles(hit, 12)') && js.includes('spawnBreakParticles(hit, 3)') && js.includes('updateBreakParticles(dt)') && js.includes('MAX_BREAK_PARTICLES'), 'частицы ударов и разрушения ограничены и обновляются');
+let iconFaces = 0, iconEncodes = 0;
+const fakeContext = {save(){}, restore(){}, transform(){}, drawImage(){iconFaces++}, beginPath(){}, moveTo(){}, lineTo(){}, closePath(){}, fill(){}};
+const iconCode = js.slice(js.indexOf('const BLOCK_ICON_TEXTURES'), js.indexOf('let hotbarSlots'));
+const iconContext = { document: {createElement: () => ({getContext: () => fakeContext, toDataURL: () => {iconEncodes++; return 'data:image/png;base64,a';}})},
+  itemDef: type => ({img: type + '.png'}), images: {'grass-top-1': {}, 'grass-block-1': {}} };
+runInNewContext(iconCode, iconContext);
+const firstIcon = iconContext.itemIcon('grass'); const secondIcon = iconContext.itemIcon('grass');
+ok(firstIcon === secondIcon && iconFaces === 3 && iconEncodes === 1 && iconContext.itemIcon('wpick') === 'wpick.png', 'иконки блоков из трёх граней кэшируются, инструменты остаются пиксельными');
 
 process.exit(failed ? 1 : 0);

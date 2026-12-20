@@ -244,6 +244,11 @@ def make_planks():
     return px
 
 
+def make_surface_block(base, specks, seed):
+    rng = random.Random(seed)
+    return [[rgba(rng.choice(specks) if rng.random() < 0.32 else base) for x in range(SIZE)] for y in range(SIZE)]
+
+
 def make_workbench():
     """Деревянный верстак с сеткой на гранях."""
     px = [[rgba("#a36e3e") for x in range(SIZE)] for y in range(SIZE)]
@@ -348,6 +353,33 @@ def make_pickaxe(head, head_dark):
         px[y + 1][x] = rgba(head_dark)
     px[3][4] = rgba(head_dark)
     px[6][13] = rgba(head_dark)
+    return px
+
+
+
+def make_oak_trunk():
+    px = blank()
+    for y in range(16):
+        for x in range(6, 10):
+            px[y][x] = rgba("#6d4c2f" if x < 8 else "#4e3520")
+    return px
+
+
+def make_hand_tool(kind, head, dark):
+    px = blank()
+    for i in range(10):
+        x, y = 2 + i, 14 - i
+        px[y][x] = rgba("#8a5f36")
+        if y > 0: px[y - 1][x] = rgba("#6d4a2a")
+    if kind == "axe":
+        for y in range(2, 8):
+            for x in range(8, 14):
+                if x < 12 or y in (2, 3, 6, 7): px[y][x] = rgba(head if y < 6 else dark)
+    else:
+        for y in range(1, 7):
+            for x in range(9, 14):
+                if not (y == 1 and x in (9, 13)):
+                    px[y][x] = rgba(head if x < 12 else dark)
     return px
 
 
@@ -816,9 +848,16 @@ def main():
     tiles["planks"] = make_planks()
     tiles["stonebrick"] = make_stonebrick()
     tiles["workbench"] = make_workbench()
+    tiles["sand"] = make_surface_block("#dbc984", ["#cfbd78", "#eadba0", "#c4b173"], 401)
+    tiles["clay"] = make_surface_block("#a1a9b3", ["#8e99a5", "#bbc0c5", "#7f8d9a"], 402)
     tiles["stick"] = make_stick()
     tiles["wood-pick"] = make_pickaxe("#9a6b3f", "#6d4c2f")
     tiles["stone-pick"] = make_pickaxe("#8d8d8d", "#5f5f5f")
+    tiles["iron-pick"] = make_pickaxe("#d8dde2", "#8d8d8d")
+    tiles["oak-trunk"] = make_oak_trunk()
+    for material, colors in (("wood", ("#9a6b3f", "#6d4c2f")), ("stone", ("#8d8d8d", "#5f5f5f"))):
+        for kind in ("axe", "shovel"):
+            tiles[f"{material}-{kind}"] = make_hand_tool(kind, *colors)
     for kind in ("oak", "birch", "pine"):
         for layer, part in enumerate(("top", "mid", "bottom")):
             tiles[f"{kind}-1-{part}"] = tree_layer(kind, TREE_PROFILES[kind][layer], layer)

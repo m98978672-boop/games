@@ -409,3 +409,7 @@ figcaption { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 }
 .mc-window { width: calc(var(--mc-slot) * 9 + 28px); }
 @media (max-height: 420px) { .mc-window { width: calc(var(--mc-slot) * 9 + 18px); } }
+/* Pointer gestures work for both mouse and touch; the mode button splits stacks. */
+#inventory .mc-slot, #inventory-hotbar .mc-slot { touch-action: none; user-select: none; -webkit-user-select: none; }
+#inv-move-mode { white-space: nowrap; }
+@media (max-width: 420px) { #selected-item { display: none; } .mc-inventory-header { gap: 3px; } .mc-inventory-header .mc-action { font-size: 10px; } }
