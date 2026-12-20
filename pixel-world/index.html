@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Пиксельный мир 3D — от первого лица, блоки 16×16</title>
-<meta name="description" content="Трёхмерный пиксельный мир от первого лица, как в Minecraft: блоки 16×16 (земля и трава), а ёлочка собирается из трёх картинок 16×16, пучки травы и цветы — из отдельных картинок. Ломай и ставь блоки, сажай ёлочки.">
+<meta name="description" content="Трёхмерный пиксельный мир от первого лица, как в Minecraft: блоки 16×16 (земля и трава), деревья из картинок 16×16, пучки травы и цветы. Ломай и ставь блоки, сажай деревья.">
 <meta property="og:title" content="Пиксельный мир 3D — от первого лица">
-<meta property="og:description" content="Вид из глаз по кубическому миру из блоков 16×16: трава, земля, ёлочки из трёх картинок, пучки травы и цветы.">
+<meta property="og:description" content="Вид из глаз по кубическому миру из блоков 16×16: трава, земля, деревья, пучки травы и цветы.">
 <meta property="og:image" content="cover.png">
 <link rel="icon" href="assets/grass-block-1.png">
 <link rel="stylesheet" href="style.css">
@@ -17,13 +17,8 @@
 <header class="topbar">
   <a class="brand" href="../index.html" title="Все игры">
     <img class="px" src="assets/grass-block-1.png" width="32" height="32" alt="">
-    <span class="brand-text"><b>Пиксельный мир 3D</b><i>от первого лица · карта 512×512 · подземелье · опасные мобы · день/ночь</i></span>
+    <span class="brand-text"><b>Пиксельный мир 3D</b></span>
   </a>
-  <div class="top-stats">
-    <div class="stat accent"><span>Сид мира</span><b id="seed-label">…</b></div>
-    <div class="stat"><span>Позиция</span><b id="pos-label">0 · 0 · 0</b></div>
-    <div class="stat"><span>Сломано / поставлено</span><b id="stat-label">0 / 0</b></div>
-  </div>
   <div class="top-actions">
     <div class="engine-hud-slot" data-engine-badge></div>
     <button id="btn-sound" class="btn" type="button" aria-pressed="true" title="Звук включён (M)" aria-label="Вкл/выкл звук">🔊</button>
@@ -47,9 +42,9 @@
       <div class="start-card">
         <img class="px" src="assets/grass-block-1.png" width="64" height="64" alt="">
         <h2>Пиксельный мир 3D</h2>
-        <p>Вид из глаз — как в Minecraft. Огромная карта 512×512: слои кубов 16×16, четыре вида деревьев, мобы, крафт, подземелье с пещерами, рудами и данжами, опасные мобы, оружие, день и ночь.</p>
+        <p>Вид из глаз — как в Minecraft. Огромная карта 512×512: слои кубов 16×16, четыре вида деревьев (растут в 3 стадии), мобы, крафт, подземелье с пещерами, рудами и данжами, опасные мобы, оружие, день и ночь.</p>
         <button id="btn-play" class="btn btn-accent big" type="button">▶ Играть</button>
-        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — добывать/бить мечом · ПКМ — ставить · E — инвентарь · 1–9,0,−,=,\, [ , ] — инструменты<br>колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
+        <p class="start-keys">Мышь — обзор · WASD — идти · Пробел — прыжок<br>ЛКМ — добывать/бить мечом · ПКМ — ставить · E или 🎒 — инвентарь · 1–9,0,−,=,\\, [ , ] — инструменты<br>колесо — инструмент · F — полёт · M — звук · Esc — курсор</p>
       </div>
     </div>
     <button id="lock-chip" class="lock-chip" type="button" hidden>🖱 Захватить мышь</button>
@@ -71,64 +66,11 @@
         <button type="button" data-hold="jump" aria-label="Прыжок">⬆</button>
       </div>
     </div>
-    <div class="stage-hint" id="stage-hint">Клик — захватить мышь · WASD идти · пробел прыжок · ЛКМ/ПКМ ломать и ставить</div>
   </section>
 
-  <aside class="panel" aria-label="Инструменты и картинки">
-    <h2>Инструменты</h2>
-    <div class="tools" id="tools">
-      <button type="button" data-tool="grass" aria-pressed="true">
-        <img class="px" src="assets/grass-block-1.png" width="48" height="48" alt=""><span>Трава-блок<b>1</b></span>
-      </button>
-      <button type="button" data-tool="dirt" aria-pressed="false">
-        <img class="px" src="assets/dirt-block-1.png" width="48" height="48" alt=""><span>Земля<b>2</b></span>
-      </button>
-      <button type="button" data-tool="stone" aria-pressed="false">
-        <img class="px" src="assets/stone-block-1.png" width="48" height="48" alt=""><span>Камень<b>3</b></span>
-      </button>
-      <button type="button" data-tool="log" aria-pressed="false">
-        <img class="px" src="assets/log.png" width="48" height="48" alt=""><span>Бревно<b>4</b></span>
-      </button>
-      <button type="button" data-tool="planks" aria-pressed="false">
-        <img class="px" src="assets/planks.png" width="48" height="48" alt=""><span>Доски<b>5</b></span>
-      </button>
-      <button type="button" data-tool="stonebrick" aria-pressed="false">
-        <img class="px" src="assets/stonebrick.png" width="48" height="48" alt=""><span>Кирпичи<b>6</b></span>
-      </button>
-      <button type="button" data-tool="spruce" aria-pressed="false">
-        <img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt=""><span>Ёлочка · 3 картинки<b>7</b></span>
-      </button>
-      <button type="button" data-tool="oak" aria-pressed="false">
-        <img class="px" src="assets/oak-1-mid.png" width="48" height="48" alt=""><span>Дуб · 3 картинки<b>8</b></span>
-      </button>
-      <button type="button" data-tool="birch" aria-pressed="false">
-        <img class="px" src="assets/birch-1-mid.png" width="48" height="48" alt=""><span>Берёза · 3 картинки<b>9</b></span>
-      </button>
-      <button type="button" data-tool="pine" aria-pressed="false">
-        <img class="px" src="assets/pine-1-mid.png" width="48" height="48" alt=""><span>Сосна · 3 картинки<b>0</b></span>
-      </button>
-      <button type="button" data-tool="tuft" aria-pressed="false">
-        <img class="px" src="assets/tuft-1.png" width="48" height="48" alt=""><span>Пучок травы<b>−</b></span>
-      </button>
-      <button type="button" data-tool="flower" aria-pressed="false">
-        <img class="px" src="assets/flower-1.png" width="48" height="48" alt=""><span>Цветок<b>=</b></span>
-      </button>
-      <button type="button" data-tool="eraser" aria-pressed="false">
-        <span class="eraser-icon" aria-hidden="true">⌫</span><span>Убрать<b>\</b></span>
-      </button>
-    </div>
-    <p class="tool-hint" id="tool-hint"></p>
-    <h2>Инвентарь</h2>
-    <p class="panel-note">Добытое падает под ноги — подбери его, чтобы оно оказалось здесь. Строительство тратит инвентарь. Клик по строке берёт предмет в руку.</p>
-    <div id="inventory" class="inventory"></div>
-
-    <h2>Крафт</h2>
-    <p class="panel-note">Рецепты как в Minecraft, без лишнего: сруби дерево за ЛКМ по стволу → брёвна → доски и палки → кирки (камень копается в разы быстрее). Каменные кирпичи — из 4 камней. Никаких порталов и измерений — только нужное.</p>
-    <div id="craft-list" class="craft-list"></div>
-
-    <h2>Картинки 16×16</h2>
-    <p class="panel-note">Каждый блок — картинка 16×16 пикселей в текстуре-атласе. У травы и земли — по 3 варианта.</p>
-    <h3>Блоки</h3>
+  <aside class="panel" aria-label="Справка по блокам и мобам">
+    <h2>Блоки 16×16</h2>
+    <p class="panel-note">Каждый блок — картинка 16×16 пикселей. У травы и земли — по 3 варианта.</p>
     <div class="sprites">
       <figure><img class="px" src="assets/grass-block-1.png" width="48" height="48" alt="Блок травы, вариант 1"><figcaption>трава-1</figcaption></figure>
       <figure><img class="px" src="assets/grass-block-2.png" width="48" height="48" alt="Блок травы, вариант 2"><figcaption>трава-2</figcaption></figure>
@@ -142,41 +84,17 @@
       <figure><img class="px" src="assets/stonebrick.png" width="48" height="48" alt="Каменные кирпичи"><figcaption>кирпичи</figcaption></figure>
     </div>
 
-    <h3>Ёлочка — из трёх картинок</h3>
-    <p class="panel-note">Три картинки 16×16 стоят одна над другой: ствол, середина кроны и верхушка. В 3D каждая картинка — крестом сложенная моделька, три слоя вместе дают ёлочку высотой 3 блока.</p>
-    <div class="spruce-showcase">
-      <figure class="spruce-stack" aria-label="Ёлочка, собранная из трёх картинок">
-        <img class="px" src="assets/spruce-1-top.png" width="64" height="64" alt="Ёлочка: картинка 1 — верхушка">
-        <img class="px" src="assets/spruce-1-mid.png" width="64" height="64" alt="Ёлочка: картинка 2 — середина кроны">
-        <img class="px" src="assets/spruce-1-bottom.png" width="64" height="64" alt="Ёлочка: картинка 3 — низ кроны и ствол">
-        <figcaption>1+2+3 = ёлочка</figcaption>
-      </figure>
-      <div class="sprites-col">
-        <figure><img class="px" src="assets/spruce-1-top.png" width="48" height="48" alt="Картинка 1 ёлочки"><figcaption>1 · верх</figcaption></figure>
-        <figure><img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt="Картинка 2 ёлочки"><figcaption>2 · середина</figcaption></figure>
-        <figure><img class="px" src="assets/spruce-1-bottom.png" width="48" height="48" alt="Картинка 3 ёлочки"><figcaption>3 · ствол</figcaption></figure>
-      </div>
-    </div>
-    <p class="panel-note">Ещё варианты ёлочки: тёмная и молодая — картинки <code>spruce-2-*.png</code> и <code>spruce-3-*.png</code>, у каждой свои три картинки.</p>
+    <h3>Деревья — из трёх картинок</h3>
+    <p class="panel-note">Каждая картинка стоит одна над другой: ствол, середина кроны, верхушка. В 3D это кресты: три слоя дают дерево. Дуб, берёза и сосна — свои три картинки. Деревья растут в 3 стадии: от маленького к самому большому.</p>
     <div class="sprites">
-      <figure><img class="px" src="assets/spruce-2-top.png" width="48" height="48" alt="Тёмная ёлочка, верхушка"><figcaption>тёмная-1</figcaption></figure>
-      <figure><img class="px" src="assets/spruce-2-mid.png" width="48" height="48" alt="Тёмная ёлочка, середина"><figcaption>тёмная-2</figcaption></figure>
-      <figure><img class="px" src="assets/spruce-2-bottom.png" width="48" height="48" alt="Тёмная ёлочка, низ"><figcaption>тёмная-3</figcaption></figure>
-      <figure><img class="px" src="assets/spruce-3-top.png" width="48" height="48" alt="Молодая ёлочка, верхушка"><figcaption>молодая-1</figcaption></figure>
-      <figure><img class="px" src="assets/spruce-3-mid.png" width="48" height="48" alt="Молодая ёлочка, середина"><figcaption>молодая-2</figcaption></figure>
-      <figure><img class="px" src="assets/spruce-3-bottom.png" width="48" height="48" alt="Молодая ёлочка, низ"><figcaption>молодая-3</figcaption></figure>
-    </div>
-
-    <h3>Дуб, берёза и сосна — у каждого свои три картинки</h3>
-    <p class="panel-note">Как ёлочка, но другие: широкий дуб, светлая берёза с белым стволом и стройная бирюзовая сосна. У каждого дерева — картинки <code>oak-1-*.png</code>, <code>birch-1-*.png</code> и <code>pine-1-*.png</code> (низ, середина, верх). Рубка ствола даёт брёвна на крафт.</p>
-    <div class="sprites">
-      <figure><img class="px" src="assets/oak-1-mid.png" width="48" height="48" alt="Дуб, середина кроны"><figcaption>дуб</figcaption></figure>
-      <figure><img class="px" src="assets/birch-1-mid.png" width="48" height="48" alt="Берёза, середина кроны"><figcaption>берёза</figcaption></figure>
-      <figure><img class="px" src="assets/pine-1-mid.png" width="48" height="48" alt="Сосна, середина кроны"><figcaption>сосна</figcaption></figure>
+      <figure><img class="px" src="assets/spruce-1-mid.png" width="48" height="48" alt="Ёлочка"><figcaption>ёлочка</figcaption></figure>
+      <figure><img class="px" src="assets/oak-1-mid.png" width="48" height="48" alt="Дуб"><figcaption>дуб</figcaption></figure>
+      <figure><img class="px" src="assets/birch-1-mid.png" width="48" height="48" alt="Берёза"><figcaption>берёза</figcaption></figure>
+      <figure><img class="px" src="assets/pine-1-mid.png" width="48" height="48" alt="Сосна"><figcaption>сосна</figcaption></figure>
     </div>
 
     <h3>Мобы</h3>
-    <p class="panel-note">Свинья, корова, овца и курица бродят по лугам, щиплют траву и убегают, если их подтолкнуть за ЛКМ. Мордочки — картинки 16×16.</p>
+    <p class="panel-note">Свинья, корова, овца и курица бродят по лугам, щиплют траву и убегают от подталкивания ЛКМ. Мордочки — картинки 16×16.</p>
     <div class="sprites">
       <figure><img class="px" src="assets/mob-pig-face.png" width="48" height="48" alt="Свинья"><figcaption>свинья</figcaption></figure>
       <figure><img class="px" src="assets/mob-cow-face.png" width="48" height="48" alt="Корова"><figcaption>корова</figcaption></figure>
@@ -184,40 +102,30 @@
       <figure><img class="px" src="assets/mob-chicken-face.png" width="48" height="48" alt="Курица"><figcaption>курица</figcaption></figure>
     </div>
 
-    <h3>Пучки травы и цветы — тоже по 3 картинки</h3>
-    <div class="sprites">
-      <figure><img class="px" src="assets/tuft-1.png" width="48" height="48" alt="Пучок травы, вариант 1"><figcaption>пучок-1</figcaption></figure>
-      <figure><img class="px" src="assets/tuft-2.png" width="48" height="48" alt="Пучок травы, вариант 2"><figcaption>пучок-2</figcaption></figure>
-      <figure><img class="px" src="assets/tuft-3.png" width="48" height="48" alt="Пучок травы, вариант 3"><figcaption>пучок-3</figcaption></figure>
-      <figure><img class="px" src="assets/flower-1.png" width="48" height="48" alt="Цветок мак"><figcaption>мак</figcaption></figure>
-      <figure><img class="px" src="assets/flower-2.png" width="48" height="48" alt="Цветок лютик"><figcaption>лютик</figcaption></figure>
-      <figure><img class="px" src="assets/flower-3.png" width="48" height="48" alt="Цветок ромашка"><figcaption>ромашка</figcaption></figure>
-    </div>
-
-    <h3>Управление от первого лица</h3>
+    <h3>Управление</h3>
     <ul class="controls-list">
       <li><b>Мышь</b> — обзор (клик по миру захватывает курсор)</li>
       <li><b>W A S D</b> — идти · <b>Пробел</b> — прыжок · <b>Shift</b> — бег</li>
-      <li><b>F</b> — полёт вкл/выкл (в полёте пробел вверх, Shift вниз)</li>
-      <li><b>ЛКМ держать</b> — добывать: блок покрывается трещинами и выпадает предметом (камень копается дольше земли)</li>
-      <li><b>ПКМ</b> — поставить выбранное из инвентаря · <b>Колесо</b> и <b>1–9, 0, −, =, \</b> — инструмент</li>
-      <li>Слои мира: сверху трава, под ней земля, глубже камень, на самом дне бедрок (не добывается)</li>
-      <li>Трава растёт только на поверхности: открытая земля рядом с травой со временем зарастает; сбоку у травы — зелёная кромка как в Minecraft</li>
-      <li>Деревья четырёх видов (ёлочка, дуб, берёза, сосна), пучок и цветок садятся только сверху на блок травы</li>
-      <li><b>Руби дерево</b> за ЛКМ по стволу — выпадут брёвна и саженец; брёвна крафтятся в доски и палки, из них — кирки</li>
-      <li><b>Крафт</b> — в панели справа: доски, палки, деревянная и каменная кирки, каменные кирпичи</li>
-      <li><b>Мобы</b> (свинья, корова, овца, курица) бродят сами, щиплют траву и убегают от подталкивания ЛКМ</li>
-      <li><b>M</b> или кнопка 🔊 — звук вкл/выкл (шаги, ломание, установка, посадка)</li>
+      <li><b>F</b> — полёт вкл/выкл</li>
+      <li><b>ЛКМ держать</b> — добывать блок · <b>ПКМ</b> — поставить · <b>Колесо</b> и <b>1–9, 0, −, =, \\</b> — инструмент</li>
+      <li><b>Руби дерево</b> за ЛКМ по стволу — дерево падает целиком, кроны сжимаются; выпадут брёвна и саженец</li>
+      <li><b>E</b> или кнопка 🎒 в хотбаре — инвентарь и крафт</li>
     </ul>
-    <p class="panel-note">Мир сам сохраняется в браузере после каждого изменения. Картинки можно перерисовать генератором: <code>python3 pixel-world/generate-assets.py</code></p>
   </aside>
 </main>
-<script type="module" src="game.js"></script>
-</body>
-</html>
-pixel-world/generate-assets.py</code></p>
-  </aside>
-</main>
+
+<div class="inv-overlay" id="inv-overlay" hidden>
+  <div class="inv-window">
+    <button id="btn-inv-close" class="inv-close" type="button" aria-label="Закрыть инвентарь">✕</button>
+    <h2>Инвентарь</h2>
+    <p class="panel-note">Добытое падает под ноги — подбери его, чтобы оно оказалось здесь. Строительство тратит инвентарь. Клик по предмету берёт его в руку.</p>
+    <div id="inventory" class="inventory"></div>
+    <h2>Крафт</h2>
+    <p class="panel-note">Сруби дерево за ЛКМ по стволу → брёвна → доски и палки → кирки. Каменные кирпичи — из 4 камней.</p>
+    <div id="craft-list" class="craft-list"></div>
+  </div>
+</div>
+
 <script type="module" src="game.js"></script>
 </body>
 </html>

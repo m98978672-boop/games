@@ -19,6 +19,10 @@ const SAVE_KEY = 'pixel-world-3d-save-v4';
 const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10 };
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
+function treeLayerCount(stage) { return stage <= 1 ? 3 : stage === 2 ? 4 : 5; }
+function treeScale(stage) { return stage <= 1 ? 1.0 : stage === 2 ? 1.28 : 1.6; }
+function treeTopBlocks(stage) { return Math.ceil(treeLayerCount(stage) * treeScale(stage) * 0.8) + 1; }
+function setHint(t) { const el = document.getElementById('stage-hint'); if (el) el.textContent = t; }
 const CELL = 16, ATLAS_COLS = 8;
 const EYE = 1.62, P_HALF = 0.3, P_HEIGHT = 1.8;
 
@@ -237,7 +241,7 @@ function generateWorld(newSeed) {
         const tr = rand();
         const type = tr < 0.4 ? 'spruce' : tr < 0.65 ? 'oak' : tr < 0.85 ? 'birch' : 'pine';
         const variant = type === 'spruce' ? 1 + Math.floor(rand() * 3) : 1;
-        decorByKey.set(x + ',' + z, { x, z, gy, type, variant });
+        decorByKey.set(x + ',' + z, { x, z, gy, type, variant, stage: 1 + Math.floor(rand() * 3) });
         trees.push([x, z]);
       } else if (r < 0.08) {
         decorByKey.set(x + ',' + z, { x, z, gy, type: 'flower', variant: 1 + Math.floor(rand() * 3) });
@@ -258,7 +262,7 @@ function pruneDecor() {
 function decorAtCell(x, y, z) {
   const d = decorByKey.get(x + ',' + z);
   if (!d) return null;
-  if (isTreeType(d.type)) return (y >= d.gy + 1 && y <= d.gy + 3) ? d : null;
+  if (isTreeType(d.type)) { const top = d.gy + treeTopBlocks(d.stage || 1); return (y >= d.gy + 1 && y <= top) ? d : null; }
   return y === d.gy + 1 ? d : null;
 }
 
@@ -412,14 +416,30 @@ function pushCrossQuad(pos, uv, col, ind, x, y, z, texName) {
   }
 }
 
+function pushCrossQuadScaled(pos, uv, col, ind, x, y, z, scale, texName) {
+  const h = scale / 2;
+  const quads = [
+    [[x + 0.5 - h, y, z + 0.5 - h], [x + 0.5 + h, y, z + 0.5 + h], [x + 0.5 + h, y + scale, z + 0.5 + h], [x + 0.5 - h, y + scale, z + 0.5 - h]],
+    [[x + 0.5 + h, y, z + 0.5 - h], [x + 0.5 - h, y, z + 0.5 + h], [x + 0.5 - h, y + scale, z + 0.5 + h], [x + 0.5 + h, y + scale, z + 0.5 - h]],
+  ];
+  const localUV = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  for (const q of quads) {
+    const base = pos.length / 3;
+    q.forEach((pp, i) => { pos.push(pp[0], pp[1], pp[2]); uv.push(...uvOf(texName, localUV[i][0], localUV[i][1])); col.push(1, 1, 1); });
+    ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
 function rebuildDecor() {
   const pos = [], uv = [], col = [], ind = [];
   for (const d of decorByKey.values()) {
     if (isTreeType(d.type)) {
-      // Дерево из трёх картинок: низ со стволом, середина кроны, верхушка — друг над другом
-      const parts = ['-bottom', '-mid', '-top'];
-      for (let i = 0; i < 3; i++) {
-        pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1 + i, d.z, d.type + '-' + d.variant + parts[i]);
+      // Дерево растёт в 3 стадии: 1 — маленькое, 2 — побольше, 3 — самое большое (крона выше и шире)
+      const stage = d.stage || 1;
+      const layers = treeLayerCount(stage), scale = treeScale(stage);
+      for (let i = 0; i < layers; i++) {
+        const part = i === 0 ? 'bottom' : (i === layers - 1 ? 'top' : 'mid');
+        const y = d.gy + 1 + i * (scale * 0.8);
+        pushCrossQuadScaled(pos, uv, col, ind, d.x, y, d.z, scale, d.type + '-' + d.variant + '-' + part);
       }
     } else {
       pushCrossQuad(pos, uv, col, ind, d.x, d.gy + 1, d.z, d.type + '-' + d.variant);
@@ -647,7 +667,8 @@ function doBreak() {
   swingT = 1;
   playSwing();
   if (hit.type === 'decor') {
-    decorByKey.delete(hit.decor.x + ',' + hit.decor.z);
+    if (isTreeType(hit.decor.type)) startTreeFall(hit.decor);
+    else decorByKey.delete(hit.decor.x + ',' + hit.decor.z);
     playBreak('decor');
   } else {
     const [x, y, z] = hit.cell;
@@ -689,7 +710,7 @@ function doPlace() {
       if (!inWorld(x, cy, z) || tileAt(x, cy, z) !== T.AIR || decorAtCell(x, cy, z) || cellOverlapsPlayer(x, cy, z)) { playError(); return false; }
     }
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ'); return false; }
-    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: (tool === 'oak' || tool === 'birch' || tool === 'pine') ? 1 : 1 + hash3(x, gy * 7 + 1, z) });
+    decorByKey.set(x + ',' + z, { x, z, gy, type: tool, variant: 1, stage: 1, planted: true, nextGrow: nowSec() + TREE_GROW_MS });
     inv[tool]--; updateInventoryUI();
     playPlant();
     rebuildDecor();
@@ -744,6 +765,11 @@ function buildHotbar() {
     }
     bar.appendChild(b);
   });
+  const invBtn = document.createElement('button');
+  invBtn.type = 'button'; invBtn.className = 'hotbar-inv'; invBtn.setAttribute('aria-label', 'Инвентарь и крафт'); invBtn.title = 'Инвентарь и крафт (E)';
+  invBtn.innerHTML = '🎒';
+  invBtn.addEventListener('click', () => toggleInventory());
+  bar.appendChild(invBtn);
 }
 function buildInventoryUI() {
   buildHotbar();
@@ -966,12 +992,7 @@ function completeMine(hit) {
     const d = hit.decor;
     decorByKey.delete(d.x + ',' + d.z);
     if (isTreeType(d.type)) {
-      const layer = hit.cell[1] - d.gy;   // 1 — нижний слой (ствол)
-      spawnDrop(d.type, d.x + 0.5, d.gy + 1.7, d.z + 0.5);       // саженец — можно пересадить
-      if (layer === 1) {
-        spawnDrop('log', d.x + 0.5, d.gy + 1.9, d.z + 0.5);      // срубил ствол — брёвна на крафт
-        spawnDrop('log', d.x + 0.5, d.gy + 1.9, d.z + 0.5);
-      }
+      startTreeFall(d);   // дерево падает целиком, кроны сжимаются под тяжестью — рубить проще
     } else {
       spawnDrop(d.type, d.x + 0.5, d.gy + 1.7, d.z + 0.5);
     }
@@ -1373,6 +1394,73 @@ function serialize() {
 }
 let saveTimer = 0;
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(() => saveWorld(false), 400); }
+
+const fallingTrees = [];
+function makeTreePlane(texName) {
+  const mat = new THREE.MeshBasicMaterial({ map: texFromImage(images[texName]), alphaTest: 0.5, side: THREE.DoubleSide, transparent: true });
+  return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+}
+function startTreeFall(d) {
+  const stage = d.stage || 1;
+  const layers = treeLayerCount(stage), scale = treeScale(stage);
+  const cx = d.x + 0.5, cz = d.z + 0.5;
+  const ground = groundTopAt(d.x, d.z, WORLD_H - 1);
+  for (let i = 0; i < layers; i++) {
+    const part = i === 0 ? 'bottom' : (i === layers - 1 ? 'top' : 'mid');
+    const tex = d.type + '-' + d.variant + '-' + part;
+    if (!images[tex]) continue;
+    const m = makeTreePlane(tex);
+    const y = d.gy + 1 + i * (scale * 0.85);
+    m.position.set(cx, y + scale * 0.5, cz);
+    m.scale.set(scale, scale, 1);
+    scene.add(m);
+    fallingTrees.push({ mesh: m, vy: 0, t: 0, baseScale: scale, isTrunk: i === 0, topLayer: i === layers - 1, type: d.type, x: cx, z: cz, ground });
+  }
+  decorByKey.delete(d.x + ',' + d.z);   // убираем стоящее дерево — остаётся только падающее
+  rebuildDecor();
+}
+function updateFalling(dt) {
+  for (let i = fallingTrees.length - 1; i >= 0; i--) {
+    const f = fallingTrees[i];
+    f.t += dt;
+    const sq = Math.max(0, 1 - f.t / 0.28);          // фаза сжатия кроны под тяжестью веток
+    f.mesh.scale.x = f.baseScale * (1 + 0.5 * sq);
+    f.mesh.scale.y = f.baseScale * (1 - 0.55 * sq);
+    if (sq > 0) { f.mesh.rotation.z = (f.isTrunk ? 0 : 0.35) * sq; }
+    else {
+      f.vy = Math.max(f.vy - 20 * dt, -18);
+      f.mesh.position.y += f.vy * dt;
+      f.mesh.rotation.z += (f.isTrunk ? 0 : 2.2) * dt;
+    }
+    if (f.mesh.position.y <= f.ground + 0.1 || f.t > 1.8) {
+      scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mesh.material.dispose();
+      fallingTrees.splice(i, 1);
+      if (f.isTrunk) { spawnDrop('log', f.x, f.ground + 0.6, f.z); spawnDrop('log', f.x, f.ground + 0.6, f.z); }
+      else if (f.topLayer) spawnDrop(f.type, f.x, f.ground + 1.2, f.z);   // саженец — пересадка
+    }
+  }
+}
+let invOpen = false;
+function toggleInventory(force) {
+  const ov = $('inv-overlay'); if (!ov) return;
+  invOpen = (force === undefined) ? !invOpen : !!force;
+  ov.hidden = !invOpen;
+  if (invOpen) { if (document.pointerLockElement) document.exitPointerLock(); }
+  else tryLock();
+}
+
+const TREE_GROW_MS = 30; // секунд между стадиями роста посаженного дерева
+function nowSec() { return performance.now() / 1000; }
+function growPlantedTrees(now) {
+  let needRebuild = false;
+  for (const d of decorByKey.values()) {
+    if (isTreeType(d.type) && d.planted && d.stage < 3 && d.nextGrow && now >= d.nextGrow) {
+      d.stage++; d.nextGrow = now + TREE_GROW_MS; needRebuild = true;   // 1 → 2 → 3: чуть больше, потом самое большое
+    }
+  }
+  if (needRebuild) rebuildDecor();
+}
+
 function saveWorld(showToast) {
   try {
     localStorage.setItem(SAVE_KEY, serialize());
@@ -1567,6 +1655,8 @@ document.addEventListener('click', (e) => {
 });
 $('btn-sound').addEventListener('click', () => setSoundOn(!soundOn));
 $('btn-save').addEventListener('click', () => { saveWorld(true); playChime(); });
+$('btn-inv-close').addEventListener('click', () => toggleInventory(false));
+$('inv-overlay').addEventListener('click', (e) => { if (e.target === $('inv-overlay')) toggleInventory(false); });
 $('btn-new').addEventListener('click', () => {
   const rand = engineRng((Date.now() % 2147483647) >>> 0);
   generateWorld(Math.floor(rand() * 1000000000));
@@ -1671,6 +1761,10 @@ window.addEventListener('keydown', (e) => {
   } else if (code === 'KeyM' && !e.repeat) {
     setSoundOn(!soundOn);
     toast(soundOn ? 'Звук включён' : 'Звук выключен');
+  } else if (code === 'KeyE' && !e.repeat) {
+    toggleInventory();
+  } else if (code === 'Escape') {
+    if (invOpen) toggleInventory(false);
   } else if (KEY_CODES.includes(code)) selectTool(TOOL_KEYS[KEY_CODES.indexOf(code)]);
 });
 window.addEventListener('keyup', (e) => {
@@ -1796,6 +1890,8 @@ function animate(now) {
   }
   spreadGrass(dt);
   updateDrops(dt, now / 1000);
+  updateFalling(dt);
+  growPlantedTrees(now / 1000);
   updateMobs(dt, now);
 
   const bob = player.grounded && hSpeed > 0.5 ? Math.sin(player.bobPhase * 2) * 0.045 : 0;
@@ -1822,11 +1918,11 @@ function animate(now) {
     const label = hit.type === 'decor'
       ? (isTreeType(hit.decor.type) ? TOOL_NAMES[hit.decor.type] + ' (3 картинки)' : TOOL_NAMES[hit.decor.type])
       : (hit.tile === T.GRASS ? 'Блок травы' : hit.tile === T.DIRT ? 'Земля' : hit.tile === T.STONE ? 'Камень' : hit.tile === T.LOG ? 'Бревно' : hit.tile === T.PLANKS ? 'Доски' : hit.tile === T.STONEBRICK ? 'Каменные кирпичи' : 'Бедрок — не добывается');
-    $('stage-hint').textContent = label + (hit.type === 'decor' && isTreeType(hit.decor.type) ? ' — зажми ЛКМ, чтобы срубить' : ' — ЛКМ ломать · ПКМ поставить');
+    setHint(label + (hit.type === 'decor' && isTreeType(hit.decor.type) ? ' — зажми ЛКМ, чтобы срубить' : ' — ЛКМ ломать · ПКМ поставить'));
   } else {
     highlight.visible = false;
     const am = aimMob();
-    $('stage-hint').textContent = am ? MOB_DEFS[am.mob.type].name + ' — зажми ЛКМ, чтобы подтолкнуть' : DEFAULT_HINT;
+    setHint(am ? MOB_DEFS[am.mob.type].name + ' — зажми ЛКМ, чтобы подтолкнуть' : DEFAULT_HINT);
   }
 
   // статичное солнце: медленно ходит по небу (день/ночь) и не следует за камерой
