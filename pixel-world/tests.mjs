@@ -4,6 +4,7 @@ import { validBuiltPhrase, phraseBuilderCoverage, PHRASE_COMBINATIONS } from './
 // Проверка «Пиксельного мира»: все картинки — 16x16, ёлочка — из трёх файлов,
 // страница подключена к движку RatCore. Запуск: node pixel-world/tests.mjs
 import { readFileSync, existsSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
@@ -90,9 +91,42 @@ ok(html.includes('data-engine-badge'), 'плашка движка в HUD');
 ok(['top', 'mid', 'bottom'].every(part => existsSync(join(HERE, 'assets', 'spruce-1-' + part + '.png'))), 'три картинки ёлочки доступны игре');
 
 const js = readFileSync(join(HERE, 'game.js'), 'utf8');
+
+// Generated turf edges match across all variants and after quarter turns.
+function turfEdges(name) {
+  const b=readFileSync(join(HERE,'assets',name+'.png')); let at=8, chunks=[];
+  while(at<b.length) { const len=b.readUInt32BE(at), type=b.toString('ascii',at+4,at+8); if(type==='IDAT')chunks.push(b.subarray(at+8,at+8+len)); at+=len+12; }
+  const raw=inflateSync(Buffer.concat(chunks)), rows=[];
+  for(let y=0;y<16;y++) { if(raw[y*65]!==0) throw Error('unexpected PNG filter'); rows.push(Array.from({length:16},(_,x)=>raw.subarray(y*65+1+x*4,y*65+5+x*4).toString('hex'))); }
+  return [rows[0],rows[15],rows.map(r=>r[0]),rows.map(r=>r[15])];
+}
+for(const zone of ['', 'cold-', 'warm-']) {
+  const all=[1,2,3].flatMap(v=>turfEdges(zone+'grass-top-'+v));
+  ok(all.every(e=>JSON.stringify(e)===JSON.stringify(all[0]) && JSON.stringify(e)===JSON.stringify([...e].reverse())), zone+'трава стыкуется во всех вариантах и поворотах');
+}
+const treeQueueCode=js.slice(js.indexOf('function refreshTreeChunks('),js.indexOf('function materializeTree('));
+const queued=runInNewContext(`(()=>{const CHUNK=16,chunkMeshes=new Map([['0,0',{}]]),pendingTreeChunkRefresh=new Set();let builds=0;function buildChunk(){builds++} ${treeQueueCode} refreshTreeChunks([{x:1,z:1}],true);return [builds,pendingTreeChunkRefresh.has('0,0')];})()`);
+ok(JSON.stringify(queued)===JSON.stringify([0,true]), 'рост дерева откладывает тяжёлую пересборку чанка');
+ok(!js.slice(js.indexOf('function animate(now)'),js.indexOf('requestAnimationFrame(animate);',js.indexOf('function animate(now)')+50)).includes('updateHorizon()'), 'приблизительный дальний рельеф не пересекает ближние деревья');
 ok(js.includes("d.type + '-sapling'") && js.includes('treeShape(d.type, stage,'),
   'саженец — спрайт, взрослое дерево — блоки');
 ok(js.includes('GamesEngine.rng'), 'сид мира берётся из GamesEngine.rng');
+
+
+// A resting drop must not accumulate downward velocity or tunnel through the floor.
+const dropUpdateCode=js.slice(js.indexOf('function updateDrops('),js.indexOf('// Corpses are persisted'));
+const dropFloorCheck=runInNewContext(`(()=>{
+  class V { constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z} set(x,y,z){this.x=x;this.y=y;this.z=z;return this} subVectors(a,b){return this.set(a.x-b.x,a.y-b.y,a.z-b.z)} length(){return Math.hypot(this.x,this.y,this.z)} addScaledVector(v,n){this.x+=v.x*n;this.y+=v.y*n;this.z+=v.z*n;return this} }
+  const dropChest=new V(),dropToPlayer=new V(),player={pos:new V(1000,0,1000)},scene={remove(){}},inventoryStacks=[];
+  const groundTopAt=(x,z,y)=>y>=20?21:1, scheduleSave=()=>{},reconcileStacks=()=>{},refreshAfterPickup=()=>{},playPickup=()=>{};
+  const d={type:'stone',createdAt:Date.now(),pickupDelay:60,age:0,phase:0,vel:new V(),mesh:{position:new V(0,21.18,0),rotation:{y:0}}},drops=[d];
+  ${dropUpdateCode}
+  for(let i=0;i<1000;i++)updateDrops(.1,0);
+  const resting=Math.abs(d.mesh.position.y-21.18)<1e-8 && d.vel.y===0;
+  d.mesh.position.y=30; d.vel.y=-150;updateDrops(.1,0);
+  return [resting,Math.abs(d.mesh.position.y-21.18)<1e-8,d.vel.y===0];
+})()`);
+ok(dropFloorCheck.every(Boolean), 'предмет не проваливается сквозь блоки после долгого покоя и большого скачка кадра');
 
 // 3D от первого лица: Three.js из вендора игры, pointer lock, рейкаст по вокселям
 for (const name of ['vendor/three.module.js', 'vendor/three.core.js', 'vendor/THREE-LICENSE.txt']) {
@@ -511,7 +545,7 @@ for (const name of treeTextureNames) {
 }
 const texFns = js.slice(js.indexOf('function treeTextureVariant('), js.indexOf('function buildChunk('));
 const texTest = runInNewContext(`(() => { const T = {LOG:5,BIRCH_LOG:14,PINE_LOG:15,SPRUCE_LOG:16,OAK_LEAVES:17,BIRCH_LEAVES:18,PINE_LEAVES:19,SPRUCE_LEAVES:20}; ${texFns}; return [blockTexName(5, {kind:'side'}, 1),blockTexName(5,{kind:'side'},2),blockTexName(5,{kind:'top'},3),blockTexName(20,{kind:'top'},3)]; })()`);
-ok(JSON.stringify(texTest) === JSON.stringify(['log','log','log-top','spruce-leaves']), 'оригинальные текстуры одинаковы на гранях блоков, торцы брёвен сохранены');
+ok(JSON.stringify(texTest) === JSON.stringify(['log','log','log-top','spruce-leaves-3']), 'вариации листвы и оригинальные торцы брёвен');
 
 const minecraftTextures = {
   'log': 'log_oak', 'log-top': 'log_oak_top', 'oak-leaves': 'leaves_oak_opaque',
@@ -524,7 +558,7 @@ for (const [target, source] of Object.entries(minecraftTextures)) {
   const original = readFileSync(join(HERE, 'minecraft-textures', source + '.png'));
   ok(asset.equals(original), `оригинальная текстура ${target} сохранена без изменений`);
 }
-ok(js.includes('foliageTint') && genSource.includes('shutil.copyfile(HERE / "minecraft-textures"'), 'окраска листвы и сохранение оригинальных текстур при генерации');
+ok(js.includes("name.replace(/-[23]$/, '')") && genSource.includes('shutil.copyfile(HERE / "minecraft-textures"'), 'окраска листвы и сохранение оригинальных текстур при генерации');
 
 // Пространственный поиск сохраняет прежнее расстояние между деревьями.
 const siteCode = js.slice(js.indexOf('function treeSiteClear('), js.indexOf('function generateWorld('));

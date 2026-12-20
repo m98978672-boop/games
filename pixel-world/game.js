@@ -517,7 +517,7 @@ function treeCells(d, stage = d.stage, modern = false) {
   const version=modern ? (d.type==='oak'?3:2) : (d.shapeVersion || 1);
   return treeShape(d.type, stage, version===1, version).map(p => ({ x: d.x + p.x, y: d.gy + 1 + p.y, z: d.z + p.z, tile: TREE_BLOCKS[d.type][p.kind], kind: p.kind }));
 }
-function refreshTreeChunks(cells) {
+function refreshTreeChunks(cells, deferred = false) {
   const chunks = new Set();
   for (const p of cells) {
     const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK);
@@ -526,7 +526,11 @@ function refreshTreeChunks(cells) {
       chunks.add((cx + dx) + ',' + (cz + dz));
     }
   }
-  for (const key of chunks) { const [cx, cz] = key.split(',').map(Number); if (chunkMeshes.has(key)) buildChunk(cx, cz); }
+  for (const key of chunks) {
+    if (!chunkMeshes.has(key)) continue;
+    if (deferred) pendingTreeChunkRefresh.add(key);
+    else { const [cx, cz] = key.split(',').map(Number); buildChunk(cx, cz); }
+  }
 }
 function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   if (!TREE_BLOCKS[d.type] || tileAt(d.x, d.gy, d.z) !== T.GRASS) return false;
@@ -562,7 +566,7 @@ function materializeTree(d, stage, deferMesh = false, checkPlayer = true) {
   for (const p of cells) { const id = idx(p.x, p.y, p.z); tiles[id] = p.tile; treeBlockOwners.set(id, key); changed.push(p); }
   const record = { x: d.x, z: d.z, gy: d.gy, type: d.type, stage, shapeVersion: d.type==='oak'?3:2, missing: [...missing], nextGrowAt: stage < 3 ? Date.now() + 15000 + Math.random() * 5000 : 0 };
   voxelTrees.set(key, record);
-  if (!deferMesh) { refreshTreeChunks(changed); rebuildDecorAt([d, ...removeDecor.values()]); scheduleSave(); }
+  if (!deferMesh) { refreshTreeChunks(changed, true); rebuildDecorAt([d, ...removeDecor.values()]); scheduleSave(); }
   return true;
 }
 function restoreVoxelTrees(saved) {
@@ -722,10 +726,10 @@ function blockTexName(t, face, v, biome = 'temperate') {
   if (t === T.BIRCH_LOG) return face.kind === 'side' ? 'birch-log' : 'birch-log-top';
   if (t === T.PINE_LOG) return face.kind === 'side' ? 'pine-log' : 'pine-log-top';
   if (t === T.SPRUCE_LOG) return face.kind === 'side' ? 'spruce-log' : 'spruce-log-top';
-  if (t === T.OAK_LEAVES) return 'oak-leaves';
-  if (t === T.BIRCH_LEAVES) return 'birch-leaves';
-  if (t === T.PINE_LEAVES) return 'pine-leaves';
-  if (t === T.SPRUCE_LEAVES) return 'spruce-leaves';
+  if (t === T.OAK_LEAVES) return treeTextureVariant('oak-leaves', v);
+  if (t === T.BIRCH_LEAVES) return treeTextureVariant('birch-leaves', v);
+  if (t === T.PINE_LEAVES) return treeTextureVariant('pine-leaves', v);
+  if (t === T.SPRUCE_LEAVES) return treeTextureVariant('spruce-leaves', v);
   if (t === T.PLANKS) return 'planks';
   if (t === T.STONEBRICK) return 'stonebrick';
   if (t === T.COAL) return 'coal-block-' + v;
@@ -786,6 +790,14 @@ function buildChunk(cx, cz) {
             let lu, lv;
             if (face.kind === 'side') { lu = face.dir[0] !== 0 ? c[2] : c[0]; lv = c[1]; }
             else { lu = c[0]; lv = c[2]; }
+            // Rotate turf tops independently for more combinations; shared,
+            // symmetric texture borders keep the rotated tiles seamless.
+            if (t === T.GRASS && face.kind === 'top') {
+              const turn = (Math.imul(x, 73) ^ Math.imul(z, 151) ^ (x >>> 3) ^ (z >>> 3)) & 3;
+              if (turn === 1) [lu, lv] = [lv, 1 - lu];
+              else if (turn === 2) { lu = 1 - lu; lv = 1 - lv; }
+              else if (turn === 3) [lu, lv] = [1 - lv, lu];
+            }
             uv.push(...uvOf(texName, lu, lv));
             col.push(face.shade, face.shade, face.shade);
           }
@@ -966,7 +978,7 @@ function ensureStreamDecor(cx, cz) {
   scheduleSave();
 }
 // Generate and render the surrounding chunks as the player travels.
-function updateChunkWindow(budget = 2) {
+function updateChunkWindow(budget = 1) {
   const cx = Math.floor(player.pos.x / CHUNK), cz = Math.floor(player.pos.z / CHUNK);
   const loaded = [...chunkMeshes.keys()];
   const plan = planChunkWindow(cx, cz, 6, loaded);
@@ -991,7 +1003,7 @@ function updateChunkWindow(budget = 2) {
   }
   // One extra refresh per frame avoids a burst of chunk rebuilds at borders.
   const next=pendingTreeChunkRefresh.values().next();
-  if(!next.done) {pendingTreeChunkRefresh.delete(next.value);if(chunkMeshes.has(next.value)){const [x,z]=next.value.split(',').map(Number);buildChunk(x,z);}}
+  if(!built && !next.done) {pendingTreeChunkRefresh.delete(next.value);if(chunkMeshes.has(next.value)){const [x,z]=next.value.split(',').map(Number);buildChunk(x,z);}}
 }
 function rebuildWorld() { rebuildAllChunks(); rebuildDecor(); updateChunkWindow(9); }
 // Prepare nearby external terrain without waiting for the renderer. Existing
@@ -2110,9 +2122,11 @@ function updateDrops(dt, nowSec) {
       if(dist0 > 0.001)p.addScaledVector(toPlayer.normalize(),dt*(1.2+(1.1-dist0)*2.2));
       d.vel.set(0,0,0);d.resting=false;
     } else {
+      const previousY = p.y;
       d.vel.y-=16*dt;p.addScaledVector(d.vel,dt);
-      const restY=groundTopAt(Math.floor(p.x),Math.floor(p.z),p.y)+0.18;
-      if(p.y<=restY && d.vel.y<=0){p.y=restY;d.vel.x*=0.8;d.vel.z*=0.8;d.resting=true;}
+      // Sweep from the previous height so a long frame cannot skip a block.
+      const restY=groundTopAt(Math.floor(p.x),Math.floor(p.z),previousY)+0.18;
+      if(p.y<=restY && d.vel.y<=0){p.y=restY;d.vel.y=0;d.vel.x*=0.8;d.vel.z*=0.8;d.resting=true;}
       else d.resting=false;
     }
     d.mesh.rotation.y+=dt*2.2;
@@ -3773,7 +3787,7 @@ function loadImage(name) {
     const img = new Image();
     img.onload = () => {
       // Minecraft foliage files are greyscale and receive their biome colour at render time.
-      const foliageTint = { 'oak-leaves': [0x62, 0xa9, 0x37], 'birch-leaves': [0x80, 0xa7, 0x55], 'spruce-leaves': [0x61, 0x99, 0x61], 'pine-leaves': [0x61, 0x99, 0x61] }[name];
+      const foliageTint = { 'oak-leaves': [0x62, 0xa9, 0x37], 'birch-leaves': [0x80, 0xa7, 0x55], 'spruce-leaves': [0x61, 0x99, 0x61], 'pine-leaves': [0x61, 0x99, 0x61] }[name.replace(/-[23]$/, '')];
       if (!foliageTint) images[name] = img;
       else {
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;
@@ -3868,7 +3882,9 @@ function animate(now) {
   if (!started) { last = now; return; }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now; worldSimulationSeconds += dt;
-  updateMapSurvey(dt); updateHorizon(); updateMusic(dt);
+  // The coarse horizon can intersect real terrain and trees. Use fog until
+  // a seam-safe distant representation is available; streaming remains unchanged.
+  updateMapSurvey(dt); updateMusic(dt);
 
   const vyBefore = player.vel.y;
   const groundedBefore = player.grounded;
