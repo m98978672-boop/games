@@ -8,7 +8,7 @@
     "bridge": "shared/engine.js",
     "bootstrap": "shared/engine-bootstrap.js",
     "modules": 82,
-    "sections": 39
+    "sections": 40
   },
   "rules": [
     "Каждый раздел Games подключает движок через ../shared/engine.js (или shared/engine.js в корне).",
@@ -312,6 +312,14 @@
       "engine": "../shared/engine.js",
       "badge": "topbar",
       "note": "Пиксельный мир 3D от первого лица (Three.js, vendor/) — карта 200x200, слои трава/земля/камень/бедрок 16x16, 4 вида деревьев из трёх картинок, добыча с трещинами, инвентарь, крафт, мобы, звуки WebAudio"
+    },
+    {
+      "id": "rbx-publish",
+      "path": "rbx-publish/index.html",
+      "kind": "tool",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "RBX Publish — превью .rbxl/.rbxlx в браузере и публикация места на Roblox через Open Cloud API с телефона, без Studio"
     }
   ],
   "excluded": [

@@ -120,6 +120,11 @@ jobs:
         run: |
           node ratcore/tools/build-browser-bundle.mjs --check
           node game-base/tests/engine.mjs
+      - name: Test RBX Publish — парсеры .rbxl/.rbxlx и сборка сцены
+        run: |
+          # jsdom нужен только тесту: он даёт DOMParser для XML-формата.
+          npm install --prefix rbx-publish --no-save --no-package-lock --no-audit --no-fund jsdom
+          node rbx-publish/tests/parse.mjs
       - name: Keep the P2P share catalog in sync with the games, then test torrent and its server
         run: |
           # Любая правка файлов игры обязана обновить каталог раздач: иначе у

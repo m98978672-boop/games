@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d0c">
+  <title>RBX Publish — превью и публикация на Roblox с телефона</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <h1>RBX Publish</h1>
+      <p class="sub">Превью карты из .rbxl/.rbxlx и публикация на Roblox без ПК и Studio</p>
+    </div>
+    <div class="engine-hud-slot" data-engine-badge aria-label="Движок"></div>
+  </header>
+
+  <main>
+    <!-- 1. Файл -->
+    <section class="card">
+      <h2>1. Файл игры</h2>
+      <div class="row">
+        <label class="btn primary">Выбрать файл
+          <input id="file" type="file" accept=".rbxl,.rbxlx,.rbxm" hidden>
+        </label>
+        <button class="btn" id="demo" type="button">Открыть демо</button>
+      </div>
+      <p class="hint" id="file-info">Поддерживаются <b>.rbxl</b>, <b>.rbxlx</b> и <b>.rbxm</b>. Файл никуда не отправляется: превью считается прямо в браузере.</p>
+    </section>
+
+    <!-- 2. Превью -->
+    <section class="card">
+      <h2>2. Превью карты</h2>
+      <div class="stage">
+        <canvas id="view"></canvas>
+        <div class="stage-empty" id="stage-empty">
+          Загрузи файл — здесь появится карта
+          <span>поворот: палец или мышь · зум: щипок или колесо · тап по детали — что это</span>
+        </div>
+      </div>
+      <p class="stats" id="stats"></p>
+      <p class="part-info" id="part-info"></p>
+      <p class="hint warn" id="parse-warnings"></p>
+    </section>
+
+    <!-- 3. Публикация -->
+    <section class="card">
+      <h2>3. Публикация на Roblox</h2>
+      <label>API-ключ Open Cloud
+        <input id="api-key" type="password" placeholder="Создай на create.roblox.com/credentials" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="row2">
+        <label>Universe ID
+          <input id="universe-id" inputmode="numeric" placeholder="ID игры" autocomplete="off" spellcheck="false">
+        </label>
+        <label>Place ID
+          <input id="place-id" inputmode="numeric" placeholder="ID места" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      <fieldset class="radio">
+        <legend class="sr-only">Режим публикации</legend>
+        <label><input type="radio" name="vtype" value="Published" checked> Опубликовать — увидят игроки</label>
+        <label><input type="radio" name="vtype" value="Saved"> Сохранить версию — не показывать игрокам</label>
+      </fieldset>
+      <div class="row publish-row">
+        <button class="btn primary" id="publish" type="button">Опубликовать файл</button>
+      </div>
+      <pre class="result" id="pub-result"></pre>
+      <div class="fallback gone" id="pub-fallback">
+        <p><b>Браузер заблокировал прямой запрос к Roblox (CORS).</b> Выбери один из двух путей:</p>
+        <ol>
+          <li><b>Локальный прокси.</b> На телефоне (Termux) или компьютере выполни
+            <code>python3 proxy.py</code> из папки <code>rbx-publish</code> и открой
+            <code>http://localhost:8791/rbx-publish/</code> — кнопка публикации сама пойдёт через прокси.</li>
+          <li><b>curl.</b> Скопируй команду и выполни её на любой машине с интернетом:</li>
+        </ol>
+        <pre class="result" id="curl-cmd"></pre>
+        <div class="row">
+          <button class="btn" id="copy-curl" type="button">Скопировать curl</button>
+          <button class="btn" id="hide-fallback" type="button">Свернуть</button>
+        </div>
+      </div>
+      <p class="hint">Опыт должен уже существовать: создай его один раз на
+        <a href="https://create.roblox.com/creations" target="_blank" rel="noopener">Creator Dashboard</a>
+        (с телефона в браузере) и возьми оттуда Universe ID и Place ID. Ключ — только с правом
+        <b>universe-places: Write</b> на эту игру; IP-ограничение в ключе не ставь, иначе с телефона
+        публикация не пройдёт.</p>
+    </section>
+
+    <footer class="foot">
+      <p>Превью показывает геометрию карты: скрипты и физика здесь не выполняются — это не замена
+        Roblox Studio. Open Cloud API не обновляет EditableImage, EditableMesh, PartOperation,
+        SurfaceAppearance и BaseWrap: после публикации такие объекты проверь через Studio.
+        Ключ остаётся у тебя: страница отправляет его только на <code>apis.roblox.com</code>.</p>
+      <p>Как всё устроено — в <a href="README.md">README раздела</a>.</p>
+    </footer>
+  </main>
+
+  <!-- Правило репозитория: движок — до скриптов раздела, bootstrap — после. -->
+  <script src="../shared/engine.js"></script>
+  <script src="app.js" type="module"></script>
+  <script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>

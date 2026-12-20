@@ -1,0 +1,8 @@
+{
+  "name": "rbx-publish",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Просмотр .rbxl/.rbxlx и публикация на Roblox с телефона (Open Cloud API)",
+  "license": "MIT"
+}
