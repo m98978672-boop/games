@@ -3,6 +3,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let failed = 0;
@@ -68,11 +69,10 @@ const html = readFileSync(join(HERE, 'index.html'), 'utf8');
 ok(html.includes('<script src="../shared/engine.js"></script>'), 'движок подключён до игры');
 ok(html.includes('shared/engine-bootstrap.js'), 'engine-bootstrap подключён');
 ok(html.includes('data-engine-badge'), 'плашка движка в HUD');
-ok(html.includes('assets/spruce-1-top.png') && html.includes('assets/spruce-1-mid.png') &&
-   html.includes('assets/spruce-1-bottom.png'), 'на странице показаны три картинки ёлочки');
+ok(['top', 'mid', 'bottom'].every(part => existsSync(join(HERE, 'assets', 'spruce-1-' + part + '.png'))), 'три картинки ёлочки доступны игре');
 
 const js = readFileSync(join(HERE, 'game.js'), 'utf8');
-ok(js.includes("'-bottom'") && js.includes("'-mid'") && js.includes("'-top'"),
+ok(js.includes("'bottom'") && js.includes("'mid'") && js.includes("'top'"),
   'game.js рисует ёлочку тремя картинками bottom/mid/top');
 ok(js.includes('GamesEngine.rng'), 'сид мира берётся из GamesEngine.rng');
 
@@ -88,7 +88,7 @@ ok(js.includes("face.kind === 'top' ? 'grass-top-'"), 'верхняя грань
 ok(js.includes("'grass-block-' + v"), 'бок блока травы — grass-block с зелёной кромкой как в Minecraft');
 ok(js.includes('camera.rotation.order') && js.includes('player.yaw') && js.includes('player.pitch'),
   'камера от первого лица: yaw/pitch игрока');
-ok(js.includes('isTreeType') && js.includes("d.type + '-' + d.variant + parts[i]"),
+ok(js.includes('isTreeType') && js.includes("d.type + '-' + d.variant + '-' + part"),
   'каждое дерево в 3D — три крестовых слоя из трёх картинок (bottom/mid/top)');
 ok(js.includes("'oak'") && js.includes("'birch'") && js.includes("'pine'"),
   'деревья разнообразны: ёлочка, дуб, берёза и сосна');
@@ -126,7 +126,7 @@ ok(js.includes('updateInventoryUI') && js.includes('inv[tool]--') && js.includes
   'инвентарь: добыча выпадает предметом, строительство тратит инвентарь');
 ok(html.includes('id="inventory"') && html.includes('id="minebar"') && html.includes('id="craft-list"'),
   'на странице: инвентарь, полоса добычи и панель крафта');
-ok(js.includes('data-count=') && js.includes('buildHotbar'),
+ok(js.includes('class=\"count\"') && js.includes('buildHotbar'),
   'хотбар собирает JS: счётчики предметов в слотах');
 
 // Подземный мир: пещеры, руды и данжи среди камня
@@ -168,5 +168,51 @@ ok(js.includes('spawnChestLoot'),
 // Чанковый меш: постройка/ломка не пересобирает весь мир (нет лагов)
 ok(js.includes('markBlockDirty') && js.includes('buildChunk') && !js.includes('rebuildBlocks('),
   'лагов нет: пересобирается только чанк вокруг изменённого блока');
+
+// Лобби, пустой хотбар и верстак.
+ok(html.includes('id="lobby-content"') && html.includes('id="loading-content"') && js.includes('await lobbyChoice'), 'лобби и загрузка перед созданием мира');
+ok(js.includes('Array(9).fill(null)') && !js.includes('⌫'), 'девять пустых ячеек и нет кнопки удаления');
+ok(js.includes('discardItem') && js.includes('pickupDelay'), 'выбрасывание из инвентаря с задержкой подбора');
+ok(js.includes('T.WORKBENCH') && js.includes("id: 'workbench'") && js.includes('craftingAtWorkbench'), 'верстак крафтится, ставится и открывает сложные рецепты');
+ok(pngSize(join(HERE, 'assets/workbench.png'))?.w === 16, 'текстура верстака 16×16');
+ok(js.includes('encodeTilesRle') && js.includes('decodeTilesRle') && js.includes('data.tilesB64'), 'сжатые сохранения и совместимость со старыми мирами');
+
+// Исполняем код сохранения на тестовом мире, включая некорректные данные.
+const codec = js.slice(js.indexOf('function encodeTilesRle()'), js.indexOf('function serialize()'));
+const sample = Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i < 520 ? 3 : (i % 7 === 0 ? 11 : 0));
+const context = { WORLD_W: 16, WORLD_D: 16, WORLD_H: 4, T: { WORKBENCH: 11 }, tiles: sample,
+  Uint8Array, String, Error, btoa: value => Buffer.from(value, 'binary').toString('base64') };
+runInNewContext(codec, context);
+const encoded = context.encodeTilesRle();
+const decoded = context.decodeTilesRle(Buffer.from(encoded, 'base64').toString('binary'));
+ok(Buffer.from(decoded).equals(Buffer.from(sample)), 'сжатие и восстановление блоков, включая верстак');
+let corruptRejected = false;
+try { context.decodeTilesRle('\x00\x03'); } catch { corruptRejected = true; }
+ok(corruptRejected, 'повреждённое сохранение отклоняется');
+
+// Проверяем реальные фигуры крафта и доступность верстака.
+const craftCode = js.slice(js.indexOf('const RECIPES = ['), js.indexOf('function buildCraftUI()'));
+const craftChecks = runInNewContext(craftCode + `
+  inv = { log: 1, planks: 4, stick: 2, stone: 3, iron: 2 };
+  craftCells = ['log', null, null, null];
+  const planks = currentCraftRecipe()?.id;
+  craftCells = ['planks', 'planks', 'planks', 'planks'];
+  const table = currentCraftRecipe()?.id;
+  craftCells = ['planks', 'planks', 'planks', null, 'stick', null, null, 'stick', null];
+  const locked = currentCraftRecipe();
+  craftingAtWorkbench = true;
+  const pick = currentCraftRecipe()?.id;
+  inv.planks = 2;
+  const insufficient = currentCraftRecipe();
+  [planks, table, locked, pick, insufficient];`, { inv: {} });
+ok(craftChecks[0] === 'planks' && craftChecks[1] === 'workbench', 'сетка 2×2 распознаёт доски и верстак');
+ok(craftChecks[2] === null && craftChecks[3] === 'wpick' && craftChecks[4] === null, 'сетка 3×3 требует верстак и достаточные материалы');
+ok(html.includes('id="inventory-hotbar"') && html.includes('id="craft-grid"') && html.includes('id="craft-result"'), 'инвентарь содержит хотбар, сетку и результат крафта');
+ok(js.includes('requestFullscreen') && js.includes("'fullscreenchange'"), 'полный экран запрашивается по действию игрока и отслеживается');
+
+const css = readFileSync(join(HERE, 'style.css'), 'utf8');
+ok(html.includes('data-station="inventory"') && js.includes("dataset.station = craftingAtWorkbench ? 'workbench' : 'inventory'"), 'отдельные компоновки инвентаря и верстака');
+ok(html.includes('id="recipe-toggle"') && html.includes('id="recipe-panel"') && js.includes("setAttribute('aria-expanded'"), 'книга рецептов открывается и закрывается');
+ok(css.includes('[data-station="workbench"] .mc-player-side') && css.includes('.mc-recipe-panel[hidden]'), 'окно верстака без персонажа и скрываемая панель рецептов');
 
 process.exit(failed ? 1 : 0);

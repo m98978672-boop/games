@@ -244,6 +244,20 @@ def make_planks():
     return px
 
 
+def make_workbench():
+    """Деревянный верстак с сеткой на гранях."""
+    px = [[rgba("#a36e3e") for x in range(SIZE)] for y in range(SIZE)]
+    for y in range(SIZE):
+        for x in range(SIZE):
+            if y in (0, 3, 14, 15): color = "#50351f"
+            elif y in (1, 2): color = "#c68c51"
+            elif x in (0, 7, 8, 15) or y in (4, 13): color = "#704526"
+            elif x in (3, 11) or y == 9: color = "#875533"
+            else: color = "#d49a5a"
+            px[y][x] = rgba(color)
+    return px
+
+
 def make_stonebrick():
     """Каменные кирпичи: ряды кладки с тёмными швами (крафт из камня)."""
     rng = random.Random(9300)
@@ -801,6 +815,7 @@ def main():
     tiles["log-top"] = make_log_top()
     tiles["planks"] = make_planks()
     tiles["stonebrick"] = make_stonebrick()
+    tiles["workbench"] = make_workbench()
     tiles["stick"] = make_stick()
     tiles["wood-pick"] = make_pickaxe("#9a6b3f", "#6d4c2f")
     tiles["stone-pick"] = make_pickaxe("#8d8d8d", "#5f5f5f")

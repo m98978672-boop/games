@@ -16,7 +16,7 @@ import * as THREE from './vendor/three.module.js';
 
 const WORLD_W = 512, WORLD_H = 56, WORLD_D = 512;   // x, y, z в блоках (карта ×6.5 по площади + подземелье)
 const SAVE_KEY = 'pixel-world-3d-save-v4';
-const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10 };
+const T = { AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, BEDROCK: 4, LOG: 5, PLANKS: 6, STONEBRICK: 7, COAL: 8, IRON: 9, CHEST: 10, WORKBENCH: 11 };
 const TREE_TYPES = ['spruce', 'oak', 'birch', 'pine'];
 function isTreeType(t) { return TREE_TYPES.includes(t); }
 function treeLayerCount(stage) { return stage <= 1 ? 3 : stage === 2 ? 4 : 5; }
@@ -43,7 +43,7 @@ const TEXTURES = [
   'spruce-3-top', 'spruce-3-mid', 'spruce-3-bottom',
   'coal-block-1', 'coal-block-2', 'coal-block-3',
   'iron-block-1', 'iron-block-2', 'iron-block-3',
-  'chest', 'sword-wood', 'sword-iron',
+  'chest', 'sword-wood', 'sword-iron', 'workbench', 'stick', 'wood-pick', 'stone-pick',
 ];
 const TOOL_HINTS = {
   grass: 'Блок травы: зажми ЛКМ, чтобы добыть; ПКМ ставит куб травы из инвентаря. Сверху трава, сбоку — кромка как в Minecraft.',
@@ -103,7 +103,7 @@ let decorByKey = new Map();       // "x,z" -> {x, z, gy, type, variant}; gy — 
 let seed = 20261219;
 let stats = { broken: 0, placed: 0 };
 let inv = null;
-function starterInventory() { return { grass: 2, dirt: 12, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 1, oak: 1, birch: 1, pine: 1, tuft: 2, flower: 1, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0 }; }
+function starterInventory() { return { grass: 0, dirt: 0, stone: 0, log: 0, planks: 0, stonebrick: 0, spruce: 0, oak: 0, birch: 0, pine: 0, tuft: 0, flower: 0, stick: 0, wpick: 0, spick: 0, coal: 0, iron: 0, sword: 0, isword: 0, chest: 0, workbench: 0 }; }
 inv = starterInventory();
 const idx = (x, y, z) => (y * WORLD_D + z) * WORLD_W + x;
 const inWorld = (x, y, z) => x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D;
@@ -253,6 +253,7 @@ function generateWorld(newSeed) {
   respawn();
   stats = { broken: 0, placed: 0 };
   inv = starterInventory();
+  hotbarSlots = Array(9).fill(null); selectedSlot = 0; tool = null;
 }
 function pruneDecor() {
   for (const [key, d] of decorByKey) {
@@ -341,6 +342,7 @@ function blockTexName(t, face, v) {
   if (t === T.COAL) return 'coal-block-' + v;
   if (t === T.IRON) return 'iron-block-' + v;
   if (t === T.CHEST) return 'chest';
+  if (t === T.WORKBENCH) return 'workbench';
   if (t === T.GRASS) return face.kind === 'top' ? 'grass-top-' + v : face.kind === 'bottom' ? 'dirt-block-' + v : 'grass-block-' + v;
   return 'dirt-block-' + v;
 }
@@ -545,6 +547,7 @@ function buildHand() {
     flower: mkPlane('flower-1'),
     eraser: mkCube([dirtMat, dirtMat, dirtMat, dirtMat, dirtMat, dirtMat]),
     chest: mkCube([chestMat, chestMat, chestMat, chestMat, chestMat, chestMat]),
+    workbench: mkCube(Array(6).fill(new THREE.MeshBasicMaterial({ map: texFromImage(images['workbench']) }))),
     sword: mkPlane('sword-wood'),
     isword: mkPlane('sword-iron'),
   };
@@ -687,11 +690,12 @@ function doBreak() {
 function doPlace() {
   const hit = raycastVoxel();
   if (!hit) return false;
+  if (hit.type === 'block' && hit.tile === T.WORKBENCH) { craftingAtWorkbench = true; toggleInventory(true); return true; }
   if (tool === 'eraser') return doBreak();
   if (tool === 'sword' || tool === 'isword') return false;   // меч не ставит блоки
   swingT = 1;
   playSwing();
-  const blockTile = { grass: T.GRASS, dirt: T.DIRT, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST }[tool];
+  const blockTile = { grass: T.GRASS, dirt: T.DIRT, stone: T.STONE, log: T.LOG, planks: T.PLANKS, stonebrick: T.STONEBRICK, chest: T.CHEST, workbench: T.WORKBENCH }[tool];
   if (blockTile) {
     if (inv[tool] <= 0) { playError(); toast('В инвентаре пусто: ' + TOOL_NAMES[tool] + ' — добудь, зажав ЛКМ по блоку'); return false; }
     const [x, y, z] = [hit.cell[0] + hit.normal[0], hit.cell[1] + hit.normal[1], hit.cell[2] + hit.normal[2]];
@@ -715,7 +719,7 @@ function doPlace() {
     playPlant();
     rebuildDecor();
   } else {
-    return doBreak();
+    return false;
   }
   stats.placed++;
   scheduleSave();
@@ -745,55 +749,88 @@ const ITEM_DEFS = [
   { type: 'sword', name: 'Деревянный меч', img: 'assets/sword-wood.png', placeable: false, note: 'урон по мобам' },
   { type: 'isword', name: 'Железный меч', img: 'assets/sword-iron.png', placeable: false, note: 'сильный урон' },
   { type: 'chest', name: 'Сундук', img: 'assets/chest.png' },
+  { type: 'workbench', name: 'Верстак', img: 'assets/workbench.png' },
 ];
 function itemDef(type) { return ITEM_DEFS.find((d) => d.type === type); }
+let hotbarSlots = Array(9).fill(null), selectedSlot = 0;
 function buildHotbar() {
   const bar = $('hotbar');
-  if (!bar) return;
   bar.innerHTML = '';
-  TOOL_KEYS.forEach((type, i) => {
-    const def = itemDef(type);
+  hotbarSlots.forEach((type, i) => {
     const b = document.createElement('button');
-    b.type = 'button';
-    b.dataset.tool = type;
-    b.setAttribute('aria-pressed', String(type === tool));
-    const key = i < 9 ? String(i + 1) : i === 9 ? '0' : i === 10 ? '−' : i === 11 ? '=' : i === 12 ? '\\' : i === 13 ? '[' : ']';
-    if (type === 'eraser') {
-      b.innerHTML = '<span class="eraser-icon small" aria-hidden="true">⌫</span><b>' + key + '</b><span class="count">∞</span>';
-    } else {
-      b.innerHTML = '<img class="px" src="' + def.img + '" width="40" height="40" alt="' + def.name + '"><b>' + key + '</b><span class="count" data-count="' + type + '">0</span>';
-    }
+    b.type = 'button'; b.setAttribute('aria-label', 'Ячейка ' + (i + 1) + (type ? ': ' + itemDef(type).name : ': пусто'));
+    b.setAttribute('aria-pressed', String(i === selectedSlot));
+    const def = itemDef(type);
+    b.innerHTML = (def ? '<img class="px" src="' + def.img + '" width="40" height="40" alt=""><span class="count">' + inv[type] + '</span>' : '') + '<b>' + (i + 1) + '</b>';
+    b.addEventListener('click', () => selectSlot(i));
     bar.appendChild(b);
   });
-  const invBtn = document.createElement('button');
-  invBtn.type = 'button'; invBtn.className = 'hotbar-inv'; invBtn.setAttribute('aria-label', 'Инвентарь и крафт'); invBtn.title = 'Инвентарь и крафт (E)';
-  invBtn.innerHTML = '🎒';
-  invBtn.addEventListener('click', () => toggleInventory());
-  bar.appendChild(invBtn);
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'hotbar-inv'; b.setAttribute('aria-label', 'Открыть инвентарь'); b.textContent = '🎒';
+  b.addEventListener('click', () => { craftingAtWorkbench = false; toggleInventory(); });
+  bar.appendChild(b);
 }
+let selectedItem = null;
+function slotContents(type) {
+  const def = itemDef(type);
+  return def && inv[type] > 0 ? '<img class="px" src="' + def.img + '" alt=""><span class="mc-count">' + inv[type] + '</span>' : '';
+}
+function selectSlot(i) { selectedSlot = i; selectTool(hotbarSlots[i]); updateInventoryUI(); scheduleSave(); }
 function buildInventoryUI() {
-  buildHotbar();
-  const box = $('inventory');
-  if (!box) return;
+  const box = $('inventory'); if (!box) return;
   box.innerHTML = '';
-  for (const def of ITEM_DEFS) {
-    const placeable = def.placeable !== false;
-    const row = document.createElement(placeable ? 'button' : 'div');
-    if (placeable) { row.type = 'button'; row.dataset.tool = def.type; }
-    row.className = 'inv-row' + (placeable ? '' : ' static');
-    row.innerHTML = '<img class="px" src="' + def.img + '" width="36" height="36" alt="">' +
-      '<span>' + def.name + (def.note ? '<i class="inv-note">' + def.note + '</i>' : '') + '</span>' +
-      '<b data-inv-count="' + def.type + '">0</b>';
-    box.appendChild(row);
+  const items = ITEM_DEFS.filter(def => inv[def.type] > 0 && !hotbarSlots.includes(def.type));
+  for (let i = 0; i < 27; i++) {
+    const def = items[i]; const b = document.createElement('button');
+    b.type = 'button'; b.className = 'mc-slot';
+    b.setAttribute('aria-label', def ? def.name + ': ' + inv[def.type] : 'Пустая ячейка инвентаря');
+    if (def) {
+      b.innerHTML = slotContents(def.type); b.title = def.name;
+      b.classList.toggle('mc-selected', selectedItem === def.type);
+      b.addEventListener('click', () => { selectedItem = selectedItem === def.type ? null : def.type; updateInventoryUI(); });
+    } else b.disabled = true;
+    box.appendChild(b);
   }
+  const bar = $('inventory-hotbar'); bar.innerHTML = '';
+  hotbarSlots.forEach((type, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mc-slot';
+    b.innerHTML = slotContents(type);
+    b.classList.toggle('mc-active', selectedSlot === i);
+    b.classList.toggle('mc-selected', !!type && selectedItem === type);
+    b.setAttribute('aria-label', 'Хотбар ' + (i + 1) + (type ? ': ' + itemDef(type).name : ': пусто'));
+    b.title = type ? itemDef(type).name : 'Пустая ячейка хотбара';
+    b.addEventListener('click', () => {
+      if (selectedItem && inv[selectedItem] > 0 && selectedItem !== type) {
+        const old = hotbarSlots.indexOf(selectedItem);
+        if (old !== -1) hotbarSlots[old] = type || null;
+        hotbarSlots[i] = selectedItem; selectedItem = null;
+      } else if (type) selectedItem = selectedItem === type ? null : type;
+      selectSlot(i);
+    });
+    bar.appendChild(b);
+  });
+  $('selected-item').textContent = selectedItem && itemDef(selectedItem) ? itemDef(selectedItem).name : 'Выбери предмет';
+  $('inv-drop-selected').disabled = !selectedItem || !(inv[selectedItem] > 0);
+}
+function discardItem(type) {
+  if (!(inv[type] > 0)) return;
+  inv[type]--;
+  const direction = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+  spawnDrop(type, player.pos.x + direction.x * 1.8, player.pos.y + 1, player.pos.z + direction.z * 1.8, 3);
+  const dropped = drops[drops.length - 1]; if (dropped) dropped.vel.addScaledVector(direction, 3);
+  updateInventoryUI(); scheduleSave();
 }
 function updateInventoryUI() {
-  document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = String(inv[el.dataset.count] ?? 0); });
-  document.querySelectorAll('[data-inv-count]').forEach((el) => { el.textContent = String(inv[el.dataset.invCount] ?? 0); });
-  document.querySelectorAll('[data-tool]').forEach((b) => {
-    const t = b.dataset.tool;
-    if (t && t !== 'eraser') b.classList.toggle('is-empty', !(inv[t] > 0));
-  });
+  for (let i = 0; i < hotbarSlots.length; i++) if (hotbarSlots[i] && !(inv[hotbarSlots[i]] > 0)) hotbarSlots[i] = null;
+  // New pickups fill empty slots; the player can rearrange them in the inventory.
+  for (const def of ITEM_DEFS) if (inv[def.type] > 0 && !hotbarSlots.includes(def.type)) {
+    const empty = hotbarSlots.indexOf(null); if (empty !== -1) hotbarSlots[empty] = def.type;
+  }
+  tool = hotbarSlots[selectedSlot];
+  for (const [key, obj] of Object.entries(handObjects)) obj.visible = key === tool;
+  buildHotbar();
+  if (selectedItem && !(inv[selectedItem] > 0)) selectedItem = null;
+  buildInventoryUI();
   updateCraftUI();
 }
 
@@ -801,55 +838,99 @@ function updateInventoryUI() {
 const RECIPES = [
   { id: 'planks', out: 'planks', outN: 4, needs: { log: 1 } },
   { id: 'sticks', out: 'stick', outN: 4, needs: { planks: 2 } },
-  { id: 'wpick', out: 'wpick', outN: 1, needs: { planks: 3, stick: 2 } },
-  { id: 'spick', out: 'spick', outN: 1, needs: { stone: 3, stick: 2 } },
-  { id: 'stonebrick', out: 'stonebrick', outN: 4, needs: { stone: 4 } },
-  { id: 'sword', out: 'sword', outN: 1, needs: { planks: 2, stick: 1 } },
-  { id: 'isword', out: 'isword', outN: 1, needs: { iron: 2, stick: 1 } },
+  { id: 'workbench', out: 'workbench', outN: 1, needs: { planks: 4 } },
+  { table: true, id: 'wpick', out: 'wpick', outN: 1, needs: { planks: 3, stick: 2 } },
+  { table: true, id: 'spick', out: 'spick', outN: 1, needs: { stone: 3, stick: 2 } },
+  { table: true, id: 'stonebrick', out: 'stonebrick', outN: 4, needs: { stone: 4 } },
+  { table: true, id: 'sword', out: 'sword', outN: 1, needs: { planks: 2, stick: 1 } },
+  { table: true, id: 'isword', out: 'isword', outN: 1, needs: { iron: 2, stick: 1 } },
 ];
+let craftingAtWorkbench = false;
 function canCraft(r) {
+  if (r.table && !craftingAtWorkbench) return false;
   if ((r.out === 'wpick' || r.out === 'spick' || r.out === 'sword' || r.out === 'isword') && inv[r.out] > 0) return false;   // инструмент один на всю игру
   return Object.entries(r.needs).every(([t, n]) => (inv[t] || 0) >= n);
 }
-function buildCraftUI() {
-  const box = $('craft-list');
-  if (!box) return;
-  box.innerHTML = '';
-  for (const r of RECIPES) {
-    const def = itemDef(r.out);
-    const row = document.createElement('div');
-    row.className = 'craft-row';
-    row.dataset.recipe = r.id;
-    const needs = Object.entries(r.needs)
-      .map(([t, n]) => '<span class="need" data-need="' + t + ':' + n + '">' + (itemDef(t) ? itemDef(t).name : t) + ' ' + (inv[t] || 0) + '/' + n + '</span>')
-      .join('');
-    row.innerHTML = '<img class="px" src="' + def.img + '" width="36" height="36" alt="">' +
-      '<span class="craft-what">' + def.name + (r.outN > 1 ? ' <b>×' + r.outN + '</b>' : '') + '<i class="needs">' + needs + '</i></span>' +
-      '<button type="button" class="btn craft-btn" data-craft="' + r.id + '">Скрафтить</button>';
-    box.appendChild(row);
-  }
-  box.querySelectorAll('[data-craft]').forEach((btn) => btn.addEventListener('click', () => doCraft(btn.dataset.craft)));
+// Рецепты задаются как фигуры; пустые края сетки не влияют на результат.
+const CRAFT_PATTERNS = {
+  planks: [['log']], sticks: [['planks'], ['planks']],
+  workbench: [['planks', 'planks'], ['planks', 'planks']],
+  wpick: [['planks', 'planks', 'planks'], [null, 'stick', null], [null, 'stick', null]],
+  spick: [['stone', 'stone', 'stone'], [null, 'stick', null], [null, 'stick', null]],
+  stonebrick: [['stone', 'stone'], ['stone', 'stone']],
+  sword: [['planks'], ['planks'], ['stick']], isword: [['iron'], ['iron'], ['stick']],
+};
+let craftCells = Array(9).fill(null);
+function craftWidth() { return craftingAtWorkbench ? 3 : 2; }
+function currentCraftRecipe() {
+  const size = craftWidth(); const occupied = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (craftCells[y * size + x]) occupied.push([x, y]);
+  if (!occupied.length) return null;
+  const minX = Math.min(...occupied.map(p => p[0])), maxX = Math.max(...occupied.map(p => p[0]));
+  const minY = Math.min(...occupied.map(p => p[1])), maxY = Math.max(...occupied.map(p => p[1]));
+  return RECIPES.find(r => {
+    const pattern = CRAFT_PATTERNS[r.id];
+    if (!pattern || pattern.length !== maxY - minY + 1 || pattern[0].length !== maxX - minX + 1 || (r.table && !craftingAtWorkbench)) return false;
+    for (let y = 0; y < pattern.length; y++) for (let x = 0; x < pattern[0].length; x++)
+      if ((pattern[y][x] || null) !== (craftCells[(y + minY) * size + x + minX] || null)) return false;
+    return canCraft(r);
+  }) || null;
 }
+function buildCraftUI() { updateCraftUI(); }
 function updateCraftUI() {
-  const box = $('craft-list');
-  if (!box) return;
-  for (const r of RECIPES) {
-    const row = box.querySelector('[data-recipe="' + r.id + '"]');
-    if (!row) continue;
-    const ownedPick = (r.out === 'wpick' || r.out === 'spick') && inv[r.out] > 0;
-    const btn = row.querySelector('[data-craft]');
-    btn.disabled = !canCraft(r);
-    btn.textContent = ownedPick ? 'Уже есть' : 'Скрафтить';
-    row.querySelectorAll('.need').forEach((el) => {
-      const parts = el.dataset.need.split(':');
-      const t = parts[0], needN = Number(parts[1]);
-      const have = inv[t] || 0;
-      el.textContent = (itemDef(t) ? itemDef(t).name : t) + ' ' + have + '/' + needN;
-      el.classList.toggle('ok', have >= needN);
-      el.classList.toggle('lack', have < needN);
+  const grid = $('craft-grid'), recipes = $('craft-list'), result = $('craft-result');
+  if (!grid || !recipes || !result) return;
+  const size = craftWidth();
+  $('inv-title').textContent = craftingAtWorkbench ? 'Верстак' : 'Инвентарь';
+  $('inventory-window').dataset.station = craftingAtWorkbench ? 'workbench' : 'inventory';
+  grid.style.gridTemplateColumns = 'repeat(' + size + ', var(--mc-slot))';
+  grid.innerHTML = '';
+  for (let i = 0; i < size * size; i++) {
+    const type = craftCells[i], b = document.createElement('button');
+    b.type = 'button'; b.className = 'mc-slot';
+    const def = itemDef(type);
+    b.innerHTML = def ? '<img class="px" src="' + def.img + '" alt="">' : '';
+    b.setAttribute('aria-label', 'Крафт ' + (i + 1) + (def ? ': ' + def.name : ': пусто'));
+    b.addEventListener('click', () => {
+      if (type && (!selectedItem || selectedItem === type)) craftCells[i] = null;
+      else if (selectedItem) {
+        const used = craftCells.slice(0, size * size).filter((t, j) => t === selectedItem && j !== i).length;
+        if (used < (inv[selectedItem] || 0)) craftCells[i] = selectedItem;
+      }
+      updateCraftUI();
     });
+    grid.appendChild(b);
+  }
+  const match = currentCraftRecipe();
+  result.innerHTML = match ? '<img class="px" src="' + itemDef(match.out).img + '" alt=""><span class="mc-count">' + match.outN + '</span>' : '';
+  result.disabled = !match; result.title = match ? itemDef(match.out).name : 'Нет подходящего рецепта';
+  result.setAttribute('aria-label', match ? 'Создать: ' + itemDef(match.out).name : 'Нет подходящего рецепта');
+  recipes.innerHTML = '';
+  for (const r of RECIPES) {
+    const pattern = CRAFT_PATTERNS[r.id];
+    if (r.table && !craftingAtWorkbench || pattern.length > size || pattern[0].length > size) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mc-recipe';
+    b.title = itemDef(r.out).name + ' — ' + Object.entries(r.needs).map(([t, n]) => itemDef(t).name + ' ×' + n).join(', ');
+    b.setAttribute('aria-label', 'Рецепт: ' + b.title); b.disabled = !canCraft(r);
+    b.innerHTML = '<img class="px" src="' + itemDef(r.out).img + '" alt="">';
+    b.addEventListener('click', () => {
+      craftCells = Array(9).fill(null);
+      pattern.forEach((row, y) => row.forEach((type, x) => { craftCells[y * size + x] = type; }));
+      updateCraftUI();
+    });
+    recipes.appendChild(b);
   }
 }
+$('craft-result').addEventListener('click', () => {
+  const recipe = currentCraftRecipe(); if (!recipe) return;
+  craftCells = Array(9).fill(null); doCraft(recipe.id);
+});
+$('inv-drop-selected').addEventListener('click', () => { if (selectedItem) discardItem(selectedItem); });
+$('recipe-toggle').addEventListener('click', () => {
+  const panel = $('recipe-panel');
+  panel.hidden = !panel.hidden;
+  $('recipe-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+});
 function doCraft(id) {
   const r = RECIPES.find((x) => x.id === id);
   if (!r || !canCraft(r)) { playError(); return; }
@@ -881,18 +962,19 @@ function buildDropMaterials() {
     planks: cube('planks'), stonebrick: cube('stonebrick'),
     spruce: plane('spruce-1-mid'), oak: plane('oak-1-mid'), birch: plane('birch-1-mid'), pine: plane('pine-1-mid'),
     tuft: plane('tuft-1'), flower: plane('flower-1'),
-    coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'),
+    coal: cube('coal-block-1'), iron: cube('iron-block-1'), chest: cube('chest'), workbench: cube('workbench'),
+    stick: plane('stick'), wpick: plane('wood-pick'), spick: plane('stone-pick'), sword: plane('sword-wood'), isword: plane('sword-iron'),
   };
 }
-function spawnDrop(type, x, y, z) {
+function spawnDrop(type, x, y, z, pickupDelay = 0) {
   if (!dropMats) return;
-  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower';
+  const isPlane = isTreeType(type) || type === 'tuft' || type === 'flower' || ['stick', 'wpick', 'spick', 'sword', 'isword'].includes(type);
   const mesh = new THREE.Mesh(isPlane ? dropPlaneGeo : dropCubeGeo, dropMats[type]);
   mesh.position.set(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3);
   mesh.rotation.y = Math.random() * 3;
   scene.add(mesh);
   drops.push({
-    type, mesh, age: 0, phase: Math.random() * 6.28, resting: false,
+    type, mesh, age: 0, pickupDelay, phase: Math.random() * 6.28, resting: false,
     vel: new THREE.Vector3((Math.random() - 0.5) * 1.8, 3.2 + Math.random() * 1.4, (Math.random() - 0.5) * 1.8),
   });
 }
@@ -910,7 +992,7 @@ function updateDrops(dt, nowSec) {
     const p = d.mesh.position;
     const toPlayer = chest.clone().sub(p);
     const dist0 = toPlayer.length();
-    if (dist0 < 2.4 && dist0 > 0.001) {
+    if (d.age >= d.pickupDelay && dist0 < 2.4 && dist0 > 0.001) {
       p.addScaledVector(toPlayer.normalize(), dt * (1.2 + (2.4 - dist0) * 2.2));
       d.vel.set(0, 0, 0);
       d.resting = false;
@@ -926,9 +1008,9 @@ function updateDrops(dt, nowSec) {
     }
     d.mesh.rotation.y += dt * 2.2;
     if (d.resting) p.y += Math.sin(nowSec * 3 + d.phase) * 0.004;
-    if (p.distanceTo(chest) < 0.95) {
+    if (d.age >= d.pickupDelay && p.distanceTo(chest) < 0.95) {
       inv[d.type] = (inv[d.type] || 0) + 1;
-      updateInventoryUI();
+      updateInventoryUI(); scheduleSave();
       playPickup();
       scene.remove(d.mesh);
       drops.splice(i, 1);
@@ -965,6 +1047,7 @@ function hardnessOf(hit) {
   if (hit.tile === T.COAL) return 1.7;
   if (hit.tile === T.IRON) return 1.9;
   if (hit.tile === T.CHEST) return 2.2;
+  if (hit.tile === T.WORKBENCH) return 1.0;
   return Infinity;   // бедрок
 }
 // Кирки из крафта ускоряют добычу: каменная — камень в 2.8 раза, деревянная — в 1.8.
@@ -1006,7 +1089,7 @@ function completeMine(hit) {
     let kind = null;
     if (was === T.CHEST) spawnChestLoot(x + 0.5, y + 0.7, z + 0.5);
     else {
-      kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron' }[was];
+      kind = { [T.GRASS]: 'grass', [T.DIRT]: 'dirt', [T.STONE]: 'stone', [T.LOG]: 'log', [T.PLANKS]: 'planks', [T.STONEBRICK]: 'stonebrick', [T.COAL]: 'coal', [T.IRON]: 'iron', [T.WORKBENCH]: 'workbench' }[was];
       if (kind) spawnDrop(kind, x + 0.5, y + 0.7, z + 0.5);
     }
     playBreak(kind || 'dirt');
@@ -1385,11 +1468,34 @@ function encodeTiles() {
   }
   return btoa(bin);
 }
+// Run-length encoding keeps a full 512×512×56 world within browser storage quotas.
+function encodeTilesRle() {
+  const bytes = [];
+  for (let i = 0; i < tiles.length;) {
+    const value = tiles[i]; let run = 1;
+    while (run < 255 && i + run < tiles.length && tiles[i + run] === value) run++;
+    bytes.push(run, value); i += run;
+  }
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.slice(i, i + 8192));
+  return btoa(bin);
+}
+function decodeTilesRle(bin) {
+  if (bin.length % 2) throw new Error('Invalid world');
+  const bytes = new Uint8Array(WORLD_W * WORLD_H * WORLD_D); let offset = 0;
+  for (let i = 0; i < bin.length; i += 2) {
+    const run = bin.charCodeAt(i), value = bin.charCodeAt(i + 1);
+    if (!run || offset + run > bytes.length || value > T.WORKBENCH) throw new Error('Invalid world');
+    bytes.fill(value, offset, offset + run); offset += run;
+  }
+  if (offset !== bytes.length) throw new Error('Incomplete world');
+  return bytes;
+}
 function serialize() {
   return JSON.stringify({
-    seed, tilesB64: encodeTiles(), decor: Array.from(decorByKey.values()),
+    seed, tilesRleB64: encodeTilesRle(), decor: Array.from(decorByKey.values()),
     player: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fly: player.fly },
-    stats, tool, inv, health,
+    stats, tool, inv, health, hotbarSlots, selectedSlot,
   });
 }
 let saveTimer = 0;
@@ -1444,9 +1550,12 @@ let invOpen = false;
 function toggleInventory(force) {
   const ov = $('inv-overlay'); if (!ov) return;
   invOpen = (force === undefined) ? !invOpen : !!force;
+  craftCells = Array(9).fill(null); selectedItem = null;
+  $('recipe-panel').hidden = true; $('recipe-toggle').setAttribute('aria-expanded', 'false');
   ov.hidden = !invOpen;
-  if (invOpen) { if (document.pointerLockElement) document.exitPointerLock(); }
-  else tryLock();
+  if (invOpen) { heldAction = null; for (const key of Object.keys(keys)) keys[key] = false; if (document.pointerLockElement) document.exitPointerLock(); }
+  else { craftingAtWorkbench = false; if (started) tryLock(); }
+  updateInventoryUI();
 }
 
 const TREE_GROW_MS = 30; // секунд между стадиями роста посаженного дерева
@@ -1474,10 +1583,14 @@ function loadWorld() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     const data = JSON.parse(raw);
-    const bin = atob(data.tilesB64 || '');
-    if (bin.length !== WORLD_W * WORLD_H * WORLD_D) return false;
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    let bytes;
+    if (data.tilesRleB64) bytes = decodeTilesRle(atob(data.tilesRleB64));
+    else {
+      const bin = atob(data.tilesB64 || '');
+      if (bin.length !== WORLD_W * WORLD_H * WORLD_D) return false;
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    }
     seed = (data.seed >>> 0) || 20261219;
     tiles = bytes;
     decorByKey = new Map();
@@ -1492,6 +1605,8 @@ function loadWorld() {
     if (typeof data.health === 'number') health = data.health;
     if (data.tool) tool = data.tool;
     if (data.inv) inv = Object.assign(starterInventory(), data.inv);
+    if (Array.isArray(data.hotbarSlots)) hotbarSlots = Array.from({length: 9}, (_, i) => itemDef(data.hotbarSlots[i]) ? data.hotbarSlots[i] : null);
+    selectedSlot = Number.isInteger(data.selectedSlot) ? Math.max(0, Math.min(8, data.selectedSlot)) : 0;
     pruneDecor();
     return true;
   } catch (err) {
@@ -1632,7 +1747,7 @@ document.addEventListener('pointerdown', () => ensureAudio(), { passive: true })
 document.addEventListener('keydown', () => ensureAudio());
 
 /* ------------------------------------------------------------ UI */
-let tool = 'grass';
+let tool = null;
 let toastTimer = 0;
 function toast(text) {
   const el = $('toast');
@@ -1641,11 +1756,11 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
-function updateStatLabel() { $('stat-label').textContent = stats.broken + ' / ' + stats.placed; }
+function updateStatLabel() { const el = $('stat-label'); if (el) el.textContent = stats.broken + ' / ' + stats.placed; }
 function selectTool(name) {
   tool = name;
   document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === name)));
-  $('tool-hint').textContent = TOOL_HINTS[name] || '';
+  const hint = $('tool-hint'); if (hint) hint.textContent = TOOL_HINTS[name] || '';
   for (const [key, obj] of Object.entries(handObjects)) obj.visible = key === name;
   playSelect();
 }
@@ -1653,20 +1768,45 @@ document.addEventListener('click', (e) => {
   const btn = e.target.closest && e.target.closest('button[data-tool]');
   if (btn) selectTool(btn.dataset.tool);
 });
+async function requestGameFullscreen() {
+  if (document.fullscreenElement) return true;
+  const root = document.documentElement;
+  if (!root.requestFullscreen) return false;
+  try { await root.requestFullscreen(); return true; } catch (_) { return false; }
+}
+$('btn-fullscreen').addEventListener('click', async () => {
+  if (document.fullscreenElement) {
+    try { await document.exitFullscreen(); } catch (_) { /* браузер запретил выход */ }
+  } else if (!await requestGameFullscreen()) toast('Полный экран недоступен в этом браузере');
+});
+document.addEventListener('fullscreenchange', () => {
+  const btn = $('btn-fullscreen');
+  btn.setAttribute('aria-label', document.fullscreenElement ? 'Выйти из полного экрана' : 'Полный экран');
+  btn.title = btn.getAttribute('aria-label');
+  resize();
+});
 $('btn-sound').addEventListener('click', () => setSoundOn(!soundOn));
 $('btn-save').addEventListener('click', () => { saveWorld(true); playChime(); });
 $('btn-inv-close').addEventListener('click', () => toggleInventory(false));
 $('inv-overlay').addEventListener('click', (e) => { if (e.target === $('inv-overlay')) toggleInventory(false); });
-$('btn-new').addEventListener('click', () => {
-  const rand = engineRng((Date.now() % 2147483647) >>> 0);
-  generateWorld(Math.floor(rand() * 1000000000));
-  rebuildWorld();
-  spawnMobs();
-  $('seed-label').textContent = String(seed);
-  updateStatLabel();
+$('btn-new').addEventListener('click', async () => {
+  if (!confirm('Создать новый мир? Текущее сохранение будет заменено.')) return;
+  started = false; heldAction = null; clearTimeout(saveTimer);
+  for (const key of Object.keys(keys)) keys[key] = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('start-overlay').hidden = false; $('loading-content').hidden = false;
+  $('loading-status').textContent = 'Создаём мир…';
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  for (const d of drops) scene.remove(d.mesh); drops.length = 0;
+  generateWorld(Math.floor(Math.random() * 1000000000));
+  $('loading-status').textContent = 'Строим ландшафт…';
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+  rebuildWorld(); spawnMobs();
+  health = 100; updateHealthHUD(); updateInventoryUI(); updateStatLabel();
   saveWorld(false);
-  playChime();
-  toast('Новый 3D-мир: сид ' + seed);
+  started = true; $('start-overlay').hidden = true;
+  $('lock-chip').hidden = coarsePointer;
+  playChime(); toast('Новый 3D-мир: сид ' + seed);
 });
 
 /* ------------------------------------------------------------ обзор: pointer lock + перетаскивание */
@@ -1690,13 +1830,14 @@ document.addEventListener('pointerlockchange', () => {
   $('lock-chip').hidden = pointerLocked || !started || coarsePointer;
   if (pointerLocked) $('start-overlay').hidden = true;
 });
-$('btn-play').addEventListener('click', () => {
-  ensureAudio();
-  started = true;
-  $('start-overlay').hidden = true;
-  tryLock();
-  toast('ЛКМ — ломать · ПКМ — ставить · F — полёт');
+let beginWorld;
+const lobbyChoice = new Promise(resolve => { beginWorld = resolve; });
+$('btn-play').addEventListener('click', () => { requestGameFullscreen(); beginWorld(false); }, { once: true });
+$('btn-lobby-new').addEventListener('click', () => {
+  if (hasStoredWorld() && !confirm('Создать новый мир? Текущее сохранение будет заменено.')) return;
+  requestGameFullscreen(); beginWorld(true);
 });
+function hasStoredWorld() { try { return !!localStorage.getItem(SAVE_KEY); } catch (_) { return false; } }
 $('lock-chip').addEventListener('click', tryLock);
 
 function rotateView(dx, dy) {
@@ -1739,14 +1880,14 @@ canvasEl.addEventListener('pointerup', (e) => {
 canvasEl.addEventListener('pointercancel', () => { dragging = false; heldAction = null; });
 canvasEl.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const i = TOOL_KEYS.indexOf(tool);
-  const next = TOOL_KEYS[(i + (e.deltaY > 0 ? 1 : -1) + TOOL_KEYS.length) % TOOL_KEYS.length];
-  selectTool(next);
+  selectSlot((selectedSlot + (e.deltaY > 0 ? 1 : -1) + 9) % 9);
 }, { passive: false });
 
 /* ------------------------------------------------------------ клавиатура и сенсорные кнопки */
 window.addEventListener('keydown', (e) => {
+  if (!started) return;
   const code = e.code;
+  if (invOpen && code !== 'KeyE' && code !== 'Escape') return;
   if (code === 'KeyW' || code === 'ArrowUp') { keys.forward = true; e.preventDefault(); }
   else if (code === 'KeyS' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveWorld(true); }
   else if (code === 'KeyS' || code === 'ArrowDown') { keys.back = true; e.preventDefault(); }
@@ -1762,10 +1903,10 @@ window.addEventListener('keydown', (e) => {
     setSoundOn(!soundOn);
     toast(soundOn ? 'Звук включён' : 'Звук выключен');
   } else if (code === 'KeyE' && !e.repeat) {
-    toggleInventory();
+    craftingAtWorkbench = false; toggleInventory();
   } else if (code === 'Escape') {
     if (invOpen) toggleInventory(false);
-  } else if (KEY_CODES.includes(code)) selectTool(TOOL_KEYS[KEY_CODES.indexOf(code)]);
+  } else if (KEY_CODES.slice(0, 9).includes(code)) selectSlot(KEY_CODES.indexOf(code));
 });
 window.addEventListener('keyup', (e) => {
   const code = e.code;
@@ -1816,10 +1957,19 @@ function loadImage(name) {
   });
 }
 
+$('btn-play').textContent = hasStoredWorld() ? '▶ Продолжить мир' : '▶ Играть';
+const createNew = await lobbyChoice;
+$('lobby-content').hidden = true; $('loading-content').hidden = false;
+const loadingFrame = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+await loadingFrame();
 await Promise.all(TEXTURES.concat(MOB_TEXTURES).map(loadImage));
 await waitEngine();
-const hadSave = loadWorld();
-if (!hadSave) generateWorld(seed);
+$('loading-status').textContent = createNew ? 'Создаём мир…' : 'Загружаем мир…';
+await loadingFrame();
+const hadSave = !createNew && loadWorld();
+if (!hadSave) generateWorld(createNew ? Math.floor(Math.random() * 1000000000) : seed);
+$('loading-status').textContent = 'Строим ландшафт…';
+await loadingFrame();
 buildAtlas();
 buildHand();
 buildDropMaterials();
@@ -1833,13 +1983,17 @@ spawnMobs();
 updateHealthHUD();
 resize();
 selectTool(tool);
-$('seed-label').textContent = String(seed);
+const seedLabel = $('seed-label'); if (seedLabel) seedLabel.textContent = String(seed);
 updateStatLabel();
 if (!hadSave) toast('Зажми ЛКМ по блоку, чтобы добыть его. Добыча падает в инвентарь — ПКМ ставит оттуда.');
 $('btn-sound').textContent = soundOn ? '🔊' : '🔇';
 $('btn-sound').setAttribute('aria-pressed', String(soundOn));
 $('btn-sound').title = soundOn ? 'Звук включён (M)' : 'Звук выключен (M)';
+if (createNew) saveWorld(true);
+started = true; $('start-overlay').hidden = true;
+$('btn-save').disabled = false; $('btn-new').disabled = false;
 if (coarsePointer) $('lock-chip').hidden = true;
+else $('lock-chip').hidden = false;
 
 const sunDir = new THREE.Vector3();
 let last = performance.now();
@@ -1851,6 +2005,7 @@ const DEFAULT_HINT = 'Клик — захватить мышь · WASD идти 
 
 function animate(now) {
   requestAnimationFrame(animate);
+  if (!started) { last = now; return; }
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
 
@@ -1944,7 +2099,7 @@ function animate(now) {
   hudTimer += dt;
   if (hudTimer > 0.15) {
     hudTimer = 0;
-    $('pos-label').textContent =
+    const posLabel = $('pos-label'); if (posLabel) posLabel.textContent =
       Math.floor(player.pos.x) + ' · ' + Math.floor(player.pos.y) + ' · ' + Math.floor(player.pos.z) + (player.fly ? ' ✈' : '');
   }
 
