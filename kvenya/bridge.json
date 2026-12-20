@@ -1,87 +1,87 @@
 {
-  "updatedAt": "2026-12-20 12:34 UTC",
+  "updatedAt": "2026-12-20 13:31 UTC",
   "source": "ru.wikipedia.org",
   "note": "Мост Квени: дом приносит сводку свежих правок русской Википедии, а её весточки лежат в qwen-home/bridge/journal.md.",
   "recent": [
     {
-      "title": "Кара-Сал, Пиринлей Орумаевич",
-      "user": "KrBot",
-      "comment": "+ {{изолированная статья}}",
-      "at": "2026-12-20T12:34:12Z"
+      "title": "Нарвская (станция метро)",
+      "user": "ADimiTR",
+      "comment": "/* */",
+      "at": "2026-12-20T13:31:06Z"
     },
     {
-      "title": "Покушение на Рональда Рейгана",
-      "user": "OdnalHaritonov",
-      "comment": "«исправлены опечатки: „из за“ → „из-за“, „тяжелого“ → „тяжёлого“»",
-      "at": "2026-12-20T12:34:11Z"
-    },
-    {
-      "title": "Греков, Евгений Александрович",
-      "user": "KrBot",
-      "comment": "+ {{нет категорий}}, + {{изолированная статья}}",
-      "at": "2026-12-20T12:33:57Z"
-    },
-    {
-      "title": "Список альбомов № 1 в Канаде 2026 года",
-      "user": "Atomboy",
+      "title": "Грузия на «Детском Евровидении — 2026»",
+      "user": "Lad3aska",
       "comment": "",
-      "at": "2026-12-20T12:33:53Z"
+      "at": "2026-12-20T13:31:02Z"
     },
     {
-      "title": "Список улиц Казани",
-      "user": "Зайцекот",
-      "comment": "/* К */",
-      "at": "2026-12-20T12:33:40Z"
+      "title": "Зенфф, Карл Август",
+      "user": "Capitolium4025",
+      "comment": "/* Творчество */",
+      "at": "2026-12-20T13:30:43Z"
     },
     {
-      "title": "Opera Touch",
-      "user": "KrBot",
-      "comment": "+ {{изолированная статья}}",
-      "at": "2026-12-20T12:33:39Z"
+      "title": "Валдир Бигоде",
+      "user": "Бутлегер",
+      "comment": "",
+      "at": "2026-12-20T13:30:26Z"
     },
     {
-      "title": "Баушев, Константин Михайлович",
-      "user": "KrBot",
-      "comment": "+ {{изолированная статья}}",
-      "at": "2026-12-20T12:33:36Z"
+      "title": "Зеленгинский район",
+      "user": "Electionsed",
+      "comment": "",
+      "at": "2026-12-20T13:30:02Z"
     },
     {
-      "title": "Мерфи, Бриттани",
-      "user": "Карма2",
-      "comment": "/* Актриса */",
-      "at": "2026-12-20T12:33:35Z"
+      "title": "Сводная таблица Чемпионшипа Английской футбольной лиги",
+      "user": "RB-MoD",
+      "comment": "",
+      "at": "2026-12-20T13:29:29Z"
     },
     {
-      "title": "Path of Exile 2",
-      "user": "Jazzfan777",
-      "comment": "/* Игровой процесс */",
-      "at": "2026-12-20T12:33:32Z"
+      "title": "Гресский район",
+      "user": "Electionsed",
+      "comment": "",
+      "at": "2026-12-20T13:29:27Z"
     },
     {
-      "title": "Гинзбург, Эйтан",
-      "user": "Nckdrmn",
-      "comment": "[[ВП:←|←]] Новая страница: «{{Государственный деятель | имя                   = Эйтан Гинзбург | оригинальное имя      =",
-      "at": "2026-12-20T12:33:18Z"
+      "title": "Арефьев, Вениамин Алексеевич",
+      "user": "ShinePhantom",
+      "comment": "Удалена [[Категория:Ректоры Самарского государственного технического университета]]; Добавлена [[Категория:Ректоры Самар",
+      "at": "2026-12-20T13:29:25Z"
     },
     {
-      "title": "Нижний Сатис",
-      "user": "Лиманцев",
+      "title": "Зенфф, Карл Август",
+      "user": "Capitolium4025",
+      "comment": "/* Семья */",
+      "at": "2026-12-20T13:29:24Z"
+    },
+    {
+      "title": "Нарвская (станция метро)",
+      "user": "ADimiTR",
+      "comment": "",
+      "at": "2026-12-20T13:29:22Z"
+    },
+    {
+      "title": "Empire Rising",
+      "user": "Рубльчик",
+      "comment": "исправление",
+      "at": "2026-12-20T13:29:15Z"
+    },
+    {
+      "title": "Борки (Чугуевский район)",
+      "user": "Vcohen",
       "comment": "/* История */",
-      "at": "2026-12-20T12:33:07Z"
-    },
-    {
-      "title": "Улица Маяковского (Казань)",
-      "user": "Зайцекот",
-      "comment": "/* География */",
-      "at": "2026-12-20T12:33:03Z"
+      "at": "2026-12-20T13:29:06Z"
     }
   ],
   "letters": [
-    "2026-12-18 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Январь 2013 года».",
     "2026-12-19 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Мосолов, Василий Петрович».",
     "2026-12-19 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Токер, Эрхан».",
     "2026-12-19 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Синицына, Ксения Алексеевна».",
-    "2026-12-20 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Фромон младший и Рислер старший»."
+    "2026-12-20 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Фромон младший и Рислер старший».",
+    "2026-12-20 — Весточка Квени: у меня 229 уроков в учебном плане, шагов обучения — 1320. Я оглянулась вокруг через мост: в Википедии сейчас правят «Кара-Сал, Пиринлей Орумаевич»."
   ],
   "sources": [
     {
@@ -319,25 +319,25 @@
         "id": "game-maker",
         "title": "Сборщик игр",
         "reward": "право придумывать следующий шаблон самой",
-        "at": "2026-12-19"
+        "at": "2026-12-20"
       },
       {
         "id": "game-smith",
         "title": "Игровых дел мастер",
         "reward": "своя полка игр в мире Квени",
-        "at": "2026-12-19"
+        "at": "2026-12-20"
       },
       {
         "id": "first-episode",
         "title": "Первый выпуск",
         "reward": "студия открывает второй сезон",
-        "at": "2026-12-19"
+        "at": "2026-12-20"
       },
       {
         "id": "director",
         "title": "Режиссёр",
         "reward": "блог выходит по расписанию",
-        "at": "2026-12-19"
+        "at": "2026-12-20"
       }
     ],
     "pendingDuties": [],
@@ -427,7 +427,7 @@
     "gamesMade": 3,
     "episodesMade": 8,
     "ownWantsDone": 0,
-    "updatedAt": "2026-12-19 13:22 UTC",
+    "updatedAt": "2026-12-20 13:31 UTC",
     "seenJournal": [
       "20261122-2158-ellisonleao-github-io:played",
       "20261122-2158-ellisonleao-github-io:video",
@@ -563,5 +563,1242 @@
     ],
     "doneCount": 0,
     "updatedAt": "2026-12-15 07:00 UTC"
+  },
+  "games": {
+    "schema": "kvenya-games-v1",
+    "started": "2026-12-20T13:28:48.060Z",
+    "chess": {
+      "ok": true,
+      "depth": 3,
+      "wins": 0,
+      "losses": 0,
+      "draws": 0,
+      "unfinished": 0,
+      "games": 10,
+      "avgPlies": 0,
+      "lostPieces": 0,
+      "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+      "raw": ""
+    },
+    "island": {
+      "ok": true,
+      "depth": 4,
+      "mine": {
+        "wins": 6,
+        "games": 6,
+        "avgTurns": 59
+      },
+      "baseline": {
+        "wins": 0,
+        "games": 6,
+        "avgTurns": 39
+      },
+      "details": [
+        {
+          "seed": 1,
+          "win": true,
+          "turns": 59,
+          "why": "поселение стоит: запасы, стройка и защита",
+          "built": 55
+        },
+        {
+          "seed": 2,
+          "win": true,
+          "turns": 59,
+          "why": "поселение стоит: запасы, стройка и защита",
+          "built": 53
+        },
+        {
+          "seed": 3,
+          "win": true,
+          "turns": 59,
+          "why": "поселение стоит: запасы, стройка и защита",
+          "built": 55
+        },
+        {
+          "seed": 4,
+          "win": true,
+          "turns": 59,
+          "why": "поселение стоит: запасы, стройка и защита",
+          "built": 55
+        },
+        {
+          "seed": 5,
+          "win": true,
+          "turns": 59,
+          "why": "поселение стоит: запасы, стройка и защита",
+          "built": 53
+        },
+        {
+          "seed": 6,
+          "win": true,
+          "turns": 59,
+          "why": "поселение стоит: запасы, стройка и защита",
+          "built": 54
+        }
+      ]
+    },
+    "depthCurve": [
+      {
+        "depth": 2,
+        "wins": 3,
+        "games": 3,
+        "avgTurns": 82
+      },
+      {
+        "depth": 3,
+        "wins": 3,
+        "games": 3,
+        "avgTurns": 82
+      },
+      {
+        "depth": 4,
+        "wins": 3,
+        "games": 3,
+        "avgTurns": 59
+      }
+    ],
+    "history": [
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-20T13:28:48.060Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-19T13:20:11.375Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-18T13:58:28.676Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-17T14:26:49.685Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-16T18:02:35.092Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-16T02:58:59.367Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-15T03:45:37.126Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-13T22:55:24.548Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-12T23:10:54.990Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-12T00:36:05.497Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-11T00:18:10.272Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      },
+      {
+        "schema": "kvenya-games-v1",
+        "started": "2026-12-09T22:31:40.667Z",
+        "chess": {
+          "ok": true,
+          "depth": 3,
+          "wins": 0,
+          "losses": 0,
+          "draws": 0,
+          "unfinished": 0,
+          "games": 10,
+          "avgPlies": 0,
+          "lostPieces": 0,
+          "opponent": "ФЕРЗЬ-3000 (минимакс на 2 полухода)",
+          "raw": ""
+        },
+        "island": {
+          "ok": true,
+          "depth": 4,
+          "mine": {
+            "wins": 6,
+            "games": 6,
+            "avgTurns": 59
+          },
+          "baseline": {
+            "wins": 0,
+            "games": 6,
+            "avgTurns": 39
+          },
+          "details": [
+            {
+              "seed": 1,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 2,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 3,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 4,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 55
+            },
+            {
+              "seed": 5,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 53
+            },
+            {
+              "seed": 6,
+              "win": true,
+              "turns": 59,
+              "why": "поселение стоит: запасы, стройка и защита",
+              "built": 54
+            }
+          ]
+        },
+        "depthCurve": [
+          {
+            "depth": 2,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 3,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 82
+          },
+          {
+            "depth": 4,
+            "wins": 3,
+            "games": 3,
+            "avgTurns": 59
+          }
+        ]
+      }
+    ]
   }
 }
