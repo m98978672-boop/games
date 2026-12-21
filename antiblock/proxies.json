@@ -1,230 +1,238 @@
 {
- "updated": "2026-12-20T19:36:10.138Z",
- "count": 31,
+ "updated": "2026-12-21T00:45:08.560Z",
+ "count": 32,
  "sources": [
   "vnespiska.win (проверка из РФ): 12",
-  "tgmtproxy/mtproxy (рукопожатие, каждый час): 380",
-  "SoliSpirit/mtproto (проверка TDLib): 82",
+  "tgmtproxy/mtproxy (рукопожатие, каждый час): 381",
+  "SoliSpirit/mtproto (проверка TDLib): 86",
   "dubblebyte/free-mtproto-proxies (ссылки t.me): 200",
   "Argh94/Proxy-List (MTProto, обновление почти ежедневно): 308",
-  "0xRadikal/Free-Telegram-Proxy (курируемый топ-100): 91"
+  "0xRadikal/Free-Telegram-Proxy (курируемый топ-100): 90"
  ],
  "proxies": [
   {
-   "server": "mkima.davay.click",
-   "port": 443,
-   "secret": "ee39300be14c4d54704c92416d555fa7026d6b696d612e64617661792e636c69636b",
-   "src": "ru-verified",
-   "ms": 79
-  },
-  {
-   "server": "172.233.46.45",
-   "port": 8443,
-   "secret": "dd104462821249bd7ac519130220c25d09",
+   "server": "18.203.83.89",
+   "port": 49006,
+   "secret": "ee71930045b72061b0f735dd53cffa23637777772e706c61792e676f6f676c652e636f6d",
    "src": "radikar",
-   "ms": 82
-  },
-  {
-   "server": "201.51.25.214",
-   "port": 443,
-   "secret": "eeaefff5eff19784d7ccdc3da4e3f746f572323438302e7275",
-   "src": "radikar",
-   "ms": 84
-  },
-  {
-   "server": "62.60.184.13",
-   "port": 8880,
-   "secret": "104462821249bd7ac519130220c25d09",
-   "src": "solispirit",
-   "ms": 96
-  },
-  {
-   "server": "159.195.59.51",
-   "port": 443,
-   "secret": "eeec0d71275a60debd49a67b368a793810706574726f766963682e7275",
-   "src": "argh94",
-   "ms": 96
-  },
-  {
-   "server": "62.60.184.17",
-   "port": 8880,
-   "secret": "104462821249bd7ac519130220c25d09",
-   "src": "solispirit",
-   "ms": 100
-  },
-  {
-   "server": "62.60.184.19",
-   "port": 8880,
-   "secret": "104462821249bd7ac519130220c25d09",
-   "src": "solispirit",
-   "ms": 100
-  },
-  {
-   "server": "62.60.184.11",
-   "port": 8880,
-   "secret": "104462821249bd7ac519130220c25d09",
-   "src": "solispirit",
-   "ms": 103
-  },
-  {
-   "server": "79.137.196.223",
-   "port": 16443,
-   "secret": "ee64cb94437cedd507cf9c4d83fbc229287777772e636c6f7564666c6172652e636f6d",
-   "src": "dubblebyte",
-   "ms": 109
-  },
-  {
-   "server": "79.137.196.223",
-   "port": 17443,
-   "secret": "ee619628651747706ea93bfbd344ba3fc17777772e636c6f7564666c6172652e636f6d",
-   "src": "dubblebyte",
-   "ms": 109
-  },
-  {
-   "server": "77.105.142.223",
-   "port": 8443,
-   "secret": "73519df357c6b0cbab789196a7b535ec",
-   "src": "radikar",
-   "ms": 120
+   "ms": 118
   },
   {
    "server": "89.124.95.185",
    "port": 8443,
    "secret": "ee6403877430086085167456439119957338392e3132342e39352e313835",
    "src": "radikar",
-   "ms": 120
+   "ms": 131
   },
   {
-   "server": "redflag.yazaebalsyadelatproxy.uk",
+   "server": "201.51.25.214",
    "port": 443,
-   "secret": "ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a616562616c73796164656c617470726f78792e63",
+   "secret": "eeaefff5eff19784d7ccdc3da4e3f746f572323438302e7275",
+   "src": "radikar",
+   "ms": 136
+  },
+  {
+   "server": "153.76.122.109",
+   "port": 443,
+   "secret": "ee30722ff7543d0c225b2525b952d067317777772e77702e706c",
+   "src": "dubblebyte",
+   "ms": 151
+  },
+  {
+   "server": "62.60.184.100",
+   "port": 2053,
+   "secret": "79e344818749bd7ac519130220c25d09",
+   "src": "solispirit",
+   "ms": 154
+  },
+  {
+   "server": "62.60.184.116",
+   "port": 2096,
+   "secret": "79e344818749bd7ac519130220c25d09",
+   "src": "solispirit",
+   "ms": 158
+  },
+  {
+   "server": "62.60.184.137",
+   "port": 2096,
+   "secret": "79e344818749bd7ac519130220c25d09",
+   "src": "solispirit",
+   "ms": 163
+  },
+  {
+   "server": "62.60.184.120",
+   "port": 2053,
+   "secret": "79e344818749bd7ac519130220c25d09",
+   "src": "solispirit",
+   "ms": 169
+  },
+  {
+   "server": "159.195.59.51",
+   "port": 443,
+   "secret": "eeec0d71275a60debd49a67b368a793810706574726f766963682e7275",
+   "src": "argh94",
+   "ms": 174
+  },
+  {
+   "server": "31.130.133.59",
+   "port": 443,
+   "secret": "ee79612e72754283dd67718731403044",
    "src": "ru-verified",
-   "ms": 123
+   "ms": 226
+  },
+  {
+   "server": "html.geo-cdn.ru",
+   "port": 443,
+   "secret": "ee79e344818749bd7ac519130220c25d09",
+   "src": "ru-verified",
+   "ms": 240
+  },
+  {
+   "server": "dns.dnsrender.info",
+   "port": 443,
+   "secret": "ee79e344818749bd7ac519130220c25d09",
+   "src": "ru-verified",
+   "ms": 256
+  },
+  {
+   "server": "mkima.davay.click",
+   "port": 443,
+   "secret": "ee39300be14c4d54704c92416d555fa7026d6b696d612e64617661792e636c69636b",
+   "src": "ru-verified",
+   "ms": 269
   },
   {
    "server": "redflag.yazaebalsyadelatproxy.co.uk",
    "port": 443,
-   "secret": "ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a616562616c73796164656c617470726f78792e6363",
+   "secret": "ee69e899d89ec68e220ca177557322b27f726564666c61672e79617a7a616562616c73796164656c617470726f78792e6363",
    "src": "ru-verified",
-   "ms": 129
+   "ms": 293
   },
   {
-   "server": "cirrus.lite64.xyz",
+   "server": "redflag.yazaebalsyadelatproxy.uk",
    "port": 443,
-   "secret": "eec656b30311471670aee8d5e41bd6bd836c69746536342e73697465",
+   "secret": "ee69e899d89ec68e220ca177557322b27f726564666c6170726f78792e6363",
    "src": "ru-verified",
-   "ms": 145
+   "ms": 313
+  },
+  {
+   "server": "amsterdam.geodns.info",
+   "port": 443,
+   "secret": "ee79e344818749bd7ac519130220c25d09",
+   "src": "ru-verified",
+   "ms": 328
+  },
+  {
+   "server": "polar.tealbriar.xyz",
+   "port": 8443,
+   "secret": "eed8e23b55798e53b64877d42e6ef94a3f6170692e766b2e636f6d",
+   "src": "tgmtproxy",
+   "ms": 353
   },
   {
    "server": "echo.lite64.xyz",
    "port": 443,
    "secret": "ee236260970e6f0e824d88f8d443a912b46c69746536342e73697465",
    "src": "ru-verified",
-   "ms": 149
+   "ms": 394
   },
   {
-   "server": "lark.tealbriar.xyz",
+   "server": "harbor.tealbriar.xyz",
    "port": 8443,
-   "secret": "ee7809adb838f02953d8f53df91d2e4b356b6f6d6d657273616e742e7275",
+   "secret": "eed8e23b55798e53b64877d42e6ef94a3f647a656e2e7275",
    "src": "tgmtproxy",
-   "ms": 161
+   "ms": 418
   },
   {
-   "server": "phoenix.tealbriar.xyz",
+   "server": "blaze.tealbriar.xyz",
    "port": 8443,
-   "secret": "ee161a50ae8c2609a3df6daa30ca2dfb9f646961646f632e6b6f6e7475722e7275",
+   "secret": "eed8e23b55798e53b64877d42e6ef94a3f6170692e766b2e636f6d",
    "src": "tgmtproxy",
-   "ms": 165
-  },
-  {
-   "server": "noble.tealbriar.xyz",
-   "port": 8443,
-   "secret": "ee7809adb838f02953d8f53df91d2e4b3579616e6465782e7275",
-   "src": "tgmtproxy",
-   "ms": 169
-  },
-  {
-   "server": "186.246.4.174",
-   "port": 8443,
-   "secret": "ddbd7949ea22934a3af773233bd1e6cd87",
-   "src": "ru-verified",
-   "ms": 192
-  },
-  {
-   "server": "mint.tealbriar.xyz",
-   "port": 8443,
-   "secret": "ee161a50ae8c2609a3df6daa30ca2dfb9f79616e6465782e7275",
-   "src": "tgmtproxy",
-   "ms": 206
-  },
-  {
-   "server": "light.paperteapot.com",
-   "port": 443,
-   "secret": "eed09fb30e9ba945e3eb272875413c8c946c696768742e7061706572746561706f742e636f6d",
-   "src": "ru-verified",
-   "ms": 207
-  },
-  {
-   "server": "astra.tealbriar.xyz",
-   "port": 8443,
-   "secret": "ee161a50ae8c2609a3df6daa30ca2dfb9f79616e6465782e7275",
-   "src": "tgmtproxy",
-   "ms": 213
-  },
-  {
-   "server": "media.kimt.click",
-   "port": 443,
-   "secret": "ee1b153cf06dbd43c6085c359a6702eb936d61782e6b696d742e636c69636b",
-   "src": "dubblebyte",
-   "ms": 225
-  },
-  {
-   "server": "saturn.tealbriar.xyz",
-   "port": 8443,
-   "secret": "ee161a50ae8c2609a3df6daa30ca2dfb9f6b6f6d6d657273616e742e7275",
-   "src": "tgmtproxy",
-   "ms": 240
+   "ms": 444
   },
   {
    "server": "beacon.tealbriar.xyz",
    "port": 8443,
    "secret": "eed8e23b55798e53b64877d42e6ef94a3f7269612e7275",
    "src": "tgmtproxy",
-   "ms": 243
+   "ms": 475
   },
   {
-   "server": "spark.tealbriar.xyz",
+   "server": "saturn.tealbriar.xyz",
    "port": 8443,
-   "secret": "ee161a50ae8c2609a3df6daa30ca2dfb9f617669746f2e7275",
+   "secret": "ee161a50ae8c2609a3df6daa30ca2dfb9f6b6f6d6d657273616e742e7275",
    "src": "tgmtproxy",
-   "ms": 245
+   "ms": 476
+  },
+  {
+   "server": "horizon.tealbriar.xyz",
+   "port": 8443,
+   "secret": "eed8e23b55798e53b64877d42e6ef94a3f6170692e766b2e636f6d",
+   "src": "tgmtproxy",
+   "ms": 485
+  },
+  {
+   "server": "ember.tealbriar.xyz",
+   "port": 8443,
+   "secret": "eed8e23b55798e53b64877d42e6ef94a3f7269612e7275",
+   "src": "tgmtproxy",
+   "ms": 506
+  },
+  {
+   "server": "media.mkim.click",
+   "port": 443,
+   "secret": "ee2dfa3526fc70b7abd7a09eade6ccea1f61732e6d6b696d2e636c69636b",
+   "src": "dubblebyte",
+   "ms": 507
+  },
+  {
+   "server": "us-ohio-aws.matialz.xyz",
+   "port": 443,
+   "secret": "eeb6f54361d01784907499436b4061df1c7777772e676f6f676c652e636f6d",
+   "src": "radikar",
+   "ms": 512
+  },
+  {
+   "server": "media.davay.click",
+   "port": 443,
+   "secret": "ee06dfdbdf271bab18c6b606484c237384796b696d612e64617661792e636c69636b",
+   "src": "dubblebyte",
+   "ms": 516
+  },
+  {
+   "server": "apollo.tealbriar.xyz",
+   "port": 8443,
+   "secret": "eed8e23b55798e53b64877d42e6ef94a3f6170692e766b2e636f6d",
+   "src": "tgmtproxy",
+   "ms": 553
+  },
+  {
+   "server": "valenki.kemerovo.online",
+   "port": 443,
+   "secret": "eed80703ad02e82988a4b6b4d437fe2c9c76616c656e6b692e6b656d65726f766f2e6f6e6c696e65",
+   "src": "dubblebyte",
+   "ms": 563
   },
   {
    "server": "cherry.brenktech.com",
    "port": 8443,
    "secret": "eea0ab0c4fecabe69d1f332d42db7ebcdf6368657272792e6272656e6b746563682e636f6d",
    "src": "argh94",
-   "ms": 277
-  },
-  {
-   "server": "pr.sincevidaokthen.co.uk",
-   "port": 443,
-   "secret": "ede6397df0e9f9e084513bc792cc4250",
-   "src": "argh94",
-   "ms": 352
-  },
-  {
-   "server": "31.130.133.59",
-   "port": 443,
-   "secret": "ee79612e72754283dd67718731403044",
-   "src": "ru-verified"
+   "ms": 582
   },
   {
    "server": "achromat.bandoleer.middling.teleseryeepisodes.com",
    "port": 443,
    "secret": "ee0fb42049d10ac4fbec237e2e1e464c6d647a656e2e7275",
    "src": "argh94",
-   "ms": 1337
+   "ms": 591
+  },
+  {
+   "server": "pr.sincevidaokthen.co.uk",
+   "port": 443,
+   "secret": "ede6397df0e9f9e084513bc792cc4250",
+   "src": "argh94",
+   "ms": 597
   }
  ]
 }
