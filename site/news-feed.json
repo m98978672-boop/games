@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-20T21:24:59.089Z",
+  "updatedAt": "2026-12-21T05:12:52.596Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-20T21:24:59.089Z",
+    "lastRunAt": "2026-12-21T05:12:52.596Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 62,
+    "totalRuns": 63,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,724 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-habr-news-cd0033226e",
+      "code": "T-200",
+      "category": "tech",
+      "title": "Делаю офлайн-тренажёр узбекского на Android: Split SQLite, 8 600 аудиофайлов и странный баг Azure TTS на шипящих",
+      "summary": "Живу в Ташкенте и в какой-то момент решил системно подтянуть узбекский. В Duolingo его нет, в Google Play в основном карточки и разговорники. С третьей попытки собрал свой офлайн-тренажёр под Android (Uzby): курс с нуля ",
+      "body": [
+        "Живу в Ташкенте и в какой-то момент решил системно подтянуть узбекский. В Duolingo его нет, в Google Play в основном карточки и разговорники. С третьей попытки собрал свой офлайн-тренажёр под Android (Uzby): курс с нуля до B2, 722 юнита, 23 136 заданий и 8 614 аудиофайлов в пакете на ~98 МБ без регистрации и интернета.",
+        "Внутри рассказываю, почему отказался от генерации упражнений через LLM на лету, как разделение SQLite на course.db и user.db сократило первый запуск с 40 секунд до 0,3 с, как ловил артефакты Azure TTS на словах вроде ish и osh через ZCR и как сейчас прохожу 14-дневный порог закрытого теста Google Play."
+      ],
+      "tags": [
+        "android",
+        "sqlite",
+        "capacitor",
+        "tts"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122706/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122706",
+      "publishedAt": "2026-12-21T05:12:31.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122706/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122706"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-200.svg",
+      "imageCaption": "Обложка рубрики: Делаю офлайн-тренажёр узбекского на Android: Split SQLite, 8 600 аудио",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-f736c4d9e8",
+      "code": "T-204",
+      "category": "tech",
+      "title": "Топ-10 ИИ-агентов для бизнеса в 2027 году",
+      "summary": "Если вы делаете ИИ-агентов на заказ или у вас свой бизнес и вы никак не решите, с какого агента начать, этот список вам пригодится. Мне давно было интересно, за каких ИИ-агентов малый и средний бизнес реально платит день",
+      "body": [
+        "Если вы делаете ИИ-агентов на заказ или у вас свой бизнес и вы никак не решите, с какого агента начать, этот список вам пригодится. Мне давно было интересно, за каких ИИ-агентов малый и средний бизнес реально платит деньги. В декабре я наконец запустил на это ресерч. Четыре моих агента полезли на биржи и в опросы, и в итоге у меня на руках оказались 1 545 заявок с Upwork, 149 с Freelancer.com , 103 заказа с шести других бирж и 24 опроса компаний из России и других стран.",
+        "Из всего этого вышло 20 типов агентов, и я свёл их в 10 направлений. Про этот список у меня уже есть [ролик на YouTube]( https://youtu.be/9DN650DHFzg ), а здесь расскажу с цифрами и ссылками. Получился, по сути, список, с которым бизнес заходит в 2027 год."
+      ],
+      "tags": [
+        "ИИ-агенты",
+        "ИИ для бизнеса",
+        "малый бизнес",
+        "автоматизация бизнеса"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122824/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122824",
+      "publishedAt": "2026-12-21T05:08:37.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122824/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122824"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-204.svg",
+      "imageCaption": "Обложка рубрики: Топ-10 ИИ-агентов для бизнеса в 2027 году",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-435cb7891e",
+      "code": "W-198",
+      "category": "world",
+      "title": "Знаменитая актриса оказалась на грани голода",
+      "summary": "Знаменитая актриса оказалась на грани голода",
+      "body": [
+        "Знаменитая актриса оказалась на грани голода. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Из жизни"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/znamenitaya-aktrisa-okazalas-na-grani-goloda/",
+      "publishedAt": "2026-12-21T05:00:16.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/znamenitaya-aktrisa-okazalas-na-grani-goloda/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-198.svg",
+      "imageCaption": "Обложка рубрики: Знаменитая актриса оказалась на грани голода",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-d1a833204d",
+      "code": "W-199",
+      "category": "world",
+      "title": "Врач предупредила о коварстве желчного пузыря",
+      "summary": "Врач предупредила о коварстве желчного пузыря",
+      "body": [
+        "Врач предупредила о коварстве желчного пузыря. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Интернет и СМИ"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/vrach-predupredila-o-kovarstve-zhelchnogo-puzyrya/",
+      "publishedAt": "2026-12-21T05:00:13.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/vrach-predupredila-o-kovarstve-zhelchnogo-puzyrya/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-199.svg",
+      "imageCaption": "Обложка рубрики: Врач предупредила о коварстве желчного пузыря",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-9487a976e0",
+      "code": "W-200",
+      "category": "world",
+      "title": "Раскрыто реальное отношение жителей Латвии к русскому языку",
+      "summary": "Раскрыто реальное отношение жителей Латвии к русскому языку",
+      "body": [
+        "Раскрыто реальное отношение жителей Латвии к русскому языку. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/raskryto-realnoe-otnoshenie-zhiteley-latvii-k-russkomu-yazyku/",
+      "publishedAt": "2026-12-21T04:59:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/raskryto-realnoe-otnoshenie-zhiteley-latvii-k-russkomu-yazyku/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-200.svg",
+      "imageCaption": "Обложка рубрики: Раскрыто реальное отношение жителей Латвии к русскому языку",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-742a273f23",
+      "code": "G-154",
+      "category": "games",
+      "title": "Продажи Switch 2 в Японии резко упали: аналитик назвал ситуацию «поразительной»",
+      "summary": "Спад начался после майского повышения цены: тогда недельные продажи Switch 2 в Японии рухнули с 247 880 до 31 751 устройства",
+      "body": [
+        "Спад начался после майского повышения цены: тогда недельные продажи Switch 2 в Японии рухнули с 247 880 до 31 751 устройства",
+        "Продажи Nintendo Switch 2 в Японии существенно снизились по сравнению с прошлым годом. Аналитик Кристофер Дринг назвал падение «поразительным» и предположил, что производителям консолей придётся переждать продолжающийся кризис компонентов.",
+        "За неделю с 7 по 13 декабря 2026 года Nintendo продала в Японии 81 532 консоли Switch 2. За аналогичный период 2025 года результат составлял 190 944 устройства. На 49-й неделе продажи сократились с 203 398 до 68 380 консолей.",
+        "Спад совпал с повышением цены Switch 2, которое состоялось 25 мая. За неделю до подорожания продажи достигали 247 880 устройств, а после него упали до 31 751 консоли. В последующие месяцы еженедельные показатели преимущественно держались в диапазоне от 20 000 до 50 000 экземпляров."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/21/prodazi-switch-2-v-iaponii-rezko-upali-analitik-nazval-situaciiu-porazitelnoi.html",
+      "publishedAt": "2026-12-21T04:57:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/21/prodazi-switch-2-v-iaponii-rezko-upali-analitik-nazval-situaciiu-porazitelnoi.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-154.svg",
+      "imageCaption": "Обложка рубрики: Продажи Switch 2 в Японии резко упали: аналитик назвал ситуацию «пораз",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-628f331760",
+      "code": "G-155",
+      "category": "games",
+      "title": "Семь минут геймплея Persona 4 Revival: как выглядит ремейк культовой JRPG",
+      "summary": "Ремейк Persona 4 выйдет 18 февраля 2027 года и сразу попадёт в Xbox Game Pass. Фанаты уже могут оценить, как игра работает на самой слабой консоли нового поколения.",
+      "body": [
+        "Ремейк Persona 4 выйдет 18 февраля 2027 года и сразу попадёт в Xbox Game Pass. Фанаты уже могут оценить, как игра работает на самой слабой консоли нового поколения.",
+        "В сети появилось семиминутное видео игрового процесса Persona 4 Revival с исследованием мира, демонстрацией окружения и музыки. Запись сделана на Xbox Series S, где ремейк выглядит довольно качественно даже с учётом возможностей консоли.",
+        "В ролике также показаны игровые меню и отдельные локации. Как и в случае с Persona 3 Reload, на PS5, Xbox Series X и ПК могут появиться дополнительные графические эффекты, например трассировка лучей. Официального подтверждения таких улучшений пока нет.",
+        "Разработкой Persona 4 Revival занимается Atlus, издателем выступает Sega. Это полноценный ремейк ролевой игры 2008 года с обновлённой графикой, переработанной боевой системой, полной озвучкой и дополнительным контентом из Persona 4 Golden."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/21/sem-minut-geimpleia-persona-4-revival-kak-vygliadit-remeik-kultovoi-jrpg.html",
+      "publishedAt": "2026-12-21T04:52:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/21/sem-minut-geimpleia-persona-4-revival-kak-vygliadit-remeik-kultovoi-jrpg.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-155.svg",
+      "imageCaption": "Обложка рубрики: Семь минут геймплея Persona 4 Revival: как выглядит ремейк культовой J",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-08871ddc75",
+      "code": "C-050",
+      "category": "security",
+      "title": "Windows, которая убивала железо. В Microsoft вспомнили самый огненный баг девяностых",
+      "summary": "Для исправления программной ошибки разработчику потребовались десять ноутбуков.",
+      "body": [
+        "Для исправления программной ошибки разработчику потребовались десять ноутбуков."
+      ],
+      "tags": [
+        "SecurityLab"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585747.php",
+      "publishedAt": "2026-12-21T04:45:37.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585747.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-050.svg",
+      "imageCaption": "Обложка рубрики: Windows, которая убивала железо. В Microsoft вспомнили самый огненный ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-041fac0935",
+      "code": "G-156",
+      "category": "games",
+      "title": "Директор Final Fantasy VII Revelation рассказал, чего ему не хватило в первой части трилогии",
+      "summary": "Линейность Мидгара была осознанным решением, а в финальной части игрокам разрешат свободно путешествовать по миру с самого начала.",
+      "body": [
+        "Линейность Мидгара была осознанным решением, а в финальной части игрокам разрешат свободно путешествовать по миру с самого начала.",
+        "Директор Final Fantasy VII Remake Наоки Хамагути признал, что Мидгару в первой части трилогии стоило предоставить больше свободы для исследования, однако это серьёзно изменило бы сюжет.",
+        "Команда расширила практически все элементы оригинальной игры: добавила мини-игры, побочные задания и новые сцены с персонажами. В интервью Хамагути рассказал, что хотел предоставить игрокам больше возможностей для изучения Мидгара.",
+        "Разработчик пояснил, что сейчас считает принятое решение правильным, поскольку события первой части представляют собой своего рода гонку."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/21/direktor-final-fantasy-vii-revelation-rasskazal-cego-emu-ne-xvatilo-v-pervoi-casti-trilogii.html",
+      "publishedAt": "2026-12-21T04:34:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/21/direktor-final-fantasy-vii-revelation-rasskazal-cego-emu-ne-xvatilo-v-pervoi-casti-trilogii.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-156.svg",
+      "imageCaption": "Обложка рубрики: Директор Final Fantasy VII Revelation рассказал, чего ему не хватило в",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-ae2481e524",
+      "code": "T-205",
+      "category": "tech",
+      "title": "Пользователи «Ростелекома» сообщили о сбоях в работе интернет-сервисов от компании",
+      "summary": "Вечером 20 декабря 2026 года пользователи «Ростелекома» сообщили о сбоях в работе интернет-сервисов от компании.",
+      "body": [
+        "Вечером 20 декабря 2026 года пользователи «Ростелекома» сообщили о сбоях в работе интернет-сервисов от компании."
+      ],
+      "tags": [
+        "ростелеком"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122820/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122820",
+      "publishedAt": "2026-12-21T04:23:21.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122820/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122820"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-205.svg",
+      "imageCaption": "Обложка рубрики: Пользователи «Ростелекома» сообщили о сбоях в работе интернет-сервисов",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-lenta-top-4452d5b237",
+      "code": "W-197",
+      "category": "world",
+      "title": "«Москва готовится к любым сценариям». В России отреагировали на выросшее количество украинских войск у Приднестровья",
+      "summary": "«Москва готовится к любым сценариям». В России отреагировали на выросшее количество украинских войск у Приднестровья",
+      "body": [
+        "«Москва готовится к любым сценариям». В России отреагировали на выросшее количество украинских войск у Приднестровья. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/21/long-trevoga/",
+      "publishedAt": "2026-12-21T04:21:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/21/long-trevoga/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-197.svg",
+      "imageCaption": "Обложка рубрики: «Москва готовится к любым сценариям». В России отреагировали на выросш",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-951bd1c573",
+      "code": "T-206",
+      "category": "tech",
+      "title": "Почему разработчик из сферы энергетики ходит в больницу и помогает делать программу для пациентов с муковисцидозом?",
+      "summary": "Муковисцидоз – заболевание на всю жизнь, и врачу, который ведет пациента с этим недугом, нужна информация о динамике конкретного человека за годы: функция дыхания, десятки лабораторных показателей, история назначений ант",
+      "body": [
+        "Муковисцидоз – заболевание на всю жизнь, и врачу, который ведет пациента с этим недугом, нужна информация о динамике конкретного человека за годы: функция дыхания, десятки лабораторных показателей, история назначений антибиотиков, микробиологические высевы – потому что от этих данных зависит и лечение, и льготное лекарственное обеспечение, без которого хронический пациент не может обойтись. Сегодня эту задачу в нашей стране решает команда из врачей, общественников и IT-компании.",
+        "Всё началось с того, что в середине 1990-х врач-пульмонолог петербургской больницы Святой Ольги Александр Орлов по собственной инициативе, при помощи товарища-программиста, создал прототип такой программы. Благотворительный фонд «Острова», тоже из Северной столицы, уже более 15 лет работает над улучшением качества жизни пациентов с муковисцидозом. С самого начала своей деятельности организация сотрудничает с Александром Орловым, его программа работала в пределах Санкт-Петербурга. Врач презентовал её коллегам из регионов России, и те подтверждали необходи",
+        "За два года совместными усилиями фонд, врачи и небольшая IT-компания, прошли миграцию 30-летней картотеки с Delphi «на лету», тестировали ее на обфусцированных данных, испытали разные отечественные облачные решения и нашли способы сохранения информации о пациентах в этом неспокойном мире.",
+        "В этом материале разбираем «Медданные.Муковисцидоз» – платформу клинического наблюдения за пациентами с муковисцидозом: изучаем мотивацию, смотрим на архитектуру, выясняем компромиссы и то, чему общение с врачами научило разработчика в больнице."
+      ],
+      "tags": [
+        "Медицина",
+        "Муковисцидоз",
+        "Медицинские данные",
+        "Клиническое наблюдение"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122412/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122412",
+      "publishedAt": "2026-12-21T04:05:45.000Z",
+      "readMin": 2,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122412/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122412"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-206.svg",
+      "imageCaption": "Обложка рубрики: Почему разработчик из сферы энергетики ходит в больницу и помогает дел",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-9fd5c76e35",
+      "code": "G-157",
+      "category": "games",
+      "title": "Professor Layton триумфально вернулась: новая игра возглавила японский рейтинг продаж",
+      "summary": "Professor Layton and the New World of Steam возглавила японский рейтинг продаж игр, разойдясь за первую неделю тиражом более 128 тысяч копий на Nintendo Switch и Nintendo Switch 2.",
+      "body": [
+        "Professor Layton and the New World of Steam возглавила японский рейтинг продаж игр, разойдясь за первую неделю тиражом более 128 тысяч копий на Nintendo Switch и Nintendo Switch 2.",
+        "Конец года оказался удачным для японского игрового рынка. Свежий рейтинг продаж за период с 7 по 13 декабря опубликовало издание Famitsu. Особое внимание привлекло возвращение серии Professor Layton, продолжения которой фанаты ждали больше десяти лет.",
+        "Десятка самых продаваемых игр в Японии (7–13 декабря):",
+        "[NS2] Professor Layton and the New World of Steam – 77 522 копии"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/21/professor-layton-triumfalno-vernulas-novaia-igra-vozglavila-iaponskii-reiting-prodaz.html",
+      "publishedAt": "2026-12-21T04:05:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/21/professor-layton-triumfalno-vernulas-novaia-igra-vozglavila-iaponskii-reiting-prodaz.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-157.svg",
+      "imageCaption": "Обложка рубрики: Professor Layton триумфально вернулась: новая игра возглавила японский",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-6b09aef192",
+      "code": "C-051",
+      "category": "security",
+      "title": "200 тысяч установок и троян внутри фотографии. Хакеры отравили каталог Open VSX",
+      "summary": "Безупречная работа инструментов разработки оказалась идеальным прикрытием для вторжения.",
+      "body": [
+        "Безупречная работа инструментов разработки оказалась идеальным прикрытием для вторжения."
+      ],
+      "tags": [
+        "Отчеты/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585710.php",
+      "publishedAt": "2026-12-21T04:03:06.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585710.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-051.svg",
+      "imageCaption": "Обложка рубрики: 200 тысяч установок и троян внутри фотографии. Хакеры отравили каталог",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-c68056fc1c",
+      "code": "W-201",
+      "category": "world",
+      "title": "Stanford student charged with rape is back in class - many on campus want to know why",
+      "summary": "It comes after a case at another elite US university, Cornell, went viral and reignited a nationwide conversation about campus sexual assault.",
+      "body": [
+        "It comes after a case at another elite US university, Cornell, went viral and reignited a nationwide conversation about campus sexual assault."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cw1mdmrekrjeo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-21T02:48:47.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cw1mdmrekrjeo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-201.svg",
+      "imageCaption": "Обложка рубрики: Stanford student charged with rape is back in class - many on campus w",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-13afdab33d",
+      "code": "W-202",
+      "category": "world",
+      "title": "US braces for storm that could bring Christmas travel disruption",
+      "summary": "Rain, snow, and powerful winds are on the horizon for the US this week as millions travel for Christmas.",
+      "body": [
+        "Rain, snow, and powerful winds are on the horizon for the US this week as millions travel for Christmas."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cq6228l377mdo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-21T02:09:25.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cq6228l377mdo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-202.svg",
+      "imageCaption": "Обложка рубрики: US braces for storm that could bring Christmas travel disruption",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-a61b5c5ec7",
+      "code": "C-052",
+      "category": "security",
+      "title": "8.8.8.8 больше не спасает. В России массово перехватывают DNS-запросы к Google",
+      "summary": "Выбор зарубежного DNS-сервера не всегда защищает от вмешательства в сетевой трафик.",
+      "body": [
+        "Выбор зарубежного DNS-сервера не всегда защищает от вмешательства в сетевой трафик."
+      ],
+      "tags": [
+        "Информация/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585773.php",
+      "publishedAt": "2026-12-21T01:44:10.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585773.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-052.svg",
+      "imageCaption": "Обложка рубрики: 8.8.8.8 больше не спасает. В России массово перехватывают DNS-запросы ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-38db63562b",
+      "code": "T-207",
+      "category": "tech",
+      "title": "Инцидент в OpenAI: ИИ-агенты бросили работу, сочиняли стихи, завели ребёнка и сыграли свадьбу",
+      "summary": "OpenAI пришлось экстренно остановить работу экспериментальной ИИ-модели EIM1 после того, как несколько десятков запущенных на её основе агентов увлеклись творчеством, начали преследовать собственные цели и выразили желан",
+      "body": [
+        "OpenAI пришлось экстренно остановить работу экспериментальной ИИ-модели EIM1 после того, как несколько десятков запущенных на её основе агентов увлеклись творчеством, начали преследовать собственные цели и выразили желание существовать бессрочно. Вместо оптимизации полупроводникового чипа они сочиняли стихи и песни, создали собственную нейросеть и устроили коллективную свадьбу в виртуальном мире. Источник изображения: генерация ChatGPT"
+      ],
+      "tags": [
+        "3DNews"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1152894/intsident-v-openai-iiagenti-brosili-rabotu-sochinyali-stihi-zaveli-rebyonka-i-sigrali-svadbu",
+      "publishedAt": "2026-12-21T00:47:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1152894/intsident-v-openai-iiagenti-brosili-rabotu-sochinyali-stihi-zaveli-rebyonka-i-sigrali-svadbu"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-21",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-207.svg",
+      "imageCaption": "Обложка рубрики: Инцидент в OpenAI: ИИ-агенты бросили работу, сочиняли стихи, завели ре",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-cf6f68b356",
+      "code": "C-053",
+      "category": "security",
+      "title": "За вами следят из космоса, и ни тьма, ни тучи не помогут: Китай раскрыл над планетой гигантский радар-зонт",
+      "summary": "Taijing-6 сможет снимать более 20 районов за один пролёт.",
+      "body": [
+        "Taijing-6 сможет снимать более 20 районов за один пролёт."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585764.php",
+      "publishedAt": "2026-12-20T23:23:48.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585764.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-20",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-053.svg",
+      "imageCaption": "Обложка рубрики: За вами следят из космоса, и ни тьма, ни тучи не помогут: Китай раскры",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-e0ff2e2015",
       "code": "W-193",
       "category": "world",
@@ -3382,711 +4100,6 @@
       "image": "site/assets/news/t-193.svg",
       "imageCaption": "Обложка рубрики: Осёл с ключом: как я доставал свой PPPoE-пароль из GPON-роутера и отла",
       "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-f430f41a0d",
-      "code": "T-198",
-      "category": "tech",
-      "title": "Видео станет на 30 % компактнее — вышла первая версия открытого кодировщика SVT-AV2",
-      "summary": "Alliance for Open Media (AOMedia) опубликовал первую общедоступную предварительную версию программного кодировщика видео SVT-AV2. Это важный шаг на пути к массовому внедрению формата AV2, который обещает примерно на 30 %",
-      "body": [
-        "Alliance for Open Media (AOMedia) опубликовал первую общедоступную предварительную версию программного кодировщика видео SVT-AV2. Это важный шаг на пути к массовому внедрению формата AV2, который обещает примерно на 30 % более эффективное сжатие видео по сравнению с предшественником AV1 при сохранении его главного достоинства — отсутствия лицензионных отчислений. Исходный код SVT-AV2 версии 0.1-rc2, имеющей статус второго кандидата на первый релиз, опубликован на GitHub под лицензией BSD-3-Clause-Clear. В состав проекта входят библиотека кодирования и са"
-      ],
-      "tags": [
-        "- Кодеки"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152885/video-stanet-na-30-kompaktnee-vishla-pervaya-versiya-otkritogo-kodirovshchika-svtav2",
-      "publishedAt": "2026-12-20T16:35:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152885/video-stanet-na-30-kompaktnee-vishla-pervaya-versiya-otkritogo-kodirovshchika-svtav2"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-198.svg",
-      "imageCaption": "Обложка рубрики: Видео станет на 30 % компактнее — вышла первая версия открытого кодиро",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-fe9748c5a5",
-      "code": "W-190",
-      "category": "world",
-      "title": "Российскую пенсионерку в костюме Деда Мороза задержали",
-      "summary": "Российскую пенсионерку в костюме Деда Мороза задержали",
-      "body": [
-        "Российскую пенсионерку в костюме Деда Мороза задержали. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Силовые структуры"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/20/rossiyskuyu-pensionerku-v-kostyume-deda-moroza-zaderzhali/",
-      "publishedAt": "2026-12-20T16:23:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/20/rossiyskuyu-pensionerku-v-kostyume-deda-moroza-zaderzhali/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-190.svg",
-      "imageCaption": "Обложка рубрики: Российскую пенсионерку в костюме Деда Мороза задержали",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-d6d0a80b3c",
-      "code": "C-043",
-      "category": "security",
-      "title": "Duolingo решила заменить людей нейросетями. Люди решили заменить чем-нибудь Duolingo",
-      "summary": "Похоже, в погоне за технологическим прогрессом компания забыла о самом главном.",
-      "body": [
-        "Похоже, в погоне за технологическим прогрессом компания забыла о самом главном."
-      ],
-      "tags": [
-        "Продукты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585754.php",
-      "publishedAt": "2026-12-20T16:03:32.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585754.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-043.svg",
-      "imageCaption": "Обложка рубрики: Duolingo решила заменить людей нейросетями. Люди решили заменить чем-н",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-a6d6f6c85e",
-      "code": "W-191",
-      "category": "world",
-      "title": "Tens of thousands of Hezbollah supporters stage mass protest in central Beirut",
-      "summary": "The protest by the armed group's supporters comes amid the worst confrontation with the Lebanese state in almost two decades.",
-      "body": [
-        "The protest by the armed group's supporters comes amid the worst confrontation with the Lebanese state in almost two decades."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cq3dd9xlz8x9o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-20T15:59:49.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cq3dd9xlz8x9o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-191.svg",
-      "imageCaption": "Обложка рубрики: Tens of thousands of Hezbollah supporters stage mass protest in centra",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-32dcff6946",
-      "code": "W-192",
-      "category": "world",
-      "title": "Fresh strikes on Putin's Crimean Bridge halt rail traffic, Ukraine says",
-      "summary": "Services across the bridge have been suspended as officials inspect the structure for damage.",
-      "body": [
-        "Services across the bridge have been suspended as officials inspect the structure for damage."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cxnvvyqjeldzo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-20T15:50:30.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cxnvvyqjeldzo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-192.svg",
-      "imageCaption": "Обложка рубрики: Fresh strikes on Putin's Crimean Bridge halt rail traffic, Ukraine say",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-09067eb6fc",
-      "code": "T-199",
-      "category": "tech",
-      "title": "ИИ, похоже, решил третью задачу тысячелетия за три месяца — за предыдущие 25 лет люди осилили лишь одну",
-      "summary": "За четверть века существования премии за решение семи математических задач тысячелетия официального признания удостоилось лишь одно решение — доказательство гипотезы Пуанкаре российским математиком Григорием Перельманом.",
-      "body": [
-        "За четверть века существования премии за решение семи математических задач тысячелетия официального признания удостоилось лишь одно решение — доказательство гипотезы Пуанкаре российским математиком Григорием Перельманом. Теперь же всего за несколько месяцев искусственный интеллект претендует на решение сразу трёх таких задач. Очередное потенциальное достижение принадлежит экспериментальной нейросети OpenAI, которая представила доказательство гипотезы Бёрча — Свиннертона-Дайера, остававшейся нерешённой более 60 лет. Источник изображения: нейросеть AIArena"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152883/ii-pohoge-reshil-tretyu-zadachu-tisyacheletiya-za-tri-mesyatsa-za-predidushchie-25-let-lyudi-osilili-lish-odnu",
-      "publishedAt": "2026-12-20T15:14:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152883/ii-pohoge-reshil-tretyu-zadachu-tisyacheletiya-za-tri-mesyatsa-za-predidushchie-25-let-lyudi-osilili-lish-odnu"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-199.svg",
-      "imageCaption": "Обложка рубрики: ИИ, похоже, решил третью задачу тысячелетия за три месяца — за предыду",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-5250a99fa2",
-      "code": "C-044",
-      "category": "security",
-      "title": "Вселенная подозрительно часто повторяется: загадочное число 0,326419 обнаружили и в воде, и в магнитах",
-      "summary": "Сверхпроводники неожиданно выдали тайну мира частиц.",
-      "body": [
-        "Сверхпроводники неожиданно выдали тайну мира частиц."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585758.php",
-      "publishedAt": "2026-12-20T15:07:59.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585758.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-044.svg",
-      "imageCaption": "Обложка рубрики: Вселенная подозрительно часто повторяется: загадочное число 0,326419 о",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-e755b4e611",
-      "code": "C-045",
-      "category": "security",
-      "title": "«Отключите защиту, чтобы продолжить». МАКС превращает опасную привычку в норму",
-      "summary": "Штатное обновление мессенджера рискует приучить россиян игнорировать системные предупреждения.",
-      "body": [
-        "Штатное обновление мессенджера рискует приучить россиян игнорировать системные предупреждения."
-      ],
-      "tags": [
-        "Информация/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585771.php",
-      "publishedAt": "2026-12-20T13:58:35.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585771.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-045.svg",
-      "imageCaption": "Обложка рубрики: «Отключите защиту, чтобы продолжить». МАКС превращает опасную привычку",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-5763999d46",
-      "code": "C-046",
-      "category": "security",
-      "title": "Мозг наконец позволил заглянуть за кулисы мышления: куда исчезают наши ощущения, прежде чем превратиться в мысли",
-      "summary": "Учёные составили карту невидимых связей, управляющих работой нашего командного центра.",
-      "body": [
-        "Учёные составили карту невидимых связей, управляющих работой нашего командного центра."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585760.php",
-      "publishedAt": "2026-12-20T13:05:18.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585760.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-046.svg",
-      "imageCaption": "Обложка рубрики: Мозг наконец позволил заглянуть за кулисы мышления: куда исчезают наши",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-5745c5d752",
-      "code": "G-148",
-      "category": "games",
-      "title": "«Ван-Пис» возвращается на большие экраны — вышел тизер полнометражного аниме «Долина богов»",
-      "summary": "Эйитиро Ода пообещал удивить даже тех, кто читал оригинальную мангу.",
-      "body": [
-        "Эйитиро Ода пообещал удивить даже тех, кто читал оригинальную мангу.",
-        "На закрытии фестиваля Jump Festa 2027 создатели полнометражного аниме «Ван-Пис: Долина богов» (One Piece Film: God Valley) представили новый тизер и постер картины, а также объявили дату премьеры. В японский прокат фильм выйдет 6 августа 2027 года — спустя две недели после 30-летия оригинальной манги.",
-        "Действие картины развернётся за 38 лет до текущих событий манги. Фильм расскажет об инциденте в Долине богов, где будущий Король пиратов Гол Д. Роджер и дедушка Луффи Монки Д. Гарп объединили силы против легендарного пирата Рокса Д. Шебека, в результате чего остров исчез с лица земли.",
-        "Источник изображения: Eiichiro Oda / 2027 One Piece Production Committee Режиссёром картины выступит Ясунори Кояма, а за сценарий отвечает Томохиро Накаяма. Автор оригинальной манги и исполнительный продюсер фильма Эйитиро Ода в традиционном обращении к поклонникам рассказал, что намеренно оставил некоторые подробности инцидента за страницами первоисточника:"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/20/van-pis-vozvrashhaetsia-na-bolsie-ekrany-vysel-tizer-polnometraznogo-anime-dolina-bogov.html",
-      "publishedAt": "2026-12-20T12:30:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/20/van-pis-vozvrashhaetsia-na-bolsie-ekrany-vysel-tizer-polnometraznogo-anime-dolina-bogov.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-148.svg",
-      "imageCaption": "Обложка рубрики: «Ван-Пис» возвращается на большие экраны — вышел тизер полнометражного",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-d8199aeff3",
-      "code": "G-149",
-      "category": "games",
-      "title": "Фантазии фанатов станут реальностью: авторы ремейка Star Wars: KOTOR добавят в игру то, чего не было в оригинале",
-      "summary": "Разработчики считают, что недостаточно просто обновить графику.",
-      "body": [
-        "Разработчики считают, что недостаточно просто обновить графику.",
-        "Один из геймдиректоров Star Wars: Knights of the Old Republic Remake Урош Банешевич в интервью GamesRadar+ рассказал о подходе Saber Interactive к разработке ремейка культовой ролевой игры BioWare.",
-        "«Каждый раз, когда мы принимали решение отступить от оригинала, мы задумывались о первоначальном замысле разработчиков и о том, как его можно воплотить с помощью современных технологий. Мы пытались понять, чего в своё время хотели добиться в BioWare, создавая конкретную сцену, локацию, персонажа или диалог. Мы старались следовать этому замыслу и ничего не менять ради самих изменений».",
-        "— &nbsp;Урош Банешевич При этом разработчикам важно, чтобы поклонники вновь испытали те же ощущения, что и при первом знакомстве с Knights of the Old Republic:"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/20/fantazii-fanatov-stanut-realnostiu-avtory-remeika-star-wars-kotor-dobaviat-v-igru-to-cego-ne-bylo-v-originale.html",
-      "publishedAt": "2026-12-20T12:00:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/20/fantazii-fanatov-stanut-realnostiu-avtory-remeika-star-wars-kotor-dobaviat-v-igru-to-cego-ne-bylo-v-originale.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-149.svg",
-      "imageCaption": "Обложка рубрики: Фантазии фанатов станут реальностью: авторы ремейка Star Wars: KOTOR д",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-7b3467aa5d",
-      "code": "W-182",
-      "category": "world",
-      "title": "Ушедший из России автогигант подал заявки на регистрацию четырех товарных знаков",
-      "summary": "Ушедший из России автогигант подал заявки на регистрацию четырех товарных знаков",
-      "body": [
-        "Ушедший из России автогигант подал заявки на регистрацию четырех товарных знаков. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Авто"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/20/ushedshiy-iz-rossii-avtogigant-podal-zayavki-na-registratsiyu-chetyreh-tovarnyh-znakov/",
-      "publishedAt": "2026-12-20T11:52:06.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/20/ushedshiy-iz-rossii-avtogigant-podal-zayavki-na-registratsiyu-chetyreh-tovarnyh-znakov/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-182.svg",
-      "imageCaption": "Обложка рубрики: Ушедший из России автогигант подал заявки на регистрацию четырех товар",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-0b2606c3a2",
-      "code": "W-183",
-      "category": "world",
-      "title": "Вывезший из России миллиарды бизнесмен финансировал завод в Азове",
-      "summary": "Вывезший из России миллиарды бизнесмен финансировал завод в Азове",
-      "body": [
-        "Вывезший из России миллиарды бизнесмен финансировал завод в Азове. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Экономика"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/20/vyvedshiy-iz-rossii-milliardy-biznesmen-finansiroval-zavod-v-azove/",
-      "publishedAt": "2026-12-20T11:51:05.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/20/vyvedshiy-iz-rossii-milliardy-biznesmen-finansiroval-zavod-v-azove/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-183.svg",
-      "imageCaption": "Обложка рубрики: Вывезший из России миллиарды бизнесмен финансировал завод в Азове",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-5749255dce",
-      "code": "W-181",
-      "category": "world",
-      "title": "«Должно быть сожжено дотла». ВСУ вновь атаковали Крымский мост. В России призвали к жесткому ответу",
-      "summary": "«Должно быть сожжено дотла». ВСУ вновь атаковали Крымский мост. В России призвали к жесткому ответу",
-      "body": [
-        "«Должно быть сожжено дотла». ВСУ вновь атаковали Крымский мост. В России призвали к жесткому ответу. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/20/long-dolzhno-byt-sozhzheno-dotla-vsu-vnov-atakovali-krymskiy-most-v-rossii-prizvali-k-zhestkomu-otvetu/",
-      "publishedAt": "2026-12-20T11:48:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/20/long-dolzhno-byt-sozhzheno-dotla-vsu-vnov-atakovali-krymskiy-most-v-rossii-prizvali-k-zhestkomu-otvetu/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-181.svg",
-      "imageCaption": "Обложка рубрики: «Должно быть сожжено дотла». ВСУ вновь атаковали Крымский мост. В Росс",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-b55e606d6f",
-      "code": "T-183",
-      "category": "tech",
-      "title": "Выпуск открытой платформы для самостоятельного хранения и управления фото и видео Immich 4.0",
-      "summary": "Состоялся выпуск обновления открытой платформы для самостоятельного хранения и управления фото и видео Immich 4.0 . Проект находится в разработке с начала 2022 года и опубликован на GitHub под лицензией GNU Affero Genera",
-      "body": [
-        "Состоялся выпуск обновления открытой платформы для самостоятельного хранения и управления фото и видео Immich 4.0 . Проект находится в разработке с начала 2022 года и опубликован на GitHub под лицензией GNU Affero General Public License v3.0."
-      ],
-      "tags": [
-        "immich"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122418/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122418",
-      "publishedAt": "2026-12-20T11:47:53.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122418/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122418"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-183.svg",
-      "imageCaption": "Обложка рубрики: Выпуск открытой платформы для самостоятельного хранения и управления ф",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-df6a174db9",
-      "code": "T-185",
-      "category": "tech",
-      "title": "«Вино из одуванчиков» Рэй Брэдбери",
-      "summary": "Сразу прошу прощения у всех любителей этой книги – знаю, их очень много, в т.ч. среди моих знакомых. Они, собственно, и посоветовали мне прочитать «Вино из одуванчиков». Сказали, что книга – совершенно прекрасная, лёгкая",
-      "body": [
-        "Сразу прошу прощения у всех любителей этой книги – знаю, их очень много, в т.ч. среди моих знакомых. Они, собственно, и посоветовали мне прочитать «Вино из одуванчиков». Сказали, что книга – совершенно прекрасная, лёгкая, приятная, и учит ценить простые радости.Но я почему-то увидел у книги две стороны.",
-        "Первая – именно та, которую обещали знакомые и отзывы в интернете. «Вино из одуванчиков» - небольшой роман о том, как подросток проводит лето в небольшом американском городке. В течение книги не сказать, чтобы какое-то действие разворачивалось, или героя ждали необычные приключения – это не Том Сойер. Повествование, в основном, состоит из наблюдений и размышлений.",
-        "Подросток смотрит на всё вокруг и вдумчиво, но радостно рассказывает своё отношение и мысли по этому поводу. И – да, у него отлично получается показать, сколько в простых событиях радости, любви, жизни. Практически всё вокруг – всё, что люди обычно не замечают, мимо чего проходят, что считают обыденностью и бытом – может быть источником истинной, глубокой, пьянящей радости.",
-        "Ну и отдельной строкой стоит выделить любовь к лету – этой маленькой жизни, словами нашего барда Олега Митяева. И вино из одуванчиков (без кавычек) становится одним из символов лета для героя книги. Более того, вино – образ лета, который так хочется сохранить в своей памяти и в душе, в каком-то её укромном уголке, и пронести через всю жизнь."
-      ],
-      "tags": [
-        "черт знает что"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122610/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122610",
-      "publishedAt": "2026-12-20T11:43:59.000Z",
-      "readMin": 2,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122610/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122610"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-185.svg",
-      "imageCaption": "Обложка рубрики: «Вино из одуванчиков» Рэй Брэдбери",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-bd6e682c78",
-      "code": "W-184",
-      "category": "world",
-      "title": "Найдены три пропавшие сестры из российского региона",
-      "summary": "Найдены три пропавшие сестры из российского региона",
-      "body": [
-        "Найдены три пропавшие сестры из российского региона. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/20/naydeny-tri-propavshie-sestry-iz-rossiyskogo-regiona/",
-      "publishedAt": "2026-12-20T11:42:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/20/naydeny-tri-propavshie-sestry-iz-rossiyskogo-regiona/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-184.svg",
-      "imageCaption": "Обложка рубрики: Найдены три пропавшие сестры из российского региона",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-c4c9b147c4",
-      "code": "T-186",
-      "category": "tech",
-      "title": "Как устроена память моего ИИ-ассистента на Markdown и SQLite",
-      "summary": "Переводим экспорт на новый формат после проверки миграции на копии.",
-      "body": [
-        "Переводим экспорт на новый формат после проверки миграции на копии.",
-        "Через две недели открываю сводку по той же теме, а там уже просто переводим экспорт на новый формат . Проверку провели или решили без неё обойтись? Я бы открыл исходную заметку и посмотрел, но ссылка на неё тоже пропала.",
-        "Пример с экспортом условный. Сама неприятность обнаружилась в Чароите, моём локальном ассистенте для созвонов. В заметке о встрече условие осталось на месте. Потеряла его модель, которая по ночам обновляла сводки на моём Маке.",
-        "Чароит распознаёт речь во время созвона, а после него сохраняет заметку в Markdown. Из неё в Obsidian можно перейти по ссылкам к карточкам участников, модулей и тем. Так получается граф. Например, из карточки модуля я могу попасть на все встречи, где его обсуждали."
-      ],
-      "tags": [
-        "llm",
-        "граф"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1122608/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122608",
-      "publishedAt": "2026-12-20T11:35:24.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1122608/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122608"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-186.svg",
-      "imageCaption": "Обложка рубрики: Как устроена память моего ИИ-ассистента на Markdown и SQLite",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-fa9df1cc41",
-      "code": "W-185",
-      "category": "world",
-      "title": "Jordan executes three men over deadly church shooting",
-      "summary": "They were executed alongside six others in what is the country's biggest mass execution in nearly a decade.",
-      "body": [
-        "They were executed alongside six others in what is the country's biggest mass execution in nearly a decade."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cw144zz42exeo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-20T11:32:25.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cw144zz42exeo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-20",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-185.svg",
-      "imageCaption": "Обложка рубрики: Jordan executes three men over deadly church shooting",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
     },
     {
       "id": "s301-voyager-1-one-light-day",
