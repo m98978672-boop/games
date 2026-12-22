@@ -131,7 +131,16 @@ const INFO: Record<Species, SpeciesInfo> = {
       pants: "#4c5834",
       face: ["HHHHHHHH", "HHHHHHHH", "HHHHHHHH", "SSSSSSSS", "SWESSEWS", "SSSNNSSS", "SSSMMSSS", "SSSSSSSS"],
       palette: { H: "#4f5d2e", W: "#f4f4f4", E: "#2f2f2f", N: "#8d5b3e", M: "#6b3f2e" },
-      extra: [px(-2.6, 15, 5.2, 7.4, 8.3, "#3f4a2a"), px(2.6, 12, 1.4, 1.4, 15, "#2b2c2e", 1), px(2.5, 13, 1.6, 2.2, 5, "#8a4a24", -4)],
+      // Разгрузка, автомат за спиной (приклад, ствол, магазин) и подсумок на
+      // поясе: раньше на бедре торчала пара невнятных брусков, которые читались
+      // как «не то и не се» — теперь у стражника явно автомат за спиной.
+      extra: [
+        px(-2.6, 15, 5.2, 7.4, 8.3, "#3f4a2a"),
+        px(-1.4, 5.5, 2.8, 5, 1.8, "#8a4a24", -5.4),
+        px(-0.75, 10, 1.5, 15.5, 1.5, "#2b2c2e", -5.4),
+        px(-0.75, 11.5, 1.5, 4, 2.4, "#3f4348", -4.9),
+        px(2.1, 11.8, 2.2, 2.8, 2.6, "#4f5d2e", 2.6),
+      ],
       headExtra: [
         // A real helmet/cap volume: the old mob only painted the front of a
         // bare skin cube, leaving the top and sides looking bald.

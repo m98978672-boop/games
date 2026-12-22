@@ -106,6 +106,9 @@ export class Zone {
   private sfx = new ZoneSfx();
   private survival = new Survival();
   private hotbarIndex = 0;
+  /** позиции всех костров мира — для живых угольков и дымка */
+  private campfires: [number, number, number][] = [];
+  private emberIn = 0;
   private story = new Story();
   private dialogue: QuestDialogue | null = null;
   private artifactFound = false;
@@ -246,9 +249,12 @@ export class Zone {
 
   private async build(progress: Progress, cancelled: () => boolean) {
     this.world = await generateWorld(progress);
-    this.restoreSurvival();
+    this.restoreSurvival(); // сначала вернуть поставленные игроком блоки…
+    this.collectCampfires(); // …и только потом собирать список костров
     this.unsubscribeVoxels = this.world.voxels.onChange((x, y, z, _oldId, id) => {
       this.changedBlocks.set(`${x},${y},${z}`, id);
+      if (id === B.campfire) this.campfires.push([x, y, z]);
+      else if (_oldId === B.campfire) this.campfires = this.campfires.filter(([cx, cy, cz]) => cx !== x || cy !== y || cz !== z);
     });
     for (let i = 0; i < CHUNKS_X * CHUNKS_Z; i++) {
       this.meshChunkAt(i);
@@ -390,8 +396,16 @@ export class Zone {
       this.events.onLock(true);
       return;
     }
-    const request = this.renderer.domElement.requestPointerLock() as unknown as Promise<void> | undefined;
-    request?.catch?.(() => this.events.onLock(false));
+    const el = this.renderer.domElement;
+    const request = () => el.requestPointerLock() as unknown as Promise<void> | undefined;
+    request()?.catch?.(() => {
+      // Chrome запрещает перехватывать курсор сразу после выхода по Esc
+      // (пауза ~1.25 с) — без повтора игрок застревал на оверлее «Идти».
+      window.setTimeout(() => {
+        if (this.mode !== "walk" || document.pointerLockElement === el) return;
+        request()?.catch?.(() => this.events.onLock(false));
+      }, 1300);
+    });
   }
 
   setWeather(w: Weather) {
@@ -460,6 +474,40 @@ export class Zone {
       if (y >= 0) this.world.voxels.set(ARTIFACT.x, y + 1, ARTIFACT.z, B.corium);
     }
     if (removed || saved.blocks.length) this.world.voxels.computeLight();
+  }
+
+  /** Один проход по миру при сборке: все костры — природные и поставленные. */
+  private collectCampfires() {
+    const { voxels } = this.world;
+    for (let x = 0; x < W; x++) {
+      for (let z = 0; z < D; z++) {
+        for (let y = 0; y < H; y++) {
+          if (voxels.get(x, y, z) === B.campfire) this.campfires.push([x, y, z]);
+        }
+      }
+    }
+  }
+
+  /** Живой огонь: искры и редкий дымок над ближайшими кострами. */
+  private updateCampfires(dt: number) {
+    this.emberIn -= dt;
+    if (this.emberIn > 0) return;
+    this.emberIn = 0.1;
+    const at = this.mode === "walk" ? this.walker.pos : this.camera.position;
+    for (const [x, y, z] of this.campfires) {
+      const dx = x + 0.5 - at.x;
+      const dz = z + 0.5 - at.z;
+      if (dx * dx + dz * dz > 289) continue; // 17 м
+      if (this.world.voxels.get(x, y, z) !== B.campfire) continue; // костёр сломали — искры не врут
+      const base = new THREE.Vector3(
+        x + 0.5 + (Math.random() - 0.5) * 0.4,
+        y + 0.5,
+        z + 0.5 + (Math.random() - 0.5) * 0.4,
+      );
+      const up = new THREE.Vector3((Math.random() - 0.5) * 0.4, 1, (Math.random() - 0.5) * 0.4).normalize();
+      this.effects.flame(base, up, 2, 1.4);
+      if (Math.random() < 0.16) this.effects.smoke(base.clone().add(new THREE.Vector3(0, 0.35, 0)), 1, 0.6);
+    }
   }
 
   /** Какие станки есть рядом с игроком: верстак (B.crafting) и печь/костёр (B.campfire). */
@@ -1276,6 +1324,7 @@ export class Zone {
     this.updateHelicopter();
     this.barriers.forEach((b) => (b.rotation.z = THREE.MathUtils.smoothstep(Math.sin(this.time * 0.35 + 1), -0.1, 0.35) * 1.25));
     this.updateRockets(dt);
+    this.updateCampfires(real);
     this.effects.update(dt);
     this.flash.intensity *= Math.exp(-dt * 22);
     this.sfx.ambience(this.time, this.mode === "walk" ? 1 : 0.45, this.atmosphere.precipitation);

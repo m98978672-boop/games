@@ -133,17 +133,25 @@ export function ZoneView() {
     zone.touchPress("jump", false);
     if (document.pointerLockElement) document.exitPointerLock();
   }, [zone, mode]);
+  /** Закрыть рюкзак и сразу вернуть курсор в игру — без оверлея «Идти». */
+  const closeInventory = useCallback(() => {
+    setInventoryOpen(false);
+    zone?.lock();
+  }, [zone]);
 
   useEffect(() => {
     if (!zone) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (inventoryOpen) {
-        if (e.code === "KeyI" || e.code === "Escape") setInventoryOpen(false);
+        if (e.code === "KeyI" || e.code === "Escape") closeInventory();
         return;
       }
       if (dialogue) {
-        if (e.code === "KeyF" || e.code === "Escape") zone.closeDialogue();
+        if (e.code === "KeyF" || e.code === "Escape") {
+          zone.closeDialogue();
+          zone.lock();
+        }
         return;
       }
       if (e.code === "KeyI" && mode === "walk") {
@@ -168,7 +176,7 @@ export function ZoneView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [zone, mode, selected, help, nextWeather, inventoryOpen, dialogue, openInventory]);
+  }, [zone, mode, selected, help, nextWeather, inventoryOpen, dialogue, openInventory, closeInventory]);
 
   const poi = selected === null ? null : POIS[selected];
   const walking = mode === "walk";
@@ -337,7 +345,7 @@ export function ZoneView() {
           station={hud?.station ?? "none"}
           onCraft={(id) => zone.craft(id)}
           onUse={(item: ItemId) => zone.useItem(item)}
-          onClose={() => setInventoryOpen(false)}
+          onClose={closeInventory}
         />
       )}
       {zone && walking && dialogue && (

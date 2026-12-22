@@ -559,11 +559,13 @@ function thinShape(world: Voxels, i: number, id: number, x: number, y: number, z
       break;
     case KINDS.CAMPFIRE: {
       const flame = FACE[id * 6 + 2];
-      // crossed charred logs and two animated-looking flame planes
-      wall(0.15, 0.15, 0.85, 0.85, 1, 0, 127, 0, 0, 0.28);
-      wall(0.85, 0.15, 0.15, 0.85, 1, 0, 127, 0, 0, 0.28);
-      wall(0.3, 0.3, 0.7, 0.7, 1, 0, 127, 0, 0, 0.82, flame);
-      wall(0.7, 0.3, 0.3, 0.7, 1, 0, 127, 0, 0, 0.82, flame);
+      // два креста дров и три слоя пламени — огонь плотнее и живее
+      wall(0.15, 0.15, 0.85, 0.85, 1, 0, 127, 0, 0, 0.32);
+      wall(0.85, 0.15, 0.15, 0.85, 1, 0, 127, 0, 0, 0.32);
+      wall(0.3, 0.3, 0.7, 0.7, 1, 0, 127, 0, 0, 0.86, flame);
+      wall(0.7, 0.3, 0.3, 0.7, 1, 0, 127, 0, 0, 0.86, flame);
+      wall(0.2, 0.5, 0.8, 0.5, 1, 0, 127, 0, 0, 0.7, flame);
+      wall(0.5, 0.2, 0.5, 0.8, 1, 0, 127, 0, 0, 0.7, flame);
       break;
     }
     case KINDS.CACTUS: {
