@@ -19,6 +19,7 @@ export const STRUCTS: StructDef[] = [
   { id: 'bunk', name: 'ДОТ', note: 'Крепкий бетон с пулемётом', cost: 38000, hp: 1600, armor: 180, per: 20, min: 1, w: ['mg14'], hx: 2.4, hz: 2.2, h: 2.6, solid: true },
   { id: 'rep', name: 'Ремпункт', note: 'Чинит технику и лечит бойцов', cost: 30000, hp: 600, armor: 15, per: 25, min: 1, w: [], hx: 2.4, hz: 2, h: 3, heal: 26 },
   { id: 'post', name: 'Точка высадки', note: 'Пехота появляется здесь', cost: 60000, hp: 900, armor: 30, per: 50, min: 1, w: [], hx: 2.4, hz: 2.4, h: 3.4, spawn: true },
+  { id: 'store', name: 'Склад', note: 'Боты привозят сюда припасы на будущее; враг может взорвать — трофей $25 000', cost: 18000, hp: 950, armor: 45, per: 15, min: 1, w: [], hx: 3.2, hz: 2.6, h: 3.6, solid: true },
   { id: 'wall', name: 'Бетонная стена', note: 'Держит технику и снаряды', cost: 4000, hp: 1500, armor: 160, per: 4, min: 6, w: [], hx: 3, hz: 0.6, h: 3, solid: true },
   { id: 'bag', name: 'Мешки с песком', note: 'Укрытие для пехоты', cost: 2000, hp: 600, armor: 60, per: 4, min: 6, w: [], hx: 2, hz: 0.6, h: 1.3, solid: true },
   { id: 'hog', name: 'Противотанковый ёж', note: 'Не пускает машины', cost: 3000, hp: 1200, armor: 260, per: 4, min: 6, w: [], hx: 1, hz: 1, h: 1.6, solid: true },

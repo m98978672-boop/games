@@ -33,7 +33,7 @@ export interface WS { d: WeaponDef; ammo: number; cd: number; rl: number }
 export interface Ctl { thr: number; turn: number; climb: number; mx: number; mz: number; fire: boolean; jump: boolean; sprint: boolean; ax: number; ay: number; az: number; lock: Unit | null }
 export const newCtl = (): Ctl => ({ thr: 0, turn: 0, climb: 0, mx: 0, mz: 0, fire: false, jump: false, sprint: false, ax: 0, ay: 0, az: 0, lock: null });
 
-type Mode = 'assault' | 'defend' | 'aa' | 'arty' | 'support' | 'fortify';
+type Mode = 'assault' | 'defend' | 'aa' | 'arty' | 'support' | 'fortify' | 'patrol';
 /** Стратегия стороны: наступление, удержание или всё для обороны */
 export type Stance = 'attack' | 'hold' | 'defend';
 interface Ai {
@@ -63,6 +63,8 @@ export interface Unit {
   /** таймер аварийного рывка от уступа */ uk: number;
   /** бомбардировщик государственного налёта: летит только на штаб */
   raid: boolean;
+  /** запасы на складе (припасы на будущее) */
+  stock?: number;
 }
 
 export interface Shot { id: number; w: WeaponDef; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; team: Team; by: Unit; tgt: Unit | null; aa: boolean }
@@ -115,6 +117,10 @@ export class Sim {
   craters: { x: number; z: number }[] = [];
   /** таймер автопополнения инженерной бригады */
   engT: [number, number] = [15, 15];
+  /** таймер выдвижения патрулей по захваченной территории */
+  patT = 10;
+  /** наводка патруля для авиации */
+  spot?: { t: number; x: number; z: number; team: Team };
   on: Hooks = {};
   private uid = 1; private pid = 1; private fid = 1; private big: Team = R() < 0.5 ? 0 : 1; private healT = 0;
 
@@ -282,6 +288,13 @@ export class Sim {
     const sg = team ? -1 : 1, d0 = Math.max(6, 318 + sg * this.front[lane] - rr(52, 74));
     for (let d = d0; d > 0; d -= 12) { const [x, z] = this.along(team, lane, d), px = x + rr(-12, 12); if (Math.abs(z - riverZ(x)) > 34 && !this.world.near(px, z)?.some((o) => !o.dead && Math.abs(o.x - px) < o.hx + 1.5 && Math.abs(o.z - z) < o.hz + 1.5)) return [px, z]; }
     return this.along(team, lane, 4);
+  }
+  /** Точка патруля: своя (захваченная) территория между базой и линией фронта */
+  private patrolPoint(team: Team): [number, number] {
+    const l = Math.floor(R() * 3), line = 318 + (team ? -1 : 1) * this.front[l];
+    const d = Math.min(clamp(rr(80, line - 60), 60, 320), Math.max(50, line - 45));
+    const [x, z] = this.along(team, l, d);
+    return [x + rr(-14, 14), z + rr(-14, 14)];
   }
   /** доля карты под контролем стороны, 0…1 */
   land(team: Team) { const m = (this.front[0] + this.front[1] + this.front[2]) / 3 / 640 + 0.5; return clamp(team ? 1 - m : m, 0, 1); }
@@ -468,11 +481,17 @@ export class Sim {
       T.buildT = rr(9, 18);
       if (T.budget < 230000 || this.units.reduce((n, u) => n + (u.team === t && u.str?.w.length && !u.dead ? 1 : 0), 0) > 8) continue;
       const e = this.teams[t ? 0 : 1], air = e.used.plane + e.used.heli + e.used.bomber;
-      const list = T.stance === 'defend' ? ['taa', 'taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'rep', 'rad', 'bunk', 'hog', 'bag']
-        : T.stance === 'attack' ? ['tat', 'post', 'mine', 'taa', 'tmg', 'bag', 'rep', 'bunk']
-          : ['taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'tat', 'rad', 'rep', 'bunk', 'bag', 'mine', 'post', 'hog'],
-        id = pickOf(list), lane = Math.floor(R() * 3);
-      const [ax, az] = this.along(t, lane, Math.max(8, 318 + (t ? -1 : 1) * this.front[lane] - (id === 'mine' || id === 'post' ? rr(40, 80) : rr(60, 200)))), side = R() < 0.5 ? -1 : 1;
+      const list = T.stance === 'defend' ? ['taa', 'taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'rep', 'rad', 'bunk', 'hog', 'bag', 'store']
+        : T.stance === 'attack' ? ['tat', 'post', 'mine', 'taa', 'tmg', 'bag', 'rep', 'bunk', 'store']
+          : ['taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'tat', 'rad', 'rep', 'bunk', 'bag', 'mine', 'post', 'hog', 'store'],
+        id = pickOf(list), lane = Math.floor(R() * 3), side = R() < 0.5 ? -1 : 1;
+      if (id === 'store') {
+        // склад — в опорной зоне снабжения (где возят грузовики и работают сапёры)
+        const [sx, sz] = this.along(t, lane, Math.max(14, 318 + (t ? -1 : 1) * this.front[lane] - rr(35, 100)));
+        this.build(t, id, sx + side * rr(8, 26), sz + rr(-8, 8), baseYaw(t));
+        continue;
+      }
+      const [ax, az] = this.along(t, lane, Math.max(8, 318 + (t ? -1 : 1) * this.front[lane] - (id === 'mine' ? rr(40, 80) : rr(60, 200))));
       this.build(t, id, ax + side * (id === 'mine' ? rr(0, 4) : rr(10, 24)), az + rr(-6, 6), baseYaw(t));
     }
   }
@@ -503,6 +522,11 @@ export class Sim {
     this.on.kill?.(u);
     if (u.kind === 'veh' && !u.falling) this.on.boom?.(u.x, u.y + 1, u.z, clamp(u.max / 520, 0.8, 2.6), 'he');
     if (u.kind === 'str') this.on.boom?.(u.x, u.y + 1, u.z, u.str!.mine ? 0.5 : 1.6, 'he');
+    // вражеский склад взорван — трофей, содержимое сгорело вместе с ним
+    if (u.kind === 'str' && u.key === 'store' && by && by.team !== u.team) {
+      const B = this.teams[by.team]; B.budget += 25000; B.got += 25000;
+      this.say({ text: `${FACTIONS[by.team].gen}: склад врага взорван — трофей $25 000` });
+    }
     if (u.kind === 'bld') this.on.boom?.(u.x, u.y + 3, u.z, u.key === 'hq' ? 7 : 4.6, 'base');
     if (u.kind === 'bld' && u.key !== 'hq') { const hq = this.teams[u.team].hq; this.say({ text: `${u.name} ${FACTIONS[u.team].gen}: здание взорвано, штаб теряет ${Math.round(RULES.chain * 100)}%` }); this.damage(hq, hq.max * RULES.chain, by); }
     if (u.key === 'hq') { this.phase = 'end'; this.winner = u.team ? 0 : 1; this.endT = 0; this.shots = []; this.say({ text: `Штаб ${FACTIONS[u.team].gen} взорван. Победа ${FACTIONS[this.winner].gen}` }); this.on.end?.(this.winner); }
@@ -750,6 +774,8 @@ export class Sim {
       if (e.armor > 90 && pen < 70) s += 130;
       if (aa && e.air) s -= 200;
       if (e === u.tgt) s -= 22;
+      // наводка патруля: вся техника подтягивается к отмеченной цели
+      if (this.spot && this.spot.team === u.team && this.t - this.spot.t < 25 && Math.hypot(e.x - this.spot.x, e.z - this.spot.z) < 70) s -= 80;
       if (s < sa) { sb = sa; b = a; sa = s; a = e; } else if (s < sb) { sb = s; b = e; }
     }
     if (arc || !a) return a;
@@ -820,7 +846,12 @@ export class Sim {
       if (a.i === last && Math.hypot(gx - u.x, gz - u.z) < 8) thr = 0;
     } else {
       gx = a.px; gz = a.pz;
-      if (Math.hypot(gx - u.x, gz - u.z) < 6) { thr = 0; if (a.mode === 'defend' && (a.re -= dt) < 0) { a.re = rr(8, 20); const [nx, nz] = toWorld(u.team, rr(-74, 74), pickOf([rr(60, 68), rr(78, 104), rr(24, 40)])); a.px = nx; a.pz = nz; } }
+      if (Math.hypot(gx - u.x, gz - u.z) < 6) {
+        thr = 0;
+        if (a.mode === 'defend' && (a.re -= dt) < 0) { a.re = rr(8, 20); const [nx, nz] = toWorld(u.team, rr(-74, 74), pickOf([rr(60, 68), rr(78, 104), rr(24, 40)])); a.px = nx; a.pz = nz; }
+        // патруль дошёл до точки — идёт к следующей в захваченной зоне
+        else if (a.mode === 'patrol' && (a.re -= dt) < 0) { a.re = rr(9, 16); const [nx, nz] = this.patrolPoint(u.team); a.px = nx; a.pz = nz; }
+      }
       // сначала выезд по дороге, потом к позиции
       if (thr && a.path.length && a.i < 4 && Math.abs(u.z) > BASE_Z - 76) { const p = a.path[a.i]; if (Math.hypot(p[0] - u.x, p[1] - u.z) < 9) a.i++; else { gx = p[0]; gz = p[1]; } }
       if (a.mode === 'support' && (a.re -= dt) < 0) { a.re = rr(9, 16); let best: Unit | null = null, q = 0; for (const f of this.units) if (f.team === u.team && !f.dead && f !== u && f.fm !== 's' && !f.air && (1 - f.hp / f.max) > q && Math.hypot(f.x - u.x, f.z - u.z) < 220) { q = 1 - f.hp / f.max; best = f; } if (best) { a.px = best.x + rr(-7, 7); a.pz = best.z + rr(5, 9) * (u.team ? 1 : -1); } }
@@ -959,6 +990,8 @@ export class Sim {
         const d = Math.hypot(e.x - u.x, e.z - u.z);
         if (d > reach) continue;
         let q = d + R() * 90;
+        // наводка патруля: авиация бьёт по отмеченной цели
+        if (this.spot && this.spot.team === u.team && this.t - this.spot.t < 25 && Math.hypot(e.x - this.spot.x, e.z - this.spot.z) < 70) q -= 450;
         if (cls === 'fighter') q += e.air ? -400 : 160; else if (e.air) q += 300;
         if (cls === 'bomber') { if (e.kind === 'inf') continue; q = e.key === 'hq' ? R() * 260 : e.kind === 'bld' ? R() * 420 : 260 + d * 0.3; }
         else if (e.kind === 'inf') q += 120; else if (e.kind === 'bld') q += 10;
@@ -1044,7 +1077,14 @@ export class Sim {
       if (u.ctl) { this.control(u, u.ctl, dt); continue; }
       if (this.phase === 'end') { if (u.fm === 'p' && !u.taxi) this.fly(u, Math.sin(u.yaw + 0.5), (w.ground(u.x, u.z) + 60 - u.y) / 60, Math.cos(u.yaw + 0.5), 1, dt); else if (u.fm === 'h') this.hover(u, 0, 0, 0.1, 18, dt); else u.speed *= 0.9; continue; }
       const a = u.ai;
-      if (u.fm !== 'p' && u.ws.length && (a.scan -= dt) <= 0) { a.scan = rr(0.4, 0.75); u.tgt = this.acquire(u); }
+      if (u.fm !== 'p' && u.ws.length && (a.scan -= dt) <= 0) {
+        a.scan = rr(0.4, 0.75); u.tgt = this.acquire(u);
+        // патруль нашёл врага — наводка передана авиации
+        if (u.tgt && a.mode === 'patrol' && this.t - (this.spot?.t ?? -99) > 8) {
+          this.spot = { t: this.t, x: u.tgt.x, z: u.tgt.z, team: u.team };
+          this.say({ text: `${FACTIONS[u.team].gen}: патруль — контакт! Наводка передана авиации` });
+        }
+      }
       if (u.tgt && u.tgt.dead) u.tgt = null;
       if (u.fm === 's') { if (u.tgt) this.engage(u, u.tgt, dt); else if (u.str?.w.length) { u.ty = wrap(u.ty + Math.sin(this.t * 0.4 + u.id) * 0.3 * dt); u.tp += (0.12 - u.tp) * dt; } }
       else if (u.fm === 'h') this.heliAI(u, dt); else if (u.fm === 'p') this.planeAI(u, dt); else this.groundAI(u, dt);
@@ -1074,10 +1114,26 @@ export class Sim {
         if (d < 26 && u.kind === 'bld') { if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + (s.veh?.heal ?? s.str!.heal!) * 0.4); continue; }
         if (d < 20) { u.sup = 1; if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + (s.veh?.heal ?? s.str!.heal!) * 0.5); }
       }
+      // склады: грузовики и сапёры привозят припасы на будущее, запасы уходят в бюджет стороны
+      for (const u of this.units) {
+        if (u.dead || u.kind !== 'str' || u.key !== 'store' || u.built < 1) continue;
+        u.stock ??= 0;
+        if ((u.ai.dig -= 0.5) <= 0) {
+          u.ai.dig = rr(4, 8);
+          if (u.stock < 10 && this.units.some((q) => !q.dead && q.built >= 1 && q.team === u.team && q.kind === 'veh' && (q.veh?.cls === 'truck' || q.veh?.cls === 'eng') && Math.hypot(q.x - u.x, q.z - u.z) < 30)) u.stock++;
+        }
+        if ((u.ai.re -= 0.5) <= 0) {
+          u.ai.re = 10;
+          if (u.stock > 0) { u.stock--; this.teams[u.team].budget += 5000; }
+        }
+      }
       // сапёры: чинят воронки, поднимают разрушенные здания, заранее укрепляют будущую линию фронта
       for (const s of this.units) {
         if (s.dead || s.kind !== 'veh' || s.veh?.cls !== 'eng' || s.built < 1) continue;
         if ((s.ai.dig -= 0.5) > 0) continue;
+        // отряды сапёров: распределяем силы — половина держит линию и здания (приоритет защиты), остальные чинят карту
+        const engs = this.units.filter((u) => u.team === s.team && !u.dead && u.veh?.cls === 'eng').sort((a, b) => a.id - b.id);
+        const role: 'line' | 'map' | 'both' = engs.length >= 2 ? (engs.indexOf(s) < Math.ceil(engs.length / 2) ? 'line' : 'map') : 'both';
         // воронки от бомб: боты-сапёры засыпают их грунтом — игрокам не нужно самим возить землю
         if (this.craters.length) {
           let bi = 0, bd = 1e9;
@@ -1086,8 +1142,8 @@ export class Sim {
             if (d < bd) { bd = d; bi = i; }
           }
           const c = this.craters[bi];
-          // ближайшие воронки засыпаем; раз в ~2 решения отдаём время укреплениям, пока едем — довозим
-          if (bd <= 130 && (s.ai.tries > 0 || R() < 0.55)) {
+          // ближайшие воронки засыпаем; линейные сапёры (защита) — только возле себя
+          if (bd <= (role === 'line' ? 45 : 130) && (s.ai.tries > 0 || R() < 0.55)) {
             if (bd > 13) {
               if (++s.ai.tries > 80) { this.craters.splice(bi, 1); s.ai.tries = 0; continue; } // недостижимую бросаем
               s.ai.dig = 0.7; s.ai.mode = 'fortify'; s.ai.px = c.x; s.ai.pz = c.z; continue;
@@ -1117,6 +1173,8 @@ export class Sim {
           done = true; break;
         }
         if (done) continue;
+        // полевой ремонтник (вторая половина отряда) идёт с войсками вместо стройки линии
+        if (role === 'map') { s.ai.mode = 'support'; s.ai.dig = rr(3, 6); continue; }
         // фронт скоро дойдёт — сапёры укрепляют позицию заранее, пока их прикрывают обороняющиеся
         const T = this.teams[s.team], line = 318 + (s.team ? -1 : 1) * this.front[T.lane];
         const [zx, zz] = this.along(s.team, T.lane, clamp(line - 46, 18, 330));
@@ -1153,6 +1211,18 @@ export class Sim {
         if ((this.engT[t] -= dt) > 0) continue;
         this.engT[t] = 30;
         if (!this.units.some((u) => u.team === t && !u.dead && u.veh?.cls === 'eng')) this.spawnEngBrigade(t);
+      }
+      // патрули по захваченной территории: нашли врага — наводка авиации или бьют сами
+      if ((this.patT -= dt) <= 0) {
+        this.patT = rr(7, 12);
+        for (const t of [0, 1] as Team[]) {
+          if (this.units.filter((u) => u.team === t && !u.dead && u.fm === 'w' && u.ai.mode === 'patrol').length >= 2) continue;
+          const cand = this.units.find((u) => u.team === t && !u.dead && u.fm === 'w' && u.ai.mode === 'defend' && u.who?.role !== 'guard');
+          if (!cand) continue;
+          cand.ai.mode = 'patrol';
+          const [px, pz] = this.patrolPoint(t);
+          cand.ai.px = px; cand.ai.pz = pz; cand.ai.re = rr(5, 10);
+        }
       }
       if ((this.fundT -= dt) <= 0) {
         this.fundT += RULES.trancheEvery;
