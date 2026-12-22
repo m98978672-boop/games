@@ -220,4 +220,18 @@ export class World {
     }
     return hit ? [i0, i1, j0, j1] : null;
   }
+
+  /** лечит воронку: поднимает клетки к исходному рельефу, возвращает изменённую область */
+  repair(x: number, z: number, r: number): [number, number, number, number] | null {
+    const i0 = clamp(Math.floor((x - r + HALF) / CELL), 1, N - 2), i1 = clamp(Math.floor((x + r + HALF) / CELL), 1, N - 2);
+    const j0 = clamp(Math.floor((z - r + HALF) / CELL), 1, N - 2), j1 = clamp(Math.floor((z + r + HALF) / CELL), 1, N - 2);
+    let hit = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * N + i, d = Math.hypot((i + 0.5) * CELL - HALF - x, (j + 0.5) * CELL - HALF - z);
+      if (d > r) continue;
+      if (this.h[k] < this.h0[k]) { this.h[k] = Math.min(this.h0[k], this.h[k] + 1); hit = true; }
+      if (this.h[k] >= this.h0[k] && this.t[k] === G.Burnt) { this.t[k] = this.t0[k]; hit = true; }
+    }
+    return hit ? [i0, i1, j0, j1] : null;
+  }
 }

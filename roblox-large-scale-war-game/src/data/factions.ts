@@ -51,7 +51,9 @@ export const FACTIONS: [Faction, Faction] = [
 
 /** Общие правила войны: одинаковые в браузере и в файле Roblox. */
 export const RULES = {
-  startBudget: 1_000_000,
+  startBudget: 2_000_000,
+  /** экстренная поддержка разгромленной стороны раз за игру */
+  comeback: 5_000_000,
   /** транш государства, долларов на одного человека на сервере */
   tranchePerHead: 8_000,
   trancheEvery: 45,

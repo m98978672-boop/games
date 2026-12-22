@@ -33,7 +33,7 @@ export interface WS { d: WeaponDef; ammo: number; cd: number; rl: number }
 export interface Ctl { thr: number; turn: number; climb: number; mx: number; mz: number; fire: boolean; jump: boolean; sprint: boolean; ax: number; ay: number; az: number; lock: Unit | null }
 export const newCtl = (): Ctl => ({ thr: 0, turn: 0, climb: 0, mx: 0, mz: 0, fire: false, jump: false, sprint: false, ax: 0, ay: 0, az: 0, lock: null });
 
-type Mode = 'assault' | 'defend' | 'aa' | 'arty' | 'support';
+type Mode = 'assault' | 'defend' | 'aa' | 'arty' | 'support' | 'fortify';
 /** Стратегия стороны: наступление, удержание или всё для обороны */
 export type Stance = 'attack' | 'hold' | 'defend';
 interface Ai {
@@ -43,6 +43,7 @@ interface Ai {
   /** есть ли траектория для выстрела (не упираемся ли в стену) */
   clear: boolean; /** таймер проверки прямой видимости */ los: number;
   /** таймер уклонения после попадания */ dodge: number; /** счётчик неудачных распутываний */ stuckN: number;
+  /** таймер земляных работ: окопы и укрепления */ dig: number;
 }
 
 export interface Unit {
@@ -67,7 +68,7 @@ export interface Shot { id: number; w: WeaponDef; x: number; y: number; z: numbe
 type Role = 'assault' | 'pilot' | 'defend' | 'engineer' | 'guard';
 export interface Wish { kind: 'veh' | 'inf'; id: string; at: 'base' | 'front' | 'post'; cost: number }
 export interface Person { id: number; name: string; team: Team; human: boolean; role: Role; state: 'dead' | 'choose' | 'money' | 'order' | 'alive'; t: number; total: number; wish: Wish | null; unit: Unit | null; kills: number; deaths: number }
-export interface TeamState { budget: number; got: number; spent: number; kills: number; lost: number; hq: Unit; bld: Unit[]; used: Record<GroupId, number>; buildT: number; lane: number; laneT: number; stance: Stance; stanceT: number }
+export interface TeamState { budget: number; got: number; spent: number; kills: number; lost: number; hq: Unit; bld: Unit[]; used: Record<GroupId, number>; buildT: number; lane: number; laneT: number; stance: Stance; stanceT: number; /** уже получила экстренную поддержку */ aid: boolean }
 export interface FeedItem { id: number; t: number; a?: string; at?: Team; b?: string; bt?: Team; text?: string; me?: boolean }
 
 export interface Hooks {
@@ -183,11 +184,11 @@ export class Sim {
         this.add(u);
         return u;
       });
-      return { budget: RULES.startBudget, got: RULES.startBudget, spent: 0, kills: 0, lost: 0, hq: bld[0], bld, used: Object.fromEntries(GROUP_IDS.map((g) => [g, 0])) as Record<GroupId, number>, buildT: rr(6, 14), lane: Math.floor(R() * 3), laneT: rr(40, 80), stance: 'hold' as Stance, stanceT: rr(15, 35) };
+      return { budget: RULES.startBudget, got: RULES.startBudget, spent: 0, kills: 0, lost: 0, hq: bld[0], bld, used: Object.fromEntries(GROUP_IDS.map((g) => [g, 0])) as Record<GroupId, number>, buildT: rr(6, 14), lane: Math.floor(R() * 3), laneT: rr(40, 80), stance: 'hold' as Stance, stanceT: rr(15, 35), aid: false };
     }) as [TeamState, TeamState];
     for (const p of this.persons) { p.unit = null; p.wish = null; p.state = 'choose'; p.t = p.human ? 0 : rr(0.2, 9); p.kills = p.deaths = 0; }
     for (const t of [0, 1] as Team[]) for (const [id, lx, lz] of [['taa', -40, 48], ['taa', 64, 34], ['tmg', -22, 82], ['tmg', 22, 82], ['tat', 34, 92]] as [string, number, number][]) { const [x, z] = toWorld(t, lx, lz); this.putStruct(t, STR[id], x, z, baseYaw(t), 1); }
-    this.say({ text: 'Государства выделили по $1 000 000. Война началась' });
+    this.say({ text: `Государства выделили по $${RULES.startBudget.toLocaleString('ru-RU')}. Война началась` });
   }
 
   private make(team: Team, kind: Unit['kind'], key: string, name: string, x: number, z: number, yaw: number, hp: number, armor: number, fm: Unit['fm']): Unit {
@@ -197,7 +198,7 @@ export class Sim {
       hp, max: hp, armor, spd: 0, turn: 1, r: (model.hx + model.hz) * 0.46, h: model.h, hx: model.hx, hz: model.hz,
       ty: 0, tp: 0, turret: !!model.piv.turret, tr: 1.7, gy: tp ? tp[1] : model.h * 0.6, ws: [], wi: 0, rg: 0, ra: 0, boost: 1, recoil: 0, shotAt: -9, mzI: 0,
       model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0,
-      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0 },
+      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14) },
     };
   }
 
@@ -823,6 +824,12 @@ export class Sim {
         if (t.kind === 'bld' && d < 34) thr = 0;
       } else if (fight && a.mode === 'arty') thr = 0;
     } else { a.hold = Math.max(0, a.hold - dt); if (u.turret) { u.ty *= 1 - Math.min(1, dt * 1.5); u.tp += (0 - u.tp) * Math.min(1, dt * 1.5); } }
+    // окопы: обороняющаяся пехота ставит мешки перед собой
+    if (foot && a.mode === 'defend' && thr <= 0 && (a.dig -= dt) <= 0) {
+      a.dig = rr(11, 19);
+      const bx = u.x + Math.sin(u.yaw) * rr(4, 7), bz = u.z + Math.cos(u.yaw) * rr(4, 7);
+      this.build(u.team, 'bag', bx, bz, u.yaw);
+    }
     // только что получили урон — рывком боком, пока не стихнет
     if (a.dodge > 0) {
       a.dodge -= dt;
@@ -1046,7 +1053,39 @@ export class Sim {
         if (u.team !== s.team || u.dead || u === s) continue;
         const d = Math.hypot(u.x - s.x, u.z - s.z);
         if (s.str?.radar) { if (d < s.str.radar && u.ra > u.rg) u.boost = 1.35; continue; }
-        if (d < 20 && u.kind !== 'bld') { u.sup = 1; if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + (s.veh?.heal ?? s.str!.heal!) * 0.5); }
+        // ремонтники чинят и здания — база восстанавливается после бомбёжки
+        if (d < 26 && u.kind === 'bld') { if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + (s.veh?.heal ?? s.str!.heal!) * 0.4); continue; }
+        if (d < 20) { u.sup = 1; if (u.hp < u.max) u.hp = Math.min(u.max, u.hp + (s.veh?.heal ?? s.str!.heal!) * 0.5); }
+      }
+      // сапёры: чинят воронки, поднимают разрушенные здания, заранее укрепляют будущую линию фронта
+      for (const s of this.units) {
+        if (s.dead || s.kind !== 'veh' || s.veh?.cls !== 'eng' || s.built < 1) continue;
+        if ((s.ai.dig -= 0.5) > 0) continue;
+        s.ai.dig = rr(2.5, 5);
+        const cr = this.world.repair(s.x, s.z, 15);
+        if (cr) { this.on.terrain?.(cr); continue; }
+        let done = false;
+        for (const b of this.teams[s.team].bld) {
+          if (!b.dead || Math.hypot(b.x - s.x, b.z - s.z) > 20) continue;
+          s.ai.mode = 'fortify'; s.ai.px = s.x; s.ai.pz = s.z; // стоят на месте и чинят
+          b.hp += b.max * 0.03;
+          if (b.hp >= b.max * 0.4) {
+            b.dead = false; b.hp = Math.max(b.hp, b.max * 0.4); b.deadT = 0;
+            if (b.solid) b.solid.dead = false;
+            this.say({ text: `${b.name} ${FACTIONS[s.team].gen}: сапёры восстановили` });
+          }
+          done = true; break;
+        }
+        if (done) continue;
+        // фронт скоро дойдёт — сапёры укрепляют позицию заранее, пока их прикрывают обороняющиеся
+        const T = this.teams[s.team], line = 318 + (s.team ? -1 : 1) * this.front[T.lane];
+        const [zx, zz] = this.along(s.team, T.lane, clamp(line - 46, 18, 330));
+        if (Math.hypot(s.x - zx, s.z - zz) > 70) { s.ai.mode = 'fortify'; s.ai.px = zx + rr(-14, 14); s.ai.pz = zz + rr(-9, 9); continue; }
+        const id = pickOf(['bag', 'bag', 'tmg', 'taa', 'bunk', 'rep']);
+        const side = R() < 0.5 ? 1 : -1;
+        const bx = s.x + Math.sin(s.yaw + Math.PI / 2) * rr(5, 9) * side, bz = s.z + Math.cos(s.yaw + Math.PI / 2) * rr(5, 9) * side;
+        if (this.build(s.team, id, bx, bz, baseYaw(s.team)) === null) continue;
+        s.ai.mode = 'support';
       }
       for (const t of [0, 1] as Team[]) {
         const used = this.teams[t].used;
@@ -1076,6 +1115,15 @@ export class Sim {
         this.on.fund?.(sum);
       }
       this.tickStance(dt);
+      // разгромленная сторона получает экстренную поддержку раз за игру
+      for (const t of [0, 1] as Team[]) {
+        const T = this.teams[t];
+        if (!T.aid && this.land(t) < 0.4) {
+          T.aid = true; T.budget += RULES.comeback; T.got += RULES.comeback;
+          this.say({ text: `${FACTIONS[t].name} на грани поражения — государство выделило экстренную поддержку $${RULES.comeback.toLocaleString('ru-RU')}` });
+          this.on.fund?.(RULES.comeback);
+        }
+      }
       this.tickPersons(dt);
       this.tickBuild(dt);
       this.tickFront(dt);
