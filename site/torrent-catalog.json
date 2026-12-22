@@ -6,10 +6,10 @@
     "games": 241,
     "storefront": 25,
     "collection": 216,
-    "files": 3161,
-    "totalBytes": 115482818,
-    "chunks": 641,
-    "blockedFiles": 5
+    "files": 3237,
+    "totalBytes": 121534883,
+    "chunks": 664,
+    "blockedFiles": 6
   },
   "games": [
     {
@@ -21,11 +21,11 @@
       "play": "jackal-island/index.html",
       "cover": "jackal-island/cover.svg",
       "dir": "jackal-island",
-      "infoHash": "269e0f31ef26f8288f78e931a5885717da395f3ad43486c92038100b3d81c9d3",
-      "totalSize": 1414532,
+      "infoHash": "4c33503824446f6a0f51543cb632f200a973862759f55dcdd261fec4762fccd3",
+      "totalSize": 7466597,
       "chunkSize": 262144,
-      "chunkCount": 6,
-      "fileCount": 52,
+      "chunkCount": 29,
+      "fileCount": 128,
       "files": [
         {
           "path": "LICENSE",
@@ -39,23 +39,33 @@
         },
         {
           "path": "game.bundle.js",
-          "size": 234299,
-          "sha256": "7d1b04666e273079606134f52691b225ee97dc9dbb75a04e014d6bd93e0c629f"
+          "size": 323998,
+          "sha256": "1b85586e738cecf9488c3f0d12ad1b3ee3bad0264da5bca3e6d02d42fd32ae55"
         },
         {
           "path": "index.html",
-          "size": 11590,
-          "sha256": "b7b508530e6366156b03a269a463d6fe30ff6e53177e37db3dbdf1b1fe7ba0aa"
+          "size": 11689,
+          "sha256": "9ab9752dc34b9c234b1ccb7046898f2903f676c5db34bb39ccdfc5164826d24a"
+        },
+        {
+          "path": "models-inbox/interactive-minecraft-weapon-scene (2).zip",
+          "size": 335509,
+          "sha256": "c6846fd09b0c42952d40ccc9359ddaf44d743dc29e50d6f6aa39e61f09129aed"
+        },
+        {
+          "path": "models-inbox/interactive-minecraft-weapon-scene.zip",
+          "size": 4952011,
+          "sha256": "ec817d655154ec5d269185edc5558c5f8441b74a434512ad95461808652db84a"
         },
         {
           "path": "package.json",
-          "size": 261,
-          "sha256": "6b3f0802100877871aa02324da5ab87e8b5b6a2071504e134b4df83fc0fd7332"
+          "size": 374,
+          "sha256": "fef41bb519a38f46679f578182e811ff84a7d451aeee68a193c9f62eec8c522e"
         },
         {
           "path": "src/audio/audio.js",
-          "size": 15326,
-          "sha256": "605c2e2fc3b3e95df052deb0f85a90d5a71f113fe45eb9f2f85b26d22724c6b0"
+          "size": 23387,
+          "sha256": "b59958b06fd24aea43082797a72ee7d2b05c732d42012d3ab66c8af1b05aed38"
         },
         {
           "path": "src/core/clock.js",
@@ -64,8 +74,8 @@
         },
         {
           "path": "src/core/constants.js",
-          "size": 680,
-          "sha256": "6a93a6e376df55ec2d1d154835d5e7598faee31bcaff6a0f22326fd9c59881f4"
+          "size": 1009,
+          "sha256": "c06f75ddda895543733eaa7555440cb8c56dd8a48518251092aed1b1df4bf039"
         },
         {
           "path": "src/core/events.js",
@@ -83,19 +93,39 @@
           "sha256": "79e4e6375518d272245e9588532cb1b7b40ff155a175266bd51da374328a7176"
         },
         {
+          "path": "src/data/arsenal.js",
+          "size": 32945,
+          "sha256": "ca5d2c793a0698743cd1563c4afb29a2cc22f86c50568c43115963f9564ead4e"
+        },
+        {
+          "path": "src/data/reloads.js",
+          "size": 24608,
+          "sha256": "bfc15a9c474649efbc9a32c92601eccd370d44f8fc779b815b186d82209733f3"
+        },
+        {
+          "path": "src/data/timeline.js",
+          "size": 1408,
+          "sha256": "7add8a0e37cb93e17186f97765951b7b3c0b20a244eb1fe8542d7095edc8df24"
+        },
+        {
           "path": "src/game/ai.js",
           "size": 16155,
           "sha256": "f183d604d35f28aa7fa4c2eab277c2f982c66b8470272139346eb1ae8bd74ea1"
         },
         {
           "path": "src/game/combat.js",
-          "size": 10519,
-          "sha256": "89d3be7a956ba2df8b0355c91b795ea33fff7735442eb45ff27ce5902f5e815b"
+          "size": 12772,
+          "sha256": "96a2d491f4abe4645f8a482b6671c8fa3fdfdfa37df23c8958c50aa677669c56"
         },
         {
           "path": "src/game/game.js",
-          "size": 27768,
-          "sha256": "1900da5488bc4154d0853f4420572bafe33b7bd9d2a2f19ee267487158fb53f1"
+          "size": 33863,
+          "sha256": "041a993d0a11e4e832c48f6d6d9ebbee66d5b4b23584ae46579c3ccc8e186f81"
+        },
+        {
+          "path": "src/game/gunanim.js",
+          "size": 1399,
+          "sha256": "f949b1b82d9627b9f215c7e7d0e467208a30d8c24f1fed11d7210e3dccc34106"
         },
         {
           "path": "src/game/inventory.js",
@@ -104,18 +134,18 @@
         },
         {
           "path": "src/game/items.js",
-          "size": 4297,
-          "sha256": "b9ca3b7c149e9f5faa3d39947348e823f0ab9d9a9aaae208827d59aff54fd59e"
+          "size": 3806,
+          "sha256": "4921b21e4a002fcb897e5ef74030df009d964f44263158280190e7bfad182d66"
         },
         {
           "path": "src/game/loot.js",
-          "size": 1717,
-          "sha256": "0dd18e0f4a2ab1f1a4cfc155a7b6235cdcff8243433c433f7bb89c2ceb766b35"
+          "size": 2905,
+          "sha256": "cb352454b6e86c8369f40807104254f4828d338bce1f4b5d7912a069400b1627"
         },
         {
           "path": "src/game/mobs.js",
           "size": 3846,
-          "sha256": "9c5fa8438c7e8d3c0f5f12c37b2ca00f80f461119c64e401f735f0e5e7b23c14"
+          "sha256": "3fc62daec0097cf46412040d7745a0b46a4c424e780c92df2c7befe724a13c53"
         },
         {
           "path": "src/game/physics.js",
@@ -124,13 +154,13 @@
         },
         {
           "path": "src/game/player.js",
-          "size": 19920,
-          "sha256": "49720f7cbc6a4782470e8ee2eee52a3b407950adcda6d104cb1d03bfe84bab90"
+          "size": 21331,
+          "sha256": "a56155fc65d2eb897b6e35b86be70aa14f8e15f455b08aa0e15e8ec3571bebc0"
         },
         {
           "path": "src/game/recipes.js",
-          "size": 3143,
-          "sha256": "8437a4ba5c1ff688d88828565e387c5304bff8c7ab37692ee4080f288e4fe53a"
+          "size": 3528,
+          "sha256": "43daa7bff16f8e001e6dba7aafbf72b1493a0cb66744df15a0b2a7c97f665631"
         },
         {
           "path": "src/game/story.js",
@@ -138,9 +168,34 @@
           "sha256": "e095dedcf3a4d6992581416bbe1ce0773692282d0e57d870e6df7262f69bcdd9"
         },
         {
+          "path": "src/game/weapons.js",
+          "size": 5533,
+          "sha256": "ec10de1f07b9bcbf98a7fc92e3f2310b5d99288b122069542756ef2785e5e6ee"
+        },
+        {
+          "path": "src/game/weather.js",
+          "size": 2800,
+          "sha256": "2763971195bb046ce332f0b4083d94176409af48a9569552f3ca51a0769566b1"
+        },
+        {
           "path": "src/main.js",
-          "size": 13416,
-          "sha256": "8da16d26268f74bd19004f32b395325d44e631add7f24f9d962e2d6f0544235b"
+          "size": 13435,
+          "sha256": "559e9f8193a4d129d6f8b686412098b027b0dd9aab2f8ffe331d4b59c64d63c4"
+        },
+        {
+          "path": "src/render/blockmodels.js",
+          "size": 4314,
+          "sha256": "a9798a116d307c4105e1270d052531c71c76a3a90009589021a926626a171ce2"
+        },
+        {
+          "path": "src/render/boxes.js",
+          "size": 1533,
+          "sha256": "b16b7cf2ce4d64ade78ebbbc9c58eb226725a0e48692449a36c5422ae0fbcfd2"
+        },
+        {
+          "path": "src/render/decor.js",
+          "size": 5147,
+          "sha256": "011eac395b38872e11c4034212a76f0db5072461a1763011b530a5f78594e843"
         },
         {
           "path": "src/render/effects.js",
@@ -148,44 +203,59 @@
           "sha256": "cecdd7e3966c0fd094961fffeadc1a505cf02bb4bf83a1d71393aec964454ae7"
         },
         {
+          "path": "src/render/guns.js",
+          "size": 6679,
+          "sha256": "7e1e953fee99e610ff71b7a85de56525a418f7b0717aa70883cc275e641661ef"
+        },
+        {
           "path": "src/render/icons.js",
-          "size": 10257,
-          "sha256": "5f59394c375c1b30a0c16070dbc8229953d56ddab6300c5a36142f275c9e056e"
+          "size": 10167,
+          "sha256": "2059a39a4898086956a254bd36a4c297dffb04c44ad2ee1d3d7ece47c6ade718"
         },
         {
           "path": "src/render/materials.js",
-          "size": 4679,
-          "sha256": "8491700049fe826e3040f7062d330a01b1b66e0fdfb8aea93bfb78deb3767ba9"
+          "size": 5235,
+          "sha256": "54129fb4f64d52f89715786bccbede4996d1e4970bdfb75ab01efd656aea03a8"
         },
         {
           "path": "src/render/mesher.js",
-          "size": 10652,
-          "sha256": "be9654aa53d12d3ce749f468e65d39b2f4a242d9e214a1bfdc1350d405f24ebe"
+          "size": 11596,
+          "sha256": "1b9d0d30fe6655cbe232c52f0823144b5d1e2cd1d146e8c00fc7935cfa5ed70c"
         },
         {
           "path": "src/render/models.js",
-          "size": 16997,
-          "sha256": "f9c7db9dd2387b59759dfc534632edbefd9e7a1a7ca7ba3006f34d5b9d88c8c1"
+          "size": 13687,
+          "sha256": "4f712d5d632be7a76883908eae03a7cc2cebf285a9980756ddcdb0db66a30bc2"
         },
         {
           "path": "src/render/renderer.js",
-          "size": 37403,
-          "sha256": "1702082ed0bd6c075d2a20d1a508fb28f8b0e8862c64bec1230290f678eb2592"
+          "size": 35314,
+          "sha256": "51a430a2ecd351e47ce5cd22c0546e1e0bc093783654afb05100f913a29d0df2"
         },
         {
           "path": "src/render/sky.js",
-          "size": 7781,
-          "sha256": "2a9e8f980884e40e0fa182036077ecceef1197cba0f8717bfa03db97167321c9"
+          "size": 9363,
+          "sha256": "31104f3258cd3bfc364059272adb6439a29061c01ee88b5f1335e82d7b89f7bb"
         },
         {
           "path": "src/render/textures.js",
-          "size": 20491,
-          "sha256": "fb0ab3b283d489ae11f3d7d5459b3c917382608bc71810c5025ae376c884bc24"
+          "size": 23435,
+          "sha256": "4ed1bdf0f3cbe0d936aa7dd4b1079ed86c8f1b1d495e74ca84faf540ca02fcc4"
+        },
+        {
+          "path": "src/render/viewmodel.js",
+          "size": 17542,
+          "sha256": "c8227e29de2bf03a623615e3c7c68d406e1e3e892011622d4db9b5092a78773c"
+        },
+        {
+          "path": "src/render/weather.js",
+          "size": 1990,
+          "sha256": "2b6ab013c7c8b080e934242c3508d952e3896b99a38181554ab9c276889eee1b"
         },
         {
           "path": "src/ui/icons.js",
-          "size": 3626,
-          "sha256": "3aa17994a332cedf08ed94aad181a0a3b1cc25467b86f10c482227a38b1e5115"
+          "size": 8261,
+          "sha256": "16c240ed5d82480fa6fa7c313ff8ec83c5dfe2dc17fc8893e5c6cad5b2b0388e"
         },
         {
           "path": "src/ui/input.js",
@@ -194,13 +264,13 @@
         },
         {
           "path": "src/ui/ui.js",
-          "size": 28533,
-          "sha256": "4885f1090918102d14e3e0da64721fcc2fe1a08631d8b583ecf68907b736cabf"
+          "size": 29293,
+          "sha256": "a828f40a6b6f9fc05886d0ca19209bb8c0b8af8a90238361efd34d99911f0718"
         },
         {
           "path": "src/world/blocks.js",
-          "size": 9302,
-          "sha256": "5b62fff6f27bc9d69b5f61893137338ed142458235676a9d2653b98c96abc51c"
+          "size": 10156,
+          "sha256": "c82e836bfacc64b7bbee3d57f61ad64adbc749ac2953fc7ebb886ad86e53ddeb"
         },
         {
           "path": "src/world/light.js",
@@ -219,18 +289,18 @@
         },
         {
           "path": "src/world/sites.js",
-          "size": 1239,
-          "sha256": "1ec5b0fd882e4bfc5f6a57a44311fc59cc33ba96ba87494926c99a4ab1297f10"
+          "size": 2132,
+          "sha256": "c4168d96d490b38e582a1018046d21f9b23546f1069b9b12f3319087f5cb0693"
         },
         {
           "path": "src/world/structures.js",
-          "size": 25661,
-          "sha256": "e82e30ec5254f4e63812f0da8a0178f2ca16edbebc70bed3d36bf239396f93d4"
+          "size": 36534,
+          "sha256": "eb4d87d94077c471c284fcb48093bcd04016107b20c97c60c71a2402d5d18fa4"
         },
         {
           "path": "src/world/terrain.js",
-          "size": 11503,
-          "sha256": "336130f540c8f375f20f98b9adc838e8867fd896c6cfdb99a35f4f8e5c71a127"
+          "size": 12263,
+          "sha256": "888c6cb4b095ca9ecf8691da2b733999ce392cf99b859345eedf2eeee2c611e3"
         },
         {
           "path": "src/world/world.js",
@@ -239,8 +309,8 @@
         },
         {
           "path": "style.css",
-          "size": 16625,
-          "sha256": "0cd0891ee6d0071b6bb66f908394c0ddd37fc484d6bc57a30fd2002fedc0a12d"
+          "size": 16875,
+          "sha256": "a949450c993d803936f9397d88ac833e38ca23b21190d8f965e9a37d08df69bf"
         },
         {
           "path": "tools/build.mjs",
@@ -286,11 +356,328 @@
           "path": "vendor/three.min.js",
           "size": 742866,
           "sha256": "0fed30c6bdfe79c1272c478dd2194e5f37fb91fb7b4607ddcfbb6a1b8a5b3988"
+        },
+        {
+          "path": "zone-app/OFL.txt",
+          "size": 4377,
+          "sha256": "f69c147003e052dbc9d96c40a9f73647e72766cfda95a597b94ed827fe25acb1"
+        },
+        {
+          "path": "zone-app/index.html",
+          "size": 710,
+          "sha256": "5f11fa0b01f722528a05311aae90168984929ca3651be61a0fe71514d32e2317"
+        },
+        {
+          "path": "zone-app/package.json",
+          "size": 950,
+          "sha256": "ab47611072578f70496cc58bc57dd0fe196b5af7f15959faab8ea880079876ed"
+        },
+        {
+          "path": "zone-app/src/App.tsx",
+          "size": 113,
+          "sha256": "44d161ac7c022d49d3105d4f4a1fd9c7f6d04b1e44c9dd2cc957dce50bf9d8b6"
+        },
+        {
+          "path": "zone-app/src/assets/fonts/OFL.txt",
+          "size": 4377,
+          "sha256": "f69c147003e052dbc9d96c40a9f73647e72766cfda95a597b94ed827fe25acb1"
+        },
+        {
+          "path": "zone-app/src/assets/fonts/monocraft-bold.woff2",
+          "size": 18796,
+          "sha256": "0ed2cb5c1e2cad58f083e72f793a4f26d9cb28bd4eeffe70549cb54da1f6a13f"
+        },
+        {
+          "path": "zone-app/src/assets/fonts/monocraft.woff2",
+          "size": 8092,
+          "sha256": "57ddaab026219c62753a0d4f7605e6a454bcb5c333cf7c5cee98c906e0e9ec30"
+        },
+        {
+          "path": "zone-app/src/components/ActionBar.tsx",
+          "size": 3533,
+          "sha256": "4fa141efbab1e9e49927b6178da448fd43bf1fe210e54f50a9c5a489be0fbf09"
+        },
+        {
+          "path": "zone-app/src/components/ArsenalView.tsx",
+          "size": 10727,
+          "sha256": "f476d40ba8a721a78e46c2a28708d7409e0f7edcd8025adea81e7b59f316e483"
+        },
+        {
+          "path": "zone-app/src/components/Hotbar.tsx",
+          "size": 2020,
+          "sha256": "750d2747b01a7fa54ff0f69d7d7940d3afc1e8cd0a9681ea78071e65862f8e75"
+        },
+        {
+          "path": "zone-app/src/components/InfoPanel.tsx",
+          "size": 3883,
+          "sha256": "22dd4f3c2cf0fbb39cedd5ca81067d67e2187369a572fc3fcf39fb0bbae30852"
+        },
+        {
+          "path": "zone-app/src/components/ui.tsx",
+          "size": 1973,
+          "sha256": "c0847bace8e6589711d6cb5281d9e9d225ca29c16b7364dd018a266ddb28424d"
+        },
+        {
+          "path": "zone-app/src/components/zone/MiniMap.tsx",
+          "size": 2391,
+          "sha256": "39f557cc821eaabd93752a2c862059d0d3e1c9bb651829c925b9c224dab43591"
+        },
+        {
+          "path": "zone-app/src/components/zone/StoryTracker.tsx",
+          "size": 1334,
+          "sha256": "bad3b419829593975f67e7e17fea5e6d4fa09a1d2deebebc34c75667c2259613"
+        },
+        {
+          "path": "zone-app/src/components/zone/SurvivalPanel.tsx",
+          "size": 3914,
+          "sha256": "1a8c57ce0726ec75c772772f5deae4b77f67599036f10f563c34b3692c39813a"
+        },
+        {
+          "path": "zone-app/src/components/zone/TouchControls.tsx",
+          "size": 3071,
+          "sha256": "243127fde93c3135e7b0342753e1125527d84f78672a8109d7778341e02633ce"
+        },
+        {
+          "path": "zone-app/src/components/zone/WalkHud.tsx",
+          "size": 4135,
+          "sha256": "61235ebfee3aa39b0261dc761f6327824652cd027265807b297af090fc9a579f"
+        },
+        {
+          "path": "zone-app/src/components/zone/ZoneView.tsx",
+          "size": 19080,
+          "sha256": "bddc9705d204098e9b64239a94ae03c362268f85fcf5fe96142902aa94a433d7"
+        },
+        {
+          "path": "zone-app/src/game/arsenal.ts",
+          "size": 19234,
+          "sha256": "cd0889bea0c0df0c68a3ea810c5595be16d408f8b46d958cb98efe741622f605"
+        },
+        {
+          "path": "zone-app/src/game/audio.ts",
+          "size": 6871,
+          "sha256": "c5a4f38b0b8ff886fcf3f0a56f455a2845bd0be7f5d33c767d4bd8ad0128bd3c"
+        },
+        {
+          "path": "zone-app/src/game/characters.ts",
+          "size": 14685,
+          "sha256": "ab3a892a29260f1eade163fcfcb88eaef94e154cec9e6a6169af19a1c0d87194"
+        },
+        {
+          "path": "zone-app/src/game/constants.ts",
+          "size": 993,
+          "sha256": "9ae77c0d8249b8f3b1a0eece68682ab99fb0185657484866d67d088816f658f3"
+        },
+        {
+          "path": "zone-app/src/game/effects.ts",
+          "size": 11752,
+          "sha256": "8142c7e55fd3de89b5426be9c03989e2650e6591bdd4e6ec1cc5e3fcf44d11bd"
+        },
+        {
+          "path": "zone-app/src/game/icons.ts",
+          "size": 2613,
+          "sha256": "06e8a8b6254232063482330372fa5205c08a08f72c4fbe95f073bb2de3f99499"
+        },
+        {
+          "path": "zone-app/src/game/reloads.ts",
+          "size": 25641,
+          "sha256": "3a85e1976eb6d57705456a44b88a5f7fc965de3f01755131e51f1a1574a336a2"
+        },
+        {
+          "path": "zone-app/src/game/rig.ts",
+          "size": 4701,
+          "sha256": "d0f460f801140895c41976fae312f6c28b67883527c698919f9cfe8f1a005c12"
+        },
+        {
+          "path": "zone-app/src/game/station.ts",
+          "size": 16520,
+          "sha256": "e4f611d8fff6da80f11594e04b6fabeb9f99c6ef0aae6f2cc414eca52ebf35b0"
+        },
+        {
+          "path": "zone-app/src/game/textures.ts",
+          "size": 6756,
+          "sha256": "e7fcf586eaa6705c3a8a9db42eb9c5037291a6a4f3f51c51df2814c28c1e4a7a"
+        },
+        {
+          "path": "zone-app/src/game/timeline.ts",
+          "size": 2586,
+          "sha256": "4cb79a2188314e9d28b0a4084014cbf723644107f11de04b12a4fb9969af94b5"
+        },
+        {
+          "path": "zone-app/src/game/voxel.ts",
+          "size": 2839,
+          "sha256": "e5fc80ecc96b7d36d84b7da485c207e477fdfa9071320357d27108694dddc9a7"
+        },
+        {
+          "path": "zone-app/src/game/weapons.ts",
+          "size": 45683,
+          "sha256": "1f5b7728ae9f486ead055be9305ee80344d7d474b21b11f9d4916e5008f09634"
+        },
+        {
+          "path": "zone-app/src/game/world.ts",
+          "size": 22710,
+          "sha256": "85a0f9922573baffa589be1e237ff56287adccf098192ae7088c92443499509e"
+        },
+        {
+          "path": "zone-app/src/index.css",
+          "size": 5732,
+          "sha256": "4de323a10b0dbe0c334fe07aaec7f09cb2aab38955a40b91544e4576485bacef"
+        },
+        {
+          "path": "zone-app/src/main.tsx",
+          "size": 230,
+          "sha256": "f268dc44f71240012de0cfb1569d8ac906265cccd45eb3a99059c1a663d2f830"
+        },
+        {
+          "path": "zone-app/src/utils/cn.ts",
+          "size": 169,
+          "sha256": "d1f1e0d62cb8d8d1e04c26e14de842d8a151f75812d81b046c65b5d1fe8e4b27"
+        },
+        {
+          "path": "zone-app/src/zone/atmosphere.ts",
+          "size": 21484,
+          "sha256": "818898dd27ba719b5d6323f2072154b6da052d4b64d2de91450cbf2521d0a972"
+        },
+        {
+          "path": "zone-app/src/zone/blockTextures.ts",
+          "size": 19806,
+          "sha256": "35b6f17132c96ab920ebe78d06efb2d4529995a6c5792e3f22bb393843bf9c67"
+        },
+        {
+          "path": "zone-app/src/zone/blocks.ts",
+          "size": 7603,
+          "sha256": "a2c99fd91f4c127418fe29a9089ded610671dac344a3631c2a0cbf71666f9e9d"
+        },
+        {
+          "path": "zone-app/src/zone/builder.ts",
+          "size": 6506,
+          "sha256": "fd64bd26537283bfcb89c589d855b13bbf62b955de661b889bf2be50827145e1"
+        },
+        {
+          "path": "zone-app/src/zone/city.ts",
+          "size": 18278,
+          "sha256": "ab8070aad1b50d2cb7285fddec45a5eb76d81de22d8c609807f296519e10c407"
+        },
+        {
+          "path": "zone-app/src/zone/collision.ts",
+          "size": 3736,
+          "sha256": "947f9f2ee9904a2aaee137157a9e7d86d17fffc328bde04e9a91deb9cd57adfd"
+        },
+        {
+          "path": "zone-app/src/zone/creatures.ts",
+          "size": 18185,
+          "sha256": "210d07b15e77326539fe71c11d0389a694357bdf56bf30d12d8c0e3e4fbb20c2"
+        },
+        {
+          "path": "zone-app/src/zone/nature.ts",
+          "size": 7063,
+          "sha256": "3a5940155518d68199f002f27dcff435f0da7f42e01423dadd578e3b085c92c9"
+        },
+        {
+          "path": "zone-app/src/zone/outskirts.ts",
+          "size": 22346,
+          "sha256": "71823c8f78f3aea454bfa36110beec99fae714fc10eebaef31e0e0eaa44e13f4"
+        },
+        {
+          "path": "zone-app/src/zone/plant.ts",
+          "size": 14598,
+          "sha256": "0da59f60d74663d687a4503926652903bc1432bd98e44f8fe4cb59d6ac286468"
+        },
+        {
+          "path": "zone-app/src/zone/pois.ts",
+          "size": 12737,
+          "sha256": "f1d85bc893fe9d489162e368c3bb1580e2192b512794b7565ebacc51ecd9c1e3"
+        },
+        {
+          "path": "zone-app/src/zone/props.ts",
+          "size": 13624,
+          "sha256": "831b79d8d8d66d594d2ef194f4a33883288e95f659f9d5969977cd9959a63b61"
+        },
+        {
+          "path": "zone-app/src/zone/questGivers.ts",
+          "size": 2923,
+          "sha256": "17bdbef90096dd272ed430e3987ebf7820fe956a9cd1ae5da582758ed598df85"
+        },
+        {
+          "path": "zone-app/src/zone/radiation.ts",
+          "size": 364,
+          "sha256": "cbf18e76f3295b059ce53bb723e22de0bcd3530c9931414cf4170eed88efe3b7"
+        },
+        {
+          "path": "zone-app/src/zone/rides.ts",
+          "size": 7700,
+          "sha256": "675ecae0b1ebce63363b034e6e0344d456f4ca149e1bc844b1b413305dcd537d"
+        },
+        {
+          "path": "zone-app/src/zone/story.ts",
+          "size": 3908,
+          "sha256": "50dd68414f2bc16f542472b73ced17b4ef6df852b0fe6d96a7f33a45aa5964c9"
+        },
+        {
+          "path": "zone-app/src/zone/survival.ts",
+          "size": 2977,
+          "sha256": "02645acb1a8d777bd480ccd313594ea1a3dcf7e056c518af9f4c87545be3a5ef"
+        },
+        {
+          "path": "zone-app/src/zone/survivalSave.ts",
+          "size": 2834,
+          "sha256": "7e544db7609f92fc6a48ca15f3c4d83be4abf397f241e400ef87cd07ba3fad63"
+        },
+        {
+          "path": "zone-app/src/zone/terrain.ts",
+          "size": 10491,
+          "sha256": "7c2e151fd40a843a836c4cb0aa5f67b66cf6189612ff5ce5419361da324392ff"
+        },
+        {
+          "path": "zone-app/src/zone/viewmodel.ts",
+          "size": 10947,
+          "sha256": "9c14491317951c792cedb40cee74123ac75ad48e71276ceb46e05cc8fec8f46c"
+        },
+        {
+          "path": "zone-app/src/zone/voxelMaterial.ts",
+          "size": 5136,
+          "sha256": "f7c38628d1d7543f674147a7e874a6efc6b9fc583ffc273b55b7397ae43f4b5f"
+        },
+        {
+          "path": "zone-app/src/zone/voxels.ts",
+          "size": 20820,
+          "sha256": "e341edf96e055891e19d54b35048d118e3f7c3e0eed91710219465360c50739a"
+        },
+        {
+          "path": "zone-app/src/zone/walker.ts",
+          "size": 5325,
+          "sha256": "17168a4016a35d8b672904ec8c71488530c8881fe799701114301c48bde4a1ce"
+        },
+        {
+          "path": "zone-app/src/zone/worldgen.ts",
+          "size": 2991,
+          "sha256": "e7ad023746c1e4dc6b87f4249577c8150625bf873a903623b6351f2d52dcaaf7"
+        },
+        {
+          "path": "zone-app/src/zone/zoneSound.ts",
+          "size": 3013,
+          "sha256": "d89691e8365f08a048625ee5a40c65e9f4f647bcb99f1b3bdeac39cc49064ab9"
+        },
+        {
+          "path": "zone-app/tsconfig.json",
+          "size": 681,
+          "sha256": "2a760f56fa49b96935783a2c3b4ce63d67e4547fdace88c4f4361a0c4fc10848"
+        },
+        {
+          "path": "zone-app/vite.config.ts",
+          "size": 657,
+          "sha256": "d990ec14397f28bf654d6bd9b7f524b1963c34a004351ce9480a1a451ef4a23a"
         }
       ],
-      "blocked": [],
-      "blockedCount": 0,
-      "blockedBytes": 0,
+      "blocked": [
+        {
+          "path": "zone-app/src/zone/zone.ts",
+          "rule": "stealer",
+          "kind": "malware",
+          "size": 53306
+        }
+      ],
+      "blockedCount": 1,
+      "blockedBytes": 53306,
       "addedAt": "2026-11-18T00:00:00.000Z"
     },
     {
