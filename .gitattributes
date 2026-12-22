@@ -7,3 +7,7 @@ qwen-home/memory/learning-log.md merge=union
 
 # PlayCanvas embeds shader source in the generated bundle; preserve its whitespace.
 playverse-studio/app.bundle.js whitespace=-blank-at-eol
+
+# Бандл RatCore сравнивается побайтово (build-browser-bundle --check):
+# исходники и бандл обязаны быть LF в рабочей копии независимо от core.autocrlf.
+ratcore/** text eol=lf

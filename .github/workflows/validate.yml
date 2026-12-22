@@ -118,8 +118,18 @@ jobs:
           node isocity/tests/economy-incidents.mjs
       - name: Check that the RatCore browser bundle is up to date (engine is wired into every section)
         run: |
-          node ratcore/tools/build-browser-bundle.mjs --check
-          node game-base/tests/engine.mjs
+          if ! node ratcore/tools/build-browser-bundle.mjs --check > /tmp/ratcore-check.log 2>&1; then
+            cat /tmp/ratcore-check.log
+            echo "::error::RatCore bundle --check failed on $(node -v) ($(uname -sr)): $(tail -n 2 /tmp/ratcore-check.log | tr '\n' ' ')"
+            exit 1
+          fi
+          cat /tmp/ratcore-check.log
+          if ! node game-base/tests/engine.mjs > /tmp/engine-check.log 2>&1; then
+            tail -n 40 /tmp/engine-check.log
+            grep -m 8 '✗' /tmp/engine-check.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          cat /tmp/engine-check.log
       - name: Keep the P2P share catalog in sync with the games, then test torrent and its server
         run: |
           # Любая правка файлов игры обязана обновить каталог раздач: иначе у
