@@ -3,15 +3,296 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 240,
-    "storefront": 24,
+    "games": 241,
+    "storefront": 25,
     "collection": 216,
-    "files": 2963,
-    "totalBytes": 112275601,
-    "chunks": 628,
+    "files": 3161,
+    "totalBytes": 115482818,
+    "chunks": 641,
     "blockedFiles": 5
   },
   "games": [
+    {
+      "gameId": "jackal-island",
+      "title": "ОСТРОВ ШАКАЛОВ",
+      "subtitle": "Воксельный боевик с выживанием и сюжетом",
+      "accent": "#ffc857",
+      "version": "v1.0",
+      "play": "jackal-island/index.html",
+      "cover": "jackal-island/cover.svg",
+      "dir": "jackal-island",
+      "infoHash": "269e0f31ef26f8288f78e931a5885717da395f3ad43486c92038100b3d81c9d3",
+      "totalSize": 1414532,
+      "chunkSize": 262144,
+      "chunkCount": 6,
+      "fileCount": 52,
+      "files": [
+        {
+          "path": "LICENSE",
+          "size": 1190,
+          "sha256": "3a0371a68e12ffdac55c1a1cec7ac24a62c0495b7fbc77418ff6895b36f411f2"
+        },
+        {
+          "path": "cover.svg",
+          "size": 4057,
+          "sha256": "ab8c96bfb8dd05c107c9ac58af9cec21a231d0bf1f9a22608544a5b71d0a8939"
+        },
+        {
+          "path": "game.bundle.js",
+          "size": 234299,
+          "sha256": "7d1b04666e273079606134f52691b225ee97dc9dbb75a04e014d6bd93e0c629f"
+        },
+        {
+          "path": "index.html",
+          "size": 11590,
+          "sha256": "b7b508530e6366156b03a269a463d6fe30ff6e53177e37db3dbdf1b1fe7ba0aa"
+        },
+        {
+          "path": "package.json",
+          "size": 261,
+          "sha256": "6b3f0802100877871aa02324da5ab87e8b5b6a2071504e134b4df83fc0fd7332"
+        },
+        {
+          "path": "src/audio/audio.js",
+          "size": 15326,
+          "sha256": "605c2e2fc3b3e95df052deb0f85a90d5a71f113fe45eb9f2f85b26d22724c6b0"
+        },
+        {
+          "path": "src/core/clock.js",
+          "size": 838,
+          "sha256": "087f2ac694cab39e31bd24d1fe4c1714bfcaab5054594c5a22a71ff70b7ca1f9"
+        },
+        {
+          "path": "src/core/constants.js",
+          "size": 680,
+          "sha256": "6a93a6e376df55ec2d1d154835d5e7598faee31bcaff6a0f22326fd9c59881f4"
+        },
+        {
+          "path": "src/core/events.js",
+          "size": 578,
+          "sha256": "a6e91d1a6388097fe73c4a34ba4f0b5566bf13361b9a93b3d48460e868497ddc"
+        },
+        {
+          "path": "src/core/noise.js",
+          "size": 2246,
+          "sha256": "ff180fec998f5bf56ff4bb870ad99dc4a8ad7665ae8d2555fb4f8e8ba159895b"
+        },
+        {
+          "path": "src/core/random.js",
+          "size": 1164,
+          "sha256": "79e4e6375518d272245e9588532cb1b7b40ff155a175266bd51da374328a7176"
+        },
+        {
+          "path": "src/game/ai.js",
+          "size": 16155,
+          "sha256": "f183d604d35f28aa7fa4c2eab277c2f982c66b8470272139346eb1ae8bd74ea1"
+        },
+        {
+          "path": "src/game/combat.js",
+          "size": 10519,
+          "sha256": "89d3be7a956ba2df8b0355c91b795ea33fff7735442eb45ff27ce5902f5e815b"
+        },
+        {
+          "path": "src/game/game.js",
+          "size": 27768,
+          "sha256": "1900da5488bc4154d0853f4420572bafe33b7bd9d2a2f19ee267487158fb53f1"
+        },
+        {
+          "path": "src/game/inventory.js",
+          "size": 4422,
+          "sha256": "3e6a3fd946e798e5d09f68a67c770963e5a9fa29825fbbf3d38fae6ef380d99e"
+        },
+        {
+          "path": "src/game/items.js",
+          "size": 4297,
+          "sha256": "b9ca3b7c149e9f5faa3d39947348e823f0ab9d9a9aaae208827d59aff54fd59e"
+        },
+        {
+          "path": "src/game/loot.js",
+          "size": 1717,
+          "sha256": "0dd18e0f4a2ab1f1a4cfc155a7b6235cdcff8243433c433f7bb89c2ceb766b35"
+        },
+        {
+          "path": "src/game/mobs.js",
+          "size": 3846,
+          "sha256": "9c5fa8438c7e8d3c0f5f12c37b2ca00f80f461119c64e401f735f0e5e7b23c14"
+        },
+        {
+          "path": "src/game/physics.js",
+          "size": 2981,
+          "sha256": "84f0a734242c086164272ff4c99517131efe4489e4797a10e7fed8cb9a727af8"
+        },
+        {
+          "path": "src/game/player.js",
+          "size": 19920,
+          "sha256": "49720f7cbc6a4782470e8ee2eee52a3b407950adcda6d104cb1d03bfe84bab90"
+        },
+        {
+          "path": "src/game/recipes.js",
+          "size": 3143,
+          "sha256": "8437a4ba5c1ff688d88828565e387c5304bff8c7ab37692ee4080f288e4fe53a"
+        },
+        {
+          "path": "src/game/story.js",
+          "size": 33905,
+          "sha256": "e095dedcf3a4d6992581416bbe1ce0773692282d0e57d870e6df7262f69bcdd9"
+        },
+        {
+          "path": "src/main.js",
+          "size": 13416,
+          "sha256": "8da16d26268f74bd19004f32b395325d44e631add7f24f9d962e2d6f0544235b"
+        },
+        {
+          "path": "src/render/effects.js",
+          "size": 7111,
+          "sha256": "cecdd7e3966c0fd094961fffeadc1a505cf02bb4bf83a1d71393aec964454ae7"
+        },
+        {
+          "path": "src/render/icons.js",
+          "size": 10257,
+          "sha256": "5f59394c375c1b30a0c16070dbc8229953d56ddab6300c5a36142f275c9e056e"
+        },
+        {
+          "path": "src/render/materials.js",
+          "size": 4679,
+          "sha256": "8491700049fe826e3040f7062d330a01b1b66e0fdfb8aea93bfb78deb3767ba9"
+        },
+        {
+          "path": "src/render/mesher.js",
+          "size": 10652,
+          "sha256": "be9654aa53d12d3ce749f468e65d39b2f4a242d9e214a1bfdc1350d405f24ebe"
+        },
+        {
+          "path": "src/render/models.js",
+          "size": 16997,
+          "sha256": "f9c7db9dd2387b59759dfc534632edbefd9e7a1a7ca7ba3006f34d5b9d88c8c1"
+        },
+        {
+          "path": "src/render/renderer.js",
+          "size": 37403,
+          "sha256": "1702082ed0bd6c075d2a20d1a508fb28f8b0e8862c64bec1230290f678eb2592"
+        },
+        {
+          "path": "src/render/sky.js",
+          "size": 7781,
+          "sha256": "2a9e8f980884e40e0fa182036077ecceef1197cba0f8717bfa03db97167321c9"
+        },
+        {
+          "path": "src/render/textures.js",
+          "size": 20491,
+          "sha256": "fb0ab3b283d489ae11f3d7d5459b3c917382608bc71810c5025ae376c884bc24"
+        },
+        {
+          "path": "src/ui/icons.js",
+          "size": 3626,
+          "sha256": "3aa17994a332cedf08ed94aad181a0a3b1cc25467b86f10c482227a38b1e5115"
+        },
+        {
+          "path": "src/ui/input.js",
+          "size": 5514,
+          "sha256": "4d6188cbac0d3dcf2a0753acc7fa2f01b3e5d2babf586b1270b9517e7f357e74"
+        },
+        {
+          "path": "src/ui/ui.js",
+          "size": 28533,
+          "sha256": "4885f1090918102d14e3e0da64721fcc2fe1a08631d8b583ecf68907b736cabf"
+        },
+        {
+          "path": "src/world/blocks.js",
+          "size": 9302,
+          "sha256": "5b62fff6f27bc9d69b5f61893137338ed142458235676a9d2653b98c96abc51c"
+        },
+        {
+          "path": "src/world/light.js",
+          "size": 7511,
+          "sha256": "1ae4c172ad75704b83050513ae6e02ccf2d9229b31c640c3df82f323f7ed680a"
+        },
+        {
+          "path": "src/world/ores.js",
+          "size": 706,
+          "sha256": "d249925d46e7b013c1e557551d6eb09dc680a1fc9eee00b5845864a0e56daa49"
+        },
+        {
+          "path": "src/world/pathfind.js",
+          "size": 4560,
+          "sha256": "933a92d13f47830061a0577a191491bac999dae05496d9e4496abf3ef54619fa"
+        },
+        {
+          "path": "src/world/sites.js",
+          "size": 1239,
+          "sha256": "1ec5b0fd882e4bfc5f6a57a44311fc59cc33ba96ba87494926c99a4ab1297f10"
+        },
+        {
+          "path": "src/world/structures.js",
+          "size": 25661,
+          "sha256": "e82e30ec5254f4e63812f0da8a0178f2ca16edbebc70bed3d36bf239396f93d4"
+        },
+        {
+          "path": "src/world/terrain.js",
+          "size": 11503,
+          "sha256": "336130f540c8f375f20f98b9adc838e8867fd896c6cfdb99a35f4f8e5c71a127"
+        },
+        {
+          "path": "src/world/world.js",
+          "size": 6135,
+          "sha256": "e8d48a217c5b64a456fb5e229756793e3ecc1382afd9cfc86c825c665291a6bf"
+        },
+        {
+          "path": "style.css",
+          "size": 16625,
+          "sha256": "0cd0891ee6d0071b6bb66f908394c0ddd37fc484d6bc57a30fd2002fedc0a12d"
+        },
+        {
+          "path": "tools/build.mjs",
+          "size": 747,
+          "sha256": "efd2726d76b57b6bf35e8826aa790e24f5b339f9a150a9bdb628c92c76135ab6"
+        },
+        {
+          "path": "tools/source-hash.mjs",
+          "size": 1056,
+          "sha256": "72fabbfa6f4b3f4d4c84d4ebe5f09bf05ab4fe1424d7893f835db9192bcd45ce"
+        },
+        {
+          "path": "vendor/THREE-LICENSE.txt",
+          "size": 1081,
+          "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+        },
+        {
+          "path": "vendor/fonts/OFL.txt",
+          "size": 4506,
+          "sha256": "c27639361da042dc5495be5a10d560b0c5adc06fa2c6b9932432ff6fb6052e06"
+        },
+        {
+          "path": "vendor/fonts/tiny5-cyrillic-400-normal.woff2",
+          "size": 2568,
+          "sha256": "260b9770eb5139d540b701223e334ef7946b37f3d8aaadfd23c99f680bd99467"
+        },
+        {
+          "path": "vendor/fonts/tiny5-cyrillic-700-normal.woff2",
+          "size": 2620,
+          "sha256": "6cc40c14bb89ff2526bf93cd2a4d7d349558d79581dcdaf0f250f907f5e2be71"
+        },
+        {
+          "path": "vendor/fonts/tiny5-latin-400-normal.woff2",
+          "size": 4236,
+          "sha256": "d504150ce1ccb5df356609a2bbba16254b7a28f2e41634f792bb2b369f459514"
+        },
+        {
+          "path": "vendor/fonts/tiny5-latin-700-normal.woff2",
+          "size": 4248,
+          "sha256": "f230ff6ef2a20f63e5eb8316f6ae884c55ecaac2bf2759665eddd21c942277d5"
+        },
+        {
+          "path": "vendor/three.min.js",
+          "size": 742866,
+          "sha256": "0fed30c6bdfe79c1272c478dd2194e5f37fb91fb7b4607ddcfbb6a1b8a5b3988"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
     {
       "gameId": "isocity",
       "title": "ИЗОСИТИ",
@@ -10579,11 +10860,11 @@
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "b94e06d1dd6f5ea127d64260af2c63fcbef5bf3934a11344b58fec58cbc816e3",
-      "totalSize": 2298032,
+      "infoHash": "744a2259958f880396e37b4573f926560535d7e38bf754c37f03b23a1011da2c",
+      "totalSize": 4090717,
       "chunkSize": 262144,
-      "chunkCount": 9,
-      "fileCount": 66,
+      "chunkCount": 16,
+      "fileCount": 212,
       "files": [
         {
           "path": "assets/bedrock.png",
@@ -10592,18 +10873,118 @@
         },
         {
           "path": "assets/birch-1-bottom.png",
-          "size": 182,
-          "sha256": "41fd897a1494168a140c58ba17cc90f92ec3e80ef005562454d977dc7e550578"
+          "size": 175,
+          "sha256": "1d969da76e0b818dd1ca1d167d35d259473e6067ab05e6aadf93e30266fdbb85"
         },
         {
           "path": "assets/birch-1-mid.png",
-          "size": 202,
-          "sha256": "5bb035c57ba04fef85aeabbd94c1474c988b649fc4a80327af6ce60166ba995c"
+          "size": 203,
+          "sha256": "a1229fcb7ee6b2d9f9db935e5000356a9f80f79927b0692598a03b6e78ae6ec1"
         },
         {
           "path": "assets/birch-1-top.png",
-          "size": 164,
-          "sha256": "c11aa0905445c2c3555d953ca3cc100711bb67b0c2f6066579b7058b8894aae0"
+          "size": 193,
+          "sha256": "9e73b50057c36d656bb718393b1e73576bc5d65e8508bfbc946996cc4e252d0b"
+        },
+        {
+          "path": "assets/birch-leaves-2.png",
+          "size": 304,
+          "sha256": "f945aafaf8be6798bc639be971c38f3377a3ddec53fec8c8e331d1b1407af62b"
+        },
+        {
+          "path": "assets/birch-leaves-3.png",
+          "size": 300,
+          "sha256": "df3184d4d8efd06ba3cbaa0071008bea6c95bd9a764344e4e2f1fa304b223e83"
+        },
+        {
+          "path": "assets/birch-leaves.png",
+          "size": 238,
+          "sha256": "bc13af1c4b13c0ee2f18308598c856b67fd2c490fc39b8a7db92745cfed105d4"
+        },
+        {
+          "path": "assets/birch-log-2.png",
+          "size": 274,
+          "sha256": "a89d505aaa43826081e6a7cb300310870147cbb1beb239f1c8a25f16b0348efc"
+        },
+        {
+          "path": "assets/birch-log-3.png",
+          "size": 272,
+          "sha256": "e239b8578a14fd3b1b8505636cf58090487829324c6294c1b5a29b8f7bfc5cfc"
+        },
+        {
+          "path": "assets/birch-log-top.png",
+          "size": 327,
+          "sha256": "94d70914ae656fc038acb0eedf72dcd8952097fc6289e3e600a61d35ba32bf47"
+        },
+        {
+          "path": "assets/birch-log.png",
+          "size": 295,
+          "sha256": "2816dce43547f6bcb20e2c09373c979068d2cdc4ce201565d5530e9a52cc9d56"
+        },
+        {
+          "path": "assets/birch-sapling.png",
+          "size": 127,
+          "sha256": "69ffecbc8d23dda0dc181a4f7144791500edb09439abde6eb168d5c5a1e04a7c"
+        },
+        {
+          "path": "assets/bucket.png",
+          "size": 111,
+          "sha256": "4d9a7cf17d59ed41effd7480e8caa85e749747bd7b3b291f2b4d9a38d6caf5a0"
+        },
+        {
+          "path": "assets/chest.png",
+          "size": 113,
+          "sha256": "d8b676202945fe59476d38b58148698ac7aaff6c9a5f079cba8021fcb9770f3a"
+        },
+        {
+          "path": "assets/clay.png",
+          "size": 235,
+          "sha256": "705dc881bd9faa42e1b3eee098e273f16b338b1d9a19147f129b30a8e75263d7"
+        },
+        {
+          "path": "assets/coal-block-1.png",
+          "size": 325,
+          "sha256": "388341ebc3f277eb2693897c8b4d986106fe42b39b253ceea560af1db5c35676"
+        },
+        {
+          "path": "assets/coal-block-2.png",
+          "size": 330,
+          "sha256": "1bc847c658d374570b3f8d1d7f698092655dd3608765990481667baa6e359767"
+        },
+        {
+          "path": "assets/coal-block-3.png",
+          "size": 325,
+          "sha256": "f270b03f6eb006a826329f1323795212038fce9cc73dc2e603976d9f73bab347"
+        },
+        {
+          "path": "assets/cold-grass-block-1.png",
+          "size": 358,
+          "sha256": "d7c53884c6375277233be01d4d0bda5f343e71cd3dc9f85654549e2dea89b87e"
+        },
+        {
+          "path": "assets/cold-grass-block-2.png",
+          "size": 352,
+          "sha256": "75551629a6e6f4b80932b28217ccad38f2f0090fd9e849a2e2155f0650e40eab"
+        },
+        {
+          "path": "assets/cold-grass-block-3.png",
+          "size": 357,
+          "sha256": "5f305eb7c76a3cbe82929784b836408bb1e2dc2edabb62a2f880e7b46c0dcef4"
+        },
+        {
+          "path": "assets/cold-grass-top-1.png",
+          "size": 285,
+          "sha256": "8a679ad7697a07a12a362a0108b50474fcb6c6f7ca1f88270b003dc5f9f5f8a1"
+        },
+        {
+          "path": "assets/cold-grass-top-2.png",
+          "size": 277,
+          "sha256": "83f115edcf2a345faa505c694e0fdd95890ea38f7ec655de7e394c8a9be48824"
+        },
+        {
+          "path": "assets/cold-grass-top-3.png",
+          "size": 288,
+          "sha256": "39e3896ef49c24dcfde27a9ef3d8d25db985b425309a042bed36ef3995f45e26"
         },
         {
           "path": "assets/crack-1.png",
@@ -10652,43 +11033,93 @@
         },
         {
           "path": "assets/grass-block-1.png",
-          "size": 362,
-          "sha256": "b0ca3717e59837684d60d4bc662cfb0d8f4458f68188bcd46b942988570b036c"
+          "size": 349,
+          "sha256": "08c58b87dcd383fe581272f0c7a0351fd25818ad2e61925acf238bb06797a171"
         },
         {
           "path": "assets/grass-block-2.png",
-          "size": 350,
-          "sha256": "692f6798d901f38b33b7cd111922c92dc3c7f5e7555eedafc8ba9208fc7a77e2"
+          "size": 343,
+          "sha256": "3e978f7f37fade4de34105bbbcebca7754d5376d537d09f86e425179eed1da79"
         },
         {
           "path": "assets/grass-block-3.png",
-          "size": 357,
-          "sha256": "aa94c9f28f150960b8128c9307be0a2be1fc65e77ca9c879735912ed81457550"
+          "size": 346,
+          "sha256": "20157894626972e7178df5df9d3404864fdfd4aa62c147ddfc97b315afc5cb1f"
         },
         {
           "path": "assets/grass-top-1.png",
-          "size": 304,
-          "sha256": "693ee34dd079d54f473537ff570cd98c51efba4d953261901bd69147b9bdd93e"
+          "size": 286,
+          "sha256": "43988aaf20b1eec26d3f8a221d4ffd6c809eec0d879bf3f3892f077c5cd5caf4"
         },
         {
           "path": "assets/grass-top-2.png",
-          "size": 301,
-          "sha256": "18ac265714f89de5696f2fab0dc3ac521b4218bbb08450ab277bfd6ce74f6ee4"
+          "size": 277,
+          "sha256": "eb415728238a162d1b5a7085ac31f2b385f2b633d838be4a70fe86868c7ea6a6"
         },
         {
           "path": "assets/grass-top-3.png",
-          "size": 303,
-          "sha256": "36e26b4698bb32f4e563d4695dc239d9febaf9b8bd4a3a214658612fa53b263b"
+          "size": 288,
+          "sha256": "4b0cf264c8938c1c972601e2d5f0fc542965cce1f5cdbf5beb7902b062c1b7d1"
+        },
+        {
+          "path": "assets/ice.png",
+          "size": 273,
+          "sha256": "90b0ba438a5627056443f1f8b27875893dfc0effba0c1f4f632b5f5985dfab80"
+        },
+        {
+          "path": "assets/iron-axe.png",
+          "size": 111,
+          "sha256": "414ffa108f79966492426fd816628e920e4e5a14114a01bb443f9ed336980ca1"
+        },
+        {
+          "path": "assets/iron-block-1.png",
+          "size": 334,
+          "sha256": "ebd1b33c5c14de0cc1375555af1f550880e833a5e76b9b9b0aff305d889c64dd"
+        },
+        {
+          "path": "assets/iron-block-2.png",
+          "size": 338,
+          "sha256": "4520f6ac0a2299d7106bdba123135acd35a85a1bc7fdd6f88b587899b5669e13"
+        },
+        {
+          "path": "assets/iron-block-3.png",
+          "size": 333,
+          "sha256": "b84d0551934ce01b1670ede9bc65b94b79569998447491791769767047c53039"
+        },
+        {
+          "path": "assets/iron-pick.png",
+          "size": 123,
+          "sha256": "602ac922d162113df48d9be190bd6c12a971726d97b92db0a8bdb8af1d0c668d"
+        },
+        {
+          "path": "assets/iron-shovel.png",
+          "size": 110,
+          "sha256": "d99138c36b5bba49e7921aa8e59bd71e5ea8d876e4b1ef454b3d65ee4fa6351d"
+        },
+        {
+          "path": "assets/log-2.png",
+          "size": 332,
+          "sha256": "5cdac449eaa2b2131b9fecb46a071d2d70df4e875f54d6e4712eb2cbeb668471"
+        },
+        {
+          "path": "assets/log-3.png",
+          "size": 339,
+          "sha256": "3824decab445090a27c5a23d5721ee6abc1f03fd29d987b4fb0f68358c8405e4"
         },
         {
           "path": "assets/log-top.png",
-          "size": 212,
-          "sha256": "50edb37309393c818908a312535ef553b715b625451206bc132d73cde59655a1"
+          "size": 302,
+          "sha256": "b955d6f267fc9a5b34aaa6ebae0db54b0bad45b4d46c2dbc80b904e79e3347d4"
         },
         {
           "path": "assets/log.png",
-          "size": 282,
-          "sha256": "1277fb51e63613b5749dfb3e5e007f567817ca012f6698f4009cb1812a4af93b"
+          "size": 292,
+          "sha256": "7abc3068a65c71784b14562ba254e3420c6d6301c8eb33d29fd25084f7e95c86"
+        },
+        {
+          "path": "assets/map.png",
+          "size": 116,
+          "sha256": "6c52b7c2573be5430d448c192456db6784b0d0106d3b388dbe9e684b2dc5162d"
         },
         {
           "path": "assets/mob-chicken-face.png",
@@ -10711,6 +11142,16 @@
           "sha256": "c3264a16df9f3ceab0a565b52e7754f64a81d40aef7b2b6b00479f67eba75f87"
         },
         {
+          "path": "assets/mob-monster-face.png",
+          "size": 254,
+          "sha256": "3321e93afd923de1dcdc47a421dbb46bde9b373877e61403a74b9219d584c82f"
+        },
+        {
+          "path": "assets/mob-monster-side.png",
+          "size": 229,
+          "sha256": "d4990f8b866f41c9dcc5d75cc76e96275c370db6ceb2efc3e71deacbf7666e6c"
+        },
+        {
           "path": "assets/mob-pig-face.png",
           "size": 262,
           "sha256": "3750037a918ed8804120574c9f0645922ffd4ee925570b51b499948201e07fef"
@@ -10731,34 +11172,109 @@
           "sha256": "ec063ff0b7b207049373af7fa30aa41a10fb09596c002a05c32bdb472089b2ba"
         },
         {
+          "path": "assets/mob-wolf-face.png",
+          "size": 269,
+          "sha256": "60e42f3640459bf145fc5eb1e43cf389d764bcf9726f88fc77d3d5c40675a452"
+        },
+        {
+          "path": "assets/mob-wolf-side.png",
+          "size": 254,
+          "sha256": "0b2cdebcc60bbc64f795dcdcf06d25511c7b8253580f963e9ea7fa675800453b"
+        },
+        {
           "path": "assets/oak-1-bottom.png",
-          "size": 202,
-          "sha256": "2f782e0a9e5333314b4c600316115930b98c977d519e9eabe047f695c37c1f53"
+          "size": 196,
+          "sha256": "327b8d61cfa700e26edf25f791132bf6c65702d091d682e2edb0c3c8030242d4"
         },
         {
           "path": "assets/oak-1-mid.png",
-          "size": 202,
-          "sha256": "37af933c0e9c875f1bd45142ce80c6598e0dcd64200222032a0716cd15ad1ff1"
+          "size": 216,
+          "sha256": "f1a47d030b87ef7900f1d6089fefb0613ac49a550afb361c8205470e8225d4af"
         },
         {
           "path": "assets/oak-1-top.png",
-          "size": 201,
-          "sha256": "77fe1cf1f6e82f897c65b6e0059b7009434822566a726ad617fdf1fa1caef882"
+          "size": 212,
+          "sha256": "c2ab4a714d5f9feb90fcfe2bf7bcfce8517047b0e0b1de802284a1c6bcacc5d8"
+        },
+        {
+          "path": "assets/oak-leaves-2.png",
+          "size": 368,
+          "sha256": "49c3384603378bfa6a31a27911cd5ee52620af9f4cf1e3d4e3dba43cd4b82443"
+        },
+        {
+          "path": "assets/oak-leaves-3.png",
+          "size": 369,
+          "sha256": "ffbe591b11836ec2be5a58873c709cfe26dc5eeab1533d9927b084f8a1103de9"
+        },
+        {
+          "path": "assets/oak-leaves.png",
+          "size": 270,
+          "sha256": "79c60c89c7a11784168707b94d8cfbfdfb2052e82b32a780220e6d4acc940573"
+        },
+        {
+          "path": "assets/oak-sapling.png",
+          "size": 126,
+          "sha256": "92acc06c8230a73a8c38bebe5f2df9fc9a8f053ad3e19731c55d46356716bbd6"
+        },
+        {
+          "path": "assets/oak-trunk.png",
+          "size": 91,
+          "sha256": "893a2331a46e0de135a17f42515a054b6e7cb94610123314c595b2622d2be3d5"
         },
         {
           "path": "assets/pine-1-bottom.png",
-          "size": 192,
-          "sha256": "16743310374c225ff87aa059149318719c88f2d1fc962f12c870183eb6e6eca3"
+          "size": 194,
+          "sha256": "8710e3727fbc8e9a31f08cb960aab82e0db40e45d32a2aa5af323ec526586d21"
         },
         {
           "path": "assets/pine-1-mid.png",
-          "size": 199,
-          "sha256": "141fcc4129ad9937af3e6ffc048f075b6e80db98d9d603507384e2a886cd1d9c"
+          "size": 215,
+          "sha256": "8c3d98ac721121d96f23c6b7031fa59fab152c5c5f58f0a3dd1a7f37c0e8727d"
         },
         {
           "path": "assets/pine-1-top.png",
-          "size": 170,
-          "sha256": "7af79d641c9590dba751fb7445d6525c1c43d35e186fb0cfab631d4f897190b4"
+          "size": 194,
+          "sha256": "65f9af955abe7c97b590490e343ae92547d2555cdba96b0f6e8836626dd2cd3e"
+        },
+        {
+          "path": "assets/pine-leaves-2.png",
+          "size": 417,
+          "sha256": "c7420bd1df4675e019986e14ac0852fbaae818e8779a32cd63d364994d481655"
+        },
+        {
+          "path": "assets/pine-leaves-3.png",
+          "size": 407,
+          "sha256": "be02b9f94758bb6b4de56ffec5c21a524ec5d49b5757a91a4d207ed7ab16bd84"
+        },
+        {
+          "path": "assets/pine-leaves.png",
+          "size": 252,
+          "sha256": "45dbe70a2c1dedb6c4497185316a50549858a0e640e08445f03b311af28d4f21"
+        },
+        {
+          "path": "assets/pine-log-2.png",
+          "size": 347,
+          "sha256": "0d0fed9d5696973b785487798e072b9bc23c2cb5f2ef010e3b16afb8edc828e7"
+        },
+        {
+          "path": "assets/pine-log-3.png",
+          "size": 354,
+          "sha256": "2cfc443ebd44c91799d9919327b5dd9403a5a002dbce7a6d65ea2595496feb16"
+        },
+        {
+          "path": "assets/pine-log-top.png",
+          "size": 293,
+          "sha256": "91ff1e20dfc00ca03a70370f408c3c06de347be2cdd4c15f397d41f56fdfe849"
+        },
+        {
+          "path": "assets/pine-log.png",
+          "size": 291,
+          "sha256": "ed1bbe8c5c5f201e60a9a3746063560edffc48cd4663b45d9c9fd7c7afc1e7ab"
+        },
+        {
+          "path": "assets/pine-sapling.png",
+          "size": 118,
+          "sha256": "483c3d3ecbe9654eb7a190f7a81d3e45dce4d5721ecbddfeaf39211a0eb277bf"
         },
         {
           "path": "assets/planks.png",
@@ -10774,6 +11290,101 @@
           "path": "assets/player.png",
           "size": 182,
           "sha256": "cf0e643fef8ead739854c08c9d0c750f95d644da4e67234e4a480e619dafdb1b"
+        },
+        {
+          "path": "assets/sand-2.png",
+          "size": 260,
+          "sha256": "6fe0f71531d07943516f1e398ade5871c444c9bd1c64a741a212e8c780cfc53f"
+        },
+        {
+          "path": "assets/sand-3.png",
+          "size": 263,
+          "sha256": "cce3c7c67d854edcf71c62a67f965c04e54ad02c3e8badd05fe8576419131638"
+        },
+        {
+          "path": "assets/sand.png",
+          "size": 266,
+          "sha256": "ffd79b410d1ee08bc73aca6d19a572cb78c18590e4c51bd3d6f867077cfb3426"
+        },
+        {
+          "path": "assets/snow.png",
+          "size": 246,
+          "sha256": "c180d355133d7d5ab6215d6a1e68cc524378468a0e47daa76837ad49b78002de"
+        },
+        {
+          "path": "assets/sounds/default_dig_choppy.1.ogg",
+          "size": 12607,
+          "sha256": "04fbc08a6a1f1c292975022512c70382ba50361b1484142718042aa5b0110c5d"
+        },
+        {
+          "path": "assets/sounds/default_dig_choppy.2.ogg",
+          "size": 14134,
+          "sha256": "33353ac9bde8eca97960baa250e59c8f482f03999b363a9c4dd2baa6fbc7e202"
+        },
+        {
+          "path": "assets/sounds/default_dig_choppy.3.ogg",
+          "size": 13948,
+          "sha256": "0375363e545b8f6b7a1bde99f9d43987ed4178d53500037d577b541c9b634019"
+        },
+        {
+          "path": "assets/sounds/default_dig_snappy.ogg",
+          "size": 7258,
+          "sha256": "19c852aabc87cf59a1cba9714d9ad7412baa4af2a01f44ddbc926d5e99c59e48"
+        },
+        {
+          "path": "assets/sounds/default_gravel_dig.1.ogg",
+          "size": 14972,
+          "sha256": "ef54dc139516e498524c219b946184a343a32bc3aef63b105cf78dc705f4f9fd"
+        },
+        {
+          "path": "assets/sounds/default_gravel_dig.2.ogg",
+          "size": 14853,
+          "sha256": "7a8640e615bd9714ff58d708b8be9d5a5fe805a352f0cc5d46890b6db66aa193"
+        },
+        {
+          "path": "assets/sounds/default_gravel_dug.1.ogg",
+          "size": 15967,
+          "sha256": "d50b10a339d57d0572855c23ea2bac417d8ebf4203da3a3052064461e791a0d6"
+        },
+        {
+          "path": "assets/sounds/default_gravel_dug.2.ogg",
+          "size": 15203,
+          "sha256": "871c2efd0ccf8d8a946c32f673fda987d331acb5ae66929d4faec1101738d094"
+        },
+        {
+          "path": "assets/sounds/default_sand_footstep.1.ogg",
+          "size": 13024,
+          "sha256": "175ee186d26ccfef5e69645f02fab12e8e04daf68f86d0bfba4c5bcb5cf8f6a8"
+        },
+        {
+          "path": "assets/sounds/default_sand_footstep.2.ogg",
+          "size": 7274,
+          "sha256": "ad7a89ee5b9950e731d4f13815c1053a336a392eebcaef9ec16ea0e31fc52746"
+        },
+        {
+          "path": "assets/sounds/mobs_chicken.1.ogg",
+          "size": 14321,
+          "sha256": "7ddff16421631e54ba3c4d5c7557459c7990deaf85b4d38bdab36f7c69049e3a"
+        },
+        {
+          "path": "assets/sounds/mobs_chicken.2.ogg",
+          "size": 10048,
+          "sha256": "1fd54fa7a3f5376f2f09c4e0624354ba1f8ab680d28371733f87db3c52fbe857"
+        },
+        {
+          "path": "assets/sounds/mobs_cow.ogg",
+          "size": 7216,
+          "sha256": "4e24e88641290299bd57349e5bc7f849286ef8ddb183075523d6c99d56166e6e"
+        },
+        {
+          "path": "assets/sounds/mobs_pig.ogg",
+          "size": 5996,
+          "sha256": "8e081bf228326dc3b97e161d153aee7f9d186d826c6d08a5ba41d0f71085d014"
+        },
+        {
+          "path": "assets/sounds/mobs_sheep.ogg",
+          "size": 7332,
+          "sha256": "cd761e7dca6e98d910435c0b47138882dfb796e8f15764939c7ba7149e32fec2"
         },
         {
           "path": "assets/spruce-1-bottom.png",
@@ -10821,9 +11432,54 @@
           "sha256": "3cd16fe57fc63d1c10eee5e6a3f423a1f4a356c136feb6f62728fd4e26b2e05f"
         },
         {
+          "path": "assets/spruce-leaves-2.png",
+          "size": 252,
+          "sha256": "f23132c7186f9112101d9d47d6b653d9ab737802eaeff098b01240b8b287ea68"
+        },
+        {
+          "path": "assets/spruce-leaves-3.png",
+          "size": 261,
+          "sha256": "e9c9ff128de15c51b3b72694f871ae459b080391b493f24e1729f0697145e832"
+        },
+        {
+          "path": "assets/spruce-leaves.png",
+          "size": 252,
+          "sha256": "45dbe70a2c1dedb6c4497185316a50549858a0e640e08445f03b311af28d4f21"
+        },
+        {
+          "path": "assets/spruce-log-2.png",
+          "size": 259,
+          "sha256": "f57c4ef7da91fc0c2652c782bc35a4153e040141ad24d40fe599123ac31b7d83"
+        },
+        {
+          "path": "assets/spruce-log-3.png",
+          "size": 250,
+          "sha256": "312ac460ed950d4eb42e40aaab478f96d54cc57655408be98b1dd1fb01414d42"
+        },
+        {
+          "path": "assets/spruce-log-top.png",
+          "size": 293,
+          "sha256": "91ff1e20dfc00ca03a70370f408c3c06de347be2cdd4c15f397d41f56fdfe849"
+        },
+        {
+          "path": "assets/spruce-log.png",
+          "size": 291,
+          "sha256": "ed1bbe8c5c5f201e60a9a3746063560edffc48cd4663b45d9c9fd7c7afc1e7ab"
+        },
+        {
+          "path": "assets/spruce-sapling.png",
+          "size": 118,
+          "sha256": "4d564fb0070e757fb8b00df09bd31ba76411053f0988be04da169851ab2f66e2"
+        },
+        {
           "path": "assets/stick.png",
           "size": 90,
           "sha256": "f17c6fbc3e39c3114248ef4adc942799c9ebd76b724a4b85b0b6c715feb17552"
+        },
+        {
+          "path": "assets/stone-axe.png",
+          "size": 110,
+          "sha256": "59407fcccbfe9f4da90825b26d4b3bcc29cdf933623deffea85920d87f5eab5d"
         },
         {
           "path": "assets/stone-block-1.png",
@@ -10846,29 +11502,189 @@
           "sha256": "2a6626edc6a86a8cce37b881d25613e23abcfeb5db2d9000ac64b44fa1dd153d"
         },
         {
+          "path": "assets/stone-shovel.png",
+          "size": 110,
+          "sha256": "f87dda1238894c2aed85a8cdca8c36f285bb766c99f59f4e10fa328127b26a20"
+        },
+        {
           "path": "assets/stonebrick.png",
           "size": 277,
           "sha256": "0320b37f4acd3149cd31a8cdeea7c15c38ac397c2d2d7e601b785a3c0410c3a3"
         },
         {
+          "path": "assets/sword-iron.png",
+          "size": 108,
+          "sha256": "502ae92a37fc59b44786d0d89f4067682b251be6c742ea7fbe4d1683d3fe6cce"
+        },
+        {
+          "path": "assets/sword-stone.png",
+          "size": 108,
+          "sha256": "e4473a1ba6f231525de1b2c62bb0bfcb8a72027bcdc15932ee86f7fef5a4cf94"
+        },
+        {
+          "path": "assets/sword-wood.png",
+          "size": 108,
+          "sha256": "42f1ee51c5460f14a8c1881192cf58d1202a43b169eabaf74d6c60cec7730e02"
+        },
+        {
           "path": "assets/tuft-1.png",
-          "size": 155,
-          "sha256": "46fbee4149f01b1fd38d0d66de15633abecac9baac4f62e304d794c0d6b5a91b"
+          "size": 139,
+          "sha256": "1e27fd74324e2c4b60632a30f928981608dcda8fc05ab0f186db334caf2a301d"
         },
         {
           "path": "assets/tuft-2.png",
-          "size": 137,
-          "sha256": "e9369be07a66ee33bdb12d092b8a5767c62cbe3f4babd287ecd153af5529ab68"
+          "size": 126,
+          "sha256": "673a1d6261cd96ec30424bc3b723c4dd399b012792623b1e02cf0cf8dc272487"
         },
         {
           "path": "assets/tuft-3.png",
-          "size": 153,
-          "sha256": "1471a007ea0c2056113c7dda06a9a2995e198e7f5f40ae38942d36c64f12bac5"
+          "size": 137,
+          "sha256": "3f67165eabb088673db4ddef54f9fcaa7657370e69bc9d062e4fbb71b6a3e47a"
+        },
+        {
+          "path": "assets/warm-grass-block-1.png",
+          "size": 354,
+          "sha256": "ec5c56382640e08b43a61b0c64be5fa32af0374ea07df81582cbb5ceb89c63ad"
+        },
+        {
+          "path": "assets/warm-grass-block-2.png",
+          "size": 346,
+          "sha256": "c8e70b8e8b4b76d3e39f84342891df2a9a2252071fab6eab4c02a69255f8902a"
+        },
+        {
+          "path": "assets/warm-grass-block-3.png",
+          "size": 354,
+          "sha256": "4da37a80aeccc6255631bd26542c23a82aebc4a53aef0df10026679ef8ee89d2"
+        },
+        {
+          "path": "assets/warm-grass-top-1.png",
+          "size": 290,
+          "sha256": "60d8738158fde4c6dcac21a033d1cc50a1634121269a341a116a99fb4f391eb8"
+        },
+        {
+          "path": "assets/warm-grass-top-2.png",
+          "size": 282,
+          "sha256": "9745d1d80ec7ff8765bd4bee4534cb63aaa5f895be438cb4cdad69bd1a6847ab"
+        },
+        {
+          "path": "assets/warm-grass-top-3.png",
+          "size": 292,
+          "sha256": "1da3ad9241ebcea2f7fb6245e59e18d83f1d46dd3103b011d59d1fcd73cb5095"
+        },
+        {
+          "path": "assets/water-bucket.png",
+          "size": 126,
+          "sha256": "ac940c7df6ab9c47dce7b3fb77b10ef06bb3cca3b288e12148cc0f45b0727b62"
+        },
+        {
+          "path": "assets/water.png",
+          "size": 258,
+          "sha256": "e7698e20303f4429ea4246d5734e2bfbdc17bbaaf0fe3a5dd39e7708a684f7fe"
+        },
+        {
+          "path": "assets/wet-soil.png",
+          "size": 268,
+          "sha256": "a993b5f6b8df7309452ac7d1acba160a5e1ccd72fe342e2067b03105e03cbc62"
+        },
+        {
+          "path": "assets/wood-axe.png",
+          "size": 111,
+          "sha256": "fb832ca34183a8f25616e179f19d31fc924989068f90403ace4c85e3f335220a"
         },
         {
           "path": "assets/wood-pick.png",
           "size": 123,
           "sha256": "9977543553f45e83384d850481cbdb9c1d83917ba89505ffd24d72c8330e5932"
+        },
+        {
+          "path": "assets/wood-shovel.png",
+          "size": 110,
+          "sha256": "b5d9b9a03aa955da750a55dde70badec9cfd61eba7b4a5346b84fab9bc4d1d34"
+        },
+        {
+          "path": "assets/workbench.png",
+          "size": 129,
+          "sha256": "98367b6695b91d87f8e5a940729a0cf88cc472cdf9b1eb80cb4120575dc53cb7"
+        },
+        {
+          "path": "background-simulation.mjs",
+          "size": 1399,
+          "sha256": "44f0978298b87acd64ff87193b5957855397d47f5447b53fd1612759cecdbb72"
+        },
+        {
+          "path": "chat-client.mjs",
+          "size": 791,
+          "sha256": "a1a36a430c32b9b6e4a6f4372f1ee02881b54317240eed02087fd82706b3dbbd"
+        },
+        {
+          "path": "chat-localization.mjs",
+          "size": 18405,
+          "sha256": "a3f96d5d3e7b720755e162769a899cdb7369f42b633371fd49e171f1143ef16b"
+        },
+        {
+          "path": "chat-server/builder-test.mjs",
+          "size": 1981,
+          "sha256": "33b63e83f6fd63de6dea10bf35a19726912777e500cc261b99230dbc285eb0b3"
+        },
+        {
+          "path": "chat-server/moderation-service.mjs",
+          "size": 1797,
+          "sha256": "5377b3d748ee4d20b037f239f2c06b2a8cfdb41e118259a771797ab4fa4a8f85"
+        },
+        {
+          "path": "chat-server/moderation-test.mjs",
+          "size": 2381,
+          "sha256": "2be6070990d11001618b31a9e064fd83cee1c4bb356604d3297f25fdd4fcd94f"
+        },
+        {
+          "path": "chat-server/moderation.mjs",
+          "size": 1557,
+          "sha256": "ee4e66b0e2260659a21ecd0c76c16e9ceeed2ca6a5e045d32d351012dd0507c6"
+        },
+        {
+          "path": "chat-server/package.json",
+          "size": 485,
+          "sha256": "eb435eded672100b081db643e6a31479ec56d0026869112e1f1cd48ce5005b09"
+        },
+        {
+          "path": "chat-server/race-test.mjs",
+          "size": 2204,
+          "sha256": "4b3e51efc62391575354f4c0175cb085281673c71a69627096455da7aef4b328"
+        },
+        {
+          "path": "chat-server/server.mjs",
+          "size": 10529,
+          "sha256": "68841ccbb2123235598d3dcbd6822f1097a1460947f662199d70682db28da6fd"
+        },
+        {
+          "path": "chat-server/simulation-test.mjs",
+          "size": 4560,
+          "sha256": "f78ed7adcbfffa4d6760eaa0dd8f99d795fd74c348e7ee8ae7978bf5345f6b26"
+        },
+        {
+          "path": "chat-server/test.mjs",
+          "size": 2196,
+          "sha256": "bb7babe9c9206863dd6141be7d0bdaf08fe96b2c239792358335ceed888a2c7a"
+        },
+        {
+          "path": "chat-server/translation.mjs",
+          "size": 2197,
+          "sha256": "349c6cf6678cdbb2db29b23eda930e495038ecffda83a03813d24cf225cc7e95"
+        },
+        {
+          "path": "chunk-worker.mjs",
+          "size": 821,
+          "sha256": "74ffe2187bdadac3db18d41fd97e83517829e1b42d3d652c93c2f0688ead0889"
+        },
+        {
+          "path": "combat.mjs",
+          "size": 637,
+          "sha256": "f685e497a12fa9dd755ce487f3336b1f067e3d6e01acbf871f213524ed12c310"
+        },
+        {
+          "path": "corpse-state.mjs",
+          "size": 1610,
+          "sha256": "4dc47f2e0df906f9ba10843e204a1dfd7e37b7f756f45e20ae6a0d88e4551967"
         },
         {
           "path": "cover.png",
@@ -10877,28 +11693,213 @@
         },
         {
           "path": "game.js",
-          "size": 74363,
-          "sha256": "d46fb1b5866be83721b9fc7e7b6fbe803a1982eeb98441a95ce71bb08f0199af"
+          "size": 237702,
+          "sha256": "b09642d045f09d631142310cd6e3097e92831d26152df5960c39c1a5bf769873"
         },
         {
           "path": "generate-assets.py",
-          "size": 30861,
-          "sha256": "28bb4a99a7adb6013635d22b8a8ab95bf1c63e3c687d31b6a8221b814602bcb0"
+          "size": 51005,
+          "sha256": "87f4966376797e485cd44eeead3d65bca090fee8c1fcd19ed7ffb40faf04cc2c"
+        },
+        {
+          "path": "global-chat.mjs",
+          "size": 3701,
+          "sha256": "3067fde7f8e758a1ee9bce098a4cdb0a7fdc69e6bd6ead0467cd0ff05eaa064d"
+        },
+        {
+          "path": "global-chat.test.mjs",
+          "size": 2248,
+          "sha256": "2f658e84058ffb3eb1935ab5e66e3bbd90797b938e12a106479da9e50c44cf6b"
+        },
+        {
+          "path": "hybrid-world.mjs",
+          "size": 1319,
+          "sha256": "d45d3aa16540bde2112d450605e0aae275cb901fd1a875e05f3b4822dc29bb3e"
         },
         {
           "path": "index.html",
-          "size": 19245,
-          "sha256": "be816771cdfff578a960bd5a11cae06004d3864cbfb4943e754f5e11230d9d7a"
+          "size": 20457,
+          "sha256": "4c0c373150b3705360f15f9c2d97cd05f850d51d87832c1e1cdceafd0bc68e79"
+        },
+        {
+          "path": "item-localization.mjs",
+          "size": 5552,
+          "sha256": "ea53dd2150a0a9dc8d2881ef5c6b6c1abc85b42f0b155f925defc755fd019ce8"
+        },
+        {
+          "path": "landscape-worker.mjs",
+          "size": 2537,
+          "sha256": "7e9edc44dc64261f09e0d5db677a7aad7f8089524fe0e470c59ff435c58ec5f0"
+        },
+        {
+          "path": "localization.mjs",
+          "size": 14574,
+          "sha256": "01aa5a0fcd594dae4363953434d41673161af61997c2bc1525e79065ce613430"
+        },
+        {
+          "path": "minecraft-textures/leaves_birch_opaque.png",
+          "size": 238,
+          "sha256": "bc13af1c4b13c0ee2f18308598c856b67fd2c490fc39b8a7db92745cfed105d4"
+        },
+        {
+          "path": "minecraft-textures/leaves_oak_opaque.png",
+          "size": 270,
+          "sha256": "79c60c89c7a11784168707b94d8cfbfdfb2052e82b32a780220e6d4acc940573"
+        },
+        {
+          "path": "minecraft-textures/leaves_spruce_opaque.png",
+          "size": 252,
+          "sha256": "45dbe70a2c1dedb6c4497185316a50549858a0e640e08445f03b311af28d4f21"
+        },
+        {
+          "path": "minecraft-textures/log_birch.png",
+          "size": 295,
+          "sha256": "2816dce43547f6bcb20e2c09373c979068d2cdc4ce201565d5530e9a52cc9d56"
+        },
+        {
+          "path": "minecraft-textures/log_birch_top.png",
+          "size": 327,
+          "sha256": "94d70914ae656fc038acb0eedf72dcd8952097fc6289e3e600a61d35ba32bf47"
+        },
+        {
+          "path": "minecraft-textures/log_oak.png",
+          "size": 292,
+          "sha256": "7abc3068a65c71784b14562ba254e3420c6d6301c8eb33d29fd25084f7e95c86"
+        },
+        {
+          "path": "minecraft-textures/log_oak_top.png",
+          "size": 302,
+          "sha256": "b955d6f267fc9a5b34aaa6ebae0db54b0bad45b4d46c2dbc80b904e79e3347d4"
+        },
+        {
+          "path": "minecraft-textures/log_spruce.png",
+          "size": 291,
+          "sha256": "ed1bbe8c5c5f201e60a9a3746063560edffc48cd4663b45d9c9fd7c7afc1e7ab"
+        },
+        {
+          "path": "minecraft-textures/log_spruce_top.png",
+          "size": 293,
+          "sha256": "91ff1e20dfc00ca03a70370f408c3c06de347be2cdd4c15f397d41f56fdfe849"
+        },
+        {
+          "path": "phrase-builder.mjs",
+          "size": 5648,
+          "sha256": "32264030b0cd312c8a568311a7a55406c1fad0972a1e34623c988842e92ffa87"
+        },
+        {
+          "path": "pixel-item-geometry.mjs",
+          "size": 1523,
+          "sha256": "b0535ca7d53125263dd8f5adebf86fa56016a595f318c096076c8398abeb7c2d"
+        },
+        {
+          "path": "preferences.mjs",
+          "size": 2175,
+          "sha256": "3bf305051fad91d171f136749b34b28a4196a58d9e412b7b5d49f18e9f30d0c2"
+        },
+        {
+          "path": "river-flow.mjs",
+          "size": 1942,
+          "sha256": "e665bced3ae6f6165f07dc8e23c37783a40d37ca1bb5111f7eb8072b8fd30765"
+        },
+        {
+          "path": "roblox-emulation/remote-event.mjs",
+          "size": 1824,
+          "sha256": "61e977938b64731228ac524068f11d9a40db8c9c0e5d07c530240212de739f5c"
+        },
+        {
+          "path": "roblox-emulation/test.mjs",
+          "size": 4962,
+          "sha256": "3defa3dbe1363f8047f09aa6c9050234cf834b7e932ca3ab71a6c7150358b462"
+        },
+        {
+          "path": "runoff.mjs",
+          "size": 1958,
+          "sha256": "1745eeaa1bcb70139c6da68ef3a08d509b43cf5a0582e04c3f11b6f979d9fed4"
+        },
+        {
+          "path": "save-store.mjs",
+          "size": 3316,
+          "sha256": "373c61b5cab4a1b3ca792be109e665d06cbc4a987e748f24db3e2b1b8eded06f"
+        },
+        {
+          "path": "save-worker.js",
+          "size": 562,
+          "sha256": "c7886a18fd7c046f2325d1775dc997919e8d12a47e6ec94f4b0cb9d1184d5f5b"
+        },
+        {
+          "path": "streaming-world.mjs",
+          "size": 8596,
+          "sha256": "1a584c2d8eb6c1d8a3597617a05cb5b520b986b58334cb93b4679bfa234e9654"
         },
         {
           "path": "style.css",
-          "size": 10797,
-          "sha256": "1000f9770186ea8655a895f277a707d7a86ed3b62603056d5e73850fe9f52b0c"
+          "size": 28287,
+          "sha256": "2f75c7c5a7f8fc1d0ec8e1c91a340017814211f36e10e65648c082d42fa3364c"
+        },
+        {
+          "path": "supabase/001_global_chat.sql",
+          "size": 2509,
+          "sha256": "2db90c8544340ca3e8fb8cfe2c289faa7b45eae6b5ff3cafc5b4cf0286c50101"
         },
         {
           "path": "tests.mjs",
-          "size": 8230,
-          "sha256": "aa547cd077f6ef5aa68d032766dbbd82d66c3a95ae8109d8912603eb327b3ec2"
+          "size": 107827,
+          "sha256": "1e0e150f8cf77931dfcf1e248914ef836f57ccaf91420193b7da692c086e8d7a"
+        },
+        {
+          "path": "texture-previews/birch-bark.png",
+          "size": 89897,
+          "sha256": "a0a54901119bf0e9aa88c531e41bc3ecdfa61b6e2fdae72e1f1fa77bc6af1913"
+        },
+        {
+          "path": "texture-previews/birch-leaves.png",
+          "size": 185488,
+          "sha256": "b112229d1131f68a103f8710d54d4922c22c4d6f72842cf0085cd0bd97584e16"
+        },
+        {
+          "path": "texture-previews/oak-bark.png",
+          "size": 152394,
+          "sha256": "25a9a4d75d4d3d0d2ca1bac4a8814e3a43138fcfdc2bb7c48225b22221dc915a"
+        },
+        {
+          "path": "texture-previews/oak-leaves.png",
+          "size": 191459,
+          "sha256": "bf138687bef71c788252a8d71a15e3e2e3c97b53abb67e978eb91e4ecd75fc9f"
+        },
+        {
+          "path": "texture-previews/pine-bark.png",
+          "size": 141290,
+          "sha256": "7fdb1725369a0b0e3da0e135a0b5ed2fd0114b75cf25feea4b66f69388162a13"
+        },
+        {
+          "path": "texture-previews/pine-leaves.png",
+          "size": 187277,
+          "sha256": "070901cf062066a4a6c9a55ae55dc73381b8d28d04b1d095307482e1ad8bd7e7"
+        },
+        {
+          "path": "texture-previews/spruce-bark.png",
+          "size": 97990,
+          "sha256": "5a77d81ba916dec13d021e615d738c6b1ef0599ebdf30f656c8105c392691210"
+        },
+        {
+          "path": "texture-previews/spruce-leaves.png",
+          "size": 104118,
+          "sha256": "db04365ba68caed9f28c884acb5c176ce1905f00f99fa0f51ea0527a7a714696"
+        },
+        {
+          "path": "tree-shapes.mjs",
+          "size": 2551,
+          "sha256": "cdaa3264b9148a20b508208dfb3a1cae52b2dca68c145b5c6d1d0b2ac6332031"
+        },
+        {
+          "path": "tree-visibility.mjs",
+          "size": 688,
+          "sha256": "0fa72f66e88a651bdcefe5693ee592022db51a49201240da1d28d57a0b5c3df5"
+        },
+        {
+          "path": "ui-localization.mjs",
+          "size": 20924,
+          "sha256": "4912ea6bd0e8be11aeca4a3e536dd4ed46e47b60afcc5fab38d16bcb71f9cb0f"
         },
         {
           "path": "vendor/THREE-LICENSE.txt",
@@ -10914,6 +11915,16 @@
           "path": "vendor/three.module.js",
           "size": 658900,
           "sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
+        },
+        {
+          "path": "water-simulation.mjs",
+          "size": 1602,
+          "sha256": "4d6ef6c128f92d9c424f7badc23f477431af58fdc33ea08916578806411b5f78"
+        },
+        {
+          "path": "waterways.mjs",
+          "size": 877,
+          "sha256": "346c5641e8e95e9a2363a6a24b15bd4a7122508b32b32d47a14e615c1ed17ccb"
         }
       ],
       "blocked": [],

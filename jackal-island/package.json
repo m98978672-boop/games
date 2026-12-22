@@ -1,0 +1,13 @@
+{
+  "name": "jackal-island",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tests/story.mjs && node tests/bundle.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

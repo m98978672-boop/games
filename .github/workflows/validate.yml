@@ -304,6 +304,10 @@ jobs:
         run: node truck-haul/tests/logic.mjs
       - name: Test shooter touch controls (стик, свайп, огонь, перезарядка)
         run: node shooter/tests/touch.mjs
+      - name: Test «Остров Шакалов» (сюжет от крушения до финала, свежесть сборки)
+        run: |
+          node jackal-island/tests/story.mjs
+          node jackal-island/tests/bundle.mjs
       - name: Test cascade-hydro (симуляция рек и ГЭС, вехи, экран финала)
         run: |
           cd cascade-hydro

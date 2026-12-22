@@ -190,6 +190,7 @@ const GUARDED = {
   'bot-gladiators': 'bot-gladiators/tests/finale.mjs',
   polycity: 'polycity/tests/finale.mjs',
   isocity: 'isocity/tests/logistics.mjs',
+  'jackal-island': 'jackal-island/tests/story.mjs',
 };
 for (const [name, test] of Object.entries(GUARDED)) {
   const exists = existsSync(path.join(root, test));

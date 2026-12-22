@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Остров Шакалов — выживание и перестрелки в воксельном мире</title>
+  <meta name="description" content="Сюжетный воксельный боевик с выживанием: крушение на острове бандитов, добыча, крафт, перестрелки и штурм форта атамана Крюка. Играется в браузере на ПК.">
+  <meta name="theme-color" content="#10202e">
+  <link rel="icon" href="cover.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Игровой мир"></canvas>
+
+  <div id="fx" aria-hidden="true">
+    <div id="fx-water"></div>
+    <div id="fx-damage"></div>
+    <div id="fx-scope"></div>
+  </div>
+
+  <div id="hud" class="hidden">
+    <div id="compass">
+      <div id="compass-window"><div id="compass-strip"></div><span id="compass-mark">◆</span></div>
+      <div id="compass-distance"></div>
+    </div>
+    <div id="objective">
+      <div id="objective-chapter"></div>
+      <div id="objective-text"></div>
+    </div>
+    <div id="corner">
+      <div id="coins"><img id="coins-icon" alt=""><span id="coins-value">0</span></div>
+      <div id="clock"></div>
+    </div>
+    <div id="boss" class="hidden"><div>Атаман Крюк</div><div class="bar"><span></span></div></div>
+    <div id="countdown" class="hidden"></div>
+    <div id="banner"></div>
+    <div id="toast"></div>
+    <div id="crosshair"><b></b><b></b><b></b><b></b><i></i></div>
+    <div id="hitmarker"></div>
+    <div id="damage-dirs"></div>
+    <div id="prompt"></div>
+    <div id="use-progress" class="hidden"><span></span></div>
+    <div id="messages"></div>
+    <div id="bottom">
+      <div id="item-name"></div>
+      <div id="air" class="icons"></div>
+      <div id="armor" class="icons"></div>
+      <div id="stats-row">
+        <div id="health" class="icons"></div>
+        <div id="hunger" class="icons"></div>
+      </div>
+      <div id="hotbar"></div>
+    </div>
+    <div id="ammo" class="hidden">
+      <div id="ammo-name"></div>
+      <div id="ammo-count"></div>
+      <div id="reload"><span></span></div>
+    </div>
+    <div id="fps" class="hidden"></div>
+  </div>
+
+  <div id="screens">
+    <section id="screen-loading" class="screen solid">
+      <p class="loading">Остров просыпается…</p>
+    </section>
+
+    <section id="screen-menu" class="screen">
+      <div class="menu">
+        <h1>ОСТРОВ<br>ШАКАЛОВ</h1>
+        <p class="tagline">Катер разбит. Остров захвачен бандитами.<br>Выживи, вооружись и верни остров людям.</p>
+        <button id="btn-continue" data-action="continue">Продолжить</button>
+        <button data-action="new">Новая игра</button>
+        <button data-action="controls">Управление</button>
+        <button data-action="settings">Настройки</button>
+        <a class="button" href="../">← Все игры</a>
+      </div>
+      <footer>
+        <span>Графика и звук созданы кодом · Three.js (MIT) · шрифт Tiny5 (OFL)</span>
+        <div class="engine-hud-slot" data-engine-badge></div>
+      </footer>
+    </section>
+
+    <section id="screen-difficulty" class="screen dim">
+      <div class="panel">
+        <h2>Выберите сложность</h2>
+        <button data-difficulty="easy"><b>Лёгкий</b><small>Бандиты мажут и долго соображают. Для прогулки по сюжету.</small></button>
+        <button data-difficulty="normal"><b>Нормальный</b><small>Честный бой: прячьтесь за укрытиями и лечитесь вовремя.</small></button>
+        <button data-difficulty="hard"><b>Сложный</b><small>Стреляют метко и толпой. Голод может убить.</small></button>
+        <p id="overwrite-hint" class="hint">Новая игра заменит сохранённую.</p>
+        <button data-action="back" class="ghost">Назад</button>
+      </div>
+    </section>
+
+    <section id="screen-controls" class="screen dim">
+      <div class="panel wide">
+        <h2>Управление</h2>
+        <dl class="keys">
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>ходьба</dd>
+          <dt><kbd>Мышь</kbd></dt><dd>осмотр</dd>
+          <dt><kbd>Shift</kbd> / <kbd>W</kbd><kbd>W</kbd></dt><dd>бег</dd>
+          <dt><kbd>C</kbd></dt><dd>присесть (тихо и не упадёшь с края)</dd>
+          <dt><kbd>Пробел</kbd></dt><dd>прыжок, всплыть, вверх по лестнице</dd>
+          <dt><kbd>ЛКМ</kbd></dt><dd>стрелять · бить · ломать блоки</dd>
+          <dt><kbd>ПКМ</kbd></dt><dd>прицел · ставить блоки · есть и лечиться (держать)</dd>
+          <dt><kbd>F</kbd></dt><dd>говорить, открыть ящик, верстак, клетку</dd>
+          <dt><kbd>R</kbd></dt><dd>перезарядить</dd>
+          <dt><kbd>G</kbd></dt><dd>бросить гранату</dd>
+          <dt><kbd>V</kbd></dt><dd>удар ножом</dd>
+          <dt><kbd>1</kbd>–<kbd>9</kbd>, колесо</dt><dd>быстрая панель</dd>
+          <dt><kbd>E</kbd></dt><dd>инвентарь и крафт</dd>
+          <dt><kbd>M</kbd></dt><dd>карта острова</dd>
+          <dt><kbd>Q</kbd></dt><dd>выбросить предмет</dd>
+          <dt><kbd>Esc</kbd></dt><dd>пауза</dd>
+        </dl>
+        <p class="hint">Крадитесь в кустах и за стенами — бандиты видят только то, что перед ними. Выстрел в голову бьёт сильнее.</p>
+        <button data-action="back">Назад</button>
+      </div>
+    </section>
+
+    <section id="screen-settings" class="screen dim">
+      <div class="panel">
+        <h2>Настройки</h2>
+        <label>Громкость <input type="range" data-setting="volume" min="0" max="1" step="0.05"></label>
+        <label>Музыка <input type="range" data-setting="music" min="0" max="1" step="0.05"></label>
+        <label>Чувствительность мыши <input type="range" data-setting="sensitivity" min="0.3" max="2.5" step="0.1"></label>
+        <label>Поле зрения <input type="range" data-setting="fov" min="60" max="100" step="5"></label>
+        <label>Дальность прорисовки <input type="range" data-setting="viewDistance" min="4" max="12" step="1"></label>
+        <label>Яркость в темноте <input type="range" data-setting="brightness" min="0" max="1" step="0.1"></label>
+        <label class="check"><input type="checkbox" data-setting="autoJump"> Автопрыжок на ступеньки</label>
+        <label class="check"><input type="checkbox" data-setting="bobbing"> Покачивание камеры</label>
+        <label class="check"><input type="checkbox" data-setting="lowQuality"> Низкое разрешение (для слабых ПК)</label>
+        <label class="check"><input type="checkbox" data-setting="showFps"> Показывать FPS</label>
+        <button data-action="back">Назад</button>
+      </div>
+    </section>
+
+    <section id="screen-pause" class="screen dim">
+      <div class="panel">
+        <h2>Пауза</h2>
+        <button data-action="resume">Продолжить</button>
+        <button data-action="map">Карта</button>
+        <button data-action="controls">Управление</button>
+        <button data-action="settings">Настройки</button>
+        <button data-action="save">Сохранить</button>
+        <button data-action="quit">В главное меню</button>
+        <p id="save-hint" class="hint">Игра сохраняется сама.</p>
+      </div>
+    </section>
+
+    <section id="screen-inventory" class="screen dim">
+      <div class="inventory">
+        <div class="panel bag">
+          <h3>Рюкзак</h3>
+          <div id="inv-main" class="grid"></div>
+          <div id="inv-hot" class="grid hot"></div>
+          <p class="hint">ЛКМ — взять/положить · ПКМ — половина · Shift+ЛКМ — переложить · за окно — выбросить</p>
+          <div id="inv-info"></div>
+        </div>
+        <div class="panel craft">
+          <h3>Создать</h3>
+          <div id="craft-stations"></div>
+          <div id="craft-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-trade" class="screen dim">
+      <div class="panel wide">
+        <h2>Лавка Марфы</h2>
+        <div id="trade-coins"></div>
+        <div class="trade">
+          <div><h3>Купить</h3><div id="trade-buy" class="offers"></div></div>
+          <div><h3>Продать</h3><div id="trade-sell" class="offers"></div></div>
+        </div>
+        <button data-action="resume">До встречи</button>
+      </div>
+    </section>
+
+    <section id="screen-dialog" class="screen clear">
+      <div class="dialog">
+        <div id="dialog-speaker"></div>
+        <div id="dialog-text"></div>
+        <div id="dialog-choices"></div>
+      </div>
+    </section>
+
+    <section id="screen-death" class="screen red">
+      <div class="panel">
+        <h2>Вы погибли</h2>
+        <p id="death-cause"></p>
+        <p class="hint">Пятая часть монет потеряна, вещи остаются.</p>
+        <button data-action="respawn">Возродиться</button>
+        <button data-action="quit">В главное меню</button>
+      </div>
+    </section>
+
+    <section id="screen-finale" class="screen dim">
+      <div class="panel wide finale">
+        <h2 id="finale-title"></h2>
+        <h3 id="finale-subtitle"></h3>
+        <p id="finale-text"></p>
+        <dl id="finale-stats"></dl>
+        <button data-action="resume">Остаться на острове</button>
+        <button data-action="quit">В главное меню</button>
+      </div>
+    </section>
+
+    <section id="screen-map" class="screen dim">
+      <div class="panel map">
+        <h2>Остров Шакалов</h2>
+        <canvas id="map" width="768" height="768"></canvas>
+        <p class="hint">◆ — цель задания · M или Esc — закрыть</p>
+      </div>
+    </section>
+
+    <section id="screen-click" class="screen clear">
+      <button class="resume-click" data-action="resume">Щёлкните, чтобы продолжить</button>
+      <p class="click-help">Мышь не захватывается? Так бывает во встроенном окне: откройте игру в отдельной вкладке или</p>
+      <button class="click-free" data-action="freelook">играйте без захвата мыши</button>
+    </section>
+  </div>
+
+  <div id="cursor-item"></div>
+  <div id="tooltip" class="hidden"></div>
+
+  <noscript><p class="noscript">Игре нужен JavaScript.</p></noscript>
+
+  <script src="../shared/engine.js"></script>
+  <script src="vendor/three.min.js"></script>
+  <script src="game.bundle.js"></script>
+  <script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>
