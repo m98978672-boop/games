@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { Survival, RECIPES, chestLoot } from '../src/zone/survival.ts';
+
+const survival = new Survival();
+survival.add('wood', 4);
+survival.add('stone', 4);
+assert.equal(survival.craft('planks'), true);
+assert.equal(survival.count('planks'), 2);
+assert.equal(survival.craft('campfire'), true);
+assert.equal(survival.count('campfire'), 1);
+assert.equal(survival.craft('ammo'), false, 'without scrap the ammo recipe must stay locked');
+survival.add('scrap', 1);
+assert.equal(survival.craft('ammo'), true);
+assert.equal(survival.count('ammo'), 12);
+assert.equal(survival.cook(), true);
+assert.equal(survival.count('cookedFood'), 1);
+assert.equal(survival.cook(), false, 'one can of food makes only one meal');
+assert.ok(RECIPES.length >= 6, 'the survival recipe list must contain several recipes');
+const a = chestLoot(196, 372);
+const b = chestLoot(196, 372);
+assert.deepEqual(a, b, 'chest loot must be deterministic');
+assert.ok(Object.values(a).some((n) => n > 0), 'a chest must contain loot');
+console.log(`✓ survival: ${RECIPES.length} recipes, crafting, cooking and chest loot`);

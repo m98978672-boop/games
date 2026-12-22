@@ -304,10 +304,20 @@ jobs:
         run: node truck-haul/tests/logic.mjs
       - name: Test shooter touch controls (стик, свайп, огонь, перезарядка)
         run: node shooter/tests/touch.mjs
-      - name: Test «Остров Шакалов» (сюжет от крушения до финала, свежесть сборки)
+      - name: Test «Остров Шакалов» (сюжет, оружие, взрывы, спавн и свежесть сборки)
         run: |
           node jackal-island/tests/story.mjs
+          node jackal-island/tests/weapons.mjs
+          node jackal-island/tests/explosions.mjs
+          node jackal-island/tests/spawning.mjs
+          node jackal-island/tests/presentation.mjs
           node jackal-island/tests/bundle.mjs
+      - name: Validate Zone survival, saves and production build
+        run: |
+          npm ci --prefix jackal-island/zone-app
+          npm --prefix jackal-island/zone-app run typecheck
+          npm --prefix jackal-island/zone-app test
+          npm --prefix jackal-island/zone-app run build
       - name: Test cascade-hydro (симуляция рек и ГЭС, вехи, экран финала)
         run: |
           cd cascade-hydro
