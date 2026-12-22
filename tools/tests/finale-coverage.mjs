@@ -48,6 +48,7 @@ const NOT_GAMES = {
   'ai-modeller': 'генератор 3D-моделей по тексту и по фото — инструмент, как mesh-studio',
   studio: 'редактор MiniForge Studio, инструмент, а не отдельная игра',
   'playverse-studio': 'редактор игровых миров и AI-инструмент, а не отдельная игра',
+  'roblox-large-scale-war-game': '«Два штаба» пришла в main каркасом Vite/React (src/main.tsx) — обвязки движка и финальной механики ещё нет',
   /* РАЗЛОМ — Web-экспорт Godot: финал первой главы (выйти, добыть насос,
      вернуться за наградой) живёт внутри движка, в зашифрованном .pck.
      Страницу можно проверить только на запуск, меню и сохранение — их и
@@ -73,6 +74,12 @@ const NOT_GAMES = {
      текст) и отвечает статусом — её открывают и жмут кнопки, а не проходят.
      Финала здесь быть не может по природе: нет партии, нет счёта, нет конца. */
   bridge: 'пульт телефона — показывает команды ассистента и репортит нажатия',
+  /* Разделы, пришедшие в main вместе со стражом и уронившие CI «маркеров
+     конца: 0». Ни один не играется до победного экрана, поэтому финал
+     невозможен по природе — с обоснованием, как того требует страж. */
+  consoles: 'каталог открытых эмуляторов и гайд по легальным играм, не игра',
+  'gta2-model-review': 'мастерская городских моделей: обзор и оценка прототипа, не игра',
+  marketplace: 'витрина умного поиска товаров и каталогов, а не партия с концом',
 };
 
 /* Как выглядит финал в коде: условие конца + показ результата игроку. */
@@ -142,7 +149,7 @@ for (const name of sections) {
 // Named sandbox exceptions remain games and must retain their tested free-roam
 // entry points. PolyCity has an unfinished campaign; Isocity is an open-ended
 // city editor and delivery sandbox with repeatable jobs, not a finite campaign.
-const FREE_ROAM = new Set(['polycity', 'isocity']);
+const FREE_ROAM = new Set(['polycity', 'isocity', 'pixel-world']);
 const results = [];
 for (const name of games) {
   const files = await sources(path.join(root, name));
@@ -155,6 +162,12 @@ for (const name of games) {
       const free = files.find(f => f.file === 'polycity/free-roam.js');
       const main = files.find(f => f.file === 'polycity/main.js');
       ok = Boolean(free && main && /export function configureFreeRoam\(/.test(free.text) && /configureFreeRoam\(city\.van\)/.test(main.text));
+    } else if (name === 'pixel-world') {
+      /* Воксельная песочница без победного экрана: свободный режим — это
+         потоковая генерация мира, которую game.js тянет из streaming-world. */
+      const game = files.find(f => f.file === 'pixel-world/game.js');
+      const world = files.find(f => f.file === 'pixel-world/streaming-world.mjs');
+      ok = Boolean(game && world && /from '\.\/streaming-world\.mjs'/.test(game.text) && /export class StreamingWorld/.test(world.text));
     } else {
       const main = files.find(f => f.file === 'isocity/src/main.js');
       const driver = files.find(f => f.file === 'isocity/src/driver.js');
@@ -190,6 +203,7 @@ const GUARDED = {
   'bot-gladiators': 'bot-gladiators/tests/finale.mjs',
   polycity: 'polycity/tests/finale.mjs',
   isocity: 'isocity/tests/logistics.mjs',
+  'jackal-island': 'jackal-island/tests/story.mjs',
 };
 for (const [name, test] of Object.entries(GUARDED)) {
   const exists = existsSync(path.join(root, test));

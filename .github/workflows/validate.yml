@@ -118,8 +118,18 @@ jobs:
           node isocity/tests/economy-incidents.mjs
       - name: Check that the RatCore browser bundle is up to date (engine is wired into every section)
         run: |
-          node ratcore/tools/build-browser-bundle.mjs --check
-          node game-base/tests/engine.mjs
+          if ! node ratcore/tools/build-browser-bundle.mjs --check > /tmp/ratcore-check.log 2>&1; then
+            cat /tmp/ratcore-check.log
+            echo "::error::RatCore bundle --check failed on $(node -v) ($(uname -sr)): $(tail -n 2 /tmp/ratcore-check.log | tr '\n' ' ')"
+            exit 1
+          fi
+          cat /tmp/ratcore-check.log
+          if ! node game-base/tests/engine.mjs > /tmp/engine-check.log 2>&1; then
+            tail -n 40 /tmp/engine-check.log
+            grep -m 8 '✗' /tmp/engine-check.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
+          cat /tmp/engine-check.log
       - name: Keep the P2P share catalog in sync with the games, then test torrent and its server
         run: |
           # Любая правка файлов игры обязана обновить каталог раздач: иначе у
@@ -218,6 +228,8 @@ jobs:
         run: node tools/bughunt/tests/codes.mjs
       - name: Install locked chess dependency for Qwen home tests
         run: npm ci --prefix kvenya/letsplay --no-audit --no-fund
+      - name: Install locked dependencies for the Roblox war game (its CSS references font files from node_modules)
+        run: npm ci --prefix roblox-large-scale-war-game --no-audit --no-fund
       - name: Hunt for bugs across the repository (critical only)
         run: |
           set +e
@@ -304,6 +316,20 @@ jobs:
         run: node truck-haul/tests/logic.mjs
       - name: Test shooter touch controls (стик, свайп, огонь, перезарядка)
         run: node shooter/tests/touch.mjs
+      - name: Test «Остров Шакалов» (сюжет, оружие, взрывы, спавн и свежесть сборки)
+        run: |
+          node jackal-island/tests/story.mjs
+          node jackal-island/tests/weapons.mjs
+          node jackal-island/tests/explosions.mjs
+          node jackal-island/tests/spawning.mjs
+          node jackal-island/tests/presentation.mjs
+          node jackal-island/tests/bundle.mjs
+      - name: Validate Zone survival, saves and production build
+        run: |
+          npm ci --prefix jackal-island/zone-app
+          npm --prefix jackal-island/zone-app run typecheck
+          npm --prefix jackal-island/zone-app test
+          npm --prefix jackal-island/zone-app run build
       - name: Test cascade-hydro (симуляция рек и ГЭС, вехи, экран финала)
         run: |
           cd cascade-hydro

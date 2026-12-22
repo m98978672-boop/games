@@ -39,7 +39,10 @@ const FORBIDDEN_RE = [
 
 function listModules(dir) {
   const out = [];
-  for (const name of readdirSync(dir)) {
+  /* Сортировка обязательна: порядок readdir зависит от файловой системы,
+     а бандл должен собираться бит-в-бит одинаково везде — иначе --check
+     в CI видит «устаревший» бандл, собранный из тех же исходников. */
+  for (const name of readdirSync(dir).sort()) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) out.push(...listModules(full));
     else if (name.endsWith('.js')) out.push(full);

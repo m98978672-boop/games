@@ -28,6 +28,7 @@ tools/training/__pycache__/
 # python-кэш
 __pycache__/
 node_modules/
+jackal-island/zone-app/dist/
 
 # база «выученных» решений игрового автопилота (локальная, не для git)
 youtube-bot/data/*.sqlite3

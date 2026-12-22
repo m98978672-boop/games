@@ -147,22 +147,16 @@ async function collectFiles(gameDir, gameId, opts) {
       out.push({ rel, abs, size: info.size, blocked: verdict });
       continue;
     }
-    let finalText = verdict.cleaned !== undefined ? verdict.cleaned : text;
-    let finalBuffer = verdict.cleaned !== undefined ? Buffer.from(verdict.cleaned, 'utf8') : buffer;
-    // Предохранитель: «почищенный» файл не должен (а) раздуваться сильнее
-    // оригинала более чем на 5 % и (б) терять точку входа. Если это
-    // произошло — файл бинарный или очистка небезопасна: оставляем оригинал,
-    // а не ломаем игру. Вредоносные сигнатуры к этому моменту уже отсечены
-    // веткой action === 'block'.
-    if (finalBuffer && finalBuffer.length > Math.floor(info.size * 1.05) + 64) {
-      finalText = text;
-      finalBuffer = buffer;
-    }
+    // Манифест описывает СЫРЫЕ байты на диске: сервер отдаёт их как есть,
+    // куски .torrent считаются с диска, а клиент чистит скачанное сам после
+    // проверки sha256 (torrent/app.js: judgeFile уже на своей стороне).
+    // Хранить здесь очищенную версию нельзя — размеры и хеш файлов разошлись
+    // бы с кусками («strip» вырезает середину файла, а не хвост).
     out.push({
       rel,
       abs,
-      size: finalBuffer ? finalBuffer.length : info.size,
-      sha256: finalBuffer ? sha256(finalBuffer) : null,
+      size: info.size,
+      sha256: buffer ? sha256(buffer) : null,
       verdict,
       opts,
     });

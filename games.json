@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-10",
+  "updated": "2026-12-22",
   "comment": "Каталог доступных игр. URL — относительный путь от корня сайта; обложка — путь к изображению. Остальные прежние игры из тега archive/full-games-2026-12-10 добавляются отдельно.",
   "games": [
     {
@@ -137,6 +137,29 @@
         "minecraft"
       ],
       "description_en": "A first-person 3D world on a 200x200 map with Minecraft-style layers: the grass side has a jagged green fringe, dirt below, then stone, bedrock at the bottom. Mine blocks with cracks, chop four tree kinds (spruce, oak, birch, pine, each built from three 16x16 pictures) into logs, and craft planks, sticks, pickaxes and stone bricks. Pigs, cows, sheep and chickens roam the meadows. Synthesized WebAudio sounds (M to mute)."
+    },
+    {
+      "id": "jackal-island",
+      "title": "Остров Шакалов",
+      "genre": "adventure",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "jackal-island/cover.svg",
+      "url": "jackal-island/",
+      "description": "Воксельный боевик с выживанием от первого лица: катер разбился у острова бандитов. Добывай ресурсы, мастери патроны, отбивай налёты и штурмуй форт атамана Крюка. Сюжет из 8 глав, два финала. Для компьютера.",
+      "authors": [
+        "Games"
+      ],
+      "tags": [
+        "3D",
+        "от первого лица",
+        "шутер",
+        "выживание",
+        "сюжет",
+        "крафт",
+        "воксели"
+      ],
+      "description_en": "A first-person voxel survival shooter: your boat wrecks on an island ruled by bandits. Gather resources, craft ammo, fight off raids and storm the chieftain's fort. An 8-chapter story with two endings. Desktop only; in Russian."
     }
   ]
 }

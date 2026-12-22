@@ -51,6 +51,8 @@ const GAMES = [
   ['truck-haul/game3d.bundle.js', 'ДАЛЬНОБОЙ 3D (сборка)'],
   ['truck-showroom/src/app.js', 'ГАРАЖ 3D (исходник)'],
   ['truck-showroom/showroom.bundle.js', 'ГАРАЖ 3D (сборка)'],
+  ['jackal-island/src/main.js', 'Остров Шакалов (исходник)'],
+  ['jackal-island/game.bundle.js', 'Остров Шакалов (сборка)'],
 ];
 
 console.log('Страж игрового цикла: dt не должен быть NaN\n');
