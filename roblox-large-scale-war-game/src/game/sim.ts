@@ -44,6 +44,8 @@ interface Ai {
   clear: boolean; /** таймер проверки прямой видимости */ los: number;
   /** таймер уклонения после попадания */ dodge: number; /** счётчик неудачных распутываний */ stuckN: number;
   /** таймер земляных работ: окопы и укрепления */ dig: number;
+  /** слот ровной траншеи (чередование влево-вправо от центра) */ slot: number;
+  /** счётчик попыток доехать до воронки (недостижимую бросаем) */ tries: number;
 }
 
 export interface Unit {
@@ -109,6 +111,10 @@ export class Sim {
   feed: FeedItem[] = [];
   /** линия фронта на каждой из трёх дорог: координата z */
   front: [number, number, number] = [0, 0, 0];
+  /** воронки от бомб: сапёры-боты засыпают их грунтом */
+  craters: { x: number; z: number }[] = [];
+  /** таймер автопополнения инженерной бригады */
+  engT: [number, number] = [15, 15];
   on: Hooks = {};
   private uid = 1; private pid = 1; private fid = 1; private big: Team = R() < 0.5 ? 0 : 1; private healT = 0;
 
@@ -174,7 +180,7 @@ export class Sim {
 
   newWar() {
     this.on.reset?.();
-    this.units = []; this.shots = []; this.phase = 'war'; this.winner = null; this.endT = 0; this.t = 0; this.fundT = RULES.trancheEvery; this.fundN = 0; this.raidT = RULES.raidStart; this.raidN = 0; this.warN++; this.front = LANE_X.map((x) => riverZ(x)) as [number, number, number];
+    this.units = []; this.shots = []; this.phase = 'war'; this.winner = null; this.endT = 0; this.t = 0; this.fundT = RULES.trancheEvery; this.fundN = 0; this.raidT = RULES.raidStart; this.raidN = 0; this.warN++; this.craters = []; this.engT = [30, 30]; this.front = LANE_X.map((x) => riverZ(x)) as [number, number, number];
     if (this.warN > 1) { this.world = new World(); this.on.reset?.(); }
     this.teams = ([0, 1] as Team[]).map((t) => {
       const bld = BUILDINGS.map((b) => {
@@ -188,6 +194,8 @@ export class Sim {
     }) as [TeamState, TeamState];
     for (const p of this.persons) { p.unit = null; p.wish = null; p.state = 'choose'; p.t = p.human ? 0 : rr(0.2, 9); p.kills = p.deaths = 0; }
     for (const t of [0, 1] as Team[]) for (const [id, lx, lz] of [['taa', -40, 48], ['taa', 64, 34], ['tmg', -22, 82], ['tmg', 22, 82], ['tat', 34, 92]] as [string, number, number][]) { const [x, z] = toWorld(t, lx, lz); this.putStruct(t, STR[id], x, z, baseYaw(t), 1); }
+    // инженерная бригада каждой стороны: техникой управляют боты — игрокам не нужно самим возить грунт
+    for (const t of [0, 1] as Team[]) this.spawnEngBrigade(t);
     this.say({ text: `Государства выделили по $${RULES.startBudget.toLocaleString('ru-RU')}. Война началась` });
   }
 
@@ -198,7 +206,7 @@ export class Sim {
       hp, max: hp, armor, spd: 0, turn: 1, r: (model.hx + model.hz) * 0.46, h: model.h, hx: model.hx, hz: model.hz,
       ty: 0, tp: 0, turret: !!model.piv.turret, tr: 1.7, gy: tp ? tp[1] : model.h * 0.6, ws: [], wi: 0, rg: 0, ra: 0, boost: 1, recoil: 0, shotAt: -9, mzI: 0,
       model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0,
-      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14) },
+      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14), slot: 0, tries: 0 },
     };
   }
 
@@ -259,6 +267,14 @@ export class Sim {
     a.px = px + side * rr(11, 20); a.pz = pz + rr(-8, 8);
     a.off = rr(-1, 1);
     return this.add(u);
+  }
+
+  /** Инженерная бригада стороны: техникой управляют боты — игрокам не нужно самим возить грунт */
+  private spawnEngBrigade(team: Team) {
+    const v = VEH[`${team ? 's' : 'g'}-eng-1`];
+    if (!v) return;
+    const p: Person = { id: -10 - team, name: 'Сапёр', team, human: false, role: 'engineer', state: 'alive', t: 0, total: 1, wish: null, unit: null, kills: 0, deaths: 0 };
+    this.spawnVehicle(p, v);
   }
 
   /** Место высадки: на своей стороне в полусотне метров за линией фронта */
@@ -518,7 +534,7 @@ export class Sim {
       this.explode(x, y, z, w, s.by, e);
       const size = this.boomSize(w), g = this.world.ground(x, z), low = y - g < 2.5, wet = this.world.wet(x, z) && y < 1.5;
       this.on.boom?.(x, Math.max(y, wet ? 0 : g), z, size, wet ? 'water' : !low ? 'air' : e || solid ? 'he' : 'dirt');
-      if (low && !wet && size >= 1.15 && w.kind !== 'f') { const r = this.world.crater(x, z, 1.4 + size * 1.5, size > 5 ? 3 : size > 2.4 ? 2 : 1); if (r) this.on.terrain?.(r); }
+      if (low && !wet && size >= 1.15 && w.kind !== 'f') { const r = this.world.crater(x, z, 1.4 + size * 1.5, size > 5 ? 3 : size > 2.4 ? 2 : 1); if (r) { this.on.terrain?.(r); this.craters.push({ x, z }); if (this.craters.length > 80) this.craters.shift(); } }
     } else this.on.hit?.(x, y, z, e ? (e.kind === 'inf' ? 'flesh' : e.kind === 'bld' ? 'stone' : 'metal') : solid ? 'stone' : 'dirt');
   }
 
@@ -824,10 +840,11 @@ export class Sim {
         if (t.kind === 'bld' && d < 34) thr = 0;
       } else if (fight && a.mode === 'arty') thr = 0;
     } else { a.hold = Math.max(0, a.hold - dt); if (u.turret) { u.ty *= 1 - Math.min(1, dt * 1.5); u.tp += (0 - u.tp) * Math.min(1, dt * 1.5); } }
-    // окопы: обороняющаяся пехота ставит мешки перед собой
+    // окопы: обороняющаяся пехота ставит мешки перед собой — ровным рядом на одной линии
     if (foot && a.mode === 'defend' && thr <= 0 && (a.dig -= dt) <= 0) {
       a.dig = rr(11, 19);
-      const bx = u.x + Math.sin(u.yaw) * rr(4, 7), bz = u.z + Math.cos(u.yaw) * rr(4, 7);
+      const bx = u.x + Math.sin(u.yaw) * 5.5 + Math.sin(u.yaw + Math.PI / 2) * rr(-0.8, 0.8);
+      const bz = u.z + Math.cos(u.yaw) * 5.5 + Math.cos(u.yaw + Math.PI / 2) * rr(-0.8, 0.8);
       this.build(u.team, 'bag', bx, bz, u.yaw);
     }
     // только что получили урон — рывком боком, пока не стихнет
@@ -1014,7 +1031,7 @@ export class Sim {
         if (u.falling) {
           u.vy -= G_ACC * 0.7 * dt; u.yaw += (u.fm === 'h' ? 5 : 0.9) * dt; u.roll += (u.fm === 'h' ? 0.3 : 1.7) * dt; u.pitch = Math.max(-1.1, u.pitch - 0.45 * dt);
           u.x += u.vx * dt; u.y += u.vy * dt; u.z += u.vz * dt;
-          if (u.y <= w.ground(u.x, u.z)) { u.falling = false; u.deadT = 0; u.y = w.ground(u.x, u.z); u.vx = u.vy = u.vz = 0; this.on.boom?.(u.x, u.y + 1, u.z, clamp(u.max / 330, 0.9, 3.4), 'he'); if (u.max > 300) { const r = w.crater(u.x, u.z, 5, 2); if (r) this.on.terrain?.(r); } }
+          if (u.y <= w.ground(u.x, u.z)) { u.falling = false; u.deadT = 0; u.y = w.ground(u.x, u.z); u.vx = u.vy = u.vz = 0; this.on.boom?.(u.x, u.y + 1, u.z, clamp(u.max / 330, 0.9, 3.4), 'he'); if (u.max > 300) { const r = w.crater(u.x, u.z, 5, 2); if (r) { this.on.terrain?.(r); this.craters.push({ x: u.x, z: u.z }); if (this.craters.length > 80) this.craters.shift(); } } }
         }
         if (u.deadT > (u.kind === 'inf' ? 7 : u.kind === 'bld' ? 1e9 : 13)) { u.gone = true; this.on.remove?.(u); }
         continue;
@@ -1061,6 +1078,28 @@ export class Sim {
       for (const s of this.units) {
         if (s.dead || s.kind !== 'veh' || s.veh?.cls !== 'eng' || s.built < 1) continue;
         if ((s.ai.dig -= 0.5) > 0) continue;
+        // воронки от бомб: боты-сапёры засыпают их грунтом — игрокам не нужно самим возить землю
+        if (this.craters.length) {
+          let bi = 0, bd = 1e9;
+          for (let i = 0; i < this.craters.length; i++) {
+            const c = this.craters[i], d = Math.hypot(c.x - s.x, c.z - s.z);
+            if (d < bd) { bd = d; bi = i; }
+          }
+          const c = this.craters[bi];
+          // ближайшие воронки засыпаем; раз в ~2 решения отдаём время укреплениям, пока едем — довозим
+          if (bd <= 130 && (s.ai.tries > 0 || R() < 0.55)) {
+            if (bd > 13) {
+              if (++s.ai.tries > 80) { this.craters.splice(bi, 1); s.ai.tries = 0; continue; } // недостижимую бросаем
+              s.ai.dig = 0.7; s.ai.mode = 'fortify'; s.ai.px = c.x; s.ai.pz = c.z; continue;
+            }
+            s.ai.tries = 0;
+            // работаем на месте: подсыпка грунта видна брызгами земли (каждые ~2 с)
+            s.ai.dig = 2; s.ai.mode = 'fortify'; s.ai.px = s.x; s.ai.pz = s.z;
+            this.on.boom?.(c.x + rr(-4, 4), this.world.ground(c.x, c.z) + 0.5, c.z + rr(-4, 4), rr(0.5, 1.2), 'dirt');
+            if (!this.world.repair(c.x, c.z, 12)) this.craters.splice(bi, 1);
+            continue;
+          }
+        }
         s.ai.dig = rr(2.5, 5);
         const cr = this.world.repair(s.x, s.z, 15);
         if (cr) { this.on.terrain?.(cr); continue; }
@@ -1069,6 +1108,7 @@ export class Sim {
           if (!b.dead || Math.hypot(b.x - s.x, b.z - s.z) > 20) continue;
           s.ai.mode = 'fortify'; s.ai.px = s.x; s.ai.pz = s.z; // стоят на месте и чинят
           b.hp += b.max * 0.03;
+          this.on.hit?.(b.x + rr(-5, 5), b.y + rr(1, 5), b.z + rr(-5, 5), 'stone'); // пыль от восстановления
           if (b.hp >= b.max * 0.4) {
             b.dead = false; b.hp = Math.max(b.hp, b.max * 0.4); b.deadT = 0;
             if (b.solid) b.solid.dead = false;
@@ -1080,11 +1120,18 @@ export class Sim {
         // фронт скоро дойдёт — сапёры укрепляют позицию заранее, пока их прикрывают обороняющиеся
         const T = this.teams[s.team], line = 318 + (s.team ? -1 : 1) * this.front[T.lane];
         const [zx, zz] = this.along(s.team, T.lane, clamp(line - 46, 18, 330));
-        if (Math.hypot(s.x - zx, s.z - zz) > 70) { s.ai.mode = 'fortify'; s.ai.px = zx + rr(-14, 14); s.ai.pz = zz + rr(-9, 9); continue; }
-        const id = pickOf(['bag', 'bag', 'tmg', 'taa', 'bunk', 'rep']);
-        const side = R() < 0.5 ? 1 : -1;
-        const bx = s.x + Math.sin(s.yaw + Math.PI / 2) * rr(5, 9) * side, bz = s.z + Math.cos(s.yaw + Math.PI / 2) * rr(5, 9) * side;
-        if (this.build(s.team, id, bx, bz, baseYaw(s.team)) === null) continue;
+        // ровная траншея: сапёр встаёт позади линии, мешки строятся строго на одной прямой с ровным шагом
+        const TH = baseYaw(s.team), lx2 = Math.sin(TH + Math.PI / 2), lz2 = Math.cos(TH + Math.PI / 2);
+        if (Math.hypot(s.x - zx, s.z - zz) > 70) { s.ai.mode = 'fortify'; s.ai.px = zx - Math.sin(TH) * 9; s.ai.pz = zz - Math.cos(TH) * 9; continue; }
+        const id = pickOf(['bag', 'bag', 'bag', 'tmg', 'bag', 'bag', 'taa', 'bunk']);
+        const ord = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5];
+        let ok = false;
+        for (let i = 0; i < 3 && !ok; i++) {
+          s.ai.slot = (s.ai.slot + 1) % ord.length;
+          const k = ord[s.ai.slot];
+          ok = this.build(s.team, id, zx + k * 2.3 * lx2, zz + k * 2.3 * lz2, TH) === null;
+        }
+        if (ok) continue;
         s.ai.mode = 'support';
       }
       for (const t of [0, 1] as Team[]) {
@@ -1101,6 +1148,12 @@ export class Sim {
     this.t += dt;
     if (this.phase === 'end') { this.endT += dt; if (this.endT > 20) { this.newWar(); return; } }
     else {
+      // бригада сапёров: если погибли — сторона через 30 с получает новую, техникой управляют боты
+      for (const t of [0, 1] as Team[]) {
+        if ((this.engT[t] -= dt) > 0) continue;
+        this.engT[t] = 30;
+        if (!this.units.some((u) => u.team === t && !u.dead && u.veh?.cls === 'eng')) this.spawnEngBrigade(t);
+      }
       if ((this.fundT -= dt) <= 0) {
         this.fundT += RULES.trancheEvery;
         const sum = trancheFor(this.people, this.fundN++);
