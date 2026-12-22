@@ -16,7 +16,8 @@ import { POIS, START, radiationAt, radiationDamage } from "./pois";
 import { QuestGivers, type QuestGiver } from "./questGivers";
 import { buildBarrier, buildFlyingHelicopter, buildProps, buildTexts, buildWires } from "./props";
 import { Rides } from "./rides";
-import { Survival, chestLoot, type Inventory, type ItemId } from "./survival";
+import { Survival, chestLoot, RECIPES, type Inventory, type ItemId, type Stations } from "./survival";
+import { hotbarLayout, ITEM_NAMES } from "./items";
 import { ARTIFACT, Story, type QuestDialogue, type StorySnapshot } from "./story";
 import { readSurvivalSave, writeSurvivalSave } from "./survivalSave";
 import { ViewModel } from "./viewmodel";
@@ -47,6 +48,10 @@ export interface ZoneHud {
   kills: number;
   /** looking through a sniper scope */
   scoped: boolean;
+  /** выбранный слот хотбара 0..8 (клавиши 1–9) */
+  hotbar: number;
+  /** станок рядом с игроком: верстак или печь/костёр */
+  station: "none" | "table" | "furnace";
 }
 
 export interface ZoneEvents {
@@ -100,6 +105,7 @@ export class Zone {
   private view: ViewModel;
   private sfx = new ZoneSfx();
   private survival = new Survival();
+  private hotbarIndex = 0;
   private story = new Story();
   private dialogue: QuestDialogue | null = null;
   private artifactFound = false;
@@ -456,13 +462,51 @@ export class Zone {
     if (removed || saved.blocks.length) this.world.voxels.computeLight();
   }
 
+  /** Какие станки есть рядом с игроком: верстак (B.crafting) и печь/костёр (B.campfire). */
+  private nearStations(): Stations {
+    const p = this.mode === "walk" ? this.walker.pos : this.controls.target;
+    const stations: Stations = { table: false, furnace: false };
+    const x0 = Math.floor(p.x) - 4;
+    const x1 = Math.floor(p.x) + 4;
+    const z0 = Math.floor(p.z) - 4;
+    const z1 = Math.floor(p.z) + 4;
+    const y0 = Math.max(0, Math.floor(p.y) - 3);
+    const y1 = Math.min(H - 1, Math.floor(p.y) + 3);
+    for (let x = x0; x <= x1 && !(stations.table && stations.furnace); x++) {
+      for (let z = z0; z <= z1 && !(stations.table && stations.furnace); z++) {
+        if (!this.world.voxels.inside(x, z)) continue;
+        for (let y = y0; y <= y1; y++) {
+          const id = this.world.voxels.get(x, y, z);
+          if (id === B.crafting) stations.table = true;
+          else if (id === B.campfire) stations.furnace = true;
+        }
+      }
+    }
+    return stations;
+  }
+
+  /** Слот хотбара 0..8: клавиши 1–9 и клик по слоту. */
+  selectHotbar(i: number) {
+    this.hotbarIndex = Math.max(0, Math.min(8, i));
+    this.sfx.action("click");
+    const layout = hotbarLayout(this.survival.snapshot());
+    const held = layout[this.hotbarIndex];
+    this.events.onMessage(held ? `${ITEM_NAMES[held]} — слот ${this.hotbarIndex + 1}` : `Слот ${this.hotbarIndex + 1} пуст`);
+    this.report();
+  }
+
   craft(id: string) {
-    const done = this.survival.craft(id);
+    const recipe = RECIPES.find((r) => r.id === id);
+    const stations = this.nearStations();
+    const block = recipe ? this.survival.craftBlock(recipe, stations) : "materials";
+    const done = this.survival.craft(id, stations);
     if (done) {
       this.persistSurvival();
       this.events.onInventory(this.getInventory());
       this.events.onMessage("Крафт выполнен");
       this.sfx.action("click");
+    } else if (block === "station") {
+      this.events.onMessage(recipe?.station === "table" ? "Нужен верстак рядом" : "Нужна печь или костёр рядом");
     } else this.events.onMessage("Не хватает ресурсов");
     return done;
   }
@@ -594,6 +638,8 @@ export class Zone {
     else if (id === B.cactus) drop = "cactus";
     else if ([B.oakLeaves, B.birchLeaves, B.spruceLeaves, B.pineLeaves, B.redLeaves, B.tallGrass, B.wormwood].includes(id)) drop = "fiber";
     else if ([B.stone, B.gravel, B.concrete, B.concreteDark, B.brick].includes(id)) drop = "stone";
+    else if (id === B.sand) drop = "sand";
+    else if (id === B.oreIron) drop = "iron_ore";
     else if (id === B.barrel || id === B.rust || id === B.metalRust) drop = "scrap";
     this.world.voxels.set(x, y, z, 0);
     if (drop) this.survival.add(drop);
@@ -601,7 +647,7 @@ export class Zone {
     this.effects.impact(new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), [blockHex(id)], 5, y);
     this.persistSurvival();
     this.events.onInventory(this.getInventory());
-    this.events.onMessage(drop ? `Добыто: ${drop}` : "Блок убран");
+    this.events.onMessage(drop ? `Добыто: ${ITEM_NAMES[drop]}` : "Блок убран");
     this.sfx.step(true);
   }
 
@@ -1174,8 +1220,12 @@ export class Zone {
         if (this.mode !== "walk" || !this.locked || e.ctrlKey || e.metaKey || e.altKey) return;
         this.keys.add(e.code);
         const digit = /^Digit(\d)$/.exec(e.code);
-        if (digit) this.weapon((Number(digit[1]) + 9) % 10);
-        else if (e.code === "KeyR") this.reload();
+        if (digit) {
+          // Классика: 1–9 — слоты хотбара, 0 — десятое оружие.
+          const n = Number(digit[1]);
+          if (n >= 1 && n <= 9) this.selectHotbar(n - 1);
+          else this.weapon(9);
+        } else if (e.code === "KeyR") this.reload();
         else if (e.code === "KeyQ") this.weapon(this.view.index - 1);
         else if (e.code === "KeyE") this.weapon(this.view.index + 1);
         else if (e.code === "KeyF") this.interact();
@@ -1323,6 +1373,13 @@ export class Zone {
       hp: this.hp,
       kills: this.kills,
       scoped: walking && this.aim > 0.8 && this.view.def.optic === true,
+      hotbar: this.hotbarIndex,
+      station: !walking
+        ? "none"
+        : (() => {
+            const s = this.nearStations();
+            return s.table ? "table" : s.furnace ? "furnace" : "none";
+          })(),
     });
   }
 }

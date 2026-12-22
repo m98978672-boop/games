@@ -52,6 +52,14 @@ export function WalkHud({ hud, map, signIcon, touch }: Props) {
     <>
       {hud.scoped ? <div className="scope" /> : <div className="crosshair" />}
 
+      {hud.station !== "none" && (
+        <div className="absolute top-2 left-1/2 -translate-x-1/2">
+          <p className="mc-panel px-2.5 py-1 text-[13px] font-bold text-[#8fd36a] [text-shadow:1px_1px_0_#000]">
+            {hud.station === "table" ? "🔨 Верстак рядом" : "🔥 Костёр или печь рядом"}
+          </p>
+        </div>
+      )}
+
       {hud.nearbyGiver && (
         <div className={cn("pointer-events-none absolute inset-x-0 text-center text-[14px] font-bold text-[#ffff55] [text-shadow:2px_2px_0_#000]", touch ? "top-[310px]" : "bottom-[112px]")}>
           F — поговорить: {hud.nearbyGiver}
