@@ -228,6 +228,8 @@ jobs:
         run: node tools/bughunt/tests/codes.mjs
       - name: Install locked chess dependency for Qwen home tests
         run: npm ci --prefix kvenya/letsplay --no-audit --no-fund
+      - name: Install locked dependencies for the Roblox war game (its CSS references font files from node_modules)
+        run: npm ci --prefix roblox-large-scale-war-game --no-audit --no-fund
       - name: Hunt for bugs across the repository (critical only)
         run: |
           set +e

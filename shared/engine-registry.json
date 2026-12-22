@@ -358,6 +358,10 @@
     {
       "path": "playverse-studio/index.html",
       "reason": "Отдельная браузерная PLAYVERSE Studio, не игровой раздел RatCore"
+    },
+    {
+      "path": "roblox-large-scale-war-game/index.html",
+      "reason": "«Два штаба» пришла в main обычной загрузкой: Vite/React-каркас (src/main.tsx) без обвязки RatCore — раздел не зарегистрирован"
     }
   ],
   "engineCore": [
