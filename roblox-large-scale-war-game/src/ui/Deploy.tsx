@@ -33,7 +33,7 @@ export function Deploy({ e, onClose }: { e: Engine; onClose: () => void }) {
         <Btn icon="close" className="btn-sm" aria-label="Закрыть и смотреть бой" onClick={onClose} />
       </header>
 
-      <div className="flex gap-1 overflow-x-auto px-4 pb-2" role="tablist" aria-label="Род войск">
+      <div className="flex flex-wrap gap-1 px-4 pb-2" role="tablist" aria-label="Род войск">
         {(['inf', ...GROUP_IDS] as Tab[]).map((g) => (
           <button key={g} role="tab" type="button" aria-selected={tab === g} className="tab" onClick={() => setTab(g)}>
             {g === 'inf' ? 'Пехота' : GROUPS[g].name}
