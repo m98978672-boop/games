@@ -29,7 +29,7 @@ function exhibit(key: string, team: Team): Unit {
     fm: v ? (v.dom === 'g' ? 'g' : v.dom === 'h' || v.s.k === 'quad' ? 'h' : 'p') : key.startsWith('inf:') ? 'w' : 's',
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, side: 0, alt: 0, hp: 1, max: v?.hp ?? 100, armor: 0, spd: v?.speed ?? 6, turn: 1, r: 1, h: model.h, hx: model.hx, hz: model.hz,
     ty: 0, tp: v && (v.group === 'arty' || v.cls === 'sam') ? 0.4 : 0.06, turret: !!model.piv.turret, tr: 1, gy: 1, ws: ids.map((id) => ({ d: W[id], ammo: W[id].mag, cd: 0, rl: 0 })), wi: 0, rg: 0, ra: 0, boost: 1, recoil: 0, shotAt: -9, mzI: 0,
-    model, tgt: null, ai: null as unknown as Unit['ai'], ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 0, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false,
+    model, tgt: null, ai: null as unknown as Unit['ai'], ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 0, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0,
   };
 }
 

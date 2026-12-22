@@ -34,7 +34,16 @@ export interface Ctl { thr: number; turn: number; climb: number; mx: number; mz:
 export const newCtl = (): Ctl => ({ thr: 0, turn: 0, climb: 0, mx: 0, mz: 0, fire: false, jump: false, sprint: false, ax: 0, ay: 0, az: 0, lock: null });
 
 type Mode = 'assault' | 'defend' | 'aa' | 'arty' | 'support';
-interface Ai { scan: number; mode: Mode; path: [number, number][]; i: number; px: number; pz: number; hold: number; pat: number; stuck: number; lx: number; lz: number; back: number; phase: 'run' | 'away'; pt: number; off: number; re: number }
+/** Стратегия стороны: наступление, удержание или всё для обороны */
+export type Stance = 'attack' | 'hold' | 'defend';
+interface Ai {
+  scan: number; mode: Mode; path: [number, number][]; i: number; px: number; pz: number;
+  hold: number; pat: number; stuck: number; lx: number; lz: number; back: number;
+  phase: 'run' | 'away'; pt: number; off: number; re: number;
+  /** есть ли траектория для выстрела (не упираемся ли в стену) */
+  clear: boolean; /** таймер проверки прямой видимости */ los: number;
+  /** таймер уклонения после попадания */ dodge: number; /** счётчик неудачных распутываний */ stuckN: number;
+}
 
 export interface Unit {
   id: number; team: Team; kind: 'veh' | 'inf' | 'str' | 'bld'; key: string; name: string;
@@ -48,6 +57,7 @@ export interface Unit {
   ws: WS[]; wi: number; rg: number; ra: number; boost: number; recoil: number; shotAt: number; mzI: number;
   model: VModel; tgt: Unit | null; ai: Ai; ctl: Ctl | null; who: Person | null;
   dead: boolean; deadT: number; falling: boolean; air: boolean; taxi: boolean; hitT: number; flare: number; built: number; sup: number; solid: Solid | null; gone: boolean; lastBy: Person | null;
+  /** таймер аварийного рывка от уступа */ uk: number;
   /** бомбардировщик государственного налёта: летит только на штаб */
   raid: boolean;
 }
@@ -57,7 +67,7 @@ export interface Shot { id: number; w: WeaponDef; x: number; y: number; z: numbe
 type Role = 'assault' | 'pilot' | 'defend' | 'engineer' | 'guard';
 export interface Wish { kind: 'veh' | 'inf'; id: string; at: 'base' | 'front' | 'post'; cost: number }
 export interface Person { id: number; name: string; team: Team; human: boolean; role: Role; state: 'dead' | 'choose' | 'money' | 'order' | 'alive'; t: number; total: number; wish: Wish | null; unit: Unit | null; kills: number; deaths: number }
-export interface TeamState { budget: number; got: number; spent: number; kills: number; lost: number; hq: Unit; bld: Unit[]; used: Record<GroupId, number>; buildT: number; lane: number; laneT: number }
+export interface TeamState { budget: number; got: number; spent: number; kills: number; lost: number; hq: Unit; bld: Unit[]; used: Record<GroupId, number>; buildT: number; lane: number; laneT: number; stance: Stance; stanceT: number }
 export interface FeedItem { id: number; t: number; a?: string; at?: Team; b?: string; bt?: Team; text?: string; me?: boolean }
 
 export interface Hooks {
@@ -173,7 +183,7 @@ export class Sim {
         this.add(u);
         return u;
       });
-      return { budget: RULES.startBudget, got: RULES.startBudget, spent: 0, kills: 0, lost: 0, hq: bld[0], bld, used: Object.fromEntries(GROUP_IDS.map((g) => [g, 0])) as Record<GroupId, number>, buildT: rr(6, 14), lane: Math.floor(R() * 3), laneT: rr(40, 80) };
+      return { budget: RULES.startBudget, got: RULES.startBudget, spent: 0, kills: 0, lost: 0, hq: bld[0], bld, used: Object.fromEntries(GROUP_IDS.map((g) => [g, 0])) as Record<GroupId, number>, buildT: rr(6, 14), lane: Math.floor(R() * 3), laneT: rr(40, 80), stance: 'hold' as Stance, stanceT: rr(15, 35) };
     }) as [TeamState, TeamState];
     for (const p of this.persons) { p.unit = null; p.wish = null; p.state = 'choose'; p.t = p.human ? 0 : rr(0.2, 9); p.kills = p.deaths = 0; }
     for (const t of [0, 1] as Team[]) for (const [id, lx, lz] of [['taa', -40, 48], ['taa', 64, 34], ['tmg', -22, 82], ['tmg', 22, 82], ['tat', 34, 92]] as [string, number, number][]) { const [x, z] = toWorld(t, lx, lz); this.putStruct(t, STR[id], x, z, baseYaw(t), 1); }
@@ -186,8 +196,8 @@ export class Sim {
       id: this.uid++, team, kind, key, name, fm, x, y: this.world.ground(x, z), z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, speed: 0, side: 0, alt: 0,
       hp, max: hp, armor, spd: 0, turn: 1, r: (model.hx + model.hz) * 0.46, h: model.h, hx: model.hx, hz: model.hz,
       ty: 0, tp: 0, turret: !!model.piv.turret, tr: 1.7, gy: tp ? tp[1] : model.h * 0.6, ws: [], wi: 0, rg: 0, ra: 0, boost: 1, recoil: 0, shotAt: -9, mzI: 0,
-      model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false,
-      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0 },
+      model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0,
+      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0 },
     };
   }
 
@@ -224,15 +234,26 @@ export class Sim {
     if (v.dom === 'p') { lx = -118; lz = -62; }
     if (v.dom === 'h') { lx = 112; lz = pickOf([-33, 1, 35]); }
     if (v.dom === 'd') { lx = 112 + rr(-5, 5); lz = 62; }
+    if (v.dom === 'g') {
+      // подбираем свободное место впереди по площадке, чтобы не появиться в колонне или в заводе
+      for (let k = 0; k < 12; k++) {
+        const [px, pz] = toWorld(team, lx, lz);
+        const busy = this.units.some((q) => !q.dead && Math.hypot(q.x - px, q.z - pz) < q.hx + 3.4)
+          || (this.world.near(px, pz) ?? []).some((s) => !s.dead && Math.abs(s.x - px) < s.hx + 2.5 && Math.abs(s.z - pz) < s.hz + 2.5);
+        if (!busy) break;
+        lz = Math.min(4, lz + 4);
+        if (k === 6) { lz = -9; lx += 9; }
+      }
+    }
     const [x, z] = toWorld(team, lx, lz), u = this.make(team, 'veh', v.id, v.name, x, z, yaw, v.hp, v.armor, fm);
     u.veh = v; u.spd = v.speed; u.turn = v.turn; u.who = p; u.taxi = v.dom === 'p';
     u.tr = v.cls === 'ht' ? 0.9 : v.cls === 'mbt' || v.cls === 'spg' || v.cls === 'mlrs' ? 1.2 : 2.6;
     this.arm(u, v.w);
-    const a = u.ai, lane = R() < 0.62 ? T.lane : Math.floor(R() * 3);
+    const a = u.ai, lane = R() < (T.stance === 'attack' ? 0.85 : T.stance === 'defend' ? 0.45 : 0.62) ? T.lane : Math.floor(R() * 3);
     a.path = this.route(team, lane, 'plant');
-    a.mode = v.group === 'aa' ? 'aa' : v.group === 'arty' ? 'arty' : v.group === 'support' ? 'support' : p.role === 'defend' ? 'defend' : 'assault';
+    a.mode = v.group === 'aa' ? 'aa' : v.group === 'arty' ? 'arty' : v.group === 'support' ? 'support' : (p.role === 'defend' || (T.stance === 'defend' && p.role !== 'pilot')) ? 'defend' : 'assault';
     const line = 318 + (team ? -1 : 1) * this.front[lane];
-    const deep = v.group === 'support' ? Math.max(12, line - rr(45, 90)) : v.group === 'arty' ? clamp(line - rr(190, 270), 12, 330) : v.cls === 'aag' ? clamp(line - rr(120, 230), 10, 260) : v.group === 'aa' ? clamp(line - rr(60, 170), 14, 380) : rr(20, 90);
+    const deep = v.group === 'support' ? Math.max(12, line - rr(45, 90)) : v.group === 'arty' ? clamp(line - rr(190, 270), 12, 330) : v.cls === 'aag' ? clamp(line - rr(120, 230), 10, 260) : v.group === 'aa' ? clamp(line - rr(60, 170), 14, 380) : T.stance === 'defend' ? rr(24, 130) : rr(20, 90);
     const [px, pz] = this.along(team, lane, deep), side = R() < 0.5 ? -1 : 1;
     a.px = px + side * rr(11, 20); a.pz = pz + rr(-8, 8);
     a.off = rr(-1, 1);
@@ -275,7 +296,7 @@ export class Sim {
     const a = u.ai;
     a.path = this.route(team, lane, at === 'base' ? 'barr' : 'front');
     if (at !== 'base') { const s = team ? -1 : 1; a.i = a.path.findIndex(([, pz]) => pz * s > z * s + 4); if (a.i < 0) a.i = a.path.length - 1; }
-    a.mode = p.role === 'guard' || (p.role === 'defend' && at === 'base') ? 'defend' : 'assault';
+    a.mode = p.role === 'guard' || (p.role === 'defend' && at === 'base') || T.stance === 'defend' ? 'defend' : 'assault';
     if (a.mode === 'defend') { const [px, pz] = toWorld(team, rr(-70, 70), pickOf([rr(60, 68), rr(78, 100), rr(20, 40)])); a.px = px; a.pz = pz; }
     a.pat = rr(3, 7);
     return this.add(u);
@@ -329,7 +350,7 @@ export class Sim {
       const wt: Record<string, number> = { ar: 8, sm: 2, lm: 2, gm: 1.4, hm: 0.8, dm: 1.4, sn: 1, am: 0.6, sg: 0.4, gl: 1, rl: 1.2 + arm * 0.35, at: 0.5 + arm * 0.22, ma: 0.2 + air * 0.28 };
       const list = infantryOf(p.team).filter((w) => wt[w.id.slice(2, 4)] && w.cost + RULES.soldierBase <= b);
       let s = 0; for (const w of list) s += wt[w.id.slice(2, 4)];
-      let q = R() * s; for (const w of list) if ((q -= wt[w.id.slice(2, 4)]) <= 0) return { kind: 'inf', id: w.id, at: p.role === 'guard' || p.role === 'defend' ? 'base' : R() < 0.78 ? 'front' : 'base' };
+      let q = R() * s; for (const w of list) if ((q -= wt[w.id.slice(2, 4)]) <= 0) return { kind: 'inf', id: w.id, at: p.role === 'guard' || p.role === 'defend' || T.stance === 'defend' ? 'base' : R() < 0.78 ? 'front' : 'base' };
       return null;
     };
     if (p.role === 'guard') return inf();
@@ -337,8 +358,11 @@ export class Sim {
     const pref: Partial<Record<GroupId, number>> = p.role === 'pilot' ? { plane: 4, heli: 4, bomber: 2, drone: 1.6 }
       : p.role === 'defend' ? { aa: 3 + air, armor: 1, support: 0.6, arty: 0.8 }
       : p.role === 'engineer' ? { support: 4, arty: 2, aa: 1 }
+      // сторонa приняла стратегию: полное наступление или всё для обороны
+      : T.stance === 'attack' ? { tank: 8, armor: 7, light: 5, arty: 1.6, drone: 1.2, plane: 1.4, heli: 1, aa: 0.3 + air * 0.15 }
+      : T.stance === 'defend' ? { aa: 4 + air * 1.4, armor: 3.5, arty: 2.2, tank: 2, support: 1.4, light: 1.6, drone: 0.8 }
       : { tank: 6, armor: 5, light: 3.4, arty: 1, drone: 0.7, aa: 0.5 + air * 0.2 };
-    const foot = p.role === 'pilot' ? 1 : p.role === 'defend' ? 3 : 4;
+    const foot = p.role === 'pilot' ? 1 : p.role === 'defend' ? 3 : T.stance === 'defend' ? 6 : 4;
     for (let n = 0; n < 3; n++) {
       const gs = (Object.keys(pref) as GroupId[]).filter((g) => this.limitLeft(p.team, g) > 0);
       let s = foot; for (const g of gs) s += pref[g]!;
@@ -349,6 +373,31 @@ export class Sim {
       if (defs.length) return { kind: 'veh', id: pickOf(defs).id, at: 'base' };
     }
     return inf();
+  }
+
+  /** Стратегия стороны: боты выбирают одну линию поведения и держатся её */
+  private tickStance(dt: number) {
+    for (const t of [0, 1] as Team[]) {
+      const T = this.teams[t];
+      if ((T.stanceT -= dt) > 0) continue;
+      T.stanceT = rr(40, 70);
+      const land = this.land(t), hq = T.hq.dead ? 0 : T.hq.hp / T.hq.max;
+      let want: Stance = T.stance;
+      if (hq < 0.55 || land < 0.4) want = 'defend';
+      else if (land > 0.56 && hq > 0.72) want = 'attack';
+      else if (T.stance === 'defend' && land > 0.5 && hq > 0.75) want = 'hold';
+      else if (T.stance === 'attack' && (land < 0.48 || hq < 0.6)) want = 'hold';
+      if (want === T.stance) continue;
+      T.stance = want;
+      if (want === 'attack') {
+        // бьёмся на самом успешном направлении
+        let bi = T.lane, bv = -1e9;
+        for (let l = 0; l < 3; l++) { const v = (t ? -1 : 1) * this.front[l]; if (v > bv) { bv = v; bi = l; } }
+        T.lane = bi;
+        this.say({ text: `${FACTIONS[t].name}: полное наступление!` });
+      } else if (want === 'defend') this.say({ text: `${FACTIONS[t].name}: всё для обороны — окапываются у базы` });
+      else this.say({ text: `${FACTIONS[t].name}: переходят к удержанию линии` });
+    }
   }
 
   private tickPersons(dt: number) {
@@ -402,7 +451,10 @@ export class Sim {
       T.buildT = rr(9, 18);
       if (T.budget < 230000 || this.units.reduce((n, u) => n + (u.team === t && u.str?.w.length && !u.dead ? 1 : 0), 0) > 8) continue;
       const e = this.teams[t ? 0 : 1], air = e.used.plane + e.used.heli + e.used.bomber;
-      const list = ['taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'tat', 'rad', 'rep', 'bunk', 'bag', 'mine', 'post', 'hog'], id = pickOf(list), lane = Math.floor(R() * 3);
+      const list = T.stance === 'defend' ? ['taa', 'taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'rep', 'rad', 'bunk', 'hog', 'bag']
+        : T.stance === 'attack' ? ['tat', 'post', 'mine', 'taa', 'tmg', 'bag', 'rep', 'bunk']
+          : ['taa', air > 1 ? 'tsam' : 'tmg', 'tmg', 'tat', 'rad', 'rep', 'bunk', 'bag', 'mine', 'post', 'hog'],
+        id = pickOf(list), lane = Math.floor(R() * 3);
       const [ax, az] = this.along(t, lane, Math.max(8, 318 + (t ? -1 : 1) * this.front[lane] - (id === 'mine' || id === 'post' ? rr(40, 80) : rr(60, 200)))), side = R() < 0.5 ? -1 : 1;
       this.build(t, id, ax + side * (id === 'mine' ? rr(0, 4) : rr(10, 24)), az + rr(-6, 6), baseYaw(t));
     }
@@ -414,6 +466,8 @@ export class Sim {
     if (u.dead || this.phase === 'end') return;
     if (u.kind === 'bld') amt *= 1 + Math.max(0, this.t - RULES.raidStart) / 400;
     u.hp -= amt; u.hitT = 0.16;
+    // под огнём бот уворачивается: рывком боком, пока не стихнет
+    if (!u.ctl && u.ai && u.fm !== 's') u.ai.dodge = Math.max(u.ai.dodge, rr(0.7, 1.4));
     if (by?.who) u.lastBy = by.who;
     if (u.hp <= 0) this.kill(u, by);
   }
@@ -485,6 +539,17 @@ export class Sim {
   private fireAt(u: Unit, ws: WS, ax: number, ay: number, az: number, tgt: Unit | null) {
     const w = ws.d;
     if (ws.cd > 0 || ws.rl > 0 || ws.ammo <= 0) return false;
+    // бот промахивается с вероятностью 2/3: уводим точку прицеливания мимо цели
+    let miss = false;
+    if (!u.ctl && tgt && w.kind !== 'x') {
+      miss = R() >= 1 / 3;
+      if (miss) {
+        const fx = ax - u.x, fz = az - u.z, fd = Math.hypot(fx, fz) || 1;
+        const off = (R() < 0.5 ? -1 : 1) * ((tgt.r || 1.5) + rr(1.5, 3.5) + fd * 0.015);
+        ax += (-fz / fd) * off; az += (fx / fd) * off;
+        ay += rr(-0.5, 1.5) + Math.abs(off) * 0.2;
+      }
+    }
     ws.ammo--; ws.cd = 60 / w.rpm;
     if (ws.ammo <= 0) ws.rl = w.reload;
     u.recoil = 1; u.shotAt = this.t;
@@ -503,7 +568,7 @@ export class Sim {
         vx = (dx / d + rr(-s, s)) * v; vy = (dy / d + rr(-s, s)) * v; vz = (dz / d + rr(-s, s)) * v;
         if (w.kind === 'm') { life = (w.range * 1.7) / w.vel; if (w.cat === 'sam') vy += w.vel * 0.3; if (w.id === 'bgl') { vx = u.vx; vy = -3; vz = u.vz; } }
       }
-      this.shots.push({ id: this.uid++, w, x: mx, y: my, z: mz, vx, vy, vz, t: 0, life, team: u.team, by: u, tgt: w.kind === 'm' ? tgt : null, aa: w.tgt === 'a' && w.splash > 0 });
+      this.shots.push({ id: this.uid++, w, x: mx, y: my, z: mz, vx, vy, vz, t: 0, life, team: u.team, by: u, tgt: w.kind === 'm' && !miss ? tgt : null, aa: w.tgt === 'a' && w.splash > 0 });
       dx = ax - mx; dy = ay - my; dz = az - mz;
     }
     const L = Math.hypot(dx, dy, dz) || 1;
@@ -583,11 +648,28 @@ export class Sim {
   private drive(u: Unit, thr: number, turn: number, dt: number) {
     const w = this.world, max = u.spd * (w.wet(u.x, u.z) ? 0.42 : 1), want = thr * max * (thr < 0 ? 0.5 : 1), acc = u.spd * 0.8;
     u.speed += clamp(want - u.speed, -acc * 2 * dt, acc * dt);
-    const tr = u.turn * (0.4 + 0.6 * clamp(Math.abs(u.speed) / 5, 0, 1));
+    const tr = u.turn * (0.55 + 0.45 * clamp(Math.abs(u.speed) / 5, 0, 1));
     u.yaw = wrap(u.yaw + clamp(turn, -1, 1) * tr * dt * (u.speed < -0.5 ? -1 : 1));
-    const ox = u.x, oz = u.z, s = Math.sin(u.yaw), c = Math.cos(u.yaw), g0 = w.ground(u.x, u.z), sg = Math.sign(u.speed || 1);
-    if (w.ground(u.x + s * 2.4 * sg, u.z + c * 2.4 * sg) - g0 > 3.4) u.speed *= 1 - Math.min(1, 9 * dt);
-    u.x = clamp(u.x + s * u.speed * dt, -HALF + 30, HALF - 30); u.z = clamp(u.z + c * u.speed * dt, -HALF + 24, HALF - 24);
+    const ox = u.x, oz = u.z, s = Math.sin(u.yaw), c = Math.cos(u.yaw), g0 = w.ground(u.x, u.z), sg = Math.sign(thr || u.speed || 1);
+    let mvx = s * u.speed, mvz = c * u.speed;
+    const rise = w.ground(u.x + s * 2.4 * sg, u.z + c * 2.4 * sg) - g0;
+    if (rise > 3.4) {
+      // уступ впереди: скольжение вдоль склона вместо вечного торможения
+      const base = Math.atan2(mvx, mvz);
+      let slid = false;
+      for (const da of [0.55, -0.55, 1.1, -1.1, 1.6, -1.6]) {
+        const r2 = w.ground(u.x + Math.sin(base + da) * 2.4, u.z + Math.cos(base + da) * 2.4) - g0;
+        if (r2 <= 3.4) { mvx = Math.sin(base + da) * u.speed; mvz = Math.cos(base + da) * u.speed; slid = true; break; }
+      }
+      if (!slid) {
+        u.speed *= 1 - Math.min(1, 9 * dt);
+        // аварийный рывок: откат с доворотом, чтобы не впечататься в рельеф насовсем
+        if (thr !== 0 && Math.abs(u.speed) < u.spd * 0.08) {
+          if ((u.uk -= dt) <= 0) { u.speed = -Math.sign(thr) * u.spd * 0.4; u.yaw = wrap(u.yaw + (R() < 0.5 ? -1 : 1) * 0.7); u.uk = rr(1.1, 1.8); }
+        } else u.uk = 1.2;
+      } else u.uk = 1.2;
+    } else u.uk = 1.2;
+    u.x = clamp(u.x + mvx * dt, -HALF + 30, HALF - 30); u.z = clamp(u.z + mvz * dt, -HALF + 24, HALF - 24);
     this.collide(u, Math.min(u.hx, u.hz) + 0.2);
     u.vx = (u.x - ox) / dt; u.vz = (u.z - oz) / dt; u.vy = 0;
     const g = w.ground(u.x, u.z), L = u.hz * 0.8, Wd = u.hx * 0.8, k = Math.min(1, dt * 7);
@@ -671,6 +753,25 @@ export class Sim {
     return err < 0.075 && Math.abs(p - u.tp) < 0.14;
   }
 
+  /** Есть ли траектория для выстрела: прямой — прямая видимость, навесной — перелёт преграды */
+  private shotClear(u: Unit, t: Unit, w: WeaponDef): boolean {
+    const my = u.y + u.gy;
+    if (w.kind === 'a' || w.kind === 'k') {
+      const dx = t.x - u.x, dz = t.z - u.z, hd = Math.hypot(dx, dz), ay = t.y + t.h * 0.5;
+      const T = Math.max(0.45, hd / Math.max(20, w.vel)), vy = (ay - my) / T + 0.5 * G_ACC * T;
+      const n = clamp(Math.floor(hd / 10), 4, 16);
+      for (let i = 1; i < n; i++) {
+        const s = i / n, px = u.x + dx * s, pz = u.z + dz * s, tt = T * s;
+        const py = my + vy * tt - 0.5 * G_ACC * tt * tt - 0.4;
+        if (this.world.ground(px, pz) > py) return false;
+        const a = this.world.near(px, pz);
+        if (a) for (const o of a) if (!o.dead && o.kind !== 'unit' && o.y + o.h > py && Math.abs(o.x - px) < o.hx + 1 && Math.abs(o.z - pz) < o.hz + 1) return false;
+      }
+      return true;
+    }
+    return this.world.los(u.x, my, u.z, t.x, t.y + Math.max(1.2, t.h * 0.7), t.z);
+  }
+
   private engage(u: Unit, t: Unit, dt: number): boolean {
     const d = Math.max(1, Math.hypot(t.x - u.x, t.z - u.z) - (t.kind === 'bld' ? t.r * 0.8 : 0));
     let bi = -1, bs = -1;
@@ -679,10 +780,14 @@ export class Sim {
       const q = dps(s.d) * pierce(s.d.pen, t.armor) * (s.rl > 0 ? 0.5 : 1) * (i === u.wi ? 1.2 : 1);
       if (q > bs) { bs = q; bi = i; }
     });
-    if (bi < 0) return false;
+    if (bi < 0) { u.ai.clear = true; return false; }
     u.wi = bi;
     const lead = (w: WeaponDef) => (w.kind === 'm' || !w.vel ? 0 : d / w.vel), m = u.ws[bi].d, L = lead(m);
-    if (this.turnTo(u, t.x + t.vx * L, t.y + t.h * 0.5 + t.vy * L, t.z + t.vz * L, m, dt) && u.built >= 1)
+    // не стрелять в стенку: раз в 0,3 с сверяем траекторию, иначе бот ищет позицию
+    if ((u.ai.los -= dt) <= 0) { u.ai.los = 0.3; u.ai.clear = this.shotClear(u, t, m); }
+    const aimed = this.turnTo(u, t.x + t.vx * L, t.y + t.h * 0.5 + t.vy * L, t.z + t.vz * L, m, dt) && u.built >= 1;
+    if (!u.ai.clear) return false;
+    if (aimed)
       for (const s of u.ws) if (usable(s.d, t.air) && d <= s.d.range * u.boost && s.cd <= 0 && s.rl <= 0) { const q = lead(s.d); this.fireAt(u, s, t.x + t.vx * q, t.y + t.h * (t.kind === 'inf' ? 0.6 : 0.5) + t.vy * q, t.z + t.vz * q, t); }
     return true;
   }
@@ -703,26 +808,89 @@ export class Sim {
       if (thr && a.path.length && a.i < 4 && Math.abs(u.z) > BASE_Z - 76) { const p = a.path[a.i]; if (Math.hypot(p[0] - u.x, p[1] - u.z) < 9) a.i++; else { gx = p[0]; gz = p[1]; } }
       if (a.mode === 'support' && (a.re -= dt) < 0) { a.re = rr(9, 16); let best: Unit | null = null, q = 0; for (const f of this.units) if (f.team === u.team && !f.dead && f !== u && f.fm !== 's' && !f.air && (1 - f.hp / f.max) > q && Math.hypot(f.x - u.x, f.z - u.z) < 220) { q = 1 - f.hp / f.max; best = f; } if (best) { a.px = best.x + rr(-7, 7); a.pz = best.z + rr(5, 9) * (u.team ? 1 : -1); } }
     }
+    let fight = false;
     if (t) {
-      const d = Math.hypot(t.x - u.x, t.z - u.z) - (t.kind === 'bld' ? t.r : 0), fight = this.engage(u, t, dt);
-      if (fight && a.mode === 'assault') {
+      const d = Math.hypot(t.x - u.x, t.z - u.z) - (t.kind === 'bld' ? t.r : 0);
+      fight = this.engage(u, t, dt);
+      if (!fight && !u.ai.clear) {
+        // в стенку/склон стрелять некуда — фланкируем, ищем позицию с траекторией
+        const ang = Math.atan2(t.x - u.x, t.z - u.z) + (a.off >= 0 ? 1 : -1) * rr(0.9, 1.4);
+        gx = u.x + Math.sin(ang) * 26; gz = u.z + Math.cos(ang) * 26; thr = 0.9;
+        if (Math.hypot(gx - u.x, gz - u.z) < 6) a.off = a.off >= 0 ? -1 : 1;
+      } else if (fight && a.mode === 'assault') {
         const stand = t.kind === 'bld' ? lim * 0.55 : foot ? lim * 0.8 : lim * 0.82;
         if (d < stand) { a.hold += dt; thr = a.hold > a.pat ? 0.5 : 0; if (a.hold > a.pat + 3.5) { a.hold = 0; a.pat = rr(3, foot ? 7 : 11); } } else thr = 0.8;
         if (t.kind === 'bld' && d < 34) thr = 0;
       } else if (fight && a.mode === 'arty') thr = 0;
     } else { a.hold = Math.max(0, a.hold - dt); if (u.turret) { u.ty *= 1 - Math.min(1, dt * 1.5); u.tp += (0 - u.tp) * Math.min(1, dt * 1.5); } }
+    // только что получили урон — рывком боком, пока не стихнет
+    if (a.dodge > 0) {
+      a.dodge -= dt;
+      const base = t ? Math.atan2(u.x - t.x, u.z - t.z) : u.yaw + Math.PI;
+      const wob = Math.sin(this.t * 7 + u.id) * 0.9;
+      gx = u.x + Math.sin(base + wob) * 16; gz = u.z + Math.cos(base + wob) * 16;
+      thr = foot ? 1 : 0.95;
+    }
     const dx = gx - u.x, dz = gz - u.z, busy = !!t && this.t - u.shotAt < 1.2;
     if (foot) {
-      if (thr <= 0) this.walk(u, 0, 0, 0, dt);
-      else { this.walk(u, dx, dz, thr * (t ? 0.85 : 1), dt); if (!busy) { const k = 6 * dt; u.yaw = wrap(u.yaw + clamp(wrap(Math.atan2(dx, dz) - u.yaw), -k, k)); u.tp *= 0.9; } }
+      if (thr <= 0) {
+        if (t) {
+          // под огнём пехота не стоит столбом — боком зигзагом, не сходя с прицела
+          const side = Math.sin(this.t * 2.6 + u.id * 1.3) > 0 ? 1 : -1;
+          const ang = Math.atan2(t.x - u.x, t.z - u.z) + side * 1.45;
+          this.walk(u, Math.sin(ang), Math.cos(ang), 0.7, dt);
+        } else this.walk(u, 0, 0, 0, dt);
+      } else { this.walk(u, dx, dz, thr * (t ? 0.85 : 1), dt); if (!busy) { const k = 6 * dt; u.yaw = wrap(u.yaw + clamp(wrap(Math.atan2(dx, dz) - u.yaw), -k, k)); u.tp *= 0.9; } }
     } else {
       const err = wrap(Math.atan2(dx, dz) - u.yaw);
       let turn = clamp(err * 2.4, -1, 1);
       if (Math.abs(err) > 1) thr *= 0.3;
+      // зигзаг под огнём: машина не стоит мишенью
+      if (t && fight && thr > 0) turn = clamp(turn + Math.sin(this.t * 1.9 + u.id * 1.7) * 0.5, -1, 1);
       if (a.back > 0) { a.back -= dt; thr = -0.8; turn = a.off > 0 ? 0.8 : -0.8; }
+      // обход стен: если впереди твёрдое препятствие — доворачиваем вдоль него, а не тараним
+      if (thr > 0 && a.back <= 0) {
+        const probe = u.hz + 4.5, hx2 = u.x + Math.sin(u.yaw) * probe, hz2 = u.z + Math.cos(u.yaw) * probe;
+        const hit = (this.world.near(hx2, hz2) ?? []).find((s) => !s.dead && s.kind !== 'bag' && u.y <= s.y + s.h - 0.4 && Math.abs(s.x - hx2) < s.hx + u.hx && Math.abs(s.z - hz2) < s.hz + u.hz);
+        if (hit) {
+          const lat = (hit.x - u.x) * Math.cos(u.yaw) - (hit.z - u.z) * Math.sin(u.yaw);
+          turn = Math.abs(lat) < 0.6 ? (a.off >= 0 ? 1 : -1) : lat > 0 ? -1 : 1;
+          thr = Math.max(thr, 0.6);
+        }
+      }
+      // не втыкаться в хвост колонны у ворот
+      if (thr > 0) {
+        const qx = u.x + Math.sin(u.yaw) * (u.hz + 4.2), qz = u.z + Math.cos(u.yaw) * (u.hz + 4.2);
+        for (const f of this.units) {
+          if (f === u || f.dead || f.team !== u.team || f.fm !== 'g' || Math.abs(f.speed) > 2.5) continue;
+          if (Math.sin(f.yaw) * Math.sin(u.yaw) + Math.cos(f.yaw) * Math.cos(u.yaw) < 0.25) continue;
+          if (Math.hypot(f.x - qx, f.z - qz) < f.hx + 2.8) { thr = 0; break; }
+        }
+      }
       this.drive(u, thr, thr === 0 ? 0 : turn, dt);
     }
-    if (thr > 0.3) { a.stuck += dt; if (a.stuck > 2) { if (Math.hypot(u.x - a.lx, u.z - a.lz) < (foot ? 1.6 : 2)) { a.back = 1.1; a.off = rr(-1, 1); if (foot) { const s = rr(-3, 3); u.x += s; } } a.stuck = 0; a.lx = u.x; a.lz = u.z; } }
+    if (thr > 0.3) {
+      a.stuck += dt;
+      if (a.stuck > 2) {
+        if (Math.hypot(u.x - a.lx, u.z - a.lz) < (foot ? 1.6 : 2)) {
+          a.stuckN++;
+          a.back = 1.1 + Math.min(1.4, a.stuckN * 0.35);
+          a.off = rr(-1, 1);
+          if (foot) u.x += rr(-3, 3);
+          else if (a.stuckN >= 3) {
+            // намертво застряли — краткий рывок на свободное место рядом
+            for (let k = 0; k < 8; k++) {
+              const ang = u.yaw + (k % 2 ? 1 : -1) * (1.2 + k * 0.22), dist = 4 + k * 1.6;
+              const nx = u.x + Math.sin(ang) * dist, nz = u.z + Math.cos(ang) * dist;
+              if ((this.world.near(nx, nz) ?? []).some((s) => !s.dead && u.y <= s.y + s.h - 0.4 && Math.abs(s.x - nx) < s.hx + u.hx + 0.4 && Math.abs(s.z - nz) < s.hz + u.hz + 0.4)) continue;
+              if (this.units.some((q) => q !== u && !q.dead && (q.fm === 'g' || q.fm === 'w') && Math.hypot(q.x - nx, q.z - nz) < q.r + u.r + 1.2)) continue;
+              u.x = nx; u.z = nz; a.stuckN = 0; a.back = 0; break;
+            }
+          }
+        } else a.stuckN = 0;
+        a.stuck = 0; a.lx = u.x; a.lz = u.z;
+      }
+    }
   }
 
   private heliAI(u: Unit, dt: number) {
@@ -897,10 +1065,17 @@ export class Sim {
       if ((this.fundT -= dt) <= 0) {
         this.fundT += RULES.trancheEvery;
         const sum = trancheFor(this.people, this.fundN++);
-        for (const t of [0, 1] as Team[]) { const part = Math.round((sum * (0.75 + 0.5 * this.land(t))) / 1000) * 1000; this.teams[t].budget += part; this.teams[t].got += part; }
-        this.say({ text: `Транш государства: по $${sum.toLocaleString('ru-RU')}, больше земли — больше доля` });
+        for (const t of [0, 1] as Team[]) {
+          const T = this.teams[t];
+          // за хорошую работу (успехи в бою) сторона получает большую долю транша
+          const perf = clamp(0.85 + 0.15 * (T.kills + 1) / (T.lost + 1), 0.85, 1.35);
+          const part = Math.round((sum * (0.75 + 0.5 * this.land(t)) * perf) / 1000) * 1000;
+          T.budget += part; T.got += part;
+        }
+        this.say({ text: `Транш государства: по $${sum.toLocaleString('ru-RU')} — доля растёт от земли и удачных боёв` });
         this.on.fund?.(sum);
       }
+      this.tickStance(dt);
       this.tickPersons(dt);
       this.tickBuild(dt);
       this.tickFront(dt);
