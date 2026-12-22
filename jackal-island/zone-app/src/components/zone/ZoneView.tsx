@@ -390,6 +390,7 @@ export function ZoneView() {
             </p>
             <p className="mt-2 text-[13px] leading-[17px] text-[#c9c4b4]">
               Мобы: {SPAWN_RULES.initialPopulation} фиксированных точек появления; погибшие возвращаются через {SPAWN_RULES.respawnDelay} с.
+              Стража после обстрела открывает ответный огонь — держись укрытий.
             </p>
             <McButton className="mt-3 w-full" onClick={() => setHelp(false)}>
               Понятно

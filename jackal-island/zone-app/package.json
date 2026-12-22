@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types tests/survival.mjs && node --experimental-strip-types tests/radiation.mjs && node --experimental-strip-types tests/survival-save.mjs && node --experimental-strip-types tests/story.mjs"
+    "test": "node --experimental-strip-types tests/survival.mjs && node --experimental-strip-types tests/radiation.mjs && node --experimental-strip-types tests/survival-save.mjs && node --experimental-strip-types tests/story.mjs && node tests/creatures.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

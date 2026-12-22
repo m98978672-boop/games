@@ -9,6 +9,7 @@ import { ModelCollision, type CollisionBody } from "./collision";
 
 /** one mob pixel in blocks: a 32-pixel zombie is 1.9 blocks tall */
 const UNIT = 1 / 16.8;
+const UP = new THREE.Vector3(0, 1, 0);
 
 export type Species = "zombie" | "liquidator" | "wolf" | "horse" | "guard";
 
@@ -31,7 +32,36 @@ interface SpeciesInfo {
   /** damage per bite */
   bite: number;
   colors: string[];
+  /** стрелок: стража открывает ответный огонь после обстрела (как бандиты-автоматчики в классике) */
+  gun?: GunInfo;
 }
+
+interface GunInfo {
+  /** урон за попадание (из 20 HP игрока) */
+  damage: number;
+  /** пауза между очередями */
+  cooldown: number;
+  /** дальность effective fire */
+  range: number;
+  /** разброс в радианах (±) */
+  spread: number;
+  /** выстрелов в очереди */
+  burst: number;
+  /** пауза между выстрелами очереди */
+  gap: number;
+  /** задержка первой очереди после обстрела */
+  reaction: number;
+}
+
+/** одиночный выстрел стражи по игроку: трассер уходит из from в to, damage > 0 при попадании */
+export interface Shot {
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  damage: number;
+}
+
+/** Сколько стражников могут вести огонь одновременно — как «shooters» на «Нормальном» в классике. */
+export const MAX_SHOOTERS = 3;
 
 const humanoid = (o: { skin: string; shirt: string; pants: string; face: string[]; palette: Record<string, string>; reach?: boolean; extra?: Box[]; headExtra?: Box[] }): Part[] => [
   { boxes: [px(-2, 12, 4, 12, 8, o.shirt), px(-2.05, 12, 4.1, 1.4, 8.1, "#2b2722"), ...(o.extra ?? [])], pivot: [0, 12, 0] },
@@ -120,6 +150,7 @@ const INFO: Record<Species, SpeciesInfo> = {
     hostile: false,
     bite: 0,
     colors: ["#5a693c", "#4c5834", "#b07f5b"],
+    gun: { damage: 4, cooldown: 1.5, range: 26, spread: 0.07, burst: 3, gap: 0.14, reaction: 0.85 },
   },
   wolf: {
     parts: quadruped(
@@ -200,6 +231,12 @@ export class Creature implements CollisionBody {
   private walking = false;
   private lift = 0;
   private cooldown = 0;
+  /** стражника обстреляли — он переходит в ответный огонь */
+  private angered = false;
+  /** задержка до первой очереди после вспышки */
+  private reaction = 0;
+  private burstLeft = 0;
+  private burstGap = 0;
   readonly info: SpeciesInfo;
   get radius() { return this.info.radius; }
   get height() { return this.info.height; }
@@ -250,10 +287,27 @@ export class Creature implements CollisionBody {
     return out.set(this.pos.x, this.pos.y + this.info.height * 0.55, this.pos.z);
   }
 
+  /** стражник узнал об обстреле (свой выстрел или соседний) */
+  anger() {
+    if (this.dead || this.angered || !this.info.gun) return;
+    this.angered = true;
+    this.reaction = this.info.gun.reaction;
+  }
+
+  get isAngered() {
+    return this.angered;
+  }
+
+  /** сейчас идёт очередь — учитывается в лимите одновременных стрелков */
+  get isFiring() {
+    return this.burstLeft > 0;
+  }
+
   hit(damage: number, from: THREE.Vector3) {
     if (this.dead) return false;
     this.hp -= damage;
     this.hurt = 0.22;
+    this.anger();
     const dx = this.pos.x - from.x;
     const dz = this.pos.z - from.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -282,7 +336,7 @@ export class Creature implements CollisionBody {
   }
 
   /** returns bite damage dealt to the player this frame */
-  update(dt: number, player: THREE.Vector3 | null, rnd: () => number) {
+  update(dt: number, player: THREE.Vector3 | null, rnd: () => number, shots: Shot[] = [], budget = { left: 0 }) {
     this.hurt = Math.max(0, this.hurt - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.lift *= Math.exp(-dt * 12);
@@ -292,6 +346,9 @@ export class Creature implements CollisionBody {
         this.dead = 0;
         this.hp = this.info.hp;
         this.place(rnd);
+        this.angered = false;
+        this.burstLeft = 0;
+        this.reaction = 0;
       }
       return 0;
     }
@@ -299,13 +356,39 @@ export class Creature implements CollisionBody {
     const dx = player ? player.x - this.pos.x : 0;
     const dz = player ? player.z - this.pos.z : 0;
     const d = player ? Math.hypot(dx, dz) : Infinity;
-    const chase = this.info.hostile && d < 17 && player !== null && Math.abs(player.y - this.pos.y) < 5;
+    const gun = this.info.gun;
+    const aggro = !!gun && this.angered && player !== null;
+    const chase = (this.info.hostile || aggro) && d < (aggro ? gun!.range + 8 : 17) && player !== null && Math.abs(player.y - this.pos.y) < 5;
     if (chase) {
       this.wanted = Math.atan2(-dz, dx);
-      speed = d > 1 ? this.info.speed * 1.9 : 0;
-      if (d < 1.35 && this.cooldown === 0 && Math.abs(player.y - this.pos.y) < 1.6) {
-        this.cooldown = 1.1;
-        return this.info.bite;
+      if (aggro && gun && player) {
+        // Ответный огонь: дойти до зоны обстрела, держать дистанцию,
+        // после задержки — очередь из `burst` выстрелов (как «shooters» в классике).
+        const los = this.losTo(player);
+        const inRange = d <= gun.range && los;
+        speed = inRange ? 0 : this.info.speed * 1.2;
+        if (this.reaction > 0) this.reaction -= dt;
+        if (!inRange) this.burstLeft = 0;
+        else if (this.reaction <= 0 && this.cooldown === 0 && this.burstLeft === 0 && budget.left > 0) {
+          budget.left--;
+          this.cooldown = gun.cooldown;
+          this.burstLeft = gun.burst;
+          this.burstGap = 0;
+        }
+        if (this.burstLeft > 0 && inRange) {
+          this.burstGap -= dt;
+          if (this.burstGap <= 0) {
+            this.burstGap = gun.gap;
+            this.burstLeft--;
+            this.fire(player, gun, rnd, shots);
+          }
+        }
+      } else {
+        speed = d > 1 ? this.info.speed * 1.9 : 0;
+        if (this.info.hostile && d < 1.35 && this.cooldown === 0 && Math.abs(player.y - this.pos.y) < 1.6) {
+          this.cooldown = 1.1;
+          return this.info.bite;
+        }
       }
     } else {
       this.turnIn -= dt;
@@ -328,6 +411,44 @@ export class Creature implements CollisionBody {
     this.stride += ((speed > 0 ? 1 : 0) - this.stride) * Math.min(1, dt * 7);
     this.phase += dt * (2 + speed * 3.4);
     return 0;
+  }
+
+  private muzzle(out: THREE.Vector3) {
+    return out.set(this.pos.x, this.pos.y + this.info.height * 0.72, this.pos.z);
+  }
+
+  /** прямая видимость до игрока: между дулом и целью нет блоков */
+  private losTo(player: THREE.Vector3) {
+    const from = this.muzzle(new THREE.Vector3());
+    const to = new THREE.Vector3(player.x, player.y + 0.9, player.z);
+    const delta = to.sub(from);
+    const dist = delta.length();
+    if (dist < 0.001) return true;
+    return !this.world.raycast(from, delta.divideScalar(dist), dist - 0.5);
+  }
+
+  /** один выстрел очереди: трассер с разбросом, урон только при прямом попадании */
+  private fire(player: THREE.Vector3, gun: GunInfo, rnd: () => number, shots: Shot[]) {
+    const from = this.muzzle(new THREE.Vector3());
+    const center = new THREE.Vector3(player.x, player.y + 0.9, player.z);
+    const dir = center.clone().sub(from).normalize();
+    dir.applyAxisAngle(UP, (rnd() - 0.5) * gun.spread * 2);
+    const right = new THREE.Vector3().crossVectors(dir, UP);
+    if (right.lengthSq() > 1e-8) dir.applyAxisAngle(right.normalize(), (rnd() - 0.5) * gun.spread * 2);
+    dir.normalize();
+    const dist = center.distanceTo(from);
+    const wall = this.world.raycast(from, dir, dist + 2);
+    const wallDist = wall ? wall.dist : Infinity;
+    const to = from.clone().addScaledVector(dir, Math.min(wallDist, dist + 40));
+    let damage = 0;
+    if (wallDist >= dist - 0.4) {
+      const perp = center.clone().sub(from).cross(dir).length();
+      if (perp < 0.5) {
+        damage = gun.damage;
+        to.copy(center);
+      }
+    }
+    shots.push({ from, to, damage });
   }
 
   write(batch: Batch) {
@@ -447,10 +568,23 @@ export class Creatures {
   }
 
   update(dt: number, time: number, player: THREE.Vector3 | null) {
+    const shots: Shot[] = [];
+    let firing = 0;
+    for (const c of this.list) if (c.isFiring) firing++;
+    const budget = { left: Math.max(0, MAX_SHOOTERS - firing) };
+    // Стража рядом слышит обстрел своих — вся группа открывает ответный огонь.
+    if (player && this.list.some((c) => c.species === "guard" && c.isAngered && !c.dead)) {
+      for (const a of this.list) {
+        if (a.species !== "guard" || !a.isAngered || a.dead) continue;
+        for (const b of this.list) {
+          if (b.species === "guard" && !b.isAngered && !b.dead && a.pos.distanceToSquared(b.pos) < 144) b.anger();
+        }
+      }
+    }
     let damage = 0;
     this.batches.forEach((b) => b.begin());
     for (const c of this.list) {
-      damage += c.update(dt, player, this.rnd);
+      damage += c.update(dt, player, this.rnd, shots, budget);
       c.write(this.batches.get(c.species)!);
     }
     this.batches.forEach((b) => b.end());
@@ -469,7 +603,7 @@ export class Creatures {
       }
     });
     this.crowBody.instanceMatrix.needsUpdate = this.crowWings.instanceMatrix.needsUpdate = true;
-    return damage;
+    return { damage, shots };
   }
 
   /** closest living creature hit by a ray within `max` */

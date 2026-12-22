@@ -1265,9 +1265,14 @@ export class Zone {
     if (this.atmosphere.update(real, this.camera)) this.renderer.shadowMap.needsUpdate = true;
     this.ambience.update(this.time, this.atmosphere, this.camera);
     this.rides.update(this.time);
-    const bite = this.creatures.update(dt, this.time, this.mode === "walk" && this.locked ? this.walker.pos : null);
+    const { damage: bite, shots } = this.creatures.update(dt, this.time, this.mode === "walk" && this.locked ? this.walker.pos : null);
     this.questGivers.update(this.time);
     if (bite > 0 && this.mode === "walk") this.hurt(bite);
+    for (const shot of shots) {
+      this.effects.tracer(shot.from, shot.to, 0xffd27a, 0.03, 220);
+      this.sfx.shot("rifle");
+      if (shot.damage > 0) this.hurt(shot.damage);
+    }
     this.updateHelicopter();
     this.barriers.forEach((b) => (b.rotation.z = THREE.MathUtils.smoothstep(Math.sin(this.time * 0.35 + 1), -0.1, 0.35) * 1.25));
     this.updateRockets(dt);
