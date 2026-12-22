@@ -1,32 +1,87 @@
 // Постройки острова. Каждая функция возвращает точки для персонажей и сюжета.
-import { SEA } from '../core/constants.js';
+import { SEA, ORIGIN_X, ORIGIN_Z } from '../core/constants.js';
 import { hash2, hash3 } from '../core/noise.js';
-import { B } from './blocks.js';
-import { SITES } from './sites.js';
+import { B, BLOCKS } from './blocks.js';
+import { LAYOUT } from './sites.js';
 import { vein } from './ores.js';
 
-function createBuilder(world) {
-  const set = (x, y, z, id) => world.place(x, y, z, id);
-  const fill = (x0, y0, z0, x1, y1, z1, id) => {
-    for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) set(x, y, z, id);
-  };
-  const ring = (x0, y, z0, x1, z1, id) => {
-    for (let x = x0; x <= x1; x++) { set(x, y, z0, id); set(x, y, z1, id); }
-    for (let z = z0; z <= z1; z++) { set(x0, y, z, id); set(x1, y, z, id); }
-  };
+// Постройки задаются в проектных координатах; мир получает их со сдвигом.
+function designView(world) {
   return {
-    world,
-    set,
-    fill,
-    ring,
-    get: (x, y, z) => world.get(x, y, z),
-    clear: (x0, y0, z0, x1, y1, z1) => fill(x0, y0, z0, x1, y1, z1, B.air),
+    get: (x, y, z) => world.get(x + ORIGIN_X, y, z + ORIGIN_Z),
+    place: (x, y, z, id) => world.place(x + ORIGIN_X, y, z + ORIGIN_Z, id),
+    isSolid: (x, y, z) => world.isSolid(x + ORIGIN_X, y, z + ORIGIN_Z),
+    container: (x, y, z, key) => world.containers.set(world.index(x + ORIGIN_X, y, z + ORIGIN_Z), key),
+  };
+}
+
+const STONY = new Set([B.stone, B.cobblestone, B.mossy_cobblestone, B.stone_bricks, B.fort_stone, B.bricks]);
+const loose = (id) => id === B.air || id === B.water || id === B.leaves || !BLOCKS[id].solid;
+
+function createBuilder(world) {
+  const view = designView(world);
+  const anchors = new Map(); // 'x,z' -> { x, y, z, ground }
+  const b = {
+    world: view,
+    ground: null, // уровень земли текущей постройки (для фундаментов)
+    set(x, y, z, id) {
+      view.place(x, y, z, id);
+      const g = b.ground;
+      if (g !== null && y >= g && y <= g + 1 && BLOCKS[id].solid) {
+        const key = `${x},${z}`;
+        const old = anchors.get(key);
+        if (!old || y < old.y) anchors.set(key, { x, y, z, ground: g });
+      }
+    },
+    fill(x0, y0, z0, x1, y1, z1, id) {
+      for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) b.set(x, y, z, id);
+    },
+    ring(x0, y, z0, x1, z1, id) {
+      for (let x = x0; x <= x1; x++) { b.set(x, y, z0, id); b.set(x, y, z1, id); }
+      for (let z = z0; z <= z1; z++) { b.set(x0, y, z, id); b.set(x1, y, z, id); }
+    },
+    get: (x, y, z) => view.get(x, y, z),
+    clear(x0, y0, z0, x1, y1, z1) { b.fill(x0, y0, z0, x1, y1, z1, B.air); },
     chest(x, y, z, key, features) {
-      set(x, y, z, B.chest);
-      world.containers.set(world.index(x, y, z), key);
+      b.set(x, y, z, B.chest);
+      view.container(x, y, z, key);
       features.chests[key] = { x, y, z };
     },
+    // Фундаменты: всё, что стоит на уровне земли, не должно висеть в воздухе.
+    foundations() {
+      for (const a of anchors.values()) {
+        const top = view.get(a.x, a.y, a.z);
+        if (loose(top)) continue;
+        let fill = B.dirt;
+        if (top === B.log || top === B.pole) fill = top;
+        else if (STONY.has(top)) fill = top === B.fort_stone || top === B.stone_bricks ? B.stone_bricks : B.cobblestone;
+        else if (a.y === a.ground) fill = B.cobblestone;
+        for (let y = a.y - 1; y > a.y - 16 && y > 0; y--) {
+          if (!loose(view.get(a.x, y, a.z))) break;
+          view.place(a.x, y, a.z, fill);
+        }
+      }
+    },
   };
+  return b;
+}
+
+// Переводит все точки построек из проектных координат в мировые.
+function toWorld(f) {
+  const point = (p) => { if (p) { p.x += ORIGIN_X; p.z += ORIGIN_Z; } };
+  const triple = (p) => { p[0] += ORIGIN_X; p[2] += ORIGIN_Z; };
+  const pair = (p) => { p[0] += ORIGIN_X; p[1] += ORIGIN_Z; };
+  Object.values(f.npcs).forEach(point);
+  for (const g of f.guards) { point(g); g.patrol?.forEach(pair); }
+  f.wolves.forEach(point);
+  [...f.cage, ...f.gate, ...f.campfires, ...f.beds].forEach(triple);
+  Object.values(f.chests).forEach(point);
+  [f.spawn, f.villageCenter, f.dock, f.boat, f.mineEntrance, f.mineHall, f.fortGate, f.fortCourt, f.radio, f.towerBase, f.windmill].forEach(point);
+  f.dock.coast += ORIGIN_Z;
+  [f.taxSpawn, ...f.raidSpawns, ...f.reinforcements].forEach(pair);
+  f.flags.forEach(point);
+  f.vehicles.forEach(point);
+  return f;
 }
 
 const at = (x, y, z, yaw = 0) => ({ x: x + 0.5, y, z: z + 0.5, yaw });
@@ -114,7 +169,8 @@ function lanternPost(b, x, z, g) {
 
 // ——— Крушение катера ———
 function wreck(b, f) {
-  const g = SITES.spawn.y;
+  const g = LAYOUT.spawn.y;
+  b.ground = g;
   const sy = g + 1;
   for (let x = 186; x <= 197; x++) {
     const half = x >= 197 ? 0 : x >= 195 ? 1 : x <= 186 ? 1 : 2;
@@ -130,11 +186,14 @@ function wreck(b, f) {
   b.fill(189, sy + 3, 352, 189, sy + 5, 353, B.wool_white);
   b.set(189, sy + 4, 353, B.air);
   b.set(194, sy + 1, 351, B.campfire);
-  b.set(196, sy, 346, B.barrel);
+  b.set(196, sy, 346, B.fuel_barrel);
   b.set(197, sy, 347, B.barrel);
   b.set(184, sy, 348, B.barrel);
   b.set(185, sy, 345, B.planks);
   b.set(199, sy, 350, B.dark_planks);
+  b.set(198, sy, 350, B.fuel_barrel);
+  b.set(190, sy, 344, B.wire);
+  b.set(191, sy, 344, B.wire);
   b.chest(192, sy, 347, 'wreck', f);
   f.spawn = { x: 189.5, y: sy, z: 343.5, yaw: facing(189.5, 343.5, 192.5, 347.5) };
   f.campfires.push([194, sy + 1, 351]);
@@ -142,7 +201,8 @@ function wreck(b, f) {
 
 // ——— Рыбачий посёлок ———
 function village(b, f) {
-  const g = SITES.village.y;
+  const g = LAYOUT.village.y;
+  b.ground = g;
   const sy = g + 1;
   house(b, 134, 270, 8, 7, 's', g); // дом старосты
   b.set(135, sy, 271, B.bed);
@@ -211,7 +271,8 @@ function village(b, f) {
   f.taxSpawn = [186, 279];
   f.raidSpawns = [[150, 250], [186, 283], [116, 284]];
 
-  // Причал на юго-западе.
+  // Причал на юго-западе (без фундаментов — под настилом вода).
+  b.ground = null;
   let coast = 300;
   while (coast < 372 && !(b.get(127, SEA, coast) === B.water && b.get(127, SEA, coast + 2) === B.water)) coast++;
   const deck = SEA + 1;
@@ -233,11 +294,14 @@ function village(b, f) {
   }
   f.dock = { x: 127.5, y: deck + 1, z: coast + 7.5, coast };
   f.boat = { x: 129, y: SEA, z: coast + 4 };
+  f.vehicles.push({ type: 'boat', x: 131.5, y: SEA + 1, z: coast + 3.5, yaw: Math.PI });
+  f.vehicles.push({ type: 'buggy', x: 174.5, y: g + 1, z: 285.5, yaw: -Math.PI / 2 });
 }
 
 // ——— Аванпост у старой мельницы ———
 function mill(b, f) {
-  const g = SITES.mill.y;
+  const g = LAYOUT.mill.y;
+  b.ground = g;
   const sy = g + 1;
   // Мельница.
   for (let y = sy; y <= sy + 9; y++) {
@@ -251,22 +315,11 @@ function mill(b, f) {
   b.set(259, sy, 267, B.barrel);
   b.set(257, sy, 269, B.hay);
   b.set(258, sy + 1, 268, B.lantern);
-  // Лопасти на западной стороне.
+  // Лопасти крутятся на западной стороне (анимированная модель в render/decor.js).
   const cy = sy + 7;
   const cz = 268;
   b.set(255, cy, cz, B.log);
-  for (let i = 1; i <= 5; i++) {
-    b.set(255, cy + i, cz, B.planks);
-    b.set(255, cy - i, cz, B.planks);
-    b.set(255, cy, cz + i, B.planks);
-    b.set(255, cy, cz - i, B.planks);
-    if (i >= 2) {
-      b.set(255, cy + i, cz + 1, B.wool_white);
-      b.set(255, cy - i, cz - 1, B.wool_white);
-      b.set(255, cy - 1, cz + i, B.wool_white);
-      b.set(255, cy + 1, cz - i, B.wool_white);
-    }
-  }
+  f.windmill = { x: 254.7, y: cy + 0.5, z: cz + 0.5 };
 
   tent(b, 242, 253, g, B.wool_green);
   tent(b, 247, 271, g, B.wool_red);
@@ -317,7 +370,8 @@ function mill(b, f) {
 
 // ——— Стоянка бандитов на дороге ———
 function camp(b, f) {
-  const { x, z, y: g } = SITES.camp;
+  const { x, z, y: g } = LAYOUT.camp;
+  b.ground = g;
   const sy = g + 1;
   tent(b, x - 4, z - 4, g, B.wool_green);
   tent(b, x + 4, z - 2, g, B.wool_red);
@@ -335,7 +389,8 @@ function camp(b, f) {
 
 // ——— Старый рудник ———
 function mine(b, f) {
-  const g = SITES.mine.y;
+  const g = LAYOUT.mine.y;
+  b.ground = g;
   const sy = g + 1;
   // Скалистый холм над входом.
   for (let dz = -11; dz <= 9; dz++) {
@@ -434,7 +489,8 @@ function mine(b, f) {
 
 // ——— Лагерь на карьере ———
 function quarry(b, f) {
-  const g = SITES.quarry.y;
+  const g = LAYOUT.quarry.y;
+  b.ground = g;
   const sy = g + 1;
   const px = 148;
   const pz = 104;
@@ -488,7 +544,8 @@ function quarry(b, f) {
 
 // ——— Форт Крюка ———
 function fort(b, f) {
-  const g = SITES.fort.y;
+  const g = LAYOUT.fort.y;
+  b.ground = g;
   const sy = g + 1;
   const x0 = 252;
   const x1 = 292;
@@ -513,7 +570,9 @@ function fort(b, f) {
     }
   }
   b.fill(269, sy + 5, z1 - 1, 275, sy + 5, z1, B.fort_stone);
-  b.set(272, sy + 6, z1, B.wool_red);
+  b.set(272, sy + 6, z1, B.pole);
+  b.set(272, sy + 7, z1, B.pole);
+  f.flags.push({ x: 272.5, y: sy + 8, z: z1 + 0.5, color: '#b0231d' });
   b.set(269, sy + 4, z1 + 1, B.wool_black);
   b.set(275, sy + 4, z1 + 1, B.wool_black);
   // Угловые башни.
@@ -553,6 +612,7 @@ function fort(b, f) {
   b.set(266, sy, 119, B.bed);
   b.set(278, sy, 118, B.barrel);
   b.set(277, sy, 118, B.barrel);
+  b.set(279, sy, 119, B.fuel_barrel);
   b.set(266, sy, 124, B.lantern);
   b.set(278, sy, 124, B.lantern);
   b.set(268, sy + 4, 121, B.lantern);
@@ -597,7 +657,8 @@ function fort(b, f) {
 
 // ——— Радиовышка ———
 function tower(b, f) {
-  const g = SITES.tower.y;
+  const g = LAYOUT.tower.y;
+  b.ground = g;
   const sy = g + 1;
   const top = sy + 14;
   b.fill(79, g, 83, 85, g, 89, B.stone_bricks);
@@ -617,9 +678,160 @@ function tower(b, f) {
   f.towerBase = { x: 82.5, y: sy, z: 93.5 };
 }
 
+// Охрана новых мест: не входит в сюжет, стоит насмерть у своей добычи.
+function outer(f, camp, type, x, z, y, extra = {}) {
+  const tag = `${camp}:${f.guards.filter((q) => q.camp === camp).length}`;
+  f.guards.push({ tag, camp, type, x: x + 0.5, y, z: z + 0.5, yaw: extra.yaw ?? 0, ...extra });
+}
+
+// ——— Упавший вертолёт на севере ———
+function crash(b, f) {
+  const { x: cx, z: cz, y: g } = LAYOUT.crash;
+  b.ground = g;
+  const sy = g + 1;
+  // Выжженная земля и борозда от падения.
+  for (let dz = -6; dz <= 6; dz++) {
+    for (let dx = -12; dx <= 8; dx++) {
+      const r = Math.hypot((dx + 2) / 10, dz / 5);
+      if (r > 1 || hash2(cx + dx, cz + dz, 71) > 1.15 - r) continue;
+      b.set(cx + dx, g, cz + dz, hash2(dx, dz, 72) < 0.5 ? B.gravel : B.dirt);
+    }
+  }
+  // Фюзеляж с кабиной, лежит на боку носом на восток.
+  for (let dx = -4; dx <= 3; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      b.set(cx + dx, sy, cz + dz, B.metal_sheet);
+      if (dz !== 0 || dx === -4) b.set(cx + dx, sy + 1, cz + dz, hash2(dx, dz, 73) < 0.25 ? B.iron_block : B.metal_sheet);
+      if (dx >= -3 && dx <= 2) b.set(cx + dx, sy + 2, cz + dz, B.metal_sheet);
+    }
+  }
+  b.clear(cx - 3, sy + 1, cz, cx + 3, sy + 1, cz);
+  b.clear(cx - 1, sy + 1, cz - 1, cx, sy + 1, cz - 1); // пролом в борту
+  b.fill(cx + 4, sy, cz - 1, cx + 5, sy, cz + 1, B.iron_block);
+  b.fill(cx + 4, sy + 1, cz - 1, cx + 4, sy + 1, cz + 1, B.glass);
+  b.set(cx + 5, sy + 1, cz, B.glass);
+  // Хвостовая балка с отломанным винтом и лопасти.
+  for (let dx = -10; dx <= -5; dx++) b.set(cx + dx, sy + (dx > -8 ? 1 : 0), cz, B.metal_sheet);
+  b.fill(cx - 11, sy, cz, cx - 11, sy + 2, cz, B.metal_sheet);
+  b.set(cx - 12, sy, cz - 1, B.pole);
+  b.set(cx - 12, sy, cz + 1, B.pole);
+  b.set(cx, sy + 3, cz, B.pole);
+  for (let i = 1; i <= 6; i++) {
+    b.set(cx + i, sy + 3, cz, B.pole);
+    if (i <= 3) b.set(cx - i, sy + 3, cz, B.pole);
+    b.set(cx - 2 + i, sy, cz + 4 + (i % 2), B.pole);
+  }
+  for (const [dx, dz] of [[-6, 3], [7, -3], [6, 4]]) b.set(cx + dx, sy, cz + dz, B.campfire);
+  f.campfires.push([cx - 6, sy, cz + 3], [cx + 7, sy, cz - 3], [cx + 6, sy, cz + 4]);
+  b.set(cx - 2, sy, cz - 3, B.barrel);
+  b.set(cx - 1, sy, cz - 3, B.barrel);
+  b.set(cx + 2, sy, cz + 3, B.fuel_barrel);
+  b.set(cx + 3, sy, cz - 2, B.fuel_barrel);
+  b.chest(cx, sy + 1, cz, 'crash', f);
+  sandbags(b, cx - 6, cz - 7, cx - 2, cz - 7, g, 1);
+  sandbags(b, cx + 8, cz - 1, cx + 8, cz + 2, g, 1);
+  outer(f, 'crash', 'gunner', cx - 4, cz - 5, sy);
+  outer(f, 'crash', 'gunner', cx + 9, cz + 2, sy, { yaw: -Math.PI / 2 });
+  outer(f, 'crash', 'brute', cx + 2, cz + 5, sy, { yaw: Math.PI });
+  outer(f, 'crash', 'thug', cx - 9, cz - 4, sy, { patrol: [[cx - 9, cz - 4], [cx - 9, cz + 7], [cx + 6, cz + 9]] });
+}
+
+// ——— Военный блокпост на востоке ———
+function outpost(b, f) {
+  const { x: cx, z: cz, y: g } = LAYOUT.outpost;
+  b.ground = g;
+  const sy = g + 1;
+  b.fill(cx - 8, g, cz - 8, cx + 8, g, cz + 8, B.gravel);
+  // Бункер с бойницами.
+  for (let y = sy; y <= sy + 2; y++) b.ring(cx + 1, y, cz - 6, cx + 7, cz - 1, B.stone_bricks);
+  b.clear(cx + 2, sy, cz - 5, cx + 6, sy + 2, cz - 2);
+  b.fill(cx + 1, sy + 3, cz - 6, cx + 7, sy + 3, cz - 1, B.stone_bricks);
+  b.clear(cx + 1, sy, cz - 3, cx + 1, sy + 1, cz - 3); // вход с запада
+  b.clear(cx + 3, sy + 1, cz - 1, cx + 5, sy + 1, cz - 1); // бойница на юг
+  b.set(cx + 6, sy, cz - 5, B.barrel);
+  b.set(cx + 7, sy, cz - 3, B.fuel_barrel);
+  b.set(cx + 6, sy, cz - 2, B.crafting_table);
+  b.set(cx + 5, sy, cz - 5, B.lantern);
+  b.chest(cx + 4, sy, cz - 5, 'outpost', f);
+  // Шлагбаум на дороге и контейнеры.
+  b.fill(cx - 7, sy, cz + 1, cx - 7, sy + 1, cz + 1, B.log);
+  for (let i = 0; i < 6; i++) b.set(cx - 7, sy + 1, cz + 2 + i, i % 2 ? B.wool_white : B.wool_red);
+  b.fill(cx - 2, sy, cz + 5, cx + 4, sy + 2, cz + 7, B.metal_sheet);
+  b.clear(cx - 1, sy, cz + 6, cx + 3, sy + 1, cz + 6);
+  b.clear(cx - 2, sy, cz + 6, cx - 2, sy + 1, cz + 6);
+  b.fill(cx + 6, sy, cz + 4, cx + 7, sy + 1, cz + 5, B.hay);
+  watchtower(b, cx - 5, cz - 5, g, 6);
+  sandbags(b, cx - 4, cz + 2, cx - 1, cz + 2, g, 1);
+  sandbags(b, cx + 3, cz + 2, cx + 6, cz + 2, g, 1);
+  sandbags(b, cx - 8, cz - 2, cx - 8, cz, g, 2);
+  b.set(cx, sy, cz + 1, B.campfire);
+  f.campfires.push([cx, sy, cz + 1]);
+  lanternPost(b, cx - 8, cz + 9, g);
+  lanternPost(b, cx + 8, cz + 9, g);
+  b.set(cx + 8, sy, cz - 8, B.pole);
+  b.fill(cx + 8, sy + 1, cz - 8, cx + 8, sy + 6, cz - 8, B.pole);
+  f.flags.push({ x: cx + 8.5, y: sy + 7, z: cz - 7.5, color: '#2f5a32' });
+  outer(f, 'outpost', 'sniper', cx - 5, cz - 5, sy + 7, { post: true, yaw: Math.PI / 2 });
+  outer(f, 'outpost', 'gunner', cx - 3, cz + 1, sy, { yaw: Math.PI / 2 });
+  outer(f, 'outpost', 'gunner', cx + 5, cz + 1, sy, { yaw: Math.PI });
+  outer(f, 'outpost', 'brute', cx + 3, cz - 3, sy, { yaw: Math.PI / 2 });
+  outer(f, 'outpost', 'thug', cx - 7, cz + 7, sy, { patrol: [[cx - 7, cz + 8], [cx + 9, cz + 8], [cx + 9, cz - 8]] });
+  f.vehicles.push({ type: 'buggy', x: cx - 3.5, y: sy, z: cz + 3.5, yaw: Math.PI });
+}
+
+// ——— Старый маяк на западе ———
+function lighthouse(b, f) {
+  const { x: cx, z: cz, y: g } = LAYOUT.lighthouse;
+  b.ground = g;
+  const sy = g + 1;
+  const height = 16;
+  for (let dz = -3; dz <= 3; dz++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const d = Math.hypot(dx, dz);
+      if (d > 3.4) continue;
+      b.set(cx + dx, g, cz + dz, B.stone_bricks);
+      for (let y = sy; y < sy + height; y++) {
+        const wall = d > 2.3;
+        const band = Math.floor((y - sy) / 4) % 2 ? B.wool_red : B.stone_bricks;
+        b.set(cx + dx, y, cz + dz, wall ? band : B.air);
+      }
+      b.set(cx + dx, sy + height, cz + dz, B.dark_planks);
+    }
+  }
+  b.clear(cx + 3, sy, cz, cx + 3, sy + 1, cz); // дверь на восток
+  for (let y = sy + 3; y < sy + height; y += 5) b.set(cx, y, cz - 3, B.glass);
+  for (let y = sy; y <= sy + height; y++) b.set(cx - 2, y, cz, B.ladder_w);
+  // Фонарная комната наверху.
+  const top = sy + height + 1;
+  for (let dz = -2; dz <= 2; dz++) {
+    for (let dx = -2; dx <= 2; dx++) {
+      const edge = Math.max(Math.abs(dx), Math.abs(dz)) === 2;
+      if (!edge) continue;
+      b.set(cx + dx, top, cz + dz, Math.abs(dx) === Math.abs(dz) ? B.pole : B.glass);
+      b.set(cx + dx, top + 1, cz + dz, Math.abs(dx) === Math.abs(dz) ? B.pole : B.glass);
+    }
+  }
+  b.fill(cx - 2, top + 2, cz - 2, cx + 2, top + 2, cz + 2, B.wool_red);
+  b.set(cx + 1, top, cz, B.lantern);
+  b.set(cx, top + 3, cz, B.lantern);
+  b.chest(cx, top, cz - 1, 'lighthouse', f);
+  b.set(cx - 2, sy, cz + 3, B.fuel_barrel);
+  b.set(cx + 4, sy, cz + 5, B.wire);
+  b.set(cx + 5, sy, cz + 5, B.wire);
+  house(b, cx + 5, cz - 8, 6, 6, 'w', g, { wall: B.stone_bricks, roof: B.dark_planks });
+  b.set(cx + 9, sy, cz - 7, B.bed);
+  f.beds.push([cx + 9, sy, cz - 7]);
+  b.set(cx + 7, sy, cz + 4, B.campfire);
+  f.campfires.push([cx + 7, sy, cz + 4]);
+  lanternPost(b, cx + 5, cz + 1, g);
+  outer(f, 'lighthouse', 'sniper', cx + 1, cz + 1, top, { post: true, yaw: -Math.PI / 2 });
+  outer(f, 'lighthouse', 'thug', cx + 6, cz + 3, sy, { yaw: -Math.PI / 2 });
+  outer(f, 'lighthouse', 'gunner', cx + 8, cz - 1, sy, { patrol: [[cx + 8, cz - 1], [cx + 8, cz + 7], [cx - 1, cz + 7]] });
+}
+
 export function buildStructures(world) {
   const b = createBuilder(world);
-  const f = { npcs: {}, guards: [], wolves: [], cage: [], gate: [], chests: {}, campfires: [], beds: [] };
+  const f = { npcs: {}, guards: [], wolves: [], cage: [], gate: [], chests: {}, campfires: [], beds: [], flags: [], vehicles: [] };
   wreck(b, f);
   village(b, f);
   mill(b, f);
@@ -628,5 +840,9 @@ export function buildStructures(world) {
   quarry(b, f);
   fort(b, f);
   tower(b, f);
-  return f;
+  crash(b, f);
+  outpost(b, f);
+  lighthouse(b, f);
+  b.foundations();
+  return toWorld(f);
 }

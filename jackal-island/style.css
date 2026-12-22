@@ -29,6 +29,7 @@ html, body {
 #fx-water { background: radial-gradient(circle, rgba(20, 80, 160, 0.25), rgba(5, 30, 80, 0.6)); opacity: 0; transition: opacity .2s; }
 #fx-damage { box-shadow: inset 0 0 160px 40px rgba(190, 20, 10, 0.9); opacity: 0; }
 #fx-scope { opacity: 0; }
+#fx-lightning { background: #eaf4ff; opacity: 0; mix-blend-mode: screen; }
 #fx-scope.on {
   opacity: 1;
   background:
@@ -57,6 +58,8 @@ html, body {
 #coins { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 22px; color: var(--accent); }
 #coins img { width: 24px; height: 24px; image-rendering: pixelated; }
 #clock { color: var(--dim); font-size: 15px; margin-top: 4px; }
+#weather { color: var(--accent); font-size: 14px; margin-top: 2px; }
+#spawn-rule { color: var(--dim); font-size: 12px; line-height: 1.25; margin-top: 3px; max-width: 330px; }
 
 #boss { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); width: 420px; max-width: 60vw; text-align: center; color: #ff9a8a; }
 #boss .bar { height: 12px; background: rgba(0, 0, 0, 0.6); border: 2px solid #5a1e1a; margin-top: 2px; }

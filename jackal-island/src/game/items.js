@@ -1,5 +1,6 @@
 // Реестр предметов: блоки, инструменты, оружие, патроны, еда, квестовые вещи.
 import { B, BLOCKS } from '../world/blocks.js';
+import { GUNS, isAutomatic } from './weapons.js';
 
 export const ITEMS = {};
 
@@ -12,7 +13,7 @@ const PLACEABLE = [
   'dirt', 'cobblestone', 'planks', 'log', 'sand', 'gravel', 'glass', 'bricks', 'stone_bricks', 'snow', 'torch',
   'crafting_table', 'furnace', 'dynamite', 'bed', 'campfire', 'red_sand', 'thatch', 'dark_planks', 'wool_red',
   'wool_white', 'wool_green', 'iron_block', 'ladder', 'flower_red', 'flower_yellow', 'mushroom', 'cactus', 'sandbag',
-  'metal_sheet', 'lantern', 'mossy_cobblestone', 'hay', 'barrel', 'wool_black', 'pole',
+  'metal_sheet', 'lantern', 'mossy_cobblestone', 'hay', 'barrel', 'wool_black', 'pole', 'fuel_barrel', 'wire',
 ];
 for (const key of PLACEABLE) item(key, BLOCKS[B[key]].name, { type: 'block', block: B[key] });
 
@@ -42,27 +43,17 @@ item('iron_pickaxe', 'Железная кирка', { type: 'tool', tool: 'pick'
 item('axe', 'Топор', { type: 'tool', tool: 'axe', speed: 5, tier: 1, damage: 9, stack: 1 });
 item('shovel', 'Лопата', { type: 'tool', tool: 'shovel', speed: 5, tier: 1, damage: 3, stack: 1 });
 
-item('pistol', 'Пистолет', {
-  type: 'gun', stack: 1, damage: 8, rate: 4.5, auto: false, clip: 12, reload: 1.25, ammo: 'ammo_9mm',
-  spread: 0.022, aimSpread: 0.006, range: 70, pellets: 1, recoil: 0.022, zoom: 1.25, sound: 'pistol',
-});
-item('shotgun', 'Дробовик', {
-  type: 'gun', stack: 1, damage: 4.5, rate: 1.15, auto: false, clip: 6, reload: 2.1, ammo: 'ammo_shell',
-  spread: 0.075, aimSpread: 0.052, range: 32, pellets: 9, recoil: 0.075, zoom: 1.15, sound: 'shotgun',
-});
-item('rifle', 'Автомат', {
-  type: 'gun', stack: 1, damage: 8, rate: 9, auto: true, clip: 30, reload: 1.9, ammo: 'ammo_rifle',
-  spread: 0.03, aimSpread: 0.009, range: 95, pellets: 1, recoil: 0.014, zoom: 1.5, sound: 'rifle',
-});
-item('sniper', 'Снайперская винтовка', {
-  type: 'gun', stack: 1, damage: 55, rate: 0.8, auto: false, clip: 5, reload: 2.6, ammo: 'ammo_rifle',
-  spread: 0.06, aimSpread: 0.0006, range: 170, pellets: 1, recoil: 0.06, zoom: 4, sound: 'sniper',
-});
+for (const [key, { name, ...stats }] of Object.entries(GUNS)) {
+  item(key, name, { type: 'gun', stack: 1, ...stats, auto: isAutomatic(stats.mode) });
+}
 item('grenade', 'Граната', { type: 'throwable', stack: 8 });
 
-item('ammo_9mm', 'Патроны 9 мм', { type: 'ammo', stack: 120 });
-item('ammo_shell', 'Дробь', { type: 'ammo', stack: 48 });
-item('ammo_rifle', 'Патроны 5,45', { type: 'ammo', stack: 180 });
+item('ammo_9mm', 'Патроны 9 мм', { type: 'ammo', stack: 250 });
+item('ammo_magnum', 'Патроны магнум', { type: 'ammo', stack: 60 });
+item('ammo_shell', 'Дробь 12 калибра', { type: 'ammo', stack: 64 });
+item('ammo_rifle', 'Патроны автоматные', { type: 'ammo', stack: 300 });
+item('ammo_heavy', 'Патроны винтовочные', { type: 'ammo', stack: 60 });
+item('ammo_rocket', 'Выстрел ПГ-7В', { type: 'ammo', stack: 6 });
 
 item('key', 'Ключ от клетки', { type: 'quest', stack: 1 });
 item('crystal', 'Кристалл передатчика', { type: 'quest', stack: 1 });

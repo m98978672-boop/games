@@ -1,68 +1,80 @@
 // Отрисовка: чанки, камера, персонажи, предметы, оружие в руках и эффекты.
 import { CHUNK, PLAYER } from '../core/constants.js';
 import { B, BLOCKS } from '../world/blocks.js';
+import { SITES } from '../world/sites.js';
 import { meshChunk } from './mesher.js';
 import { textureIndex, averageColor, CRACK_STAGES } from './textures.js';
 import { createTextureArray, createUniforms, chunkMaterials, modelMaterial } from './materials.js';
-import { createEntityModel, createViewModel, handMesh, extrudedIcon, boxesGeometry, headTop } from './models.js';
+import { createEntityModel, extrudedIcon, boxesGeometry, headTop } from './models.js';
+import { ViewModel, FLAT_IN_HAND } from './viewmodel.js';
+import { droppedGunGeometry, rocketGeometry } from './guns.js';
+import { BLOCK_MODELS } from './blockmodels.js';
 import { flatIcon } from './icons.js';
 import { Sky } from './sky.js';
 import { Effects } from './effects.js';
+import { WeatherFX } from './weather.js';
+import { Decor } from './decor.js';
 import { ITEMS } from '../game/items.js';
 import { heldItem } from '../game/player.js';
 import { lookVector } from '../game/combat.js';
 
 const THREE = window.THREE;
 
-const MUZZLE = { pistol: [0, 1.3, -11.5], shotgun: [0, 1.5, -26.5], rifle: [0, 0.75, -22.5], sniper: [0, 0.65, -34.5] };
-const AIM_HEIGHT = { pistol: 0.084, shotgun: 0.072, rifle: 0.097, sniper: 0.1 };
-const GUN_SCALE = 0.72;
-const FLAT_IN_HAND = new Set(['torch', 'lantern', 'ladder', 'flower_red', 'flower_yellow', 'mushroom', 'bed', 'campfire']);
+const FORWARD = new THREE.Vector3(0, 0, -1);
 const lerp = (a, b, t) => a + (b - a) * t;
 const approach = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
-// Кубик с текстурами блока — для руки и выброшенных предметов.
-function blockCube(blockId, size) {
+// Геометрия блока для руки и выброшенных предметов: кубик или особая модель.
+function blockGeometry(blockId, size) {
   const info = BLOCKS[blockId];
   const names = info.tex;
   const h = info.shape === 'slab' ? info.height : 1;
-  const faces = [
-    { layer: names.side, shade: 0.74, v: [[1, 0, 1], [1, 0, 0], [1, h, 1], [1, h, 0]] },
-    { layer: names.side, shade: 0.74, v: [[0, 0, 0], [0, 0, 1], [0, h, 0], [0, h, 1]] },
-    { layer: names.top, shade: 1, v: [[0, h, 1], [1, h, 1], [0, h, 0], [1, h, 0]] },
-    { layer: names.bottom, shade: 0.55, v: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]] },
-    { layer: names.side, shade: 0.88, v: [[0, 0, 1], [1, 0, 1], [0, h, 1], [1, h, 1]] },
-    { layer: names.side, shade: 0.88, v: [[1, 0, 0], [0, 0, 0], [1, h, 0], [0, h, 0]] },
+  const faces = info.model ? BLOCK_MODELS[info.model] : [
+    { tex: names.side, shade: 0.74, pts: [[1, 0, 1], [1, 0, 0], [1, h, 1], [1, h, 0]], uv: [0, 1 - h, 1, 1] },
+    { tex: names.side, shade: 0.74, pts: [[0, 0, 0], [0, 0, 1], [0, h, 0], [0, h, 1]], uv: [0, 1 - h, 1, 1] },
+    { tex: names.top, shade: 1, pts: [[0, h, 1], [1, h, 1], [0, h, 0], [1, h, 0]], uv: [0, 0, 1, 1] },
+    { tex: names.bottom, shade: 0.55, pts: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]], uv: [0, 0, 1, 1] },
+    { tex: names.side, shade: 0.88, pts: [[0, 0, 1], [1, 0, 1], [0, h, 1], [1, h, 1]], uv: [0, 1 - h, 1, 1] },
+    { tex: names.side, shade: 0.88, pts: [[1, 0, 0], [0, 0, 0], [1, h, 0], [0, h, 0]], uv: [0, 1 - h, 1, 1] },
   ];
   const pos = [];
   const uv = [];
   const light = [];
+  const glow = [];
   const index = [];
-  faces.forEach((face, f) => {
-    const layer = textureIndex(face.layer);
-    face.v.forEach(([x, y, z], k) => {
-      pos.push((x - 0.5) * size, (y - 0.5) * size, (z - 0.5) * size);
-      const top = f === 2 || f === 3;
-      uv.push(k % 2, top ? (k < 2 ? 1 : 0) : 1 - y, layer);
-      light.push(255, 0, face.shade * 255);
-    });
-    const a = f * 4;
-    index.push(a, a + 1, a + 2, a + 2, a + 1, a + 3);
-  });
+  let n = 0;
+  for (const face of faces) {
+    const layer = textureIndex(face.tex) + (face.anim ? 1000 : 0);
+    const [u0, v0, u1, v1] = face.uv;
+    const uvs = [[u0, v1], [u1, v1], [u0, v0], [u1, v0]];
+    for (const order of face.double ? [[0, 1, 2, 3], [1, 0, 3, 2]] : [[0, 1, 2, 3]]) {
+      for (const k of order) {
+        const [x, y, z] = face.pts[k];
+        pos.push((x - 0.5) * size, (y - 0.5) * size, (z - 0.5) * size);
+        uv.push(uvs[k][0], uvs[k][1], layer);
+        light.push(255, 0, face.shade * 255);
+        glow.push(face.glow ? 1 : 0);
+      }
+      index.push(n, n + 1, n + 2, n + 2, n + 1, n + 3);
+      n += 4;
+    }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 3));
   geo.setAttribute('aLight', new THREE.BufferAttribute(new Uint8Array(light), 3, true));
   geo.setIndex(index);
   geo.computeBoundingSphere();
+  geo.userData.glow = glow;
   return geo;
 }
 
 function setCubeLight(geo, sky, glow) {
   const attr = geo.attributes.aLight;
+  const emit = geo.userData.glow;
   for (let i = 0; i < attr.count; i++) {
     attr.array[i * 3] = sky * 255;
-    attr.array[i * 3 + 1] = glow * 255;
+    attr.array[i * 3 + 1] = (emit?.[i] ? 1 : glow) * 255;
   }
   attr.needsUpdate = true;
 }
@@ -167,15 +179,30 @@ export class Renderer {
     this.scene.add(this.marker);
 
     this.viewMaterial = modelMaterial(this.uniforms, { fog: false });
-    this.viewRoot = new THREE.Group();
-    this.viewScene.add(this.viewRoot);
-    this.viewModel = null;
-    this.viewKey = null;
-    this.equip = 1;
+    this.viewGlass = modelMaterial(this.uniforms, { fog: false, alpha: 0.55 });
+    this.hands = new ViewModel(this);
+    this.weatherFX = new WeatherFX(this.scene);
+    this.decor = new Decor(this.scene, this.uniforms, this);
+    this.lightning = 0;
+    this.lightningDelay = 0;
+    this.weatherFogColor = new THREE.Color(0.42, 0.48, 0.55);
+    this.lightningFogColor = new THREE.Color(0.85, 0.9, 1);
+  }
+
+  get viewKind() {
+    return this.hands.kind;
+  }
+
+  blockMesh(blockId, size) {
+    return new THREE.Mesh(blockGeometry(blockId, size), this.materials.solid);
+  }
+
+  setMeshLight(mesh, sky, glow) {
+    setCubeLight(mesh.geometry, sky, glow);
   }
 
   crackCube(stage) {
-    const geo = blockCube(B.stone, 1.002);
+    const geo = blockGeometry(B.stone, 1.002);
     const uv = geo.attributes.aUv;
     for (let i = 0; i < uv.count; i++) uv.setZ(i, textureIndex(`crack_${stage}`));
     setCubeLight(geo, 1, 1);
@@ -218,7 +245,8 @@ export class Renderer {
     this.cw = Math.ceil(this.world.w / CHUNK);
     this.cd = Math.ceil(this.world.d / CHUNK);
     this.unsubscribe = this.listen(game);
-    this.viewKey = null;
+    this.hands.reset();
+    this.decor?.setGame(game);
   }
 
   listen(game) {
@@ -229,11 +257,12 @@ export class Renderer {
       game.on('chunks', ({ keys }) => keys.forEach((k) => this.dirty.add(k))),
       game.on('shot', ({ by, weapon, origin, ends }) => {
         if (by === 'player') {
-          const muzzle = this.muzzleWorld(weapon);
+          this.hands.onShot(game);
+          const muzzle = this.hands.muzzleWorld(game);
           for (let i = 0; i < ends.length; i += weapon === 'shotgun' ? 2 : 1) fx().tracer(muzzle, ends[i]);
-          this.viewFlash(weapon);
           const [sky, glow] = lightAt(origin.x, origin.y, origin.z);
-          fx().smoke(muzzle.x, muzzle.y, muzzle.z, 1, { size: 0.05, life: 0.5, shade: 0.3 + 0.5 * Math.max(sky, glow), rise: 0.2 });
+          if (weapon !== 'minigun' || Math.random() < 0.3) fx().smoke(muzzle.x, muzzle.y, muzzle.z, 1, { size: 0.05, life: 0.5, shade: 0.3 + 0.5 * Math.max(sky, glow), rise: 0.2 });
+          if (weapon === 'rocket') this.backblast(game);
         } else {
           fx().flash(origin.x, origin.y, origin.z, 0.7);
           for (const end of ends.slice(0, 4)) fx().tracer(origin, end, 0xffc070);
@@ -275,6 +304,14 @@ export class Renderer {
       game.on('cook', ({ x, y, z }) => fx().smoke(x + 0.5, y + 0.6, z + 0.5, 8, { size: 0.12, shade: 0.7 })),
       game.on('unlock', () => {
         for (const [x, y, z] of game.features.cage) if (Math.random() < 0.3) fx().burst(x + 0.5, y + 0.5, z + 0.5, [90, 93, 100], 2, { size: 0.1 });
+      }),
+      game.on('lightning', ({ delay = 0 }) => { this.lightningDelay = delay; }),
+      game.on('place', ({ x, y, z, id }) => {
+        fx().burst(x + 0.5, y + 0.15, z + 0.5, color(id), 7, { speed: 1.1, size: 0.07, life: 0.45, up: 1.2 });
+      }),
+      game.on('crafted', () => {
+        const p = game.player;
+        fx().burst(p.x, p.y + 0.8, p.z, [240, 190, 80], 12, { speed: 1.4, size: 0.055, life: 0.65, up: 2, gravity: 4 });
       }),
     ];
   }
@@ -509,13 +546,26 @@ export class Renderer {
     let mesh;
     let cube = false;
     if (info?.type === 'block' && !FLAT_IN_HAND.has(key)) {
-      mesh = new THREE.Mesh(blockCube(info.block, 0.28), this.materials.solid);
+      mesh = this.blockMesh(info.block, 0.28);
       cube = true;
+    } else if (info?.type === 'gun') {
+      mesh = new THREE.Mesh(droppedGunGeometry(info.model), modelMaterial(this.uniforms));
+      mesh.scale.setScalar(0.8);
+      mesh.userData.shared = true;
     } else {
       mesh = extrudedIcon(flatIcon(key) || flatIcon('coin'), modelMaterial(this.uniforms), key === 'coin' ? 0.3 : 0.42);
     }
     this.scene.add(mesh);
     return { mesh, cube, light: -1 };
+  }
+
+  // Дымный выхлоп позади гранатомёта.
+  backblast(game) {
+    const p = game.player;
+    const dir = lookVector(p.yaw, p.pitch);
+    const cam = this.camera.position;
+    this.effects.smoke(cam.x - dir.x * 1.4, cam.y - 0.2 - dir.y * 1.4, cam.z - dir.z * 1.4, 14, { size: 0.3, life: 1.2, shade: 0.55, rise: 0.3 });
+    this.shake = Math.max(this.shake, 0.05);
   }
 
   updateItems(game) {
@@ -541,9 +591,32 @@ export class Renderer {
     for (const [id, view] of this.itemViews) {
       if (seen.has(id)) continue;
       this.scene.remove(view.mesh);
-      view.mesh.geometry.dispose();
+      if (!view.mesh.userData.shared) view.mesh.geometry.dispose();
       if (!view.cube) view.mesh.material.dispose();
       this.itemViews.delete(id);
+    }
+  }
+
+  updateRocketView(g, view, dt) {
+    if (!view) {
+      const mesh = new THREE.Mesh(rocketGeometry(), modelMaterial(this.uniforms));
+      mesh.userData.shared = true;
+      this.scene.add(mesh);
+      view = { mesh };
+      this.projectileViews.set(g.id, view);
+    }
+    const dir = this.tmpDir ||= new THREE.Vector3();
+    dir.set(g.vx, g.vy, g.vz).normalize();
+    view.mesh.position.set(g.x, g.y, g.z);
+    view.mesh.quaternion.setFromUnitVectors(FORWARD, dir);
+    view.mesh.rotateZ(g.spin);
+    view.mesh.material.uniforms.uSky.value = 1;
+    if (dt > 0) {
+      const tx = g.x - dir.x * 0.6;
+      const ty = g.y - dir.y * 0.6;
+      const tz = g.z - dir.z * 0.6;
+      this.effects.add({ x: tx, y: ty, z: tz, vx: -dir.x * 3, vy: -dir.y * 3, vz: -dir.z * 3, size: 0.14, life: 0.18, r: 1, g: 0.6, b: 0.15, gravity: 0, collide: false });
+      this.effects.smoke(tx, ty, tz, 1, { size: 0.22, life: 1.4, shade: 0.6, rise: 0.15 });
     }
   }
 
@@ -552,8 +625,13 @@ export class Renderer {
     for (const g of game.projectiles) {
       seen.add(g.id);
       let view = this.projectileViews.get(g.id);
+      if (g.kind === 'rocket') {
+        this.updateRocketView(g, view, dt);
+        continue;
+      }
       if (!view) {
-        const mesh = new THREE.Mesh(boxesGeometry([[-2, -2, -2, 4, 4, 4, '#3f5a2a'], [-2.3, -0.4, -2.3, 4.6, 0.8, 4.6, '#2a3d1c'], [-0.8, 2, -0.8, 1.6, 1, 1.6, '#c9ccd2']], 1 / 26), modelMaterial(this.uniforms));
+        this.grenadeGeo ||= boxesGeometry([[-2, -2, -2, 4, 4, 4, '#3f5a2a'], [-2.3, -0.4, -2.3, 4.6, 0.8, 4.6, '#2a3d1c'], [-0.8, 2, -0.8, 1.6, 1, 1.6, '#c9ccd2']], 1 / 26);
+        const mesh = new THREE.Mesh(this.grenadeGeo, modelMaterial(this.uniforms));
         this.scene.add(mesh);
         view = { mesh };
         this.projectileViews.set(g.id, view);
@@ -567,6 +645,7 @@ export class Renderer {
     for (const [id, view] of this.projectileViews) {
       if (seen.has(id)) continue;
       this.scene.remove(view.mesh);
+      view.mesh.material.dispose();
       this.projectileViews.delete(id);
     }
     const lit = new Set();
@@ -597,8 +676,9 @@ export class Renderer {
     for (const [x, y, z] of game.features.campfires) {
       if (game.world.get(x, y, z) !== B.campfire) continue;
       if (Math.hypot(x - this.camera.position.x, z - this.camera.position.z) > 48) continue;
-      if (Math.random() < 0.25) {
-        this.effects.add({ x: x + 0.35 + Math.random() * 0.3, y: y + 0.4, z: z + 0.35 + Math.random() * 0.3, vy: 0.6 + Math.random() * 0.7, size: 0.09, life: 0.55, r: 1, g: 0.45 + Math.random() * 0.4, b: 0.1, gravity: -0.4, collide: false });
+      // Само пламя нарисовано в модели костра — здесь только искры и дым.
+      if (Math.random() < 0.06) {
+        this.effects.add({ x: x + 0.35 + Math.random() * 0.3, y: y + 0.55, z: z + 0.35 + Math.random() * 0.3, vx: (Math.random() - 0.5) * 0.4, vy: 0.9 + Math.random() * 0.9, vz: (Math.random() - 0.5) * 0.4, size: 0.035, life: 1.1, r: 1, g: 0.55 + Math.random() * 0.35, b: 0.15, gravity: -0.3, collide: false });
       }
       if (Math.random() < 0.05) this.effects.smoke(x + 0.5, y + 0.9, z + 0.5, 1, { size: 0.16, shade: 0.4, life: 2.6, rise: 0.7 });
     }
@@ -636,171 +716,6 @@ export class Renderer {
     }
   }
 
-  // ——— Оружие в руках ———
-  setViewModel(key) {
-    if (this.viewModel) {
-      this.viewRoot.remove(this.viewModel);
-      this.viewModel.traverse((o) => o.geometry?.dispose());
-    }
-    const info = ITEMS[key];
-    const group = new THREE.Group();
-    this.viewKind = 'hand';
-    let mesh = createViewModel(key, this.viewMaterial);
-    if (mesh) {
-      this.viewKind = key === 'hand' ? 'hand' : info?.type === 'gun' ? 'gun' : info?.type === 'throwable' ? 'throwable' : 'tool';
-      if (this.viewKind === 'gun') group.scale.setScalar(GUN_SCALE);
-      group.add(mesh);
-    } else if (info?.type === 'block' && !FLAT_IN_HAND.has(key)) {
-      this.viewKind = 'block';
-      mesh = new THREE.Mesh(blockCube(info.block, 0.12), this.materials.solid);
-      mesh.rotation.y = Math.PI / 4;
-      group.add(mesh);
-      const hand = handMesh(this.viewMaterial);
-      hand.position.set(0.03, -0.1, 0.08);
-      hand.scale.setScalar(0.8);
-      group.add(hand);
-    } else if (info) {
-      this.viewKind = 'icon';
-      mesh = extrudedIcon(flatIcon(key) || flatIcon('coin'), this.viewMaterial, 0.2);
-      mesh.rotation.y = -0.4;
-      group.add(mesh);
-      const hand = handMesh(this.viewMaterial);
-      hand.position.set(0.05, -0.08, 0.09);
-      hand.scale.setScalar(0.8);
-      group.add(hand);
-    } else {
-      group.add(handMesh(this.viewMaterial));
-    }
-    this.viewModel = group;
-    this.viewRoot.add(group);
-    this.viewKey = key;
-    this.equip = 0;
-  }
-
-  // Точка дула в локальных координатах модели (масштаб группы применяется сам).
-  muzzleLocal(weapon) {
-    const m = MUZZLE[weapon] || MUZZLE.pistol;
-    return new THREE.Vector3(m[0] / 40, m[1] / 40, m[2] / 40);
-  }
-
-  muzzleWorld(weapon) {
-    const p = this.game.player;
-    const dir = lookVector(p.yaw, p.pitch);
-    const right = { x: Math.cos(p.yaw), z: -Math.sin(p.yaw) };
-    const side = 0.18 * (1 - p.aim);
-    const cam = this.camera.position;
-    const reach = weapon === 'sniper' ? 1.1 : weapon === 'pistol' ? 0.6 : 0.9;
-    return {
-      x: cam.x + dir.x * reach + right.x * side,
-      y: cam.y + dir.y * reach - 0.12 * (1 - p.aim * 0.6),
-      z: cam.z + dir.z * reach + right.z * side,
-    };
-  }
-
-  viewFlash(weapon) {
-    if (!this.viewModel || this.viewKind !== 'gun') return;
-    const local = this.muzzleLocal(weapon);
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.effects.flashTexture, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
-    sprite.position.copy(local);
-    const size = weapon === 'shotgun' ? 0.3 : weapon === 'pistol' ? 0.16 : 0.22;
-    sprite.scale.set(size, size, 1);
-    sprite.material.rotation = Math.random() * 3;
-    this.viewModel.add(sprite);
-    setTimeout(() => {
-      this.viewModel?.remove(sprite);
-      sprite.material.dispose();
-    }, 45);
-  }
-
-  updateViewModel(game, dt) {
-    const p = game.player;
-    const slot = p.inventory.slots[p.selected];
-    let key = slot ? slot.id : 'hand';
-    if (p.meleeSwing > 0) key = p.inventory.has('machete') ? 'machete' : p.inventory.has('knife') ? 'knife' : 'hand';
-    if (key !== this.viewKey) this.setViewModel(key);
-    this.equip = Math.min(1, this.equip + dt * 5.5);
-
-    const dyaw = Math.atan2(Math.sin(p.yaw - this.sway.yaw), Math.cos(p.yaw - this.sway.yaw));
-    const dpitch = p.pitch - this.sway.pitch;
-    this.sway.yaw = p.yaw;
-    this.sway.pitch = p.pitch;
-    this.sway.x = approach(this.sway.x, Math.max(-0.05, Math.min(0.05, dyaw * 0.8)), 9, dt);
-    this.sway.y = approach(this.sway.y, Math.max(-0.05, Math.min(0.05, -dpitch * 0.8)), 9, dt);
-
-    const item = ITEMS[key];
-    const aim = p.aim;
-    const root = this.viewRoot;
-    const pos = root.position;
-    const rot = root.rotation;
-    rot.set(0, 0, 0);
-    switch (this.viewKind) {
-      case 'gun':
-        pos.set(lerp(0.2, 0, aim), lerp(-0.2, -(AIM_HEIGHT[key] || 0.09) * GUN_SCALE, aim), lerp(-0.42, -0.4, aim));
-        rot.y = lerp(0.04, 0, aim);
-        break;
-      case 'tool':
-        pos.set(0.34, -0.23, -0.5);
-        rot.set(-0.45, -0.35, 0.05);
-        break;
-      case 'throwable':
-        pos.set(0.24, -0.2, -0.42);
-        break;
-      case 'block':
-        pos.set(0.29, -0.22, -0.5);
-        break;
-      case 'icon':
-        pos.set(0.24, -0.16, -0.44);
-        break;
-      default:
-        pos.set(0.34, -0.32, -0.52);
-        rot.set(0.35, 0.35, 0);
-    }
-    const swing = p.meleeSwing > 0 ? 1 - p.meleeSwing / 0.35 : p.swing > 0 ? 1 - p.swing : 0;
-    if (swing > 0 && this.viewKind !== 'gun') {
-      const k = Math.sin(swing * Math.PI);
-      // Голая рука бьёт вперёд и вверх, чтобы не уходить за панель.
-      const hand = this.viewKind === 'hand';
-      rot.x -= k * (this.viewKind === 'tool' ? 0.95 : hand ? 0.25 : 0.6);
-      rot.z += k * 0.3;
-      pos.x -= k * 0.1;
-      pos.y += hand ? k * 0.07 : 0;
-      pos.z -= k * 0.08;
-    }
-    if (this.viewKind === 'gun') {
-      const kick = p.recoilKick;
-      pos.z += kick * 0.05 * (1 - aim * 0.4);
-      rot.x += kick * (item?.key === 'shotgun' || item?.key === 'sniper' ? 0.22 : 0.09);
-      if (p.reloading > 0) {
-        const t = Math.sin((1 - p.reloading / p.reloadTotal) * Math.PI);
-        pos.y -= t * 0.12;
-        rot.x -= t * 0.5;
-        rot.z += t * 0.35;
-      }
-    }
-    if (p.using) {
-      const t = Math.min(1, p.using.t * 4);
-      pos.x = lerp(pos.x, 0.04, t);
-      pos.y = lerp(pos.y, -0.14, t) + Math.sin(this.time * 22) * 0.012;
-      pos.z = lerp(pos.z, -0.3, t);
-    }
-    pos.x += Math.sin(this.bobTime) * 0.012 * this.bobAmp * (1 - aim * 0.85) + this.sway.x * (1 - aim * 0.7);
-    pos.y += -Math.abs(Math.cos(this.bobTime)) * 0.012 * this.bobAmp * (1 - aim * 0.85) + this.sway.y * (1 - aim * 0.7);
-    pos.y -= (1 - this.equip) * 0.3;
-
-    const [sky, glow] = this.lightAt(p.x, p.y + 1.4, p.z);
-    this.viewMaterial.uniforms.uSky.value = Math.max(sky, 0.18);
-    this.viewMaterial.uniforms.uGlow.value = Math.max(glow, p.recoilKick > 0.6 ? 0.8 : 0);
-    if (this.viewKind === 'block') {
-      const code = Math.round(sky * 15) * 16 + Math.round(glow * 15);
-      if (code !== this.viewLight) {
-        setCubeLight(this.viewModel.children[0].geometry, Math.max(sky, 0.18), glow);
-        this.viewLight = code;
-      }
-    } else {
-      this.viewLight = -1;
-    }
-  }
-
   // ——— Выделение блока и метка цели ———
   updateOverlays(game, objective) {
     const p = game.player;
@@ -829,7 +744,8 @@ export class Renderer {
 
   updateAtmosphere(game, dt) {
     const underwater = game.world.isWater(Math.floor(this.camera.position.x), Math.floor(this.camera.position.y), Math.floor(this.camera.position.z));
-    const day = this.sky.update(game.clockHour(), this.camera, this.time, underwater);
+    const weather = game.weather || null;
+    const day = this.sky.update(game.clockHour(), this.camera, this.time, underwater, weather);
     const R = this.viewDistance * CHUNK;
     const u = this.uniforms;
     if (underwater) {
@@ -837,9 +753,23 @@ export class Renderer {
       u.uFogNear.value = 0;
       u.uFogFar.value = 22;
     } else {
-      u.uFogNear.value = R * 0.55;
-      u.uFogFar.value = R * 0.98;
+      const fog = weather?.fog || 0;
+      const rain = weather?.rain || 0;
+      u.uFogNear.value = Math.max(8, R * (0.55 - fog * 0.34 - rain * 0.08));
+      u.uFogFar.value = Math.max(24, R * (0.98 - fog * 0.62 - rain * 0.18));
+      // Цвет тумана уже рассчитан Sky вместе с облачностью; здесь меняем только дальность.
     }
+    if (this.lightningDelay > 0) {
+      this.lightningDelay -= dt;
+      if (this.lightningDelay <= 0) this.lightning = 1;
+    }
+    this.lightning = Math.max(0, this.lightning - dt * 4.5);
+    if (this.lightning > 0) {
+      u.uDay.value = Math.min(1.5, u.uDay.value + this.lightning * 0.8);
+      u.uFogColor.value.lerp(this.lightningFogColor, this.lightning * 0.35);
+    }
+    this.weatherFX.update(dt, this.camera, weather, underwater);
+    this.decor.update(game, dt);
     this.underwater = underwater;
     u.uTime.value = this.time;
     u.uBrightness.value = (this.settings.brightness || 0) * 0.12;
@@ -849,8 +779,8 @@ export class Renderer {
   updateMenu(game, dt) {
     this.time += dt;
     this.menuAngle += dt * 0.035;
-    const cx = 160;
-    const cz = 262;
+    const cx = SITES.village.x + 10;
+    const cz = SITES.village.z - 20;
     const r = 62;
     this.camera.position.set(cx + Math.cos(this.menuAngle) * r, 47, cz + Math.sin(this.menuAngle) * r);
     this.camera.lookAt(cx, 24, cz);
@@ -864,7 +794,7 @@ export class Renderer {
     this.updateItems(game);
     this.ambientFx(game);
     this.effects.update(dt);
-    this.viewRoot.visible = false;
+    this.hands.visible = false;
     this.outline.visible = false;
     this.crack.visible = false;
     this.marker.visible = false;
@@ -880,10 +810,10 @@ export class Renderer {
     this.updateProjectiles(game, dt);
     if (dt > 0) this.ambientFx(game);
     this.effects.update(dt);
-    this.updateViewModel(game, dt);
+    this.hands.update(game, dt);
     this.updateOverlays(game, objective);
-    const scoped = heldItem(game.player)?.key === 'sniper' && game.player.aim > 0.85;
-    this.viewRoot.visible = !game.player.dead && !scoped;
+    const scoped = heldItem(game.player)?.scope && game.player.aim > 0.85;
+    this.hands.visible = !game.player.dead && !scoped;
   }
 
   render() {
@@ -891,7 +821,7 @@ export class Renderer {
     r.setClearColor(this.uniforms.uFogColor.value, 1);
     r.clear();
     r.render(this.scene, this.camera);
-    if (this.viewRoot.visible) {
+    if (this.hands.visible) {
       r.clearDepth();
       r.render(this.viewScene, this.viewCamera);
     }

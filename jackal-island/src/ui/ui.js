@@ -244,7 +244,7 @@ export class UI {
     $('#fx-damage').style.opacity = Math.max(this.damageFlash, low).toFixed(2);
     $('#fx-water').style.opacity = this.app.renderer.underwater ? 1 : 0;
     const item = heldItem(p);
-    const scoped = item?.key === 'sniper' && p.aim > 0.85 && !p.dead;
+    const scoped = item?.scope && p.aim > 0.85 && !p.dead;
     this.set('scope', scoped, (v) => $('#fx-scope').classList.toggle('on', v));
 
     // Показатели.
@@ -323,6 +323,13 @@ export class UI {
     this.set('coins-value', String(p.coins));
     const hour = game.clockHour();
     this.set('clock', `День ${game.day()} · ${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor((hour % 1) * 6) * 10).padStart(2, '0')}`);
+    this.set('weather', game.weather?.label || '');
+    const spawning = game.spawnStatus();
+    const spawnText = `Звери ${spawning.animals}/${spawning.animalMax} · +${spawning.animalNext} с${spawning.night ? ` · волки ${spawning.wolves}/${spawning.wolfTarget}` : ''}`;
+    this.set('spawn-rule', spawnText);
+    const spawnInfo = $('#spawn-rule');
+    spawnInfo.title = `Остров: минимум 32 зверя, максимум ${spawning.animalMax}; рядом с игроком цель ${spawning.nearTarget}. Один зверь каждые 12 с. Ночью вне посёлка до ${spawning.wolfTarget} волков рядом, один каждые 18 с.`;
+    $('#fx-lightning').style.opacity = (this.app.renderer.lightning || 0) * 0.72;
 
     // Босс и таймер обороны.
     const hook = game.entities.find((e) => e.type === 'hook' && !e.dead && e.kind === 'bandit');

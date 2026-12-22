@@ -1,5 +1,5 @@
 // Точка входа: меню, сохранения, настройки и главный цикл.
-import { Game } from './game/game.js';
+import { Game, upgradeSave } from './game/game.js';
 import { heldItem } from './game/player.js';
 import { Renderer } from './render/renderer.js';
 import { GameAudio } from './audio/audio.js';
@@ -137,7 +137,7 @@ class App {
 
   savedGame() {
     const save = readJSON(SAVE_KEY);
-    return save && save.v === 1 ? save : null;
+    return upgradeSave(save);
   }
 
   async startGame(difficulty, save = null) {
@@ -354,7 +354,7 @@ class App {
       this.ui.updateDialog(dt);
     }
     if (this.state !== 'loading') {
-      this.audio.update(dt, game, this.state === 'playing' && !this.paused ? 'play' : this.state);
+      this.audio.update(dt, game, this.state === 'playing' && !this.paused ? 'play' : this.state, game?.weather || null);
       this.renderer.render();
     }
     this.frames++;

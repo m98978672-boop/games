@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { Game } from '../src/game/game.js';
 import { B } from '../src/world/blocks.js';
+import { SITES } from '../src/world/sites.js';
 
 const DT = 1 / 60;
 const idle = () => ({ mx: 0, mz: 0, jump: false, sneak: false, sprint: false, attack: false, use: false, slot: null, wheel: 0 });
@@ -82,7 +83,7 @@ talk(game, 'matvey');
 choose('Спасибо');
 step(game, 'tax');
 
-Object.assign(game.player, { x: 150.5, y: 24, z: 286.5, fallFrom: 24 });
+Object.assign(game.player, { x: SITES.village.x + 0.5, y: 24, z: SITES.village.z + 4.5, fallFrom: 24 });
 run(game, 8);
 assert.ok(game.story.wave, 'сборщики не появились');
 const taxStart = game.story.waveLeft();
@@ -109,7 +110,7 @@ game.useCage();
 run(game, 4);
 step(game, 'annaHome');
 const anna = game.entities.find((e) => e.type === 'anna');
-assert.ok(Math.hypot(anna.x - 138.5, anna.z - 291.5) < 2, 'Анна не дома');
+assert.ok(Math.hypot(anna.x - (SITES.village.x - 11.5), anna.z - (SITES.village.z + 9.5)) < 2, 'Анна не дома');
 
 talk(game, 'anna');
 choose('Зайду');

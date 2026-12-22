@@ -52,10 +52,13 @@ const CHUNK_VERT = /* glsl */`
   varying vec3 vUv;
   varying vec3 vLight;
   varying float vDist;
+  varying float vPhase;
   void main() {
     vUv = aUv;
     vLight = aLight;
     vec4 world = modelMatrix * vec4(position, 1.0);
+    // Фаза анимации у каждой клетки своя, чтобы костры не мигали хором.
+    vPhase = floor(world.x + 0.001) * 1.7 + floor(world.z + 0.001) * 2.9;
     #ifdef WATER
       if (fract(world.y + 0.001) > 0.5) world.y += sin(uTime * 1.7 + world.x * 0.9 + world.z * 0.7) * 0.045 - 0.03;
     #endif
@@ -73,9 +76,12 @@ const CHUNK_FRAG = /* glsl */`
   varying vec3 vUv;
   varying vec3 vLight;
   varying float vDist;
+  varying float vPhase;
   ${LIGHT_CHUNK}
   void main() {
     float layer = floor(vUv.z + 0.5);
+    // Слои от 1000 — анимированные: четыре кадра подряд.
+    if (layer > 999.0) layer = layer - 1000.0 + floor(mod(uTime * 9.0 + floor(vPhase + 0.5), 4.0));
     #ifdef WATER
       vec2 p = vUv.xy + vec2(uTime * 0.035, uTime * 0.02);
       vec4 tex = textureGrad(map, vec3(fract(p), layer), dFdx(p), dFdy(p));
@@ -130,6 +136,7 @@ const MODEL_FRAG = /* glsl */`
   uniform float uGlow;
   uniform float uFlash;
   uniform float uGlowing;
+  uniform float uAlpha;
   varying vec3 vColor;
   varying float vDist;
   ${LIGHT_CHUNK}
@@ -137,15 +144,15 @@ const MODEL_FRAG = /* glsl */`
     vec3 color = vColor * mix(lightColor(uSky, uGlow), vec3(1.0), uGlowing);
     color = mix(color, vec3(1.0, 0.15, 0.1), uFlash);
     float fog = smoothstep(uFogNear, uFogFar, vDist);
-    gl_FragColor = vec4(mix(color, uFogColor, fog), 1.0);
+    gl_FragColor = vec4(mix(color, uFogColor, fog), uAlpha);
   }
 `;
 
-export function modelMaterial(shared, { fog = true } = {}) {
-  const uniforms = { ...shared, uSky: { value: 1 }, uGlow: { value: 0 }, uFlash: { value: 0 }, uGlowing: { value: 0 } };
+export function modelMaterial(shared, { fog = true, alpha = 1 } = {}) {
+  const uniforms = { ...shared, uSky: { value: 1 }, uGlow: { value: 0 }, uFlash: { value: 0 }, uGlowing: { value: 0 }, uAlpha: { value: alpha } };
   if (!fog) {
     uniforms.uFogNear = { value: 1e4 };
     uniforms.uFogFar = { value: 2e4 };
   }
-  return new THREE.ShaderMaterial({ uniforms, vertexShader: MODEL_VERT, fragmentShader: MODEL_FRAG });
+  return new THREE.ShaderMaterial({ uniforms, vertexShader: MODEL_VERT, fragmentShader: MODEL_FRAG, transparent: alpha < 1, depthWrite: alpha >= 1 });
 }

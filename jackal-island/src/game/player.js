@@ -6,6 +6,7 @@ import { ITEMS } from './items.js';
 import { Inventory } from './inventory.js';
 import { moveBody, boxHits, overlapsBlock } from './physics.js';
 import { lookVector, playerShoot, rayEntity, throwGrenade } from './combat.js';
+import { reloadPlan } from './gunanim.js';
 
 export function createPlayer(spawn) {
   return {
@@ -38,6 +39,8 @@ export function createPlayer(spawn) {
     cooldown: 0,
     reloading: 0,
     reloadTotal: 0,
+    reload: null,
+    spin: 0,
     aim: 0,
     bloom: 0,
     swing: 0,
@@ -61,6 +64,7 @@ export function selectSlot(game, index) {
   if (index === p.selected) return;
   p.selected = index;
   p.reloading = 0;
+  p.spin = 0;
   p.using = null;
   p.mining = null;
   p.aim = 0;
@@ -73,12 +77,23 @@ export function startReload(game) {
   const slot = p.inventory.slots[p.selected];
   const item = heldItem(p);
   if (!item || item.type !== 'gun' || p.reloading > 0) return false;
-  if (slot.ammo >= item.clip || !p.inventory.has(item.ammo)) return false;
-  p.reloading = item.reload;
-  p.reloadTotal = item.reload;
+  const count = Math.min(item.clip - slot.ammo, p.inventory.count(item.ammo));
+  if (count <= 0) return false;
+  const plan = reloadPlan(item, count);
+  p.reloading = plan.time;
+  p.reloadTotal = plan.time;
+  p.reload = { key: item.key, tl: plan.tl, t: 0, interruptible: plan.interruptible };
   p.using = null;
-  game.emit('reload', { weapon: item.key, time: item.reload });
+  game.emit('reload', { weapon: item.key, time: plan.time });
   return true;
+}
+
+function loadRounds(p, slot, item, amount) {
+  const take = Math.min(amount, item.clip - slot.ammo, p.inventory.count(item.ammo));
+  if (take > 0) {
+    p.inventory.remove(item.ammo, take);
+    slot.ammo += take;
+  }
 }
 
 function finishReload(game) {
@@ -86,12 +101,23 @@ function finishReload(game) {
   const slot = p.inventory.slots[p.selected];
   const item = heldItem(p);
   if (!item || item.type !== 'gun') return;
-  const take = Math.min(item.clip - slot.ammo, p.inventory.count(item.ammo));
-  if (take > 0) {
-    p.inventory.remove(item.ammo, take);
-    slot.ammo += take;
-  }
+  loadRounds(p, slot, item, item.clip);
   game.emit('reloaded', { weapon: item.key });
+}
+
+function updateReload(game, slot, item, dt) {
+  const p = game.player;
+  p.reloading -= dt;
+  const state = p.reload;
+  if (state?.key === item.key) {
+    const t = (1 - Math.max(0, p.reloading) / p.reloadTotal) * state.tl.duration;
+    for (const e of state.tl.events) if (e.ammo && e.t > state.t && e.t <= t) loadRounds(p, slot, item, e.ammo);
+    state.t = t;
+  }
+  if (p.reloading <= 0) {
+    p.reloading = 0;
+    finishReload(game);
+  }
 }
 
 function movePlayer(game, input, dt) {
@@ -112,6 +138,7 @@ function movePlayer(game, input, dt) {
   if (inWater) speed = p.sprinting ? PLAYER.swim * 1.3 : PLAYER.swim;
   if (p.aim > 0.5) speed *= 0.6;
   if (p.using) speed *= 0.55;
+  speed *= heldItem(p)?.move || 1;
 
   let mx = input.mx || 0;
   let mz = input.mz || 0;
@@ -501,16 +528,22 @@ function actions(game, input, dt) {
   if (item?.type === 'gun') {
     p.mining = null;
     if (input.reloadPressed) startReload(game);
-    if (p.reloading > 0) {
-      p.reloading -= dt;
-      if (p.reloading <= 0) {
-        p.reloading = 0;
-        finishReload(game);
-      }
-    }
+    if (p.reloading > 0) updateReload(game, slot, item, dt);
     if (input.attackPressed) p.triggerBuffer = 0.12;
     p.triggerBuffer = Math.max(0, (p.triggerBuffer || 0) - dt);
-    const trigger = item.auto ? input.attack : p.triggerBuffer > 0;
+    let trigger = item.auto ? input.attack : p.triggerBuffer > 0;
+    // Дробовик с поштучным заряжанием можно прервать выстрелом.
+    if (p.reloading > 0 && p.reload?.interruptible && input.attackPressed && slot.ammo > 0) {
+      p.reloading = 0;
+      p.cooldown = Math.max(p.cooldown, 0.3);
+    }
+    // Стволы минигана сначала раскручиваются.
+    if (item.spinUp) {
+      const spinning = input.attack && p.reloading <= 0 && slot.ammo > 0;
+      if (spinning && p.spin === 0) game.emit('spinup', { time: item.spinUp });
+      p.spin = Math.max(0, Math.min(1, p.spin + (spinning ? dt / item.spinUp : -dt / 0.9)));
+      if (p.spin < 1) trigger = false;
+    }
     if (trigger && p.cooldown <= 0 && p.reloading <= 0 && !used) {
       if (slot.ammo > 0) {
         slot.ammo--;

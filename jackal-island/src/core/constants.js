@@ -1,7 +1,11 @@
 // Общие параметры мира и физики.
 export const CHUNK = 16;
-export const WORLD_W = 384;
-export const WORLD_D = 384;
+export const WORLD_W = 480;
+export const WORLD_D = 480;
+// Первоначальный остров 384×384 лежит внутри большой карты с этим сдвигом:
+// генератор и постройки считают в «проектных» координатах, игра — в мировых.
+export const ORIGIN_X = 48;
+export const ORIGIN_Z = 96;
 export const WORLD_H = 64;
 export const SEA = 20;               // верхний слой воды
 export const TICK = 1 / 60;

@@ -29,6 +29,9 @@ export const RECIPES = [
   { id: 'ammo_9mm', out: 'ammo_9mm', count: 12, in: { iron_ingot: 1, gunpowder: 1 }, station: 'table', need: 'ammoCraft' },
   { id: 'ammo_shell', out: 'ammo_shell', count: 8, in: { iron_ingot: 1, gunpowder: 1 }, station: 'table', need: 'ammoCraft' },
   { id: 'ammo_rifle', out: 'ammo_rifle', count: 20, in: { iron_ingot: 1, gunpowder: 2 }, station: 'table', need: 'ammoCraft' },
+  { id: 'ammo_magnum', out: 'ammo_magnum', count: 6, in: { iron_ingot: 1, gunpowder: 2 }, station: 'table', need: 'ammoCraft' },
+  { id: 'ammo_heavy', out: 'ammo_heavy', count: 5, in: { iron_ingot: 1, gunpowder: 2 }, station: 'table', need: 'ammoCraft' },
+  { id: 'ammo_rocket', out: 'ammo_rocket', count: 1, in: { iron_ingot: 2, gunpowder: 4 }, station: 'table', need: 'ammoCraft' },
   { id: 'grenade', out: 'grenade', count: 1, in: { iron_ingot: 1, gunpowder: 3 }, station: 'table', need: 'ammoCraft' },
   { id: 'dynamite', out: 'dynamite', count: 1, in: { gunpowder: 4, stick: 1 }, station: 'table', need: 'ammoCraft' },
 ];

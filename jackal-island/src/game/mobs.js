@@ -30,7 +30,7 @@ export const MOBS = {
   sniper: bandit('Снайпер', {
     hp: 30, view: 60,
     weapon: { item: 'sniper', damage: 9, cooldown: 3.4, burst: 1, gap: 0, range: 70, spread: 0.014, pellets: 1, telegraph: 1.2 },
-    drops: [['ammo_rifle', 5, 8]], coins: [6, 10],
+    drops: [['ammo_heavy', 4, 7]], coins: [6, 10],
   }),
   scar: bandit('Шрам', {
     hp: 140,

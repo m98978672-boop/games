@@ -17,6 +17,10 @@ export class Sky {
     scene.add(this.group);
     this.top = new THREE.Color();
     this.horizon = new THREE.Color();
+    this.duskCloudColor = new THREE.Color(1, 0.7, 0.55);
+    this.cloudSkyColor = new THREE.Color(0.24, 0.28, 0.35);
+    this.cloudHorizonColor = new THREE.Color(0.32, 0.37, 0.44);
+    this.weatherFogColor = new THREE.Color();
 
     const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), new THREE.ShaderMaterial({
       uniforms: {
@@ -92,7 +96,7 @@ export class Sky {
   }
 
   makeClouds() {
-    const n = 128;
+    const n = 256;
     const data = new Uint8Array(n * n * 4);
     for (let y = 0; y < n; y++) {
       for (let x = 0; x < n; x++) {
@@ -100,25 +104,26 @@ export class Sky {
         const u = (x / n) * Math.PI * 2;
         const v = (y / n) * Math.PI * 2;
         const value = fbm2(Math.cos(u) * 3 + Math.sin(v) * 2 + 10, Math.sin(u) * 3 + Math.cos(v) * 2 + 20, 4242, 4);
-        const a = value > 0.55 ? 255 : 0;
-        data.set([255, 255, 255, a], (y * n + x) * 4);
+        data.set([Math.round(value * 255), Math.round(value * 255), Math.round(value * 255), 255], (y * n + x) * 4);
       }
     }
     const tex = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    tex.magFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
     const mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: tex }, uOffset: { value: new THREE.Vector2() }, uColor: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 0.75 } },
-      vertexShader: 'varying vec2 vPos; varying float vDist; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xz; vDist = length(w.xz - cameraPosition.xz); gl_Position = projectionMatrix * viewMatrix * w; }',
+      uniforms: { map: { value: tex }, uOffset: { value: new THREE.Vector2() }, uColor: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 0.75 }, uCoverage: { value: 0.35 } },
+      vertexShader: 'varying vec2 vPos; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `
-        uniform sampler2D map; uniform vec2 uOffset; uniform vec3 uColor; uniform float uOpacity; varying vec2 vPos; varying float vDist;
+        uniform sampler2D map; uniform vec2 uOffset; uniform vec3 uColor; uniform float uOpacity; uniform float uCoverage; varying vec2 vPos;
         void main() {
           vec4 t = texture2D(map, vPos / 1100.0 + uOffset);
-          if (t.a < 0.5) discard;
-          float fade = 1.0 - smoothstep(200.0, 420.0, vDist);
-          gl_FragColor = vec4(uColor, uOpacity * fade);
+          float coverage = mix(0.68, 0.24, uCoverage);
+          float density = smoothstep(coverage - 0.04, coverage + 0.12, t.r);
+          if (density < 0.015) discard;
+          gl_FragColor = vec4(uColor, uOpacity * density);
         }`,
       transparent: true,
       depthWrite: false,
@@ -132,7 +137,7 @@ export class Sky {
   }
 
   // hour: 0..24. Возвращает «дневной» коэффициент 0..1.
-  update(hour, camera, time, underwater) {
+  update(hour, camera, time, underwater, weather = null) {
     const day = smoothstep(4.8, 6.8, hour) * (1 - smoothstep(19, 21, hour));
     const dusk = Math.max(
       smoothstep(4.5, 5.8, hour) * (1 - smoothstep(6, 7.4, hour)),
@@ -149,27 +154,50 @@ export class Sky {
     mixColor(this.top, top, DUSK.top, dusk * 0.7);
     mixColor(this.horizon, horizon, DUSK.horizon, dusk * 0.8);
     mixColor(this.shared.uSkyTint.value, tint, DUSK.tint, dusk * 0.7);
-    this.shared.uDay.value = 0.22 + 0.78 * day;
+
+    // Погода затемняет небо, а не только добавляет дождь поверх ясного дня.
+    const cloud = Math.max(0, Math.min(1, weather?.cloud || 0));
+    const rain = Math.max(0, Math.min(1, weather?.rain || 0));
+    const fog = Math.max(0, Math.min(1, weather?.fog || 0));
+    const storm = Math.max(0, (cloud - 0.35) / 0.65);
+    const gloom = Math.max(cloud * 0.35, storm * 0.75, rain * 0.25);
+    this.top.lerp(this.cloudSkyColor, gloom);
+    this.horizon.lerp(this.cloudHorizonColor, gloom);
+    this.shared.uDay.value = (0.22 + 0.78 * day) * (1 - gloom * 0.45);
     this.shared.uFogColor.value.copy(this.horizon);
+    if (fog > 0) {
+      const grey = 0.34 + day * 0.18;
+      this.weatherFogColor.setRGB(grey * 0.9, grey, grey * 1.08);
+      this.shared.uFogColor.value.lerp(this.weatherFogColor, fog * 0.72);
+    }
 
     // Солнце восходит на востоке (+x) около 5:30 и садится около 20:30.
     const a = ((hour - 5.5) / 15) * Math.PI;
     const sun = new THREE.Vector3(Math.cos(a), Math.sin(a), 0.25).normalize();
     this.dome.material.uniforms.uSun.value.copy(sun);
-    this.dome.material.uniforms.uGlowAmount.value = dusk;
+    this.dome.material.uniforms.uGlowAmount.value = dusk * (1 - cloud * 0.8);
     this.sun.position.copy(sun).multiplyScalar(360);
-    this.sun.visible = sun.y > -0.08;
+    this.sun.visible = sun.y > -0.08 && cloud < 0.72;
     this.moon.position.copy(sun).multiplyScalar(-360);
-    this.moon.visible = sun.y < 0.15;
-    this.stars.material.opacity = (1 - day) * 0.9;
-    this.stars.visible = day < 0.95;
+    this.moon.visible = sun.y < 0.15 && cloud < 0.78;
+    this.stars.material.opacity = (1 - day) * 0.9 * (1 - cloud * 0.75);
+    this.stars.visible = day < 0.95 && cloud < 0.7;
     this.group.position.copy(camera.position);
     this.stars.rotation.z = time * 0.002;
 
     const clouds = this.clouds.material.uniforms;
-    clouds.uOffset.value.set(time * 0.0015, time * 0.0004);
-    mixColor(clouds.uColor.value, [0.16, 0.18, 0.26], [1, 1, 1], day);
-    if (dusk > 0.1) clouds.uColor.value.lerp(new THREE.Color(1, 0.7, 0.55), dusk * 0.6);
+    const wind = weather?.wind || 0.15;
+    clouds.uOffset.value.set(time * (0.0008 + wind * 0.0018), time * 0.00035);
+    clouds.uCoverage.value = cloud;
+    clouds.uOpacity.value = 0.42 + cloud * 0.5;
+    const cloudDay = 0.15 + day * 0.65;
+    const cloudDark = Math.max(cloud * 0.65, rain * 0.4);
+    clouds.uColor.value.setRGB(
+      (0.16 + 0.84 * cloudDay) * (1 - cloudDark * 0.55),
+      (0.18 + 0.82 * cloudDay) * (1 - cloudDark * 0.52),
+      (0.26 + 0.74 * cloudDay) * (1 - cloudDark * 0.45),
+    );
+    if (dusk > 0.1) clouds.uColor.value.lerp(this.duskCloudColor, dusk * 0.45);
     this.clouds.position.x = camera.position.x;
     this.clouds.position.z = camera.position.z;
     this.group.visible = !underwater;

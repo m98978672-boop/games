@@ -1,45 +1,12 @@
 // Модели из кубиков: персонажи, животные, оружие в руках и предметы.
 import { TILE } from './textures.js';
+import { boxesGeometry } from './boxes.js';
+import { heldBoxes } from './guns.js';
+import { ITEMS } from '../game/items.js';
 
 const THREE = window.THREE;
 const HUMAN = 1.8 / 32;
 const ANIMAL = 1 / 16;
-
-const FACE_SHADE = [0.74, 0.74, 1, 0.55, 0.88, 0.88]; // +x -x +y -y +z -z
-const FACE_VERTS = [
-  [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]],
-  [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]],
-  [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]],
-  [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]],
-  [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]],
-  [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]],
-];
-
-// boxes: [x, y, z, w, h, d, '#rrggbb'] в пикселях модели, pivot вычитается.
-export function boxesGeometry(boxes, scale, pivot = [0, 0, 0]) {
-  const position = [];
-  const color = [];
-  const index = [];
-  const c = new THREE.Color();
-  let n = 0;
-  for (const [x, y, z, w, h, d, hex] of boxes) {
-    c.set(hex);
-    for (let f = 0; f < 6; f++) {
-      for (const [vx, vy, vz] of FACE_VERTS[f]) {
-        position.push((x + vx * w - pivot[0]) * scale, (y + vy * h - pivot[1]) * scale, (z + vz * d - pivot[2]) * scale);
-        color.push(c.r * FACE_SHADE[f], c.g * FACE_SHADE[f], c.b * FACE_SHADE[f]);
-      }
-      index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-      n += 4;
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
-  geo.setIndex(index);
-  geo.computeBoundingSphere();
-  return geo;
-}
 
 // Лицо смотрит в -z. Мелкие детали чуть выступают из кубика.
 function face(boxes, { skin = '#d9a57a', eyes = '#2b1d14', brows = '#3a281a', mouth = '#8a4a36', patch = false } = {}) {
@@ -96,13 +63,9 @@ function humanParts(o) {
   };
 }
 
-// Оружие в правой руке: вдоль руки (-y), рукоять в +z.
-const HELD_GUNS = {
-  pistol: [[5.3, 8.5, -1.4, 1.4, 5.5, 1.6, '#2b2d31'], [5.3, 12.6, 0, 1.4, 1.6, 2.4, '#3a2c20']],
-  rifle: [[5.1, 5.5, -1.6, 1.8, 10, 2, '#2b2d31'], [5.6, -0.5, -1.2, 0.8, 6, 0.8, '#3b3d42'], [5.3, 8.5, 0.3, 1.4, 1.8, 3.6, '#202124'], [5.3, 15, -1.4, 1.4, 4, 2.4, '#6b4424'], [5.1, 7, -1.9, 1.8, 4, 0.6, '#6b4424']],
-  shotgun: [[5.4, 0, -1.4, 1.2, 13, 1.2, '#3b3d42'], [5.2, 4.5, -0.5, 1.6, 4, 1.4, '#6b4424'], [5.3, 11, -1.6, 1.6, 5, 2, '#2b2d31'], [5.3, 15, -0.8, 1.4, 5, 2.2, '#6b4424']],
-  sniper: [[5.6, -5, -1.3, 0.8, 14, 0.8, '#2b2d31'], [5.3, 8, -1.7, 1.4, 8, 1.8, '#4b5a34'], [5.4, 9.5, -3.2, 1.2, 5, 1.2, '#111114'], [5.3, 15, -1.4, 1.4, 5, 2.6, '#4b5a34']],
-};
+// Оружие в правой руке: модели из пака, пиксель пака = 1/40 м.
+const PACK_IN_HUMAN = (1 / 40) / HUMAN;
+const HAND = [6, 13, 0];
 
 const HAT_HOOK = [
   [-6, 30.6, -6, 12, 1, 12, '#161418'], [-4.2, 31.4, -4.2, 8.4, 3.6, 8.4, '#1d1a20'],
@@ -116,10 +79,10 @@ const BERET = [[-4.4, 31, -4.4, 8.8, 1.8, 8.8, '#1f1f22'], [1, 32.6, -1, 2, 1, 2
 const HUMANS = {
   thug: { skin: '#cf9a70', shirt: '#6a5843', vest: '#3d2f24', pants: '#403e37', belt: '#2a1f17', hair: '#2b1c12', bandana: '#a8261d', gun: 'pistol' },
   gunner: { skin: '#c48c63', shirt: '#56643b', pants: '#2f3129', belt: '#1d1b17', vest: '#3a4128', hat: BERET, bandana: '#1f1f22', gun: 'rifle' },
-  brute: { skin: '#c99068', shirt: '#4a2e26', sleeve: '#c99068', pants: '#2b2a30', belt: '#141214', vest: '#1f1b1a', beard: '#4a2f1d', bandana: null, gun: 'shotgun', scale: 1.15 },
+  brute: { skin: '#c99068', shirt: '#4a2e26', sleeve: '#c99068', pants: '#2b2a30', belt: '#141214', vest: '#1f1b1a', beard: '#4a2f1d', bandana: null, gun: 'izh43', scale: 1.15 },
   sniper: { skin: '#cf9a70', shirt: '#3f4a32', pants: '#38422c', hat: HOOD('#4a5a36'), bandana: '#3f4a32', gun: 'sniper' },
   scar: { skin: '#c48c63', shirt: '#2f2b2c', vest: '#59301f', pants: '#1f1e22', belt: '#141214', hair: '#141010', scar: true, armband: '#b3261e', gun: 'rifle', scale: 1.08 },
-  hook: { skin: '#c48c63', shirt: '#8e1f1f', vest: '#6a1414', pants: '#232026', belt: '#d8b23f', beard: '#19120d', patch: true, hat: HAT_HOOK, hook: false, gun: 'rifle', scale: 1.2, hookHand: true },
+  hook: { skin: '#c48c63', shirt: '#8e1f1f', vest: '#6a1414', pants: '#232026', belt: '#d8b23f', beard: '#19120d', patch: true, hat: HAT_HOOK, hook: false, gun: 'm249', scale: 1.2, hookHand: true },
   matvey: { shirt: '#2f4a6b', pants: '#3b3630', belt: '#2a1f17', hair: '#b8b8b4', beard: '#c8c8c2' },
   stepan: { skin: '#c99870', shirt: '#7a7a74', pants: '#323a4a', body: [[-3.6, 6, -2.4, 7.2, 13, 0.5, '#6b4a2c'], [-4.15, 19, -2.35, 8.3, 0.8, 0.3, '#6b4a2c']], beard: '#5a3b22', hat: [[-4.4, 30, -4.6, 8.8, 1, 0.5, '#2a2a2a'], [-3.2, 29.6, -4.9, 2.4, 2, 0.4, '#8a6a2a'], [0.8, 29.6, -4.9, 2.4, 2, 0.4, '#8a6a2a'], [-4.3, 31.2, -4.3, 8.6, 0.8, 8.6, '#5a3b22']] },
   marfa: { shirt: '#7a3b4a', pants: '#5a2b38', hair: '#4a2a18', longHair: true, hat: [[-4.5, 30, -4.5, 9, 2.6, 9, '#c8372d'], [-4.5, 26, 2.6, 9, 4.2, 2.2, '#c8372d']], body: [[-5, 2, -3, 10, 11, 6, '#8a4a5a'], [-4.2, 13, -2.35, 8.4, 7, 0.3, '#e8dcc0']] },
@@ -174,7 +137,7 @@ export function createEntityModel(type, material) {
   const human = HUMANS[type];
   const parts = human ? humanParts({ ...human, hook: !!human.hookHand }) : (ANIMALS[type] || ANIMALS.pig)();
   const scale = human ? HUMAN * (human.scale || 1) : ANIMAL;
-  if (human?.gun) parts.armR.boxes.push(...HELD_GUNS[human.gun]);
+  if (human?.gun) parts.armR.boxes.push(...heldBoxes(ITEMS[human.gun].model, HAND, PACK_IN_HUMAN / (human.scale || 1)));
   const root = new THREE.Group();
   const inner = new THREE.Group();
   root.add(inner);
@@ -198,28 +161,6 @@ const leftArm = (x, y, z) => [[x, y, z, 3, 3, 4, SKIN], [x - 1.2, y - 1.5, z + 3
 
 const VIEW_MODELS = {
   hand: [[-1.5, -3.5, -7, 3.2, 3.2, 8, SKIN], [-1.3, -3.9, 0.6, 3.6, 3.8, 10, SLEEVE]],
-  pistol: [
-    [-1, 0, -11, 2, 2.6, 13, '#2b2d31'], [-0.9, -1.2, -9, 1.8, 1.3, 10, '#3f424a'], [-0.35, 2.6, -10.5, 0.7, 0.7, 1, '#111'],
-    [-0.8, 2.6, 0.5, 1.6, 0.8, 1, '#111'], [-0.95, -6.5, -0.8, 1.9, 6, 3, '#4a3424'], [-0.5, -2.6, -3.5, 1, 0.5, 3, '#2b2d31'],
-    ...rightArm(-1.6, -7.6, -1.2),
-  ],
-  shotgun: [
-    [-0.7, 0.8, -26, 1.4, 1.4, 24, '#3b3d42'], [-0.6, -0.8, -22, 1.2, 1.3, 18, '#2b2d31'], [-1.2, -1.3, -16, 2.4, 2.2, 6, '#7a4e28'],
-    [-1.3, -1.4, -3, 2.6, 4, 8, '#34363c'], [-1.1, -3, 5, 2.2, 3.8, 9, '#6b4424'], [-0.3, 2.2, -25, 0.6, 0.6, 0.8, '#c9a23c'],
-    ...rightArm(-1.4, -5.6, 2), ...leftArm(-2.8, -3.4, -15),
-  ],
-  rifle: [
-    [-1.3, -1, -8, 2.6, 3.4, 13, '#2b2d31'], [-0.45, 0.3, -22, 0.9, 0.9, 14, '#3b3d42'], [-1.2, -0.8, -16, 2.4, 2.5, 8, '#7a4e28'],
-    [-0.9, -4.6, -5, 1.8, 4, 2.8, '#1f2023'], [-0.9, -7.4, -6, 1.8, 3.2, 2.8, '#26272b'], [-1.1, -2, 5, 2.2, 3.6, 7.5, '#7a4e28'],
-    [-0.35, 2.4, -1, 0.7, 1.3, 1.2, '#111'], [-0.3, 1.2, -20.5, 0.6, 2, 0.8, '#111'], [-1, -4.6, 1, 2, 3.8, 2.2, '#5a3a20'],
-    ...rightArm(-1.4, -5.4, 1), ...leftArm(-2.8, -3.6, -14),
-  ],
-  sniper: [
-    [-0.45, 0.2, -32, 0.9, 0.9, 24, '#2b2d31'], [-0.7, 0, -34, 1.4, 1.3, 2.4, '#1b1c1f'], [-1.2, -1.4, -9, 2.4, 3, 15, '#4b5a34'],
-    [-1, 2.2, -8, 2, 2, 11, '#141418'], [-1.2, 2, -9.5, 2.4, 2.4, 1.6, '#1d1f24'], [-0.8, 2.4, -9.7, 1.6, 1.6, 0.3, '#6fd8ff'],
-    [-1.1, -3, 6, 2.2, 4.4, 9, '#4b5a34'], [-0.8, -4.2, -1.5, 1.6, 3, 2.4, '#1f2023'],
-    ...rightArm(-1.4, -5.6, 1), ...leftArm(-2.8, -3.6, -13),
-  ],
   grenade: [[-2, -2, -5, 4, 5, 4, '#4a6b2a'], [-2.2, -0.2, -5.2, 4.4, 0.8, 4.4, '#34501d'], [-0.8, 3, -3.8, 1.6, 1, 1.6, '#8a8c93'], [0, 3.6, -3.2, 3, 0.6, 0.6, '#c9ccd2'], ...rightArm(-1.6, -5, -4)],
 };
 
@@ -244,6 +185,7 @@ export function createViewModel(key, material) {
   return new THREE.Mesh(boxesGeometry(boxes, 1 / 40), material);
 }
 
+export { boxesGeometry };
 export const handMesh = (material) => new THREE.Mesh(boxesGeometry(VIEW_MODELS.hand, 1 / 40), material);
 
 // Предмет из значка: каждый непрозрачный пиксель — кубик (как в Minecraft).

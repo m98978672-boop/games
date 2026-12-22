@@ -1,15 +1,16 @@
 // Генерация острова: рельеф, биомы, пещеры, руды, дороги, постройки, растительность.
-import { SEA } from '../core/constants.js';
+import { SEA, ORIGIN_X as OX, ORIGIN_Z as OZ } from '../core/constants.js';
 import { fbm2, noise3, hash2, hash3, smoothstep, lerp } from '../core/noise.js';
 import { B } from './blocks.js';
-import { SITES, ROADS } from './sites.js';
+import { LAYOUT, ROAD_LAYOUT } from './sites.js';
 import { buildStructures } from './structures.js';
 import { vein } from './ores.js';
 
 export const BIOME = { beach: 0, plains: 1, forest: 2, mountain: 3, badlands: 4, sea: 5 };
 
+// x, z — проектные координаты. Остров вытянут на север и по бокам, южный берег прежний.
 function baseHeight(x, z, seed) {
-  const dist = Math.hypot(x - 192, z - 192) / 180;
+  const dist = Math.hypot((x - 192) / 222, (z - 192) / (z < 192 ? 250 : 180));
   const southDamp = smoothstep(14, 60, Math.hypot(x - 192, z - 368));
   const mtDist = Math.hypot(x - 88, z - 92);
   const coast = dist
@@ -26,22 +27,29 @@ function baseHeight(x, z, seed) {
   return h;
 }
 
+// Обход всех колонок мира: fn(мировые x, z, проектные x, z, индекс колонки).
+function columns(world, fn, margin = 0) {
+  const { w, d } = world;
+  for (let k = margin; k < d - margin; k++) {
+    for (let i = margin; i < w - margin; i++) fn(i, k, i - OX, k - OZ, i + k * w);
+  }
+}
+
 export function heightmap(world) {
   const { w, d, seed } = world;
   const heights = new Int16Array(w * d);
-  const flats = Object.values(SITES);
-  for (let z = 0; z < d; z++) {
-    for (let x = 0; x < w; x++) {
-      let h = baseHeight(x, z, seed);
-      for (const site of flats) {
-        const dist = Math.hypot(x - site.x, z - site.z);
-        if (dist < site.r + site.blend) {
-          h = lerp(h, site.y, smoothstep(site.r + site.blend, site.r, dist));
-        }
-      }
-      heights[x + z * w] = Math.max(2, Math.min(world.h - 14, Math.round(h)));
+  const flats = Object.values(LAYOUT);
+  columns(world, (i, k, x, z, c) => {
+    let h = baseHeight(x, z, seed);
+    for (const site of flats) {
+      const dx = x - site.x;
+      const dz = z - site.z;
+      const reach = site.r + site.blend;
+      if (dx * dx + dz * dz >= reach * reach) continue;
+      h = lerp(h, site.y, smoothstep(reach, site.r, Math.hypot(dx, dz)));
     }
-  }
+    heights[c] = Math.max(2, Math.min(world.h - 14, Math.round(h)));
+  });
   return heights;
 }
 
@@ -56,12 +64,11 @@ function biomeAt(x, z, h, seed) {
 }
 
 function fillColumns(world, heights, biomes) {
-  const { w, d, seed } = world;
-  for (let z = 0; z < d; z++) {
-    for (let x = 0; x < w; x++) {
-      const h = heights[x + z * w];
+  const { seed } = world;
+  columns(world, (i, k, x, z, c) => {
+      const h = heights[c];
       const biome = biomeAt(x, z, h, seed);
-      biomes[x + z * w] = biome;
+      biomes[c] = biome;
       let top = B.grass;
       let under = B.dirt;
       if (biome === BIOME.sea) {
@@ -84,11 +91,10 @@ function fillColumns(world, heights, biomes) {
         else if (y === h) id = top;
         else if (y > h - 4) id = under;
         else if (biome === BIOME.badlands && y > h - 9) id = B.red_rock;
-        world.place(x, y, z, id);
+        world.place(i, y, k, id);
       }
-      for (let y = h + 1; y <= SEA; y++) world.place(x, y, z, B.water);
-    }
-  }
+      for (let y = h + 1; y <= SEA; y++) world.place(i, y, k, B.water);
+  });
 }
 
 function carveCaves(world, heights) {
@@ -103,8 +109,10 @@ function carveCaves(world, heights) {
     for (let k = 0; k < gz; k++) {
       for (let i = 0; i < gx; i++) {
         const idx = i + gx * (k + gz * j);
-        a[idx] = noise3((i * step) / 21, (j * step) / 12, (k * step) / 21, seed + 101);
-        b[idx] = noise3((i * step) / 21, (j * step) / 12, (k * step) / 21, seed + 202);
+        const px = (i * step - OX) / 21;
+        const pz = (k * step - OZ) / 21;
+        a[idx] = noise3(px, (j * step) / 12, pz, seed + 101);
+        b[idx] = noise3(px, (j * step) / 12, pz, seed + 202);
       }
     }
   }
@@ -123,27 +131,27 @@ function carveCaves(world, heights) {
     const c11 = lerp(grid[up + gx], grid[up + gx + 1], tx);
     return lerp(lerp(c00, c01, tz), lerp(c10, c11, tz), ty);
   };
-  const flats = Object.values(SITES);
-  for (let z = 0; z < d; z++) {
-    for (let x = 0; x < w; x++) {
-      const h = heights[x + z * w];
-      if (h <= SEA + 1) continue;
-      let ceiling = h - 4;
-      let nearSite = false;
-      for (const s of flats) {
-        if (Math.hypot(x - s.x, z - s.z) < s.r + 6) {
-          nearSite = true;
-          ceiling = Math.min(ceiling, s.y - 11);
-        }
-      }
-      if (!nearSite && h >= 36) ceiling = h;
-      for (let y = 3; y <= ceiling; y++) {
-        if (Math.abs(sample(a, x, y, z) - 0.5) < 0.042 && Math.abs(sample(b, x, y, z) - 0.5) < 0.055) {
-          world.place(x, y, z, B.air);
-        }
+  const flats = Object.values(LAYOUT);
+  columns(world, (wx, wz, x, z, c) => {
+    const h = heights[c];
+    if (h <= SEA + 1) return;
+    let ceiling = h - 4;
+    let nearSite = false;
+    for (const s of flats) {
+      const dx = x - s.x;
+      const dz = z - s.z;
+      if (dx * dx + dz * dz < (s.r + 6) * (s.r + 6)) {
+        nearSite = true;
+        ceiling = Math.min(ceiling, s.y - 11);
       }
     }
-  }
+    if (!nearSite && h >= 36) ceiling = h;
+    for (let y = 3; y <= ceiling; y++) {
+      if (Math.abs(sample(a, wx, y, wz) - 0.5) < 0.042 && Math.abs(sample(b, wx, y, wz) - 0.5) < 0.055) {
+        world.place(wx, y, wz, B.air);
+      }
+    }
+  });
 }
 
 function placeOres(world, heights) {
@@ -154,12 +162,12 @@ function placeOres(world, heights) {
     { id: B.sulfur_ore, count: 4, size: 5, min: 3, max: 24 },
     { id: B.gold_ore, count: 2, size: 4, min: 2, max: 13 },
   ];
-  for (let cz = 0; cz < d / 16; cz++) {
-    for (let cx = 0; cx < w / 16; cx++) {
+  for (let cz = -OZ / 16; cz < (d - OZ) / 16; cz++) {
+    for (let cx = -OX / 16; cx < (w - OX) / 16; cx++) {
       ores.forEach((ore, o) => {
         for (let n = 0; n < ore.count; n++) {
-          const x = cx * 16 + Math.floor(hash3(cx, o, n, seed + 41) * 16);
-          const z = cz * 16 + Math.floor(hash3(cx, o + 7, n + cz * 131, seed + 43) * 16);
+          const x = cx * 16 + Math.floor(hash3(cx, o, n, seed + 41) * 16) + OX;
+          const z = cz * 16 + Math.floor(hash3(cx, o + 7, n + cz * 131, seed + 43) * 16) + OZ;
           const top = Math.min(ore.max, heights[x + z * w] - 3);
           if (top <= ore.min) continue;
           const y = ore.min + Math.floor(hash3(n, cz, o + cx * 57, seed + 47) * (top - ore.min));
@@ -170,8 +178,8 @@ function placeOres(world, heights) {
   }
   // Выходы руды на склонах горы — видно издалека.
   for (let n = 0; n < 60; n++) {
-    const x = 50 + Math.floor(hash2(n, 3, seed + 51) * 90);
-    const z = 60 + Math.floor(hash2(n, 5, seed + 53) * 90);
+    const x = 50 + Math.floor(hash2(n, 3, seed + 51) * 90) + OX;
+    const z = 60 + Math.floor(hash2(n, 5, seed + 53) * 90) + OZ;
     const y = heights[x + z * w];
     const id = n % 3 === 0 ? B.iron_ore : B.coal_ore;
     vein(world, x, y, z, id, 4, seed + n, [B.stone]);
@@ -180,10 +188,10 @@ function placeOres(world, heights) {
 
 function layRoads(world, heights) {
   const { w } = world;
-  for (const road of ROADS) {
+  for (const road of ROAD_LAYOUT) {
     for (let s = 0; s + 1 < road.length; s++) {
-      const [x0, z0] = road[s];
-      const [x1, z1] = road[s + 1];
+      const [x0, z0] = [road[s][0] + OX, road[s][1] + OZ];
+      const [x1, z1] = [road[s + 1][0] + OX, road[s + 1][1] + OZ];
       const len = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
       for (let t = 0; t <= len; t++) {
         const px = Math.round(lerp(x0, x1, t / len));
@@ -193,15 +201,16 @@ function layRoads(world, heights) {
           const z = pz + oz;
           const y = heights[x + z * w];
           const id = world.get(x, y, z);
-          if (id === B.grass || id === B.dirt || id === B.snowy_grass) world.place(x, y, z, B.path);
+          if (id === B.grass || id === B.dirt || id === B.snowy_grass || id === B.sand) world.place(x, y, z, B.path);
         }
       }
     }
   }
 }
 
+// x, z — проектные координаты.
 function nearAnySite(x, z, pad) {
-  for (const s of Object.values(SITES)) if (Math.hypot(x - s.x, z - s.z) < s.r + pad) return true;
+  for (const s of Object.values(LAYOUT)) if (Math.hypot(x - s.x, z - s.z) < s.r + pad) return true;
   return false;
 }
 
@@ -235,12 +244,14 @@ export function plantTree(world, x, ground, z, kind, seed) {
 function vegetation(world, heights, biomes) {
   const { w, d, seed } = world;
   const cell = 5;
-  for (let cz = 1; cz < d / cell - 1; cz++) {
-    for (let cx = 1; cx < w / cell - 1; cx++) {
+  for (let cz = Math.ceil(-OZ / cell) + 1; cz < (d - OZ) / cell - 1; cz++) {
+    for (let cx = Math.ceil(-OX / cell) + 1; cx < (w - OX) / cell - 1; cx++) {
       const x = cx * cell + Math.floor(hash2(cx, cz, seed + 31) * 4);
       const z = cz * cell + Math.floor(hash2(cx, cz, seed + 33) * 4);
-      const h = heights[x + z * w];
-      const biome = biomes[x + z * w];
+      const wx = x + OX;
+      const wz = z + OZ;
+      const h = heights[wx + wz * w];
+      const biome = biomes[wx + wz * w];
       const r = hash2(cx, cz, seed + 35);
       let p = 0;
       let kind = 'oak';
@@ -248,37 +259,35 @@ function vegetation(world, heights, biomes) {
       else if (biome === BIOME.plains) p = 0.055;
       else if (biome === BIOME.mountain) { p = 0.22; kind = 'pine'; }
       else if (biome === BIOME.badlands) {
-        if (r < 0.06 && world.get(x, h, z) === B.red_sand && world.get(x, h + 1, z) === B.air && !nearAnySite(x, z, 3)) {
-          for (let y = 1; y <= 2 + (r < 0.03 ? 1 : 0); y++) world.place(x, h + y, z, B.cactus);
+        if (r < 0.06 && world.get(wx, h, wz) === B.red_sand && world.get(wx, h + 1, wz) === B.air && !nearAnySite(x, z, 3)) {
+          for (let y = 1; y <= 2 + (r < 0.03 ? 1 : 0); y++) world.place(wx, h + y, wz, B.cactus);
         }
         continue;
       }
       if (r >= p || nearAnySite(x, z, 3)) continue;
-      const top = world.get(x, h, z);
+      const top = world.get(wx, h, wz);
       if (top !== B.grass && top !== B.snowy_grass) continue;
-      if (world.get(x, h + 1, z) !== B.air) continue;
-      plantTree(world, x, h, z, biome === BIOME.forest && r < 0.1 ? 'pine' : kind, seed + 37);
+      if (world.get(wx, h + 1, wz) !== B.air) continue;
+      plantTree(world, wx, h, wz, biome === BIOME.forest && r < 0.1 ? 'pine' : kind, seed + 37);
     }
   }
-  for (let z = 2; z < d - 2; z++) {
-    for (let x = 2; x < w - 2; x++) {
-      const h = heights[x + z * w];
-      if (world.get(x, h + 1, z) !== B.air || world.get(x, h + 3, z) !== B.air || world.get(x, h + 4, z) !== B.air) continue;
-      const top = world.get(x, h, z);
-      const r = hash2(x, z, seed + 61);
-      const biome = biomes[x + z * w];
-      if (top === B.grass) {
-        if (nearAnySite(x, z, -6)) continue;
-        if (r < (biome === BIOME.forest ? 0.05 : 0.08)) world.place(x, h + 1, z, B.tall_grass);
-        else if (r < 0.093) world.place(x, h + 1, z, r < 0.087 ? B.flower_yellow : B.flower_red);
-        else if (biome === BIOME.forest && r < 0.099) world.place(x, h + 1, z, B.berry_bush);
-        else if (biome === BIOME.forest && r < 0.103) world.place(x, h + 1, z, B.mushroom);
-        else if (biome === BIOME.plains && r < 0.096) world.place(x, h + 1, z, B.berry_bush);
-      } else if (top === B.red_sand && r < 0.012) {
-        world.place(x, h + 1, z, B.dead_bush);
-      }
+  columns(world, (wx, wz, x, z, c) => {
+    const h = heights[c];
+    if (world.get(wx, h + 1, wz) !== B.air || world.get(wx, h + 3, wz) !== B.air || world.get(wx, h + 4, wz) !== B.air) return;
+    const top = world.get(wx, h, wz);
+    const r = hash2(x, z, seed + 61);
+    const biome = biomes[c];
+    if (top === B.grass) {
+      if (nearAnySite(x, z, -6)) return;
+      if (r < (biome === BIOME.forest ? 0.05 : 0.08)) world.place(wx, h + 1, wz, B.tall_grass);
+      else if (r < 0.093) world.place(wx, h + 1, wz, r < 0.087 ? B.flower_yellow : B.flower_red);
+      else if (biome === BIOME.forest && r < 0.099) world.place(wx, h + 1, wz, B.berry_bush);
+      else if (biome === BIOME.forest && r < 0.103) world.place(wx, h + 1, wz, B.mushroom);
+      else if (biome === BIOME.plains && r < 0.096) world.place(wx, h + 1, wz, B.berry_bush);
+    } else if (top === B.red_sand && r < 0.012) {
+      world.place(wx, h + 1, wz, B.dead_bush);
     }
-  }
+  }, 2);
 }
 
 export function generateWorld(world) {

@@ -2,6 +2,7 @@
 // Без зависимости от Three.js — возвращает типизированные массивы.
 import { B, BLOCKS } from '../world/blocks.js';
 import { textureIndex } from './textures.js';
+import { BLOCK_MODELS } from './blockmodels.js';
 
 const SIZE = 16;
 
@@ -179,6 +180,25 @@ export function meshChunk(world, cx, cz) {
     }
   }
 
+  // Особая модель (костёр, кактус, бочка): набор четырёхугольников из blockmodels.js.
+  function model(x, y, z, parts) {
+    const s = skyAt(x, y, z);
+    const g = glowAt(x, y, z);
+    for (const q of parts) {
+      const layer = textureIndex(q.tex) + (q.anim ? 1000 : 0);
+      const [u0, v0, u1, v1] = q.uv;
+      const uvs = [[u0, v1], [u1, v1], [u0, v0], [u1, v0]];
+      for (const order of q.double ? [[0, 1, 2, 3], [1, 0, 3, 2]] : [[0, 1, 2, 3]]) {
+        const base = solidBuilder.n;
+        for (const k of order) {
+          const [px, py, pz] = q.pts[k];
+          solidBuilder.vertex(x + px, y + py, z + pz, uvs[k][0], uvs[k][1], layer, s, q.glow ? 15 : g, q.glow ? 1 : q.shade);
+        }
+        solidBuilder.quad(base);
+      }
+    }
+  }
+
   // Двусторонний квад по 4 точкам (снизу-слева, снизу-справа, сверху-слева, сверху-справа).
   function plane(points, layer, s, g, shade) {
     const uvs = [[0, 1], [1, 1], [0, 0], [1, 0]];
@@ -202,7 +222,9 @@ export function meshChunk(world, cx, cz) {
         if (y > maxY) maxY = y;
         const info = BLOCKS[id];
         const tex = layers[id];
-        if (info.shape === 'cube') {
+        if (info.model) {
+          model(x, y, z, BLOCK_MODELS[info.model]);
+        } else if (info.shape === 'cube') {
           if (info.liquid) {
             const above = blockAt(x, y + 1, z);
             const height = above === id ? 1 : 0.875;

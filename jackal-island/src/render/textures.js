@@ -174,6 +174,22 @@ function dirt(p) {
   p.speckle('#a17c55', 0.05, 3);
 }
 
+// Язычки пламени: четыре кадра, непрозрачные пиксели — сам огонь.
+function flame(p, frame) {
+  for (let x = 0; x < TILE; x++) {
+    const center = 1 - Math.abs(x - 7.5) / 8;
+    const wave = Math.sin(x * 1.7 + frame * 2.1) * 2 + Math.sin(x * 0.6 - frame * 1.3) * 1.5;
+    const height = Math.max(0, Math.round(center * 11 + wave + p.rnd(x, frame, 51) * 2 - 1));
+    for (let i = 0; i < height; i++) {
+      const y = TILE - 1 - i;
+      const t = i / Math.max(1, height);
+      const color = t < 0.3 && center > 0.45 ? '#fff0a8' : t < 0.6 ? '#ffb52e' : '#f0641c';
+      p.px(x, y, color);
+    }
+    if (p.rnd(x, frame, 52) < 0.09) p.px(x, Math.max(0, TILE - height - 3), '#ff9a2e');
+  }
+}
+
 const PAINTERS = {
   grass_top: (p) => { p.noise('#5c9c3a', 0.12); p.speckle('#4b832f', 0.18); p.speckle('#73b348', 0.1, 2); },
   grass_side: (p) => {
@@ -324,15 +340,53 @@ const PAINTERS = {
   },
   campfire_top: (p) => {
     p.noise('#3a2a1c', 0.2);
-    for (let i = 1; i < 15; i++) { p.rect(i, i - 1, 2, 3, '#6b4a2a', 0.1); p.rect(15 - i, i - 1, 2, 3, '#7a5530', 0.1); }
-    p.blob(8, 8, 3, '#ff8a1e', 0.2);
-    p.blob(8, 8, 1, '#ffd84a', 0.1);
-    p.speckle('#8a8a8e', 0.05, 22);
+    p.speckle('#1d140c', 0.25, 21);
+    p.blob(8, 8, 4, '#c8461a', 0.25);
+    p.blob(8, 8, 2, '#ff9a22', 0.2);
+    p.speckle('#8a8a8e', 0.04, 22);
   },
   campfire_side: (p) => {
     p.noise('#5a3e23', 0.15);
     p.speckle('#3a2616', 0.2, 23);
-    for (let x = 0; x < TILE; x += 2) p.rect(x, 10 - Math.floor(p.rnd(x, 0, 24) * 4), 2, 3, p.rnd(x, 1, 24) < 0.5 ? '#ff8a1e' : '#ffc43a');
+    p.rect(0, 12, 16, 4, '#2a1a0e', 0.2);
+    p.speckle('#e8661c', 0.05, 24);
+  },
+  ember: (p) => {
+    p.noise('#4a1c0c', 0.3);
+    p.speckle('#e8601a', 0.28, 42);
+    p.speckle('#ffc23a', 0.12, 43);
+    p.speckle('#1a0c06', 0.2, 44);
+  },
+  flame_0: (p) => flame(p, 0),
+  flame_1: (p) => flame(p, 1),
+  flame_2: (p) => flame(p, 2),
+  flame_3: (p) => flame(p, 3),
+  fuel_side: (p) => {
+    p.noise('#b4342a', 0.07);
+    for (const y of [1, 14]) { p.rect(0, y - 1, 16, 2, '#6e2018', 0.1); p.rect(0, y, 16, 1, '#e06a52', 0.05); }
+    p.rect(0, 7, 16, 2, '#8a281f', 0.08);
+    p.art(['..YY..', '.YKKY.', 'YYKKYY', 'YYKKYY', 'YYYYYY', '.YKKY.'], { Y: '#f2c230', K: '#22201c' }, 5, 5);
+    p.speckle('#7a2a20', 0.06, 45);
+  },
+  fuel_top: (p) => {
+    p.noise('#a83026', 0.07);
+    for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) {
+      const d = Math.hypot(x - 7.5, y - 7.5);
+      if (d > 6 && d < 7.4) p.px(x, y, '#e06a52');
+      if (d >= 7.4) p.px(x, y, '#6e2018');
+    }
+    p.blob(10, 6, 2, '#3a3c42', 0.1);
+    p.px(10, 6, '#c9ccd2');
+  },
+  wire: (p) => {
+    for (let x = 0; x < TILE; x++) {
+      for (const [base, amp, phase] of [[4, 2, 0], [9, 3, 2], [13, 2, 4]]) {
+        const y = Math.round(base + Math.sin((x + phase) * 0.9) * amp);
+        p.px(x, y, '#8d9199');
+        if ((x + phase) % 4 === 0) { p.px(x, y - 1, '#d8dce4'); p.px(x, y + 1, '#d8dce4'); p.px(x - 1, y, '#d8dce4'); }
+      }
+    }
+    for (const x of [2, 13]) for (let y = 2; y < TILE; y++) p.px(x, y, '#5a3a20');
   },
   thatch: (p) => {
     p.noise('#c9a94e', 0.1);
@@ -393,13 +447,30 @@ const PAINTERS = {
     ], { B: '#8a6236' }, 0, 5);
   },
   cactus_side: (p) => {
-    p.noise('#4f8a3a', 0.06);
-    for (let x = 1; x < TILE; x += 4) for (let y = 0; y < TILE; y++) p.px(x, y, '#3a6b2a');
-    for (let y = 1; y < TILE; y += 4) for (let x = 3; x < TILE; x += 4) p.px(x, y, '#e8e4c8');
+    // Боковина в духе Minecraft: рёбра, складки и колючки, по краям — прозрачно.
+    const shades = ['#2f5e24', '#4c8a35', '#5ea043', '#6fb04c', '#5ea043', '#4c8a35', '#3b7029'];
+    for (let y = 0; y < TILE; y++) {
+      for (let x = 1; x < 15; x++) {
+        const c = hex(shades[(x - 1) % 7]);
+        const f = 1 + (p.rnd(x, y, 41) - 0.5) * 0.12;
+        p.px(x, y, [c[0] * f, c[1] * f, c[2] * f]);
+      }
+    }
+    for (const x of [1, 14]) for (let y = 0; y < TILE; y++) p.darken(x, y, 0.82);
+    for (const [x, y] of [[4, 2], [11, 5], [4, 9], [11, 12], [8, 0], [8, 7], [8, 14]]) {
+      p.px(x, y, '#f4efd0');
+      p.px(x - 1, y + 1, '#c9c39a');
+      p.px(x + 1, y + 1, '#c9c39a');
+      p.px(x, y + 1, '#2f5e24');
+    }
+    for (const [x, y] of [[0, 3], [0, 11], [15, 7], [15, 14]]) p.px(x, y, '#e9e3bd');
   },
   cactus_top: (p) => {
-    p.noise('#67a04a', 0.07);
-    for (let i = 0; i < TILE; i++) { p.px(i, 0, '#3a6b2a'); p.px(i, 15, '#3a6b2a'); p.px(0, i, '#3a6b2a'); p.px(15, i, '#3a6b2a'); }
+    p.noise('#6fae4e', 0.07);
+    for (let i = 0; i < TILE; i++) { p.px(i, 0, '#2f5e24'); p.px(i, 15, '#2f5e24'); p.px(0, i, '#2f5e24'); p.px(15, i, '#2f5e24'); }
+    for (let i = 2; i < 14; i++) { p.px(i, 2, '#4c8a35'); p.px(i, 13, '#4c8a35'); p.px(2, i, '#4c8a35'); p.px(13, i, '#4c8a35'); }
+    p.blob(8, 8, 3, '#9ccc6a', 0.08);
+    for (const [x, y] of [[5, 5], [10, 5], [5, 10], [10, 10], [8, 8]]) p.px(x, y, '#f4efd0');
   },
   sandbag_side: (p) => {
     p.noise('#b89c6a', 0.08);

@@ -2,6 +2,7 @@
 import { B, BLOCKS } from '../world/blocks.js';
 import { rayBox, stopsBullets } from '../world/world.js';
 import { relight, markChunks } from '../world/light.js';
+import { ITEMS } from './items.js';
 
 export function lookVector(yaw, pitch) {
   const c = Math.cos(pitch);
@@ -42,6 +43,10 @@ export function playerShoot(game, weapon) {
   const p = game.player;
   const origin = game.eyePosition();
   const base = lookVector(p.yaw, p.pitch);
+  if (weapon.mode === 'rocket') {
+    fireRocket(game, weapon, origin, jitter(base, weapon.spread + (weapon.aimSpread - weapon.spread) * p.aim, game.random));
+    return;
+  }
   const moving = Math.hypot(p.vx, p.vz) > 0.5;
   let spread = weapon.spread + (weapon.aimSpread - weapon.spread) * p.aim;
   if (moving) spread *= p.aim > 0.5 ? 1.3 : 1.55;
@@ -81,8 +86,46 @@ export function playerShoot(game, weapon) {
     game.emit('hitmarker', anyHit);
   }
   game.stats.shots++;
-  game.emit('shot', { by: 'player', weapon: weapon.sound, origin, ends });
-  game.noise(p.x, p.y, p.z, 36);
+  game.emit('shot', { by: 'player', weapon: weapon.sound, gun: weapon.key, origin, ends });
+  game.noise(p.x, p.y, p.z, weapon.sound === 'smg' ? 30 : 36);
+}
+
+// Реактивная граната летит по прямой и взрывается от первого касания.
+function fireRocket(game, weapon, origin, dir) {
+  const speed = 46;
+  game.projectiles.push({
+    id: game.nextId(),
+    kind: 'rocket',
+    owner: 'player',
+    x: origin.x + dir.x * 0.6, y: origin.y - 0.1 + dir.y * 0.6, z: origin.z + dir.z * 0.6,
+    vx: dir.x * speed, vy: dir.y * speed, vz: dir.z * speed,
+    damage: weapon.damage,
+    fuse: weapon.range / speed,
+    spin: 0,
+  });
+  game.stats.shots++;
+  game.emit('shot', { by: 'player', weapon: weapon.sound, gun: weapon.key, origin, ends: [] });
+  game.noise(origin.x, origin.y, origin.z, 50);
+}
+
+function updateRocket(game, g, dt) {
+  g.fuse -= dt;
+  g.spin += dt * 14;
+  g.vy -= 2.5 * dt;
+  const speed = Math.hypot(g.vx, g.vy, g.vz) || 1;
+  const dir = { x: g.vx / speed, y: g.vy / speed, z: g.vz / speed };
+  const hit = hitscan(game, g, dir, speed * dt);
+  if (!hit.block && !hit.entity && g.fuse > 0) {
+    g.x += g.vx * dt;
+    g.y += g.vy * dt;
+    g.z += g.vz * dt;
+    return;
+  }
+  g.done = true;
+  // Взрываем чуть не долетая до преграды, чтобы центр не оказался внутри блока.
+  const back = hit.block || hit.entity ? 0.2 : 0;
+  explode(game, hit.point.x - dir.x * back, hit.point.y - dir.y * back, hit.point.z - dir.z * back,
+    { radius: 4.2, damage: g.damage, power: 6, owner: g.owner });
 }
 
 export function hitscan(game, origin, dir, maxDist) {
@@ -141,8 +184,8 @@ export function enemyShoot(game, e, spread) {
     }
     ends.push({ x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t });
   }
-  const sound = weapon.item === 'rifle' ? 'rifle' : weapon.item;
-  game.emit('shot', { by: e.id, weapon: sound, origin, ends });
+  const gun = ITEMS[weapon.item];
+  game.emit('shot', { by: e.id, weapon: gun?.sound || 'pistol', gun: weapon.item, origin, ends });
   e.recoil = 1;
   if (damage > 0) game.damagePlayer(damage * game.difficultyInfo().damage, { from: e, type: 'bullet' });
 }
@@ -162,6 +205,10 @@ export function throwGrenade(game, origin, velocity, owner = 'player', fuse = 2.
 
 export function updateProjectiles(game, dt) {
   for (const g of game.projectiles) {
+    if (g.kind === 'rocket') {
+      updateRocket(game, g, dt);
+      continue;
+    }
     g.fuse -= dt;
     g.spin += dt * 9;
     g.vy -= 22 * dt;
@@ -206,6 +253,7 @@ export function updateFuses(game, dt) {
 export function explode(game, x, y, z, { radius, damage, power, owner = 'player' }) {
   const world = game.world;
   const destroyed = [];
+  const chain = [];
   const r = Math.ceil(radius);
   let x0 = Infinity;
   let z0 = Infinity;
@@ -227,6 +275,8 @@ export function explode(game, x, y, z, { radius, damage, power, owner = 'player'
         const strength = power * (1.15 - (d / radius) * 0.45);
         if (info.blast > strength) continue;
         world.set(bx, by, bz, B.air);
+        if (id === B.chest) game.explodeChest(bx, by, bz);
+        else if (info.explosive) chain.push([bx, by, bz, info.explosive]);
         destroyed.push([bx, by, bz, id]);
         x0 = Math.min(x0, bx); x1 = Math.max(x1, bx);
         z0 = Math.min(z0, bz); z1 = Math.max(z1, bz);
@@ -243,6 +293,10 @@ export function explode(game, x, y, z, { radius, damage, power, owner = 'player'
     const dirty = relight(world, x0, z0, x1, z1);
     for (const [bx, , bz] of destroyed) markChunks(dirty, bx, bz);
     game.emit('chunks', { keys: [...dirty] });
+  }
+  // Цепная детонация ёмкостей с топливом и прочих взрывоопасных блоков.
+  for (const [bx, by, bz, ex] of chain) {
+    explode(game, bx + 0.5, by + 0.5, bz + 0.5, { radius: ex.radius, damage: ex.damage, power: ex.power, owner });
   }
   const hurt = (target, height) => {
     const tx = target.x;

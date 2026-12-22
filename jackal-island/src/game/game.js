@@ -1,6 +1,6 @@
 // Ядро игры без графики: мир, персонажи, урон, предметы, время и сохранения.
 // Рендер, звук и интерфейс подписываются на события.
-import { STORY_SEED, DAY_SECONDS, PLAYER, CHUNK } from '../core/constants.js';
+import { STORY_SEED, DAY_SECONDS, PLAYER, CHUNK, WORLD_W, WORLD_D, ORIGIN_X, ORIGIN_Z } from '../core/constants.js';
 import { Emitter } from '../core/events.js';
 import { createRandom } from '../core/random.js';
 import { World } from '../world/world.js';
@@ -9,6 +9,8 @@ import { computeAllLight, relight, markChunks } from '../world/light.js';
 import { B, BLOCKS } from '../world/blocks.js';
 import { snapToStand, standable } from '../world/pathfind.js';
 import { SITES } from '../world/sites.js';
+import { boxHits } from './physics.js';
+import { GUNS } from './weapons.js';
 import { createPlayer, updatePlayer, interactPrompt, armorValue } from './player.js';
 import { createMob, DIFFICULTY, nextEntityId } from './mobs.js';
 import {
@@ -20,9 +22,50 @@ import { ITEMS } from './items.js';
 import { RECIPES, canCraft } from './recipes.js';
 import { LOOT, TRADE, SELL } from './loot.js';
 import { Story } from './story.js';
+import { Weather } from './weather.js';
+
+export const SAVE_VERSION = 2;
+
+// Правила появления существ: фиксированные интервалы и локальные цели, а не
+// случайный «весь остров сразу» или полное отсутствие животных рядом с игроком.
+export const SPAWN_RULES = Object.freeze({
+  wildlifeInterval: 12,
+  wildlifeNearRadius: 80,
+  wildlifeNearTarget: 10,
+  wildlifeGlobalMax: 48,
+  wildlifeGlobalMin: 32,
+  wolfInterval: 18,
+  wolfNearRadius: 60,
+  wolfNearTarget: 2,
+});
+
+// Сохранения первой версии были для острова 384×384: переносим их на большую карту.
+export function upgradeSave(save) {
+  if (!save || typeof save !== 'object') return null;
+  if (save.v === SAVE_VERSION) return save;
+  if (save.v !== 1) return null;
+  const OLD = 384;
+  const move = (p) => (p ? { ...p, x: p.x + ORIGIN_X, z: p.z + ORIGIN_Z } : p);
+  const mods = [];
+  const old = Array.isArray(save.mods) ? save.mods : [];
+  for (let k = 0; k + 1 < old.length; k += 2) {
+    const i = old[k];
+    const x = i % OLD;
+    const z = Math.floor(i / OLD) % OLD;
+    const y = Math.floor(i / (OLD * OLD));
+    mods.push(x + ORIGIN_X + WORLD_W * (z + ORIGIN_Z + WORLD_D * y), old[k + 1]);
+  }
+  return {
+    ...save,
+    v: SAVE_VERSION,
+    mods,
+    player: save.player && { ...move(save.player), spawnPoint: move(save.player.spawnPoint) || null },
+    items: (save.items || []).map(move),
+  };
+}
 
 // Штучные вещи: не исчезают с земли и попадают в сохранение, даже если не влезли в сумку.
-const NEVER_DESPAWN = new Set(['key', 'crystal', 'shotgun', 'rifle', 'sniper']);
+const NEVER_DESPAWN = new Set(['key', 'crystal', ...Object.keys(GUNS)]);
 const DEATH_TEXT = {
   bullet: 'Вас застрелили', bite: 'Вас загрызли волки', fall: 'Вы разбились', drown: 'Вы утонули',
   explosion: 'Вы подорвались', starve: 'Вы умерли от голода',
@@ -54,13 +97,22 @@ export class Game extends Emitter {
     this.time = (2 / 24) * DAY_SECONDS;
     this.stats = { playTime: 0, kills: 0, deaths: 0, shots: 0, hits: 0, headshots: 0, blocksMined: 0, blocksPlaced: 0 };
     this.pathBudget = 0;
-    this.ambientTimer = 5;
+    this.ambientTimer = SPAWN_RULES.wildlifeInterval;
+    this.wolfTimer = SPAWN_RULES.wolfInterval;
+    this.weather = new Weather((this.seed ^ 0x57ea7) + Math.floor(save?.stats?.playTime || 0));
     this.story = new Story(this);
     if (save) this.restore(save);
+    if (save) this.unstick(this.player);
     computeAllLight(this.world);
     this.spawnWorld();
     this.story.start();
     return this;
+  }
+
+  // Если после загрузки игрок оказался внутри блока — поднимаем на свободное место.
+  unstick(p) {
+    while (p.y < this.world.h && boxHits(this.world, p.x, p.y, p.z, p.width, p.height)) p.y = Math.floor(p.y) + 1;
+    p.fallFrom = p.y;
   }
 
   // ——— Служебное ———
@@ -159,16 +211,29 @@ export class Game extends Emitter {
     }
     const rnd = createRandom(this.seed + 7);
     const kinds = ['pig', 'pig', 'cow', 'chicken', 'chicken'];
-    for (let n = 0; n < 40; n++) this.spawnWildlife(kinds[n % kinds.length], rnd);
-    for (let n = 0; n < 6; n++) this.spawnWildlife('wolf', rnd, { minVillage: 90 });
+    // Небольшая группа рядом с местом крушения makes первых минут не пустыми;
+    // остальные звери равномерно распределены по острову.
+    for (let n = 0; n < 32; n++) this.spawnWildlife(kinds[n % kinds.length], rnd);
+    for (let n = 0; n < 6; n++) this.spawnWildlife(kinds[n % kinds.length], rnd, { nearPlayer: 58, awayFromPlayer: 14 });
+    for (let n = 0; n < 4; n++) this.spawnWildlife('wolf', rnd, { minVillage: 90 });
   }
 
-  spawnWildlife(type, rnd = this.random, { minVillage = 0, awayFromPlayer = 0 } = {}) {
+  spawnWildlife(type, rnd = this.random, { minVillage = 0, awayFromPlayer = 0, nearPlayer = 0 } = {}) {
     const { heights } = this.features;
     const w = this.world;
-    for (let tries = 0; tries < 60; tries++) {
-      const x = 30 + Math.floor(rnd.next() * (w.w - 60));
-      const z = 30 + Math.floor(rnd.next() * (w.d - 60));
+    for (let tries = 0; tries < 100; tries++) {
+      let x;
+      let z;
+      if (nearPlayer) {
+        const angle = rnd.next() * Math.PI * 2;
+        const distance = awayFromPlayer + rnd.next() * Math.max(1, nearPlayer - awayFromPlayer);
+        x = Math.floor(this.player.x + Math.cos(angle) * distance);
+        z = Math.floor(this.player.z + Math.sin(angle) * distance);
+        if (!w.inside(x, 0, z)) continue;
+      } else {
+        x = 30 + Math.floor(rnd.next() * (w.w - 60));
+        z = 30 + Math.floor(rnd.next() * (w.d - 60));
+      }
       if (Object.values(SITES).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 12)) continue;
       if (minVillage && Math.hypot(x - SITES.village.x, z - SITES.village.z) < minVillage) continue;
       if (awayFromPlayer && Math.hypot(x - this.player.x, z - this.player.z) < awayFromPlayer) continue;
@@ -307,7 +372,7 @@ export class Game extends Emitter {
 
   respawn() {
     const p = this.player;
-    const village = { x: 146.5, y: SITES.village.y + 1, z: 285.5 };
+    const village = { x: SITES.village.x - 3.5, y: SITES.village.y + 1, z: SITES.village.z + 3.5 };
     const spot = p.spawnPoint || (this.story.flags.metMatvey ? village : this.features.spawn);
     Object.assign(p, {
       x: spot.x, y: spot.y, z: spot.z, vx: 0, vy: 0, vz: 0, fallFrom: spot.y,
@@ -441,7 +506,7 @@ export class Game extends Emitter {
       }
       if (this.world.isSolid(Math.floor(item.x), Math.floor(item.y + 0.05), Math.floor(item.z))) item.y = Math.floor(item.y + 0.05) + 1;
     }
-    this.items = this.items.filter((i) => i.count > 0 && i.y > -10 && (i.age < 300 || NEVER_DESPAWN.has(i.key)));
+    this.items = this.items.filter((i) => i.count > 0 && i.y > -10 && (i.age < 300 || NEVER_DESPAWN.has(i.key) || i.noDespawn));
   }
 
   // ——— Взаимодействие ———
@@ -458,6 +523,26 @@ export class Game extends Emitter {
     this.opened.add(key);
     const loot = LOOT[key] || [];
     for (const [item, count] of loot) this.giveItem(item, count);
+    this.emit('chest', { key, loot });
+    this.story.handle('chest', { key });
+  }
+
+  // Ящик уничтожен взрывом: выбрасываем добычу в мир (без исчезновения),
+  // отмечаем как вскрытый и прокручиваем сюжетную метку, как при открытии.
+  explodeChest(bx, by, bz) {
+    const chests = this.features.chests || {};
+    let key = null;
+    for (const k in chests) {
+      const c = chests[k];
+      if (c.x === bx && c.y === by && c.z === bz) { key = k; break; }
+    }
+    if (!key || this.opened.has(key)) return;
+    this.opened.add(key);
+    const loot = LOOT[key] || [];
+    for (const [item, count] of loot) {
+      const it = this.dropItem(item, count, bx + 0.5, by + 0.4, bz + 0.5, null, { x: 0, y: 2, z: 0 });
+      if (it) it.noDespawn = true;
+    }
     this.emit('chest', { key, loot });
     this.story.handle('chest', { key });
   }
@@ -609,6 +694,7 @@ export class Game extends Emitter {
       for (const t of due) t.fn();
     }
     this.story.update(dt);
+    this.weather.update(dt, this);
     this.ambient(dt);
     this.entities = this.entities.filter((e) => !e.remove && !(e.dead && e.deadTime > 5));
   }
@@ -666,39 +752,81 @@ export class Game extends Emitter {
   }
 
   ambient(dt) {
+    // Два независимых расписания: звери появляются днём и ночью, а ночные
+    // волки имеют свой таймер. Никакого случайного 50% спавна каждый раз.
     this.ambientTimer -= dt;
-    if (this.ambientTimer > 0) return;
-    this.ambientTimer = 20;
+    this.wolfTimer -= dt;
+    if (this.ambientTimer <= 0) {
+      this.ambientTimer += SPAWN_RULES.wildlifeInterval;
+      this.spawnScheduledWildlife();
+    }
+    if (this.wolfTimer <= 0) {
+      this.wolfTimer += SPAWN_RULES.wolfInterval;
+      this.spawnScheduledWolves();
+    }
+    if (!this.isNight()) {
+      for (const e of this.entities) if (e.night) e.remove = true;
+    }
+  }
+
+  spawnStatus() {
     const p = this.player;
     let animals = 0;
+    let near = 0;
     let wolves = 0;
     for (const e of this.entities) {
       if (e.dead) continue;
-      if (e.kind === 'animal') animals++;
-      if (e.kind === 'wolf' && !e.tag && Math.hypot(e.x - p.x, e.z - p.z) < 60) wolves++;
+      const distance = Math.hypot(e.x - p.x, e.z - p.z);
+      if (e.kind === 'animal') {
+        animals++;
+        if (distance < SPAWN_RULES.wildlifeNearRadius) near++;
+      }
+      if (e.kind === 'wolf' && distance < SPAWN_RULES.wolfNearRadius) wolves++;
     }
-    if (animals < 28) this.spawnWildlife(this.random.pick(['pig', 'cow', 'chicken']), this.random, { awayFromPlayer: 45 });
+    return {
+      animals, near, wolves,
+      animalMax: SPAWN_RULES.wildlifeGlobalMax,
+      nearTarget: SPAWN_RULES.wildlifeNearTarget,
+      wolfTarget: SPAWN_RULES.wolfNearTarget,
+      animalNext: Math.max(0, Math.ceil(this.ambientTimer)),
+      wolfNext: Math.max(0, Math.ceil(this.wolfTimer)),
+      night: this.isNight(),
+    };
+  }
+
+  spawnScheduledWildlife() {
+    const status = this.spawnStatus();
+    const rules = SPAWN_RULES;
+    // Сначала восстанавливаем минимальную популяцию острова, затем локальную
+    // группу рядом с игроком. Один появившийся зверь на каждый интервал.
+    if (status.animals >= rules.wildlifeGlobalMax) return;
+    const globalLow = status.animals < rules.wildlifeGlobalMin;
+    const localLow = status.near < rules.wildlifeNearTarget;
+    if (!globalLow && !localLow) return;
+    const type = this.random.pick(['pig', 'cow', 'chicken']);
+    if (globalLow) this.spawnWildlife(type, this.random, { awayFromPlayer: 45 });
+    else this.spawnWildlife(type, this.random, { awayFromPlayer: 45, nearPlayer: rules.wildlifeNearRadius });
+  }
+
+  spawnScheduledWolves() {
+    const p = this.player;
+    const status = this.spawnStatus();
     const nearVillage = Math.hypot(p.x - SITES.village.x, p.z - SITES.village.z) < 60;
-    if (this.isNight() && wolves < 3 && !nearVillage && !this.story.wave && this.random.chance(0.5)) {
-      for (let i = 0; i < 20; i++) {
-        const a = this.random.next() * Math.PI * 2;
-        const x = Math.floor(p.x + Math.cos(a) * 30);
-        const z = Math.floor(p.z + Math.sin(a) * 30);
-        if (!this.world.inside(x, 0, z)) continue;
-        const y = this.features.heights[x + z * this.world.w] + 1;
-        const below = this.world.get(x, y - 1, z);
-        if ((below === B.grass || below === B.snowy_grass) && standable(this.world, x, y, z) && this.world.glow[this.world.index(x, y, z)] < 4) {
-          const wolf = createMob('wolf', x + 0.5, y, z + 0.5, { night: true });
-          wolf.ai.home = { x: wolf.x, y, z: wolf.z };
-          this.entities.push(wolf);
-          break;
-        }
-      }
-    }
-    if (!this.isNight()) {
-      for (const e of this.entities) {
-        if (e.night && Math.hypot(e.x - p.x, e.z - p.z) > 40) e.remove = true;
-      }
+    if (!this.isNight() || status.wolves >= SPAWN_RULES.wolfNearTarget || nearVillage || this.story.wave) return;
+    // Точно один волк каждые 18 секунд, только ночью и вне поселения.
+    for (let i = 0; i < 20; i++) {
+      const a = this.random.next() * Math.PI * 2;
+      const distance = 24 + this.random.next() * 12;
+      const x = Math.floor(p.x + Math.cos(a) * distance);
+      const z = Math.floor(p.z + Math.sin(a) * distance);
+      if (!this.world.inside(x, 0, z)) continue;
+      const y = this.features.heights[x + z * this.world.w] + 1;
+      const below = this.world.get(x, y - 1, z);
+      if ((below !== B.grass && below !== B.snowy_grass) || !standable(this.world, x, y, z) || this.world.glow[this.world.index(x, y, z)] >= 4) continue;
+      const wolf = createMob('wolf', x + 0.5, y, z + 0.5, { night: true });
+      wolf.ai.home = { x: wolf.x, y, z: wolf.z };
+      this.entities.push(wolf);
+      return;
     }
   }
 
@@ -708,7 +836,7 @@ export class Game extends Emitter {
     const mods = [];
     for (const [i, id] of this.world.mods) mods.push(i, id);
     return {
-      v: 1,
+      v: SAVE_VERSION,
       seed: this.seed,
       difficulty: this.difficulty,
       time: this.time,
@@ -725,12 +853,14 @@ export class Game extends Emitter {
       items: this.items.filter((i) => NEVER_DESPAWN.has(i.key))
         .map((i) => ({ key: i.key, count: i.count, x: i.x, y: i.y, z: i.z })),
       story: this.story.serialize(),
+      weather: this.weather.serialize(),
       savedAt: Date.now(),
     };
   }
 
-  restore(save) {
-    if (!save || save.v !== 1) return;
+  restore(data) {
+    const save = upgradeSave(data);
+    if (!save) return;
     if (DIFFICULTY[save.difficulty]) this.difficulty = save.difficulty;
     const world = this.world;
     const mods = Array.isArray(save.mods) ? save.mods : [];
@@ -757,5 +887,12 @@ export class Game extends Emitter {
     this.bought = new Set(save.bought || []);
     for (const i of save.items || []) this.dropItem(i.key, i.count, i.x, i.y + 0.2, i.z, null, { x: 0, y: 0, z: 0 });
     this.story.load(save.story);
+    this.weather.restore(save.weather);
+  }
+
+  setWeather(kind) {
+    const changed = this.weather.set(kind, true);
+    this.emit('weather', { kind: this.weather.kind, label: this.weather.label });
+    return changed;
   }
 }

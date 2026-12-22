@@ -32,14 +32,13 @@ const ART = {
   pick_iron: ['................', '.....WWWWWW.....', '...WWwwwwwwWW...', '..WWw....wbwWW..', '.......bb...wW..', '......bBb....W..', '.....bBb........', '....bBb.........', '...bBb..........', '..bBb...........', '.bBb............', '.bb.............'],
   axe: ['................', '........mm......', '.......mMMm.....', '......mMwMMm....', '.....mMwMMbmm...', '......mMMbBm....', '.......mbBb.....', '......bBb.......', '.....bBb........', '....bBb.........', '...bBb..........', '..bBb...........', '..bb............'],
   shovel: ['................', '..........mmm...', '.........mMMMm..', '........mMwMMm..', '........mMMMMm..', '.........mMMm...', '........bbmm....', '.......bBb......', '......bBb.......', '.....bBb........', '....bBb.........', '..tbBb..........', '.tttb...........', '..tt............'],
-  pistol: ['................', '................', '................', '..kkkkkkkkkkkk..', '..kmMMMMMMMMmk..', '..kKKKKKKKKKKk..', '..kkkkkkkKKkk...', '........kmmk....', '.........bBk....', '.........bBBk...', '.........bBBk...', '.........bbbk...'],
-  shotgun: ['................', '................', '................', '..............bb', 'kkkkkkkkkkkkkbBb', 'mMMMMMMMMmmmmBBb', '...tBBBt.mKKbBb.', '...bbbbb.kkbbb..', '...........bb...'],
-  rifle: ['................', '................', '.......k........', '......kKk....bbb', 'kkkkkkkkkkkkkBBb', '..tBBBtKKKKKmbb.', '..bbbbbKKKKKkb..', '.......kKk.kbk..', '.......kKk..b...', '......kKk.......', '......kk........'],
-  sniper: ['................', '................', '.....kkkkkk.....', '....cKKKKKKc....', '.....kk..kk..bbb', 'kkkkkkkkkkkkkBBb', 'mmmmmmmKKKKKKBb.', '......tBBBbkkb..', '.......bbb.bk...', '...........k....'],
   grenade: ['................', '................', '.......mm.......', '......mMMm.mm...', '.......kkmmm....', '.....gggggg.....', '....gGgGgGgg....', '....gggggggg....', '....gGgGgGgg....', '....gggggggg....', '.....gGgGgg.....', '......gggg......'],
   ammo_9mm: ['................', '................', '................', '...y....y....y..', '..yYy..yYy..yYy.', '..yYy..yYy..yYy.', '..ooo..ooo..ooo.', '..tyt..tyt..tyt.', '..tyt..tyt..tyt.', '..ttt..ttt..ttt.'],
   ammo_shell: ['................', '................', '................', '...rr....rr.....', '..rRRr..rRRr....', '..rRRr..rRRr....', '..rRRr..rRRr....', '..rRRr..rRRr....', '..yyyy..yyyy....', '..oooo..oooo....'],
   ammo_rifle: ['................', '....o......o....', '...oOo....oOo...', '...ooo....ooo...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..oooo...oooo...', '..yyyy...yyyy...'],
+  ammo_magnum: ['................', '................', '...mm.....mm....', '..mMMm...mMMm...', '..mMMm...mMMm...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '..yYyy...yYyy...', '.oooooo.oooooo..'],
+  ammo_heavy: ['................', '...g....g....g..', '..gGg..gGg..gGg.', '..ggg..ggg..ggg.', '..yYy..yYy..yYy.', '..yYy..yYy..yYy.', '.yyYyyyyYyyyyYy.', '.kKKkkkKKkkkKKk.', '.yyYy.yyYy.yyYy.', '.yyYy.yyYy.yyYy.', '.yyYy.yyYy.yyYy.', '.oooo.oooo.oooo.'],
+  ammo_rocket: ['................', '...........gg...', '..........gGGg..', '.........gGGGGg.', '.........gGGGgg.', '........yggGgg..', '.......mMygg....', '......mMm.......', '.....mMm........', '....mMm.........', '...bBm..........', '..bBb...........', '.kbbk...........', '.k.k............'],
   key: ['................', '................', '.....yyy........', '....yYyyy.......', '...yY...yy......', '...yy...yy......', '....yy.yyy......', '.....yyyyyy.....', '.........yyy....', '..........yyyy..', '..........yy.y..', '...........y.y..'],
   crystal: ['................', '.......CC.......', '......CccC......', '.....CccccC.....', '.....CcCccu.....', '....CccCcccu....', '....Ccccccuu....', '....cCcccccu....', '.....cccccu.....', '......uccu......', '.......uu.......'],
   vest: ['................', '...KKk....kKK...', '...KmKkkkkKmK...', '....KmmmmmmK....', '....KmKKKKmK....', '....KKKkkKKK....', '....KmKkkKmK....', '....KmKkkKmK....', '....KKKkkKKK....', '....kkkkkkkk....'],
@@ -52,7 +51,7 @@ const ICON_ALIAS = { wood_pickaxe: 'pick_wood', stone_pickaxe: 'pick_stone', iro
 // Эти блоки показываются плоским значком, а не кубиком.
 const FLAT_BLOCKS = {
   torch: 'torch', lantern: 'lantern', flower_red: 'flower_red', flower_yellow: 'flower_yellow',
-  mushroom: 'mushroom', ladder: 'ladder', bed: 'bed_top', campfire: 'campfire_top',
+  mushroom: 'mushroom', ladder: 'ladder', bed: 'bed_top', wire: 'wire',
 };
 
 function hexToRgb(c) {
