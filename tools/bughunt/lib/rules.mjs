@@ -37,6 +37,15 @@ export async function ruleSyntax(root, p) {
     try {
       new vm.Script(src, { filename: file });
     } catch (e) {
+      /* vm.Script парсит только CommonJS: ESM-файл (.js с import/export,
+         minified в одну строку, package.json c "type": "module") для него
+         невалиден, хотя Node его принимает. Перепроверяем самим Node'ом —
+         он знает и модули, и тип из package.json. Находка остаётся только
+         если отказались оба парсера. */
+      try {
+        await run(process.execPath, ['--check', join(root, file)], { timeout: 20000 });
+        continue;
+      } catch { /* оба парсера отказались — настоящая ошибка синтаксиса */ }
       out.push(f('синтаксис', 'критично', p.name, file, Number(e.lineNumber) || 1,
         'файл не компилируется: ' + e.message, 'node --check ' + file));
     }
@@ -197,6 +206,35 @@ export function ruleCyrillicCode(root, p) {
 
 /* ------------------------- 5. данные: JSON ---------------------------- */
 
+/* Конфиги TypeScript по спецификации — JSONC: комментарии и висячие запятые
+   разрешены, tsc их принимает. Игровые данные (.json, которые парсит игра)
+   остаются строгим JSON — комментарий в них сломал бы рантайм. */
+function stripJsonc(s) {
+  let out = '';
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      out += c;
+      if (esc) esc = false;
+      else if (c === '\\') esc = true;
+      else if (c === '"') inStr = false;
+      continue;
+    }
+    if (c === '"') { inStr = true; out += c; continue; }
+    if (c === '/' && s[i + 1] === '/') { while (i < s.length && s[i] !== '\n') i++; continue; }
+    if (c === '/' && s[i + 1] === '*') {
+      i += 2;
+      while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++;
+      i++;
+      continue;
+    }
+    out += c;
+  }
+  return out.replace(/,(\s*[}\]])/g, '$1');
+}
+
 export function ruleJson(root, p) {
   const out = [];
   for (const file of p.json) {
@@ -204,6 +242,10 @@ export function ruleJson(root, p) {
     try {
       JSON.parse(src);
     } catch (e) {
+      const isTsConfig = /(^|\/)(?:tsconfig|jsconfig)[^/]*\.json$/i.test(file);
+      if (isTsConfig) {
+        try { JSON.parse(stripJsonc(src)); continue; } catch { /* не помогло — считаем ошибкой */ }
+      }
       out.push(f('json-разбор', 'критично', p.name, file, 1, 'файл данных не читается: ' + e.message,
         'JSON.parse падает — игра не получит данные'));
       continue;

@@ -1,0 +1,8 @@
+{
+  "name": "pixel-world",
+  "private": true,
+  "description": "Воксельная песочница: локальный чат-сервер и тесты эмуляции (нужен ws)",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

@@ -562,6 +562,11 @@ export function checkAssets(root, p) {
       if (!url || EXTERNAL.test(url)) continue;
       const cleanUrl = url.split('#')[0].split('?')[0].trim();
       if (!cleanUrl) continue;
+      /* Пакетный импорт сборщика (Vite/PostCSS): «tailwindcss», «@scope/pkg» —
+         не файл рядом с CSS, их путь резолвит сборщик, а не браузер.
+         Проверяем только то, что похоже на путь или имеет файловое расширение. */
+      const lastSegment = cleanUrl.split('/').pop() || '';
+      if (!/^[./#]/.test(cleanUrl) && !/\.[a-z0-9]+$/i.test(lastSegment)) continue;
       const target = cleanUrl.startsWith('/')
         ? resolve(root, cleanUrl.replace(/^\/games\//, '').replace(/^\//, ''))
         : resolve(root, dirname(file), cleanUrl);

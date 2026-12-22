@@ -352,6 +352,10 @@
       "reason": "Отдельный редактор MiniForge Studio, не игровой раздел RatCore"
     },
     {
+      "path": "gta2-model-review/index.html",
+      "reason": "Прототип «Мастерская моделей» — обзор и оценка моделей на canvas, не игровой раздел RatCore"
+    },
+    {
       "path": "playverse-studio/index.html",
       "reason": "Отдельная браузерная PLAYVERSE Studio, не игровой раздел RatCore"
     }

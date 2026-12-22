@@ -6,8 +6,8 @@
     "games": 241,
     "storefront": 25,
     "collection": 216,
-    "files": 3237,
-    "totalBytes": 121534883,
+    "files": 3238,
+    "totalBytes": 121535196,
     "chunks": 664,
     "blockedFiles": 6
   },
@@ -7293,8 +7293,8 @@
       "play": "mesh-studio/index.html",
       "cover": "assets/covers/mesh-studio.svg",
       "dir": "mesh-studio",
-      "infoHash": "6a02b2f28d95a89b7c02b0c0235bab1249ad728ea93e5b564c52380e28dbfe78",
-      "totalSize": 17179375,
+      "infoHash": "12af97c9769ff3a1666ddb5bb8bc1832c09607daf7b5e453a8f155b9dfc0d0a8",
+      "totalSize": 17179449,
       "chunkSize": 262144,
       "chunkCount": 66,
       "fileCount": 523,
@@ -7331,8 +7331,8 @@
         },
         {
           "path": "index.html",
-          "size": 792,
-          "sha256": "aae31f2d523b15eef89a076663318a243a8fb5fd8d35f878c762de4c13d5fbd9"
+          "size": 866,
+          "sha256": "f74fca2813c256ce78563903c74dc5dc121617c7cbc705bb004b1ef1d0bd0455"
         },
         {
           "path": "navigation.js",
@@ -11247,11 +11247,11 @@
       "play": "pixel-world/index.html",
       "cover": "pixel-world/cover.png",
       "dir": "pixel-world",
-      "infoHash": "744a2259958f880396e37b4573f926560535d7e38bf754c37f03b23a1011da2c",
-      "totalSize": 4090717,
+      "infoHash": "0d8281ab6a86b732644f998cd9f62c17369baa3aa664687e7354a0719b203d03",
+      "totalSize": 4090956,
       "chunkSize": 262144,
       "chunkCount": 16,
-      "fileCount": 212,
+      "fileCount": 213,
       "files": [
         {
           "path": "assets/bedrock.png",
@@ -12167,6 +12167,11 @@
           "path": "minecraft-textures/log_spruce_top.png",
           "size": 293,
           "sha256": "91ff1e20dfc00ca03a70370f408c3c06de347be2cdd4c15f397d41f56fdfe849"
+        },
+        {
+          "path": "package.json",
+          "size": 239,
+          "sha256": "8eb273a82562a8c097417bab601883045553c3c2a1b29a726382043f47654f71"
         },
         {
           "path": "phrase-builder.mjs",
