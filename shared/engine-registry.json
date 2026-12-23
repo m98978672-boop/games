@@ -362,6 +362,10 @@
     {
       "path": "roblox-large-scale-war-game/index.html",
       "reason": "«Два штаба» пришла в main обычной загрузкой: Vite/React-каркас (src/main.tsx) без обвязки RatCore — раздел не зарегистрирован"
+    },
+    {
+      "path": "game/index.html",
+      "reason": "«Два штаба»: готовая сборка для GitHub Pages (инлайн-бандл), к RatCore не подключена — как и исходный Vite-каркас выше"
     }
   ],
   "engineCore": [
