@@ -58,6 +58,18 @@ function Ballistics.spread(look: Vector3, degrees: number, seed: number): Vector
 	return (base * CFrame.Angles(math.sin(a) * r, math.cos(a) * r, 0)).LookVector
 end
 
+-- Направления дробин: пучок вокруг оси выстрела. Сервер и клиент получают его из одного зерна
+function Ballistics.pellets(def, dir: Vector3, seed: number): { Vector3 }
+	if not def.Pellets then
+		return { dir }
+	end
+	local out = {}
+	for i = 1, def.Pellets do
+		out[i] = Ballistics.spread(dir, def.Spread * (if i <= 2 then 0.35 else 1), seed + i * 101)
+	end
+	return out
+end
+
 -- Луч против повёрнутого бокса. Возвращает долю пути 0…1 и нормаль.
 function Ballistics.rayBox(from: Vector3, dir: Vector3, cf: CFrame, half: Vector3): (number?, Vector3?)
 	local o = cf:PointToObjectSpace(from)

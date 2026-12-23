@@ -35,9 +35,12 @@ local LOBBY_LIGHT = {
 
 local function applyLight(l)
 	Lighting.ClockTime = l.ClockTime
-	Lighting.Brightness = l.Brightness
-	Lighting.Ambient = l.Ambient
-	Lighting.OutdoorAmbient = l.OutdoorAmbient
+	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
+	Lighting.Brightness = l.Brightness * 1.15
+	Lighting.Ambient = l.Ambient:Lerp(Color3.new(), 0.18)
+	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(Color3.new(), 0.08)
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.75, 0.8
+	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
 	Lighting.ExposureCompensation = l.Exposure
 	Lighting.GlobalShadows = true
 	local air = effect("Atmosphere", "Air")
@@ -48,6 +51,8 @@ local function applyLight(l)
 	grade.TintColor = l.Grade.Tint
 	grade.Contrast = l.Grade.Contrast
 	grade.Saturation = l.Grade.Saturation
+	local rays = effect("SunRaysEffect", "Rays")
+	rays.Intensity, rays.Spread = l.Air.Glare * 0.22, 0.7
 	local bloom = effect("BloomEffect", "Bloom")
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.45, 26, 1.5
 end

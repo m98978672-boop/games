@@ -195,7 +195,7 @@ local function stepAmmo()
 	ammo.mag.Text = tostring(item.mag)
 	ammo.mag.TextColor3 = if low then C.red else C.text
 	ammo.rest.Text = "/ " .. item.reserve
-	local fire = if def.Bolt then "ручной затвор" elseif def.Auto then "очередь" else "одиночный"
+	local fire = if def.Pump then "помповый" elseif def.Bolt then "ручной затвор" elseif def.Auto then "очередь" else "одиночный"
 	local sight = if def.Optic then (if State.optic then " · T: снять оптику" else " · T: поставить оптику") else ""
 	ammo.mode.Text = if State.attr("ReloadAt") > 0 then Lang.t("Перезарядка") else Lang.t(fire) .. Lang.t(sight) .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
 end
@@ -241,17 +241,27 @@ local function stepCross(dt: number)
 	end
 end
 
+-- дробины одного выстрела приходят пачкой: звук один, а цвет берём от самого удачного попадания
+local markAt, markRank = 0, 0
 local function hitMark(zone: string, killed: boolean)
 	if not State.settings.marks then
 		return
 	end
+	local rank = if killed then 3 elseif zone == "Head" then 2 else 1
+	local same = os.clock() - markAt < 0.07
+	if same and rank <= markRank then
+		return
+	end
+	markAt, markRank = os.clock(), rank
 	local color = if killed then C.red elseif zone == "Head" then Color3.fromRGB(255, 214, 120) else Color3.fromRGB(240, 244, 236)
 	for _, m in marks:GetChildren() do
 		m.BackgroundColor3 = color
 		m.BackgroundTransparency = 0
 		UI.tween(m, if killed then 0.55 else 0.28, { BackgroundTransparency = 1 })
 	end
-	Audio.ui("confirm")
+	if not same then
+		Audio.ui("confirm")
+	end
 end
 
 -- Лента и объявления ---------------------------------------------------------------------------

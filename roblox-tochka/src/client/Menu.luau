@@ -513,7 +513,7 @@ function Menu.step(dt: number)
 	if current == "Play" then
 		stepPlay()
 	end
-	Audio.loop("Music", Sounds.Music, 1)
+	Audio.music(true)
 end
 
 function Menu.start()

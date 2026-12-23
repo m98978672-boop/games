@@ -226,7 +226,7 @@ function Audio.shot(id: string, pos: Vector3?)
 	if not def then
 		return
 	end
-	local heavy = def.Class == "Rifle" or def.Class == "MG"
+	local heavy = def.Class == "Rifle" or def.Class == "MG" or def.Class == "Shotgun"
 	if not pos then
 		Audio.play(def.Shot, 0.8)
 		Audio.play(Sounds.Mech, if def.Quiet then 2 else 1)
@@ -428,7 +428,7 @@ function Audio.loop(name: string, entry: any?, volume: number, pitch: number?)
 		sound = Instance.new("Sound")
 		sound.Name = name
 		sound.Looped = true
-		sound.SoundGroup = if name == "Music" then interface else world
+		sound.SoundGroup = world
 		sound.Parent = SoundService
 		loops[name] = sound
 	end
@@ -439,6 +439,62 @@ function Audio.loop(name: string, entry: any?, volume: number, pitch: number?)
 	sound.Volume = v * volume
 	if not sound.IsPlaying and volume > 0.001 then
 		sound:Play()
+	end
+end
+
+--[[
+	Музыка меню. Следующая песня выбирается случайно из первой половины очереди,
+	а сыгравшая уходит в конец, поэтому одно и то же подряд не звучит.
+]]
+local songs = table.clone(Sounds.Music)
+local music: Sound? = nil
+local musicK, musicAt = 0, 0
+local dice = Random.new()
+local function nextSong()
+	local index = dice:NextInteger(1, math.max(1, #songs // 2))
+	local song = table.remove(songs, index)
+	table.insert(songs, song)
+	return song
+end
+
+function Audio.music(on: boolean)
+	local now = os.clock()
+	musicK = math.clamp(musicK + (if on then 0.5 else -1.6) * math.min(now - musicAt, 0.1), 0, 1)
+	musicAt = now
+	if not music then
+		if not on then
+			return
+		end
+		local sound = Instance.new("Sound")
+		sound.Name = "Music"
+		sound.SoundGroup = interface
+		sound.Parent = SoundService
+		local function play()
+			local song = nextSong()
+			sound.SoundId = asset(song[1])
+			sound.PlaybackSpeed = song[2]
+			sound:SetAttribute("Loud", song[3])
+			sound:Play()
+		end
+		sound.Ended:Connect(play)
+		-- песню сняли с публикации — берём следующую
+		task.spawn(function()
+			while sound.Parent do
+				task.wait(8)
+				if sound.IsPlaying and not sound.IsLoaded and musicK > 0.9 then
+					play()
+				end
+			end
+		end)
+		play()
+		music = sound
+	end
+	local sound = music :: Sound
+	sound.Volume = (sound:GetAttribute("Loud") or 0.2) * musicK
+	if musicK <= 0 and sound.IsPlaying then
+		sound:Pause()
+	elseif musicK > 0 and on and not sound.IsPlaying then
+		sound:Resume()
 	end
 end
 

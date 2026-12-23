@@ -22,6 +22,7 @@ local FALLOFF = {
 	SMG = { 45, 210, 0.5 },
 	AR = { 90, 380, 0.65 },
 	MG = { 100, 420, 0.7 },
+	Shotgun = { 26, 130, 0.25 },
 	Rifle = { 220, 700, 0.85 },
 }
 
@@ -150,11 +151,7 @@ local function advance(b, dt: number)
 	end
 end
 
---[[
-	sentAt — время сервера, когда стрелок нажал на спуск.
-	Цели отматываются на rewind назад: стрелок видел их с этой задержкой.
-]]
-function Bullets.fire(ent, def, origin: Vector3, dir: Vector3, sentAt: number, seed: number)
+local function launch(ent, def, origin: Vector3, dir: Vector3, sentAt: number, seed: number)
 	local now = workspace:GetServerTimeNow()
 	local max = Config.AntiCheat.MaxRewind
 	local lag = math.clamp(now - sentAt, 0, max)
@@ -190,6 +187,16 @@ function Bullets.fire(ent, def, origin: Vector3, dir: Vector3, sentAt: number, s
 	end
 	if not b.dead then
 		table.insert(active, b)
+	end
+end
+
+--[[
+	sentAt — время сервера, когда стрелок нажал на спуск.
+	Цели отматываются на rewind назад: стрелок видел их с этой задержкой.
+]]
+function Bullets.fire(ent, def, origin: Vector3, dir: Vector3, sentAt: number, seed: number)
+	for i, way in Ballistics.pellets(def, dir, seed) do
+		launch(ent, def, origin, way, sentAt, seed + i - 1)
 	end
 end
 

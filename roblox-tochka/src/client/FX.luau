@@ -436,6 +436,7 @@ function FX.muzzle(cf: CFrame, power: number, quiet: boolean?, inView: boolean?)
 	f[3].CFrame = f[2].CFrame
 	f.light.Brightness = 3.2 + power
 	f.light.Range = 11 + power * 3
+	f.light.Shadows = inView == true -- своя вспышка бросает тени на стены
 	f.light.Enabled = true
 	local token = {}
 	f.token = token
@@ -449,7 +450,11 @@ function FX.muzzle(cf: CFrame, power: number, quiet: boolean?, inView: boolean?)
 	end)
 end
 
-function FX.shell(cf: CFrame, vel: Vector3, big: boolean?)
+function FX.shell(cf: CFrame, vel: Vector3, big: boolean?, class: string?)
+	if class == "Shotgun" then -- пластиковая гильза с латунным донцем
+		FX.chip(cf.Position, vel, Vector3.new(0.09, 0.09, 0.24), Color3.fromRGB(168, 32, 26), Enum.Material.SmoothPlastic, { life = 5, bounce = 0.36, spin = 20, sound = Sounds.Shell })
+		return
+	end
 	local k = if big then 1.4 else 1
 	FX.chip(cf.Position, vel, Vector3.new(0.042, 0.042, 0.13) * k, Color3.fromRGB(206, 162, 74), Enum.Material.Metal, { life = 3.5, bounce = 0.42, spin = 26, sound = Sounds.Shell })
 end

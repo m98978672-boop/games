@@ -56,6 +56,8 @@ local function inspect(id: string)
 		detail.spec.Text = Lang.f("Запал %.1f с · радиус %d · можно нести %d", def.Fuse, def.Radius, def.Carry)
 	elseif def.Class == "Medic" then
 		detail.spec.Text = Lang.f("Можно нести %d", def.Carry)
+	elseif def.Pellets then
+		detail.spec.Text = Lang.f("Дробь %d×%d · %d выстр./мин · в магазине %d · запас %d · %s", def.Pellets, def.Damage, def.Rpm, def.Mag, def.Reserve, def.Caliber)
 	else
 		detail.spec.Text = Lang.f("Урон %d · %d выстр./мин · магазин %d · запас %d · %s", def.Damage, def.Rpm, def.Mag, def.Reserve, def.Caliber)
 	end

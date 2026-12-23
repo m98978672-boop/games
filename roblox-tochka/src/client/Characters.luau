@@ -38,7 +38,7 @@ local function reloadSounds(actor)
 		return
 	end
 	local len = char:GetAttribute("ReloadLen") or 2
-	local clip = if char:GetAttribute("Fix") then Anims.unjam(def, char:GetAttribute("ReloadNervous") == true, len) else Anims.reload(def, char:GetAttribute("ReloadEmpty") == true, char:GetAttribute("ReloadNervous") == true, 1, len)
+	local clip = if char:GetAttribute("Fix") then Anims.unjam(def, char:GetAttribute("ReloadNervous") == true, len) else Anims.reload(def, char:GetAttribute("ReloadEmpty") == true, char:GetAttribute("ReloadNervous") == true, 1, len, char:GetAttribute("Shells"))
 	for _, ev in clip.ev do
 		task.delay(ev[1] * len, function()
 			if char.Parent and char:GetAttribute("ReloadAt") == at and actor.root.Parent then
@@ -304,8 +304,8 @@ function Characters.start()
 		end
 		Audio.shot(id, muzzle)
 		local spectated = State.spectating == char
-		FX.muzzle(CFrame.lookAt(muzzle, muzzle + dir), math.clamp(def.Damage / 35, 0.6, 2.4), def.Quiet, spectated)
-		FX.shell(CFrame.new(muzzle - dir * 1.8), (if actor then actor.root.CFrame.RightVector else Vector3.xAxis) * 7 + Vector3.new(0, 6, 0), def.Class == "Rifle")
+		FX.muzzle(CFrame.lookAt(muzzle, muzzle + dir), math.clamp(def.Damage * (def.Pellets or 1) / 35, 0.6, 2.4), def.Quiet, spectated)
+		FX.shell(CFrame.new(muzzle - dir * 1.8), (if actor then actor.root.CFrame.RightVector else Vector3.xAxis) * 7 + Vector3.new(0, 6, 0), def.Class == "Rifle", def.Class)
 		Tracers.fire(def, origin, dir, seed, muzzle, spectated)
 	end)
 

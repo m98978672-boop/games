@@ -573,12 +573,18 @@ function Methods:MoveTo(pos)
 end
 function Methods:Play()
 	self._props.IsPlaying = true
-	self._endAt = Engine.time + 1.5
+	self._endAt = Engine.time + (if self.Name == "Music" then 90 else 1.5)
 	count("звук")
 	Engine.sounds[self] = true
 end
 function Methods:Stop()
 	self._props.IsPlaying = false
+end
+function Methods:Pause()
+	self._props.IsPlaying = false
+end
+function Methods:Resume()
+	self:Play()
 end
 function Methods:Emit(n)
 	assert(type(n) == "number")

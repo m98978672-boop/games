@@ -143,8 +143,64 @@ local function clipReload(def, empty, n, rng, len)
 	return c
 end
 
-function Anims.reload(def, empty: boolean, nervous: boolean, seed: number, len: number)
+-- Дробовик: рука ходит к подсумку за каждым патроном. Пустой досылает первый в конце.
+-- Клип можно оборвать на любом патроне — см. Gun.step
+local function shellReload(def, empty, n, rng, len, shells)
+	local c = clip(len, n)
+	c.shells = true
+	local total = def.Load[1] + def.Load[2] * shells + def.Load[3] * (if empty then 1.4 else 1)
+	local a, each = def.Load[1] / total, def.Load[2] / total
+	local w = if n then 1.35 else 1
+	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { a * 0.8, -0.03, 0.12, 0.08, 14, 12, -30 * w })
+	put(c.lh, { 0, "fore" }, { a * 0.55, "pouch" }, { a, "pouch" })
+	put(c.prop, { 0, 0 }, { a * 0.9, 1 })
+	put(c.ev, { 0.01, "grab" }, { a * 0.6, "cloth" })
+	for i = 1, shells do
+		local t = a + each * (i - 1)
+		local function at(x)
+			return t + each * x
+		end
+		if n and rng:NextNumber() < 0.4 then -- патрон ткнулся мимо окна
+			put(c.lh, { at(0.3), "mag", 3, -2, -3 }, { at(0.42), "mag", 4, -5, 1 }, { at(0.52), "mag", 0, -2, 3 })
+			put(c.ev, { at(0.3), "magMiss" })
+		else
+			put(c.lh, { at(0.42), "mag", 0, -3, 4 })
+		end
+		put(c.lh, { at(0.62), "mag", 0, 2, -3 }, { at(0.72), "mag", 0, 1, -4 })
+		put(c.gun, { at(0.4), -0.03, 0.11, 0.08, 13, 12, -29 * w }, { at(0.64), -0.03, 0.15 + jit(rng, n and 0.02 or 0), 0.06, 15, 12, -31 * w }, { at(0.95), -0.03, 0.12, 0.08, 14, 12, -30 * w })
+		put(c.ev, { at(0.6), "shellIn" })
+		put(c.prop, { at(0.66), 0 })
+		if i < shells then
+			put(c.lh, { at(0.98), "pouch" })
+			put(c.prop, { at(0.97), 1 })
+		end
+	end
+	local z = a + each * shells
+	local e = 1 - z
+	if empty then
+		local hand, home = c.lh, "fore"
+		if def.BoltHand == "R" then
+			hand, home = c.rh, "grip"
+			put(c.rh, { 0, "grip" }, { z, "grip" })
+			put(c.lh, { z + e * 0.4, "fore" }, { 1, "fore" })
+		end
+		put(hand, { z + e * 0.3, "bolt" }, { z + e * 0.7, "bolt" }, { 0.99, home })
+		put(c.bolt, { 0, if def.Pump then 0 else 1 }, { z + e * 0.3, if def.Pump then 0 else 1 }, { z + e * 0.48, 1 }, { z + e * 0.7, 0 }, { 1, 0 })
+		put(c.gun, { z + e * 0.3, -0.03, 0.08, 0.05, 8, 7, -10 }, { z + e * 0.5, -0.02, 0.06, 0.15, 10, 5, -5 }, { z + e * 0.7, 0, 0.03, -0.03, 1, 2, -2 })
+		put(c.ev, { z + e * 0.42, "pumpBack" }, { z + e * 0.64, "pumpFwd" })
+	else
+		put(c.lh, { z + e * 0.6, "fore" }, { 1, "fore" })
+		put(c.ev, { z + e * 0.6, "grab" })
+	end
+	put(c.gun, { 1, 0, 0, 0, 0, 0, 0 })
+	return c
+end
+
+function Anims.reload(def, empty: boolean, nervous: boolean, seed: number, len: number, shells: number?)
 	local rng = Random.new(seed)
+	if def.Style == "shell" then
+		return shellReload(def, empty, nervous, rng, len, math.max(1, shells or 1))
+	end
 	if def.Style == "belt" then
 		return beltReload(def, empty, nervous, rng, len)
 	elseif def.Style == "clip" then
@@ -157,6 +213,13 @@ end
 function Anims.cycle(def, nervous: boolean, len: number)
 	local c = clip(len, nervous)
 	local w = if nervous then 1.5 else 1
+	if def.Pump then -- цевьё рывком на себя и обратно, ствол клюёт вслед за рукой
+		put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.3, 0, 0.03, 0.02, 4, 1, -2 * w }, { 0.5, 0.01, -0.02, 0.13, 7 * w, 2, -6 * w }, { 0.74, 0, 0.02, -0.05, -2, 0, 1 }, { 1, 0, 0, 0, 0, 0, 0 })
+		put(c.lh, { 0, "bolt" }, { 0.8, "bolt" }, { 1, "fore" })
+		put(c.bolt, { 0, 0 }, { 0.3, 0 }, { 0.5, 1 }, { 0.55, 1 }, { 0.74, 0 }, { 1, 0 })
+		put(c.ev, { 0.36, "pumpBack" }, { 0.48, "eject" }, { 0.68, "pumpFwd" })
+		return c
+	end
 	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.2, -0.05, 0.05, 0.04, 5, 5, 11 * w }, { 0.48, -0.04, 0.03, 0.15, 9, 6, 13 * w }, { 0.7, -0.04, 0.05, -0.02, 3, 4, 9 }, { 1, 0, 0, 0, 0, 0, 0 })
 	put(c.rh, { 0, "grip" }, { 0.2, "bolt" }, { 0.3, "bolt", 0, 2, 0 }, { 0.48, "bolt", 0, 2, 0 }, { 0.7, "bolt", 0, 2, 0 }, { 0.78, "bolt" }, { 0.97, "grip" })
 	put(c.bolt, { 0, 0 }, { 0.3, 0 }, { 0.48, 1 }, { 0.54, 1 }, { 0.7, 0 }, { 1, 0 })
@@ -212,7 +275,7 @@ function Anims.inspect(def, variant: number, nervous: boolean)
 	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.18, -0.12, 0.16, 0.12, 20, 18, -24 }, { 0.7, -0.13, 0.17, 0.11, 21, 20, -27 }, { 0.82, -0.05, 0.12, 0.06, 10, 8, -12 }, { 1, 0, 0, 0, 0, 0, 0 })
 	put(c.lh, { 0, "fore" }, { 0.2, "mag" }, { 0.78, "mag" }, { 0.95, "fore" })
 	put(c.mag, { 0, 0, 0, 0, 0, 1 }, { 0.28, 0, 0, 0, 0, 1 }, { 0.38, p[1] * 0.45, p[2] * 0.45, p[3] * 0.45, p[4] * 0.45, 1 }, { 0.62, p[1] * 0.45, p[2] * 0.45, p[3] * 0.45, p[4] * 0.45, 1 }, { 0.72, 0, 0, 0, 0, 1 })
-	if def.Style == "clip" or def.Style == "belt" then
+	if def.Style ~= "mag" then
 		c.mag = {}
 		put(c.bolt, { 0, 0 }, { 0.3, 0 }, { 0.42, 0.5 }, { 0.6, 0.5 }, { 0.7, 0 }, { 1, 0 })
 		put(c.rh, { 0, "grip" }, { 0.26, "bolt" }, { 0.72, "bolt" }, { 0.86, "grip" })
@@ -327,6 +390,14 @@ function Anims.fidget(def, nervous: boolean, seed: number)
 		put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.4, -0.02, -0.1, 0.02, -8, 4, 3 }, { 0.7, -0.02, -0.1, 0.02, -8, 4, 3 }, { 1, 0, 0, 0, 0, 0, 0 })
 		put(c.ev, { 0.08, "cloth" })
 	end
+	return c
+end
+
+-- Оборвать движение: из текущего положения плавно вернуть оружие в стойку
+function Anims.settle(gun: { number })
+	local c = clip(0.2, false)
+	put(c.gun, { 0, table.unpack(gun) }, { 1, 0, 0, 0, 0, 0, 0 })
+	put(c.lh, { 0, "mag" }, { 1, "fore" })
 	return c
 end
 

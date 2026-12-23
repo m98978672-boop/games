@@ -28,6 +28,7 @@ local LOOK = {
 	SMG = { 0.08, 1.2, Color3.fromRGB(255, 206, 128) },
 	AR = { 0.09, 1.7, Color3.fromRGB(255, 196, 108) },
 	MG = { 0.11, 2.2, Color3.fromRGB(255, 176, 84) },
+	Shotgun = { 0.05, 0.6, Color3.fromRGB(255, 190, 110) },
 	Rifle = { 0.11, 2.4, Color3.fromRGB(255, 226, 170) },
 }
 
@@ -45,7 +46,7 @@ local function take()
 end
 
 -- muzzle — откуда пуля видна глазом: она вылетает из ствола и плавно выходит на линию прицела
-function Tracers.fire(def, origin: Vector3, dir: Vector3, seed: number, muzzle: Vector3, own: boolean)
+local function launch(def, origin: Vector3, dir: Vector3, seed: number, muzzle: Vector3, own: boolean, mute: boolean)
 	if #flying > 90 then
 		return
 	end
@@ -68,13 +69,19 @@ function Tracers.fire(def, origin: Vector3, dir: Vector3, seed: number, muzzle: 
 		rico = 0,
 		max = Ballistics.MaxDistance,
 		own = own,
-		heard = own,
+		heard = own or mute,
 		tail = muzzle,
 		trail = {},
 		age = 0,
 		dead = false,
 		fade = 0,
 	})
+end
+
+function Tracers.fire(def, origin: Vector3, dir: Vector3, seed: number, muzzle: Vector3, own: boolean)
+	for i, way in Ballistics.pellets(def, dir, seed) do
+		launch(def, origin, way, seed + i - 1, muzzle, own, i > 1) -- свистит одна дробина за всех
+	end
 end
 
 local function shown(b, pos: Vector3): Vector3
@@ -85,7 +92,7 @@ end
 local function strike(b, hit: RaycastResult, dir: Vector3)
 	local surface = Ballistics.surface(hit.Material)
 	local part = hit.Instance :: BasePart
-	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.5, 2.4))
+	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.35, 2.4))
 	local liquid = part:GetAttribute("Liquid")
 	if liquid then
 		FX.leak(hit.Position, hit.Normal, liquid)

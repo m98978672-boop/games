@@ -73,7 +73,7 @@ function Weather.step(dt: number)
 	local inside = not State.menu
 	Audio.loop("Ambient", if map then Sounds.Ambient[map.Ambient] else nil, if map and inside then 1 else 0)
 	Audio.loop("Rain", if map and map.Weather == "Rain" then Sounds.Ambient.Rain else nil, if map and map.Weather == "Rain" and inside then 1 else 0)
-	Audio.loop("Music", if State.menu then Sounds.Music else nil, if State.menu then 1 else 0)
+	Audio.music(State.menu)
 	if map and map.Weather == "Rain" and os.clock() > thunderAt then
 		if thunderAt > 0 and inside then
 			Audio.play(Sounds.Thunder, 0.8)

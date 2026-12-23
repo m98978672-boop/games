@@ -243,27 +243,45 @@ function Arsenal.reload(ent): boolean
 	if w and w.jam then
 		return Arsenal.unjam(ent)
 	end
+	if ent.reload and def and def.Style == "shell" and w.mag > 0 then
+		stopReload(ent) -- хватит заряжать: патроны, что уже в магазине, остаются там
+		return true
+	end
 	if not ent.alive or ent.out or ent.reel or ent.drag or not w or def.Class == "Bomb" or def.Class == "Grenade" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
 		return false
 	end
 	local empty = w.mag == 0
 	local nervous = isNervous(ent)
-	local len = def.Reload[if empty then 2 else 1] * Vitals.reload(ent.char) * (if nervous then 1.1 else 1)
+	local shells = if def.Style == "shell" then math.min(def.Mag - w.mag, w.reserve) else nil
+	local slow = Vitals.reload(ent.char) * (if nervous then 1.1 else 1)
+	local len = Weapons.reloadTime(def, empty, shells) * slow
 	local token = {}
 	ent.reload = token
 	local char = ent.char
+	char:SetAttribute("Shells", shells)
 	char:SetAttribute("ReloadLen", len)
 	char:SetAttribute("Fix", false)
 	char:SetAttribute("ReloadEmpty", empty)
 	char:SetAttribute("ReloadNervous", nervous)
 	char:SetAttribute("ReloadAt", workspace:GetServerTimeNow())
+	for i = 1, shells or 0 do -- каждый патрон ложится в магазин в свой момент
+		task.delay((def.Load[1] + def.Load[2] * (i - 0.4)) * slow, function()
+			if ent.reload == token and ent.alive and w.mag < def.Mag and w.reserve > 0 then
+				w.mag += 1
+				w.reserve -= 1
+				Arsenal.sync(ent)
+			end
+		end)
+	end
 	task.delay(len, function()
 		if ent.reload ~= token or not ent.alive then
 			return
 		end
-		local take = math.min(def.Mag - w.mag, w.reserve)
-		w.mag += take
-		w.reserve -= take
+		if not shells then
+			local take = math.min(def.Mag - w.mag, w.reserve)
+			w.mag += take
+			w.reserve -= take
+		end
 		stopReload(ent)
 		Arsenal.sync(ent)
 	end)

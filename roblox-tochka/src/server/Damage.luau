@@ -136,10 +136,10 @@ local function detach(info, overkill: number): { string }
 		end
 	elseif info.def and info.part then
 		local limb = info.part:gsub("Hand", "LowerArm"):gsub("Foot", "LowerLeg")
-		if table.find(LIMBS, limb) and (info.def.Damage >= 48 or overkill > 14 or rng:NextNumber() < 0.3) then
+		if table.find(LIMBS, limb) and (info.def.Damage >= 48 or (info.def.Pellets and (info.volley or 0) > 55) or overkill > 14 or rng:NextNumber() < 0.3) then
 			table.insert(out, limb)
 		end
-		if info.zone == "Head" and Config.Gore.DetachHead and info.def.Damage >= 70 then
+		if info.zone == "Head" and Config.Gore.DetachHead and (info.def.Damage >= 70 or (info.def.Pellets and (info.volley or 0) > 90)) then
 			table.insert(out, "Head")
 		end
 	end
@@ -182,7 +182,7 @@ local function die(ent, info, overkill: number)
 		eid = ent.id,
 		dropped = info.dropped,
 		dir = info.dir or Vector3.new(0, 0, 0),
-		power = math.clamp((info.raw or 30) / 30, 0.6, 5) * (if info.cause == "Blast" then 3 else 1),
+		power = math.clamp((if info.def and info.def.Pellets then info.volley or 30 else info.raw or 30) / 30, 0.6, 5) * (if info.cause == "Blast" then 3 else 1),
 		part = info.part or "UpperTorso",
 		pos = info.pos,
 		off = detach(info, overkill),
@@ -257,8 +257,14 @@ function Damage.apply(ent, info)
 	end
 	-- считаем пули одной очереди
 	if info.cause == "Bullet" then
-		ent.rain = if now - (ent.rainAt or 0) < 0.4 then (ent.rain or 0) + 1 else 1
+		-- дробины одного выстрела — это одно попадание, а не очередь
+		if now - (ent.rainAt or 0) > 0.03 then
+			ent.rain = if now - (ent.rainAt or 0) < 0.4 then (ent.rain or 0) + 1 else 1
+			ent.volley = 0
+		end
+		ent.volley = (ent.volley or 0) + amount
 		ent.rainAt = now
+		info.volley = ent.volley
 	end
 
 	ent.hp -= amount
@@ -306,7 +312,7 @@ function Damage.apply(ent, info)
 			knockDown(ent, 0.3 + amount / 70)
 		elseif info.cause == "Blast" and amount > 30 then
 			knockDown(ent, 0.8)
-		elseif amount > 60 then
+		elseif amount > 60 or (info.volley or 0) > 70 then
 			knockDown(ent, 0.4)
 		end
 	end

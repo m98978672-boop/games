@@ -1,0 +1,71 @@
+--[[
+	Тени от ламп. Каждая лампа с тенями дорога для видеокарты, поэтому тени отбрасывают
+	только ближайшие к камере, а остальные светят как раньше. Чем ниже качество графики
+	в меню Roblox, тем меньше таких ламп.
+]]
+local Lights = {}
+
+local REACH = 95
+local lamps: { any } = {}
+local cast: { [any]: boolean } = {}
+local source: Instance? = nil
+local at, again = 0, 0
+
+local function budget(): number
+	local ok, level = pcall(function()
+		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
+	end)
+	if not ok or level == 0 then
+		return 6
+	end
+	return if level <= 3 then 1 elseif level <= 6 then 4 else 9
+end
+
+local function collect(model: Instance?)
+	table.clear(lamps)
+	source = model
+	if not model then
+		return
+	end
+	for _, item in model:GetDescendants() do
+		if item:IsA("PointLight") and item.Parent and item.Parent:IsA("BasePart") then
+			table.insert(lamps, { light = item, pos = item.Parent.Position, d = 0 })
+		end
+	end
+end
+
+-- model — карта, на которой стоит игрок, или сцена меню
+function Lights.step(model: Instance?)
+	local now = os.clock()
+	if now < at then
+		return
+	end
+	at = now + 0.35
+	if model ~= source or now > again then -- карта приходит не вся сразу, лампы пересчитываем
+		again = now + 12
+		collect(model)
+	end
+	local camera = workspace.CurrentCamera
+	if not camera or #lamps == 0 then
+		return
+	end
+	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+	for _, lamp in lamps do
+		local to = lamp.pos - eye
+		-- лампа за спиной уступает той, что в кадре
+		lamp.d = if lamp.light.Enabled then to.Magnitude * (if to:Dot(look) < 0 then 1.5 else 1) else 1e9
+	end
+	table.sort(lamps, function(a, b)
+		return a.d < b.d
+	end)
+	local most = budget()
+	for i, lamp in lamps do
+		local on = i <= most and lamp.d < REACH
+		if cast[lamp.light] ~= on then
+			cast[lamp.light] = on
+			lamp.light.Shadows = on
+		end
+	end
+end
+
+return Lights

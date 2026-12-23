@@ -693,7 +693,7 @@ local function fight(ent, brain, def, now: number): (boolean, boolean, boolean)
 		brain.strafeAt = now + (if still then 0.7 else 0.35) + math.random() * 0.7
 		brain.strafe = if still then 0 elseif math.random() < 0.5 then 1 else -1
 		brain.crouch = still and dist > 30 and math.random() < 0.45
-		brain.push = if psycho and dist > 14 then 1 elseif def and def.Class == "Rifle" and dist < 22 then -1 else 0
+		brain.push = if psycho and dist > 14 then 1 elseif def and def.Class == "Shotgun" and dist > 14 then 1 elseif def and def.Class == "Rifle" and dist < 22 then -1 else 0
 	end
 	local go = ent.root.CFrame.RightVector * brain.strafe * 4 + flat(brain.point - eye).Unit * (brain.push or 0) * 4
 	if go.Magnitude > 0.1 and not Nav.flat(root, root + go, 1) then
@@ -1115,6 +1115,15 @@ local function shoot(ent, brain, now: number)
 	end
 	if not brain.target or not brain.point then
 		return
+	end
+	if def.Class == "Shotgun" then
+		local gap = (brain.point - eyeOf(ent)).Magnitude
+		if ent.reload and w.mag > 0 and brain.sees and gap < 30 then
+			Arsenal.reload(ent) -- враг рядом: бросает заряжать и стреляет тем, что есть
+			return
+		elseif gap > 85 then
+			return -- дробь туда не долетит: идёт ближе
+		end
 	end
 	if w.mag <= 0 then
 		local near = (brain.point - eyeOf(ent)).Magnitude < 28

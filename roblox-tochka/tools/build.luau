@@ -45,8 +45,8 @@ local function toPart(p)
 	end
 	if p.light then
 		local light = Instance.new("PointLight")
-		light.Range = p.light[1]
-		light.Brightness = p.light[2]
+		light.Range = p.light[1] * 1.15
+		light.Brightness = p.light[2] * 1.3
 		light.Color = color(p.light[3])
 		light.Shadows = false
 		light.Parent = part

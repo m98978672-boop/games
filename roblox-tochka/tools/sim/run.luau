@@ -628,6 +628,35 @@ if process.args[7] == "care" then
 		check("огонь стих — упал", not third.alive or third.out ~= nil)
 	end
 
+	-- дробовики: выстрел дробью, зарядка по одному патрону, прерывание выстрелом
+	for _, id in { "M870", "M1014", "KS23", "MC21" } do
+		local gun = { id = id, mag = 2, reserve = 20, optic = false, fresh = false }
+		me.inv[1] = gun
+		server.Arsenal.equip(me, 1)
+		me.stress = 0
+		run(1.6)
+		mouse(1, true)
+		run(0.1)
+		mouse(1, false)
+		run(1.4)
+		check(id .. ": выстрел", gun.mag == 1, gun.mag)
+		tap("R")
+		run(1.9)
+		check(id .. ": патроны по одному", gun.mag > 1 and gun.mag < W.get(id).Mag, gun.mag)
+		local had = gun.mag
+		mouse(1, true)
+		run(0.6)
+		mouse(1, false)
+		run(0.3)
+		check(id .. ": зарядка прервана выстрелом", (gun.mag == had - 1 or gun.mag == had) and not me.reload, `{had} -> {gun.mag}`)
+		gun.mag = 0
+		server.Arsenal.sync(me)
+		run(1.2)
+		tap("R")
+		run(6.8)
+		check(id .. ": заряжен полностью", gun.mag == W.get(id).Mag, gun.mag)
+	end
+
 	-- ползком
 	for _ = 1, 40 do
 		if me.crawl then

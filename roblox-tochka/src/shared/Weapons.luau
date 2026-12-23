@@ -8,11 +8,13 @@
 	Weight   — множитель скорости бойца      AimTime  — секунд до прицеливания
 	Reload   — секунд: {патрон в стволе, пусто}
 	Style    — вид перезарядки (см. Anims)   Optic    — прицел, клавиша T
+	Дробовики: Pellets — дробин в патроне (Damage — урон одной), Spread — конус дроби в градусах,
+	Pump — помповый, Load — секунд: {подготовка, один патрон, завершение}
 ]]
 local Weapons = {}
 
 Weapons.Categories = {
-	{ Id = 1, Name = "Пистолеты-пулемёты", Short = "ПП" },
+	{ Id = 1, Name = "ПП и дробовики", Short = "ПП / дробовики" },
 	{ Id = 2, Name = "Автоматы", Short = "Автоматы" },
 	{ Id = 3, Name = "Винтовки", Short = "Винтовки" },
 	{ Id = 4, Name = "Пулемёты и пистолеты", Short = "Пулемёты / пистолеты" },
@@ -53,6 +55,21 @@ add("KEDR", {
 	Hip = 2.4, Aim = 0.75, Kick = { 0.5, 0.36, 0.35 }, Weight = 1, AimTime = 0.16, Reload = { 1.8, 2.3 },
 	Style = "mag", Path = { 0, -16, 0, 0 }, BoltHand = "L", Optic = DOT,
 	Shot = { 9117397684, 1.27, 0.8 }, Info = "Самый лёгкий автоматический ствол. С ним не теряешь скорость.",
+})
+
+add("MC21", {
+	Team = "T", Cat = 1, Class = "Shotgun", Name = "МЦ 21-12", Caliber = "12×70", Price = 1300,
+	Damage = 15, Pellets = 8, Spread = 2.5, Rpm = 150, Auto = false, Mag = 5, Reserve = 25, Speed = 400, Pen = 0.3,
+	Hip = 1.6, Aim = 0.5, Kick = { 3.1, 0.9, 1.9 }, Weight = 0.95, AimTime = 0.25, Reload = { 0.9, 1.2 }, Load = { 0.42, 0.56, 0.4 },
+	Style = "shell", BoltHand = "R", Optic = DOT,
+	Shot = { 9112912379, 1, 1 }, Info = "Тульский самозарядный дробовик. В упор сбивает с ног, за полсотни метров почти бесполезен.",
+})
+add("KS23", {
+	Team = "T", Cat = 1, Class = "Shotgun", Name = "КС-23", Caliber = "23×75", Price = 1700,
+	Damage = 17, Pellets = 12, Spread = 3, Rpm = 48, Auto = false, Mag = 4, Reserve = 16, Speed = 380, Pen = 0.4,
+	Hip = 1.8, Aim = 0.55, Kick = { 4.6, 1.2, 2.8 }, Weight = 0.91, AimTime = 0.3, Reload = { 0.9, 1.2 }, Load = { 0.45, 0.66, 0.42 },
+	Style = "shell", BoltHand = "L", Bolt = true, Pump = true, Optic = DOT,
+	Shot = { 9112912379, 0.82, 1.15 }, Info = "Карабин калибра 23 мм со стволом от зенитной пушки. Один выстрел в коридоре — и коридор пуст.",
 })
 
 add("AKM", {
@@ -165,6 +182,20 @@ add("P90", {
 	Hip = 2.4, Aim = 0.55, Kick = { 0.42, 0.34, 0.34 }, Weight = 0.98, AimTime = 0.2, Reload = { 2.6, 3.1 },
 	Style = "mag", Path = { 0, 12, 6, -8 }, BoltHand = "L", Optic = { Kind = "Dot", Zoom = 1.25, Default = true },
 	Shot = { 9117397684, 1.36, 0.8 }, Info = "Магазин лежит сверху вдоль ствола, пятьдесят патронов.",
+})
+add("M870", {
+	Team = "G", Cat = 1, Class = "Shotgun", Name = "Remington 870", Caliber = "12 / 70", Price = 1200,
+	Damage = 16, Pellets = 8, Spread = 2.1, Rpm = 66, Auto = false, Mag = 7, Reserve = 28, Speed = 410, Pen = 0.3,
+	Hip = 1.5, Aim = 0.42, Kick = { 3.4, 0.8, 2.1 }, Weight = 0.95, AimTime = 0.25, Reload = { 0.9, 1.2 }, Load = { 0.42, 0.55, 0.4 },
+	Style = "shell", BoltHand = "L", Bolt = true, Pump = true, Optic = DOT,
+	Shot = { 9112912621, 1, 1 }, Info = "Помповый, кучный и безотказный. Патроны вставляются по одному — зарядку можно прервать выстрелом.",
+})
+add("M1014", {
+	Team = "G", Cat = 1, Class = "Shotgun", Name = "M1014", Caliber = "12 / 70", Price = 1800,
+	Damage = 15, Pellets = 8, Spread = 2.4, Rpm = 190, Auto = false, Mag = 6, Reserve = 30, Speed = 410, Pen = 0.3,
+	Hip = 1.7, Aim = 0.5, Kick = { 3, 1, 1.8 }, Weight = 0.93, AimTime = 0.27, Reload = { 0.9, 1.2 }, Load = { 0.42, 0.54, 0.4 },
+	Style = "shell", BoltHand = "R", Optic = DOT,
+	Shot = { 9112912848, 1, 1 }, Info = "Самозарядный. Второй выстрел догоняет первый раньше, чем противник упал.",
 })
 
 add("M4", {
@@ -320,6 +351,14 @@ end
 
 function Weapons.vest(id: string?): any
 	return id and vests[id] or nil
+end
+
+-- Сколько времени займёт перезарядка: патроны дробовика вставляются по одному
+function Weapons.reloadTime(def, empty: boolean, shells: number?): number
+	if def.Load then
+		return def.Load[1] + def.Load[2] * (shells or 1) + def.Load[3] * (if empty and def.Style == "shell" then 1.4 else 1)
+	end
+	return def.Reload[if empty then 2 else 1]
 end
 
 function Weapons.any(id: string?): any

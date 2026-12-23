@@ -190,6 +190,10 @@ function Gun.step(dt: number)
 	if not trigger or not def or not item or def.Class == "Bomb" or def.Class == "Grenade" then
 		return
 	end
+	if def.Style == "shell" and item.mag > 0 and State.attr("ReloadAt") > 0 and not pulled and os.clock() - asked > 0.25 then
+		asked = os.clock()
+		Net.send("Reload") -- повторная просьба прерывает зарядку патронов; спуск нажат, выстрел будет сразу
+	end
 	if not canShoot() then
 		return
 	end
@@ -276,6 +280,9 @@ function Gun.start()
 			local at = char:GetAttribute("ReloadAt")
 			if char ~= State.char then
 				return
+			end
+			if at == 0 then
+				ViewModel.cut()
 			end
 			if at and at > 0 then
 				if char:GetAttribute("Fix") then

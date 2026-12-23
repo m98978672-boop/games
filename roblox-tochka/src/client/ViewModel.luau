@@ -145,6 +145,15 @@ function ViewModel.equip(def, optic, first: boolean, instant: boolean?)
 			table.insert(gun.prop, { part = round, cf = CF(i * 0.062, 0.16, -0.12) })
 		end
 	end
+	if def.Style == "shell" then -- патрон в пальцах: красная гильза и латунное донце
+		gun.prop = {}
+		for i, info in { { 0.2, Color3.fromRGB(168, 32, 26), Enum.Material.SmoothPlastic, -0.2 }, { 0.06, Color3.fromRGB(206, 162, 74), Enum.Material.Metal, -0.07 } } do
+			local round = limb("Round", V3(0.095, 0.095, info[1]))
+			round.Color, round.Material, round.Transparency = info[2], info[3], 1
+			round.Parent = model
+			gun.prop[i] = { part = round, cf = CF(0, 0.1, info[4]) }
+		end
+	end
 	if instant then
 		return
 	end
@@ -172,9 +181,16 @@ end
 
 function ViewModel.reload(empty: boolean, nervous: boolean, len: number)
 	if gun then
-		local c = Anims.reload(gun.def, empty, nervous, rng:NextInteger(1, 1e6), len)
+		local c = Anims.reload(gun.def, empty, nervous, rng:NextInteger(1, 1e6), len, State.char and State.char:GetAttribute("Shells"))
 		c.mags = true
 		ViewModel.play(c)
+	end
+end
+
+-- Перезарядку дробовика прервали выстрелом
+function ViewModel.cut()
+	if clip and clip.shells then
+		ViewModel.play(Anims.settle(Anims.numbers(clip.gun, math.min(1, clipAt / clip.len), clip.nervous) or { 0, 0, 0, 0, 0, 0 }))
 	end
 end
 ViewModel.missed = function() end -- магазин не попал в горловину: подставляет Hints
@@ -226,7 +242,7 @@ function ViewModel.fired(def, aiming: boolean)
 		ViewModel.stop()
 	end
 	local cf = ViewModel.muzzle
-	FX.muzzle(cf, math.clamp(def.Damage / 35, 0.6, 2.4), def.Quiet, true)
+	FX.muzzle(cf, math.clamp(def.Damage * (def.Pellets or 1) / 35, 0.6, 2.4), def.Quiet, true)
 	if def.Bolt then
 		ViewModel.play(Anims.cycle(def, State.attr("Stress") > 0.45, 60 / def.Rpm * 0.92))
 	else
@@ -242,7 +258,7 @@ function ViewModel.eject()
 	end
 	local at = camera.CFrame * gun.cf * CF(gun.pts.eject)
 	local vel = camera.CFrame.RightVector * rng:NextNumber(6, 10) + camera.CFrame.UpVector * rng:NextNumber(4, 7) - camera.CFrame.LookVector * rng:NextNumber(0, 2)
-	FX.shell(at, vel + (if State.root then State.root.AssemblyLinearVelocity else Vector3.zero), gun.def.Class == "Rifle" or gun.def.Class == "MG")
+	FX.shell(at, vel + (if State.root then State.root.AssemblyLinearVelocity else Vector3.zero), gun.def.Class == "Rifle" or gun.def.Class == "MG", gun.def.Class)
 end
 
 local moved: { BasePart } = {}
