@@ -336,17 +336,31 @@ export const PAINT = {
 
   // survival props: hand-painted pixels rather than a flat coloured cube
   campfireTop: (x, y, r) => {
+    // вид сверху: кольцо углей, поленья крест-накрест, сердцевина
     const d = Math.hypot(x - 7.5, y - 7.5);
     if (d > 7) return "#4b3522";
-    if (d < 3 && r() > 0.25) return pick(["#ffd23a", "#ff8a1e", "#fff0a8"], r());
-    return pick(["#5b3b24", "#73502d", "#352a22"], r());
+    const cross = Math.abs(x - y) < 2 || Math.abs(x + y - 15) < 2;
+    if (d < 3.1) return r() > 0.3 ? pick(["#ffd23a", "#ff8a1e", "#fff0a8"], r()) : "#f0641c";
+    if (cross && d < 7) return r() > 0.35 ? "#73502d" : "#5b3b24";
+    return r() > 0.5 ? "#4a3122" : "#2e241d";
   },
-  campfireSide: (x, y, r) => (y % 5 === 0 ? "#3b2b20" : shade(boards("#765034")(x, y, r), 0.9 + r() * 0.18)),
+  campfireSide: (x, y, r) => {
+    // сбоку: кора с рябью и обугленная кромка сверху
+    if (y > 12) return r() > 0.4 ? "#241a13" : "#171310";
+    if (y % 4 === 0) return "#2e2117"; // трещины
+    if (x % 5 === 0) return "#3a2a1e"; // боковые швы
+    return r() > 0.5 ? "#5b3b24" : "#4a3122";
+  },
   campfireFlame: (x, y, r) => {
-    const width = 1 + (15 - y) * 0.28;
-    if (Math.abs(x - 7.5) > width || y < 3) return "";
-    if (Math.abs(x - 7.5) < 1.5 && y > 5) return r() > 0.25 ? "#fff0a8" : "#ffd23a";
-    return pick(["#ff8a1e", "#ffb02a", "#f0641c"], r());
+    // конус пламени: золотое ядро у основания, алая кромка, искры у верха
+    const width = 1.2 + (15 - y) * 0.3;
+    const off = Math.abs(x - 7.5);
+    if (off > width || y < 1) return "";
+    const coreW = 1.7 - y * 0.08; // ядро сужается кверху
+    if (off < coreW && y > 3) return r() > 0.3 ? "#ffe27a" : "#fff6c8";
+    if (off > width - 1.4) return pick(["#e04a12", "#c93a10", "#ff6a18"], r()); // кромка
+    if (y > 9 && r() > 0.68) return "#ffd23a"; // отлетевшие искры
+    return pick(["#ff8a1e", "#ffb02a", "#f0641c", "#ffd23a"], r());
   },
   cactusSide: (x, y, r) => {
     const ridge = x % 4 === 0 ? 0.68 : x % 4 === 2 ? 1.12 : 0.9;

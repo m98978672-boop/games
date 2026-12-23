@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadGameFonts } from "@/game/arsenal";
-import { weaponIcon } from "@/game/icons";
-import { WEAPONS } from "@/game/weapons";
 import { cn } from "@/utils/cn";
 import type { Weather } from "@/zone/atmosphere";
 import { textureIcon } from "@/zone/blockTextures";
@@ -9,13 +7,14 @@ import { POIS, START } from "@/zone/pois";
 import { W, D } from "@/zone/voxels";
 import { SPAWN_RULES } from "@/zone/creatures";
 import { Zone, type Mode, type ZoneHud } from "@/zone/zone";
-import { Hotbar } from "../Hotbar";
 import { McButton } from "../ui";
 import { MiniMap } from "./MiniMap";
 import { TouchControls } from "./TouchControls";
 import { WalkHud } from "./WalkHud";
 import { SurvivalPanel } from "./SurvivalPanel";
 import type { Inventory, ItemId } from "@/zone/survival";
+import { hotbarLayout } from "@/zone/items";
+import { ItemHotbar } from "./ItemHotbar";
 import { INITIAL_STORY, type QuestDialogue, type StorySnapshot } from "@/zone/story";
 import { StoryTracker } from "./StoryTracker";
 
@@ -33,7 +32,8 @@ const WALK_KEYS: [string, string][] = [
   ["Shift", "бежать"],
   ["Пробел", "прыгнуть, всплыть"],
   ["ЛКМ / ПКМ", "выстрел / прицел"],
-  ["Колесо, Q E, 0–9", "сменить оружие"],
+  ["Колесо, Q E", "сменить оружие"],
+  ["1–9", "слот хотбара"],
   ["R", "перезарядить"],
   ["F", "ящик, костёр, добыча"],
   ["I", "рюкзак и крафт"],
@@ -62,7 +62,7 @@ export function ZoneView() {
   const [dialogue, setDialogue] = useState<QuestDialogue | null>(null);
 
   const touch = useMemo(() => window.matchMedia("(pointer: coarse)").matches, []);
-  const guns = useMemo(() => WEAPONS.map((w) => weaponIcon(w)), []);
+  const hotbar = useMemo(() => hotbarLayout(inventory), [inventory]);
   const icons = useMemo(() => POIS.map((p) => textureIcon(p.icon)), []);
   const signIcon = useMemo(() => textureIcon("signRad"), []);
 
@@ -133,17 +133,25 @@ export function ZoneView() {
     zone.touchPress("jump", false);
     if (document.pointerLockElement) document.exitPointerLock();
   }, [zone, mode]);
+  /** Закрыть рюкзак и сразу вернуть курсор в игру — без оверлея «Идти». */
+  const closeInventory = useCallback(() => {
+    setInventoryOpen(false);
+    zone?.lock();
+  }, [zone]);
 
   useEffect(() => {
     if (!zone) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (inventoryOpen) {
-        if (e.code === "KeyI" || e.code === "Escape") setInventoryOpen(false);
+        if (e.code === "KeyI" || e.code === "Escape") closeInventory();
         return;
       }
       if (dialogue) {
-        if (e.code === "KeyF" || e.code === "Escape") zone.closeDialogue();
+        if (e.code === "KeyF" || e.code === "Escape") {
+          zone.closeDialogue();
+          zone.lock();
+        }
         return;
       }
       if (e.code === "KeyI" && mode === "walk") {
@@ -168,7 +176,7 @@ export function ZoneView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [zone, mode, selected, help, nextWeather, inventoryOpen, dialogue, openInventory]);
+  }, [zone, mode, selected, help, nextWeather, inventoryOpen, dialogue, openInventory, closeInventory]);
 
   const poi = selected === null ? null : POIS[selected];
   const walking = mode === "walk";
@@ -285,7 +293,12 @@ export function ZoneView() {
             Рюкзак <span className="ml-1 text-[12px] text-[#55ffff]">I</span>
           </McButton>
           <div className="absolute inset-x-0 bottom-1.5 flex justify-center">
-            <Hotbar icons={guns} selected={hud?.weapon ?? null} onSelect={(i) => zone.weapon(i)} />
+            <ItemHotbar
+              slots={hotbar}
+              counts={inventory}
+              selected={hud?.hotbar ?? 0}
+              onSelect={(i) => zone.selectHotbar(i)}
+            />
           </div>
           {hurt > 0 && <div key={hurt} className="hurt-flash absolute inset-0" />}
           {died && (
@@ -329,9 +342,10 @@ export function ZoneView() {
       {zone && walking && inventoryOpen && (
         <SurvivalPanel
           inventory={inventory}
+          station={hud?.station ?? "none"}
           onCraft={(id) => zone.craft(id)}
           onUse={(item: ItemId) => zone.useItem(item)}
-          onClose={() => setInventoryOpen(false)}
+          onClose={closeInventory}
         />
       )}
       {zone && walking && dialogue && (
@@ -384,6 +398,7 @@ export function ZoneView() {
             </p>
             <p className="mt-2 text-[13px] leading-[17px] text-[#c9c4b4]">
               Мобы: {SPAWN_RULES.initialPopulation} фиксированных точек появления; погибшие возвращаются через {SPAWN_RULES.respawnDelay} с.
+              Стража после обстрела открывает ответный огонь — держись укрытий.
             </p>
             <McButton className="mt-3 w-full" onClick={() => setHelp(false)}>
               Понятно

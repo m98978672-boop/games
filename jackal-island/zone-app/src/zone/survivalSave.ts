@@ -1,4 +1,4 @@
-import { ITEM_NAMES, type Inventory } from "./survival.ts";
+import { ITEM_NAMES, type Inventory } from "./items.ts";
 import { STORY_STEPS, type StorySnapshot } from "./story.ts";
 
 export const SURVIVAL_SAVE_KEY = "jackal-zone:survival-v1";

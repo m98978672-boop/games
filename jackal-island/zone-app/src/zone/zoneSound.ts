@@ -1,9 +1,45 @@
 import { Sfx } from "@/game/audio";
+import { VOICE_URI } from "./voice";
 
 /** The armoury's sound engine plus everything you hear in the Zone. */
 export class ZoneSfx extends Sfx {
   private wind: { gain: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode } | null = null;
   private rain: { gain: GainNode; filter: BiquadFilterNode; source: AudioBufferSourceNode } | null = null;
+  private voice: AudioBuffer | null = null;
+  private voiceLoading = false;
+
+  /** голос стражи декодируется один раз после первого unlock */
+  private loadVoice() {
+    if (this.voice || this.voiceLoading || !this.ctx || !VOICE_URI) return;
+    this.voiceLoading = true;
+    fetch(VOICE_URI)
+      .then((r) => r.arrayBuffer())
+      .then((ab) => this.ctx!.decodeAudioData(ab))
+      .then((buf) => {
+        this.voice = buf;
+      })
+      .catch(() => undefined);
+  }
+
+  override unlock() {
+    super.unlock();
+    this.loadVoice();
+  }
+
+  /** окрик «Прекрати огонь!»: громкость падает с дистанцией до игрока */
+  ceasefire(dist: number) {
+    if (!this.ready || !this.ctx) return;
+    this.loadVoice();
+    const gain = Math.max(0, 1 - dist / 45) * 1.15;
+    if (!this.voice || gain < 0.02) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.voice;
+    src.playbackRate.value = 0.97 + Math.random() * 0.06;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.master);
+    src.start();
+  }
 
   private startWind() {
     if (this.wind || !this.ctx) return;
