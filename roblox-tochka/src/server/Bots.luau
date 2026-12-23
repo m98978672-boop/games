@@ -891,7 +891,7 @@ local function think(ent, brain, now: number)
 			local skill = Config.Bots.Skill
 			brain.reactAt = now + (0.34 - skill * 0.2 + math.random() * 0.22) * (1 + ent.stress * 0.9) / Learn.edge
 			-- первые пули часто идут мимо, потом бот пристреливается
-			local first = 4.1 - skill * 3.2 + ent.stress * ent.stress * 4.5
+			local first = 5.9 - skill * 3.2 + ent.stress * ent.stress * 4.5
 			if ent.stress > 0.6 and math.random() < 0.4 then
 				-- нервы сдали: кто-то цепенеет, кто-то палит не целясь
 				if math.random() < 0.45 then
@@ -1346,7 +1346,7 @@ local function shoot(ent, brain, now: number)
 
 	-- дрожь рук поверх ошибки прицеливания
 	-- страх растёт в прицеле не прямо, а круто: лёгкое волнение почти не мешает, ужас ломает всё
-	local shake = 0.3 + (1 - Config.Bots.Skill) * 0.55 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03 + Vitals.daze(ent.char) * 4
+	local shake = 0.5 + (1 - Config.Bots.Skill) * 0.7 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03 + Vitals.daze(ent.char) * 4
 	local panic = now < (brain.panicUntil or 0)
 	if panic then
 		shake += 3.5
@@ -1461,7 +1461,7 @@ function Bots.step(dt: number, frozen: boolean)
 			if brain.sees and now > (brain.reactAt or 0) then
 				-- пристрелка: ошибка тает, но под огнём медленнее
 				local gap = (brain.point - eyeOf(ent)).Magnitude
-				local keep = math.exp(-dt * (if gap > FAR then 0.45 else 1) * (1.5 + Config.Bots.Skill * 2.4) * (1 - ent.stress * 0.7))
+				local keep = math.exp(-dt * (if gap > FAR then 0.45 else 1) * (0.85 + Config.Bots.Skill * 1.7) * (1 - ent.stress * 0.7))
 				brain.errYaw *= keep
 				brain.errPitch *= keep
 			end
