@@ -1,0 +1,134 @@
+-- Появление и уход бойца: собирает риг, ставит на точку, отдаёт управление игроку.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Rig = require(Shared.Rig)
+local GunModels = require(Shared.GunModels)
+local Pose = require(Shared.Pose)
+local Vitals = require(Shared.Vitals)
+local Entities = require(script.Parent.Entities)
+local AntiCheat = require(script.Parent.AntiCheat)
+
+local Fighter = {}
+
+local folder = workspace:FindFirstChild("Characters") or Instance.new("Folder")
+folder.Name = "Characters"
+folder.Parent = workspace
+Fighter.Folder = folder
+
+function Fighter.despawn(ent)
+	ent.alive = false
+	local char = ent.char
+	ent.char, ent.hum, ent.root = nil, nil, nil
+	table.clear(ent.track)
+	if char then
+		if ent.player and ent.player.Character == char then
+			ent.player.Character = nil
+		end
+		char:Destroy()
+	end
+end
+
+function Fighter.spawn(ent, at: CFrame)
+	Fighter.despawn(ent)
+	local char = Rig.build({ Name = ent.name, Team = ent.team, Vest = ent.vest, Seed = ent.seed })
+	char:SetAttribute("Eid", ent.id)
+	char:SetAttribute("Nick", ent.name)
+	char:SetAttribute("Team", ent.team)
+	char:SetAttribute("Weapon", "")
+	char:SetAttribute("Optic", false)
+	char:SetAttribute("Pitch", 0)
+	char:SetAttribute("Crouch", false)
+	char:SetAttribute("Aim", false)
+	char:SetAttribute("Sprint", false)
+	char:SetAttribute("Slow", false)
+	char:SetAttribute("Stress", 0)
+	char:SetAttribute("DownUntil", 0)
+	char:SetAttribute("ReloadAt", 0)
+	char:SetAttribute("Bomb", false)
+	char:SetAttribute("Busy", "")
+	char:SetAttribute("Frozen", true)
+	for _, zone in Vitals.Zones do
+		char:SetAttribute(zone, 0)
+		ent.wounds[zone] = 0
+	end
+	for _, part in char:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CollisionGroup = "Characters"
+		end
+	end
+
+	-- корень рига стоит на 3 стада выше подошв
+	char:PivotTo(at * CFrame.new(0, 3.05, 0))
+	ent.char = char
+	ent.hum = char:FindFirstChildOfClass("Humanoid")
+	ent.root = char.PrimaryPart
+	ent.hp = 100
+	ent.stress, ent.bleed, ent.lastHurt, ent.calmAt = 0, 0, 0, 0
+	ent.downUntil, ent.nextFall, ent.downK, ent.crouchK = 0, 0, 0, 0
+	ent.reload, ent.using = nil, false
+	ent.state = { pitch = 0, crouch = false, sprint = false, slow = false, aim = false }
+	table.clear(ent.hurtBy)
+	table.clear(ent.track)
+
+	local player = ent.player
+	if player then
+		player.Character = char
+	end
+	char.Parent = folder
+	pcall(function()
+		(ent.root :: BasePart):SetNetworkOwner(player)
+	end)
+	ent.alive = true
+	Entities.sync(ent)
+	char:SetAttribute("HP", ent.hp)
+	char:SetAttribute("Armor", ent.armor)
+	if player then
+		AntiCheat.moved(player, at.Position)
+		Net.to(player, "Spawned", char)
+	end
+	return char
+end
+
+-- Меняет оружие, которое видят остальные
+function Fighter.hold(ent, id: string?, optic: string?)
+	local char = ent.char
+	if not char then
+		return
+	end
+	local old = char:FindFirstChild("Gun")
+	if old then
+		old:Destroy()
+	end
+	ent.points = GunModels.points(id or "")
+	if id then
+		local gun = GunModels.world(id, optic)
+		local hand = char:FindFirstChild("RightHand") :: BasePart
+		local handle = gun.PrimaryPart :: BasePart
+		-- Кисть стоит в точке хвата, значит оружие — это «кисть, повёрнутая обратно»
+		local grip = CFrame.new(ent.points.right) * Pose.HandRight
+		local weld = Instance.new("Weld")
+		weld.Name = "Grip"
+		weld.Part0 = hand
+		weld.Part1 = handle
+		weld.C0 = grip:Inverse()
+		weld.Parent = handle
+		handle.CFrame = hand.CFrame * weld.C0
+		for _, part in gun:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CollisionGroup = "Characters"
+			end
+		end
+		gun.Parent = char
+	end
+	char:SetAttribute("Weapon", id or "")
+	char:SetAttribute("Optic", optic ~= nil)
+end
+
+function Fighter.freeze(ent, on: boolean)
+	if ent.char then
+		ent.char:SetAttribute("Frozen", on)
+	end
+end
+
+return Fighter

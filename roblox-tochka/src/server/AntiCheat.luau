@@ -1,0 +1,439 @@
+--[[
+	АНТИЧИТ. Главное правило: клиенту не верим. Урон, патроны, деньги, скорость и попадания
+	живут на сервере. Этот модуль добавляет к правилу проверки:
+
+	 1. Лимит частоты на каждый канал (ведро с жетонами) — спам и лаг-машины.
+	 2. Типы и диапазоны аргументов: NaN, бесконечность, лишние параметры.
+	 3. Точка выстрела рядом с настоящей головой и не за стеной.
+	 4. Время выстрела: нельзя «выстрелить» из прошлого дальше MaxRewind.
+	 5. Направление выстрела совпадает со взглядом (silent aim).
+	 6. Рывки прицела в голову и невозможная статистика (aimbot).
+	 7. Бюджет пройденного пути: спидхак и телепорт, с возвратом назад.
+	 8. Полёт и прохождение сквозь стены.
+	 9. Приманки: каналы, которые вызывает только чит.
+	10. Проверка «клиент жив» со случайным числом и самопроверкой клиента (ESP, гравитация, скорость).
+	11. Очки подозрений: возврат на место → кик → бан.
+	Темп стрельбы и перезарядку дополнительно проверяет Arsenal, хитбоксы — Hitbox.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Pose = require(Shared.Pose)
+local Vitals = require(Shared.Vitals)
+local Weapons = require(Shared.Weapons)
+local answer = require(Shared.Pulse)
+local Entities = require(script.Parent.Entities)
+
+local AntiCheat = {}
+local settings = Config.AntiCheat
+local profiles: { [Player]: any } = {}
+local studio = RunService:IsStudio()
+local rng = Random.new()
+
+local solid = RaycastParams.new()
+solid.FilterType = Enum.RaycastFilterType.Exclude
+solid.RespectCanCollide = true
+local inside = OverlapParams.new()
+inside.FilterType = Enum.RaycastFilterType.Exclude
+inside.RespectCanCollide = true
+
+function AntiCheat.setIgnore(list: { Instance })
+	solid.FilterDescendantsInstances = list
+	inside.FilterDescendantsInstances = list
+end
+
+local function profile(player: Player)
+	local p = profiles[player]
+	if not p then
+		p = {
+			score = 0,
+			buckets = {},
+			budget = 0,
+			air = 0,
+			missed = 0,
+			nonce = nil,
+			look = {},
+			shots = 0,
+			hits = 0,
+			heads = 0,
+			snaps = 0,
+			lastShot = 0,
+			gone = false,
+		}
+		profiles[player] = p
+	end
+	return p
+end
+
+local function punish(player: Player, p, ban: boolean, reason: string)
+	if p.gone then
+		return
+	end
+	if studio then
+		warn(("[Античит] в Studio наказания выключены. Было бы: %s — %s"):format(if ban then "бан" else "кик", reason))
+		p.score = 0
+		return
+	end
+	p.gone = true
+	local text = "Античит: " .. reason
+	if ban and settings.Ban then
+		pcall(function()
+			Players:BanAsync({
+				UserIds = { player.UserId },
+				Duration = settings.BanSeconds,
+				DisplayReason = text,
+				PrivateReason = reason .. " / очки " .. math.floor(p.score),
+				ExcludeAltAccounts = false,
+				ApplyToUniverse = true,
+			})
+		end)
+	end
+	if settings.Kick then
+		player:Kick(text)
+	end
+end
+
+function AntiCheat.flag(player: Player, reason: string, points: number)
+	if not settings.Enabled then
+		return
+	end
+	local p = profile(player)
+	p.score += points
+	warn(("[Античит] %s: %s, +%.1f, всего %.0f"):format(player.Name, reason, points, p.score))
+	if p.score >= settings.BanScore then
+		punish(player, p, true, reason)
+	elseif p.score >= settings.KickScore then
+		punish(player, p, false, reason)
+	end
+end
+
+-- Проверка аргументов ----------------------------------------------------
+
+-- Время сервера — около 1,7 миллиарда секунд, поэтому потолок для чисел высокий,
+-- а координаты проверяются отдельно и строже.
+local function finite(n: any, limit: number?): boolean
+	return type(n) == "number" and n == n and math.abs(n) < (limit or 1e12)
+end
+local function point(v: any): boolean
+	return typeof(v) == "Vector3" and finite(v.X, 1e5) and finite(v.Y, 1e5) and finite(v.Z, 1e5)
+end
+
+local function valid(value: any, kind: string): boolean
+	if kind:sub(-1) == "?" then
+		if value == nil then
+			return true
+		end
+		kind = kind:sub(1, -2)
+	end
+	if kind == "number" then
+		return finite(value)
+	elseif kind == "vector" then
+		return point(value)
+	elseif kind == "unit" then
+		return point(value) and math.abs(value.Magnitude - 1) < 0.02
+	elseif kind == "string" then
+		return type(value) == "string" and #value <= 64
+	elseif kind == "boolean" then
+		return type(value) == "boolean"
+	elseif kind == "table" then
+		return type(value) == "table"
+	end
+	return false
+end
+
+-- Подписка на канал от клиента. spec: rate — сообщений в секунду, burst — запас, args — типы.
+function AntiCheat.bind(name: string, spec: { rate: number, burst: number, args: { string } }, handler: (...any) -> ())
+	Net.on(name, function(player: Player, ...)
+		local p = profile(player)
+		if p.gone then
+			return
+		end
+		local now = os.clock()
+		local bucket = p.buckets[name]
+		if not bucket then
+			bucket = { n = spec.burst, t = now }
+			p.buckets[name] = bucket
+		end
+		bucket.n = math.min(spec.burst, bucket.n + (now - bucket.t) * spec.rate)
+		bucket.t = now
+		if bucket.n < 1 then
+			AntiCheat.flag(player, "слишком частый " .. name, 0.6)
+			return
+		end
+		bucket.n -= 1
+		local args = table.pack(...)
+		if args.n > #spec.args then
+			AntiCheat.flag(player, "лишние аргументы " .. name, 15)
+			return
+		end
+		for i, kind in spec.args do
+			if not valid(args[i], kind) then
+				AntiCheat.flag(player, "подделка аргументов " .. name, 15)
+				return
+			end
+		end
+		handler(player, ...)
+	end)
+end
+
+-- Движение -----------------------------------------------------------------
+
+-- Сервер сам переставил игрока: старые замеры больше не годятся
+function AntiCheat.moved(player: Player, pos: Vector3)
+	local p = profile(player)
+	p.last = nil
+	p.budget = 8
+	p.air = 0
+	p.safe = CFrame.new(pos + Vector3.new(0, 3.2, 0))
+	p.graceUntil = os.clock() + 1
+end
+
+local function setback(player: Player, p, root: BasePart)
+	if p.score >= settings.SetbackScore and p.safe then
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.CFrame = p.safe
+		p.last = nil
+		p.budget = 6
+		p.graceUntil = os.clock() + 0.6
+		Net.to(player, "Setback")
+	end
+end
+
+local FEET = { Vector3.zero, Vector3.new(1.2, 0, 0), Vector3.new(-1.2, 0, 0), Vector3.new(0, 0, 1.2), Vector3.new(0, 0, -1.2) }
+local function grounded(pos: Vector3): boolean
+	for _, off in FEET do
+		if workspace:Raycast(pos + off, Vector3.new(0, -7, 0), solid) then
+			return true
+		end
+	end
+	return false
+end
+
+local function checkMotion(ent, now: number)
+	local player = ent.player
+	local root = ent.root
+	local p = profile(player)
+	local pos = root.Position
+	if (p.graceUntil or 0) > now or not p.last then
+		p.last, p.lastAt = pos, now
+		return
+	end
+	local dt = now - p.lastAt
+	local delta = pos - p.last
+	local flat = Vector3.new(delta.X, 0, delta.Z).Magnitude
+	p.last, p.lastAt = pos, now
+
+	local slot = ent.inv[ent.slot]
+	local def = slot and Weapons.get(slot.id)
+	local vest = Weapons.vest(ent.vest)
+	local weight = (if def then def.Weight else 1) * (if vest then vest.Weight else 1)
+	local top = math.max(Vitals.speed(ent.char, weight, { sprint = true }), 4)
+	p.budget = math.min(p.budget + top * 1.22 * dt, top * 1.3 + 4) - flat
+	local clean = true
+	if p.budget < -5 then
+		AntiCheat.flag(player, if flat > 25 then "телепорт" else "скорость", if flat > 25 then 18 else 7)
+		p.budget = 0
+		clean = false
+		setback(player, p, root)
+	end
+	if delta.Y / math.max(dt, 0.05) > 48 then
+		AntiCheat.flag(player, "рывок вверх", 8)
+		clean = false
+		setback(player, p, root)
+	end
+
+	-- Полёт: под ногами пусто, а боец не падает. Лучей пять: на краю мостика
+	-- центр тела висит в воздухе, и это не чит
+	if grounded(pos) then
+		p.air = 0
+	else
+		p.air += dt
+		if p.air > 1.3 and delta.Y > -1 * dt * 10 then
+			AntiCheat.flag(player, "полёт", 9)
+			clean = false
+			p.air = 0.6
+			setback(player, p, root)
+		end
+	end
+
+	-- Внутри стены честный боец не бывает
+	if #workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(0.5, 0.8, 0.5), inside) > 0 then
+		p.clip = (p.clip or 0) + 1
+		if p.clip >= 3 then
+			AntiCheat.flag(player, "сквозь стену", 8)
+			clean = false
+			p.clip = 1
+			setback(player, p, root)
+		end
+	else
+		p.clip = 0
+	end
+	if clean and p.air == 0 and (p.clip or 0) == 0 then
+		p.safe = root.CFrame
+	end
+end
+
+-- Выстрелы -----------------------------------------------------------------
+
+-- Клиент сообщает, куда смотрит, 20 раз в секунду: по этим замерам ловим рывки прицела
+function AntiCheat.looked(player: Player, dir: Vector3)
+	local p = profile(player)
+	table.insert(p.look, { t = os.clock(), dir = dir })
+	if #p.look > 12 then
+		table.remove(p.look, 1)
+	end
+end
+
+function AntiCheat.shot(ent, origin: Vector3, dir: Vector3, sentAt: number): boolean
+	local player = ent.player
+	local p = profile(player)
+	local now = workspace:GetServerTimeNow()
+	local age = now - sentAt
+	if age < -0.1 or age > 1 then
+		AntiCheat.flag(player, "время выстрела", 4)
+		return false
+	end
+	if sentAt < p.lastShot then
+		AntiCheat.flag(player, "повтор выстрела", 3)
+		return false
+	end
+	p.lastShot = sentAt
+
+	local root = ent.root
+	local eye = root.Position + Pose.eye(ent.crouchK, ent.downK)
+	local speed = root.AssemblyLinearVelocity.Magnitude
+	local allowed = 3.4 + math.min(speed, 30) * (0.18 + player:GetNetworkPing())
+	if (origin - eye).Magnitude > allowed then
+		AntiCheat.flag(player, "выстрел не из головы", 5)
+		return false
+	end
+	if workspace:Raycast(eye, origin - eye, solid) then
+		return false -- точка выстрела за стеной
+	end
+
+	local last = p.look[#p.look]
+	if last and os.clock() - last.t < 0.25 then
+		local angle = math.deg(math.acos(math.clamp(last.dir:Dot(dir), -1, 1)))
+		if angle > 70 then
+			AntiCheat.flag(player, "выстрел мимо взгляда", 4)
+		end
+	end
+	p.shots += 1
+	return true
+end
+
+function AntiCheat.hit(player: Player, zone: string, killed: boolean)
+	local p = profile(player)
+	p.hits += 1
+	if zone == "Head" then
+		p.heads += 1
+	end
+	-- Рывок больше 40° за десятую секунды с попаданием в голову
+	local n = #p.look
+	if zone == "Head" and n >= 3 then
+		local now = os.clock()
+		local before = nil
+		for i = n, 1, -1 do
+			if now - p.look[i].t > 0.12 then
+				before = p.look[i]
+				break
+			end
+		end
+		if before then
+			local angle = math.deg(math.acos(math.clamp(before.dir:Dot(p.look[n].dir), -1, 1)))
+			if angle > 40 then
+				p.snaps += 1
+				if p.snaps >= 4 then
+					AntiCheat.flag(player, "рывки прицела в голову", 26)
+					p.snaps = 1
+				end
+			end
+		end
+	end
+	if p.shots >= 60 then
+		if p.hits / p.shots > 0.82 and p.heads / math.max(1, p.hits) > 0.7 then
+			AntiCheat.flag(player, "нечеловеческая точность", 34)
+		end
+		p.shots, p.hits, p.heads = 0, 0, 0
+		p.snaps = math.max(0, p.snaps - 1)
+	end
+end
+
+-- Пульс ----------------------------------------------------------------------
+
+local SELF_CHECK = {
+	[1] = { "подмена скорости на клиенте", 18 },
+	[2] = { "подмена гравитации", 22 },
+	[4] = { "подсветка врагов сквозь стены", 45 },
+	[8] = { "увеличенные хитбоксы", 45 },
+}
+
+local function pulse(player: Player, now: number)
+	local p = profile(player)
+	if p.nonce and now - p.pulseAt > 12 then
+		p.missed += 1
+		p.nonce = nil
+		if p.missed >= 3 then
+			AntiCheat.flag(player, "клиент не отвечает на проверку", 60)
+			p.missed = 1
+		end
+	end
+	if not p.nonce and now - (p.pulseAt or now - 100) > 8 then
+		p.nonce = rng:NextInteger(1, 2 ^ 31 - 1)
+		p.pulseAt = now
+		Net.to(player, "Pulse", p.nonce)
+	end
+end
+
+function AntiCheat.start()
+	for _, name in Net.Honeypots do
+		Net.on(name, function(player)
+			AntiCheat.flag(player, "вызвал приманку " .. name, settings.BanScore)
+		end)
+	end
+	AntiCheat.bind("Pulse", { rate = 0.5, burst = 4, args = { "number", "number" } }, function(player, reply, mask)
+		local p = profile(player)
+		if not p.nonce then
+			return
+		end
+		if reply ~= answer(p.nonce, player.UserId) then
+			AntiCheat.flag(player, "неверный ответ на проверку", 40)
+		else
+			p.missed = 0
+		end
+		p.nonce = nil
+		for bit, info in SELF_CHECK do
+			if bit32.band(mask, bit) ~= 0 then
+				AntiCheat.flag(player, info[1], info[2])
+			end
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		profiles[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.2)
+			local now = os.clock()
+			for _, ent in table.clone(Entities.list) do
+				if ent.player and ent.player.Parent then
+					local p = profile(ent.player)
+					p.score = math.max(0, p.score - settings.Decay * 0.2)
+					if settings.Enabled then
+						if ent.alive and ent.root then
+							checkMotion(ent, now)
+						else
+							p.last = nil
+						end
+						pulse(ent.player, now)
+					end
+				end
+			end
+		end
+	end)
+end
+
+return AntiCheat

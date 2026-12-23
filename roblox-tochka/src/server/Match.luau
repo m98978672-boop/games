@@ -1,0 +1,560 @@
+--[[
+	Ход игры: лобби → голосование → раунды → победа первой команды, взявшей 8 → снова лобби.
+	Текущее состояние лежит в атрибутах ReplicatedStorage.Match, клиент просто читает их.
+]]
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Maps = require(Shared.Maps)
+local Vitals = require(Shared.Vitals)
+local Phrases = require(Shared.Phrases)
+local Server = script.Parent
+local Entities = require(Server.Entities)
+local AntiCheat = require(Server.AntiCheat)
+local Fighter = require(Server.Fighter)
+local Hitbox = require(Server.Hitbox)
+local Damage = require(Server.Damage)
+local Bullets = require(Server.Bullets)
+local Arsenal = require(Server.Arsenal)
+local World = require(Server.World)
+local Objective = require(Server.Objective)
+local Bots = require(Server.Bots)
+local Profile = require(Server.Profile)
+
+local Match = {}
+local M = Config.Match
+
+local state = Instance.new("Folder")
+state.Name = "Match"
+state.Parent = ReplicatedStorage
+Objective.bind(state)
+
+local votes: { [Player]: { map: string?, mode: string? } } = {}
+local score = { T = 0, G = 0 }
+local lossRow = { T = 0, G = 0 }
+local buyUntil = 0
+
+local function setPhase(name: string, len: number)
+	state:SetAttribute("EndsAt", if len > 0 then workspace:GetServerTimeNow() + len else 0)
+	state:SetAttribute("Phase", name)
+end
+
+local function showScore()
+	state:SetAttribute("ScoreT", score.T)
+	state:SetAttribute("ScoreG", score.G)
+end
+
+-- Лобби --------------------------------------------------------------------
+
+local function tally(field: string, options: { string }): string
+	local count = {}
+	for _, v in votes do
+		if v[field] then
+			count[v[field]] = (count[v[field]] or 0) + 1
+		end
+	end
+	local best, most = {}, 0
+	for _, id in options do
+		local n = count[id] or 0
+		state:SetAttribute("Vote_" .. id, n)
+		if n > most then
+			best, most = { id }, n
+		elseif n == most and n > 0 then
+			table.insert(best, id)
+		end
+	end
+	if #best == 0 then
+		return options[math.random(1, #options)]
+	end
+	return best[math.random(1, #best)]
+end
+
+local function lobby(): (string, string)
+	for _, ent in Entities.list do
+		ent.ready = false
+		Entities.sync(ent)
+	end
+	setPhase("Lobby", 0)
+	local startAt = nil :: number?
+	while true do
+		task.wait(0.25)
+		local total, ready = 0, 0
+		for _, ent in Entities.list do
+			if ent.player then
+				total += 1
+				if ent.ready then
+					ready += 1
+				end
+			end
+		end
+		tally("map", Maps.Order)
+		tally("mode", Maps.ModeOrder)
+		local now = workspace:GetServerTimeNow()
+		if ready == 0 then
+			startAt = nil
+		elseif ready == total then
+			startAt = math.min(startAt or math.huge, now + 3)
+		elseif not startAt then
+			startAt = now + M.LobbyCountdown
+		end
+		state:SetAttribute("EndsAt", startAt or 0)
+		if startAt and now >= startAt then
+			break
+		end
+	end
+	local map = tally("map", Maps.Order)
+	local anyMode = false
+	for _, v in votes do
+		anyMode = anyMode or v.mode ~= nil
+	end
+	-- за режим никто не голосовал — берём тот, под который построена карта
+	local mode = if anyMode then tally("mode", Maps.ModeOrder) else Maps.get(map).Main
+	return map, mode
+end
+
+-- Составы ------------------------------------------------------------------
+
+local function capacity(): number
+	local humans = #Players:GetPlayers()
+	return math.max(Config.Bots.TeamSize, math.ceil(humans / 2))
+end
+
+local function assign(ent)
+	local t, g = Entities.count("T", "human"), Entities.count("G", "human")
+	local cap = capacity()
+	local pick = ent.wish
+	if pick == "T" and t >= cap then
+		pick = "G"
+	elseif pick == "G" and g >= cap then
+		pick = "T"
+	elseif pick ~= "T" and pick ~= "G" then
+		pick = if t < g then "T" elseif g < t then "G" elseif math.random() < 0.5 then "T" else "G"
+	end
+	ent.team = pick
+	ent.money = M.StartMoney
+	Arsenal.reset(ent)
+	Entities.sync(ent)
+end
+
+local function syncBots()
+	for _, team in { "T", "G" } do
+		local want = if Config.Bots.Enabled then Config.Bots.TeamSize else 0
+		while Entities.count(team) > want do
+			local victim = nil
+			for _, ent in Entities.list do
+				if ent.bot and ent.team == team then
+					victim = ent
+				end
+			end
+			if not victim then
+				break
+			end
+			Bots.forget(victim)
+			Entities.remove(victim)
+		end
+		while Entities.count(team) < want do
+			local bot = Entities.addBot(team)
+			Arsenal.reset(bot)
+			Entities.sync(bot)
+		end
+	end
+end
+
+local function humansPlaying(): number
+	local n = 0
+	for _, ent in Entities.list do
+		if ent.player and ent.team then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Раунд ----------------------------------------------------------------------
+
+local function spawnAll()
+	for _, team in { "T", "G" } do
+		local points = table.clone(World.spawns[team])
+		local i = 0
+		for _, ent in Entities.list do
+			if ent.team == team then
+				i += 1
+				if not ent.kept then
+					Arsenal.reset(ent)
+				end
+				Arsenal.refill(ent)
+				local at = points[(i - 1) % #points + 1]
+				Fighter.spawn(ent, at)
+				Arsenal.best(ent)
+				if ent.bot then
+					Bots.reset(ent)
+				end
+			end
+		end
+	end
+end
+
+local function freezeAll(on: boolean)
+	for _, ent in Entities.living() do
+		Fighter.freeze(ent, on)
+	end
+end
+
+local function countAlive()
+	state:SetAttribute("AliveT", #Entities.living("T"))
+	state:SetAttribute("AliveG", #Entities.living("G"))
+end
+
+local function playRound(mode: string, round: number)
+	Bullets.clear()
+	syncBots()
+	Objective.start(mode)
+	Damage.Active = false
+	Arsenal.canFire = false
+	state:SetAttribute("Round", round)
+	state:SetAttribute("Winner", "")
+	spawnAll()
+	countAlive()
+	buyUntil = os.clock() + M.FreezeTime + 14
+	setPhase("Freeze", M.FreezeTime)
+	if mode == "Bomb" then
+		local squad = Entities.living("T")
+		if #squad > 0 then
+			Objective.giveBomb(squad[math.random(1, #squad)])
+		end
+	end
+	for _, ent in Entities.living() do
+		if ent.bot then
+			task.delay(math.random() * 3 + 0.5, function()
+				if ent.alive then
+					Arsenal.botBuy(ent)
+				end
+			end)
+		end
+	end
+	task.wait(M.FreezeTime)
+
+	freezeAll(false)
+	Damage.Active = true
+	Arsenal.canFire = true
+	Objective.live = true
+	setPhase("Live", M.RoundTime)
+	local endAt = os.clock() + M.RoundTime
+	local winner, reason = nil, nil
+	while not winner do
+		task.wait(0.1)
+		countAlive()
+		if humansPlaying() == 0 then
+			return nil
+		end
+		winner, reason = Objective.outcome(os.clock() >= endAt)
+	end
+
+	Objective.live = false
+	Damage.Active = false
+	for _, ent in Entities.living() do
+		Objective.stopUse(ent)
+	end
+	score[winner] += 1
+	local loser = Config.Teams[winner].Enemy
+	lossRow[winner] = 0
+	lossRow[loser] = math.min(lossRow[loser] + 1, 4)
+	for _, ent in Entities.list do
+		if ent.team == winner then
+			Entities.pay(ent, M.WinMoney)
+		elseif ent.team == loser then
+			Entities.pay(ent, M.LossMoney + (lossRow[loser] - 1) * 400)
+		end
+		ent.kept = ent.alive
+	end
+	showScore()
+	state:SetAttribute("Winner", winner)
+	state:SetAttribute("Reason", reason)
+	setPhase("RoundEnd", M.RoundEndTime)
+	task.wait(M.RoundEndTime)
+	Arsenal.canFire = false
+	return winner
+end
+
+local function finish(champion: string)
+	local best = nil
+	for _, ent in Entities.list do
+		if ent.team and (best == nil or ent.kills - ent.deaths * 0.4 > best.kills - best.deaths * 0.4) then
+			best = ent
+		end
+		if ent.player and ent.team then
+			Profile.addMatch(ent, ent.team == champion)
+		end
+	end
+	state:SetAttribute("Winner", champion)
+	state:SetAttribute("Best", best and best.name or "")
+	state:SetAttribute("BestKills", best and best.kills or 0)
+	setPhase("MatchEnd", M.MatchEndTime)
+	task.wait(M.MatchEndTime)
+end
+
+local function cleanUp()
+	Objective.live = false
+	Damage.Active = false
+	Arsenal.canFire = false
+	Objective.start("Elim")
+	Bullets.clear()
+	for _, ent in table.clone(Entities.list) do
+		if ent.bot then
+			Bots.forget(ent)
+			Entities.remove(ent)
+		else
+			Fighter.despawn(ent)
+			ent.team = nil
+			ent.kills, ent.deaths, ent.assists, ent.heads = 0, 0, 0, 0
+			ent.kept = false
+			Entities.sync(ent)
+		end
+	end
+	table.clear(votes)
+	World.unload()
+	state:SetAttribute("Map", "")
+end
+
+local function playMatch(map: string, mode: string)
+	state:SetAttribute("Map", map)
+	state:SetAttribute("Mode", mode)
+	setPhase("Loading", M.LoadTime)
+	World.load(map)
+	score.T, score.G, lossRow.T, lossRow.G = 0, 0, 0, 0
+	showScore()
+	for _, ent in Entities.list do
+		if ent.player and ent.ready then
+			ent.kept = false
+			assign(ent)
+		end
+	end
+	task.wait(M.LoadTime)
+	local round = 0
+	while score.T < M.WinsToFinish and score.G < M.WinsToFinish do
+		round += 1
+		if humansPlaying() == 0 or not playRound(mode, round) then
+			return
+		end
+	end
+	finish(if score.T >= M.WinsToFinish then "T" else "G")
+end
+
+-- Команды от игроков ---------------------------------------------------------
+
+local function entity(player: Player)
+	return Entities.byPlayer[player]
+end
+
+local function bindRemotes()
+	local bind = AntiCheat.bind
+
+	bind("Vote", { rate = 4, burst = 10, args = { "string?", "string?" } }, function(player, map, mode)
+		local v = votes[player] or {}
+		if map and Maps.get(map) then
+			v.map = map
+		end
+		if mode and Maps.Modes[mode] then
+			v.mode = mode
+		elseif mode == "Auto" then
+			v.mode = nil
+		end
+		votes[player] = v
+	end)
+
+	bind("Ready", { rate = 3, burst = 8, args = { "boolean" } }, function(player, on)
+		local ent = entity(player)
+		if ent and state:GetAttribute("Phase") == "Lobby" then
+			ent.ready = on
+			Entities.sync(ent)
+		end
+	end)
+
+	bind("Team", { rate = 2, burst = 6, args = { "string" } }, function(player, team)
+		local ent = entity(player)
+		if not ent or (team ~= "T" and team ~= "G" and team ~= "Auto") then
+			return
+		end
+		ent.wish = team
+		ent.card:SetAttribute("Wish", team)
+		local phase = state:GetAttribute("Phase")
+		-- вход в уже идущий матч: появится в следующем раунде вместо бота
+		if phase ~= "Lobby" and phase ~= "MatchEnd" and not ent.team then
+			ent.kept = false
+			assign(ent)
+		end
+	end)
+
+	bind("Leave", { rate = 1, burst = 3, args = {} }, function(player)
+		local ent = entity(player)
+		if ent and ent.team then
+			Objective.dropFrom(ent)
+			Fighter.despawn(ent)
+			ent.team = nil
+			ent.ready = false
+			ent.kept = false
+			Entities.sync(ent)
+		end
+	end)
+
+	bind("State", { rate = 26, burst = 40, args = { "number", "number" } }, function(player, pitch, flags)
+		local ent = entity(player)
+		if not ent or not ent.alive then
+			return
+		end
+		local char, s = ent.char, ent.state
+		pitch = math.clamp(pitch, -1.5, 1.5)
+		s.pitch = pitch
+		local crouch, sprint = bit32.band(flags, 1) ~= 0, bit32.band(flags, 2) ~= 0
+		local aim, slow = bit32.band(flags, 4) ~= 0, bit32.band(flags, 8) ~= 0
+		sprint = sprint and Vitals.canSprint(char)
+		if aim ~= s.aim then
+			ent.aimAt = os.clock()
+		end
+		s.crouch, s.sprint, s.aim, s.slow = crouch, sprint, aim, slow
+		char:SetAttribute("Pitch", math.round(pitch * 50) / 50)
+		char:SetAttribute("Crouch", crouch)
+		char:SetAttribute("Sprint", sprint)
+		char:SetAttribute("Aim", aim)
+		char:SetAttribute("Slow", slow)
+		local yaw = ent.root.CFrame.Rotation
+		AntiCheat.looked(player, (yaw * CFrame.Angles(pitch, 0, 0)).LookVector)
+	end)
+
+	bind("Fire", { rate = 22, burst = 26, args = { "vector", "unit", "number", "number", "boolean" } }, function(player, origin, dir, sentAt, seed, aiming)
+		local ent = entity(player)
+		if not ent or not ent.alive or not Arsenal.canFire then
+			return
+		end
+		if not AntiCheat.shot(ent, origin, dir, sentAt) or not Arsenal.fire(ent, origin, dir, sentAt, math.floor(seed), aiming) then
+			Arsenal.sync(ent)
+		end
+	end)
+
+	bind("Reload", { rate = 3, burst = 6, args = {} }, function(player)
+		local ent = entity(player)
+		if ent then
+			Arsenal.reload(ent)
+		end
+	end)
+
+	bind("Equip", { rate = 6, burst = 12, args = { "number" } }, function(player, slot)
+		local ent = entity(player)
+		if ent and ent.alive and slot ~= ent.slot and not ent.using then
+			Arsenal.equip(ent, slot)
+		end
+	end)
+
+	bind("Optic", { rate = 2, burst = 4, args = {} }, function(player)
+		local ent = entity(player)
+		if ent then
+			Arsenal.toggleOptic(ent)
+		end
+	end)
+
+	bind("Use", { rate = 8, burst = 16, args = { "boolean" } }, function(player, on)
+		local ent = entity(player)
+		if ent and ent.alive then
+			Objective.use(ent, on)
+		end
+	end)
+
+	bind("Buy", { rate = 6, burst = 12, args = { "string" } }, function(player, id)
+		local ent = entity(player)
+		if ent then
+			local ok, why = Arsenal.buy(ent, id)
+			if not ok then
+				Net.to(player, "Announce", why or "Нельзя", "", "Deny")
+			end
+		end
+	end)
+
+	bind("Say", { rate = 0.6, burst = 4, args = { "number" } }, function(player, index)
+		local ent = entity(player)
+		if ent and ent.team and Phrases.get(index) then
+			Bots.say(ent, index)
+		end
+	end)
+
+	bind("Settings", { rate = 1, burst = 6, args = { "table" } }, function(player, raw)
+		Profile.setSettings(player, raw)
+	end)
+end
+
+-- Запуск -----------------------------------------------------------------------
+
+function Match.start()
+	Arsenal.canBuy = function(ent): boolean
+		local phase = state:GetAttribute("Phase")
+		return ent.team ~= nil and (phase == "Freeze" or (phase == "Live" and os.clock() < buyUntil))
+	end
+	showScore()
+	state:SetAttribute("Map", "")
+	state:SetAttribute("Mode", "")
+	World.unload()
+	bindRemotes()
+	AntiCheat.start()
+
+	Damage.Died:Connect(function(ent)
+		Objective.dropFrom(ent)
+		ent.kept = false
+		countAlive()
+		-- клиенты успевают снять с тела копию для тряпичной куклы
+		task.delay(0.35, function()
+			if not ent.alive then
+				Fighter.despawn(ent)
+			end
+		end)
+	end)
+	Damage.Hit:Connect(function(attacker, _ent, info)
+		if attacker.player and info.cause == "Bullet" then
+			AntiCheat.hit(attacker.player, info.zone, false)
+		end
+	end)
+
+	Players.PlayerAdded:Connect(function(player)
+		if not Entities.byPlayer[player] then
+			Entities.addPlayer(player)
+			Profile.load(player)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		local ent = Entities.byPlayer[player]
+		votes[player] = nil
+		if ent then
+			Objective.dropFrom(ent)
+			Entities.remove(ent)
+		end
+		Profile.drop(player)
+	end)
+	for _, player in Players:GetPlayers() do
+		if not Entities.byPlayer[player] then
+			Entities.addPlayer(player)
+			task.spawn(Profile.load, player)
+		end
+	end
+
+	RunService.Heartbeat:Connect(function(dt)
+		Hitbox.record(workspace:GetServerTimeNow())
+		Bullets.step(dt)
+		Damage.step(dt)
+		Objective.step(dt)
+		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")
+	end)
+
+	task.spawn(function()
+		while true do
+			local map, mode = lobby()
+			local ok, err = pcall(playMatch, map, mode)
+			if not ok then
+				warn("[Матч] остановлен из-за ошибки: " .. tostring(err))
+			end
+			cleanUp()
+		end
+	end)
+end
+
+return Match

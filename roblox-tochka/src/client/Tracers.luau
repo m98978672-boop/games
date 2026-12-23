@@ -1,0 +1,210 @@
+--[[
+	Видимые пули. Каждая летит по той же траектории, что и серверная: светящийся брусок
+	и тающий след за ним. Пролёт рядом с головой слышно и видно по вздрогнувшей камере.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Ballistics = require(Shared.Ballistics)
+local Sounds = require(Shared.Sounds)
+local Audio = require(script.Parent.Audio)
+local FX = require(script.Parent.FX)
+local Cam = require(script.Parent.Cam)
+
+local Tracers = {}
+
+local AWAY = CFrame.new(0, -5000, 0)
+local flying = {}
+local spare = {}
+
+local world = RaycastParams.new()
+world.FilterType = Enum.RaycastFilterType.Exclude
+world.CollisionGroup = "Bullets"
+local bodies = RaycastParams.new()
+bodies.FilterType = Enum.RaycastFilterType.Include
+
+local LOOK = {
+	Pistol = { 0.08, 1, Color3.fromRGB(255, 214, 140) },
+	SMG = { 0.08, 1.2, Color3.fromRGB(255, 206, 128) },
+	AR = { 0.09, 1.7, Color3.fromRGB(255, 196, 108) },
+	MG = { 0.11, 2.2, Color3.fromRGB(255, 176, 84) },
+	Rifle = { 0.11, 2.4, Color3.fromRGB(255, 226, 170) },
+}
+
+local function take()
+	local pair = table.remove(spare)
+	if not pair then
+		local slug = FX.part("Bullet")
+		slug.Material = Enum.Material.Neon
+		local wake = FX.part("Wake")
+		wake.Material = Enum.Material.Neon
+		wake.Color = Color3.fromRGB(230, 226, 214)
+		pair = { slug = slug, wake = wake }
+	end
+	return pair
+end
+
+-- muzzle — откуда пуля видна глазом: она вылетает из ствола и плавно выходит на линию прицела
+function Tracers.fire(def, origin: Vector3, dir: Vector3, seed: number, muzzle: Vector3, own: boolean)
+	if #flying > 90 then
+		return
+	end
+	local look = LOOK[def.Class] or LOOK.AR
+	local pair = take()
+	pair.slug.Color = look[3]
+	pair.slug.Transparency = 0
+	table.insert(flying, {
+		pair = pair,
+		def = def,
+		width = look[1],
+		length = look[2],
+		pos = origin,
+		vel = dir * def.Speed,
+		shift = muzzle - origin,
+		dist = 0,
+		seed = seed,
+		power = def.Pen,
+		bounces = 0,
+		own = own,
+		heard = own,
+		tail = muzzle,
+		trail = {},
+		age = 0,
+		dead = false,
+		fade = 0,
+	})
+end
+
+local function shown(b, pos: Vector3): Vector3
+	local k = 1 - math.clamp(b.dist / 45, 0, 1)
+	return pos + b.shift * (k * k)
+end
+
+local function strike(b, hit: RaycastResult, dir: Vector3)
+	local surface = Ballistics.surface(hit.Material)
+	local part = hit.Instance :: BasePart
+	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.5, 2.4))
+	local liquid = part:GetAttribute("Liquid")
+	if liquid then
+		FX.leak(hit.Position, hit.Normal, liquid)
+	end
+end
+
+local function advance(b, dt: number)
+	local to, vel = Ballistics.step(b.pos, b.vel, dt)
+	local from = b.pos
+	for _ = 1, 5 do
+		local seg = to - from
+		if seg.Magnitude < 1e-3 then
+			break
+		end
+		local dir = seg.Unit
+		local hit = workspace:Raycast(from, seg, world)
+		local body = if b.dist > 5 then workspace:Raycast(from, seg, bodies) else nil
+		local stop = if hit then hit.Position else to
+		if body and (body.Position - from).Magnitude < (stop - from).Magnitude then
+			b.pos = body.Position
+			b.dist += (body.Position - from).Magnitude
+			b.dead = true
+			return
+		end
+		if not b.heard then
+			local camera = workspace.CurrentCamera
+			local near, at = Ballistics.pointToSegment(camera.CFrame.Position, from, stop)
+			if near < 10 then
+				b.heard = true
+				Audio.at(Sounds.Whiz, at, { volume = 1.2 - near * 0.07, max = 40, min = 5, wall = false })
+				if b.def.Speed > 600 then
+					Audio.at(Sounds.Crack, at, { volume = 0.9 - near * 0.05, max = 50, min = 6, wall = false })
+				end
+				Cam.shake((1 - near / 10) * 0.35)
+			end
+		end
+		b.dist += (stop - from).Magnitude
+		if not hit then
+			break
+		end
+		local what, power, thick = Ballistics.interact(hit, dir, b.power, b.seed + b.bounces)
+		b.bounces += 1
+		strike(b, hit, dir)
+		if what == "ricochet" and b.bounces < 4 then
+			local out = Ballistics.reflect(dir, hit.Normal)
+			Audio.at(Sounds.Ricochet, hit.Position, { max = 110, min = 7 })
+			FX.sparks(hit.Position, out)
+			vel = out * (vel.Magnitude * 0.6)
+			from = hit.Position + hit.Normal * 0.03
+			to = from + out * ((to - hit.Position).Magnitude * 0.6)
+			b.power = power
+			b.shift = Vector3.zero
+			b.tail = hit.Position
+		elseif what == "pass" and b.bounces < 6 then
+			b.power = power
+			from = hit.Position + dir * (thick + 0.03)
+			-- выходное отверстие
+			FX.impact(from, dir, Ballistics.surface(hit.Material).fx, (hit.Instance :: BasePart).Color, -dir, 0.6)
+			if (from - hit.Position).Magnitude > (to - hit.Position).Magnitude then
+				to = from
+			end
+		else
+			b.pos = hit.Position
+			b.dead = true
+			return
+		end
+	end
+	b.pos, b.vel = to, vel
+	if b.dist > Ballistics.MaxDistance then
+		b.dead = true
+	end
+end
+
+function Tracers.step(dt: number)
+	dt = math.min(dt, 0.05)
+	local characters = workspace:FindFirstChild("Characters") :: Instance
+	world.FilterDescendantsInstances = { FX.Folder, characters, workspace.CurrentCamera :: Instance }
+	bodies.FilterDescendantsInstances = { characters }
+	for i = #flying, 1, -1 do
+		local b = flying[i]
+		b.age += dt
+		if not b.dead then
+			advance(b, dt)
+		else
+			b.fade += dt
+		end
+		local head = shown(b, b.pos)
+		-- хвост отстаёт на 0,07 с: по нему видно путь пули
+		table.insert(b.trail, { b.age, head })
+		while #b.trail > 1 and b.trail[1][1] < b.age - 0.07 do
+			b.tail = b.trail[1][2]
+			table.remove(b.trail, 1)
+		end
+		local slug, wake = b.pair.slug, b.pair.wake
+		local line = head - b.tail
+		if line.Magnitude > 0.2 then
+			wake.Size = Vector3.new(0.045, 0.045, line.Magnitude)
+			wake.CFrame = CFrame.lookAt(b.tail + line / 2, head)
+			wake.Transparency = 0.72 + math.min(0.28, b.fade * 2.2)
+		end
+		if b.dead then
+			slug.CFrame = AWAY
+			if b.fade > 0.13 then
+				wake.CFrame = AWAY
+				table.insert(spare, b.pair)
+				table.remove(flying, i)
+			end
+		else
+			slug.Size = Vector3.new(b.width, b.width, b.length)
+			local dir = if line.Magnitude > 0.2 then line.Unit else b.vel.Unit
+			slug.CFrame = CFrame.lookAt(head - dir * b.length * 0.5, head)
+		end
+	end
+end
+
+function Tracers.clear()
+	for _, b in flying do
+		b.pair.slug.CFrame = AWAY
+		b.pair.wake.CFrame = AWAY
+		table.insert(spare, b.pair)
+	end
+	table.clear(flying)
+end
+
+return Tracers

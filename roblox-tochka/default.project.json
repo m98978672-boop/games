@@ -1,0 +1,70 @@
+{
+  "name": "Tochka",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 120,
+        "StreamingEnabled": false,
+        "FallenPartsDestroyHeight": -300,
+        "RejectCharacterDeletions": "Enabled",
+        "FilteringEnabled": true
+      },
+      "Lobby": { "$path": "build/Lobby.rbxm" },
+      "ReadMe": { "$path": "build/ReadMe.rbxm" }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 19.4,
+        "Brightness": 1.2,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 0.6,
+        "EnvironmentSpecularScale": 0.6,
+        "ShadowSoftness": 0.25
+      }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": { "CharacterAutoLoads": false, "RespawnTime": 5 }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Server": { "$path": "src/server" }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Maps": { "$path": "build/Maps.rbxm" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$properties": {
+        "CameraMode": "LockFirstPerson",
+        "CameraMaxZoomDistance": 0.5,
+        "CameraMinZoomDistance": 0.5,
+        "LoadCharacterAppearance": false,
+        "CharacterJumpHeight": 4.4,
+        "CharacterUseJumpPower": false
+      },
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": { "$path": "src/client" },
+        "RbxCharacterSounds": { "$path": "src/empty.client.luau" }
+      }
+    },
+    "SoundService": {
+      "$className": "SoundService",
+      "$properties": { "RespectFilteringEnabled": true, "DistanceFactor": 3.33 }
+    },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$properties": { "ChatVersion": "TextChatService" }
+    }
+  }
+}

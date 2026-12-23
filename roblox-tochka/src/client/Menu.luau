@@ -1,0 +1,553 @@
+--[[
+	Лобби: сцена с двумя бойцами, выбор режима, карты и стороны, витрина оружия,
+	статистика и настройки. Открывается на входе и по M во время матча.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Maps = require(Shared.Maps)
+local Rig = require(Shared.Rig)
+local Pose = require(Shared.Pose)
+local Weapons = require(Shared.Weapons)
+local GunModels = require(Shared.GunModels)
+local Sounds = require(Shared.Sounds)
+local State = require(script.Parent.State)
+local UI = require(script.Parent.UI)
+local Audio = require(script.Parent.Audio)
+local Cam = require(script.Parent.Cam)
+local FX = require(script.Parent.FX)
+
+local Menu = {}
+
+local C, F = UI.C, UI.F
+local root, screen, panel
+local tabs, pages = {}, {}
+local current = "Play"
+local stats = { wins = 0, matches = 0, kills = 0, deaths = 0, heads = 0 }
+local stage: any
+local actors = {}
+local show = { id = "AKM", parts = {} :: { any }, model = nil :: any }
+local wantCam, wantFov = CFrame.new(0, 600, 0), 50
+
+local function button(parent, x, y, w, h, text, size, props, fn)
+	props = props or {}
+	props.Position, props.Size, props.Text, props.TextSize, props.Parent = UDim2.fromOffset(x, y), UDim2.fromOffset(w, h), text, size, parent
+	props.BackgroundTransparency = props.BackgroundTransparency or 0
+	props.BackgroundColor3 = props.BackgroundColor3 or C.raised
+	local b = UI.new("TextButton", props)
+	b.MouseEnter:Connect(function()
+		Audio.ui("hover")
+	end)
+	b.Activated:Connect(function()
+		Audio.ui("click")
+		fn(b)
+	end)
+	return b
+end
+
+-- Сцена -----------------------------------------------------------------------------
+
+local function marker(name: string): CFrame
+	local markers = stage and stage:FindFirstChild("Markers")
+	local part = markers and markers:FindFirstChild(name) :: BasePart?
+	return if part then part.CFrame else CFrame.new(0, 600, 0)
+end
+
+local function buildActor(team: string, vest: string, gunId: string, at: CFrame, seed: number)
+	local char = Rig.build({ Name = "Витрина", Team = team, Vest = vest, Seed = seed })
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum:Destroy()
+	end
+	for _, d in char:GetDescendants() do
+		if d:IsA("Motor6D") then
+			d:Destroy()
+		end
+	end
+	local gun = GunModels.world(gunId)
+	local pts = GunModels.points(gunId)
+	local weld = Instance.new("Weld")
+	weld.Part0 = char:FindFirstChild("RightHand") :: BasePart
+	weld.Part1 = gun.PrimaryPart
+	weld.C0 = (CFrame.new(pts.right) * Pose.HandRight):Inverse()
+	weld.Parent = gun.PrimaryPart
+	gun.Parent = char
+	for name in Rig.Sizes do
+		(char:FindFirstChild(name) :: BasePart).Anchored = true
+	end
+	for _, d in char:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+		end
+	end
+	char.Parent = FX.Folder
+	table.insert(actors, { char = char, at = at * CFrame.new(0, 3, 0), pts = pts, seed = seed })
+end
+
+local function stepActors()
+	local t = os.clock()
+	for _, a in actors do
+		local pose = Pose.solve({ t = t + a.seed * 4, ready = 0.12 + math.sin(t * 0.3 + a.seed) * 0.05, gun = a.pts, pitch = math.sin(t * 0.4 + a.seed) * 0.04, stress = 0 })
+		for name, cf in pose do
+			local part = a.char:FindFirstChild(name)
+			if part then
+				part.CFrame = a.at * cf
+			end
+		end
+	end
+end
+
+local function showGun(id: string)
+	show.id = id
+	if show.model then
+		show.model:Destroy()
+		show.model = nil
+	end
+	if not Weapons.get(id) then
+		return
+	end
+	local def = Weapons.get(id)
+	local model, parts = GunModels.view(id, if def.Optic and def.Optic.Default then def.Optic.Kind else nil)
+	for _, p in parts do
+		p.part.Size = p.size * 1.7
+		p.part.CastShadow = true
+	end
+	model.Parent = FX.Folder
+	show.model, show.parts = model, parts
+end
+
+local function stepGun()
+	if not show.model then
+		return
+	end
+	local pts = GunModels.points(show.id)
+	local mid = CFrame.new(0, 0.1, -pts.muzzle.Z * 0.5 * 1.7 * 0.62)
+	local at = marker("GunSpot") * CFrame.Angles(0, os.clock() * 0.45, 0) * CFrame.Angles(math.rad(6), 0, 0) * mid
+	for _, p in show.parts do
+		p.part.CFrame = at * CFrame.new(p.cf.Position * 1.7) * p.cf.Rotation
+	end
+end
+
+-- Вкладка «Играть» -----------------------------------------------------------------------
+
+local play = {}
+local picked = { mode = "Auto", map = nil :: string?, team = "Auto" }
+
+local function buildPlay(page)
+	UI.text(page, 0, 0, 600, 30, "Режим", 24, { FontFace = F.bold })
+	play.modes, play.maps, play.teams = {}, {}, {}
+	local list = { { "Auto", "Как задумана карта", "Режим подберётся под выбранную карту." } }
+	for _, id in Maps.ModeOrder do
+		table.insert(list, { id, Maps.Modes[id].Name, Maps.Modes[id].Info })
+	end
+	for i, m in list do
+		local b = button(page, 0, 38 + (i - 1) * 64, 640, 58, "", 1, {}, function()
+			picked.mode = m[1]
+			Net.send("Vote", picked.map, m[1])
+		end)
+		UI.box(b, 0, 0, 5, 58, { Name = "Mark", BackgroundColor3 = C.T })
+		UI.text(b, 20, 6, 480, 26, m[2], 22, { FontFace = F.bold })
+		UI.text(b, 20, 30, 560, 22, m[3], 17, { TextColor3 = C.dim })
+		play.modes[m[1]] = { b = b, votes = UI.text(b, 560, 0, 62, 34, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
+	end
+	UI.text(page, 0, 312, 600, 30, "Карта", 24, { FontFace = F.bold })
+	for i, id in Maps.Order do
+		local map = Maps.get(id)
+		local b = button(page, 0, 350 + (i - 1) * 64, 640, 58, "", 1, {}, function()
+			picked.map = id
+			Net.send("Vote", id, picked.mode)
+		end)
+		UI.box(b, 0, 0, 5, 58, { Name = "Mark", BackgroundColor3 = C.T })
+		UI.text(b, 20, 6, 480, 26, map.Name .. "  ·  " .. Maps.Modes[map.Main].Name, 22, { FontFace = F.bold })
+		UI.text(b, 20, 30, 590, 22, map.Info, 16, { TextColor3 = C.dim, TextTruncate = Enum.TextTruncate.AtEnd })
+		play.maps[id] = { b = b, votes = UI.text(b, 560, 0, 62, 34, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
+	end
+	UI.text(page, 0, 686, 600, 30, "Сторона", 24, { FontFace = F.bold })
+	for i, t in { { "T", Config.Teams.T.Name, C.T }, { "Auto", "Любая", C.text }, { "G", Config.Teams.G.Name, C.G } } do
+		play.teams[t[1]] = button(page, (i - 1) * 216, 724, 208, 50, t[2], 21, { FontFace = F.bold, TextColor3 = t[3] }, function()
+			picked.team = t[1]
+			Net.send("Team", t[1])
+		end)
+	end
+	play.go = button(page, 0, 800, 640, 74, "В бой", 34, { FontFace = F.bold, BackgroundColor3 = C.T, TextColor3 = Color3.fromRGB(24, 18, 12) }, function()
+		local card = State.card()
+		if not card then
+			return
+		end
+		if State.current() == "Lobby" then
+			Net.send("Team", picked.team)
+			Net.send("Ready", not card:GetAttribute("Ready"))
+		elseif State.team() then
+			Menu.open(false)
+		else
+			Net.send("Team", picked.team)
+			Menu.open(false)
+		end
+	end)
+	play.note = UI.text(page, 0, 882, 640, 28, "", 20, { TextColor3 = C.dim })
+end
+
+local function paint(set, chosen)
+	for id, item in set do
+		local b = if typeof(item) == "Instance" then item else item.b
+		local on = id == chosen
+		b.BackgroundColor3 = if on then Color3.fromRGB(62, 58, 48) else C.raised
+		b.BackgroundTransparency = if on then 0 else 0.25
+		local mark = b:FindFirstChild("Mark")
+		if mark then
+			mark.Visible = on
+		end
+	end
+end
+
+local function stepPlay()
+	paint(play.modes, picked.mode)
+	paint(play.maps, picked.map)
+	paint(play.teams, picked.team)
+	for id, item in play.modes do
+		local n = State.match:GetAttribute("Vote_" .. id) or 0
+		item.votes.Text = if n > 0 then tostring(n) else ""
+	end
+	for id, item in play.maps do
+		local n = State.match:GetAttribute("Vote_" .. id) or 0
+		item.votes.Text = if n > 0 then tostring(n) else ""
+	end
+	local phase = State.current()
+	local card = State.card()
+	if phase == "Lobby" then
+		local ready, total = 0, 0
+		for _, c in State.roster:GetChildren() do
+			if not c:GetAttribute("Bot") then
+				total += 1
+				ready += if c:GetAttribute("Ready") then 1 else 0
+			end
+		end
+		local mine = card and card:GetAttribute("Ready")
+		local ends = State.match:GetAttribute("EndsAt") or 0
+		play.go.Text = if mine then "Отменить" else "В бой"
+		play.go.BackgroundColor3 = if mine then C.raised else C.T
+		play.go.TextColor3 = if mine then C.text else Color3.fromRGB(24, 18, 12)
+		play.note.Text = if ends > 0 then ("Готовы %d из %d. Старт через %d"):format(ready, total, math.max(0, math.ceil(ends - State.now()))) else ("Готовы %d из %d. Пустые места займут боты."):format(ready, total)
+	else
+		local map = Maps.get(State.match:GetAttribute("Map"))
+		play.go.Text = if State.team() then "Вернуться в бой" else "Войти в матч"
+		play.go.BackgroundColor3 = C.T
+		play.go.TextColor3 = Color3.fromRGB(24, 18, 12)
+		play.note.Text = ("Идёт матч: %s, счёт %d : %d"):format(map and map.Name or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0)
+	end
+end
+
+-- Вкладка «Арсенал» ----------------------------------------------------------------------------
+
+local arsenal = { team = "T", cat = 2, rows = {} }
+
+local BARS = {
+	{ "Урон", function(d)
+		return d.Damage / 125
+	end },
+	{ "Темп", function(d)
+		return d.Rpm / 1050
+	end },
+	{ "Точность", function(d)
+		return 1 - math.clamp(d.Aim / 0.95, 0, 0.95)
+	end },
+	{ "Пробитие", function(d)
+		return d.Pen / 3.4
+	end },
+	{ "Подвижность", function(d)
+		return (d.Weight - 0.72) / 0.28
+	end },
+}
+
+local function refreshArsenal()
+	for _, row in arsenal.rows do
+		row:Destroy()
+	end
+	table.clear(arsenal.rows)
+	local ids = Weapons.Order[arsenal.team][arsenal.cat]
+	if not table.find(ids, show.id) then
+		show.id = ids[1]
+	end
+	for i, id in ids do
+		local def = Weapons.any(id)
+		local on = id == show.id
+		local b = button(arsenal.list, 0, (i - 1) * 56, 640, 50, "", 1, { BackgroundColor3 = if on then Color3.fromRGB(62, 58, 48) else C.raised, BackgroundTransparency = if on then 0 else 0.25 }, function()
+			showGun(id)
+			refreshArsenal()
+		end)
+		UI.text(b, 18, 0, 420, 50, def.Name, 23, { FontFace = F.bold })
+		UI.text(b, 440, 0, 180, 50, if def.Price == 0 then "бесплатно" else def.Price .. " $", 20, { TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim })
+		table.insert(arsenal.rows, b)
+	end
+	local def = Weapons.any(show.id)
+	arsenal.name.Text = def.Name
+	arsenal.info.Text = def.Info
+	for i, bar in arsenal.bars do
+		bar.frame.Visible = not def.IsVest
+		if not def.IsVest then
+			UI.tween(bar.fill, 0.25, { Size = UDim2.fromScale(math.clamp(BARS[i][2](def), 0.03, 1), 1) })
+		end
+	end
+	arsenal.spec.Text = if def.IsVest then ("Гасит %d%% урона · прочность %d · скорость %d%%%s"):format(def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "") else ("%s · %d в магазине · %d в запасе"):format(def.Caliber, def.Mag, def.Reserve)
+	for id, b in arsenal.teams do
+		b.BackgroundTransparency = if id == arsenal.team then 0 else 0.6
+	end
+	for id, b in arsenal.cats do
+		b.BackgroundTransparency = if id == arsenal.cat then 0 else 0.6
+	end
+end
+
+local function buildArsenal(page)
+	arsenal.teams, arsenal.cats, arsenal.bars = {}, {}, {}
+	for i, team in { "T", "G" } do
+		arsenal.teams[team] = button(page, (i - 1) * 324, 0, 316, 46, Config.Teams[team].Name, 21, { FontFace = F.bold, TextColor3 = if team == "T" then C.T else C.G }, function()
+			arsenal.team = team
+			showGun(Weapons.Order[team][arsenal.cat][1])
+			refreshArsenal()
+		end)
+	end
+	for i, cat in Weapons.Categories do
+		arsenal.cats[i] = button(page, 0, 60 + (i - 1) * 44, 640, 40, i .. "   " .. cat.Name, 19, { TextXAlignment = Enum.TextXAlignment.Left, Pad = { 18, 0 } }, function()
+			arsenal.cat = i
+			showGun(Weapons.Order[arsenal.team][i][1])
+			refreshArsenal()
+		end)
+	end
+	arsenal.list = UI.box(page, 0, 296, 640, 340, { BackgroundTransparency = 1 })
+	arsenal.name = UI.text(page, 0, 648, 640, 44, "", 36, { FontFace = F.bold })
+	arsenal.spec = UI.text(page, 0, 690, 640, 26, "", 19, { TextColor3 = C.dim })
+	arsenal.info = UI.text(page, 0, 716, 640, 50, "", 20, { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	for i, bar in BARS do
+		local y = 774 + (i - 1) * 28
+		local f = UI.box(page, 0, y, 640, 24, { BackgroundTransparency = 1 })
+		UI.text(f, 0, 0, 180, 24, bar[1], 19, { TextColor3 = C.dim })
+		local back = UI.box(f, 190, 8, 450, 8, { BackgroundColor3 = C.raised })
+		arsenal.bars[i] = { frame = f, fill = UI.box(back, 0, 0, 0, 8, { BackgroundColor3 = C.text }) }
+	end
+end
+
+-- Статистика и настройки ----------------------------------------------------------------------------
+
+local statLabels = {}
+local function buildStats(page)
+	local rows = { { "matches", "Матчей" }, { "wins", "Побед" }, { "kills", "Устранений" }, { "heads", "Из них в голову" }, { "deaths", "Гибелей" }, { "ratio", "Устранений на гибель" } }
+	for i, r in rows do
+		local f = UI.box(page, 0, (i - 1) * 76, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
+		UI.text(f, 22, 0, 400, 68, r[2], 23, {})
+		statLabels[r[1]] = UI.text(f, 400, 0, 218, 68, "0", 36, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right })
+	end
+	UI.text(page, 0, 470, 640, 60, "Статистика сохраняется между играми, если в опубликованном плейсе включён доступ к DataStore.", 18, { TextColor3 = C.dim, TextWrapped = true })
+end
+
+local function refreshStats()
+	for key, label in statLabels do
+		if key == "ratio" then
+			label.Text = ("%.2f"):format(stats.kills / math.max(1, stats.deaths))
+		else
+			label.Text = tostring((stats :: any)[key] or 0)
+		end
+	end
+end
+
+local saveAt = 0
+local function changed()
+	State.Settings:Fire()
+	saveAt = os.clock() + 1
+end
+
+local function buildSettings(page)
+	local y = 0
+	local function slider(key, name, min, max, step, format)
+		local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
+		UI.text(f, 22, 0, 300, 68, name, 22, {})
+		local value = UI.text(f, 330, 0, 120, 68, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Center })
+		local function draw()
+			value.Text = format:format((State.settings :: any)[key])
+		end
+		for i, d in { -1, 1 } do
+			button(f, 470 + (i - 1) * 80, 10, 72, 48, if d < 0 then "−" else "+", 30, { BackgroundColor3 = C.line }, function()
+				local s = State.settings :: any
+				s[key] = math.clamp(math.round((s[key] + d * step) / step) * step, min, max)
+				draw()
+				changed()
+			end)
+		end
+		draw()
+		State.Settings:Connect(draw)
+		y += 76
+	end
+	local function toggle(key, name, note)
+		local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
+		UI.text(f, 22, if note then 8 else 0, 430, if note then 30 else 68, name, 22, {})
+		if note then
+			UI.text(f, 22, 36, 440, 24, note, 16, { TextColor3 = C.dim })
+		end
+		local b
+		local function draw()
+			local on = (State.settings :: any)[key]
+			b.Text = if on then "Вкл" else "Выкл"
+			b.TextColor3 = if on then Color3.fromRGB(24, 18, 12) else C.text
+			b.BackgroundColor3 = if on then C.T else C.line
+		end
+		b = button(f, 470, 10, 152, 48, "", 22, { FontFace = F.bold }, function()
+			local s = State.settings :: any
+			s[key] = not s[key]
+			draw()
+			changed()
+		end)
+		draw()
+		State.Settings:Connect(draw)
+		y += 76
+	end
+	slider("sens", "Чувствительность мыши", 0.05, 3, 0.05, "%.2f")
+	slider("fov", "Угол обзора", 70, 100, 2, "%d°")
+	slider("volume", "Громкость", 0, 1, 0.1, "%.1f")
+	slider("edge", "Затемнение по краям", 0.3, 1, 0.05, "%.2f")
+	toggle("cross", "Прицел в центре")
+	toggle("marks", "Отметки попаданий")
+	toggle("bob", "Качание камеры", "Выключите, если укачивает")
+	toggle("fluids", "Жидкости и отрывы", "Без них вместо капель — пыль")
+end
+
+-- Каркас ------------------------------------------------------------------------------------------------
+
+local function select(name: string)
+	current = name
+	for id, page in pages do
+		page.Visible = id == name
+	end
+	for id, tab in tabs do
+		tab.TextColor3 = if id == name then C.text else C.dim
+		tab.Bar.Visible = id == name
+	end
+	if name == "Arsenal" then
+		showGun(show.id)
+		refreshArsenal()
+	elseif show.model then
+		show.model:Destroy()
+		show.model = nil
+	end
+	refreshStats()
+end
+
+function Menu.open(on: boolean)
+	State.menu = on
+	State.buy = false
+	screen.Enabled = on
+	State.Menu:Fire(on)
+	if on then
+		select(current)
+	else
+		if show.model then
+			show.model:Destroy()
+			show.model = nil
+		end
+	end
+end
+
+function Menu.toggle()
+	if State.menu then
+		if State.current() ~= "Lobby" and State.team() then
+			Menu.open(false)
+		end
+	else
+		Menu.open(true)
+	end
+end
+
+function Menu.step(dt: number)
+	if saveAt > 0 and os.clock() > saveAt then
+		saveAt = 0
+		Net.send("Settings", State.settings)
+	end
+	if not State.menu then
+		return
+	end
+	stepActors()
+	stepGun()
+	local t = os.clock()
+	local target = marker(if current == "Arsenal" then "CamGun" else "CamHome")
+	wantFov = if current == "Arsenal" then 40 else 46
+	local k = 1 - math.exp(-dt * 4)
+	wantCam = wantCam:Lerp(target * CFrame.new(math.sin(t * 0.23) * 0.25, math.sin(t * 0.31) * 0.12, 0) * CFrame.Angles(math.sin(t * 0.27) * 0.004, math.sin(t * 0.19) * 0.008, 0), k)
+	Cam.menuCF = wantCam
+	Cam.menuFov += (wantFov - Cam.menuFov) * k
+	if current == "Play" then
+		stepPlay()
+	end
+	Audio.loop("Music", Sounds.Music, 1)
+end
+
+function Menu.start()
+	stage = workspace:WaitForChild("Lobby", 10)
+	root, screen = UI.screen("Menu", 20)
+
+	-- мягкое затемнение под текстом слева и панелью справа
+	for _, side in { { 0, 0, 0 }, { 1, 1, 180 } } do
+		local shade = UI.new("Frame", { Size = UDim2.new(0, 900, 1, 0), Position = UDim2.fromScale(side[1], 0), AnchorPoint = Vector2.new(side[2], 0), BackgroundColor3 = C.back, Parent = root })
+		local g = Instance.new("UIGradient")
+		g.Rotation = side[3]
+		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(0.6, 0.45), NumberSequenceKeypoint.new(1, 1) })
+		g.Parent = shade
+	end
+
+	UI.text(root, 84, 78, 700, 130, Config.Title, 132, { FontFace = F.bold })
+	UI.text(root, 90, 208, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	for i, tab in { { "Play", "Играть" }, { "Arsenal", "Арсенал" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
+		local b = button(root, 84, 320 + (i - 1) * 74, 380, 64, tab[2], 40, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
+			select(tab[1])
+		end)
+		UI.box(b, -22, 14, 6, 38, { Name = "Bar", BackgroundColor3 = C.T })
+		tabs[tab[1]] = b
+	end
+	local leave = button(root, 84, 640, 260, 48, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
+		Net.send("Leave")
+	end)
+	UI.text(root, 90, 0, 760, 90, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C или Ctrl — присесть\nЛКМ — огонь, ПКМ — прицел, T — снять оптику, R — перезарядка, F — осмотр\nV — быстрый чат, B — закупка, E — заряд, Tab — таблица, M — меню", 18, { Position = UDim2.new(0, 90, 1, -130), TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+
+	panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
+	for _, id in { "Play", "Arsenal", "Stats", "Settings" } do
+		pages[id] = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = panel })
+	end
+	buildPlay(pages.Play)
+	buildArsenal(pages.Arsenal)
+	buildStats(pages.Stats)
+	buildSettings(pages.Settings)
+
+	buildActor("T", "V6B3", "AKM", marker("StandT"), 4)
+	buildActor("G", "OTV", "M4", marker("StandG"), 7)
+	wantCam = marker("CamHome")
+
+	Net.on("Profile", function(data)
+		stats = data
+		for key, value in data.settings or {} do
+			if type((State.settings :: any)[key]) == type(value) then
+				(State.settings :: any)[key] = value
+			end
+		end
+		State.Settings:Fire()
+		refreshStats()
+	end)
+
+	State.match:GetAttributeChangedSignal("Phase"):Connect(function()
+		local phase = State.current()
+		if phase == "Lobby" then
+			Menu.open(true)
+		elseif phase == "Loading" then
+			task.wait(0.2)
+			if State.team() then
+				Menu.open(false)
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			leave.Visible = State.current() ~= "Lobby" and State.team() ~= nil
+			task.wait(0.3)
+		end
+	end)
+	Menu.open(true)
+end
+
+return Menu

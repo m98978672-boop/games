@@ -1,0 +1,129 @@
+--[[
+	ТОЧКА — все настройки игры в одном месте.
+	Сервер и клиент читают этот модуль, поэтому достаточно поменять число здесь.
+]]
+local Config = {}
+
+Config.Title = "ТОЧКА"
+
+-- Код игры опирается только на Id ("T" и "G"). Если модерации Roblox не понравится
+-- название команды, поменяйте Name и Short — больше ничего трогать не нужно.
+Config.Teams = {
+	T = {
+		Id = "T",
+		Enemy = "G",
+		Name = "Террористы",
+		Short = "ТЕР",
+		Color = Color3.fromRGB(222, 134, 58),
+		Skin = Color3.fromRGB(206, 160, 124),
+		Uniforms = {
+			{ Jacket = Color3.fromRGB(92, 80, 58), Pants = Color3.fromRGB(62, 62, 50), Mask = Color3.fromRGB(34, 34, 36), Gloves = Color3.fromRGB(48, 42, 36), Boots = Color3.fromRGB(36, 31, 27), Vest = Color3.fromRGB(78, 84, 56) },
+			{ Jacket = Color3.fromRGB(74, 78, 56), Pants = Color3.fromRGB(72, 64, 50), Mask = Color3.fromRGB(116, 100, 74), Gloves = Color3.fromRGB(40, 38, 34), Boots = Color3.fromRGB(44, 36, 28), Vest = Color3.fromRGB(88, 78, 54) },
+			{ Jacket = Color3.fromRGB(52, 52, 54), Pants = Color3.fromRGB(80, 74, 60), Mask = Color3.fromRGB(44, 40, 38), Gloves = Color3.fromRGB(58, 48, 38), Boots = Color3.fromRGB(30, 28, 26), Vest = Color3.fromRGB(70, 74, 52) },
+		},
+	},
+	G = {
+		Id = "G",
+		Enemy = "T",
+		Name = "Силы правительства",
+		Short = "СПР",
+		Color = Color3.fromRGB(88, 148, 214),
+		Skin = Color3.fromRGB(222, 178, 144),
+		Uniforms = {
+			{ Jacket = Color3.fromRGB(60, 76, 88), Pants = Color3.fromRGB(48, 58, 68), Mask = Color3.fromRGB(42, 48, 54), Gloves = Color3.fromRGB(32, 34, 38), Boots = Color3.fromRGB(26, 27, 30), Vest = Color3.fromRGB(38, 46, 54) },
+			{ Jacket = Color3.fromRGB(70, 82, 86), Pants = Color3.fromRGB(56, 64, 70), Mask = Color3.fromRGB(52, 58, 62), Gloves = Color3.fromRGB(36, 38, 40), Boots = Color3.fromRGB(28, 28, 30), Vest = Color3.fromRGB(44, 52, 58) },
+		},
+	},
+}
+
+Config.Match = {
+	WinsToFinish = 8, -- матч идёт, пока одна из команд не возьмёт 8 раундов
+	LobbyCountdown = 12,
+	LoadTime = 4,
+	FreezeTime = 10,
+	RoundTime = 135,
+	RoundEndTime = 6,
+	MatchEndTime = 14,
+	PlantTime = 3.4,
+	DefuseTime = 7,
+	BombTime = 40,
+	HoldTime = 55, -- сколько секунд в сумме террористы должны продержать точку
+	BlastRadius = 62,
+	StartMoney = 3000,
+	WinMoney = 3200,
+	LossMoney = 2100,
+	KillMoney = 300,
+	ObjectiveMoney = 500,
+	MaxMoney = 16000,
+	FriendlyFire = false,
+}
+
+Config.Bots = {
+	Enabled = true,
+	TeamSize = 5, -- каждая команда добирается ботами до этого числа
+	Skill = 0.45, -- 0 — мажут, 1 — почти не ошибаются
+	Names = {
+		T = { "Шрам", "Кремень", "Барс", "Ворон", "Ржавый", "Гроза", "Молот", "Тень", "Сыч", "Дизель" },
+		G = { "Альфа-1", "Гранит", "Сокол", "Бастион", "Вектор", "Рубин", "Щит", "Маяк", "Кедр-5", "Полюс" },
+	},
+}
+
+Config.Move = {
+	Run = 12.5,
+	Sprint = 18.5,
+	Slow = 6.5, -- тихий шаг, почти без звука
+	Crouch = 6,
+	Aim = 7.5,
+	Down = 2.2, -- сбит с ног
+	JumpHeight = 4.4,
+	StaminaDrain = 0.16,
+	StaminaRegen = 0.12,
+}
+
+-- «Жидкости» и отрывы сделаны игрушечными: кубические капли и детали, которые
+-- отстёгиваются. Реалистичная кровь и отрыв головы переводят игру в рейтинг 18+.
+Config.Gore = {
+	Fluids = true,
+	Detach = true,
+	DetachHead = false, -- вместо головы слетает шлем
+	Color = Color3.fromRGB(146, 26, 34),
+	SplatTime = 24,
+	CorpseTime = 30,
+}
+
+Config.Camera = {
+	Fov = 84,
+	Sensitivity = 0.42,
+	EdgeDarkness = 0.75, -- затемнение по краям, 0…1
+	Shake = 1,
+}
+
+Config.AntiCheat = {
+	Enabled = true,
+	Kick = true,
+	Ban = true, -- в Studio баны не выдаются
+	BanSeconds = 60 * 60 * 24 * 7,
+	SetbackScore = 12, -- с этого уровня подозрений игрока возвращает назад
+	KickScore = 100,
+	BanScore = 170,
+	Decay = 1.4, -- сколько очков подозрений уходит за секунду
+	MaxRewind = 0.4, -- дальше этого сервер не откатывает хитбоксы
+}
+
+Config.Keys = {
+	Reload = Enum.KeyCode.R,
+	Use = Enum.KeyCode.E,
+	Sprint = Enum.KeyCode.LeftShift,
+	Slow = Enum.KeyCode.LeftAlt,
+	Crouch = Enum.KeyCode.C,
+	CrouchAlt = Enum.KeyCode.LeftControl,
+	Optic = Enum.KeyCode.T,
+	Inspect = Enum.KeyCode.F,
+	Buy = Enum.KeyCode.B,
+	Chat = Enum.KeyCode.V,
+	Scores = Enum.KeyCode.Tab,
+	Menu = Enum.KeyCode.M,
+	Swap = Enum.KeyCode.Q,
+}
+
+return Config

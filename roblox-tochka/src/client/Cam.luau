@@ -1,0 +1,270 @@
+--[[
+	Камера от первого лица. Третьего лица в игре нет нигде: ни в бою, ни после гибели —
+	там показывается взгляд живого товарища.
+
+	Центр экрана всегда совпадает с направлением выстрела, поэтому отдача, качка и дрожь
+	двигают саму камеру, а не только картинку.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Spring = require(Shared.Spring)
+local Pose = require(Shared.Pose)
+local Vitals = require(Shared.Vitals)
+local State = require(script.Parent.State)
+
+local Cam = {}
+Cam.menuCF = CFrame.new(0, 600, 0)
+Cam.menuFov = 50
+Cam.extra = Vector2.zero -- поворот с сенсора и геймпада, в пикселях мыши
+
+local punch = Spring.new(Vector3.zero, 17, 0.6) -- отдача: вверх, вбок, крен
+local jolt = Spring.new(Vector3.zero, 28, 0.32) -- встряска
+local roll = Spring.new(0, 9, 0.75)
+local dip = Spring.new(0, 13, 0.5) -- приземление
+local rng = Random.new()
+
+local lastY: number? = nil
+local stepOff = 0
+local wasAir = false
+local deadAt: number? = nil
+local deadFrom = CFrame.identity
+local deadFloor = 0
+local spectator = { yaw = 0, pitch = 0 }
+
+function Cam.kick(up: number, side: number, own: number)
+	local k = Config.Camera.Shake
+	punch:push(Vector3.new(math.rad(up) * 30, math.rad(side) * 24 * (if rng:NextNumber() < 0.5 then -1 else 1), math.rad(side) * 12 * (rng:NextNumber() - 0.5)) * k)
+	State.pitch = math.clamp(State.pitch + math.rad(up * 0.3 * own), -1.42, 1.42)
+	State.yaw += math.rad(side * 0.22 * own) * (rng:NextNumber() - 0.5)
+end
+
+function Cam.shake(power: number)
+	jolt:push(rng:NextUnitVector() * power * 1.5 * Config.Camera.Shake)
+end
+
+function Cam.blast(pos: Vector3, radius: number)
+	local camera = workspace.CurrentCamera
+	local dist = (camera.CFrame.Position - pos).Magnitude
+	Cam.shake(math.clamp(1.4 - dist / (radius * 3), 0, 1) * 4)
+end
+
+function Cam.landed(speed: number)
+	dip:push(-math.clamp(speed * 0.09, 0, 4.5))
+end
+
+local function ease(x: number): number
+	return x * x * (3 - 2 * x)
+end
+
+local function fieldOfView(): number
+	local base = State.settings.fov
+	local k = ease(State.aimK)
+	if k > 0.001 then
+		local zoom = if State.optic then State.optic.Zoom else 1.16
+		local tight = math.deg(2 * math.atan(math.tan(math.rad(base) / 2) / zoom))
+		base += (tight - base) * k
+	end
+	return base + State.sprintK * 4
+end
+
+local function firstPerson(dt: number, camera: Camera)
+	local root = State.root
+	local settings = State.settings
+	local turn = 0
+	if not State.blocked() then
+		local d = UserInputService:GetMouseDelta() + Cam.extra
+		local k = settings.sens * 0.0032 * (camera.FieldOfView / settings.fov)
+		State.yaw = (State.yaw - d.X * k) % (math.pi * 2)
+		State.pitch = math.clamp(State.pitch - d.Y * k, -1.42, 1.42)
+		turn = d.X * k
+	end
+	Cam.extra = Vector2.zero
+	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, State.yaw, 0)
+
+	-- ступеньки не дёргают взгляд
+	local y = root.Position.Y
+	if lastY and not State.air and math.abs(y - lastY) < 1.8 then
+		stepOff += lastY - y
+	end
+	lastY = y
+	stepOff = math.clamp(stepOff * math.exp(-dt * 13), -2, 2)
+	if wasAir and not State.air then
+		Cam.landed(math.abs(root.AssemblyLinearVelocity.Y) + 14)
+	end
+	wasAir = State.air
+
+	local char = State.char
+	local bob = if settings.bob then 1 else 0.25
+	local run = math.clamp(State.speed / 14, 0, 1.3) * (1 - State.aimK * 0.7) * bob
+	local sin, cos = math.sin(State.phase), math.cos(State.phase)
+	local legL, legR = State.attr("LegL"), State.attr("LegR")
+	local limp = (legL * math.max(0, -cos) + legR * math.max(0, cos)) * math.min(run * 1.6, 1)
+	local lean = (legL * math.max(0, -cos) - legR * math.max(0, cos)) * math.min(run * 1.6, 1)
+
+	local t = os.clock()
+	local fear = Vitals.sway(char) - 1
+	local breath = math.sin(t * (1.3 + fear * 0.8)) * (0.0012 + fear * 0.0011)
+	local tremble = fear * 0.0011
+	local wild = Vector3.new(math.noise(t * 5.5, 1.3), math.noise(t * 5.1, 7.7), math.noise(t * 3, 4.4)) * tremble
+
+	roll.t = math.clamp(-turn * 1.6, -0.05, 0.05)
+	roll:step(dt)
+	dip:step(dt)
+	local p, j = punch:step(dt), jolt:step(dt)
+
+	local eye = Pose.eye(State.crouchK, State.downK)
+	local at = root.Position + Vector3.new(0, eye.Y + stepOff + dip.p * 0.22 - limp * 0.2 - math.abs(cos) * 0.07 * run, 0)
+	local cf = CFrame.new(at)
+		* CFrame.Angles(0, State.yaw, 0)
+		* CFrame.new(sin * 0.05 * run, 0, -0.22)
+		* CFrame.Angles(State.pitch, 0, 0)
+		* CFrame.Angles(
+			p.X + j.X * 0.05 + wild.X + breath - math.abs(cos) * 0.006 * run,
+			p.Y + j.Y * 0.05 + wild.Y,
+			p.Z + j.Z * 0.09 + roll.p + wild.Z + lean * 0.05 + sin * 0.008 * run + State.downK * 0.16
+		)
+	camera.CFrame = cf
+	local fov = fieldOfView()
+	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 18)
+	State.eye = cf.Position
+	State.look = cf.LookVector
+	Cam.turn = turn / math.max(dt, 1 / 240)
+end
+
+-- Регистратор падает вместе с бойцом и остаётся лежать на боку
+local function falling(dt: number, camera: Camera)
+	local t = os.clock() - (deadAt :: number)
+	local k = math.clamp(t / 0.55, 0, 1)
+	local drop = k * k
+	local rise = if k >= 1 then math.max(0, 0.12 - (t - 0.55) * 0.4) * math.abs(math.sin((t - 0.55) * 18)) else 0
+	local pos = deadFrom.Position
+	local ground = math.min(pos.Y, deadFloor + 0.55)
+	local at = Vector3.new(pos.X, pos.Y + (ground - pos.Y) * drop + rise, pos.Z)
+	camera.CFrame = CFrame.new(at) * deadFrom.Rotation * CFrame.Angles(-0.25 * drop, 0.2 * drop, 1.25 * drop)
+	camera.FieldOfView += (State.settings.fov - camera.FieldOfView) * math.min(1, dt * 8)
+	if t > 2.6 then
+		deadAt = nil
+	end
+end
+
+local hidden: { any } = {}
+local function hideHead(char: Model?)
+	for _, part in hidden do
+		part.LocalTransparencyModifier = 0
+	end
+	table.clear(hidden)
+	if char then
+		local head = char:FindFirstChild("Head")
+		for _, part in char:GetChildren() do
+			if part:IsA("BasePart") then
+				local weld = part:FindFirstChildOfClass("Weld")
+				if part == head or (weld and weld.Part0 == head) then
+					part.LocalTransparencyModifier = 1
+					table.insert(hidden, part)
+				end
+			end
+		end
+	end
+end
+
+local function candidates(): { Model }
+	local folder = workspace:FindFirstChild("Characters")
+	local mates, others = {}, {}
+	if folder then
+		for _, char in folder:GetChildren() do
+			if (char:GetAttribute("HP") or 0) > 0 and char:FindFirstChild("HumanoidRootPart") then
+				if char:GetAttribute("Team") == State.team() then
+					table.insert(mates, char)
+				else
+					table.insert(others, char)
+				end
+			end
+		end
+	end
+	return if #mates > 0 then mates else others
+end
+
+function Cam.nextTarget()
+	local list = candidates()
+	if #list == 0 then
+		State.spectating = nil
+		hideHead(nil)
+		return
+	end
+	local i = table.find(list, State.spectating) or 0
+	State.spectating = list[i % #list + 1]
+	hideHead(State.spectating)
+end
+
+local function spectate(dt: number, camera: Camera)
+	local char = State.spectating
+	if not char or not char.Parent or (char:GetAttribute("HP") or 0) <= 0 then
+		Cam.nextTarget()
+		char = State.spectating
+	end
+	if not char then
+		return
+	end
+	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local _, yaw = root.CFrame:ToOrientation()
+	local k = math.min(1, dt * 12)
+	local d = (yaw - spectator.yaw + math.pi) % (math.pi * 2) - math.pi
+	spectator.yaw += d * k
+	spectator.pitch += ((char:GetAttribute("Pitch") or 0) - spectator.pitch) * k
+	local crouch = if char:GetAttribute("Crouch") then 1 else 0
+	local down = if (char:GetAttribute("DownUntil") or 0) > State.now() then 1 else 0
+	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, Pose.eye(crouch, down).Y, 0)) * CFrame.Angles(0, spectator.yaw, 0) * CFrame.new(0, 0, -0.1) * CFrame.Angles(spectator.pitch, 0, 0)
+	camera.FieldOfView += (State.settings.fov - camera.FieldOfView) * math.min(1, dt * 8)
+end
+
+function Cam.step(dt: number)
+	local camera = workspace.CurrentCamera
+	if camera.CameraType ~= Enum.CameraType.Scriptable then
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+	if State.menu then
+		camera.CFrame = Cam.menuCF
+		camera.FieldOfView = Cam.menuFov
+	elseif State.alive and State.root then
+		firstPerson(dt, camera)
+	elseif deadAt then
+		falling(dt, camera)
+	else
+		spectate(dt, camera)
+	end
+end
+
+function Cam.start()
+	State.Spawned:Connect(function()
+		deadAt = nil
+		State.spectating = nil
+		hideHead(nil)
+		lastY = nil
+		stepOff = 0
+		punch:snap(Vector3.zero)
+		jolt:snap(Vector3.zero)
+	end)
+	State.Died:Connect(function()
+		local camera = workspace.CurrentCamera
+		deadAt = os.clock()
+		deadFrom = camera.CFrame
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+		local hit = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, -12, 0), params)
+		deadFloor = if hit then hit.Position.Y else camera.CFrame.Position.Y - 4.6
+		Cam.shake(1.2)
+	end)
+end
+
+function Cam.isDying(): boolean
+	return deadAt ~= nil
+end
+
+Cam.turn = 0
+
+return Cam

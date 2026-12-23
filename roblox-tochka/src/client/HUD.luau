@@ -1,0 +1,509 @@
+-- Боевой интерфейс. Миникарты нет: только счёт, состояние тела, патроны и прицел по центру.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Maps = require(Shared.Maps)
+local Vitals = require(Shared.Vitals)
+local Weapons = require(Shared.Weapons)
+local State = require(script.Parent.State)
+local UI = require(script.Parent.UI)
+local Audio = require(script.Parent.Audio)
+local ViewModel = require(script.Parent.ViewModel)
+
+local HUD = {}
+
+local C, F = UI.C, UI.F
+local root, screen
+local top, body, ammo, cross, marks, feed, banner, final, use, scores, spectator
+local MID = Enum.TextXAlignment.Center
+local RIGHT = Enum.TextXAlignment.Right
+
+local function teamColor(id: string?): Color3
+	return if id == "T" then C.T elseif id == "G" then C.G else C.text
+end
+
+-- Счёт и таймер ----------------------------------------------------------------
+
+local function buildTop()
+	local f = UI.box(root, 0, 0, 640, 110, { Position = UDim2.new(0.5, 0, 0, 24), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1 })
+	top = { frame = f, T = {}, G = {} }
+	top.time = UI.text(f, 250, 0, 140, 50, "0:00", 42, { FontFace = F.bold, TextXAlignment = MID })
+	top.scoreT = UI.text(f, 178, 0, 70, 50, "0", 42, { FontFace = F.bold, TextXAlignment = MID, TextColor3 = C.T })
+	top.scoreG = UI.text(f, 392, 0, 70, 50, "0", 42, { FontFace = F.bold, TextXAlignment = MID, TextColor3 = C.G })
+	for i = 1, 8 do
+		top.T[i] = UI.box(f, 170 - i * 20, 18, 14, 14, { BackgroundColor3 = C.T })
+		top.G[i] = UI.box(f, 456 + i * 20, 18, 14, 14, { BackgroundColor3 = C.G })
+	end
+	top.goal = UI.text(f, 0, 50, 640, 26, "", 21, { TextXAlignment = MID, TextColor3 = C.dim })
+	top.bar = UI.box(f, 190, 82, 260, 6, { BackgroundColor3 = Color3.fromRGB(20, 22, 21), BackgroundTransparency = 0.3 })
+	top.fill = UI.box(top.bar, 0, 0, 0, 6, { BackgroundColor3 = C.T })
+end
+
+local function stepTop()
+	local match = State.match
+	local phase = State.current()
+	local ends = match:GetAttribute("EndsAt") or 0
+	local left = if ends > 0 then ends - State.now() else 0
+	local bomb = match:GetAttribute("Bomb")
+	top.scoreT.Text = tostring(match:GetAttribute("ScoreT") or 0)
+	top.scoreG.Text = tostring(match:GetAttribute("ScoreG") or 0)
+	top.time.TextColor3 = if phase == "Live" and (left < 15 or bomb == "Planted") then C.red else C.text
+	top.time.Text = if phase == "Live" and bomb == "Planted" then "ЗАРЯД" else UI.clock(left)
+	local t, g = match:GetAttribute("AliveT") or 0, match:GetAttribute("AliveG") or 0
+	local size = Config.Bots.TeamSize
+	for i = 1, 8 do
+		top.T[i].Visible = i <= math.max(size, t)
+		top.G[i].Visible = i <= math.max(size, g)
+		top.T[i].BackgroundTransparency = if i <= t then 0 else 0.8
+		top.G[i].BackgroundTransparency = if i <= g then 0 else 0.8
+	end
+
+	local mode = Maps.Modes[match:GetAttribute("Mode")]
+	local text, bar, color = if mode then mode.Name .. " · раунд " .. (match:GetAttribute("Round") or 1) else "", nil, C.T
+	if mode and phase == "Live" then
+		if mode.Id == "Bomb" then
+			if bomb == "Planted" then
+				local rest = (match:GetAttribute("BombEndsAt") or 0) - State.now()
+				text = ("Заряд на точке %s"):format(match:GetAttribute("BombSite") or "?")
+				bar, color = math.clamp(rest / Config.Match.BombTime, 0, 1), C.red
+			elseif bomb == "Dropped" and State.team() == "T" then
+				text = "Заряд лежит на земле, подберите его"
+			end
+		elseif mode.Id == "Hold" then
+			local by = match:GetAttribute("HoldBy")
+			bar = match:GetAttribute("Hold") or 0
+			text = if by == "Mixed" then "Точка оспаривается" elseif by == "T" then "Террористы держат точку" elseif by == "G" then "Правительство отбивает точку" else "Точка пуста"
+			color = if by == "G" then C.G else C.T
+		end
+	end
+	top.goal.Text = text
+	top.bar.Visible = bar ~= nil
+	if bar then
+		top.fill.Size = UDim2.fromScale(bar, 1)
+		top.fill.BackgroundColor3 = color
+	end
+end
+
+-- Тело -----------------------------------------------------------------------------
+
+local FIGURE = {
+	{ "Head", 35, 0, 26, 26 }, { "Chest", 25, 29, 46, 38 }, { "Stomach", 25, 69, 46, 17 },
+	{ "ArmR", 5, 29, 17, 57 }, { "ArmL", 74, 29, 17, 57 }, { "LegR", 25, 89, 22, 66 }, { "LegL", 49, 89, 22, 66 },
+}
+local EFFECT = {
+	Head = "Контузия",
+	Chest = "Тяжело дышать",
+	Stomach = "Кровопотеря",
+	ArmR = "Правая рука: разброс больше",
+	ArmL = "Левая рука: отдача и перезарядка хуже",
+	LegL = "Левая нога: хромота, без бега",
+	LegR = "Правая нога: хромота, без бега",
+}
+
+local function buildBody()
+	local f = UI.box(root, 0, 0, 520, 170, { Position = UDim2.new(0, 48, 1, -44), AnchorPoint = Vector2.new(0, 1), BackgroundTransparency = 1 })
+	body = { frame = f, part = {} }
+	for _, p in FIGURE do
+		body.part[p[1]] = UI.box(f, p[2], p[3], p[4], p[5], { BackgroundColor3 = C.text, BackgroundTransparency = 0.25 })
+	end
+	body.hp = UI.text(f, 112, 84, 120, 60, "100", 58, { FontFace = F.bold })
+	body.armor = UI.text(f, 112, 140, 200, 26, "", 21, { TextColor3 = C.dim })
+	body.note = UI.text(f, 112, 8, 400, 66, "", 20, { TextColor3 = C.text, TextYAlignment = Enum.TextYAlignment.Bottom, TextWrapped = true })
+	body.stamina = UI.box(f, 114, 80, 110, 3, { BackgroundColor3 = C.dim })
+end
+
+local HURT = Color3.fromRGB(222, 60, 44)
+local function stepBody()
+	body.frame.Visible = State.alive and not State.buy
+	if not State.alive then
+		return
+	end
+	local notes = {}
+	for zone, part in body.part do
+		local v = State.attr(zone)
+		part.BackgroundColor3 = if v < 0.05 then C.text else Color3.fromRGB(232, 176, 70):Lerp(HURT, math.clamp(v * 1.4 - 0.2, 0, 1))
+		part.BackgroundTransparency = if v < 0.05 then 0.35 else 0.05
+		if v > 0.25 then
+			table.insert(notes, EFFECT[zone])
+		end
+	end
+	if Vitals.isDown(State.char) then
+		notes = { "Сбит с ног" }
+	end
+	body.note.Text = table.concat(notes, "\n", 1, math.min(#notes, 3))
+	local hp = State.attr("HP")
+	body.hp.Text = tostring(hp)
+	body.hp.TextColor3 = if hp <= 30 then C.red else C.text
+	local armor = State.attr("Armor")
+	local vest = Weapons.vest(State.vest)
+	body.armor.Text = if vest and armor > 0 then ("%s  %d"):format(vest.Name, armor) else "Без брони"
+	body.stamina.Size = UDim2.fromOffset(110 * State.stamina, 3)
+	body.stamina.Visible = State.stamina < 0.98
+end
+
+-- Патроны ------------------------------------------------------------------------------
+
+local function buildAmmo()
+	local f = UI.box(root, 0, 0, 460, 150, { Position = UDim2.new(1, -48, 1, -44), AnchorPoint = Vector2.new(1, 1), BackgroundTransparency = 1 })
+	ammo = { frame = f, slots = {} }
+	ammo.mag = UI.text(f, 0, 44, 330, 66, "", 62, { FontFace = F.bold, TextXAlignment = RIGHT })
+	ammo.rest = UI.text(f, 340, 62, 120, 40, "", 32, { TextColor3 = C.dim })
+	ammo.name = UI.text(f, 0, 14, 460, 30, "", 24, { TextXAlignment = RIGHT })
+	ammo.mode = UI.text(f, 0, 110, 460, 26, "", 19, { TextXAlignment = RIGHT, TextColor3 = C.dim })
+end
+
+local function stepAmmo()
+	local def, item = State.weapon, State.item
+	ammo.frame.Visible = State.alive and def ~= nil and not State.buy
+	if not def or not item then
+		return
+	end
+	local parts = {}
+	for i = 1, 3 do
+		local w = State.slots[i]
+		if w and i ~= State.slot then
+			local d = Weapons.get(w.id)
+			table.insert(parts, i .. " " .. d.Name)
+		end
+	end
+	ammo.name.Text = def.Name
+	if def.Class == "Bomb" then
+		ammo.mag.Text, ammo.rest.Text = "", ""
+		ammo.mode.Text = "Держите E на точке А или Б"
+		return
+	end
+	local low = item.mag <= math.ceil(def.Mag * 0.2)
+	ammo.mag.Text = tostring(item.mag)
+	ammo.mag.TextColor3 = if low then C.red else C.text
+	ammo.rest.Text = "/ " .. item.reserve
+	local fire = if def.Bolt then "ручной затвор" elseif def.Auto then "очередь" else "одиночный"
+	local sight = if def.Optic then (if State.optic then " · T: снять оптику" else " · T: поставить оптику") else ""
+	ammo.mode.Text = if State.attr("ReloadAt") > 0 then "Перезарядка" else fire .. sight .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
+end
+
+-- Прицел строго в центре -------------------------------------------------------------------
+
+local function buildCross()
+	local f = UI.box(root, 0, 0, 0, 0, { Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1 })
+	cross = { frame = f, lines = {} }
+	for i = 1, 4 do
+		local vertical = i <= 2
+		cross.lines[i] = UI.new("Frame", {
+			Size = if vertical then UDim2.fromOffset(2, 11) else UDim2.fromOffset(11, 2),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundColor3 = Color3.fromRGB(240, 244, 236),
+			Stroke = { C.black, 1, 0.55 },
+			Parent = f,
+		})
+	end
+	cross.dot = UI.new("Frame", { Size = UDim2.fromOffset(3, 3), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(240, 244, 236), Stroke = { C.black, 1, 0.55 }, Parent = f })
+	marks = UI.box(root, 0, 0, 0, 0, { Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1 })
+	for i = 1, 4 do
+		local m = UI.new("Frame", { Size = UDim2.fromOffset(2, 13), AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45 + (i - 1) * 90, BackgroundTransparency = 1, Parent = marks })
+		local a = math.rad(45 + (i - 1) * 90)
+		m.Position = UDim2.fromOffset(math.sin(a) * 17, -math.cos(a) * 17)
+	end
+end
+
+local gap = 10
+local function stepCross(dt: number)
+	local def = State.weapon
+	local show = State.alive and State.settings.cross and def ~= nil and def.Class ~= "Bomb" and State.aimK < 0.4 and State.sprintK < 0.5 and ViewModel.blocked < 0.6 and State.attr("ReloadAt") <= 0
+	cross.frame.Visible = show
+	if show then
+		local cone = Vitals.cone(State.char, def, false, State.speed, State.crouch, State.air, State.heat)
+		local fov = workspace.CurrentCamera.FieldOfView
+		local want = math.tan(math.rad(cone)) / math.tan(math.rad(fov / 2)) * 540
+		gap += (math.clamp(want, 5, 170) - gap) * math.min(1, dt * 16)
+		cross.lines[1].Position = UDim2.fromOffset(0, -gap - 6)
+		cross.lines[2].Position = UDim2.fromOffset(0, gap + 6)
+		cross.lines[3].Position = UDim2.fromOffset(-gap - 6, 0)
+		cross.lines[4].Position = UDim2.fromOffset(gap + 6, 0)
+	end
+end
+
+local function hitMark(zone: string, killed: boolean)
+	if not State.settings.marks then
+		return
+	end
+	local color = if killed then C.red elseif zone == "Head" then Color3.fromRGB(255, 214, 120) else Color3.fromRGB(240, 244, 236)
+	for _, m in marks:GetChildren() do
+		m.BackgroundColor3 = color
+		m.BackgroundTransparency = 0
+		UI.tween(m, if killed then 0.55 else 0.28, { BackgroundTransparency = 1 })
+	end
+	Audio.ui("confirm")
+end
+
+-- Лента и объявления ---------------------------------------------------------------------------
+
+local function buildFeed()
+	feed = UI.box(root, 0, 0, 640, 300, { Position = UDim2.new(1, -44, 0, 104), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, List = { "y", 5, "right" } })
+end
+
+local CAUSE = { Blast = "взрыв", Bleed = "кровопотеря", Void = "падение" }
+local feedOrder = 0
+local function pushFeed(data)
+	feedOrder += 1
+	local def = Weapons.get(data.weapon)
+	local mine = State.card()
+	local own = mine and (data.killerId == mine.Name or data.victimId == mine.Name)
+	local row = UI.new("Frame", {
+		Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = feedOrder,
+		BackgroundColor3 = if own then Color3.fromRGB(58, 30, 24) else C.back, BackgroundTransparency = 0.25, Pad = { 12, 0 }, List = { "x", 9, "center" }, Parent = feed,
+	})
+	local function word(text, color, order)
+		UI.new("TextLabel", { Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, Text = text, TextSize = 20, TextColor3 = color, FontFace = F.bold, LayoutOrder = order, Parent = row })
+	end
+	if data.killer then
+		word(data.killer, teamColor(data.killerTeam), 1)
+		if data.helper then
+			word("+ " .. data.helper, C.dim, 2)
+		end
+	end
+	word((if def then def.Name else CAUSE[data.weapon] or "—") .. (if data.wall then " · сквозь стену" else "") .. (if data.head then " · в голову" else ""), C.text, 3)
+	word(data.victim, teamColor(data.victimTeam), 4)
+	task.delay(6, function()
+		row:Destroy()
+	end)
+	local rows = {}
+	for _, r in feed:GetChildren() do
+		if r:IsA("Frame") then
+			table.insert(rows, r)
+		end
+	end
+	if #rows > 6 then
+		table.sort(rows, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		rows[1]:Destroy()
+	end
+end
+
+local function buildBanner()
+	banner = UI.box(root, 0, 0, 900, 90, { Position = UDim2.new(0.5, 0, 0, 190), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1 })
+	banner = { frame = banner, title = UI.text(banner, 0, 0, 900, 46, "", 36, { FontFace = F.bold, TextXAlignment = MID }), sub = UI.text(banner, 0, 46, 900, 28, "", 22, { TextXAlignment = MID, TextColor3 = C.dim }), hide = 0 }
+	final = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 210), Position = UDim2.fromScale(0, 0.32), BackgroundColor3 = C.back, BackgroundTransparency = 0.25, Visible = false, Parent = root })
+	final = {
+		frame = final,
+		line = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = C.T, Parent = final }),
+		title = UI.text(final, 0, 34, 0, 84, "", 72, { Size = UDim2.new(1, 0, 0, 84), FontFace = F.bold, TextXAlignment = MID }),
+		sub = UI.text(final, 0, 122, 0, 40, "", 28, { Size = UDim2.new(1, 0, 0, 40), TextXAlignment = MID }),
+	}
+end
+
+function HUD.announce(title: string, sub: string?, kind: string?)
+	banner.title.Text = title
+	banner.title.TextColor3 = if kind == "Deny" then C.red else teamColor(kind)
+	banner.sub.Text = sub or ""
+	banner.hide = os.clock() + (if kind == "Deny" then 1.6 else 4)
+	Audio.ui(if kind == "Deny" then "deny" else "alarm")
+end
+
+local function stepBanner()
+	banner.frame.Visible = os.clock() < banner.hide
+	local phase = State.current()
+	local match = State.match
+	local show = (phase == "RoundEnd" or phase == "MatchEnd") and (match:GetAttribute("Winner") or "") ~= ""
+	final.frame.Visible = show
+	if show then
+		local winner = match:GetAttribute("Winner")
+		local own = State.team() == winner
+		final.line.BackgroundColor3 = teamColor(winner)
+		final.title.TextColor3 = teamColor(winner)
+		if phase == "MatchEnd" then
+			final.title.Text = if own then "Матч за вами" else "Матч проигран"
+			final.sub.Text = ("%s взяли %d раундов. Лучший боец: %s, %d"):format(Config.Teams[winner].Name, Config.Match.WinsToFinish, match:GetAttribute("Best") or "", match:GetAttribute("BestKills") or 0)
+		else
+			final.title.Text = if own then "Раунд за вами" else "Раунд проигран"
+			final.sub.Text = match:GetAttribute("Reason") or ""
+		end
+	end
+end
+
+-- Закладка, обезвреживание, подсказки --------------------------------------------------------------
+
+local function buildUse()
+	local f = UI.box(root, 0, 0, 420, 70, { Position = UDim2.new(0.5, 0, 0.5, 150), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1 })
+	use = { frame = f }
+	use.text = UI.text(f, 0, 0, 420, 30, "", 23, { TextXAlignment = MID })
+	use.bar = UI.box(f, 50, 38, 320, 8, { BackgroundColor3 = Color3.fromRGB(20, 22, 21), BackgroundTransparency = 0.25 })
+	use.fill = UI.box(use.bar, 0, 0, 0, 8, { BackgroundColor3 = C.text })
+end
+
+local function onSite(): boolean
+	local map = workspace:FindFirstChild("Map")
+	local markers = map and map:FindFirstChild("Markers")
+	if markers and State.root then
+		for _, name in { "SiteA", "SiteB" } do
+			local zone = markers:FindFirstChild(name) :: BasePart?
+			if zone then
+				local p = zone.CFrame:PointToObjectSpace(State.root.Position)
+				if math.abs(p.X) < zone.Size.X / 2 and math.abs(p.Z) < zone.Size.Z / 2 and math.abs(p.Y) < zone.Size.Y / 2 + 1 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+local function stepUse()
+	local text, k = "", nil
+	local char, match = State.char, State.match
+	local phase = State.current()
+	if State.alive and char then
+		local busy = char:GetAttribute("Busy") or ""
+		if busy ~= "" then
+			k = math.clamp((State.now() - State.attr("BusyAt")) / math.max(0.1, State.attr("BusyLen")), 0, 1)
+			text = if busy == "Plant" then "Закладка заряда" else "Обезвреживание"
+		elseif phase == "Freeze" then
+			text = "B — закупка, V — быстрый чат"
+		elseif phase == "Live" then
+			local bomb = match:GetAttribute("Bomb")
+			if char:GetAttribute("Bomb") and onSite() then
+				text = "Держите E, чтобы заложить заряд"
+			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
+				text = "Держите E, чтобы обезвредить"
+			end
+		end
+	end
+	use.frame.Visible = text ~= ""
+	use.text.Text = text
+	use.bar.Visible = k ~= nil
+	use.fill.Size = UDim2.fromScale(k or 0, 1)
+end
+
+-- Таблица по Tab ---------------------------------------------------------------------------------------
+
+local function buildScores()
+	local f = UI.new("Frame", { Size = UDim2.fromOffset(1180, 640), Position = UDim2.fromScale(0.5, 0.52), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.08, Visible = false, ZIndex = 8, Parent = root })
+	scores = { frame = f, T = {}, G = {} }
+	scores.title = UI.text(f, 40, 24, 1100, 40, "", 28, { FontFace = F.bold, ZIndex = 8 })
+	for n, team in { "T", "G" } do
+		local x = 40 + (n - 1) * 560
+		UI.box(f, x, 84, 540, 4, { BackgroundColor3 = teamColor(team), ZIndex = 8 })
+		UI.text(f, x, 94, 300, 34, Config.Teams[team].Name, 25, { FontFace = F.bold, TextColor3 = teamColor(team), ZIndex = 8 })
+		for i, head in { "У", "С", "П", "$" } do
+			UI.text(f, x + 250 + i * 62, 94, 52, 34, head, 19, { TextXAlignment = RIGHT, TextColor3 = C.dim, ZIndex = 8 })
+		end
+		for i = 1, 10 do
+			local y = 134 + (i - 1) * 46
+			local row = UI.box(f, x, y, 540, 42, { BackgroundColor3 = C.panel, BackgroundTransparency = 0.35, ZIndex = 8 })
+			local r = { frame = row, name = UI.text(row, 14, 0, 290, 42, "", 22, { ZIndex = 8, TextTruncate = Enum.TextTruncate.AtEnd }), cells = {} }
+			for j = 1, 4 do
+				r.cells[j] = UI.text(row, 250 + j * 62, 0, 52, 42, "", 21, { FontFace = F.mono, TextXAlignment = RIGHT, ZIndex = 8 })
+			end
+			scores[team][i] = r
+		end
+	end
+end
+
+local function stepScores()
+	local open = State.current() ~= "Lobby" and not State.menu and (UserInputService:IsKeyDown(Config.Keys.Scores) or State.current() == "MatchEnd")
+	scores.frame.Visible = open and State.current() ~= "MatchEnd"
+	if not scores.frame.Visible then
+		return
+	end
+	local map = Maps.get(State.match:GetAttribute("Map"))
+	local mode = Maps.Modes[State.match:GetAttribute("Mode")]
+	scores.title.Text = ("%s · %s · %d : %d · до %d побед"):format(map and map.Name or "", mode and mode.Name or "", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0, Config.Match.WinsToFinish)
+	for _, team in { "T", "G" } do
+		local list = {}
+		for _, card in State.roster:GetChildren() do
+			if card:GetAttribute("Team") == team then
+				table.insert(list, card)
+			end
+		end
+		table.sort(list, function(a, b)
+			return (a:GetAttribute("Kills") or 0) > (b:GetAttribute("Kills") or 0)
+		end)
+		for i, row in scores[team] do
+			local card = list[i]
+			row.frame.Visible = card ~= nil
+			if card then
+				local alive = card:GetAttribute("Alive")
+				local own = card:GetAttribute("UserId") == State.player.UserId
+				row.name.Text = card:GetAttribute("Name") .. (if card:GetAttribute("Bot") then "  бот" else "")
+				row.name.TextColor3 = if own then Color3.new(1, 1, 1) elseif alive then C.text else C.dim
+				row.name.FontFace = if own then F.bold else F.body
+				row.frame.BackgroundTransparency = if alive then 0.35 else 0.75
+				row.cells[1].Text = tostring(card:GetAttribute("Kills"))
+				row.cells[2].Text = tostring(card:GetAttribute("Deaths"))
+				row.cells[3].Text = tostring(card:GetAttribute("Assists"))
+				row.cells[4].Text = if team == State.team() then tostring(card:GetAttribute("Money")) else "—"
+			end
+		end
+	end
+end
+
+-- После гибели ---------------------------------------------------------------------------------------------
+
+local function buildSpectator()
+	local f = UI.box(root, 0, 0, 800, 90, { Position = UDim2.new(0.5, 0, 1, -60), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
+	spectator = { frame = f, title = UI.text(f, 0, 0, 800, 40, "", 30, { FontFace = F.bold, TextXAlignment = MID }), sub = UI.text(f, 0, 42, 800, 30, "", 21, { TextXAlignment = MID, TextColor3 = C.dim }), killer = "" }
+end
+
+local function stepSpectator()
+	local phase = State.current()
+	local on = not State.alive and phase ~= "Lobby" and phase ~= "Loading" and phase ~= "MatchEnd"
+	spectator.frame.Visible = on
+	if on then
+		local char = State.spectating
+		spectator.title.Text = if char then "Глазами бойца: " .. (char:GetAttribute("Nick") or "") else (if State.team() then "Вы выбыли" else "Вы появитесь в следующем раунде")
+		spectator.sub.Text = if char then "ЛКМ — следующий боец" .. spectator.killer else spectator.killer
+	end
+end
+
+function HUD.step(dt: number)
+	screen.Enabled = not State.menu
+	if State.menu then
+		return
+	end
+	stepTop()
+	stepBody()
+	stepAmmo()
+	stepCross(dt)
+	stepBanner()
+	stepUse()
+	stepScores()
+	stepSpectator()
+end
+
+function HUD.start()
+	root, screen = UI.screen("HUD", 10)
+	buildTop()
+	buildBody()
+	buildAmmo()
+	buildCross()
+	buildFeed()
+	buildBanner()
+	buildUse()
+	buildScores()
+	buildSpectator()
+
+	Net.on("Confirm", hitMark)
+	Net.on("Feed", function(data)
+		pushFeed(data)
+		local mine = State.card()
+		if mine and data.victimId == mine.Name then
+			local def = Weapons.get(data.weapon)
+			spectator.killer = if data.killer then ("  ·  вас выбил %s, %s"):format(data.killer, if def then def.Name else CAUSE[data.weapon] or "") else ""
+		end
+	end)
+	Net.on("Announce", HUD.announce)
+	State.match:GetAttributeChangedSignal("Phase"):Connect(function()
+		local phase = State.current()
+		if phase == "RoundEnd" or phase == "MatchEnd" then
+			Audio.ui(if State.match:GetAttribute("Winner") == State.team() then "win" else "lose")
+		elseif phase == "Live" then
+			Audio.ui("radio")
+		elseif phase == "Freeze" then
+			spectator.killer = ""
+		end
+	end)
+end
+
+return HUD

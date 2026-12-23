@@ -1,0 +1,295 @@
+--[[
+	Оживляет всех бойцов на экране. Каждый кадр собирает состояние из атрибутов и скорости,
+	считает позу и ставит суставы. Отсюда же идут шаги, крики и звуки чужой перезарядки.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Pose = require(Shared.Pose)
+local Rig = require(Shared.Rig)
+local Anims = require(Shared.Anims)
+local Weapons = require(Shared.Weapons)
+local GunModels = require(Shared.GunModels)
+local Ballistics = require(Shared.Ballistics)
+local Sounds = require(Shared.Sounds)
+local State = require(script.Parent.State)
+local Audio = require(script.Parent.Audio)
+local FX = require(script.Parent.FX)
+local Tracers = require(script.Parent.Tracers)
+local Ragdoll = require(script.Parent.Ragdoll)
+
+local Characters = {}
+local actors: { [Model]: any } = {}
+
+local floor = RaycastParams.new()
+floor.FilterType = Enum.RaycastFilterType.Exclude
+
+local STEP_KIND = { stone = "stone", plastic = "stone", metal = "metal", wood = "wood", dirt = "dirt", snow = "snow", cloth = "dirt", glass = "stone" }
+
+local function reloadSounds(actor)
+	local char = actor.char
+	local at = char:GetAttribute("ReloadAt")
+	if not at or at <= 0 or char == State.char then
+		return
+	end
+	local def = Weapons.get(char:GetAttribute("Weapon"))
+	if not def then
+		return
+	end
+	local len = char:GetAttribute("ReloadLen") or 2
+	local clip = Anims.reload(def, char:GetAttribute("ReloadEmpty") == true, char:GetAttribute("ReloadNervous") == true, 1, len)
+	for _, ev in clip.ev do
+		task.delay(ev[1] * len, function()
+			if char.Parent and char:GetAttribute("ReloadAt") == at and actor.root.Parent then
+				Audio.foley(ev[2], actor.root.Position)
+			end
+		end)
+	end
+end
+
+local function bind(char: Model)
+	if actors[char] then
+		return
+	end
+	local root = char:WaitForChild("HumanoidRootPart", 5) :: BasePart
+	if not root then
+		return
+	end
+	local joints = {}
+	for _, j in Rig.Joints do
+		local part = char:WaitForChild(j.P1, 5)
+		local motor = part and part:WaitForChild(j.Name, 5)
+		if motor then
+			joints[j.Name] = motor
+		end
+	end
+	local actor = {
+		char = char,
+		root = root,
+		joints = joints,
+		phase = math.random() * 6,
+		crouch = 0,
+		down = 0,
+		sprint = 0,
+		ready = 0,
+		air = 0,
+		kick = 0,
+		pitch = 0,
+		speed = 0,
+		dir = Vector3.new(0, 0, -1),
+		readyUntil = 0,
+		stepAt = 0,
+		moanAt = os.clock() + 6,
+		seed = math.random() * 100,
+		grounded = true,
+	}
+	actors[char] = actor
+	char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
+		reloadSounds(actor)
+	end)
+end
+
+local function groundUnder(actor): (string, boolean)
+	floor.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, FX.Folder }
+	local hit = workspace:Raycast(actor.root.Position, Vector3.new(0, -4.2, 0), floor)
+	if hit then
+		return STEP_KIND[Ballistics.surface(hit.Material).fx] or "stone", true
+	end
+	return "stone", false
+end
+
+local function animate(actor, dt: number)
+	local char, root = actor.char, actor.root
+	local function attr(name: string): number
+		local v = char:GetAttribute(name)
+		return if type(v) == "number" then v else 0
+	end
+	local own = char == State.char
+	local vel = root.AssemblyLinearVelocity
+	local flat = Vector3.new(vel.X, 0, vel.Z)
+	local now = os.clock()
+	local k = math.min(1, dt * 11)
+
+	actor.speed += (flat.Magnitude - actor.speed) * math.min(1, dt * 14)
+	if flat.Magnitude > 0.6 then
+		local dir = root.CFrame:VectorToObjectSpace(flat.Unit)
+		actor.dir = actor.dir:Lerp(Vector3.new(dir.X, 0, dir.Z), k)
+	end
+	local down = attr("DownUntil") > workspace:GetServerTimeNow()
+	actor.crouch += ((if char:GetAttribute("Crouch") then 1 else 0) - actor.crouch) * k
+	actor.down += ((if down then 1 else 0) - actor.down) * math.min(1, dt * 7)
+	actor.sprint += ((if char:GetAttribute("Sprint") and actor.speed > 8 then 1 else 0) - actor.sprint) * math.min(1, dt * 8)
+	actor.pitch += (attr("Pitch") - actor.pitch) * math.min(1, dt * 16)
+	actor.kick = math.max(0, actor.kick - dt * 9)
+	if char:GetAttribute("Aim") then
+		actor.readyUntil = now + 0.6
+	end
+	actor.ready += ((if now < actor.readyUntil then 1 else 0.42) - actor.ready) * math.min(1, dt * 9)
+
+	local kind, grounded = "stone", true
+	if math.abs(vel.Y) > 3 or actor.air > 0.05 then
+		kind, grounded = groundUnder(actor)
+	end
+	actor.air += ((if grounded then 0 else 1) - actor.air) * math.min(1, dt * 12)
+	if grounded and not actor.grounded and vel.Y < 4 then
+		Audio.at(Sounds.Land, root.Position - Vector3.new(0, 3, 0), { max = 60 })
+	end
+	actor.grounded = grounded
+
+	-- Шаг: на раненой ноге боец задерживается, поэтому ритм неровный
+	local legL, legR = attr("LegL"), attr("LegR")
+	local hurt = math.max(legL, legR)
+	local rate = (3.4 + actor.speed * 0.5) * (1 + hurt * 0.22 * math.sin(actor.phase + (if legL > legR then 0 else math.pi)))
+	if actor.speed > 1.2 and grounded and actor.down < 0.3 then
+		local before = math.floor(actor.phase / math.pi + 0.5)
+		actor.phase += rate * dt
+		if math.floor(actor.phase / math.pi + 0.5) ~= before then
+			kind = groundUnder(actor)
+			local quiet = char:GetAttribute("Slow") or actor.crouch > 0.5
+			local loud = (if quiet then 0.22 elseif actor.sprint > 0.5 then 1.15 else 0.8) * (0.9 + math.random() * 0.2)
+			-- раненая нога шаркает тише, здоровая бьёт сильнее
+			if hurt > 0.25 then
+				loud *= if before % 2 == 0 then 1.25 else 0.6
+			end
+			Audio.step(kind, if own then nil else root.Position - Vector3.new(0, 2.8, 0), loud)
+		end
+	end
+
+	local gunId = char:GetAttribute("Weapon")
+	local reload = nil
+	local at = attr("ReloadAt")
+	if at > 0 then
+		reload = math.clamp((workspace:GetServerTimeNow() - at) / math.max(0.3, attr("ReloadLen")), 0, 1)
+	end
+	local stress = attr("Stress")
+	local pose = Pose.solve({
+		speed = actor.speed,
+		dir = actor.dir,
+		phase = actor.phase,
+		t = now + actor.seed,
+		crouch = actor.crouch,
+		down = actor.down,
+		air = actor.air,
+		sprint = actor.sprint,
+		ready = actor.ready,
+		pitch = actor.pitch,
+		stress = stress,
+		legL = legL,
+		legR = legR,
+		kick = actor.kick,
+		reload = reload,
+		busy = (char:GetAttribute("Busy") or "") ~= "",
+		gun = if gunId and gunId ~= "" then GunModels.points(gunId) else nil,
+	})
+	for name, cf in Pose.transforms(pose) do
+		local motor = actor.joints[name]
+		if motor then
+			motor.Transform = cf
+		end
+	end
+	if own then
+		State.phase = actor.phase
+	end
+
+	-- Тяжелораненый стонет
+	if now > actor.moanAt then
+		actor.moanAt = now + 5 + math.random() * 6
+		if hurt > 0.5 or attr("Stomach") > 0.45 or attr("Chest") > 0.6 then
+			Audio.voice(char, if attr("Chest") > 0.6 and math.random() < 0.4 then "cough" else "moan", if own then 0.6 else 0.9)
+		end
+	end
+end
+
+function Characters.muzzle(char: Model): CFrame?
+	local gun = char:FindFirstChild("Gun")
+	local handle = gun and gun:FindFirstChild("Handle") :: BasePart?
+	local spot = handle and handle:FindFirstChild("Muzzle") :: Attachment?
+	return if spot then spot.WorldCFrame else nil
+end
+
+function Characters.step(dt: number)
+	for char, actor in actors do
+		if not char.Parent or not actor.root.Parent then
+			actors[char] = nil
+		else
+			animate(actor, dt)
+		end
+	end
+end
+
+local ZONE_FX = { Head = 1.4, Chest = 1.1, Stomach = 1.2, ArmL = 0.8, ArmR = 0.8, LegL = 0.9, LegR = 0.9 }
+
+function Characters.start()
+	local folder = workspace:WaitForChild("Characters")
+	folder.ChildAdded:Connect(function(char)
+		task.spawn(bind, char)
+	end)
+	for _, char in folder:GetChildren() do
+		task.spawn(bind, char)
+	end
+
+	Net.on("Shot", function(char: Model, id: string, origin: Vector3, dir: Vector3, seed: number)
+		local def = Weapons.get(id)
+		if not def or not char or not char.Parent then
+			return
+		end
+		local actor = actors[char]
+		local at = Characters.muzzle(char)
+		local muzzle = if at then at.Position else origin
+		if actor then
+			actor.kick = 1
+			actor.readyUntil = os.clock() + 1.6
+		end
+		Audio.shot(id, muzzle)
+		local spectated = State.spectating == char
+		FX.muzzle(CFrame.lookAt(muzzle, muzzle + dir), math.clamp(def.Damage / 35, 0.6, 2.4), def.Quiet, spectated)
+		FX.shell(CFrame.new(muzzle - dir * 1.8), (if actor then actor.root.CFrame.RightVector else Vector3.xAxis) * 7 + Vector3.new(0, 6, 0), def.Class == "Rifle")
+		Tracers.fire(def, origin, dir, seed, muzzle, spectated)
+	end)
+
+	Net.on("BodyHit", function(char: Model, part: string, zone: string, pos: Vector3, dir: Vector3, amount: number, killed: boolean, armored: boolean)
+		if not pos or not dir then
+			return
+		end
+		local entry = if armored then (if zone == "Head" then Sounds.Impact.helmet else Sounds.Impact.armor) else Sounds.Impact.flesh
+		Audio.at(entry, pos, { max = 120, min = 7 })
+		if armored then
+			FX.sparks(pos, -dir)
+		end
+		local k = ZONE_FX[zone] or 1
+		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((2 + amount / 9) * k), 9)
+		if amount > 24 then -- вылет с другой стороны
+			FX.drops(pos + dir * 0.9, dir, math.floor((3 + amount / 7) * k), 20)
+		end
+		if char and char.Parent and not killed then
+			Audio.voice(char, "pain", math.clamp(0.8 + amount / 90, 0.8, 1.25))
+		end
+	end)
+
+	Net.on("Death", function(char: Model, info)
+		if not char then
+			return
+		end
+		Audio.hush(char)
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and math.random() < 0.8 then
+			Audio.cry("death", root.Position + Vector3.new(0, 1.5, 0))
+		end
+		Ragdoll.make(char, info)
+		for _, d in char:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = 1
+			end
+		end
+		actors[char] = nil
+		if char == State.char then
+			State.Died:Fire(info)
+		end
+	end)
+end
+
+function Characters.get(char: Model?): any
+	return char and actors[char]
+end
+
+return Characters

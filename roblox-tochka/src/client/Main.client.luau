@@ -1,0 +1,258 @@
+-- Точка входа клиента: запускает модули, раздаёт ввод и держит порядок кадра.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Sounds = require(Shared.Sounds)
+
+local Client = script.Parent
+workspace:WaitForChild("Characters")
+local State = require(Client:WaitForChild("State"))
+local UI = require(Client:WaitForChild("UI"))
+local Audio = require(Client:WaitForChild("Audio"))
+local FX = require(Client:WaitForChild("FX"))
+local Tracers = require(Client:WaitForChild("Tracers"))
+local Ragdoll = require(Client:WaitForChild("Ragdoll"))
+local Characters = require(Client:WaitForChild("Characters"))
+local Cam = require(Client:WaitForChild("Cam"))
+local ViewModel = require(Client:WaitForChild("ViewModel"))
+local Gun = require(Client:WaitForChild("Gun"))
+local Movement = require(Client:WaitForChild("Movement"))
+local BodyCam = require(Client:WaitForChild("BodyCam"))
+local HUD = require(Client:WaitForChild("HUD"))
+local Menu = require(Client:WaitForChild("Menu"))
+local Buy = require(Client:WaitForChild("Buy"))
+local QuickChat = require(Client:WaitForChild("QuickChat"))
+local Weather = require(Client:WaitForChild("Weather"))
+local Touch = require(Client:WaitForChild("Touch"))
+local Guard = require(Client:WaitForChild("Guard"))
+
+-- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
+task.spawn(function()
+	for _ = 1, 20 do
+		local ok = pcall(function()
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+			StarterGui:SetCore("ResetButtonCallback", false)
+		end)
+		if ok then
+			break
+		end
+		task.wait(0.5)
+	end
+end)
+
+-- Своё тело: в кадре видно только ноги, руки рисует ViewModel ------------------------------------
+
+local LEGS = { LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true, RightUpperLeg = true, RightLowerLeg = true, RightFoot = true }
+
+local function hideSelf(char: Model)
+	for _, part in char:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanQuery = false
+			local weld = part:FindFirstChildOfClass("Weld")
+			local onLeg = weld and weld.Part0 and LEGS[weld.Part0.Name]
+			local hide = if LEGS[part.Name] or onLeg then 0 else 1
+			if part.LocalTransparencyModifier ~= hide then
+				part.LocalTransparencyModifier = hide
+			end
+		end
+	end
+end
+
+local function leave()
+	State.alive = false
+	State.char, State.root, State.hum = nil, nil, nil
+end
+
+local function enter(char: Model?)
+	if not char or char == State.char or not char.Parent or not char:GetAttribute("Eid") then
+		return
+	end
+	local root = char:WaitForChild("HumanoidRootPart", 5) :: BasePart
+	local hum = char:WaitForChild("Humanoid", 5)
+	State.char, State.root, State.hum = char, root, hum
+	State.alive = true
+	local _, yaw = root.CFrame:ToOrientation()
+	State.yaw, State.pitch = yaw, 0
+	hideSelf(char)
+	Ragdoll.clear()
+	Tracers.clear()
+	FX.clear()
+	if State.menu then
+		Menu.open(false)
+	end
+	State.Spawned:Fire(char)
+end
+
+-- Событие и сам персонаж приходят разными путями, поэтому слушаем оба
+Net.on("Spawned", function(char: Model?)
+	enter(char or State.player.Character)
+end)
+State.player.CharacterAdded:Connect(function(char)
+	task.defer(enter, char)
+end)
+
+State.Died:Connect(function()
+	leave()
+	Buy.open(false)
+	QuickChat.open(false)
+end)
+
+-- Ввод --------------------------------------------------------------------------------------------------
+
+local K = Config.Keys
+local DIGITS = {
+	[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4, [Enum.KeyCode.Five] = 5,
+	[Enum.KeyCode.Six] = 6, [Enum.KeyCode.Seven] = 7, [Enum.KeyCode.Eight] = 8, [Enum.KeyCode.Nine] = 9,
+}
+
+local actions = {
+	Use = function(on: boolean)
+		if State.alive then
+			Net.send("Use", on)
+		end
+	end,
+	Chat = function(on: boolean)
+		if on and not State.menu then
+			QuickChat.toggle()
+		end
+	end,
+	Buy = function(on: boolean)
+		if on and not State.menu then
+			Buy.toggle()
+		end
+	end,
+	Menu = function(on: boolean)
+		if on then
+			Menu.toggle()
+		end
+	end,
+}
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if UserInputService:GetFocusedTextBox() then
+		return
+	end
+	local key = input.KeyCode
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.ButtonR2 then
+		if processed or State.blocked() then
+			return
+		end
+		if State.alive then
+			Gun.press()
+		elseif not Cam.isDying() then
+			Cam.nextTarget()
+		end
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or key == Enum.KeyCode.ButtonL2 then
+		if not State.blocked() then
+			Gun.aim(true)
+		end
+	elseif DIGITS[key] then
+		local n = DIGITS[key]
+		if not Buy.digit(n) and not QuickChat.digit(n) and n <= 3 then
+			Gun.equip(n)
+		end
+	elseif key == Enum.KeyCode.Return then
+		QuickChat.type()
+	elseif key == K.Reload or key == Enum.KeyCode.ButtonX then
+		Gun.reload()
+	elseif key == K.Use or key == Enum.KeyCode.ButtonB then
+		actions.Use(true)
+	elseif key == K.Crouch or key == Enum.KeyCode.ButtonR3 then
+		Movement.toggleCrouch()
+	elseif key == K.Optic then
+		Gun.optic()
+	elseif key == K.Inspect then
+		ViewModel.inspect()
+	elseif key == K.Swap or key == Enum.KeyCode.ButtonY then
+		Gun.swap()
+	elseif key == K.Buy then
+		actions.Buy(true)
+	elseif key == K.Chat then
+		actions.Chat(true)
+	elseif key == K.Menu then
+		actions.Menu(true)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	local key = input.KeyCode
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.ButtonR2 then
+		Gun.release()
+	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or key == Enum.KeyCode.ButtonL2 then
+		Gun.aim(false)
+	elseif key == K.Use or key == Enum.KeyCode.ButtonB then
+		actions.Use(false)
+	end
+end)
+
+-- Заряд пищит всё чаще ----------------------------------------------------------------------------------------
+
+local beepAt = 0
+local function stepBomb()
+	if State.match:GetAttribute("Bomb") ~= "Planted" then
+		return
+	end
+	local left = (State.match:GetAttribute("BombEndsAt") or 0) - State.now()
+	if left > 0 and os.clock() >= beepAt then
+		beepAt = os.clock() + math.clamp(left / 34, 0.09, 1.1)
+		local pos = State.match:GetAttribute("BombPos")
+		Audio.at(Sounds.BombBeep, pos + Vector3.new(0, 0.4, 0), { max = 130, min = 7, pitch = 1 + math.clamp(1 - left / 40, 0, 1) * 0.25 })
+	end
+end
+
+Net.on("Blast", function(pos: Vector3, radius: number)
+	FX.blast(pos, radius)
+end)
+
+-- Кадр ------------------------------------------------------------------------------------------------------------
+
+UI.watch()
+Audio.preload()
+Characters.start()
+Cam.start()
+ViewModel.start()
+Gun.start()
+Movement.start()
+BodyCam.start()
+HUD.start()
+Menu.start()
+Buy.start()
+QuickChat.start()
+Touch.start(actions)
+Guard.start()
+
+-- Суставы ставим перед физикой, иначе поза отстанет на кадр
+RunService.PreSimulation:Connect(Characters.step)
+
+local hideAt = 0
+RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+	if State.alive then
+		if not State.char or not State.char.Parent then
+			leave() -- матч закончился или вышли в лобби: персонажа убрал сервер
+		elseif os.clock() > hideAt then
+			hideAt = os.clock() + 0.25
+			hideSelf(State.char)
+		end
+	end
+	local free = State.blocked()
+	UserInputService.MouseBehavior = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
+	UserInputService.MouseIconEnabled = free
+	Touch.step(dt)
+	Movement.step(dt)
+	Cam.step(dt)
+	Gun.step(dt)
+	ViewModel.step(dt)
+	Tracers.step(dt)
+	FX.step(dt)
+	BodyCam.step(dt)
+	HUD.step(dt)
+	Buy.step()
+	Menu.step(dt)
+	Weather.step(dt)
+	Audio.update(dt)
+	stepBomb()
+end)

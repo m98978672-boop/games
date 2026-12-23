@@ -1,0 +1,406 @@
+--[[
+	Звук с поведением настоящего мира:
+	— далёкий выстрел приходит с задержкой (скорость звука) и глуше;
+	— за стеной пропадают верхние частоты;
+	— под крышей включается эхо помещения;
+	— после взрыва или попадания в голову мир глохнет, остаётся звон.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local ContentProvider = game:GetService("ContentProvider")
+local TweenService = game:GetService("TweenService")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Sounds = require(Shared.Sounds)
+local Weapons = require(Shared.Weapons)
+local Maps = require(Shared.Maps)
+local State = require(script.Parent.State)
+
+local Audio = {}
+
+local SPEED_OF_SOUND = 1150
+
+local world = Instance.new("SoundGroup")
+world.Name = "World"
+world.Parent = SoundService
+local muffle = Instance.new("EqualizerSoundEffect")
+muffle.HighGain, muffle.MidGain, muffle.LowGain = 0, 0, 0
+muffle.Enabled = false
+muffle.Parent = world
+local interface = Instance.new("SoundGroup")
+interface.Name = "Interface"
+interface.Parent = SoundService
+
+local wall = RaycastParams.new()
+wall.FilterType = Enum.RaycastFilterType.Exclude
+
+local pools: { [number]: { any } } = {}
+local deaf = 0
+
+local function asset(id: number): string
+	return "rbxassetid://" .. id
+end
+
+-- Свободный голос для этого звука. Не больше восьми одновременно, дальше отбираем самый старый.
+local function voice(id: number)
+	local pool = pools[id]
+	if not pool then
+		pool = {}
+		pools[id] = pool
+	end
+	local oldest = nil
+	for _, v in pool do
+		if not v.sound.IsPlaying and os.clock() > v.hold then
+			return v
+		end
+		if not oldest or v.at < oldest.at then
+			oldest = v
+		end
+	end
+	if #pool >= 8 then
+		oldest.sound:Stop()
+		return oldest
+	end
+	local spot = Instance.new("Attachment")
+	spot.Name = "Voice"
+	spot.Parent = workspace.Terrain
+	local sound = Instance.new("Sound")
+	sound.SoundId = asset(id)
+	sound.SoundGroup = world
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.Parent = spot
+	local eq = Instance.new("EqualizerSoundEffect")
+	eq.Enabled = false
+	eq.Parent = sound
+	local v = { spot = spot, sound = sound, eq = eq, at = 0, hold = 0 }
+	table.insert(pool, v)
+	return v
+end
+
+export type Options = { volume: number?, pitch: number?, min: number?, max: number?, wall: boolean?, late: boolean?, dull: number? }
+
+-- Звук в точке мира
+function Audio.at(entry: any, pos: Vector3, o: Options?)
+	local opts: Options = o or {}
+	local id, pitch, volume = Sounds.pick(entry)
+	local camera = workspace.CurrentCamera
+	local ear = if camera then camera.CFrame.Position else pos
+	local dist = (pos - ear).Magnitude
+	local max = opts.max or 160
+	if dist > max then
+		return
+	end
+	local v = voice(id)
+	local sound = v.sound
+	v.at = os.clock()
+	v.spot.WorldPosition = pos
+	sound.PlaybackSpeed = pitch * (opts.pitch or 1) * (0.96 + math.random() * 0.08)
+	sound.RollOffMinDistance = opts.min or 9
+	sound.RollOffMaxDistance = max
+	local gain = volume * (opts.volume or 1)
+	local dull = opts.dull or 0
+	if opts.wall ~= false and dist > 6 then
+		wall.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+		if workspace:Raycast(ear, pos - ear, wall) then
+			dull = math.max(dull, 0.7)
+			gain *= 0.62
+		end
+	end
+	dull = math.max(dull, math.clamp((dist - 90) / 260, 0, 0.9))
+	v.eq.Enabled = dull > 0.02
+	if dull > 0.02 then
+		v.eq.HighGain = -34 * dull
+		v.eq.MidGain = -9 * dull
+		v.eq.LowGain = 1.5 * dull
+	end
+	sound.Volume = gain
+	local delay = if opts.late and dist > 35 then dist / SPEED_OF_SOUND else 0
+	v.hold = os.clock() + delay + 0.05
+	if delay > 0 then
+		task.delay(delay, function()
+			sound.TimePosition = 0
+			sound:Play()
+		end)
+	else
+		sound.TimePosition = 0
+		sound:Play()
+	end
+end
+
+-- Плоский звук: свои руки, свой ствол, интерфейс
+local flat: { [number]: { Sound } } = {}
+function Audio.play(entry: any, volume: number?, pitch: number?, ui: boolean?): Sound
+	local id, p, v = Sounds.pick(entry)
+	local pool = flat[id]
+	if not pool then
+		pool = {}
+		flat[id] = pool
+	end
+	local sound: Sound? = nil
+	for _, s in pool do
+		if not s.IsPlaying then
+			sound = s
+			break
+		end
+	end
+	if not sound then
+		if #pool < 6 then
+			sound = Instance.new("Sound")
+			assert(sound)
+			sound.SoundId = asset(id)
+			sound.SoundGroup = if ui then interface else world
+			sound.Parent = SoundService
+			table.insert(pool, sound)
+		else
+			sound = table.remove(pool, 1) :: Sound
+			table.insert(pool, sound)
+			sound:Stop()
+		end
+	end
+	local s = sound :: Sound
+	s.PlaybackSpeed = p * (pitch or 1) * (if ui then 1 else 0.97 + math.random() * 0.06)
+	s.Volume = v * (volume or 1)
+	s.TimePosition = 0
+	s:Play()
+	return s
+end
+
+function Audio.ui(name: string)
+	Audio.play(Sounds.UI[name], 1, 1, true)
+end
+
+function Audio.foley(name: string, pos: Vector3?)
+	local entry = Sounds.Foley[name]
+	if not entry then
+		return
+	end
+	if pos then
+		Audio.at(entry, pos, { volume = 0.8, max = 55, min = 4 })
+	else
+		Audio.play(entry, 0.9)
+	end
+end
+
+-- Выстрел: у своего оружия слышно затвор и удар в плечо, у чужого — расстояние
+function Audio.shot(id: string, pos: Vector3?)
+	local def = Weapons.get(id)
+	if not def then
+		return
+	end
+	local heavy = def.Class == "Rifle" or def.Class == "MG"
+	if not pos then
+		Audio.play(def.Shot, 0.8)
+		Audio.play(Sounds.Mech, if def.Quiet then 2 else 1)
+		if heavy or def.Id == "DEAGLE" then
+			Audio.play(Sounds.Sub)
+		end
+		return
+	end
+	if def.Quiet then
+		Audio.at(def.Shot, pos, { volume = 0.9, max = 170, min = 6, late = true, dull = 0.35 })
+	else
+		Audio.at(def.Shot, pos, { volume = if heavy then 1.7 else 1.45, max = 900, min = if heavy then 34 else 26, late = true })
+	end
+end
+
+function Audio.step(kind: string, pos: Vector3?, loud: number)
+	local entry = Sounds.Step[kind] or Sounds.Step.stone
+	if pos then
+		Audio.at(entry, pos, { volume = loud, max = 75 * math.clamp(loud, 0.25, 1.2), min = 5 })
+	else
+		Audio.play(entry, loud * 0.5)
+		Audio.play(Sounds.StepGear, loud)
+	end
+end
+
+-- Голос живёт в голове персонажа. Новый крик обрывает прежний.
+local mouths = setmetatable({} :: { [any]: Sound }, { __mode = "k" })
+local criedAt = setmetatable({} :: { [any]: number }, { __mode = "k" })
+local LONGEST = 3.6 -- длинные записи плавно обрываются
+function Audio.voice(char: Model, kind: string, loud: number?)
+	local head = char:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local old = mouths[char]
+	if old and old.Parent then
+		-- очередь попала за долю секунды: крик продолжается, а не начинается заново на каждой пуле
+		if kind == "pain" and os.clock() - (criedAt[char] or 0) < 0.45 then
+			return
+		end
+		-- стон не перебивает крик
+		if (kind == "moan" or kind == "cough") and os.clock() - (criedAt[char] or 0) < 2.5 then
+			return
+		end
+		old:Destroy()
+	end
+	local id, pitch, volume
+	if kind == "pain" then
+		criedAt[char] = os.clock()
+		id, pitch, volume = Sounds.pain()
+	else
+		id, pitch, volume = Sounds.pick(Sounds.Voice[kind])
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = asset(id)
+	-- у каждого бойца свой тембр
+	local tone = 0.92 + (#(char:GetAttribute("Eid") or "x") * 37 + (tonumber((char:GetAttribute("Eid") or "x1"):sub(2)) or 1) * 13) % 16 / 100
+	sound.PlaybackSpeed = pitch * tone
+	sound.Volume = volume * (loud or 1)
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMinDistance = 9
+	sound.RollOffMaxDistance = if kind == "pain" or kind == "death" then 190 else 90
+	sound.SoundGroup = world
+	sound.Parent = head
+	sound:Play()
+	mouths[char] = sound
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	if kind == "pain" then
+		task.delay(LONGEST, function()
+			if sound.Parent then
+				TweenService:Create(sound, TweenInfo.new(0.5), { Volume = 0 }):Play()
+				task.wait(0.5)
+				sound:Destroy()
+			end
+		end)
+	end
+end
+
+-- Погиб — крик обрывается
+function Audio.hush(char: Model)
+	local sound = mouths[char]
+	if sound and sound.Parent then
+		sound:Destroy()
+	end
+end
+
+-- Крик с точки, если тело уже убрали
+function Audio.cry(kind: string, pos: Vector3)
+	Audio.at(Sounds.Voice[kind], pos, { volume = 1, max = 190, min = 9 })
+end
+
+-- Оглушение: 0…1
+function Audio.stun(power: number)
+	deaf = math.max(deaf, power)
+	Audio.play(Sounds.Ringing, math.clamp(power, 0.2, 1))
+end
+
+-- Фоновые петли --------------------------------------------------------------
+
+local loops: { [string]: Sound } = {}
+function Audio.loop(name: string, entry: any?, volume: number, pitch: number?)
+	local sound = loops[name]
+	if not entry then
+		if sound then
+			sound.Volume = volume
+			if volume <= 0.001 then
+				sound:Stop()
+			end
+		end
+		return
+	end
+	if type(entry[1]) == "table" then
+		-- у петли вариант меняется раз в 20 секунд, а не каждый кадр
+		entry = entry[1 + math.floor(os.clock() / 20) % #entry]
+	end
+	local id, p, v = Sounds.pick(entry)
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = name
+		sound.Looped = true
+		sound.SoundGroup = if name == "Music" then interface else world
+		sound.Parent = SoundService
+		loops[name] = sound
+	end
+	if sound.SoundId ~= asset(id) then
+		sound.SoundId = asset(id)
+	end
+	sound.PlaybackSpeed = p * (pitch or 1)
+	sound.Volume = v * volume
+	if not sound.IsPlaying and volume > 0.001 then
+		sound:Play()
+	end
+end
+
+local REVERB = {
+	City = Enum.ReverbType.City,
+	Hangar = Enum.ReverbType.Hangar,
+	StoneCorridor = Enum.ReverbType.StoneCorridor,
+	Plain = Enum.ReverbType.Plain,
+}
+
+local roofAt = 0
+function Audio.update(dt: number)
+	local volume = State.settings.volume
+	deaf = math.max(0, deaf - dt * 0.28)
+	world.Volume = volume * (1 - math.min(deaf, 1) * 0.72)
+	interface.Volume = volume
+	muffle.Enabled = deaf > 0.02
+	if deaf > 0.02 then
+		muffle.HighGain = -40 * math.min(deaf, 1)
+		muffle.MidGain = -16 * math.min(deaf, 1)
+	end
+
+	-- Крыша над головой меняет эхо
+	local now = os.clock()
+	if now > roofAt then
+		roofAt = now + 0.5
+		local camera = workspace.CurrentCamera
+		local map = Maps.get(State.match:GetAttribute("Map"))
+		if camera and map and not State.menu then
+			wall.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+			local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 45, 0), wall)
+			if roof then
+				SoundService.AmbientReverb = if roof.Distance < 11 then Enum.ReverbType.Room elseif roof.Distance < 20 then Enum.ReverbType.StoneCorridor else Enum.ReverbType.Hangar
+			else
+				SoundService.AmbientReverb = REVERB[map.Reverb] or Enum.ReverbType.City
+			end
+		else
+			SoundService.AmbientReverb = Enum.ReverbType.Hangar
+		end
+	end
+end
+
+-- Заранее грузим всё, что должно звучать без задержки
+function Audio.preload()
+	local list = {}
+	local seen = {}
+	local function add(entry)
+		if type(entry) ~= "table" then
+			return
+		end
+		if type(entry[1]) == "number" then
+			if not seen[entry[1]] then
+				seen[entry[1]] = true
+				local s = Instance.new("Sound")
+				s.SoundId = asset(entry[1])
+				table.insert(list, s)
+			end
+		else
+			for _, sub in entry do
+				add(sub)
+			end
+		end
+	end
+	for _, def in Weapons.List do
+		add(def.Shot)
+	end
+	add(Sounds.Foley)
+	add(Sounds.Impact)
+	add(Sounds.Voice)
+	for _, group in Sounds.Pain do
+		for _, id in group[2] do
+			add({ id })
+		end
+	end
+	add(Sounds.Step)
+	add({ Sounds.Whiz, Sounds.Crack, Sounds.Ricochet, Sounds.Shell, Sounds.Explosion, Sounds.UI })
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(list)
+		end)
+	end)
+end
+
+return Audio

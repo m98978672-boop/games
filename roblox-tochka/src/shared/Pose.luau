@@ -1,0 +1,227 @@
+--[[
+	Процедурная поза бойца в осях HumanoidRootPart.
+	Готовых анимаций нет: каждое положение считается из состояния — скорости, наклона головы,
+	приседа, ранений, страха и оружия в руках. Поэтому хромота, падение и дрожь
+	плавно смешиваются друг с другом.
+
+	Этим же модулем пользуется сервер: он строит по позе настоящие хитбоксы.
+]]
+local Rig = require(script.Parent.Rig)
+
+local Pose = {}
+
+local V3, CF, ANG = Vector3.new, CFrame.new, CFrame.Angles
+
+local ARM_A, ARM_B, WRIST = 0.95, 0.95, 0.14
+local LEG_A, LEG_B = 0.95, 0.85
+local GROUND = -3 -- пол относительно центра HumanoidRootPart
+local ANKLE = 0.2
+
+Pose.HandRight = ANG(math.rad(78), 0, 0)
+Pose.HandLeft = ANG(math.rad(64), math.rad(-26), math.rad(6))
+
+-- Кость из двух частей: где окажется локоть или колено
+local function bend(from: Vector3, to: Vector3, a: number, b: number, pole: Vector3): (Vector3, Vector3)
+	local d = to - from
+	local dist = d.Magnitude
+	if dist < 1e-3 then
+		d = V3(0, -0.001, 0)
+		dist = 1e-3
+	end
+	local dir = d / dist
+	local reach = math.clamp(dist, math.abs(a - b) + 0.05, a + b - 0.003)
+	local along = (a * a + reach * reach - b * b) / (2 * reach)
+	local h = math.sqrt(math.max(0, a * a - along * along))
+	local side = pole - dir * pole:Dot(dir)
+	side = if side.Magnitude > 1e-3 then side.Unit else dir:Cross(Vector3.xAxis).Unit
+	return from + dir * along + side * h, from + dir * reach
+end
+Pose.bend = bend
+
+-- Ориентация кости: ось -Y смотрит от from к to
+local function bone(from: Vector3, to: Vector3, hint: Vector3): CFrame
+	local up = (from - to).Unit
+	local z = hint - up * hint:Dot(up)
+	z = if z.Magnitude > 1e-3 then z.Unit else up:Cross(Vector3.xAxis).Unit
+	return CFrame.fromMatrix(from, up:Cross(z), up, z)
+end
+Pose.bone = bone
+
+local ARM_HINT = V3(0, -0.8, 0.6)
+local FORWARD = V3(0, 0, -1)
+
+local function smooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+export type State = {
+	speed: number?, -- скорость по земле
+	dir: Vector3?, -- направление движения в осях корня
+	phase: number?, -- фаза шага
+	t: number?, -- время, для дыхания и дрожи
+	crouch: number?,
+	down: number?, -- 1 — сбит с ног
+	air: number?,
+	sprint: number?,
+	ready: number?, -- 1 — целится, 0 — ствол опущен
+	pitch: number?,
+	stress: number?,
+	legL: number?,
+	legR: number?,
+	kick: number?,
+	reload: number?, -- 0…1, если перезаряжается
+	busy: boolean?, -- возится с зарядом
+	gun: any?, -- GunModels.points(id)
+}
+
+function Pose.solve(s: State): { [string]: CFrame }
+	local out: { [string]: CFrame } = {}
+	local crouch, down, stress = s.crouch or 0, s.down or 0, s.stress or 0
+	local run = math.clamp((s.speed or 0) / 14, 0, 1.25) * (1 - down)
+	local dir = s.dir or FORWARD
+	local phase, t = s.phase or 0, s.t or 0
+	local air, sprint = s.air or 0, s.sprint or 0
+	local legL, legR = s.legL or 0, s.legR or 0
+	local pitch = s.pitch or 0
+	local gun = s.gun
+	local long = gun ~= nil and not gun.pistol
+	local moving = math.min(run * 2, 1)
+
+	local cosP, sinP = math.cos(phase), math.sin(phase)
+	-- На раненую ногу боец припадает: таз проваливается, корпус заваливается в её сторону
+	local onLeft, onRight = math.max(0, -cosP), math.max(0, cosP)
+	local dip = (legL * onLeft + legR * onRight) * 0.26 * moving
+	local roll = (legL * onLeft - legR * onRight) * 0.17 * moving + (legL - legR) * 0.05
+
+	local breath = math.sin(t * (1.5 + stress * 4.5)) * (0.012 + stress * 0.012)
+	local hip = 0.05 + crouch * 0.92 + run * 0.06 + dip - math.cos(phase * 2) * 0.05 * run
+	hip += (1.6 - hip) * down
+
+	local lean = (0.1 * -dir.Z * run + 0.16 * sprint + crouch * 0.24 + stress * 0.1) * (1 - down)
+	if s.busy then
+		lean += 0.4
+	end
+	local stance = (if long then -0.62 else -0.16) * (1 - sprint * 0.6)
+
+	local lower = CF(roll * -0.3, -0.75 - hip, crouch * 0.12 + down * 0.1)
+		* ANG(-lean * 0.35 + down * 0.1, stance * 0.35 + sinP * 0.1 * run, roll)
+	local upper = lower
+		* CF(0, 0.25, 0)
+		* ANG(-lean * 0.65 + pitch * 0.32 * (1 - sprint) + down * 0.14 + breath, stance * 0.65 - sinP * 0.16 * run, -roll * 0.6)
+		* CF(0, 0.75, 0)
+	out.LowerTorso = lower
+	out.UpperTorso = upper
+
+	-- Испуганный боец дёргает головой, спокойный почти не двигает
+	local scan = math.noise(t * (0.35 + stress * 1.6), 3.7) * (0.12 + stress * 0.55)
+	local neck = (upper * CF(0, 0.75, 0)).Position
+	local ready = s.ready or 0
+	out.Head = CF(neck)
+		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05, scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
+		* CF(0, 0.6, 0)
+
+	-- Руки ----------------------------------------------------------------
+	local shoulderL = (upper * CF(-1.37, 0.5, 0)).Position
+	local shoulderR = (upper * CF(1.37, 0.5, 0)).Position
+
+	local function arm(side: string, sign: number, shoulder: Vector3, hand: CFrame)
+		local wrist = (hand * CF(0, WRIST, 0)).Position
+		local elbow, reach = bend(shoulder, wrist, ARM_A, ARM_B, V3(sign * 0.7, -1, 0.35))
+		out[side .. "UpperArm"] = bone(shoulder, elbow, ARM_HINT) * CF(0, -0.45, 0)
+		out[side .. "LowerArm"] = bone(elbow, reach, ARM_HINT) * CF(0, -0.45, 0)
+		out[side .. "Hand"] = hand + (reach - wrist)
+	end
+
+	if gun then
+		local shake = stress * 0.03
+		local jitter = V3(math.noise(t * 9, 1), math.noise(t * 9, 2), 0) * shake
+		local kick = s.kick or 0
+		local body = upper.Position
+		local gunCF: CFrame
+		if long then
+			gunCF = CF(body + V3(0.34, 0.28 + 0.85 * ready, -0.15) + jitter)
+				* ANG(pitch - (1 - ready) * 0.5 + kick * 0.06, (1 - ready) * 0.12, 0)
+				* CF(0, 0, -0.72 + kick * 0.14)
+		else
+			gunCF = CF(body + V3(0.12, 0.2 + 0.95 * ready, -0.1) + jitter)
+				* ANG(pitch - (1 - ready) * 0.55 + kick * 0.16, 0, 0)
+				* CF(0, 0, -1.2 + kick * 0.1)
+		end
+		if sprint > 0 then
+			local carry = CF(body + V3(0.1, 0.12 + math.sin(phase * 2) * 0.04, -0.98)) * ANG(-0.4, if long then 0.95 else 0.5, 0.2)
+			gunCF = gunCF:Lerp(carry, smooth(sprint))
+		end
+
+		local left = gunCF * CF(gun.left) * Pose.HandLeft
+		if s.reload then
+			-- Левая рука: цевьё → магазин → подсумок → магазин → цевьё
+			local r = s.reload
+			gunCF = gunCF * ANG(0.28 * math.sin(math.min(r, 1) * math.pi), 0.12, -0.3 * math.sin(math.min(r, 1) * math.pi))
+			local onMag = gunCF * CF(gun.mag) * Pose.HandLeft
+			local onFore = gunCF * CF(gun.left) * Pose.HandLeft
+			local pouch = lower * CF(-0.62, 0.05, -0.75) * ANG(0.5, 0, 0)
+			if r < 0.15 then
+				left = onFore:Lerp(onMag, smooth(r / 0.15))
+			elseif r < 0.38 then
+				left = onMag:Lerp(pouch, smooth((r - 0.15) / 0.23))
+			elseif r < 0.62 then
+				left = pouch:Lerp(onMag, smooth((r - 0.42) / 0.2))
+			else
+				left = onMag:Lerp(onFore, smooth((r - 0.76) / 0.18))
+			end
+		end
+		arm("Right", 1, shoulderR, gunCF * CF(gun.right) * Pose.HandRight)
+		arm("Left", -1, shoulderL, left)
+	else
+		local swing = sinP * 0.62 * run
+		arm("Left", -1, shoulderL, CF(shoulderL + V3(-0.08, -1.86, -0.18 + swing)) * ANG(0.12, 0, 0))
+		arm("Right", 1, shoulderR, CF(shoulderR + V3(0.08, -1.86, -0.18 - swing)) * ANG(0.12, 0, 0))
+	end
+
+	-- Ноги ----------------------------------------------------------------
+	local function leg(side: string, sign: number, p: number, hurt: number)
+		local hipPos = (lower * CF(sign * 0.48, -0.25, 0)).Position
+		local reach = (0.26 + 0.6 * run) * moving * (1 - hurt * 0.4)
+		local lift = math.max(0, math.cos(p)) * (0.12 + 0.46 * run) * moving * (1 - hurt * 0.65)
+		local still = 1 - moving
+		local foot = V3(sign * (0.5 + crouch * 0.12), GROUND + ANKLE + lift, sign * (0.22 + crouch * 0.42) * still * (if long then 1 else 0.6))
+			+ dir * (math.sin(p) * reach)
+		if air > 0 then
+			foot += V3(0, 0.55 * air, (0.25 + sign * 0.3) * air)
+		end
+		if down > 0 then
+			-- Сел на землю: одна нога вытянута, другая согнута
+			local target = if sign < 0 then V3(-0.62, GROUND + ANKLE, -1.5) else V3(0.55, GROUND + ANKLE, -0.92)
+			foot = foot:Lerp(target, smooth(down))
+		end
+		local knee, ankle = bend(hipPos, foot, LEG_A, LEG_B, V3(sign * 0.14, 0.12, -1))
+		local hint = if down > 0.5 then ARM_HINT else Vector3.zAxis
+		out[side .. "UpperLeg"] = bone(hipPos, knee, hint) * CF(0, -0.45, 0)
+		out[side .. "LowerLeg"] = bone(knee, ankle, hint) * CF(0, -0.4, 0)
+		out[side .. "Foot"] = CF(ankle) * ANG(-lift * 0.9 + down * 0.5, sign * -0.12, 0) * CF(0, -0.04, -0.12)
+	end
+	leg("Left", -1, phase, legL)
+	leg("Right", 1, phase + math.pi, legR)
+
+	return out
+end
+
+-- Из положений деталей получаем Motor6D.Transform для каждого сустава
+function Pose.transforms(cf: { [string]: CFrame }): { [string]: CFrame }
+	local out = {}
+	for _, j in Rig.Joints do
+		local base = if j.P0 == "HumanoidRootPart" then CFrame.identity else cf[j.P0]
+		out[j.Name] = (base * j.C0):Inverse() * cf[j.P1] * j.C1
+	end
+	return out
+end
+
+-- Глаза бойца относительно центра HumanoidRootPart: отсюда смотрит камера и вылетает пуля
+function Pose.eye(crouch: number, down: number): Vector3
+	local y = 1.72 - 1.04 * crouch
+	y += (0.1 - y) * down
+	return V3(0, y, -0.22)
+end
+
+return Pose

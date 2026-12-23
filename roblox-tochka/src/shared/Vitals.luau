@@ -1,0 +1,117 @@
+--[[
+	Как ранения и страх влияют на бойца.
+	Сервер пишет ранения в атрибуты персонажа (0 — цел, 1 — тяжело), а этот модуль
+	превращает их в множители. Обе стороны считают одинаково, подделать нечего.
+]]
+local Config = require(script.Parent.Config)
+
+local Vitals = {}
+
+Vitals.Zones = { "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR" }
+
+Vitals.ZoneNames = {
+	Head = "Голова",
+	Chest = "Грудь",
+	Stomach = "Живот",
+	ArmL = "Левая рука",
+	ArmR = "Правая рука",
+	LegL = "Левая нога",
+	LegR = "Правая нога",
+}
+
+-- Множитель урона по зонам
+Vitals.Damage = { Head = 3.6, Chest = 1, Stomach = 1.15, ArmL = 0.62, ArmR = 0.62, LegL = 0.58, LegR = 0.58 }
+
+local function get(char: Model?, name: string): number
+	local v = char and char:GetAttribute(name)
+	return if typeof(v) == "number" then v else 0
+end
+Vitals.get = get
+
+-- Правая рука ведёт прицел, левая держит цевьё
+function Vitals.spread(char: Model?): number
+	return 1 + get(char, "ArmR") * 1.7 + get(char, "ArmL") * 0.6 + get(char, "Head") * 0.5 + get(char, "Stress") * 0.6
+end
+
+function Vitals.recoil(char: Model?): number
+	return 1 + get(char, "ArmL") * 0.9 + get(char, "ArmR") * 0.5 + get(char, "Stress") * 0.2
+end
+
+function Vitals.sway(char: Model?): number
+	return 1
+		+ get(char, "ArmR") * 2.4
+		+ get(char, "ArmL") * 1.4
+		+ get(char, "Chest") * 0.9
+		+ get(char, "Stomach") * 0.8
+		+ get(char, "Stress") * 2.2
+end
+
+function Vitals.reload(char: Model?): number
+	return 1 + get(char, "ArmL") * 0.5 + get(char, "ArmR") * 0.3
+end
+
+function Vitals.aimTime(char: Model?): number
+	return 1 + get(char, "ArmL") * 0.45 + get(char, "ArmR") * 0.55
+end
+
+function Vitals.isDown(char: Model?): boolean
+	return get(char, "DownUntil") > workspace:GetServerTimeNow()
+end
+
+function Vitals.isLimping(char: Model?): boolean
+	return math.max(get(char, "LegL"), get(char, "LegR")) > 0.25
+end
+
+function Vitals.canSprint(char: Model?): boolean
+	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7
+end
+
+--[[
+	Итоговый разброс в градусах. Клиент рисует по нему прицел, сервер — настоящий выстрел.
+	heat — разогрев от непрерывной стрельбы, 0…1.
+]]
+function Vitals.cone(char: Model?, def, aiming: boolean, speed: number, crouch: boolean, air: boolean, heat: number): number
+	local base = if aiming then def.Aim else def.Hip
+	local cone = base * (1 + math.clamp(speed / 14, 0, 1.4) * (if aiming then 1.7 else 0.8))
+	cone *= 1 + heat * (if aiming then 1.3 else 0.6)
+	if crouch then
+		cone *= 0.72
+	end
+	if air then
+		cone = cone * 1.6 + 1.5
+	end
+	if Vitals.isDown(char) then
+		cone = cone * 1.3 + 0.8
+	end
+	return cone * Vitals.spread(char)
+end
+
+export type MoveFlags = { sprint: boolean?, crouch: boolean?, slow: boolean?, aim: boolean? }
+
+-- Разрешённая скорость. Клиент ставит её себе, античит сверяет с ней пройденный путь.
+function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
+	local move = Config.Move
+	if char and char:GetAttribute("Frozen") then
+		return 0
+	end
+	if Vitals.isDown(char) then
+		return move.Down
+	end
+	local base = move.Run
+	if flags.crouch then
+		base = move.Crouch
+	elseif flags.slow then
+		base = move.Slow
+	elseif flags.sprint and Vitals.canSprint(char) then
+		base = move.Sprint
+	end
+	if flags.aim then
+		base = math.min(base, move.Aim)
+	end
+	local worst = math.max(get(char, "LegL"), get(char, "LegR"))
+	local other = math.min(get(char, "LegL"), get(char, "LegR"))
+	local wound = 1 - worst * 0.42 - other * 0.18 - get(char, "Stomach") * 0.1
+	return base * weight * math.max(0.3, wound)
+end
+
+return Vitals
