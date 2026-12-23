@@ -85,7 +85,7 @@ function Weather.step(dt: number)
 		return
 	end
 
-	roof.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, FX.Folder }
+	roof.FilterDescendantsInstances = { State.at("Characters"), FX.Folder }
 	table.clear(moved)
 	table.clear(places)
 	local t = os.clock()

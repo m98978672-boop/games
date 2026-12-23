@@ -11,6 +11,7 @@ local FX = require(script.Parent.FX)
 local Cam = require(script.Parent.Cam)
 local Remains = require(script.Parent.Remains)
 local Water = require(script.Parent.Water)
+local State = require(script.Parent.State)
 
 local Tracers = {}
 
@@ -184,7 +185,7 @@ end
 
 function Tracers.step(dt: number)
 	dt = math.min(dt, 0.05)
-	local characters = workspace:FindFirstChild("Characters") :: Instance
+	local characters = State.at("Characters")
 	world.FilterDescendantsInstances = { FX.Folder, characters, workspace.CurrentCamera :: Instance }
 	bodies.FilterDescendantsInstances = { characters }
 	for i = #flying, 1, -1 do

@@ -85,7 +85,7 @@ local function fly(dt: number)
 	vel += (go * D.Speed - vel) * (1 - math.exp(-dt * (if go.Magnitude > 0.05 then 2.1 else 1.3)))
 	vel += Vector3.new(0, math.sin(os.clock() * 2.1) * 0.6 - 0.6, 0) * dt * 4
 	local seg = vel * dt
-	ray.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Drones") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+	ray.FilterDescendantsInstances = { State.at("Characters"), State.at("Drones"), workspace:FindFirstChild("Effects") :: Instance }
 	local hit = if seg.Magnitude > 1e-3 then workspace:Raycast(pos, seg.Unit * (seg.Magnitude + 0.7), ray) else nil
 	if hit then
 		pos = hit.Position + hit.Normal * 0.3
@@ -132,7 +132,7 @@ local marks: { [Instance]: any } = {}
 local markRoot
 local seen: { [Instance]: { at: number, on: boolean } } = {}
 local function glasses()
-	local folder = workspace:FindFirstChild("Drones")
+	local folder = State.at("Drones")
 	local camera = workspace.CurrentCamera
 	local class = State.char and State.char:GetAttribute("Class")
 	for body, m in marks do
@@ -151,7 +151,7 @@ local function glasses()
 			if not on and class == "Jammer" and far < Classes.Jammer.See then
 				local s = seen[body]
 				if not s or os.clock() > s.at then
-					ray.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, folder, workspace:FindFirstChild("Effects") :: Instance }
+					ray.FilterDescendantsInstances = { State.at("Characters"), folder, workspace:FindFirstChild("Effects") :: Instance }
 					s = { at = os.clock() + 0.15, on = workspace:Raycast(camera.CFrame.Position, body.Position - camera.CFrame.Position, ray) == nil }
 					seen[body] = s
 				end
@@ -199,7 +199,7 @@ function Drone.step(dt: number)
 		end
 	end
 	-- гул винтов слышат все: по нему дрон и находят
-	local folder = workspace:FindFirstChild("Drones")
+	local folder = State.at("Drones")
 	if folder then
 		for _, body in folder:GetChildren() do
 			local hum = hums[body]

@@ -1,10 +1,9 @@
--- Загружает карту из ServerStorage.Maps, читает метки и ставит свет.
+-- Загружает карту из ServerStorage.Maps на место своего зала и читает метки.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local Lighting = game:GetService("Lighting")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Maps = require(Shared.Maps)
-local AntiCheat = require(script.Parent.AntiCheat)
 local Bullets = require(script.Parent.Bullets)
 local Smash = require(script.Parent.Smash)
 local Tanks = require(script.Parent.Tanks)
@@ -17,47 +16,6 @@ World.zones = {} :: { [string]: { cf: CFrame, size: Vector3 } }
 World.dark = {} :: { Vector3 } -- середины участков, где свет не горит
 local DARK = 30
 World.spawns = { T = {}, G = {} } :: { [string]: { CFrame } }
-
-local function effect(class: string, name: string): any
-	local found = Lighting:FindFirstChild(name)
-	if not found then
-		found = Instance.new(class)
-		found.Name = name
-		found.Parent = Lighting
-	end
-	return found
-end
-
-local LOBBY_LIGHT = {
-	ClockTime = 19.4, Brightness = 1.2, Ambient = Color3.fromRGB(66, 68, 70), OutdoorAmbient = Color3.fromRGB(80, 80, 84), Exposure = 0.2,
-	Air = { Density = 0.3, Offset = 0, Color = Color3.fromRGB(150, 146, 140), Decay = Color3.fromRGB(90, 80, 74), Glare = 0, Haze = 1.4 },
-	Grade = { Tint = Color3.fromRGB(255, 246, 234), Contrast = 0.16, Saturation = -0.12 },
-}
-
-local function applyLight(l)
-	Lighting.ClockTime = l.ClockTime
-	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
-	Lighting.Brightness = l.Brightness * 1.15
-	Lighting.Ambient = l.Ambient:Lerp(Color3.new(), 0.18)
-	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(Color3.new(), 0.08)
-	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
-	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
-	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела
-	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05)
-	Lighting.GlobalShadows = true
-	local air = effect("Atmosphere", "Air")
-	for key, value in l.Air do
-		air[key] = value
-	end
-	local grade = effect("ColorCorrectionEffect", "Grade")
-	grade.TintColor = l.Grade.Tint
-	grade.Contrast = l.Grade.Contrast
-	grade.Saturation = l.Grade.Saturation
-	local rays = effect("SunRaysEffect", "Rays")
-	rays.Intensity, rays.Spread = l.Air.Glare * 0.22, 0.7
-	local bloom = effect("BloomEffect", "Bloom")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.28, 20, 2.4
-end
 
 --[[
 	Фонари стоят часто, и под соседними лампами свет складывался: стена рядом с ними на экране
@@ -83,20 +41,6 @@ local function calmLamps(model: Instance)
 	end
 end
 
-local function refreshIgnores()
-	local characters = workspace:FindFirstChild("Characters")
-	local list = {}
-	local drops = workspace:FindFirstChild("Drops")
-	if drops then
-		table.insert(list, drops)
-	end
-	if characters then
-		table.insert(list, characters)
-	end
-	AntiCheat.setIgnore(list)
-	Bullets.setIgnore(list)
-end
-
 function World.unload()
 	if World.model then
 		World.model:Destroy()
@@ -107,8 +51,6 @@ function World.unload()
 	World.id = nil
 	World.zones = {}
 	World.spawns = { T = {}, G = {} }
-	applyLight(LOBBY_LIGHT)
-	refreshIgnores()
 end
 
 -- Ночные карты: в нескольких местах лампы не горят, каждый матч в других
@@ -161,6 +103,13 @@ function World.load(id: string)
 	assert(source, "Карта не найдена в ServerStorage.Maps: " .. id)
 	local model = source:Clone()
 	model.Name = "Map"
+	if Room.origin ~= Vector3.zero then -- у каждого зала своё место в мире
+		for _, d in model:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.CFrame += Room.origin
+			end
+		end
+	end
 	local markers = model:FindFirstChild("Markers")
 	if markers then
 		for _, mark in markers:GetChildren() do
@@ -179,18 +128,11 @@ function World.load(id: string)
 		blackout(model, Maps.get(id).Dark)
 	end
 	calmLamps(model)
-	for _, old in workspace:GetChildren() do -- вторая копия карты удвоила бы и свет, и стены
-		if old.Name == "Map" and old:IsA("Model") then
-			old:Destroy()
-		end
-	end
-	model.Parent = workspace
+	model.Parent = Room.model
 	Smash.scan(model)
 	Tanks.scan(model)
 	World.model = model
 	World.id = id
-	applyLight(Maps.get(id).Light)
-	refreshIgnores()
 	-- сетка для ботов строится, пока идёт загрузка
 	local seeds = {}
 	for _, side in World.spawns do

@@ -286,6 +286,12 @@ add("DEAGLE", {
 	Shot = { 9119296692, 0.9, 1 }, Info = "Бьёт как винтовка, лягается так же.",
 })
 
+list.CASE = {
+	Id = "CASE", Team = "T", Cat = 0, Class = "Bomb", Name = "Портфель", Caliber = "", Price = 0,
+	Damage = 0, Rpm = 60, Auto = false, Mag = 0, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
+	Weight = 0.9, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "Портфель с бумагами. Донесите его до своей базы.",
+}
+
 -- Заряд: занимает третий слот у одного из мятежников
 list.C4 = {
 	Id = "C4", Team = "T", Cat = 0, Class = "Bomb", Name = "Заряд", Caliber = "", Price = 0,

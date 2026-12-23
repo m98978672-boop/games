@@ -139,178 +139,313 @@ end
 
 -- Вкладка «Играть» -----------------------------------------------------------------------
 
-local play = {}
-local picked = { mode = "Auto", map = nil :: string?, team = "Auto" }
+local play = { modes = {}, cards = {}, sides = {}, live = {} } :: any
+local picked = { mode = "Bomb", maps = {} :: { [string]: { [string]: boolean } }, team = "Auto", code = "", focus = nil :: string? }
+local INK, LIT = Color3.fromRGB(24, 18, 12), Color3.fromRGB(62, 58, 48)
 
--- У режима 15 на 15 свои карты: при смене режима чужая карта снимается с голосования
-local function choose(mode: string)
-	picked.mode = mode
-	local map = Maps.get(picked.map)
-	if map and (map.Big == true) ~= (mode == "Siege") then
-		picked.map = nil
-	end
-	Net.send("Vote", picked.map or "", mode)
+local function wanted(): { [string]: boolean }
+	picked.maps[picked.mode] = picked.maps[picked.mode] or {}
+	return picked.maps[picked.mode]
 end
 
-local function search(siege: boolean)
-	local card = State.card()
-	if not card then
+-- Редкая карта видна, только пока открыта. Возвращает оставшиеся секунды
+local function filmLeft(id: string): number
+	return (State.player:GetAttribute("Film_" .. id) or 0) - State.now()
+end
+
+local function lobbyCount(name: string): number
+	return State.lobby:GetAttribute(name) or 0
+end
+
+-- Сколько людей на карте: ждут её плюс уже играют там, куда можно войти
+local function people(mode: string, map: string): number
+	return lobbyCount(`W_{mode}_{map}`) + lobbyCount(`P_{mode}_{map}`)
+end
+
+local function seeking(): boolean
+	return (State.player:GetAttribute("Seek") or "") ~= ""
+end
+
+local function send()
+	local list = {}
+	for id in wanted() do
+		table.insert(list, id)
+	end
+	Net.send("Search", picked.mode, list, picked.team, picked.code)
+end
+
+local function drawCards()
+	local pool = Maps.pool(picked.mode)
+	local list = {}
+	if not Maps.Modes[picked.mode].Pool then
+		for _, id in Maps.Film do
+			if filmLeft(id) > 0 then
+				table.insert(list, id)
+			else
+				wanted()[id] = nil
+			end
+		end
+	end
+	for _, id in pool do
+		table.insert(list, id)
+	end
+	local sign = table.concat(list, ",")
+	if play.sign == sign then
 		return
 	end
-	if State.current() == "Lobby" then
-		local ready = card:GetAttribute("Ready") == true
-		local same = (picked.mode == "Siege") == siege
-		if not same then
-			choose(if siege then "Siege" else "Auto")
+	play.sign = sign
+	for _, card in play.cards do
+		card.b.Visible = false
+	end
+	for i, id in list do
+		local card = play.cards[id]
+		if not card then
+			local map = Maps.get(id)
+			local b = button(play.grid, 0, 0, 232, 196, "", 1, { ClipsDescendants = true, Stroke = { C.line, 2 } }, function()
+				if not seeking() then
+					local want = wanted()
+					want[id] = if want[id] then nil else true
+				end
+				picked.focus = id
+			end)
+			b.MouseEnter:Connect(function()
+				picked.focus = id
+			end)
+			local view = Minimap.new(b, 0, 0, 232, 128)
+			Minimap.show(view, id, 90)
+			UI.text(b, 12, 131, 208, 32, map.Name, 24, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
+			local tick = UI.text(b, 194, 8, 30, 30, "✓", 24, { FontFace = F.bold, BackgroundTransparency = 0, BackgroundColor3 = C.T, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = false })
+			local film = UI.text(b, 0, 98, 232, 30, "", 17, { BackgroundTransparency = 0.25, BackgroundColor3 = C.black, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = map.Film == true })
+			card = { b = b, tick = tick, film = film, rare = map.Film == true, n = UI.text(b, 12, 162, 208, 26, "", 18, { TextColor3 = C.dim }) }
+			play.cards[id] = card
 		end
-		Net.send("Team", picked.team)
-		Net.send("Ready", not ready or not same) -- другая кнопка во время поиска меняет режим, та же — отменяет
-	elseif State.team() then
-		Menu.open(false)
-	else
-		Net.send("Team", picked.team)
-		Menu.open(false)
+		card.b.LayoutOrder = i
+		card.b.Visible = true
+	end
+	if not table.find(list, picked.focus) then
+		picked.focus = list[1]
 	end
 end
 
-local function buildPlay(page)
-	UI.text(page, 0, 0, 600, 30, "Режим", 24, { FontFace = F.bold })
-	play.modes, play.maps, play.teams = {}, {}, {}
-	-- режим можно не выбирать: тогда играют тот, под который построена карта. 15 на 15 — внизу, рядом с «Играть»
-	local list = {}
-	for _, id in Maps.ModeOrder do
-		if id ~= "Siege" then
-			table.insert(list, { id, Maps.Modes[id].Name, Maps.Modes[id].Info })
+local function choose(mode: string)
+	if seeking() then
+		Net.send("Search", "", {}, "", "")
+	end
+	picked.mode = mode
+	picked.focus = next(wanted())
+	drawCards()
+	play.scroll.CanvasPosition = Vector2.zero
+end
+
+local function buildPlay()
+	local small = UI.compact
+	-- лист во всю высоту: режимы сверху, под ними карты, справа — выбранная карта и «Играть»
+	local left, top = if small then 452 else 500, if small then 12 else 40
+	local page = UI.new("Frame", { Name = "PlayPage", Position = UDim2.fromOffset(left, top), Size = UDim2.new(1, -left - (if small then 16 else 50), 1, -top * 2), BackgroundColor3 = C.back, BackgroundTransparency = 0.16, Visible = false, Parent = root })
+	play.page = page
+	local side = if small then 330 else 396
+	local modes = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(16, 14), Size = UDim2.new(1, -32, 0, 84), BackgroundTransparency = 1, ScrollBarThickness = 4, ScrollingDirection = Enum.ScrollingDirection.X, AutomaticCanvasSize = Enum.AutomaticSize.X, CanvasSize = UDim2.new(), List = { "x", 8 }, Parent = page })
+	for i, id in Maps.ModeOrder do
+		local def = Maps.Modes[id]
+		local b = button(modes, 0, 0, 176, 76, "", 1, { LayoutOrder = i }, function()
+			choose(id)
+		end)
+		UI.box(b, 0, 71, 176, 5, { Name = "Mark", BackgroundColor3 = C.T })
+		UI.text(b, 14, 8, 150, 32, def.Name, 25, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
+		UI.text(b, 14, 40, 80, 24, def.Tag, 18, { TextColor3 = C.dim })
+		play.modes[id] = { b = b, n = UI.text(b, 94, 40, 68, 24, "", 18, { FontFace = F.mono, TextColor3 = C.T, TextXAlignment = Enum.TextXAlignment.Right }) }
+	end
+
+	-- карты
+	play.about = UI.text(page, 16, 106, 0, 46, "", 18, { Size = UDim2.new(1, -side - 48, 0, 46), TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	play.head = UI.text(page, 16, 158, 0, 40, "", 22, { Size = UDim2.new(1, -side - 300, 0, 40), FontFace = F.bold })
+	play.any = button(page, 0, 0, 232, 38, "Любая карта", 19, { FontFace = F.bold }, function()
+		if not seeking() then
+			table.clear(wanted())
 		end
-	end
-	for i, m in list do
-		local b = button(page, 0, 34 + (i - 1) * 54, 640, 49, "", 1, {}, function()
-			choose(if picked.mode == m[1] then "Auto" else m[1]) -- повторное нажатие снимает выбор
-		end)
-		UI.box(b, 0, 0, 5, 49, { Name = "Mark", BackgroundColor3 = C.T })
-		UI.text(b, 20, 3, 480, 24, m[2], 21, { FontFace = F.bold })
-		UI.text(b, 20, 25, 590, 20, m[3], 16, { TextColor3 = C.dim, TextTruncate = Enum.TextTruncate.AtEnd })
-		play.modes[m[1]] = { b = b, votes = UI.text(b, 560, 0, 62, 28, "", 20, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
-	end
-	UI.text(page, 0, 204, 300, 30, "Карта", 24, { FontFace = F.bold })
-	UI.text(page, 300, 206, 340, 26, "справа — сколько игроков ждут", 17, { TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
-	for i, id in Maps.All do
-		local map = Maps.get(id)
-		local n = if map.Big then i - #Maps.Order else i
-		local b = button(page, (n - 1) % 3 * 216, 238 + (n - 1) // 3 * 50, 208, 45, "", 1, {}, function()
-			picked.map = id
-			if map.Big then
-				picked.mode = "Siege"
-			end
-			Net.send("Vote", id, picked.mode)
-		end)
-		UI.box(b, 0, 0, 5, 45, { Name = "Mark", BackgroundColor3 = C.T })
-		UI.text(b, 14, 0, 154, 45, map.Name, 19, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
-		play.maps[id] = { b = b, big = map.Big == true, votes = UI.text(b, 166, 0, 32, 45, "0", 20, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
-	end
-	-- вид сверху; кнопка открывает его во весь экран
-	play.mini = Minimap.new(page, 0, 396, 288, 300)
-	play.name = UI.text(page, 304, 396, 336, 30, "", 24, { FontFace = F.bold })
-	play.about = UI.text(page, 304, 430, 336, 150, "", 17, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	play.wait = UI.text(page, 304, 618, 336, 24, "", 18, {})
-	play.open = button(page, 304, 648, 336, 48, "Показать карту сверху", 20, { FontFace = F.bold }, function()
+	end)
+	play.any.AnchorPoint, play.any.Position = Vector2.new(1, 0), UDim2.new(1, -side - 32, 0, 158)
+	play.scroll = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(16, 206), Size = UDim2.new(1, -side - 48, 1, -222), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = C.line, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = page })
+	play.grid = play.scroll
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize, grid.CellPadding = UDim2.fromOffset(232, 196), UDim2.fromOffset(10, 10)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = play.scroll
+	UI.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = play.scroll })
+
+	-- правый столбец сверху вниз: вид, имя, рассказ, идущие матчи; снизу: сторона, подпись, кнопка
+	local col = UI.new("Frame", { Position = UDim2.new(1, -side - 16, 0, 106), Size = UDim2.new(0, side, 1, -122), BackgroundTransparency = 1, Parent = page })
+	local viewH = if small then 150 else 290
+	play.mini = Minimap.new(col, 0, 0, side, viewH)
+	play.open = button(col, side - 146, viewH - 40, 146, 40, "Крупнее", 18, { FontFace = F.bold, ZIndex = 35, BackgroundTransparency = 0.15 }, function()
 		play.sheet.Visible = true
 	end)
+	play.name = UI.text(col, 0, viewH + 8, side - 110, 34, "", 28, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
+	play.wait = UI.text(col, side - 170, viewH + 8, 170, 34, "", 18, { TextColor3 = C.T, TextXAlignment = Enum.TextXAlignment.Right })
+	play.info = UI.text(col, 0, viewH + 44, side, if small then 46 else 92, "", 17, { TextColor3 = C.dim, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextYAlignment = Enum.TextYAlignment.Top })
+	local rows = UI.new("Frame", { Position = UDim2.fromOffset(0, viewH + 142), Size = UDim2.new(1, 0, 0, 170), BackgroundTransparency = 1, Visible = not small, Parent = col })
+	UI.text(rows, 0, 0, side, 26, "Идут сейчас", 19, { FontFace = F.bold })
+	play.none = UI.text(rows, 0, 28, side, 26, "Пока ни одного матча", 17, { TextColor3 = C.dim })
+	for i = 1, 3 do
+		local b = button(rows, 0, 28 + (i - 1) * 46, side, 42, "", 1, {}, function()
+			local row = play.live[i].row
+			if row and row.open then
+				Net.send("Join", i)
+			end
+		end)
+		play.live[i] = { b = b, text = UI.text(b, 12, 0, side - 120, 42, "", 17, { TextTruncate = Enum.TextTruncate.AtEnd }), go = UI.text(b, side - 112, 0, 100, 42, "", 18, { FontFace = F.bold, TextColor3 = C.T, TextXAlignment = Enum.TextXAlignment.Right }) }
+	end
+
+	local foot = UI.new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, if small then 226 else 246), BackgroundTransparency = 1, Parent = col })
+	play.code = UI.new("TextBox", { Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(side, 42), PlaceholderText = "Слово для друга (одно на двоих)", TextSize = 19, BackgroundTransparency = 0, BackgroundColor3 = C.raised, ClearTextOnFocus = false, Pad = { 12, 0 }, TextXAlignment = Enum.TextXAlignment.Left, Parent = foot })
+	play.code.FocusLost:Connect(function()
+		picked.code = play.code.Text:sub(1, 40)
+	end)
+	play.sideHead = UI.text(foot, 0, 4, side, 30, "Сторона", 20, { FontFace = F.bold })
+	local third = (side - 12) / 3
+	for i, t in { { "T", Config.Teams.T.Name, C.T }, { "Auto", "Любая", C.text }, { "G", "Правительство", C.G } } do
+		play.sides[t[1]] = button(foot, (i - 1) * (third + 6), 48, third, 42, t[2], if small then 17 else 18, { FontFace = F.bold, TextColor3 = t[3], TextTruncate = Enum.TextTruncate.AtEnd }, function()
+			if not seeking() then
+				picked.team = t[1]
+			end
+		end)
+	end
+	play.note = UI.text(foot, 0, 94, side, 48, "", 18, { TextColor3 = C.dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center })
+	play.go = button(foot, 0, 0, side, 92, "Играть", 42, { FontFace = F.bold, BackgroundColor3 = C.T, TextColor3 = INK }, function()
+		if State.hall() ~= 0 then
+			Menu.open(false)
+		elseif seeking() then
+			Net.send("Search", "", {}, "", "")
+		else
+			picked.code = play.code.Text:sub(1, 40)
+			send()
+		end
+	end)
+	play.go.AnchorPoint, play.go.Position = Vector2.new(0, 1), UDim2.fromScale(0, 1)
+
+	-- вид сверху во весь экран
 	play.sheet = UI.new("TextButton", { Size = UDim2.new(3, 0, 3, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.12, Text = "", Visible = false, ZIndex = 40, Parent = root })
-	local card = UI.new("Frame", { Size = UDim2.fromOffset(1240, 900), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 41, Parent = play.sheet })
-	play.large = Minimap.new(card, 0, 50, 1240, 800)
-	play.caption = UI.text(card, 0, 0, 1240, 44, "", 32, { FontFace = F.bold })
-	UI.text(card, 0, 860, 1240, 30, "T — база мятежников, П — база правительства, A и Б — точки. Нажмите, чтобы закрыть", 20, { TextColor3 = C.dim })
+	local w, h = if small then 1040 else 1240, if small then 540 else 800
+	local card = UI.new("Frame", { Size = UDim2.fromOffset(w, h + 100), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 41, Parent = play.sheet })
+	play.large = Minimap.new(card, 0, 50, w, h)
+	play.caption = UI.text(card, 0, 0, w, 44, "", 32, { FontFace = F.bold })
+	UI.text(card, 0, h + 60, w, 30, "T — база мятежников, П — база правительства, A и Б — точки. Нажмите, чтобы закрыть", 20, { TextColor3 = C.dim })
 	play.sheet.Activated:Connect(function()
 		play.sheet.Visible = false
 	end)
-	UI.text(page, 0, 706, 600, 30, "Сторона", 24, { FontFace = F.bold })
-	for i, t in { { "T", Config.Teams.T.Name, C.T }, { "Auto", "Любая", C.text }, { "G", Config.Teams.G.Name, C.G } } do
-		play.teams[t[1]] = button(page, (i - 1) * 216, 740, 208, 50, t[2], 21, { FontFace = F.bold, TextColor3 = t[3] }, function()
-			picked.team = t[1]
-			Net.send("Team", t[1])
-		end)
-	end
-	-- главная кнопка: внизу по центру экрана
-	play.bar = UI.new("Frame", { Size = UDim2.fromOffset(748, 128), Position = UDim2.new(0.5, 0, 1, -34), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = root })
-	play.go = button(play.bar, 0, 0, 480, 88, "Играть", 40, { FontFace = F.bold, BackgroundColor3 = C.T, TextColor3 = Color3.fromRGB(24, 18, 12) }, function()
-		search(false)
-	end)
-	play.siege = button(play.bar, 492, 0, 256, 88, "", 34, { FontFace = F.bold }, function()
-		search(true)
-	end)
-	UI.text(play.siege, 0, 12, 256, 40, Maps.Modes.Siege.Name, 34, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Center })
-	play.sub = UI.text(play.siege, 0, 52, 256, 24, "", 17, { TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Center })
-	play.note = UI.text(play.bar, -26, 96, 800, 28, "", 20, { TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Center })
 end
 
-local function paint(set, chosen)
-	for id, item in set do
-		local b = if typeof(item) == "Instance" then item else item.b
-		local on = id == chosen
-		b.BackgroundColor3 = if on then Color3.fromRGB(62, 58, 48) else C.raised
-		b.BackgroundTransparency = if on then 0 else 0.25
-		local mark = b:FindFirstChild("Mark")
-		if mark then
-			mark.Visible = on
-		end
+local function paint(b, on: boolean)
+	b.BackgroundColor3 = if on then LIT else C.raised
+	b.BackgroundTransparency = if on then 0 else 0.25
+	local mark = b:FindFirstChild("Mark")
+	if mark then
+		mark.Visible = on
 	end
 end
 
-local function stepPlay()
-	paint(play.modes, picked.mode)
-	paint(play.maps, picked.map)
-	paint(play.teams, picked.team)
-	local chosen = Maps.get(picked.map)
-	local siege = picked.mode == "Siege"
-	play.name.Text = Lang.t(if chosen then chosen.Name else "Карта не выбрана")
-	play.caption.Text = play.name.Text
-	play.about.Text = Lang.t(if chosen then chosen.Info else "Карта выбирается голосованием. Без голосов — случайная.")
-	play.wait.Text = if chosen then Lang.f("Ждут эту карту: %d", State.match:GetAttribute("Vote_" .. picked.map) or 0) else ""
-	play.open.Visible = chosen ~= nil
-	Minimap.show(play.mini, picked.map)
-	if play.sheet.Visible then
-		Minimap.show(play.large, picked.map)
-	end
-	for id, item in play.modes do
-		local n = State.match:GetAttribute("Vote_" .. id) or 0
-		item.votes.Text = if n > 0 then tostring(n) else ""
-	end
-	for id, item in play.maps do
-		local n = State.match:GetAttribute("Vote_" .. id) or 0
-		item.b.Visible = item.big == siege
-		item.votes.Text = tostring(n)
-		item.votes.TextColor3 = if n > 0 then C.T else C.dim
-	end
-	local phase = State.current()
-	local card = State.card()
-	if phase == "Lobby" then
-		local ready, total = 0, 0
-		for _, c in State.roster:GetChildren() do
-			if not c:GetAttribute("Bot") then
-				total += 1
-				ready += if c:GetAttribute("Ready") then 1 else 0
+-- Строка справочника: режим|карта|счёт|счёт|людей|свободно
+local function readLive(): { any }
+	local out = {}
+	for _, kind in { "Here", "Far" } do
+		for i = 1, if kind == "Here" then 6 else 12 do
+			local text = State.lobby:GetAttribute(kind .. i)
+			if type(text) == "string" then
+				local v = text:split("|")
+				table.insert(out, { mode = v[1], map = v[2], t = v[3], g = v[4], n = tonumber(v[5]) or 0, free = tonumber(v[6]) or 0, here = kind == "Here", open = kind == "Here" and (tonumber(v[6]) or 0) > 0 and State.hall() == 0 })
 			end
 		end
-		local mine = card and card:GetAttribute("Ready")
-		local ends = State.match:GetAttribute("EndsAt") or 0
-		local waits = State.match:GetAttribute("Vote_Siege") or 0
-		play.siege.Visible = true
-		play.go.Size = UDim2.fromOffset(480, 88)
-		play.siege.BackgroundColor3 = if mine and siege then Color3.fromRGB(62, 58, 48) else C.raised
-		play.sub.Text = if mine and siege then Lang.t("Нажмите, чтобы отменить") elseif waits > 0 then Lang.f("Ждут: %d", waits) else Lang.t("большие карты и дроны")
-		play.go.Text = if not mine then Lang.t("Играть") elseif ends > 0 then Lang.f("Поиск 0:%02d — отменить", math.clamp(math.ceil(ends - State.now()), 0, 59)) else Lang.t("Поиск — отменить")
-		play.go.BackgroundColor3 = if mine then C.raised else C.T
-		play.go.TextColor3 = if mine then C.text else Color3.fromRGB(24, 18, 12)
-		play.note.Text = if ends > 0 and State.match:GetAttribute("Solo") then Lang.f("Других игроков нет: через %d с начнётся матч с ботами", math.max(0, math.ceil(ends - State.now()))) elseif ends > 0 then Lang.f("В поиске: %d из %d. Старт через %d с, пустые места займут боты", ready, total, math.max(0, math.ceil(ends - State.now()))) else Lang.f(if total <= 1 then "На сервере только вы: матч начнётся с ботами" else "Поиск длится минуту. На сервере игроков: %d", total)
-	else
+	end
+	return out
+end
+
+local function clockText(s: number): string
+	return UI.clock(math.max(0, s))
+end
+
+local drawnAt = 0
+local function stepPlay()
+	local now = os.clock()
+	if now - drawnAt < 0.12 then
+		return -- цифры не меняются чаще
+	end
+	drawnAt = now
+	drawCards()
+	local def = Maps.Modes[picked.mode]
+	local want = wanted()
+	local search = seeking()
+	for id, item in play.modes do
+		paint(item.b, id == picked.mode)
+		local n = lobbyCount(`W_{id}_All`)
+		for _, map in Maps.pool(id) do
+			n += lobbyCount(`P_{id}_{map}`)
+		end
+		item.n.Text = tostring(n)
+		item.n.TextColor3 = if n > 0 then C.T else C.dim
+	end
+	local chosen = 0
+	for id, card in play.cards do
+		if card.b.Visible then
+			local on = want[id] == true
+			chosen += if on then 1 else 0
+			paint(card.b, on)
+			card.b.UIStroke.Color = if on then C.T elseif picked.focus == id then C.dim else C.line
+			card.tick.Visible = on
+			local n = people(picked.mode, id)
+			card.n.Text = Lang.f(if def.Open then "Играют и ждут: %d" else "Ждут: %d", n)
+			card.n.TextColor3 = if n > 0 then C.T else C.dim
+			if card.rare then
+				card.film.Text = Lang.f("Исчезнет через %s", clockText(filmLeft(id)))
+			end
+		end
+	end
+	play.about.Text = Lang.t(def.Info)
+	play.head.Text = if chosen > 0 then Lang.f("Выбрано карт: %d", chosen) else Lang.t("Карты: подойдёт любая")
+	paint(play.any, chosen == 0)
+	for id, b in play.sides do
+		paint(b, id == picked.team)
+	end
+	play.code.Visible = picked.mode == "Duel"
+	play.sideHead.Visible = not play.code.Visible
+
+	local focus = Maps.get(picked.focus)
+	play.name.Text = if focus then Lang.t(focus.Name) else ""
+	play.caption.Text = play.name.Text
+	play.info.Text = if focus then Lang.t(focus.Info) else ""
+	play.wait.Text = if focus then Lang.f("Ждут: %d", people(picked.mode, picked.focus)) else ""
+	Minimap.show(play.mini, picked.focus)
+	if play.sheet.Visible then
+		Minimap.show(play.large, picked.focus)
+	end
+
+	local live = readLive()
+	play.none.Visible = #live == 0
+	for i, item in play.live do
+		local row = live[i]
+		item.row = row
+		item.b.Visible = row ~= nil
+		if row then
+			local map, mode = Maps.get(row.map), Maps.Modes[row.mode]
+			item.text.Text = Lang.f("%s, %s  %s : %s · игроков %d", Lang.t(mode and mode.Name or ""), Lang.t(map and map.Name or ""), row.t, row.g, row.n)
+			item.go.Text = if row.open then Lang.t("Войти") else ""
+		end
+	end
+
+	play.go.BackgroundColor3 = if search then C.raised else C.T
+	play.go.TextColor3 = if search then C.text else INK
+	if State.hall() ~= 0 then
 		local map = Maps.get(State.match:GetAttribute("Map"))
-		play.siege.Visible = false
-		play.go.Size = UDim2.fromOffset(748, 88)
-		play.go.Text = Lang.t(if State.team() then "Вернуться в бой" else "Войти в матч")
-		play.go.BackgroundColor3 = C.T
-		play.go.TextColor3 = Color3.fromRGB(24, 18, 12)
-		play.note.Text = Lang.f("Идёт матч: %s, счёт %d : %d", map and map.Name or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0)
+		play.go.Text = Lang.t("Вернуться в бой")
+		play.note.Text = Lang.f("Идёт матч: %s, счёт %d : %d", map and Lang.t(map.Name) or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0)
+	elseif search then
+		local ends = State.player:GetAttribute("SeekEnds") or 0
+		local got = State.player:GetAttribute("SeekGot") or 1
+		local note = Lang.t(State.player:GetAttribute("SeekNote") or "")
+		play.go.Text = Lang.f("Поиск %s", clockText(State.now() - (State.player:GetAttribute("SeekAt") or State.now())))
+		play.note.Text = if ends > 0 then Lang.f("%s. Нас %d, старт через %s", note, got, clockText(ends - State.now())) else note
+	else
+		play.go.Text = Lang.t("Играть")
+		play.note.Text = Lang.f("Игроков в сети: %d", math.max(1, lobbyCount("Online")))
 	end
 end
 
@@ -532,7 +667,8 @@ end
 
 local function select(name: string)
 	current = name
-	play.bar.Visible = name == "Play"
+	play.page.Visible = name == "Play"
+	panel.Visible = name ~= "Play"
 	for id, page in pages do
 		page.Visible = id == name
 	end
@@ -579,7 +715,7 @@ end
 
 function Menu.toggle()
 	if State.menu then
-		if State.current() ~= "Lobby" and State.team() then
+		if State.hall() ~= 0 and State.team() then
 			Menu.open(false)
 		end
 	else
@@ -625,7 +761,7 @@ function Menu.start()
 	end
 
 	UI.text(root, if UI.compact then 60 else 84, if UI.compact then 14 else 66, 700, if UI.compact then 64 else 130, Config.Title, if UI.compact then 60 else 132, { FontFace = F.bold })
-	UI.text(root, 90, 196, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед, в режиме 15 на 15 — до шести.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Visible = not UI.compact })
+	UI.text(root, 90, 196, 390, 60, "Выберите режим и карты, нажмите «Играть»: матч найдётся сам.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Visible = not UI.compact })
 	for i, tab in { { "Play", "Матч" }, { "Quests", "Задания" }, { "Arsenal", "Арсенал" }, { "Shop", "Магазин" }, { "Ideas", "Идеи" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
 		local small = UI.compact
 		local b = button(root, if small then 60 else 84, if small then 86 + (i - 1) * 54 else 290 + (i - 1) * 54, 380, 50, tab[2], if small then 32 else 34, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
@@ -635,31 +771,23 @@ function Menu.start()
 		tabs[tab[1]] = b
 	end
 	local leaveY = if UI.compact then 474 else 676
-	local leave = button(root, if UI.compact then 60 else 84, leaveY, 220, 46, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
+	local leave = button(root, if UI.compact then 60 else 84, leaveY, 190, 46, "Выйти из матча", 21, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Leave")
 	end)
-	local again = button(root, if UI.compact then 290 else 314, leaveY, 220, 46, "Начать заново", 22, { BackgroundTransparency = 0.4 }, function()
+	local again = button(root, if UI.compact then 258 else 282, leaveY, 190, 46, "Начать заново", 22, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Again")
 	end)
-	UI.text(root, 90, 740, 620, 170, "WASD — ходьба, Ctrl — бег, Shift — присесть, C — лечь, Alt — тихий шаг\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt в прицеле — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь раненому, G — выбросить\nX — осмотр или тащить тело, V — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(root, 90, 740, 400, 300, "WASD — ходьба, Ctrl — бег, Shift — присесть, C — лечь, Alt — шаг\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	if UI.compact then -- окну тесно: оно прокручивается пальцем
 		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 950), Parent = root })
 	else
 		panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
 	end
-	for _, id in { "Play", "Quests", "Arsenal", "Shop", "Ideas", "Stats", "Settings" } do
+	for _, id in { "Quests", "Arsenal", "Shop", "Ideas", "Stats", "Settings" } do
 		pages[id] = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), BackgroundTransparency = 1, Visible = false, Parent = panel })
 	end
-	buildPlay(pages.Play)
-	if UI.compact then
-		play.bar.AnchorPoint, play.bar.Position = Vector2.new(0, 1), UDim2.new(0, 60, 1, -10)
-		play.note.Position, play.note.TextXAlignment = UDim2.fromOffset(0, 94), Enum.TextXAlignment.Left
-		play.note.TextSize = 26
-		local scale = Instance.new("UIScale")
-		scale.Scale = 0.66
-		scale.Parent = play.bar
-	end
+	buildPlay()
 	buildArsenal(pages.Arsenal)
 	ShopMenu.build(pages.Shop)
 	Desk.quests(pages.Quests)
@@ -683,20 +811,23 @@ function Menu.start()
 		refreshStats()
 	end)
 
+	local entered = 0
 	State.match:GetAttributeChangedSignal("Phase"):Connect(function()
 		local phase = State.current()
 		if phase == "Lobby" then
+			entered = 0
 			Menu.open(true)
-		elseif phase == "Loading" then
+		elseif phase == "Loading" or State.menu and State.hall() ~= entered then
+			entered = State.hall()
 			task.wait(0.2)
-			if State.team() then
+			if State.hall() ~= 0 then
 				Menu.open(false)
 			end
 		end
 	end)
 	task.spawn(function()
 		while true do
-			leave.Visible = State.current() ~= "Lobby" and State.team() ~= nil
+			leave.Visible = State.hall() ~= 0 and State.team() ~= nil
 			again.Visible = leave.Visible and State.match:GetAttribute("Alone") == true
 			task.wait(0.3)
 		end

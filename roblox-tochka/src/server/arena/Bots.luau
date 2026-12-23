@@ -19,6 +19,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Pose = require(Shared.Pose)
 local Net = require(Shared.Net)
@@ -427,6 +428,29 @@ local function pickGoal(ent, brain): (Vector3?, number)
 			return spotIn(Objective.plan, if bomb.carrier == ent then 0.35 else 0.95), 4
 		end
 		return spotIn(brain.site, 0.9), 4
+	elseif mode == "Case" then
+		local bomb = Objective.bomb
+		if bomb.carrier == ent then
+			return Objective.home(ent.team), 3
+		elseif bomb.state == "Dropped" then
+			return bomb.pos + UP, 3
+		elseif bomb.carrier and bomb.carrier.root then
+			local mine = bomb.carrier.team == ent.team
+			-- свои идут рядом с носильщиком, чужие отрезают ему дорогу домой
+			local home = Objective.home(bomb.carrier.team)
+			local at = if mine then bomb.carrier.root.Position elseif ent.seed % 2 == 0 then (bomb.pos or home) else home:Lerp(bomb.pos or home, 0.35)
+			for _ = 1, 6 do
+				local p = at + Vector3.new(wobble(22), 0, wobble(22))
+				local id = Nav.node(p, p.Y - 1, 3)
+				if id then
+					return Nav.pos(id) + UP, 3
+				end
+			end
+			return home, 3
+		end
+		return spotIn("HoldZone", 0.6), 4
+	elseif mode == "War" and (ent.seed + math.floor(os.clock() / 60)) % 5 < 2 then
+		return spotIn("HoldZone", 0.95), 6
 	elseif mode == "Hold" then
 		return spotIn("HoldZone", if ent.team == "T" then 0.8 else 0.6), 4
 	end
@@ -699,8 +723,12 @@ local function dutyCalls(ent, brain): boolean
 		return ent.team == "G" or brain.bold > 0.2
 	elseif Objective.mode == "Bomb" and bomb.state == "Dropped" and ent.team == "T" then
 		return brain.bold > 0.25
+	elseif Objective.mode == "Case" then
+		return bomb.carrier ~= nil or brain.bold > 0.35
+	elseif Objective.mode == "War" then
+		return brain.bold > 0.5
 	end
-	return os.clock() - (Bots.startedAt or 0) > Config.Match.RoundTime * 0.55
+	return os.clock() - (Bots.startedAt or 0) > (Bots.length or Config.Match.RoundTime) * (if (Bots.length or 0) > 200 then 0.25 else 0.55)
 end
 
 local function setState(ent, crouch: boolean, sprint: boolean, aim: boolean)
@@ -1083,6 +1111,9 @@ local function think(ent, brain, now: number)
 				Objective.stopUse(ent)
 			end
 			local key = Objective.mode .. bomb.state
+			if Objective.mode == "Case" and bomb.carrier and bomb.carrier ~= ent then
+				key ..= bomb.carrier.id .. (now + ent.seed) // 7 -- носильщик идёт, и цель идёт вместе с ним
+			end
 			if brain.key ~= key then
 				brain.key = key
 				brain.path = nil
@@ -1400,7 +1431,7 @@ function Bots.step(dt: number, frozen: boolean)
 	local now = os.clock()
 	if now > (Bots.filterAt or 0) then
 		Bots.filterAt = now + 1
-		sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Drops") }
+		sight.FilterDescendantsInstances = { Room.Characters :: Instance, Room.Drops }
 		Steer.ignore(sight.FilterDescendantsInstances)
 	end
 	stepSweep(now)

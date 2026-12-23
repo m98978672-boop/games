@@ -92,9 +92,9 @@ function Quests.at(id: number): Quest?
 	n -= kills
 	local deed, place = DEEDS[n % #DEEDS + 1], PLACES[n // #DEEDS % #PLACES + 1]
 	local step = n // (#DEEDS * #PLACES) + 1
-	if deed.Id == "Objective" and place.Kind == "Mode" and place.Id ~= "Bomb" and place.Id ~= "Siege" then
+	if deed.Id == "Objective" and place.Kind == "Mode" and place.Id ~= "Bomb" and place.Id ~= "Siege" and place.Id ~= "Case" then
 		return nil
-	elseif deed.Id == "Drone" and (place.Kind == "Map" and not Maps.List[place.Id].Big and step > 2 or step > 3 or place.Id == "Elim" or place.Id == "Hold") then
+	elseif deed.Id == "Drone" and (place.Kind == "Map" and not Maps.List[place.Id].Big and step > 2 or step > 3 or place.Id == "Elim" or place.Id == "Hold" or place.Id == "Case" or place.Id == "Duel") then
 		return nil
 	end
 	local need = math.max(1, math.floor(deed.Base * STEP[step] + 0.5))

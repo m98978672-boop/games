@@ -25,7 +25,7 @@ local function scan(): number
 	if math.abs(workspace.Gravity - gravity) > 1 then
 		mask += 2
 	end
-	local folder = workspace:FindFirstChild("Characters")
+	local folder = State.at("Characters")
 	if folder then
 		for _, d in folder:GetDescendants() do
 			if GLOW[d.ClassName] then

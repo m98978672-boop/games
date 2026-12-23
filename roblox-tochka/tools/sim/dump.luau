@@ -52,6 +52,8 @@ local function node(inst)
 		end
 	elseif inst.ClassName == "UIListLayout" then
 		out.ld = { en(inst.FillDirection, "Vertical"), inst.Padding.Offset, en(inst.HorizontalAlignment, "Left"), en(inst.VerticalAlignment, "Top") }
+	elseif inst.ClassName == "UIGridLayout" then
+		out.gd = { inst.CellSize.X.Offset, inst.CellSize.Y.Offset, inst.CellPadding.X.Offset, inst.CellPadding.Y.Offset }
 	elseif inst.ClassName == "UIPadding" then
 		out.pd = { inst.PaddingLeft.Offset, inst.PaddingTop.Offset, inst.PaddingRight.Offset, inst.PaddingBottom.Offset }
 	elseif inst.ClassName == "UIScale" then

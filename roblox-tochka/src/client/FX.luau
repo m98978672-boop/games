@@ -43,7 +43,7 @@ local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.CollisionGroup = "Bullets"
 local function ignore()
-	params.FilterDescendantsInstances = { folder, workspace:FindFirstChild("Characters") :: Instance, workspace.CurrentCamera :: Instance }
+	params.FilterDescendantsInstances = { folder, State.at("Characters"), workspace.CurrentCamera :: Instance }
 end
 
 local function spread(dir: Vector3, k: number): Vector3

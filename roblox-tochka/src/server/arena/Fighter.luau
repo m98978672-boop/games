@@ -1,6 +1,7 @@
 -- Появление и уход бойца: собирает риг, ставит на точку, отдаёт управление игроку.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Net = require(Shared.Net)
 local Rig = require(Shared.Rig)
 local GunModels = require(Shared.GunModels)
@@ -8,14 +9,12 @@ local Pose = require(Shared.Pose)
 local Vitals = require(Shared.Vitals)
 local Trauma = require(script.Parent.Trauma)
 local Entities = require(script.Parent.Entities)
-local AntiCheat = require(script.Parent.AntiCheat)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local Steer = require(script.Parent.Steer)
 
 local Fighter = {}
 
-local folder = workspace:FindFirstChild("Characters") or Instance.new("Folder")
-folder.Name = "Characters"
-folder.Parent = workspace
+local folder = Room.Characters
 Fighter.Folder = folder
 
 function Fighter.despawn(ent)

@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Gate = require(script.Parent.Gate)
 
 local Chat = {}
 local S = Config.Spam
@@ -109,7 +110,7 @@ end
 ]]
 local verdicts: { [string]: boolean } = {}
 local order: { string } = {}
-local function deliver(message: TextChatMessage, _to: TextSource): boolean
+local function deliver(message: TextChatMessage, to: TextSource): boolean
 	local source = message.TextSource
 	local player = source and Players:GetPlayerByUserId(source.UserId)
 	if not player then
@@ -125,7 +126,9 @@ local function deliver(message: TextChatMessage, _to: TextSource): boolean
 			verdicts[table.remove(order, 1) :: string] = nil
 		end
 	end
-	return known
+	-- чужой матч не слышен: ни подсказок, ни спойлеров
+	local other = to and Players:GetPlayerByUserId(to.UserId)
+	return known and (not other or Gate.mates(player, other))
 end
 Chat.deliver = deliver
 

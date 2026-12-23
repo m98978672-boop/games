@@ -59,7 +59,7 @@ end
 -- Разложить шевроны вдоль пути, начиная с ближайшего к бойцу места
 local function lay(from: Vector3)
 	laidAt = from
-	params.FilterDescendantsInstances = { FX.Folder, workspace:FindFirstChild("Characters") :: Instance }
+	params.FilterDescendantsInstances = { FX.Folder, State.at("Characters") }
 	-- ближайший отрезок: пройденное не показываем
 	local best, start, t0 = math.huge, 1, 0
 	for i = 1, #line - 1 do

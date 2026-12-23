@@ -7,21 +7,20 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
 local Classes = require(Shared.Classes)
 local Entities = require(script.Parent.Entities)
 local Damage = require(script.Parent.Damage)
-local AntiCheat = require(script.Parent.AntiCheat)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local Bullets = require(script.Parent.Bullets)
 
 local Drones = {}
 local D = Config.Drone
 local live: { any } = {}
-local folder = Instance.new("Folder")
-folder.Name = "Drones"
-folder.Parent = workspace
+local folder = Room.Drones
 
 local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
@@ -30,7 +29,7 @@ ray.CollisionGroup = "Bullets"
 local function ignore()
 	local list: { Instance } = { folder }
 	for _, name in { "Characters", "Drops" } do
-		local f = workspace:FindFirstChild(name)
+		local f = (Room :: any)[name]
 		if f then
 			table.insert(list, f)
 		end
@@ -324,6 +323,27 @@ function Drones.round(round: number, siege: boolean)
 			ent.card:SetAttribute("Drone", if ent.player then true else nil)
 			if ent.player then
 				Net.to(ent.player, "Announce", "У вас FPV-дрон с зарядом", "N — взлёт из-под открытого неба, ЛКМ — подрыв. Один раз за матч", ent.team)
+			end
+		end
+	end
+end
+
+-- «Война»: каждые пять минут дроны получают трое случайных в каждой команде
+function Drones.deal(count: number)
+	for _, team in { "T", "G" } do
+		local pool = {}
+		for _, ent in Entities.list do
+			if ent.team == team and ent.alive and not ent.out and not ent.drone then
+				table.insert(pool, ent)
+			end
+		end
+		for _ = 1, math.min(count, #pool) do
+			local ent = table.remove(pool, math.random(1, #pool))
+			ent.drone = "Ready"
+			ent.droneAt = os.clock() + 5 + math.random() * 40
+			ent.card:SetAttribute("Drone", if ent.player then true else nil)
+			if ent.player then
+				Net.to(ent.player, "Announce", "У вас FPV-дрон с зарядом", "N — взлёт из-под открытого неба, ЛКМ — подрыв", ent.team)
 			end
 		end
 	end

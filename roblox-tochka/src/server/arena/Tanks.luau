@@ -13,6 +13,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Entities = require(script.Parent.Entities)
@@ -26,7 +27,7 @@ local MAX_HOLES = 10
 
 local folder = Instance.new("Folder")
 folder.Name = "Tanks" -- по одному ObjectValue на пробитую ёмкость, клиенты рисуют по его атрибутам
-folder.Parent = ReplicatedStorage
+folder.Parent = Room.folder
 
 local rng = Random.new()
 local tanks: { [Instance]: any } = {}
@@ -166,7 +167,7 @@ local function boom(t)
 			d:Destroy()
 		end
 		table.clear(t.trim)
-		side.FilterDescendantsInstances = { part, workspace:FindFirstChild("Characters") :: Instance }
+		side.FilterDescendantsInstances = { part, Room.Characters :: Instance }
 		local r = part.Size.Y / 2
 		for turn = 0, 3 do
 			local lie = CFrame.new(base + Vector3.new(0, r, 0)) * CFrame.Angles(0, turn * math.pi / 4 + rng:NextNumber(-0.2, 0.2), 0)
@@ -178,7 +179,7 @@ local function boom(t)
 	end
 	table.insert(fires, { pos = base, radius = math.clamp(radius * 0.24, 5, 13), till = os.clock() + rng:NextNumber(F.Burn[1], F.Burn[2]), by = by })
 	local f = fires[#fires]
-	Net.all("Blaze", f.pos, f.radius, f.till - os.clock())
+	Room.all("Blaze", f.pos, f.radius, f.till - os.clock())
 	Damage.blast(at, radius, F.Damage * (1.25 - fill * 0.35), by, nil, "Fuel")
 end
 
@@ -255,7 +256,7 @@ function Tanks.heat(pos: Vector3, radius: number, by)
 			if gap < radius * 0.62 then
 				local skip = table.clone(t.trim)
 				table.insert(skip, part)
-				table.insert(skip, workspace:FindFirstChild("Characters") :: Instance)
+				table.insert(skip, Room.Characters :: Instance)
 				side.FilterDescendantsInstances = skip
 				local up = pos + Vector3.new(0, 0.6, 0)
 				if not workspace:Raycast(up, (part :: BasePart).Position - up, side) then

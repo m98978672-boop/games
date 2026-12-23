@@ -60,7 +60,7 @@ local function canRest(): boolean
 	if State.downK > 1.6 then
 		return true
 	end
-	ledge.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
+	ledge.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
 	local ahead = Vector3.new(State.look.X, 0, State.look.Z)
 	if ahead.Magnitude < 0.3 then
 		return false
@@ -151,7 +151,7 @@ function Movement.step(dt: number)
 	-- наклон не проносит голову сквозь стену
 	local room = 1
 	if State.lean ~= 0 then
-		ledge.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
+		ledge.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
 		local head = root.Position + Vector3.new(0, math.max(-1.6, State.eye.Y - root.Position.Y), 0)
 		local wall = workspace:Raycast(head, root.CFrame.RightVector * State.lean * 1.5, ledge)
 		room = if wall then math.clamp((wall.Distance - 0.55) / 0.95, 0, 1) else 1

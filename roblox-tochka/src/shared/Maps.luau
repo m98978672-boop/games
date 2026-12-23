@@ -9,20 +9,38 @@ local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
 
+--[[
+	Режимы.
+	Pool — из каких карт выбирают, Rule — по чьим правилам идёт раунд, Size — бойцов в команде,
+	Swap — после какого раунда смена сторон, Wins — до скольких побед, Time — длина раунда.
+	Open — матч уже идёт, и войти в него можно в любую минуту; остальные режимы собирают игроков и ждут.
+	Waves — когда за раунд возвращаются павшие (секунды от начала), Drones — раздают ли FPV-дроны.
+]]
 Maps.Modes = {
-	Bomb = { Id = "Bomb", Name = "Подрыв", Info = "Мятежники закладывают заряд на точке А или Б. Правительство обезвреживает." },
-	Hold = { Id = "Hold", Name = "Удержание", Info = "Мятежники держат точку, пока шкала не заполнится. Правительство выбивает их." },
-	-- Rule — по чьим правилам идёт раунд, Size — бойцов в команде, Swap — после какого раунда смена сторон
-	Siege = { Id = "Siege", Name = "15 на 15", Info = "Большие карты, до шести побед, стороны меняются после третьего раунда. Через раунд — FPV-дроны.", Rule = "Bomb", Size = 15, Wins = 6, Swap = 3, Time = 210, Drones = true },
-	Elim = { Id = "Elim", Name = "Ликвидация", Info = "Без точек. Раунд берёт команда, у которой остались живые." },
+	Bomb = { Id = "Bomb", Name = "Подрыв", Tag = "5 на 5", Info = "Мятежники закладывают заряд на точке А или Б. Правительство обезвреживает." },
+	Hold = { Id = "Hold", Name = "Удержание", Tag = "5 на 5", Info = "Мятежники держат точку, пока шкала не заполнится. Правительство выбивает их." },
+	Siege = { Id = "Siege", Name = "Штурм", Tag = "15 на 15", Pool = "Big", Open = true, Info = "Большие карты, заряд и FPV-дроны через раунд. Раунд идёт, пока одна команда не ляжет целиком или не выйдет время. Войти можно в любую минуту.", Rule = "Bomb", Size = 15, Wins = 6, Swap = 3, Time = 390, Drones = true },
+	Case = { Id = "Case", Name = "Документы", Tag = "5 на 5", Info = "Посреди карты лежит портфель с бумагами. Обе команды хотят одного: унести его на свою базу." },
+	Duel = { Id = "Duel", Name = "Дуэль", Tag = "1 на 1", Pool = "Duel", Info = "Один на один с другом: назовите ему слово, и вы встретитесь. До пяти побед.", Rule = "Elim", Size = 1, Wins = 5, Swap = 4, Time = 90 },
+	War = { Id = "War", Name = "Война", Tag = "20 на 20", Pool = "War", Open = true, Info = "Раунд — полчаса, до трёх побед, карта остаётся разбитой. Павшие возвращаются каждые пять минут, после середины раунда — один раз, потом никого. Высота в центре решает, если никто не лёг.", Size = 20, Wins = 3, Swap = 2, Time = 1800, Waves = { 300, 600, 900, 1500 }, DroneEvery = 300, Drones = true },
+	Elim = { Id = "Elim", Name = "Ликвидация", Tag = "5 на 5", Info = "Без точек. Раунд берёт команда, у которой остались живые." },
 }
-Maps.ModeOrder = { "Bomb", "Hold", "Elim", "Siege" }
+Maps.ModeOrder = { "Bomb", "Hold", "Elim", "Case", "Duel", "Siege", "War" }
 
 Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot" }
-Maps.Big = { "District", "Airfield", "Village" } -- только для режима 15 на 15
+Maps.Big = { "District", "Airfield", "Village" } -- 15 на 15
+Maps.Duel = {} -- один на один
+Maps.War = {} -- 20 на 20
+Maps.Film = {} -- редкие карты по мотивам кино: появляются и пропадают сами, см. Films
 Maps.All = table.clone(Maps.Order)
 for _, id in Maps.Big do
 	table.insert(Maps.All, id)
+end
+
+-- Карты режима. Кино сюда не входит: оно доступно не всегда
+function Maps.pool(mode: string): { string }
+	local def = Maps.Modes[mode]
+	return if def and def.Pool then (Maps :: any)[def.Pool] else Maps.Order
 end
 
 Maps.List = {

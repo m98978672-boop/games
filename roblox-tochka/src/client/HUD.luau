@@ -80,6 +80,24 @@ local function stepTop()
 			elseif bomb == "Dropped" and State.team() == "T" then
 				text = "Заряд лежит на земле, подберите его"
 			end
+		elseif mode.Id == "Case" then
+			local pos, who = match:GetAttribute("BombPos"), match:GetAttribute("BombTeam") or ""
+			local root = State.root
+			if pos and root then
+				local gap = pos - root.Position
+				local side = Vector3.new(gap.X, 0, gap.Z)
+				local look = workspace.CurrentCamera.CFrame
+				-- стрелка показывает, куда повернуться
+				local turn = math.atan2(look.RightVector:Dot(side), Vector3.new(look.LookVector.X, 0, look.LookVector.Z):Dot(side))
+				local arrow = ({ "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" })[math.floor(turn / (math.pi / 4) + 0.5) % 8 + 1]
+				local mine = State.char and State.char:GetAttribute("Bomb")
+				text = if mine then Lang.t("Портфель у вас: несите на свою базу") else Lang.f("%s: %d м %s", Lang.t(if who == "" then "Портфель на земле" elseif who == State.team() then "Портфель несут свои" else "Портфель у врага"), side.Magnitude * 0.28, arrow)
+			end
+		elseif mode.Id == "War" then
+			local waves, at = match:GetAttribute("Waves") or 0, match:GetAttribute("WaveAt") or 0
+			text = if waves > 0 and at > 0 then Lang.f("Подкрепление через %s, осталось %d", UI.clock(at - State.now()), waves) else Lang.t("Подкреплений больше не будет")
+			bar = match:GetAttribute("Hold") or 0
+			color = C.T
 		elseif mode.Id == "Hold" then
 			local by = match:GetAttribute("HoldBy")
 			bar = match:GetAttribute("Hold") or 0
@@ -89,6 +107,7 @@ local function stepTop()
 	end
 	top.goal.Text = Lang.t(text)
 	top.bar.Visible = bar ~= nil
+	top.bar.BackgroundColor3 = if mode and mode.Id == "War" then C.G else Color3.fromRGB(20, 22, 21) -- высота: доля каждой команды
 	if bar then
 		top.fill.Size = UDim2.fromScale(bar, 1)
 		top.fill.BackgroundColor3 = color
@@ -404,7 +423,7 @@ local function buildUse()
 end
 
 local function onSite(): boolean
-	local map = workspace:FindFirstChild("Map")
+	local map = State.map()
 	local markers = map and map:FindFirstChild("Markers")
 	if markers and State.root then
 		for _, name in { "SiteA", "SiteB" } do
@@ -425,7 +444,7 @@ local function nearDrop(): Model?
 	if os.clock() > dropAt then
 		dropAt = os.clock() + 0.15
 		dropFound = nil
-		local folder = workspace:FindFirstChild("Drops")
+		local folder = State.at("Drops")
 		local best = 7
 		if folder and State.root then
 			for _, model in folder:GetChildren() do

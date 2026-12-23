@@ -4,6 +4,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Net = require(Shared.Net)
 local Nade = require(Shared.Nade)
 local Pose = require(Shared.Pose)
@@ -30,7 +31,7 @@ end
 local function ignores(): { Instance }
 	local list = {}
 	for _, name in { "Characters", "Drops" } do
-		local f = workspace:FindFirstChild(name)
+		local f = (Room :: any)[name]
 		if f then
 			table.insert(list, f)
 		end
@@ -60,7 +61,7 @@ function Nades.throw(ent, dir: Vector3, soft: boolean): boolean
 		Smash.hit(part, pos, way, 90)
 	end
 	table.insert(flying, n)
-	Net.all("Nade", counter, def.Id, from, n.vel, workspace:GetServerTimeNow(), ent.char)
+	Room.all("Nade", counter, def.Id, from, n.vel, workspace:GetServerTimeNow(), ent.char)
 	local slot = ent.slot
 	task.delay(0.55, function()
 		if ent.alive and ent.slot == slot and ent.inv[slot] == w then
@@ -104,7 +105,7 @@ end
 
 local function burst(n)
 	local kind = n.def.Kind
-	Net.all("NadeEnd", n.id, kind, n.pos, n.def.Radius)
+	Room.all("NadeEnd", n.id, kind, n.pos, n.def.Radius)
 	if kind == "Frag" then
 		Damage.blast(n.pos + Vector3.new(0, 0.4, 0), n.def.Radius, n.def.Damage, n.owner, n.def)
 	elseif kind == "Flash" then

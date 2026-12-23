@@ -200,7 +200,7 @@ local function hideHead(char: Model?)
 end
 
 local function candidates(): { Model }
-	local folder = workspace:FindFirstChild("Characters")
+	local folder = State.at("Characters")
 	local mates, others = {}, {}
 	if folder then
 		for _, char in folder:GetChildren() do
@@ -285,7 +285,7 @@ function Cam.start()
 		deadAt = os.clock()
 		deadFrom = camera.CFrame
 		local params = RaycastParams.new()
-		params.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+		params.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance }
 		local hit = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, -12, 0), params)
 		deadFloor = if hit then hit.Position.Y else camera.CFrame.Position.Y - 4.6
 		Cam.shake(1.2)

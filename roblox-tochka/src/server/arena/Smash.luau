@@ -8,6 +8,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Net = require(Shared.Net)
 
 local Smash = {}
@@ -158,7 +159,7 @@ end
 
 local function send(kind: string, list: { any }, dir: Vector3)
 	if #list > 0 then
-		Net.all("Smash", kind, list, dir)
+		Room.all("Smash", kind, list, dir)
 	end
 end
 

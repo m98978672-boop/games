@@ -174,7 +174,7 @@ function Wounds.guts(body: Model, dir: Vector3)
 		local pos = belly.Position
 		local thick = rng:NextNumber(0.13, 0.17)
 		local params = RaycastParams.new()
-		params.FilterDescendantsInstances = { FX.Folder, workspace:FindFirstChild("Characters") :: Instance }
+		params.FilterDescendantsInstances = { FX.Folder, State.at("Characters") }
 		params.CollisionGroup = "Bullets"
 		for i = 1, 15 do
 			angle += rng:NextNumber(-1.15, 1.15)

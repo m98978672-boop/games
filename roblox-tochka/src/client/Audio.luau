@@ -101,7 +101,7 @@ function Audio.at(entry: any, pos: Vector3, o: Options?)
 	local gain = volume * (opts.volume or 1)
 	local dull = opts.dull or 0
 	if opts.wall ~= false and dist > 6 then
-		wall.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+		wall.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance }
 		if workspace:Raycast(ear, pos - ear, wall) then
 			dull = math.max(dull, 0.7)
 			gain *= 0.62
@@ -142,7 +142,7 @@ function Audio.echo(entry: any, from: Vector3, loud: number, max: number?)
 	echoAt = now + 0.1
 	local ear = camera.CFrame.Position
 	local direct = (from - ear).Magnitude
-	wall.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+	wall.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance }
 	local best, second = nil :: any, nil :: any
 	local turn = math.random() * 1.05
 	for i = 0, 5 do
@@ -536,7 +536,7 @@ function Audio.update(dt: number)
 		local camera = workspace.CurrentCamera
 		local map = Maps.get(State.match:GetAttribute("Map"))
 		if camera and map and not State.menu then
-			wall.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+			wall.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance }
 			local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 45, 0), wall)
 			if roof then
 				SoundService.AmbientReverb = if roof.Distance < 11 then Enum.ReverbType.Room elseif roof.Distance < 20 then Enum.ReverbType.StoneCorridor else Enum.ReverbType.Hangar

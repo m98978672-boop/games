@@ -19,7 +19,7 @@ local blind, blindFor = 0, 1
 local function ignore()
 	local list: { Instance } = { FX.Folder, workspace.CurrentCamera :: Instance }
 	for _, name in { "Characters", "Drops" } do
-		local f = workspace:FindFirstChild(name)
+		local f = State.at(name)
 		if f then
 			table.insert(list, f)
 		end

@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local Sounds = require(Shared.Sounds)
 local FX = require(script.Parent.FX)
 local Audio = require(script.Parent.Audio)
+local State = require(script.Parent.State)
 
 local Leaks = {}
 
@@ -297,7 +298,7 @@ function Leaks.step(dt: number)
 	end
 	wait = 0
 	local camera = workspace.CurrentCamera.CFrame.Position
-	params.FilterDescendantsInstances = { FX.Folder, workspace:FindFirstChild("Characters") :: Instance }
+	params.FilterDescendantsInstances = { FX.Folder, State.at("Characters") }
 	for value, card in cards do
 		stepCard(value, card, camera)
 	end
@@ -313,12 +314,25 @@ function Leaks.calm()
 end
 
 function Leaks.start()
-	local folder = ReplicatedStorage:WaitForChild("Tanks")
-	folder.ChildAdded:Connect(add)
-	folder.ChildRemoved:Connect(forget)
-	for _, card in folder:GetChildren() do
-		add(card)
-	end
+	local links = {}
+	State.Hall:Connect(function()
+		for _, link in links do
+			link:Disconnect()
+		end
+		table.clear(links)
+		for card in table.clone(cards) do
+			forget(card)
+		end
+		if State.hall() == 0 then
+			return
+		end
+		local folder = ReplicatedStorage:WaitForChild("Hall" .. State.hall()):WaitForChild("Tanks")
+		table.insert(links, folder.ChildAdded:Connect(add))
+		table.insert(links, folder.ChildRemoved:Connect(forget))
+		for _, card in folder:GetChildren() do
+			add(card)
+		end
+	end)
 	Net.on("Blaze", function(pos: Vector3, radius: number, len: number)
 		blaze(pos, radius, os.clock() + len)
 	end)

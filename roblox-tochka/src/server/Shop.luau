@@ -167,7 +167,7 @@ end
 function Shop.pay(ent, amount: number)
 	local data = ent.player and Profile.get(ent.player)
 	if data then
-		local k = if #Players:GetPlayers() > 1 then 1 else Config.Shop.SoloShare
+		local k = if ent.hall.humans() > 1 then 1 else Config.Shop.SoloShare
 		local sum = math.max(1, math.floor(amount * k))
 		data.coins += sum
 		ent.earned = (ent.earned or 0) + sum

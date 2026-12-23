@@ -9,11 +9,12 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Phrases = require(Shared.Phrases)
 local Entities = require(script.Parent.Entities)
-local AntiCheat = require(script.Parent.AntiCheat)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local Damage = require(script.Parent.Damage)
 local Arsenal = require(script.Parent.Arsenal)
 local Objective = require(script.Parent.Objective)
@@ -73,7 +74,7 @@ local function fall(ent, info, overkill: number): boolean
 	mark(ent, "ReloadAt", 0)
 	mark(ent, "HP", ent.hp)
 	mark(ent, "Out", workspace:GetServerTimeNow() + C.Fade)
-	Net.all("Out", ent.char)
+	Room.all("Out", ent.char)
 	for _, mate in Entities.living(ent.team) do
 		if mate.root and ent.root and (mate.root.Position - ent.root.Position).Magnitude < 50 then
 			Damage.scare(mate, 0.2)
@@ -320,7 +321,7 @@ function Care.drop(ent, tired: boolean?)
 		mark(ent, "Drag", "")
 		mark(ent, "Shield", false)
 		if tired then
-			Net.all("Load", ent.char)
+			Room.all("Load", ent.char)
 		end
 		local toss = TweenService:Create(load.weld, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { C0 = CFrame.new(0, -0.35, -2.7) * CFrame.Angles(math.rad(-9), 0, 0) })
 		toss:Play()
@@ -344,7 +345,7 @@ function Care.settle(ent, load, tired: boolean?)
 		-- кладём перед собой, но не в стену
 		local look = ent.root.CFrame.LookVector
 		local params = RaycastParams.new()
-		params.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
+		params.FilterDescendantsInstances = { Room.Characters :: Instance }
 		local wall = workspace:Raycast(ent.root.Position, look * 4, params)
 		local at = ent.root.Position + look * (if wall then math.max(0, wall.Distance - 1.4) else 2.4)
 		if body.alive and body.root then
@@ -366,7 +367,7 @@ function Care.settle(ent, load, tired: boolean?)
 		mark(ent, "Drag", "")
 		mark(ent, "Shield", false)
 		if tired then
-			Net.all("Load", ent.char)
+			Room.all("Load", ent.char)
 		end
 	end
 	mark(body, "Carrier", "")
@@ -384,7 +385,7 @@ end
 function Care.plea(ent, index: number)
 	if ent.out and ent.carrier and Phrases.Plea[index] and os.clock() > (ent.pleaAt or 0) then
 		ent.pleaAt = os.clock() + 2.5
-		Net.all("Speech", ent.char, ent.name, ent.team, index)
+		Room.all("Speech", ent.char, ent.name, ent.team, index)
 	end
 end
 

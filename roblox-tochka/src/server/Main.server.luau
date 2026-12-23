@@ -1,10 +1,10 @@
--- Точка входа сервера: группы столкновений и запуск матча.
+-- Точка входа сервера: группы столкновений, общие службы и подбор матчей.
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- Место открыли вторым поверх первого, и всё в нём удвоилось: карта, лампы, сам сервер. Работает одна копия
-if ReplicatedStorage:FindFirstChild("Match") or ReplicatedStorage:GetAttribute("Running") then
+if ReplicatedStorage:GetAttribute("Running") then
 	warn("[Точка] В месте две копии игры. Лишнюю отключили; удалите её из Explorer")
 	return
 end
@@ -41,4 +41,7 @@ PhysicsService:CollisionGroupSetCollidable("Debris", "Debris", false)
 PhysicsService:CollisionGroupSetCollidable("Characters", "Characters", false)
 
 require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Net"))
-require(script.Parent:WaitForChild("Match")).start()
+local Server = script.Parent
+for _, name in { "AntiCheat", "Chat", "Profile", "Shop", "Tasks", "Board", "Lobby" } do
+	require(Server:WaitForChild(name)).start()
+end

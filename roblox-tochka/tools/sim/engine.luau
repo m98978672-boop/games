@@ -147,7 +147,7 @@ local EXTRA = { -- чего нет в базе или что доступно т
 	UserInputService = { MouseBehavior = "any", MouseIconEnabled = "boolean", TouchEnabled = "boolean", KeyboardEnabled = "boolean" },
 }
 local SIGNALS = {
-	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "Destroying", "Changed" },
+	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "Destroying", "Changed", "AttributeChanged" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" },
 	UnreliableRemoteEvent = { "OnServerEvent", "OnClientEvent" },
 	GuiObject = { "MouseEnter", "MouseLeave", "InputBegan", "InputEnded" },
@@ -159,6 +159,7 @@ local SIGNALS = {
 	RunService = { "Heartbeat", "PreSimulation", "RenderStepped", "Stepped" },
 	UserInputService = { "InputBegan", "InputEnded", "InputChanged" },
 	TextChatService = { "MessageReceived" },
+	TeleportService = { "TeleportInitFailed" },
 }
 local function classInfo(name)
 	if classes[name] then
@@ -297,10 +298,10 @@ function SET.Parent(self, v)
 			at = at._parent
 		end
 	end
-	if v and v._name == "Geometry" and v._parent and v._parent._parent == Engine.workspace and v._parent._name == "Map" and self._info.chain.BasePart then
+	if v and v._name == "Geometry" and v._parent and v._parent._name == "Map" and self._info.chain.BasePart then
 		Engine.indexPart(self) -- осколок в раме
 	end
-	if self._name == "Map" and (v == Engine.workspace or old == Engine.workspace) then
+	if self._name == "Map" and self._class == "Model" then
 		Engine.indexMap()
 	end
 end
@@ -506,6 +507,7 @@ function Methods:Clone()
 		to._name = from._name
 		to._props = table.clone(from._props)
 		to._attrs = table.clone(from._attrs)
+		to._file, to._source = from._file, from._source
 		for _, kid in from._kids do
 			local k = copy(kid)
 			k._parent = to
@@ -533,7 +535,20 @@ function Methods:SetAttribute(name, v)
 		if self._attrSig[name] then
 			self._attrSig[name]:Fire()
 		end
+		if self._sig.AttributeChanged then
+			self._sig.AttributeChanged:Fire(name)
+		end
 	end
+end
+function Methods:GetAttributes()
+	return table.clone(self._attrs)
+end
+function Methods:AddPersistentPlayer(player)
+	assert(self._class == "Model" and player._class == "Player")
+end
+function Methods:RemovePersistentPlayer() end
+function Methods:GetJoinData()
+	return {}
 end
 function Methods:GetAttribute(name)
 	return self._attrs[name]
@@ -646,7 +661,10 @@ function Methods:FireServer(...)
 	deliver(signalOf(self, "OnServerEvent"), Engine.player, ...)
 end
 function Methods:FireClient(player, ...)
-	assert(player == Engine.player, "FireClient не тому игроку")
+	assert(player._class == "Player", "FireClient не игроку")
+	if player ~= Engine.player then
+		return -- второй игрок ненастоящий: клиента у него нет
+	end
 	deliver(signalOf(self, "OnClientEvent"), ...)
 end
 function Methods:FireAllClients(...)
@@ -685,13 +703,12 @@ function Engine.indexMap()
 	table.clear(cells)
 	table.clear(staticParts)
 	Engine.nav = nil
-	local map = Engine.workspace:FindFirstChild("Map")
-	if not map then
-		return
-	end
-	for _, d in descendants(map, {}) do
-		if d._info.chain.BasePart and d._props.Anchored then
-			Engine.indexPart(d)
+	for _, hall in Engine.workspace._kids do
+		local map = if hall._name == "Map" then hall elseif hall._name:find("^Hall") then hall:FindFirstChild("Map") else nil
+		for _, d in if map then descendants(map, {}) else {} do
+			if d._info.chain.BasePart and d._props.Anchored then
+				Engine.indexPart(d)
+			end
 		end
 	end
 end
@@ -945,6 +962,7 @@ end
 local game = make("DataModel")
 game._name = "game"
 Engine.game = game
+game._props.JobId = ""
 local services = {}
 local function service(name)
 	if not services[name] then
@@ -993,7 +1011,7 @@ function Methods:BulkMoveTo(parts, cfs)
 end
 -- Players
 function Methods:GetPlayers()
-	return if Engine.player and Engine.player._parent then { Engine.player } else {}
+	return if Engine.player and Engine.player._parent then { Engine.player, table.unpack(Engine.guests or {}) } else {}
 end
 function Methods:GetPlayerByUserId(uid)
 	return if Engine.player and Engine.player.UserId == uid then Engine.player else nil
@@ -1245,12 +1263,18 @@ end
 
 -- Шаг мира --------------------------------------------------------------------------------------------------
 local function moveHumans(dt)
-	local folder = workspace:FindFirstChild("Characters")
-	if not folder then
+	local list = {}
+	for _, hall in workspace._kids do
+		local folder = if hall._name:find("^Hall") then hall:FindFirstChild("Characters") else nil
+		for _, char in if folder then folder._kids else {} do
+			table.insert(list, char)
+		end
+	end
+	if #list == 0 then
 		return
 	end
 	local nav = Engine.navigation()
-	for _, char in folder._kids do
+	for _, char in list do
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		local root = char._props.PrimaryPart
 		if hum and root then

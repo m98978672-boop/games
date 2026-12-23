@@ -50,7 +50,7 @@ function Carry.target(): any
 			end
 		end
 	end
-	for _, char in workspace.Characters:GetChildren() do
+	for _, char in State.at("Characters"):GetChildren() do
 		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and char ~= State.char and (char:GetAttribute("Out") or 0) > 0 and (char:GetAttribute("HP") or 0) > 0 and (char:GetAttribute("Carrier") or "") == "" then
 			try(root.Position - Vector3.new(0, 2, 0), function()
@@ -77,7 +77,7 @@ function Carry.patient(): Model?
 	end
 	patientAt, patient = os.clock() + 0.2, nil
 	if State.char and State.root and State.bandages > 0 and State.char:GetAttribute("Class") == "Medic" then
-		for _, char in workspace.Characters:GetChildren() do
+		for _, char in State.at("Characters"):GetChildren() do
 			local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 			local hp = char:GetAttribute("HP") or 0
 			if root and char ~= State.char and char:GetAttribute("Team") == State.team() and hp > 0 and hp < Classes.Medic.Cap - 12 and (char:GetAttribute("Out") or 0) == 0 and (root.Position - State.root.Position).Magnitude < Classes.Medic.Reach then
@@ -130,7 +130,7 @@ function Carry.step(dt: number)
 	if not Carry.busy() then
 		shield = false
 	end
-	for _, char in workspace.Characters:GetChildren() do
+	for _, char in State.at("Characters"):GetChildren() do
 		local id = char:GetAttribute("Drag") or ""
 		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if id ~= "" and root then
@@ -161,7 +161,7 @@ function Carry.step(dt: number)
 				h.t = 0
 				local look = h.root.CFrame.LookVector
 				local params = RaycastParams.new()
-				params.FilterDescendantsInstances = { workspace.Characters, FX.Folder }
+				params.FilterDescendantsInstances = { State.at("Characters"), FX.Folder }
 				local wall = workspace:Raycast(h.root.Position, look * 5, params)
 				local far = h.root.Position + look * (if wall then math.max(0.4, wall.Distance - 1.6) else 3.6)
 				local ground = workspace:Raycast(far, Vector3.new(0, -9, 0), params)

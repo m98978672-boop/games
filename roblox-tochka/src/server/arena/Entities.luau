@@ -1,11 +1,12 @@
 --[[
 	Участники матча. Игрок и бот — одна и та же сущность, поэтому оружие, урон
 	и правила раунда не знают разницы между ними.
-	Для клиентов на каждого заводится карточка в ReplicatedStorage.Roster.
+	Для клиентов на каждого заводится карточка в ReplicatedStorage.Hall<номер>.Roster.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Room = require(script.Parent.Room)
 
 local Entities = {}
 Entities.list = {} :: { any }
@@ -13,7 +14,9 @@ Entities.byPlayer = {} :: { [Player]: any }
 
 local roster = Instance.new("Folder")
 roster.Name = "Roster"
-roster.Parent = ReplicatedStorage
+roster.Parent = Room.folder
+local hall = {} -- общим модулям сервера: чей это боец и кто рядом с ним
+Entities.hall = hall
 
 local counter = 0
 
@@ -35,6 +38,7 @@ local function create(name: string, player: Player?, team: string?)
 	card.Parent = roster
 
 	local ent = {
+		hall = hall,
 		id = id,
 		seed = counter,
 		card = card,
@@ -154,6 +158,15 @@ function Entities.sync(ent)
 	card:SetAttribute("Money", ent.money)
 	card:SetAttribute("Alive", ent.alive)
 	card:SetAttribute("Ready", ent.ready)
+end
+
+hall.living = Entities.living
+function hall.humans(): number
+	local n = 0
+	for _, ent in Entities.list do
+		n += if ent.player and ent.team then 1 else 0
+	end
+	return n
 end
 
 return Entities

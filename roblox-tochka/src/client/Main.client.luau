@@ -6,10 +6,11 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Maps = require(Shared.Maps)
+local Light = require(Shared.Light)
 local Sounds = require(Shared.Sounds)
 
 local Client = script.Parent
-workspace:WaitForChild("Characters")
 local State = require(Client:WaitForChild("State"))
 local UI = require(Client:WaitForChild("UI"))
 local Audio = require(Client:WaitForChild("Audio"))
@@ -327,6 +328,18 @@ Hints.start()
 Drone.start()
 Leaks.start()
 Trail.start()
+State.start()
+
+-- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
+local lit: string? = nil
+local function stepLight()
+	local id = if State.menu then "" else State.match:GetAttribute("Map") or ""
+	if id ~= lit then
+		lit = id
+		local map = Maps.get(id)
+		Light.apply(map and map.Light)
+	end
+end
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 RunService.PreSimulation:Connect(Characters.step)
@@ -365,8 +378,9 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Buy.step()
 	Menu.step(dt)
 	Weather.step(dt)
-	Lights.step(workspace:FindFirstChild(if State.menu then "Lobby" else "Map"))
-	Water.step(workspace:FindFirstChild("Map"))
+	stepLight()
+	Lights.step(if State.menu then workspace:FindFirstChild("Lobby") else State.map())
+	Water.step(State.map())
 	Quality.step(dt)
 	Shine.step()
 	Audio.update(dt)

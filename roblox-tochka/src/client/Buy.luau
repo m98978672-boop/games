@@ -113,8 +113,9 @@ function Buy.canOpen(): boolean
 	if phase == "Freeze" then
 		return true
 	end
-	local ends = State.match:GetAttribute("EndsAt") or 0
-	return phase == "Live" and ends - State.now() > Config.Match.RoundTime - 14
+	local card = State.card()
+	local till = math.max(State.match:GetAttribute("BuyTill") or 0, card and card:GetAttribute("BuyTill") or 0)
+	return phase == "Live" and State.now() < till
 end
 
 function Buy.open(on: boolean)

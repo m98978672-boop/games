@@ -3,9 +3,12 @@
 	Bomb — заряд: носит один мятежник, закладка и обезвреживание на удержании E.
 	Hold — точка: шкала растёт, пока на ней только мятежники, и медленно тает без них.
 	Elim — целей нет, решают живые.
+	Case — портфель посреди карты: побеждает команда, которая донесла его до своей базы.
+	War — высота в центре: шкала ползёт к той команде, что её держит. Решает, только если вышло время.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local GunModels = require(Shared.GunModels)
@@ -21,6 +24,7 @@ Objective.plan = "SiteA" -- куда ведут заряд в этом раун�
 Objective.bomb = { state = "None" } :: any
 Objective.hold = 0
 Objective.done = function(_ent) end -- заложил или обезвредил
+Objective.reserve = false -- «Война»: павшие ещё вернутся, раунд не кончается
 Objective.yielded = nil :: string? -- команда, чей последний боец сдался
 
 local M = Config.Match
@@ -53,13 +57,13 @@ floor.FilterType = Enum.RaycastFilterType.Exclude
 
 local function place(pos: Vector3, name: string)
 	dropModel()
-	floor.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
+	floor.FilterDescendantsInstances = { Room.Characters :: Instance }
 	local down = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -14, 0), floor)
 	local at = if down then down.Position else pos - Vector3.new(0, 2.8, 0)
 	local model = Instance.new("Model")
 	model.Name = "Bomb"
 	local cf = CFrame.new(at + Vector3.new(0, 0.19, 0)) * CFrame.Angles(0, math.random() * 6, 0)
-	for _, p in GunModels.parts("C4") do
+	for _, p in GunModels.parts(if Objective.mode == "Case" then "CASE" else "C4") do
 		local part = Instance.new("Part")
 		part.Size = p.size * 1.7
 		part.Color = p.color
@@ -72,7 +76,7 @@ local function place(pos: Vector3, name: string)
 		part.Parent = model
 	end
 	model:SetAttribute("State", name)
-	model.Parent = World.model or workspace
+	model.Parent = World.model or Room.model
 	Objective.bomb.model = model
 	Objective.bomb.pos = at
 	return at
@@ -83,11 +87,20 @@ function Objective.start(mode: string)
 	Objective.mode = mode
 	Objective.live = false
 	Objective.yielded = nil
-	Objective.hold = 0
+	Objective.hold = if mode == "War" then 0.5 else 0
+	Objective.reserve = false
 	Objective.plan = if math.random() < 0.5 then "SiteA" else "SiteB"
 	Objective.bomb = { state = "None" }
-	state:SetAttribute("Hold", 0)
+	state:SetAttribute("Hold", Objective.hold)
+	state:SetAttribute("BombTeam", "")
 	state:SetAttribute("HoldBy", "")
+	show()
+end
+
+-- Портфель лежит посреди карты
+function Objective.layCase()
+	Objective.bomb.state = "Dropped"
+	place(World.zones.HoldZone.cf.Position, "Dropped")
 	show()
 end
 
@@ -96,12 +109,15 @@ function Objective.giveBomb(ent)
 	Objective.bomb.carrier = ent
 	Objective.bomb.pos = nil
 	dropModel()
-	ent.inv[3] = { id = "C4", mag = 0, reserve = 0, optic = false, fresh = false }
+	ent.inv[3] = { id = if Objective.mode == "Case" then "CASE" else "C4", mag = 0, reserve = 0, optic = false, fresh = false }
 	if ent.char then
 		ent.char:SetAttribute("Bomb", true)
 	end
 	Arsenal.sync(ent)
-	if ent.player then
+	if Objective.mode == "Case" then
+		state:SetAttribute("BombTeam", ent.team)
+		Room.all("Announce", if ent.team == "T" then "Портфель у мятежников" else "Портфель у сил правительства", "Несут на свою базу", ent.team)
+	elseif ent.player then
 		Net.to(ent.player, "Announce", "Заряд у вас", "Донесите его до точки А или Б и держите F", "T")
 	end
 	show()
@@ -125,12 +141,13 @@ function Objective.dropFrom(ent)
 		ent.inv[3] = nil
 		Objective.bomb.carrier = nil
 		Objective.bomb.state = "Dropped"
-		place(if ent.root then ent.root.Position else Vector3.new(0, 5, 0), "Dropped")
+		place(if ent.root then ent.root.Position else World.zones.HoldZone.cf.Position, "Dropped")
 		if ent.char then
 			ent.char:SetAttribute("Bomb", false)
 		end
 		show()
-		Net.all("Announce", "Заряд на земле", "", "T")
+		state:SetAttribute("BombTeam", "")
+		Room.all("Announce", if Objective.mode == "Case" then "Портфель на земле" else "Заряд на земле", "", "T")
 	end
 end
 
@@ -215,7 +232,7 @@ local function finishUse(ent)
 			Arsenal.sync(ent)
 		end
 		show()
-		Net.all("Announce", if site == "SiteA" then "Заряд заложен на точке А" else "Заряд заложен на точке Б", ("До взрыва %d секунд"):format(M.BombTime), "T")
+		Room.all("Announce", if site == "SiteA" then "Заряд заложен на точке А" else "Заряд заложен на точке Б", ("До взрыва %d секунд"):format(M.BombTime), "T")
 	else
 		bomb.state = "Defused"
 		bomb.endsAt = 0
@@ -269,6 +286,56 @@ local function stepBomb()
 	end
 end
 
+-- Где база команды: туда несут портфель
+function Objective.home(team: string): Vector3
+	local points = World.spawns[team]
+	return if points[1] then points[1].Position else World.zones.HoldZone.cf.Position
+end
+
+local HOME = 16
+local function stepCase()
+	local bomb = Objective.bomb
+	local now = os.clock()
+	local ent = bomb.carrier
+	if bomb.state == "Dropped" then
+		for _, near in Entities.living() do
+			if not (near == bomb.skip and now < bomb.skipUntil) and not near.crawl and (near.root.Position - bomb.pos).Magnitude < 5 then
+				Objective.giveBomb(near)
+				break
+			end
+		end
+	elseif ent and ent.root then
+		if now > (bomb.tellAt or 0) then -- рация выдаёт, где несут: иначе портфель не найти
+			bomb.tellAt = now + 4
+			bomb.pos = ent.root.Position
+			show()
+		end
+		local gap = ent.root.Position - Objective.home(ent.team)
+		if math.abs(gap.Y) < 9 and Vector3.new(gap.X, 0, gap.Z).Magnitude < HOME then
+			bomb.state = "Home"
+			bomb.team = ent.team
+			Entities.pay(ent, M.ObjectiveMoney)
+			Objective.done(ent)
+		end
+	end
+end
+
+local function stepWar(dt: number)
+	local t, g = 0, 0
+	for _, ent in Entities.living() do
+		if World.inZone("HoldZone", ent.root.Position) then
+			if ent.team == "T" then
+				t += 1
+			else
+				g += 1
+			end
+		end
+	end
+	Objective.hold = math.clamp(Objective.hold + math.clamp(t - g, -3, 3) * dt / 90, 0, 1)
+	state:SetAttribute("HoldBy", if t > 0 and g > 0 then "Mixed" elseif t > 0 then "T" elseif g > 0 then "G" else "")
+	state:SetAttribute("Hold", math.floor(Objective.hold * 200) / 200)
+end
+
 local function stepHold(dt: number)
 	local t, g = 0, 0
 	for _, ent in Entities.living() do
@@ -305,6 +372,10 @@ function Objective.step(dt: number)
 		stepBomb()
 	elseif Objective.mode == "Hold" then
 		stepHold(dt)
+	elseif Objective.mode == "Case" then
+		stepCase()
+	elseif Objective.mode == "War" then
+		stepWar(dt)
 	end
 end
 
@@ -328,6 +399,18 @@ function Objective.outcome(timeUp: boolean): (string?, string?)
 		end
 	elseif Objective.mode == "Hold" and Objective.hold >= 1 then
 		return "T", "Точка удержана"
+	elseif Objective.mode == "Case" then
+		if bomb.state == "Home" then
+			return bomb.team, "Портфель на базе"
+		elseif timeUp and bomb.carrier then
+			return bomb.carrier.team, "Время вышло, портфель у них"
+		end
+	elseif Objective.mode == "War" then
+		if Objective.reserve and not timeUp then
+			return nil, nil
+		elseif t > 0 and g > 0 and timeUp then
+			return if Objective.hold >= 0.5 then "T" else "G", "Время вышло: высота за ними"
+		end
 	end
 	if t == 0 then
 		return "G", "Все мятежники выбыли"
@@ -335,7 +418,7 @@ function Objective.outcome(timeUp: boolean): (string?, string?)
 		return "T", "Все бойцы правительства выбыли"
 	end
 	if timeUp then
-		if Objective.mode == "Elim" then
+		if Objective.mode == "Elim" or Objective.mode == "Case" then
 			if t ~= g then
 				return if t > g then "T" else "G", "Время вышло: живых больше"
 			end

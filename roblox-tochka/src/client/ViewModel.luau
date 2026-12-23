@@ -422,7 +422,7 @@ function ViewModel.step(dt: number)
 	base = base:Lerp(base * CF(-0.04, -0.14, 0.1) * rad3(-24, if long then 36 else 20, 14), sprint)
 
 	-- Перед стеной боец поднимает ствол
-	wallParams.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, FX.Folder, camera }
+	wallParams.FilterDescendantsInstances = { State.at("Characters"), FX.Folder, camera }
 	local reachOut = -pts.muzzle.Z + 1
 	local hit = workspace:Raycast(cam.Position, cam.LookVector * reachOut, wallParams)
 	local want = if hit then math.clamp(1 - (hit.Distance - 0.9) / math.max(0.5, reachOut - 0.9), 0, 1) else 0

@@ -151,7 +151,7 @@ local function bind(char: Model)
 end
 
 local function groundUnder(actor): (string, boolean)
-	floor.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, FX.Folder }
+	floor.FilterDescendantsInstances = { State.at("Characters"), FX.Folder }
 	local hit = workspace:Raycast(actor.root.Position, Vector3.new(0, -4.2, 0), floor)
 	if hit then
 		if Water.at(hit.Instance) then
@@ -388,13 +388,23 @@ end
 local ZONE_FX = { Head = 1.4, Chest = 1.1, Stomach = 1.2, ArmL = 0.8, ArmR = 0.8, LegL = 0.9, LegR = 0.9 }
 
 function Characters.start()
-	local folder = workspace:WaitForChild("Characters")
-	folder.ChildAdded:Connect(function(char)
-		task.spawn(bind, char)
+	local link: RBXScriptConnection? = nil
+	State.Hall:Connect(function()
+		if link then
+			link:Disconnect()
+			link = nil
+		end
+		if State.hall() == 0 then
+			return
+		end
+		local folder = State.at("Characters")
+		link = folder.ChildAdded:Connect(function(char)
+			task.spawn(bind, char)
+		end)
+		for _, char in folder:GetChildren() do
+			task.spawn(bind, char)
+		end
 	end)
-	for _, char in folder:GetChildren() do
-		task.spawn(bind, char)
-	end
 
 	Net.on("Shot", function(char: Model, id: string, origin: Vector3, dir: Vector3, seed: number)
 		local def = Weapons.get(id)

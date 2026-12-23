@@ -17,7 +17,23 @@ function Minimap.new(parent, x: number, y: number, w: number, h: number): any
 	return { frame = frame, w = w, h = h, id = nil }
 end
 
-function Minimap.show(view, id: string?)
+-- few — для карточек: рисуются только самые крупные части, иначе десятки карт в меню съедят кадры
+local function biggest(list: { number }, few: number): { [number]: boolean }
+	local rows = {}
+	for i = 1, #list, STEP do
+		table.insert(rows, { i, list[i + 2] * list[i + 3] })
+	end
+	table.sort(rows, function(a, b)
+		return a[2] > b[2]
+	end)
+	local keep = {}
+	for i = 1, math.min(few, #rows) do
+		keep[rows[i][1]] = true
+	end
+	return keep
+end
+
+function Minimap.show(view, id: string?, few: number?)
 	if view.id == id then
 		return
 	end
@@ -38,7 +54,11 @@ function Minimap.show(view, id: string?)
 	body.BackgroundTransparency = 1
 	view.body = body
 	local list = data.parts
+	local keep = few and biggest(list, few)
 	for i = 1, #list, STEP do
+		if keep and not keep[i] then
+			continue
+		end
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
 		f.Position = UDim2.fromOffset((list[i] - x0) * k, (list[i + 1] - z0) * k)
@@ -62,10 +82,13 @@ function Minimap.show(view, id: string?)
 		round.Parent = b
 		b.Parent = body
 	end
-	local s = math.clamp(view.h / 13, 18, 34)
-	badge(data.marks.SiteA, "A", Color3.fromRGB(240, 200, 90), s)
-	badge(data.marks.SiteB, "Б", Color3.fromRGB(240, 200, 90), s)
-	badge(data.marks.HoldZone, "•", Color3.fromRGB(226, 226, 220), s * 0.7)
+	local s = if few then 16 else math.clamp(view.h / 13, 18, 34)
+	local duel = few or not data.marks.SiteA
+	if not duel then
+		badge(data.marks.SiteA, "A", Color3.fromRGB(240, 200, 90), s)
+		badge(data.marks.SiteB, "Б", Color3.fromRGB(240, 200, 90), s)
+		badge(data.marks.HoldZone, "•", Color3.fromRGB(226, 226, 220), s * 0.7)
+	end
 	badge(data.marks.SpawnT, "T", C.T, s)
 	badge(data.marks.SpawnG, "П", C.G, s)
 	body.Parent = view.frame

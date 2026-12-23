@@ -123,6 +123,7 @@ local player = Engine.make("Player")
 player._name = "Игрок"
 player.DisplayName = "Игрок"
 player.UserId = 4242
+player.AccountAge = 100
 local playerGui = Engine.make("PlayerGui")
 playerGui._name = "PlayerGui"
 playerGui.Parent = player
@@ -157,11 +158,15 @@ Engine.cloud = process.args[7] == "care"
 local serverRequire, startServer = Engine.loader("server")
 Engine.addModules(shared, "src/shared")
 Engine.addModules(serverFolder, "src/server")
+local arena = Engine.make("Folder")
+arena._name = "arena"
+arena.Parent = serverFolder
+Engine.addModules(arena, "src/server/arena")
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
 local server = {}
 for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat" } do
-	server[name] = serverRequire(serverFolder:FindFirstChild(name))
+	server[name] = serverRequire(serverFolder.Hall1:FindFirstChild(name) or serverFolder:FindFirstChild(name))
 end
 -- Счётчики: точность ботов, раненые, разбитое
 local tally = { shots = 0, hits = 0, fell = 0, saved = 0, broken = 0, crawl = 0, healed = 0 }
@@ -219,7 +224,7 @@ for _ = 1, 40 do
 	Engine.step(1 / 60)
 end
 
-local match = RS:WaitForChild("Match")
+local match = RS.Hall1:WaitForChild("Match")
 local UIS = Engine.service("UserInputService")
 local net = RS.Net
 local State = clientRequire(clientFolder:FindFirstChild("State"))
@@ -405,32 +410,15 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	click("Матч")
 	wait(0.3)
 end
-if process.args[7] ~= "touch" and process.args[7] ~= "buttons" then -- кнопка «15 на 15»: первое нажатие ищет матч, второе отменяет
-	local name = serverRequire(shared:FindFirstChild("Maps")).Modes.Siege.Name
-	local siege = nil
-	for _, d in playerGui:GetDescendants() do
-		if d.ClassName == "TextLabel" and d.Text == Lang.t(name) and d.Parent.ClassName == "TextButton" then
-			siege = d.Parent
-		end
-	end
-	assert(siege, "нет кнопки «15 на 15»")
-	local card = nil
-	local function press()
-		Engine.signal(siege, "Activated"):Fire()
-		for _ = 1, 30 do
-			Engine.step(1 / 60)
-		end
-		for _, ent in server.Entities.list do
-			card = if ent.player then ent else card
-		end
-		return card.ready, match:GetAttribute("Vote_Siege")
-	end
-	local on, votes = press()
-	local off = press()
-	print((if on and votes == 1 and not off then "  да   " else "  НЕТ  ") .. "кнопка «15 на 15» ищет и отменяет", on, votes, off)
+if process.args[7] == "two" then -- второй матч на том же сервере: другой зал, другой игрок
+	local guest = Engine.make("Player")
+	guest._name, guest.DisplayName, guest.UserId = "Гость", "Гость", 777
+	Engine.guests = { guest }
+	guest.Parent = Players
+	local seeks = serverRequire(serverFolder:FindFirstChild("Lobby")).seeks
+	seeks[guest] = { mode = MODE, maps = { [MAP] = true }, team = "Auto", code = "а", at = Engine.workspace:GetServerTimeNow() - 700, tried = {} }
 end
-assert(click("Играть"), "нет кнопки «Играть»")
-net.Vote:FireServer(MAP, MODE)
+net.Search:FireServer(MODE, { MAP }, "Auto", "")
 
 -- Поведение игрока ----------------------------------------------------------------------------------
 local plan = { turn = 0, goalAt = 0, path = nil, i = 1, shotAt = 0, state = "" }
@@ -500,7 +488,7 @@ Engine.input = function(dt)
 	if phase == "Live" and (process.args[6] or "") == "" then
 		local root = char.PrimaryPart
 		local foe, dist = nil, math.huge
-		for _, other in Engine.workspace.Characters:GetChildren() do
+		for _, other in Engine.workspace.Hall1.Characters:GetChildren() do
 			if other:GetAttribute("Team") ~= char:GetAttribute("Team") and (other:GetAttribute("HP") or 0) > 0 then
 				local d = (other.PrimaryPart.Position - root.Position).Magnitude
 				if d < dist then
@@ -1357,7 +1345,7 @@ if process.args[7] == "buttons" or process.args[7] == "touch" then
 		for _, d in touch:GetDescendants() do
 			if d.ClassName == "TextButton" then
 				for _, sig in { "InputBegan", "InputEnded" } do
-					Engine.signal(d, sig):Fire({ UserInputType = Enum.UserInputType.Touch, KeyCode = nil, Position = Vector3.new(), Delta = Vector3.new() })
+					Engine.signal(d, sig):Fire({ Changed = Engine.signal(d, "Changed"), UserInputState = Enum.UserInputState.End, UserInputType = Enum.UserInputType.Touch, KeyCode = nil, Position = Vector3.new(), Delta = Vector3.new() })
 				end
 				n += 1
 				Engine.step(1 / 40)
@@ -1392,11 +1380,15 @@ if process.args[7] == "buttons" or process.args[7] == "touch" then
 	for _ = 1, 60 do
 		Engine.step(1 / 40)
 	end
-	print("  после выхода: персонаж", tostring(player.Character), "| жив", State.alive, "| кнопка", click("Войти в матч"))
-	for _ = 1, 60 do
+	print("  после выхода: персонаж", tostring(player.Character), "| жив", State.alive, "| кнопка", click("Играть"))
+	for _ = 1, 1200 do
 		Engine.step(1 / 40)
 	end
 	print("  команда после возвращения:", State.team(), "| меню", State.menu)
+end
+
+for i, hall in serverRequire(serverFolder:FindFirstChild("Lobby")).halls do
+	print("  зал", i, hall.map, hall.state:GetAttribute("Phase"), "раунд", hall.state:GetAttribute("Round"), hall.state:GetAttribute("ScoreT"), hall.state:GetAttribute("ScoreG"), "живых", hall.state:GetAttribute("AliveT"), hall.state:GetAttribute("AliveG"))
 end
 
 local names = {}

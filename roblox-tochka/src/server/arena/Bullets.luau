@@ -5,6 +5,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Ballistics = require(Shared.Ballistics)
 local Pose = require(Shared.Pose)
@@ -86,7 +87,7 @@ local function advance(b, dt: number)
 					def = b.def, cause = "Bullet", attacker = b.ent, through = b.walls > 0,
 				})
 			else
-				Net.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false)
+				Room.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false)
 			end
 			b.power -= 1.1
 			b.energy *= 0.5

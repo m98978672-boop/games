@@ -7,6 +7,7 @@
 	реагируют, и наоборот. Память копится между серверами и понемногу забывается.
 ]]
 local DataStoreService = game:GetService("DataStoreService")
+local Room = require(script.Parent.Room)
 
 local Learn = {}
 local CELL = 20
@@ -23,13 +24,15 @@ local fresh = { nest = {} :: { [string]: number }, grave = {} :: { [string]: num
 local won, lost = 6, 6
 Learn.edge = 1 -- множитель реакции ботов: больше — играют сильнее
 
+-- Память общая для всех серверов, поэтому места считаются от начала карты, а не мира
 local function key(pos: Vector3): string
+	pos -= Room.origin
 	return `{math.floor(pos.X / CELL)}:{math.floor(pos.Y / 12)}:{math.floor(pos.Z / CELL)}`
 end
 
 local function place(k: string): Vector3
 	local x, y, z = k:match("^(-?%d+):(-?%d+):(-?%d+)$")
-	return Vector3.new(((tonumber(x) or 0) + 0.5) * CELL, (tonumber(y) or 0) * 12 + 3, ((tonumber(z) or 0) + 0.5) * CELL)
+	return Room.origin + Vector3.new(((tonumber(x) or 0) + 0.5) * CELL, (tonumber(y) or 0) * 12 + 3, ((tonumber(z) or 0) + 0.5) * CELL)
 end
 
 local function weigh()

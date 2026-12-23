@@ -1,6 +1,7 @@
 -- Оружие в руках: патроны, темп стрельбы, перезарядка, закупка. Всё считает сервер.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Net = require(Shared.Net)
 local Rig = require(Shared.Rig)
 local Weapons = require(Shared.Weapons)
@@ -10,7 +11,7 @@ local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
 local Fighter = require(script.Parent.Fighter)
 local Bullets = require(script.Parent.Bullets)
-local AntiCheat = require(script.Parent.AntiCheat)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 
 local Arsenal = {}
 Arsenal.canFire = false
@@ -344,7 +345,7 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 	ent.heat = math.min(1, ent.heat + 0.13)
 	local dir = Ballistics.spread(look, cone, seed)
 
-	Net.except(ent.player, "Shot", ent.char, def.Id, origin, dir, seed)
+	Room.except(ent.player, "Shot", ent.char, def.Id, origin, dir, seed)
 	Bullets.fire(ent, def, origin, dir, sentAt, seed)
 	mayJam(ent, w, def)
 	return true

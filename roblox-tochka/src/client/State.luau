@@ -7,8 +7,11 @@ local Signal = require(Shared.Signal)
 
 local State = {
 	player = Players.LocalPlayer,
-	match = ReplicatedStorage:WaitForChild("Match"),
-	roster = ReplicatedStorage:WaitForChild("Roster"),
+	-- Матчей на сервере несколько. match — своя копия атрибутов того зала, где воюет игрок: на неё можно
+	-- подписаться один раз. roster — карточки бойцов этого же зала
+	match = Instance.new("Folder"),
+	roster = Instance.new("Folder") :: Instance,
+	lobby = ReplicatedStorage:WaitForChild("Lobby"),
 
 	char = nil :: any,
 	hum = nil :: any,
@@ -78,7 +81,68 @@ local State = {
 	Ammo = Signal.new(),
 	Settings = Signal.new(),
 	Menu = Signal.new(),
+	Hall = Signal.new(), -- вошёл в матч или вышел из него
 }
+State.match:SetAttribute("Phase", "Lobby")
+
+local room: Instance? = nil
+local nowhere = Instance.new("Folder")
+local empty = State.roster
+local links: { RBXScriptConnection } = {}
+
+-- Папка своего зала: Characters, Drops, Drones. Вне матча — пустая
+function State.at(name: string): Instance
+	return room and room:FindFirstChild(name) or nowhere
+end
+
+function State.map(): Model?
+	return if room then room:FindFirstChild("Map") :: Model? else nil
+end
+
+function State.hall(): number
+	return State.player:GetAttribute("Hall") or 0
+end
+
+local function follow()
+	local n = State.hall()
+	for _, link in links do
+		link:Disconnect()
+	end
+	table.clear(links)
+	if n == 0 then
+		room, State.roster = nil, empty
+		State.match:SetAttribute("EndsAt", 0)
+		State.match:SetAttribute("Map", "")
+		State.match:SetAttribute("Phase", "Lobby")
+		State.Hall:Fire()
+		return
+	end
+	local folder = ReplicatedStorage:WaitForChild("Hall" .. n)
+	local real = folder:WaitForChild("Match")
+	State.roster = folder:WaitForChild("Roster")
+	room = workspace:WaitForChild("Hall" .. n)
+	if State.hall() ~= n then
+		return -- пока ждали, игрок уже ушёл
+	end
+	local function copy(name: string)
+		State.match:SetAttribute(name, real:GetAttribute(name))
+	end
+	table.insert(links, real.AttributeChanged:Connect(copy))
+	for name in real:GetAttributes() do
+		if name ~= "Phase" then
+			copy(name)
+		end
+	end
+	State.Hall:Fire()
+	copy("Phase") -- последней: на неё подписаны, а остальное к этому времени уже верно
+end
+
+function State.start()
+	State.player:GetAttributeChangedSignal("Hall"):Connect(follow)
+	if State.hall() ~= 0 then
+		task.spawn(follow)
+	end
+end
 
 function State.now(): number
 	return workspace:GetServerTimeNow()

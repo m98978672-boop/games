@@ -4,6 +4,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Signal)
@@ -186,7 +187,7 @@ local function die(ent, info, overkill: number)
 		char:SetAttribute("ReloadAt", 0)
 	end
 	info.dropped = Damage.drop(ent)
-	Net.all("Death", char, {
+	Room.all("Death", char, {
 		eid = ent.id,
 		dropped = info.dropped,
 		dir = info.dir or Vector3.new(0, 0, 0),
@@ -197,7 +198,7 @@ local function die(ent, info, overkill: number)
 		pulp = if Config.Gore.Detach then Trauma.pulp(ent, Config.Gore.Pulp) else nil,
 		helmet = info.zone == "Head" or info.cause == "Blast",
 	})
-	Net.all("Feed", {
+	Room.all("Feed", {
 		killer = if killer and killer ~= ent then killer.name else nil,
 		killerTeam = killer and killer.team,
 		helper = helper and helper.name,
@@ -256,7 +257,7 @@ function Damage.apply(ent, info)
 			-- мёртв, но пули ещё держат его на ногах
 			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
 			Trauma.mince(ent, info.part, amount, info)
-			Net.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
+			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
 			return
 		end
 		ent.reel = nil
@@ -333,7 +334,7 @@ function Damage.apply(ent, info)
 
 	local killed = ent.hp <= 0
 	if info.cause == "Bullet" or info.cause == "Blast" then
-		Net.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored)
+		Room.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored)
 	end
 	if ent.player then
 		Net.to(ent.player, "Hurt", zone, math.round(amount), info.dir, info.cause)
@@ -410,9 +411,9 @@ end
 
 -- def передаёт граната: она не ранит своих и не достаёт за стену. look — «Fuel» у бочек, они своих тоже щадят
 function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def, look: string?)
-	sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
+	sight.FilterDescendantsInstances = { Room.Characters :: Instance }
 	local seed = rng:NextInteger(1, 2 ^ 20)
-	Net.all("Blast", pos, radius, look or (if def then "Nade" else "Bomb"), seed)
+	Room.all("Blast", pos, radius, look or (if def then "Nade" else "Bomb"), seed)
 	local cuts = if def then shards(pos, radius * Nade.REACH, seed, attacker) else {}
 	Smash.blast(pos, if def then radius * 0.8 else radius)
 	Damage.heat(pos, radius, attacker)

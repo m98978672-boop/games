@@ -28,7 +28,6 @@ local Pose = require(Shared.Pose)
 local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
 local answer = require(Shared.Pulse)
-local Entities = require(script.Parent.Entities)
 
 local AntiCheat = {}
 local settings = Config.AntiCheat
@@ -42,6 +41,11 @@ solid.RespectCanCollide = true
 local inside = OverlapParams.new()
 inside.FilterType = Enum.RaycastFilterType.Exclude
 inside.RespectCanCollide = true
+
+-- Бойцы всех залов. Подставляет Gate
+AntiCheat.everyone = function(): { any }
+	return {}
+end
 
 function AntiCheat.setIgnore(list: { Instance })
 	solid.FilterDescendantsInstances = list
@@ -424,7 +428,7 @@ local function checkTrace(ent, now: number, dt: number)
 	end
 	local eye = ent.root.Position + Pose.eye(ent.crouchK, ent.downK)
 	local caught = false
-	for _, foe in Entities.living() do
+	for _, foe in ent.hall.living() do
 		if foe.team ~= ent.team and foe.root and now - (foe.shotAt or 0) > 3 then
 			local to = foe.root.Position - eye
 			local dist = to.Magnitude
@@ -546,7 +550,7 @@ function AntiCheat.start()
 				end
 			end
 			before = now
-			for _, ent in table.clone(Entities.list) do
+			for _, ent in AntiCheat.everyone() do
 				if ent.player and ent.player.Parent then
 					local p = profile(ent.player)
 					p.worst = math.max(p.worst, p.score)

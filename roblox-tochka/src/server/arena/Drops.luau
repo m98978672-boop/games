@@ -4,6 +4,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local GunModels = require(Shared.GunModels)
 local Weapons = require(Shared.Weapons)
 local Arsenal = require(script.Parent.Arsenal)
@@ -13,9 +14,7 @@ Drops.list = {} :: { any }
 local REACH = 7
 local MAX = 24
 
-local folder = workspace:FindFirstChild("Drops") or Instance.new("Folder")
-folder.Name = "Drops"
-folder.Parent = workspace
+local folder = Room.Drops
 
 local function remove(d)
 	local i = table.find(Drops.list, d)

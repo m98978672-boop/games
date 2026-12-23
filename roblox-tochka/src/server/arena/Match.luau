@@ -1,11 +1,11 @@
 --[[
-	Ход игры: лобби → голосование → раунды → победа первой команды, взявшей 8 → снова лобби.
-	Текущее состояние лежит в атрибутах ReplicatedStorage.Match, клиент просто читает их.
+	Ход одного матча: загрузка карты → раунды → победа → зал свободен. Кого и куда пустить, решает Lobby.
+	Текущее состояние лежит в атрибутах ReplicatedStorage.Hall<номер>.Match, клиент просто читает их.
 ]]
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Maps = require(Shared.Maps)
@@ -13,7 +13,7 @@ local Vitals = require(Shared.Vitals)
 local Phrases = require(Shared.Phrases)
 local Server = script.Parent
 local Entities = require(Server.Entities)
-local AntiCheat = require(Server.AntiCheat)
+local AntiCheat = require(Server.Parent.AntiCheat)
 local Fighter = require(Server.Fighter)
 local Hitbox = require(Server.Hitbox)
 local Damage = require(Server.Damage)
@@ -24,17 +24,17 @@ local Arsenal = require(Server.Arsenal)
 local World = require(Server.World)
 local Objective = require(Server.Objective)
 local Bots = require(Server.Bots)
-local Profile = require(Server.Profile)
+local Profile = require(Server.Parent.Profile)
 local Nades = require(Server.Nades)
 local Drops = require(Server.Drops)
 local Care = require(Server.Care)
-local Shop = require(Server.Shop)
+local Shop = require(Server.Parent.Shop)
 local Drones = require(Server.Drones)
-local Chat = require(Server.Chat)
+local Chat = require(Server.Parent.Chat)
 local Tanks = require(Server.Tanks)
 local Rescue = require(Server.Rescue)
-local Tasks = require(Server.Tasks)
-local Board = require(Server.Board)
+local Tasks = require(Server.Parent.Tasks)
+local Gate = require(Server.Parent.Gate)
 local Learn = require(Server.Learn)
 
 local Match = {}
@@ -42,16 +42,19 @@ local M = Config.Match
 
 local state = Instance.new("Folder")
 state.Name = "Match"
-state.Parent = ReplicatedStorage
+state.Parent = Room.folder
+state:SetAttribute("Phase", "Lobby")
+Entities.hall.state = state
 Objective.bind(state)
 
-local votes: { [Player]: { map: string?, mode: string? } } = {}
+local running = false
 local score = { T = 0, G = 0 }
 local lossRow = { T = 0, G = 0 }
 local buyUntil = 0
 local again: { [Player]: boolean }? = nil -- одиночка попросил начать тот же матч сначала
 local rules = { size = Config.Bots.TeamSize, wins = M.WinsToFinish, swap = M.SwapAfter, time = M.RoundTime, drones = false }
 
+local hall: any = nil
 local function setPhase(name: string, len: number)
 	state:SetAttribute("EndsAt", if len > 0 then workspace:GetServerTimeNow() + len else 0)
 	state:SetAttribute("Phase", name)
@@ -62,95 +65,12 @@ local function showScore()
 	state:SetAttribute("ScoreG", score.G)
 end
 
--- Лобби --------------------------------------------------------------------
-
-local function tally(field: string, options: { string }): string
-	local count = {}
-	for _, v in votes do
-		if v[field] then
-			count[v[field]] = (count[v[field]] or 0) + 1
-		end
-	end
-	local best, most = {}, 0
-	for _, id in options do
-		local n = count[id] or 0
-		state:SetAttribute("Vote_" .. id, n)
-		if n > most then
-			best, most = { id }, n
-		elseif n == most and n > 0 then
-			table.insert(best, id)
-		end
-	end
-	if #best == 0 then
-		return options[math.random(1, #options)]
-	end
-	return best[math.random(1, #best)]
-end
-
-local function lobby(): (string, string)
-	for _, ent in Entities.list do
-		ent.ready = false
-		Entities.sync(ent)
-	end
-	setPhase("Lobby", 0)
-	local startAt, fullAt = nil :: number?, nil :: number?
-	state:SetAttribute("Solo", false)
-	while true do
-		task.wait(0.25)
-		local total, ready = 0, 0
-		for _, ent in Entities.list do
-			if ent.player then
-				total += 1
-				if ent.ready then
-					ready += 1
-				end
-			end
-		end
-		tally("map", Maps.All)
-		tally("mode", Maps.ModeOrder)
-		local now = workspace:GetServerTimeNow()
-		if ready == 0 then
-			startAt = nil
-		elseif not startAt then
-			startAt = now + M.SearchTime -- первый нажал «Играть» — начался поиск
-			fullAt = startAt
-			if total == 1 and Config.Bots.Enabled then -- на сервере больше никого: ждать некого
-				startAt = now + M.SoloTime
-			end
-		elseif ready >= (if (state:GetAttribute("Vote_Siege") or 0) > 0 then Maps.Modes.Siege.Size else Config.Bots.TeamSize) * 2 then
-			startAt = math.min(startAt, now + 3) -- обе команды полны, ждать некого
-		end
-		if startAt and total > 1 and state:GetAttribute("Solo") then
-			startAt = fullAt -- кто-то зашёл: ищем дальше как обычно
-		end
-		state:SetAttribute("Solo", startAt ~= nil and total == 1)
-		state:SetAttribute("Searching", ready)
-		state:SetAttribute("EndsAt", startAt or 0)
-		if startAt and now >= startAt then
-			break
-		end
-	end
-	local anyMode, anyMap = false, false
-	for _, v in votes do
-		anyMode = anyMode or v.mode ~= nil
-		anyMap = anyMap or v.map ~= nil
-	end
-	local map = tally("map", if anyMap then Maps.All else Maps.Order)
-	-- большие карты живут только в режиме 15 на 15, и наоборот
-	if Maps.get(map).Big then
-		return map, "Siege"
-	elseif anyMode and tally("mode", Maps.ModeOrder) == "Siege" then
-		return tally("map", Maps.Big), "Siege"
-	end
-	-- за режим никто не голосовал — берём тот, под который построена карта
-	local mode = if anyMode then tally("mode", Maps.ModeOrder) else Maps.get(map).Main
-	return map, mode
-end
+hall = { room = Room, entities = Entities, state = state, match = Match, on = {} }
 
 -- Составы ------------------------------------------------------------------
 
 local function capacity(): number
-	local humans = #Players:GetPlayers()
+	local humans = #Room.players
 	return math.max(rules.size, math.ceil(humans / 2))
 end
 
@@ -169,6 +89,38 @@ local function assign(ent)
 	ent.money = M.StartMoney
 	Arsenal.reset(ent)
 	Entities.sync(ent)
+end
+
+-- Опоздавший в открытый матч занимает место живого бота: стоит там же и держит то же оружие
+local function replace(ent): boolean
+	local best, bestDist = nil, 40
+	for _, bot in Entities.living(ent.team) do
+		if bot.bot and bot.root and not bot.drag and not bot.using and Objective.bomb.carrier ~= bot then
+			local near = 400
+			for _, foe in Entities.living(Config.Teams[ent.team].Enemy) do
+				near = math.min(near, (foe.root.Position - bot.root.Position).Magnitude)
+			end
+			if near > bestDist then
+				best, bestDist = bot, near
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	local at, inv, vest, armor, bandages = best.root.CFrame, best.inv, best.vest, best.armor, best.bandages
+	Bots.forget(best)
+	Entities.remove(best)
+	ent.class, ent.level = Profile.class(ent)
+	ent.card:SetAttribute("Class", ent.class)
+	ent.outfit = Profile.outfit(ent)
+	ent.vest = vest
+	Arsenal.refill(ent)
+	ent.inv, ent.armor, ent.bandages = inv, armor, bandages
+	Fighter.spawn(ent, at)
+	Fighter.freeze(ent, false)
+	Arsenal.best(ent)
+	return true
 end
 
 local function syncBots()
@@ -195,15 +147,7 @@ local function syncBots()
 	end
 end
 
-local function humansPlaying(): number
-	local n = 0
-	for _, ent in Entities.list do
-		if ent.player and ent.team then
-			n += 1
-		end
-	end
-	return n
-end
+local humansPlaying = Entities.hall.humans
 
 -- Раунд ----------------------------------------------------------------------
 
@@ -232,13 +176,13 @@ local function assignClasses()
 	end
 end
 
-local function spawnAll()
+local function spawnAll(fallen: boolean?)
 	assignClasses()
 	for _, team in { "T", "G" } do
 		local points = table.clone(World.spawns[team])
 		local i = 0
 		for _, ent in Entities.list do
-			if ent.team == team then
+			if ent.team == team and not (fallen and ent.alive) then
 				i += 1
 				if not ent.kept then
 					Arsenal.reset(ent)
@@ -282,7 +226,40 @@ local function swapSides()
 	score.T, score.G = score.G, score.T
 	lossRow.T, lossRow.G = 0, 0
 	showScore()
-	Net.all("Announce", "Смена сторон", "Счёт сохранён, закупка с начала", "T")
+	Room.all("Announce", "Смена сторон", "Счёт сохранён, закупка с начала", "T")
+end
+
+local function botsBuy()
+	for _, ent in Entities.living() do
+		if ent.bot and not ent.shopped then
+			ent.shopped = true
+			task.delay(math.random() * 3 + 0.5, function()
+				if ent.alive then
+					Arsenal.botBuy(ent)
+				end
+			end)
+		end
+	end
+end
+
+-- «Война»: подкрепление. Павшие встают на базе, раненых и живых это не касается
+local function reinforce(why: string)
+	syncBots()
+	for _, ent in Entities.list do
+		if ent.team and not ent.alive then
+			Fighter.despawn(ent)
+			ent.kept, ent.shopped = false, false
+			ent.money = math.max(ent.money, rules.pay)
+			ent.buyTill = os.clock() + 25
+			ent.card:SetAttribute("BuyTill", workspace:GetServerTimeNow() + 25)
+			Entities.sync(ent)
+		end
+	end
+	spawnAll(true)
+	freezeAll(false)
+	botsBuy()
+	Room.all("Announce", "Подкрепление на базе", why, "T")
+	Room.all("Wave")
 end
 
 local function playRound(mode: string, round: number)
@@ -298,26 +275,27 @@ local function playRound(mode: string, round: number)
 	Arsenal.canFire = false
 	state:SetAttribute("Round", round)
 	state:SetAttribute("Winner", "")
+	for _, ent in Entities.list do
+		ent.shopped, ent.buyTill = false, nil
+	end
 	spawnAll()
 	countAlive()
+	Bots.length = rules.time
 	buyUntil = os.clock() + M.FreezeTime + 14
-	Drones.round(round, rules.drones)
+	Drones.round(round, rules.drones and not rules.waves)
+	state:SetAttribute("BuyTill", workspace:GetServerTimeNow() + M.FreezeTime + 14)
+	state:SetAttribute("WaveAt", 0)
+	state:SetAttribute("Waves", if rules.waves then #rules.waves else 0)
 	setPhase("Freeze", M.FreezeTime)
 	if mode == "Bomb" then
 		local squad = Entities.living("T")
 		if #squad > 0 then
 			Objective.giveBomb(squad[math.random(1, #squad)])
 		end
+	elseif mode == "Case" then
+		Objective.layCase()
 	end
-	for _, ent in Entities.living() do
-		if ent.bot then
-			task.delay(math.random() * 3 + 0.5, function()
-				if ent.alive then
-					Arsenal.botBuy(ent)
-				end
-			end)
-		end
-	end
+	botsBuy()
 	local thaw = os.clock() + M.FreezeTime
 	while os.clock() < thaw and not again do
 		task.wait(0.1)
@@ -329,13 +307,38 @@ local function playRound(mode: string, round: number)
 	Objective.live = true
 	Bots.startedAt = os.clock()
 	setPhase("Live", rules.time)
-	local endAt = os.clock() + rules.time
+	local began = os.clock()
+	local endAt = began + rules.time
 	local winner, reason = nil, nil
+	local wave, droneAt = 1, began + 15
 	while not winner do
 		task.wait(0.1)
 		countAlive()
 		if humansPlaying() == 0 or again then
 			return nil
+		end
+		if rules.waves then
+			local now = os.clock()
+			local due = rules.waves[wave]
+			state:SetAttribute("WaveAt", if due then workspace:GetServerTimeNow() + (began + due - now) else 0)
+			state:SetAttribute("Waves", #rules.waves - wave + 1)
+			if due then
+				-- команда легла целиком, а резерв ещё есть: его вводят раньше срока, а не ждут впустую
+				local wiped = (#Entities.living("T") == 0 or #Entities.living("G") == 0) and now - began > 5
+				if now >= began + due then
+					wave += 1
+					reinforce("Следующее — по часам вверху экрана")
+				elseif wiped then
+					wave += 1
+					task.wait(8)
+					reinforce("Отряд лёг целиком: резерв введён раньше срока")
+				end
+			end
+			Objective.reserve = rules.waves[wave] ~= nil
+			if rules.every and now >= droneAt then
+				droneAt = now + rules.every
+				Drones.deal(3)
+			end
 		end
 		winner, reason = Objective.outcome(os.clock() >= endAt)
 	end
@@ -418,14 +421,9 @@ local function cleanUp()
 			Bots.forget(ent)
 			Entities.remove(ent)
 		else
-			Fighter.despawn(ent)
-			ent.team = nil
-			ent.kills, ent.deaths, ent.assists, ent.heads = 0, 0, 0, 0
-			ent.kept = false
-			Entities.sync(ent)
+			Match.exit(ent.player)
 		end
 	end
-	table.clear(votes)
 	World.unload()
 	state:SetAttribute("Map", "")
 	state:SetAttribute("Alone", false)
@@ -435,7 +433,7 @@ local function playMatch(map: string, mode: string)
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Mode", mode)
 	local def = Maps.Modes[mode]
-	rules = { size = def.Size or Config.Bots.TeamSize, wins = def.Wins or M.WinsToFinish, swap = def.Swap or M.SwapAfter, time = def.Time or M.RoundTime, drones = def.Drones == true }
+	rules = { size = def.Size or Config.Bots.TeamSize, wins = def.Wins or M.WinsToFinish, swap = def.Swap or M.SwapAfter, time = def.Time or M.RoundTime, drones = def.Drones == true, waves = def.Waves, every = def.DroneEvery, pay = 4200 }
 	state:SetAttribute("Size", rules.size)
 	state:SetAttribute("Wins", rules.wins)
 	setPhase("Loading", M.LoadTime)
@@ -444,11 +442,11 @@ local function playMatch(map: string, mode: string)
 	score.T, score.G, lossRow.T, lossRow.G = 0, 0, 0, 0
 	showScore()
 	for _, ent in Entities.list do
-		if ent.player and ent.ready then
-			ent.kept = false
-			assign(ent)
-		end
+		ent.kept = false
+		ent.kills, ent.deaths, ent.assists, ent.heads = 0, 0, 0, 0
+		assign(ent)
 	end
+	local pair = rules.size == 1 and #Room.players > 1
 	task.wait(M.LoadTime)
 	local round = 0
 	while score.T < rules.wins and score.G < rules.wins do
@@ -459,8 +457,67 @@ local function playMatch(map: string, mode: string)
 		if humansPlaying() == 0 or not playRound(def.Rule or mode, round) then
 			return
 		end
+		if pair and humansPlaying() == 1 then -- соперник ушёл: победа за тем, кто остался
+			for _, ent in Entities.list do
+				if ent.player and ent.team then
+					finish(ent.team)
+				end
+			end
+			return
+		end
 	end
 	finish(if score.T >= rules.wins then "T" else "G")
+end
+
+-- Игрок вошёл в зал. В идущий матч — сразу, вместо живого бота, если место нашлось
+function Match.enter(player: Player, wish: string?)
+	if Entities.byPlayer[player] then
+		return
+	end
+	Room.join(player)
+	local ent = Entities.addPlayer(player)
+	ent.wish = wish or "Auto"
+	Gate.where[player] = hall
+	player:SetAttribute("Hall", Room.index)
+	local phase = state:GetAttribute("Phase")
+	if running and phase ~= "Loading" and phase ~= "MatchEnd" then
+		ent.kept = false
+		assign(ent)
+		if phase == "Live" and Objective.live then
+			-- клиенту нужно время принять карту
+			task.delay(2.5, function()
+				if ent.team and not ent.alive and Objective.live and Entities.byPlayer[player] == ent then
+					replace(ent)
+				end
+			end)
+		end
+	end
+end
+
+function Match.exit(player: Player)
+	local ent = Entities.byPlayer[player]
+	if ent then
+		Care.release(ent)
+		Objective.dropFrom(ent)
+		Fighter.despawn(ent)
+		Entities.remove(ent)
+	end
+	Room.leave(player)
+	if Gate.where[player] == hall then
+		Gate.where[player] = nil
+		if player.Parent then
+			player:SetAttribute("Hall", 0)
+		end
+	end
+end
+
+-- Свободные места: столько живых игроков ещё можно пустить
+function Match.free(): number
+	return if running and state:GetAttribute("Phase") ~= "MatchEnd" then rules.size * 2 - #Room.players else 0
+end
+
+function Match.busy(): boolean
+	return running
 end
 
 -- Команды от игроков ---------------------------------------------------------
@@ -470,58 +527,9 @@ local function entity(player: Player)
 end
 
 local function bindRemotes()
-	local bind = AntiCheat.bind
-
-	bind("Vote", { rate = 4, burst = 10, args = { "string?", "string?" } }, function(player, map, mode)
-		local v = votes[player] or {}
-		if map and Maps.get(map) then
-			v.map = map
-		elseif map == "" then
-			v.map = nil
-		end
-		if mode and Maps.Modes[mode] then
-			v.mode = mode
-		elseif mode == "Auto" then
-			v.mode = nil
-		end
-		votes[player] = v
-	end)
-
-	bind("Ready", { rate = 3, burst = 8, args = { "boolean" } }, function(player, on)
-		local ent = entity(player)
-		if ent and state:GetAttribute("Phase") == "Lobby" then
-			ent.ready = on
-			Entities.sync(ent)
-		end
-	end)
-
-	bind("Team", { rate = 2, burst = 6, args = { "string" } }, function(player, team)
-		local ent = entity(player)
-		if not ent or (team ~= "T" and team ~= "G" and team ~= "Auto") then
-			return
-		end
-		ent.wish = team
-		ent.card:SetAttribute("Wish", team)
-		local phase = state:GetAttribute("Phase")
-		-- вход в уже идущий матч: появится в следующем раунде вместо бота
-		if phase ~= "Lobby" and phase ~= "MatchEnd" and not ent.team then
-			ent.kept = false
-			assign(ent)
-		end
-	end)
-
-	bind("Leave", { rate = 1, burst = 3, args = {} }, function(player)
-		local ent = entity(player)
-		if ent and ent.team then
-			Care.release(ent)
-			Objective.dropFrom(ent)
-			Fighter.despawn(ent)
-			ent.team = nil
-			ent.ready = false
-			ent.kept = false
-			Entities.sync(ent)
-		end
-	end)
+	local function bind(name: string, spec: any, fn: (Player, ...any) -> ())
+		Gate.bind(hall, name, spec, fn)
+	end
 
 	bind("State", { rate = 26, burst = 40, args = { "number", "number" } }, function(player, pitch, flags)
 		local ent = entity(player)
@@ -623,7 +631,7 @@ local function bindRemotes()
 	bind("Again", { rate = 1, burst = 3, args = {} }, function(player)
 		local ent = entity(player)
 		local phase = state:GetAttribute("Phase")
-		if ent and ent.team and humansPlaying() == 1 and phase ~= "Lobby" and phase ~= "Loading" then
+		if ent and ent.team and humansPlaying() == 1 and phase ~= "Lobby" and phase ~= "Loading" and phase ~= nil then
 			again = { [player] = true }
 		end
 	end)
@@ -634,10 +642,6 @@ local function bindRemotes()
 			Bots.hear(ent, text)
 			Tasks.did(ent, "Order")
 		end
-	end)
-
-	bind("Board", { rate = 1, burst = 5, args = { "string", "string?", "text?" } }, function(player, what, id, text)
-		Board.act(player, what, id, text)
 	end)
 
 	bind("Heal", { rate = 2, burst = 4, args = { "boolean" } }, function(player, on)
@@ -707,10 +711,6 @@ local function bindRemotes()
 		end
 	end)
 
-	bind("Shop", { rate = 3, burst = 8, args = { "string", "string?", "number?" } }, function(player, what, id, amount)
-		Shop.act(player, what, id, amount)
-	end)
-
 	bind("DroneMove", { rate = 24, burst = 30, args = { "vector", "unit" } }, function(player, pos, look)
 		local ent = entity(player)
 		if ent then
@@ -718,9 +718,6 @@ local function bindRemotes()
 		end
 	end)
 
-	bind("Settings", { rate = 1, burst = 6, args = { "table" } }, function(player, raw)
-		Profile.setSettings(player, raw)
-	end)
 end
 
 -- Запуск -----------------------------------------------------------------------
@@ -728,20 +725,16 @@ end
 function Match.start()
 	Arsenal.canBuy = function(ent): boolean
 		local phase = state:GetAttribute("Phase")
-		return ent.team ~= nil and (phase == "Freeze" or (phase == "Live" and os.clock() < buyUntil))
+		return ent.team ~= nil and (phase == "Freeze" or (phase == "Live" and os.clock() < math.max(buyUntil, ent.buyTill or 0)))
 	end
 	showScore()
 	state:SetAttribute("Map", "")
 	state:SetAttribute("Mode", "")
 	World.unload()
+	Bullets.setIgnore({ Room.Drops, Room.Characters })
+	table.insert(Gate.halls, hall)
+	Gate.ignores()
 	bindRemotes()
-	AntiCheat.start()
-	Chat.start()
-
-	Profile.start()
-	Shop.start()
-	Tasks.start()
-	Board.start()
 	Arsenal.skinOf = Profile.skin
 	Care.paid = function(ent)
 		Shop.pay(ent, Classes.Medic.Coins)
@@ -815,35 +808,11 @@ function Match.start()
 		end
 	end)
 
-	Players.PlayerAdded:Connect(function(player)
-		if not Entities.byPlayer[player] then
-			Entities.addPlayer(player)
-			Profile.load(player)
-			Shop.daily(player)
-		end
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		local ent = Entities.byPlayer[player]
-		votes[player] = nil
-		if ent then
-			Care.release(ent)
-			Objective.dropFrom(ent)
-			Entities.remove(ent)
-		end
-		Profile.drop(player)
-	end)
-	for _, player in Players:GetPlayers() do
-		if not Entities.byPlayer[player] then
-			Entities.addPlayer(player)
-			task.spawn(function()
-				Profile.load(player)
-				Shop.daily(player)
-			end)
-		end
-	end
-
 	local ticks, span = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
+		if not running then
+			return -- пустой зал ничего не считает
+		end
 		ticks, span = ticks + 1, span + dt
 		if span >= 1 then -- клиенты показывают частоту сервера рядом с пингом
 			state:SetAttribute("ServerFps", math.round(ticks / span))
@@ -860,30 +829,43 @@ function Match.start()
 		Objective.step(dt)
 		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")
 	end)
+	return hall
+end
 
-	task.spawn(function()
-		while true do
-			local map, mode = state:GetAttribute("Last") or "", state:GetAttribute("LastMode") or ""
-			local wish = again
+-- Матч от загрузки до конца. people: { { player, wish } }
+function Match.play(map: string, mode: string, people: { any })
+	running = true
+	setPhase("Loading", M.LoadTime)
+	for _, p in people do
+		if p.player.Parent then
+			Match.enter(p.player, p.wish)
+		end
+	end
+	repeat -- одиночка может начать тот же матч заново
+		again = nil
+		local ok, err = pcall(playMatch, map, mode)
+		if not ok then
+			warn("[Матч] остановлен из-за ошибки: " .. tostring(err))
 			again = nil
-			local ready = false
-			for _, ent in Entities.list do -- лобби пропускаем: матч тот же, игрок тот же
-				if wish and ent.player and wish[ent.player] then
-					ent.ready, ready = true, true
+		end
+		local stay = {}
+		if again then
+			for player in again do
+				if player.Parent and Entities.byPlayer[player] then
+					table.insert(stay, { player = player, wish = Entities.byPlayer[player].wish })
 				end
 			end
-			if not ready or not Maps.get(map) then
-				map, mode = lobby()
-			end
-			state:SetAttribute("Last", map)
-			state:SetAttribute("LastMode", mode)
-			local ok, err = pcall(playMatch, map, mode)
-			if not ok then
-				warn("[Матч] остановлен из-за ошибки: " .. tostring(err))
-			end
-			cleanUp()
 		end
-	end)
+		cleanUp()
+		if #stay > 0 then
+			setPhase("Loading", M.LoadTime)
+			for _, p in stay do
+				Match.enter(p.player, p.wish)
+			end
+		end
+	until #stay == 0
+	setPhase("Lobby", 0)
+	running = false
 end
 
 return Match

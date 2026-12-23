@@ -8,11 +8,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Quests = require(Shared.Quests)
 local Weapons = require(Shared.Weapons)
-local Entities = require(script.Parent.Entities)
+local Gate = require(script.Parent.Gate)
 local Profile = require(script.Parent.Profile)
 
 local Tasks = {}
-local state: any = nil -- папка Match появляется позже этого модуля, поэтому берётся в start
 local stale: { [Player]: boolean } = {}
 local steps: { [Player]: { pos: Vector3?, sum: number } } = {}
 
@@ -30,7 +29,7 @@ local function open(data): any
 end
 Tasks.open = open
 
-local function fits(q, ctx): boolean
+local function fits(q, ctx, state): boolean
 	local tool, way = q.Tool, q.Way
 	if tool.Kind == "Class" and ctx.class ~= tool.Id or tool.Kind == "Gun" and ctx.gun ~= tool.Id then
 		return false
@@ -58,7 +57,7 @@ function Tasks.did(ent, deed: string, n: number?, ctx: any?)
 	local closed = false
 	for i, q in list do
 		local at = mine.n[i] or 0
-		if at < q.Need and q.Deed == deed and fits(q, ctx or {}) then
+		if at < q.Need and q.Deed == deed and fits(q, ctx or {}, ent.hall.state) then
 			at = math.min(q.Need, at + (n or 1))
 			mine.n[i] = at
 			stale[player] = true
@@ -93,7 +92,7 @@ function Tasks.killed(killer, victim, info)
 	local from = info.from or killer.root.Position
 	local far = if victim.root then (victim.root.Position - from).Magnitude * 0.28 else 0
 	local mates = 0
-	for _, mate in Entities.living(killer.team) do
+	for _, mate in killer.hall.living(killer.team) do
 		mates += if mate ~= killer then 1 else 0
 	end
 	local bullet = info.cause == "Bullet"
@@ -115,14 +114,13 @@ function Tasks.killed(killer, victim, info)
 end
 
 function Tasks.start()
-	state = ReplicatedStorage:WaitForChild("Match")
 	Players.PlayerRemoving:Connect(function(player)
 		stale[player], steps[player] = nil, nil
 	end)
 	task.spawn(function()
 		while true do
 			task.wait(2)
-			for _, ent in Entities.list do
+			for _, ent in Gate.everyone() do
 				if ent.player and ent.alive and ent.root and not ent.out then
 					local s = steps[ent.player] or { sum = 0 }
 					steps[ent.player] = s

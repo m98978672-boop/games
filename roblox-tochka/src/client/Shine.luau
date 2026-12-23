@@ -6,6 +6,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local GunModels = require(Shared.GunModels)
 local Skins = require(Shared.Skins)
+local State = require(script.Parent.State)
 
 local Shine = {}
 local live: { [Model]: any } = {}
@@ -37,7 +38,7 @@ function Shine.step()
 	at = now + 0.05
 	if now > scanAt then -- оружие в руках у других приходит с сервера
 		scanAt = now + 0.7
-		local folder = workspace:FindFirstChild("Characters")
+		local folder = State.at("Characters")
 		for _, char in if folder then folder:GetChildren() else {} do
 			local gun = char:FindFirstChild("Gun")
 			if gun then
