@@ -219,7 +219,7 @@ local function buildPlay(page)
 	local card = UI.new("Frame", { Size = UDim2.fromOffset(1240, 900), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 41, Parent = play.sheet })
 	play.large = Minimap.new(card, 0, 50, 1240, 800)
 	play.caption = UI.text(card, 0, 0, 1240, 44, "", 32, { FontFace = F.bold })
-	UI.text(card, 0, 860, 1240, 30, "T — база террористов, П — база правительства, A и Б — точки. Нажмите, чтобы закрыть", 20, { TextColor3 = C.dim })
+	UI.text(card, 0, 860, 1240, 30, "T — база мятежников, П — база правительства, A и Б — точки. Нажмите, чтобы закрыть", 20, { TextColor3 = C.dim })
 	play.sheet.Activated:Connect(function()
 		play.sheet.Visible = false
 	end)
@@ -610,7 +610,7 @@ function Menu.start()
 	local leave = button(root, 84, 640, 260, 48, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Leave")
 	end)
-	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C — присесть\nЛКМ — огонь, ПКМ — прицел, R — перезарядка, T — оптика\n4, 5, 6 — гранаты: ЛКМ далеко, ПКМ под ноги\nE — заряд и подбор оружия, G — бросить то, что в руках\nF — осмотр или тащить раненого, H — бинт\nV — рация: боты выполняют команды, B — закупка\nTab — таблица, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Ctrl — бег, Shift — присесть, C — лечь, Alt — тихий шаг\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt в прицеле — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь раненому, G — выбросить\nX — осмотр или тащить тело, V — рация, B — закупка\nTab — таблица, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
 	for _, id in { "Play", "Arsenal", "Shop", "Stats", "Settings" } do

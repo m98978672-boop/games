@@ -205,6 +205,46 @@ local function dressCamo(char, look)
 	end
 end
 
+-- По снаряжению видно, кто перед вами: медик, оператор дрона или глушитель
+local function dressClass(char, team, look, class)
+	local dark, metal, plastic = Color3.fromRGB(24, 25, 27), Enum.Material.Metal, Enum.Material.SmoothPlastic
+	if class == "Medic" then
+		local white, red = Color3.fromRGB(222, 220, 212), Color3.fromRGB(178, 32, 28)
+		for _, s in { -1, 1 } do
+			local arm = if s < 0 then "LeftUpperArm" else "RightUpperArm"
+			gear(char, arm, "Patch", V3(0.06, 0.36, 0.36), CF(s * 0.45, 0.12, 0), white)
+			gear(char, arm, "Cross", V3(0.08, 0.28, 0.09), CF(s * 0.45, 0.12, 0), red)
+			gear(char, arm, "Cross", V3(0.08, 0.09, 0.28), CF(s * 0.45, 0.12, 0), red)
+		end
+		gear(char, "LowerTorso", "MedBag", V3(0.5, 0.62, 0.72), CF(-1.12, -0.12, 0.1), shade(look.Vest, 0.9))
+		gear(char, "LowerTorso", "MedBag", V3(0.06, 0.3, 0.09), CF(-1.39, -0.12, 0.1), red)
+		gear(char, "LowerTorso", "MedBag", V3(0.06, 0.09, 0.3), CF(-1.39, -0.12, 0.1), red)
+		gear(char, "UpperTorso", "Sling", V3(0.16, 2.1, 1.12), CF(0.1, -0.1, 0) * CFrame.Angles(0, 0, 0.6), shade(look.Vest, 0.7))
+	elseif class == "Operator" then
+		for _, s in { -1, 1 } do
+			gear(char, "Head", "Phones", V3(0.16, 0.42, 0.36), CF(s * 0.66, -0.02, 0.02), dark, plastic)
+		end
+		gear(char, "Head", "Phones", V3(1.36, 0.08, 0.16), CF(0, 0.86, 0.02), dark, plastic)
+		gear(char, "Head", "FPV", V3(0.86, 0.3, 0.3), CF(0, 0.62, -0.62), dark, plastic) -- очки подняты на лоб
+		gear(char, "UpperTorso", "Pult", V3(0.72, 0.5, 0.16), CF(-0.1, -0.5, -0.86) * CFrame.Angles(-0.5, 0, 0), dark, plastic)
+		gear(char, "UpperTorso", "Pult", V3(0.05, 0.42, 0.05), CF(-0.36, -0.12, -0.92), dark, metal)
+		gear(char, "UpperTorso", "Case", V3(1.3, 1.1, 0.5), CF(0, 0.05, 0.98), shade(look.Vest, 0.6), plastic)
+	elseif class == "Jammer" then
+		local level = char:GetAttribute("Level") or 1
+		gear(char, "Head", "Visor", V3(1.06, 0.32, 0.24), CF(0, 0.12, -0.62), dark, plastic)
+		for _, s in { -1, 1 } do
+			gear(char, "Head", "VisorLens", V3(0.34, 0.22, 0.08), CF(s * 0.26, 0.12, -0.76), if level >= 2 then Color3.fromRGB(110, 255, 150) else Color3.fromRGB(90, 190, 255), Enum.Material.Neon)
+		end
+		gear(char, "Head", "Visor", V3(1.2, 0.12, 1.2), CF(0, 0.12, 0), dark, Enum.Material.Fabric)
+		gear(char, "UpperTorso", "Station", V3(1.2, 1.3, 0.56), CF(0, 0, 1), Color3.fromRGB(70, 76, 60), metal)
+		gear(char, "UpperTorso", "Station", V3(0.9, 0.16, 0.1), CF(0, 0.3, 1.31), dark, plastic)
+		gear(char, "UpperTorso", "StationLamp", V3(0.08, 0.08, 0.06), CF(-0.36, 0.05, 1.3), Color3.fromRGB(120, 255, 120), Enum.Material.Neon)
+		for i, x in { -0.46, -0.16, 0.16, 0.46 } do
+			gear(char, "UpperTorso", "Horn", V3(0.07, 1.1 + i % 2 * 0.4, 0.07), CF(x, 1.15 + i % 2 * 0.2, 1), dark, metal)
+		end
+	end
+end
+
 local function lookOf(team: string, seed: number, outfit: string?)
 	local bought = Skins.outfit(outfit)
 	if bought and bought.Team == team then
@@ -230,6 +270,7 @@ function Rig.dress(char: Model, team: string, vestId: string?, seed: number)
 	if vest and vest.Helmet then
 		dressHelmet(char, team, look)
 	end
+	dressClass(char, team, look, char:GetAttribute("Class"))
 end
 
 --[[
@@ -242,6 +283,8 @@ function Rig.build(opts): Model
 	if opts.Outfit then
 		char:SetAttribute("Outfit", opts.Outfit)
 	end
+	char:SetAttribute("Class", opts.Class)
+	char:SetAttribute("Level", opts.Level)
 	char.Name = opts.Name or "Боец"
 
 	local colors = {

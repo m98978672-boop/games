@@ -468,12 +468,12 @@ Engine.input = function(dt)
 					tap("G")
 				end)
 				Engine.task.delay(2.2, function()
-					tap("E")
+					tap("F")
 				end)
 			end)
 		end)
 		Engine.task.delay(1.6, function()
-			tap("F")
+			tap("X")
 		end)
 	end
 	-- ходьба по пути к ближайшему врагу
@@ -530,9 +530,12 @@ Engine.input = function(dt)
 		rng += dt
 		if rng > 7 then
 			rng = 0
-			tap(({ "R", "C", "Q", "T", "F", "One", "V", "B", "M", "M" })[math.random(1, 10)])
+			tap(({ "R", "C", "C", "Z", "T", "X", "One", "V", "B", "M", "M" })[math.random(1, 11)])
 		end
-		Engine.keys.LeftShift = dist > 70 or nil
+		Engine.keys.LeftControl = dist > 70 or nil
+		Engine.keys.LeftShift = dist < 24 and math.floor(Engine.time) % 5 == 0 or nil
+		Engine.keys.Q = dist < 60 and math.floor(Engine.time) % 6 == 1 or nil
+		Engine.keys.E = dist < 60 and math.floor(Engine.time) % 6 == 4 or nil
 		Engine.keys.Tab = math.floor(Engine.time) % 9 == 0 or nil
 	end
 end
@@ -650,9 +653,9 @@ if process.args[7] == "care" then
 	me.bandages = 2
 	run(0.5, lookDown)
 	check("подсказка про бинт", texts("перевязать"))
-	key("E", true)
+	key("F", true)
 	run(4, lookDown)
-	key("E", false)
+	key("F", false)
 	check("поднят бинтом", friend.alive and friend.out == nil, math.floor(friend.hp))
 
 	-- тащить и закрываться
@@ -660,7 +663,7 @@ if process.args[7] == "care" then
 	bring(friend, 3)
 	shot(friend, 60, "LegL", foe)
 	run(0.4, lookDown)
-	tap("F")
+	tap("X")
 	run(0.4)
 	check("взял раненого", me.drag ~= nil)
 	mouse(2, true)
@@ -682,8 +685,38 @@ if process.args[7] == "care" then
 	for _, ent in Entities.list do
 		ent.bandages = 0
 	end
-	run(20)
+	run(8)
+	tap("F")
+	run(0.3)
+	run(33)
 	check("без бинта выбыл", not friend.alive, friend.alive and ("ранен " .. tostring(friend.out) .. ", несёт " .. tostring(friend.carrier and friend.carrier.name) .. ", жизнь " .. friend.hp) or "")
+
+	-- медик зашивает рану стоящему товарищу
+	do
+		local hurt = mate()
+		if hurt then
+			tested[hurt] = true
+			me.class, me.bandages, me.healed = "Medic", 2, 0
+			me.hp, hurt.hp, hurt.bleed = 100, 30, 0
+			bring(hurt, 3)
+			run(0.2)
+			local paid = me.money
+			server.Care.use(me)
+			check("медик начал шить", me.use ~= nil and me.use.kind == "Treat")
+			run(3.4)
+			check("медик вылечил", hurt.hp >= 70 and me.money >= paid + 500, `жизнь {hurt.hp}, деньги {me.money - paid}, жив {hurt.alive} {me.alive}, лежит {hurt.out} {me.out}, далеко {me.root and hurt.root and (me.root.Position - hurt.root.Position).Magnitude}, занят {me.use}`)
+			me.class = "Assault"
+		end
+	end
+	-- лечь, выглянуть, колесо
+	do
+		tap("C")
+		run(0.8)
+		check("лёг по C", me.char:GetAttribute("Prone") == true)
+		tap("C")
+		run(1)
+		check("встал по C", not me.char:GetAttribute("Prone"))
+	end
 
 	-- тело убитого
 	local second = mate()
@@ -700,10 +733,10 @@ if process.args[7] == "care" then
 		end
 	end
 	run(0.3)
-	tap("F")
+	tap("X")
 	run(0.5)
 	check("взял погибшего", me.drag ~= nil and not me.drag.ent.alive)
-	tap("F")
+	tap("X")
 	run(0.4)
 	check("отпустил", me.drag == nil)
 

@@ -83,6 +83,17 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 			Movement.toggleCrouch()
 		end
 	end)
+	key("Лечь", -120, -630, 96, function(on)
+		if on then
+			Movement.toggleProne()
+		end
+	end)
+	key("‹", -400, -590, 84, function(on)
+		Movement.touchLean = if on then -1 else 0
+	end)
+	key("›", -300, -590, 84, function(on)
+		Movement.touchLean = if on then 1 else 0
+	end)
 	key("Бег", -270, -480, 100, function(on)
 		Movement.touchSprint = on
 	end)
@@ -96,8 +107,8 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 			Net.send("Drop")
 		end
 	end)
-	for i, extra in { { "E", "Use" }, { "Чат", "Chat" }, { "Купить", "Buy" }, { "Меню", "Menu" } } do
-		key(extra[1], -110 - (i - 1) * 118, -660, 96, function(on)
+	for i, extra in { { "F", "Use" }, { "Чат", "Chat" }, { "Купить", "Buy" }, { "Меню", "Menu" } } do
+		key(extra[1], -110 - (i - 1) * 118, -770, 96, function(on)
 			actions[extra[2]](on)
 		end)
 	end

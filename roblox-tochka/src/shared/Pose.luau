@@ -72,16 +72,22 @@ export type State = {
 	legR: number?,
 	kick: number?,
 	reload: number?, -- 0…1, если перезаряжается
+	lean: number?, -- выглядывает: -1 влево, 1 вправо
 	reel: number?, -- 1 — тело дёргается под очередью
 	daze: number?, -- контузия: шатает, рука у лица
 	toss: number?, -- 0…1, бросок гранаты
 	busy: boolean?, -- возится с зарядом
+	work: string?, -- что именно делает руками: Heal, Revive, Treat, Plant, Defuse
+	haul: number?, -- 1 — тащит тело за ворот
+	hoist: number?, -- 0…1, подхватывает тело с земли
+	heave: number?, -- 0…1, бросает тело
 	gun: any?, -- GunModels.points(id)
 }
 
 function Pose.solve(s: State): { [string]: CFrame }
 	local out: { [string]: CFrame } = {}
-	local crouch, down, stress = s.crouch or 0, math.min(s.down or 0, 1), s.stress or 0
+	local hoist = if s.hoist then math.sin(s.hoist * math.pi) else 0
+	local crouch, down, stress = math.max(s.crouch or 0, hoist * 0.85, if s.work and s.work ~= "Heal" and s.work ~= "Treat" then 0.95 else 0), math.min(s.down or 0, 1), s.stress or 0
 	local lie, back = math.clamp((s.down or 0) - 1, 0, 1), s.back == 1
 	local run = math.clamp((s.speed or 0) / 14, 0, 1.25) * (1 - down)
 	local dir = s.dir or FORWARD
@@ -106,8 +112,9 @@ function Pose.solve(s: State): { [string]: CFrame }
 
 	local lean = (0.1 * -dir.Z * run + 0.16 * sprint + crouch * 0.24 + stress * 0.1) * (1 - down)
 	if s.busy then
-		lean += 0.4
+		lean += if s.work == "Heal" then 0.15 else 0.4
 	end
+	lean += hoist * 0.6 + (s.haul or 0) * 0.22 + (if s.heave then math.sin(s.heave * math.pi) * 0.5 - (1 - s.heave) * 0.15 else 0)
 	local stance = (if long then -0.62 else -0.16) * (1 - sprint * 0.6)
 
 	local lower = CF(roll * -0.3, -0.75 - hip, crouch * 0.12 + down * 0.1)
@@ -116,6 +123,12 @@ function Pose.solve(s: State): { [string]: CFrame }
 		* CF(0, 0.25, 0)
 		* ANG(-lean * 0.65 + pitch * 0.32 * (1 - sprint) + down * 0.14 + breath, stance * 0.65 - sinP * 0.16 * run, -roll * 0.6)
 		* CF(0, 0.75, 0)
+	local side = (s.lean or 0) * (1 - down)
+	if side ~= 0 then
+		-- выглядывает: корпус ломается в поясе, таз уходит в другую сторону, голова остаётся ровной
+		lower = CF(side * -0.1, 0, 0) * lower
+		upper = lower * CF(0, 0.25, 0) * ANG(0, 0, side * -0.46) * CF(0, -0.25, 0) * lower:Inverse() * upper
+	end
 	local reel, daze = s.reel or 0, (s.daze or 0) * (1 - down)
 	if reel > 0 then
 		-- каждая пуля разворачивает корпус, колени подламываются
@@ -215,8 +228,26 @@ function Pose.solve(s: State): { [string]: CFrame }
 			local low = upper * CF(0.2, -0.3, -1.05) * ANG(0.6, 0, 0)
 			right = if k < 0.3 then right:Lerp(back, smooth(k / 0.3)) elseif k < 0.55 then back:Lerp(over, smooth((k - 0.3) / 0.25)) elseif k < 0.8 then over:Lerp(low, smooth((k - 0.55) / 0.25)) else low:Lerp(right, smooth((k - 0.8) / 0.2))
 		end
+		local haul = math.max(s.haul or 0, if s.heave then 1 - s.heave else 0)
+		if haul > 0 then
+			-- левая рука держит ворот; при подъёме и броске работают обе
+			local tug = math.sin(phase) * 0.12 * moving
+			local both = math.max(hoist, if s.heave then math.sin(s.heave * math.pi) else 0)
+			local reachOut = if s.heave then s.heave else 0
+			local grab = upper * CF(-0.25, -0.75 + reachOut * 0.8, -1.25 - reachOut * 0.35 + tug) * ANG(1.1 + reachOut * 0.5, 0, 0)
+			left = left:Lerp(grab, smooth(haul))
+			right = right:Lerp(grab * CF(0.6, 0, 0), both)
+		end
 		arm("Right", 1, shoulderR, right)
 		arm("Left", -1, shoulderL, left)
+	elseif s.work and lie < 0.5 then
+		-- руки перед собой: мотают бинт, шьют, крутят отвёртку, режут провод
+		local quick = if s.work == "Heal" or s.work == "Revive" then 7 elseif s.work == "Treat" then 5 else 3
+		local a = t * quick
+		local mid = if s.work == "Heal" then upper * CF(-0.2, -0.55, -0.95) else upper * CF(0, -0.95, -1.15)
+		local turn = if s.work == "Defuse" or s.work == "Plant" then V3(0.06, 0.05, 0.12) else V3(0.02, 0.26, 0.24)
+		arm("Left", -1, shoulderL, mid * CF(-0.22, 0, 0) * ANG(1.2, 0, -0.5))
+		arm("Right", 1, shoulderR, mid * CF(0.2 + math.sin(a * 0.4) * turn.X, math.cos(a) * turn.Y, math.sin(a) * turn.Z) * ANG(1.2, 0, 0.5))
 	elseif lie > 0.5 then
 		-- одна рука зажимает рану, другая брошена в сторону
 		local side = upper * CF(-1.75, -0.7, 0)
@@ -276,6 +307,12 @@ function Pose.eye(crouch: number, down: number): Vector3
 	y += (0.1 - y) * math.min(down, 1)
 	y += (-1.7 - y) * math.clamp(down - 1, 0, 1) -- лёжа
 	return V3(0, y, -0.22)
+end
+
+-- То же в мире, вместе с наклоном за угол
+function Pose.eyeAt(root: BasePart, crouch: number, down: number, lean: number?): Vector3
+	local k = (lean or 0) * (1 - math.clamp(down - 1, 0, 1) * 0.6)
+	return root.Position + Pose.eye(crouch, down) + root.CFrame.RightVector * (k * 0.9) - V3(0, math.abs(k) * 0.18, 0)
 end
 
 return Pose

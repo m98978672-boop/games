@@ -73,6 +73,7 @@ local function bind(char: Model)
 		phase = math.random() * 6,
 		crouch = 0,
 		down = 0,
+		lean = 0,
 		sprint = 0,
 		ready = 0,
 		air = 0,
@@ -90,6 +91,11 @@ local function bind(char: Model)
 	Wounds.watch(char)
 	char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
 		reloadSounds(actor)
+	end)
+	-- раненый зовёт своих
+	char:GetAttributeChangedSignal("CryAt"):Connect(function()
+		Audio.hush(char)
+		Audio.voice(char, if math.random() < 0.6 then "scream" else "agony", 1.5)
 	end)
 	-- прошит очередью: кричит, пока не упадёт
 	char:GetAttributeChangedSignal("Reel"):Connect(function()
@@ -133,7 +139,7 @@ local function animate(actor, dt: number)
 		actor.dir = actor.dir:Lerp(Vector3.new(dir.X, 0, dir.Z), k)
 	end
 	local out = attr("Out") > 0
-	local down = if out or char:GetAttribute("Crawl") then 2 elseif Vitals.isDown(char) then 1 else 0
+	local down = if out or char:GetAttribute("Crawl") or char:GetAttribute("Prone") then 2 elseif Vitals.isDown(char) then 1 else 0
 	if out and (char:GetAttribute("Carrier") or "") ~= "" then
 		-- его держат перед собой: висит на руках, ноги волочатся
 		for other in actors do
@@ -144,6 +150,7 @@ local function animate(actor, dt: number)
 	end
 	actor.crouch += ((if char:GetAttribute("Crouch") then 1 else 0) - actor.crouch) * k
 	actor.down += (down - actor.down) * math.min(1, dt * 7)
+	actor.lean += (attr("Lean") - actor.lean) * math.min(1, dt * 9)
 	actor.sprint += ((if char:GetAttribute("Sprint") and actor.speed > 8 then 1 else 0) - actor.sprint) * math.min(1, dt * 8)
 	actor.pitch += (attr("Pitch") - actor.pitch) * math.min(1, dt * 16)
 	actor.kick = math.max(0, actor.kick - dt * 9)
@@ -196,7 +203,41 @@ local function animate(actor, dt: number)
 			actor.tossAt, toss = nil, nil
 		end
 	end
+	-- тело с земли подхватывают рывком, а отпускают броском
+	local hauling = char:GetAttribute("Drag") or ""
+	if hauling ~= "" then
+		actor.hauled = true
+	elseif actor.hauled then
+		actor.hauled, actor.heaveAt = nil, now
+	end
+	actor.haul = (actor.haul or 0) + ((if hauling ~= "" then 1 else 0) - (actor.haul or 0)) * math.min(1, dt * 8)
+	local hoist = if hauling ~= "" then (workspace:GetServerTimeNow() - attr("DragAt")) / 0.85 else nil
+	local heave = if actor.heaveAt then (now - actor.heaveAt) / 0.5 else nil
+	if heave and heave >= 1 then
+		actor.heaveAt, heave = nil, nil
+	end
+	local work = char:GetAttribute("Busy") or ""
+	local working = work ~= "" and work ~= "Yield" and work ~= "Plant" and not out
+	if working ~= (actor.working or false) then
+		actor.working = working
+		local held = char:FindFirstChild("Gun")
+		if held then -- оружие на ремне, пока руки заняты
+			for _, p in held:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.LocalTransparencyModifier = if working and not own then 1 else 0
+				end
+			end
+		end
+	end
+	if working and not own and now > (actor.workAt or 0) then
+		actor.workAt = now + 0.75 + math.random() * 0.4
+		Audio.foley(if work == "Defuse" then (if math.random() < 0.6 then "screw" else "shears") elseif work == "Treat" and math.random() < 0.5 then "stitch" else "wrap", root.Position)
+	end
 	local pose = Pose.solve({
+		work = if working then work else nil,
+		haul = if actor.haul > 0.02 then actor.haul else nil,
+		hoist = if hoist and hoist < 1 then math.max(0, hoist) else nil,
+		heave = heave,
 		reel = actor.reel,
 		daze = Vitals.daze(char),
 		toss = toss,
@@ -206,6 +247,7 @@ local function animate(actor, dt: number)
 		t = now + actor.seed,
 		crouch = actor.crouch,
 		down = actor.down,
+		lean = actor.lean,
 		back = if out then 1 else nil,
 		air = actor.air,
 		sprint = actor.sprint,
@@ -217,7 +259,7 @@ local function animate(actor, dt: number)
 		kick = actor.kick,
 		reload = reload,
 		busy = (char:GetAttribute("Busy") or "") ~= "",
-		gun = if gunId and gunId ~= "" and not out then GunModels.points(gunId) else nil,
+		gun = if gunId and gunId ~= "" and not out and not working then GunModels.points(gunId) else nil,
 	})
 	local bent = Wounds.bent(char, actor.speed, actor.phase)
 	for name, cf in Pose.transforms(pose) do

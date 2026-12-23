@@ -4,19 +4,73 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Classes = require(Shared.Classes)
 local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
 local State = require(script.Parent.State)
+local Audio = require(script.Parent.Audio)
 
 local Movement = {}
 
 local keys = Config.Keys
 local toggled = false
+local wasAir = false
 Movement.touchSprint = false
 local sentAt, sentKey = 0, ""
 
+Movement.touchLean = 0 -- наклон с кнопок телефона
+
+local rushAt = 0
+
 function Movement.toggleCrouch()
 	toggled = not toggled
+	State.prone = false
+end
+
+local function busy(): boolean
+	return State.pilot or State.menu or not State.alive or (State.char:GetAttribute("Drag") or "") ~= ""
+end
+
+-- Лечь и встать. Одежда шуршит, локти стучат о землю
+local proneAt = 0
+function Movement.toggleProne()
+	if busy() or os.clock() - proneAt < 0.45 or Vitals.isDown(State.char) or (State.air and not State.prone) then
+		return
+	end
+	proneAt = os.clock()
+	State.prone = not State.prone
+	toggled = false
+	Audio.foley("cloth")
+	task.delay(0.28, Audio.foley, if State.prone then "prone" else "cloth")
+end
+
+function Movement.rise()
+	if State.prone then
+		Movement.toggleProne()
+	end
+end
+
+-- Сошкам нужна опора: земля у лежащего или край стены, мешка, подоконника перед стволом
+local ledge = RaycastParams.new()
+ledge.FilterType = Enum.RaycastFilterType.Exclude
+local function canRest(): boolean
+	if not State.weapon or not Weapons.hasBipod(State.weapon.Id) or State.speed > 1.5 or State.air or math.abs(State.leanK) > 0.3 then
+		return false
+	end
+	if State.downK > 1.6 then
+		return true
+	end
+	ledge.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
+	local ahead = Vector3.new(State.look.X, 0, State.look.Z)
+	if ahead.Magnitude < 0.3 then
+		return false
+	end
+	local from = State.eye + ahead.Unit * 2
+	if workspace:Raycast(State.eye, from - State.eye, ledge) then
+		return false
+	end
+	local hit = workspace:Raycast(from, Vector3.new(0, -1.5, 0), ledge)
+	return hit ~= nil and hit.Normal.Y > 0.7
 end
 
 local function approach(from: number, to: number, k: number): number
@@ -40,40 +94,86 @@ function Movement.step(dt: number)
 	local isDown = Vitals.isDown(char)
 	local reloading = State.attr("ReloadAt") > 0
 	local forward = hum.MoveDirection:Dot(root.CFrame.LookVector) > 0.35
-	State.crouch = toggled or State.pilot or down(keys.CrouchAlt)
+	State.crouch = not State.prone and (toggled or State.pilot or down(keys.Crouch))
+	if State.prone and (isDown or busy()) then
+		State.prone = false
+	end
 	local wantSprint = (down(keys.Sprint) or Movement.touchSprint) and forward and State.speed > 3
-	if wantSprint and toggled then
+	if wantSprint and (toggled or State.prone) and not down(keys.Crouch) then
 		toggled = false
 		State.crouch = false
+		Movement.rise()
 	end
-	State.slow = down(keys.Slow)
+	State.slow = down(keys.Slow) and not State.aim
+	State.breath = down(keys.Slow) and State.aimK > 0.7 and State.winded <= 0
+	local lean = if State.blocked() or State.pilot or isDown then 0 else (if down(keys.LeanR) then 1 else 0) - (if down(keys.LeanL) then 1 else 0) + Movement.touchLean
+	if lean ~= State.lean and lean ~= 0 then
+		Audio.foley("lean")
+	end
+	State.lean = math.clamp(lean, -1, 1)
 	State.sprint = wantSprint
 		and State.stamina > (if State.sprint then 0 else 0.15)
 		and not State.aim
 		and not State.crouch
+		and not State.prone
 		and not reloading
 		and Vitals.canSprint(char)
 
 	local tired, lungs = Vitals.breath(char)
-	if State.sprint then
+	State.load = Weapons.load(State.slots, State.vest, State.bandages)
+	local extra = math.max(0, State.load - Config.Move.LoadFree)
+	tired *= (1 + extra * Config.Move.LoadTire) * (if State.char and State.char:GetAttribute("Class") == "Assault" then Classes.Assault.Tire else 1)
+	local rush = State.attr("Rush")
+	if rush > rushAt then -- штурмовик после удачного выстрела переводит дух
+		rushAt, State.winded = rush, 0
+		State.stamina = math.min(1, State.stamina + 0.35)
+	end
+	State.winded = math.max(0, State.winded - dt * 0.4)
+	if State.air and not wasAir and vel.Y > 8 then
+		State.stamina = math.max(0, State.stamina - Config.Move.StaminaJump * tired)
+	end
+	wasAir = State.air
+	if State.breath then
+		State.stamina = math.max(0, State.stamina - Config.Move.StaminaBreath * dt)
+		if State.stamina <= 0 then
+			State.winded = 1 -- воздух кончился: ствол ходит ещё пару секунд
+		end
+	elseif State.sprint then
 		State.stamina = math.max(0, State.stamina - Config.Move.StaminaDrain * tired * dt)
 	else
 		State.stamina = math.min(math.max(lungs, State.stamina), State.stamina + Config.Move.StaminaRegen / tired * dt)
 	end
 
 	State.crouchK = approach(State.crouchK, if State.crouch then 1 else 0, dt * 10)
-	State.downK = approach(State.downK, if Vitals.isOut(char) or Vitals.isCrawling(char) then 2 elseif isDown then 1 else 0, dt * 7)
+	State.downK = approach(State.downK, if Vitals.isOut(char) or Vitals.isCrawling(char) or State.prone then 2 elseif isDown then 1 else 0, dt * (if State.prone then 5 else 7))
 	State.sprintK = approach(State.sprintK, if State.sprint then 1 else 0, dt * 9)
+
+	-- наклон не проносит голову сквозь стену
+	local room = 1
+	if State.lean ~= 0 then
+		ledge.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
+		local head = root.Position + Vector3.new(0, math.max(-1.6, State.eye.Y - root.Position.Y), 0)
+		local wall = workspace:Raycast(head, root.CFrame.RightVector * State.lean * 1.5, ledge)
+		room = if wall then math.clamp((wall.Distance - 0.55) / 0.95, 0, 1) else 1
+	end
+	State.leanK = approach(State.leanK, State.lean * room, dt * 9)
+	local rest = State.aimK > 0.35 and canRest()
+	if rest ~= State.bipod then
+		State.bipod = rest
+		Audio.foley(if rest then "bipod" else "bipodUp")
+	end
+	State.bipodK = approach(State.bipodK, if rest then 1 else 0, dt * 9)
 
 	local vest = Weapons.vest(State.vest)
 	local weight = (if State.weapon then State.weapon.Weight else 1) * (if vest then vest.Weight else 1)
-	local speed = Vitals.speed(char, weight, { sprint = State.sprint, crouch = State.crouch, slow = State.slow, aim = State.aim })
+	local speed = Vitals.speed(char, weight, { sprint = State.sprint, prone = State.prone or State.downK > 1.2, crouch = State.crouch, slow = State.slow, aim = State.aim })
+	speed *= 1 - math.min(0.2, extra * Config.Move.LoadSlow)
 	if State.menu or State.pilot or (char:GetAttribute("Busy") or "") ~= "" then
 		speed = 0
 	end
 	hum.WalkSpeed = speed
 	local hop = Config.Move.JumpHeight
-	if isDown or State.crouch or char:GetAttribute("Frozen") or State.menu or State.pilot then
+	if isDown or State.crouch or State.downK > 0.6 or State.stamina < 0.06 or char:GetAttribute("Frozen") or State.menu or State.pilot then
 		hop = 0
 	elseif Vitals.isLimping(char) then
 		hop *= if Vitals.isBroken(char) then 0 else 0.4
@@ -83,6 +183,7 @@ function Movement.step(dt: number)
 	local now = os.clock()
 	if now - sentAt > 0.05 then
 		local flags = (if State.crouch then 1 else 0) + (if State.sprint then 2 else 0) + (if State.aim then 4 else 0) + (if State.slow then 8 else 0)
+			+ (if State.prone then 16 else 0) + (if State.lean < 0 then 32 elseif State.lean > 0 then 64 else 0) + (if State.bipod then 128 else 0)
 		local key = flags .. ":" .. math.round(State.pitch * 100)
 		if key ~= sentKey or now - sentAt > 0.2 then
 			sentAt, sentKey = now, key
@@ -96,6 +197,7 @@ function Movement.start()
 		toggled = false
 		State.stamina = 1
 		State.crouchK, State.downK, State.sprintK = 0, 0, 0
+		State.prone, State.lean, State.leanK, State.bipod, State.bipodK, State.winded = false, 0, 0, false, 0, 0
 		State.crouch, State.sprint, State.aim, State.aimK = false, false, false, 0
 	end)
 end

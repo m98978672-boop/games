@@ -16,6 +16,7 @@ local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local Cam = require(script.Parent.Cam)
+local Hands = require(script.Parent.Hands)
 
 local ViewModel = {}
 ViewModel.readyAt = 0 -- раньше этого стрелять нельзя
@@ -305,6 +306,7 @@ function ViewModel.step(dt: number)
 	ViewModel.scoped = scoped and State.alive
 	if not State.alive or State.menu or State.pilot or not gun then
 		folder.Parent = nil
+		Hands.hide()
 		return
 	end
 	if folder.Parent ~= camera then
@@ -406,8 +408,16 @@ function ViewModel.step(dt: number)
 		ads = hip
 	end
 	local base = hip:Lerp(ads, aimK)
+	-- опускает ствол на сошки: короткий кивок вперёд, пока ноги встают
+	local plant = math.sin(math.clamp(State.bipodK, 0, 1) * math.pi)
+	base = base * CF(0, plant * -0.05, plant * -0.08) * rad3(plant * -3, 0, 0)
 	base = base * CF(State.crouchK * -0.03, 0, 0) * rad3(0, 0, State.crouchK * -5 * (1 - aimK))
 
+	-- руки заняты бинтом или кусачками: оружие уходит вниз и повисает на ремне
+	local workK, wrp, wrd, wlp, wld = Hands.step(dt, camera)
+	if workK > 0 then
+		base = base * CF(0, -1.5 * smooth(workK), 0.3 * workK) * rad3(-30 * workK, 0, 20 * workK)
+	end
 	local sprint = smooth(State.sprintK) * (1 - aimK)
 	base = base:Lerp(base * CF(-0.04, -0.14, 0.1) * rad3(-24, if long then 36 else 20, 14), sprint)
 
@@ -424,13 +434,13 @@ function ViewModel.step(dt: number)
 	local vy = math.clamp(((State.yaw - lastYaw + math.pi) % (math.pi * 2) - math.pi) / dt, -7, 7)
 	local vp = math.clamp((State.pitch - lastPitch) / dt, -7, 7)
 	lastYaw, lastPitch = State.yaw, State.pitch
-	local loose = 1 - aimK * 0.78
+	local loose = (1 - aimK * 0.6) * (1 - State.bipodK * 0.6)
 	sway.t = V3(-vp * 0.016, -vy * 0.018, vy * 0.013) * loose
 	local s = sway:step(dt)
 	local r = recoil:step(dt)
 	local st = settle:step(dt)
 
-	local run = math.clamp(State.speed / 13, 0, 1.3) * (1 - aimK * 0.86)
+	local run = math.clamp(State.speed / 13, 0, 1.3) * (1 - aimK * 0.74)
 	local ph = State.phase
 	local bob = CF(math.sin(ph) * 0.045 * run, -math.abs(math.cos(ph)) * 0.045 * run + (if State.air then 0.05 else 0), 0)
 		* CFrame.Angles(math.abs(math.cos(ph)) * 0.014 * run, math.sin(ph) * 0.022 * run, math.sin(ph) * 0.02 * run)
@@ -475,6 +485,10 @@ function ViewModel.step(dt: number)
 			cf = mag * cf
 			if not magShown then
 				hide = 1
+			end
+		elseif p.group == "K" then
+			if pts.legs then
+				cf = CF(pts.legs) * CFrame.Angles(math.rad(104) * State.bipodK, 0, 0) * CF(-pts.legs) * cf
 			end
 		elseif p.group == "S" then
 			cf = slide * cf
@@ -538,6 +552,12 @@ function ViewModel.step(dt: number)
 	local rp, rd = place(ra, rb, rk, "grip")
 	local lp, ld = place(la, lb, lk, "fore")
 	-- Переноска: левая рука держит ворот и тянет рывками, при броске толкает вперёд
+	if wrp and wrd and wlp and wld then
+		local k = smooth(workK)
+		rp, rd, lp, ld = rp:Lerp(wrp, k), rd:Lerp(wrd, k), lp:Lerp(wlp, k), ld:Lerp(wld, k)
+	elseif Hands.poke > 0 then
+		rp += V3(-0.02, 0.1 - Hands.poke * 0.12, -0.05) -- набирает код на заряде
+	end
 	local drag = char ~= nil and (char:GetAttribute("Drag") or "") ~= ""
 	if wasDrag and not drag then
 		shoveAt = now
@@ -557,6 +577,16 @@ function ViewModel.step(dt: number)
 		held += V3(math.noise(clock * 9, 3), math.noise(clock * 9, 6), 0) * 0.05 * strain
 		lp = lp:Lerp(held, smooth(math.min(1, carryK)))
 		ld = ld:Lerp(V3(0.15, -0.25 + frontK * 0.5, -1), carryK)
+		-- подъём: присел, подхватил двумя руками, рванул на себя. Бросок: толчок обеими
+		local lift = if drag then math.clamp((State.now() - State.attr("DragAt")) / 0.85, 0, 1) else 1
+		local both = math.max(if lift < 1 then math.sin(lift * math.pi) else 0, if push < 1 then math.sin(push * math.pi) else 0)
+		if both > 0 then
+			local low = if lift < 1 then V3(0.24, -1.15 + lift * 0.45, -1.2 + lift * 0.2) else V3(0.26, -0.55, -0.95 - push * 0.6)
+			rp, rd = rp:Lerp(low, both), rd:Lerp(V3(-0.15, -0.35, -1), both)
+			if lift < 1 then
+				lp = lp:Lerp(V3(-0.24, low.Y, low.Z), both)
+			end
+		end
 	end
 	solveArm("R", 1, V3(0.72, -1.28, 0.42), rp, rd, cam)
 	solveArm("L", -1, V3(-0.66, -1.32, 0.3), lp, ld, cam)
@@ -579,6 +609,7 @@ end
 
 function ViewModel.start()
 	buildArms()
+	Hands.start()
 	State.Spawned:Connect(function()
 		sway:snap(Vector3.zero)
 		recoil:snap(Vector3.zero)

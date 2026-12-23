@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
+local Classes = require(Shared.Classes)
 local Pose = require(Shared.Pose)
 local Phrases = require(Shared.Phrases)
 local Lang = require(Shared.Lang)
@@ -66,6 +67,25 @@ function Carry.target(): any
 		end
 	end
 	return found
+end
+
+-- Медику: подстреленный товарищ на ногах, которого можно заштопать
+local patient, patientAt = nil :: Model?, 0
+function Carry.patient(): Model?
+	if os.clock() < patientAt then
+		return patient
+	end
+	patientAt, patient = os.clock() + 0.2, nil
+	if State.char and State.root and State.bandages > 0 and State.char:GetAttribute("Class") == "Medic" then
+		for _, char in workspace.Characters:GetChildren() do
+			local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local hp = char:GetAttribute("HP") or 0
+			if root and char ~= State.char and char:GetAttribute("Team") == State.team() and hp > 0 and hp < Classes.Medic.Cap - 12 and (char:GetAttribute("Out") or 0) == 0 and (root.Position - State.root.Position).Magnitude < Classes.Medic.Reach then
+				patient = char
+			end
+		end
+	end
+	return patient
 end
 
 -- F. true — клавиша потрачена, осматривать оружие не надо

@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Sounds = require(Shared.Sounds)
 local Lang = require(Shared.Lang)
+local Classes = require(Shared.Classes)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
@@ -110,6 +111,8 @@ local function paint()
 	local left = endsAt - State.now()
 	local far = if State.root then (pos - State.root.Position).Magnitude else 0
 	local signal = math.clamp(1.15 - far / D.Range - (if left < 4 then 0.4 else 0), 0.05, 1)
+	local jam = part and part:GetAttribute("Jam") or 0
+	signal = math.max(0.03, signal * (1 - jam * 0.95))
 	info.Text = Lang.f("БАТАРЕЯ %d с   ВЫСОТА %d м   %d км/ч   СВЯЗЬ %d%%", math.max(0, math.ceil(left)), math.max(0, pos.Y * 0.28), vel.Magnitude * 0.28 * 3.6, signal * 100)
 	info.TextColor3 = if left < 8 or signal < 0.4 then C.red else Color3.fromRGB(226, 240, 226)
 	for i, bar in bars do -- полосы помех
@@ -124,7 +127,55 @@ local function paint()
 	noise.BackgroundTransparency = 1 - (1 - signal) * 0.35 * rng:NextNumber(0.6, 1)
 end
 
+-- Очки глушителя: чужой дрон обведён, пока его видно. Метка второго уровня видна всей команде и сквозь стены
+local marks: { [Instance]: any } = {}
+local markRoot
+local seen: { [Instance]: { at: number, on: boolean } } = {}
+local function glasses()
+	local folder = workspace:FindFirstChild("Drones")
+	local camera = workspace.CurrentCamera
+	local class = State.char and State.char:GetAttribute("Class")
+	for body, m in marks do
+		if not body.Parent or not State.alive then
+			m.frame:Destroy()
+			marks[body], seen[body] = nil, nil
+		end
+	end
+	if not folder or not State.alive or State.menu then
+		return
+	end
+	for _, body in folder:GetChildren() do
+		if body:IsA("BasePart") and body ~= part and body:GetAttribute("Team") ~= State.team() then
+			local far = (body.Position - camera.CFrame.Position).Magnitude
+			local on = body:GetAttribute("Mark") == true
+			if not on and class == "Jammer" and far < Classes.Jammer.See then
+				local s = seen[body]
+				if not s or os.clock() > s.at then
+					ray.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, folder, workspace:FindFirstChild("Effects") :: Instance }
+					s = { at = os.clock() + 0.15, on = workspace:Raycast(camera.CFrame.Position, body.Position - camera.CFrame.Position, ray) == nil }
+					seen[body] = s
+				end
+				on = s.on
+			end
+			local at, front = camera:WorldToViewportPoint(body.Position)
+			local m = marks[body]
+			if on and front and not m then
+				local f = UI.new("Frame", { Size = UDim2.fromOffset(46, 46), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Stroke = { Color3.fromRGB(120, 255, 150), 2 }, Parent = markRoot })
+				m = { frame = f, text = UI.text(f, -40, 48, 126, 24, "", 18, { Raw = true, FontFace = F.mono, TextColor3 = Color3.fromRGB(120, 255, 150), TextXAlignment = Enum.TextXAlignment.Center }) }
+				marks[body] = m
+			end
+			if m then
+				m.frame.Visible = on and front
+				local k = UI.scale(markRoot)
+				m.frame.Position = UDim2.fromOffset(at.X / k, at.Y / k)
+				m.text.Text = Lang.f("дрон %d м", far * 0.28)
+			end
+		end
+	end
+end
+
 function Drone.step(dt: number)
+	glasses()
 	badge.Visible = Drone.ready() and not State.menu
 	if State.pilot and (not part or not part.Parent or not State.alive) then
 		stop()
@@ -183,6 +234,7 @@ function Drone.start()
 	info = UI.text(root, 0, 0, 1100, 34, "", 24, { Position = UDim2.new(0.5, 0, 1, -110), AnchorPoint = Vector2.new(0.5, 1), TextXAlignment = mid, FontFace = F.mono })
 	UI.text(root, 0, 0, 1100, 30, "ЛКМ — подрыв. Столкновение тоже взрывает. WASD, пробел и Ctrl — полёт", 20, { Position = UDim2.new(0.5, 0, 1, -76), AnchorPoint = Vector2.new(0.5, 1), TextXAlignment = mid })
 	local hud = UI.screen("DroneBadge", 11)
+	markRoot = UI.screen("DroneMarks", 9)
 	badge = UI.new("TextButton", { Size = UDim2.fromOffset(300, 46), Position = UDim2.new(1, -48, 0.5, 60), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.2, Text = "N — поднять FPV-дрон", TextSize = 22, FontFace = F.bold, Visible = false, Parent = hud })
 	badge.Activated:Connect(Drone.launch)
 	Net.on("Drone", function(what: string, body: BasePart?, till: number?)

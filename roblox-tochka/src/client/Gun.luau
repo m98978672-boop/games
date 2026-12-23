@@ -121,15 +121,33 @@ function Gun.equip(slot: number)
 	end
 end
 
-function Gun.swap()
-	for step = 1, 5 do -- по кругу: основное, пистолет, гранаты
-		local order = { 1, 2, 4, 5, 6 }
-		local slot = order[((table.find(order, State.slot) or 1) + step - 1) % 5 + 1]
-		if State.slots[slot] then
-			Gun.equip(slot)
-			return
+-- По кругу: основное, пистолет, гранаты, заряд. Колесо крутят быстрее, чем отвечает сервер,
+-- поэтому щелчки копятся, а в руки берётся то, на чём остановились
+local ORDER = { 1, 2, 4, 5, 6, 3 }
+local scrolled, scrolledAt = nil :: number?, 0
+function Gun.scroll(by: number)
+	if cook or not State.alive or State.blocked() then
+		return
+	end
+	local at = table.find(ORDER, scrolled or State.slot) or 1
+	for _ = 1, #ORDER do
+		at = (at + by - 1) % #ORDER + 1
+		if State.slots[ORDER[at]] then
+			break
 		end
 	end
+	if ORDER[at] ~= (scrolled or State.slot) then
+		scrolled, scrolledAt = ORDER[at], os.clock()
+		Audio.foley("wheel")
+	end
+end
+
+function Gun.swap()
+	Gun.scroll(1)
+end
+
+function Gun.picking(): number?
+	return scrolled
 end
 
 function Gun.optic()
@@ -166,7 +184,7 @@ local function shoot(def, item)
 	Audio.shot(def.Id)
 	ViewModel.fired(def, aiming)
 	local power = Vitals.recoil(char)
-	local soft = (if aiming then 0.8 else 1) * (if State.crouch then 0.82 else 1)
+	local soft = (if aiming then 0.8 else 1) * (if State.bipod then 0.36 elseif State.prone then 0.62 elseif State.crouch then 0.82 else 1)
 	Cam.kick(def.Kick[1] * power * soft, def.Kick[2] * power * soft, 1)
 	State.heat = math.min(1, State.heat + 0.13)
 	State.Ammo:Fire()
@@ -175,6 +193,11 @@ end
 function Gun.step(dt: number)
 	local def, item = State.weapon, State.item
 	stepNade(dt)
+	if scrolled and os.clock() - scrolledAt > 0.13 then
+		local slot = scrolled
+		scrolled = nil
+		Gun.equip(slot)
+	end
 	State.heat = math.max(0, State.heat - dt * 1.6)
 	local now = os.clock()
 

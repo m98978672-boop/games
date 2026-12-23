@@ -1,6 +1,7 @@
 --[[
-	FPV-дроны режима 15 на 15. В каждом втором раунде один случайный боец каждой команды
-	получает дрон с зарядом: раз за матч на человека. Дроном управляет клиент, но верит ему
+	FPV-дроны. В режиме 15 на 15 в каждом втором раунде по два случайных бойца команды получают
+	дрон с зарядом, раз за матч на человека. Операторам дрон положен в каждом втором раунде везде.
+	Глушитель (класс) рвёт связь чужому дрону, если тот держится рядом. Дроном управляет клиент, но верит ему
 	сервер только в пределах скорости и луча: сквозь стену не пролететь, быстрее не разогнаться.
 	Столкновение, попадание пули, конец батареи — взрыв.
 ]]
@@ -9,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
+local Classes = require(Shared.Classes)
 local Entities = require(script.Parent.Entities)
 local Damage = require(script.Parent.Damage)
 local AntiCheat = require(script.Parent.AntiCheat)
@@ -63,6 +65,7 @@ local function build(cf: CFrame, team: string): BasePart
 		bit(Vector3.new(0.12, 0.1, 1.3), turn * CFrame.new(0, 0, -0.65), dark, carbon)
 		bit(Vector3.new(0.9, 0.03, 0.9), turn * CFrame.new(0, 0.16, -1.25), Color3.fromRGB(60, 62, 64), Enum.Material.SmoothPlastic, 0.55)
 	end
+	body:SetAttribute("Team", team)
 	body.Parent = folder
 	return body
 end
@@ -225,8 +228,35 @@ local function pilot(d, now: number, dt: number)
 	fly(d, d.pos + d.vel * dt, if d.vel.Magnitude > 1 then d.vel.Unit else Vector3.new(0, 0, -1))
 end
 
+-- Чужие глушители рядом: связь слабеет и через пару секунд рвётся. Очки второго уровня метят дрон своим
+local function jam(d, dt: number)
+	local J = Classes.Jammer
+	local near, marked = 0, false
+	for _, foe in Entities.living(Config.Teams[d.ent.team].Enemy) do
+		if foe.class == "Jammer" and foe.root then
+			local far = (foe.root.Position - d.pos).Magnitude
+			near = math.max(near, 1 - far / J.Radius)
+			marked = marked or (foe.level >= 2 and far < J.Mark)
+		end
+	end
+	d.jam = math.clamp((d.jam or 0) + (if near > 0 then (0.6 + near) * dt / J.Time else -dt * 0.5), 0, 1)
+	local shown = math.round(d.jam * 10) / 10
+	if d.part:GetAttribute("Jam") ~= shown then
+		d.part:SetAttribute("Jam", shown)
+	end
+	if d.part:GetAttribute("Mark") ~= marked then
+		d.part:SetAttribute("Mark", marked)
+	end
+	return d.jam >= 1
+end
+
 function Drones.step(dt: number)
 	local now = os.clock()
+	for _, d in live do
+		if not d.falling and jam(d, dt) then
+			d.dieAt = 0
+		end
+	end
 	for _, d in table.clone(live) do
 		local ent = d.ent
 		if d.falling or not ent.alive or ent.out or not ent.root or now > d.dieAt then
@@ -258,9 +288,21 @@ function Drones.step(dt: number)
 end
 
 -- Раздать дроны перед раундом. Живым игрокам — в первую очередь
-function Drones.round(round: number)
+function Drones.round(round: number, siege: boolean)
 	Drones.clear()
 	if round % 2 ~= 0 then
+		return
+	end
+	for _, ent in Entities.list do
+		if ent.team and ent.class == "Operator" then
+			ent.drone = "Ready"
+			ent.card:SetAttribute("Drone", true)
+			if ent.player then
+				Net.to(ent.player, "Announce", "Ваш дрон готов", "N — взлёт из-под открытого неба, ЛКМ — подрыв", ent.team)
+			end
+		end
+	end
+	if not siege then
 		return
 	end
 	for _, team in { "T", "G", "T", "G" } do -- по два на команду

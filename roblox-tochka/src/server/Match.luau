@@ -18,6 +18,8 @@ local Fighter = require(Server.Fighter)
 local Hitbox = require(Server.Hitbox)
 local Damage = require(Server.Damage)
 local Bullets = require(Server.Bullets)
+local Weapons = require(Shared.Weapons)
+local Classes = require(Shared.Classes)
 local Arsenal = require(Server.Arsenal)
 local World = require(Server.World)
 local Objective = require(Server.Objective)
@@ -201,7 +203,33 @@ end
 
 -- Раунд ----------------------------------------------------------------------
 
+-- У ботов тоже есть роли: в каждой команде без живого медика один бот лечит, на большой карте один глушит дроны
+local function assignClasses()
+	for _, team in { "T", "G" } do
+		local need = { "Medic", if rules.drones then "Jammer" else nil }
+		for _, ent in Entities.list do
+			if ent.team == team and ent.player then
+				ent.class, ent.level = Profile.class(ent)
+				local i = table.find(need, ent.class)
+				if i then
+					table.remove(need, i)
+				end
+			end
+		end
+		for _, ent in Entities.list do
+			if ent.team == team and ent.bot then
+				ent.class, ent.level = table.remove(need, 1) or "Assault", 1
+			end
+		end
+	end
+	for _, ent in Entities.list do
+		ent.healed = 0
+		ent.card:SetAttribute("Class", if ent.team then ent.class else nil)
+	end
+end
+
 local function spawnAll()
+	assignClasses()
 	for _, team in { "T", "G" } do
 		local points = table.clone(World.spawns[team])
 		local i = 0
@@ -268,9 +296,7 @@ local function playRound(mode: string, round: number)
 	spawnAll()
 	countAlive()
 	buyUntil = os.clock() + M.FreezeTime + 14
-	if rules.drones then
-		Drones.round(round)
-	end
+	Drones.round(round, rules.drones)
 	setPhase("Freeze", M.FreezeTime)
 	if mode == "Bomb" then
 		local squad = Entities.living("T")
@@ -484,7 +510,15 @@ local function bindRemotes()
 		if aim ~= s.aim then
 			ent.aimAt = os.clock()
 		end
-		s.crouch, s.sprint, s.aim, s.slow = crouch, sprint, aim, slow
+		local prone = bit32.band(flags, 16) ~= 0 and not ent.out and not ent.drag
+		local lean = if bit32.band(flags, 32) ~= 0 then -1 elseif bit32.band(flags, 64) ~= 0 then 1 else 0
+		local _, def = Arsenal.current(ent)
+		s.crouch, s.sprint, s.aim, s.slow = crouch, sprint and not prone, aim, slow
+		s.prone, s.lean = prone, if ent.out or ent.crawl then 0 else lean
+		char:SetAttribute("Prone", prone)
+		char:SetAttribute("Lean", s.lean)
+		local still = ent.root.AssemblyLinearVelocity.Magnitude < 4
+		char:SetAttribute("Bipod", bit32.band(flags, 128) ~= 0 and still and def ~= nil and Weapons.hasBipod(def.Id))
 		char:SetAttribute("Pitch", math.round(pitch * 50) / 50)
 		char:SetAttribute("Crouch", crouch)
 		char:SetAttribute("Sprint", sprint)
@@ -658,6 +692,9 @@ function Match.start()
 	Profile.start()
 	Shop.start()
 	Arsenal.skinOf = Profile.skin
+	Care.paid = function(ent)
+		Shop.pay(ent, Classes.Medic.Coins)
+	end
 	Damage.drop = Drops.fromBody
 	Arsenal.reclaim = Drops.reclaim
 	Arsenal.dropped = function(ent, item)
@@ -668,6 +705,12 @@ function Match.start()
 	Damage.Died:Connect(function(ent, info)
 		local killer = info and info.attacker
 		if killer and killer ~= ent and killer.team ~= ent.team then
+			if killer.class == "Assault" then
+				Damage.scare(killer, -Classes.Assault.Calm)
+				if killer.char then
+					killer.char:SetAttribute("Rush", workspace:GetServerTimeNow()) -- клиент возвращает дыхание
+				end
+			end
 			Shop.pay(killer, Config.Shop.Kill + if info.zone == "Head" then Config.Shop.Head else 0)
 		end
 		Objective.dropFrom(ent)

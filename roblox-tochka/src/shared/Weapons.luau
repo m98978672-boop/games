@@ -286,11 +286,11 @@ add("DEAGLE", {
 	Shot = { 9119296692, 0.9, 1 }, Info = "Бьёт как винтовка, лягается так же.",
 })
 
--- Заряд: занимает третий слот у одного из террористов
+-- Заряд: занимает третий слот у одного из мятежников
 list.C4 = {
 	Id = "C4", Team = "T", Cat = 0, Class = "Bomb", Name = "Заряд", Caliber = "", Price = 0,
 	Damage = 0, Rpm = 60, Auto = false, Mag = 0, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
-	Weight = 0.98, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "Закладывается на точке А или Б клавишей E.",
+	Weight = 0.98, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "Закладывается на точке А или Б клавишей F.",
 }
 
 -- ГРАНАТЫ -----------------------------------------------------------------
@@ -339,7 +339,7 @@ vest("IOTV", { Team = "G", Level = 3, Name = "IOTV + шлем", Price = 1600, Ab
 list.BANDAGE = {
 	Id = "BANDAGE", Cat = 5, Class = "Medic", Name = "Бинт", Caliber = "", Price = 200, Carry = 2,
 	Damage = 0, Rpm = 60, Auto = false, Mag = 1, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
-	Weight = 1, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "H — перевязать себя. E рядом с раненым товарищем — поднять его на ноги.",
+	Weight = 1, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "H — перевязать себя. F рядом с раненым товарищем — поднять его на ноги.",
 }
 table.insert(order.T[5], "BANDAGE")
 table.insert(order.G[5], "BANDAGE")
@@ -351,6 +351,30 @@ Weapons.Default = { T = "PM", G = "GLOCK" }
 
 function Weapons.get(id: string?): any
 	return id and list[id] or nil
+end
+
+-- Пулемёты и снайперские с сошками
+local BIPOD = { RPK = true, PKM = true, DP = true, AWM = true, M249 = true, M60 = true, MG3 = true }
+function Weapons.hasBipod(id: string?): boolean
+	return id ~= nil and BIPOD[id] == true
+end
+
+-- Вес в килограммах: сколько боец несёт на себе
+local MASS = { Pistol = 1, SMG = 3, AR = 4, Rifle = 5, MG = 9, Shotgun = 3.6, Grenade = 0.5, Bomb = 9 }
+function Weapons.load(slots: { any }, vestId: string?, bandages: number?): number
+	local vest = Weapons.vest(vestId)
+	local kg = 3 + (if vest then vest.Level * 3 else 0) + (bandages or 0) * 0.2
+	for i = 1, 6 do
+		local w = slots[i]
+		local def = w and Weapons.get(w.id)
+		if def then
+			kg += (MASS[def.Class] or 1) * (if def.Class == "Grenade" then w.mag or 1 else 1)
+			if def.Mag > 0 and def.Class ~= "Grenade" then
+				kg += (w.reserve or 0) * (if def.Class == "Rifle" or def.Class == "MG" then 0.024 else 0.014)
+			end
+		end
+	end
+	return kg
 end
 
 function Weapons.vest(id: string?): any

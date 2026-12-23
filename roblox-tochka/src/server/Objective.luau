@@ -1,7 +1,7 @@
 --[[
 	Цели раунда.
-	Bomb — заряд: носит один террорист, закладка и обезвреживание на удержании E.
-	Hold — точка: шкала растёт, пока на ней только террористы, и медленно тает без них.
+	Bomb — заряд: носит один мятежник, закладка и обезвреживание на удержании E.
+	Hold — точка: шкала растёт, пока на ней только мятежники, и медленно тает без них.
 	Elim — целей нет, решают живые.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,7 +101,7 @@ function Objective.giveBomb(ent)
 	end
 	Arsenal.sync(ent)
 	if ent.player then
-		Net.to(ent.player, "Announce", "Заряд у вас", "Донесите его до точки А или Б и держите E", "T")
+		Net.to(ent.player, "Announce", "Заряд у вас", "Донесите его до точки А или Б и держите F", "T")
 	end
 	show()
 end
@@ -327,7 +327,7 @@ function Objective.outcome(timeUp: boolean): (string?, string?)
 		return "T", "Точка удержана"
 	end
 	if t == 0 then
-		return "G", "Все террористы выбыли"
+		return "G", "Все мятежники выбыли"
 	elseif g == 0 then
 		return "T", "Все бойцы правительства выбыли"
 	end

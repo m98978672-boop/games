@@ -4,6 +4,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Rig = require(Shared.Rig)
 local Weapons = require(Shared.Weapons)
+local Classes = require(Shared.Classes)
 local Vitals = require(Shared.Vitals)
 local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
@@ -52,14 +53,22 @@ function Arsenal.reset(ent)
 	ent.slot = 2
 end
 
+-- Штурмовик носит больше патронов
+function Arsenal.reserve(ent, def): number
+	return if ent.class == "Assault" then math.floor(def.Reserve * Classes.Assault.Ammo) else def.Reserve
+end
+
 function Arsenal.refill(ent)
 	for slot = 1, 2 do
 		local w = ent.inv[slot]
 		if w then
 			local def = Weapons.get(w.id)
 			w.skin = w.skin or Arsenal.skinOf(ent, w.id)
-			w.mag, w.reserve, w.fresh, w.jam = def.Mag, def.Reserve, true, nil
+			w.mag, w.reserve, w.fresh, w.jam = def.Mag, Arsenal.reserve(ent, def), true, nil
 		end
+	end
+	if ent.class == "Medic" then
+		ent.bandages = math.max(ent.bandages, Classes.Medic.Start)
 	end
 	ent.inv[3] = nil
 	ent.bought = {}
@@ -102,7 +111,7 @@ local function last(ent)
 			ok = ent.inv[d.slot] == d.item and d.item.mag > 0
 		else
 			local def = Weapons.get(d.id)
-			ok = ent.inv[d.slot] == d.item and d.item.mag == def.Mag and d.item.reserve == def.Reserve
+			ok = ent.inv[d.slot] == d.item and d.item.mag == def.Mag and d.item.reserve >= def.Reserve
 		end
 		if ok then
 			return i, d
@@ -260,7 +269,7 @@ function Arsenal.reload(ent): boolean
 	local empty = w.mag == 0
 	local nervous = isNervous(ent)
 	local shells = if def.Style == "shell" then math.min(def.Mag - w.mag, w.reserve) else nil
-	local slow = Vitals.reload(ent.char) * (if nervous then 1.1 else 1)
+	local slow = Vitals.reload(ent.char) * (if nervous then 1.1 else 1) * (if ent.class == "Assault" then Classes.Assault.Reload else 1)
 	local len = Weapons.reloadTime(def, empty, shells) * slow
 	local token = {}
 	ent.reload = token
@@ -375,7 +384,7 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 		ent.armor = def.Armor
 		Arsenal.dress(ent)
 	elseif def.Class == "Medic" then
-		if ent.bandages >= def.Carry then
+		if ent.bandages >= (if ent.class == "Medic" then Classes.Medic.Carry else def.Carry) then
 			return false, "Больше не унести"
 		end
 		deal.kind = "medic"
@@ -402,6 +411,7 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 		end
 		deal.old = ent.inv[slot]
 		ent.inv[slot] = item(id, ent)
+		ent.inv[slot].reserve = Arsenal.reserve(ent, def)
 		deal.slot, deal.item = slot, ent.inv[slot]
 		Arsenal.equip(ent, slot, true)
 	end

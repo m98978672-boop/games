@@ -473,7 +473,9 @@ function Damage.step(dt: number)
 	for _, ent in table.clone(Entities.list) do
 		if ent.alive then
 			ent.crouchK += ((if ent.state.crouch then 1 else 0) - ent.crouchK) * math.min(1, dt * 10)
-			ent.downK += ((if ent.out or ent.crawl then 2 elseif now < ent.downUntil then 1 else 0) - ent.downK) * math.min(1, dt * 7)
+			local flat = ent.out or ent.crawl or ent.state.prone
+			ent.downK += ((if flat then 2 elseif now < ent.downUntil then 1 else 0) - ent.downK) * math.min(1, dt * (if ent.state.prone then 5 else 7))
+			ent.leanK += ((ent.state.lean or 0) - ent.leanK) * math.min(1, dt * 9)
 			if ent.reel and (now > ent.reel.till or now - ent.reel.last > 0.32) then
 				collapse(ent)
 				continue

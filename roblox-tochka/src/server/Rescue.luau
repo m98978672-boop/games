@@ -21,6 +21,7 @@ Rescue.fighting = function(_ent): boolean
 	return false
 end
 Rescue.said = function(_ent) end
+Rescue.shout = function(_ent) end
 
 local trails: { [any]: any } = {} -- игрок → { mate, at, busy }
 
@@ -114,6 +115,10 @@ function Rescue.step(dt: number)
 				if h and ent.player then
 					Rescue.said(h)
 				end
+			end
+			if ent.bot and now > (ent.shoutAt or 0) then
+				ent.shoutAt = now + 9 + math.random() * 9
+				Rescue.shout(ent)
 			end
 			-- живой товарищ с бинтом, который уже рядом, важнее
 			local who, near = h, if h then gap(h, ent) else 30

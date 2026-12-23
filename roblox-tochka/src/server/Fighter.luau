@@ -37,6 +37,9 @@ function Fighter.spawn(ent, at: CFrame)
 	char:SetAttribute("Eid", ent.id)
 	char:SetAttribute("Nick", ent.name)
 	char:SetAttribute("Team", ent.team)
+	char:SetAttribute("Class", ent.class or "Assault")
+	char:SetAttribute("Level", ent.level or 1)
+	Rig.dress(char, ent.team, ent.vest, ent.seed)
 	char:SetAttribute("Weapon", "")
 	char:SetAttribute("Optic", false)
 	char:SetAttribute("Pitch", 0)
@@ -79,10 +82,11 @@ function Fighter.spawn(ent, at: CFrame)
 	ent.hp = 100
 	ent.stress, ent.bleed, ent.lastHurt, ent.calmAt = 0, 0, 0, 0
 	ent.downUntil, ent.nextFall, ent.downK, ent.crouchK = 0, 0, 0, 0
+	ent.leanK = 0
 	ent.reload, ent.using, ent.use = nil, false, nil
 	ent.out, ent.crawl, ent.drag, ent.carrier, ent.corpse = nil, nil, nil, nil, nil
 	ent.reel, ent.rain = nil, 0
-	ent.state = { pitch = 0, crouch = false, sprint = false, slow = false, aim = false }
+	ent.state = { pitch = 0, crouch = false, sprint = false, slow = false, aim = false, prone = false, lean = 0 }
 	table.clear(ent.hurtBy)
 	table.clear(ent.track)
 

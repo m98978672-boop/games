@@ -49,7 +49,7 @@ sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.CollisionGroup = "Bullets"
 
 local function eyeOf(ent): Vector3
-	return ent.root.Position + Pose.eye(ent.crouchK, ent.downK)
+	return Pose.eyeAt(ent.root, ent.crouchK, ent.downK, ent.leanK)
 end
 
 local function clear(from: Vector3, to: Vector3): boolean
@@ -174,7 +174,9 @@ local function findTarget(ent, brain, now: number, dt: number)
 	local look = CFrame.Angles(0, brain.yaw, 0).LookVector
 	local best, bestScore, bestPoint, bestHead = nil, math.huge, nil, false
 	for _, foe in Entities.list do
-		if not foe.alive or foe.out or foe.team == ent.team or not foe.root then
+		-- лежачих не трогают, но того, кто кричит под носом, отчаянный добьёт
+		local loudmouth = foe.out and now - (foe.criedAt or -99) < 5 and (brain.mood == "psycho" or brain.bold > 0.7)
+		if not foe.alive or (foe.out and not loudmouth) or foe.team == ent.team or not foe.root then
 			brain.notice[foe] = nil
 			continue
 		end
@@ -944,7 +946,10 @@ local function think(ent, brain, now: number)
 		if ent.using then
 			Objective.stopUse(ent)
 		end
-		if now < (brain.freezeUntil or 0) then
+		if ent.treater and flat(brain.target.root.Position - ent.root.Position).Magnitude > 25 then
+			Steer.stop(brain) -- медик шьёт: отстреливается сидя
+			crouch, aim = true, true
+		elseif now < (brain.freezeUntil or 0) then
 			Steer.stop(brain)
 			crouch = true
 		else
@@ -986,10 +991,16 @@ local function think(ent, brain, now: number)
 			end
 		end
 		local using = false
+		if (ent.treater or (now < (ent.waitMedic or 0) and not note)) and Objective.bomb.carrier ~= ent then
+			Steer.stop(brain) -- его лечат: сидит и не дёргается
+			drop(brain)
+			setState(ent, true, false, false)
+			return
+		end
 		-- товарищ лежит и кричит: перевязать, если рядом не ждут враги
 		local mate = saving
 		if not mate and Rescue.free(ent, nil) then
-			mate = Care.fallenNear(ent, 25)
+			mate = Care.fallenNear(ent, 40)
 			if mate and ent.bandages <= 0 and mate.bandages <= 0 then
 				mate = nil
 			end
@@ -1015,7 +1026,22 @@ local function think(ent, brain, now: number)
 			end
 		else
 			brain.saving = nil
-			if (ent.trauma.Artery or (ent.bleed > 6 and ent.hp < 60)) and not note and Care.heal(ent) then
+			local patient = if ent.class == "Medic" and ent.bandages > 0 and not note and (ent.healed or 0) < 3 then Care.hurtNear(ent, 45, 62) else nil
+			if patient then
+				-- медик обходит своих: зашивает раны тем, кто ещё на ногах
+				if (patient.root.Position - root).Magnitude < 5 then
+					drop(brain)
+					Steer.stop(brain)
+					if not ent.using then
+						Care.use(ent)
+					end
+				elseif not brain.pathing and (not brain.path or now > (brain.trailAt or 0)) then
+					brain.trailAt = now + 1.5
+					patient.waitMedic = now + 6
+					goTo(ent, brain, patient.root.Position)
+				end
+				using, crouch = ent.using, ent.using
+			elseif (ent.trauma.Artery or (ent.bleed > 6 and ent.hp < 60) or ent.hp < 48) and not note and Care.heal(ent) then
 				Steer.stop(brain)
 				drop(brain)
 				using, crouch = true, true
@@ -1440,14 +1466,38 @@ Rescue.free = function(ent, mate): boolean
 		and (mate ~= nil or not brain.target)
 		and ent.downUntil < os.clock()
 		and os.clock() > (brain.careAt or 0)
-		and (brain.mood ~= "psycho" or (mate ~= nil and mate.player ~= nil))
+		and (brain.mood ~= "psycho" or mate == nil or mate.player ~= nil or ent.class == "Medic" or os.clock() - (mate.criedAt or -99) < 8)
 		and bomb.carrier ~= ent
 		and bomb.worker ~= ent
 		and not (ent.team == "G" and bomb.state == "Planted")
 end
+-- Крик раненого слышен шагов за тридцать: враг идёт на голос, а у своих крик снимает сомнения
+Care.cried = function(ent)
+	local now = os.clock()
+	for _, other in Entities.living() do
+		local brain = brains[other]
+		if brain and other.root and ent.root then
+			local far = (other.root.Position - ent.root.Position).Magnitude
+			if other.team ~= ent.team and far < 150 then
+				local blur = 2 + far * 0.08
+				remember(brain, ent, ent.root.Position + Vector3.new(wobble(blur), 0, wobble(blur)), false, now)
+				if math.random() < 0.55 + brain.bold * 0.3 and not brain.target then
+					brain.hunt, brain.arrived = now + 9, nil
+					drop(brain)
+				end
+			elseif other.team == ent.team and far < 200 then
+				brain.careAt = 0
+			end
+		end
+	end
+	if ent.helper and math.random() < 0.6 then
+		reply(ent.helper, 102)
+	end
+end
 Rescue.fighting = function(ent): boolean
 	return brains[ent] ~= nil and brains[ent].target ~= nil
 end
+Rescue.shout = Care.cry
 Rescue.said = function(ent)
 	reply(ent, 102)
 end

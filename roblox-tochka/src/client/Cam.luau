@@ -27,11 +27,13 @@ local rng = Random.new()
 
 local lastY: number? = nil
 local stepOff = 0
+local drift = 1
+local stoop = 0 -- присел к раненому, заряду или телу
 local wasAir = false
 local deadAt: number? = nil
 local deadFrom = CFrame.identity
 local deadFloor = 0
-local spectator = { yaw = 0, pitch = 0 }
+local spectator = { yaw = 0, pitch = 0, lean = 0 } :: any
 
 function Cam.kick(up: number, side: number, own: number)
 	local k = Config.Camera.Shake
@@ -123,8 +125,27 @@ local function firstPerson(dt: number, camera: Camera)
 	dip:step(dt)
 	local p, j = punch:step(dt), jolt:step(dt)
 
-	local eye = Pose.eye(State.crouchK, State.downK)
-	local at = root.Position + Vector3.new(0, eye.Y + stepOff + dip.p * 0.22 - limp * 0.2 - math.abs(cos) * 0.07 * run, 0)
+	-- Прицел живой: ствол тянет вниз своим весом, дыхание водит его восьмёркой. Опора и задержка дыхания успокаивают
+	local def = State.weapon
+	if State.aimK > 0.05 and def and not State.pilot then
+		local rest = if State.bipod then 0.08 elseif State.downK > 1.5 then 0.4 elseif State.crouch then 0.68 else 1
+		local weight = 0.6 + (1 - (def.Weight or 1)) * 3.4
+		local gasp = (1 + (1 - State.stamina) * 1.5 + State.winded * 1.8) * (if State.breath then 0.16 else 1)
+		drift += (rest * weight * gasp * (1 + math.min(State.speed, 10) * 0.12) - drift) * math.min(1, dt * 5)
+		local a = 0.0034 * drift * State.aimK / (if State.optic and State.optic.Zoom > 2 then 1.5 else 1)
+		wild += Vector3.new(math.sin(t * 1.9) * 0.7 + math.sin(t * 0.83 + 2) * 0.5, math.sin(t * 0.95) + math.noise(t * 0.7, 3.1) * 0.8, 0) * a
+	end
+
+	local busy = char and char:GetAttribute("Busy") or ""
+	local low = if busy == "Revive" or busy == "Defuse" or busy == "Plant" then 1 elseif busy == "Treat" then 0.35 else 0
+	if char and (char:GetAttribute("Drag") or "") ~= "" then
+		local k = (State.now() - State.attr("DragAt")) / 0.85
+		low = if k < 0.6 then 1 elseif char:GetAttribute("Shield") then 0.1 else 0.3
+	end
+	stoop += (low - stoop) * math.min(1, dt * 7)
+	local eye = Pose.eye(math.max(State.crouchK, stoop * 0.9), State.downK)
+	local side = State.leanK * (1 - math.clamp(State.downK - 1, 0, 1) * 0.6)
+	local at = root.Position + Vector3.new(0, eye.Y + stepOff + dip.p * 0.22 - limp * 0.2 - math.abs(cos) * 0.07 * run - math.abs(side) * 0.18, 0) + CFrame.Angles(0, State.yaw, 0).RightVector * (side * 0.9)
 	local cf = CFrame.new(at)
 		* CFrame.Angles(0, State.yaw, 0)
 		* CFrame.new(sin * 0.05 * run, 0, -0.22)
@@ -132,7 +153,7 @@ local function firstPerson(dt: number, camera: Camera)
 		* CFrame.Angles(
 			p.X + j.X * 0.05 + wild.X + breath - math.abs(cos) * 0.006 * run,
 			p.Y + j.Y * 0.05 + wild.Y,
-			p.Z + j.Z * 0.09 + roll.p + wild.Z + lean * 0.05 + sin * 0.008 * run + math.min(State.downK, 1) * 0.16
+			p.Z + j.Z * 0.09 + roll.p + wild.Z + lean * 0.05 + sin * 0.008 * run + (if State.prone then 0 else math.min(State.downK, 1) * 0.16) - side * 0.17
 		)
 	camera.CFrame = cf
 	local fov = fieldOfView()
@@ -226,8 +247,9 @@ local function spectate(dt: number, camera: Camera)
 	spectator.yaw += d * k
 	spectator.pitch += ((char:GetAttribute("Pitch") or 0) - spectator.pitch) * k
 	local crouch = if char:GetAttribute("Crouch") then 1 else 0
-	local down = if Vitals.isOut(char) or Vitals.isCrawling(char) then 2 elseif Vitals.isDown(char) then 1 else 0
-	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, Pose.eye(crouch, down).Y, 0)) * CFrame.Angles(0, spectator.yaw, 0) * CFrame.new(0, 0, -0.1) * CFrame.Angles(spectator.pitch, 0, 0)
+	local down = if Vitals.isOut(char) or Vitals.isCrawling(char) or char:GetAttribute("Prone") then 2 elseif Vitals.isDown(char) then 1 else 0
+	spectator.lean = (spectator.lean or 0) + ((char:GetAttribute("Lean") or 0) - (spectator.lean or 0)) * k
+	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, Pose.eye(crouch, down).Y, 0) + root.CFrame.RightVector * spectator.lean * 0.9) * CFrame.Angles(0, spectator.yaw, 0) * CFrame.new(0, 0, -0.1) * CFrame.Angles(spectator.pitch, 0, spectator.lean * -0.17)
 	camera.FieldOfView += (State.settings.fov - camera.FieldOfView) * math.min(1, dt * 8)
 end
 

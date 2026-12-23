@@ -28,6 +28,7 @@ local function fresh()
 	return {
 		wins = 0, matches = 0, kills = 0, deaths = 0, heads = 0, settings = {},
 		coins = Config.Shop.Start, skins = {}, wear = {}, outfits = {}, outfit = {}, bids = {}, sales = {},
+		class = "Assault", classes = {}, jammer = 1,
 	}
 end
 
@@ -165,6 +166,14 @@ function Profile.skin(ent, gun: string): string?
 		return list[ent.seed // 3 % 9 + 1]
 	end
 	return nil
+end
+
+function Profile.class(ent): (string, number)
+	local data = ent.player and cache[ent.player]
+	if not data then
+		return "Assault", 1
+	end
+	return if data.class == "Assault" or data.classes[data.class] then data.class else "Assault", data.jammer
 end
 
 function Profile.outfit(ent): string?

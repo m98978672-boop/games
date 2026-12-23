@@ -18,6 +18,7 @@ local Damage = require(script.Parent.Damage)
 local Arsenal = require(script.Parent.Arsenal)
 local Objective = require(script.Parent.Objective)
 local Drops = require(script.Parent.Drops)
+local Classes = require(Shared.Classes)
 
 local Care = {}
 local C = Config.Care
@@ -25,6 +26,14 @@ local SOFT = { ArmL = true, ArmR = true, LegL = true, LegR = true, Stomach = tru
 local HOLD = CFrame.new(0.15, 0, -2.9) * CFrame.Angles(0, math.rad(12), 0) -- тащит за ворот
 local FRONT = CFrame.new(0, -0.1, -1.45) -- держит перед собой
 local YIELD = 3.6
+local Med = Classes.Medic
+
+-- Жетоны медику платит Match: здесь о магазине не знают
+Care.paid = function(_ent) end
+-- Боты на слух идут к крику. Подставляет Bots
+Care.cried = function(_ent) end
+-- Кого спасли: для заданий
+Care.saved = function(_ent, _mate, _kind) end
 local TweenService = game:GetService("TweenService")
 
 local function mark(ent, name: string, value: any)
@@ -92,13 +101,51 @@ local function begin(ent, kind: string, len: number, target: any?)
 	mark(ent, "Busy", kind)
 end
 
--- E рядом с раненым товарищем. true — клавиша потрачена
+-- Раненый зовёт на помощь. Голос слышат все: свои торопятся, а чужие идут добивать
+function Care.cry(ent)
+	local now = os.clock()
+	if ent.out and now > (ent.cryAt or 0) then
+		ent.cryAt = now + 3.5
+		ent.criedAt = now
+		mark(ent, "CryAt", workspace:GetServerTimeNow())
+		Care.cried(ent)
+	end
+end
+
+-- Товарищ на ногах, но подстрелен: его может заштопать медик
+function Care.hurtNear(ent, reach: number, limit: number?): any
+	local best, bestDist = nil, reach
+	for _, mate in Entities.living(ent.team) do
+		if mate ~= ent and mate.root and not mate.treater and not mate.using and (mate.hp < (limit or Med.Cap - 12) or mate.bleed > 0) then
+			local dist = (mate.root.Position - ent.root.Position).Magnitude
+			if dist < bestDist then
+				best, bestDist = mate, dist
+			end
+		end
+	end
+	return best
+end
+
+-- F рядом с раненым товарищем. true — клавиша потрачена
 function Care.use(ent): boolean
+	if ent.out then
+		Care.cry(ent)
+		return true
+	end
 	if not Objective.live or ent.using or ent.out or ent.drag then
 		return ent.out ~= nil or ent.drag ~= nil
 	end
 	local mate = Care.fallenNear(ent, C.Reach)
 	if not mate then
+		if ent.class == "Medic" and (ent.bandages or 0) > 0 then
+			mate = Care.hurtNear(ent, Med.Reach)
+			if mate then
+				mate.treater, mate.treatUntil = ent, os.clock() + Med.Treat + 0.5
+				begin(ent, "Treat", Med.Treat, mate)
+				mark(mate, "Treated", ent.id)
+				return true
+			end
+		end
 		return false
 	end
 	if (ent.bandages or 0) <= 0 and (mate.bandages or 0) <= 0 then
@@ -107,7 +154,7 @@ function Care.use(ent): boolean
 		end
 		return true
 	end
-	begin(ent, "Revive", C.ReviveTime, mate)
+	begin(ent, "Revive", if ent.class == "Medic" then Med.Revive else C.ReviveTime, mate)
 	return true
 end
 
@@ -121,16 +168,20 @@ end
 
 local function stepUse(ent, now: number)
 	local use = ent.use
-	if not use or (use.kind ~= "Revive" and use.kind ~= "Heal" and use.kind ~= "Yield") then
+	if ent.treater and (not ent.treater.use or ent.treater.use.target ~= ent) then
+		ent.treater = nil
+		mark(ent, "Treated", "")
+	end
+	if not use or (use.kind ~= "Revive" and use.kind ~= "Heal" and use.kind ~= "Yield" and use.kind ~= "Treat") then
 		return
 	end
 	local mate = use.target
-	local lost = mate and (not mate.alive or not mate.out or mate.carrier or not near(ent, mate))
+	local lost = mate and (not mate.alive or (use.kind == "Treat") == (mate.out ~= nil) or mate.carrier or not near(ent, mate))
 	if lost or ent.out or (ent.root.Position - use.from).Magnitude > 2.2 or (use.kind ~= "Yield" and now < ent.downUntil) then
 		Objective.stopUse(ent)
 		return
 	end
-	if mate then
+	if mate and mate.out then
 		mate.out += now - (use.seen or now) -- пока перевязывают, время не идёт
 		use.seen = now
 	end
@@ -149,11 +200,30 @@ local function stepUse(ent, now: number)
 		ent.bandages -= 1
 	end
 	if mate then
-		mate.out = nil
-		mark(mate, "Out", 0)
-		Damage.treat(mate, C.ReviveHp, 0.6)
-		mate.stress = math.max(mate.stress, 0.55)
-		Entities.pay(ent, 200)
+		local medic = ent.class == "Medic"
+		if use.kind == "Treat" then
+			mate.treater = nil
+			mark(mate, "Treated", "")
+			Damage.treat(mate, math.max(mate.hp, math.min(Med.Cap, mate.hp + Med.TreatHp)), 0.35)
+			Damage.scare(mate, -0.35)
+		else
+			mate.out = nil
+			mark(mate, "Out", 0)
+			Damage.treat(mate, if medic then Med.ReviveHp else C.ReviveHp, if medic then 0.4 else 0.6)
+			mate.stress = math.max(mate.stress, if medic then 0.35 else 0.55)
+		end
+		ent.saves = (ent.saves or 0) + 1
+		Care.saved(ent, mate, use.kind)
+		if medic and (ent.healed or 0) < Med.Paid then
+			ent.healed = (ent.healed or 0) + 1
+			Entities.pay(ent, Med.Money)
+			Care.paid(ent)
+			if ent.player then
+				Net.to(ent.player, "Announce", "Товарищ спасён", "Награда медику: $500 и жетоны", ent.team)
+			end
+		else
+			Entities.pay(ent, 200)
+		end
 		if mate.player then
 			Arsenal.sync(mate)
 		end
@@ -355,6 +425,7 @@ end
 
 function Care.clear()
 	for _, ent in Entities.list do
+		ent.treater, ent.criedAt, ent.cryAt = nil, nil, nil
 		ent.drag, ent.carrier, ent.out, ent.crawl, ent.corpse, ent.dragRest = nil, nil, nil, nil, nil, 0
 	end
 end

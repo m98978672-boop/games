@@ -33,7 +33,7 @@ local RULES = {
 	{ key = "daze", times = 5, when = function(char) return Vitals.daze(char) > 0.3 end,
 		title = "Контузия", text = "Шатает, в ушах звон, прицел плывёт. Пройдёт за несколько секунд — спрячьтесь." },
 	{ key = "dirt", times = 6, when = function() return ViewModel.scoped and Optic.dirt > 0.4 and not Optic.isWiping() end,
-		title = "Стекло прицела грязное", text = "Не опуская прицел, нажмите F, чтобы протереть." },
+		title = "Стекло прицела грязное", text = "Не опуская прицел, нажмите X, чтобы протереть." },
 	{ key = "eye", times = 6, when = function() return ViewModel.scoped and Optic.tired > 0.68 end,
 		title = "Глаз устал", text = "Выйдите из прицела на секунду, и взгляд прояснится." },
 	{ key = "artery", times = 4, red = true, when = function() return State.attr("Artery") > 0 end,

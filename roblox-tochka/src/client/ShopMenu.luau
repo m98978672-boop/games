@@ -8,6 +8,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
 local Skins = require(Shared.Skins)
+local Classes = require(Shared.Classes)
 local Lang = require(Shared.Lang)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -19,7 +20,7 @@ local C, F = UI.C, UI.F
 local RIGHT, MID = Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
 
 local page, coins, note
-local data: any = { coins = 0, skins = {}, wear = {}, outfits = {}, outfit = {}, bids = {}, sales = {} }
+local data: any = { coins = 0, skins = {}, wear = {}, outfits = {}, outfit = {}, bids = {}, sales = {}, class = "Assault", classes = {}, jammer = 1 }
 local tabs, pages, current = {}, {}, "Skin"
 local gunAt, team = 1, "T"
 local shown: string? = nil
@@ -171,6 +172,49 @@ local function buildWear(p)
 	wearTab.view = Preview.new(p, 120, 54, 400, 372)
 	UI.text(p, 0, 430, 640, 26, "Форма видна всем и надевается, когда вы играете за эту сторону", 18, { TextColor3 = C.dim, TextXAlignment = MID })
 	wearTab.list = UI.box(p, 0, 464, 640, 340, { BackgroundTransparency = 1 })
+end
+
+-- Классы -----------------------------------------------------------------------------------------
+
+local classTab = { rows = {}, shown = nil :: string? }
+local function drawClasses()
+	clean(classTab.rows)
+	local see = classTab.shown or data.class
+	Preview.outfit(classTab.view, team, data.outfit[team], see, data.jammer)
+	for i, class in Classes.List do
+		local own, worn = class.Price == 0 or data.classes[class.Id], data.class == class.Id
+		local row = button(classTab.list, 0, (i - 1) * 134, 640, 126, "", 1, { BackgroundTransparency = if class.Id == see then 0 else 0.3, BackgroundColor3 = if class.Id == see then Color3.fromRGB(62, 58, 48) else C.raised }, function()
+			classTab.shown = class.Id
+			drawClasses()
+		end)
+		UI.box(row, 0, 0, 6, 126, { BackgroundColor3 = class.Color })
+		UI.text(row, 20, 6, 400, 30, class.Name, 23, { FontFace = F.bold })
+		local more = class.Id == "Jammer" and own
+		UI.text(row, 20, 38, if more then 400 else 606, 84, if more then class.Info2 else class.Info, 18, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+		if worn then
+			UI.text(row, 440, 6, 190, 30, "Выбран", 19, { FontFace = F.bold, TextColor3 = C.good, TextXAlignment = RIGHT })
+		else
+			act(row, 440, 5, 190, 32, if own then "Выбрать" else Lang.f("Купить: %s", money(class.Price)), own or data.coins >= class.Price, function()
+				classTab.shown = class.Id
+				Net.send("Shop", "Class", class.Id)
+			end)
+		end
+		if more then
+			if data.jammer >= 2 then
+				UI.text(row, 440, 80, 190, 34, "Очки 2 уровня", 18, { TextColor3 = C.good, TextXAlignment = RIGHT })
+			else
+				act(row, 440, 82, 190, 34, Lang.f("Очки 2: %s", money(class.Price2)), data.coins >= class.Price2, function()
+					Net.send("Shop", "Class", "Jammer", 2)
+				end)
+			end
+		end
+		table.insert(classTab.rows, row)
+	end
+end
+
+local function buildClasses(p)
+	classTab.view = Preview.new(p, 160, 0, 320, 250)
+	classTab.list = UI.box(p, 0, 260, 640, 540, { BackgroundTransparency = 1 })
 end
 
 -- Кейсы -------------------------------------------------------------------------------------------
@@ -381,6 +425,8 @@ function ShopMenu.draw()
 		drawSkins()
 	elseif current == "Wear" then
 		drawWear()
+	elseif current == "Class" then
+		drawClasses()
 	elseif current == "Case" then
 		drawCases()
 	else
@@ -422,9 +468,9 @@ function ShopMenu.step(dt: number)
 		return
 	end
 	angle += dt * 0.5
-	local view = if current == "Skin" then skinTab.view elseif current == "Wear" then wearTab.view elseif current == "Case" then caseTab.view else saleTab.view
+	local view = if current == "Skin" then skinTab.view elseif current == "Wear" then wearTab.view elseif current == "Class" then classTab.view elseif current == "Case" then caseTab.view else saleTab.view
 	if view.model then
-		Preview.look(view, if current == "Wear" then math.sin(angle) * 0.7 else math.sin(angle) * 0.5)
+		Preview.look(view, if current == "Wear" or current == "Class" then math.sin(angle) * 0.7 else math.sin(angle) * 0.5)
 	end
 	if noteTill > 0 and os.clock() > noteTill then
 		note.Text, noteTill = "", 0
@@ -435,14 +481,15 @@ function ShopMenu.build(p)
 	page = p
 	coins = UI.text(p, 0, 0, 330, 40, "", 28, { FontFace = F.bold, TextColor3 = C.T })
 	note = UI.text(p, 300, 0, 340, 40, "", 19, { TextXAlignment = RIGHT, TextWrapped = true })
-	for i, t in { { "Skin", "Оружие" }, { "Wear", "Бойцы" }, { "Case", "Кейсы" }, { "Sale", "Аукцион" } } do
-		tabs[t[1]] = button(p, (i - 1) * 162, 48, 154, 46, t[2], 20, { FontFace = F.bold }, function()
+	for i, t in { { "Skin", "Оружие" }, { "Wear", "Бойцы" }, { "Class", "Классы" }, { "Case", "Кейсы" }, { "Sale", "Аукцион" } } do
+		tabs[t[1]] = button(p, (i - 1) * 129, 48, 124, 46, t[2], 19, { FontFace = F.bold }, function()
 			choose(t[1])
 		end)
 		pages[t[1]] = UI.box(p, 0, 108, 640, 810, { BackgroundTransparency = 1, Visible = false })
 	end
 	buildSkins(pages.Skin)
 	buildWear(pages.Wear)
+	buildClasses(pages.Class)
 	buildCases(pages.Case)
 	buildSale(pages.Sale)
 	table.insert(Lang.changed, ShopMenu.draw)

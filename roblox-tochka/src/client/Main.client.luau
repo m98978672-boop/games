@@ -204,8 +204,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif key == K.Use or key == Enum.KeyCode.ButtonB then
 		actions.Use(true)
-	elseif key == K.Crouch or key == Enum.KeyCode.ButtonR3 then
+	elseif key == Enum.KeyCode.ButtonR3 then
 		Movement.toggleCrouch()
+	elseif key == K.Prone or key == Enum.KeyCode.DPadDown then
+		Movement.toggleProne()
+	elseif key == Enum.KeyCode.Space or key == Enum.KeyCode.ButtonA then
+		Movement.rise()
 	elseif key == K.Optic then
 		Gun.optic()
 	elseif key == K.Inspect then
@@ -228,6 +232,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		actions.Chat(true)
 	elseif key == K.Menu then
 		actions.Menu(true)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseWheel and State.alive and not State.pilot and not State.blocked() then
+		Gun.scroll(if input.Position.Z > 0 then -1 else 1)
 	end
 end)
 
@@ -271,6 +281,8 @@ Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: numb
 		FX.frag(pos, radius, seed or 1)
 	elseif kind == "Fuel" then
 		FX.fuel(pos, radius)
+	elseif radius == Config.Match.BlastRadius then
+		FX.charge(pos, radius)
 	else
 		FX.blast(pos, radius)
 	end

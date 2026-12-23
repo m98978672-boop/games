@@ -5,7 +5,7 @@
 	начало координат над пистолетной рукоятью. Строка детали:
 	{ группа, ширина, высота, длина, x, y, z, цвет, поворотX, поворотY, поворотZ, форма }
 	Группы: B — корпус, M — магазин, S — затвор, T — спуск, C — крышка, O — оптика,
-	D — светящаяся точка прицела, L — лента, P — кольцо и рычаг гранаты.
+	D — светящаяся точка прицела, L — лента, P — кольцо и рычаг гранаты, K — ноги сошек.
 	Форма: "x" / "y" / "z" — цилиндр вдоль оси.
 ]]
 local GunModels = {}
@@ -90,8 +90,10 @@ end
 
 local function bipod(z, y)
 	return {
-		{ "B", 1, 1, 22, -1.8, y - 0.6, z + 11, "dk", 0, 2, 0 },
-		{ "B", 1, 1, 22, 1.8, y - 0.6, z + 11, "dk", 0, -2, 0 },
+		{ "K", 1, 1, 22, -1.8, y - 0.6, z + 11, "dk", 0, 2, 0 },
+		{ "K", 1, 1, 22, 1.8, y - 0.6, z + 11, "dk", 0, -2, 0 },
+		{ "K", 2.4, 1.6, 2.4, -2.1, y - 0.7, z + 21.4, "bk", 0, 2, 0 }, -- «лапы»
+		{ "K", 2.4, 1.6, 2.4, 2.1, y - 0.7, z + 21.4, "bk", 0, -2, 0 },
 		{ "B", 4.6, 1.6, 2, 0, y, z, "dk" },
 		{ "B", 1.6, -y, 2, 0, y / 2, z, "dk" }, -- хомут на стволе
 	}
@@ -939,9 +941,16 @@ function GunModels.points(id: string): any
 			eject = v3(g.ej),
 			cover = g.cover and Vector3.new(0, g.cover[1], g.cover[2]) * SCALE or nil,
 			pistol = g.pistol == true,
+			legs = nil :: Vector3?,
 			grenade = g.grenade == true,
 			base = g.opt and g.opt[3] * SCALE or 0,
 		}
+		for _, row in g.parts do
+			if row[1] == "K" and row[4] == 22 then
+				g.pts.legs = Vector3.new(0, row[6] + 0.6, row[7] - 11) * SCALE -- шарнир сошек
+				break
+			end
+		end
 	end
 	return g.pts
 end

@@ -547,6 +547,39 @@ local function flare(pos: Vector3, color: Color3, bright: number, range: number,
 end
 
 --[[
+	Заряд на точке — главный взрыв игры: слепящая вспышка, кольцо пыли по земле, огненный шар,
+	который поднимается столбом, летящие балки, пожар на месте. Звук приходит позже света.
+]]
+function FX.charge(pos: Vector3, radius: number)
+	FX.blast(pos, radius)
+	flare(pos + Vector3.new(0, 6, 0), Color3.fromRGB(255, 214, 160), 40, 60, 1.6)
+	burst(pos, Vector3.yAxis, { tex = "fire_main.dds", color = Color3.fromRGB(255, 226, 160), to = Color3.fromRGB(196, 62, 16), size = 26, life = 1.3, speed = 46, count = 40, wide = 70, glow = 0.9, lit = 0, rise = 12, clear = 0.05 })
+	burst(pos + Vector3.new(0, 4, 0), Vector3.yAxis, { color = Color3.fromRGB(58, 50, 46), to = Color3.fromRGB(26, 24, 24), size = 34, life = 8, speed = 52, count = 42, wide = 26, rise = 7, clear = 0.05, drag = 2.2, grow = 1.4 })
+	burst(pos + Vector3.new(0, 1, 0), Vector3.yAxis, { color = Color3.fromRGB(146, 128, 106), to = Color3.fromRGB(96, 88, 80), size = 20, life = 4.5, speed = 110, count = 60, wide = 88, rise = 0.6, clear = 0.2, drag = 3.4, grow = 1.7 })
+	burst(pos + Vector3.new(0, 2, 0), Vector3.yAxis, { tex = "sparkles_main.dds", color = Color3.fromRGB(255, 190, 90), to = Color3.fromRGB(255, 90, 20), size = 1.2, life = 2.6, speed = 120, count = 90, wide = 80, glow = 1, lit = 0, rise = -26, drag = 0.8 })
+	-- ударная волна бежит по земле
+	local ring = newPart("Blast")
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Material = Enum.Material.ForceField
+	ring.Color = Color3.fromRGB(255, 240, 214)
+	ring.Size = Vector3.new(1.5, 6, 6)
+	ring.CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	TweenService:Create(ring, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.6, radius * 3.2, radius * 3.2), Transparency = 1 }):Play()
+	task.delay(0.6, ring.Destroy, ring)
+	for i = 1, 16 do -- тяжёлые обломки
+		local long = rng:NextNumber(1.2, 4)
+		FX.chip(pos + Vector3.new(0, 2, 0), spread(Vector3.yAxis, 0.9) * rng:NextNumber(50, 105), Vector3.new(0.3, 0.3, long), if i % 2 == 0 then Color3.fromRGB(74, 70, 66) else Color3.fromRGB(104, 74, 48), if i % 2 == 0 then Enum.Material.Metal else Enum.Material.Wood, { life = rng:NextNumber(5, 9), bounce = 0.3 })
+	end
+	for i = 1, 6 do -- догорает
+		local a = i / 6 * math.pi * 2
+		local at = pos + Vector3.new(math.cos(a), 0, math.sin(a)) * rng:NextNumber(3, radius * 0.35)
+		for k = 0, 9 do
+			task.delay(0.7 + k * 0.8 + i * 0.1, burst, at, Vector3.yAxis, { tex = "fire_main.dds", color = Color3.fromRGB(255, 176, 80), to = Color3.fromRGB(150, 40, 10), size = 4 - k * 0.25, life = 1, speed = 5, count = 5, wide = 20, glow = 0.8, lit = 0, rise = 6 })
+		end
+	end
+end
+
+--[[
 	Осколочная граната. У настоящей почти нет огня: миг вспышки, чёрно-серый выброс, кольцо пыли
 	по земле, столб, который потом сносит, и осколки, которые секут стены вокруг.
 ]]

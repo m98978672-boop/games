@@ -81,7 +81,7 @@ function Vitals.breath(char: Model?): (number, number)
 end
 
 function Vitals.canSprint(char: Model?): boolean
-	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and get(char, "Gut") < 0.8 and Vitals.daze(char) < 0.35 and (not char or (char:GetAttribute("Drag") or "") == "")
+	return not (char and char:GetAttribute("Prone")) and not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and get(char, "Gut") < 0.8 and Vitals.daze(char) < 0.35 and (not char or (char:GetAttribute("Drag") or "") == "")
 end
 
 --[[
@@ -92,8 +92,13 @@ function Vitals.cone(char: Model?, def, aiming: boolean, speed: number, crouch: 
 	local base = if aiming then def.Aim else def.Hip
 	local cone = base * (1 + math.clamp(speed / 14, 0, 1.4) * (if aiming then 1.7 else 0.8))
 	cone *= 1 + heat * (if aiming then 1.3 else 0.6)
-	if crouch then
+	if char and char:GetAttribute("Prone") then
+		cone *= 0.6
+	elseif crouch then
 		cone *= 0.72
+	end
+	if char and char:GetAttribute("Bipod") then
+		cone *= 0.55 -- сошки держат ствол
 	end
 	if air then
 		cone = cone * 1.6 + 1.5
@@ -115,7 +120,7 @@ function Vitals.isReeling(char: Model?): boolean
 	return get(char, "Reel") > 0
 end
 
-export type MoveFlags = { sprint: boolean?, crouch: boolean?, slow: boolean?, aim: boolean? }
+export type MoveFlags = { sprint: boolean?, crouch: boolean?, slow: boolean?, aim: boolean?, prone: boolean? }
 
 -- Разрешённая скорость. Клиент ставит её себе, античит сверяет с ней пройденный путь.
 function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
@@ -133,7 +138,9 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 		return 1
 	end
 	local base = move.Run
-	if flags.crouch then
+	if flags.prone then
+		base = move.Prone
+	elseif flags.crouch then
 		base = move.Crouch
 	elseif flags.slow then
 		base = move.Slow

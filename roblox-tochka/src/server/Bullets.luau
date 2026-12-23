@@ -48,7 +48,7 @@ end
 local function whiz(b, from: Vector3, to: Vector3)
 	for _, ent in Entities.list do
 		if ent.alive and ent ~= b.ent and ent.root and ent.team ~= b.ent.team and not b.scared[ent] then
-			local head = ent.root.Position + Pose.eye(ent.crouchK, ent.downK)
+			local head = Pose.eyeAt(ent.root, ent.crouchK, ent.downK, ent.leanK)
 			local dist = Ballistics.pointToSegment(head, from, to)
 			if dist < 7 then
 				b.scared[ent] = true

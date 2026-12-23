@@ -24,7 +24,7 @@ sight.FilterType = Enum.RaycastFilterType.Exclude
 sight.CollisionGroup = "Bullets"
 
 local function eyeOf(ent): Vector3
-	return ent.root.Position + Pose.eye(ent.crouchK, ent.downK)
+	return Pose.eyeAt(ent.root, ent.crouchK, ent.downK, ent.leanK)
 end
 
 local function ignores(): { Instance }

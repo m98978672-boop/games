@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Skins = require(Shared.Skins)
+local Classes = require(Shared.Classes)
 local Profile = require(script.Parent.Profile)
 local Auction = require(script.Parent.Auction)
 
@@ -66,6 +67,38 @@ function ACTIONS.Outfit(player, data, id)
 		say(player, "Куплено", true)
 		return true
 	end
+end
+
+-- Купить класс или выбрать купленный. amount = 2 — второй уровень очков глушителя
+function ACTIONS.Class(player, data, id, amount)
+	local class = Classes.get(id)
+	if not class then
+		return
+	end
+	local own = class.Price == 0 or data.classes[id] == true
+	if amount == 2 and class.Price2 then
+		if not own or data.jammer >= 2 then
+			return
+		elseif data.coins < class.Price2 then
+			say(player, "Не хватает жетонов", false)
+			return
+		end
+		data.coins -= class.Price2
+		data.jammer = 2
+		say(player, "Куплено", true)
+		return true
+	end
+	if not own then
+		if data.coins < class.Price then
+			say(player, "Не хватает жетонов", false)
+			return
+		end
+		data.coins -= class.Price
+		data.classes[id] = true
+	end
+	data.class = id
+	say(player, "Класс сменится со следующего раунда", true)
+	return true
 end
 
 function ACTIONS.Case(player, data, id)

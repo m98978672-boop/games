@@ -82,7 +82,7 @@ local function stepTop()
 		elseif mode.Id == "Hold" then
 			local by = match:GetAttribute("HoldBy")
 			bar = match:GetAttribute("Hold") or 0
-			text = if by == "Mixed" then "Точка оспаривается" elseif by == "T" then "Террористы держат точку" elseif by == "G" then "Правительство отбивает точку" else "Точка пуста"
+			text = if by == "Mixed" then "Точка оспаривается" elseif by == "T" then "Мятежники держат точку" elseif by == "G" then "Правительство отбивает точку" else "Точка пуста"
 			color = if by == "G" then C.G else C.T
 		end
 	end
@@ -215,7 +215,7 @@ local function stepAmmo()
 	ammo.name.Text = Lang.t(def.Name)
 	if def.Class == "Bomb" then
 		ammo.mag.Text, ammo.rest.Text = "", ""
-		ammo.mode.Text = Lang.t("Держите E на точке А или Б")
+		ammo.mode.Text = Lang.t("Держите F на точке А или Б")
 		return
 	end
 	if def.Class == "Grenade" then
@@ -392,6 +392,7 @@ local function buildUse()
 	use = { frame = f }
 	use.text = UI.text(f, 0, 0, 420, 30, "", 23, { TextXAlignment = MID })
 	use.yield = UI.text(f, 0, 34, 420, 30, "U — сдаться: вы один против отряда", 21, { TextXAlignment = MID, TextColor3 = C.T, Visible = false })
+	use.cry = UI.text(f, 0, 48, 420, 30, "F — позвать на помощь", 21, { TextXAlignment = MID, TextColor3 = C.T, Visible = false })
 	use.bar = UI.box(f, 50, 38, 320, 8, { BackgroundColor3 = Color3.fromRGB(20, 22, 21), BackgroundTransparency = 0.25 })
 	use.fill = UI.box(use.bar, 0, 0, 0, 8, { BackgroundColor3 = C.text })
 end
@@ -433,12 +434,13 @@ local function nearDrop(): Model?
 	return if dropFound and dropFound.Parent then dropFound else nil
 end
 
-local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж" }
+local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж", Treat = "Зашиваю рану" }
 local function stepUse()
 	local text, k = "", nil
 	local char, match = State.char, State.match
 	local phase = State.current()
 	local carried = if State.alive and char then State.attr("Out") > 0 else false
+	use.cry.Visible = carried and (char:GetAttribute("Carrier") or "") == "" and State.now() - State.attr("CryAt") > 3.5
 	if carried then
 		k = math.clamp((State.attr("Out") - State.now()) / Config.Care.Fade, 0, 1)
 		text = if (char:GetAttribute("Carrier") or "") ~= ""
@@ -447,10 +449,12 @@ local function stepUse()
 			else Lang.f("Вы ранены. Товарищ может вас поднять: %d с", math.max(0, math.ceil(State.attr("Out") - State.now())))
 	elseif State.alive and char and Carry.busy() then
 		k = 1 - math.clamp((State.now() - State.attr("DragAt")) / Config.Care.DragTime, 0, 1)
-		text = if char:GetAttribute("Shield") then "Отпустите ПКМ, чтобы тащить. F — бросить" else "Держите ПКМ — закрыться телом. F — бросить"
+		text = if char:GetAttribute("Shield") then "Отпустите ПКМ, чтобы тащить. X — бросить" else "Держите ПКМ — закрыться телом. X — бросить"
 	elseif State.alive and char then
 		local busy = char:GetAttribute("Busy") or ""
-		if busy ~= "" then
+		if (char:GetAttribute("Treated") or "") ~= "" then
+			text = "Медик зашивает вам рану: не двигайтесь"
+		elseif busy ~= "" then
 			k = math.clamp((State.now() - State.attr("BusyAt")) / math.max(0.1, State.attr("BusyLen")), 0, 1)
 			text = BUSY[busy] or ""
 		elseif phase == "Freeze" then
@@ -459,17 +463,19 @@ local function stepUse()
 			local bomb = match:GetAttribute("Bomb")
 			local body = Carry.target()
 			if char:GetAttribute("Bomb") and onSite() then
-				text = "Держите E, чтобы заложить заряд"
+				text = "Держите F, чтобы заложить заряд"
 			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
-				text = "Держите E, чтобы обезвредить"
+				text = "Держите F, чтобы обезвредить"
 			elseif body then
-				text = if not body.mate then "F — тащить"
-					elseif State.bandages > 0 then "Держите E — перевязать. F — тащить"
-					else "Нужен бинт. F — тащить"
+				text = if not body.mate then "X — тащить"
+					elseif State.bandages > 0 then "Держите F — перевязать. X — тащить"
+					else "Нужен бинт. X — тащить"
+			elseif Carry.patient() then
+				text = "Держите F — зашить рану"
 			else
 				local near = nearDrop()
 				if near then
-					text = Lang.f("E — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
+					text = Lang.f("F — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
 				elseif Trail.active() then
 					text = "Товарищ ранен: идите по стрелкам"
 				end
