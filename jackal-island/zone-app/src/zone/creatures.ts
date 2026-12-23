@@ -20,6 +20,8 @@ interface Part {
   /** swing amplitude and phase; `bob` parts nod instead */
   swing?: number;
   phase?: number;
+  /** part rotates into the weapon-aim pose while the mob is aiming (`aim`) */
+  aim?: boolean;
 }
 
 interface SpeciesInfo {
@@ -63,16 +65,31 @@ export interface Shot {
 /** Сколько стражников могут вести огонь одновременно — как «shooters» на «Нормальном» в классике. */
 export const MAX_SHOOTERS = 3;
 
-const humanoid = (o: { skin: string; shirt: string; pants: string; face: string[]; palette: Record<string, string>; reach?: boolean; extra?: Box[]; headExtra?: Box[] }): Part[] => [
+/** Угол подъёма правой руки со стволом на прицеле, радиан. */
+const AIM_ANGLE = 1.45;
+
+const humanoid = (o: { skin: string; shirt: string; pants: string; face: string[]; palette: Record<string, string>; reach?: boolean; rifle?: boolean; extra?: Box[]; headExtra?: Box[] }): Part[] => [
   { boxes: [px(-2, 12, 4, 12, 8, o.shirt), px(-2.05, 12, 4.1, 1.4, 8.1, "#2b2722"), ...(o.extra ?? [])], pivot: [0, 12, 0] },
   { boxes: [px(-4, 24, 8, 8, 8, o.skin), ...faceBoxes(o.face, o.palette, 24), ...(o.headExtra ?? [])], pivot: [0, 24, 0], swing: 0.06, phase: 0.5 },
   { boxes: [px(-2, 0, 4, 12, 3.9, o.pants, 2)], pivot: [0, 12, 2], swing: 0.65, phase: 0 },
   { boxes: [px(-2, 0, 4, 12, 3.9, o.pants, -2)], pivot: [0, 12, -2], swing: 0.65, phase: Math.PI },
-  ...[5.8, -5.8].map((z, i): Part =>
-    o.reach
+  ...[5.8, -5.8].map((z, i): Part => {
+    const part: Part = o.reach
       ? { boxes: [px(-1.5, 20.2, 5, 3.4, 3.4, o.shirt, z), px(3.5, 20.3, 8.5, 3.2, 3.2, o.skin, z)], pivot: [0, 22, z], swing: 0.1, phase: i * 2 }
-      : { boxes: [px(-1.7, 17, 3.4, 7, 3.4, o.shirt, z), px(-1.6, 12, 3.2, 5, 3.2, o.skin, z)], pivot: [0, 23, z], swing: 0.5, phase: i ? 0 : Math.PI },
-  ),
+      : { boxes: [px(-1.7, 17, 3.4, 7, 3.4, o.shirt, z), px(-1.6, 12, 3.2, 5, 3.2, o.skin, z)], pivot: [0, 23, z], swing: 0.5, phase: i ? 0 : Math.PI };
+    if (o.rifle && i === 0) {
+      // Автомат в правой руке: в покое ствол опущен вдоль ноги, прицеливание
+      // поднимает руку вперёд (part.aim), и ствол оказывается у трассера.
+      part.boxes = [
+        ...part.boxes,
+        px(-0.7, 6, 1.4, 11.5, 1.5, "#2b2c2e", 6.6),
+        px(-0.75, 15.5, 1.5, 3.5, 1.7, "#8a4a24", 6.6),
+        px(-3, 12.5, 2.3, 3, 1.5, "#3f4348", 6.6),
+      ];
+      part.aim = true;
+    }
+    return part;
+  }),
 ];
 
 const quadruped = (body: Box[], head: Box[], neck: V3, leg: { x: number; z: number; h: number; w: number; color: string }, tail: Box[], tailPivot: V3): Part[] => [
@@ -131,16 +148,10 @@ const INFO: Record<Species, SpeciesInfo> = {
       pants: "#4c5834",
       face: ["HHHHHHHH", "HHHHHHHH", "HHHHHHHH", "SSSSSSSS", "SWESSEWS", "SSSNNSSS", "SSSMMSSS", "SSSSSSSS"],
       palette: { H: "#4f5d2e", W: "#f4f4f4", E: "#2f2f2f", N: "#8d5b3e", M: "#6b3f2e" },
-      // Разгрузка, автомат за спиной (приклад, ствол, магазин) и подсумок на
-      // поясе: раньше на бедре торчала пара невнятных брусков, которые читались
-      // как «не то и не се» — теперь у стражника явно автомат за спиной.
-      extra: [
-        px(-2.6, 15, 5.2, 7.4, 8.3, "#3f4a2a"),
-        px(-1.4, 5.5, 2.8, 5, 1.8, "#8a4a24", -5.4),
-        px(-0.75, 10, 1.5, 15.5, 1.5, "#2b2c2e", -5.4),
-        px(-0.75, 11.5, 1.5, 4, 2.4, "#3f4348", -4.9),
-        px(2.1, 11.8, 2.2, 2.8, 2.6, "#4f5d2e", 2.6),
-      ],
+      // Разгрузка и подсумок на ремне; автомат — в правой руке (rifle ниже):
+      // в покое ствол опущен, при ответном огне стражник поднимает его.
+      extra: [px(-2.6, 15, 5.2, 7.4, 8.3, "#3f4a2a"), px(2.1, 11.8, 2.2, 2.8, 2.6, "#4f5d2e", 2.6)],
+      rifle: true,
       headExtra: [
         // A real helmet/cap volume: the old mob only painted the front of a
         // bare skin cube, leaving the top and sides looking bald.
@@ -244,6 +255,8 @@ export class Creature implements CollisionBody {
   private angered = false;
   /** задержка до первой очереди после вспышки */
   private reaction = 0;
+  /** 0..1 — плавный подъём оружия в прицельную позу (см. Part.aim) */
+  private aim = 0;
   private burstLeft = 0;
   private burstGap = 0;
   readonly info: SpeciesInfo;
@@ -358,6 +371,7 @@ export class Creature implements CollisionBody {
         this.angered = false;
         this.burstLeft = 0;
         this.reaction = 0;
+        this.aim = 0;
       }
       return 0;
     }
@@ -368,17 +382,22 @@ export class Creature implements CollisionBody {
     const gun = this.info.gun;
     const aggro = !!gun && this.angered && player !== null;
     const chase = (this.info.hostile || aggro) && d < (aggro ? gun!.range + 8 : 17) && player !== null && Math.abs(player.y - this.pos.y) < 5;
+    // Подъём оружия: стражник целится, пока игрок в зоне обстрела с прямой
+    // видимостью — ствол поднимается за ~0.1 с до первой очереди и опускается
+    // вне боя. Раньше рука стояла мёртво и выстрел шёл «из тела».
+    const aiming =
+      aggro && gun !== undefined && player !== null && d <= gun.range && Math.abs(player.y - this.pos.y) < 5 && this.losTo(player);
+    this.aim += ((aiming ? 1 : 0) - this.aim) * Math.min(1, dt * (aiming ? 11 : 6));
     if (chase) {
       this.wanted = Math.atan2(-dz, dx);
       if (aggro && gun && player) {
         // Ответный огонь: дойти до зоны обстрела, держать дистанцию,
         // после задержки — очередь из `burst` выстрелов (как «shooters» в классике).
-        const los = this.losTo(player);
-        const inRange = d <= gun.range && los;
+        const inRange = aiming;
         speed = inRange ? 0 : this.info.speed * 1.2;
         if (this.reaction > 0) this.reaction -= dt;
         if (!inRange) this.burstLeft = 0;
-        else if (this.reaction <= 0 && this.cooldown === 0 && this.burstLeft === 0 && budget.left > 0) {
+        else if (this.reaction <= 0 && this.cooldown === 0 && this.burstLeft === 0 && this.aim > 0.7 && budget.left > 0) {
           budget.left--;
           this.cooldown = gun.cooldown;
           this.burstLeft = gun.burst;
@@ -423,7 +442,17 @@ export class Creature implements CollisionBody {
   }
 
   private muzzle(out: THREE.Vector3) {
-    return out.set(this.pos.x, this.pos.y + this.info.height * 0.72, this.pos.z);
+    // Оружие опущено — дуло чуть впереди груди; ствол поднят (aim → 1) — дуло
+    // у конца ствола правой руки, чтобы трассер вылетал из оружия, а не из тела.
+    const f = this.aim;
+    const fx = Math.cos(this.yaw);
+    const fz = -Math.sin(this.yaw);
+    const rx = Math.sin(this.yaw);
+    const rz = Math.cos(this.yaw);
+    const ahead = (1.6 + f * 15.5) * UNIT;
+    const side = 6.6 * UNIT * f;
+    const h = this.info.height * (0.72 - 0.09 * f);
+    return out.set(this.pos.x + fx * ahead + rx * side, this.pos.y + h, this.pos.z + fz * ahead + rz * side);
   }
 
   /** прямая видимость до игрока: между дулом и целью нет блоков */
@@ -461,7 +490,7 @@ export class Creature implements CollisionBody {
   }
 
   write(batch: Batch) {
-    batch.push(this.pos, this.yaw, this.lift, this.phase, this.stride, this.hurt > 0 || this.dead > 0, this.dead);
+    batch.push(this.pos, this.yaw, this.lift, this.phase, this.stride, this.aim, this.hurt > 0 || this.dead > 0, this.dead);
   }
 }
 
@@ -497,7 +526,7 @@ class Batch {
     this.n = 0;
   }
 
-  push(pos: THREE.Vector3, yaw: number, lift: number, phase: number, stride: number, hurt: boolean, dead: number) {
+  push(pos: THREE.Vector3, yaw: number, lift: number, phase: number, stride: number, aim: number, hurt: boolean, dead: number) {
     if (dead > 1.1) return;
     const fall = Math.min(1, dead / 0.4);
     this.e.set(fall * fall * 1.5, yaw, 0);
@@ -505,7 +534,9 @@ class Batch {
     this.info.parts.forEach((p, k) => {
       const swing = p.swing ?? 0;
       const idle = k === 1 || swing <= 0.2 ? 1 : 0;
-      this.local.makeRotationZ(Math.sin(phase + (p.phase ?? 0)) * swing * Math.max(stride, idle * 0.6));
+      const swingRot = Math.sin(phase + (p.phase ?? 0)) * swing * Math.max(stride, idle * 0.6);
+      // рука со стволом плавно уходит из замаха в прицельную позу и обратно
+      this.local.makeRotationZ(p.aim ? swingRot + (AIM_ANGLE - swingRot) * aim : swingRot);
       this.local.setPosition(p.pivot[0] * UNIT, p.pivot[1] * UNIT, p.pivot[2] * UNIT);
       this.local.premultiply(this.base);
       this.meshes[k].setMatrixAt(this.n, this.local);
