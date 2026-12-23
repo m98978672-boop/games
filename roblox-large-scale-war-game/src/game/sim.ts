@@ -46,6 +46,7 @@ interface Ai {
   /** таймер земляных работ: окопы и укрепления */ dig: number;
   /** слот ровной траншеи (чередование влево-вправо от центра) */ slot: number;
   /** счётчик попыток доехать до воронки (недостижимую бросаем) */ tries: number;
+  /** таймер ожидания в колонне (заклинило — прорываемся) */ wait: number;
 }
 
 export interface Unit {
@@ -212,7 +213,7 @@ export class Sim {
       hp, max: hp, armor, spd: 0, turn: 1, r: (model.hx + model.hz) * 0.46, h: model.h, hx: model.hx, hz: model.hz,
       ty: 0, tp: 0, turret: !!model.piv.turret, tr: 1.7, gy: tp ? tp[1] : model.h * 0.6, ws: [], wi: 0, rg: 0, ra: 0, boost: 1, recoil: 0, shotAt: -9, mzI: 0,
       model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0,
-      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14), slot: 0, tries: 0 },
+      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14), slot: 0, tries: 0, wait: 0 },
     };
   }
 
@@ -895,7 +896,19 @@ export class Sim {
           const ang = Math.atan2(t.x - u.x, t.z - u.z) + side * 1.45;
           this.walk(u, Math.sin(ang), Math.cos(ang), 0.7, dt);
         } else this.walk(u, 0, 0, 0, dt);
-      } else { this.walk(u, dx, dz, thr * (t ? 0.85 : 1), dt); if (!busy) { const k = 6 * dt; u.yaw = wrap(u.yaw + clamp(wrap(Math.atan2(dx, dz) - u.yaw), -k, k)); u.tp *= 0.9; } }
+      } else {
+        let wx = dx, wz = dz;
+        // пехота не втыкается в стену — уходит боком вдоль препятствия
+        if (thr > 0.3) {
+          const dl = Math.hypot(wx, wz) || 1, px2 = u.x + (wx / dl) * (u.r + 1.7), pz2 = u.z + (wz / dl) * (u.r + 1.7);
+          if ((this.world.near(px2, pz2) ?? []).some((s) => !s.dead && s.kind !== 'bag' && u.y <= s.y + s.h - 0.4 && Math.abs(s.x - px2) < s.hx + u.r && Math.abs(s.z - pz2) < s.hz + u.r)) {
+            const ang = Math.atan2(wx, wz) + (a.off >= 0 ? 1 : -1) * 1.25;
+            wx = Math.sin(ang) * dl; wz = Math.cos(ang) * dl;
+          }
+        }
+        this.walk(u, wx, wz, thr * (t ? 0.85 : 1), dt);
+        if (!busy) { const k = 6 * dt; u.yaw = wrap(u.yaw + clamp(wrap(Math.atan2(wx, wz) - u.yaw), -k, k)); u.tp *= 0.9; }
+      }
     } else {
       const err = wrap(Math.atan2(dx, dz) - u.yaw);
       let turn = clamp(err * 2.4, -1, 1);
@@ -903,25 +916,28 @@ export class Sim {
       // зигзаг под огнём: машина не стоит мишенью
       if (t && fight && thr > 0) turn = clamp(turn + Math.sin(this.t * 1.9 + u.id * 1.7) * 0.5, -1, 1);
       if (a.back > 0) { a.back -= dt; thr = -0.8; turn = a.off > 0 ? 0.8 : -0.8; }
-      // обход стен: если впереди твёрдое препятствие — доворачиваем вдоль него, а не тараним
+      // обход стен: если впереди твёрдое препятствие — доворачиваем вдоль него мягко, не тараним
       if (thr > 0 && a.back <= 0) {
         const probe = u.hz + 4.5, hx2 = u.x + Math.sin(u.yaw) * probe, hz2 = u.z + Math.cos(u.yaw) * probe;
         const hit = (this.world.near(hx2, hz2) ?? []).find((s) => !s.dead && s.kind !== 'bag' && u.y <= s.y + s.h - 0.4 && Math.abs(s.x - hx2) < s.hx + u.hx && Math.abs(s.z - hz2) < s.hz + u.hz);
         if (hit) {
           const lat = (hit.x - u.x) * Math.cos(u.yaw) - (hit.z - u.z) * Math.sin(u.yaw);
           turn = Math.abs(lat) < 0.6 ? (a.off >= 0 ? 1 : -1) : lat > 0 ? -1 : 1;
-          thr = Math.max(thr, 0.6);
+          thr = Math.min(thr, 0.5); // не давим в стену — объезжаем
         }
       }
-      // не втыкаться в хвост колонны у ворот
+      // не втыкаться в хвост колонны у ворот; если колонна встала намертво — прорываемся
+      let queued = false;
       if (thr > 0) {
         const qx = u.x + Math.sin(u.yaw) * (u.hz + 4.2), qz = u.z + Math.cos(u.yaw) * (u.hz + 4.2);
         for (const f of this.units) {
           if (f === u || f.dead || f.team !== u.team || f.fm !== 'g' || Math.abs(f.speed) > 2.5) continue;
           if (Math.sin(f.yaw) * Math.sin(u.yaw) + Math.cos(f.yaw) * Math.cos(u.yaw) < 0.25) continue;
-          if (Math.hypot(f.x - qx, f.z - qz) < f.hx + 2.8) { thr = 0; break; }
+          if (Math.hypot(f.x - qx, f.z - qz) < f.hx + 2.8) { queued = true; break; }
         }
-      }
+        if (queued) { thr = 0; a.wait += dt; } else a.wait = 0;
+      } else a.wait = 0;
+      if (a.wait > 3.5) { a.wait = 0; a.back = 1.2; a.off = rr(-1, 1); a.stuckN++; } // рывок назад и вбок
       this.drive(u, thr, thr === 0 ? 0 : turn, dt);
     }
     if (thr > 0.3) {

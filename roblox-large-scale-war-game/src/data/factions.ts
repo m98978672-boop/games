@@ -94,4 +94,5 @@ export const GROUP_IDS = Object.keys(GROUPS) as GroupId[];
 /** Лимит на всю войну: 20 человек → 4 танка. */
 export const serverLimit = (g: GroupId, people: number) => Math.max(2, Math.floor(people / GROUPS[g].per));
 /** Лимит одной стороны: половина от общего. */
-export const teamLimit = (g: GroupId, people: number) => Math.floor(serverLimit(g, people) / 2);
+/** Лимиты на технику увеличены в 2 раза (по просьбе) */
+export const teamLimit = (g: GroupId, people: number) => Math.floor(serverLimit(g, people) / 2) * 2;

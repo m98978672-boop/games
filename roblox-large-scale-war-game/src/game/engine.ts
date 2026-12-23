@@ -252,6 +252,7 @@ export class Engine {
     if (/^Digit[1-3]$/.test(e.code)) this.selectWeapon(+e.code[5] - 1);
     if (e.code === 'KeyR') { if (this.mode === 'build') this.buildYaw += Math.PI / 2; else if (this.own) { this.sim.reload(this.own); this.audio.reload(this.own.ws[this.own.wi]?.d.reload ?? 1); } }
     if (e.code === 'KeyC') this.toggleObserve();
+    if (e.code === 'KeyV' && this.mode === 'unit' && this.own) this.fpv = !this.fpv; // вид от первого лица
   };
   private ndc(e: PointerEvent) { const b = this.canvas.getBoundingClientRect(); this.ptr.x = ((e.clientX - b.left) / b.width) * 2 - 1; this.ptr.y = 1 - ((e.clientY - b.top) / b.height) * 2; this.ptr.over = true; this.touch = e.pointerType === 'touch'; }
   private onDown = (e: PointerEvent) => { this.audio.start(); this.ndc(e); this.ptr.sx = e.clientX; this.ptr.sy = e.clientY; if (e.button === 0 && !this.touch) this.ptr.down = true; if (e.button === 2 || this.touch) this.ptr.drag = this.T; };
@@ -313,9 +314,25 @@ export class Engine {
     this.cam.position.set(this.focus.x + Math.sin(a) * d * 0.93, this.focus.y + d * (u.fm === 'p' ? 0.16 : 0.34), this.focus.z + Math.cos(a) * d * 0.93);
   }
 
+  /** вид от первого лица (клавиша V), пока игрок в машине */
+  private fpv = false;
   private camera(dt: number) {
     const t = this.oc.target, c = this.cam.position, u = this.own, w = this.sim.world;
     c.sub(this.shakeV);
+    if (this.mode === 'unit' && u && this.fpv) {
+      // вид от первого лица: камера на уровне глаз, взгляд идёт за курсором
+      const eh = u.fm === 'w' ? 1.58 : u.kind === 'veh' ? u.h + 0.45 : 0.9;
+      const pitch = clamp(this.ptr.y * 0.55, -0.55, 0.5), ce = new THREE.Vector3(u.x, u.y + eh, u.z);
+      const dir = new THREE.Vector3(Math.sin(u.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(u.yaw) * Math.cos(pitch));
+      c.copy(ce); t.copy(ce).addScaledVector(dir, 46);
+      const fl = Math.max(w.ground(c.x, c.z), 0) + 0.35;
+      if (c.y < fl) c.y = fl;
+      const s2 = this.fx.shake;
+      this.shakeV.set((Math.random() - 0.5) * s2, (Math.random() - 0.5) * s2, (Math.random() - 0.5) * s2);
+      c.add(this.shakeV);
+      this.cam.lookAt(t);
+      return;
+    }
     if (this.mode === 'unit' && u) {
       const p = this.unitTarget(u, new THREE.Vector3()), mv = p.clone().sub(t);
       c.add(mv); t.copy(p);
@@ -454,7 +471,7 @@ export class Engine {
       let v = this.views.get(u.id);
       if (!v) { v = new UnitView(u); this.views.set(u.id, v); this.scene.add(v.root); }
       const d = this.near(u.x, u.y, u.z);
-      v.root.visible = d < wide + 60;
+      v.root.visible = (u !== this.own || !this.fpv) && d < wide + 60; // в FPV своя модель не закрывает обзор
       if (!v.root.visible) continue;
       v.update(u, dt, this.sim.t, d > 260);
       if (d > 330) continue;
