@@ -12,6 +12,9 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local ViewModel = require(script.Parent.ViewModel)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Carry = require(script.Parent.Carry)
+local Yield = require(script.Parent.Yield)
+local Lang = require(Shared.Lang)
 
 local HUD = {}
 
@@ -51,7 +54,7 @@ local function stepTop()
 	top.scoreT.Text = tostring(match:GetAttribute("ScoreT") or 0)
 	top.scoreG.Text = tostring(match:GetAttribute("ScoreG") or 0)
 	top.time.TextColor3 = if phase == "Live" and (left < 15 or bomb == "Planted") then C.red else C.text
-	top.time.Text = if phase == "Live" and bomb == "Planted" then "ЗАРЯД" else UI.clock(left)
+	top.time.Text = if phase == "Live" and bomb == "Planted" then Lang.t("ЗАРЯД") else UI.clock(left)
 	local t, g = match:GetAttribute("AliveT") or 0, match:GetAttribute("AliveG") or 0
 	local size = Config.Bots.TeamSize
 	for i = 1, 8 do
@@ -62,12 +65,12 @@ local function stepTop()
 	end
 
 	local mode = Maps.Modes[match:GetAttribute("Mode")]
-	local text, bar, color = if mode then mode.Name .. " · раунд " .. (match:GetAttribute("Round") or 1) else "", nil, C.T
+	local text, bar, color = if mode then Lang.f("%s · раунд %d", mode.Name, match:GetAttribute("Round") or 1) else "", nil, C.T
 	if mode and phase == "Live" then
 		if mode.Id == "Bomb" then
 			if bomb == "Planted" then
 				local rest = (match:GetAttribute("BombEndsAt") or 0) - State.now()
-				text = ("Заряд на точке %s"):format(match:GetAttribute("BombSite") or "?")
+				text = Lang.f("Заряд на точке %s", match:GetAttribute("BombSite") or "?")
 				bar, color = math.clamp(rest / Config.Match.BombTime, 0, 1), C.red
 			elseif bomb == "Dropped" and State.team() == "T" then
 				text = "Заряд лежит на земле, подберите его"
@@ -79,7 +82,7 @@ local function stepTop()
 			color = if by == "G" then C.G else C.T
 		end
 	end
-	top.goal.Text = text
+	top.goal.Text = Lang.t(text)
 	top.bar.Visible = bar ~= nil
 	if bar then
 		top.fill.Size = UDim2.fromScale(bar, 1)
@@ -110,7 +113,7 @@ local function buildBody()
 		body.part[p[1]] = UI.box(f, p[2], p[3], p[4], p[5], { BackgroundColor3 = C.text, BackgroundTransparency = 0.25 })
 	end
 	body.hp = UI.text(f, 112, 84, 120, 60, "100", 58, { FontFace = F.bold })
-	body.armor = UI.text(f, 112, 140, 200, 26, "", 21, { TextColor3 = C.dim })
+	body.armor = UI.text(f, 112, 140, 408, 26, "", 21, { TextColor3 = C.dim })
 	body.note = UI.text(f, 112, 8, 400, 66, "", 20, { TextColor3 = C.text, TextYAlignment = Enum.TextYAlignment.Bottom, TextWrapped = true })
 	body.stamina = UI.box(f, 114, 80, 110, 3, { BackgroundColor3 = C.dim })
 end
@@ -130,8 +133,15 @@ local function stepBody()
 			table.insert(notes, EFFECT[zone])
 		end
 	end
-	if Vitals.isDown(State.char) then
+	if Vitals.isOut(State.char) then
+		notes = { "Тяжело ранен" }
+	elseif Vitals.isCrawling(State.char) then
+		notes = { "Ноги не держат: только ползком" }
+	elseif Vitals.isDown(State.char) then
 		notes = { "Сбит с ног" }
+	end
+	for i, note in notes do
+		notes[i] = Lang.t(note)
 	end
 	body.note.Text = table.concat(notes, "\n", 1, math.min(#notes, 3))
 	local hp = State.attr("HP")
@@ -139,7 +149,7 @@ local function stepBody()
 	body.hp.TextColor3 = if hp <= 30 then C.red else C.text
 	local armor = State.attr("Armor")
 	local vest = Weapons.vest(State.vest)
-	body.armor.Text = if vest and armor > 0 then ("%s  %d"):format(vest.Name, armor) else "Без брони"
+	body.armor.Text = (if vest and armor > 0 then ("%s  %d"):format(Lang.t(vest.Name), armor) else Lang.t("Без брони")) .. (if State.bandages > 0 then Lang.f("  ·  бинтов: %d (H)", State.bandages) else "")
 	body.stamina.Size = UDim2.fromOffset(110 * State.stamina, 3)
 	body.stamina.Visible = State.stamina < 0.98
 end
@@ -166,19 +176,19 @@ local function stepAmmo()
 		local w = State.slots[i]
 		if w and i ~= State.slot then
 			local d = Weapons.get(w.id)
-			table.insert(parts, i .. " " .. d.Name)
+			table.insert(parts, i .. " " .. Lang.t(d.Name))
 		end
 	end
-	ammo.name.Text = def.Name
+	ammo.name.Text = Lang.t(def.Name)
 	if def.Class == "Bomb" then
 		ammo.mag.Text, ammo.rest.Text = "", ""
-		ammo.mode.Text = "Держите E на точке А или Б"
+		ammo.mode.Text = Lang.t("Держите E на точке А или Б")
 		return
 	end
 	if def.Class == "Grenade" then
-		ammo.mag.Text, ammo.rest.Text = tostring(item.mag), "шт."
+		ammo.mag.Text, ammo.rest.Text = tostring(item.mag), Lang.t("шт.")
 		ammo.mag.TextColor3 = C.text
-		ammo.mode.Text = "ЛКМ — далеко, ПКМ — под ноги" .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
+		ammo.mode.Text = Lang.t("ЛКМ — далеко, ПКМ — под ноги") .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
 		return
 	end
 	local low = item.mag <= math.ceil(def.Mag * 0.2)
@@ -187,7 +197,7 @@ local function stepAmmo()
 	ammo.rest.Text = "/ " .. item.reserve
 	local fire = if def.Bolt then "ручной затвор" elseif def.Auto then "очередь" else "одиночный"
 	local sight = if def.Optic then (if State.optic then " · T: снять оптику" else " · T: поставить оптику") else ""
-	ammo.mode.Text = if State.attr("ReloadAt") > 0 then "Перезарядка" else fire .. sight .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
+	ammo.mode.Text = if State.attr("ReloadAt") > 0 then Lang.t("Перезарядка") else Lang.t(fire) .. Lang.t(sight) .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
 end
 
 -- Прицел строго в центре -------------------------------------------------------------------
@@ -262,16 +272,16 @@ local function pushFeed(data)
 		BackgroundColor3 = if own then Color3.fromRGB(58, 30, 24) else C.back, BackgroundTransparency = 0.25, Pad = { 12, 0 }, List = { "x", 9, "center" }, Parent = feed,
 	})
 	local function word(text, color, order)
-		UI.new("TextLabel", { Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, Text = text, TextSize = 20, TextColor3 = color, FontFace = F.bold, LayoutOrder = order, Parent = row })
+		UI.new("TextLabel", { Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, Text = text, Raw = true, TextSize = 20, TextColor3 = color, FontFace = F.bold, LayoutOrder = order, Parent = row })
 	end
 	if data.killer then
-		word(data.killer, teamColor(data.killerTeam), 1)
+		word(Lang.t(data.killer), teamColor(data.killerTeam), 1)
 		if data.helper then
-			word("+ " .. data.helper, C.dim, 2)
+			word("+ " .. Lang.t(data.helper), C.dim, 2)
 		end
 	end
-	word((if def then def.Name else CAUSE[data.weapon] or "—") .. (if data.wall then " · сквозь стену" else "") .. (if data.head then " · в голову" else ""), C.text, 3)
-	word(data.victim, teamColor(data.victimTeam), 4)
+	word(Lang.t(if def then def.Name else CAUSE[data.weapon] or "—") .. (if data.wall then Lang.t(" · сквозь стену") else "") .. (if data.head then Lang.t(" · в голову") else ""), C.text, 3)
+	word(Lang.t(data.victim), teamColor(data.victimTeam), 4)
 	task.delay(6, function()
 		row:Destroy()
 	end)
@@ -302,9 +312,9 @@ local function buildBanner()
 end
 
 function HUD.announce(title: string, sub: string?, kind: string?)
-	banner.title.Text = title
+	banner.title.Text = Lang.t(title)
 	banner.title.TextColor3 = if kind == "Deny" then C.red else teamColor(kind)
-	banner.sub.Text = sub or ""
+	banner.sub.Text = Lang.t(sub or "")
 	banner.hide = os.clock() + (if kind == "Deny" then 1.6 else 4)
 	Audio.ui(if kind == "Deny" then "deny" else "alarm")
 end
@@ -321,11 +331,11 @@ local function stepBanner()
 		final.line.BackgroundColor3 = teamColor(winner)
 		final.title.TextColor3 = teamColor(winner)
 		if phase == "MatchEnd" then
-			final.title.Text = if own then "Матч за вами" else "Матч проигран"
-			final.sub.Text = ("%s взяли %d раундов. Лучший боец: %s, %d"):format(Config.Teams[winner].Name, Config.Match.WinsToFinish, match:GetAttribute("Best") or "", match:GetAttribute("BestKills") or 0)
+			final.title.Text = Lang.t(if own then "Матч за вами" else "Матч проигран")
+			final.sub.Text = Lang.f("%s взяли %d раундов. Лучший боец: %s, %d", Config.Teams[winner].Name, Config.Match.WinsToFinish, match:GetAttribute("Best") or "", match:GetAttribute("BestKills") or 0)
 		else
-			final.title.Text = if own then "Раунд за вами" else "Раунд проигран"
-			final.sub.Text = match:GetAttribute("Reason") or ""
+			final.title.Text = Lang.t(if own then "Раунд за вами" else "Раунд проигран")
+			final.sub.Text = Lang.t(match:GetAttribute("Reason") or "")
 		end
 	end
 end
@@ -336,6 +346,7 @@ local function buildUse()
 	local f = UI.box(root, 0, 0, 420, 70, { Position = UDim2.new(0.5, 0, 0.5, 150), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1 })
 	use = { frame = f }
 	use.text = UI.text(f, 0, 0, 420, 30, "", 23, { TextXAlignment = MID })
+	use.yield = UI.text(f, 0, 34, 420, 30, "U — сдаться: вы один против отряда", 21, { TextXAlignment = MID, TextColor3 = C.T, Visible = false })
 	use.bar = UI.box(f, 50, 38, 320, 8, { BackgroundColor3 = Color3.fromRGB(20, 22, 21), BackgroundTransparency = 0.25 })
 	use.fill = UI.box(use.bar, 0, 0, 0, 8, { BackgroundColor3 = C.text })
 end
@@ -377,33 +388,49 @@ local function nearDrop(): Model?
 	return if dropFound and dropFound.Parent then dropFound else nil
 end
 
+local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж" }
 local function stepUse()
 	local text, k = "", nil
 	local char, match = State.char, State.match
 	local phase = State.current()
-	if State.alive and char then
+	local carried = if State.alive and char then State.attr("Out") > 0 else false
+	if carried then
+		k = math.clamp((State.attr("Out") - State.now()) / Config.Care.Fade, 0, 1)
+		text = if (char:GetAttribute("Carrier") or "") ~= ""
+			then "1 — «прикрывайся мной», 2 — «не надо»"
+			else Lang.f("Вы ранены. Товарищ может вас поднять: %d с", math.max(0, math.ceil(State.attr("Out") - State.now())))
+	elseif State.alive and char and Carry.busy() then
+		k = 1 - math.clamp((State.now() - State.attr("DragAt")) / Config.Care.DragTime, 0, 1)
+		text = if char:GetAttribute("Shield") then "Отпустите ПКМ, чтобы тащить. F — бросить" else "Держите ПКМ — закрыться телом. F — бросить"
+	elseif State.alive and char then
 		local busy = char:GetAttribute("Busy") or ""
 		if busy ~= "" then
 			k = math.clamp((State.now() - State.attr("BusyAt")) / math.max(0.1, State.attr("BusyLen")), 0, 1)
-			text = if busy == "Plant" then "Закладка заряда" else "Обезвреживание"
+			text = BUSY[busy] or ""
 		elseif phase == "Freeze" then
 			text = "B — закупка, V — быстрый чат"
 		elseif phase == "Live" then
 			local bomb = match:GetAttribute("Bomb")
+			local body = Carry.target()
 			if char:GetAttribute("Bomb") and onSite() then
 				text = "Держите E, чтобы заложить заряд"
 			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
 				text = "Держите E, чтобы обезвредить"
+			elseif body then
+				text = if not body.mate then "F — тащить"
+					elseif State.bandages > 0 then "Держите E — перевязать. F — тащить"
+					else "Нужен бинт. F — тащить"
 			else
 				local near = nearDrop()
 				if near then
-					text = ("E — подобрать %s  (%d / %d)"):format(near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
+					text = Lang.f("E — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
 				end
 			end
 		end
 	end
-	use.frame.Visible = text ~= ""
-	use.text.Text = text
+	use.yield.Visible = Yield.ready()
+	use.frame.Visible = text ~= "" or use.yield.Visible
+	use.text.Text = Lang.t(text)
 	use.bar.Visible = k ~= nil
 	use.fill.Size = UDim2.fromScale(k or 0, 1)
 end
@@ -441,7 +468,7 @@ local function stepScores()
 	end
 	local map = Maps.get(State.match:GetAttribute("Map"))
 	local mode = Maps.Modes[State.match:GetAttribute("Mode")]
-	scores.title.Text = ("%s · %s · %d : %d · до %d побед"):format(map and map.Name or "", mode and mode.Name or "", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0, Config.Match.WinsToFinish)
+	scores.title.Text = Lang.f("%s · %s · %d : %d · до %d побед", map and map.Name or "", mode and mode.Name or "", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0, Config.Match.WinsToFinish)
 	for _, team in { "T", "G" } do
 		local list = {}
 		for _, card in State.roster:GetChildren() do
@@ -458,7 +485,7 @@ local function stepScores()
 			if card then
 				local alive = card:GetAttribute("Alive")
 				local own = card:GetAttribute("UserId") == State.player.UserId
-				row.name.Text = card:GetAttribute("Name") .. (if card:GetAttribute("Bot") then "  бот" else "")
+				row.name.Text = Lang.t(card:GetAttribute("Name")) .. (if card:GetAttribute("Bot") then "  " .. Lang.t("бот") else "")
 				row.name.TextColor3 = if own then Color3.new(1, 1, 1) elseif alive then C.text else C.dim
 				row.name.FontFace = if own then F.bold else F.body
 				row.frame.BackgroundTransparency = if alive then 0.35 else 0.75
@@ -484,8 +511,8 @@ local function stepSpectator()
 	spectator.frame.Visible = on
 	if on then
 		local char = State.spectating
-		spectator.title.Text = if char then "Глазами бойца: " .. (char:GetAttribute("Nick") or "") else (if State.team() then "Вы выбыли" else "Вы появитесь в следующем раунде")
-		spectator.sub.Text = if char then "ЛКМ — следующий боец" .. spectator.killer else spectator.killer
+		spectator.title.Text = if char then Lang.f("Глазами бойца: %s", char:GetAttribute("Nick") or "") else Lang.t(if State.team() then "Вы выбыли" else "Вы появитесь в следующем раунде")
+		spectator.sub.Text = if char then Lang.t("ЛКМ — следующий боец") .. spectator.killer else spectator.killer
 	end
 end
 
@@ -522,7 +549,7 @@ function HUD.start()
 		local mine = State.card()
 		if mine and data.victimId == mine.Name then
 			local def = Weapons.get(data.weapon)
-			spectator.killer = if data.killer then ("  ·  вас выбил %s, %s"):format(data.killer, if def then def.Name else CAUSE[data.weapon] or "") else ""
+			spectator.killer = if data.killer then Lang.f("  ·  вас выбил %s, %s", data.killer, if def then def.Name else CAUSE[data.weapon] or "") else ""
 		end
 	end)
 	Net.on("Announce", HUD.announce)

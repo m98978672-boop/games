@@ -15,6 +15,7 @@ local Tracers = {}
 local AWAY = CFrame.new(0, -5000, 0)
 local flying = {}
 local spare = {}
+local rangAt = 0
 
 local world = RaycastParams.new()
 world.FilterType = Enum.RaycastFilterType.Exclude
@@ -64,6 +65,8 @@ function Tracers.fire(def, origin: Vector3, dir: Vector3, seed: number, muzzle: 
 		seed = seed,
 		power = def.Pen,
 		bounces = 0,
+		rico = 0,
+		max = Ballistics.MaxDistance,
 		own = own,
 		heard = own,
 		tail = muzzle,
@@ -123,16 +126,21 @@ local function advance(b, dt: number)
 		if not hit then
 			break
 		end
-		local what, power, thick = Ballistics.interact(hit, dir, b.power, b.seed + b.bounces)
+		local what, power, thick = Ballistics.interact(hit, dir, b.power, b.seed + b.bounces, b.rico)
 		b.bounces += 1
 		strike(b, hit, dir)
-		if what == "ricochet" and b.bounces < 4 then
+		if what == "ricochet" then
 			local out = Ballistics.reflect(dir, hit.Normal)
-			Audio.at(Sounds.Ricochet, hit.Position, { max = 110, min = 7 })
+			if os.clock() - rangAt > 0.12 then -- очередь по железу не сливается в сплошной звон
+				rangAt = os.clock()
+				Audio.at(Sounds.Ricochet, hit.Position, { max = 110, min = 7 })
+			end
 			FX.sparks(hit.Position, out)
-			vel = out * (vel.Magnitude * 0.6)
+			vel = out * (vel.Magnitude * Ballistics.RicochetSpeed)
+			b.rico += 1
+			b.max = math.min(b.max, b.dist + Ballistics.RicochetReach)
 			from = hit.Position + hit.Normal * 0.03
-			to = from + out * ((to - hit.Position).Magnitude * 0.6)
+			to = from + out * ((to - hit.Position).Magnitude * Ballistics.RicochetSpeed)
 			b.power = power
 			b.shift = Vector3.zero
 			b.tail = hit.Position
@@ -151,7 +159,7 @@ local function advance(b, dt: number)
 		end
 	end
 	b.pos, b.vel = to, vel
-	if b.dist > Ballistics.MaxDistance then
+	if b.dist > b.max then
 		b.dead = true
 	end
 end

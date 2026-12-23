@@ -14,6 +14,8 @@ local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local ViewModel = require(script.Parent.ViewModel)
 
+local Lang = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Lang)
+
 local BodyCam = {}
 
 local root, screen, edges, glitch, hurt, black
@@ -362,7 +364,7 @@ function BodyCam.start()
 		black.BackgroundTransparency = 0
 		local team = State.team()
 		local number = Players.LocalPlayer.UserId % 9000 + 1000
-		unit.Text = ("КАМ %d  /  %s"):format(math.abs(number), if team then Config.Teams[team].Short else "—")
+		unit.Text = Lang.f("КАМ %d  /  %s", math.abs(number), if team then Config.Teams[team].Short else "—")
 	end)
 	State.Died:Connect(function()
 		BodyCam.glitch(1)

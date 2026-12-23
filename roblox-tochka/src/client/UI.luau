@@ -6,6 +6,8 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local Lang = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Lang)
+
 local UI = {}
 
 local function rgb(r, g, b)
@@ -53,7 +55,7 @@ function UI.new(class: string, props: { [string]: any }, children: { any }?): an
 	end
 	local parent = props.Parent
 	for key, value in props do
-		if key == "Parent" then
+		if key == "Parent" or key == "Raw" then
 			continue
 		elseif key == "Corner" then
 			local c = Instance.new("UICorner")
@@ -88,6 +90,8 @@ function UI.new(class: string, props: { [string]: any }, children: { any }?): an
 				l.VerticalAlignment = Enum.VerticalAlignment.Bottom
 			end
 			l.Parent = inst
+		elseif (key == "Text" or key == "PlaceholderText") and value ~= "" and not props.Raw then
+			Lang.bind(inst, key, value) -- надпись переводится и обновляется при смене языка
 		else
 			inst[key] = value
 		end

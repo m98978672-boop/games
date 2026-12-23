@@ -123,7 +123,7 @@ local function firstPerson(dt: number, camera: Camera)
 		* CFrame.Angles(
 			p.X + j.X * 0.05 + wild.X + breath - math.abs(cos) * 0.006 * run,
 			p.Y + j.Y * 0.05 + wild.Y,
-			p.Z + j.Z * 0.09 + roll.p + wild.Z + lean * 0.05 + sin * 0.008 * run + State.downK * 0.16
+			p.Z + j.Z * 0.09 + roll.p + wild.Z + lean * 0.05 + sin * 0.008 * run + math.min(State.downK, 1) * 0.16
 		)
 	camera.CFrame = cf
 	local fov = fieldOfView()
@@ -217,7 +217,7 @@ local function spectate(dt: number, camera: Camera)
 	spectator.yaw += d * k
 	spectator.pitch += ((char:GetAttribute("Pitch") or 0) - spectator.pitch) * k
 	local crouch = if char:GetAttribute("Crouch") then 1 else 0
-	local down = if (char:GetAttribute("DownUntil") or 0) > State.now() then 1 else 0
+	local down = if Vitals.isOut(char) or Vitals.isCrawling(char) then 2 elseif Vitals.isDown(char) then 1 else 0
 	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, Pose.eye(crouch, down).Y, 0)) * CFrame.Angles(0, spectator.yaw, 0) * CFrame.new(0, 0, -0.1) * CFrame.Angles(spectator.pitch, 0, 0)
 	camera.FieldOfView += (State.settings.fov - camera.FieldOfView) * math.min(1, dt * 8)
 end

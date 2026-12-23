@@ -26,7 +26,7 @@ local lastSent = 0
 local cook = nil :: any
 local function pull(soft: boolean)
 	local phase = State.current()
-	if cook or not State.alive or State.blocked() or phase ~= "Live" or os.clock() < ViewModel.readyAt or not State.item or State.item.mag <= 0 or (State.char:GetAttribute("Busy") or "") ~= "" then
+	if cook or not State.alive or Vitals.isOut(State.char) or (State.char:GetAttribute("Drag") or "") ~= "" or State.blocked() or phase ~= "Live" or os.clock() < ViewModel.readyAt or not State.item or State.item.mag <= 0 or (State.char:GetAttribute("Busy") or "") ~= "" then
 		return
 	end
 	local me = { soft = soft, ready = false, let = false }
@@ -144,6 +144,7 @@ local function canShoot(): boolean
 		and State.attr("ReloadAt") <= 0
 		and os.clock() >= ViewModel.readyAt
 		and State.sprintK < 0.45
+		and not Vitals.isOut(State.char)
 		and ViewModel.blocked < 0.62
 		and (State.char:GetAttribute("Busy") or "") == ""
 end
@@ -223,6 +224,7 @@ function Gun.start()
 		State.slot = data.slot
 		State.money = data.money
 		State.vest = data.vest
+		State.bandages, State.refund = data.bandages or 0, data.refund
 		local item = data.slots[data.slot] or nil
 		State.item = item
 		local def = item and Weapons.get(item.id)

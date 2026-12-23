@@ -73,6 +73,8 @@ local function create(name: string, player: Player?, team: string?)
 		reload = nil :: any,
 		readyAt = 0,
 		using = false,
+		bandages = 0,
+		nerve = if player then 1 else 0.7 + math.random() * 0.8, -- у ботов нервы разные
 	}
 	table.insert(Entities.list, ent)
 	return ent
@@ -116,10 +118,11 @@ function Entities.remove(ent)
 	ent.card:Destroy()
 end
 
+-- Те, кто стоит на ногах и воюет. Тяжелораненые сюда не входят
 function Entities.living(team: string?): { any }
 	local out = {}
 	for _, ent in Entities.list do
-		if ent.alive and (team == nil or ent.team == team) then
+		if ent.alive and not ent.out and (team == nil or ent.team == team) then
 			table.insert(out, ent)
 		end
 	end

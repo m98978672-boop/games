@@ -300,6 +300,15 @@ vest("PASGT", { Team = "G", Level = 1, Name = "PASGT", Price = 650, Absorb = 0.2
 vest("OTV", { Team = "G", Level = 2, Name = "Interceptor + шлем", Price = 1000, Absorb = 0.36, Armor = 75, Helmet = true, Weight = 0.97, Info = "Жилет с плитами и шлем с креплением под прибор." })
 vest("IOTV", { Team = "G", Level = 3, Name = "IOTV + шлем", Price = 1600, Absorb = 0.46, Armor = 110, Helmet = true, Weight = 0.93, Info = "Полная защита с боковыми плитами." })
 
+-- Бинт: не занимает руки, H — себе, E — лежащему товарищу
+list.BANDAGE = {
+	Id = "BANDAGE", Cat = 5, Class = "Medic", Name = "Бинт", Caliber = "", Price = 200, Carry = 2,
+	Damage = 0, Rpm = 60, Auto = false, Mag = 1, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
+	Weight = 1, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "H — перевязать себя. E рядом с раненым товарищем — поднять его на ноги.",
+}
+table.insert(order.T[5], "BANDAGE")
+table.insert(order.G[5], "BANDAGE")
+
 Weapons.List = list
 Weapons.Vests = vests
 Weapons.Order = order
@@ -315,6 +324,11 @@ end
 
 function Weapons.any(id: string?): any
 	return id and (list[id] or vests[id]) or nil
+end
+
+-- Ячейка, которую занимает предмет
+function Weapons.slot(def): number
+	return if def.Class == "Grenade" then def.Slot elseif def.Class == "Pistol" then 2 elseif def.Class == "Bomb" then 3 else 1
 end
 
 function Weapons.isPistol(def): boolean

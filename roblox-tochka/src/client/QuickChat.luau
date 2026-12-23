@@ -12,6 +12,8 @@ local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 
+local Lang = require(Shared.Lang)
+
 local QuickChat = {}
 local C, F = UI.C, UI.F
 local root, screen, panel, box, log
@@ -119,7 +121,7 @@ function QuickChat.start()
 	Net.on("Radio", function(name: string, team: string, index: number, char: Model?)
 		local phrase = Phrases.get(index)
 		if phrase then
-			push(name, team, phrase.Text, "рация")
+			push(Lang.t(name), team, Lang.t(phrase.Text), Lang.t("рация"))
 			Audio.ui("radio")
 		end
 	end)
@@ -141,7 +143,7 @@ function QuickChat.start()
 					team = card:GetAttribute("Team")
 				end
 			end
-			push(if player then player.DisplayName else source.Name, team, message.Text, "всем")
+			push(if player then player.DisplayName else source.Name, team, message.Text, Lang.t("всем"))
 		end
 	end)
 end

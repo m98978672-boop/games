@@ -9,16 +9,6 @@ local Vitals = {}
 
 Vitals.Zones = { "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR" }
 
-Vitals.ZoneNames = {
-	Head = "Голова",
-	Chest = "Грудь",
-	Stomach = "Живот",
-	ArmL = "Левая рука",
-	ArmR = "Правая рука",
-	LegL = "Левая нога",
-	LegR = "Правая нога",
-}
-
 -- Множитель урона по зонам
 Vitals.Damage = { Head = 3.6, Chest = 1, Stomach = 1.15, ArmL = 0.62, ArmR = 0.62, LegL = 0.58, LegR = 0.58 }
 
@@ -54,8 +44,18 @@ function Vitals.aimTime(char: Model?): number
 	return 1 + get(char, "ArmL") * 0.45 + get(char, "ArmR") * 0.55
 end
 
+-- Тяжелоранен: лежит и ждёт перевязку. В атрибуте — время, когда он умрёт
+function Vitals.isOut(char: Model?): boolean
+	return get(char, "Out") > 0
+end
+
+-- Ноги не держат до конца раунда: только ползком, но стрелять можно
+function Vitals.isCrawling(char: Model?): boolean
+	return char ~= nil and char:GetAttribute("Crawl") == true
+end
+
 function Vitals.isDown(char: Model?): boolean
-	return get(char, "DownUntil") > workspace:GetServerTimeNow()
+	return get(char, "DownUntil") > workspace:GetServerTimeNow() or Vitals.isOut(char) or Vitals.isCrawling(char)
 end
 
 function Vitals.isLimping(char: Model?): boolean
@@ -63,7 +63,7 @@ function Vitals.isLimping(char: Model?): boolean
 end
 
 function Vitals.canSprint(char: Model?): boolean
-	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7
+	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and (not char or (char:GetAttribute("Drag") or "") == "")
 end
 
 --[[
@@ -94,7 +94,11 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	if char and char:GetAttribute("Frozen") then
 		return 0
 	end
-	if Vitals.isDown(char) then
+	if Vitals.isOut(char) then
+		return move.Fade
+	elseif Vitals.isCrawling(char) then
+		return move.Crawl
+	elseif Vitals.isDown(char) then
 		return move.Down
 	end
 	local base = move.Run
@@ -111,7 +115,8 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	local worst = math.max(get(char, "LegL"), get(char, "LegR"))
 	local other = math.min(get(char, "LegL"), get(char, "LegR"))
 	local wound = 1 - worst * 0.42 - other * 0.18 - get(char, "Stomach") * 0.1
-	return base * weight * math.max(0.3, wound)
+	local load = if not char or (char:GetAttribute("Drag") or "") == "" then 1 elseif char:GetAttribute("Shield") then 0.42 else 0.55
+	return base * weight * math.max(0.3, wound) * load
 end
 
 return Vitals

@@ -30,6 +30,9 @@ local Weather = require(Client:WaitForChild("Weather"))
 local Touch = require(Client:WaitForChild("Touch"))
 local Guard = require(Client:WaitForChild("Guard"))
 local Nades = require(Client:WaitForChild("Nades"))
+local Carry = require(Client:WaitForChild("Carry"))
+local Yield = require(Client:WaitForChild("Yield"))
+local Poll = require(Client:WaitForChild("Poll"))
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -114,6 +117,21 @@ local actions = {
 			Net.send("Use", on)
 		end
 	end,
+	Heal = function(on: boolean)
+		if State.alive and not State.blocked() then
+			Net.send("Heal", on)
+		end
+	end,
+	Grab = function(on: boolean)
+		if on and not State.blocked() and not Carry.press() then
+			ViewModel.inspect()
+		end
+	end,
+	Yield = function(on: boolean)
+		if on and not State.blocked() then
+			Yield.press()
+		end
+	end,
 	Chat = function(on: boolean)
 		if on and not State.menu then
 			QuickChat.toggle()
@@ -146,18 +164,26 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			Cam.nextTarget()
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or key == Enum.KeyCode.ButtonL2 then
-		if not State.blocked() then
+		if State.blocked() then
+			return
+		elseif Carry.busy() then
+			Carry.shield(true)
+		else
 			Gun.aim(true)
 		end
 	elseif DIGITS[key] then
 		local n = DIGITS[key]
-		if not Buy.digit(n) and not QuickChat.digit(n) and n <= 6 then
+		if not Buy.digit(n) and not QuickChat.digit(n) and not Carry.digit(n) and n <= 6 then
 			Gun.equip(n)
 		end
 	elseif key == Enum.KeyCode.Return then
 		QuickChat.type()
 	elseif key == K.Reload or key == Enum.KeyCode.ButtonX then
-		Gun.reload()
+		if State.buy then
+			Buy.refund()
+		else
+			Gun.reload()
+		end
 	elseif key == K.Use or key == Enum.KeyCode.ButtonB then
 		actions.Use(true)
 	elseif key == K.Crouch or key == Enum.KeyCode.ButtonR3 then
@@ -165,7 +191,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	elseif key == K.Optic then
 		Gun.optic()
 	elseif key == K.Inspect then
-		ViewModel.inspect()
+		actions.Grab(true)
+	elseif key == K.Heal then
+		actions.Heal(true)
+	elseif key == K.Yield then
+		actions.Yield(true)
 	elseif key == K.Swap or key == Enum.KeyCode.ButtonY then
 		Gun.swap()
 	elseif key == K.Drop then
@@ -187,6 +217,9 @@ UserInputService.InputEnded:Connect(function(input)
 		Gun.release()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or key == Enum.KeyCode.ButtonL2 then
 		Gun.aim(false)
+		Carry.shield(false)
+	elseif key == K.Heal then
+		actions.Heal(false)
 	elseif key == K.Use or key == Enum.KeyCode.ButtonB then
 		actions.Use(false)
 	end
@@ -215,9 +248,18 @@ Net.on("Blast", function(pos: Vector3, radius: number, kind: string?)
 	end
 end)
 
+Net.on("Smash", FX.smash)
+State.match:GetAttributeChangedSignal("Phase"):Connect(function()
+	if State.current() == "Freeze" then
+		FX.newRound()
+		Ragdoll.stale()
+	end
+end)
+
 -- Кадр ------------------------------------------------------------------------------------------------------------
 
 UI.watch()
+Poll.start()
 Audio.preload()
 Characters.start()
 Cam.start()
@@ -232,6 +274,8 @@ QuickChat.start()
 Touch.start(actions)
 Guard.start()
 Nades.start()
+Carry.start()
+Yield.start()
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 RunService.PreSimulation:Connect(Characters.step)
@@ -256,6 +300,7 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	ViewModel.step(dt)
 	Tracers.step(dt)
 	Nades.step(dt)
+	Carry.step(dt)
 	FX.step(dt)
 	BodyCam.step(dt)
 	HUD.step(dt)

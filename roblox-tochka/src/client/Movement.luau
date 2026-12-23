@@ -62,7 +62,7 @@ function Movement.step(dt: number)
 	end
 
 	State.crouchK = approach(State.crouchK, if State.crouch then 1 else 0, dt * 10)
-	State.downK = approach(State.downK, if isDown then 1 else 0, dt * 7)
+	State.downK = approach(State.downK, if Vitals.isOut(char) or Vitals.isCrawling(char) then 2 elseif isDown then 1 else 0, dt * 7)
 	State.sprintK = approach(State.sprintK, if State.sprint then 1 else 0, dt * 9)
 
 	local vest = Weapons.vest(State.vest)

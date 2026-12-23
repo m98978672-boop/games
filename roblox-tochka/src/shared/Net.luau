@@ -26,6 +26,12 @@ local CHANNELS = {
 	Leave = RELIABLE,
 	Say = RELIABLE,
 	Settings = RELIABLE,
+	Refund = RELIABLE,
+	Heal = RELIABLE,
+	Drag = RELIABLE,
+	Shield = RELIABLE,
+	Plea = RELIABLE,
+	Yield = RELIABLE,
 	-- в обе стороны
 	Pulse = RELIABLE,
 	-- сервер → клиент
@@ -44,6 +50,11 @@ local CHANNELS = {
 	NadeEnd = RELIABLE,
 	Flash = RELIABLE,
 	LastWords = RELIABLE,
+	Smash = RELIABLE,
+	Out = RELIABLE,
+	Load = RELIABLE,
+	Speech = RELIABLE,
+	Blackout = RELIABLE,
 	Profile = RELIABLE,
 	Setback = RELIABLE,
 	-- приманки: честный клиент их никогда не вызывает, см. AntiCheat

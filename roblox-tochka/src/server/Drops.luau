@@ -27,7 +27,7 @@ end
 
 function Drops.spawn(w, at: CFrame, push: Vector3)
 	local def = Weapons.get(w.id)
-	if not def or def.Class == "Bomb" or def.Class == "Grenade" then
+	if not def or def.Class == "Bomb" then
 		return
 	end
 	local model = GunModels.world(w.id, if w.optic and def.Optic then def.Optic.Kind else nil)
@@ -38,7 +38,7 @@ function Drops.spawn(w, at: CFrame, push: Vector3)
 	local handle = model.PrimaryPart :: BasePart
 	-- одна простая коробка вместо десятков деталей: физика почти бесплатна
 	local pts = GunModels.points(w.id)
-	local len = math.max(0.9, -pts.muzzle.Z + 0.8)
+	local len = if def.Class == "Grenade" then 0.4 else math.max(0.9, -pts.muzzle.Z + 0.8)
 	local box = Instance.new("Part")
 	box.Name = "Box"
 	box.Size = Vector3.new(0.24, 0.55, len)
@@ -95,16 +95,23 @@ function Drops.fromBody(ent): boolean
 	return ent.slot == slot
 end
 
--- G: бросить оружие, чтобы отдать товарищу
+-- G: бросить то, что в руках, — оружие, пистолет, гранату по одной. Заряд бросает Objective
 function Drops.throw(ent)
 	local w, def = Arsenal.current(ent)
-	if not ent.alive or not ent.root or not w or ent.slot > 2 or def.Id == Weapons.Default[ent.team] then
+	if not ent.alive or not ent.root or not w or def.Class == "Bomb" or ent.using then
 		return
 	end
 	local slot = ent.slot
-	ent.inv[slot] = nil
+	if def.Class == "Grenade" and w.mag > 1 then
+		w.mag -= 1
+		w = { id = w.id, mag = 1, reserve = 0, optic = false, fresh = false }
+	else
+		ent.inv[slot] = nil
+	end
 	Drops.spawn(w, hands(ent), ent.root.CFrame.LookVector * 17 + Vector3.new(0, 9, 0))
-	Arsenal.best(ent)
+	if not ent.inv[slot] then
+		Arsenal.best(ent)
+	end
 	Arsenal.sync(ent)
 end
 
@@ -122,23 +129,48 @@ function Drops.near(pos: Vector3, reach: number, want: ((any) -> boolean)?)
 end
 
 function Drops.take(ent, chosen: any?): boolean
-	if not ent.alive or not ent.root or ent.using then
+	if not ent.alive or ent.out or ent.drag or not ent.root or ent.using then
 		return false
 	end
 	local d = chosen or Drops.near(ent.root.Position, REACH)
 	if not d or not d.model.Parent or (d.handle.Position - ent.root.Position).Magnitude > REACH + 1 then
 		return false
 	end
-	local slot = if Weapons.isPistol(Weapons.get(d.item.id)) then 2 else 1
+	local def = Weapons.get(d.item.id)
+	local slot = Weapons.slot(def)
 	local old = ent.inv[slot]
+	if old and def.Class == "Grenade" and old.id == d.item.id then
+		if old.mag >= def.Carry then
+			return false
+		end
+		remove(d)
+		old.mag += 1
+		Arsenal.sync(ent)
+		return true
+	end
 	remove(d)
 	if old then
 		Drops.spawn(old, hands(ent), ent.root.CFrame.LookVector * 5 + Vector3.new(0, 4, 0))
 	end
 	d.item.fresh = false
 	ent.inv[slot] = d.item
-	Arsenal.equip(ent, slot)
+	if def.Class == "Grenade" then
+		Arsenal.sync(ent)
+	else
+		Arsenal.equip(ent, slot)
+	end
 	return true
+end
+
+-- Забрать с земли именно эту вещь (возврат покупки)
+function Drops.reclaim(item): boolean
+	for _, d in Drops.list do
+		if d.item == item then
+			remove(d)
+			return true
+		end
+	end
+	return false
 end
 
 function Drops.clear()

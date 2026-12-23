@@ -12,6 +12,9 @@
 	  live   — выжить, самая частая: ходит от укрытия к укрытию, пугается, отступает, не лезет один на толпу;
 	  task   — выполнить задание: точка, заряд, удержание;
 	  psycho — редкая: бежит на звук выстрелов и не прячется.
+	Нервы: у каждого бота свои (ent.nerve). Свист пуль, крики раненых, темнота и одиночество копят страх.
+	       Спокойный мажет примерно каждую третью пулю, напуганный — больше половины: замирает, палит
+	       длинными очередями не целясь, прячется. Раненого товарища перевязывает, если есть бинт.
 	Приказ по рации (Bots.order) на время важнее собственной цели.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,6 +32,7 @@ local Objective = require(script.Parent.Objective)
 local Damage = require(script.Parent.Damage)
 local Nades = require(script.Parent.Nades)
 local Drops = require(script.Parent.Drops)
+local Care = require(script.Parent.Care)
 
 local Bots = {}
 
@@ -160,7 +164,7 @@ local function findTarget(ent, brain, now: number, dt: number)
 	local look = CFrame.Angles(0, brain.yaw, 0).LookVector
 	local best, bestScore, bestPoint, bestHead = nil, math.huge, nil, false
 	for _, foe in Entities.list do
-		if not foe.alive or foe.team == ent.team or not foe.root then
+		if not foe.alive or foe.out or foe.team == ent.team or not foe.root then
 			brain.notice[foe] = nil
 			continue
 		end
@@ -182,6 +186,9 @@ local function findTarget(ent, brain, now: number, dt: number)
 			rate *= 0.7 + math.min(speed, 16) * 0.035
 			if onlyHead or foe.state.crouch then
 				rate *= 0.6
+			end
+			if World.isDark(foe.root.Position) and dist > 12 and now - (foe.shotAt or 0) > 0.6 then
+				rate *= 0.35 -- в темноте силуэт не виден, выдаёт только вспышка
 			end
 			if brain.memory[foe] and now - brain.memory[foe].at < 4 then
 				rate *= 1.8 -- бот ждал его именно тут
@@ -738,9 +745,17 @@ local function think(ent, brain, now: number)
 			brain.target = target
 			brain.fails = 0
 			local skill = Config.Bots.Skill
-			brain.reactAt = now + (0.34 - skill * 0.2 + math.random() * 0.22) * (1 + ent.stress * 0.5)
-			-- первые пули почти всегда идут мимо, потом бот пристреливается
-			local first = 5.2 - skill * 3.2 + ent.stress * 1.5
+			brain.reactAt = now + (0.34 - skill * 0.2 + math.random() * 0.22) * (1 + ent.stress * 0.9)
+			-- первые пули часто идут мимо, потом бот пристреливается
+			local first = 4.1 - skill * 3.2 + ent.stress * ent.stress * 4.5
+			if ent.stress > 0.6 and math.random() < 0.4 then
+				-- нервы сдали: кто-то цепенеет, кто-то палит не целясь
+				if math.random() < 0.45 then
+					brain.freezeUntil = now + 0.5 + math.random() * 0.9
+				else
+					brain.panicUntil = now + 1 + math.random()
+				end
+			end
 			if brain.lastFoe == target and now - (brain.seenAt or 0) < 2.5 then
 				first *= 0.5 -- тот же враг выглянул снова
 			end
@@ -764,6 +779,15 @@ local function think(ent, brain, now: number)
 		brain.hunt = now + 9
 	end
 
+	-- один, темно, враг где-то рядом: страх копится сам
+	if ent.stress < 0.5 and brain.mood ~= "psycho" and now > (brain.fearAt or 0) then
+		brain.fearAt = now + 1
+		local foes, mates = odds(ent, brain, now)
+		if mates == 0 or World.isDark(ent.root.Position) then
+			Damage.scare(ent, 0.035 + foes * 0.05)
+		end
+	end
+
 	local bomb = Objective.bomb
 	local crouch, sprint, aim = false, false, false
 
@@ -771,7 +795,12 @@ local function think(ent, brain, now: number)
 		if ent.using then
 			Objective.stopUse(ent)
 		end
-		crouch, sprint, aim = fight(ent, brain, def, now)
+		if now < (brain.freezeUntil or 0) then
+			ent.hum:MoveTo(ent.root.Position)
+			crouch = true
+		else
+			crouch, sprint, aim = fight(ent, brain, def, now)
+		end
 	else
 		local root = ent.root.Position
 		local note = recall(brain, root, now, 6)
@@ -805,7 +834,38 @@ local function think(ent, brain, now: number)
 			end
 		end
 		local using = false
-		if Objective.mode == "Bomb" and Objective.live then
+		-- товарищ лежит и кричит: перевязать, если рядом не ждут враги
+		local mate = if ent.bandages > 0 and brain.mood ~= "psycho" and bomb.carrier ~= ent and bomb.worker ~= ent and not (ent.team == "G" and bomb.state == "Planted") and now > (brain.careAt or 0) then Care.fallenNear(ent, 60) else nil
+		if mate then
+			local gap = (mate.root.Position - root).Magnitude
+			if gap < Config.Care.Reach - 1.5 then
+				drop(brain)
+				ent.hum:MoveTo(root)
+				if not ent.using then
+					Care.use(ent)
+				end
+				using, crouch = ent.using, true
+			elseif not brain.pathing and (brain.saving ~= mate or not brain.path) then
+				if brain.saving == mate and brain.fails > 1 then
+					brain.careAt = now + 8 -- не дойти
+				else
+					brain.saving = mate
+					goTo(ent, brain, mate.root.Position)
+				end
+			end
+		else
+			brain.saving = nil
+			if ent.bleed > 6 and ent.hp < 60 and not note and Care.heal(ent) then
+				ent.hum:MoveTo(root)
+				drop(brain)
+				using, crouch = true, true
+			elseif ent.use and ent.use.kind == "Heal" then
+				using, crouch = true, true
+			end
+		end
+		if using then
+			-- руки заняты бинтом
+		elseif Objective.mode == "Bomb" and Objective.live then
 			if bomb.carrier == ent and (World.inZone("SiteA", ent.root.Position) or World.inZone("SiteB", ent.root.Position)) then
 				if brain.path == nil or World.inZone(Objective.plan, ent.root.Position) then
 					ent.hum:MoveTo(ent.root.Position)
@@ -869,6 +929,8 @@ local function think(ent, brain, now: number)
 						goTo(ent, brain, spot)
 					end
 				end
+			elseif mate then
+				-- идёт к раненому
 			elseif order then
 				if order.kind == "follow" and order.who.root then
 					local gap = flat(order.who.root.Position - root).Magnitude
@@ -989,7 +1051,7 @@ local function shoot(ent, brain, now: number)
 		end
 		return
 	end
-	if not brain.sees or not brain.target.alive or not brain.target.root or now < (brain.reactAt or 0) or now < brain.nextShot then
+	if not brain.sees or not brain.target.alive or not brain.target.root or now < (brain.reactAt or 0) or now < brain.nextShot or now < (brain.freezeUntil or 0) then
 		return
 	end
 	local eye = eyeOf(ent)
@@ -1007,7 +1069,12 @@ local function shoot(ent, brain, now: number)
 	want += vel * (dist / def.Speed) * (0.5 + math.random() * 0.6)
 
 	-- дрожь рук поверх ошибки прицеливания
-	local shake = 0.55 + (1 - Config.Bots.Skill) * 0.9 + ent.stress * 0.9 + vel.Magnitude * 0.035
+	-- страх растёт в прицеле не прямо, а круто: лёгкое волнение почти не мешает, ужас ломает всё
+	local shake = 0.3 + (1 - Config.Bots.Skill) * 0.55 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03
+	local panic = now < (brain.panicUntil or 0)
+	if panic then
+		shake += 3.5
+	end
 	if brain.onlyHead then
 		shake *= 2.3 -- в торчащую голову попасть трудно
 	end
@@ -1038,7 +1105,7 @@ local function shoot(ent, brain, now: number)
 		if not def.Auto then
 			brain.nextShot = now + math.max(gap, 0.3) + math.random() * (if def.Bolt then 0.5 else 0.3)
 		else
-			local limit = if dist > 70 then 3 elseif def.Class == "MG" then 11 elseif dist < 22 then 9 else 5
+			local limit = if panic then 14 elseif dist > 70 then 3 elseif def.Class == "MG" then 11 elseif dist < 22 then 9 else 5
 			if brain.burst >= limit then
 				brain.burst = 0
 				brain.nextShot = now + (if dist < 22 then 0.2 else 0.4) + math.random() * 0.45
@@ -1073,8 +1140,11 @@ function Bots.step(dt: number, frozen: boolean)
 			Bots.reset(ent)
 			brain = brains[ent]
 		end
-		if frozen then
+		if frozen or ent.out then
 			ent.hum.WalkSpeed = 0
+			if ent.out then
+				brain.target, brain.point, brain.path = nil, nil, nil
+			end
 			continue
 		end
 		if now >= brain.thinkAt then
@@ -1091,7 +1161,7 @@ function Bots.step(dt: number, frozen: boolean)
 			end
 			if brain.sees and now > (brain.reactAt or 0) then
 				-- пристрелка: ошибка тает, но под огнём медленнее
-				local keep = math.exp(-dt * (0.9 + Config.Bots.Skill * 1.8) * (1 - ent.stress * 0.45))
+				local keep = math.exp(-dt * (1.5 + Config.Bots.Skill * 2.4) * (1 - ent.stress * 0.7))
 				brain.errYaw *= keep
 				brain.errPitch *= keep
 			end

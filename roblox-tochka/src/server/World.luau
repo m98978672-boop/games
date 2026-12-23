@@ -6,11 +6,14 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Maps = require(Shared.Maps)
 local AntiCheat = require(script.Parent.AntiCheat)
 local Bullets = require(script.Parent.Bullets)
+local Smash = require(script.Parent.Smash)
 
 local World = {}
 World.id = nil :: string?
 World.model = nil :: Model?
 World.zones = {} :: { [string]: { cf: CFrame, size: Vector3 } }
+World.dark = {} :: { Vector3 } -- середины участков, где свет не горит
+local DARK = 30
 World.spawns = { T = {}, G = {} } :: { [string]: { CFrame } }
 
 local function effect(class: string, name: string): any
@@ -74,6 +77,50 @@ function World.unload()
 	refreshIgnores()
 end
 
+-- Ночные карты: в нескольких местах лампы не горят, каждый матч в других
+local function blackout(model: Instance, count: number)
+	local lamps = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and Smash.lampOf(d) then
+			table.insert(lamps, d)
+		end
+	end
+	for _ = 1, 40 do
+		if #World.dark >= count or #lamps == 0 then
+			break
+		end
+		local at = lamps[math.random(1, #lamps)].Position
+		local far = true
+		for _, other in World.dark do
+			far = far and (other - at).Magnitude > DARK * 2
+		end
+		for _, side in World.spawns do -- базы освещены
+			far = far and (not side[1] or (side[1].Position - at).Magnitude > DARK * 1.4)
+		end
+		if far then
+			table.insert(World.dark, at)
+		end
+	end
+	for _, lamp in lamps do
+		if World.isDark(lamp.Position) then
+			(Smash.lampOf(lamp) :: Light).Enabled = false
+			if lamp.Material == Enum.Material.Neon then
+				lamp.Material = Enum.Material.SmoothPlastic
+				lamp.Color = Color3.fromRGB(52, 52, 54)
+			end
+		end
+	end
+end
+
+function World.isDark(pos: Vector3): boolean
+	for _, at in World.dark do
+		if (at - pos).Magnitude < DARK then
+			return true
+		end
+	end
+	return false
+end
+
 function World.load(id: string)
 	World.unload()
 	local source = ServerStorage:WaitForChild("Maps"):FindFirstChild(id)
@@ -93,7 +140,12 @@ function World.load(id: string)
 			end
 		end
 	end
+	table.clear(World.dark)
+	if Maps.get(id).Dark then
+		blackout(model, Maps.get(id).Dark)
+	end
 	model.Parent = workspace
+	Smash.scan(model)
 	World.model = model
 	World.id = id
 	applyLight(Maps.get(id).Light)

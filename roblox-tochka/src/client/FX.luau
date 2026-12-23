@@ -163,7 +163,7 @@ function FX.bleed(part: BasePart, at: CFrame, power: number)
 			FX.drops(cf.Position, cf.LookVector, 1, 4, 0.8)
 			task.wait(0.12)
 		end
-		if not part.Parent then
+		if not part.Parent or not Config.Gore.Pools then
 			return
 		end
 		ignore()
@@ -542,7 +542,7 @@ function FX.blast(pos: Vector3, radius: number)
 	for k = 0, 8 do
 		task.delay(k * 0.18, puff, pos + Vector3.new(rng:NextNumber(-4, 4), 2, rng:NextNumber(-4, 4)), Vector3.yAxis, Color3.fromRGB(62, 58, 55), 15, 5, 4.5, 14)
 	end
-	FX.puddle(pos, 16, Color3.fromRGB(26, 24, 23), 60)
+	FX.scorch(pos, 16)
 end
 
 -- Граната: резкая вспышка, осколки, столб пыли и копоть. Меньше и суше, чем заряд
@@ -575,7 +575,7 @@ function FX.frag(pos: Vector3)
 		local a = i * 1.57 + rng:NextNumber(0, 1)
 		task.delay(0.05 + i * 0.05, puff, pos + Vector3.new(0, 0.4, 0), Vector3.new(math.cos(a), 0.35, math.sin(a)), Color3.fromRGB(92, 87, 80), 6, 5, 2.2, 15)
 	end
-	FX.puddle(pos, 6.5, Color3.fromRGB(30, 28, 26), 60, Enum.Material.Slate)
+	FX.scorch(pos, 6.5)
 end
 
 function FX.flash(pos: Vector3)
@@ -599,7 +599,90 @@ function FX.flash(pos: Vector3)
 	puff(pos, Vector3.yAxis, Color3.fromRGB(226, 226, 222), 4.5, 8, 1.8, 7)
 end
 
+-- Подпалина держится три раунда. Рваный край — из лучей разной длины вокруг чёрного пятна
+local scorches = {}
+function FX.scorch(pos: Vector3, size: number)
+	ignore()
+	local floor = workspace:Raycast(pos + Vector3.new(0, 1.2, 0), Vector3.new(0, -9, 0), params)
+	if not floor or floor.Normal.Y < 0.7 then
+		return
+	end
+	local parts = {}
+	local base = CFrame.lookAt(floor.Position + floor.Normal * 0.02, floor.Position + floor.Normal, Vector3.xAxis)
+	local function blot(cf: CFrame, w: number, l: number, tone: number, clear: number)
+		local p = newPart("Scorch")
+		p.Shape = Enum.PartType.Block
+		p.Material = Enum.Material.Slate
+		p.Color = Color3.fromRGB(tone, tone, tone - 1)
+		p.Transparency = clear
+		p.Size = Vector3.new(w, l, 0.03)
+		p.CFrame = cf
+		table.insert(parts, p)
+	end
+	for i = 0, 3 do
+		blot(base * CFrame.new(0, 0, -i * 0.004) * CFrame.Angles(0, 0, i * 0.785 + 0.2), size * 0.42, size * 0.42, 14, 0.06)
+	end
+	for i = 1, 14 do
+		local a = i / 14 * 6.283 + rng:NextNumber(-0.2, 0.2)
+		local l = size * rng:NextNumber(0.16, 0.34)
+		blot(base * CFrame.Angles(0, 0, a) * CFrame.new(0, size * 0.18 + l / 2, -0.016 - i * 0.002), size * rng:NextNumber(0.05, 0.12), l, 22, rng:NextNumber(0.25, 0.55))
+	end
+	table.insert(scorches, { parts = parts, round = State.match:GetAttribute("Round") or 1 })
+end
+
+function FX.newRound()
+	local round = State.match:GetAttribute("Round") or 1
+	for i = #scorches, 1, -1 do
+		if round >= scorches[i].round + 3 or round < scorches[i].round or #scorches > 14 and i == 1 then
+			for _, p in scorches[i].parts do
+				p:Destroy()
+			end
+			table.remove(scorches, i)
+		end
+	end
+end
+
+-- Разлетевшееся хрупкое: { CFrame, Size, Color } на каждую деталь
+local DUST = { wood = Color3.fromRGB(150, 124, 92), tile = Color3.fromRGB(196, 194, 186) }
+local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood = Enum.Material.Wood, tile = Enum.Material.CeramicTiles }
+function FX.smash(kind: string, list: { any }, dir: Vector3)
+	local heard = 0
+	for _, item in list do
+		local cf, size, color = item[1], item[2], item[3]
+		local pos = cf.Position
+		if heard < 3 then
+			heard += 1
+			Audio.at(Sounds.Impact[if kind == "wood" then "wood" elseif kind == "tile" then "stone" else "glass"], pos, { max = 150, min = 9, volume = if size.Magnitude > 4 then 1.5 else 1, pitch = rng:NextNumber(0.85, 1.15) })
+		end
+		-- дальше ста метров хватает пары кусков, вблизи лист рассыпается целиком
+		local area = size.Magnitude
+		local count = math.clamp(math.floor(area * area * 0.9), 1, if tooFar(pos) then 3 elseif #list > 8 then 6 else 22)
+		if area < 2.4 and kind == "glass" then
+			count = 2
+		end
+		if DUST[kind] then
+			puff(pos, Vector3.yAxis, DUST[kind], 2.4, 5, 1, 6)
+		end
+		for n = 1, count do
+			local at = cf * Vector3.new(rng:NextNumber(-0.42, 0.42) * size.X, rng:NextNumber(-0.42, 0.42) * size.Y, rng:NextNumber(-0.42, 0.42) * size.Z)
+			local s = math.clamp(area / math.sqrt(count) * rng:NextNumber(0.25, 0.6), 0.07, 0.9)
+			local shape = if kind == "wood" then Vector3.new(s * 0.22, s * 0.12, s * 1.9) else Vector3.new(s, 0.05, s * rng:NextNumber(0.5, 1))
+			local push = if dir.Magnitude > 0 then dir * rng:NextNumber(1, 9) else rng:NextUnitVector() * rng:NextNumber(8, 26)
+			FX.chip(at, push + rng:NextUnitVector() * 2.4, shape, if kind == "lamp" then Color3.fromRGB(214, 218, 220) else color, MATTER[kind], { life = rng:NextNumber(1.6, 3.4), bounce = 0.22, spin = 7, sound = if n <= 2 and kind ~= "wood" then Sounds.Impact.glass else nil })
+		end
+		if kind == "lamp" then
+			FX.sparks(pos, Vector3.new(0, -1, 0))
+		end
+	end
+end
+
 function FX.clear()
+	for _, s in scorches do
+		for _, p in s.parts do
+			p:Destroy()
+		end
+	end
+	table.clear(scorches)
 	for _, p in folder:GetChildren() do
 		if p.Name == "Puddle" or p.Name == "Corpse" then
 			p:Destroy()

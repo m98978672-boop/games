@@ -14,6 +14,9 @@ local AntiCheat = require(script.Parent.AntiCheat)
 local Arsenal = {}
 Arsenal.canFire = false
 Arsenal.dropped = function(_ent, _item) end -- подставляет Match
+Arsenal.reclaim = function(_item): boolean -- забрать с земли брошенное при покупке, подставляет Match
+	return false
+end
 Arsenal.canBuy = function(_ent): boolean
 	return false
 end
@@ -39,6 +42,8 @@ function Arsenal.reset(ent)
 	ent.inv = { [2] = item(Weapons.Default[ent.team]) }
 	ent.vest = nil
 	ent.armor = 0
+	ent.bandages = 0
+	ent.bought = {}
 	ent.slot = 2
 end
 
@@ -51,6 +56,7 @@ function Arsenal.refill(ent)
 		end
 	end
 	ent.inv[3] = nil
+	ent.bought = {}
 	ent.blindUntil = 0
 	local vest = Weapons.vest(ent.vest)
 	ent.armor = if vest then vest.Armor else 0
@@ -71,7 +77,74 @@ function Arsenal.sync(ent)
 		slots = slots,
 		vest = ent.vest,
 		money = ent.money,
+		bandages = ent.bandages,
+		refund = Arsenal.refundable(ent),
 	})
+end
+
+-- Последняя покупка, которую ещё можно вернуть: вещь на месте и ею не пользовались
+local function last(ent)
+	local deals = ent.bought or {}
+	for i = #deals, 1, -1 do
+		local d = deals[i]
+		local ok
+		if d.kind == "vest" then
+			ok = ent.vest == d.id and ent.armor >= Weapons.vest(d.id).Armor
+		elseif d.kind == "medic" then
+			ok = ent.bandages > 0
+		elseif d.kind == "nade" then
+			ok = ent.inv[d.slot] == d.item and d.item.mag > 0
+		else
+			local def = Weapons.get(d.id)
+			ok = ent.inv[d.slot] == d.item and d.item.mag == def.Mag and d.item.reserve == def.Reserve
+		end
+		if ok then
+			return i, d
+		end
+		table.remove(deals, i)
+	end
+	return nil, nil
+end
+
+function Arsenal.refundable(ent): any
+	local _, d = last(ent)
+	return if d and Arsenal.canBuy(ent) then { id = d.id, price = d.price } else nil
+end
+
+-- Вернуть покупку: деньги полностью, прежняя вещь — если её ещё не подобрали
+function Arsenal.refund(ent): boolean
+	local i, d = last(ent)
+	if not d or not ent.alive or not Arsenal.canBuy(ent) then
+		return false
+	end
+	table.remove(ent.bought, i)
+	if d.kind == "vest" then
+		ent.vest, ent.armor = d.old, d.armor
+		Arsenal.dress(ent)
+	elseif d.kind == "medic" then
+		ent.bandages -= 1
+	elseif d.kind == "nade" then
+		d.item.mag -= 1
+		if d.item.mag <= 0 then
+			ent.inv[d.slot] = d.old
+		end
+	else
+		local old = d.old
+		if old and old.id ~= Weapons.Default[ent.team] and not Arsenal.reclaim(old) then
+			old = nil
+		end
+		if not old and d.slot == 2 then
+			old = item(Weapons.Default[ent.team])
+		end
+		ent.inv[d.slot] = old
+	end
+	Entities.pay(ent, d.price)
+	if not ent.inv[ent.slot] or ent.slot <= 2 then
+		Arsenal.best(ent)
+	else
+		Arsenal.sync(ent)
+	end
+	return true
 end
 
 local function stopReload(ent)
@@ -101,12 +174,22 @@ end
 
 -- Лучшее из того, что есть
 function Arsenal.best(ent)
-	Arsenal.equip(ent, if ent.inv[1] then 1 else 2)
+	for _, slot in { 1, 2, 4, 6, 5 } do
+		if ent.inv[slot] then
+			Arsenal.equip(ent, slot)
+			return
+		end
+	end
+	-- выбросил всё: руки пустые
+	stopReload(ent)
+	ent.slot = 2
+	Fighter.hold(ent, nil)
+	Arsenal.sync(ent)
 end
 
 function Arsenal.reload(ent): boolean
 	local w, def = Arsenal.current(ent)
-	if not ent.alive or not w or def.Class == "Bomb" or def.Class == "Grenade" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
+	if not ent.alive or ent.out or ent.drag or not w or def.Class == "Bomb" or def.Class == "Grenade" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
 		return false
 	end
 	local empty = w.mag == 0
@@ -150,7 +233,7 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 	if not Arsenal.canFire or not ent.alive or not w or def.Class == "Bomb" or def.Class == "Grenade" then
 		return false
 	end
-	if ent.reload or w.mag <= 0 or now < ent.readyAt or ent.using then
+	if ent.reload or ent.out or w.mag <= 0 or now < ent.readyAt or ent.using or (ent.drag and def.Class ~= "Pistol") then
 		return false
 	end
 	local gap = 60 / def.Rpm
@@ -179,33 +262,45 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 	return true
 end
 
+function Arsenal.dress(ent)
+	Rig.dress(ent.char, ent.team, ent.vest, ent.seed)
+	for _, part in ent.char:GetChildren() do
+		if part:GetAttribute("Gear") then
+			part.CollisionGroup = "Characters"
+		end
+	end
+	ent.char:SetAttribute("Armor", ent.armor)
+end
+
 function Arsenal.buy(ent, id: string): (boolean, string?)
 	local def = Weapons.any(id)
-	if not def or def.Team ~= ent.team or def.Class == "Bomb" then
+	if not def or (def.Team and def.Team ~= ent.team) or def.Class == "Bomb" then
 		if ent.player then
 			AntiCheat.flag(ent.player, "покупка чужого оружия", 20)
 		end
 		return false, "Недоступно"
 	end
-	if not ent.alive or not Arsenal.canBuy(ent) then
+	if not ent.alive or ent.out or not Arsenal.canBuy(ent) then
 		return false, "Закупка закрыта"
 	end
 	if ent.money < def.Price then
 		return false, "Не хватает денег"
 	end
+	local deal: any = { id = id, price = def.Price, kind = "gun" }
 	if def.IsVest then
 		if ent.vest == id and ent.armor >= def.Armor then
 			return false, "Уже надет"
 		end
+		deal.kind, deal.old, deal.armor = "vest", ent.vest, ent.armor
 		ent.vest = id
 		ent.armor = def.Armor
-		Rig.dress(ent.char, ent.team, id, ent.seed)
-		for _, part in ent.char:GetChildren() do
-			if part:GetAttribute("Gear") then
-				part.CollisionGroup = "Characters"
-			end
+		Arsenal.dress(ent)
+	elseif def.Class == "Medic" then
+		if ent.bandages >= def.Carry then
+			return false, "Больше не унести"
 		end
-		ent.char:SetAttribute("Armor", ent.armor)
+		deal.kind = "medic"
+		ent.bandages += 1
 	elseif def.Class == "Grenade" then
 		local have = ent.inv[def.Slot]
 		if have and have.id == id and have.mag >= def.Carry then
@@ -214,8 +309,10 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 		if have and have.id == id then
 			have.mag += 1
 		else
+			deal.old = have
 			ent.inv[def.Slot] = item(id)
 		end
+		deal.kind, deal.slot, deal.item = "nade", def.Slot, ent.inv[def.Slot]
 	else
 		local slot = if Weapons.isPistol(def) then 2 else 1
 		if ent.inv[slot] and ent.inv[slot].id == id then
@@ -224,10 +321,13 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 		if ent.inv[slot] and ent.inv[slot].id ~= Weapons.Default[ent.team] then
 			Arsenal.dropped(ent, ent.inv[slot]) -- старое достанется товарищу
 		end
+		deal.old = ent.inv[slot]
 		ent.inv[slot] = item(id)
+		deal.slot, deal.item = slot, ent.inv[slot]
 		Arsenal.equip(ent, slot, true)
 	end
 	Entities.pay(ent, -def.Price)
+	table.insert(ent.bought, deal)
 	Arsenal.sync(ent)
 	return true
 end
@@ -277,7 +377,12 @@ function Arsenal.botBuy(ent)
 		end
 	end
 	if ent.armor < 30 then
-		try(5)
+		try(5, function(def)
+			return def.IsVest
+		end)
+	end
+	if ent.bandages < 1 and ent.money >= 200 and math.random() < 0.6 then
+		Arsenal.buy(ent, "BANDAGE")
 	end
 	for _, id in order[6] do -- гранаты на сдачу
 		if math.random() < 0.38 and ent.money > Weapons.get(id).Price then

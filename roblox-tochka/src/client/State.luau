@@ -23,6 +23,8 @@ local State = {
 	optic = nil :: any, -- включённый прицел или nil
 	money = 0,
 	vest = nil :: any,
+	bandages = 0,
+	refund = nil :: any, -- { id, price }: что можно вернуть в магазин
 
 	yaw = 0,
 	pitch = 0,
@@ -56,6 +58,7 @@ local State = {
 		cross = true,
 		marks = true,
 		bob = true,
+		lang = "", -- пусто — игрок ещё не выбирал
 	},
 
 	Spawned = Signal.new(),

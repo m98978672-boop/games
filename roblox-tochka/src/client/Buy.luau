@@ -9,14 +9,19 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local Preview = require(script.Parent.Preview)
 
+local Lang = require(Shared.Lang)
+
 local Buy = {}
 local C, F = UI.C, UI.F
-local root, screen, frame, money, hint
+local root, screen, frame, money, hint, refund
 local columns = {}
 local cat: number? = nil
 local openedAt = 0
 
 local function owned(id: string): boolean
+	if id == "BANDAGE" then
+		return State.bandages >= Weapons.get(id).Carry
+	end
 	if State.vest == id then
 		return true
 	end
@@ -43,14 +48,16 @@ local function inspect(id: string)
 	detail.id = id
 	local def = Weapons.any(id)
 	Preview.show(detail.view, id, State.team() or "T")
-	detail.name.Text = def.Name
-	detail.info.Text = def.Info
+	detail.name.Text = Lang.t(def.Name)
+	detail.info.Text = Lang.t(def.Info)
 	if def.IsVest then
-		detail.spec.Text = ("Гасит %d%% урона · прочность %d · скорость %d%%%s"):format(def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "")
+		detail.spec.Text = Lang.f("Гасит %d%% урона · прочность %d · скорость %d%%%s", def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "")
 	elseif def.Class == "Grenade" then
-		detail.spec.Text = ("Запал %.1f с · радиус %d · можно нести %d"):format(def.Fuse, def.Radius, def.Carry)
+		detail.spec.Text = Lang.f("Запал %.1f с · радиус %d · можно нести %d", def.Fuse, def.Radius, def.Carry)
+	elseif def.Class == "Medic" then
+		detail.spec.Text = Lang.f("Можно нести %d", def.Carry)
 	else
-		detail.spec.Text = ("Урон %d · %d выстр./мин · магазин %d · запас %d · %s"):format(def.Damage, def.Rpm, def.Mag, def.Reserve, def.Caliber)
+		detail.spec.Text = Lang.f("Урон %d · %d выстр./мин · магазин %d · запас %d · %s", def.Damage, def.Rpm, def.Mag, def.Reserve, def.Caliber)
 	end
 end
 
@@ -62,7 +69,8 @@ local function build(team: string)
 	for i, info in Weapons.Categories do
 		local column = UI.box(frame, 30 + (i - 1) * 238, 92, 230, 640, { BackgroundTransparency = 1 })
 		local head = UI.box(column, 0, 0, 230, 42, { BackgroundColor3 = C.raised })
-		UI.text(head, 12, 0, 210, 42, i .. "   " .. info.Short, 20, { FontFace = F.bold })
+		UI.text(head, 12, 0, 24, 42, tostring(i), 20, { FontFace = F.bold })
+		UI.text(head, 40, 0, 182, 42, info.Short, 20, { FontFace = F.bold })
 		local items = {}
 		for n, id in Weapons.Order[team][i] do
 			local def = Weapons.any(id)
@@ -116,6 +124,13 @@ function Buy.open(on: boolean)
 	end
 end
 
+function Buy.refund()
+	if State.refund then
+		Net.send("Refund")
+		Audio.ui("click")
+	end
+end
+
 function Buy.toggle()
 	Buy.open(not State.buy)
 end
@@ -152,7 +167,12 @@ function Buy.step()
 	end
 	Preview.look(detail.view, math.sin(os.clock() * 0.6) * 0.75)
 	money.Text = State.money .. " $"
-	hint.Text = if cat then "Цифра — предмет из раздела «" .. Weapons.Categories[cat].Short .. "»" else "Цифра — раздел, затем предмет. B закрывает."
+	hint.Text = if cat then Lang.f("Цифра — предмет из раздела «%s»", Weapons.Categories[cat].Short) else Lang.t("Цифра — раздел, затем предмет. B закрывает.")
+	local back = State.refund
+	refund.Visible = back ~= nil
+	if back then
+		refund.Text = Lang.f("R — вернуть %s: +%d $", Weapons.any(back.id).Name, back.price)
+	end
 	for i, column in columns do
 		column.head.BackgroundColor3 = if cat == i then C.T else C.raised
 		for _, item in column.items do
@@ -162,7 +182,7 @@ function Buy.step()
 			item.b.BackgroundTransparency = if can or has then 0 else 0.5
 			item.price.TextColor3 = if has then C.good elseif can then C.text else C.red
 			if has then
-				item.price.Text = "есть"
+				item.price.Text = Lang.t("есть")
 			else
 				item.price.Text = if item.def.Price == 0 then "0 $" else item.def.Price .. " $"
 			end
@@ -179,7 +199,9 @@ function Buy.start()
 	hint = UI.text(frame, 224, 30, 820, 40, "", 20, { TextColor3 = C.dim })
 	local box = UI.box(frame, 30, 744, 1420, 190, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.2 })
 	detail.view = Preview.new(box, 10, 5, 520, 180)
-	detail.name = UI.text(box, 560, 18, 830, 44, "", 36, { FontFace = F.bold })
+	refund = UI.new("TextButton", { Position = UDim2.fromOffset(1000, 16), Size = UDim2.fromOffset(400, 48), BackgroundTransparency = 0, BackgroundColor3 = C.line, TextSize = 22, FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd, Visible = false, Parent = box })
+	refund.Activated:Connect(Buy.refund)
+	detail.name = UI.text(box, 560, 18, 430, 44, "", 36, { FontFace = F.bold })
 	detail.spec = UI.text(box, 560, 66, 830, 28, "", 21, { TextColor3 = C.T })
 	detail.info = UI.text(box, 560, 100, 830, 76, "", 21, { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = C.dim })
 end

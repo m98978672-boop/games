@@ -10,6 +10,7 @@ local Signal = require(Shared.Signal)
 local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
+local Smash = require(script.Parent.Smash)
 
 local Damage = {}
 Damage.Died = Signal.new() -- (ent, info)
@@ -18,6 +19,11 @@ Damage.Active = false -- урон проходит только во время 
 
 -- Уронить оружие погибшего. Подставляет Match, чтобы модули не ссылались друг на друга по кругу
 Damage.drop = function(_ent): boolean
+	return false
+end
+
+-- Смертельный урон, после которого боец ещё может выжить. Подставляет Care
+Damage.save = function(_ent, _info, _overkill: number): boolean
 	return false
 end
 
@@ -38,7 +44,38 @@ end
 function Damage.scare(ent, amount: number)
 	if ent.alive then
 		ent.calmAt = os.clock() + 2.5
-		setStress(ent, ent.stress + amount)
+		setStress(ent, ent.stress + amount * (if amount > 0 then ent.nerve else 1))
+	end
+end
+
+-- Перевязка: здоровье, кровь и часть ранений
+function Damage.treat(ent, hp: number, keep: number)
+	ent.hp, ent.bleed = hp, 0
+	for zone, value in ent.wounds do
+		ent.wounds[zone] = value * keep
+		if ent.char then
+			ent.char:SetAttribute(zone, math.round(value * keep * 100) / 100)
+		end
+	end
+	if ent.char then
+		ent.char:SetAttribute("HP", math.ceil(hp))
+	end
+end
+
+-- Ноги больше не держат: до конца раунда только ползком
+local function cripple(ent, zone: string, chance: number)
+	if ent.crawl or rng:NextNumber() > chance then
+		return
+	end
+	ent.crawl = true
+	for _, leg in if zone == "Chest" then { "LegL", "LegR" } else { zone } do
+		ent.wounds[leg] = 1
+		if ent.char then
+			ent.char:SetAttribute(leg, 1)
+		end
+	end
+	if ent.char then
+		ent.char:SetAttribute("Crawl", true)
 	end
 end
 
@@ -182,6 +219,8 @@ function Damage.apply(ent, info)
 
 	ent.hp -= amount
 	local now = os.clock()
+	-- упал, но жив: дальше его судьба в руках товарищей
+	local fell = ent.hp <= 0 and Damage.save(ent, info, -ent.hp)
 	if info.attacker and info.attacker ~= ent then
 		ent.hurtBy[info.attacker] = (ent.hurtBy[info.attacker] or 0) + amount
 	end
@@ -202,9 +241,18 @@ function Damage.apply(ent, info)
 				end
 			end
 		end
-		ent.bleed = math.min(26, ent.bleed + amount * 0.13)
+		ent.bleed = if ent.out then 0 else math.min(26, ent.bleed + amount * 0.13)
 		Damage.scare(ent, 0.16 + amount / 160)
-		if zone == "LegL" or zone == "LegR" then
+		if ent.hp > 0 and amount >= (if info.cause == "Blast" then 1 else 0.55) * Config.Care.CrawlDamage then
+			if info.cause == "Blast" then
+				cripple(ent, "Chest", 0.55)
+			elseif zone == "LegL" or zone == "LegR" then
+				cripple(ent, zone, if amount >= Config.Care.CrawlDamage then 0.6 else 0.2)
+			end
+		end
+		if ent.out then
+			-- и так лежит
+		elseif zone == "LegL" or zone == "LegR" then
 			knockDown(ent, 0.3 + amount / 70)
 		elseif info.cause == "Blast" and amount > 30 then
 			knockDown(ent, 0.8)
@@ -233,7 +281,7 @@ function Damage.apply(ent, info)
 			info.def = ent.lastDef
 		end
 		die(ent, info, -ent.hp)
-	elseif attacker then
+	elseif attacker and (fell or not ent.out or info.def) then
 		ent.lastAttacker = attacker
 		ent.lastDef = info.def
 	end
@@ -246,6 +294,7 @@ sight.FilterType = Enum.RaycastFilterType.Exclude
 function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def)
 	sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
 	Net.all("Blast", pos, radius, if def then "Nade" else "Bomb")
+	Smash.blast(pos, if def then radius * 0.8 else radius)
 	for _, ent in table.clone(Entities.list) do
 		local root = ent.root
 		if ent.alive and root then
@@ -287,7 +336,7 @@ function Damage.step(dt: number)
 	for _, ent in table.clone(Entities.list) do
 		if ent.alive then
 			ent.crouchK += ((if ent.state.crouch then 1 else 0) - ent.crouchK) * math.min(1, dt * 10)
-			ent.downK += ((if now < ent.downUntil then 1 else 0) - ent.downK) * math.min(1, dt * 7)
+			ent.downK += ((if ent.out or ent.crawl then 2 elseif now < ent.downUntil then 1 else 0) - ent.downK) * math.min(1, dt * 7)
 			if ent.root and ent.root.Position.Y < -80 then
 				Damage.apply(ent, { amount = 1000, cause = "Void", zone = "Chest" })
 				continue
@@ -298,7 +347,7 @@ function Damage.step(dt: number)
 			elseif ent.stress < rest then
 				setStress(ent, rest)
 			end
-			if ent.bleed > 0 and now - ent.lastHurt > 0.6 then
+			if ent.bleed > 0 and not ent.out and now - ent.lastHurt > 0.6 then
 				ent.bleedTick = (ent.bleedTick or 0) + dt
 				if ent.bleedTick >= 1 then
 					ent.bleedTick = 0

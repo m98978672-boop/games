@@ -38,6 +38,11 @@ local function toModel(name, b)
 		if p.liquid then
 			part:SetAttribute("Liquid", p.liquid)
 		end
+		if p.light then
+			local light = Engine.make("PointLight")
+			light.Enabled = true
+			light.Parent = part
+		end
 		part.Parent = geometry
 	end
 	local markers = Engine.make("Folder")
@@ -145,11 +150,61 @@ if process.args[7] == "touch" then
 	input._props.TouchEnabled = true
 	input._props.KeyboardEnabled = false
 end
-local _, startServer = Engine.loader("server")
+local serverRequire, startServer = Engine.loader("server")
 Engine.addModules(shared, "src/shared")
 Engine.addModules(serverFolder, "src/server")
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
+local server = {}
+for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox" } do
+	server[name] = serverRequire(serverFolder:FindFirstChild(name))
+end
+-- Счётчики: точность ботов, раненые, разбитое
+local tally = { shots = 0, hits = 0, fell = 0, saved = 0, broken = 0, crawl = 0, healed = 0 }
+do
+	local fire, apply, save, treat, hit = server.Arsenal.fire, server.Damage.apply, server.Damage.save, server.Damage.treat, server.Smash.hit
+	server.Arsenal.fire = function(ent, ...)
+		local ok = fire(ent, ...)
+		if ok and ent.bot then
+			tally.shots += 1
+			local near = math.huge
+			for _, foe in server.Entities.living(if ent.team == "T" then "G" else "T") do
+				near = math.min(near, (foe.root.Position - ent.root.Position).Magnitude)
+			end
+			local band = if near < 25 then "a" elseif near < 60 then "b" else "c"
+			ent.band = band
+			tally[band] = (tally[band] or 0) + 1
+		end
+		return ok
+	end
+	server.Damage.apply = function(ent, info)
+		if tally.peace and (info.cause == "Bullet" or info.cause == "Blast") and not info.staged then
+			return
+		end
+		if info.cause == "Bullet" and info.attacker and info.attacker.bot and ent.alive then
+			tally.hits += 1
+			local band = "h" .. (info.attacker.band or "c")
+			tally[band] = (tally[band] or 0) + 1
+		end
+		local crawl = ent.crawl
+		apply(ent, info)
+		tally.crawl += if ent.crawl and not crawl then 1 else 0
+	end
+	server.Damage.save = function(...)
+		local ok = save(...)
+		tally.fell += if ok then 1 else 0
+		return ok
+	end
+	server.Damage.treat = function(ent, hp, keep)
+		tally[if keep == 0.6 then "saved" else "healed"] += 1
+		treat(ent, hp, keep)
+	end
+	server.Smash.hit = function(part, ...)
+		local had = part.Parent ~= nil
+		hit(part, ...)
+		tally.broken += if had and part.Parent == nil then 1 else 0
+	end
+end
 local clientRequire, startClient = Engine.loader("client")
 Engine.addModules(clientFolder, "src/client")
 startClient(clientFolder, "src/client/Main.client.luau")
@@ -161,6 +216,7 @@ local match = RS:WaitForChild("Match")
 local UIS = Engine.service("UserInputService")
 local net = RS.Net
 local State = clientRequire(clientFolder:FindFirstChild("State"))
+local Lang = clientRequire(shared:FindFirstChild("Lang"))
 
 local function key(name, down)
 	Engine.keys[name] = down or nil
@@ -177,13 +233,30 @@ local function mouse(button, down)
 end
 local function click(text)
 	for _, d in playerGui:GetDescendants() do
-		if d.ClassName == "TextButton" and d.Text == text then
+		if d.ClassName == "TextButton" and (d.Text == text or d.Text == Lang.t(text)) then
 			Engine.signal(d, "Activated"):Fire()
 			return true
 		end
 	end
 	return false
 end
+
+-- Первый вход: опрос языка
+local LANG = (if (process.args[8] or "") ~= "" then process.args[8] else "ru")
+print("  опрос языка:", click(Lang.Names[LANG]), Lang.current)
+-- Непереведённое: русские буквы на экране при другом языке
+local russian = {}
+local function scan()
+	if LANG ~= "ru" then
+		for _, d in playerGui:GetDescendants() do
+			local text = d._info.chain.GuiObject and (d.ClassName:find("^Text")) and d.Text
+			if text and text ~= "" and text ~= "Игрок" and text:find("[\208\209]") and d.Visible ~= false then
+				russian[text] = d._name
+			end
+		end
+	end
+end
+Engine.step(1 / 60)
 
 -- Лобби: проходим все вкладки, голосуем, жмём «Играть»
 for _, tab in { "Арсенал", "Статистика", "Настройки", "Матч" } do
@@ -199,7 +272,7 @@ if process.args[7] == "buttons" or process.args[7] == "touch" then
 		click(tab)
 		Engine.step(1 / 60)
 		for _, d in playerGui.Menu:GetDescendants() do
-			if d.ClassName == "TextButton" and d.Parent and d.Text ~= "Играть" and d.Text ~= "Выйти из матча" then
+			if d.ClassName == "TextButton" and d.Parent and d.Text ~= Lang.t("Играть") and d.Text ~= Lang.t("Выйти из матча") then
 				Engine.signal(d, "Activated"):Fire()
 				Engine.signal(d, "MouseEnter"):Fire()
 				Engine.step(1 / 60)
@@ -293,7 +366,7 @@ Engine.input = function(dt)
 	end
 	-- ходьба по пути к ближайшему врагу
 	hum._move = Vector3.new()
-	if phase == "Live" and not process.args[6] then
+	if phase == "Live" and (process.args[6] or "") == "" then
 		local root = char.PrimaryPart
 		local foe, dist = nil, math.huge
 		for _, other in Engine.workspace.Characters:GetChildren() do
@@ -352,6 +425,239 @@ Engine.input = function(dt)
 	end
 end
 
+-- Проверка механик: шестой аргумент «care» -------------------------------------------------------------------
+-- возврат покупки, перевязка, переноска, щит из тела, ползком, стекло, сдача
+if process.args[7] == "care" then
+	local Entities, Damage, Smash = server.Entities, server.Damage, server.Smash
+	local W = serverRequire(shared:FindFirstChild("Weapons"))
+	local failed = 0
+	local function check(name, ok, extra)
+		failed += if ok then 0 else 1
+		print((if ok then "  да   " else "  НЕТ  ") .. name, extra or "")
+	end
+	local me
+	local tested = {}
+	local quiet = Engine.input
+	Engine.input = function() end
+	local function run(sec, each)
+		local stop = Engine.time + sec
+		while Engine.time < stop do
+			for _, ent in Entities.list do -- никто не вмешивается, пока идёт проверка
+				if ent.alive and not tested[ent] and not ent.out then
+					ent.hp, ent.bleed, ent.downUntil = 100, 0, 0
+				end
+			end
+			if each then
+				each()
+			end
+			Engine.step(1 / 40)
+		end
+	end
+	local function phase(name)
+		for _ = 1, 40 * 200 do
+			if match:GetAttribute("Phase") == name and State.alive then
+				return
+			end
+			Engine.step(1 / 40)
+		end
+		error("не дождались " .. name)
+	end
+	local function texts(find)
+		for _, d in playerGui:GetDescendants() do
+			if d.ClassName == "TextLabel" and d.Visible and d.Text:find(find, 1, true) then
+				return true
+			end
+		end
+		return false
+	end
+	phase("Freeze")
+	run(1.5)
+	for _, ent in Entities.list do
+		if ent.player then
+			me = ent
+		end
+	end
+	local function mate()
+		for _, ent in Entities.living(me.team) do
+			if ent ~= me then
+				return ent
+			end
+		end
+	end
+	local function bring(ent, d)
+		local look = State.look or Vector3.new(0, 0, -1)
+		local flat = Vector3.new(look.X, 0, look.Z).Unit
+		ent.root.CFrame = CFrame.new(me.root.Position + flat * d)
+	end
+	local function lookDown()
+		State.pitch = -0.7
+	end
+
+	-- возврат
+	local cash = me.money
+	tap("B")
+	run(0.2)
+	tap("One")
+	tap("One")
+	run(0.5)
+	local spent = cash - me.money
+	check("покупка", spent > 0, spent)
+	tap("R")
+	run(0.5)
+	check("возврат денег", me.money == cash, me.money)
+	check("вернулось прежнее", me.inv[1] == nil or me.inv[1].id ~= "PPSH")
+	tap("Five")
+	run(0.1)
+	tap("Four")
+	run(0.4)
+	check("бинт куплен", me.bandages > 0, me.bandages)
+	if State.buy then
+		tap("B")
+	end
+	phase("Live")
+	tally.peace = true
+	run(0.5)
+	local def = W.get("AKM")
+	local function shot(ent, amount, zone, foe)
+		Damage.apply(ent, { amount = amount, zone = zone, cause = "Bullet", staged = true, part = "LeftUpperLeg", def = def, attacker = foe, dir = Vector3.new(0, 0, -1), pos = ent.root.Position })
+	end
+	local foe = Entities.living(if me.team == "T" then "G" else "T")[1]
+
+	-- поднять товарища
+	local friend = mate()
+	tested[friend] = true
+	bring(friend, 3)
+	run(0.1)
+	friend.hp = 20
+	shot(friend, 60, "LegL", foe)
+	check("смертельное в ногу — упал, но жив", friend.alive and friend.out ~= nil)
+	me.bandages = 2
+	run(0.5, lookDown)
+	check("подсказка про бинт", texts("перевязать"))
+	key("E", true)
+	run(4, lookDown)
+	key("E", false)
+	check("поднят бинтом", friend.alive and friend.out == nil, math.floor(friend.hp))
+
+	-- тащить и закрываться
+	friend.hp = 20
+	bring(friend, 3)
+	shot(friend, 60, "LegL", foe)
+	run(0.4, lookDown)
+	tap("F")
+	run(0.4)
+	check("взял раненого", me.drag ~= nil)
+	mouse(2, true)
+	run(1)
+	check("закрылся телом", me.drag and me.drag.shield)
+	local now = Engine.workspace:GetServerTimeNow()
+	local front = me.root.Position + me.root.CFrame.LookVector * 20
+	local hit = server.Hitbox.cast(front, me.root.Position, now, foe, {})
+	check("пуля спереди попадает в груз", hit and hit.load == friend, hit and hit.zone)
+	local back = me.root.Position - me.root.CFrame.LookVector * 20
+	hit = server.Hitbox.cast(back, me.root.Position, now, foe, {})
+	check("пуля сзади попадает в бойца", hit and hit.ent == me and not hit.load)
+	run(4)
+	check("ещё держит на 6-й секунде", me.drag ~= nil)
+	run(2.6)
+	check("уронил от тяжести", me.drag == nil and friend.alive)
+	mouse(2, false)
+	-- не дождался помощи
+	run(12)
+	check("без бинта выбыл", not friend.alive)
+
+	-- тело убитого
+	local second = mate()
+	tested[second] = true
+	bring(second, 3)
+	run(0.2)
+	shot(second, 500, "Head", foe)
+	run(1.2, lookDown)
+	do
+		local Ragdoll = clientRequire(clientFolder:FindFirstChild("Ragdoll"))
+		local body = Ragdoll.find(second.id)
+		if body then -- в прогоне детали не едут за корнем: кладём тело туда, где боец погиб
+			body:FindFirstChild("UpperTorso").CFrame = CFrame.new(second.corpse - Vector3.new(0, 2, 0))
+		end
+	end
+	run(0.3)
+	tap("F")
+	run(0.5)
+	check("взял погибшего", me.drag ~= nil and not me.drag.ent.alive)
+	tap("F")
+	run(0.4)
+	check("отпустил", me.drag == nil)
+
+	-- ползком
+	for _ = 1, 40 do
+		if me.crawl then
+			break
+		end
+		me.hp = 100
+		shot(me, 60, "LegL", foe)
+	end
+	run(0.5)
+	check("ползком", me.crawl == true and me.char:GetAttribute("Crawl") == true)
+
+	-- стекло и копоть
+	local pane, area = nil, 0
+	for _, d in Engine.workspace.Map.Geometry:GetChildren() do
+		if d.ClassName == "Part" and d.Material == Enum.Material.Glass and not d:GetAttribute("Liquid") then
+			local s = d.Size
+			local thin = math.min(s.X, s.Y, s.Z)
+			if thin <= 0.6 and s.X * s.Y * s.Z / thin > area then
+				pane, area = d, s.X * s.Y * s.Z / thin
+			end
+		end
+	end
+	if pane then
+		local function left()
+			local n = 0
+			for _, d in Engine.workspace.Map.Geometry:GetChildren() do
+				n += if d._name == "Shard" and (d.Position - pane.Position).Magnitude < 12 then 1 else 0
+			end
+			return n
+		end
+		local at = pane.Position
+		Smash.hit(pane, at, Vector3.new(0, 0, -1), 30)
+		local first = left()
+		run(2)
+		check("стекло треснуло, часть выпала", first > 0 and left() <= first, first .. " → " .. left())
+		Damage.Active = false
+		Damage.blast(at, 30, 1, nil, W.get("F1") or def)
+		run(0.5)
+		check("взрыв вынес остальное", left() < first / 2, left())
+		Damage.Active = true
+	end
+
+	-- сдача
+	me.crawl = nil
+	me.char:SetAttribute("Crawl", false)
+	for _, ent in table.clone(Entities.list) do
+		if ent.team == me.team and ent ~= me and ent.alive then
+			tested[ent] = true
+			shot(ent, 900, "Head", foe)
+		end
+	end
+	run(0.3)
+	tap("Two")
+	run(1.2)
+	check("подсказка U", texts("U — сдаться"))
+	tap("U")
+	run(3)
+	check("ещё не всё", match:GetAttribute("Phase") == "Live")
+	run(1.5)
+	check("раунд ушёл противнику", match:GetAttribute("Phase") == "RoundEnd" and match:GetAttribute("Winner") ~= me.team, match:GetAttribute("Reason"))
+	check("игрок жив", me.alive)
+	table.clear(tested)
+	tally.peace = false
+	phase("Freeze")
+	run(1)
+	check("новый раунд чистый", me.out == nil and me.crawl == nil and me.drag == nil and me.char:GetAttribute("Busy") == "")
+	Engine.input = quiet
+	print("МЕХАНИКИ: не прошло", failed)
+end
+
 -- Кадры ---------------------------------------------------------------------------------------------------
 local began = os.clock()
 local lastPhase, rounds, live = "", 0, 0
@@ -360,6 +666,10 @@ local dumped = {}
 local limit = Engine.time + 60 * 60
 while Engine.time < limit do
 	Engine.step(1 / 40)
+	if Engine.time // 1 ~= dumped.scan then
+		dumped.scan = Engine.time // 1
+		scan()
+	end
 	local phase = match:GetAttribute("Phase")
 	if phase == "Live" then
 		live += 1 / 40
@@ -486,6 +796,13 @@ for k, v in Engine.counters do
 	end
 end
 print(("ИТОГ %s/%s: раундов %d, ошибок %d, %.0f с реального времени; %s"):format(MAP, MODE, rounds, Engine.errorCount, os.clock() - began, table.concat(names, " ")))
+print(("БОТЫ: выстрелов %d, попаданий %.0f%% · упало %d, поднято %d, перевязок %d · ползком %d · разбито %d"):format(tally.shots, tally.hits / math.max(1, tally.shots) * 100, tally.fell, tally.saved, tally.healed, tally.crawl, tally.broken))
+for _, band in { { "a", "до 25" }, { "b", "25–60" }, { "c", "дальше 60" } } do
+	print(("  %s стадов: выстрелов %d, попаданий %.0f%%"):format(band[2], tally[band[1]] or 0, (tally["h" .. band[1]] or 0) / math.max(1, tally[band[1]] or 0) * 100))
+end
+for text, where in russian do
+	print("  НЕ ПЕРЕВЕДЕНО:", where, text)
+end
 for text, n in Engine.warnings do
 	print("  предупреждение ×" .. n .. ": " .. text)
 end

@@ -66,6 +66,7 @@ end
 
 local LIMITS = { sens = { 0.05, 3 }, fov = { 70, 100 }, volume = { 0, 1 }, edge = { 0.3, 1 } }
 local FLAGS = { "fluids", "cross", "marks", "bob" }
+local Lang = require(Shared.Lang)
 
 function Profile.setSettings(player: Player, raw)
 	local data = cache[player]
@@ -83,6 +84,9 @@ function Profile.setSettings(player: Player, raw)
 		if type(raw[key]) == "boolean" then
 			out[key] = raw[key]
 		end
+	end
+	if type(raw.lang) == "string" and Lang.Names[raw.lang] then
+		out.lang = raw.lang
 	end
 	data.settings = out
 end

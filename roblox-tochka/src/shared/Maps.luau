@@ -1,5 +1,6 @@
 --[[
 	Восемь карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
+	Dark — сколько участков на ночной карте остаются без света.
 	Main — режим, под который карта строилась; остальные режимы тоже работают на каждой.
 ]]
 local Maps = {}
@@ -38,18 +39,18 @@ Maps.List = {
 	},
 	Metro = {
 		Name = "Метро", Info = "Закрытая станция. Колонны, пути и вагоны: ближний бой в полутьме.",
-		Main = "Hold", Ambient = "Metro", Weather = "None", Reverb = "StoneCorridor",
+		Main = "Hold", Ambient = "Metro", Weather = "None", Dark = 3, Reverb = "StoneCorridor",
 		Light = {
-			ClockTime = 0, Brightness = 0.6, Ambient = rgb(70, 74, 80), OutdoorAmbient = rgb(66, 70, 76), Exposure = 0.3,
+			ClockTime = 0, Brightness = 0.5, Ambient = rgb(44, 47, 52), OutdoorAmbient = rgb(42, 45, 50), Exposure = 0.3,
 			Air = { Density = 0.28, Offset = 0, Color = rgb(120, 128, 136), Decay = rgb(60, 66, 76), Glare = 0, Haze = 1.2 },
 			Grade = { Tint = rgb(236, 246, 255), Contrast = 0.2, Saturation = -0.22 },
 		},
 	},
 	Harbor = {
 		Name = "Порт", Info = "Ночь, ливень, лабиринт контейнеров и склад у воды.",
-		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City",
+		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City", Dark = 3,
 		Light = {
-			ClockTime = 2.5, Brightness = 1, Ambient = rgb(62, 70, 84), OutdoorAmbient = rgb(74, 86, 104), Exposure = 0.45,
+			ClockTime = 2.5, Brightness = 0.7, Ambient = rgb(40, 46, 58), OutdoorAmbient = rgb(48, 56, 72), Exposure = 0.4,
 			Air = { Density = 0.36, Offset = 0, Color = rgb(110, 126, 148), Decay = rgb(50, 60, 80), Glare = 0, Haze = 2 },
 			Grade = { Tint = rgb(226, 238, 255), Contrast = 0.2, Saturation = -0.2 },
 		},

@@ -423,7 +423,7 @@ function AntiCheat.start()
 					local p = profile(ent.player)
 					p.score = math.max(0, p.score - settings.Decay * 0.2)
 					if settings.Enabled then
-						if ent.alive and ent.root then
+						if ent.alive and ent.root and not ent.carrier then
 							checkMotion(ent, now)
 						else
 							p.last = nil

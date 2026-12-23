@@ -8,6 +8,11 @@ local Ballistics = {}
 Ballistics.Gravity = Vector3.new(0, -34, 0)
 Ballistics.Drag = 0.16
 Ballistics.MaxDistance = 700
+-- Пуля отскакивает один раз и быстро гаснет. Раньше отскоков было до трёх подряд, а по металлу
+-- вскользь они выпадали почти всегда, поэтому очередь звенела и искрила без конца.
+Ballistics.MaxRicochets = 1
+Ballistics.RicochetSpeed = 0.42
+Ballistics.RicochetReach = 45 -- дальше отскочившая пуля не летит
 
 export type Surface = { hard: number, rico: number, fx: string }
 
@@ -22,7 +27,7 @@ end
 local SURFACES: { [Enum.Material]: Surface } = {}
 group({ M.Concrete, M.Brick, M.Sandstone, M.Slate, M.Granite, M.Marble, M.Cobblestone, M.Pavement, M.Limestone, M.Basalt, M.Rock, M.Asphalt, M.Plaster, M.CeramicTiles }, 1.6, 0.24, "stone", SURFACES)
 group({ M.Wood, M.WoodPlanks, M.Cardboard }, 0.4, 0.03, "wood", SURFACES)
-group({ M.Metal, M.DiamondPlate, M.CorrodedMetal, M.Foil }, 2.2, 0.55, "metal", SURFACES)
+group({ M.Metal, M.DiamondPlate, M.CorrodedMetal, M.Foil }, 2.2, 0.34, "metal", SURFACES)
 group({ M.Glass, M.ForceField }, 0.1, 0, "glass", SURFACES)
 group({ M.Sand, M.Ground, M.Grass, M.LeafyGrass, M.Mud, M.Salt }, 1, 0.05, "dirt", SURFACES)
 group({ M.Snow, M.Ice, M.Glacier }, 0.7, 0.05, "snow", SURFACES)
@@ -115,13 +120,13 @@ end
 	Встреча с преградой. Возвращает "ricochet", "pass" или "stop", остаток силы и толщину.
 	power — пробивная сила пули до удара, seed — общее зерно выстрела.
 ]]
-function Ballistics.interact(hit: RaycastResult, dir: Vector3, power: number, seed: number): (string, number, number)
+function Ballistics.interact(hit: RaycastResult, dir: Vector3, power: number, seed: number, ricochets: number?): (string, number, number)
 	local s = Ballistics.surface(hit.Material)
 	local cos = math.abs(dir:Dot(hit.Normal))
-	if cos < 0.36 and s.rico > 0 then
+	if cos < 0.3 and s.rico > 0 and (ricochets or 0) < Ballistics.MaxRicochets then
 		local roll = Random.new(seed + 77):NextNumber()
-		if roll < s.rico * (1.7 - cos * 2.6) then
-			return "ricochet", power * 0.55, 0
+		if roll < s.rico * (1.5 - cos * 3) then
+			return "ricochet", power * 0.3, 0
 		end
 	end
 	local thick = Ballistics.thickness(hit, dir, math.min(6, power / s.hard + 0.3))

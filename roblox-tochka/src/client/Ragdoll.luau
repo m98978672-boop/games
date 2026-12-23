@@ -17,6 +17,8 @@ local Ragdoll = {}
 
 local rng = Random.new()
 local bodies = {}
+Ragdoll.bodies = bodies
+local gears = setmetatable({}, { __mode = "k" }) -- тело → снаряжение и к чему оно пристёгнуто
 
 local LIMIT = {
 	Waist = 28, Neck = 40, LeftShoulder = 95, RightShoulder = 95, LeftElbow = 70, RightElbow = 70,
@@ -67,6 +69,7 @@ function Ragdoll.make(char: Model, info)
 	end
 	body.Name = "Corpse"
 	body:SetAttribute("At", os.clock())
+	body:SetAttribute("Fresh", true) -- в новом раунде тела уже не взять: сервер их забыл
 
 	local off = {}
 	for _, name in info.off or {} do
@@ -169,6 +172,14 @@ function Ragdoll.make(char: Model, info)
 		end
 	end
 
+	local gear = {}
+	for _, d in body:GetChildren() do
+		local weld = d:IsA("BasePart") and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
+		if weld and weld.Part0 then
+			table.insert(gear, { part = d, limb = weld.Part0, cf = weld.C0 * weld.C1:Inverse() })
+		end
+	end
+	gears[body] = gear
 	body.Parent = FX.Folder
 	for _, d in body:GetChildren() do
 		if d:IsA("BasePart") then
@@ -205,7 +216,13 @@ function Ragdoll.make(char: Model, info)
 		end
 	end
 	-- Замерло — закрепляем и облегчаем: лежащее тело почти ничего не стоит
-	task.delay(6, function()
+	task.delay(6, Ragdoll.pin, body)
+	return body
+end
+
+function Ragdoll.pin(body: Model)
+	if not body:GetAttribute("Pinned") then
+		body:SetAttribute("Pinned", true)
 		for _, d in body:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -215,23 +232,50 @@ function Ragdoll.make(char: Model, info)
 				d:Destroy()
 			end
 		end
-	end)
-	return body
+	end
 end
 
--- Последние слова: голос идёт из лежащего тела
-function Ragdoll.speak(eid: string, lang: string, index: number, pos: Vector3)
-	local line = ((LastWords :: any)[lang] or {})[index]
-	if not line or line.id <= 0 then
-		return
-	end
-	for _, body in bodies do
-		if body:GetAttribute("Eid") == eid and body:FindFirstChild("Head") then
-			pos = (body:FindFirstChild("Head") :: BasePart).Position
+function Ragdoll.find(id: string): Model?
+	for i = #bodies, 1, -1 do
+		if bodies[i]:GetAttribute("Eid") == id and bodies[i]:GetAttribute("Fresh") then
+			return bodies[i]
 		end
 	end
-	Audio.at({ line.id, 1, 1.4 }, pos, { max = 45, min = 7, wall = false })
-	Ragdoll.said(line.text)
+	return nil
+end
+
+-- Поставить закреплённое тело в позу. k — доля пути до неё за этот кадр
+function Ragdoll.place(body: Model, at: CFrame, pose: { [string]: CFrame }, k: number)
+	for name, cf in pose do
+		local part = body:FindFirstChild(name) :: BasePart?
+		if part then
+			part.CFrame = part.CFrame:Lerp(at * cf, k)
+		end
+	end
+	for _, g in gears[body] or {} do
+		if g.part.Parent and g.limb.Parent then
+			g.part.CFrame = g.limb.CFrame * g.cf
+		end
+	end
+end
+
+function Ragdoll.stale()
+	for _, body in bodies do
+		body:SetAttribute("Fresh", false)
+	end
+end
+
+-- Слова раненого: голос идёт из его головы и обрывается вместе с ним
+function Ragdoll.speak(char: Model?, lang: string, index: number)
+	local line = ((LastWords :: any)[lang] or {})[index]
+	if not char or not line or line.id <= 0 then
+		return
+	end
+	Audio.say(char, line.id, line.len or 6)
+	local head = char:FindFirstChild("Head") :: BasePart?
+	if head and (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 40 then
+		Ragdoll.said(line.text)
+	end
 end
 Ragdoll.said = function(_text: string) end -- подпись ставит HUD
 

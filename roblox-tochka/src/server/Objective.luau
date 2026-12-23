@@ -20,6 +20,7 @@ Objective.live = false
 Objective.plan = "SiteA" -- куда ведут заряд в этом раунде (для ботов)
 Objective.bomb = { state = "None" } :: any
 Objective.hold = 0
+Objective.yielded = nil :: string? -- команда, чей последний боец сдался
 
 local M = Config.Match
 local SITE_NAME = { SiteA = "А", SiteB = "Б" }
@@ -80,6 +81,7 @@ function Objective.start(mode: string)
 	dropModel()
 	Objective.mode = mode
 	Objective.live = false
+	Objective.yielded = nil
 	Objective.hold = 0
 	Objective.plan = if math.random() < 0.5 then "SiteA" else "SiteB"
 	Objective.bomb = { state = "None" }
@@ -129,6 +131,17 @@ function Objective.dropFrom(ent)
 		show()
 		Net.all("Announce", "Заряд на земле", "", "T")
 	end
+end
+
+-- G с зарядом в руках: кладёт его перед собой, секунды три сам не подберёт
+function Objective.toss(ent): boolean
+	if Objective.bomb.carrier ~= ent or ent.slot ~= 3 or ent.using then
+		return false
+	end
+	Objective.bomb.skip, Objective.bomb.skipUntil = ent, os.clock() + 3
+	Objective.dropFrom(ent)
+	Arsenal.best(ent)
+	return true
 end
 
 local function siteAt(pos: Vector3): string?
@@ -200,7 +213,7 @@ local function finishUse(ent)
 			Arsenal.sync(ent)
 		end
 		show()
-		Net.all("Announce", "Заряд заложен на точке " .. SITE_NAME[site], ("До взрыва %d секунд"):format(M.BombTime), "T")
+		Net.all("Announce", if site == "SiteA" then "Заряд заложен на точке А" else "Заряд заложен на точке Б", ("До взрыва %d секунд"):format(M.BombTime), "T")
 	else
 		bomb.state = "Defused"
 		bomb.endsAt = 0
@@ -216,7 +229,7 @@ local function stepBomb()
 	local bomb = Objective.bomb
 	local now = os.clock()
 	for _, ent in Entities.living() do
-		if ent.use then
+		if ent.use and (ent.use.kind == "Plant" or ent.use.kind == "Defuse") then
 			local moved = (ent.root.Position - ent.use.from).Magnitude > 2.2
 			if moved or now < ent.downUntil then
 				stopUse(ent)
@@ -296,9 +309,12 @@ end
 function Objective.outcome(timeUp: boolean): (string?, string?)
 	local t, g = #Entities.living("T"), #Entities.living("G")
 	local bomb = Objective.bomb
+	if Objective.yielded then
+		return Config.Teams[Objective.yielded].Enemy, "Последний боец сложил оружие"
+	end
 	if Objective.mode == "Bomb" then
 		if bomb.state == "Exploded" then
-			return "T", "Точка " .. SITE_NAME[bomb.site] .. " взорвана"
+			return "T", if bomb.site == "SiteA" then "Точка А взорвана" else "Точка Б взорвана"
 		elseif bomb.state == "Defused" then
 			return "G", "Заряд обезврежен"
 		elseif bomb.state == "Planted" then

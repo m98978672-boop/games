@@ -36,6 +36,7 @@ local PALETTE = {
 	rd = { rgb(255, 62, 44), Mat.Neon },
 	sm = { rgb(74, 66, 58), Mat.SmoothPlastic, 0.3 },
 	bl = { rgb(12, 12, 13), Mat.SmoothPlastic },
+	wh = { rgb(226, 222, 208), Mat.Fabric },
 }
 
 local function join(...)
@@ -742,7 +743,16 @@ G.RDG = nade({ h = 5.4, body = can("tn", "wd") })
 G.M18 = nade({ h = 5.4, body = can("ol", "sv") })
 G.ZARYA = nade({ h = 5.4, body = can("bk", "br") })
 G.M84 = nade({ h = 5.4, body = can("gr", "bl") })
-local NOT_GUNS = { C4 = true, F1 = true, M67 = true, RDG = true, M18 = true, ZARYA = true, M84 = true }
+-- Бинт: рулон в бумажной обёртке с хвостиком
+G.BANDAGE = {
+	parts = {
+		{ "B", 5, 9, 5, 0, 0, 0, "wh", 0, 0, 0, "x" },
+		{ "B", 5.3, 2.2, 5.3, 0, 0, 0, "ol", 0, 0, 0, "x" },
+		{ "B", 0.4, 5, 4.6, 2.3, -2.6, 0, "wh", 0, 0, 8 },
+	},
+	mz = { 2, 0 }, si = 4, R = { 0.8, -1.4, 0.8 }, L = { -4.6, 2, 1.5 }, mag = { -3, 2, 0 }, bolt = { -3, 2, 0 }, bt = 1, ej = { 0, 3, 0 }, pistol = true, grenade = true,
+}
+local NOT_GUNS = { BANDAGE = true, C4 = true, F1 = true, M67 = true, RDG = true, M18 = true, ZARYA = true, M84 = true }
 
 -- Основания целика и мушки доводим до корпуса, чтобы ничего не висело в воздухе
 for _, g in G do

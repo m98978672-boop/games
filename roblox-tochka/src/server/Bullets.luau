@@ -8,9 +8,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Ballistics = require(Shared.Ballistics)
 local Pose = require(Shared.Pose)
+local Net = require(Shared.Net)
 local Entities = require(script.Parent.Entities)
 local Hitbox = require(script.Parent.Hitbox)
 local Damage = require(script.Parent.Damage)
+local Smash = require(script.Parent.Smash)
 
 local Bullets = {}
 
@@ -69,7 +71,28 @@ local function advance(b, dt: number)
 		whiz(b, from, reached)
 		b.dist += (reached - from).Magnitude
 
-		if hit then
+		if hit and hit.load then
+			-- пулю принял тот, кого держат перед собой: раненого ранит, мёртвое тело просто гасит
+			b.hit[hit.ent] = true
+			if hit.load.alive then
+				Damage.apply(hit.load, {
+					amount = b.def.Damage * b.energy * falloff(b.def, b.dist),
+					zone = "Chest", part = "UpperTorso", pos = hit.pos, dir = dir,
+					def = b.def, cause = "Bullet", attacker = b.ent, through = b.walls > 0,
+				})
+			else
+				Net.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false)
+			end
+			b.power -= 1.1
+			b.energy *= 0.5
+			if b.power <= 0 then
+				b.dead = true
+				return
+			end
+			b.hit[hit.ent] = nil
+			b.hit[hit.load] = true
+			from = hit.pos + dir * 0.05
+		elseif hit then
 			b.hit[hit.ent] = true
 			Damage.apply(hit.ent, {
 				amount = b.def.Damage * b.energy * falloff(b.def, b.dist),
@@ -92,16 +115,19 @@ local function advance(b, dt: number)
 			end
 			from = hit.pos + dir * 0.05
 		elseif wall then
-			local what, power, thick = Ballistics.interact(wall, dir, b.power, b.seed + b.bounces)
+			Smash.hit(wall.Instance, wall.Position, dir, b.def.Damage * b.energy)
+			local what, power, thick = Ballistics.interact(wall, dir, b.power, b.seed + b.bounces, b.rico)
 			b.bounces += 1
-			if what == "ricochet" and b.bounces < 4 then
+			if what == "ricochet" then
 				local out = Ballistics.reflect(dir, wall.Normal)
-				local rest = (to - wall.Position).Magnitude * 0.6
-				vel = out * (vel.Magnitude * 0.6)
+				local rest = (to - wall.Position).Magnitude * Ballistics.RicochetSpeed
+				vel = out * (vel.Magnitude * Ballistics.RicochetSpeed)
+				b.rico += 1
+				b.max = math.min(b.max, b.dist + Ballistics.RicochetReach)
 				from = wall.Position + wall.Normal * 0.03
 				to = from + out * rest
 				b.power = power
-				b.energy *= 0.45
+				b.energy *= 0.35
 			elseif what == "pass" and b.bounces < 6 then
 				b.walls += 1
 				b.energy *= math.clamp(0.35 + power / b.def.Pen * 0.65, 0.3, 1)
@@ -119,7 +145,7 @@ local function advance(b, dt: number)
 		end
 	end
 	b.pos, b.vel = to, vel
-	if b.dist > Ballistics.MaxDistance or to.Y < -90 then
+	if b.dist > b.max or to.Y < -90 then
 		b.dead = true
 	end
 end
@@ -148,6 +174,8 @@ function Bullets.fire(ent, def, origin: Vector3, dir: Vector3, sentAt: number, s
 		power = def.Pen,
 		dist = 0,
 		bounces = 0,
+		rico = 0,
+		max = Ballistics.MaxDistance,
 		walls = 0,
 		hit = {},
 		scared = {},

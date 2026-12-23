@@ -40,7 +40,7 @@ end
 function Nades.throw(ent, dir: Vector3, soft: boolean): boolean
 	local w, def = Arsenal.current(ent)
 	local now = os.clock()
-	if not Arsenal.canFire or not ent.alive or not w or def.Class ~= "Grenade" or w.mag <= 0 or ent.using or now < ent.readyAt then
+	if not Arsenal.canFire or not ent.alive or ent.out or ent.drag or not w or def.Class ~= "Grenade" or w.mag <= 0 or ent.using or now < ent.readyAt then
 		return false
 	end
 	w.mag -= 1

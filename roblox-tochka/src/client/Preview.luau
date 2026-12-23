@@ -53,7 +53,7 @@ function Preview.show(p, id: string, team: string)
 			lo = Vector3.new(math.min(lo.X, from.X), math.min(lo.Y, from.Y), math.min(lo.Z, from.Z))
 			hi = Vector3.new(math.max(hi.X, to.X), math.max(hi.Y, to.Y), math.max(hi.Z, to.Z))
 		end
-		p.model, p.mid, p.turn = model, (lo + hi) / 2, math.pi / 2 - (if def.Class == "Grenade" then 0 else 0.22)
+		p.model, p.mid, p.turn = model, (lo + hi) / 2, math.pi / 2 - (if def.Class == "Grenade" or def.Class == "Medic" then 0 else 0.22)
 		width, height, depth = hi.Z - lo.Z, hi.Y - lo.Y, hi.X - lo.X
 	end
 	p.dist = math.max(width / p.aspect, height) * 0.56 / math.tan(math.rad(12)) + depth / 2

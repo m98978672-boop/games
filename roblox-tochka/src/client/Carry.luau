@@ -1,0 +1,180 @@
+--[[
+	Раненые и тела глазами игрока: кого можно взять, чем закрыться, как едет груз.
+	Живого раненого переносит сервер (Weld), а погибший — это клиентская кукла,
+	поэтому её на каждом экране ведёт свой клиент по атрибуту Drag того, кто тащит.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Pose = require(Shared.Pose)
+local Phrases = require(Shared.Phrases)
+local Lang = require(Shared.Lang)
+local State = require(script.Parent.State)
+local Audio = require(script.Parent.Audio)
+local Cam = require(script.Parent.Cam)
+local Ragdoll = require(script.Parent.Ragdoll)
+
+local Carry = {}
+
+local HOLD = CFrame.new(0.15, 0, -2.9) * CFrame.Angles(0, math.rad(12), 0)
+local FRONT = CFrame.new(0, -0.1, -1.45)
+
+local found: any, foundAt = nil, 0
+
+function Carry.busy(): boolean
+	return State.char ~= nil and (State.char:GetAttribute("Drag") or "") ~= ""
+end
+
+-- Ближайший раненый или погибший, на которого смотрит игрок: { id, hurt, mate }
+function Carry.target(): any
+	if os.clock() < foundAt then
+		return found
+	end
+	foundAt = os.clock() + 0.12
+	found = nil
+	if not State.alive or not State.root or Carry.busy() then
+		return nil
+	end
+	local best = 0.55
+	local function try(pos: Vector3, make: () -> any)
+		local to = pos - State.eye
+		local dist = (pos - State.root.Position).Magnitude
+		if dist < Config.Care.Reach and to.Magnitude > 0.1 then
+			local score = to.Unit:Dot(State.look)
+			if score > best then
+				best, found = score, make()
+			end
+		end
+	end
+	for _, char in workspace.Characters:GetChildren() do
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and char ~= State.char and (char:GetAttribute("Out") or 0) > 0 and (char:GetAttribute("HP") or 0) > 0 and (char:GetAttribute("Carrier") or "") == "" then
+			try(root.Position - Vector3.new(0, 2, 0), function()
+				return { id = char:GetAttribute("Eid"), hurt = true, mate = char:GetAttribute("Team") == State.team(), char = char }
+			end)
+		end
+	end
+	for _, body in Ragdoll.bodies do
+		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+		if torso and body:GetAttribute("Fresh") then
+			try(torso.Position, function()
+				return { id = body:GetAttribute("Eid"), hurt = false, mate = false }
+			end)
+		end
+	end
+	return found
+end
+
+-- F. true — клавиша потрачена, осматривать оружие не надо
+function Carry.press(): boolean
+	if not State.alive then
+		return false
+	elseif Carry.busy() then
+		Net.send("Drag", "")
+		return true
+	end
+	local target = Carry.target()
+	if target and State.current() == "Live" then
+		Net.send("Drag", target.id)
+		return true
+	end
+	return false
+end
+
+local shield = false
+function Carry.shield(on: boolean)
+	if on ~= shield then
+		shield = on
+		Net.send("Shield", on)
+		Audio.foley("cloth")
+	end
+end
+
+-- Цифры 1 и 2 у раненого, которого держат
+function Carry.digit(n: number): boolean
+	if State.char and State.attr("Out") > 0 then
+		if Phrases.Plea[n] and (State.char:GetAttribute("Carrier") or "") ~= "" then
+			Net.send("Plea", n)
+		end
+		return true
+	end
+	return false
+end
+
+-- Куклы погибших едут за теми, кто их тащит
+local held: { [Model]: any } = {}
+function Carry.step(dt: number)
+	if not Carry.busy() then
+		shield = false
+	end
+	for _, char in workspace.Characters:GetChildren() do
+		local id = char:GetAttribute("Drag") or ""
+		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if id ~= "" and root then
+			local body = Ragdoll.find(id)
+			if body then
+				local h = held[body]
+				if not h then
+					h = { front = 0, k = 0 }
+					held[body] = h
+					Ragdoll.pin(body)
+				end
+				h.seen = os.clock()
+				h.root = root
+				h.k = math.min(1, h.k + dt * 3)
+				h.front += ((if char:GetAttribute("Shield") then 1 else 0) - h.front) * math.min(1, dt * 9)
+				local pose = Pose.solve({ down = 2 * (1 - h.front), back = 1, t = os.clock() * 0.2, ready = 0, legL = 0.6 })
+				Ragdoll.place(body, root.CFrame * HOLD:Lerp(FRONT, h.front), pose, 0.25 + 0.75 * h.k)
+			end
+		end
+	end
+	for body, h in held do
+		if not body.Parent then
+			held[body] = nil
+		elseif h.seen < os.clock() - 0.05 then
+			-- отпустили: тело ложится на пол
+			h.fall = (h.fall or 0) + dt * 3.2
+			if not h.at then
+				h.at = CFrame.new((h.root.CFrame * CFrame.new(0, 0, -2.4)).Position) * h.root.CFrame.Rotation
+			end
+			Ragdoll.place(body, h.at, Pose.solve({ down = 2, back = 1, ready = 0, legL = 0.6 }), math.clamp(h.fall * 0.35, 0.05, 1))
+			if h.fall > 2.6 then
+				held[body] = nil
+			end
+		end
+	end
+end
+
+function Carry.start()
+	-- Руки не выдержали: выдох и просевшие плечи
+	Net.on("Load", function(char: Model?)
+		if char then
+			Audio.voice(char, "grunt", 1.3)
+			if char == State.char then
+				Cam.landed(34)
+			end
+		end
+	end)
+	Net.on("Out", function(char: Model?)
+		if char then
+			Audio.hush(char)
+			Audio.voice(char, "pain", 1.4)
+		end
+	end)
+	Net.on("Speech", function(char: Model?, name: string, _team: string, index: number)
+		local line = Phrases.Plea[index]
+		if char and line then
+			Audio.voice(char, "moan", 0.8)
+			local head = char:FindFirstChild("Head") :: BasePart?
+			if head and (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 45 then
+				Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
+			end
+		end
+	end)
+	State.Spawned:Connect(function()
+		shield = false
+	end)
+end
+
+return Carry

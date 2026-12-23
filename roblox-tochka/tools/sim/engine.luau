@@ -292,6 +292,9 @@ function SET.Parent(self, v)
 			at = at._parent
 		end
 	end
+	if v and v._name == "Geometry" and v._parent and v._parent._parent == Engine.workspace and v._parent._name == "Map" and self._info.chain.BasePart then
+		Engine.indexPart(self) -- осколок в раме
+	end
 	if self._name == "Map" and (v == Engine.workspace or old == Engine.workspace) then
 		Engine.indexMap()
 	end
@@ -300,6 +303,11 @@ local function cframeOf(self)
 	return self._props.CFrame or CFrame.new()
 end
 GET.CFrame = cframeOf
+for _, joint in { "C0", "C1" } do
+	GET[joint] = function(self)
+		return self._props[joint] or CFrame.new()
+	end
+end
 function SET.CFrame(self, v)
 	assert(typeof(v) == "CFrame", "CFrame ждёт CFrame, а не " .. typeof(v))
 	assert(v.X == v.X and v.Y == v.Y and v.Z == v.Z, "NaN в CFrame у " .. self._name)
@@ -477,6 +485,9 @@ function Methods:Destroy()
 	if not self._dead then
 		self.Parent = nil
 		self._dead = true
+		if self._box then -- разбитое на карте больше не ловит пули и не держит бойца
+			self._box.query, self._box.solid = false, false
+		end
 	end
 end
 function Methods:Clone()
@@ -626,6 +637,20 @@ local function boxOf(part)
 	local ez = math.abs(r20) * hx + math.abs(r21) * hy + math.abs(r22) * hz
 	return { part = part, x = x, y = y, z = z, r = { r00, r01, r02, r10, r11, r12, r20, r21, r22 }, h = { hx, hy, hz }, x1 = x - ex, x2 = x + ex, y1 = y - ey, y2 = y + ey, z1 = z - ez, z2 = z + ez, solid = part.CanCollide, query = part.CanQuery }
 end
+function Engine.indexPart(d)
+	local b = boxOf(d)
+	d._box = b
+	table.insert(staticParts, b)
+	if b.query then
+		for i = b.x1 // GRID, b.x2 // GRID do
+			for j = b.z1 // GRID, b.z2 // GRID do
+				local key = i * 4096 + j
+				cells[key] = cells[key] or {}
+				table.insert(cells[key], b)
+			end
+		end
+	end
+end
 function Engine.indexMap()
 	table.clear(cells)
 	table.clear(staticParts)
@@ -636,17 +661,7 @@ function Engine.indexMap()
 	end
 	for _, d in descendants(map, {}) do
 		if d._info.chain.BasePart and d._props.Anchored then
-			local b = boxOf(d)
-			table.insert(staticParts, b)
-			if b.query then
-				for i = b.x1 // GRID, b.x2 // GRID do
-					for j = b.z1 // GRID, b.z2 // GRID do
-						local key = i * 4096 + j
-						cells[key] = cells[key] or {}
-						table.insert(cells[key], b)
-					end
-				end
-			end
+			Engine.indexPart(d)
 		end
 	end
 end

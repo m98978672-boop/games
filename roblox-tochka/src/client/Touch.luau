@@ -6,6 +6,7 @@ local UI = require(script.Parent.UI)
 local Cam = require(script.Parent.Cam)
 local Gun = require(script.Parent.Gun)
 local Movement = require(script.Parent.Movement)
+local Carry = require(script.Parent.Carry)
 
 local Touch = {}
 local screen
@@ -44,6 +45,15 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 			end
 		end)
 	end
+	key("Взять", -830, -120, 100, function(on)
+		actions.Grab(on)
+	end)
+	key("Бинт", -590, -240, 100, function(on)
+		actions.Heal(on)
+	end)
+	key("Сдаться", -710, -240, 100, function(on)
+		actions.Yield(on)
+	end)
 	key("Огонь", -170, -330, 150, function(on)
 		if on then
 			Gun.press()
@@ -52,7 +62,9 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 		end
 	end)
 	key("Прицел", -340, -250, 116, function(on)
-		if State.weapon and State.weapon.Class == "Grenade" then
+		if Carry.busy() then
+			Carry.shield(on)
+		elseif State.weapon and State.weapon.Class == "Grenade" then
 			Gun.aim(on) -- держит, пока палец на кнопке
 		elseif on then
 			Gun.aim(not Gun.isAiming())

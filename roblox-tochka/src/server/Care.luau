@@ -1,0 +1,343 @@
+--[[
+	Раненые и тела.
+
+	Пуля не в грудь и не в голову не убивает сразу: боец падает, кричит и слабеет. У товарищей есть
+	Config.Care.Fade секунд, чтобы поднять его бинтом (удержание E). Бинт на H — для себя.
+	Лежащего раненого или погибшего можно взять (F) и тащить, а на ПКМ — держать перед собой:
+	пули тогда приходят в него. Руки устают, поэтому дольше DragTime секунд груз не удержать.
+	Последний боец против троих и больше может сдаться (U): раунд сразу уходит противнику.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Phrases = require(Shared.Phrases)
+local Entities = require(script.Parent.Entities)
+local AntiCheat = require(script.Parent.AntiCheat)
+local Damage = require(script.Parent.Damage)
+local Arsenal = require(script.Parent.Arsenal)
+local Objective = require(script.Parent.Objective)
+local Drops = require(script.Parent.Drops)
+
+local Care = {}
+local C = Config.Care
+local SOFT = { ArmL = true, ArmR = true, LegL = true, LegR = true, Stomach = true }
+local HOLD = CFrame.new(0.15, 0, -2.9) * CFrame.Angles(0, math.rad(12), 0) -- тащит за ворот
+local FRONT = CFrame.new(0, -0.1, -1.45) -- держит перед собой
+local YIELD = 3.6
+
+local function mark(ent, name: string, value: any)
+	if ent.char then
+		ent.char:SetAttribute(name, value)
+	end
+end
+
+local function own(ent)
+	pcall(function()
+		ent.root:SetNetworkOwner(ent.player)
+	end)
+end
+
+local function near(ent, other): boolean
+	return ent.root ~= nil and other.root ~= nil and (ent.root.Position - other.root.Position).Magnitude <= C.Reach
+end
+
+-- Ранение ------------------------------------------------------------------------------
+
+-- true — боец упал, но ещё жив
+local function fall(ent, info, overkill: number): boolean
+	if ent.out or overkill > 60 or #Entities.living(ent.team) < 2 then
+		return false
+	end
+	local soft = info.cause == "Bleed" or (info.cause == "Bullet" and SOFT[info.zone]) or (info.cause == "Blast" and overkill < 45)
+	if not soft then
+		return false
+	end
+	Care.release(ent)
+	Objective.dropFrom(ent)
+	ent.out = os.clock() + C.Fade
+	ent.hp, ent.bleed = C.Finish, 0
+	ent.reload = nil
+	mark(ent, "ReloadAt", 0)
+	mark(ent, "HP", ent.hp)
+	mark(ent, "Out", workspace:GetServerTimeNow() + C.Fade)
+	Net.all("Out", ent.char)
+	for _, mate in Entities.living(ent.team) do
+		if mate.root and ent.root and (mate.root.Position - ent.root.Position).Magnitude < 50 then
+			Damage.scare(mate, 0.2)
+		end
+	end
+	return true
+end
+
+function Care.fallenNear(ent, reach: number): any
+	local best, bestDist = nil, reach
+	for _, mate in Entities.list do
+		if mate.out and mate.alive and mate.team == ent.team and mate.root and not mate.carrier then
+			local dist = (mate.root.Position - ent.root.Position).Magnitude
+			if dist < bestDist then
+				best, bestDist = mate, dist
+			end
+		end
+	end
+	return best
+end
+
+local function begin(ent, kind: string, len: number, target: any?)
+	ent.using = true
+	ent.use = { kind = kind, at = os.clock(), len = len, from = ent.root.Position, target = target }
+	mark(ent, "BusyAt", workspace:GetServerTimeNow())
+	mark(ent, "BusyLen", len)
+	mark(ent, "Busy", kind)
+end
+
+-- E рядом с раненым товарищем. true — клавиша потрачена
+function Care.use(ent): boolean
+	if not Objective.live or ent.using or ent.out or ent.drag then
+		return ent.out ~= nil or ent.drag ~= nil
+	end
+	local mate = Care.fallenNear(ent, C.Reach)
+	if not mate then
+		return false
+	end
+	if (ent.bandages or 0) <= 0 then
+		if ent.player then
+			Net.to(ent.player, "Announce", "Нет бинта", "Купите его в начале раунда: B, раздел «Броня»", "Deny")
+		end
+		return true
+	end
+	begin(ent, "Revive", C.ReviveTime, mate)
+	return true
+end
+
+function Care.heal(ent): boolean
+	if not Objective.live or not ent.alive or ent.using or ent.out or ent.drag or (ent.bandages or 0) <= 0 or (ent.hp >= C.HealCap and ent.bleed <= 0) then
+		return false
+	end
+	begin(ent, "Heal", C.HealTime)
+	return true
+end
+
+local function stepUse(ent, now: number)
+	local use = ent.use
+	if not use or (use.kind ~= "Revive" and use.kind ~= "Heal" and use.kind ~= "Yield") then
+		return
+	end
+	local mate = use.target
+	local lost = mate and (not mate.alive or not mate.out or mate.carrier or not near(ent, mate))
+	if lost or ent.out or (ent.root.Position - use.from).Magnitude > 2.2 or (use.kind ~= "Yield" and now < ent.downUntil) then
+		Objective.stopUse(ent)
+		return
+	end
+	if mate then
+		mate.out += now - (use.seen or now) -- пока перевязывают, время не идёт
+		use.seen = now
+	end
+	if now - use.at < use.len then
+		return
+	end
+	Objective.stopUse(ent)
+	if use.kind == "Yield" then
+		Drops.throw(ent)
+		Objective.yielded = ent.team
+		return
+	end
+	ent.bandages -= 1
+	if mate then
+		mate.out = nil
+		mark(mate, "Out", 0)
+		Damage.treat(mate, C.ReviveHp, 0.6)
+		mate.stress = math.max(mate.stress, 0.55)
+		Entities.pay(ent, 200)
+		if mate.player then
+			Arsenal.sync(mate)
+		end
+	else
+		Damage.treat(ent, math.max(ent.hp, math.min(C.HealCap, ent.hp + C.HealHp)), 0.65)
+	end
+	Arsenal.sync(ent)
+end
+
+-- Переноска ----------------------------------------------------------------------------
+
+local function seat(ent)
+	local load = ent.drag
+	if load.weld then
+		load.weld.C0 = if load.shield then FRONT else HOLD
+	end
+end
+
+function Care.grab(ent, id: string): boolean
+	local now = os.clock()
+	if not Objective.live or not ent.alive or not ent.root or ent.out or ent.crawl or ent.drag or ent.using or now < (ent.dragRest or 0) or now < ent.downUntil then
+		return false
+	end
+	for _, body in Entities.list do
+		if body.id == id and body ~= ent and not body.carrier then
+			local at = if body.alive then (if body.out and body.root then body.root.Position else nil) else body.corpse
+			-- у каждого клиента тело падает чуть по-своему, отсюда запас
+			if not at or (at - ent.root.Position).Magnitude > C.Reach + (if body.alive then 1 else 7) then
+				return false
+			end
+			ent.drag = { ent = body, shield = false, till = now + C.DragTime }
+			body.carrier = ent
+			if body.alive then
+				local weld = Instance.new("Weld")
+				weld.Name = "Carry"
+				weld.Part0, weld.Part1 = ent.root, body.root
+				ent.drag.weld = weld
+				seat(ent)
+				for _, p in body.char:GetDescendants() do
+					if p:IsA("BasePart") then
+						p.Massless = true
+					end
+				end
+				body.hum.PlatformStand = true
+				body.root.RootPriority = -20
+				weld.Parent = ent.root
+				own(ent)
+				mark(body, "Carrier", ent.id)
+				if body.bot then
+					task.delay(1.1, function()
+						if body.carrier == ent and body.out then
+							Care.plea(body, math.random(1, 2))
+						end
+					end)
+				end
+			end
+			ent.reload = nil
+			mark(ent, "ReloadAt", 0)
+			if ent.inv[2] and ent.slot ~= 2 then
+				Arsenal.equip(ent, 2) -- свободна одна рука
+			end
+			mark(ent, "Shield", false)
+			mark(ent, "DragAt", workspace:GetServerTimeNow())
+			mark(ent, "Drag", body.id)
+			return true
+		end
+	end
+	return false
+end
+
+function Care.shield(ent, on: boolean)
+	if ent.drag then
+		ent.drag.shield = on
+		mark(ent, "Shield", on)
+		seat(ent)
+	end
+end
+
+function Care.drop(ent, tired: boolean?)
+	local load = ent.drag
+	if not load then
+		return
+	end
+	ent.drag = nil
+	ent.dragRest = os.clock() + (if tired then C.DragRest else 0.6)
+	local body = load.ent
+	body.carrier = nil
+	if load.weld then
+		load.weld:Destroy()
+	end
+	if ent.root then
+		-- кладём перед собой, но не в стену
+		local look = ent.root.CFrame.LookVector
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
+		local wall = workspace:Raycast(ent.root.Position, look * 4, params)
+		local at = ent.root.Position + look * (if wall then math.max(0, wall.Distance - 1.4) else 2.4)
+		if body.alive and body.root then
+			body.root.CFrame = CFrame.new(at) * ent.root.CFrame.Rotation
+			body.root.AssemblyLinearVelocity = Vector3.zero
+			body.hum.PlatformStand = false
+			body.root.Massless = false
+			body.root.RootPriority = 0
+			own(body)
+			if body.player then
+				AntiCheat.moved(body.player, at - Vector3.new(0, 3, 0))
+			end
+		else
+			body.corpse = at
+		end
+		mark(ent, "Drag", "")
+		mark(ent, "Shield", false)
+		if tired then
+			Net.all("Load", ent.char)
+		end
+	end
+	mark(body, "Carrier", "")
+end
+
+-- Боец выбыл, ушёл или упал: отпускает груз, и его отпускают
+function Care.release(ent)
+	Care.drop(ent)
+	if ent.carrier then
+		Care.drop(ent.carrier)
+	end
+end
+
+-- Раненый, которого держат: 1 — «прикрывайся мной», 2 — «не надо»
+function Care.plea(ent, index: number)
+	if ent.out and ent.carrier and Phrases.Plea[index] and os.clock() > (ent.pleaAt or 0) then
+		ent.pleaAt = os.clock() + 2.5
+		Net.all("Speech", ent.char, ent.name, ent.team, index)
+	end
+end
+
+-- Сдаться --------------------------------------------------------------------------------
+
+function Care.canYield(ent): boolean
+	return Objective.live
+		and ent.alive
+		and not ent.out
+		and not ent.using
+		and not ent.drag
+		and ent.slot == 2
+		and ent.inv[2] ~= nil
+		and #Entities.living(ent.team) == 1
+		and #Entities.living(Config.Teams[ent.team].Enemy) > 2
+end
+
+function Care.yield(ent)
+	if Care.canYield(ent) then
+		begin(ent, "Yield", YIELD)
+		if ent.player then
+			Net.to(ent.player, "Blackout", YIELD)
+		end
+	end
+end
+
+-- Кадр -----------------------------------------------------------------------------------
+
+function Care.step()
+	local now = os.clock()
+	for _, ent in table.clone(Entities.list) do
+		if ent.alive and ent.root then
+			stepUse(ent, now)
+			if ent.out and now > ent.out then
+				Damage.apply(ent, { amount = 999, cause = "Bleed", zone = "Chest" })
+			end
+			local load = ent.drag
+			if load and (now > load.till or now < ent.downUntil or ent.crawl or not load.ent.card.Parent or (load.ent.alive and not load.ent.out)) then
+				Care.drop(ent, now > load.till)
+			end
+		end
+	end
+end
+
+function Care.clear()
+	for _, ent in Entities.list do
+		ent.drag, ent.carrier, ent.out, ent.crawl, ent.corpse, ent.dragRest = nil, nil, nil, nil, nil, 0
+	end
+end
+
+Damage.save = fall
+Damage.Died:Connect(function(ent)
+	ent.out = nil
+	Care.drop(ent)
+	if ent.root then
+		ent.corpse = ent.root.Position
+	end
+end)
+
+return Care

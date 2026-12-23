@@ -23,6 +23,9 @@ local BROAD = 3.9 -- радиус грубой проверки вокруг б�
 
 local PRIORITY = { Head = 4, Chest = 3, Stomach = 2, ArmL = 1, ArmR = 1, LegL = 1, LegR = 1 }
 
+local SHIELD_AT = CFrame.new(0, -0.35, -1.45)
+local SHIELD_HALF = Vector3.new(1.15, 1.85, 0.5)
+
 local boxes = {}
 for name, size in Rig.Sizes do
 	if name ~= "HumanoidRootPart" then
@@ -43,7 +46,8 @@ function Hitbox.record(now: number)
 				crouch = ent.crouchK,
 				down = ent.downK,
 				pitch = ent.state.pitch,
-				points = ent.points,
+				points = if ent.out then nil else ent.points,
+				back = if ent.out then 1 else nil,
 			})
 			while #track > 2 and track[1].t < now - KEEP do
 				table.remove(track, 1)
@@ -62,6 +66,7 @@ local function solve(snap)
 			phase = snap.t * 9,
 			crouch = snap.crouch,
 			down = snap.down,
+			back = snap.back,
 			pitch = snap.pitch,
 			ready = 1,
 			gun = snap.points,
@@ -98,8 +103,21 @@ end
 function Hitbox.cast(from: Vector3, to: Vector3, t: number, shooter, skip): any
 	local dir = to - from
 	local best = nil
+	-- Тело, которым прикрываются: стоит перед бойцом от колен до подбородка
 	for _, ent in Entities.list do
-		if not ent.alive or ent == shooter or skip[ent] then
+		local load = ent.drag
+		if load and load.shield and ent.alive and ent ~= shooter and not skip[load.ent] and (not shooter or ent.team ~= shooter.team) then
+			local cf = Hitbox.sample(ent, t)
+			if cf and Ballistics.pointToSegment(cf.Position, from, to) < BROAD then
+				local at, face = Ballistics.rayBox(from, dir, cf * SHIELD_AT, SHIELD_HALF)
+				if at and (best == nil or at < best.at) then
+					best = { ent = ent, load = load.ent, at = at, pos = from + dir * at, normal = face, part = "UpperTorso", zone = "Chest", touched = {} }
+				end
+			end
+		end
+	end
+	for _, ent in Entities.list do
+		if not ent.alive or ent == shooter or skip[ent] or (ent.carrier and ent.carrier.drag and ent.carrier.drag.shield) then
 			continue
 		end
 		if not Config.Match.FriendlyFire and shooter and ent.team == shooter.team then

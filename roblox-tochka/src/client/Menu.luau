@@ -19,6 +19,9 @@ local Cam = require(script.Parent.Cam)
 local FX = require(script.Parent.FX)
 local Preview = require(script.Parent.Preview)
 
+local Lang = require(Shared.Lang)
+local Poll = require(script.Parent.Poll)
+
 local Menu = {}
 
 local C, F = UI.C, UI.F
@@ -110,7 +113,7 @@ local function showGun(id: string)
 	end
 	local def = Weapons.get(id)
 	local model, parts = GunModels.view(id, if def.Optic and def.Optic.Default then def.Optic.Kind else nil)
-	show.scale = if def.Class == "Grenade" then 6 else 1.7
+	show.scale = if def.Class == "Grenade" or def.Class == "Medic" then 6 else 1.7
 	for _, p in parts do
 		p.part.Size = p.size * show.scale
 		p.part.CastShadow = true
@@ -211,7 +214,7 @@ local function stepPlay()
 	paint(play.maps, picked.map)
 	paint(play.teams, picked.team)
 	local chosen = Maps.get(picked.map)
-	play.about.Text = if chosen then chosen.Info else "Карта выбирается голосованием. Без голосов — случайная."
+	play.about.Text = Lang.t(if chosen then chosen.Info else "Карта выбирается голосованием. Без голосов — случайная.")
 	for id, item in play.modes do
 		local n = State.match:GetAttribute("Vote_" .. id) or 0
 		item.votes.Text = if n > 0 then tostring(n) else ""
@@ -232,16 +235,16 @@ local function stepPlay()
 		end
 		local mine = card and card:GetAttribute("Ready")
 		local ends = State.match:GetAttribute("EndsAt") or 0
-		play.go.Text = if not mine then "Играть" elseif ends > 0 then ("Поиск 0:%02d — отменить"):format(math.clamp(math.ceil(ends - State.now()), 0, 59)) else "Поиск — отменить"
+		play.go.Text = if not mine then Lang.t("Играть") elseif ends > 0 then Lang.f("Поиск 0:%02d — отменить", math.clamp(math.ceil(ends - State.now()), 0, 59)) else Lang.t("Поиск — отменить")
 		play.go.BackgroundColor3 = if mine then C.raised else C.T
 		play.go.TextColor3 = if mine then C.text else Color3.fromRGB(24, 18, 12)
-		play.note.Text = if ends > 0 then ("В поиске: %d из %d. Старт через %d с, пустые места займут боты"):format(ready, total, math.max(0, math.ceil(ends - State.now()))) else ("Поиск длится минуту. На сервере игроков: %d"):format(total)
+		play.note.Text = if ends > 0 and State.match:GetAttribute("Solo") then Lang.f("Других игроков нет: через %d с начнётся матч с ботами", math.max(0, math.ceil(ends - State.now()))) elseif ends > 0 then Lang.f("В поиске: %d из %d. Старт через %d с, пустые места займут боты", ready, total, math.max(0, math.ceil(ends - State.now()))) else Lang.f(if total <= 1 then "На сервере только вы: матч начнётся с ботами" else "Поиск длится минуту. На сервере игроков: %d", total)
 	else
 		local map = Maps.get(State.match:GetAttribute("Map"))
-		play.go.Text = if State.team() then "Вернуться в бой" else "Войти в матч"
+		play.go.Text = Lang.t(if State.team() then "Вернуться в бой" else "Войти в матч")
 		play.go.BackgroundColor3 = C.T
 		play.go.TextColor3 = Color3.fromRGB(24, 18, 12)
-		play.note.Text = ("Идёт матч: %s, счёт %d : %d"):format(map and map.Name or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0)
+		play.note.Text = Lang.f("Идёт матч: %s, счёт %d : %d", map and map.Name or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0)
 	end
 end
 
@@ -288,16 +291,16 @@ local function refreshArsenal()
 		table.insert(arsenal.rows, b)
 	end
 	local def = Weapons.any(show.id)
-	arsenal.name.Text = def.Name
-	arsenal.info.Text = def.Info
+	arsenal.name.Text = Lang.t(def.Name)
+	arsenal.info.Text = Lang.t(def.Info)
 	for i, bar in arsenal.bars do
-		local gun = not def.IsVest and def.Class ~= "Grenade"
+		local gun = not def.IsVest and def.Class ~= "Grenade" and def.Class ~= "Medic"
 		bar.frame.Visible = gun
 		if gun then
 			UI.tween(bar.fill, 0.25, { Size = UDim2.fromScale(math.clamp(BARS[i][2](def), 0.03, 1), 1) })
 		end
 	end
-	arsenal.spec.Text = if def.IsVest then ("Гасит %d%% урона · прочность %d · скорость %d%%%s"):format(def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "") elseif def.Class == "Grenade" then ("Запал %.1f с · радиус %d · можно нести %d"):format(def.Fuse, def.Radius, def.Carry) else ("%s · %d в магазине · %d в запасе"):format(def.Caliber, def.Mag, def.Reserve)
+	arsenal.spec.Text = if def.IsVest then Lang.f("Гасит %d%% урона · прочность %d · скорость %d%%%s", def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "") elseif def.Class == "Grenade" then Lang.f("Запал %.1f с · радиус %d · можно нести %d", def.Fuse, def.Radius, def.Carry) elseif def.Class == "Medic" then Lang.f("Можно нести %d", def.Carry) else Lang.f("%s · %d в магазине · %d в запасе", def.Caliber, def.Mag, def.Reserve)
 	arsenal.view.frame.Visible = def.IsVest == true
 	if def.IsVest then
 		Preview.show(arsenal.view, show.id, arsenal.team)
@@ -320,7 +323,7 @@ local function buildArsenal(page)
 		end)
 	end
 	for i, cat in Weapons.Categories do
-		arsenal.cats[i] = button(page, (i - 1) % 2 * 324, 60 + (i - 1) // 2 * 46, 316, 42, i .. "   " .. cat.Name, 19, { TextXAlignment = Enum.TextXAlignment.Left, Pad = { 18, 0 } }, function()
+		arsenal.cats[i] = button(page, (i - 1) % 2 * 324, 60 + (i - 1) // 2 * 46, 316, 42, cat.Name, 19, { TextXAlignment = Enum.TextXAlignment.Left, Pad = { 18, 0 } }, function()
 			arsenal.cat = i
 			showGun(Weapons.Order[arsenal.team][i][1])
 			refreshArsenal()
@@ -399,7 +402,7 @@ local function buildSettings(page)
 		local b
 		local function draw()
 			local on = (State.settings :: any)[key]
-			b.Text = if on then "Вкл" else "Выкл"
+			b.Text = Lang.t(if on then "Вкл" else "Выкл")
 			b.TextColor3 = if on then Color3.fromRGB(24, 18, 12) else C.text
 			b.BackgroundColor3 = if on then C.T else C.line
 		end
@@ -420,7 +423,22 @@ local function buildSettings(page)
 	toggle("cross", "Прицел в центре")
 	toggle("marks", "Отметки попаданий")
 	toggle("bob", "Качание камеры", "Выключите, если укачивает")
-	toggle("fluids", "Жидкости и отрывы", "Без них вместо капель — пыль")
+	toggle("fluids", "Капли от попаданий", "Без них вместо капель — пыль")
+	-- язык: стрелки перебирают список, выбор сразу виден и уходит в профиль
+	local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
+	UI.text(f, 22, 0, 200, 68, "Язык", 22, {})
+	local value = UI.text(f, 200, 0, 260, 68, "", 22, { TextXAlignment = Enum.TextXAlignment.Center })
+	local function draw()
+		value.Text = Lang.Names[Lang.current]
+	end
+	for i, d in { -1, 1 } do
+		button(f, 470 + (i - 1) * 80, 10, 72, 48, if d < 0 then "<" else ">", 30, { BackgroundColor3 = C.line }, function()
+			local at = table.find(Lang.Order, Lang.current) or 1
+			Poll.choose(Lang.Order[(at - 1 + d) % #Lang.Order + 1])
+		end)
+	end
+	draw()
+	State.Settings:Connect(draw)
 end
 
 -- Каркас ------------------------------------------------------------------------------------------------
@@ -518,7 +536,7 @@ function Menu.start()
 	local leave = button(root, 84, 640, 260, 48, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Leave")
 	end)
-	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C — присесть\nЛКМ — огонь, ПКМ — прицел, R — перезарядка, T — оптика\n4, 5, 6 — гранаты: ЛКМ далеко, ПКМ под ноги\nE — заряд и подбор оружия, G — бросить оружие\nV — рация: боты выполняют команды, B — закупка\nTab — таблица, F — осмотр, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C — присесть\nЛКМ — огонь, ПКМ — прицел, R — перезарядка, T — оптика\n4, 5, 6 — гранаты: ЛКМ далеко, ПКМ под ноги\nE — заряд и подбор оружия, G — бросить то, что в руках\nF — осмотр или тащить раненого, H — бинт\nV — рация: боты выполняют команды, B — закупка\nTab — таблица, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
 	for _, id in { "Play", "Arsenal", "Stats", "Settings" } do

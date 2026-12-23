@@ -11,6 +11,7 @@ local Anims = require(Shared.Anims)
 local Weapons = require(Shared.Weapons)
 local GunModels = require(Shared.GunModels)
 local Ballistics = require(Shared.Ballistics)
+local Vitals = require(Shared.Vitals)
 local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
@@ -115,9 +116,18 @@ local function animate(actor, dt: number)
 		local dir = root.CFrame:VectorToObjectSpace(flat.Unit)
 		actor.dir = actor.dir:Lerp(Vector3.new(dir.X, 0, dir.Z), k)
 	end
-	local down = attr("DownUntil") > workspace:GetServerTimeNow()
+	local out = attr("Out") > 0
+	local down = if out or char:GetAttribute("Crawl") then 2 elseif Vitals.isDown(char) then 1 else 0
+	if out and (char:GetAttribute("Carrier") or "") ~= "" then
+		-- его держат перед собой: висит на руках, ноги волочатся
+		for other in actors do
+			if other:GetAttribute("Eid") == char:GetAttribute("Carrier") and other:GetAttribute("Shield") then
+				down = 0
+			end
+		end
+	end
 	actor.crouch += ((if char:GetAttribute("Crouch") then 1 else 0) - actor.crouch) * k
-	actor.down += ((if down then 1 else 0) - actor.down) * math.min(1, dt * 7)
+	actor.down += (down - actor.down) * math.min(1, dt * 7)
 	actor.sprint += ((if char:GetAttribute("Sprint") and actor.speed > 8 then 1 else 0) - actor.sprint) * math.min(1, dt * 8)
 	actor.pitch += (attr("Pitch") - actor.pitch) * math.min(1, dt * 16)
 	actor.kick = math.max(0, actor.kick - dt * 9)
@@ -169,6 +179,7 @@ local function animate(actor, dt: number)
 		t = now + actor.seed,
 		crouch = actor.crouch,
 		down = actor.down,
+		back = if out then 1 else nil,
 		air = actor.air,
 		sprint = actor.sprint,
 		ready = actor.ready,
@@ -179,7 +190,7 @@ local function animate(actor, dt: number)
 		kick = actor.kick,
 		reload = reload,
 		busy = (char:GetAttribute("Busy") or "") ~= "",
-		gun = if gunId and gunId ~= "" then GunModels.points(gunId) else nil,
+		gun = if gunId and gunId ~= "" and not out then GunModels.points(gunId) else nil,
 	})
 	for name, cf in Pose.transforms(pose) do
 		local motor = actor.joints[name]
@@ -194,7 +205,13 @@ local function animate(actor, dt: number)
 	-- Тяжелораненый стонет
 	if now > actor.moanAt then
 		actor.moanAt = now + 5 + math.random() * 6
-		if hurt > 0.5 or attr("Stomach") > 0.45 or attr("Chest") > 0.6 then
+		if out then
+			-- слабеет: стонет всё реже и тише, иногда срывается на крик
+			local left = math.clamp((attr("Out") - workspace:GetServerTimeNow()) / 17, 0, 1)
+			actor.moanAt = now + 1.6 + (1 - left) * 2 + math.random() * 1.6
+			local roll = math.random()
+			Audio.voice(char, if roll < 0.22 * left then "pain" elseif roll < 0.4 then "cough" else "moan", (0.45 + left * 0.75) * (0.7 + math.random() * 0.6))
+		elseif hurt > 0.5 or attr("Stomach") > 0.45 or attr("Chest") > 0.6 then
 			Audio.voice(char, if attr("Chest") > 0.6 and math.random() < 0.4 then "cough" else "moan", if own then 0.6 else 0.9)
 		end
 	end
