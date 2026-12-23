@@ -9,6 +9,7 @@ local Vitals = require(Shared.Vitals)
 local Trauma = require(script.Parent.Trauma)
 local Entities = require(script.Parent.Entities)
 local AntiCheat = require(script.Parent.AntiCheat)
+local Steer = require(script.Parent.Steer)
 
 local Fighter = {}
 
@@ -93,6 +94,10 @@ function Fighter.spawn(ent, at: CFrame)
 	pcall(function()
 		(ent.root :: BasePart):SetNetworkOwner(player)
 	end)
+	ent.align = nil
+	if ent.bot then
+		Steer.rig(ent)
+	end
 	ent.alive = true
 	Entities.sync(ent)
 	char:SetAttribute("HP", ent.hp)

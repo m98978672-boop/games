@@ -1126,7 +1126,8 @@ while Engine.time < limit do
 			dumped.walk = Engine.time + 0.5
 			for _, ent in server.Entities.list do
 				if ent.bot and ent.alive and ent.root and not ent.out then
-					local at, goal = ent.root.Position, ent.hum._goal
+					local at, move = ent.root.Position, ent.hum._move
+					local goal = if move and move.Magnitude > 0.3 then at + move * 9 else nil
 					tally.time = (tally.time or 0) + 0.5
 					if ent.lastAt and goal and (Vector3.new(goal.X, at.Y, goal.Z) - at).Magnitude > 1.5 and ent.hum.WalkSpeed > 1 and (ent.lastAt - at).Magnitude < 0.25 then
 						tally.wall = (tally.wall or 0) + 0.5

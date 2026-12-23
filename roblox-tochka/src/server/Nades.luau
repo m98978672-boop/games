@@ -11,6 +11,7 @@ local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
 local Arsenal = require(script.Parent.Arsenal)
 local Damage = require(script.Parent.Damage)
+local Smash = require(script.Parent.Smash)
 
 local Nades = {}
 local flying: { any } = {}
@@ -55,6 +56,9 @@ function Nades.throw(ent, dir: Vector3, soft: boolean): boolean
 	counter += 1
 	local n: any = Nade.new(from, Nade.launch(dir, soft, ent.root.AssemblyLinearVelocity))
 	n.id, n.def, n.owner, n.team, n.boomAt = counter, def, ent, ent.team, now + def.Fuse
+	n.onGlass = function(part, pos, way)
+		Smash.hit(part, pos, way, 90)
+	end
 	table.insert(flying, n)
 	Net.all("Nade", counter, def.Id, from, n.vel, workspace:GetServerTimeNow(), ent.char)
 	local slot = ent.slot

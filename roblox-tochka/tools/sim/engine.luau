@@ -586,6 +586,11 @@ function Methods:MoveTo(pos)
 	assert(typeof(pos) == "Vector3")
 	self._goal = pos
 end
+function Methods:Move(dir)
+	assert(typeof(dir) == "Vector3")
+	self._goal = nil
+	self._move = if dir.Magnitude > 1 then dir.Unit else dir
+end
 function Methods:Play()
 	self._props.IsPlaying = true
 	self._endAt = Engine.time + (if self.Name == "Music" then 90 else 1.5)
@@ -1287,7 +1292,12 @@ local function moveHumans(dt)
 			end
 			local at = Vector3.new(nx, ny, nz)
 			root._props.AssemblyLinearVelocity = Vector3.new((at.X - pos.X) / dt, 0, (at.Z - pos.Z) / dt)
-			Engine.moveModel(char, CFrame.new(at) * cf.Rotation)
+			local turn = cf.Rotation
+			local align = root:FindFirstChildOfClass("AlignOrientation")
+			if align and align.Enabled then
+				turn = align.CFrame.Rotation
+			end
+			Engine.moveModel(char, CFrame.new(at) * turn)
 		end
 	end
 end

@@ -45,6 +45,16 @@ function Nade.step(n): number?
 	end
 	local normal = hit.Normal
 	local into = n.vel:Dot(normal)
+	-- стекло не держит полкило железа: граната проходит насквозь, теряя скорость. Бьёт лист сервер (onGlass)
+	if hit.Material == Enum.Material.Glass and hit.Instance.Transparency > 0.05 and -into > 9 and math.min(hit.Instance.Size.X, hit.Instance.Size.Y, hit.Instance.Size.Z) < 0.9 then
+		if n.onGlass then
+			n.onGlass(hit.Instance, hit.Position, n.vel.Unit)
+		end
+		n.pos = hit.Position + n.vel.Unit * 1.1
+		n.vel *= 0.62
+		n.bounced += 1
+		return -into
+	end
 	local along = n.vel - normal * into
 	-- металл звонче, песок и снег гасят удар
 	local mat = hit.Material

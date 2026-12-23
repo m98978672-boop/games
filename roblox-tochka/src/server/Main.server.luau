@@ -3,6 +3,22 @@ local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+-- Место открыли вторым поверх первого, и всё в нём удвоилось: карта, лампы, сам сервер. Работает одна копия
+if ReplicatedStorage:FindFirstChild("Match") or ReplicatedStorage:GetAttribute("Running") then
+	warn("[Точка] В месте две копии игры. Лишнюю отключили; удалите её из Explorer")
+	return
+end
+ReplicatedStorage:SetAttribute("Running", true)
+local seen = {}
+for _, item in workspace:GetChildren() do
+	if item:IsA("Model") and (item.Name == "Lobby" or item.Name == "Map") then
+		if seen[item.Name] or item.Name == "Map" then
+			item:Destroy()
+		end
+		seen[item.Name] = true
+	end
+end
+
 Players.CharacterAutoLoads = false
 
 -- Табличка с подсказкой нужна только в редакторе

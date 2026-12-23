@@ -40,9 +40,10 @@ local function applyLight(l)
 	Lighting.Brightness = l.Brightness * 1.15
 	Lighting.Ambient = l.Ambient:Lerp(Color3.new(), 0.18)
 	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(Color3.new(), 0.08)
-	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.75, 0.8
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
 	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
-	Lighting.ExposureCompensation = l.Exposure
+	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела
+	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05)
 	Lighting.GlobalShadows = true
 	local air = effect("Atmosphere", "Air")
 	for key, value in l.Air do
@@ -55,7 +56,31 @@ local function applyLight(l)
 	local rays = effect("SunRaysEffect", "Rays")
 	rays.Intensity, rays.Spread = l.Air.Glare * 0.22, 0.7
 	local bloom = effect("BloomEffect", "Bloom")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.45, 26, 1.5
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.28, 20, 2.4
+end
+
+--[[
+	Фонари стоят часто, и под соседними лампами свет складывался: стена рядом с ними на экране
+	становилась сплошным белым пятном. Каждая лампа делится с соседями, а сама не ярче CAP.
+]]
+local CAP, SHARE = 1.25, 1.7
+local function calmLamps(model: Instance)
+	local lamps = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("PointLight") and d.Parent and d.Parent:IsA("BasePart") then
+			table.insert(lamps, { light = d, pos = d.Parent.Position, base = d.Brightness, range = d.Range })
+		end
+	end
+	for _, a in lamps do
+		local sum = 0
+		for _, b in lamps do
+			local gap = (a.pos - b.pos).Magnitude
+			if gap < b.range then
+				sum += b.base * (1 - gap / b.range) ^ 2
+			end
+		end
+		a.light.Brightness = math.min(CAP, a.base * math.min(1, SHARE / math.max(sum, 0.01)))
+	end
 end
 
 local function refreshIgnores()
@@ -152,6 +177,12 @@ function World.load(id: string)
 	table.clear(World.dark)
 	if Maps.get(id).Dark then
 		blackout(model, Maps.get(id).Dark)
+	end
+	calmLamps(model)
+	for _, old in workspace:GetChildren() do -- вторая копия карты удвоила бы и свет, и стены
+		if old.Name == "Map" and old:IsA("Model") then
+			old:Destroy()
+		end
 	end
 	model.Parent = workspace
 	Smash.scan(model)

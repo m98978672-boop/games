@@ -36,7 +36,7 @@ local PALETTE = {
 	br = { rgb(206, 162, 74), Mat.Metal },
 	gl = { rgb(120, 170, 200), Mat.Glass, 0.55 },
 	rd = { rgb(255, 62, 44), Mat.Neon },
-	sm = { rgb(74, 66, 58), Mat.SmoothPlastic, 0.3 },
+	sm = { rgb(62, 55, 47), Mat.SmoothPlastic },
 	bl = { rgb(12, 12, 13), Mat.SmoothPlastic },
 	wh = { rgb(226, 222, 208), Mat.Fabric },
 }

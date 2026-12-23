@@ -263,10 +263,10 @@ function Drones.round(round: number)
 	if round % 2 ~= 0 then
 		return
 	end
-	for _, team in { "T", "G" } do
+	for _, team in { "T", "G", "T", "G" } do -- по два на команду
 		local people, bots = {}, {}
 		for _, ent in Entities.list do
-			if ent.team == team and not ent.hadDrone then
+			if ent.team == team and not ent.hadDrone and not ent.drone then
 				table.insert(if ent.player then people else bots, ent)
 			end
 		end
