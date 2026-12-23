@@ -21,6 +21,10 @@ local ViewModel = {}
 ViewModel.readyAt = 0 -- раньше этого стрелять нельзя
 ViewModel.blocked = 0 -- насколько ствол упёрся в стену, 0…1
 ViewModel.muzzle = CFrame.identity
+ViewModel.fixing = false -- руки заняты прицелом
+ViewModel.pinned = true -- кольцо гранаты на месте
+ViewModel.cook = 0 -- рука с гранатой отведена для броска, 0…1
+ViewModel.empty = false -- граната уже улетела
 
 local V3, CF = Vector3.new, CFrame.new
 local SCALE = GunModels.Scale
@@ -119,6 +123,8 @@ function ViewModel.equip(def, optic, first: boolean, instant: boolean?)
 		gun = nil
 	end
 	ViewModel.stop()
+	ViewModel.fixing = false
+	ViewModel.pinned, ViewModel.empty, ViewModel.cook = true, false, 0
 	if not def then
 		return
 	end
@@ -141,9 +147,25 @@ function ViewModel.equip(def, optic, first: boolean, instant: boolean?)
 		return
 	end
 	local nervous = State.attr("Stress") > 0.45
-	local draw = Anims.draw(def, first and def.Class ~= "Bomb", nervous)
+	local draw = Anims.draw(def, first and def.Class ~= "Bomb" and def.Class ~= "Grenade", nervous)
 	ViewModel.readyAt = os.clock() + draw.len * 0.86
 	ViewModel.play(draw)
+end
+
+-- Поставить или снять прицел с движением рук
+function ViewModel.optic(def, optic)
+	if optic then
+		ViewModel.equip(def, optic, false, true)
+	end
+	local c = Anims.optic(def, optic ~= nil, State.attr("Stress") > 0.45)
+	ViewModel.readyAt = os.clock() + c.len
+	ViewModel.play(c, function()
+		ViewModel.fixing = false
+		if not optic then
+			ViewModel.equip(def, nil, false, true)
+		end
+	end)
+	ViewModel.fixing = true
 end
 
 function ViewModel.reload(empty: boolean, nervous: boolean, len: number)
@@ -248,6 +270,7 @@ function ViewModel.step(dt: number)
 	local char = State.char
 	local long = not pts.pistol
 	local bomb = def.Class == "Bomb"
+	local nade = def.Class == "Grenade"
 	local stress = State.attr("Stress")
 	local aimK = smooth(State.aimK)
 	local now = os.clock()
@@ -255,8 +278,8 @@ function ViewModel.step(dt: number)
 	-- Клип ------------------------------------------------------------------
 	local ax, ay, az, arx, ary, arz = 0, 0, 0, 0, 0, 0
 	local bolt, cover = 0, 0
-	local mag = CF()
-	local magShown, prop = true, false
+	local mag, opt = CF(), CF()
+	local magShown, optShown, prop = true, true, false
 	local la, lb, lk = nil :: any, nil :: any, 0
 	local ra, rb, rk = nil :: any, nil :: any, 0
 	if clip then
@@ -280,6 +303,12 @@ function ViewModel.step(dt: number)
 			mag = CF(m[1] * SCALE, m[2] * SCALE, m[3] * SCALE) * rad3(m[4], 0, 0)
 			magShown = m[5] > 0.5
 		end
+		local o = clip.opt and Anims.numbers(clip.opt, t, clip.nervous)
+		if o then
+			local seat = V3(0, pts.optic, pts.opticZ)
+			opt = CF(o[1] * SCALE, o[2] * SCALE, o[3] * SCALE) * CF(seat) * rad3(o[4], 0, o[4]) * CF(-seat)
+			optShown = o[5] > 0.5
+		end
 		local b = Anims.numbers(clip.bolt, t, false)
 		bolt = if b then b[1] else 0
 		local c = Anims.numbers(clip.cover, t, clip.nervous)
@@ -302,7 +331,7 @@ function ViewModel.step(dt: number)
 	triggerK = math.max(0, triggerK - dt * 12)
 
 	-- Мелкие движения, если ничего не происходит
-	if not clip and now > idleAt and aimK < 0.05 and State.speed < 2 and not bomb then
+	if not clip and now > idleAt and aimK < 0.05 and State.speed < 2 and not bomb and not nade then
 		local nervous = stress > 0.45
 		local f = Anims.fidget(def, nervous, rng:NextInteger(1, 1e6))
 		f.idle = true
@@ -313,7 +342,10 @@ function ViewModel.step(dt: number)
 	-- Стойка ------------------------------------------------------------------
 	local hip
 	if bomb then
-		hip = CF(0, -0.66, -1.12) * rad3(18, 0, 0)
+		hip = CF(0, -0.62, -1.02) * rad3(24, 0, 0)
+	elseif nade then
+		local k = ViewModel.cook
+		hip = CF(0.33 + k * 0.12, -0.42 + k * 0.2, -1 + k * 0.22) * rad3(-6 + k * 22, 8, -4 - k * 8)
 	elseif long then
 		hip = CF(0.44, -0.47, -0.66) * rad3(-0.6, 2, 0)
 	else
@@ -321,7 +353,7 @@ function ViewModel.step(dt: number)
 	end
 	local line = if State.optic then pts.optic else pts.sight
 	local ads = CF(0, -line, if long then -0.6 else -1.12)
-	if bomb then
+	if bomb or nade then
 		ads = hip
 	end
 	local base = hip:Lerp(ads, aimK)
@@ -399,9 +431,19 @@ function ViewModel.step(dt: number)
 			cf = slide * cf
 		elseif p.group == "C" then
 			cf = lid * cf
+		elseif p.group == "O" or p.group == "D" then
+			cf = opt * cf
+			if not optShown then
+				hide = 1
+			end
+		elseif p.group == "P" and not ViewModel.pinned then
+			hide = 1
 		elseif p.group == "T" then
 			cf = cf * pull
 		elseif p.group == "L" and (cover > 0.3 and not prop) then
+			hide = 1
+		end
+		if ViewModel.empty then
 			hide = 1
 		end
 		if p.part.LocalTransparencyModifier ~= hide then
@@ -424,6 +466,8 @@ function ViewModel.step(dt: number)
 			at, dir = pts.left, if long then V3(0.3, 0.42, -0.86) else V3(0.35, 0.1, -0.92)
 		elseif name == "mag" then
 			at, dir = mag * pts.mag, V3(0.3, 0.7, -0.5)
+		elseif name == "optic" then
+			at, dir = V3(-0.1, pts.optic, pts.opticZ), V3(0.55, 0.05, -0.83)
 		elseif name == "bolt" then
 			at, dir = pts.bolt + V3(0, 0, bolt * pts.travel), if home == "grip" then V3(-0.5, 0.12, -0.85) else V3(0.5, 0.12, -0.85)
 		else -- крышка

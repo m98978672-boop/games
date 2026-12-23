@@ -56,7 +56,7 @@ local function place(pos: Vector3, name: string)
 	local at = if down then down.Position else pos - Vector3.new(0, 2.8, 0)
 	local model = Instance.new("Model")
 	model.Name = "Bomb"
-	local cf = CFrame.new(at + Vector3.new(0, 0.14, 0)) * CFrame.Angles(0, math.random() * 6, 0)
+	local cf = CFrame.new(at + Vector3.new(0, 0.19, 0)) * CFrame.Angles(0, math.random() * 6, 0)
 	for _, p in GunModels.parts("C4") do
 		local part = Instance.new("Part")
 		part.Size = p.size * 1.7
@@ -141,13 +141,13 @@ local function siteAt(pos: Vector3): string?
 end
 
 -- E нажата или отпущена
-function Objective.use(ent, on: boolean)
+function Objective.use(ent, on: boolean): boolean
 	if not on then
 		stopUse(ent)
-		return
+		return true
 	end
 	if not Objective.live or not ent.alive or ent.using or Objective.mode ~= "Bomb" then
-		return
+		return false
 	end
 	local bomb = Objective.bomb
 	local kind, len = nil, 0
@@ -167,7 +167,12 @@ function Objective.use(ent, on: boolean)
 		ent.char:SetAttribute("BusyAt", workspace:GetServerTimeNow())
 		ent.char:SetAttribute("BusyLen", len)
 		ent.char:SetAttribute("Busy", kind)
+		if kind == "Plant" and ent.inv[3] and ent.slot ~= 3 then
+			Arsenal.equip(ent, 3) -- заряд виден в руках
+		end
+		return true
 	end
+	return false
 end
 
 local function finishUse(ent)

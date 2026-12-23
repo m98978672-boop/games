@@ -11,6 +11,7 @@ local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local ViewModel = require(script.Parent.ViewModel)
+local Ragdoll = require(script.Parent.Ragdoll)
 
 local HUD = {}
 
@@ -161,7 +162,7 @@ local function stepAmmo()
 		return
 	end
 	local parts = {}
-	for i = 1, 3 do
+	for i = 1, 6 do
 		local w = State.slots[i]
 		if w and i ~= State.slot then
 			local d = Weapons.get(w.id)
@@ -172,6 +173,12 @@ local function stepAmmo()
 	if def.Class == "Bomb" then
 		ammo.mag.Text, ammo.rest.Text = "", ""
 		ammo.mode.Text = "Держите E на точке А или Б"
+		return
+	end
+	if def.Class == "Grenade" then
+		ammo.mag.Text, ammo.rest.Text = tostring(item.mag), "шт."
+		ammo.mag.TextColor3 = C.text
+		ammo.mode.Text = "ЛКМ — далеко, ПКМ — под ноги" .. (if #parts > 0 then " · " .. table.concat(parts, " · ") else "")
 		return
 	end
 	local low = item.mag <= math.ceil(def.Mag * 0.2)
@@ -350,6 +357,26 @@ local function onSite(): boolean
 	return false
 end
 
+local dropAt, dropFound = 0, nil :: Model?
+local function nearDrop(): Model?
+	if os.clock() > dropAt then
+		dropAt = os.clock() + 0.15
+		dropFound = nil
+		local folder = workspace:FindFirstChild("Drops")
+		local best = 7
+		if folder and State.root then
+			for _, model in folder:GetChildren() do
+				local handle = model:FindFirstChild("Handle") :: BasePart?
+				local dist = if handle then (handle.Position - State.root.Position).Magnitude else 99
+				if dist < best then
+					best, dropFound = dist, model :: Model
+				end
+			end
+		end
+	end
+	return if dropFound and dropFound.Parent then dropFound else nil
+end
+
 local function stepUse()
 	local text, k = "", nil
 	local char, match = State.char, State.match
@@ -367,6 +394,11 @@ local function stepUse()
 				text = "Держите E, чтобы заложить заряд"
 			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
 				text = "Держите E, чтобы обезвредить"
+			else
+				local near = nearDrop()
+				if near then
+					text = ("E — подобрать %s  (%d / %d)"):format(near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
+				end
 			end
 		end
 	end
@@ -494,6 +526,10 @@ function HUD.start()
 		end
 	end)
 	Net.on("Announce", HUD.announce)
+	Ragdoll.said = function(text: string)
+		banner.title.Text, banner.sub.Text = "", "«" .. text .. "»"
+		banner.hide = os.clock() + 4
+	end
 	State.match:GetAttributeChangedSignal("Phase"):Connect(function()
 		local phase = State.current()
 		if phase == "RoundEnd" or phase == "MatchEnd" then

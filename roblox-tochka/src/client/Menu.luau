@@ -17,6 +17,7 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local FX = require(script.Parent.FX)
+local Preview = require(script.Parent.Preview)
 
 local Menu = {}
 
@@ -27,7 +28,7 @@ local current = "Play"
 local stats = { wins = 0, matches = 0, kills = 0, deaths = 0, heads = 0 }
 local stage: any
 local actors = {}
-local show = { id = "AKM", parts = {} :: { any }, model = nil :: any }
+local show = { id = "AKM", parts = {} :: { any }, model = nil :: any, scale = 1.7 }
 local wantCam, wantFov = CFrame.new(0, 600, 0), 50
 
 local function button(parent, x, y, w, h, text, size, props, fn)
@@ -109,8 +110,9 @@ local function showGun(id: string)
 	end
 	local def = Weapons.get(id)
 	local model, parts = GunModels.view(id, if def.Optic and def.Optic.Default then def.Optic.Kind else nil)
+	show.scale = if def.Class == "Grenade" then 6 else 1.7
 	for _, p in parts do
-		p.part.Size = p.size * 1.7
+		p.part.Size = p.size * show.scale
 		p.part.CastShadow = true
 	end
 	model.Parent = FX.Folder
@@ -122,10 +124,10 @@ local function stepGun()
 		return
 	end
 	local pts = GunModels.points(show.id)
-	local mid = CFrame.new(0, 0.1, -pts.muzzle.Z * 0.5 * 1.7 * 0.62)
+	local mid = if pts.grenade then CFrame.identity else CFrame.new(0, 0.1, -pts.muzzle.Z * 0.5 * 1.7 * 0.62)
 	local at = marker("GunSpot") * CFrame.Angles(0, os.clock() * 0.45, 0) * CFrame.Angles(math.rad(6), 0, 0) * mid
 	for _, p in show.parts do
-		p.part.CFrame = at * CFrame.new(p.cf.Position * 1.7) * p.cf.Rotation
+		p.part.CFrame = at * CFrame.new(p.cf.Position * show.scale) * p.cf.Rotation
 	end
 end
 
@@ -154,23 +156,26 @@ local function buildPlay(page)
 	UI.text(page, 0, 312, 600, 30, "Карта", 24, { FontFace = F.bold })
 	for i, id in Maps.Order do
 		local map = Maps.get(id)
-		local b = button(page, 0, 350 + (i - 1) * 64, 640, 58, "", 1, {}, function()
+		local b = button(page, (i - 1) % 2 * 324, 350 + (i - 1) // 2 * 64, 316, 58, "", 1, {}, function()
 			picked.map = id
 			Net.send("Vote", id, picked.mode)
 		end)
 		UI.box(b, 0, 0, 5, 58, { Name = "Mark", BackgroundColor3 = C.T })
-		UI.text(b, 20, 6, 480, 26, map.Name .. "  ·  " .. Maps.Modes[map.Main].Name, 22, { FontFace = F.bold })
-		UI.text(b, 20, 30, 590, 22, map.Info, 16, { TextColor3 = C.dim, TextTruncate = Enum.TextTruncate.AtEnd })
-		play.maps[id] = { b = b, votes = UI.text(b, 560, 0, 62, 34, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
+		UI.text(b, 18, 6, 240, 26, map.Name, 21, { FontFace = F.bold })
+		UI.text(b, 18, 31, 240, 20, Maps.Modes[map.Main].Name, 16, { TextColor3 = C.dim })
+		play.maps[id] = { b = b, votes = UI.text(b, 250, 0, 50, 58, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
 	end
-	UI.text(page, 0, 686, 600, 30, "Сторона", 24, { FontFace = F.bold })
+	play.about = UI.text(page, 0, 608, 640, 28, "", 18, { TextColor3 = C.dim, TextTruncate = Enum.TextTruncate.AtEnd })
+	UI.text(page, 0, 648, 600, 30, "Сторона", 24, { FontFace = F.bold })
 	for i, t in { { "T", Config.Teams.T.Name, C.T }, { "Auto", "Любая", C.text }, { "G", Config.Teams.G.Name, C.G } } do
-		play.teams[t[1]] = button(page, (i - 1) * 216, 724, 208, 50, t[2], 21, { FontFace = F.bold, TextColor3 = t[3] }, function()
+		play.teams[t[1]] = button(page, (i - 1) * 216, 686, 208, 50, t[2], 21, { FontFace = F.bold, TextColor3 = t[3] }, function()
 			picked.team = t[1]
 			Net.send("Team", t[1])
 		end)
 	end
-	play.go = button(page, 0, 800, 640, 74, "В бой", 34, { FontFace = F.bold, BackgroundColor3 = C.T, TextColor3 = Color3.fromRGB(24, 18, 12) }, function()
+	-- главная кнопка: внизу по центру экрана
+	play.bar = UI.new("Frame", { Size = UDim2.fromOffset(480, 128), Position = UDim2.new(0.5, 0, 1, -34), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Parent = root })
+	play.go = button(play.bar, 0, 0, 480, 88, "Играть", 40, { FontFace = F.bold, BackgroundColor3 = C.T, TextColor3 = Color3.fromRGB(24, 18, 12) }, function()
 		local card = State.card()
 		if not card then
 			return
@@ -185,7 +190,7 @@ local function buildPlay(page)
 			Menu.open(false)
 		end
 	end)
-	play.note = UI.text(page, 0, 882, 640, 28, "", 20, { TextColor3 = C.dim })
+	play.note = UI.text(play.bar, -60, 96, 600, 28, "", 20, { TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Center })
 end
 
 local function paint(set, chosen)
@@ -205,6 +210,8 @@ local function stepPlay()
 	paint(play.modes, picked.mode)
 	paint(play.maps, picked.map)
 	paint(play.teams, picked.team)
+	local chosen = Maps.get(picked.map)
+	play.about.Text = if chosen then chosen.Info else "Карта выбирается голосованием. Без голосов — случайная."
 	for id, item in play.modes do
 		local n = State.match:GetAttribute("Vote_" .. id) or 0
 		item.votes.Text = if n > 0 then tostring(n) else ""
@@ -225,10 +232,10 @@ local function stepPlay()
 		end
 		local mine = card and card:GetAttribute("Ready")
 		local ends = State.match:GetAttribute("EndsAt") or 0
-		play.go.Text = if mine then "Отменить" else "В бой"
+		play.go.Text = if not mine then "Играть" elseif ends > 0 then ("Поиск 0:%02d — отменить"):format(math.clamp(math.ceil(ends - State.now()), 0, 59)) else "Поиск — отменить"
 		play.go.BackgroundColor3 = if mine then C.raised else C.T
 		play.go.TextColor3 = if mine then C.text else Color3.fromRGB(24, 18, 12)
-		play.note.Text = if ends > 0 then ("Готовы %d из %d. Старт через %d"):format(ready, total, math.max(0, math.ceil(ends - State.now()))) else ("Готовы %d из %d. Пустые места займут боты."):format(ready, total)
+		play.note.Text = if ends > 0 then ("В поиске: %d из %d. Старт через %d с, пустые места займут боты"):format(ready, total, math.max(0, math.ceil(ends - State.now()))) else ("Поиск длится минуту. На сервере игроков: %d"):format(total)
 	else
 		local map = Maps.get(State.match:GetAttribute("Map"))
 		play.go.Text = if State.team() then "Вернуться в бой" else "Войти в матч"
@@ -284,12 +291,17 @@ local function refreshArsenal()
 	arsenal.name.Text = def.Name
 	arsenal.info.Text = def.Info
 	for i, bar in arsenal.bars do
-		bar.frame.Visible = not def.IsVest
-		if not def.IsVest then
+		local gun = not def.IsVest and def.Class ~= "Grenade"
+		bar.frame.Visible = gun
+		if gun then
 			UI.tween(bar.fill, 0.25, { Size = UDim2.fromScale(math.clamp(BARS[i][2](def), 0.03, 1), 1) })
 		end
 	end
-	arsenal.spec.Text = if def.IsVest then ("Гасит %d%% урона · прочность %d · скорость %d%%%s"):format(def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "") else ("%s · %d в магазине · %d в запасе"):format(def.Caliber, def.Mag, def.Reserve)
+	arsenal.spec.Text = if def.IsVest then ("Гасит %d%% урона · прочность %d · скорость %d%%%s"):format(def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "") elseif def.Class == "Grenade" then ("Запал %.1f с · радиус %d · можно нести %d"):format(def.Fuse, def.Radius, def.Carry) else ("%s · %d в магазине · %d в запасе"):format(def.Caliber, def.Mag, def.Reserve)
+	arsenal.view.frame.Visible = def.IsVest == true
+	if def.IsVest then
+		Preview.show(arsenal.view, show.id, arsenal.team)
+	end
 	for id, b in arsenal.teams do
 		b.BackgroundTransparency = if id == arsenal.team then 0 else 0.6
 	end
@@ -308,13 +320,14 @@ local function buildArsenal(page)
 		end)
 	end
 	for i, cat in Weapons.Categories do
-		arsenal.cats[i] = button(page, 0, 60 + (i - 1) * 44, 640, 40, i .. "   " .. cat.Name, 19, { TextXAlignment = Enum.TextXAlignment.Left, Pad = { 18, 0 } }, function()
+		arsenal.cats[i] = button(page, (i - 1) % 2 * 324, 60 + (i - 1) // 2 * 46, 316, 42, i .. "   " .. cat.Name, 19, { TextXAlignment = Enum.TextXAlignment.Left, Pad = { 18, 0 } }, function()
 			arsenal.cat = i
 			showGun(Weapons.Order[arsenal.team][i][1])
 			refreshArsenal()
 		end)
 	end
-	arsenal.list = UI.box(page, 0, 296, 640, 340, { BackgroundTransparency = 1 })
+	arsenal.list = UI.box(page, 0, 212, 640, 340, { BackgroundTransparency = 1 })
+	arsenal.view = Preview.new(page, 0, 384, 640, 260)
 	arsenal.name = UI.text(page, 0, 648, 640, 44, "", 36, { FontFace = F.bold })
 	arsenal.spec = UI.text(page, 0, 690, 640, 26, "", 19, { TextColor3 = C.dim })
 	arsenal.info = UI.text(page, 0, 716, 640, 50, "", 20, { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
@@ -414,6 +427,7 @@ end
 
 local function select(name: string)
 	current = name
+	play.bar.Visible = name == "Play"
 	for id, page in pages do
 		page.Visible = id == name
 	end
@@ -494,7 +508,7 @@ function Menu.start()
 
 	UI.text(root, 84, 78, 700, 130, Config.Title, 132, { FontFace = F.bold })
 	UI.text(root, 90, 208, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	for i, tab in { { "Play", "Играть" }, { "Arsenal", "Арсенал" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
+	for i, tab in { { "Play", "Матч" }, { "Arsenal", "Арсенал" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
 		local b = button(root, 84, 320 + (i - 1) * 74, 380, 64, tab[2], 40, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
 			select(tab[1])
 		end)
@@ -504,7 +518,7 @@ function Menu.start()
 	local leave = button(root, 84, 640, 260, 48, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Leave")
 	end)
-	UI.text(root, 90, 0, 760, 90, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C или Ctrl — присесть\nЛКМ — огонь, ПКМ — прицел, T — снять оптику, R — перезарядка, F — осмотр\nV — быстрый чат, B — закупка, E — заряд, Tab — таблица, M — меню", 18, { Position = UDim2.new(0, 90, 1, -130), TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C — присесть\nЛКМ — огонь, ПКМ — прицел, R — перезарядка, T — оптика\n4, 5, 6 — гранаты: ЛКМ далеко, ПКМ под ноги\nE — заряд и подбор оружия, G — бросить оружие\nV — рация: боты выполняют команды, B — закупка\nTab — таблица, F — осмотр, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
 	for _, id in { "Play", "Arsenal", "Stats", "Settings" } do

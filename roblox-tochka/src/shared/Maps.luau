@@ -1,5 +1,5 @@
 --[[
-	Пять карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
+	Восемь карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
 	Main — режим, под который карта строилась; остальные режимы тоже работают на каждой.
 ]]
 local Maps = {}
@@ -15,7 +15,7 @@ Maps.Modes = {
 }
 Maps.ModeOrder = { "Bomb", "Hold", "Elim" }
 
-Maps.Order = { "Sandstone", "Foundry", "Metro", "Harbor", "Polar" }
+Maps.Order = { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot" }
 
 Maps.List = {
 	Sandstone = {
@@ -61,6 +61,33 @@ Maps.List = {
 			ClockTime = 9.6, Brightness = 1.9, Ambient = rgb(118, 128, 140), OutdoorAmbient = rgb(150, 162, 176), Exposure = -0.15,
 			Air = { Density = 0.42, Offset = 0.1, Color = rgb(214, 224, 234), Decay = rgb(150, 166, 184), Glare = 0.1, Haze = 2.6 },
 			Grade = { Tint = rgb(238, 246, 255), Contrast = 0.12, Saturation = -0.26 },
+		},
+	},
+	Caravan = {
+		Name = "Караван-сарай", Info = "Пустыня на закате. Двор с фонтаном, терраса с башней и крытый базар.",
+		Main = "Bomb", Ambient = "Desert", Weather = "Dust", Reverb = "City",
+		Light = {
+			ClockTime = 16.6, Brightness = 2.7, Ambient = rgb(118, 92, 84), OutdoorAmbient = rgb(150, 118, 104), Exposure = 0,
+			Air = { Density = 0.31, Offset = 0.15, Color = rgb(236, 190, 146), Decay = rgb(180, 104, 78), Glare = 0.35, Haze = 2 },
+			Grade = { Tint = rgb(255, 238, 220), Contrast = 0.15, Saturation = -0.06 },
+		},
+	},
+	Yard = {
+		Name = "Двор", Info = "Осенний вечер между панельных домов: площадка, гаражи и котельная.",
+		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City",
+		Light = {
+			ClockTime = 17.4, Brightness = 1.5, Ambient = rgb(88, 90, 100), OutdoorAmbient = rgb(118, 120, 132), Exposure = 0.2,
+			Air = { Density = 0.32, Offset = 0.05, Color = rgb(168, 166, 172), Decay = rgb(104, 98, 110), Glare = 0.1, Haze = 2 },
+			Grade = { Tint = rgb(246, 242, 240), Contrast = 0.16, Saturation = -0.1 },
+		},
+	},
+	Depot = {
+		Name = "Депо", Info = "Туманное утро на запасных путях. Вагоны, ремонтный цех и нефтебаза.",
+		Main = "Bomb", Ambient = "Factory", Weather = "None", Reverb = "City",
+		Light = {
+			ClockTime = 7.4, Brightness = 1.7, Ambient = rgb(98, 100, 102), OutdoorAmbient = rgb(130, 132, 134), Exposure = 0.1,
+			Air = { Density = 0.4, Offset = 0.05, Color = rgb(196, 196, 190), Decay = rgb(140, 134, 124), Glare = 0.15, Haze = 2.6 },
+			Grade = { Tint = rgb(250, 246, 236), Contrast = 0.14, Saturation = -0.18 },
 		},
 	},
 }

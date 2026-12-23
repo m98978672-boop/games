@@ -16,6 +16,11 @@ Damage.Died = Signal.new() -- (ent, info)
 Damage.Hit = Signal.new() -- (attacker, ent, info)
 Damage.Active = false -- урон проходит только во время раунда
 
+-- Уронить оружие погибшего. Подставляет Match, чтобы модули не ссылались друг на друга по кругу
+Damage.drop = function(_ent): boolean
+	return false
+end
+
 local rng = Random.new()
 
 local function setStress(ent, value: number)
@@ -115,7 +120,10 @@ local function die(ent, info, overkill: number)
 		char:SetAttribute("HP", 0)
 		char:SetAttribute("ReloadAt", 0)
 	end
+	info.dropped = Damage.drop(ent)
 	Net.all("Death", char, {
+		eid = ent.id,
+		dropped = info.dropped,
 		dir = info.dir or Vector3.new(0, 0, 0),
 		power = math.clamp((info.raw or 30) / 30, 0.6, 5) * (if info.cause == "Blast" then 3 else 1),
 		part = info.part or "UpperTorso",
@@ -234,20 +242,31 @@ end
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
 
-function Damage.blast(pos: Vector3, radius: number, amount: number, attacker)
+-- def передаёт граната: она не ранит своих и не достаёт за стену
+function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def)
 	sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
-	Net.all("Blast", pos, radius)
+	Net.all("Blast", pos, radius, if def then "Nade" else "Bomb")
 	for _, ent in table.clone(Entities.list) do
 		local root = ent.root
 		if ent.alive and root then
 			local delta = root.Position - pos
 			local dist = delta.Magnitude
-			if dist < radius then
+			if def and not Config.Match.FriendlyFire and attacker and ent ~= attacker and ent.team == attacker.team then
+				if dist < radius then
+					Damage.scare(ent, 0.3)
+				end
+			elseif dist < radius then
 				local k = 1 - dist / radius
 				local hidden = workspace:Raycast(pos + Vector3.new(0, 2, 0), delta - Vector3.new(0, 2, 0), sight)
+				if def then -- осколкам нужна прямая: грудь, голова или ноги на виду
+					hidden = workspace:Raycast(pos, delta, sight)
+						and workspace:Raycast(pos, delta + Vector3.new(0, 1.7, 0), sight)
+						and workspace:Raycast(pos, delta - Vector3.new(0, 1.8, 0), sight)
+				end
 				Damage.scare(ent, 0.8 * k + 0.2)
 				Damage.apply(ent, {
-					amount = amount * k * k * (if hidden then 0.4 else 1),
+					amount = amount * k * k * (if hidden then (if def then 0.05 else 0.4) else 1),
+					def = def,
 					zone = "Chest",
 					part = "UpperTorso",
 					cause = "Blast",

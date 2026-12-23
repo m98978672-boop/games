@@ -7,6 +7,12 @@
 	Память:  помнят, где видели врага, слышат выстрелы и шаги, передают координаты своим.
 	Прицел:  целятся в корпус, а не в голову. Первые пули идут мимо, потом рука «пристреливается».
 	Голова:  раненые и пустые уходят в укрытие, перезаряжаются там и возвращаются в бой.
+
+	Цель жизни (brain.mood) у каждого своя на раунд:
+	  live   — выжить, самая частая: ходит от укрытия к укрытию, пугается, отступает, не лезет один на толпу;
+	  task   — выполнить задание: точка, заряд, удержание;
+	  psycho — редкая: бежит на звук выстрелов и не прячется.
+	Приказ по рации (Bots.order) на время важнее собственной цели.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PathfindingService = game:GetService("PathfindingService")
@@ -21,10 +27,14 @@ local World = require(script.Parent.World)
 local Arsenal = require(script.Parent.Arsenal)
 local Objective = require(script.Parent.Objective)
 local Damage = require(script.Parent.Damage)
+local Nades = require(script.Parent.Nades)
+local Drops = require(script.Parent.Drops)
 
 local Bots = {}
 
-local AGENT = { AgentRadius = 1.6, AgentHeight = 5.4, AgentCanJump = true, AgentCanClimb = false, WaypointSpacing = 7 }
+local AGENT = { AgentRadius = 2.1, AgentHeight = 5.4, AgentCanJump = true, AgentCanClimb = false, WaypointSpacing = 6 }
+local TIGHT = { AgentRadius = 1.4, AgentHeight = 5.4, AgentCanJump = true, AgentCanClimb = false, WaypointSpacing = 4 } -- узкие проходы
+local MOOD = { live = 0.6, task = 0.32 } -- остальное — psycho
 local brains = {}
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
@@ -50,7 +60,13 @@ local function wobble(size: number): number
 	return (math.random() + math.random() - 1) * size
 end
 
+local function pickMood(): string
+	local roll = math.random()
+	return if roll < MOOD.live then "live" elseif roll < MOOD.live + MOOD.task then "task" else "psycho"
+end
+
 function Bots.reset(ent)
+	local mood = pickMood()
 	local look = if ent.root then ent.root.CFrame.LookVector else Vector3.new(0, 0, -1)
 	local yaw = math.atan2(-look.X, -look.Z)
 	nextSite += 1 -- защитники делятся между точками поровну
@@ -74,7 +90,9 @@ function Bots.reset(ent)
 		errYaw = 0,
 		errPitch = 0,
 		coverAt = 0,
-		bold = math.random(), -- характер: 0 — осторожный, 1 — напористый
+		mood = mood,
+		bold = if mood == "psycho" then 1 elseif mood == "live" then math.random() * 0.45 else 0.3 + math.random() * 0.5, -- 0 — осторожный, 1 — напористый
+		seenSpots = {}, -- где уже был: чтобы обходить карту, а не топтаться
 	}
 end
 
@@ -151,8 +169,11 @@ local function findTarget(ent, brain, now: number, dt: number)
 		local seen = brain.notice[foe] or 0
 		local facing = if dist > 0.1 then look:Dot(delta.Unit) else 1
 		local point, onlyHead = nil, false
-		if dist < 190 and (facing > 0.34 or dist < 7) then
+		if dist < 190 and (facing > 0.34 or dist < 7) and now > (ent.blindUntil or 0) then
 			point, onlyHead = visiblePoint(eye, foe)
+			if point and Nades.smoked(eye, point) then
+				point = nil
+			end
 		end
 		if point then
 			local speed = flat(foe.root.AssemblyLinearVelocity).Magnitude
@@ -319,32 +340,85 @@ local function pickGoal(ent, brain): (Vector3?, number)
 	return spotIn(names[math.random(1, #names)], 0.9), 6
 end
 
+-- Пройдёт ли боец по прямой: три луча на ширину плеч и пол под ногами на всём пути
+local function walkable(ent, to: Vector3): boolean
+	local from = ent.root.Position
+	local way = flat(to - from)
+	local len = way.Magnitude
+	if len < 0.5 then
+		return true
+	end
+	local side = way.Unit:Cross(UP) * 1.05
+	local low = UP * -1.5
+	local aim = Vector3.new(way.X, 0, way.Z)
+	for _, shift in { Vector3.zero, side, -side } do
+		if workspace:Raycast(from + shift + low, aim, sight) then
+			return false
+		end
+	end
+	if workspace:Raycast(from + UP, aim, sight) then
+		return false
+	end
+	for k = 1, math.floor(len / 4) do
+		if not workspace:Raycast(from + way.Unit * k * 4, UP * -5.5, sight) then
+			return false
+		end
+	end
+	return true
+end
+
+local function drop(brain)
+	brain.path = nil
+	brain.checkAt = 0
+end
+
 local function goTo(ent, brain, goal: Vector3)
-	if brain.pathing or not ent.root then
+	local now = os.clock()
+	if brain.pathing or not ent.root or now < (brain.routeAt or 0) then
 		return
 	end
 	brain.pathing = true
+	brain.routeAt = now + 0.45
 	local from = ent.root.Position
 	task.spawn(function()
-		local path = PathfindingService:CreatePath(AGENT)
-		local ok = pcall(function()
-			path:ComputeAsync(from, goal)
-		end)
-		if brains[ent] ~= brain or not ent.alive then
-			brain.pathing = false
-			return
+		local points = nil
+		-- сначала широкий маршрут подальше от углов, потом узкий
+		for _, agent in { AGENT, TIGHT } do
+			local path = PathfindingService:CreatePath(agent)
+			local ok = pcall(function()
+				path:ComputeAsync(from, goal)
+			end)
+			if brains[ent] ~= brain or not ent.alive then
+				brain.pathing = false
+				return
+			end
+			if ok and path.Status == Enum.PathStatus.Success then
+				points = path:GetWaypoints()
+				break
+			end
 		end
-		if ok and path.Status == Enum.PathStatus.Success then
-			brain.path = path:GetWaypoints()
-			brain.step = 2
+		if points and #points > 0 then
+			brain.path = points
+			brain.step = math.min(2, #points)
 			brain.fails = 0
+			brain.goal = goal
+			brain.best = math.huge
+			brain.gainAt = os.clock()
+			brain.checkAt = 0
 		else
-			brain.path = nil
+			-- дороги нет: эту цель забываем и берём другую, а не идём в стену
+			drop(brain)
 			brain.goal = nil
 			brain.fails += 1
-			-- напрямую — только если дорога свободна, иначе бот упрётся в стену
-			if brain.fails > 3 and ent.alive and ent.hum and canStep(ent, Vector3.new(goal.X, ent.root.Position.Y, goal.Z)) then
-				ent.hum:MoveTo(goal)
+			brain.arrived = nil
+			brain.roam = nil
+			brain.routeAt = os.clock() + math.min(2, 0.4 * brain.fails)
+			if brain.fails > 3 then
+				local step = CFrame.Angles(0, math.random() * 6.28, 0).LookVector * 7
+				if walkable(ent, from + step) then
+					ent.hum:MoveTo(from + step)
+					brain.sideUntil = os.clock() + 0.7
+				end
 			end
 		end
 		brain.pathing = false
@@ -356,30 +430,55 @@ local function follow(ent, brain)
 	if not path then
 		return
 	end
+	local now = os.clock()
+	local root = ent.root.Position
 	local point = path[brain.step]
+	while point and flat(point.Position - root).Magnitude < (if brain.step == #path then 2 else 2.8) and math.abs(point.Position.Y - root.Y) < 6 do
+		brain.step += 1
+		brain.best, brain.gainAt = math.huge, now
+		point = path[brain.step]
+	end
 	if not point then
-		brain.path = nil
-		brain.arrived = os.clock()
+		drop(brain)
+		brain.arrived = now
 		return
 	end
-	local delta = point.Position - ent.root.Position
-	if Vector3.new(delta.X, 0, delta.Z).Magnitude < 2.6 then
-		brain.step += 1
-		point = path[brain.step]
-		if not point then
-			brain.path = nil
-			brain.arrived = os.clock()
-			return
+	-- срезаем лишние изгибы, если дальняя точка видна на ширину плеч и на том же уровне
+	if now > (brain.checkAt or 0) then
+		brain.checkAt = now + 0.3
+		for ahead = math.min(#path, brain.step + 3), brain.step + 1, -1 do
+			local jump = false
+			for i = brain.step, ahead do
+				jump = jump or path[i].Action == Enum.PathWaypointAction.Jump or math.abs(path[i].Position.Y - point.Position.Y) > 0.6
+			end
+			if not jump and walkable(ent, path[ahead].Position) then
+				brain.step = ahead
+				brain.best, brain.gainAt = math.huge, now
+				point = path[ahead]
+				break
+			end
 		end
+	end
+	-- до точки не становится ближе: дорогу что-то перекрыло, строим заново
+	local gap = flat(point.Position - root).Magnitude
+	if gap < brain.best - 0.4 then
+		brain.best, brain.gainAt = gap, now
+	elseif now - brain.gainAt > 1.3 then
+		local goal = brain.goal
+		drop(brain)
+		if goal then
+			goTo(ent, brain, goal)
+		end
+		return
 	end
 	if point.Action == Enum.PathWaypointAction.Jump then
 		ent.hum.Jump = true
 	end
 	ent.hum:MoveTo(point.Position)
 	if not brain.target and not brain.watching then
-		local ahead = path[math.min(brain.step + 1, #path)].Position - ent.root.Position
-		if Vector3.new(ahead.X, 0, ahead.Z).Magnitude > 1 then
-			lookAt(brain, Vector3.new(ahead.X, 0, ahead.Z).Unit)
+		local ahead = flat(path[math.min(brain.step + 1, #path)].Position - root)
+		if ahead.Magnitude > 1 then
+			lookAt(brain, ahead.Unit)
 		end
 	end
 end
@@ -389,23 +488,101 @@ local function unstick(ent, brain, now: number)
 		brain.movedPos = ent.root.Position
 		brain.movedAt = now
 		brain.stuck = 0
-	elseif brain.path and now - brain.movedAt > 1 then
+	elseif brain.path and now - brain.movedAt > 0.8 then
 		brain.stuck = (brain.stuck or 0) + 1
 		brain.movedAt = now
-		ent.hum.Jump = true
-		if brain.stuck >= 2 then
-			-- прыжок не помог: шаг в сторону и новый маршрут
-			brain.path = nil
-			local right = ent.root.CFrame.RightVector * (if math.random() < 0.5 then 5 else -5)
-			for _, side in { right, -right } do
-				if canStep(ent, ent.root.Position + side) then
-					brain.sideUntil = now + 0.5
-					ent.hum:MoveTo(ent.root.Position + side)
-					break
+		if brain.stuck == 1 then
+			ent.hum.Jump = true
+			return
+		end
+		-- отступаем туда, где свободнее всего, и считаем новый маршрут уже оттуда
+		drop(brain)
+		local best, room = nil, 1.5
+		for i = 0, 7 do
+			local dir = CFrame.Angles(0, i * 0.785, 0).LookVector
+			local wall = workspace:Raycast(ent.root.Position - UP * 1.4, dir * 9, sight)
+			local open = if wall then wall.Distance else 9
+			if open > room and workspace:Raycast(ent.root.Position + dir * math.min(open - 1, 5), UP * -5.5, sight) then
+				best, room = dir, open
+			end
+		end
+		if best then
+			brain.sideUntil = now + 0.55
+			ent.hum:MoveTo(ent.root.Position + best * math.min(room - 1, 5))
+		end
+		if brain.stuck >= 4 then
+			brain.arrived, brain.roam, brain.goal = nil, nil, nil
+			brain.stuck = 0
+		end
+	end
+end
+
+-- Сколько врагов бот помнит рядом и сколько своих
+local function odds(ent, brain, now: number): (number, number)
+	local foes, mates = 0, 0
+	for foe, note in brain.memory do
+		if foe.alive and now - note.at < 5 and (note.pos - ent.root.Position).Magnitude < 80 then
+			foes += 1
+		end
+	end
+	for _, mate in Entities.living(ent.team) do
+		if mate ~= ent and mate.root and (mate.root.Position - ent.root.Position).Magnitude < 50 then
+			mates += 1
+		end
+	end
+	return foes, mates
+end
+
+-- Место для «выжить»: недавно не был, прикрыто с боков, но не тупик
+local function roamSpot(ent, brain, away: Vector3?): Vector3?
+	local best, bestScore = nil, -math.huge
+	local root = ent.root.Position
+	for _ = 1, 7 do
+		local p = World.roam()
+		local floor = p and workspace:Raycast(p + UP * 3, UP * -8, sight)
+		if p and floor and floor.Normal.Y > 0.8 then
+			local spot = floor.Position + UP * 2.6
+			local walls = 0
+			for i = 0, 5 do
+				if workspace:Raycast(spot, CFrame.Angles(0, i * 1.047, 0).LookVector * 11, sight) then
+					walls += 1
+				end
+			end
+			if walls < 6 then
+				local dist = flat(spot - root).Magnitude
+				local score = (if walls >= 2 and walls <= 4 then 22 else 0) - math.abs(dist - 55) * 0.25 + math.random() * 22
+				for _, old in brain.seenSpots do
+					score -= math.max(0, 40 - flat(old - spot).Magnitude) * 0.7
+				end
+				if away then
+					score += flat(spot - away).Magnitude * 0.55 - (if clear(away + UP * 2, spot) then 25 else 0)
+				end
+				if score > bestScore then
+					best, bestScore = floor.Position + UP, score
 				end
 			end
 		end
 	end
+	if best then
+		table.insert(brain.seenSpots, best)
+		if #brain.seenSpots > 5 then
+			table.remove(brain.seenSpots, 1)
+		end
+	end
+	return best
+end
+
+-- Живым бот нужен команде: в эти минуты даже осторожный идёт на задание
+local function dutyCalls(ent, brain): boolean
+	local bomb = Objective.bomb
+	if bomb.carrier == ent then
+		return true
+	elseif Objective.mode == "Bomb" and bomb.state == "Planted" then
+		return ent.team == "G" or brain.bold > 0.2
+	elseif Objective.mode == "Bomb" and bomb.state == "Dropped" and ent.team == "T" then
+		return brain.bold > 0.25
+	end
+	return os.clock() - (Bots.startedAt or 0) > Config.Match.RoundTime * 0.55
 end
 
 local function setState(ent, crouch: boolean, sprint: boolean, aim: boolean)
@@ -426,17 +603,30 @@ end
 
 -- Бой: враг на виду
 local function fight(ent, brain, def, now: number): (boolean, boolean, boolean)
+	-- «Выжить»: ранен или врагов больше — отходит за укрытие и дальше, а не стоит под огнём
+	if brain.mood == "live" and not brain.order and now > (brain.fleeAt or 0) then
+		local foes, mates = odds(ent, brain, now)
+		if (ent.hp < 55 and now - ent.lastHurt < 2.5) or ent.stress > 0.7 or foes > mates + 1 then
+			brain.fleeAt = now + 7
+			brain.fleeUntil = now + 4.5
+			brain.cover = findCover(ent, eyeOf(brain.target))
+			brain.coverUntil = now + 2.5
+			brain.coverAt = now + 2.5
+		end
+	end
 	local eye = eyeOf(ent)
 	local w = Arsenal.current(ent)
 	local dist = (brain.point - eye).Magnitude
 	local root = ent.root.Position
-	if def and def.Class == "Pistol" and ent.inv[1] and ent.inv[1].mag + ent.inv[1].reserve > 0 and not (w and w.mag > 0 and dist < 25) then
+	if def and def.Class == "Grenade" and now > (brain.tossing or 0) then
+		Arsenal.best(ent)
+	elseif def and def.Class == "Pistol" and ent.inv[1] and ent.inv[1].mag + ent.inv[1].reserve > 0 and not (w and w.mag > 0 and dist < 25) then
 		Arsenal.equip(ent, 1)
 	end
 
 	-- пора прятаться: пустой магазин, перезарядка или тяжёлое ранение
 	local empty = ent.reload ~= nil or (w ~= nil and w.mag <= 0)
-	local hurt = now - ent.lastHurt < 1.2 and (ent.hp < 45 or ent.stress > 0.75) and brain.bold < 0.8
+	local hurt = now - ent.lastHurt < 1.2 and (ent.hp < 45 or ent.stress > 0.75) and brain.bold < 0.8 and brain.mood ~= "psycho"
 	if (empty or hurt) and now > brain.coverAt then
 		brain.coverAt = now + 1.5
 		brain.cover = findCover(ent, eyeOf(brain.target))
@@ -454,8 +644,8 @@ local function fight(ent, brain, def, now: number): (boolean, boolean, boolean)
 		brain.strafeAt = now + (if still then 0.7 else 0.35) + math.random() * 0.7
 		brain.strafe = if still then 0 elseif math.random() < 0.5 then 1 else -1
 		brain.crouch = still and dist > 30 and math.random() < 0.45
-		brain.push = 0
-		if def then
+		brain.push = if brain.mood == "psycho" and dist > 14 then 1 else 0
+		if def and brain.mood ~= "psycho" then
 			local short = def.Class == "SMG" or def.Class == "Pistol"
 			if short and dist > 45 and brain.bold > 0.35 then
 				brain.push = 1
@@ -477,6 +667,61 @@ local function fight(ent, brain, def, now: number): (boolean, boolean, boolean)
 	end
 	ent.hum:MoveTo(root + go)
 	return brain.crouch == true and go.Magnitude < 0.1, false, dist > 22
+end
+
+local function tossNade(ent, brain, slot: number, dir: Vector3, now: number)
+	Arsenal.equip(ent, slot)
+	lookAt(brain, dir)
+	brain.tossing = now + 1.1
+	brain.nadeAt = now + 14
+	task.delay(math.max(0.5, ent.readyAt - now + 0.05), function()
+		if ent.alive and brains[ent] == brain and ent.slot == slot then
+			Nades.throw(ent, dir, false)
+		end
+	end)
+end
+
+-- Граната: дымит перед закладкой, кидает осколочную туда, где враг спрятался
+local function considerNade(ent, brain, now: number): boolean
+	if now < (brain.nadeAt or 0) or not Arsenal.canFire or ent.reload or ent.using then
+		return false
+	end
+	brain.nadeAt = now + 1.5
+	-- дым на точку, пока заряд ещё в пути
+	local zone = brain.site and World.zones[brain.site]
+	if ent.inv[5] and zone and ent.team == "T" and Objective.mode == "Bomb" and Objective.bomb.state == "Carried" then
+		local eye = eyeOf(ent)
+		local to = zone.cf.Position - eye
+		local dist = to.Magnitude
+		local dir = (flat(to).Unit + UP * (0.05 + dist * 0.0052)).Unit
+		if dist > 28 and dist < 80 and not workspace:Raycast(eye, dir * 18, sight) then
+			tossNade(ent, brain, 5, dir, now)
+			return true
+		end
+	end
+	local note = recall(brain, ent.root.Position, now, 3.5)
+	if not note or not ent.inv[4] and not ent.inv[6] then
+		return false
+	end
+	local eye = eyeOf(ent)
+	local to = note.pos - eye
+	local dist = to.Magnitude
+	if dist < 30 or dist > 85 or math.random() > 0.3 then
+		return false
+	end
+	for _, mate in Entities.living(ent.team) do
+		if mate.root and (mate.root.Position - note.pos).Magnitude < 26 then
+			return false
+		end
+	end
+	local slot = if ent.inv[4] and (not ent.inv[6] or math.random() < 0.6) then 4 else 6
+	-- угол навеса под дальность: чем дальше, тем выше
+	local dir = (flat(to).Unit + UP * (0.05 + dist * 0.0052)).Unit
+	if workspace:Raycast(eye, dir * 9, sight) then
+		return false
+	end
+	tossNade(ent, brain, slot, dir, now)
+	return true
 end
 
 local function think(ent, brain, now: number)
@@ -530,6 +775,15 @@ local function think(ent, brain, now: number)
 	else
 		local root = ent.root.Position
 		local note = recall(brain, root, now, 6)
+		if now < (brain.tossing or 0) then
+			ent.hum:MoveTo(root)
+			return
+		elseif w and def.Class == "Grenade" then
+			Arsenal.best(ent)
+		elseif considerNade(ent, brain, now) then
+			drop(brain)
+			return
+		end
 		if w and def and def.Class ~= "Bomb" and w.reserve > 0 and w.mag < def.Mag * (if note then 0.3 else 0.6) then
 			Arsenal.reload(ent)
 		end
@@ -576,22 +830,100 @@ local function think(ent, brain, now: number)
 				brain.key = key
 				brain.path = nil
 				brain.goal = nil
+				brain.arrived = nil
 			end
+			local order = brain.order
+			if order and (now > order.stop or (order.who and not order.who.alive)) then
+				brain.order, order = nil, nil
+				drop(brain)
+				brain.arrived = nil
+			end
+			local duty = brain.mood == "task" or dutyCalls(ent, brain)
 			-- заряд важнее погони
-			local busy = Objective.mode == "Bomb" and (bomb.carrier == ent or bomb.state == "Planted" or bomb.state == "Dropped")
+			local busy = Objective.mode == "Bomb" and duty and (bomb.carrier == ent or bomb.state == "Planted" or bomb.state == "Dropped")
+			local danger = Nades.danger(root, ent.team)
+			if danger and now > (brain.dodgeAt or 0) then -- граната рядом: прочь от неё
+				brain.dodgeAt = now + 1.2
+				local away = findCover(ent, danger)
+				if not away then
+					local dir = flat(root - danger)
+					away = root + (if dir.Magnitude > 0.5 then dir.Unit else Vector3.xAxis) * 12
+				end
+				if canStep(ent, away) then
+					drop(brain)
+					ent.hum:MoveTo(away)
+					brain.sideUntil = now + 1.1
+				end
+				if math.random() < 0.3 then
+					Bots.say(ent, 106)
+				end
+			end
 			if now < (brain.sideUntil or 0) then
 				-- отходит от препятствия
-			elseif note and now < (brain.holdUntil or 0) and not busy then
+			elseif now < (brain.fleeUntil or 0) then
+				-- бежит от боя: подальше и так, чтобы его не видели
+				if not brain.path and not brain.pathing then
+					local spot = roamSpot(ent, brain, if note then note.pos else nil)
+					if spot then
+						brain.arrived = nil
+						goTo(ent, brain, spot)
+					end
+				end
+			elseif order then
+				if order.kind == "follow" and order.who.root then
+					local gap = flat(order.who.root.Position - root).Magnitude
+					if gap > 13 and not brain.pathing and (not brain.path or now > (brain.trailAt or 0)) then
+						brain.trailAt = now + 1.4
+						goTo(ent, brain, order.who.root.Position)
+					elseif gap < 8 then
+						drop(brain)
+						ent.hum:MoveTo(root)
+						if not brain.watching and now > (brain.watchAt or 0) then
+							pickWatch(ent, brain, now)
+						end
+					end
+				elseif order.kind == "hold" then
+					drop(brain)
+					ent.hum:MoveTo(root)
+					crouch = true
+					if not brain.watching and now > (brain.watchAt or 0) then
+						pickWatch(ent, brain, now)
+					end
+				elseif order.goal and not brain.path and not brain.pathing then
+					if flat(order.goal - root).Magnitude > 7 then
+						goTo(ent, brain, order.goal)
+					elseif not brain.watching and now > (brain.watchAt or 0) then
+						pickWatch(ent, brain, now)
+					end
+				end
+			elseif note and now < (brain.holdUntil or 0) and not busy and brain.mood ~= "psycho" then
 				ent.hum:MoveTo(root)
-				brain.path = nil
+				drop(brain)
 				aim = true
 				crouch = brain.bold < 0.4
 			elseif not brain.path and not brain.pathing then
-				if note and brain.hunt and now < brain.hunt and not busy and (note.pos - root).Magnitude < 90 then
+				if note and brain.hunt and now < brain.hunt and not busy and brain.mood ~= "live" and (note.pos - root).Magnitude < 90 then
 					brain.hunt = nil
 					goTo(ent, brain, note.pos)
-				elseif not brain.arrived or now - brain.arrived > (if ent.team == "T" then 3 else 4.5) + math.random() * 3 then
-					local goal = pickGoal(ent, brain)
+				elseif brain.mood == "psycho" and not busy then
+					-- ищет драку: последний шум, а если тихо — чужая половина карты
+					local any = recall(brain, root, now, 12)
+					local goal = if any then any.pos else roamSpot(ent, brain)
+					if goal and (not brain.arrived or now - brain.arrived > 0.6) then
+						goTo(ent, brain, goal)
+					end
+				elseif not ent.inv[1] and now > (brain.lootAt or 0) and not busy then
+					brain.lootAt = now + 3
+					local d = Drops.near(root, 45, function(d)
+						return not Weapons.isPistol(Weapons.get(d.item.id)) and d.item.mag + d.item.reserve > 0
+					end)
+					if d then
+						brain.loot = d
+						goTo(ent, brain, d.handle.Position + UP)
+					end
+				elseif not brain.arrived or now - brain.arrived > (if brain.mood == "live" then 2.2 elseif ent.team == "T" then 3 else 4.5) + math.random() * 3 then
+					local goal = if duty then pickGoal(ent, brain) else roamSpot(ent, brain, if note then note.pos else nil)
+					goal = goal or pickGoal(ent, brain)
 					brain.arrived = nil
 					if goal then
 						goTo(ent, brain, goal)
@@ -600,10 +932,22 @@ local function think(ent, brain, now: number)
 					pickWatch(ent, brain, now)
 				end
 			end
+			if brain.loot and Drops.take(ent, brain.loot) then
+				brain.loot = nil
+				drop(brain)
+			end
 			follow(ent, brain)
 			unstick(ent, brain, now)
 			local zone = if Objective.mode == "Hold" then "HoldZone" elseif ent.team == "T" then Objective.plan else brain.site
-			sprint = brain.path ~= nil and not World.inZone(zone, ent.root.Position) and ent.stress < 0.5 and not brain.watching
+			sprint = brain.path ~= nil and not brain.watching and (now < (brain.fleeUntil or 0) or brain.mood == "psycho" or (not World.inZone(zone, ent.root.Position) and ent.stress < 0.5))
+			-- осторожный у врага под боком идёт тихо
+			if brain.mood == "live" and note and now > (brain.fleeUntil or 0) then
+				sprint = false
+			end
+			if order and order.kind == "quiet" or brain.quietUntil and now < brain.quietUntil then
+				sprint = false
+				crouch = false
+			end
 			if not brain.path and brain.arrived then
 				crouch = ent.id:byte(-1) % 2 == 0
 			end
@@ -632,7 +976,7 @@ end
 
 local function shoot(ent, brain, now: number)
 	local w, def = Arsenal.current(ent)
-	if not w or def.Class == "Bomb" or not brain.target or not brain.point then
+	if not w or def.Class == "Bomb" or def.Class == "Grenade" or not brain.target or not brain.point then
 		return
 	end
 	if w.mag <= 0 then
@@ -716,7 +1060,10 @@ end
 
 function Bots.step(dt: number, frozen: boolean)
 	local now = os.clock()
-	sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
+	if now > (Bots.filterAt or 0) then
+		Bots.filterAt = now + 1
+		sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Drops") }
+	end
 	for _, ent in table.clone(Entities.list) do
 		if not ent.bot or not ent.alive or not ent.root then
 			continue
@@ -768,6 +1115,120 @@ function Bots.say(ent, index: number)
 	for _, other in Entities.list do
 		if other.player and other.team == ent.team then
 			Net.to(other.player, "Radio", ent.name, ent.team, index, ent.char)
+		end
+	end
+end
+
+-- Команда по рации от живого игрока ------------------------------------------------
+
+local function reply(ent, index: number)
+	task.delay(0.6 + math.random() * 0.9, function()
+		if ent.alive then
+			Bots.say(ent, index)
+		end
+	end)
+end
+
+function Bots.order(from, index: number)
+	if not from.root or not from.alive then
+		return
+	end
+	local now = os.clock()
+	local crew = {}
+	for _, mate in Entities.living(from.team) do
+		if mate.bot and mate.root and brains[mate] then
+			table.insert(crew, mate)
+		end
+	end
+	table.sort(crew, function(a, b)
+		return (a.root.Position - from.root.Position).Magnitude < (b.root.Position - from.root.Position).Magnitude
+	end)
+	local function give(ent, order, len: number)
+		local brain = brains[ent]
+		order.stop = now + len
+		brain.order = order
+		brain.arrived = nil
+		drop(brain)
+	end
+	local answered = false
+	local function say(ent, n: number)
+		if not answered then
+			answered = true
+			reply(ent, n)
+		end
+	end
+
+	if index == 1 then -- «Вижу врага!»: смотрят туда, куда смотрит командир
+		local eye = eyeOf(from)
+		local look = (from.root.CFrame.Rotation * CFrame.Angles(from.state.pitch or 0, 0, 0)).LookVector
+		local best, bestDot = nil, 0.93
+		for _, foe in Entities.living(Config.Teams[from.team].Enemy) do
+			local to = foe.root.Position - eye
+			local dot = look:Dot(to.Unit)
+			if dot > bestDot and clear(eye, foe.root.Position) then
+				best, bestDot = foe, dot
+			end
+		end
+		for _, ent in crew do
+			if best then
+				remember(brains[ent], best, best.root.Position + Vector3.new(wobble(4), 0, wobble(4)), false, now)
+				brains[ent].hunt = now + 6
+			end
+			say(ent, 101)
+		end
+	elseif index == 2 or index == 3 then -- «Нужна помощь!» / «Прикрой меня»
+		for i = 1, math.min(#crew, if index == 2 then 2 else 1) do
+			local ent = crew[i]
+			local brain = brains[ent]
+			if brain.target or Objective.bomb.carrier == ent then
+				say(ent, 105)
+			else
+				give(ent, { kind = "follow", who = from }, if index == 2 then 14 else 30)
+				say(ent, if index == 2 then 102 else 103)
+			end
+		end
+	elseif index == 4 or index == 5 then -- «Иду на точку А / Б»: остальные идут туда же
+		local site = if index == 4 then "SiteA" else "SiteB"
+		if from.team == "T" then
+			Objective.plan = site
+		end
+		for i, ent in crew do
+			brains[ent].site = site
+			-- у обороны один остаётся на другой точке
+			if from.team == "T" or i < #crew or #crew == 1 then
+				local goal = spotIn(site, 0.8)
+				if goal and Objective.bomb.carrier ~= ent then
+					give(ent, { kind = "go", goal = goal }, 35)
+				else
+					drop(brains[ent])
+				end
+			end
+			say(ent, 104)
+		end
+	elseif index == 6 then -- «Держим позицию»
+		for _, ent in crew do
+			if Objective.bomb.carrier ~= ent then
+				give(ent, { kind = "hold" }, 18)
+			end
+			say(ent, 101)
+		end
+	elseif index == 7 then -- «Отходим!»: к своим, на базу
+		for _, ent in crew do
+			local points = World.spawns[from.team]
+			if #points > 0 then
+				give(ent, { kind = "go", goal = points[math.random(1, #points)].Position + UP }, 14)
+				brains[ent].fleeAt = now + 14
+			end
+			say(ent, 101)
+		end
+	elseif index == 8 then -- «Тихо»: без бега
+		for _, ent in crew do
+			brains[ent].quietUntil = now + 20
+			say(ent, 101)
+		end
+	else -- похвала успокаивает
+		for _, ent in crew do
+			Damage.scare(ent, -0.3)
 		end
 	end
 end

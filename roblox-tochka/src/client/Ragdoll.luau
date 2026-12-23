@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Rig = require(Shared.Rig)
 local Sounds = require(Shared.Sounds)
+local LastWords = require(Shared.LastWords)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
@@ -65,6 +66,7 @@ function Ragdoll.make(char: Model, info)
 		return
 	end
 	body.Name = "Corpse"
+	body:SetAttribute("At", os.clock())
 
 	local off = {}
 	for _, name in info.off or {} do
@@ -92,6 +94,7 @@ function Ragdoll.make(char: Model, info)
 				cap(p1, at1)
 				drip(p0, at0 * CFrame.Angles(math.pi, 0, 0), 1.8)
 				drip(p1, at1, 1.2)
+				FX.bleed(p1, at1, 0.6)
 				p1.AssemblyLinearVelocity = speed
 				task.defer(function()
 					p1:ApplyImpulse((info.dir + Vector3.new(0, 0.7, 0) + rng:NextUnitVector() * 0.4) * p1.AssemblyMass * 24)
@@ -121,7 +124,9 @@ function Ragdoll.make(char: Model, info)
 	-- оружие выпадает из рук, шлем при попадании в голову слетает
 	local gun = body:FindFirstChild("Gun")
 	local handle = gun and gun:FindFirstChild("Handle") :: BasePart?
-	if gun and handle then
+	if gun and info.dropped then
+		gun:Destroy() -- настоящее оружие уже лежит на земле, его можно подобрать
+	elseif gun and handle then
 		local grip = handle:FindFirstChild("Grip")
 		if grip then
 			grip:Destroy()
@@ -175,6 +180,14 @@ function Ragdoll.make(char: Model, info)
 		target:ApplyImpulse(info.dir * target.AssemblyMass * (7 + info.power * 7))
 	end
 	if info.pos then
+		-- жидкость течёт из той раны, которая добила
+		if target then
+			local wound = target.CFrame:PointToObjectSpace(info.pos)
+			local half = target.Size / 2
+			wound = Vector3.new(math.clamp(wound.X, -half.X, half.X), math.clamp(wound.Y, -half.Y, half.Y), math.clamp(wound.Z, -half.Z, half.Z))
+			local face = target.CFrame:VectorToObjectSpace(-info.dir + Vector3.new(0, 0.01, 0))
+			FX.bleed(target, CFrame.lookAt(wound, wound + face), 1)
+		end
 		FX.drops(info.pos, info.dir, math.floor(8 + info.power * 5), 18)
 	end
 
@@ -184,31 +197,43 @@ function Ragdoll.make(char: Model, info)
 			Audio.at(Sounds.BodyFall, torso.Position, { max = 80 })
 		end
 	end)
-	task.delay(1.6, function()
-		if torso and torso.Parent and Config.Gore.Fluids and State.settings.fluids then
-			FX.puddle(torso.Position, rng:NextNumber(2.6, 4.2), Config.Gore.Color:Lerp(Color3.new(0.05, 0, 0), 0.25), Config.Gore.CorpseTime)
-		end
-	end)
-
 	table.insert(bodies, body)
-	if #bodies > 12 then
+	if #bodies > Config.Gore.Corpses then
 		local old = table.remove(bodies, 1)
 		if old then
 			old:Destroy()
 		end
 	end
-	task.delay(6, function() -- замерло — закрепляем, чтобы не грузить физику
+	-- Замерло — закрепляем и облегчаем: лежащее тело почти ничего не стоит
+	task.delay(6, function()
 		for _, d in body:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.Anchored = true
+				d.CanCollide = false
+				d.CastShadow = Rig.Sizes[d.Name] ~= nil
+			elseif d:IsA("Constraint") or d:IsA("Weld") or d:IsA("Attachment") then
+				d:Destroy()
 			end
 		end
 	end)
-	task.delay(Config.Gore.CorpseTime, function()
-		body:Destroy()
-	end)
 	return body
 end
+
+-- Последние слова: голос идёт из лежащего тела
+function Ragdoll.speak(eid: string, lang: string, index: number, pos: Vector3)
+	local line = ((LastWords :: any)[lang] or {})[index]
+	if not line or line.id <= 0 then
+		return
+	end
+	for _, body in bodies do
+		if body:GetAttribute("Eid") == eid and body:FindFirstChild("Head") then
+			pos = (body:FindFirstChild("Head") :: BasePart).Position
+		end
+	end
+	Audio.at({ line.id, 1, 1.4 }, pos, { max = 45, min = 7, wall = false })
+	Ragdoll.said(line.text)
+end
+Ragdoll.said = function(_text: string) end -- подпись ставит HUD
 
 function Ragdoll.clear()
 	for _, body in bodies do

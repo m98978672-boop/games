@@ -69,6 +69,12 @@ local function onSurface(pos: Vector3, normal: Vector3): CFrame
 	return CFrame.lookAt(pos, pos + normal, up) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
 end
 
+-- Далеко от камеры мелочь не разглядеть, там её делаем меньше
+local function tooFar(pos: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - pos).Magnitude > 110
+end
+
 function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number)
 	local p = nextHole()
 	p.Size = Vector3.new(size, size, 0.03)
@@ -109,6 +115,99 @@ function FX.puddle(pos: Vector3, size: number, color: Color3, time: number, mate
 		TweenService:Create(p, TweenInfo.new(3), { Transparency = 1 }):Play()
 		task.wait(3)
 		p:Destroy()
+	end)
+end
+
+--[[
+	Жидкость вытекает из раны. Сначала натекает пятно прямо под ней, потом из него
+	выползают языки. Каждый язык сам ищет пол под собой, поэтому на лестнице жидкость
+	спускается по ступеням, а у края стены останавливается. Деталь появляется, только
+	когда до неё дошла очередь.
+]]
+local pools: { Part } = {}
+local MAX_POOLS = 130
+
+local function floorUnder(pos: Vector3, reach: number)
+	local hit = workspace:Raycast(pos + Vector3.new(0, 0.5, 0), Vector3.new(0, -reach - 0.5, 0), params)
+	return if hit and hit.Normal.Y > 0.6 then hit else nil
+end
+
+local function pool(at: RaycastResult, size: number, color: Color3, time: number)
+	local p = table.remove(pools, if #pools >= MAX_POOLS then 1 else #pools + 1) or newPart("Puddle")
+	p.Shape = Enum.PartType.Cylinder
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.Reflectance = 0.16
+	p.Transparency = 0.04
+	p.Size = Vector3.new(0.04, 0.15, 0.15)
+	-- пятна лежат на чуть разной высоте, иначе края мерцают
+	local lift = 0.02 + rng:NextNumber(0, 0.018)
+	p.CFrame = CFrame.lookAt(at.Position + at.Normal * lift, at.Position + at.Normal, Vector3.xAxis) * CFrame.Angles(0, math.pi / 2, 0)
+	table.insert(pools, p)
+	TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.04, size, size) }):Play()
+	-- со временем темнеет и перестаёт блестеть
+	TweenService:Create(p, TweenInfo.new(50, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, time), { Color = color:Lerp(Color3.new(0.06, 0.01, 0.01), 0.55), Reflectance = 0.02 }):Play()
+end
+
+function FX.bleed(part: BasePart, at: CFrame, power: number)
+	if not Config.Gore.Fluids or not State.settings.fluids then
+		return
+	end
+	local color = Config.Gore.Color:Lerp(Color3.new(0.05, 0, 0), 0.22)
+	local time = Config.Gore.BleedTime
+	task.spawn(function()
+		-- пока тело падает, капает; лужа начинается, когда оно легло
+		local begin = os.clock()
+		while part.Parent and os.clock() - begin < 1.7 do
+			local cf = part.CFrame * at
+			FX.drops(cf.Position, cf.LookVector, 1, 4, 0.8)
+			task.wait(0.12)
+		end
+		if not part.Parent then
+			return
+		end
+		ignore()
+		local wound = (part.CFrame * at).Position
+		local base = floorUnder(wound, 7)
+		if not base then
+			return
+		end
+		pool(base, rng:NextNumber(1.7, 2.3) * power, color, time)
+		local arms = {}
+		local first = rng:NextNumber(0, 6.28)
+		local count = if power > 0.8 then 4 else 2
+		for i = 1, count do
+			table.insert(arms, { angle = first + i * 6.28 / count + rng:NextNumber(-0.5, 0.5), pos = base.Position, alive = true })
+		end
+		for ring = 1, 4 do
+			task.wait(time / 5)
+			if not part.Parent then
+				return
+			end
+			ignore()
+			for _, arm in arms do
+				if not arm.alive then
+					continue
+				end
+				arm.angle += rng:NextNumber(-0.45, 0.45)
+				local step = Vector3.new(math.cos(arm.angle), 0, math.sin(arm.angle)) * rng:NextNumber(0.4, 0.75) * power
+				local from = arm.pos + Vector3.new(0, 0.12, 0)
+				if workspace:Raycast(from, step * 1.3, params) then
+					arm.alive = false -- упёрлась в стену
+					continue
+				end
+				local ground = floorUnder(arm.pos + step, 6)
+				if not ground then
+					arm.alive = false
+					continue
+				end
+				if arm.pos.Y - ground.Position.Y > 0.4 then -- стекает с уступа
+					FX.drops(arm.pos + step, Vector3.new(0, -1, 0), 3, 2, 0.9)
+				end
+				arm.pos = ground.Position
+				pool(ground, rng:NextNumber(1.1, 1.7) * power * (1 - ring * 0.13), color, time * 0.5)
+			end
+		end
 	end)
 end
 
@@ -244,7 +343,7 @@ local GREY = Color3.fromRGB(40, 38, 36)
 function FX.impact(pos: Vector3, normal: Vector3, kind: string, color: Color3, dir: Vector3, power: number)
 	Audio.at(Sounds.Impact[kind] or Sounds.Impact.stone, pos, { max = 130, min = 6 })
 	local out = (normal * 1.4 - dir * 0.4).Unit
-	local n = math.floor(4 + power * 3)
+	local n = if tooFar(pos) then 1 else math.floor(4 + power * 3)
 	if kind == "metal" then
 		FX.hole(pos, normal, Color3.fromRGB(28, 28, 30), 0.13)
 		for _ = 1, n + 3 do
@@ -290,6 +389,9 @@ function FX.drops(pos: Vector3, dir: Vector3, count: number, speed: number, size
 		return
 	end
 	local color = Config.Gore.Color
+	if tooFar(pos) then
+		count = math.ceil(count * 0.3)
+	end
 	for _ = 1, count do
 		local s = rng:NextNumber(0.06, 0.15) * (size or 1)
 		local tone = color:Lerp(Color3.new(0.05, 0, 0), rng:NextNumber(0, 0.3))
@@ -443,10 +545,65 @@ function FX.blast(pos: Vector3, radius: number)
 	FX.puddle(pos, 16, Color3.fromRGB(26, 24, 23), 60)
 end
 
+-- Граната: резкая вспышка, осколки, столб пыли и копоть. Меньше и суше, чем заряд
+function FX.frag(pos: Vector3)
+	Audio.at(Sounds.Explosion, pos, { volume = 1.9, max = 900, min = 38, late = true, pitch = 1.22 })
+	Audio.at(Sounds.Debris, pos, { volume = 0.7, max = 150, min = 12, pitch = 1.2 })
+	local core = newPart("Blast")
+	core.Material = Enum.Material.Neon
+	core.Color = Color3.fromRGB(255, 226, 170)
+	core.Shape = Enum.PartType.Ball
+	core.Size = Vector3.one
+	core.CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0))
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 190, 120)
+	light.Brightness = 11
+	light.Range = 34
+	light.Parent = core
+	TweenService:Create(core, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * 7, Transparency = 1 }):Play()
+	TweenService:Create(light, TweenInfo.new(0.4), { Brightness = 0 }):Play()
+	task.delay(0.5, core.Destroy, core)
+	for _ = 1, 26 do -- осколки
+		FX.chip(pos + Vector3.new(0, 0.3, 0), spread(Vector3.new(0, 0.55, 0), 1.1) * rng:NextNumber(46, 95), Vector3.new(0.05, 0.05, 0.22), Color3.fromRGB(255, 190, 92), Enum.Material.Neon, { life = rng:NextNumber(0.2, 0.55), bounce = 0.45, gravity = 0.6 })
+	end
+	for _ = 1, 20 do
+		local s = rng:NextNumber(0.08, 0.3)
+		FX.chip(pos + Vector3.new(0, 0.3, 0), spread(Vector3.yAxis, 0.9) * rng:NextNumber(14, 38), Vector3.new(s, s, s), Color3.fromRGB(96, 88, 78), Enum.Material.Concrete, { life = rng:NextNumber(1.2, 2.4), bounce = 0.3 })
+	end
+	puff(pos, Vector3.yAxis, Color3.fromRGB(120, 112, 102), 8, 9, 2.6, 16)
+	for i = 0, 3 do
+		local a = i * 1.57 + rng:NextNumber(0, 1)
+		task.delay(0.05 + i * 0.05, puff, pos + Vector3.new(0, 0.4, 0), Vector3.new(math.cos(a), 0.35, math.sin(a)), Color3.fromRGB(92, 87, 80), 6, 5, 2.2, 15)
+	end
+	FX.puddle(pos, 6.5, Color3.fromRGB(30, 28, 26), 60, Enum.Material.Slate)
+end
+
+function FX.flash(pos: Vector3)
+	Audio.at(Sounds.Explosion, pos, { volume = 1.5, max = 700, min = 40, late = true, pitch = 1.9 })
+	local core = newPart("Blast")
+	core.Material = Enum.Material.Neon
+	core.Color = Color3.new(1, 1, 1)
+	core.Shape = Enum.PartType.Ball
+	core.Size = Vector3.one * 2
+	core.CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0))
+	local light = Instance.new("PointLight")
+	light.Brightness = 30
+	light.Range = 60
+	light.Parent = core
+	TweenService:Create(core, TweenInfo.new(0.12), { Size = Vector3.one * 5, Transparency = 1 }):Play()
+	TweenService:Create(light, TweenInfo.new(0.3), { Brightness = 0 }):Play()
+	task.delay(0.4, core.Destroy, core)
+	for _ = 1, 16 do
+		FX.chip(pos + Vector3.new(0, 0.3, 0), spread(Vector3.yAxis, 1) * rng:NextNumber(16, 44), Vector3.new(0.05, 0.05, 0.12), Color3.new(1, 1, 0.9), Enum.Material.Neon, { life = rng:NextNumber(0.3, 0.8), bounce = 0.5 })
+	end
+	puff(pos, Vector3.yAxis, Color3.fromRGB(226, 226, 222), 4.5, 8, 1.8, 7)
+end
+
 function FX.clear()
 	for _, p in folder:GetChildren() do
 		if p.Name == "Puddle" or p.Name == "Corpse" then
 			p:Destroy()
+			table.clear(pools)
 		elseif p.Name == "Hole" or p.Name == "Splat" then
 			(p :: BasePart).CFrame = AWAY
 		end

@@ -185,8 +185,8 @@ local function click(text)
 	return false
 end
 
--- Лобби: проходим все вкладки, голосуем, жмём «В бой»
-for _, tab in { "Арсенал", "Статистика", "Настройки", "Играть" } do
+-- Лобби: проходим все вкладки, голосуем, жмём «Играть»
+for _, tab in { "Арсенал", "Статистика", "Настройки", "Матч" } do
 	assert(click(tab), "нет вкладки " .. tab)
 	for _ = 1, 8 do
 		Engine.step(1 / 60)
@@ -195,11 +195,11 @@ end
 if process.args[7] == "buttons" or process.args[7] == "touch" then
 	-- нажать каждую кнопку на каждой вкладке
 	local pressed = 0
-	for _, tab in { "Арсенал", "Статистика", "Настройки", "Играть" } do
+	for _, tab in { "Арсенал", "Статистика", "Настройки", "Матч" } do
 		click(tab)
 		Engine.step(1 / 60)
 		for _, d in playerGui.Menu:GetDescendants() do
-			if d.ClassName == "TextButton" and d.Parent and d.Text ~= "В бой" and d.Text ~= "Выйти из матча" then
+			if d.ClassName == "TextButton" and d.Parent and d.Text ~= "Играть" and d.Text ~= "Выйти из матча" then
 				Engine.signal(d, "Activated"):Fire()
 				Engine.signal(d, "MouseEnter"):Fire()
 				Engine.step(1 / 60)
@@ -207,7 +207,7 @@ if process.args[7] == "buttons" or process.args[7] == "touch" then
 			end
 		end
 	end
-	click("Играть")
+	click("Матч")
 	print("  нажато кнопок:", pressed)
 end
 if DUMP then
@@ -218,7 +218,7 @@ if DUMP then
 	end
 	fs.writeFile(DUMP .. "-arsenal.json", serde.encode("json", require("./dump").gui(playerGui)))
 	fs.writeFile(DUMP .. "-arsenal3d.json", serde.encode("json", require("./dump").world(Engine)))
-	click("Играть")
+	click("Матч")
 	for _ = 1, 90 do
 		Engine.step(1 / 60)
 	end
@@ -226,7 +226,7 @@ if DUMP then
 end
 net.Vote:FireServer(MAP, MODE)
 Engine.step(1 / 60)
-assert(click("В бой"), "нет кнопки «В бой»")
+assert(click("Играть"), "нет кнопки «Играть»")
 
 -- Поведение игрока ----------------------------------------------------------------------------------
 local plan = { turn = 0, goalAt = 0, path = nil, i = 1, shotAt = 0, state = "" }
@@ -264,6 +264,28 @@ Engine.input = function(dt)
 		end)
 		Engine.task.delay(1.2, function()
 			tap("Three")
+		end)
+		Engine.task.delay(1.4, function() -- граната: покупка и бросок уже в бою
+			tap("B")
+			tap("Six")
+			tap("One")
+			tap("B")
+		end)
+		Engine.task.delay(11, function()
+			tap("Four")
+			Engine.task.delay(1.4, function()
+				mouse(1, true)
+				mouse(1, false)
+			end)
+			Engine.task.delay(4, function()
+				tap("One")
+				Engine.task.delay(1.2, function() -- бросил оружие и подобрал обратно
+					tap("G")
+				end)
+				Engine.task.delay(2.2, function()
+					tap("E")
+				end)
+			end)
 		end)
 		Engine.task.delay(1.6, function()
 			tap("F")

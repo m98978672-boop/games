@@ -1,4 +1,4 @@
--- Закупка на B: пять разделов, сначала цифра раздела, потом цифра предмета. Мышь тоже работает.
+-- Закупка на B: шесть разделов с моделями предметов, сначала цифра раздела, потом цифра предмета. Мышь тоже работает.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
+local Preview = require(script.Parent.Preview)
 
 local Buy = {}
 local C, F = UI.C, UI.F
@@ -32,30 +33,58 @@ local function purchase(id: string)
 	Audio.ui("buy")
 end
 
+local detail: any = {}
+
+-- Нижняя панель: крупная модель, которая вращается, и характеристики
+local function inspect(id: string)
+	if detail.id == id then
+		return
+	end
+	detail.id = id
+	local def = Weapons.any(id)
+	Preview.show(detail.view, id, State.team() or "T")
+	detail.name.Text = def.Name
+	detail.info.Text = def.Info
+	if def.IsVest then
+		detail.spec.Text = ("Гасит %d%% урона · прочность %d · скорость %d%%%s"):format(def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "")
+	elseif def.Class == "Grenade" then
+		detail.spec.Text = ("Запал %.1f с · радиус %d · можно нести %d"):format(def.Fuse, def.Radius, def.Carry)
+	else
+		detail.spec.Text = ("Урон %d · %d выстр./мин · магазин %d · запас %d · %s"):format(def.Damage, def.Rpm, def.Mag, def.Reserve, def.Caliber)
+	end
+end
+
 local function build(team: string)
 	for _, column in columns do
 		column.frame:Destroy()
 	end
 	table.clear(columns)
 	for i, info in Weapons.Categories do
-		local column = UI.box(frame, 36 + (i - 1) * 296, 104, 284, 560, { BackgroundTransparency = 1 })
-		local head = UI.box(column, 0, 0, 284, 44, { BackgroundColor3 = C.raised })
-		UI.text(head, 14, 0, 260, 44, i .. "   " .. info.Short, 21, { FontFace = F.bold })
+		local column = UI.box(frame, 30 + (i - 1) * 238, 92, 230, 640, { BackgroundTransparency = 1 })
+		local head = UI.box(column, 0, 0, 230, 42, { BackgroundColor3 = C.raised })
+		UI.text(head, 12, 0, 210, 42, i .. "   " .. info.Short, 20, { FontFace = F.bold })
 		local items = {}
 		for n, id in Weapons.Order[team][i] do
 			local def = Weapons.any(id)
-			local b = UI.new("TextButton", { Position = UDim2.fromOffset(0, 50 + (n - 1) * 84), Size = UDim2.fromOffset(284, 78), BackgroundTransparency = 0, BackgroundColor3 = C.panel, Parent = column })
-			UI.text(b, 14, 8, 200, 28, def.Name, 21, { FontFace = F.bold })
-			local price = UI.text(b, 150, 8, 120, 28, if def.Price == 0 then "есть" else def.Price .. " $", 20, { TextXAlignment = Enum.TextXAlignment.Right })
-			local note = if def.IsVest then ("гасит %d%% урона"):format(def.Absorb * 100) else ("урон %d · %d в минуту"):format(def.Damage, def.Rpm)
-			UI.text(b, 14, 40, 256, 24, n .. "   " .. note, 17, { TextColor3 = C.dim })
+			local b = UI.new("TextButton", { Position = UDim2.fromOffset(0, 48 + (n - 1) * 98), Size = UDim2.fromOffset(230, 92), BackgroundTransparency = 0, BackgroundColor3 = C.panel, Parent = column })
+			local view = Preview.new(b, 26, 26, 200, 64)
+			Preview.show(view, id, team)
+			UI.text(b, 12, 4, 150, 24, def.Name, 18, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
+			local price = UI.text(b, 130, 4, 90, 24, "", 18, { TextXAlignment = Enum.TextXAlignment.Right })
+			UI.text(b, 12, 60, 24, 26, tostring(n), 18, { TextColor3 = C.dim })
+			b.MouseEnter:Connect(function()
+				inspect(id)
+			end)
 			b.Activated:Connect(function()
+				inspect(id)
 				purchase(id)
 			end)
 			items[n] = { id = id, b = b, price = price, def = def }
 		end
 		columns[i] = { frame = column, head = head, items = items }
 	end
+	detail.id = nil
+	inspect(Weapons.Order[team][1][1])
 end
 
 function Buy.canOpen(): boolean
@@ -99,11 +128,13 @@ function Buy.digit(n: number): boolean
 	if not cat then
 		if columns[n] then
 			cat = n
+			inspect(columns[n].items[1].id)
 			Audio.ui("soft")
 		end
 	else
 		local item = columns[cat].items[n]
 		if item then
+			inspect(item.id)
 			purchase(item.id)
 			cat = nil
 		end
@@ -119,6 +150,7 @@ function Buy.step()
 		Buy.open(false)
 		return
 	end
+	Preview.look(detail.view, math.sin(os.clock() * 0.6) * 0.75)
 	money.Text = State.money .. " $"
 	hint.Text = if cat then "Цифра — предмет из раздела «" .. Weapons.Categories[cat].Short .. "»" else "Цифра — раздел, затем предмет. B закрывает."
 	for i, column in columns do
@@ -141,10 +173,15 @@ end
 function Buy.start()
 	root, screen = UI.screen("Buy", 15)
 	screen.Enabled = false
-	frame = UI.new("Frame", { Size = UDim2.fromOffset(1540, 700), Position = UDim2.fromScale(0.5, 0.52), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.06, Parent = root })
-	UI.text(frame, 36, 26, 400, 50, "Закупка", 38, { FontFace = F.bold })
-	money = UI.text(frame, 1104, 26, 400, 50, "", 38, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.good })
-	hint = UI.text(frame, 230, 34, 860, 40, "", 20, { TextColor3 = C.dim })
+	frame = UI.new("Frame", { Size = UDim2.fromOffset(1480, 960), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.06, Parent = root })
+	UI.text(frame, 30, 22, 400, 50, "Закупка", 38, { FontFace = F.bold })
+	money = UI.text(frame, 1050, 22, 400, 50, "", 38, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.good })
+	hint = UI.text(frame, 224, 30, 820, 40, "", 20, { TextColor3 = C.dim })
+	local box = UI.box(frame, 30, 744, 1420, 190, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.2 })
+	detail.view = Preview.new(box, 10, 5, 520, 180)
+	detail.name = UI.text(box, 560, 18, 830, 44, "", 36, { FontFace = F.bold })
+	detail.spec = UI.text(box, 560, 66, 830, 28, "", 21, { TextColor3 = C.T })
+	detail.info = UI.text(box, 560, 100, 830, 76, "", 21, { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = C.dim })
 end
 
 Buy.openedAt = openedAt

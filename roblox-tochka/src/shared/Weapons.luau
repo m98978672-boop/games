@@ -1,6 +1,6 @@
 --[[
-	Арсенал. У каждой команды пять разделов, как в меню закупки:
-	1 — ПП, 2 — автоматы, 3 — винтовки, 4 — пулемёты и пистолеты, 5 — бронежилеты.
+	Арсенал. У каждой команды шесть разделов, как в меню закупки:
+	1 — ПП, 2 — автоматы, 3 — винтовки, 4 — пулемёты и пистолеты, 5 — бронежилеты, 6 — гранаты.
 
 	Damage   — урон в грудь без брони        Rpm      — темп стрельбы
 	Speed    — скорость пули, стадов/с       Pen      — пробивная сила (см. Ballistics)
@@ -17,10 +17,11 @@ Weapons.Categories = {
 	{ Id = 3, Name = "Винтовки", Short = "Винтовки" },
 	{ Id = 4, Name = "Пулемёты и пистолеты", Short = "Пулемёты / пистолеты" },
 	{ Id = 5, Name = "Бронежилеты", Short = "Броня" },
+	{ Id = 6, Name = "Гранаты", Short = "Гранаты" },
 }
 
 local list = {}
-local order = { T = { {}, {}, {}, {}, {} }, G = { {}, {}, {}, {}, {} } }
+local order = { T = { {}, {}, {}, {}, {}, {} }, G = { {}, {}, {}, {}, {}, {} } }
 
 local function add(id, def)
 	def.Id = id
@@ -260,6 +261,25 @@ list.C4 = {
 	Damage = 0, Rpm = 60, Auto = false, Mag = 0, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
 	Weight = 0.98, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "Закладывается на точке А или Б клавишей E.",
 }
+
+-- ГРАНАТЫ -----------------------------------------------------------------
+-- Slot — ячейка в руках (4–6), Carry — сколько можно нести, Fuse — секунд до подрыва.
+
+local function nade(id, team, kind, slot, def)
+	def.Id, def.Team, def.Kind, def.Slot = id, team, kind, slot
+	def.Cat, def.Class, def.Caliber = 6, "Grenade", "граната"
+	def.Rpm, def.Auto, def.Mag, def.Reserve, def.Speed, def.Pen, def.Hip, def.Aim = 60, false, 1, 0, 0, 0.3, 0, 0
+	def.Kick, def.Weight, def.AimTime, def.Reload, def.Style, def.BoltHand = { 0, 0, 0 }, 1, 0.2, { 1, 1 }, "mag", "L"
+	def.Damage = def.Damage or 0
+	list[id] = def
+	table.insert(order[team][6], id)
+end
+nade("F1", "T", "Frag", 4, { Name = "Ф-1", Price = 300, Damage = 165, Radius = 34, Fuse = 3.4, Carry = 1, Info = "Осколочная. Бьёт всех, кто не за укрытием, отскакивает от стен." })
+nade("RDG", "T", "Smoke", 5, { Name = "РДГ-2", Price = 250, Radius = 13, Fuse = 2.2, Time = 17, Carry = 1, Info = "Дым на 15 секунд. Боты сквозь него тоже не видят." })
+nade("ZARYA", "T", "Flash", 6, { Name = "Заря-2", Price = 200, Radius = 75, Fuse = 1.7, Carry = 2, Info = "Слепит и глушит. Отвернитесь перед взрывом." })
+nade("M67", "G", "Frag", 4, { Name = "M67", Price = 300, Damage = 160, Radius = 36, Fuse = 3.4, Carry = 1, Info = "Осколочная. Круглая, далеко катится." })
+nade("M18", "G", "Smoke", 5, { Name = "M18", Price = 250, Radius = 13, Fuse = 2.2, Time = 17, Carry = 1, Info = "Дымовая завеса для штурма точки." })
+nade("M84", "G", "Flash", 6, { Name = "M84", Price = 200, Radius = 75, Fuse = 1.7, Carry = 2, Info = "Свето-шумовая. Бросайте за угол, потом входите." })
 
 -- БРОНЕЖИЛЕТЫ -----------------------------------------------------------------
 -- Absorb — доля урона, которую берёт на себя броня; Armor — запас прочности.

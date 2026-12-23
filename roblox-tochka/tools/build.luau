@@ -33,7 +33,8 @@ local function toPart(p)
 	if p.query == false or (p.t >= 1 and p.text == nil) then
 		part.CanQuery = false
 	end
-	if p.shadow == false then
+	-- мелкий накладной декор тени не даёт: на вид то же, видеокарте вдвое легче
+	if p.shadow == false or (not p.solid and math.min(p.s[1], p.s[2], p.s[3]) < 0.7) then
 		part.CastShadow = false
 	end
 	if p.shine then
@@ -138,7 +139,7 @@ end
 local maps = Instance.new("Folder")
 maps.Name = "Maps"
 local json = {}
-for _, id in { "Sandstone", "Foundry", "Metro", "Harbor", "Polar" } do
+for _, id in { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot" } do
 	local b = MapSource[id]()
 	toModel(id, b).Parent = maps
 	json[id] = toJson(b)

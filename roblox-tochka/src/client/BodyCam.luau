@@ -346,7 +346,10 @@ function BodyCam.start()
 			BodyCam.stun(0.75)
 		end
 	end)
-	Net.on("Blast", function(pos: Vector3, radius: number)
+	Net.on("Blast", function(pos: Vector3, radius: number, kind: string?)
+		if kind == "Nade" then
+			radius *= 0.8 -- граната глушит только вблизи
+		end
 		local dist = (workspace.CurrentCamera.CFrame.Position - pos).Magnitude
 		Cam.blast(pos, radius)
 		if State.alive and dist < radius * 1.5 then

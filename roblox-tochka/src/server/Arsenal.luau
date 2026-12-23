@@ -13,6 +13,7 @@ local AntiCheat = require(script.Parent.AntiCheat)
 
 local Arsenal = {}
 Arsenal.canFire = false
+Arsenal.dropped = function(_ent, _item) end -- подставляет Match
 Arsenal.canBuy = function(_ent): boolean
 	return false
 end
@@ -50,6 +51,7 @@ function Arsenal.refill(ent)
 		end
 	end
 	ent.inv[3] = nil
+	ent.blindUntil = 0
 	local vest = Weapons.vest(ent.vest)
 	ent.armor = if vest then vest.Armor else 0
 	ent.shotBudget, ent.shotAt, ent.heat = 1, 0, 0
@@ -60,7 +62,7 @@ function Arsenal.sync(ent)
 		return
 	end
 	local slots = {}
-	for i = 1, 3 do
+	for i = 1, 6 do
 		local w = ent.inv[i]
 		slots[i] = if w then { id = w.id, mag = w.mag, reserve = w.reserve, optic = w.optic, fresh = w.fresh } else false
 	end
@@ -104,7 +106,7 @@ end
 
 function Arsenal.reload(ent): boolean
 	local w, def = Arsenal.current(ent)
-	if not ent.alive or not w or def.Class == "Bomb" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
+	if not ent.alive or not w or def.Class == "Bomb" or def.Class == "Grenade" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
 		return false
 	end
 	local empty = w.mag == 0
@@ -145,7 +147,7 @@ end
 function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed: number, aiming: boolean): boolean
 	local w, def = Arsenal.current(ent)
 	local now = os.clock()
-	if not Arsenal.canFire or not ent.alive or not w or def.Class == "Bomb" then
+	if not Arsenal.canFire or not ent.alive or not w or def.Class == "Bomb" or def.Class == "Grenade" then
 		return false
 	end
 	if ent.reload or w.mag <= 0 or now < ent.readyAt or ent.using then
@@ -204,10 +206,23 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 			end
 		end
 		ent.char:SetAttribute("Armor", ent.armor)
+	elseif def.Class == "Grenade" then
+		local have = ent.inv[def.Slot]
+		if have and have.id == id and have.mag >= def.Carry then
+			return false, "Больше не унести"
+		end
+		if have and have.id == id then
+			have.mag += 1
+		else
+			ent.inv[def.Slot] = item(id)
+		end
 	else
 		local slot = if Weapons.isPistol(def) then 2 else 1
 		if ent.inv[slot] and ent.inv[slot].id == id then
 			return false, "Уже в руках"
+		end
+		if ent.inv[slot] and ent.inv[slot].id ~= Weapons.Default[ent.team] then
+			Arsenal.dropped(ent, ent.inv[slot]) -- старое достанется товарищу
 		end
 		ent.inv[slot] = item(id)
 		Arsenal.equip(ent, slot, true)
@@ -220,10 +235,16 @@ end
 -- T: снять или поставить оптику, дальше целимся по мушке
 function Arsenal.toggleOptic(ent)
 	local w, def = Arsenal.current(ent)
-	if ent.alive and w and def.Optic and not ent.reload then
+	if ent.alive and w and def.Optic and not ent.reload and os.clock() >= ent.readyAt then
 		w.optic = not w.optic
-		Fighter.hold(ent, w.id, if w.optic then def.Optic.Kind else nil)
+		ent.readyAt = math.max(ent.readyAt, os.clock() + 0.85) -- руки заняты креплением
 		Arsenal.sync(ent)
+		local on = w.optic
+		task.delay(if on then 0.5 else 0.3, function() -- прицел появляется, когда рука его поставила
+			if ent.alive and ent.inv[ent.slot] == w and w.optic == on then
+				Fighter.hold(ent, w.id, if on then def.Optic.Kind else nil)
+			end
+		end)
 	end
 end
 
@@ -257,6 +278,11 @@ function Arsenal.botBuy(ent)
 	end
 	if ent.armor < 30 then
 		try(5)
+	end
+	for _, id in order[6] do -- гранаты на сдачу
+		if math.random() < 0.38 and ent.money > Weapons.get(id).Price then
+			Arsenal.buy(ent, id)
+		end
 	end
 	Arsenal.best(ent)
 end

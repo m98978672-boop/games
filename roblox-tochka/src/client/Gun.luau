@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
+local Anims = require(Shared.Anims)
 local Vitals = require(Shared.Vitals)
 local Ballistics = require(Shared.Ballistics)
 local State = require(script.Parent.State)
@@ -21,16 +22,74 @@ local held, heldBase = "", "" -- что сейчас в руках: слот + i
 local asked = 0
 local lastSent = 0
 
+-- Граната: нажал — выдернул кольцо, отпустил — бросил. ЛКМ далеко, ПКМ под ноги
+local cook = nil :: any
+local function pull(soft: boolean)
+	local phase = State.current()
+	if cook or not State.alive or State.blocked() or phase ~= "Live" or os.clock() < ViewModel.readyAt or not State.item or State.item.mag <= 0 or (State.char:GetAttribute("Busy") or "") ~= "" then
+		return
+	end
+	local me = { soft = soft, ready = false, let = false }
+	cook = me
+	local clip = Anims.pin(State.attr("Stress") > 0.45)
+	ViewModel.play(clip, function()
+		me.ready = true
+	end)
+	task.delay(clip.len * 0.6, function()
+		if cook == me then
+			ViewModel.pinned = false
+		end
+	end)
+end
+
+local function stepNade(dt: number)
+	local me = cook
+	ViewModel.cook += ((if me and me.ready then 1 else 0) - ViewModel.cook) * math.min(1, dt * 12)
+	if me and me.ready and me.let and not me.gone then
+		me.gone = true
+		ViewModel.play(Anims.toss(me.soft))
+		ViewModel.readyAt = os.clock() + 1
+		task.delay(0.2, function()
+			if cook == me and State.alive then
+				ViewModel.empty = true
+				Net.send("Throw", State.look, me.soft)
+				Audio.foley("cloth")
+			end
+			cook = nil
+		end)
+	end
+end
+
+local function isNade(): boolean
+	return State.weapon ~= nil and State.weapon.Class == "Grenade"
+end
+
 function Gun.press()
+	if isNade() then
+		pull(false)
+		return
+	end
 	trigger = true
 	pulled = false
 end
 
 function Gun.release()
+	if cook and not cook.soft then
+		cook.let = true
+	end
 	trigger = false
 end
 
 function Gun.aim(on: boolean)
+	if isNade() then
+		wantAim = false
+		if on then
+			pull(true)
+		elseif cook and cook.soft then
+			cook.let = true
+		end
+		return
+	end
 	if on ~= wantAim then
 		wantAim = on
 		if State.alive then
@@ -52,18 +111,27 @@ function Gun.reload()
 end
 
 function Gun.equip(slot: number)
+	if cook then
+		return -- кольцо уже выдернуто: сначала бросок
+	end
 	if State.alive and State.slots[slot] and slot ~= State.slot then
 		Net.send("Equip", slot)
 	end
 end
 
 function Gun.swap()
-	Gun.equip(if State.slot == 1 then 2 elseif State.slots[1] then 1 else 2)
+	for step = 1, 5 do -- по кругу: основное, пистолет, гранаты
+		local order = { 1, 2, 4, 5, 6 }
+		local slot = order[((table.find(order, State.slot) or 1) + step - 1) % 5 + 1]
+		if State.slots[slot] then
+			Gun.equip(slot)
+			return
+		end
+	end
 end
 
 function Gun.optic()
-	if State.alive and State.weapon and State.weapon.Optic then
-		Audio.foley("switch")
+	if State.alive and State.weapon and State.weapon.Optic and os.clock() >= ViewModel.readyAt and State.attr("ReloadAt") <= 0 then
 		Net.send("Optic")
 	end
 end
@@ -102,11 +170,12 @@ end
 
 function Gun.step(dt: number)
 	local def, item = State.weapon, State.item
+	stepNade(dt)
 	State.heat = math.max(0, State.heat - dt * 1.6)
 	local now = os.clock()
 
 	-- Плавный переход к прицелу
-	local can = wantAim and State.alive and not State.blocked() and def ~= nil and def.Class ~= "Bomb" and State.sprintK < 0.5 and State.attr("ReloadAt") <= 0 and ViewModel.blocked < 0.5
+	local can = wantAim and State.alive and not State.blocked() and def ~= nil and def.Class ~= "Bomb" and def.Class ~= "Grenade" and not ViewModel.fixing and State.sprintK < 0.5 and State.attr("ReloadAt") <= 0 and ViewModel.blocked < 0.5
 	if def and def.Bolt and ViewModel.isBusy() then
 		can = false -- при передёргивании затвора прицел уходит
 	end
@@ -114,7 +183,7 @@ function Gun.step(dt: number)
 	local time = if def then def.AimTime * Vitals.aimTime(State.char) else 0.2
 	State.aimK = math.clamp(State.aimK + (if can then dt else -dt * 1.25) / time, 0, 1)
 
-	if not trigger or not def or not item or def.Class == "Bomb" then
+	if not trigger or not def or not item or def.Class == "Bomb" or def.Class == "Grenade" then
 		return
 	end
 	if not canShoot() then
@@ -160,14 +229,20 @@ function Gun.start()
 		State.weapon = def
 		State.optic = if item and item.optic and def then def.Optic else nil
 		local base = if def then data.slot .. def.Id else ""
+		if def and def.Class == "Grenade" then
+			base ..= "x" .. item.mag -- следующая граната достаётся заново
+		else
+			cook = nil
+		end
 		local key = base .. (if item and item.optic then "+" else "")
 		if key ~= held then
 			local onlyOptic = base ~= "" and base == heldBase
 			held, heldBase = key, base
 			if def then
-				ViewModel.equip(def, State.optic, item.fresh == true, onlyOptic)
 				if onlyOptic then
-					Audio.foley("grab")
+					ViewModel.optic(def, State.optic)
+				else
+					ViewModel.equip(def, State.optic, item.fresh == true)
 				end
 			end
 			State.Armed:Fire()
@@ -177,7 +252,7 @@ function Gun.start()
 
 	State.Spawned:Connect(function(char)
 		held, heldBase = "", ""
-		trigger, wantAim = false, false
+		trigger, wantAim, cook = false, false, nil
 		State.heat = 0
 		char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
 			local at = char:GetAttribute("ReloadAt")
@@ -190,7 +265,7 @@ function Gun.start()
 		end)
 	end)
 	State.Died:Connect(function()
-		trigger, wantAim = false, false
+		trigger, wantAim, cook = false, false, nil
 		State.item, State.weapon, State.optic = nil, nil, nil
 		State.slots = {}
 	end)

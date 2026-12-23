@@ -247,8 +247,9 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	sound.PlaybackSpeed = pitch * tone
 	sound.Volume = volume * (loud or 1)
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 9
-	sound.RollOffMaxDistance = if kind == "pain" or kind == "death" then 190 else 90
+	-- крик раненого должен быть слышен стрелку через всю улицу, а не только самому раненому
+	sound.RollOffMinDistance = if kind == "pain" then 26 else 9
+	sound.RollOffMaxDistance = if kind == "pain" then 320 elseif kind == "death" then 260 else 90
 	sound.SoundGroup = world
 	sound.Parent = head
 	sound:Play()
@@ -277,7 +278,13 @@ end
 
 -- Крик с точки, если тело уже убрали
 function Audio.cry(kind: string, pos: Vector3)
-	Audio.at(Sounds.Voice[kind], pos, { volume = 1, max = 190, min = 9 })
+	Audio.at(Sounds.Voice[kind], pos, { volume = 1, max = 260, min = 24 })
+end
+
+-- Предсмертный крик: своя запись из той же сотни. Тело уже убирают, поэтому звук живёт в точке
+function Audio.scream(pos: Vector3, loud: number)
+	local id, pitch, volume = Sounds.pain()
+	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 320, min = 26 })
 end
 
 -- Оглушение: 0…1

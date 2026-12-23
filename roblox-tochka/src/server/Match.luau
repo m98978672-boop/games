@@ -23,6 +23,9 @@ local World = require(Server.World)
 local Objective = require(Server.Objective)
 local Bots = require(Server.Bots)
 local Profile = require(Server.Profile)
+local Nades = require(Server.Nades)
+local Drops = require(Server.Drops)
+local LastWords = require(Shared.LastWords)
 
 local Match = {}
 local M = Config.Match
@@ -36,6 +39,7 @@ local votes: { [Player]: { map: string?, mode: string? } } = {}
 local score = { T = 0, G = 0 }
 local lossRow = { T = 0, G = 0 }
 local buyUntil = 0
+local fallen: { any } = {} -- кто где погиб и от чьей руки: для последних слов
 
 local function setPhase(name: string, len: number)
 	state:SetAttribute("EndsAt", if len > 0 then workspace:GetServerTimeNow() + len else 0)
@@ -95,11 +99,12 @@ local function lobby(): (string, string)
 		local now = workspace:GetServerTimeNow()
 		if ready == 0 then
 			startAt = nil
-		elseif ready == total then
-			startAt = math.min(startAt or math.huge, now + 3)
 		elseif not startAt then
-			startAt = now + M.LobbyCountdown
+			startAt = now + M.SearchTime -- первый нажал «Играть» — начался поиск
+		elseif ready >= Config.Bots.TeamSize * 2 then
+			startAt = math.min(startAt, now + 3) -- обе команды полны, ждать некого
 		end
+		state:SetAttribute("Searching", ready)
 		state:SetAttribute("EndsAt", startAt or 0)
 		if startAt and now >= startAt then
 			break
@@ -208,8 +213,45 @@ local function countAlive()
 	state:SetAttribute("AliveG", #Entities.living("G"))
 end
 
+-- Команды меняются сторонами. Счёт переходит вместе с людьми, закупка начинается заново
+local function swapSides()
+	for _, ent in Entities.list do
+		if ent.team then
+			ent.team = Config.Teams[ent.team].Enemy
+			ent.kept = false
+			ent.money = M.StartMoney
+			Arsenal.reset(ent)
+			Entities.sync(ent)
+		end
+	end
+	score.T, score.G = score.G, score.T
+	lossRow.T, lossRow.G = 0, 0
+	showScore()
+	Net.all("Announce", "Смена сторон", "Счёт сохранён, закупка с начала", "T")
+end
+
+-- Стрелок подошёл к убитому им бойцу — тот говорит, но только один раз
+local function stepFallen()
+	local now = os.clock()
+	for i = #fallen, 1, -1 do
+		local f = fallen[i]
+		if now - f.at > 40 then
+			table.remove(fallen, i)
+		elseif now - f.at > 2 and f.killer.alive and f.killer.root and (f.killer.root.Position - f.pos).Magnitude < 9 then
+			table.remove(fallen, i)
+			local lang, index = LastWords.pick(f.seed)
+			if lang then
+				Net.all("LastWords", f.id, lang, index, f.pos)
+			end
+		end
+	end
+end
+
 local function playRound(mode: string, round: number)
 	Bullets.clear()
+	Nades.clear()
+	Drops.clear()
+	table.clear(fallen)
 	syncBots()
 	Objective.start(mode)
 	Damage.Active = false
@@ -241,6 +283,7 @@ local function playRound(mode: string, round: number)
 	Damage.Active = true
 	Arsenal.canFire = true
 	Objective.live = true
+	Bots.startedAt = os.clock()
 	setPhase("Live", M.RoundTime)
 	local endAt = os.clock() + M.RoundTime
 	local winner, reason = nil, nil
@@ -302,6 +345,9 @@ local function cleanUp()
 	Arsenal.canFire = false
 	Objective.start("Elim")
 	Bullets.clear()
+	Nades.clear()
+	Drops.clear()
+	table.clear(fallen)
 	for _, ent in table.clone(Entities.list) do
 		if ent.bot then
 			Bots.forget(ent)
@@ -336,6 +382,9 @@ local function playMatch(map: string, mode: string)
 	local round = 0
 	while score.T < M.WinsToFinish and score.G < M.WinsToFinish do
 		round += 1
+		if round == M.SwapAfter + 1 then
+			swapSides()
+		end
 		if humansPlaying() == 0 or not playRound(mode, round) then
 			return
 		end
@@ -458,7 +507,23 @@ local function bindRemotes()
 	bind("Use", { rate = 8, burst = 16, args = { "boolean" } }, function(player, on)
 		local ent = entity(player)
 		if ent and ent.alive then
-			Objective.use(ent, on)
+			if not Objective.use(ent, on) and on then
+				Drops.take(ent)
+			end
+		end
+	end)
+
+	bind("Throw", { rate = 3, burst = 5, args = { "unit", "boolean" } }, function(player, dir, soft)
+		local ent = entity(player)
+		if ent and ent.alive and not Nades.throw(ent, dir, soft) then
+			Arsenal.sync(ent)
+		end
+	end)
+
+	bind("Drop", { rate = 2, burst = 4, args = {} }, function(player)
+		local ent = entity(player)
+		if ent and ent.alive then
+			Drops.throw(ent)
 		end
 	end)
 
@@ -474,8 +539,9 @@ local function bindRemotes()
 
 	bind("Say", { rate = 0.6, burst = 4, args = { "number" } }, function(player, index)
 		local ent = entity(player)
-		if ent and ent.team and Phrases.get(index) then
+		if ent and ent.team and Phrases.List[index] then
 			Bots.say(ent, index)
+			Bots.order(ent, index)
 		end
 	end)
 
@@ -498,7 +564,16 @@ function Match.start()
 	bindRemotes()
 	AntiCheat.start()
 
-	Damage.Died:Connect(function(ent)
+	Damage.drop = Drops.fromBody
+	Arsenal.dropped = function(ent, item)
+		if ent.root then
+			Drops.spawn(item, ent.root.CFrame * CFrame.new(1, 0, -1.5), Vector3.new(0, 3, 0))
+		end
+	end
+	Damage.Died:Connect(function(ent, info)
+		if info.attacker and info.attacker ~= ent and ent.root then
+			table.insert(fallen, { id = ent.id, seed = ent.seed, pos = ent.root.Position - Vector3.new(0, 2, 0), killer = info.attacker, at = os.clock() })
+		end
 		Objective.dropFrom(ent)
 		ent.kept = false
 		countAlive()
@@ -540,6 +615,8 @@ function Match.start()
 	RunService.Heartbeat:Connect(function(dt)
 		Hitbox.record(workspace:GetServerTimeNow())
 		Bullets.step(dt)
+		Nades.step(dt)
+		stepFallen()
 		Damage.step(dt)
 		Objective.step(dt)
 		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")

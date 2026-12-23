@@ -29,6 +29,7 @@ local QuickChat = require(Client:WaitForChild("QuickChat"))
 local Weather = require(Client:WaitForChild("Weather"))
 local Touch = require(Client:WaitForChild("Touch"))
 local Guard = require(Client:WaitForChild("Guard"))
+local Nades = require(Client:WaitForChild("Nades"))
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -78,9 +79,7 @@ local function enter(char: Model?)
 	local _, yaw = root.CFrame:ToOrientation()
 	State.yaw, State.pitch = yaw, 0
 	hideSelf(char)
-	Ragdoll.clear()
-	Tracers.clear()
-	FX.clear()
+	Tracers.clear() -- тела и лужи остаются: их убирает смена карты
 	if State.menu then
 		Menu.open(false)
 	end
@@ -152,7 +151,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif DIGITS[key] then
 		local n = DIGITS[key]
-		if not Buy.digit(n) and not QuickChat.digit(n) and n <= 3 then
+		if not Buy.digit(n) and not QuickChat.digit(n) and n <= 6 then
 			Gun.equip(n)
 		end
 	elseif key == Enum.KeyCode.Return then
@@ -169,6 +168,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		ViewModel.inspect()
 	elseif key == K.Swap or key == Enum.KeyCode.ButtonY then
 		Gun.swap()
+	elseif key == K.Drop then
+		if State.alive and not State.blocked() then
+			Net.send("Drop")
+		end
 	elseif key == K.Buy then
 		actions.Buy(true)
 	elseif key == K.Chat then
@@ -204,8 +207,12 @@ local function stepBomb()
 	end
 end
 
-Net.on("Blast", function(pos: Vector3, radius: number)
-	FX.blast(pos, radius)
+Net.on("Blast", function(pos: Vector3, radius: number, kind: string?)
+	if kind == "Nade" then
+		FX.frag(pos)
+	else
+		FX.blast(pos, radius)
+	end
 end)
 
 -- Кадр ------------------------------------------------------------------------------------------------------------
@@ -224,6 +231,7 @@ Buy.start()
 QuickChat.start()
 Touch.start(actions)
 Guard.start()
+Nades.start()
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 RunService.PreSimulation:Connect(Characters.step)
@@ -247,6 +255,7 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Gun.step(dt)
 	ViewModel.step(dt)
 	Tracers.step(dt)
+	Nades.step(dt)
 	FX.step(dt)
 	BodyCam.step(dt)
 	HUD.step(dt)

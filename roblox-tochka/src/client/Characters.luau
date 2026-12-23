@@ -208,11 +208,23 @@ function Characters.muzzle(char: Model): CFrame?
 end
 
 function Characters.step(dt: number)
+	local eye = workspace.CurrentCamera.CFrame
 	for char, actor in actors do
 		if not char.Parent or not actor.root.Parent then
 			actors[char] = nil
 		else
-			animate(actor, dt)
+			-- далёкие и те, что за спиной, обновляются реже: глазом не заметно, а кадр легче
+			actor.wait = (actor.wait or 0) + dt
+			local to = actor.root.Position - eye.Position
+			local far = to.Magnitude
+			local gap = if char == State.char or char == State.spectating or far < 35 then 0
+				elseif eye.LookVector:Dot(to) < 0 then 0.1
+				elseif far > 120 then 0.05
+				else 0
+			if actor.wait >= gap then
+				animate(actor, math.min(actor.wait, 0.12))
+				actor.wait = 0
+			end
 		end
 	end
 end
@@ -220,6 +232,7 @@ end
 local ZONE_FX = { Head = 1.4, Chest = 1.1, Stomach = 1.2, ArmL = 0.8, ArmR = 0.8, LegL = 0.9, LegR = 0.9 }
 
 function Characters.start()
+	Net.on("LastWords", Ragdoll.speak)
 	local folder = workspace:WaitForChild("Characters")
 	folder.ChildAdded:Connect(function(char)
 		task.spawn(bind, char)
@@ -262,7 +275,7 @@ function Characters.start()
 			FX.drops(pos + dir * 0.9, dir, math.floor((3 + amount / 7) * k), 20)
 		end
 		if char and char.Parent and not killed then
-			Audio.voice(char, "pain", math.clamp(0.8 + amount / 90, 0.8, 1.25))
+			Audio.voice(char, "pain", math.clamp(1.1 + amount / 80, 1.1, 1.7))
 		end
 	end)
 
@@ -272,8 +285,12 @@ function Characters.start()
 		end
 		Audio.hush(char)
 		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if root and math.random() < 0.8 then
-			Audio.cry("death", root.Position + Vector3.new(0, 1.5, 0))
+		if root then -- убитый всегда успевает вскрикнуть
+			if math.random() < 0.65 then
+				Audio.scream(root.Position + Vector3.new(0, 1.5, 0), 1.15)
+			else
+				Audio.cry("death", root.Position + Vector3.new(0, 1.5, 0))
+			end
 		end
 		Ragdoll.make(char, info)
 		for _, d in char:GetDescendants() do

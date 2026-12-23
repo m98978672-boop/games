@@ -6,6 +6,7 @@ local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
+local Ragdoll = require(script.Parent.Ragdoll)
 
 local Weather = {}
 
@@ -53,6 +54,7 @@ function Weather.step(dt: number)
 		table.clear(drops)
 		local map = Maps.get(id)
 		kind = map and KIND[map.Weather]
+		Ragdoll.clear()
 		FX.clear()
 		if kind then
 			for _ = 1, kind.count do

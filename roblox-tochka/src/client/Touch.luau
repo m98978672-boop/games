@@ -1,5 +1,6 @@
 -- Телефоны и геймпады: кнопки на экране, взгляд пальцем и правым стиком.
 local UserInputService = game:GetService("UserInputService")
+local Net = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Net)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Cam = require(script.Parent.Cam)
@@ -51,7 +52,9 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 		end
 	end)
 	key("Прицел", -340, -250, 116, function(on)
-		if on then
+		if State.weapon and State.weapon.Class == "Grenade" then
+			Gun.aim(on) -- держит, пока палец на кнопке
+		elseif on then
 			Gun.aim(not Gun.isAiming())
 		end
 	end)
@@ -71,6 +74,11 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 	key("Смена", -590, -120, 100, function(on)
 		if on then
 			Gun.swap()
+		end
+	end)
+	key("Бросить", -710, -120, 100, function(on)
+		if on then
+			Net.send("Drop")
 		end
 	end)
 	for i, extra in { { "E", "Use" }, { "Чат", "Chat" }, { "Купить", "Buy" }, { "Меню", "Menu" } } do

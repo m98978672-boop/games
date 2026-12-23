@@ -34,7 +34,7 @@ function QuickChat.toggle()
 end
 
 function QuickChat.digit(n: number): boolean
-	if not State.chat or State.typing or not Phrases.get(n) then
+	if not State.chat or State.typing or not Phrases.List[n] then
 		return false
 	end
 	Net.send("Say", n)

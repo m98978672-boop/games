@@ -38,7 +38,8 @@ Config.Teams = {
 
 Config.Match = {
 	WinsToFinish = 8, -- матч идёт, пока одна из команд не возьмёт 8 раундов
-	LobbyCountdown = 12,
+	SearchTime = 60, -- сколько секунд после «Играть» собираются игроки
+	SwapAfter = 4, -- после этого раунда команды меняются сторонами
 	LoadTime = 4,
 	FreezeTime = 10,
 	RoundTime = 135,
@@ -88,7 +89,8 @@ Config.Gore = {
 	DetachHead = false, -- вместо головы слетает шлем
 	Color = Color3.fromRGB(146, 26, 34),
 	SplatTime = 24,
-	CorpseTime = 30,
+	Corpses = 24, -- тела лежат до конца матча; сверх этого числа убираются самые старые
+	BleedTime = 16, -- сколько секунд из тела вытекает жидкость
 }
 
 Config.Camera = {
@@ -124,6 +126,7 @@ Config.Keys = {
 	Scores = Enum.KeyCode.Tab,
 	Menu = Enum.KeyCode.M,
 	Swap = Enum.KeyCode.Q,
+	Drop = Enum.KeyCode.G,
 }
 
 return Config

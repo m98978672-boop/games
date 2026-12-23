@@ -13,8 +13,18 @@ Phrases.List = {
 	{ Text = "Отлично сработано", Icon = "*" },
 }
 
+-- Ответы ботов на команду: номера с 101
+Phrases.Replies = {
+	{ Text = "Принял", Icon = "·" },
+	{ Text = "Иду к тебе", Icon = "·" },
+	{ Text = "Прикрываю", Icon = "·" },
+	{ Text = "Понял, меняю точку", Icon = "·" },
+	{ Text = "Не могу, меня прижали!", Icon = "·" },
+	{ Text = "Граната!", Icon = "!" },
+}
+
 function Phrases.get(i: number)
-	return Phrases.List[i]
+	return Phrases.List[i] or Phrases.Replies[i - 100]
 end
 
 return Phrases

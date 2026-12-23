@@ -1,0 +1,162 @@
+--[[
+	Гранаты: бросок, полёт, подрыв. Осколочная бьёт по прямой видимости и слабеет с расстоянием,
+	дымовая закрывает обзор и ботам, свето-шумовая слепит тех, кто смотрел на вспышку.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local Nade = require(Shared.Nade)
+local Pose = require(Shared.Pose)
+local Weapons = require(Shared.Weapons)
+local Entities = require(script.Parent.Entities)
+local Arsenal = require(script.Parent.Arsenal)
+local Damage = require(script.Parent.Damage)
+
+local Nades = {}
+local flying: { any } = {}
+Nades.smokes = {} :: { any }
+Nades.flying = flying
+local counter = 0
+
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+sight.CollisionGroup = "Bullets"
+
+local function eyeOf(ent): Vector3
+	return ent.root.Position + Pose.eye(ent.crouchK, ent.downK)
+end
+
+local function ignores(): { Instance }
+	local list = {}
+	for _, name in { "Characters", "Drops" } do
+		local f = workspace:FindFirstChild(name)
+		if f then
+			table.insert(list, f)
+		end
+	end
+	return list
+end
+
+function Nades.throw(ent, dir: Vector3, soft: boolean): boolean
+	local w, def = Arsenal.current(ent)
+	local now = os.clock()
+	if not Arsenal.canFire or not ent.alive or not w or def.Class ~= "Grenade" or w.mag <= 0 or ent.using or now < ent.readyAt then
+		return false
+	end
+	w.mag -= 1
+	ent.readyAt = now + 0.9
+	local eye = eyeOf(ent)
+	sight.FilterDescendantsInstances = ignores()
+	-- рука не должна просунуть гранату сквозь стену
+	local right = CFrame.lookAt(Vector3.zero, dir).RightVector
+	local reach = dir * 1.1 + right * 0.35
+	local wall = workspace:Raycast(eye, reach * 1.3, sight)
+	local from = if wall then eye - dir * 0.2 else eye + reach
+	counter += 1
+	local n: any = Nade.new(from, Nade.launch(dir, soft, ent.root.AssemblyLinearVelocity))
+	n.id, n.def, n.owner, n.team, n.boomAt = counter, def, ent, ent.team, now + def.Fuse
+	table.insert(flying, n)
+	Net.all("Nade", counter, def.Id, from, n.vel, workspace:GetServerTimeNow(), ent.char)
+	local slot = ent.slot
+	task.delay(0.55, function()
+		if ent.alive and ent.slot == slot and ent.inv[slot] == w then
+			if w.mag <= 0 then
+				ent.inv[slot] = nil
+				Arsenal.best(ent)
+			else
+				Arsenal.equip(ent, slot)
+			end
+		elseif w.mag <= 0 and ent.inv[slot] == w then
+			ent.inv[slot] = nil
+			Arsenal.sync(ent)
+		end
+	end)
+	return true
+end
+
+local function flash(n)
+	local pos = n.pos + Vector3.new(0, 0.3, 0)
+	sight.FilterDescendantsInstances = ignores()
+	for _, ent in Entities.living() do
+		local eye = eyeOf(ent)
+		local delta = pos - eye
+		local dist = delta.Magnitude
+		if dist > n.def.Radius or workspace:Raycast(eye, delta * 0.98, sight) then
+			continue
+		end
+		local look = (ent.root.CFrame.Rotation * CFrame.Angles(ent.state.pitch or 0, 0, 0)).LookVector
+		local facing = if dist > 0.5 then look:Dot(delta.Unit) else 1
+		-- отвернулся — почти не задело
+		local power = (1 - dist / n.def.Radius * 0.65) * (if facing > 0.45 then 1 elseif facing > 0 then 0.55 else 0.2)
+		Damage.scare(ent, 0.35 * power)
+		if ent.player then
+			Net.to(ent.player, "Flash", power)
+		elseif power > 0.25 then
+			ent.blindUntil = os.clock() + 0.6 + power * 3
+		end
+	end
+end
+
+local function burst(n)
+	local kind = n.def.Kind
+	Net.all("NadeEnd", n.id, kind, n.pos, n.def.Radius)
+	if kind == "Frag" then
+		Damage.blast(n.pos + Vector3.new(0, 0.4, 0), n.def.Radius, n.def.Damage, n.owner, n.def)
+	elseif kind == "Flash" then
+		flash(n)
+	else
+		table.insert(Nades.smokes, { pos = n.pos + Vector3.new(0, 3.5, 0), radius = n.def.Radius, from = os.clock() + 1.2, stop = os.clock() + n.def.Time })
+	end
+end
+
+-- Закрывает ли дым отрезок между двумя точками
+function Nades.smoked(a: Vector3, b: Vector3): boolean
+	local now = os.clock()
+	for _, s in Nades.smokes do
+		if now > s.from and now < s.stop then
+			local ab = b - a
+			local k = math.clamp((s.pos - a):Dot(ab) / math.max(0.01, ab:Dot(ab)), 0, 1)
+			if (a + ab * k - s.pos).Magnitude < s.radius * 0.8 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Ближайшая чужая граната рядом с точкой — от неё бегут
+function Nades.danger(pos: Vector3, team: string): Vector3?
+	for _, n in flying do
+		if n.def.Kind == "Frag" and (n.pos - pos).Magnitude < 20 and (n.rest or n.bounced > 0) then
+			return n.pos
+		end
+	end
+	return nil
+end
+
+function Nades.step(dt: number)
+	if #flying > 0 then
+		Nade.ignore(ignores())
+	end
+	local now = os.clock()
+	for i = #flying, 1, -1 do
+		local n = flying[i]
+		Nade.advance(n, dt)
+		if now >= n.boomAt or n.pos.Y < -80 then
+			table.remove(flying, i)
+			burst(n)
+		end
+	end
+	for i = #Nades.smokes, 1, -1 do
+		if now > Nades.smokes[i].stop then
+			table.remove(Nades.smokes, i)
+		end
+	end
+end
+
+function Nades.clear()
+	table.clear(flying)
+	table.clear(Nades.smokes)
+end
+
+return Nades

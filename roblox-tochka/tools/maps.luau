@@ -1,4 +1,4 @@
--- Пять карт и сцена лобби. Координаты в стадах: X — восток, Z — юг. Террористы на юге (в метро — на западе).
+-- Восемь карт и сцена лобби. Координаты в стадах: X — восток, Z — юг. Террористы на юге (в метро — на западе).
 local Builder = require("./builder")
 local hash = Builder.hash
 
@@ -45,6 +45,13 @@ local function mats(extra)
 end
 
 local Maps = {}
+
+-- Экран перед базой: выйти можно с боков, прострелить насквозь нельзя
+local function screen(b, x, z, sx, sz, h, mat, cap)
+	b:box(x, 0, z, sx, h, sz, mat)
+	b:box(x, h, z, sx + 0.8, 0.7, sz + 0.8, cap)
+	b:box(x, 0, z, sx + 0.5, 1.2, sz + 0.5, cap, { collide = false })
+end
 
 -- ПЕСЧАНИК ---------------------------------------------------------------------------
 
@@ -209,8 +216,10 @@ function Maps.Sandstone()
 			b:box(p[1], 11.6, p[2], 9, 0.35, 1.5, "leaf", { ry = a * 45 + 10, rz = if a % 2 == 0 then 9 else -9, collide = false })
 		end
 	end
+	screen(b, 3, 66, 26, 2.4, 11, "w2", "trim")
 	b:spawns("SpawnT", 4, 80, 0, 5, 2, 5)
-	b:spawns("SpawnG", 2, -76, 180, 5, 2, 5)
+	screen(b, 1, -66, 24, 2.4, 11, "w4", "trim")
+	b:spawns("SpawnG", 2, -78, 180, 5, 2, 5)
 	b:zone("HoldZone", 1, 6, 18, 14, 0, nil, "yellow")
 	return b
 end
@@ -381,8 +390,12 @@ function Maps.Foundry()
 	b:sandbags(-14, -61, 9, 0)
 	b:crate(-34, -72, 4.6)
 	b:post(0, -74.4, { dz = 1.4, dx = 0 })
-	b:spawns("SpawnT", 12, 68, 0, 5, 2, 4.6)
-	b:spawns("SpawnG", -4, -69, 180, 5, 2, 4.6)
+	screen(b, 24, 61.4, 20, 2, 10, "b3", "trim")
+	screen(b, -8, 61.4, 18, 2, 10, "b3", "trim")
+	b:spawns("SpawnT", 12, 70, 0, 5, 2, 4.6)
+	screen(b, -21, -61.4, 18, 2, 10, "b3", "trim")
+	screen(b, 10, -61.4, 20, 2, 10, "b3", "trim")
+	b:spawns("SpawnG", -4, -70, 180, 5, 2, 4.6)
 	return b
 end
 
@@ -572,7 +585,10 @@ function Maps.Metro()
 		b:lamp(s * 70, 12.4, 0, { range = 26, power = 1.2, w = 3, d = 3 })
 		b:lamp(s * 88, 12.4, 0, { range = 26, power = 1.2, w = 3, d = 3 })
 		b:lamp(s * 102, 12.4, 0, { range = 22, power = 1.1, w = 3, d = 3 })
-		b:box(s * 84, 0, 9, 5, 7, 4, "teal")
+		-- экраны в вестибюле: база не простреливается с платформы
+		screen(b, s * 89, 0, 1.6, 14, 9, "m2", "trim")
+		screen(b, s * 81, 9, 1.6, 6, 9, "m2", "trim")
+		screen(b, s * 81, -9, 1.6, 6, 9, "m2", "trim")
 	end
 	for _, z in { -28, 28 } do
 		for _, x in { -76, -4, 76 } do
@@ -714,13 +730,16 @@ function Maps.Harbor()
 	b:zone("HoldZone", 18, -1, 16, 22, 0, nil, "yellow")
 	b:sandbags(18, 6, 8, 0)
 
-	for _, p in { { -36, 66 }, { 70, 66 }, { -36, -66 }, { 70, -66 }, { 8, 12 }, { -36, 32 }, { -36, -36 }, { 30, 66 }, { 30, -66 }, { 80, 34 }, { -62, 60.4 }, { -62, -60.4 } } do
+	for _, p in { { -36, 66 }, { 70, 66 }, { -36, -66 }, { 70, -66 }, { 8, 12 }, { -36, 32 }, { -36, -36 }, { 54, 66 }, { 54, -66 }, { 80, 34 }, { -62, 60.4 }, { -62, -60.4 } } do
 		b:post(p[1], p[2], { h = 17, range = 42, power = 1.7, dx = if p[1] > 60 then -1.4 else 1.4 })
 	end
 	b:truck(-10, 78, 90, "green")
 	b:truck(50, -78, 90, "blue", "steel")
-	b:sandbags(8, -71, 9, 0)
-	b:spawns("SpawnT", 26, 78, 0, 5, 2, 5)
+	for i = -1, 1 do -- контейнеры прикрывают обе базы
+		b:container(14 + i * 25, 66, "x", C[i + 3])
+		b:container(14 + i * 25, -66, "x", C[i + 5])
+	end
+	b:spawns("SpawnT", 26, 79, 0, 5, 2, 5)
 	b:spawns("SpawnG", 14, -79, 180, 5, 2, 5)
 	return b
 end
@@ -820,7 +839,7 @@ function Maps.Polar()
 		b:box(s * 11, 0, z, 1, 1.6, 4, "dark")
 		b:box(s * 17, 0, z, 1, 1.6, 4, "dark")
 	end
-	for _, p in { { -40, 36 }, { 41, -36 }, { -24, 78 }, { 24, 62 }, { -25, -61 }, { 25, -79 }, { 62, 68 }, { -62, -68 }, { 40, 4 }, { -41, -14 } } do
+	for _, p in { { -40, 36 }, { 41, -36 }, { -25, 60 }, { 24, 60 }, { -25, -60 }, { 25, -60 }, { 62, 68 }, { -62, -68 }, { 40, 4 }, { -41, -14 } } do
 		b:box(p[1], 0, p[2], 1.2, 3, 1.2, "trunk")
 		for k = 0, 3 do
 			local w = 7 - k * 1.6
@@ -870,15 +889,582 @@ function Maps.Polar()
 	b:crate(70, -48, 4.4, { ry = -12 })
 	b:sandbags(0, 49, 8, 0)
 	b:sandbags(0, -49, 8, 0)
-	b:truck(-16, 66, 60, "green")
-	b:truck(16, -66, 60, "blue", "steel")
+	b:truck(-17, 78, 90, "green")
+	b:truck(17, -78, 90, "blue", "steel")
 	b:barrel(22, 79, "Fuel")
 	b:barrel(-22, -79, "Fuel")
 	for _, p in { { 26, 72 }, { -26, -72 }, { 42, 38 }, { -42, -38 }, { -42, 38 }, { 42, -38 } } do
 		b:post(p[1], p[2], { h = 14, range = 34, power = 1.4, dx = if p[1] > 0 then -1.4 else 1.4, color = { 220, 236, 255 } })
 	end
-	b:spawns("SpawnT", 4, 74, 0, 5, 2, 5)
-	b:spawns("SpawnG", -4, -74, 180, 5, 2, 5)
+	screen(b, 0, 62.4, 28, 2, 10, "bunker", "snow")
+	screen(b, 0, -62.4, 28, 2, 10, "bunker", "snow")
+	b:spawns("SpawnT", 6, 75, 0, 5, 2, 5)
+	b:spawns("SpawnG", -6, -75, 180, 5, 2, 5)
+	return b
+end
+
+-- КАРАВАН-САРАЙ ------------------------------------------------------------------------
+-- Квадратный двор с фонтаном и галереей в центре, вокруг — две дороги с изломом у каждой точки.
+
+local function palm(b, x, z, h)
+	b:box(x, 0, z, 1.1, h, 1.1, "trunk")
+	for i = 1, math.floor(h / 2.6) do
+		b:box(x, i * 2.5, z, 1.4, 0.3, 1.4, "wood", { ry = i * 21, collide = false })
+	end
+	for a = 0, 4 do
+		b:box(x, h - 0.4, z, 10, 0.3, 1.5, "leaf", { ry = a * 36 + x, rz = if a % 2 == 0 then 11 else -11, collide = false })
+	end
+end
+
+local function awning(b, x, z, w, mat, side)
+	b:box(x, 7.2, z, w, 0.25, 5, mat, { rx = 10 * side, collide = false })
+	for _, d in { -1, 1 } do
+		b:box(x + d * (w / 2 - 0.4), 0, z - side * 2.2, 0.35, 7, 0.35, "wood")
+	end
+	b:box(x, 0, z, w - 1.6, 2.8, 2.6, "planks")
+	b:box(x - w * 0.2, 2.8, z, 1.8, 0.9, 1.8, "rug2")
+	b:box(x + w * 0.18, 2.8, z, 1.8, 0.7, 1.6, "leaf")
+end
+
+function Maps.Caravan()
+	local theme = {
+		mats = mats({
+			sand = { { 206, 160, 112 }, "Sand" },
+			pave = { { 178, 138, 100 }, "Cobblestone" },
+			tile = { { 196, 168, 132 }, "Sandstone" },
+			w1 = { { 188, 118, 78 }, "Plaster" },
+			w2 = { { 214, 156, 108 }, "Plaster" },
+			w3 = { { 172, 104, 72 }, "Sandstone" },
+			w4 = { { 226, 200, 166 }, "Plaster" },
+			trim = { { 232, 212, 180 }, "Sandstone" },
+			shade = { { 58, 40, 32 }, "Wood" },
+			glaze = { { 34, 116, 128 }, "SmoothPlastic" },
+			glaze2 = { { 24, 74, 108 }, "SmoothPlastic" },
+			rug = { { 142, 38, 52 }, "Fabric" },
+			rug2 = { { 214, 146, 54 }, "Fabric" },
+			rug3 = { { 38, 92, 104 }, "Fabric" },
+			leaf = { { 84, 116, 62 }, "Grass" },
+			trunk = { { 122, 88, 58 }, "Wood" },
+			water = { { 64, 140, 148 }, "Glass", 0.25 },
+		}),
+		floor = "sand", ceil = "w3", walls = { "w1", "w2", "w3", "w4", "w2" }, cap = "trim", capHeight = 1, low = 14, high = 23, seed = 17, chunk = 11,
+	}
+	function theme.facade(b, r)
+		b:onWall(r, 0, r.y, r.len, 1.2, 0.3, "trim", { collide = false })
+		b:onWall(r, 0, 10.2, r.len, 0.9, 0.25, "glaze", { collide = false })
+		local n = math.floor(r.len / 8)
+		for i = 0, n - 1 do
+			local a = (i - (n - 1) / 2) * (r.len / n)
+			local h = hash(r.seed, i, 6)
+			if r.cell.roof then
+				if i % 2 == 0 then
+					b:onWall(r, a, 7, 0.7, 1, 0.7, "glow", { collide = false, shadow = false, light = { 20, 1.4, { 255, 198, 124 } } })
+				end
+			elseif h < 0.5 then -- стрельчатая ниша
+				b:onWall(r, a, 0.2, 4, 6.4, 0.2, "shade", { collide = false })
+				b:onWall(r, a, 6.6, 2.6, 1.2, 0.2, "shade", { collide = false })
+				b:onWall(r, a - 2.4, 0, 0.7, 7.6, 0.5, "trim", { collide = false })
+				b:onWall(r, a + 2.4, 0, 0.7, 7.6, 0.5, "trim", { collide = false })
+				b:onWall(r, a, 7.8, 5.6, 0.7, 0.5, "trim", { collide = false })
+			elseif h < 0.72 then -- изразцовое панно
+				b:onWall(r, a, 4, 3.4, 4.6, 0.2, "glaze2", { collide = false })
+				b:onWall(r, a, 5.2, 1.8, 2.2, 0.3, "rug2", { collide = false })
+			elseif h < 0.84 then
+				b:onWall(r, a, 3.4, 3.2, 6, 0.15, if h < 0.78 then "rug" else "rug3", { collide = false })
+			end
+		end
+	end
+	local b = Builder.new({ bounds = { -96, -88, 96, 88 }, theme = theme })
+	b:open(-18, 68, 18, 84, { floor = "pave" })
+	b:open(18, 72, 56, 82, { floor = "pave" })
+	b:open(-56, 72, -18, 82, { floor = "pave" })
+	b:open(-18, -84, 18, -68, { floor = "pave" })
+	b:open(18, -82, 76, -72, { floor = "pave" })
+	b:open(-76, -82, -18, -72, { floor = "pave" })
+	b:open(44, -6, 56, 82)
+	b:open(-56, -6, -44, 82)
+	b:open(26, 44, 34, 72, { floor = "tile", roof = 11, cap = 17 })
+	b:open(-6, 44, 34, 52, { floor = "tile" })
+	b:open(-6, 30, 6, 44, { floor = "tile", roof = 11, cap = 20 })
+	b:open(-34, -72, -26, -44, { floor = "tile", roof = 11, cap = 17 })
+	b:open(-34, -52, 6, -44, { floor = "tile" })
+	b:open(-6, -44, 6, -30, { floor = "tile", roof = 11, cap = 20 })
+	b:open(-30, -30, 30, 30, { floor = "tile" })
+	b:open(30, -6, 44, 6, { floor = "tile", roof = 11, cap = 18 })
+	b:open(-44, -6, -30, 6, { floor = "tile", roof = 11, cap = 18 })
+	b:open(56, -44, 90, 12, { floor = "tile" })
+	b:open(64, -82, 76, -44, { floor = "pave" })
+	b:open(-90, -44, -56, 12, { floor = "pave", roof = 15, cap = 21 })
+	b:open(-76, -82, -64, -44, { floor = "pave" })
+	b:open(78, 12, 90, 60)
+	b:open(56, 50, 90, 60)
+	b:open(-90, 12, -80, 44, { floor = "tile", roof = 11, cap = 18 })
+	b:open(-80, 34, -56, 44, { floor = "tile", roof = 11, cap = 18 })
+	b:finish()
+
+	-- двор: галерея на столбах по периметру и фонтан
+	for _, s in { -1, 1 } do
+		for i = -3, 3 do
+			if i ~= 0 then
+				b:box(i * 8, 0, s * 23, 1.6, 9, 1.6, "trim")
+				b:box(s * 23, 0, i * 8, 1.6, 9, 1.6, "trim")
+			end
+		end
+		b:box(0, 9, s * 26, 60, 1, 7.6, "w3")
+		b:box(s * 26, 9.02, 0, 7.6, 1, 44.6, "w3")
+		b:box(0, 10, s * 22.5, 46, 0.7, 0.7, "glaze", { collide = false })
+		b:box(s * 22.5, 10, 0, 0.7, 0.7, 46, "glaze", { collide = false })
+		for i = -1, 1, 2 do
+			b:lamp(i * 16, 8.6, s * 26, { w = 0.9, d = 0.9, range = 22, power = 1.1, color = { 255, 200, 130 } })
+			b:lamp(s * 26, 8.6, i * 16, { w = 0.9, d = 0.9, range = 22, power = 1.1, color = { 255, 200, 130 } })
+		end
+	end
+	b:box(0, 0, 0, 8, 1.8, 8, "trim")
+	b:box(0, 1.4, 0, 6.8, 0.5, 6.8, "water", { collide = false, liquid = "Water" })
+	b:box(0, 0, 0, 2, 4.6, 2, "glaze")
+	b:box(0, 4.6, 0, 4, 0.7, 4, "trim")
+	b:box(0, 5.3, 0, 1.4, 2, 1.4, "glaze2")
+	palm(b, 14, 13, 15)
+	palm(b, -14, -13, 16)
+	b:crate(-13, 12, 4.4, { ry = 10 })
+	b:crate(13, -12, 4.4, { ry = -8 })
+	b:crate(13.4, -12, 3, { y = 4.4, ry = 20 })
+	b:sandbags(-14, 3, 7, 90, 3)
+	b:sandbags(14, -3, 7, 90, 3)
+	b:zone("HoldZone", 0, 0, 24, 24, 0, nil, "yellow")
+
+	-- точка А: терраса со сторожевой башней
+	b:box(78, 0, -30, 20, 2.4, 22, "trim")
+	b:stairs(64.6, -30, "+x", 12, 2.4, 0, "tile")
+	b:stairs(78, -15.6, "-z", 10, 2.4, 0, "tile")
+	b:zone("SiteA", 78, -30, 18, 18, 2.4, "A")
+	b:box(86, 2.4, -39, 5, 12, 5, "w1")
+	b:box(86, 14.4, -39, 6.4, 1, 6.4, "trim")
+	b:box(86, 15.4, -39, 4, 3, 4, "glaze")
+	b:crate(73, -36, 4.4, { y = 2.4 })
+	b:crate(83, -23, 3.6, { y = 2.4, ry = 12 })
+	b:crate(61, -6, 4.6, { ry = 6 })
+	b:crate(66, 4, 5)
+	b:crate(66.2, 4, 3.4, { y = 5, ry = 22 })
+	b:sandbags(60, -38, 7, 0, 3)
+	palm(b, 87, 8, 14)
+	palm(b, 59, -20, 17)
+	b:barrel(88, -4, "Water")
+	b:barrel(85, -3, "Oil")
+
+	-- точка Б: крытый базар
+	b:zone("SiteB", -73, -20, 22, 20, 0, "Б")
+	for _, x in { -84, -62 } do
+		for _, z in { -36, -4 } do
+			b:box(x, 0, z, 2.2, 15, 2.2, "trim")
+			b:box(x, 10, z, 3, 0.8, 3, "glaze", { collide = false })
+		end
+	end
+	awning(b, -72, -38, 9, "rug", -1)
+	awning(b, -72, 6, 9, "rug3", 1)
+	awning(b, -86, -20, 7, "rug2", 1)
+	b:crate(-64, -26, 4.4, { ry = 8 })
+	b:crate(-80, -9, 4.6)
+	b:crate(-80, -9.4, 3, { y = 4.6, ry = 25 })
+	b:barrel(-60, -40, "Fuel")
+	b:box(-73, 0.02, -20, 9, 0.08, 6, "rug", { collide = false })
+	for _, z in { -34, -20, -4 } do
+		b:lamp(-73, 12.6, z, { range = 30, power = 1.7, color = { 255, 206, 140 } })
+	end
+
+	-- дороги
+	b:car(51, 34, 6, "white")
+	b:truck(-50, 40, 182, "green", "rug2")
+	b:crate(46.6, 58, 4.4)
+	b:crate(-46.6, 14, 4.4, { ry = 4 })
+	b:sandbags(50, 12, 7, 0, 3)
+	b:sandbags(-51, 62, 7, 0, 3)
+	b:crate(70, -58, 4.6, { ry = 10 })
+	b:sandbags(-70, -58, 7, 0, 3)
+	b:crate(84, 34, 4.6, { ry = 12 })
+	b:barrel(80, 52, "Water")
+	b:crate(-85, 26, 4.2, { ry = 7 })
+	b:crate(12, 48, 4, { ry = 9 })
+	b:crate(-12, -48, 4, { ry = 9 })
+	for i, m in { "rug", "rug2", "rug3" } do
+		b:box(50, 12.4, 20 + i * 13, 12, 0.08, 0.08, "dark", { collide = false })
+		b:box(46.5 + i * 1.8, 9.8, 20 + i * 13, 2.8, 2.6, 0.1, m, { collide = false })
+		b:box(-50, 12.4, 14 + i * 13, 12, 0.08, 0.08, "dark", { collide = false })
+		b:box(-52.6 + i * 1.6, 9.8, 14 + i * 13, 2.8, 2.6, 0.1, m, { collide = false })
+	end
+	b:crate(-15, 81, 4)
+	b:crate(15, -81, 4)
+	palm(b, 15.5, 81, 14)
+	palm(b, -15.5, -81, 14)
+	b:spawns("SpawnT", 0, 77, 0, 5, 2, 5)
+	b:spawns("SpawnG", 0, -77, 180, 5, 2, 5)
+	return b
+end
+
+-- ДВОР ------------------------------------------------------------------------------------
+-- Панельные дома, детская площадка, гаражи и котельная. Базы стоят наискосок.
+
+local function tree(b, x, z, h, leaf)
+	b:box(x, 0, z, 1.2, h, 1.2, "trunk")
+	b:box(x, h * 0.55, z, 8, 5, 7, leaf, { ry = x * 7, collide = false })
+	b:box(x + 1, h * 0.55 + 4, z - 0.6, 5.6, 4, 6, leaf, { ry = z * 9, collide = false })
+	b:box(x - 2.4, h * 0.55 + 1.4, z + 2, 4.4, 3.4, 4.4, leaf, { ry = 30 + x, collide = false })
+end
+
+function Maps.Yard()
+	local theme = {
+		mats = mats({
+			asphalt = { { 72, 74, 78 }, "Asphalt" },
+			ground = { { 104, 98, 66 }, "Grass" },
+			tile = { { 126, 124, 118 }, "Pavement" },
+			sandbox = { { 194, 170, 124 }, "Sand" },
+			w1 = { { 158, 156, 150 }, "Concrete" },
+			w2 = { { 142, 148, 152 }, "Concrete" },
+			w3 = { { 170, 158, 138 }, "Concrete" },
+			brick = { { 136, 72, 56 }, "Brick" },
+			seam = { { 88, 90, 92 }, "Concrete" },
+			trim = { { 112, 112, 110 }, "Concrete" },
+			win = { { 42, 54, 66 }, "Glass" },
+			winLit = { { 255, 206, 128 }, "Neon" },
+			frame = { { 214, 214, 208 }, "SmoothPlastic" },
+			door = { { 84, 58, 44 }, "Metal" },
+			leaf = { { 184, 112, 42 }, "Grass" },
+			leaf2 = { { 156, 74, 38 }, "Grass" },
+			trunk = { { 74, 62, 52 }, "Wood" },
+			curb = { { 164, 162, 156 }, "Concrete" },
+		}),
+		floor = "asphalt", ceil = "trim", walls = { "w1", "w2", "w1", "w3" }, cap = "seam", capHeight = 0.7, low = 27, high = 40, seed = 23, chunk = 16,
+	}
+	function theme.facade(b, r)
+		b:onWall(r, 0, r.y, r.len, 1.8, 0.35, "trim", { collide = false })
+		if r.cell.roof then
+			for a = -r.len / 2 + 5, r.len / 2 - 4, 14 do
+				b:onWall(r, a, 7.6, 1.8, 0.5, 0.4, "glowCold", { collide = false, shadow = false, light = { 22, 1.3, { 214, 232, 255 } } })
+			end
+			return
+		end
+		for y = 1, 3 do -- швы между плитами
+			b:onWall(r, 0, y * 8.4, r.len, 0.2, 0.12, "seam", { collide = false, shadow = false })
+		end
+		local n = math.floor(r.len / 8)
+		for i = 0, n - 1 do
+			local a = (i - (n - 1) / 2) * (r.len / n)
+			for level = 0, 2 do
+				local h = hash(r.seed + level * 3, i, 4)
+				local y = 3.6 + level * 8.4
+				if level == 0 and h < 0.16 then -- подъезд
+					b:onWall(r, a, 0, 3.6, 7, 0.3, "door", { collide = false })
+					b:onWall(r, a, 7.4, 6, 0.4, 3, "seam", { collide = false })
+					b:onWall(r, a, 7.9, 1, 0.5, 0.6, "glow", { collide = false, shadow = false, light = { 20, 1.4, { 255, 220, 160 } } })
+				elseif h < 0.86 then
+					b:onWall(r, a, y, 4, 3.8, 0.15, "frame", { collide = false, shadow = false })
+					b:onWall(r, a, y + 0.3, 3.4, 3.2, 0.24, if h > 0.66 then "winLit" else "win", { collide = false, shadow = false })
+					if level > 0 and h < 0.34 then -- балкон
+						b:onWall(r, a, y - 1.2, 6, 3, 2, if h < 0.2 then "teal" else "seam", { collide = false })
+					end
+				end
+			end
+		end
+	end
+	local b = Builder.new({ bounds = { -92, -84, 92, 84 }, theme = theme })
+	b:open(-82, 58, -50, 78)
+	b:open(-50, 62, -32, 72)
+	b:open(-42, 40, -32, 72)
+	b:open(-42, 46, 50, 56)
+	b:open(-42, -36, 42, 40, { floor = "ground" })
+	b:open(0, 40, 8, 46, { floor = "tile", roof = 10, cap = 32 })
+	b:open(46, 24, 84, 66)
+	b:open(42, 14, 54, 24)
+	b:open(42, 14, 50, 24, { floor = "tile" })
+	b:open(50, -78, 82, -58)
+	b:open(32, -72, 50, -62)
+	b:open(32, -72, 42, -36)
+	b:open(-50, -56, 42, -46)
+	b:open(-8, -46, 0, -36, { floor = "tile", roof = 10, cap = 32 })
+	b:open(-84, -66, -46, -24)
+	b:open(-54, -24, -42, -14)
+	b:open(70, -58, 80, -34, { floor = "tile" })
+	b:open(54, -34, 80, -24, { floor = "tile" })
+	b:open(54, -34, 64, 24, { floor = "tile" })
+	b:open(-80, 34, -70, 58, { floor = "tile" })
+	b:open(-80, 24, -42, 34, { floor = "tile" })
+	b:finish()
+
+	-- двор: дорожки, площадка, деревья
+	b:box(0, 0, 2, 5, 0.12, 76, "tile", { collide = false })
+	b:box(0, 0.01, 2, 84, 0.12, 5, "tile", { collide = false })
+	b:box(0, 0, 2, 26, 0.16, 24, "tile", { collide = false })
+	b:zone("HoldZone", 0, 2, 24, 22, 0.16, nil, "yellow")
+	b:box(-6, 0, -3, 8, 1, 0.6, "yellow")
+	b:box(-6, 0, 5, 8, 1, 0.6, "red")
+	b:box(-10, 0, 1, 0.6, 1, 8.6, "blue")
+	b:box(-2, 0, 1, 0.6, 1, 8.6, "blue")
+	b:box(-6, 0, 1, 7.4, 0.5, 7.4, "sandbox")
+	b:box(7, 0, 6, 5, 6.4, 5, "planks") -- домик с горкой
+	b:box(7, 6.4, 6, 6, 0.5, 6, "red")
+	b:box(7, 6.9, 6, 4, 1.6, 4, "blue", { ry = 45 })
+	b:box(7, 2.8, 0.6, 2.6, 0.3, 8, "steel", { rx = -40 })
+	for _, x in { -13, -7 } do -- качели
+		b:box(x, 0, 15, 0.4, 8, 0.4, "red")
+	end
+	b:box(-10, 7.8, 15, 6.6, 0.4, 0.4, "red")
+	b:box(-10, 2, 15, 2.4, 0.2, 1, "planks", { collide = false })
+	b:box(-10.9, 2.1, 15, 0.08, 5.8, 0.08, "dark", { collide = false })
+	b:box(-9.1, 2.1, 15, 0.08, 5.8, 0.08, "dark", { collide = false })
+	for i, p in { { -30, -22 }, { 28, 26 }, { -24, 22 }, { 24, -24 }, { 33, -4 }, { -34, 8 }, { 12, -28 }, { -12, 32 } } do
+		tree(b, p[1], p[2], 13 + i % 3 * 2, if i % 2 == 0 then "leaf" else "leaf2")
+	end
+	for _, p in { { -20, 12, 90 }, { 20, -10, 90 }, { 18, 16, 0 }, { -18, -14, 0 } } do -- лавки
+		local along = p[3] == 0
+		b:box(p[1], 1.2, p[2], if along then 6 else 1.6, 0.4, if along then 1.6 else 6, "planks")
+		b:box(p[1], 0, p[2], if along then 4.6 else 1.2, 1.2, if along then 1.2 else 4.6, "concrete")
+	end
+	b:car(-28, -6, 12, "blue")
+	b:car(28, 9, 190, "white")
+	b:crate(15, -18, 4.4, { ry = 9 })
+	b:crate(-16, 24, 4.4, { ry = -8 })
+	b:post(-17, -4)
+	b:post(17, 4, { dx = -1.4 })
+	-- трансформаторная будка и мусорные баки
+	b:box(-26, 0, -26, 8, 8, 6, "brick")
+	b:box(-26, 8, -26, 9, 0.6, 7, "seam")
+	b:box(26, 0, 33, 8, 8, 6, "brick")
+	b:box(26, 8, 33, 9, 0.6, 7, "seam")
+	b:box(38, 0, -28, 4, 4, 3, "green")
+	b:box(38, 4, -28, 4.2, 0.4, 3.2, "dark")
+	b:box(-38, 0, 33, 4, 4, 3, "green")
+	b:box(-38, 4, 33, 4.2, 0.4, 3.2, "dark")
+
+	-- точка А: гаражи
+	b:zone("SiteA", 66, 46, 20, 20, 0, "A")
+	for i = 0, 3 do
+		b:box(80, 0, 30 + i * 9.4, 7, 7.6, 8.8, if i % 2 == 0 then "rust" else "green")
+		b:box(76.4, 0.4, 30 + i * 9.4, 0.2, 6.2, 6.6, "grey", { collide = false })
+		b:box(80, 7.6, 30 + i * 9.4, 7.8, 0.5, 9.2, "seam")
+	end
+	b:car(58, 34, 100, "red", { lit = true })
+	b:crate(60, 55, 4.6)
+	b:crate(60.4, 55, 3.2, { y = 4.6, ry = 17 })
+	b:barrel(72, 61, "Fuel")
+	b:barrel(69, 62, "Oil")
+	b:sandbags(52, 45, 8, 90, 3)
+	b:crate(70, 36, 4, { ry = 14 })
+	b:post(50, 63)
+
+	-- точка Б: котельная
+	b:zone("SiteB", -66, -46, 20, 20, 0, "Б")
+	b:box(-80, 0, -46, 7, 12, 22, "brick")
+	b:box(-80, 12, -46, 8, 0.7, 23, "seam")
+	b:box(-80, 23, -52, 22, 4.4, 4.4, "brick", { rz = 90, shape = "Cylinder" })
+	for _, y in { 2.6, 5.2 } do
+		b:pipe(-66, y, -63, 32, 1.3, "x", "Water", if y < 3 then "pipe" else "pipeRed")
+	end
+	b:truck(-58, -34, 80, "orange")
+	b:crate(-60, -55, 4.6, { ry = 8 })
+	b:crate(-73, -36, 4.2)
+	b:barrel(-73, -57, "Water")
+	b:barrel(-52, -60, "Fuel")
+	b:sandbags(-52, -46, 8, 90, 3)
+	b:post(-50, -63)
+	b:lamp(-76.2, 9, -46, { w = 0.4, d = 3, range = 30, power = 1.6, color = { 255, 214, 150 } })
+
+	-- проезды
+	b:car(-20, 51, 92, "grey")
+	b:car(20, 51.5, 86, "teal")
+	b:crate(34, 49, 4.2)
+	b:car(20, -51, 92, "yellow")
+	b:car(-20, -51.5, 86, "rust")
+	b:crate(-34, -49, 4.2)
+	b:crate(59, -8, 4.4, { ry = 7 })
+	b:sandbags(59, 8, 6, 0, 3)
+	b:crate(-62, 27, 4, { ry = 7 })
+	b:crate(66, -31, 4)
+	b:car(-60, 74, 90, "green")
+	b:car(60, -75, 90, "steel")
+	for _, p in { { -44, 71 }, { 44, -71 }, { 4, 55 }, { -4, -55 }, { 57, -22 }, { -56, 33 } } do
+		b:post(p[1], p[2], { dx = if p[1] > 0 then -1.4 else 1.4 })
+	end
+	b:spawns("SpawnT", -67, 67, 0, 5, 2, 5)
+	b:spawns("SpawnG", 67, -67, 180, 5, 2, 5)
+	return b
+end
+
+-- ДЕПО --------------------------------------------------------------------------------------
+-- Туманное утро, запасные пути, ряды вагонов, ремонтный цех и нефтебаза.
+
+function Maps.Depot()
+	local theme = {
+		mats = mats({
+			gravel = { { 112, 106, 98 }, "Pebble" },
+			road = { { 92, 92, 90 }, "Asphalt" },
+			slab = { { 134, 132, 126 }, "Concrete" },
+			w1 = { { 128, 70, 54 }, "Brick" },
+			w2 = { { 146, 84, 62 }, "Brick" },
+			w3 = { { 118, 122, 120 }, "Concrete" },
+			trim = { { 86, 84, 82 }, "Concrete" },
+			rail = { { 150, 146, 142 }, "Metal" },
+			sleeper = { { 72, 54, 40 }, "Wood" },
+			win = { { 86, 112, 118 }, "Glass" },
+			tank = { { 194, 194, 184 }, "Metal" },
+			hull = { { 116, 62, 44 }, "Metal" },
+			hull2 = { { 56, 84, 74 }, "Metal" },
+			hull3 = { { 94, 100, 106 }, "Metal" },
+		}),
+		floor = "gravel", ceil = "steel", walls = { "w1", "w2", "w3", "w1" }, cap = "trim", capHeight = 1, low = 16, high = 26, seed = 31, chunk = 14,
+	}
+	function theme.facade(b, r)
+		b:onWall(r, 0, r.y, r.len, 2, 0.4, "trim", { collide = false })
+		local n = math.floor(r.len / 10)
+		for i = 0, n - 1 do
+			local a = (i - (n - 1) / 2) * (r.len / n)
+			local h = hash(r.seed, i, 8)
+			b:onWall(r, a - r.len / n / 2 + 0.6, 0, 1.2, 13, 0.6, "trim", { collide = false })
+			if h < 0.6 then -- высокие цеховые окна
+				b:onWall(r, a, 5, 5.4, 6.4, 0.2, "dark", { collide = false })
+				for c = -1, 1, 2 do
+					b:onWall(r, a + c * 1.3, 5.3, 2.3, 2.7, 0.3, "win", { collide = false })
+					b:onWall(r, a + c * 1.3, 8.4, 2.3, 2.7, 0.3, if h < 0.14 then "glow" else "win", { collide = false, shadow = false })
+				end
+			elseif h < 0.78 then
+				b:onWall(r, a, 0, 5.6, 8.4, 0.3, "blue", { collide = false })
+				b:onWall(r, a, 8.8, 1.6, 0.5, 1.2, "glow", { collide = false, shadow = false, light = { 24, 1.4, { 255, 216, 160 } } })
+			end
+		end
+	end
+	local b = Builder.new({ bounds = { -102, -82, 102, 82 }, theme = theme })
+	b:open(-16, 60, 16, 78, { floor = "road" })
+	b:open(-50, 64, -16, 74, { floor = "road" })
+	b:open(16, 64, 50, 74, { floor = "road" })
+	b:open(-50, 34, -38, 74, { floor = "road" })
+	b:open(38, 34, 50, 74, { floor = "road" })
+	b:open(-16, -78, 16, -60, { floor = "road" })
+	b:open(-64, -74, -16, -64, { floor = "road" })
+	b:open(16, -74, 64, -64, { floor = "road" })
+	b:open(-64, -74, -52, -34, { floor = "road" })
+	b:open(52, -74, 64, -34, { floor = "road" })
+	b:open(-70, -34, 70, 34)
+	b:open(70, -44, 98, 12, { floor = "slab", roof = 20, cap = 27 })
+	b:open(-98, -44, -70, 12, { floor = "slab" })
+	b:open(-4, 34, 4, 48, { floor = "slab", roof = 10, cap = 18 })
+	b:open(-38, 44, 4, 52, { floor = "slab", roof = 10, cap = 18 })
+	b:open(-4, -48, 4, -34, { floor = "slab", roof = 10, cap = 18 })
+	b:open(-4, -52, 52, -44, { floor = "slab", roof = 10, cap = 18 })
+	b:finish()
+
+	-- пути
+	for _, z in { -22, 0, 22 } do
+		for _, d in { -2, 2 } do
+			b:box(0, 0, z + d, 140, 0.45, 0.35, "rail", { collide = false })
+		end
+		for x = -68, 68, 4 do
+			b:box(x, 0, z, 1.2, 0.18, 6.4, "sleeper", { collide = false, shadow = false })
+		end
+	end
+	local function bogie(x, z)
+		for _, dx in { -7, 7 } do
+			b:box(x + dx, 0.4, z, 5, 1.6, 4.6, "dark")
+			for _, wx in { -1.6, 1.6 } do
+				b:box(x + dx + wx, 0.4, z - 2.1, 0.5, 2.4, 2.4, "steel", { ry = 90, shape = "Cylinder", collide = false })
+				b:box(x + dx + wx, 0.4, z + 2.1, 0.5, 2.4, 2.4, "steel", { ry = 90, shape = "Cylinder", collide = false })
+			end
+		end
+		b:box(x, 2, z, 23, 0.7, 6.6, "dark")
+	end
+	local function boxcar(x, z, mat, through)
+		bogie(x, z)
+		if through then -- раздвинутые двери: вагон пробегают насквозь
+			b:box(x - 7.5, 2.7, z, 8, 8.2, 7, mat)
+			b:box(x + 7.5, 2.7, z, 8, 8.2, 7, mat)
+			b:box(x, 10.9, z, 23, 0.8, 7.4, "dark")
+			b:stairs(x, z + 6.9, "-z", 5, 2.7, 0, "planks")
+			b:stairs(x, z - 6.9, "+z", 5, 2.7, 0, "planks")
+			b:lamp(x, 10.4, z, { range = 16, power = 1.1 })
+		else
+			b:box(x, 2.7, z, 23, 8.2, 7, mat)
+			b:box(x, 10.9, z, 23.4, 0.8, 7.4, "dark")
+			b:box(x, 3.2, z, 5.6, 7, 7.3, "dark", { collide = false })
+		end
+		for _, dx in { -10.6, -7, -4, 4, 7, 10.6 } do
+			b:box(x + dx, 2.7, z, 0.4, 8.2, 7.3, mat, { collide = false })
+		end
+	end
+	local function tanker(x, z)
+		bogie(x, z)
+		b:box(x, 2.9, z, 22, 6.6, 6.6, "hull3", { shape = "Cylinder", liquid = "Fuel" })
+		b:box(x, 9.2, z, 3, 1.2, 3, "dark")
+		for _, dx in { -7, 0, 7 } do
+			b:box(x + dx, 2.8, z, 0.5, 6.8, 6.8, "orange", { shape = "Cylinder", collide = false })
+		end
+	end
+	boxcar(-46, 22, "hull")
+	boxcar(-19, 22, "hull2", true)
+	boxcar(18, 22, "hull")
+	tanker(47, 22)
+	tanker(-52, 0)
+	boxcar(-25, 0, "hull3")
+	boxcar(25, 0, "hull2")
+	boxcar(52, 0, "hull", true)
+	boxcar(-44, -22, "hull2")
+	boxcar(-15, -22, "hull")
+	boxcar(17, -22, "hull3", true)
+	tanker(43, -22)
+	b:zone("HoldZone", 0, 0, 22, 24, 0, nil, "yellow")
+	b:crate(-7, 8, 4.4, { ry = 6 })
+	b:crate(8, -8, 4.4, { ry = -9 })
+	b:sandbags(6, 9, 6, 20, 3)
+	b:sandbags(-6, -9, 6, 20, 3)
+
+	-- точка А: ремонтный цех
+	b:zone("SiteA", 84, -16, 20, 20, 0, "A")
+	b:box(94, 0, -16, 5, 1.6, 40, "plate")
+	b:box(94, 1.6, -30, 4, 6, 8, "teal")
+	b:box(94, 1.6, -4, 4, 5, 6, "orange")
+	b:crate(76, -30, 4.6)
+	b:crate(76.4, -30, 3.2, { y = 4.6, ry = 14 })
+	b:crate(75, 4, 4.6, { ry = 6 })
+	b:crate(89, 6, 3.8)
+	b:barrel(90, -40, "Oil")
+	b:barrel(87, -41, "Oil")
+	b:sandbags(76, -8, 7, 90, 3)
+	b:box(84, 16, -16, 28, 1.4, 2, "yellow", { collide = false }) -- кран-балка
+	b:box(80, 12, -16, 0.2, 4, 0.2, "dark", { collide = false })
+	b:box(80, 10.6, -16, 1.6, 1.6, 1.2, "yellow", { collide = false })
+	for _, z in { -36, -16, 4 } do
+		b:lamp(84, 18.6, z, { w = 4, d = 1.2, range = 38, power = 1.8, color = { 222, 236, 255 } })
+	end
+
+	-- точка Б: нефтебаза
+	b:zone("SiteB", -84, -16, 20, 20, 0, "Б")
+	for _, z in { -37, 5 } do
+		b:box(-90, 0, z, 13, 12, 12, "tank", { rz = 90, shape = "Cylinder", liquid = "Fuel" })
+		b:box(-90, 6, z, 1, 12.4, 12.4, "red", { rz = 90, shape = "Cylinder", collide = false })
+	end
+	b:pipe(-95, 1.4, -16, 32, 1.4, "z", "Fuel", "pipeRed")
+	b:pipe(-95, 4, -16, 32, 1, "z", "Water")
+	b:crate(-76, -30, 4.6, { ry = 8 })
+	b:crate(-75, 2, 4.4)
+	b:barrel(-78, -40, "Fuel")
+	b:barrel(-75, -40, "Fuel")
+	b:sandbags(-76, -8, 7, 90, 3)
+	b:crate(-92, -16, 4)
+	b:post(-72, 10)
+	b:post(-72, -42)
+
+	-- проезды и базы
+	b:car(-44, 52, 6, "blue")
+	b:crate(45, 48, 4.6, { ry = 11 })
+	b:barrel(40, 57, "Oil")
+	b:crate(-57, -50, 4.6, { ry = 11 })
+	b:car(58, -50, 184, "rust")
+	b:crate(-20, 48, 3.8)
+	b:crate(24, -48, 3.8)
+	b:truck(4, 74, 90, "green")
+	b:truck(-4, -74, 90, "steel")
+	for _, p in { { -62, 30 }, { 62, 30 }, { -30, -31 }, { 30, 12 }, { -36, 12 }, { 66, -30 } } do
+		b:post(p[1], p[2], { h = 18, range = 42, power = 1.9 })
+	end
+	b:spawns("SpawnT", 0, 65, 0, 5, 2, 4.6)
+	b:spawns("SpawnG", 0, -65, 180, 5, 2, 4.6)
 	return b
 end
 

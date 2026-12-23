@@ -51,6 +51,10 @@ end
 local function refreshIgnores()
 	local characters = workspace:FindFirstChild("Characters")
 	local list = {}
+	local drops = workspace:FindFirstChild("Drops")
+	if drops then
+		table.insert(list, drops)
+	end
 	if characters then
 		table.insert(list, characters)
 	end
@@ -103,6 +107,22 @@ function World.inZone(name: string, pos: Vector3): boolean
 	end
 	local p = zone.cf:PointToObjectSpace(pos)
 	return math.abs(p.X) <= zone.size.X / 2 and math.abs(p.Z) <= zone.size.Z / 2 and math.abs(p.Y) <= zone.size.Y / 2 + 1
+end
+
+-- Случайная точка где угодно на карте: между базами, у точек, на флангах
+function World.roam(): Vector3?
+	local names = {}
+	for name in World.zones do
+		table.insert(names, name)
+	end
+	local t, g = World.spawns.T[1], World.spawns.G[1]
+	if #names == 0 or not t or not g then
+		return nil
+	end
+	local a = World.randomPoint(names[math.random(1, #names)], 1) :: Vector3
+	local base = (if math.random() < 0.5 then t else g).Position
+	local mid = a:Lerp(base, math.random() * 0.8)
+	return mid + Vector3.new(math.random(-24, 24), 0, math.random(-24, 24))
 end
 
 -- Случайная точка внутри зоны, k — какую её долю использовать
