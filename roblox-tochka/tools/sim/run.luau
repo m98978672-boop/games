@@ -156,7 +156,7 @@ Engine.addModules(serverFolder, "src/server")
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
 local server = {}
-for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox" } do
+for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World" } do
 	server[name] = serverRequire(serverFolder:FindFirstChild(name))
 end
 -- Счётчики: точность ботов, раненые, разбитое
@@ -673,6 +673,19 @@ while Engine.time < limit do
 	local phase = match:GetAttribute("Phase")
 	if phase == "Live" then
 		live += 1 / 40
+		if not dumped.nav then -- сетка ботов связывает базы со всеми точками
+			dumped.nav = true
+			Engine.task.spawn(function()
+				for team, side in server.World.spawns do
+					for name, zone in server.World.zones do
+						if not server.Nav.path(side[1].Position + Vector3.new(0, 3, 0), zone.cf.Position) then
+							local id = server.Nav.node(zone.cf.Position, nil, 10)
+							print("  НЕТ ПУТИ (Nav):", team, name, id and server.Nav.pos(id), server.Nav.size())
+						end
+					end
+				end
+			end)
+		end
 		-- упёрся ли бот: просит идти, но за полсекунды не сдвинулся
 		if Engine.time > (dumped.walk or 0) then
 			dumped.walk = Engine.time + 0.5

@@ -11,7 +11,7 @@
 ]]
 local Nav = {}
 
-local RADIUS = 1.1 -- полуширина бойца с запасом
+local RADIUS = 0.95 -- полуширина бойца; от стен дальше держит WALL_COST
 local HEIGHT = 5.2
 local STEP_UP = 1.35 -- на такую ступеньку боец поднимается без прыжка
 local STEP_DOWN = 6
