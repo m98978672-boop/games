@@ -28,7 +28,7 @@
     },
     "Players": {
       "$className": "Players",
-      "$properties": { "CharacterAutoLoads": false, "RespawnTime": 5 }
+      "$properties": { "CharacterAutoLoads": false, "RespawnTime": 5, "BanningEnabled": true }
     },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",

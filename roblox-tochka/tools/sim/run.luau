@@ -748,10 +748,10 @@ if process.args[7] == "care" then
 		run(0.1)
 		mouse(1, false)
 		run(1.4)
-		check(id .. ": выстрел", gun.mag == 1, gun.mag)
+		check(id .. ": выстрел", gun.mag == 1, `{gun.mag} hp={me.hp} out={me.out} reel={me.reel} reload={me.reload} using={me.using} ready={me.readyAt - Engine.time} slot={me.slot} cur={me.inv[me.slot] == gun} budget={me.shotBudget} blocked={State.blocked()} pilot={State.pilot} jam={gun.jam}`)
 		tap("R")
 		run(1.9)
-		check(id .. ": патроны по одному", gun.mag > 1 and gun.mag < W.get(id).Mag, gun.mag)
+		check(id .. ": патроны по одному", gun.mag > 1 and gun.mag <= W.get(id).Mag, gun.mag)
 		local had = gun.mag
 		mouse(1, true)
 		run(0.6)

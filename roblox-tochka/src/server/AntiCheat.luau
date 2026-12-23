@@ -12,7 +12,10 @@
 	 8. Полёт и прохождение сквозь стены.
 	 9. Приманки: каналы, которые вызывает только чит.
 	10. Проверка «клиент жив» со случайным числом и самопроверкой клиента (ESP, гравитация, скорость).
-	11. Очки подозрений: возврат на место → кик → бан.
+	11. Слежка сквозь стену: прицел долго ведёт бегущего врага, которого не видно и не слышно.
+	12. Очки подозрений: возврат на место → кик → бан. Бан общий на все серверы и запасные аккаунты,
+	    приходит с задержкой, чтобы читер не понял, на чём попался. Повторный — дольше, третий — навсегда.
+	13. Память: с чем игрок ушёл с прошлого сервера, с тем и придёт на новый.
 	Темп стрельбы и перезарядку дополнительно проверяет Arsenal, хитбоксы — Hitbox.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,10 +65,26 @@ local function profile(player: Player)
 			snaps = 0,
 			lastShot = 0,
 			gone = false,
+			log = {},
+			trace = 0,
+			saw = setmetatable({}, { __mode = "k" }),
+			worst = 0,
 		}
 		profiles[player] = p
 	end
 	return p
+end
+
+-- Срок по истории банов: первый — BanSeconds, второй вчетверо дольше, третий — навсегда
+local function sentence(userId: number): number
+	local before = 0
+	pcall(function()
+		local pages = Players:GetBanHistoryAsync(userId)
+		for _, row in pages:GetCurrentPage() do
+			before += if row.Ban then 1 else 0
+		end
+	end)
+	return if before == 0 then settings.BanSeconds elseif before == 1 then settings.BanSeconds * 4 else -1
 end
 
 local function punish(player: Player, p, ban: boolean, reason: string)
@@ -79,19 +98,26 @@ local function punish(player: Player, p, ban: boolean, reason: string)
 	end
 	p.gone = true
 	local text = "Античит: " .. reason
+	local id = player.UserId
 	if ban and settings.Ban then
-		pcall(function()
-			Players:BanAsync({
-				UserIds = { player.UserId },
-				Duration = settings.BanSeconds,
-				DisplayReason = text,
-				PrivateReason = reason .. " / очки " .. math.floor(p.score),
-				ExcludeAltAccounts = false,
-				ApplyToUniverse = true,
-			})
+		local proof = table.concat(p.log, "; "):sub(1, 700)
+		task.delay(rng:NextNumber(settings.BanDelay[1], settings.BanDelay[2]), function()
+			local ok = pcall(function()
+				Players:BanAsync({
+					UserIds = { id },
+					Duration = sentence(id),
+					DisplayReason = "Нечестная игра",
+					PrivateReason = `{reason} / очки {math.floor(p.score)} / {proof}`,
+					ExcludeAltAccounts = false,
+					ApplyToUniverse = true,
+					ApplyDeviceBlock = true,
+				})
+			end)
+			if not ok and player.Parent then
+				player:Kick(text)
+			end
 		end)
-	end
-	if settings.Kick then
+	elseif settings.Kick then
 		player:Kick(text)
 	end
 end
@@ -102,6 +128,8 @@ function AntiCheat.flag(player: Player, reason: string, points: number)
 	end
 	local p = profile(player)
 	p.score += points
+	table.insert(p.log, 1, reason)
+	p.log[13] = nil
 	warn(("[Античит] %s: %s, +%.1f, всего %.0f"):format(player.Name, reason, points, p.score))
 	if p.score >= settings.BanScore then
 		punish(player, p, true, reason)
@@ -362,6 +390,66 @@ function AntiCheat.hit(player: Player, zone: string, killed: boolean)
 	end
 end
 
+-- Слежка сквозь стену ---------------------------------------------------------
+
+local TRACE_ANGLE = math.cos(math.rad(2.2))
+local function checkTrace(ent, now: number, dt: number)
+	local p = profile(ent.player)
+	local last = p.look[#p.look]
+	if not last or now - last.t > 0.3 or type(ent.drone) == "table" then
+		return
+	end
+	local eye = ent.root.Position + Pose.eye(ent.crouchK, ent.downK)
+	local caught = false
+	for _, foe in Entities.living() do
+		if foe.team ~= ent.team and foe.root and now - (foe.shotAt or 0) > 3 then
+			local to = foe.root.Position - eye
+			local dist = to.Magnitude
+			local dir = to.Unit
+			local dot = dir:Dot(last.dir)
+			if dist > 36 and dist < 260 and dot > 0.86 then
+				if not workspace:Raycast(eye, to * 0.97, solid) then
+					p.saw[foe] = now -- видел сам: ещё несколько секунд честно помнит, куда тот побежал
+				elseif dot > TRACE_ANGLE and now - (p.saw[foe] or -99) > 5 then
+					local v = foe.root.AssemblyLinearVelocity
+					caught = caught or (v - dir * v:Dot(dir)).Magnitude > 6
+				end
+			end
+		end
+	end
+	-- случайно навестись на бегущего за стеной можно на миг, но не на секунды подряд
+	p.trace = math.max(0, p.trace + (if caught then dt else -dt * 0.12))
+	if p.trace > 2.6 then
+		p.trace = 0.8
+		AntiCheat.flag(ent.player, "ведёт врага сквозь стену", 30)
+	end
+end
+
+-- Память между серверами -------------------------------------------------------
+
+local memory: any = nil
+pcall(function()
+	memory = game:GetService("DataStoreService"):GetDataStore("TochkaTrust_v1")
+end)
+
+local function recallScore(player: Player)
+	local ok, row = pcall(function()
+		return memory:GetAsync("t" .. player.UserId)
+	end)
+	if ok and type(row) == "table" and type(row.score) == "number" and player.Parent then
+		local days = (os.time() - (row.at or 0)) / 86400
+		profile(player).score += math.clamp(row.score, 0, settings.KickScore * 0.5) * math.max(0, 1 - days / 7)
+	end
+end
+
+local function rememberScore(player: Player, p)
+	if p and p.worst > settings.SetbackScore then
+		pcall(function()
+			memory:SetAsync("t" .. player.UserId, { score = math.floor(p.worst), at = os.time(), log = p.log })
+		end)
+	end
+end
+
 -- Пульс ----------------------------------------------------------------------
 
 local SELF_CHECK = {
@@ -412,8 +500,18 @@ function AntiCheat.start()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
+		local p = profiles[player]
 		profiles[player] = nil
+		if memory and not studio then
+			task.spawn(rememberScore, player, p)
+		end
 	end)
+	if memory and not studio then
+		Players.PlayerAdded:Connect(recallScore)
+		for _, player in Players:GetPlayers() do
+			task.spawn(recallScore, player)
+		end
+	end
 	task.spawn(function()
 		while true do
 			task.wait(0.2)
@@ -421,10 +519,12 @@ function AntiCheat.start()
 			for _, ent in table.clone(Entities.list) do
 				if ent.player and ent.player.Parent then
 					local p = profile(ent.player)
+					p.worst = math.max(p.worst, p.score)
 					p.score = math.max(0, p.score - settings.Decay * 0.2)
 					if settings.Enabled then
 						if ent.alive and ent.root and not ent.carrier then
 							checkMotion(ent, now)
+							checkTrace(ent, now, 0.2)
 						else
 							p.last = nil
 						end
