@@ -60,6 +60,8 @@ export interface Shot {
   from: THREE.Vector3;
   to: THREE.Vector3;
   damage: number;
+  /** казнь в голову после окрика «Прекрати огонь!» */
+  exec?: boolean;
 }
 
 /** Сколько стражников могут вести огонь одновременно — как «shooters» на «Нормальном» в классике. */
@@ -67,6 +69,11 @@ export const MAX_SHOOTERS = 3;
 
 /** Угол подъёма правой руки со стволом на прицеле, радиан. */
 const AIM_ANGLE = 1.45;
+
+/** Урон казни в голову — смертелен (MAX_HP игрока = 20). */
+const EXEC_DAMAGE = 20;
+/** Если игрок не строял столько секунд после окрика — это «прекратил огонь». */
+const EXEC_SHOT_AGE = 1.5;
 
 const humanoid = (o: { skin: string; shirt: string; pants: string; face: string[]; palette: Record<string, string>; reach?: boolean; rifle?: boolean; extra?: Box[]; headExtra?: Box[] }): Part[] => [
   { boxes: [px(-2, 12, 4, 12, 8, o.shirt), px(-2.05, 12, 4.1, 1.4, 8.1, "#2b2722"), ...(o.extra ?? [])], pivot: [0, 12, 0] },
@@ -257,6 +264,8 @@ export class Creature implements CollisionBody {
   private reaction = 0;
   /** 0..1 — плавный подъём оружия в прицельную позу (см. Part.aim) */
   private aim = 0;
+  /** стражник ещё не отдал окрик «Прекрати огонь!» */
+  private warned = false;
   private burstLeft = 0;
   private burstGap = 0;
   readonly info: SpeciesInfo;
@@ -314,6 +323,22 @@ export class Creature implements CollisionBody {
     if (this.dead || this.angered || !this.info.gun) return;
     this.angered = true;
     this.reaction = this.info.gun.reaction;
+    this.warned = true; // окрик «Прекрати огонь!»
+  }
+
+  /** отдать окрик (один раз на злобу) — звук играет Zone по позиции стражника */
+  takeWarn() {
+    if (!this.warned) return false;
+    this.warned = false;
+    return true;
+  }
+
+  /** игрок погиб: стража опускает оружие и возвращается к патрулированию */
+  standDown() {
+    this.angered = false;
+    this.burstLeft = 0;
+    this.reaction = 0;
+    this.warned = false;
   }
 
   get isAngered() {
@@ -358,7 +383,7 @@ export class Creature implements CollisionBody {
   }
 
   /** returns bite damage dealt to the player this frame */
-  update(dt: number, player: THREE.Vector3 | null, rnd: () => number, shots: Shot[] = [], budget = { left: 0 }) {
+  update(dt: number, player: THREE.Vector3 | null, rnd: () => number, shots: Shot[] = [], budget = { left: 0 }, shotAge = 0) {
     this.hurt = Math.max(0, this.hurt - dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.lift *= Math.exp(-dt * 12);
@@ -400,8 +425,13 @@ export class Creature implements CollisionBody {
         else if (this.reaction <= 0 && this.cooldown === 0 && this.burstLeft === 0 && this.aim > 0.7 && budget.left > 0) {
           budget.left--;
           this.cooldown = gun.cooldown;
-          this.burstLeft = gun.burst;
-          this.burstGap = 0;
+          if (shotAge > EXEC_SHOT_AGE) {
+            // Игрок «прекратил огонь» после окрика — стражник бьёт в голову.
+            this.fire(player, gun, rnd, shots, true);
+          } else {
+            this.burstLeft = gun.burst;
+            this.burstGap = 0;
+          }
         }
         if (this.burstLeft > 0 && inRange) {
           this.burstGap -= dt;
@@ -465,14 +495,16 @@ export class Creature implements CollisionBody {
     return !this.world.raycast(from, delta.divideScalar(dist), dist - 0.5);
   }
 
-  /** один выстрел очереди: трассер с разбросом, урон только при прямом попадании */
-  private fire(player: THREE.Vector3, gun: GunInfo, rnd: () => number, shots: Shot[]) {
+  /** один выстрел очереди: трассер с разбросом, урон только при прямом попадании.
+   * `exec` — казнь после окрика «Прекрати огонь!»: в голову, почти без разброса, смертельно. */
+  private fire(player: THREE.Vector3, gun: GunInfo, rnd: () => number, shots: Shot[], exec = false) {
     const from = this.muzzle(new THREE.Vector3());
-    const center = new THREE.Vector3(player.x, player.y + 0.9, player.z);
+    const center = new THREE.Vector3(player.x, player.y + (exec ? 1.6 : 0.9), player.z);
+    const spread = gun.spread * (exec ? 0.12 : 1);
     const dir = center.clone().sub(from).normalize();
-    dir.applyAxisAngle(UP, (rnd() - 0.5) * gun.spread * 2);
+    dir.applyAxisAngle(UP, (rnd() - 0.5) * spread * 2);
     const right = new THREE.Vector3().crossVectors(dir, UP);
-    if (right.lengthSq() > 1e-8) dir.applyAxisAngle(right.normalize(), (rnd() - 0.5) * gun.spread * 2);
+    if (right.lengthSq() > 1e-8) dir.applyAxisAngle(right.normalize(), (rnd() - 0.5) * spread * 2);
     dir.normalize();
     const dist = center.distanceTo(from);
     const wall = this.world.raycast(from, dir, dist + 2);
@@ -482,11 +514,11 @@ export class Creature implements CollisionBody {
     if (wallDist >= dist - 0.4) {
       const perp = center.clone().sub(from).cross(dir).length();
       if (perp < 0.5) {
-        damage = gun.damage;
+        damage = exec ? EXEC_DAMAGE : gun.damage;
         to.copy(center);
       }
     }
-    shots.push({ from, to, damage });
+    shots.push({ from, to, damage, exec });
   }
 
   write(batch: Batch) {
@@ -607,8 +639,9 @@ export class Creatures {
     this.group.add(this.crowBody, this.crowWings);
   }
 
-  update(dt: number, time: number, player: THREE.Vector3 | null) {
+  update(dt: number, time: number, player: THREE.Vector3 | null, shotAge = 0) {
     const shots: Shot[] = [];
+    const warns: THREE.Vector3[] = [];
     let firing = 0;
     for (const c of this.list) if (c.isFiring) firing++;
     const budget = { left: Math.max(0, MAX_SHOOTERS - firing) };
@@ -624,7 +657,8 @@ export class Creatures {
     let damage = 0;
     this.batches.forEach((b) => b.begin());
     for (const c of this.list) {
-      damage += c.update(dt, player, this.rnd, shots, budget);
+      damage += c.update(dt, player, this.rnd, shots, budget, shotAge);
+      if (c.takeWarn()) warns.push(new THREE.Vector3(c.pos.x, c.pos.y + 1.7, c.pos.z));
       c.write(this.batches.get(c.species)!);
     }
     this.batches.forEach((b) => b.end());
@@ -643,7 +677,12 @@ export class Creatures {
       }
     });
     this.crowBody.instanceMatrix.needsUpdate = this.crowWings.instanceMatrix.needsUpdate = true;
-    return { damage, shots };
+    return { damage, shots, warns };
+  }
+
+  /** игрок погиб: вся стража опускает оружие (свежая «прогулка начинается заново») */
+  standDown() {
+    for (const c of this.list) c.standDown();
   }
 
   /** closest living creature hit by a ray within `max` */

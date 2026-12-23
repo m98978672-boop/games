@@ -71,7 +71,24 @@ for (let f = 0; f < 200; f++) {
 assert.ok(totalShots > 0, "отряд стреляет");
 assert.ok(maxConcurrent <= MAX_SHOOTERS, `одновременно стреляют не больше ${MAX_SHOOTERS} (было ${maxConcurrent})`);
 
+// 6. Окрик и казнь: игрок «прекратил огонь» (не стреляет) — выстрел в голову.
+const g3 = new Creature("guard", [10, 10, 5], world, models, rnd);
+g3.pos.set(10, 0, 10);
+g3.hit(4, from);
+assert.equal(g3.takeWarn(), true, "при переходе в злобу стражник кричит «Прекрати огонь!»");
+assert.equal(g3.takeWarn(), false, "окрик отдаётся ровно один раз");
+let exec = null;
+for (let i = 0; i < 80 && !exec; i++) {
+  shots = [];
+  g3.update(0.05, player, rnd, shots, { left: 3 }, 10); // игрок молчит 10 с
+  if (shots.length) exec = shots[0];
+}
+assert.ok(exec, "после окрика молчащего игрока стражник применяет казнь");
+assert.equal(exec.exec, true, "выстрел помечен как казнь");
+assert.equal(exec.damage, 20, "казнь смертельна (MAX_HP = 20)");
+assert.ok(exec.to.y > 1.4, "казнь целится в голову, а не в корпус");
+
 console.log(
-  `✓ guard return fire: ${MAX_SHOOTERS} cap respected (max ${maxConcurrent}), ${totalShots} shots in 10 s, direct hit and spread miss verified`,
+  `✓ guard return fire: ${MAX_SHOOTERS} cap respected (max ${maxConcurrent}), ${totalShots} shots in 10 s, warn + headshot execution verified`,
 );
 await server.close();

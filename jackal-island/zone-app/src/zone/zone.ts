@@ -106,6 +106,11 @@ export class Zone {
   private sfx = new ZoneSfx();
   private survival = new Survival();
   private hotbarIndex = 0;
+  /** секунда последнего выстрела игрока — стража следит, «прекратил» ли ты огонь */
+  private lastPlayerShot = -1e9;
+  /** после смерти столько секунд никто не атакует (экран «Вы погибли!») */
+  private diedT = 0;
+
   /** позиции всех костров мира — для живых угольков и дымка */
   private campfires: [number, number, number][] = [];
   private emberIn = 0;
@@ -923,6 +928,9 @@ export class Zone {
     this.events.onHurt();
     if (this.hp > 0) return false;
     this.hp = MAX_HP;
+    // Пока на экране «Вы погибли!» стража не добивает, а после — опускает оружие.
+    this.diedT = 2.8;
+    this.creatures.standDown();
     this.events.onDeath();
     this.respawn();
     return true;
@@ -1037,6 +1045,7 @@ export class Zone {
   }
 
   private shoot(def: WeaponDef) {
+    this.lastPlayerShot = this.time;
     const f = def.fire;
     this.sfx.shot(def.sound);
     const punch = { magnum: 0.035, shotgun: 0.045, sniper: 0.05, heavy: 0.016, rifle: 0.011, pistol: 0.014, smg: 0.007, mg: 0.008, minigun: 0.004, rocket: 0.03 }[def.sound];
@@ -1077,7 +1086,7 @@ export class Zone {
     const prey = this.creatures.raycast(origin, dir, block?.dist ?? 240);
     const dist = prey?.dist ?? block?.dist ?? 240;
     const end = origin.clone().addScaledVector(dir, dist);
-    if (i < 4) this.effects.tracer(from, end, 0xffe39a, def.sound === "sniper" ? 0.05 : 0.028, 190);
+    if (i < 4) this.effects.tracer(from, end, 0xffe39a, def.sound === "sniper" ? 0.1 : 0.06, 190);
 
     if (prey) {
       const c = prey.creature;
@@ -1313,11 +1322,23 @@ export class Zone {
     if (this.atmosphere.update(real, this.camera)) this.renderer.shadowMap.needsUpdate = true;
     this.ambience.update(this.time, this.atmosphere, this.camera);
     this.rides.update(this.time);
-    const { damage: bite, shots } = this.creatures.update(dt, this.time, this.mode === "walk" && this.locked ? this.walker.pos : null);
+    this.diedT = Math.max(0, this.diedT - real);
+    const { damage: bite, shots, warns } = this.creatures.update(
+      dt,
+      this.time,
+      this.mode === "walk" && this.locked && this.diedT <= 0 ? this.walker.pos : null,
+      this.time - this.lastPlayerShot,
+    );
+    if (warns.length) {
+      // один окрик «Прекрати огонь!» от ближайшего стражника
+      let nearest = warns[0];
+      for (const w of warns) if (w.distanceToSquared(this.walker.pos) < nearest.distanceToSquared(this.walker.pos)) nearest = w;
+      this.sfx.ceasefire(nearest.distanceTo(this.walker.pos));
+    }
     this.questGivers.update(this.time);
     if (bite > 0 && this.mode === "walk") this.hurt(bite);
     for (const shot of shots) {
-      this.effects.tracer(shot.from, shot.to, 0xffd27a, 0.03, 220);
+      this.effects.tracer(shot.from, shot.to, shot.exec ? 0xff5a4a : 0xffd27a, shot.exec ? 0.09 : 0.06, 220);
       this.sfx.shot("rifle");
       if (shot.damage > 0) this.hurt(shot.damage);
     }
