@@ -272,7 +272,7 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 			return
 		end
 		-- стон не перебивает крик
-		if (kind == "moan" or kind == "cough") and os.clock() - (criedAt[char] or 0) < 2.5 then
+		if (kind == "moan" or Sounds.Mind[kind]) and os.clock() - (criedAt[char] or 0) < 2.5 then
 			return
 		end
 		old:Destroy()
@@ -282,6 +282,8 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	if cry then
 		criedAt[char] = os.clock()
 		id, pitch, volume = Sounds.pain()
+	elseif Sounds.Mind[kind] then
+		id, pitch, volume = Sounds.mind(kind)
 	else
 		id, pitch, volume = Sounds.pick(Sounds.Voice[kind])
 	end
@@ -324,6 +326,8 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 				end
 			end
 		end)
+	end
+	if cry or Sounds.Mind[kind] then
 		task.delay(LONGEST, function()
 			if sound.Parent then
 				TweenService:Create(sound, TweenInfo.new(0.5), { Volume = 0 }):Play()
@@ -577,6 +581,7 @@ function Audio.preload()
 			add({ id })
 		end
 	end
+	-- записи срыва не загружаем заранее все двести: они редкие и придут по первому зову
 	add(Sounds.Step)
 	add({ Sounds.Whiz, Sounds.Crack, Sounds.Ricochet, Sounds.Shell, Sounds.Explosion, Sounds.UI })
 	task.spawn(function()

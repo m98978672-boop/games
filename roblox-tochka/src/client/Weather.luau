@@ -6,6 +6,7 @@ local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
+local Quality = require(script.Parent.Quality)
 local Ragdoll = require(script.Parent.Ragdoll)
 
 local Weather = {}
@@ -57,7 +58,7 @@ function Weather.step(dt: number)
 		Ragdoll.clear()
 		FX.clear()
 		if kind then
-			for _ = 1, kind.count do
+			for _ = 1, math.floor(kind.count * Quality.get("weather")) do
 				local p = FX.part("Drop")
 				p.Size = kind.size
 				p.Color = kind.color

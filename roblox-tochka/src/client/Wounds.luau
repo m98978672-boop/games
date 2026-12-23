@@ -158,6 +158,45 @@ function Wounds.pulp(body: Model, name: string, dir: Vector3)
 	end
 end
 
+-- Живот вскрыт: петли ложатся на землю рядом с телом, когда оно упало
+local LOOP, LOOP2 = Color3.fromRGB(172, 92, 84), Color3.fromRGB(148, 66, 62)
+function Wounds.guts(body: Model, dir: Vector3)
+	if not State.settings.fluids then
+		return
+	end
+	task.delay(1.3, function()
+		local belly = body:FindFirstChild("LowerTorso") :: BasePart?
+		if not body.Parent or not belly then
+			return
+		end
+		local flat = V3(dir.X, 0, dir.Z)
+		local angle = if flat.Magnitude > 0.1 then math.atan2(flat.Z, flat.X) else rng:NextNumber(0, 6.28)
+		local pos = belly.Position
+		local thick = rng:NextNumber(0.13, 0.17)
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { FX.Folder, workspace:FindFirstChild("Characters") :: Instance }
+		params.CollisionGroup = "Bullets"
+		for i = 1, 15 do
+			angle += rng:NextNumber(-1.15, 1.15)
+			local step = rng:NextNumber(0.2, 0.34)
+			local to = pos + V3(math.cos(angle), 0, math.sin(angle)) * step
+			local ground = workspace:Raycast(to + V3(0, 0.8, 0), V3(0, -4, 0), params)
+			if ground then
+				to = V3(to.X, math.max(ground.Position.Y + thick * 0.5, to.Y - 0.6), to.Z)
+			end
+			local p = FX.part("Puddle") -- уйдёт вместе с лужами в начале раунда
+			p.Shape = Enum.PartType.Cylinder
+			p.Material = Enum.Material.SmoothPlastic
+			p.Reflectance = 0.14
+			p.Color = if i % 3 == 0 then LOOP2 else LOOP
+			p.Size = V3((to - pos).Magnitude + thick * 0.7, thick, thick)
+			p.CFrame = CFrame.lookAt((pos + to) / 2, to) * CFrame.Angles(0, math.pi / 2, 0)
+			pos = to
+		end
+		FX.bleed(belly, CFrame.new(0, 0, -belly.Size.Z / 2), 1.1)
+	end)
+end
+
 -- Переломы ---------------------------------------------------------------------------------
 
 local JOINT = {

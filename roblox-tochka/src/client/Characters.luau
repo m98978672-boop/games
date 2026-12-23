@@ -27,6 +27,7 @@ local actors: { [Model]: any } = {}
 local floor = RaycastParams.new()
 floor.FilterType = Enum.RaycastFilterType.Exclude
 
+local Water = require(script.Parent.Water)
 local STEP_KIND = { stone = "stone", plastic = "stone", metal = "metal", wood = "wood", dirt = "dirt", snow = "snow", cloth = "dirt", glass = "stone" }
 
 local function reloadSounds(actor)
@@ -92,6 +93,43 @@ local function bind(char: Model)
 	char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
 		reloadSounds(actor)
 	end)
+	-- у каждого движения свой звук: смена оружия, вскинул, лёг, выглянул, схватил тело
+	local function heard(name: string, sound: (any) -> string?)
+		char:GetAttributeChangedSignal(name):Connect(function()
+			local what = if char ~= State.char and actor.root.Parent then sound(char:GetAttribute(name)) else nil
+			if what and (actor.root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 60 then
+				Audio.foley(what, actor.root.Position)
+			end
+		end)
+	end
+	heard("Weapon", function(v)
+		return if v and v ~= "" then "grab" else nil
+	end)
+	heard("Aim", function(v)
+		return if v then "aim" else nil
+	end)
+	heard("Prone", function(v)
+		return if v then "prone" else "cloth"
+	end)
+	heard("Crouch", function()
+		return "cloth"
+	end)
+	heard("Lean", function()
+		return "lean"
+	end)
+	heard("Bipod", function(v)
+		return if v then "bipod" else "bipodUp"
+	end)
+	heard("Drag", function(v)
+		if v and v ~= "" then
+			task.delay(0.3, function()
+				if char.Parent and v == char:GetAttribute("Drag") then
+					Audio.voice(char, "strain", 0.7) -- поднимает тяжёлое
+				end
+			end)
+		end
+		return "cloth"
+	end)
 	-- раненый зовёт своих
 	char:GetAttributeChangedSignal("CryAt"):Connect(function()
 		Audio.hush(char)
@@ -116,6 +154,9 @@ local function groundUnder(actor): (string, boolean)
 	floor.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, FX.Folder }
 	local hit = workspace:Raycast(actor.root.Position, Vector3.new(0, -4.2, 0), floor)
 	if hit then
+		if Water.at(hit.Instance) then
+			return "water", true
+		end
 		return STEP_KIND[Ballistics.surface(hit.Material).fx] or "stone", true
 	end
 	return "stone", false
@@ -184,7 +225,20 @@ local function animate(actor, dt: number)
 			if hurt > 0.25 then
 				loud *= if before % 2 == 0 then 1.25 else 0.6
 			end
-			Audio.step(kind, if own then nil else root.Position - Vector3.new(0, 2.8, 0), loud)
+			local foot = root.Position - Vector3.new(0, 2.8, 0)
+			Audio.step(kind, if own then nil else foot, loud)
+			if kind == "water" then
+				Water.splash(foot, 0.25 + loud * 0.3)
+				actor.wet = 0
+			elseif State.settings.fluids then -- прошёл по луже: следы тянутся ещё десяток шагов
+				if FX.wet(foot) then
+					actor.wet = 11
+					Audio.at(Sounds.Splat, foot, { max = 22, min = 3, volume = 0.5 })
+				elseif (actor.wet or 0) > 0 then
+					actor.wet -= 1
+					FX.print(foot + root.CFrame.RightVector * (if before % 2 == 0 then 0.35 else -0.35), root.CFrame.LookVector, actor.wet / 11)
+				end
+			end
 		end
 	end
 
@@ -280,9 +334,14 @@ local function animate(actor, dt: number)
 			local left = math.clamp((attr("Out") - workspace:GetServerTimeNow()) / Config.Care.Fade, 0, 1)
 			actor.moanAt = now + 1.6 + (1 - left) * 2 + math.random() * 1.6
 			local roll = math.random()
-			Audio.voice(char, if roll < 0.22 * left then "pain" elseif roll < 0.4 then "cough" else "moan", (0.45 + left * 0.75) * (0.7 + math.random() * 0.6))
+			Audio.voice(char, if roll < 0.22 * left then "pain" elseif attr("Chest") > 0.4 and roll < 0.75 then (if roll < 0.55 then "choke" else "wheeze") elseif attr("Stomach") > 0.4 and roll < 0.6 then "gag" elseif roll < 0.4 then "cough" else "moan", (0.45 + left * 0.75) * (0.7 + math.random() * 0.6))
 		elseif hurt > 0.5 or attr("Stomach") > 0.45 or attr("Chest") > 0.6 then
-			Audio.voice(char, if attr("Chest") > 0.6 and math.random() < 0.4 then "cough" else "moan", if own then 0.6 else 0.9)
+			Audio.voice(char, if attr("Chest") > 0.6 and math.random() < 0.6 then (if math.random() < 0.5 then "wheeze" else "cough") else "moan", if own then 0.6 else 0.9)
+		elseif stress > 0.62 then
+			-- нервы: сперва сбитое дыхание, на самом краю — смех, спазм или крик
+			local roll = math.random()
+			Audio.voice(char, if stress > 0.88 and roll < 0.2 then "laugh" elseif stress > 0.8 and roll < 0.32 then "gag" elseif stress > 0.8 and roll < 0.42 then "strain" else "panic", if own then 0.5 else 0.8)
+			actor.moanAt = now + 4 + (1 - stress) * 14 + math.random() * 5
 		end
 	end
 end
@@ -292,6 +351,7 @@ function Characters.toss(char: Model)
 	local actor = actors[char]
 	if actor then
 		actor.tossAt = os.clock() - 0.3 -- снаряд уже в воздухе, рука догоняет
+		Audio.foley("cloth", actor.root.Position)
 	end
 end
 
@@ -368,9 +428,12 @@ function Characters.start()
 			Wounds.crater(char, part, pos, dir, amount, armored)
 		end
 		local k = ZONE_FX[zone] or 1
-		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((2 + amount / 9) * k), 9)
+		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((3 + amount / 7) * k), 9)
+		if not armored then
+			FX.spray(pos + dir * 0.8, dir, amount / 38)
+		end
 		if amount > 24 then -- вылет с другой стороны
-			FX.drops(pos + dir * 0.9, dir, math.floor((3 + amount / 7) * k), 20)
+			FX.drops(pos + dir * 0.9, dir, math.floor((5 + amount / 5) * k), 20)
 		end
 		if char and char.Parent and not killed then
 			Audio.voice(char, "pain", math.clamp(1.1 + amount / 80, 1.1, 1.7))
@@ -391,6 +454,19 @@ function Characters.start()
 			end
 		end
 		Ragdoll.make(char, info)
+		-- рядом разорвало человека: у того, кто это видел, перехватывает горло
+		if root and #(info.off or {}) + #(info.pulp or {}) > 0 then
+			for other, actor in actors do
+				if other ~= char and actor.root.Parent and (actor.root.Position - root.Position).Magnitude < 28 and math.random() < 0.4 then
+					task.delay(0.8 + math.random() * 1.6, function()
+						if other.Parent and (other:GetAttribute("HP") or 0) > 0 then
+							Audio.voice(other, if math.random() < 0.55 then "gag" else "panic", if other == State.char then 0.6 else 0.9)
+						end
+					end)
+					break
+				end
+			end
+		end
 		for _, d in char:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.LocalTransparencyModifier = 1

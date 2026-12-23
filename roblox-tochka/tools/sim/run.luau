@@ -740,6 +740,30 @@ if process.args[7] == "care" then
 	run(0.4)
 	check("отпустил", me.drag == nil)
 
+	-- тело принимает пули и взрыв
+	do
+		local Ragdoll, Remains, Water = clientRequire(clientFolder:FindFirstChild("Ragdoll")), clientRequire(clientFolder:FindFirstChild("Remains")), clientRequire(clientFolder:FindFirstChild("Water"))
+		local body = Ragdoll.bodies[#Ragdoll.bodies]
+		run(7)
+		check("тело замерло", body and body:GetAttribute("Pinned") == true)
+		local arm = body:FindFirstChild("LeftLowerArm") :: any
+		local at
+		for _ = 1, 4 do
+			at = Remains.shot(arm.Position, arm.Position + arm.CFrame.UpVector * 0.1, 40)
+		end
+		check("пуля задела тело и разбудила его", at ~= nil and body:GetAttribute("Pinned") == nil)
+		check("руку оторвало", arm:FindFirstChildOfClass("BallSocketConstraint") == nil)
+		local n = 0
+		Remains.blast(body.LowerTorso.Position - Vector3.new(0, 0.5, 2), 34)
+		for _, name in { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "RightUpperArm", "LeftUpperArm" } do
+			n += if body[name]:FindFirstChildOfClass("BallSocketConstraint") then 0 else 1
+		end
+		check("граната вплотную отрывает конечности", n > 0 and body:GetAttribute("Gone_LowerTorso") == true, n)
+		run(6)
+		check("тело снова замерло", body:GetAttribute("Pinned") == true)
+		Water.splash(me.root.Position, 2)
+		run(0.5)
+	end
 	-- просьбы ботам своими словами
 	do
 		local Ear = serverRequire(serverFolder:FindFirstChild("Ear"))

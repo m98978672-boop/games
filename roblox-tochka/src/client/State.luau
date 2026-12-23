@@ -67,6 +67,7 @@ local State = {
 		cross = true,
 		marks = true,
 		bob = true,
+		graphics = "auto",
 		lang = "", -- пусто — игрок ещё не выбирал
 	},
 

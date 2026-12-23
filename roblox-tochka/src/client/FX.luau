@@ -10,6 +10,7 @@ local Sounds = require(Shared.Sounds)
 local Nade = require(Shared.Nade)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
+local Quality = require(script.Parent.Quality)
 
 local FX = {}
 
@@ -63,7 +64,7 @@ local function ring(count: number, name: string)
 end
 
 local nextHole = ring(260, "Hole")
-local nextSplat = ring(130, "Splat")
+local nextSplat = ring(300, "Splat")
 
 local function onSurface(pos: Vector3, normal: Vector3): CFrame
 	local up = if math.abs(normal.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
@@ -103,7 +104,7 @@ end
 	когда до неё дошла очередь.
 ]]
 local pools: { Part } = {}
-local MAX_POOLS = 130
+local MAX_POOLS = 200
 
 local function floorUnder(pos: Vector3, reach: number)
 	local hit = workspace:Raycast(pos + Vector3.new(0, 0.5, 0), Vector3.new(0, -reach - 0.5, 0), params)
@@ -193,12 +194,11 @@ end
 
 local chips = {}
 local spare: { Part } = {}
-local MAX_CHIPS = 240
 
 export type Chip = { life: number?, bounce: number?, splat: Color3?, spin: number?, sound: any?, gravity: number?, fade: boolean? }
 
 function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, material: Enum.Material, o: Chip?)
-	if #chips >= MAX_CHIPS then
+	if #chips >= Quality.get("chips") then
 		return
 	end
 	local opts: Chip = o or {}
@@ -378,6 +378,75 @@ function FX.drops(pos: Vector3, dir: Vector3, count: number, speed: number, size
 end
 
 -- Дульная вспышка --------------------------------------------------------------------
+
+-- За стеной ли точка: для взрывов и брызг
+function FX.blocked(from: Vector3, to: Vector3): boolean
+	ignore()
+	return workspace:Raycast(from, to - from, params) ~= nil
+end
+
+--[[
+	Выход пули. Кровь веером ложится на то, что за спиной: крупное пятно, брызги вокруг
+	и потёки, которые ползут вниз по стене и останавливаются.
+]]
+local streaks, streakAt = {}, 0
+function FX.spray(pos: Vector3, dir: Vector3, power: number)
+	if not Config.Gore.Fluids or not State.settings.fluids or tooFar(pos) then
+		return
+	end
+	ignore()
+	local color = Config.Gore.Color
+	local count = math.clamp(math.floor(2 + power * 4), 2, 11)
+	for i = 1, count do
+		local way = spread(dir, if i == 1 then 0.04 else 0.3)
+		local hit = workspace:Raycast(pos, way * 13, params)
+		if hit and hit.Instance.Transparency < 0.9 then
+			local near = 1 - hit.Distance / 16
+			local tone = color:Lerp(Color3.new(0.05, 0, 0), rng:NextNumber(0, 0.35))
+			local size = (if i == 1 then rng:NextNumber(0.5, 0.95) else rng:NextNumber(0.1, 0.4)) * near * math.clamp(0.7 + power * 0.25, 0.7, 1.7)
+			FX.splat(hit.Position, hit.Normal, size, tone)
+			if math.abs(hit.Normal.Y) < 0.3 and i <= 3 and size > 0.2 then
+				streakAt = streakAt % 70 + 1
+				local p = streaks[streakAt]
+				if not p or not p.Parent then
+					p = newPart("Streak")
+					streaks[streakAt] = p
+				end
+				local long = rng:NextNumber(0.5, 2.2) * near * math.min(1.6, 0.6 + power * 0.4)
+				local wide = rng:NextNumber(0.03, 0.07)
+				local top = hit.Position + hit.Normal * 0.018 + hit.Normal:Cross(Vector3.yAxis) * rng:NextNumber(-0.3, 0.3) * size
+				p.Color, p.Material, p.Reflectance, p.Transparency = tone, Enum.Material.SmoothPlastic, 0.1, 0.05
+				p.Size = Vector3.new(wide, 0.05, 0.02)
+				p.CFrame = CFrame.lookAt(top, top + hit.Normal)
+				TweenService:Create(p, TweenInfo.new(rng:NextNumber(3, 7), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(wide, long, 0.02), CFrame = CFrame.lookAt(top - Vector3.new(0, long / 2, 0), top - Vector3.new(0, long / 2, 0) + hit.Normal) }):Play()
+			end
+		end
+	end
+end
+
+-- Кто наступил в лужу, ещё несколько шагов оставляет следы
+function FX.wet(pos: Vector3): boolean
+	for i = #pools, math.max(1, #pools - 60), -1 do
+		local p = pools[i]
+		local gap = p.Position - pos
+		if math.abs(gap.Y) < 1.5 and gap.X * gap.X + gap.Z * gap.Z < (p.Size.Y * 0.5) ^ 2 then
+			return true
+		end
+	end
+	return false
+end
+
+function FX.print(pos: Vector3, look: Vector3, k: number)
+	ignore()
+	local hit = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -2.5, 0), params)
+	if hit and hit.Normal.Y > 0.7 then
+		local p = nextSplat()
+		p.Size = Vector3.new(0.34, 0.85, 0.03)
+		p.Color, p.Material, p.Reflectance, p.Transparency = Config.Gore.Color, Enum.Material.SmoothPlastic, 0.04, 1 - 0.85 * k
+		local flat = Vector3.new(look.X, 0, look.Z)
+		p.CFrame = CFrame.lookAt(hit.Position + hit.Normal * 0.014, hit.Position + hit.Normal, if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis)
+	end
+end
 
 local flashes, flashAt = {}, 0
 function FX.muzzle(cf: CFrame, power: number, quiet: boolean?, inView: boolean?)
@@ -814,7 +883,7 @@ function FX.wash()
 	for _, p in folder:GetChildren() do
 		if p.Name == "Puddle" then
 			p:Destroy()
-		elseif p.Name == "Splat" then
+		elseif p.Name == "Splat" or p.Name == "Streak" then
 			(p :: BasePart).CFrame = AWAY
 		end
 	end
@@ -832,7 +901,7 @@ function FX.clear()
 		if p.Name == "Puddle" or p.Name == "Corpse" then
 			p:Destroy()
 			table.clear(pools)
-		elseif p.Name == "Hole" or p.Name == "Splat" then
+		elseif p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" then
 			(p :: BasePart).CFrame = AWAY
 		end
 	end

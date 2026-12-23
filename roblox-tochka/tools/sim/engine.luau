@@ -560,6 +560,7 @@ function Engine.moveModel(model, cf)
 	end
 end
 function Methods:SetNetworkOwner() end
+function Methods:ApplyImpulseAtPosition() end
 function Methods:ApplyImpulse(v)
 	assert(typeof(v) == "Vector3" and v.X == v.X, "импульс")
 end

@@ -134,6 +134,10 @@ function QuickChat.start()
 		local phrase = Phrases.get(index)
 		if phrase then
 			push(Lang.t(name), team, Lang.t(phrase.Text), Lang.t("рация"))
+			-- команду рядом слышно и ушами
+			if char and char ~= State.char and (phrase.Icon == "!" or phrase.Icon == "<") then
+				Audio.voice(char, "shout", 0.8)
+			end
 			Audio.ui("radio")
 		end
 	end)

@@ -39,6 +39,9 @@ local Optic = require(Client:WaitForChild("Optic"))
 local Hints = require(Client:WaitForChild("Hints"))
 local Leaks = require(Client:WaitForChild("Leaks"))
 local Trail = require(Client:WaitForChild("Trail"))
+local Quality = require(Client:WaitForChild("Quality"))
+local Water = require(Client:WaitForChild("Water"))
+local Remains = require(Client:WaitForChild("Remains"))
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -277,6 +280,8 @@ Net.on("Nade", function(_id, _kind, _pos, _vel, _at, char: Model?)
 end)
 
 Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: number?)
+	Remains.blast(pos, radius)
+	Water.blast(pos, radius)
 	if kind == "Nade" then
 		FX.frag(pos, radius, seed or 1)
 	elseif kind == "Fuel" then
@@ -360,6 +365,8 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Menu.step(dt)
 	Weather.step(dt)
 	Lights.step(workspace:FindFirstChild(if State.menu then "Lobby" else "Map"))
+	Water.step(workspace:FindFirstChild("Map"))
+	Quality.step(dt)
 	Audio.update(dt)
 	stepBomb()
 end)

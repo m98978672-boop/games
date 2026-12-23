@@ -9,6 +9,8 @@ local Sounds = require(Shared.Sounds)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local Cam = require(script.Parent.Cam)
+local Remains = require(script.Parent.Remains)
+local Water = require(script.Parent.Water)
 
 local Tracers = {}
 
@@ -92,6 +94,10 @@ end
 local function strike(b, hit: RaycastResult, dir: Vector3)
 	local surface = Ballistics.surface(hit.Material)
 	local part = hit.Instance :: BasePart
+	if Water.at(part) then
+		Water.splash(hit.Position, math.clamp(b.def.Damage / 60, 0.3, 2))
+		return
+	end
 	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.35, 2.4))
 	if part:GetAttribute("Liquid") == "Steam" then -- остальные течи ведёт сервер, рисует Leaks
 		FX.steam(hit.Position, hit.Normal)
@@ -113,6 +119,12 @@ local function advance(b, dt: number)
 		if body and (body.Position - from).Magnitude < (stop - from).Magnitude then
 			b.pos = body.Position
 			b.dist += (body.Position - from).Magnitude
+			b.dead = true
+			return
+		end
+		local meat = Remains.shot(from, stop, b.def.Damage * math.clamp(1 - b.dist / 900, 0.4, 1))
+		if meat and b.def.Pen < 0.7 then -- слабая пуля в теле и остаётся
+			b.pos = meat
 			b.dead = true
 			return
 		end

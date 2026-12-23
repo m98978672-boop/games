@@ -12,6 +12,7 @@ local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local Wounds = require(script.Parent.Wounds)
+local Quality = require(script.Parent.Quality)
 
 local Ragdoll = {}
 
@@ -19,6 +20,20 @@ local rng = Random.new()
 local bodies = {}
 Ragdoll.bodies = bodies
 local gears = setmetatable({}, { __mode = "k" }) -- тело → снаряжение и к чему оно пристёгнуто
+
+-- Перебитый сустав: оба среза закрыты, из них течёт, оторванное улетает
+function Ragdoll.sever(ball: any, push: Vector3)
+	local a0, a1 = ball.Attachment0 :: Attachment, ball.Attachment1 :: Attachment
+	local p0, p1 = a0.Parent :: BasePart, a1.Parent :: BasePart
+	local at0, at1 = a0.CFrame, a1.CFrame
+	ball:Destroy()
+	Ragdoll.stump(p0, at0, 0.5)
+	Ragdoll.stump(p1, at1, 0.35)
+	p1:ApplyImpulse((push + Vector3.new(0, 9, 0) + rng:NextUnitVector() * 5) * p1.AssemblyMass)
+	p1:ApplyAngularImpulse(rng:NextUnitVector() * p1.AssemblyMass * 9)
+	Audio.at(Sounds.Pop, p1.Position, { max = 60 })
+	Audio.at(Sounds.Bone, p1.Position, { max = 60 })
+end
 
 local LIMIT = {
 	Waist = 28, Neck = 40, LeftShoulder = 95, RightShoulder = 95, LeftElbow = 70, RightElbow = 70,
@@ -54,6 +69,57 @@ local function drip(part: BasePart, at: CFrame, time: number)
 			task.wait(0.07)
 		end
 	end)
+end
+
+function Ragdoll.stump(part: BasePart, at: CFrame, power: number)
+	cap(part, at)
+	drip(part, at * CFrame.Angles(math.pi, 0, 0), 1.6)
+	FX.bleed(part, at, power)
+end
+
+local awake: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local heldAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local watching: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function settle(body: Model)
+	if watching[body] then
+		return
+	end
+	watching[body] = true
+	task.spawn(function()
+		while body.Parent and os.clock() < (awake[body] or 0) do
+			task.wait(0.4)
+		end
+		watching[body] = nil
+		if body.Parent then
+			Ragdoll.pin(body)
+		end
+	end)
+end
+
+-- Замершее тело снова в физике: в него попали. Одновременно — не больше нескольких
+function Ragdoll.wake(body: Model)
+	if os.clock() - (heldAt[body] or -9) < 0.4 then
+		return -- его несут
+	end
+	awake[body] = math.max(awake[body] or 0, os.clock() + 3)
+	if body:GetAttribute("Pinned") then
+		local n = 0
+		for other in watching do
+			n += if other.Parent then 1 else 0
+		end
+		if n >= Quality.get("awake") then
+			return
+		end
+		body:SetAttribute("Pinned", nil)
+		for _, d in body:GetDescendants() do
+			if d:IsA("BasePart") then
+				d.Anchored = false
+				d.CanCollide = Rig.Sizes[d.Name] ~= nil
+			end
+		end
+	end
+	settle(body)
 end
 
 function Ragdoll.make(char: Model, info)
@@ -99,6 +165,8 @@ function Ragdoll.make(char: Model, info)
 				drip(p0, at0 * CFrame.Angles(math.pi, 0, 0), 1.8)
 				drip(p1, at1, 1.2)
 				FX.bleed(p1, at1, 0.6)
+				FX.bleed(p0, at0, 0.8)
+				FX.spray(p1.Position, info.dir, 2)
 				p1.AssemblyLinearVelocity = speed
 				task.defer(function()
 					p1:ApplyImpulse((info.dir + Vector3.new(0, 0.7, 0) + rng:NextUnitVector() * 0.4) * p1.AssemblyMass * 24)
@@ -178,6 +246,10 @@ function Ragdoll.make(char: Model, info)
 	if State.settings.fluids then
 		for _, name in info.pulp or {} do
 			Wounds.pulp(body, name, info.dir)
+			body:SetAttribute("Gone_" .. name, true)
+			if name == "LowerTorso" then
+				Wounds.guts(body, info.dir)
+			end
 		end
 	end
 
@@ -225,7 +297,8 @@ function Ragdoll.make(char: Model, info)
 		end
 	end
 	-- Замерло — закрепляем и облегчаем: лежащее тело почти ничего не стоит
-	task.delay(6, Ragdoll.pin, body)
+	awake[body] = os.clock() + 6
+	settle(body)
 	return body
 end
 
@@ -237,8 +310,6 @@ function Ragdoll.pin(body: Model)
 				d.Anchored = true
 				d.CanCollide = false
 				d.CastShadow = Rig.Sizes[d.Name] ~= nil
-			elseif d:IsA("Constraint") or d:IsA("Weld") or d:IsA("Attachment") then
-				d:Destroy()
 			end
 		end
 	end
@@ -255,6 +326,7 @@ end
 
 -- Поставить закреплённое тело в позу. k — доля пути до неё за этот кадр
 function Ragdoll.place(body: Model, at: CFrame, pose: { [string]: CFrame }, k: number)
+	heldAt[body] = os.clock()
 	for name, cf in pose do
 		local part = body:FindFirstChild(name) :: BasePart?
 		if part then

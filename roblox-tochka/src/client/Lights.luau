@@ -3,6 +3,8 @@
 	только ближайшие к камере, а остальные светят как раньше. Чем ниже качество графики
 	в меню Roblox, тем меньше таких ламп.
 ]]
+local Quality = require(script.Parent.Quality)
+
 local Lights = {}
 
 local REACH = 95
@@ -15,10 +17,11 @@ local function budget(): number
 	local ok, level = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
 	end)
+	local own = Quality.get("lamps")
 	if not ok or level == 0 then
-		return 6
+		return own
 	end
-	return if level <= 3 then 1 elseif level <= 6 then 4 else 9
+	return math.min(own, if level <= 3 then 1 elseif level <= 6 then 4 else 9)
 end
 
 local function collect(model: Instance?)
