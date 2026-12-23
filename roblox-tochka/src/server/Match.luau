@@ -239,22 +239,20 @@ local function swapSides()
 	Net.all("Announce", "Смена сторон", "Счёт сохранён, закупка с начала", "T")
 end
 
--- Раненый говорит, пока жив: первый раз — когда прошёл шок, второй — ближе к концу. Добили — замолчал
+-- Раненый говорит, пока жив: один раз, сразу после первого крика. Добили — замолчал
 local function stepWounded()
 	local now = os.clock()
 	for _, ent in Entities.list do
 		if ent.out and ent.alive then
-			local left = ent.out - now
-			local due = if left < 5 then 2 elseif left < Config.Care.Fade - 3.5 then 1 else 0
-			if due > (ent.spoke or 0) then
-				ent.spoke = due
+			if not ent.spoke and ent.out - now < Config.Care.Fade - 1.5 then
+				ent.spoke = true
 				local lang, index = LastWords.pick(ent.seed)
 				if lang then
 					Net.all("LastWords", ent.char, lang, index)
 				end
 			end
 		else
-			ent.spoke = 0
+			ent.spoke = nil
 		end
 	end
 end

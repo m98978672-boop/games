@@ -5,20 +5,20 @@
 ]]
 local LastWords = {}
 
-LastWords.ru = {
-	{ id = 0, text = "Холодно… почему так холодно…" },
-	{ id = 0, text = "Скажи моим… что я не бежал." },
-	{ id = 0, text = "Всё… отвоевался я, браток." },
+LastWords.ru = { -- deliverables/voices/ru-1…3.mp3
+	{ id = 0, len = 11.4, text = "Больно… как же больно… не уходи… не бросай меня…" },
+	{ id = 0, len = 13.1, text = "Я не хочу… нет, нет… мне страшно… Господи, как страшно…" },
+	{ id = 0, len = 11.7, text = "Руку… дай руку… пожалуйста… холодно… помоги мне!.." },
 }
-LastWords.en = {
-	{ id = 0, text = "I can't feel my hands… is it bad?" },
-	{ id = 0, text = "Tell them… I held the door." },
-	{ id = 0, text = "So that's it, then… quiet at last." },
+LastWords.en = { -- deliverables/voices/en-1…3.mp3
+	{ id = 0, len = 14.1, text = "It hurts… it hurts so bad… don't go… please, don't leave me…" },
+	{ id = 0, len = 15.1, text = "I don't want to… no, no… I'm scared… oh God, I'm so scared…" },
+	{ id = 0, len = 12.1, text = "My hand… hold my hand… please… it's cold… help me!.." },
 }
-LastWords.ar = {
-	{ id = 0, text = "أشعر بالبرد… لا تتركني وحدي." },
-	{ id = 0, text = "قل لأمي إنني لم أخف." },
-	{ id = 0, text = "انتهى كل شيء… دعني أرتاح." },
+LastWords.ar = { -- deliverables/voices/ar-1…3.mp3
+	{ id = 0, len = 13.7, text = "يؤلمني… يؤلمني كثيرًا… لا تذهب… أرجوك، لا تتركني…" },
+	{ id = 0, len = 11.6, text = "أنا لا أريد… لا، لا… أنا خائف… يا رب، أنا خائف جدًا…" },
+	{ id = 0, len = 15.8, text = "يدي… أمسك يدي… أرجوك… أشعر بالبرد… ساعدني!.." },
 }
 LastWords.Order = { "ru", "en", "ar" }
 
