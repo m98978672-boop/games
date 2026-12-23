@@ -17,7 +17,7 @@ for _, c in { { "SMG", "пистолет-пулемёт" }, { "AR", "автом�
 end
 local guns = {}
 for id, def in Weapons.List do
-	if def.Slot == nil and def.Class ~= "Bomb" and def.Class ~= "Grenade" and def.Class ~= "Medic" and not def.IsVest and def.Price > 0 then
+	if def.Slot == nil and def.Class ~= "Bomb" and def.Class ~= "Grenade" and def.Class ~= "Medic" and not def.IsVest and not def.Film and def.Price > 0 then
 		table.insert(guns, id)
 	end
 end

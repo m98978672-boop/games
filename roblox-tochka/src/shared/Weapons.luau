@@ -286,6 +286,15 @@ add("DEAGLE", {
 	Shot = { 9119296692, 0.9, 1 }, Info = "Бьёт как винтовка, лягается так же.",
 })
 
+-- Обрез есть только на редких картах по мотивам кино
+list.OBREZ = {
+	Id = "OBREZ", Team = "T", Cat = 1, Class = "Shotgun", Name = "Обрез", Caliber = "12×70", Price = 600, Film = true,
+	Damage = 16, Pellets = 9, Spread = 5.2, Rpm = 260, Auto = false, Mag = 2, Reserve = 24, Speed = 360, Pen = 0.25,
+	Hip = 2.2, Aim = 0.9, Kick = { 5.2, 1.6, 3 }, Weight = 1, AimTime = 0.14, Reload = { 0.7, 0.9 }, Load = { 0.4, 0.45, 0.35 },
+	Style = "shell", BoltHand = "R",
+	Shot = { 9112912379, 0.92, 1.1 }, Info = "Двустволка, которой укоротили жизнь. Два выстрела в упор — и нужно бежать.",
+}
+
 list.CASE = {
 	Id = "CASE", Team = "T", Cat = 0, Class = "Bomb", Name = "Портфель", Caliber = "", Price = 0,
 	Damage = 0, Rpm = 60, Auto = false, Mag = 0, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
@@ -353,6 +362,37 @@ table.insert(order.G[5], "BANDAGE")
 Weapons.List = list
 Weapons.Vests = vests
 Weapons.Order = order
+
+-- Что продают команде. На кино-картах выбор свой: стволы того времени и одинаковые для обеих сторон
+local shelves = {}
+function Weapons.shelf(team: string, arms: { string }?): { { string } }
+	if not arms then
+		return order[team]
+	end
+	local key = team .. table.concat(arms, ",")
+	local out = shelves[key]
+	if not out then
+		out = { {}, {}, {}, {}, order[team][5], order[team][6] }
+		for _, id in arms do
+			local def = list[id]
+			if def.Price > 0 or def.Team == team then
+				table.insert(out[def.Cat], id)
+			end
+		end
+		shelves[key] = out
+	end
+	return out
+end
+
+function Weapons.sold(id: string, team: string, arms: { string }?): boolean
+	for _, row in Weapons.shelf(team, arms) do
+		if table.find(row, id) then
+			return true
+		end
+	end
+	return false
+end
+
 Weapons.Default = { T = "PM", G = "GLOCK" }
 
 function Weapons.get(id: string?): any

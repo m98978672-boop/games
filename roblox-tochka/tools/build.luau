@@ -139,7 +139,7 @@ end
 local maps = Instance.new("Folder")
 maps.Name = "Maps"
 local json = {}
-for _, id in { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot", "Roadside", "District", "Airfield", "Village" } do
+for _, id in { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot", "Roadside", "District", "Airfield", "Village", "School", "Market", "Hospital", "Dacha", "Mall", "Plant", "Front", "Parking", "Rooftop", "Courtyard", "Boomer", "Brat", "Brigada" } do
 	local b = MapSource[id]()
 	toModel(id, b).Parent = maps
 	json[id] = toJson(b)

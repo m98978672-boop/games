@@ -5,6 +5,7 @@ local Room = require(script.Parent.Room)
 local Net = require(Shared.Net)
 local Rig = require(Shared.Rig)
 local Weapons = require(Shared.Weapons)
+local Maps = require(Shared.Maps)
 local Classes = require(Shared.Classes)
 local Vitals = require(Shared.Vitals)
 local Ballistics = require(Shared.Ballistics)
@@ -361,9 +362,14 @@ function Arsenal.dress(ent)
 	ent.char:SetAttribute("Armor", ent.armor)
 end
 
+local function arms(): { string }?
+	local map = Maps.get(Entities.hall.state:GetAttribute("Map"))
+	return map and map.Arms
+end
+
 function Arsenal.buy(ent, id: string): (boolean, string?)
 	local def = Weapons.any(id)
-	if not def or (def.Team and def.Team ~= ent.team) or def.Class == "Bomb" then
+	if not def or def.Class == "Bomb" or not Weapons.sold(id, ent.team, arms()) then
 		if ent.player then
 			AntiCheat.flag(ent.player, "покупка чужого оружия", 20)
 		end
@@ -440,7 +446,7 @@ end
 
 -- Боты закупаются сами
 function Arsenal.botBuy(ent)
-	local order = Weapons.Order[ent.team]
+	local order = Weapons.shelf(ent.team, arms())
 	local function try(cat, filter)
 		local pool = {}
 		for _, id in order[cat] do

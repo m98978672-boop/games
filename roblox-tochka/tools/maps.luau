@@ -28,6 +28,7 @@ local function mats(extra)
 		cloth = { { 92, 98, 74 }, "Fabric" },
 		wood = { { 120, 82, 50 }, "Wood" },
 		planks = { { 146, 108, 70 }, "WoodPlanks" },
+		fence = { { 108, 94, 72 }, "WoodPlanks" },
 		concrete = { { 142, 140, 134 }, "Concrete" },
 		concreteDark = { { 92, 92, 92 }, "Concrete" },
 		white = { { 226, 226, 220 }, "SmoothPlastic" },
@@ -1331,5 +1332,8 @@ function Maps.Lobby()
 end
 
 require("./places")(Maps, mats)
+require("./lands")(Maps)
+require("./films")(Maps)
+Maps.Kit = nil
 
 return Maps

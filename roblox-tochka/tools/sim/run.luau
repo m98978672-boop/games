@@ -443,11 +443,11 @@ Engine.input = function(dt)
 		plan.buy = nil
 		tap("B")
 		Engine.task.delay(0.2, function()
-			tap(if process.args[7] == "scope" then "Three" else "Two")
+			tap(if process.args[7] == "scope" then "Five" else "Four")
 			tap("One")
 		end)
 		Engine.task.delay(0.5, function()
-			tap("Five")
+			tap("Seven")
 			tap("One")
 		end)
 		Engine.task.delay(0.9, function()
@@ -459,7 +459,7 @@ Engine.input = function(dt)
 		end)
 		Engine.task.delay(1.4, function() -- граната: покупка и бросок уже в бою
 			tap("B")
-			tap("Six")
+			tap("Eight")
 			tap("One")
 			tap("B")
 		end)
@@ -624,15 +624,15 @@ if process.args[7] == "care" then
 	tap("B")
 	run(0.2)
 	tap("One")
-	tap("One")
+	tap("Two")
 	run(0.5)
 	local spent = cash - me.money
 	check("покупка", spent > 0, spent)
 	tap("R")
 	run(0.5)
 	check("возврат денег", me.money == cash, me.money)
-	check("вернулось прежнее", me.inv[1] == nil or me.inv[1].id ~= "PPSH")
-	tap("Five")
+	check("вернулось прежнее", me.inv[2].id == W.Default[me.team])
+	tap("Seven")
 	run(0.1)
 	tap("Four")
 	run(0.4)
@@ -946,7 +946,7 @@ if process.args[7] == "care" then
 
 	-- стекло и копоть
 	local pane, area = nil, 0
-	for _, d in Engine.workspace.Map.Geometry:GetChildren() do
+	for _, d in Engine.workspace.Hall1.Map.Geometry:GetChildren() do
 		if d.ClassName == "Part" and d.Material == Enum.Material.Glass and not d:GetAttribute("Liquid") then
 			local s = d.Size
 			local thin = math.min(s.X, s.Y, s.Z)
@@ -958,7 +958,7 @@ if process.args[7] == "care" then
 	if pane then
 		local function left()
 			local n = 0
-			for _, d in Engine.workspace.Map.Geometry:GetChildren() do
+			for _, d in Engine.workspace.Hall1.Map.Geometry:GetChildren() do
 				n += if d._name == "Shard" and (d.Position - pane.Position).Magnitude < 12 then 1 else 0
 			end
 			return n
@@ -1301,7 +1301,7 @@ while Engine.time < limit do
 		end
 		if phase == "Live" and (dumped.n or 0) < 14 and Engine.time > (dumped.next or 0) then
 			local cam = Engine.workspace.CurrentCamera.CFrame
-			for _, other in Engine.workspace.Characters:GetChildren() do
+			for _, other in Engine.workspace.Hall1.Characters:GetChildren() do
 				if other ~= State.char and (other:GetAttribute("HP") or 0) > 0 then
 					local d = other.PrimaryPart.Position - cam.Position
 					local side = other:GetAttribute("Team") ~= State.char:GetAttribute("Team")

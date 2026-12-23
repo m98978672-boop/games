@@ -94,7 +94,7 @@ local function check(id: string)
 end
 
 local bad = 0
-for _, id in (if ... then { ... } else { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot", "Roadside", "District", "Airfield", "Village" }) do
+for _, id in (if ... then { ... } else { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot", "Roadside", "District", "Airfield", "Village", "School", "Market", "Hospital", "Dacha", "Mall", "Plant", "Front", "Parking", "Rooftop", "Courtyard", "Boomer", "Brat", "Brigada" }) do
 	bad += check(id)
 end
 print("проблемных линий: " .. bad)

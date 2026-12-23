@@ -27,11 +27,11 @@ Maps.Modes = {
 }
 Maps.ModeOrder = { "Bomb", "Hold", "Elim", "Case", "Duel", "Siege", "War" }
 
-Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot" }
-Maps.Big = { "District", "Airfield", "Village" } -- 15 на 15
-Maps.Duel = {} -- один на один
-Maps.War = {} -- 20 на 20
-Maps.Film = {} -- редкие карты по мотивам кино: появляются и пропадают сами, см. Films
+Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot", "School", "Market", "Hospital", "Dacha", "Mall" }
+Maps.Big = { "District", "Airfield", "Village", "Plant" } -- 15 на 15
+Maps.Duel = { "Parking", "Rooftop", "Courtyard" } -- один на один
+Maps.War = { "Front" } -- 20 на 20
+Maps.Film = { "Boomer", "Brat", "Brigada" } -- редкие карты по мотивам кино: появляются и пропадают сами, см. Films
 Maps.All = table.clone(Maps.Order)
 for _, id in Maps.Big do
 	table.insert(Maps.All, id)
@@ -150,6 +150,126 @@ Maps.List = {
 			ClockTime = 17.2, Brightness = 2.3, Ambient = rgb(104, 96, 88), OutdoorAmbient = rgb(136, 126, 114), Exposure = 0.05,
 			Air = { Density = 0.27, Offset = 0.12, Color = rgb(226, 196, 156), Decay = rgb(140, 108, 90), Glare = 0.35, Haze = 1.7 },
 			Grade = { Tint = rgb(255, 242, 224), Contrast = 0.14, Saturation = -0.02 },
+		},
+	},
+	School = {
+		Name = "Школа", Info = "Сентябрьское утро: коридоры и классы, спортзал, столовая, стадион с трибуной.",
+		Main = "Bomb", Ambient = "Harbor", Weather = "None", Reverb = "City",
+		Light = {
+			ClockTime = 8.6, Brightness = 2.3, Ambient = rgb(102, 102, 106), OutdoorAmbient = rgb(138, 138, 142), Exposure = 0.05,
+			Air = { Density = 0.27, Offset = 0.1, Color = rgb(206, 206, 202), Decay = rgb(140, 132, 124), Glare = 0.25, Haze = 1.6 },
+			Grade = { Tint = rgb(255, 250, 240), Contrast = 0.13, Saturation = -0.04 },
+		},
+	},
+	Market = {
+		Name = "Рынок", Info = "Ряды под цветными навесами, крытый павильон и контейнеры. Пули навес не держит.",
+		Main = "Bomb", Ambient = "Desert", Weather = "Dust", Reverb = "City",
+		Light = {
+			ClockTime = 12.4, Brightness = 2.7, Ambient = rgb(112, 106, 98), OutdoorAmbient = rgb(146, 138, 126), Exposure = -0.05,
+			Air = { Density = 0.27, Offset = 0.1, Color = rgb(220, 206, 184), Decay = rgb(160, 136, 110), Glare = 0.25, Haze = 1.7 },
+			Grade = { Tint = rgb(255, 248, 234), Contrast = 0.14, Saturation = 0 },
+		},
+	},
+	Hospital = {
+		Name = "Больница", Info = "Заброшенный корпус в парке: длинный коридор, палаты, операционная и морг.",
+		Main = "Hold", Ambient = "Arctic", Weather = "Rain", Reverb = "City", Dark = 3,
+		Light = {
+			ClockTime = 5.4, Brightness = 0.9, Ambient = rgb(56, 64, 72), OutdoorAmbient = rgb(72, 82, 92), Exposure = 0.35,
+			Air = { Density = 0.38, Offset = 0.1, Color = rgb(138, 154, 164), Decay = rgb(74, 84, 96), Glare = 0, Haze = 2.3 },
+			Grade = { Tint = rgb(228, 244, 242), Contrast = 0.18, Saturation = -0.2 },
+		},
+	},
+	Dacha = {
+		Name = "Дачи", Info = "Шесть участков, колодец, пруд и платформа электрички. Заборы простреливаются насквозь.",
+		Main = "Bomb", Ambient = "Desert", Weather = "None", Reverb = "Plain",
+		Light = {
+			ClockTime = 18.2, Brightness = 2.2, Ambient = rgb(100, 90, 88), OutdoorAmbient = rgb(132, 118, 112), Exposure = 0.1,
+			Air = { Density = 0.26, Offset = 0.1, Color = rgb(236, 188, 146), Decay = rgb(150, 104, 92), Glare = 0.4, Haze = 1.7 },
+			Grade = { Tint = rgb(255, 240, 220), Contrast = 0.14, Saturation = 0.02 },
+		},
+	},
+	Mall = {
+		Name = "Торговый центр", Info = "Атриум с фонтаном, двенадцать магазинов, разгрузка и крытая стоянка.",
+		Main = "Hold", Ambient = "Harbor", Weather = "None", Reverb = "Hangar",
+		Light = {
+			ClockTime = 20.6, Brightness = 0.9, Ambient = rgb(66, 68, 82), OutdoorAmbient = rgb(82, 84, 102), Exposure = 0.35,
+			Air = { Density = 0.3, Offset = 0.1, Color = rgb(128, 126, 158), Decay = rgb(66, 60, 86), Glare = 0.1, Haze = 1.8 },
+			Grade = { Tint = rgb(240, 242, 255), Contrast = 0.18, Saturation = -0.04 },
+		},
+	},
+	Plant = {
+		Name = "Комбинат", Info = "Четыре цеха, резервуары, эстакада с трубами, котельная и железная дорога.",
+		Main = "Siege", Ambient = "Factory", Weather = "Embers", Reverb = "City", Big = true,
+		Light = {
+			ClockTime = 16.9, Brightness = 2, Ambient = rgb(94, 90, 90), OutdoorAmbient = rgb(126, 118, 114), Exposure = 0.08,
+			Air = { Density = 0.3, Offset = 0.1, Color = rgb(206, 178, 152), Decay = rgb(126, 94, 80), Glare = 0.25, Haze = 2 },
+			Grade = { Tint = rgb(255, 242, 226), Contrast = 0.16, Saturation = -0.1 },
+		},
+	},
+	Front = {
+		Name = "Передовая", Info = "Окопы, блиндажи, сожжённая деревня и высота с дотом. Воронки остаются до конца матча.",
+		Main = "War", Ambient = "Arctic", Weather = "Dust", Reverb = "Plain", Big = true,
+		Light = {
+			ClockTime = 7.1, Brightness = 1.7, Ambient = rgb(92, 90, 88), OutdoorAmbient = rgb(122, 120, 116), Exposure = 0.12,
+			Air = { Density = 0.38, Offset = 0.1, Color = rgb(178, 170, 156), Decay = rgb(112, 100, 90), Glare = 0.15, Haze = 2.6 },
+			Grade = { Tint = rgb(246, 240, 226), Contrast = 0.17, Saturation = -0.26 },
+		},
+	},
+	Parking = {
+		Name = "Паркинг", Info = "Подземная стоянка: колонны, машины и две стены.",
+		Main = "Duel", Ambient = "Metro", Weather = "None", Reverb = "StoneCorridor", Dark = 3,
+		Light = {
+			ClockTime = 0, Brightness = 0.6, Ambient = rgb(52, 56, 60), OutdoorAmbient = rgb(50, 54, 58), Exposure = 0.3,
+			Air = { Density = 0.24, Offset = 0.1, Color = rgb(120, 130, 136), Decay = rgb(60, 66, 74), Glare = 0, Haze = 1.1 },
+			Grade = { Tint = rgb(236, 248, 250), Contrast = 0.18, Saturation = -0.14 },
+		},
+	},
+	Rooftop = {
+		Name = "Крыша", Info = "Плоская крыша в вечернем городе: вентиляция, трубы и машинное отделение.",
+		Main = "Duel", Ambient = "Arctic", Weather = "None", Reverb = "Plain",
+		Light = {
+			ClockTime = 18.4, Brightness = 1.8, Ambient = rgb(90, 82, 96), OutdoorAmbient = rgb(120, 108, 122), Exposure = 0.18,
+			Air = { Density = 0.26, Offset = 0.1, Color = rgb(232, 170, 150), Decay = rgb(128, 86, 110), Glare = 0.4, Haze = 1.6 },
+			Grade = { Tint = rgb(255, 238, 230), Contrast = 0.15, Saturation = 0.02 },
+		},
+	},
+	Courtyard = {
+		Name = "Дворик", Info = "Тесный двор: две постройки, дерево посередине и машины.",
+		Main = "Duel", Ambient = "Harbor", Weather = "Rain", Reverb = "City",
+		Light = {
+			ClockTime = 9.4, Brightness = 1.7, Ambient = rgb(96, 100, 104), OutdoorAmbient = rgb(128, 132, 136), Exposure = 0.1,
+			Air = { Density = 0.32, Offset = 0.1, Color = rgb(178, 186, 192), Decay = rgb(110, 116, 124), Glare = 0.1, Haze = 1.9 },
+			Grade = { Tint = rgb(244, 248, 250), Contrast = 0.14, Saturation = -0.12 },
+		},
+	},
+	Boomer = {
+		Name = "Бумер", Info = "Ночная трасса, мокрый асфальт, придорожное кафе и пост. Чёрная машина стоит с включёнными фарами.",
+		Main = "Bomb", Ambient = "Arctic", Weather = "Snow", Reverb = "Plain", Dark = 3, Film = true,
+		Arms = { "KEDR", "MC21", "OBREZ", "AKM", "AK74", "SKS", "MOSIN", "RPK", "PM", "GLOCK", "TT", "APS" },
+		Light = {
+			ClockTime = 23.4, Brightness = 0.8, Ambient = rgb(46, 54, 70), OutdoorAmbient = rgb(56, 66, 88), Exposure = 0.4,
+			Air = { Density = 0.34, Offset = 0.1, Color = rgb(96, 116, 150), Decay = rgb(36, 46, 68), Glare = 0, Haze = 1.9 },
+			Grade = { Tint = rgb(214, 230, 255), Contrast = 0.22, Saturation = -0.3 },
+		},
+	},
+	Brat = {
+		Name = "Брат", Info = "Питер девяностых: канал в граните, дворы, трамвай, барахолка и клуб в бывшем цеху.",
+		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City", Film = true,
+		Arms = { "PPSH", "PPS", "MC21", "OBREZ", "AKM", "MOSIN", "SKS", "DP", "PM", "GLOCK", "TT", "M9" },
+		Light = {
+			ClockTime = 8.2, Brightness = 1.5, Ambient = rgb(88, 90, 86), OutdoorAmbient = rgb(116, 118, 112), Exposure = 0.15,
+			Air = { Density = 0.36, Offset = 0.1, Color = rgb(176, 174, 156), Decay = rgb(108, 104, 90), Glare = 0.05, Haze = 2.2 },
+			Grade = { Tint = rgb(248, 240, 212), Contrast = 0.17, Saturation = -0.34 },
+		},
+	},
+	Brigada = {
+		Name = "Бригада", Info = "Московская окраина: казино, качалка, автосалон, стройка и ларьки. Вечер, когда делят район.",
+		Main = "Hold", Ambient = "Harbor", Weather = "None", Reverb = "City", Film = true,
+		Arms = { "KEDR", "MP5", "M870", "OBREZ", "AKM", "AK74", "VAL", "SVD", "SKS", "RPK", "PM", "GLOCK", "TT", "APS", "DEAGLE" },
+		Light = {
+			ClockTime = 17.9, Brightness = 1.9, Ambient = rgb(92, 78, 72), OutdoorAmbient = rgb(122, 100, 90), Exposure = 0.12,
+			Air = { Density = 0.3, Offset = 0.1, Color = rgb(232, 160, 104), Decay = rgb(140, 78, 62), Glare = 0.45, Haze = 2 },
+			Grade = { Tint = rgb(255, 226, 190), Contrast = 0.2, Saturation = -0.12 },
 		},
 	},
 }

@@ -201,7 +201,7 @@ local function drawCards()
 		local card = play.cards[id]
 		if not card then
 			local map = Maps.get(id)
-			local b = button(play.grid, 0, 0, 232, 196, "", 1, { ClipsDescendants = true, Stroke = { C.line, 2 } }, function()
+			local b = button(play.grid, 0, 0, 220, 192, "", 1, { ClipsDescendants = true, Stroke = { C.line, 2 } }, function()
 				if not seeking() then
 					local want = wanted()
 					want[id] = if want[id] then nil else true
@@ -211,11 +211,11 @@ local function drawCards()
 			b.MouseEnter:Connect(function()
 				picked.focus = id
 			end)
-			local view = Minimap.new(b, 0, 0, 232, 128)
+			local view = Minimap.new(b, 0, 0, 220, 128)
 			Minimap.show(view, id, 90)
 			UI.text(b, 12, 131, 208, 32, map.Name, 24, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
-			local tick = UI.text(b, 194, 8, 30, 30, "✓", 24, { FontFace = F.bold, BackgroundTransparency = 0, BackgroundColor3 = C.T, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = false })
-			local film = UI.text(b, 0, 98, 232, 30, "", 17, { BackgroundTransparency = 0.25, BackgroundColor3 = C.black, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = map.Film == true })
+			local tick = UI.text(b, 182, 8, 30, 30, "✓", 24, { FontFace = F.bold, BackgroundTransparency = 0, BackgroundColor3 = C.T, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = false })
+			local film = UI.text(b, 0, 98, 220, 30, "", 17, { BackgroundTransparency = 0.25, BackgroundColor3 = C.black, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = map.Film == true })
 			card = { b = b, tick = tick, film = film, rare = map.Film == true, n = UI.text(b, 12, 162, 208, 26, "", 18, { TextColor3 = C.dim }) }
 			play.cards[id] = card
 		end
@@ -268,7 +268,7 @@ local function buildPlay()
 	play.scroll = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(16, 206), Size = UDim2.new(1, -side - 48, 1, -222), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = C.line, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = page })
 	play.grid = play.scroll
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize, grid.CellPadding = UDim2.fromOffset(232, 196), UDim2.fromOffset(10, 10)
+	grid.CellSize, grid.CellPadding = UDim2.fromOffset(220, 192), UDim2.fromOffset(10, 10)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = play.scroll
 	UI.new("UIPadding", { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2), PaddingBottom = UDim.new(0, 2), Parent = play.scroll })
@@ -777,7 +777,7 @@ function Menu.start()
 	local again = button(root, if UI.compact then 258 else 282, leaveY, 190, 46, "Начать заново", 22, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Again")
 	end)
-	UI.text(root, 90, 740, 400, 300, "WASD — ходьба, Ctrl — бег, Shift — присесть, C — лечь, Alt — шаг\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(root, 90, 716, 396, 300, "WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	if UI.compact then -- окну тесно: оно прокручивается пальцем
 		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 950), Parent = root })

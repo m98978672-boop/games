@@ -355,6 +355,9 @@ return function(Maps, mats)
 		end
 	end
 
+	-- те же детали нужны картам из lands.luau и films.luau
+	Maps.Kit = { theme = theme, blocks = blocks, woods = woods, tree = tree, house = house, sofa = sofa, desk = desk, cupboard = cupboard, bed = bed, bench = bench, parking = parking, road = road, path = path, fence = fence, bin = bin, hoops = hoops, playground = playground, garage = garage, openGarage = openGarage, block = block }
+
 	-- ДВОР -------------------------------------------------------------------------------------
 	-- Обычный двор пятиэтажек: дома по периметру, посередине площадка, вдоль домов машины.
 
