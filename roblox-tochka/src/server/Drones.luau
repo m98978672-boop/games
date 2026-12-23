@@ -185,9 +185,13 @@ function Drones.near(pos: Vector3, team: string, reach: number): Vector3?
 end
 
 -- Пуля попала в корпус
-Bullets.struck = function(part: Instance)
+Drones.downed = function(_ent) end
+Bullets.struck = function(part: Instance, by)
 	for _, d in live do
 		if d.part == part then
+			if by and by.team ~= d.ent.team then
+				Drones.downed(by)
+			end
 			finish(d, true)
 			return
 		end

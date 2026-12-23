@@ -21,6 +21,7 @@ Damage.Hit = Signal.new() -- (attacker, ent, info)
 Damage.Active = false -- урон проходит только во время раунда
 
 -- Уронить оружие погибшего. Подставляет Match, чтобы модули не ссылались друг на друга по кругу
+Damage.helped = function(_ent) end -- помог выбить врага
 Damage.drop = function(_ent): boolean
 	return false
 end
@@ -174,6 +175,7 @@ local function die(ent, info, overkill: number)
 	end
 	if helper then
 		helper.assists += 1
+		Damage.helped(helper)
 		Entities.sync(helper)
 	end
 	Entities.sync(ent)
@@ -341,7 +343,7 @@ function Damage.apply(ent, info)
 		if attacker.player and info.cause ~= "Bleed" then
 			Net.to(attacker.player, "Confirm", zone, killed, armored)
 		end
-		Damage.Hit:Fire(attacker, ent, info)
+		Damage.Hit:Fire(attacker, ent, info, amount)
 	end
 	if killed then
 		if info.cause == "Bleed" then

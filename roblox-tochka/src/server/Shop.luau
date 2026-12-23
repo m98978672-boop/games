@@ -110,7 +110,10 @@ function ACTIONS.Case(player, data, id)
 		return
 	end
 	data.coins -= case.Price
-	local skin = Skins.roll(case, rng)
+	local row = (data.luck[id] or 0) + 1
+	local skin = Skins.roll(case, rng, row >= Config.Shop.Pity)
+	local rarity = Skins.rarity(skin)
+	data.luck[id] = if rarity == "Epic" or rarity == "Legend" then 0 else row
 	Profile.give(player, skin, 1)
 	Net.to(player, "Shop", "Case", skin, id)
 	return true
@@ -169,6 +172,46 @@ function Shop.pay(ent, amount: number)
 		data.coins += sum
 		ent.earned = (ent.earned or 0) + sum
 		Profile.touch(ent.player)
+	end
+end
+
+-- Первый вход за сутки. Пропустил день — счёт дней подряд начинается заново
+function Shop.daily(player: Player)
+	local data = Profile.get(player)
+	local today = os.time() // 86400
+	if not data or data.gift.day >= today then
+		return
+	end
+	local S = Config.Shop
+	data.gift.row = if data.gift.day == today - 1 then math.min(S.DailyMax, data.gift.row + 1) else 1
+	data.gift.day = today
+	local sum = S.Daily + (data.gift.row - 1) * S.DailyStep
+	data.coins += sum
+	Net.to(player, "Announce", ("Награда за вход: %d жетонов"):format(sum), ("Дней подряд: %d"):format(data.gift.row), "G")
+	Profile.changed(player)
+end
+
+-- Первая победа дня
+function Shop.first(ent)
+	local data = ent.player and Profile.get(ent.player)
+	local today = os.time() // 86400
+	if data and data.gift.win < today then
+		data.gift.win = today
+		data.coins += Config.Shop.First
+		Net.to(ent.player, "Announce", "Первая победа дня", ("Награда: %d жетонов"):format(Config.Shop.First), "G")
+	end
+end
+
+-- Счётчик на облике: сколько врагов выбито с ним
+function Shop.tally(ent, gun: string)
+	local data = ent.player and Profile.get(ent.player)
+	local skin = data and data.wear[gun]
+	if skin then
+		local n = (data.tally[skin] or 0) + 1
+		data.tally[skin] = n
+		if ent.char then
+			ent.char:SetAttribute("Tally", n)
+		end
 	end
 end
 

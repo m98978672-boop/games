@@ -129,7 +129,7 @@ end
 
 -- Кейсы: доля каждой редкости в процентах. Показывается игроку до открытия.
 Skins.Cases = {
-	{ Id = "Field", Name = "Полевой кейс", Price = 400, Odds = { Common = 70, Rare = 25, Epic = 4.5, Legend = 0.5 }, Color = rgb(96, 104, 72) },
+	{ Id = "Field", Name = "Полевой кейс", Price = 500, Odds = { Common = 70, Rare = 25, Epic = 4.5, Legend = 0.5 }, Color = rgb(96, 104, 72) },
 	{ Id = "Assault", Name = "Штурмовой кейс", Price = 1200, Odds = { Common = 35, Rare = 45, Epic = 17, Legend = 3 }, Color = rgb(58, 86, 116) },
 	{ Id = "Trophy", Name = "Трофейный кейс", Price = 3500, Odds = { Common = 0, Rare = 40, Epic = 45, Legend = 15 }, Color = rgb(132, 58, 44) },
 }
@@ -143,7 +143,12 @@ function Skins.case(id: string): any
 	return nil
 end
 
-function Skins.roll(case, rng: Random): string
+-- sure — облик не ниже особого: так кейс платит за долгое невезение
+function Skins.roll(case, rng: Random, sure: boolean?): string
+	if sure then
+		local pool = Skins.ByRarity[if rng:NextNumber() * 100 < case.Odds.Legend then "Legend" else "Epic"]
+		return pool[rng:NextInteger(1, #pool)]
+	end
 	local x = rng:NextNumber() * 100
 	for _, rarity in { "Legend", "Epic", "Rare", "Common" } do
 		x -= case.Odds[rarity]

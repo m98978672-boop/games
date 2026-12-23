@@ -33,6 +33,9 @@ local Drones = require(Server.Drones)
 local Chat = require(Server.Chat)
 local Tanks = require(Server.Tanks)
 local Rescue = require(Server.Rescue)
+local Tasks = require(Server.Tasks)
+local Board = require(Server.Board)
+local Learn = require(Server.Learn)
 
 local Match = {}
 local M = Config.Match
@@ -46,6 +49,7 @@ local votes: { [Player]: { map: string?, mode: string? } } = {}
 local score = { T = 0, G = 0 }
 local lossRow = { T = 0, G = 0 }
 local buyUntil = 0
+local again: { [Player]: boolean }? = nil -- одиночка попросил начать тот же матч сначала
 local rules = { size = Config.Bots.TeamSize, wins = M.WinsToFinish, swap = M.SwapAfter, time = M.RoundTime, drones = false }
 
 local function setPhase(name: string, len: number)
@@ -261,6 +265,7 @@ end
 local function countAlive()
 	state:SetAttribute("AliveT", #Entities.living("T"))
 	state:SetAttribute("AliveG", #Entities.living("G"))
+	state:SetAttribute("Alone", humansPlaying() == 1)
 end
 
 -- Команды меняются сторонами. Счёт переходит вместе с людьми, закупка начинается заново
@@ -313,7 +318,10 @@ local function playRound(mode: string, round: number)
 			end)
 		end
 	end
-	task.wait(M.FreezeTime)
+	local thaw = os.clock() + M.FreezeTime
+	while os.clock() < thaw and not again do
+		task.wait(0.1)
+	end
 
 	freezeAll(false)
 	Damage.Active = true
@@ -326,7 +334,7 @@ local function playRound(mode: string, round: number)
 	while not winner do
 		task.wait(0.1)
 		countAlive()
-		if humansPlaying() == 0 then
+		if humansPlaying() == 0 or again then
 			return nil
 		end
 		winner, reason = Objective.outcome(os.clock() >= endAt)
@@ -346,16 +354,24 @@ local function playRound(mode: string, round: number)
 		if ent.team == winner then
 			Entities.pay(ent, M.WinMoney)
 			Shop.pay(ent, Config.Shop.Round)
+			Tasks.did(ent, "Round")
 		elseif ent.team == loser then
+			Shop.pay(ent, Config.Shop.Lost)
 			Entities.pay(ent, M.LossMoney + (lossRow[loser] - 1) * 400)
 		end
 		ent.kept = ent.alive
+		if ent.alive and not ent.out then
+			Tasks.did(ent, "Live")
+		end
 	end
 	showScore()
 	state:SetAttribute("Winner", winner)
 	state:SetAttribute("Reason", reason)
 	setPhase("RoundEnd", M.RoundEndTime)
-	task.wait(M.RoundEndTime)
+	local stop = os.clock() + M.RoundEndTime
+	while os.clock() < stop and not again do
+		task.wait(0.1)
+	end
 	Arsenal.canFire = false
 	return winner
 end
@@ -368,14 +384,23 @@ local function finish(champion: string)
 		end
 		if ent.player and ent.team then
 			Shop.pay(ent, Config.Shop.Match + if ent.team == champion then Config.Shop.Win else 0)
+			Tasks.did(ent, "Match")
+			if ent.team == champion then
+				Tasks.did(ent, "Win")
+				Shop.first(ent)
+			end
 			Profile.addMatch(ent, ent.team == champion)
 		end
 	end
 	state:SetAttribute("Winner", champion)
 	state:SetAttribute("Best", best and best.name or "")
 	state:SetAttribute("BestKills", best and best.kills or 0)
+	Learn.save()
 	setPhase("MatchEnd", M.MatchEndTime)
-	task.wait(M.MatchEndTime)
+	local stop = os.clock() + M.MatchEndTime
+	while os.clock() < stop and not again and humansPlaying() > 0 do
+		task.wait(0.2)
+	end
 end
 
 local function cleanUp()
@@ -403,6 +428,7 @@ local function cleanUp()
 	table.clear(votes)
 	World.unload()
 	state:SetAttribute("Map", "")
+	state:SetAttribute("Alone", false)
 end
 
 local function playMatch(map: string, mode: string)
@@ -414,6 +440,7 @@ local function playMatch(map: string, mode: string)
 	state:SetAttribute("Wins", rules.wins)
 	setPhase("Loading", M.LoadTime)
 	World.load(map)
+	Learn.load(map)
 	score.T, score.G, lossRow.T, lossRow.G = 0, 0, 0, 0
 	showScore()
 	for _, ent in Entities.list do
@@ -592,6 +619,27 @@ local function bindRemotes()
 		end
 	end)
 
+	-- Начать матч заново может только тот, кто играет один с ботами
+	bind("Again", { rate = 1, burst = 3, args = {} }, function(player)
+		local ent = entity(player)
+		local phase = state:GetAttribute("Phase")
+		if ent and ent.team and humansPlaying() == 1 and phase ~= "Lobby" and phase ~= "Loading" then
+			again = { [player] = true }
+		end
+	end)
+
+	bind("Tell", { rate = 0.6, burst = 4, args = { "text" } }, function(player, text)
+		local ent = entity(player)
+		if ent and ent.team and Chat.allow(player, "@" .. text) then
+			Bots.hear(ent, text)
+			Tasks.did(ent, "Order")
+		end
+	end)
+
+	bind("Board", { rate = 1, burst = 5, args = { "string", "string?", "text?" } }, function(player, what, id, text)
+		Board.act(player, what, id, text)
+	end)
+
 	bind("Heal", { rate = 2, burst = 4, args = { "boolean" } }, function(player, on)
 		local ent = entity(player)
 		if ent and on then
@@ -646,6 +694,7 @@ local function bindRemotes()
 		if ent and ent.team and Phrases.List[index] and Chat.allow(player, "#" .. index) then
 			Bots.say(ent, index)
 			Bots.order(ent, index)
+			Tasks.did(ent, "Order")
 		end
 	end)
 
@@ -691,9 +740,35 @@ function Match.start()
 
 	Profile.start()
 	Shop.start()
+	Tasks.start()
+	Board.start()
 	Arsenal.skinOf = Profile.skin
 	Care.paid = function(ent)
 		Shop.pay(ent, Classes.Medic.Coins)
+	end
+	Care.saved = function(ent)
+		Shop.pay(ent, Config.Shop.Save)
+		Tasks.did(ent, "Save")
+	end
+	Care.selfDone = function(ent)
+		Tasks.did(ent, "Heal")
+	end
+	Care.carried = function(ent)
+		Tasks.did(ent, "Carry")
+	end
+	Objective.done = function(ent)
+		Shop.pay(ent, Config.Shop.Objective)
+		Tasks.did(ent, "Objective")
+	end
+	Drones.downed = function(ent)
+		Tasks.did(ent, "Drone")
+	end
+	Bullets.broke = function(ent)
+		Tasks.did(ent, "Smash")
+	end
+	Damage.helped = function(ent)
+		Shop.pay(ent, Config.Shop.Assist)
+		Tasks.did(ent, "Assist")
 	end
 	Damage.drop = Drops.fromBody
 	Arsenal.reclaim = Drops.reclaim
@@ -712,6 +787,11 @@ function Match.start()
 				end
 			end
 			Shop.pay(killer, Config.Shop.Kill + if info.zone == "Head" then Config.Shop.Head else 0)
+			Learn.saw(killer, ent)
+			Tasks.killed(killer, ent, info)
+			if info.def then
+				Shop.tally(killer, info.def.Id)
+			end
 		end
 		Objective.dropFrom(ent)
 		ent.kept = false
@@ -723,7 +803,13 @@ function Match.start()
 			end
 		end)
 	end)
-	Damage.Hit:Connect(function(attacker, _ent, info)
+	Damage.Hit:Connect(function(attacker, ent, info, amount)
+		if attacker.player and attacker.team ~= ent.team then
+			Tasks.did(attacker, "Damage", math.floor(amount or 0))
+			if info.cause == "Bullet" and info.zone ~= "Head" and info.zone ~= "Chest" and info.zone ~= "Stomach" then
+				Tasks.did(attacker, "Limb")
+			end
+		end
 		if attacker.player and info.cause == "Bullet" then
 			AntiCheat.hit(attacker.player, info.zone, false)
 		end
@@ -733,6 +819,7 @@ function Match.start()
 		if not Entities.byPlayer[player] then
 			Entities.addPlayer(player)
 			Profile.load(player)
+			Shop.daily(player)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
@@ -748,7 +835,10 @@ function Match.start()
 	for _, player in Players:GetPlayers() do
 		if not Entities.byPlayer[player] then
 			Entities.addPlayer(player)
-			task.spawn(Profile.load, player)
+			task.spawn(function()
+				Profile.load(player)
+				Shop.daily(player)
+			end)
 		end
 	end
 
@@ -773,7 +863,20 @@ function Match.start()
 
 	task.spawn(function()
 		while true do
-			local map, mode = lobby()
+			local map, mode = state:GetAttribute("Last") or "", state:GetAttribute("LastMode") or ""
+			local wish = again
+			again = nil
+			local ready = false
+			for _, ent in Entities.list do -- лобби пропускаем: матч тот же, игрок тот же
+				if wish and ent.player and wish[ent.player] then
+					ent.ready, ready = true, true
+				end
+			end
+			if not ready or not Maps.get(map) then
+				map, mode = lobby()
+			end
+			state:SetAttribute("Last", map)
+			state:SetAttribute("LastMode", mode)
 			local ok, err = pcall(playMatch, map, mode)
 			if not ok then
 				warn("[Матч] остановлен из-за ошибки: " .. tostring(err))

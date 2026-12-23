@@ -164,6 +164,8 @@ local function valid(value: any, kind: string): boolean
 		return point(value) and math.abs(value.Magnitude - 1) < 0.02
 	elseif kind == "string" then
 		return type(value) == "string" and #value <= 64
+	elseif kind == "text" then -- набранное руками: кириллица занимает два байта на букву
+		return type(value) == "string" and #value <= 400 and utf8.len(value) ~= nil
 	elseif kind == "boolean" then
 		return type(value) == "boolean"
 	elseif kind == "table" then

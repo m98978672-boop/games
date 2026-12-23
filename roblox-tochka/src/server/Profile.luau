@@ -29,6 +29,8 @@ local function fresh()
 		wins = 0, matches = 0, kills = 0, deaths = 0, heads = 0, settings = {},
 		coins = Config.Shop.Start, skins = {}, wear = {}, outfits = {}, outfit = {}, bids = {}, sales = {},
 		class = "Assault", classes = {}, jammer = 1,
+		quests = { day = 0, n = {}, closed = 0, streak = 0 }, ideas = { day = 0, votes = {} },
+		gift = { day = 0, row = 0, win = 0 }, luck = {}, tally = {},
 	}
 end
 
@@ -198,6 +200,7 @@ local LIMITS = { sens = { 0.05, 3 }, fov = { 70, 100 }, volume = { 0, 1 }, edge 
 local FLAGS = { "fluids", "cross", "marks", "bob" }
 local Lang = require(Shared.Lang)
 
+local GRAPHICS = { auto = true, low = true, mid = true, high = true }
 function Profile.setSettings(player: Player, raw)
 	local data = cache[player]
 	if not data then
@@ -217,6 +220,9 @@ function Profile.setSettings(player: Player, raw)
 	end
 	if type(raw.lang) == "string" and Lang.Names[raw.lang] then
 		out.lang = raw.lang
+	end
+	if type(raw.graphics) == "string" and GRAPHICS[raw.graphics] then
+		out.graphics = raw.graphics
 	end
 	data.settings = out
 	dirty[player] = true

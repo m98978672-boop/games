@@ -30,6 +30,8 @@ local Med = Classes.Medic
 
 -- Жетоны медику платит Match: здесь о магазине не знают
 Care.paid = function(_ent) end
+Care.selfDone = function(_ent) end -- перевязал себя
+Care.carried = function(_ent) end -- вынес раненого и положил
 -- Боты на слух идут к крику. Подставляет Bots
 Care.cried = function(_ent) end
 -- Кого спасли: для заданий
@@ -137,7 +139,7 @@ function Care.use(ent): boolean
 	end
 	local mate = Care.fallenNear(ent, C.Reach)
 	if not mate then
-		if ent.class == "Medic" and (ent.bandages or 0) > 0 then
+		if (ent.class == "Medic" or ent.asked) and (ent.bandages or 0) > 0 then -- asked — бота попросили в чате
 			mate = Care.hurtNear(ent, Med.Reach)
 			if mate then
 				mate.treater, mate.treatUntil = ent, os.clock() + Med.Treat + 0.5
@@ -229,6 +231,7 @@ local function stepUse(ent, now: number)
 		end
 	else
 		Damage.treat(ent, math.max(ent.hp, math.min(C.HealCap, ent.hp + C.HealHp)), 0.65)
+		Care.selfDone(ent)
 	end
 	Arsenal.sync(ent)
 end
@@ -255,7 +258,7 @@ function Care.grab(ent, id: string): boolean
 			if not at or (at - ent.root.Position).Magnitude > C.Reach + (if body.alive then 1 else 7) then
 				return false
 			end
-			ent.drag = { ent = body, shield = false, till = now + C.DragTime }
+			ent.drag = { ent = body, shield = false, till = now + C.DragTime, start = ent.root.Position }
 			body.carrier = ent
 			if body.alive then
 				local weld = Instance.new("Weld")
@@ -349,6 +352,9 @@ function Care.settle(ent, load, tired: boolean?)
 			body.root.AssemblyLinearVelocity = Vector3.zero
 			body.hum.PlatformStand = false
 			body.root.Massless = false
+			if load.start and (at - load.start).Magnitude > 25 and body.team == ent.team then
+				Care.carried(ent)
+			end
 			body.root.RootPriority = 0
 			own(body)
 			if body.player then

@@ -27,7 +27,8 @@ local FALLOFF = {
 	Rifle = { 220, 700, 0.85 },
 }
 
-Bullets.struck = function(_part: Instance) end -- пуля попала в дрон, см. Drones
+Bullets.broke = function(_ent) end -- пуля что-то разбила
+Bullets.struck = function(_part: Instance, _by) end -- пуля попала в дрон, см. Drones
 
 local active = {}
 
@@ -119,13 +120,15 @@ local function advance(b, dt: number)
 			end
 			from = hit.pos + dir * 0.05
 		elseif wall and wall.Instance.Name == "Drone" then
-			Bullets.struck(wall.Instance)
+			Bullets.struck(wall.Instance, b.ent)
 			b.dead = true
 			return
 		elseif wall then
 			local force = b.def.Damage * b.energy
 			local vessel = Tanks.of(wall.Instance)
-			Smash.hit(wall.Instance, wall.Position, dir, force)
+			if Smash.hit(wall.Instance, wall.Position, dir, force) then
+				Bullets.broke(b.ent)
+			end
 			if vessel then
 				Tanks.hit(wall.Instance, wall.Position, wall.Normal, force, b.ent)
 			elseif wall.Normal.Y > 0.7 then

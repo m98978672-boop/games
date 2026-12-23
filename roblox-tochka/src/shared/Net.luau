@@ -32,11 +32,14 @@ local CHANNELS = {
 	Shield = RELIABLE,
 	Plea = RELIABLE,
 	Yield = RELIABLE,
+	Tell = RELIABLE,
+	Again = RELIABLE,
 	DroneMove = FAST,
 	-- в обе стороны
 	Pulse = RELIABLE,
 	Drone = RELIABLE,
 	Shop = RELIABLE,
+	Board = RELIABLE,
 	-- сервер → клиент
 	Shot = FAST,
 	BodyHit = RELIABLE,

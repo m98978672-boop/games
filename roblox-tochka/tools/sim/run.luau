@@ -740,6 +740,74 @@ if process.args[7] == "care" then
 	run(0.4)
 	check("отпустил", me.drag == nil)
 
+	-- просьбы ботам своими словами
+	do
+		local Ear = serverRequire(serverFolder:FindFirstChild("Ear"))
+		for _, t in {
+			{ "за мной", "Follow" }, { "ИДИТЕ ВСЕ НА Б", "SiteB", "all" }, { "Гром, стой тут", "Stay", "Гром" }, { "Гранит кинь дым", "Smoke", "Гранит" },
+			{ "не стреляй", "CeaseFire" }, { "где враг?", "Where" }, { "ты где", "Position" }, { "вылечи меня пж", "Heal" }, { "ставь бомбу на а", "Plant" },
+			{ "go to a site", "SiteA" }, { "cover me", "Follow" }, { "красавчик!", "Thanks" }, { "Щит", "What", "Щит" }, { "я люблю чай", nil }, { "Сокол го на А", "SiteA", "Сокол" }, { "отойдите назад", "Retreat" },
+		} do
+			local what, who = Ear.parse(t[1], { "Гром", "Гранит", "Щит", "Сокол" })
+			check("понял «" .. t[1] .. "»", what == t[2] and who == t[3], `{what} {who}`)
+		end
+		local near = mate()
+		net.Tell:FireServer("иди за мной")
+		run(0.4)
+		net.Tell:FireServer("дай оружие")
+		run(0.3)
+		check("просьба через канал не сломала ботов", near == nil or near.alive)
+	end
+	-- задания и доска
+	do
+		local Quests, Lang = serverRequire(shared:FindFirstChild("Quests")), serverRequire(shared:FindFirstChild("Lang"))
+		local good, pay = 0, 0
+		for i = 1, Quests.Total do
+			good += if Quests.at(i) then 1 else 0
+		end
+		local short, seen, twins, most, least = 0, {}, 0, 0, 1e9
+		for i = 1, Quests.Sets do
+			local set, sum, ids = Quests.set(i), Quests.Bonus, {}
+			short += if #set < 5 then 1 else 0
+			for _, q in set do
+				sum += q.Pay
+				table.insert(ids, q.Id)
+				local a, b = Quests.text(q, Lang)
+				if i <= 4 then
+					print("     ", i, a, b, q.Pay)
+				end
+			end
+			table.sort(ids)
+			local k = table.concat(ids, ",")
+			twins += if seen[k] then 1 else 0
+			seen[k] = true
+			pay += sum
+			most, least = math.max(most, sum), math.min(least, sum)
+		end
+		check("200 наборов по 5+ заданий, без повторов", short == 0 and twins == 0, `годных заданий {good} из {Quests.Total}, коротких {short}, повторов {twins}, награда {least}–{most}, в среднем {pay // Quests.Sets}`)
+		local Tasks, Profile = serverRequire(serverFolder:FindFirstChild("Tasks")), serverRequire(serverFolder:FindFirstChild("Profile"))
+		local data = Profile.get(me.player)
+		local coins = data.coins
+		for _, q in Quests.ofDay(Quests.today()) do
+			Tasks.did(me, q.Deed, 100000, { gun = q.Tool.Id, class = if q.Tool.Kind == "Gun" then W.List[q.Tool.Id].Class else q.Tool.Id, ways = { [q.Way.Kind] = true } })
+		end
+		local open = 0
+		for i, q in Quests.ofDay(Quests.today()) do
+			open += if data.quests.n[i] < q.Need and q.Way.Kind ~= "Map" and q.Way.Kind ~= "Mode" then 1 else 0
+		end
+		check("задания засчитаны и оплачены", open == 0 and data.coins > coins, data.coins - coins)
+		data.matches = 5
+		me.player.AccountAge = 400
+		net.Board:FireServer("Add", "1.1.1")
+		run(1)
+		check("идея на доске и мой голос", data.ideas.votes["1.1.1"] == true)
+		net.Board:FireServer("Vote", "1.1.1")
+		run(1)
+		check("голос снят", data.ideas.votes["1.1.1"] == nil)
+		net.Board:FireServer("Add", "9.9.9")
+		run(9)
+	end
+
 	-- задержка: повторное нажатие огня устраняет её
 	run(0.6)
 	do

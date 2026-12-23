@@ -18,6 +18,7 @@ local QuickChat = {}
 local C, F = UI.C, UI.F
 local root, screen, panel, box, log
 local order = 0
+local heardAt = 0 -- когда чат Roblox последний раз вернул моё сообщение
 
 function QuickChat.open(on: boolean)
 	if on == State.chat then
@@ -67,9 +68,14 @@ local function push(who: string, team: string?, text: string, tag: string)
 end
 
 local function sendTyped(text: string)
-	text = text:sub(1, 120)
+	local cut = utf8.offset(text, 101) -- по буквам, а не по байтам: кириллица занимает два
+	text = if cut then text:sub(1, cut - 1) else text
 	if text:gsub("%s", "") == "" then
 		return
+	end
+	-- боты слышат просьбу напрямую, даже если чат Roblox у игрока закрыт
+	if State.team() then
+		Net.send("Tell", text)
 	end
 	local channels = TextChatService:FindFirstChild("TextChannels")
 	local general = channels and channels:FindFirstChild("RBXGeneral") :: any
@@ -80,6 +86,12 @@ local function sendTyped(text: string)
 			end)
 		end)
 	end
+	local sent = os.clock()
+	task.delay(1.5, function() -- чат закрыт: покажем хотя бы себе, что просьба ушла ботам
+		if heardAt < sent and State.team() then
+			push(State.player.DisplayName, State.team(), text, Lang.t("ботам"))
+		end
+	end)
 end
 
 function QuickChat.start()
@@ -103,7 +115,7 @@ function QuickChat.start()
 		end)
 	end
 	box = UI.new("TextBox", {
-		Position = UDim2.fromOffset(12, 420), Size = UDim2.fromOffset(406, 42), BackgroundTransparency = 0, BackgroundColor3 = C.panel, PlaceholderText = "Enter — свой текст для всех",
+		Position = UDim2.fromOffset(12, 420), Size = UDim2.fromOffset(406, 42), BackgroundTransparency = 0, BackgroundColor3 = C.panel, PlaceholderText = "Enter — свой текст: боты понимают просьбы",
 		PlaceholderColor3 = C.dim, ClearTextOnFocus = true, TextXAlignment = Enum.TextXAlignment.Left, TextSize = 20, Pad = { 12, 0 }, Parent = panel,
 	})
 	box.Focused:Connect(function()
@@ -137,6 +149,9 @@ function QuickChat.start()
 		local source = message.TextSource
 		if source and message.Status == Enum.TextChatMessageStatus.Success then
 			local player = Players:GetPlayerByUserId(source.UserId)
+			if player == State.player then
+				heardAt = os.clock()
+			end
 			local team = nil
 			for _, card in State.roster:GetChildren() do
 				if card:GetAttribute("UserId") == source.UserId then

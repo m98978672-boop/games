@@ -37,6 +37,8 @@ local Drones = require(script.Parent.Drones)
 local Tanks = require(script.Parent.Tanks)
 local Rescue = require(script.Parent.Rescue)
 local Steer = require(script.Parent.Steer)
+local Learn = require(script.Parent.Learn)
+local Ear = require(script.Parent.Ear)
 
 local Bots = {}
 
@@ -453,6 +455,7 @@ local function goTo(ent, brain, goal: Vector3)
 	if brain.bad and now < brain.bad.till then
 		table.insert(avoid, { pos = brain.bad.pos, reach = 3, cost = 90 })
 	end
+	Learn.avoid(goal, (1 - brain.bold) * (if brain.rush then 0 else 1.6), avoid)
 	-- товарищи уже идут этими улицами: отряд расходится по карте, а не вытягивается в цепочку
 	local crowd = 0
 	for _, mate in Entities.living(ent.team) do
@@ -581,6 +584,14 @@ end
 local function roamSpot(ent, brain, away: Vector3?): Vector3?
 	local best, bestScore = nil, -math.huge
 	local root = ent.root.Position
+	-- место, откуда живые игроки часто выбивали врагов: сесть там самому или проверить, нет ли там человека
+	if not away and math.random() < 0.3 then
+		local nest = Learn.nest(root, 110)
+		local spot = nest and Nav.node(nest)
+		if nest and spot and flat(nest - root).Magnitude > 12 then
+			return nest
+		end
+	end
 	for _ = 1, 9 do
 		local p = Nav.random(1)
 		if p then
@@ -878,7 +889,7 @@ local function think(ent, brain, now: number)
 			brain.target = target
 			brain.fails = 0
 			local skill = Config.Bots.Skill
-			brain.reactAt = now + (0.34 - skill * 0.2 + math.random() * 0.22) * (1 + ent.stress * 0.9)
+			brain.reactAt = now + (0.34 - skill * 0.2 + math.random() * 0.22) * (1 + ent.stress * 0.9) / Learn.edge
 			-- первые пули часто идут мимо, потом бот пристреливается
 			local first = 4.1 - skill * 3.2 + ent.stress * ent.stress * 4.5
 			if ent.stress > 0.6 and math.random() < 0.4 then
@@ -1126,7 +1137,26 @@ local function think(ent, brain, now: number)
 					if gap > 13 and not brain.pathing and (not brain.path or now > (brain.trailAt or 0)) then
 						brain.trailAt = now + 1.4
 						goTo(ent, brain, order.who.root.Position)
-					elseif gap < 8 then
+					elseif gap < 8 and order.gun then
+						order.stop = 0
+						if ent.inv[1] then
+							Arsenal.equip(ent, 1)
+							task.delay(0.5, function()
+								if ent.alive and ent.slot == 1 then
+									Drops.throw(ent)
+								end
+							end)
+						end
+					elseif gap < 4.5 and order.heal then
+						drop(brain)
+						Steer.stop(brain)
+						ent.asked = true
+						local busyNow = ent.using or Care.use(ent)
+						ent.asked = nil
+						if not busyNow then
+							order.heal = nil -- лечить уже нечего или нечем
+						end
+					elseif gap < 8 and not order.heal then
 						drop(brain)
 						Steer.stop(brain)
 						if not brain.watching and now > (brain.watchAt or 0) then
@@ -1292,7 +1322,7 @@ local function shoot(ent, brain, now: number)
 		end
 		return
 	end
-	if not brain.sees or not brain.target.alive or not brain.target.root or now < (brain.reactAt or 0) or now < brain.nextShot or now < (brain.freezeUntil or 0) then
+	if not brain.sees or not brain.target.alive or not brain.target.root or now < (brain.reactAt or 0) or now < brain.nextShot or now < (brain.freezeUntil or 0) or now < (brain.muteUntil or 0) and ent.hp > 60 then
 		return
 	end
 	local eye = eyeOf(ent)
@@ -1613,6 +1643,199 @@ function Bots.order(from, index: number)
 		for _, ent in crew do
 			Damage.scare(ent, -0.3)
 		end
+	end
+end
+
+-- Сообщение своими словами: разбирает Ear, исполняет бот, к которому обратились, или ближайший
+function Bots.hear(from, text: string)
+	if not from.root then
+		return
+	end
+	local now = os.clock()
+	local crew, names = {}, {}
+	for _, mate in Entities.living(from.team) do
+		if mate.bot and mate.root and brains[mate] then
+			table.insert(crew, mate)
+			table.insert(names, mate.name)
+		end
+	end
+	table.sort(crew, function(a, b)
+		return (a.root.Position - from.root.Position).Magnitude < (b.root.Position - from.root.Position).Magnitude
+	end)
+	local what, who = Ear.parse(text, names)
+	if not what or #crew == 0 then
+		return
+	end
+	local one = crew[1]
+	for _, mate in crew do
+		if mate.name == who then
+			one = mate
+		end
+	end
+	local all = who == "all"
+	local brain = brains[one]
+	local list = if all then crew else { one }
+	local function give(ent, order, len: number)
+		order.stop = now + len
+		brains[ent].order = order
+		brains[ent].arrived = nil
+		drop(brains[ent])
+	end
+	local SAME = { SiteA = 4, SiteB = 5, Retreat = 7, Quiet = 8, Thanks = 9 }
+	if SAME[what] and (all or not who or what == "Thanks") then -- то же, что фраза рации
+		Bots.order(from, SAME[what])
+		if what == "Thanks" then
+			reply(one, 125)
+		end
+	elseif what == "SiteA" or what == "SiteB" then
+		local goal = spotIn(what, 0.8)
+		if goal then
+			brain.site = what
+			give(one, { kind = "go", goal = goal }, 40)
+			reply(one, 104)
+		end
+	elseif what == "Retreat" then
+		local points = World.spawns[from.team]
+		if #points > 0 then
+			give(one, { kind = "go", goal = points[math.random(1, #points)].Position + UP }, 14)
+			reply(one, 101)
+		end
+	elseif what == "Quiet" then
+		brain.quietUntil = now + 20
+		reply(one, 101)
+	elseif what == "Follow" then
+		for _, ent in list do
+			if Objective.bomb.carrier ~= ent or not all then
+				give(ent, { kind = "follow", who = from }, 45)
+			end
+		end
+		reply(one, if brain.target then 105 else 102)
+	elseif what == "Stay" or what == "Down" then
+		for _, ent in list do
+			give(ent, { kind = "hold" }, 30)
+		end
+		reply(one, 101)
+	elseif what == "Spread" then
+		for _, ent in list do
+			brains[ent].order = nil
+			drop(brains[ent])
+		end
+		reply(one, 101)
+	elseif what == "Attack" then
+		for _, ent in list do
+			local b = brains[ent]
+			b.order = nil
+			b.hunt = now + 20
+			b.muteUntil = nil
+			local points = World.spawns[Config.Teams[from.team].Enemy]
+			if not b.target and Objective.bomb.carrier ~= ent and #points > 0 then
+				give(ent, { kind = "go", goal = points[math.random(1, #points)].Position + UP }, 30)
+			end
+		end
+		reply(one, 132)
+	elseif what == "CeaseFire" then
+		for _, ent in list do
+			brains[ent].muteUntil = now + 12
+		end
+		reply(one, 133)
+	elseif what == "Heal" then
+		-- лечит медик, если он есть рядом, иначе тот, у кого остался бинт
+		local best = nil
+		for _, ent in crew do
+			if ent.bandages > 0 and not brains[ent].target and (not best or ent.class == "Medic" and best.class ~= "Medic") then
+				best = ent
+			end
+		end
+		if best then
+			give(best, { kind = "follow", who = from, heal = true }, 25)
+			reply(best, 118)
+		else
+			reply(one, if one.bandages > 0 then 105 else 117)
+		end
+	elseif what == "Ammo" then
+		local w, def = Arsenal.current(one)
+		reply(one, if w and def and def.Mag and (w.mag or 0) + (w.reserve or 0) < def.Mag then 114 else 113)
+	elseif what == "Status" then
+		reply(one, if one.hp > 75 then 110 elseif one.hp > 35 then 111 else 112)
+	elseif what == "Where" then
+		local near = math.huge
+		for _, ent in crew do
+			for foe, note in brains[ent].memory do
+				if foe.alive and now - note.at < 8 then
+					near = math.min(near, (note.pos - ent.root.Position).Magnitude)
+					if near == (note.pos - ent.root.Position).Magnitude then
+						one = ent
+					end
+				end
+			end
+		end
+		reply(one, if near < 90 then 108 elseif near < math.huge then 109 else 107)
+	elseif what == "Position" then
+		local at = one.root.Position
+		local a, b = World.zones.SiteA, World.zones.SiteB
+		reply(one, if (at - from.root.Position).Magnitude < 25 then 131 elseif a and (a.cf.Position - at).Magnitude < 45 then 128 elseif b and (b.cf.Position - at).Magnitude < 45 then 129 else 130)
+	elseif what == "Gun" then
+		if one.inv[1] and (one.root.Position - from.root.Position).Magnitude < 40 and not brain.target then
+			give(one, { kind = "follow", who = from, gun = true }, 12)
+			reply(one, 119)
+		else
+			reply(one, 105)
+		end
+	elseif what == "Grenade" or what == "Smoke" or what == "Flash" then
+		-- бросают туда, куда смотрит просящий
+		local look = (from.root.CFrame.Rotation * CFrame.Angles(math.max(from.state.pitch or 0, -0.2), 0, 0)).LookVector
+		local hit = workspace:Raycast(eyeOf(from), look * 90, sight)
+		local to = (if hit then hit.Position else eyeOf(from) + look * 60)
+		local thrower, slot = nil, nil
+		for _, ent in list do
+			local s = if what == "Smoke" then 5 elseif what == "Flash" then 6 else 4
+			if s and ent.inv[s] and not ent.using and not ent.reload then
+				thrower, slot = ent, s
+				break
+			end
+		end
+		local eye = thrower and eyeOf(thrower)
+		local way = eye and to - eye
+		if thrower and slot and way and Arsenal.canFire and way.Magnitude > 22 and way.Magnitude < 95 then
+			tossNade(thrower, brains[thrower], slot, (flat(way).Unit + UP * (0.05 + way.Magnitude * 0.0052)).Unit, now)
+			reply(thrower, 116)
+		else
+			reply(one, if thrower then 105 else 115)
+		end
+	elseif what == "Plant" then
+		local holder = Objective.bomb.carrier
+		if from.team == "T" and holder and holder.bot and brains[holder] then
+			local best, gap = nil, math.huge
+			for _, site in { "SiteA", "SiteB" } do
+				local zone = World.zones[site]
+				if zone and (zone.cf.Position - holder.root.Position).Magnitude < gap then
+					best, gap = site, (zone.cf.Position - holder.root.Position).Magnitude
+				end
+			end
+			Objective.plan = best or Objective.plan
+			brains[holder].order = nil
+			brains[holder].rush = true
+			drop(brains[holder])
+			reply(holder, 120)
+		else
+			reply(one, if from.team == "T" then 121 else 134)
+		end
+	elseif what == "Defuse" then
+		if from.team == "G" and Objective.bomb.state == "Planted" then
+			for _, ent in list do
+				brains[ent].order = nil
+				drop(brains[ent])
+			end
+			reply(one, 122)
+		else
+			reply(one, if from.team == "G" then 123 else 134)
+		end
+	elseif what == "Hello" then
+		reply(one, 124)
+	elseif what == "Rude" then
+		reply(one, 126)
+	else
+		reply(one, 127)
 	end
 end
 

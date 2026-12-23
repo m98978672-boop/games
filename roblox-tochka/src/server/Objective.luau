@@ -20,6 +20,7 @@ Objective.live = false
 Objective.plan = "SiteA" -- куда ведут заряд в этом раунде (для ботов)
 Objective.bomb = { state = "None" } :: any
 Objective.hold = 0
+Objective.done = function(_ent) end -- заложил или обезвредил
 Objective.yielded = nil :: string? -- команда, чей последний боец сдался
 
 local M = Config.Match
@@ -207,6 +208,7 @@ local function finishUse(ent)
 		bomb.explodeAt = os.clock() + M.BombTime
 		place(ent.root.Position, "Planted")
 		Entities.pay(ent, M.ObjectiveMoney)
+		Objective.done(ent)
 		if ent.slot == 3 then
 			Arsenal.best(ent)
 		else
@@ -218,6 +220,7 @@ local function finishUse(ent)
 		bomb.state = "Defused"
 		bomb.endsAt = 0
 		Entities.pay(ent, M.ObjectiveMoney)
+		Objective.done(ent)
 		if bomb.model then
 			bomb.model:SetAttribute("State", "Defused")
 		end

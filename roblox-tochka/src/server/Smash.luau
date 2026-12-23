@@ -217,20 +217,20 @@ local function whole(part: BasePart, kind: string, dir: Vector3): any
 end
 
 -- Пуля попала в деталь карты
-function Smash.hit(part: Instance, pos: Vector3, dir: Vector3, power: number)
+function Smash.hit(part: Instance, pos: Vector3, dir: Vector3, power: number): boolean
 	local p = part :: BasePart
 	if not p.Parent then
-		return
+		return false
 	end
 	local reach = 0.35 + math.clamp(power, 10, 130) / 110
 	local group = groups[p]
 	if group then
 		knock(group, pos, reach, dir)
-		return
+		return true
 	end
 	local kind = fragile[p]
 	if not kind then
-		return
+		return false
 	elseif kind == "glass" then
 		local s = p.Size
 		local area = s.X * s.Y * s.Z / math.min(s.X, s.Y, s.Z)
@@ -246,8 +246,11 @@ function Smash.hit(part: Instance, pos: Vector3, dir: Vector3, power: number)
 		if worn[p] > (if kind == "tile" then 45 else 110) then
 			worn[p] = nil
 			send(kind, { whole(p, kind, dir) }, dir)
+		else
+			return false
 		end
 	end
+	return true
 end
 
 -- Взрыв: в радиусе не остаётся ни стёкол, ни тонких досок
