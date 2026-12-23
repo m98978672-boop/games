@@ -48638,7 +48638,7 @@ function ZZ({
                 className: "mt-3 grid grid-cols-2 gap-2",
                 children: Cw.map(r => L.jsxs("button", {
                     type: "button",
-                    className: "btn-sm flex items-center justify-between gap-2",
+                    className: "btn flex w-full items-center justify-between gap-2 text-left text-[17px]",
                     disabled: e.me.cash < r.cost || r.id === "upg" && e.me.upg >= 3 || r.id === "armor" && e.me.armUp >= 5 || (r.id === "med" || r.id === "ammo") && n > .95 && r.id === "med",
                     onClick: () => i.buyPersonal(r.id),
                     "aria-label": `${Te(e.lang,`p_${r.id}`)} — ${$n(r.cost)}`,
