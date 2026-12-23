@@ -151,6 +151,7 @@ export function Hud({ e, onOrder, ordering, onExit }: { e: Engine; onOrder: () =
             {!alive && <Btn tone={s.team ? 'team1' : 'team0'} icon="tank" onClick={onOrder}>Заказ</Btn>}
             {!build && <Btn icon="hammer" onClick={() => e.selectBuild('taa')}><span className="max-sm:sr-only">Стройка</span></Btn>}
             {alive && !build && <Btn icon="eye" onClick={() => e.toggleObserve()}><span className="max-sm:sr-only">{play ? 'Осмотр поля' : 'Вернуться в бой'}</span></Btn>}
+            {alive && !build && <Btn icon="car" onClick={() => e.toggleRide()}><span className="max-sm:sr-only">Сесть/Выйти</span></Btn>}
             {alive && !build && <Btn icon="tank" onClick={() => e.quitUnit()}><span className="max-sm:sr-only">Другой заказ</span></Btn>}
             {s.team !== null && (
               <div className="relative">

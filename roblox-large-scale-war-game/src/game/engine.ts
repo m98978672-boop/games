@@ -213,6 +213,14 @@ export class Engine {
   toggleObserve() { this.setMode(this.mode === 'unit' ? 'observe' : this.own ? 'unit' : 'observe'); }
   /** Быстрый чат: сообщение + команда стороне */
   quickChat(n: number) { this.sim.quickChat(n); this.audio.click(); }
+  /** Сесть в технику / выйти; за рулём своей машины — выйти бойцом */
+  toggleRide() {
+    const u = this.own;
+    if (!u) return;
+    if (u.fm !== 'w' && u.who === this.sim.me) this.sim.exitVehicle(u);
+    else this.sim.toggleRide(u);
+    this.audio.click();
+  }
 
   openArsenal(on: boolean) {
     this.arsenalOn = on;
@@ -254,7 +262,8 @@ export class Engine {
     if (/^Digit[1-3]$/.test(e.code)) this.selectWeapon(+e.code[5] - 1);
     if (e.code === 'KeyR') { if (this.mode === 'build') this.buildYaw += Math.PI / 2; else if (this.own) { this.sim.reload(this.own); this.audio.reload(this.own.ws[this.own.wi]?.d.reload ?? 1); } }
     if (e.code === 'KeyC') this.toggleObserve();
-    if (e.code === 'KeyV' && this.mode === 'unit' && this.own) this.fpv = !this.fpv; // вид от первого лица
+    if (e.code === 'KeyV' && this.mode === 'unit' && this.own && !this.own.ride) this.fpv = !this.fpv; // вид от первого лица (в технике — нет)
+    if (e.code === 'KeyF' && this.mode === 'unit' && this.own) this.toggleRide(); // сесть/выйти из техники
   };
   private ndc(e: PointerEvent) { const b = this.canvas.getBoundingClientRect(); this.ptr.x = ((e.clientX - b.left) / b.width) * 2 - 1; this.ptr.y = 1 - ((e.clientY - b.top) / b.height) * 2; this.ptr.over = true; this.touch = e.pointerType === 'touch'; }
   private onDown = (e: PointerEvent) => { this.audio.start(); this.ndc(e); this.ptr.sx = e.clientX; this.ptr.sy = e.clientY; if (e.button === 0 && !this.touch) this.ptr.down = true; if (e.button === 2 || this.touch) this.ptr.drag = this.T; };
@@ -473,7 +482,7 @@ export class Engine {
       let v = this.views.get(u.id);
       if (!v) { v = new UnitView(u); this.views.set(u.id, v); this.scene.add(v.root); }
       const d = this.near(u.x, u.y, u.z);
-      v.root.visible = (u !== this.own || !this.fpv) && d < wide + 60; // в FPV своя модель не закрывает обзор
+      v.root.visible = (u !== this.own || !this.fpv) && !u.ride && d < wide + 60; // в FPV своя модель не закрывает обзор; пассажир не рисуется
       if (!v.root.visible) continue;
       v.update(u, dt, this.sim.t, d > 260);
       if (d > 330) continue;

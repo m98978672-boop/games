@@ -47,6 +47,8 @@ interface Ai {
   /** слот ровной траншеи (чередование влево-вправо от центра) */ slot: number;
   /** счётчик попыток доехать до воронки (недостижимую бросаем) */ tries: number;
   /** таймер ожидания в колонне (заклинило — прорываемся) */ wait: number;
+  /** цель посадки: юнит-техника, к которой бот идёт и садится */
+  rideId: number;
 }
 
 export interface Unit {
@@ -61,6 +63,8 @@ export interface Unit {
   ws: WS[]; wi: number; rg: number; ra: number; boost: number; recoil: number; shotAt: number; mzI: number;
   model: VModel; tgt: Unit | null; ai: Ai; ctl: Ctl | null; who: Person | null;
   dead: boolean; deadT: number; falling: boolean; air: boolean; taxi: boolean; hitT: number; flare: number; built: number; sup: number; solid: Solid | null; gone: boolean; lastBy: Person | null;
+  /** пассажир: сидит в технике (ride — юнит-техника) */
+  ride?: Unit | null; /** ящики боеприпасов в технике снабжения */ cargo?: number; /** несёт ящик (носильщик) */ crate?: boolean; /** отряд (группа из 4) */ sq: number;
   /** таймер аварийного рывка от уступа */ uk: number;
   /** бомбардировщик государственного налёта: летит только на штаб */
   raid: boolean;
@@ -123,7 +127,7 @@ export class Sim {
   /** наводка патруля для авиации */
   spot?: { t: number; x: number; z: number; team: Team };
   on: Hooks = {};
-  private uid = 1; private pid = 1; private fid = 1; private big: Team = R() < 0.5 ? 0 : 1; private healT = 0;
+  private uid = 1; private pid = 1; private fid = 1; private big: Team = R() < 0.5 ? 0 : 1; private healT = 0; private sqSeq = 0;
 
   constructor(people = RULES.maxPeople) {
     this.people = people;
@@ -212,7 +216,75 @@ export class Sim {
       }
     }
     // 2 «Нужна поддержка!», 5 «Спасибо!», 7 «Танк справа!» — только сообщение
-    // 6 «Все в машины!» — команда на посадку (появится вместе с системой посадки в технику)
+    if (n === 6) {
+      // «Все в машины!» — пехота садится в ближайшую свободную технику
+      for (const r of this.units) if (r.team === p.team && r.fm === 'w' && !r.dead && !r.ride) {
+        let v: Unit | null = null, bd = 60;
+        for (const h of this.units) if (h.team === p.team && !h.dead && this.capOf(h) > this.riders(h)) {
+          const d = Math.hypot(h.x - r.x, h.z - r.z);
+          if (d < bd) { bd = d; v = h; }
+        }
+        if (v) r.ai.rideId = v.id;
+      }
+    }
+  }
+
+  /** Вместимость техники (мест) */
+  capOf(v: Unit) { const c = v.veh?.cls; return c === 'apc' ? 4 : c === 'ifv' ? 3 : c === 'truck' ? 6 : 0; }
+  /** Сколько бойцов уже сидит в технике */
+  riders(v: Unit) { let n = 0; for (const u of this.units) if (u.ride === v && !u.dead) n++; return n; }
+
+  /** Сесть в ближайшую технику / высадиться; своя техника — пересесть за руль */
+  toggleRide(e: Unit): boolean {
+    if (e.dead || e.fm !== 'w') return false;
+    if (e.ride) {
+      const v = e.ride; e.ride = null;
+      e.x = clamp(v.x + Math.cos(v.yaw) * 3.2, -HALF + 30, HALF - 30);
+      e.z = clamp(v.z - Math.sin(v.yaw) * 3.2, -HALF + 24, HALF - 24);
+      e.y = this.world.ground(e.x, e.z);
+      return true;
+    }
+    let best: Unit | null = null, bd = 6;
+    for (const v of this.units) {
+      if (v === e || v.kind !== 'veh') continue; // цель — только техника (не сам боец)
+      const own = !!v.who && v.who === e.who;
+      if (v.team !== e.team || v.dead || (!this.capOf(v) && !own) || (!own && this.riders(v) >= this.capOf(v))) continue;
+      const d = Math.hypot(v.x - e.x, v.z - e.z);
+      if (d < bd) { bd = d; best = v; }
+    }
+    if (!best) return false;
+    e.ai.rideId = 0;
+    if (best.who && best.who === e.who) {
+      // своя техника — игрок пересаживается за руль
+      const p = e.who;
+      e.gone = true; e.dead = true; e.who = null; e.ctl = null; this.on.remove?.(e);
+      p.unit = best;
+      return true;
+    }
+    e.ride = best;
+    return true;
+  }
+
+  /** Водитель выходит из техники бойцом (hp масштабируется, ящик груза — носильщику) */
+  exitVehicle(e: Unit): boolean {
+    const p = e.who;
+    if (!p || e.dead || e.fm === 'w' || e.fm === 's') return false;
+    const f = e.team ? 's' : 'g';
+    const gun = infantryOf(e.team)[0]?.id;
+    if (!gun) return false;
+    const x = clamp(e.x + Math.cos(e.yaw) * (e.hx + 1.8), -HALF + 30, HALF - 30);
+    const z = clamp(e.z - Math.sin(e.yaw) * (e.hx + 1.8), -HALF + 24, HALF - 24);
+    const s = this.make(e.team, 'inf', `inf:${gun}`, p.name, x, z, e.yaw, 90, 1, 'w');
+    s.gun = W[gun]; s.r = 0.55; s.h = 1.95; s.turn = 6; s.spd = 4.6;
+    s.hp = clamp(Math.round((e.hp / Math.max(1, e.max)) * 90), 25, 90); s.max = 90;
+    s.who = p;
+    this.arm(s, [gun, `${f}-ps1`, `${f}-gr1`]);
+    if (e.veh?.group === 'support' && (e.cargo ?? 0) > 0) { e.cargo!--; s.crate = true; }
+    e.who = null; e.ctl = null;
+    e.ai.mode = 'defend'; e.ai.px = e.x; e.ai.pz = e.z; e.ai.rideId = 0; e.ai.path = [];
+    this.add(s);
+    p.unit = s;
+    return true;
   }
 
   /* ---------------- война ---------------- */
@@ -244,8 +316,8 @@ export class Sim {
       id: this.uid++, team, kind, key, name, fm, x, y: this.world.ground(x, z), z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, speed: 0, side: 0, alt: 0,
       hp, max: hp, armor, spd: 0, turn: 1, r: (model.hx + model.hz) * 0.46, h: model.h, hx: model.hx, hz: model.hz,
       ty: 0, tp: 0, turret: !!model.piv.turret, tr: 1.7, gy: tp ? tp[1] : model.h * 0.6, ws: [], wi: 0, rg: 0, ra: 0, boost: 1, recoil: 0, shotAt: -9, mzI: 0,
-      model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0,
-      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14), slot: 0, tries: 0, wait: 0 },
+      model, tgt: null, ctl: null, who: null, dead: false, deadT: 0, falling: false, air: false, taxi: false, hitT: 0, flare: 4, built: 1, sup: 0, solid: null, gone: false, lastBy: null, raid: false, uk: 0, sq: 0,
+      ai: { scan: R(), mode: 'assault', path: [], i: 0, px: x, pz: z, hold: 0, pat: rr(5, 12), stuck: 0, lx: x, lz: z, back: 0, phase: 'run', pt: 0, off: rr(-1, 1), re: 0, clear: true, los: 0, dodge: 0, stuckN: 0, dig: rr(5, 14), slot: 0, tries: 0, wait: 0, rideId: 0 },
     };
   }
 
@@ -297,6 +369,7 @@ export class Sim {
     u.veh = v; u.spd = v.speed; u.turn = v.turn; u.who = p; u.taxi = v.dom === 'p';
     u.tr = v.cls === 'ht' ? 0.9 : v.cls === 'mbt' || v.cls === 'spg' || v.cls === 'mlrs' ? 1.2 : 2.6;
     this.arm(u, v.w);
+    if (v.group === 'support') u.cargo = 3; // три ящика боеприпасов
     const a = u.ai, lane = R() < (T.stance === 'attack' ? 0.85 : T.stance === 'defend' ? 0.45 : 0.62) ? T.lane : Math.floor(R() * 3);
     a.path = this.route(team, lane, 'plant');
     a.mode = v.group === 'aa' ? 'aa' : v.group === 'arty' ? 'arty' : v.group === 'support' ? 'support' : (p.role === 'defend' || (T.stance === 'defend' && p.role !== 'pilot')) ? 'defend' : 'assault';
@@ -362,6 +435,17 @@ export class Sim {
     a.mode = p.role === 'guard' || (p.role === 'defend' && at === 'base') || T.stance === 'defend' ? 'defend' : 'assault';
     if (a.mode === 'defend') { const [px, pz] = toWorld(team, rr(-70, 70), pickOf([rr(60, 68), rr(78, 100), rr(20, 40)])); a.px = px; a.pz = pz; }
     a.pat = rr(3, 7);
+    // отряды: боты делятся на группы по 4
+    u.sq = Math.floor(this.sqSeq++ / 4);
+    // штурмовик с базы садится в ближайшую свободную технику (БТР/БМП/грузовик)
+    if (a.mode === 'assault' && at === 'base') {
+      let best: Unit | null = null, bd = 170;
+      for (const v of this.units) if (v.team === team && !v.dead && this.capOf(v) > this.riders(v)) {
+        const dd = Math.hypot(v.x - x, v.z - z);
+        if (dd < bd) { bd = dd; best = v; }
+      }
+      if (best) a.rideId = best.id;
+    }
     return this.add(u);
   }
 
@@ -796,7 +880,7 @@ export class Sim {
     let a: Unit | null = null, b: Unit | null = null, sa = 1e9, sb = 1e9;
     const pen = Math.max(...u.ws.map((s) => s.d.pen)), aa = u.ra > u.rg, arc = u.ws[0]?.d.kind === 'a' || u.ws[0]?.d.kind === 'k', my = u.y + u.gy, big = pen > 200;
     for (const e of this.units) {
-      if (e.team === u.team || e.dead || e.str?.mine) continue;
+      if (e.team === u.team || e.dead || e.str?.mine || e.ride) continue;
       const rg = (e.air ? u.ra : u.rg) * u.boost;
       if (!rg) continue;
       const dx = e.x - u.x, dz = e.z - u.z, d = Math.hypot(dx, dz) - (e.kind === 'bld' ? e.r : 0);
@@ -870,8 +954,16 @@ export class Sim {
 
   private groundAI(u: Unit, dt: number) {
     const a = u.ai, t = u.tgt, foot = u.fm === 'w', lim = Math.min(u.rg || 60, 400);
+    // идёт к своей технике и садится
+    if (a.rideId) {
+      const v = this.units.find((x) => x.id === a.rideId);
+      if (!v || v.dead || v.gone || this.riders(v) >= this.capOf(v)) a.rideId = 0;
+      // порог с учётом ширины машины: расталкивание не даёт подойти ближе
+      else if (Math.hypot(v.x - u.x, v.z - u.z) < Math.max(3.2, v.hx + 1)) { u.ride = v; a.rideId = 0; return; }
+      else { this.walk(u, v.x - u.x, v.z - u.z, 1, dt); u.yaw = wrap(u.yaw + clamp(wrap(Math.atan2(v.x - u.x, v.z - u.z) - u.yaw), -6 * dt, 6 * dt)); return; }
+    }
     let gx: number, gz: number, thr = 1;
-    if (a.mode === 'assault') {
+    if (a.mode === 'assault' && a.path.length) {
       const last = a.path.length - 1;
       while (a.i < last && Math.hypot(a.path[a.i][0] - u.x, a.path[a.i][1] - u.z) < (foot ? 7 : 10)) a.i++;
       const [px, pz] = a.path[a.i], [qx, qz] = a.path[Math.max(0, a.i - 1)], l = Math.hypot(px - qx, pz - qz) || 1, wide = Math.abs(pz - riverZ(px)) < 46 ? 3.4 : Math.abs(pz) > BASE_Z - 130 ? 5 : foot ? 15 : 8;
@@ -1122,6 +1214,26 @@ export class Sim {
       if (u.sup > 0) u.sup -= dt;
       if (u.flare > 0) u.flare -= dt;
       if (u.fm === 'h' || u.fm === 'p') u.air = u.y - w.ground(u.x, u.z) > 4.5; else u.air = false;
+      // наездник едет в технике: позиция и курс берутся у машины
+      if (u.ride) {
+        const v = u.ride;
+        if (v.dead || v.gone) { u.ride = null; u.y = w.ground(u.x, u.z); }
+        else {
+          const seat = ([[-0.9, 0.5], [0.9, 0.5], [-0.9, -1], [0.9, -1], [0, 1.6], [0, -1.8]] as const)[this.units.filter((m) => m.ride === v).indexOf(u) % 6] ?? ([0, 0] as const);
+          const c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
+          u.x = v.x + seat[0] * c + seat[1] * sn;
+          u.z = v.z + seat[1] * c - seat[0] * sn;
+          u.y = v.y + 0.3; u.vx = v.vx; u.vz = v.vz; u.vy = v.vy; u.yaw = v.yaw; u.speed = v.speed;
+          // бот выходит, когда машина дошла к точке или сильно повреждена
+          if (!u.ctl && (Math.hypot(v.ai.px - v.x, v.ai.pz - v.z) < 16 || v.hp < v.max * 0.45)) {
+            u.ride = null;
+            u.x = clamp(v.x + Math.cos(v.yaw) * 2.5, -HALF + 30, HALF - 30);
+            u.z = clamp(v.z - Math.sin(v.yaw) * 2.5, -HALF + 24, HALF - 24);
+            u.y = w.ground(u.x, u.z);
+          }
+        }
+        if (u.ride) continue;
+      }
       if (u.ctl) { this.control(u, u.ctl, dt); continue; }
       if (this.phase === 'end') { if (u.fm === 'p' && !u.taxi) this.fly(u, Math.sin(u.yaw + 0.5), (w.ground(u.x, u.z) + 60 - u.y) / 60, Math.cos(u.yaw + 0.5), 1, dt); else if (u.fm === 'h') this.hover(u, 0, 0, 0.1, 18, dt); else u.speed *= 0.9; continue; }
       const a = u.ai;
@@ -1138,7 +1250,7 @@ export class Sim {
       else if (u.fm === 'h') this.heliAI(u, dt); else if (u.fm === 'p') this.planeAI(u, dt); else this.groundAI(u, dt);
     }
     // расталкивание, наезд, мины
-    const g = this.units.filter((u) => !u.dead && (u.fm === 'g' || u.fm === 'w'));
+    const g = this.units.filter((u) => !u.dead && !u.ride && (u.fm === 'g' || u.fm === 'w'));
     for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
       const a = g[i], b = g[j], dx = b.x - a.x, dz = b.z - a.z, m = Math.min(a.hx + b.hx + 0.4, a.r + b.r);
       if (Math.abs(dx) > m || Math.abs(dz) > m) continue;
