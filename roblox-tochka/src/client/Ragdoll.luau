@@ -21,14 +21,16 @@ local bodies = {}
 Ragdoll.bodies = bodies
 local gears = setmetatable({}, { __mode = "k" }) -- тело → снаряжение и к чему оно пристёгнуто
 
+local trail
+
 -- Перебитый сустав: оба среза закрыты, из них течёт, оторванное улетает
 function Ragdoll.sever(ball: any, push: Vector3)
 	local a0, a1 = ball.Attachment0 :: Attachment, ball.Attachment1 :: Attachment
 	local p0, p1 = a0.Parent :: BasePart, a1.Parent :: BasePart
 	local at0, at1 = a0.CFrame, a1.CFrame
 	ball:Destroy()
-	Ragdoll.stump(p0, at0, 0.5)
-	Ragdoll.stump(p1, at1, 0.35)
+	Ragdoll.stump(p0, p1, at0, at1, 0.5)
+	trail(p1, 1.4)
 	p1:ApplyImpulse((push + Vector3.new(0, 9, 0) + rng:NextUnitVector() * 5) * p1.AssemblyMass)
 	p1:ApplyAngularImpulse(rng:NextUnitVector() * p1.AssemblyMass * 9)
 	Audio.at(Sounds.Pop, p1.Position, { max = 60 })
@@ -40,11 +42,12 @@ local LIMIT = {
 	LeftWrist = 25, RightWrist = 25, LeftHip = 65, RightHip = 65, LeftKnee = 60, RightKnee = 60, LeftAnkle = 20, RightAnkle = 20,
 }
 
+-- Мягкий режим: ровная заглушка вместо рваной раны
 local function cap(part: BasePart, at: CFrame)
 	local plug = Instance.new("Part")
 	plug.Name = "Cap"
 	plug.Size = Vector3.new(part.Size.X * 0.82, 0.08, part.Size.Z * 0.82)
-	plug.Color = if State.settings.fluids then Config.Gore.Color else Color3.fromRGB(70, 66, 62)
+	plug.Color = Color3.fromRGB(70, 66, 62)
 	plug.Material = Enum.Material.SmoothPlastic
 	plug.CanCollide = false
 	plug.CanQuery = false
@@ -71,10 +74,39 @@ local function drip(part: BasePart, at: CFrame, time: number)
 	end)
 end
 
-function Ragdoll.stump(part: BasePart, at: CFrame, power: number)
-	cap(part, at)
-	drip(part, at * CFrame.Angles(math.pi, 0, 0), 1.6)
-	FX.bleed(part, at, power)
+-- Куда смотрит срез: у плеча — вбок, у пояса — вверх и вниз, у остальных вдоль кости
+function Ragdoll.stump(p0: BasePart, p1: BasePart, at0: CFrame, at1: CFrame, power: number)
+	if not State.settings.fluids then
+		cap(p0, at0)
+		cap(p1, at1)
+		return
+	end
+	local waist = p1.Name == "UpperTorso"
+	local wide = math.min(p1.Size.X, p1.Size.Z) * (if waist then 1.15 else 0.96)
+	local side = if waist then Vector3.new(0, 1, 0) elseif p0.Name == "UpperTorso" then Vector3.new(math.sign(at0.X), 0, 0) else Vector3.new(0, -1, 0)
+	local spot = if side.X ~= 0 then Vector3.new(side.X * p0.Size.X / 2, at0.Y, at0.Z) else Vector3.new(at0.X, side.Y * p0.Size.Y / 2, at0.Z)
+	local lift = if waist then -1 else 1
+	Wounds.stump(p0, spot, side, wide, if waist then 0.3 else 0.42)
+	Wounds.stump(p1, Vector3.new(at1.X, lift * p1.Size.Y / 2, at1.Z), Vector3.new(0, lift, 0), wide, 0.24)
+	local out0 = CFrame.new(spot) * (if side.X ~= 0 then CFrame.Angles(0, 0, -side.X * math.pi / 2) elseif side.Y < 0 then CFrame.Angles(math.pi, 0, 0) else CFrame.identity)
+	drip(p0, out0, 2.4)
+	FX.bleed(p0, at0, power)
+	FX.bleed(p1, at1, power * 0.7)
+	if waist then
+		Wounds.guts(p0.Parent :: Model, Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)))
+	end
+end
+
+-- Оторванное летит и рисует за собой дорожку, а упав, ещё немного подтекает
+function trail(part: BasePart, time: number)
+	task.spawn(function()
+		local stop = os.clock() + time
+		while os.clock() < stop and part.Parent do
+			local v = part.AssemblyLinearVelocity
+			FX.drops(part.Position, if v.Magnitude > 2 then -v.Unit else Vector3.new(0, 1, 0), if v.Magnitude > 12 then 3 else 1, math.min(8, v.Magnitude * 0.25 + 1), 0.8)
+			task.wait(0.06)
+		end
+	end)
 end
 
 local awake: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -142,8 +174,13 @@ function Ragdoll.make(char: Model, info)
 	for _, name in info.off or {} do
 		off[name] = true
 	end
+	local hang = {} -- перебита, но держится на коже и сухожилиях
+	for _, name in info.hang or {} do
+		hang[name] = true
+	end
 	if not State.settings.fluids then
 		table.clear(off) -- мягкий режим: без отрывов
+		table.clear(hang)
 	end
 
 	local motors = {}
@@ -160,17 +197,21 @@ function Ragdoll.make(char: Model, info)
 		if p0 and p1 and p0 ~= fakeRoot then
 			if off[p1.Name] then
 				local at0, at1 = m.C0, m.C1
-				cap(p0, at0)
-				cap(p1, at1)
-				drip(p0, at0 * CFrame.Angles(math.pi, 0, 0), 1.8)
-				drip(p1, at1, 1.2)
-				FX.bleed(p1, at1, 0.6)
-				FX.bleed(p0, at0, 0.8)
+				Ragdoll.stump(p0, p1, at0, at1, 0.8)
+				trail(p1, 1.6)
 				FX.spray(p1.Position, info.dir, 2)
 				p1.AssemblyLinearVelocity = speed
 				task.defer(function()
-					p1:ApplyImpulse((info.dir + Vector3.new(0, 0.7, 0) + rng:NextUnitVector() * 0.4) * p1.AssemblyMass * 24)
-					p1:ApplyAngularImpulse(rng:NextUnitVector() * p1.AssemblyMass * 9)
+					if info.from then -- взрыв: каждая часть летит от него, ближняя быстрее
+						local gap = p1.Position - info.from
+						local fast = math.clamp(150 / (gap.Magnitude + 1.6), 14, 62) * rng:NextNumber(0.75, 1.2)
+						local away = if gap.Magnitude > 0.1 then gap.Unit else Vector3.new(0, 1, 0)
+						p1:ApplyImpulse((away + Vector3.new(0, rng:NextNumber(0.25, 0.8), 0) + rng:NextUnitVector() * 0.3) * p1.AssemblyMass * fast)
+						p1:ApplyAngularImpulse(rng:NextUnitVector() * p1.AssemblyMass * fast * 0.5)
+					else
+						p1:ApplyImpulse((info.dir + Vector3.new(0, 0.5, 0) + rng:NextUnitVector() * 0.4) * p1.AssemblyMass * 20)
+						p1:ApplyAngularImpulse(rng:NextUnitVector() * p1.AssemblyMass * 7)
+					end
 				end)
 				Audio.at(Sounds.Pop, p1.Position, { max = 60 })
 			else
@@ -181,7 +222,11 @@ function Ragdoll.make(char: Model, info)
 				ball.Attachment0, ball.Attachment1 = a0, a1
 				ball.LimitsEnabled = true
 				-- сломанная кость гнётся там, где не должна
-				local loose = Wounds.loose(char, m.Name)
+				local loose = hang[p1.Name] or Wounds.loose(char, m.Name)
+				if hang[p1.Name] then
+					Ragdoll.stump(p0, p1, m.C0, m.C1, 0.7)
+					Audio.at(Sounds.Bone, p1.Position, { max = 60 })
+				end
 				ball.UpperAngle = if loose then 125 else LIMIT[m.Name] or 45
 				ball.TwistLimitsEnabled = true
 				ball.TwistLowerAngle, ball.TwistUpperAngle = if loose then -110 else -25, if loose then 110 else 25
@@ -244,11 +289,29 @@ function Ragdoll.make(char: Model, info)
 	end
 
 	if State.settings.fluids then
+		if info.from and #(info.off or {}) > 0 then
+			Wounds.scatter(root.Position, info.dir, math.min(2, #info.off / 3))
+		end
 		for _, name in info.pulp or {} do
 			Wounds.pulp(body, name, info.dir)
 			body:SetAttribute("Gone_" .. name, true)
 			if name == "LowerTorso" then
 				Wounds.guts(body, info.dir)
+			end
+		end
+	end
+
+	if info.from then -- волна срывает снаряжение: ближе к взрыву — больше
+		local tear = math.clamp(1 - (root.Position - info.from).Magnitude / 12, 0, 0.6)
+		for _, d in body:GetChildren() do
+			local weld = d:IsA("BasePart") and not Rig.Sizes[d.Name] and d.Name ~= "Gore" and d.Name ~= "Cap" and d:FindFirstChildOfClass("Weld")
+			if weld and rng:NextNumber() < tear then
+				weld:Destroy()
+				local part = d :: BasePart
+				part.Massless, part.CanCollide = false, true
+				task.defer(function()
+					part:ApplyImpulse(((part.Position - info.from).Unit + Vector3.new(0, 0.6, 0) + rng:NextUnitVector() * 0.5) * part.AssemblyMass * rng:NextNumber(16, 44))
+				end)
 			end
 		end
 	end

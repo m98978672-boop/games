@@ -53,6 +53,8 @@ end
 -- Сошкам нужна опора: земля у лежащего или край стены, мешка, подоконника перед стволом
 local ledge = RaycastParams.new()
 ledge.FilterType = Enum.RaycastFilterType.Exclude
+local LEGS = 0.75 -- за столько секунд сошки встают на место
+local restAt = 0
 local function canRest(): boolean
 	if not State.weapon or not Weapons.hasBipod(State.weapon.Id) or State.speed > 1.5 or State.air or math.abs(State.leanK) > 0.3 then
 		return false
@@ -69,9 +71,30 @@ local function canRest(): boolean
 	if workspace:Raycast(State.eye, from - State.eye, ledge) then
 		return false
 	end
-	local hit = workspace:Raycast(from, Vector3.new(0, -1.5, 0), ledge)
+	local hit = workspace:Raycast(from, Vector3.new(0, -1.9, 0), ledge)
 	return hit ~= nil and hit.Normal.Y > 0.7
 end
+
+-- L: разложить там, где ствол ляжет ровно, сложить — где угодно
+function Movement.toggleLegs()
+	if not State.alive or State.blocked() or busy() or not State.weapon or not Weapons.hasBipod(State.weapon.Id) or (State.legsK > 0.02 and State.legsK < 0.98) then
+		return
+	elseif State.legs then
+		State.legs = false
+		Audio.foley("bipodUp")
+	elseif canRest() then
+		State.legs = true
+		Audio.foley("bipod")
+		task.delay(LEGS * 0.55, function() -- вторая нога и упор в поверхность
+			if State.legs then
+				Audio.foley("bipod")
+			end
+		end)
+	else
+		Movement.said("Сошки некуда поставить: лягте или подойдите к подоконнику, ящику, мешкам")
+	end
+end
+Movement.said = function(_text: string) end -- подпись ставит HUD
 
 local function approach(from: number, to: number, k: number): number
 	return from + (to - from) * math.min(1, k)
@@ -157,11 +180,20 @@ function Movement.step(dt: number)
 		room = if wall then math.clamp((wall.Distance - 0.55) / 0.95, 0, 1) else 1
 	end
 	State.leanK = approach(State.leanK, State.lean * room, dt * 9)
-	local rest = State.aimK > 0.35 and canRest()
-	if rest ~= State.bipod then
-		State.bipod = rest
-		Audio.foley(if rest then "bipod" else "bipodUp")
+	local fits = State.weapon ~= nil and Weapons.hasBipod(State.weapon.Id)
+	if os.clock() > restAt then
+		restAt = os.clock() + 0.15
+		State.restable = fits and canRest()
 	end
+	if State.legs and (not fits or State.sprint) then -- на бегу и в другом оружии их складывают сами
+		State.legs = false
+		if fits then
+			Audio.foley("bipodUp")
+		end
+	end
+	State.legsK = if fits then math.clamp(State.legsK + (if State.legs then dt else -dt) / LEGS, 0, 1) else 0
+	local rest = State.legsK > 0.95 and State.restable
+	State.bipod = rest
 	State.bipodK = approach(State.bipodK, if rest then 1 else 0, dt * 9)
 
 	local vest = Weapons.vest(State.vest)
@@ -198,6 +230,7 @@ function Movement.start()
 		State.stamina = 1
 		State.crouchK, State.downK, State.sprintK = 0, 0, 0
 		State.prone, State.lean, State.leanK, State.bipod, State.bipodK, State.winded = false, 0, 0, false, 0, 0
+		State.legs, State.legsK, State.restable = false, 0, false
 		State.crouch, State.sprint, State.aim, State.aimK = false, false, false, 0
 	end)
 end

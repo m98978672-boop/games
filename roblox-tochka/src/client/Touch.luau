@@ -119,7 +119,12 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 	key("Бинт", -522, -80, 78, function(on)
 		actions.Heal(on)
 	end, function()
-		return State.bandages > 0 and State.attr("HP") < 95
+		return if State.attr("Out") > 0 then State.char:GetAttribute("Stable") ~= true else State.bandages > 0 and State.attr("HP") < 95
+	end)
+	key("Сошки", -196, -446, 78, function(on)
+		actions.Bipod(on)
+	end, function()
+		return State.restable or State.legs
 	end)
 	key("Сдаться", -566, -178, 82, function(on)
 		actions.Yield(on)

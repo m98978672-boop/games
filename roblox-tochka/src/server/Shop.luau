@@ -89,7 +89,10 @@ function ACTIONS.Class(player, data, id, amount)
 		return true
 	end
 	if not own then
-		if data.coins < class.Price then
+		if class.Rare then
+			say(player, "Этот класс бывает только на аукционе", false)
+			return
+		elseif data.coins < class.Price then
 			say(player, "Не хватает жетонов", false)
 			return
 		end

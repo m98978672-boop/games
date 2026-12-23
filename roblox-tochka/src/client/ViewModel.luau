@@ -410,6 +410,9 @@ function ViewModel.step(dt: number)
 	local base = hip:Lerp(ads, aimK)
 	-- опускает ствол на сошки: короткий кивок вперёд, пока ноги встают
 	local plant = math.sin(math.clamp(State.bipodK, 0, 1) * math.pi)
+	-- раскладка: ствол приподнят и чуть повёрнут, чтобы левая рука достала до сошек
+	local fold = if pts.legs then math.sin(smooth(State.legsK) * math.pi) else 0
+	base = base * CF(0.03 * fold, -0.05 * fold, 0.24 * fold) * rad3(11 * fold, 13 * fold, -9 * fold)
 	base = base * CF(0, plant * -0.05, plant * -0.08) * rad3(plant * -3, 0, 0)
 	base = base * CF(State.crouchK * -0.03, 0, 0) * rad3(0, 0, State.crouchK * -5 * (1 - aimK))
 
@@ -488,7 +491,7 @@ function ViewModel.step(dt: number)
 			end
 		elseif p.group == "K" then
 			if pts.legs then
-				cf = CF(pts.legs) * CFrame.Angles(math.rad(104) * State.bipodK, 0, 0) * CF(-pts.legs) * cf
+				cf = CF(pts.legs) * CFrame.Angles(math.rad(104) * smooth(math.clamp(State.legsK * 1.35 - 0.2, 0, 1)), 0, 0) * CF(-pts.legs) * cf
 			end
 		elseif p.group == "S" then
 			cf = slide * cf
@@ -551,6 +554,11 @@ function ViewModel.step(dt: number)
 	end
 	local rp, rd = place(ra, rb, rk, "grip")
 	local lp, ld = place(la, lb, lk, "fore")
+	if fold > 0.01 and pts.legs then -- левая рука отводит ноги вниз до щелчка
+		local swing = CFrame.Angles(math.rad(104) * smooth(State.legsK), 0, 0) * V3(-0.03, 0, 0.55)
+		local k = math.min(1, fold * 1.6)
+		lp, ld = lp:Lerp(g * (pts.legs + swing), k), ld:Lerp(g:VectorToWorldSpace(V3(0.25, 0.35, -0.9)), k)
+	end
 	-- Переноска: левая рука держит ворот и тянет рывками, при броске толкает вперёд
 	if wrp and wrd and wlp and wld then
 		local k = smooth(workK)

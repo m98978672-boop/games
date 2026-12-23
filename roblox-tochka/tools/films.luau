@@ -37,6 +37,9 @@ return function(Maps)
 		end
 		part(0, 0.8, -7.9, 6.3, 0.6, 0.4, "chrome", { collide = false })
 		part(0, 0.8, 7.9, 6.3, 0.6, 0.4, "chrome", { collide = false })
+		if lit then
+			part(0, 2.9, -2.4, 1.4, 0.4, 0.5, "dark", { collide = false, shadow = false, name = "Stereo" }) -- магнитола: отсюда играет музыка, см. Radio
+		end
 	end
 	local chrome = { { 190, 194, 198 }, "Metal", 0, 0.3 }
 
@@ -178,6 +181,7 @@ return function(Maps)
 		b:box(98, 0.14, -76, 11, 2.6, 6, "dark") -- сцена и колонки
 		for _, x in { 90, 102 } do
 			b:box(x, 2.7, -77, 3, 6, 3, "dark")
+			b:box(x, 4.4, -75.4, 2.2, 2.2, 0.3, "steel", { collide = false, name = if x == 90 then "Stereo" else nil })
 		end
 		for i, c in { { 255, 60, 120 }, { 80, 140, 255 }, { 120, 255, 140 } } do
 			b:box(74 + i * 6, 12.6, -48 - i * 6, 1.6, 0.8, 1.6, "glow", { collide = false, color = c, light = { 30, 1.7, c } })
@@ -200,6 +204,7 @@ return function(Maps)
 		-- ларёк с кассетами, телефонная будка, дрова
 		b:box(-72, 0, 28, 9, 8, 6, "teal")
 		b:box(-72, 5.8, 24.8, 8, 1.6, 0.3, "yellow", { collide = false, text = { "АУДИО · ВИДЕО", "Both", { 40, 30, 20 } } })
+		b:box(-72, 6.2, 32, 2.4, 1.4, 1, "dark", { collide = false, name = "Stereo" })
 		b:box(68, 0, 22, 3.4, 8, 3.4, "glass")
 		b:box(68, 8, 22, 3.8, 0.6, 3.8, "red")
 		cover(b, { { "car", -30, 16, 88, "blue" }, { "car", 34, -17, 268, "rust" }, { "car", 88, 26, 10, "white" }, { "truck", -88, -14, 92, "green" }, { "crates", 6, 34, 8 }, { "crates", -6, -34, 8 }, { "block", 4, 54 }, { "block", -4, -54 }, { "crates", 66, 66, 12 }, { "crates", -66, -28, 6 }, { "bags", 90, 6, 90 }, { "bags", -92, 16, 0 }, { "drum", 60, 38, 0, "Oil" }, { "drum", -60, -36, 0, "Fuel" }, { "wall", -2, 66, 0, "ochre" }, { "wall", 13, 59, 0, "grime" }, { "wall", 30, 62, 0, "ochre2" }, { "wall", 2, -66, 0, "ochre" }, { "wall", -28, -62, 0, "grime" }, { "wall", 48, 72, 90, "grime" }, { "wall", -48, -72, 90, "ochre" }, { "crates", 92, 70, 4 }, { "crates", -94, 72, 9 }, { "bags", -70, 62, 90 } })
@@ -226,6 +231,7 @@ return function(Maps)
 			b:box(p[1], 2.95, p[2], 6.6, 0.2, 4, "felt", { collide = false })
 		end
 		b:box(28, 0.14, 10, 3, 3.6, 9, "wood") -- бар
+		b:box(32, 8.4, 6, 1, 1.2, 1.8, "dark", { collide = false, name = "Stereo" })
 		b:box(32.6, 0.14, 10, 1.4, 8, 9, "gold")
 		sofa(b, -30, 13, 0, "velvet")
 		sofa(b, -24, -15, 180, "velvet")

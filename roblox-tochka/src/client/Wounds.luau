@@ -117,6 +117,40 @@ local function ribs(torso: BasePart, side: number)
 	end
 end
 
+-- Рваный срез: мясо, обломок кости, лоскуты кожи и одежды по краю, жилы. n — куда смотрит срез
+function Wounds.stump(part: BasePart, spot: Vector3, n: Vector3, wide: number, long: number)
+	local turn = if math.abs(n.X) > 0.5 then CFrame.Angles(0, -math.pi / 2 * math.sign(n.X), 0) else CFrame.Angles(math.pi / 2 * math.sign(n.Y), 0, 0)
+	local at = CFrame.new(spot) * turn
+	stick(part, V3(wide, wide, 0.12), at, FLESH)
+	stick(part, V3(wide * 0.62, wide * 0.5, 0.18), at * CFrame.Angles(rng:NextNumber(-0.2, 0.2), rng:NextNumber(-0.2, 0.2), rng:NextNumber(0, 3)), DEEP)
+	local pair = part.Name:find("Lower") ~= nil and part.Name ~= "LowerTorso" -- в предплечье и голени костей две
+	for i = 1, if pair then 2 else 1 do
+		local len = long * rng:NextNumber(0.6, 1.15)
+		local tilt = at * CFrame.new(if pair then (i - 1.5) * wide * 0.34 else 0, 0, 0) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber(-0.25, 0.25), 0.4 * i)
+		stick(part, V3(0.13, 0.13, len), tilt * CFrame.new(0, 0, -len / 2), BONE)
+		stick(part, V3(0.07, 0.12, len * 0.35), tilt * CFrame.new(0.05, 0.02, -len) * CFrame.Angles(0, 0.3, 0), BONE) -- острый скол
+	end
+	local turnBy = rng:NextNumber(0, 6.28)
+	for i = 1, 5 do
+		local size = rng:NextNumber(0.16, 0.42) * wide
+		local flap = at * CFrame.Angles(0, 0, turnBy + i * 1.26) * CFrame.new(wide * 0.44, 0, -size * 0.3) * CFrame.Angles(0, rng:NextNumber(-0.5, 0.9), 0)
+		stick(part, V3(0.06, size * 1.2, size), flap, if i % 2 == 0 then part.Color:Lerp(FLESH, 0.45) else RAW)
+	end
+	for _ = 1, 2 do
+		local len = rng:NextNumber(0.2, 0.5) * wide + 0.12
+		stick(part, V3(0.045, 0.045, len), at * CFrame.new(rng:NextNumber(-0.25, 0.25) * wide, rng:NextNumber(-0.25, 0.25) * wide, -len / 2) * CFrame.Angles(rng:NextNumber(-0.6, 0.6), rng:NextNumber(-0.6, 0.6), 0), RAW)
+	end
+end
+
+-- Ошмётки от разрыва разлетаются от места взрыва и пачкают всё, обо что ударились
+function Wounds.scatter(pos: Vector3, dir: Vector3, power: number)
+	for _ = 1, math.floor(7 + power * 12) do
+		local s = rng:NextNumber(0.08, 0.26)
+		local tone = if rng:NextNumber() < 0.18 then BONE else FLESH:Lerp(RAW, rng:NextNumber())
+		FX.chip(pos + rng:NextUnitVector() * 0.8, (dir + V3(0, 0.55, 0) + rng:NextUnitVector() * 0.7) * rng:NextNumber(14, 26 + power * 34), V3(s, s * 0.7, s * 1.3), tone, Enum.Material.SmoothPlastic, { life = rng:NextNumber(4, 7), bounce = 0.14, splat = if tone == BONE then nil else FLESH })
+	end
+end
+
 -- От части тела остались клочья
 function Wounds.pulp(body: Model, name: string, dir: Vector3)
 	local part = body:FindFirstChild(name) :: BasePart?

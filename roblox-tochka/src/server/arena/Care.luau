@@ -69,6 +69,8 @@ local function fall(ent, info, overkill: number): boolean
 	Care.release(ent)
 	Objective.dropFrom(ent)
 	ent.out = os.clock() + C.Fade
+	ent.stable, ent.aidTries, ent.aidAt = nil, 0, os.clock() + math.random(4, 14)
+	mark(ent, "Stable", false)
 	ent.hp, ent.bleed = C.Finish, 0
 	ent.reload = nil
 	mark(ent, "ReloadAt", 0)
@@ -161,7 +163,56 @@ function Care.use(ent): boolean
 	return true
 end
 
+--[[
+	Раненый сам перетягивает рану (держать H). Чаще срывается, чем выходит: бинт, выучка медика
+	и каждая новая попытка прибавляют шансов, перебитая артерия отнимает. Получилось — кровь
+	остановлена, и можно спокойно ждать помощи: встать без товарища всё равно не выйдет.
+]]
+local function aidChance(ent): number
+	local k = if (ent.bandages or 0) > 0 then 0.5 else 0.28
+	k += (if ent.class == "Medic" then 0.25 else 0) + (ent.aidTries or 0) * 0.13
+	return math.clamp(k - (if ent.trauma and ent.trauma.Artery then 0.12 else 0), 0.12, 0.92)
+end
+
+function Care.aid(ent): boolean
+	if not Objective.live or not ent.alive or not ent.root or not ent.out or ent.stable or ent.using or ent.carrier or os.clock() < (ent.aidRest or 0) then
+		return false
+	end
+	begin(ent, "Aid", C.Aid)
+	Room.all("Aid", ent.char, ent.name, "Try", math.random(1, #Phrases.Aid.Try))
+	return true
+end
+
+local function stepAid(ent, now: number)
+	local use = ent.use
+	if not ent.out or ent.carrier then
+		Objective.stopUse(ent)
+		return
+	elseif now - use.at < use.len then
+		return
+	end
+	Objective.stopUse(ent)
+	if math.random() < aidChance(ent) then
+		ent.bandages = math.max(0, (ent.bandages or 0) - 1)
+		ent.stable, ent.out = true, now + C.AidWait
+		mark(ent, "Stable", true)
+		mark(ent, "Out", workspace:GetServerTimeNow() + C.AidWait)
+		Room.all("Aid", ent.char, ent.name, "Done", math.random(1, #Phrases.Aid.Done))
+		Arsenal.sync(ent)
+	else
+		ent.aidTries = (ent.aidTries or 0) + 1
+		ent.aidRest = now + C.AidRest
+		ent.aidAt = now + C.AidRest + math.random() * 4
+		ent.criedAt = now -- на крик идут и свои, и чужие
+		Damage.scare(ent, 0.12)
+		Room.all("Aid", ent.char, ent.name, "Fail", math.random(1, #Phrases.Aid.Fail))
+	end
+end
+
 function Care.heal(ent): boolean
+	if ent.out then
+		return Care.aid(ent)
+	end
 	if not Objective.live or not ent.alive or ent.using or ent.out or ent.drag or (ent.bandages or 0) <= 0 or (ent.hp >= C.HealCap and ent.bleed <= 0) then
 		return false
 	end
@@ -174,6 +225,10 @@ local function stepUse(ent, now: number)
 	if ent.treater and (not ent.treater.use or ent.treater.use.target ~= ent) then
 		ent.treater = nil
 		mark(ent, "Treated", "")
+	end
+	if use and use.kind == "Aid" then
+		stepAid(ent, now)
+		return
 	end
 	if not use or (use.kind ~= "Revive" and use.kind ~= "Heal" and use.kind ~= "Yield" and use.kind ~= "Treat") then
 		return
@@ -210,8 +265,12 @@ local function stepUse(ent, now: number)
 			Damage.treat(mate, math.max(mate.hp, math.min(Med.Cap, mate.hp + Med.TreatHp)), 0.35)
 			Damage.scare(mate, -0.35)
 		else
-			mate.out = nil
+			mate.out, mate.stable = nil, nil
 			mark(mate, "Out", 0)
+			mark(mate, "Stable", false)
+			if mate.using then
+				Objective.stopUse(mate)
+			end
 			Damage.treat(mate, if medic then Med.ReviveHp else C.ReviveHp, if medic then 0.4 else 0.6)
 			mate.stress = math.max(mate.stress, if medic then 0.35 else 0.55)
 		end
@@ -422,6 +481,10 @@ function Care.step()
 			if ent.out and now > ent.out then
 				Damage.apply(ent, { amount = 999, cause = "Bleed", zone = "Chest" })
 			end
+			if ent.bot and ent.out and not ent.stable and not ent.using and now > (ent.aidAt or 0) then
+				ent.aidAt = now + 3
+				Care.aid(ent)
+			end
 			local load = ent.drag
 			if load and (now > load.till or now < ent.downUntil or ent.crawl or not load.ent.card.Parent or (load.ent.alive and not load.ent.out)) then
 				Care.drop(ent, now > load.till)
@@ -433,6 +496,7 @@ end
 function Care.clear()
 	for _, ent in Entities.list do
 		ent.treater, ent.criedAt, ent.cryAt = nil, nil, nil
+		ent.stable, ent.aidRest, ent.aidAt = nil, nil, nil
 		ent.drag, ent.carrier, ent.out, ent.crawl, ent.corpse, ent.dragRest = nil, nil, nil, nil, nil, 0
 	end
 end

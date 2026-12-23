@@ -43,6 +43,9 @@ local function button(parent, x, y, w, h, text, size, props, fn)
 end
 
 local function skinName(skin: string): (string, string, any)
+	if skin == Classes.Lot then
+		return Lang.t("Класс"), Lang.t("Камикадзе"), Skins.Rarity.Relic
+	end
 	local gun, finish = Skins.parse(skin)
 	if not gun then
 		return "—", "", Skins.Rarity.Common
@@ -198,7 +201,7 @@ local function drawClasses()
 		if worn then
 			UI.text(row, 440, 6, 190, 30, "Выбран", 19, { FontFace = F.bold, TextColor3 = C.good, TextXAlignment = RIGHT })
 		else
-			act(row, 440, 5, 190, 32, if own then "Выбрать" else Lang.f("Купить: %s", money(class.Price)), own or data.coins >= class.Price, function()
+			act(row, 440, 5, 190, 32, if own then "Выбрать" elseif class.Rare then "На аукционе" else Lang.f("Купить: %s", money(class.Price)), own or (not class.Rare and data.coins >= class.Price), function()
 				classTab.shown = class.Id
 				Net.send("Shop", "Class", class.Id)
 			end)
@@ -218,7 +221,7 @@ end
 
 local function buildClasses(p)
 	classTab.view = Preview.new(p, 160, 0, 320, 250)
-	classTab.list = UI.box(p, 0, 260, 640, 540, { BackgroundTransparency = 1 })
+	classTab.list = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(0, 260), Size = UDim2.fromOffset(652, 540), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, #Classes.List * 134), Parent = p })
 end
 
 -- Кейсы -------------------------------------------------------------------------------------------
@@ -345,7 +348,11 @@ local function drawLots()
 		local gun, name, rarity = skinName(lot.skin)
 		local mine = lot.who == State.player.UserId
 		local row = button(saleTab.lots, 0, (i - 1) * 62, 624, 56, "", 1, { BackgroundTransparency = 0.25 }, function()
-			Preview.gun(saleTab.view, (Skins.parse(lot.skin)) :: string, lot.skin)
+			if lot.skin == Classes.Lot then
+				Preview.outfit(saleTab.view, team, data.outfit[team], "Kamikaze", 1)
+			else
+				Preview.gun(saleTab.view, (Skins.parse(lot.skin)) :: string, lot.skin)
+			end
 		end)
 		UI.box(row, 0, 0, 6, 56, { BackgroundColor3 = rarity.Color })
 		UI.text(row, 18, 4, 280, 28, `{gun} · {name}`, 19, { Raw = true, FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })

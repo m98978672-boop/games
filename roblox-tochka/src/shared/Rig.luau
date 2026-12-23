@@ -72,7 +72,7 @@ local function shade(c: Color3, k: number): Color3
 	return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
 end
 
-local function gear(char: Model, to: string, name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?)
+local function gear(char: Model, to: string, name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?): Part
 	local base = char:FindFirstChild(to) :: BasePart
 	local part = Instance.new("Part")
 	part.Name = name
@@ -229,6 +229,25 @@ local function dressClass(char, team, look, class)
 		gear(char, "UpperTorso", "Pult", V3(0.72, 0.5, 0.16), CF(-0.1, -0.5, -0.86) * CFrame.Angles(-0.5, 0, 0), dark, plastic)
 		gear(char, "UpperTorso", "Pult", V3(0.05, 0.42, 0.05), CF(-0.36, -0.12, -0.92), dark, metal)
 		gear(char, "UpperTorso", "Case", V3(1.3, 1.1, 0.5), CF(0, 0.05, 0.98), shade(look.Vest, 0.6), plastic)
+	elseif class == "Kamikaze" then
+		-- снаряд поперёк груди, примотан ремнями и изолентой, от телефона тянутся провода
+		local shell, brass, tape = Color3.fromRGB(86, 92, 62), Color3.fromRGB(186, 146, 70), Color3.fromRGB(150, 152, 150)
+		local tilt = CF(0, -0.12, -0.98) * CFrame.Angles(0, 0, 0.42)
+		gear(char, "UpperTorso", "Shell", V3(1.5, 0.62, 0.62), tilt * CF(-0.12, 0, 0), shell, metal).Shape = Enum.PartType.Cylinder
+		gear(char, "UpperTorso", "Shell", V3(0.2, 0.66, 0.66), tilt * CF(-0.72, 0, 0), brass, metal).Shape = Enum.PartType.Cylinder
+		gear(char, "UpperTorso", "Shell", V3(0.34, 0.5, 0.5), tilt * CF(0.78, 0, 0), shell, metal).Shape = Enum.PartType.Cylinder
+		gear(char, "UpperTorso", "Shell", V3(0.3, 0.34, 0.34), tilt * CF(1.06, 0, 0), shell, metal).Shape = Enum.PartType.Cylinder
+		gear(char, "UpperTorso", "Shell", V3(0.18, 0.2, 0.2), tilt * CF(1.26, 0, 0), brass, metal).Shape = Enum.PartType.Cylinder
+		gear(char, "UpperTorso", "Shell", V3(0.07, 0.65, 0.65), tilt * CF(0.5, 0, 0), Color3.fromRGB(190, 40, 32), plastic).Shape = Enum.PartType.Cylinder
+		for _, x in { -0.42, 0.24 } do
+			gear(char, "UpperTorso", "Tape", V3(0.2, 0.7, 0.7), tilt * CF(x, 0, 0), tape, plastic).Shape = Enum.PartType.Cylinder
+			gear(char, "UpperTorso", "Sling", V3(0.18, 2.1, 1.24), CF(x * 1.2, -0.05, 0) * CFrame.Angles(0, 0, 0.42), dark)
+		end
+		gear(char, "UpperTorso", "Fuse", V3(0.34, 0.5, 0.16), CF(-0.42, 0.56, -0.8), dark, plastic)
+		gear(char, "UpperTorso", "Fuse", V3(0.24, 0.16, 0.05), CF(-0.42, 0.64, -0.9), Color3.fromRGB(150, 210, 120), Enum.Material.Neon)
+		for i, c in { Color3.fromRGB(190, 40, 34), Color3.fromRGB(52, 92, 190), Color3.fromRGB(214, 184, 60) } do
+			gear(char, "UpperTorso", "Wire", V3(0.05, 0.62, 0.05), CF(-0.5 + i * 0.1, 0.18, -1.06 - i * 0.05) * CFrame.Angles(0.5, 0, 0.25 * (i - 2)), c, plastic)
+		end
 	elseif class == "Jammer" then
 		local level = char:GetAttribute("Level") or 1
 		gear(char, "Head", "Visor", V3(1.06, 0.32, 0.24), CF(0, 0.12, -0.62), dark, plastic)

@@ -215,6 +215,37 @@ function Carry.start()
 			end
 		end
 	end)
+	-- Раненый возится с собственной раной: кряхтит, срывается на крик и ругань
+	Net.on("Aid", function(char: Model?, name: string, stage: string, index: number)
+		local line = Phrases.Aid[stage] and Phrases.Aid[stage][index]
+		if not char or not char.Parent or not line then
+			return
+		end
+		local head = char:FindFirstChild("Head") :: BasePart?
+		if stage == "Try" then
+			Audio.voice(char, "strain", 0.9)
+			task.delay(1.9, function()
+				if char.Parent and char:GetAttribute("Busy") == "Aid" then
+					Audio.voice(char, if math.random() < 0.5 then "moan" else "panic", 0.9)
+				end
+			end)
+		elseif stage == "Fail" then
+			Audio.voice(char, ({ "pain", "shout", "pain", "strain" })[math.random(1, 4)], 1.25)
+			task.delay(1.5, function()
+				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
+					Audio.voice(char, "panic", 0.9)
+				end
+			end)
+			if char == State.char then
+				Cam.shake(0.7)
+			end
+		else
+			Audio.voice(char, "wheeze", 0.9)
+		end
+		if head and (char == State.char or (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 40) then
+			Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
+		end
+	end)
 	State.Spawned:Connect(function()
 		shield = false
 	end)

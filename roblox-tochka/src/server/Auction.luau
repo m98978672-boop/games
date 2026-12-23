@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Skins = require(Shared.Skins)
+local Classes = require(Shared.Classes)
 local Profile = require(script.Parent.Profile)
 
 local Auction = {}
@@ -40,6 +41,11 @@ local function house(): { any }
 		local pool = Skins.ByRarity.Relic
 		local skin = pool[rng:NextInteger(1, #pool)]
 		table.insert(out, { id = `H{slot}_{i}`, skin = skin, seller = 0, start = Skins.price(skin) + rng:NextInteger(0, 8) * 2500, ends = (slot + 1) * A.HouseTime })
+	end
+	-- редчайший лот: класс «Камикадзе». Все серверы считают его от времени и видят одно и то же
+	local K = Config.Kamikaze
+	if K.On and Random.new(slot * 977 + 5):NextNumber() < K.Chance then
+		table.insert(out, { id = `H{slot}_K`, skin = Classes.Lot, seller = 0, start = K.Start, ends = (slot + 1) * A.HouseTime })
 	end
 	return out
 end
@@ -78,7 +84,7 @@ function Auction.list(): { any }
 	end
 	local rows = {}
 	for _, lot in out do
-		if Skins.parse(lot.skin) then
+		if Skins.parse(lot.skin) or lot.skin == Classes.Lot then
 			table.insert(rows, { id = lot.id, skin = lot.skin, seller = lot.seller, name = lot.name, top = lot.top, who = lot.who, next = minimum(lot), left = lot.ends - os.time() })
 		end
 	end
@@ -101,6 +107,9 @@ function Auction.bid(player: Player, id: string, amount: number): (boolean, stri
 		if lot.id == id then
 			fresh = lot
 		end
+	end
+	if fresh and fresh.skin == Classes.Lot and data.classes.Kamikaze then
+		return false, "Этот класс у вас уже есть"
 	end
 	-- жетоны снимаются до обращения к хранилищу: обрыв связи не подарит их дважды
 	data.coins -= amount - held

@@ -168,6 +168,10 @@ local server = {}
 for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat" } do
 	server[name] = serverRequire(serverFolder.Hall1:FindFirstChild(name) or serverFolder:FindFirstChild(name))
 end
+if process.args[7] == "war" then -- «Война» целиком шла бы часами: раунд ужат до двух минут, подкрепления чаще
+	local war = serverRequire(shared:FindFirstChild("Maps")).Modes.War
+	war.Time, war.Waves = 120, { 30, 60, 90 }
+end
 -- Счётчики: точность ботов, раненые, разбитое
 local tally = { shots = 0, hits = 0, fell = 0, saved = 0, broken = 0, crawl = 0, healed = 0 }
 do
@@ -669,6 +673,7 @@ if process.args[7] == "care" then
 	friend.hp = 20
 	bring(friend, 3)
 	shot(friend, 60, "LegL", foe)
+	friend.aidAt = 1e9 -- сам себе помочь не пробует: ниже он должен истечь кровью
 	run(0.4, lookDown)
 	tap("X")
 	run(0.4)
@@ -710,7 +715,10 @@ if process.args[7] == "care" then
 			local paid = me.money
 			server.Care.use(me)
 			check("медик начал шить", me.use ~= nil and me.use.kind == "Treat")
-			run(3.4)
+			local spot = hurt.root.CFrame
+			run(3.4, function()
+				hurt.root.CFrame = spot -- бот не должен уйти из-под бинта
+			end)
 			check("медик вылечил", hurt.hp >= 70 and me.money >= paid + 500, `жизнь {hurt.hp}, деньги {me.money - paid}, жив {hurt.alive} {me.alive}, лежит {hurt.out} {me.out}, далеко {me.root and hurt.root and (me.root.Position - hurt.root.Position).Magnitude}, занят {me.use}`)
 			me.class = "Assault"
 		end
@@ -773,7 +781,7 @@ if process.args[7] == "care" then
 	end
 	-- просьбы ботам своими словами
 	do
-		local Ear = serverRequire(serverFolder:FindFirstChild("Ear"))
+		local Ear = serverRequire(serverFolder.Hall1:FindFirstChild("Ear"))
 		for _, t in {
 			{ "за мной", "Follow" }, { "ИДИТЕ ВСЕ НА Б", "SiteB", "all" }, { "Гром, стой тут", "Stay", "Гром" }, { "Гранит кинь дым", "Smoke", "Гранит" },
 			{ "не стреляй", "CeaseFire" }, { "где враг?", "Where" }, { "ты где", "Position" }, { "вылечи меня пж", "Heal" }, { "ставь бомбу на а", "Plant" },
@@ -1205,6 +1213,112 @@ if process.args[7] == "care" then
 		check("раны остались на теле убитого", bits > 5, bits)
 	end
 
+	-- сошки: лёжа, по L
+	do
+		for id in W.List do
+			if W.hasBipod(id) and (W.get(id).Team == me.team or W.get(id).Team == nil) then
+				me.inv[1] = { id = id, mag = 20, reserve = 40, optic = false, fresh = false }
+				print("       сошки на", id)
+				break
+			end
+		end
+		me.hp, me.reel, me.crawl = 100, nil, nil
+		server.Arsenal.equip(me, 1)
+		run(1.6)
+		tap("C")
+		run(1.2)
+		check("ставить сами собой сошки не должны", State.restable and not State.bipod, `упор {State.restable}`)
+		tap("L")
+		run(1.8)
+		check("сошки разложены", State.legs and State.bipod and me.char:GetAttribute("Bipod") == true, `{State.legs} {State.legsK} {State.bipod}`)
+		tap("L")
+		run(1.8)
+		check("сошки сложены", not State.legs and not State.bipod and not me.char:GetAttribute("Bipod"))
+		tap("C")
+		run(1)
+	end
+
+	-- раненый перетягивает рану сам
+	do
+		local helpers = {}
+		for _, ent in Entities.living(me.team) do
+			ent.bandages = 0
+			if ent ~= me then
+				table.insert(helpers, ent)
+			end
+		end
+		local function alone() -- товарищи не помогают: держим их далеко
+			for i, ent in helpers do
+				if ent.root and ent.alive then
+					ent.root.CFrame = server.World.spawns[me.team][1] + Vector3.new(i * 3, 3, 0)
+					ent.helping, ent.bandages = nil, 0
+				end
+			end
+		end
+		tested[me] = true
+		me.hp, me.bandages, me.crawl = 20, 1, nil
+		shot(me, 50, "LegL", foe)
+		check("снова ранен", me.alive and me.out ~= nil)
+		run(0.6)
+		check("подсказка про H", texts("H"))
+		local tries = 0
+		for _ = 1, 12 do
+			if me.stable or not me.alive or not me.out then
+				break
+			end
+			tries += 1
+			key("H", true)
+			run(4.6, alone)
+			key("H", false)
+			run(2.6, alone)
+		end
+		check("остановил кровь сам", me.stable == true and me.out ~= nil and me.char:GetAttribute("Stable") == true, `попыток {tries}, жив {me.alive}`)
+		run(40, alone)
+		check("спокойно ждёт помощи", me.alive and me.out ~= nil, me.hp)
+		me.out, me.stable, me.crawl, me.reel = nil, nil, nil, nil
+		for _, n in { "Out", "Stable", "Crawl" } do
+			me.char:SetAttribute(n, if n == "Out" then 0 else false)
+		end
+		Damage.treat(me, 100, 0)
+		me.hp = 100
+		run(1)
+	end
+
+	-- «Камикадзе»: звонок, пауза, взрыв
+	do
+		tally.peace = false -- боты по-прежнему не стреляют, но взрыв настоящий
+		me.class = "Kamikaze"
+		me.inv[1] = nil
+		server.Arsenal.refill(me)
+		server.Arsenal.sync(me)
+		run(0.3)
+		check("автомат и телефон выданы", me.inv[7] ~= nil and me.inv[1] ~= nil, me.inv[1] and me.inv[1].id)
+		tap("Seven")
+		run(1.5)
+		check("телефон в руке", me.slot == 7 and State.weapon and State.weapon.Id == "PHONE", me.slot)
+		local far = Entities.living(if me.team == "T" then "G" else "T")
+		local victim, pal = far[#far], mate()
+		tested[victim], tested[pal or 0] = true, true
+		victim.hp, victim.armor = 100, 0
+		if pal then
+			pal.hp = 100
+			bring(pal, -8)
+		end
+		bring(victim, 7)
+		me.hp, me.armor = 100, 0
+		mouse(1, true)
+		run(0.1)
+		mouse(1, false)
+		run(2.5)
+		check("звонит, но ещё цел", me.alive and me.callAt ~= nil)
+		run(2.6)
+		check("подорвался", not me.alive, `{me.hp}, фаза {match:GetAttribute("Phase")}, раунд {match:GetAttribute("Round")}, осталось {(me.callAt or 0) - Engine.time}, идёт {Damage.Active}`)
+		check("враг рядом поражён", not victim.alive or victim.out ~= nil or victim.hp < 60, victim.hp)
+		check("свой уцелел", not pal or pal.alive, pal and pal.hp)
+		run(2)
+		me.class = "Assault"
+	end
+
 	-- антиспам
 	do
 		local Chat, ok = server.Chat, 0
@@ -1326,6 +1440,24 @@ while Engine.time < limit do
 		seen[phase] = (seen[phase] or 0) + 1
 		if phase == "RoundEnd" then
 			rounds += 1
+			if process.args[7] == "war" then
+				local pit, near, lying, board = match:GetAttribute("Grave"), 0, 0, nil
+				for _, d in Engine.workspace.Effects:GetChildren() do
+					if d.Name == "Corpse" then
+						lying += 1
+						local t = d:FindFirstChild("UpperTorso")
+						near += if t and (t.Position - pit).Magnitude < 16 then 1 else 0
+					end
+				end
+				for _, d in Engine.workspace.Hall1.Map:GetDescendants() do
+					if d.Name == "Epitaph" then
+						for _, l in d:GetDescendants() do
+							board = if l.ClassName == "TextLabel" then l.Text else board
+						end
+					end
+				end
+				print("  ров:", near, "из", lying, "тел; доска:", board)
+			end
 			print(("  раунд %d: %s — %s, счёт %d:%d, живых %d/%d, длился %.0f с"):format(match:GetAttribute("Round"), match:GetAttribute("Winner"), match:GetAttribute("Reason"), match:GetAttribute("ScoreT"), match:GetAttribute("ScoreG"), match:GetAttribute("AliveT"), match:GetAttribute("AliveG"), live))
 			live = 0
 		elseif phase == "MatchEnd" then

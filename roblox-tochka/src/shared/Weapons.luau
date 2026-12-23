@@ -295,6 +295,13 @@ list.OBREZ = {
 	Shot = { 9112912379, 0.92, 1.1 }, Info = "Двустволка, которой укоротили жизнь. Два выстрела в упор — и нужно бежать.",
 }
 
+-- Кнопочный телефон «Камикадзе»: седьмой слот
+list.PHONE = {
+	Id = "PHONE", Team = "T", Cat = 0, Class = "Bomb", Name = "Телефон", Caliber = "", Price = 0,
+	Damage = 0, Rpm = 60, Auto = false, Mag = 0, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
+	Weight = 1, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "Кнопочный аппарат из девяностых. Один звонок.",
+}
+
 list.CASE = {
 	Id = "CASE", Team = "T", Cat = 0, Class = "Bomb", Name = "Портфель", Caliber = "", Price = 0,
 	Damage = 0, Rpm = 60, Auto = false, Mag = 0, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },

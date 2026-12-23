@@ -125,10 +125,35 @@ end
 
 -- Какие детали отстегнутся. Голова не отрывается: вместо неё слетает шлем.
 local LIMBS = { "LeftLowerArm", "RightLowerArm", "LeftUpperArm", "RightUpperArm", "LeftLowerLeg", "RightLowerLeg", "LeftUpperLeg", "RightUpperLeg" }
-local function detach(info, overkill: number): { string }
-	local out = {}
+-- Где у стоящего тела каждая из них: по этому видно, что было ближе к взрыву
+local WHERE = {
+	LeftUpperArm = Vector3.new(-1.4, 0.8, 0), RightUpperArm = Vector3.new(1.4, 0.8, 0), LeftLowerArm = Vector3.new(-1.4, -0.2, -0.4), RightLowerArm = Vector3.new(1.4, -0.2, -0.4),
+	LeftUpperLeg = Vector3.new(-0.5, -1.2, 0), RightUpperLeg = Vector3.new(0.5, -1.2, 0), LeftLowerLeg = Vector3.new(-0.5, -2.3, 0), RightLowerLeg = Vector3.new(0.5, -2.3, 0),
+}
+-- Второй список — перебитое, но не оторванное: висит на коже
+local function detach(ent, info, overkill: number): ({ string }, { string })
+	local out, hang = {}, {}
 	if not Config.Gore.Detach then
-		return out
+		return out, hang
+	end
+	if info.from and info.reach and ent.root then
+		-- рвёт только вблизи: чем ближе рука или нога к взрыву, тем вернее её оторвёт
+		local at: CFrame = ent.root.CFrame
+		if ent.out or ent.crawl or ent.state.prone then
+			at = CFrame.new(at.Position - Vector3.new(0, 2, 0)) * at.Rotation * CFrame.Angles(-math.pi / 2, 0, 0)
+		end
+		for limb, spot in WHERE do
+			local near = 1 - (at * spot - info.from).Magnitude / info.reach
+			if near > 0 and rng:NextNumber() < near * 1.7 then
+				table.insert(if near > 0.25 or rng:NextNumber() < 0.6 then out else hang, limb)
+			end
+		end
+		if (at.Position - info.from).Magnitude < info.reach * 0.42 and overkill > 60 then
+			table.insert(out, "UpperTorso")
+		end
+		if #out + #hang > 0 or not info.legs then
+			return out, hang
+		end
 	end
 	if info.legs then -- рвануло под ногами
 		out = { "LeftUpperLeg", "RightUpperLeg" }
@@ -145,13 +170,15 @@ local function detach(info, overkill: number): { string }
 	elseif info.def and info.part then
 		local limb = info.part:gsub("Hand", "LowerArm"):gsub("Foot", "LowerLeg")
 		if table.find(LIMBS, limb) and (info.def.Damage >= 48 or (info.def.Pellets and (info.volley or 0) > 55) or overkill > 14 or rng:NextNumber() < 0.3) then
-			table.insert(out, limb)
+			-- пистолетная пуля и осколок чаще перебивают, чем отрывают
+			local clean = info.def.Damage >= 70 or (info.volley or 0) > 80 or overkill > 45 or rng:NextNumber() < 0.45
+			table.insert(if clean then out else hang, limb)
 		end
 		if info.zone == "Head" and Config.Gore.DetachHead and (info.def.Damage >= 70 or (info.def.Pellets and (info.volley or 0) > 90)) then
 			table.insert(out, "Head")
 		end
 	end
-	return out
+	return out, hang
 end
 
 local function die(ent, info, overkill: number)
@@ -187,6 +214,7 @@ local function die(ent, info, overkill: number)
 		char:SetAttribute("ReloadAt", 0)
 	end
 	info.dropped = Damage.drop(ent)
+	local off, hang = detach(ent, info, overkill)
 	Room.all("Death", char, {
 		eid = ent.id,
 		dropped = info.dropped,
@@ -194,7 +222,9 @@ local function die(ent, info, overkill: number)
 		power = math.clamp((if info.def and info.def.Pellets then info.volley or 30 else info.raw or 30) / 30, 0.6, 5) * (if info.cause == "Blast" then 3 else 1),
 		part = info.part or "UpperTorso",
 		pos = info.pos,
-		off = detach(info, overkill),
+		off = off,
+		hang = hang,
+		from = info.from,
 		pulp = if Config.Gore.Detach then Trauma.pulp(ent, Config.Gore.Pulp) else nil,
 		helmet = info.zone == "Head" or info.cause == "Blast",
 	})
@@ -453,6 +483,8 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 					zone = if under then "LegL" elseif cut and cut.sum > wave then cut.zone else "Chest",
 					part = if under then "LowerTorso" elseif cut then cut.part else "UpperTorso",
 					cause = "Blast",
+					from = pos,
+					reach = if hidden then nil else math.clamp(radius * 0.3, 5, 16),
 					attacker = attacker,
 					dir = (delta + Vector3.new(0, 4, 0)).Unit,
 					pos = root.Position,

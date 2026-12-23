@@ -71,6 +71,7 @@ end
 -- Боец в полный рост в купленной форме
 function Preview.outfit(p, team: string, outfit: string?, class: string?, level: number?)
 	wipe(p)
+	p.key = nil
 	local char = Rig.build({ Name = "Outfit", Team = team, Vest = if team == "T" then "V6B3" else "OTV", Seed = 3, Outfit = outfit, Class = class, Level = level })
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	if hum then

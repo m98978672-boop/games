@@ -244,7 +244,7 @@ Maps.List = {
 	},
 	Boomer = {
 		Name = "Бумер", Info = "Ночная трасса, мокрый асфальт, придорожное кафе и пост. Чёрная машина стоит с включёнными фарами.",
-		Main = "Bomb", Ambient = "Arctic", Weather = "Snow", Reverb = "Plain", Dark = 3, Film = true,
+		Main = "Bomb", Ambient = "Arctic", Weather = "Snow", Reverb = "Plain", Dark = 3, Film = true, Music = "Boomer",
 		Arms = { "KEDR", "MC21", "OBREZ", "AKM", "AK74", "SKS", "MOSIN", "RPK", "PM", "GLOCK", "TT", "APS" },
 		Light = {
 			ClockTime = 23.4, Brightness = 0.8, Ambient = rgb(46, 54, 70), OutdoorAmbient = rgb(56, 66, 88), Exposure = 0.4,
@@ -254,7 +254,7 @@ Maps.List = {
 	},
 	Brat = {
 		Name = "Брат", Info = "Питер девяностых: канал в граните, дворы, трамвай, барахолка и клуб в бывшем цеху.",
-		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City", Film = true,
+		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City", Film = true, Music = "Brat",
 		Arms = { "PPSH", "PPS", "MC21", "OBREZ", "AKM", "MOSIN", "SKS", "DP", "PM", "GLOCK", "TT", "M9" },
 		Light = {
 			ClockTime = 8.2, Brightness = 1.5, Ambient = rgb(88, 90, 86), OutdoorAmbient = rgb(116, 118, 112), Exposure = 0.15,
@@ -264,7 +264,7 @@ Maps.List = {
 	},
 	Brigada = {
 		Name = "Бригада", Info = "Московская окраина: казино, качалка, автосалон, стройка и ларьки. Вечер, когда делят район.",
-		Main = "Hold", Ambient = "Harbor", Weather = "None", Reverb = "City", Film = true,
+		Main = "Hold", Ambient = "Harbor", Weather = "None", Reverb = "City", Film = true, Music = "Brigada",
 		Arms = { "KEDR", "MP5", "M870", "OBREZ", "AKM", "AK74", "VAL", "SVD", "SKS", "RPK", "PM", "GLOCK", "TT", "APS", "DEAGLE" },
 		Light = {
 			ClockTime = 17.9, Brightness = 1.9, Ambient = rgb(92, 78, 72), OutdoorAmbient = rgb(122, 100, 90), Exposure = 0.12,

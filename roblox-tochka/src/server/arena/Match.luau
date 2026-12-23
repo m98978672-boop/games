@@ -36,6 +36,7 @@ local Rescue = require(Server.Rescue)
 local Tasks = require(Server.Parent.Tasks)
 local Gate = require(Server.Parent.Gate)
 local Learn = require(Server.Learn)
+local Caller = require(Server.Caller)
 
 local Match = {}
 local M = Config.Match
@@ -439,6 +440,8 @@ local function playMatch(map: string, mode: string)
 	setPhase("Loading", M.LoadTime)
 	World.load(map)
 	Learn.load(map)
+	local grave = World.zones.Grave
+	state:SetAttribute("Grave", if grave then grave.cf.Position else nil)
 	score.T, score.G, lossRow.T, lossRow.G = 0, 0, 0, 0
 	showScore()
 	for _, ent in Entities.list do
@@ -648,8 +651,15 @@ local function bindRemotes()
 		local ent = entity(player)
 		if ent and on then
 			Care.heal(ent)
-		elseif ent and ent.use and ent.use.kind == "Heal" then
+		elseif ent and ent.use and (ent.use.kind == "Heal" or ent.use.kind == "Aid") then
 			Objective.stopUse(ent)
+		end
+	end)
+
+	bind("Call", { rate = 1, burst = 2, args = {} }, function(player)
+		local ent = entity(player)
+		if ent then
+			Caller.dial(ent)
 		end
 	end)
 
@@ -826,6 +836,7 @@ function Match.start()
 		Tanks.step(dt)
 		Rescue.step(dt)
 		Care.step()
+		Caller.step()
 		Objective.step(dt)
 		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")
 	end)

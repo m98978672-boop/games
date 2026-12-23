@@ -71,6 +71,13 @@ function Gun.press()
 		pull(false)
 		return
 	end
+	if State.alive and State.weapon and State.weapon.Id == "PHONE" then
+		if State.current() == "Live" and not State.blocked() and os.clock() - asked > 0.6 then
+			asked = os.clock()
+			Net.send("Call")
+		end
+		return
+	end
 	trigger = true
 	pulled, jamHeld = false, false
 end
@@ -123,7 +130,7 @@ end
 
 -- По кругу: основное, пистолет, гранаты, заряд. Колесо крутят быстрее, чем отвечает сервер,
 -- поэтому щелчки копятся, а в руки берётся то, на чём остановились
-local ORDER = { 1, 2, 4, 5, 6, 3 }
+local ORDER = { 1, 2, 4, 5, 6, 3, 7 }
 local scrolled, scrolledAt = nil :: number?, 0
 function Gun.scroll(by: number)
 	if cook or not State.alive or State.blocked() then

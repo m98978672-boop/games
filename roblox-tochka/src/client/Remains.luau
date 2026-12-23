@@ -146,6 +146,10 @@ function Remains.blast(pos: Vector3, radius: number)
 			Ragdoll.wake(body)
 			if State.settings.fluids and Config.Gore.Detach then
 				if gap.Magnitude < math.max(6, radius * 0.22) then
+					Wounds.scatter(torso.Position, dir, 1.2)
+					if gap.Magnitude < 4 and rng:NextNumber() < 0.6 then
+						limbOff(body, "UpperTorso", dir * 14) -- вплотную разрывает пополам
+					end
 					wreck(body, "LowerTorso", dir)
 					FX.spray(torso.Position, dir, 3)
 				end
@@ -153,7 +157,7 @@ function Remains.blast(pos: Vector3, radius: number)
 					local part = body:FindFirstChild(name) :: BasePart?
 					local d = part and (part.Position - pos).Magnitude or 99
 					if d < radius * 0.34 and rng:NextNumber() < 0.75 - d / radius then
-						limbOff(body, name, dir * rng:NextNumber(18, 38))
+						limbOff(body, name, ((part :: BasePart).Position - pos).Unit * math.clamp(150 / (d + 1.6), 16, 58) * rng:NextNumber(0.7, 1.15))
 					end
 				end
 			end

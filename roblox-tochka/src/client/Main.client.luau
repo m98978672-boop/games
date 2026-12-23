@@ -44,6 +44,9 @@ local Quality = require(Client:WaitForChild("Quality"))
 local Shine = require(Client:WaitForChild("Shine"))
 local Water = require(Client:WaitForChild("Water"))
 local Remains = require(Client:WaitForChild("Remains"))
+local Heap = require(Client:WaitForChild("Heap"))
+local Radio = require(Client:WaitForChild("Radio"))
+local Caller = require(Client:WaitForChild("Caller"))
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -79,8 +82,13 @@ end
 
 -- Новый раунд начинается на чистой карте: ни тел, ни крови. Копоть и разлитое из бочек остаются
 local function freshRound()
+	if State.match:GetAttribute("Grave") and State.match:GetAttribute("Mode") == "War" and (State.match:GetAttribute("Round") or 1) > 1 then
+		Heap.gather() -- на «Войне» карта помнит всё, а павших свозят в ров
+		return
+	end
 	FX.wash()
 	Leaks.calm()
+	Heap.clear()
 	Ragdoll.clear()
 end
 
@@ -148,6 +156,11 @@ local actions = {
 			ViewModel.inspect()
 		end
 	end,
+	Bipod = function(on: boolean)
+		if on then
+			Movement.toggleLegs()
+		end
+	end,
 	Yield = function(on: boolean)
 		if on and not State.blocked() then
 			Yield.press()
@@ -196,7 +209,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif DIGITS[key] then
 		local n = DIGITS[key]
-		if not Buy.digit(n) and not QuickChat.digit(n) and not Carry.digit(n) and n <= 6 then
+		if not Buy.digit(n) and not QuickChat.digit(n) and not Carry.digit(n) and n <= 7 then
 			Gun.equip(n)
 		end
 	elseif key == Enum.KeyCode.Return then
@@ -229,6 +242,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if State.alive and not State.blocked() then
 			Net.send("Drop")
 		end
+	elseif key == K.Bipod then
+		actions.Bipod(true)
 	elseif key == K.Drone then
 		Drone.launch()
 	elseif key == K.Buy then
@@ -328,6 +343,8 @@ Hints.start()
 Drone.start()
 Leaks.start()
 Trail.start()
+Heap.start()
+Caller.start()
 State.start()
 
 -- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
@@ -383,6 +400,8 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Water.step(State.map())
 	Quality.step(dt)
 	Shine.step()
+	Heap.step(dt)
+	Radio.step()
 	Audio.update(dt)
 	stepBomb()
 end)

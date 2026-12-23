@@ -7,6 +7,7 @@ local Rig = require(Shared.Rig)
 local Weapons = require(Shared.Weapons)
 local Maps = require(Shared.Maps)
 local Classes = require(Shared.Classes)
+local Config = require(Shared.Config)
 local Vitals = require(Shared.Vitals)
 local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
@@ -72,7 +73,16 @@ function Arsenal.refill(ent)
 	if ent.class == "Medic" then
 		ent.bandages = math.max(ent.bandages, Classes.Medic.Start)
 	end
-	ent.inv[3] = nil
+	ent.inv[3], ent.inv[7] = nil, nil
+	if ent.class == "Kamikaze" and Config.Kamikaze.On then
+		ent.inv[7] = { id = "PHONE", mag = 0, reserve = 0, optic = false, fresh = false }
+		ent.bandages = math.max(ent.bandages, 1)
+		if not ent.inv[1] then -- автомат ему достаётся даром
+			local id = if ent.team == "T" then "AKM" else "M4A1"
+			ent.inv[1] = item(id, ent)
+			ent.inv[1].reserve = Weapons.get(id).Reserve
+		end
+	end
 	ent.bought = {}
 	ent.blindUntil = 0
 	local vest = Weapons.vest(ent.vest)
@@ -85,7 +95,7 @@ function Arsenal.sync(ent)
 		return
 	end
 	local slots = {}
-	for i = 1, 6 do
+	for i = 1, 7 do
 		local w = ent.inv[i]
 		slots[i] = if w then { id = w.id, mag = w.mag, reserve = w.reserve, optic = w.optic, fresh = w.fresh, skin = w.skin } else false
 	end

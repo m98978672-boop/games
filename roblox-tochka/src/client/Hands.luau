@@ -24,6 +24,7 @@ local shownKind = ""
 local SOUND = {
 	Heal = { { 0.02, "rip" }, { 0.22, "cloth" }, { 0.36, "wrap" }, { 0.5, "wrap" }, { 0.64, "wrap" }, { 0.86, "snip" } },
 	Revive = { { 0.02, "rip" }, { 0.2, "cloth" }, { 0.36, "wrap" }, { 0.52, "wrap" }, { 0.68, "wrap" }, { 0.88, "snip" } },
+	Aid = { { 0.02, "rip" }, { 0.16, "cloth" }, { 0.32, "wrap" }, { 0.46, "cloth" }, { 0.6, "wrap" }, { 0.78, "wrap" } },
 	Treat = { { 0.02, "rip" }, { 0.14, "stitch" }, { 0.26, "stitch" }, { 0.38, "stitch" }, { 0.5, "snip" }, { 0.58, "wrap" }, { 0.72, "wrap" }, { 0.86, "wrap" } },
 	Plant = { { 0.05, "cloth" }, { 0.2, "key" }, { 0.32, "key" }, { 0.44, "key" }, { 0.56, "key" }, { 0.76, "tap" }, { 0.9, "switch" } },
 	Defuse = { { 0.03, "screw" }, { 0.1, "screw" }, { 0.17, "screw" }, { 0.25, "coverOpen" }, { 0.44, "shears" }, { 0.63, "shears" }, { 0.84, "shears" }, { 0.95, "switch" } },
@@ -95,6 +96,12 @@ local function wind(cam: CFrame, at: Vector3, axis: CFrame, t: number, wide: num
 end
 
 local WORK = {}
+function WORK.Aid(cam: CFrame, t: number): (Vector3, Vector3, Vector3, Vector3)
+	-- пальцы скользят: рывки и дрожь поверх обычной перевязки, а до узла дело не доходит
+	local a, b, c, d = WORK.Heal(cam, math.min(0.8, t * 0.82))
+	local slip = V3(math.noise(os.clock() * 11, 4), math.noise(os.clock() * 12, 8), math.noise(os.clock() * 9, 1)) * (0.06 + 0.1 * math.max(0, math.sin(t * 19)))
+	return a + slip, b, c - slip * 0.5, d
+end
 
 -- Себе: левая рука поперёк экрана, правая мотает бинт
 function WORK.Heal(cam: CFrame, t: number)

@@ -11,6 +11,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Skins = require(Shared.Skins)
+local Classes = require(Shared.Classes)
 
 local Profile = {}
 
@@ -148,6 +149,10 @@ function Profile.give(player: Player, skin: string, n: number)
 	if not data then
 		return
 	end
+	if skin == Classes.Lot then -- с аукциона пришёл класс, а не облик
+		data.classes.Kamikaze = if n > 0 then true else nil
+		return
+	end
 	local left = (data.skins[skin] or 0) + n
 	data.skins[skin] = if left > 0 then left else nil
 	if left <= 0 then
@@ -175,6 +180,9 @@ function Profile.class(ent): (string, number)
 	local data = ent.player and cache[ent.player]
 	if not data then
 		return "Assault", 1
+	end
+	if data.class == "Kamikaze" and not Config.Kamikaze.On then
+		return "Assault", data.jammer
 	end
 	return if data.class == "Assault" or data.classes[data.class] then data.class else "Assault", data.jammer
 end

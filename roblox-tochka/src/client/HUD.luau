@@ -12,6 +12,7 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local ViewModel = require(script.Parent.ViewModel)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Movement = require(script.Parent.Movement)
 local Trail = require(script.Parent.Trail)
 local Carry = require(script.Parent.Carry)
 local Yield = require(script.Parent.Yield)
@@ -225,7 +226,7 @@ local function stepAmmo()
 		return
 	end
 	local parts = {}
-	for i = 1, 6 do
+	for i = 1, 7 do
 		local w = State.slots[i]
 		if w and i ~= State.slot then
 			local d = Weapons.get(w.id)
@@ -240,7 +241,7 @@ local function stepAmmo()
 	end
 	if def.Class == "Bomb" then
 		ammo.mag.Text, ammo.rest.Text = "", ""
-		ammo.mode.Text = Lang.t("Держите F на точке А или Б")
+		ammo.mode.Text = Lang.t(if def.Id == "PHONE" then "ЛКМ — позвонить" elseif def.Id == "CASE" then "Несите портфель на свою базу" else "Держите F на точке А или Б")
 		return
 	end
 	if def.Class == "Grenade" then
@@ -459,7 +460,7 @@ local function nearDrop(): Model?
 	return if dropFound and dropFound.Parent then dropFound else nil
 end
 
-local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж", Treat = "Зашиваю рану" }
+local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж", Aid = "Перетягиваете рану", Treat = "Зашиваю рану" }
 local function stepUse()
 	local text, k = "", nil
 	local char, match = State.char, State.match
@@ -467,11 +468,13 @@ local function stepUse()
 	local carried = if State.alive and char then State.attr("Out") > 0 else false
 	use.cry.Visible = carried and (char:GetAttribute("Carrier") or "") == "" and State.now() - State.attr("CryAt") > 3.5
 	if carried then
-		k = math.clamp((State.attr("Out") - State.now()) / Config.Care.Fade, 0, 1)
+		k = if char:GetAttribute("Busy") == "Aid" then math.clamp((State.now() - State.attr("BusyAt")) / math.max(0.1, State.attr("BusyLen")), 0, 1) else math.clamp((State.attr("Out") - State.now()) / Config.Care.Fade, 0, 1)
 		text = if (char:GetAttribute("Carrier") or "") ~= ""
 			then "1 — «прикрывайся мной», 2 — «не надо»"
 			elseif (char:GetAttribute("Helper") or "") ~= "" then Lang.f("К вам идёт %s: %d м. Держитесь: %d с", Lang.t(char:GetAttribute("Helper")), State.attr("HelperGap"), math.max(0, math.ceil(State.attr("Out") - State.now())))
-			else Lang.f("Вы ранены. Товарищ может вас поднять: %d с", math.max(0, math.ceil(State.attr("Out") - State.now())))
+			elseif char:GetAttribute("Busy") == "Aid" then "Перетягиваете рану… не отпускайте H"
+			elseif char:GetAttribute("Stable") == true then "Кровь остановлена. Лежите и ждите медика, F — позвать"
+			else Lang.f("Вы ранены. Держите H, чтобы перетянуть рану самому. Осталось %d с", math.max(0, math.ceil(State.attr("Out") - State.now())))
 	elseif State.alive and char and Carry.busy() then
 		k = 1 - math.clamp((State.now() - State.attr("DragAt")) / Config.Care.DragTime, 0, 1)
 		text = if char:GetAttribute("Shield") then "Отпустите ПКМ, чтобы тащить. X — бросить" else "Держите ПКМ — закрыться телом. X — бросить"
@@ -709,6 +712,9 @@ function HUD.start()
 		end
 	end)
 	Net.on("Announce", HUD.announce)
+	Movement.said = function(text: string)
+		Ragdoll.said(Lang.t(text))
+	end
 	Ragdoll.said = function(text: string)
 		banner.title.Text, banner.sub.Text = "", "«" .. text .. "»"
 		banner.hide = os.clock() + 4

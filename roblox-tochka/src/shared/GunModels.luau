@@ -793,6 +793,29 @@ G.C4 = {
 }
 
 -- Портфель: кожа, рёбра, латунные замки и ручка сверху
+-- Кнопочный телефон: корпус-кирпич, зелёный экран, резиновые кнопки, антенна
+G.PHONE = {
+	parts = join({
+		{ "B", 5.4, 15, 2.6, 0, 0, 0, "bk" },
+		{ "B", 5.8, 13.4, 2, 0, -0.2, 0, "dk" },
+		{ "B", 4.3, 3.6, 0.3, 0, 4.1, 1.35, "gr" },
+		{ "B", 3.7, 2.9, 0.3, 0, 4.1, 1.45, "gl" }, -- экран
+		{ "B", 2.2, 0.5, 0.3, 0, 6.7, 1.35, "gr" }, -- динамик
+		{ "B", 1.6, 0.8, 0.5, -1.4, 1.4, 1.4, "gl" }, -- вызов
+		{ "B", 1.6, 0.8, 0.5, 1.4, 1.4, 1.4, "rd" }, -- отбой
+		{ "B", 1.3, 4, 1.3, 1.9, 9, 0, "bk" }, -- антенна
+	}, (function()
+		local keys = {}
+		for row = 0, 3 do
+			for col = -1, 1 do
+				table.insert(keys, { "B", 1.2, 0.8, 0.5, col * 1.55, -0.4 - row * 1.35, 1.4, "gr" })
+			end
+		end
+		return keys
+	end)()),
+	mz = { 0, -4 }, si = 6, R = { 3.4, -4, 0 }, L = { -3.6, -5, 0.4 }, mag = { -2, 0, 0 }, bolt = { 0, 0, 1 }, bt = 1, ej = { 0, 3, 0 }, pistol = true,
+}
+
 G.CASE = {
 	parts = {
 		{ "B", 24, 17, 6.4, 0, -4, -6, "wd" },
@@ -864,7 +887,7 @@ G.BANDAGE = {
 	},
 	mz = { 2, 0 }, si = 4, R = { 0.8, -1.4, 0.8 }, L = { -4.6, 2, 1.5 }, mag = { -3, 2, 0 }, bolt = { -3, 2, 0 }, bt = 1, ej = { 0, 3, 0 }, pistol = true, grenade = true,
 }
-local NOT_GUNS = { BANDAGE = true, C4 = true, CASE = true, F1 = true, M67 = true, RDG = true, M18 = true, ZARYA = true, M84 = true }
+local NOT_GUNS = { BANDAGE = true, C4 = true, CASE = true, PHONE = true, F1 = true, M67 = true, RDG = true, M18 = true, ZARYA = true, M84 = true }
 
 -- Основания целика и мушки доводим до корпуса, чтобы ничего не висело в воздухе
 for _, g in G do
