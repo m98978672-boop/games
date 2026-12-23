@@ -148,6 +148,7 @@ function Nades.start()
 		finish(id)
 		if kind == "Smoke" then
 			smoke(pos, radius)
+			task.delay(6, FX.scorch, pos, "Smoke") -- дым оседает не сразу
 		elseif kind == "Flash" then
 			FX.flash(pos)
 		end

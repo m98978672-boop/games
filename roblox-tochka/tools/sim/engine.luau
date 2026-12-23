@@ -142,7 +142,7 @@ local EXTRA = { -- чего нет в базе или что доступно т
 	UserInputService = { MouseBehavior = "any", MouseIconEnabled = "boolean", TouchEnabled = "boolean", KeyboardEnabled = "boolean" },
 }
 local SIGNALS = {
-	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "Changed" },
+	Instance = { "ChildAdded", "ChildRemoved", "DescendantAdded", "AncestryChanged", "Destroying", "Changed" },
 	RemoteEvent = { "OnServerEvent", "OnClientEvent" },
 	UnreliableRemoteEvent = { "OnServerEvent", "OnClientEvent" },
 	GuiObject = { "MouseEnter", "MouseLeave", "InputBegan", "InputEnded" },
@@ -479,6 +479,9 @@ function Methods:IsDescendantOf(other)
 	return false
 end
 function Methods:Destroy()
+	if not self._dead and self._sig and self._sig.Destroying then
+		self._sig.Destroying:Fire()
+	end
 	for _, kid in table.clone(self._kids) do
 		kid:Destroy()
 	end

@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Sounds = require(Shared.Sounds)
 local Weapons = require(Shared.Weapons)
 local Maps = require(Shared.Maps)
+local Vitals = require(Shared.Vitals)
 local State = require(script.Parent.State)
 
 local Audio = {}
@@ -41,11 +42,12 @@ local function asset(id: number): string
 end
 
 -- Свободный голос для этого звука. Не больше восьми одновременно, дальше отбираем самый старый.
-local function voice(id: number)
-	local pool = pools[id]
+local function voice(id: number, bank: number?)
+	local key = id + (bank or 0) -- у эха свой запас, чтобы оно не отбирало голоса у самих выстрелов
+	local pool = pools[key]
 	if not pool then
 		pool = {}
-		pools[id] = pool
+		pools[key] = pool
 	end
 	local oldest = nil
 	for _, v in pool do
@@ -76,7 +78,7 @@ local function voice(id: number)
 	return v
 end
 
-export type Options = { volume: number?, pitch: number?, min: number?, max: number?, wall: boolean?, late: boolean?, dull: number? }
+export type Options = { volume: number?, pitch: number?, min: number?, max: number?, wall: boolean?, late: boolean?, dull: number?, delay: number?, bank: number? }
 
 -- Звук в точке мира
 function Audio.at(entry: any, pos: Vector3, o: Options?)
@@ -89,7 +91,7 @@ function Audio.at(entry: any, pos: Vector3, o: Options?)
 	if dist > max then
 		return
 	end
-	local v = voice(id)
+	local v = voice(id, opts.bank)
 	local sound = v.sound
 	v.at = os.clock()
 	v.spot.WorldPosition = pos
@@ -113,7 +115,7 @@ function Audio.at(entry: any, pos: Vector3, o: Options?)
 		v.eq.LowGain = 1.5 * dull
 	end
 	sound.Volume = gain
-	local delay = if opts.late and dist > 35 then dist / SPEED_OF_SOUND else 0
+	local delay = opts.delay or if opts.late and dist > 35 then dist / SPEED_OF_SOUND else 0
 	v.hold = os.clock() + delay + 0.05
 	if delay > 0 then
 		task.delay(delay, function()
@@ -123,6 +125,44 @@ function Audio.at(entry: any, pos: Vector3, o: Options?)
 	else
 		sound.TimePosition = 0
 		sound:Play()
+	end
+end
+
+--[[
+	Эхо. Из точки звука расходятся лучи; от стен, до которых они дошли, звук возвращается позже и глуше.
+	Во дворе это сухой хлопок от дома напротив, в ангаре — гул, в чистом поле эха нет.
+]]
+local echoAt = 0
+function Audio.echo(entry: any, from: Vector3, loud: number, max: number?)
+	local now = os.clock()
+	local camera = workspace.CurrentCamera
+	if now < echoAt or not camera then
+		return
+	end
+	echoAt = now + 0.1
+	local ear = camera.CFrame.Position
+	local direct = (from - ear).Magnitude
+	wall.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance, workspace:FindFirstChild("Effects") :: Instance }
+	local best, second = nil :: any, nil :: any
+	local turn = math.random() * 1.05
+	for i = 0, 5 do
+		local a = turn + i * 1.047
+		local hit = workspace:Raycast(from + Vector3.new(0, 1.5, 0), Vector3.new(math.cos(a), 0.06, math.sin(a)) * 170, wall)
+		if hit then
+			local path = hit.Distance + (hit.Position - ear).Magnitude
+			local late = (path - direct) / SPEED_OF_SOUND
+			if late > 0.03 then
+				local gain = 0.42 * math.exp(-path / 210)
+				if not best or gain > best.gain then
+					best, second = { gain = gain, late = late, pos = hit.Position, path = path }, best
+				elseif not second or gain > second.gain then
+					second = { gain = gain, late = late, pos = hit.Position, path = path }
+				end
+			end
+		end
+	end
+	for _, e in { best, second } do
+		Audio.at(entry, e.pos, { volume = loud * e.gain, max = max or 700, min = 40, wall = false, delay = direct / SPEED_OF_SOUND + e.late, dull = math.clamp(0.3 + e.path / 520, 0.3, 0.85), pitch = 0.96, bank = 0.5 })
 	end
 end
 
@@ -193,12 +233,16 @@ function Audio.shot(id: string, pos: Vector3?)
 		if heavy or def.Id == "DEAGLE" then
 			Audio.play(Sounds.Sub)
 		end
+		if not def.Quiet and workspace.CurrentCamera then
+			Audio.echo(def.Shot, workspace.CurrentCamera.CFrame.Position, 1.3)
+		end
 		return
 	end
 	if def.Quiet then
 		Audio.at(def.Shot, pos, { volume = 0.9, max = 170, min = 6, late = true, dull = 0.35 })
 	else
 		Audio.at(def.Shot, pos, { volume = if heavy then 1.7 else 1.45, max = 900, min = if heavy then 34 else 26, late = true })
+		Audio.echo(def.Shot, pos, if heavy then 1.6 else 1.3)
 	end
 end
 
@@ -228,7 +272,7 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 			return -- говорит: стон поверх слов не нужен
 		end
 		-- очередь попала за долю секунды: крик продолжается, а не начинается заново на каждой пуле
-		if kind == "pain" and os.clock() - (criedAt[char] or 0) < 0.45 then
+		if (kind == "pain" or kind == "agony") and os.clock() - (criedAt[char] or 0) < 0.45 then
 			return
 		end
 		-- стон не перебивает крик
@@ -238,7 +282,8 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 		old:Destroy()
 	end
 	local id, pitch, volume
-	if kind == "pain" then
+	local cry = kind == "pain" or kind == "agony"
+	if cry then
 		criedAt[char] = os.clock()
 		id, pitch, volume = Sounds.pain()
 	else
@@ -252,8 +297,8 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	sound.Volume = volume * (loud or 1)
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
 	-- крик раненого должен быть слышен стрелку через всю улицу, а не только самому раненому
-	sound.RollOffMinDistance = if kind == "pain" then 26 else 9
-	sound.RollOffMaxDistance = if kind == "pain" then 320 elseif kind == "death" then 260 else 90
+	sound.RollOffMinDistance = if cry then 26 else 9
+	sound.RollOffMaxDistance = if cry then 320 elseif kind == "death" then 260 else 90
 	sound.SoundGroup = world
 	sound.Parent = head
 	sound:Play()
@@ -261,7 +306,28 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
-	if kind == "pain" then
+	if cry then
+		--[[
+			Живой крик не ровный: он срывается вверх, дрожит и к концу проседает, а потом человек
+			хватает воздух. Записи одинаковые каждый раз, поэтому голос ведём сами.
+		]]
+		local base = sound.PlaybackSpeed
+		local rise = 1.03 + math.random() * (if kind == "agony" then 0.13 else 0.07)
+		task.spawn(function()
+			local t0 = os.clock()
+			local shake = math.random() * 9
+			while sound.Parent and os.clock() - t0 < LONGEST do
+				local t = os.clock() - t0
+				local bend = if t < 0.18 then 0.97 + (rise - 0.97) * t / 0.18 else rise - (rise - 0.9) * math.min(1, (t - 0.18) / 2.6)
+				sound.PlaybackSpeed = base * (bend + math.noise(t * 13, shake) * 0.035)
+				task.wait(1 / 24)
+			end
+			if kind == "pain" and head.Parent and mouths[char] == nil or not (mouths[char] and mouths[char].Parent) then
+				if (char:GetAttribute("HP") or 0) > 0 then
+					Audio.gasp(head)
+				end
+			end
+		end)
 		task.delay(LONGEST, function()
 			if sound.Parent then
 				TweenService:Create(sound, TweenInfo.new(0.5), { Volume = 0 }):Play()
@@ -270,6 +336,25 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 			end
 		end)
 	end
+end
+
+-- Судорожный вдох после крика
+function Audio.gasp(head: Instance)
+	local id, pitch, volume = Sounds.pick(Sounds.BreathScared)
+	local s = Instance.new("Sound")
+	s.SoundId = asset(id)
+	s.PlaybackSpeed = pitch * (1.1 + math.random() * 0.15)
+	s.Volume = volume * 1.1
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance, s.RollOffMaxDistance = 5, 50
+	s.SoundGroup = world
+	s.Parent = head
+	s:Play()
+	task.delay(1.5, function()
+		TweenService:Create(s, TweenInfo.new(0.4), { Volume = 0 }):Play()
+		task.wait(0.5)
+		s:Destroy()
+	end)
 end
 
 -- Реплика раненого: тихо, слышно только рядом
@@ -374,6 +459,12 @@ function Audio.update(dt: number)
 	if deaf > 0.02 then
 		muffle.HighGain = -40 * math.min(deaf, 1)
 		muffle.MidGain = -16 * math.min(deaf, 1)
+	end
+
+	-- Контузия: в ушах звенит, пока шатает
+	local ringing = Vitals.daze(State.char)
+	if ringing > 0.05 then
+		deaf = math.max(deaf, ringing * 0.75)
 	end
 
 	-- Крыша над головой меняет эхо

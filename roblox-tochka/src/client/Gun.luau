@@ -18,6 +18,7 @@ local trigger, pulled = false, false
 local wantAim = false
 local nextShot = 0
 local rng = Random.new()
+local jamHeld = false -- оружие заклинило, пока палец на спуске: нужно нажать заново
 local held, heldBase = "", "" -- что сейчас в руках: слот + id, отдельно с прицелом
 local asked = 0
 local lastSent = 0
@@ -49,11 +50,12 @@ local function stepNade(dt: number)
 		me.gone = true
 		ViewModel.play(Anims.toss(me.soft))
 		ViewModel.readyAt = os.clock() + 1
-		task.delay(0.2, function()
+		task.delay(Anims.LET, function()
 			if cook == me and State.alive then
 				ViewModel.empty = true
 				Net.send("Throw", State.look, me.soft)
 				Audio.foley("cloth")
+				Cam.kick(if me.soft then 0.5 else -1.6, 0.5, 0.3)
 			end
 			cook = nil
 		end)
@@ -70,7 +72,7 @@ function Gun.press()
 		return
 	end
 	trigger = true
-	pulled = false
+	pulled, jamHeld = false, false
 end
 
 function Gun.release()
@@ -104,7 +106,7 @@ end
 
 function Gun.reload()
 	local item, def = State.item, State.weapon
-	if State.alive and item and def and item.mag < def.Mag and item.reserve > 0 and State.attr("ReloadAt") <= 0 and os.clock() - asked > 0.4 then
+	if State.alive and item and def and (item.mag < def.Mag and item.reserve > 0 or State.char:GetAttribute("Jam")) and State.attr("ReloadAt") <= 0 and os.clock() - asked > 0.4 then
 		asked = os.clock()
 		Net.send("Reload")
 	end
@@ -145,6 +147,7 @@ local function canShoot(): boolean
 		and os.clock() >= ViewModel.readyAt
 		and State.sprintK < 0.45
 		and not Vitals.isOut(State.char)
+		and not Vitals.isReeling(State.char)
 		and ViewModel.blocked < 0.62
 		and (State.char:GetAttribute("Busy") or "") == ""
 end
@@ -188,6 +191,13 @@ function Gun.step(dt: number)
 		return
 	end
 	if not canShoot() then
+		return
+	end
+	if State.char:GetAttribute("Jam") then
+		if not pulled and not jamHeld then
+			pulled = true
+			Gun.reload() -- сервер сам поймёт, что сначала надо устранить задержку
+		end
 		return
 	end
 	if item.mag <= 0 then
@@ -253,6 +263,12 @@ function Gun.start()
 	end)
 
 	State.Spawned:Connect(function(char)
+		char:GetAttributeChangedSignal("Jam"):Connect(function()
+			if char == State.char and char:GetAttribute("Jam") and State.attr("ReloadAt") <= 0 then
+				jamHeld = trigger
+				ViewModel.stuck()
+			end
+		end)
 		held, heldBase = "", ""
 		trigger, wantAim, cook = false, false, nil
 		State.heat = 0
@@ -262,6 +278,10 @@ function Gun.start()
 				return
 			end
 			if at and at > 0 then
+				if char:GetAttribute("Fix") then
+					ViewModel.unjam(char:GetAttribute("ReloadNervous") == true, char:GetAttribute("ReloadLen") or 2)
+					return
+				end
 				ViewModel.reload(char:GetAttribute("ReloadEmpty") == true, char:GetAttribute("ReloadNervous") == true, char:GetAttribute("ReloadLen") or 2)
 			end
 		end)

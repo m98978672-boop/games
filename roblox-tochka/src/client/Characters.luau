@@ -38,7 +38,7 @@ local function reloadSounds(actor)
 		return
 	end
 	local len = char:GetAttribute("ReloadLen") or 2
-	local clip = Anims.reload(def, char:GetAttribute("ReloadEmpty") == true, char:GetAttribute("ReloadNervous") == true, 1, len)
+	local clip = if char:GetAttribute("Fix") then Anims.unjam(def, char:GetAttribute("ReloadNervous") == true, len) else Anims.reload(def, char:GetAttribute("ReloadEmpty") == true, char:GetAttribute("ReloadNervous") == true, 1, len)
 	for _, ev in clip.ev do
 		task.delay(ev[1] * len, function()
 			if char.Parent and char:GetAttribute("ReloadAt") == at and actor.root.Parent then
@@ -87,6 +87,19 @@ local function bind(char: Model)
 	actors[char] = actor
 	char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
 		reloadSounds(actor)
+	end)
+	-- прошит очередью: кричит, пока не упадёт
+	char:GetAttributeChangedSignal("Reel"):Connect(function()
+		if (char:GetAttribute("Reel") or 0) > 0 then
+			Audio.hush(char)
+			task.spawn(function()
+				while char.Parent and (char:GetAttribute("Reel") or 0) > 0 do
+					Audio.hush(char)
+					Audio.voice(char, "agony", 1.7)
+					task.wait(0.75 + math.random() * 0.45)
+				end
+			end)
+		end
 	end)
 end
 
@@ -172,7 +185,18 @@ local function animate(actor, dt: number)
 		reload = math.clamp((workspace:GetServerTimeNow() - at) / math.max(0.3, attr("ReloadLen")), 0, 1)
 	end
 	local stress = attr("Stress")
+	actor.reel = (actor.reel or 0) + ((if attr("Reel") > 0 then 1 else 0) - (actor.reel or 0)) * math.min(1, dt * 16)
+	local toss = nil
+	if actor.tossAt then
+		toss = (now - actor.tossAt) / 0.7
+		if toss >= 1 then
+			actor.tossAt, toss = nil, nil
+		end
+	end
 	local pose = Pose.solve({
+		reel = actor.reel,
+		daze = Vitals.daze(char),
+		toss = toss,
 		speed = actor.speed,
 		dir = actor.dir,
 		phase = actor.phase,
@@ -214,6 +238,14 @@ local function animate(actor, dt: number)
 		elseif hurt > 0.5 or attr("Stomach") > 0.45 or attr("Chest") > 0.6 then
 			Audio.voice(char, if attr("Chest") > 0.6 and math.random() < 0.4 then "cough" else "moan", if own then 0.6 else 0.9)
 		end
+	end
+end
+
+-- Бросил гранату: замах виден со стороны
+function Characters.toss(char: Model)
+	local actor = actors[char]
+	if actor then
+		actor.tossAt = os.clock() - 0.3 -- снаряд уже в воздухе, рука догоняет
 	end
 end
 

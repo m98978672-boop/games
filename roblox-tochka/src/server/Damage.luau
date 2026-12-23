@@ -11,6 +11,8 @@ local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
 local Smash = require(script.Parent.Smash)
+local Hitbox = require(script.Parent.Hitbox)
+local Nade = require(Shared.Nade)
 
 local Damage = {}
 Damage.Died = Signal.new() -- (ent, info)
@@ -45,6 +47,19 @@ function Damage.scare(ent, amount: number)
 	if ent.alive then
 		ent.calmAt = os.clock() + 2.5
 		setStress(ent, ent.stress + amount * (if amount > 0 then ent.nerve else 1))
+	end
+end
+
+-- Контузия от взрыва или вспышки: шатает, прицел плывёт, бежать не выходит
+function Damage.daze(ent, power: number, len: number)
+	local char = ent.char
+	if not ent.alive or not char or power < 0.08 then
+		return
+	end
+	local till = workspace:GetServerTimeNow() + len
+	if power >= Vitals.daze(char) or till > (char:GetAttribute("DazeUntil") or 0) then
+		char:SetAttribute("Daze", math.clamp(math.max(power, Vitals.daze(char)), 0, 1))
+		char:SetAttribute("DazeUntil", till)
 	end
 end
 
@@ -107,7 +122,12 @@ local function detach(info, overkill: number): { string }
 	if not Config.Gore.Detach then
 		return out
 	end
-	if info.cause == "Blast" then
+	if info.legs then -- рвануло под ногами
+		out = { "LeftUpperLeg", "RightUpperLeg" }
+		if rng:NextNumber() < 0.35 then
+			table.insert(out, LIMBS[rng:NextInteger(1, 4)])
+		end
+	elseif info.cause == "Blast" then
 		for _ = 1, rng:NextInteger(1, 3) do
 			local limb = LIMBS[rng:NextInteger(1, #LIMBS)]
 			if not table.find(out, limb) then
@@ -177,6 +197,7 @@ local function die(ent, info, overkill: number)
 		weapon = if info.def then info.def.Id else info.cause,
 		head = info.zone == "Head",
 		wall = info.through == true,
+		shards = info.shards == true,
 		killerId = killer and killer.id,
 		victimId = ent.id,
 	})
@@ -217,8 +238,37 @@ function Damage.apply(ent, info)
 		ent.armor = math.max(0, ent.armor - amount * 0.2)
 	end
 
-	ent.hp -= amount
 	local now = os.clock()
+	local reel = ent.reel
+	if reel then
+		if info.cause == "Bleed" then
+			return
+		elseif info.cause == "Bullet" then
+			-- мёртв, но пули ещё держат его на ногах
+			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
+			Net.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
+			return
+		end
+		ent.reel = nil
+		ent.hp = 0
+		if ent.char then
+			ent.char:SetAttribute("Reel", 0)
+		end
+	end
+	-- считаем пули одной очереди
+	if info.cause == "Bullet" then
+		ent.rain = if now - (ent.rainAt or 0) < 0.4 then (ent.rain or 0) + 1 else 1
+		ent.rainAt = now
+	end
+
+	ent.hp -= amount
+	if ent.hp <= 0 and not reel and info.cause == "Bullet" and zone ~= "Head" and (ent.rain or 0) >= 3 and not ent.out and not ent.crawl and ent.downK < 0.4 and ent.char then
+		ent.reel = { last = now, till = now + rng:NextNumber(2, 2.9), info = info, over = -ent.hp }
+		ent.hp = 1
+		ent.reload = nil
+		ent.char:SetAttribute("ReloadAt", 0)
+		ent.char:SetAttribute("Reel", workspace:GetServerTimeNow())
+	end
 	-- упал, но жив: дальше его судьба в руках товарищей
 	local fell = ent.hp <= 0 and Damage.save(ent, info, -ent.hp)
 	if info.attacker and info.attacker ~= ent then
@@ -287,13 +337,62 @@ function Damage.apply(ent, info)
 	end
 end
 
+-- Очередь кончилась: тело падает
+local function collapse(ent)
+	local reel = ent.reel
+	ent.reel = nil
+	if ent.char then
+		ent.char:SetAttribute("Reel", 0)
+	end
+	if not Damage.Active then
+		return
+	end
+	ent.hp = 0
+	if not Damage.save(ent, reel.info, reel.over) then
+		die(ent, reel.info, reel.over)
+	end
+end
+
 local sight = RaycastParams.new()
 sight.FilterType = Enum.RaycastFilterType.Exclude
+sight.CollisionGroup = "Bullets"
+
+-- Осколки: каждый летит своим лучом. Возвращает, кому сколько досталось и куда
+local SHARD = { Head = 2.1, Chest = 1, Stomach = 1.1, ArmL = 0.55, ArmR = 0.55, LegL = 0.6, LegR = 0.6 }
+local function shards(pos: Vector3, reach: number, seed: number, attacker): { [any]: any }
+	local cuts = {}
+	local now = workspace:GetServerTimeNow()
+	for _, dir in Nade.shards(seed) do
+		local wall = workspace:Raycast(pos, dir * reach, sight)
+		local stop = if wall then wall.Position else pos + dir * reach
+		local hit = Hitbox.cast(pos, stop, now, nil, {})
+		if hit then
+			local ent = hit.load or hit.ent
+			local mate = attacker and ent ~= attacker and ent.team == attacker.team and not Config.Match.FriendlyFire
+			if ent.alive and not mate then
+				local c = cuts[ent] or { sum = 0, most = 0, touched = {}, zone = hit.zone, part = hit.part, pos = hit.pos, dir = dir }
+				cuts[ent] = c
+				local k = 1 - (hit.pos - pos).Magnitude / reach
+				local pain = 19 * (0.35 + 0.65 * k) * (SHARD[hit.zone] or 1)
+				c.sum += pain
+				c.touched[hit.zone] = true
+				if pain > c.most then
+					c.most, c.zone, c.part, c.pos, c.dir = pain, hit.zone, hit.part, hit.pos, dir
+				end
+			end
+		elseif wall then
+			Smash.hit(wall.Instance, wall.Position, dir, 26)
+		end
+	end
+	return cuts
+end
 
 -- def передаёт граната: она не ранит своих и не достаёт за стену
 function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def)
 	sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
-	Net.all("Blast", pos, radius, if def then "Nade" else "Bomb")
+	local seed = rng:NextInteger(1, 2 ^ 20)
+	Net.all("Blast", pos, radius, if def then "Nade" else "Bomb", seed)
+	local cuts = if def then shards(pos, radius * Nade.REACH, seed, attacker) else {}
 	Smash.blast(pos, if def then radius * 0.8 else radius)
 	for _, ent in table.clone(Entities.list) do
 		local root = ent.root
@@ -313,11 +412,23 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 						and workspace:Raycast(pos, delta - Vector3.new(0, 1.8, 0), sight)
 				end
 				Damage.scare(ent, 0.8 * k + 0.2)
+				Damage.daze(ent, k * 1.25 * (if hidden then 0.45 else 1), 3 + k * 7)
+				-- граната под ногами: волна бьёт снизу и рвёт ноги
+				local under = def ~= nil and not hidden and delta.Y > 1.2 and Vector3.new(delta.X, 0, delta.Z).Magnitude < 3.4
+				local cut = cuts[ent]
+				cuts[ent] = nil
+				local wave = amount * k * k * (if hidden then (if def then 0.05 else 0.4) else 1) * (if def then 0.75 else 1)
+				if under then
+					wave = math.max(wave, 190)
+				end
 				Damage.apply(ent, {
-					amount = amount * k * k * (if hidden then (if def then 0.05 else 0.4) else 1),
+					amount = wave + (if cut then cut.sum else 0),
 					def = def,
-					zone = "Chest",
-					part = "UpperTorso",
+					legs = under,
+					shards = cut ~= nil,
+					touched = cut and cut.touched,
+					zone = if under then "LegL" elseif cut and cut.sum > wave then cut.zone else "Chest",
+					part = if under then "LowerTorso" elseif cut then cut.part else "UpperTorso",
 					cause = "Blast",
 					attacker = attacker,
 					dir = (delta + Vector3.new(0, 4, 0)).Unit,
@@ -326,6 +437,12 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 			elseif dist < radius * 2.5 then
 				Damage.scare(ent, 0.3)
 			end
+		end
+	end
+	-- дальше волны долетают только осколки
+	for ent, cut in cuts do
+		if ent.alive then
+			Damage.apply(ent, { amount = cut.sum, def = def, shards = true, touched = cut.touched, zone = cut.zone, part = cut.part, cause = "Blast", attacker = attacker, dir = cut.dir, pos = cut.pos })
 		end
 	end
 end
@@ -337,6 +454,10 @@ function Damage.step(dt: number)
 		if ent.alive then
 			ent.crouchK += ((if ent.state.crouch then 1 else 0) - ent.crouchK) * math.min(1, dt * 10)
 			ent.downK += ((if ent.out or ent.crawl then 2 elseif now < ent.downUntil then 1 else 0) - ent.downK) * math.min(1, dt * 7)
+			if ent.reel and (now > ent.reel.till or now - ent.reel.last > 0.32) then
+				collapse(ent)
+				continue
+			end
 			if ent.root and ent.root.Position.Y < -80 then
 				Damage.apply(ent, { amount = 1000, cause = "Void", zone = "Chest" })
 				continue

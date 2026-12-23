@@ -72,6 +72,9 @@ export type State = {
 	legR: number?,
 	kick: number?,
 	reload: number?, -- 0…1, если перезаряжается
+	reel: number?, -- 1 — тело дёргается под очередью
+	daze: number?, -- контузия: шатает, рука у лица
+	toss: number?, -- 0…1, бросок гранаты
 	busy: boolean?, -- возится с зарядом
 	gun: any?, -- GunModels.points(id)
 }
@@ -99,6 +102,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 	local breath = math.sin(t * (1.5 + stress * 4.5)) * (0.012 + stress * 0.012)
 	local hip = 0.05 + crouch * 0.92 + run * 0.06 + dip - math.cos(phase * 2) * 0.05 * run
 	hip += (1.6 - hip) * down
+	hip += (s.reel or 0) * (0.28 + math.abs(math.noise(t * 6, 1.7)) * 0.3)
 
 	local lean = (0.1 * -dir.Z * run + 0.16 * sprint + crouch * 0.24 + stress * 0.1) * (1 - down)
 	if s.busy then
@@ -112,6 +116,14 @@ function Pose.solve(s: State): { [string]: CFrame }
 		* CF(0, 0.25, 0)
 		* ANG(-lean * 0.65 + pitch * 0.32 * (1 - sprint) + down * 0.14 + breath, stance * 0.65 - sinP * 0.16 * run, -roll * 0.6)
 		* CF(0, 0.75, 0)
+	local reel, daze = s.reel or 0, (s.daze or 0) * (1 - down)
+	if reel > 0 then
+		-- каждая пуля разворачивает корпус, колени подламываются
+		upper = upper * ANG(0.22 * reel + math.noise(t * 11, 5.1) * 0.55 * reel, math.noise(t * 9, 2.2) * 0.8 * reel, math.noise(t * 10, 8.4) * 0.45 * reel)
+	end
+	if daze > 0 then
+		upper = upper * ANG(-0.22 * daze, math.sin(t * 1.3) * 0.1 * daze, math.sin(t * 1.9) * 0.17 * daze)
+	end
 	if lie > 0 then
 		-- Плашмя: таз у самого пола, ползущий приподнят на локтях и подтягивается рывками
 		local pull = if back then 0 else math.sin((s.t or 0) * 4) * 0.1 * math.min(1, (s.speed or 0) / 2)
@@ -130,7 +142,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 	local neck = (upper * CF(0, 0.75, 0)).Position
 	local ready = s.ready or 0
 	out.Head = CF(neck)
-		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05, scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
+		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05 + (s.reel or 0) * 0.55 - (s.daze or 0) * 0.4, scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
 		* CF(0, 0.6, 0)
 	if lie > 0 then
 		local rest = upper * CF(0, 0.75, 0) * ANG(if back then -0.25 + scan * 0.3 else 0.95 + pitch * 0.6, 0, if back then scan * 0.5 else 0) * CF(0, 0.6, 0)
@@ -187,7 +199,23 @@ function Pose.solve(s: State): { [string]: CFrame }
 				left = onMag:Lerp(onFore, smooth((r - 0.76) / 0.18))
 			end
 		end
-		arm("Right", 1, shoulderR, gunCF * CF(gun.right) * Pose.HandRight)
+		if reel > 0 then
+			-- оружие опущено, свободная рука хватается за раны
+			gunCF = gunCF:Lerp(CF(body + V3(0.62, -0.85, -0.35)) * ANG(-1.1, 0.3, 0.3), reel)
+			left = left:Lerp(upper * CF(0.1, -0.35, -0.72) * ANG(0.3, 0, -1), reel)
+		elseif daze > 0.12 and not s.reload then
+			left = left:Lerp(out.Head * CF(-0.32, 0.12, -0.62) * ANG(1.9, 0, -0.5), math.min(1, daze * 1.8))
+		end
+		local right = gunCF * CF(gun.right) * Pose.HandRight
+		if s.toss then
+			-- замах за голову, выпуск в верхней точке, рука проваливается вниз по инерции
+			local k = s.toss
+			local back = upper * CF(1.25, 0.95, 0.75) * ANG(2.6, 0, 0)
+			local over = upper * CF(0.95, 1.35, -1.05) * ANG(1.7, 0, 0)
+			local low = upper * CF(0.2, -0.3, -1.05) * ANG(0.6, 0, 0)
+			right = if k < 0.3 then right:Lerp(back, smooth(k / 0.3)) elseif k < 0.55 then back:Lerp(over, smooth((k - 0.3) / 0.25)) elseif k < 0.8 then over:Lerp(low, smooth((k - 0.55) / 0.25)) else low:Lerp(right, smooth((k - 0.8) / 0.2))
+		end
+		arm("Right", 1, shoulderR, right)
 		arm("Left", -1, shoulderL, left)
 	elseif lie > 0.5 then
 		-- одна рука зажимает рану, другая брошена в сторону

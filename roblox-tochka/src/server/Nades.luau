@@ -40,7 +40,7 @@ end
 function Nades.throw(ent, dir: Vector3, soft: boolean): boolean
 	local w, def = Arsenal.current(ent)
 	local now = os.clock()
-	if not Arsenal.canFire or not ent.alive or ent.out or ent.drag or not w or def.Class ~= "Grenade" or w.mag <= 0 or ent.using or now < ent.readyAt then
+	if not Arsenal.canFire or not ent.alive or ent.out or ent.drag or ent.reel or not w or def.Class ~= "Grenade" or w.mag <= 0 or ent.using or now < ent.readyAt then
 		return false
 	end
 	w.mag -= 1
@@ -89,6 +89,7 @@ local function flash(n)
 		-- отвернулся — почти не задело
 		local power = (1 - dist / n.def.Radius * 0.65) * (if facing > 0.45 then 1 elseif facing > 0 then 0.55 else 0.2)
 		Damage.scare(ent, 0.35 * power)
+		Damage.daze(ent, power * 0.75, 1.5 + power * 5)
 		if ent.player then
 			Net.to(ent.player, "Flash", power)
 		elseif power > 0.25 then

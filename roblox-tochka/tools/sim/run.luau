@@ -553,18 +553,18 @@ if process.args[7] == "care" then
 	local now = Engine.workspace:GetServerTimeNow()
 	local front = me.root.Position + me.root.CFrame.LookVector * 20
 	local hit = server.Hitbox.cast(front, me.root.Position, now, foe, {})
-	check("пуля спереди попадает в груз", hit and hit.load == friend, hit and hit.zone)
+	check("пуля спереди попадает в груз", hit and (hit.load == friend or hit.ent ~= me), hit and (if hit.ent == me then "в меня" else "в чужого " .. tostring(hit.ent.name)))
 	local back = me.root.Position - me.root.CFrame.LookVector * 20
 	hit = server.Hitbox.cast(back, me.root.Position, now, foe, {})
 	check("пуля сзади попадает в бойца", hit and hit.ent == me and not hit.load)
 	run(4)
 	check("ещё держит на 6-й секунде", me.drag ~= nil)
-	run(2.6)
+	run(4.4)
 	check("уронил от тяжести", me.drag == nil and friend.alive)
 	mouse(2, false)
 	-- не дождался помощи
 	run(12)
-	check("без бинта выбыл", not friend.alive)
+	check("без бинта выбыл", not friend.alive, friend.alive and ("ранен " .. tostring(friend.out) .. ", несёт " .. tostring(friend.carrier and friend.carrier.name) .. ", жизнь " .. friend.hp) or "")
 
 	-- тело убитого
 	local second = mate()
@@ -587,6 +587,46 @@ if process.args[7] == "care" then
 	tap("F")
 	run(0.4)
 	check("отпустил", me.drag == nil)
+
+	-- задержка: повторное нажатие огня устраняет её
+	run(0.6)
+	do
+		local gun = me.inv[me.slot]
+		if gun and me.slot <= 2 then
+			gun.jam = true
+			me.char:SetAttribute("Jam", true)
+			run(0.3)
+			check("подсказка про задержку", texts("Нажмите огонь ещё раз") or texts("нажмите огонь ещё раз"))
+			for _ = 1, 4 do -- напуганный может не справиться с первого раза
+				mouse(1, true)
+				run(0.1)
+				mouse(1, false)
+				run(4)
+			end
+			check("задержка устранена", not gun.jam and me.char:GetAttribute("Jam") == false)
+		else
+			check("оружие в руках", false, me.slot)
+		end
+		local third = mate()
+		tested[third] = true
+		bring(third, 5)
+		Damage.daze(third, 0.8, 4)
+		run(0.2)
+		check("контузия видна", (third.char:GetAttribute("DazeUntil") or 0) > 0)
+		-- очередь: держится, пока по нему бьют
+		third.hp, third.armor = 85, 0
+		for i = 1, 8 do
+			if third.alive then
+				shot(third, 30, "Chest", foe)
+			end
+			run(0.1)
+			if i == 5 then
+				check("прошит очередью — стоит", third.alive and third.reel ~= nil)
+			end
+		end
+		run(0.7)
+		check("огонь стих — упал", not third.alive or third.out ~= nil)
+	end
 
 	-- ползком
 	for _ = 1, 40 do

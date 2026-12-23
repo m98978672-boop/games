@@ -61,6 +61,14 @@ local function inspect(id: string)
 	end
 end
 
+table.insert(Lang.changed, function()
+	local id = detail.id
+	if id then
+		detail.id = nil
+		inspect(id)
+	end
+end)
+
 local function build(team: string)
 	for _, column in columns do
 		column.frame:Destroy()

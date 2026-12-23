@@ -43,6 +43,8 @@ local triggerK = 0
 local wallK = 0
 local clock = 0
 local lastYaw, lastPitch = 0, 0
+local carryK, frontK, shoveAt = 0, 0, -9 -- рука держит тело за ворот; бросок
+local wasDrag = false
 
 local sway = Spring.new(Vector3.zero, 11, 0.62)
 local recoil = Spring.new(Vector3.zero, 21, 0.55) -- вверх, вбок (рад), назад (стады)
@@ -170,8 +172,31 @@ end
 
 function ViewModel.reload(empty: boolean, nervous: boolean, len: number)
 	if gun then
-		ViewModel.play(Anims.reload(gun.def, empty, nervous, rng:NextInteger(1, 1e6), len))
+		local c = Anims.reload(gun.def, empty, nervous, rng:NextInteger(1, 1e6), len)
+		c.mags = true
+		ViewModel.play(c)
 	end
+end
+ViewModel.missed = function() end -- магазин не попал в горловину: подставляет Hints
+
+-- Заклинило: лязг и вставший на полпути затвор
+function ViewModel.stuck()
+	if gun then
+		Audio.foley("dry")
+		Audio.foley("magMiss")
+		recoil:push(V3(-0.6, 0.4, 0.6))
+	end
+end
+
+function ViewModel.unjam(nervous: boolean, len: number)
+	if gun then
+		ViewModel.play(Anims.unjam(gun.def, nervous, len))
+	end
+end
+
+function ViewModel.wipe()
+	ViewModel.play(Anims.wipe())
+	ViewModel.readyAt = os.clock() + 1.4
 end
 
 function ViewModel.inspect()
@@ -291,6 +316,9 @@ function ViewModel.step(dt: number)
 				ViewModel.eject()
 			else
 				Audio.foley(name)
+				if name == "magMiss" and clip.mags and clip.nervous then
+					ViewModel.missed()
+				end
 			end
 			clipEv += 1
 		end
@@ -325,6 +353,9 @@ function ViewModel.step(dt: number)
 		end
 	elseif def.Slide and State.item and State.item.mag == 0 then
 		bolt = 1 -- затвор на задержке: магазин пуст
+	end
+	if char and char:GetAttribute("Jam") and not clip then
+		bolt = 0.35 -- патрон перекосило, затвор не закрылся
 	end
 	boltPulse = math.max(0, boltPulse - dt * 17)
 	bolt = math.max(bolt, math.sin(math.min(boltPulse, 1) * math.pi))
@@ -488,6 +519,27 @@ function ViewModel.step(dt: number)
 	end
 	local rp, rd = place(ra, rb, rk, "grip")
 	local lp, ld = place(la, lb, lk, "fore")
+	-- Переноска: левая рука держит ворот и тянет рывками, при броске толкает вперёд
+	local drag = char ~= nil and (char:GetAttribute("Drag") or "") ~= ""
+	if wasDrag and not drag then
+		shoveAt = now
+		Cam.shake(0.5)
+	end
+	wasDrag = drag
+	carryK += ((if drag then 1 else 0) - carryK) * math.min(1, dt * (if drag then 6 else 3.4))
+	frontK += ((if drag and char:GetAttribute("Shield") then 1 else 0) - frontK) * math.min(1, dt * 8)
+	if carryK > 0.01 then
+		local pull = math.sin(State.phase) * 0.07 * math.min(1, State.speed / 5)
+		local held = V3(-0.3 + pull * 0.4, -0.98 + math.abs(pull) * 0.6, -0.95 + pull):Lerp(V3(-0.34, -0.55 + pull * 0.3, -1.25), frontK)
+		local push = math.clamp((now - shoveAt) / 0.5, 0, 1)
+		if push < 1 then
+			held += V3(0.06, -0.12, -0.75) * math.sin(push * math.pi)
+		end
+		local strain = math.clamp((State.now() - State.attr("DragAt")) / 9, 0, 1)
+		held += V3(math.noise(clock * 9, 3), math.noise(clock * 9, 6), 0) * 0.05 * strain
+		lp = lp:Lerp(held, smooth(math.min(1, carryK)))
+		ld = ld:Lerp(V3(0.15, -0.25 + frontK * 0.5, -1), carryK)
+	end
 	solveArm("R", 1, V3(0.72, -1.28, 0.42), rp, rd, cam)
 	solveArm("L", -1, V3(-0.66, -1.32, 0.3), lp, ld, cam)
 	for _, arm in arms do

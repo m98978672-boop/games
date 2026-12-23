@@ -31,11 +31,50 @@ local function classify(part: BasePart): string?
 	local s = part.Size
 	local thin, long = math.min(s.X, s.Y, s.Z), math.max(s.X, s.Y, s.Z)
 	if part.Material == M.Glass then
-		return if thin <= 0.6 and long <= 30 and not part:GetAttribute("Liquid") then "glass" else nil
+		return if thin <= 0.8 and long <= 30 and not part:GetAttribute("Liquid") then "glass" else nil
 	elseif part.Material == M.Neon then
 		return if long <= 9 and lampOf(part) then "lamp" else nil
 	end
 	return if thin <= 0.3 and long <= 8 then WOOD[part.Material] else nil
+end
+
+--[[
+	Салон машины на карте — один толстый стеклянный блок, такой не разобьёшь. Меняем его на четыре
+	тонких стекла и сиденья внутри: каждое окно бьётся отдельно, пуля проходит салон насквозь.
+]]
+local function openCabin(block: BasePart)
+	local s, cf = block.Size, block.CFrame
+	local function put(name: string, size: Vector3, at: Vector3, tilt: number?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanTouch = false
+		p.Size = size
+		p.CFrame = cf * CFrame.new(at) * CFrame.Angles(tilt or 0, 0, 0)
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Parent = block.Parent
+		return p
+	end
+	local T = 0.12
+	for _, side in { -1, 1 } do
+		for _, w in {
+			{ Vector3.new(T, s.Y, s.Z), Vector3.new(side * (s.X - T) / 2, 0, 0) },
+			{ Vector3.new(s.X - T * 2, s.Y, T), Vector3.new(0, 0, side * (s.Z - T) / 2) },
+		} do
+			local pane = put("Pane", w[1], w[2])
+			pane.Material, pane.Color, pane.Transparency, pane.Reflectance = M.Glass, block.Color, 0.45, 0.08
+			pane.CastShadow = false
+		end
+	end
+	for _, x in { -0.24, 0.24 } do
+		for _, z in { -0.12, 0.28 } do
+			local back = put("Seat", Vector3.new(s.X * 0.32, s.Y * 0.72, 0.35), Vector3.new(x * s.X, -s.Y * 0.12, z * s.Z), math.rad(9))
+			back.Material, back.Color, back.CanCollide = M.Fabric, Color3.fromRGB(46, 44, 42), false
+		end
+	end
+	local dash = put("Dash", Vector3.new(s.X * 0.9, s.Y * 0.3, 0.7), Vector3.new(0, -s.Y * 0.34, -s.Z * 0.42))
+	dash.Material, dash.Color, dash.CanCollide = M.SmoothPlastic, Color3.fromRGB(32, 32, 34), false
+	block:Destroy()
 end
 
 -- Карта загружена: запоминаем всё, что на ней бьётся
@@ -44,6 +83,14 @@ function Smash.scan(model: Instance)
 	table.clear(worn)
 	table.clear(groups)
 	shards = 0
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Material == M.Glass and not d:GetAttribute("Liquid") then
+			local s = d.Size
+			if math.min(s.X, s.Y, s.Z) > 0.8 and math.max(s.X, s.Y, s.Z) < 10 then
+				openCabin(d)
+			end
+		end
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			fragile[d] = classify(d)

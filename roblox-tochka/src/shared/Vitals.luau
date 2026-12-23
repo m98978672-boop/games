@@ -20,7 +20,7 @@ Vitals.get = get
 
 -- Правая рука ведёт прицел, левая держит цевьё
 function Vitals.spread(char: Model?): number
-	return 1 + get(char, "ArmR") * 1.7 + get(char, "ArmL") * 0.6 + get(char, "Head") * 0.5 + get(char, "Stress") * 0.6
+	return 1 + Vitals.daze(char) * 1.6 + get(char, "ArmR") * 1.7 + get(char, "ArmL") * 0.6 + get(char, "Head") * 0.5 + get(char, "Stress") * 0.6
 end
 
 function Vitals.recoil(char: Model?): number
@@ -34,6 +34,7 @@ function Vitals.sway(char: Model?): number
 		+ get(char, "Chest") * 0.9
 		+ get(char, "Stomach") * 0.8
 		+ get(char, "Stress") * 2.2
+		+ Vitals.daze(char) * 4
 end
 
 function Vitals.reload(char: Model?): number
@@ -63,7 +64,7 @@ function Vitals.isLimping(char: Model?): boolean
 end
 
 function Vitals.canSprint(char: Model?): boolean
-	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and (not char or (char:GetAttribute("Drag") or "") == "")
+	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and Vitals.daze(char) < 0.35 and (not char or (char:GetAttribute("Drag") or "") == "")
 end
 
 --[[
@@ -86,6 +87,17 @@ function Vitals.cone(char: Model?, def, aiming: boolean, speed: number, crouch: 
 	return cone * Vitals.spread(char)
 end
 
+-- Контузия: 0…1, к концу срока отпускает сама
+function Vitals.daze(char: Model?): number
+	local left = get(char, "DazeUntil") - workspace:GetServerTimeNow()
+	return if left > 0 then get(char, "Daze") * math.min(1, left / 3) else 0
+end
+
+-- Прошит очередью: ещё стоит на ногах, но уже ничего не может
+function Vitals.isReeling(char: Model?): boolean
+	return get(char, "Reel") > 0
+end
+
 export type MoveFlags = { sprint: boolean?, crouch: boolean?, slow: boolean?, aim: boolean? }
 
 -- Разрешённая скорость. Клиент ставит её себе, античит сверяет с ней пройденный путь.
@@ -100,6 +112,8 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 		return move.Crawl
 	elseif Vitals.isDown(char) then
 		return move.Down
+	elseif Vitals.isReeling(char) then
+		return 1
 	end
 	local base = move.Run
 	if flags.crouch then
@@ -116,7 +130,7 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	local other = math.min(get(char, "LegL"), get(char, "LegR"))
 	local wound = 1 - worst * 0.42 - other * 0.18 - get(char, "Stomach") * 0.1
 	local load = if not char or (char:GetAttribute("Drag") or "") == "" then 1 elseif char:GetAttribute("Shield") then 0.42 else 0.55
-	return base * weight * math.max(0.3, wound) * load
+	return base * weight * math.max(0.3, wound) * load * (1 - Vitals.daze(char) * 0.4)
 end
 
 return Vitals

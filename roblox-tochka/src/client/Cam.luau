@@ -109,6 +109,15 @@ local function firstPerson(dt: number, camera: Camera)
 	local tremble = fear * 0.0011
 	local wild = Vector3.new(math.noise(t * 5.5, 1.3), math.noise(t * 5.1, 7.7), math.noise(t * 3, 4.4)) * tremble
 
+	-- контузия: мир плавно уводит в сторону, горизонт кренится
+	local daze = Vitals.daze(char)
+	if daze > 0.01 then
+		wild += Vector3.new(math.sin(t * 1.1) * 0.022 + math.sin(t * 2.3) * 0.01, math.sin(t * 0.83 + 1) * 0.034, math.sin(t * 0.7) * 0.11) * daze
+	end
+	if Vitals.isReeling(char) then
+		wild += Vector3.new(math.noise(t * 12, 2) * 0.12, math.noise(t * 11, 5) * 0.16, math.noise(t * 9, 8) * 0.22)
+	end
+
 	roll.t = math.clamp(-turn * 1.6, -0.05, 0.05)
 	roll:step(dt)
 	dip:step(dt)

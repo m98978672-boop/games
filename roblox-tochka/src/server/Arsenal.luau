@@ -52,7 +52,7 @@ function Arsenal.refill(ent)
 		local w = ent.inv[slot]
 		if w then
 			local def = Weapons.get(w.id)
-			w.mag, w.reserve, w.fresh = def.Mag, def.Reserve, true
+			w.mag, w.reserve, w.fresh, w.jam = def.Mag, def.Reserve, true, nil
 		end
 	end
 	ent.inv[3] = nil
@@ -154,6 +154,56 @@ local function stopReload(ent)
 	end
 end
 
+-- Нервничает: страх, раненая рука, контузия или только что попали
+local function isNervous(ent): boolean
+	local arms = math.max(ent.wounds.ArmL or 0, ent.wounds.ArmR or 0)
+	return ent.stress > 0.42 or arms > 0.35 or os.clock() - ent.lastHurt < 4 or Vitals.daze(ent.char) > 0.3
+end
+
+--[[
+	Задержка при стрельбе: патрон перекосило. Редкая, у напуганного и у перегретого ствола чаще.
+	Спокойный устраняет её одним движением, напуганный возится дольше и может не справиться с первого раза.
+]]
+local JAM = 0.0008
+local function mayJam(ent, w, def)
+	if def.Bolt or def.Class == "Shotgun" or w.mag <= 0 then
+		return
+	end
+	if math.random() < JAM * (1 + ent.stress * 3.5 + (ent.heat or 0) * 1.5) then
+		w.jam = true
+		ent.char:SetAttribute("Jam", true)
+	end
+end
+
+function Arsenal.unjam(ent): boolean
+	local w = Arsenal.current(ent)
+	if not ent.alive or ent.out or ent.reel or ent.drag or not w or not w.jam or ent.reload then
+		return false
+	end
+	local nervous = isNervous(ent)
+	local len = if nervous then 2.5 + math.random() * 1.3 else 1.35
+	local token = {}
+	ent.reload = token
+	local char = ent.char
+	char:SetAttribute("ReloadLen", len)
+	char:SetAttribute("ReloadNervous", nervous)
+	char:SetAttribute("Fix", true)
+	char:SetAttribute("ReloadAt", workspace:GetServerTimeNow())
+	task.delay(len, function()
+		if ent.reload ~= token or not ent.alive then
+			return
+		end
+		stopReload(ent)
+		if not nervous or math.random() < 0.78 then
+			w.jam = nil
+			w.mag = math.max(0, w.mag - 1) -- перекошенный патрон вылетел
+			char:SetAttribute("Jam", false)
+		end
+		Arsenal.sync(ent)
+	end)
+	return true
+end
+
 function Arsenal.equip(ent, slot: number, quiet: boolean?)
 	local w = ent.inv[slot]
 	if not w or not ent.char then
@@ -165,6 +215,7 @@ function Arsenal.equip(ent, slot: number, quiet: boolean?)
 	local heavy = 1 + (1 - def.Weight) * 1.6
 	ent.readyAt = os.clock() + (if w.fresh then 1.15 else 0.55) * heavy * 0.75
 	Fighter.hold(ent, w.id, if w.optic and def.Optic then def.Optic.Kind else nil)
+	ent.char:SetAttribute("Jam", w.jam == true)
 	ent.char:SetAttribute("Bomb", ent.inv[3] ~= nil)
 	if not quiet then
 		Arsenal.sync(ent)
@@ -189,18 +240,20 @@ end
 
 function Arsenal.reload(ent): boolean
 	local w, def = Arsenal.current(ent)
-	if not ent.alive or ent.out or ent.drag or not w or def.Class == "Bomb" or def.Class == "Grenade" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
+	if w and w.jam then
+		return Arsenal.unjam(ent)
+	end
+	if not ent.alive or ent.out or ent.reel or ent.drag or not w or def.Class == "Bomb" or def.Class == "Grenade" or ent.reload or w.mag >= def.Mag or w.reserve <= 0 then
 		return false
 	end
 	local empty = w.mag == 0
-	local arms = math.max(ent.wounds.ArmL or 0, ent.wounds.ArmR or 0)
-	-- Страшно, ранена рука или только что попали — руки действуют нервно
-	local nervous = ent.stress > 0.42 or arms > 0.35 or os.clock() - ent.lastHurt < 4
+	local nervous = isNervous(ent)
 	local len = def.Reload[if empty then 2 else 1] * Vitals.reload(ent.char) * (if nervous then 1.1 else 1)
 	local token = {}
 	ent.reload = token
 	local char = ent.char
 	char:SetAttribute("ReloadLen", len)
+	char:SetAttribute("Fix", false)
 	char:SetAttribute("ReloadEmpty", empty)
 	char:SetAttribute("ReloadNervous", nervous)
 	char:SetAttribute("ReloadAt", workspace:GetServerTimeNow())
@@ -233,7 +286,7 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 	if not Arsenal.canFire or not ent.alive or not w or def.Class == "Bomb" or def.Class == "Grenade" then
 		return false
 	end
-	if ent.reload or ent.out or w.mag <= 0 or now < ent.readyAt or ent.using or (ent.drag and def.Class ~= "Pistol") then
+	if ent.reload or ent.out or ent.reel or w.jam or w.mag <= 0 or now < ent.readyAt or ent.using or (ent.drag and def.Class ~= "Pistol") then
 		return false
 	end
 	local gap = 60 / def.Rpm
@@ -259,6 +312,7 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 
 	Net.except(ent.player, "Shot", ent.char, def.Id, origin, dir, seed)
 	Bullets.fire(ent, def, origin, dir, sentAt, seed)
+	mayJam(ent, w, def)
 	return true
 end
 

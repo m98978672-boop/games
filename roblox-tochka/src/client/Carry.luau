@@ -14,6 +14,8 @@ local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local Ragdoll = require(script.Parent.Ragdoll)
+local FX = require(script.Parent.FX)
+local Sounds = require(Shared.Sounds)
 
 local Carry = {}
 
@@ -133,13 +135,34 @@ function Carry.step(dt: number)
 		if not body.Parent then
 			held[body] = nil
 		elseif h.seen < os.clock() - 0.05 then
-			-- отпустили: тело ложится на пол
-			h.fall = (h.fall or 0) + dt * 3.2
-			if not h.at then
-				h.at = CFrame.new((h.root.CFrame * CFrame.new(0, 0, -2.4)).Position) * h.root.CFrame.Rotation
+			-- бросок: тело летит вперёд по дуге, заваливается, глухо падает и чуть подскакивает
+			if not h.from then
+				h.from = h.root.CFrame * HOLD:Lerp(FRONT, h.front)
+				h.t = 0
+				local look = h.root.CFrame.LookVector
+				local params = RaycastParams.new()
+				params.FilterDescendantsInstances = { workspace.Characters, FX.Folder }
+				local wall = workspace:Raycast(h.root.Position, look * 5, params)
+				local far = h.root.Position + look * (if wall then math.max(0.4, wall.Distance - 1.6) else 3.6)
+				local ground = workspace:Raycast(far, Vector3.new(0, -9, 0), params)
+				h.to = CFrame.new(Vector3.new(far.X, if ground then ground.Position.Y + 3 else far.Y, far.Z)) * h.root.CFrame.Rotation * CFrame.Angles(0, 0.25, 0)
 			end
-			Ragdoll.place(body, h.at, Pose.solve({ down = 2, back = 1, ready = 0, legL = 0.6 }), math.clamp(h.fall * 0.35, 0.05, 1))
-			if h.fall > 2.6 then
+			h.t += dt
+			local k = math.clamp(h.t / 0.46, 0, 1)
+			local rise = math.sin(k * math.pi) * 0.55 * h.front + math.sin(k * math.pi) * 0.25
+			local pos = h.from.Position:Lerp(h.to.Position, k) + Vector3.new(0, rise - (1 - k) * k * 0.4, 0)
+			if k >= 1 then
+				local after = h.t - 0.46
+				pos += Vector3.new(0, math.max(0, math.sin(after * 15)) * 0.16 * math.exp(-after * 9), 0)
+				if not h.landed then
+					h.landed = true
+					Audio.at(Sounds.BodyFall, pos - Vector3.new(0, 2.6, 0), { max = 80, volume = 1.2 })
+					FX.dust(pos - Vector3.new(0, 2.8, 0))
+				end
+			end
+			local pose = Pose.solve({ down = 2 - 2 * h.front * (1 - k) ^ 2, back = 1, ready = 0, legL = 0.6 })
+			Ragdoll.place(body, CFrame.new(pos) * h.from.Rotation:Lerp(h.to.Rotation, k), pose, 0.6)
+			if h.t > 1.1 then
 				held[body] = nil
 			end
 		end

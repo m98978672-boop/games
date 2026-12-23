@@ -74,4 +74,19 @@ function Nade.advance(n, dt: number, onHit: ((number) -> ())?)
 	end
 end
 
+-- Осколки: у сервера и у клиента одни и те же направления, поэтому скол на стене появляется там же,
+-- где прошёл настоящий осколок. Рубашка рвётся в стороны, вверх и в землю уходит меньше.
+Nade.SHARDS = 130
+Nade.REACH = 1.8 -- во сколько раз осколки летят дальше ударной волны
+function Nade.shards(seed: number): { Vector3 }
+	local rng = Random.new(seed)
+	local out = {}
+	for i = 1, Nade.SHARDS do
+		local a = rng:NextNumber() * math.pi * 2
+		local y = rng:NextNumber(-0.12, 0.62) * rng:NextNumber()
+		out[i] = Vector3.new(math.cos(a), y, math.sin(a)).Unit
+	end
+	return out
+end
+
 return Nade

@@ -33,6 +33,8 @@ local Nades = require(Client:WaitForChild("Nades"))
 local Carry = require(Client:WaitForChild("Carry"))
 local Yield = require(Client:WaitForChild("Yield"))
 local Poll = require(Client:WaitForChild("Poll"))
+local Optic = require(Client:WaitForChild("Optic"))
+local Hints = require(Client:WaitForChild("Hints"))
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -123,7 +125,7 @@ local actions = {
 		end
 	end,
 	Grab = function(on: boolean)
-		if on and not State.blocked() and not Carry.press() then
+		if on and not State.blocked() and not Optic.wipe() and not Carry.press() then
 			ViewModel.inspect()
 		end
 	end,
@@ -240,9 +242,15 @@ local function stepBomb()
 	end
 end
 
-Net.on("Blast", function(pos: Vector3, radius: number, kind: string?)
+Net.on("Nade", function(_id, _kind, _pos, _vel, _at, char: Model?)
+	if char and char ~= State.char then
+		Characters.toss(char)
+	end
+end)
+
+Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: number?)
 	if kind == "Nade" then
-		FX.frag(pos)
+		FX.frag(pos, radius, seed or 1)
 	else
 		FX.blast(pos, radius)
 	end
@@ -251,8 +259,10 @@ end)
 Net.on("Smash", FX.smash)
 State.match:GetAttributeChangedSignal("Phase"):Connect(function()
 	if State.current() == "Freeze" then
+		-- итоги показаны: тела, кровь и лужи убраны, копоть остаётся ещё на три раунда
 		FX.newRound()
-		Ragdoll.stale()
+		FX.wash()
+		Ragdoll.clear()
 	end
 end)
 
@@ -276,6 +286,8 @@ Guard.start()
 Nades.start()
 Carry.start()
 Yield.start()
+Optic.start()
+Hints.start()
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 RunService.PreSimulation:Connect(Characters.step)
@@ -302,7 +314,9 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Nades.step(dt)
 	Carry.step(dt)
 	FX.step(dt)
+	Optic.step(dt)
 	BodyCam.step(dt)
+	Hints.step(dt)
 	HUD.step(dt)
 	Buy.step()
 	Menu.step(dt)

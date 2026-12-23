@@ -13,6 +13,8 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local ViewModel = require(script.Parent.ViewModel)
+local Optic = require(script.Parent.Optic)
+local Vitals = require(Shared.Vitals)
 
 local Lang = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Lang)
 
@@ -22,7 +24,7 @@ local root, screen, edges, glitch, hurt, black
 local rec, stamp, unit
 local scope
 local plates = {}
-local grade, blur, focus
+local grade, blur
 local flash, haze, pain = 0, 0, 0
 
 local BLACK = Color3.new(0, 0, 0)
@@ -244,14 +246,14 @@ function BodyCam.step(dt: number)
 	edges.GroupTransparency = 1 - math.clamp(dark, 0, 1)
 	hurt.GroupTransparency = 1 - math.clamp(flash * 0.8 + low * 0.18 * (0.7 + 0.3 * math.sin(os.clock() * 5)), 0, 0.85)
 
-	grade.Saturation = -low * 0.55 - haze * 0.4
+	grade.Saturation = -low * 0.55 - haze * 0.4 - Vitals.daze(State.char) * 0.35
 	grade.Contrast = 0.05 + stress * 0.08 + haze * 0.1
 	grade.Brightness = flash * -0.05 + math.noise(os.clock() * 7) * 0.008
 	grade.TintColor = Color3.new(1, 1 - flash * 0.18 - low * 0.05, 1 - flash * 0.2 - low * 0.06)
-	blur.Size = math.clamp(haze * 18 + pain * 5 + math.max(0, stress - 0.75) * 6, 0, 24)
-	local aimed = State.aimK > 0.5 and not ViewModel.scoped
-	focus.Enabled = aimed and State.alive
-	focus.NearIntensity = State.aimK * 0.35
+	-- прицел сам по себе резкий: мутнеет он только от усталости глаза и грязного стекла (Optic)
+	local daze = Vitals.daze(State.char)
+	local wave = daze * (5 + 4 * math.sin(os.clock() * 1.7))
+	blur.Size = math.clamp(haze * 18 + pain * 5 + math.max(0, stress - 0.75) * 6 + wave + Optic.blur, 0, 24)
 
 	-- Запись
 	local now = DateTime.now()
@@ -329,10 +331,8 @@ function BodyCam.start()
 	grade = Instance.new("ColorCorrectionEffect")
 	blur = Instance.new("BlurEffect")
 	blur.Size = 0
-	focus = Instance.new("DepthOfFieldEffect")
-	focus.FarIntensity, focus.FocusDistance, focus.InFocusRadius, focus.NearIntensity = 0, 40, 36, 0
-	focus.Enabled = false
-	grade.Parent, blur.Parent, focus.Parent = camera, camera, camera
+	grade.Parent, blur.Parent = camera, camera
+	Optic.build(scope)
 
 	Net.on("Hurt", function(zone: string, amount: number, dir: Vector3?, cause: string)
 		if cause == "Bleed" then

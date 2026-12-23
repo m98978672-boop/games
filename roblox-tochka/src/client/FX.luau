@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Sounds = require(Shared.Sounds)
+local Nade = require(Shared.Nade)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 
@@ -61,7 +62,7 @@ local function ring(count: number, name: string)
 	end
 end
 
-local nextHole = ring(150, "Hole")
+local nextHole = ring(260, "Hole")
 local nextSplat = ring(130, "Splat")
 
 local function onSurface(pos: Vector3, normal: Vector3): CFrame
@@ -542,90 +543,196 @@ function FX.blast(pos: Vector3, radius: number)
 	for k = 0, 8 do
 		task.delay(k * 0.18, puff, pos + Vector3.new(rng:NextNumber(-4, 4), 2, rng:NextNumber(-4, 4)), Vector3.yAxis, Color3.fromRGB(62, 58, 55), 15, 5, 4.5, 14)
 	end
-	FX.scorch(pos, 16)
+	FX.scorch(pos, "Bomb")
 end
 
--- Граната: резкая вспышка, осколки, столб пыли и копоть. Меньше и суше, чем заряд
-function FX.frag(pos: Vector3)
+-- Выброс частиц из точки: дым, огонь, искры. Живёт, пока не осядет последняя
+local TEX = "rbxasset://textures/particles/"
+local function burst(pos: Vector3, dir: Vector3, o: any)
+	local spot = Instance.new("Attachment")
+	spot.Name = "Burst"
+	spot.Parent = workspace.Terrain
+	spot.WorldCFrame = CFrame.lookAt(pos, pos + dir, if math.abs(dir.Unit.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis) * CFrame.Angles(-math.pi / 2, 0, 0)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = TEX .. (o.tex or "smoke_main.dds")
+	e.Rate = 0
+	e.LightInfluence = o.lit or 1
+	e.LightEmission = o.glow or 0
+	e.Color = if o.to then ColorSequence.new(o.color, o.to) else ColorSequence.new(o.color)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, o.size * 0.25), NumberSequenceKeypoint.new(0.3, o.size * 0.75), NumberSequenceKeypoint.new(1, o.size * (o.grow or 1)) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, o.clear or 0.15), NumberSequenceKeypoint.new(0.5, (o.clear or 0.15) + 0.25), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(o.life * 0.6, o.life)
+	e.Speed = NumberRange.new(o.speed * 0.3, o.speed)
+	e.Drag = o.drag or 4
+	e.Acceleration = Vector3.new(0, o.rise or 1.5, 0)
+	e.SpreadAngle = Vector2.new(o.wide or 30, o.wide or 30)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-50, 50)
+	e.Squash = NumberSequence.new(o.squash or 0)
+	e.Parent = spot
+	e:Emit(math.ceil(o.count * (if tooFar(pos) then 0.6 else 1)))
+	task.delay(o.life + 0.3, spot.Destroy, spot)
+end
+
+local function flare(pos: Vector3, color: Color3, bright: number, range: number, time: number)
+	local p = newPart("Blast")
+	p.Transparency = 1
+	p.Size = Vector3.one * 0.2
+	p.CFrame = CFrame.new(pos)
+	local light = Instance.new("PointLight")
+	light.Color, light.Brightness, light.Range, light.Shadows = color, bright, range, true
+	light.Parent = p
+	TweenService:Create(light, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	task.delay(time + 0.1, p.Destroy, p)
+end
+
+--[[
+	Осколочная граната. У настоящей почти нет огня: миг вспышки, чёрно-серый выброс, кольцо пыли
+	по земле, столб, который потом сносит, и осколки, которые секут стены вокруг.
+]]
+-- Пыль из-под упавшего тела
+function FX.dust(pos: Vector3)
+	burst(pos, Vector3.yAxis, { color = Color3.fromRGB(150, 143, 132), size = 1.8, count = 7, life = 0.9, speed = 5, wide = 85, clear = 0.5 })
+end
+
+function FX.frag(pos: Vector3, radius: number, seed: number)
+	local up = Vector3.yAxis
 	Audio.at(Sounds.Explosion, pos, { volume = 1.9, max = 900, min = 38, late = true, pitch = 1.22 })
+	Audio.echo(Sounds.Explosion, pos, 1.6, 900)
 	Audio.at(Sounds.Debris, pos, { volume = 0.7, max = 150, min = 12, pitch = 1.2 })
-	local core = newPart("Blast")
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(255, 226, 170)
-	core.Shape = Enum.PartType.Ball
-	core.Size = Vector3.one
-	core.CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0))
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 190, 120)
-	light.Brightness = 11
-	light.Range = 34
-	light.Parent = core
-	TweenService:Create(core, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.one * 7, Transparency = 1 }):Play()
-	TweenService:Create(light, TweenInfo.new(0.4), { Brightness = 0 }):Play()
-	task.delay(0.5, core.Destroy, core)
-	for _ = 1, 26 do -- осколки
-		FX.chip(pos + Vector3.new(0, 0.3, 0), spread(Vector3.new(0, 0.55, 0), 1.1) * rng:NextNumber(46, 95), Vector3.new(0.05, 0.05, 0.22), Color3.fromRGB(255, 190, 92), Enum.Material.Neon, { life = rng:NextNumber(0.2, 0.55), bounce = 0.45, gravity = 0.6 })
+	flare(pos + up * 0.8, Color3.fromRGB(255, 196, 128), 14, 36, 0.28)
+	burst(pos + up * 0.4, up, { tex = "fire_main.dds", color = Color3.fromRGB(255, 220, 150), to = Color3.fromRGB(190, 70, 24), glow = 1, lit = 0, size = 5, count = 9, life = 0.16, speed = 22, wide = 90, drag = 6, clear = 0 })
+	burst(pos + up * 0.5, up, { color = Color3.fromRGB(48, 45, 42), to = Color3.fromRGB(104, 98, 90), size = 6, grow = 1.5, count = 16, life = 3.4, speed = 24, wide = 34, drag = 3.4, rise = 2.4, clear = 0.08 })
+	burst(pos + up * 0.3, up, { color = Color3.fromRGB(124, 115, 102), to = Color3.fromRGB(158, 150, 138), size = 4.6, grow = 1.6, count = 22, life = 2.2, speed = 32, wide = 88, drag = 6, rise = 0.6, clear = 0.3 })
+	-- комья и искры
+	for _ = 1, 14 do
+		FX.chip(pos + up * 0.3, spread(Vector3.new(0, 0.5, 0), 1.1) * rng:NextNumber(50, 110), Vector3.new(0.04, 0.04, 0.3), Color3.fromRGB(255, 206, 120), Enum.Material.Neon, { life = rng:NextNumber(0.1, 0.3), bounce = 0.4, gravity = 0.4 })
 	end
-	for _ = 1, 20 do
-		local s = rng:NextNumber(0.08, 0.3)
-		FX.chip(pos + Vector3.new(0, 0.3, 0), spread(Vector3.yAxis, 0.9) * rng:NextNumber(14, 38), Vector3.new(s, s, s), Color3.fromRGB(96, 88, 78), Enum.Material.Concrete, { life = rng:NextNumber(1.2, 2.4), bounce = 0.3 })
+	for _ = 1, 24 do
+		local s = rng:NextNumber(0.06, 0.28)
+		FX.chip(pos + up * 0.3, spread(up, 0.9) * rng:NextNumber(14, 42), Vector3.new(s, s * rng:NextNumber(0.5, 1), s), Color3.fromRGB(88, 80, 70), Enum.Material.Slate, { life = rng:NextNumber(1.4, 2.8), bounce = 0.28 })
 	end
-	puff(pos, Vector3.yAxis, Color3.fromRGB(120, 112, 102), 8, 9, 2.6, 16)
-	for i = 0, 3 do
-		local a = i * 1.57 + rng:NextNumber(0, 1)
-		task.delay(0.05 + i * 0.05, puff, pos + Vector3.new(0, 0.4, 0), Vector3.new(math.cos(a), 0.35, math.sin(a)), Color3.fromRGB(92, 87, 80), 6, 5, 2.2, 15)
-	end
-	FX.scorch(pos, 6.5)
-end
-
-function FX.flash(pos: Vector3)
-	Audio.at(Sounds.Explosion, pos, { volume = 1.5, max = 700, min = 40, late = true, pitch = 1.9 })
-	local core = newPart("Blast")
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.new(1, 1, 1)
-	core.Shape = Enum.PartType.Ball
-	core.Size = Vector3.one * 2
-	core.CFrame = CFrame.new(pos + Vector3.new(0, 0.6, 0))
-	local light = Instance.new("PointLight")
-	light.Brightness = 30
-	light.Range = 60
-	light.Parent = core
-	TweenService:Create(core, TweenInfo.new(0.12), { Size = Vector3.one * 5, Transparency = 1 }):Play()
-	TweenService:Create(light, TweenInfo.new(0.3), { Brightness = 0 }):Play()
-	task.delay(0.4, core.Destroy, core)
-	for _ = 1, 16 do
-		FX.chip(pos + Vector3.new(0, 0.3, 0), spread(Vector3.yAxis, 1) * rng:NextNumber(16, 44), Vector3.new(0.05, 0.05, 0.12), Color3.new(1, 1, 0.9), Enum.Material.Neon, { life = rng:NextNumber(0.3, 0.8), bounce = 0.5 })
-	end
-	puff(pos, Vector3.yAxis, Color3.fromRGB(226, 226, 222), 4.5, 8, 1.8, 7)
-end
-
--- Подпалина держится три раунда. Рваный край — из лучей разной длины вокруг чёрного пятна
-local scorches = {}
-function FX.scorch(pos: Vector3, size: number)
+	-- осколки секут стены: где попали, там скол и пыль
 	ignore()
-	local floor = workspace:Raycast(pos + Vector3.new(0, 1.2, 0), Vector3.new(0, -9, 0), params)
-	if not floor or floor.Normal.Y < 0.7 then
+	local puffs = 0
+	for i, dir in Nade.shards(seed) do
+		if tooFar(pos) and i > 30 then
+			break
+		end
+		local hit = workspace:Raycast(pos, dir * radius * Nade.REACH, params)
+		if hit and hit.Distance > 2 then
+			FX.hole(hit.Position, hit.Normal, Color3.fromRGB(36, 34, 32), rng:NextNumber(0.07, 0.2))
+			if puffs < 9 then
+				puffs += 1
+				local s = rng:NextNumber(0.05, 0.12)
+				FX.chip(hit.Position, spread(hit.Normal, 0.7) * rng:NextNumber(6, 16), Vector3.new(s, s, s), hit.Instance.Color, hit.Material, { life = 1 })
+				task.delay(hit.Distance / 300, puff, hit.Position, hit.Normal, hit.Instance.Color:Lerp(Color3.new(1, 1, 1), 0.2), 1.1, 2, 0.7, 5)
+			end
+		end
+	end
+	FX.scorch(pos, "Frag")
+end
+
+-- Свето-шумовая: ослепительный магниевый хлопок и редкий белый дымок, без осколков
+function FX.flash(pos: Vector3)
+	local up = Vector3.yAxis
+	Audio.at(Sounds.Explosion, pos, { volume = 1.5, max = 700, min = 40, late = true, pitch = 1.9 })
+	flare(pos + up * 0.6, Color3.fromRGB(240, 246, 255), 40, 60, 0.35)
+	burst(pos + up * 0.4, up, { tex = "sparkles_main.dds", color = Color3.new(1, 1, 1), glow = 1, lit = 0, size = 7, count = 10, life = 0.14, speed = 10, wide = 180, clear = 0 })
+	for _ = 1, 26 do -- горящий магний разлетается и гаснет
+		FX.chip(pos + up * 0.3, spread(up, 1) * rng:NextNumber(18, 52), Vector3.new(0.05, 0.05, 0.14), Color3.new(1, 1, 0.92), Enum.Material.Neon, { life = rng:NextNumber(0.3, 1.1), bounce = 0.5 })
+	end
+	burst(pos + up * 0.4, up, { color = Color3.fromRGB(232, 232, 228), size = 3.6, grow = 1.7, count = 12, life = 2.6, speed = 9, wide = 60, rise = 2, clear = 0.35 })
+	FX.scorch(pos, "Flash")
+end
+
+--[[
+	Следы взрывов держатся три раунда. Копоть — мягкая картинка дыма, прижатая к полу и стенам,
+	а не стопка плиток: у плиток мерцали края, и пятно казалось живым. Слои разнесены по высоте.
+	  Frag  — чёрная подпалина и выбоины от осколков лучами в стороны;
+	  Flash — белёсый налёт от вспышки и маленький ожог;
+	  Smoke — серое пятно осевшего дыма;
+	  Bomb  — выжженный круг с сажей на ближних стенах.
+]]
+local SOOT = "rbxasset://textures/particles/smoke_main.dds"
+local scorches = {}
+
+local function stain(parts, pos: Vector3, normal: Vector3, size: number, lift: number, color: Color3, clear: number)
+	local p = newPart("Scorch")
+	p.Transparency = 1
+	p.Size = Vector3.new(size, size * rng:NextNumber(0.86, 1), 0.02)
+	p.CFrame = onSurface(pos + normal * lift, normal)
+	local d = Instance.new("Decal")
+	d.Texture = SOOT
+	d.Color3 = color
+	d.Transparency = clear
+	d.Face = Enum.NormalId.Front
+	d.Parent = p
+	table.insert(parts, p)
+end
+
+local function pit(parts, pos: Vector3, normal: Vector3, along: Vector3, l: number, w: number, tone: number)
+	local flat = along - normal * along:Dot(normal)
+	if flat.Magnitude < 0.05 then
 		return
 	end
+	local p = newPart("Scorch")
+	p.Material = Enum.Material.Slate
+	p.Color = Color3.fromRGB(tone, tone, tone - 2)
+	p.Transparency = 0.12
+	p.Size = Vector3.new(w, 0.02, l)
+	p.CFrame = CFrame.lookAt(pos + normal * 0.006, pos + normal * 0.006 + flat, normal)
+	table.insert(parts, p)
+end
+
+local TRACE = {
+	Frag = { size = 6.5, dark = Color3.fromRGB(16, 15, 14), wide = Color3.fromRGB(46, 42, 38), clear = 0, walls = 5, pits = 18 },
+	Flash = { size = 3, dark = Color3.fromRGB(54, 50, 46), wide = Color3.fromRGB(206, 204, 196), clear = 0.35, walls = 0, pits = 0 },
+	Smoke = { size = 4.6, dark = Color3.fromRGB(116, 118, 112), wide = Color3.fromRGB(162, 164, 158), clear = 0.4, walls = 0, pits = 0 },
+	Bomb = { size = 17, dark = Color3.fromRGB(10, 9, 9), wide = Color3.fromRGB(34, 31, 29), clear = 0, walls = 14, pits = 26 },
+}
+
+function FX.scorch(pos: Vector3, kind: string)
+	ignore()
+	local t = TRACE[kind] or TRACE.Frag
 	local parts = {}
-	local base = CFrame.lookAt(floor.Position + floor.Normal * 0.02, floor.Position + floor.Normal, Vector3.xAxis)
-	local function blot(cf: CFrame, w: number, l: number, tone: number, clear: number)
-		local p = newPart("Scorch")
-		p.Shape = Enum.PartType.Block
-		p.Material = Enum.Material.Slate
-		p.Color = Color3.fromRGB(tone, tone, tone - 1)
-		p.Transparency = clear
-		p.Size = Vector3.new(w, l, 0.03)
-		p.CFrame = cf
-		table.insert(parts, p)
+	local floor = workspace:Raycast(pos + Vector3.new(0, 0.8, 0), Vector3.new(0, -7, 0), params)
+	if floor and floor.Normal.Y > 0.7 then
+		local at, n = floor.Position, floor.Normal
+		-- у края стены или ступеньки пятно меньше, иначе оно повиснет в воздухе
+		local size = t.size
+		for i = 0, 3 do
+			local side = Vector3.new(math.cos(i * 1.571), 0, math.sin(i * 1.571)) * size * 0.4
+			local under = workspace:Raycast(at + side + Vector3.new(0, 0.5, 0), Vector3.new(0, -1, 0), params)
+			if not under then
+				size *= 0.8
+			end
+		end
+		stain(parts, at, n, size * 1.5, 0.02, t.wide, 0.15 + t.clear)
+		stain(parts, at, n, size, 0.045, t.dark, t.clear)
+		stain(parts, at, n, size * 0.62, 0.07, t.dark, t.clear)
+		if kind == "Bomb" or kind == "Frag" then
+			stain(parts, at, n, size * 0.45, 0.095, t.dark, 0)
+		end
+		for i = 1, t.pits do
+			local a = i / t.pits * 6.283 + rng:NextNumber(-0.15, 0.15)
+			local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+			local spot = at + dir * t.size * rng:NextNumber(0.3, 0.95)
+			local hit = workspace:Raycast(spot + Vector3.new(0, 0.4, 0), Vector3.new(0, -0.8, 0), params)
+			if hit and hit.Normal.Y > 0.7 then
+				pit(parts, hit.Position, hit.Normal, dir, rng:NextNumber(0.18, 0.7), rng:NextNumber(0.04, 0.11), rng:NextInteger(26, 44))
+			end
+		end
 	end
-	for i = 0, 3 do
-		blot(base * CFrame.new(0, 0, -i * 0.004) * CFrame.Angles(0, 0, i * 0.785 + 0.2), size * 0.42, size * 0.42, 14, 0.06)
-	end
-	for i = 1, 14 do
-		local a = i / 14 * 6.283 + rng:NextNumber(-0.2, 0.2)
-		local l = size * rng:NextNumber(0.16, 0.34)
-		blot(base * CFrame.Angles(0, 0, a) * CFrame.new(0, size * 0.18 + l / 2, -0.016 - i * 0.002), size * rng:NextNumber(0.05, 0.12), l, 22, rng:NextNumber(0.25, 0.55))
+	if t.walls > 0 then
+		for i = 0, 7 do
+			local a = i * 0.785 + 0.2
+			local wall = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(math.cos(a), 0.12, math.sin(a)) * t.walls, params)
+			if wall and math.abs(wall.Normal.Y) < 0.4 then
+				local k = 1 - wall.Distance / t.walls
+				stain(parts, wall.Position, wall.Normal, t.size * (0.35 + k * 0.4), 0.02 + i * 0.008, t.wide, 0.45 - k * 0.4)
+			end
+		end
 	end
 	table.insert(scorches, { parts = parts, round = State.match:GetAttribute("Round") or 1 })
 end
@@ -674,6 +781,18 @@ function FX.smash(kind: string, list: { any }, dir: Vector3)
 			FX.sparks(pos, Vector3.new(0, -1, 0))
 		end
 	end
+end
+
+-- Новый раунд: крови и луж больше нет
+function FX.wash()
+	for _, p in folder:GetChildren() do
+		if p.Name == "Puddle" then
+			p:Destroy()
+		elseif p.Name == "Splat" then
+			(p :: BasePart).CFrame = AWAY
+		end
+	end
+	table.clear(pools)
 end
 
 function FX.clear()

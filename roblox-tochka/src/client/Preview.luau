@@ -11,7 +11,7 @@ local Preview = {}
 function Preview.new(parent, x: number, y: number, w: number, h: number)
 	local frame = UI.new("ViewportFrame", {
 		Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1,
-		Ambient = Color3.fromRGB(150, 150, 156), LightColor = Color3.fromRGB(255, 244, 226), LightDirection = Vector3.new(-0.7, -0.9, -0.4), Parent = parent,
+		Ambient = Color3.fromRGB(226, 228, 234), LightColor = Color3.fromRGB(255, 250, 240), LightDirection = Vector3.new(-0.7, -0.8, -0.6), Parent = parent,
 	})
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 24

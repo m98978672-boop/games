@@ -241,25 +241,65 @@ function Anims.optic(_def, on: boolean, nervous: boolean)
 	return c
 end
 
--- Граната: левая рука берётся за кольцо и дёргает его в сторону
-function Anims.pin(nervous: boolean)
-	local c = clip(if nervous then 0.42 else 0.5, nervous)
-	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.4, -0.12, 0.06, 0.1, 0, 12, 8 }, { 0.7, -0.08, 0.09, 0.14, 4, 6, -6 }, { 1, 0, 0, 0, 0, 0, 0 })
-	put(c.lh, { 0, "fore" }, { 0.4, "bolt" }, { 0.52, "bolt" }, { 0.72, "bolt", -14, 3, 6 }, { 1, "bolt", -22, -12, 12 })
-	put(c.ev, { 0.05, "cloth" }, { 0.54, "switch" })
+-- Задержка: завалить ствол, увидеть перекошенный патрон, рвануть затвор и дослать новый.
+-- Спокойный делает это одним движением, напуганный дёргает затвор трижды и срывается.
+function Anims.unjam(def, nervous: boolean, len: number)
+	local c = clip(len, nervous)
+	local w = if nervous then 1.4 else 1
+	local right = def.BoltHand == "R"
+	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.14, -0.16, 0.12, 0.08, 9, 26, 24 * w }, { 0.3, -0.17, 0.13, 0.07, 8, 29, 27 * w })
+	put(c.ev, { 0.03, "cloth" }, { 0.16, "grab" })
+	local pulls = if nervous then { 0.36, 0.5, 0.64 } else { 0.46 }
+	put(c.bolt, { 0, 0.35 }, { pulls[1] - 0.04, 0.35 })
+	local hand = if right then c.rh else c.lh
+	put(hand, { 0, if right then "grip" else "fore" }, { 0.16, if right then "grip" else "fore" }, { pulls[1] - 0.06, "bolt" })
+	for i, at in pulls do
+		local last = i == #pulls
+		put(c.bolt, { at + 0.05, 1 }, { at + 0.08, if last then 1 else 0.4 })
+		put(hand, { at + 0.05, "bolt" }, { at + 0.09, "bolt", if last then 0 else 3, if last then 1 else 3, 2 })
+		put(c.gun, { at + 0.05, -0.14, 0.1, 0.16, 11, 22, (18 - i * 3) * w }, { at + 0.1, -0.15, 0.12, 0.05, 6, 24, (20 - i * 3) * w })
+		put(c.ev, { at + 0.03, if last then "boltBack" else "magMiss" })
+	end
+	local top = pulls[#pulls]
+	put(c.ev, { top + 0.06, "eject" }, { top + 0.17, "boltFwd" }, { top + 0.27, "tap" })
+	put(c.bolt, { top + 0.12, 1 }, { top + 0.17, 0 }, { 1, 0 })
+	put(hand, { top + 0.13, "bolt" }, { top + 0.2, "bolt", 1, 2, 3 }, { 0.97, if right then "grip" else "fore" })
+	put(c.gun, { top + 0.2, -0.05, 0.05, -0.02, 3, 8, 7 }, { 1, 0, 0, 0, 0, 0, 0 })
 	return c
 end
 
--- Бросок: рука идёт вперёд, граната исчезает в момент отпускания. soft — снизу, под ноги
+-- Протереть стекло прицела: рука проходит по линзе туда и обратно
+function Anims.wipe()
+	local c = clip(1.5, false)
+	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.2, -0.05, -0.04, 0.02, -2, 6, -7 }, { 0.8, -0.05, -0.04, 0.02, -2, 7, -8 }, { 1, 0, 0, 0, 0, 0, 0 })
+	put(c.lh, { 0, "fore" }, { 0.2, "optic", -3, 1, 4 }, { 0.36, "optic", 3, 1, 4 }, { 0.5, "optic", -3, 0, 4 }, { 0.64, "optic", 3, -1, 4 }, { 0.76, "optic", -2, 0, 4 }, { 0.97, "fore" })
+	put(c.ev, { 0.12, "cloth" }, { 0.38, "cloth" }, { 0.6, "cloth" })
+	return c
+end
+
+-- Граната: левая рука берётся за кольцо и дёргает его в сторону
+function Anims.pin(nervous: boolean)
+	local c = clip(if nervous then 0.62 else 0.72, nervous)
+	-- поднёс к груди, продел палец, рывок: руки расходятся, корпус гранаты уходит вправо
+	put(c.gun, { 0, 0, 0, 0, 0, 0, 0 }, { 0.3, -0.17, 0.12, 0.16, 6, 22, 14 }, { 0.5, -0.18, 0.12, 0.17, 7, 24, 16 }, { 0.6, -0.02, 0.15, 0.2, 2, 2, -14 }, { 0.75, 0.02, 0.1, 0.14, 6, 4, -8 }, { 1, 0, 0, 0, 0, 0, 0 })
+	put(c.lh, { 0, "fore" }, { 0.28, "bolt", -2, 1, 1 }, { 0.36, "bolt" }, { 0.5, "bolt" }, { 0.6, "bolt", -15, 4, 5 }, { 0.8, "bolt", -20, -8, 10 }, { 1, "bolt", -24, -16, 12 })
+	put(c.ev, { 0.03, "cloth" }, { 0.3, "grab" }, { 0.54, "switch" })
+	return c
+end
+
+-- Бросок: замах, выпуск в верхней точке, рука по инерции проваливается вниз и возвращается.
+-- soft — снизу, маятником под ноги. Граната улетает на Anims.LET секунде
+Anims.LET = 0.24
 function Anims.toss(soft: boolean)
-	local c = clip(if soft then 0.46 else 0.42, false)
+	local c = clip(0.62, false)
 	if soft then
-		put(c.gun, { 0, 0.02, -0.12, 0.3, 30, 0, 0 }, { 0.3, 0, -0.3, 0.42, 48, 0, 0 }, { 0.62, -0.08, 0.02, -0.75, -20, 0, 0 }, { 1, 0, -0.7, -0.2, -40, 0, 0 })
+		put(c.gun, { 0, 0.02, -0.12, 0.3, 30, 0, 0 }, { 0.22, 0.04, -0.34, 0.5, 52, 0, 4 }, { 0.38, -0.06, -0.06, -0.55, -4, 0, 0 }, { 0.5, -0.1, 0.12, -0.85, -34, 0, -4 }, { 0.74, -0.06, -0.3, -0.5, -46, 0, 0 }, { 1, 0, -1.1, 0, -40, 0, 0 })
 	else
-		put(c.gun, { 0, 0.1, 0.22, 0.3, 24, 0, -8 }, { 0.26, 0.16, 0.36, 0.52, 46, 0, -14 }, { 0.58, -0.1, 0.24, -0.95, -38, 0, 10 }, { 1, -0.2, -0.75, -0.4, -70, 0, 14 })
+		put(c.gun, { 0, 0.1, 0.22, 0.3, 24, 0, -8 }, { 0.2, 0.2, 0.42, 0.62, 58, -6, -20 }, { 0.37, -0.02, 0.44, -0.6, -18, 2, 2 }, { 0.48, -0.16, 0.16, -1.1, -52, 4, 14 }, { 0.7, -0.34, -0.5, -0.75, -84, 6, 22 }, { 1, -0.1, -1.3, -0.1, -60, 0, 10 })
 	end
-	put(c.lh, { 0, "pouch" }, { 1, "pouch" })
-	put(c.ev, { 0.2, "cloth" })
+	-- левая рука держит равновесие: сперва вперёд, на цель, потом к телу
+	put(c.lh, { 0, "bolt", -24, -16, 12 }, { 0.24, "bolt", -26, 4, -34 }, { 0.5, "bolt", -30, -14, 8 }, { 1, "pouch" })
+	put(c.ev, { 0.12, "cloth" }, { 0.4, "aim" })
 	return c
 end
 

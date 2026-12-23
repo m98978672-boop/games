@@ -15,7 +15,10 @@ Lang.Names = {
 Lang.current = "ru"
 
 local words: { [string]: { [string]: string } } = { ru = {} }
-local labels: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- Ключи сильные нарочно. В слабой таблице Roblox забывает надпись, как только на неё не смотрит код,
+-- хотя она ещё на экране, — и при смене языка она оставалась на старом.
+local labels: { [any]: string } = {}
+Lang.changed = {} :: { () -> () } -- кого позвать, когда язык сменился: тексты, собранные один раз
 
 local function load(code: string): { [string]: string }
 	if not words[code] then
@@ -58,6 +61,11 @@ end
 
 -- Надпись, которая сама обновится при смене языка
 function Lang.bind(label: any, prop: string, s: string)
+	if not labels[label] then
+		label.Destroying:Once(function()
+			labels[label] = nil
+		end)
+	end
 	labels[label] = s
 	label[prop] = Lang.t(s)
 end
@@ -65,9 +73,10 @@ end
 function Lang.set(code: string)
 	Lang.current = if Lang.Names[code] then code else "en"
 	for label, s in labels do
-		if label.Parent then
-			label[if label:IsA("TextBox") then "PlaceholderText" else "Text"] = Lang.t(s)
-		end
+		label[if label:IsA("TextBox") then "PlaceholderText" else "Text"] = Lang.t(s)
+	end
+	for _, fn in Lang.changed do
+		fn()
 	end
 end
 

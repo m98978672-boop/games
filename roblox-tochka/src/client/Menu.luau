@@ -462,6 +462,11 @@ local function select(name: string)
 	end
 	refreshStats()
 end
+table.insert(Lang.changed, function()
+	if current == "Arsenal" and State.menu then
+		refreshArsenal()
+	end
+end)
 
 function Menu.open(on: boolean)
 	State.menu = on

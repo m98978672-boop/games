@@ -1105,6 +1105,10 @@ local function shoot(ent, brain, now: number)
 	if not w or def.Class == "Bomb" or def.Class == "Grenade" then
 		return
 	end
+	if w.jam then
+		Arsenal.unjam(ent) -- заклинило: чинит, а think уводит его в укрытие
+		return
+	end
 	if not brain.target and brain.blindAt and w.mag > 0 and not ent.reload then
 		shootBlind(ent, brain, w, def, now)
 		return
@@ -1126,6 +1130,11 @@ local function shoot(ent, brain, now: number)
 		return
 	end
 	local eye = eyeOf(ent)
+	if Nades.smoked(eye, brain.point) then -- дым закрыл врага: дальше только на слух
+		brain.sees = false
+		brain.blindAt = brain.blindAt or now + 0.3
+		return
+	end
 	local want = brain.point - eye
 	local dist = want.Magnitude
 	if dist < 0.5 then
@@ -1141,7 +1150,7 @@ local function shoot(ent, brain, now: number)
 
 	-- дрожь рук поверх ошибки прицеливания
 	-- страх растёт в прицеле не прямо, а круто: лёгкое волнение почти не мешает, ужас ломает всё
-	local shake = 0.3 + (1 - Config.Bots.Skill) * 0.55 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03
+	local shake = 0.3 + (1 - Config.Bots.Skill) * 0.55 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03 + Vitals.daze(ent.char) * 4
 	local panic = now < (brain.panicUntil or 0)
 	if panic then
 		shake += 3.5
@@ -1211,9 +1220,9 @@ function Bots.step(dt: number, frozen: boolean)
 			Bots.reset(ent)
 			brain = brains[ent]
 		end
-		if frozen or ent.out then
+		if frozen or ent.out or ent.reel then
 			ent.hum.WalkSpeed = 0
-			if ent.out then
+			if ent.out or ent.reel then
 				brain.target, brain.point, brain.path = nil, nil, nil
 			end
 			continue

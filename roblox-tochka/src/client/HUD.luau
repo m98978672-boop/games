@@ -301,7 +301,9 @@ end
 
 local function buildBanner()
 	banner = UI.box(root, 0, 0, 900, 90, { Position = UDim2.new(0.5, 0, 0, 190), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1 })
-	banner = { frame = banner, title = UI.text(banner, 0, 0, 900, 46, "", 36, { FontFace = F.bold, TextXAlignment = MID }), sub = UI.text(banner, 0, 46, 900, 28, "", 22, { TextXAlignment = MID, TextColor3 = C.dim }), hide = 0 }
+	-- тёмная подложка: на снегу и на небе белый текст иначе не виден
+	UI.new("Frame", { Size = UDim2.new(1, 0, 1, 16), Position = UDim2.fromOffset(0, -6), BackgroundColor3 = Color3.fromRGB(10, 12, 12), BackgroundTransparency = 0.22, ZIndex = 0, Parent = banner })
+	banner = { frame = banner, title = UI.text(banner, 0, 0, 900, 46, "", 36, { FontFace = F.bold, TextXAlignment = MID }), sub = UI.text(banner, 0, 46, 900, 28, "", 22, { TextXAlignment = MID, TextColor3 = C.text }), hide = 0 }
 	final = UI.new("Frame", { Size = UDim2.new(1, 0, 0, 210), Position = UDim2.fromScale(0, 0.32), BackgroundColor3 = C.back, BackgroundTransparency = 0.25, Visible = false, Parent = root })
 	final = {
 		frame = final,
@@ -501,18 +503,53 @@ end
 -- После гибели ---------------------------------------------------------------------------------------------
 
 local function buildSpectator()
-	local f = UI.box(root, 0, 0, 800, 90, { Position = UDim2.new(0.5, 0, 1, -60), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
-	spectator = { frame = f, title = UI.text(f, 0, 0, 800, 40, "", 30, { FontFace = F.bold, TextXAlignment = MID }), sub = UI.text(f, 0, 42, 800, 30, "", 21, { TextXAlignment = MID, TextColor3 = C.dim }), killer = "" }
+	local f = UI.box(root, 0, 0, 800, 90, { Position = UDim2.new(0.5, 0, 1, -170), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1 })
+	spectator = { frame = f, title = UI.text(f, 0, 0, 800, 40, "", 30, { FontFace = F.bold, TextXAlignment = MID }), sub = UI.text(f, 0, 42, 800, 30, "", 21, { TextXAlignment = MID, TextColor3 = C.dim }) }
+end
+
+-- Табличка после гибели: кто, из чего и сколько вы прожили
+local fate = {} :: any
+local function buildFate()
+	local f = UI.box(root, 0, 0, 720, 92, { Position = UDim2.new(0.5, 0, 1, -40), AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.16, Visible = false })
+	UI.box(f, 0, 0, 6, 92, { BackgroundColor3 = C.red })
+	fate.frame = f
+	fate.who = UI.text(f, 28, 12, 664, 36, "", 28, { FontFace = F.bold })
+	fate.how = UI.text(f, 28, 50, 664, 28, "", 21, { TextColor3 = C.dim })
+end
+
+local function tellFate(data)
+	local lived = math.max(0, State.now() - math.max(fate.bornAt or 0, fate.liveAt or 0))
+	local def = Weapons.get(data.weapon)
+	fate.who.Text = if data.killer then Lang.f("Вас убил %s", data.killer) else Lang.t("Вы погибли")
+	if data.killer then
+		fate.who.TextColor3 = teamColor(data.killerTeam)
+	else
+		fate.who.TextColor3 = C.text
+	end
+	local how = Lang.t(if def then def.Name else CAUSE[data.weapon] or "—")
+	if data.shards then
+		how ..= Lang.t(", осколки")
+	elseif data.head then
+		how ..= Lang.t(", в голову")
+	end
+	if data.wall then
+		how ..= Lang.t(" · сквозь стену")
+	end
+	fate.how.Text = how .. "  ·  " .. Lang.f("вы прожили %d мин %d с", lived // 60, lived % 60)
+	fate.frame.Visible = true
 end
 
 local function stepSpectator()
+	if State.alive then
+		fate.frame.Visible = false
+	end
 	local phase = State.current()
 	local on = not State.alive and phase ~= "Lobby" and phase ~= "Loading" and phase ~= "MatchEnd"
 	spectator.frame.Visible = on
 	if on then
 		local char = State.spectating
 		spectator.title.Text = if char then Lang.f("Глазами бойца: %s", char:GetAttribute("Nick") or "") else Lang.t(if State.team() then "Вы выбыли" else "Вы появитесь в следующем раунде")
-		spectator.sub.Text = if char then Lang.t("ЛКМ — следующий боец") .. spectator.killer else spectator.killer
+		spectator.sub.Text = if char then Lang.t("ЛКМ — следующий боец") else ""
 	end
 end
 
@@ -542,14 +579,17 @@ function HUD.start()
 	buildUse()
 	buildScores()
 	buildSpectator()
+	buildFate()
+	State.Spawned:Connect(function()
+		fate.bornAt = State.now()
+	end)
 
 	Net.on("Confirm", hitMark)
 	Net.on("Feed", function(data)
 		pushFeed(data)
 		local mine = State.card()
 		if mine and data.victimId == mine.Name then
-			local def = Weapons.get(data.weapon)
-			spectator.killer = if data.killer then Lang.f("  ·  вас выбил %s, %s", data.killer, if def then def.Name else CAUSE[data.weapon] or "") else ""
+			tellFate(data)
 		end
 	end)
 	Net.on("Announce", HUD.announce)
@@ -563,8 +603,9 @@ function HUD.start()
 			Audio.ui(if State.match:GetAttribute("Winner") == State.team() then "win" else "lose")
 		elseif phase == "Live" then
 			Audio.ui("radio")
+			fate.liveAt = State.now()
 		elseif phase == "Freeze" then
-			spectator.killer = ""
+			fate.frame.Visible = false
 		end
 	end)
 end

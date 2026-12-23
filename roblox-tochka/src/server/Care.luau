@@ -25,6 +25,7 @@ local SOFT = { ArmL = true, ArmR = true, LegL = true, LegR = true, Stomach = tru
 local HOLD = CFrame.new(0.15, 0, -2.9) * CFrame.Angles(0, math.rad(12), 0) -- тащит за ворот
 local FRONT = CFrame.new(0, -0.1, -1.45) -- держит перед собой
 local YIELD = 3.6
+local TweenService = game:GetService("TweenService")
 
 local function mark(ent, name: string, value: any)
 	if ent.char then
@@ -163,7 +164,8 @@ end
 local function seat(ent)
 	local load = ent.drag
 	if load.weld then
-		load.weld.C0 = if load.shield then FRONT else HOLD
+		-- груз не прыгает на место: его подхватывают, а перед собой поднимают рывком
+		TweenService:Create(load.weld, TweenInfo.new(if load.shield then 0.38 else 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { C0 = if load.shield then FRONT else HOLD }):Play()
 	end
 end
 
@@ -185,6 +187,7 @@ function Care.grab(ent, id: string): boolean
 				local weld = Instance.new("Weld")
 				weld.Name = "Carry"
 				weld.Part0, weld.Part1 = ent.root, body.root
+				weld.C0 = ent.root.CFrame:ToObjectSpace(body.root.CFrame)
 				ent.drag.weld = weld
 				seat(ent)
 				for _, p in body.char:GetDescendants() do
@@ -234,6 +237,27 @@ function Care.drop(ent, tired: boolean?)
 	end
 	ent.drag = nil
 	ent.dragRest = os.clock() + (if tired then C.DragRest else 0.6)
+	local body = load.ent
+	if load.weld and ent.alive and body.alive and ent.root then
+		-- бросок: рывок вперёд и вниз, и только потом тело отпускают
+		mark(ent, "Drag", "")
+		mark(ent, "Shield", false)
+		if tired then
+			Net.all("Load", ent.char)
+		end
+		local toss = TweenService:Create(load.weld, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { C0 = CFrame.new(0, -0.35, -2.7) * CFrame.Angles(math.rad(-9), 0, 0) })
+		toss:Play()
+		task.delay(0.4, function()
+			if body.carrier == ent then
+				Care.settle(ent, load, false)
+			end
+		end)
+		return
+	end
+	Care.settle(ent, load, tired)
+end
+
+function Care.settle(ent, load, tired: boolean?)
 	local body = load.ent
 	body.carrier = nil
 	if load.weld then

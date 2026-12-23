@@ -52,6 +52,10 @@ function Fighter.spawn(ent, at: CFrame)
 	char:SetAttribute("Drag", "")
 	char:SetAttribute("Shield", false)
 	char:SetAttribute("Carrier", "")
+	char:SetAttribute("Reel", 0)
+	char:SetAttribute("Daze", 0)
+	char:SetAttribute("DazeUntil", 0)
+	char:SetAttribute("Jam", false)
 	char:SetAttribute("Frozen", true)
 	for _, zone in Vitals.Zones do
 		char:SetAttribute(zone, 0)
@@ -73,6 +77,7 @@ function Fighter.spawn(ent, at: CFrame)
 	ent.downUntil, ent.nextFall, ent.downK, ent.crouchK = 0, 0, 0, 0
 	ent.reload, ent.using, ent.use = nil, false, nil
 	ent.out, ent.crawl, ent.drag, ent.carrier, ent.corpse = nil, nil, nil, nil, nil
+	ent.reel, ent.rain = nil, 0
 	ent.state = { pitch = 0, crouch = false, sprint = false, slow = false, aim = false }
 	table.clear(ent.hurtBy)
 	table.clear(ent.track)
