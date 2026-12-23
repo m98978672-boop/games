@@ -1313,6 +1313,25 @@ if process.args[7] == "care" then
 		check("звонит, но ещё цел", me.alive and me.callAt ~= nil)
 		run(2.6)
 		check("подорвался", not me.alive, `{me.hp}, фаза {match:GetAttribute("Phase")}, раунд {match:GetAttribute("Round")}, осталось {(me.callAt or 0) - Engine.time}, идёт {Damage.Active}`)
+		if DUMP then -- снимок разорванных тел: физики в прогоне нет, поэтому оторванное сдвигаем сами
+			local dump = require("./dump")
+			local n = 0
+			for _, d in Engine.workspace.Effects:GetChildren() do
+				if d.Name == "Corpse" then
+					local torso = d:FindFirstChild("UpperTorso")
+					for _, limb in d:GetChildren() do
+						if limb:IsA("BasePart") and torso and limb ~= torso and limb.Name:find("^%a+$") and not limb:FindFirstChildOfClass("BallSocketConstraint") and limb.Name ~= "LowerTorso" and limb.Size.Y > 0.7 then
+							limb.CFrame = CFrame.new((limb.Position - torso.Position) * 0.7) * limb.CFrame
+						end
+					end
+					n += 1
+					if torso then
+						print("       тело", n, d:GetAttribute("Eid"), torso.Position)
+					end
+				end
+			end
+			fs.writeFile(DUMP .. "-gore3d.json", serde.encode("json", dump.world(Engine)))
+		end
 		check("враг рядом поражён", not victim.alive or victim.out ~= nil or victim.hp < 60, victim.hp)
 		check("свой уцелел", not pal or pal.alive, pal and pal.hp)
 		run(2)
