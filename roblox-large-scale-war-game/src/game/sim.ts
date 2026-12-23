@@ -183,6 +183,38 @@ export class Sim {
 
   say(f: Omit<FeedItem, 'id' | 't'>) { this.feed.push({ ...f, id: this.fid++, t: this.t }); if (this.feed.length > 9) this.feed.shift(); }
 
+  /** Быстрый чат: сообщение в ленту + команда стороне (как в опубликованной сборке) */
+  quickChat(n: number) {
+    const p = this.me;
+    if (!p) return;
+    const T = this.teams[p.team];
+    const msgs = ['Атака! За мной!', 'Отступаем всей командой!', 'Нужна поддержка!', 'ПВО сюда, срочно!', 'Груз — на склад!', 'Спасибо!', 'Все в машины!', 'Танк справа!'];
+    this.say({ a: p.name, at: p.team, text: `${p.name}: ${msgs[n] ?? msgs[5]}` });
+    if (n === 0) {
+      T.stance = 'attack'; T.stanceT = 30;
+      this.say({ text: `${FACTIONS[p.team].name}: полное наступление — по команде игрока!` });
+    } else if (n === 1) {
+      T.stance = 'defend'; T.stanceT = 30;
+      this.say({ text: `${FACTIONS[p.team].name}: всё для обороны — по команде игрока` });
+    } else if (n === 3) {
+      // «ПВО сюда» — сапёры ставят зенитку у линии фронта
+      const l = T.lane, d = clamp(318 + (p.team ? -1 : 1) * this.front[l] - rr(50, 110), 12, 330);
+      const [x, z] = this.along(p.team, l, d);
+      if (this.build(p.team, 'taa', x, z, baseYaw(p.team)) === null) this.say({ text: 'По команде игрока построена зенитка' });
+    } else if (n === 4) {
+      // «Груз на склад» — снабженцы едут к складу и разгружаются припасами
+      const st = this.units.find((u) => u.team === p.team && !u.dead && u.kind === 'str' && u.key === 'store');
+      if (st) {
+        for (const u of this.units) if (u.team === p.team && !u.dead && u.veh && (u.veh.cls === 'truck' || u.veh.cls === 'eng')) {
+          u.ai.mode = 'fortify'; u.ai.px = st.x + rr(-8, 8); u.ai.pz = st.z + rr(-6, 6);
+        }
+        this.say({ text: 'Снабженцы везут груз на склад' });
+      }
+    }
+    // 2 «Нужна поддержка!», 5 «Спасибо!», 7 «Танк справа!» — только сообщение
+    // 6 «Все в машины!» — команда на посадку (появится вместе с системой посадки в технику)
+  }
+
   /* ---------------- война ---------------- */
 
   newWar() {

@@ -8,6 +8,9 @@ import { Bar, Btn, Thumb, clock, money, useSnap } from './bits';
 
 const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 
+/** Быстрый чат: сообщение + команда стороне */
+const QC = ['Атака! За мной!', 'Отступаем всей командой!', 'Нужна поддержка!', 'ПВО сюда, срочно!', 'Груз — на склад!', 'Спасибо!', 'Все в машины!', 'Танк справа!'];
+
 function Score({ e }: { e: Engine }) {
   const s = useSnap(e);
   const half = (t: Team) => (
@@ -130,7 +133,7 @@ function Hold({ on, label, className }: { on: (b: boolean) => void; label: strin
 }
 
 export function Hud({ e, onOrder, ordering, onExit }: { e: Engine; onOrder: () => void; ordering: boolean; onExit: () => void }) {
-  const s = useSnap(e), mini = useRef<HTMLCanvasElement>(null), cross = useRef<HTMLDivElement>(null), lock = useRef<HTMLDivElement>(null), [help, setHelp] = useState(true), kind = s.unit?.fm;
+  const s = useSnap(e), mini = useRef<HTMLCanvasElement>(null), cross = useRef<HTMLDivElement>(null), lock = useRef<HTMLDivElement>(null), [help, setHelp] = useState(true), [qc, setQc] = useState(false), kind = s.unit?.fm;
   useEffect(() => { e.setMini(mini.current); e.setOverlay(cross.current, lock.current); return () => { e.setMini(null); e.setOverlay(null, null); }; }, [e]);
   useEffect(() => { setHelp(true); const t = setTimeout(() => setHelp(false), 14000); return () => clearTimeout(t); }, [kind]);
   const alive = !!s.unit, play = s.mode === 'unit' && alive, build = s.mode === 'build';
@@ -149,6 +152,18 @@ export function Hud({ e, onOrder, ordering, onExit }: { e: Engine; onOrder: () =
             {!build && <Btn icon="hammer" onClick={() => e.selectBuild('taa')}><span className="max-sm:sr-only">Стройка</span></Btn>}
             {alive && !build && <Btn icon="eye" onClick={() => e.toggleObserve()}><span className="max-sm:sr-only">{play ? 'Осмотр поля' : 'Вернуться в бой'}</span></Btn>}
             {alive && !build && <Btn icon="tank" onClick={() => e.quitUnit()}><span className="max-sm:sr-only">Другой заказ</span></Btn>}
+            {s.team !== null && (
+              <div className="relative">
+                {qc && (
+                  <ul className="absolute bottom-full right-0 mb-1 flex w-[230px] flex-col gap-1" aria-label="Быстрый чат">
+                    {QC.map((m, i) => (
+                      <li key={i}><Btn className="btn-sm w-full text-left" onClick={() => { e.quickChat(i); setQc(false); }}>{m}</Btn></li>
+                    ))}
+                  </ul>
+                )}
+                <Btn className="btn-sm" icon="chat" aria-pressed={qc} onClick={() => setQc((v) => !v)}><span className="max-sm:sr-only">Быстрый чат</span></Btn>
+              </div>
+            )}
             <div className="flex justify-end gap-1">
               <Btn className="btn-sm" icon="pix" aria-label="Крупные пиксели" aria-pressed={s.pixel > 1} onClick={() => e.setPixel(s.pixel > 1 ? 1 : 3)} />
               <Btn className="btn-sm max-sm:hidden" icon="help" aria-label="Управление" aria-pressed={help} onClick={() => setHelp((h) => !h)} />

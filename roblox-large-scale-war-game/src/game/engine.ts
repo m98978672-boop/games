@@ -211,6 +211,8 @@ export class Engine {
     this.push?.call(this);
   }
   toggleObserve() { this.setMode(this.mode === 'unit' ? 'observe' : this.own ? 'unit' : 'observe'); }
+  /** Быстрый чат: сообщение + команда стороне */
+  quickChat(n: number) { this.sim.quickChat(n); this.audio.click(); }
 
   openArsenal(on: boolean) {
     this.arsenalOn = on;
