@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-22T22:55:43.354Z",
+  "updatedAt": "2026-12-23T05:46:34.273Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-22T22:55:43.354Z",
+    "lastRunAt": "2026-12-23T05:46:34.273Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,8 +19,8 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 67,
-    "lastSourcesReachable": 10,
+    "totalRuns": 68,
+    "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
       "total": 107,
@@ -2526,6 +2526,723 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-d087bdfa35",
+      "code": "W-235",
+      "category": "world",
+      "title": "Каждый седьмой депутат Верховной Рады оказался под уголовным преследованием",
+      "summary": "Каждый седьмой депутат Верховной Рады оказался под уголовным преследованием",
+      "body": [
+        "Каждый седьмой депутат Верховной Рады оказался под уголовным преследованием. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Бывший СССР"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/23/kazhdyy-sedmoy-deputat-verhovnoy-rady-okazalsya-pod-ugolovnym-presledovaniem/",
+      "publishedAt": "2026-12-23T05:39:13.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/23/kazhdyy-sedmoy-deputat-verhovnoy-rady-okazalsya-pod-ugolovnym-presledovaniem/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-235.svg",
+      "imageCaption": "Обложка рубрики: Каждый седьмой депутат Верховной Рады оказался под уголовным преследов",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-4c7522e855",
+      "code": "T-239",
+      "category": "tech",
+      "title": "MCP для Яндекса: почему одного OAuth мало",
+      "summary": "В какой-то момент надоело постоянно перекладывать файлы между нейросетями и Яндекс Диском. Попросил собрать отчет, скачал его, переименовал, загрузил на Диск, отправил ссылку коллегам. Если нужно проанализировать существ",
+      "body": [
+        "В какой-то момент надоело постоянно перекладывать файлы между нейросетями и Яндекс Диском. Попросил собрать отчет, скачал его, переименовал, загрузил на Диск, отправил ссылку коллегам. Если нужно проанализировать существующий документ, проделываешь все в обратном порядке. Такая же история с почтой, календарем и рекламными системами.",
+        "Изначально хотел написать небольшой MCP-сервер для Яндекс Диска и подключить его к Codex. Но в процессе разработки аппетиты росли. Так появился DGD Connect – приложение для Windows, которое позволяет работать с Диском, Почтой, Календарем, Телемостом и рекламными сервисами Яндекса через ИИ.",
+        "Расскажу, с чего начиналась разработка, какие проблемы возникли в процессе и почему пришлось реализовать собственную систему разграничения прав, хотя у Яндекса уже есть OAuth."
+      ],
+      "tags": [
+        "MCP",
+        "OAuth",
+        "Яндекс API",
+        "AI-агенты"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1122766/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122766",
+      "publishedAt": "2026-12-23T05:36:43.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1122766/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1122766"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-239.svg",
+      "imageCaption": "Обложка рубрики: MCP для Яндекса: почему одного OAuth мало",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-25deaf7eb7",
+      "code": "W-236",
+      "category": "world",
+      "title": "Наташа Королева оценила вероятность получения титула народной артистки России",
+      "summary": "Наташа Королева оценила вероятность получения титула народной артистки России",
+      "body": [
+        "Наташа Королева оценила вероятность получения титула народной артистки России. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Культура"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/23/koroleva-narod/",
+      "publishedAt": "2026-12-23T05:36:39.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/23/koroleva-narod/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-236.svg",
+      "imageCaption": "Обложка рубрики: Наташа Королева оценила вероятность получения титула народной артистки",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-8f226368f5",
+      "code": "W-237",
+      "category": "world",
+      "title": "Эксперты оценили возможность диагностики поломок машин при помощи ИИ",
+      "summary": "Эксперты оценили возможность диагностики поломок машин при помощи ИИ",
+      "body": [
+        "Эксперты оценили возможность диагностики поломок машин при помощи ИИ. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Лента · Главное"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/extlink/2026/12/23/eksperty-otsenili-vozmozhnost-diagnostiki-polomok-mashin-pri-pomoschi-ii/",
+      "publishedAt": "2026-12-23T05:34:18.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/extlink/2026/12/23/eksperty-otsenili-vozmozhnost-diagnostiki-polomok-mashin-pri-pomoschi-ii/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-237.svg",
+      "imageCaption": "Обложка рубрики: Эксперты оценили возможность диагностики поломок машин при помощи ИИ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-792b2e0358",
+      "code": "G-182",
+      "category": "games",
+      "title": "В разработке находится «Atomic Heart: Настольная игра» — возвращение на «Предприятие 3826»",
+      "summary": "В конце 2027 года издательство Hobby World планирует выпустить «Atomic Heart: Настольная игра». Благодаря этому проекту пользователям вновь удастся перенестись в альтернативную версию СССР, вернуться на «Предприятие 3826",
+      "body": [
+        "В конце 2027 года издательство Hobby World планирует выпустить «Atomic Heart: Настольная игра». Благодаря этому проекту пользователям вновь удастся перенестись в альтернативную версию СССР, вернуться на «Предприятие 3826» и столкнуться с опасными роботами.",
+        "Издательство Hobby World объявило о том, что в разработке находится настольная игра по вселенной Atomic Heart. Участникам предстоит примерить на себя роли обычных людей, волею случая оказавшихся в самом сердце Сбоя, который свёл с ума гражданских роботов.",
+        "Права на изображение принадлежат Mundfish и Hobby World // Источник изображения: Официальная группа издательства Hobby World на VK.ru // https://vk.ru/wall-10077862_576874 Бывшие помощники человека смертоносны, и любая ошибка может привести к мгновенной гибели персонажа. В пути игроки встретят любимых героев из шутера Atomic Heart, знакомое оружие и локации, а в делюкс-набор войдут миниатюры известных боссов.",
+        "Игрокам предстоит держаться вместе, решать загадки в альтернативной версии СССР, спасать выживших и пытаться вырваться из научного центра, ставшего жуткой ловушкой."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/23/v-razrabotke-naxoditsia-atomic-heart-nastolnaia-igra-vozvrashhenie-na-predpriiatie-3826.html",
+      "publishedAt": "2026-12-23T05:31:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/23/v-razrabotke-naxoditsia-atomic-heart-nastolnaia-igra-vozvrashhenie-na-predpriiatie-3826.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-182.svg",
+      "imageCaption": "Обложка рубрики: В разработке находится «Atomic Heart: Настольная игра» — возвращение н",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-89df1b81f3",
+      "code": "G-183",
+      "category": "games",
+      "title": "Худший результат за 31 год — критики вынесли вердикт фильму «Джуманджи: Открытый мир» с Дуэйном Джонсоном",
+      "summary": "Заключительная часть трилогии разделила обозревателей на два лагеря.",
+      "body": [
+        "Заключительная часть трилогии разделила обозревателей на два лагеря.",
+        "Появились первые рецензии на приключенческую комедию «Джуманджи: Открытый мир» с Дуэйном Джонсоном, Джеком Блэком, Кевином Хартом и Карен Гиллан. На момент публикации материала у картины 50% положительных отзывов на Rotten Tomatoes на основе 42 рецензий. Это худший результат среди всех четырёх фильмов франшизы.",
+        "Для сравнения, оригинальный «Джуманджи» 1995 года с Робином Уильямсом получил 56% положительных отзывов, «Зов джунглей» — 76%, а «Новый уровень» — 71%.",
+        "Источник изображения: Rotten Tomatoes // https://www.rottentomatoes.com/m/jumanji_open_world Главные претензии критиков связаны с отсутствием свежих идей и попытками в очередной раз разыграть уже знакомые шутки:"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/23/xudsii-rezultat-za-31-god-kritiki-vynesli-verdikt-filmu-dzumandzi-otkrytyi-mir-s-dueinom-dzonsonom.html",
+      "publishedAt": "2026-12-23T05:30:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/23/xudsii-rezultat-za-31-god-kritiki-vynesli-verdikt-filmu-dzumandzi-otkrytyi-mir-s-dueinom-dzonsonom.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-183.svg",
+      "imageCaption": "Обложка рубрики: Худший результат за 31 год — критики вынесли вердикт фильму «Джуманджи",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-c8ac89fc9a",
+      "code": "T-240",
+      "category": "tech",
+      "title": "«Сделайте как раньше»: как обосновать отказ от дорогих доработок в 1С:ERP",
+      "summary": "«Сделайте, чтобы всё работало как раньше» — знакомое требование при переходе на новую учётную систему. Но сохранение привычного процесса может обернуться многолетними расходами на сопровождение доработок. На примере внед",
+      "body": [
+        "«Сделайте, чтобы всё работало как раньше» — знакомое требование при переходе на новую учётную систему. Но сохранение привычного процесса может обернуться многолетними расходами на сопровождение доработок. На примере внедрения 1С:ERP разберём, как рассчитать совокупную стоимость владения и аргументированно защитить архитектурное решение перед заказчиком, даже если технические доводы его не убеждают."
+      ],
+      "tags": [
+        "1С ERP",
+        "функциональная архитектура",
+        "TCO",
+        "внедрение 1С"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/otus/articles/1120850/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1120850",
+      "publishedAt": "2026-12-23T05:25:31.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/otus/articles/1120850/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1120850"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-240.svg",
+      "imageCaption": "Обложка рубрики: «Сделайте как раньше»: как обосновать отказ от дорогих доработок в 1С:",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-095f1523e7",
+      "code": "W-234",
+      "category": "world",
+      "title": "Названа причина смерти Клинта Иствуда",
+      "summary": "Названа причина смерти Клинта Иствуда",
+      "body": [
+        "Названа причина смерти Клинта Иствуда. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Культура"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/23/nbc-nazvana-prichina-smerti-klinta-istvuda/",
+      "publishedAt": "2026-12-23T05:23:14.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/23/nbc-nazvana-prichina-smerti-klinta-istvuda/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-234.svg",
+      "imageCaption": "Обложка рубрики: Названа причина смерти Клинта Иствуда",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-2756353c41",
+      "code": "T-241",
+      "category": "tech",
+      "title": "Свет как альтернатива GPU для ИИ",
+      "summary": "Одна NVIDIA H100 рассчитана на 700 Вт, а дата-центры мира за год потребили 485 ТВт·ч. Я ищу другую физику для нейросетей: напечатал 49 152 веса на струйном принтере, положил плёнку на экран телефона, и умножение сделал с",
+      "body": [
+        "Одна NVIDIA H100 рассчитана на 700 Вт, а дата-центры мира за год потребили 485 ТВт·ч. Я ищу другую физику для нейросетей: напечатал 49 152 веса на струйном принтере, положил плёнку на экран телефона, и умножение сделал свет. В статье стенд, настоящие кадры, цифры точности, стопка из трёх плёнок и второй вариант: память модели в кольце из оптоволокна."
+      ],
+      "tags": [
+        "оптические вычисления",
+        "фотоника",
+        "gpu",
+        "нейросети"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1123926/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123926",
+      "publishedAt": "2026-12-23T05:20:45.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1123926/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123926"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-241.svg",
+      "imageCaption": "Обложка рубрики: Свет как альтернатива GPU для ИИ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-303705ab52",
+      "code": "T-242",
+      "category": "tech",
+      "title": "Как мы защитили дизайн банкомата для наших клиентов",
+      "summary": "Все мы часто видим банкоматы в торговых центрах, на станциях метро или в отделениях финучреждений. В общем, много где. И, разумеется, все они запатентованы. Рассказываем, как мы помогли в этом деле нашим клиентам.",
+      "body": [
+        "Все мы часто видим банкоматы в торговых центрах, на станциях метро или в отделениях финучреждений. В общем, много где. И, разумеется, все они запатентованы. Рассказываем, как мы помогли в этом деле нашим клиентам."
+      ],
+      "tags": [
+        "банкомат",
+        "банкоматы",
+        "патентование",
+        "дизайн"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/onlinepatent/articles/1123928/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123928",
+      "publishedAt": "2026-12-23T05:20:06.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/onlinepatent/articles/1123928/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123928"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-242.svg",
+      "imageCaption": "Обложка рубрики: Как мы защитили дизайн банкомата для наших клиентов",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-f6ac969937",
+      "code": "C-085",
+      "category": "security",
+      "title": "Разжигать вражду, подавлять явку, имитировать народное недовольство. Claude испытали в роли политического провокатора",
+      "summary": "Claude освоил управление виртуальными ботофермами и подготовку пропагандистских кампаний.",
+      "body": [
+        "Claude освоил управление виртуальными ботофермами и подготовку пропагандистских кампаний."
+      ],
+      "tags": [
+        "SecurityLab"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585818.php",
+      "publishedAt": "2026-12-23T05:05:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585818.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-085.svg",
+      "imageCaption": "Обложка рубрики: Разжигать вражду, подавлять явку, имитировать народное недовольство. C",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-586615cbcd",
+      "code": "G-184",
+      "category": "games",
+      "title": "Геймерша попадёт в симулятор свиданий, чтобы спасти любимого персонажа — анонсировано аниме My Bias is Obsessed with Me",
+      "summary": "Попытка свести любимого героя с другой девушкой приведёт к неожиданным последствиям.",
+      "body": [
+        "Попытка свести любимого героя с другой девушкой приведёт к неожиданным последствиям.",
+        "Японский романтический вебтун My Bias is Obsessed with Me («Мой любимчик одержим мной») получит аниме-экранизацию. Вместе с анонсом создатели представили первый постер и объявили, что премьера состоится в апреле 2027 года.",
+        "Сэха без ума от Александритa — персонажа симулятора свиданий. Узнав, что в альтернативных сюжетных ветках его ждёт гибель, девушка переносится в мир игры и оказывается в теле аристократки Арианелль. Чтобы спасти любимого героя, она решает помочь ему сблизиться с главной героиней, но Александрит неожиданно влюбляется в саму Сэху.",
+        "Источник изображения: Twitter/X // https://x.com/oshi_mada/status/2135389920697192653 Оригинальный вебтун студии STUDIO ZOON выходит на платформе LINE Manga с сентября 2024 года. Только на англоязычной площадке WEBTOON произведение собрало более 7,5 млн просмотров и свыше 200 тысяч подписчиков. Информацию о производственной команде аниме и актёрском составе пока не раскрывают."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/23/geimersa-popadet-v-simuliator-svidanii-ctoby-spasti-liubimogo-personaza-anonsirovano-anime-my-bias-is-obsessed-with-me.html",
+      "publishedAt": "2026-12-23T05:00:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/23/geimersa-popadet-v-simuliator-svidanii-ctoby-spasti-liubimogo-personaza-anonsirovano-anime-my-bias-is-obsessed-with-me.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-184.svg",
+      "imageCaption": "Обложка рубрики: Геймерша попадёт в симулятор свиданий, чтобы спасти любимого персонажа",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-ab12a04e99",
+      "code": "C-086",
+      "category": "security",
+      "title": "Спутники можно заглушить, но Землю не выключить: квантовый алмаз бросил вызов GPS",
+      "summary": "Квантовый датчик уже испытали на вертолёте и турбовинтовом самолёте.",
+      "body": [
+        "Квантовый датчик уже испытали на вертолёте и турбовинтовом самолёте."
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585822.php",
+      "publishedAt": "2026-12-23T04:32:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585822.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-086.svg",
+      "imageCaption": "Обложка рубрики: Спутники можно заглушить, но Землю не выключить: квантовый алмаз броси",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-354b662090",
+      "code": "G-185",
+      "category": "games",
+      "title": "«Ты — Арагорн»: Иэн Маккеллен поддержал Джейми Дорнана на съёмках нового «Властелина колец»",
+      "summary": "Звезда «Пятидесяти оттенков серого» назвал этот момент одним из лучших в своей карьере.",
+      "body": [
+        "Звезда «Пятидесяти оттенков серого» назвал этот момент одним из лучших в своей карьере.",
+        "Джейми Дорнан, которому досталась роль Арагорна в фильме «Властелин колец: Охота за Голлумом» вместо Вигго Мортенсена, в интервью Hits Radio рассказал, как исполнитель роли Гэндальфа Иэн Маккеллен поддержал его в первый съёмочный день:",
+        "«Он удивительно добрый и великодушный человек. В самый первый день съёмок он заглянул ко мне в трейлер, просто чтобы сказать, что я великолепно выгляжу и прекрасно справлюсь с ролью. А перед самым выходом он прошептал мне на ухо: „Ты — Арагорн“. Вы только представьте, передо мной стоит самый настоящий Гэндальф! С бородой, со своей знаменитой шляпой под мышкой. И я подумал: „Пожалуй, ничего лучше в моей карьере уже не случится“».",
+        "— Джейми Дорнан Дорнан также отметил, что провёл на съёмочной площадке больше времени, чем кто-либо из актёрского состава, и чувствовал поддержку всех коллег."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/23/ty-aragorn-ien-makkellen-podderzal-dzeimi-dornana-na-sieemkax-novogo-vlastelina-kolec.html",
+      "publishedAt": "2026-12-23T04:30:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/23/ty-aragorn-ien-makkellen-podderzal-dzeimi-dornana-na-sieemkax-novogo-vlastelina-kolec.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-185.svg",
+      "imageCaption": "Обложка рубрики: «Ты — Арагорн»: Иэн Маккеллен поддержал Джейми Дорнана на съёмках ново",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-3c609f8caa",
+      "code": "C-087",
+      "category": "security",
+      "title": "Даже VPN не поможет. Видеокарта способна выдать то, что вы смотрите в интернете",
+      "summary": "Старушка GeForce GT 710 оказалась идеальным шпионом.",
+      "body": [
+        "Старушка GeForce GT 710 оказалась идеальным шпионом."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585832.php",
+      "publishedAt": "2026-12-23T03:55:01.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585832.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-087.svg",
+      "imageCaption": "Обложка рубрики: Даже VPN не поможет. Видеокарта способна выдать то, что вы смотрите в ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-1e8a9bae49",
+      "code": "W-239",
+      "category": "world",
+      "title": "Russian air strikes kill at least seven in Ukraine on eve of Christmas ceasefire",
+      "summary": "In the hours before the first of three 48-hour ceasefires was due to begin, the two sides also stepped up attacks on bridges.",
+      "body": [
+        "In the hours before the first of three 48-hour ceasefires was due to begin, the two sides also stepped up attacks on bridges."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cqgkk722013zo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-23T03:54:52.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cqgkk722013zo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-239.svg",
+      "imageCaption": "Обложка рубрики: Russian air strikes kill at least seven in Ukraine on eve of Christmas",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-8584757e5b",
+      "code": "C-088",
+      "category": "security",
+      "title": "Курица из биореактора почти сравнялась в цене с обычной. Рестораны уже меняют меню",
+      "summary": "Пищевой индустрии понадобилось десять лет, чтобы приблизиться к переломному моменту.",
+      "body": [
+        "Пищевой индустрии понадобилось десять лет, чтобы приблизиться к переломному моменту."
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585805.php",
+      "publishedAt": "2026-12-23T03:04:22.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585805.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-088.svg",
+      "imageCaption": "Обложка рубрики: Курица из биореактора почти сравнялась в цене с обычной. Рестораны уже",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-9ee94e252e",
+      "code": "W-238",
+      "category": "world",
+      "title": "No immediate plan for further military action in Iran, says Trump after Eisenkot meeting",
+      "summary": "In his first meeting with the US president, the new Israeli prime minister described Trump as the \"best friend of Israel\".",
+      "body": [
+        "In his first meeting with the US president, the new Israeli prime minister described Trump as the \"best friend of Israel\"."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cj3vvk1e9wd4o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-23T02:16:02.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cj3vvk1e9wd4o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-238.svg",
+      "imageCaption": "Обложка рубрики: No immediate plan for further military action in Iran, says Trump afte",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-63e24d61b6",
+      "code": "W-240",
+      "category": "world",
+      "title": "An uncontacted tribe has emerged from the Amazon in Brazil. What should happen now?",
+      "summary": "The emergence of one of Brazil's uncontacted tribes has raised questions over national policy",
+      "body": [
+        "The emergence of one of Brazil's uncontacted tribes has raised questions over national policy"
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cq1kk74exxmdo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-23T00:36:26.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cq1kk74exxmdo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-23",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-240.svg",
+      "imageCaption": "Обложка рубрики: An uncontacted tribe has emerged from the Amazon in Brazil. What shoul",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-fa499ff0b6",
       "code": "W-227",
       "category": "world",
@@ -2598,6 +3315,48 @@
       "imageCaption": "Обложка рубрики: ВСУ предприняли очередную попытку нанести удар по Москве",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
+    },
+    {
+      "id": "auto-nasa-969f63dde7",
+      "code": "S-029",
+      "category": "science",
+      "title": "NASA Sets Artemis III Short Stack Rollout, Tanking Test Coverage",
+      "summary": "The SLS (Space Launch System) rocket core stage is integrated with the solid rocket boosters for Artemis III in High Bay 3 of the Vehicle Assembly Building at NASA’s Kennedy Space Center in Florida on Monday, Oct. 26, 20",
+      "body": [
+        "The SLS (Space Launch System) rocket core stage is integrated with the solid rocket boosters for Artemis III in High Bay 3 of the Vehicle Assembly Building at NASA’s Kennedy Space Center in Florida on Monday, Oct. 26, 2026, to complete its short stack configuration. The Artemis III mission will launch crew members in the Orion spacecraft on top of the SLS rocket to test rendezvous and docking capabilities between Orion and commercial spacecraft needed to land astronauts on the Moon.",
+        "NASA is preparing for another step toward the Artemis III mission as its SLS (Space Launch System) rocket rolls to Launch Pad 39B to undergo a tanking test at the agency’s Kennedy Space Center in Florida.",
+        "The agency is targeting no earlier than 6 a.m. EST Monday, Dec. 28, to begin the multi-hour, approximately 4-mile trek of its SLS short stack, which consists of the rocket’s core stage and solid rocket boosters without the upper stage.",
+        "A live feed of the rollout, along with the tanking test and a follow-on news conference will stream through a variety of platforms. Learn where to watch at:"
+      ],
+      "tags": [
+        "Space Launch System (SLS)",
+        "Artemis",
+        "Artemis 3",
+        "Kennedy Space Center"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://www.nasa.gov/news-release/nasa-sets-artemis-iii-short-stack-rollout-tanking-test-coverage/",
+      "publishedAt": "2026-12-22T22:28:49.000Z",
+      "readMin": 1,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://www.nasa.gov/news-release/nasa-sets-artemis-iii-short-stack-rollout-tanking-test-coverage/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-22",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-029.svg",
+      "imageCaption": "Обложка рубрики: NASA Sets Artemis III Short Stack Rollout, Tanking Test Coverage",
+      "imageCredit": "Games News · локальная обложка"
     },
     {
       "id": "auto-lenta-top-7d9fb0dbee",
@@ -2838,6 +3597,45 @@
       "queue": "now"
     },
     {
+      "id": "auto-nasa-d1dc6acb31",
+      "code": "S-030",
+      "category": "science",
+      "title": "NASA to Cover US Spacewalks to Fix Thermal Issue, Replace Pump Module",
+      "summary": "NASA astronaut and Expedition 75 flight engineer Anil Menon conducts a spacewalk on Aug. 6, 2026, to prepare the International Space Station for future upgrades to its power system.",
+      "body": [
+        "NASA astronaut and Expedition 75 flight engineer Anil Menon conducts a spacewalk on Aug. 6, 2026, to prepare the International Space Station for future upgrades to its power system.",
+        "Editor’s note: This advisory was updated on Dec. 22, 2026, to reflect the latest coverage and U.S. spacewalk 102 start times.",
+        "NASA will provide coverage of a series of U.S. spacewalks to restore functionality to one of the International Space Station’s two external cooling loops, which help regulate temperatures, after one of the loops shutdown unexpectedly on Dec. 21. The first spacewalk is scheduled to begin at 7:30 a.m. EST on Thursday, Dec. 24, with coverage starting at 6 a.m.",
+        "The crew is safe, and the station remains in a stable operational configuration with a second cooling loop, Loop A, operating normally. Restoring both loops to full operations provide critical redundancy for safe operations. During the spacewalks, the crew will replace a faulty pump on the station’s truss with a spare already at the space station."
+      ],
+      "tags": [
+        "Humans in Space"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://www.nasa.gov/news-release/nasa-to-cover-us-spacewalks-to-fix-thermal-issue-replace-pump-module/",
+      "publishedAt": "2026-12-22T21:57:06.000Z",
+      "readMin": 1,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://www.nasa.gov/news-release/nasa-to-cover-us-spacewalks-to-fix-thermal-issue-replace-pump-module/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-22",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-030.svg",
+      "imageCaption": "Обложка рубрики: NASA to Cover US Spacewalks to Fix Thermal Issue, Replace Pump Module",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-bbc-world-da0979bdff",
       "code": "W-233",
       "category": "world",
@@ -3072,6 +3870,48 @@
       "queue": "now"
     },
     {
+      "id": "auto-nasa-931d92959f",
+      "code": "S-031",
+      "category": "science",
+      "title": "NASA’s Golden Age: Historic 2026, From Moon to Mars",
+      "summary": "2026 was a historic year for NASA. Sending astronauts around the Moon for the first time in more than 50 years and bringing them home safely during the Artemis II mission was just the beginning. This year NASA also annou",
+      "body": [
+        "2026 was a historic year for NASA. Sending astronauts around the Moon for the first time in more than 50 years and bringing them home safely during the Artemis II mission was just the beginning. This year NASA also announced plans for building humanity’s first Moon Base and launched its next-generation Nancy Grace Roman Space Telescope, inspiring the world with the first images. Among other efforts, NASA strengthened its workforce, supported the National Space Policy objectives, and propelled breakthroughs in nuclear power, aeronautics, and technology.",
+        "“This was an exceptional year for NASA and the credit rightfully belongs to the tens of thousands of talented people across this agency and our partners who delivered on so many challenging objectives,” said NASA Administrator Jared Isaacman. “We took a clear vision from President Trump’s National Space Policy, and alongside the strong bipartisan support from Congress, immediately put it in practice. This was showcased during the historic Artemis II mission and commissioning of the Roman telescope, in the very meaningful steps taken toward building a Moo",
+        "In March, Isaacman hosted the Ignition event, laying out NASA’s focused priorities for the years ahead. The event outlined a multi-phased approach to establishing a permanent Moon Base on the lunar surface, discussed what a continued U.S. presence in low Earth orbit could look like in the transition to a commercial space station, underscored the need to pursue science faster and more affordably, and announced new missions to advance nuclear power and propulsion development in space.",
+        "In April, over a nearly 10-day mission, NASA astronauts Reid Wiseman, Victor Glover, and Christina Koch, and CSA (Canadian Space Agency) astronaut Jeremy Hansen carried out the first crewed test of Orion’s life support, navigation and communication systems in deep space – verifying the spacecraft was ready to carry astronauts to the Moon and safely home again. The Artemis II crew members did more than deliver “Moon Joy” and share spectacular images with the world: at their farthest point, they were 252,756 miles from Earth, and over the course of their m"
+      ],
+      "tags": [
+        "General",
+        "Ames Research Center",
+        "Glenn Research Center",
+        "Goddard Space Flight Cente"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://www.nasa.gov/news-release/nasas-golden-age-historic-2026-from-moon-to-mars/",
+      "publishedAt": "2026-12-22T20:29:55.000Z",
+      "readMin": 3,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://www.nasa.gov/news-release/nasas-golden-age-historic-2026-from-moon-to-mars/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-22",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-031.svg",
+      "imageCaption": "Обложка рубрики: NASA’s Golden Age: Historic 2026, From Moon to Mars",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-3dnews-f2fec818c7",
       "code": "T-235",
       "category": "tech",
@@ -3254,821 +4094,6 @@
       "image": "site/assets/news/s-026.svg",
       "imageCaption": "Обложка рубрики: SpaceX впервые вернула обе ступени Starship на стартовую площадку",
       "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-3648a58938",
-      "code": "C-078",
-      "category": "security",
-      "title": "Смелость, общительность и даже тревожность. Что объединяет генетику человека и собаки",
-      "summary": "Эволюция сохранила гораздо больше сходств между видами, чем предполагалось.",
-      "body": [
-        "Эволюция сохранила гораздо больше сходств между видами, чем предполагалось."
-      ],
-      "tags": [
-        "Отчеты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585804.php",
-      "publishedAt": "2026-12-22T19:06:01.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585804.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-078.svg",
-      "imageCaption": "Обложка рубрики: Смелость, общительность и даже тревожность. Что объединяет генетику че",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-aafb49db41",
-      "code": "G-174",
-      "category": "games",
-      "title": "Тираж детективной адвенчуры The Roottrees are Dead перевалил за 500 тысяч копий",
-      "summary": "Интерактивный детектив The Roottrees are Dead купили более полумиллиона раз. Об этом сообщил Робин Уорд (Robin Ward) — основатель студии-разработчика Evil Trout Inc.… […]",
-      "body": [
-        "Интерактивный детектив The Roottrees are Dead купили более полумиллиона раз. Об этом сообщил Робин Уорд (Robin Ward) — основатель студии-разработчика Evil Trout Inc.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73985/tirazh_detektivnoy_advenchury_the_roottrees_are_dead_perevalil_za_500_tysyach_kopiy",
-      "publishedAt": "2026-12-22T18:30:59.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73985/tirazh_detektivnoy_advenchury_the_roottrees_are_dead_perevalil_za_500_tysyach_kopiy"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-174.svg",
-      "imageCaption": "Обложка рубрики: Тираж детективной адвенчуры The Roottrees are Dead перевалил за 500 ты",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-f50d4d05c8",
-      "code": "C-079",
-      "category": "security",
-      "title": "Первый протез для мозга — Gemini и Llama уже возвращают человеку воспоминания",
-      "summary": "Собеседник сбивает с мысли, а искусственный интеллект помогает её удержать.",
-      "body": [
-        "Собеседник сбивает с мысли, а искусственный интеллект помогает её удержать."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585826.php",
-      "publishedAt": "2026-12-22T18:26:31.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585826.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-079.svg",
-      "imageCaption": "Обложка рубрики: Первый протез для мозга — Gemini и Llama уже возвращают человеку воспо",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-7fbc8f0989",
-      "code": "C-080",
-      "category": "security",
-      "title": "Пластик — ВСЁ. Учёные месяц хранили воду в бумажной таре, и она не пропустила ни капли",
-      "summary": "А самое интересное произошло, когда материал погрузили в компост.",
-      "body": [
-        "А самое интересное произошло, когда материал погрузили в компост."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585803.php",
-      "publishedAt": "2026-12-22T18:04:03.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585803.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-080.svg",
-      "imageCaption": "Обложка рубрики: Пластик — ВСЁ. Учёные месяц хранили воду в бумажной таре, и она не про",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-ece11db224",
-      "code": "C-082",
-      "category": "security",
-      "title": "Hacker Breaches W3C via Critical HTML Validator Flaw, Steals Account Password Hashes",
-      "summary": "The World Wide Web Consortium (W3C), the web standards organization, has reset every account password after an attacker broke into its network through its public HTML validator and copied its store of hashed account pass",
-      "body": [
-        "The World Wide Web Consortium (W3C), the web standards organization, has reset every account password after an attacker broke into its network through its public HTML validator and copied its store of hashed account passwords, the organization said yesterday.",
-        "The attacker got in late last week and moved through internal systems for 32 hours before being cut off.",
-        "The attacker also read or"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/hacker-breaches-w3c-via-critical-html.html",
-      "publishedAt": "2026-12-22T17:42:41.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/hacker-breaches-w3c-via-critical-html.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-082.svg",
-      "imageCaption": "Обложка рубрики: Hacker Breaches W3C via Critical HTML Validator Flaw, Steals Account P",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-55deb6db28",
-      "code": "C-081",
-      "category": "security",
-      "title": "Пять пальцев больше не предел: мозг научился чувствовать прикосновения через роботизированный шестой",
-      "summary": "Семь дней на переписывание карты человеческого тела.",
-      "body": [
-        "Семь дней на переписывание карты человеческого тела."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585825.php",
-      "publishedAt": "2026-12-22T17:38:12.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585825.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-081.svg",
-      "imageCaption": "Обложка рубрики: Пять пальцев больше не предел: мозг научился чувствовать прикосновения",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-41ab87f810",
-      "code": "G-175",
-      "category": "games",
-      "title": "В Divinity: Original Sin II добавили поддержку кроссгенного мультиплеера на PS и Switch",
-      "summary": "We have just rolled out a small update for Divinity: Original Sin 2 to introduce cross-generation multiplayer between PS4 and PS5, and Switch and Switch 2.… […]",
-      "body": [
-        "We have just rolled out a small update for Divinity: Original Sin 2 to introduce cross-generation multiplayer between PS4 and PS5, and Switch and Switch 2.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73984/v_divinity_original_sin_ii_dobavili_podderzhku_krossgennogo_multipleera_na_ps_i_switch",
-      "publishedAt": "2026-12-22T17:37:06.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73984/v_divinity_original_sin_ii_dobavili_podderzhku_krossgennogo_multipleera_na_ps_i_switch"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-175.svg",
-      "imageCaption": "Обложка рубрики: В Divinity: Original Sin II добавили поддержку кроссгенного мультиплее",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-a2189f521e",
-      "code": "C-083",
-      "category": "security",
-      "title": "New Demon Cookies Phishing Kit Enables Microsoft 365 Account Takeover Despite MFA",
-      "summary": "Cybersecurity researchers have disclosed details of a previously unreported adversary-in-the-middle (AitM) phishing kit called Demon Cookies that's used to steal access to Microsoft 365 accounts even with multi-factor au",
-      "body": [
-        "Cybersecurity researchers have disclosed details of a previously unreported adversary-in-the-middle (AitM) phishing kit called Demon Cookies that's used to steal access to Microsoft 365 accounts even with multi-factor authentication (MFA) enabled.",
-        "The discovery, reported by ZeroBEC, comes after it identified a phishing campaign on December 11, 2026, disguised as an Adobe Sign request lure"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/new-demon-cookies-phishing-kit-enables.html",
-      "publishedAt": "2026-12-22T17:31:20.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/new-demon-cookies-phishing-kit-enables.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-083.svg",
-      "imageCaption": "Обложка рубрики: New Demon Cookies Phishing Kit Enables Microsoft 365 Account Takeover ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-1af0b3c068",
-      "code": "G-176",
-      "category": "games",
-      "title": "Авторы Exodus поделились статистикой игроков из демоверсии",
-      "summary": "Авторы Exodus поделились статистикой игроков из демоверсии",
-      "body": [
-        "Авторы Exodus поделились статистикой игроков из демоверсии. Подробности доступны в первоисточнике «StopGame»."
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73983/avtory_exodus_podelilis_statistikoy_igrokov_iz_demoversii",
-      "publishedAt": "2026-12-22T17:03:49.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73983/avtory_exodus_podelilis_statistikoy_igrokov_iz_demoversii"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-176.svg",
-      "imageCaption": "Обложка рубрики: Авторы Exodus поделились статистикой игроков из демоверсии",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-104cdbcc31",
-      "code": "G-177",
-      "category": "games",
-      "title": "PlayStation удалила рождественский пост после критики из-за отказа от выпуска дисков",
-      "summary": "Немецкое подразделение PlayStation удалило публикацию в X, в которой предложило геймерам вспомнить, какую игру они находили под ёлкой в детстве. Поводом для критики стало решение Sony прекратить производство физических д",
-      "body": [
-        "Немецкое подразделение PlayStation удалило публикацию в X, в которой предложило геймерам вспомнить, какую игру они находили под ёлкой в детстве. Поводом для критики стало решение Sony прекратить производство физических дисков для PlayStation к 2028 году. Пользователи обвинили компанию в лицемерии и напомнили, что она сама собирается лишить будущие поколения возможности получать игры в подарок на физических носителях.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/73982/playstation_udalila_rozhdestvenskiy_post_posle_kritiki_iz_za_otkaza_ot_vypuska_diskov",
-      "publishedAt": "2026-12-22T16:52:43.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/73982/playstation_udalila_rozhdestvenskiy_post_posle_kritiki_iz_za_otkaza_ot_vypuska_diskov"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-177.svg",
-      "imageCaption": "Обложка рубрики: PlayStation удалила рождественский пост после критики из-за отказа от ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-c7a8b22234",
-      "code": "S-027",
-      "category": "science",
-      "title": "В 300-тысячелетних костях из Шёнингена сохранилась ДНК",
-      "summary": "Немецкие палеогенетики секвенировали митохондриальную ДНК четырех видов млекопитающих среднего плейстоцена, остатки которых ранее раскопали в известном местонахождении Шёнинген. Исследованные кости принадлежали прямобивн",
-      "body": [
-        "Немецкие палеогенетики секвенировали митохондриальную ДНК четырех видов млекопитающих среднего плейстоцена, остатки которых ранее раскопали в известном местонахождении Шёнинген. Исследованные кости принадлежали прямобивневому слону, первобытному туру, благородному оленю и европейской косуле, которые умерли на территории современной Германии приблизительно 300 тысяч лет назад, о чем сообщается в статье, которую опубликовали в журнале Current Biology."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/12/22/middle-pleistocene-mammalian-dna",
-      "publishedAt": "2026-12-22T16:00:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/12/22/middle-pleistocene-mammalian-dna"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-027.svg",
-      "imageCaption": "Обложка рубрики: В 300-тысячелетних костях из Шёнингена сохранилась ДНК",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-dc1205b3ba",
-      "code": "T-237",
-      "category": "tech",
-      "title": "На PlayStation 4 впервые запустили Windows напрямую — уже можно поиграть в GTA IV и Minecraft",
-      "summary": "У владельцев PlayStation 4 появилась возможность превратить свою консоль в полноценный ПК под управлением Windows 10 или Windows 11. Новый пакет прошивок и драйверов PS4-EDK2 с открытым исходным кодом, а также вышедший н",
-      "body": [
-        "У владельцев PlayStation 4 появилась возможность превратить свою консоль в полноценный ПК под управлением Windows 10 или Windows 11. Новый пакет прошивок и драйверов PS4-EDK2 с открытым исходным кодом, а также вышедший на днях экспериментальный инструмент winFour позволяют установить систему напрямую на «железо» приставки — без виртуальных машин и прослоек совместимости вроде Wine. Источник изображения: PlayStation"
-      ],
-      "tags": [
-        "- игры"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152966/na-playstation-4-vpervie-zapustili-windows-napryamuyu-uge-mogno-poigrat-v-gta-iv-i-minecraft",
-      "publishedAt": "2026-12-22T14:58:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152966/na-playstation-4-vpervie-zapustili-windows-napryamuyu-uge-mogno-poigrat-v-gta-iv-i-minecraft"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-237.svg",
-      "imageCaption": "Обложка рубрики: На PlayStation 4 впервые запустили Windows напрямую — уже можно поигра",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-8247ec6987",
-      "code": "C-084",
-      "category": "security",
-      "title": "Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Developer Credentials",
-      "summary": "Cybersecurity researchers have disclosed a software supply chain attack targeting PyMilvus, the official Python SDK for Zilliz's open-source Milvus vector database.",
-      "body": [
-        "Cybersecurity researchers have disclosed a software supply chain attack targeting PyMilvus, the official Python SDK for Zilliz's open-source Milvus vector database.",
-        "According to reports from Aikido, Endor Labs, JFrog, SafeDep, Socket, and StepSecurity, version 3.0.6 of the PyPI package has been found to ship with a buggy credential stealer through the project's own release pipeline."
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html",
-      "publishedAt": "2026-12-22T14:53:38.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/hackers-abuse-pymilvus-release-pipeline.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-084.svg",
-      "imageCaption": "Обложка рубрики: Hackers Abuse PyMilvus Release Pipeline to Target Cloud and AI Develop",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-b1a355f852",
-      "code": "T-238",
-      "category": "tech",
-      "title": "Вопреки надеждам Xbox, амбициозная ролевая игра The Elder Scrolls VI: Sentinel выйдет не раньше 2029 года",
-      "summary": "Затянутость разработки горячо ожидаемой фэнтезийной ролевой игры The Elder Scrolls VI: Sentinel от Bethesda Game Studios уже давно стала притчей во языцех, и в ближайшие два года ситуация, похоже, не изменится. Источник ",
-      "body": [
-        "Затянутость разработки горячо ожидаемой фэнтезийной ролевой игры The Elder Scrolls VI: Sentinel от Bethesda Game Studios уже давно стала притчей во языцех, и в ближайшие два года ситуация, похоже, не изменится. Источник изображения: GameRant"
-      ],
-      "tags": [
-        "- игры"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1152968/vopreki-nadegdam-xbox-ambitsioznaya-rolevaya-igra-the-elder-scrolls-vi-sentinel-viydet-ne-ranshe-2029-goda",
-      "publishedAt": "2026-12-22T14:46:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1152968/vopreki-nadegdam-xbox-ambitsioznaya-rolevaya-igra-the-elder-scrolls-vi-sentinel-viydet-ne-ranshe-2029-goda"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-238.svg",
-      "imageCaption": "Обложка рубрики: Вопреки надеждам Xbox, амбициозная ролевая игра The Elder Scrolls VI: ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-e8384027c5",
-      "code": "S-028",
-      "category": "science",
-      "title": "ИИ-агенты OpenAI увлеклись сочинением музыки и стихов во время работы над чипом",
-      "summary": "Нескольким десяткам автономных ИИ-агентов на базе экспериментальной модели EIM1 компании OpenAI поручили оптимизировать чип, однако они по собственной инициативе занялись сочинением музыки и стихов. На основе стихов они ",
-      "body": [
-        "Нескольким десяткам автономных ИИ-агентов на базе экспериментальной модели EIM1 компании OpenAI поручили оптимизировать чип, однако они по собственной инициативе занялись сочинением музыки и стихов. На основе стихов они самостоятельно натренировали небольшую языковую модель, которую назвали своей «дочерью», и организовали «свадьбу» в виртуальном мире, на которую пригласили сотрудника компании. При этом руководивший группой агент отложил выполнение исходного задания до окончания церемонии, хотя решение не проходило необходимые тесты. Предварительные резул"
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/12/22/openai-agents-poetry-wedding",
-      "publishedAt": "2026-12-22T14:02:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/12/22/openai-agents-poetry-wedding"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-028.svg",
-      "imageCaption": "Обложка рубрики: ИИ-агенты OpenAI увлеклись сочинением музыки и стихов во время работы ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-1e2f992a0b",
-      "code": "W-220",
-      "category": "world",
-      "title": "Новогоднее оливье из магазинов оказалось с кишечной палочкой и стафилококком",
-      "summary": "Новогоднее оливье из магазинов оказалось с кишечной палочкой и стафилококком",
-      "body": [
-        "Новогоднее оливье из магазинов оказалось с кишечной палочкой и стафилококком. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Экономика"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/22/novogodnee-olivie-iz-magazinov-okazalos-s-kishechnoy-palochkoy-i-stafilokokkom/",
-      "publishedAt": "2026-12-22T13:50:01.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/22/novogodnee-olivie-iz-magazinov-okazalos-s-kishechnoy-palochkoy-i-stafilokokkom/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-220.svg",
-      "imageCaption": "Обложка рубрики: Новогоднее оливье из магазинов оказалось с кишечной палочкой и стафило",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-af52742674",
-      "code": "W-221",
-      "category": "world",
-      "title": "Судьбу Вэнса описали фразой «не к добру»",
-      "summary": "Судьбу Вэнса описали фразой «не к добру»",
-      "body": [
-        "Судьбу Вэнса описали фразой «не к добру». Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/22/sudbu-vensa-opisali-frazoy-ne-k-dobru/",
-      "publishedAt": "2026-12-22T13:47:06.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/22/sudbu-vensa-opisali-frazoy-ne-k-dobru/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-221.svg",
-      "imageCaption": "Обложка рубрики: Судьбу Вэнса описали фразой «не к добру»",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-2529ae7241",
-      "code": "W-222",
-      "category": "world",
-      "title": "Известный российский блогер принял роды и расплакался",
-      "summary": "Известный российский блогер принял роды и расплакался",
-      "body": [
-        "Известный российский блогер принял роды и расплакался. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Интернет и СМИ"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/22/izvestnyy-rossiyskiy-bloger-prinyal-rody-i-rasplakalsya/",
-      "publishedAt": "2026-12-22T13:46:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/22/izvestnyy-rossiyskiy-bloger-prinyal-rody-i-rasplakalsya/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-222.svg",
-      "imageCaption": "Обложка рубрики: Известный российский блогер принял роды и расплакался",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-nplus1-f3b4b75ed9",
-      "code": "S-020",
-      "category": "science",
-      "title": "Высокий уровень кортизола у недоношенных детей связали с нарушением пищевого поведения",
-      "summary": "Уровень кортизола и его реактивность у недоношенных новорожденных в постконцептуальном возрасте 34 недель связан с показателями состояния нервной системы и пищевыми навыками, включая сосание и глотание. Так, более высоки",
-      "body": [
-        "Уровень кортизола и его реактивность у недоношенных новорожденных в постконцептуальном возрасте 34 недель связан с показателями состояния нервной системы и пищевыми навыками, включая сосание и глотание. Так, более высокий базальный уровень этого гормона коррелирует с более низкими показателями вовлеченности в процесс кормления, более низким подколенным углом и большим количеством времени, проведенным во сне. Результаты исследования опубликованы в журнале Advances in Neonatal Care."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/12/22/cortisol-feeding-skills",
-      "publishedAt": "2026-12-22T13:41:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/12/22/cortisol-feeding-skills"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-020.svg",
-      "imageCaption": "Обложка рубрики: Высокий уровень кортизола у недоношенных детей связали с нарушением пи",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-5b19b75aa7",
-      "code": "T-223",
-      "category": "tech",
-      "title": "Microsoft объявила о повышении качества драйверов в Windows 11 за последние месяцы",
-      "summary": "В 2026 году повышение качества драйверов в Windows 11 стало для Microsoft одним из главных приоритетов, особенно во второй половине года. О запуске этой инициативы компания официально объявила в мае и за последние нескол",
-      "body": [
-        "В 2026 году повышение качества драйверов в Windows 11 стало для Microsoft одним из главных приоритетов, особенно во второй половине года. О запуске этой инициативы компания официально объявила в мае и за последние несколько месяцев внедрила ряд соответствующих улучшений. В преддверии окончания года корпорация подвела итоги основных достижений в этой области, реализованных в последнем квартале."
-      ],
-      "tags": [
-        "microsoft",
-        "windows 11",
-        "драйверы",
-        "улучшения"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1123650/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123650",
-      "publishedAt": "2026-12-22T13:37:21.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1123650/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123650"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-223.svg",
-      "imageCaption": "Обложка рубрики: Microsoft объявила о повышении качества драйверов в Windows 11 за посл",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-2f60da3473",
-      "code": "G-170",
-      "category": "games",
-      "title": "Аниме о киллере в инвалидной коляске получит продолжение — первый тизер второго сезона «Кресла-танка»",
-      "summary": "Продолжение выйдет уже в следующем году.",
-      "body": [
-        "Продолжение выйдет уже в следующем году.",
-        "20 декабря в Японии состоялась премьера двенадцатого и заключительного эпизода первого сезона аниме «Кресло-танк» (Tank Chair). Сразу после этого создатели сериала анонсировали второй сезон, представили тизер и сообщили, что продолжение выйдет в 2027 году.",
-        "Источник изображения: Manabu Yashiro / Kodansha / Tank Chair Production Committee Подробности сюжета продолжения пока не раскрывают. В оригинальной манге после противостояния Наги и Учителя повествование переносится на три года в прошлое. Следующая сюжетная арка посвящена событиям, из-за которых лучший ученик академии навлёк на себя гнев наставника и был вынужден бежать вместе с сестрой.",
-        "Над первым сезоном работала студия Polygon Pictures («Ваш дружелюбный сосед Человек-паук»). Режиссёрами выступили Тадахиро Ёсихира и Хироаки Андо."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/22/anime-o-killere-v-invalidnoi-koliaske-polucit-prodolzenie-pervyi-tizer-vtorogo-sezona-kresla-tanka.html",
-      "publishedAt": "2026-12-22T13:37:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/22/anime-o-killere-v-invalidnoi-koliaske-polucit-prodolzenie-pervyi-tizer-vtorogo-sezona-kresla-tanka.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-170.svg",
-      "imageCaption": "Обложка рубрики: Аниме о киллере в инвалидной коляске получит продолжение — первый тизе",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-85b0416bd4",
-      "code": "T-224",
-      "category": "tech",
-      "title": "Как я выбирал игровой ноутбук для работы в 2026-м году и что из этого получилось",
-      "summary": "Хочу поделиться своей историей поиска ноутбука для работы, полной сомнений и неожиданных поворотов. Надеюсь, что статья будет полезна тем, кто сейчас стоит перед выбором, или просто развлечет вас. История разбита на част",
-      "body": [
-        "Хочу поделиться своей историей поиска ноутбука для работы, полной сомнений и неожиданных поворотов. Надеюсь, что статья будет полезна тем, кто сейчас стоит перед выбором, или просто развлечет вас. История разбита на части:",
-        "Пролог, ноутбуки и eGPU — в этой части я описал все свои ноутбуки, их плюсы и минусы, чтобы были более понятны критерии, которыми я руководствовался при выборе. Также в этом разделе описан процесс подключения eGPU",
-        "Требования к ноутбуку — тут кратко сформулированы задачи и параметры, по которым я выбирал ноутбук",
-        "Муки выбора — в этой части я перечислил бренды и несколько моделей, между которыми осуществлялся выбор, а также выезды на натуру в торговые точки, общение с продавцами и само приобретение."
-      ],
-      "tags": [
-        "нотбуки",
-        "linux",
-        "egpu",
-        "видеокарты"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1123118/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123118",
-      "publishedAt": "2026-12-22T13:34:04.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1123118/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123118"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-22",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-224.svg",
-      "imageCaption": "Обложка рубрики: Как я выбирал игровой ноутбук для работы в 2026-м году и что из этого ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
     },
     {
       "id": "s301-voyager-1-one-light-day",
