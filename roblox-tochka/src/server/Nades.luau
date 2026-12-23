@@ -105,19 +105,26 @@ local function burst(n)
 	elseif kind == "Flash" then
 		flash(n)
 	else
-		table.insert(Nades.smokes, { pos = n.pos + Vector3.new(0, 3.5, 0), radius = n.def.Radius, from = os.clock() + 1.2, stop = os.clock() + n.def.Time })
+		table.insert(Nades.smokes, { pos = n.pos + Vector3.new(0, 3.5, 0), radius = n.def.Radius, from = os.clock() + 0.5, stop = os.clock() + n.def.Time })
 	end
 end
 
--- Закрывает ли дым отрезок между двумя точками
+-- Закрывает ли дым отрезок между двумя точками: важно, сколько дыма на пути луча.
+-- Три стада насквозь уже не разглядеть, даже если смотреть через самый край облака.
 function Nades.smoked(a: Vector3, b: Vector3): boolean
 	local now = os.clock()
 	for _, s in Nades.smokes do
 		if now > s.from and now < s.stop then
 			local ab = b - a
-			local k = math.clamp((s.pos - a):Dot(ab) / math.max(0.01, ab:Dot(ab)), 0, 1)
-			if (a + ab * k - s.pos).Magnitude < s.radius * 0.8 then
-				return true
+			local len = math.max(0.01, ab.Magnitude)
+			local dir = ab / len
+			local mid = (s.pos - a):Dot(dir)
+			local off = (a + dir * mid - s.pos).Magnitude
+			if off < s.radius then
+				local half = math.sqrt(s.radius * s.radius - off * off)
+				if math.min(len, mid + half) - math.max(0, mid - half) > 3 then
+					return true
+				end
 			end
 		end
 	end

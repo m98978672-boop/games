@@ -7,6 +7,7 @@ local Maps = require(Shared.Maps)
 local AntiCheat = require(script.Parent.AntiCheat)
 local Bullets = require(script.Parent.Bullets)
 local Smash = require(script.Parent.Smash)
+local Nav = require(script.Parent.Nav)
 
 local World = {}
 World.id = nil :: string?
@@ -70,6 +71,7 @@ function World.unload()
 		World.model:Destroy()
 		World.model = nil
 	end
+	Nav.clear()
 	World.id = nil
 	World.zones = {}
 	World.spawns = { T = {}, G = {} }
@@ -150,6 +152,14 @@ function World.load(id: string)
 	World.id = id
 	applyLight(Maps.get(id).Light)
 	refreshIgnores()
+	-- сетка для ботов строится, пока идёт загрузка
+	local seeds = {}
+	for _, side in World.spawns do
+		for _, cf in side do
+			table.insert(seeds, cf.Position)
+		end
+	end
+	task.spawn(Nav.build, model, seeds, Maps.get(id).NavCell)
 end
 
 function World.inZone(name: string, pos: Vector3): boolean
@@ -159,22 +169,6 @@ function World.inZone(name: string, pos: Vector3): boolean
 	end
 	local p = zone.cf:PointToObjectSpace(pos)
 	return math.abs(p.X) <= zone.size.X / 2 and math.abs(p.Z) <= zone.size.Z / 2 and math.abs(p.Y) <= zone.size.Y / 2 + 1
-end
-
--- Случайная точка где угодно на карте: между базами, у точек, на флангах
-function World.roam(): Vector3?
-	local names = {}
-	for name in World.zones do
-		table.insert(names, name)
-	end
-	local t, g = World.spawns.T[1], World.spawns.G[1]
-	if #names == 0 or not t or not g then
-		return nil
-	end
-	local a = World.randomPoint(names[math.random(1, #names)], 1) :: Vector3
-	local base = (if math.random() < 0.5 then t else g).Position
-	local mid = a:Lerp(base, math.random() * 0.8)
-	return mid + Vector3.new(math.random(-24, 24), 0, math.random(-24, 24))
 end
 
 -- Случайная точка внутри зоны, k — какую её долю использовать

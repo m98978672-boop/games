@@ -673,6 +673,23 @@ while Engine.time < limit do
 	local phase = match:GetAttribute("Phase")
 	if phase == "Live" then
 		live += 1 / 40
+		-- упёрся ли бот: просит идти, но за полсекунды не сдвинулся
+		if Engine.time > (dumped.walk or 0) then
+			dumped.walk = Engine.time + 0.5
+			for _, ent in server.Entities.list do
+				if ent.bot and ent.alive and ent.root and not ent.out then
+					local at, goal = ent.root.Position, ent.hum._goal
+					tally.time = (tally.time or 0) + 0.5
+					if ent.lastAt and goal and (Vector3.new(goal.X, at.Y, goal.Z) - at).Magnitude > 1.5 and ent.hum.WalkSpeed > 1 and (ent.lastAt - at).Magnitude < 0.25 then
+						tally.wall = (tally.wall or 0) + 0.5
+					end
+					if ent.lastAt and (ent.lastAt - at).Magnitude < 0.25 then
+						tally.still = (tally.still or 0) + 0.5
+					end
+					ent.lastAt = at
+				end
+			end
+		end
 	end
 	if DUMP and State.alive then
 		local dump = require("./dump")
@@ -797,6 +814,7 @@ for k, v in Engine.counters do
 end
 print(("ИТОГ %s/%s: раундов %d, ошибок %d, %.0f с реального времени; %s"):format(MAP, MODE, rounds, Engine.errorCount, os.clock() - began, table.concat(names, " ")))
 print(("БОТЫ: выстрелов %d, попаданий %.0f%% · упало %d, поднято %d, перевязок %d · ползком %d · разбито %d"):format(tally.shots, tally.hits / math.max(1, tally.shots) * 100, tally.fell, tally.saved, tally.healed, tally.crawl, tally.broken))
+print(("  упёрлись в преграду: %.1f%% времени, стояли: %.0f%%"):format((tally.wall or 0) / math.max(1, tally.time or 1) * 100, (tally.still or 0) / math.max(1, tally.time or 1) * 100))
 for _, band in { { "a", "до 25" }, { "b", "25–60" }, { "c", "дальше 60" } } do
 	print(("  %s стадов: выстрелов %d, попаданий %.0f%%"):format(band[2], tally[band[1]] or 0, (tally["h" .. band[1]] or 0) / math.max(1, tally[band[1]] or 0) * 100))
 end
