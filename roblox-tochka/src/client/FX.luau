@@ -96,29 +96,6 @@ function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3)
 	TweenService:Create(p, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, Config.Gore.SplatTime), { Transparency = 1 }):Play()
 end
 
--- Лужа медленно растекается по полу
-function FX.puddle(pos: Vector3, size: number, color: Color3, time: number, material: Enum.Material?)
-	ignore()
-	local floor = workspace:Raycast(pos + Vector3.new(0, 0.6, 0), Vector3.new(0, -9, 0), params)
-	if not floor or floor.Normal.Y < 0.7 then
-		return
-	end
-	local p = newPart("Puddle")
-	p.Shape = Enum.PartType.Cylinder
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.Reflectance = 0.12
-	p.Transparency = 0.08
-	p.Size = Vector3.new(0.05, 0.2, 0.2)
-	p.CFrame = CFrame.new(floor.Position + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), math.pi / 2)
-	TweenService:Create(p, TweenInfo.new(time * 0.25, Enum.EasingStyle.Quad), { Size = Vector3.new(0.05, size, size) }):Play()
-	task.delay(time, function()
-		TweenService:Create(p, TweenInfo.new(3), { Transparency = 1 }):Play()
-		task.wait(3)
-		p:Destroy()
-	end)
-end
-
 --[[
 	Жидкость вытекает из раны. Сначала натекает пятно прямо под ней, потом из него
 	выползают языки. Каждый язык сам ищет пол под собой, поэтому на лестнице жидкость
@@ -459,42 +436,20 @@ function FX.shell(cf: CFrame, vel: Vector3, big: boolean?, class: string?)
 	FX.chip(cf.Position, vel, Vector3.new(0.042, 0.042, 0.13) * k, Color3.fromRGB(206, 162, 74), Enum.Material.Metal, { life = 3.5, bounce = 0.42, spin = 26, sound = Sounds.Shell })
 end
 
--- Протечки: пробитая бочка или труба ---------------------------------------------------
-
-local LIQUID = {
-	Water = { Color3.fromRGB(96, 146, 176), Enum.Material.Glass },
-	Oil = { Color3.fromRGB(24, 22, 20), Enum.Material.SmoothPlastic },
-	Fuel = { Color3.fromRGB(176, 132, 40), Enum.Material.Glass },
-}
-local leaks = 0
-function FX.leak(pos: Vector3, normal: Vector3, kind: string)
-	if leaks > 7 then
+-- Пар из пробитой трубы. Жидкости рисует Leaks
+local steams = 0
+function FX.steam(pos: Vector3, normal: Vector3)
+	if steams > 7 then
 		return
 	end
-	leaks += 1
-	if kind == "Steam" then
-		Audio.at(Sounds.Steam, pos, { max = 60 })
-		task.spawn(function()
-			for _ = 1, 26 do
-				puff(pos, normal, Color3.fromRGB(236, 238, 240), 2.6, 3, 1.1, 16)
-				task.wait(0.09)
-			end
-			leaks -= 1
-		end)
-		return
-	end
-	local look = LIQUID[kind] or LIQUID.Water
-	Audio.at(Sounds.Leak, pos, { max = 45, volume = 0.7 })
+	steams += 1
+	Audio.at(Sounds.Steam, pos, { max = 60 })
 	task.spawn(function()
-		task.delay(0.6, FX.puddle, pos + normal * 1.4, rng:NextNumber(3.4, 5), look[1], 34, look[2])
-		local total = 90
-		for i = 1, total do
-			local pressure = 1 - i / total
-			local s = rng:NextNumber(0.1, 0.18)
-			FX.chip(pos + normal * 0.08, normal * (2 + 7 * pressure) + Vector3.new(rng:NextNumber(-0.5, 0.5), 0, rng:NextNumber(-0.5, 0.5)), Vector3.new(s, s, s), look[1], look[2], { life = 1.4, splat = look[1], spin = 4 })
-			task.wait(0.05)
+		for _ = 1, 26 do
+			puff(pos, normal, Color3.fromRGB(236, 238, 240), 2.6, 3, 1.1, 16)
+			task.wait(0.09)
 		end
-		leaks -= 1
+		steams -= 1
 	end)
 end
 
@@ -598,6 +553,34 @@ end
 -- Пыль из-под упавшего тела
 function FX.dust(pos: Vector3)
 	burst(pos, Vector3.yAxis, { color = Color3.fromRGB(150, 143, 132), size = 1.8, count = 7, life = 0.9, speed = 5, wide = 85, clear = 0.5 })
+end
+
+--[[
+	Взорвалась бочка с топливом. В отличие от гранаты, огня много: шар поднимается и чернеет,
+	горящие брызги разлетаются, рваное железо скачет по полу, дым стоит столбом.
+]]
+function FX.fuel(pos: Vector3, radius: number)
+	local up = Vector3.yAxis
+	local k = radius / 24
+	Audio.at(Sounds.Explosion, pos, { volume = 2, max = 1000, min = 48, late = true, pitch = 0.86 })
+	Audio.at(Sounds.Ignite, pos, { volume = 1.6, max = 400, min = 30, pitch = 0.7 })
+	Audio.echo(Sounds.Explosion, pos, 1.6, 1000)
+	Audio.at(Sounds.Debris, pos, { volume = 1, max = 200, min = 16 })
+	flare(pos + up * 3, Color3.fromRGB(255, 168, 82), 18, math.min(60, 40 * k), 1.1)
+	local hot, red = Color3.fromRGB(255, 208, 122), Color3.fromRGB(176, 48, 14)
+	burst(pos + up, up, { tex = "fire_main.dds", color = hot, to = red, glow = 1, lit = 0, size = 9 * k, grow = 1.3, count = 22, life = 0.75, speed = 26 * k, wide = 80, drag = 5, rise = 12, clear = 0 })
+	burst(pos + up * 2, up, { tex = "fire_main.dds", color = hot, to = red, glow = 1, lit = 0, size = 11 * k, grow = 1.5, count = 14, life = 1.5, speed = 20 * k, wide = 22, drag = 1.6, rise = 14, clear = 0.05 })
+	burst(pos + up * 3, up, { color = Color3.fromRGB(26, 23, 21), to = Color3.fromRGB(70, 66, 62), size = 13 * k, grow = 1.7, count = 20, life = 5.5, speed = 22 * k, wide = 26, drag = 1.4, rise = 5, clear = 0.05 })
+	burst(pos, up, { color = Color3.fromRGB(120, 110, 98), to = Color3.fromRGB(150, 142, 130), size = 6 * k, grow = 1.6, count = 14, life = 2, speed = 34 * k, wide = 88, drag = 6, rise = 0.5, clear = 0.35 })
+	for _ = 1, 34 do -- горящие брызги
+		local s = rng:NextNumber(0.1, 0.3)
+		FX.chip(pos + up, spread(up, 1) * rng:NextNumber(18, 62) * math.sqrt(k), Vector3.new(s, s, s), Color3.fromRGB(255, rng:NextInteger(110, 190), 46), Enum.Material.Neon, { life = rng:NextNumber(0.7, 2), bounce = 0.15 })
+	end
+	for _ = 1, 16 do -- рваное железо
+		local s = rng:NextNumber(0.3, 0.9)
+		FX.chip(pos + up, spread(up, 1.1) * rng:NextNumber(24, 66), Vector3.new(s, 0.06, s * rng:NextNumber(0.4, 1)), Color3.fromRGB(58, 34, 28), Enum.Material.CorrodedMetal, { life = rng:NextNumber(2.4, 4.5), bounce = 0.4, spin = 18, sound = Sounds.Impact.metal })
+	end
+	FX.scorch(pos, "Bomb")
 end
 
 function FX.frag(pos: Vector3, radius: number, seed: number)
@@ -790,6 +773,11 @@ end
 
 -- Новый раунд: крови и луж больше нет
 function FX.wash()
+	for _, c in chips do
+		if c.splat then -- капли крови в полёте не должны лечь на чистый пол
+			c.life = 0
+		end
+	end
 	for _, p in folder:GetChildren() do
 		if p.Name == "Puddle" then
 			p:Destroy()

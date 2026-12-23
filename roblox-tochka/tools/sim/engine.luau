@@ -18,6 +18,11 @@ end
 
 -- Планировщик ---------------------------------------------------------------------
 local queue = {}
+local serial = 0 -- одновременные дела идут в порядке постановки, как в Roblox
+local function nextSerial()
+	serial += 1
+	return serial
+end
 local function report(where, err)
 	Engine.errorCount += 1
 	local key = tostring(err)
@@ -50,13 +55,13 @@ function task.wait(t)
 		return t
 	end
 	local from = Engine.time
-	table.insert(queue, { at = Engine.time + math.max(t or 0, 1 / 60), run = thread })
+	table.insert(queue, { at = Engine.time + math.max(t or 0, 1 / 60), run = thread, n = nextSerial() })
 	coroutine.yield()
 	return Engine.time - from
 end
 function task.delay(t, fn, ...)
 	local args = table.pack(...)
-	local item = { at = Engine.time + (t or 0), run = fn, args = args }
+	local item = { at = Engine.time + (t or 0), run = fn, args = args, n = nextSerial() }
 	table.insert(queue, item)
 	return item
 end
@@ -72,7 +77,7 @@ local function pump()
 		end
 	end
 	table.sort(due, function(a, b)
-		return a.at < b.at
+		return if a.at == b.at then a.n < b.n else a.at < b.at
 	end)
 	for _, item in due do
 		if type(item.run) == "thread" then
@@ -521,7 +526,7 @@ end
 function Methods:SetAttribute(name, v)
 	assert(type(name) == "string" and name:match("^[%w_]+$"), "плохое имя атрибута " .. tostring(name))
 	local kind = typeof(v)
-	assert(v == nil or kind == "number" or kind == "string" or kind == "boolean" or kind == "Vector3" or kind == "Color3", "атрибут " .. name .. " не умеет хранить " .. kind)
+	assert(v == nil or kind == "number" or kind == "string" or kind == "boolean" or kind == "Vector3" or kind == "Color3" or kind == "CFrame", "атрибут " .. name .. " не умеет хранить " .. kind)
 	assert(v == v, "NaN в атрибуте " .. name)
 	if self._attrs[name] ~= v then
 		self._attrs[name] = v
@@ -560,6 +565,16 @@ function Methods:ApplyImpulse(v)
 end
 function Methods:ApplyAngularImpulse(v)
 	assert(typeof(v) == "Vector3")
+end
+function Methods:WorldToViewportPoint(pos)
+	local v = self.CFrame:PointToObjectSpace(pos)
+	local k = 540 / math.tan(math.rad(self.FieldOfView or 70) / 2) / math.max(0.01, -v.Z)
+	return Vector3.new(960 + v.X * k, 540 - v.Y * k, -v.Z), v.Z < 0 and math.abs(v.X * k) < 960 and math.abs(v.Y * k) < 540
+end
+function Methods:ClearAllChildren()
+	for _, d in self:GetChildren() do
+		d:Destroy()
+	end
 end
 function Methods:Kick(text)
 	print("КИК:", text)
@@ -1163,6 +1178,9 @@ local function environment(side)
 		os = { clock = function()
 			return Engine.time
 		end, time = os.time, date = os.date },
+		utf8 = setmetatable({ nfcnormalize = function(text)
+			return text
+		end }, { __index = utf8 }),
 		warn = function(...)
 			local text = table.concat({ ... }, " ")
 			Engine.warnings[text:gsub("[%d%.]+", "N")] = (Engine.warnings[text:gsub("[%d%.]+", "N")] or 0) + 1

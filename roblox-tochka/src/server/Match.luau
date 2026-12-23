@@ -28,7 +28,9 @@ local Drops = require(Server.Drops)
 local Care = require(Server.Care)
 local Shop = require(Server.Shop)
 local Drones = require(Server.Drones)
-local LastWords = require(Shared.LastWords)
+local Chat = require(Server.Chat)
+local Tanks = require(Server.Tanks)
+local Rescue = require(Server.Rescue)
 
 local Match = {}
 local M = Config.Match
@@ -250,29 +252,13 @@ local function swapSides()
 	Net.all("Announce", "Смена сторон", "Счёт сохранён, закупка с начала", "T")
 end
 
--- Раненый говорит, пока жив: один раз, сразу после первого крика. Добили — замолчал
-local function stepWounded()
-	local now = os.clock()
-	for _, ent in Entities.list do
-		if ent.out and ent.alive then
-			if not ent.spoke and ent.out - now < Config.Care.Fade - 1.5 then
-				ent.spoke = true
-				local lang, index = LastWords.pick(ent.seed)
-				if lang then
-					Net.all("LastWords", ent.char, lang, index)
-				end
-			end
-		else
-			ent.spoke = nil
-		end
-	end
-end
-
 local function playRound(mode: string, round: number)
 	Bullets.clear()
 	Nades.clear()
 	Drops.clear()
 	Care.clear()
+	Tanks.calm()
+	Rescue.clear()
 	syncBots()
 	Objective.start(mode)
 	Damage.Active = false
@@ -623,7 +609,7 @@ local function bindRemotes()
 
 	bind("Say", { rate = 0.6, burst = 4, args = { "number" } }, function(player, index)
 		local ent = entity(player)
-		if ent and ent.team and Phrases.List[index] then
+		if ent and ent.team and Phrases.List[index] and Chat.allow(player, "#" .. index) then
 			Bots.say(ent, index)
 			Bots.order(ent, index)
 		end
@@ -667,6 +653,7 @@ function Match.start()
 	World.unload()
 	bindRemotes()
 	AntiCheat.start()
+	Chat.start()
 
 	Profile.start()
 	Shop.start()
@@ -722,13 +709,20 @@ function Match.start()
 		end
 	end
 
+	local ticks, span = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
+		ticks, span = ticks + 1, span + dt
+		if span >= 1 then -- клиенты показывают частоту сервера рядом с пингом
+			state:SetAttribute("ServerFps", math.round(ticks / span))
+			ticks, span = 0, 0
+		end
 		Hitbox.record(workspace:GetServerTimeNow())
 		Bullets.step(dt)
 		Nades.step(dt)
 		Drones.step(dt)
-		stepWounded()
 		Damage.step(dt)
+		Tanks.step(dt)
+		Rescue.step(dt)
 		Care.step()
 		Objective.step(dt)
 		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")

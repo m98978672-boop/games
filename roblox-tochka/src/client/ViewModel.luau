@@ -193,7 +193,6 @@ function ViewModel.cut()
 		ViewModel.play(Anims.settle(Anims.numbers(clip.gun, math.min(1, clipAt / clip.len), clip.nervous) or { 0, 0, 0, 0, 0, 0 }))
 	end
 end
-ViewModel.missed = function() end -- магазин не попал в горловину: подставляет Hints
 
 -- Заклинило: лязг и вставший на полпути затвор
 function ViewModel.stuck()
@@ -276,11 +275,17 @@ local function solveArm(side: string, sign: number, shoulder: Vector3, hand: Vec
 	local shift = reach - wrist
 	local hint = V3(0, -0.8, 0.6)
 	local up = Pose.bone(shoulder, elbow, hint)
-	local low = Pose.bone(elbow, reach, hint)
+	-- сломанная рука: предплечье ушло в сторону, кисть обвисла и дрожит
+	local broken = State.attr("BreakArm" .. side)
+	local low = Pose.bone(elbow, reach + V3(sign * 0.13, -0.05, 0) * broken, hint)
 	set(arm.upper, cam * up * CF(0, -UPPER / 2, 0))
 	set(arm.lower, cam * low * CF(0, -LOWER / 2, 0))
 	set(arm.cuff, cam * low * CF(0, -LOWER + 0.02, 0))
 	local palm = Pose.bone(reach, reach + dir, hint) * CF(0, -0.2, 0)
+	if broken > 0 then
+		local shake = math.noise(os.clock() * 7, sign * 5) * 0.12
+		palm *= CFrame.Angles((0.12 + shake) * broken, 0, sign * 0.34 * broken)
+	end
 	set(arm.hand, cam * palm)
 	set(arm.fingers, cam * palm * CF(sign * -0.03, -0.18, 0.1) * rad3(24, 0, 0))
 	set(arm.thumb, cam * palm * CF(sign * -0.17, -0.07, 0.09) * rad3(12, 0, sign * 14))
@@ -332,9 +337,6 @@ function ViewModel.step(dt: number)
 				ViewModel.eject()
 			else
 				Audio.foley(name)
-				if name == "magMiss" and clip.mags and clip.nervous then
-					ViewModel.missed()
-				end
 			end
 			clipEv += 1
 		end

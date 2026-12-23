@@ -154,6 +154,11 @@ function UI.screen(name: string, order: number): (any, any)
 	return root, screen
 end
 
+-- Во сколько раз корень экрана увеличен относительно 1080-го
+function UI.scale(root: any): number
+	return if roots[root] then roots[root].Scale else 1
+end
+
 function UI.watch()
 	local camera = workspace.CurrentCamera
 	if camera then

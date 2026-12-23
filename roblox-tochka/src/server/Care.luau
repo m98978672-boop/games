@@ -101,7 +101,7 @@ function Care.use(ent): boolean
 	if not mate then
 		return false
 	end
-	if (ent.bandages or 0) <= 0 then
+	if (ent.bandages or 0) <= 0 and (mate.bandages or 0) <= 0 then
 		if ent.player then
 			Net.to(ent.player, "Announce", "Нет бинта", "Купите его в начале раунда: B, раздел «Броня»", "Deny")
 		end
@@ -143,7 +143,11 @@ local function stepUse(ent, now: number)
 		Objective.yielded = ent.team
 		return
 	end
-	ent.bandages -= 1
+	if mate and ent.bandages <= 0 then
+		mate.bandages = math.max(0, mate.bandages - 1) -- своего бинта нет: берут из подсумка раненого
+	else
+		ent.bandages -= 1
+	end
 	if mate then
 		mate.out = nil
 		mark(mate, "Out", 0)

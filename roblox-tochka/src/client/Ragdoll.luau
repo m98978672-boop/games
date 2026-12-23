@@ -8,10 +8,10 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Rig = require(Shared.Rig)
 local Sounds = require(Shared.Sounds)
-local LastWords = require(Shared.LastWords)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
+local Wounds = require(script.Parent.Wounds)
 
 local Ragdoll = {}
 
@@ -58,7 +58,8 @@ end
 
 function Ragdoll.make(char: Model, info)
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not root then
+	local phase = State.current()
+	if not root or phase == "Freeze" or phase == "Lobby" then -- весть о гибели опоздала: раунд уже новый
 		return
 	end
 	local speed = root.AssemblyLinearVelocity
@@ -111,10 +112,12 @@ function Ragdoll.make(char: Model, info)
 				local ball = Instance.new("BallSocketConstraint")
 				ball.Attachment0, ball.Attachment1 = a0, a1
 				ball.LimitsEnabled = true
-				ball.UpperAngle = LIMIT[m.Name] or 45
+				-- сломанная кость гнётся там, где не должна
+				local loose = Wounds.loose(char, m.Name)
+				ball.UpperAngle = if loose then 125 else LIMIT[m.Name] or 45
 				ball.TwistLimitsEnabled = true
-				ball.TwistLowerAngle, ball.TwistUpperAngle = -25, 25
-				ball.MaxFrictionTorque = 6
+				ball.TwistLowerAngle, ball.TwistUpperAngle = if loose then -110 else -25, if loose then 110 else 25
+				ball.MaxFrictionTorque = if loose then 1 else 6
 				ball.Parent = p1
 			end
 		end
@@ -169,6 +172,12 @@ function Ragdoll.make(char: Model, info)
 					d:Destroy()
 				end
 			end
+		end
+	end
+
+	if State.settings.fluids then
+		for _, name in info.pulp or {} do
+			Wounds.pulp(body, name, info.dir)
 		end
 	end
 
@@ -265,25 +274,15 @@ function Ragdoll.stale()
 	end
 end
 
--- Слова раненого: голос идёт из его головы и обрывается вместе с ним
-function Ragdoll.speak(char: Model?, lang: string, index: number)
-	local line = ((LastWords :: any)[lang] or {})[index]
-	if not char or not line or line.id <= 0 then
-		return
-	end
-	Audio.say(char, line.id, line.len or 6)
-	local head = char:FindFirstChild("Head") :: BasePart?
-	if head and (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 40 then
-		Ragdoll.said(line.text)
-	end
-end
 Ragdoll.said = function(_text: string) end -- подпись ставит HUD
 
 function Ragdoll.clear()
-	for _, body in bodies do
-		body:Destroy()
-	end
 	table.clear(bodies)
+	for _, body in FX.Folder:GetChildren() do
+		if body.Name == "Corpse" then
+			body:Destroy()
+		end
+	end
 end
 
 return Ragdoll

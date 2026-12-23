@@ -93,9 +93,8 @@ local function strike(b, hit: RaycastResult, dir: Vector3)
 	local surface = Ballistics.surface(hit.Material)
 	local part = hit.Instance :: BasePart
 	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.35, 2.4))
-	local liquid = part:GetAttribute("Liquid")
-	if liquid then
-		FX.leak(hit.Position, hit.Normal, liquid)
+	if part:GetAttribute("Liquid") == "Steam" then -- остальные течи ведёт сервер, рисует Leaks
+		FX.steam(hit.Position, hit.Normal)
 	end
 end
 

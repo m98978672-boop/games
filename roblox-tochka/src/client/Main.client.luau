@@ -37,6 +37,8 @@ local Yield = require(Client:WaitForChild("Yield"))
 local Poll = require(Client:WaitForChild("Poll"))
 local Optic = require(Client:WaitForChild("Optic"))
 local Hints = require(Client:WaitForChild("Hints"))
+local Leaks = require(Client:WaitForChild("Leaks"))
+local Trail = require(Client:WaitForChild("Trail"))
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -70,6 +72,13 @@ local function hideSelf(char: Model)
 	end
 end
 
+-- Новый раунд начинается на чистой карте: ни тел, ни крови. Копоть и разлитое из бочек остаются
+local function freshRound()
+	FX.wash()
+	Leaks.calm()
+	Ragdoll.clear()
+end
+
 local function leave()
 	State.alive = false
 	State.char, State.root, State.hum = nil, nil, nil
@@ -86,7 +95,10 @@ local function enter(char: Model?)
 	local _, yaw = root.CFrame:ToOrientation()
 	State.yaw, State.pitch = yaw, 0
 	hideSelf(char)
-	Tracers.clear() -- тела и лужи остаются: их убирает смена карты
+	Tracers.clear()
+	if State.current() == "Freeze" then
+		freshRound() -- страховка: начало раунда могло прийти раньше, чем карта догрузилась
+	end
 	if State.menu then
 		Menu.open(false)
 	end
@@ -257,6 +269,8 @@ end)
 Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: number?)
 	if kind == "Nade" then
 		FX.frag(pos, radius, seed or 1)
+	elseif kind == "Fuel" then
+		FX.fuel(pos, radius)
 	else
 		FX.blast(pos, radius)
 	end
@@ -265,10 +279,8 @@ end)
 Net.on("Smash", FX.smash)
 State.match:GetAttributeChangedSignal("Phase"):Connect(function()
 	if State.current() == "Freeze" then
-		-- итоги показаны: тела, кровь и лужи убраны, копоть остаётся ещё на три раунда
 		FX.newRound()
-		FX.wash()
-		Ragdoll.clear()
+		freshRound()
 	end
 end)
 
@@ -295,6 +307,8 @@ Yield.start()
 Optic.start()
 Hints.start()
 Drone.start()
+Leaks.start()
+Trail.start()
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 RunService.PreSimulation:Connect(Characters.step)
@@ -324,6 +338,8 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Nades.step(dt)
 	Carry.step(dt)
 	FX.step(dt)
+	Leaks.step(dt)
+	Trail.step()
 	Optic.step(dt)
 	BodyCam.step(dt)
 	Hints.step(dt)

@@ -7,6 +7,7 @@ local Maps = require(Shared.Maps)
 local AntiCheat = require(script.Parent.AntiCheat)
 local Bullets = require(script.Parent.Bullets)
 local Smash = require(script.Parent.Smash)
+local Tanks = require(script.Parent.Tanks)
 local Nav = require(script.Parent.Nav)
 
 local World = {}
@@ -74,6 +75,7 @@ end
 function World.unload()
 	if World.model then
 		World.model:Destroy()
+		Tanks.clear()
 		World.model = nil
 	end
 	Nav.clear()
@@ -153,6 +155,7 @@ function World.load(id: string)
 	end
 	model.Parent = workspace
 	Smash.scan(model)
+	Tanks.scan(model)
 	World.model = model
 	World.id = id
 	applyLight(Maps.get(id).Light)

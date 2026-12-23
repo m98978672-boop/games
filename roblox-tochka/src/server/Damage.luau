@@ -11,6 +11,7 @@ local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
 local Smash = require(script.Parent.Smash)
+local Trauma = require(script.Parent.Trauma)
 local Hitbox = require(script.Parent.Hitbox)
 local Nade = require(Shared.Nade)
 
@@ -28,6 +29,10 @@ end
 Damage.save = function(_ent, _info, _overkill: number): boolean
 	return false
 end
+
+-- Пробитая ёмкость и взрыв рядом с топливом. Подставляет Tanks
+Damage.spill = function(_part: Instance, _pos: Vector3, _normal: Vector3, _power: number, _by) end
+Damage.heat = function(_pos: Vector3, _radius: number, _by) end
 
 local rng = Random.new()
 
@@ -66,6 +71,7 @@ end
 -- Перевязка: здоровье, кровь и часть ранений
 function Damage.treat(ent, hp: number, keep: number)
 	ent.hp, ent.bleed = hp, 0
+	Trauma.treat(ent)
 	for zone, value in ent.wounds do
 		ent.wounds[zone] = value * keep
 		if ent.char then
@@ -186,6 +192,7 @@ local function die(ent, info, overkill: number)
 		part = info.part or "UpperTorso",
 		pos = info.pos,
 		off = detach(info, overkill),
+		pulp = if Config.Gore.Detach then Trauma.pulp(ent, Config.Gore.Pulp) else nil,
 		helmet = info.zone == "Head" or info.cause == "Blast",
 	})
 	Net.all("Feed", {
@@ -246,6 +253,7 @@ function Damage.apply(ent, info)
 		elseif info.cause == "Bullet" then
 			-- мёртв, но пули ещё держат его на ногах
 			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
+			Trauma.mince(ent, info.part, amount, info)
 			Net.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
 			return
 		end
@@ -289,6 +297,7 @@ function Damage.apply(ent, info)
 	if info.cause ~= "Bleed" then
 		ent.lastHurt = now
 		wound(ent, zone, amount)
+		Trauma.mince(ent, info.part, amount, info)
 		-- рука, через которую пуля вошла в корпус, тоже ранена
 		if info.touched then
 			for other in info.touched do
@@ -297,7 +306,10 @@ function Damage.apply(ent, info)
 				end
 			end
 		end
-		ent.bleed = if ent.out then 0 else math.min(26, ent.bleed + amount * 0.13)
+		ent.bleed = if ent.out then 0 else math.min(40, ent.bleed + amount * 0.13)
+		if ent.hp > 0 and not ent.out and Trauma.hit(ent, zone, amount, info, armored) then
+			cripple(ent, "Chest", 1)
+		end
 		Damage.scare(ent, 0.16 + amount / 160)
 		if ent.hp > 0 and amount >= (if info.cause == "Blast" then 1 else 0.55) * Config.Care.CrawlDamage then
 			if info.cause == "Blast" then
@@ -388,24 +400,26 @@ local function shards(pos: Vector3, reach: number, seed: number, attacker): { [a
 			end
 		elseif wall then
 			Smash.hit(wall.Instance, wall.Position, dir, 26)
+			Damage.spill(wall.Instance, wall.Position, wall.Normal, 26, attacker)
 		end
 	end
 	return cuts
 end
 
--- def передаёт граната: она не ранит своих и не достаёт за стену
-function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def)
+-- def передаёт граната: она не ранит своих и не достаёт за стену. look — «Fuel» у бочек, они своих тоже щадят
+function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def, look: string?)
 	sight.FilterDescendantsInstances = { workspace:FindFirstChild("Characters") :: Instance }
 	local seed = rng:NextInteger(1, 2 ^ 20)
-	Net.all("Blast", pos, radius, if def then "Nade" else "Bomb", seed)
+	Net.all("Blast", pos, radius, look or (if def then "Nade" else "Bomb"), seed)
 	local cuts = if def then shards(pos, radius * Nade.REACH, seed, attacker) else {}
 	Smash.blast(pos, if def then radius * 0.8 else radius)
+	Damage.heat(pos, radius, attacker)
 	for _, ent in table.clone(Entities.list) do
 		local root = ent.root
 		if ent.alive and root then
 			local delta = root.Position - pos
 			local dist = delta.Magnitude
-			if def and not Config.Match.FriendlyFire and attacker and ent ~= attacker and ent.team == attacker.team then
+			if (def or look) and not Config.Match.FriendlyFire and attacker and ent ~= attacker and ent.team == attacker.team then
 				if dist < radius then
 					Damage.scare(ent, 0.3)
 				end
@@ -478,8 +492,11 @@ function Damage.step(dt: number)
 				ent.bleedTick = (ent.bleedTick or 0) + dt
 				if ent.bleedTick >= 1 then
 					ent.bleedTick = 0
-					local lost = math.min(ent.bleed, 1.4)
-					ent.bleed -= lost
+					local flow, stops = Trauma.flow(ent)
+					local lost = math.min(ent.bleed, flow)
+					if stops then
+						ent.bleed -= lost
+					end
 					Damage.apply(ent, { amount = lost, cause = "Bleed", zone = "Chest" })
 				end
 			end

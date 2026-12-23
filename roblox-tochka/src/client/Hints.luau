@@ -8,20 +8,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Lang = require(Shared.Lang)
 local Vitals = require(Shared.Vitals)
-local Sounds = require(Shared.Sounds)
-local Mutter = require(Shared.Mutter)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
-local Audio = require(script.Parent.Audio)
 local ViewModel = require(script.Parent.ViewModel)
 local Optic = require(script.Parent.Optic)
 
 local Hints = {}
 local C, F = UI.C, UI.F
 
-local plate, title, body, stripe, words
+local plate, title, body, stripe
 local now = nil :: any -- { rule, till }
-local wordsTill = 0
 local count, last = {}, {}
 
 -- Чем выше в списке, тем важнее. times — сколько раз показать за сеанс
@@ -40,6 +36,10 @@ local RULES = {
 		title = "Стекло прицела грязное", text = "Не опуская прицел, нажмите F, чтобы протереть." },
 	{ key = "eye", times = 6, when = function() return ViewModel.scoped and Optic.tired > 0.68 end,
 		title = "Глаз устал", text = "Выйдите из прицела на секунду, и взгляд прояснится." },
+	{ key = "artery", times = 4, red = true, when = function() return State.attr("Artery") > 0 end,
+		title = "Перебита артерия", text = "Кровь не остановится сама. Нажмите H, чтобы перевязать." },
+	{ key = "break", times = 3, when = function() return math.max(State.attr("BreakLegL"), State.attr("BreakLegR"), State.attr("BreakArmL"), State.attr("BreakArmR")) == 1 end,
+		title = "Перелом", text = "Бинт поставит шину и снимет половину боли. Полностью кость до конца раунда не срастётся." },
 	{ key = "leg", times = 3, when = function(char) return Vitals.isLimping(char) and not Vitals.isDown(char) end,
 		title = "Ранена нога", text = "Бежать нельзя. Перевязка поможет." },
 	{ key = "arm", times = 3, when = function(char) return math.max(State.attr("ArmL"), State.attr("ArmR")) > 0.3 end,
@@ -73,9 +73,6 @@ end
 function Hints.step(_dt: number)
 	local char = State.char
 	local t = os.clock()
-	if words.Visible and (t > wordsTill or not State.alive) then
-		words.Visible = false
-	end
 	if not State.alive or not char or State.blocked() then
 		plate.Visible, now = false, nil
 		return
@@ -103,31 +100,12 @@ function Hints.step(_dt: number)
 	end
 end
 
--- Боец бормочет себе под нос
-function Hints.mutter()
-	local lines = (Mutter :: any)[Lang.current] or Mutter.en
-	words.Text = "«" .. lines[math.random(1, #lines)] .. "»"
-	words.Visible = true
-	wordsTill = os.clock() + 2.6
-	if lines.id > 0 and State.char then
-		Audio.say(State.char, lines.id, 2.4)
-	else
-		Audio.play(Sounds.BreathScared, 0.9, 1.15)
-	end
-end
-
 function Hints.start()
 	local root = UI.screen("Hints", 12)
 	plate = UI.box(root, 48, 0, 470, 112, { Position = UDim2.new(0, 48, 0.5, -20), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.2, Visible = false })
 	stripe = UI.box(plate, 0, 0, 5, 112, { BackgroundColor3 = C.T })
 	title = UI.text(plate, 22, 10, 430, 32, "", 25, { FontFace = F.bold })
 	body = UI.text(plate, 22, 44, 430, 60, "", 20, { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextTruncate = Enum.TextTruncate.None })
-	words = UI.text(root, 0, 0, 900, 40, "", 26, { Position = UDim2.new(0.5, 0, 1, -230), AnchorPoint = Vector2.new(0.5, 1), TextXAlignment = Enum.TextXAlignment.Center, FontFace = F.bold, Visible = false })
-	ViewModel.missed = function()
-		if State.attr("Stress") > 0.35 and math.random() < 0.7 then
-			Hints.mutter()
-		end
-	end
 end
 
 return Hints

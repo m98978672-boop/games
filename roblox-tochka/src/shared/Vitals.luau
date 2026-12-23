@@ -9,6 +9,9 @@ local Vitals = {}
 
 Vitals.Zones = { "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR" }
 
+-- Тяжёлые травмы: 1 — свежая, 0.5 — перевязана или в шине. Кто их получает, решает server/Trauma
+Vitals.Traumas = { "BreakArmL", "BreakArmR", "BreakLegL", "BreakLegR", "Ribs", "Lung", "Gut", "Eye", "Spine", "Artery" }
+
 -- Множитель урона по зонам
 Vitals.Damage = { Head = 3.6, Chest = 1, Stomach = 1.15, ArmL = 0.62, ArmR = 0.62, LegL = 0.58, LegR = 0.58 }
 
@@ -20,11 +23,11 @@ Vitals.get = get
 
 -- Правая рука ведёт прицел, левая держит цевьё
 function Vitals.spread(char: Model?): number
-	return 1 + Vitals.daze(char) * 1.6 + get(char, "ArmR") * 1.7 + get(char, "ArmL") * 0.6 + get(char, "Head") * 0.5 + get(char, "Stress") * 0.6
+	return 1 + Vitals.daze(char) * 1.6 + get(char, "ArmR") * 1.7 + get(char, "ArmL") * 0.6 + get(char, "Head") * 0.5 + get(char, "Stress") * 0.6 + get(char, "BreakArmR") * 0.9 + get(char, "BreakArmL") * 0.4
 end
 
 function Vitals.recoil(char: Model?): number
-	return 1 + get(char, "ArmL") * 0.9 + get(char, "ArmR") * 0.5 + get(char, "Stress") * 0.2
+	return 1 + get(char, "ArmL") * 0.9 + get(char, "ArmR") * 0.5 + get(char, "Stress") * 0.2 + get(char, "BreakArmL") * 0.6 + get(char, "BreakArmR") * 0.3
 end
 
 function Vitals.sway(char: Model?): number
@@ -34,15 +37,19 @@ function Vitals.sway(char: Model?): number
 		+ get(char, "Chest") * 0.9
 		+ get(char, "Stomach") * 0.8
 		+ get(char, "Stress") * 2.2
+		+ get(char, "BreakArmR") * 1.6
+		+ get(char, "BreakArmL") * 0.9
+		+ get(char, "Ribs") * 0.7
+		+ get(char, "Lung") * 0.8
 		+ Vitals.daze(char) * 4
 end
 
 function Vitals.reload(char: Model?): number
-	return 1 + get(char, "ArmL") * 0.5 + get(char, "ArmR") * 0.3
+	return 1 + get(char, "ArmL") * 0.5 + get(char, "ArmR") * 0.3 + get(char, "BreakArmL") * 0.45 + get(char, "BreakArmR") * 0.35
 end
 
 function Vitals.aimTime(char: Model?): number
-	return 1 + get(char, "ArmL") * 0.45 + get(char, "ArmR") * 0.55
+	return 1 + get(char, "ArmL") * 0.45 + get(char, "ArmR") * 0.55 + get(char, "BreakArmL") * 0.3 + get(char, "BreakArmR") * 0.5
 end
 
 -- Тяжелоранен: лежит и ждёт перевязку. В атрибуте — время, когда он умрёт
@@ -60,11 +67,21 @@ function Vitals.isDown(char: Model?): boolean
 end
 
 function Vitals.isLimping(char: Model?): boolean
-	return math.max(get(char, "LegL"), get(char, "LegR")) > 0.25
+	return math.max(get(char, "LegL"), get(char, "LegR")) > 0.25 or Vitals.isBroken(char)
+end
+
+-- Сломана нога: шина помогает идти, но не бежать
+function Vitals.isBroken(char: Model?): boolean
+	return math.max(get(char, "BreakLegL"), get(char, "BreakLegR")) > 0
+end
+
+-- Во сколько раз быстрее кончается дыхание и до какой доли восстанавливается
+function Vitals.breath(char: Model?): (number, number)
+	return 1 + get(char, "Chest") * 1.2 + get(char, "Ribs") * 0.8 + get(char, "Lung") * 1.4, 1 - get(char, "Lung") * 0.5
 end
 
 function Vitals.canSprint(char: Model?): boolean
-	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and Vitals.daze(char) < 0.35 and (not char or (char:GetAttribute("Drag") or "") == "")
+	return not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and get(char, "Gut") < 0.8 and Vitals.daze(char) < 0.35 and (not char or (char:GetAttribute("Drag") or "") == "")
 end
 
 --[[
@@ -128,7 +145,7 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	end
 	local worst = math.max(get(char, "LegL"), get(char, "LegR"))
 	local other = math.min(get(char, "LegL"), get(char, "LegR"))
-	local wound = 1 - worst * 0.42 - other * 0.18 - get(char, "Stomach") * 0.1
+	local wound = 1 - worst * 0.42 - other * 0.18 - get(char, "Stomach") * 0.1 - math.max(get(char, "BreakLegL"), get(char, "BreakLegR")) * 0.22 - get(char, "Gut") * 0.1
 	local load = if not char or (char:GetAttribute("Drag") or "") == "" then 1 elseif char:GetAttribute("Shield") then 0.42 else 0.55
 	return base * weight * math.max(0.3, wound) * load * (1 - Vitals.daze(char) * 0.4)
 end

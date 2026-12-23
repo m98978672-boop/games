@@ -54,11 +54,11 @@ function Movement.step(dt: number)
 		and not reloading
 		and Vitals.canSprint(char)
 
-	local tired = 1 + State.attr("Chest") * 1.2
+	local tired, lungs = Vitals.breath(char)
 	if State.sprint then
 		State.stamina = math.max(0, State.stamina - Config.Move.StaminaDrain * tired * dt)
 	else
-		State.stamina = math.min(1, State.stamina + Config.Move.StaminaRegen / tired * dt)
+		State.stamina = math.min(math.max(lungs, State.stamina), State.stamina + Config.Move.StaminaRegen / tired * dt)
 	end
 
 	State.crouchK = approach(State.crouchK, if State.crouch then 1 else 0, dt * 10)
@@ -76,7 +76,7 @@ function Movement.step(dt: number)
 	if isDown or State.crouch or char:GetAttribute("Frozen") or State.menu or State.pilot then
 		hop = 0
 	elseif Vitals.isLimping(char) then
-		hop *= 0.4
+		hop *= if Vitals.isBroken(char) then 0 else 0.4
 	end
 	hum.JumpHeight = hop
 

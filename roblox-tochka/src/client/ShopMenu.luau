@@ -179,6 +179,7 @@ local caseTab = {} :: any
 local function drawCases()
 	for i, case in Skins.Cases do
 		caseTab.buy[i].BackgroundColor3 = if data.coins >= case.Price and not rolling then C.T else C.line
+		caseTab.buy[i].Text = Lang.f("Открыть: %s", money(case.Price)) -- язык мог смениться после сборки
 	end
 end
 
@@ -364,7 +365,7 @@ local function buildSale(p)
 	saleTab.lots = scroll(p, 180, 320)
 	saleTab.empty = UI.text(p, 0, 300, 640, 40, "Лотов пока нет или аукцион недоступен", 20, { TextColor3 = C.dim, TextXAlignment = MID })
 	UI.text(p, 0, 512, 640, 28, "Мои облики", 22, { FontFace = F.bold })
-	UI.text(p, 200, 514, 440, 26, Lang.f("комиссия торгов %d%%", Config.Shop.Auction.Fee * 100), 17, { TextColor3 = C.dim, TextXAlignment = RIGHT })
+	saleTab.fee = UI.text(p, 200, 514, 440, 26, "", 17, { TextColor3 = C.dim, TextXAlignment = RIGHT })
 	saleTab.own = scroll(p, 546, 250)
 	saleTab.none = UI.text(p, 0, 620, 640, 40, "Пока пусто: купите облик или откройте кейс", 20, { TextColor3 = C.dim, TextXAlignment = MID })
 end
@@ -383,6 +384,7 @@ function ShopMenu.draw()
 	elseif current == "Case" then
 		drawCases()
 	else
+		saleTab.fee.Text = Lang.f("комиссия торгов %d%%", Config.Shop.Auction.Fee * 100)
 		drawLots()
 		drawMine()
 	end

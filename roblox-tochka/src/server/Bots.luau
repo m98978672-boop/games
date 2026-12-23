@@ -34,6 +34,8 @@ local Nades = require(script.Parent.Nades)
 local Drops = require(script.Parent.Drops)
 local Care = require(script.Parent.Care)
 local Drones = require(script.Parent.Drones)
+local Tanks = require(script.Parent.Tanks)
+local Rescue = require(script.Parent.Rescue)
 
 local Bots = {}
 
@@ -822,8 +824,22 @@ local function think(ent, brain, now: number)
 
 	local bomb = Objective.bomb
 	local crouch, sprint, aim = false, false, false
+	local saving = Rescue.task(ent)
 
-	if brain.target and brain.point then
+	-- у самого раненого бинтует, даже если враг виден, лишь бы не вплотную
+	local tend = saving and (saving.root.Position - ent.root.Position).Magnitude < Config.Care.Reach - 1.5
+	local free = tend and brain.target and flat(brain.target.root.Position - ent.root.Position).Magnitude > 22
+
+	if saving and brain.target and not tend then
+		-- бежит к раненому: отстреливается на ходу, но не останавливается ради перестрелки
+		if not brain.path and not brain.pathing then
+			brain.saving = saving
+			goTo(ent, brain, saving.root.Position)
+		end
+		follow(ent, brain)
+		unstick(ent, brain, now)
+		sprint = brain.path ~= nil and flat(brain.target.root.Position - ent.root.Position).Magnitude > 45
+	elseif brain.target and brain.point and not free then
 		if ent.using then
 			Objective.stopUse(ent)
 		end
@@ -857,7 +873,7 @@ local function think(ent, brain, now: number)
 			end
 		end
 		-- укрытие ещё нужно: там перезаряжаются и оттуда выглядывают
-		if brain.cover then
+		if brain.cover and not saving then
 			local busy, low, run = useCover(ent, brain, now, ent.reload ~= nil)
 			if busy then
 				brain.watching = true
@@ -870,7 +886,13 @@ local function think(ent, brain, now: number)
 		end
 		local using = false
 		-- товарищ лежит и кричит: перевязать, если рядом не ждут враги
-		local mate = if ent.bandages > 0 and brain.mood ~= "psycho" and bomb.carrier ~= ent and bomb.worker ~= ent and not (ent.team == "G" and bomb.state == "Planted") and now > (brain.careAt or 0) then Care.fallenNear(ent, 60) else nil
+		local mate = saving
+		if not mate and Rescue.free(ent, nil) then
+			mate = Care.fallenNear(ent, 25)
+			if mate and ent.bandages <= 0 and mate.bandages <= 0 then
+				mate = nil
+			end
+		end
 		if mate then
 			local gap = (mate.root.Position - root).Magnitude
 			if gap < Config.Care.Reach - 1.5 then
@@ -880,6 +902,8 @@ local function think(ent, brain, now: number)
 					Care.use(ent)
 				end
 				using, crouch = ent.using, true
+			elseif not brain.pathing and brain.path and brain.goal and (brain.goal - mate.root.Position).Magnitude > 6 then
+				drop(brain) -- раненый отполз или его перенесли
 			elseif not brain.pathing and (brain.saving ~= mate or not brain.path) then
 				if brain.saving == mate and brain.fails > 1 then
 					brain.careAt = now + 8 -- не дойти
@@ -890,7 +914,7 @@ local function think(ent, brain, now: number)
 			end
 		else
 			brain.saving = nil
-			if ent.bleed > 6 and ent.hp < 60 and not note and Care.heal(ent) then
+			if (ent.trauma.Artery or (ent.bleed > 6 and ent.hp < 60)) and not note and Care.heal(ent) then
 				ent.hum:MoveTo(root)
 				drop(brain)
 				using, crouch = true, true
@@ -933,10 +957,14 @@ local function think(ent, brain, now: number)
 				drop(brain)
 				brain.arrived = nil
 			end
+			if mate then
+				order = nil -- раненый важнее приказа
+			end
 			local duty = brain.mood == "task" or dutyCalls(ent, brain)
 			-- заряд важнее погони
 			local busy = Objective.mode == "Bomb" and duty and (bomb.carrier == ent or bomb.state == "Planted" or bomb.state == "Dropped")
-			local danger = Nades.danger(root, ent.team)
+			local nade = Nades.danger(root, ent.team)
+			local danger = nade or Tanks.danger(root)
 			if danger and now > (brain.dodgeAt or 0) then -- граната рядом: прочь от неё
 				brain.dodgeAt = now + 1.2
 				if not takeCover(ent, brain, danger, now, 22) then
@@ -948,7 +976,7 @@ local function think(ent, brain, now: number)
 						brain.sideUntil = now + 1.1
 					end
 				end
-				if math.random() < 0.3 then
+				if nade and math.random() < 0.3 then
 					Bots.say(ent, 106)
 				end
 			end
@@ -1035,7 +1063,7 @@ local function think(ent, brain, now: number)
 			follow(ent, brain)
 			unstick(ent, brain, now)
 			local zone = if Objective.mode == "Hold" then "HoldZone" elseif ent.team == "T" then Objective.plan else brain.site
-			sprint = brain.path ~= nil and not brain.watching and (now < (brain.fleeUntil or 0) or brain.mood == "psycho" or (not World.inZone(zone, ent.root.Position) and ent.stress < 0.5))
+			sprint = brain.path ~= nil and (not brain.watching or mate ~= nil) and (mate ~= nil or now < (brain.fleeUntil or 0) or brain.mood == "psycho" or (not World.inZone(zone, ent.root.Position) and ent.stress < 0.5))
 			-- осторожный у врага под боком идёт тихо
 			if brain.mood == "live" and note and now > (brain.fleeUntil or 0) then
 				sprint = false
@@ -1288,6 +1316,34 @@ function Bots.step(dt: number, frozen: boolean)
 	end
 end
 
+local function reply(ent, index: number)
+	task.delay(0.6 + math.random() * 0.9, function()
+		if ent.alive then
+			Bots.say(ent, index)
+		end
+	end)
+end
+
+-- Может ли бот сейчас бросить дела ради раненого. К живому игроку идут даже отчаянные
+Rescue.free = function(ent, mate): boolean
+	local brain = brains[ent]
+	local bomb = Objective.bomb
+	return brain ~= nil
+		and (mate ~= nil or not brain.target)
+		and ent.downUntil < os.clock()
+		and os.clock() > (brain.careAt or 0)
+		and (brain.mood ~= "psycho" or (mate ~= nil and mate.player ~= nil))
+		and bomb.carrier ~= ent
+		and bomb.worker ~= ent
+		and not (ent.team == "G" and bomb.state == "Planted")
+end
+Rescue.fighting = function(ent): boolean
+	return brains[ent] ~= nil and brains[ent].target ~= nil
+end
+Rescue.said = function(ent)
+	reply(ent, 102)
+end
+
 function Bots.say(ent, index: number)
 	for _, other in Entities.list do
 		if other.player and other.team == ent.team then
@@ -1297,14 +1353,6 @@ function Bots.say(ent, index: number)
 end
 
 -- Команда по рации от живого игрока ------------------------------------------------
-
-local function reply(ent, index: number)
-	task.delay(0.6 + math.random() * 0.9, function()
-		if ent.alive then
-			Bots.say(ent, index)
-		end
-	end)
-end
 
 function Bots.order(from, index: number)
 	if not from.root or not from.alive then

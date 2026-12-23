@@ -157,7 +157,7 @@ Engine.addModules(serverFolder, "src/server")
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
 local server = {}
-for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World" } do
+for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat" } do
 	server[name] = serverRequire(serverFolder:FindFirstChild(name))
 end
 -- Счётчики: точность ботов, раненые, разбитое
@@ -165,6 +165,9 @@ local tally = { shots = 0, hits = 0, fell = 0, saved = 0, broken = 0, crawl = 0,
 do
 	local fire, apply, save, treat, hit = server.Arsenal.fire, server.Damage.apply, server.Damage.save, server.Damage.treat, server.Smash.hit
 	server.Arsenal.fire = function(ent, ...)
+		if tally.hush and ent.bot then
+			return false
+		end
 		local ok = fire(ent, ...)
 		if ok and ent.bot then
 			tally.shots += 1
@@ -383,9 +386,32 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	click("Матч")
 	wait(0.3)
 end
-net.Vote:FireServer(MAP, MODE)
-Engine.step(1 / 60)
+if process.args[7] ~= "touch" and process.args[7] ~= "buttons" then -- кнопка «15 на 15»: первое нажатие ищет матч, второе отменяет
+	local name = serverRequire(shared:FindFirstChild("Maps")).Modes.Siege.Name
+	local siege = nil
+	for _, d in playerGui:GetDescendants() do
+		if d.ClassName == "TextLabel" and d.Text == Lang.t(name) and d.Parent.ClassName == "TextButton" then
+			siege = d.Parent
+		end
+	end
+	assert(siege, "нет кнопки «15 на 15»")
+	local card = nil
+	local function press()
+		Engine.signal(siege, "Activated"):Fire()
+		for _ = 1, 30 do
+			Engine.step(1 / 60)
+		end
+		for _, ent in server.Entities.list do
+			card = if ent.player then ent else card
+		end
+		return card.ready, match:GetAttribute("Vote_Siege")
+	end
+	local on, votes = press()
+	local off = press()
+	print((if on and votes == 1 and not off then "  да   " else "  НЕТ  ") .. "кнопка «15 на 15» ищет и отменяет", on, votes, off)
+end
 assert(click("Играть"), "нет кнопки «Играть»")
+net.Vote:FireServer(MAP, MODE)
 
 -- Поведение игрока ----------------------------------------------------------------------------------
 local plan = { turn = 0, goalAt = 0, path = nil, i = 1, shotAt = 0, state = "" }
@@ -546,7 +572,10 @@ if process.args[7] == "care" then
 			end
 			Engine.step(1 / 40)
 		end
-		error("не дождались " .. name)
+		for text, n in Engine.warnings do
+			print(text, n)
+		end
+		error("не дождались " .. name .. ", сейчас " .. tostring(match:GetAttribute("Phase")) .. ", жив " .. tostring(State.alive))
 	end
 	local function texts(find)
 		for _, d in playerGui:GetDescendants() do
@@ -556,6 +585,7 @@ if process.args[7] == "care" then
 		end
 		return false
 	end
+	serverRequire(shared:FindFirstChild("Config")).Match.RoundTime = 900 -- проверок много, раунд не должен кончиться раньше
 	phase("Freeze")
 	run(1.5)
 	for _, ent in Entities.list do
@@ -648,8 +678,11 @@ if process.args[7] == "care" then
 	run(4.4)
 	check("уронил от тяжести", me.drag == nil and friend.alive)
 	mouse(2, false)
-	-- не дождался помощи
-	run(12)
+	-- не дождался помощи: бинтов ни у кого нет
+	for _, ent in Entities.list do
+		ent.bandages = 0
+	end
+	run(20)
 	check("без бинта выбыл", not friend.alive, friend.alive and ("ранен " .. tostring(friend.out) .. ", несёт " .. tostring(friend.carrier and friend.carrier.name) .. ", жизнь " .. friend.hp) or "")
 
 	-- тело убитого
@@ -707,7 +740,7 @@ if process.args[7] == "care" then
 			end
 			run(0.1)
 			if i == 5 then
-				check("прошит очередью — стоит", third.alive and third.reel ~= nil)
+				check("прошит очередью — стоит", third.alive and third.reel ~= nil, `{match:GetAttribute("Phase")} hp={third.hp} раунд={match:GetAttribute("Round")}`)
 			end
 		end
 		run(0.7)
@@ -746,9 +779,11 @@ if process.args[7] == "care" then
 		run(1.6)
 		mouse(1, true)
 		run(0.1)
+		local VM = clientRequire(clientFolder:FindFirstChild("ViewModel"))
+		local why = `стена={VM.blocked} готово={VM.readyAt - Engine.time} бег={State.sprintK} занят={me.char:GetAttribute("Busy")} клин={me.char:GetAttribute("Jam")} сбит={me.char:GetAttribute("ReelUntil")}`
 		mouse(1, false)
 		run(1.4)
-		check(id .. ": выстрел", gun.mag == 1, `{gun.mag} hp={me.hp} out={me.out} reel={me.reel} reload={me.reload} using={me.using} ready={me.readyAt - Engine.time} slot={me.slot} cur={me.inv[me.slot] == gun} budget={me.shotBudget} blocked={State.blocked()} pilot={State.pilot} jam={gun.jam}`)
+		check(id .. ": выстрел", gun.mag == 1, `фаза={match:GetAttribute("Phase")} {why} клиент={State.item and State.item.mag} {gun.mag} hp={me.hp} out={me.out} reel={me.reel} reload={me.reload} using={me.using} ready={me.readyAt - Engine.time} slot={me.slot} cur={me.inv[me.slot] == gun} budget={me.shotBudget} blocked={State.blocked()} pilot={State.pilot} jam={gun.jam}`)
 		tap("R")
 		run(1.9)
 		check(id .. ": патроны по одному", gun.mag > 1 and gun.mag <= W.get(id).Mag, gun.mag)
@@ -775,7 +810,7 @@ if process.args[7] == "care" then
 		shot(me, 60, "LegL", foe)
 	end
 	run(0.5)
-	check("ползком", me.crawl == true and me.char:GetAttribute("Crawl") == true)
+	check("ползком", me.crawl == true and me.char:GetAttribute("Crawl") == true, `жив={me.alive} out={me.out} hp={me.hp} reel={me.reel}`)
 
 	-- стекло и копоть
 	local pane, area = nil, 0
@@ -808,6 +843,7 @@ if process.args[7] == "care" then
 		Damage.Active = true
 	end
 
+
 	-- сдача
 	me.crawl = nil
 	me.char:SetAttribute("Crawl", false)
@@ -831,7 +867,228 @@ if process.args[7] == "care" then
 	tally.peace = false
 	phase("Freeze")
 	run(1)
+	local left = 0
+	for _, d in Engine.workspace.Effects:GetChildren() do
+		left += if d.Name == "Corpse" or d.Name == "Puddle" or (d.Name == "Splat" and d.Position.Y > -900) then 1 else 0
+	end
+	check("тела и кровь убраны", left == 0, left)
 	check("новый раунд чистый", me.out == nil and me.crawl == nil and me.drag == nil and me.char:GetAttribute("Busy") == "")
+	phase("Live")
+	tally.peace = true
+	foe = Entities.living(if me.team == "T" then "G" else "T")[1]
+	-- бот сам находит раненого игрока
+	do
+		local helper = mate()
+		me.hp = 20
+		tested[me] = true
+		for _, ent in Entities.living(me.team) do
+			ent.bandages = 1
+		end
+		local function away(low, high)
+			for _ = 1, 400 do
+				local p = server.Nav.random()
+				local d = (p - me.root.Position).Magnitude
+				if d > low and d < high then
+					return p + Vector3.new(0, 3, 0)
+				end
+			end
+			return me.root.Position
+		end
+		local spot = away(60, 130)
+		me.root.CFrame = CFrame.new(spot)
+		server.AntiCheat.moved(player, spot - Vector3.new(0, 3, 0))
+		shot(me, 50, "LegL", foe)
+		check("игрок тяжело ранен", me.alive and me.out ~= nil)
+		run(1.5)
+		check("к нему послан бот", me.helper ~= nil and me.char:GetAttribute("Helper") ~= "", me.helper and me.helper.name .. " " .. me.char:GetAttribute("HelperGap") .. " м")
+		check("раненый видит, кто идёт", texts("К вам идёт"))
+		for _ = 1, 10 do
+			run(2)
+			if not me.out then
+				break
+			end
+		end
+		check("бот поднял игрока", me.alive and me.out == nil, `{me.hp} помощник {me.helper and me.helper.name} {me.char:GetAttribute("HelperGap")} м, занят {me.helper and me.helper.use and me.helper.use.kind}, скорость {me.helper and me.helper.hum.WalkSpeed}`)
+		tested[me] = nil
+		me.crawl = nil
+		me.char:SetAttribute("Crawl", false)
+		-- раненый товарищ далеко: стрелки
+		local far = helper
+		tested[far] = true
+		for _, ent in Entities.living(me.team) do
+			ent.bandages = 0
+		end
+		me.bandages = 1
+		far.root.CFrame = CFrame.new(away(45, 110))
+		far.hp = 20
+		shot(far, 60, "LegL", foe)
+		run(2)
+		me.out = nil
+		me.char:SetAttribute("Out", 0)
+		run(2)
+		local arrows = 0
+		for _, d in Engine.workspace.Effects:GetChildren() do
+			arrows += if d.Name == "Arrow" and d.Transparency < 1 then 1 else 0
+		end
+		check("стрелки ведут к товарищу", arrows >= 4 or (far.root.Position - me.root.Position).Magnitude < 14, `{arrows}, до него {(far.root.Position - me.root.Position).Magnitude // 1}, путь {server.Nav.path(me.root.Position, far.root.Position) ~= nil}`)
+		far.out = nil
+		far.char:SetAttribute("Out", 0)
+		Damage.treat(far, 100, 0)
+		run(1)
+		arrows = 0
+		for _, d in Engine.workspace.Effects:GetChildren() do
+			arrows += if d.Name == "Arrow" and d.Transparency < 1 then 1 else 0
+		end
+		check("подняли — стрелки исчезли", arrows == 0, arrows)
+	end
+
+	tally.hush = true -- чтобы шальные пули не портили счёт
+	-- ёмкости: уровень падает до дыры, ниже — дальше, у пола — до дна
+	do
+		local Tanks = server.Tanks
+		local water, fuel = nil, nil
+		for part, t in Tanks.all() do
+			if t.barrel and not t.dead and #t.holes == 0 then
+				if t.kind == "Fuel" then
+					fuel = fuel or t
+				else
+					water = water or t
+				end
+			end
+		end
+		if water then
+			local at = water.part.Position
+			local home = me.root.CFrame
+			local stand = server.Nav.pos(server.Nav.node(at + Vector3.new(6, 0, 6), nil, 14) or 1) + Vector3.new(0, 3, 0)
+			me.root.CFrame = CFrame.new(stand)
+			server.AntiCheat.moved(player, stand - Vector3.new(0, 3, 0))
+			local function pierce(h, x)
+				Tanks.hit(water.part, Vector3.new(at.X + x, water.bottom + h, at.Z), Vector3.new(x, 0, 0).Unit, 36, me)
+			end
+			-- уровень обязан сойтись с самой низкой дырой, даже если бочку задел кто-то ещё
+			local function settled(want)
+				local low = math.huge
+				for _, h in water.holes do
+					low = math.min(low, h.y)
+				end
+				return low <= water.bottom + want + 0.01 and math.abs(water.level - low) < 0.05, `уровень {water.level - water.bottom}, нижняя дыра {low - water.bottom}, дыр {#water.holes}`
+			end
+			local full = water.level
+			pierce(3.65, 1.25)
+			run(3)
+			check("дыра выше уровня не течёт", water.level == full, water.level - water.bottom)
+			pierce(2.4, 1.25)
+			run(1)
+			local beam = false
+			for _, d in Engine.workspace:GetDescendants() do
+				beam = beam or (d.ClassName == "Beam" and d.Enabled and d.CurveSize0 > 0)
+			end
+			check("струя видна", beam)
+			run(45)
+			check("вытекло до верхней дыры", settled(2.4))
+			pierce(1, -1.25)
+			run(60)
+			check("вытекло до нижней дыры", settled(1))
+			local pools = 0
+			for _, d in Engine.workspace.Effects:GetChildren() do
+				pools += if d.Name == "Spill" and d.Size.Y > 1 then 1 else 0
+			end
+			check("лужи под дырами", pools >= 1, pools)
+			pierce(0.2, 1.25)
+			run(60)
+			me.root.CFrame = home
+			server.AntiCheat.moved(player, home.Position - Vector3.new(0, 3, 0))
+			check("дыра у пола осушила", water.level - water.bottom < 0.05, water.level - water.bottom)
+		end
+		if fuel then
+			local base = Vector3.new(fuel.part.Position.X, fuel.bottom, fuel.part.Position.Z)
+			local victim = foe
+			tested[victim] = true
+			Tanks.hit(fuel.part, base + Vector3.new(1.25, 1, 0), Vector3.xAxis, 36, me)
+			run(1)
+			Tanks.ignite(fuel, me)
+			local lit = false
+			run(1, function()
+				lit = lit or fuel.fire ~= nil
+			end)
+			check("топливо горит", lit)
+			victim.hp, victim.armor = 100, 0
+			for _ = 1, 40 * 25 do
+				if victim.root and victim.alive then
+					victim.root.CFrame = CFrame.new(base + Vector3.new(3, 3, 0))
+				end
+				Engine.step(1 / 40)
+				if fuel.dead then
+					break
+				end
+			end
+			check("бочка взорвалась", fuel.dead == true)
+			run(0.5)
+			check("враг у бочки пострадал", not victim.alive or victim.hp < 60 or victim.out ~= nil, victim.hp)
+		else
+			print("       бочек с топливом на карте нет")
+		end
+	end
+	run(25) -- пожар догорел
+	check("пожар догорел", #server.Tanks.fires == 0)
+
+	-- переломы и прочее
+	do
+		local kinds, n = {}, 0
+		local who = Entities.living(if me.team == "T" then "G" else "T")[1]
+		tested[who] = true
+		for i = 1, 60 do
+			local zone = ({ "ArmL", "ArmR", "LegL", "Chest", "Stomach" })[i % 5 + 1]
+			who.hp, who.bleed, who.armor, who.reel, who.rain = 100, 0, 0, nil, 0
+			shot(who, 36, zone, me)
+			run(0.05)
+		end
+		for name in who.trauma do
+			kinds[name] = true
+			n += 1
+		end
+		local list = {}
+		for name in kinds do
+			table.insert(list, name)
+		end
+		check("травмы получены", n >= 5, table.concat(list, " "))
+		local gore = 0
+		for _, d in who.char:GetChildren() do
+			gore += if d.Name == "Gore" then 1 else 0
+		end
+		check("раны видны на теле", gore >= 3 and gore < 90, gore)
+		who.hp = 100
+		Damage.treat(who, 60, 0.6)
+		check("бинт закрыл артерию, перелом в шине", not who.trauma.Artery and (who.trauma.BreakArmL == 0.5 or who.trauma.BreakArmR == 0.5))
+		shot(who, 900, "Chest", me)
+		run(0.5)
+		local corpse, bits = nil, 0
+		for _, d in Engine.workspace.Effects:GetChildren() do
+			if d.Name == "Corpse" then
+				for _, g in d:GetChildren() do
+					bits += if g.Name == "Gore" then 1 else 0
+				end
+			end
+		end
+		check("раны остались на теле убитого", bits > 5, bits)
+	end
+
+	-- антиспам
+	do
+		local Chat, ok = server.Chat, 0
+		for i = 1, 10 do
+			ok += if Chat.allow(player, "сообщение " .. string.char(96 + i)) then 1 else 0
+		end
+		check("подряд прошло не больше запаса", ok == 4, ok)
+		check("спамер замолчал", Chat.muted(player))
+		run(32)
+		check("через полминуты снова можно", Chat.allow(player, "привет"))
+		check("повтор разрешён один раз", Chat.allow(player, "При-вет!") and not Chat.allow(player, "ПРИВЕЕЕТ"))
+		run(5)
+		check("тянучка не проходит", not Chat.allow(player, "ааааааааааааааа"))
+	end
+
+	tally.hush, tally.peace = false, false
 	Engine.input = quiet
 	print("МЕХАНИКИ: не прошло", failed)
 end

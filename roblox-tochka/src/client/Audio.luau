@@ -259,7 +259,6 @@ end
 -- Голос живёт в голове персонажа. Новый крик обрывает прежний.
 local mouths = setmetatable({} :: { [any]: Sound }, { __mode = "k" })
 local criedAt = setmetatable({} :: { [any]: number }, { __mode = "k" })
-local sayUntil = setmetatable({} :: { [any]: number }, { __mode = "k" })
 local LONGEST = 3.6 -- длинные записи плавно обрываются
 function Audio.voice(char: Model, kind: string, loud: number?)
 	local head = char:FindFirstChild("Head")
@@ -268,9 +267,6 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	end
 	local old = mouths[char]
 	if old and old.Parent then
-		if (kind == "moan" or kind == "cough") and os.clock() < (sayUntil[char] or 0) then
-			return -- говорит: стон поверх слов не нужен
-		end
 		-- очередь попала за долю секунды: крик продолжается, а не начинается заново на каждой пуле
 		if (kind == "pain" or kind == "agony") and os.clock() - (criedAt[char] or 0) < 0.45 then
 			return
@@ -357,27 +353,20 @@ function Audio.gasp(head: Instance)
 	end)
 end
 
--- Реплика раненого: тихо, слышно только рядом
-function Audio.say(char: Model, id: number, len: number)
-	local head = char:FindFirstChild("Head")
-	if not head then
-		return
-	end
-	Audio.hush(char)
+-- Долгий звук на детали: пламя. Стихает вместе с ней
+function Audio.attach(part: BasePart, entry: any, max: number, min: number): Sound
+	local id, pitch, volume = Sounds.pick(entry)
 	local sound = Instance.new("Sound")
 	sound.SoundId = asset(id)
-	sound.Volume = 1.1
+	sound.PlaybackSpeed = pitch * (0.94 + math.random() * 0.12)
+	sound.Volume = volume
+	sound.Looped = true
 	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMinDistance = 6
-	sound.RollOffMaxDistance = 45
+	sound.RollOffMinDistance, sound.RollOffMaxDistance = min, max
 	sound.SoundGroup = world
-	sound.Parent = head
+	sound.Parent = part
 	sound:Play()
-	mouths[char] = sound
-	sayUntil[char] = os.clock() + len
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
+	return sound
 end
 
 -- Погиб — крик обрывается

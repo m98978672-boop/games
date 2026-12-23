@@ -12,6 +12,7 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 local ViewModel = require(script.Parent.ViewModel)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Trail = require(script.Parent.Trail)
 local Carry = require(script.Parent.Carry)
 local Yield = require(script.Parent.Yield)
 local Lang = require(Shared.Lang)
@@ -109,11 +110,29 @@ local EFFECT = {
 	LegR = "Правая нога: хромота, без бега",
 }
 
+local TRAUMA = { -- по важности
+	{ "Artery", "Перебита артерия: перевяжитесь (H)" },
+	{ "Lung", "Пробито лёгкое: не отдышаться" },
+	{ "Gut", "Разорван живот: бежать нельзя" },
+	{ "BreakLegL", "Перелом левой ноги" }, { "BreakLegR", "Перелом правой ноги" },
+	{ "BreakArmR", "Перелом правой руки" }, { "BreakArmL", "Перелом левой руки" },
+	{ "Ribs", "Сломаны рёбра" },
+	{ "Eye", "Кровь залила глаз" },
+}
+local CRACK = { ArmL = "BreakArmL", ArmR = "BreakArmR", LegL = "BreakLegL", LegR = "BreakLegR", Chest = "Ribs" }
+
 local function buildBody()
 	local f = UI.box(root, 0, 0, 520, 170, { Position = UDim2.new(0, 48, 1, -44), AnchorPoint = Vector2.new(0, 1), BackgroundTransparency = 1 })
-	body = { frame = f, part = {} }
+	body = { frame = f, part = {}, crack = {} }
 	for _, p in FIGURE do
 		body.part[p[1]] = UI.box(f, p[2], p[3], p[4], p[5], { BackgroundColor3 = C.text, BackgroundTransparency = 0.25 })
+		if CRACK[p[1]] then -- излом поперёк кости
+			local crack = UI.box(body.part[p[1]], 0, 0, 0, 0, { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false })
+			for i = -1, 1 do
+				UI.box(crack, 0, 0, p[4] * 0.46, 3, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, i * p[4] * 0.3, 0.5, 0), Rotation = if i == 0 then -42 else 42, BackgroundColor3 = C.black })
+			end
+			body.crack[p[1]] = crack
+		end
 	end
 	body.hp = UI.text(f, 112, 84, 120, 60, "100", 58, { FontFace = F.bold })
 	body.armor = UI.text(f, 112, 140, 408, 26, "", 21, { TextColor3 = C.dim })
@@ -128,18 +147,29 @@ local function stepBody()
 		return
 	end
 	local notes = {}
+	for _, t in TRAUMA do
+		if State.attr(t[1]) > 0 and (t[1] ~= "Gut" or State.attr("Gut") >= 0.8) then
+			table.insert(notes, t[2])
+		end
+	end
+	for zone, crack in body.crack do
+		crack.Visible = State.attr(CRACK[zone]) > 0
+	end
 	for zone, part in body.part do
 		local v = State.attr(zone)
 		part.BackgroundColor3 = if v < 0.05 then C.text else Color3.fromRGB(232, 176, 70):Lerp(HURT, math.clamp(v * 1.4 - 0.2, 0, 1))
 		part.BackgroundTransparency = if v < 0.05 then 0.35 else 0.05
-		if v > 0.25 then
+		if v > 0.25 and not (CRACK[zone] and State.attr(CRACK[zone]) > 0) then
 			table.insert(notes, EFFECT[zone])
 		end
 	end
 	if Vitals.isOut(State.char) then
 		notes = { "Тяжело ранен" }
 	elseif Vitals.isCrawling(State.char) then
-		notes = { "Ноги не держат: только ползком" }
+		notes = { if State.attr("Spine") > 0 then "Перебит позвоночник: только ползком" else "Ноги не держат: только ползком" }
+		if State.attr("Artery") > 0 then
+			table.insert(notes, TRAUMA[1][2])
+		end
 	elseif Vitals.isDown(State.char) then
 		notes = { "Сбит с ног" }
 	end
@@ -273,7 +303,7 @@ local function buildFeed()
 	feed = UI.box(root, 0, 0, 640, 300, { Position = UDim2.new(1, -44, 0, 104), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, List = { "y", 5, "right" } })
 end
 
-local CAUSE = { Blast = "взрыв", Bleed = "кровопотеря", Void = "падение" }
+local CAUSE = { Blast = "взрыв", Bleed = "кровопотеря", Void = "падение", Fire = "огонь" }
 local feedOrder = 0
 local function pushFeed(data)
 	feedOrder += 1
@@ -413,6 +443,7 @@ local function stepUse()
 		k = math.clamp((State.attr("Out") - State.now()) / Config.Care.Fade, 0, 1)
 		text = if (char:GetAttribute("Carrier") or "") ~= ""
 			then "1 — «прикрывайся мной», 2 — «не надо»"
+			elseif (char:GetAttribute("Helper") or "") ~= "" then Lang.f("К вам идёт %s: %d м. Держитесь: %d с", Lang.t(char:GetAttribute("Helper")), State.attr("HelperGap"), math.max(0, math.ceil(State.attr("Out") - State.now())))
 			else Lang.f("Вы ранены. Товарищ может вас поднять: %d с", math.max(0, math.ceil(State.attr("Out") - State.now())))
 	elseif State.alive and char and Carry.busy() then
 		k = 1 - math.clamp((State.now() - State.attr("DragAt")) / Config.Care.DragTime, 0, 1)
@@ -439,6 +470,8 @@ local function stepUse()
 				local near = nearDrop()
 				if near then
 					text = Lang.f("E — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
+				elseif Trail.active() then
+					text = "Товарищ ранен: идите по стрелкам"
 				end
 			end
 		end
@@ -461,14 +494,14 @@ local function buildScores()
 		UI.box(f, x, 84, 540, 4, { BackgroundColor3 = teamColor(team), ZIndex = 8 })
 		UI.text(f, x, 94, 300, 34, Config.Teams[team].Name, 25, { FontFace = F.bold, TextColor3 = teamColor(team), ZIndex = 8 })
 		for i, head in { "У", "С", "П", "$" } do
-			UI.text(f, x + 250 + i * 62, 94, 52, 34, head, 19, { TextXAlignment = RIGHT, TextColor3 = C.dim, ZIndex = 8 })
+			UI.text(f, x + 234 + i * 62, 94, 52, 34, head, 19, { TextXAlignment = RIGHT, TextColor3 = C.dim, ZIndex = 8 })
 		end
 		for i = 1, 15 do
 			local y = 134 + (i - 1) * 46
 			local row = UI.box(f, x, y, 540, 42, { BackgroundColor3 = C.panel, BackgroundTransparency = 0.35, ZIndex = 8 })
-			local r = { frame = row, name = UI.text(row, 14, 0, 290, 42, "", 22, { ZIndex = 8, TextTruncate = Enum.TextTruncate.AtEnd }), cells = {} }
+			local r = { frame = row, name = UI.text(row, 14, 0, 278, 42, "", 22, { ZIndex = 8, TextTruncate = Enum.TextTruncate.AtEnd }), cells = {} }
 			for j = 1, 4 do
-				r.cells[j] = UI.text(row, 250 + j * 62, 0, 52, 42, "", 21, { FontFace = F.mono, TextXAlignment = RIGHT, ZIndex = 8 })
+				r.cells[j] = UI.text(row, 234 + j * 62, 0, 52, 42, "", 21, { FontFace = F.mono, TextXAlignment = RIGHT, ZIndex = 8 })
 			end
 			scores[team][i] = r
 		end

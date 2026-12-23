@@ -182,10 +182,14 @@ end
 
 local reticles = {}
 
+local net
+local frames, frameTime = 0, 0
 local function buildText()
 	local info = UI.new("Frame", { Size = UDim2.fromOffset(420, 90), Position = UDim2.new(1, -44, 0, 36), AnchorPoint = Vector2.new(1, 0), BackgroundTransparency = 1, ZIndex = 5, Parent = root })
 	stamp = UI.text(info, 0, 0, 420, 26, "", 21, { FontFace = UI.F.mono, TextXAlignment = Enum.TextXAlignment.Right, TextTransparency = 0.12, ZIndex = 5 })
 	unit = UI.text(info, 0, 27, 420, 24, "", 18, { FontFace = UI.F.mono, TextXAlignment = Enum.TextXAlignment.Right, TextTransparency = 0.25, ZIndex = 5 })
+	-- связь и частота кадров, левее даты
+	net = UI.text(root, 0, 0, 250, 52, "", 18, { Size = UDim2.fromOffset(250, 52), Position = UDim2.new(1, -372, 0, 36), AnchorPoint = Vector2.new(1, 0), FontFace = UI.F.mono, TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top, TextTransparency = 0.2, ZIndex = 5 })
 	rec = UI.new("Frame", { Size = UDim2.fromOffset(120, 26), Position = UDim2.fromOffset(44, 36), BackgroundTransparency = 1, ZIndex = 5, Parent = root })
 	UI.new("Frame", { Name = "Dot", Size = UDim2.fromOffset(13, 13), Position = UDim2.fromOffset(0, 7), BackgroundColor3 = UI.C.red, ZIndex = 5, Parent = rec })
 	UI.text(rec, 24, 0, 90, 26, "REC", 21, { FontFace = UI.F.mono, ZIndex = 5 })
@@ -254,6 +258,18 @@ function BodyCam.step(dt: number)
 	local daze = Vitals.daze(State.char)
 	local wave = daze * (5 + 4 * math.sin(os.clock() * 1.7))
 	blur.Size = math.clamp(haze * 18 + pain * 5 + math.max(0, stress - 0.75) * 6 + wave + Optic.blur, 0, 24)
+
+	-- Связь: среднее за полсекунды, чтобы цифры не мельтешили
+	frames += 1
+	frameTime += dt
+	if frameTime >= 0.5 then
+		local fps = math.round(frames / frameTime)
+		local ping = math.round(Players.LocalPlayer:GetNetworkPing() * 1000)
+		local server = State.match:GetAttribute("ServerFps") or 0
+		net.Text = Lang.f("ПИНГ %d мс\nКАДРЫ %d · СЕРВЕР %d", ping, fps, server)
+		net.TextColor3 = if ping > 180 or fps < 28 or (server > 0 and server < 40) then UI.C.red elseif ping > 110 or fps < 45 or (server > 0 and server < 52) then UI.C.T else UI.C.text
+		frames, frameTime = 0, 0
+	end
 
 	-- Запись
 	local now = DateTime.now()

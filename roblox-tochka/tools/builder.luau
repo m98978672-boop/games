@@ -269,6 +269,13 @@ function Builder:barrel(x, z, liquid, o)
 	self.parts[n - 2].p[2] = y + 1.85 + self.oy
 	self.parts[n - 1].p[2] = y + 1.2 + self.oy
 	self.parts[n].p[2] = y + 2.5 + self.oy
+	if liquid == "Fuel" then -- ромб «огнеопасно» с двух сторон
+		for _, s in { -1, 1 } do
+			self:box(x, y + 1.42, z + s * 1.262, 0.86, 0.86, 0.03, "signWhite", { rz = 45, collide = false, shadow = false })
+			self:box(x, y + 1.47, z + s * 1.276, 0.76, 0.76, 0.03, "signRed", { rz = 45, collide = false, shadow = false })
+			self:box(x, y + 1.45, z + s * 1.29, 0.8, 0.8, 0.03, "signWhite", { collide = false, shadow = false, t = 1, text = { "🔥", if s > 0 then "Back" else "Front", { 255, 255, 255 } } })
+		end
+	end
 end
 
 -- Труба вдоль X или Z

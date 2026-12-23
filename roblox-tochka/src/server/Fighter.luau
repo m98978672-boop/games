@@ -6,6 +6,7 @@ local Rig = require(Shared.Rig)
 local GunModels = require(Shared.GunModels)
 local Pose = require(Shared.Pose)
 local Vitals = require(Shared.Vitals)
+local Trauma = require(script.Parent.Trauma)
 local Entities = require(script.Parent.Entities)
 local AntiCheat = require(script.Parent.AntiCheat)
 
@@ -61,6 +62,8 @@ function Fighter.spawn(ent, at: CFrame)
 		char:SetAttribute(zone, 0)
 		ent.wounds[zone] = 0
 	end
+	ent.char = char
+	Trauma.reset(ent)
 	for _, part in char:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CollisionGroup = "Characters"

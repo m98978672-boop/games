@@ -13,6 +13,8 @@ local function mats(extra)
 		crateEdge = { { 112, 78, 46 }, "Wood" },
 		barrelBlue = { { 52, 92, 128 }, "Metal" },
 		barrelRed = { { 162, 58, 40 }, "Metal" },
+		signRed = { { 186, 30, 26 }, "SmoothPlastic" },
+		signWhite = { { 232, 230, 222 }, "SmoothPlastic" },
 		barrelDark = { { 62, 64, 62 }, "Metal" },
 		pipe = { { 128, 118, 104 }, "Metal" },
 		pipeRed = { { 146, 62, 46 }, "Metal" },

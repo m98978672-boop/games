@@ -4,6 +4,7 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Pose = require(Shared.Pose)
 local Rig = require(Shared.Rig)
@@ -18,6 +19,7 @@ local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local Tracers = require(script.Parent.Tracers)
 local Ragdoll = require(script.Parent.Ragdoll)
+local Wounds = require(script.Parent.Wounds)
 
 local Characters = {}
 local actors: { [Model]: any } = {}
@@ -85,6 +87,7 @@ local function bind(char: Model)
 		grounded = true,
 	}
 	actors[char] = actor
+	Wounds.watch(char)
 	char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
 		reloadSounds(actor)
 	end)
@@ -216,10 +219,11 @@ local function animate(actor, dt: number)
 		busy = (char:GetAttribute("Busy") or "") ~= "",
 		gun = if gunId and gunId ~= "" and not out then GunModels.points(gunId) else nil,
 	})
+	local bent = Wounds.bent(char, actor.speed, actor.phase)
 	for name, cf in Pose.transforms(pose) do
 		local motor = actor.joints[name]
 		if motor then
-			motor.Transform = cf
+			motor.Transform = if bent and bent[name] then cf * bent[name] else cf
 		end
 	end
 	if own then
@@ -231,7 +235,7 @@ local function animate(actor, dt: number)
 		actor.moanAt = now + 5 + math.random() * 6
 		if out then
 			-- слабеет: стонет всё реже и тише, иногда срывается на крик
-			local left = math.clamp((attr("Out") - workspace:GetServerTimeNow()) / 17, 0, 1)
+			local left = math.clamp((attr("Out") - workspace:GetServerTimeNow()) / Config.Care.Fade, 0, 1)
 			actor.moanAt = now + 1.6 + (1 - left) * 2 + math.random() * 1.6
 			local roll = math.random()
 			Audio.voice(char, if roll < 0.22 * left then "pain" elseif roll < 0.4 then "cough" else "moan", (0.45 + left * 0.75) * (0.7 + math.random() * 0.6))
@@ -257,6 +261,7 @@ function Characters.muzzle(char: Model): CFrame?
 end
 
 function Characters.step(dt: number)
+	Wounds.step(dt)
 	local eye = workspace.CurrentCamera.CFrame
 	for char, actor in actors do
 		if not char.Parent or not actor.root.Parent then
@@ -281,7 +286,6 @@ end
 local ZONE_FX = { Head = 1.4, Chest = 1.1, Stomach = 1.2, ArmL = 0.8, ArmR = 0.8, LegL = 0.9, LegR = 0.9 }
 
 function Characters.start()
-	Net.on("LastWords", Ragdoll.speak)
 	local folder = workspace:WaitForChild("Characters")
 	folder.ChildAdded:Connect(function(char)
 		task.spawn(bind, char)
@@ -317,6 +321,9 @@ function Characters.start()
 		Audio.at(entry, pos, { max = 120, min = 7 })
 		if armored then
 			FX.sparks(pos, -dir)
+		end
+		if char and char.Parent then
+			Wounds.crater(char, part, pos, dir, amount, armored)
 		end
 		local k = ZONE_FX[zone] or 1
 		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((2 + amount / 9) * k), 9)

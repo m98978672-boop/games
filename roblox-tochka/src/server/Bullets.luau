@@ -13,6 +13,7 @@ local Entities = require(script.Parent.Entities)
 local Hitbox = require(script.Parent.Hitbox)
 local Damage = require(script.Parent.Damage)
 local Smash = require(script.Parent.Smash)
+local Tanks = require(script.Parent.Tanks)
 
 local Bullets = {}
 
@@ -122,7 +123,14 @@ local function advance(b, dt: number)
 			b.dead = true
 			return
 		elseif wall then
-			Smash.hit(wall.Instance, wall.Position, dir, b.def.Damage * b.energy)
+			local force = b.def.Damage * b.energy
+			local vessel = Tanks.of(wall.Instance)
+			Smash.hit(wall.Instance, wall.Position, dir, force)
+			if vessel then
+				Tanks.hit(wall.Instance, wall.Position, wall.Normal, force, b.ent)
+			elseif wall.Normal.Y > 0.7 then
+				Tanks.graze(wall.Position, b.ent)
+			end
 			local what, power, thick = Ballistics.interact(wall, dir, b.power, b.seed + b.bounces, b.rico)
 			b.bounces += 1
 			if what == "ricochet" then
@@ -140,6 +148,9 @@ local function advance(b, dt: number)
 				b.energy *= math.clamp(0.35 + power / b.def.Pen * 0.65, 0.3, 1)
 				b.power = power
 				from = wall.Position + dir * (thick + 0.03)
+				if vessel then -- прошла насквозь: с другой стороны такая же дыра
+					Tanks.hit(wall.Instance, from, dir, force * 0.8, b.ent)
+				end
 				if (from - wall.Position).Magnitude > (to - wall.Position).Magnitude then
 					to = from
 				end

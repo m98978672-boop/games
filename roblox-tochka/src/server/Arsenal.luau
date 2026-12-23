@@ -460,7 +460,7 @@ function Arsenal.botBuy(ent)
 			return def.IsVest
 		end)
 	end
-	if ent.bandages < 1 and ent.money >= 200 and math.random() < 0.6 then
+	if ent.bandages < 1 and ent.money >= 200 and math.random() < 0.85 then
 		Arsenal.buy(ent, "BANDAGE")
 	end
 	for _, id in order[6] do -- гранаты на сдачу
