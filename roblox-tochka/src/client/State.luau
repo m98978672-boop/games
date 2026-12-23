@@ -54,6 +54,7 @@ local State = {
 
 	pilot = false, -- летит FPV-дрон: ходьба и оружие отключены
 	menu = true, -- открыто лобби
+	free = false, -- на экране кнопки: курсор отпущен
 	buy = false,
 	chat = false, -- панель быстрого чата
 	typing = false,
@@ -104,7 +105,7 @@ end
 
 -- Мышь и клавиши заняты окном
 function State.blocked(): boolean
-	return State.menu or State.buy or State.typing
+	return State.menu or State.buy or State.typing or State.free
 end
 
 function State.attr(name: string): number

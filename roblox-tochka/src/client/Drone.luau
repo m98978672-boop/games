@@ -220,7 +220,7 @@ end
 
 function Drone.start()
 	local root
-	root, screen = UI.screen("Drone", 11)
+	root, screen = UI.screen("Drone", 11, 760)
 	screen.Enabled = false
 	noise = UI.new("Frame", { Size = UDim2.new(2, 0, 2, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = root })
 	bars = {}
@@ -233,7 +233,7 @@ function Drone.start()
 	end
 	info = UI.text(root, 0, 0, 1100, 34, "", 24, { Position = UDim2.new(0.5, 0, 1, -110), AnchorPoint = Vector2.new(0.5, 1), TextXAlignment = mid, FontFace = F.mono })
 	UI.text(root, 0, 0, 1100, 30, "ЛКМ — подрыв. Столкновение тоже взрывает. WASD, пробел и Ctrl — полёт", 20, { Position = UDim2.new(0.5, 0, 1, -76), AnchorPoint = Vector2.new(0.5, 1), TextXAlignment = mid })
-	local hud = UI.screen("DroneBadge", 11)
+	local hud = UI.screen("DroneBadge", 11, 700)
 	markRoot = UI.screen("DroneMarks", 9)
 	badge = UI.new("TextButton", { Size = UDim2.fromOffset(300, 46), Position = UDim2.new(1, -48, 0.5, 60), AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.2, Text = "N — поднять FPV-дрон", TextSize = 22, FontFace = F.bold, Visible = false, Parent = hud })
 	badge.Activated:Connect(Drone.launch)

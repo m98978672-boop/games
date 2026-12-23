@@ -38,7 +38,7 @@ function Yield.press()
 end
 
 function Yield.start()
-	local root = UI.screen("Yield", 12)
+	local root = UI.screen("Yield", 12, 760)
 	black = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = UI.C.black, BackgroundTransparency = 1, Parent = root })
 	Net.on("Blackout", function(len: number)
 		local char = State.char

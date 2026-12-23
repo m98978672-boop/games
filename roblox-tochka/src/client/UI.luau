@@ -127,18 +127,37 @@ function UI.text(parent, x, y, w, h, text, size, props)
 	return UI.new("TextLabel", props)
 end
 
-local roots = {}
-local function fit()
+--[[
+	Телефон. Экран физически маленький, поэтому виртуальная высота там меньше: всё крупнее,
+	а окна, которым это тесно, прокручиваются или раскладываются иначе. Экран без своей
+	высоты остаётся в сетке 1080, зато буквы на нём крупнее.
+]]
+local function viewSize(): Vector2
 	local camera = workspace.CurrentCamera
-	local view = if camera then camera.ViewportSize else Vector2.new(1920, 1080)
-	local s = math.clamp(math.min(view.Y / 1080, view.X / 1500), 0.4, 2)
+	return if camera then camera.ViewportSize else Vector2.new(1920, 1080)
+end
+for _ = 1, 40 do -- в первый миг размер окна ещё не известен
+	if viewSize().X > 10 then
+		break
+	end
+	task.wait(0.05)
+end
+UI.compact = math.min(viewSize().X, viewSize().Y) < 600
+
+local roots = {}
+local lows = {}
+local function fit()
+	local view = viewSize()
 	for root, scale in roots do
+		local low = if UI.compact then lows[root] else nil
+		local s = if low then math.max(0.3, math.min(view.Y / low, view.X / (low * 1.6))) else math.clamp(math.min(view.Y / 1080, view.X / 1500), if UI.compact then 0.3 else 0.4, 2)
 		scale.Scale = s
 		root.Size = UDim2.fromScale(1 / s, 1 / s)
 	end
 end
 
-function UI.screen(name: string, order: number): (any, any)
+-- low — виртуальная высота на телефоне
+function UI.screen(name: string, order: number, low: number?): (any, any)
 	local screen = Instance.new("ScreenGui")
 	screen.Name = name
 	screen.DisplayOrder = order
@@ -150,6 +169,7 @@ function UI.screen(name: string, order: number): (any, any)
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
 	roots[root] = scale
+	lows[root] = low
 	fit()
 	return root, screen
 end
@@ -159,7 +179,23 @@ function UI.scale(root: any): number
 	return if roots[root] then roots[root].Scale else 1
 end
 
+-- Мелкие буквы крупнее, и у тех надписей, что появятся позже
+function UI.larger(frame: any, k: number)
+	local function grow(d)
+		if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.TextSize <= 26 then
+			d.TextSize *= k
+		end
+	end
+	for _, d in frame:GetDescendants() do
+		grow(d)
+	end
+	frame.DescendantAdded:Connect(grow)
+end
+
 function UI.watch()
+	pcall(function()
+		gui.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	end)
 	local camera = workspace.CurrentCamera
 	if camera then
 		camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)

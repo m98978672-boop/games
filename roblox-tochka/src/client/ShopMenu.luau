@@ -96,6 +96,10 @@ local function drawSkins()
 		UI.box(row, 0, 0, 6, 45, { BackgroundColor3 = rarity.Color })
 		UI.text(row, 20, 0, 230, 45, name, 21, { Raw = true, FontFace = F.bold })
 		UI.text(row, 250, 0, 160, 45, rarity.Name, 17, { TextColor3 = rarity.Color })
+		local kills = data.tally and data.tally[skin]
+		if kills then
+			UI.text(row, 370, 0, 66, 45, "×" .. kills, 17, { Raw = true, FontFace = F.mono, TextXAlignment = RIGHT, TextColor3 = C.dim })
+		end
 		if own then
 			act(row, 440, 5, 190, 35, if worn then "Снять" else "Надеть", not worn, function()
 				Net.send("Shop", "Wear", skin)

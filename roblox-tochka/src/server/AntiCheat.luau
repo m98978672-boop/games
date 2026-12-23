@@ -66,6 +66,7 @@ local function profile(player: Player)
 			lastShot = 0,
 			gone = false,
 			log = {},
+			kinds = {},
 			trace = 0,
 			saw = setmetatable({}, { __mode = "k" }),
 			worst = 0,
@@ -127,13 +128,31 @@ function AntiCheat.flag(player: Player, reason: string, points: number)
 		return
 	end
 	local p = profile(player)
+	-- Одинаковые мелкие подозрения подряд значат мало: так выглядит плохая связь
+	local seen = p.kinds[reason] or 0
+	p.kinds[reason] = seen + 1
+	if points < 26 and seen >= 6 then
+		points *= 0.5
+	end
 	p.score += points
 	table.insert(p.log, 1, reason)
 	p.log[13] = nil
 	warn(("[Античит] %s: %s, +%.1f, всего %.0f"):format(player.Name, reason, points, p.score))
-	if p.score >= settings.BanScore then
+	--[[
+		Бан — только по твёрдой улике (приманка, подмена на клиенте, поддельный ответ) или когда
+		сошлись три разных подозрения. По одному косвенному признаку, даже повторившемуся,
+		игрока самое большее отключают от сервера, а сильных игроков не трогают вовсе.
+	]]
+	local kinds = 0
+	for _ in p.kinds do
+		kinds += 1
+	end
+	if points >= 40 then
+		p.proof = true
+	end
+	if p.score >= settings.BanScore and (p.proof or kinds >= 3) then
 		punish(player, p, true, reason)
-	elseif p.score >= settings.KickScore then
+	elseif p.score >= settings.KickScore and (p.proof or kinds >= 2 or p.score >= settings.BanScore) then
 		punish(player, p, false, reason)
 	end
 end
@@ -261,7 +280,9 @@ local function checkMotion(ent, now: number)
 	local vest = Weapons.vest(ent.vest)
 	local weight = (if def then def.Weight else 1) * (if vest then vest.Weight else 1)
 	local top = math.max(Vitals.speed(ent.char, weight, { sprint = true }), 4)
-	p.budget = math.min(p.budget + top * 1.22 * dt, top * 1.3 + 4) - flat
+	-- при плохой связи движение приходит рывками: запас растёт вместе с задержкой
+	local lag = math.clamp(player:GetNetworkPing() * 4, 0, 2)
+	p.budget = math.min(p.budget + top * 1.22 * dt, top * (1.3 + lag) + 4) - flat
 	local clean = true
 	if p.budget < -5 then
 		AntiCheat.flag(player, if flat > 25 then "телепорт" else "скорость", if flat > 25 then 18 else 7)
@@ -333,7 +354,7 @@ function AntiCheat.shot(ent, origin: Vector3, dir: Vector3, sentAt: number): boo
 	p.lastShot = sentAt
 
 	local root = ent.root
-	local eye = root.Position + Pose.eye(ent.crouchK, ent.downK)
+	local eye = Pose.eyeAt(root, ent.crouchK, ent.downK, ent.leanK) -- с наклоном: из-за угла стреляют честно
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	local allowed = 3.4 + math.min(speed, 30) * (0.18 + player:GetNetworkPing())
 	if (origin - eye).Magnitude > allowed then
@@ -374,9 +395,9 @@ function AntiCheat.hit(player: Player, zone: string, killed: boolean)
 		end
 		if before then
 			local angle = math.deg(math.acos(math.clamp(before.dir:Dot(p.look[n].dir), -1, 1)))
-			if angle > 40 then
+			if angle > 50 then
 				p.snaps += 1
-				if p.snaps >= 4 then
+				if p.snaps >= 7 then
 					AntiCheat.flag(player, "рывки прицела в голову", 26)
 					p.snaps = 1
 				end
@@ -420,10 +441,10 @@ local function checkTrace(ent, now: number, dt: number)
 		end
 	end
 	-- случайно навестись на бегущего за стеной можно на миг, но не на секунды подряд
-	p.trace = math.max(0, p.trace + (if caught then dt else -dt * 0.12))
-	if p.trace > 2.6 then
+	p.trace = math.max(0, p.trace + (if caught then dt else -dt * 0.3))
+	if p.trace > 3.4 then
 		p.trace = 0.8
-		AntiCheat.flag(ent.player, "ведёт врага сквозь стену", 30)
+		AntiCheat.flag(ent.player, "ведёт врага сквозь стену", 22)
 	end
 end
 
@@ -515,9 +536,16 @@ function AntiCheat.start()
 		end
 	end
 	task.spawn(function()
+		local before = os.clock()
 		while true do
 			task.wait(0.2)
 			local now = os.clock()
+			if now - before > 0.6 then -- сервер запнулся: замеры врут у всех сразу
+				for _, p in profiles do
+					p.last = nil
+				end
+			end
+			before = now
 			for _, ent in table.clone(Entities.list) do
 				if ent.player and ent.player.Parent then
 					local p = profile(ent.player)

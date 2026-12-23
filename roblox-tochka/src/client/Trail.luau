@@ -39,7 +39,7 @@ local function build()
 		end
 		arrows[i] = pair
 	end
-	tagRoot = UI.screen("Trail", 9)
+	tagRoot = UI.screen("Trail", 9, 760)
 	tag = UI.box(tagRoot, 0, 0, 230, 44, { AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Visible = false })
 	tagText = UI.text(tag, 0, 0, 230, 44, "", 20, { FontFace = UI.F.bold, TextColor3 = COLOR, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0.6 })
 end

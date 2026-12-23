@@ -145,7 +145,10 @@ getmetatable(RunService).__index = (function(old)
 	end
 end)(getmetatable(RunService).__index)
 
-if process.args[7] == "touch" then
+if process.args[7] == "touch" or process.args[7] == "phone" then
+	if process.args[7] == "phone" then -- телефон: снимки интерфейса в его размере
+		Engine.workspace.CurrentCamera.ViewportSize = Vector2.new(844, 390)
+	end
 	local input = Engine.service("UserInputService")
 	input._props.TouchEnabled = true
 	input._props.KeyboardEnabled = false
@@ -289,6 +292,22 @@ if process.args[7] == "buttons" or process.args[7] == "touch" then
 end
 if DUMP then
 	fs.writeFile(DUMP .. "-menu.json", serde.encode("json", require("./dump").gui(playerGui)))
+	for name, tab in { quests = "Задания", ideas = "Идеи", settings = "Настройки", shop = "Магазин" } do
+		click(tab)
+		for _ = 1, 20 do
+			Engine.step(1 / 60)
+		end
+		if name == "ideas" then
+			local list = {}
+			for i, id in { "1.1.1", "2.5.1", "1.3.4" } do
+				list[i] = { id = id, v = 40 - i * 7, by = "Игрок " .. i, dev = if i == 2 then 1 else nil, mine = i == 1 }
+			end
+			net.Board:FireAllClients(list, true)
+		end
+		Engine.step(1 / 5)
+		Engine.step(1 / 60)
+		fs.writeFile(DUMP .. "-" .. name .. ".json", serde.encode("json", require("./dump").gui(playerGui)))
+	end
 	click("Арсенал")
 	for _ = 1, 90 do
 		Engine.step(1 / 60)

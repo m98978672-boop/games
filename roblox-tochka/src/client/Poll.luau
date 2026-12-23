@@ -41,7 +41,7 @@ end
 local function open()
 	local own = guess()
 	local root
-	root, screen = UI.screen("Poll", 60)
+	root, screen = UI.screen("Poll", 60, 740)
 	local shade = UI.new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.back, BackgroundTransparency = 0.04, Parent = root })
 	local f = UI.new("Frame", { Size = UDim2.fromOffset(960, 720), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Parent = shade })
 	local MID = Enum.TextXAlignment.Center

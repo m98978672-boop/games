@@ -95,7 +95,7 @@ local function sendTyped(text: string)
 end
 
 function QuickChat.start()
-	root, screen = UI.screen("QuickChat", 14)
+	root, screen = UI.screen("QuickChat", 14, 700)
 	State.Menu:Connect(function(open)
 		screen.Enabled = not open
 		if open then

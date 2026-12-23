@@ -209,9 +209,7 @@ function Shop.tally(ent, gun: string)
 	if skin then
 		local n = (data.tally[skin] or 0) + 1
 		data.tally[skin] = n
-		if ent.char then
-			ent.char:SetAttribute("Tally", n)
-		end
+		Profile.changed(ent.player)
 	end
 end
 

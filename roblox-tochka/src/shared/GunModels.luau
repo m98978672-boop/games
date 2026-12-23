@@ -1020,6 +1020,7 @@ local function bands(p, finish, seed: number): { any }
 			cf *= CFrame.new(0, p.size.Y * (if i % 2 == 0 then 0.203 else -0.203), 0)
 		end
 		local part = make({ group = "Band", size = size, color = list[(seed + i) % #list + 1], material = if finish.glow then Mat.Neon else p.material, transparency = 0, shape = "Block" }, false)
+		part.Name = "Band"
 		part.Anchored = true
 		table.insert(out, { part = part, group = p.group, cf = cf, size = size })
 	end
@@ -1032,6 +1033,7 @@ function GunModels.world(id: string, opticKind: string?, skin: string?): Model
 	local model = Instance.new("Model")
 	model.Name = "Gun"
 	model:SetAttribute("Id", id)
+	model:SetAttribute("Skin", skin)
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"
 	handle.Size = Vector3.new(0.1, 0.1, 0.1)
@@ -1056,6 +1058,16 @@ function GunModels.world(id: string, opticKind: string?, skin: string?): Model
 		weld.C0 = p.cf
 		weld.Parent = part
 		part.Parent = model
+		if finish and finish.live and p.size.Z > 0.45 then -- редкий облик узнают и со стороны
+			for _, b in bands(p, finish, #model:GetChildren()) do
+				b.part.Anchored = false
+				b.part.CFrame = handle.CFrame * b.cf
+				local hold = Instance.new("Weld")
+				hold.Part0, hold.Part1, hold.C0 = handle, b.part, b.cf
+				hold.Parent = b.part
+				b.part.Parent = model
+			end
+		end
 	end
 	local muzzle = Instance.new("Attachment")
 	muzzle.Name = "Muzzle"
@@ -1064,11 +1076,14 @@ function GunModels.world(id: string, opticKind: string?, skin: string?): Model
 	return model
 end
 
+GunModels.made = function(_model: Model) end -- клиент подключает сюда живые облики
+
 -- Модель для вида от первого лица: детали закреплены, их двигает ViewModel.
 function GunModels.view(id: string, opticKind: string?, skin: string?): (Model, { any })
 	local _, finish = Skins.parse(skin)
 	local model = Instance.new("Model")
 	model.Name = "ViewGun"
+	model:SetAttribute("Skin", skin)
 	local out = {}
 	for _, p in GunModels.parts(id, opticKind) do
 		local part = make(p, false)
@@ -1081,6 +1096,7 @@ function GunModels.view(id: string, opticKind: string?, skin: string?): (Model, 
 			table.insert(out, b)
 		end
 	end
+	GunModels.made(model)
 	return model, out
 end
 

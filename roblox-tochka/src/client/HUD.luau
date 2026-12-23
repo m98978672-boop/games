@@ -17,6 +17,7 @@ local Carry = require(script.Parent.Carry)
 local Yield = require(script.Parent.Yield)
 local Lang = require(Shared.Lang)
 
+local Skins = require(Shared.Skins)
 local HUD = {}
 
 local C, F = UI.C, UI.F
@@ -213,6 +214,11 @@ local function stepAmmo()
 		end
 	end
 	ammo.name.Text = Lang.t(def.Name)
+	local _, finish = Skins.parse(item.skin)
+	if finish then -- облик и сколько врагов им выбито
+		local n = (State.tally or {})[item.skin] or 0
+		ammo.name.Text ..= ` · {Lang.t(finish[1])}` .. (if n > 0 then ` · {n}` else "")
+	end
 	if def.Class == "Bomb" then
 		ammo.mag.Text, ammo.rest.Text = "", ""
 		ammo.mode.Text = Lang.t("Держите F на точке А или Б")
@@ -605,6 +611,25 @@ local function stepSpectator()
 	end
 end
 
+-- Один с ботами: матч можно начать сначала или уйти, никого не подводя
+local alone = {} :: any
+local function buildAlone()
+	local f = UI.box(root, 0, 0, 620, 96, { Position = UDim2.new(0.5, 0, 0.32, 226), AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 1, Visible = false })
+	alone.frame = f
+	for i, b in { { "Начать заново", "Again", C.T, Color3.fromRGB(24, 18, 12) }, { "В меню", "Leave", C.raised, C.text } } do
+		local key = UI.new("TextButton", { Position = UDim2.fromOffset((i - 1) * 315, 0), Size = UDim2.fromOffset(305, 62), Text = b[1], TextSize = 26, FontFace = F.bold, BackgroundTransparency = 0, BackgroundColor3 = b[3], TextColor3 = b[4], Parent = f })
+		key.Activated:Connect(function()
+			Audio.ui("click")
+			Net.send(b[2])
+		end)
+	end
+	UI.text(f, 0, 68, 620, 26, "В матче только вы и боты", 18, { TextXAlignment = MID, TextColor3 = C.dim })
+end
+local function stepAlone()
+	alone.frame.Visible = State.current() == "MatchEnd" and State.match:GetAttribute("Alone") == true
+	State.free = alone.frame.Visible
+end
+
 function HUD.step(dt: number)
 	screen.Enabled = not State.menu
 	if State.menu then
@@ -618,10 +643,11 @@ function HUD.step(dt: number)
 	stepUse()
 	stepScores()
 	stepSpectator()
+	stepAlone()
 end
 
 function HUD.start()
-	root, screen = UI.screen("HUD", 10)
+	root, screen = UI.screen("HUD", 10, 720)
 	buildTop()
 	buildBody()
 	buildAmmo()
@@ -632,6 +658,25 @@ function HUD.start()
 	buildScores()
 	buildSpectator()
 	buildFate()
+	buildAlone()
+	if UI.compact then
+		-- телефон: снизу большие пальцы, поэтому жизнь уходит наверх, патроны — в середину низа
+		local function shrink(f, k: number)
+			local scale = Instance.new("UIScale")
+			scale.Scale = k
+			scale.Parent = f
+		end
+		body.frame.AnchorPoint, body.frame.Position = Vector2.zero, UDim2.fromOffset(16, 84)
+		shrink(body.frame, 0.72)
+		ammo.frame.AnchorPoint, ammo.frame.Position = Vector2.new(0.5, 1), UDim2.new(0.5, -90, 1, -8)
+		shrink(ammo.frame, 0.7)
+		shrink(scores.frame, 0.8)
+		shrink(banner.frame, 0.86)
+		banner.frame.Position = UDim2.new(0.5, 0, 0, 130)
+		use.frame.Position = UDim2.new(0.5, 0, 0.5, 90)
+		shrink(feed, 0.8)
+		feed.Position = UDim2.new(1, -16, 0, 84)
+	end
 	State.Spawned:Connect(function()
 		fate.bornAt = State.now()
 	end)

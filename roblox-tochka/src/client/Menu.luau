@@ -23,6 +23,7 @@ local Minimap = require(script.Parent.Minimap)
 
 local Lang = require(Shared.Lang)
 local Poll = require(script.Parent.Poll)
+local Desk = require(script.Parent.Desk)
 
 local Menu = {}
 
@@ -489,6 +490,27 @@ local function buildSettings(page)
 	toggle("marks", "Отметки попаданий")
 	toggle("bob", "Качание камеры", "Выключите, если укачивает")
 	toggle("fluids", "Капли от попаданий", "Без них вместо капель — пыль")
+	-- графика: на «авто» игра сама следит за частотой кадров
+	local GRAPHICS, NAMES = { "auto", "low", "mid", "high" }, { auto = "Авто", low = "Низкая", mid = "Средняя", high = "Высокая" }
+	local g = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
+	UI.text(g, 22, 8, 240, 30, "Графика", 22, {})
+	UI.text(g, 22, 36, 300, 24, "Авто — под ваше устройство", 16, { TextColor3 = C.dim })
+	local level = UI.text(g, 270, 0, 190, 68, "", 22, { TextXAlignment = Enum.TextXAlignment.Center })
+	local function drawLevel()
+		level.Text = Lang.t(NAMES[State.settings.graphics] or "Авто")
+	end
+	for i, d in { -1, 1 } do
+		button(g, 470 + (i - 1) * 80, 10, 72, 48, if d < 0 then "<" else ">", 30, { BackgroundColor3 = C.line }, function()
+			local at = table.find(GRAPHICS, State.settings.graphics) or 1
+			State.settings.graphics = GRAPHICS[(at - 1 + d) % #GRAPHICS + 1]
+			drawLevel()
+			changed()
+		end)
+	end
+	drawLevel()
+	State.Settings:Connect(drawLevel)
+	table.insert(Lang.changed, drawLevel)
+	y += 76
 	-- язык: стрелки перебирают список, выбор сразу виден и уходит в профиль
 	local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
 	UI.text(f, 22, 0, 200, 68, "Язык", 22, {})
@@ -528,6 +550,10 @@ local function select(name: string)
 	refreshStats()
 	if name == "Shop" then
 		ShopMenu.open()
+	end
+	Desk.open(name)
+	if panel:IsA("ScrollingFrame") then
+		(panel :: any).CanvasPosition = Vector2.zero
 	end
 end
 table.insert(Lang.changed, function()
@@ -587,7 +613,7 @@ end
 
 function Menu.start()
 	stage = workspace:WaitForChild("Lobby", 10)
-	root, screen = UI.screen("Menu", 20)
+	root, screen = UI.screen("Menu", 20, 700)
 
 	-- мягкое затемнение под текстом слева и панелью справа
 	for _, side in { { 0, 0, 0 }, { 1, 1, 180 } } do
@@ -598,27 +624,47 @@ function Menu.start()
 		g.Parent = shade
 	end
 
-	UI.text(root, 84, 78, 700, 130, Config.Title, 132, { FontFace = F.bold })
-	UI.text(root, 90, 208, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед, в режиме 15 на 15 — до шести.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	for i, tab in { { "Play", "Матч" }, { "Arsenal", "Арсенал" }, { "Shop", "Магазин" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
-		local b = button(root, 84, 300 + (i - 1) * 66, 380, 58, tab[2], 38, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
+	UI.text(root, if UI.compact then 60 else 84, if UI.compact then 14 else 66, 700, if UI.compact then 64 else 130, Config.Title, if UI.compact then 60 else 132, { FontFace = F.bold })
+	UI.text(root, 90, 196, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед, в режиме 15 на 15 — до шести.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Visible = not UI.compact })
+	for i, tab in { { "Play", "Матч" }, { "Quests", "Задания" }, { "Arsenal", "Арсенал" }, { "Shop", "Магазин" }, { "Ideas", "Идеи" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
+		local small = UI.compact
+		local b = button(root, if small then 60 else 84, if small then 86 + (i - 1) * 54 else 290 + (i - 1) * 54, 380, 50, tab[2], if small then 32 else 34, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
 			select(tab[1])
 		end)
-		UI.box(b, -22, 11, 6, 36, { Name = "Bar", BackgroundColor3 = C.T })
+		UI.box(b, -22, 8, 6, 34, { Name = "Bar", BackgroundColor3 = C.T })
 		tabs[tab[1]] = b
 	end
-	local leave = button(root, 84, 640, 260, 48, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
+	local leaveY = if UI.compact then 474 else 676
+	local leave = button(root, if UI.compact then 60 else 84, leaveY, 220, 46, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
 		Net.send("Leave")
 	end)
-	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Ctrl — бег, Shift — присесть, C — лечь, Alt — тихий шаг\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt в прицеле — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь раненому, G — выбросить\nX — осмотр или тащить тело, V — рация, B — закупка\nTab — таблица, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
+	local again = button(root, if UI.compact then 290 else 314, leaveY, 220, 46, "Начать заново", 22, { BackgroundTransparency = 0.4 }, function()
+		Net.send("Again")
+	end)
+	UI.text(root, 90, 740, 620, 170, "WASD — ходьба, Ctrl — бег, Shift — присесть, C — лечь, Alt — тихий шаг\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt в прицеле — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь раненому, G — выбросить\nX — осмотр или тащить тело, V — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
-	panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
-	for _, id in { "Play", "Arsenal", "Shop", "Stats", "Settings" } do
-		pages[id] = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = panel })
+	if UI.compact then -- окну тесно: оно прокручивается пальцем
+		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 950), Parent = root })
+	else
+		panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
+	end
+	for _, id in { "Play", "Quests", "Arsenal", "Shop", "Ideas", "Stats", "Settings" } do
+		pages[id] = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), BackgroundTransparency = 1, Visible = false, Parent = panel })
 	end
 	buildPlay(pages.Play)
+	if UI.compact then
+		play.bar.AnchorPoint, play.bar.Position = Vector2.new(0, 1), UDim2.new(0, 60, 1, -10)
+		play.note.Position, play.note.TextXAlignment = UDim2.fromOffset(0, 94), Enum.TextXAlignment.Left
+		play.note.TextSize = 26
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.66
+		scale.Parent = play.bar
+	end
 	buildArsenal(pages.Arsenal)
 	ShopMenu.build(pages.Shop)
+	Desk.quests(pages.Quests)
+	Desk.ideas(pages.Ideas)
+	Desk.start()
 	buildStats(pages.Stats)
 	buildSettings(pages.Settings)
 
@@ -651,6 +697,7 @@ function Menu.start()
 	task.spawn(function()
 		while true do
 			leave.Visible = State.current() ~= "Lobby" and State.team() ~= nil
+			again.Visible = leave.Visible and State.match:GetAttribute("Alone") == true
 			task.wait(0.3)
 		end
 	end)

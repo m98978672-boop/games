@@ -101,7 +101,7 @@ function Hints.step(_dt: number)
 end
 
 function Hints.start()
-	local root = UI.screen("Hints", 12)
+	local root = UI.screen("Hints", 12, 760)
 	plate = UI.box(root, 48, 0, 470, 112, { Position = UDim2.new(0, 48, 0.5, -20), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.2, Visible = false })
 	stripe = UI.box(plate, 0, 0, 5, 112, { BackgroundColor3 = C.T })
 	title = UI.text(plate, 22, 10, 430, 32, "", 25, { FontFace = F.bold })

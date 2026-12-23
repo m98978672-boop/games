@@ -87,7 +87,7 @@ local function build(team: string)
 			local b = UI.new("TextButton", { Position = UDim2.fromOffset(0, 48 + (n - 1) * 98), Size = UDim2.fromOffset(230, 92), BackgroundTransparency = 0, BackgroundColor3 = C.panel, Parent = column })
 			local view = Preview.new(b, 26, 26, 200, 64)
 			Preview.show(view, id, team)
-			UI.text(b, 12, 4, 150, 24, def.Name, 18, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
+			UI.text(b, 12, 4, if UI.compact then 122 else 150, 24, def.Name, 18, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
 			local price = UI.text(b, 130, 4, 90, 24, "", 18, { TextXAlignment = Enum.TextXAlignment.Right })
 			UI.text(b, 12, 60, 24, 26, tostring(n), 18, { TextColor3 = C.dim })
 			b.MouseEnter:Connect(function()
@@ -201,7 +201,7 @@ function Buy.step()
 end
 
 function Buy.start()
-	root, screen = UI.screen("Buy", 15)
+	root, screen = UI.screen("Buy", 15, 985)
 	screen.Enabled = false
 	frame = UI.new("Frame", { Size = UDim2.fromOffset(1480, 960), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.06, Parent = root })
 	UI.text(frame, 30, 22, 400, 50, "Закупка", 38, { FontFace = F.bold })
@@ -214,6 +214,9 @@ function Buy.start()
 	detail.name = UI.text(box, 560, 18, 430, 44, "", 36, { FontFace = F.bold })
 	detail.spec = UI.text(box, 560, 66, 830, 28, "", 21, { TextColor3 = C.T })
 	detail.info = UI.text(box, 560, 100, 830, 76, "", 21, { TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextColor3 = C.dim })
+	if UI.compact then
+		UI.larger(frame, 1.35)
+	end
 end
 
 Buy.openedAt = openedAt

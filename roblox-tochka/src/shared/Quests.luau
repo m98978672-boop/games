@@ -111,7 +111,7 @@ function Quests.set(n: number): { Quest }
 		return cache[n]
 	end
 	local rng = Random.new(n * 7919 + 13)
-	local list, used, narrow = {}, {}, 0
+	local list, used, narrow, shots, own = {}, {}, 0, 0, 0
 	for i = 1, 5 + n % 3 do
 		local low, high = if i <= 2 then 1 elseif i <= 4 then 3 else 5, if i <= 2 then 2 elseif i <= 4 then 4 else 6
 		for _ = 1, 4000 do
@@ -119,9 +119,11 @@ function Quests.set(n: number): { Quest }
 			local tag = q and (if q.Deed == "Kill" then "Kill" .. q.Tool.Id .. q.Way.Kind else q.Deed)
 			local placed = q and (q.Way.Kind == "Map" or q.Way.Kind == "Mode")
 			-- не больше одного задания про карту или режим: набор проходится где угодно
-			if q and tag and q.Level >= low and q.Level <= high and not used[tag] and not (placed and narrow >= 1) then
+			if q and tag and q.Level >= low and q.Level <= high and not used[tag] and not (placed and narrow >= 1) and not (q.Deed == "Kill" and shots >= 3) and not (q.Tool.Kind == "Gun" and own >= 2) then
 				used[tag] = true
 				narrow += if placed then 1 else 0
+				shots += if q.Deed == "Kill" then 1 else 0
+				own += if q.Tool.Kind == "Gun" then 1 else 0
 				table.insert(list, q)
 				break
 			end
