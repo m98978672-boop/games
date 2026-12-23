@@ -26,6 +26,8 @@ local FALLOFF = {
 	Rifle = { 220, 700, 0.85 },
 }
 
+Bullets.struck = function(_part: Instance) end -- пуля попала в дрон, см. Drones
+
 local active = {}
 
 local params = RaycastParams.new()
@@ -115,6 +117,10 @@ local function advance(b, dt: number)
 				return
 			end
 			from = hit.pos + dir * 0.05
+		elseif wall and wall.Instance.Name == "Drone" then
+			Bullets.struck(wall.Instance)
+			b.dead = true
+			return
 		elseif wall then
 			Smash.hit(wall.Instance, wall.Position, dir, b.def.Damage * b.energy)
 			local what, power, thick = Ballistics.interact(wall, dir, b.power, b.seed + b.bounces, b.rico)

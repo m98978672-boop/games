@@ -1,0 +1,74 @@
+-- Вид карты сверху: дома, дороги, точки и базы. Данные готовит tools/mini.luau
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Mini = require(Shared.Mini) :: any
+local UI = require(script.Parent.UI)
+
+local Minimap = {}
+local C, F = UI.C, UI.F
+local STEP = 6
+
+local function rgb(n: number): Color3
+	return Color3.fromRGB(n // 65536, n // 256 % 256, n % 256)
+end
+
+function Minimap.new(parent, x: number, y: number, w: number, h: number): any
+	local frame = UI.box(parent, x, y, w, h, { BackgroundColor3 = Color3.fromRGB(16, 18, 18), ClipsDescendants = true })
+	return { frame = frame, w = w, h = h, id = nil }
+end
+
+function Minimap.show(view, id: string?)
+	if view.id == id then
+		return
+	end
+	view.id = id
+	if view.body then
+		view.body:Destroy()
+		view.body = nil
+	end
+	local data = id and Mini[id]
+	if not data then
+		return
+	end
+	local x0, z0, sx, sz = data.box[1], data.box[2], data.box[3], data.box[4]
+	local k = math.min((view.w - 12) / sx, (view.h - 12) / sz)
+	local body = Instance.new("Frame")
+	body.Size = UDim2.fromOffset(sx * k, sz * k)
+	body.AnchorPoint, body.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	body.BackgroundTransparency = 1
+	view.body = body
+	local list = data.parts
+	for i = 1, #list, STEP do
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromOffset((list[i] - x0) * k, (list[i + 1] - z0) * k)
+		f.Size = UDim2.fromOffset(math.max(1, list[i + 2] * k), math.max(1, list[i + 3] * k))
+		f.Rotation = -list[i + 4]
+		f.BackgroundColor3 = rgb(data.colors[list[i + 5]])
+		f.BorderSizePixel = 0
+		f.ZIndex = 1 + i // STEP // 40
+		f.Parent = body
+	end
+	local function badge(at, text: string, color: Color3, size: number)
+		local b = Instance.new("TextLabel")
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.fromOffset((at[1] - x0) * k, (at[2] - z0) * k)
+		b.Size = UDim2.fromOffset(size, size)
+		b.BackgroundColor3, b.TextColor3 = color, Color3.fromRGB(18, 18, 18)
+		b.BackgroundTransparency = 0.08
+		b.Text, b.TextSize, b.FontFace, b.ZIndex = text, size * 0.72, F.bold, 30
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(1, 0)
+		round.Parent = b
+		b.Parent = body
+	end
+	local s = math.clamp(view.h / 13, 18, 34)
+	badge(data.marks.SiteA, "A", Color3.fromRGB(240, 200, 90), s)
+	badge(data.marks.SiteB, "Б", Color3.fromRGB(240, 200, 90), s)
+	badge(data.marks.HoldZone, "•", Color3.fromRGB(226, 226, 220), s * 0.7)
+	badge(data.marks.SpawnT, "T", C.T, s)
+	badge(data.marks.SpawnG, "П", C.G, s)
+	body.Parent = view.frame
+end
+
+return Minimap

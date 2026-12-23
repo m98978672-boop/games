@@ -32,8 +32,10 @@ local CHANNELS = {
 	Shield = RELIABLE,
 	Plea = RELIABLE,
 	Yield = RELIABLE,
+	DroneMove = FAST,
 	-- в обе стороны
 	Pulse = RELIABLE,
+	Drone = RELIABLE,
 	-- сервер → клиент
 	Shot = FAST,
 	BodyHit = RELIABLE,

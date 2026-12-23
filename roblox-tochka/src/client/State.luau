@@ -44,6 +44,7 @@ local State = {
 	heat = 0,
 	stamina = 1,
 
+	pilot = false, -- летит FPV-дрон: ходьба и оружие отключены
 	menu = true, -- открыто лобби
 	buy = false,
 	chat = false, -- панель быстрого чата

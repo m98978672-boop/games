@@ -27,6 +27,7 @@ local Menu = require(Client:WaitForChild("Menu"))
 local Buy = require(Client:WaitForChild("Buy"))
 local QuickChat = require(Client:WaitForChild("QuickChat"))
 local Weather = require(Client:WaitForChild("Weather"))
+local Drone = require(Client:WaitForChild("Drone"))
 local Lights = require(Client:WaitForChild("Lights"))
 local Touch = require(Client:WaitForChild("Touch"))
 local Guard = require(Client:WaitForChild("Guard"))
@@ -161,13 +162,15 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if processed or State.blocked() then
 			return
 		end
-		if State.alive then
+		if State.pilot then
+			Drone.fire()
+		elseif State.alive then
 			Gun.press()
 		elseif not Cam.isDying() then
 			Cam.nextTarget()
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 or key == Enum.KeyCode.ButtonL2 then
-		if State.blocked() then
+		if State.blocked() or State.pilot then
 			return
 		elseif Carry.busy() then
 			Carry.shield(true)
@@ -205,6 +208,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if State.alive and not State.blocked() then
 			Net.send("Drop")
 		end
+	elseif key == K.Drone then
+		Drone.launch()
 	elseif key == K.Buy then
 		actions.Buy(true)
 	elseif key == K.Chat then
@@ -289,6 +294,7 @@ Carry.start()
 Yield.start()
 Optic.start()
 Hints.start()
+Drone.start()
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 RunService.PreSimulation:Connect(Characters.step)
@@ -308,7 +314,10 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	UserInputService.MouseIconEnabled = free
 	Touch.step(dt)
 	Movement.step(dt)
-	Cam.step(dt)
+	if not State.pilot then
+		Cam.step(dt)
+	end
+	Drone.step(dt)
 	Gun.step(dt)
 	ViewModel.step(dt)
 	Tracers.step(dt)

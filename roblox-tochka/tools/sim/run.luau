@@ -628,6 +628,29 @@ if process.args[7] == "care" then
 		check("огонь стих — упал", not third.alive or third.out ~= nil)
 	end
 
+	-- FPV-дрон: взлёт, полёт, подрыв
+	do
+		me.drone = "Ready"
+		me.card:SetAttribute("Drone", true)
+		run(0.3)
+		tap("N")
+		run(0.6)
+		local d = me.drone
+		check("дрон взлетел", type(d) == "table" and me.char:GetAttribute("Pilot") == true, tostring(d))
+		if type(d) == "table" then
+			local from = d.pos
+			key("Space", true)
+			run(1.2)
+			key("Space", false)
+			check("дрон слушается пульта", (d.pos - from).Magnitude > 8, (d.pos - from).Magnitude)
+			mouse(1, true)
+			run(0.2)
+			mouse(1, false)
+			run(0.4)
+			check("дрон взорван кнопкой", me.drone == nil and me.char:GetAttribute("Pilot") == nil, "")
+		end
+	end
+
 	-- дробовики: выстрел дробью, зарядка по одному патрону, прерывание выстрелом
 	for _, id in { "M870", "M1014", "KS23", "MC21" } do
 		local gun = { id = id, mag = 2, reserve = 20, optic = false, fresh = false }

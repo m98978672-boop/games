@@ -26,6 +26,7 @@ local Profile = require(Server.Profile)
 local Nades = require(Server.Nades)
 local Drops = require(Server.Drops)
 local Care = require(Server.Care)
+local Drones = require(Server.Drones)
 local LastWords = require(Shared.LastWords)
 
 local Match = {}
@@ -40,6 +41,7 @@ local votes: { [Player]: { map: string?, mode: string? } } = {}
 local score = { T = 0, G = 0 }
 local lossRow = { T = 0, G = 0 }
 local buyUntil = 0
+local rules = { size = Config.Bots.TeamSize, wins = M.WinsToFinish, swap = M.SwapAfter, time = M.RoundTime, drones = false }
 
 local function setPhase(name: string, len: number)
 	state:SetAttribute("EndsAt", if len > 0 then workspace:GetServerTimeNow() + len else 0)
@@ -95,7 +97,7 @@ local function lobby(): (string, string)
 				end
 			end
 		end
-		tally("map", Maps.Order)
+		tally("map", Maps.All)
 		tally("mode", Maps.ModeOrder)
 		local now = workspace:GetServerTimeNow()
 		if ready == 0 then
@@ -106,7 +108,7 @@ local function lobby(): (string, string)
 			if total == 1 and Config.Bots.Enabled then -- на сервере больше никого: ждать некого
 				startAt = now + M.SoloTime
 			end
-		elseif ready >= Config.Bots.TeamSize * 2 then
+		elseif ready >= (if (state:GetAttribute("Vote_Siege") or 0) > 0 then Maps.Modes.Siege.Size else Config.Bots.TeamSize) * 2 then
 			startAt = math.min(startAt, now + 3) -- обе команды полны, ждать некого
 		end
 		if startAt and total > 1 and state:GetAttribute("Solo") then
@@ -119,10 +121,17 @@ local function lobby(): (string, string)
 			break
 		end
 	end
-	local map = tally("map", Maps.Order)
-	local anyMode = false
+	local anyMode, anyMap = false, false
 	for _, v in votes do
 		anyMode = anyMode or v.mode ~= nil
+		anyMap = anyMap or v.map ~= nil
+	end
+	local map = tally("map", if anyMap then Maps.All else Maps.Order)
+	-- большие карты живут только в режиме 15 на 15, и наоборот
+	if Maps.get(map).Big then
+		return map, "Siege"
+	elseif anyMode and tally("mode", Maps.ModeOrder) == "Siege" then
+		return tally("map", Maps.Big), "Siege"
 	end
 	-- за режим никто не голосовал — берём тот, под который построена карта
 	local mode = if anyMode then tally("mode", Maps.ModeOrder) else Maps.get(map).Main
@@ -133,7 +142,7 @@ end
 
 local function capacity(): number
 	local humans = #Players:GetPlayers()
-	return math.max(Config.Bots.TeamSize, math.ceil(humans / 2))
+	return math.max(rules.size, math.ceil(humans / 2))
 end
 
 local function assign(ent)
@@ -155,7 +164,7 @@ end
 
 local function syncBots()
 	for _, team in { "T", "G" } do
-		local want = if Config.Bots.Enabled then Config.Bots.TeamSize else 0
+		local want = if Config.Bots.Enabled then rules.size else 0
 		while Entities.count(team) > want do
 			local victim = nil
 			for _, ent in Entities.list do
@@ -271,6 +280,9 @@ local function playRound(mode: string, round: number)
 	spawnAll()
 	countAlive()
 	buyUntil = os.clock() + M.FreezeTime + 14
+	if rules.drones then
+		Drones.round(round)
+	end
 	setPhase("Freeze", M.FreezeTime)
 	if mode == "Bomb" then
 		local squad = Entities.living("T")
@@ -294,8 +306,8 @@ local function playRound(mode: string, round: number)
 	Arsenal.canFire = true
 	Objective.live = true
 	Bots.startedAt = os.clock()
-	setPhase("Live", M.RoundTime)
-	local endAt = os.clock() + M.RoundTime
+	setPhase("Live", rules.time)
+	local endAt = os.clock() + rules.time
 	local winner, reason = nil, nil
 	while not winner do
 		task.wait(0.1)
@@ -308,6 +320,7 @@ local function playRound(mode: string, round: number)
 
 	Objective.live = false
 	Damage.Active = false
+	Drones.clear()
 	for _, ent in Entities.living() do
 		Objective.stopUse(ent)
 	end
@@ -358,6 +371,7 @@ local function cleanUp()
 	Nades.clear()
 	Drops.clear()
 	Care.clear()
+	Drones.reset()
 	for _, ent in table.clone(Entities.list) do
 		if ent.bot then
 			Bots.forget(ent)
@@ -378,6 +392,10 @@ end
 local function playMatch(map: string, mode: string)
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Mode", mode)
+	local def = Maps.Modes[mode]
+	rules = { size = def.Size or Config.Bots.TeamSize, wins = def.Wins or M.WinsToFinish, swap = def.Swap or M.SwapAfter, time = def.Time or M.RoundTime, drones = def.Drones == true }
+	state:SetAttribute("Size", rules.size)
+	state:SetAttribute("Wins", rules.wins)
 	setPhase("Loading", M.LoadTime)
 	World.load(map)
 	score.T, score.G, lossRow.T, lossRow.G = 0, 0, 0, 0
@@ -390,16 +408,16 @@ local function playMatch(map: string, mode: string)
 	end
 	task.wait(M.LoadTime)
 	local round = 0
-	while score.T < M.WinsToFinish and score.G < M.WinsToFinish do
+	while score.T < rules.wins and score.G < rules.wins do
 		round += 1
-		if round == M.SwapAfter + 1 then
+		if round == rules.swap + 1 then
 			swapSides()
 		end
-		if humansPlaying() == 0 or not playRound(mode, round) then
+		if humansPlaying() == 0 or not playRound(def.Rule or mode, round) then
 			return
 		end
 	end
-	finish(if score.T >= M.WinsToFinish then "T" else "G")
+	finish(if score.T >= rules.wins then "T" else "G")
 end
 
 -- Команды от игроков ---------------------------------------------------------
@@ -415,6 +433,8 @@ local function bindRemotes()
 		local v = votes[player] or {}
 		if map and Maps.get(map) then
 			v.map = map
+		elseif map == "" then
+			v.map = nil
 		end
 		if mode and Maps.Modes[mode] then
 			v.mode = mode
@@ -605,6 +625,22 @@ local function bindRemotes()
 		end
 	end)
 
+	bind("Drone", { rate = 4, burst = 8, args = { "string" } }, function(player, what)
+		local ent = entity(player)
+		if ent and what == "Launch" then
+			Drones.launch(ent)
+		elseif ent and what == "Boom" then
+			Drones.boom(ent)
+		end
+	end)
+
+	bind("DroneMove", { rate = 24, burst = 30, args = { "vector", "unit" } }, function(player, pos, look)
+		local ent = entity(player)
+		if ent then
+			Drones.move(ent, pos, look)
+		end
+	end)
+
 	bind("Settings", { rate = 1, burst = 6, args = { "table" } }, function(player, raw)
 		Profile.setSettings(player, raw)
 	end)
@@ -675,6 +711,7 @@ function Match.start()
 		Hitbox.record(workspace:GetServerTimeNow())
 		Bullets.step(dt)
 		Nades.step(dt)
+		Drones.step(dt)
 		stepWounded()
 		Damage.step(dt)
 		Care.step()

@@ -18,6 +18,7 @@ local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local FX = require(script.Parent.FX)
 local Preview = require(script.Parent.Preview)
+local Minimap = require(script.Parent.Minimap)
 
 local Lang = require(Shared.Lang)
 local Poll = require(script.Parent.Poll)
@@ -147,31 +148,55 @@ local function buildPlay(page)
 		table.insert(list, { id, Maps.Modes[id].Name, Maps.Modes[id].Info })
 	end
 	for i, m in list do
-		local b = button(page, 0, 38 + (i - 1) * 64, 640, 58, "", 1, {}, function()
+		local b = button(page, 0, 34 + (i - 1) * 54, 640, 49, "", 1, {}, function()
 			picked.mode = m[1]
-			Net.send("Vote", picked.map, m[1])
+			-- у режима 15 на 15 свои карты
+			local map = Maps.get(picked.map)
+			if map and (map.Big == true) ~= (m[1] == "Siege") then
+				picked.map = nil
+			end
+			Net.send("Vote", picked.map or "", m[1])
 		end)
-		UI.box(b, 0, 0, 5, 58, { Name = "Mark", BackgroundColor3 = C.T })
-		UI.text(b, 20, 6, 480, 26, m[2], 22, { FontFace = F.bold })
-		UI.text(b, 20, 30, 560, 22, m[3], 17, { TextColor3 = C.dim })
-		play.modes[m[1]] = { b = b, votes = UI.text(b, 560, 0, 62, 34, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
+		UI.box(b, 0, 0, 5, 49, { Name = "Mark", BackgroundColor3 = C.T })
+		UI.text(b, 20, 3, 480, 24, m[2], 21, { FontFace = F.bold })
+		UI.text(b, 20, 25, 590, 20, m[3], 16, { TextColor3 = C.dim, TextTruncate = Enum.TextTruncate.AtEnd })
+		play.modes[m[1]] = { b = b, votes = UI.text(b, 560, 0, 62, 28, "", 20, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
 	end
-	UI.text(page, 0, 312, 600, 30, "Карта", 24, { FontFace = F.bold })
-	for i, id in Maps.Order do
+	UI.text(page, 0, 310, 300, 30, "Карта", 24, { FontFace = F.bold })
+	UI.text(page, 300, 312, 340, 26, "справа — сколько игроков ждут", 17, { TextColor3 = C.dim, TextXAlignment = Enum.TextXAlignment.Right })
+	for i, id in Maps.All do
 		local map = Maps.get(id)
-		local b = button(page, (i - 1) % 2 * 324, 350 + (i - 1) // 2 * 64, 316, 58, "", 1, {}, function()
+		local n = if map.Big then i - #Maps.Order else i
+		local b = button(page, (n - 1) % 3 * 216, 344 + (n - 1) // 3 * 50, 208, 45, "", 1, {}, function()
 			picked.map = id
+			if map.Big then
+				picked.mode = "Siege"
+			end
 			Net.send("Vote", id, picked.mode)
 		end)
-		UI.box(b, 0, 0, 5, 58, { Name = "Mark", BackgroundColor3 = C.T })
-		UI.text(b, 18, 6, 240, 26, map.Name, 21, { FontFace = F.bold })
-		UI.text(b, 18, 31, 240, 20, Maps.Modes[map.Main].Name, 16, { TextColor3 = C.dim })
-		play.maps[id] = { b = b, votes = UI.text(b, 250, 0, 50, 58, "", 22, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
+		UI.box(b, 0, 0, 5, 45, { Name = "Mark", BackgroundColor3 = C.T })
+		UI.text(b, 14, 0, 154, 45, map.Name, 19, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
+		play.maps[id] = { b = b, big = map.Big == true, votes = UI.text(b, 166, 0, 32, 45, "0", 20, { FontFace = F.mono, TextXAlignment = Enum.TextXAlignment.Right }) }
 	end
-	play.about = UI.text(page, 0, 608, 640, 28, "", 18, { TextColor3 = C.dim, TextTruncate = Enum.TextTruncate.AtEnd })
-	UI.text(page, 0, 648, 600, 30, "Сторона", 24, { FontFace = F.bold })
+	-- вид сверху; кнопка открывает его во весь экран
+	play.mini = Minimap.new(page, 0, 500, 288, 196)
+	play.name = UI.text(page, 304, 500, 336, 30, "", 24, { FontFace = F.bold })
+	play.about = UI.text(page, 304, 532, 336, 84, "", 17, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	play.wait = UI.text(page, 304, 618, 336, 24, "", 18, {})
+	play.open = button(page, 304, 648, 336, 48, "Показать карту сверху", 20, { FontFace = F.bold }, function()
+		play.sheet.Visible = true
+	end)
+	play.sheet = UI.new("TextButton", { Size = UDim2.new(3, 0, 3, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.12, Text = "", Visible = false, ZIndex = 40, Parent = root })
+	local card = UI.new("Frame", { Size = UDim2.fromOffset(1240, 900), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 41, Parent = play.sheet })
+	play.large = Minimap.new(card, 0, 50, 1240, 800)
+	play.caption = UI.text(card, 0, 0, 1240, 44, "", 32, { FontFace = F.bold })
+	UI.text(card, 0, 860, 1240, 30, "T — база террористов, П — база правительства, A и Б — точки. Нажмите, чтобы закрыть", 20, { TextColor3 = C.dim })
+	play.sheet.Activated:Connect(function()
+		play.sheet.Visible = false
+	end)
+	UI.text(page, 0, 706, 600, 30, "Сторона", 24, { FontFace = F.bold })
 	for i, t in { { "T", Config.Teams.T.Name, C.T }, { "Auto", "Любая", C.text }, { "G", Config.Teams.G.Name, C.G } } do
-		play.teams[t[1]] = button(page, (i - 1) * 216, 686, 208, 50, t[2], 21, { FontFace = F.bold, TextColor3 = t[3] }, function()
+		play.teams[t[1]] = button(page, (i - 1) * 216, 740, 208, 50, t[2], 21, { FontFace = F.bold, TextColor3 = t[3] }, function()
 			picked.team = t[1]
 			Net.send("Team", t[1])
 		end)
@@ -214,14 +239,25 @@ local function stepPlay()
 	paint(play.maps, picked.map)
 	paint(play.teams, picked.team)
 	local chosen = Maps.get(picked.map)
+	local siege = picked.mode == "Siege"
+	play.name.Text = Lang.t(if chosen then chosen.Name else "Карта не выбрана")
+	play.caption.Text = play.name.Text
 	play.about.Text = Lang.t(if chosen then chosen.Info else "Карта выбирается голосованием. Без голосов — случайная.")
+	play.wait.Text = if chosen then Lang.f("Ждут эту карту: %d", State.match:GetAttribute("Vote_" .. picked.map) or 0) else ""
+	play.open.Visible = chosen ~= nil
+	Minimap.show(play.mini, picked.map)
+	if play.sheet.Visible then
+		Minimap.show(play.large, picked.map)
+	end
 	for id, item in play.modes do
 		local n = State.match:GetAttribute("Vote_" .. id) or 0
 		item.votes.Text = if n > 0 then tostring(n) else ""
 	end
 	for id, item in play.maps do
 		local n = State.match:GetAttribute("Vote_" .. id) or 0
-		item.votes.Text = if n > 0 then tostring(n) else ""
+		item.b.Visible = item.big == siege
+		item.votes.Text = tostring(n)
+		item.votes.TextColor3 = if n > 0 then C.T else C.dim
 	end
 	local phase = State.current()
 	local card = State.card()
@@ -530,7 +566,7 @@ function Menu.start()
 	end
 
 	UI.text(root, 84, 78, 700, 130, Config.Title, 132, { FontFace = F.bold })
-	UI.text(root, 90, 208, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
+	UI.text(root, 90, 208, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед, в режиме 15 на 15 — до шести.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
 	for i, tab in { { "Play", "Матч" }, { "Arsenal", "Арсенал" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
 		local b = button(root, 84, 320 + (i - 1) * 74, 380, 64, tab[2], 40, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
 			select(tab[1])

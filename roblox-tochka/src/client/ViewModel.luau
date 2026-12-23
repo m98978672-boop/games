@@ -298,7 +298,7 @@ function ViewModel.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local scoped = State.optic ~= nil and State.optic.Kind ~= "Dot" and State.aimK > 0.86
 	ViewModel.scoped = scoped and State.alive
-	if not State.alive or State.menu or not gun then
+	if not State.alive or State.menu or State.pilot or not gun then
 		folder.Parent = nil
 		return
 	end

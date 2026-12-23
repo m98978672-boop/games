@@ -1,5 +1,5 @@
 --[[
-	Восемь карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
+	Двенадцать карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
 	Dark — сколько участков на ночной карте остаются без света.
 	Main — режим, под который карта строилась; остальные режимы тоже работают на каждой.
 ]]
@@ -12,11 +12,18 @@ end
 Maps.Modes = {
 	Bomb = { Id = "Bomb", Name = "Подрыв", Info = "Террористы закладывают заряд на точке А или Б. Правительство обезвреживает." },
 	Hold = { Id = "Hold", Name = "Удержание", Info = "Террористы держат точку, пока шкала не заполнится. Правительство выбивает их." },
+	-- Rule — по чьим правилам идёт раунд, Size — бойцов в команде, Swap — после какого раунда смена сторон
+	Siege = { Id = "Siege", Name = "15 на 15", Info = "Большие карты, до шести побед, стороны меняются после третьего раунда. Через раунд — FPV-дроны.", Rule = "Bomb", Size = 15, Wins = 6, Swap = 3, Time = 210, Drones = true },
 	Elim = { Id = "Elim", Name = "Ликвидация", Info = "Без точек. Раунд берёт команда, у которой остались живые." },
 }
-Maps.ModeOrder = { "Bomb", "Hold", "Elim" }
+Maps.ModeOrder = { "Bomb", "Hold", "Elim", "Siege" }
 
-Maps.Order = { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot" }
+Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot" }
+Maps.Big = { "District", "Airfield", "Village" } -- только для режима 15 на 15
+Maps.All = table.clone(Maps.Order)
+for _, id in Maps.Big do
+	table.insert(Maps.All, id)
+end
 
 Maps.List = {
 	Sandstone = {
@@ -74,7 +81,7 @@ Maps.List = {
 		},
 	},
 	Yard = {
-		Name = "Двор", Info = "Осенний вечер между панельных домов: площадка, гаражи и котельная.",
+		Name = "Двор", Info = "Двор пятиэтажек осенним вечером: сквозные подъезды, парковка, площадка, гаражи и котельная.",
 		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City",
 		Light = {
 			ClockTime = 17.4, Brightness = 1.5, Ambient = rgb(88, 90, 100), OutdoorAmbient = rgb(118, 120, 132), Exposure = 0.2,
@@ -89,6 +96,42 @@ Maps.List = {
 			ClockTime = 7.4, Brightness = 1.7, Ambient = rgb(98, 100, 102), OutdoorAmbient = rgb(130, 132, 134), Exposure = 0.1,
 			Air = { Density = 0.4, Offset = 0.05, Color = rgb(196, 196, 190), Decay = rgb(140, 134, 124), Glare = 0.15, Haze = 2.6 },
 			Grade = { Tint = rgb(250, 246, 236), Contrast = 0.14, Saturation = -0.18 },
+		},
+	},
+	Roadside = {
+		Name = "Заправка", Info = "Трасса за городом: АЗС с магазином, шиномонтаж, мотель и кафе. Дорогу перебегают под огнём.",
+		Main = "Bomb", Ambient = "Harbor", Weather = "None", Reverb = "Plain",
+		Light = {
+			ClockTime = 18.1, Brightness = 1.7, Ambient = rgb(84, 82, 92), OutdoorAmbient = rgb(118, 112, 120), Exposure = 0.2,
+			Air = { Density = 0.3, Offset = 0.1, Color = rgb(214, 172, 146), Decay = rgb(120, 92, 98), Glare = 0.3, Haze = 1.9 },
+			Grade = { Tint = rgb(255, 240, 228), Contrast = 0.15, Saturation = -0.06 },
+		},
+	},
+	District = {
+		Name = "Микрорайон", Info = "Шесть жилых домов, универсам, поликлиника и хоккейная коробка посередине.",
+		Main = "Siege", Ambient = "Harbor", Weather = "None", Reverb = "City", Big = true,
+		Light = {
+			ClockTime = 16.4, Brightness = 2.2, Ambient = rgb(98, 98, 104), OutdoorAmbient = rgb(130, 130, 138), Exposure = 0.05,
+			Air = { Density = 0.27, Offset = 0.1, Color = rgb(196, 190, 186), Decay = rgb(120, 112, 112), Glare = 0.25, Haze = 1.7 },
+			Grade = { Tint = rgb(255, 246, 234), Contrast = 0.14, Saturation = -0.1 },
+		},
+	},
+	Airfield = {
+		Name = "Аэродром", Info = "Военный аэродром: ангары, транспортные самолёты, казармы и вышка над полосой.",
+		Main = "Siege", Ambient = "Arctic", Weather = "None", Reverb = "Plain", Big = true,
+		Light = {
+			ClockTime = 8.2, Brightness = 2.1, Ambient = rgb(102, 106, 112), OutdoorAmbient = rgb(136, 142, 150), Exposure = 0.05,
+			Air = { Density = 0.3, Offset = 0.1, Color = rgb(198, 208, 216), Decay = rgb(130, 134, 142), Glare = 0.2, Haze = 1.9 },
+			Grade = { Tint = rgb(246, 250, 255), Contrast = 0.14, Saturation = -0.14 },
+		},
+	},
+	Village = {
+		Name = "Село", Info = "Избы с дворами, ручей с мостами, ферма и элеватор. Сквозь дома можно пройти.",
+		Main = "Siege", Ambient = "Desert", Weather = "None", Reverb = "Plain", Big = true,
+		Light = {
+			ClockTime = 17.2, Brightness = 2.3, Ambient = rgb(104, 96, 88), OutdoorAmbient = rgb(136, 126, 114), Exposure = 0.05,
+			Air = { Density = 0.27, Offset = 0.12, Color = rgb(226, 196, 156), Decay = rgb(140, 108, 90), Glare = 0.35, Haze = 1.7 },
+			Grade = { Tint = rgb(255, 242, 224), Contrast = 0.14, Saturation = -0.02 },
 		},
 	},
 }

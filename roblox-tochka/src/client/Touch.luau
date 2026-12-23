@@ -7,6 +7,7 @@ local Cam = require(script.Parent.Cam)
 local Gun = require(script.Parent.Gun)
 local Movement = require(script.Parent.Movement)
 local Carry = require(script.Parent.Carry)
+local Drone = require(script.Parent.Drone)
 
 local Touch = {}
 local screen
@@ -55,7 +56,9 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 		actions.Yield(on)
 	end)
 	key("Огонь", -170, -330, 150, function(on)
-		if on then
+		if on and State.pilot then
+			Drone.fire()
+		elseif on then
 			Gun.press()
 		else
 			Gun.release()

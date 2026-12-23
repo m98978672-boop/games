@@ -33,6 +33,7 @@ local Damage = require(script.Parent.Damage)
 local Nades = require(script.Parent.Nades)
 local Drops = require(script.Parent.Drops)
 local Care = require(script.Parent.Care)
+local Drones = require(script.Parent.Drones)
 
 local Bots = {}
 
@@ -1229,9 +1230,9 @@ function Bots.step(dt: number, frozen: boolean)
 			Bots.reset(ent)
 			brain = brains[ent]
 		end
-		if frozen or ent.out or ent.reel then
+		if frozen or ent.out or ent.reel or type(ent.drone) == "table" then
 			ent.hum.WalkSpeed = 0
-			if ent.out or ent.reel then
+			if not frozen then
 				brain.target, brain.point, brain.path = nil, nil, nil
 			end
 			continue
@@ -1242,6 +1243,23 @@ function Bots.step(dt: number, frozen: boolean)
 			if not ent.alive then
 				continue
 			end
+		end
+		-- над головой чужой дрон: бьют влёт, если нет врага ближе
+		local buzz = if not ent.using then Drones.near(ent.root.Position, ent.team, 85) else nil
+		if buzz and not (brain.sees and brain.target) then
+			local eye = eyeOf(ent)
+			local to = buzz - eye
+			lookAt(brain, to.Unit)
+			local w, def = Arsenal.current(ent)
+			if w and w.mag > 0 and not w.jam and not ent.reload and def.Speed > 0 and now > brain.nextShot and now > (brain.droneAt or 0) then
+				brain.droneAt = brain.droneAt or now + 0.5
+				local dir = (CFrame.lookAt(Vector3.zero, to.Unit) * CFrame.Angles(math.rad(wobble(2.6)), math.rad(wobble(3.6)), 0)).LookVector
+				if clear(eye, eye + to * 0.96) and Arsenal.fire(ent, eye, dir, workspace:GetServerTimeNow(), math.random(1, 2 ^ 30), true) then
+					brain.nextShot = now + math.max(60 / def.Rpm, if def.Auto then 0 else 0.45)
+				end
+			end
+		elseif not buzz then
+			brain.droneAt = now + 0.6
 		end
 		if brain.target and brain.point then
 			local to = brain.point - eyeOf(ent)

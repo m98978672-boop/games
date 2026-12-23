@@ -40,7 +40,7 @@ function Movement.step(dt: number)
 	local isDown = Vitals.isDown(char)
 	local reloading = State.attr("ReloadAt") > 0
 	local forward = hum.MoveDirection:Dot(root.CFrame.LookVector) > 0.35
-	State.crouch = toggled or down(keys.CrouchAlt)
+	State.crouch = toggled or State.pilot or down(keys.CrouchAlt)
 	local wantSprint = (down(keys.Sprint) or Movement.touchSprint) and forward and State.speed > 3
 	if wantSprint and toggled then
 		toggled = false
@@ -68,12 +68,12 @@ function Movement.step(dt: number)
 	local vest = Weapons.vest(State.vest)
 	local weight = (if State.weapon then State.weapon.Weight else 1) * (if vest then vest.Weight else 1)
 	local speed = Vitals.speed(char, weight, { sprint = State.sprint, crouch = State.crouch, slow = State.slow, aim = State.aim })
-	if State.menu or (char:GetAttribute("Busy") or "") ~= "" then
+	if State.menu or State.pilot or (char:GetAttribute("Busy") or "") ~= "" then
 		speed = 0
 	end
 	hum.WalkSpeed = speed
 	local hop = Config.Move.JumpHeight
-	if isDown or State.crouch or char:GetAttribute("Frozen") or State.menu then
+	if isDown or State.crouch or char:GetAttribute("Frozen") or State.menu or State.pilot then
 		hop = 0
 	elseif Vitals.isLimping(char) then
 		hop *= 0.4

@@ -442,6 +442,19 @@ function Audio.loop(name: string, entry: any?, volume: number, pitch: number?)
 	end
 end
 
+-- Петля на предмете: гул винтов
+function Audio.hum(part: Instance, entry): Sound
+	local s = Instance.new("Sound")
+	s.SoundId = asset(entry[1])
+	s.PlaybackSpeed, s.Volume, s.Looped = entry[2], entry[3], true
+	s.RollOffMode = Enum.RollOffMode.InverseTapered
+	s.RollOffMinDistance, s.RollOffMaxDistance = 10, 190
+	s.SoundGroup = world
+	s.Parent = part
+	s:Play()
+	return s
+end
+
 --[[
 	Музыка меню. Следующая песня выбирается случайно из первой половины очереди,
 	а сыгравшая уходит в конец, поэтому одно и то же подряд не звучит.

@@ -40,6 +40,7 @@ local function buildTop()
 		top.T[i] = UI.box(f, 170 - i * 20, 18, 14, 14, { BackgroundColor3 = C.T })
 		top.G[i] = UI.box(f, 456 + i * 20, 18, 14, 14, { BackgroundColor3 = C.G })
 	end
+	top.many = UI.text(f, 0, 108, 640, 24, "", 19, { TextXAlignment = MID, TextColor3 = C.dim, Visible = false })
 	top.goal = UI.text(f, 0, 50, 640, 26, "", 21, { TextXAlignment = MID, TextColor3 = C.dim })
 	top.bar = UI.box(f, 190, 82, 260, 6, { BackgroundColor3 = Color3.fromRGB(20, 22, 21), BackgroundTransparency = 0.3 })
 	top.fill = UI.box(top.bar, 0, 0, 0, 6, { BackgroundColor3 = C.T })
@@ -56,10 +57,12 @@ local function stepTop()
 	top.time.TextColor3 = if phase == "Live" and (left < 15 or bomb == "Planted") then C.red else C.text
 	top.time.Text = if phase == "Live" and bomb == "Planted" then Lang.t("ЗАРЯД") else UI.clock(left)
 	local t, g = match:GetAttribute("AliveT") or 0, match:GetAttribute("AliveG") or 0
-	local size = Config.Bots.TeamSize
+	local size = match:GetAttribute("Size") or Config.Bots.TeamSize
+	top.many.Visible = size > 8 -- пятнадцать точек не прочесть, пишем числом
+	top.many.Text = Lang.f("живых %d : %d", match:GetAttribute("AliveT") or 0, match:GetAttribute("AliveG") or 0)
 	for i = 1, 8 do
-		top.T[i].Visible = i <= math.max(size, t)
-		top.G[i].Visible = i <= math.max(size, g)
+		top.T[i].Visible = size <= 8 and i <= math.max(size, t)
+		top.G[i].Visible = size <= 8 and i <= math.max(size, g)
 		top.T[i].BackgroundTransparency = if i <= t then 0 else 0.8
 		top.G[i].BackgroundTransparency = if i <= g then 0 else 0.8
 	end
@@ -67,7 +70,7 @@ local function stepTop()
 	local mode = Maps.Modes[match:GetAttribute("Mode")]
 	local text, bar, color = if mode then Lang.f("%s · раунд %d", mode.Name, match:GetAttribute("Round") or 1) else "", nil, C.T
 	if mode and phase == "Live" then
-		if mode.Id == "Bomb" then
+		if mode.Id == "Bomb" or mode.Rule == "Bomb" then
 			if bomb == "Planted" then
 				local rest = (match:GetAttribute("BombEndsAt") or 0) - State.now()
 				text = Lang.f("Заряд на точке %s", match:GetAttribute("BombSite") or "?")
@@ -344,7 +347,7 @@ local function stepBanner()
 		final.title.TextColor3 = teamColor(winner)
 		if phase == "MatchEnd" then
 			final.title.Text = Lang.t(if own then "Матч за вами" else "Матч проигран")
-			final.sub.Text = Lang.f("%s взяли %d раундов. Лучший боец: %s, %d", Config.Teams[winner].Name, Config.Match.WinsToFinish, match:GetAttribute("Best") or "", match:GetAttribute("BestKills") or 0)
+			final.sub.Text = Lang.f("%s взяли %d раундов. Лучший боец: %s, %d", Config.Teams[winner].Name, match:GetAttribute("Wins") or Config.Match.WinsToFinish, match:GetAttribute("Best") or "", match:GetAttribute("BestKills") or 0)
 		else
 			final.title.Text = Lang.t(if own then "Раунд за вами" else "Раунд проигран")
 			final.sub.Text = Lang.t(match:GetAttribute("Reason") or "")
@@ -450,7 +453,7 @@ end
 -- Таблица по Tab ---------------------------------------------------------------------------------------
 
 local function buildScores()
-	local f = UI.new("Frame", { Size = UDim2.fromOffset(1180, 640), Position = UDim2.fromScale(0.5, 0.52), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.08, Visible = false, ZIndex = 8, Parent = root })
+	local f = UI.new("Frame", { Size = UDim2.fromOffset(1180, 850), Position = UDim2.fromScale(0.5, 0.52), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.08, Visible = false, ZIndex = 8, Parent = root })
 	scores = { frame = f, T = {}, G = {} }
 	scores.title = UI.text(f, 40, 24, 1100, 40, "", 28, { FontFace = F.bold, ZIndex = 8 })
 	for n, team in { "T", "G" } do
@@ -460,7 +463,7 @@ local function buildScores()
 		for i, head in { "У", "С", "П", "$" } do
 			UI.text(f, x + 250 + i * 62, 94, 52, 34, head, 19, { TextXAlignment = RIGHT, TextColor3 = C.dim, ZIndex = 8 })
 		end
-		for i = 1, 10 do
+		for i = 1, 15 do
 			local y = 134 + (i - 1) * 46
 			local row = UI.box(f, x, y, 540, 42, { BackgroundColor3 = C.panel, BackgroundTransparency = 0.35, ZIndex = 8 })
 			local r = { frame = row, name = UI.text(row, 14, 0, 290, 42, "", 22, { ZIndex = 8, TextTruncate = Enum.TextTruncate.AtEnd }), cells = {} }
@@ -480,7 +483,7 @@ local function stepScores()
 	end
 	local map = Maps.get(State.match:GetAttribute("Map"))
 	local mode = Maps.Modes[State.match:GetAttribute("Mode")]
-	scores.title.Text = Lang.f("%s · %s · %d : %d · до %d побед", map and map.Name or "", mode and mode.Name or "", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0, Config.Match.WinsToFinish)
+	scores.title.Text = Lang.f("%s · %s · %d : %d · до %d побед", map and map.Name or "", mode and mode.Name or "", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0, State.match:GetAttribute("Wins") or Config.Match.WinsToFinish)
 	for _, team in { "T", "G" } do
 		local list = {}
 		for _, card in State.roster:GetChildren() do
