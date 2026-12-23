@@ -26,6 +26,7 @@ local Profile = require(Server.Profile)
 local Nades = require(Server.Nades)
 local Drops = require(Server.Drops)
 local Care = require(Server.Care)
+local Shop = require(Server.Shop)
 local Drones = require(Server.Drones)
 local LastWords = require(Shared.LastWords)
 
@@ -209,6 +210,7 @@ local function spawnAll()
 					Arsenal.reset(ent)
 				end
 				Arsenal.refill(ent)
+				ent.outfit = Profile.outfit(ent)
 				local at = points[(i - 1) % #points + 1]
 				Fighter.spawn(ent, at)
 				Arsenal.best(ent)
@@ -331,6 +333,7 @@ local function playRound(mode: string, round: number)
 	for _, ent in Entities.list do
 		if ent.team == winner then
 			Entities.pay(ent, M.WinMoney)
+			Shop.pay(ent, Config.Shop.Round)
 		elseif ent.team == loser then
 			Entities.pay(ent, M.LossMoney + (lossRow[loser] - 1) * 400)
 		end
@@ -352,6 +355,7 @@ local function finish(champion: string)
 			best = ent
 		end
 		if ent.player and ent.team then
+			Shop.pay(ent, Config.Shop.Match + if ent.team == champion then Config.Shop.Win else 0)
 			Profile.addMatch(ent, ent.team == champion)
 		end
 	end
@@ -634,6 +638,10 @@ local function bindRemotes()
 		end
 	end)
 
+	bind("Shop", { rate = 3, burst = 8, args = { "string", "string?", "number?" } }, function(player, what, id, amount)
+		Shop.act(player, what, id, amount)
+	end)
+
 	bind("DroneMove", { rate = 24, burst = 30, args = { "vector", "unit" } }, function(player, pos, look)
 		local ent = entity(player)
 		if ent then
@@ -660,6 +668,9 @@ function Match.start()
 	bindRemotes()
 	AntiCheat.start()
 
+	Profile.start()
+	Shop.start()
+	Arsenal.skinOf = Profile.skin
 	Damage.drop = Drops.fromBody
 	Arsenal.reclaim = Drops.reclaim
 	Arsenal.dropped = function(ent, item)
@@ -667,7 +678,11 @@ function Match.start()
 			Drops.spawn(item, ent.root.CFrame * CFrame.new(1, 0, -1.5), Vector3.new(0, 3, 0))
 		end
 	end
-	Damage.Died:Connect(function(ent)
+	Damage.Died:Connect(function(ent, info)
+		local killer = info and info.attacker
+		if killer and killer ~= ent and killer.team ~= ent.team then
+			Shop.pay(killer, Config.Shop.Kill + if info.zone == "Head" then Config.Shop.Head else 0)
+		end
 		Objective.dropFrom(ent)
 		ent.kept = false
 		countAlive()

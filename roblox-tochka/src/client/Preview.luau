@@ -26,10 +26,63 @@ function Preview.look(p, angle: number)
 	p.camera.CFrame = CFrame.new(p.mid) * rot * CFrame.new(0, 0, p.dist)
 end
 
-function Preview.show(p, id: string, team: string)
+local function place(p, id: string, skin: string?): (number, number, number)
+	local def = Weapons.any(id)
+	local model, parts = GunModels.view(id, if def.Optic and def.Optic.Default then def.Optic.Kind else nil, skin)
+	local lo, hi = Vector3.one * 99, Vector3.one * -99
+	for _, part in parts do
+		part.part.CFrame = part.cf
+		local c, s, half = part.cf.Position, part.size, part.cf
+		local a, b, d = half.RightVector * s.X, half.UpVector * s.Y, half.LookVector * s.Z
+		local r = Vector3.new(math.abs(a.X) + math.abs(b.X) + math.abs(d.X), math.abs(a.Y) + math.abs(b.Y) + math.abs(d.Y), math.abs(a.Z) + math.abs(b.Z) + math.abs(d.Z))
+		local from, to = c - r / 2, c + r / 2
+		lo = Vector3.new(math.min(lo.X, from.X), math.min(lo.Y, from.Y), math.min(lo.Z, from.Z))
+		hi = Vector3.new(math.max(hi.X, to.X), math.max(hi.Y, to.Y), math.max(hi.Z, to.Z))
+	end
+	p.model, p.mid, p.turn = model, (lo + hi) / 2, math.pi / 2 - (if def.Class == "Grenade" or def.Class == "Medic" then 0 else 0.22)
+	local width, height, depth = hi.Z - lo.Z, hi.Y - lo.Y, hi.X - lo.X
+	return width, height, depth
+end
+
+local function aim(p, width: number, height: number, depth: number)
+	p.dist = math.max(width / p.aspect, height) * 0.56 / math.tan(math.rad(12)) + depth / 2
+	p.model.Parent = p.frame
+	Preview.look(p, 0)
+end
+
+local function wipe(p)
 	if p.model then
 		p.model:Destroy()
+		p.model = nil
 	end
+end
+
+-- Оружие в облике
+function Preview.gun(p, id: string, skin: string?)
+	local key = id .. "/" .. (skin or "")
+	if p.key == key and p.model then
+		return
+	end
+	wipe(p)
+	p.key = key
+	aim(p, place(p, id, skin))
+end
+
+-- Боец в полный рост в купленной форме
+function Preview.outfit(p, team: string, outfit: string?)
+	wipe(p)
+	local char = Rig.build({ Name = "Outfit", Team = team, Vest = if team == "T" then "V6B3" else "OTV", Seed = 3, Outfit = outfit })
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum:Destroy()
+	end
+	p.model, p.mid, p.turn = char, (char.PrimaryPart :: BasePart).Position + Vector3.new(0, -0.1, 0), math.pi - 0.4
+	aim(p, 4, 6.6, 1)
+end
+
+function Preview.show(p, id: string, team: string)
+	wipe(p)
+	p.key = nil
 	local def = Weapons.any(id)
 	local width, height, depth
 	if def.IsVest then
@@ -42,23 +95,9 @@ function Preview.show(p, id: string, team: string)
 		p.model, p.mid, p.turn = char, torso.Position + Vector3.new(0, 0.35, 0), math.pi - 0.5
 		width, height, depth = 3.4, 3.7, 1
 	else
-		local model, parts = GunModels.view(id, if def.Optic and def.Optic.Default then def.Optic.Kind else nil)
-		local lo, hi = Vector3.one * 99, Vector3.one * -99
-		for _, part in parts do
-			part.part.CFrame = part.cf
-			local c, s, half = part.cf.Position, part.size, part.cf
-			local a, b, d = half.RightVector * s.X, half.UpVector * s.Y, half.LookVector * s.Z
-			local r = Vector3.new(math.abs(a.X) + math.abs(b.X) + math.abs(d.X), math.abs(a.Y) + math.abs(b.Y) + math.abs(d.Y), math.abs(a.Z) + math.abs(b.Z) + math.abs(d.Z))
-			local from, to = c - r / 2, c + r / 2
-			lo = Vector3.new(math.min(lo.X, from.X), math.min(lo.Y, from.Y), math.min(lo.Z, from.Z))
-			hi = Vector3.new(math.max(hi.X, to.X), math.max(hi.Y, to.Y), math.max(hi.Z, to.Z))
-		end
-		p.model, p.mid, p.turn = model, (lo + hi) / 2, math.pi / 2 - (if def.Class == "Grenade" or def.Class == "Medic" then 0 else 0.22)
-		width, height, depth = hi.Z - lo.Z, hi.Y - lo.Y, hi.X - lo.X
+		width, height, depth = place(p, id, nil)
 	end
-	p.dist = math.max(width / p.aspect, height) * 0.56 / math.tan(math.rad(12)) + depth / 2
-	p.model.Parent = p.frame
-	Preview.look(p, 0)
+	aim(p, width, height, depth)
 end
 
 return Preview

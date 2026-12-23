@@ -36,6 +36,7 @@ local CHANNELS = {
 	-- в обе стороны
 	Pulse = RELIABLE,
 	Drone = RELIABLE,
+	Shop = RELIABLE,
 	-- сервер → клиент
 	Shot = FAST,
 	BodyHit = RELIABLE,

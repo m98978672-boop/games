@@ -988,8 +988,61 @@ function Methods:PreloadAsync(list)
 end
 function Methods:SetCoreGuiEnabled() end
 function Methods:SetCore() end
-function Methods:GetDataStore()
-	error("нет доступа к DataStore")
+-- Облако: по умолчанию недоступно, как в новой копии плейса. Engine.cloud = true включает хранилище в памяти
+Engine.stores = {}
+local function deep(v)
+	if type(v) ~= "table" then
+		assert(type(v) == "string" or type(v) == "number" or type(v) == "boolean" or v == nil, "DataStore не хранит " .. type(v))
+		return v
+	end
+	local out = {}
+	for k, x in v do
+		out[k] = deep(x)
+	end
+	return out
+end
+local function storage(name)
+	local rows = Engine.stores[name] or {}
+	Engine.stores[name] = rows
+	return {
+		GetAsync = function(_, key)
+			return deep(rows[key])
+		end,
+		SetAsync = function(_, key, value)
+			rows[key] = deep(value)
+		end,
+		UpdateAsync = function(_, key, fn)
+			local new = fn(deep(rows[key]))
+			if new == nil then
+				return nil
+			end
+			rows[key] = deep(new)
+			return deep(new)
+		end,
+		GetRangeAsync = function(_, _dir, count)
+			local out = {}
+			for key, value in rows do
+				table.insert(out, { key = key, value = deep(value) })
+			end
+			return out
+		end,
+	}
+end
+function Methods:GetDataStore(name)
+	if not Engine.cloud then
+		error("нет доступа к DataStore")
+	end
+	return storage("ds:" .. name)
+end
+function Methods:GetSortedMap(name)
+	if not Engine.cloud then
+		error("нет доступа к MemoryStore")
+	end
+	return storage("ms:" .. name)
+end
+function Methods:GenerateGUID()
+	Engine.guid = (Engine.guid or 0) + 1
+	return "guid-" .. Engine.guid
 end
 -- Ввод
 Engine.keys = {}

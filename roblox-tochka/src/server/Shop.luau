@@ -1,0 +1,160 @@
+--[[
+	Магазин, кейсы и гардероб. Клиент только просит: цена, наличие и бросок кейса — на сервере.
+	Жетоны зарабатываются в матчах и за деньги не продаются.
+]]
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Net = require(Shared.Net)
+local Skins = require(Shared.Skins)
+local Profile = require(script.Parent.Profile)
+local Auction = require(script.Parent.Auction)
+
+local Shop = {}
+local rng = Random.new()
+
+local function say(player: Player, text: string, ok: boolean)
+	Net.to(player, "Shop", "Say", text, ok)
+end
+
+local ACTIONS = {}
+
+function ACTIONS.Skin(player, data, skin)
+	if not Skins.parse(skin) then
+		return
+	end
+	local price = Skins.price(skin)
+	if Skins.rarity(skin) == "Relic" then
+		say(player, "Реликвии бывают только на аукционе", false)
+	elseif (data.skins[skin] or 0) > 0 then
+		say(player, "Этот облик у вас уже есть", false)
+	elseif data.coins < price then
+		say(player, "Не хватает жетонов", false)
+	else
+		data.coins -= price
+		Profile.give(player, skin, 1)
+		local gun = Skins.parse(skin)
+		data.wear[gun] = skin
+		say(player, "Куплено", true)
+		return true
+	end
+end
+
+function ACTIONS.Wear(player, data, skin)
+	local gun = Skins.parse(skin)
+	if gun and (data.skins[skin] or 0) > 0 then
+		data.wear[gun] = if data.wear[gun] == skin then nil else skin
+		return true
+	end
+end
+
+function ACTIONS.Outfit(player, data, id)
+	local o = Skins.outfit(id)
+	if not o then
+		return
+	end
+	if data.outfits[id] then
+		data.outfit[o.Team] = if data.outfit[o.Team] == id then nil else id
+		return true
+	elseif data.coins < o.Price then
+		say(player, "Не хватает жетонов", false)
+	else
+		data.coins -= o.Price
+		data.outfits[id] = true
+		data.outfit[o.Team] = id
+		say(player, "Куплено", true)
+		return true
+	end
+end
+
+function ACTIONS.Case(player, data, id)
+	local case = Skins.case(id)
+	if not case then
+		return
+	elseif data.coins < case.Price then
+		say(player, "Не хватает жетонов", false)
+		return
+	end
+	data.coins -= case.Price
+	local skin = Skins.roll(case, rng)
+	Profile.give(player, skin, 1)
+	Net.to(player, "Shop", "Case", skin, id)
+	return true
+end
+
+-- Лишний экземпляр можно сдать за треть цены
+function ACTIONS.Scrap(player, data, skin)
+	if Skins.parse(skin) and (data.skins[skin] or 0) > 0 then
+		Profile.give(player, skin, -1)
+		data.coins += math.floor(Skins.price(skin) * Config.Shop.Scrap)
+		say(player, "Сдано за жетоны", true)
+		return true
+	end
+end
+
+function ACTIONS.Lots(player)
+	Auction.settle(player)
+	Net.to(player, "Shop", "Lots", Auction.list())
+end
+
+function ACTIONS.Bid(player, _data, lot, amount)
+	local ok, why = Auction.bid(player, lot, amount)
+	say(player, why, ok)
+	Net.to(player, "Shop", "Lots", Auction.list())
+end
+
+function ACTIONS.Sell(player, _data, skin, price)
+	local ok, why = Auction.sell(player, skin, price)
+	say(player, why, ok)
+	Net.to(player, "Shop", "Lots", Auction.list())
+end
+
+local busy: { [Player]: boolean } = {}
+function Shop.act(player: Player, what: string, id: string?, amount: number?)
+	local action = ACTIONS[what]
+	local data = Profile.get(player)
+	if not action or not data or busy[player] then
+		return
+	end
+	busy[player] = true -- аукцион ждёт ответа хранилища: вторая просьба в это время опасна
+	local ok, changed = pcall(action, player, data, id or "", amount or 0)
+	busy[player] = nil
+	if not ok then
+		warn("[Магазин] " .. tostring(changed))
+	elseif changed then
+		Profile.changed(player)
+	end
+end
+
+-- Жетоны за бой. Наедине с ботами — вдвое меньше
+function Shop.pay(ent, amount: number)
+	local data = ent.player and Profile.get(ent.player)
+	if data then
+		local k = if #Players:GetPlayers() > 1 then 1 else Config.Shop.SoloShare
+		local sum = math.max(1, math.floor(amount * k))
+		data.coins += sum
+		ent.earned = (ent.earned or 0) + sum
+		Profile.touch(ent.player)
+	end
+end
+
+function Shop.start()
+	Players.PlayerRemoving:Connect(function(player)
+		busy[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(45)
+			for _, player in Players:GetPlayers() do
+				if not busy[player] then
+					busy[player] = true
+					pcall(Auction.settle, player)
+					busy[player] = nil
+				end
+			end
+		end
+	end)
+end
+
+return Shop

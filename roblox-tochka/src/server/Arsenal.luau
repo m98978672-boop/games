@@ -21,9 +21,14 @@ Arsenal.canBuy = function(_ent): boolean
 	return false
 end
 
-local function item(id: string)
+Arsenal.skinOf = function(_ent, _id: string): string?
+	return nil
+end
+
+local function item(id: string, ent)
 	local def = Weapons.get(id)
 	return {
+		skin = Arsenal.skinOf(ent, id),
 		id = id,
 		mag = def.Mag,
 		reserve = def.Reserve,
@@ -39,7 +44,7 @@ end
 
 -- После гибели остаётся только табельный пистолет
 function Arsenal.reset(ent)
-	ent.inv = { [2] = item(Weapons.Default[ent.team]) }
+	ent.inv = { [2] = item(Weapons.Default[ent.team], ent) }
 	ent.vest = nil
 	ent.armor = 0
 	ent.bandages = 0
@@ -52,6 +57,7 @@ function Arsenal.refill(ent)
 		local w = ent.inv[slot]
 		if w then
 			local def = Weapons.get(w.id)
+			w.skin = w.skin or Arsenal.skinOf(ent, w.id)
 			w.mag, w.reserve, w.fresh, w.jam = def.Mag, def.Reserve, true, nil
 		end
 	end
@@ -70,7 +76,7 @@ function Arsenal.sync(ent)
 	local slots = {}
 	for i = 1, 6 do
 		local w = ent.inv[i]
-		slots[i] = if w then { id = w.id, mag = w.mag, reserve = w.reserve, optic = w.optic, fresh = w.fresh } else false
+		slots[i] = if w then { id = w.id, mag = w.mag, reserve = w.reserve, optic = w.optic, fresh = w.fresh, skin = w.skin } else false
 	end
 	Net.to(ent.player, "Inventory", {
 		slot = ent.slot,
@@ -134,7 +140,7 @@ function Arsenal.refund(ent): boolean
 			old = nil
 		end
 		if not old and d.slot == 2 then
-			old = item(Weapons.Default[ent.team])
+			old = item(Weapons.Default[ent.team], ent)
 		end
 		ent.inv[d.slot] = old
 	end
@@ -214,7 +220,8 @@ function Arsenal.equip(ent, slot: number, quiet: boolean?)
 	local def = Weapons.get(w.id)
 	local heavy = 1 + (1 - def.Weight) * 1.6
 	ent.readyAt = os.clock() + (if w.fresh then 1.15 else 0.55) * heavy * 0.75
-	Fighter.hold(ent, w.id, if w.optic and def.Optic then def.Optic.Kind else nil)
+	Fighter.hold(ent, w.id, if w.optic and def.Optic then def.Optic.Kind else nil, w.skin)
+	ent.shotBudget = 1 -- запас темпа у каждого оружия свой
 	ent.char:SetAttribute("Jam", w.jam == true)
 	ent.char:SetAttribute("Bomb", ent.inv[3] ~= nil)
 	if not quiet then
@@ -382,7 +389,7 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 			have.mag += 1
 		else
 			deal.old = have
-			ent.inv[def.Slot] = item(id)
+			ent.inv[def.Slot] = item(id, ent)
 		end
 		deal.kind, deal.slot, deal.item = "nade", def.Slot, ent.inv[def.Slot]
 	else
@@ -394,7 +401,7 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 			Arsenal.dropped(ent, ent.inv[slot]) -- старое достанется товарищу
 		end
 		deal.old = ent.inv[slot]
-		ent.inv[slot] = item(id)
+		ent.inv[slot] = item(id, ent)
 		deal.slot, deal.item = slot, ent.inv[slot]
 		Arsenal.equip(ent, slot, true)
 	end
@@ -414,7 +421,7 @@ function Arsenal.toggleOptic(ent)
 		local on = w.optic
 		task.delay(if on then 0.5 else 0.3, function() -- прицел появляется, когда рука его поставила
 			if ent.alive and ent.inv[ent.slot] == w and w.optic == on then
-				Fighter.hold(ent, w.id, if on then def.Optic.Kind else nil)
+				Fighter.hold(ent, w.id, if on then def.Optic.Kind else nil, w.skin)
 			end
 		end)
 	end

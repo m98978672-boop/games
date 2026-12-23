@@ -13,6 +13,8 @@ local GunModels = {}
 local SCALE = 1 / 30
 GunModels.Scale = SCALE
 
+local Skins = require(script.Parent.Skins)
+
 local Mat = Enum.Material
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -895,6 +897,7 @@ local function convert(rows)
 			group = group,
 			size = Vector3.new(math.max(size.X, thin), math.max(size.Y, thin), math.max(size.Z, thin)),
 			cf = cf,
+			key = color,
 			color = look[1],
 			material = look[2],
 			transparency = look[3] or 0,
@@ -982,8 +985,41 @@ local function make(p, collide)
 	return part
 end
 
+-- Облик: цвет, материал и блеск по роли детали
+local function paint(part, p, finish)
+	local look = Skins.look(finish, p.key, p.group)
+	if look then
+		part.Color, part.Material, part.Reflectance = look[1], look[2], look[3] or 0
+	end
+end
+
+-- Полосы поверх крупных деталей: рисунок облика без картинок
+local function bands(p, finish, seed: number): { any }
+	local out = {}
+	local list = finish and finish.bands
+	if not list or p.shape ~= "Block" or p.size.Z < 0.28 or p.size.X < 0.09 or not Skins.look(finish, p.key, p.group) or p.key == "dk" then
+		return out
+	end
+	local n = math.clamp(math.round(p.size.Z / 0.24), 1, 5)
+	for i = 1, n do
+		local r = (math.sin(seed * 12.9 + i * 78.2) * 43758.5) % 1
+		local wide = 0.035 + r * 0.075
+		local cf = p.cf * CFrame.new(0, 0, (i - (n + 1) / 2) * p.size.Z / n + (r - 0.5) * 0.08)
+		local size = Vector3.new(p.size.X + 0.006, p.size.Y + 0.006, wide)
+		if r > 0.55 then -- пятно не на всю высоту
+			size = Vector3.new(size.X, p.size.Y * 0.6, wide * 1.6)
+			cf *= CFrame.new(0, p.size.Y * (if i % 2 == 0 then 0.203 else -0.203), 0)
+		end
+		local part = make({ group = "Band", size = size, color = list[(seed + i) % #list + 1], material = if finish.glow then Mat.Neon else p.material, transparency = 0, shape = "Block" }, false)
+		part.Anchored = true
+		table.insert(out, { part = part, group = p.group, cf = cf, size = size })
+	end
+	return out
+end
+
 -- Модель для рук персонажа: все детали приварены к невидимой рукояти Handle.
-function GunModels.world(id: string, opticKind: string?): Model
+function GunModels.world(id: string, opticKind: string?, skin: string?): Model
+	local _, finish = Skins.parse(skin)
 	local model = Instance.new("Model")
 	model.Name = "Gun"
 	model:SetAttribute("Id", id)
@@ -1002,6 +1038,7 @@ function GunModels.world(id: string, opticKind: string?): Model
 			continue -- чужую точку прицела всё равно не видно
 		end
 		local part = make(p, false)
+		paint(part, p, finish)
 		part.CastShadow = math.max(p.size.X, p.size.Y, p.size.Z) > 0.45
 		part.CFrame = handle.CFrame * p.cf
 		local weld = Instance.new("Weld")
@@ -1019,15 +1056,21 @@ function GunModels.world(id: string, opticKind: string?): Model
 end
 
 -- Модель для вида от первого лица: детали закреплены, их двигает ViewModel.
-function GunModels.view(id: string, opticKind: string?): (Model, { any })
+function GunModels.view(id: string, opticKind: string?, skin: string?): (Model, { any })
+	local _, finish = Skins.parse(skin)
 	local model = Instance.new("Model")
 	model.Name = "ViewGun"
 	local out = {}
 	for _, p in GunModels.parts(id, opticKind) do
 		local part = make(p, false)
 		part.Anchored = true
+		paint(part, p, finish)
 		part.Parent = model
 		table.insert(out, { part = part, group = p.group, cf = p.cf, size = p.size })
+		for _, b in bands(p, finish, #out) do
+			b.part.Parent = model
+			table.insert(out, b)
+		end
 	end
 	return model, out
 end

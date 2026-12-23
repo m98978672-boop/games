@@ -31,7 +31,7 @@ end
 
 function Fighter.spawn(ent, at: CFrame)
 	Fighter.despawn(ent)
-	local char = Rig.build({ Name = ent.name, Team = ent.team, Vest = ent.vest, Seed = ent.seed })
+	local char = Rig.build({ Name = ent.name, Team = ent.team, Vest = ent.vest, Seed = ent.seed, Outfit = ent.outfit })
 	char:SetAttribute("Eid", ent.id)
 	char:SetAttribute("Nick", ent.name)
 	char:SetAttribute("Team", ent.team)
@@ -102,7 +102,7 @@ function Fighter.spawn(ent, at: CFrame)
 end
 
 -- Меняет оружие, которое видят остальные
-function Fighter.hold(ent, id: string?, optic: string?)
+function Fighter.hold(ent, id: string?, optic: string?, skin: string?)
 	local char = ent.char
 	if not char then
 		return
@@ -113,7 +113,7 @@ function Fighter.hold(ent, id: string?, optic: string?)
 	end
 	ent.points = GunModels.points(id or "")
 	if id then
-		local gun = GunModels.world(id, optic)
+		local gun = GunModels.world(id, optic, skin)
 		local hand = char:FindFirstChild("RightHand") :: BasePart
 		local handle = gun.PrimaryPart :: BasePart
 		-- Кисть стоит в точке хвата, значит оружие — это «кисть, повёрнутая обратно»

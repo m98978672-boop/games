@@ -30,7 +30,7 @@ function Drops.spawn(w, at: CFrame, push: Vector3)
 	if not def or def.Class == "Bomb" then
 		return
 	end
-	local model = GunModels.world(w.id, if w.optic and def.Optic then def.Optic.Kind else nil)
+	local model = GunModels.world(w.id, if w.optic and def.Optic then def.Optic.Kind else nil, w.skin)
 	model.Name = "Drop"
 	model:SetAttribute("Name", def.Name)
 	model:SetAttribute("Mag", w.mag)

@@ -18,6 +18,7 @@ local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local FX = require(script.Parent.FX)
 local Preview = require(script.Parent.Preview)
+local ShopMenu = require(script.Parent.ShopMenu)
 local Minimap = require(script.Parent.Minimap)
 
 local Lang = require(Shared.Lang)
@@ -497,6 +498,9 @@ local function select(name: string)
 		show.model = nil
 	end
 	refreshStats()
+	if name == "Shop" then
+		ShopMenu.open()
+	end
 end
 table.insert(Lang.changed, function()
 	if current == "Arsenal" and State.menu then
@@ -539,6 +543,7 @@ function Menu.step(dt: number)
 	end
 	stepActors()
 	stepGun()
+	ShopMenu.step(dt)
 	local t = os.clock()
 	local target = marker(if current == "Arsenal" then "CamGun" else "CamHome")
 	wantFov = if current == "Arsenal" then 40 else 46
@@ -567,11 +572,11 @@ function Menu.start()
 
 	UI.text(root, 84, 78, 700, 130, Config.Title, 132, { FontFace = F.bold })
 	UI.text(root, 90, 208, 700, 60, "Взорвать, удержать или выбить. Матч идёт до восьми побед, в режиме 15 на 15 — до шести.", 24, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	for i, tab in { { "Play", "Матч" }, { "Arsenal", "Арсенал" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
-		local b = button(root, 84, 320 + (i - 1) * 74, 380, 64, tab[2], 40, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
+	for i, tab in { { "Play", "Матч" }, { "Arsenal", "Арсенал" }, { "Shop", "Магазин" }, { "Stats", "Статистика" }, { "Settings", "Настройки" } } do
+		local b = button(root, 84, 300 + (i - 1) * 66, 380, 58, tab[2], 38, { FontFace = F.bold, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left }, function()
 			select(tab[1])
 		end)
-		UI.box(b, -22, 14, 6, 38, { Name = "Bar", BackgroundColor3 = C.T })
+		UI.box(b, -22, 11, 6, 36, { Name = "Bar", BackgroundColor3 = C.T })
 		tabs[tab[1]] = b
 	end
 	local leave = button(root, 84, 640, 260, 48, "Выйти из матча", 22, { BackgroundTransparency = 0.4 }, function()
@@ -580,11 +585,12 @@ function Menu.start()
 	UI.text(root, 90, 712, 620, 170, "WASD — ходьба, Shift — бег, Alt — тихий шаг, C — присесть\nЛКМ — огонь, ПКМ — прицел, R — перезарядка, T — оптика\n4, 5, 6 — гранаты: ЛКМ далеко, ПКМ под ноги\nE — заряд и подбор оружия, G — бросить то, что в руках\nF — осмотр или тащить раненого, H — бинт\nV — рация: боты выполняют команды, B — закупка\nTab — таблица, M — меню", 18, { TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
-	for _, id in { "Play", "Arsenal", "Stats", "Settings" } do
+	for _, id in { "Play", "Arsenal", "Shop", "Stats", "Settings" } do
 		pages[id] = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = panel })
 	end
 	buildPlay(pages.Play)
 	buildArsenal(pages.Arsenal)
+	ShopMenu.build(pages.Shop)
 	buildStats(pages.Stats)
 	buildSettings(pages.Settings)
 

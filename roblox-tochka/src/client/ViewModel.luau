@@ -130,7 +130,7 @@ function ViewModel.equip(def, optic, first: boolean, instant: boolean?)
 	if not def then
 		return
 	end
-	local model, parts = GunModels.view(def.Id, optic and optic.Kind)
+	local model, parts = GunModels.view(def.Id, optic and optic.Kind, State.item and State.item.id == def.Id and State.item.skin or nil)
 	model.Parent = folder
 	gun = { def = def, model = model, parts = parts, pts = GunModels.points(def.Id), optic = optic }
 	-- обойма в пальцах для винтовок и лента для пулемётов

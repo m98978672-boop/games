@@ -150,6 +150,7 @@ if process.args[7] == "touch" then
 	input._props.TouchEnabled = true
 	input._props.KeyboardEnabled = false
 end
+Engine.cloud = process.args[7] == "care"
 local serverRequire, startServer = Engine.loader("server")
 Engine.addModules(shared, "src/shared")
 Engine.addModules(serverFolder, "src/server")
@@ -296,6 +297,91 @@ if DUMP then
 		Engine.step(1 / 60)
 	end
 	fs.writeFile(DUMP .. "-menu3d.json", serde.encode("json", require("./dump").world(Engine)))
+end
+if Engine.cloud then -- магазин, кейсы, форма и аукцион
+	local Profile, Auction = serverRequire(serverFolder:FindFirstChild("Profile")), serverRequire(serverFolder:FindFirstChild("Auction"))
+	local Skins = serverRequire(shared:FindFirstChild("Skins"))
+	local function wait(t)
+		for _ = 1, t * 60 do
+			Engine.step(1 / 60)
+		end
+	end
+	local function check(name, ok, info)
+		print("  " .. (if ok then "да  " else "НЕТ "), name, info)
+		Engine.shopBad = (Engine.shopBad or 0) + (if ok then 0 else 1)
+	end
+	wait(1)
+	local data = Profile.get(player)
+	check("профиль загружен", data ~= nil and Profile.safe(player), data and data.coins)
+	data.coins = 200000
+	Profile.changed(player)
+	click("Магазин")
+	wait(0.5)
+	local skin = Skins.Of.AKM[9]
+	net.Shop:FireServer("Skin", skin)
+	wait(0.3)
+	check("облик куплен и надет", data.skins[skin] == 1 and data.wear.AKM == skin and data.coins == 200000 - Skins.price(skin), data.coins)
+	net.Shop:FireServer("Skin", Skins.Of.AKM[10])
+	wait(0.3)
+	check("реликвию купить нельзя", not data.skins[Skins.Of.AKM[10]], "")
+	click("Бойцы")
+	wait(0.5)
+	net.Shop:FireServer("Outfit", "Warlord")
+	net.Shop:FireServer("Outfit", "Guard")
+	wait(0.4)
+	check("форма для обеих сторон", data.outfit.T == "Warlord" and data.outfit.G == "Guard", "")
+	click("Кейсы")
+	wait(0.4)
+	local coins, had = data.coins, 0
+	for _, n in data.skins do
+		had += n
+	end
+	net.Shop:FireServer("Case", "Trophy")
+	wait(6)
+	local now = 0
+	for _, n in data.skins do
+		now += n
+	end
+	check("кейс открыт", now == had + 1 and data.coins == coins - 3500, now)
+	click("Аукцион")
+	wait(8)
+	local lots = Auction.list()
+	check("игра выставила реликвии", #lots == 2, #lots)
+	coins = data.coins
+	net.Shop:FireServer("Bid", lots[1].id, lots[1].next)
+	wait(1)
+	check("ставка снята со счёта", data.coins == coins - lots[1].next and data.bids[lots[1].id] == lots[1].next, data.coins)
+	local row = Engine.stores["ds:TochkaLots_v1"][lots[1].id]
+	row.top, row.who = row.top + 5000, 777 -- перебили с другого сервера
+	net.Shop:FireServer("Lots")
+	wait(1)
+	check("перебитая ставка вернулась", data.coins == coins and next(data.bids) == nil, data.coins)
+	net.Shop:FireServer("Bid", lots[2].id, lots[2].next)
+	wait(1)
+	Engine.stores["ds:TochkaLots_v1"][lots[2].id].ends = 0
+	net.Shop:FireServer("Lots")
+	wait(1)
+	check("выигранный облик получен", data.skins[lots[2].skin] == 1, lots[2].skin)
+	net.Shop:FireServer("Sell", skin, 9000)
+	wait(1)
+	local id = next(data.sales)
+	check("облик выставлен", id ~= nil and not data.skins[skin] and data.wear.AKM == nil, tostring(id))
+	if id then
+		local lot = Engine.stores["ds:TochkaLots_v1"][id]
+		lot.top, lot.who, lot.ends = 10000, 777, 0
+		coins = data.coins
+		net.Shop:FireServer("Lots")
+		wait(1)
+		check("продажа оплачена", data.coins == coins + 9000 and next(data.sales) == nil, data.coins - coins)
+	end
+	net.Shop:FireServer("Skin", skin)
+	wait(0.4)
+	Profile.save(player)
+	local saved = Engine.stores["ds:Tochka_v1"]["p4242"]
+	check("профиль сохранён", saved.coins == data.coins and saved.skins[skin] == 1 and saved.lock ~= nil, saved.coins)
+	print("МАГАЗИН: не прошло", Engine.shopBad or 0)
+	click("Матч")
+	wait(0.3)
 end
 net.Vote:FireServer(MAP, MODE)
 Engine.step(1 / 60)

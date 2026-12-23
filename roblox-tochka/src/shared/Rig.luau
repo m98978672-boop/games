@@ -5,6 +5,7 @@
 ]]
 local Config = require(script.Parent.Config)
 local Weapons = require(script.Parent.Weapons)
+local Skins = require(script.Parent.Skins)
 
 local Rig = {}
 
@@ -186,7 +187,29 @@ local function dressVest(char, team, look, vest)
 	end
 end
 
-local function lookOf(team: string, seed: number)
+-- пятна камуфляжа поверх купленной формы
+local function dressCamo(char, look)
+	local list = look.Camo
+	if not list then
+		return
+	end
+	local n = 0
+	for _, name in { "UpperTorso", "LowerTorso", "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" } do
+		local s = Rig.Sizes[name]
+		for i = 0, 1 do
+			n += 1
+			local r = (math.sin(n * 12.9898) * 43758.5453) % 1
+			gear(char, name, "Camo", V3(s.X * (0.4 + r * 0.3), s.Y * (0.24 + r * 0.16), s.Z + 0.03), CF((r - 0.5) * s.X * 0.5, (i - 0.5) * s.Y * 0.46, 0), list[n % #list + 1])
+			gear(char, name, "Camo", V3(s.X + 0.03, s.Y * 0.2, s.Z * (0.35 + r * 0.3)), CF(0, (0.5 - i) * s.Y * 0.4, (r - 0.5) * s.Z * 0.4), list[(n + 1) % #list + 1])
+		end
+	end
+end
+
+local function lookOf(team: string, seed: number, outfit: string?)
+	local bought = Skins.outfit(outfit)
+	if bought and bought.Team == team then
+		return bought, 1
+	end
 	local uniforms = Config.Teams[team].Uniforms
 	local variant = seed % #uniforms + 1
 	return uniforms[variant], variant
@@ -199,7 +222,8 @@ function Rig.dress(char: Model, team: string, vestId: string?, seed: number)
 			part:Destroy()
 		end
 	end
-	local look, variant = lookOf(team, seed)
+	local look, variant = lookOf(team, seed, char:GetAttribute("Outfit") :: string?)
+	dressCamo(char, look)
 	local vest = Weapons.vest(vestId)
 	dressFace(char, team, look, variant)
 	dressVest(char, team, look, vest)
@@ -212,9 +236,12 @@ end
 	opts: Name, Team ("T"/"G"), Vest (id или nil), Seed (число — вариант формы)
 ]]
 function Rig.build(opts): Model
-	local look = lookOf(opts.Team, opts.Seed or 0)
+	local look = lookOf(opts.Team, opts.Seed or 0, opts.Outfit)
 
 	local char = Instance.new("Model")
+	if opts.Outfit then
+		char:SetAttribute("Outfit", opts.Outfit)
+	end
 	char.Name = opts.Name or "Боец"
 
 	local colors = {
