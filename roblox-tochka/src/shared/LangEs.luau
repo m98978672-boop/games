@@ -607,4 +607,6 @@ return {
 	["Обрез"] = "Recortada",
 	["Портфель"] = "Maletín",
 	["WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, J — фонарик, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню"] = "WASD: andar, Ctrl: correr, Alt: paso lento\nShift: agacharse, C: tumbarse\nQ y E: asomarse, rueda: armas y granadas\nClic izq.: disparar, der.: apuntar, Alt: aguantar la respiración\nR: recargar, T: mira, H: venda\nF: carga, recoger, ayudar, G: soltar\nL: bípode, X: inspeccionar o arrastrar\nV: radio, B: comprar\nTab: tabla, M: menú",
+	["Плавная мышь"] = "Ratón suave",
+	["Сглаживает рывки, когда мало кадров"] = "Suaviza los tirones con pocos FPS",
 }

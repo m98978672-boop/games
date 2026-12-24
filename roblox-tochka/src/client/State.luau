@@ -77,6 +77,7 @@ local State = {
 		cross = true,
 		marks = true,
 		bob = true,
+		smooth = true, -- на низких кадрах мышь ведёт взгляд плавно, см. Cam.mouse
 		speech = true, -- реплики бойцов читает голос Roblox
 		graphics = "auto",
 		lang = "", -- пусто — игрок ещё не выбирал

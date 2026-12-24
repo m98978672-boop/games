@@ -53,6 +53,18 @@ local LOBBY_LIGHT = {
 
 local EVENING = Color3.fromRGB(134, 128, 126)
 
+-- Слабое устройство: без теней от солнца, ореола и лучей — это самое дорогое для видеокарты
+local lean = false
+function Light.lean(on: boolean)
+	if on == lean then
+		return
+	end
+	lean = on
+	Lighting.GlobalShadows = not on
+	effect("SunRaysEffect", "Rays").Enabled = not on
+	effect("BloomEffect", "Bloom").Enabled = not on
+end
+
 function Light.apply(l: any?, fade: number?)
 	-- в меню темнота ни к чему, на ночной карте глаза видят плохо у всех одинаково
 	local k = fade or 1
@@ -70,7 +82,7 @@ function Light.apply(l: any?, fade: number?)
 	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
 	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела
 	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05) - night * 0.25
-	Lighting.GlobalShadows = true
+	Lighting.GlobalShadows = not lean
 	local air = effect("Atmosphere", "Air")
 	for key, value in l.Air do
 		air[key] = value

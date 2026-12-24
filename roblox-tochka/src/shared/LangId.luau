@@ -600,4 +600,6 @@ return {
 	["Обрез"] = "Laras pendek",
 	["Портфель"] = "Koper",
 	["WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, J — фонарик, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню"] = "WASD — jalan, Ctrl — lari, Alt — pelan\nShift — jongkok, C — tiarap\nQ dan E — mengintip, roda — senjata dan granat\nKlik kiri — tembak, kanan — bidik, Alt — tahan napas\nR — isi ulang, T — optik, H — perban\nF — bom, ambil, bantu, G — buang\nL — bipod, X — periksa atau seret\nV — radio, B — beli\nTab — papan skor, M — menu",
+	["Плавная мышь"] = "Mouse halus",
+	["Сглаживает рывки, когда мало кадров"] = "Meredam sentakan saat FPS rendah",
 }

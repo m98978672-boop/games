@@ -1,6 +1,6 @@
 --[[
 	Фонарики. Свой светит из глаз камеры, чужие — от груди, туда же, куда смотрит боец.
-	Каждый прожектор дорог для видеокарты, поэтому чужих горит не больше SEEN ближайших и без теней,
+	Каждый прожектор дорог для видеокарты, поэтому чужих горит не больше torch из Quality ближайших и без теней,
 	а тень даёт только свой, и то не на слабой графике.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -12,7 +12,7 @@ local Quality = require(script.Parent.Quality)
 local Glow = require(script.Parent.Glow)
 
 local Torch = {}
-local SEEN, FAR = { 2, 4, 7 }, 150
+local FAR = 150
 local WARM = Color3.fromRGB(255, 240, 214)
 local lamp: Part, beam: SpotLight
 local others: { [Model]: { light: SpotLight, lens: Part } } = {}
@@ -135,7 +135,7 @@ function Torch.step()
 		local sway = CFrame.Angles(math.noise(now * 1.7, 3) * shake * 2 + math.sin(now * 9) * shake * 0.4, math.noise(now * 1.5, 8) * shake * 2, 0)
 		aim = aim:Lerp(cf.Rotation, 1 - math.exp(-dt * 17))
 		lamp.CFrame = CFrame.new((cf * CFrame.new(0.35, -0.4, -0.6)).Position) * aim * sway
-		beam.Shadows = Quality.level() >= 2
+		beam.Shadows = Quality.level() >= 3
 		near += (soften(lamp.CFrame) - near) * (1 - math.exp(-dt * 12)) -- одинаково при любой частоте кадров
 		Glow.set(beam, OWN * near * power)
 		Glow.set(flood, SPILL * (0.45 + near * 0.55) * power)
@@ -170,7 +170,7 @@ function Torch.step()
 		return a.gap < b.gap
 	end)
 	local keep = {}
-	for i = 1, math.min(#list, SEEN[Quality.level()]) do
+	for i = 1, math.min(#list, Quality.get("torch")) do
 		local char = list[i].char
 		keep[char] = true
 		if not others[char] then

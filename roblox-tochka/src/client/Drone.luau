@@ -62,8 +62,10 @@ local function axis(a: Enum.KeyCode, b: Enum.KeyCode): number
 end
 
 local function fly(dt: number)
-	local d = if State.blocked() then Vector2.zero else UserInputService:GetMouseDelta() + Cam.extra
-	Cam.extra = Vector2.zero
+	if State.blocked() then
+		Cam.still()
+	end
+	local d = if State.blocked() then Vector2.zero else Cam.mouse(dt)
 	local k = State.settings.sens * 0.0032
 	yaw = (yaw - d.X * k) % (math.pi * 2)
 	pitch = math.clamp(pitch - d.Y * k, -1.45, 1.2)

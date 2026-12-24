@@ -1205,4 +1205,6 @@ return {
 	["Все стороны и события вымышлены. Не принимайте всерьёз."] = "All sides and events are fictional. Do not take it seriously.",
 	["Рынок меняет цены каждый день. Новые через %d ч %d мин"] = "The market changes prices every day. New ones in %d h %d min",
 	["Цена только что выросла: посмотрите новую"] = "The price has just gone up: check the new one",
+	["Плавная мышь"] = "Smooth mouse",
+	["Сглаживает рывки, когда мало кадров"] = "Evens out jerks at low frame rates",
 }

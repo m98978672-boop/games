@@ -622,6 +622,33 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			return match:GetAttribute("Phase") == "Live" and State.alive
 		end)
 		run(1)
+		do -- мышь на низких кадрах: рывок растянут, путь тот же
+			local function swing(fps, smooth)
+				State.settings.smooth = smooth
+				State.pitch = 0
+				for _ = 1, fps * 2 do
+					Engine.step(1 / fps)
+				end
+				local was, first, sum = State.yaw, 0, 0
+				Engine.mouse = Vector2.new(100, 0)
+				for i = 1, fps // 2 do
+					Engine.step(1 / fps)
+					Engine.mouse = Vector2.new(0, 0)
+					local d = (was - State.yaw + math.pi) % (math.pi * 2) - math.pi
+					was, sum = State.yaw, sum + d
+					first = if i == 1 then d else first
+				end
+				return first / sum, sum
+			end
+			local a, all = swing(20, true)
+			local b, same = swing(20, false)
+			local c, fast = swing(60, true)
+			check("на 20 кадрах рывок мыши растянут", a > 0.4 and a < 0.8 and b > 0.99, `{a} против {b}`)
+			check("на 60 кадрах мышь без задержки", c > 0.99, c)
+			check("поворот тот же", math.abs(all - same) < 1e-3 and math.abs(all - fast) < 1e-3, `{all} {same} {fast}`)
+			State.settings.smooth = true
+			run(1)
+		end
 		local me = server.Entities.byPlayer[player]
 		local hum = State.char:FindFirstChildOfClass("Humanoid")
 		local function sprint(class)

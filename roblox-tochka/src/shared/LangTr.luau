@@ -600,4 +600,6 @@ return {
 	["Обрез"] = "Kısa çifte",
 	["Портфель"] = "Evrak çantası",
 	["WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, J — фонарик, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню"] = "WASD — yürü, Ctrl — koş, Alt — yavaş\nShift — çömel, C — yat\nQ ve E — eğil, tekerlek — silah ve bombalar\nSol tık — ateş, sağ tık — nişan, Alt — nefes tut\nR — doldur, T — optik, H — bandaj\nF — şarj, al, yardım, G — bırak\nL — çatal ayak, X — incele veya sürükle\nV — telsiz, B — satın al\nTab — tablo, M — menü",
+	["Плавная мышь"] = "Akıcı fare",
+	["Сглаживает рывки, когда мало кадров"] = "Düşük FPS’te takılmayı yumuşatır",
 }

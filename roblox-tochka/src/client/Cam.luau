@@ -107,12 +107,34 @@ local function fieldOfView(): number
 	return base + State.sprintK * 4
 end
 
+--[[
+	Поворот мыши за кадр. На низких кадрах мышь копится и отдаётся рывком, поэтому каждый рывок растягивается
+	на соседние кадры. Путь не теряется: сколько провели мышью, на столько взгляд и повернётся.
+	От 50 кадров в секунду и выше сглаживания нет вовсе, и задержки тоже.
+]]
+local SMOOTH = 0.045 -- на сколько секунд растягивается рывок при 25 кадрах и ниже
+local frame, owed = 1 / 60, Vector2.zero
+function Cam.mouse(dt: number): Vector2
+	owed += UserInputService:GetMouseDelta() + Cam.extra
+	Cam.extra = Vector2.zero
+	frame += (math.min(dt, 0.1) - frame) * math.min(1, dt * 3) -- средний кадр: одна заминка ничего не меняет
+	local slow = if State.settings.smooth then math.clamp((frame - 1 / 50) / (1 / 25 - 1 / 50), 0, 1) else 0
+	local give = if slow < 0.01 or owed.Magnitude < 0.3 then owed else owed * (1 - math.exp(-dt / (SMOOTH * slow)))
+	owed -= give
+	return give
+end
+
+-- Открыли окно: недоданный поворот пропадает, иначе взгляд доедет после закрытия
+function Cam.still()
+	owed, Cam.extra = Vector2.zero, Vector2.zero
+end
+
 local function firstPerson(dt: number, camera: Camera)
 	local root = State.root
 	local settings = State.settings
 	local turn = 0
 	if not State.blocked() then
-		local d = UserInputService:GetMouseDelta() + Cam.extra
+		local d = Cam.mouse(dt)
 		local k = settings.sens * 0.0032 * (camera.FieldOfView / settings.fov)
 		State.yaw = (State.yaw - d.X * k) % (math.pi * 2)
 		if State.mount then
@@ -121,9 +143,10 @@ local function firstPerson(dt: number, camera: Camera)
 		State.pitch = math.clamp(State.pitch - d.Y * k, -1.42, 1.42)
 		turn = d.X * k
 		settle(dt, d.Y * k)
+	else
+		Cam.still()
 	end
 	mounted()
-	Cam.extra = Vector2.zero
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, State.yaw, 0)
 
 	-- ступеньки не дёргают взгляд
@@ -318,6 +341,7 @@ function Cam.start()
 	State.Spawned:Connect(function()
 		deadAt = nil
 		State.spectating = nil
+		Cam.still()
 		hideHead(nil)
 		lastY = nil
 		stepOff = 0
