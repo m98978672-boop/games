@@ -1069,7 +1069,7 @@ if process.args[7] == "real" then
 	-- сапёр: заряд лежит, боты сами снимают его
 	if MODE == "Bomb" then
 		tally.hush, tally.peace = true, true
-		local won, late = 0, 0
+		local won, laid = 0, 0
 		for try = 1, 3 do
 			phase("Freeze")
 			phase("Live")
@@ -1098,6 +1098,7 @@ if process.args[7] == "real" then
 				print("  заряд не заложен:", bomb.state)
 				continue
 			end
+			laid += 1
 			local t1 = Engine.time
 			while bomb.state == "Planted" and Engine.time - t1 < 60 do
 				run(0.25)
@@ -1109,7 +1110,7 @@ if process.args[7] == "real" then
 			won += if bomb.state == "Defused" then 1 else 0
 			print("  попытка", try, bomb.state, ("%.0f с"):format(Engine.time - t1))
 		end
-		check("боты обезвреживают", won >= 2, won .. " из 3")
+		check("боты обезвреживают", laid > 0 and won == laid, `{won} из {laid} заложенных`)
 	end
 	for text, times in Engine.warnings do
 		print("  предупреждение", times, text)
@@ -1934,7 +1935,7 @@ if process.args[7] == "care" then
 		run(0.1)
 		mouse(1, false)
 		run(2.5)
-		check("звонит, но ещё цел", me.alive and me.callAt ~= nil)
+		check("звонит, но ещё цел", me.alive and me.callAt ~= nil, `живой {me.alive}, бой {Damage.Active}, занят {me.using}, лежит {me.out}, шатает {me.reel}, несёт {me.drag ~= nil}, ячейка {me.slot}, у клиента {State.slot} {State.char == me.char} {State.blocked()} {State.menu}`)
 		run(2.6)
 		check("подорвался", not me.alive, `{me.hp}, фаза {match:GetAttribute("Phase")}, раунд {match:GetAttribute("Round")}, осталось {(me.callAt or 0) - Engine.time}, идёт {Damage.Active}`)
 		if DUMP then -- снимок разорванных тел: физики в прогоне нет, поэтому оторванное сдвигаем сами
