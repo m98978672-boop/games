@@ -137,7 +137,8 @@ end
 
 -- Дешевле этого лот не выставить
 function Market.floor(skin: string): number
-	return math.floor(Market.worth(skin) * M.Floor / 10) * 10
+	-- подешевевшую сегодня вещь можно и продать дешевле, подорожавшую — не обязательно дороже
+	return math.floor(math.min(Market.worth(skin), if Skins.rare(skin) then math.huge else Skins.cost(skin)) * M.Floor / 10) * 10
 end
 
 -- Игра выкупает редкую вещь из фонда. false — в фонде пусто или нет связи
@@ -219,6 +220,14 @@ end
 
 function Market.start()
 	ReplicatedStorage:SetAttribute("Market", 1)
+	local W = Config.Shop.Swing
+	ReplicatedStorage:SetAttribute("MarketDay", os.time() // W.Time)
+	task.spawn(function()
+		while true do
+			task.wait(5)
+			ReplicatedStorage:SetAttribute("MarketDay", os.time() // W.Time)
+		end
+	end)
 	task.spawn(function()
 		while true do
 			Market.flush()

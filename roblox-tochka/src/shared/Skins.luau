@@ -9,6 +9,8 @@ local Weapons = require(script.Parent.Weapons)
 local Config = require(script.Parent.Config)
 local Money = require(script.Parent.Money)
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Skins = {}
 local Mat = Enum.Material
 local function rgb(r, g, b)
@@ -174,6 +176,32 @@ end
 
 function Skins.price(skin: string): number
 	return Money.price(Skins.Rarity[Skins.rarity(skin)].Price)
+end
+
+-- Во сколько раз вещь сегодня дороже или дешевле обычного. id — облик или форма.
+-- Считается от номера дня, который объявляет сервер: у всех серверов и в меню выходит одно и то же
+function Skins.swing(id: string): number
+	local W = Config.Shop.Swing
+	if Skins.rare(id) then
+		return 1 -- у реликвий и лимита цену решают торги
+	end
+	local seed = (ReplicatedStorage:GetAttribute("MarketDay") or os.time() // W.Time) % 100000
+	for i = 1, #id do
+		seed = (seed * 131 + id:byte(i)) % 2147483647
+	end
+	local rng = Random.new(seed)
+	local x = rng:NextNumber() * 100
+	local range = if x < W.Up then W.Dear elseif x < W.Up + W.Down then W.Cheap else nil
+	return if range then math.floor((range[1] + (range[2] - range[1]) * rng:NextNumber()) * 20 + 0.5) / 20 else 1
+end
+
+-- Цена в магазине прямо сейчас: обычная с учётом скачка
+function Skins.cost(skin: string): number
+	return Money.price(Skins.Rarity[Skins.rarity(skin)].Price * Skins.swing(skin))
+end
+
+function Skins.outfitCost(o): number
+	return Money.price(o.Price * Skins.swing(o.Id))
 end
 
 -- За столько игра заберёт облик сразу: редкий — из фонда рынка, остальные — за малую долю

@@ -374,7 +374,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	local skin = Skins.Of.AKM[9]
 	net.Shop:FireServer("Skin", skin)
 	wait(0.3)
-	check("облик куплен и надет", data.skins[skin] == 1 and data.wear.AKM == skin and data.coins == 200000 - Skins.price(skin), data.coins)
+	check("облик куплен и надет", data.skins[skin] == 1 and data.wear.AKM == skin and data.coins == 200000 - Skins.cost(skin), data.coins)
 	net.Shop:FireServer("Skin", Skins.Of.AKM[10])
 	wait(0.3)
 	check("реликвию купить нельзя", not data.skins[Skins.Of.AKM[10]], "")
@@ -423,7 +423,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	net.Shop:FireServer("Lots")
 	wait(1)
 	check("выигранный облик получен", data.skins[lots[2].skin] == 1, lots[2].skin)
-	net.Shop:FireServer("Sell", skin, 5000)
+	net.Shop:FireServer("Sell", skin, 100)
 	wait(1)
 	check("за бесценок не выставить", next(data.sales) == nil and data.skins[skin] == 1, "")
 	net.Shop:FireServer("Sell", skin, 10000)
@@ -471,6 +471,41 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 		wait(1)
 		check("пустой фонд вещь не забирает", data.coins == cash and data.skins[relic] == before + 1, "")
 		Profile.give(player, relic, -1)
+		do -- скачки цен
+			local storage = Engine.game:GetService("ReplicatedStorage")
+			local today = storage:GetAttribute("MarketDay")
+			local up, down, same, moved, all, low, high = 0, 0, 0, 0, 0, 9, 0
+			local dear, cheap
+			for _, list in Skins.Of do
+				for _, id in list do
+					if not Skins.rare(id) then
+						storage:SetAttribute("MarketDay", today + 1)
+						local next_ = Skins.swing(id)
+						storage:SetAttribute("MarketDay", today)
+						local k = Skins.swing(id)
+						all += 1
+						up += if k > 1 then 1 else 0
+						down += if k < 1 then 1 else 0
+						same += if k == 1 then 1 else 0
+						moved += if k ~= next_ then 1 else 0
+						low, high = math.min(low, k), math.max(high, k)
+						if k > 1 and not data.skins[id] then dear = id end
+						if k < 1 and not data.skins[id] then cheap = id end
+					end
+				end
+			end
+			check("одни дорожают, другие дешевеют, третьи на месте", up > all * 0.1 and down > all * 0.12 and same > all * 0.4 and low >= 0.35 and high <= 3, `+{up} -{down} ={same} из {all}, ×{low}…×{high}`)
+			check("завтра цены другие", moved > all * 0.4, moved)
+			check("дешёвое не сдать с прибылью", Skins.scrap(cheap) < Skins.cost(cheap), "")
+			local was = data.coins
+			net.Shop:FireServer("Skin", dear, Skins.price(dear))
+			wait(1)
+			check("дороже показанного не продаст", data.coins == was and not data.skins[dear], "")
+			net.Shop:FireServer("Skin", cheap, Skins.cost(cheap))
+			wait(1)
+			check("дешёвый облик куплен по скидке", was - data.coins == Skins.cost(cheap) and Skins.cost(cheap) < Skins.price(cheap), was - data.coins)
+			wait(3)
+		end
 		-- уровень вырос: и цена, и списание по нему
 		local storage = Engine.game:GetService("ReplicatedStorage")
 		local was = storage:GetAttribute("Market")

@@ -82,10 +82,25 @@ end
 
 -- Облики оружия -------------------------------------------------------------------------------
 
+-- Сегодняшний скачок цены: красным подорожавшее, зелёным подешевевшее
+local function swing(row, id: string, y: number)
+	local k = Skins.swing(id)
+	if k ~= 1 then
+		UI.text(row, 356, 0, 76, y, ("%s%d%%"):format(if k > 1 then "+" else "−", math.floor(math.abs(k - 1) * 100 + 0.5)), 18, { Raw = true, FontFace = F.bold, TextXAlignment = RIGHT, TextColor3 = if k > 1 then C.red else C.good })
+	end
+end
+
+local function news(label)
+	local W = Config.Shop.Swing
+	local left = W.Time - workspace:GetServerTimeNow() % W.Time
+	label.Text = Lang.f("Рынок меняет цены каждый день. Новые через %d ч %d мин", left // 3600, left % 3600 // 60)
+end
+
 local skinTab = { rows = {} }
 local function drawSkins()
 	local gun = Skins.Guns[gunAt]
 	skinTab.gun.Text = Lang.t(Weapons.any(gun).Name)
+	news(skinTab.news)
 	clean(skinTab.rows)
 	local list = Skins.Of[gun]
 	if not shown or not table.find(list, shown) then
@@ -118,9 +133,10 @@ local function drawSkins()
 		elseif Skins.rare(skin) then
 			UI.text(row, 420, 0, 210, 45, "только аукцион", 17, { TextXAlignment = RIGHT, TextColor3 = C.dim })
 		else
-			local price = Skins.price(skin)
+			local price = Skins.cost(skin)
+			swing(row, skin, 45)
 			act(row, 440, 5, 190, 35, Lang.f("Купить: %s", money(price)), data.coins >= price, function()
-				Net.send("Shop", "Skin", skin)
+				Net.send("Shop", "Skin", skin, price)
 			end)
 		end
 		table.insert(skinTab.rows, row)
@@ -138,7 +154,8 @@ local function buildSkins(p)
 		drawSkins()
 	end)
 	skinTab.gun = UI.text(p, 70, 0, 500, 46, "", 28, { FontFace = F.bold, TextXAlignment = MID })
-	skinTab.list = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(0, 290), Size = UDim2.fromOffset(652, 510), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 500), Parent = p })
+	skinTab.news = UI.text(p, 0, 284, 640, 24, "", 17, { TextColor3 = C.dim, TextXAlignment = MID })
+	skinTab.list = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(0, 312), Size = UDim2.fromOffset(652, 488), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 500), Parent = p })
 end
 
 -- Форма бойцов ----------------------------------------------------------------------------------
@@ -170,8 +187,12 @@ local function drawWear()
 		UI.box(row, 0, 0, 6, 50, { BackgroundColor3 = rarity.Color })
 		UI.text(row, 20, 0, 250, 50, o.Name, 21, { FontFace = F.bold })
 		UI.text(row, 270, 0, 150, 50, rarity.Name, 17, { TextColor3 = rarity.Color })
-		act(row, 440, 7, 190, 36, if worn then "Снять" elseif own then "Надеть" else Lang.f("Купить: %s", money(Money.price(o.Price))), if own then not worn else data.coins >= Money.price(o.Price), function()
-			Net.send("Shop", "Outfit", o.Id)
+		local price = Skins.outfitCost(o)
+		if not own then
+			swing(row, o.Id, 50)
+		end
+		act(row, 440, 7, 190, 36, if worn then "Снять" elseif own then "Надеть" else Lang.f("Купить: %s", money(price)), if own then not worn else data.coins >= price, function()
+			Net.send("Shop", "Outfit", o.Id, if own then 0 else price)
 		end)
 		table.insert(wearTab.rows, row)
 	end
@@ -399,8 +420,9 @@ local function drawMine()
 		local gun, name, rarity = skinName(skin)
 		local base = Skins.price(skin)
 		local worth = math.max(base, if Skins.rare(skin) then market.worth[skin] or 0 else 0)
-		local least = math.floor(worth * Config.Shop.Market.Floor / 10) * 10 -- дешевле сервер не примет
-		prices[skin] = math.max(prices[skin] or (if Skins.rare(skin) then worth else least), least)
+		local cost = if Skins.rare(skin) then worth else Skins.cost(skin)
+		local least = math.floor(math.min(worth, cost) * Config.Shop.Market.Floor / 10) * 10 -- дешевле сервер не примет
+		prices[skin] = math.max(prices[skin] or (if Skins.rare(skin) then worth else math.floor(cost * Config.Shop.Market.Floor / 10) * 10), least)
 		local row = button(saleTab.own, 0, (i - 1) * 48, 624, 44, "", 1, { BackgroundTransparency = 0.25 }, function()
 			Preview.gun(saleTab.view, (Skins.parse(skin)) :: string, skin)
 		end)
@@ -523,6 +545,14 @@ function ShopMenu.build(p)
 	buildCases(pages.Case)
 	buildSale(pages.Sale)
 	table.insert(Lang.changed, ShopMenu.draw)
+	for _, name in { "Market", "MarketDay" } do
+		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
+			if name == "MarketDay" then
+				table.clear(prices)
+			end
+			ShopMenu.draw()
+		end)
+	end
 	Net.on("Profile", function(new)
 		data = new
 		ShopMenu.draw()

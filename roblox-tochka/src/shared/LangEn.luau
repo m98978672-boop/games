@@ -1203,4 +1203,6 @@ return {
 	["Всё в игре придумано: стороны, люди и события. Она не о настоящей войне, ни к чему не призывает и никого не хочет обидеть. Выкрики бойцов — часть роли, а не взгляды авторов. Не принимайте всерьёз и берегите себя."] = "Everything in this game is made up: the sides, the people and the events. It is not about a real war, calls for nothing and means no offence. What fighters shout is part of the role, not the views of the authors. Do not take it seriously and take care of yourselves.",
 	["Понятно"] = "Got it",
 	["Все стороны и события вымышлены. Не принимайте всерьёз."] = "All sides and events are fictional. Do not take it seriously.",
+	["Рынок меняет цены каждый день. Новые через %d ч %d мин"] = "The market changes prices every day. New ones in %d h %d min",
+	["Цена только что выросла: посмотрите новую"] = "The price has just gone up: check the new one",
 }

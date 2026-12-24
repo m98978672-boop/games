@@ -23,15 +23,26 @@ end
 
 local ACTIONS = {}
 
-function ACTIONS.Skin(player, data, skin)
+-- seen — цена, которую игрок видел на кнопке. Рынок подскочил, пока он нажимал: дороже не продаём
+local function jumped(player: Player, seen: number, price: number): boolean
+	if seen > 0 and price > seen then
+		say(player, "Цена только что выросла: посмотрите новую", false)
+		return true
+	end
+	return false
+end
+
+function ACTIONS.Skin(player, data, skin, seen)
 	if not Skins.parse(skin) then
 		return
 	end
-	local price = Skins.price(skin)
+	local price = Skins.cost(skin)
 	if Skins.rare(skin) then
 		say(player, "Реликвии бывают только на аукционе", false)
 	elseif (data.skins[skin] or 0) > 0 then
 		say(player, "Этот облик у вас уже есть", false)
+	elseif jumped(player, seen, price) then
+		return
 	elseif data.coins < price then
 		say(player, "Не хватает жетонов", false)
 	else
@@ -53,19 +64,22 @@ function ACTIONS.Wear(player, data, skin)
 	end
 end
 
-function ACTIONS.Outfit(player, data, id)
+function ACTIONS.Outfit(player, data, id, seen)
 	local o = Skins.outfit(id)
 	if not o then
 		return
 	end
+	local price = Skins.outfitCost(o)
 	if data.outfits[id] then
 		data.outfit[o.Team] = if data.outfit[o.Team] == id then nil else id
 		return true
-	elseif data.coins < Money.price(o.Price) then
+	elseif jumped(player, seen, price) then
+		return
+	elseif data.coins < price then
 		say(player, "Не хватает жетонов", false)
 	else
-		data.coins -= Money.price(o.Price)
-		Market.burn(Money.price(o.Price))
+		data.coins -= price
+		Market.burn(price)
 		data.outfits[id] = true
 		data.outfit[o.Team] = id
 		say(player, "Куплено", true)
