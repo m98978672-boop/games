@@ -264,7 +264,7 @@ local function stepAmmo()
 	local parts = {}
 	for i = 1, 7 do
 		local w = State.slots[i]
-		if w and i ~= State.slot then
+		if w and i ~= State.slot and not UI.compact then
 			local d = Weapons.get(w.id)
 			table.insert(parts, i .. " " .. Lang.t(d.Name))
 		end
@@ -608,8 +608,9 @@ local function buildScores()
 	end
 end
 
+HUD.board = false -- таблицу держит кнопка телефона
 local function stepScores()
-	local open = State.current() ~= "Lobby" and not State.menu and (UserInputService:IsKeyDown(Config.Keys.Scores) or State.current() == "MatchEnd")
+	local open = State.current() ~= "Lobby" and not State.menu and (HUD.board or UserInputService:IsKeyDown(Config.Keys.Scores) or State.current() == "MatchEnd")
 	scores.frame.Visible = open and State.current() ~= "MatchEnd"
 	if not scores.frame.Visible then
 		return
@@ -756,7 +757,7 @@ function HUD.start()
 		end
 		body.frame.AnchorPoint, body.frame.Position = Vector2.zero, UDim2.fromOffset(16, 84)
 		shrink(body.frame, 0.72)
-		ammo.frame.AnchorPoint, ammo.frame.Position = Vector2.new(0.5, 1), UDim2.new(0.5, -90, 1, -8)
+		ammo.frame.AnchorPoint, ammo.frame.Position = Vector2.new(0.5, 1), UDim2.new(0.5, -45, 1, -76) -- под ними ряд оружия
 		shrink(ammo.frame, 0.7)
 		shrink(scores.frame, 0.8)
 		shrink(banner.frame, 0.86)
@@ -764,6 +765,11 @@ function HUD.start()
 		use.frame.Position = UDim2.new(0.5, 0, 0.5, 90)
 		shrink(feed, 0.8)
 		feed.Position = UDim2.new(1, -16, 0, 84)
+	elseif UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+		-- планшет: углы внизу тоже заняты пальцами
+		body.frame.AnchorPoint, body.frame.Position = Vector2.zero, UDim2.fromOffset(24, 170)
+		ammo.frame.AnchorPoint, ammo.frame.Position = Vector2.new(0.5, 1), UDim2.new(0.5, -160, 1, -76)
+		use.frame.Position = UDim2.new(0.5, 0, 0.5, 40)
 	end
 	State.Spawned:Connect(function()
 		fate.bornAt = State.now()

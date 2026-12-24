@@ -105,7 +105,7 @@ function QuickChat.start()
 	end)
 	log = UI.box(root, 0, 0, 560, 260, { Position = UDim2.new(0, 44, 1, -240), AnchorPoint = Vector2.new(0, 1), BackgroundTransparency = 1, List = { "y", 5, "bottom" } })
 
-	panel = UI.box(root, 0, 0, 430, 476, { Position = UDim2.new(0, 44, 0.5, -40), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.12, Visible = false })
+	panel = UI.box(root, 0, 0, 430, 476, { Position = UDim2.new(0, 44, 0.5, if UI.compact then 14 else -40), AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.12, Visible = false })
 	UI.text(panel, 20, 12, 390, 34, "Быстрый чат", 25, { FontFace = F.bold })
 	for i, phrase in Phrases.List do
 		local b = UI.new("TextButton", { Position = UDim2.fromOffset(12, 52 + (i - 1) * 40), Size = UDim2.fromOffset(406, 37), BackgroundTransparency = 0.35, BackgroundColor3 = C.raised, Parent = panel })

@@ -211,7 +211,7 @@ function Profile.addMatch(ent, won: boolean)
 	end
 end
 
-local LIMITS = { sens = { 0.05, 3 }, fov = { 70, 100 }, volume = { 0, 1 }, edge = { 0.3, 1 } }
+local LIMITS = { sens = { 0.05, 3 }, fov = { 70, 100 }, volume = { 0, 1 }, edge = { 0.3, 1 }, touch = { 0.8, 1.2 } }
 local FLAGS = { "fluids", "cross", "marks", "bob", "smooth", "tutor", "speech", "fiction" }
 local Lang = require(Shared.Lang)
 

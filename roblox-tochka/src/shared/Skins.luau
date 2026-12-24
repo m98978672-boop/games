@@ -178,21 +178,44 @@ function Skins.price(skin: string): number
 	return Money.price(Skins.Rarity[Skins.rarity(skin)].Price)
 end
 
--- Во сколько раз вещь сегодня дороже или дешевле обычного. id — облик или форма.
--- Считается от номера дня, который объявляет сервер: у всех серверов и в меню выходит одно и то же
-function Skins.swing(id: string): number
-	local W = Config.Shop.Swing
-	if Skins.rare(id) then
-		return 1 -- у реликвий и лимита цену решают торги
-	end
-	local seed = (ReplicatedStorage:GetAttribute("MarketDay") or os.time() // W.Time) % 100000
+-- Случай, одинаковый у всех серверов и в меню: зависит только от вещи и номера дня или шага
+local function dice(id: string, n: number): Random
+	local seed = n % 1000003
 	for i = 1, #id do
 		seed = (seed * 131 + id:byte(i)) % 2147483647
 	end
-	local rng = Random.new(seed)
+	return Random.new(seed)
+end
+
+-- К какой цене вещь придёт к концу дня: 1 — обычная
+local function goal(id: string, day: number): number
+	local W = Config.Shop.Swing
+	local rng = dice(id, day)
 	local x = rng:NextNumber() * 100
 	local range = if x < W.Up then W.Dear elseif x < W.Up + W.Down then W.Cheap else nil
-	return if range then math.floor((range[1] + (range[2] - range[1]) * rng:NextNumber()) * 20 + 0.5) / 20 else 1
+	return if range then range[1] + (range[2] - range[1]) * rng:NextNumber() else 1
+end
+
+--[[
+	Во сколько раз вещь сейчас дороже или дешевле обычного и куда идёт: 1 — вверх, -1 — вниз, 0 — простой.
+	Утром цена там, где закончила вчера, к полуночи приходит к сегодняшней цели. Время — номер шага,
+	его объявляет сервер. id — облик или форма.
+]]
+function Skins.swing(id: string): (number, number)
+	local W = Config.Shop.Swing
+	if Skins.rare(id) then
+		return 1, 0 -- у реликвий и лимита цену решают торги
+	end
+	local step = ReplicatedStorage:GetAttribute("MarketStep") or os.time() // W.Step
+	local all = W.Time // W.Step
+	local day, k = step // all, (step % all) / all
+	local from, to = goal(id, day - 1), goal(id, day)
+	if from == 1 and to == 1 then
+		return 1, 0
+	end
+	local noise = 1 + (dice(id, step + 500000):NextNumber() * 2 - 1) * W.Noise * math.sin(k * math.pi)
+	local now = math.floor(from * (to / from) ^ k * noise * 100 + 0.5) / 100
+	return math.clamp(now, W.Cheap[1], W.Dear[2]), if to > from * 1.03 then 1 elseif to < from / 1.03 then -1 else 0
 end
 
 -- Цена в магазине прямо сейчас: обычная с учётом скачка

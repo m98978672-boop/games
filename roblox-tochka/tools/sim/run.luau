@@ -473,20 +473,20 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 		Profile.give(player, relic, -1)
 		do -- скачки цен
 			local storage = Engine.game:GetService("ReplicatedStorage")
-			local today = storage:GetAttribute("MarketDay")
+			local today = storage:GetAttribute("MarketStep") // 48 * 48 + 46 -- вечер: цена почти у цели
 			local up, down, same, moved, all, low, high = 0, 0, 0, 0, 0, 9, 0
 			local dear, cheap
 			for _, list in Skins.Of do
 				for _, id in list do
 					if not Skins.rare(id) then
-						storage:SetAttribute("MarketDay", today + 1)
+						storage:SetAttribute("MarketStep", today + 48)
 						local next_ = Skins.swing(id)
-						storage:SetAttribute("MarketDay", today)
+						storage:SetAttribute("MarketStep", today)
 						local k = Skins.swing(id)
 						all += 1
-						up += if k > 1 then 1 else 0
-						down += if k < 1 then 1 else 0
-						same += if k == 1 then 1 else 0
+						up += if k > 1.05 then 1 else 0
+						down += if k < 0.95 then 1 else 0
+						same += if math.abs(k - 1) <= 0.05 then 1 else 0 -- вечером вернувшиеся к обычной цене ещё чуть дрожат
 						moved += if k ~= next_ then 1 else 0
 						low, high = math.min(low, k), math.max(high, k)
 						if k > 1 and not data.skins[id] then dear = id end
@@ -495,6 +495,33 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 				end
 			end
 			check("одни дорожают, другие дешевеют, третьи на месте", up > all * 0.1 and down > all * 0.12 and same > all * 0.4 and low >= 0.35 and high <= 3, `+{up} -{down} ={same} из {all}, ×{low}…×{high}`)
+			do -- один день шаг за шагом
+				local right, moves, still, jump, ways = 0, 0, 0, 0, { [-1] = 0, [0] = 0, [1] = 0 }
+				local base, n = today - 46, 0
+				for _, list in Skins.Of do
+					for _, id in list do
+						if not Skins.rare(id) then
+							n += 1
+							local was, first, last, way = nil, nil, nil, 0
+							local changed = 0
+							for i = 0, 47 do
+								storage:SetAttribute("MarketStep", base + i)
+								local k, w = Skins.swing(id)
+								changed += if was and was ~= k then 1 else 0
+								jump = math.max(jump, if was then math.abs(k / was - 1) else 0)
+								was, first, last, way = k, first or k, k, w
+							end
+							ways[way] += 1
+							moves = math.max(moves, changed)
+							still += if changed == 0 then 1 else 0
+							right += if way == 0 or (last - first) * way > 0 then 1 else 0
+						end
+					end
+				end
+				storage:SetAttribute("MarketStep", today)
+				check("цена идёт весь день туда, куда показывает стрелка", right == n and moves > 40 and jump < 0.2, `шагов {moves}, рывок не больше {jump}`)
+				check("есть подъём, падение и простой", ways[1] > n * 0.1 and ways[-1] > n * 0.1 and still > n * 0.15, `вверх {ways[1]}, вниз {ways[-1]}, простой {ways[0]}, совсем стоят {still}`)
+			end
 			check("завтра цены другие", moved > all * 0.4, moved)
 			check("дешёвое не сдать с прибылью", Skins.scrap(cheap) < Skins.cost(cheap), "")
 			local was = data.coins
@@ -2659,6 +2686,248 @@ if process.args[7] == "care" then
 	tally.hush, tally.peace = false, false
 	Engine.input = quiet
 	print("МЕХАНИКИ: не прошло", failed)
+end
+
+if process.args[7] == "phone" then -- кнопки телефона: место каждой и что она делает
+	tally.hush, tally.peace = true, true
+	local quiet = Engine.input
+	Engine.input = nil
+	local bad = 0
+	local function check(name, ok, info)
+		print("  " .. (if ok then "да  " else "НЕТ "), name, info or "")
+		bad += if ok then 0 else 1
+	end
+	local function run(sec)
+		for _ = 1, sec * 40 do
+			Engine.step(1 / 40)
+		end
+	end
+	local touch, camera = playerGui.Touch, Engine.workspace.CurrentCamera
+	local hand, strip = touch.Root.Hand, touch.Root.Strip
+	local function press(b, hold)
+		local input = { Changed = Engine.signal(b, "Changed"), UserInputState = Enum.UserInputState.Begin, UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(700, 200), Delta = Vector3.new() }
+		Engine.signal(b, "InputBegan"):Fire(input)
+		run(hold or 0.1)
+		input.UserInputState = Enum.UserInputState.End
+		input.Changed:Fire("UserInputState")
+		run(0.1)
+	end
+	local function find(name)
+		return hand:FindFirstChild(name) or touch.Root:FindFirstChild(name)
+	end
+	for _ = 1, 40 * 90 do
+		if match:GetAttribute("Phase") == "Freeze" and State.alive then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	run(0.5)
+	local Buy = clientRequire(clientFolder:FindFirstChild("Buy"))
+	Buy.open(false)
+	run(0.3)
+	check("в закупке есть кнопка «Купить»", find("Купить").Visible)
+	press(find("Купить"))
+	check("окно закупки открылось", State.buy == true)
+	Engine.signal(playerGui.Buy.Root.Frame.Close, "Activated"):Fire()
+	run(0.2)
+	check("окно закупки закрывается крестиком", not State.buy)
+	press(find("Чат"))
+	check("чат открылся", State.chat == true)
+	press(find("Чат"))
+	check("чат закрылся", not State.chat)
+	press(find("Меню"))
+	check("меню открылось", State.menu == true)
+	click("Вернуться в бой")
+	run(0.3)
+	check("«Вернуться в бой» возвращает", not State.menu)
+	for _ = 1, 40 * 60 do
+		if match:GetAttribute("Phase") == "Live" and State.alive then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	run(1)
+	if DUMP then
+		fs.writeFile(DUMP .. "-live.json", serde.encode("json", require("./dump").gui(playerGui)))
+	end
+	-- место: ни одна пара не перекрывается, всё на экране, даже если показать все сразу
+	local first = camera.ViewportSize
+	for _, view in { { 844, 390 }, { 667, 375 }, { 740, 360 }, { 932, 430 }, { 1024, 768 } } do
+		for _, size in { 0.8, 1, 1.2 } do
+			camera.ViewportSize = Vector2.new(view[1], view[2])
+			Engine.signal(camera, "p:ViewportSize"):Fire()
+			local scale = math.max(0.3, math.min(view[2] / 640, view[1] / 1024))
+			local w, h = view[1] / scale, view[2] / scale
+			local list, clash, out, small = {}, "", "", 1e9
+			for _, b in hand:GetChildren() do
+				if b.ClassName == "TextButton" then
+					table.insert(list, { b.Name, w + b.Position.X.Offset * size, h + b.Position.Y.Offset * size, b.Size.X.Offset / 2 * size })
+				end
+			end
+			for _, b in touch.Root:GetChildren() do
+				if b.ClassName == "TextButton" then
+					table.insert(list, { b.Name, b.Position.X.Offset, b.Position.Y.Offset, b.Size.X.Offset / 2 })
+				end
+			end
+			for i, a in list do
+				small = math.min(small, a[4] * 2 * scale)
+				if a[2] - a[4] < 0 or a[2] + a[4] > w or a[3] - a[4] < 0 or a[3] + a[4] > h then
+					out ..= a[1] .. " "
+				end
+				for j = i + 1, #list do
+					local c = list[j]
+					if math.sqrt((a[2] - c[2]) ^ 2 + (a[3] - c[3]) ^ 2) < a[4] + c[4] then
+						clash ..= `{a[1]}+{c[1]} `
+					end
+				end
+			end
+			check(`{view[1]}×{view[2]}, размер {size}: не мешают друг другу`, clash == "" and out == "", `{clash}{if out ~= "" then "за краем: " .. out else ""}самая мелкая {math.floor(small)} точек`)
+		end
+	end
+	camera.ViewportSize = first
+	run(0.2)
+	-- что делает каждая
+	local me = server.Entities.byPlayer[player]
+	local Gun, Movement = clientRequire(clientFolder:FindFirstChild("Gun")), clientRequire(clientFolder:FindFirstChild("Movement"))
+	local HUD = clientRequire(clientFolder:FindFirstChild("HUD"))
+	me.money = 9000
+	do -- нужны два ствола, а бой уже идёт
+		local can = server.Arsenal.canBuy
+		server.Arsenal.canBuy = function()
+			return true
+		end
+		local Guns = serverRequire(shared:FindFirstChild("Weapons"))
+		local field = serverRequire(shared:FindFirstChild("Maps")).get(map)
+		for _, row in Guns.shelf(me.team, field and field.Arms) do
+			local def = row[1] and Guns.get(row[1])
+			if def and not Guns.isPistol(def) and def.Class ~= "Grenade" then
+				server.Arsenal.buy(me, row[1])
+				break
+			end
+		end
+		server.Arsenal.canBuy = can
+	end
+	run(3)
+	State.yaw = 0
+	local mag = State.item and State.item.mag
+	press(find("Огонь"), 0.4)
+	check("огонь стреляет", State.item and mag and State.item.mag < mag, `{mag} → {State.item and State.item.mag}`)
+	do -- палец на огне ведёт взгляд
+		local b, was = find("Огонь"), State.yaw
+		local input = { Changed = Engine.signal(b, "Changed"), UserInputState = Enum.UserInputState.Begin, UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(700, 200), Delta = Vector3.new(30, 0) }
+		Engine.signal(b, "InputBegan"):Fire(input)
+		Engine.signal(UIS, "InputChanged"):Fire(input, true)
+		run(0.2)
+		input.UserInputState = Enum.UserInputState.End
+		input.Changed:Fire("UserInputState")
+		check("палец на огне поворачивает взгляд", math.abs(State.yaw - was) > 0.01, State.yaw - was)
+	end
+	press(find("Заряд. (R)"), 0.5)
+	check("перезарядка пошла", State.attr("ReloadAt") > 0)
+	run(6)
+	press(find("Прицел"))
+	run(0.6)
+	check("прицел держится", Gun.isAiming() and State.aimK > 0.7, State.aimK)
+	run(0.2)
+	check("дыхание появилось", find("Дыхание").Visible)
+	press(find("Дыхание"))
+	check("дыхание задержано", State.breath == true)
+	press(find("Прицел"))
+	check("прицел отпущен", not Gun.isAiming())
+	press(find("Сесть"))
+	check("сел", State.crouch)
+	press(find("Сесть"))
+	check("встал", not State.crouch)
+	press(find("Лечь"))
+	check("лёг", State.prone)
+	run(0.6)
+	press(find("Прыжок"))
+	check("прыжок поднимает лежачего", not State.prone)
+	run(0.6)
+	State.hum.Jump = false
+	press(find("Прыжок"))
+	check("прыжок прыгает", State.hum.Jump == true)
+	State.hum.Jump = false
+	press(find("›"))
+	check("наклон вправо", State.lean == 1, State.lean)
+	press(find("‹"))
+	check("наклон влево", State.lean == -1, State.lean)
+	press(find("‹"))
+	check("наклон снят", State.lean == 0, State.lean)
+	for turn = 0, 7 do -- туда, где не упрёмся в стену
+		State.yaw = turn * math.pi / 4
+		State.hum:Move(CFrame.Angles(0, State.yaw, 0).LookVector)
+		local from = me.root.CFrame
+		run(1.5)
+		local free = State.speed > 6
+		me.root.CFrame = from
+		if free then
+			break
+		end
+	end
+	press(find("Бег"))
+	run(0.5)
+	check("бег включён касанием", State.sprint == true)
+	State.hum:Move(Vector3.new())
+	run(2)
+	check("остановился — бег выключен", not Movement.touchSprint)
+	local slot = State.slot
+	press(find("Смена"), 0.5)
+	run(0.5)
+	check("смена оружия", State.slot ~= slot, `{slot} → {State.slot}`)
+	Engine.signal(strip["Slot" .. slot], "Activated"):Fire()
+	run(0.6)
+	check("ряд оружия берёт нужное", State.slot == slot, State.slot)
+	local Torch = me.char:GetAttribute("Torch")
+	press(find("Свет"))
+	run(0.3)
+	check("фонарик", me.char:GetAttribute("Torch") ~= Torch)
+	do
+		local input = { Changed = Engine.signal(find("Счёт"), "Changed"), UserInputState = Enum.UserInputState.Begin, UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(), Delta = Vector3.new() }
+		Engine.signal(find("Счёт"), "InputBegan"):Fire(input)
+		run(0.1)
+		local open = HUD.board
+		input.UserInputState = Enum.UserInputState.End
+		input.Changed:Fire("UserInputState")
+		check("таблица, пока держишь", open and not HUD.board)
+	end
+	-- просьбы, которые уходят серверу
+	local sent = {}
+	local Net = clientRequire(shared:FindFirstChild("Net"))
+	local send = Net.send
+	Net.send = function(name, ...)
+		sent[name] = (sent[name] or 0) + 1
+		return send(name, ...)
+	end
+	press(find("F"))
+	check("F уходит серверу дважды: нажал и отпустил", sent.Use == 2, sent.Use)
+	press(find("Бинт"))
+	check("бинт уходит серверу", sent.Heal == 2, sent.Heal)
+	me.char:SetAttribute("Tnt", 1)
+	me.char:SetAttribute("Wires", 2)
+	run(0.3)
+	check("у подрывника появились его кнопки", find("Тротил").Visible and find("Растяжка").Visible)
+	press(find("Тротил"))
+	press(find("Растяжка"))
+	check("тротил и растяжка уходят серверу", sent.Mine == 2, sent.Mine)
+	me.char:SetAttribute("Tnt", 0)
+	for _, name in { "Оптика", "Сошки", "Дрон", "Взять", "Сдаться" } do
+		press(find(name)) -- без повода молчат и не падают
+	end
+	press(find("Бросить"))
+	check("бросить уходит серверу", sent.Drop == 1, sent.Drop)
+	Net.send = send
+	local char = me
+	me.hp = 1
+	tally.peace = false
+	server.Damage.apply(me, { amount = 900, cause = "Bullet", zone = "Head", part = "Head", spot = Vector3.zero, slant = 1, force = 1, dir = Vector3.new(1, 0, 0), pos = me.root.Position, attacker = server.Entities.living(if me.team == "T" then "G" else "T")[1], def = serverRequire(shared:FindFirstChild("Weapons")).get("AKM") })
+	run(4)
+	local seenBy = State.spectating
+	press(find("Огонь"))
+	check("после гибели огонь листает товарищей", not State.alive and State.spectating ~= nil and State.spectating ~= seenBy, `{State.alive}`)
+	check("после гибели лишнее спрятано", not find("Прицел").Visible and find("Огонь").Visible and find("Меню").Visible)
+	tally.hush, Engine.input = false, quiet
+	print("ТЕЛЕФОН: не прошло", bad)
 end
 
 -- Кадры ---------------------------------------------------------------------------------------------------

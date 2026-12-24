@@ -305,7 +305,7 @@ function Buy.step()
 	local card = State.card()
 	local till = math.max(State.match:GetAttribute("BuyTill") or 0, card and card:GetAttribute("BuyTill") or 0)
 	clock.Text = UI.clock(till - State.now())
-	hint.Text = if armed then Lang.f("Цифра — предмет из раздела «%s»", SECTIONS[tab].name) else Lang.t("Цифра — раздел, затем предмет. B закрывает.")
+	hint.Text = if UI.compact then "" elseif armed then Lang.f("Цифра — предмет из раздела «%s»", SECTIONS[tab].name) else Lang.t("Цифра — раздел, затем предмет. B закрывает.")
 	local back = State.refund
 	refund.Visible = back ~= nil
 	if back then
@@ -357,9 +357,14 @@ function Buy.start()
 	screen.Enabled = false
 	frame = UI.new("Frame", { Size = UDim2.fromOffset(1480, 940), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = C.back, BackgroundTransparency = 0.06, Parent = root })
 	UI.text(frame, 30, 20, 240, 50, "Закупка", 38, { FontFace = F.bold })
-	hint = UI.text(frame, 300, 28, 640, 40, "", 20, { TextColor3 = C.dim })
-	clock = UI.text(frame, 950, 20, 120, 50, "", 30, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim })
-	money = UI.text(frame, 1090, 20, 360, 50, "", 38, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.good })
+	hint = UI.text(frame, 300, 28, 550, 40, "", 20, { TextColor3 = C.dim })
+	-- пальцем окно больше ничем не закрыть
+	local shut = UI.new("TextButton", { Name = "Close", Position = UDim2.fromOffset(1382, 10), Size = UDim2.fromOffset(84, 78), Text = "×", Raw = true, TextSize = 52, FontFace = F.bold, BackgroundTransparency = 0, BackgroundColor3 = C.line, Parent = frame })
+	shut.Activated:Connect(function()
+		Buy.open(false)
+	end)
+	clock = UI.text(frame, 860, 20, 120, 50, "", 30, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim })
+	money = UI.text(frame, 1000, 20, 360, 50, "", 38, { FontFace = F.bold, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.good })
 	for i, section in SECTIONS do
 		local b = UI.new("TextButton", { Position = UDim2.fromOffset(30, 100 + (i - 1) * 84), Size = UDim2.fromOffset(254, 76), BackgroundTransparency = 0, BackgroundColor3 = C.raised, Parent = frame })
 		local num = UI.text(b, 14, 0, 24, 76, tostring(i), 24, { FontFace = F.bold, TextColor3 = C.dim })

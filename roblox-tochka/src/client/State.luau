@@ -77,6 +77,7 @@ local State = {
 		cross = true,
 		marks = true,
 		bob = true,
+		touch = 1, -- размер кнопок на телефоне
 		smooth = true, -- на низких кадрах мышь ведёт взгляд плавно, см. Cam.mouse
 		speech = true, -- реплики бойцов читает голос Roblox
 		graphics = "auto",

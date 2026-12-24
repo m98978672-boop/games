@@ -82,18 +82,20 @@ end
 
 -- Облики оружия -------------------------------------------------------------------------------
 
--- Сегодняшний скачок цены: красным подорожавшее, зелёным подешевевшее
+-- Цена сейчас против обычной и куда она идёт до конца дня: ↑ дорожает, ↓ дешевеет, = простой
 local function swing(row, id: string, y: number)
-	local k = Skins.swing(id)
-	if k ~= 1 then
-		UI.text(row, 356, 0, 76, y, ("%s%d%%"):format(if k > 1 then "+" else "−", math.floor(math.abs(k - 1) * 100 + 0.5)), 18, { Raw = true, FontFace = F.bold, TextXAlignment = RIGHT, TextColor3 = if k > 1 then C.red else C.good })
-	end
+	local k, way = Skins.swing(id)
+	local off = math.floor(math.abs(k - 1) * 100 + 0.5)
+	local text = if off == 0 then "" elseif k > 1 then `+{off}%` else `−{off}%`
+	UI.text(row, 340, 0, 66, y, text, 18, { Raw = true, FontFace = F.bold, TextXAlignment = RIGHT, TextColor3 = if k > 1 then C.red else C.good })
+	UI.text(row, 408, 0, 24, y, if way > 0 then "↑" elseif way < 0 then "↓" else "=", 20, { Raw = true, FontFace = F.bold, TextXAlignment = MID, TextColor3 = if way > 0 then C.red elseif way < 0 then C.good else C.dim })
 end
 
 local function news(label)
 	local W = Config.Shop.Swing
-	local left = W.Time - workspace:GetServerTimeNow() % W.Time
-	label.Text = Lang.f("Рынок меняет цены каждый день. Новые через %d ч %d мин", left // 3600, left % 3600 // 60)
+	local now = workspace:GetServerTimeNow()
+	local left = W.Time - now % W.Time
+	label.Text = Lang.f("↑ дорожает, ↓ дешевеет, = простой. Сдвиг через %d мин, конец дня через %d ч %d мин", math.ceil((W.Step - now % W.Step) / 60), left // 3600, left % 3600 // 60)
 end
 
 local skinTab = { rows = {} }
@@ -545,12 +547,11 @@ function ShopMenu.build(p)
 	buildCases(pages.Case)
 	buildSale(pages.Sale)
 	table.insert(Lang.changed, ShopMenu.draw)
-	for _, name in { "Market", "MarketDay" } do
+	for _, name in { "Market", "MarketStep" } do
 		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(function()
-			if name == "MarketDay" then
-				table.clear(prices)
+			if page and page.Visible then -- раз в полчаса; спрятанную вкладку не перерисовываем, её рисует open
+				ShopMenu.draw()
 			end
-			ShopMenu.draw()
 		end)
 	end
 	Net.on("Profile", function(new)

@@ -602,4 +602,11 @@ return {
 	["WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, J — фонарик, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню"] = "WASD — chód, Ctrl — bieg, Alt — powoli\nShift — kucnij, C — połóż się\nQ i E — wychyl się, kółko — broń i granaty\nLPM — ogień, PPM — celuj, Alt — wstrzymaj oddech\nR — przeładuj, T — optyka, H — bandaż\nF — ładunek, podnieś, pomóż, G — wyrzuć\nL — dwójnóg, X — obejrzyj lub ciągnij\nV — radio, B — zakup\nTab — tabela, M — menu",
 	["Плавная мышь"] = "Płynna mysz",
 	["Сглаживает рывки, когда мало кадров"] = "Wygładza szarpnięcia przy niskim FPS",
+	["Прыжок"] = "Skok",
+	["Оптика"] = "Optyka",
+	["Дрон"] = "Dron",
+	["Счёт"] = "Wyniki",
+	["Дыхание"] = "Oddech",
+	["Размер кнопок"] = "Rozmiar przycisków",
+	["↑ дорожает, ↓ дешевеет, = простой. Сдвиг через %d мин, конец дня через %d ч %d мин"] = "↑ rośnie, ↓ spada, = stoi. Zmiana za %d min, koniec dnia za %d godz. %d min",
 }

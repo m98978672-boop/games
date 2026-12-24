@@ -3,6 +3,7 @@
 	статистика и настройки. Открывается на входе и по M во время матча.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
@@ -595,7 +596,7 @@ local function buildSettings(page)
 		end
 		draw()
 		State.Settings:Connect(draw)
-		y += 76
+		y += 72
 	end
 	local function toggle(key, name, note)
 		local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
@@ -618,12 +619,15 @@ local function buildSettings(page)
 		end)
 		draw()
 		State.Settings:Connect(draw)
-		y += 76
+		y += 72
 	end
 	slider("sens", "Чувствительность мыши", 0.05, 3, 0.05, "%.2f")
 	slider("fov", "Угол обзора", 70, 100, 2, "%d°")
 	slider("volume", "Громкость", 0, 1, 0.1, "%.1f")
 	slider("edge", "Затемнение по краям", 0.3, 1, 0.05, "%.2f")
+	if UserInputService.TouchEnabled then
+		slider("touch", "Размер кнопок", 0.8, 1.2, 0.05, "%.2f")
+	end
 	toggle("cross", "Прицел в центре")
 	toggle("marks", "Отметки попаданий")
 	toggle("smooth", "Плавная мышь", "Сглаживает рывки, когда мало кадров")
@@ -650,14 +654,14 @@ local function buildSettings(page)
 	drawLevel()
 	State.Settings:Connect(drawLevel)
 	table.insert(Lang.changed, drawLevel)
-	y += 76
+	y += 72
 	local lesson = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
 	UI.text(lesson, 22, 8, 430, 30, "Обучение", 22, {})
 	UI.text(lesson, 22, 36, 440, 24, "Полигон: всё своими руками", 16, { TextColor3 = C.dim })
 	button(lesson, 470, 10, 152, 48, "Пройти", 22, { FontFace = F.bold, BackgroundColor3 = C.line }, function()
 		Tutor.open()
 	end)
-	y += 76
+	y += 72
 	-- язык: стрелки перебирают список, выбор сразу виден и уходит в профиль
 	local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
 	UI.text(f, 22, 0, 200, 68, "Язык", 22, {})
@@ -795,6 +799,11 @@ function Menu.start()
 
 	if UI.compact then -- окну тесно: оно прокручивается пальцем
 		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 1030), Parent = root })
+		-- места справа много, а кнопки под палец мелкие: вся вкладка крупнее
+		local big = Instance.new("UIScale")
+		big.Scale = 1.25
+		big.Parent = panel
+		panel.Size = UDim2.new(0, 660, 1 / 1.25, -20)
 	else
 		panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
 	end

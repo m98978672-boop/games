@@ -18,6 +18,7 @@ local wasAir = false
 Movement.touchSprint = false
 local sentAt, sentKey = 0, ""
 
+Movement.touchBreath = false
 Movement.touchLean = 0 -- наклон с кнопок телефона
 
 local rushAt = 0
@@ -141,7 +142,7 @@ function Movement.step(dt: number)
 		Movement.rise()
 	end
 	State.slow = down(keys.Slow) and not State.aim
-	State.breath = down(keys.Slow) and State.aimK > 0.7 and State.winded <= 0
+	State.breath = (down(keys.Slow) or Movement.touchBreath) and State.aimK > 0.7 and State.winded <= 0
 	local lean = if State.blocked() or State.pilot or isDown or State.mount then 0 else (if down(keys.LeanR) then 1 else 0) - (if down(keys.LeanL) then 1 else 0) + Movement.touchLean
 	if lean ~= State.lean and lean ~= 0 then
 		Audio.foley("lean")

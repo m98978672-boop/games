@@ -30,6 +30,7 @@ local ray = RaycastParams.new()
 ray.FilterType = Enum.RaycastFilterType.Exclude
 ray.CollisionGroup = "Bullets"
 
+Drone.lift = 0 -- выше и ниже с кнопок телефона
 function Drone.ready(): boolean
 	local card = State.card()
 	return State.alive and not State.pilot and card ~= nil and card:GetAttribute("Drone") == true and State.current() == "Live"
@@ -72,7 +73,7 @@ local function fly(dt: number)
 	local aim = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
 	local go = Vector3.zero
 	if not State.blocked() then
-		go = aim.LookVector * axis(Enum.KeyCode.W, Enum.KeyCode.S) + aim.RightVector * axis(Enum.KeyCode.D, Enum.KeyCode.A) + Vector3.new(0, axis(Enum.KeyCode.Space, Enum.KeyCode.LeftControl), 0)
+		go = aim.LookVector * axis(Enum.KeyCode.W, Enum.KeyCode.S) + aim.RightVector * axis(Enum.KeyCode.D, Enum.KeyCode.A) + Vector3.new(0, axis(Enum.KeyCode.Space, Enum.KeyCode.LeftControl) + Drone.lift, 0)
 		-- телефон и геймпад: левый стик ведёт персонажа, его и читаем
 		local move = State.hum and State.hum.MoveDirection or Vector3.zero
 		if go.Magnitude < 0.1 and move.Magnitude > 0.1 and State.root then

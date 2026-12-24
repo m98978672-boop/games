@@ -221,11 +221,11 @@ end
 function Market.start()
 	ReplicatedStorage:SetAttribute("Market", 1)
 	local W = Config.Shop.Swing
-	ReplicatedStorage:SetAttribute("MarketDay", os.time() // W.Time)
+	ReplicatedStorage:SetAttribute("MarketStep", os.time() // W.Step)
 	task.spawn(function()
 		while true do
 			task.wait(5)
-			ReplicatedStorage:SetAttribute("MarketDay", os.time() // W.Time)
+			ReplicatedStorage:SetAttribute("MarketStep", os.time() // W.Step)
 		end
 	end)
 	task.spawn(function()
