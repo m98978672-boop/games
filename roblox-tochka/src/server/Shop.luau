@@ -11,6 +11,8 @@ local Skins = require(Shared.Skins)
 local Classes = require(Shared.Classes)
 local Profile = require(script.Parent.Profile)
 local Auction = require(script.Parent.Auction)
+local Market = require(script.Parent.Market)
+local Money = require(Shared.Money)
 
 local Shop = {}
 local rng = Random.new()
@@ -34,6 +36,7 @@ function ACTIONS.Skin(player, data, skin)
 		say(player, "Не хватает жетонов", false)
 	else
 		data.coins -= price
+		Market.burn(price)
 		Profile.give(player, skin, 1)
 		local gun = Skins.parse(skin)
 		data.wear[gun] = skin
@@ -58,10 +61,11 @@ function ACTIONS.Outfit(player, data, id)
 	if data.outfits[id] then
 		data.outfit[o.Team] = if data.outfit[o.Team] == id then nil else id
 		return true
-	elseif data.coins < o.Price then
+	elseif data.coins < Money.price(o.Price) then
 		say(player, "Не хватает жетонов", false)
 	else
-		data.coins -= o.Price
+		data.coins -= Money.price(o.Price)
+		Market.burn(Money.price(o.Price))
 		data.outfits[id] = true
 		data.outfit[o.Team] = id
 		say(player, "Куплено", true)
@@ -79,11 +83,12 @@ function ACTIONS.Class(player, data, id, amount)
 	if amount == 2 and class.Price2 then
 		if not own or data.jammer >= 2 then
 			return
-		elseif data.coins < class.Price2 then
+		elseif data.coins < Money.price(class.Price2) then
 			say(player, "Не хватает жетонов", false)
 			return
 		end
-		data.coins -= class.Price2
+		data.coins -= Money.price(class.Price2)
+		Market.burn(Money.price(class.Price2))
 		data.jammer = 2
 		say(player, "Куплено", true)
 		return true
@@ -92,11 +97,12 @@ function ACTIONS.Class(player, data, id, amount)
 		if class.Rare then
 			say(player, "Этот класс бывает только на аукционе", false)
 			return
-		elseif data.coins < class.Price then
+		elseif data.coins < Money.price(class.Price) then
 			say(player, "Не хватает жетонов", false)
 			return
 		end
-		data.coins -= class.Price
+		data.coins -= Money.price(class.Price)
+		Market.burn(Money.price(class.Price))
 		data.classes[id] = true
 	end
 	data.class = id
@@ -108,11 +114,12 @@ function ACTIONS.Case(player, data, id)
 	local case = Skins.case(id)
 	if not case then
 		return
-	elseif data.coins < case.Price then
+	elseif data.coins < Money.price(case.Price) then
 		say(player, "Не хватает жетонов", false)
 		return
 	end
-	data.coins -= case.Price
+	data.coins -= Money.price(case.Price)
+	Market.burn(Money.price(case.Price))
 	local row = (data.luck[id] or 0) + 1
 	local skin = Skins.roll(case, rng, row >= Config.Shop.Pity)
 	local rarity = Skins.rarity(skin)
@@ -122,13 +129,25 @@ function ACTIONS.Case(player, data, id)
 	return true
 end
 
--- Лишний экземпляр можно сдать за треть цены
+-- Лишний экземпляр можно сдать: обычный за малую долю, редкий выкупает фонд рынка
 function ACTIONS.Scrap(player, data, skin)
 	if data.dev then
 		say(player, "Вещи разработчика не продаются", false)
 	elseif Skins.parse(skin) and (data.skins[skin] or 0) > 0 then
-		Profile.give(player, skin, -1)
-		data.coins += math.floor(Skins.price(skin) * Config.Shop.Scrap)
+		local sum = Skins.scrap(skin)
+		if Skins.rare(skin) then
+			-- вещь снимаем до ответа хранилища: иначе за время ожидания её успеют и выставить на торги
+			Profile.give(player, skin, -1)
+			if not Market.buyout(sum) then
+				Profile.give(player, skin, 1)
+				say(player, "Фонд рынка пуст: выставьте на торги", false)
+				return true
+			end
+		else
+			Profile.give(player, skin, -1)
+			Market.burn(-sum) -- напечатанные жетоны
+		end
+		data.coins += sum
 		say(player, "Сдано за жетоны", true)
 		return true
 	end
@@ -136,19 +155,19 @@ end
 
 function ACTIONS.Lots(player)
 	Auction.settle(player)
-	Net.to(player, "Shop", "Lots", Auction.list())
+	Net.to(player, "Shop", "Lots", Auction.list(), Market.view())
 end
 
 function ACTIONS.Bid(player, _data, lot, amount)
 	local ok, why = Auction.bid(player, lot, amount)
 	say(player, why, ok)
-	Net.to(player, "Shop", "Lots", Auction.list())
+	Net.to(player, "Shop", "Lots", Auction.list(), Market.view())
 end
 
 function ACTIONS.Sell(player, _data, skin, price)
 	local ok, why = Auction.sell(player, skin, price)
 	say(player, why, ok)
-	Net.to(player, "Shop", "Lots", Auction.list())
+	Net.to(player, "Shop", "Lots", Auction.list(), Market.view())
 end
 
 local busy: { [Player]: boolean } = {}
@@ -173,7 +192,7 @@ function Shop.pay(ent, amount: number)
 	local data = ent.player and Profile.get(ent.player)
 	if data then
 		local k = if ent.hall.humans() > 1 then 1 else Config.Shop.SoloShare
-		local sum = math.max(1, math.floor(amount * k))
+		local sum = math.max(1, Market.earn(amount * k))
 		data.coins += sum
 		ent.earned = (ent.earned or 0) + sum
 		Profile.touch(ent.player)
@@ -190,7 +209,7 @@ function Shop.daily(player: Player)
 	local S = Config.Shop
 	data.gift.row = if data.gift.day == today - 1 then math.min(S.DailyMax, data.gift.row + 1) else 1
 	data.gift.day = today
-	local sum = S.Daily + (data.gift.row - 1) * S.DailyStep
+	local sum = Market.earn(S.Daily + (data.gift.row - 1) * S.DailyStep)
 	data.coins += sum
 	Net.to(player, "Announce", ("Награда за вход: %d жетонов"):format(sum), ("Дней подряд: %d"):format(data.gift.row), "G")
 	Profile.changed(player)
@@ -202,8 +221,9 @@ function Shop.first(ent)
 	local today = os.time() // 86400
 	if data and data.gift.win < today then
 		data.gift.win = today
-		data.coins += Config.Shop.First
-		Net.to(ent.player, "Announce", "Первая победа дня", ("Награда: %d жетонов"):format(Config.Shop.First), "G")
+		local sum = Market.earn(Config.Shop.First)
+		data.coins += sum
+		Net.to(ent.player, "Announce", "Первая победа дня", ("Награда: %d жетонов"):format(sum), "G")
 	end
 end
 
@@ -219,6 +239,7 @@ function Shop.tally(ent, gun: string)
 end
 
 function Shop.start()
+	Market.start()
 	Players.PlayerRemoving:Connect(function(player)
 		busy[player] = nil
 	end)

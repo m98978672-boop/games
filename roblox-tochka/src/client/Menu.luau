@@ -790,6 +790,8 @@ function Menu.start()
 	end)
 	UI.text(root, 90, 716, 396, 300, "WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, J — фонарик, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
+	UI.text(root, 90, 1010, 620, 24, "Все стороны и события вымышлены. Не принимайте всерьёз.", 17, { TextColor3 = C.dim, Visible = not UI.compact })
+
 	if UI.compact then -- окну тесно: оно прокручивается пальцем
 		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 1030), Parent = root })
 	else

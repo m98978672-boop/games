@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local Weapons = require(Shared.Weapons)
 local Skins = require(Shared.Skins)
 local Classes = require(Shared.Classes)
+local Money = require(Shared.Money)
 local Lang = require(Shared.Lang)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -26,6 +27,7 @@ local gunAt, team = 1, "T"
 local shown: string? = nil
 local lots, lotsAt = {} :: { any }, 0
 local prices: { [string]: number } = {}
+local market: any = { level = 1, week = 0, fund = 0, worth = {} } -- присылает сервер вместе с лотами
 local selling: string? = nil -- этот облик игрок только что понёс на торги
 local noteTill = 0
 local rolling = false
@@ -168,7 +170,7 @@ local function drawWear()
 		UI.box(row, 0, 0, 6, 50, { BackgroundColor3 = rarity.Color })
 		UI.text(row, 20, 0, 250, 50, o.Name, 21, { FontFace = F.bold })
 		UI.text(row, 270, 0, 150, 50, rarity.Name, 17, { TextColor3 = rarity.Color })
-		act(row, 440, 7, 190, 36, if worn then "Снять" elseif own then "Надеть" else Lang.f("Купить: %s", money(o.Price)), if own then not worn else data.coins >= o.Price, function()
+		act(row, 440, 7, 190, 36, if worn then "Снять" elseif own then "Надеть" else Lang.f("Купить: %s", money(Money.price(o.Price))), if own then not worn else data.coins >= Money.price(o.Price), function()
 			Net.send("Shop", "Outfit", o.Id)
 		end)
 		table.insert(wearTab.rows, row)
@@ -207,7 +209,7 @@ local function drawClasses()
 		if worn then
 			UI.text(row, 440, 6, 190, 30, "Выбран", 19, { FontFace = F.bold, TextColor3 = C.good, TextXAlignment = RIGHT })
 		else
-			act(row, 440, 5, 190, 32, if own then "Выбрать" elseif class.Rare then "На аукционе" else Lang.f("Купить: %s", money(class.Price)), own or (not class.Rare and data.coins >= class.Price), function()
+			act(row, 440, 5, 190, 32, if own then "Выбрать" elseif class.Rare then "На аукционе" else Lang.f("Купить: %s", money(Money.price(class.Price))), own or (not class.Rare and data.coins >= Money.price(class.Price)), function()
 				classTab.shown = class.Id
 				Net.send("Shop", "Class", class.Id)
 			end)
@@ -216,7 +218,7 @@ local function drawClasses()
 			if data.jammer >= 2 then
 				UI.text(row, 440, 80, 190, 34, "Очки 2 уровня", 18, { TextColor3 = C.good, TextXAlignment = RIGHT })
 			else
-				act(row, 440, 82, 190, 34, Lang.f("Очки 2: %s", money(class.Price2)), data.coins >= class.Price2, function()
+				act(row, 440, 82, 190, 34, Lang.f("Очки 2: %s", money(Money.price(class.Price2))), data.coins >= Money.price(class.Price2), function()
 					Net.send("Shop", "Class", "Jammer", 2)
 				end)
 			end
@@ -235,8 +237,8 @@ end
 local caseTab = {} :: any
 local function drawCases()
 	for i, case in Skins.Cases do
-		caseTab.buy[i].BackgroundColor3 = if data.coins >= case.Price and not rolling then C.T else C.line
-		caseTab.buy[i].Text = Lang.f("Открыть: %s", money(case.Price)) -- язык мог смениться после сборки
+		caseTab.buy[i].BackgroundColor3 = if data.coins >= Money.price(case.Price) and not rolling then C.T else C.line
+		caseTab.buy[i].Text = Lang.f("Открыть: %s", money(Money.price(case.Price))) -- язык мог смениться после сборки
 	end
 end
 
@@ -315,10 +317,10 @@ local function buildCases(p)
 				y += 24
 			end
 		end
-		caseTab.buy[i] = button(f, 12, 276, 184, 42, Lang.f("Открыть: %s", money(case.Price)), 19, { FontFace = F.bold, TextColor3 = Color3.fromRGB(24, 18, 12) }, function()
+		caseTab.buy[i] = button(f, 12, 276, 184, 42, Lang.f("Открыть: %s", money(Money.price(case.Price))), 19, { FontFace = F.bold, TextColor3 = Color3.fromRGB(24, 18, 12) }, function()
 			if rolling then
 				return
-			elseif data.coins < case.Price then
+			elseif data.coins < Money.price(case.Price) then
 				ShopMenu.say("Не хватает жетонов", false)
 			else
 				Net.send("Shop", "Case", case.Id)
@@ -396,18 +398,20 @@ local function drawMine()
 		local skin = item[1]
 		local gun, name, rarity = skinName(skin)
 		local base = Skins.price(skin)
-		prices[skin] = prices[skin] or math.floor(base * 0.6)
+		local worth = math.max(base, if Skins.rare(skin) then market.worth[skin] or 0 else 0)
+		local least = math.floor(worth * Config.Shop.Market.Floor / 10) * 10 -- дешевле сервер не примет
+		prices[skin] = math.max(prices[skin] or (if Skins.rare(skin) then worth else least), least)
 		local row = button(saleTab.own, 0, (i - 1) * 48, 624, 44, "", 1, { BackgroundTransparency = 0.25 }, function()
 			Preview.gun(saleTab.view, (Skins.parse(skin)) :: string, skin)
 		end)
 		UI.box(row, 0, 0, 6, 44, { BackgroundColor3 = rarity.Color })
 		UI.text(row, 16, 0, 216, 44, `{gun} · {name}` .. (if item[2] > 1 then ` ×{item[2]}` else ""), 17, { Raw = true, FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
-		act(row, 234, 5, 112, 34, Lang.f("Сдать %s", money(base * Config.Shop.Scrap)), false, function()
+		act(row, 234, 5, 112, 34, Lang.f("Сдать %s", money(Skins.scrap(skin))), false, function()
 			Net.send("Shop", "Scrap", skin)
 		end)
 		for j, d in { -1, 1 } do
 			button(row, 352 + (j - 1) * 118, 5, 30, 34, if d < 0 then "−" else "+", 22, { BackgroundColor3 = C.line }, function()
-				prices[skin] = math.clamp(math.floor(prices[skin] * (if d < 0 then 0.8 else 1.25)), 50, 10 ^ 7)
+				prices[skin] = math.clamp(math.floor(prices[skin] * (if d < 0 then 0.8 else 1.25)), least, 10 ^ 9)
 				drawMine()
 			end)
 		end
@@ -427,7 +431,8 @@ end
 
 local function buildSale(p)
 	saleTab.view = Preview.new(p, 0, 0, 640, 170)
-	saleTab.lots = scroll(p, 180, 294)
+	saleTab.market = UI.text(p, 0, 456, 640, 24, "", 17, { TextColor3 = C.good, TextXAlignment = MID })
+	saleTab.lots = scroll(p, 180, 272)
 	saleTab.empty = UI.text(p, 0, 300, 640, 40, "Лотов пока нет или аукцион недоступен", 20, { TextColor3 = C.dim, TextXAlignment = MID })
 	UI.text(p, 0, 512, 640, 28, "Мои облики", 22, { FontFace = F.bold })
 	saleTab.season = UI.text(p, 0, 480, 640, 24, "", 17, { TextColor3 = Skins.Rarity.Season.Color, TextXAlignment = MID })
@@ -455,6 +460,7 @@ function ShopMenu.draw()
 		saleTab.fee.Text = Lang.f("комиссия торгов %d%%", Config.Shop.Auction.Fee * 100)
 		local days = math.ceil((Config.Shop.Season.Till - workspace:GetServerTimeNow()) / 86400)
 		saleTab.season.Text = if days > 0 then Lang.f("Лимитированная серия: 100 обликов, ещё %d дней, по одному лоту каждые 8 часов", days) else ""
+		saleTab.market.Text = Lang.f("Индекс рынка %s (+%s%% за неделю) · фонд выкупа %s", ("%.3f"):format(market.level), ("%.1f"):format(math.max(0, market.week) * 100), money(market.fund))
 		drawLots()
 		drawMine()
 	end
@@ -528,6 +534,7 @@ function ShopMenu.build(p)
 			spin(a, b)
 		elseif what == "Lots" then
 			lots, lotsAt = a, os.clock()
+			market = b or market
 			ShopMenu.draw()
 		end
 	end)

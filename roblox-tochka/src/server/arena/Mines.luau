@@ -71,8 +71,9 @@ function Mines.round(n: number)
 	end
 end
 
--- Карту меняют или чинят: всё взрывчатое убрано, тротил снова у хозяина
-function Mines.clear()
+-- Карту меняют или чинят: всё взрывчатое убрано, целый тротил снова у хозяина.
+-- keep — матч тот же: кто взорвал свой в прошлом раунде, всё равно пережидает
+function Mines.clear(keep: boolean?)
 	for _, w in wires do
 		w.model:Destroy()
 	end
@@ -81,8 +82,10 @@ function Mines.clear()
 	end
 	table.clear(wires)
 	table.clear(charges)
-	table.clear(rest)
-	round = 0
+	if not keep then
+		table.clear(rest)
+		round = 0
+	end
 end
 
 -- Место для тротила: на полу перед бойцом

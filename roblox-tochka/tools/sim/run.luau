@@ -320,6 +320,7 @@ if DUMP then
 		Engine.step(1 / 60)
 		fs.writeFile(DUMP .. "-" .. name .. ".json", serde.encode("json", require("./dump").gui(playerGui)))
 	end
+	click("Понятно")
 	click("Нет, я разберусь")
 	do
 		local Profile = serverRequire(Engine.game:GetService("ServerScriptService").Server.Profile)
@@ -422,7 +423,10 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	net.Shop:FireServer("Lots")
 	wait(1)
 	check("выигранный облик получен", data.skins[lots[2].skin] == 1, lots[2].skin)
-	net.Shop:FireServer("Sell", skin, 9000)
+	net.Shop:FireServer("Sell", skin, 5000)
+	wait(1)
+	check("за бесценок не выставить", next(data.sales) == nil and data.skins[skin] == 1, "")
+	net.Shop:FireServer("Sell", skin, 10000)
 	wait(1)
 	local id = next(data.sales)
 	check("облик выставлен", id ~= nil and not data.skins[skin] and data.wear.AKM == nil, tostring(id))
@@ -433,6 +437,51 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 		net.Shop:FireServer("Lots")
 		wait(1)
 		check("продажа оплачена", data.coins == coins + 9000 and next(data.sales) == nil, data.coins - coins)
+	end
+	do -- рынок
+		local Market = serverRequire(serverFolder:FindFirstChild("Market"))
+		local M = serverRequire(shared:FindFirstChild("Config")).Shop.Market
+		local relic = Skins.ByRarity.Relic[1]
+		local s = { level = 1, day = 100, minted = 0, burned = 0, fund = 0, worth = {}, past = {}, plan = {} }
+		local last, fell = 1, false
+		for day = 101, 465 do
+			s.minted, s.burned = 1000, if day % 2 == 0 then 5000 else 0
+			Market.roll(s, day)
+			fell = fell or s.level <= last
+			last = s.level
+		end
+		check("за год цены ни разу не упали", not fell and last > 1.15 and last < 3, last)
+		Market.roll(s, 90)
+		check("часы назад — цены на месте", s.level == last, s.level)
+		Market.learn(s, relic, 10 ^ 8)
+		local up = s.worth[relic]
+		Market.learn(s, relic, 10)
+		check("дешёвая сделка цену не роняет", s.worth[relic] == up and up <= 30000 * last * (1 + M.Jump) + 1, up)
+		local cash, before = data.coins, data.skins[relic] or 0
+		Market.flush()
+		local fund = Market.state().fund
+		Profile.give(player, relic, 1)
+		net.Shop:FireServer("Scrap", relic)
+		wait(1)
+		check("игра выкупила реликвию из фонда", data.coins == cash + Skins.scrap(relic) and (data.skins[relic] or 0) == before and Market.state().fund == fund - Skins.scrap(relic), Market.state().fund)
+		Engine.stores["ds:TochkaMarket_v1"].state.fund = 5
+		cash = data.coins
+		Profile.give(player, relic, 1)
+		net.Shop:FireServer("Scrap", relic)
+		wait(1)
+		check("пустой фонд вещь не забирает", data.coins == cash and data.skins[relic] == before + 1, "")
+		Profile.give(player, relic, -1)
+		-- уровень вырос: и цена, и списание по нему
+		local storage = Engine.game:GetService("ReplicatedStorage")
+		local was = storage:GetAttribute("Market")
+		storage:SetAttribute("Market", 1.5)
+		check("цены и награды выросли вместе", Skins.price(skin) == 24000 and math.abs(Market.earn(200) - 300) <= 1, Skins.price(skin))
+		cash = data.coins
+		net.Shop:FireServer("Case", "Trophy")
+		wait(1)
+		check("кейс по новой цене", data.coins == cash - 5250, cash - data.coins)
+		storage:SetAttribute("Market", was)
+		wait(5)
 	end
 	net.Shop:FireServer("Skin", skin)
 	wait(0.4)
@@ -699,7 +748,8 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 				table.insert(tasks, id)
 			end
 		end)
-		click("Нет, я разберусь")
+		click("Понятно")
+	click("Нет, я разберусь")
 		net.Train:FireServer()
 		run(30, function()
 			return latest == "Walk" and State.alive
@@ -1324,6 +1374,7 @@ if process.args[7] == "breach" then
 		check("звонок прошёл", ok, why)
 		run(Config.Demo.Ring + 0.5)
 		check("взорвался, новый через раунд", Mines.charges[me] == nil and me.char:GetAttribute("Tnt") == 3, me.char:GetAttribute("Tnt"))
+		Mines.clear(true) -- карту починили между половинами: ждать всё равно придётся
 		Mines.round(51)
 		Mines.show(me)
 		local wait1 = me.char:GetAttribute("Tnt")
@@ -1425,6 +1476,11 @@ if process.args[7] == "real" then
 		tutor = gui:FindFirstChild("Tutor")
 	end
 	check("после языка спросили про обучение", tutor ~= nil, `{State.settings.tutor} {clientRequire(clientFolder:FindFirstChild("Poll")).ready}`)
+	if tutor then
+		check("предупредили, что это вымысел", press(tutor, "Понятно"))
+		run(0.5)
+		tutor = gui:FindFirstChild("Tutor")
+	end
 	if tutor then
 		check("предлагают полигон, можно отказаться", press(tutor, "Нет, я разберусь") and gui:FindFirstChild("Tutor") == nil)
 		run(1)

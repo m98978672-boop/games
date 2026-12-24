@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Quests = require(Shared.Quests)
+local Money = require(Shared.Money)
 local Ideas = require(Shared.Ideas)
 local Lang = require(Shared.Lang)
 local State = require(script.Parent.State)
@@ -53,7 +54,7 @@ local function drawQuests()
 			closed += if ok then 1 else 0
 			local head, sub = Quests.text(q, Lang)
 			row.head.Text, row.sub.Text = head, sub
-			row.pay.Text = "+" .. q.Pay
+			row.pay.Text = "+" .. Money.price(q.Pay)
 			row.count.Text = if ok then Lang.t("Готово") else `{math.floor(n)} / {q.Need}`
 			row.count.TextColor3 = if ok then C.good else C.text
 			row.fill.Size = UDim2.fromScale(math.clamp(n / q.Need, 0, 1), 1)
@@ -63,7 +64,7 @@ local function drawQuests()
 	end
 	quest.head.Text = Lang.f("Задания дня: %d из %d", closed, #list)
 	local left = 86400 - math.floor(workspace:GetServerTimeNow()) % 86400
-	quest.sub.Text = Lang.f("Новый набор через %d ч %d мин. За весь набор ещё +%d", left // 3600, left % 3600 // 60, Quests.Bonus)
+	quest.sub.Text = Lang.f("Новый набор через %d ч %d мин. За весь набор ещё +%d", left // 3600, left % 3600 // 60, Money.price(Quests.Bonus))
 	local streak = if mine and (mine.closed or 0) >= today - 1 then mine.streak or 0 else 0
 	quest.streak.Text = if streak > 0 then Lang.f("Наборов подряд: %d, награда больше на %d%%", streak, math.min(streak, 5) * 10) else Lang.t("Закрывайте набор каждый день: награда растёт до +50%")
 end

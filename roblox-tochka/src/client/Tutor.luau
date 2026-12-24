@@ -104,6 +104,21 @@ local function ask()
 	end)
 end
 
+-- Один раз за всё время: игра придумана
+local function fiction()
+	local f = sheet(400)
+	UI.text(f, 0, 36, 980, 56, "Это вымысел", 42, { FontFace = F.bold, TextXAlignment = MID })
+	UI.text(f, 90, 104, 800, 170, "Всё в игре придумано: стороны, люди и события. Она не о настоящей войне, ни к чему не призывает и никого не хочет обидеть. Выкрики бойцов — часть роли, а не взгляды авторов. Не принимайте всерьёз и берегите себя.", 24, { TextXAlignment = MID, TextWrapped = true, TextColor3 = C.dim })
+	button(f, 315, 300, 350, "Понятно", true, function()
+		State.settings.fiction = true
+		Net.send("Settings", State.settings)
+		close()
+		if not State.settings.tutor then
+			ask()
+		end
+	end)
+end
+
 function Tutor.step(_dt: number)
 	if coach then
 		local on = State.match:GetAttribute("Mode") == "Train" and State.hall() > 0 and coach.id ~= nil
@@ -154,7 +169,9 @@ function Tutor.start()
 			task.wait(0.3)
 		end
 		task.wait(0.4)
-		if not State.settings.tutor then
+		if not State.settings.fiction then
+			fiction()
+		elseif not State.settings.tutor then
 			ask()
 		end
 	end)

@@ -6,6 +6,8 @@
 	Номер облика — «оружие:отделка», например AKM:Gold.
 ]]
 local Weapons = require(script.Parent.Weapons)
+local Config = require(script.Parent.Config)
+local Money = require(script.Parent.Money)
 
 local Skins = {}
 local Mat = Enum.Material
@@ -171,7 +173,12 @@ function Skins.rare(skin: string): boolean
 end
 
 function Skins.price(skin: string): number
-	return Skins.Rarity[Skins.rarity(skin)].Price
+	return Money.price(Skins.Rarity[Skins.rarity(skin)].Price)
+end
+
+-- За столько игра заберёт облик сразу: редкий — из фонда рынка, остальные — за малую долю
+function Skins.scrap(skin: string): number
+	return math.floor(Skins.price(skin) * (if Skins.rare(skin) then Config.Shop.Market.Back else Config.Shop.Scrap))
 end
 
 -- Во что превращается деталь: key — её цвет в палитре модели

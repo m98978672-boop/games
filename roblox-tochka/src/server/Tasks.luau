@@ -10,6 +10,7 @@ local Quests = require(Shared.Quests)
 local Weapons = require(Shared.Weapons)
 local Gate = require(script.Parent.Gate)
 local Profile = require(script.Parent.Profile)
+local Market = require(script.Parent.Market)
 
 local Tasks = {}
 local stale: { [Player]: boolean } = {}
@@ -63,7 +64,7 @@ function Tasks.did(ent, deed: string, n: number?, ctx: any?)
 			stale[player] = true
 			if at >= q.Need then
 				closed = true
-				local pay = math.floor(q.Pay * (1 + math.min(mine.streak or 0, 5) * Quests.Streak))
+				local pay = Market.earn(math.floor(q.Pay * (1 + math.min(mine.streak or 0, 5) * Quests.Streak)))
 				data.coins += pay
 				Net.to(player, "Announce", "Задание выполнено", ("Награда: %d жетонов"):format(pay), "G")
 			end
@@ -73,8 +74,9 @@ function Tasks.did(ent, deed: string, n: number?, ctx: any?)
 	if closed and all then
 		mine.closed = mine.day
 		mine.streak = (mine.streak or 0) + 1
-		data.coins += Quests.Bonus
-		Net.to(player, "Announce", "Все задания дня закрыты", ("Награда: %d жетонов"):format(Quests.Bonus), "G")
+		local bonus = Market.earn(Quests.Bonus)
+		data.coins += bonus
+		Net.to(player, "Announce", "Все задания дня закрыты", ("Награда: %d жетонов"):format(bonus), "G")
 	end
 	if closed then
 		stale[player] = nil

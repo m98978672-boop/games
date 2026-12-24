@@ -55,7 +55,8 @@ Phrases.Replies = {
 -- Раненый — тому, кто его держит
 --[[
 	Последние слова «Камикадзе» перед взрывом. Набор зависит от карты: в горах и пустыне кричат своё, на наших
-	дворах и в деревне — своё. Религиозных лозунгов здесь нет намеренно: за них Roblox снимает игру с публикации.
+	дворах и в деревне — своё. Faith — выкрики с именем бога, у каждой стороны свои. Если Roblox пожалуется, поставьте
+	Phrases.Pray = false: останутся только обычные.
 ]]
 Phrases.Last = {
 	War = { "За братьев!!! Все со мной!", "Смерть врагам! Я иду!", "Земля нас помнит! За наших!", "Никто не уйдёт! Никто!", "Я не боюсь! Слышите?! Не боюсь!", "За отца! За дом!" },
@@ -63,6 +64,17 @@ Phrases.Last = {
 	Law = { "Уходите! Я их задержу!", "Парни, прощайте! Закрываю!", "За своих! Не поминайте лихом!" },
 }
 Phrases.HOME = { Yard = true, Roadside = true, Foundry = true, Metro = true, Harbor = true, Depot = true, School = true, Market = true, Hospital = true, Dacha = true, Mall = true, Cottage = true, Village = true, District = true, Plant = true, Boomer = true, Brat = true, Brigada = true }
+Phrases.Pray = true
+Phrases.Faith = {
+	War = { "Аллаху акбар!!!", "Аллаху акбар! За братьев!!!", "Аллах велик!!!" },
+	Home = { "С нами Бог!!!", "Господи, прими душу грешную!", "Прости, Господи!.." },
+	Law = { "С нами Бог! За Родину!", "Господи, спаси и сохрани!" },
+}
+for side, list in Phrases.Faith do
+	if Phrases.Pray then
+		table.move(list, 1, #list, #Phrases.Last[side] + 1, Phrases.Last[side])
+	end
+end
 function Phrases.last(map: string?, team: string?, seed: number): string
 	local list = if team == "G" then Phrases.Last.Law elseif Phrases.HOME[map or ""] then Phrases.Last.Home else Phrases.Last.War
 	return list[seed % #list + 1]

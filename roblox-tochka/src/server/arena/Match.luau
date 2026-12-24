@@ -292,9 +292,10 @@ local function repair()
 		return
 	end
 	setPhase("Loading", M.LoadTime)
-	for _, clear in { Bullets.clear, Nades.clear, Caller.clear, Mines.clear, Drops.clear, Care.clear, Tanks.calm } do
+	for _, clear in { Bullets.clear, Nades.clear, Caller.clear, Drops.clear, Care.clear, Tanks.calm } do
 		clear()
 	end
+	Mines.clear(true) -- матч тот же: счёт раундов до нового тротила не сбрасываем
 	for _, ent in Entities.list do
 		Bots.forget(ent)
 		Fighter.despawn(ent)

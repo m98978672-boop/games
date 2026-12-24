@@ -15,6 +15,7 @@ local Config = require(Shared.Config)
 local Skins = require(Shared.Skins)
 local Classes = require(Shared.Classes)
 local Profile = require(script.Parent.Profile)
+local Market = require(script.Parent.Market)
 
 local Auction = {}
 local A = Config.Shop.Auction
@@ -52,20 +53,40 @@ end
 local function house(): { any }
 	local out = {}
 	local slot = os.time() // A.HouseTime
-	for i = 1, A.HouseLots do
+	-- сколько лотов и по каким ценам, решает рынок. Плана нет — нет связи, и торговать всё равно нельзя
+	local plan = Market.plan(slot, function(last, n)
+		local sold = 0
+		for i = 1, n do
+			local ok, lot = pcall(function()
+				return store:GetAsync(`H{last}_{i}`)
+			end)
+			if not ok then
+				return nil
+			end
+			sold += if lot and lot.top then 1 else 0
+		end
+		return sold
+	end)
+	if not plan then
+		return out
+	end
+	local function dear(base: number): number
+		return math.floor(base * plan.level / 100) * 100
+	end
+	for i = 1, plan.n do
 		local rng = Random.new(slot * 31 + i * 7919)
 		local pool = Skins.ByRarity.Relic
 		local skin = pool[rng:NextInteger(1, #pool)]
-		table.insert(out, { id = `H{slot}_{i}`, skin = skin, seller = 0, start = Skins.price(skin) + rng:NextInteger(0, 8) * 2500, ends = (slot + 1) * A.HouseTime })
+		table.insert(out, { id = `H{slot}_{i}`, skin = skin, seller = 0, start = dear(Skins.Rarity.Relic.Price + rng:NextInteger(0, 8) * 2500), ends = (slot + 1) * A.HouseTime })
 	end
 	-- лимитированная серия: по лоту в каждом розыгрыше, все сто по кругу, пока идут эти полгода
 	local limited = Auction.season(slot)
 	if limited then
-		table.insert(out, { id = `H{slot}_S`, skin = limited, seller = 0, start = Skins.price(limited), ends = (slot + 1) * A.HouseTime })
+		table.insert(out, { id = `H{slot}_S`, skin = limited, seller = 0, start = dear(Skins.Rarity.Season.Price), ends = (slot + 1) * A.HouseTime })
 	end
 	-- редчайший лот: класс «Камикадзе», ровно раз в неделю. Все серверы считают его от времени и видят одно и то же
 	if Auction.rare(slot) then
-		table.insert(out, { id = `H{slot}_K`, skin = Classes.Lot, seller = 0, start = Config.Kamikaze.Start, ends = (slot + 1) * A.HouseTime })
+		table.insert(out, { id = `H{slot}_K`, skin = Classes.Lot, seller = 0, start = dear(Config.Kamikaze.Start), ends = (slot + 1) * A.HouseTime })
 	end
 	return out
 end
@@ -85,7 +106,11 @@ function Auction.list(): { any }
 	cacheAt = os.clock()
 	local out = {}
 	if store then
-		for _, lot in house() do
+		local own = house()
+		if #own == 0 then
+			cacheAt -= 4 -- план не прочитан: спросим снова через пару секунд
+		end
+		for _, lot in own do
 			local ok, saved = read(lot.id)
 			table.insert(out, if ok and saved then saved else lot)
 		end
@@ -188,7 +213,10 @@ function Auction.sell(player: Player, skin: string, price: number): (boolean, st
 	if count >= A.MaxSales then
 		return false, "Слишком много ваших лотов"
 	end
-	price = math.clamp(math.floor(price), 50, 10 ^ 7)
+	price = math.clamp(math.floor(price), 50, 10 ^ 9)
+	if price < Market.floor(skin) then
+		return false, "Слишком дёшево: рынок не даст сбить цену"
+	end
 	local id = "P" .. HttpService:GenerateGUID(false)
 	-- разработчик выставляет лот от имени игры: вещь у него остаётся, а жетоны за неё никто не получает
 	local lot = { id = id, skin = skin, seller = if data.dev then 0 else player.UserId, name = player.DisplayName, start = price, ends = os.time() + A.SaleTime }
@@ -226,6 +254,7 @@ function Auction.settle(player: Player)
 				touched = true
 			elseif os.time() > lot.ends + 5 then
 				data.bids[id] = nil
+				Market.deal(lot.skin, amount, lot.seller == 0)
 				Profile.give(player, lot.skin, 1)
 				touched = true
 			end
