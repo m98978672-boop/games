@@ -76,6 +76,7 @@ local State = {
 		bob = true,
 		graphics = "auto",
 		lang = "", -- пусто — игрок ещё не выбирал
+		tutor = false, -- уже спрашивали, нужно ли обучение: второй раз не спросим
 	},
 
 	Spawned = Signal.new(),

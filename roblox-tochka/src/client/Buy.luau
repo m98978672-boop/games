@@ -60,6 +60,9 @@ local function owned(id: string): boolean
 	if id == "BANDAGE" then
 		return State.bandages > 0
 	end
+	if id == "KIT" then
+		return State.kit == true
+	end
 	if State.vest == id then
 		return true
 	end
@@ -116,9 +119,11 @@ local function inspect(id: string)
 	detail.info.Text = Lang.t(def.Info)
 	local gun = not def.IsVest and def.Class ~= "Grenade" and def.Class ~= "Medic"
 	if def.IsVest then
-		detail.spec.Text = Lang.f("Гасит %d%% урона · прочность %d · скорость %d%%%s", def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "")
+		detail.spec.Text = Lang.f("Держит спереди: %s · со спины: %s%s", Lang.t(Weapons.HOLDS[Weapons.holds(def.Plate)]), Lang.t(Weapons.HOLDS[Weapons.holds(def.Back)]), if def.Helm then Lang.t(" · каска") else "")
 	elseif def.Class == "Grenade" then
 		detail.spec.Text = Lang.f("Запал %.1f с · радиус %d · можно нести %d", def.Fuse, def.Radius, def.Carry)
+	elseif def.Kit then
+		detail.spec.Text = Lang.f("Разминирование: %.1f с вместо %d", Config.Match.DefuseTime * Config.Match.KitTime, Config.Match.DefuseTime)
 	elseif def.Class == "Medic" then
 		detail.spec.Text = Lang.f("Можно нести %d", def.Carry)
 	else
@@ -342,7 +347,7 @@ function Buy.step()
 		local w = State.slots[slot]
 		nades += if w then w.mag or 1 else 0
 	end
-	for i, value in { State.slots[1] and Lang.t(Weapons.get(State.slots[1].id).Name) or "—", State.slots[2] and Lang.t(Weapons.get(State.slots[2].id).Name) or "—", vest and Lang.t(vest.Name) or "—", Lang.f("бинты %d · гранаты %d", State.bandages, nades) } do
+	for i, value in { State.slots[1] and Lang.t(Weapons.get(State.slots[1].id).Name) or "—", State.slots[2] and Lang.t(Weapons.get(State.slots[2].id).Name) or "—", vest and Lang.t(vest.Name) or "—", Lang.f("бинты %d · гранаты %d", State.bandages, nades) .. (if State.kit then Lang.t("  ·  набор сапёра") else "") } do
 		kit[i].Text = value
 	end
 end

@@ -4,8 +4,11 @@
 
 	Кости.    Перелом руки: оружие ходит, перезарядка дольше. Перелом ноги: ни бега, ни прыжков.
 	          Сломаны обе ноги — только ползком.
-	Грудь.    Рёбра ломаются и через броню: пластина держит пулю, но не удар. Осколок ребра
-	          или пуля пробивают лёгкое: дыхания не хватает.
+	Грудь.    Рёбра трескаются и через броню: пластина держит пулю, но не удар. Сломанные не дают
+	          вдохнуть: ни бега, ни ровного прицела, воздуха вполовину. Побежал или упал — обломок
+	          пробивает лёгкое. С пробитым лёгким человек задыхается за минуту с небольшим, если
+	          рану не закрыть бинтом. Воздух — атрибут Air, см. Trauma.breathe.
+	Глаза.    Осколок в лицо выбивает глаз, второй — и человек слепнет до конца раунда.
 	Живот.    Разорванный живот: бежать нельзя, крови уходит много.
 	Голова.   Шлем спас, но заливает глаз.
 	Спина.    Перебит позвоночник: ноги отнимаются сразу.
@@ -32,6 +35,21 @@ function Trauma.reset(ent)
 		ent.char:SetAttribute(name, 0)
 	end
 	ent.char:SetAttribute("ArteryAt", "")
+	ent.air = 1
+	ent.char:SetAttribute("Air", 1)
+end
+
+-- Осколки или пуля в лицо: глаза
+local function blind(ent)
+	set(ent, "Blind", math.min(2, (ent.trauma.Blind or 0) + 1))
+end
+
+-- Рёбра: сначала трещина, потом перелом
+local function ribs(ent, p: number, full: boolean)
+	local now = ent.trauma.Ribs or 0
+	if now < 1 and rng:NextNumber() < p then
+		set(ent, "Ribs", if full or now > 0 then 1 else 0.5)
+	end
 end
 
 local function chance(ent, name: string, p: number): boolean
@@ -54,10 +72,10 @@ local function hurt(ent, zone: string, amount: number, raw: number, armored: boo
 		end
 	elseif zone == "Chest" then
 		if raw >= 14 then
-			chance(ent, "Ribs", raw / 95 * heavy * (if armored then 0.8 else 1))
+			ribs(ent, raw / 95 * heavy * (if armored then 0.7 else 1.1), not armored)
 		end
-		if amount >= 12 then
-			chance(ent, "Lung", (if ent.trauma.Ribs then 0.3 else 0.12) + (if armored then 0 else amount / 160))
+		if amount >= 12 and not armored then
+			chance(ent, "Lung", (if ent.trauma.Ribs then 0.3 else 0.12) + amount / 160)
 		end
 		if amount >= 50 then
 			chance(ent, "Spine", 0.12)
@@ -71,6 +89,9 @@ local function hurt(ent, zone: string, amount: number, raw: number, armored: boo
 		end
 	elseif zone == "Head" then
 		chance(ent, "Eye", 0.6)
+		if not armored and rng:NextNumber() < 0.5 then
+			blind(ent) -- пуля прошла через лицо, а человек жив
+		end
 	end
 end
 
@@ -86,6 +107,14 @@ function Trauma.hit(ent, zone: string, amount: number, info, armored: boolean): 
 		if info.touched then
 			for other in info.touched do
 				hurt(ent, other, amount * 0.55, amount * 0.6, false, nil)
+			end
+		end
+		if info.face then
+			chance(ent, "Eye", 0.8)
+			for _ = 1, math.min(3, info.face) do
+				if rng:NextNumber() < 0.4 then
+					blind(ent)
+				end
 			end
 		end
 		for _ = 1, math.floor(amount / 26) do -- волна ломает всё подряд
@@ -134,10 +163,41 @@ function Trauma.treat(ent)
 		if name == "Artery" then
 			set(ent, name, 0)
 			ent.char:SetAttribute("ArteryAt", "")
-		elseif name ~= "Spine" then
+		elseif name ~= "Spine" and name ~= "Blind" then
 			set(ent, name, 0.5)
 		end
 	end
+end
+
+--[[
+	Дыхание за последнюю секунду. Возвращает, сколько здоровья отняло удушье.
+	Со сломанными рёбрами вдох короткий; бег и падение загоняют обломок в лёгкое. Из пробитого
+	лёгкого воздух уходит, пока рану не закроют.
+]]
+function Trauma.breathe(ent, hard: boolean): number
+	local t = ent.trauma
+	if not t or not ent.char then
+		return 0
+	end
+	local bones, lung = t.Ribs or 0, t.Lung or 0
+	if bones == 0 and lung == 0 and ent.air >= 1 then
+		return 0
+	end
+	if bones >= 1 and lung == 0 and hard and rng:NextNumber() < 0.07 then
+		set(ent, "Lung", 1)
+		lung = 1
+	end
+	local goal = if lung >= 1 then 0 elseif lung > 0 then 0.6 elseif bones >= 1 then 0.5 elseif bones > 0 then 0.75 else 1
+	local step = if ent.air > goal then (if lung >= 1 then (if bones >= 1 then 1 / 55 else 1 / 75) else 0.05) * (if hard then 1.7 else 1) else 0.06
+	ent.air = if ent.air > goal then math.max(goal, ent.air - step) else math.min(goal, ent.air + step)
+	ent.char:SetAttribute("Air", math.round(ent.air * 100) / 100)
+	return if ent.air <= 0.02 then 5 elseif lung >= 1 and ent.air < 0.35 then 1.2 elseif bones >= 1 and hard then 0.8 else 0
+end
+
+-- Нужен ли бинт при целой крови: закрыть лёгкое, стянуть рёбра, шина
+function Trauma.open(ent): boolean
+	local t = ent.trauma or {}
+	return (t.Lung or 0) >= 1 or (t.Ribs or 0) >= 1 or (t.Gut or 0) >= 1
 end
 
 -- Сколько крови уходит за секунду и останавливается ли она со временем

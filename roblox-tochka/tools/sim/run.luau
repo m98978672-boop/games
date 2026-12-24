@@ -495,7 +495,7 @@ if process.args[7] == "kamikaze" then -- владелец выбрал «Кам�
 		return "Kamikaze", 1
 	end
 end
-net.Search:FireServer(MODE, { MAP }, if process.args[7] == "kamikaze" then "G" else "Auto", "")
+net.Search:FireServer(MODE, { MAP }, if process.args[7] == "kamikaze" or process.args[7] == "real" then "G" else "Auto", "")
 
 -- Поведение игрока ----------------------------------------------------------------------------------
 local plan = { turn = 0, goalAt = 0, path = nil, i = 1, shotAt = 0, state = "" }
@@ -806,6 +806,318 @@ if process.args[7] == "breach" then
 		print("  ОШИБКА", times, text)
 	end
 	print("ИТОГ разрушений:", if failed == 0 then "всё в порядке" else failed .. " не прошло")
+	return
+end
+
+-- Броня, набор сапёра, дыхание, глаза, раны на теле, магнитола, сапёр-бот: шестой аргумент «real» ------------
+if process.args[7] == "real" then
+	local W, Damage, Armor, Rig = serverRequire(shared:FindFirstChild("Weapons")), server.Damage, serverRequire(serverFolder.Hall1:FindFirstChild("Armor")), serverRequire(shared:FindFirstChild("Rig"))
+	local Objective, Breach, Trauma, Entities, Arsenal = server.Objective, server.Breach, server.Trauma, server.Entities, server.Arsenal
+	local failed = 0
+	local function check(name, ok, extra)
+		failed += if ok then 0 else 1
+		print((if ok then "  да   " else "  НЕТ  ") .. name, extra or "")
+	end
+	Engine.input = function() end
+	tally.hush, tally.peace = true, true
+	local held = {}
+	local function run(sec, each)
+		local stop = Engine.time + sec
+		while Engine.time < stop do
+			for _, ent in Entities.list do
+				if not held[ent] and ent.alive then
+					ent.hp, ent.bleed = 100, 0
+				end
+			end
+			if each then
+				each()
+			end
+			Engine.step(1 / 40)
+		end
+	end
+	local function phase(name)
+		for _ = 1, 40 * 400 do
+			if match:GetAttribute("Phase") == name and State.alive and server.Nav.ready then
+				return true
+			end
+			run(1 / 40)
+		end
+		return false
+	end
+	run(2)
+	-- вопрос об обучении: язык выбран первым, вопрос один, ответ ушёл в профиль
+	local gui = playerGui
+	local function press(root, text)
+		for _, d in root:GetDescendants() do
+			if d.ClassName == "TextButton" and d.Text == text then
+				Engine.signal(d, "Activated"):Fire()
+				return true
+			end
+		end
+		return false
+	end
+	local tutor = gui:FindFirstChild("Tutor")
+	if not tutor and gui:FindFirstChild("Poll") then
+		press(gui.Poll, "Русский")
+		run(1.2)
+		tutor = gui:FindFirstChild("Tutor")
+	end
+	check("после языка спросили про обучение", tutor ~= nil, `{State.settings.tutor} {clientRequire(clientFolder:FindFirstChild("Poll")).ready}`)
+	if tutor then
+		press(tutor, "Да, показать")
+		run(0.2)
+		local pages = 1
+		while gui:FindFirstChild("Tutor") and press(gui.Tutor, "Дальше") do
+			pages += 1
+			run(0.1)
+		end
+		check("страницы листаются", pages == 8 and press(gui.Tutor, "Понятно, в бой") and gui:FindFirstChild("Tutor") == nil, pages)
+		run(1)
+		check("второй раз не спросят", serverRequire(serverFolder:FindFirstChild("Profile")).get(player).settings.tutor == true and State.settings.tutor)
+	end
+
+	check("подготовка", phase("Freeze"))
+	local me = Entities.byPlayer[player]
+	me.money = 9000
+	run(1)
+	if me.team == "G" and MODE == "Bomb" then
+		net.Buy:FireServer("KIT")
+		run(0.5)
+		check("набор куплен и виден", me.kit == true and State.kit == true and me.char:FindFirstChild("KitBag") ~= nil)
+	end
+	local bots = 0
+	for _, ent in Entities.list do
+		bots += if ent.bot and ent.kit then 1 else 0
+	end
+	print("  наборов у ботов:", bots)
+
+	-- броня: выстрелы в упор
+	local function shoot(id, vest, zone, spot, slant, force)
+		me.vest = vest
+		Armor.fresh(me)
+		local n = 0
+		for i = 1, 12 do
+			local what = Armor.meet(me, zone, "UpperTorso", spot, Armor.threat(W.get(id), force), slant or 1)
+			if what ~= "stop" then
+				return i - 1, what
+			end
+			n = i
+		end
+		return n, "stop"
+	end
+	local front, back, side = Vector3.new(0, 0, -0.5), Vector3.new(0, 0, 0.5), Vector3.new(0.98, 0, -0.1)
+	local rows = {}
+	for _, vest in { "V6B2", "PASGT", "V6B3", "OTV", "V6B5", "IOTV" } do
+		local line = vest .. ":"
+		for _, id in { "GLOCK", "MP5", "AKM", "M4", "SVD", "AWM" } do
+			line ..= (if W.get(id) then ` {id}={shoot(id, vest, "Chest", front)}` else "")
+		end
+		table.insert(rows, line)
+	end
+	print("  сколько пуль держит грудь:\n    " .. table.concat(rows, "\n    "))
+	check("пистолет держит любой жилет", shoot("GLOCK", "V6B2", "Chest", front) >= 2)
+	check("автомат шьёт лёгкий жилет", shoot("AKM", "V6B2", "Chest", front) == 0)
+	check("тяжёлый держит автомат", shoot("AKM", "V6B5", "Chest", front) >= 3)
+	check("руки и лицо голые", select(2, shoot("GLOCK", "V6B5", "ArmL")) == "none" and select(2, shoot("GLOCK", "V6B5", "Head", Vector3.new(0, 0, -0.5))) == "none")
+	check("сбоку у среднего жилета пробивает", shoot("AKM", "V6B3", "Chest", side) == 0)
+	me.vest, me.plate = "V6B5", nil
+	Armor.fresh(me)
+	Armor.meet(me, "Chest", "UpperTorso", front, 3, 1)
+	check("перед и спина изношены отдельно", me.plate.F < 1 and me.plate.B == 1, me.plate.F)
+
+	check("бой", phase("Live"))
+	run(1)
+	local function dose(ent, zone, amount, id, spot, dir)
+		Damage.apply(ent, { amount = amount, zone = zone, cause = "Bullet", staged = true, part = "UpperTorso", spot = spot, slant = 1, force = 1, def = W.get(id), dir = dir or Vector3.new(0, 0, 1), pos = ent.root.Position })
+	end
+	me.vest = "V6B5"
+	Armor.fresh(me)
+	me.hp = 100
+	dose(me, "Chest", 36, "AKM", front)
+	check("остановленная пуля не ранит", me.hp > 85 and me.bleed == 0 and not me.trauma.Lung, me.hp)
+
+	-- рёбра, лёгкое, удушье
+	local function heal()
+		for name in table.clone(me.trauma) do
+			me.trauma[name] = nil
+			me.char:SetAttribute(name, 0)
+		end
+		me.air = 1
+		me.char:SetAttribute("Air", 1)
+		me.hp = 100
+	end
+	local Vitals = serverRequire(shared:FindFirstChild("Vitals"))
+	heal()
+	local v0 = Vitals.speed(me.char, 1, {})
+	me.trauma.Ribs = 1
+	me.char:SetAttribute("Ribs", 1)
+	run(12)
+	check("со сломанными рёбрами не побежишь", not Vitals.canSprint(me.char) and Vitals.speed(me.char, 1, {}) < v0 * 0.85 and Vitals.air(me.char) < 0.6, ("воздух %.2f, скорость ×%.2f"):format(Vitals.air(me.char), Vitals.speed(me.char, 1, {}) / v0))
+	me.trauma.Lung, me.air = 1, 0.35
+	me.char:SetAttribute("Lung", 1)
+	held[me] = true
+	local t0 = Engine.time
+	while me.alive and not me.out and Engine.time - t0 < 200 and match:GetAttribute("Phase") == "Live" do
+		run(1 / 40)
+	end
+	check("пробитое лёгкое душит", not me.alive or me.out ~= nil, ("за %.0f с"):format(Engine.time - t0))
+	if me.out then
+		me.selfAt = nil
+		run(0.2)
+		tap("H")
+		key("H", true)
+		run(1.5)
+		check("перевязывает сам себя лёжа", me.char:GetAttribute("Busy") == "Aid", me.char:GetAttribute("Busy"))
+		run(1)
+		key("H", false)
+	end
+	held[me] = nil
+
+	-- раны не шире тела
+	local Wounds = clientRequire(clientFolder:FindFirstChild("Wounds"))
+	local worst, name, loose = 0, "", 0
+	for _, ent in Entities.list do
+		if ent.bot and ent.char and ent.alive then
+			local body = ent.char:Clone()
+			body.Parent = Engine.workspace
+			for part in Rig.Sizes do
+				local p = body:FindFirstChild(part)
+				if p and part ~= "HumanoidRootPart" then
+					for i = 1, 3 do
+						Wounds.crater(body, part, p.Position + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5), Vector3.new(math.random() - 0.5, 0, math.random() - 0.5).Unit, 45, false)
+					end
+				end
+			end
+			for _, g in body:GetChildren() do
+				local weld = g.Name == "Gore" and g:FindFirstChildOfClass("Weld")
+				if weld and weld.Part0 then
+					-- висит ли середина пятна в воздухе: ни тела, ни снаряжения под ней
+					local near = math.huge
+					for _, d in body:GetChildren() do
+						local other = d:IsA("BasePart") and d.Name ~= "Gore" and d.Transparency < 1 and d:FindFirstChildOfClass("Weld")
+						local cf = if d == weld.Part0 then CFrame.new() elseif other and other.Part0 == weld.Part0 then other.C0 * other.C1:Inverse() else nil
+						if cf then
+							local p, h = cf:PointToObjectSpace(weld.C0.Position), d.Size / 2
+							near = math.min(near, Vector3.new(math.max(0, math.abs(p.X) - h.X), math.max(0, math.abs(p.Y) - h.Y), math.max(0, math.abs(p.Z) - h.Z)).Magnitude)
+						end
+					end
+					loose = math.max(loose, near)
+					local half = weld.Part0.Size / 2
+					local at = weld.C0
+					for sx = -1, 1, 2 do
+						for sy = -1, 1, 2 do
+							for sz = -1, 1, 2 do
+								local c = at * Vector3.new(sx * g.Size.X / 2, sy * g.Size.Y / 2, sz * g.Size.Z / 2)
+								local over = math.max(math.abs(c.X) - half.X, math.abs(c.Y) - half.Y, math.abs(c.Z) - half.Z)
+								if over > worst then
+									worst, name = over, weld.Part0.Name
+								end
+							end
+						end
+					end
+				end
+			end
+			body:Destroy()
+		end
+	end
+	check("раны лежат на теле", loose < 0.12, ("от тела или жилета не дальше %.2f; край пятна за телом %.2f (%s)"):format(loose, worst, name))
+
+	-- магнитола: пуля калечит, вода замыкает
+	local music = Engine.workspace.Hall1.Map:FindFirstChild("Music")
+	local radio = music and music:FindFirstChild("MusicBox")
+	if radio then
+		local face = radio.CFrame.LookVector
+		server.Bullets.fire(me, W.get("GLOCK"), radio.Position + face * 4, -face, Engine.workspace:GetServerTimeNow(), 1)
+		run(0.6)
+		check("от первой пули магнитола искрит", radio.Parent ~= nil and (radio:GetAttribute("Hurt") or 0) > 0, radio:GetAttribute("Hurt"))
+		for _ = 1, 4 do
+			Breach.soak(function()
+				return true
+			end)
+			run(0.3)
+		end
+		check("облитая сгорела, остался корпус", radio.Parent == nil and music:FindFirstChild("Shell") ~= nil and music:FindFirstChild("Speaker") == nil)
+	end
+
+	-- осколки выкрашивают стену, копоть ложится на неё
+	do
+		local params = { FilterDescendantsInstances = { Engine.workspace.Hall1.Characters }, FilterType = Enum.RaycastFilterType.Exclude }
+		local before, tried, soot = Breach.count(), 0, 0
+		tally.peace = true
+		for _, d in Engine.workspace.Hall1.Map.Geometry:GetDescendants() do
+			if tried < 12 and d:IsA("BasePart") and d.CanCollide and math.min(d.Size.X, d.Size.Z) <= 1.6 and d.Size.Y >= 7 and math.max(d.Size.X, d.Size.Z) >= 8 then
+				local n = if d.Size.X < d.Size.Z then d.CFrame.RightVector else d.CFrame.LookVector
+				local from = Vector3.new(d.Position.X, d.Position.Y - d.Size.Y / 2 + 1, d.Position.Z) + n * 3
+				local hit = Engine.workspace:Raycast(from, -n * 4, params)
+				if hit and hit.Instance == d then
+					tried += 1
+					Damage.blast(from, 34, 165, me, W.get("F1"))
+					clientRequire(clientFolder:FindFirstChild("FX")).scorch(from, "Frag")
+					run(0.1)
+				end
+			end
+		end
+		for _, p in Engine.workspace.Effects:GetChildren() do
+			if p.Name == "Scorch" and math.abs(p.CFrame.LookVector.Y) < 0.3 and p.Size.Z < 0.05 then
+				soot += 1
+			end
+		end
+		check("граната крошит стены", tried == 0 or Breach.count() > before, ("взрывов %d, кусков %d → %d"):format(tried, before, Breach.count()))
+		check("копоть на стенах", tried == 0 or soot > tried, soot)
+	end
+
+	-- сапёр: заряд лежит, боты сами снимают его
+	if MODE == "Bomb" then
+		tally.hush, tally.peace = true, true
+		local won, late = 0, 0
+		for try = 1, 3 do
+			phase("Freeze")
+			phase("Live")
+			run(4)
+			local bomb = Objective.bomb
+			local site = server.World.zones.SiteA
+			for _, ent in Entities.living("T") do
+				if ent.inv[3] then
+					ent.root.CFrame = site.cf + Vector3.new(0, 3, 0)
+					server.AntiCheat.moved(ent.player or player, ent.root.Position)
+					ent.hold = true
+					local spot = ent.root.CFrame
+					run(12, function()
+						if bomb.state == "Carried" then
+							ent.root.CFrame = spot
+							if not ent.use then
+								Objective.stopUse(ent)
+								Objective.use(ent, true)
+							end
+						end
+					end)
+					break
+				end
+			end
+			if bomb.state ~= "Planted" then
+				print("  заряд не заложен:", bomb.state)
+				continue
+			end
+			local t1 = Engine.time
+			while bomb.state == "Planted" and Engine.time - t1 < 60 do
+				run(0.25)
+				-- мятежники в этой проверке лежат смирно
+				for _, ent in Entities.living("T") do
+					ent.root.CFrame = CFrame.new(server.World.spawns.T[1].Position + Vector3.new(0, 3, 0))
+				end
+			end
+			won += if bomb.state == "Defused" then 1 else 0
+			print("  попытка", try, bomb.state, ("%.0f с"):format(Engine.time - t1))
+		end
+		check("боты обезвреживают", won >= 2, won .. " из 3")
+	end
+	for text, times in Engine.warnings do
+		print("  предупреждение", times, text)
+	end
+	for text, times in Engine.errors or {} do
+		print("  ОШИБКА", times, text)
+	end
+	print("ИТОГ:", if failed == 0 then "всё в порядке" else failed .. " не прошло")
 	return
 end
 
@@ -1133,7 +1445,7 @@ if process.args[7] == "care" then
 		run(0.2)
 		check("контузия видна", (third.char:GetAttribute("DazeUntil") or 0) > 0)
 		-- очередь: держится, пока по нему бьют
-		third.hp, third.armor = 85, 0
+		third.hp, third.armor, third.plate = 85, 0, nil
 		for i = 1, 8 do
 			if third.alive then
 				shot(third, 30, "Chest", foe)
@@ -1412,7 +1724,7 @@ if process.args[7] == "care" then
 				lit = lit or fuel.fire ~= nil
 			end)
 			check("топливо горит", lit)
-			victim.hp, victim.armor = 100, 0
+			victim.hp, victim.armor, victim.plate = 100, 0, nil
 			for _ = 1, 40 * 25 do
 				if victim.root and victim.alive then
 					victim.root.CFrame = CFrame.new(base + Vector3.new(3, 3, 0))
@@ -1439,7 +1751,7 @@ if process.args[7] == "care" then
 		tested[who] = true
 		for i = 1, 60 do
 			local zone = ({ "ArmL", "ArmR", "LegL", "Chest", "Stomach" })[i % 5 + 1]
-			who.hp, who.bleed, who.armor, who.reel, who.rain = 100, 0, 0, nil, 0
+			who.hp, who.bleed, who.armor, who.reel, who.rain, who.plate = 100, 0, 0, nil, 0, nil
 			shot(who, 36, zone, me)
 			run(0.05)
 		end
@@ -1611,7 +1923,7 @@ if process.args[7] == "care" then
 		local far = Entities.living(if me.team == "T" then "G" else "T")
 		local victim, pal = far[#far], mate()
 		tested[victim], tested[pal or 0] = true, true
-		victim.hp, victim.armor = 100, 0
+		victim.hp, victim.armor, victim.plate = 100, 0, nil
 		if pal then
 			pal.hp = 100
 			bring(pal, -8)

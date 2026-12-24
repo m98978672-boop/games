@@ -26,6 +26,8 @@ local THICK = 3.2 -- толще — это уже здание, а не стен
 local NEAR = 1.25 -- попадания в этом радиусе бьют в одно место
 -- сколько урона держит стад толщины, и насколько легко материал поддаётся взрыву
 local TOUGH = { stone = { 290, 1 }, plaster = { 150, 1.1 }, wood = { 85, 1.2 }, metal = { 520, 0.65 }, plastic = { 80, 1.2 }, cloth = { 45, 1.2 } }
+-- насколько легко материал колют осколки
+local CHIP = { stone = 1, plaster = 1.7, wood = 1.5, metal = 0.15, plastic = 1.6, cloth = 1.4 }
 -- какая доля урона пули идёт в стену
 local BITE = { MG = 1, Rifle = 0.5, AR = 0.22, Shotgun = 0.12, SMG = 0.08, Pistol = 0.05 }
 local SKIP = { Building = true, Floor = true, Barrier = true, Epitaph = true }
@@ -133,18 +135,40 @@ local function flush(dir: Vector3)
 	table.clear(dust)
 end
 
+--[[
+	Магнитола гибнет на глазах: клиент рисует, как срывает крышку и динамики, песня плывёт и гаснет
+	(см. client/Radio), а на ящике остаётся мёртвый корпус. how — «shot», «blast» или «wet».
+]]
+local function wreck(part: BasePart, how: string, dir: Vector3)
+	info[part] = nil
+	Room.all("Wreck", part.CFrame, part.Size, part.Color, dir, how)
+	local shell = Instance.new("Part")
+	shell.Name = "Shell"
+	shell.Anchored, shell.CanCollide, shell.CanTouch = true, part.CanCollide, false
+	shell.Size = part.Size * Vector3.new(0.92, if how == "blast" then 0.5 else 0.82, 0.9)
+	shell.Color = part.Color:Lerp(Color3.fromRGB(18, 17, 16), if how == "wet" then 0.4 else 0.75)
+	shell.Material = Enum.Material.CorrodedMetal
+	shell.CFrame = part.CFrame * CFrame.new(0, (shell.Size.Y - part.Size.Y) / 2, 0) * CFrame.Angles(0, rng:NextNumber(-0.35, 0.35), if how == "wet" then 0 else rng:NextNumber(-0.12, 0.12))
+	shell.Parent = part.Parent
+	if part.Name == "MusicBox" and part.Parent and part.Parent.Name == "Music" then
+		for _, d in part.Parent:GetChildren() do -- ручка, динамики и огоньки разлетелись
+			if d.Name ~= "Crate" and d ~= shell and d ~= part then
+				d:Destroy()
+			end
+		end
+	end
+	part:Destroy()
+end
+
 local function drop(part: BasePart)
 	local rec = info[part]
+	if rec and rec.sound and part.Parent then
+		wreck(part, "blast", Vector3.yAxis)
+		return
+	end
 	info[part] = nil
 	if part.Parent then
 		crumble(if rec then rec.kind else "wood", part.CFrame, part.Size, part.Color)
-		if part.Name == "MusicBox" and part.Parent.Name == "Music" then
-			for _, d in part.Parent:GetChildren() do -- от магнитолы остаётся один ящик
-				if d.Name ~= "Crate" then
-					d:Destroy()
-				end
-			end
-		end
 		part:Destroy()
 	end
 end
@@ -288,19 +312,85 @@ local function hole(bank, y: number, z: number, r: number): boolean
 	return hit
 end
 
+-- Магнитола ещё держится: искрит и хрипит, см. client/Radio
+local function batter(part: BasePart, rec, force: number, dir: Vector3): boolean
+	rec.d += force
+	if rec.d >= rec.hp then
+		wreck(part, "shot", dir)
+		return true
+	end
+	part:SetAttribute("Hurt", math.round(rec.d / rec.hp * 100) / 100)
+	return false
+end
+
+-- Осколок. Рядом со взрывом они бьют в одно место десятками и выкрашивают кусок стены
+local chipped = 0
+function Breach.shard(part: Instance, pos: Vector3, dir: Vector3, force: number)
+	local rec = info[part :: BasePart]
+	if not rec or not (part :: Instance).Parent then
+		return
+	elseif rec.sound then
+		batter(part :: BasePart, rec, force, dir)
+		return
+	end
+	force *= CHIP[rec.kind] or 0
+	local bank = rec.bank
+	if not bank then
+		rec.d += force
+		if rec.d >= rec.hp and not holds(part :: BasePart) then
+			drop(part :: BasePart)
+		end
+		return
+	end
+	local at = bank.frame:PointToObjectSpace(pos)
+	bank.nicks = bank.nicks or {}
+	for _, s in bank.nicks do
+		if (s.y - at.Y) ^ 2 + (s.z - at.Z) ^ 2 < 2.4 then
+			s.d += force
+			if s.d >= bank.hp * 0.5 and chipped < 5 and pieces < LIMIT then
+				chipped += 1
+				s.d = 0
+				hole(bank, s.y, s.z, rng:NextNumber(0.6, 1.05))
+			end
+			return
+		end
+	end
+	if #bank.nicks > 24 then
+		table.remove(bank.nicks, 1)
+	end
+	table.insert(bank.nicks, { y = at.Y, z = at.Z, d = force })
+end
+
+-- Осколки одного взрыва посчитаны: крошка уходит клиентам
+function Breach.flush()
+	chipped = 0
+	flush(Vector3.zero)
+end
+
+--[[
+	Жидкость. Струя из пробитой бочки или лужа под корпусом: сперва искрит, через секунду с небольшим
+	замыкает. test отвечает, мокро ли в этой точке.
+]]
+function Breach.soak(test: (BasePart) -> boolean)
+	for part, rec in table.clone(info) do
+		if rec.sound and part.Parent and test(part) then
+			rec.wet = (rec.wet or 0) + 1
+			if rec.wet >= 4 then
+				wreck(part, "wet", Vector3.yAxis)
+			else
+				part:SetAttribute("Wet", rec.wet)
+			end
+		end
+	end
+end
+
 -- Пуля в детали карты. true — что-то отвалилось
 function Breach.bullet(part: Instance, pos: Vector3, dir: Vector3, force: number, class: string): boolean
 	local rec = info[part :: BasePart]
 	if not rec or not (part :: Instance).Parent then
 		return false
 	elseif rec.sound then -- магнитолу берёт любой ствол
-		rec.d += force
-		if rec.d < rec.hp then
-			return false
-		end
-		drop(part :: BasePart)
-		flush(dir)
-		return true
+		return batter(part :: BasePart, rec, force, dir)
 	end
 	force *= BITE[class] or 0
 	if force <= 0 then

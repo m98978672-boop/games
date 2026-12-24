@@ -134,7 +134,7 @@ function Hitbox.cast(from: Vector3, to: Vector3, t: number, shooter, skip): any
 		end
 		local pose = solve(snap)
 		local first, normal, part = 2, nil, nil
-		local main, mainPart, mainAt = nil, nil, 2
+		local main, mainPart, mainAt, mainFace = nil, nil, 2, nil
 		local touched = {}
 		for _, box in boxes do
 			local at, face = Ballistics.rayBox(from, dir, cf * pose[box.name], box.half)
@@ -145,7 +145,7 @@ function Hitbox.cast(from: Vector3, to: Vector3, t: number, shooter, skip): any
 				end
 				local better = main == nil or PRIORITY[box.zone] > PRIORITY[main] or (box.zone == main and at < mainAt)
 				if better then
-					main, mainPart, mainAt = box.zone, box.name, at
+					main, mainPart, mainAt, mainFace = box.zone, box.name, at, face
 				end
 			end
 		end
@@ -158,6 +158,9 @@ function Hitbox.cast(from: Vector3, to: Vector3, t: number, shooter, skip): any
 				part = mainPart,
 				zone = main,
 				touched = touched,
+				-- место на детали и угол встречи: по ним броня решает, куда пришлась пуля
+				spot = (cf * pose[mainPart]):PointToObjectSpace(from + dir * mainAt),
+				slant = if mainFace then math.abs(mainFace:Dot(dir.Unit)) else 1,
 			}
 		end
 	end

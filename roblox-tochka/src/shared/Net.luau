@@ -60,6 +60,7 @@ local CHANNELS = {
 	NadeEnd = RELIABLE,
 	Flash = RELIABLE,
 	Smash = RELIABLE,
+	Wreck = RELIABLE,
 	Out = RELIABLE,
 	Load = RELIABLE,
 	Speech = RELIABLE,

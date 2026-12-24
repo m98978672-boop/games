@@ -14,6 +14,7 @@ local Entities = require(script.Parent.Entities)
 local Smash = require(script.Parent.Smash)
 local Breach = require(script.Parent.Breach)
 local Trauma = require(script.Parent.Trauma)
+local Armor = require(script.Parent.Armor)
 local Hitbox = require(script.Parent.Hitbox)
 local Nade = require(Shared.Nade)
 
@@ -252,45 +253,41 @@ end
 
 --[[
 	info: amount, zone, touched, part, attacker, def, cause ("Bullet"/"Blast"/"Bleed"/"Void"),
-	      dir, pos, through
+	      dir, pos, through; у пули ещё force — остаток скорости, spot и slant — место и угол, см. Armor
+	Возвращает true, если пуля осталась в броне.
 ]]
-function Damage.apply(ent, info)
+function Damage.apply(ent, info): boolean?
 	if not ent.alive or not Damage.Active then
-		return
+		return nil
 	end
 	local zone = info.zone or "Chest"
 	local vest = Weapons.vest(ent.vest)
 	local mult = if info.cause == "Bullet" then Vitals.Damage[zone] or 1 else 1
 	local armored = false
-
-	local full = vest ~= nil and vest.Full == true
-	if zone == "Head" and vest and vest.Helmet and ent.armor > 0 and info.cause == "Bullet" then
-		mult = 2.1
-		armored = true
+	info.raw = info.amount * mult
+	if vest and info.cause == "Bullet" then
+		local what, share = Armor.meet(ent, zone, info.part, info.spot, Armor.threat(info.def, info.force), info.slant)
+		armored = what == "stop"
+		-- каска остановила пулю: удар в голову есть, раны нет
+		mult = if armored and zone == "Head" then 1.4 * share else mult * share
+	elseif vest and (info.cause == "Blast" or info.cause == "Fire") then
+		-- от волны и огня жилет почти не спасает: осколки он уже остановил, см. shards
+		mult = if vest.Full then 0.3 elseif info.cause == "Blast" and not info.legs then 0.9 else 1
 	end
 	local amount = info.amount * mult
-	info.raw = amount
-	if vest and ent.armor > 0 and (full or zone == "Chest" or zone == "Stomach") and info.cause ~= "Bleed" then
-		local pen = if full then 0 else info.def and info.def.Pen or 0.5
-		local eaten = amount * vest.Absorb * math.clamp(1 - pen * 0.13, 0.5, 1)
-		amount -= eaten
-		ent.armor = math.max(0, ent.armor - eaten)
-		armored = true
-	elseif armored then
-		ent.armor = math.max(0, ent.armor - amount * 0.2)
-	end
+	info.stopped = armored
 
 	local now = os.clock()
 	local reel = ent.reel
 	if reel then
 		if info.cause == "Bleed" then
-			return
+			return nil
 		elseif info.cause == "Bullet" then
 			-- мёртв, но пули ещё держат его на ногах
 			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
 			Trauma.mince(ent, info.part, amount, info)
 			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
-			return
+			return armored
 		end
 		ent.reel = nil
 		ent.hp = 0
@@ -326,22 +323,23 @@ function Damage.apply(ent, info)
 	local char = ent.char
 	if char then
 		char:SetAttribute("HP", math.max(0, math.ceil(ent.hp)))
-		char:SetAttribute("Armor", math.floor(ent.armor))
 	end
 
 	if info.cause ~= "Bleed" then
 		ent.lastHurt = now
-		wound(ent, zone, amount)
-		Trauma.mince(ent, info.part, amount, info)
+		wound(ent, zone, if armored then amount * 0.4 else amount)
+		if not armored then
+			Trauma.mince(ent, info.part, amount, info)
+		end
 		-- рука, через которую пуля вошла в корпус, тоже ранена
 		if info.touched then
 			for other in info.touched do
 				if other ~= zone and Vitals.Damage[other] < 1 then
-					wound(ent, other, amount * 0.35)
+					wound(ent, other, if armored then info.amount * 0.3 else amount * 0.35)
 				end
 			end
 		end
-		ent.bleed = if ent.out then 0 else math.min(40, ent.bleed + amount * 0.13)
+		ent.bleed = if ent.out then 0 elseif armored then ent.bleed else math.min(40, ent.bleed + amount * 0.13)
 		if ent.hp > 0 and not ent.out and Trauma.hit(ent, zone, amount, info, armored) then
 			cripple(ent, "Chest", 1)
 		end
@@ -388,6 +386,7 @@ function Damage.apply(ent, info)
 		ent.lastAttacker = attacker
 		ent.lastDef = info.def
 	end
+	return armored
 end
 
 -- Очередь кончилась: тело падает
@@ -427,14 +426,23 @@ local function shards(pos: Vector3, reach: number, seed: number, attacker): { [a
 				cuts[ent] = c
 				local k = 1 - (hit.pos - pos).Magnitude / reach
 				local pain = 19 * (0.35 + 0.65 * k) * (SHARD[hit.zone] or 1)
+				local what, share = Armor.meet(ent, hit.zone, hit.part, hit.spot, Armor.threat(nil, 0.3 + 0.7 * k), hit.slant)
+				pain *= if what == "none" then 1 else share
 				c.sum += pain
-				c.touched[hit.zone] = true
+				if what ~= "stop" then
+					c.touched[hit.zone] = true
+				end
+				if hit.zone == "Head" and hit.spot and hit.spot.Z < 0.1 and hit.spot.Y < 0.3 then
+					c.face = (c.face or 0) + 1 -- в лицо: см. Trauma, глаза
+				end
 				if pain > c.most then
 					c.most, c.zone, c.part, c.pos, c.dir = pain, hit.zone, hit.part, hit.pos, dir
 				end
 			end
 		elseif wall then
-			Smash.hit(wall.Instance, wall.Position, dir, 26)
+			if not Smash.hit(wall.Instance, wall.Position, dir, 26) then
+				Breach.shard(wall.Instance, wall.Position, dir, 26 * (1 - 0.6 * (wall.Position - pos).Magnitude / reach))
+			end
 			Damage.spill(wall.Instance, wall.Position, wall.Normal, 26, attacker)
 		end
 	end
@@ -447,6 +455,7 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 	local seed = rng:NextInteger(1, 2 ^ 20)
 	Room.all("Blast", pos, radius, look or (if def then "Nade" else "Bomb"), seed)
 	local cuts = if def then shards(pos, radius * Nade.REACH, seed, attacker) else {}
+	Breach.flush()
 	Smash.blast(pos, if def then radius * 0.8 else radius)
 	-- дрон, снаряд, заряд и цистерна рвут стены; граната — только доски и штукатурку
 	local nade = def ~= nil and def.Id ~= "FPV"
@@ -485,6 +494,7 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 					legs = under,
 					shards = cut ~= nil,
 					touched = cut and cut.touched,
+					face = cut and cut.face,
 					zone = if under then "LegL" elseif cut and cut.sum > wave then cut.zone else "Chest",
 					part = if under then "LowerTorso" elseif cut then cut.part else "UpperTorso",
 					cause = "Blast",
@@ -502,7 +512,7 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 	-- дальше волны долетают только осколки
 	for ent, cut in cuts do
 		if ent.alive then
-			Damage.apply(ent, { amount = cut.sum, def = def, shards = true, touched = cut.touched, zone = cut.zone, part = cut.part, cause = "Blast", attacker = attacker, dir = cut.dir, pos = cut.pos })
+			Damage.apply(ent, { amount = cut.sum, def = def, shards = true, touched = cut.touched, face = cut.face, zone = cut.zone, part = cut.part, cause = "Blast", attacker = attacker, dir = cut.dir, pos = cut.pos })
 		end
 	end
 end
@@ -529,6 +539,20 @@ function Damage.step(dt: number)
 				setStress(ent, math.max(rest, ent.stress - dt * 0.075))
 			elseif ent.stress < rest then
 				setStress(ent, rest)
+			end
+			ent.breathTick = (ent.breathTick or 0) + dt
+			if ent.breathTick >= 1 and Damage.Active and not ent.reel then
+				ent.breathTick = 0
+				if not ent.out then
+					local moving = ent.root and Vector3.new(ent.root.AssemblyLinearVelocity.X, 0, ent.root.AssemblyLinearVelocity.Z).Magnitude or 0
+					local lost = Trauma.breathe(ent, moving > 11 or now < ent.downUntil)
+					if lost > 0 then
+						Damage.apply(ent, { amount = lost, cause = "Bleed", zone = "Chest" })
+						if not ent.alive then
+							continue
+						end
+					end
+				end
 			end
 			if ent.bleed > 0 and not ent.out and now - ent.lastHurt > 0.6 then
 				ent.bleedTick = (ent.bleedTick or 0) + dt

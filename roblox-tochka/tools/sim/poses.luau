@@ -16,7 +16,7 @@ local RS = Engine.service("ReplicatedStorage")
 local shared = Engine.make("Folder")
 shared._name = "Shared"
 shared.Parent = RS
-for _, name in { "Match", "Roster", "Net" } do
+for _, name in { "Match", "Roster", "Net", "Lobby" } do
 	local f = Engine.make("Folder")
 	f._name = name
 	f.Parent = RS

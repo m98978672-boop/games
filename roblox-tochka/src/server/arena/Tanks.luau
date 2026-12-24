@@ -18,6 +18,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Entities = require(script.Parent.Entities)
 local Damage = require(script.Parent.Damage)
+local Breach = require(script.Parent.Breach)
 
 local Tanks = {}
 local F = Config.Fuel
@@ -223,7 +224,7 @@ function Tanks.hit(part: Instance, pos: Vector3, normal: Vector3, power: number,
 		end
 		if at or #t.holes < MAX_HOLES then
 			at = at or #t.holes + 1
-			hole.pos = pos
+			hole.pos, hole.out = pos, normal
 			t.holes[at :: number] = hole
 			local card = show(t)
 			card:SetAttribute("S" .. at, hole.size)
@@ -307,6 +308,30 @@ local function scorch(pos: Vector3, radius: number, by)
 	end
 end
 
+-- Льёт ли на предмет: лужа под ним или струя, которая бьёт из дыры по дуге
+local function wets(t, part: BasePart): boolean
+	local at, base = part.Position, ground(t)
+	local side = Vector3.new(at.X - base.X, 0, at.Z - base.Z).Magnitude
+	if side > 14 then
+		return false
+	elseif side < reach(t) and at.Y - part.Size.Y / 2 - base.Y < 0.5 and at.Y > base.Y - 1 then
+		return true
+	end
+	for _, hole in t.holes do
+		local head = t.level - hole.y
+		local out = Vector3.new(hole.out.X, 0, hole.out.Z)
+		if head > 0.05 and out.Magnitude > 0.3 then
+			out = out.Unit
+			local along = (at - hole.pos):Dot(out)
+			local off = Vector3.new(at.X - hole.pos.X, 0, at.Z - hole.pos.Z) - out * along
+			if along > 0 and off.Magnitude < 0.7 + part.Size.X * 0.4 and math.abs(hole.pos.Y - along * along / (4 * head) - at.Y) < part.Size.Y / 2 + 0.5 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local wait, tick2 = 0, 0
 function Tanks.step(dt: number)
 	wait += dt
@@ -328,6 +353,16 @@ function Tanks.step(dt: number)
 		elseif hurt then
 			scorch(f.pos, f.radius, f.by)
 		end
+	end
+	if hurt and #active > 0 then
+		Breach.soak(function(part)
+			for _, t in active do
+				if not t.dead and t.level < t.full - 0.06 and wets(t, part) then
+					return true
+				end
+			end
+			return false
+		end)
 	end
 	for _, t in table.clone(active) do
 		if t.dead then

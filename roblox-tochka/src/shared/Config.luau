@@ -49,6 +49,7 @@ Config.Match = {
 	MatchEndTime = 14,
 	PlantTime = 3.4,
 	DefuseTime = 7,
+	KitTime = 0.5, -- с набором сапёра вдвое быстрее
 	BombTime = 40,
 	HoldTime = 55, -- сколько секунд в сумме мятежники должны продержать точку
 	BlastRadius = 62,

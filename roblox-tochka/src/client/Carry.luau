@@ -132,8 +132,8 @@ function Carry.step(dt: number)
 	end
 	for _, char in State.at("Characters"):GetChildren() do
 		local id = char:GetAttribute("Drag") or ""
-		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if id ~= "" and root then
+		local root = if id ~= "" then char:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
+		if root then
 			local body = Ragdoll.find(id)
 			if body then
 				local h = held[body]

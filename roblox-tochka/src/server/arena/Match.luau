@@ -113,7 +113,7 @@ local function replace(ent): boolean
 	if not best then
 		return false
 	end
-	local at, inv, vest, armor, bandages = best.root.CFrame, best.inv, best.vest, best.armor, best.bandages
+	local at, inv, vest, armor, bandages = best.root.CFrame, best.inv, best.vest, best.plate, best.bandages
 	Bots.forget(best)
 	Entities.remove(best)
 	ent.class, ent.level = Profile.class(ent)
@@ -121,7 +121,7 @@ local function replace(ent): boolean
 	ent.outfit = Profile.outfit(ent)
 	ent.vest = vest
 	Arsenal.refill(ent)
-	ent.inv, ent.armor, ent.bandages = inv, armor, bandages
+	ent.inv, ent.plate, ent.bandages, ent.kit = inv, armor, bandages, best.kit
 	Fighter.spawn(ent, at)
 	Fighter.freeze(ent, false)
 	Arsenal.best(ent)

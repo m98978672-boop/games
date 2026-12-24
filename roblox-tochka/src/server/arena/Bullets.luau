@@ -84,6 +84,7 @@ local function advance(b, dt: number)
 			if hit.load.alive then
 				Damage.apply(hit.load, {
 					amount = b.def.Damage * b.energy * falloff(b.def, b.dist),
+					force = b.energy * falloff(b.def, b.dist),
 					zone = "Chest", part = "UpperTorso", pos = hit.pos, dir = dir,
 					def = b.def, cause = "Bullet", attacker = b.ent, through = b.walls > 0,
 				})
@@ -101,8 +102,11 @@ local function advance(b, dt: number)
 			from = hit.pos + dir * 0.05
 		elseif hit then
 			b.hit[hit.ent] = true
-			Damage.apply(hit.ent, {
+			local kept = Damage.apply(hit.ent, {
 				amount = b.def.Damage * b.energy * falloff(b.def, b.dist),
+				force = b.energy * falloff(b.def, b.dist),
+				spot = hit.spot,
+				slant = hit.slant,
 				zone = hit.zone,
 				touched = hit.touched,
 				part = hit.part,
@@ -113,6 +117,10 @@ local function advance(b, dt: number)
 				attacker = b.ent,
 				through = b.walls > 0,
 			})
+			if kept then -- осталась в броне
+				b.dead = true
+				return
+			end
 			-- тело гасит пулю, но винтовочная может пройти насквозь
 			b.power -= 0.9
 			b.energy *= 0.55

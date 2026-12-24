@@ -98,7 +98,7 @@ local function flash(n)
 		if ent.player then
 			Net.to(ent.player, "Flash", power)
 		elseif power > 0.25 then
-			ent.blindUntil = os.clock() + 0.6 + power * 3
+			ent.blindUntil = os.clock() + 1 + power * 4.5
 		end
 	end
 end

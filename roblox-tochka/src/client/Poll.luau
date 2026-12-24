@@ -12,6 +12,7 @@ local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
 
 local Poll = {}
+Poll.ready = false -- язык известен, профиль пришёл
 local C, F = UI.C, UI.F
 local screen: any
 
@@ -29,6 +30,7 @@ function Poll.choose(code: string)
 	Lang.set(code)
 	State.Settings:Fire()
 	Net.send("Settings", State.settings)
+	Poll.ready = true
 end
 
 local function close()
@@ -74,6 +76,8 @@ function Poll.start()
 		if type(saved) == "string" and Lang.Names[saved] then
 			close()
 			State.settings.lang = saved
+			State.settings.tutor = State.settings.tutor or data.settings.tutor == true
+			Poll.ready = true
 			if Lang.current ~= saved then
 				Lang.set(saved)
 			end

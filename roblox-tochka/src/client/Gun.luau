@@ -268,6 +268,7 @@ function Gun.start()
 		State.slot = data.slot
 		State.money = data.money
 		State.vest = data.vest
+		State.kit = data.kit == true
 		State.bandages, State.refund = data.bandages or 0, data.refund
 		local item = data.slots[data.slot] or nil
 		State.item = item

@@ -210,7 +210,7 @@ for _, team in { "T", "G" } do
 			local def = Weapons.any(id)
 			local row = { id = id, team = team, cat = cat, name = def.Name, price = def.Price, info = def.Info }
 			if def.IsVest then
-				row.vest = { def.Absorb, def.Armor, def.Weight, def.Helmet }
+				row.vest = { def.Plate, def.Armor, def.Weight, def.Helm ~= nil }
 			else
 				row.class = def.Class
 				row.stats = { def.Damage, def.Rpm, def.Mag, def.Reserve, def.Speed, def.Pen, def.Aim, def.Weight, def.Reload[1] }

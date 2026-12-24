@@ -16,6 +16,7 @@ local Phrases = require(Shared.Phrases)
 local Entities = require(script.Parent.Entities)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
 local Damage = require(script.Parent.Damage)
+local Trauma = require(script.Parent.Trauma)
 local Arsenal = require(script.Parent.Arsenal)
 local Objective = require(script.Parent.Objective)
 local Drops = require(script.Parent.Drops)
@@ -213,7 +214,7 @@ function Care.heal(ent): boolean
 	if ent.out then
 		return Care.aid(ent)
 	end
-	if not Objective.live or not ent.alive or ent.using or ent.out or ent.drag or (ent.bandages or 0) <= 0 or (ent.hp >= C.HealCap and ent.bleed <= 0) then
+	if not Objective.live or not ent.alive or ent.using or ent.out or ent.drag or (ent.bandages or 0) <= 0 or (ent.hp >= C.HealCap and ent.bleed <= 0 and not Trauma.open(ent)) then
 		return false
 	end
 	begin(ent, "Heal", C.HealTime)

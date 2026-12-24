@@ -164,8 +164,9 @@ end
 
 local function animate(actor, dt: number)
 	local char, root = actor.char, actor.root
+	local seen = Vitals.mirror(char)
 	local function attr(name: string): number
-		local v = char:GetAttribute(name)
+		local v = seen[name]
 		return if type(v) == "number" then v else 0
 	end
 	local own = char == State.char
@@ -180,22 +181,22 @@ local function animate(actor, dt: number)
 		actor.dir = actor.dir:Lerp(Vector3.new(dir.X, 0, dir.Z), k)
 	end
 	local out = attr("Out") > 0
-	local down = if out or char:GetAttribute("Crawl") or char:GetAttribute("Prone") then 2 elseif Vitals.isDown(char) then 1 else 0
-	if out and (char:GetAttribute("Carrier") or "") ~= "" then
+	local down = if out or seen["Crawl"] or seen["Prone"] then 2 elseif Vitals.isDown(char) then 1 else 0
+	if out and (seen["Carrier"] or "") ~= "" then
 		-- его держат перед собой: висит на руках, ноги волочатся
 		for other in actors do
-			if other:GetAttribute("Eid") == char:GetAttribute("Carrier") and other:GetAttribute("Shield") then
+			if other:GetAttribute("Eid") == seen["Carrier"] and other:GetAttribute("Shield") then
 				down = 0
 			end
 		end
 	end
-	actor.crouch += ((if char:GetAttribute("Crouch") then 1 else 0) - actor.crouch) * k
+	actor.crouch += ((if seen["Crouch"] then 1 else 0) - actor.crouch) * k
 	actor.down += (down - actor.down) * math.min(1, dt * 7)
 	actor.lean += (attr("Lean") - actor.lean) * math.min(1, dt * 9)
-	actor.sprint += ((if char:GetAttribute("Sprint") and actor.speed > 8 then 1 else 0) - actor.sprint) * math.min(1, dt * 8)
+	actor.sprint += ((if seen["Sprint"] and actor.speed > 8 then 1 else 0) - actor.sprint) * math.min(1, dt * 8)
 	actor.pitch += (attr("Pitch") - actor.pitch) * math.min(1, dt * 16)
 	actor.kick = math.max(0, actor.kick - dt * 9)
-	if char:GetAttribute("Aim") then
+	if seen["Aim"] then
 		actor.readyUntil = now + 0.6
 	end
 	actor.ready += ((if now < actor.readyUntil then 1 else 0.42) - actor.ready) * math.min(1, dt * 9)
@@ -219,7 +220,7 @@ local function animate(actor, dt: number)
 		actor.phase += rate * dt
 		if math.floor(actor.phase / math.pi + 0.5) ~= before then
 			kind = groundUnder(actor)
-			local quiet = char:GetAttribute("Slow") or actor.crouch > 0.5
+			local quiet = seen["Slow"] or actor.crouch > 0.5
 			local loud = (if quiet then 0.22 elseif actor.sprint > 0.5 then 1.15 else 0.8) * (0.9 + math.random() * 0.2)
 			-- раненая нога шаркает тише, здоровая бьёт сильнее
 			if hurt > 0.25 then
@@ -242,7 +243,7 @@ local function animate(actor, dt: number)
 		end
 	end
 
-	local gunId = char:GetAttribute("Weapon")
+	local gunId = seen["Weapon"]
 	local reload = nil
 	local at = attr("ReloadAt")
 	if at > 0 then
@@ -258,7 +259,7 @@ local function animate(actor, dt: number)
 		end
 	end
 	-- тело с земли подхватывают рывком, а отпускают броском
-	local hauling = char:GetAttribute("Drag") or ""
+	local hauling = seen["Drag"] or ""
 	if hauling ~= "" then
 		actor.hauled = true
 	elseif actor.hauled then
@@ -270,7 +271,27 @@ local function animate(actor, dt: number)
 	if heave and heave >= 1 then
 		actor.heaveAt, heave = nil, nil
 	end
-	local work = char:GetAttribute("Busy") or ""
+	local work = seen["Busy"] or ""
+	if (seen["Kit"] == true) ~= (actor.kit ~= nil) then -- сумка сапёра на поясе
+		if actor.kit then
+			actor.kit:Destroy()
+			actor.kit = nil
+		else
+			local belt = char:FindFirstChild("LowerTorso") :: BasePart?
+			if belt then
+				local bag = Instance.new("Part")
+				bag.Name = "KitBag"
+				bag.Size, bag.Color, bag.Material = Vector3.new(0.62, 0.5, 0.3), Color3.fromRGB(74, 82, 58), Enum.Material.Fabric
+				bag.CanCollide, bag.CanQuery, bag.CanTouch, bag.Massless = false, false, false, true
+				bag.LocalTransparencyModifier = belt.LocalTransparencyModifier
+				local weld = Instance.new("Weld")
+				weld.Part0, weld.Part1, weld.C0 = belt, bag, CFrame.new(-0.45, -0.05, belt.Size.Z / 2 + 0.14)
+				weld.Parent = bag
+				bag.Parent = char
+				actor.kit = bag
+			end
+		end
+	end
 	local working = work ~= "" and work ~= "Yield" and work ~= "Plant" and not out
 	if working ~= (actor.working or false) then
 		actor.working = working
@@ -312,7 +333,8 @@ local function animate(actor, dt: number)
 		legR = legR,
 		kick = actor.kick,
 		reload = reload,
-		busy = (char:GetAttribute("Busy") or "") ~= "",
+		busy = (seen["Busy"] or "") ~= "",
+		aid = if out and work == "Aid" then math.clamp((workspace:GetServerTimeNow() - attr("BusyAt")) / math.max(0.5, attr("BusyLen")), 0, 1) else nil,
 		gun = if gunId and gunId ~= "" and not out and not working then GunModels.points(gunId) else nil,
 	})
 	local bent = Wounds.bent(char, actor.speed, actor.phase)
@@ -392,6 +414,7 @@ function Characters.step(dt: number)
 	for char, actor in actors do
 		if not char.Parent or not actor.root.Parent then
 			actors[char] = nil
+			Vitals.forget(char)
 		else
 			-- далёкие и те, что за спиной, обновляются реже: глазом не заметно, а кадр легче
 			actor.wait = (actor.wait or 0) + dt

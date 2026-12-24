@@ -24,7 +24,7 @@ local shownKind = ""
 local SOUND = {
 	Heal = { { 0.02, "rip" }, { 0.22, "cloth" }, { 0.36, "wrap" }, { 0.5, "wrap" }, { 0.64, "wrap" }, { 0.86, "snip" } },
 	Revive = { { 0.02, "rip" }, { 0.2, "cloth" }, { 0.36, "wrap" }, { 0.52, "wrap" }, { 0.68, "wrap" }, { 0.88, "snip" } },
-	Aid = { { 0.02, "rip" }, { 0.16, "cloth" }, { 0.32, "wrap" }, { 0.46, "cloth" }, { 0.6, "wrap" }, { 0.78, "wrap" } },
+	Aid = { { 0.07, "cloth" }, { 0.29, "rip" }, { 0.36, "cloth" }, { 0.45, "cloth" }, { 0.54, "wrap" }, { 0.64, "wrap" }, { 0.76, "wrap" }, { 0.88, "cloth" } },
 	Treat = { { 0.02, "rip" }, { 0.14, "stitch" }, { 0.26, "stitch" }, { 0.38, "stitch" }, { 0.5, "snip" }, { 0.58, "wrap" }, { 0.72, "wrap" }, { 0.86, "wrap" } },
 	Plant = { { 0.05, "cloth" }, { 0.2, "key" }, { 0.32, "key" }, { 0.44, "key" }, { 0.56, "key" }, { 0.76, "tap" }, { 0.9, "switch" } },
 	Defuse = { { 0.03, "screw" }, { 0.1, "screw" }, { 0.17, "screw" }, { 0.25, "coverOpen" }, { 0.44, "shears" }, { 0.63, "shears" }, { 0.84, "shears" }, { 0.95, "switch" } },
@@ -96,11 +96,81 @@ local function wind(cam: CFrame, at: Vector3, axis: CFrame, t: number, wide: num
 end
 
 local WORK = {}
+-- Плавный путь руки по опорным точкам: { доля, место, куда смотрят пальцы }
+local function track(t: number, list: { { any } }): (Vector3, Vector3)
+	for i = 2, #list do
+		if t <= list[i][1] or i == #list then
+			local a, b = list[i - 1], list[i]
+			local k = ease((t - a[1]) / (b[1] - a[1]))
+			return a[2]:Lerp(b[2], k), a[3]:Lerp(b[3], k)
+		end
+	end
+	return list[1][2], list[1][3]
+end
+
+--[[
+	Себе, лёжа на спине и из последних сил. Одна рука всё время зажимает рану, другая работает:
+	нашарила пакет на поясе — разорвала зубами — затолкала бинт в рану — намотала три витка, с каждым
+	медленнее — стянула рывком и держит. Дрожь мелкая и растёт к концу; резкого дёрганья нет.
+]]
+local WOUND = V3(-0.04, -0.52, -1.24)
 function WORK.Aid(cam: CFrame, t: number): (Vector3, Vector3, Vector3, Vector3)
-	-- пальцы скользят: рывки и дрожь поверх обычной перевязки, а до узла дело не доходит
-	local a, b, c, d = WORK.Heal(cam, math.min(0.8, t * 0.82))
-	local slip = V3(math.noise(os.clock() * 11, 4), math.noise(os.clock() * 12, 8), math.noise(os.clock() * 9, 1)) * (0.06 + 0.1 * math.max(0, math.sin(t * 19)))
-	return a + slip, b, c - slip * 0.5, d
+	local now = os.clock()
+	local weak = 0.008 + 0.014 * t
+	local shiver = V3(math.noise(now * 6, 4), math.noise(now * 6.5, 8), math.noise(now * 5, 1)) * weak
+	local heave = V3(0, math.sin(now * 2.6) * 0.022, 0) -- живот поднимается с каждым вдохом
+	local at = WOUND + heave
+	local press = V3(-0.12, 0.1, 0.06)
+	local lp, ld = at + press, V3(0.78, 0.34, -0.5)
+	local rp, rd
+	show("stain", cam * CF(at + V3(0, 0.02, 0)), V3(0.3, 0.06, 0.3))
+	if t < 0.34 then
+		local out, pocket, mouth = V3(0.46, -0.5, -1.05), V3(0.66, -0.86, -0.85), V3(0.14, -0.34, -0.84)
+		rp, rd = track(t, {
+			{ 0, out, V3(-0.4, 0.1, -0.9) },
+			{ 0.1, pocket, V3(0, -0.9, -0.4) }, -- нашаривает на поясе
+			{ 0.14, pocket + V3(-0.05, 0.03, 0.04), V3(-0.2, -0.9, -0.3) },
+			{ 0.23, mouth, V3(-0.7, 0.5, -0.4) }, -- к зубам
+			{ 0.27, mouth + V3(0.02, 0, 0.03), V3(-0.7, 0.5, -0.4) },
+			{ 0.3, mouth + V3(0.22, -0.1, -0.06), V3(-0.7, 0.2, -0.6) }, -- рванул
+			{ 0.34, at + V3(0.16, 0.22, 0.04), V3(-0.6, 0.35, -0.7) },
+		})
+		if t > 0.12 then
+			show("roll", cam * CF(rp + rd.Unit * 0.13 + V3(-0.03, 0.03, 0)) * ANG(0.4, 0.3, 0))
+		end
+	elseif t < 0.5 then
+		-- заталкивает: три коротких нажима ладонью, вторая рука уступает место
+		local k = (t - 0.34) / 0.16
+		local push = math.sin(k * math.pi * 3) ^ 2
+		rp, rd = at + V3(0.08, 0.17 - push * 0.08, 0.05), V3(-0.6, 0.3, -0.72)
+		lp += V3(-0.05 * push, 0.02, 0)
+		show("roll", cam * CF(at + V3(0.01, 0.06 - push * 0.04, 0)))
+	elseif t < 0.84 then
+		-- витки: сила уходит, последний почти не даётся
+		local k = (t - 0.5) / 0.34
+		local a = (1 - (1 - k) ^ 1.5) * 3 * math.pi * 2
+		local r = 0.19 + 0.03 * math.sin(a)
+		rp = at + V3(0.06 + math.cos(a) * r, 0.14 + math.sin(a) * r * 0.75, 0.02 + math.sin(a) * 0.05)
+		rd = V3(-0.55 - math.cos(a) * 0.2, 0.4, -0.7)
+		local edge = at + V3(-0.02 + math.cos(a + 0.7) * 0.1, 0.1, 0)
+		show("roll", cam * CF(rp + V3(-0.09, -0.05, -0.05)) * ANG(0, a * 0.2, 0))
+		show("strip", cam * look((rp + edge) / 2, edge), V3(0.15, 0.018, (rp - edge).Magnitude))
+		show("cuff", cam * CF(at) * ANG(0, 0.25, -math.pi / 2), V3(0.14 + k * 0.24, 0.3 + k * 0.06, 0.3 + k * 0.06))
+	else
+		-- стягивает: рука уходит в сторону с натягом, потом падает на повязку
+		show("cuff", cam * CF(at) * ANG(0, 0.25, -math.pi / 2), V3(0.38, 0.36, 0.36))
+		rp, rd = track(t, {
+			{ 0.84, at + V3(0.2, 0.2, 0.02), V3(-0.55, 0.4, -0.7) },
+			{ 0.91, at + V3(0.44, 0.24, 0.1), V3(-0.85, 0.25, -0.45) },
+			{ 0.95, at + V3(0.46, 0.25, 0.1), V3(-0.85, 0.25, -0.45) },
+			{ 1, at + V3(0.1, 0.17, 0.05), V3(-0.65, 0.3, -0.7) },
+		})
+		if t < 0.96 then
+			local edge = at + V3(0.05, 0.13, 0)
+			show("strip", cam * look((rp + edge) / 2, edge), V3(0.13, 0.018, (rp - edge).Magnitude))
+		end
+	end
+	return rp + shiver, rd.Unit, lp + shiver * 0.6, ld
 end
 
 -- Себе: левая рука поперёк экрана, правая мотает бинт
@@ -212,6 +282,10 @@ function Hands.step(dt: number, camera: Camera): (number, Vector3?, Vector3?, Ve
 		local list = SOUND[kind]
 		while list and list[event] and t >= list[event][1] do
 			Audio.foley(list[event][2])
+			if kind == "Aid" and list[event][1] == 0.88 then
+				Cam.shake(0.35) -- стянул: темнеет в глазах
+				Audio.voice(char, "strain", 0.9)
+			end
 			if list[event][2] == "shears" then
 				Cam.shake(0.12)
 			end

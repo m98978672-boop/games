@@ -78,6 +78,7 @@ export type State = {
 	toss: number?, -- 0…1, бросок гранаты
 	busy: boolean?, -- возится с зарядом
 	work: string?, -- что именно делает руками: Heal, Revive, Treat, Plant, Defuse
+	aid: number?, -- 0…1, лёжа перевязывает сам себя
 	haul: number?, -- 1 — тащит тело за ворот
 	hoist: number?, -- 0…1, подхватывает тело с земли
 	heave: number?, -- 0…1, бросает тело
@@ -147,6 +148,13 @@ function Pose.solve(s: State): { [string]: CFrame }
 		lower = lower:Lerp(flat, smooth(lie))
 		upper = upper:Lerp(flat * CF(0, 0.25, 0) * ANG(if back then -0.12 + breath else 0.42, 0, -pull) * CF(0, 0.75, 0), smooth(lie))
 	end
+	-- сам себе: приподнялся с пола, чтобы видеть рану, и напрягся, когда стягивает узел
+	local aid = if s.aid and back and lie > 0.5 then s.aid else nil
+	local effort = 0
+	if aid then
+		effort = smooth(math.min(1, aid / 0.1)) * (0.75 + 0.25 * math.sin(t * 2.6)) + 0.5 * smooth((aid - 0.84) / 0.07) - 0.9 * smooth((aid - 0.95) / 0.05)
+		upper = upper * CF(0, -0.75, 0) * ANG(-0.3 * effort, 0, math.sin(t * 1.3) * 0.03) * CF(0, 0.75, 0)
+	end
 	out.LowerTorso = lower
 	out.UpperTorso = upper
 
@@ -158,7 +166,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05 + (s.reel or 0) * 0.55 - (s.daze or 0) * 0.4, scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
 		* CF(0, 0.6, 0)
 	if lie > 0 then
-		local rest = upper * CF(0, 0.75, 0) * ANG(if back then -0.25 + scan * 0.3 else 0.95 + pitch * 0.6, 0, if back then scan * 0.5 else 0) * CF(0, 0.6, 0)
+		local rest = upper * CF(0, 0.75, 0) * ANG(if aid then -0.55 * effort elseif back then -0.25 + scan * 0.3 else 0.95 + pitch * 0.6, 0, if back then scan * 0.5 else 0) * CF(0, 0.6, 0)
 		out.Head = out.Head:Lerp(rest, smooth(lie))
 	end
 
@@ -250,9 +258,33 @@ function Pose.solve(s: State): { [string]: CFrame }
 		arm("Right", 1, shoulderR, mid * CF(0.2 + math.sin(a * 0.4) * turn.X, math.cos(a) * turn.Y, math.sin(a) * turn.Z) * ANG(1.2, 0, 0.5))
 	elseif lie > 0.5 then
 		-- одна рука зажимает рану, другая брошена в сторону
-		local side = upper * CF(-1.75, -0.7, 0)
-		arm("Left", -1, shoulderL, CF(V3(side.X, GROUND + 0.22, side.Z)) * ANG(math.pi / 2, 0, 0))
-		arm("Right", 1, shoulderR, upper * CF(0.35, -0.75, if back then -0.68 else 0.2) * ANG(0.2, 0, 1.1))
+		if aid then
+			-- левая зажимает рану, правая: пояс → зубы → рана → витки → рывок
+			local wound = V3(0.1, -0.95, -0.78)
+			local shiver = V3(math.noise(t * 7, 2), math.noise(t * 6, 5), 0) * 0.05
+			local belt, mouth = V3(1.05, -1.35, -0.35), V3(0.16, 1, -0.95)
+			local p
+			if aid < 0.12 then
+				p = wound:Lerp(belt, smooth(aid / 0.1))
+			elseif aid < 0.24 then
+				p = belt:Lerp(mouth, smooth((aid - 0.13) / 0.1))
+			elseif aid < 0.36 then
+				p = mouth:Lerp(wound, smooth((aid - 0.28) / 0.08))
+			elseif aid < 0.5 then
+				p = wound + V3(0, 0, -0.16 * math.cos((aid - 0.36) / 0.14 * math.pi * 6) - 0.1)
+			elseif aid < 0.84 then
+				local a = (1 - (1 - (aid - 0.5) / 0.34) ^ 1.5) * 3 * math.pi * 2
+				p = wound + V3(0.2 + math.cos(a) * 0.36, math.sin(a) * 0.3, -0.14 - math.sin(a) * 0.12)
+			else
+				p = wound + V3(0.75, 0.15, -0.3) * smooth((aid - 0.84) / 0.07) * (1 - smooth((aid - 0.95) / 0.05))
+			end
+			arm("Left", -1, shoulderL, upper * CF(wound + V3(-0.12, 0.05, 0.04)) * ANG(0.25, 0, -1))
+			arm("Right", 1, shoulderR, upper * CF(p + shiver) * ANG(0.3, 0, 0.9))
+		else
+			local side = upper * CF(-1.75, -0.7, 0)
+			arm("Left", -1, shoulderL, CF(V3(side.X, GROUND + 0.22, side.Z)) * ANG(math.pi / 2, 0, 0))
+			arm("Right", 1, shoulderR, upper * CF(0.35, -0.75, if back then -0.68 else 0.2) * ANG(0.2, 0, 1.1))
+		end
 	else
 		local swing = sinP * 0.62 * run
 		arm("Left", -1, shoulderL, CF(shoulderL + V3(-0.08, -1.86, -0.18 + swing)) * ANG(0.12, 0, 0))
@@ -276,10 +308,12 @@ function Pose.solve(s: State): { [string]: CFrame }
 			foot = foot:Lerp(target, smooth(down))
 		end
 		if lie > 0 then
-			local along = lower * CF(sign * 0.55, -1.95 + (if hurt > 0.3 then 0 else 0.3), 0)
+			-- упирается целой ногой, вторая вытянута
+			local prop = aid ~= nil and sign > 0
+			local along = lower * CF(sign * 0.55, if prop then -1.15 - 0.12 * effort else -1.95 + (if hurt > 0.3 then 0 else 0.3), 0)
 			foot = foot:Lerp(V3(along.X, GROUND + ANKLE + 0.1, along.Z), smooth(lie))
 		end
-		local knee, ankle = bend(hipPos, foot, LEG_A, LEG_B, if lie > 0.5 then V3(sign * 0.8, 0.4, 0) else V3(sign * 0.14, 0.12, -1))
+		local knee, ankle = bend(hipPos, foot, LEG_A, LEG_B, if aid and sign > 0 then V3(0.15, 1, 0) elseif lie > 0.5 then V3(sign * 0.8, 0.4, 0) else V3(sign * 0.14, 0.12, -1))
 		local hint = if down > 0.5 then ARM_HINT else Vector3.zAxis
 		out[side .. "UpperLeg"] = bone(hipPos, knee, hint) * CF(0, -0.45, 0)
 		out[side .. "LowerLeg"] = bone(knee, ankle, hint) * CF(0, -0.4, 0)

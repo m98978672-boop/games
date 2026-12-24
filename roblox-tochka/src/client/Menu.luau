@@ -23,6 +23,7 @@ local Minimap = require(script.Parent.Minimap)
 
 local Lang = require(Shared.Lang)
 local Poll = require(script.Parent.Poll)
+local Tutor = require(script.Parent.Tutor)
 local Desk = require(script.Parent.Desk)
 
 local Menu = {}
@@ -503,7 +504,7 @@ local function refreshArsenal()
 			UI.tween(bar.fill, 0.25, { Size = UDim2.fromScale(math.clamp(BARS[i][2](def), 0.03, 1), 1) })
 		end
 	end
-	arsenal.spec.Text = if def.IsVest then Lang.f("Гасит %d%% урона · прочность %d · скорость %d%%%s", def.Absorb * 100, def.Armor, def.Weight * 100, if def.Helmet then " · шлем" else "") elseif def.Class == "Grenade" then Lang.f("Запал %.1f с · радиус %d · можно нести %d", def.Fuse, def.Radius, def.Carry) elseif def.Class == "Medic" then Lang.f("Можно нести %d", def.Carry) else Lang.f("%s · %d в магазине · %d в запасе", def.Caliber, def.Mag, def.Reserve)
+	arsenal.spec.Text = if def.IsVest then Lang.f("Держит спереди: %s · со спины: %s%s", Lang.t(Weapons.HOLDS[Weapons.holds(def.Plate)]), Lang.t(Weapons.HOLDS[Weapons.holds(def.Back)]), if def.Helm then Lang.t(" · каска") else "") elseif def.Class == "Grenade" then Lang.f("Запал %.1f с · радиус %d · можно нести %d", def.Fuse, def.Radius, def.Carry) elseif def.Kit then Lang.f("Разминирование: %.1f с вместо %d", Config.Match.DefuseTime * Config.Match.KitTime, Config.Match.DefuseTime) elseif def.Class == "Medic" then Lang.f("Можно нести %d", def.Carry) else Lang.f("%s · %d в магазине · %d в запасе", def.Caliber, def.Mag, def.Reserve)
 	arsenal.view.frame.Visible = def.IsVest == true
 	if def.IsVest then
 		Preview.show(arsenal.view, show.id, arsenal.team)
@@ -647,6 +648,13 @@ local function buildSettings(page)
 	drawLevel()
 	State.Settings:Connect(drawLevel)
 	table.insert(Lang.changed, drawLevel)
+	y += 76
+	local lesson = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
+	UI.text(lesson, 22, 8, 430, 30, "Обучение", 22, {})
+	UI.text(lesson, 22, 36, 440, 24, "Основы игры и подсказки в матче", 16, { TextColor3 = C.dim })
+	button(lesson, 470, 10, 152, 48, "Открыть", 22, { FontFace = F.bold, BackgroundColor3 = C.line }, function()
+		Tutor.open()
+	end)
 	y += 76
 	-- язык: стрелки перебирают список, выбор сразу виден и уходит в профиль
 	local f = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })

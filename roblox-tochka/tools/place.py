@@ -1,6 +1,8 @@
 """Обновить скрипты в готовом плейсе без Rojo и Lune: python3 tools/place.py [путь к .rbxl]
-Меняет только исходники и добавляет новые модули; карты и настройки остаются как были. Нужен lz4."""
-import os, struct, sys
+Меняет исходники и добавляет новые модули. Нужен lz4.
+Сдвинутые предметы карт: python3 tools/place.py <плейс> <старая копия roblox-tochka> <luau>. Детали старой и новой
+карты сравниваются по порядку, в плейсе меняются только их места (не число деталей, не размер и не поворот)."""
+import os, struct, subprocess, sys
 import lz4.block
 
 P = sys.argv[1] if len(sys.argv) > 1 else "../deliverables/Tochka.rbxl"
@@ -95,6 +97,44 @@ for i, c in cls.items():
         c["chunk"][1] = struct.pack("<I", i) + pack(c["name"].encode()) + bytes([c["service"]]) + struct.pack("<I", len(c["refs"])) + pack_refs(c["refs"])
         for prop, src in (("Name", names), ("Source", sources)):
             c["props"][prop][1] = struct.pack("<I", i) + pack(prop.encode()) + b"\1" + b"".join(pack(src[r].encode()) for r in c["refs"])
+def floats(d, n): # числа Roblox: байты вперемешку, знак в младшем бите
+    out = []
+    for i in range(n):
+        v = d[i] << 24 | d[i + n] << 16 | d[i + 2 * n] << 8 | d[i + 3 * n]
+        out.append(struct.unpack(">f", struct.pack(">I", v >> 1 | (v & 1) << 31))[0])
+    return out
+def pack_floats(a):
+    n, b = len(a), bytearray(4 * len(a))
+    for i, x in enumerate(a):
+        v, = struct.unpack(">I", struct.pack(">f", x)); v = (v << 1 | v >> 31) & 0xffffffff
+        b[i], b[i + n], b[i + 2 * n], b[i + 3 * n] = v >> 24, v >> 16 & 255, v >> 8 & 255, v & 255
+    return bytes(b)
+
+if len(sys.argv) > 3:
+    part = next(c for c in cls.values() if c["name"] == "Part"); n = len(part["refs"])
+    chunk = part["props"]["CFrame"]; body = chunk[1]; o = 4 + 4 + len("CFrame") + 1
+    for _ in range(n): o += 1 if body[o] else 37
+    xyz = [floats(body[o + 4 * n * k:], n) for k in range(3)]
+    size = part["props"]["size" if "size" in part["props"] else "Size"][1]; q = len(size) - 12 * n
+    dims = [floats(size[q + 4 * n * k:], n) for k in range(3)]
+    homeOf = {}
+    for i, r in enumerate(part["refs"]):
+        at = path(r)
+        if "/Maps/" in "/" + at and "/Geometry/" in at: homeOf.setdefault(at.split("Maps/")[1].split("/")[0], []).append(i)
+    moved = 0
+    for m, ids in homeOf.items():
+        old, new = [[[float(v) for v in l.split()[1:7]] for l in subprocess.run([sys.argv[3], "tools/dump.luau", "-a", m], cwd=d, capture_output=True, text=True, check=True).stdout.split("\n") if l] for d in (sys.argv[2], ".")]
+        assert len(old) == len(new) == len(ids), (m, len(old), len(new), len(ids))
+        for a, b in zip(old, new):
+            if a[:3] == b[:3]: continue
+            near = [i for i in ids if all(abs(xyz[k][i] - a[k]) < 0.02 and abs(dims[k][i] - a[k + 3]) < 0.02 for k in range(3))]
+            assert near, (m, a)
+            for k in range(3): xyz[k][near[0]] = b[k]
+            moved += 1
+    chunk[1] = body[:o] + b"".join(pack_floats(a) for a in xyz)
+    assert len(chunk[1]) == len(body)
+    print("переставлено деталей", moved)
+
 prnt[1] = b"\0" + struct.pack("<I", len(kids)) + pack_refs(kids) + pack_refs(dads)
 struct.pack_into("<I", head, 20, struct.unpack_from("<I", head, 20)[0] + len(fresh))
 save(P, head, chunks)

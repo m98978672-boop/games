@@ -246,18 +246,19 @@ function BodyCam.step(dt: number)
 	haze = math.max(0, haze - dt * 0.3)
 	pain = math.max(0, pain - dt * 0.7)
 
-	local dark = settings.edge * 0.9 + stress * 0.22 + low * 0.18 + State.aimK * 0.08
+	local short = if State.alive then 1 - Vitals.air(State.char) else 0 -- не хватает воздуха: темнеет по краям в такт вдохам
+	local dark = settings.edge * 0.9 + stress * 0.22 + low * 0.18 + State.aimK * 0.08 + short * (0.4 + 0.12 * math.sin(os.clock() * 3.4))
 	edges.GroupTransparency = 1 - math.clamp(dark, 0, 1)
 	hurt.GroupTransparency = 1 - math.clamp(flash * 0.8 + low * 0.18 * (0.7 + 0.3 * math.sin(os.clock() * 5)), 0, 0.85)
 
-	grade.Saturation = -low * 0.55 - haze * 0.4 - Vitals.daze(State.char) * 0.35
+	grade.Saturation = -low * 0.55 - short * 0.5 - haze * 0.4 - Vitals.daze(State.char) * 0.35
 	grade.Contrast = 0.05 + stress * 0.08 + haze * 0.1
 	grade.Brightness = flash * -0.05 + math.noise(os.clock() * 7) * 0.008
 	grade.TintColor = Color3.new(1, 1 - flash * 0.18 - low * 0.05, 1 - flash * 0.2 - low * 0.06)
 	-- прицел сам по себе резкий: мутнеет он только от усталости глаза и грязного стекла (Optic)
 	local daze = Vitals.daze(State.char)
 	local wave = daze * (5 + 4 * math.sin(os.clock() * 1.7))
-	blur.Size = math.clamp(haze * 18 + pain * 5 + math.max(0, stress - 0.75) * 6 + wave + Optic.blur, 0, 24)
+	blur.Size = math.clamp(haze * 18 + pain * 5 + math.max(0, stress - 0.75) * 6 + wave + math.max(0, short - 0.5) * 14 + Optic.blur, 0, 24)
 
 	-- Связь: среднее за полсекунды, чтобы цифры не мельтешили
 	frames += 1
@@ -309,7 +310,9 @@ function BodyCam.step(dt: number)
 		local fear = math.max(stress, low * 0.9)
 		Audio.loop("Heart", Sounds.Heart, math.clamp((fear - 0.3) * 1.5, 0, 1), 0.9 + fear * 0.65)
 		local tired = 1 - State.stamina
-		if fear > 0.42 or tired > 0.6 then
+		if short > 0.15 then -- частые мелкие вдохи
+			Audio.loop("Breath", Sounds.BreathScared, 0.6 + short * 0.6, 1.05 + short * 0.4)
+		elseif fear > 0.42 or tired > 0.6 then
 			Audio.loop("Breath", Sounds.BreathScared, math.clamp(math.max(fear, tired) * 0.9, 0, 1), 0.92 + fear * 0.22)
 		else
 			Audio.loop("Breath", Sounds.BreathCalm, 0.7, 0.85)

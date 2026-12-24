@@ -776,10 +776,10 @@ local function pit(parts, pos: Vector3, normal: Vector3, along: Vector3, l: numb
 end
 
 local TRACE = {
-	Frag = { size = 6.5, dark = Color3.fromRGB(16, 15, 14), wide = Color3.fromRGB(46, 42, 38), clear = 0, walls = 5, pits = 18 },
-	Flash = { size = 3, dark = Color3.fromRGB(54, 50, 46), wide = Color3.fromRGB(206, 204, 196), clear = 0.35, walls = 0, pits = 0 },
-	Smoke = { size = 4.6, dark = Color3.fromRGB(116, 118, 112), wide = Color3.fromRGB(162, 164, 158), clear = 0.4, walls = 0, pits = 0 },
-	Bomb = { size = 17, dark = Color3.fromRGB(10, 9, 9), wide = Color3.fromRGB(34, 31, 29), clear = 0, walls = 14, pits = 26 },
+	Frag = { size = 6.5, dark = Color3.fromRGB(16, 15, 14), wide = Color3.fromRGB(46, 42, 38), clear = 0, walls = 11, pits = 18 },
+	Flash = { size = 3, dark = Color3.fromRGB(54, 50, 46), wide = Color3.fromRGB(206, 204, 196), clear = 0.35, walls = 4, pits = 0 },
+	Smoke = { size = 4.6, dark = Color3.fromRGB(116, 118, 112), wide = Color3.fromRGB(162, 164, 158), clear = 0.4, walls = 5, pits = 0 },
+	Bomb = { size = 17, dark = Color3.fromRGB(10, 9, 9), wide = Color3.fromRGB(34, 31, 29), clear = 0, walls = 24, pits = 26 },
 }
 
 function FX.scorch(pos: Vector3, kind: string)
@@ -814,15 +814,60 @@ function FX.scorch(pos: Vector3, kind: string)
 			end
 		end
 	end
+	--[[
+		Стены и потолок. Лучи идут веером на трёх высотах: сажа ложится широкой полосой, гуще у самого
+		взрыва, и поднимается по стене языком. Пятно не шире стены: край проверяют четыре луча.
+	]]
 	if t.walls > 0 then
-		for i = 0, 7 do
-			local a = i * 0.785 + 0.2
-			local wall = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(math.cos(a), 0.12, math.sin(a)) * t.walls, params)
-			if wall and math.abs(wall.Normal.Y) < 0.4 then
-				local k = 1 - wall.Distance / t.walls
-				stain(parts, wall.Position, wall.Normal, t.size * (0.35 + k * 0.4), 0.02 + i * 0.008, t.wide, 0.45 - k * 0.4)
+		local laid = {}
+		local function soot(dir: Vector3)
+			local wall = workspace:Raycast(pos + Vector3.new(0, 0.6, 0), dir * t.walls, params)
+			if not wall or math.abs(wall.Normal.Y) > 0.4 and dir.Y < 0.8 then
+				return
+			end
+			for _, p in laid do -- рядом уже закопчено
+				if (p - wall.Position).Magnitude < t.size * 0.45 then
+					return
+				end
+			end
+			local k = 1 - wall.Distance / t.walls
+			local n = wall.Normal
+			local size = t.size * (0.4 + k * 0.55)
+			local cf = onSurface(wall.Position, n)
+			for _, side in { cf.RightVector, -cf.RightVector, cf.UpVector, -cf.UpVector } do
+				local edge = workspace:Raycast(wall.Position + side * size * 0.36 + n * 0.4, n * -0.8, params)
+				if not edge then
+					size *= 0.72
+				end
+			end
+			if size < 0.7 then
+				return
+			end
+			table.insert(laid, wall.Position)
+			local lift = 0.02 + #laid * 0.004
+			stain(parts, wall.Position, n, size * 1.25, lift, t.wide, 0.55 - k * 0.4)
+			if k > 0.4 then
+				stain(parts, wall.Position, n, size * 0.8, lift + 0.05, t.dark, 0.6 - k * 0.6)
+			end
+			if t.pits > 0 and k > 0.35 then -- выбоины вокруг
+				for _ = 1, 2 do
+					local spot = wall.Position + (cf.RightVector * rng:NextNumber(-0.4, 0.4) + cf.UpVector * rng:NextNumber(-0.4, 0.4)) * size
+					local hit = workspace:Raycast(spot + n * 0.4, n * -0.8, params)
+					if hit and hit.Normal:Dot(n) > 0.9 then
+						pit(parts, hit.Position, n, spot - pos, rng:NextNumber(0.15, 0.5), rng:NextNumber(0.05, 0.13), rng:NextInteger(30, 52))
+					end
+				end
 			end
 		end
+		for row = 0, 2 do
+			for i = 0, 11 do
+				if #laid < 9 then
+					local a = (i + row * 0.33) * 0.5236
+					soot(Vector3.new(math.cos(a), row * 0.42, math.sin(a)).Unit)
+				end
+			end
+		end
+		soot(Vector3.yAxis)
 	end
 	table.insert(scorches, { parts = parts, round = State.match:GetAttribute("Round") or 1 })
 end
@@ -848,7 +893,7 @@ local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood =
 local function unmark(list: { any })
 	local marks = {}
 	for _, p in folder:GetChildren() do
-		if (p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak") and (p :: BasePart).Position.Y > -200 then
+		if (p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" or p.Name == "Scorch") and (p :: BasePart).Position.Y > -200 then
 			table.insert(marks, p)
 		end
 	end
@@ -892,6 +937,48 @@ function FX.smash(kind: string, list: { any }, dir: Vector3)
 			FX.sparks(pos, Vector3.new(0, -1, 0))
 		end
 	end
+end
+
+--[[
+	Магнитолу разбили. Крышка и динамики срываются в сторону пули, плата искрит ещё пару секунд,
+	из корпуса тянет дымом. Облитая не разлетается: шипит, бьёт искрой и гаснет в пару.
+]]
+local GUTS = Color3.fromRGB(38, 92, 54)
+function FX.wreck(cf: CFrame, size: Vector3, color: Color3, dir: Vector3, how: string)
+	local pos, up = cf.Position, Vector3.yAxis
+	local s = math.clamp(size.Magnitude * 0.3, 0.25, 1)
+	local wet = how == "wet"
+	local push = if how == "blast" then 26 else 13
+	Audio.at(Sounds.Impact.plastic, pos, { max = 90, min = 7, volume = 1.4, pitch = 0.85 })
+	if not wet then
+		local side = if dir.Magnitude > 0.1 then dir.Unit else up
+		local function fly(shape: Vector3, tone: Color3, material: Enum.Material, k: number)
+			local at = cf * Vector3.new(rng:NextNumber(-0.4, 0.4) * size.X, rng:NextNumber(0, 0.4) * size.Y, rng:NextNumber(-0.4, 0.4) * size.Z)
+			FX.chip(at, (side * 0.5 + up * 0.7 + rng:NextUnitVector() * 0.6) * push * k * rng:NextNumber(0.6, 1.1), shape, tone, material, { life = rng:NextNumber(4, 7), bounce = 0.3, spin = 9, sound = Sounds.Impact.plastic })
+		end
+		fly(Vector3.new(size.X * 0.8, 0.05, size.Z * 0.8), color, Enum.Material.SmoothPlastic, 0.7) -- крышка
+		for _ = 1, 2 do
+			fly(Vector3.new(s * 0.7, 0.08, s * 0.7), Color3.fromRGB(22, 22, 24), Enum.Material.Fabric, 0.8) -- динамик
+			fly(Vector3.new(s * 0.18, s * 0.18, s * 0.18), Color3.fromRGB(150, 152, 156), Enum.Material.Metal, 1) -- магнит, ручка
+		end
+		fly(Vector3.new(0.04, 0.04, 1.1), Color3.fromRGB(176, 178, 182), Enum.Material.Metal, 1) -- антенна
+		fly(Vector3.new(s * 0.7, 0.03, s * 0.5), GUTS, Enum.Material.SmoothPlastic, 0.8)
+		for _ = 1, 12 do
+			fly(Vector3.new(rng:NextNumber(0.05, 0.2), 0.03, rng:NextNumber(0.05, 0.24)), color, Enum.Material.SmoothPlastic, 1.1)
+		end
+	end
+	flare(pos + up * 0.3, Color3.fromRGB(150, 196, 255), 6, 12, 0.18)
+	puff(pos, up, if wet then Color3.fromRGB(206, 210, 212) else Color3.fromRGB(58, 56, 54), 1.6, 6, 2.2, 3)
+	task.spawn(function()
+		for n = 1, if wet then 8 else 6 do -- коротит: всё реже
+			FX.sparks(pos + rng:NextUnitVector() * s * 0.6, (up + rng:NextUnitVector()).Unit)
+			if n % 2 == 1 then
+				flare(pos + up * 0.2, Color3.fromRGB(150, 196, 255), 3, 7, 0.09)
+			end
+			puff(pos + up * 0.2, up, if wet then Color3.fromRGB(214, 218, 220) else Color3.fromRGB(70, 68, 66), 0.9, 2, 2.6, 2)
+			task.wait(0.12 + n * rng:NextNumber(0.05, 0.12))
+		end
+	end)
 end
 
 -- Новый раунд: крови и луж больше нет

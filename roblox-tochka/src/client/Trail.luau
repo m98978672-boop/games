@@ -13,10 +13,11 @@ local UI = require(script.Parent.UI)
 
 local Trail = {}
 local COUNT, GAP, AHEAD = 14, 4.2, 4
-local COLOR = Color3.fromRGB(236, 84, 62)
+local COLOR, WAY = Color3.fromRGB(236, 84, 62), Color3.fromRGB(240, 178, 60)
 
 local arrows: { { Part } } = {}
 local target: Model? = nil
+local goal = false -- ведёт не к раненому, а к цели миссии
 local name = ""
 local line: { Vector3 } = {}
 local tag: any, tagText: any, tagRoot: any
@@ -110,7 +111,9 @@ function Trail.step()
 	local char, root = State.char, State.root
 	local mate = target
 	local there = mate and mate:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not mate or not there or not mate.Parent or not char or not root or not State.alive or (mate:GetAttribute("Out") or 0) <= 0 or State.attr("Out") > 0 then
+	if goal and char and root and State.alive and #line > 1 then
+		there = nil
+	elseif not mate or not there or not mate.Parent or not char or not root or not State.alive or (mate:GetAttribute("Out") or 0) <= 0 or State.attr("Out") > 0 then
 		if shown > 0 or (tag and tag.Visible) then
 			hide()
 		end
@@ -126,12 +129,14 @@ function Trail.step()
 		arrows[i][1].Transparency, arrows[i][2].Transparency = clear, clear
 	end
 	local camera = workspace.CurrentCamera
-	local at, on = camera:WorldToViewportPoint(there.Position + Vector3.new(0, 1.6, 0))
+	local place = if there then there.Position else line[#line]
+	local at, on = camera:WorldToViewportPoint(place + Vector3.new(0, 1.6, 0))
 	tag.Visible = on and not State.menu
 	if on then
 		local k = 1 / math.max(0.01, UI.scale(tagRoot))
 		tag.Position = UDim2.fromOffset(at.X * k, at.Y * k)
-		tagText.Text = Lang.f("%s ранен · %d м", name, math.floor((there.Position - root.Position).Magnitude * 0.3 + 0.5))
+		local far = math.floor((place - root.Position).Magnitude * 0.3 + 0.5)
+		tagText.Text = if there then Lang.f("%s ранен · %d м", name, far) else Lang.f("Вам сюда · %d м", far)
 	end
 end
 
@@ -141,13 +146,18 @@ end
 
 function Trail.start()
 	build()
-	Net.on("Trail", function(char: Model?, who: string?, points: { Vector3 }?)
+	Net.on("Trail", function(char: any, who: string?, points: { Vector3 }?)
 		if not char or not points then
-			target = nil
+			target, goal = nil, false
 			hide()
 			return
 		end
-		target, name = char, Lang.t(who or "")
+		goal = char == "Goal"
+		target, name = if goal then nil else char, Lang.t(who or "")
+		for _, pair in arrows do
+			pair[1].Color, pair[2].Color = if goal then WAY else COLOR, if goal then WAY else COLOR
+		end
+		tagText.TextColor3 = if goal then WAY else COLOR
 		line = points
 		if State.root then
 			table.insert(line, 1, State.root.Position)

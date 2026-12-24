@@ -158,12 +158,13 @@ local EFFECT = {
 
 local TRAUMA = { -- по важности
 	{ "Artery", "Перебита артерия: перевяжитесь (H)" },
-	{ "Lung", "Пробито лёгкое: не отдышаться" },
+	{ "Lung", "Пробито лёгкое: перевяжитесь (H), иначе задохнётесь" },
 	{ "Gut", "Разорван живот: бежать нельзя" },
 	{ "BreakLegL", "Перелом левой ноги" }, { "BreakLegR", "Перелом правой ноги" },
 	{ "BreakArmR", "Перелом правой руки" }, { "BreakArmL", "Перелом левой руки" },
-	{ "Ribs", "Сломаны рёбра" },
+	{ "Ribs", "Сломаны рёбра: не вдохнуть, бежать нельзя" },
 	{ "Eye", "Кровь залила глаз" },
+	{ "Blind", "Выбит глаз" },
 }
 local CRACK = { ArmL = "BreakArmL", ArmR = "BreakArmR", LegL = "BreakLegL", LegR = "BreakLegR", Chest = "Ribs" }
 
@@ -181,7 +182,7 @@ local function buildBody()
 		end
 	end
 	body.hp = UI.text(f, 112, 84, 120, 60, "100", 58, { FontFace = F.bold })
-	body.armor = UI.text(f, 112, 140, 408, 26, "", 21, { TextColor3 = C.dim })
+	body.armor = UI.text(f, 112, 140, 720, 26, "", 21, { TextColor3 = C.dim })
 	body.note = UI.text(f, 112, 8, 400, 66, "", 20, { TextColor3 = C.text, TextYAlignment = Enum.TextYAlignment.Bottom, TextWrapped = true })
 	body.stamina = UI.box(f, 114, 80, 110, 3, { BackgroundColor3 = C.dim })
 end
@@ -195,7 +196,7 @@ local function stepBody()
 	local notes = {}
 	for _, t in TRAUMA do
 		if State.attr(t[1]) > 0 and (t[1] ~= "Gut" or State.attr("Gut") >= 0.8) then
-			table.insert(notes, t[2])
+			table.insert(notes, if t[1] == "Blind" and State.attr("Blind") >= 2 then "Вы ослепли" elseif t[1] == "Ribs" and State.attr("Ribs") < 1 then "Треснули рёбра" else t[2])
 		end
 	end
 	for zone, crack in body.crack do
@@ -228,7 +229,7 @@ local function stepBody()
 	body.hp.TextColor3 = if hp <= 30 then C.red else C.text
 	local armor = State.attr("Armor")
 	local vest = Weapons.vest(State.vest)
-	body.armor.Text = (if vest and armor > 0 then ("%s  %d"):format(Lang.t(vest.Name), armor) else Lang.t("Без брони")) .. (if State.bandages > 0 then Lang.f("  ·  бинтов: %d (H)", State.bandages) else "")
+	body.armor.Text = (if vest and armor > 0 then Lang.f("%s  грудь %d · спина %d", Lang.t(vest.Name), State.attr("PlateF"), State.attr("PlateB")) else Lang.t("Без брони")) .. (if State.kit then Lang.t("  ·  набор сапёра") else "") .. (if State.bandages > 0 then Lang.f("  ·  бинтов: %d (H)", State.bandages) else "")
 	body.stamina.Size = UDim2.fromOffset(110 * State.stamina, 3)
 	body.stamina.Visible = State.stamina < 0.98
 end

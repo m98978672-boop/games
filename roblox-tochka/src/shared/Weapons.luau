@@ -339,28 +339,47 @@ nade("FPV", "T", "Frag", 4, { Name = "FPV-дрон", Price = 0, Damage = 210, Ra
 table.remove(order.T[6])
 
 -- БРОНЕЖИЛЕТЫ -----------------------------------------------------------------
--- Absorb — доля урона, которую берёт на себя броня; Armor — запас прочности.
+-- Предел защиты в той же шкале, что и сила патрона (THREAT): Soft — мягкая часть, Plate — пластина
+-- спереди, Back — сзади, Helm — каска, Side — есть бока. Armor — запас прочности пластины.
+-- Как это считается при попадании, см. server/arena/Armor.
 
 local vests = {}
 local function vest(id, def)
 	def.Id = id
 	def.Cat = 5
 	def.IsVest = true
+	def.Helmet = def.Helm ~= nil
 	vests[id] = def
 	if def.Team then
 		table.insert(order[def.Team][5], id)
 	end
 end
 
-vest("V6B2", { Team = "T", Level = 1, Name = "6Б2", Price = 650, Absorb = 0.25, Armor = 45, Helmet = false, Weight = 1, Info = "Лёгкий афганский бронежилет. Скорость не режет." })
-vest("V6B3", { Team = "T", Level = 2, Name = "6Б3 + СШ-68", Price = 1000, Absorb = 0.36, Armor = 75, Helmet = true, Weight = 0.97, Info = "Титановые пластины и стальной шлем." })
-vest("V6B5", { Team = "T", Level = 3, Name = "6Б5-19 + СШ-68", Price = 1600, Absorb = 0.46, Armor = 110, Helmet = true, Weight = 0.93, Info = "Керамика. Держит автоматную пулю, но заметно тяжелее." })
-vest("PASGT", { Team = "G", Level = 1, Name = "PASGT", Price = 650, Absorb = 0.25, Armor = 45, Helmet = false, Weight = 1, Info = "Мягкий жилет от осколков и пистолетов." })
-vest("OTV", { Team = "G", Level = 2, Name = "Interceptor + шлем", Price = 1000, Absorb = 0.36, Armor = 75, Helmet = true, Weight = 0.97, Info = "Жилет с плитами и шлем с креплением под прибор." })
-vest("IOTV", { Team = "G", Level = 3, Name = "IOTV + шлем", Price = 1600, Absorb = 0.46, Armor = 110, Helmet = true, Weight = 0.93, Info = "Полная защита с боковыми плитами." })
+-- Сила патрона вблизи: чем пробивают сталь и керамику
+local THREAT = {
+	["12×70"] = 0.8, ["12 / 70"] = 0.8, ["23×75"] = 0.95, ["9×18"] = 1, [".45 ACP"] = 1.1, ["9×19"] = 1.3, ["7,62×25"] = 1.75, [".50 AE"] = 2,
+	["5,7×28"] = 2.2, ["9×39"] = 2.9, ["5,45×39"] = 3.2, ["5,56×45"] = 3.2, ["7,62×39"] = 3.3, ["7,62×51"] = 4.6, ["7,62×54R"] = 4.7, [".338 LM"] = 6.5,
+}
+function Weapons.threat(def): number
+	return THREAT[def and def.Caliber or ""] or 1.2 -- осколки
+end
 
--- Броня «Камикадзе»: не продаётся, приходит с классом. Full — закрывает и руки с ногами, пробивная пуля её не обходит
-vest("SUIT", { Level = 3, Name = "Штурмовой панцирь", Price = 0, Absorb = 0.72, Armor = 280, Helmet = true, Weight = 1.12, Kg = 0, Full = true, Info = "Титан и керамика с головы до ног. Весит как куртка: в нём бегают быстрее всех." })
+-- Самый сильный патрон, который держит эта защита: 0 — только осколки … 4 — винтовка
+Weapons.HOLDS = { [0] = "осколки", "слабый пистолет", "пистолет и ПП", "автомат", "винтовку" }
+function Weapons.holds(rating: number?): number
+	local r = rating or 0
+	return if r >= 4.8 then 4 elseif r >= 3.4 then 3 elseif r >= 1.9 then 2 elseif r >= 1.3 then 1 else 0
+end
+
+vest("V6B2", { Team = "T", Level = 1, Name = "6Б2", Price = 650, Soft = 1.4, Plate = 1.95, Back = 1.95, Armor = 45, Weight = 1, Info = "Тонкий титан в ткани: осколки и пистолет. Автомат шьёт его насквозь." })
+vest("V6B3", { Team = "T", Level = 2, Name = "6Б3 + СШ-68", Price = 1000, Soft = 1.5, Plate = 3.45, Back = 3, Helm = 1.35, Armor = 75, Weight = 0.97, Info = "Титановые пластины и стальная каска. Одну автоматную пулю в грудь держит, вторую вряд ли." })
+vest("V6B5", { Team = "T", Level = 3, Name = "6Б5-19 + СШ-68", Price = 1600, Soft = 1.6, Plate = 4.85, Back = 3.5, Helm = 1.5, Armor = 110, Side = true, Weight = 0.93, Info = "Керамика. Держит несколько автоматных пуль или одну винтовочную, но заметно тяжелее." })
+vest("PASGT", { Team = "G", Level = 1, Name = "PASGT", Price = 650, Soft = 1.95, Plate = 1.95, Back = 1.95, Armor = 45, Weight = 1, Info = "Мягкий кевлар: осколки и пистолет. От автомата не спасёт." })
+vest("OTV", { Team = "G", Level = 2, Name = "Interceptor + шлем", Price = 1000, Soft = 1.6, Plate = 3.45, Back = 3, Helm = 1.5, Armor = 75, Weight = 0.97, Info = "Жилет с плитами и шлем с креплением под прибор. Автомат держит один раз." })
+vest("IOTV", { Team = "G", Level = 3, Name = "IOTV + шлем", Price = 1600, Soft = 1.7, Plate = 4.85, Back = 3.5, Helm = 1.7, Armor = 110, Side = true, Weight = 0.93, Info = "Керамика спереди, сзади и с боков. Руки, шею и лицо не закрывает ни один жилет." })
+
+-- Броня «Камикадзе»: не продаётся, приходит с классом. Full — пластины с головы до ног
+vest("SUIT", { Level = 3, Name = "Штурмовой панцирь", Price = 0, Soft = 6, Plate = 6, Back = 6, Helm = 6, Armor = 420, Weight = 1.12, Kg = 0, Full = true, Info = "Титан и керамика с головы до ног. Весит как куртка: в нём бегают быстрее всех." })
 
 -- Бинт: не занимает руки, H — себе, E — лежащему товарищу
 list.BANDAGE = {
@@ -370,6 +389,14 @@ list.BANDAGE = {
 }
 table.insert(order.T[5], "BANDAGE")
 table.insert(order.G[5], "BANDAGE")
+
+-- Набор сапёра: только спецназу и только там, где закладывают заряд. Вдвое быстрее, места не занимает
+list.KIT = {
+	Id = "KIT", Team = "G", Cat = 5, Class = "Medic", Kit = true, Name = "Набор сапёра", Caliber = "", Price = 400, Carry = 1,
+	Damage = 0, Rpm = 60, Auto = false, Mag = 1, Reserve = 0, Speed = 0, Pen = 0, Hip = 0, Aim = 0, Kick = { 0, 0, 0 },
+	Weight = 1, AimTime = 0.2, Reload = { 1, 1 }, Style = "mag", BoltHand = "L", Info = "Кусачки и щупы: заряд снимается вдвое быстрее. Подойдите к заряду и держите F.",
+}
+table.insert(order.G[5], "KIT")
 
 Weapons.List = list
 Weapons.Vests = vests

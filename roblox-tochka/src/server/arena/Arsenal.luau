@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Vitals = require(Shared.Vitals)
 local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
+local Armor = require(script.Parent.Armor)
 local Fighter = require(script.Parent.Fighter)
 local Bullets = require(script.Parent.Bullets)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
@@ -50,8 +51,9 @@ end
 function Arsenal.reset(ent)
 	ent.inv = { [2] = item(Weapons.Default[ent.team], ent) }
 	ent.vest = nil
-	ent.armor = 0
+	Armor.fresh(ent)
 	ent.bandages = 0
+	ent.kit = nil
 	ent.bought = {}
 	ent.slot = 2
 end
@@ -91,8 +93,7 @@ function Arsenal.refill(ent)
 	end
 	ent.bought = {}
 	ent.blindUntil = 0
-	local vest = Weapons.vest(ent.vest)
-	ent.armor = if vest then vest.Armor else 0
+	Armor.fresh(ent)
 	ent.shotBudget, ent.shotAt, ent.heat = 1, 0, 0
 end
 
@@ -109,6 +110,7 @@ function Arsenal.sync(ent)
 		slot = ent.slot,
 		slots = slots,
 		vest = ent.vest,
+		kit = ent.kit == true,
 		money = ent.money,
 		bandages = ent.bandages,
 		refund = Arsenal.refundable(ent),
@@ -122,7 +124,9 @@ local function last(ent)
 		local d = deals[i]
 		local ok
 		if d.kind == "vest" then
-			ok = ent.vest == d.id and ent.armor >= Weapons.vest(d.id).Armor
+			ok = ent.vest == d.id and ent.armor >= Weapons.vest(d.id).Armor and ent.plate.H == 1
+		elseif d.kind == "kit" then
+			ok = ent.kit == true
 		elseif d.kind == "medic" then
 			ok = ent.bandages > 0
 		elseif d.kind == "nade" then
@@ -152,7 +156,8 @@ function Arsenal.refund(ent): boolean
 	end
 	table.remove(ent.bought, i)
 	if d.kind == "vest" then
-		ent.vest, ent.armor = d.old, d.armor
+		ent.vest, ent.plate = d.old, d.plate
+		Armor.sync(ent)
 		Arsenal.dress(ent)
 	elseif d.kind == "medic" then
 		ent.bandages -= 1
@@ -375,7 +380,7 @@ function Arsenal.dress(ent)
 			part.CollisionGroup = "Characters"
 		end
 	end
-	ent.char:SetAttribute("Armor", ent.armor)
+	Armor.sync(ent)
 end
 
 local function arms(): { string }?
@@ -402,13 +407,22 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 		if ent.vest == "SUIT" then
 			return false, "Ваша броня крепче"
 		end
-		if ent.vest == id and ent.armor >= def.Armor then
+		if ent.vest == id and ent.armor >= def.Armor and ent.plate.H == 1 then
 			return false, "Уже надет"
 		end
-		deal.kind, deal.old, deal.armor = "vest", ent.vest, ent.armor
+		deal.kind, deal.old, deal.plate = "vest", ent.vest, ent.plate
 		ent.vest = id
-		ent.armor = def.Armor
+		Armor.fresh(ent)
 		Arsenal.dress(ent)
+	elseif def.Kit then
+		if ent.team ~= "G" or (Room.folder:FindFirstChild("Match") :: Instance):GetAttribute("Mode") ~= "Bomb" then
+			return false, "Набор сапёра нужен только там, где закладывают заряд"
+		elseif ent.kit then
+			return false, "Уже надет"
+		end
+		deal.kind = "kit"
+		ent.kit = true
+		ent.char:SetAttribute("Kit", true)
 	elseif def.Class == "Medic" then
 		if ent.bandages >= (if ent.class == "Medic" then Classes.Medic.Carry else def.Carry) then
 			return false, "Больше не унести"
@@ -491,13 +505,24 @@ function Arsenal.botBuy(ent)
 			end
 		end
 	end
-	if ent.armor < 30 then
+	local vest = Weapons.vest(ent.vest)
+	if not vest or ent.armor < vest.Armor * 0.6 then
 		try(5, function(def)
 			return def.IsVest
 		end)
 	end
 	if ent.bandages < 1 and ent.money >= 200 and math.random() < 0.85 then
 		Arsenal.buy(ent, "BANDAGE")
+	end
+	-- сапёр в отряде нужен всегда: хотя бы один набор, а при деньгах два
+	if ent.team == "G" and not ent.kit and ent.money >= 400 then
+		local kits = 0
+		for _, mate in Entities.living("G") do
+			kits += if mate.kit then 1 else 0
+		end
+		if kits == 0 or kits < 2 and ent.money > 1200 then
+			Arsenal.buy(ent, "KIT")
+		end
 	end
 	for _, id in order[6] do -- гранаты на сдачу
 		if math.random() < 0.38 and ent.money > Weapons.get(id).Price then

@@ -261,7 +261,7 @@ function Objective.use(ent, on: boolean): boolean
 		end
 	elseif ent.team == "G" and bomb.state == "Planted" and not bomb.worker then
 		if (ent.root.Position - bomb.pos).Magnitude < 6.5 then
-			kind, len = "Defuse", M.DefuseTime
+			kind, len = "Defuse", M.DefuseTime * (if ent.kit then M.KitTime else 1)
 			bomb.worker = ent
 		end
 	end

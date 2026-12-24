@@ -10,6 +10,7 @@ local Config = require(Shared.Config)
 local Rig = require(Shared.Rig)
 local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
+local Vitals = require(Shared.Vitals)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local UI = require(script.Parent.UI)
@@ -22,6 +23,7 @@ local FLESH, RAW, DEEP = Color3.fromRGB(116, 16, 13), Color3.fromRGB(158, 40, 32
 local BONE = Color3.fromRGB(222, 208, 180)
 local MAX_PART, MAX_BODY, FAR = 4, 14, 130
 local SOAK = Color3.fromRGB(64, 10, 9)
+local DENT = Color3.fromRGB(58, 56, 52)
 
 local marks: { [Model]: any } = setmetatable({}, { __mode = "k" }) :: any
 local watched: { [Model]: any } = {}
@@ -46,64 +48,86 @@ local function stick(part: BasePart, size: Vector3, cf: CFrame, color: Color3)
 	return p
 end
 
--- Точка на поверхности детали и направление наружу
-local function surface(part: BasePart, pos: Vector3, out: Vector3): CFrame
+--[[
+	Место раны на теле. Пятно не шире грани, на которой лежит, и целиком на неё помещается: раньше
+	большая рана на тонкой руке торчала по бокам. Возвращает плоскость раны и во сколько раз
+	ужать её ширину и высоту.
+]]
+local function surface(part: BasePart, pos: Vector3, out: Vector3, w: number, h: number): (CFrame, number, number)
 	local at = part.CFrame:PointToObjectSpace(pos)
 	local n = part.CFrame:VectorToObjectSpace(out)
 	local half = part.Size / 2
-	local face
-	if math.abs(n.X) / part.Size.Z > math.abs(n.Z) / part.Size.X then
+	local side = math.abs(n.X) / part.Size.Z > math.abs(n.Z) / part.Size.X
+	local wide = if side then half.Z else half.X
+	local kx, ky = math.min(1, wide * 1.8 / w), math.min(1, half.Y * 1.8 / h)
+	local freeX, freeY = math.max(0, wide - w * kx / 2 - 0.02), math.max(0, half.Y - h * ky / 2 - 0.02)
+	local y = math.clamp(at.Y, -freeY, freeY)
+	local face, spot
+	if side then
 		face = V3(if n.X > 0 then 1 else -1, 0, 0)
+		spot = V3(face.X * half.X, y, math.clamp(at.Z, -freeX, freeX))
 	else
 		face = V3(0, 0, if n.Z > 0 then 1 else -1)
+		spot = V3(math.clamp(at.X, -freeX, freeX), y, face.Z * half.Z)
 	end
-	local x = if face.X ~= 0 then face.X * half.X else math.clamp(at.X, -half.X * 0.72, half.X * 0.72)
-	local z = if face.Z ~= 0 then face.Z * half.Z else math.clamp(at.Z, -half.Z * 0.72, half.Z * 0.72)
-	local spot = V3(x, math.clamp(at.Y, -half.Y * 0.78, half.Y * 0.78), z)
-	return CFrame.lookAt(spot, spot + face) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
+	return CFrame.lookAt(spot, spot + face), kx, ky
 end
 
 --[[
-	Сколько снаряжения лежит поверх этого места. Раньше рана ставилась на само тело и оставалась
-	под бронёй и разгрузкой: попадание было, а видно его не было.
+	Рана поверх снаряжения. Жилет или подсумок закрывает это место — рана ложится на него и ужимается
+	до его размера: иначе пятно висело бы в воздухе вокруг маленькой сумки.
 ]]
-local function cover(part: BasePart, at: CFrame): number
+local function onTop(part: BasePart, at: CFrame, w: number, h: number): (CFrame, number, number)
 	local body, out, most = part.Parent, at.LookVector, 0
+	local box, frame = nil, nil
 	if not body then
-		return 0
+		return at, 1, 1
 	end
 	for _, d in body:GetChildren() do
-		local weld = d:IsA("BasePart") and d.Name ~= "Gore" and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
+		local weld = d:IsA("BasePart") and d.Name ~= "Gore" and d.Transparency < 1 and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
 		if weld and weld.Part0 == part then
 			local cf = weld.C0 * weld.C1:Inverse()
 			local o, v = cf:PointToObjectSpace(at.Position + out * 0.8), cf:VectorToObjectSpace(-out * 0.8)
 			local half = (d :: BasePart).Size / 2
 			local near, far = 0, 1
 			for _, axis in { "X", "Y", "Z" } do
-				local p, s, h = (o :: any)[axis], (v :: any)[axis], (half :: any)[axis]
+				local p, s, k = (o :: any)[axis], (v :: any)[axis], (half :: any)[axis]
 				if math.abs(s) < 1e-5 then
-					if math.abs(p) > h then
+					if math.abs(p) > k then
 						near = 2
 					end
 				else
-					local a, b = (-h - p) / s, (h - p) / s
+					local a, b = (-k - p) / s, (k - p) / s
 					near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
 				end
 			end
-			if near > 0 and near <= far then
-				most = math.max(most, 0.8 * (1 - near))
+			if near > 0 and near <= far and 0.8 * (1 - near) > most then
+				most, box, frame = 0.8 * (1 - near), d, cf
 			end
 		end
 	end
-	return most
+	if not box then
+		return at, 1, 1
+	end
+	local size = (box :: BasePart).Size
+	local r, u = frame:VectorToObjectSpace(at.RightVector), frame:VectorToObjectSpace(at.UpVector)
+	local ex = (math.abs(r.X) * size.X + math.abs(r.Y) * size.Y + math.abs(r.Z) * size.Z) / 2
+	local ey = (math.abs(u.X) * size.X + math.abs(u.Y) * size.Y + math.abs(u.Z) * size.Z) / 2
+	local kx, ky = math.min(1, ex * 1.8 / w), math.min(1, ey * 1.8 / h)
+	local mid = at:PointToObjectSpace(frame.Position)
+	local fx, fy = math.max(0, ex - w * kx / 2), math.max(0, ey - h * ky / 2)
+	return at * CFrame.new(math.clamp(0, mid.X - fx, mid.X + fx), math.clamp(0, mid.Y - fy, mid.Y + fy), -most), kx, ky
 end
 
-local function onTop(part: BasePart, at: CFrame): CFrame
-	return at * CFrame.new(0, 0, -cover(part, at))
+-- Пятно раны: w и h — самый широкий слой
+local function place(part: BasePart, pos: Vector3, out: Vector3, w: number, h: number): (CFrame, number, number)
+	local at, kx, ky = surface(part, pos, out, w, h)
+	local top, tx, ty = onTop(part, at, w * kx, h * ky)
+	return top, kx * tx, ky * ty
 end
 
 local function bone(part: BasePart, at: CFrame, len: number)
-	stick(part, V3(0.1, 0.1, len), at * CFrame.Angles(rng:NextNumber(-0.7, 0.7), rng:NextNumber(-0.7, 0.7), 0) * CFrame.new(0, 0, -len * 0.3), BONE)
+	stick(part, V3(0.08, 0.08, len), at * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.5, 0.5), 0) * CFrame.new(0, 0, len * 0.22), BONE) -- наружу только скол
 end
 
 local LEG = { LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true, RightLowerLeg = true }
@@ -131,22 +155,26 @@ function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, am
 	end
 	m.total += 1
 	m.part[name] = (m.part[name] or 0) + 1
-	local k = math.clamp(0.2 + amount / 170, 0.22, 0.52) * (if armored then 0.7 else 1)
-	local front = onTop(part, surface(part, pos, -dir))
-	stick(part, V3(k * 2.3, k * 1.8, 0.05), front, SOAK) -- одежда вокруг намокла
-	stick(part, V3(k * 1.5, k * 1.1, 0.09), front, FLESH)
-	stick(part, V3(k * 0.7, k * 0.6, 0.12), front, DEEP)
-	if armored then
+	if armored then -- пластина держит: вмятина и содранная ткань, крови нет
+		local at, kx, ky = place(part, pos, -dir, 0.3, 0.26)
+		stick(part, V3(0.3 * kx, 0.26 * ky, 0.04), at, DENT)
+		stick(part, V3(0.13 * kx, 0.13 * ky, 0.07), at, Color3.fromRGB(20, 20, 20))
 		return
 	end
+	local k = math.clamp(0.2 + amount / 170, 0.22, 0.52)
+	local front, x, y = place(part, pos, -dir, k * 2.3, k * 1.8)
+	stick(part, V3(k * 2.3 * x, k * 1.8 * y, 0.04), front, SOAK) -- одежда вокруг намокла
+	stick(part, V3(k * 1.5 * x, k * 1.1 * y, 0.065), front * CFrame.Angles(0, 0, rng:NextNumber(-0.2, 0.2)), FLESH)
+	stick(part, V3(k * 0.7 * x, k * 0.6 * y, 0.09), front, DEEP)
 	if amount >= 22 then -- выход больше входа: рваный, с лоскутами
-		local back = onTop(part, surface(part, pos + dir, dir))
-		stick(part, V3(k * 2.9, k * 2.4, 0.05), back, SOAK)
-		stick(part, V3(k * 2, k * 1.6, 0.1), back, FLESH)
-		stick(part, V3(k * 1.1, k * 1.2, 0.13), back, DEEP)
-		stick(part, V3(k * 0.6, k * 1.3, 0.05), back * CFrame.new(k * 0.9, 0, -0.08) * CFrame.Angles(0, 0.7, 0), RAW)
+		local back
+		back, x, y = place(part, pos + dir, dir, k * 2.9, k * 2.4)
+		stick(part, V3(k * 2.9 * x, k * 2.4 * y, 0.04), back, SOAK)
+		stick(part, V3(k * 2 * x, k * 1.6 * y, 0.07), back * CFrame.Angles(0, 0, rng:NextNumber(-0.2, 0.2)), FLESH)
+		stick(part, V3(k * 1.1 * x, k * 1.2 * y, 0.1), back, DEEP)
+		stick(part, V3(k * 0.5 * x, k * 1.2 * y, 0.04), back * CFrame.new(k * 0.7 * x, 0, -0.05) * CFrame.Angles(0, 0.25, 0), RAW)
 		if m.sum[name] >= 45 and name ~= "Head" then
-			bone(part, back, 0.3)
+			bone(part, back, 0.24)
 		end
 	end
 end
@@ -165,14 +193,15 @@ end
 -- Грудь вскрыта: полость и рёбра, часть обломана
 local function ribs(torso: BasePart, side: number)
 	-- бронежилет не должен закрывать вскрытую грудь
-	local z = (torso.Size.Z / 2 + math.min(0.3, cover(torso, CFrame.lookAt(V3(0, 0.1, torso.Size.Z / 2 * side), V3(0, 0.1, torso.Size.Z * side))))) * side
+	local top = onTop(torso, CFrame.lookAt(V3(0, 0.1, torso.Size.Z / 2 * side), V3(0, 0.1, torso.Size.Z * side)), 0.1, 0.1)
+	local z = math.min(torso.Size.Z / 2 + 0.3, math.abs(top.Position.Z)) * side
 	stick(torso, V3(1.25, 1.05, 0.08), CFrame.new(0, 0.08, z), FLESH)
 	stick(torso, V3(1.02, 0.86, 0.12), CFrame.new(0, 0.08, z), DEEP)
-	stick(torso, V3(0.15, 0.8, 0.1), CFrame.new(0, 0.1, z + 0.07 * side), BONE)
+	stick(torso, V3(0.15, 0.8, 0.1), CFrame.new(0, 0.1, z + 0.04 * side), BONE)
 	for i = 0, 3 do
 		for s = -1, 1, 2 do
 			local len = if rng:NextNumber() < 0.4 then 0.24 else 0.48
-			stick(torso, V3(len, 0.08, 0.09), CFrame.new(s * (0.08 + len / 2), 0.38 - i * 0.2, z + 0.08 * side) * CFrame.Angles(0, s * side * rng:NextNumber(-0.7, 0.1), s * -0.2), BONE)
+			stick(torso, V3(len, 0.08, 0.09), CFrame.new(s * (0.08 + len / 2), 0.38 - i * 0.2, z + 0.05 * side) * CFrame.Angles(0, s * side * rng:NextNumber(-0.25, 0.05), s * -0.2), BONE)
 		end
 	end
 end
@@ -232,7 +261,7 @@ function Wounds.pulp(body: Model, name: string, dir: Vector3)
 		return
 	elseif name == "LowerTorso" then
 		for i = 1, 4 do -- живот вскрыт
-			stick(part, V3(0.24, 0.24, 0.5), CFrame.new(-0.6 + i * 0.24, rng:NextNumber(-0.1, 0.12), -size.Z / 2) * CFrame.Angles(rng:NextNumber(-0.8, 0.8), rng:NextNumber(-1.2, 1.2), 0), if i % 2 == 0 then RAW else FLESH)
+			stick(part, V3(0.22, 0.22, 0.36), CFrame.new(-0.6 + i * 0.24, rng:NextNumber(-0.1, 0.12), -size.Z / 2 + 0.06) * CFrame.Angles(rng:NextNumber(-0.8, 0.8), rng:NextNumber(-1.2, 1.2), 0), if i % 2 == 0 then RAW else FLESH)
 		end
 		return
 	end
@@ -301,9 +330,9 @@ local JOINT = {
 }
 
 function Wounds.bent(char: Model, speed: number, phase: number): { [string]: CFrame }?
-	local out = nil
+	local out, seen = nil, Vitals.mirror(char)
 	for name, j in JOINT do
-		local v = char:GetAttribute(name)
+		local v = seen[name]
 		if v and v > 0 then
 			out = out or {}
 			local k = (if v < 1 then 0.4 else 1) * (1 + math.sin(phase * 2) * math.min(0.25, speed * 0.03))
@@ -341,7 +370,7 @@ function Wounds.watch(char: Model)
 						-- открытый перелом: кость вышла наружу
 						local out = if where:sub(1, 4) == "Left" then -1 else 1
 						stick(part, V3(0.05, 0.4, 0.36), CFrame.new(out * part.Size.X / 2, 0.12, 0), FLESH)
-						stick(part, V3(0.42, 0.13, 0.13), CFrame.new(out * (part.Size.X / 2 + 0.1), 0.12, 0) * CFrame.Angles(0, 0.3, out * 0.7), BONE)
+						stick(part, V3(0.34, 0.11, 0.11), CFrame.new(out * (part.Size.X / 2 - 0.03), 0.12, 0) * CFrame.Angles(0, 0.2, out * 0.8), BONE)
 					end
 				end
 			end
@@ -352,21 +381,32 @@ end
 
 -- Свой экран: залитый кровью глаз -----------------------------------------------------------
 
-local veil: any
+local veil: any, dark: any
 local function stepEye()
-	local v = if State.alive and State.char then State.attr("Eye") else 0
+	local alive = State.alive and State.char ~= nil
+	local v, blind = if alive then State.attr("Eye") else 0, if alive then State.attr("Blind") else 0
 	if not veil then
-		if v <= 0 then
+		if v <= 0 and blind <= 0 then
 			return
 		end
 		local screen = UI.screen("Eye", 4)
 		veil = UI.new("Frame", { Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromRGB(64, 4, 4), BackgroundTransparency = 1, Parent = screen })
+		dark = UI.new("Frame", { Size = UDim2.fromScale(0.58, 1), BackgroundColor3 = Color3.fromRGB(5, 2, 2), Visible = false, ZIndex = 2, Parent = screen })
 		local g = Instance.new("UIGradient")
 		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.42), NumberSequenceKeypoint.new(1, 1) })
 		g.Parent = veil
+		g = Instance.new("UIGradient")
+		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.72, 0), NumberSequenceKeypoint.new(1, 1) })
+		g.Parent = dark
 	end
-	veil.Visible = v > 0
+	veil.Visible = v > 0 and blind < 2
 	veil.BackgroundTransparency = 1 - v * (0.72 + 0.06 * math.sin(os.clock() * 1.7))
+	-- одного глаза нет — нет левой половины мира. Нет обоих — остаётся только слух
+	dark.Visible = blind > 0
+	if blind > 0 then
+		dark.Size = UDim2.fromScale(if blind >= 2 then 1.5 else 0.58, 1)
+		dark.BackgroundTransparency = if blind >= 2 then 0.012 + 0.012 * math.sin(os.clock() * 0.9) else 0
+	end
 end
 
 -- Кровь толчками из артерии, кровь изо рта при пробитом лёгком
@@ -376,15 +416,30 @@ function Wounds.step(_dt: number)
 	for char, w in watched do
 		if not char.Parent then
 			watched[char] = nil
-		elseif (char:GetAttribute("HP") or 0) > 0 then
-			if now > w.at and (char:GetAttribute("Artery") or 0) > 0 then
+			Vitals.forget(char)
+			continue
+		end
+		local seen = Vitals.mirror(char)
+		if (seen.HP or 0) > 0 then
+			if now > w.at and (seen["Artery"] or 0) > 0 then
 				w.at = now + 0.62
-				local part = char:FindFirstChild(SPOT[char:GetAttribute("ArteryAt")] or "UpperTorso") :: BasePart?
+				local part = char:FindFirstChild(SPOT[seen["ArteryAt"]] or "UpperTorso") :: BasePart?
 				if part then
 					FX.drops(part.Position + part.CFrame.LookVector * 0.5, part.CFrame.LookVector + V3(0, 0.7, 0), 5, 13, 0.9)
 				end
 			end
-			if now > w.cough and (char:GetAttribute("Lung") or 0) > 0 then
+			local ribs = seen["Ribs"] or 0
+			if ribs > 0 and now > (w.gasp or 0) and (seen["Lung"] or 0) <= 0 then
+				-- вдох обрывается на боли: короткий, со стоном
+				local first = w.gasp == nil
+				w.gasp = now + rng:NextNumber(3.5, 6) * (if ribs < 1 then 2 else 1)
+				if not first then
+					Audio.voice(char, if rng:NextNumber() < 0.6 then "wheeze" elseif ribs >= 1 then "pain" else "strain", 0.5 + ribs * 0.3)
+				end
+			elseif now > w.cough and (seen["Air"] or 1) < 0.35 then
+				w.cough = now + rng:NextNumber(1.6, 3)
+				Audio.voice(char, "choke", 1)
+			elseif now > w.cough and (seen["Lung"] or 0) > 0 then
 				w.cough = now + rng:NextNumber(4, 8)
 				Audio.voice(char, "cough", 0.9)
 				local head = char:FindFirstChild("Head") :: BasePart?

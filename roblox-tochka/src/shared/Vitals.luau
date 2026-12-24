@@ -10,16 +10,54 @@ local Vitals = {}
 Vitals.Zones = { "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR" }
 
 -- Тяжёлые травмы: 1 — свежая, 0.5 — перевязана или в шине. Кто их получает, решает server/Trauma
-Vitals.Traumas = { "BreakArmL", "BreakArmR", "BreakLegL", "BreakLegR", "Ribs", "Lung", "Gut", "Eye", "Spine", "Artery" }
+Vitals.Traumas = { "BreakArmL", "BreakArmR", "BreakLegL", "BreakLegR", "Ribs", "Lung", "Gut", "Eye", "Spine", "Artery", "Blind" }
 
 -- Множитель урона по зонам
 Vitals.Damage = { Head = 3.6, Chest = 1, Stomach = 1.15, ArmL = 0.62, ArmR = 0.62, LegL = 0.58, LegR = 0.58 }
 
+--[[
+	Копия атрибутов бойца. Клиент заводит её на каждого, кого видит: поза, раны и звуки спрашивают
+	сотни значений за кадр, и таблица отвечает быстрее, чем персонаж. Сервер копий не держит:
+	там ранение должно быть видно в ту же строку.
+]]
+local mirrors: { [Model]: { [string]: any } } = {}
+local links: { [Model]: RBXScriptConnection } = {}
+function Vitals.mirror(char: Model): { [string]: any }
+	local m = mirrors[char]
+	if not m then
+		m = char:GetAttributes()
+		mirrors[char] = m
+		links[char] = char.AttributeChanged:Connect(function(name)
+			m[name] = char:GetAttribute(name)
+		end)
+	end
+	return m
+end
+function Vitals.forget(char: Model)
+	if links[char] then
+		links[char]:Disconnect()
+	end
+	mirrors[char], links[char] = nil, nil
+end
+local function read(char: Model, name: string): any
+	local m = mirrors[char]
+	if m then
+		return m[name]
+	end
+	return char:GetAttribute(name)
+end
+
 local function get(char: Model?, name: string): number
-	local v = char and char:GetAttribute(name)
+	local v = char and read(char, name)
 	return if typeof(v) == "number" then v else 0
 end
 Vitals.get = get
+
+-- Сколько воздуха в лёгких: 1 — дышит свободно, 0 — задыхается. Считает server/Trauma
+function Vitals.air(char: Model?): number
+	local v = char and read(char, "Air")
+	return if typeof(v) == "number" then v else 1
+end
 
 -- Правая рука ведёт прицел, левая держит цевьё
 function Vitals.spread(char: Model?): number
@@ -39,8 +77,9 @@ function Vitals.sway(char: Model?): number
 		+ get(char, "Stress") * 2.2
 		+ get(char, "BreakArmR") * 1.6
 		+ get(char, "BreakArmL") * 0.9
-		+ get(char, "Ribs") * 0.7
-		+ get(char, "Lung") * 0.8
+		+ get(char, "Ribs") * 1.3
+		+ get(char, "Lung") * 1.2
+		+ (1 - Vitals.air(char)) * 2
 		+ Vitals.daze(char) * 4
 end
 
@@ -59,7 +98,7 @@ end
 
 -- Ноги не держат до конца раунда: только ползком, но стрелять можно
 function Vitals.isCrawling(char: Model?): boolean
-	return char ~= nil and char:GetAttribute("Crawl") == true
+	return char ~= nil and read(char, "Crawl") == true
 end
 
 function Vitals.isDown(char: Model?): boolean
@@ -77,11 +116,11 @@ end
 
 -- Во сколько раз быстрее кончается дыхание и до какой доли восстанавливается
 function Vitals.breath(char: Model?): (number, number)
-	return 1 + get(char, "Chest") * 1.2 + get(char, "Ribs") * 0.8 + get(char, "Lung") * 1.4, 1 - get(char, "Lung") * 0.5
+	return 1 + get(char, "Chest") * 1.2 + get(char, "Ribs") * 1.6 + get(char, "Lung") * 2, math.clamp(math.min(1 - get(char, "Ribs") * 0.4 - get(char, "Lung") * 0.4, Vitals.air(char)), 0.08, 1)
 end
 
 function Vitals.canSprint(char: Model?): boolean
-	return not (char and char:GetAttribute("Prone")) and not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and get(char, "Gut") < 0.8 and Vitals.daze(char) < 0.35 and (not char or (char:GetAttribute("Drag") or "") == "")
+	return not (char and read(char, "Prone")) and not Vitals.isLimping(char) and not Vitals.isDown(char) and get(char, "Stomach") < 0.7 and get(char, "Gut") < 0.8 and get(char, "Ribs") < 0.8 and get(char, "Lung") < 0.8 and Vitals.air(char) > 0.45 and Vitals.daze(char) < 0.35 and (not char or (read(char, "Drag") or "") == "")
 end
 
 --[[
@@ -92,12 +131,12 @@ function Vitals.cone(char: Model?, def, aiming: boolean, speed: number, crouch: 
 	local base = if aiming then def.Aim else def.Hip
 	local cone = base * (1 + math.clamp(speed / 14, 0, 1.4) * (if aiming then 1.7 else 0.8))
 	cone *= 1 + heat * (if aiming then 1.3 else 0.6)
-	if char and char:GetAttribute("Prone") then
+	if char and read(char, "Prone") then
 		cone *= 0.6
 	elseif crouch then
 		cone *= 0.72
 	end
-	if char and char:GetAttribute("Bipod") then
+	if char and read(char, "Bipod") then
 		cone *= 0.55 -- сошки держат ствол
 	end
 	if air then
@@ -125,7 +164,7 @@ export type MoveFlags = { sprint: boolean?, crouch: boolean?, slow: boolean?, ai
 -- Разрешённая скорость. Клиент ставит её себе, античит сверяет с ней пройденный путь.
 function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	local move = Config.Move
-	if char and char:GetAttribute("Frozen") then
+	if char and read(char, "Frozen") then
 		return 0
 	end
 	if Vitals.isOut(char) then
@@ -153,7 +192,9 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	local worst = math.max(get(char, "LegL"), get(char, "LegR"))
 	local other = math.min(get(char, "LegL"), get(char, "LegR"))
 	local wound = 1 - worst * 0.42 - other * 0.18 - get(char, "Stomach") * 0.1 - math.max(get(char, "BreakLegL"), get(char, "BreakLegR")) * 0.22 - get(char, "Gut") * 0.1
-	local load = if not char or (char:GetAttribute("Drag") or "") == "" then 1 elseif char:GetAttribute("Shield") then 0.42 else 0.55
+	-- каждый шаг отдаёт в сломанные рёбра, а без воздуха ноги не несут
+	wound *= (1 - get(char, "Ribs") * 0.2 - get(char, "Lung") * 0.12) * (0.55 + 0.45 * math.min(1, Vitals.air(char) / 0.6))
+	local load = if not char or (read(char, "Drag") or "") == "" then 1 elseif read(char, "Shield") then 0.42 else 0.55
 	return base * weight * math.max(0.3, wound) * load * (1 - Vitals.daze(char) * 0.4)
 end
 

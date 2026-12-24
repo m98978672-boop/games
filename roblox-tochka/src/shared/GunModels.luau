@@ -887,7 +887,20 @@ G.BANDAGE = {
 	},
 	mz = { 2, 0 }, si = 4, R = { 0.8, -1.4, 0.8 }, L = { -4.6, 2, 1.5 }, mag = { -3, 2, 0 }, bolt = { -3, 2, 0 }, bt = 1, ej = { 0, 3, 0 }, pistol = true, grenade = true,
 }
-local NOT_GUNS = { BANDAGE = true, C4 = true, CASE = true, PHONE = true, F1 = true, M67 = true, RDG = true, M18 = true, ZARYA = true, M84 = true }
+G.KIT = {
+	parts = {
+		{ "B", 14, 8, 6, 0, 0, 0, "ol", 0, 0, 0, "x" },
+		{ "B", 14.4, 1, 6.4, 0, 1.6, 0, "bk", 0, 0, 0 },
+		{ "B", 1.6, 2.6, 6.8, -4, 1, 0, "bk", 0, 0, 0 },
+		{ "B", 1.6, 2.6, 6.8, 4, 1, 0, "bk", 0, 0, 0 },
+		{ "B", 1.2, 9, 1.2, -2, 5.4, 0, "bq", 0, 0, 14 },
+		{ "B", 1.2, 9, 1.2, 1, 5.4, 0, "bq", 0, 0, -14 },
+		{ "B", 1, 4, 1, -1, 10, 0, "st", 0, 0, -10 },
+		{ "B", 1, 4, 1, 0, 10, 0, "st", 0, 0, 10 },
+	},
+	mz = { 2, 0 }, si = 4, R = { 0.8, -1.4, 0.8 }, L = { -4.6, 2, 1.5 }, mag = { -3, 2, 0 }, bolt = { -3, 2, 0 }, bt = 1, ej = { 0, 3, 0 }, pistol = true, grenade = true,
+}
+local NOT_GUNS = { KIT = true, BANDAGE = true, C4 = true, CASE = true, PHONE = true, F1 = true, M67 = true, RDG = true, M18 = true, ZARYA = true, M84 = true }
 
 -- Основания целика и мушки доводим до корпуса, чтобы ничего не висело в воздухе
 for _, g in G do
