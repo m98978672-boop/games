@@ -62,6 +62,8 @@
 - `python3 tools/radio.py` пересобирает эфир из `radio/raw`, `python3 tools/place.py` обновляет скрипты в `deliverables/Tochka.rbxl` без Rojo и Lune.
 - Проверка в симуляторе: `… run.luau Yard Bomb 1 '' 11 6 breach`, а `kamikaze` вместо `breach` ловит поломку, из-за которой не начинались матчи.
 
+После сборки `place.py` сам запускает `tools/check_place.py`: он ловит повреждения, с которыми Studio не открывает файл (номера объектов, длины свойств, родители). Отдельно: `python3 tools/check_place.py ../deliverables/Tochka.rbxl`.
+
 ## Броня, раны, сапёр и обучение
 
 - `src/server/arena/Armor.luau`: пуля либо остановлена, либо прошла. Пластина закрывает середину груди и спины, вокруг мягкая ткань, руки, лицо и шея голые, каждая сторона изнашивается отдельно. Стойкость жилетов — `Soft`, `Plate`, `Back`, `Helm` в `src/shared/Weapons.luau`.

@@ -270,7 +270,20 @@ if "--luau" in sys.argv:
         print("новая карта", m, "деталей", n)
     for k in st.values(): k.flush()
 
+# Studio требует номера подряд от нуля: после удалённых карт остаются дыры, поэтому нумеруем заново
+order = {r: i for i, r in enumerate(kids)}; order[-1] = -1
+for i, c in cls.items():
+    c["refs"][:] = [order[r] for r in c["refs"]]
+    tail = c["chunk"][1][-len(c["refs"]):] if c["service"] else b"" # у служб в конце отметки
+    c["chunk"][1] = struct.pack("<I", i) + pack(c["name"].encode()) + bytes([c["service"]]) + struct.pack("<I", len(c["refs"])) + pack_refs(c["refs"]) + tail
+    for ch in c["props"].values():
+        _, o = text(ch[1], 4)
+        if ch[1][o] == 0x13: # ссылка на объект
+            ch[1] = bytes(ch[1][:o + 1]) + pack_refs([order.get(r, -1) for r in refs(ch[1][o + 1:], len(c["refs"]))])
+kids, dads = [order[r] for r in kids], [order[d] for d in dads]
 prnt[1] = b"\0" + struct.pack("<I", len(kids)) + pack_refs(kids) + pack_refs(dads)
-struct.pack_into("<I", head, 20, struct.unpack_from("<I", head, 20)[0] + len(fresh) + born)
+struct.pack_into("<II", head, 16, len(cls), len(kids))
 save(P, head, chunks)
+import check_place
+check_place.check(P)
 print("изменено", changed, "добавлено", len(fresh), "всего скриптов", len(sources), "размер", os.path.getsize(P))
