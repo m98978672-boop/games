@@ -364,7 +364,7 @@ local function drawLots()
 		elseif mine then
 			UI.text(row, 450, 0, 164, 56, "вы лидируете", 18, { TextXAlignment = MID, TextColor3 = C.T })
 		else
-			act(row, 450, 8, 164, 40, Lang.f("Ставка %s", money(lot.next)), data.coins + (data.bids[lot.id] or 0) >= lot.next, function()
+			act(row, 450, 8, 164, 40, Lang.f("Ставка %s", money(lot.next)), not data.dev and data.coins + (data.bids[lot.id] or 0) >= lot.next, function()
 				Net.send("Shop", "Bid", lot.id, lot.next)
 			end)
 		end
@@ -375,8 +375,10 @@ end
 local function drawMine()
 	clean(saleTab.mine)
 	local list = {}
-	for skin, n in data.skins do
-		table.insert(list, { skin, n })
+	if not data.dev then -- у разработчика есть всё, но продавать это нельзя
+		for skin, n in data.skins do
+			table.insert(list, { skin, n })
+		end
 	end
 	table.sort(list, function(a, b)
 		local pa, pb = Skins.price(a[1]), Skins.price(b[1])
@@ -408,6 +410,7 @@ local function drawMine()
 		end)
 		table.insert(saleTab.mine, row)
 	end
+	saleTab.none.Text = Lang.t(if data.dev then "Вещи разработчика не продаются" else "Пока пусто: купите облик или откройте кейс")
 	saleTab.none.Visible = #list == 0
 end
 

@@ -28,7 +28,7 @@ end
 
 function Films.open(player: Player, id: string): boolean
 	local data = Profile.get(player)
-	return Films.till(id) > os.time() or (data ~= nil and data.film > os.time())
+	return Films.till(id) > os.time() or (data ~= nil and (data.dev == true or data.film > os.time()))
 end
 
 -- Клиенту: сколько секунд осталось каждой карте
@@ -42,7 +42,7 @@ function Films.tell(player: Player)
 		Profile.touch(player)
 	end
 	for _, id in Maps.Film do
-		local left = math.max(Films.till(id), data.film) - os.time()
+		local left = if data.dev then 7 * 86400 else math.max(Films.till(id), data.film) - os.time()
 		player:SetAttribute("Film_" .. id, if left > 0 then workspace:GetServerTimeNow() + left else 0)
 	end
 end

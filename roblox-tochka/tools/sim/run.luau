@@ -124,6 +124,8 @@ player._name = "Игрок"
 player.DisplayName = "Игрок"
 player.UserId = 4242
 player.AccountAge = 100
+Engine.game.CreatorType = Enum.CreatorType.User
+Engine.game.CreatorId = 1 -- чужая игра: обычный игрок, а не разработчик
 local playerGui = Engine.make("PlayerGui")
 playerGui._name = "PlayerGui"
 playerGui.Parent = player
@@ -377,7 +379,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	click("Аукцион")
 	wait(8)
 	local lots = Auction.list()
-	check("игра выставила реликвии", #lots == 2, #lots)
+	check("игра выставила реликвии", #lots == 2 + (if Auction.rare(os.time() // 28800) then 1 else 0), #lots)
 	coins = data.coins
 	net.Shop:FireServer("Bid", lots[1].id, lots[1].next)
 	wait(1)
@@ -410,6 +412,64 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	Profile.save(player)
 	local saved = Engine.stores["ds:Tochka_v1"]["p4242"]
 	check("профиль сохранён", saved.coins == data.coins and saved.skins[skin] == 1 and saved.lock ~= nil, saved.coins)
+	-- разработчик: всё открыто, но наружу ничего не уходит
+	do
+		local Classes = serverRequire(shared:FindFirstChild("Classes"))
+		local Config = serverRequire(shared:FindFirstChild("Config"))
+		local Owner = serverRequire(serverFolder:FindFirstChild("Owner"))
+		local Films = serverRequire(serverFolder:FindFirstChild("Films"))
+		check("обычный игрок не разработчик", not Owner.is(player) and not data.dev and not data.classes.Kamikaze, "")
+		check("владелец игры разработчик", Owner.is({ UserId = 1 }), "")
+		table.insert(Config.Developers, 55)
+		check("вписанный номер тоже", Owner.is({ UserId = 55 }) and not Owner.is({ UserId = 56 }), "")
+		table.clear(Config.Developers)
+		-- тот же игрок заходит заново, уже владельцем
+		local before = table.clone(data)
+		local keep = { classes = table.clone(data.classes), skins = table.clone(data.skins), outfits = table.clone(data.outfits) }
+		Owner.grant(data)
+		local all, n, want = true, 0, 0
+		for _, class in Classes.List do
+			all = all and (class.Price == 0 or data.classes[class.Id] == true)
+		end
+		for _, list in Skins.Of do
+			for _, skin in list do
+				want += 1
+				n += if (data.skins[skin] or 0) > 0 and Skins.parse(skin) then 1 else 0
+			end
+		end
+		check("разработчику открыты все классы и камикадзе", all and data.classes.Kamikaze and data.jammer == 2, "")
+		check("разработчику открыты все облики", n == want and want > 0, `{n} из {want}`)
+		net.Shop:FireServer("Class", "Kamikaze")
+		wait(0.6)
+		check("камикадзе надевается", data.class == "Kamikaze" and Profile.class({ player = player }) == "Kamikaze", data.class)
+		local coins, some = data.coins, next(data.skins)
+		local had = data.skins[some]
+		net.Shop:FireServer("Scrap", some)
+		wait(0.6)
+		net.Shop:FireServer("Sell", some, 5000)
+		wait(0.6)
+		check("вещи разработчика не продаются", data.skins[some] == had and data.coins == coins, "")
+		local films = true
+		for _, id in serverRequire(shared:FindFirstChild("Maps")).Film do
+			films = films and Films.open(player, id)
+		end
+		check("редкие карты открыты", films, "")
+		for name in table.clone(data) do
+			data[name] = before[name]
+		end
+		data.classes, data.skins, data.outfits = keep.classes, keep.skins, keep.outfits
+		-- лот камикадзе: ровно один из розыгрышей недели
+		local K, weeks = Config.Kamikaze, 0
+		local first = os.time() // Config.Shop.Auction.HouseTime // K.Every
+		for week = first, first + 9 do
+			local got = 0
+			for slot = week * K.Every, week * K.Every + K.Every - 1 do
+				got += if Auction.rare(slot) then 1 else 0
+			end
+			weeks += if got == 1 then 1 else 0
+		end
+		check("лот камикадзе раз в неделю", weeks == 10, weeks)
+	end
 	print("МАГАЗИН: не прошло", Engine.shopBad or 0)
 	click("Матч")
 	wait(0.3)

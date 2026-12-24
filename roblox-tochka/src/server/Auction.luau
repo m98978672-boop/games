@@ -32,6 +32,12 @@ local function minimum(lot): number
 end
 Auction.minimum = minimum
 
+-- Достался ли розыгрышу лот «Камикадзе»: ровно одному из каждых Every
+function Auction.rare(slot: number): boolean
+	local K = Config.Kamikaze
+	return K.On and slot % K.Every == Random.new(slot // K.Every * 977 + 5):NextInteger(0, K.Every - 1)
+end
+
 -- Лоты игры: одинаковые на всех серверах, потому что считаются от времени
 local function house(): { any }
 	local out = {}
@@ -42,10 +48,9 @@ local function house(): { any }
 		local skin = pool[rng:NextInteger(1, #pool)]
 		table.insert(out, { id = `H{slot}_{i}`, skin = skin, seller = 0, start = Skins.price(skin) + rng:NextInteger(0, 8) * 2500, ends = (slot + 1) * A.HouseTime })
 	end
-	-- редчайший лот: класс «Камикадзе». Все серверы считают его от времени и видят одно и то же
-	local K = Config.Kamikaze
-	if K.On and Random.new(slot * 977 + 5):NextNumber() < K.Chance then
-		table.insert(out, { id = `H{slot}_K`, skin = Classes.Lot, seller = 0, start = K.Start, ends = (slot + 1) * A.HouseTime })
+	-- редчайший лот: класс «Камикадзе», ровно раз в неделю. Все серверы считают его от времени и видят одно и то же
+	if Auction.rare(slot) then
+		table.insert(out, { id = `H{slot}_K`, skin = Classes.Lot, seller = 0, start = Config.Kamikaze.Start, ends = (slot + 1) * A.HouseTime })
 	end
 	return out
 end
@@ -96,6 +101,9 @@ function Auction.bid(player: Player, id: string, amount: number): (boolean, stri
 	local data = Profile.get(player)
 	if not store or not data or not Profile.safe(player) then
 		return false, "Аукцион сейчас недоступен"
+	end
+	if data.dev then
+		return false, "У разработчика уже всё есть: ставки только для игроков"
 	end
 	amount = math.floor(amount)
 	local held = data.bids[id] or 0
@@ -157,6 +165,9 @@ function Auction.sell(player: Player, skin: string, price: number): (boolean, st
 		return false, "Аукцион сейчас недоступен"
 	elseif not Skins.parse(skin) or (data.skins[skin] or 0) < 1 then
 		return false, "Этого облика у вас нет"
+	end
+	if data.dev then -- выданное даром не должно попадать к игрокам
+		return false, "Вещи разработчика не продаются"
 	end
 	local count = 0
 	for _ in data.sales do

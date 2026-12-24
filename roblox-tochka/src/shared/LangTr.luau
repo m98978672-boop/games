@@ -297,6 +297,8 @@ return {
 	["Лотов пока нет или аукцион недоступен"] = "Henüz ilan yok ya da açık artırma kapalı",
 	["Мои облики"] = "Görünümlerim",
 	["комиссия торгов %d%%"] = "komisyon %d%%",
+	["Вещи разработчика не продаются"] = "Geliştirici eşyaları satılmaz",
+	["У разработчика уже всё есть: ставки только для игроков"] = "Geliştiricide her şey var: teklifler yalnızca oyuncular için",
 	["Пока пусто: купите облик или откройте кейс"] = "Boş: görünüm al ya da kasa aç",
 	["Жетоны: %s"] = "Jeton: %s",
 	["Оружие"] = "Silahlar",

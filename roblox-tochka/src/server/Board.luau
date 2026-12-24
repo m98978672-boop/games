@@ -7,13 +7,13 @@
 	ни одного матча, не голосуют, за сутки не больше одной своей идеи. Отметку «нравится» ставит только владелец.
 ]]
 local DataStoreService = game:GetService("DataStoreService")
-local GroupService = game:GetService("GroupService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextService = game:GetService("TextService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Ideas = require(Shared.Ideas)
 local Profile = require(script.Parent.Profile)
+local Owner = require(script.Parent.Owner)
 
 local Board = {}
 local KEY = "board"
@@ -91,23 +91,7 @@ local function flush()
 	end
 end
 
-local owners: { [number]: boolean } = {}
-local function isOwner(player: Player): boolean
-	local known = owners[player.UserId]
-	if known == nil then
-		known = false
-		if game.CreatorType == Enum.CreatorType.User then
-			known = player.UserId == game.CreatorId
-		else
-			pcall(function()
-				known = GroupService:GetGroupInfoAsync(game.CreatorId).Owner.Id == player.UserId
-			end)
-		end
-		owners[player.UserId] = known
-	end
-	return known
-end
-Board.isOwner = isOwner
+local isOwner = Owner.is
 
 local function push(op)
 	apply(list, op)

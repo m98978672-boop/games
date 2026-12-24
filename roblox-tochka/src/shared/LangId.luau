@@ -297,6 +297,8 @@ return {
 	["Лотов пока нет или аукцион недоступен"] = "Belum ada lot atau lelang tidak tersedia",
 	["Мои облики"] = "Skin saya",
 	["комиссия торгов %d%%"] = "biaya lelang %d%%",
+	["Вещи разработчика не продаются"] = "Barang pengembang tidak dijual",
+	["У разработчика уже всё есть: ставки только для игроков"] = "Pengembang sudah punya semua: tawaran hanya untuk pemain",
 	["Пока пусто: купите облик или откройте кейс"] = "Kosong: beli skin atau buka peti",
 	["Жетоны: %s"] = "Token: %s",
 	["Оружие"] = "Senjata",

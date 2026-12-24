@@ -13,6 +13,8 @@ local Net = require(Shared.Net)
 local Skins = require(Shared.Skins)
 local Classes = require(Shared.Classes)
 
+local Owner = require(script.Parent.Owner)
+
 local Profile = {}
 
 local LOCK = 300 -- столько секунд чужая метка считается живой
@@ -94,10 +96,14 @@ function Profile.load(player: Player)
 			end
 		end
 	end
+	local dev = Owner.is(player) -- вопрос к Roblox может занять время
 	if not player.Parent then
 		return
 	end
 	data.coins = math.max(0, math.floor(data.coins))
+	if dev then
+		Owner.grant(data)
+	end
 	-- облики, которых больше нет в игре, убираем
 	for skin in table.clone(data.skins) do
 		if not Skins.parse(skin) then

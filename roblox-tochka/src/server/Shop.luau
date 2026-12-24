@@ -124,7 +124,9 @@ end
 
 -- Лишний экземпляр можно сдать за треть цены
 function ACTIONS.Scrap(player, data, skin)
-	if Skins.parse(skin) and (data.skins[skin] or 0) > 0 then
+	if data.dev then
+		say(player, "Вещи разработчика не продаются", false)
+	elseif Skins.parse(skin) and (data.skins[skin] or 0) > 0 then
 		Profile.give(player, skin, -1)
 		data.coins += math.floor(Skins.price(skin) * Config.Shop.Scrap)
 		say(player, "Сдано за жетоны", true)

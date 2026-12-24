@@ -297,6 +297,8 @@ return {
 	["Лотов пока нет или аукцион недоступен"] = "No hay lotes o la subasta no está disponible",
 	["Мои облики"] = "Mis aspectos",
 	["комиссия торгов %d%%"] = "comisión %d%%",
+	["Вещи разработчика не продаются"] = "Los objetos del desarrollador no se venden",
+	["У разработчика уже всё есть: ставки только для игроков"] = "El desarrollador ya lo tiene todo: solo pujan los jugadores",
 	["Пока пусто: купите облик или откройте кейс"] = "Vacío: compra un aspecto o abre una caja",
 	["Жетоны: %s"] = "Fichas: %s",
 	["Оружие"] = "Armas",
