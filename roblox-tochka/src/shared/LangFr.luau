@@ -587,6 +587,7 @@ return {
 	["Время вышло, портфель у них"] = "Temps écoulé, ils ont la mallette",
 	["Время вышло: высота за ними"] = "Temps écoulé : ils tiennent la hauteur",
 	["5 на 5"] = "5 contre 5",
+	["7 на 7"] = "7 contre 7",
 	["Штурм"] = "Assaut",
 	["Документы"] = "Documents",
 	["Дуэль"] = "Duel",

@@ -427,10 +427,10 @@ end
 
 local function buildSale(p)
 	saleTab.view = Preview.new(p, 0, 0, 640, 170)
-	saleTab.lots = scroll(p, 180, 320)
+	saleTab.lots = scroll(p, 180, 294)
 	saleTab.empty = UI.text(p, 0, 300, 640, 40, "Лотов пока нет или аукцион недоступен", 20, { TextColor3 = C.dim, TextXAlignment = MID })
 	UI.text(p, 0, 512, 640, 28, "Мои облики", 22, { FontFace = F.bold })
-	saleTab.season = UI.text(p, 0, 790, 640, 22, "", 16, { TextColor3 = Skins.Rarity.Season.Color, TextXAlignment = MID })
+	saleTab.season = UI.text(p, 0, 480, 640, 24, "", 17, { TextColor3 = Skins.Rarity.Season.Color, TextXAlignment = MID })
 	saleTab.fee = UI.text(p, 200, 514, 440, 26, "", 17, { TextColor3 = C.dim, TextXAlignment = RIGHT })
 	saleTab.own = scroll(p, 546, 240)
 	saleTab.none = UI.text(p, 0, 620, 640, 40, "Пока пусто: купите облик или откройте кейс", 20, { TextColor3 = C.dim, TextXAlignment = MID })

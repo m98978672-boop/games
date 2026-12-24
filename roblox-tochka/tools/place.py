@@ -137,7 +137,7 @@ if len(sys.argv) > 3 and "--luau" not in sys.argv:
 
 # Новые карты: их нет в плейсе, но есть в tools/maps.luau. Нужен luau: python3 tools/place.py <плейс> --luau <путь к luau>
 import math
-MATERIAL = dict(Plastic=256, SmoothPlastic=272, Neon=288, Wood=512, WoodPlanks=528, Marble=784, Slate=800, Concrete=816, Granite=832, Brick=848, Pebble=864,
+MATERIAL = dict(Sandstone=912, Limestone=820, Basalt=788, CrackedLava=804, Salt=1392, Glacier=1552, ForceField=1584, Plastic=256, SmoothPlastic=272, Neon=288, Wood=512, WoodPlanks=528, Marble=784, Slate=800, Concrete=816, Granite=832, Brick=848, Pebble=864,
     Cobblestone=880, CorrodedMetal=1040, DiamondPlate=1056, Foil=1072, Metal=1088, Grass=1280, Sand=1296, Fabric=1312, Asphalt=1376, Snow=1328, Mud=1344, Ground=1360, Rock=896, LeafyGrass=1284, Pavement=836, Cardboard=2304, Carpet=2305, CeramicTiles=2306, ClayRoofTiles=2307, RoofShingles=2308, Leather=2309, Plaster=2310, Rubber=2311, Ice=1536, Glass=1568)
 SHAPE = dict(Ball=0, Block=1, Cylinder=2, Wedge=3)
 FACES = dict(Top=[1], Front=[5, 2], Both=[5, 2], Back=[2])
@@ -208,6 +208,29 @@ if "--luau" in sys.argv:
     for k in st.values(): # раскладка туда и обратно не должна ничего менять
         for prop, (t, v) in k.p.items():
             _, o = text(k.c["props"][prop][1], 4); assert encode(t, v) == bytes(k.c["props"][prop][1][o + 1:]), (k.c["name"], prop)
+    listed = [x.strip().strip(chr(34)) for x in open("tools/build.luau", encoding="utf8").read().split("for _, id in {")[1].split("}")[0].split(",")]
+    # сверка: карта, которую не меняли, собранная этим кодом, обязана совпасть с той, что уже лежит в плейсе
+    same = {r: i for i, r in enumerate(st["Part"].c["refs"])}
+    for known in listed:
+        have = [r for r in st["Part"].c["refs"] if "/Maps/" + known + "/Geometry/" in "/" + path(r)]
+        want = [part_of(r) for r in export(luau, known) if r[0] == "P"]
+        if have and len(have) == len(want) and all(st["Part"].p["Name"][1][same[r]] == w["Name"] and st["Part"].p["Material"][1][same[r]] == w["Material"] for r, w in zip(have, want)): break
+    else: sys.exit("все карты изменились: сверить не с чем")
+    print("сверка по карте", known)
+    def near(a, b): return a == b or len(a) == len(b) and all(abs(x - y) < 1e-3 for x, y in zip(a, b))
+    AXIS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)]
+    def basis(rot): # короткая запись поворота — номер из таблицы Roblox
+        if rot[0] == 0: return struct.unpack("<9f", rot[1:])
+        x, y = AXIS[(rot[0] - 1) // 6], AXIS[(rot[0] - 1) % 6]; z = (x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0])
+        return [v for i in range(3) for v in (x[i], y[i], z[i])]
+    for r, w in zip(have, want):
+        for prop, v in w.items():
+            is_ = st["Part"].p[prop][1][same[r]]
+            if prop == "CFrame": ok = near(basis(is_[0]), basis(v[0])) and near(floats(is_[1], 1) + floats(is_[1][4:], 1) + floats(is_[1][8:], 1), floats(v[1], 1) + floats(v[1][4:], 1) + floats(v[1][8:], 1))
+            elif prop == "size": ok = near([floats(is_[4 * k:], 1)[0] for k in range(3)], [floats(v[4 * k:], 1)[0] for k in range(3)])
+            elif prop in ("Transparency", "Reflectance"): ok = near(floats(is_, 1), floats(v, 1))
+            else: ok = is_ == v or prop == "AttributesSerialize" and is_[4:] in (b"", b"\0\0\0\0") and v[4:] == b""
+            assert ok, (path(r), prop, is_, v)
     # --renew Карта,Карта — старая карта убирается из плейса целиком и собирается заново
     renew = sys.argv[sys.argv.index("--renew") + 1].split(",") if "--renew" in sys.argv else []
     dead = set()
@@ -226,27 +249,7 @@ if "--luau" in sys.argv:
         pairs = [(k, d) for k, d in zip(kids, dads) if k not in dead]
         kids[:], dads[:] = [k for k, _ in pairs], [d for _, d in pairs]; born -= len(dead)
         print("убраны карты", renew, "объектов", len(dead))
-    # сверка: известная карта, собранная этим кодом, обязана совпасть с той, что уже лежит в плейсе
-    same = {r: i for i, r in enumerate(st["Part"].c["refs"])}
-    have = [r for r in st["Part"].c["refs"] if r not in dead and "/Maps/Range/Geometry/" in "/" + path(r)]
-    want = [part_of(r) for r in export(luau, "Range") if r[0] == "P"]
-    assert len(have) == len(want)
-    def near(a, b): return a == b or len(a) == len(b) and all(abs(x - y) < 1e-3 for x, y in zip(a, b))
-    AXIS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)]
-    def basis(rot): # короткая запись поворота — номер из таблицы Roblox
-        if rot[0] == 0: return struct.unpack("<9f", rot[1:])
-        x, y = AXIS[(rot[0] - 1) // 6], AXIS[(rot[0] - 1) % 6]; z = (x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0])
-        return [v for i in range(3) for v in (x[i], y[i], z[i])]
-    for r, w in zip(have, want):
-        for prop, v in w.items():
-            is_ = st["Part"].p[prop][1][same[r]]
-            if prop == "CFrame": ok = near(basis(is_[0]), basis(v[0])) and near(floats(is_[1], 1) + floats(is_[1][4:], 1) + floats(is_[1][8:], 1), floats(v[1], 1) + floats(v[1][4:], 1) + floats(v[1][8:], 1))
-            elif prop == "size": ok = near([floats(is_[4 * k:], 1)[0] for k in range(3)], [floats(v[4 * k:], 1)[0] for k in range(3)])
-            elif prop in ("Transparency", "Reflectance"): ok = near(floats(is_, 1), floats(v, 1))
-            else: ok = is_ == v or prop == "AttributesSerialize" and is_[4:] in (b"", b"\0\0\0\0") and v[4:] == b""
-            assert ok, (path(r), prop, is_, v)
     maps = byPath["ServerStorage/Maps"]
-    listed = [x.strip().strip(chr(34)) for x in open("tools/build.luau", encoding="utf8").read().split("for _, id in {")[1].split("}")[0].split(",")]
     for m in listed:
         if "ServerStorage/Maps/" + m in byPath: continue
         model = st["Model"].add(maps, Name=pack(m.encode()))

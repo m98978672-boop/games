@@ -580,6 +580,7 @@ return {
 	["Время вышло, портфель у них"] = "Waktu habis, koper pada mereka",
 	["Время вышло: высота за ними"] = "Waktu habis: bukit milik mereka",
 	["5 на 5"] = "5 lawan 5",
+	["7 на 7"] = "7 lawan 7",
 	["Штурм"] = "Serbuan",
 	["Документы"] = "Dokumen",
 	["Дуэль"] = "Duel",

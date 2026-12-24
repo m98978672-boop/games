@@ -81,3 +81,13 @@
 - `Sounds.Box`: длина песни в секундах должна быть точной, по ней песни сменяются сами.
 - `tools/overlap.luau` ищет предметы, вставленные друг в друга. Сдвинутое переносится в плейс так: `python3 tools/place.py ../deliverables/Tochka.rbxl <старая копия roblox-tochka> <путь к luau>`.
 - Проверка: `run.luau Yard Bomb 9 '' 8 6 real`.
+
+## Подрывник, обрушения, лимитированные облики
+
+- `src/server/arena/Mines.luau`: класс «Подрывник». Растяжка — `Y`, тротил — `K`, взрыв — телефон (`7`) и ЛКМ, снять чужое — `F`. Числа — `Config.Demo`.
+- `src/server/arena/Breach.luau`: мебель (имя детали `Furniture`) ломается целиком, несущие стены пули не берут, перекрытия копят нагрузку (`BEAR`) и падают. Карта чинится при смене сторон: `repair` в `Match.luau`.
+- `src/client/Torch.luau`: фонарик. `Movement.luau` — усталость, числа `Fatigue*` в `src/shared/Config.luau`.
+- `Config.Bots.TeamSize` — бойцов в команде, `Config.Bots.Humans` — сколько из них люди.
+- `Phrases.Last` в `src/shared/Phrases.luau`: последние слова «Камикадзе» по картам и сторонам.
+- Лимитированная серия: `POOL.Season` в `src/shared/Skins.luau`, сроки — `Config.Shop.Season` (секунды, как у `os.time()`).
+- Дома: `house` в `tools/places.luau` сам выбирает обои, рамы, ставни, углы и свет по месту дома. После правок карту надо пересобрать через `--renew`.

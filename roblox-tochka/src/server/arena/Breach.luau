@@ -97,7 +97,9 @@ function Breach.add(part: BasePart)
 	local frame, thick, h, w = Smash.plane(part)
 	local block = part:IsA("Part") and part.Shape == Enum.PartType.Block
 	local long = math.max(h, w)
-	if block and thick <= THICK and math.min(h, w) >= 2.6 and #part:GetChildren() == 0 then
+	-- столешница, полка, лавка: небольшая доска плашмя. Дыр в ней не бывает, ломается целиком
+	local board = kind ~= "stone" and kind ~= "plaster" and long <= 9 and thick <= 0.7 and math.abs(frame.RightVector.Y) > 0.7
+	if block and not board and thick <= THICK and math.min(h, w) >= 2.6 and #part:GetChildren() == 0 then
 		local bank = {
 			frame = frame, thick = thick, y = h / 2, z = w / 2, kind = kind, flat = math.abs(frame.RightVector.Y) > 0.7,
 			hp = TOUGH[kind][1] * math.clamp(thick, 0.35, 3), look = part, solid = part.CanCollide,

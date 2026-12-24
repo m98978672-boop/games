@@ -320,6 +320,25 @@ if DUMP then
 		Engine.step(1 / 60)
 		fs.writeFile(DUMP .. "-" .. name .. ".json", serde.encode("json", require("./dump").gui(playerGui)))
 	end
+	click("Нет, я разберусь")
+	do
+		local Profile = serverRequire(Engine.game:GetService("ServerScriptService").Server.Profile)
+		for _, skin in { "PPSH:Birch", "PPSH:Khokhloma", "PPSH:Signal" } do
+			pcall(Profile.give, player, skin, 1)
+		end
+	end
+	click("Магазин")
+	Engine.step(1 / 5)
+	click("Оружие")
+	Engine.step(1 / 5)
+	fs.writeFile(DUMP .. "-guns.json", serde.encode("json", require("./dump").gui(playerGui)))
+	click("Аукцион")
+	for _ = 1, 40 do
+		Engine.step(1 / 5)
+	end
+	fs.writeFile(DUMP .. "-sale.json", serde.encode("json", require("./dump").gui(playerGui)))
+	click("Оружие")
+	Engine.step(1 / 5)
 	click("Арсенал")
 	for _ = 1, 90 do
 		Engine.step(1 / 60)
