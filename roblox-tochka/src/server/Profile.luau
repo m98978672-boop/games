@@ -34,7 +34,7 @@ local function fresh()
 		class = "Assault", classes = {}, jammer = 1,
 		film = 0, -- до какого времени открыты редкие карты новичка
 		quests = { day = 0, n = {}, closed = 0, streak = 0 }, ideas = { day = 0, votes = {} },
-		gift = { day = 0, row = 0, win = 0 }, luck = {}, tally = {},
+		gift = { day = 0, row = 0, win = 0 }, luck = {}, tally = {}, trained = false,
 	}
 end
 

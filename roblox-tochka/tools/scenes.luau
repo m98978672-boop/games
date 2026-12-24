@@ -248,8 +248,8 @@ return function(Maps)
 		b:mark("Throw", 71, 0, 22)
 		b:box(67, 0, 18, 1.4, 3.6, 30, "concrete")
 		board(74, 34, "ГРАНАТЫ")
-		b:zone("Pit", 46, 20, 18, 18, 0.05, nil, "red")
-		lane(46, 20, 18, 18, "sand")
+		b:zone("Pit", 46, 20, 26, 26, 0.05, nil, "red")
+		lane(46, 20, 26, 26, "sand")
 		cover(b, { { "drum", 42, 26, 0, "Water" }, { "crates", 48, 14, 9 } })
 
 		-- заряд за бетонным блоком

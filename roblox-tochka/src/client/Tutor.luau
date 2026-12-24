@@ -1,8 +1,8 @@
 --[[
-	Обучение новичка. Один раз за всё время, сразу после выбора языка, игра спрашивает, показать ли
-	основы; ответ хранится в профиле, и больше вопроса не будет. Согласился — восемь коротких
-	страниц, а в первом матче тренер по одному просит сделать самое нужное и сам замечает, что
-	сделано. Открыть заново можно в настройках.
+	Обучение новичка. Один раз за всё время, сразу после выбора языка, игра спрашивает, пройти ли полигон;
+	ответ хранится в профиле, и больше вопроса не будет. Согласился — попадает на карту «Полигон»
+	и делает всё сам, шаг за шагом, см. server/arena/Train. Здесь только слова тренера и большая
+	клавиша рядом с ними. Пройти ещё раз можно из настроек.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -18,30 +18,31 @@ local C, F = UI.C, UI.F
 local MID = Enum.TextXAlignment.Center
 local INK = Color3.fromRGB(24, 18, 12)
 
--- { заголовок, вступление, { { клавиша, что делает } } }
-local PAGES = {
-	{ "Ходьба и укрытия", "Стоячего и бегущего видно и слышно дальше всех. Живут те, кто двигается от угла к углу.", {
-		{ "Ctrl", "Бежать. Кончается дыхание — прицел дрожит" }, { "Shift", "Присесть, держать" }, { "C", "Лечь и встать" }, { "Q  E", "Выглянуть из-за угла" }, { "Alt", "Идти тихо: шагов почти не слышно" } } },
-	{ "Стрельба", "Разброс растёт от бега, страха, ран и длинных очередей. Два-три патрона с паузой точнее магазина подряд.", {
-		{ "ЛКМ  ПКМ", "Огонь и прицел" }, { "R", "Перезарядка. Патроны из магазина не пропадают" }, { "T", "Снять или поставить оптику" }, { "L", "Сошки пулемёта: на пол, подоконник, ящик" }, { "X", "Протереть стекло прицела, осмотреть оружие" } } },
-	{ "Закупка", "Магазин открыт перед раундом. Деньги дают за убийства, задания и победы.", {
-		{ "B", "Открыть магазин" }, { "1 … 6", "Полка и товар на ней" }, { "R", "Вернуть последнюю покупку" }, { "400 $", "Набор сапёра: полка 5, правительство, режим с зарядом. Снимает заряд вдвое быстрее" } } },
-	{ "Броня", "Жилет не убавляет урон, а держит или не держит пулю. Пластина закрывает середину груди и спины.", {
-		{ "Грудь", "Пуля остановлена: раны нет, но удар ломает рёбра" }, { "Бока", "У лёгких жилетов здесь только ткань" }, { "Лицо", "Каска закрывает темя и виски, лицо и шея открыты" }, { "Износ", "Каждая пуля крошит пластину. Перед и спина считаются отдельно" } } },
-	{ "Раны", "Здоровье — это не всё: важно, куда попало. Смотрите на фигурку слева внизу.", {
-		{ "H", "Держать: перевязать себя. Останавливает кровь, ставит шину" }, { "Рёбра", "Не вдохнуть и не побежать. Побежите — обломок проткнёт лёгкое" }, { "Лёгкое", "Без повязки вы задохнётесь за минуту" }, { "Глаза", "Осколок в лицо может ослепить на глаз или совсем" } } },
-	{ "Свои и раненые", "Упавший ещё жив. Стрелки на полу приведут к нему.", {
-		{ "F", "Рядом с раненым: перевязать" }, { "X", "Взять раненого и оттащить" }, { "H", "Лежите сами: перевязать себя из последних сил" }, { "V", "Быстрый чат: позвать, предупредить, попросить бинт" } } },
-	{ "Задача раунда", "Мятежники закладывают заряд на точке А или Б, правительство мешает и снимает его. Название режима и цель — вверху экрана.", {
-		{ "F", "Держать у заряда или на точке" }, { "↗ 40 м", "Стрелка вверху показывает, где цель" }, { "Стрелки", "Заблудились в миссии — на полу появится дорога" }, { "Tab", "Кто жив и какой счёт" } } },
-	{ "Ещё пригодится", "Почти всё здесь ломается: стены, стёкла, бочки, магнитолы.", {
-		{ "J", "Фонарик. Видно вам — видно и вас" }, { "4  5  6", "Гранаты. Держите огонь — выдержите запал" }, { "G", "Бросить оружие или заряд" }, { "F", "У магнитолы: следующая песня" }, { "M", "Меню" } } },
+-- Шаг полигона: { клавиша, что сделать, зачем }
+local STEPS: { [string]: { string } } = {
+	Walk = { "W A S D", "Дойдите до жёлтой черты", "Мышь — смотреть. Стрелки на земле ведут к цели" },
+	Sprint = { "Ctrl", "Держите и бегите до красной черты", "Дыхание кончается: чем тяжелее груз, тем быстрее. Запыхавшись, не попадёшь" },
+	Crouch = { "Shift", "Держите и пройдите под проволокой", "Пригнувшись, вы ниже, тише и точнее стреляете" },
+	Prone = { "C", "Лягте и проползите", "Лежачего труднее заметить, и осколки идут над ним. Ещё раз C — встать" },
+	Lean = { "Q  E", "Выгляните из-за бетонной стены", "Видно вас будет только наполовину" },
+	Corner = { "ЛКМ", "Попадите в мишень за углом", "Выглядывая, можно стрелять. Две-три пули с паузой точнее очереди" },
+	Buy = { "B", "Купите любой жилет", "Магазин, полка 5. Пластина держит пулю в середине груди и спины, бока и руки открыты" },
+	Shoot = { "ПКМ", "Прицельтесь и уложите три мишени", "Дальше — мельче. Прицел ходит от дыхания: замрите перед выстрелом" },
+	Reload = { "R", "Перезарядите оружие", "Патроны из неполного магазина не пропадают" },
+	Nade = { "4", "Возьмите гранату и бросьте в красный квадрат", "ПКМ — бросить близко, ЛКМ — далеко. Чем дольше держите, тем короче запал" },
+	Blast = { "C", "Лягте за бетонный блок: сейчас рванёт", "Волна проходит над лежащим. Оглохнете и вы: в ушах звенит, пока слух не вернётся" },
+	Heal = { "H", "Держите, чтобы перевязать руку", "Осколок задел руку. Кровь сама не остановится, а раненая рука водит прицел" },
+	Dark = { "J", "Включите фонарик и пройдите подвал", "Видно вам — видно и вас" },
+	Carry = { "X", "Возьмите раненого и дотащите до красного креста", "Ещё раз X — положить. Долго нести не выйдет: руки устают" },
+	Revive = { "F", "Держите у раненого, чтобы перевязать", "На всё у него несколько минут. На полу к своим ведут такие же стрелки" },
+	Defuse = { "F", "Держите у заряда, чтобы обезвредить", "Минута до взрыва. Чем чаще писк, тем меньше осталось" },
+	Fight = { "ЛКМ", "За стеной двое противников. Выбейте их", "Пистолеты у них настоящие. Гранату, угол и укрытие вы уже знаете" },
+	End = { "OK", "Полигон пройден", "Вы готовы. Возвращаемся в лобби" },
 }
 
 local screen: any
 local coach: any
-local drill = false -- тренер в матче
-local at = 0
+local shownAt = 0
 
 local function save()
 	State.settings.tutor = true
@@ -77,45 +78,17 @@ local function button(parent, x: number, y: number, w: number, text: string, mai
 	end)
 end
 
-local function page(n: number)
-	local p = PAGES[n]
-	local f = sheet(690)
-	UI.text(f, 44, 30, 700, 56, p[1], 42, { FontFace = F.bold })
-	UI.text(f, 776, 38, 160, 40, `{n} / {#PAGES}`, 24, { TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.dim, Raw = true })
-	UI.text(f, 44, 92, 892, 66, p[2], 22, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top })
-	for i, row in p[3] do
-		local y = 176 + (i - 1) * 80
-		local line = UI.box(f, 44, y, 892, 70, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.3 })
-		local chip = UI.box(line, 12, 11, 134, 48, { BackgroundColor3 = C.back })
-		UI.text(chip, 0, 0, 134, 48, row[1], 21, { FontFace = F.bold, TextXAlignment = MID, TextColor3 = C.T })
-		UI.text(line, 168, 0, 710, 70, row[2], 22, { TextWrapped = true })
-	end
-	if n > 1 then
-		button(f, 44, 604, 180, "Назад", false, function()
-			page(n - 1)
-		end)
-	end
-	button(f, 400, 604, 180, "Закрыть", false, close)
-	button(f, 676, 604, 260, if n < #PAGES then "Дальше" else "Понятно, в бой", true, function()
-		if n < #PAGES then
-			page(n + 1)
-		else
-			close()
-		end
-	end)
-end
-
--- Открыть из настроек; тренер тоже начнёт сначала
+-- На полигон. Открывается и из настроек
 function Tutor.open()
-	drill, at = true, 1
-	page(1)
+	close()
+	Net.send("Train")
 end
 
 local function ask()
 	local f = sheet(330)
 	UI.text(f, 0, 36, 980, 56, "Вы здесь впервые?", 42, { FontFace = F.bold, TextXAlignment = MID })
-	UI.text(f, 90, 100, 800, 90, "Можем коротко показать основы: стрельба, броня, раны, закупка, заряд. Займёт минуту, а в первом матче подскажем по ходу дела.", 24, { TextXAlignment = MID, TextWrapped = true, TextColor3 = C.dim })
-	button(f, 120, 226, 350, "Да, показать", true, function()
+	UI.text(f, 90, 100, 800, 90, "На полигоне всё делают руками: бег, стрельба, граната, перевязка, раненый, заряд и первый бой. Около пяти минут.", 24, { TextXAlignment = MID, TextWrapped = true, TextColor3 = C.dim })
+	button(f, 120, 226, 350, "На полигон", true, function()
 		save()
 		Tutor.open()
 	end)
@@ -125,82 +98,51 @@ local function ask()
 	end)
 end
 
--- Тренер: { что сделать, как, выполнено ли }
-local held = nil :: number?
-local function flag(name: string): () -> boolean
-	return function()
-		return State.char ~= nil and State.char:GetAttribute(name) == true
+function Tutor.step(_dt: number)
+	if coach then
+		local on = State.match:GetAttribute("Mode") == "Train" and State.hall() > 0 and coach.id ~= nil
+		coach.frame.Visible = on and not State.menu and not State.buy
+		if not on then
+			coach.id = nil
+		end
+		-- новое задание въезжает слева, чтобы его заметили
+		local k = math.clamp((os.clock() - shownAt) / 0.3, 0, 1)
+		coach.frame.Position = UDim2.new(0, 48 - 60 * (1 - k) ^ 2, 0.5, -150)
 	end
 end
-local STEPS = {
-	{ "Купите жилет", "B — магазин, полка 5", function() return State.vest ~= nil end, "Freeze" },
-	{ "Пробегитесь", "Ctrl и вперёд", flag("Sprint") },
-	{ "Присядьте", "Shift, держать", flag("Crouch") },
-	{ "Выгляните", "Q или E у угла", function() return math.abs(State.attr("Lean")) > 0.3 end },
-	{ "Лягте и встаньте", "C", flag("Prone") },
-	{ "Прицельтесь", "Правая кнопка мыши", function() return State.aimK > 0.8 end },
-	{ "Выстрелите", "Левая кнопка мыши", function()
-		local mag = State.item and State.item.mag
-		local shot = held ~= nil and mag ~= nil and mag < held
-		held = mag
-		return shot
-	end },
-	{ "Перезарядитесь", "R", function() return State.attr("ReloadAt") > 0 end },
-	{ "Включите фонарик", "J. Ещё раз J — выключить", flag("Torch") },
-}
-local shownAt, doneAt = 0, 0
 
-function Tutor.step(_dt: number)
-	if not coach then
-		return
-	end
-	local s = STEPS[at]
-	if not drill or not s or not State.alive or State.menu then
-		coach.frame.Visible = false
-		return
-	end
-	local now = os.clock()
-	if doneAt > 0 then
-		if now - doneAt > 0.9 then
-			at, doneAt, shownAt, held = at + 1, 0, now, nil
-			drill = at <= #STEPS
-		end
-		return
-	end
-	if s[4] and State.current() ~= s[4] and not s[3]() then
-		coach.frame.Visible = false
-		if at == 1 then
-			at, shownAt = 2, now
-		end
-		return
-	end
-	if shownAt == 0 or not coach.frame.Visible then
-		shownAt = now
-	end
-	coach.frame.Visible = not State.buy
-	coach.title.Text = `{at}/{#STEPS}  {Lang.t(s[1])}`
-	coach.body.Text = Lang.t(s[2])
-	coach.stripe.BackgroundColor3 = C.T
-	if s[3]() then
-		doneAt = now
+local function show(id: string, n: number, all: number)
+	if id == "Good" then
 		coach.stripe.BackgroundColor3 = C.good
-		coach.body.Text = Lang.t("Готово")
+		coach.title.Text = `{n}/{all}  {Lang.t("Готово")}`
 		Audio.ui("soft")
-	elseif now - shownAt > 45 then -- не до уроков: не настаиваем
-		at, shownAt, held = at + 1, now, nil
-		drill = at <= #STEPS
+		return
 	end
+	local s = STEPS[id]
+	if not s then
+		return
+	end
+	coach.id, shownAt = id, os.clock()
+	coach.stripe.BackgroundColor3 = C.T
+	coach.key.Text = Lang.t(s[1])
+	coach.title.Text = `{n}/{all}  {Lang.t(s[2])}`
+	coach.body.Text = Lang.t(s[3])
+	coach.fill.Size = UDim2.new((n - 1) / math.max(1, all), 0, 0, 4)
 end
 
 function Tutor.start()
 	local root = UI.screen("Coach", 12, 760)
-	local f = UI.box(root, 48, 0, 420, 84, { Position = UDim2.new(0, 48, 0.5, -124), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.2, Visible = false })
+	local f = UI.box(root, 48, 0, 560, 132, { Position = UDim2.new(0, 48, 0.5, -150), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.15, Visible = false })
+	local chip = UI.box(f, 20, 22, 108, 84, { BackgroundColor3 = C.raised })
 	coach = {
 		frame = f,
-		stripe = UI.box(f, 0, 0, 5, 84, { BackgroundColor3 = C.T }),
-		title = UI.text(f, 22, 8, 390, 34, "", 25, { FontFace = F.bold, Raw = true }),
-		body = UI.text(f, 22, 42, 390, 30, "", 20, { TextColor3 = C.dim, Raw = true }),
+		stripe = UI.box(f, 0, 0, 5, 132, { BackgroundColor3 = C.T }),
+		key = UI.text(chip, 0, 0, 108, 84, "", 28, { FontFace = F.bold, TextXAlignment = MID, TextColor3 = C.T, TextWrapped = true, Raw = true }),
+		title = UI.text(f, 146, 12, 400, 54, "", 22, { FontFace = F.bold, TextWrapped = true, Raw = true }),
+		body = UI.text(f, 146, 66, 400, 58, "", 17, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Raw = true }),
+		fill = UI.box(f, 0, 128, 0, 4, { BackgroundColor3 = C.good }),
 	}
+	Net.on("Task", show)
 	task.spawn(function()
 		while not Poll.ready do
 			task.wait(0.3)

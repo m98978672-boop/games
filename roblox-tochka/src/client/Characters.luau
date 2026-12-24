@@ -21,6 +21,7 @@ local FX = require(script.Parent.FX)
 local Tracers = require(script.Parent.Tracers)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Wounds = require(script.Parent.Wounds)
+local Ride = require(script.Parent.Ride)
 
 local Characters = {}
 local actors: { [Model]: any } = {}
@@ -202,14 +203,15 @@ local function animate(actor, dt: number)
 		return if type(v) == "number" then v else 0
 	end
 	local own = char == State.char
-	local vel = root.AssemblyLinearVelocity
+	local ride = Ride.of(char)
+	local vel = if ride then ride.cf.LookVector * ride.speed else root.AssemblyLinearVelocity
 	local flat = Vector3.new(vel.X, 0, vel.Z)
 	local now = os.clock()
 	local k = math.min(1, dt * 11)
 
 	actor.speed += (flat.Magnitude - actor.speed) * math.min(1, dt * 14)
 	if flat.Magnitude > 0.6 then
-		local dir = root.CFrame:VectorToObjectSpace(flat.Unit)
+		local dir = (if ride then ride.cf else root.CFrame):VectorToObjectSpace(flat.Unit)
 		actor.dir = actor.dir:Lerp(Vector3.new(dir.X, 0, dir.Z), k)
 	end
 	local out = attr("Out") > 0
@@ -258,7 +260,10 @@ local function animate(actor, dt: number)
 			if hurt > 0.25 then
 				loud *= if before % 2 == 0 then 1.25 else 0.6
 			end
-			local foot = root.Position - Vector3.new(0, 2.8, 0)
+			local foot = (if ride then ride.cf.Position else root.Position) - Vector3.new(0, 2.8, 0)
+			if ride and foot.Y - (root.Position.Y - 2.8) > 0.7 then
+				kind = "metal" -- ещё в салоне
+			end
 			Audio.step(kind, if own then nil else foot, loud)
 			if kind == "water" then
 				Water.splash(foot, 0.25 + loud * 0.3)
@@ -355,6 +360,7 @@ local function animate(actor, dt: number)
 		phase = actor.phase,
 		t = now + actor.seed,
 		crouch = actor.crouch,
+		sit = if ride then ride.sit else nil,
 		down = actor.down,
 		lean = actor.lean,
 		back = if out then 1 else nil,
@@ -371,6 +377,12 @@ local function animate(actor, dt: number)
 		aid = if out and work == "Aid" then math.clamp((workspace:GetServerTimeNow() - attr("BusyAt")) / math.max(0.5, attr("BusyLen")), 0, 1) else nil,
 		gun = if gunId and gunId ~= "" and not out and not working then GunModels.points(gunId) else nil,
 	})
+	if ride then -- тело едет в автобусе, а корень уже на обочине
+		local off = root.CFrame:ToObjectSpace(ride.cf)
+		for name, cf in pose do
+			pose[name] = off * cf
+		end
+	end
 	local sway = if actor.sway and now < actor.swayUntil then actor.sway else nil
 	actor.sway = sway
 	local bent = Wounds.bent(char, actor.speed, actor.phase)

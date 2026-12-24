@@ -37,6 +37,7 @@ local active = {}
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.CollisionGroup = "Bullets"
+Bullets.touched = function(_part) end -- попал в мишень полигона
 function Bullets.setIgnore(list: { Instance })
 	params.FilterDescendantsInstances = list
 end
@@ -136,6 +137,9 @@ local function advance(b, dt: number)
 		elseif wall then
 			local force = b.def.Damage * b.energy
 			local vessel = Tanks.of(wall.Instance)
+			if wall.Instance.Name == "Target" then
+				Bullets.touched(wall.Instance)
+			end
 			if Smash.hit(wall.Instance, wall.Position, dir, force) or Breach.bullet(wall.Instance, wall.Position, dir, force, b.def.Class) then
 				Bullets.broke(b.ent)
 			end

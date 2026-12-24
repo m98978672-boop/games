@@ -58,6 +58,15 @@ end
 
 -- Ранение ------------------------------------------------------------------------------
 
+-- Положить раненого сразу: обучение
+function Care.lay(ent, len: number)
+	ent.out, ent.stable = os.clock() + len, true
+	ent.hp, ent.bleed, ent.aidAt = C.Finish, 0, math.huge
+	mark(ent, "Stable", true)
+	mark(ent, "HP", ent.hp)
+	mark(ent, "Out", workspace:GetServerTimeNow() + len)
+end
+
 -- true — боец упал, но ещё жив
 local function fall(ent, info, overkill: number): boolean
 	if ent.out or overkill > 60 or #Entities.living(ent.team) < 2 then

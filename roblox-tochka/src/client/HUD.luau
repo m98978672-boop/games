@@ -69,7 +69,7 @@ local function stepTop()
 	top.scoreT.Text = tostring(match:GetAttribute("ScoreT") or 0)
 	top.scoreG.Text = tostring(match:GetAttribute("ScoreG") or 0)
 	top.time.TextColor3 = if phase == "Live" and (left < 15 or bomb == "Planted") then C.red else C.text
-	top.time.Text = if phase == "Live" and bomb == "Planted" then Lang.t("ЗАРЯД") else UI.clock(left)
+	top.time.Text = if phase == "Live" and bomb == "Planted" then Lang.t("ЗАРЯД") else if match:GetAttribute("Mode") == "Train" then "" else UI.clock(left)
 	local t, g = match:GetAttribute("AliveT") or 0, match:GetAttribute("AliveG") or 0
 	local size = match:GetAttribute("Size") or Config.Bots.TeamSize
 	top.many.Visible = size > 8 -- пятнадцать точек не прочесть, пишем числом
@@ -125,6 +125,8 @@ local function stepTop()
 			text = if waves > 0 and at > 0 then Lang.f("Подкрепление через %s, осталось %d", UI.clock(at - State.now()), waves) else Lang.t("Подкреплений больше не будет")
 			bar = match:GetAttribute("Hold") or 0
 			color = C.T
+		elseif mode.Id == "Train" then
+			text = "Полигон"
 		elseif mode.Id == "Hold" then
 			local by = match:GetAttribute("HoldBy")
 			bar = match:GetAttribute("Hold") or 0

@@ -103,10 +103,12 @@ local function flash(n)
 	end
 end
 
+Nades.boom = function(_pos) end
 local function burst(n)
 	local kind = n.def.Kind
 	Room.all("NadeEnd", n.id, kind, n.pos, n.def.Radius)
 	if kind == "Frag" then
+		Nades.boom(n.pos)
 		Damage.blast(n.pos + Vector3.new(0, 0.4, 0), n.def.Radius, n.def.Damage, n.owner, n.def)
 	elseif kind == "Flash" then
 		flash(n)

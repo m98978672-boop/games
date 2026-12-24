@@ -30,7 +30,7 @@ local TOUGH = { stone = { 290, 1 }, plaster = { 150, 1.1 }, wood = { 85, 1.2 }, 
 local CHIP = { stone = 1, plaster = 1.7, wood = 1.5, metal = 0.15, plastic = 1.6, cloth = 1.4 }
 -- какая доля урона пули идёт в стену
 local BITE = { MG = 1, Rifle = 0.5, AR = 0.22, Shotgun = 0.12, SMG = 0.08, Pistol = 0.05 }
-local SKIP = { Building = true, Floor = true, Barrier = true, Epitaph = true }
+local SKIP = { Building = true, Floor = true, Barrier = true, Epitaph = true, Bus = true, BusWheel = true, BusDoor = true, Target = true }
 local SOUND = { Stereo = true, MusicBox = true }
 
 local rng = Random.new()

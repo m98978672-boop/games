@@ -13,6 +13,7 @@ local Spring = require(Shared.Spring)
 local Pose = require(Shared.Pose)
 local Vitals = require(Shared.Vitals)
 local State = require(script.Parent.State)
+local Ride = require(script.Parent.Ride)
 
 local Cam = {}
 Cam.menuCF = CFrame.new(0, 600, 0)
@@ -105,7 +106,8 @@ local function firstPerson(dt: number, camera: Camera)
 
 	local char = State.char
 	local bob = if settings.bob then 1 else 0.25
-	local run = math.clamp(State.speed / 14, 0, 1.3) * (1 - State.aimK * 0.7) * bob
+	local ride = Ride.of(char)
+	local run = math.clamp((if ride then ride.speed else State.speed) / 14, 0, 1.3) * (1 - State.aimK * 0.7) * bob
 	local sin, cos = math.sin(State.phase), math.cos(State.phase)
 	local legL, legR = State.attr("LegL"), State.attr("LegR")
 	local limp = (legL * math.max(0, -cos) + legR * math.max(0, cos)) * math.min(run * 1.6, 1)
@@ -151,7 +153,7 @@ local function firstPerson(dt: number, camera: Camera)
 	stoop += (low - stoop) * math.min(1, dt * 7)
 	local eye = Pose.eye(math.max(State.crouchK, stoop * 0.9), State.downK)
 	local side = State.leanK * (1 - math.clamp(State.downK - 1, 0, 1) * 0.6)
-	local at = root.Position + Vector3.new(0, eye.Y + stepOff + dip.p * 0.22 - limp * 0.2 - math.abs(cos) * 0.07 * run - math.abs(side) * 0.18, 0) + CFrame.Angles(0, State.yaw, 0).RightVector * (side * 0.9)
+	local at = (if ride then ride.cf.Position - Vector3.new(0, ride.sit * 0.95, 0) else root.Position) + Vector3.new(0, eye.Y + stepOff + dip.p * 0.22 - limp * 0.2 - math.abs(cos) * 0.07 * run - math.abs(side) * 0.18, 0) + CFrame.Angles(0, State.yaw, 0).RightVector * (side * 0.9)
 	local cf = CFrame.new(at)
 		* CFrame.Angles(0, State.yaw, 0)
 		* CFrame.new(sin * 0.05 * run, 0, -0.22)
@@ -255,7 +257,9 @@ local function spectate(dt: number, camera: Camera)
 	local crouch = if char:GetAttribute("Crouch") then 1 else 0
 	local down = if Vitals.isOut(char) or Vitals.isCrawling(char) or char:GetAttribute("Prone") then 2 elseif Vitals.isDown(char) then 1 else 0
 	spectator.lean = (spectator.lean or 0) + ((char:GetAttribute("Lean") or 0) - (spectator.lean or 0)) * k
-	camera.CFrame = CFrame.new(root.Position + Vector3.new(0, Pose.eye(crouch, down).Y, 0) + root.CFrame.RightVector * spectator.lean * 0.9) * CFrame.Angles(0, spectator.yaw, 0) * CFrame.new(0, 0, -0.1) * CFrame.Angles(spectator.pitch, 0, spectator.lean * -0.17)
+	local ride = Ride.of(char)
+	local stand = if ride then ride.cf.Position - Vector3.new(0, ride.sit * 0.95, 0) else root.Position
+	camera.CFrame = CFrame.new(stand + Vector3.new(0, Pose.eye(crouch, down).Y, 0) + root.CFrame.RightVector * spectator.lean * 0.9) * CFrame.Angles(0, spectator.yaw, 0) * CFrame.new(0, 0, -0.1) * CFrame.Angles(spectator.pitch, 0, spectator.lean * -0.17)
 	camera.FieldOfView += (State.settings.fov - camera.FieldOfView) * math.min(1, dt * 8)
 end
 

@@ -495,6 +495,290 @@ if process.args[7] == "kamikaze" then -- владелец выбрал «Кам�
 		return "Kamikaze", 1
 	end
 end
+-- Обучение и приезд на автобусе: отдельные прогоны, обычного матча за ними нет
+if MODE == "Train" or process.args[7] == "ride" then
+	local bad = 0
+	local function check(name, ok, info)
+		print("  " .. (if ok then "да  " else "НЕТ "), name, info or "")
+		bad += if ok then 0 else 1
+	end
+	local function run(sec, each)
+		local stop = Engine.time + sec
+		while Engine.time < stop do
+			if each and each() then
+				return true
+			end
+			Engine.step(1 / 40)
+		end
+		return false
+	end
+	if MODE ~= "Train" then
+		net.Search:FireServer(MODE, { MAP }, "G", "")
+		run(60, function()
+			return match:GetAttribute("Phase") == "Freeze" and State.alive
+		end)
+		local Ride = clientRequire(clientFolder:FindFirstChild("Ride"))
+		local function bus()
+			for _, d in State.map().Geometry:GetDescendants() do
+				if d._name == "Bus" then
+					return d
+				end
+			end
+			return nil
+		end
+		run(0.3)
+		local body, home = bus(), State.root.Position
+		local start = body.Position
+		local eye = Engine.workspace.CurrentCamera.CFrame.Position
+		check("сидит в автобусе", Ride.of(State.char) ~= nil and Ride.of(State.char).sit == 1, tostring(eye))
+		check("автобус далеко от остановки", (eye - home).Magnitude > 60, (eye - home).Magnitude)
+		local far, seats = 0, {}
+		for _, ent in server.Entities.living("G") do
+			seats[ent.char:GetAttribute("Seat")] = true
+			far = math.max(far, (Ride.of(ent.char).cf.Position - eye).Magnitude)
+		end
+		check("все пятеро внутри на своих местах", #seats == 5 and far < 16, far)
+		local pelvis = State.char:FindFirstChild("LowerTorso")
+		run(3)
+		check("едет", (body.Position - start).Magnitude > 30, (body.Position - start).Magnitude)
+		if DUMP then
+			fs.writeFile(DUMP .. "-ride1.json", serde.encode("json", require("./dump").world(Engine)))
+		end
+		local last, jump = Engine.workspace.CurrentCamera.CFrame.Position, 0
+		local outAt = {}
+		run(13.2, function()
+			local p = Engine.workspace.CurrentCamera.CFrame.Position
+			jump = math.max(jump, (p - last).Magnitude)
+			last = p
+			for _, ent in server.Entities.living("G") do
+				local r = Ride.of(ent.char)
+				if r and r.sit < 0.5 and r.cf.Position.Y < ent.root.Position.Y + 0.3 and not outAt[ent] then
+					outAt[ent] = Engine.time
+					if DUMP and next(outAt, next(outAt)) and not Engine.shot then
+						Engine.shot = true
+						fs.writeFile(DUMP .. "-ride2.json", serde.encode("json", require("./dump").world(Engine)))
+					end
+				end
+			end
+			return match:GetAttribute("Phase") == "Live"
+		end)
+		local n = 0
+		for _ in outAt do
+			n += 1
+		end
+		check("вышли все", n == 5, n)
+		check("камера не прыгает", jump < 1.2, jump)
+		run(1)
+		check("дальше ходит сам", Ride.of(State.char) == nil and not State.root.Anchored and (Engine.workspace.CurrentCamera.CFrame.Position - State.root.Position).Magnitude < 4 and not State.char:GetAttribute("Frozen"))
+		check("автобус на остановке", (body.Position - server.World.points.BusStop.Position).Magnitude < 14)
+		check("сервер бойца не двигал", (State.root.Position - home).Magnitude < 3, (State.root.Position - home).Magnitude)
+	else
+		local tasks, seen = {}, {}
+		local latest = ""
+		net.Task.OnClientEvent:Connect(function(id)
+			if id ~= "Good" then
+				latest = id
+				table.insert(tasks, id)
+			end
+		end)
+		net.Train:FireServer()
+		run(30, function()
+			return latest == "Walk" and State.alive
+		end)
+		check("полигон открылся", latest == "Walk" and State.hall() == 1, latest)
+		local me = server.Entities.byPlayer[player]
+		local P = server.World.points
+		local function walk(name, reach, keys)
+			local goal = P[name].Position
+			local path = server.Nav.path(me.root.Position, goal + Vector3.new(0, 2, 0)) or { goal }
+			local i, stop = 1, Engine.time + 40
+			for _, k in keys or {} do
+				key(k, true)
+			end
+			local hum = State.char:FindFirstChildOfClass("Humanoid")
+			while Engine.time < stop and State.alive do
+				local d = path[i] - State.root.Position
+				local flat = Vector3.new(d.X, 0, d.Z)
+				if flat.Magnitude < 1.6 then
+					i += 1
+					if not path[i] then
+						break
+					end
+				else
+					State.yaw = math.atan2(-flat.X, -flat.Z)
+					hum:Move(flat.Unit)
+				end
+				Engine.step(1 / 40)
+				local g = goal - State.root.Position
+				if Vector3.new(g.X, 0, g.Z).Magnitude < (reach or 3) then
+					break
+				end
+			end
+			hum:Move(Vector3.new())
+			for _, k in keys or {} do
+				key(k, false)
+			end
+		end
+		local function step(id, fn, limit)
+			if not run(3, function()
+				return latest == id
+			end) then
+				check("шаг " .. id, false, "сейчас " .. latest)
+				return
+			end
+			run(0.3)
+			fn()
+			local ok = run(limit or 3, function()
+				return latest ~= id
+			end)
+			check("шаг " .. id, ok, ("HP %.0f"):format(me.hp))
+		end
+		local function aim(pos)
+			local d = pos - State.eye
+			State.yaw = math.atan2(-d.X, -d.Z)
+			State.pitch = math.atan2(d.Y, math.sqrt(d.X * d.X + d.Z * d.Z))
+		end
+		local function shootAt(name)
+			local goal = P[name].Position + Vector3.new(0, 2.6, 0)
+			for _ = 1, 8 do
+				aim(goal)
+				run(0.35)
+				aim(goal)
+				mouse(1, true)
+				run(0.06)
+				mouse(1, false)
+				run(0.2)
+			end
+		end
+		step("Walk", function()
+			walk("Walk")
+		end)
+		step("Sprint", function()
+			walk("Sprint", 3, { "LeftControl" })
+		end)
+		step("Crouch", function()
+			walk("Crouch", 3, { "LeftShift" })
+		end)
+		step("Prone", function()
+			tap("C")
+			run(0.6)
+			walk("Prone")
+			tap("C")
+			run(0.8)
+		end)
+		step("Lean", function()
+			walk("Lean")
+			key("E", true)
+			run(1.5)
+			key("E", false)
+		end)
+		step("Corner", function()
+			State.yaw = -math.pi / 2
+			walk("Corner", 12)
+			shootAt("Corner")
+		end)
+		step("Buy", function()
+			walk("Shop")
+			net.Buy:FireServer("PASGT")
+		end)
+		step("Shoot", function()
+			mouse(2, true)
+			for _, n in { "Mark1", "Mark2", "Mark3" } do
+				shootAt(n)
+			end
+			mouse(2, false)
+		end)
+		step("Reload", function()
+			tap("R")
+			run(4)
+		end)
+		step("Nade", function()
+			walk("Throw", 3)
+			run(0.5)
+			local pit = server.World.zones.Pit.cf.Position
+			for _ = 1, 3 do
+				tap("Four")
+				run(1)
+				aim(pit + Vector3.new(0, 6, 0))
+				mouse(2, true)
+				run(0.3)
+				mouse(2, false)
+				if run(6, function()
+					return latest ~= "Nade"
+				end) then
+					break
+				end
+			end
+		end, 8)
+		local deaf = 0
+		step("Blast", function()
+			walk("Down", 3)
+			run(8.5) -- первый раз не лёг
+			check("стоя накрывает, просят повторить", latest == "Blast" and me.alive, ("HP %.0f"):format(me.hp))
+			deaf = State.attr("Deaf")
+			tap("C")
+			run(14, function()
+				return latest ~= "Blast"
+			end)
+			tap("C")
+			run(1)
+		end)
+		check("оглох", deaf > 0.2, deaf)
+		step("Heal", function()
+			key("H", true)
+			run(6)
+			key("H", false)
+		end)
+		step("Dark", function()
+			tap("J")
+			run(0.3)
+			walk("Light", 3)
+			tap("J")
+		end)
+		step("Carry", function()
+			walk("Mate", 3)
+			aim(P.Mate.Position + Vector3.new(0, 1, 0))
+			run(0.4)
+			tap("X")
+			run(1)
+			walk("Med", 2)
+			tap("X")
+			run(1.2)
+		end)
+		step("Revive", function()
+			aim(P.Med.Position)
+			key("F", true)
+			run(6)
+			key("F", false)
+		end)
+		step("Defuse", function()
+			walk("Charge", 3)
+			key("F", true)
+			run(12)
+			key("F", false)
+		end)
+		step("Fight", function()
+			-- сначала гибнет: должен встать у последней точки и попробовать снова
+			me.hp = 1
+			server.Damage.apply(me, { amount = 500, cause = "Bullet", zone = "Head", part = "Head", dir = Vector3.new(1, 0, 0), pos = me.root.Position })
+			run(5)
+			check("после гибели встал снова", me.alive and State.alive and latest == "Fight")
+			for _, ent in server.Entities.list do
+				if ent.team == "T" then
+					server.Damage.apply(ent, { amount = 500, attacker = me, cause = "Bullet", zone = "Head", part = "Head", dir = Vector3.new(1, 0, 0), pos = ent.root.Position })
+				end
+			end
+		end)
+		check("полигон пройден", latest == "End", table.concat(tasks, " "))
+		run(12)
+		check("вернулся в лобби", State.hall() == 0 and not State.alive)
+	end
+	for text, n in Engine.warnings do
+		print("  предупреждение ×" .. n .. ": " .. text)
+	end
+	print(("ИТОГ %s/%s: проверок не прошло %d, ошибок %d"):format(MAP, MODE, bad, Engine.errorCount))
+	process.exit(if bad + Engine.errorCount > 0 then 1 else 0)
+end
 net.Search:FireServer(MODE, { MAP }, if process.args[7] == "kamikaze" or process.args[7] == "real" then "G" else "Auto", "")
 
 -- Поведение игрока ----------------------------------------------------------------------------------
@@ -864,14 +1148,7 @@ if process.args[7] == "real" then
 	end
 	check("после языка спросили про обучение", tutor ~= nil, `{State.settings.tutor} {clientRequire(clientFolder:FindFirstChild("Poll")).ready}`)
 	if tutor then
-		press(tutor, "Да, показать")
-		run(0.2)
-		local pages = 1
-		while gui:FindFirstChild("Tutor") and press(gui.Tutor, "Дальше") do
-			pages += 1
-			run(0.1)
-		end
-		check("страницы листаются", pages == 8 and press(gui.Tutor, "Понятно, в бой") and gui:FindFirstChild("Tutor") == nil, pages)
+		check("предлагают полигон, можно отказаться", press(tutor, "Нет, я разберусь") and gui:FindFirstChild("Tutor") == nil)
 		run(1)
 		check("второй раз не спросят", serverRequire(serverFolder:FindFirstChild("Profile")).get(player).settings.tutor == true and State.settings.tutor)
 	end

@@ -15,6 +15,7 @@ local World = {}
 World.id = nil :: string?
 World.model = nil :: Model?
 World.zones = {} :: { [string]: { cf: CFrame, size: Vector3 } }
+World.points = {} :: { [string]: CFrame } -- места сцены: остановка, шаги обучения
 World.dark = {} :: { Vector3 } -- середины участков, где свет не горит
 local DARK = 30
 local clock = 12
@@ -55,7 +56,7 @@ function World.unload()
 	end
 	Nav.clear()
 	World.id = nil
-	World.zones = {}
+	World.zones, World.points = {}, {}
 	World.spawns = { T = {}, G = {} }
 end
 
@@ -216,6 +217,8 @@ function World.load(id: string)
 				table.insert(World.spawns.G, mark.CFrame)
 			elseif kind == "Zone" then
 				World.zones[mark.Name] = { cf = mark.CFrame, size = mark.Size }
+			elseif kind == "Point" then
+				World.points[mark.Name] = mark.CFrame
 			end
 		end
 	end
@@ -238,7 +241,7 @@ function World.load(id: string)
 	World.model = model
 	World.id = id
 	table.clear(boxes)
-	if Maps.get(id).Main ~= "Duel" then -- в дуэли слушают шаги
+	if Maps.get(id).Main ~= "Duel" and Maps.get(id).Main ~= "Train" then -- в дуэли слушают шаги
 		local ignore = RaycastParams.new()
 		ignore.FilterType = Enum.RaycastFilterType.Exclude
 		ignore.FilterDescendantsInstances = { Room.Characters :: Instance, markers :: Instance }

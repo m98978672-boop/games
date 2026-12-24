@@ -61,6 +61,7 @@ export type State = {
 	phase: number?, -- фаза шага
 	t: number?, -- время, для дыхания и дрожи
 	crouch: number?,
+	sit: number?, -- 0…1, сидит на сиденье автобуса
 	down: number?, -- 1 — сбит с ног и сидит, 2 — лежит
 	back: number?, -- 1 — лежит на спине, иначе ползёт на животе
 	air: number?,
@@ -125,6 +126,12 @@ function Pose.solve(s: State): { [string]: CFrame }
 		* CF(0, 0.25, 0)
 		* ANG(-lean * 0.65 + pitch * 0.32 * (1 - sprint) + down * 0.14 + breath, stance * 0.65 - sinP * 0.16 * run, -roll * 0.6)
 		* CF(0, 0.75, 0)
+	local sit = smooth(s.sit or 0)
+	if sit > 0 then -- таз на подушке, спина чуть откинута
+		local low = CF(0, GROUND + 1.2, 0.25) * ANG(0.06, 0, 0)
+		lower = lower:Lerp(low, sit)
+		upper = upper:Lerp(low * CF(0, 0.25, 0) * ANG(0.05 + breath, 0, 0) * CF(0, 0.75, 0), sit)
+	end
 	local side = (s.lean or 0) * (1 - down)
 	if side ~= 0 then
 		-- выглядывает: корпус ломается в поясе, таз уходит в другую сторону, голова остаётся ровной
@@ -318,6 +325,9 @@ function Pose.solve(s: State): { [string]: CFrame }
 			-- Сел на землю: одна нога вытянута, другая согнута
 			local target = if sign < 0 then V3(-0.62, GROUND + ANKLE, -1.5) else V3(0.55, GROUND + ANKLE, -0.92)
 			foot = foot:Lerp(target, smooth(down))
+		end
+		if sit > 0 then
+			foot = foot:Lerp(V3(sign * 0.55, GROUND + ANKLE, -1.05), sit)
 		end
 		if lie > 0 then
 			-- упирается целой ногой, вторая вытянута

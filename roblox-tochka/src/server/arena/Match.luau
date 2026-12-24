@@ -38,6 +38,7 @@ local Gate = require(Server.Parent.Gate)
 local Learn = require(Server.Learn)
 local Caller = require(Server.Caller)
 local Torch = require(Server.Torch)
+local Train = require(Server.Train)
 
 local Match = {}
 local M = Config.Match
@@ -292,12 +293,27 @@ local function playRound(mode: string, round: number)
 	spawnAll()
 	countAlive()
 	Bots.length = rules.time
-	buyUntil = os.clock() + M.FreezeTime + 14
+	-- на карте с автобусом закупка длится, пока правительство едет и выходит; едут все и видят это одинаково
+	local ride = (Maps.get(World.id) or {} :: any).Ride
+	local freeze = ride or M.FreezeTime
+	if ride then
+		local seat = 0
+		for _, human in { true, false } do -- живым игрокам — места у двери
+			for _, ent in Entities.living("G") do
+				if (ent.player ~= nil) == human then
+					seat += 1
+					ent.char:SetAttribute("Seat", seat)
+				end
+			end
+		end
+	end
+	state:SetAttribute("RideAt", if ride then workspace:GetServerTimeNow() else 0)
+	buyUntil = os.clock() + freeze + 14
 	Drones.round(round, rules.drones and not rules.waves)
-	state:SetAttribute("BuyTill", workspace:GetServerTimeNow() + M.FreezeTime + 14)
+	state:SetAttribute("BuyTill", workspace:GetServerTimeNow() + freeze + 14)
 	state:SetAttribute("WaveAt", 0)
 	state:SetAttribute("Waves", if rules.waves then #rules.waves else 0)
-	setPhase("Freeze", M.FreezeTime)
+	setPhase("Freeze", freeze)
 	if mode == "Bomb" then
 		local squad = Entities.living("T")
 		if #squad > 0 then
@@ -307,7 +323,7 @@ local function playRound(mode: string, round: number)
 		Objective.layCase()
 	end
 	botsBuy()
-	local thaw = os.clock() + M.FreezeTime
+	local thaw = os.clock() + freeze
 	while os.clock() < thaw and not again do
 		task.wait(0.1)
 	end
@@ -467,6 +483,54 @@ local function cleanUp()
 	state:SetAttribute("Alone", false)
 end
 
+-- Обучение: один боец, ни раундов, ни закупки по часам, ни проигрыша
+local function playTraining()
+	local ent = nil
+	for _, one in Entities.list do
+		ent = ent or one.player and one
+	end
+	if not ent then
+		return
+	end
+	ent.team, ent.money, ent.class, ent.level = "G", 5000, "Assault", 1
+	Arsenal.reset(ent)
+	Entities.sync(ent)
+	task.wait(M.LoadTime)
+	Objective.start("Elim")
+	Arsenal.refill(ent)
+	ent.outfit = Profile.outfit(ent)
+	if not ent.player.Parent or Entities.byPlayer[ent.player] ~= ent then
+		return
+	end
+	Fighter.spawn(ent, World.spawns.G[1])
+	Fighter.freeze(ent, false)
+	Arsenal.best(ent)
+	buyUntil = math.huge
+	state:SetAttribute("BuyTill", workspace:GetServerTimeNow() + 7200)
+	state:SetAttribute("RideAt", 0)
+	state:SetAttribute("Round", 1)
+	Damage.Active, Arsenal.canFire, Objective.live = true, true, true
+	Bots.length, Bots.startedAt = 1800, os.clock()
+	setPhase("Live", 0)
+	local stop = os.clock() + 2400
+	local function here(): boolean
+		countAlive()
+		return Entities.byPlayer[ent.player] == ent and ent.player.Parent ~= nil and not again and os.clock() < stop
+	end
+	if Train.run(ent, here) then
+		local data = Profile.get(ent.player)
+		if data and not data.trained then -- награда одна за всё время
+			data.trained = true
+			Shop.pay(ent, Config.Shop.First)
+		end
+		local till = os.clock() + 7
+		while os.clock() < till and here() do
+			task.wait(0.2)
+		end
+	end
+	buyUntil = 0
+end
+
 local function playMatch(map: string, mode: string)
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Mode", mode)
@@ -485,6 +549,10 @@ local function playMatch(map: string, mode: string)
 		ent.kept = false
 		ent.kills, ent.deaths, ent.assists, ent.heads = 0, 0, 0, 0
 		assign(ent)
+	end
+	if mode == "Train" then
+		playTraining()
+		return
 	end
 	local pair = rules.size == 1 and #Room.players > 1
 	task.wait(M.LoadTime)
@@ -553,7 +621,7 @@ end
 
 -- Свободные места: столько живых игроков ещё можно пустить
 function Match.free(): number
-	return if running and state:GetAttribute("Phase") ~= "MatchEnd" then rules.size * 2 - #Room.players else 0
+	return if running and state:GetAttribute("Phase") ~= "MatchEnd" and state:GetAttribute("Mode") ~= "Train" then rules.size * 2 - #Room.players else 0
 end
 
 function Match.busy(): boolean
@@ -810,6 +878,8 @@ function Match.start()
 	Drones.downed = function(ent)
 		Tasks.did(ent, "Drone")
 	end
+	Bullets.touched = Train.touched
+	Nades.boom = Train.boom
 	Bullets.broke = function(ent)
 		Tasks.did(ent, "Smash")
 	end

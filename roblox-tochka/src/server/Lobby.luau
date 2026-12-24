@@ -126,7 +126,7 @@ end
 -- Просьба игрока или другого сервера: всё лишнее и недоступное отбрасываем
 local function sane(player: Player, mode: any, maps: any, team: any, code: any): Seek?
 	local def = Maps.Modes[mode]
-	if not def then
+	if not def or def.Hidden then
 		return nil
 	end
 	local pool = {}
@@ -494,6 +494,17 @@ function Lobby.start()
 					join(player, hall, "Auto")
 				end
 			end
+		end
+	end)
+	-- Обучение: свой зал и своя карта, ждать никого не нужно
+	AntiCheat.bind("Train", { rate = 0.5, burst = 2, args = {} }, function(player)
+		if Gate.where[player] then
+			return
+		end
+		seeks[player] = nil
+		show(player)
+		if not start("Train", "Range", { player }) then
+			Net.to(player, "Announce", "Полигон занят", "Все площадки сервера заняты: попробуйте чуть позже", "Deny")
 		end
 	end)
 	AntiCheat.bind("Leave", { rate = 1, burst = 3, args = {} }, leave)

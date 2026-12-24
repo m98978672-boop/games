@@ -170,6 +170,18 @@ function Objective.start(mode: string)
 	end
 end
 
+-- Обучение: взведённый заряд уже лежит. toy — только пищит, взорвёт его тот, кто положил
+function Objective.prime(pos: Vector3, len: number, toy: boolean?)
+	Objective.start("Bomb")
+	Objective.live = true
+	local bomb = Objective.bomb
+	bomb.state, bomb.site = "Planted", "SiteA"
+	bomb.endsAt = workspace:GetServerTimeNow() + len
+	bomb.explodeAt = if toy then math.huge else os.clock() + len
+	place(pos + Vector3.new(0, 2, 0), "Planted")
+	show()
+end
+
 -- Портфель лежит посреди карты
 function Objective.layCase()
 	Objective.bomb.state = "Dropped"

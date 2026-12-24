@@ -1889,7 +1889,7 @@ function Bots.step(dt: number, frozen: boolean)
 			Bots.reset(ent)
 			brain = brains[ent]
 		end
-		if frozen or ent.out or ent.reel or type(ent.drone) == "table" then
+		if frozen or ent.idle or ent.out or ent.reel or type(ent.drone) == "table" then
 			ent.hum.WalkSpeed = 0
 			ent.hum:Move(Vector3.zero)
 			if ent.out then

@@ -1,5 +1,5 @@
 --[[
-	Двенадцать карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
+	Карты. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
 	Dark — сколько участков на ночной карте остаются без света.
 	Story — шаги миссии. At и Time — занять место и продержаться столько секунд, Bag и To — взять портфель
 	здесь и донести туда. Do — задание мятежникам, Stop — правительству, Win — чем кончилось дело.
@@ -26,14 +26,16 @@ Maps.Modes = {
 	Duel = { Id = "Duel", Name = "Дуэль", Tag = "1 на 1", Pool = "Duel", Info = "Один на один с другом: назовите ему слово, и вы встретитесь. До пяти побед.", Rule = "Elim", Size = 1, Wins = 5, Swap = 4, Time = 90 },
 	War = { Id = "War", Name = "Война", Tag = "20 на 20", Pool = "War", Open = true, Info = "Раунд — полчаса, до трёх побед, карта остаётся разбитой. Павшие возвращаются каждые пять минут, после середины раунда — один раз, потом никого. Высота в центре решает, если никто не лёг.", Size = 20, Wins = 3, Swap = 2, Time = 1800, Waves = { 300, 600, 900, 1500 }, DroneEvery = 300, Drones = true },
 	Story = { Id = "Story", Name = "Миссия", Tag = "5 на 5", Pool = "Film", Info = "Редкие карты по мотивам кино. Мятежники делают дело в три шага, правительство срывает. До последнего шага павшие возвращаются.", Wins = 3, Swap = 2, Time = 180 },
+	Train = { Id = "Train", Name = "Обучение", Tag = "Один", Pool = "Range", Hidden = true, Info = "Полигон: всё, что умеет боец, по шагам и своими руками.", Size = 1, Wins = 1, Swap = 99, Time = 1800 },
 	Elim = { Id = "Elim", Name = "Ликвидация", Tag = "5 на 5", Info = "Без точек. Раунд берёт команда, у которой остались живые." },
 }
 Maps.ModeOrder = { "Bomb", "Story", "Hold", "Elim", "Case", "Duel", "Siege", "War" }
 
-Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot", "School", "Market", "Hospital", "Dacha", "Mall" }
+Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot", "School", "Market", "Hospital", "Dacha", "Mall", "Cottage" }
 Maps.Big = { "District", "Airfield", "Village", "Plant" } -- 15 на 15
 Maps.Duel = { "Parking", "Rooftop", "Courtyard" } -- один на один
 Maps.War = { "Front" } -- 20 на 20
+Maps.Range = { "Range" } -- обучение: в списках карт его нет
 Maps.Film = { "Boomer", "Brat", "Brigada" } -- редкие карты по мотивам кино: появляются и пропадают сами, см. Films
 Maps.All = table.clone(Maps.Order)
 for _, id in Maps.Big do
@@ -47,6 +49,24 @@ function Maps.pool(mode: string): { string }
 end
 
 Maps.List = {
+	Cottage = {
+		Name = "Захваченный дом", Info = "Мятежники заняли дом за кирпичным забором. Правительство подъезжает на автобусе и выходит у ворот.",
+		Main = "Hold", Ambient = "Forest", Weather = "None", Reverb = "City", Ride = 16, -- закупка длится, пока едут и выходят
+		Light = {
+			ClockTime = 16.8, Brightness = 2.1, Ambient = rgb(92, 92, 92), OutdoorAmbient = rgb(128, 126, 124), Exposure = 0,
+			Air = { Density = 0.3, Offset = 0.1, Color = rgb(204, 196, 184), Decay = rgb(140, 116, 94), Glare = 0.2, Haze = 1.8 },
+			Grade = { Tint = rgb(255, 246, 234), Contrast = 0.14, Saturation = -0.14 },
+		},
+	},
+	Range = {
+		Name = "Полигон", Info = "Обучение: всё, что умеет боец, по шагам и своими руками.",
+		Main = "Train", Ambient = "Forest", Weather = "None", Reverb = "City",
+		Light = {
+			ClockTime = 13.4, Brightness = 2.5, Ambient = rgb(104, 104, 104), OutdoorAmbient = rgb(140, 140, 140), Exposure = 0,
+			Air = { Density = 0.26, Offset = 0.1, Color = rgb(206, 208, 206), Decay = rgb(130, 126, 118), Glare = 0.1, Haze = 1.4 },
+			Grade = { Tint = rgb(255, 252, 246), Contrast = 0.12, Saturation = -0.1 },
+		},
+	},
 	Sandstone = {
 		Name = "Песчаник", Info = "Южный городок, полдень. Длинная улица, крытый проход и две открытые точки.",
 		Main = "Bomb", Ambient = "Desert", Weather = "Dust", Reverb = "City",

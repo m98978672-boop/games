@@ -652,8 +652,8 @@ local function buildSettings(page)
 	y += 76
 	local lesson = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
 	UI.text(lesson, 22, 8, 430, 30, "Обучение", 22, {})
-	UI.text(lesson, 22, 36, 440, 24, "Основы игры и подсказки в матче", 16, { TextColor3 = C.dim })
-	button(lesson, 470, 10, 152, 48, "Открыть", 22, { FontFace = F.bold, BackgroundColor3 = C.line }, function()
+	UI.text(lesson, 22, 36, 440, 24, "Полигон: всё своими руками", 16, { TextColor3 = C.dim })
+	button(lesson, 470, 10, 152, 48, "Пройти", 22, { FontFace = F.bold, BackgroundColor3 = C.line }, function()
 		Tutor.open()
 	end)
 	y += 76

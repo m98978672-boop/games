@@ -37,6 +37,7 @@ local Carry = require(Client:WaitForChild("Carry"))
 local Yield = require(Client:WaitForChild("Yield"))
 local Poll = require(Client:WaitForChild("Poll"))
 local Tutor = require(Client:WaitForChild("Tutor"))
+local Ride = require(Client:WaitForChild("Ride"))
 local Optic = require(Client:WaitForChild("Optic"))
 local Hints = require(Client:WaitForChild("Hints"))
 local Leaks = require(Client:WaitForChild("Leaks"))
@@ -379,7 +380,10 @@ local function stepLight()
 end
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
-RunService.PreSimulation:Connect(Characters.step)
+RunService.PreSimulation:Connect(function(dt)
+	Ride.step()
+	Characters.step(dt)
+end)
 
 local hideAt = 0
 RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
