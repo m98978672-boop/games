@@ -506,8 +506,8 @@ local function mineNear(): boolean
 	local map = State.map()
 	for _, d in map and map:GetChildren() or {} do
 		if (d.Name == "Wire" or d.Name == "Tnt") and d:IsA("Model") and d:GetAttribute("Team") ~= State.team() then
-			local part = d:FindFirstChildWhichIsA("BasePart")
-			local to = part and part.Position - workspace.CurrentCamera.CFrame.Position
+			local part = d:FindFirstChild("Cord") or d:FindFirstChild("Led")
+			local to = part and (part :: BasePart).Position - workspace.CurrentCamera.CFrame.Position
 			if to and to.Magnitude < 9 and workspace.CurrentCamera.CFrame.LookVector:Dot(to.Unit) > 0.5 then
 				mineSeen = true
 			end

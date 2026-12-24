@@ -62,7 +62,7 @@ Phrases.Last = {
 	Home = { "За пацанов!!!", "Мама, прости!..", "Живым не дамся! Получайте!", "Помирать — так с музыкой!", "Эх, гуляй, братва!", "Ну всё, приехали! Конечная!", "За двор наш, за родной!" },
 	Law = { "Уходите! Я их задержу!", "Парни, прощайте! Закрываю!", "За своих! Не поминайте лихом!" },
 }
-Phrases.HOME = { Yard = true, Village = true, Boomer = true, Brat = true, Brigada = true, Cottage = true, School = true, Hospital = true, Factory = true, Metro = true, Market = true, Station = true, Mall = true, Port = true, Depot = true }
+Phrases.HOME = { Yard = true, Roadside = true, Foundry = true, Metro = true, Harbor = true, Depot = true, School = true, Market = true, Hospital = true, Dacha = true, Mall = true, Cottage = true, Village = true, District = true, Plant = true, Boomer = true, Brat = true, Brigada = true }
 function Phrases.last(map: string?, team: string?, seed: number): string
 	local list = if team == "G" then Phrases.Last.Law elseif Phrases.HOME[map or ""] then Phrases.Last.Home else Phrases.Last.War
 	return list[seed % #list + 1]

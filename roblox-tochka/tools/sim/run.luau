@@ -1063,6 +1063,19 @@ if process.args[7] == "breach" then
 		lit += if ent.bot and ent.torch then 1 else 0
 	end
 	print("  фонариков у ботов:", lit)
+	-- клавишу жмут по-всякому: спокойно и дробью; состояние обязано совпасть с числом нажатий
+	local want, wrong = true, 0
+	for i = 1, 24 do
+		tap("J")
+		want = not want
+		run(if i % 3 == 0 then 1.4 elseif i % 3 == 1 then 0.12 else 0.45)
+		if i % 3 == 0 then
+			local on = server.Entities.byPlayer[player].torch == true
+			local shown = Engine.workspace.OwnTorch.TorchBeam.Enabled and Engine.workspace.OwnTorch.TorchBeam.Brightness > 0.05
+			wrong += if on == want and shown == want then 0 else 1
+		end
+	end
+	check("фонарик слушается каждого нажатия", wrong == 0, wrong)
 
 	local map = Engine.workspace.Hall1.Map
 	local me = server.Entities.byPlayer[player]
@@ -1160,6 +1173,147 @@ if process.args[7] == "breach" then
 		ok = ok and Nav.node(side[1].Position) ~= nil
 	end
 	check("базы на месте", ok)
+	-- мебель, несущие стены, перекрытия
+	for _ = 1, 40 * 400 do -- прошлые взрывы могли закончить раунд
+		if match:GetAttribute("Phase") == "Live" and me.alive and me.root and not me.out and not me.using and Damage.Active then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	do
+		local Config = serverRequire(shared:FindFirstChild("Config"))
+		local geo, stand = map.Geometry, nil
+		local base = me.root.Position
+		local function part(size, at, material, name)
+			local p = Engine.make("Part")
+			p.Name, p.Size, p.CFrame, p.Material, p.Anchored = name or "Part", size, CFrame.new(at), material, true
+			p.Parent = geo
+			Breach.add(p)
+			return p
+		end
+		stand = base + Vector3.new(0, 180, 0) -- над картой, чтобы ничего не мешало
+		local desk = part(Vector3.new(6, 0.4, 3), stand, Enum.Material.WoodPlanks, "Furniture")
+		local n = 0
+		while desk.Parent and n < 60 do
+			n += 1
+			Breach.bullet(desk, stand, Vector3.new(0, 0, 1), 36, "AR")
+			Breach.flush()
+		end
+		check("стол ломается", not desk.Parent and n > 1, n .. " пуль")
+		local bank, slab
+		local all, under = 0, 0
+		for _, b in Breach.banks do
+			if b.flat and b.solid and math.min(b.y, b.z) >= 5 then
+				all += 1
+				local p = b.look.Position
+				under += if Nav.near(p, 4, p.Y - 40, p.Y - 5) then 1 else 0
+			end
+		end
+		print("  перекрытий", all, "с комнатой внизу", under)
+		for _, b in Breach.banks do -- настоящее перекрытие, под которым ходят
+			local p = b.look
+			if b.flat and b.solid and #b.rects == 1 and b.kind == "stone" and math.min(b.y, b.z) >= 5 and not Breach.keep(p.Position) and Nav.near(p.Position, 4, p.Position.Y - 40, p.Position.Y - 5) then
+				bank, slab = b, p
+				break
+			end
+		end
+		if bank then
+			check("перекрытие на учёте", bank ~= nil and bank.flat)
+			Breach.strain(slab.Position, 0.5, 4)
+			run(2.5)
+			check("один удар плита держит", #bank.rects == 1, #bank.rects)
+			for _ = 1, 4 do
+				Breach.strain(slab.Position, 0.5, 4)
+			end
+			run(0.5)
+			local early = #bank.rects
+			run(4)
+			check("после четырёх обвалилась, сперва затрещав", early == 1 and #bank.rects > 1, #bank.rects)
+		end
+		local thick = part(Vector3.new(4, 12, 20), stand + Vector3.new(0, 6, 60), Enum.Material.Concrete)
+		for _ = 1, 400 do
+			Breach.bullet(thick, thick.Position + Vector3.new(2, 0, 0), Vector3.new(-1, 0, 0), 3, "MG")
+		end
+		Breach.blast(thick.Position + Vector3.new(4, 0, 0), 9, true)
+		Breach.flush()
+		check("толстая несущая стена стоит", thick.Parent ~= nil or select(2, pcall(function()
+			for _, b in Breach.banks do
+				if b.look == thick then
+					return #b.rects == 1
+				end
+			end
+			return false
+		end)) == true)
+	end
+
+	-- подрывник: растяжка, тротил между раундами, взрыв с телефона
+	do
+		local Config = serverRequire(shared:FindFirstChild("Config"))
+		local Mines, Entities = server.Mines, server.Entities
+		for _, phase in { "Freeze", "Live" } do -- нужен целый раунд
+			for _ = 1, 40 * 500 do
+				if match:GetAttribute("Phase") == phase and me.alive and me.root then
+					break
+				end
+				Engine.step(1 / 40)
+			end
+		end
+		local before = me.class
+		me.class = "Demo"
+		me.char:SetAttribute("Class", "Demo")
+		me.wires = 2
+		Mines.show(me)
+		local foe, saved = nil, server.Bots.step
+		server.Bots.step = function() end
+		for _, ent in Entities.list do
+			if ent.team ~= me.team and ent.alive and not foe then
+				foe = ent
+			end
+		end
+		me.bandages = 3
+		run(1)
+		local ok, why = Mines.start(me, "Wire")
+		check("растяжку можно ставить", ok, why)
+		run(Config.Demo.WireTime + 0.5)
+		check("растяжка стоит", #Mines.wires == 1 and me.wires == 1, #Mines.wires)
+		local w = Mines.wires[1]
+		if w and foe then
+			local mid = (w.a + w.b) / 2
+			local side = (w.b - w.a).Unit:Cross(Vector3.yAxis)
+			local hurt = 0
+			local damage = Damage.apply
+			Damage.apply = function(ent, hit, ...)
+				hurt += if ent == foe then hit.amount or 0 else 0
+				return damage(ent, hit, ...)
+			end
+			for k = -10, 10 do
+				foe.root.CFrame = CFrame.new(mid + side * k * 0.4 + Vector3.new(0, 2, 0))
+				run(0.05)
+			end
+			run(1.5)
+			check("враг задел и подорвался", #Mines.wires == 0, ("растяжек %d, урон %.0f"):format(#Mines.wires, hurt))
+			Damage.apply = damage
+		end
+		run(1)
+		ok, why = Mines.start(me, "Tnt")
+		check("тротил можно класть", ok, why)
+		run(Config.Demo.TntTime + 0.5)
+		check("тротил лежит", Mines.charges[me] ~= nil and me.char:GetAttribute("Tnt") == 2, me.char:GetAttribute("Tnt"))
+		Mines.round(50)
+		check("пережил смену раунда", Mines.charges[me] ~= nil)
+		ok, why = Mines.dial(me)
+		check("звонок прошёл", ok, why)
+		run(Config.Demo.Ring + 0.5)
+		check("взорвался, новый через раунд", Mines.charges[me] == nil and me.char:GetAttribute("Tnt") == 3, me.char:GetAttribute("Tnt"))
+		Mines.round(51)
+		Mines.show(me)
+		local wait1 = me.char:GetAttribute("Tnt")
+		Mines.round(52)
+		Mines.show(me)
+		check("новый тротил выдан", wait1 == 3 and me.char:GetAttribute("Tnt") == 1, wait1)
+		me.class = before
+		server.Bots.step = saved
+	end
 	local box = map:FindFirstChild("Music")
 	local body = box and box:FindFirstChild("MusicBox")
 	if body then
@@ -1187,6 +1341,7 @@ if process.args[7] == "breach" then
 	check("панцирь держит очередь", n >= 8, ("пуль в грудь: %d, вес ×%.2f, груз %.1f кг"):format(n, W.vest(me.vest).Weight, W.load({}, me.vest, 0)))
 	run(1)
 	server.Entities.list[1].char = server.Entities.list[1].char
+
 	for text, times in Engine.warnings do
 		print("  предупреждение", times, text)
 	end
