@@ -347,7 +347,9 @@ local function vest(id, def)
 	def.Cat = 5
 	def.IsVest = true
 	vests[id] = def
-	table.insert(order[def.Team][5], id)
+	if def.Team then
+		table.insert(order[def.Team][5], id)
+	end
 end
 
 vest("V6B2", { Team = "T", Level = 1, Name = "6Б2", Price = 650, Absorb = 0.25, Armor = 45, Helmet = false, Weight = 1, Info = "Лёгкий афганский бронежилет. Скорость не режет." })
@@ -356,6 +358,9 @@ vest("V6B5", { Team = "T", Level = 3, Name = "6Б5-19 + СШ-68", Price = 1600, 
 vest("PASGT", { Team = "G", Level = 1, Name = "PASGT", Price = 650, Absorb = 0.25, Armor = 45, Helmet = false, Weight = 1, Info = "Мягкий жилет от осколков и пистолетов." })
 vest("OTV", { Team = "G", Level = 2, Name = "Interceptor + шлем", Price = 1000, Absorb = 0.36, Armor = 75, Helmet = true, Weight = 0.97, Info = "Жилет с плитами и шлем с креплением под прибор." })
 vest("IOTV", { Team = "G", Level = 3, Name = "IOTV + шлем", Price = 1600, Absorb = 0.46, Armor = 110, Helmet = true, Weight = 0.93, Info = "Полная защита с боковыми плитами." })
+
+-- Броня «Камикадзе»: не продаётся, приходит с классом. Full — закрывает и руки с ногами, пробивная пуля её не обходит
+vest("SUIT", { Level = 3, Name = "Штурмовой панцирь", Price = 0, Absorb = 0.72, Armor = 280, Helmet = true, Weight = 1.12, Kg = 0, Full = true, Info = "Титан и керамика с головы до ног. Весит как куртка: в нём бегают быстрее всех." })
 
 -- Бинт: не занимает руки, H — себе, E — лежащему товарищу
 list.BANDAGE = {
@@ -416,7 +421,7 @@ end
 local MASS = { Pistol = 1, SMG = 3, AR = 4, Rifle = 5, MG = 9, Shotgun = 3.6, Grenade = 0.5, Bomb = 9 }
 function Weapons.load(slots: { any }, vestId: string?, bandages: number?): number
 	local vest = Weapons.vest(vestId)
-	local kg = 3 + (if vest then vest.Level * 3 else 0) + (bandages or 0) * 0.2
+	local kg = 3 + (if vest then vest.Kg or vest.Level * 3 else 0) + (bandages or 0) * 0.2
 	for i = 1, 6 do
 		local w = slots[i]
 		local def = w and Weapons.get(w.id)

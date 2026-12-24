@@ -169,12 +169,13 @@ local function classInfo(name)
 	if not info then
 		return nil
 	end
-	local out = { name = name, props = {}, defaults = {}, signals = {}, chain = {} }
+	local out = { name = name, locked = {}, props = {}, defaults = {}, signals = {}, chain = {} }
 	local at = info
 	while at do
 		out.chain[at.Name] = true
 		for key, prop in at.Properties do
 			out.props[key] = out.props[key] or prop.Datatype
+			out.locked[key] = prop.Locked
 		end
 		for key, value in at.DefaultProperties do
 			if out.defaults[key] == nil then
@@ -183,6 +184,7 @@ local function classInfo(name)
 		end
 		for key, kind in EXTRA[at.Name] or {} do
 			out.props[key] = kind
+			out.locked[key] = nil
 		end
 		for _, key in SIGNALS[at.Name] or {} do
 			out.signals[key] = true
@@ -284,6 +286,9 @@ function SET.Parent(self, v)
 		end
 	end
 	self._parent = v
+	if not v and self._box then -- снятое с карты больше не ловит пули и не держит бойца
+		self._box.query, self._box.solid = false, false
+	end
 	if v then
 		assert(kindOf(v) == "Instance", "Parent должен быть экземпляром")
 		table.insert(v._kids, self)
@@ -300,6 +305,13 @@ function SET.Parent(self, v)
 	end
 	if v and v._name == "Geometry" and v._parent and v._parent._name == "Map" and self._info.chain.BasePart then
 		Engine.indexPart(self) -- осколок в раме
+	end
+	if self._name == "Music" and v and v._name == "Map" then -- магнитолу ставят на уже загруженную карту
+		for _, d in self._kids do
+			if d._info.chain.BasePart then
+				Engine.indexPart(d)
+			end
+		end
 	end
 	if self._name == "Map" and self._class == "Model" then
 		Engine.indexMap()
@@ -407,6 +419,9 @@ MT.__newindex = function(self, key, v)
 	local info = self._info
 	if key ~= "Name" and key ~= "Parent" and info.props[key] == nil then
 		error(("%s is not a valid member of %s \"%s\""):format(tostring(key), self._class, self._name), 2)
+	end
+	if info.locked[key] and Engine.strict then
+		error(("%s.%s скрипту недоступно"):format(self._class, key), 2)
 	end
 	if SET[key] then
 		SET[key](self, v)
@@ -992,9 +1007,34 @@ end
 function Methods:Raycast(origin, dir, params)
 	return raycast(origin, dir, params)
 end
-function Methods:GetPartBoundsInBox(cf)
+function Methods:GetPartBoundsInBox(cf, size, params)
 	local p = cf.Position
 	local out = {}
+	if size.Magnitude > 1.5 then -- место для дыры или опоры: рамка детали против рамки запроса, в осях запроса
+		local h = size / 2
+		local seen = {}
+		local reach = size.Magnitude / 2
+		for i = (p.X - reach) // GRID, (p.X + reach) // GRID do
+			for j = (p.Z - reach) // GRID, (p.Z + reach) // GRID do
+				for _, b in cells[i * 4096 + j] or {} do
+					if not seen[b] and b.query and #out < (params and params.MaxParts and params.MaxParts > 0 and params.MaxParts or 1e9) then
+						seen[b] = true
+						local rel = cf:Inverse() * b.part.CFrame
+						local r, u, l, s = rel.RightVector, rel.UpVector, rel.LookVector, b.part.Size / 2
+						local at = rel.Position
+						if
+							math.abs(at.X) <= h.X + math.abs(r.X) * s.X + math.abs(u.X) * s.Y + math.abs(l.X) * s.Z
+							and math.abs(at.Y) <= h.Y + math.abs(r.Y) * s.X + math.abs(u.Y) * s.Y + math.abs(l.Y) * s.Z
+							and math.abs(at.Z) <= h.Z + math.abs(r.Z) * s.X + math.abs(u.Z) * s.Y + math.abs(l.Z) * s.Z
+						then
+							table.insert(out, b.part)
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
 	for _, b in cells[(p.X // GRID) * 4096 + p.Z // GRID] or {} do
 		if b.solid and p.X > b.x1 + 0.3 and p.X < b.x2 - 0.3 and p.Y > b.y1 + 0.3 and p.Y < b.y2 - 0.3 and p.Z > b.z1 + 0.3 and p.Z < b.z2 - 0.3 and math.abs(b.r[5]) > 0.99 and math.abs(b.r[1]) > 0.99 then
 			table.insert(out, b.part)

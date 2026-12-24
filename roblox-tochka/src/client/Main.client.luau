@@ -45,6 +45,7 @@ local Shine = require(Client:WaitForChild("Shine"))
 local Water = require(Client:WaitForChild("Water"))
 local Remains = require(Client:WaitForChild("Remains"))
 local Heap = require(Client:WaitForChild("Heap"))
+local Torch = require(Client:WaitForChild("Torch"))
 local Radio = require(Client:WaitForChild("Radio"))
 local Caller = require(Client:WaitForChild("Caller"))
 
@@ -161,6 +162,11 @@ local actions = {
 			Movement.toggleLegs()
 		end
 	end,
+	Torch = function(on: boolean)
+		if on and not State.menu then
+			Torch.toggle()
+		end
+	end,
 	Yield = function(on: boolean)
 		if on and not State.blocked() then
 			Yield.press()
@@ -244,6 +250,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		end
 	elseif key == K.Bipod then
 		actions.Bipod(true)
+	elseif key == K.Torch or key == Enum.KeyCode.DPadUp then
+		actions.Torch(true)
 	elseif key == K.Drone then
 		Drone.launch()
 	elseif key == K.Buy then
@@ -345,17 +353,21 @@ Drone.start()
 Leaks.start()
 Trail.start()
 Heap.start()
+Torch.start()
 Caller.start()
 State.start()
 
 -- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
 local lit: string? = nil
+local litK, litAt = 0, 0
 local function stepLight()
 	local id = if State.menu then "" else State.match:GetAttribute("Map") or ""
-	if id ~= lit then
-		lit = id
-		local map = Maps.get(id)
-		Light.apply(map and map.Light)
+	local map = Maps.get(id)
+	local k = if map then Light.fade(State.match) else 1
+	-- темнеет плавно, но свет переставляем не каждый кадр: тени от солнца пересчитываются целиком
+	if id ~= lit or k ~= litK and (os.clock() > litAt or k == 0) then
+		lit, litK, litAt = id, k, os.clock() + 0.25
+		Light.apply(map and map.Light, if map then k else nil)
 	end
 end
 
@@ -402,6 +414,7 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Quality.step(dt)
 	Shine.step()
 	Heap.step(dt)
+	Torch.step()
 	Radio.step()
 	Audio.update(dt)
 	stepBomb()

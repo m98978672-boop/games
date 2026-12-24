@@ -270,6 +270,24 @@ function Nav.size(): number
 	return total
 end
 
+-- Есть ли рядом клетка, где можно стоять, на высоте от low до high
+function Nav.near(pos: Vector3, reach: number, low: number, high: number): boolean
+	if not Nav.ready then
+		return false
+	end
+	local i, j, n = math.round(pos.X / cell), math.round(pos.Z / cell), math.ceil(reach / cell)
+	for a = -n, n do
+		for b = -n, n do
+			for _, id in at[keyOf(i + a, j + b)] or {} do
+				if py[id] >= low and py[id] <= high then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- Поиск клетки ---------------------------------------------------------------------------
 
 -- Клетка под точкой; если там стена — ближайшая рядом. feet — высота подошв

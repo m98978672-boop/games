@@ -6,7 +6,7 @@ local Room = require(script.Parent.Room)
 local Maps = require(Shared.Maps)
 local Light = require(Shared.Light)
 local Sounds = require(Shared.Sounds)
-local Bullets = require(script.Parent.Bullets)
+local Breach = require(script.Parent.Breach)
 local Smash = require(script.Parent.Smash)
 local Tanks = require(script.Parent.Tanks)
 local Nav = require(script.Parent.Nav)
@@ -17,7 +17,7 @@ World.model = nil :: Model?
 World.zones = {} :: { [string]: { cf: CFrame, size: Vector3 } }
 World.dark = {} :: { Vector3 } -- середины участков, где свет не горит
 local DARK = 30
-local night = 0
+local clock = 12
 local lights = {} :: { any }
 World.spawns = { T = {}, G = {} } :: { [string]: { CFrame } }
 local boxes = {} :: { BasePart } -- музыкальные коробки
@@ -168,13 +168,15 @@ local function musicBox(model: Instance, spawns: { CFrame }, ignore: RaycastPara
 	body:SetAttribute("On", true)
 	box.Parent = model
 	table.insert(boxes, body)
+	Breach.add(body)
+	Breach.add(box:FindFirstChild("Crate") :: BasePart)
 end
 
--- F рядом с коробкой: следующая песня, а замолчавшая — снова играет
+-- F рядом с коробкой: следующая песня. Разбитая не играет больше: чинить нечего
 local tunedAt = 0
 function World.nextSong(pos: Vector3): boolean
 	for _, body in boxes do
-		if (body.Position - pos).Magnitude < 7 and os.clock() > tunedAt then
+		if body.Parent and (body.Position - pos).Magnitude < 7 and os.clock() > tunedAt then
 			tunedAt = os.clock() + 0.6
 			if body:GetAttribute("On") then
 				body:SetAttribute("Song", Sounds.boxSong(body, workspace:GetServerTimeNow()) % #Sounds.Box + 1)
@@ -187,14 +189,13 @@ function World.nextSong(pos: Vector3): boolean
 	return false
 end
 
--- Выстрел по коробке её глушит
-Bullets.tuned = function(part: BasePart)
-	part:SetAttribute("On", false)
+Breach.guard = function(part: BasePart): boolean
+	return Tanks.of(part) ~= nil
 end
 
 function World.load(id: string)
 	World.unload()
-	local source = ServerStorage:WaitForChild("Maps"):FindFirstChild(id)
+	local source = (ServerStorage:FindFirstChild("Maps") or error("В месте нет папки ServerStorage.Maps")):FindFirstChild(id)
 	assert(source, "Карта не найдена в ServerStorage.Maps: " .. id)
 	local model = source:Clone()
 	model.Name = "Map"
@@ -223,7 +224,7 @@ function World.load(id: string)
 		blackout(model, Maps.get(id).Dark)
 	end
 	calmLamps(model)
-	night = Light.night(Maps.get(id).Light.ClockTime)
+	clock = Maps.get(id).Light.ClockTime
 	table.clear(lights)
 	for _, d in model:GetDescendants() do
 		if d:IsA("PointLight") and d.Parent and d.Parent:IsA("BasePart") then
@@ -233,6 +234,7 @@ function World.load(id: string)
 	model.Parent = Room.model
 	Smash.scan(model)
 	Tanks.scan(model)
+	Breach.scan(model)
 	World.model = model
 	World.id = id
 	table.clear(boxes)
@@ -267,6 +269,7 @@ end
 	под горящими лампами; разбитая лампа света не даёт. Участки без света темны и на дневной карте.
 ]]
 function World.gloom(pos: Vector3): number
+	local night = Light.gloom(clock, Light.fade(Room.folder:FindFirstChild("Match") :: Instance))
 	local dark = if World.isDark(pos) then math.max(night, 0.8) else night
 	if dark <= 0 then
 		return 0

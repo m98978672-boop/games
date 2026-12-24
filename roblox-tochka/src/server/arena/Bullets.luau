@@ -14,6 +14,7 @@ local Entities = require(script.Parent.Entities)
 local Hitbox = require(script.Parent.Hitbox)
 local Damage = require(script.Parent.Damage)
 local Smash = require(script.Parent.Smash)
+local Breach = require(script.Parent.Breach)
 local Tanks = require(script.Parent.Tanks)
 
 local Bullets = {}
@@ -30,8 +31,6 @@ local FALLOFF = {
 
 Bullets.broke = function(_ent) end -- пуля что-то разбила
 Bullets.struck = function(_part: Instance, _by) end -- пуля попала в дрон, см. Drones
-
-Bullets.tuned = function(_part: BasePart) end -- пуля попала в музыкальную коробку, см. World
 
 local active = {}
 
@@ -127,12 +126,9 @@ local function advance(b, dt: number)
 			b.dead = true
 			return
 		elseif wall then
-			if wall.Instance.Name == "MusicBox" then
-				Bullets.tuned(wall.Instance)
-			end
 			local force = b.def.Damage * b.energy
 			local vessel = Tanks.of(wall.Instance)
-			if Smash.hit(wall.Instance, wall.Position, dir, force) then
+			if Smash.hit(wall.Instance, wall.Position, dir, force) or Breach.bullet(wall.Instance, wall.Position, dir, force, b.def.Class) then
 				Bullets.broke(b.ent)
 			end
 			if vessel then

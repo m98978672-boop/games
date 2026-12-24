@@ -164,10 +164,11 @@ local arena = Engine.make("Folder")
 arena._name = "arena"
 arena.Parent = serverFolder
 Engine.addModules(arena, "src/server/arena")
+Engine.strict = true -- дальше пишет уже игра
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
 local server = {}
-for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat" } do
+for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat", "Bullets", "Breach", "Torch" } do
 	server[name] = serverRequire(serverFolder.Hall1:FindFirstChild(name) or serverFolder:FindFirstChild(name))
 end
 if process.args[7] == "war" then -- «Война» целиком шла бы часами: раунд ужат до двух минут, подкрепления чаще
@@ -380,6 +381,12 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	wait(8)
 	local lots = Auction.list()
 	check("игра выставила реликвии", #lots == 2 + (if Auction.rare(os.time() // 28800) then 1 else 0), #lots)
+	for i = #lots, 1, -1 do -- «Камикадзе» проверяется отдельно
+		if lots[i].skin:sub(1, 1) == "@" then
+			table.remove(lots, i)
+		end
+	end
+	data.coins = math.max(data.coins, 500000) -- лоты каждый раз другие, на любой должно хватить
 	coins = data.coins
 	net.Shop:FireServer("Bid", lots[1].id, lots[1].next)
 	wait(1)
@@ -389,6 +396,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	net.Shop:FireServer("Lots")
 	wait(1)
 	check("перебитая ставка вернулась", data.coins == coins and next(data.bids) == nil, data.coins)
+	wait(4) -- античит считает частоту запросов
 	net.Shop:FireServer("Bid", lots[2].id, lots[2].next)
 	wait(1)
 	Engine.stores["ds:TochkaLots_v1"][lots[2].id].ends = 0
@@ -482,7 +490,12 @@ if process.args[7] == "two" then -- второй матч на том же се�
 	local seeks = serverRequire(serverFolder:FindFirstChild("Lobby")).seeks
 	seeks[guest] = { mode = MODE, maps = { [MAP] = true }, team = "Auto", code = "а", at = Engine.workspace:GetServerTimeNow() - 700, tried = {} }
 end
-net.Search:FireServer(MODE, { MAP }, "Auto", "")
+if process.args[7] == "kamikaze" then -- владелец выбрал «Камикадзе» и идёт за правительство: раньше матч на этом падал
+	serverRequire(serverFolder:FindFirstChild("Profile")).class = function()
+		return "Kamikaze", 1
+	end
+end
+net.Search:FireServer(MODE, { MAP }, if process.args[7] == "kamikaze" then "G" else "Auto", "")
 
 -- Поведение игрока ----------------------------------------------------------------------------------
 local plan = { turn = 0, goalAt = 0, path = nil, i = 1, shotAt = 0, state = "" }
@@ -609,6 +622,191 @@ Engine.input = function(dt)
 		Engine.keys.E = dist < 60 and math.floor(Engine.time) % 6 == 4 or nil
 		Engine.keys.Tab = math.floor(Engine.time) % 9 == 0 or nil
 	end
+end
+
+-- Проверка разрушений, света и радио: шестой аргумент «breach» ------------------------------------------------
+if process.args[7] == "breach" then
+	local W, Breach, Nav, Damage = serverRequire(shared:FindFirstChild("Weapons")), server.Breach, server.Nav, server.Damage
+	local Lighting = Engine.game:GetService("Lighting")
+	local failed = 0
+	local function check(name, ok, extra)
+		failed += if ok then 0 else 1
+		print((if ok then "  да   " else "  НЕТ  ") .. name, extra or "")
+	end
+	Engine.input = function() end
+	tally.hush, tally.peace = true, true
+	local function run(sec)
+		local stop = Engine.time + sec
+		while Engine.time < stop do
+			for _, ent in server.Entities.list do
+				ent.hp, ent.bleed = 100, 0
+			end
+			Engine.step(1 / 40)
+		end
+	end
+	for _ = 1, 40 * 300 do
+		if match:GetAttribute("Phase") == "Freeze" and State.alive and Nav.ready then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	run(1)
+	local function light()
+		local a = Lighting.OutdoorAmbient
+		return (a.R + a.G + a.B) / 3 * 255 + Lighting.Brightness * 20
+	end
+	local day, clock0 = light(), Lighting.ClockTime
+	for _ = 1, 40 * 200 do
+		if match:GetAttribute("Phase") == "Live" then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	run(20)
+	local mid = light()
+	run(35)
+	local dark = light()
+	check("на подготовке светло, потом темнеет", day > mid and mid > dark, ("%.0f → %.0f → %.0f, часы %.1f → %.1f"):format(day, mid, dark, clock0, Lighting.ClockTime))
+	tap("J")
+	run(0.5)
+	check("фонарик горит", State.char:GetAttribute("Torch") == true and server.Entities.byPlayer[player].torch == true and Engine.workspace.OwnTorch.TorchBeam.Enabled)
+	local lit = 0
+	for _, ent in server.Entities.list do
+		lit += if ent.bot and ent.torch then 1 else 0
+	end
+	print("  фонариков у ботов:", lit)
+
+	local map = Engine.workspace.Hall1.Map
+	local me = server.Entities.byPlayer[player]
+	local mg, fpv = nil, W.get("FPV")
+	for _, d in W.List do
+		if d.Class == "MG" and not mg then
+			mg = d
+		end
+	end
+	local params = { FilterDescendantsInstances = { Engine.workspace.Hall1.Characters }, FilterType = Enum.RaycastFilterType.Exclude }
+	-- стены, у которых с обеих сторон есть место
+	local function walls()
+		local out = {}
+		for _, d in map.Geometry:GetDescendants() do
+			if d:IsA("BasePart") and d.CanCollide and d.Name == "Part" and math.min(d.Size.X, d.Size.Z) <= 3 and math.min(d.Size.X, d.Size.Z) >= 0.4 and d.Size.Y >= 6 and math.max(d.Size.X, d.Size.Z) >= 6 then
+				local n = if d.Size.X < d.Size.Z then d.CFrame.RightVector else d.CFrame.LookVector
+				if d.Material ~= Enum.Material.Glass and math.abs(n.Y) < 0.1 then
+					table.insert(out, { part = d, n = n, at = d.Position })
+				end
+			end
+		end
+		return out
+	end
+	local list = walls()
+	local bored, shots, worst, tried = 0, 0, 0, 0
+	local count0 = #map.Geometry:GetDescendants()
+	local spent = os.clock()
+	for _, w in list do
+		if tried >= 40 then
+			break
+		end
+		tried += 1
+		local from = w.at + w.n * 5
+		local first = Engine.workspace:Raycast(from, -w.n * 10, params)
+		if not first or first.Instance ~= w.part then
+			tried -= 1
+			continue
+		end
+		for i = 1, 60 do
+			server.Bullets.fire(me, mg, from, (-w.n + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 0.06).Unit, Engine.workspace:GetServerTimeNow(), i)
+			Engine.step(1 / 11)
+			local hit = Engine.workspace:Raycast(from, -w.n * 10, params)
+			if not hit or hit.Instance ~= w.part and (hit.Position - from).Magnitude > 5.9 or not w.part.Parent then
+				bored += 1
+				shots += i
+				worst = math.max(worst, i)
+				break
+			end
+		end
+	end
+	check("пулемёт пробивает стены", bored > 0, ("%d из %d, в среднем %.0f пуль, больше всего %d; кусков %d"):format(bored, tried, shots / math.max(bored, 1), worst, Breach.count()))
+	local bounds = function()
+		local a, b, n = Vector3.new(1e9, 1e9, 1e9), Vector3.new(-1e9, -1e9, -1e9), Nav.size()
+		for id = 1, n do
+			local p = Nav.pos(id)
+			a, b = a:Min(p), b:Max(p)
+		end
+		return a, b, n
+	end
+	local a0, b0, n0 = bounds()
+	local before = Breach.count()
+	local slow, blasts = 0, 0
+	for i, w in walls() do
+		if i % 3 == 0 and blasts < 60 then
+			blasts += 1
+			local t = os.clock()
+			Damage.blast(w.at + w.n * 2, 30, 210, me, fpv)
+			slow = math.max(slow, os.clock() - t)
+			Engine.step(1 / 40)
+		end
+	end
+	check("дрон рвёт стены", Breach.count() > before, ("взрывов %d, кусков %d → %d, деталей %d → %d, самый долгий %.0f мс"):format(blasts, before, Breach.count(), count0, #map.Geometry:GetDescendants(), slow * 1000))
+	-- карта с дырами: сетка заново, за край выйти нельзя
+	local seeds = {}
+	for _, side in server.World.spawns do
+		for _, cf in side do
+			table.insert(seeds, cf.Position)
+		end
+	end
+	local built = false
+	Engine.task.spawn(function()
+		Nav.build(map, seeds)
+		built = true
+	end)
+	for _ = 1, 40 * 120 do
+		if built then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	local a1, b1, n1 = bounds()
+	check("за край карты не выйти", a1.X > a0.X - 3 and a1.Z > a0.Z - 3 and b1.X < b0.X + 3 and b1.Z < b0.Z + 3 and a1.Y > a0.Y - 7, ("клеток %d → %d, от %s до %s, было от %s до %s"):format(n0, n1, tostring(a1), tostring(b1), tostring(a0), tostring(b0)))
+	local ok = true
+	for _, side in server.World.spawns do
+		ok = ok and Nav.node(side[1].Position) ~= nil
+	end
+	check("базы на месте", ok)
+	local box = map:FindFirstChild("Music")
+	local body = box and box:FindFirstChild("MusicBox")
+	if body then
+		local toward = body.CFrame.LookVector
+		for i = 1, 3 do
+			server.Bullets.fire(me, W.get("AKM"), body.Position + toward * 4, -toward, Engine.workspace:GetServerTimeNow(), i)
+			Engine.step(1 / 10)
+		end
+		run(1)
+		check("магнитола ломается", body.Parent == nil and box:FindFirstChild("Speaker") == nil and box:FindFirstChild("Crate") ~= nil)
+	else
+		print("  магнитолу у базы снёс взрыв или её нет")
+	end
+	-- броня «Камикадзе»
+	tally.peace = false
+	me.class = "Kamikaze"
+	me.vest = nil
+	server.Arsenal.refill(me)
+	me.hp, me.alive = 100, true
+	local n = 0
+	while me.hp > 0 and me.alive and not me.out and not me.reel and n < 60 do
+		n += 1
+		Damage.apply(me, { amount = 36, zone = "Chest", cause = "Bullet", staged = true, part = "UpperTorso", def = W.get("AKM"), dir = Vector3.new(0, 0, -1), pos = me.root.Position })
+	end
+	check("панцирь держит очередь", n >= 8, ("пуль в грудь: %d, вес ×%.2f, груз %.1f кг"):format(n, W.vest(me.vest).Weight, W.load({}, me.vest, 0)))
+	run(1)
+	server.Entities.list[1].char = server.Entities.list[1].char
+	for text, times in Engine.warnings do
+		print("  предупреждение", times, text)
+	end
+	for text, times in Engine.errors or {} do
+		print("  ОШИБКА", times, text)
+	end
+	print("ИТОГ разрушений:", if failed == 0 then "всё в порядке" else failed .. " не прошло")
+	return
 end
 
 -- Проверка механик: шестой аргумент «care» -------------------------------------------------------------------
@@ -896,7 +1094,9 @@ if process.args[7] == "care" then
 		end
 		check("задания засчитаны и оплачены", open == 0 and data.coins > coins, data.coins - coins)
 		data.matches = 5
+		Engine.strict = false
 		me.player.AccountAge = 400
+		Engine.strict = true
 		net.Board:FireServer("Add", "1.1.1")
 		run(1)
 		check("идея на доске и мой голос", data.ideas.votes["1.1.1"] == true)
@@ -1301,8 +1501,9 @@ if process.args[7] == "care" then
 				table.insert(list, d)
 			end
 		end
-		check("коробка стоит у обеих баз", #list == 2, #list)
+		print("  коробок цело после боя:", #list) -- их разбивают пули, поломку проверяет breach
 		local box = list[1]
+		if box then
 		local song = box and Sounds.boxSong(box, Engine.workspace:GetServerTimeNow())
 		check("далеко от коробки ничего не переключить", not World.nextSong(box.Position + Vector3.new(30, 0, 0)))
 		check("F включает следующую песню", World.nextSong(box.Position) and Sounds.boxSong(box, Engine.workspace:GetServerTimeNow()) == song % #Sounds.Box + 1)
@@ -1313,9 +1514,7 @@ if process.args[7] == "care" then
 		run(1.5, here)
 		local sound = box:FindFirstChild("Radio")
 		check("песня слышна, подсказка на экране", sound and sound.Volume > 0 and texts("следующая песня"), sound and sound.Volume)
-		serverRequire(serverFolder.Hall1:FindFirstChild("Bullets")).tuned(box)
-		run(1, here)
-		check("выстрел глушит коробку", sound and sound.Volume == 0 and texts("включить музыку"))
+		end
 		local ids, n = {}, 0
 		for _, kind in Sounds.Mind do
 			for _, id in kind[2] do

@@ -51,6 +51,21 @@ local function build(i: number): any
 	return (require(copy.Match) :: any).start()
 end
 
+-- Сломанный зал не должен останавливать подбор: берём следующий
+local broken = {}
+local function open(i: number): any
+	if not halls[i] and not broken[i] then
+		local ok, made = pcall(build, i)
+		if ok then
+			halls[i] = made
+		else
+			broken[i] = true
+			warn(`[Подбор] зал {i} не открылся: {made}`)
+		end
+	end
+	return halls[i]
+end
+
 -- Свободный зал, если серверу хватит на него сил
 local function vacant(mode: string): any
 	local load = sizeOf(mode) * 2
@@ -63,11 +78,9 @@ local function vacant(mode: string): any
 		return nil
 	end
 	for i = 1, H.Max do
-		if not halls[i] then
-			halls[i] = build(i)
-		end
-		if not halls[i].match.busy() then
-			return halls[i]
+		local hall = open(i)
+		if hall and not hall.match.busy() then
+			return hall
 		end
 	end
 	return nil
@@ -148,8 +161,14 @@ local function sane(player: Player, mode: any, maps: any, team: any, code: any):
 end
 
 -- Карта, на которой согласны больше всего ждущих. Без пожеланий — случайная
+local stock = game:GetService("ServerStorage"):WaitForChild("Maps", 10)
 local function bestMap(mode: string, group: { Player }): (string?, { Player })
-	local pool = Maps.pool(mode)
+	local pool = {}
+	for _, id in Maps.pool(mode) do -- карту могли удалить из места
+		if not stock or stock:FindFirstChild(id) then
+			table.insert(pool, id)
+		end
+	end
 	local best, most, fans = {}, 0, {}
 	for _, id in pool do
 		local n, own = 0, {}
@@ -215,6 +234,18 @@ local function elsewhere(s: Seek, count: number, want: string): string?
 		end
 	end
 	return bestJob
+end
+
+-- Ждёт ли этот режим хоть кто-то на других серверах
+local function queued(mode: string): boolean
+	for _, row in Directory.others do
+		for key in row.q or {} do
+			if key:match("^(%w+)|") == mode then
+				return true
+			end
+		end
+	end
+	return false
 end
 
 local function move(group: { Player }, job: string): boolean
@@ -288,7 +319,7 @@ local function waitMode(mode: string, group: { Player }, code: string)
 		first = math.min(first, seeks[p].at)
 	end
 	local alone = #Players:GetPlayers() == 1 and next(Directory.others) == nil
-	local span = if #fans >= need then 2 elseif code ~= "" then 600 elseif alone and Config.Bots.Enabled then M.SoloTime elseif mode == "Duel" then 40 else M.SearchTime
+	local span = if #fans >= need then 2 elseif code ~= "" then 600 elseif alone and Config.Bots.Enabled then M.SoloTime elseif mode == "Duel" then 40 elseif #Players:GetPlayers() == 1 and not queued(mode) then M.QuietTime else M.SearchTime
 	local ends = first + span
 	if #fans >= need then
 		ends = math.min(ends, now)
@@ -313,7 +344,7 @@ local function step()
 		if not player.Parent then
 			seeks[player] = nil
 		elseif s.moving then
-			if os.clock() - s.moving > 25 then
+			if os.clock() - s.moving > 12 then
 				s.moving = nil -- перевод не состоялся
 			end
 		else
@@ -484,7 +515,7 @@ function Lobby.start()
 	end
 	Directory.start()
 
-	halls[1] = build(1)
+	open(1)
 	for _, player in Players:GetPlayers() do
 		task.spawn(arrive, player)
 	end

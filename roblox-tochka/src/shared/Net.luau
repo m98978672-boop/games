@@ -31,6 +31,7 @@ local CHANNELS = {
 	Shield = RELIABLE,
 	Plea = RELIABLE,
 	Yield = RELIABLE,
+	Torch = RELIABLE,
 	Call = RELIABLE,
 	Aid = RELIABLE,
 	Tell = RELIABLE,

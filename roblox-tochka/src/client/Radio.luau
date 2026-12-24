@@ -53,7 +53,7 @@ end
 -- Коробка под рукой: песня и исполнитель. Второе — молчит ли она
 function Radio.near(pos: Vector3): (string?, boolean)
 	for _, s in spots do
-		if s.box and (s.part.Position - pos).Magnitude < 7 then
+		if s.box and s.part.Parent and (s.part.Position - pos).Magnitude < 7 then
 			local song = Sounds.Box[if s.n > 0 then s.n else 1]
 			return `{song[4]} — {song[3]}`, not s.part:GetAttribute("On")
 		end
@@ -86,6 +86,11 @@ function Radio.step()
 					table.insert(spots, { part = d, sound = sound, songs = songs, box = box, n = if box then 0 else #spots * 2, at = 0 })
 				end
 			end
+		end
+	end
+	for i = #spots, 1, -1 do
+		if not spots[i].part.Parent then -- разбили: звук ушёл вместе с деталью
+			table.remove(spots, i)
 		end
 	end
 	if #spots == 0 then

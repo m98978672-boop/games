@@ -179,7 +179,7 @@ local function gloomOf(foe, now: number): number
 		foe.gloom = World.gloom(foe.root.Position)
 	end
 	-- вспышка выстрела выдаёт стрелка и в полной темноте
-	return if now - (foe.shotAt or -9) < 0.6 then foe.gloom * 0.15 else foe.gloom
+	return if now - (foe.shotAt or -9) < 0.6 then foe.gloom * 0.15 elseif foe.torch then foe.gloom * 0.3 else foe.gloom
 end
 
 local function findTarget(ent, brain, now: number, dt: number)
@@ -199,6 +199,9 @@ local function findTarget(ent, brain, now: number, dt: number)
 		local facing = if dist > 0.1 then look:Dot(delta.Unit) else 1
 		local point, onlyHead = nil, false
 		local gloom = gloomOf(foe, now)
+		if ent.torch and dist < 60 then -- свой фонарик освещает того, на кого смотришь
+			gloom *= 0.45
+		end
 		-- ночью бот, как и игрок, видит вблизи
 		local able = dist < FAR * (1 - Config.Night.Sight * gloom)
 		if not able and dist < REACH and gloom < 0.3 then

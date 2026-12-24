@@ -37,6 +37,7 @@ local Tasks = require(Server.Parent.Tasks)
 local Gate = require(Server.Parent.Gate)
 local Learn = require(Server.Learn)
 local Caller = require(Server.Caller)
+local Torch = require(Server.Torch)
 
 local Match = {}
 local M = Config.Match
@@ -58,6 +59,9 @@ local rules = { size = Config.Bots.TeamSize, wins = M.WinsToFinish, swap = M.Swa
 local hall: any = nil
 local function setPhase(name: string, len: number)
 	state:SetAttribute("EndsAt", if len > 0 then workspace:GetServerTimeNow() + len else 0)
+	if name == "Live" then
+		state:SetAttribute("LiveAt", workspace:GetServerTimeNow()) -- отсюда начинает темнеть, см. Light.fade
+	end
 	state:SetAttribute("Phase", name)
 end
 
@@ -430,25 +434,31 @@ local function finish(champion: string)
 	end
 end
 
+-- Уборка идёт до конца, что бы ни сломалось по дороге: иначе зал навсегда остался бы занят
+local function safe(what: string, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		warn(`[Матч] {what}: {err}`)
+	end
+end
+
 local function cleanUp()
 	Objective.live = false
 	Damage.Active = false
 	Arsenal.canFire = false
-	Objective.start("Elim")
-	Bullets.clear()
-	Nades.clear()
-	Drops.clear()
-	Care.clear()
-	Drones.reset()
+	safe("цели", Objective.start, "Elim")
+	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
+		safe(name, fn)
+	end
 	for _, ent in table.clone(Entities.list) do
 		if ent.bot then
-			Bots.forget(ent)
-			Entities.remove(ent)
+			safe("бот", Bots.forget, ent)
+			safe("бот", Entities.remove, ent)
 		else
-			Match.exit(ent.player)
+			safe("выход", Match.exit, ent.player)
 		end
 	end
-	World.unload()
+	safe("карта", World.unload)
 	state:SetAttribute("Map", "")
 	state:SetAttribute("Alone", false)
 end
@@ -596,6 +606,13 @@ local function bindRemotes()
 		end
 		if not AntiCheat.shot(ent, origin, dir, sentAt) or not Arsenal.fire(ent, origin, dir, sentAt, math.floor(seed), aiming) then
 			Arsenal.sync(ent)
+		end
+	end)
+
+	bind("Torch", { rate = 4, burst = 8, args = { "boolean" } }, function(player, on)
+		local ent = entity(player)
+		if ent and ent.alive then
+			Torch.set(ent, on)
 		end
 	end)
 
@@ -860,6 +877,7 @@ function Match.start()
 		Rescue.step(dt)
 		Care.step()
 		Caller.step()
+		Torch.step()
 		Objective.step(dt)
 		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")
 	end)
@@ -872,14 +890,19 @@ function Match.play(map: string, mode: string, people: { any })
 	setPhase("Loading", M.LoadTime)
 	for _, p in people do
 		if p.player.Parent then
-			Match.enter(p.player, p.wish)
+			safe("вход", Match.enter, p.player, p.wish)
 		end
 	end
 	repeat -- одиночка может начать тот же матч заново
 		again = nil
 		local ok, err = pcall(playMatch, map, mode)
 		if not ok then
-			warn("[Матч] остановлен из-за ошибки: " .. tostring(err))
+			warn(`[Матч] {map}, {mode}: {err}`)
+			-- причину видно прямо в игре: разработчику — текст ошибки, остальным — что делать
+			for _, player in Room.players do
+				local data = Profile.get(player)
+				Net.to(player, "Announce", "Матч остановлен", if data and data.dev then tostring(err):sub(1, 140) else "Что-то сломалось. Начните поиск ещё раз", "Deny")
+			end
 			again = nil
 		end
 		local stay = {}
@@ -894,7 +917,7 @@ function Match.play(map: string, mode: string, people: { any })
 		if #stay > 0 then
 			setPhase("Loading", M.LoadTime)
 			for _, p in stay do
-				Match.enter(p.player, p.wish)
+				safe("вход", Match.enter, p.player, p.wish)
 			end
 		end
 	until #stay == 0

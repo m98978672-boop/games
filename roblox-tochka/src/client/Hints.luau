@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Lang = require(Shared.Lang)
+local Light = require(Shared.Light)
+local Lighting = game:GetService("Lighting")
 local Vitals = require(Shared.Vitals)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
@@ -46,6 +48,8 @@ local RULES = {
 		title = "Ранена рука", text = "Отдача сильнее, перезарядка дольше. Перевязка поможет." },
 	{ key = "phone", times = 6, red = true, when = function() return State.weapon ~= nil and State.weapon.Id == "PHONE" end,
 		title = "Телефон", text = "ЛКМ — позвонить. Через четыре секунды взорвётся всё вокруг, и вы тоже. Отменить нельзя." },
+	{ key = "torch", times = 3, when = function(char) return not char:GetAttribute("Torch") and Config.Night.Dusk >= 0 and Light.fade(State.match) > 0.7 and Light.gloom(Lighting.ClockTime, 1) > 0.4 end,
+		title = "Стемнело", text = "J — фонарик. С ним видно дальше, но и вас заметят раньше." },
 	{ key = "legsOn", times = 4, when = function() return State.bipod end,
 		title = "Пулемёт стоит на сошках", text = "Отдача втрое слабее, ствол не водит. L — сложить сошки. На бегу они сложатся сами." },
 	{ key = "legsGo", times = 6, when = function() return State.restable and not State.legs and State.legsK < 0.05 end,

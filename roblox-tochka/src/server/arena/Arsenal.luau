@@ -78,10 +78,16 @@ function Arsenal.refill(ent)
 		ent.inv[7] = { id = "PHONE", mag = 0, reserve = 0, optic = false, fresh = false }
 		ent.bandages = math.max(ent.bandages, 1)
 		if not ent.inv[1] then -- автомат ему достаётся даром
-			local id = if ent.team == "T" then "AKM" else "M4A1"
+			local id = if ent.team == "T" then "AKM" else "M4"
 			ent.inv[1] = item(id, ent)
 			ent.inv[1].reserve = Weapons.get(id).Reserve
 		end
+	end
+	-- свой панцирь «Камикадзе» получает каждый раунд; сменил класс — снял
+	if ent.class == "Kamikaze" and Config.Kamikaze.On then
+		ent.vest = "SUIT"
+	elseif ent.vest == "SUIT" then
+		ent.vest = nil
 	end
 	ent.bought = {}
 	ent.blindUntil = 0
@@ -393,6 +399,9 @@ function Arsenal.buy(ent, id: string): (boolean, string?)
 	end
 	local deal: any = { id = id, price = def.Price, kind = "gun" }
 	if def.IsVest then
+		if ent.vest == "SUIT" then
+			return false, "Ваша броня крепче"
+		end
 		if ent.vest == id and ent.armor >= def.Armor then
 			return false, "Уже надет"
 		end

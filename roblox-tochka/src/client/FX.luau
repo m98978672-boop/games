@@ -840,16 +840,37 @@ function FX.newRound()
 end
 
 -- Разлетевшееся хрупкое: { CFrame, Size, Color } на каждую деталь
-local DUST = { wood = Color3.fromRGB(150, 124, 92), tile = Color3.fromRGB(196, 194, 186) }
-local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood = Enum.Material.Wood, tile = Enum.Material.CeramicTiles }
+local DUST = { wood = Color3.fromRGB(150, 124, 92), tile = Color3.fromRGB(196, 194, 186), stone = Color3.fromRGB(168, 158, 146), plaster = Color3.fromRGB(206, 202, 194) }
+local HEAVY = { stone = "stone", plaster = "stone", metal = "metal", plastic = "plastic", cloth = "cloth", wood = "wood" }
+local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood = Enum.Material.Wood, tile = Enum.Material.CeramicTiles, stone = Enum.Material.Concrete, plaster = Enum.Material.Plaster, metal = Enum.Material.Metal, plastic = Enum.Material.SmoothPlastic, cloth = Enum.Material.Fabric }
+
+-- Следы пуль на куске, которого больше нет, иначе они висели бы в воздухе
+local function unmark(list: { any })
+	local marks = {}
+	for _, p in folder:GetChildren() do
+		if (p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak") and (p :: BasePart).Position.Y > -200 then
+			table.insert(marks, p)
+		end
+	end
+	for n = 1, math.min(#list, 12) do
+		local cf, half = list[n][1], list[n][2] / 2 + Vector3.one * 0.12
+		for _, p in marks do
+			local at = cf:PointToObjectSpace((p :: BasePart).Position)
+			if math.abs(at.X) < half.X and math.abs(at.Y) < half.Y and math.abs(at.Z) < half.Z then
+				(p :: BasePart).CFrame = AWAY
+			end
+		end
+	end
+end
 function FX.smash(kind: string, list: { any }, dir: Vector3)
 	local heard = 0
+	unmark(list)
 	for _, item in list do
 		local cf, size, color = item[1], item[2], item[3]
 		local pos = cf.Position
 		if heard < 3 then
 			heard += 1
-			Audio.at(Sounds.Impact[if kind == "wood" then "wood" elseif kind == "tile" then "stone" else "glass"], pos, { max = 150, min = 9, volume = if size.Magnitude > 4 then 1.5 else 1, pitch = rng:NextNumber(0.85, 1.15) })
+			Audio.at(Sounds.Impact[HEAVY[kind] or if kind == "tile" then "stone" else "glass"], pos, { max = 150, min = 9, volume = if size.Magnitude > 4 then 1.5 else 1, pitch = rng:NextNumber(0.85, 1.15) })
 		end
 		-- дальше ста метров хватает пары кусков, вблизи лист рассыпается целиком
 		local area = size.Magnitude
@@ -858,14 +879,14 @@ function FX.smash(kind: string, list: { any }, dir: Vector3)
 			count = 2
 		end
 		if DUST[kind] then
-			puff(pos, Vector3.yAxis, DUST[kind], 2.4, 5, 1, 6)
+			puff(pos, Vector3.yAxis, DUST[kind], math.clamp(area, 2.4, 7), 5, if area > 4 then 2.4 else 1, 6)
 		end
 		for n = 1, count do
 			local at = cf * Vector3.new(rng:NextNumber(-0.42, 0.42) * size.X, rng:NextNumber(-0.42, 0.42) * size.Y, rng:NextNumber(-0.42, 0.42) * size.Z)
 			local s = math.clamp(area / math.sqrt(count) * rng:NextNumber(0.25, 0.6), 0.07, 0.9)
-			local shape = if kind == "wood" then Vector3.new(s * 0.22, s * 0.12, s * 1.9) else Vector3.new(s, 0.05, s * rng:NextNumber(0.5, 1))
+			local shape = if kind == "wood" then Vector3.new(s * 0.22, s * 0.12, s * 1.9) elseif kind == "stone" or kind == "plaster" then Vector3.new(s, s * rng:NextNumber(0.4, 0.8), s * rng:NextNumber(0.5, 1)) else Vector3.new(s, 0.05, s * rng:NextNumber(0.5, 1))
 			local push = if dir.Magnitude > 0 then dir * rng:NextNumber(1, 9) else rng:NextUnitVector() * rng:NextNumber(8, 26)
-			FX.chip(at, push + rng:NextUnitVector() * 2.4, shape, if kind == "lamp" then Color3.fromRGB(214, 218, 220) else color, MATTER[kind], { life = rng:NextNumber(1.6, 3.4), bounce = 0.22, spin = 7, sound = if n <= 2 and kind ~= "wood" then Sounds.Impact.glass else nil })
+			FX.chip(at, push + rng:NextUnitVector() * 2.4, shape, if kind == "lamp" then Color3.fromRGB(214, 218, 220) else color, MATTER[kind], { life = rng:NextNumber(1.6, 3.4), bounce = 0.22, spin = 7, sound = if n <= 2 and (kind == "glass" or kind == "lamp" or kind == "tile") then Sounds.Impact.glass else nil })
 		end
 		if kind == "lamp" then
 			FX.sparks(pos, Vector3.new(0, -1, 0))

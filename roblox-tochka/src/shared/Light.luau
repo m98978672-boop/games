@@ -10,6 +10,31 @@ function Light.night(clock: number): number
 	return if clock < 12 then math.clamp((6.4 - clock) / 1.4, 0, 1) else math.clamp((clock - 19) / 2, 0, 1)
 end
 
+-- Сколько уже стемнело: 0 — подготовка, 1 — темнее не будет. state — атрибуты матча
+function Light.fade(state: Instance): number
+	local phase, since = state:GetAttribute("Phase"), state:GetAttribute("LiveAt")
+	if phase == "Freeze" or phase == "Loading" or phase == "Lobby" or not since then
+		return 0
+	end
+	return math.clamp((workspace:GetServerTimeNow() - since) / math.max(Config.Night.Fade, 0.1), 0, 1)
+end
+
+-- Темнота карты с учётом времени раунда: ночью — полная, днём — сумерки
+function Light.gloom(clock: number, fade: number): number
+	return math.max(Light.night(clock), Config.Night.Dusk) * fade
+end
+
+-- Солнце идёт к своему месту: на ночной карте раунд начинается вечером, на дневной — к вечеру и придёт
+local function sun(clock: number, fade: number): number
+	local from, to = clock, clock
+	if Light.night(clock) > 0.3 then
+		from, to = 17.4, if clock < 12 then clock + 24 else clock
+	elseif Config.Night.Dusk > 0 then
+		to = if clock < 12 then math.min(clock, 6.6) else math.max(clock, 18.2)
+	end
+	return (from + (to - from) * fade) % 24
+end
+
 local function effect(class: string, name: string): any
 	local found = Lighting:FindFirstChild(name)
 	if not found then
@@ -26,16 +51,21 @@ local LOBBY_LIGHT = {
 	Grade = { Tint = Color3.fromRGB(255, 246, 234), Contrast = 0.16, Saturation = -0.12 },
 }
 
-function Light.apply(l: any?)
+local EVENING = Color3.fromRGB(134, 128, 126)
+
+function Light.apply(l: any?, fade: number?)
 	-- в меню темнота ни к чему, на ночной карте глаза видят плохо у всех одинаково
-	local night = if l then Light.night(l.ClockTime) * Config.Night.Look else 0
+	local k = fade or 1
+	local night = if l then Light.gloom(l.ClockTime, k) * Config.Night.Look else 0
+	-- на ночной карте подготовка идёт при вечернем свете
+	local eve = if l then Light.night(l.ClockTime) * (1 - k) else 0
 	local black = Color3.new()
 	l = l or LOBBY_LIGHT
-	Lighting.ClockTime = l.ClockTime
+	Lighting.ClockTime = if fade then sun(l.ClockTime, k) else l.ClockTime
 	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
-	Lighting.Brightness = l.Brightness * 1.15 * (1 - night)
-	Lighting.Ambient = l.Ambient:Lerp(black, 0.18):Lerp(black, night)
-	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(black, 0.08):Lerp(black, night)
+	Lighting.Brightness = (l.Brightness + (2 - l.Brightness) * eve) * 1.15 * (1 - night)
+	Lighting.Ambient = l.Ambient:Lerp(EVENING, eve):Lerp(black, 0.18):Lerp(black, night)
+	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(EVENING, eve):Lerp(black, 0.08):Lerp(black, night)
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
 	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
 	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела

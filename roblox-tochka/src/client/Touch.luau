@@ -135,7 +135,7 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 		end
 	end)
 	local top = if small then 42 else 96
-	for i, extra in { { "Меню", "Menu" }, { "Чат", "Chat" }, { "Купить", "Buy" } } do
+	for i, extra in { { "Меню", "Menu" }, { "Чат", "Chat" }, { "Купить", "Buy" }, { "Свет", "Torch" } } do
 		key(extra[1], 136 + (i - 1) * 78, top, 68, function(on)
 			actions[extra[2]](on)
 		end, nil, true)

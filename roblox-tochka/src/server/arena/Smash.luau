@@ -110,6 +110,12 @@ local function plane(part: BasePart): (CFrame, number, number, number)
 	return part.CFrame * CFrame.Angles(0, 0, math.pi / 2), s.Y, s.X, s.Z
 end
 
+Smash.plane = plane
+
+function Smash.isFragile(part: BasePart): boolean
+	return fragile[part] ~= nil
+end
+
 local function cuts(len: number): { number }
 	local n = math.clamp(math.round(len / 1.25), 1, 6)
 	local out = { -len / 2 }

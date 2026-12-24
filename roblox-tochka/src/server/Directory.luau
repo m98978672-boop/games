@@ -1,6 +1,7 @@
 --[[
 	Справочник серверов. Каждые несколько секунд сервер кладёт в MemoryStore, кто у него ждёт и какие матчи
 	идут, и читает то же самое про остальных. По этим записям игрока переводят туда, где его матч уже есть.
+	После обновления старые серверы ещё живут, пока в них играют: с другой версией не водимся вовсе.
 	Если хранилище недоступно (Studio, сбой), игра просто живёт одним сервером.
 ]]
 local MemoryStoreService = game:GetService("MemoryStoreService")
@@ -13,6 +14,7 @@ Directory.others = {} :: { [string]: any } -- JobId → запись
 Directory.failed = function(_player: Player) end -- перевод сорвался. Подставляет Lobby
 
 local LIFE = 45
+local FRESH = 25 -- запись старше считаем закрывшимся сервером
 local map: any = nil
 pcall(function()
 	map = MemoryStoreService:GetSortedMap("TochkaServers_v1")
@@ -23,7 +25,7 @@ function Directory.sync(mine: any)
 	if not map or game.JobId == "" then
 		return
 	end
-	mine.at = os.time()
+	mine.at, mine.v = os.time(), game.PlaceVersion
 	pcall(function()
 		map:SetAsync(game.JobId, mine, LIFE)
 	end)
@@ -34,7 +36,7 @@ function Directory.sync(mine: any)
 		local fresh = {}
 		for _, row in rows do
 			local v = row.value
-			if row.key ~= game.JobId and type(v) == "table" and os.time() - (v.at or 0) < LIFE then
+			if row.key ~= game.JobId and type(v) == "table" and os.time() - (v.at or 0) < FRESH and v.v == game.PlaceVersion then
 				fresh[row.key] = v
 			end
 		end

@@ -12,6 +12,7 @@ local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
 local Smash = require(script.Parent.Smash)
+local Breach = require(script.Parent.Breach)
 local Trauma = require(script.Parent.Trauma)
 local Hitbox = require(script.Parent.Hitbox)
 local Nade = require(Shared.Nade)
@@ -262,14 +263,15 @@ function Damage.apply(ent, info)
 	local mult = if info.cause == "Bullet" then Vitals.Damage[zone] or 1 else 1
 	local armored = false
 
+	local full = vest ~= nil and vest.Full == true
 	if zone == "Head" and vest and vest.Helmet and ent.armor > 0 and info.cause == "Bullet" then
 		mult = 2.1
 		armored = true
 	end
 	local amount = info.amount * mult
 	info.raw = amount
-	if vest and ent.armor > 0 and (zone == "Chest" or zone == "Stomach") and info.cause ~= "Bleed" then
-		local pen = info.def and info.def.Pen or 0.5
+	if vest and ent.armor > 0 and (full or zone == "Chest" or zone == "Stomach") and info.cause ~= "Bleed" then
+		local pen = if full then 0 else info.def and info.def.Pen or 0.5
 		local eaten = amount * vest.Absorb * math.clamp(1 - pen * 0.13, 0.5, 1)
 		amount -= eaten
 		ent.armor = math.max(0, ent.armor - eaten)
@@ -446,6 +448,9 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 	Room.all("Blast", pos, radius, look or (if def then "Nade" else "Bomb"), seed)
 	local cuts = if def then shards(pos, radius * Nade.REACH, seed, attacker) else {}
 	Smash.blast(pos, if def then radius * 0.8 else radius)
+	-- дрон, снаряд, заряд и цистерна рвут стены; граната — только доски и штукатурку
+	local nade = def ~= nil and def.Id ~= "FPV"
+	Breach.blast(pos, if nade then 2.6 else math.clamp(radius * 0.27, 5, 13), not nade)
 	Damage.heat(pos, radius, attacker)
 	for _, ent in table.clone(Entities.list) do
 		local root = ent.root
