@@ -54,7 +54,7 @@ add("KEDR", {
 	Damage = 22, Rpm = 900, Auto = true, Mag = 30, Reserve = 120, Speed = 480, Pen = 0.35,
 	Hip = 2.4, Aim = 0.75, Kick = { 0.5, 0.36, 0.35 }, Weight = 1, AimTime = 0.16, Reload = { 1.8, 2.3 },
 	Style = "mag", Path = { 0, -16, 0, 0 }, BoltHand = "L", Optic = DOT,
-	Shot = { 9117397684, 1.27, 0.8 }, Info = "Самый лёгкий автоматический ствол. С ним не теряешь скорость.",
+	Shot = { 9117397964, 1.3, 0.8 }, Info = "Самый лёгкий автоматический ствол. С ним не теряешь скорость.",
 })
 
 add("MC21", {
@@ -69,7 +69,7 @@ add("KS23", {
 	Damage = 17, Pellets = 12, Spread = 3, Rpm = 48, Auto = false, Mag = 4, Reserve = 16, Speed = 380, Pen = 0.4,
 	Hip = 1.8, Aim = 0.55, Kick = { 4.6, 1.2, 2.8 }, Weight = 0.91, AimTime = 0.3, Reload = { 0.9, 1.2 }, Load = { 0.45, 0.66, 0.42 },
 	Style = "shell", BoltHand = "L", Bolt = true, Pump = true, Optic = DOT,
-	Shot = { 9112912379, 0.82, 1.15 }, Info = "Карабин калибра 23 мм со стволом от зенитной пушки. Один выстрел в коридоре — и коридор пуст.",
+	Shot = { 9112912168, 0.82, 1.15 }, Info = "Карабин калибра 23 мм со стволом от зенитной пушки. Один выстрел в коридоре — и коридор пуст.",
 })
 
 add("AKM", {
@@ -157,7 +157,7 @@ add("APS", {
 	Damage = 25, Rpm = 700, Auto = true, Mag = 20, Reserve = 60, Speed = 440, Pen = 0.3,
 	Hip = 2.4, Aim = 0.62, Kick = { 0.85, 0.5, 0.6 }, Weight = 0.99, AimTime = 0.17, Reload = { 1.7, 2.1 },
 	Style = "mag", Path = { 0, -17, 2, 0 }, BoltHand = "L", Slide = true,
-	Shot = { 9117396996, 1.2, 0.85 }, Info = "Пистолет Стечкина стреляет очередями.",
+	Shot = { 9117400340, 1.18, 0.85 }, Info = "Пистолет Стечкина стреляет очередями.",
 })
 
 -- СИЛЫ ПРАВИТЕЛЬСТВА ----------------------------------------------------------
@@ -167,21 +167,21 @@ add("MP5", {
 	Damage = 25, Rpm = 800, Auto = true, Mag = 30, Reserve = 120, Speed = 500, Pen = 0.4,
 	Hip = 2.2, Aim = 0.5, Kick = { 0.46, 0.26, 0.38 }, Weight = 0.98, AimTime = 0.2, Reload = { 2.1, 2.7 },
 	Style = "mag", Path = { 0, -14, -2, 12 }, BoltHand = "L", Optic = DOT,
-	Shot = { 9117396996, 1.15, 0.8 }, Info = "Ровный и предсказуемый: хорош для комнат и коридоров.",
+	Shot = { 9117401258, 1.2, 0.8 }, Info = "Ровный и предсказуемый: хорош для комнат и коридоров.",
 })
 add("UMP", {
 	Team = "G", Cat = 1, Class = "SMG", Name = "UMP-45", Caliber = ".45 ACP", Price = 1150,
 	Damage = 32, Rpm = 600, Auto = true, Mag = 25, Reserve = 100, Speed = 430, Pen = 0.4,
 	Hip = 2.3, Aim = 0.55, Kick = { 0.6, 0.3, 0.5 }, Weight = 0.98, AimTime = 0.21, Reload = { 2.1, 2.7 },
 	Style = "mag", Path = { 0, -16, 0, 0 }, BoltHand = "L", Optic = DOT,
-	Shot = { 9117402631, 0.88, 0.85 }, Info = "Тяжёлая медленная пуля. Вблизи хватает трёх попаданий.",
+	Shot = { 9117401411, 0.95, 0.85 }, Info = "Тяжёлая медленная пуля. Вблизи хватает трёх попаданий.",
 })
 add("P90", {
 	Team = "G", Cat = 1, Class = "SMG", Name = "P90", Caliber = "5,7×28", Price = 1900,
 	Damage = 24, Rpm = 900, Auto = true, Mag = 50, Reserve = 100, Speed = 640, Pen = 0.7,
 	Hip = 2.4, Aim = 0.55, Kick = { 0.42, 0.34, 0.34 }, Weight = 0.98, AimTime = 0.2, Reload = { 2.6, 3.1 },
 	Style = "mag", Path = { 0, 12, 6, -8 }, BoltHand = "L", Optic = { Kind = "Dot", Zoom = 1.25, Default = true },
-	Shot = { 9117397684, 1.36, 0.8 }, Info = "Магазин лежит сверху вдоль ствола, пятьдесят патронов.",
+	Shot = { 9117397547, 1.34, 0.8 }, Info = "Магазин лежит сверху вдоль ствола, пятьдесят патронов.",
 })
 add("M870", {
 	Team = "G", Cat = 1, Class = "Shotgun", Name = "Remington 870", Caliber = "12 / 70", Price = 1200,
@@ -203,14 +203,14 @@ add("M4", {
 	Damage = 31, Rpm = 750, Auto = true, Mag = 30, Reserve = 120, Speed = 900, Pen = 0.95,
 	Hip = 2.7, Aim = 0.26, Kick = { 0.74, 0.34, 0.58 }, Weight = 0.95, AimTime = 0.24, Reload = { 2.2, 2.8 },
 	Style = "mag", Path = { 0, -16, 0, 0 }, BoltHand = "L", Optic = DOT,
-	Shot = { 9113177810, 1.05, 0.95 }, Info = "Лёгкий карабин на все случаи. Быстрая перезарядка.",
+	Shot = { 9113193651, 1.03, 0.95 }, Info = "Лёгкий карабин на все случаи. Быстрая перезарядка.",
 })
 add("G36", {
 	Team = "G", Cat = 2, Class = "AR", Name = "G36C", Caliber = "5,56×45", Price = 3000,
 	Damage = 32, Rpm = 700, Auto = true, Mag = 30, Reserve = 120, Speed = 880, Pen = 0.95,
 	Hip = 2.7, Aim = 0.24, Kick = { 0.7, 0.32, 0.56 }, Weight = 0.95, AimTime = 0.25, Reload = { 2.4, 3 },
 	Style = "mag", Path = { 0, -12, -4, 20 }, BoltHand = "L", Optic = { Kind = "Dot", Zoom = 1.6, Default = true },
-	Shot = { 9113193653, 1, 0.95 }, Info = "Коллиматор стоит с завода. Магазин прозрачный — видно остаток.",
+	Shot = { 9113177786, 1, 0.95 }, Info = "Коллиматор стоит с завода. Магазин прозрачный — видно остаток.",
 })
 add("FAMAS", {
 	Team = "G", Cat = 2, Class = "AR", Name = "FAMAS", Caliber = "5,56×45", Price = 2600,
@@ -247,21 +247,21 @@ add("M249", {
 	Damage = 33, Rpm = 750, Auto = true, Mag = 100, Reserve = 100, Speed = 880, Pen = 1.1,
 	Hip = 4.5, Aim = 0.45, Kick = { 0.8, 0.5, 0.7 }, Weight = 0.81, AimTime = 0.42, Reload = { 5.2, 5.8 },
 	Style = "belt", BoltHand = "R", Optic = DOT,
-	Shot = { 9113198012, 1.1, 1 }, Info = "Лента в коробе, терпимая отдача. Удобно закрывать проход.",
+	Shot = { 9116335036, 1.02, 1 }, Info = "Лента в коробе, терпимая отдача. Удобно закрывать проход.",
 })
 add("M60", {
 	Team = "G", Cat = 4, Class = "MG", Name = "M60", Caliber = "7,62×51", Price = 4400,
 	Damage = 44, Rpm = 550, Auto = true, Mag = 100, Reserve = 100, Speed = 860, Pen = 2,
 	Hip = 4.8, Aim = 0.5, Kick = { 1.1, 0.5, 0.95 }, Weight = 0.79, AimTime = 0.44, Reload = { 5.4, 6 },
 	Style = "belt", BoltHand = "R", Optic = DOT,
-	Shot = { 9116337462, 0.9, 1.1 }, Info = "Медленный и тяжёлый. Каждая пуля чувствуется.",
+	Shot = { 9116335315, 0.84, 1.1 }, Info = "Медленный и тяжёлый. Каждая пуля чувствуется.",
 })
 add("MG3", {
 	Team = "G", Cat = 4, Class = "MG", Name = "MG3", Caliber = "7,62×51", Price = 5200,
 	Damage = 41, Rpm = 1050, Auto = true, Mag = 100, Reserve = 100, Speed = 880, Pen = 2,
 	Hip = 5.4, Aim = 0.65, Kick = { 1, 0.75, 0.85 }, Weight = 0.77, AimTime = 0.46, Reload = { 5.2, 5.8 },
 	Style = "belt", BoltHand = "R", Optic = DOT,
-	Shot = { 9113193315, 1, 1.05 }, Info = "Самый быстрый темп в игре: сотня патронов за шесть секунд.",
+	Shot = { 9113180341, 0.97, 1.05 }, Info = "Самый быстрый темп в игре: сотня патронов за шесть секунд.",
 })
 
 add("GLOCK", {
@@ -269,14 +269,14 @@ add("GLOCK", {
 	Damage = 25, Rpm = 400, Auto = false, Mag = 17, Reserve = 51, Speed = 440, Pen = 0.3,
 	Hip = 1.8, Aim = 0.5, Kick = { 1, 0.4, 0.65 }, Weight = 1, AimTime = 0.15, Reload = { 1.5, 1.9 },
 	Style = "mag", Path = { 0, -16, 2, 0 }, BoltHand = "L", Slide = true,
-	Shot = { 9117402631, 1.2, 0.8 }, Info = "Выдаётся бесплатно каждому.",
+	Shot = { 9114715210, 1.06, 0.85 }, Info = "Выдаётся бесплатно каждому.",
 })
 add("M9", {
 	Team = "G", Cat = 4, Class = "Pistol", Name = "Beretta M9", Caliber = "9×19", Price = 400,
 	Damage = 29, Rpm = 380, Auto = false, Mag = 15, Reserve = 45, Speed = 450, Pen = 0.35,
 	Hip = 1.8, Aim = 0.42, Kick = { 1.1, 0.35, 0.7 }, Weight = 1, AimTime = 0.16, Reload = { 1.5, 1.9 },
 	Style = "mag", Path = { 0, -16, 2, 0 }, BoltHand = "L", Slide = true,
-	Shot = { 9117396996, 1, 0.85 }, Info = "Чуть точнее и злее «Глока».",
+	Shot = { 9114720234, 1, 0.85 }, Info = "Чуть точнее и злее «Глока».",
 })
 add("DEAGLE", {
 	Team = "G", Cat = 4, Class = "Pistol", Name = "Desert Eagle", Caliber = ".50 AE", Price = 800,
@@ -292,7 +292,7 @@ list.OBREZ = {
 	Damage = 16, Pellets = 9, Spread = 5.2, Rpm = 260, Auto = false, Mag = 2, Reserve = 24, Speed = 360, Pen = 0.25,
 	Hip = 2.2, Aim = 0.9, Kick = { 5.2, 1.6, 3 }, Weight = 1, AimTime = 0.14, Reload = { 0.7, 0.9 }, Load = { 0.4, 0.45, 0.35 },
 	Style = "shell", BoltHand = "R",
-	Shot = { 9112912379, 0.92, 1.1 }, Info = "Двустволка, которой укоротили жизнь. Два выстрела в упор — и нужно бежать.",
+	Shot = { 9112912106, 0.92, 1.1 }, Info = "Двустволка, которой укоротили жизнь. Два выстрела в упор — и нужно бежать.",
 }
 
 -- Кнопочный телефон «Камикадзе»: седьмой слот
@@ -440,6 +440,23 @@ end
 
 -- Пулемёты и снайперские с сошками
 local BIPOD = { RPK = true, PKM = true, DP = true, AWM = true, M249 = true, M60 = true, MG3 = true }
+--[[
+	Насколько сильно пуля рвёт тело, а не прошивает его насквозь. Автоматная оставляет узкий канал: рёбра она
+	не раскроет, сколько ни стреляй. Вскрывают грудь картечь в упор, винтовка крупного калибра и взрыв.
+]]
+function Weapons.tear(def: any): number
+	if not def or def.Pellets then
+		return 1
+	elseif def.Damage and def.Damage >= 110 then
+		return 1.1
+	elseif def.Class == "Rifle" then
+		return 0.45
+	elseif def.Class == "MG" or def.Class == "AR" then
+		return 0.28
+	end
+	return 0.15
+end
+
 function Weapons.hasBipod(id: string?): boolean
 	return id ~= nil and BIPOD[id] == true
 end

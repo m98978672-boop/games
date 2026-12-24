@@ -228,12 +228,14 @@ function ViewModel.dry()
 end
 
 -- Выстрел: отдача в руках, затвор, вспышка, гильза
-function ViewModel.fired(def, aiming: boolean)
+function ViewModel.fired(def, aiming: boolean, rise: number?, drift: number?)
 	local char = State.char
 	local power = Vitals.recoil(char)
-	local soft = if aiming then 0.62 else 1
+	local soft = (if aiming then 0.62 else 1) * (1 - State.bipodK * 0.6)
 	local up, side, back = def.Kick[1], def.Kick[2], def.Kick[3]
-	recoil:push(V3(math.rad(up) * 26 * soft, math.rad(side) * 30 * (rng:NextNumber() - 0.5) * 2, back * 3.4 * soft) * power)
+	local short = def.Class == "Pistol"
+	-- пистолет подбрасывает вокруг кисти, длинный ствол бьёт назад, в плечо
+	recoil:push(V3(math.rad(up) * (if short then 38 else 24) * (rise or 1) * soft, -math.rad(side) * 30 * (drift or 0) * soft, back * (if short then 2.4 else 3.9) * soft) * power)
 	settle:push(V3((rng:NextNumber() - 0.5) * 0.4, 0.25, 0) * back * soft)
 	shotAt = os.clock()
 	idleAt = shotAt + 7
@@ -300,6 +302,7 @@ end
 local wallParams = RaycastParams.new()
 wallParams.FilterType = Enum.RaycastFilterType.Exclude
 
+local drift, wasAir = Vector3.zero, false
 function ViewModel.step(dt: number)
 	local camera = workspace.CurrentCamera
 	local scoped = State.optic ~= nil and State.optic.Kind ~= "Dot" and State.aimK > 0.86
@@ -437,8 +440,23 @@ function ViewModel.step(dt: number)
 	local vy = math.clamp(((State.yaw - lastYaw + math.pi) % (math.pi * 2) - math.pi) / dt, -7, 7)
 	local vp = math.clamp((State.pitch - lastPitch) / dt, -7, 7)
 	lastYaw, lastPitch = State.yaw, State.pitch
-	local loose = (1 - aimK * 0.6) * (1 - State.bipodK * 0.6)
-	sway.t = V3(-vp * 0.016, -vy * 0.018, vy * 0.013) * loose
+	local loose = (1 - aimK * 0.6) * (1 - State.bipodK * 0.92)
+	--[[
+		Вес оружия: на шаге в сторону оно заваливается, на разгоне отстаёт, при остановке уходит вперёд,
+		а после прыжка проваливается и возвращается пружиной.
+	]]
+	local root = State.root
+	local vel = if root then cam:VectorToObjectSpace(root.AssemblyLinearVelocity * V3(1, 0, 1)) / 16 else Vector3.zero
+	if vel.Magnitude > 1.4 then
+		vel = vel.Unit * 1.4
+	end
+	drift = drift:Lerp(vel, math.min(1, dt * 6))
+	local lag = vel - drift
+	if wasAir and not State.air then
+		sway:push(V3(-0.9, 0, 0.25 * (if math.random() < 0.5 then -1 else 1)) * loose)
+	end
+	wasAir = State.air
+	sway.t = V3(-vp * 0.016 + lag.Z * 0.05, -vy * 0.018 - lag.X * 0.03, vy * 0.013 - drift.X * 0.045) * loose
 	local s = sway:step(dt)
 	local r = recoil:step(dt)
 	local st = settle:step(dt)
@@ -449,7 +467,7 @@ function ViewModel.step(dt: number)
 		* CFrame.Angles(math.abs(math.cos(ph)) * 0.014 * run, math.sin(ph) * 0.022 * run, math.sin(ph) * 0.02 * run)
 
 	local fear = Vitals.sway(char) - 1
-	local calm = CF(0, math.sin(clock * (1.35 + fear * 0.9)) * (0.008 + fear * 0.004) * loose, 0)
+	local calm = CF(-lag.X * 0.05 * loose, 0, -lag.Z * 0.06 * loose) * CF(0, math.sin(clock * (1.35 + fear * 0.9)) * (0.008 + fear * 0.004) * loose, 0)
 	local shake = fear * (0.0055 + 0.0035 * loose)
 	if clip and clip.nervous then
 		shake += 0.012
@@ -491,7 +509,9 @@ function ViewModel.step(dt: number)
 			end
 		elseif p.group == "K" then
 			if pts.legs then
-				cf = CF(pts.legs) * CFrame.Angles(math.rad(104) * smooth(math.clamp(State.legsK * 1.35 - 0.2, 0, 1)), 0, 0) * CF(-pts.legs) * cf
+				local m = State.mount
+				local side = if m then ((m.yaw - State.yaw + math.pi) % (math.pi * 2) - math.pi) * State.bipodK else 0
+				cf = GunModels.unfold(pts, cf, smooth(math.clamp(State.legsK * 1.35 - 0.2, 0, 1)), State.pitch * State.bipodK, side)
 			end
 		elseif p.group == "S" then
 			cf = slide * cf

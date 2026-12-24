@@ -57,7 +57,7 @@ local RULES = {
 	{ key = "torch", times = 3, when = function(char) return not char:GetAttribute("Torch") and Config.Night.Dusk >= 0 and Light.fade(State.match) > 0.7 and Light.gloom(Lighting.ClockTime, 1) > 0.4 end,
 		title = "Стемнело", text = "J — фонарик. С ним видно дальше, но и вас заметят раньше." },
 	{ key = "legsOn", times = 4, when = function() return State.bipod end,
-		title = "Пулемёт стоит на сошках", text = "Отдача втрое слабее, ствол не водит. L — сложить сошки. На бегу они сложатся сами." },
+		title = "Пулемёт стоит на сошках", text = "Отдача в несколько раз слабее, но сойти с места нельзя, пока сошки не сложены: L." },
 	{ key = "legsGo", times = 6, when = function() return State.restable and not State.legs and State.legsK < 0.05 end,
 		title = "Здесь можно поставить сошки", text = "Нажмите L: сошки встанут на пол, подоконник или ящик. Ещё раз L — сложить." },
 	{ key = "legsNo", times = 3, when = function() return State.legs and State.legsK > 0.95 and not State.bipod and State.speed < 1 end,

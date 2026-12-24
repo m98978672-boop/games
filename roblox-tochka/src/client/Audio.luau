@@ -19,7 +19,7 @@ local State = require(script.Parent.State)
 
 local Audio = {}
 
-local SPEED_OF_SOUND = 1150
+local SPEED_OF_SOUND = 1225 -- 343 м/с при 28 см в одном стаде
 
 local world = Instance.new("SoundGroup")
 world.Name = "World"
@@ -80,7 +80,28 @@ local function voice(id: number, bank: number?)
 	return v
 end
 
-export type Options = { volume: number?, pitch: number?, min: number?, max: number?, wall: boolean?, late: boolean?, dull: number?, delay: number?, bank: number? }
+export type Options = { volume: number?, pitch: number?, min: number?, max: number?, wall: boolean?, late: boolean?, dull: number?, delay: number?, bank: number?, life: number? }
+
+--[[
+	Хвост записи. Часть выстрелов снята сериями: через секунду в файле идёт второй хлопок. Поэтому запись
+	выстрела плавно уходит раньше, чем он начнётся, а гул дальше дают эхо и помещение.
+]]
+local function cut(sound: Sound, life: number, still: () -> boolean)
+	task.delay(life, function()
+		local from = sound.Volume
+		for i = 1, 8 do
+			if not still() then
+				return
+			end
+			sound.Volume = from * (1 - i / 8)
+			task.wait(0.03)
+		end
+		if still() then
+			sound:Stop()
+		end
+	end)
+end
+local SHOT = 0.85
 
 -- Звук в точке мира
 function Audio.at(entry: any, pos: Vector3, o: Options?)
@@ -119,10 +140,19 @@ function Audio.at(entry: any, pos: Vector3, o: Options?)
 	sound.Volume = gain
 	local delay = opts.delay or if opts.late and dist > 35 then dist / SPEED_OF_SOUND else 0
 	v.hold = os.clock() + delay + 0.05
+	v.turn = (v.turn or 0) + 1
+	local turn = v.turn
+	if opts.life then
+		cut(sound, delay + opts.life, function()
+			return v.turn == turn
+		end)
+	end
 	if delay > 0 then
 		task.delay(delay, function()
-			sound.TimePosition = 0
-			sound:Play()
+			if v.turn == turn then -- голос успели отдать другому звуку
+				sound.TimePosition = 0
+				sound:Play()
+			end
 		end)
 	else
 		sound.TimePosition = 0
@@ -164,12 +194,13 @@ function Audio.echo(entry: any, from: Vector3, loud: number, max: number?)
 		end
 	end
 	for _, e in { best, second } do
-		Audio.at(entry, e.pos, { volume = loud * e.gain, max = max or 700, min = 40, wall = false, delay = direct / SPEED_OF_SOUND + e.late, dull = math.clamp(0.3 + e.path / 520, 0.3, 0.85), pitch = 0.96, bank = 0.5 })
+		Audio.at(entry, e.pos, { volume = loud * e.gain, max = max or 700, min = 40, wall = false, delay = (if direct > 35 then direct / SPEED_OF_SOUND else 0) + e.late, life = SHOT, dull = math.clamp(0.3 + e.path / 520, 0.3, 0.85), pitch = 0.96, bank = 0.5 })
 	end
 end
 
 -- Плоский звук: свои руки, свой ствол, интерфейс
 local flat: { [number]: { Sound } } = {}
+local played: { [Sound]: number } = {}
 function Audio.play(entry: any, volume: number?, pitch: number?, ui: boolean?): Sound
 	local id, p, v = Sounds.pick(entry)
 	local pool = flat[id]
@@ -203,7 +234,16 @@ function Audio.play(entry: any, volume: number?, pitch: number?, ui: boolean?): 
 	s.Volume = v * (volume or 1)
 	s.TimePosition = 0
 	s:Play()
+	played[s] = (played[s] or 0) + 1
 	return s
+end
+
+local function playShot(entry: any, volume: number)
+	local s = Audio.play(entry, volume)
+	local turn = played[s]
+	cut(s, SHOT, function()
+		return played[s] == turn
+	end)
 end
 
 function Audio.ui(name: string)
@@ -222,29 +262,47 @@ function Audio.foley(name: string, pos: Vector3?)
 	end
 end
 
--- Выстрел: у своего оружия слышно затвор и удар в плечо, у чужого — расстояние
+--[[
+	Громкость выстрела — от энергии пули, как в жизни: пистолет около 157 дБ, автомат 163, винтовка 168, .338 —
+	171. Каждые 6 дБ слышны как вдвое большее давление; в игре разница сжата, иначе рядом с винтовкой пистолета не
+	было бы слышно вовсе. Дальше звук слабеет вдвое на каждом удвоении расстояния (режим Inverse у Roblox).
+]]
+local LOUD = { Pistol = 1.25, SMG = 1.3, AR = 1.6, Shotgun = 1.75, MG = 1.75, Rifle = 1.95 }
+local numb = 0 -- уши «закрылись» после своего выстрела: тихое пропадает на секунду-другую
+
+local function loudness(def): number
+	return (LOUD[def.Class] or 1.4) * (if def.Damage >= 110 then 1.15 else 1)
+end
+
+-- Свой выстрел: слышно затвор и удар в плечо. Чужой — расстояние и стены
 function Audio.shot(id: string, pos: Vector3?)
 	local def = Weapons.get(id)
 	if not def then
 		return
 	end
 	local heavy = def.Class == "Rifle" or def.Class == "MG" or def.Class == "Shotgun"
+	local loud = loudness(def)
 	if not pos then
-		Audio.play(def.Shot, 0.8)
+		playShot(def.Shot, if def.Quiet then 0.6 else 0.6 + loud * 0.25)
 		Audio.play(Sounds.Mech, if def.Quiet then 2 else 1)
 		if heavy or def.Id == "DEAGLE" then
 			Audio.play(Sounds.Sub)
 		end
 		if not def.Quiet and workspace.CurrentCamera then
+			numb = math.min(1, numb + loud * (if Audio.roof then 0.16 else 0.07))
 			Audio.echo(def.Shot, workspace.CurrentCamera.CFrame.Position, 1.3)
 		end
 		return
 	end
 	if def.Quiet then
-		Audio.at(def.Shot, pos, { volume = 0.9, max = 170, min = 6, late = true, dull = 0.35 })
+		Audio.at(def.Shot, pos, { volume = 0.8, max = 170, min = 6, late = true, dull = 0.35, life = SHOT })
 	else
-		Audio.at(def.Shot, pos, { volume = if heavy then 1.7 else 1.45, max = 900, min = if heavy then 34 else 26, late = true })
-		Audio.echo(def.Shot, pos, if heavy then 1.6 else 1.3)
+		local camera = workspace.CurrentCamera
+		if camera and State.alive and (pos - camera.CFrame.Position).Magnitude < 14 then
+			numb = math.min(1, numb + loud * (if Audio.roof then 0.2 else 0.1)) -- стреляют над ухом
+		end
+		Audio.at(def.Shot, pos, { volume = loud, max = 700 + loud * 350, min = 12 + loud * 11, late = true, life = SHOT })
+		Audio.echo(def.Shot, pos, 0.9 + loud * 0.4)
 	end
 end
 
@@ -578,13 +636,20 @@ function Audio.update(dt: number)
 	deaf = math.max(0, deaf - dt * 0.28)
 	local lost = Vitals.deaf(State.char)
 	deaf = math.max(deaf, lost)
-	world.Volume = volume * (1 - math.min(deaf, 1) * 0.8)
+	--[[
+		Слух теряется как в жизни: первыми уходят высокие — шаги, речь, звон гильз, — низкий гул слышен дольше всего.
+		После своей стрельбы уши закрываются сами и отпускают за пару секунд, в помещении заметнее.
+	]]
+	numb = math.max(0, numb - dt * (0.12 + numb * 0.4))
+	local shut = math.max(math.min(deaf, 1), numb * 0.45)
+	world.Volume = volume * (1 - shut * 0.8)
 	whine(if State.alive then lost else 0, dt)
 	interface.Volume = volume
-	muffle.Enabled = deaf > 0.02
-	if deaf > 0.02 then
-		muffle.HighGain = -40 * math.min(deaf, 1)
-		muffle.MidGain = -16 * math.min(deaf, 1)
+	muffle.Enabled = shut > 0.02
+	if shut > 0.02 then
+		muffle.HighGain = -46 * shut ^ 0.8
+		muffle.MidGain = -18 * shut
+		muffle.LowGain = -5 * shut * shut
 	end
 
 	-- Контузия: в ушах звенит, пока шатает
@@ -602,6 +667,7 @@ function Audio.update(dt: number)
 		if camera and map and not State.menu then
 			wall.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance }
 			local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 45, 0), wall)
+			Audio.roof = roof ~= nil
 			if roof then
 				SoundService.AmbientReverb = if roof.Distance < 11 then Enum.ReverbType.Room elseif roof.Distance < 20 then Enum.ReverbType.StoneCorridor else Enum.ReverbType.Hangar
 			else
@@ -647,11 +713,40 @@ function Audio.preload()
 	end
 	-- записи срыва не загружаем заранее все двести: они редкие и придут по первому зову
 	add(Sounds.Step)
+	add({ Sounds.Mech, Sounds.Sub, Sounds.BreathScared, Sounds.BodyFall, Sounds.Bone, Sounds.Splat, Sounds.Pop, Sounds.Land, Sounds.StepGear, Sounds.Ringing, Sounds.ExplosionFar, Sounds.Debris, Sounds.Ignite })
 	add({ Sounds.Whiz, Sounds.Crack, Sounds.Ricochet, Sounds.Shell, Sounds.Explosion, Sounds.UI })
 	task.spawn(function()
 		pcall(function()
 			ContentProvider:PreloadAsync(list)
 		end)
+		--[[
+			Запись загружена, но первый звук всё равно опаздывал: Sound создавался в миг выстрела и ещё раз искал
+			файл. Поэтому по одному готовому голосу у частых звуков есть с самого начала.
+		]]
+		local function ready(entry, near: boolean)
+			if type(entry) ~= "table" then
+				return
+			elseif type(entry[1]) ~= "number" then
+				for _, sub in entry do
+					ready(sub, near)
+				end
+				return
+			end
+			voice(entry[1])
+			if near and not flat[entry[1]] then
+				local s = Instance.new("Sound")
+				s.SoundId, s.SoundGroup, s.Parent = asset(entry[1]), world, SoundService
+				flat[entry[1]] = { s }
+			end
+		end
+		for _, def in Weapons.List do
+			ready(def.Shot, true)
+			task.wait()
+		end
+		ready({ Sounds.Mech, Sounds.Sub, Sounds.StepGear }, true)
+		ready(Sounds.Foley, true)
+		ready(Sounds.Step, true)
+		ready({ Sounds.Impact, Sounds.Whiz, Sounds.Crack, Sounds.Ricochet, Sounds.Explosion, Sounds.BodyFall, Sounds.Bone }, false)
 	end)
 end
 

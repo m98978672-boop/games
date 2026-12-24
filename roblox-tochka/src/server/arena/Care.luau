@@ -85,6 +85,7 @@ local function fall(ent, info, overkill: number): boolean
 	ent.reload = nil
 	mark(ent, "ReloadAt", 0)
 	mark(ent, "HP", ent.hp)
+	Damage.topple(ent, "Out", info)
 	mark(ent, "Out", workspace:GetServerTimeNow() + C.Fade)
 	Room.all("Out", ent.char)
 	for _, mate in Entities.living(ent.team) do

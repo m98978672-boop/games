@@ -71,6 +71,12 @@
 - «Захваченный дом»: приезд на автобусе — `src/client/Ride.luau`, длина приезда — поле `Ride` карты в `src/shared/Maps.luau`. Обе карты строит `tools/scenes.luau`.
 - `src/client/Voice.luau`: голоса бойцов и диктора (AudioTextToSpeech, загружать ничего не нужно). Русского голоса у Roblox нет: читает немецкий, с акцентом. Выключается в настройках.
 - Новая карта попадает в плейс без Lune так: `python3 tools/place.py ../deliverables/Tochka.rbxl --luau <путь к luau>`.
+- Изменённая карта, которая уже лежит в плейсе: `python3 tools/place.py ../deliverables/Tochka.rbxl --luau <путь к luau> --renew Boomer,Brat`.
+- `src/shared/Falls.luau`: падения. Сбит с ног 80 вариантов, ползком 64, тяжело ранен 64, гибель 96; поля манеры описаны в начале файла.
+- `Weapons.tear` в `src/shared/Weapons.luau`: насколько оружие рвёт тело. Рёбра и полость открывают только взрыв, картечь и крупный калибр.
+- `Gun.pattern` в `src/client/Gun.luau`: рисунок отдачи, у каждого оружия свой и постоянный. `Config.Bots.Skill` — меткость ботов от 0 до 1.
+- `LOUD` в `src/client/Audio.luau`: громкость выстрелов по классам оружия.
+- `tools/sim/looks.luau`: снимки падений, ран, набора сапёра и сошек.
 - Стрелка к цели в миссии: `STUCK` в `src/server/arena/Rescue.luau`, через сколько секунд без продвижения она появится.
 - `Sounds.Box`: длина песни в секундах должна быть точной, по ней песни сменяются сами.
 - `tools/overlap.luau` ищет предметы, вставленные друг в друга. Сдвинутое переносится в плейс так: `python3 tools/place.py ../deliverables/Tochka.rbxl <старая копия roblox-tochka> <путь к luau>`.

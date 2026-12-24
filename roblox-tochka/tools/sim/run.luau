@@ -2237,9 +2237,14 @@ if process.args[7] == "care" then
 		tap("L")
 		run(1.8)
 		check("сошки разложены", State.legs and State.bipod and me.char:GetAttribute("Bipod") == true, `{State.legs} {State.legsK} {State.bipod}`)
+		check("оружие стоит на сошках: шагнуть с ним нельзя", State.mount ~= nil and State.hum.WalkSpeed == 0, State.hum.WalkSpeed)
+		local yaw0 = State.yaw
+		State.yaw += 2
+		run(0.3)
+		check("на сошках ствол ходит только в пределах упора", math.abs(State.yaw - yaw0) < 0.75, State.yaw - yaw0)
 		tap("L")
 		run(1.8)
-		check("сошки сложены", not State.legs and not State.bipod and not me.char:GetAttribute("Bipod"))
+		check("сошки сложены, можно идти", State.mount == nil and State.hum.WalkSpeed > 0 and not State.legs and not State.bipod and not me.char:GetAttribute("Bipod"))
 		tap("C")
 		run(1)
 	end

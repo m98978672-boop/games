@@ -67,7 +67,7 @@ local function wreck(body: Model, name: string, dir: Vector3)
 	end
 end
 
-local function hit(body: Model, part: BasePart, pos: Vector3, dir: Vector3, damage: number)
+local function hit(body: Model, part: BasePart, pos: Vector3, dir: Vector3, damage: number, tear: number)
 	local name = part.Name
 	Audio.at(Sounds.Impact.flesh, pos, { max = 80, min = 6 })
 	if not State.settings.fluids then
@@ -83,11 +83,11 @@ local function hit(body: Model, part: BasePart, pos: Vector3, dir: Vector3, dama
 	part:ApplyImpulseAtPosition(dir * part.AssemblyMass * math.clamp(damage / 9, 2, 16), pos)
 	local sum = hurt[body] or {}
 	hurt[body] = sum
-	sum[name] = (sum[name] or 0) + damage
+	sum[name] = (sum[name] or 0) + damage * (if name == "UpperTorso" or name == "LowerTorso" then tear else math.min(1, tear * 2.4))
 	local need = TEAR[name]
 	if need and sum[name] >= need and Config.Gore.Detach then
 		sum[name] = -400 -- второй раз на куски не рвётся
-		if damage > 60 and not name:find("Hand") and not name:find("Foot") then
+		if damage > 60 and tear > 0.4 and not name:find("Hand") and not name:find("Foot") then
 			wreck(body, name, dir)
 		end
 		limbOff(body, name, dir * 16)
@@ -101,7 +101,7 @@ local function hit(body: Model, part: BasePart, pos: Vector3, dir: Vector3, dama
 end
 
 -- Отрезок полёта пули. Возвращает точку, если она застряла в теле
-function Remains.shot(from: Vector3, to: Vector3, damage: number): Vector3?
+function Remains.shot(from: Vector3, to: Vector3, damage: number, tear: number?): Vector3?
 	local seg = to - from
 	local len = seg.Magnitude
 	if len < 0.01 then
@@ -126,7 +126,7 @@ function Remains.shot(from: Vector3, to: Vector3, damage: number): Vector3?
 	end
 	if bestPart and bestBody then
 		local pos = from + seg * best
-		hit(bestBody, bestPart, pos, dir, damage)
+		hit(bestBody, bestPart, pos, dir, damage, tear or 1)
 		return pos
 	end
 	return nil

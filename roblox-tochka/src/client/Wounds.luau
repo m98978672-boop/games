@@ -48,6 +48,14 @@ local function stick(part: BasePart, size: Vector3, cf: CFrame, color: Color3)
 	return p
 end
 
+-- Круглое пятно: d — поперечник, deep — толщина. cf смотрит из тела наружу
+local ROUND = CFrame.Angles(0, math.pi / 2, 0)
+local function disc(part: BasePart, d: number, deep: number, cf: CFrame, color: Color3)
+	local p = stick(part, V3(deep, d, d), cf * ROUND, color)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
 --[[
 	Место раны на теле. Пятно не шире грани, на которой лежит, и целиком на неё помещается: раньше
 	большая рана на тонкой руке торчала по бокам. Возвращает плоскость раны и во сколько раз
@@ -77,7 +85,7 @@ end
 	Рана поверх снаряжения. Жилет или подсумок закрывает это место — рана ложится на него и ужимается
 	до его размера: иначе пятно висело бы в воздухе вокруг маленькой сумки.
 ]]
-local function onTop(part: BasePart, at: CFrame, w: number, h: number): (CFrame, number, number)
+local function onTop(part: BasePart, at: CFrame, w: number, h: number): (CFrame, number, number, number?)
 	local body, out, most = part.Parent, at.LookVector, 0
 	local box, frame = nil, nil
 	if not body then
@@ -116,18 +124,36 @@ local function onTop(part: BasePart, at: CFrame, w: number, h: number): (CFrame,
 	local kx, ky = math.min(1, ex * 1.8 / w), math.min(1, ey * 1.8 / h)
 	local mid = at:PointToObjectSpace(frame.Position)
 	local fx, fy = math.max(0, ex - w * kx / 2), math.max(0, ey - h * ky / 2)
-	return at * CFrame.new(math.clamp(0, mid.X - fx, mid.X + fx), math.clamp(0, mid.Y - fy, mid.Y + fy), -most), kx, ky
+	local y = math.clamp(0, mid.Y - fy, mid.Y + fy)
+	return at * CFrame.new(math.clamp(0, mid.X - fx, mid.X + fx), y, -most), kx, ky, y - mid.Y + ey -- последнее: сколько ткани ниже раны
 end
 
 -- Пятно раны: w и h — самый широкий слой
-local function place(part: BasePart, pos: Vector3, out: Vector3, w: number, h: number): (CFrame, number, number)
+local function place(part: BasePart, pos: Vector3, out: Vector3, w: number, h: number): (CFrame, number, number, number?)
 	local at, kx, ky = surface(part, pos, out, w, h)
-	local top, tx, ty = onTop(part, at, w * kx, h * ky)
-	return top, kx * tx, ky * ty
+	local top, tx, ty, below = onTop(part, at, w * kx, h * ky)
+	return top, kx * tx, ky * ty, below
 end
 
+-- Наружу торчит только скол: круглая кость и острый край
 local function bone(part: BasePart, at: CFrame, len: number)
-	stick(part, V3(0.08, 0.08, len), at * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.5, 0.5), 0) * CFrame.new(0, 0, len * 0.22), BONE) -- наружу только скол
+	local tilt = at * CFrame.Angles(rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.5, 0.5), 0)
+	disc(part, 0.085, len, tilt * CFrame.new(0, 0, -len * 0.2), BONE)
+	stick(part, V3(0.03, 0.07, len * 0.5), tilt * CFrame.new(0.02, 0, -len * 0.45) * CFrame.Angles(0.15, 0.2, 0), BONE)
+end
+
+local WET = Color3.fromRGB(96, 9, 9)
+-- Кровь стекает по телу из раны: тонкие дорожки с каплей на конце. w и h — сколько места на грани
+local function runs(part: BasePart, at: CFrame, n: number, long: number, wide: number, below: number?)
+	local room = math.max(0, math.min(part.Size.Y / 2 + at.Position.Y, below or math.huge) - 0.04) -- ниже края тела или сумки не потечёт
+	for _ = 1, n do
+		local len = math.min(long * rng:NextNumber(0.5, 1.2), room)
+		if len > 0.12 then
+			local x = rng:NextNumber(-0.5, 0.5) * wide
+			stick(part, V3(rng:NextNumber(0.03, 0.055), len, 0.022), at * CFrame.new(x, -len / 2, 0) * CFrame.Angles(0, 0, rng:NextNumber(-0.06, 0.06)), WET)
+			disc(part, 0.075, 0.03, at * CFrame.new(x, -len, 0), WET)
+		end
+	end
 end
 
 local LEG = { LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true, RightLowerLeg = true }
@@ -161,20 +187,43 @@ function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, am
 		stick(part, V3(0.13 * kx, 0.13 * ky, 0.07), at, Color3.fromRGB(20, 20, 20))
 		return
 	end
+	--[[
+		Вход: маленькая круглая дырка с тёмным ободком, вокруг намокла одежда. Выход у винтовочной и автоматной пули
+		шире и рваный: края вывернуты наружу. Рёбра и кости пуля не раскрывает, она прошивает; см. Weapons.tear.
+	]]
 	local k = math.clamp(0.2 + amount / 170, 0.22, 0.52)
-	local front, x, y = place(part, pos, -dir, k * 2.3, k * 1.8)
-	stick(part, V3(k * 2.3 * x, k * 1.8 * y, 0.04), front, SOAK) -- одежда вокруг намокла
-	stick(part, V3(k * 1.5 * x, k * 1.1 * y, 0.065), front * CFrame.Angles(0, 0, rng:NextNumber(-0.2, 0.2)), FLESH)
-	stick(part, V3(k * 0.7 * x, k * 0.6 * y, 0.09), front, DEEP)
-	if amount >= 22 then -- выход больше входа: рваный, с лоскутами
+	local front, x, y, below = place(part, pos, -dir, k * 1.9, k * 1.9)
+	local fit = math.min(x, y)
+	local spin = rng:NextNumber(0, 6.28)
+	disc(part, k * 1.5 * fit, 0.03, front, SOAK) -- одежда вокруг намокла неровно
+	disc(part, k * 0.95 * fit, 0.034, front * CFrame.new(math.cos(spin) * k * 0.45 * fit, math.sin(spin) * k * 0.45 * fit, 0), SOAK)
+	local hole = (0.1 + k * 0.2) * fit
+	disc(part, hole * 1.75, 0.046, front, FLESH)
+	disc(part, hole * 1.3, 0.056, front, RAW)
+	disc(part, hole, 0.066, front, DEEP)
+	if amount >= 14 then
+		runs(part, front, if amount >= 30 then 2 else 1, 0.35 + k * 0.9, hole, below)
+	end
+	if amount >= 22 then
 		local back
-		back, x, y = place(part, pos + dir, dir, k * 2.9, k * 2.4)
-		stick(part, V3(k * 2.9 * x, k * 2.4 * y, 0.04), back, SOAK)
-		stick(part, V3(k * 2 * x, k * 1.6 * y, 0.07), back * CFrame.Angles(0, 0, rng:NextNumber(-0.2, 0.2)), FLESH)
-		stick(part, V3(k * 1.1 * x, k * 1.2 * y, 0.1), back, DEEP)
-		stick(part, V3(k * 0.5 * x, k * 1.2 * y, 0.04), back * CFrame.new(k * 0.7 * x, 0, -0.05) * CFrame.Angles(0, 0.25, 0), RAW)
-		if m.sum[name] >= 45 and name ~= "Head" then
-			bone(part, back, 0.24)
+		back, x, y, below = place(part, pos + dir, dir, k * 2.6, k * 2.6)
+		fit = math.min(x, y)
+		disc(part, k * 2.1 * fit, 0.03, back, SOAK)
+		spin = rng:NextNumber(0, 6.28)
+		disc(part, k * 1.2 * fit, 0.034, back * CFrame.new(math.cos(spin) * k * 0.7 * fit, math.sin(spin) * k * 0.7 * fit, 0), SOAK)
+		local torn = k * 0.62 * fit
+		disc(part, torn * 1.35, 0.05, back, FLESH)
+		disc(part, torn * 0.8, 0.07, back, DEEP)
+		local flaps = if amount >= 40 then 5 else 3
+		for i = 1, flaps do -- края вывернуты наружу
+			local turn = spin + i * 6.283 / flaps + rng:NextNumber(-0.3, 0.3)
+			local size = torn * rng:NextNumber(0.35, 0.6)
+			stick(part, V3(size, size * 0.75, 0.03), back * CFrame.Angles(0, 0, turn) * CFrame.new(torn * 0.62, 0, -0.045) * CFrame.Angles(0, rng:NextNumber(0.5, 1), 0), if i % 2 == 0 then RAW else FLESH)
+		end
+		runs(part, back, 2, 0.5 + k, torn, below)
+		-- осколок наружу — только из руки или ноги и только после тяжёлого попадания: там кость тонкая и под самой кожей
+		if amount >= 34 and m.sum[name] >= 60 and name ~= "Head" and not name:find("Torso") then
+			bone(part, back, 0.2)
 		end
 	end
 end
@@ -190,20 +239,37 @@ function Wounds.settle(char: Model, body: Model)
 	unseen[char] = nil
 end
 
--- Грудь вскрыта: полость и рёбра, часть обломана
+-- Грудь вскрыта взрывом или картечью в упор: полость, в ней лёгкое, поверх дуги рёбер — часть обломана — и рваный край
+local LUNG = Color3.fromRGB(150, 74, 70)
 local function ribs(torso: BasePart, side: number)
 	-- бронежилет не должен закрывать вскрытую грудь
 	local top = onTop(torso, CFrame.lookAt(V3(0, 0.1, torso.Size.Z / 2 * side), V3(0, 0.1, torso.Size.Z * side)), 0.1, 0.1)
-	local z = math.min(torso.Size.Z / 2 + 0.3, math.abs(top.Position.Z)) * side
-	stick(torso, V3(1.25, 1.05, 0.08), CFrame.new(0, 0.08, z), FLESH)
-	stick(torso, V3(1.02, 0.86, 0.12), CFrame.new(0, 0.08, z), DEEP)
-	stick(torso, V3(0.15, 0.8, 0.1), CFrame.new(0, 0.1, z + 0.04 * side), BONE)
+	local z = math.min(torso.Size.Z / 2 + 0.3, math.abs(top.Position.Z))
+	local at = CFrame.lookAt(V3(0, 0.08, z * side), V3(0, 0.08, (z + 1) * side))
+	local off = rng:NextNumber(-0.18, 0.18) -- рвёт не ровно посередине
+	disc(torso, 1.15, 0.05, at * CFrame.new(off, 0, 0), SOAK)
+	disc(torso, 0.92, 0.07, at * CFrame.new(off, 0.05, 0), FLESH)
+	disc(torso, 0.7, 0.07, at * CFrame.new(off * 0.4, -0.16, 0), FLESH)
+	disc(torso, 0.78, 0.09, at * CFrame.new(off, 0.03, 0), DEEP)
+	disc(torso, 0.34, 0.12, at * CFrame.new(off - 0.18, 0.02, 0), LUNG)
+	disc(torso, 0.26, 0.13, at * CFrame.new(off + 0.2, -0.08, 0), RAW)
 	for i = 0, 3 do
 		for s = -1, 1, 2 do
-			local len = if rng:NextNumber() < 0.4 then 0.24 else 0.48
-			stick(torso, V3(len, 0.08, 0.09), CFrame.new(s * (0.08 + len / 2), 0.38 - i * 0.2, z + 0.05 * side) * CFrame.Angles(0, s * side * rng:NextNumber(-0.25, 0.05), s * -0.2), BONE)
+			local y = 0.27 - i * 0.17
+			local whole = rng:NextNumber() < 0.55
+			-- ребро — дуга из двух кусков: от края к середине и наружу; сломанное обрывается сколом
+			disc(torso, 0.06, 0.24, at * CFrame.new(off + s * 0.33, y - 0.03, -0.055) * CFrame.Angles(0, math.pi / 2 + s * 0.25, 0) * CFrame.Angles(s * 0.2, 0, 0), BONE)
+			if whole then
+				disc(torso, 0.055, 0.2, at * CFrame.new(off + s * 0.13, y, -0.085) * CFrame.Angles(0, math.pi / 2, 0) * CFrame.Angles(s * 0.12, 0, 0), BONE)
+			end
 		end
 	end
+	for i = 1, 9 do -- лоскуты ткани и кожи по краю
+		local turn = i * 0.7 + rng:NextNumber(-0.2, 0.2)
+		local size = rng:NextNumber(0.14, 0.27)
+		stick(torso, V3(size, size * 0.8, 0.035), at * CFrame.new(off, 0, 0) * CFrame.Angles(0, 0, turn) * CFrame.new(0.42, 0, -0.06) * CFrame.Angles(0, rng:NextNumber(0.3, 1), 0), if i % 3 == 0 then torso.Color:Lerp(SOAK, 0.6) elseif i % 2 == 0 then RAW else FLESH)
+	end
+	runs(torso, at, 4, 0.8, 0.7)
 end
 
 -- Рваный срез: мясо, обломок кости, лоскуты кожи и одежды по краю, жилы. n — куда смотрит срез
@@ -211,12 +277,14 @@ function Wounds.stump(part: BasePart, spot: Vector3, n: Vector3, wide: number, l
 	local turn = if math.abs(n.X) > 0.5 then CFrame.Angles(0, -math.pi / 2 * math.sign(n.X), 0) else CFrame.Angles(math.pi / 2 * math.sign(n.Y), 0, 0)
 	local at = CFrame.new(spot) * turn
 	stick(part, V3(wide, wide, 0.12), at, FLESH)
-	stick(part, V3(wide * 0.62, wide * 0.5, 0.18), at * CFrame.Angles(rng:NextNumber(-0.2, 0.2), rng:NextNumber(-0.2, 0.2), rng:NextNumber(0, 3)), DEEP)
+	disc(part, wide * 0.86, 0.15, at, RAW)
+	disc(part, wide * 0.55, 0.18, at * CFrame.Angles(rng:NextNumber(-0.15, 0.15), rng:NextNumber(-0.15, 0.15), 0), DEEP)
 	local pair = part.Name:find("Lower") ~= nil and part.Name ~= "LowerTorso" -- в предплечье и голени костей две
 	for i = 1, if pair then 2 else 1 do
 		local len = long * rng:NextNumber(0.6, 1.15)
 		local tilt = at * CFrame.new(if pair then (i - 1.5) * wide * 0.34 else 0, 0, 0) * CFrame.Angles(rng:NextNumber(-0.25, 0.25), rng:NextNumber(-0.25, 0.25), 0.4 * i)
-		stick(part, V3(0.13, 0.13, len), tilt * CFrame.new(0, 0, -len / 2), BONE)
+		disc(part, 0.14, len, tilt * CFrame.new(0, 0, -len / 2), BONE)
+		disc(part, 0.07, 0.02, tilt * CFrame.new(0, 0, -len - 0.005), RAW) -- мозг в середине
 		stick(part, V3(0.07, 0.12, len * 0.35), tilt * CFrame.new(0.05, 0.02, -len) * CFrame.Angles(0, 0.3, 0), BONE) -- острый скол
 	end
 	local turnBy = rng:NextNumber(0, 6.28)
@@ -269,7 +337,7 @@ function Wounds.pulp(body: Model, name: string, dir: Vector3)
 	part.Size = V3(size.X * 0.42, size.Y, size.Z * 0.42)
 	part.Color = FLESH
 	part.Material = Enum.Material.SmoothPlastic
-	stick(part, V3(0.17, size.Y * 1.02, 0.17), CFrame.new(size.X * 0.16, 0, 0) * CFrame.Angles(0, 0, 0.08), BONE)
+	disc(part, 0.17, size.Y * 1.02, CFrame.new(size.X * 0.16, 0, 0) * CFrame.Angles(math.pi / 2, 0, 0), BONE)
 	for i = 1, 4 do
 		stick(part, V3(rng:NextNumber(0.2, 0.42), rng:NextNumber(0.16, 0.34), rng:NextNumber(0.2, 0.42)), CFrame.new(rng:NextNumber(-0.16, 0.16), size.Y * (i / 4 - 0.62), rng:NextNumber(-0.16, 0.16)) * CFrame.Angles(rng:NextNumber(-0.6, 0.6), rng:NextNumber(0, 3), 0), if i % 2 == 0 then RAW else DEEP)
 	end

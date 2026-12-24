@@ -208,10 +208,28 @@ if "--luau" in sys.argv:
     for k in st.values(): # раскладка туда и обратно не должна ничего менять
         for prop, (t, v) in k.p.items():
             _, o = text(k.c["props"][prop][1], 4); assert encode(t, v) == bytes(k.c["props"][prop][1][o + 1:]), (k.c["name"], prop)
+    # --renew Карта,Карта — старая карта убирается из плейса целиком и собирается заново
+    renew = sys.argv[sys.argv.index("--renew") + 1].split(",") if "--renew" in sys.argv else []
+    dead = set()
+    for m in renew:
+        dead.add(byPath.pop("ServerStorage/Maps/" + m))
+        grow = True
+        while grow:
+            more = {k for k, d in zip(kids, dads) if d in dead and k not in dead}; dead |= more; grow = bool(more)
+    if dead:
+        left = set(dead)
+        for k in st.values():
+            keep = [i for i, r in enumerate(k.c["refs"]) if r not in dead]; left -= set(k.c["refs"])
+            k.c["refs"][:] = [k.c["refs"][i] for i in keep]
+            for prop, (t, v) in k.p.items(): v[:] = [v[i] for i in keep]
+        assert not left, "в карте есть объекты других классов"
+        pairs = [(k, d) for k, d in zip(kids, dads) if k not in dead]
+        kids[:], dads[:] = [k for k, _ in pairs], [d for _, d in pairs]; born -= len(dead)
+        print("убраны карты", renew, "объектов", len(dead))
     # сверка: известная карта, собранная этим кодом, обязана совпасть с той, что уже лежит в плейсе
     same = {r: i for i, r in enumerate(st["Part"].c["refs"])}
-    have = [r for r in st["Part"].c["refs"] if "/Maps/Boomer/Geometry/" in "/" + path(r)]
-    want = [part_of(r) for r in export(luau, "Boomer") if r[0] == "P"]
+    have = [r for r in st["Part"].c["refs"] if r not in dead and "/Maps/Range/Geometry/" in "/" + path(r)]
+    want = [part_of(r) for r in export(luau, "Range") if r[0] == "P"]
     assert len(have) == len(want)
     def near(a, b): return a == b or len(a) == len(b) and all(abs(x - y) < 1e-3 for x, y in zip(a, b))
     AXIS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)]

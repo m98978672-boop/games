@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Ballistics = require(Shared.Ballistics)
 local Sounds = require(Shared.Sounds)
+local Weapons = require(Shared.Weapons)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local Cam = require(script.Parent.Cam)
@@ -123,7 +124,7 @@ local function advance(b, dt: number)
 			b.dead = true
 			return
 		end
-		local meat = Remains.shot(from, stop, b.def.Damage * math.clamp(1 - b.dist / 900, 0.4, 1))
+		local meat = Remains.shot(from, stop, b.def.Damage * math.clamp(1 - b.dist / 900, 0.4, 1), Weapons.tear(b.def))
 		if meat and b.def.Pen < 0.7 then -- слабая пуля в теле и остаётся
 			b.pos = meat
 			b.dead = true

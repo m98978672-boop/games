@@ -234,6 +234,9 @@ local function pointAt(dir: Vector3?)
 	a.at = os.clock()
 end
 
+local eyes, around, skyAt = 1, 1, 0
+local shade = RaycastParams.new()
+shade.FilterType = Enum.RaycastFilterType.Exclude
 function BodyCam.step(dt: number)
 	local settings = State.settings
 	local playing = not State.menu
@@ -253,7 +256,17 @@ function BodyCam.step(dt: number)
 
 	grade.Saturation = -low * 0.55 - short * 0.5 - haze * 0.4 - Vitals.daze(State.char) * 0.35
 	grade.Contrast = 0.05 + stress * 0.08 + haze * 0.1
-	grade.Brightness = flash * -0.05 + math.noise(os.clock() * 7) * 0.008
+	--[[
+		Глаза привыкают к свету: вышел из темноты — на миг слепит, вошёл с улицы в подвал — сначала почти
+		ничего не видно, и это проходит за несколько секунд. К свету привыкают быстро, к темноте медленно.
+	]]
+	if os.clock() > skyAt then
+		skyAt = os.clock() + 0.25
+		shade.FilterDescendantsInstances = { State.at("Characters"), camera }
+		around = if workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 60, 0), shade) then 0.25 else 1
+	end
+	eyes += (around - eyes) * math.min(1, dt * (if around > eyes then 1.7 else 0.4))
+	grade.Brightness = (around - eyes) * 0.09 + flash * -0.05 + math.noise(os.clock() * 7) * 0.008
 	grade.TintColor = Color3.new(1, 1 - flash * 0.18 - low * 0.05, 1 - flash * 0.2 - low * 0.06)
 	-- прицел сам по себе резкий: мутнеет он только от усталости глаза и грязного стекла (Optic)
 	local daze = Vitals.daze(State.char)

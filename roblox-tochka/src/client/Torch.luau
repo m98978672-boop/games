@@ -19,6 +19,7 @@ local others: { [Model]: { light: SpotLight, lens: Part } } = {}
 local nextAt = 0
 local OWN, THEIRS = 2.6, 1.6
 local near = 1 -- у самой стены луч слабее: пятно света не должно выжигать её добела
+local softAt = 0
 local wall = RaycastParams.new()
 wall.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -77,7 +78,8 @@ function Torch.step()
 	if own then
 		lamp.CFrame = camera.CFrame * CFrame.new(0.35, -0.4, -0.6)
 		beam.Shadows = Quality.level() >= 2
-		near += (soften(lamp.CFrame) - near) * 0.25
+		near += (soften(lamp.CFrame) - near) * (1 - math.exp(-(os.clock() - softAt) * 12)) -- одинаково при любой частоте кадров
+		softAt = os.clock()
 		Glow.set(beam, OWN * near)
 	end
 	for char, t in others do -- стекло фонарика едет за грудью, свет закреплён на нём

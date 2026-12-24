@@ -177,6 +177,29 @@ local function canShoot(): boolean
 		and (State.char:GetAttribute("Busy") or "") == ""
 end
 
+--[[
+	Отдача у каждого оружия своя и повторяется от очереди к очереди: первый патрон подбрасывает сильнее, следующие
+	пять ведут вверх, дальше стрелок наваливается и ствол уже не лезет, а гуляет вбок. Рисунок увода берётся из
+	названия оружия, поэтому его можно выучить.
+]]
+local burst, burstAt = 0, 0
+local function pattern(def): (number, number)
+	local now = os.clock()
+	if now - burstAt > math.max(0.22, 90 / def.Rpm) then
+		burst = 0
+	end
+	burst, burstAt = burst + 1, now
+	local seed = 0
+	for i = 1, #def.Id do
+		seed = (seed * 31 + def.Id:byte(i)) % 997
+	end
+	local n = burst
+	local up = if not def.Auto then 1 elseif n == 1 then 1.25 elseif n <= 6 then 1.05 elseif n <= 12 then 0.78 else 0.6
+	local bias = (seed % 100 / 100 - 0.35) * 0.5 -- правша: чаще вправо
+	local walk = math.noise(n * 0.31 + seed * 0.17, seed * 0.73) * 2.2 * math.min(1, 0.35 + n * 0.1)
+	return up * rng:NextNumber(0.88, 1.12), bias + walk + rng:NextNumber(-0.22, 0.22)
+end
+
 local function shoot(def, item)
 	item.mag -= 1
 	local seed = rng:NextInteger(1, 2 ^ 30)
@@ -189,10 +212,14 @@ local function shoot(def, item)
 	Net.send("Fire", State.eye, State.look, lastSent, seed, aiming)
 	Tracers.fire(def, State.eye, dir, seed, ViewModel.muzzle.Position, true)
 	Audio.shot(def.Id)
-	ViewModel.fired(def, aiming)
+	local up, side = pattern(def)
+	ViewModel.fired(def, aiming, up, side)
 	local power = Vitals.recoil(char)
-	local soft = (if aiming then 0.8 else 1) * (if State.bipod then 0.36 elseif State.prone then 0.62 elseif State.crouch then 0.82 else 1)
-	Cam.kick(def.Kick[1] * power * soft, def.Kick[2] * power * soft, 1)
+	local soft = (if aiming then 0.8 else 1) * (if State.bipod then 0.22 elseif State.prone then 0.6 elseif State.crouch then 0.8 else 1)
+	if State.speed > 3 then
+		soft *= 1.2 -- на ходу упереться не во что
+	end
+	Cam.kick(def.Kick[1] * power * soft * up, def.Kick[2] * power * soft * side, 1)
 	State.heat = math.min(1, State.heat + 0.13)
 	State.Ammo:Fire()
 end

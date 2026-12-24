@@ -20,6 +20,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Vitals = require(Shared.Vitals)
+local Weapons = require(Shared.Weapons)
 
 local Trauma = {}
 local rng = Random.new()
@@ -145,7 +146,9 @@ function Trauma.mince(ent, part: string?, amount: number, info)
 			ent.mince[name] = (ent.mince[name] or 0) + amount * rng:NextNumber(0, 0.8)
 		end
 	elseif part then
-		ent.mince[part] = (ent.mince[part] or 0) + amount
+		-- руку и ногу перебить легче, чем вскрыть корпус
+		local limb = part ~= "UpperTorso" and part ~= "LowerTorso"
+		ent.mince[part] = (ent.mince[part] or 0) + amount * math.min(1.1, Weapons.tear(info.def) * (if limb then 1.8 else 1))
 	end
 end
 

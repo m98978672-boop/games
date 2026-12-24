@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Pose = require(Shared.Pose)
+local Falls = require(Shared.Falls)
 local Rig = require(Shared.Rig)
 local Anims = require(Shared.Anims)
 local Weapons = require(Shared.Weapons)
@@ -214,6 +215,15 @@ local function animate(actor, dt: number)
 		local dir = (if ride then ride.cf else root.CFrame):VectorToObjectSpace(flat.Unit)
 		actor.dir = actor.dir:Lerp(Vector3.new(dir.X, 0, dir.Z), k)
 	end
+	-- разгон и торможение видно по корпусу; скачок скорости при появлении не считается
+	local was = actor.flat or flat
+	actor.flat = flat
+	local gain = if dt > 0 and not ride and (flat - was).Magnitude < 12 then root.CFrame:VectorToObjectSpace((flat - was) / dt) / 60 else Vector3.zero
+	if gain.Magnitude > 1 then
+		gain = gain.Unit
+	end
+	actor.tilt = (actor.tilt or Vector3.zero):Lerp(gain, math.min(1, dt * 7))
+	actor.land = math.max(0, (actor.land or 0) - dt * 3.6)
 	local out = attr("Out") > 0
 	local down = if out or seen["Crawl"] or seen["Prone"] then 2 elseif Vitals.isDown(char) then 1 else 0
 	if out and (seen["Carrier"] or "") ~= "" then
@@ -241,6 +251,7 @@ local function animate(actor, dt: number)
 	end
 	actor.air += ((if grounded then 0 else 1) - actor.air) * math.min(1, dt * 12)
 	if grounded and not actor.grounded and vel.Y < 4 then
+		actor.land = math.clamp(actor.air, 0.3, 1)
 		Audio.at(Sounds.Land, root.Position - Vector3.new(0, 3, 0), { max = 60 })
 	end
 	actor.grounded = grounded
@@ -311,29 +322,57 @@ local function animate(actor, dt: number)
 	local work = seen["Busy"] or ""
 	if (seen["Kit"] == true) ~= (actor.kit ~= nil) then -- сумка сапёра на поясе
 		if actor.kit then
-			actor.kit:Destroy()
+			for _, p in actor.kit do
+				p:Destroy()
+			end
 			actor.kit = nil
 		else
 			local belt = char:FindFirstChild("LowerTorso") :: BasePart?
 			if belt then
-				local bag = Instance.new("Part")
-				bag.Name = "KitBag"
-				bag.Size, bag.Color, bag.Material = Vector3.new(0.62, 0.5, 0.3), Color3.fromRGB(74, 82, 58), Enum.Material.Fabric
-				bag.CanCollide, bag.CanQuery, bag.CanTouch, bag.Massless = false, false, false, true
-				bag.LocalTransparencyModifier = belt.LocalTransparencyModifier
-				local weld = Instance.new("Weld")
-				weld.Part0, weld.Part1, weld.C0 = belt, bag, CFrame.new(-0.45, -0.05, belt.Size.Z / 2 + 0.14)
-				weld.Parent = bag
-				bag.Parent = char
-				actor.kit = bag
+				-- та же модель, что в закупке: висит на ремне за спиной, лицом наружу
+				local bags = {}
+				local at = CFrame.new(-0.42, -0.02, belt.Size.Z / 2 + 0.12) * CFrame.Angles(0, math.pi, 0)
+				for _, p in GunModels.parts("KIT") do
+					local size = p.size * 1.05
+					if math.max(size.X, size.Y, size.Z) > 0.07 then
+						local bag = Instance.new("Part")
+						bag.Name = "KitBag"
+						bag.Size, bag.Color, bag.Material, bag.Transparency = size, p.color, p.material, p.transparency
+						bag.Shape = if p.shape == "Cylinder" then Enum.PartType.Cylinder else Enum.PartType.Block
+						bag.CanCollide, bag.CanQuery, bag.CanTouch, bag.CastShadow, bag.Massless = false, false, false, false, true
+						bag.LocalTransparencyModifier = belt.LocalTransparencyModifier
+						local weld = Instance.new("Weld")
+						weld.Part0, weld.Part1, weld.C0 = belt, bag, at * CFrame.new(p.cf.Position * 1.05) * p.cf.Rotation
+						weld.Parent = bag
+						bag.Parent = char
+						table.insert(bags, bag)
+					end
+				end
+				actor.kit = bags
 			end
 		end
 	end
 	actor.cower = (actor.cower or 0) + ((if seen["Cower"] then 1 else 0) - (actor.cower or 0)) * math.min(1, dt * 9)
+	-- сошки у чужого оружия тоже раскрываются, когда боец ставит его на опору
+	local held = char:FindFirstChild("Gun")
+	local open = seen["Bipod"] == true
+	if held and (actor.legsOf ~= held or actor.legsOpen ~= open) then
+		actor.legsOf, actor.legsOpen = held, open
+		local pts = GunModels.points(held:GetAttribute("Id"))
+		if pts and pts.legs then
+			for _, p in held:GetChildren() do
+				local weld = if p.Name == "K" then p:FindFirstChildOfClass("Weld") else nil
+				if weld then
+					local home = p:GetAttribute("Home") or weld.C0
+					p:SetAttribute("Home", home)
+					weld.C0 = if open then GunModels.unfold(pts, home, 1, 0, 0) else home
+				end
+			end
+		end
+	end
 	local working = work ~= "" and work ~= "Yield" and work ~= "Plant" and not out
 	if working ~= (actor.working or false) then
 		actor.working = working
-		local held = char:FindFirstChild("Gun")
 		if held then -- оружие на ремне, пока руки заняты
 			for _, p in held:GetDescendants() do
 				if p:IsA("BasePart") then
@@ -356,6 +395,8 @@ local function animate(actor, dt: number)
 		daze = Vitals.daze(char),
 		toss = toss,
 		speed = actor.speed,
+		tilt = actor.tilt,
+		land = actor.land,
 		dir = actor.dir,
 		phase = actor.phase,
 		t = now + actor.seed,
@@ -364,6 +405,7 @@ local function animate(actor, dt: number)
 		down = actor.down,
 		lean = actor.lean,
 		back = if out then 1 else nil,
+		fall = if actor.down > 0.02 and not seen["Prone"] then Falls.state(attr("Fall"), workspace:GetServerTimeNow() - attr("FallAt")) else nil,
 		air = actor.air,
 		sprint = actor.sprint,
 		ready = actor.ready,

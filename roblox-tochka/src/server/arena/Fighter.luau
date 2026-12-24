@@ -50,6 +50,8 @@ function Fighter.spawn(ent, at: CFrame)
 	char:SetAttribute("Stress", 0)
 	char:SetAttribute("Torch", ent.torch == true)
 	char:SetAttribute("DownUntil", 0)
+	char:SetAttribute("Fall", 0)
+	char:SetAttribute("FallAt", 0)
 	char:SetAttribute("ReloadAt", 0)
 	char:SetAttribute("Bomb", false)
 	char:SetAttribute("Busy", "")
@@ -91,6 +93,7 @@ function Fighter.spawn(ent, at: CFrame)
 	ent.reload, ent.using, ent.use = nil, false, nil
 	ent.out, ent.crawl, ent.drag, ent.carrier, ent.corpse = nil, nil, nil, nil, nil
 	ent.reel, ent.rain = nil, 0
+	ent.fall, ent.fallAt = nil, nil
 	ent.state = { pitch = 0, crouch = false, sprint = false, slow = false, aim = false, prone = false, lean = 0 }
 	table.clear(ent.hurtBy)
 	table.clear(ent.track)

@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Signal)
 local Vitals = require(Shared.Vitals)
+local Falls = require(Shared.Falls)
 local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
 local Smash = require(script.Parent.Smash)
@@ -105,7 +106,29 @@ function Damage.treat(ent, hp: number, keep: number)
 end
 
 -- Ноги больше не держат: до конца раунда только ползком
-local function cripple(ent, zone: string, chance: number)
+-- Как именно он упал: номер из Falls. По ноге — вышибает из-под него, в корпус и взрывом — толкает от удара
+local function topple(ent, kind: string, info: any?)
+	if not ent.root or not ent.char then
+		return
+	end
+	local dir = info and info.dir
+	local angle = rng:NextNumber(-math.pi, math.pi)
+	if dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.1 then
+		local leg = info.zone == "LegL" or info.zone == "LegR"
+		angle = Falls.angle(ent.root.CFrame, if leg then -dir else dir)
+		if leg then
+			angle += (if info.zone == "LegL" then -0.5 else 0.5) * (if math.cos(angle) > 0 then 1 else -1)
+		end
+	end
+	ent.fall = Falls.pick(kind, angle, ent.fall, rng)
+	-- кто уже лежит, второй раз не падает: меняется только то, как он лежит
+	ent.fallAt = workspace:GetServerTimeNow() - (if ent.downK > 1.2 then 5 else 0)
+	ent.char:SetAttribute("FallAt", ent.fallAt)
+	ent.char:SetAttribute("Fall", ent.fall)
+end
+Damage.topple = topple
+
+local function cripple(ent, zone: string, chance: number, info: any?)
 	if ent.crawl or rng:NextNumber() > chance then
 		return
 	end
@@ -117,6 +140,7 @@ local function cripple(ent, zone: string, chance: number)
 		end
 	end
 	if ent.char then
+		topple(ent, "Crawl", info)
 		ent.char:SetAttribute("Crawl", true)
 	end
 end
@@ -129,15 +153,16 @@ local function wound(ent, zone: string, amount: number)
 	end
 end
 
-local function knockDown(ent, chance: number)
+local function knockDown(ent, chance: number, info: any?)
 	local now = os.clock()
-	if now < ent.nextFall or rng:NextNumber() > chance then
+	if ent.crawl or now < ent.nextFall or rng:NextNumber() > chance then
 		return
 	end
 	local len = rng:NextNumber(1.6, 2.5)
 	ent.nextFall = now + len + 5
 	ent.downUntil = now + len
 	if ent.char then
+		topple(ent, "Down", info)
 		ent.char:SetAttribute("DownUntil", workspace:GetServerTimeNow() + len)
 	end
 end
@@ -238,6 +263,8 @@ local function die(ent, info, overkill: number)
 		eid = ent.id,
 		dropped = info.dropped,
 		dir = info.dir or Vector3.new(0, 0, 0),
+		fall = Falls.pick("Dead", if ent.root and info.dir then Falls.angle(ent.root.CFrame, info.dir) else rng:NextNumber(-3, 3), nil, rng),
+		lying = ent.downK > 1,
 		power = math.clamp((if info.def and info.def.Pellets then info.volley or 30 else info.raw or 30) / 30, 0.6, 5) * (if info.cause == "Blast" then 3 else 1),
 		part = info.part or "UpperTorso",
 		pos = info.pos,
@@ -358,24 +385,24 @@ function Damage.apply(ent, info): boolean?
 		end
 		ent.bleed = if ent.out then 0 elseif armored then ent.bleed else math.min(40, ent.bleed + amount * 0.13)
 		if ent.hp > 0 and not ent.out and Trauma.hit(ent, zone, amount, info, armored) then
-			cripple(ent, "Chest", 1)
+			cripple(ent, "Chest", 1, info)
 		end
 		Damage.scare(ent, 0.16 + amount / 160)
 		if ent.hp > 0 and amount >= (if info.cause == "Blast" then 1 else 0.55) * Config.Care.CrawlDamage then
 			if info.cause == "Blast" then
-				cripple(ent, "Chest", 0.55)
+				cripple(ent, "Chest", 0.55, info)
 			elseif zone == "LegL" or zone == "LegR" then
-				cripple(ent, zone, if amount >= Config.Care.CrawlDamage then 0.6 else 0.2)
+				cripple(ent, zone, if amount >= Config.Care.CrawlDamage then 0.6 else 0.2, info)
 			end
 		end
 		if ent.out then
 			-- и так лежит
 		elseif zone == "LegL" or zone == "LegR" then
-			knockDown(ent, 0.3 + amount / 70)
+			knockDown(ent, 0.3 + amount / 70, info)
 		elseif info.cause == "Blast" and amount > 30 then
-			knockDown(ent, 0.8)
+			knockDown(ent, 0.8, info)
 		elseif amount > 60 or (info.volley or 0) > 70 then
-			knockDown(ent, 0.4)
+			knockDown(ent, 0.4, info)
 		end
 	end
 

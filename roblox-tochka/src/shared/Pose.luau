@@ -7,6 +7,7 @@
 	Этим же модулем пользуется сервер: он строит по позе настоящие хитбоксы.
 ]]
 local Rig = require(script.Parent.Rig)
+local Falls = require(script.Parent.Falls)
 
 local Pose = {}
 
@@ -49,6 +50,7 @@ Pose.bone = bone
 
 local ARM_HINT = V3(0, -0.8, 0.6)
 local FORWARD = V3(0, 0, -1)
+local LEGS = Falls.Legs
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -57,6 +59,8 @@ end
 
 export type State = {
 	speed: number?, -- скорость по земле
+	tilt: Vector3?, -- разгон и торможение в осях корня, до единицы: тело опережает ноги или отстаёт от них
+	land: number?, -- 1 — только что приземлился, колени пружинят
 	dir: Vector3?, -- направление движения в осях корня
 	phase: number?, -- фаза шага
 	t: number?, -- время, для дыхания и дрожи
@@ -85,7 +89,26 @@ export type State = {
 	heave: number?, -- 0…1, бросает тело
 	cower: number?, -- 0…1, лёжа закрывает голову руками
 	gun: any?, -- GunModels.points(id)
+	fall: any?, -- Falls.state: как именно он упал
 }
+
+-- Падение: корпус валится вокруг опоры, по дороге его крутит и складывает, а в конце он лежит так, как упал
+local function topple(f: any, lower: CFrame, upper: CFrame, down: number, still: number): (CFrame, CFrame, CFrame)
+	local v, u, d = f.v, f.u, f.d
+	local bell = math.sin(u ^ 0.8 * math.pi)
+	local set = smooth(u) * down * still
+	local lean = CFrame.fromAxisAngle(V3(d.Z, 0, -d.X), v.swing * bell + v.rest * set)
+	local pivot = V3(lower.X, GROUND + 0.3, lower.Z)
+	local high = (LEGS[v.legs].high or 0) * set
+	local turn = CF(pivot + d * (v.slide * bell) + V3(0, high - v.knee * math.sin(math.min(1, u * 1.7) * math.pi) * 0.8, 0)) * lean * ANG(0, v.spin * bell + v.yaw * set, 0) * CF(-pivot)
+	lower, upper = turn * lower, turn * upper * CF(0, -0.75, 0) * ANG(-v.curl * bell, 0, 0) * CF(0, 0.75, 0)
+	local low = math.min(lower.Y, upper.Y, (upper * CF(0, 1.25, 0)).Y)
+	if low < GROUND + 0.5 then -- сквозь пол не проваливаемся
+		local up = V3(0, GROUND + 0.5 - low, 0)
+		lower, upper = lower + up, upper + up
+	end
+	return lower, upper, lean
+end
 
 function Pose.solve(s: State): { [string]: CFrame }
 	local out: { [string]: CFrame } = {}
@@ -110,6 +133,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 
 	local breath = math.sin(t * (1.5 + stress * 4.5)) * (0.012 + stress * 0.012)
 	local hip = 0.05 + crouch * 0.92 + run * 0.06 + dip - math.cos(phase * 2) * 0.05 * run
+	hip += (s.land or 0) * 0.55 * (1 - crouch * 0.6)
 	hip += (1.6 - hip) * down
 	hip += (s.reel or 0) * (0.28 + math.abs(math.noise(t * 6, 1.7)) * 0.3)
 
@@ -117,6 +141,11 @@ function Pose.solve(s: State): { [string]: CFrame }
 	if s.busy then
 		lean += if s.work == "Heal" then 0.15 else 0.4
 	end
+	-- вес: на разгоне корпус валится вперёд, при остановке назад, в повороте — внутрь; отдача толкает плечо
+	local mass = if s.tilt then s.tilt * (1 - down) else Vector3.zero
+	local push = (s.kick or 0) * (if long then 0.07 else 0.03) * (1 - down)
+	lean += mass.Z * -0.2 + (s.land or 0) * 0.3 * (1 - down) - push
+	roll -= mass.X * 0.13
 	lean += hoist * 0.6 + (s.haul or 0) * 0.22 + (if s.heave then math.sin(s.heave * math.pi) * 0.5 - (1 - s.heave) * 0.15 else 0)
 	local stance = (if long then -0.62 else -0.16) * (1 - sprint * 0.6)
 
@@ -124,7 +153,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 		* ANG(-lean * 0.35 + down * 0.1, stance * 0.35 + sinP * 0.1 * run, roll)
 	local upper = lower
 		* CF(0, 0.25, 0)
-		* ANG(-lean * 0.65 + pitch * 0.32 * (1 - sprint) + down * 0.14 + breath, stance * 0.65 - sinP * 0.16 * run, -roll * 0.6)
+		* ANG(-lean * 0.65 + pitch * 0.32 * (1 - sprint) + down * 0.14 + breath, stance * 0.65 - sinP * 0.16 * run - push * 0.8, -roll * 0.6)
 		* CF(0, 0.75, 0)
 	local sit = smooth(s.sit or 0)
 	if sit > 0 then -- таз на подушке, спина чуть откинута
@@ -163,6 +192,12 @@ function Pose.solve(s: State): { [string]: CFrame }
 		effort = smooth(math.min(1, aid / 0.1)) * (0.75 + 0.25 * math.sin(t * 2.6)) + 0.5 * smooth((aid - 0.84) / 0.07) - 0.9 * smooth((aid - 0.95) / 0.05)
 		upper = upper * CF(0, -0.75, 0) * ANG(-0.3 * effort, 0, math.sin(t * 1.3) * 0.03) * CF(0, 0.75, 0)
 	end
+	local fall = if down > 0.02 or lie > 0 then s.fall else nil
+	local tilt, bell = CFrame.identity, 0
+	if fall then
+		lower, upper, tilt = topple(fall, lower, upper, down * (if lie > 0 and aid then 0 else 1), 1 - moving)
+		bell = math.sin(fall.u ^ 0.8 * math.pi)
+	end
 	out.LowerTorso = lower
 	out.UpperTorso = upper
 
@@ -171,6 +206,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 	local neck = (upper * CF(0, 0.75, 0)).Position
 	local ready = s.ready or 0
 	out.Head = CF(neck)
+		* CFrame.identity:Lerp(tilt, 0.6)
 		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05 + (s.reel or 0) * 0.55 - (s.daze or 0) * 0.4, scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
 		* CF(0, 0.6, 0)
 	if lie > 0 then
@@ -183,6 +219,26 @@ function Pose.solve(s: State): { [string]: CFrame }
 	local shoulderR = (upper * CF(1.37, 0.5, 0)).Position
 
 	local function arm(side: string, sign: number, shoulder: Vector3, hand: CFrame)
+		if fall then
+			-- руки ловят землю, держат рану или всплёскивают; усевшись, боец опирается на одну из них
+			local v = fall.v
+			local w = bell
+			local to: Vector3
+			if v.arm == "clutch" then
+				to = (lower * CF(sign * 0.3, -0.7, -0.75)).Position
+			elseif v.arm == "fling" then
+				to = shoulder + V3(sign * 1.1, 0.7, 0) + fall.d * 0.5
+			else
+				to = V3(shoulder.X + fall.d.X * 1.1 + sign * 0.3, math.max(GROUND + 0.2, shoulder.Y - 1.6), shoulder.Z + fall.d.Z * 1.1)
+			end
+			if v.arm == "prop" and sign < 0 and lie == 0 then
+				w = math.max(w, smooth(fall.u) * down * (1 - (s.ready or 0)))
+			end
+			if s.gun and sign > 0 then
+				w *= 0.35 -- оружие из правой руки не выпускает
+			end
+			hand = hand:Lerp(CF(to) * ANG(0.5, 0, sign * 0.4), w)
+		end
 		local wrist = (hand * CF(0, WRIST, 0)).Position
 		local elbow, reach = bend(shoulder, wrist, ARM_A, ARM_B, V3(sign * 0.7, -1, 0.35))
 		out[side .. "UpperArm"] = bone(shoulder, elbow, ARM_HINT) * CF(0, -0.45, 0)
@@ -324,6 +380,12 @@ function Pose.solve(s: State): { [string]: CFrame }
 		if down > 0 then
 			-- Сел на землю: одна нога вытянута, другая согнута
 			local target = if sign < 0 then V3(-0.62, GROUND + ANKLE, -1.5) else V3(0.55, GROUND + ANKLE, -0.92)
+			if fall then
+				local one = LEGS[fall.v.legs][if sign < 0 then 1 else 2]
+				target = V3(one.X, GROUND + ANKLE, one.Z)
+				-- раненую ногу выбивает из-под него, здоровая ещё цепляется за землю
+				foot -= fall.d * (0.55 * bell * (0.4 + hurt))
+			end
 			foot = foot:Lerp(target, smooth(down))
 		end
 		if sit > 0 then
@@ -333,7 +395,9 @@ function Pose.solve(s: State): { [string]: CFrame }
 			-- упирается целой ногой, вторая вытянута
 			local prop = aid ~= nil and sign > 0
 			local along = lower * CF(sign * 0.55, if prop then -1.15 - 0.12 * effort else -1.95 + (if hurt > 0.3 then 0 else 0.3), 0)
-			foot = foot:Lerp(V3(along.X, GROUND + ANKLE + 0.1, along.Z), smooth(lie))
+			local flung = if fall and not prop then LEGS[fall.v.legs][if sign < 0 then 1 else 2] else nil
+			local wide = if flung then lower:VectorToWorldSpace(V3(flung.X - sign * 0.5, 0, 0)) * 0.7 * (1 - moving) else Vector3.zero
+			foot = foot:Lerp(V3(along.X + wide.X, GROUND + ANKLE + 0.1, along.Z + wide.Z), smooth(lie))
 		end
 		local knee, ankle = bend(hipPos, foot, LEG_A, LEG_B, if aid and sign > 0 then V3(0.15, 1, 0) elseif lie > 0.5 then V3(sign * 0.8, 0.4, 0) else V3(sign * 0.14, 0.12, -1))
 		local hint = if down > 0.5 then ARM_HINT else Vector3.zAxis

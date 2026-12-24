@@ -36,11 +36,40 @@ local deadFrom = CFrame.identity
 local deadFloor = 0
 local spectator = { yaw = 0, pitch = 0, lean = 0 } :: any
 
+--[[
+	Толчок отдачи. side — со знаком: куда увело ствол. Часть подъёма остаётся на прицеле, own — какая доля.
+	Замолчал — руки сами опускают ствол примерно на половину того, что он набрал; стянул прицел мышью — столько
+	уже не вернётся, иначе он нырнул бы ниже цели.
+]]
+local climb, climbAt = 0, 0
 function Cam.kick(up: number, side: number, own: number)
 	local k = Config.Camera.Shake
-	punch:push(Vector3.new(math.rad(up) * 30, math.rad(side) * 24 * (if rng:NextNumber() < 0.5 then -1 else 1), math.rad(side) * 12 * (rng:NextNumber() - 0.5)) * k)
-	State.pitch = math.clamp(State.pitch + math.rad(up * 0.3 * own), -1.42, 1.42)
-	State.yaw += math.rad(side * 0.22 * own) * (rng:NextNumber() - 0.5)
+	punch:push(Vector3.new(math.rad(up) * 30, -math.rad(side) * 24, -math.rad(side) * 9 + math.rad(up) * 3 * (rng:NextNumber() - 0.5)) * k)
+	local rise = math.rad(up * 0.42 * own)
+	State.pitch = math.clamp(State.pitch + rise, -1.42, 1.42)
+	State.yaw -= math.rad(side * 0.3 * own)
+	climb, climbAt = math.min(climb + rise * 0.55, 0.12), os.clock()
+end
+
+local function settle(dt: number, pulled: number)
+	climb = math.max(0, climb - math.max(0, pulled))
+	if climb > 0 and os.clock() - climbAt > 0.13 then
+		local back = climb * (1 - math.exp(-dt * 5.5))
+		climb -= back
+		State.pitch -= back
+	end
+end
+
+-- Оружие стоит на сошках: ствол ходит вокруг опоры, а не вместе с головой
+local SWING, LOW, HIGH = 0.5, 0.3, 0.28
+local function mounted()
+	local m = State.mount
+	if not m then
+		return
+	end
+	local turned = (State.yaw - m.yaw + math.pi) % (math.pi * 2) - math.pi
+	State.yaw = (m.yaw + math.clamp(turned, -SWING, SWING)) % (math.pi * 2)
+	State.pitch = math.clamp(State.pitch, math.min(m.pitch, if m.low then -0.16 else -LOW), math.max(m.pitch, HIGH))
 end
 
 -- Удар толкает голову туда, куда летела пуля: спереди запрокидывает, сбоку разворачивает
@@ -86,9 +115,14 @@ local function firstPerson(dt: number, camera: Camera)
 		local d = UserInputService:GetMouseDelta() + Cam.extra
 		local k = settings.sens * 0.0032 * (camera.FieldOfView / settings.fov)
 		State.yaw = (State.yaw - d.X * k) % (math.pi * 2)
+		if State.mount then
+			k *= 0.7 -- тяжёлый ствол на опоре ворочают плечом
+		end
 		State.pitch = math.clamp(State.pitch - d.Y * k, -1.42, 1.42)
 		turn = d.X * k
+		settle(dt, d.Y * k)
 	end
+	mounted()
 	Cam.extra = Vector2.zero
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, State.yaw, 0)
 

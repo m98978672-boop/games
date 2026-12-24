@@ -54,7 +54,7 @@ end
 local ledge = RaycastParams.new()
 ledge.FilterType = Enum.RaycastFilterType.Exclude
 local LEGS = 0.75 -- за столько секунд сошки встают на место
-local restAt = 0
+local restAt, stuckAt = 0, 0
 local function canRest(): boolean
 	if not State.weapon or not Weapons.hasBipod(State.weapon.Id) or State.speed > 1.5 or State.air or math.abs(State.leanK) > 0.3 then
 		return false
@@ -134,7 +134,7 @@ function Movement.step(dt: number)
 	if State.prone and (isDown or busy()) then
 		State.prone = false
 	end
-	local wantSprint = (down(keys.Sprint) or Movement.touchSprint) and forward and State.speed > 3
+	local wantSprint = (down(keys.Sprint) or Movement.touchSprint) and forward and State.speed > 3 and not State.mount
 	if wantSprint and (toggled or State.prone) and not down(keys.Crouch) then
 		toggled = false
 		State.crouch = false
@@ -142,7 +142,7 @@ function Movement.step(dt: number)
 	end
 	State.slow = down(keys.Slow) and not State.aim
 	State.breath = down(keys.Slow) and State.aimK > 0.7 and State.winded <= 0
-	local lean = if State.blocked() or State.pilot or isDown then 0 else (if down(keys.LeanR) then 1 else 0) - (if down(keys.LeanL) then 1 else 0) + Movement.touchLean
+	local lean = if State.blocked() or State.pilot or isDown or State.mount then 0 else (if down(keys.LeanR) then 1 else 0) - (if down(keys.LeanL) then 1 else 0) + Movement.touchLean
 	if lean ~= State.lean and lean ~= 0 then
 		Audio.foley("lean")
 	end
@@ -211,14 +211,33 @@ function Movement.step(dt: number)
 		restAt = os.clock() + 0.15
 		State.restable = fits and canRest()
 	end
-	if State.legs and (not fits or State.sprint) then -- на бегу и в другом оружии их складывают сами
+	if State.legs and (not fits or State.sprint and not State.mount) then -- на бегу и в другом оружии их складывают сами
 		State.legs = false
 		if fits then
 			Audio.foley("bipodUp")
 		end
 	end
 	State.legsK = if fits then math.clamp(State.legsK + (if State.legs then dt else -dt) / LEGS, 0, 1) else 0
-	local rest = State.legsK > 0.95 and State.restable
+	--[[
+		Оружие на сошках стоит, пока его не сняли: ни шагнуть с ним, ни поднять. Лёг, встал, оттолкнуло
+		взрывом — сошки складываются сами.
+	]]
+	local m = State.mount
+	if m and State.legs and ((root.Position - m.pos).Magnitude > 1.3 or (State.downK > 1.2) ~= m.low or State.crouch ~= m.crouch) then
+		State.legs = false
+		Audio.foley("bipodUp")
+	end
+	if not State.legs or not fits then
+		m = nil
+	elseif not m and State.legsK > 0.95 and State.restable then
+		m = { pos = root.Position, yaw = State.yaw, pitch = State.pitch, low = State.downK > 1.2, crouch = State.crouch }
+	end
+	State.mount = m
+	local rest = m ~= nil
+	if m and hum.MoveDirection.Magnitude > 0.3 and os.clock() > stuckAt then
+		stuckAt = os.clock() + 4
+		Movement.said("Оружие стоит на сошках. Чтобы сняться с места, сложите их: L")
+	end
 	State.bipod = rest
 	State.bipodK = approach(State.bipodK, if rest then 1 else 0, dt * 9)
 
@@ -228,12 +247,12 @@ function Movement.step(dt: number)
 	if not State.sprint then -- уставшие ноги не идут
 		speed *= 0.84 + 0.16 * math.clamp(State.stamina / 0.3, 0, 1)
 	end
-	if State.menu or State.pilot or (char:GetAttribute("Busy") or "") ~= "" then
+	if State.menu or State.pilot or m or (char:GetAttribute("Busy") or "") ~= "" then
 		speed = 0
 	end
 	hum.WalkSpeed = speed
 	local hop = Config.Move.JumpHeight
-	if isDown or State.crouch or State.downK > 0.6 or State.stamina < 0.06 or char:GetAttribute("Frozen") or State.menu or State.pilot then
+	if isDown or State.crouch or State.downK > 0.6 or State.stamina < 0.06 or m or char:GetAttribute("Frozen") or State.menu or State.pilot then
 		hop = 0
 	elseif Vitals.isLimping(char) then
 		hop *= if Vitals.isBroken(char) then 0 else 0.4
@@ -269,7 +288,7 @@ function Movement.start()
 		thrust = Vector3.zero
 		State.crouchK, State.downK, State.sprintK = 0, 0, 0
 		State.prone, State.lean, State.leanK, State.bipod, State.bipodK, State.winded = false, 0, 0, false, 0, 0
-		State.legs, State.legsK, State.restable = false, 0, false
+		State.legs, State.legsK, State.restable, State.mount = false, 0, false, nil
 		State.crouch, State.sprint, State.aim, State.aimK = false, false, false, 0
 	end)
 end

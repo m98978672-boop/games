@@ -26,12 +26,15 @@ end
 
 local function collect(model: Instance?)
 	table.clear(lamps)
+	if model ~= source then
+		table.clear(cast) -- лампы прошлой карты больше не держим
+	end
 	source = model
 	if not model then
 		return
 	end
 	for _, item in model:GetDescendants() do
-		if item:IsA("PointLight") and item.Parent and item.Parent:IsA("BasePart") then
+		if item:IsA("Light") and item.Parent and item.Parent:IsA("BasePart") then
 			table.insert(lamps, { light = item, pos = item.Parent.Position, d = 0 })
 		end
 	end
@@ -55,8 +58,10 @@ function Lights.step(model: Instance?)
 	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
 	for _, lamp in lamps do
 		local to = lamp.pos - eye
-		-- лампа за спиной уступает той, что в кадре
-		lamp.d = if lamp.light.Enabled then to.Magnitude * (if to:Dot(look) < 0 then 1.5 else 1) else 1e9
+		-- далёкая лампа за спиной уступает той, что в кадре. Ближняя не уступает: её тень лежит перед глазами и при
+		-- каждом повороте пропадала. Кто уже отбрасывает тень, держит её: иначе две равные лампы мигали по очереди
+		local far = to.Magnitude
+		lamp.d = if lamp.light.Enabled then far * (if far > 34 and to:Dot(look) < 0 then 1.5 else 1) * (if cast[lamp.light] then 0.86 else 1) else 1e9
 	end
 	table.sort(lamps, function(a, b)
 		return a.d < b.d

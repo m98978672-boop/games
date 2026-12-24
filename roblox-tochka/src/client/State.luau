@@ -42,6 +42,7 @@ local State = {
 	leanK = 0,
 	bipod = false, -- ствол стоит на сошках
 	bipodK = 0,
+	mount = nil :: any, -- где стоит оружие на сошках: { pos, yaw, pitch, low, crouch }
 	legs = false, -- сошки разложены
 	legsK = 0,
 	restable = false, -- перед бойцом есть куда их поставить

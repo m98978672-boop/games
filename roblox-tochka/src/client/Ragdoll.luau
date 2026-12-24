@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Rig = require(Shared.Rig)
+local Falls = require(Shared.Falls)
 local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
@@ -211,6 +212,12 @@ function Ragdoll.make(char: Model, info)
 		table.clear(hang)
 	end
 
+	-- манера падения: см. Falls. Мышцы держат тело ещё мгновение, поэтому одни падают доской, а другие складываются
+	local manner, side = Falls.get(info.fall)
+	if info.lying or info.from then
+		manner = nil -- лежачий уже упал, а взрыв швыряет сам
+	end
+	local muscles = {}
 	local motors = {}
 	for _, d in body:GetDescendants() do
 		if d:IsA("Motor6D") then
@@ -258,7 +265,10 @@ function Ragdoll.make(char: Model, info)
 				ball.UpperAngle = if loose then 125 else LIMIT[m.Name] or 45
 				ball.TwistLimitsEnabled = true
 				ball.TwistLowerAngle, ball.TwistUpperAngle = if loose then -110 else -25, if loose then 110 else 25
-				ball.MaxFrictionTorque = if loose then 1 else 6
+				ball.MaxFrictionTorque = if loose then 1 elseif manner then manner.tone * 20 else 6
+				if manner and not loose then
+					table.insert(muscles, ball)
+				end
 				ball.Parent = p1
 			end
 		end
@@ -351,6 +361,34 @@ function Ragdoll.make(char: Model, info)
 		if d:IsA("BasePart") then
 			d.AssemblyLinearVelocity = speed
 		end
+	end
+	if manner then
+		local toward = root.CFrame:VectorToWorldSpace(Vector3.new(math.sin(side), 0, -math.cos(side)))
+		local floor = root.Position.Y - 3
+		local right = root.CFrame.RightVector
+		local twist = manner.turn * rng:NextNumber(0.8, 1.2)
+		local push = manner.push * rng:NextNumber(0.85, 1.15)
+		for name in Rig.Sizes do
+			local d = body:FindFirstChild(name) :: BasePart?
+			if d and not off[name] then
+				local gap = d.Position - root.Position
+				-- корпус валится вокруг стоп: чем выше, тем быстрее; вдобавок его закручивает
+				local v = toward * (push * math.clamp((d.Position.Y - floor) / 3, 0, 1.6)) - Vector3.new(0, manner.drop, 0) + Vector3.new(-gap.Z, 0, gap.X) * twist
+				if name:find("LowerLeg") or name:find("Foot") then
+					v = speed * -0.6 - toward * manner.kick -- стопы остаются на месте
+				elseif name:find("Arm") or name:find("Hand") then
+					v += right * (manner.arms * (if name:sub(1, 4) == "Left" then -1 else 1)) + Vector3.new(0, math.abs(manner.arms) * 0.4, 0)
+				end
+				d.AssemblyLinearVelocity = speed + v
+			end
+		end
+		task.delay(manner.hold * rng:NextNumber(0.8, 1.25), function()
+			for _, ball in muscles do
+				if ball.Parent then
+					ball.MaxFrictionTorque = 6
+				end
+			end
+		end)
 	end
 	local target = (body:FindFirstChild(info.part) or body:FindFirstChild("UpperTorso")) :: BasePart?
 	if target then

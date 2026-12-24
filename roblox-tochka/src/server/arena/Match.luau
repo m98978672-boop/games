@@ -271,7 +271,7 @@ local function reinforce(why: string?, only: string?)
 end
 
 -- Миссия: через сколько секунд возвращаются павшие. Обороняться легче, поэтому правительство ждёт дольше
-local STORY_WAVE = { T = 18, G = 40 }
+local STORY_WAVE = { T = 15, G = 50 }
 
 local function playRound(mode: string, round: number)
 	Bullets.clear()
@@ -374,7 +374,7 @@ local function playRound(mode: string, round: number)
 		winner, reason = Objective.outcome(os.clock() >= endAt)
 		if Objective.relief and not winner then -- шаг миссии сделан: павшие в строю, времени больше
 			Objective.relief = false
-			endAt = math.max(endAt, os.clock() + 30) + 40
+			endAt = math.max(endAt, os.clock() + 40) + 50
 			storyWave.T, storyWave.G = os.clock() + STORY_WAVE.T, os.clock() + STORY_WAVE.G
 			state:SetAttribute("EndsAt", workspace:GetServerTimeNow() + endAt - os.clock())
 			reinforce()

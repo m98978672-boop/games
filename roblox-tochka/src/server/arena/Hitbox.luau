@@ -13,6 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Rig = require(Shared.Rig)
 local Pose = require(Shared.Pose)
+local Falls = require(Shared.Falls)
 local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
 
@@ -49,6 +50,8 @@ function Hitbox.record(now: number)
 				pitch = ent.state.pitch,
 				points = if ent.out then nil else ent.points,
 				back = if ent.out then 1 else nil,
+				fall = if ent.state.prone then nil else ent.fall,
+				fallAt = ent.fallAt,
 			})
 			while #track > 2 and track[1].t < now - KEEP do
 				table.remove(track, 1)
@@ -69,6 +72,7 @@ local function solve(snap)
 			down = snap.down,
 			lean = snap.lean,
 			back = snap.back,
+			fall = if snap.fall and snap.down > 0.02 then Falls.state(snap.fall, snap.t - snap.fallAt) else nil,
 			pitch = snap.pitch,
 			ready = 1,
 			gun = snap.points,

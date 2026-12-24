@@ -1285,7 +1285,7 @@ local function think(ent, brain, now: number)
 			local skill = Config.Bots.Skill
 			brain.reactAt = now + (0.34 - skill * 0.2 + math.random() * 0.22) * (1 + ent.stress * 0.9) / Learn.edge
 			-- первые пули часто идут мимо, потом бот пристреливается
-			local first = 5.9 - skill * 3.2 + ent.stress * ent.stress * 4.5
+			local first = 5 - skill * 3.3 + ent.stress * ent.stress * 4.5
 			if ent.stress > 0.6 and math.random() < 0.4 then
 				-- нервы сдали: кто-то цепенеет, кто-то палит не целясь
 				if math.random() < 0.45 then
@@ -1796,11 +1796,12 @@ local function shoot(ent, brain, now: number)
 	end
 	-- упреждение на полёт пули: на глаз, а не точно
 	local vel = flat(brain.target.root.AssemblyLinearVelocity)
-	want += vel * (dist / def.Speed) * (0.5 + math.random() * 0.6)
+	local eyeing = Config.Bots.Skill
+	want += vel * (dist / def.Speed) * (1 + wobble(0.5 - eyeing * 0.35))
 
 	-- дрожь рук поверх ошибки прицеливания
 	-- страх растёт в прицеле не прямо, а круто: лёгкое волнение почти не мешает, ужас ломает всё
-	local shake = 0.5 + (1 - Config.Bots.Skill) * 0.7 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03 + Vitals.daze(ent.char) * 4
+	local shake = 0.3 + (1 - eyeing) * 0.8 + ent.stress * ent.stress * 3.2 + vel.Magnitude * 0.03 + Vitals.daze(ent.char) * 4
 	-- прицел у глаза: далёкую цель держит ровно, а вплотную в трубе видно только сукно
 	local zoom = glass(ent)
 	if zoom > 1 then
@@ -1829,7 +1830,11 @@ local function shoot(ent, brain, now: number)
 	if brain.onlyHead then
 		shake *= 2.3 -- в торчащую голову попасть трудно
 	end
-	local yaw = math.rad(brain.errYaw + wobble(shake * 1.6))
+	-- пока прицел гуляет шире самого врага, вдаль патроны не жгут: сперва наводят, потом стреляют
+	if dist > 30 and not panic and ent.stress < 0.7 and now - (brain.reactAt or 0) < 1.1 and math.abs(brain.errYaw) > math.deg(math.atan(1.5 / dist)) * 1.6 then
+		return
+	end
+	local yaw = math.rad(brain.errYaw + wobble(shake * 1.35))
 	local rise = brain.errPitch + wobble(shake)
 	if rise > 0 and not brain.onlyHead then
 		rise *= 0.45 -- промах скорее уйдёт в ноги или вбок, чем в голову
@@ -1856,12 +1861,12 @@ local function shoot(ent, brain, now: number)
 		if not def.Auto then
 			brain.nextShot = now + math.max(gap, 0.3) + math.random() * (if def.Bolt then 0.5 else 0.3)
 		else
-			local limit = if panic then 14 elseif dist > 70 then 3 elseif def.Class == "MG" then 11 elseif dist < 22 then 9 else 5
+			local limit = if panic then 14 elseif dist > 70 then 2 elseif dist > 45 and def.Class ~= "MG" then 3 elseif def.Class == "MG" then 11 elseif dist < 22 then 9 else 5
 			if brain.burst >= limit then
 				brain.burst = 0
 				brain.nextShot = now + (if dist < 22 then 0.2 else 0.4) + math.random() * 0.45
 				-- между очередями прицел сбивается, иногда заметно
-				local slip = if math.random() < 0.25 then 2.4 else 0.9
+				local slip = (if math.random() < 0.2 then 2 else 0.8) * (1.35 - eyeing)
 				brain.errYaw += wobble(slip)
 				brain.errPitch += wobble(slip * 0.5)
 			else
