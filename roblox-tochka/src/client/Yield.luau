@@ -50,12 +50,11 @@ function Yield.start()
 			local line = table.remove(lines, rng:NextInteger(1, #lines))
 			task.delay(0.1 + i * len * 0.32, function()
 				if State.char == char and State.alive then
-					Audio.voice(char, "moan", 0.7)
 					Ragdoll.said(Lang.t(line))
 				end
 			end)
 		end
-		task.spawn(function() -- дрожь в руках и частое дыхание
+		task.spawn(function() -- дрожь в руках
 			local stop = os.clock() + len
 			while os.clock() < stop and State.char == char and State.alive and char:GetAttribute("Busy") == "Yield" do
 				Cam.shake(0.12 + rng:NextNumber() * 0.12)

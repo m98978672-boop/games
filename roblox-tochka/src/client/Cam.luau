@@ -60,16 +60,43 @@ local function settle(dt: number, pulled: number)
 	end
 end
 
--- Оружие стоит на сошках: ствол ходит вокруг опоры, а не вместе с головой
-local SWING, LOW, HIGH = 0.5, 0.3, 0.28
-local function mounted()
+--[[
+	Оружие стоит на сошках: шарнир m.hinge неподвижен в мире, а глаз ходит вокруг него по дуге вместе с прикладом.
+	Поворот упирается в край хода ствола, в стену за спиной и в пол. Возвращает, где при этом глаз.
+]]
+local SWING, LOW, HIGH = 0.8, 0.34, 0.3
+local walls = RaycastParams.new()
+walls.FilterType = Enum.RaycastFilterType.Exclude
+local function behind(m, yaw: number, pitch: number): Vector3
+	return m.hinge - (CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)):VectorToWorldSpace(State.hinge)
+end
+local function mounted(dt: number, before: number)
 	local m = State.mount
 	if not m then
 		return
 	end
-	local turned = (State.yaw - m.yaw + math.pi) % (math.pi * 2) - math.pi
-	State.yaw = (m.yaw + math.clamp(turned, -SWING, SWING)) % (math.pi * 2)
-	State.pitch = math.clamp(State.pitch, math.min(m.pitch, if m.low then -0.16 else -LOW), math.max(m.pitch, HIGH))
+	local function wrap(a: number): number
+		return (a + math.pi) % (math.pi * 2) - math.pi
+	end
+	local fast = 3.6 * dt -- тяжёлое оружие и собственное тело рывком не повернуть
+	local step = math.clamp(wrap(State.yaw - before), -fast, fast)
+	local turned = math.clamp(wrap(before + step - m.yaw), -SWING, SWING)
+	State.yaw = (m.yaw + turned) % (math.pi * 2)
+	State.pitch = math.clamp(State.pitch, math.min(m.pitch, -LOW), math.max(m.pitch, HIGH))
+	local eye = behind(m, State.yaw, State.pitch)
+	if eye.Y < m.foot.Y + 0.45 then -- приклад уже у самой земли: выше не задрать
+		State.pitch = math.min(State.pitch, m.okPitch or m.pitch)
+		eye = behind(m, State.yaw, State.pitch)
+	end
+	walls.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
+	local from = m.hinge + Vector3.new(0, 0.25, 0)
+	local way = eye - from
+	if m.okYaw and workspace:Raycast(from, way + way.Unit * 0.5, walls) then -- телу некуда отползти
+		State.yaw = m.okYaw
+	else
+		m.okYaw = State.yaw
+	end
+	m.okPitch = State.pitch
 end
 
 -- Удар толкает голову туда, куда летела пуля: спереди запрокидывает, сбоку разворачивает
@@ -129,10 +156,11 @@ function Cam.still()
 	owed, Cam.extra = Vector2.zero, Vector2.zero
 end
 
+local held: any = nil -- опора, с которой ствол снимают: взгляд уходит с неё плавно
 local function firstPerson(dt: number, camera: Camera)
 	local root = State.root
 	local settings = State.settings
-	local turn = 0
+	local turn, before = 0, State.yaw
 	if not State.blocked() then
 		local d = Cam.mouse(dt)
 		local k = settings.sens * 0.0032 * (camera.FieldOfView / settings.fov)
@@ -146,7 +174,23 @@ local function firstPerson(dt: number, camera: Camera)
 	else
 		Cam.still()
 	end
-	mounted()
+	mounted(dt, before)
+	local m = State.mount
+	if m then -- тело переползает вслед за прикладом
+		local eye = behind(m, State.yaw, 0) + CFrame.Angles(0, State.yaw, 0).LookVector * -0.22
+		local gap = Vector3.new(eye.X - root.Position.X, 0, eye.Z - root.Position.Z)
+		local far = math.min(gap.Magnitude, 10 * dt)
+		if far > 0.001 then
+			local dir = gap.Unit
+			if not workspace:Raycast(root.Position - Vector3.new(0, 1, 0), dir * (far + 1), walls) then
+				root.CFrame += dir * far
+			end
+		end
+		m.body = root.Position
+		held = m
+	elseif State.bipodK < 0.01 then
+		held = nil
+	end
 	root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, State.yaw, 0)
 
 	-- ступеньки не дёргают взгляд
@@ -220,6 +264,13 @@ local function firstPerson(dt: number, camera: Camera)
 			p.Y + j.Y * 0.05 + wild.Y,
 			p.Z + j.Z * 0.09 + roll.p + wild.Z + lean * 0.05 + sin * 0.008 * run + (if State.prone then 0 else math.min(State.downK, 1) * 0.16) - side * 0.17
 		)
+	if held then
+		-- глаз там, где он за стоящим оружием; само оружие от головы не зависит
+		local eye = held.hinge - cf:VectorToWorldSpace(State.hinge)
+		if (eye - cf.Position).Magnitude < 3 then
+			cf += (eye - cf.Position) * ease(math.clamp(State.bipodK, 0, 1))
+		end
+	end
 	camera.CFrame = cf
 	local fov = fieldOfView()
 	camera.FieldOfView += (fov - camera.FieldOfView) * math.min(1, dt * 18)

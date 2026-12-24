@@ -134,6 +134,17 @@ function ViewModel.equip(def, optic, first: boolean, instant: boolean?)
 	local model, parts = GunModels.view(def.Id, optic and optic.Kind, State.item and State.item.id == def.Id and State.item.skin or nil)
 	model.Parent = folder
 	gun = { def = def, model = model, parts = parts, pts = GunModels.points(def.Id), optic = optic }
+	if gun.pts.legs then -- рост сошек: от шарнира до нижнего края раскрытых ног
+		local low = 0
+		for _, p in parts do
+			if p.group == "K" then
+				local cf, half = GunModels.unfold(gun.pts, p.cf, 1, 0, 0), p.part.Size / 2
+				local down = math.abs(cf.RightVector.Y) * half.X + math.abs(cf.UpVector.Y) * half.Y + math.abs(cf.LookVector.Y) * half.Z
+				low = math.max(low, gun.pts.legs.Y - cf.Y + down)
+			end
+		end
+		State.tall = low
+	end
 	-- обойма в пальцах для винтовок и лента для пулемётов
 	if def.Style == "clip" or def.Style == "belt" then
 		gun.prop = {}
@@ -431,7 +442,7 @@ function ViewModel.step(dt: number)
 	wallParams.FilterDescendantsInstances = { State.at("Characters"), FX.Folder, camera }
 	local reachOut = -pts.muzzle.Z + 1
 	local hit = workspace:Raycast(cam.Position, cam.LookVector * reachOut, wallParams)
-	local want = if hit then math.clamp(1 - (hit.Distance - 0.9) / math.max(0.5, reachOut - 0.9), 0, 1) else 0
+	local want = if hit and not State.mount then math.clamp(1 - (hit.Distance - 0.9) / math.max(0.5, reachOut - 0.9), 0, 1) else 0
 	wallK += (want - wallK) * math.min(1, dt * 9)
 	ViewModel.blocked = wallK
 	base = base * CF(0, -0.1 * wallK, 0.38 * wallK) * rad3(38 * wallK * (1 - aimK * 0.4), 8 * wallK, 8 * wallK)
@@ -475,9 +486,13 @@ function ViewModel.step(dt: number)
 	local f = 8 + stress * 7
 	local jitter = CFrame.Angles(math.noise(clock * f, 0.7) * shake, math.noise(clock * f, 9.1) * shake, math.noise(clock * f, 5.3) * shake * 1.6)
 
+	if pts.legs then
+		State.hinge = (base * CF(pts.legs)).Position
+	end
+	local stand = 1 - State.bipodK * 0.6 -- на опоре при перезарядке оружие почти не ворочают
 	local g = base
-		* CF(ax, ay, az)
-		* rad3(arx, ary, arz)
+		* CF(ax * stand, ay * stand, az * stand)
+		* rad3(arx * stand, ary * stand, arz * stand)
 		* bob
 		* CFrame.Angles(s.X, s.Y, s.Z)
 		* CF(s.Y * 0.35, -s.X * 0.35, 0)
@@ -485,6 +500,12 @@ function ViewModel.step(dt: number)
 		* jitter
 		* CF(st.X * 0.1, st.Y * 0.05, r.Z * 0.075)
 		* CFrame.Angles(r.X, r.Y, r.Y * 0.8)
+	-- сошки стоят в мире: какой бы ни была качка рук, шарнир остаётся на месте, ствол ходит вокруг него
+	local m = State.mount
+	if m and pts.legs then
+		local off = cam:PointToObjectSpace(m.hinge) - g * pts.legs
+		g += off * smooth(math.clamp(State.bipodK, 0, 1))
+	end
 	gun.cf = g
 	ViewModel.muzzle = cam * g * CF(pts.muzzle)
 
@@ -509,9 +530,13 @@ function ViewModel.step(dt: number)
 			end
 		elseif p.group == "K" then
 			if pts.legs then
-				local m = State.mount
-				local side = if m then ((m.yaw - State.yaw + math.pi) % (math.pi * 2) - math.pi) * State.bipodK else 0
-				cf = GunModels.unfold(pts, cf, smooth(math.clamp(State.legsK * 1.35 - 0.2, 0, 1)), State.pitch * State.bipodK, side)
+				local loose = GunModels.unfold(pts, cf, smooth(math.clamp(State.legsK * 1.35 - 0.2, 0, 1)), 0, 0)
+				if m then -- ноги не поворачиваются вместе со стволом: как встали, так и стоят
+					local firm = CF(m.hinge) * CFrame.Angles(0, m.yaw, 0) * CF(-pts.legs) * loose
+					cf = loose:Lerp(world:ToObjectSpace(firm), smooth(math.clamp(State.bipodK, 0, 1)))
+				else
+					cf = loose
+				end
 			end
 		elseif p.group == "S" then
 			cf = slide * cf

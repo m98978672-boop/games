@@ -55,25 +55,31 @@ end
 local ledge = RaycastParams.new()
 ledge.FilterType = Enum.RaycastFilterType.Exclude
 local LEGS = 0.75 -- за столько секунд сошки встают на место
-local restAt, stuckAt = 0, 0
-local function canRest(): boolean
+local restAt, stillAt = 0, 0
+local spot: Vector3? = nil -- куда встанут ноги
+-- Точка на полу, ящике или подоконнике прямо под шарниром сошек. Ближе к себе, если дальше опоры нет
+local function footing(): Vector3?
 	if not State.weapon or not Weapons.hasBipod(State.weapon.Id) or State.speed > 1.5 or State.air or math.abs(State.leanK) > 0.3 then
-		return false
-	end
-	if State.downK > 1.6 then
-		return true
+		return nil
 	end
 	ledge.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
-	local ahead = Vector3.new(State.look.X, 0, State.look.Z)
-	if ahead.Magnitude < 0.3 then
-		return false
+	local turn = CFrame.Angles(0, State.yaw, 0)
+	local low = State.downK > 1.6
+	for _, near in if low then { 1, 0.8 } else { 1, 0.85, 0.7, 0.55 } do
+		local over = State.eye + turn * Vector3.new(State.hinge.X * near, 0, State.hinge.Z * near)
+		if workspace:Raycast(State.eye, over - State.eye, ledge) then
+			continue -- до этого места стена
+		end
+		local hit = workspace:Raycast(over, Vector3.new(0, if low then -2.6 else -1.95, 0), ledge)
+		if hit and hit.Normal.Y > 0.85 and hit.Distance > 0.35 then
+			return hit.Position
+		end
 	end
-	local from = State.eye + ahead.Unit * 2
-	if workspace:Raycast(State.eye, from - State.eye, ledge) then
-		return false
-	end
-	local hit = workspace:Raycast(from, Vector3.new(0, -1.9, 0), ledge)
-	return hit ~= nil and hit.Normal.Y > 0.7
+	return nil
+end
+local function canRest(): boolean
+	spot = footing()
+	return spot ~= nil
 end
 
 -- L: разложить там, где ствол ляжет ровно, сложить — где угодно
@@ -232,25 +238,32 @@ function Movement.step(dt: number)
 	end
 	State.legsK = if fits then math.clamp(State.legsK + (if State.legs then dt else -dt) / LEGS, 0, 1) else 0
 	--[[
-		Оружие на сошках стоит, пока его не сняли: ни шагнуть с ним, ни поднять. Лёг, встал, оттолкнуло
-		взрывом — сошки складываются сами.
+		Ноги сошек стоят на одном месте в мире, что бы ни делало тело: ствол качается вокруг шарнира, а боец
+		переползает вокруг приклада (см. Cam). Пошёл, встал, оттолкнуло взрывом — поднял оружие вместе
+		с разложенными ногами; остановился у опоры — поставил снова.
 	]]
 	local m = State.mount
-	if m and State.legs and ((root.Position - m.pos).Magnitude > 1.3 or (State.downK > 1.2) ~= m.low or State.crouch ~= m.crouch) then
-		State.legs = false
-		Audio.foley("bipodUp")
+	local moves = hum.MoveDirection.Magnitude > 0.3
+	if moves or State.speed > 1 or State.air then
+		stillAt = os.clock()
 	end
-	if not State.legs or not fits then
+	if m and (moves or State.air or not fits or not State.legs or busy() or isDown or (State.downK > 1.2) ~= m.low or State.crouch ~= m.crouch or (root.Position - m.body).Magnitude > 1.3) then
 		m = nil
-	elseif not m and State.legsK > 0.95 and State.restable then
-		m = { pos = root.Position, yaw = State.yaw, pitch = State.pitch, low = State.downK > 1.2, crouch = State.crouch }
+		Audio.foley("bipodUp")
+	elseif not m and State.legs and fits and State.legsK > 0.95 and State.restable and spot and os.clock() - stillAt > 0.3 and not busy() and not isDown and (State.downK < 0.05 or State.downK > 1.9) then
+		m = {
+			foot = spot,
+			hinge = spot + Vector3.new(0, State.tall, 0),
+			body = root.Position,
+			yaw = State.yaw,
+			pitch = State.pitch,
+			low = State.downK > 1.2,
+			crouch = State.crouch,
+		}
+		Audio.foley("bipod")
 	end
 	State.mount = m
 	local rest = m ~= nil
-	if m and hum.MoveDirection.Magnitude > 0.3 and os.clock() > stuckAt then
-		stuckAt = os.clock() + 4
-		Movement.said("Оружие стоит на сошках. Чтобы сняться с места, сложите их: L")
-	end
 	State.bipod = rest
 	State.bipodK = approach(State.bipodK, if rest then 1 else 0, dt * 9)
 
@@ -265,7 +278,7 @@ function Movement.step(dt: number)
 	end
 	hum.WalkSpeed = speed
 	local hop = Config.Move.JumpHeight
-	if isDown or State.crouch or State.downK > 0.6 or State.stamina < 0.06 or m or char:GetAttribute("Frozen") or State.menu or State.pilot then
+	if isDown or State.crouch or State.downK > 0.6 or State.stamina < 0.06 or char:GetAttribute("Frozen") or State.menu or State.pilot then
 		hop = 0
 	elseif Vitals.isLimping(char) then
 		hop *= if Vitals.isBroken(char) then 0 else 0.4

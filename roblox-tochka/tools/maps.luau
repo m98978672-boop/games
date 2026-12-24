@@ -709,7 +709,10 @@ function Maps.Harbor()
 	b:box(67, 34, -21, 26, 2.4, 2.4, "yellow", { collide = false })
 	b:box(67, 34, 6, 26, 2.4, 2.4, "yellow", { collide = false })
 	b:box(66, 36.4, -7.5, 56, 2.6, 5, "yellow", { collide = false })
-	b:box(67, 20, -7.5, 0.3, 16, 0.3, "dark", { collide = false })
+	for _, x in { 56, 78 } do -- концевые балки: на них мост крана едет по рельсам
+		b:box(x, 36.4, -7.5, 2.4, 2, 29.4, "yellow", { collide = false })
+	end
+	b:box(67, 20, -7.5, 0.3, 16.5, 0.3, "dark", { collide = false })
 	b:box(67, 14, -7.5, 18, 6.4, 7, "blue", { collide = false })
 	b:box(67, 33.6, -20, 5, 0.4, 2, "glow", { collide = false, shadow = false, light = { 56, 2, { 255, 234, 200 } } })
 	b:box(67, 33.6, 5, 5, 0.4, 2, "glow", { collide = false, shadow = false, light = { 56, 2, { 255, 234, 200 } } })
@@ -1339,9 +1342,11 @@ Maps.Kit = nil
 
 -- Грани в одной плоскости мерцают: разводим их у каждой готовой карты
 local settle = require("./settle")
+local hold = require("./hold")
 for id, make in Maps do
 	Maps[id] = function()
 		local b = make()
+		b.rods = hold.fix(b.parts) -- трубам и вывескам — подвесы и кронштейны
 		b.flicker = #settle.find(b.parts)
 		b.settled = settle.fix(b.parts)
 		return b

@@ -294,6 +294,39 @@ for _, tab in { "Арсенал", "Статистика", "Настройки", 
 		Engine.step(1 / 60)
 	end
 end
+if process.args[7] == "menu" then -- сколько меню пишет за кадр, когда в нём просто стоят
+	for _, tab in { "Матч", "Арсенал", "Магазин", "Настройки" } do
+		click(tab)
+		for _ = 1, 90 do
+			Engine.step(1 / 60)
+		end
+		local count, worst = Engine.count, 0
+		count.on, count.who = true, "меню"
+		count.get, count.set, count.same, count.call = 0, 0, 0, 0
+		local at = os.clock()
+		for _ = 1, 300 do
+			local t = os.clock()
+			Engine.step(1 / 60)
+			worst = math.max(worst, os.clock() - t)
+		end
+		count.on = false
+		print(("МЕНЮ %s: %.2f мс на кадр, худший %.1f; чтений %.0f, записей %.0f (впустую %.0f), вызовов %.0f"):format(tab, (os.clock() - at) / 300 * 1000, worst * 1000, count.get / 300, count.set / 300, count.same / 300, count.call / 300))
+	end
+	click("Матч")
+	local n, most = 0, 0
+	for _, d in playerGui.Menu:GetDescendants() do
+		if d.ClassName == "TextButton" and d.Parent and d.Parent.ClassName == "ScrollingFrame" then
+			local t = os.clock()
+			Engine.signal(d, "MouseEnter"):Fire()
+			for _ = 1, 20 do
+				Engine.step(1 / 60)
+			end
+			n, most = n + 1, math.max(most, os.clock() - t)
+		end
+	end
+	print(("МЕНЮ: провели мышью по %d кнопкам, самая долгая третья секунды %.0f мс"):format(n, most * 1000))
+	process.exit(0)
+end
 if process.args[7] == "buttons" or process.args[7] == "touch" then
 	-- нажать каждую кнопку на каждой вкладке
 	local pressed = 0
@@ -2612,14 +2645,8 @@ if process.args[7] == "care" then
 		local sound = box:FindFirstChild("Radio")
 		check("песня слышна, подсказка на экране", sound and sound.Volume > 0 and texts("следующая песня"), sound and sound.Volume)
 		end
-		local ids, n = {}, 0
-		for _, kind in Sounds.Mind do
-			for _, id in kind[2] do
-				n += if ids[id] then 0 else 1
-				ids[id] = true
-			end
-		end
-		check("записей боли и срыва", n >= 230, n)
+		check("человеческих голосов в игре нет", not (Sounds.Voice or Sounds.Pain or Sounds.Mind or Sounds.BreathCalm or Sounds.BreathScared or clientRequire(clientFolder:FindFirstChild("Audio")).voice), "")
+		check("музыки в коробке", #Sounds.Box >= 24, #Sounds.Box)
 		local songs = {}
 		for _, song in Sounds.Box do
 			songs[song[1]] = true
@@ -2649,16 +2676,84 @@ if process.args[7] == "care" then
 		tap("L")
 		run(1.8)
 		check("сошки разложены", State.legs and State.bipod and me.char:GetAttribute("Bipod") == true, `{State.legs} {State.legsK} {State.bipod}`)
-		check("оружие стоит на сошках: шагнуть с ним нельзя", State.mount ~= nil and State.hum.WalkSpeed == 0, State.hum.WalkSpeed)
+		check("оружие стоит на сошках", State.mount ~= nil, State.hum.WalkSpeed)
+		local hinge0, foot0 = State.mount and State.mount.hinge, State.mount and State.mount.foot
+		local floor = foot0 and Engine.workspace:Raycast(foot0 + Vector3.new(0, 0.5, 0), Vector3.new(0, -1, 0))
+		check("ноги сошек стоят на полу", floor ~= nil and math.abs(floor.Position.Y - foot0.Y) < 0.05, floor and floor.Position.Y - foot0.Y)
+		local cam0 = Engine.workspace.CurrentCamera.CFrame.Position
 		local yaw0 = State.yaw
 		State.yaw += 2
 		run(0.3)
-		check("на сошках ствол ходит только в пределах упора", math.abs(State.yaw - yaw0) < 0.75, State.yaw - yaw0)
+		check("на сошках ствол ходит только в пределах упора", math.abs(State.yaw - yaw0) < 0.85, State.yaw - yaw0)
+		run(0.8)
+		check("тело переползло, а опора осталась на месте", State.mount ~= nil and State.mount.hinge == hinge0, `{State.mount} глаз ушёл на {(Engine.workspace.CurrentCamera.CFrame.Position - cam0).Magnitude}`)
+		local far = (Engine.workspace.CurrentCamera.CFrame.Position + Engine.workspace.CurrentCamera.CFrame:VectorToWorldSpace(State.hinge) - hinge0).Magnitude
+		check("глаз за прикладом стоящего оружия", far < 0.35, far)
 		tap("L")
 		run(1.8)
 		check("сошки сложены, можно идти", State.mount == nil and State.hum.WalkSpeed > 0 and not State.legs and not State.bipod and not me.char:GetAttribute("Bipod"))
 		tap("C")
 		run(1)
+	end
+
+	-- кровь не вылезает за край, след тянется, глаз заливает
+	do
+		local FX = clientRequire(clientFolder:FindFirstChild("FX"))
+		local effects = Engine.workspace:FindFirstChild("Effects")
+		local cube = Engine.make("Part")
+		cube.Anchored, cube.Size, cube.CFrame = true, Vector3.new(1, 1, 1), CFrame.new(me.root.Position + Vector3.new(0, 30, 0)) * CFrame.Angles(0, 0.4, 0)
+		cube.Parent = server.World.model
+		Engine.indexPart(cube)
+		local worst, count, sides = 0, 0, 0
+		for i = 1, 12 do
+			local at = cube.CFrame * Vector3.new(-0.4 + i * 0.06, 0.5, 0.35)
+			FX.splat(at, Vector3.yAxis, 1.6, Color3.new(0.4, 0, 0), cube)
+		end
+		for _, d in effects:GetChildren() do
+			if d.Name == "Splat" and (d.Position - cube.Position).Magnitude < 3 then
+				count += 1
+				for _, c in { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } } do
+					local v = cube.CFrame:PointToObjectSpace(d.CFrame * Vector3.new(d.Size.X / 2 * c[1], d.Size.Y / 2 * c[2], 0))
+					worst = math.max(worst, math.max(math.abs(v.X), math.abs(v.Y), math.abs(v.Z)) - 0.5)
+				end
+				sides += if math.abs(d.CFrame.LookVector.Y) < 0.5 then 1 else 0
+			end
+		end
+		check("пятно не торчит за край детали", count >= 12 and worst < 0.04, `пятен {count}, наружу {worst}`)
+		check("что не поместилось, легло на бок", sides > 0, sides)
+		cube._box.query = false
+		cube:Destroy()
+
+		local function smears()
+			local n, long = 0, 0
+			for _, d in effects:GetChildren() do
+				if d.Name == "Smear" and d.Size.Y > 0.1 and (d.Position - me.root.Position).Magnitude < 30 then
+					n += 1
+					long += d.Size.Y
+				end
+			end
+			return n, long
+		end
+		local n0, long0 = smears()
+		local key, from = {}, me.root.Position
+		for i = 1, 24 do
+			FX.smear(key, from + me.root.CFrame.LookVector * i * 0.2 - Vector3.new(0, 2.4, 0), 0.5, 1)
+		end
+		local n1, long1 = smears()
+		check("за волочащимся тянется след", long1 - long0 > 1, `{n1 - n0} полос, {long1 - long0} стадов`)
+
+		me.char:SetAttribute("Eye", 1)
+		run(0.4)
+		local eye = playerGui:FindFirstChild("Eye")
+		check("рана глаза видна", eye ~= nil and eye:FindFirstChildOfClass("Frame").Visible)
+		me.char:SetAttribute("Blind", 1)
+		run(0.6)
+		me.char:SetAttribute("Blind", 2)
+		run(0.4)
+		me.char:SetAttribute("Eye", 0)
+		me.char:SetAttribute("Blind", 0)
+		run(9)
+		check("промытый глаз снова видит", not eye:FindFirstChildOfClass("Frame").Visible)
 	end
 
 	-- раненый перетягивает рану сам

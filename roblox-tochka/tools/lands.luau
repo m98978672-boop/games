@@ -463,8 +463,8 @@ return function(Maps)
 		b:zone("SiteB", 84, -88, 26, 22, 0.08, "Б")
 		house(b, 62, -116, 108, -104, { h = 14, wall = "brick", floor = "concrete", step = 14, doorWide = 7, doors = { s = { 74, 98 }, w = { -110 } } })
 		for _, x in { 72, 98 } do
-			b:box(x, 26, -112, 34, 6, 6, "brick", { rz = 90, shape = "Cylinder" })
-			b:box(x, 44, -112, 3, 6.6, 6.6, "red", { rz = 90, shape = "Cylinder", collide = false })
+			b:box(x, 12, -112, 34, 6, 6, "brick", { rz = 90, shape = "Cylinder" })
+			b:box(x, 43, -112, 3, 6.6, 6.6, "red", { rz = 90, shape = "Cylinder", collide = false })
 		end
 		b:pipe(85, 9, -102, 46, 1.6, "x", "Water", "pipeRed")
 		cover(b, { { "crates", 94, -96, 12 }, { "box", 108, -84, 90, "red" }, { "truck", 66, -86, 4, "blue" }, { "bags", 84, -74 }, { "drum", 76, -100, 0, "Oil" } })

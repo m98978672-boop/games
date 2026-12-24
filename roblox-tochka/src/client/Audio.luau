@@ -319,107 +319,6 @@ function Audio.step(kind: string, pos: Vector3?, loud: number)
 	end
 end
 
--- Голос живёт в голове персонажа. Новый крик обрывает прежний.
-local mouths = setmetatable({} :: { [any]: Sound }, { __mode = "k" })
-local criedAt = setmetatable({} :: { [any]: number }, { __mode = "k" })
-local LONGEST = 3.6 -- длинные записи плавно обрываются
-function Audio.voice(char: Model, kind: string, loud: number?)
-	local head = char:FindFirstChild("Head")
-	if not head then
-		return
-	end
-	local old = mouths[char]
-	if old and old.Parent then
-		-- очередь попала за долю секунды: крик продолжается, а не начинается заново на каждой пуле
-		if (kind == "pain" or kind == "agony") and os.clock() - (criedAt[char] or 0) < 0.45 then
-			return
-		end
-		-- стон не перебивает крик
-		if (kind == "moan" or Sounds.Mind[kind]) and os.clock() - (criedAt[char] or 0) < 2.5 then
-			return
-		end
-		old:Destroy()
-	end
-	local id, pitch, volume
-	local cry = kind == "pain" or kind == "agony"
-	if cry then
-		criedAt[char] = os.clock()
-		id, pitch, volume = Sounds.pain()
-	elseif Sounds.Mind[kind] then
-		id, pitch, volume = Sounds.mind(kind)
-	else
-		id, pitch, volume = Sounds.pick(Sounds.Voice[kind])
-	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = asset(id)
-	-- у каждого бойца свой тембр
-	local tone = 0.92 + (#(char:GetAttribute("Eid") or "x") * 37 + (tonumber((char:GetAttribute("Eid") or "x1"):sub(2)) or 1) * 13) % 16 / 100
-	sound.PlaybackSpeed = pitch * tone
-	sound.Volume = volume * (loud or 1)
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	-- крик раненого должен быть слышен стрелку через всю улицу, а не только самому раненому
-	sound.RollOffMinDistance = if cry then 26 else 9
-	sound.RollOffMaxDistance = if cry then 320 elseif kind == "death" then 260 else 90
-	sound.SoundGroup = world
-	sound.Parent = head
-	sound:Play()
-	mouths[char] = sound
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
-	if cry then
-		--[[
-			Живой крик не ровный: он срывается вверх, дрожит и к концу проседает, а потом человек
-			хватает воздух. Записи одинаковые каждый раз, поэтому голос ведём сами.
-		]]
-		local base = sound.PlaybackSpeed
-		local rise = 1.03 + math.random() * (if kind == "agony" then 0.13 else 0.07)
-		task.spawn(function()
-			local t0 = os.clock()
-			local shake = math.random() * 9
-			while sound.Parent and os.clock() - t0 < LONGEST do
-				local t = os.clock() - t0
-				local bend = if t < 0.18 then 0.97 + (rise - 0.97) * t / 0.18 else rise - (rise - 0.9) * math.min(1, (t - 0.18) / 2.6)
-				sound.PlaybackSpeed = base * (bend + math.noise(t * 13, shake) * 0.035)
-				task.wait(1 / 24)
-			end
-			if kind == "pain" and head.Parent and mouths[char] == nil or not (mouths[char] and mouths[char].Parent) then
-				if (char:GetAttribute("HP") or 0) > 0 then
-					Audio.gasp(head)
-				end
-			end
-		end)
-	end
-	if cry or Sounds.Mind[kind] then
-		task.delay(LONGEST, function()
-			if sound.Parent then
-				TweenService:Create(sound, TweenInfo.new(0.5), { Volume = 0 }):Play()
-				task.wait(0.5)
-				sound:Destroy()
-			end
-		end)
-	end
-end
-
--- Судорожный вдох после крика
-function Audio.gasp(head: Instance)
-	local id, pitch, volume = Sounds.pick(Sounds.BreathScared)
-	local s = Instance.new("Sound")
-	s.SoundId = asset(id)
-	s.PlaybackSpeed = pitch * (1.1 + math.random() * 0.15)
-	s.Volume = volume * 1.1
-	s.RollOffMode = Enum.RollOffMode.InverseTapered
-	s.RollOffMinDistance, s.RollOffMaxDistance = 5, 50
-	s.SoundGroup = world
-	s.Parent = head
-	s:Play()
-	task.delay(1.5, function()
-		TweenService:Create(s, TweenInfo.new(0.4), { Volume = 0 }):Play()
-		task.wait(0.5)
-		s:Destroy()
-	end)
-end
-
 -- Долгий звук на детали: пламя. Стихает вместе с ней
 function Audio.attach(part: BasePart, entry: any, max: number, min: number): Sound
 	local id, pitch, volume = Sounds.pick(entry)
@@ -434,58 +333,6 @@ function Audio.attach(part: BasePart, entry: any, max: number, min: number): Sou
 	sound.Parent = part
 	sound:Play()
 	return sound
-end
-
--- Погиб — крик обрывается
-function Audio.hush(char: Model)
-	local sound = mouths[char]
-	if sound and sound.Parent then
-		sound:Destroy()
-	end
-end
-
--- Крик с точки, если тело уже убрали
-function Audio.cry(kind: string, pos: Vector3)
-	Audio.at(Sounds.Voice[kind], pos, { volume = 1, max = 260, min = 24 })
-end
-
--- Предсмертный крик: своя запись из той же сотни. Тело уже убирают, поэтому звук живёт в точке
-function Audio.scream(pos: Vector3, loud: number)
-	local id, pitch, volume = Sounds.pain()
-	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 320, min = 26 })
-end
-
--- Группа записей срыва с точки: общий крик после взрыва
-function Audio.many(kind: string, pos: Vector3, loud: number)
-	local id, pitch, volume = Sounds.mind(kind)
-	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 220, min = 18 })
-end
-
---[[
-	Голос, которого нет. Слышит его только сам боец, поэтому звук идёт мимо карты, прямо в уши:
-	наплывает, держится несколько секунд и уходит. Два сразу не звучат.
-]]
-local haunted: Sound? = nil
-function Audio.haunt(kind: string, loud: number)
-	if haunted and haunted.Parent then
-		return
-	end
-	local id, pitch, volume = Sounds.mind(kind)
-	local s = Instance.new("Sound")
-	s.Name = "Haunt"
-	s.SoundId = asset(id)
-	s.PlaybackSpeed = pitch * (0.9 + math.random() * 0.14)
-	s.Volume = 0
-	s.SoundGroup = world
-	s.Parent = SoundService
-	s:Play()
-	haunted = s
-	TweenService:Create(s, TweenInfo.new(1.2), { Volume = volume * loud }):Play()
-	task.delay(4 + math.random() * 3, function()
-		TweenService:Create(s, TweenInfo.new(1.6), { Volume = 0 }):Play()
-		task.wait(1.7)
-		s:Destroy()
-	end)
 end
 
 -- Оглушение: 0…1
@@ -708,15 +555,8 @@ function Audio.preload()
 	end
 	add(Sounds.Foley)
 	add(Sounds.Impact)
-	add(Sounds.Voice)
-	for _, group in Sounds.Pain do
-		for _, id in group[2] do
-			add({ id })
-		end
-	end
-	-- записи срыва не загружаем заранее все двести: они редкие и придут по первому зову
 	add(Sounds.Step)
-	add({ Sounds.Mech, Sounds.Sub, Sounds.BreathScared, Sounds.BodyFall, Sounds.Bone, Sounds.Splat, Sounds.Pop, Sounds.Land, Sounds.StepGear, Sounds.Ringing, Sounds.ExplosionFar, Sounds.Debris, Sounds.Ignite })
+	add({ Sounds.Mech, Sounds.Sub, Sounds.BodyFall, Sounds.Bone, Sounds.Splat, Sounds.Pop, Sounds.Land, Sounds.StepGear, Sounds.Ringing, Sounds.ExplosionFar, Sounds.Debris, Sounds.Ignite })
 	add({ Sounds.Whiz, Sounds.Crack, Sounds.Ricochet, Sounds.Shell, Sounds.Explosion, Sounds.UI })
 	task.spawn(function()
 		pcall(function()

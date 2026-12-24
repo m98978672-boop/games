@@ -49,12 +49,16 @@ local function calmLamps(model: Instance)
 end
 
 function World.unload()
-	if World.model then
-		World.model:Destroy()
-		Tanks.clear()
-		table.clear(boxes)
-		World.model = nil
+	-- по имени, а не по ссылке: если загрузка прошлой карты оборвалась на полпути, ссылки на неё нет,
+	-- и новая карта ложилась прямо поверх неё
+	for _, old in Room.model:GetChildren() do
+		if old.Name == "Map" then
+			old:Destroy()
+		end
 	end
+	Tanks.clear()
+	table.clear(boxes)
+	World.model = nil
 	Nav.clear()
 	World.id = nil
 	World.zones, World.points = {}, {}
@@ -236,13 +240,16 @@ function World.load(id: string)
 			table.insert(lights, { light = d, pos = d.Parent.Position, range = d.Range })
 		end
 	end
-	model.Parent = Room.model
-	Smash.scan(model)
-	Tanks.scan(model)
-	Breach.scan(model)
 	World.model = model
 	World.id = id
-	table.clear(boxes)
+	model.Parent = Room.model
+	-- сбой в одной из этих служб не должен оставить матч без остальных
+	for name, scan in { Smash = Smash.scan, Tanks = Tanks.scan, Breach = Breach.scan } do
+		local ok, why = pcall(scan, model)
+		if not ok then
+			warn("карта", id, name, why)
+		end
+	end
 	if Maps.get(id).Main ~= "Duel" and Maps.get(id).Main ~= "Train" then -- в дуэли слушают шаги
 		local ignore = RaycastParams.new()
 		ignore.FilterType = Enum.RaycastFilterType.Exclude

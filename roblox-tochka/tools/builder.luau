@@ -36,7 +36,8 @@ function Builder:box(x, y, z, sx, sy, sz, mat, o)
 	local look = self.theme.mats[mat] or error("нет материала " .. tostring(mat))
 	table.insert(self.parts, {
 		s = { sx, sy, sz },
-		p = { x, y + sy / 2 + self.oy, z },
+		-- цилиндр Roblox лежит вдоль X: поставленный на торец, он высотой sx, а не sy
+		p = { x, y + (if o.shape == "Cylinder" and o.rz == 90 then sx else sy) / 2 + self.oy, z },
 		r = { o.rx or 0, o.ry or 0, o.rz or 0 },
 		c = o.color or look[1],
 		m = look[2],
@@ -312,6 +313,10 @@ function Builder:stairs(x, z, dir, width, rise, y, mat, o)
 		local h = if o.thin then 0.4 else step * i
 		local yy = if o.thin then y + step * i - 0.4 else y
 		self:box(cx, yy, cz, if dx ~= 0 then run + 0.02 else width, h, if dz ~= 0 then run + 0.02 else width, mat)
+		if o.thin then -- подступенок: иначе каждая ступень висит сама по себе
+			local fx, fz = x + dx * ((i - 1) * run + 0.08), z + dz * ((i - 1) * run + 0.08)
+			self:box(fx, y + step * (i - 1) - 0.05, fz, if dx ~= 0 then 0.1 else width - 0.3, step - 0.3, if dz ~= 0 then 0.1 else width - 0.3, mat, { collide = false, shadow = false })
+		end
 	end
 	return n * run
 end

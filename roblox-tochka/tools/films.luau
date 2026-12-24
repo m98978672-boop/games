@@ -468,7 +468,7 @@ return function(Maps)
 		b:box(-80, 0, 56, 9, 3.4, 4, "brick")
 		b:box(-92, 0, 50, 7, 2, 7, "gravel")
 		b:box(-56, 0, 66, 7, 8, 15, "blue")
-		b:box(-60, 11.2, 60, 1.2, 24, 1.2, "yellow", { collide = false })
+		b:box(-60, 0, 60, 1.2, 35, 1.2, "yellow")
 		b:box(-78, 34, 60, 46, 1.4, 1.4, "yellow", { collide = false })
 		-- рынок-толкучка и ларьки на юго-востоке
 		for i = 0, 2 do

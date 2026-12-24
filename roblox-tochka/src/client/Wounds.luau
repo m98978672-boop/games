@@ -13,7 +13,7 @@ local State = require(script.Parent.State)
 local Vitals = require(Shared.Vitals)
 local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
-local UI = require(script.Parent.UI)
+local EyeWound = require(script.Parent.EyeWound)
 
 local Wounds = {}
 local rng = Random.new()
@@ -447,39 +447,26 @@ function Wounds.watch(char: Model)
 	end
 end
 
--- Свой экран: залитый кровью глаз -----------------------------------------------------------
-
-local veil: any, dark: any
-local function stepEye()
-	local alive = State.alive and State.char ~= nil
-	local v, blind = if alive then State.attr("Eye") else 0, if alive then State.attr("Blind") else 0
-	if not veil then
-		if v <= 0 and blind <= 0 then
-			return
+-- Сколько крови на теле: 0…1. По ней тело, которое тащат, оставляет след
+function Wounds.soaked(model: Model): number
+	local n = 0
+	for _, d in model:GetChildren() do
+		if d.Name == "Gore" then
+			n += 1
 		end
-		local screen = UI.screen("Eye", 4)
-		veil = UI.new("Frame", { Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromRGB(64, 4, 4), BackgroundTransparency = 1, Parent = screen })
-		dark = UI.new("Frame", { Size = UDim2.fromScale(0.58, 1), BackgroundColor3 = Color3.fromRGB(5, 2, 2), Visible = false, ZIndex = 2, Parent = screen })
-		local g = Instance.new("UIGradient")
-		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.42), NumberSequenceKeypoint.new(1, 1) })
-		g.Parent = veil
-		g = Instance.new("UIGradient")
-		g.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.72, 0), NumberSequenceKeypoint.new(1, 1) })
-		g.Parent = dark
 	end
-	veil.Visible = v > 0 and blind < 2
-	veil.BackgroundTransparency = 1 - v * (0.72 + 0.06 * math.sin(os.clock() * 1.7))
-	-- одного глаза нет — нет левой половины мира. Нет обоих — остаётся только слух
-	dark.Visible = blind > 0
-	if blind > 0 then
-		dark.Size = UDim2.fromScale(if blind >= 2 then 1.5 else 0.58, 1)
-		dark.BackgroundTransparency = if blind >= 2 then 0.012 + 0.012 * math.sin(os.clock() * 0.9) else 0
-	end
+	return math.clamp((n - 5) / 22, 0, 1)
+end
+
+-- Нога в крови: рана не обязательно ещё болит. side — "Left" или "Right"
+function Wounds.leg(char: Model, side: string): number
+	local m = marks[char]
+	return if m then math.clamp(((m.sum[side .. "UpperLeg"] or 0) + (m.sum[side .. "LowerLeg"] or 0)) / 40, 0, 1) else 0
 end
 
 -- Кровь толчками из артерии, кровь изо рта при пробитом лёгком
-function Wounds.step(_dt: number)
-	stepEye()
+function Wounds.step(dt: number)
+	EyeWound.step(dt)
 	local now = os.clock()
 	for char, w in watched do
 		if not char.Parent then
@@ -496,20 +483,8 @@ function Wounds.step(_dt: number)
 					FX.drops(part.Position + part.CFrame.LookVector * 0.5, part.CFrame.LookVector + V3(0, 0.7, 0), 5, 13, 0.9)
 				end
 			end
-			local ribs = seen["Ribs"] or 0
-			if ribs > 0 and now > (w.gasp or 0) and (seen["Lung"] or 0) <= 0 then
-				-- вдох обрывается на боли: короткий, со стоном
-				local first = w.gasp == nil
-				w.gasp = now + rng:NextNumber(3.5, 6) * (if ribs < 1 then 2 else 1)
-				if not first then
-					Audio.voice(char, if rng:NextNumber() < 0.6 then "wheeze" elseif ribs >= 1 then "pain" else "strain", 0.5 + ribs * 0.3)
-				end
-			elseif now > w.cough and (seen["Air"] or 1) < 0.35 then
-				w.cough = now + rng:NextNumber(1.6, 3)
-				Audio.voice(char, "choke", 1)
-			elseif now > w.cough and (seen["Lung"] or 0) > 0 then
+			if now > w.cough and (seen["Lung"] or 0) > 0 then
 				w.cough = now + rng:NextNumber(4, 8)
-				Audio.voice(char, "cough", 0.9)
 				local head = char:FindFirstChild("Head") :: BasePart?
 				if head and char ~= State.char then
 					FX.drops(head.Position + head.CFrame.LookVector * 0.6 - V3(0, 0.25, 0), head.CFrame.LookVector, 4, 6, 0.8)

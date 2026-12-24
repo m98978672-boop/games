@@ -12,6 +12,7 @@ local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Glow = require(script.Parent.Glow)
 local Quality = require(script.Parent.Quality)
+local Stain = require(script.Parent.Stain)
 
 local FX = {}
 
@@ -43,6 +44,7 @@ FX.part = newPart
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.CollisionGroup = "Bullets"
+Stain.setup(params)
 local around: Instance?, lens: Instance? = nil, nil
 local function ignore()
 	local characters, camera = State.at("Characters"), workspace.CurrentCamera
@@ -93,15 +95,78 @@ function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number)
 	p.CFrame = onSurface(pos + normal * 0.005, normal)
 end
 
-function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3)
+-- Пятно крови. part — деталь, на которую легло: за её край не выходит, а что перехлестнуло, ложится на соседнюю сторону
+function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3, part: BasePart?, wrapped: boolean?)
+	local w, h = size, size * rng:NextNumber(0.6, 1)
+	local cf = nil
+	if part then
+		local want = math.sqrt(w * w + h * h) / 2
+		local u, v, room, cut = Stain.room(part, pos, normal, want)
+		if cut then -- у края: пятно ровно по грани и обрезано по ней
+			local a, b = math.min(room[1], w / 2), math.min(room[2], w / 2)
+			local c, d = math.min(room[3], h / 2), math.min(room[4], h / 2)
+			local mid = pos + u * ((b - a) / 2) + v * ((d - c) / 2)
+			if not wrapped then
+				for i, dir in { -u, u, -v, v } do
+					local lost = (if i < 3 then w else h) / 2 - room[i]
+					if lost > 0.05 then
+						-- туда же, за ребро: только если та сторона открыта
+						local edge = pos + dir * room[i]
+						local hit = workspace:Raycast(edge + dir * 0.35 - normal * (lost / 2), dir * -0.5, params)
+						if hit and hit.Instance == part and hit.Normal:Dot(dir) > 0.7 then
+							FX.splat(hit.Position, hit.Normal, lost, color, part, true)
+						end
+					end
+				end
+			end
+			w, h = a + b, c + d
+			if w < 0.03 or h < 0.03 then
+				return
+			end
+			local out = normal * 0.012
+			cf = CFrame.fromMatrix(mid + out, u, normal:Cross(u))
+		end
+	end
 	local p = nextSplat()
-	p.Size = Vector3.new(size, size * rng:NextNumber(0.6, 1), 0.04)
+	p.Size = Vector3.new(w, h, 0.04)
 	p.Color = color
 	p.Material = Enum.Material.SmoothPlastic
 	p.Reflectance = 0.06
 	p.Transparency = 0.05
-	p.CFrame = onSurface(pos + normal * 0.012, normal)
+	p.CFrame = cf or onSurface(pos + normal * 0.012, normal)
 	TweenService:Create(p, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, Config.Gore.SplatTime), { Transparency = 1 }):Play()
+end
+
+-- Потёк вниз по стене: до нижнего края детали, но не дальше
+local streaks, streakAt = {}, 0
+local function streak(part: BasePart, at: Vector3, normal: Vector3, long: number, wide: number, color: Color3)
+	local down = -Vector3.yAxis + normal * normal.Y
+	if down.Magnitude < 0.3 then
+		return
+	end
+	down = down.Unit
+	local spot, d = Stain.fit(part, at, normal, wide)
+	local u, v, room = Stain.room(part, spot, normal, long)
+	for i, dir in { -u, u, -v, v } do
+		if dir:Dot(down) > 0.9 then
+			long = math.min(long, room[i])
+		end
+	end
+	if long < 0.08 or d < 0.015 then
+		return
+	end
+	streakAt = streakAt % 70 + 1
+	local p = streaks[streakAt]
+	if not p or not p.Parent then
+		p = newPart("Streak")
+		streaks[streakAt] = p
+	end
+	local top = spot + normal * 0.018
+	p.Color, p.Material, p.Reflectance, p.Transparency = color, Enum.Material.SmoothPlastic, 0.1, 0.05
+	p.Size = Vector3.new(d, 0.05, 0.02)
+	p.CFrame = CFrame.lookAt(top + down * 0.025, top + down * 0.025 + normal, -down)
+	local mid = top + down * (long / 2)
+	TweenService:Create(p, TweenInfo.new(rng:NextNumber(3, 7), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(d, long, 0.02), CFrame = CFrame.lookAt(mid, mid + normal, -down) }):Play()
 end
 
 --[[
@@ -119,6 +184,25 @@ local function floorUnder(pos: Vector3, reach: number)
 end
 
 local function pool(at: RaycastResult, size: number, color: Color3, time: number)
+	local spot, fit, cut, u, v = Stain.fit(at.Instance :: BasePart, at.Position, at.Normal, size)
+	if cut then -- у края лужа не висит в воздухе: лишнее стекает по боку
+		for i, dir in { -u, u, -v, v } do
+			if cut[i] > 0.12 then
+				local edge = at.Position + dir * (size / 2 - cut[i])
+				local side = workspace:Raycast(edge + dir * 0.35 - at.Normal * 0.05, dir * -0.5, params)
+				if side and side.Instance == at.Instance and side.Normal:Dot(dir) > 0.7 then
+					for _ = 1, 2 do
+						local along = at.Normal:Cross(dir) * rng:NextNumber(-0.35, 0.35) * fit
+						streak(side.Instance :: BasePart, side.Position + along, side.Normal, rng:NextNumber(0.4, 1) * cut[i] * 2, rng:NextNumber(0.05, 0.16), color)
+					end
+				end
+			end
+		end
+	end
+	if fit < 0.1 then
+		return
+	end
+	size = fit
 	local p = table.remove(pools, if #pools >= MAX_POOLS then 1 else #pools + 1) or newPart("Puddle")
 	p.Shape = Enum.PartType.Cylinder
 	p.Color = color
@@ -128,7 +212,7 @@ local function pool(at: RaycastResult, size: number, color: Color3, time: number
 	p.Size = Vector3.new(0.04, 0.15, 0.15)
 	-- пятна лежат на чуть разной высоте, иначе края мерцают
 	local lift = 0.02 + rng:NextNumber(0, 0.018)
-	p.CFrame = CFrame.lookAt(at.Position + at.Normal * lift, at.Position + at.Normal, Vector3.xAxis) * CFrame.Angles(0, math.pi / 2, 0)
+	p.CFrame = CFrame.lookAt(spot + at.Normal * lift, spot + at.Normal, Vector3.xAxis) * CFrame.Angles(0, math.pi / 2, 0)
 	table.insert(pools, p)
 	TweenService:Create(p, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.04, size, size) }):Play()
 	-- со временем темнеет и перестаёт блестеть
@@ -262,7 +346,7 @@ function FX.step(dt: number)
 			end
 			if hit then
 				if c.splat then
-					FX.splat(hit.Position, hit.Normal, c.size.X * rng:NextNumber(1.8, 3.2), c.splat)
+					FX.splat(hit.Position, hit.Normal, c.size.X * rng:NextNumber(1.8, 3.2), c.splat, hit.Instance)
 					done = true
 				else
 					local n = hit.Normal
@@ -414,7 +498,6 @@ end
 	Выход пули. Кровь веером ложится на то, что за спиной: крупное пятно, брызги вокруг
 	и потёки, которые ползут вниз по стене и останавливаются.
 ]]
-local streaks, streakAt = {}, 0
 function FX.spray(pos: Vector3, dir: Vector3, power: number)
 	if not Config.Gore.Fluids or not State.settings.fluids or tooFar(pos) then
 		return
@@ -429,21 +512,11 @@ function FX.spray(pos: Vector3, dir: Vector3, power: number)
 			local near = 1 - hit.Distance / 16
 			local tone = color:Lerp(Color3.new(0.05, 0, 0), rng:NextNumber(0, 0.35))
 			local size = (if i == 1 then rng:NextNumber(0.5, 0.95) else rng:NextNumber(0.1, 0.4)) * near * math.clamp(0.7 + power * 0.25, 0.7, 1.7)
-			FX.splat(hit.Position, hit.Normal, size, tone)
+			FX.splat(hit.Position, hit.Normal, size, tone, hit.Instance)
 			if math.abs(hit.Normal.Y) < 0.3 and i <= 3 and size > 0.2 then
-				streakAt = streakAt % 70 + 1
-				local p = streaks[streakAt]
-				if not p or not p.Parent then
-					p = newPart("Streak")
-					streaks[streakAt] = p
-				end
 				local long = rng:NextNumber(0.5, 2.2) * near * math.min(1.6, 0.6 + power * 0.4)
-				local wide = rng:NextNumber(0.03, 0.07)
-				local top = hit.Position + hit.Normal * 0.018 + hit.Normal:Cross(Vector3.yAxis) * rng:NextNumber(-0.3, 0.3) * size
-				p.Color, p.Material, p.Reflectance, p.Transparency = tone, Enum.Material.SmoothPlastic, 0.1, 0.05
-				p.Size = Vector3.new(wide, 0.05, 0.02)
-				p.CFrame = CFrame.lookAt(top, top + hit.Normal)
-				TweenService:Create(p, TweenInfo.new(rng:NextNumber(3, 7), Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(wide, long, 0.02), CFrame = CFrame.lookAt(top - Vector3.new(0, long / 2, 0), top - Vector3.new(0, long / 2, 0) + hit.Normal) }):Play()
+				local side = hit.Normal:Cross(Vector3.yAxis) * rng:NextNumber(-0.3, 0.3) * size
+				streak(hit.Instance :: BasePart, hit.Position + side, hit.Normal, long, rng:NextNumber(0.03, 0.07), tone)
 			end
 		end
 	end
@@ -465,12 +538,78 @@ function FX.print(pos: Vector3, look: Vector3, k: number)
 	ignore()
 	local hit = workspace:Raycast(pos + Vector3.new(0, 1, 0), Vector3.new(0, -2.5, 0), params)
 	if hit and hit.Normal.Y > 0.7 then
+		local spot, fit = Stain.fit(hit.Instance :: BasePart, hit.Position, hit.Normal, 0.86) -- на краю ступени отпечаток целиком на ней
+		if fit < 0.3 then
+			return
+		end
 		local p = nextSplat()
-		p.Size = Vector3.new(0.34, 0.85, 0.03)
+		p.Size = Vector3.new(0.34, 0.85, 0.03) * Vector3.new(1, fit / 0.86, 1)
 		p.Color, p.Material, p.Reflectance, p.Transparency = Config.Gore.Color, Enum.Material.SmoothPlastic, 0.04, 1 - 0.85 * k
 		local flat = Vector3.new(look.X, 0, look.Z)
-		p.CFrame = CFrame.lookAt(hit.Position + hit.Normal * 0.014, hit.Position + hit.Normal, if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis)
+		p.CFrame = CFrame.lookAt(spot + hit.Normal * 0.014, spot + hit.Normal, if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis)
 	end
+end
+
+--[[
+	Кровавый след: за телом, которое тащат, и за тем, кто ползёт с окровавленными ногами. key — что именно
+	волочится, pos — где оно сейчас, k — сколько на нём крови. След тянется полосами: пока идут прямо,
+	растёт последняя, поэтому длинный след — это десяток деталей, а не сотня.
+]]
+local nextSmear = ring(260, "Smear")
+local trails: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+function FX.smear(key: any, pos: Vector3, width: number, k: number)
+	if not Config.Gore.Fluids or not State.settings.fluids or k <= 0.02 then
+		return
+	end
+	local t = trails[key]
+	if t and (pos - t.raw).Magnitude < 0.3 then
+		return
+	end
+	if tooFar(pos) then
+		trails[key] = nil
+		return
+	end
+	ignore()
+	local hit = workspace:Raycast(pos + Vector3.new(0, 0.6, 0), Vector3.new(0, -2.4, 0), params)
+	if not hit or hit.Normal.Y < 0.6 or hit.Instance.Transparency > 0.9 then -- оторвалось от пола
+		trails[key] = nil
+		return
+	end
+	local part = hit.Instance :: BasePart
+	local spot, wide = Stain.fit(part, hit.Position, hit.Normal, width)
+	local gap = if t then spot - t.at else nil
+	if not t or not gap or gap.Magnitude > 2.5 or math.abs(gap:Dot(hit.Normal)) > 0.08 or wide < width * 0.3 or t.normal:Dot(hit.Normal) < 0.99 then
+		trails[key] = { raw = pos, at = spot, normal = hit.Normal, wide = wide, gone = if t then t.gone else 0 }
+		return
+	end
+	local len = gap.Magnitude
+	if len < 0.12 then
+		return
+	end
+	t.raw = pos
+	t.gone += len
+	-- чем дальше тащат, тем суше след
+	local wet = math.clamp(k * (1 - t.gone / 90), 0.16, 1)
+	local dir = gap / len
+	local p = t.strip
+	if p and p.Name == "Smear" and t.stamp == p:GetAttribute("Stamp") and t.dir:Dot(dir) > 0.985 and t.long < 2.6 and wide >= t.size * 0.98 then
+		t.long += len
+	else
+		p = nextSmear()
+		t.stamp = (p:GetAttribute("Stamp") or 0) + 1
+		p:SetAttribute("Stamp", t.stamp)
+		t.strip, t.dir, t.long, t.from = p, dir, len, t.at
+		t.size = math.min(wide, t.wide) * rng:NextNumber(0.72, 1)
+		p.Color = Config.Gore.Color:Lerp(Color3.new(0.05, 0, 0), rng:NextNumber(0.15, 0.4))
+		p.Material, p.Reflectance = Enum.Material.SmoothPlastic, 0.1
+		p.Transparency = 0.06 + (1 - wet) * 0.6
+		t.lift = 0.012 + rng:NextNumber(0, 0.012)
+	end
+	local whole = spot - t.from
+	p.Size = Vector3.new(t.size, whole.Magnitude, 0.03)
+	local mid = (t.from + spot) / 2 + hit.Normal * t.lift
+	p.CFrame = CFrame.lookAt(mid, mid + hit.Normal, whole.Unit)
+	t.at, t.normal, t.wide = spot, hit.Normal, wide
 end
 
 local flashes, flashAt = {}, 0
@@ -918,7 +1057,7 @@ local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood =
 local function unmark(list: { any })
 	local marks = {}
 	for _, p in folder:GetChildren() do
-		if (p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" or p.Name == "Scorch") and (p :: BasePart).Position.Y > -200 then
+		if (p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" or p.Name == "Smear" or p.Name == "Scorch") and (p :: BasePart).Position.Y > -200 then
 			table.insert(marks, p)
 		end
 	end
@@ -1162,10 +1301,11 @@ function FX.wash()
 			c.life = 0
 		end
 	end
+	table.clear(trails)
 	for _, p in folder:GetChildren() do
 		if p.Name == "Puddle" then
 			p:Destroy()
-		elseif p.Name == "Splat" or p.Name == "Streak" then
+		elseif p.Name == "Splat" or p.Name == "Streak" or p.Name == "Smear" then
 			(p :: BasePart).CFrame = AWAY
 		end
 	end
@@ -1180,6 +1320,7 @@ function FX.clear()
 	end
 	table.clear(scorches)
 	table.clear(rods)
+	table.clear(trails)
 	for _, c in chips do
 		c.life = 0
 	end
@@ -1189,7 +1330,7 @@ function FX.clear()
 		elseif p.Name == "Puddle" or p.Name == "Corpse" then
 			p:Destroy()
 			table.clear(pools)
-		elseif p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" then
+		elseif p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" or p.Name == "Smear" then
 			(p :: BasePart).CFrame = AWAY
 		end
 	end

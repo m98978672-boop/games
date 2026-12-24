@@ -38,6 +38,23 @@ local stage: any
 local actors = {}
 local show = { id = "AKM", parts = {} :: { any }, model = nil :: any, scale = 1.7 }
 local wantCam, wantFov = CFrame.new(0, 600, 0), 50
+local drawnAt = 0
+
+-- Пишет свойство, только если оно и правда другое: меню почти всё время стоит на месте
+local shown: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
+local function put(item: any, props: { [string]: any })
+	local last = shown[item]
+	if not last then
+		last = {}
+		shown[item] = last
+	end
+	for name, value in props do
+		if last[name] ~= value then
+			last[name] = value
+			item[name] = value
+		end
+	end
+end
 
 local function button(parent, x, y, w, h, text, size, props, fn)
 	props = props or {}
@@ -51,15 +68,23 @@ local function button(parent, x, y, w, h, text, size, props, fn)
 	b.Activated:Connect(function()
 		Audio.ui("click")
 		fn(b)
+		drawnAt = 0 -- ответ на нажатие виден сразу
 	end)
 	return b
 end
 
 -- Сцена -----------------------------------------------------------------------------
 
+local spots: { [string]: CFrame } = {}
 local function marker(name: string): CFrame
+	if spots[name] then
+		return spots[name]
+	end
 	local markers = stage and stage:FindFirstChild("Markers")
 	local part = markers and markers:FindFirstChild(name) :: BasePart?
+	if part then
+		spots[name] = part.CFrame
+	end
 	return if part then part.CFrame else CFrame.new(0, 600, 0)
 end
 
@@ -87,24 +112,35 @@ local function buildActor(team: string, vest: string, gunId: string, at: CFrame,
 	end
 	for _, d in char:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.CanCollide = false
+			d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			d.CastShadow = d.CastShadow and d.Size.Magnitude > 1.1 -- тень мелочи не видна, а считается у каждой лампы
 		end
 	end
 	char.Parent = FX.Folder
-	table.insert(actors, { char = char, at = at * CFrame.new(0, 3, 0), pts = pts, seed = seed })
+	local joints = {}
+	for name in Rig.Sizes do
+		joints[name] = char:FindFirstChild(name)
+	end
+	table.insert(actors, { char = char, joints = joints, at = at * CFrame.new(0, 3, 0), pts = pts, seed = seed })
 end
 
+-- Бойцы на сцене только дышат: тридцать поз в секунду, все детали одним вызовом
+local moved: { BasePart }, places: { CFrame } = {}, {}
 local function stepActors()
 	local t = os.clock()
+	table.clear(moved)
+	table.clear(places)
 	for _, a in actors do
 		local pose = Pose.solve({ t = t + a.seed * 4, ready = 0.12 + math.sin(t * 0.3 + a.seed) * 0.05, gun = a.pts, pitch = math.sin(t * 0.4 + a.seed) * 0.04, stress = 0 })
 		for name, cf in pose do
-			local part = a.char:FindFirstChild(name)
+			local part = a.joints[name]
 			if part then
-				part.CFrame = a.at * cf
+				table.insert(moved, part)
+				table.insert(places, a.at * cf)
 			end
 		end
 	end
+	workspace:BulkMoveTo(moved, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function showGun(id: string)
@@ -121,7 +157,7 @@ local function showGun(id: string)
 	show.scale = if def.Class == "Grenade" or def.Class == "Medic" then 6 else 1.7
 	for _, p in parts do
 		p.part.Size = p.size * show.scale
-		p.part.CastShadow = true
+		p.part.CastShadow = p.part.Size.Magnitude > 0.9
 	end
 	model.Parent = FX.Folder
 	show.model, show.parts = model, parts
@@ -134,9 +170,13 @@ local function stepGun()
 	local pts = GunModels.points(show.id)
 	local mid = if pts.grenade then CFrame.identity else CFrame.new(0, 0.1, -pts.muzzle.Z * 0.5 * 1.7 * 0.62)
 	local at = marker("GunSpot") * CFrame.Angles(0, os.clock() * 0.45, 0) * CFrame.Angles(math.rad(6), 0, 0) * mid
+	table.clear(moved)
+	table.clear(places)
 	for _, p in show.parts do
-		p.part.CFrame = at * CFrame.new(p.cf.Position * show.scale) * p.cf.Rotation
+		table.insert(moved, p.part)
+		table.insert(places, at * CFrame.new(p.cf.Position * show.scale) * p.cf.Rotation)
 	end
+	workspace:BulkMoveTo(moved, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- Вкладка «Играть» -----------------------------------------------------------------------
@@ -206,9 +246,10 @@ local function drawCards()
 			end)
 			b.MouseEnter:Connect(function()
 				picked.focus = id
+				drawnAt = 0
 			end)
 			local view = Minimap.new(b, 0, 0, 220, 128)
-			Minimap.show(view, id, 90)
+			Minimap.show(view, id, 48)
 			UI.text(b, 12, 131, 208, 32, map.Name, 24, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
 			local tick = UI.text(b, 182, 8, 30, 30, "✓", 24, { FontFace = F.bold, BackgroundTransparency = 0, BackgroundColor3 = C.T, TextColor3 = INK, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = false })
 			local film = UI.text(b, 0, 98, 220, 30, "", 17, { BackgroundTransparency = 0.25, BackgroundColor3 = C.black, TextColor3 = C.red, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 35, Visible = map.Film == true })
@@ -332,11 +373,10 @@ local function buildPlay()
 end
 
 local function paint(b, on: boolean)
-	b.BackgroundColor3 = if on then LIT else C.raised
-	b.BackgroundTransparency = if on then 0 else 0.25
+	put(b, { BackgroundColor3 = if on then LIT else C.raised, BackgroundTransparency = if on then 0 else 0.25 })
 	local mark = b:FindFirstChild("Mark")
 	if mark then
-		mark.Visible = on
+		put(mark, { Visible = on })
 	end
 end
 
@@ -359,10 +399,9 @@ local function clockText(s: number): string
 	return UI.clock(math.max(0, s))
 end
 
-local drawnAt = 0
 local function stepPlay()
 	local now = os.clock()
-	if now - drawnAt < 0.12 then
+	if now - drawnAt < 0.25 then
 		return -- цифры не меняются чаще
 	end
 	drawnAt = now
@@ -376,15 +415,15 @@ local function stepPlay()
 		for _, map in Maps.pool(id) do
 			n += lobbyCount(`P_{id}_{map}`)
 		end
-		item.n.Text = tostring(n)
-		item.n.TextColor3 = if n > 0 then C.T else C.dim
+		put(item.n, { Text = tostring(n) })
+		put(item.n, { TextColor3 = if n > 0 then C.T else C.dim })
 		if id == "Story" then -- миссии открыты не всегда: вкладка сама говорит, что пора
 			local open = false
 			for _, map in Maps.Film do
 				open = open or filmLeft(map) > 0
 			end
-			item.tag.Text = Lang.t(if open then "открыта" else "закрыта")
-			item.tag.TextColor3 = if open then C.red else C.dim
+			put(item.tag, { Text = Lang.t(if open then "открыта" else "закрыта") })
+			put(item.tag, { TextColor3 = if open then C.red else C.dim })
 		end
 	end
 	local chosen = 0
@@ -393,63 +432,63 @@ local function stepPlay()
 			local on = want[id] == true
 			chosen += if on then 1 else 0
 			paint(card.b, on)
-			card.b.UIStroke.Color = if on then C.T elseif picked.focus == id then C.dim else C.line
-			card.tick.Visible = on
+			put(card.b.UIStroke, { Color = if on then C.T elseif picked.focus == id then C.dim else C.line })
+			put(card.tick, { Visible = on })
 			local n = people(picked.mode, id)
-			card.n.Text = Lang.f(if def.Open then "Играют и ждут: %d" else "Ждут: %d", n)
-			card.n.TextColor3 = if n > 0 then C.T else C.dim
+			put(card.n, { Text = Lang.f(if def.Open then "Играют и ждут: %d" else "Ждут: %d", n) })
+			put(card.n, { TextColor3 = if n > 0 then C.T else C.dim })
 			if card.rare then
-				card.film.Text = Lang.f("Исчезнет через %s", clockText(filmLeft(id)))
+				put(card.film, { Text = Lang.f("Исчезнет через %s", clockText(filmLeft(id))) })
 			end
 		end
 	end
-	play.about.Text = Lang.t(def.Info)
-	play.head.Text = if chosen > 0 then Lang.f("Выбрано карт: %d", chosen) elseif picked.mode == "Story" and play.sign == "" then Lang.t("Редкие карты появятся сами, на 25 минут") else Lang.t("Карты: подойдёт любая")
+	put(play.about, { Text = Lang.t(def.Info) })
+	put(play.head, { Text = if chosen > 0 then Lang.f("Выбрано карт: %d", chosen) elseif picked.mode == "Story" and play.sign == "" then Lang.t("Редкие карты появятся сами, на 25 минут") else Lang.t("Карты: подойдёт любая") })
 	paint(play.any, chosen == 0)
 	for id, b in play.sides do
 		paint(b, id == picked.team)
 	end
-	play.code.Visible = picked.mode == "Duel"
-	play.sideHead.Visible = not play.code.Visible
+	put(play.code, { Visible = picked.mode == "Duel" })
+	put(play.sideHead, { Visible = not play.code.Visible })
 
 	local focus = Maps.get(picked.focus)
-	play.name.Text = if focus then Lang.t(focus.Name) else ""
-	play.caption.Text = play.name.Text
-	play.info.Text = if focus then Lang.t(focus.Info) else ""
-	play.wait.Text = if focus then Lang.f("Ждут: %d", people(picked.mode, picked.focus)) else ""
+	put(play.name, { Text = if focus then Lang.t(focus.Name) else "" })
+	put(play.caption, { Text = play.name.Text })
+	put(play.info, { Text = if focus then Lang.t(focus.Info) else "" })
+	put(play.wait, { Text = if focus then Lang.f("Ждут: %d", people(picked.mode, picked.focus)) else "" })
 	Minimap.show(play.mini, picked.focus)
 	if play.sheet.Visible then
 		Minimap.show(play.large, picked.focus)
 	end
 
 	local live = readLive()
-	play.none.Visible = #live == 0
+	put(play.none, { Visible = #live == 0 })
 	for i, item in play.live do
 		local row = live[i]
 		item.row = row
-		item.b.Visible = row ~= nil
+		put(item.b, { Visible = row ~= nil })
 		if row then
 			local map, mode = Maps.get(row.map), Maps.Modes[row.mode]
-			item.text.Text = Lang.f("%s, %s  %s : %s · игроков %d", Lang.t(mode and mode.Name or ""), Lang.t(map and map.Name or ""), row.t, row.g, row.n)
-			item.go.Text = if row.open then Lang.t("Войти") else ""
+			put(item.text, { Text = Lang.f("%s, %s  %s : %s · игроков %d", Lang.t(mode and mode.Name or ""), Lang.t(map and map.Name or ""), row.t, row.g, row.n) })
+			put(item.go, { Text = if row.open then Lang.t("Войти") else "" })
 		end
 	end
 
-	play.go.BackgroundColor3 = if search then C.raised else C.T
-	play.go.TextColor3 = if search then C.text else INK
+	put(play.go, { BackgroundColor3 = if search then C.raised else C.T })
+	put(play.go, { TextColor3 = if search then C.text else INK })
 	if State.hall() ~= 0 then
 		local map = Maps.get(State.match:GetAttribute("Map"))
-		play.go.Text = Lang.t("Вернуться в бой")
-		play.note.Text = Lang.f("Идёт матч: %s, счёт %d : %d", map and Lang.t(map.Name) or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0)
+		put(play.go, { Text = Lang.t("Вернуться в бой") })
+		put(play.note, { Text = Lang.f("Идёт матч: %s, счёт %d : %d", map and Lang.t(map.Name) or "—", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0) })
 	elseif search then
 		local ends = State.player:GetAttribute("SeekEnds") or 0
 		local got = State.player:GetAttribute("SeekGot") or 1
 		local note = Lang.t(State.player:GetAttribute("SeekNote") or "")
-		play.go.Text = Lang.f("Поиск %s", clockText(State.now() - (State.player:GetAttribute("SeekAt") or State.now())))
-		play.note.Text = if ends > 0 then Lang.f("%s. Нас %d, старт через %s", note, got, clockText(ends - State.now())) else note
+		put(play.go, { Text = Lang.f("Поиск %s", clockText(State.now() - (State.player:GetAttribute("SeekAt") or State.now()))) })
+		put(play.note, { Text = if ends > 0 then Lang.f("%s. Нас %d, старт через %s", note, got, clockText(ends - State.now())) else note })
 	else
-		play.go.Text = Lang.t("Играть")
-		play.note.Text = Lang.f("Игроков в сети: %d", math.max(1, lobbyCount("Online")))
+		put(play.go, { Text = Lang.t("Играть") })
+		put(play.note, { Text = Lang.f("Игроков в сети: %d", math.max(1, lobbyCount("Online"))) })
 	end
 end
 
@@ -738,6 +777,7 @@ function Menu.toggle()
 	end
 end
 
+local slack = 0
 function Menu.step(dt: number)
 	if saveAt > 0 and os.clock() > saveAt then
 		saveAt = 0
@@ -746,8 +786,12 @@ function Menu.step(dt: number)
 	if not State.menu then
 		return
 	end
-	stepActors()
-	stepGun()
+	slack += dt
+	if slack >= 1 / 32 then
+		slack = 0
+		stepActors()
+		stepGun()
+	end
 	ShopMenu.step(dt)
 	local t = os.clock()
 	local target = marker(if current == "Arsenal" then "CamGun" else "CamHome")

@@ -326,7 +326,6 @@ end)
 
 Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: number?)
 	Remains.blast(pos, radius)
-	Characters.outcry(pos, radius)
 	Water.blast(pos, radius)
 	if kind == "Nade" then
 		FX.frag(pos, radius, seed or 1)
@@ -424,9 +423,15 @@ local function stepLight()
 end
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
+local waited = 0
 RunService.PreSimulation:Connect(function(dt)
+	waited += dt
+	if State.menu and waited < 0.1 then
+		return -- из меню бойцов не видно: хватит десяти поз в секунду
+	end
 	Ride.step()
-	Characters.step(dt)
+	Characters.step(math.min(waited, 0.1))
+	waited = 0
 end)
 
 local hideAt = 0
@@ -449,13 +454,17 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	end
 	Drone.step(dt)
 	Gun.step(dt)
-	ViewModel.step(dt)
+	if not State.menu then
+		ViewModel.step(dt)
+	end
 	Tracers.step(dt)
 	Nades.step(dt)
 	Carry.step(dt)
 	FX.step(dt)
 	Leaks.step(dt)
-	Trail.step()
+	if not State.menu then
+		Trail.step()
+	end
 	Optic.step(dt)
 	BodyCam.step(dt)
 	Hints.step(dt)
@@ -466,7 +475,9 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Weather.step(dt)
 	stepLight()
 	Lights.step(if State.menu then workspace:FindFirstChild("Lobby") else State.map())
-	Water.step(State.map())
+	if not State.menu then
+		Water.step(State.map())
+	end
 	Quality.step(dt)
 	Shine.step()
 	Heap.step(dt)

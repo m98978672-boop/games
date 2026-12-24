@@ -66,7 +66,6 @@ local CHANNELS = {
 	Mine = RELIABLE,
 	Mines = RELIABLE,
 	Wreck = RELIABLE,
-	Out = RELIABLE,
 	Load = RELIABLE,
 	Speech = RELIABLE,
 	Blackout = RELIABLE,

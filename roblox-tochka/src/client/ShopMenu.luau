@@ -517,13 +517,16 @@ function ShopMenu.open(tab: string?)
 end
 
 local angle = 0
+local turned = 0
 function ShopMenu.step(dt: number)
 	if not page or not page.Visible or not State.menu then
 		return
 	end
 	angle += dt * 0.5
 	local view = if current == "Skin" then skinTab.view elseif current == "Wear" then wearTab.view elseif current == "Class" then classTab.view elseif current == "Case" then caseTab.view else saleTab.view
-	if view.model then
+	turned += dt
+	if view.model and turned > 1 / 32 then -- окно с моделью рисуется заново при каждом повороте
+		turned = 0
 		Preview.look(view, if current == "Wear" or current == "Class" then math.sin(angle) * 0.7 else math.sin(angle) * 0.5)
 	end
 	if noteTill > 0 and os.clock() > noteTill then

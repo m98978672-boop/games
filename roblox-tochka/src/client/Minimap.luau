@@ -7,6 +7,7 @@ local UI = require(script.Parent.UI)
 local Minimap = {}
 local C, F = UI.C, UI.F
 local STEP = 6
+local PORTION = 40
 
 local function rgb(n: number): Color3
 	return Color3.fromRGB(n // 65536, n // 256 % 256, n % 256)
@@ -38,9 +39,17 @@ function Minimap.show(view, id: string?, few: number?)
 		return
 	end
 	view.id = id
+	-- виды держим готовыми: раньше каждое движение мыши над картами строило сотни кусочков заново
 	if view.body then
-		view.body:Destroy()
+		view.body.Visible = false
 		view.body = nil
+	end
+	view.cache = view.cache or {}
+	local made = id and view.cache[id]
+	if made then
+		made.Visible = true
+		view.body = made
+		return
 	end
 	local data = id and Mini[id]
 	if not data then
@@ -53,12 +62,11 @@ function Minimap.show(view, id: string?, few: number?)
 	body.AnchorPoint, body.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	body.BackgroundTransparency = 1
 	view.body = body
+	view.cache[id :: string] = body
+	body.Parent = view.frame
 	local list = data.parts
 	local keep = few and biggest(list, few)
-	for i = 1, #list, STEP do
-		if keep and not keep[i] then
-			continue
-		end
+	local function piece(i: number)
 		local f = Instance.new("Frame")
 		f.AnchorPoint = Vector2.new(0.5, 0.5)
 		f.Position = UDim2.fromOffset((list[i] - x0) * k, (list[i + 1] - z0) * k)
@@ -69,6 +77,24 @@ function Minimap.show(view, id: string?, few: number?)
 		f.ZIndex = 1 + i // STEP // 40
 		f.Parent = body
 	end
+	local rows = {}
+	for i = 1, #list, STEP do
+		if not keep or keep[i] then
+			table.insert(rows, i)
+		end
+	end
+	-- по кусочкам: за кадр не больше PORTION, поэтому выбор карты не дёргает меню
+	task.spawn(function()
+		for n, i in rows do
+			if n % PORTION == 0 then
+				task.wait()
+				if not body.Parent then
+					return
+				end
+			end
+			piece(i)
+		end
+	end)
 	local function badge(at, text: string, color: Color3, size: number)
 		local b = Instance.new("TextLabel")
 		b.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -91,7 +117,6 @@ function Minimap.show(view, id: string?, few: number?)
 	end
 	badge(data.marks.SpawnT, "T", C.T, s)
 	badge(data.marks.SpawnG, "П", C.G, s)
-	body.Parent = view.frame
 end
 
 return Minimap

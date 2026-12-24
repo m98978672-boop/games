@@ -4,6 +4,7 @@
 	в меню Roblox, тем меньше таких ламп.
 ]]
 local Quality = require(script.Parent.Quality)
+local State = require(script.Parent.State)
 
 local Lights = {}
 
@@ -17,7 +18,7 @@ local function budget(): number
 	local ok, level = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
 	end)
-	local own = Quality.get("lamps")
+	local own = if State.menu then math.min(2, Quality.get("lamps")) else Quality.get("lamps") -- на сцене меню двух теней хватает
 	if not ok or level == 0 then
 		return own
 	end

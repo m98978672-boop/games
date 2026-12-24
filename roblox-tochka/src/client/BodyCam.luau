@@ -26,7 +26,6 @@ local scope
 local plates = {}
 local grade, blur
 local flash, haze, pain = 0, 0, 0
-local pantAt = 0 -- когда снова хватать воздух ртом
 
 local BLACK = Color3.new(0, 0, 0)
 
@@ -319,27 +318,12 @@ function BodyCam.step(dt: number)
 
 	black.BackgroundTransparency = math.min(1, black.BackgroundTransparency + dt * 1.4)
 
-	-- Пульс и дыхание
+	-- Пульс
 	if State.alive and playing then
 		local fear = math.max(stress, low * 0.9)
 		Audio.loop("Heart", Sounds.Heart, math.clamp((fear - 0.3) * 1.5, 0, 1), 0.9 + fear * 0.65)
-		-- одышка: чем меньше сил и больше груз, тем громче и чаще
-		local tired = 1 - State.stamina
-		local puffed = math.clamp((tired - 0.3) / 0.6, 0, 1)
-		if short > 0.15 then -- частые мелкие вдохи
-			Audio.loop("Breath", Sounds.BreathScared, 0.6 + short * 0.6, 1.05 + short * 0.4)
-		elseif fear > 0.42 or puffed > 0.05 then
-			Audio.loop("Breath", Sounds.BreathScared, math.clamp(math.max(fear * 0.9, 0.25 + puffed), 0, 1.25), 0.86 + math.max(fear * 0.24, puffed * 0.34))
-			if puffed > 0.75 and os.clock() > pantAt and State.char then -- согнулся и хватает воздух ртом
-				pantAt = os.clock() + 2.6 + math.random() * 2.4
-				Audio.voice(State.char, if math.random() < 0.3 then "cough" else "winded", 0.55)
-			end
-		else
-			Audio.loop("Breath", Sounds.BreathCalm, 0.7, 0.85)
-		end
 	else
 		Audio.loop("Heart", nil, 0)
-		Audio.loop("Breath", nil, 0)
 	end
 end
 

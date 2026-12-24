@@ -16,6 +16,7 @@ local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local Ragdoll = require(script.Parent.Ragdoll)
 local FX = require(script.Parent.FX)
+local Wounds = require(script.Parent.Wounds)
 local Sounds = require(Shared.Sounds)
 
 local Carry = {}
@@ -148,6 +149,17 @@ function Carry.step(dt: number)
 				h.front += ((if char:GetAttribute("Shield") then 1 else 0) - h.front) * math.min(1, dt * 9)
 				local pose = Pose.solve({ down = 2 * (1 - h.front), back = 1, t = os.clock() * 0.2, ready = 0, legL = 0.6 })
 				Ragdoll.place(body, root.CFrame * HOLD:Lerp(FRONT, h.front), pose, 0.25 + 0.75 * h.k)
+				-- окровавленное тело волочится: полоса за тазом и две за ногами
+				h.soaked = h.soaked or Wounds.soaked(body)
+				if h.soaked > 0 then
+					h.keys = h.keys or { LowerTorso = {}, LeftLowerLeg = {}, RightLowerLeg = {} }
+					for name, key in h.keys do
+						local part = body:FindFirstChild(name) :: BasePart?
+						if part then
+							FX.smear(key, part.Position, (if name == "LowerTorso" then 1.25 else 0.38) * (0.5 + 0.5 * h.soaked), 0.35 + 0.65 * h.soaked)
+						end
+					end
+				end
 			end
 		end
 	end
@@ -193,54 +205,30 @@ function Carry.start()
 	-- Руки не выдержали: выдох и просевшие плечи
 	Net.on("Load", function(char: Model?)
 		if char then
-			Audio.voice(char, "grunt", 1.3)
+			Audio.foley("cloth", if char == State.char then nil else char:GetPivot().Position)
 			if char == State.char then
 				Cam.landed(34)
 			end
 		end
 	end)
-	Net.on("Out", function(char: Model?)
-		if char then
-			Audio.hush(char)
-			Audio.voice(char, "pain", 1.4)
-		end
-	end)
 	Net.on("Speech", function(char: Model?, name: string, _team: string, index: number)
 		local line = Phrases.Plea[index]
 		if char and line then
-			Audio.voice(char, "moan", 0.8)
 			local head = char:FindFirstChild("Head") :: BasePart?
 			if head and (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 45 then
 				Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
 			end
 		end
 	end)
-	-- Раненый возится с собственной раной: кряхтит, срывается на крик и ругань
+	-- Раненый возится с собственной раной: что говорит, видно строкой
 	Net.on("Aid", function(char: Model?, name: string, stage: string, index: number)
 		local line = Phrases.Aid[stage] and Phrases.Aid[stage][index]
 		if not char or not char.Parent or not line then
 			return
 		end
 		local head = char:FindFirstChild("Head") :: BasePart?
-		if stage == "Try" then
-			Audio.voice(char, "strain", 0.9)
-			task.delay(1.9, function()
-				if char.Parent and char:GetAttribute("Busy") == "Aid" then
-					Audio.voice(char, if math.random() < 0.5 then "moan" else "panic", 0.9)
-				end
-			end)
-		elseif stage == "Fail" then
-			Audio.voice(char, ({ "pain", "strain" })[math.random(1, 2)], 1.25)
-			task.delay(1.5, function()
-				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
-					Audio.voice(char, "panic", 0.9)
-				end
-			end)
-			if char == State.char then
-				Cam.shake(0.7)
-			end
-		else
-			Audio.voice(char, "wheeze", 0.9)
+		if stage == "Fail" and char == State.char then
+			Cam.shake(0.7)
 		end
 		if head and (char == State.char or (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 40) then
 			Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
