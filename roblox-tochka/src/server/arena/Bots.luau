@@ -40,6 +40,8 @@ local Rescue = require(script.Parent.Rescue)
 local Steer = require(script.Parent.Steer)
 local Learn = require(script.Parent.Learn)
 local Ear = require(script.Parent.Ear)
+local Caller = require(script.Parent.Caller)
+local Classes = require(Shared.Classes)
 
 local Bots = {}
 local M = Config.Match
@@ -308,8 +310,9 @@ local function findTarget(ent, brain, now: number, dt: number)
 			seen = math.max(0, seen - dt * 0.8)
 			-- не видно, но слышно
 			local gun = Weapons.get((foe.inv[foe.slot] or {}).id) or {}
-			local shot = now - (foe.shotAt or 0) < 0.5 and dist < (if gun.Quiet then 32 else 130)
-			local steps = dist < 26 and flat(foe.root.AssemblyLinearVelocity).Magnitude > 13
+			local ears = 1 - (ent.deaf or 0) * 0.85 -- оглохший бот не слышит ни шагов, ни выстрелов
+			local shot = now - (foe.shotAt or 0) < 0.5 and dist < (if gun.Quiet then 32 else 130) * ears
+			local steps = dist < 26 * ears and flat(foe.root.AssemblyLinearVelocity).Magnitude > 13
 			if (shot or steps) and now > (brain.hearAt or 0) then
 				brain.hearAt = now + 0.5
 				-- за дымом и стеной слышно только сторону: чем дальше, тем грубее
@@ -1097,6 +1100,171 @@ function defuse(ent, brain, def, now: number): boolean
 	return true
 end
 
+--[[
+	Вот-вот рванёт, и бот это видит или слышит. Есть время — бежит за угол, нет — падает на живот
+	ногами к взрыву и закрывает голову. Когда всё стихло, ещё секунду лежит и встаёт.
+	Узнаёт он только честно: гранату — глазами или по стуку рядом, телефон — на слух, заряд — по писку.
+]]
+local function peril(ent, now: number): (Vector3?, number, number, string?)
+	local root, eye = ent.root.Position, eyeOf(ent)
+	local ears = 1 - (ent.deaf or 0)
+	local best, bestLeft, bestReach, bestKey = nil, 1e9, 0, nil
+	local function note(pos: Vector3, left: number, reach: number, key: string)
+		if left < bestLeft and (pos - root).Magnitude < reach then
+			best, bestLeft, bestReach, bestKey = pos, left, reach, key
+		end
+	end
+	for _, n in Nades.flying do
+		if n.def.Kind == "Frag" and (n.rest or n.bounced > 0) then
+			local gap = (n.pos - root).Magnitude
+			if gap < 9 * ears + 2 or gap < n.def.Radius + 4 and clear(eye, n.pos + UP * 0.6) then
+				note(n.pos, n.boomAt - now, n.def.Radius + 4, "nade" .. n.id)
+			end
+		end
+	end
+	for _, call in Caller.calls do
+		if call.ent ~= ent and (call.pos - root).Magnitude < 90 * ears then
+			note(call.pos, call.at - now, Config.Kamikaze.Radius + 6, "call" .. call.ent.id)
+		end
+	end
+	local bomb = Objective.bomb
+	if bomb.state == "Planted" and Objective.live and bomb.explodeAt and bomb.explodeAt - now < 7 and Bots.sapper ~= ent and bomb.worker ~= ent then
+		note(bomb.pos, bomb.explodeAt - now, M.BlastRadius * 1.05, "bomb")
+	end
+	local buzz = Drones.near(root, ent.team, 15)
+	if buzz and clear(eye, buzz) then
+		note(buzz, 0.5, 16, "drone")
+	end
+	return best, bestLeft, bestReach, bestKey
+end
+
+local function lie(ent, brain, now: number, on: boolean)
+	if ent.state.prone ~= on then
+		ent.state.prone = on
+		ent.char:SetAttribute("Prone", on)
+		ent.char:SetAttribute("Cower", on)
+	end
+	if not on then
+		brain.lieUntil = nil
+	end
+end
+
+-- true — бот спасается, остальные дела подождут
+local function dodge(ent, brain, def, now: number): boolean
+	if brain.lieUntil then
+		if now < brain.lieUntil and not ent.crawl then
+			setState(ent, false, false, false)
+			Steer.stop(brain)
+			ent.hum.WalkSpeed = 0
+			return true
+		end
+		lie(ent, brain, now, false)
+		brain.arrived = nil
+	end
+	if ent.crawl or ent.drag or ent.treater then
+		return false
+	end
+	local pos, left, reach, key = peril(ent, now)
+	if not pos then
+		brain.peril = nil
+		return false
+	end
+	local p = brain.peril
+	if not p or p.key ~= key then
+		-- сообразить тоже нужно время, а перепуганный иногда застывает на месте
+		local slow = 0.18 + math.random() * 0.3 + ent.stress * 0.35 + (if ent.stress > 0.75 and math.random() < 0.3 then 1.1 else 0)
+		p = { key = key, at = now + slow }
+		brain.peril = p
+	end
+	if now < p.at then
+		return false
+	end
+	local root = ent.root.Position
+	if ent.using then
+		Objective.stopUse(ent)
+	end
+	brain.target, brain.point = nil, nil
+	if not p.said then
+		p.said = true
+		Damage.scare(ent, 0.12)
+		if math.random() < 0.45 then
+			Bots.say(ent, if key:sub(1, 4) == "nade" and math.random() < 0.6 then 106 else 135)
+		end
+	end
+	local hidden = not clear(pos + UP * 1.2, root)
+	if hidden and brain.cover == nil or left < 0.75 or p.stuck then
+		if left < 0.9 or p.stuck then
+			-- лицом от взрыва, руками на затылок
+			drop(brain)
+			Steer.stop(brain)
+			local away = flat(root - pos)
+			if away.Magnitude > 0.5 then
+				lookAt(brain, away.Unit)
+			end
+			lie(ent, brain, now, true)
+			brain.lieUntil = now + math.max(0, left) + 0.7 + math.random() * 0.9 + ent.stress * 0.8
+			ent.hum.WalkSpeed = 0
+			return true
+		end
+		-- уже за стеной: пригнулся и ждёт
+		drop(brain)
+		Steer.stop(brain)
+		setState(ent, true, false, false)
+		ent.hum.WalkSpeed = 0
+		return true
+	end
+	local weight = if def then def.Weight else 1
+	local top = Vitals.speed(ent.char, weight, { sprint = true })
+	if not p.run then
+		p.run = true
+		drop(brain)
+		if not takeCover(ent, brain, pos + UP * 1.2, now, math.clamp((left - 0.6) * top * 0.8, 4, 26)) then
+			-- прятаться негде: просто прочь, куда свободно
+			local out = flat(root - pos)
+			out = if out.Magnitude > 0.5 then out.Unit else CFrame.Angles(0, math.random() * 6.28, 0).LookVector
+			for _, turn in { 0, 0.6, -0.6, 1.2, -1.2 } do
+				local dir = CFrame.Angles(0, turn, 0) * out
+				local far = math.min(reach, (left - 0.4) * top)
+				if Nav.flat(root, root + dir * math.max(4, far * 0.6), 1) then
+					brain.side, brain.sideUntil = root + dir * far, now + left - 0.6
+					break
+				end
+			end
+			p.stuck = now >= (brain.sideUntil or 0)
+		end
+	end
+	if brain.cover then
+		local busy, low = useCover(ent, brain, now, true)
+		if busy and low then
+			setState(ent, true, false, false)
+			return true
+		end
+	end
+	local run = Vitals.canSprint(ent.char)
+	setState(ent, false, run, false)
+	ent.hum.WalkSpeed = Vitals.speed(ent.char, weight, { sprint = run })
+	return true
+end
+
+-- Дыхание бота: те же правила, что у игрока, поэтому вечно бежать он не может
+local function pant(ent, brain, dt: number, sprint: boolean): boolean
+	local extra = math.max(0, (ent.char:GetAttribute("Load") or 0) - Config.Move.LoadFree)
+	local tired = (1 + extra * Config.Move.LoadTire) * Classes.tire(ent.class)
+	local wind = brain.wind or 1
+	if sprint and not brain.spent then
+		wind = math.max(0, wind - Config.Move.StaminaDrain * tired * dt)
+	else
+		wind = math.min(1, wind + Config.Move.StaminaRegen / math.sqrt(tired) * dt)
+	end
+	brain.wind = wind
+	if wind <= 0.02 then
+		brain.spent = true
+	elseif brain.spent and wind > 0.4 then
+		brain.spent = false
+	end
+	return sprint and not brain.spent
+end
+
 local function think(ent, brain, now: number)
 	local w, def = Arsenal.current(ent)
 	local char = ent.char
@@ -1106,6 +1274,9 @@ local function think(ent, brain, now: number)
 	chooseGlass(ent, brain, now, if target then (point :: Vector3 - eyeOf(ent)).Magnitude else nil)
 	brain.sees = target ~= nil
 	brain.watching = false
+	if not ent.out and dodge(ent, brain, def, now) then
+		return
+	end
 
 	if target then
 		if target ~= brain.target then
@@ -1364,9 +1535,8 @@ local function think(ent, brain, now: number)
 			local duty = brain.mood == "task" or dutyCalls(ent, brain)
 			-- заряд важнее погони
 			local busy = Objective.mode == "Bomb" and duty and (bomb.carrier == ent or bomb.state == "Planted" or bomb.state == "Dropped")
-			local nade = Nades.danger(root, ent.team)
-			local danger = nade or Tanks.danger(root)
-			if danger and now > (brain.dodgeAt or 0) then -- граната рядом: прочь от неё
+			local danger = Tanks.danger(root) -- гранаты и звонки: см. dodge
+			if danger and now > (brain.dodgeAt or 0) then -- рядом горит топливо: прочь от него
 				brain.dodgeAt = now + 1.2
 				if not takeCover(ent, brain, danger, now, 22) then
 					local dir = flat(root - danger)
@@ -1376,9 +1546,6 @@ local function think(ent, brain, now: number)
 						brain.side = Nav.pos(id) + UP * 3
 						brain.sideUntil = now + 1.1
 					end
-				end
-				if nade and math.random() < 0.3 then
-					Bots.say(ent, 106)
 				end
 			end
 			if now < (brain.sideUntil or 0) then
@@ -1503,7 +1670,8 @@ local function think(ent, brain, now: number)
 	if not brain.target and not brain.path and not ent.using and glass(ent) >= SCOPE and not ent.reload then
 		aim = true
 	end
-	setState(ent, crouch, sprint and Vitals.canSprint(char), aim)
+	sprint = pant(ent, brain, dt, sprint and Vitals.canSprint(char))
+	setState(ent, crouch, sprint, aim)
 	local vest = Weapons.vest(ent.vest)
 	local weight = (if def then def.Weight else 1) * (if vest then vest.Weight else 1)
 	ent.hum.WalkSpeed = Vitals.speed(char, weight, { sprint = sprint, crouch = crouch, aim = aim }) * (if brain.rush then 1 else brain.pace)

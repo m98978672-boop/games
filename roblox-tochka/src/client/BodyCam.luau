@@ -362,6 +362,9 @@ function BodyCam.start()
 		pain = math.max(pain, amount / 55)
 		BodyCam.glitch(math.clamp(amount / 45, 0.25, 0.9))
 		Cam.shake(0.7 + amount / 30)
+		if dir then
+			Cam.hit(dir, math.clamp(0.8 + amount / 22, 0.8, 4.5))
+		end
 		pointAt(dir)
 		if zone == "Head" and cause == "Bullet" then
 			BodyCam.stun(0.75)

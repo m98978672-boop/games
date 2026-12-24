@@ -82,6 +82,7 @@ export type State = {
 	haul: number?, -- 1 — тащит тело за ворот
 	hoist: number?, -- 0…1, подхватывает тело с земли
 	heave: number?, -- 0…1, бросает тело
+	cower: number?, -- 0…1, лёжа закрывает голову руками
 	gun: any?, -- GunModels.points(id)
 }
 
@@ -289,6 +290,17 @@ function Pose.solve(s: State): { [string]: CFrame }
 		local swing = sinP * 0.62 * run
 		arm("Left", -1, shoulderL, CF(shoulderL + V3(-0.08, -1.86, -0.18 + swing)) * ANG(0.12, 0, 0))
 		arm("Right", 1, shoulderR, CF(shoulderR + V3(0.08, -1.86, -0.18 - swing)) * ANG(0.12, 0, 0))
+	end
+
+	if s.cower and lie > 0.5 then
+		-- лицом в землю, ладони на затылке, локти прижаты к ушам
+		local k = s.cower * smooth((lie - 0.5) / 0.5)
+		out.Head = out.Head:Lerp(upper * CF(0, 0.75, 0) * ANG(-0.2, 0, 0) * CF(0, 0.6, 0), k)
+		for _, one in { { "Left", -1, shoulderL }, { "Right", 1, shoulderR } } do
+			local side, sign = one[1] :: string, one[2] :: number
+			local was = out[side .. "Hand"]
+			arm(side, sign, one[3] :: Vector3, was:Lerp(out.Head * CF(sign * 0.3, 0.12, 0.62) * ANG(math.pi - 0.3, 0, sign * 0.5), k))
+		end
 	end
 
 	-- Ноги ----------------------------------------------------------------

@@ -177,6 +177,19 @@ function Steer.step(ent, brain, dt: number, now: number)
 		brain.go = ZERO
 	end
 	ent.hum:Move(go)
+	-- удар ещё несёт тело: ноги гасят его не сразу
+	local since = now - (ent.shoveAt or 0)
+	if ent.shove and since < 0.35 then
+		local v, k = ent.root.AssemblyLinearVelocity, 1 - since / 0.35
+		local s = ent.shove
+		if s.Y > 1 then
+			v += UP * s.Y
+			ent.shove = flat(s)
+		end
+		ent.root.AssemblyLinearVelocity = v:Lerp(Vector3.new(s.X * k + v.X * 0.4, v.Y, s.Z * k + v.Z * 0.4), math.min(1, dt * 30 * k))
+	else
+		ent.shove = nil
+	end
 end
 
 local function wrap(d: number): number

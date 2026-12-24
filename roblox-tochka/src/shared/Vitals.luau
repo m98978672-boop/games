@@ -4,13 +4,14 @@
 	превращает их в множители. Обе стороны считают одинаково, подделать нечего.
 ]]
 local Config = require(script.Parent.Config)
+local Classes = require(script.Parent.Classes)
 
 local Vitals = {}
 
 Vitals.Zones = { "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR" }
 
 -- Тяжёлые травмы: 1 — свежая, 0.5 — перевязана или в шине. Кто их получает, решает server/Trauma
-Vitals.Traumas = { "BreakArmL", "BreakArmR", "BreakLegL", "BreakLegR", "Ribs", "Lung", "Gut", "Eye", "Spine", "Artery", "Blind" }
+Vitals.Traumas = { "BreakArmL", "BreakArmR", "BreakLegL", "BreakLegR", "Ribs", "Lung", "Gut", "Eye", "Spine", "Artery", "Blind", "Drum" }
 
 -- Множитель урона по зонам
 Vitals.Damage = { Head = 3.6, Chest = 1, Stomach = 1.15, ArmL = 0.62, ArmR = 0.62, LegL = 0.58, LegR = 0.58 }
@@ -57,6 +58,16 @@ Vitals.get = get
 function Vitals.air(char: Model?): number
 	local v = char and read(char, "Air")
 	return if typeof(v) == "number" then v else 1
+end
+
+-- Насколько боец оглох: 0 — слышит всё, 1 — ничего. Считает server/Trauma
+function Vitals.deaf(char: Model?): number
+	return math.clamp(get(char, "Deaf"), 0, 1)
+end
+
+-- Во сколько раз медленнее ноги от груза. Груз (кг) пишет сервер
+function Vitals.burden(char: Model?): number
+	return 1 - math.min(0.24, math.max(0, get(char, "Load") - Config.Move.LoadFree) * Config.Move.LoadSlow)
 end
 
 -- Правая рука ведёт прицел, левая держит цевьё
@@ -195,7 +206,8 @@ function Vitals.speed(char: Model?, weight: number, flags: MoveFlags): number
 	-- каждый шаг отдаёт в сломанные рёбра, а без воздуха ноги не несут
 	wound *= (1 - get(char, "Ribs") * 0.2 - get(char, "Lung") * 0.12) * (0.55 + 0.45 * math.min(1, Vitals.air(char) / 0.6))
 	local load = if not char or (read(char, "Drag") or "") == "" then 1 elseif read(char, "Shield") then 0.42 else 0.55
-	return base * weight * math.max(0.3, wound) * load * (1 - Vitals.daze(char) * 0.4)
+	local pace = Classes.pace(char and read(char, "Class")) * Vitals.burden(char)
+	return base * weight * pace * math.max(0.3, wound) * load * (1 - Vitals.daze(char) * 0.4)
 end
 
 return Vitals

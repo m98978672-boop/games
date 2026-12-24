@@ -135,6 +135,7 @@ local classes = {}
 local EXTRA = { -- чего нет в базе или что доступно только в игре
 	BasePart = { AssemblyMass = "number", CollisionGroup = "string", LocalTransparencyModifier = "number", AssemblyLinearVelocity = "Vector3", AssemblyAngularVelocity = "Vector3" },
 	Sound = { IsPlaying = "boolean", TimePosition = "number" },
+	AudioTextToSpeech = { IsPlaying = "boolean" },
 	Humanoid = { Jump = "boolean", MoveDirection = "Vector3", FloorMaterial = "Enum" },
 	Player = { Character = "any", DisplayName = "string", UserId = "number" },
 	Camera = { ViewportSize = "Vector2" },
@@ -1389,7 +1390,7 @@ function Engine.step(dt)
 	for sound in Engine.sounds do
 		if sound._dead then
 			Engine.sounds[sound] = nil
-		elseif Engine.time > sound._endAt and not sound.Looped then
+		elseif Engine.time > sound._endAt and not (if sound.ClassName == "AudioTextToSpeech" then sound.Looping else sound.Looped) then
 			sound._props.IsPlaying = false
 			Engine.sounds[sound] = nil
 			signalOf(sound, "Ended"):Fire()

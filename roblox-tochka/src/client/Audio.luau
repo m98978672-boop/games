@@ -3,7 +3,8 @@
 	— далёкий выстрел приходит с задержкой (скорость звука) и глуше;
 	— за стеной пропадают верхние частоты;
 	— под крышей включается эхо помещения;
-	— после взрыва или попадания в голову мир глохнет, остаётся звон.
+	— после взрыва или попадания в голову мир глохнет, остаётся звон. Слух возвращается не сразу,
+	  а с лопнувшей перепонкой — не весь: сколько потеряно, решает сервер, см. Vitals.deaf.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
@@ -36,6 +37,7 @@ wall.FilterType = Enum.RaycastFilterType.Exclude
 
 local pools: { [number]: { any } } = {}
 local deaf = 0
+local whine: (number, number) -> ()
 
 local function asset(id: number): string
 	return "rbxassetid://" .. id
@@ -544,11 +546,40 @@ local REVERB = {
 	Plain = Enum.ReverbType.Plain,
 }
 
+-- Звон в ушах: тянется, пока слух не вернулся, и слышен именно тогда, когда глохнет всё остальное
+local ring: Sound? = nil
+local ringK = 0
+function whine(lost: number, dt: number)
+	ringK += (lost - ringK) * math.min(1, dt * 2)
+	if ringK < 0.04 then
+		if ring and ring.IsPlaying then
+			ring:Stop()
+		end
+		return
+	end
+	local id, pitch, loud = Sounds.pick(Sounds.Ringing)
+	if not ring then
+		local s = Instance.new("Sound")
+		s.Name, s.SoundId, s.Looped, s.SoundGroup = "Whine", asset(id), true, interface
+		s.Parent = SoundService
+		ring = s
+	end
+	local s = ring :: Sound
+	s.PlaybackSpeed = pitch * (1.04 + math.sin(os.clock() * 0.7) * 0.012)
+	s.Volume = loud * ringK * (0.55 + 0.12 * math.sin(os.clock() * 1.9))
+	if not s.IsPlaying then
+		s:Play()
+	end
+end
+
 local roofAt = 0
 function Audio.update(dt: number)
 	local volume = State.settings.volume
 	deaf = math.max(0, deaf - dt * 0.28)
-	world.Volume = volume * (1 - math.min(deaf, 1) * 0.72)
+	local lost = Vitals.deaf(State.char)
+	deaf = math.max(deaf, lost)
+	world.Volume = volume * (1 - math.min(deaf, 1) * 0.8)
+	whine(if State.alive then lost else 0, dt)
 	interface.Volume = volume
 	muffle.Enabled = deaf > 0.02
 	if deaf > 0.02 then

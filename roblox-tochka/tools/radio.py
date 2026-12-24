@@ -97,11 +97,19 @@ gap = np.zeros(int(R * 0.4))
 save(np.concatenate([y for x in parts for y in (x, gap)]), "radio/taburetka-ves-efir.mp3")
 
 src = open("src/shared/Sounds.luau", encoding="utf8").read()
-notes = [tuple(map(int, m)) for m in re.findall(r"\{ (\d+), (-?\d+) \}", re.search(r"Phone\.Notes = (.*)", src).group(1))]
-tempo = float(re.search(r"Phone\.Tempo = ([\d.]+)", src).group(1))
-ring = np.zeros(int(R * tempo * sum(n[0] for n in notes)) * 2 + R // 2); at = 0
-for _ in range(2):
-    for d, n in notes:
-        x = tone(note(n) * 4, d * tempo * 0.88, "square") + 0.4 * tone(note(n) * 2, d * tempo * 0.88, "square")
-        add(ring, x, at, 0.4); at += d * tempo
-save(band(ring, 500, 7000, 2) * 0.8 / np.abs(ring).max(), "radio/zvonok-kamikadze.mp3")
+phone = src[src.index("Phone.Tempo"):src.index("Музыкальная коробка на базах")]
+tempo = float(re.search(r"Phone\.Tempo = ([\d.]+)", phone).group(1))
+lead = re.search(r"Phone\.Notes = (.*)", phone).group(1)
+tracks = [(float(p), float(v), lead if "Sounds" in n else n) for p, v, n in re.findall(r"Tone = \{ \d+, ([\d.]+), ([\d.]+) \}, Notes = (.*)", phone)]
+row = lambda text: [(int(a), int(b) if b else None, float(c or 1)) for a, b, c in re.findall(r"\{ (\d+)(?:, (-?\d+))?(?:, ([\d.]+))? \}", text)]
+size = tempo * sum(n[0] for n in row(lead))
+ring = np.zeros(int(R * size * 2) + R // 2)
+for i, (pitch, loud, text) in enumerate(tracks):
+    at = 0
+    while at < size * 2 - 0.01:
+        for d, n, g in row(text):
+            if n is not None and i == 3: x = rng.normal(size=int(R * 0.03)) * np.linspace(1, 0, int(R * 0.03))
+            elif n is not None: x = tone(note(n) * 2 * pitch, d * tempo * 0.9, "square") * np.exp(-np.arange(int(R * d * tempo * 0.9)) / R * 3)
+            if n is not None: add(ring, x, at, loud * g * 0.4)
+            at += d * tempo
+save(band(ring, 180, 7000, 2) * 0.8 / np.abs(ring).max(), "radio/zvonok-kamikadze.mp3")

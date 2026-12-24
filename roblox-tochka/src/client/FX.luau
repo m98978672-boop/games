@@ -10,6 +10,7 @@ local Sounds = require(Shared.Sounds)
 local Nade = require(Shared.Nade)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
+local Glow = require(script.Parent.Glow)
 local Quality = require(script.Parent.Quality)
 
 local FX = {}
@@ -480,7 +481,7 @@ function FX.muzzle(cf: CFrame, power: number, quiet: boolean?, inView: boolean?)
 	f[1].CFrame = cf * CFrame.new(0, 0, -0.5 * k)
 	f[2].CFrame = cf * CFrame.new(0, 0, -0.14 * k) * CFrame.Angles(0, 0, spin)
 	f[3].CFrame = f[2].CFrame
-	f.light.Brightness = 3.2 + power
+	Glow.set(f.light, 1.6 + power * 0.6)
 	f.light.Range = 11 + power * 3
 	f.light.Shadows = inView == true -- своя вспышка бросает тени на стены
 	f.light.Enabled = true
@@ -540,11 +541,11 @@ function FX.blast(pos: Vector3, radius: number)
 	core.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(0.5, 0.7, 0.3)
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 186, 110)
-	light.Brightness = 14
-	light.Range = 60
+	light.Range = 52
+	light.Shadows = true
 	light.Parent = core
+	Glow.flash(light, 6, 0.9)
 	TweenService:Create(core, TweenInfo.new(0.28, Enum.EasingStyle.Quad), { Size = Vector3.one * radius * 0.42, Transparency = 1 }):Play()
-	TweenService:Create(light, TweenInfo.new(0.9), { Brightness = 0 }):Play()
 	task.delay(1, core.Destroy, core)
 
 	for i = 1, 26 do -- огненные кубы остывают в дым
@@ -609,9 +610,9 @@ local function flare(pos: Vector3, color: Color3, bright: number, range: number,
 	p.Size = Vector3.one * 0.2
 	p.CFrame = CFrame.new(pos)
 	local light = Instance.new("PointLight")
-	light.Color, light.Brightness, light.Range, light.Shadows = color, bright, range, true
+	light.Color, light.Range, light.Shadows = color, range, true
 	light.Parent = p
-	TweenService:Create(light, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	Glow.flash(light, bright, time)
 	task.delay(time + 0.1, p.Destroy, p)
 end
 
@@ -621,7 +622,7 @@ end
 ]]
 function FX.charge(pos: Vector3, radius: number)
 	FX.blast(pos, radius)
-	flare(pos + Vector3.new(0, 6, 0), Color3.fromRGB(255, 214, 160), 40, 60, 1.6)
+	flare(pos + Vector3.new(0, 6, 0), Color3.fromRGB(255, 214, 160), 9, 60, 1.6)
 	burst(pos, Vector3.yAxis, { tex = "fire_main.dds", color = Color3.fromRGB(255, 226, 160), to = Color3.fromRGB(196, 62, 16), size = 26, life = 1.3, speed = 46, count = 40, wide = 70, glow = 0.9, lit = 0, rise = 12, clear = 0.05 })
 	burst(pos + Vector3.new(0, 4, 0), Vector3.yAxis, { color = Color3.fromRGB(58, 50, 46), to = Color3.fromRGB(26, 24, 24), size = 34, life = 8, speed = 52, count = 42, wide = 26, rise = 7, clear = 0.05, drag = 2.2, grow = 1.4 })
 	burst(pos + Vector3.new(0, 1, 0), Vector3.yAxis, { color = Color3.fromRGB(146, 128, 106), to = Color3.fromRGB(96, 88, 80), size = 20, life = 4.5, speed = 110, count = 60, wide = 88, rise = 0.6, clear = 0.2, drag = 3.4, grow = 1.7 })
@@ -668,7 +669,7 @@ function FX.fuel(pos: Vector3, radius: number)
 	Audio.at(Sounds.Ignite, pos, { volume = 1.6, max = 400, min = 30, pitch = 0.7 })
 	Audio.echo(Sounds.Explosion, pos, 1.6, 1000)
 	Audio.at(Sounds.Debris, pos, { volume = 1, max = 200, min = 16 })
-	flare(pos + up * 3, Color3.fromRGB(255, 168, 82), 18, math.min(60, 40 * k), 1.1)
+	flare(pos + up * 3, Color3.fromRGB(255, 168, 82), 6, math.min(60, 40 * k), 1.1)
 	local hot, red = Color3.fromRGB(255, 208, 122), Color3.fromRGB(176, 48, 14)
 	burst(pos + up, up, { tex = "fire_main.dds", color = hot, to = red, glow = 1, lit = 0, size = 9 * k, grow = 1.3, count = 22, life = 0.75, speed = 26 * k, wide = 80, drag = 5, rise = 12, clear = 0 })
 	burst(pos + up * 2, up, { tex = "fire_main.dds", color = hot, to = red, glow = 1, lit = 0, size = 11 * k, grow = 1.5, count = 14, life = 1.5, speed = 20 * k, wide = 22, drag = 1.6, rise = 14, clear = 0.05 })
@@ -690,7 +691,7 @@ function FX.frag(pos: Vector3, radius: number, seed: number)
 	Audio.at(Sounds.Explosion, pos, { volume = 1.9, max = 900, min = 38, late = true, pitch = 1.22 })
 	Audio.echo(Sounds.Explosion, pos, 1.6, 900)
 	Audio.at(Sounds.Debris, pos, { volume = 0.7, max = 150, min = 12, pitch = 1.2 })
-	flare(pos + up * 0.8, Color3.fromRGB(255, 196, 128), 14, 36, 0.28)
+	flare(pos + up * 0.8, Color3.fromRGB(255, 196, 128), 5, 36, 0.28)
 	burst(pos + up * 0.4, up, { tex = "fire_main.dds", color = Color3.fromRGB(255, 220, 150), to = Color3.fromRGB(190, 70, 24), glow = 1, lit = 0, size = 5, count = 9, life = 0.16, speed = 22, wide = 90, drag = 6, clear = 0 })
 	burst(pos + up * 0.5, up, { color = Color3.fromRGB(48, 45, 42), to = Color3.fromRGB(104, 98, 90), size = 6, grow = 1.5, count = 16, life = 3.4, speed = 24, wide = 34, drag = 3.4, rise = 2.4, clear = 0.08 })
 	burst(pos + up * 0.3, up, { color = Color3.fromRGB(124, 115, 102), to = Color3.fromRGB(158, 150, 138), size = 4.6, grow = 1.6, count = 22, life = 2.2, speed = 32, wide = 88, drag = 6, rise = 0.6, clear = 0.3 })
@@ -727,7 +728,7 @@ end
 function FX.flash(pos: Vector3)
 	local up = Vector3.yAxis
 	Audio.at(Sounds.Explosion, pos, { volume = 1.5, max = 700, min = 40, late = true, pitch = 1.9 })
-	flare(pos + up * 0.6, Color3.fromRGB(240, 246, 255), 40, 60, 0.35)
+	flare(pos + up * 0.6, Color3.fromRGB(240, 246, 255), 8, 50, 0.35)
 	burst(pos + up * 0.4, up, { tex = "sparkles_main.dds", color = Color3.new(1, 1, 1), glow = 1, lit = 0, size = 7, count = 10, life = 0.14, speed = 10, wide = 180, clear = 0 })
 	for _ = 1, 26 do -- горящий магний разлетается и гаснет
 		FX.chip(pos + up * 0.3, spread(up, 1) * rng:NextNumber(18, 52), Vector3.new(0.05, 0.05, 0.14), Color3.new(1, 1, 0.92), Enum.Material.Neon, { life = rng:NextNumber(0.3, 1.1), bounce = 0.5 })
@@ -967,13 +968,13 @@ function FX.wreck(cf: CFrame, size: Vector3, color: Color3, dir: Vector3, how: s
 			fly(Vector3.new(rng:NextNumber(0.05, 0.2), 0.03, rng:NextNumber(0.05, 0.24)), color, Enum.Material.SmoothPlastic, 1.1)
 		end
 	end
-	flare(pos + up * 0.3, Color3.fromRGB(150, 196, 255), 6, 12, 0.18)
+	flare(pos + up * 0.3, Color3.fromRGB(150, 196, 255), 3, 12, 0.18)
 	puff(pos, up, if wet then Color3.fromRGB(206, 210, 212) else Color3.fromRGB(58, 56, 54), 1.6, 6, 2.2, 3)
 	task.spawn(function()
 		for n = 1, if wet then 8 else 6 do -- коротит: всё реже
 			FX.sparks(pos + rng:NextUnitVector() * s * 0.6, (up + rng:NextUnitVector()).Unit)
 			if n % 2 == 1 then
-				flare(pos + up * 0.2, Color3.fromRGB(150, 196, 255), 3, 7, 0.09)
+				flare(pos + up * 0.2, Color3.fromRGB(150, 196, 255), 2, 7, 0.09)
 			end
 			puff(pos + up * 0.2, up, if wet then Color3.fromRGB(214, 218, 220) else Color3.fromRGB(70, 68, 66), 0.9, 2, 2.6, 2)
 			task.wait(0.12 + n * rng:NextNumber(0.05, 0.12))

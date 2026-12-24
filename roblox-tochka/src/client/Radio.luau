@@ -9,6 +9,7 @@ local Maps = require(Shared.Maps)
 local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local FX = require(script.Parent.FX)
+local Voice = require(script.Parent.Voice)
 
 local Radio = {}
 local shown: Instance? = nil
@@ -38,6 +39,14 @@ local function tune(s, now: number)
 	local over = s.sound.IsLoaded and s.sound.TimeLength > 1 and t > s.sound.TimeLength - 4
 	if s.n ~= n or s.since ~= s.part:GetAttribute("At") or not s.sound.IsPlaying and not over and now - s.at > 3 then
 		s.n, s.since, s.at, s.seek = n, s.part:GetAttribute("At"), now, true
+		s.count = (s.count or 0) + 1
+		if s.count % 2 == 1 and Sounds.Host[1][1] == 0 then
+			-- записей ведущего нет — говорит голос Roblox, песня на это время тише
+			local line = Sounds.HostLines[(n + s.count) % #Sounds.HostLines + 1]
+			if Voice.say(line, { who = "Ведущий", at = s.part.Position, loud = 1.1, radio = true }) then
+				s.duck = now + 4 + #line * 0.035
+			end
+		end
 		s.sound.SoundId = "rbxassetid://" .. Sounds.Box[n][1]
 		s.sound:SetAttribute("Loud", Sounds.Box[n][2])
 		s.sound:Play()
@@ -183,7 +192,7 @@ function Radio.step()
 	end)
 	for i, s in spots do
 		local on = i <= 2 and not State.menu and (s.part.Position - ear).Magnitude < (if s.box then 85 else 130) and s.part:GetAttribute("On") ~= false
-		s.sound.Volume = if on then (s.sound:GetAttribute("Loud") or 0.4) * (if s.box then 1 else 0.8) else 0
+		s.sound.Volume = if on then (s.sound:GetAttribute("Loud") or 0.4) * (if s.box then 1 else 0.8) * (if now < (s.duck or 0) then 0.25 else 1) else 0
 		s.heard = on and s.sound.IsPlaying or nil
 		s.time, s.volume = s.sound.TimePosition, s.sound.Volume
 		if on and s.box then

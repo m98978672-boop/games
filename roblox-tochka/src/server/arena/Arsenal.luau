@@ -12,6 +12,7 @@ local Vitals = require(Shared.Vitals)
 local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
 local Armor = require(script.Parent.Armor)
+local Trauma = require(script.Parent.Trauma)
 local Fighter = require(script.Parent.Fighter)
 local Bullets = require(script.Parent.Bullets)
 local AntiCheat = require(script.Parent.Parent.AntiCheat)
@@ -337,6 +338,8 @@ local function burstCap(def): number
 	return 2.2
 end
 
+local roof = RaycastParams.new()
+roof.FilterType = Enum.RaycastFilterType.Exclude
 function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed: number, aiming: boolean): boolean
 	local w, def = Arsenal.current(ent)
 	local now = os.clock()
@@ -370,6 +373,17 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 	Room.except(ent.player, "Shot", ent.char, def.Id, origin, dir, seed)
 	Bullets.fire(ent, def, origin, dir, sentAt, seed)
 	mayJam(ent, w, def)
+	-- под крышей свой же выстрел бьёт по ушам
+	if not def.Quiet then
+		if now > (ent.roofAt or 0) then
+			ent.roofAt = now + 0.6
+			roof.FilterDescendantsInstances = { ent.char }
+			ent.roofed = workspace:Raycast(root.Position, Vector3.new(0, 16, 0), roof) ~= nil
+		end
+		if ent.roofed then
+			Trauma.loud(ent, math.clamp(def.Damage * (def.Pellets or 1) / 36, 0.5, 2.6) * 0.016, true)
+		end
+	end
 	return true
 end
 

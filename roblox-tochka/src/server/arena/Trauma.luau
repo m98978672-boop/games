@@ -8,6 +8,9 @@
 	          вдохнуть: ни бега, ни ровного прицела, воздуха вполовину. Побежал или упал — обломок
 	          пробивает лёгкое. С пробитым лёгким человек задыхается за минуту с небольшим, если
 	          рану не закрыть бинтом. Воздух — атрибут Air, см. Trauma.breathe.
+	Уши.      Взрыв рядом глушит: звон, вата, речь не разобрать; слух возвращается минутами. Рвануло
+	          вплотную — лопается перепонка, и часть слуха не вернётся до конца раунда. Стрельба
+	          под крышей без глушителя тоже копит звон. Атрибут Deaf, см. Trauma.loud и Trauma.hear.
 	Глаза.    Осколок в лицо выбивает глаз, второй — и человек слепнет до конца раунда.
 	Живот.    Разорванный живот: бежать нельзя, крови уходит много.
 	Голова.   Шлем спас, но заливает глаз.
@@ -37,6 +40,8 @@ function Trauma.reset(ent)
 	ent.char:SetAttribute("ArteryAt", "")
 	ent.air = 1
 	ent.char:SetAttribute("Air", 1)
+	ent.ring, ent.deaf = 0, 0
+	ent.char:SetAttribute("Deaf", 0)
 end
 
 -- Осколки или пуля в лицо: глаза
@@ -163,7 +168,7 @@ function Trauma.treat(ent)
 		if name == "Artery" then
 			set(ent, name, 0)
 			ent.char:SetAttribute("ArteryAt", "")
-		elseif name ~= "Spine" and name ~= "Blind" then
+		elseif name ~= "Spine" and name ~= "Blind" and name ~= "Drum" then
 			set(ent, name, 0.5)
 		end
 	end
@@ -204,6 +209,39 @@ end
 function Trauma.flow(ent): (number, boolean)
 	local open = ent.trauma ~= nil and ent.trauma.Artery ~= nil
 	return if open then 3.2 else 1.4, not open
+end
+
+
+local DRUM = 0.42 -- столько слуха не вернётся с лопнувшей перепонкой
+local function setDeaf(ent)
+	local drum = ent.trauma and ent.trauma.Drum and DRUM or 0
+	ent.deaf = math.clamp(math.max(ent.ring or 0, drum), 0, 1)
+	local sent = math.round(ent.deaf * 50) / 50
+	if ent.char and sent ~= ent.sentDeaf then
+		ent.sentDeaf = sent
+		ent.char:SetAttribute("Deaf", sent)
+	end
+end
+
+-- Громкий звук у самого уха. power 0…1: взрыв под ногами — 1. add — копить, а не брать наибольшее
+function Trauma.loud(ent, power: number, add: boolean?)
+	if not ent.char or not ent.trauma or power <= 0 then
+		return
+	end
+	local now = ent.ring or 0
+	ent.ring = if add then math.min(math.max(now, 0.5), now + power) else math.min(1, math.max(now, power) + math.min(now, power) * 0.25)
+	if not add and power > 0.72 then
+		chance(ent, "Drum", (power - 0.72) * 2.4)
+	end
+	setDeaf(ent)
+end
+
+-- Слух возвращается: первые секунды быстро, потом всё медленнее. Вызывается раз в секунду
+function Trauma.hear(ent)
+	if (ent.ring or 0) > 0 then
+		ent.ring = math.max(0, ent.ring - (0.012 + ent.ring * 0.045))
+		setDeaf(ent)
+	end
 end
 
 return Trauma

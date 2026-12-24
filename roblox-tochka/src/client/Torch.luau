@@ -9,6 +9,7 @@ local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Quality = require(script.Parent.Quality)
+local Glow = require(script.Parent.Glow)
 
 local Torch = {}
 local SEEN, FAR = { 2, 4, 7 }, 150
@@ -16,6 +17,16 @@ local WARM = Color3.fromRGB(255, 240, 214)
 local lamp: Part, beam: SpotLight
 local others: { [Model]: { light: SpotLight, lens: Part } } = {}
 local nextAt = 0
+local OWN, THEIRS = 2.6, 1.6
+local near = 1 -- у самой стены луч слабее: пятно света не должно выжигать её добела
+local wall = RaycastParams.new()
+wall.FilterType = Enum.RaycastFilterType.Exclude
+
+local function soften(at: CFrame): number
+	wall.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
+	local hit = workspace:Raycast(at.Position, at.LookVector * 26, wall)
+	return if hit then 0.2 + 0.8 * math.clamp((hit.Distance - 1.5) / 22, 0, 1) ^ 0.8 else 1
+end
 
 local function spot(parent: Instance, power: number, range: number): SpotLight
 	local light = Instance.new("SpotLight")
@@ -37,7 +48,7 @@ end
 
 function Torch.start()
 	lamp = point(Vector3.one * 0.1, "OwnTorch")
-	beam = spot(lamp, 3.2, 58)
+	beam = spot(lamp, OWN, 58)
 end
 
 function Torch.toggle()
@@ -66,6 +77,8 @@ function Torch.step()
 	if own then
 		lamp.CFrame = camera.CFrame * CFrame.new(0.35, -0.4, -0.6)
 		beam.Shadows = Quality.level() >= 2
+		near += (soften(lamp.CFrame) - near) * 0.25
+		Glow.set(beam, OWN * near)
 	end
 	for char, t in others do -- стекло фонарика едет за грудью, свет закреплён на нём
 		local torso = char:FindFirstChild("UpperTorso") :: BasePart?
@@ -100,8 +113,9 @@ function Torch.step()
 		if not others[char] then
 			local lens = point(Vector3.new(0.16, 0.16, 0.08), "TorchLens")
 			lens.Transparency, lens.Material, lens.Color = 0, Enum.Material.Neon, WARM
-			local light = spot(lens, 2, 42)
+			local light = spot(lens, THEIRS, 42)
 			light.Enabled = true
+			Glow.set(light, THEIRS)
 			others[char] = { light = light, lens = lens }
 		end
 	end

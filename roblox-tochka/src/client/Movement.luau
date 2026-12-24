@@ -96,6 +96,19 @@ function Movement.toggleLegs()
 end
 Movement.said = function(_text: string) end -- подпись ставит HUD
 
+-- Толчок от пули и взрыва: ноги не сразу гасят скорость, которую дало телу
+local thrust, thrustAt = Vector3.zero, 0
+local function push(root: BasePart, dt: number)
+	local since = os.clock() - thrustAt
+	if since > 0.35 or thrust.Magnitude < 0.2 then
+		return
+	end
+	local v = root.AssemblyLinearVelocity
+	local k = 1 - since / 0.35
+	local flat = Vector3.new(thrust.X, 0, thrust.Z) * k
+	root.AssemblyLinearVelocity = Vector3.new(v.X, v.Y, v.Z):Lerp(Vector3.new(flat.X + v.X * 0.4, v.Y, flat.Z + v.Z * 0.4), math.min(1, dt * 30 * k))
+end
+
 local function approach(from: number, to: number, k: number): number
 	return from + (to - from) * math.min(1, k)
 end
@@ -135,6 +148,7 @@ function Movement.step(dt: number)
 	end
 	State.lean = math.clamp(lean, -1, 1)
 	State.sprint = wantSprint
+		and not State.spent
 		and State.stamina > (if State.sprint then 0 else 0.15)
 		and not State.aim
 		and not State.crouch
@@ -145,7 +159,8 @@ function Movement.step(dt: number)
 	local tired, lungs = Vitals.breath(char)
 	State.load = Weapons.load(State.slots, State.vest, State.bandages)
 	local extra = math.max(0, State.load - Config.Move.LoadFree)
-	tired *= (1 + extra * Config.Move.LoadTire) * (if State.char and State.char:GetAttribute("Class") == "Assault" then Classes.Assault.Tire else 1)
+	tired *= (1 + extra * Config.Move.LoadTire) * Classes.tire(State.char and State.char:GetAttribute("Class"))
+	State.tire = tired
 	local rush = State.attr("Rush")
 	if rush > rushAt then -- штурмовик после удачного выстрела переводит дух
 		rushAt, State.winded = rush, 0
@@ -153,9 +168,10 @@ function Movement.step(dt: number)
 	end
 	State.winded = math.max(0, State.winded - dt * 0.4)
 	if State.air and not wasAir and vel.Y > 8 then
-		State.stamina = math.max(0, State.stamina - Config.Move.StaminaJump * tired)
+		State.stamina = math.max(0, State.stamina - Config.Move.StaminaJump * tired * (1 + extra * 0.04))
 	end
 	wasAir = State.air
+	local hauling = (char:GetAttribute("Drag") or "") ~= ""
 	if State.breath then
 		State.stamina = math.max(0, State.stamina - Config.Move.StaminaBreath * dt)
 		if State.stamina <= 0 then
@@ -163,8 +179,18 @@ function Movement.step(dt: number)
 		end
 	elseif State.sprint then
 		State.stamina = math.max(0, State.stamina - Config.Move.StaminaDrain * tired * dt)
+	elseif hauling and State.speed > 1.5 then -- тащит человека: дыхание уходит, как на бегу
+		State.stamina = math.max(0, State.stamina - Config.Move.StaminaDrain * 0.5 * tired * dt)
 	else
-		State.stamina = math.min(math.max(lungs, State.stamina), State.stamina + Config.Move.StaminaRegen / tired * dt)
+		-- стоя и сидя дышится легче, чем на ходу
+		local rest = if State.speed > 8 then 0.55 elseif State.speed > 1.5 then 0.85 elseif State.prone or State.crouch then 1.55 else 1.25
+		State.stamina = math.min(math.max(lungs, State.stamina), State.stamina + Config.Move.StaminaRegen * rest / math.sqrt(tired) * dt)
+	end
+	-- выдохся до конца: пока не отдышится, бежать не может
+	if State.stamina <= 0.01 then
+		State.spent = true
+	elseif State.spent and State.stamina > math.min(0.34, lungs * 0.7) then
+		State.spent = false
 	end
 
 	State.crouchK = approach(State.crouchK, if State.crouch then 1 else 0, dt * 10)
@@ -199,7 +225,9 @@ function Movement.step(dt: number)
 	local vest = Weapons.vest(State.vest)
 	local weight = (if State.weapon then State.weapon.Weight else 1) * (if vest then vest.Weight else 1)
 	local speed = Vitals.speed(char, weight, { sprint = State.sprint, prone = State.prone or State.downK > 1.2, crouch = State.crouch, slow = State.slow, aim = State.aim })
-	speed *= 1 - math.min(0.2, extra * Config.Move.LoadSlow)
+	if not State.sprint then -- уставшие ноги не идут
+		speed *= 0.84 + 0.16 * math.clamp(State.stamina / 0.3, 0, 1)
+	end
 	if State.menu or State.pilot or (char:GetAttribute("Busy") or "") ~= "" then
 		speed = 0
 	end
@@ -210,7 +238,8 @@ function Movement.step(dt: number)
 	elseif Vitals.isLimping(char) then
 		hop *= if Vitals.isBroken(char) then 0 else 0.4
 	end
-	hum.JumpHeight = hop
+	hum.JumpHeight = hop * Vitals.burden(char)
+	push(root, dt)
 
 	local now = os.clock()
 	if now - sentAt > 0.05 then
@@ -225,9 +254,19 @@ function Movement.step(dt: number)
 end
 
 function Movement.start()
+	Net.on("Push", function(v: Vector3)
+		local root = State.root
+		if State.alive and root and typeof(v) == "Vector3" then
+			thrust, thrustAt = v, os.clock()
+			if v.Y > 1 then
+				root.AssemblyLinearVelocity += Vector3.new(0, v.Y, 0)
+			end
+		end
+	end)
 	State.Spawned:Connect(function()
 		toggled = false
-		State.stamina = 1
+		State.stamina, State.spent = 1, false
+		thrust = Vector3.zero
 		State.crouchK, State.downK, State.sprintK = 0, 0, 0
 		State.prone, State.lean, State.leanK, State.bipod, State.bipodK, State.winded = false, 0, 0, false, 0, 0
 		State.legs, State.legsK, State.restable = false, 0, false

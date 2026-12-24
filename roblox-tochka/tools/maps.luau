@@ -1334,6 +1334,7 @@ end
 require("./places")(Maps, mats)
 require("./lands")(Maps)
 require("./films")(Maps)
+require("./scenes")(Maps)
 Maps.Kit = nil
 
 return Maps

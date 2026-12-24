@@ -244,6 +244,13 @@ function AntiCheat.moved(player: Player, pos: Vector3)
 	p.graceUntil = os.clock() + 1
 end
 
+-- Сервер сам толкнул игрока: этот путь он не пробежал, а пролетел
+function AntiCheat.nudge(player: Player, far: number)
+	local p = profile(player)
+	p.budget = (p.budget or 0) + far
+	p.air = 0
+end
+
 local function setback(player: Player, p, root: BasePart)
 	if p.score >= settings.SetbackScore and p.safe then
 		root.AssemblyLinearVelocity = Vector3.zero

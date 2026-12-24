@@ -17,6 +17,7 @@ local Trauma = require(script.Parent.Trauma)
 local Armor = require(script.Parent.Armor)
 local Hitbox = require(script.Parent.Hitbox)
 local Nade = require(Shared.Nade)
+local AntiCheat = require(script.Parent.Parent.AntiCheat)
 
 local Damage = {}
 Damage.Died = Signal.new() -- (ent, info)
@@ -39,6 +40,22 @@ Damage.spill = function(_part: Instance, _pos: Vector3, _normal: Vector3, _power
 Damage.heat = function(_pos: Vector3, _radius: number, _by) end
 
 local rng = Random.new()
+
+--[[
+	Толчок. Пуля почти не двигает человека, зато дробь в упор и взрывная волна сбивают с шага и
+	отбрасывают. Игроку его исполняет свой компьютер (тело считает он), боту — Steer.
+]]
+function Damage.shove(ent, v: Vector3)
+	if not ent.alive or ent.out or not ent.root or not ent.char or ent.char:GetAttribute("Frozen") or v.Magnitude < 0.8 then
+		return
+	end
+	if ent.player then
+		AntiCheat.nudge(ent.player, v.Magnitude * 0.45 + 3)
+		Net.to(ent.player, "Push", v)
+	else
+		ent.shove, ent.shoveAt = v, os.clock()
+	end
+end
 
 local function setStress(ent, value: number)
 	value = math.clamp(value, 0, 1)
@@ -366,6 +383,14 @@ function Damage.apply(ent, info): boolean?
 	if info.cause == "Bullet" or info.cause == "Blast" then
 		Room.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored)
 	end
+	if not killed and info.cause == "Bullet" and info.dir then
+		-- дробь и винтовка толкают заметно, пистолет — едва
+		local punch = math.clamp((info.volley or info.raw or 20) / 24, 0.4, 4.5) * (if armored then 1.25 else 1)
+		Damage.shove(ent, Vector3.new(info.dir.X, 0, info.dir.Z) * punch * 1.7)
+		if zone == "Head" then
+			Trauma.loud(ent, if armored then 0.55 else 0.3) -- каска звенит, как колокол
+		end
+	end
 	if ent.player then
 		Net.to(ent.player, "Hurt", zone, math.round(amount), info.dir, info.cause)
 	end
@@ -467,8 +492,11 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 			local delta = root.Position - pos
 			local dist = delta.Magnitude
 			if (def or look) and not Config.Match.FriendlyFire and attacker and ent ~= attacker and ent.team == attacker.team then
-				if dist < radius then
+				if dist < radius then -- своих взрыв щадит, но оглушает и толкает
 					Damage.scare(ent, 0.3)
+					Trauma.loud(ent, 0.8 * (1 - dist / radius) + 0.15)
+					local away = Vector3.new(delta.X, 0, delta.Z)
+					Damage.shove(ent, (if away.Magnitude > 0.5 then away.Unit else Vector3.zero) * 16 * (1 - dist / radius))
 				end
 			elseif dist < radius then
 				local k = 1 - dist / radius
@@ -479,12 +507,15 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 						and workspace:Raycast(pos, delta - Vector3.new(0, 1.8, 0), sight)
 				end
 				Damage.scare(ent, 0.8 * k + 0.2)
-				Damage.daze(ent, k * 1.25 * (if hidden then 0.45 else 1), 3 + k * 7)
+				-- кто успел лечь, над тем проходит и волна, и часть осколков
+				local low = if ent.downK > 1.4 then 0.55 else 1
+				Trauma.loud(ent, math.clamp(0.25 + k * 1.05, 0, 1) * (if hidden then 0.7 else 1))
+				Damage.daze(ent, k * 1.25 * low * (if hidden then 0.45 else 1), 3 + k * 7)
 				-- граната под ногами: волна бьёт снизу и рвёт ноги
 				local under = def ~= nil and not hidden and delta.Y > 1.2 and Vector3.new(delta.X, 0, delta.Z).Magnitude < 3.4
 				local cut = cuts[ent]
 				cuts[ent] = nil
-				local wave = amount * k * k * (if hidden then (if def then 0.05 else 0.4) else 1) * (if def then 0.75 else 1)
+				local wave = amount * k * k * (if hidden then (if def then 0.05 else 0.4) else 1) * (if def then 0.75 else 1) * low
 				if under then
 					wave = math.max(wave, 190)
 				end
@@ -504,8 +535,12 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 					dir = (delta + Vector3.new(0, 4, 0)).Unit,
 					pos = root.Position,
 				})
+				local away = Vector3.new(delta.X, 0, delta.Z)
+				away = if away.Magnitude > 0.5 then away.Unit else Vector3.zero
+				Damage.shove(ent, (away * 34 + Vector3.new(0, 15, 0)) * k * (if hidden then 0.35 else 1) * low * math.clamp(radius / 26, 0.6, 1.3))
 			elseif dist < radius * 2.5 then
 				Damage.scare(ent, 0.3)
+				Trauma.loud(ent, 0.3 * (1 - (dist / radius - 1) / 1.5))
 			end
 		end
 	end
@@ -534,6 +569,13 @@ function Damage.step(dt: number)
 				Damage.apply(ent, { amount = 1000, cause = "Void", zone = "Chest" })
 				continue
 			end
+			if now > (ent.weighAt or 0) and ent.char then
+				ent.weighAt = now + 0.5
+				local kg = math.round(Weapons.load(ent.inv, ent.vest, ent.bandages) * 2) / 2
+				if kg ~= ent.char:GetAttribute("Load") then
+					ent.char:SetAttribute("Load", kg)
+				end
+			end
 			local rest = (100 - ent.hp) / 100 * 0.42
 			if now > ent.calmAt and ent.stress > rest then
 				setStress(ent, math.max(rest, ent.stress - dt * 0.075))
@@ -543,6 +585,7 @@ function Damage.step(dt: number)
 			ent.breathTick = (ent.breathTick or 0) + dt
 			if ent.breathTick >= 1 and Damage.Active and not ent.reel then
 				ent.breathTick = 0
+				Trauma.hear(ent)
 				if not ent.out then
 					local moving = ent.root and Vector3.new(ent.root.AssemblyLinearVelocity.X, 0, ent.root.AssemblyLinearVelocity.Z).Magnitude or 0
 					local lost = Trauma.breathe(ent, moving > 11 or now < ent.downUntil)

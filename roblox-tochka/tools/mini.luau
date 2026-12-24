@@ -4,7 +4,7 @@
 ]]
 local Source = require("./maps")
 print("-- Сделано tools/mini.luau, руками не править: вид карт сверху\nreturn {")
-for _, id in { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot", "Roadside", "District", "Airfield", "Village", "School", "Market", "Hospital", "Dacha", "Mall", "Plant", "Front", "Parking", "Rooftop", "Courtyard", "Boomer", "Brat", "Brigada" } do
+for _, id in { "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Yard", "Depot", "Roadside", "District", "Airfield", "Village", "School", "Market", "Hospital", "Dacha", "Mall", "Plant", "Front", "Parking", "Rooftop", "Courtyard", "Boomer", "Brat", "Brigada", "Cottage", "Range" } do
 	local b = Source[id]()
 	local list = {}
 	local wx, wz = b.x2 - b.x1, b.z2 - b.z1

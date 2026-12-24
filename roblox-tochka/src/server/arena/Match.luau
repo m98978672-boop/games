@@ -279,6 +279,7 @@ local function playRound(mode: string, round: number)
 	Care.clear()
 	Tanks.calm()
 	Rescue.clear()
+	Caller.clear()
 	syncBots()
 	Objective.start(mode)
 	Damage.Active = false
@@ -350,6 +351,9 @@ local function playRound(mode: string, round: number)
 				droneAt = now + rules.every
 				Drones.deal(3)
 			end
+		end
+		if Caller.pending() then
+			continue -- звонок уже сделан: сперва взрыв, потом итог раунда
 		end
 		winner, reason = Objective.outcome(os.clock() >= endAt)
 		if Objective.relief and not winner then -- шаг миссии сделан: павшие в строю, времени больше
@@ -447,7 +451,7 @@ local function cleanUp()
 	Damage.Active = false
 	Arsenal.canFire = false
 	safe("цели", Objective.start, "Elim")
-	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
+	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["звонки"] = Caller.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
 		safe(name, fn)
 	end
 	for _, ent in table.clone(Entities.list) do

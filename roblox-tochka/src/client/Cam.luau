@@ -42,6 +42,12 @@ function Cam.kick(up: number, side: number, own: number)
 	State.yaw += math.rad(side * 0.22 * own) * (rng:NextNumber() - 0.5)
 end
 
+-- Удар толкает голову туда, куда летела пуля: спереди запрокидывает, сбоку разворачивает
+function Cam.hit(dir: Vector3, power: number)
+	local d = CFrame.Angles(0, State.yaw, 0):VectorToObjectSpace(dir)
+	punch:push(Vector3.new(d.Z * 1.1, -d.X * 0.9, -d.X * 1.4) * power * Config.Camera.Shake)
+end
+
 function Cam.shake(power: number)
 	jolt:push(rng:NextUnitVector() * power * 1.5 * Config.Camera.Shake)
 end

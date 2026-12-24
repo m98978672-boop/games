@@ -23,6 +23,7 @@ local CHANNELS = {
 	Search = RELIABLE,
 	Join = RELIABLE,
 	Leave = RELIABLE,
+	Train = RELIABLE,
 	Say = RELIABLE,
 	Settings = RELIABLE,
 	Refund = RELIABLE,
@@ -68,6 +69,8 @@ local CHANNELS = {
 	Wave = RELIABLE,
 	Profile = RELIABLE,
 	Setback = RELIABLE,
+	Push = RELIABLE,
+	Task = RELIABLE,
 	-- приманки: честный клиент их никогда не вызывает, см. AntiCheat
 	GiveMoney = RELIABLE,
 	SetHealth = RELIABLE,

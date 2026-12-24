@@ -628,6 +628,7 @@ local function buildSettings(page)
 	toggle("marks", "Отметки попаданий")
 	toggle("bob", "Качание камеры", "Выключите, если укачивает")
 	toggle("fluids", "Капли от попаданий", "Без них вместо капель — пыль")
+	toggle("speech", "Голоса бойцов", "Реплики и рацию читает голос Roblox")
 	-- графика: на «авто» игра сама следит за частотой кадров
 	local GRAPHICS, NAMES = { "auto", "low", "mid", "high" }, { auto = "Авто", low = "Низкая", mid = "Средняя", high = "Высокая" }
 	local g = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })
@@ -790,7 +791,7 @@ function Menu.start()
 	UI.text(root, 90, 716, 396, 300, "WASD — ходьба, Ctrl — бег, Alt — шаг\nShift — присесть, C — лечь\nQ и E — выглянуть, колесо — оружие и гранаты\nЛКМ — огонь, ПКМ — прицел, Alt — не дышать\nR — перезарядка, T — оптика, H — бинт\nF — заряд, подбор, помощь, G — выбросить\nL — сошки, J — фонарик, X — осмотр или тащить тело\nV — рация, B — закупка\nTab — таблица, M — меню", 18, { Visible = not UI.compact, TextColor3 = C.dim, TextYAlignment = Enum.TextYAlignment.Top })
 
 	if UI.compact then -- окну тесно: оно прокручивается пальцем
-		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 950), Parent = root })
+		panel = UI.new("ScrollingFrame", { Size = UDim2.new(0, 660, 1, -24), Position = UDim2.new(1, -24, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 1030), Parent = root })
 	else
 		panel = UI.new("Frame", { Size = UDim2.fromOffset(640, 930), Position = UDim2.new(1, -84, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5), BackgroundTransparency = 1, Parent = root })
 	end

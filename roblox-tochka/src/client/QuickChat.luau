@@ -11,6 +11,7 @@ local Phrases = require(Shared.Phrases)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
+local Voice = require(script.Parent.Voice)
 
 local Lang = require(Shared.Lang)
 
@@ -139,6 +140,10 @@ function QuickChat.start()
 				Audio.voice(char, "shout", 0.8)
 			end
 			Audio.ui("radio")
+			-- рядом слышно самого бойца, издали — рацию
+			if not Voice.of(char, phrase.Text, 1.2) then
+				Voice.say(phrase.Text, { who = name, radio = true, loud = 0.7, must = phrase.Icon == "!" or phrase.Icon == "+" })
+			end
 		end
 	end)
 

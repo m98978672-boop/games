@@ -9,6 +9,7 @@ local Net = require(Shared.Net)
 local Sounds = require(Shared.Sounds)
 local FX = require(script.Parent.FX)
 local Audio = require(script.Parent.Audio)
+local Glow = require(script.Parent.Glow)
 local State = require(script.Parent.State)
 
 local Leaks = {}
@@ -65,7 +66,7 @@ local function blaze(pos: Vector3, radius: number, till: number)
 	light.Range = math.clamp(radius * 4, 16, 44)
 	light.Parent = p
 	local sound = Audio.attach(p, Sounds.Fire, 140, 8)
-	local b = { part = p, light = light, sound = sound, till = till, power = 1.6 + k, seed = math.random() * 50 }
+	local b = { part = p, light = light, sound = sound, till = till, power = 1.1 + k * 0.6, seed = math.random() * 50 }
 	table.insert(blazes, b)
 	return b
 end
@@ -96,7 +97,7 @@ local function stepFire(now: number)
 			quench(b)
 			table.remove(blazes, i)
 		else
-			b.light.Brightness = b.power * (0.8 + 0.35 * math.noise(now * 7, b.seed))
+			Glow.set(b.light, b.power * (0.8 + 0.35 * math.noise(now * 7, b.seed)))
 		end
 	end
 end

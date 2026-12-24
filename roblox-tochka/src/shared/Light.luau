@@ -82,10 +82,16 @@ function Light.apply(l: any?, fade: number?)
 	grade.TintColor = l.Grade.Tint
 	grade.Contrast = l.Grade.Contrast
 	grade.Saturation = l.Grade.Saturation
+	-- низкое солнце светит вдоль улицы прямо в глаза: ореол и лучи тогда заливали весь экран
+	local clockNow = Lighting.ClockTime
+	local high = math.clamp(math.min(clockNow - 6.2, 17.8 - clockNow) / 2.2, 0, 1)
+	air.Glare = l.Air.Glare * (0.2 + 0.8 * high) * (1 - night)
+	air.Haze = math.min(l.Air.Haze, 1.3 + 1.7 * high)
+	Lighting.Brightness = math.min(Lighting.Brightness, 1.7 + 1.5 * high)
 	local rays = effect("SunRaysEffect", "Rays")
-	rays.Intensity, rays.Spread = l.Air.Glare * 0.22, 0.7
+	rays.Intensity, rays.Spread = air.Glare * 0.16, 0.6
 	local bloom = effect("BloomEffect", "Bloom")
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.28, 20, 2.4
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.2, 16, 2.8
 end
 
 return Light

@@ -16,13 +16,15 @@ Classes.List = {
 		Info = "Станция за спиной глушит чужие дроны в 25 метрах. Очки показывают дрон в небе, пока вы его видите.",
 		Info2 = "Очки второго уровня метят чужой дрон всей команде, даже за стеной." },
 	{ Id = "Kamikaze", Name = "Камикадзе", Rare = true, Price = 60000, Color = Color3.fromRGB(214, 58, 44),
-		Info = "На груди снаряд, на теле сверхкрепкая, но лёгкая броня: бежит быстрее всех. В кармане кнопочный телефон, в руках бесплатный автомат. Один звонок — и взрывается всё вокруг. Не продаётся: лот бывает на аукционе раз в неделю." },
+		Info = "На груди снаряд, на теле сверхкрепкая, но лёгкая броня: бежит быстрее всех, но и выдыхается раньше всех. В кармане кнопочный телефон, в руках бесплатный автомат. Один звонок — и взрывается всё вокруг, даже если звонивший уже убит. Не продаётся: лот бывает на аукционе раз в неделю." },
 }
 
 Classes.Lot = "@Kamikaze" -- так лот записан в аукционе
 
 Classes.Medic = { Start = 3, Carry = 5, Revive = 1.7, ReviveHp = 65, Treat = 3, TreatHp = 45, Cap = 90, Paid = 2, Money = 500, Coins = 40, Reach = 6.5 }
 Classes.Assault = { Ammo = 1.5, Reload = 0.88, Tire = 0.72, Calm = 0.3 }
+-- Pace — во сколько раз быстрее ноги, Tire — во сколько раз быстрее кончается дыхание
+Classes.Kamikaze = { Pace = 1.08, Tire = 2.3 }
 Classes.Jammer = { Radius = 82, Time = 1.7, See = 260, Mark = 420 }
 
 function Classes.get(id: string?): any
@@ -32,6 +34,17 @@ function Classes.get(id: string?): any
 		end
 	end
 	return nil
+end
+
+
+-- Насколько быстро выдыхается и бегает боец этого класса
+function Classes.tire(id: string?): number
+	local own = id and (Classes :: any)[id]
+	return type(own) == "table" and own.Tire or 1
+end
+function Classes.pace(id: string?): number
+	local own = id and (Classes :: any)[id]
+	return type(own) == "table" and own.Pace or 1
 end
 
 return Classes

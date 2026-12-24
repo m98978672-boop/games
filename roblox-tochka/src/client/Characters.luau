@@ -13,6 +13,7 @@ local Weapons = require(Shared.Weapons)
 local GunModels = require(Shared.GunModels)
 local Ballistics = require(Shared.Ballistics)
 local Vitals = require(Shared.Vitals)
+local Spring = require(Shared.Spring)
 local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
@@ -162,6 +163,37 @@ local function groundUnder(actor): (string, boolean)
 	return "stone", false
 end
 
+--[[
+	Инерция. Удар отдаётся в ближайший сустав: в плечо — разворачивает корпус и отбрасывает руку, в ногу —
+	подбивает колено, в голову — запрокидывает её. Пружины живут только на картинке, хитбоксов не трогают.
+]]
+local JOLT = {
+	Head = { Neck = 1, Waist = 0.25 }, Chest = { Waist = 1, Neck = -0.45, LeftShoulder = 0.35, RightShoulder = 0.35 },
+	Stomach = { Waist = -0.8, Neck = -0.5, Root = 0.4 }, ArmL = { LeftShoulder = 1.6, Waist = 0.4 }, ArmR = { RightShoulder = 1.6, Waist = 0.4 },
+	LegL = { LeftHip = 1.2, LeftKnee = -1.4, Root = 0.3 }, LegR = { RightHip = 1.2, RightKnee = -1.4, Root = 0.3 },
+}
+local TWIST = { ArmL = -1, ArmR = 1 }
+local function strike(actor, zone: string, dir: Vector3, power: number, pos: Vector3?)
+	local at = actor.root.CFrame
+	local d = at:VectorToObjectSpace(dir)
+	local side = TWIST[zone] or (if pos then math.clamp(at:PointToObjectSpace(pos).X, -1, 1) else 0)
+	-- толчок вдоль -Z (в лицо идёт +Z) гнёт назад, вбок — кренит, мимо оси — закручивает
+	local push = Vector3.new(d.Z, -d.Z * side * 0.9, -d.X) * power
+	actor.sway = actor.sway or {}
+	actor.swayUntil = os.clock() + 1.6
+	for name, k in JOLT[zone] or JOLT.Chest do
+		local s = actor.sway[name]
+		if not s then
+			s = Spring.new(Vector3.zero, if name == "Neck" then 15 else 11, 0.42)
+			actor.sway[name] = s
+		end
+		s:push(push * k)
+		if s.v.Magnitude > 16 then
+			s.v = s.v.Unit * 16
+		end
+	end
+end
+
 local function animate(actor, dt: number)
 	local char, root = actor.char, actor.root
 	local seen = Vitals.mirror(char)
@@ -292,6 +324,7 @@ local function animate(actor, dt: number)
 			end
 		end
 	end
+	actor.cower = (actor.cower or 0) + ((if seen["Cower"] then 1 else 0) - (actor.cower or 0)) * math.min(1, dt * 9)
 	local working = work ~= "" and work ~= "Yield" and work ~= "Plant" and not out
 	if working ~= (actor.working or false) then
 		actor.working = working
@@ -314,6 +347,7 @@ local function animate(actor, dt: number)
 		hoist = if hoist and hoist < 1 then math.max(0, hoist) else nil,
 		heave = heave,
 		reel = actor.reel,
+		cower = if actor.cower > 0.02 then actor.cower else nil,
 		daze = Vitals.daze(char),
 		toss = toss,
 		speed = actor.speed,
@@ -337,10 +371,17 @@ local function animate(actor, dt: number)
 		aid = if out and work == "Aid" then math.clamp((workspace:GetServerTimeNow() - attr("BusyAt")) / math.max(0.5, attr("BusyLen")), 0, 1) else nil,
 		gun = if gunId and gunId ~= "" and not out and not working then GunModels.points(gunId) else nil,
 	})
+	local sway = if actor.sway and now < actor.swayUntil then actor.sway else nil
+	actor.sway = sway
 	local bent = Wounds.bent(char, actor.speed, actor.phase)
 	for name, cf in Pose.transforms(pose) do
 		local motor = actor.joints[name]
 		if motor then
+			local s = sway and sway[name]
+			if s then
+				local p = s:step(dt)
+				cf *= CFrame.Angles(math.clamp(p.X, -0.8, 0.8), math.clamp(p.Y, -0.8, 0.8), math.clamp(p.Z, -0.7, 0.7))
+			end
 			motor.Transform = if bent and bent[name] then cf * bent[name] else cf
 		end
 	end
@@ -486,6 +527,10 @@ function Characters.start()
 		if body and body.Parent then
 			Wounds.crater(body, part, pos, dir, amount, armored)
 		end
+		local hitActor = char and actors[char]
+		if hitActor and not killed then
+			strike(hitActor, zone, dir, math.clamp(1.6 + amount / 9, 2, 9), pos)
+		end
 		local k = ZONE_FX[zone] or 1
 		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((3 + amount / 7) * k), 9)
 		if not armored then
@@ -496,6 +541,20 @@ function Characters.start()
 		end
 		if char and char.Parent and not killed then
 			Audio.voice(char, "pain", math.clamp(1.1 + amount / 80, 1.1, 1.7))
+		end
+	end)
+
+	-- волна качает и тех, кого не ранило
+	Net.on("Blast", function(pos: Vector3, radius: number)
+		for _, actor in actors do
+			if actor.root.Parent then
+				local to = actor.root.Position - pos
+				local k = 1 - to.Magnitude / (radius * 1.4)
+				if k > 0 and to.Magnitude > 0.5 then
+					strike(actor, "Chest", to.Unit, 9 * k)
+					strike(actor, "Head", to.Unit, 5 * k)
+				end
+			end
 		end
 	end)
 

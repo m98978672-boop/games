@@ -73,7 +73,7 @@ do
 	local copy = storage:FindFirstChild(MAP):Clone()
 	copy._name = "Map"
 	copy.Parent = Engine.workspace
-	local points = { SpawnT = {}, SpawnG = {}, Zone = {} }
+	local points = { SpawnT = {}, SpawnG = {}, Zone = {}, Point = {} }
 	for _, m in copy.Markers:GetChildren() do
 		table.insert(points[m:GetAttribute("Kind")], m)
 	end

@@ -1,7 +1,9 @@
 --[[
-	Звонок «Камикадзе»: пищат кнопки, играет мелодия, по телу бежит дрожь — и взрыв.
-	Мелодия своя, играет по нотам из Sounds.Phone.Notes. Песню «Мобильник» игра сама вставить не может:
-	права у её авторов. Есть запись, на которую у вас есть права, — впишите номер в Sounds.Phone.Song.
+	Звонок «Камикадзе»: пищат кнопки, играет полифония, по телу бежит дрожь — и взрыв. Убьют звонящего —
+	телефон на полу звонит дальше: взрыв уже не отменить.
+	Мелодия своя, в духе звонков начала двухтысячных: голос, второй голос, бас и щётки, см. Sounds.Phone.
+	Саму песню «Мобильник» вставить нельзя: права у автора. Есть запись, на которую у вас есть права, —
+	впишите номер в Sounds.Phone.Song.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared.Net)
@@ -9,6 +11,7 @@ local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
+local FX = require(script.Parent.FX)
 
 local Caller = {}
 
@@ -19,37 +22,53 @@ function Caller.start()
 			return
 		end
 		Audio.at(Sounds.Phone.Dial, torso.Position, { max = 70, min = 5 })
+		-- звук и огонёк едут за телом, а если его не стало — остаются на месте
+		local spot = FX.part("Phone")
+		spot.Size, spot.Transparency, spot.CFrame = Vector3.one * 0.2, 1, CFrame.new(torso.Position)
 		task.wait(0.7)
-		if not torso.Parent or (char:GetAttribute("HP") or 0) <= 0 then
-			return
-		end
-		-- звук висит на теле: упадёт боец — смолкнет и мелодия
 		local own, P = Sounds.Phone.Song, Sounds.Phone
-		local song = Audio.attach(torso, own or P.Beep, 170, 12)
-		song.PlaybackSpeed = if own then own[2] else 1
+		local voices = {}
+		if own then
+			Audio.attach(spot, own, 170, 12).PlaybackSpeed = own[2]
+		else
+			for _, track in P.Tracks do
+				local s = Audio.attach(spot, track.Tone, 170, 12)
+				s.Looped = false
+				s:Stop()
+				table.insert(voices, { sound = s, track = track, base = track.Tone[2], loud = track.Tone[3], n = 0, at = 0 })
+			end
+		end
 		local lamp = Instance.new("PointLight")
 		lamp.Color, lamp.Range, lamp.Shadows = Color3.fromRGB(150, 230, 120), 7, false
-		lamp.Parent = torso
-		local stop = os.clock() + fuse - 0.7
-		local note, noteAt = 0, 0
-		while os.clock() < stop and torso.Parent and (char:GetAttribute("HP") or 0) > 0 do
-			local left = math.clamp((stop - os.clock()) / fuse, 0, 1)
-			lamp.Brightness = if math.sin(os.clock() * (10 + 26 * (1 - left))) > 0 then 2.4 else 0.2
-			if char == State.char then
+		lamp.Parent = spot
+		local start = os.clock()
+		local stop = start + fuse - 0.7
+		while os.clock() < stop do
+			local now = os.clock()
+			if torso.Parent then
+				spot.CFrame = CFrame.new(torso.Position)
+			end
+			local left = math.clamp((stop - now) / fuse, 0, 1)
+			lamp.Brightness = if math.sin(now * (10 + 26 * (1 - left))) > 0 then 1.6 else 0.2
+			if char == State.char and State.alive then
 				Cam.shake(0.05 + 0.3 * (1 - left))
 			end
-			if not own and os.clock() >= noteAt then -- один писк на разной высоте складывается в мелодию
-				noteAt = math.max(noteAt, os.clock() - 0.05)
-				note = note % #P.Notes + 1
-				noteAt += P.Notes[note][1] * P.Tempo
-				song.PlaybackSpeed = 2 ^ (P.Notes[note][2] / 12)
-				song.TimePosition = 0
-				song:Play()
+			for _, v in voices do -- каждая дорожка играет свои ноты по общим часам, поэтому голоса не разъезжаются
+				while now - start >= v.at do
+					v.n = v.n % #v.track.Notes + 1
+					local note = v.track.Notes[v.n]
+					v.at += note[1] * P.Tempo
+					if note[2] and now - start < v.at then
+						v.sound.PlaybackSpeed = v.base * 2 ^ (note[2] / 12)
+						v.sound.Volume = v.loud * (note[3] or 1)
+						v.sound.TimePosition = 0
+						v.sound:Play()
+					end
+				end
 			end
 			task.wait()
 		end
-		song:Destroy()
-		lamp:Destroy()
+		spot:Destroy()
 	end)
 end
 

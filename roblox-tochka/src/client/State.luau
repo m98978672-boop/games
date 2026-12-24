@@ -74,6 +74,7 @@ local State = {
 		cross = true,
 		marks = true,
 		bob = true,
+		speech = true, -- реплики бойцов читает голос Roblox
 		graphics = "auto",
 		lang = "", -- пусто — игрок ещё не выбирал
 		tutor = false, -- уже спрашивали, нужно ли обучение: второй раз не спросим
