@@ -655,7 +655,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			seats[ent.char:GetAttribute("Seat")] = true
 			far = math.max(far, (Ride.of(ent.char).cf.Position - eye).Magnitude)
 		end
-		check("все пятеро внутри на своих местах", #seats == 5 and far < 16, far)
+		check("все семеро внутри на своих местах", #seats == 7 and far < 16, far)
 		local pelvis = State.char:FindFirstChild("LowerTorso")
 		run(3)
 		check("едет", (body.Position - start).Magnitude > 30, (body.Position - start).Magnitude)
@@ -664,7 +664,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		end
 		local last, jump = Engine.workspace.CurrentCamera.CFrame.Position, 0
 		local outAt = {}
-		run(13.2, function()
+		run(15.4, function()
 			local p = Engine.workspace.CurrentCamera.CFrame.Position
 			jump = math.max(jump, (p - last).Magnitude)
 			last = p
@@ -684,7 +684,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		for _ in outAt do
 			n += 1
 		end
-		check("вышли все", n == 5, n)
+		check("вышли все", n == 7, n)
 		check("камера не прыгает", jump < 1.2, jump)
 		run(1)
 		check("дальше ходит сам", Ride.of(State.char) == nil and not State.root.Anchored and (Engine.workspace.CurrentCamera.CFrame.Position - State.root.Position).Magnitude < 4 and not State.char:GetAttribute("Frozen"))
