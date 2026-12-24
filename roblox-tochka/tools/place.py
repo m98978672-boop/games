@@ -81,10 +81,13 @@ for f, src in sorted(disk.items()):
     if at not in place: fresh.append((f, at, src)); continue
     r = place[at]; used.add(at); changed += sources[r] != src; sources[r] = src
 gone = set(place) - used
-assert not gone, f"в плейсе есть, на диске нет: {gone}"
-
 module = next(c for c in cls.values() if c["name"] == "ModuleScript")
 assert set(module["props"]) == {"Name", "Source"}
+for at in gone: # файл удалили из src: убираем и из плейса. Имя и текст пишутся заново ниже, дыру в номерах закроет перенумерация
+    r = place[at]
+    assert r in module["refs"] and r not in dads, f"удалить можно только простой модуль: {at}"
+    module["refs"].remove(r); i = kids.index(r); del kids[i], dads[i], sources[r]
+    print("убран модуль", at)
 top = max(kids); byPath = {path(r): r for r in kids}
 for f, at, src in fresh:
     assert f.count(".") == 1, f
