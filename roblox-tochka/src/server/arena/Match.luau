@@ -177,9 +177,9 @@ local function assignClasses()
 	end
 end
 
-local function spawnAll(fallen: boolean?)
+local function spawnAll(fallen: boolean?, only: string?)
 	assignClasses()
-	for _, team in { "T", "G" } do
+	for _, team in if only then { only } else { "T", "G" } do
 		local points = table.clone(World.spawns[team])
 		local i = 0
 		for _, ent in Entities.list do
@@ -244,10 +244,10 @@ local function botsBuy()
 end
 
 -- «Война»: подкрепление. Павшие встают на базе, раненых и живых это не касается
-local function reinforce(why: string)
+local function reinforce(why: string?, only: string?)
 	syncBots()
 	for _, ent in Entities.list do
-		if ent.team and not ent.alive then
+		if ent.team and not ent.alive and (only == nil or ent.team == only) then
 			Fighter.despawn(ent)
 			ent.kept, ent.shopped = false, false
 			ent.money = math.max(ent.money, rules.pay)
@@ -256,12 +256,17 @@ local function reinforce(why: string)
 			Entities.sync(ent)
 		end
 	end
-	spawnAll(true)
+	spawnAll(true, only)
 	freezeAll(false)
 	botsBuy()
-	Room.all("Announce", "Подкрепление на базе", why, "T")
+	if why then
+		Room.all("Announce", "Подкрепление на базе", why, "T")
+	end
 	Room.all("Wave")
 end
+
+-- Миссия: через сколько секунд возвращаются павшие. Обороняться легче, поэтому правительство ждёт дольше
+local STORY_WAVE = { T = 18, G = 40 }
 
 local function playRound(mode: string, round: number)
 	Bullets.clear()
@@ -312,6 +317,7 @@ local function playRound(mode: string, round: number)
 	local endAt = began + rules.time
 	local winner, reason = nil, nil
 	local wave, droneAt = 1, began + 15
+	local storyWave = { T = began + STORY_WAVE.T, G = began + STORY_WAVE.G }
 	while not winner do
 		task.wait(0.1)
 		countAlive()
@@ -342,6 +348,23 @@ local function playRound(mode: string, round: number)
 			end
 		end
 		winner, reason = Objective.outcome(os.clock() >= endAt)
+		if Objective.relief and not winner then -- шаг миссии сделан: павшие в строю, времени больше
+			Objective.relief = false
+			endAt = math.max(endAt, os.clock() + 30) + 40
+			storyWave.T, storyWave.G = os.clock() + STORY_WAVE.T, os.clock() + STORY_WAVE.G
+			state:SetAttribute("EndsAt", workspace:GetServerTimeNow() + endAt - os.clock())
+			reinforce()
+		elseif Objective.story and not winner then
+			local now = os.clock()
+			for team, at in storyWave do
+				if Objective.reserve and now >= at then
+					at = now + STORY_WAVE[team]
+					storyWave[team] = at
+					reinforce(nil, team)
+				end
+				state:SetAttribute("Wave" .. team, if Objective.reserve then workspace:GetServerTimeNow() + at - now else 0)
+			end
+		end
 	end
 
 	Objective.live = false
@@ -603,8 +626,8 @@ local function bindRemotes()
 			if on and Care.use(ent) then
 				return
 			end
-			if not Objective.use(ent, on) and on then
-				Drops.take(ent)
+			if not Objective.use(ent, on) and on and not Drops.take(ent) and ent.root and not ent.out then
+				World.nextSong(ent.root.Position)
 			end
 		end
 	end)

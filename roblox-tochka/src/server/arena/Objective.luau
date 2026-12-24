@@ -4,16 +4,19 @@
 	Hold — точка: шкала растёт, пока на ней только мятежники, и медленно тает без них.
 	Elim — целей нет, решают живые.
 	Case — портфель посреди карты: побеждает команда, которая донесла его до своей базы.
+	Story — миссия на карте по мотивам кино: три шага подряд, каждый идёт по правилам Hold или Case.
 	War — высота в центре: шкала ползёт к той команде, что её держит. Решает, только если вышло время.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Room = require(script.Parent.Room)
 local Config = require(Shared.Config)
+local Maps = require(Shared.Maps)
 local Net = require(Shared.Net)
 local GunModels = require(Shared.GunModels)
 local Entities = require(script.Parent.Entities)
 local World = require(script.Parent.World)
+local Nav = require(script.Parent.Nav)
 local Damage = require(script.Parent.Damage)
 local Arsenal = require(script.Parent.Arsenal)
 
@@ -26,6 +29,13 @@ Objective.hold = 0
 Objective.done = function(_ent) end -- заложил или обезвредил
 Objective.reserve = false -- «Война»: павшие ещё вернутся, раунд не кончается
 Objective.yielded = nil :: string? -- команда, чей последний боец сдался
+
+Objective.story = nil :: any -- шаги миссии, см. Maps
+Objective.stage = 0
+Objective.relief = false -- шаг сделан: пора вернуть павших и добавить времени
+local places = {} :: any -- места карты, как они заданы: миссия переставляет HoldZone с шага на шаг
+local goal = Vector3.zero -- куда нести портфель
+local won = false
 
 local M = Config.Match
 local SITE_NAME = { SiteA = "А", SiteB = "Б" }
@@ -82,8 +92,64 @@ local function place(pos: Vector3, name: string)
 	return at
 end
 
+-- Место в зоне, до которого можно дойти: в середине может стоять машина
+local function reachable(zone: string): Vector3
+	for _ = 1, 16 do
+		local p = World.randomPoint(zone, 0.6)
+		local id = p and Nav.node(p, p.Y - 1, 2)
+		if id then
+			return Nav.pos(id) + Vector3.new(0, 1, 0)
+		end
+	end
+	return World.zones[zone].cf.Position
+end
+
+-- Следующий шаг миссии. Боты ничего о миссиях не знают: для них это обычные Hold и Case
+local function advance()
+	local step = Objective.story[Objective.stage + 1]
+	if not step then
+		won = true
+		return
+	end
+	Objective.stage += 1
+	Objective.relief = Objective.stage > 1
+	Objective.reserve = Objective.stage < #Objective.story -- до последнего шага павшие возвращаются
+	Objective.hold = 0
+	dropModel()
+	Objective.bomb = { state = "None" }
+	World.zones.HoldZone = places[step.At or step.Bag]
+	local spot = World.zones.HoldZone.cf.Position
+	if step.Bag then
+		Objective.mode = "Case"
+		Objective.bomb.state = "Dropped"
+		spot = reachable("HoldZone")
+		place(spot, "Dropped")
+		goal = reachable(step.To)
+	else
+		Objective.mode = "Hold"
+		goal = spot
+	end
+	state:SetAttribute("Hold", 0)
+	state:SetAttribute("HoldBy", "")
+	state:SetAttribute("BombTeam", "")
+	state:SetAttribute("Goal", goal)
+	state:SetAttribute("Stage", Objective.stage)
+	show()
+	for _, player in Room.players do
+		local ent = Entities.byPlayer[player]
+		if ent and ent.team then
+			Net.to(player, "Announce", if ent.team == "T" then step.Do else step.Stop, if Objective.stage == 1 then "Миссия началась" elseif Objective.reserve then "Павшие вернулись на базу" else "Последний шаг: павшие больше не вернутся", ent.team)
+		end
+	end
+end
+
 function Objective.start(mode: string)
 	dropModel()
+	if Objective.story and places.map == World.id and places.HoldZone then
+		World.zones.HoldZone = places.HoldZone
+	end
+	Objective.story, Objective.stage, Objective.relief, won = nil, 0, false, false
+	state:SetAttribute("Stage", 0)
 	Objective.mode = mode
 	Objective.live = false
 	Objective.yielded = nil
@@ -95,6 +161,13 @@ function Objective.start(mode: string)
 	state:SetAttribute("BombTeam", "")
 	state:SetAttribute("HoldBy", "")
 	show()
+	local map = Maps.get(World.id)
+	if mode == "Story" and map and map.Story then
+		places = table.clone(World.zones)
+		places.map = World.id
+		Objective.story = map.Story
+		advance()
+	end
 end
 
 -- Портфель лежит посреди карты
@@ -116,7 +189,7 @@ function Objective.giveBomb(ent)
 	Arsenal.sync(ent)
 	if Objective.mode == "Case" then
 		state:SetAttribute("BombTeam", ent.team)
-		Room.all("Announce", if ent.team == "T" then "Портфель у мятежников" else "Портфель у сил правительства", "Несут на свою базу", ent.team)
+		Room.all("Announce", if ent.team == "T" then "Портфель у мятежников" else "Портфель у сил правительства", if Objective.story then "" else "Несут на свою базу", ent.team)
 	elseif ent.player then
 		Net.to(ent.player, "Announce", "Заряд у вас", "Донесите его до точки А или Б и держите F", "T")
 	end
@@ -288,6 +361,9 @@ end
 
 -- Где база команды: туда несут портфель
 function Objective.home(team: string): Vector3
+	if Objective.story then
+		return goal
+	end
 	local points = World.spawns[team]
 	return if points[1] then points[1].Position else World.zones.HoldZone.cf.Position
 end
@@ -299,7 +375,7 @@ local function stepCase()
 	local ent = bomb.carrier
 	if bomb.state == "Dropped" then
 		for _, near in Entities.living() do
-			if not (near == bomb.skip and now < bomb.skipUntil) and not near.crawl and (near.root.Position - bomb.pos).Magnitude < 5 then
+			if not (near == bomb.skip and now < bomb.skipUntil) and not (Objective.story and near.team == "G") and not near.crawl and (near.root.Position - bomb.pos).Magnitude < 5 then
 				Objective.giveBomb(near)
 				break
 			end
@@ -312,10 +388,17 @@ local function stepCase()
 		end
 		local gap = ent.root.Position - Objective.home(ent.team)
 		if math.abs(gap.Y) < 9 and Vector3.new(gap.X, 0, gap.Z).Magnitude < HOME then
-			bomb.state = "Home"
-			bomb.team = ent.team
 			Entities.pay(ent, M.ObjectiveMoney)
 			Objective.done(ent)
+			if Objective.story then
+				ent.inv[3] = nil
+				ent.char:SetAttribute("Bomb", false)
+				Arsenal.best(ent)
+				advance()
+				return
+			end
+			bomb.state = "Home"
+			bomb.team = ent.team
 		end
 	end
 end
@@ -348,20 +431,30 @@ local function stepHold(dt: number)
 		end
 	end
 	local by = ""
+	local len = if Objective.story then Objective.story[Objective.stage].Time else M.HoldTime
 	if t > 0 and g > 0 then
 		by = "Mixed"
 	elseif t > 0 then
 		by = "T"
-		Objective.hold += dt / M.HoldTime * (1 + math.min(t - 1, 2) * 0.12)
+		Objective.hold += dt / len * (1 + math.min(t - 1, 2) * 0.12)
 	elseif g > 0 then
 		by = "G"
-		Objective.hold -= dt / M.HoldTime * 0.8
-	else
+		Objective.hold -= dt / len * (if Objective.story then 0.3 else 0.8)
+	elseif not Objective.story then
 		Objective.hold -= dt / M.HoldTime * 0.2
 	end
 	Objective.hold = math.clamp(Objective.hold, 0, 1)
 	state:SetAttribute("HoldBy", by)
 	state:SetAttribute("Hold", math.floor(Objective.hold * 200) / 200)
+	if Objective.story and Objective.hold >= 1 then
+		for _, ent in Entities.living("T") do
+			if World.inZone("HoldZone", ent.root.Position) then
+				Entities.pay(ent, M.ObjectiveMoney)
+				Objective.done(ent)
+			end
+		end
+		advance()
+	end
 end
 
 function Objective.step(dt: number)
@@ -386,7 +479,16 @@ function Objective.outcome(timeUp: boolean): (string?, string?)
 	if Objective.yielded then
 		return Config.Teams[Objective.yielded].Enemy, "Последний боец сложил оружие"
 	end
-	if Objective.mode == "Bomb" then
+	if Objective.story then
+		if won then
+			return "T", Objective.story.Win
+		elseif Objective.reserve or Objective.relief or t > 0 and g > 0 then
+			if timeUp then
+				return "G", "Время вышло: дело сорвано"
+			end
+			return nil, nil
+		end
+	elseif Objective.mode == "Bomb" then
 		if bomb.state == "Exploded" then
 			return "T", if bomb.site == "SiteA" then "Точка А взорвана" else "Точка Б взорвана"
 		elseif bomb.state == "Defused" then

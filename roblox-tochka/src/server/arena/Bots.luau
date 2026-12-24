@@ -172,6 +172,16 @@ local function visiblePoint(eye: Vector3, foe): (Vector3?, boolean)
 end
 
 -- Кого видит бот. Враг замечается постепенно: вблизи и по центру — почти сразу, краем глаза вдалеке — нет.
+-- Темно ли там, где стоит боец. Считается не чаще раза в 0.4 с: ботов много, ламп тоже
+local function gloomOf(foe, now: number): number
+	if now > (foe.gloomAt or 0) then
+		foe.gloomAt = now + 0.4
+		foe.gloom = World.gloom(foe.root.Position)
+	end
+	-- вспышка выстрела выдаёт стрелка и в полной темноте
+	return if now - (foe.shotAt or -9) < 0.6 then foe.gloom * 0.15 else foe.gloom
+end
+
 local function findTarget(ent, brain, now: number, dt: number)
 	local eye = eyeOf(ent)
 	local look = CFrame.Angles(0, brain.yaw, 0).LookVector
@@ -188,8 +198,10 @@ local function findTarget(ent, brain, now: number, dt: number)
 		local seen = brain.notice[foe] or 0
 		local facing = if dist > 0.1 then look:Dot(delta.Unit) else 1
 		local point, onlyHead = nil, false
-		local able = dist < FAR
-		if not able and dist < REACH then
+		local gloom = gloomOf(foe, now)
+		-- ночью бот, как и игрок, видит вблизи
+		local able = dist < FAR * (1 - Config.Night.Sight * gloom)
+		if not able and dist < REACH and gloom < 0.3 then
 			-- вдали человек — это точка: за десять секунд её замечает один из пяти. Выстрелы выдают чаще
 			local roll = brain.far[foe]
 			local loud = now - (foe.shotAt or 0) < 0.6
@@ -213,8 +225,8 @@ local function findTarget(ent, brain, now: number, dt: number)
 			if onlyHead or foe.state.crouch then
 				rate *= 0.6
 			end
-			if World.isDark(foe.root.Position) and dist > 12 and now - (foe.shotAt or 0) > 0.6 then
-				rate *= 0.35 -- в темноте силуэт не виден, выдаёт только вспышка
+			if dist > 9 then
+				rate *= 1 - 0.75 * gloom -- в темноте силуэт не сразу отличишь от стены
 			end
 			if brain.memory[foe] and now - brain.memory[foe].at < 4 then
 				rate *= 1.8 -- бот ждал его именно тут
@@ -432,6 +444,11 @@ local function pickGoal(ent, brain): (Vector3?, number)
 		local bomb = Objective.bomb
 		if bomb.carrier == ent then
 			return Objective.home(ent.team), 3
+		elseif bomb.state == "Dropped" and Objective.story and ent.team == "G" then
+			-- взять портфель правительство не может: стережёт место и перехватывает
+			local p = bomb.pos + Vector3.new(wobble(26), 0, wobble(26))
+			local id = Nav.node(p, p.Y, 3)
+			return if id then Nav.pos(id) + UP else spotIn("HoldZone", 0.95), 4
 		elseif bomb.state == "Dropped" then
 			return bomb.pos + UP, 3
 		elseif bomb.carrier and bomb.carrier.root then
@@ -723,6 +740,8 @@ local function dutyCalls(ent, brain): boolean
 		return ent.team == "G" or brain.bold > 0.2
 	elseif Objective.mode == "Bomb" and bomb.state == "Dropped" and ent.team == "T" then
 		return brain.bold > 0.25
+	elseif Objective.story and ent.team == "T" then
+		return brain.bold > 0.2
 	elseif Objective.mode == "Case" then
 		return bomb.carrier ~= nil or brain.bold > 0.35
 	elseif Objective.mode == "War" then
@@ -929,6 +948,9 @@ local function think(ent, brain, now: number)
 				end
 			end
 			local far = (point :: Vector3 - eyeOf(ent)).Magnitude - FAR
+			local gloom = gloomOf(target, now)
+			brain.reactAt += gloom * 0.25
+			first *= 1 + gloom * 0.8 -- по тёмному силуэту и первые пули идут мимо
 			if far > 0 then -- далёкую цель сначала выцеливают, а первые пули ложатся рядом
 				brain.reactAt += 0.7 + math.random() * 0.9 + far * 0.002
 				first *= 1.25
@@ -959,7 +981,7 @@ local function think(ent, brain, now: number)
 	if ent.stress < 0.5 and brain.mood ~= "psycho" and now > (brain.fearAt or 0) then
 		brain.fearAt = now + 1
 		local foes, mates = odds(ent, brain, now)
-		if mates == 0 or World.isDark(ent.root.Position) then
+		if mates == 0 or gloomOf(ent, now) > 0.6 then
 			Damage.scare(ent, 0.035 + foes * 0.05)
 		end
 	end
@@ -1110,7 +1132,7 @@ local function think(ent, brain, now: number)
 			if ent.using then
 				Objective.stopUse(ent)
 			end
-			local key = Objective.mode .. bomb.state
+			local key = Objective.mode .. bomb.state .. Objective.stage
 			if Objective.mode == "Case" and bomb.carrier and bomb.carrier ~= ent then
 				key ..= bomb.carrier.id .. (now + ent.seed) // 7 -- носильщик идёт, и цель идёт вместе с ним
 			end
@@ -1250,7 +1272,7 @@ local function think(ent, brain, now: number)
 			end
 			follow(ent, brain)
 			unstick(ent, brain, now)
-			local zone = if Objective.mode == "Hold" then "HoldZone" elseif ent.team == "T" then Objective.plan else brain.site
+			local zone = if Objective.mode == "Hold" or Objective.story then "HoldZone" elseif ent.team == "T" then Objective.plan else brain.site
 			brain.rush = mate ~= nil or (duty and bomb.state == "Planted") or now < (brain.fleeUntil or 0)
 			sprint = brain.path ~= nil and (not brain.watching or mate ~= nil) and (mate ~= nil or now < (brain.fleeUntil or 0) or brain.mood == "psycho" or (not World.inZone(zone, ent.root.Position) and ent.stress < 0.5))
 			-- осторожный у врага под боком идёт тихо

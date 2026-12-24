@@ -340,9 +340,33 @@ local function animate(actor, dt: number)
 		elseif stress > 0.62 then
 			-- нервы: сперва сбитое дыхание, на самом краю — смех, спазм или крик
 			local roll = math.random()
-			Audio.voice(char, if stress > 0.88 and roll < 0.2 then "laugh" elseif stress > 0.8 and roll < 0.32 then "gag" elseif stress > 0.8 and roll < 0.42 then "strain" else "panic", if own then 0.5 else 0.8)
+			Audio.voice(char, if stress > 0.88 and roll < 0.18 then "laugh" elseif stress > 0.8 and roll < 0.28 then "gag" elseif stress > 0.8 and roll < 0.36 then "strain" elseif stress > 0.8 and roll < 0.48 then "plead" elseif stress > 0.7 and roll < 0.6 then "sniff" elseif attr("HP") < 45 and roll < 0.7 then "growl" else "panic", if own then 0.5 else 0.8)
 			actor.moanAt = now + 4 + (1 - stress) * 14 + math.random() * 5
+			actor.shaken = true
+		elseif actor.shaken and stress < 0.4 then
+			actor.shaken = nil -- отпустило
+			Audio.voice(char, if math.random() < 0.7 then "exhale" else "sniff", if own then 0.6 else 0.8)
 		end
+	end
+	-- на краю срыва и при смерти чудятся голоса: их слышит только он сам
+	if own and now > (actor.hauntAt or now + 4) and (stress > 0.84 or out) then
+		actor.hauntAt = now + 14 + math.random() * 16
+		Audio.haunt(if stress > 0.95 or out and math.random() < 0.4 then "demon" else "whisper", if out then 1 else 0.75)
+	elseif own and not actor.hauntAt then
+		actor.hauntAt = now + 8
+	end
+end
+
+-- Рвануло среди людей: кричат сразу несколько
+function Characters.outcry(pos: Vector3, radius: number)
+	local n = 0
+	for char, actor in actors do
+		if actor.root.Parent and (char:GetAttribute("HP") or 0) > 0 and (actor.root.Position - pos).Magnitude < radius * 1.3 then
+			n += 1
+		end
+	end
+	if n >= 3 then
+		task.delay(0.35, Audio.many, "crowd", pos + Vector3.new(0, 3, 0), 1)
 	end
 end
 
@@ -434,8 +458,10 @@ function Characters.start()
 		if armored then
 			FX.sparks(pos, -dir)
 		end
-		if char and char.Parent then
-			Wounds.crater(char, part, pos, dir, amount, armored)
+		-- весть о гибели приходит раньше последнего попадания: живое тело уже спрятано, рана нужна на том, что лежит
+		local body = char and (Ragdoll.of(char) or char)
+		if body and body.Parent then
+			Wounds.crater(body, part, pos, dir, amount, armored)
 		end
 		local k = ZONE_FX[zone] or 1
 		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((3 + amount / 7) * k), 9)

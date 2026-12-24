@@ -1,7 +1,14 @@
 -- Свет карты. Ставит его клиент: на одном сервере идёт несколько матчей, и у каждого своё время суток.
 local Lighting = game:GetService("Lighting")
 
+local Config = require(script.Parent.Config)
+
 local Light = {}
+
+-- Насколько на карте ночь: 0 — день, 1 — глухая темнота. По этому же числу хуже видят и боты, см. World.gloom
+function Light.night(clock: number): number
+	return if clock < 12 then math.clamp((6.4 - clock) / 1.4, 0, 1) else math.clamp((clock - 19) / 2, 0, 1)
+end
 
 local function effect(class: string, name: string): any
 	local found = Lighting:FindFirstChild(name)
@@ -20,21 +27,27 @@ local LOBBY_LIGHT = {
 }
 
 function Light.apply(l: any?)
+	-- в меню темнота ни к чему, на ночной карте глаза видят плохо у всех одинаково
+	local night = if l then Light.night(l.ClockTime) * Config.Night.Look else 0
+	local black = Color3.new()
 	l = l or LOBBY_LIGHT
 	Lighting.ClockTime = l.ClockTime
 	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
-	Lighting.Brightness = l.Brightness * 1.15
-	Lighting.Ambient = l.Ambient:Lerp(Color3.new(), 0.18)
-	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(Color3.new(), 0.08)
+	Lighting.Brightness = l.Brightness * 1.15 * (1 - night)
+	Lighting.Ambient = l.Ambient:Lerp(black, 0.18):Lerp(black, night)
+	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(black, 0.08):Lerp(black, night)
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
 	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
 	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела
-	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05)
+	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05) - night * 0.25
 	Lighting.GlobalShadows = true
 	local air = effect("Atmosphere", "Air")
 	for key, value in l.Air do
 		air[key] = value
 	end
+	-- даль тонет в темноте, а не светлеет дымкой
+	air.Density = math.min(0.5, l.Air.Density + night * 0.2)
+	air.Color, air.Decay = l.Air.Color:Lerp(black, night * 1.4), l.Air.Decay:Lerp(black, night * 1.4)
 	local grade = effect("ColorCorrectionEffect", "Grade")
 	grade.TintColor = l.Grade.Tint
 	grade.Contrast = l.Grade.Contrast

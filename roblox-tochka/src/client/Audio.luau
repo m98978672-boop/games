@@ -392,6 +392,39 @@ function Audio.scream(pos: Vector3, loud: number)
 	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 320, min = 26 })
 end
 
+-- Группа записей срыва с точки: общий крик после взрыва
+function Audio.many(kind: string, pos: Vector3, loud: number)
+	local id, pitch, volume = Sounds.mind(kind)
+	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 220, min = 18 })
+end
+
+--[[
+	Голос, которого нет. Слышит его только сам боец, поэтому звук идёт мимо карты, прямо в уши:
+	наплывает, держится несколько секунд и уходит. Два сразу не звучат.
+]]
+local haunted: Sound? = nil
+function Audio.haunt(kind: string, loud: number)
+	if haunted and haunted.Parent then
+		return
+	end
+	local id, pitch, volume = Sounds.mind(kind)
+	local s = Instance.new("Sound")
+	s.Name = "Haunt"
+	s.SoundId = asset(id)
+	s.PlaybackSpeed = pitch * (0.9 + math.random() * 0.14)
+	s.Volume = 0
+	s.SoundGroup = world
+	s.Parent = SoundService
+	s:Play()
+	haunted = s
+	TweenService:Create(s, TweenInfo.new(1.2), { Volume = volume * loud }):Play()
+	task.delay(4 + math.random() * 3, function()
+		TweenService:Create(s, TweenInfo.new(1.6), { Volume = 0 }):Play()
+		task.wait(1.7)
+		s:Destroy()
+	end)
+end
+
 -- Оглушение: 0…1
 function Audio.stun(power: number)
 	deaf = math.max(deaf, power)

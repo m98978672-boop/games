@@ -31,7 +31,9 @@ for _, id in Maps.All do
 	table.insert(PLACES, { Kind = "Map", Id = id, Name = Maps.List[id].Name })
 end
 for _, id in Maps.ModeOrder do
-	table.insert(PLACES, { Kind = "Mode", Id = id, Name = Maps.Modes[id].Name })
+	if id ~= "Story" then -- миссии открыты не всегда, задание могло бы оказаться невыполнимым
+		table.insert(PLACES, { Kind = "Mode", Id = id, Name = Maps.Modes[id].Name })
+	end
 end
 local WAYS = table.clone(PLACES)
 for _, w in { { "Head", "в голову" }, { "Far", "дальше 25 метров" }, { "VeryFar", "дальше 45 метров" }, { "Near", "ближе 5 метров" }, { "Crouch", "сидя" }, { "Prone", "лёжа" }, { "Lean", "выглядывая из-за угла" }, { "Hip", "не целясь" }, { "Wall", "сквозь преграду" }, { "Hurt", "будучи раненым" }, { "Last", "оставшись последним в команде" } } do

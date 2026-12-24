@@ -298,6 +298,7 @@ end)
 
 Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: number?)
 	Remains.blast(pos, radius)
+	Characters.outcry(pos, radius)
 	Water.blast(pos, radius)
 	if kind == "Nade" then
 		FX.frag(pos, radius, seed or 1)

@@ -21,9 +21,11 @@ local V3 = Vector3.new
 local FLESH, RAW, DEEP = Color3.fromRGB(116, 16, 13), Color3.fromRGB(158, 40, 32), Color3.fromRGB(38, 5, 5)
 local BONE = Color3.fromRGB(222, 208, 180)
 local MAX_PART, MAX_BODY, FAR = 4, 14, 130
+local SOAK = Color3.fromRGB(64, 10, 9)
 
 local marks: { [Model]: any } = setmetatable({}, { __mode = "k" }) :: any
 local watched: { [Model]: any } = {}
+local unseen: { [Model]: { any } } = setmetatable({}, { __mode = "k" }) :: any -- раны, которых на живом теле не рисовали: лягут на погибшего
 
 -- Кубик на детали тела. cf — в её системе координат
 local function stick(part: BasePart, size: Vector3, cf: CFrame, color: Color3)
@@ -61,9 +63,50 @@ local function surface(part: BasePart, pos: Vector3, out: Vector3): CFrame
 	return CFrame.lookAt(spot, spot + face) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
 end
 
+--[[
+	Сколько снаряжения лежит поверх этого места. Раньше рана ставилась на само тело и оставалась
+	под бронёй и разгрузкой: попадание было, а видно его не было.
+]]
+local function cover(part: BasePart, at: CFrame): number
+	local body, out, most = part.Parent, at.LookVector, 0
+	if not body then
+		return 0
+	end
+	for _, d in body:GetChildren() do
+		local weld = d:IsA("BasePart") and d.Name ~= "Gore" and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
+		if weld and weld.Part0 == part then
+			local cf = weld.C0 * weld.C1:Inverse()
+			local o, v = cf:PointToObjectSpace(at.Position + out * 0.8), cf:VectorToObjectSpace(-out * 0.8)
+			local half = (d :: BasePart).Size / 2
+			local near, far = 0, 1
+			for _, axis in { "X", "Y", "Z" } do
+				local p, s, h = (o :: any)[axis], (v :: any)[axis], (half :: any)[axis]
+				if math.abs(s) < 1e-5 then
+					if math.abs(p) > h then
+						near = 2
+					end
+				else
+					local a, b = (-h - p) / s, (h - p) / s
+					near, far = math.max(near, math.min(a, b)), math.min(far, math.max(a, b))
+				end
+			end
+			if near > 0 and near <= far then
+				most = math.max(most, 0.8 * (1 - near))
+			end
+		end
+	end
+	return most
+end
+
+local function onTop(part: BasePart, at: CFrame): CFrame
+	return at * CFrame.new(0, 0, -cover(part, at))
+end
+
 local function bone(part: BasePart, at: CFrame, len: number)
 	stick(part, V3(0.1, 0.1, len), at * CFrame.Angles(rng:NextNumber(-0.7, 0.7), rng:NextNumber(-0.7, 0.7), 0) * CFrame.new(0, 0, -len * 0.3), BONE)
 end
+
+local LEG = { LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true, RightLowerLeg = true }
 
 -- Попадание. dir — куда летела пуля
 function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, amount: number, armored: boolean)
@@ -71,10 +114,13 @@ function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, am
 	if not part or not Rig.Sizes[name] or not State.settings.fluids or not Config.Gore.Fluids or amount < 6 then
 		return
 	end
-	if char == State.char and name ~= "LeftUpperLeg" and name ~= "RightUpperLeg" and name ~= "LeftLowerLeg" and name ~= "RightLowerLeg" then
-		return -- своё тело из камеры видно только снизу
-	end
-	if (pos - workspace.CurrentCamera.CFrame.Position).Magnitude > FAR then
+	-- своё тело из камеры видно только снизу, далёкое не видно вовсе. Но погибший покажет все раны
+	if watched[char] and ((char == State.char and not LEG[name]) or (pos - workspace.CurrentCamera.CFrame.Position).Magnitude > FAR) then
+		local list = unseen[char] or {}
+		unseen[char] = list
+		if #list < MAX_BODY then
+			table.insert(list, { name = name, pos = part.CFrame:PointToObjectSpace(pos), dir = part.CFrame:VectorToObjectSpace(dir), amount = amount, armored = armored })
+		end
 		return
 	end
 	local m = marks[char] or { total = 0, part = {}, sum = {} }
@@ -85,27 +131,41 @@ function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, am
 	end
 	m.total += 1
 	m.part[name] = (m.part[name] or 0) + 1
-	local k = math.clamp(0.16 + amount / 190, 0.18, 0.46) * (if armored then 0.7 else 1)
-	local front = surface(part, pos, -dir)
-	stick(part, V3(k * 1.5, k * 1.1, 0.05), front, FLESH)
-	stick(part, V3(k * 0.7, k * 0.6, 0.07), front, DEEP)
+	local k = math.clamp(0.2 + amount / 170, 0.22, 0.52) * (if armored then 0.7 else 1)
+	local front = onTop(part, surface(part, pos, -dir))
+	stick(part, V3(k * 2.3, k * 1.8, 0.05), front, SOAK) -- одежда вокруг намокла
+	stick(part, V3(k * 1.5, k * 1.1, 0.09), front, FLESH)
+	stick(part, V3(k * 0.7, k * 0.6, 0.12), front, DEEP)
 	if armored then
 		return
 	end
 	if amount >= 22 then -- выход больше входа: рваный, с лоскутами
-		local back = surface(part, pos + dir, dir)
-		stick(part, V3(k * 2, k * 1.6, 0.06), back, FLESH)
-		stick(part, V3(k * 1.1, k * 1.2, 0.08), back, DEEP)
-		stick(part, V3(k * 0.6, k * 1.3, 0.05), back * CFrame.new(k * 0.9, 0, -0.06) * CFrame.Angles(0, 0.7, 0), RAW)
+		local back = onTop(part, surface(part, pos + dir, dir))
+		stick(part, V3(k * 2.9, k * 2.4, 0.05), back, SOAK)
+		stick(part, V3(k * 2, k * 1.6, 0.1), back, FLESH)
+		stick(part, V3(k * 1.1, k * 1.2, 0.13), back, DEEP)
+		stick(part, V3(k * 0.6, k * 1.3, 0.05), back * CFrame.new(k * 0.9, 0, -0.08) * CFrame.Angles(0, 0.7, 0), RAW)
 		if m.sum[name] >= 45 and name ~= "Head" then
 			bone(part, back, 0.3)
 		end
 	end
 end
 
+-- Боец погиб, с него снята копия: на неё ложатся и те раны, что при жизни не рисовались
+function Wounds.settle(char: Model, body: Model)
+	for _, w in unseen[char] or {} do
+		local part = body:FindFirstChild(w.name) :: BasePart?
+		if part then
+			Wounds.crater(body, w.name, part.CFrame:PointToWorldSpace(w.pos), part.CFrame:VectorToWorldSpace(w.dir), w.amount, w.armored)
+		end
+	end
+	unseen[char] = nil
+end
+
 -- Грудь вскрыта: полость и рёбра, часть обломана
 local function ribs(torso: BasePart, side: number)
-	local z = torso.Size.Z / 2 * side
+	-- бронежилет не должен закрывать вскрытую грудь
+	local z = (torso.Size.Z / 2 + math.min(0.3, cover(torso, CFrame.lookAt(V3(0, 0.1, torso.Size.Z / 2 * side), V3(0, 0.1, torso.Size.Z * side))))) * side
 	stick(torso, V3(1.25, 1.05, 0.08), CFrame.new(0, 0.08, z), FLESH)
 	stick(torso, V3(1.02, 0.86, 0.12), CFrame.new(0, 0.08, z), DEEP)
 	stick(torso, V3(0.15, 0.8, 0.1), CFrame.new(0, 0.1, z + 0.07 * side), BONE)

@@ -175,19 +175,13 @@ local function send()
 end
 
 local function drawCards()
-	local pool = Maps.pool(picked.mode)
 	local list = {}
-	if not Maps.Modes[picked.mode].Pool then
-		for _, id in Maps.Film do
-			if filmLeft(id) > 0 then
-				table.insert(list, id)
-			else
-				wanted()[id] = nil
-			end
+	for _, id in Maps.pool(picked.mode) do
+		if not Maps.get(id).Film or filmLeft(id) > 0 then
+			table.insert(list, id)
+		else
+			wanted()[id] = nil
 		end
-	end
-	for _, id in pool do
-		table.insert(list, id)
 	end
 	local sign = table.concat(list, ",")
 	if play.sign == sign then
@@ -252,8 +246,8 @@ local function buildPlay()
 		end)
 		UI.box(b, 0, 71, 176, 5, { Name = "Mark", BackgroundColor3 = C.T })
 		UI.text(b, 14, 8, 150, 32, def.Name, 25, { FontFace = F.bold, TextTruncate = Enum.TextTruncate.AtEnd })
-		UI.text(b, 14, 40, 80, 24, def.Tag, 18, { TextColor3 = C.dim })
-		play.modes[id] = { b = b, n = UI.text(b, 94, 40, 68, 24, "", 18, { FontFace = F.mono, TextColor3 = C.T, TextXAlignment = Enum.TextXAlignment.Right }) }
+		local tag = UI.text(b, 14, 40, 80, 24, def.Tag, 18, { TextColor3 = C.dim })
+		play.modes[id] = { b = b, tag = tag, n = UI.text(b, 94, 40, 68, 24, "", 18, { FontFace = F.mono, TextColor3 = C.T, TextXAlignment = Enum.TextXAlignment.Right }) }
 	end
 
 	-- карты
@@ -382,6 +376,14 @@ local function stepPlay()
 		end
 		item.n.Text = tostring(n)
 		item.n.TextColor3 = if n > 0 then C.T else C.dim
+		if id == "Story" then -- миссии открыты не всегда: вкладка сама говорит, что пора
+			local open = false
+			for _, map in Maps.Film do
+				open = open or filmLeft(map) > 0
+			end
+			item.tag.Text = Lang.t(if open then "открыта" else "закрыта")
+			item.tag.TextColor3 = if open then C.red else C.dim
+		end
 	end
 	local chosen = 0
 	for id, card in play.cards do
@@ -400,7 +402,7 @@ local function stepPlay()
 		end
 	end
 	play.about.Text = Lang.t(def.Info)
-	play.head.Text = if chosen > 0 then Lang.f("Выбрано карт: %d", chosen) else Lang.t("Карты: подойдёт любая")
+	play.head.Text = if chosen > 0 then Lang.f("Выбрано карт: %d", chosen) elseif picked.mode == "Story" and play.sign == "" then Lang.t("Редкие карты появятся сами, на 25 минут") else Lang.t("Карты: подойдёт любая")
 	paint(play.any, chosen == 0)
 	for id, b in play.sides do
 		paint(b, id == picked.team)

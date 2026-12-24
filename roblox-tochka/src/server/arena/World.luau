@@ -4,6 +4,8 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Room = require(script.Parent.Room)
 local Maps = require(Shared.Maps)
+local Light = require(Shared.Light)
+local Sounds = require(Shared.Sounds)
 local Bullets = require(script.Parent.Bullets)
 local Smash = require(script.Parent.Smash)
 local Tanks = require(script.Parent.Tanks)
@@ -15,7 +17,10 @@ World.model = nil :: Model?
 World.zones = {} :: { [string]: { cf: CFrame, size: Vector3 } }
 World.dark = {} :: { Vector3 } -- середины участков, где свет не горит
 local DARK = 30
+local night = 0
+local lights = {} :: { any }
 World.spawns = { T = {}, G = {} } :: { [string]: { CFrame } }
+local boxes = {} :: { BasePart } -- музыкальные коробки
 
 --[[
 	Фонари стоят часто, и под соседними лампами свет складывался: стена рядом с ними на экране
@@ -45,6 +50,7 @@ function World.unload()
 	if World.model then
 		World.model:Destroy()
 		Tanks.clear()
+		table.clear(boxes)
 		World.model = nil
 	end
 	Nav.clear()
@@ -97,6 +103,95 @@ function World.isDark(pos: Vector3): boolean
 	return false
 end
 
+--[[
+	Музыкальная коробка: магнитола на ящике у каждой базы. Песня и время её начала — атрибуты, поэтому
+	все рядом слышат одно и то же место; дальше песни меняются сами, см. Radio у клиента.
+]]
+local function musicBox(model: Instance, spawns: { CFrame }, ignore: RaycastParams)
+	if #spawns == 0 then
+		return
+	end
+	local mid = Vector3.zero
+	for _, cf in spawns do
+		mid += cf.Position / #spawns
+	end
+	mid += Vector3.new(0, 3, 0) -- метки стоят на самом полу
+	-- свободное место у края базы: видно от неё, стоит на том же полу и никому не мешает встать
+	local spot, look = nil, nil
+	for i = 0, 63 do
+		local a, r = i * 2.4, 7 + i * 0.35
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local p = mid + dir * r
+		local down = workspace:Raycast(p, Vector3.new(0, -7, 0), ignore)
+		if not down or down.Normal.Y < 0.95 or down.Instance.Size.X < 6 or workspace:Raycast(mid, dir * (r + 3), ignore) or workspace:Raycast(mid - Vector3.new(0, 1.8, 0), dir * (r + 3), ignore) then
+			continue
+		end
+		local free = true
+		for _, cf in spawns do
+			local gap = cf.Position - p
+			free = free and Vector3.new(gap.X, 0, gap.Z).Magnitude > 5
+		end
+		if free then
+			spot, look = down.Position, dir
+			break
+		end
+	end
+	if not spot then
+		return
+	end
+	local base = CFrame.lookAt(spot, spot - look)
+	local box = Instance.new("Model")
+	box.Name = "Music"
+	local function part(name: string, size: Vector3, at: CFrame, color: Color3, material: Enum.Material, solid: boolean): Part
+		local p = Instance.new("Part")
+		p.Name, p.Size, p.CFrame, p.Color, p.Material = name, size, base * at, color, material
+		p.Anchored, p.CanCollide, p.CanTouch = true, solid, false
+		p.CanQuery = solid
+		p.Parent = box
+		return p
+	end
+	local dark, metal = Color3.fromRGB(34, 35, 38), Color3.fromRGB(150, 152, 156)
+	part("Crate", Vector3.new(3.4, 1.7, 1.9), CFrame.new(0, 0.85, 0), Color3.fromRGB(104, 82, 56), Enum.Material.WoodPlanks, true)
+	local body = part("MusicBox", Vector3.new(2.8, 1.4, 0.9), CFrame.new(0, 2.4, 0), dark, Enum.Material.SmoothPlastic, true)
+	part("Deck", Vector3.new(0.8, 0.5, 0.06), CFrame.new(0, 2.25, -0.47), metal, Enum.Material.Metal, false)
+	part("Dial", Vector3.new(0.9, 0.16, 0.06), CFrame.new(0, 2.8, -0.47), Color3.fromRGB(255, 176, 84), Enum.Material.Neon, false)
+	part("Handle", Vector3.new(2, 0.14, 0.2), CFrame.new(0, 3.35, 0), metal, Enum.Material.Metal, false)
+	for _, x in { -0.93, 0.93 } do
+		part("Post", Vector3.new(0.14, 0.3, 0.2), CFrame.new(x, 3.2, 0), metal, Enum.Material.Metal, false)
+		for _, ring in { { 0.86, metal, -0.46 }, { 0.68, Color3.fromRGB(16, 16, 18), -0.5 } } do
+			local cone = part("Speaker", Vector3.new(0.1, ring[1], ring[1]), CFrame.new(x, 2.4, ring[3]) * CFrame.Angles(0, math.pi / 2, 0), ring[2], Enum.Material.SmoothPlastic, false)
+			cone.Shape = Enum.PartType.Cylinder
+		end
+	end
+	body:SetAttribute("Song", math.random(1, #Sounds.Box))
+	body:SetAttribute("At", workspace:GetServerTimeNow())
+	body:SetAttribute("On", true)
+	box.Parent = model
+	table.insert(boxes, body)
+end
+
+-- F рядом с коробкой: следующая песня, а замолчавшая — снова играет
+local tunedAt = 0
+function World.nextSong(pos: Vector3): boolean
+	for _, body in boxes do
+		if (body.Position - pos).Magnitude < 7 and os.clock() > tunedAt then
+			tunedAt = os.clock() + 0.6
+			if body:GetAttribute("On") then
+				body:SetAttribute("Song", Sounds.boxSong(body, workspace:GetServerTimeNow()) % #Sounds.Box + 1)
+			end
+			body:SetAttribute("At", workspace:GetServerTimeNow())
+			body:SetAttribute("On", true)
+			return true
+		end
+	end
+	return false
+end
+
+-- Выстрел по коробке её глушит
+Bullets.tuned = function(part: BasePart)
+	part:SetAttribute("On", false)
+end
+
 function World.load(id: string)
 	World.unload()
 	local source = ServerStorage:WaitForChild("Maps"):FindFirstChild(id)
@@ -128,11 +223,26 @@ function World.load(id: string)
 		blackout(model, Maps.get(id).Dark)
 	end
 	calmLamps(model)
+	night = Light.night(Maps.get(id).Light.ClockTime)
+	table.clear(lights)
+	for _, d in model:GetDescendants() do
+		if d:IsA("PointLight") and d.Parent and d.Parent:IsA("BasePart") then
+			table.insert(lights, { light = d, pos = d.Parent.Position, range = d.Range })
+		end
+	end
 	model.Parent = Room.model
 	Smash.scan(model)
 	Tanks.scan(model)
 	World.model = model
 	World.id = id
+	table.clear(boxes)
+	if Maps.get(id).Main ~= "Duel" then -- в дуэли слушают шаги
+		local ignore = RaycastParams.new()
+		ignore.FilterType = Enum.RaycastFilterType.Exclude
+		ignore.FilterDescendantsInstances = { Room.Characters :: Instance, markers :: Instance }
+		musicBox(model, World.spawns.T, ignore)
+		musicBox(model, World.spawns.G, ignore)
+	end
 	-- сетка для ботов строится, пока идёт загрузка
 	local seeds = {}
 	for _, side in World.spawns do
@@ -150,6 +260,25 @@ function World.inZone(name: string, pos: Vector3): boolean
 	end
 	local p = zone.cf:PointToObjectSpace(pos)
 	return math.abs(p.X) <= zone.size.X / 2 and math.abs(p.Z) <= zone.size.Z / 2 and math.abs(p.Y) <= zone.size.Y / 2 + 1
+end
+
+--[[
+	Темно ли в точке: 0 — видно как днём, 1 — ничего не разобрать. Ночь темна везде, кроме пятен
+	под горящими лампами; разбитая лампа света не даёт. Участки без света темны и на дневной карте.
+]]
+function World.gloom(pos: Vector3): number
+	local dark = if World.isDark(pos) then math.max(night, 0.8) else night
+	if dark <= 0 then
+		return 0
+	end
+	local lit = 0
+	for _, lamp in lights do
+		local gap = (lamp.pos - pos).Magnitude
+		if gap < lamp.range and lamp.light.Enabled and lamp.light.Parent then
+			lit = math.max(lit, (1 - gap / lamp.range) * 1.5 * math.min(1, lamp.light.Brightness))
+		end
+	end
+	return dark * (1 - math.min(1, lit))
 end
 
 -- Случайная точка внутри зоны, k — какую её долю использовать

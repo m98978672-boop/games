@@ -14,6 +14,7 @@ local ViewModel = require(script.Parent.ViewModel)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Movement = require(script.Parent.Movement)
 local Trail = require(script.Parent.Trail)
+local Radio = require(script.Parent.Radio)
 local Carry = require(script.Parent.Carry)
 local Yield = require(script.Parent.Yield)
 local Lang = require(Shared.Lang)
@@ -47,6 +48,15 @@ local function buildTop()
 	top.goal = UI.text(f, 0, 50, 640, 26, "", 21, { TextXAlignment = MID, TextColor3 = C.dim })
 	top.bar = UI.box(f, 190, 82, 260, 6, { BackgroundColor3 = Color3.fromRGB(20, 22, 21), BackgroundTransparency = 0.3 })
 	top.fill = UI.box(top.bar, 0, 0, 0, 6, { BackgroundColor3 = C.T })
+end
+
+-- Сколько метров до точки и куда повернуться
+local function bearing(pos: Vector3): (number, string)
+	local gap = pos - (State.root :: BasePart).Position
+	local side = Vector3.new(gap.X, 0, gap.Z)
+	local look = workspace.CurrentCamera.CFrame
+	local turn = math.atan2(look.RightVector:Dot(side), Vector3.new(look.LookVector.X, 0, look.LookVector.Z):Dot(side))
+	return side.Magnitude * 0.28, ({ "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" })[math.floor(turn / (math.pi / 4) + 0.5) % 8 + 1]
 end
 
 local function stepTop()
@@ -85,14 +95,29 @@ local function stepTop()
 			local pos, who = match:GetAttribute("BombPos"), match:GetAttribute("BombTeam") or ""
 			local root = State.root
 			if pos and root then
-				local gap = pos - root.Position
-				local side = Vector3.new(gap.X, 0, gap.Z)
-				local look = workspace.CurrentCamera.CFrame
-				-- стрелка показывает, куда повернуться
-				local turn = math.atan2(look.RightVector:Dot(side), Vector3.new(look.LookVector.X, 0, look.LookVector.Z):Dot(side))
-				local arrow = ({ "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" })[math.floor(turn / (math.pi / 4) + 0.5) % 8 + 1]
+				local meters, arrow = bearing(pos)
 				local mine = State.char and State.char:GetAttribute("Bomb")
-				text = if mine then Lang.t("Портфель у вас: несите на свою базу") else Lang.f("%s: %d м %s", Lang.t(if who == "" then "Портфель на земле" elseif who == State.team() then "Портфель несут свои" else "Портфель у врага"), side.Magnitude * 0.28, arrow)
+				text = if mine then Lang.t("Портфель у вас: несите на свою базу") else Lang.f("%s: %d м %s", Lang.t(if who == "" then "Портфель на земле" elseif who == State.team() then "Портфель несут свои" else "Портфель у врага"), meters, arrow)
+			end
+		elseif mode.Id == "Story" then
+			local map = Maps.get(match:GetAttribute("Map"))
+			local n = match:GetAttribute("Stage") or 0
+			local step = map and map.Story and map.Story[n]
+			if step then
+				local mine = State.char and State.char:GetAttribute("Bomb")
+				-- портфель на земле — ведём к нему, несут — туда, куда его ждут
+				local pos = if bomb == "Dropped" or bomb == "Carried" and State.team() == "G" then match:GetAttribute("BombPos") else match:GetAttribute("Goal")
+				text = Lang.f("%d/%d · %s", n, #map.Story, Lang.t(if mine then "Портфель у вас: несите к цели" elseif State.team() == "G" then step.Stop else step.Do))
+				if pos and State.root then
+					text ..= Lang.f(": %d м %s", bearing(pos))
+				end
+				local back = match:GetAttribute("Wave" .. State.team()) or 0
+				if not State.alive and back > 0 then
+					text = Lang.f("Вы вернётесь через %s", UI.clock(back - State.now()))
+				end
+				if step.At then
+					bar = match:GetAttribute("Hold") or 0
+				end
 			end
 		elseif mode.Id == "War" then
 			local waves, at = match:GetAttribute("Waves") or 0, match:GetAttribute("WaveAt") or 0
@@ -490,7 +515,7 @@ local function stepUse()
 		elseif phase == "Live" then
 			local bomb = match:GetAttribute("Bomb")
 			local body = Carry.target()
-			if char:GetAttribute("Bomb") and onSite() then
+			if char:GetAttribute("Bomb") and match:GetAttribute("Mode") ~= "Story" and match:GetAttribute("Mode") ~= "Case" and onSite() then
 				text = "Держите F, чтобы заложить заряд"
 			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
 				text = "Держите F, чтобы обезвредить"
@@ -506,6 +531,11 @@ local function stepUse()
 					text = Lang.f("F — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
 				elseif Trail.active() then
 					text = "Товарищ ранен: идите по стрелкам"
+				elseif State.root then
+					local song, silent = Radio.near(State.root.Position)
+					if song then
+						text = if silent then "F — включить музыку" else Lang.f("%s. F — следующая песня", song)
+					end
 				end
 			end
 		end

@@ -118,12 +118,11 @@ local function sane(player: Player, mode: any, maps: any, team: any, code: any):
 	end
 	local pool = {}
 	for _, id in Maps.pool(mode) do
-		pool[id] = true
+		pool[id] = def.Pool ~= "Film" or Films.open(player, id) or nil
 	end
-	if not def.Pool then
-		for _, id in Maps.Film do
-			pool[id] = Films.open(player, id) or nil
-		end
+	if next(pool) == nil then
+		Net.to(player, "Announce", "Миссии сейчас закрыты", "Карты по мотивам кино появляются сами, на 25 минут", "Deny")
+		return nil
 	end
 	local picked, any = {}, false
 	if type(maps) == "table" then
@@ -140,7 +139,7 @@ local function sane(player: Player, mode: any, maps: any, team: any, code: any):
 	end
 	return {
 		mode = mode,
-		maps = if any then picked else nil,
+		maps = if any then picked elseif def.Pool == "Film" then pool else nil, -- закрытую миссию случай выбрать не должен
 		team = if team == "T" or team == "G" then team else "Auto",
 		code = if type(code) == "string" and mode == "Duel" then code:lower():gsub("%s", ""):sub(1, 40) else "",
 		at = workspace:GetServerTimeNow(),
@@ -150,24 +149,13 @@ end
 
 -- Карта, на которой согласны больше всего ждущих. Без пожеланий — случайная
 local function bestMap(mode: string, group: { Player }): (string?, { Player })
-	local pool = table.clone(Maps.pool(mode))
-	if not Maps.Modes[mode].Pool then
-		for _, id in Maps.Film do -- кино — только если его выбрали нарочно
-			for _, p in group do
-				local s = seeks[p]
-				if s.maps and s.maps[id] then
-					table.insert(pool, id)
-					break
-				end
-			end
-		end
-	end
+	local pool = Maps.pool(mode)
 	local best, most, fans = {}, 0, {}
 	for _, id in pool do
 		local n, own = 0, {}
 		for _, p in group do
 			local s = seeks[p]
-			if likes(s, id) and (s.maps or not table.find(Maps.Film, id)) then
+			if likes(s, id) then
 				n += if s.maps then 1.01 else 1
 				table.insert(own, p)
 			end

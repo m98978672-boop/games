@@ -1271,6 +1271,59 @@ if process.args[7] == "care" then
 			end
 		end
 		check("раны остались на теле убитого", bits > 5, bits)
+		-- тело получает рану уже мёртвым, и при переноске она едет вместе с ним
+		local Ragdoll, Wounds = clientRequire(clientFolder:FindFirstChild("Ragdoll")), clientRequire(clientFolder:FindFirstChild("Wounds"))
+		local body = Ragdoll.of(who.char) or Ragdoll.bodies[#Ragdoll.bodies]
+		local had = #body:GetChildren()
+		Wounds.crater(body, "LeftLowerLeg", body.LeftLowerLeg.Position, Vector3.new(0, 0, 1), 40, false)
+		local fresh = body:GetChildren()[had + 1]
+		check("рана ложится и на мёртвое тело", fresh ~= nil and fresh.Name == "Gore", #body:GetChildren() - had)
+		if fresh then
+			Ragdoll.place(body, body.UpperTorso.CFrame + Vector3.new(30, 0, 0), {}, 1)
+			local far = 0
+			for _, d in body:GetChildren() do
+				local weld = d:IsA("BasePart") and d.Name == "Gore" and d:FindFirstChildOfClass("Weld")
+				if weld and weld.Part0 then
+					far = math.max(far, (d.Position - weld.Part0.Position).Magnitude)
+				end
+			end
+			check("раны едут вместе с телом", far < 3, far)
+		end
+	end
+
+	-- музыкальная коробка
+	do
+		local Sounds = serverRequire(shared:FindFirstChild("Sounds"))
+		local World = server.World
+		local list = {}
+		for _, d in World.model:GetDescendants() do
+			if d.Name == "MusicBox" then
+				table.insert(list, d)
+			end
+		end
+		check("коробка стоит у обеих баз", #list == 2, #list)
+		local box = list[1]
+		local song = box and Sounds.boxSong(box, Engine.workspace:GetServerTimeNow())
+		check("далеко от коробки ничего не переключить", not World.nextSong(box.Position + Vector3.new(30, 0, 0)))
+		check("F включает следующую песню", World.nextSong(box.Position) and Sounds.boxSong(box, Engine.workspace:GetServerTimeNow()) == song % #Sounds.Box + 1)
+		local stand = CFrame.new(box.Position + box.CFrame.LookVector * 4 + Vector3.new(0, 1, 0))
+		local function here() -- античит вернул бы назад
+			me.root.CFrame = stand
+		end
+		run(1.5, here)
+		local sound = box:FindFirstChild("Radio")
+		check("песня слышна, подсказка на экране", sound and sound.Volume > 0 and texts("следующая песня"), sound and sound.Volume)
+		serverRequire(serverFolder.Hall1:FindFirstChild("Bullets")).tuned(box)
+		run(1, here)
+		check("выстрел глушит коробку", sound and sound.Volume == 0 and texts("включить музыку"))
+		local ids, n = {}, 0
+		for _, kind in Sounds.Mind do
+			for _, id in kind[2] do
+				n += if ids[id] then 0 else 1
+				ids[id] = true
+			end
+		end
+		check("записей боли и срыва", n >= 263, n)
 	end
 
 	-- сошки: лёжа, по L
@@ -1512,6 +1565,13 @@ while Engine.time < limit do
 			dumped.live = true
 			fs.writeFile(DUMP .. "-live.json", serde.encode("json", dump.gui(playerGui)))
 			fs.writeFile(DUMP .. "-live3d.json", serde.encode("json", dump.world(Engine)))
+		end
+	end
+	local stage = match:GetAttribute("Stage") or 0
+	if stage ~= seen.stage then -- миссия: видно, до какого шага дошли
+		seen.stage = stage
+		if stage > 1 then
+			print(("    шаг %d на %.0f с, живых %d/%d"):format(stage, live, match:GetAttribute("AliveT"), match:GetAttribute("AliveG")))
 		end
 	end
 	if phase ~= lastPhase then

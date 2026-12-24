@@ -1,6 +1,8 @@
 --[[
 	Двенадцать карт. Сама геометрия лежит в ServerStorage.Maps — её можно править прямо в Studio.
 	Dark — сколько участков на ночной карте остаются без света.
+	Story — шаги миссии. At и Time — занять место и продержаться столько секунд, Bag и To — взять портфель
+	здесь и донести туда. Do — задание мятежникам, Stop — правительству, Win — чем кончилось дело.
 	Main — режим, под который карта строилась; остальные режимы тоже работают на каждой.
 ]]
 local Maps = {}
@@ -23,9 +25,10 @@ Maps.Modes = {
 	Case = { Id = "Case", Name = "Документы", Tag = "5 на 5", Info = "Посреди карты лежит портфель с бумагами. Обе команды хотят одного: унести его на свою базу." },
 	Duel = { Id = "Duel", Name = "Дуэль", Tag = "1 на 1", Pool = "Duel", Info = "Один на один с другом: назовите ему слово, и вы встретитесь. До пяти побед.", Rule = "Elim", Size = 1, Wins = 5, Swap = 4, Time = 90 },
 	War = { Id = "War", Name = "Война", Tag = "20 на 20", Pool = "War", Open = true, Info = "Раунд — полчаса, до трёх побед, карта остаётся разбитой. Павшие возвращаются каждые пять минут, после середины раунда — один раз, потом никого. Высота в центре решает, если никто не лёг.", Size = 20, Wins = 3, Swap = 2, Time = 1800, Waves = { 300, 600, 900, 1500 }, DroneEvery = 300, Drones = true },
+	Story = { Id = "Story", Name = "Миссия", Tag = "5 на 5", Pool = "Film", Info = "Редкие карты по мотивам кино. Мятежники делают дело в три шага, правительство срывает. До последнего шага павшие возвращаются.", Wins = 3, Swap = 2, Time = 180 },
 	Elim = { Id = "Elim", Name = "Ликвидация", Tag = "5 на 5", Info = "Без точек. Раунд берёт команда, у которой остались живые." },
 }
-Maps.ModeOrder = { "Bomb", "Hold", "Elim", "Case", "Duel", "Siege", "War" }
+Maps.ModeOrder = { "Bomb", "Story", "Hold", "Elim", "Case", "Duel", "Siege", "War" }
 
 Maps.Order = { "Yard", "Roadside", "Sandstone", "Foundry", "Metro", "Harbor", "Polar", "Caravan", "Depot", "School", "Market", "Hospital", "Dacha", "Mall" }
 Maps.Big = { "District", "Airfield", "Village", "Plant" } -- 15 на 15
@@ -37,7 +40,7 @@ for _, id in Maps.Big do
 	table.insert(Maps.All, id)
 end
 
--- Карты режима. Кино сюда не входит: оно доступно не всегда
+-- Карты режима. Кино открыто не всегда: кому и когда, решает Films
 function Maps.pool(mode: string): { string }
 	local def = Maps.Modes[mode]
 	return if def and def.Pool then (Maps :: any)[def.Pool] else Maps.Order
@@ -244,7 +247,12 @@ Maps.List = {
 	},
 	Boomer = {
 		Name = "Бумер", Info = "Ночная трасса, мокрый асфальт, придорожное кафе и пост. Чёрная машина стоит с включёнными фарами.",
-		Main = "Bomb", Ambient = "Arctic", Weather = "Snow", Reverb = "Plain", Dark = 3, Film = true, Music = "Boomer",
+		Main = "Story", Ambient = "Arctic", Weather = "Snow", Reverb = "Plain", Dark = 3, Film = true, Music = "Boomer",
+		Story = { Win = "Бумер ушёл в ночь",
+			{ At = "HoldZone", Time = 12, Do = "Заведите чёрную машину", Stop = "Не дайте завести чёрную машину" },
+			{ Bag = "SiteA", To = "HoldZone", Do = "Заберите портфель на стоянке фур и несите в машину", Stop = "Не дайте донести портфель до машины" },
+			{ At = "SiteB", Time = 10, Do = "Откройте дорогу: займите пост ДПС", Stop = "Удержите пост ДПС" },
+		},
 		Arms = { "KEDR", "MC21", "OBREZ", "AKM", "AK74", "SKS", "MOSIN", "RPK", "PM", "GLOCK", "TT", "APS" },
 		Light = {
 			ClockTime = 23.4, Brightness = 0.8, Ambient = rgb(46, 54, 70), OutdoorAmbient = rgb(56, 66, 88), Exposure = 0.4,
@@ -254,7 +262,12 @@ Maps.List = {
 	},
 	Brat = {
 		Name = "Брат", Info = "Питер девяностых: канал в граните, дворы, трамвай, барахолка и клуб в бывшем цеху.",
-		Main = "Bomb", Ambient = "Harbor", Weather = "Rain", Reverb = "City", Film = true, Music = "Brat",
+		Main = "Story", Ambient = "Harbor", Weather = "Rain", Reverb = "City", Film = true, Music = "Brat",
+		Story = { Win = "Свои отбились, долг закрыт",
+			{ At = "SiteA", Time = 12, Do = "Перетряхните барахолку: ищите тайник", Stop = "Не подпускайте их к барахолке" },
+			{ Bag = "SiteB", To = "SiteA", Do = "Заберите портфель в клубе и верните на барахолку", Stop = "Не дайте вынести портфель из клуба" },
+			{ At = "HoldZone", Time = 10, Do = "Удержите мост, пока не подойдёт трамвай", Stop = "Перекройте мост" },
+		},
 		Arms = { "PPSH", "PPS", "MC21", "OBREZ", "AKM", "MOSIN", "SKS", "DP", "PM", "GLOCK", "TT", "M9" },
 		Light = {
 			ClockTime = 8.2, Brightness = 1.5, Ambient = rgb(88, 90, 86), OutdoorAmbient = rgb(116, 118, 112), Exposure = 0.15,
@@ -264,7 +277,12 @@ Maps.List = {
 	},
 	Brigada = {
 		Name = "Бригада", Info = "Московская окраина: казино, качалка, автосалон, стройка и ларьки. Вечер, когда делят район.",
-		Main = "Hold", Ambient = "Harbor", Weather = "None", Reverb = "City", Film = true, Music = "Brigada",
+		Main = "Story", Ambient = "Harbor", Weather = "None", Reverb = "City", Film = true, Music = "Brigada",
+		Story = { Win = "Район за бригадой",
+			{ At = "SiteA", Time = 10, Do = "Соберите своих в качалке", Stop = "Разгоните сходку в качалке" },
+			{ At = "HoldZone", Time = 14, Do = "Вскройте сейф в казино", Stop = "Защитите сейф в казино" },
+			{ Bag = "HoldZone", To = "SiteB", Do = "Отвезите портфель из казино в автосалон", Stop = "Не пустите портфель в автосалон" },
+		},
 		Arms = { "KEDR", "MP5", "M870", "OBREZ", "AKM", "AK74", "VAL", "SVD", "SKS", "RPK", "PM", "GLOCK", "TT", "APS", "DEAGLE" },
 		Light = {
 			ClockTime = 17.9, Brightness = 1.9, Ambient = rgb(92, 78, 72), OutdoorAmbient = rgb(122, 100, 90), Exposure = 0.12,

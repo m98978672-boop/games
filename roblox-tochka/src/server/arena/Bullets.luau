@@ -31,6 +31,8 @@ local FALLOFF = {
 Bullets.broke = function(_ent) end -- пуля что-то разбила
 Bullets.struck = function(_part: Instance, _by) end -- пуля попала в дрон, см. Drones
 
+Bullets.tuned = function(_part: BasePart) end -- пуля попала в музыкальную коробку, см. World
+
 local active = {}
 
 local params = RaycastParams.new()
@@ -125,6 +127,9 @@ local function advance(b, dt: number)
 			b.dead = true
 			return
 		elseif wall then
+			if wall.Instance.Name == "MusicBox" then
+				Bullets.tuned(wall.Instance)
+			end
 			local force = b.def.Damage * b.energy
 			local vessel = Tanks.of(wall.Instance)
 			if Smash.hit(wall.Instance, wall.Position, dir, force) then

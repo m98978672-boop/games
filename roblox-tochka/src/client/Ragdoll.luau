@@ -19,7 +19,35 @@ local Ragdoll = {}
 local rng = Random.new()
 local bodies = {}
 Ragdoll.bodies = bodies
-local gears = setmetatable({}, { __mode = "k" }) -- тело → снаряжение и к чему оно пристёгнуто
+local gears = setmetatable({}, { __mode = "k" }) -- тело → снаряжение и раны и к чему они пристёгнуты
+local copies: { [Model]: Model } = setmetatable({}, { __mode = "k" }) :: any -- боец → его тело
+
+--[[
+	Список собирается заново, как только на теле прибавилось деталей. Раньше он снимался один раз,
+	в миг гибели: раны, полученные уже телом, в него не попадали и при переноске висели на старом месте.
+]]
+local function gearOf(body: Model)
+	local kids = body:GetChildren()
+	local have = gears[body]
+	if have and have.count == #kids then
+		return have
+	end
+	have = { count = #kids }
+	for _, d in kids do
+		local weld = d:IsA("BasePart") and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
+		if weld and weld.Part0 then
+			table.insert(have, { part = d, limb = weld.Part0, weld = weld, cf = weld.C0 * weld.C1:Inverse() })
+		end
+	end
+	gears[body] = have
+	return have
+end
+
+-- Тело, которое осталось от этого бойца
+function Ragdoll.of(char: Model): Model?
+	local body = copies[char]
+	return if body and body.Parent then body else nil
+end
 
 local trail
 
@@ -316,14 +344,8 @@ function Ragdoll.make(char: Model, info)
 		end
 	end
 
-	local gear = {}
-	for _, d in body:GetChildren() do
-		local weld = d:IsA("BasePart") and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
-		if weld and weld.Part0 then
-			table.insert(gear, { part = d, limb = weld.Part0, cf = weld.C0 * weld.C1:Inverse() })
-		end
-	end
-	gears[body] = gear
+	copies[char] = body
+	Wounds.settle(char, body)
 	body.Parent = FX.Folder
 	for _, d in body:GetChildren() do
 		if d:IsA("BasePart") then
@@ -396,8 +418,8 @@ function Ragdoll.place(body: Model, at: CFrame, pose: { [string]: CFrame }, k: n
 			part.CFrame = part.CFrame:Lerp(at * cf, k)
 		end
 	end
-	for _, g in gears[body] or {} do
-		if g.part.Parent and g.limb.Parent then
+	for _, g in ipairs(gearOf(body)) do
+		if g.part.Parent and g.limb.Parent and g.weld.Parent then
 			g.part.CFrame = g.limb.CFrame * g.cf
 		end
 	end
