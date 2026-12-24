@@ -215,7 +215,9 @@ function Steer.turn(ent, brain, dt: number, top: number)
 	brain.pitch += brain.nod * dt
 	local align = ent.align
 	if align then
-		align.Enabled = true
+		if not align.Enabled then
+			align.Enabled = true
+		end
 		align.CFrame = CFrame.Angles(0, brain.yaw, 0)
 	end
 end

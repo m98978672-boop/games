@@ -472,6 +472,7 @@ function Nav.path(from: Vector3, to: Vector3, trip: Trip?): { Vector3 }?
 	local gx, gz = px[goal], pz[goal]
 	local seed = o.seed or 0
 	local avoid = o.avoid
+	local taste: { [number]: number } = {}
 	local open: { [number]: { number } } = {}
 	local function guess(id: number): number
 		local a, b = math.abs(px[id] - gx) / cell, math.abs(pz[id] - gz) / cell
@@ -515,8 +516,15 @@ function Nav.path(from: Vector3, to: Vector3, trip: Trip?): { Vector3 }?
 				end
 				if seed > 0 then
 					-- районы карты каждый бот оценивает по-своему: одному ближе переулок, другому площадь
-					local h = math.sin((px[next] // 14) * 12.9 + (pz[next] // 14) * 78.2 + seed) * 4375.5
-					c += math.floor((h - math.floor(h)) * 9)
+					local qx, qz = px[next] // 14, pz[next] // 14
+					local key = qx * 8192 + qz
+					local add = taste[key]
+					if not add then
+						local h = math.sin(qx * 12.9 + qz * 78.2 + seed) * 4375.5
+						add = math.floor((h - math.floor(h)) * 9)
+						taste[key] = add
+					end
+					c += add
 				end
 				if avoid then
 					for _, a in avoid do

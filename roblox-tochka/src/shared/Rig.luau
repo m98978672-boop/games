@@ -85,6 +85,8 @@ local function gear(char: Model, to: string, name: string, size: Vector3, cf: CF
 	part.CanTouch = false
 	part.CanQuery = false
 	part.Massless = true
+	-- тень дают тело, каска и жилет: пуговицам и карманам она не видна, а движущаяся тень дорога для видеокарты
+	part.CastShadow = math.max(size.X, size.Y, size.Z) >= 1.15
 	part.CFrame = base.CFrame * cf
 	part:SetAttribute("Gear", true)
 	local weld = Instance.new("Weld")

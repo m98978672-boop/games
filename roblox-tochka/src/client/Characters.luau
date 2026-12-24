@@ -457,7 +457,7 @@ local function animate(actor, dt: number)
 		elseif stress > 0.62 then
 			-- нервы: сперва сбитое дыхание, на самом краю — смех, спазм или крик
 			local roll = math.random()
-			Audio.voice(char, if stress > 0.88 and roll < 0.18 then "laugh" elseif stress > 0.8 and roll < 0.28 then "gag" elseif stress > 0.8 and roll < 0.36 then "strain" elseif stress > 0.8 and roll < 0.48 then "plead" elseif stress > 0.7 and roll < 0.6 then "sniff" elseif attr("HP") < 45 and roll < 0.7 then "growl" else "panic", if own then 0.5 else 0.8)
+			Audio.voice(char, if stress > 0.88 and roll < 0.18 then "laugh" elseif stress > 0.8 and roll < 0.28 then "gag" elseif stress > 0.8 and roll < 0.36 then "strain" elseif stress > 0.7 and roll < 0.6 then "sniff" elseif attr("HP") < 45 and roll < 0.7 then "growl" else "panic", if own then 0.5 else 0.8)
 			actor.moanAt = now + 4 + (1 - stress) * 14 + math.random() * 5
 			actor.shaken = true
 		elseif actor.shaken and stress < 0.4 then
@@ -508,9 +508,33 @@ function Characters.muzzle(char: Model): CFrame?
 	return if spot then spot.WorldCFrame else nil
 end
 
+--[[
+	Зрачки, пуговицы и карманы далёкого бойца меньше трёх точек экрана: их не рисуем. В прицеле он ближе,
+	поэтому расстояние считаем с поправкой на угол обзора.
+]]
+local FAR, TINY = 100, 0.4
+local function trim(actor, far: number)
+	local hide = far > FAR * (if actor.trimmed then 0.9 else 1)
+	if hide == (actor.trimmed or false) then
+		return
+	end
+	actor.trimmed = hide
+	for _, d in actor.char:GetChildren() do
+		if d:GetAttribute("Gear") and math.max(d.Size.X, d.Size.Y, d.Size.Z) < TINY then
+			d.LocalTransparencyModifier = if hide then 1 else 0
+		end
+	end
+end
+
+local trimAt = 0
 function Characters.step(dt: number)
 	Wounds.step(dt)
 	local eye = workspace.CurrentCamera.CFrame
+	local zoom = math.tan(math.rad(workspace.CurrentCamera.FieldOfView / 2)) / math.tan(math.rad(40))
+	local tidy = os.clock() > trimAt
+	if tidy then
+		trimAt = os.clock() + 0.2
+	end
 	for char, actor in actors do
 		if not char.Parent or not actor.root.Parent then
 			actors[char] = nil
@@ -520,9 +544,13 @@ function Characters.step(dt: number)
 			actor.wait = (actor.wait or 0) + dt
 			local to = actor.root.Position - eye.Position
 			local far = to.Magnitude
+			if tidy and char ~= State.char then
+				trim(actor, if char == State.spectating then 0 else far * zoom)
+			end
 			local gap = if char == State.char or char == State.spectating or far < 35 then 0
-				elseif eye.LookVector:Dot(to) < 0 then 0.1
-				elseif far > 120 then 0.05
+				elseif eye.LookVector:Dot(to) < far * 0.3 then 0.1 -- за краем экрана даже при самом широком обзоре
+				elseif far > 120 then 0.045
+				elseif far > 70 then 0.03
 				else 0
 			if actor.wait >= gap then
 				animate(actor, math.min(actor.wait, 0.12))

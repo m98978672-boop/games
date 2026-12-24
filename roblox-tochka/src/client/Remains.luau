@@ -22,28 +22,56 @@ local TEAR = { LeftUpperArm = 95, RightUpperArm = 95, LeftLowerArm = 70, RightLo
 local hurt: { [Model]: { [string]: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Луч против повёрнутого ящика: где вошёл, от 0 до 1
-local function cross(part: BasePart, from: Vector3, seg: Vector3): number?
-	local o, d = part.CFrame:PointToObjectSpace(from), part.CFrame:VectorToObjectSpace(seg)
-	local half = part.Size / 2 + V3(0.06, 0.06, 0.06)
-	local near, far = 0, 1
-	for _, axis in { "X", "Y", "Z" } do
-		local p, v, h = (o :: any)[axis], (d :: any)[axis], (half :: any)[axis]
-		if math.abs(v) < 1e-6 then
-			if math.abs(p) > h then
-				return nil
-			end
-		else
-			local a, b = (-h - p) / v, (h - p) / v
-			if a > b then
-				a, b = b, a
-			end
-			near, far = math.max(near, a), math.min(far, b)
-			if near > far then
-				return nil
-			end
+local function slab(p: number, v: number, h: number, near: number, far: number): (number, number)
+	if math.abs(v) < 1e-6 then
+		if math.abs(p) > h then
+			return 1, 0
 		end
+		return near, far
 	end
-	return near
+	local a, b = (-h - p) / v, (h - p) / v
+	if a > b then
+		a, b = b, a
+	end
+	return math.max(near, a), math.min(far, b)
+end
+local function cross(cf: CFrame, half: Vector3, from: Vector3, seg: Vector3): number?
+	local o, d = cf:PointToObjectSpace(from), cf:VectorToObjectSpace(seg)
+	local near, far = slab(o.X, d.X, half.X, 0, 1)
+	if near <= far then
+		near, far = slab(o.Y, d.Y, half.Y, near, far)
+	end
+	if near <= far then
+		near, far = slab(o.Z, d.Z, half.Z, near, far)
+	end
+	return if near <= far then near else nil
+end
+
+--[[
+	Где лежат тела, спрашиваем раз за кадр, а не у каждой пули заново: в большом бою пуль летит до сотни, а тел
+	лежит до сорока. Части тела ищем, только когда пуля прошла рядом с ним.
+]]
+local frame = 0
+local known: { [Model]: { frame: number, pos: Vector3?, torso: BasePart? } } = setmetatable({}, { __mode = "k" }) :: any
+function Remains.frame()
+	frame += 1
+end
+local function lie(body: Model)
+	local k = known[body]
+	if not k then
+		k = { frame = -1 }
+		known[body] = k
+	end
+	if k.frame ~= frame then
+		k.frame = frame
+		local torso = k.torso
+		if not torso or torso.Parent ~= body then
+			torso = body:FindFirstChild("UpperTorso") :: BasePart?
+			k.torso = torso
+		end
+		k.pos = if torso then torso.Position else nil
+	end
+	return k
 end
 
 local function limbOff(body: Model, name: string, push: Vector3)
@@ -110,13 +138,14 @@ function Remains.shot(from: Vector3, to: Vector3, damage: number, tear: number?)
 	local dir = seg / len
 	local best, bestPart, bestBody = 1.01, nil, nil
 	for _, body in Ragdoll.bodies do
-		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
-		if torso then
-			local along = math.clamp((torso.Position - from):Dot(dir), 0, len)
-			if (from + dir * along - torso.Position).Magnitude < 5.5 then
+		local lying = lie(body)
+		local pos = lying.pos
+		if pos then
+			local along = math.clamp((pos - from):Dot(dir), 0, len)
+			if (from + dir * along - pos).Magnitude < 5.5 then
 				for name in Rig.Sizes do
 					local part = body:FindFirstChild(name) :: BasePart?
-					local t = part and cross(part, from, seg)
+					local t = part and cross(part.CFrame, part.Size / 2 + V3(0.06, 0.06, 0.06), from, seg)
 					if t and t < best then
 						best, bestPart, bestBody = t, part, body
 					end

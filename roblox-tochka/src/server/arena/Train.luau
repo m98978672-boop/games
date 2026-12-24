@@ -92,8 +92,25 @@ local function dismiss(bot: any)
 	Entities.remove(bot)
 end
 
+-- Раненый товарищ. Если его убили случайной пулей или гранатой, на то же место кладут нового
+local function layMate()
+	if mate then
+		dismiss(mate)
+	end
+	mate = recruit("G", World.points.Mate)
+	Care.lay(mate, 900)
+end
+
+-- Бинт у ученика есть всегда: потратил не туда — вот ещё один
+local function bandage()
+	if me.bandages < 1 and not me.using then
+		me.bandages = 1
+		Arsenal.sync(me)
+	end
+end
+
 -- { имя, куда идти, готово ли, что подготовить }
-type Step = { id: string, goal: string?, done: () -> boolean, begin: (() -> ())?, back: string }
+type Step = { skip: (() -> boolean)?, id: string, goal: string?, done: () -> boolean, begin: (() -> ())?, back: string }
 local STEPS: { Step } = {
 	{ id = "Walk", goal = "Walk", back = "Walk", done = function()
 		return near("Walk", 5)
@@ -154,11 +171,14 @@ local STEPS: { Step } = {
 		return fallen.Mark1 and fallen.Mark2 and fallen.Mark3 and memo.aimed == true
 	end },
 	{ id = "Reload", back = "Shop", begin = function()
-		local w = Arsenal.current(me)
-		if w and w.mag > 0 then -- полный магазин не перезарядить
-			w.mag = math.min(w.mag, 4)
-			Arsenal.sync(me)
+		for i = 1, 2 do -- полный магазин не перезарядить, а в руках может оказаться любое из двух
+			local w = me.inv[i]
+			if w then
+				w.mag = math.min(w.mag, 4)
+				w.reserve = math.max(w.reserve, 30)
+			end
 		end
+		Arsenal.sync(me)
 	end, done = function()
 		memo.seen = memo.seen or me.reload ~= nil
 		return memo.seen and me.reload == nil
@@ -208,6 +228,9 @@ local STEPS: { Step } = {
 		Arsenal.sync(me)
 	end, done = function()
 		me.hp = math.max(me.hp, 30) -- учебная рана не убивает
+		if me.bleed > 0 then
+			bandage()
+		end
 		return me.bleed <= 0 and not me.using
 	end },
 	{ id = "Dark", goal = "Light", back = "Dark", done = function()
@@ -215,9 +238,18 @@ local STEPS: { Step } = {
 		return near("Light", 6) and memo.lit == true
 	end },
 	{ id = "Carry", goal = "Mate", back = "Light", begin = function()
-		mate = recruit("G", World.points.Mate)
-		Care.lay(mate, 900)
+		layMate()
 	end, done = function()
+		if not mate.alive or not mate.root then
+			memo.held = nil
+			layMate()
+			Train.guide("Mate")
+			return false
+		elseif mate.out == nil then
+			-- перевязал сразу, не оттаскивая: раненый на ногах, дальше делать с ним нечего
+			say("Перевязали на месте", "Так тоже можно. Под огнём сперва оттащите: X")
+			return true
+		end
 		if me.drag and not memo.held then
 			memo.held = true
 			Train.guide("Med")
@@ -225,10 +257,15 @@ local STEPS: { Step } = {
 		local gap = mate.root.Position - at("Med")
 		return mate.carrier == nil and Vector3.new(gap.X, 0, gap.Z).Magnitude < 8
 	end },
-	{ id = "Revive", back = "Med", begin = function()
-		me.bandages = math.max(me.bandages, 1)
-		Arsenal.sync(me)
+	{ id = "Revive", back = "Med", skip = function()
+		return mate ~= nil and mate.alive and mate.out == nil
 	end, done = function()
+		if not mate.alive or not mate.root then
+			layMate()
+			Train.guide("Mate")
+			return false
+		end
+		bandage()
 		return mate.alive and mate.out == nil
 	end },
 	{ id = "Defuse", goal = "Charge", back = "Med", begin = function()
@@ -315,6 +352,9 @@ function Train.run(ent: any, alive: () -> boolean): boolean
 	local finished = true
 	for i, step in STEPS do
 		memo = {}
+		if step.skip and step.skip() then
+			continue
+		end
 		Net.to(ent.player, "Task", step.id, i, #STEPS)
 		if step.begin then
 			step.begin()
@@ -345,9 +385,6 @@ function Train.run(ent: any, alive: () -> boolean): boolean
 				Arsenal.best(ent)
 				memo = {}
 				if step.begin then
-					if mate and step.id == "Carry" then
-						dismiss(mate)
-					end
 					step.begin()
 				end
 				Train.guide(step.goal)

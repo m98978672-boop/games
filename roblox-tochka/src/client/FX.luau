@@ -43,8 +43,14 @@ FX.part = newPart
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
 params.CollisionGroup = "Bullets"
+local around: Instance?, lens: Instance? = nil, nil
 local function ignore()
-	params.FilterDescendantsInstances = { folder, State.at("Characters"), workspace.CurrentCamera :: Instance }
+	local characters, camera = State.at("Characters"), workspace.CurrentCamera
+	if characters == around and camera == lens then
+		return
+	end
+	around, lens = characters, camera
+	params.FilterDescendantsInstances = { folder, characters, camera :: Instance }
 end
 
 local function spread(dir: Vector3, k: number): Vector3
@@ -211,6 +217,7 @@ function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, mater
 	table.insert(chips, {
 		part = p,
 		pos = pos,
+		seen = pos,
 		vel = vel,
 		rot = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0),
 		axis = rng:NextUnitVector(),
@@ -229,10 +236,15 @@ end
 
 local moved: { BasePart } = {}
 local places: { CFrame } = {}
+local turn = false
 
 function FX.step(dt: number)
 	dt = math.min(dt, 0.05)
+	if #chips == 0 then
+		return
+	end
 	ignore()
+	turn = not turn
 	table.clear(moved)
 	table.clear(places)
 	for i = #chips, 1, -1 do
@@ -242,7 +254,12 @@ function FX.step(dt: number)
 		if not done and not c.rest then
 			c.vel += GRAVITY * (dt * c.gravity)
 			local delta = c.vel * dt
-			local hit = workspace:Raycast(c.pos, delta * 1.05, params)
+			-- стену ищем через кадр, сразу за два шага: крошке точнее не нужно, а лучей вдвое меньше
+			local hit = nil
+			if (i % 2 == 0) == turn then
+				hit = workspace:Raycast(c.seen, (c.pos + delta - c.seen) * 1.05, params)
+				c.seen = if hit then hit.Position + hit.Normal * (c.size.Y * 0.5) else c.pos + delta
+			end
 			if hit then
 				if c.splat then
 					FX.splat(hit.Position, hit.Normal, c.size.X * rng:NextNumber(1.8, 3.2), c.splat)
@@ -277,8 +294,11 @@ function FX.step(dt: number)
 			if left < 0.25 then
 				c.part.Size = c.size * math.max(0.08, left / 0.25)
 			end
-			table.insert(moved, c.part)
-			table.insert(places, CFrame.new(c.pos) * c.rot)
+			if not c.still then -- улеглась: больше не двигаем
+				c.still = c.rest
+				table.insert(moved, c.part)
+				table.insert(places, CFrame.new(c.pos) * c.rot)
+			end
 		end
 	end
 	if #moved > 0 then

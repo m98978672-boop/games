@@ -330,14 +330,16 @@ function Hands.step(dt: number, camera: Camera): (number, Vector3?, Vector3?, Ve
 		shownKind = kind
 	end
 	Hands.k += ((if work then 1 else 0) - Hands.k) * math.min(1, dt * 9)
+	if Hands.k < 0.02 or not WORK[shownKind] then
+		if folder.Parent then
+			folder.Parent = nil
+		end
+		return 0
+	end
 	for _, list in props do
 		for _, p in list do
 			p.part.Transparency = 1
 		end
-	end
-	if Hands.k < 0.02 or not WORK[shownKind] then
-		folder.Parent = nil
-		return 0
 	end
 	folder.Parent = camera
 	local cam = camera.CFrame * CF(0, (1 - Hands.k) * -0.9, 0)

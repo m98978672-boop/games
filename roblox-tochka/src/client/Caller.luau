@@ -51,7 +51,7 @@ function Caller.start()
 			if not char.Parent or (char:GetAttribute("HP") or 0) <= 0 then
 				return
 			end
-			Audio.voice(char, "shout", 2)
+			Audio.voice(char, "growl", 2)
 			task.delay(1.5, function()
 				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
 					Audio.voice(char, "agony", 1.6)

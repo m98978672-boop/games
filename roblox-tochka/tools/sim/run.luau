@@ -1011,18 +1011,37 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			walk("Mate", 3)
 			aim(P.Mate.Position + Vector3.new(0, 1, 0))
 			run(0.4)
+			if process.args[7] == "heal" then -- раненого убило, а нового перевязали раньше, чем оттащили
+				for _, ent in server.Entities.list do
+					if ent.bot and ent.team == "G" and ent.alive then
+						server.Damage.apply(ent, { amount = 900, cause = "Blast", zone = "Head", part = "Head", dir = Vector3.new(1, 0, 0), pos = ent.root.Position })
+						check("раненый погиб", not ent.alive)
+						break
+					end
+				end
+				run(1)
+				check("на его месте новый раненый", latest == "Carry" and server.Care.fallenNear(me, 12) ~= nil)
+				key("F", true)
+				run(7, function()
+					return latest ~= "Carry"
+				end)
+				key("F", false)
+				return
+			end
 			tap("X")
 			run(1)
 			walk("Med", 2)
 			tap("X")
 			run(1.2)
 		end)
+		if process.args[7] ~= "heal" then
 		step("Revive", function()
 			aim(P.Med.Position)
 			key("F", true)
 			run(6)
 			key("F", false)
 		end)
+		end
 		step("Defuse", function()
 			walk("Charge", 3)
 			key("F", true)
@@ -2600,7 +2619,16 @@ if process.args[7] == "care" then
 				ids[id] = true
 			end
 		end
-		check("записей боли и срыва", n >= 263, n)
+		check("записей боли и срыва", n >= 230, n)
+		local songs = {}
+		for _, song in Sounds.Box do
+			songs[song[1]] = true
+		end
+		for name, list in Sounds.Film do
+			for _, song in list do
+				check("на карте " .. name .. " музыка без слов", songs[song[1]] == true)
+			end
+		end
 	end
 
 	-- сошки: лёжа, по L
@@ -2993,6 +3021,125 @@ if process.args[7] == "phone" then -- кнопки телефона: место 
 	check("после гибели лишнее спрятано", not find("Прицел").Visible and find("Огонь").Visible and find("Меню").Visible)
 	tally.hush, Engine.input = false, quiet
 	print("ТЕЛЕФОН: не прошло", bad)
+end
+
+--[[
+	Замер скорости: седьмой аргумент «speed». Минута боя, у каждого модуля — время за кадр и обращения к движку.
+	Время симулятора не равно времени Roblox, сравнивать можно только прогоны между собой; обращения — те же самые.
+]]
+if process.args[7] == "speed" then
+	for _ = 1, 40 * 300 do
+		if match:GetAttribute("Phase") == "Live" and State.alive then
+			break
+		end
+		Engine.step(1 / 40)
+	end
+	local count, rows = Engine.count, {}
+	local function wrap(side, name, mod, fn)
+		local old = type(mod) == "table" and not table.isfrozen(mod) and mod[fn]
+		if type(old) ~= "function" then
+			return
+		end
+		local row = { name = side .. " " .. name .. "." .. fn, t = 0, n = 0, get = 0, set = 0, call = 0, worst = 0, inner = 0 }
+		table.insert(rows, row)
+		mod[fn] = function(...)
+			local who, g, s, c, ray, at = count.who, count.get, count.set, count.call, count.ray, os.clock()
+			count.who = name
+			local out = table.pack(old(...))
+			local spent = os.clock() - at - (count.ray - ray)
+			count.who = who
+			row.t += spent
+			row.worst = math.max(row.worst, spent)
+			row.n += 1
+			row.get += count.get - g
+			row.set += count.set - s
+			row.call += count.call - c
+			return table.unpack(out, 1, out.n)
+		end
+	end
+	for _, file in serverFolder.Hall1:GetChildren() do
+		if file.ClassName == "ModuleScript" then
+			local ok, mod = pcall(serverRequire, file)
+			for _, fn in { "step", "record" } do
+				if ok then
+					wrap("сервер", file.Name, mod, fn)
+				end
+			end
+		end
+	end
+	for _, file in clientFolder:GetChildren() do
+		if file.ClassName == "ModuleScript" then
+			local ok, mod = pcall(clientRequire, file)
+			for _, fn in { "step", "update" } do
+				if ok then
+					wrap("клиент", file.Name, mod, fn)
+				end
+			end
+		end
+	end
+	do -- что рисует видеокарта
+		local n = { all = 0, shadow = 0, small = 0, lights = 0, clear = 0 }
+		for _, d in server.World.model:GetDescendants() do
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				n.all += 1
+				n.shadow += if d.CastShadow then 1 else 0
+				n.small += if d.CastShadow and math.max(d.Size.X, d.Size.Y, d.Size.Z) < 2 then 1 else 0
+				n.clear += if d.Transparency > 0.05 then 1 else 0
+			elseif d:IsA("Light") then
+				n.lights += 1
+			end
+		end
+		print(("РИСУНОК: на карте деталей %d, с тенью %d (мелких из них %d), прозрачных %d, ламп %d"):format(n.all, n.shadow, n.small, n.clear, n.lights))
+		local men, parts, cast, tiny = 0, 0, 0, 0
+		for _, char in State.at("Characters"):GetChildren() do
+			men += 1
+			for _, d in char:GetDescendants() do
+				if d:IsA("BasePart") and d.Transparency < 1 then
+					parts += 1
+					cast += if d.CastShadow then 1 else 0
+					tiny += if math.max(d.Size.X, d.Size.Y, d.Size.Z) < 0.5 then 1 else 0
+				end
+			end
+		end
+		print(("РИСУНОК: бойцов %d, на каждого деталей %d, с тенью %d, мельче полушага %d"):format(men, parts / men, cast / men, tiny / men))
+	end
+	count.who, count.on = "?", true
+	count.get, count.set, count.same, count.call, count.ray = 0, 0, 0, 0, 0
+	local frames, at = 0, os.clock()
+	local stop = Engine.time + 60
+	while Engine.time < stop and match:GetAttribute("Phase") == "Live" do
+		for _, ent in server.Entities.list do
+			ent.hp = math.max(ent.hp, 60) -- бой не должен кончиться раньше замера
+		end
+		Engine.step(1 / 60)
+		frames += 1
+	end
+	count.on = false
+	local all = os.clock() - at - count.ray
+	print(("СКОРОСТЬ: кадров %d, %.2f мс на кадр; за кадр: чтений %.0f, записей %.0f (впустую %.0f), вызовов %.0f"):format(frames, all / frames * 1000, count.get / frames, count.set / frames, count.same / frames, count.call / frames))
+	table.sort(rows, function(a, b)
+		return a.t > b.t
+	end)
+	for i = 1, 26 do
+		local r = rows[i]
+		if r and r.n > 0 then
+			print(("  %-30s %6.3f мс/кадр, худший %6.1f мс, чтений %5.0f, записей %5.0f, вызовов %5.0f"):format(r.name, r.t / frames * 1000, r.worst * 1000, r.get / frames, r.set / frames, r.call / frames))
+		end
+	end
+	for title, list in { ["впустую"] = count.same_, ["вызовы"] = count.calls } do
+		local names = {}
+		for id in list do
+			table.insert(names, id)
+		end
+		table.sort(names, function(a, b)
+			return list[a] > list[b]
+		end)
+		print("  " .. title .. ":")
+		for i = 1, math.min(22, #names) do
+			print(("    %-44s %.1f"):format(names[i], list[names[i]] / frames))
+		end
+	end
+	process.exit(0)
 end
 
 -- Кадры ---------------------------------------------------------------------------------------------------

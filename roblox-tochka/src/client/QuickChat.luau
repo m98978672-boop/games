@@ -11,7 +11,6 @@ local Phrases = require(Shared.Phrases)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
-local Voice = require(script.Parent.Voice)
 
 local Lang = require(Shared.Lang)
 
@@ -131,16 +130,11 @@ function QuickChat.start()
 		box.Text = ""
 	end)
 
-	Net.on("Radio", function(name: string, team: string, index: number, char: Model?)
+	Net.on("Radio", function(name: string, team: string, index: number)
 		local phrase = Phrases.get(index)
 		if phrase then
 			push(Lang.t(name), team, Lang.t(phrase.Text), Lang.t("рация"))
-			-- команду рядом слышно и ушами
-			if char and char ~= State.char and (phrase.Icon == "!" or phrase.Icon == "<") then
-				Audio.voice(char, "shout", 0.8)
-			end
 			Audio.ui("radio")
-			Voice.say(phrase.Text, { who = name, radio = true, loud = 0.7, must = phrase.Icon == "!" or phrase.Icon == "+" })
 		end
 	end)
 

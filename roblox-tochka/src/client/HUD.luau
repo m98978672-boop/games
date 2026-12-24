@@ -609,12 +609,16 @@ local function buildScores()
 end
 
 HUD.board = false -- таблицу держит кнопка телефона
+local tableAt = 0
 local function stepScores()
 	local open = State.current() ~= "Lobby" and not State.menu and (HUD.board or UserInputService:IsKeyDown(Config.Keys.Scores) or State.current() == "MatchEnd")
-	scores.frame.Visible = open and State.current() ~= "MatchEnd"
-	if not scores.frame.Visible then
+	local show = open and State.current() ~= "MatchEnd"
+	local first = show and not scores.frame.Visible
+	scores.frame.Visible = show
+	if not show or not first and os.clock() < tableAt then
 		return
 	end
+	tableAt = os.clock() + 0.25 -- таблица на тридцать строк
 	local map = Maps.get(State.match:GetAttribute("Map"))
 	local mode = Maps.Modes[State.match:GetAttribute("Mode")]
 	scores.title.Text = Lang.f("%s · %s · %d : %d · до %d побед", map and map.Name or "", mode and mode.Name or "", State.match:GetAttribute("ScoreT") or 0, State.match:GetAttribute("ScoreG") or 0, State.match:GetAttribute("Wins") or Config.Match.WinsToFinish)
@@ -719,20 +723,32 @@ local function stepAlone()
 	State.free = alone.frame.Visible
 end
 
+local fastAt, slowAt = 0, 0
 function HUD.step(dt: number)
-	screen.Enabled = not State.menu
+	if screen.Enabled == State.menu then
+		screen.Enabled = not State.menu
+		fastAt, slowAt = 0, 0 -- вышли из меню: всё показать сразу
+	end
 	if State.menu then
 		return
 	end
-	stepTop()
-	stepBody()
-	stepAmmo()
 	stepCross(dt)
-	stepBanner()
-	stepUse()
-	stepScores()
-	stepSpectator()
-	stepAlone()
+	-- числа и надписи каждый кадр не меняются: патроны и подсказки — 30 раз в секунду, счёт и часы — 10
+	local now = os.clock()
+	if now >= fastAt then
+		fastAt = now + 1 / 31
+		stepBody()
+		stepAmmo()
+		stepUse()
+		stepScores()
+	end
+	if now >= slowAt then
+		slowAt = now + 0.1
+		stepTop()
+		stepBanner()
+		stepSpectator()
+		stepAlone()
+	end
 end
 
 function HUD.start()

@@ -41,7 +41,7 @@ function Quality.step(dt: number)
 	end
 	local fps = frames / span
 	frames, span = 0, 0
-	if fps < 42 then
+	if fps < 50 then -- целимся в 60: раньше при 45 кадрах всё оставалось как есть
 		bad, good = bad + (if fps < 26 then 2 else 1), 0 -- совсем плохо: ждём вдвое меньше
 	elseif State.menu then
 		good = 0 -- в меню легко: по нему графику не поднимаем

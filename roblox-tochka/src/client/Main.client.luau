@@ -73,7 +73,9 @@ local LEGS = { LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true, RightU
 local function hideSelf(char: Model)
 	for _, part in char:GetDescendants() do
 		if part:IsA("BasePart") then
-			part.CanQuery = false
+			if part.CanQuery then
+				part.CanQuery = false
+			end
 			local weld = part:FindFirstChildOfClass("Weld")
 			local onLeg = weld and weld.Part0 and LEGS[weld.Part0.Name]
 			local hide = if LEGS[part.Name] or onLeg then 0 else 1
@@ -309,9 +311,10 @@ local function stepBomb()
 	end
 	local left = (State.match:GetAttribute("BombEndsAt") or 0) - State.now()
 	if left > 0 and os.clock() >= beepAt then
-		beepAt = os.clock() + math.clamp(left / 34, 0.09, 1.1)
+		-- к концу чаще, но не сплошным визгом: не больше двух с половиной сигналов в секунду, тон не растёт
+		beepAt = os.clock() + 0.4 + math.clamp(left / Config.Match.BombTime, 0, 1) * 0.9
 		local pos = State.match:GetAttribute("BombPos")
-		Audio.at(Sounds.BombBeep, pos + Vector3.new(0, 0.4, 0), { max = 130, min = 7, pitch = 1 + math.clamp(1 - left / 40, 0, 1) * 0.25 })
+		Audio.at(Sounds.BombBeep, pos + Vector3.new(0, 0.4, 0), { max = 100, min = 7, life = 0.12 })
 	end
 end
 

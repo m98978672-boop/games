@@ -230,7 +230,7 @@ function Carry.start()
 				end
 			end)
 		elseif stage == "Fail" then
-			Audio.voice(char, ({ "pain", "shout", "pain", "strain" })[math.random(1, 4)], 1.25)
+			Audio.voice(char, ({ "pain", "strain" })[math.random(1, 2)], 1.25)
 			task.delay(1.5, function()
 				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
 					Audio.voice(char, "panic", 0.9)

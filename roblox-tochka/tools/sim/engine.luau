@@ -380,12 +380,20 @@ local LIVE = {
 	Visible = true,
 }
 
+-- Счёт обращений к движку: чтения, записи, из них впустую, методы. Включается проверкой «speed»
+local calls_ = { on = false, get = 0, set = 0, same = 0, call = 0, ray = 0, calls = {}, same_ = {} }
+Engine.count = calls_
 MT.__index = function(self, key)
 	if type(key) == "string" and key:byte(1) == 95 then
 		return nil
 	end
+	calls_.get += 1
 	local method = Methods[key]
 	if method then
+		calls_.call += 1
+		if calls_.on then
+			calls_.calls[key] = (calls_.calls[key] or 0) + 1
+		end
 		return method
 	end
 	if GET[key] and (key ~= "CFrame" and key ~= "Position" and key:sub(1, 5) ~= "World" or self._info.props[key]) then
@@ -416,6 +424,12 @@ MT.__newindex = function(self, key, v)
 	if type(key) == "string" and key:byte(1) == 95 then
 		rawset(self, key, v)
 		return
+	end
+	calls_.set += 1
+	if calls_.on and self._props[key] == v and v ~= nil then
+		calls_.same += 1
+		local id = calls_.who .. " " .. self._class .. "." .. key
+		calls_.same_[id] = (calls_.same_[id] or 0) + 1
 	end
 	local info = self._info
 	if key ~= "Name" and key ~= "Parent" and info.props[key] == nil then
@@ -1006,7 +1020,11 @@ function Methods:GetServerTimeNow()
 	return Engine.time + 1766480000
 end
 function Methods:Raycast(origin, dir, params)
-	return raycast(origin, dir, params)
+	local get, set, call, at = calls_.get, calls_.set, calls_.call, os.clock()
+	local hit = raycast(origin, dir, params)
+	calls_.get, calls_.set, calls_.call = get, set, call -- поддельный луч сам читает мир, в счёт игры это не идёт
+	calls_.ray += os.clock() - at
+	return hit
 end
 function Methods:GetPartBoundsInBox(cf, size, params)
 	local p = cf.Position

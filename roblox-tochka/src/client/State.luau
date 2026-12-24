@@ -79,7 +79,6 @@ local State = {
 		bob = true,
 		touch = 1, -- размер кнопок на телефоне
 		smooth = true, -- на низких кадрах мышь ведёт взгляд плавно, см. Cam.mouse
-		speech = true, -- реплики бойцов читает голос Roblox
 		graphics = "auto",
 		lang = "", -- пусто — игрок ещё не выбирал
 		fiction = false, -- прочитал, что всё в игре вымысел
@@ -102,8 +101,17 @@ local empty = State.roster
 local links: { RBXScriptConnection } = {}
 
 -- Папка своего зала: Characters, Drops, Drones. Вне матча — пустая
+local folders: { [string]: Instance } = {} -- спрашивают десятки раз за кадр, поэтому найденное помним
 function State.at(name: string): Instance
-	return room and room:FindFirstChild(name) or nowhere
+	if not room then
+		return nowhere
+	end
+	local known = folders[name]
+	if not known or known.Parent ~= room then
+		known = room:FindFirstChild(name) :: Instance
+		folders[name] = known
+	end
+	return known or nowhere
 end
 
 function State.map(): Model?
@@ -163,9 +171,15 @@ function State.current(): string
 	return State.match:GetAttribute("Phase") or "Lobby"
 end
 
+local mine: Instance? = nil
 function State.card(): any
+	if mine and mine.Parent == State.roster then
+		return mine
+	end
+	mine = nil
 	for _, card in State.roster:GetChildren() do
 		if card:GetAttribute("UserId") == State.player.UserId then
+			mine = card
 			return card
 		end
 	end

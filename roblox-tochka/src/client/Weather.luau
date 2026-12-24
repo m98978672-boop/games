@@ -26,6 +26,7 @@ local moved, places = {}, {}
 local roof = RaycastParams.new()
 roof.FilterType = Enum.RaycastFilterType.Exclude
 local AWAY = CFrame.new(0, -5000, 0)
+local around: Instance? = nil
 
 local function drop(d, camera: Vector3, first: boolean)
 	local x, z = (math.random() - 0.5) * kind.box * 2, (math.random() - 0.5) * kind.box * 2
@@ -85,7 +86,11 @@ function Weather.step(dt: number)
 		return
 	end
 
-	roof.FilterDescendantsInstances = { State.at("Characters"), FX.Folder }
+	local characters = State.at("Characters")
+	if characters ~= around then
+		around = characters
+		roof.FilterDescendantsInstances = { characters, FX.Folder }
+	end
 	table.clear(moved)
 	table.clear(places)
 	local t = os.clock()
@@ -97,10 +102,19 @@ function Weather.step(dt: number)
 		if d.pos.Y < d.floor or d.life < 0 or math.abs(delta.X) > kind.box or math.abs(delta.Z) > kind.box or delta.Y < -kind.high then
 			drop(d, camera, false)
 		end
-		table.insert(moved, d.part)
-		table.insert(places, if d.hidden then AWAY else CFrame.new(d.pos))
+		if not d.hidden then
+			d.away = false
+			table.insert(moved, d.part)
+			table.insert(places, CFrame.new(d.pos))
+		elseif not d.away then -- под крышей каплю убираем один раз
+			d.away = true
+			table.insert(moved, d.part)
+			table.insert(places, AWAY)
+		end
 	end
-	workspace:BulkMoveTo(moved, places, Enum.BulkMoveMode.FireCFrameChanged)
+	if #moved > 0 then
+		workspace:BulkMoveTo(moved, places, Enum.BulkMoveMode.FireCFrameChanged)
+	end
 end
 
 return Weather

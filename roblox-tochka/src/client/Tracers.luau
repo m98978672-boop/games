@@ -184,11 +184,20 @@ local function advance(b, dt: number)
 	end
 end
 
+local around: Instance? = nil -- фильтры лучей меняем, только когда сменился зал
+local eye: Instance? = nil
 function Tracers.step(dt: number)
+	if #flying == 0 then
+		return
+	end
+	Remains.frame()
 	dt = math.min(dt, 0.05)
 	local characters = State.at("Characters")
-	world.FilterDescendantsInstances = { FX.Folder, characters, workspace.CurrentCamera :: Instance }
-	bodies.FilterDescendantsInstances = { characters }
+	if characters ~= around or workspace.CurrentCamera ~= eye then
+		around, eye = characters, workspace.CurrentCamera
+		world.FilterDescendantsInstances = { FX.Folder, characters, eye :: Instance }
+		bodies.FilterDescendantsInstances = { characters }
+	end
 	for i = #flying, 1, -1 do
 		local b = flying[i]
 		b.age += dt
