@@ -32,6 +32,9 @@ return function(Maps, mats)
 			winLit = { { 255, 208, 134 }, "Neon" },
 			frame = { { 222, 222, 216 }, "SmoothPlastic" },
 			door = { { 86, 60, 46 }, "Metal" },
+			white2 = { { 224, 218, 204 }, "Plaster" },
+			ochrePaint = { { 198, 158, 96 }, "Plaster" },
+			tealPaint = { { 92, 142, 138 }, "Plaster" },
 			tarp = { { 88, 96, 84 }, "Fabric" },
 			roof = { { 78, 80, 84 }, "Slate" },
 			roofRed = { { 128, 62, 48 }, "CorrodedMetal" },
@@ -103,10 +106,18 @@ return function(Maps, mats)
 		levels — этажи сверху (сплошные, с окнами и балконами); gable — двускатная крыша. ]]
 	local function house(b, x1, z1, x2, z2, o)
 		local h, t = o.h or 10, 0.9
-		local wall, inner = o.wall or "panel", o.partition or "plaster"
 		local w, d = x2 - x1, z2 - z1
 		local cx, cz = (x1 + x2) / 2, (z1 + z2) / 2
-		b:box(cx, 0, cz, w, 0.14, d, o.floor or "lino", { collide = false, shadow = false })
+		--[[
+			У каждого дома свой вид. Что задано на карте, то и стоит; остальное дом выбирает сам по своему месту:
+			обои в каждой комнате разные, рамы, ставни, углы, крыльцо и свет ламп тоже.
+		]]
+		local die = hash(cx * 1.3, cz * 1.7, 7)
+		local wall, inner = o.wall or ({ "panel", "panel2", "panel3", "brick2" })[1 + math.floor(die * 4)], o.partition
+		local PAPER = { "plaster", "plasterG", "plasterB", "panel3", "white2", "ochrePaint", "tealPaint" }
+		local sash = if o.blind then 0 else 1 + math.floor(hash(cx, cz, 11) * 4) -- 1 без переплёта, 2 крест, 3 форточка, 4 ставни
+		local corner = ({ "seam", "trim", "frame", "brick2" })[1 + math.floor(hash(cz, cx, 5) * 4)]
+		b:box(cx, 0, cz, w, 0.14, d, o.floor or ({ "lino", "hall", "planks", "lino" })[1 + math.floor(hash(cx, cz, 23) * 4)], { collide = false, shadow = false })
 		local step = o.step or 9
 		local wide = o.doorWide or 4.6
 		local function side(ax, az, bx, bz, list, nx, nz)
@@ -137,6 +148,18 @@ return function(Maps, mats)
 				if g.win then
 					b:box(px, 3.3, pz, if alongX then 4 else 0.16, 4, if alongX then 0.16 else 4, "glass")
 					b:box(px + nx * 0.4, 3, pz + nz * 0.4, if alongX then 4.6 else 1, 0.3, if alongX then 1 else 4.6, "frame", { collide = false, shadow = false })
+					if sash == 2 then
+						b:box(px, 5.2, pz, if alongX then 4 else 0.24, 0.16, if alongX then 0.24 else 4, "frame", { collide = false, shadow = false })
+						b:box(px, 3.3, pz, if alongX then 0.16 else 0.24, 4, if alongX then 0.24 else 0.16, "frame", { collide = false, shadow = false })
+					elseif sash == 3 then
+						b:box(px, 6.1, pz, if alongX then 4 else 0.24, 0.16, if alongX then 0.24 else 4, "frame", { collide = false, shadow = false })
+						b:box(px + (if alongX then 0.7 else 0), 3.3, pz + (if alongX then 0 else 0.7), if alongX then 0.16 else 0.24, 4, if alongX then 0.24 else 0.16, "frame", { collide = false, shadow = false })
+					elseif sash == 4 then
+						for k = -1, 1, 2 do -- ставни; одна из четырёх висит криво
+							local crook = if hash(px, pz, k + 3) < 0.25 then 5 * k else 0
+							b:box(px + nx * 0.52 + (if alongX then k * 2.75 else 0), 3.2, pz + nz * 0.52 + (if alongX then 0 else k * 2.75), if alongX then 1.4 else 0.14, 4.2, if alongX then 0.14 else 1.4, ({ "teal", "roofGreen", "logBlue", "wood" })[1 + math.floor(die * 4)], { collide = false, shadow = false, rz = if alongX then crook else 0, rx = if alongX then 0 else crook })
+						end
+					end
 				else -- козырёк и лампа над входом
 					b:box(px + nx * 1.7, 8.2, pz + nz * 1.7, if alongX then wide + 2 else 3.4, 0.4, if alongX then 3.4 else wide + 2, o.trim or "seam", { collide = false })
 					b:box(px + nx * 0.9, 7.8, pz + nz * 0.9, 0.9, 0.4, 0.9, "glow", { collide = false, shadow = false, light = { 20, 1.3, { 255, 220, 168 } } })
@@ -154,7 +177,12 @@ return function(Maps, mats)
 			for _, c in q[5] or {} do
 				table.insert(gaps, { c - start - 2.2, c - start + 2.2, 0, 7.6 })
 			end
-			b:wall(q[1], q[2], q[3], q[4], h, 0.6, inner, gaps)
+			b:wall(q[1], q[2], q[3], q[4], h, 0.6, inner or PAPER[1 + math.floor(hash(q[1] + q[3], q[2] + q[4], 13) * #PAPER)], gaps)
+		end
+		if not o.gable and hash(cx, cz, 17) < 0.7 then -- углы дома другого цвета
+			for _, at in { { x1, z1 }, { x2, z1 }, { x1, z2 }, { x2, z2 } } do
+				b:box(at[1], 0, at[2], 1.3, h, 1.3, corner, { collide = false, shadow = false })
+			end
 		end
 		-- перекрытие и свет
 		b:box(cx, h, cz, w + 0.9, 0.8, d + 0.9, o.ceil or "trim", { name = "Roof" })
@@ -165,7 +193,7 @@ return function(Maps, mats)
 				for j = 0, nz - 1 do
 					local r = hash(cx + i, cz + j, 3)
 					if r > 0.12 then
-						b:lamp(cx + (i - (nx - 1) / 2) * w / nx, h - 0.45, cz + (j - (nz - 1) / 2) * d / nz, { w = 2.4, d = 0.8, range = gap + 4, power = 1.1, color = o.lampColor or { 255, 232, 196 } })
+						b:lamp(cx + (i - (nx - 1) / 2) * w / nx, h - 0.45, cz + (j - (nz - 1) / 2) * d / nz, { w = 2.4, d = 0.8, range = gap + 4, power = 1.1, color = o.lampColor or ({ { 255, 232, 196 }, { 255, 212, 160 }, { 232, 240, 255 }, { 240, 255, 232 } })[1 + math.floor(hash(cz, cx, 19) * 4)] })
 					end
 				end
 			end
@@ -214,27 +242,34 @@ return function(Maps, mats)
 		end
 	end
 
-	-- мебель
+	-- мебель: каждая доска ломается целиком, см. Breach. Обивка и дерево у каждой комнаты свои
+	local BIT = { name = "Furniture" }
+	local function pick(x, z, list)
+		return list[1 + math.floor(hash(x, z, 29) * #list)]
+	end
 	local function sofa(b, x, z, ry, mat)
+		mat = mat or pick(x, z, { "sofa", "sofa2", "carpet", "tarp" })
 		local along = ry % 180 == 0
-		b:box(x, 0.14, z, if along then 6 else 2.6, 1.5, if along then 2.6 else 6, mat or "sofa")
+		b:box(x, 0.14, z, if along then 6 else 2.6, 1.5, if along then 2.6 else 6, mat or "sofa", BIT)
 		local s = if ry < 180 then 1 else -1
-		b:box(x + (if along then 0 else s * 1.1), 1.6, z + (if along then s * 1.1 else 0), if along then 6 else 0.5, 1.6, if along then 0.5 else 6, mat or "sofa")
+		b:box(x + (if along then 0 else s * 1.1), 1.6, z + (if along then s * 1.1 else 0), if along then 6 else 0.5, 1.6, if along then 0.5 else 6, mat or "sofa", BIT)
 	end
 	local function desk(b, x, z, w, d, mat)
-		b:box(x, 2.6, z, w, 0.3, d, mat or "planks")
-		b:box(x, 0.14, z, w - 1, 2.5, d - 0.8, mat or "planks")
+		mat = mat or pick(x, z, { "planks", "wood", "log", "logDark" })
+		b:box(x, 2.6, z, w, 0.3, d, mat or "planks", BIT)
+		b:box(x, 0.14, z, w - 1, 2.5, d - 0.8, mat or "planks", BIT)
 	end
 	local function cupboard(b, x, z, w, d, h, mat)
-		b:box(x, 0.14, z, w, h or 6.6, d, mat or "wood")
+		mat = mat or pick(x, z, { "wood", "logDark", "frame", "planks" })
+		b:box(x, 0.14, z, w, h or 6.6, d, mat or "wood", BIT)
 	end
 	local function bed(b, x, z, along)
-		b:box(x, 0.14, z, if along then 6.4 else 3.2, 1.6, if along then 3.2 else 6.4, "frame")
-		b:box(x, 1.7, z, if along then 6.2 else 3, 0.4, if along then 3 else 6.2, "sofa2")
+		b:box(x, 0.14, z, if along then 6.4 else 3.2, 1.6, if along then 3.2 else 6.4, "frame", BIT)
+		b:box(x, 1.7, z, if along then 6.2 else 3, 0.4, if along then 3 else 6.2, pick(x, z, { "sofa2", "sofa", "tarp", "frame" }), BIT)
 	end
 	local function bench(b, x, z, along)
-		b:box(x, 1.2, z, if along then 6 else 1.6, 0.4, if along then 1.6 else 6, "planks")
-		b:box(x, 0, z, if along then 4.6 else 1.2, 1.2, if along then 1.2 else 4.6, "concrete")
+		b:box(x, 1.2, z, if along then 6 else 1.6, 0.4, if along then 1.6 else 6, "planks", BIT)
+		b:box(x, 0, z, if along then 4.6 else 1.2, 1.2, if along then 1.2 else 4.6, "concrete", BIT)
 	end
 	-- разметка и машины; pattern — материалы машин, false — свободное место
 	local function parking(b, x, z, axis, pattern, face)

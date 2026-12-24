@@ -38,6 +38,16 @@ function Auction.rare(slot: number): boolean
 	return K.On and slot % K.Every == Random.new(slot // K.Every * 977 + 5):NextInteger(0, K.Every - 1)
 end
 
+-- Какой из ста лимитированных обликов разыгрывают сейчас. Срок вышел — nil
+function Auction.season(slot: number): string?
+	local S, at = Config.Shop.Season, slot * A.HouseTime
+	if at + A.HouseTime <= S.From or at >= S.Till then
+		return nil
+	end
+	local pool = Skins.ByRarity.Season
+	return pool[(slot * 37) % #pool + 1]
+end
+
 -- Лоты игры: одинаковые на всех серверах, потому что считаются от времени
 local function house(): { any }
 	local out = {}
@@ -47,6 +57,11 @@ local function house(): { any }
 		local pool = Skins.ByRarity.Relic
 		local skin = pool[rng:NextInteger(1, #pool)]
 		table.insert(out, { id = `H{slot}_{i}`, skin = skin, seller = 0, start = Skins.price(skin) + rng:NextInteger(0, 8) * 2500, ends = (slot + 1) * A.HouseTime })
+	end
+	-- лимитированная серия: по лоту в каждом розыгрыше, все сто по кругу, пока идут эти полгода
+	local limited = Auction.season(slot)
+	if limited then
+		table.insert(out, { id = `H{slot}_S`, skin = limited, seller = 0, start = Skins.price(limited), ends = (slot + 1) * A.HouseTime })
 	end
 	-- редчайший лот: класс «Камикадзе», ровно раз в неделю. Все серверы считают его от времени и видят одно и то же
 	if Auction.rare(slot) then
@@ -141,7 +156,7 @@ function Auction.bid(player: Player, id: string, amount: number): (boolean, stri
 	end)
 	cacheAt = 0
 	if ok and lot and lot.who == player.UserId and lot.top == amount then
-		if index and lot.seller ~= 0 then
+		if index and id:sub(1, 1) == "P" then
 			pcall(function()
 				index:SetAsync(id, lot, math.max(60, lot.ends - os.time() + 60), lot.ends)
 			end)
@@ -166,9 +181,6 @@ function Auction.sell(player: Player, skin: string, price: number): (boolean, st
 	elseif not Skins.parse(skin) or (data.skins[skin] or 0) < 1 then
 		return false, "Этого облика у вас нет"
 	end
-	if data.dev then -- выданное даром не должно попадать к игрокам
-		return false, "Вещи разработчика не продаются"
-	end
 	local count = 0
 	for _ in data.sales do
 		count += 1
@@ -178,9 +190,12 @@ function Auction.sell(player: Player, skin: string, price: number): (boolean, st
 	end
 	price = math.clamp(math.floor(price), 50, 10 ^ 7)
 	local id = "P" .. HttpService:GenerateGUID(false)
-	local lot = { id = id, skin = skin, seller = player.UserId, name = player.DisplayName, start = price, ends = os.time() + A.SaleTime }
-	Profile.give(player, skin, -1)
-	data.sales[id] = skin
+	-- разработчик выставляет лот от имени игры: вещь у него остаётся, а жетоны за неё никто не получает
+	local lot = { id = id, skin = skin, seller = if data.dev then 0 else player.UserId, name = player.DisplayName, start = price, ends = os.time() + A.SaleTime }
+	if not data.dev then
+		Profile.give(player, skin, -1)
+		data.sales[id] = skin
+	end
 	Profile.save(player)
 	local ok = pcall(function()
 		store:SetAsync(id, lot)

@@ -53,6 +53,21 @@ Phrases.Replies = {
 }
 
 -- Раненый — тому, кто его держит
+--[[
+	Последние слова «Камикадзе» перед взрывом. Набор зависит от карты: в горах и пустыне кричат своё, на наших
+	дворах и в деревне — своё. Религиозных лозунгов здесь нет намеренно: за них Roblox снимает игру с публикации.
+]]
+Phrases.Last = {
+	War = { "За братьев!!! Все со мной!", "Смерть врагам! Я иду!", "Земля нас помнит! За наших!", "Никто не уйдёт! Никто!", "Я не боюсь! Слышите?! Не боюсь!", "За отца! За дом!" },
+	Home = { "За пацанов!!!", "Мама, прости!..", "Живым не дамся! Получайте!", "Помирать — так с музыкой!", "Эх, гуляй, братва!", "Ну всё, приехали! Конечная!", "За двор наш, за родной!" },
+	Law = { "Уходите! Я их задержу!", "Парни, прощайте! Закрываю!", "За своих! Не поминайте лихом!" },
+}
+Phrases.HOME = { Yard = true, Village = true, Boomer = true, Brat = true, Brigada = true, Cottage = true, School = true, Hospital = true, Factory = true, Metro = true, Market = true, Station = true, Mall = true, Port = true, Depot = true }
+function Phrases.last(map: string?, team: string?, seed: number): string
+	local list = if team == "G" then Phrases.Last.Law elseif Phrases.HOME[map or ""] then Phrases.Last.Home else Phrases.Last.War
+	return list[seed % #list + 1]
+end
+
 Phrases.Plea = { "Прикрывайся мной… мне уже всё равно", "Не надо… не закрывайся мной, прошу" }
 
 -- Доска у братской могилы: строка меняется с каждым подкреплением

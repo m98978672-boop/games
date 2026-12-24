@@ -15,11 +15,11 @@ local Ride = {}
 local V3, CF = Vector3.new, CFrame.new
 
 local DRIVE, BRAKE = 7.6, 3.2 -- сколько едет и сколько из этого тормозит
-local OPEN, NEXT = 0.9, 0.95 -- дверь; через сколько встаёт следующий
+local OPEN, NEXT = 0.9, 0.7 -- дверь; через сколько встаёт следующий
 local WALK, RISE = 6.6, 0.7
 local FLOOR = 1.5
 local SHUT = 3.9 -- дверь закрыта: на столько она впереди своего места
-local SEATS = { V3(1.7, FLOOR, 2.4), V3(-1.7, FLOOR, -2.4), V3(-1.7, FLOOR, 2.8), V3(1.7, FLOOR, 7.2) }
+local SEATS = { V3(1.7, FLOOR, 2.4), V3(-1.7, FLOOR, -2.4), V3(-1.7, FLOOR, 2.8), V3(1.7, FLOOR, 7.2), V3(-1.7, FLOOR, 7.4), V3(1.7, FLOOR, -2.2) }
 local WHEEL = V3(-1.95, FLOOR, -7.6)
 
 export type Place = { cf: CFrame, sit: number, speed: number }
@@ -29,6 +29,7 @@ local places: { [Model]: Place } = {}
 local held: { BasePart } = {}
 local engine: Sound? = nil
 local told = 0
+local over = 0 -- RideAt поездки, которая уже кончилась: второй раз её не показываем
 
 local function smooth(x: number): number
 	x = math.clamp(x, 0, 1)
@@ -37,7 +38,7 @@ end
 
 local function clock(): number?
 	local at = State.match:GetAttribute("RideAt") or 0
-	if at <= 0 or State.current() ~= "Freeze" then
+	if at <= 0 or at == over or State.current() ~= "Freeze" then
 		return nil
 	end
 	return State.now() - at
@@ -137,6 +138,7 @@ local function stand(char: Model, root: BasePart, t: number, count: number): Pla
 end
 
 local function finish()
+	over = State.match:GetAttribute("RideAt") or 0
 	for _, p in bus.parts do
 		if p.part.Parent then
 			p.part.CFrame = p.home

@@ -196,7 +196,7 @@ end
 local chips = {}
 local spare: { Part } = {}
 
-export type Chip = { life: number?, bounce: number?, splat: Color3?, spin: number?, sound: any?, gravity: number?, fade: boolean? }
+export type Chip = { life: number?, bounce: number?, splat: Color3?, spin: number?, sound: any?, gravity: number?, fade: boolean?, stay: number? }
 
 function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, material: Enum.Material, o: Chip?)
 	if #chips >= Quality.get("chips") then
@@ -221,6 +221,7 @@ function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, mater
 		splat = opts.splat,
 		sound = opts.sound,
 		gravity = opts.gravity or 1,
+		stay = opts.stay,
 		size = size,
 		rest = false,
 	})
@@ -257,6 +258,9 @@ function FX.step(dt: number)
 					end
 					if c.vel.Magnitude < 2.4 and n.Y > 0.6 then
 						c.rest = true
+						if c.stay then -- обломки лежат, а не тают на глазах
+							c.life = c.age + c.stay
+						end
 					end
 				end
 			else
@@ -908,7 +912,152 @@ local function unmark(list: { any })
 		end
 	end
 end
+--[[
+	Куски бетона, кирпича и дерева. Крупные обломки остаются лежать под дырой, мелочь сыплется следом,
+	пыль сперва вылетает по удару, а потом стоит облаком. По краю дыры в бетоне торчит гнутая арматура.
+]]
+local RAW = { stone = Color3.fromRGB(150, 144, 136), plaster = Color3.fromRGB(198, 190, 178), wood = Color3.fromRGB(176, 138, 94) }
+local rods: { BasePart } = {}
+local function rebar(cf: CFrame, size: Vector3)
+	-- самая тонкая сторона куска — толщина стены, прутья торчат из длинных краёв внутрь дыры
+	local thinX = size.X <= size.Y and size.X <= size.Z
+	local w = if thinX then size.Z else size.X
+	for _ = 1, math.clamp(math.floor(w / 1.4), 1, 4) do
+		local len = rng:NextNumber(0.7, 1.9)
+		local along = rng:NextNumber(-0.46, 0.46) * w
+		local side = if rng:NextNumber() < 0.6 then 1 else -1
+		local at = cf * (if thinX then Vector3.new(0, side * (size.Y / 2 - len * 0.35), along) else Vector3.new(along, side * (size.Y / 2 - len * 0.35), 0))
+		local p = newPart("Rebar")
+		p.Size = Vector3.new(0.09, len, 0.09)
+		p.Color, p.Material = Color3.fromRGB(104, 66, 46), Enum.Material.CorrodedMetal
+		p.CFrame = CFrame.new(at) * cf.Rotation * CFrame.Angles(rng:NextNumber(-0.5, 0.5), 0, rng:NextNumber(-0.5, 0.5))
+		table.insert(rods, p)
+		if #rods > Quality.get("chips") * 0.3 then
+			table.remove(rods, 1):Destroy()
+		end
+	end
+end
+
+local function ruin(kind: string, cf: CFrame, size: Vector3, color: Color3, dir: Vector3, share: number)
+	local pos, area = cf.Position, size.Magnitude
+	local far = tooFar(pos)
+	local thin = math.min(size.X, size.Y, size.Z)
+	local big = math.clamp(math.floor(area * area * 0.16 * share), 1, if far then 2 else 7)
+	local small = if far then 2 else math.clamp(math.floor(area * 3 * share), 3, 16)
+	local raw = RAW[kind]
+	local function spotIn(): Vector3
+		return cf * Vector3.new(rng:NextNumber(-0.42, 0.42) * size.X, rng:NextNumber(-0.42, 0.42) * size.Y, rng:NextNumber(-0.42, 0.42) * size.Z)
+	end
+	local function throw(k: number): Vector3
+		return (if dir.Magnitude > 0 then dir * rng:NextNumber(2, 8) else rng:NextUnitVector() * rng:NextNumber(5, 20)) * k + rng:NextUnitVector() * 2
+	end
+	for _ = 1, big do
+		local s = math.clamp(area / math.sqrt(big) * rng:NextNumber(0.2, 0.42), 0.3, 1.9)
+		local shape = if kind == "wood" then Vector3.new(math.min(s * 0.4, 0.5), math.min(thin, 0.3), s * 1.7) else Vector3.new(s, math.clamp(thin * rng:NextNumber(0.6, 1), 0.2, 1.1), s * rng:NextNumber(0.55, 0.95))
+		FX.chip(spotIn(), throw(0.55), shape, color:Lerp(raw, rng:NextNumber(0.1, 0.6)), MATTER[kind], { life = 6, stay = rng:NextNumber(24, 50), bounce = 0.12, spin = 4, sound = if rng:NextNumber() < 0.6 then Sounds.Impact[HEAVY[kind]] else nil })
+	end
+	for n = 1, small do
+		local s = rng:NextNumber(0.08, 0.34)
+		local shape = if kind == "wood" then Vector3.new(s * 0.25, s * 0.14, s * 3.4) else Vector3.new(s, s * rng:NextNumber(0.5, 0.9), s * rng:NextNumber(0.5, 1))
+		-- мелочь сыплется с края ещё пару секунд
+		task.delay(if n % 3 == 0 then rng:NextNumber(0.2, 1.8) else 0, FX.chip, spotIn(), throw(if n % 3 == 0 then 0.1 else 1), shape, raw:Lerp(color, rng:NextNumber()), MATTER[kind], { life = 4, stay = rng:NextNumber(8, 22), bounce = 0.24, spin = 9 })
+	end
+	local grey = DUST[kind]
+	burst(pos, if dir.Magnitude > 0 then dir else Vector3.yAxis, { color = grey, size = math.clamp(area * 1.1, 2.4, 9), count = math.clamp(area * 1.6, 3, 9), life = 1.4, speed = 16, wide = 50, drag = 5, rise = -2 })
+	if area > 3 and not far then
+		burst(pos, Vector3.yAxis, { color = grey, size = math.clamp(area * 1.7, 5, 14), count = 4, life = 6.5, speed = 3, wide = 80, drag = 2, rise = 0.3, clear = 0.5 })
+	end
+	if kind == "stone" and area > 2.6 and not far and thin > 0.5 then
+		rebar(cf, size)
+	end
+end
+
+--[[
+	Перекрытие. «Creak» — трещит, сыплется побелка. «Fall» — плита летит вниз, раскалывается о пол и
+	накрывает всё, что под ней: тела остаются под обломками.
+]]
+FX.crushed = function(_pos: Vector3, _r: number, _seed: number) end -- подставляет Main
+function FX.slab(what: string, at: Vector3, r: number, thick: number, floor: number, color: Color3, kind: string, seed: number)
+	local wood = kind == "wood"
+	if what == "Creak" then
+		Audio.at(if wood then Sounds.Creak.wood else Sounds.Creak.stone, at, { volume = 1.8, max = 170, min = 14 })
+		for n = 0, 9 do
+			task.delay(n * 0.15, function()
+				local spot = at + Vector3.new(rng:NextNumber(-0.8, 0.8) * r, -thick / 2 - 0.1, rng:NextNumber(-0.8, 0.8) * r)
+				burst(spot, -Vector3.yAxis, { color = DUST.plaster, size = 2, count = 2, life = 1.1, speed = 7, wide = 16, drag = 1, rise = -14 })
+				for _ = 1, 2 do
+					FX.chip(spot, Vector3.new(0, -2, 0), Vector3.one * rng:NextNumber(0.08, 0.3), color, MATTER[kind] or Enum.Material.Concrete, { life = 3, stay = 12, bounce = 0.2 })
+				end
+			end)
+		end
+		return
+	end
+	local look = Random.new(seed)
+	local gap = at.Y - thick / 2 - floor
+	local time = math.sqrt(2 * gap / 90)
+	local plates = {}
+	local n = if wood then 7 elseif tooFar(at) then 3 else 5
+	for i = 1, n do
+		local turn = i / n * 6.28 + look:NextNumber(-0.4, 0.4)
+		local p = newPart("Slab")
+		p.Material = if wood then Enum.Material.WoodPlanks else Enum.Material.Concrete
+		p.Color = color:Lerp(RAW.stone, look:NextNumber(0, 0.5))
+		p.CastShadow = true
+		p.Size = if wood then Vector3.new(0.9, 0.35, r * look:NextNumber(0.9, 1.5)) else Vector3.new(r * look:NextNumber(0.55, 0.9), thick, r * look:NextNumber(0.5, 0.8))
+		local from = CFrame.new(at + Vector3.new(math.cos(turn), 0, math.sin(turn)) * r * 0.45) * CFrame.Angles(0, turn, 0)
+		local tilt = CFrame.Angles(look:NextNumber(-0.5, 0.5), 0, look:NextNumber(-0.5, 0.5))
+		table.insert(plates, { part = p, from = from, tilt = tilt, late = look:NextNumber(0, 0.12) })
+	end
+	task.spawn(function()
+		local began = os.clock()
+		while os.clock() - began < time do
+			local t = os.clock() - began
+			for _, one in plates do
+				local fell = math.min(gap, 45 * math.max(0, t - one.late) ^ 2)
+				one.part.CFrame = (one.from - Vector3.new(0, fell, 0)) * CFrame.identity:Lerp(one.tilt, math.min(1, t / time))
+			end
+			task.wait()
+		end
+		for i, one in plates do -- легли вразнобой, одна на другую
+			local spot = one.from.Position
+			one.part.CFrame = CFrame.new(spot.X, floor + 0.3 + (i % 3) * 0.35, spot.Z) * one.from.Rotation * CFrame.identity:Lerp(one.tilt, 0.45)
+		end
+		local down = Vector3.new(at.X, floor + 0.6, at.Z)
+		Audio.at(Sounds.Collapse, down, { volume = 2.4, max = 420, min = 26, late = true })
+		task.delay(0.5, Audio.at, Sounds.Debris, down, { volume = 1.3, max = 220, min = 16 })
+		for k = 0, 5 do -- пыль бьёт из-под плиты кольцом и долго стоит в комнате
+			local side = CFrame.Angles(0, k * 1.05, 0).LookVector
+			burst(down + side * r * 0.5, side + Vector3.new(0, 0.25, 0), { color = DUST[kind] or DUST.stone, size = r * 1.1, count = 4, life = 2.4, speed = 26, wide = 24, drag = 4 })
+		end
+		burst(down + Vector3.yAxis * 2, Vector3.yAxis, { color = DUST[kind] or DUST.stone, size = r * 2, count = 7, life = 9, speed = 5, wide = 80, drag = 2, rise = 0.2, clear = 0.4 })
+		FX.crushed(down, r, seed)
+		task.wait(70)
+		for _, one in plates do
+			one.part:Destroy()
+		end
+	end)
+end
+
 function FX.smash(kind: string, list: { any }, dir: Vector3)
+	if kind == "scab" then -- несущая стена устояла: осыпалась облицовка, видна сетка арматуры
+		for _, item in list do
+			local cf, size, color = item[1], item[2], item[3]
+			ruin("stone", cf, Vector3.new(0.3, size.Y, size.Z), color, Vector3.zero, 0.6)
+			for k = 1, 5 do
+				local p = newPart("Rebar")
+				local flat = k % 2 == 0
+				p.Size = if flat then Vector3.new(0.07, 0.07, size.Z * rng:NextNumber(0.5, 0.8)) else Vector3.new(0.07, size.Y * rng:NextNumber(0.5, 0.8), 0.07)
+				p.Color, p.Material = Color3.fromRGB(104, 66, 46), Enum.Material.CorrodedMetal
+				p.CFrame = cf * CFrame.new(0, if flat then (k - 3) * size.Y * 0.16 else 0, if flat then 0 else (k - 3) * size.Z * 0.14)
+				table.insert(rods, p)
+			end
+			while #rods > Quality.get("chips") * 0.3 do
+				table.remove(rods, 1):Destroy()
+			end
+		end
+		Audio.at(Sounds.Impact.stone, list[1][1].Position, { max = 190, min = 10, volume = 1.6, pitch = 0.7 })
+		return
+	end
 	local heard = 0
 	unmark(list)
 	for _, item in list do
@@ -917,6 +1066,10 @@ function FX.smash(kind: string, list: { any }, dir: Vector3)
 		if heard < 3 then
 			heard += 1
 			Audio.at(Sounds.Impact[HEAVY[kind] or if kind == "tile" then "stone" else "glass"], pos, { max = 150, min = 9, volume = if size.Magnitude > 4 then 1.5 else 1, pitch = rng:NextNumber(0.85, 1.15) })
+		end
+		if RAW[kind] and (size.Magnitude > 1.5 or kind ~= "wood") then
+			ruin(kind, cf, size, color, dir, if #list > 8 then 0.5 else 1)
+			continue
 		end
 		-- дальше ста метров хватает пары кусков, вблизи лист рассыпается целиком
 		local area = size.Magnitude
@@ -1006,8 +1159,14 @@ function FX.clear()
 		end
 	end
 	table.clear(scorches)
+	table.clear(rods)
+	for _, c in chips do
+		c.life = 0
+	end
 	for _, p in folder:GetChildren() do
-		if p.Name == "Puddle" or p.Name == "Corpse" then
+		if p.Name == "Rebar" or p.Name == "Slab" then
+			p:Destroy()
+		elseif p.Name == "Puddle" or p.Name == "Corpse" then
 			p:Destroy()
 			table.clear(pools)
 		elseif p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" then

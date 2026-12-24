@@ -12,16 +12,57 @@ local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Cam = require(script.Parent.Cam)
 local FX = require(script.Parent.FX)
+local Ragdoll = require(script.Parent.Ragdoll)
+local Phrases = require(Shared.Phrases)
+local Lang = require(Shared.Lang)
 
 local Caller = {}
 
+-- Закладки подрывника: щелчок растяжки и звонок на тротил
+local function mines(what: string, pos: Vector3, len: number)
+	if what == "Click" then
+		Audio.at(Sounds.Switch, pos, { volume = 2.2, max = 60, min = 6, pitch = 1.3 })
+		return
+	end
+	Audio.at(Sounds.Phone.Dial, pos, { max = 80, min = 6 })
+	local lampSpot = FX.part("Phone")
+	lampSpot.Size, lampSpot.Transparency, lampSpot.CFrame = Vector3.one * 0.2, 1, CFrame.new(pos)
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Range, lamp.Shadows = Color3.fromRGB(255, 70, 50), 9, false
+	lamp.Parent = lampSpot
+	local stop = os.clock() + len
+	while os.clock() < stop do
+		lamp.Brightness = if os.clock() * 7 % 1 < 0.5 then 2 else 0.1
+		task.wait()
+	end
+	lampSpot:Destroy()
+end
+
 function Caller.start()
+	Net.on("Mines", mines)
 	Net.on("Call", function(char: Model?, fuse: number)
 		local torso = char and char:FindFirstChild("UpperTorso") :: BasePart?
 		if not char or not torso then
 			return
 		end
 		Audio.at(Sounds.Phone.Dial, torso.Position, { max = 70, min = 5 })
+		-- сперва кричит, потом взрывается: крик слышат издалека, слова видит тот, кто рядом
+		task.delay(0.45, function()
+			if not char.Parent or (char:GetAttribute("HP") or 0) <= 0 then
+				return
+			end
+			Audio.voice(char, "shout", 2)
+			task.delay(1.5, function()
+				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
+					Audio.voice(char, "agony", 1.6)
+				end
+			end)
+			if (torso.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 110 then
+				local eid = tonumber((tostring(char:GetAttribute("Eid") or "x1"):gsub("%D", ""))) or 1
+				local line = Phrases.last(State.match:GetAttribute("Map"), char:GetAttribute("Team"), eid * 3 + (State.match:GetAttribute("Round") or 1))
+				Ragdoll.said(Lang.t(char:GetAttribute("Nick") or "Камикадзе") .. ": " .. Lang.t(line))
+			end
+		end)
 		-- звук и огонёк едут за телом, а если его не стало — остаются на месте
 		local spot = FX.part("Phone")
 		spot.Size, spot.Transparency, spot.CFrame = Vector3.one * 0.2, 1, CFrame.new(torso.Position)

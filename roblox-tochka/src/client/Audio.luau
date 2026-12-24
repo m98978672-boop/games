@@ -248,6 +248,9 @@ end
 
 function Audio.ui(name: string)
 	Audio.play(Sounds.UI[name], 1, 1, true)
+	if name == "radio" then -- треск эфира, пока открыт канал
+		Audio.play(Sounds.Static, 0.8, 1)
+	end
 end
 
 function Audio.foley(name: string, pos: Vector3?)
@@ -727,8 +730,10 @@ function Audio.preload()
 			if type(entry) ~= "table" then
 				return
 			elseif type(entry[1]) ~= "number" then
-				for _, sub in entry do
-					ready(sub, near)
+				for i, sub in entry do -- у длинных серий хватит первых: остальные подгрузятся по ходу
+					if type(i) ~= "number" or i <= 10 then
+						ready(sub, near)
+					end
 				end
 				return
 			end
@@ -746,6 +751,7 @@ function Audio.preload()
 		ready({ Sounds.Mech, Sounds.Sub, Sounds.StepGear }, true)
 		ready(Sounds.Foley, true)
 		ready(Sounds.Step, true)
+		ready({ Sounds.Creak, Sounds.Collapse, Sounds.Switch, Sounds.Static, Sounds.Shell, Sounds.Splat }, false)
 		ready({ Sounds.Impact, Sounds.Whiz, Sounds.Crack, Sounds.Ricochet, Sounds.Explosion, Sounds.BodyFall, Sounds.Bone }, false)
 	end)
 end

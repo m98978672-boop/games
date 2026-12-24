@@ -129,6 +129,16 @@ function Touch.start(actions: { [string]: (boolean) -> () })
 	key("Сдаться", -566, -178, 82, function(on)
 		actions.Yield(on)
 	end, Yield.ready)
+	key("Тротил", -566, -282, 72, function(on)
+		actions.Tnt(on)
+	end, function()
+		return State.attr("Tnt") == 1
+	end)
+	key("Растяжка", -646, -282, 72, function(on)
+		actions.Wire(on)
+	end, function()
+		return State.attr("Tnt") > 0 and State.attr("Wires") > 0
+	end)
 	key("Бросить", -470, -282, 72, function(on)
 		if on then
 			Net.send("Drop")

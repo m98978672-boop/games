@@ -168,7 +168,7 @@ Engine.strict = true -- дальше пишет уже игра
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
 local server = {}
-for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat", "Bullets", "Breach", "Torch" } do
+for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat", "Bullets", "Breach", "Torch", "Mines", "Bots" } do
 	server[name] = serverRequire(serverFolder.Hall1:FindFirstChild(name) or serverFolder:FindFirstChild(name))
 end
 if process.args[7] == "war" then -- «Война» целиком шла бы часами: раунд ужат до двух минут, подкрепления чаще
@@ -380,7 +380,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	click("Аукцион")
 	wait(8)
 	local lots = Auction.list()
-	check("игра выставила реликвии", #lots == 2 + (if Auction.rare(os.time() // 28800) then 1 else 0), #lots)
+	check("игра выставила реликвии", #lots == 2 + (if Auction.season(os.time() // 28800) then 1 else 0) + (if Auction.rare(os.time() // 28800) then 1 else 0), #lots)
 	for i = #lots, 1, -1 do -- «Камикадзе» проверяется отдельно
 		if lots[i].skin:sub(1, 1) == "@" then
 			table.remove(lots, i)

@@ -170,6 +170,16 @@ local actions = {
 			Torch.toggle()
 		end
 	end,
+	Tnt = function(on: boolean)
+		if on and State.alive and not State.blocked() and State.attr("Tnt") > 0 then
+			Net.send("Mine", "Tnt")
+		end
+	end,
+	Wire = function(on: boolean)
+		if on and State.alive and not State.blocked() and State.attr("Tnt") > 0 then
+			Net.send("Mine", "Wire")
+		end
+	end,
 	Yield = function(on: boolean)
 		if on and not State.blocked() then
 			Yield.press()
@@ -255,6 +265,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		actions.Bipod(true)
 	elseif key == K.Torch or key == Enum.KeyCode.DPadUp then
 		actions.Torch(true)
+	elseif key == K.Tnt then
+		actions.Tnt(true)
+	elseif key == K.Wire then
+		actions.Wire(true)
 	elseif key == K.Drone then
 		Drone.launch()
 	elseif key == K.Buy then
@@ -323,6 +337,33 @@ Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: numb
 end)
 
 Net.on("Smash", FX.smash)
+Net.on("Slab", FX.slab)
+FX.crushed = function(pos: Vector3, r: number)
+	local head = workspace.CurrentCamera.CFrame.Position
+	Cam.shake(math.clamp(1.6 - (head - pos).Magnitude / 60, 0, 1.4))
+	-- только что убитые плитой становятся телами чуть позже самого удара
+	for _, wait in { 0, 0.5 } do
+		task.delay(wait, function()
+			for _, body in Ragdoll.crush(pos, r) do
+				local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+				if torso and not body:GetAttribute("Crushed") then
+					body:SetAttribute("Crushed", true)
+					Audio.at(Sounds.Bone, torso.Position, { max = 60, min = 5, volume = 1.4 })
+					FX.spray(torso.Position, Vector3.yAxis, 1.6)
+					FX.bleed(torso, CFrame.identity, 1.4)
+				end
+			end
+		end)
+	end
+end
+-- Стороны поменялись, карту починили: на клиенте не остаётся ни дыр, ни копоти, ни тел
+Net.on("Mended", function()
+	FX.wash()
+	FX.clear()
+	Leaks.calm()
+	Heap.clear()
+	Ragdoll.clear()
+end)
 Net.on("Wreck", function(cf: CFrame, size: Vector3, color: Color3, dir: Vector3, how: string)
 	FX.wreck(cf, size, color, dir, how)
 	Radio.dying(cf.Position, how)

@@ -77,6 +77,9 @@ function Arsenal.refill(ent)
 		ent.bandages = math.max(ent.bandages, Classes.Medic.Start)
 	end
 	ent.inv[3], ent.inv[7] = nil, nil
+	if ent.class == "Demo" then -- телефон подрывника звонит на тротил, а не на грудь
+		ent.inv[7] = { id = "PHONE", mag = 0, reserve = 0, optic = false, fresh = false }
+	end
 	if ent.class == "Kamikaze" and Config.Kamikaze.On then
 		ent.inv[7] = { id = "PHONE", mag = 0, reserve = 0, optic = false, fresh = false }
 		ent.bandages = math.max(ent.bandages, 1)

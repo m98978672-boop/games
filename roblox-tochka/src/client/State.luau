@@ -58,6 +58,8 @@ local State = {
 	phase = 0,
 	heat = 0,
 	stamina = 1,
+	fatigue = 0,
+	spent = false,
 
 	pilot = false, -- летит FPV-дрон: ходьба и оружие отключены
 	menu = true, -- открыто лобби

@@ -3,7 +3,8 @@
 	Русского голоса у него нет, поэтому русскую фразу записываем немецкими буквами и отдаём немецкому
 	диктору: слова узнаются, акцент остаётся. На остальных языках говорит свой голос, где его нет — английский.
 	Запросы ограничены: 6 в минуту на игрока, поэтому сказанное хранится и повторяется даром.
-	Выключается в настройках: «Голоса бойцов».
+	Говорят только рация и радио: бойцы рядом кричат и стонут записями, диктора у матча нет.
+	Выключается в настройках: «Голос рации».
 ]]
 local SoundService = game:GetService("SoundService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -104,7 +105,7 @@ local FAR = 60
 -- Сказать вслух. false — промолчал: далеко, занято или выбран лимит
 function Voice.say(line: string, o: Options?): boolean
 	local opts: Options = o or {}
-	if dead or not State.settings.speech or State.settings.volume <= 0 or line == "" then
+	if not opts.radio or dead or not State.settings.speech or State.settings.volume <= 0 or line == "" then
 		return false
 	end
 	local now = os.clock()
@@ -180,12 +181,6 @@ function Voice.say(line: string, o: Options?): boolean
 		l.tts:Play()
 	end)
 	return ok
-end
-
--- Голос со стороны бойца
-function Voice.of(char: Model?, line: string, loud: number?): boolean
-	local head = char and char:FindFirstChild("Head") :: BasePart?
-	return head ~= nil and Voice.say(line, { who = (char :: Model):GetAttribute("Nick") or "?", at = head.Position, loud = loud })
 end
 
 return Voice

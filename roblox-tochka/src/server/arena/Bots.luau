@@ -42,6 +42,7 @@ local Learn = require(script.Parent.Learn)
 local Ear = require(script.Parent.Ear)
 local Caller = require(script.Parent.Caller)
 local Classes = require(Shared.Classes)
+local Mines = require(script.Parent.Mines)
 
 local Bots = {}
 local M = Config.Match
@@ -51,6 +52,7 @@ local chooseGlass: (any, any, number, number?) -> ()
 
 local MOOD = { live = 0.6, task = 0.32 } -- остальное — psycho
 local brains = {}
+local setState -- ниже по файлу
 local SCOPE = 2.5 -- с такого увеличения это уже прицел, а не колечко с точкой
 local FAR = 130 -- дальше бот разглядит бойца не наверняка
 local REACH = 430
@@ -727,6 +729,138 @@ local function roamSpot(ent, brain, away: Vector3?): Vector3?
 	return best
 end
 
+--[[
+	Обход. Кто-то из своих уже держит врага, значит второму незачем лезть в тот же проход: он ищет место
+	сбоку от врага, откуда его видно. Один на один обходит только тот, кто осторожен.
+]]
+local function flank(ent, brain, foe: Vector3): Vector3?
+	local root = ent.root.Position
+	local mine = flat(root - foe)
+	if mine.Magnitude < 14 then
+		return nil
+	end
+	local held = 0
+	for _, mate in Entities.living(ent.team) do
+		local other = mate ~= ent and brains[mate]
+		if mate.player and (mate.root.Position - foe).Magnitude < 90 or other and (other.target or other.press) and other.point and flat(other.point - foe).Magnitude < 25 then
+			held += 1
+		end
+	end
+	if held == 0 and brain.bold > 0.5 then
+		return nil
+	end
+	local best, bestScore = nil, -math.huge
+	for _ = 1, 16 do
+		local p = Nav.random(1)
+		local off = p and flat(p - foe)
+		if p and off.Magnitude > 9 and off.Magnitude < 42 then
+			local turn = off.Unit:Dot(mine.Unit) -- 1 — тот же проход, 0 — ровно сбоку, -1 — со спины
+			if turn < 0.6 then
+				local score = 20 - math.abs(turn + 0.1) * 14 - flat(p - root).Magnitude * 0.12 + (if clear(p + UP * 2.6, foe + UP) then 14 else 0) + math.random() * 6
+				if score > bestScore then
+					best, bestScore = p + UP, score
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Напарник: в одиночку по карте не ходят. Второй идёт следом и смотрит в другую сторону
+local function buddy(ent, brain): Vector3?
+	local best, gap = nil, 60
+	for _, mate in Entities.living(ent.team) do
+		local other = mate ~= ent and mate.root and not mate.out and brains[mate]
+		local far = other and flat(mate.root.Position - ent.root.Position).Magnitude or 1e9
+		if (mate.player and mate ~= ent or other and other.goal and other.pal ~= ent) and mate.root and far < gap then
+			best, gap = mate, far
+		end
+	end
+	brain.pal = best
+	if not best then
+		return nil
+	end
+	local other = brains[best]
+	local goal = if other and other.goal then other.goal else best.root.Position
+	for _ = 1, 6 do
+		local p = Nav.random(1)
+		if p and flat(p - goal).Magnitude < 20 and flat(p - goal).Magnitude > 5 then
+			return p + UP
+		end
+	end
+	return if other then goal else nil
+end
+
+--[[
+	Бот-подрывник. Растяжку тянет в узком проходе, когда вокруг тихо; тротил кладёт один раз у точки или на
+	тропе и звонит, только если рядом с ним враг, которого видит кто-то из своих, а сами свои далеко.
+]]
+local function sap(ent, brain, now: number): boolean
+	if ent.using and ent.use and (ent.use.kind == "Tnt" or ent.use.kind == "Wire" or ent.use.kind == "Cut") then
+		Steer.stop(brain)
+		setState(ent, true, false, false)
+		return true
+	end
+	-- чужая закладка под ногами: заметил — снял. Замечает не каждый и не всегда
+	if not ent.using and now > (brain.trapAt or 0) then
+		brain.trapAt = now + 0.35
+		local wire, owner = Mines.foeNear(ent)
+		local key = wire or owner and Mines.charges[owner]
+		if key and not (key.seen or {})[ent] then
+			key.seen = key.seen or {}
+			key.seen[ent] = true
+			if math.random() < (if ent.class == "Demo" then 0.95 else 0.45) * (1 - ent.stress * 0.5) and Mines.use(ent) then
+				drop(brain)
+				Steer.stop(brain)
+				return true
+			end
+		end
+	end
+	if ent.class ~= "Demo" or not Objective.live or ent.using then
+		return false
+	end
+	local charge = Mines.charges[ent]
+	if charge and not charge.ring and now > (brain.callAt or 0) then
+		brain.callAt = now + 0.4
+		local foes, seen = 0, false
+		for _, one in Entities.living() do
+			local gap = one.root and (one.root.Position - charge.pos).Magnitude or 1e9
+			if one.team == ent.team then
+				if gap < Config.Demo.TntRadius * 0.7 then
+					return false
+				end
+				seen = seen or one.root ~= nil and gap < 150 and clear(eyeOf(one), charge.pos + UP * 2)
+			elseif gap < 15 then
+				foes += 1
+			end
+		end
+		if foes > 0 and seen and Mines.dial(ent) then
+			return false
+		end
+	end
+	if now < (brain.sapAt or 0) or brain.target or recall(brain, ent.root.Position, now, 5) or ent.stress > 0.55 or now - (Bots.startedAt or now) < 7 then
+		return false
+	end
+	brain.sapAt = now + 1.2
+	local root = ent.root.Position
+	if not charge and ent.char:GetAttribute("Tnt") == 1 then
+		local site = World.inZone("SiteA", root) or World.inZone("SiteB", root) or World.inZone("HoldZone", root)
+		if (site or now - Bots.startedAt > 35) and Mines.start(ent, "Tnt") then
+			drop(brain)
+			return true
+		end
+	end
+	if (ent.wires or 0) > 0 then
+		local side = ent.root.CFrame.RightVector
+		local l, r = workspace:Raycast(root, side * -7, sight), workspace:Raycast(root, side * 7, sight)
+		if l and r and l.Distance + r.Distance < 11 and Mines.start(ent, "Wire") then
+			drop(brain)
+			return true
+		end
+	end
+	return false
+end
+
 -- Враг остался один и затих: команда прочёсывает карту. Каждый берёт угол, где ещё никто не был
 local swept: { [string]: { Vector3 } } = { T = {}, G = {} }
 local sweptAt = 0
@@ -812,7 +946,7 @@ local function dutyCalls(ent, brain): boolean
 	return os.clock() - (Bots.startedAt or 0) > (Bots.length or Config.Match.RoundTime) * (if (Bots.length or 0) > 200 then 0.25 else 0.55)
 end
 
-local function setState(ent, crouch: boolean, sprint: boolean, aim: boolean)
+function setState(ent, crouch: boolean, sprint: boolean, aim: boolean)
 	local s, char = ent.state, ent.char
 	if s.crouch ~= crouch then
 		s.crouch = crouch
@@ -1127,6 +1261,11 @@ local function peril(ent, now: number): (Vector3?, number, number, string?)
 			note(call.pos, call.at - now, Config.Kamikaze.Radius + 6, "call" .. call.ent.id)
 		end
 	end
+	for owner, charge in Mines.charges do
+		if charge.ring and owner ~= ent and (charge.pos - root).Magnitude < 70 * ears then
+			note(charge.pos, charge.ring - now, Config.Demo.TntRadius + 4, "tnt" .. owner.id)
+		end
+	end
 	local bomb = Objective.bomb
 	if bomb.state == "Planted" and Objective.live and bomb.explodeAt and bomb.explodeAt - now < 7 and Bots.sapper ~= ent and bomb.worker ~= ent then
 		note(bomb.pos, bomb.explodeAt - now, M.BlastRadius * 1.05, "bomb")
@@ -1253,13 +1392,15 @@ local function pant(ent, brain, dt: number, sprint: boolean): boolean
 	local wind = brain.wind or 1
 	if sprint and not brain.spent then
 		wind = math.max(0, wind - Config.Move.StaminaDrain * tired * dt)
+		brain.worn = math.min(Config.Move.FatigueMax, (brain.worn or 0) + Config.Move.Fatigue * tired * dt)
 	else
-		wind = math.min(1, wind + Config.Move.StaminaRegen / math.sqrt(tired) * dt)
+		brain.worn = math.max(0, (brain.worn or 0) - (if Steer.moving(brain) then 0 else Config.Move.FatigueRest) * dt)
+		wind = math.min(math.max(wind, 1 - brain.worn), wind + Config.Move.StaminaRegen / math.sqrt(tired) * dt)
 	end
 	brain.wind = wind
 	if wind <= 0.02 then
 		brain.spent = true
-	elseif brain.spent and wind > 0.4 then
+	elseif brain.spent and wind > math.min(0.4, 0.7 * (1 - (brain.worn or 0))) then
 		brain.spent = false
 	end
 	return sprint and not brain.spent
@@ -1322,6 +1463,10 @@ local function think(ent, brain, now: number)
 		-- кто-то держит угол, кто-то сразу идёт добивать
 		brain.holdUntil = now + (1 - brain.bold) * 2.6 + math.random() * 0.8
 		brain.hunt = now + 9
+		-- прижать огнём угол, за которым скрылся враг, пока товарищ обходит
+		if def and def.Auto and w and w.mag > def.Mag * 0.35 and not brain.onlyHead and ent.stress < 0.6 and brain.bold > 0.35 and math.random() < 0.55 then
+			brain.press, brain.blindAt, brain.blindShots = true, now + 0.12, 0
+		end
 	end
 
 	-- ничего не видит: приседает, водит стволом и бьёт на звук; временная слепота проходит сама
@@ -1355,6 +1500,10 @@ local function think(ent, brain, now: number)
 	end
 
 	if defuse(ent, brain, def, now) then
+		return
+	end
+	if not brain.target and not ent.out and sap(ent, brain, now) then
+		ent.hum.WalkSpeed = 0
 		return
 	end
 
@@ -1615,7 +1764,8 @@ local function think(ent, brain, now: number)
 			elseif not brain.path and not brain.pathing then
 				if note and brain.hunt and now < brain.hunt and not busy and (brain.mood ~= "live" or lastFoe(ent)) and (note.pos - root).Magnitude < (if lastFoe(ent) then 400 else 90) then
 					brain.hunt = nil
-					goTo(ent, brain, note.pos)
+					local side = if brain.mood ~= "psycho" then flank(ent, brain, note.pos) else nil
+					goTo(ent, brain, side or note.pos)
 				elseif brain.mood == "psycho" and not busy then
 					-- ищет драку: последний шум, а если тихо — чужая половина карты
 					local any = recall(brain, root, now, 12)
@@ -1633,7 +1783,7 @@ local function think(ent, brain, now: number)
 						goTo(ent, brain, d.handle.Position + UP)
 					end
 				elseif not brain.arrived or now - brain.arrived > (if brain.mood == "live" then 1 elseif ent.team == "T" then 1.6 else 3.5) + math.random() * 2 then
-					local goal = if lastFoe(ent) and not busy then sweepSpot(ent, brain) elseif duty then pickGoal(ent, brain) else roamSpot(ent, brain, if note then note.pos else nil)
+					local goal = if lastFoe(ent) and not busy then sweepSpot(ent, brain) elseif duty then pickGoal(ent, brain) elseif not note and math.random() < 0.45 then (buddy(ent, brain) or roamSpot(ent, brain, nil)) else roamSpot(ent, brain, if note then note.pos else nil)
 					goal = goal or pickGoal(ent, brain)
 					brain.arrived = nil
 					if goal then
@@ -1717,8 +1867,8 @@ local function shootBlind(ent, brain, w, def, now: number)
 	end
 	local note = recall(brain, ent.root.Position, now, 2)
 	brain.blindShots = (brain.blindShots or 0) + 1
-	if not note or note.sure or brain.blindShots > 5 or w.mag < 4 or brain.bold < 0.2 then
-		brain.blindAt, brain.blindShots = nil, 0
+	if not note or note.sure and not brain.press or brain.blindShots > (if brain.press then 9 else 5) or w.mag < 4 or brain.bold < 0.2 then
+		brain.blindAt, brain.blindShots, brain.press = nil, 0, nil
 		brain.nextShot = now + 0.6
 		return
 	end

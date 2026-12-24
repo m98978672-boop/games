@@ -26,6 +26,7 @@ local gunAt, team = 1, "T"
 local shown: string? = nil
 local lots, lotsAt = {} :: { any }, 0
 local prices: { [string]: number } = {}
+local selling: string? = nil -- этот облик игрок только что понёс на торги
 local noteTill = 0
 local rolling = false
 
@@ -89,6 +90,7 @@ local function drawSkins()
 		shown = data.wear[gun] or list[1]
 	end
 	Preview.gun(skinTab.view, gun, shown)
+	skinTab.list.CanvasSize = UDim2.fromOffset(0, #list * 50)
 	for i, skin in list do
 		local _, name, rarity = skinName(skin)
 		local own, worn = (data.skins[skin] or 0) > 0, data.wear[gun] == skin
@@ -104,10 +106,14 @@ local function drawSkins()
 			UI.text(row, 370, 0, 66, 45, "×" .. kills, 17, { Raw = true, FontFace = F.mono, TextXAlignment = RIGHT, TextColor3 = C.dim })
 		end
 		if own then
-			act(row, 440, 5, 190, 35, if worn then "Снять" else "Надеть", not worn, function()
+			act(row, 440, 5, 92, 35, if worn then "Снять" else "Надеть", not worn, function()
 				Net.send("Shop", "Wear", skin)
 			end)
-		elseif Skins.rarity(skin) == "Relic" then
+			act(row, 538, 5, 92, 35, "Продать", false, function() -- сразу к торгам: облик уже первым в списке
+				selling = skin
+				ShopMenu.open("Sale")
+			end)
+		elseif Skins.rare(skin) then
 			UI.text(row, 420, 0, 210, 45, "только аукцион", 17, { TextXAlignment = RIGHT, TextColor3 = C.dim })
 		else
 			local price = Skins.price(skin)
@@ -130,7 +136,7 @@ local function buildSkins(p)
 		drawSkins()
 	end)
 	skinTab.gun = UI.text(p, 70, 0, 500, 46, "", 28, { FontFace = F.bold, TextXAlignment = MID })
-	skinTab.list = UI.box(p, 0, 290, 640, 500, { BackgroundTransparency = 1 })
+	skinTab.list = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(0, 290), Size = UDim2.fromOffset(652, 510), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, CanvasSize = UDim2.fromOffset(0, 500), Parent = p })
 end
 
 -- Форма бойцов ----------------------------------------------------------------------------------
@@ -375,12 +381,13 @@ end
 local function drawMine()
 	clean(saleTab.mine)
 	local list = {}
-	if not data.dev then -- у разработчика есть всё, но продавать это нельзя
-		for skin, n in data.skins do
-			table.insert(list, { skin, n })
-		end
+	for skin, n in data.skins do
+		table.insert(list, { skin, n })
 	end
 	table.sort(list, function(a, b)
+		if (a[1] == selling) ~= (b[1] == selling) then
+			return a[1] == selling
+		end
 		local pa, pb = Skins.price(a[1]), Skins.price(b[1])
 		return if pa == pb then a[1] < b[1] else pa > pb
 	end)
@@ -410,7 +417,7 @@ local function drawMine()
 		end)
 		table.insert(saleTab.mine, row)
 	end
-	saleTab.none.Text = Lang.t(if data.dev then "Вещи разработчика не продаются" else "Пока пусто: купите облик или откройте кейс")
+	saleTab.none.Text = Lang.t("Пока пусто: купите облик или откройте кейс")
 	saleTab.none.Visible = #list == 0
 end
 
@@ -423,8 +430,9 @@ local function buildSale(p)
 	saleTab.lots = scroll(p, 180, 320)
 	saleTab.empty = UI.text(p, 0, 300, 640, 40, "Лотов пока нет или аукцион недоступен", 20, { TextColor3 = C.dim, TextXAlignment = MID })
 	UI.text(p, 0, 512, 640, 28, "Мои облики", 22, { FontFace = F.bold })
+	saleTab.season = UI.text(p, 0, 790, 640, 22, "", 16, { TextColor3 = Skins.Rarity.Season.Color, TextXAlignment = MID })
 	saleTab.fee = UI.text(p, 200, 514, 440, 26, "", 17, { TextColor3 = C.dim, TextXAlignment = RIGHT })
-	saleTab.own = scroll(p, 546, 250)
+	saleTab.own = scroll(p, 546, 240)
 	saleTab.none = UI.text(p, 0, 620, 640, 40, "Пока пусто: купите облик или откройте кейс", 20, { TextColor3 = C.dim, TextXAlignment = MID })
 end
 
@@ -445,6 +453,8 @@ function ShopMenu.draw()
 		drawCases()
 	else
 		saleTab.fee.Text = Lang.f("комиссия торгов %d%%", Config.Shop.Auction.Fee * 100)
+		local days = math.ceil((Config.Shop.Season.Till - workspace:GetServerTimeNow()) / 86400)
+		saleTab.season.Text = if days > 0 then Lang.f("Лимитированная серия: 100 обликов, ещё %d дней, по одному лоту каждые 8 часов", days) else ""
 		drawLots()
 		drawMine()
 	end
@@ -471,9 +481,9 @@ local function choose(id: string)
 	ShopMenu.draw()
 end
 
-function ShopMenu.open()
+function ShopMenu.open(tab: string?)
 	team = State.team() or team -- форма той стороны, за которую сейчас играют
-	choose(current)
+	choose(tab or current)
 end
 
 local angle = 0

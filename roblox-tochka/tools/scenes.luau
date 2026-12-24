@@ -158,7 +158,7 @@ return function(Maps)
 		b:mark("Case", 3, 0, -34) -- режим «Документы»: посередине двора, а не в доме
 		b:mark("BusStop", 2, 0, -72, 0, -90)
 		b:mark("BusFrom", -95, 0, -72, 0, -90)
-		b:spawns("SpawnG", 9, -62, 180, 5, 1, 5.2)
+		b:spawns("SpawnG", 9, -62, 180, 7, 1, 5.2)
 		for _, p in { { 3, 23 }, { -19, 22 }, { 18, 23 }, { -18, 7 }, { 17, 3 } } do
 			b:spawns("SpawnT", p[1], p[2], 0, 1, 1, 1)
 		end

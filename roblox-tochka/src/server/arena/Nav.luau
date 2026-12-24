@@ -270,6 +270,48 @@ function Nav.size(): number
 	return total
 end
 
+-- Пола здесь больше нет: клетки в круге на высоте от low до high выпадают из сетки, маршруты идут в обход
+function Nav.shut(pos: Vector3, reach: number, low: number, high: number)
+	if not Nav.ready then
+		return
+	end
+	local i, j, n = math.round(pos.X / cell), math.round(pos.Z / cell), math.ceil(reach / cell)
+	local dead = {}
+	for a = -n, n do
+		for b = -n, n do
+			local list = at[keyOf(i + a, j + b)]
+			for k = if list and (a * a + b * b) * cell * cell <= (reach + cell) ^ 2 then #list else 0, 1, -1 do
+				local id = list[k]
+				if py[id] >= low and py[id] <= high then
+					dead[id] = true
+					table.remove(list, k)
+				end
+			end
+		end
+	end
+	if not next(dead) then
+		return
+	end
+	for a = -n - 1, n + 1 do
+		for b = -n - 1, n + 1 do
+			for _, id in at[keyOf(i + a, j + b)] or {} do
+				local base = (id - 1) * 8
+				for d = 1, 8 do
+					if dead[adj[base + d]] then
+						adj[base + d], wide[id] = 0, 1
+					end
+				end
+			end
+		end
+	end
+	for id in dead do
+		for d = 1, 8 do
+			adj[(id - 1) * 8 + d] = 0
+		end
+		py[id] = -1e4 -- случайную точку здесь больше не выберут, см. Nav.random
+	end
+end
+
 -- Есть ли рядом клетка, где можно стоять, на высоте от low до high
 function Nav.near(pos: Vector3, reach: number, low: number, high: number): boolean
 	if not Nav.ready then
@@ -332,11 +374,12 @@ function Nav.random(gap: number?): Vector3?
 	end
 	for _ = 1, 12 do
 		local id = math.random(1, total)
-		if wide[id] >= (gap or 2) then
+		if wide[id] >= (gap or 2) and py[id] > -9000 then
 			return Nav.pos(id)
 		end
 	end
-	return Nav.pos(math.random(1, total))
+	local id = math.random(1, total)
+	return if py[id] > -9000 then Nav.pos(id) else nil
 end
 
 -- Прямая по сетке от клетки a до клетки b: все клетки на ней не ближе gap к стене

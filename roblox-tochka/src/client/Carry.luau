@@ -13,7 +13,6 @@ local Phrases = require(Shared.Phrases)
 local Lang = require(Shared.Lang)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
-local Voice = require(script.Parent.Voice)
 local Cam = require(script.Parent.Cam)
 local Ragdoll = require(script.Parent.Ragdoll)
 local FX = require(script.Parent.FX)
@@ -210,7 +209,6 @@ function Carry.start()
 		local line = Phrases.Plea[index]
 		if char and line then
 			Audio.voice(char, "moan", 0.8)
-			Voice.of(char, line)
 			local head = char:FindFirstChild("Head") :: BasePart?
 			if head and (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 45 then
 				Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
@@ -224,7 +222,6 @@ function Carry.start()
 			return
 		end
 		local head = char:FindFirstChild("Head") :: BasePart?
-		task.delay(if stage == "Try" then 0.8 else 0.5, Voice.of, char, line, 1.1)
 		if stage == "Try" then
 			Audio.voice(char, "strain", 0.9)
 			task.delay(1.9, function()

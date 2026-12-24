@@ -229,6 +229,16 @@ local function dressClass(char, team, look, class)
 		gear(char, "UpperTorso", "Pult", V3(0.72, 0.5, 0.16), CF(-0.1, -0.5, -0.86) * CFrame.Angles(-0.5, 0, 0), dark, plastic)
 		gear(char, "UpperTorso", "Pult", V3(0.05, 0.42, 0.05), CF(-0.36, -0.12, -0.92), dark, metal)
 		gear(char, "UpperTorso", "Case", V3(1.3, 1.1, 0.5), CF(0, 0.05, 0.98), shade(look.Vest, 0.6), plastic)
+	elseif class == "Demo" then -- сумка с шашками, катушка провода на бедре, пояс с карабинами
+		local wax = Color3.fromRGB(176, 142, 84)
+		gear(char, "UpperTorso", "TntBag", V3(1.36, 1, 0.56), CF(0, 0.02, 0.98), shade(look.Vest, 0.75))
+		for i = -1, 1 do
+			gear(char, "UpperTorso", "Stick", V3(0.24, 0.66, 0.24), CF(i * 0.32, 0.72, 0.98), wax)
+		end
+		gear(char, "UpperTorso", "Tape", V3(1.06, 0.1, 0.3), CF(0, 0.76, 0.98), dark, plastic)
+		gear(char, "LowerTorso", "Reel", V3(0.2, 0.56, 0.56), CF(1.12, -0.12, 0), Color3.fromRGB(186, 60, 44), plastic).Shape = Enum.PartType.Cylinder
+		gear(char, "LowerTorso", "Reel", V3(0.26, 0.22, 0.22), CF(1.12, -0.12, 0), dark, metal).Shape = Enum.PartType.Cylinder
+		gear(char, "UpperTorso", "Pult", V3(0.34, 0.5, 0.16), CF(0.42, 0.1, -0.86), dark, plastic)
 	elseif class == "Kamikaze" then
 		-- снаряд поперёк груди, примотан ремнями и изолентой, от телефона тянутся провода
 		local shell, brass, tape = Color3.fromRGB(86, 92, 62), Color3.fromRGB(186, 146, 70), Color3.fromRGB(150, 152, 150)

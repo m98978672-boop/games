@@ -20,6 +20,7 @@ Skins.Rarity = {
 	Legend = { Name = "Легендарный", Color = rgb(238, 178, 64), Price = 16000 },
 	Relic = { Name = "Реликвия", Color = rgb(236, 84, 74), Price = 30000 }, -- начальная цена на аукционе
 }
+Skins.Rarity.Season = { Name = "Лимит", Color = rgb(92, 240, 214), Price = 45000 } -- только аукцион и только полгода
 Skins.Order = { "Common", "Rare", "Epic", "Legend", "Relic" }
 
 -- metal — ствол и коробка, body — цевьё, рукоять, приклад, small — мелкие тёмные детали,
@@ -56,9 +57,38 @@ Skins.Finish = {
 	Emperor = { "Император", "Relic", metal = { rgb(136, 14, 30), Mat.Foil, 0.24 }, body = { rgb(98, 10, 24), Mat.Marble, 0.16 }, small = { rgb(238, 188, 82), Mat.Metal, 0.3 }, bands = { rgb(238, 188, 82) }, glow = true, live = 0.35 },
 	Void = { "Пустота", "Relic", metal = { rgb(8, 8, 14), Mat.Foil, 0.36 }, body = { rgb(6, 6, 10), Mat.SmoothPlastic, 0.3 }, small = { rgb(60, 24, 100), Mat.Metal, 0.2 }, bands = { rgb(150, 60, 255) }, glow = true, live = 0.5 },
 	Ruby = { "Рубиновая звезда", "Relic", metal = { rgb(206, 208, 214), Mat.Foil, 0.4 }, body = { rgb(232, 26, 52), Mat.Ice, 0.12 }, small = { rgb(120, 10, 26), Mat.Metal, 0.2 }, bands = { rgb(255, 60, 80) }, glow = true, live = 0.7 },
+	--[[
+		Лимитированная серия: 25 отделок по 4 ствола — ровно сто обликов. Полгода по одному лоту в каждом
+		розыгрыше, потом новых не будет никогда, останутся только перепродажи между игроками. Срок — Config.Shop.Season.
+	]]
+	Winter = { "Зимний дворец", "Season", metal = { rgb(188, 214, 232), Mat.Foil, 0.26 }, body = { rgb(236, 240, 246), Mat.Marble, 0.14 }, small = { rgb(206, 168, 84), Mat.Metal, 0.25 }, bands = { rgb(120, 220, 255), rgb(255, 255, 255) }, glow = true, live = 0.35 },
+	Khokhloma = { "Хохлома", "Season", metal = { rgb(24, 16, 14), Mat.SmoothPlastic, 0.24 }, body = { rgb(150, 20, 24), Mat.SmoothPlastic, 0.22 }, small = { rgb(226, 174, 66), Mat.Metal, 0.25 }, bands = { rgb(232, 180, 64), rgb(206, 34, 30), rgb(60, 120, 52) } },
+	Gzhel = { "Гжель", "Season", metal = { rgb(240, 242, 246), Mat.SmoothPlastic, 0.2 }, body = { rgb(226, 232, 242), Mat.SmoothPlastic, 0.2 }, small = { rgb(28, 62, 148), Mat.Metal, 0.25 }, bands = { rgb(24, 70, 176), rgb(96, 150, 224) } },
+	Malachite = { "Малахит", "Season", metal = { rgb(12, 84, 64), Mat.Marble, 0.22 }, body = { rgb(18, 112, 82), Mat.Marble, 0.22 }, small = { rgb(214, 170, 80), Mat.Metal, 0.25 }, bands = { rgb(44, 206, 140), rgb(12, 60, 46) }, glow = true, live = 0.25 },
+	Amber = { "Янтарная комната", "Season", metal = { rgb(196, 112, 24), Mat.Ice, 0.18 }, body = { rgb(232, 150, 40), Mat.Ice, 0.2 }, small = { rgb(118, 66, 22), Mat.Metal, 0.25 }, bands = { rgb(255, 196, 80), rgb(255, 140, 30) }, glow = true, live = 0.4 },
+	Nebula = { "Туманность", "Season", metal = { rgb(24, 14, 52), Mat.Foil, 0.32 }, body = { rgb(40, 18, 74), Mat.SmoothPlastic, 0.26 }, small = { rgb(255, 120, 220), Mat.Metal, 0.25 }, bands = { rgb(255, 90, 200), rgb(90, 120, 255), rgb(120, 255, 240) }, glow = true, live = 0.8 },
+	Abyss = { "Марианская впадина", "Season", metal = { rgb(6, 22, 36), Mat.Foil, 0.3 }, body = { rgb(4, 16, 28), Mat.SmoothPlastic, 0.28 }, small = { rgb(40, 210, 220), Mat.Metal, 0.25 }, bands = { rgb(20, 240, 230), rgb(20, 90, 200) }, glow = true, live = 0.6 },
+	Samurai = { "Последний самурай", "Season", metal = { rgb(34, 32, 36), Mat.Metal, 0.16 }, body = { rgb(120, 14, 20), Mat.Fabric, 0 }, small = { rgb(220, 176, 86), Mat.Metal, 0.25 }, bands = { rgb(220, 176, 86), rgb(180, 20, 28) } },
+	Pharaoh = { "Фараон", "Season", metal = { rgb(224, 176, 70), Mat.Foil, 0.34 }, body = { rgb(18, 48, 110), Mat.Marble, 0.2 }, small = { rgb(250, 214, 120), Mat.Metal, 0.25 }, bands = { rgb(40, 160, 220), rgb(250, 214, 120) }, glow = true, live = 0.3 },
+	Inferno = { "Преисподняя", "Season", metal = { rgb(24, 8, 6), Mat.Basalt, 0 }, body = { rgb(44, 10, 6), Mat.Basalt, 0 }, small = { rgb(255, 110, 30), Mat.Metal, 0.25 }, bands = { rgb(255, 60, 10), rgb(255, 190, 40), rgb(200, 10, 10) }, glow = true, live = 1.1 },
+	Glacier = { "Ледник", "Season", metal = { rgb(150, 214, 240), Mat.Ice, 0.24 }, body = { rgb(196, 236, 250), Mat.Ice, 0.26 }, small = { rgb(60, 110, 150), Mat.Metal, 0.25 }, bands = { rgb(150, 240, 255), rgb(255, 255, 255) }, glow = true, live = 0.3 },
+	Toxin = { "Токсин", "Season", metal = { rgb(30, 38, 22), Mat.DiamondPlate, 0.1 }, body = { rgb(20, 26, 16), Mat.SmoothPlastic, 0.12 }, small = { rgb(170, 255, 40), Mat.Metal, 0.25 }, bands = { rgb(160, 255, 40), rgb(220, 255, 90) }, glow = true, live = 0.9 },
+	Kintsugi = { "Кинцуги", "Season", metal = { rgb(20, 20, 22), Mat.SmoothPlastic, 0.3 }, body = { rgb(28, 28, 30), Mat.Slate, 0.1 }, small = { rgb(240, 196, 90), Mat.Metal, 0.25 }, bands = { rgb(255, 208, 96) }, glow = true, live = 0.25 },
+	Porcelain = { "Фарфор", "Season", metal = { rgb(246, 244, 240), Mat.SmoothPlastic, 0.28 }, body = { rgb(240, 236, 230), Mat.Marble, 0.2 }, small = { rgb(196, 60, 70), Mat.Metal, 0.25 }, bands = { rgb(206, 64, 76), rgb(240, 190, 196) } },
+	Meteor = { "Метеорит", "Season", metal = { rgb(44, 42, 48), Mat.Slate, 0.12 }, body = { rgb(30, 28, 34), Mat.Basalt, 0.06 }, small = { rgb(255, 150, 60), Mat.Metal, 0.25 }, bands = { rgb(255, 120, 40), rgb(110, 90, 200) }, glow = true, live = 0.6 },
+	Venom = { "Яд кобры", "Season", metal = { rgb(18, 30, 22), Mat.Foil, 0.24 }, body = { rgb(60, 18, 70), Mat.SmoothPlastic, 0.2 }, small = { rgb(200, 255, 90), Mat.Metal, 0.25 }, bands = { rgb(200, 60, 255), rgb(150, 255, 60) }, glow = true, live = 0.7 },
+	Baroque = { "Барокко", "Season", metal = { rgb(118, 84, 30), Mat.Foil, 0.3 }, body = { rgb(64, 14, 30), Mat.Fabric, 0 }, small = { rgb(252, 212, 120), Mat.Metal, 0.25 }, bands = { rgb(252, 212, 120), rgb(150, 30, 60) } },
+	Hologram = { "Голограмма", "Season", metal = { rgb(190, 196, 214), Mat.Foil, 0.46 }, body = { rgb(160, 170, 200), Mat.Foil, 0.4 }, small = { rgb(255, 255, 255), Mat.Metal, 0.25 }, bands = { rgb(90, 240, 255), rgb(255, 130, 240), rgb(255, 240, 110) }, glow = true, live = 1.6 },
+	Bloodmoon = { "Кровавая луна", "Season", metal = { rgb(26, 6, 10), Mat.Foil, 0.3 }, body = { rgb(14, 4, 8), Mat.SmoothPlastic, 0.28 }, small = { rgb(230, 40, 40), Mat.Metal, 0.25 }, bands = { rgb(255, 30, 40), rgb(120, 0, 16) }, glow = true, live = 0.45 },
+	Opal = { "Огненный опал", "Season", metal = { rgb(232, 226, 236), Mat.Ice, 0.22 }, body = { rgb(250, 236, 228), Mat.Ice, 0.2 }, small = { rgb(230, 140, 110), Mat.Metal, 0.25 }, bands = { rgb(255, 140, 90), rgb(120, 240, 220), rgb(250, 120, 220) }, glow = true, live = 0.7 },
+	Damask = { "Дамаск", "Season", metal = { rgb(112, 112, 118), Mat.CorrodedMetal, 0.2 }, body = { rgb(72, 44, 28), Mat.Wood, 0 }, small = { rgb(200, 196, 190), Mat.Metal, 0.25 }, bands = { rgb(190, 190, 196), rgb(60, 58, 62) } },
+	Lapis = { "Лазурит", "Season", metal = { rgb(20, 46, 140), Mat.Marble, 0.24 }, body = { rgb(14, 34, 110), Mat.Marble, 0.22 }, small = { rgb(226, 182, 84), Mat.Metal, 0.25 }, bands = { rgb(70, 130, 255), rgb(236, 196, 96) }, glow = true, live = 0.3 },
+	Circuit = { "Микросхема", "Season", metal = { rgb(10, 46, 34), Mat.SmoothPlastic, 0.14 }, body = { rgb(8, 34, 26), Mat.DiamondPlate, 0.1 }, small = { rgb(230, 190, 90), Mat.Metal, 0.25 }, bands = { rgb(60, 255, 140), rgb(230, 190, 90) }, glow = true, live = 1.2 },
+	Raven = { "Вороново крыло", "Season", metal = { rgb(16, 18, 28), Mat.Foil, 0.38 }, body = { rgb(10, 12, 18), Mat.Fabric, 0 }, small = { rgb(90, 100, 150), Mat.Metal, 0.25 }, bands = { rgb(70, 90, 200), rgb(140, 70, 200) }, glow = true, live = 0.3 },
+	Tsar = { "Царь-пушка", "Season", metal = { rgb(150, 110, 50), Mat.Metal, 0.3 }, body = { rgb(88, 58, 26), Mat.Metal, 0.2 }, small = { rgb(246, 206, 110), Mat.Metal, 0.25 }, bands = { rgb(246, 206, 110), rgb(60, 34, 14) } },
 }
 
-local POOL = { Common = {}, Rare = {}, Epic = {}, Legend = {}, Relic = {} }
+local POOL = { Common = {}, Rare = {}, Epic = {}, Legend = {}, Relic = {}, Season = {} }
 do
 	local names = {}
 	for id in Skins.Finish do
@@ -73,7 +103,7 @@ local QUOTA = { Common = 3, Rare = 3, Epic = 2, Legend = 1, Relic = 1 }
 
 -- Десять обликов каждого оружия; наборы у разных стволов разные
 Skins.Of = {} :: { [string]: { string } }
-Skins.ByRarity = { Common = {}, Rare = {}, Epic = {}, Legend = {}, Relic = {} }
+Skins.ByRarity = { Common = {}, Rare = {}, Epic = {}, Legend = {}, Relic = {}, Season = {} }
 Skins.Guns = {} :: { string }
 do
 	local seen = {}
@@ -100,6 +130,21 @@ do
 		end
 		Skins.Of[id] = list
 	end
+	-- сто лимитированных: четыре ствола на отделку, у ствола не больше четырёх таких обликов
+	local names = POOL.Season
+	for n = 0, #names * 4 - 1 do
+		local gun = Skins.Guns[(n * 7 + n // #Skins.Guns) % #Skins.Guns + 1]
+		local skin = gun .. ":" .. names[n % #names + 1]
+		for k = 1, #Skins.Guns do -- такой уже есть — берём следующий ствол
+			if not table.find(Skins.Of[gun], skin) then
+				break
+			end
+			gun = Skins.Guns[(table.find(Skins.Guns, gun) :: number) % #Skins.Guns + 1]
+			skin = gun .. ":" .. names[n % #names + 1]
+		end
+		table.insert(Skins.Of[gun], skin)
+		table.insert(Skins.ByRarity.Season, skin)
+	end
 end
 
 function Skins.parse(skin: any): (string?, any)
@@ -117,6 +162,12 @@ end
 function Skins.rarity(skin: string): string
 	local _, finish = Skins.parse(skin)
 	return if finish then finish[2] else "Common"
+end
+
+-- Не купить и не выбить из кейса: только торги
+function Skins.rare(skin: string): boolean
+	local r = Skins.rarity(skin)
+	return r == "Relic" or r == "Season"
 end
 
 function Skins.price(skin: string): number

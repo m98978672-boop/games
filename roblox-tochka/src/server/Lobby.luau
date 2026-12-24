@@ -39,7 +39,7 @@ local PLACES = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, {
 -- Залы ------------------------------------------------------------------------
 
 local function sizeOf(mode: string): number
-	return Maps.Modes[mode].Size or Config.Bots.TeamSize
+	return Maps.Modes[mode].Size or Config.Bots.Humans
 end
 
 local function build(i: number): any

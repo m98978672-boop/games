@@ -26,7 +26,7 @@ function ACTIONS.Skin(player, data, skin)
 		return
 	end
 	local price = Skins.price(skin)
-	if Skins.rarity(skin) == "Relic" then
+	if Skins.rare(skin) then
 		say(player, "Реликвии бывают только на аукционе", false)
 	elseif (data.skins[skin] or 0) > 0 then
 		say(player, "Этот облик у вас уже есть", false)

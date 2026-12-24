@@ -11,7 +11,6 @@ local Lang = require(Shared.Lang)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
-local Voice = require(script.Parent.Voice)
 local Cam = require(script.Parent.Cam)
 local Ragdoll = require(script.Parent.Ragdoll)
 
@@ -52,7 +51,6 @@ function Yield.start()
 			task.delay(0.1 + i * len * 0.32, function()
 				if State.char == char and State.alive then
 					Audio.voice(char, "moan", 0.7)
-					Voice.of(char, line)
 					Ragdoll.said(Lang.t(line))
 				end
 			end)

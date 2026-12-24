@@ -10,7 +10,6 @@ local Weapons = require(Shared.Weapons)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
-local Voice = require(script.Parent.Voice)
 local ViewModel = require(script.Parent.ViewModel)
 local Ragdoll = require(script.Parent.Ragdoll)
 local Movement = require(script.Parent.Movement)
@@ -278,7 +277,7 @@ local function stepAmmo()
 	end
 	if def.Class == "Bomb" then
 		ammo.mag.Text, ammo.rest.Text = "", ""
-		ammo.mode.Text = Lang.t(if def.Id == "PHONE" then "ЛКМ — позвонить" elseif def.Id == "CASE" then "Несите портфель на свою базу" else "Держите F на точке А или Б")
+		ammo.mode.Text = Lang.t(if def.Id == "PHONE" and State.attr("Tnt") > 0 then "ЛКМ — взорвать тротил" elseif def.Id == "PHONE" then "ЛКМ — позвонить" elseif def.Id == "CASE" then "Несите портфель на свою базу" else "Держите F на точке А или Б")
 		return
 	end
 	if def.Class == "Grenade" then
@@ -425,9 +424,6 @@ function HUD.announce(title: string, sub: string?, kind: string?)
 	banner.sub.Text = Lang.t(sub or "")
 	banner.hide = os.clock() + (if kind == "Deny" then 1.6 else 4)
 	Audio.ui(if kind == "Deny" then "deny" else "alarm")
-	if kind ~= "Deny" then
-		Voice.say(title, { radio = true, loud = 0.8, must = true })
-	end
 end
 
 local function stepBanner()
@@ -500,7 +496,27 @@ local function nearDrop(): Model?
 	return if dropFound and dropFound.Parent then dropFound else nil
 end
 
-local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж", Aid = "Перетягиваете рану", Treat = "Зашиваю рану" }
+-- Чужая растяжка или тротил рядом: видно, если смотреть под ноги
+local mineAt, mineSeen = 0, false
+local function mineNear(): boolean
+	if os.clock() < mineAt or not State.root then
+		return mineSeen
+	end
+	mineAt, mineSeen = os.clock() + 0.2, false
+	local map = State.map()
+	for _, d in map and map:GetChildren() or {} do
+		if (d.Name == "Wire" or d.Name == "Tnt") and d:IsA("Model") and d:GetAttribute("Team") ~= State.team() then
+			local part = d:FindFirstChildWhichIsA("BasePart")
+			local to = part and part.Position - workspace.CurrentCamera.CFrame.Position
+			if to and to.Magnitude < 9 and workspace.CurrentCamera.CFrame.LookVector:Dot(to.Unit) > 0.5 then
+				mineSeen = true
+			end
+		end
+	end
+	return mineSeen
+end
+
+local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж", Aid = "Перетягиваете рану", Treat = "Зашиваю рану", Tnt = "Закладка тротила", Wire = "Натягиваю растяжку", Cut = "Снимаю чужую закладку" }
 local function stepUse()
 	local text, k = "", nil
 	local char, match = State.char, State.match
@@ -542,8 +558,13 @@ local function stepUse()
 				text = "Держите F — зашить рану"
 			else
 				local near = nearDrop()
-				if near then
+				if mineNear() then
+					text = "Чужая закладка! Держитесь от неё подальше или снимите: F"
+				elseif near then
 					text = Lang.f("F — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
+				elseif State.attr("Tnt") > 0 then
+					local tnt = State.attr("Tnt")
+					text = Lang.f("%s · Y — растяжка: %d", Lang.t(if tnt == 1 then "K — заложить тротил" elseif tnt == 2 then "7 и ЛКМ — взорвать тротил" else "Тротил будет через раунд"), State.attr("Wires"))
 				elseif Trail.active() then
 					text = "Товарищ ранен: идите по стрелкам"
 				elseif State.root then

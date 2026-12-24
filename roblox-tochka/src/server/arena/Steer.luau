@@ -35,6 +35,10 @@ function Steer.stop(brain)
 	brain.to, brain.follow = nil, false
 end
 
+function Steer.moving(brain): boolean
+	return brain.to ~= nil or brain.follow == true
+end
+
 -- Маршрут у каждого свой: точки сдвинуты к его стороне улицы, если там есть место
 function Steer.lane(brain, points: { Vector3 }): { Vector3 }
 	local side = brain.lane

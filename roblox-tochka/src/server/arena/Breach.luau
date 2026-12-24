@@ -6,7 +6,13 @@
 
 	Пулемёт грызёт одно место, пока оно не выкрошится; автомат и винтовка крошат слабее. Взрыв
 	вырывает кусок целиком. Из карты через дыру не выпасть: стена пробивается насквозь, только если
-	с обеих сторон есть куда встать (спрашиваем у сетки ботов). Пол и глухие здания не ломаются.
+	с обеих сторон есть куда встать (спрашиваем у сетки ботов). Земля и глухие здания не ломаются.
+
+	Несущие стены (толще HEAVY и каждая пятая кирпичная, см. bearing) взрыв только обкалывает: дрон или
+	граната их не возьмут, тонкую из них берёт лишь заряд, поставленный вплотную.
+
+	Перекрытие копит нагрузку: близкие взрывы, выбитые под ним стены, люди сверху. Перегрузили — оно
+	трещит полторы секунды и обваливается плитами: кто внизу, того давит, кто наверху — летит вниз.
 
 	Чтобы сервер не захлебнулся: счёт попаданий вместо новых деталей, не больше LIMIT кусков на карту,
 	мелочь меньше CRUMB сразу становится крошкой, а крошку рисует только клиент.
@@ -23,6 +29,8 @@ local Breach = {}
 local LIMIT, HARD_LIMIT = 1100, 1700 -- кусков стен на карту: для пуль и для взрывов
 local CRUMB = 0.45 -- полоска у́же отваливается вместе с дырой
 local THICK = 3.2 -- толще — это уже здание, а не стена
+local HEAVY = 1.9 -- каменная стена толще — несущая
+local BEAR = 1.25 -- столько нагрузки держит перекрытие, см. strain
 local NEAR = 1.25 -- попадания в этом радиусе бьют в одно место
 -- сколько урона держит стад толщины, и насколько легко материал поддаётся взрыву
 local TOUGH = { stone = { 290, 1 }, plaster = { 150, 1.1 }, wood = { 85, 1.2 }, metal = { 520, 0.65 }, plastic = { 80, 1.2 }, cloth = { 45, 1.2 } }
@@ -44,12 +52,28 @@ Breach.guard = function(_part: BasePart): boolean -- цистерны ведут
 	return false
 end
 
+-- Подставляет Match: кого придавило плитой, и нельзя ли ронять перекрытие в этом месте
+Breach.crush = function(_pos: Vector3, _r: number, _low: number, _high: number) end
+Breach.above = function(_pos: Vector3, _r: number): number -- сколько людей стоит на плите
+	return 0
+end
+Breach.keep = function(_pos: Vector3): boolean
+	return false
+end
+
 local function kindOf(part: BasePart): string?
 	local fx = Ballistics.surface(part.Material).fx
 	if part.Material == Enum.Material.Plaster then
 		return "plaster"
 	end
 	return if TOUGH[fx] then fx else nil
+end
+
+-- Каждая пятая длинная кирпичная стена дома — несущая. Считается от места: на одной карте всегда одни и те же
+local function bearing(part: BasePart, thick: number, h: number, w: number): boolean
+	local p = part.Position - Room.origin
+	local n = math.sin(math.round(p.X) * 12.9 + math.round(p.Z) * 78.2) * 4375.5
+	return thick >= 0.85 and math.min(h, w) >= 5 and math.max(h, w) >= 9 and n - math.floor(n) < 0.2
 end
 
 function Breach.add(part: BasePart)
@@ -62,6 +86,11 @@ function Breach.add(part: BasePart)
 	end
 	local m = part.Material
 	local kind = kindOf(part)
+	if part.Name == "Furniture" and kind then -- мебель ломается целиком и никого не «держит»
+		local bulk = (part.Size.X * part.Size.Y * part.Size.Z) ^ (1 / 3)
+		info[part] = { d = 0, hp = TOUGH[kind][1] * math.clamp(bulk * 0.42, 0.25, 1.6), kind = kind, furniture = true }
+		return
+	end
 	if not kind or m == Enum.Material.Glass or m == Enum.Material.Neon then
 		return
 	end
@@ -72,6 +101,7 @@ function Breach.add(part: BasePart)
 		local bank = {
 			frame = frame, thick = thick, y = h / 2, z = w / 2, kind = kind, flat = math.abs(frame.RightVector.Y) > 0.7,
 			hp = TOUGH[kind][1] * math.clamp(thick, 0.35, 3), look = part, solid = part.CanCollide,
+			heavy = kind == "stone" and math.abs(frame.RightVector.Y) < 0.3 and (if thick >= HEAVY then 2 elseif bearing(part, thick, h, w) then 1 else 0) or 0,
 			rects = { { part = part, y0 = -h / 2, y1 = h / 2, z0 = -w / 2, z1 = w / 2 } }, spots = {},
 		}
 		info[part] = { bank = bank, kind = kind }
@@ -99,7 +129,8 @@ local function holds(part: BasePart): boolean
 	local cf, s = part.CFrame, part.Size
 	local up = (math.abs(cf.RightVector.Y) * s.X + math.abs(cf.UpVector.Y) * s.Y + math.abs(cf.LookVector.Y) * s.Z) / 2
 	local top = cf.Position.Y + up
-	return part.CanCollide and Nav.near(cf.Position, math.clamp(math.min(s.X, s.Z) / 2, 1, 3), top - 0.8, top + 0.8)
+	local rec = info[part]
+	return part.CanCollide and not (rec and rec.furniture) and Nav.near(cf.Position, math.clamp(math.min(s.X, s.Z) / 2, 1, 3), top - 0.8, top + 0.8)
 end
 
 -- Можно ли пробить стену здесь: с обеих сторон должно быть место внутри карты
@@ -110,7 +141,7 @@ local function safe(bank, y: number, z: number, r: number): boolean
 	local at = (bank.frame * CFrame.new(0, y, z)).Position
 	local n = bank.frame.RightVector
 	if bank.flat then -- потолок и крыша: снизу комната, сверху никто не ходит
-		return Nav.near(at, 4, at.Y - 60, at.Y - 2) and not Nav.near(at, r + 1.5, at.Y - bank.thick, at.Y + bank.thick + 1)
+		return not Breach.keep(at) and Nav.near(at, 4, at.Y - 60, at.Y - 2) and not Nav.near(at, r + 1.5, at.Y - bank.thick, at.Y + bank.thick + 1)
 	end
 	local off = bank.thick / 2 + 2.4
 	return Nav.near(at + n * off, 3, at.Y - 60, at.Y + 6) and Nav.near(at - n * off, 3, at.Y - 60, at.Y + 6)
@@ -160,7 +191,13 @@ local function wreck(part: BasePart, how: string, dir: Vector3)
 	part:Destroy()
 end
 
-local function drop(part: BasePart)
+-- То, что висело на стене в этом месте: полки, картины, розетки
+local inside = OverlapParams.new()
+inside.FilterType = Enum.RaycastFilterType.Include
+inside.MaxParts = 40
+
+local drop: (BasePart) -> ()
+function drop(part: BasePart)
 	local rec = info[part]
 	if rec and rec.sound and part.Parent then
 		wreck(part, "blast", Vector3.yAxis)
@@ -168,6 +205,18 @@ local function drop(part: BasePart)
 	end
 	info[part] = nil
 	if part.Parent then
+		if rec and rec.furniture then -- по столу ходили — больше не ходят, а то, что на нём стояло, падает следом
+			local s = part.Size
+			local top = part.Position.Y + s.Y / 2
+			Nav.shut(part.Position, math.max(s.X, s.Z) / 2, top - 0.5, top + 0.5)
+			inside.FilterDescendantsInstances = { source :: Instance }
+			for _, p in workspace:GetPartBoundsInBox(part.CFrame * CFrame.new(0, s.Y / 2 + 0.2, 0), Vector3.new(s.X * 0.9, 0.5, s.Z * 0.9), inside) do
+				local on = info[p]
+				if p ~= part and on and not on.bank and not on.sound and p.Position.Y > part.Position.Y and math.max(p.Size.X, p.Size.Z) <= math.max(s.X, s.Z) + 1.6 then
+					task.delay(0.12, drop, p)
+				end
+			end
+		end
 		crumble(if rec then rec.kind else "wood", part.CFrame, part.Size, part.Color)
 		part:Destroy()
 	end
@@ -269,10 +318,6 @@ local function settle(bank)
 	end
 end
 
--- То, что висело на стене в этом месте: полки, картины, розетки
-local inside = OverlapParams.new()
-inside.FilterType = Enum.RaycastFilterType.Include
-inside.MaxParts = 40
 local function strip(bank, y: number, z: number, r: number)
 	inside.FilterDescendantsInstances = { source :: Instance }
 	for _, p in workspace:GetPartBoundsInBox(bank.frame * CFrame.new(0, y, z), Vector3.new(bank.thick + 1.4, r * 1.7, r * 1.7), inside) do
@@ -286,8 +331,60 @@ local function strip(bank, y: number, z: number, r: number)
 	end
 end
 
-local function hole(bank, y: number, z: number, r: number): boolean
-	if #bank.rects == 0 or not safe(bank, y, z, r) then
+local strain: (Vector3, number, number) -> ()
+
+--[[
+	Плита уже вырезана из перекрытия. Клиент роняет её на глазах, сервер через то же время давит тех, кто
+	внизу, и кладёт на пол обломки, за которыми можно лечь.
+]]
+local ground = RaycastParams.new()
+ground.FilterType = Enum.RaycastFilterType.Include
+local function tumble(bank, y: number, z: number, r: number)
+	local at = (bank.frame * CFrame.new(0, y, z)).Position
+	ground.FilterDescendantsInstances = { source :: Instance }
+	local hit = workspace:Raycast(at - Vector3.new(0, bank.thick / 2 + 0.6, 0), Vector3.new(0, -60, 0), ground)
+	local floor = if hit then hit.Position.Y else at.Y - 10
+	local gap = at.Y - bank.thick / 2 - floor
+	if gap < 3 then
+		return
+	end
+	local time = math.sqrt(2 * gap / 90)
+	local seed = rng:NextInteger(1, 2 ^ 20)
+	Room.all("Slab", "Fall", at, r, bank.thick, floor, bank.look.Color, bank.kind, seed)
+	local home = source
+	task.delay(time, function()
+		if source ~= home or not (home :: Instance).Parent then
+			return -- карту уже сменили
+		end
+		Breach.crush(Vector3.new(at.X, floor, at.Z), r, floor - 1, at.Y - bank.thick)
+		-- мебель под плитой не выживает
+		inside.FilterDescendantsInstances = { source :: Instance }
+		for _, p in workspace:GetPartBoundsInBox(CFrame.new(at.X, floor + 2.5, at.Z), Vector3.new(r * 1.7, 4.4, r * 1.7), inside) do
+			local rec = info[p]
+			if rec and rec.furniture then
+				drop(p)
+			end
+		end
+		flush(Vector3.zero)
+		if bank.kind == "stone" and pieces < HARD_LIMIT then
+			local look = Random.new(seed)
+			for n = 1, if r > 4 then 3 else 1 do
+				local turn = look:NextNumber(0, 6.28)
+				local p = Instance.new("Part")
+				p.Name = "Rubble"
+				p.Anchored, p.CanTouch = true, false
+				p.Material, p.Color = Enum.Material.Concrete, bank.look.Color:Lerp(Color3.fromRGB(128, 122, 114), 0.4)
+				p.Size = Vector3.new(r * look:NextNumber(0.45, 0.75), math.clamp(bank.thick * 0.8, 0.4, 0.8), r * look:NextNumber(0.4, 0.6))
+				p.CFrame = CFrame.new(at.X + math.cos(turn) * r * 0.42 * (n - 1) / 2, floor + p.Size.Y * 0.35, at.Z + math.sin(turn) * r * 0.42 * (n - 1) / 2) * CFrame.Angles(look:NextNumber(-0.09, 0.09), turn, look:NextNumber(-0.09, 0.09))
+				p.Parent = source
+				pieces += 1
+			end
+		end
+	end)
+end
+
+local function hole(bank, y: number, z: number, r: number, force: boolean?): boolean
+	if #bank.rects == 0 or not force and not safe(bank, y, z, r) then
 		return false
 	end
 	bank.home = bank.home or bank.look.Parent
@@ -308,8 +405,88 @@ local function hole(bank, y: number, z: number, r: number): boolean
 	if hit then
 		settle(bank)
 		strip(bank, y, z, r)
+		if bank.flat and bank.solid and r >= 2.2 and bank.kind ~= "cloth" and not bank.quiet then
+			tumble(bank, y, z, r)
+		elseif not bank.flat and bank.solid and r >= 2.2 and bank.y > 3.4 then
+			strain((bank.frame * CFrame.new(0, bank.y, z)).Position, 0.3, 4) -- стены под перекрытием стало меньше
+		end
 	end
 	return hit
+end
+
+--[[
+	Обвал. Плита трещит и сыплет пылью, и у тех, кто под ней, есть полторы секунды. Вместе с ней уходит
+	всё, что лежало сверху: кровля, стяжка, мебель. Верхний этаж в этом месте боты больше не считают полом.
+]]
+local function collapse(bank, y: number, z: number, r: number)
+	local at = (bank.frame * CFrame.new(0, y, z)).Position
+	local home = source
+	Room.all("Slab", "Creak", at, r, bank.thick, at.Y, bank.look.Color, bank.kind, 0)
+	task.delay(1.5, function()
+		if source ~= home or not (home :: Instance).Parent or #bank.rects == 0 or Breach.keep(at) then
+			return
+		end
+		Nav.shut(at, r, at.Y - bank.thick, at.Y + bank.thick + 1.2)
+		hole(bank, y, z, r, true)
+		for _, top in banks do -- кровля прямо над плитой
+			if top ~= bank and top.flat and #top.rects > 0 then
+				local p = top.frame:PointToObjectSpace(at)
+				if math.abs(p.X) < 1.6 + top.thick and math.abs(p.Y) < top.y and math.abs(p.Z) < top.z then
+					top.quiet = true
+					hole(top, p.Y, p.Z, r * 0.9, true)
+					top.quiet = nil
+				end
+			end
+		end
+		inside.FilterDescendantsInstances = { source :: Instance }
+		for _, p in workspace:GetPartBoundsInBox(CFrame.new(at.X, at.Y + 3.4, at.Z), Vector3.new(r * 1.4, 5.4, r * 1.4), inside) do
+			local rec = info[p]
+			if rec and not rec.bank and not rec.sound and math.max(p.Size.X, p.Size.Y, p.Size.Z) <= 9 then
+				drop(p)
+			end
+		end
+		flush(Vector3.zero)
+	end)
+end
+
+-- Нагрузка на перекрытия возле точки. Складывается в пределах reach, лежит до конца половины
+function strain(pos: Vector3, amount: number, reach: number)
+	for _, bank in banks do
+		if not bank.flat or not bank.solid or bank.kind ~= "stone" and bank.kind ~= "wood" or math.min(bank.y, bank.z) < 5 or #bank.rects == 0 then
+			continue
+		end
+		local at = bank.frame:PointToObjectSpace(pos)
+		if math.abs(at.X) > reach or math.abs(at.Y) > bank.y + 1 or math.abs(at.Z) > bank.z + 1 then
+			continue
+		end
+		-- ближе метра-двух к краю плиту держит стена
+		local y, z = math.clamp(at.Y, -bank.y + 3, bank.y - 3), math.clamp(at.Z, -bank.z + 3, bank.z - 3)
+		bank.loads = bank.loads or {}
+		local spot = nil
+		for _, s in bank.loads do
+			if (s.y - y) ^ 2 + (s.z - z) ^ 2 < 90 then
+				spot = s
+				break
+			end
+		end
+		if not spot then
+			spot = { y = y, z = z, d = 0 }
+			table.insert(bank.loads, spot)
+		end
+		if spot.gone then
+			continue
+		end
+		local grow = 1 / (1 + (spot.d * 2))
+		spot.y, spot.z = spot.y + (y - spot.y) * grow, spot.z + (z - spot.z) * grow
+		spot.d += amount
+		local world = (bank.frame * CFrame.new(0, spot.y, spot.z)).Position
+		local limit = BEAR * math.clamp(bank.thick / 0.8, 0.5, 2.5) * (if bank.kind == "wood" then 0.75 else 1)
+		-- снизу должна быть комната, иначе падать некуда
+		if spot.d + Breach.above(world, 7) * 0.15 >= limit and Nav.near(world, 4, world.Y - 40, world.Y - 5) and not Breach.keep(world) then
+			spot.gone = true
+			collapse(bank, spot.y, spot.z, rng:NextNumber(4.6, 7.2))
+		end
+	end
 end
 
 -- Магнитола ещё держится: искрит и хрипит, см. client/Radio
@@ -347,7 +524,7 @@ function Breach.shard(part: Instance, pos: Vector3, dir: Vector3, force: number)
 	for _, s in bank.nicks do
 		if (s.y - at.Y) ^ 2 + (s.z - at.Z) ^ 2 < 2.4 then
 			s.d += force
-			if s.d >= bank.hp * 0.5 and chipped < 5 and pieces < LIMIT then
+			if s.d >= bank.hp * 0.5 and bank.heavy == 0 and chipped < 5 and pieces < LIMIT then
 				chipped += 1
 				s.d = 0
 				hole(bank, s.y, s.z, rng:NextNumber(0.6, 1.05))
@@ -423,7 +600,7 @@ function Breach.bullet(part: Instance, pos: Vector3, dir: Vector3, force: number
 	end
 	spot.y, spot.z, spot.d = spot.y * 0.7 + at.Y * 0.3, spot.z * 0.7 + at.Z * 0.3, spot.d + force
 	local now = os.clock()
-	if spot.d < bank.hp or pieces > LIMIT or now < busyAt then
+	if spot.d < bank.hp or bank.heavy > 0 or pieces > LIMIT or now < busyAt then
 		return false
 	end
 	busyAt = now + 0.03 -- не больше одной дыры за кадр
@@ -437,13 +614,31 @@ end
 
 -- Взрыв. hard — берёт кирпич и бетон; граната выносит только доски и штукатурку
 function Breach.blast(pos: Vector3, reach: number, hard: boolean)
+	local scabs = {}
+	if hard then
+		-- волна бьёт снизу и сверху: чем ближе перекрытие и сильнее заряд, тем больше ему досталось
+		for _, side in { 1, -1 } do
+			for _, k in { 0.35, 0.9, 1.5 } do
+				strain(pos + Vector3.new(0, side * reach * k, 0), reach * 0.075 * (1.7 - k), reach * 0.3)
+			end
+		end
+	end
 	for _, bank in banks do
 		local limit = reach * TOUGH[bank.kind][2]
 		local at = bank.frame:PointToObjectSpace(pos)
 		local y, z = math.clamp(at.Y, -bank.y, bank.y), math.clamp(at.Z, -bank.z, bank.z)
 		local gap = math.sqrt(math.max(0, math.abs(at.X) - bank.thick / 2) ^ 2 + (at.Y - y) ^ 2 + (at.Z - z) ^ 2)
 		if gap < limit and #bank.rects > 0 and pieces < HARD_LIMIT and (hard or bank.kind ~= "stone" and bank.kind ~= "metal") then
-			hole(bank, y, z, math.max(0.9, math.sqrt(limit * limit - gap * gap)))
+			local size = math.max(0.9, math.sqrt(limit * limit - gap * gap))
+			if bank.heavy == 2 or bank.heavy == 1 and (reach < 9.5 or gap > reach * 0.4) then
+				-- несущую стену взрыв только обколол: облицовка осыпалась, арматура держит
+				local face = bank.frame * CFrame.new(math.sign(at.X) * (bank.thick / 2 + 0.06), y, z)
+				if #scabs < 10 then
+					table.insert(scabs, { face, Vector3.new(0.12, math.min(size, 5), math.min(size, 5)), bank.look.Color })
+				end
+			else
+				hole(bank, y, z, if bank.heavy == 1 then size * 0.55 else size)
+			end
 		end
 	end
 	local loose = {}
@@ -471,6 +666,15 @@ function Breach.blast(pos: Vector3, reach: number, hard: boolean)
 		end
 	end
 	flush(Vector3.zero)
+	if #scabs > 0 then
+		Room.all("Smash", "scab", scabs, Vector3.zero)
+	end
+end
+
+-- Для проверок: где перекрытия и какие стены несущие
+Breach.banks = banks
+Breach.strain = function(pos: Vector3, amount: number, reach: number)
+	strain(pos, amount, reach)
 end
 
 function Breach.count(): number

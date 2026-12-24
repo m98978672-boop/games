@@ -465,6 +465,11 @@ local function animate(actor, dt: number)
 			Audio.voice(char, if math.random() < 0.7 then "exhale" else "sniff", if own then 0.6 else 0.8)
 		end
 	end
+	-- на пике страха слышно, как бухает собственное сердце
+	if own and stress > 0.72 and now > (actor.beatAt or 0) then
+		actor.beatAt = now + 7 + math.random() * 9
+		Audio.haunt("heart", stress)
+	end
 	-- на краю срыва и при смерти чудятся голоса: их слышит только он сам
 	if own and now > (actor.hauntAt or now + 4) and (stress > 0.84 or out) then
 		actor.hauntAt = now + 14 + math.random() * 16

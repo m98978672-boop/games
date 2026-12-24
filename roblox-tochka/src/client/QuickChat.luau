@@ -140,10 +140,7 @@ function QuickChat.start()
 				Audio.voice(char, "shout", 0.8)
 			end
 			Audio.ui("radio")
-			-- рядом слышно самого бойца, издали — рацию
-			if not Voice.of(char, phrase.Text, 1.2) then
-				Voice.say(phrase.Text, { who = name, radio = true, loud = 0.7, must = phrase.Icon == "!" or phrase.Icon == "+" })
-			end
+			Voice.say(phrase.Text, { who = name, radio = true, loud = 0.7, must = phrase.Icon == "!" or phrase.Icon == "+" })
 		end
 	end)
 

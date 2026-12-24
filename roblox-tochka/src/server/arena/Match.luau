@@ -37,6 +37,8 @@ local Tasks = require(Server.Parent.Tasks)
 local Gate = require(Server.Parent.Gate)
 local Learn = require(Server.Learn)
 local Caller = require(Server.Caller)
+local Mines = require(Server.Mines)
+local Breach = require(Server.Breach)
 local Torch = require(Server.Torch)
 local Train = require(Server.Train)
 
@@ -55,7 +57,7 @@ local score = { T = 0, G = 0 }
 local lossRow = { T = 0, G = 0 }
 local buyUntil = 0
 local again: { [Player]: boolean }? = nil -- одиночка попросил начать тот же матч сначала
-local rules = { size = Config.Bots.TeamSize, wins = M.WinsToFinish, swap = M.SwapAfter, time = M.RoundTime, drones = false }
+local rules = { size = Config.Bots.TeamSize, seats = Config.Bots.Humans, wins = M.WinsToFinish, swap = M.SwapAfter, time = M.RoundTime, drones = false }
 
 local hall: any = nil
 local function setPhase(name: string, len: number)
@@ -77,7 +79,7 @@ hall = { room = Room, entities = Entities, state = state, match = Match, on = {}
 
 local function capacity(): number
 	local humans = #Room.players
-	return math.max(rules.size, math.ceil(humans / 2))
+	return math.max(rules.seats, math.ceil(humans / 2))
 end
 
 local function assign(ent)
@@ -155,12 +157,57 @@ end
 
 local humansPlaying = Entities.hall.humans
 
+--[[
+	Обвал: Breach сам не знает, кто где стоит. Плита бьёт всех под собой; тех, кто был наверху, роняет сам пол.
+	Не падает то, без чего раунд не сыграть: база и точки целей.
+]]
+Breach.crush = function(pos: Vector3, r: number, low: number, high: number)
+	for _, ent in table.clone(Entities.list) do
+		local root = ent.alive and ent.root
+		if root and root.Position.Y - 3 > low - 2 and root.Position.Y < high then
+			local gap = Vector3.new(root.Position.X - pos.X, 0, root.Position.Z - pos.Z).Magnitude
+			if gap < r + 1.5 then
+				local k = 1 - math.clamp(gap / (r + 1.5), 0, 1)
+				Damage.scare(ent, 0.9)
+				Damage.apply(ent, { amount = 55 + 170 * k, cause = "Blast", zone = "Chest", part = "UpperTorso", dir = Vector3.new(0, -1, 0), pos = root.Position + Vector3.yAxis, from = root.Position + Vector3.new(0, 5, 0) })
+			end
+		end
+	end
+end
+Breach.above = function(pos: Vector3, r: number): number
+	local n = 0
+	for _, ent in Entities.living() do
+		local d = ent.root and ent.root.Position - pos
+		if d and d.Y > 0 and d.Y < 6 and Vector3.new(d.X, 0, d.Z).Magnitude < r then
+			n += 1
+		end
+	end
+	return n
+end
+Breach.keep = function(pos: Vector3): boolean
+	for _, points in World.spawns do
+		for _, at in points do
+			local p = if typeof(at) == "CFrame" then at.Position else at
+			if math.abs(p.Y - pos.Y) < 6 and Vector3.new(p.X - pos.X, 0, p.Z - pos.Z).Magnitude < 12 then
+				return true
+			end
+		end
+	end
+	for _, zone in World.zones do
+		local p = zone.cf:PointToObjectSpace(pos)
+		if math.abs(p.X) < zone.size.X / 2 + 6 and math.abs(p.Z) < zone.size.Z / 2 + 6 and p.Y < 1 and p.Y > -8 then
+			return true
+		end
+	end
+	return false
+end
+
 -- Раунд ----------------------------------------------------------------------
 
 -- У ботов тоже есть роли: в каждой команде без живого медика один бот лечит, на большой карте один глушит дроны
 local function assignClasses()
 	for _, team in { "T", "G" } do
-		local need = { "Medic", if rules.drones then "Jammer" else nil }
+		local need = { "Medic", "Demo", if rules.drones then "Jammer" else nil }
 		for _, ent in Entities.list do
 			if ent.team == team and ent.player then
 				ent.class, ent.level = Profile.class(ent)
@@ -198,6 +245,7 @@ local function spawnAll(fallen: boolean?, only: string?)
 				local at = points[(i - 1) % #points + 1]
 				Fighter.spawn(ent, at)
 				Arsenal.best(ent)
+				Mines.show(ent)
 				if ent.bot then
 					Bots.reset(ent)
 				end
@@ -232,7 +280,29 @@ local function swapSides()
 	score.T, score.G = score.G, score.T
 	lossRow.T, lossRow.G = 0, 0
 	showScore()
-	Room.all("Announce", "Смена сторон", "Счёт сохранён, закупка с начала", "T")
+end
+
+--[[
+	Карта встаёт заново из хранилища: стены целы, столы на местах, растяжек и чужого тротила нет.
+	Делается между половинами матча, пока у всех экран загрузки: тел на карте в это время нет.
+]]
+local function repair()
+	local id = World.id
+	if not id then
+		return
+	end
+	setPhase("Loading", M.LoadTime)
+	for _, clear in { Bullets.clear, Nades.clear, Caller.clear, Mines.clear, Drops.clear, Care.clear, Tanks.calm } do
+		clear()
+	end
+	for _, ent in Entities.list do
+		Bots.forget(ent)
+		Fighter.despawn(ent)
+	end
+	World.load(id)
+	Room.all("Mended")
+	task.wait(M.LoadTime)
+	Room.all("Announce", "Смена сторон", "Карту восстановили, счёт сохранён, закупка с начала", "T")
 end
 
 local function botsBuy()
@@ -281,6 +351,7 @@ local function playRound(mode: string, round: number)
 	Tanks.calm()
 	Rescue.clear()
 	Caller.clear()
+	Mines.round(round)
 	syncBots()
 	Objective.start(mode)
 	Damage.Active = false
@@ -294,7 +365,8 @@ local function playRound(mode: string, round: number)
 	countAlive()
 	Bots.length = rules.time
 	-- на карте с автобусом закупка длится, пока правительство едет и выходит; едут все и видят это одинаково
-	local ride = (Maps.get(World.id) or {} :: any).Ride
+	-- и только в первом раунде матча: дальше бойцы уже на месте, автобус стоит у ворот
+	local ride = if round == 1 then (Maps.get(World.id) or {} :: any).Ride else nil
 	local freeze = ride or M.FreezeTime
 	if ride then
 		local seat = 0
@@ -368,7 +440,7 @@ local function playRound(mode: string, round: number)
 				Drones.deal(3)
 			end
 		end
-		if Caller.pending() then
+		if Caller.pending() or Mines.pending() then
 			continue -- звонок уже сделан: сперва взрыв, потом итог раунда
 		end
 		winner, reason = Objective.outcome(os.clock() >= endAt)
@@ -467,7 +539,7 @@ local function cleanUp()
 	Damage.Active = false
 	Arsenal.canFire = false
 	safe("цели", Objective.start, "Elim")
-	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["звонки"] = Caller.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
+	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["звонки"] = Caller.clear, ["закладки"] = Mines.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
 		safe(name, fn)
 	end
 	for _, ent in table.clone(Entities.list) do
@@ -535,7 +607,7 @@ local function playMatch(map: string, mode: string)
 	state:SetAttribute("Map", map)
 	state:SetAttribute("Mode", mode)
 	local def = Maps.Modes[mode]
-	rules = { size = def.Size or Config.Bots.TeamSize, wins = def.Wins or M.WinsToFinish, swap = def.Swap or M.SwapAfter, time = def.Time or M.RoundTime, drones = def.Drones == true, waves = def.Waves, every = def.DroneEvery, pay = 4200 }
+	rules = { size = def.Size or Config.Bots.TeamSize, seats = def.Size or Config.Bots.Humans, wins = def.Wins or M.WinsToFinish, swap = def.Swap or M.SwapAfter, time = def.Time or M.RoundTime, drones = def.Drones == true, waves = def.Waves, every = def.DroneEvery, pay = 4200 }
 	state:SetAttribute("Size", rules.size)
 	state:SetAttribute("Wins", rules.wins)
 	setPhase("Loading", M.LoadTime)
@@ -561,6 +633,7 @@ local function playMatch(map: string, mode: string)
 		round += 1
 		if round == rules.swap + 1 then
 			swapSides()
+			repair()
 		end
 		if humansPlaying() == 0 or not playRound(def.Rule or mode, round) then
 			return
@@ -621,7 +694,7 @@ end
 
 -- Свободные места: столько живых игроков ещё можно пустить
 function Match.free(): number
-	return if running and state:GetAttribute("Phase") ~= "MatchEnd" and state:GetAttribute("Mode") ~= "Train" then rules.size * 2 - #Room.players else 0
+	return if running and state:GetAttribute("Phase") ~= "MatchEnd" and state:GetAttribute("Mode") ~= "Train" then rules.seats * 2 - #Room.players else 0
 end
 
 function Match.busy(): boolean
@@ -712,7 +785,7 @@ local function bindRemotes()
 	bind("Use", { rate = 8, burst = 16, args = { "boolean" } }, function(player, on)
 		local ent = entity(player)
 		if ent and ent.alive then
-			if on and Care.use(ent) then
+			if on and (Care.use(ent) or Mines.use(ent)) then
 				return
 			end
 			if not Objective.use(ent, on) and on and not Drops.take(ent) and ent.root and not ent.out then
@@ -770,8 +843,26 @@ local function bindRemotes()
 
 	bind("Call", { rate = 1, burst = 2, args = {} }, function(player)
 		local ent = entity(player)
-		if ent then
+		if ent and ent.class == "Demo" then
+			local w = Arsenal.current(ent)
+			if w and w.id == "PHONE" then
+				local ok, why = Mines.dial(ent)
+				if not ok and why then
+					Net.to(player, "Announce", why, "", "Deny")
+				end
+			end
+		elseif ent then
 			Caller.dial(ent)
+		end
+	end)
+
+	bind("Mine", { rate = 3, burst = 5, args = { "string" } }, function(player, what)
+		local ent = entity(player)
+		if ent and ent.alive then
+			local ok, why = Mines.start(ent, what)
+			if not ok and why then
+				Net.to(player, "Announce", why, "", "Deny")
+			end
 		end
 	end)
 
@@ -951,6 +1042,7 @@ function Match.start()
 		Rescue.step(dt)
 		Care.step()
 		Caller.step()
+		Mines.step()
 		Torch.step()
 		Objective.step(dt)
 		Bots.step(dt, state:GetAttribute("Phase") == "Freeze")

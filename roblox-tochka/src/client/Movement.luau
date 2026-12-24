@@ -172,6 +172,18 @@ function Movement.step(dt: number)
 	end
 	wasAir = State.air
 	local hauling = (char:GetAttribute("Drag") or "") ~= ""
+	--[[
+		Усталость копится весь раунд: от бега, а с тяжёлым грузом и от быстрой ходьбы. Она опускает потолок,
+		до которого можно отдышаться: в броне, с автоматом и зарядом вечно не бегают.
+	]]
+	local move = Config.Move
+	local toil = if State.sprint then 1 elseif State.speed > 8 then math.min(0.6, extra * 0.03) else 0
+	if toil > 0 then
+		State.fatigue = math.min(move.FatigueMax, State.fatigue + move.Fatigue * toil * tired * dt)
+	elseif State.speed < 2 then
+		State.fatigue = math.max(0, State.fatigue - move.FatigueRest * (if State.crouch or State.prone then 1.5 else 1) * dt)
+	end
+	lungs = math.min(lungs, 1 - State.fatigue)
 	if State.breath then
 		State.stamina = math.max(0, State.stamina - Config.Move.StaminaBreath * dt)
 		if State.stamina <= 0 then
@@ -183,8 +195,8 @@ function Movement.step(dt: number)
 		State.stamina = math.max(0, State.stamina - Config.Move.StaminaDrain * 0.5 * tired * dt)
 	else
 		-- стоя и сидя дышится легче, чем на ходу
-		local rest = if State.speed > 8 then 0.55 elseif State.speed > 1.5 then 0.85 elseif State.prone or State.crouch then 1.55 else 1.25
-		State.stamina = math.min(math.max(lungs, State.stamina), State.stamina + Config.Move.StaminaRegen * rest / math.sqrt(tired) * dt)
+		local rest = if State.speed > 8 then math.max(-0.35, 0.3 - extra * 0.035) elseif State.speed > 1.5 then 0.85 elseif State.prone or State.crouch then 1.55 else 1.25
+		State.stamina = math.clamp(State.stamina + Config.Move.StaminaRegen * rest / math.sqrt(tired) * dt, if rest < 0 then math.min(State.stamina, 0.12) else 0, math.max(lungs, State.stamina))
 	end
 	-- выдохся до конца: пока не отдышится, бежать не может
 	if State.stamina <= 0.01 then
@@ -245,7 +257,7 @@ function Movement.step(dt: number)
 	local weight = (if State.weapon then State.weapon.Weight else 1) * (if vest then vest.Weight else 1)
 	local speed = Vitals.speed(char, weight, { sprint = State.sprint, prone = State.prone or State.downK > 1.2, crouch = State.crouch, slow = State.slow, aim = State.aim })
 	if not State.sprint then -- уставшие ноги не идут
-		speed *= 0.84 + 0.16 * math.clamp(State.stamina / 0.3, 0, 1)
+		speed *= 0.78 + 0.22 * math.clamp(State.stamina / 0.3, 0, 1)
 	end
 	if State.menu or State.pilot or m or (char:GetAttribute("Busy") or "") ~= "" then
 		speed = 0
@@ -284,7 +296,7 @@ function Movement.start()
 	end)
 	State.Spawned:Connect(function()
 		toggled = false
-		State.stamina, State.spent = 1, false
+		State.stamina, State.spent, State.fatigue = 1, false, 0
 		thrust = Vector3.zero
 		State.crouchK, State.downK, State.sprintK = 0, 0, 0
 		State.prone, State.lean, State.leanK, State.bipod, State.bipodK, State.winded = false, 0, 0, false, 0, 0

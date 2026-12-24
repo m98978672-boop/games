@@ -438,6 +438,34 @@ function Ragdoll.pin(body: Model)
 	end
 end
 
+--[[
+	На тела рухнула плита. Попавшие под неё вжаты в пол и больше не двигаются: сверху лежит бетон, из-под
+	него растекается лужа. Края раны и оторванное рисует Remains, здесь только положение.
+]]
+function Ragdoll.crush(pos: Vector3, r: number): { Model }
+	local out = {}
+	for _, body in bodies do
+		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+		if not torso then
+			continue
+		end
+		local gap = torso.Position - pos
+		if Vector3.new(gap.X, 0, gap.Z).Magnitude < r * 0.95 and gap.Y > -3 and gap.Y < 6 then
+			awake[body] = 0
+			Ragdoll.pin(body)
+			for _, d in body:GetDescendants() do
+				if d:IsA("BasePart") then
+					local cf = d.CFrame
+					local low = pos.Y - 0.6 + math.min(d.Size.X, d.Size.Y, d.Size.Z) * 0.32 + math.max(0, cf.Position.Y - pos.Y) * 0.06
+					d.CFrame = CFrame.new(cf.Position.X, math.min(cf.Position.Y, low), cf.Position.Z) * cf.Rotation
+				end
+			end
+			table.insert(out, body)
+		end
+	end
+	return out
+end
+
 function Ragdoll.find(id: string): Model?
 	for i = #bodies, 1, -1 do
 		if bodies[i]:GetAttribute("Eid") == id and bodies[i]:GetAttribute("Fresh") then

@@ -9,9 +9,9 @@ local State = require(script.Parent.State)
 local Quality = {}
 local FIXED = { low = 1, mid = 2, high = 3 }
 local LEVELS = {
-	{ lamps = 2, chips = 130, water = 40, weather = 0.5, awake = 2 },
-	{ lamps = 5, chips = 260, water = 80, weather = 0.8, awake = 4 },
-	{ lamps = 9, chips = 460, water = 130, weather = 1, awake = 7 },
+	{ lamps = 2, chips = 180, water = 40, weather = 0.5, awake = 2 },
+	{ lamps = 5, chips = 380, water = 80, weather = 0.8, awake = 4 },
+	{ lamps = 9, chips = 700, water = 130, weather = 1, awake = 7 },
 }
 
 local phone = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled

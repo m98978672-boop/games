@@ -22,6 +22,9 @@ local shownKind = ""
 
 -- Звуки по ходу дела: доля и звук
 local SOUND = {
+	Tnt = { { 0.05, "cloth" }, { 0.3, "grab" }, { 0.5, "rip" }, { 0.66, "wrap" }, { 0.92, "switch" } },
+	Wire = { { 0.04, "cloth" }, { 0.3, "wrap" }, { 0.55, "screw" }, { 0.72, "screw" }, { 0.93, "switch" } },
+	Cut = { { 0.1, "screw" }, { 0.5, "shears" }, { 0.85, "shears" } },
 	Heal = { { 0.02, "rip" }, { 0.22, "cloth" }, { 0.36, "wrap" }, { 0.5, "wrap" }, { 0.64, "wrap" }, { 0.86, "snip" } },
 	Revive = { { 0.02, "rip" }, { 0.2, "cloth" }, { 0.36, "wrap" }, { 0.52, "wrap" }, { 0.68, "wrap" }, { 0.88, "snip" } },
 	Aid = { { 0.07, "cloth" }, { 0.29, "rip" }, { 0.36, "cloth" }, { 0.45, "cloth" }, { 0.54, "wrap" }, { 0.64, "wrap" }, { 0.76, "wrap" }, { 0.88, "cloth" } },
@@ -263,6 +266,35 @@ function WORK.Defuse(cam: CFrame, t: number)
 	show("jawB", cf * ANG(0, open, 0))
 	local nerve = V3(math.noise(os.clock() * 7, 4), math.noise(os.clock() * 7, 8), 0) * 0.03
 	return (at :: Vector3) + V3(0.05, 0.03, 0.2) + nerve, V3(-0.3, -0.4, -0.85), (wire :: Vector3) + V3(-0.14, 0.08, 0.14), V3(0.55, -0.4, -0.7)
+end
+
+-- Подрывник: опустил связку на пол, прижал, вставил провод и включил телефон
+function WORK.Tnt(cam: CFrame, t: number)
+	local floor = V3(0, -0.95, -1.35)
+	local k = ease(math.min(1, t / 0.32))
+	local base = V3(0, -0.42, -1.05):Lerp(floor, k)
+	show("box", cam * CF(base) * ANG(0.3 * k, 0, 0))
+	if t < 0.4 then
+		return base + V3(0.3, 0.06, 0.06), V3(-0.5, -0.2, -0.8), base + V3(-0.3, 0.06, 0.06), V3(0.5, -0.2, -0.8)
+	end
+	local n = (t - 0.4) / 0.6
+	local tip = base + V3(0.06, 0.18 + math.abs(math.sin(n * 15)) * 0.06, 0.02 + math.sin(n * 7) * 0.05)
+	show("wireA", cam * CF(base + V3(-0.1, 0.16, 0)) * ANG(0.4, n * 0.8, 0), V3(0.02, 0.02, 0.34))
+	return tip + V3(0.04, 0.07, 0.14), V3(-0.2, -0.65, -0.7), base + V3(-0.28, 0.08, 0.08), V3(0.6, -0.35, -0.7)
+end
+
+-- Растяжка: тянет струну вбок, крепит, потом осторожно ставит гранату
+function WORK.Wire(cam: CFrame, t: number)
+	local span = 0.15 + ease(math.min(1, t / 0.45)) * 0.75
+	local y = -0.72 - 0.12 * ease(math.min(1, t / 0.3))
+	local l, r = V3(-span * 0.55, y, -1.3), V3(span * 0.55, y, -1.3)
+	show("wireA", cam * look((l + r) / 2, r), V3(0.012, 0.012, (r - l).Magnitude))
+	local tie = if t > 0.5 then math.sin(t * 44) * 0.03 else 0
+	return r + V3(0.05, 0.05 + tie, 0.13), V3(-0.4, -0.5, -0.8), l + V3(-0.05, 0.05 - tie, 0.13), V3(0.4, -0.5, -0.8)
+end
+
+function WORK.Cut(cam: CFrame, t: number)
+	return WORK.Defuse(cam, 0.26 + t * 0.74)
 end
 
 --[[

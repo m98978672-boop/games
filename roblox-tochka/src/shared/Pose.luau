@@ -203,11 +203,35 @@ function Pose.solve(s: State): { [string]: CFrame }
 
 	-- Испуганный боец дёргает головой, спокойный почти не двигает
 	local scan = math.noise(t * (0.35 + stress * 1.6), 3.7) * (0.12 + stress * 0.55)
+	--[[
+		Страх у каждого свой, и тело меняет его каждые несколько секунд: оглянуться через плечо, втянуть голову
+		и вздрогнуть, уставиться в пол и качаться, часто кивать, хватая воздух.
+	]]
+	local dread = math.clamp((stress - 0.5) / 0.4, 0, 1) * (1 - down) * (1 - lie)
+	local nod = 0
+	if dread > 0 then
+		local slot = math.floor(t / 3.1)
+		local n = math.sin(slot * 91.7 + 4.1) * 7919
+		local what, u = math.floor((n - math.floor(n)) * 5), t / 3.1 - slot
+		local swell = math.sin(math.clamp(u, 0, 1) * math.pi) ^ 0.6 * dread
+		if what == 0 then
+			scan += (if slot % 2 == 0 then 1.05 else -1.05) * swell
+		elseif what == 1 then
+			local jolt = math.exp(-((u - 0.3) * 16) ^ 2) + math.exp(-((u - 0.62) * 16) ^ 2) * 0.6
+			nod = -0.3 * swell - jolt * 0.35 * dread
+			scan += jolt * 0.4 * dread
+		elseif what == 2 then
+			nod = -0.45 * swell + math.sin(t * 3.4) * 0.09 * swell
+			scan *= 1 - 0.8 * swell
+		elseif what == 3 then
+			nod = math.sin(t * 8.5) * 0.12 * swell + 0.12 * swell
+		end
+	end
 	local neck = (upper * CF(0, 0.75, 0)).Position
 	local ready = s.ready or 0
 	out.Head = CF(neck)
 		* CFrame.identity:Lerp(tilt, 0.6)
-		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05 + (s.reel or 0) * 0.55 - (s.daze or 0) * 0.4, scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
+		* ANG(math.clamp(pitch * 0.82 - stress * 0.05, -1.1, 1.1) - down * 0.05 + (s.reel or 0) * 0.55 - (s.daze or 0) * 0.4 + nod * (1 - ready * 0.6), scan * (1 - ready * 0.7), -0.1 * ready * (if long then 1 else 0) + roll * 0.4)
 		* CF(0, 0.6, 0)
 	if lie > 0 then
 		local rest = upper * CF(0, 0.75, 0) * ANG(if aid then -0.55 * effort elseif back then -0.25 + scan * 0.3 else 0.95 + pitch * 0.6, 0, if back then scan * 0.5 else 0) * CF(0, 0.6, 0)
@@ -247,7 +271,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 	end
 
 	if gun then
-		local shake = stress * 0.03
+		local shake = stress * 0.03 + dread * 0.045
 		local jitter = V3(math.noise(t * 9, 1), math.noise(t * 9, 2), 0) * shake
 		local kick = s.kick or 0
 		local body = upper.Position
@@ -317,7 +341,7 @@ function Pose.solve(s: State): { [string]: CFrame }
 		local quick = if s.work == "Heal" or s.work == "Revive" then 7 elseif s.work == "Treat" then 5 else 3
 		local a = t * quick
 		local mid = if s.work == "Heal" then upper * CF(-0.2, -0.55, -0.95) else upper * CF(0, -0.95, -1.15)
-		local turn = if s.work == "Defuse" or s.work == "Plant" then V3(0.06, 0.05, 0.12) else V3(0.02, 0.26, 0.24)
+		local turn = if s.work == "Defuse" or s.work == "Plant" or s.work == "Tnt" or s.work == "Wire" or s.work == "Cut" then V3(0.06, 0.05, 0.12) else V3(0.02, 0.26, 0.24)
 		arm("Left", -1, shoulderL, mid * CF(-0.22, 0, 0) * ANG(1.2, 0, -0.5))
 		arm("Right", 1, shoulderR, mid * CF(0.2 + math.sin(a * 0.4) * turn.X, math.cos(a) * turn.Y, math.sin(a) * turn.Z) * ANG(1.2, 0, 0.5))
 	elseif lie > 0.5 then

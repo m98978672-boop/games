@@ -1045,7 +1045,7 @@ return {
 	["Оглушён: звон в ушах"] = "Deafened: ringing in the ears",
 	["Выдохся: отдышитесь"] = "Out of breath: rest a moment",
 	["  ·  груз %d кг"] = "  ·  load %d kg",
-	["Голоса бойцов"] = "Fighter voices",
+	["Голос рации"] = "Radio voice",
 	["Реплики и рацию читает голос Roblox"] = "Roblox speech reads the lines and the radio",
 	["Полигон: всё своими руками"] = "Training ground: learn by doing",
 	["Пройти"] = "Start",
