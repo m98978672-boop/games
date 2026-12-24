@@ -110,7 +110,7 @@ def pack_floats(a):
         b[i], b[i + n], b[i + 2 * n], b[i + 3 * n] = v >> 24, v >> 16 & 255, v >> 8 & 255, v & 255
     return bytes(b)
 
-if len(sys.argv) > 3:
+if len(sys.argv) > 3 and "--luau" not in sys.argv:
     part = next(c for c in cls.values() if c["name"] == "Part"); n = len(part["refs"])
     chunk = part["props"]["CFrame"]; body = chunk[1]; o = 4 + 4 + len("CFrame") + 1
     for _ in range(n): o += 1 if body[o] else 37
@@ -135,7 +135,121 @@ if len(sys.argv) > 3:
     assert len(chunk[1]) == len(body)
     print("переставлено деталей", moved)
 
+# Новые карты: их нет в плейсе, но есть в tools/maps.luau. Нужен luau: python3 tools/place.py <плейс> --luau <путь к luau>
+import math
+MATERIAL = dict(Plastic=256, SmoothPlastic=272, Neon=288, Wood=512, WoodPlanks=528, Marble=784, Slate=800, Concrete=816, Granite=832, Brick=848, Pebble=864,
+    Cobblestone=880, CorrodedMetal=1040, DiamondPlate=1056, Foil=1072, Metal=1088, Grass=1280, Sand=1296, Fabric=1312, Asphalt=1376, Snow=1328, Mud=1344, Ground=1360, Rock=896, LeafyGrass=1284, Pavement=836, Cardboard=2304, Carpet=2305, CeramicTiles=2306, ClayRoofTiles=2307, RoofShingles=2308, Leather=2309, Plaster=2310, Rubber=2311, Ice=1536, Glass=1568)
+SHAPE = dict(Ball=0, Block=1, Cylinder=2, Wedge=3)
+FACES = dict(Top=[1], Front=[5, 2], Both=[5, 2], Back=[2])
+def columns(d, n, w): return [bytes(d[i + n * k] for k in range(w)) for i in range(n)]
+def rows(d, n, w): return b"".join(bytes(r[k] for r in d) for k in range(w))
+def flt(x): return pack_floats([x])
+def num(x): return struct.pack(">I", x)
+def turn(rx, ry, rz): # CFrame.Angles(rx) * (ry) * (rz), как в сборке
+    a, b, c = (math.radians(v) for v in (rx, ry, rz))
+    sa, ca, sb, cb, sc, cc = math.sin(a), math.cos(a), math.sin(b), math.cos(b), math.sin(c), math.cos(c)
+    return [cb * cc, -cb * sc, sb, ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb, sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb]
+def spin(yaw, pitch):
+    p, q = turn(0, yaw, 0), turn(pitch, 0, 0)
+    return [sum(p[i * 3 + k] * q[k * 3 + j] for k in range(3)) for i in range(3) for j in range(3)]
+def cframe(r, x, y, z): return (b"\0" + struct.pack("<9f", *[v + 0.0 for v in r]), flt(x) + flt(y) + flt(z))
+def attrs(**kv): return pack(b"") if not kv else pack(struct.pack("<I", len(kv)) + b"".join(pack(k.encode()) + b"\2" + pack(v.encode()) for k, v in kv.items()))
+def decode(t, d, n): # значения свойства по одному на объект; байты не разбираем, только раскладываем
+    out, o = [], 0
+    if t == 1:
+        for _ in range(n): s, o = text(d, o); out.append(pack(s))
+    elif t == 0x20:
+        for _ in range(n):
+            a = o; _, o = text(d, o); o += 3; _, o = text(d, o); out.append(d[a:o])
+    elif t == 0x10:
+        rot = []
+        for _ in range(n): k = 1 if d[o] else 37; rot.append(d[o:o + k]); o += k
+        pos = [columns(d[o + 4 * n * k:], n, 4) for k in range(3)]
+        out = [(rot[i], pos[0][i] + pos[1][i] + pos[2][i]) for i in range(n)]
+    elif t in (2, 0x1a): w = len(d) // n; out = [bytes(d[i + n * k] for k in range(w)) for i in range(n)]
+    else:
+        w = len(d) // n // 4; col = [columns(d[4 * n * k:], n, 4) for k in range(w)]
+        out = [b"".join(col[k][i] for k in range(w)) for i in range(n)]
+    return out
+def encode(t, v):
+    if t in (1, 0x20): return b"".join(v)
+    if t == 0x10: return b"".join(r for r, _ in v) + b"".join(rows([p[4 * k:4 * k + 4] for _, p in v], len(v), 4) for k in range(3))
+    if t in (2, 0x1a): return b"".join(bytes(x[k] for x in v) for k in range(len(v[0])))
+    return b"".join(rows([x[4 * k:4 * k + 4] for x in v], len(v), 4) for k in range(len(v[0]) // 4))
+def export(luau, m): return [l.split("\t") for l in subprocess.run([luau, "tools/export.luau", "-a", m], capture_output=True, text=True, check=True).stdout.split("\n") if l]
+def part_of(r):
+    v = [float(x) for x in r[2:14]]
+    return dict(Name=pack(r[1].encode()), size=b"".join(map(flt, v[:3])), CFrame=cframe(turn(*v[6:9]), *v[3:6]), Color3uint8=bytes(int(x) for x in v[9:12]),
+        Material=num(MATERIAL[r[14]]), Transparency=flt(float(r[15])), shape=num(SHAPE[r[16]]), CanCollide=bytes([int(r[17])]), CanQuery=bytes([int(r[18])]),
+        CastShadow=bytes([int(r[19])]), Reflectance=flt(float(r[20])), AttributesSerialize=attrs(**({"Liquid": r[21]} if r[21] else {})),
+        Anchored=b"\1", CanTouch=b"\0", TopSurface=num(0), BottomSurface=num(0))
+class Store:
+    """Все свойства одного класса, разложенные по объектам."""
+    def __init__(self, name):
+        self.c = next(c for c in cls.values() if c["name"] == name); self.i = next(i for i, c in cls.items() if c is self.c)
+        n = len(self.c["refs"]); self.p = {}
+        for prop, ch in self.c["props"].items():
+            _, o = text(ch[1], 4); self.p[prop] = (ch[1][o], decode(ch[1][o], ch[1][o + 1:], n))
+    def add(self, dad, **kv):
+        global top, born
+        top += 1; born += 1; self.c["refs"].append(top); kids.append(top); dads.append(dad)
+        names[top] = kv["Name"][4:].decode()
+        for prop, (t, v) in self.p.items(): v.append(kv[prop] if prop in kv else v[0])
+        assert set(kv) <= set(self.p), set(kv) - set(self.p)
+        return top
+    def flush(self):
+        c = self.c
+        c["chunk"][1] = struct.pack("<I", self.i) + pack(c["name"].encode()) + bytes([c["service"]]) + struct.pack("<I", len(c["refs"])) + pack_refs(c["refs"])
+        for prop, (t, v) in self.p.items(): c["props"][prop][1] = struct.pack("<I", self.i) + pack(prop.encode()) + bytes([t]) + encode(t, v)
+born = 0
+if "--luau" in sys.argv:
+    luau = sys.argv[sys.argv.index("--luau") + 1]
+    st = {k: Store(k) for k in ("Part", "Folder", "Model", "PointLight", "SurfaceGui", "TextLabel")}
+    for k in st.values(): # раскладка туда и обратно не должна ничего менять
+        for prop, (t, v) in k.p.items():
+            _, o = text(k.c["props"][prop][1], 4); assert encode(t, v) == bytes(k.c["props"][prop][1][o + 1:]), (k.c["name"], prop)
+    # сверка: известная карта, собранная этим кодом, обязана совпасть с той, что уже лежит в плейсе
+    same = {r: i for i, r in enumerate(st["Part"].c["refs"])}
+    have = [r for r in st["Part"].c["refs"] if "/Maps/Boomer/Geometry/" in "/" + path(r)]
+    want = [part_of(r) for r in export(luau, "Boomer") if r[0] == "P"]
+    assert len(have) == len(want)
+    def near(a, b): return a == b or len(a) == len(b) and all(abs(x - y) < 1e-3 for x, y in zip(a, b))
+    AXIS = [(1, 0, 0), (0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, -1, 0), (0, 0, -1)]
+    def basis(rot): # короткая запись поворота — номер из таблицы Roblox
+        if rot[0] == 0: return struct.unpack("<9f", rot[1:])
+        x, y = AXIS[(rot[0] - 1) // 6], AXIS[(rot[0] - 1) % 6]; z = (x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0])
+        return [v for i in range(3) for v in (x[i], y[i], z[i])]
+    for r, w in zip(have, want):
+        for prop, v in w.items():
+            is_ = st["Part"].p[prop][1][same[r]]
+            if prop == "CFrame": ok = near(basis(is_[0]), basis(v[0])) and near(floats(is_[1], 1) + floats(is_[1][4:], 1) + floats(is_[1][8:], 1), floats(v[1], 1) + floats(v[1][4:], 1) + floats(v[1][8:], 1))
+            elif prop == "size": ok = near([floats(is_[4 * k:], 1)[0] for k in range(3)], [floats(v[4 * k:], 1)[0] for k in range(3)])
+            elif prop in ("Transparency", "Reflectance"): ok = near(floats(is_, 1), floats(v, 1))
+            else: ok = is_ == v or prop == "AttributesSerialize" and is_[4:] in (b"", b"\0\0\0\0") and v[4:] == b""
+            assert ok, (path(r), prop, is_, v)
+    maps = byPath["ServerStorage/Maps"]
+    listed = [x.strip().strip(chr(34)) for x in open("tools/build.luau", encoding="utf8").read().split("for _, id in {")[1].split("}")[0].split(",")]
+    for m in listed:
+        if "ServerStorage/Maps/" + m in byPath: continue
+        model = st["Model"].add(maps, Name=pack(m.encode()))
+        geo, marks = (st["Folder"].add(model, Name=pack(x)) for x in (b"Geometry", b"Markers")); n = 0
+        for r in export(luau, m):
+            if r[0] == "P": last = st["Part"].add(geo, **part_of(r)); n += 1
+            elif r[0] == "L":
+                v = [float(x) for x in r[1:]]
+                st["PointLight"].add(last, Name=pack(b"PointLight"), Range=flt(v[0]), Brightness=flt(v[1]), Color=b"".join(flt(x / 255) for x in v[2:]), Shadows=b"\0")
+            elif r[0] == "T":
+                for face in FACES[r[2]]:
+                    gui = st["SurfaceGui"].add(last, Name=pack(b"SurfaceGui"), Face=num(face))
+                    st["TextLabel"].add(gui, Name=pack(b"TextLabel"), Text=pack(r[1].replace("\\n", "\n").encode()), TextColor3=b"".join(flt(float(x) / 255) for x in r[3:6]))
+            else:
+                v = [float(x) for x in r[3:]]
+                st["Part"].add(marks, Name=pack(r[1].encode()), size=b"".join(map(flt, v[:3])), CFrame=cframe(spin(v[7], v[6]), *v[3:6]), Color3uint8=bytes((80, 200, 120)), Material=num(256),
+                    Transparency=flt(1), shape=num(1), CanCollide=b"\0", CanQuery=b"\0", CastShadow=b"\0", Reflectance=flt(0), AttributesSerialize=attrs(Kind=r[2]), Anchored=b"\1", CanTouch=b"\0", TopSurface=num(0), BottomSurface=num(0))
+        print("новая карта", m, "деталей", n)
+    for k in st.values(): k.flush()
+
 prnt[1] = b"\0" + struct.pack("<I", len(kids)) + pack_refs(kids) + pack_refs(dads)
-struct.pack_into("<I", head, 20, struct.unpack_from("<I", head, 20)[0] + len(fresh))
+struct.pack_into("<I", head, 20, struct.unpack_from("<I", head, 20)[0] + len(fresh) + born)
 save(P, head, chunks)
 print("изменено", changed, "добавлено", len(fresh), "всего скриптов", len(sources), "размер", os.path.getsize(P))

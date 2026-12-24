@@ -12,7 +12,7 @@
     lune run tools/build.luau
     rojo build default.project.json -o build/Tochka.rbxl
 
-Проверка матча без Studio (карта, режим, число раундов):
+Проверка матча без Studio (карта, режим, число раундов; `Range Train` проходит обучение, седьмой аргумент `ride` — приезд, `after` — взрыв после гибели, боты и выносливость):
 
     lune run tools/sim/run.luau Harbor Bomb 3
 
@@ -67,7 +67,10 @@
 - `src/server/arena/Armor.luau`: пуля либо остановлена, либо прошла. Пластина закрывает середину груди и спины, вокруг мягкая ткань, руки, лицо и шея голые, каждая сторона изнашивается отдельно. Стойкость жилетов — `Soft`, `Plate`, `Back`, `Helm` в `src/shared/Weapons.luau`.
 - `src/server/arena/Trauma.luau`: рёбра, пробитое лёгкое, глаза. `breathe` считает воздух: без перевязки лёгкое убивает примерно за минуту.
 - Набор сапёра: `B`, полка 5, 400 $, только правительство и только режим с зарядом. `Config.Match.KitTime` — во сколько раз с ним короче обезвреживание.
-- `src/client/Tutor.luau`: обучение. Спрашивает один раз, ответ хранится в профиле (`settings.tutor`); повторить можно в настройках.
+- Обучение — карта «Полигон» (режим `Train`): шаги в `src/server/arena/Train.luau`, слова тренера в `src/client/Tutor.luau`. Спрашивает один раз, ответ хранится в профиле (`settings.tutor`); повторить можно в настройках.
+- «Захваченный дом»: приезд на автобусе — `src/client/Ride.luau`, длина приезда — поле `Ride` карты в `src/shared/Maps.luau`. Обе карты строит `tools/scenes.luau`.
+- `src/client/Voice.luau`: голоса бойцов и диктора (AudioTextToSpeech, загружать ничего не нужно). Русского голоса у Roblox нет: читает немецкий, с акцентом. Выключается в настройках.
+- Новая карта попадает в плейс без Lune так: `python3 tools/place.py ../deliverables/Tochka.rbxl --luau <путь к luau>`.
 - Стрелка к цели в миссии: `STUCK` в `src/server/arena/Rescue.luau`, через сколько секунд без продвижения она появится.
 - `Sounds.Box`: длина песни в секундах должна быть точной, по ней песни сменяются сами.
 - `tools/overlap.luau` ищет предметы, вставленные друг в друга. Сдвинутое переносится в плейс так: `python3 tools/place.py ../deliverables/Tochka.rbxl <старая копия roblox-tochka> <путь к luau>`.

@@ -5,6 +5,7 @@
 	клавиша рядом с ними. Пройти ещё раз можно из настроек.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Lang = require(Shared.Lang)
@@ -23,23 +24,28 @@ local STEPS: { [string]: { string } } = {
 	Walk = { "W A S D", "Дойдите до жёлтой черты", "Мышь — смотреть. Стрелки на земле ведут к цели" },
 	Sprint = { "Ctrl", "Держите и бегите до красной черты", "Дыхание кончается: чем тяжелее груз, тем быстрее. Запыхавшись, не попадёшь" },
 	Crouch = { "Shift", "Держите и пройдите под проволокой", "Пригнувшись, вы ниже, тише и точнее стреляете" },
-	Prone = { "C", "Лягте и проползите", "Лежачего труднее заметить, и осколки идут над ним. Ещё раз C — встать" },
+	Prone = { "C", "Лягте и проползите", "Лежачего труднее заметить, и осколки идут над ним. Та же кнопка — встать" },
 	Lean = { "Q  E", "Выгляните из-за бетонной стены", "Видно вас будет только наполовину" },
 	Corner = { "ЛКМ", "Попадите в мишень за углом", "Выглядывая, можно стрелять. Две-три пули с паузой точнее очереди" },
 	Buy = { "B", "Купите любой жилет", "Магазин, полка 5. Пластина держит пулю в середине груди и спины, бока и руки открыты" },
 	Shoot = { "ПКМ", "Прицельтесь и уложите три мишени", "Дальше — мельче. Прицел ходит от дыхания: замрите перед выстрелом" },
 	Reload = { "R", "Перезарядите оружие", "Патроны из неполного магазина не пропадают" },
-	Nade = { "4", "Возьмите гранату и бросьте в красный квадрат", "ПКМ — бросить близко, ЛКМ — далеко. Чем дольше держите, тем короче запал" },
+	Nade = { "4", "Возьмите гранату и бросьте в красный квадрат", "Кнопка прицела — бросить близко, огня — далеко. Чем дольше держите, тем короче запал" },
 	Blast = { "C", "Лягте за бетонный блок: сейчас рванёт", "Волна проходит над лежащим. Оглохнете и вы: в ушах звенит, пока слух не вернётся" },
 	Heal = { "H", "Держите, чтобы перевязать руку", "Осколок задел руку. Кровь сама не остановится, а раненая рука водит прицел" },
 	Dark = { "J", "Включите фонарик и пройдите подвал", "Видно вам — видно и вас" },
-	Carry = { "X", "Возьмите раненого и дотащите до красного креста", "Ещё раз X — положить. Долго нести не выйдет: руки устают" },
+	Carry = { "X", "Возьмите раненого и дотащите до красного креста", "Та же кнопка — положить. Долго нести не выйдет: руки устают" },
 	Revive = { "F", "Держите у раненого, чтобы перевязать", "На всё у него несколько минут. На полу к своим ведут такие же стрелки" },
 	Defuse = { "F", "Держите у заряда, чтобы обезвредить", "Минута до взрыва. Чем чаще писк, тем меньше осталось" },
 	Fight = { "ЛКМ", "За стеной двое противников. Выбейте их", "Пистолеты у них настоящие. Гранату, угол и укрытие вы уже знаете" },
 	End = { "OK", "Полигон пройден", "Вы готовы. Возвращаемся в лобби" },
 }
 
+-- На телефоне вместо клавиш — надписи на кнопках экрана, см. Touch
+local TOUCH: { [string]: string } = {
+	Walk = "Стик", Sprint = "Бег", Crouch = "Сесть", Prone = "Лечь", Lean = "‹  ›", Corner = "Огонь", Buy = "Купить", Shoot = "Прицел", Reload = "Заряд. (R)",
+	Nade = "Смена", Blast = "Лечь", Heal = "Бинт", Dark = "Свет", Carry = "Взять", Revive = "F", Defuse = "F", Fight = "Огонь",
+}
 local screen: any
 local coach: any
 local shownAt = 0
@@ -107,7 +113,7 @@ function Tutor.step(_dt: number)
 		end
 		-- новое задание въезжает слева, чтобы его заметили
 		local k = math.clamp((os.clock() - shownAt) / 0.3, 0, 1)
-		coach.frame.Position = UDim2.new(0, 48 - 60 * (1 - k) ^ 2, 0.5, -150)
+		coach.frame.Position = UDim2.new(0, 48 - 60 * (1 - k) ^ 2, 0.5, -250)
 	end
 end
 
@@ -124,7 +130,7 @@ local function show(id: string, n: number, all: number)
 	end
 	coach.id, shownAt = id, os.clock()
 	coach.stripe.BackgroundColor3 = C.T
-	coach.key.Text = Lang.t(s[1])
+	coach.key.Text = Lang.t(if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then TOUCH[id] or s[1] else s[1])
 	coach.title.Text = `{n}/{all}  {Lang.t(s[2])}`
 	coach.body.Text = Lang.t(s[3])
 	coach.fill.Size = UDim2.new((n - 1) / math.max(1, all), 0, 0, 4)
@@ -132,14 +138,14 @@ end
 
 function Tutor.start()
 	local root = UI.screen("Coach", 12, 760)
-	local f = UI.box(root, 48, 0, 560, 132, { Position = UDim2.new(0, 48, 0.5, -150), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.15, Visible = false })
+	local f = UI.box(root, 48, 0, 480, 132, { Position = UDim2.new(0, 48, 0.5, -250), BackgroundColor3 = Color3.fromRGB(12, 13, 13), BackgroundTransparency = 0.15, Visible = false })
 	local chip = UI.box(f, 20, 22, 108, 84, { BackgroundColor3 = C.raised })
 	coach = {
 		frame = f,
 		stripe = UI.box(f, 0, 0, 5, 132, { BackgroundColor3 = C.T }),
 		key = UI.text(chip, 0, 0, 108, 84, "", 28, { FontFace = F.bold, TextXAlignment = MID, TextColor3 = C.T, TextWrapped = true, Raw = true }),
-		title = UI.text(f, 146, 12, 400, 54, "", 22, { FontFace = F.bold, TextWrapped = true, Raw = true }),
-		body = UI.text(f, 146, 66, 400, 58, "", 17, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Raw = true }),
+		title = UI.text(f, 146, 10, 322, 54, "", 20, { FontFace = F.bold, TextWrapped = true, Raw = true }),
+		body = UI.text(f, 146, 66, 322, 60, "", 16, { TextColor3 = C.dim, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Raw = true }),
 		fill = UI.box(f, 0, 128, 0, 4, { BackgroundColor3 = C.good }),
 	}
 	Net.on("Task", show)

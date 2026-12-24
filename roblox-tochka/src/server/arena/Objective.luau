@@ -185,7 +185,8 @@ end
 -- Портфель лежит посреди карты
 function Objective.layCase()
 	Objective.bomb.state = "Dropped"
-	place(World.zones.HoldZone.cf.Position, "Dropped")
+	-- на карте, где точка у самой базы, портфель лежит в другом месте
+	place(if World.points.Case then World.points.Case.Position + Vector3.new(0, 2, 0) else World.zones.HoldZone.cf.Position, "Dropped")
 	show()
 end
 

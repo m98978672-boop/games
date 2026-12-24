@@ -141,7 +141,7 @@ function Trail.step()
 end
 
 function Trail.active(): boolean
-	return shown > 0
+	return shown > 0 and not goal
 end
 
 function Trail.start()

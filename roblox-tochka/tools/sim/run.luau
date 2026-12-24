@@ -496,7 +496,7 @@ if process.args[7] == "kamikaze" then -- владелец выбрал «Кам�
 	end
 end
 -- Обучение и приезд на автобусе: отдельные прогоны, обычного матча за ними нет
-if MODE == "Train" or process.args[7] == "ride" then
+if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" then
 	local bad = 0
 	local function check(name, ok, info)
 		print("  " .. (if ok then "да  " else "НЕТ "), name, info or "")
@@ -512,7 +512,106 @@ if MODE == "Train" or process.args[7] == "ride" then
 		end
 		return false
 	end
-	if MODE ~= "Train" then
+	if process.args[7] == "after" then -- выносливость, инерция, звонок после гибели, боты прячутся
+		tally.hush = true
+		net.Search:FireServer(MODE, { MAP }, "G", "")
+		run(60, function()
+			return match:GetAttribute("Phase") == "Live" and State.alive
+		end)
+		run(1)
+		local me = server.Entities.byPlayer[player]
+		local hum = State.char:FindFirstChildOfClass("Humanoid")
+		local function sprint(class)
+			me.class = class
+			me.char:SetAttribute("Class", class)
+			server.Arsenal.refill(me)
+			server.Arsenal.best(me)
+			State.stamina, State.spent = 1, false
+			key("LeftControl", true)
+			local from, way = Engine.time, 0
+			run(2.5, function()
+				State.yaw += 0.07 -- бежит по кругу
+				hum:Move(CFrame.Angles(0, State.yaw, 0).LookVector)
+				way = math.max(way, hum.WalkSpeed)
+			end)
+			hum:Move(Vector3.new())
+			key("LeftControl", false)
+			local spent = 1 - State.stamina
+			run(0.5)
+			return way, spent
+		end
+		local v1, s1 = sprint("Assault")
+		local v2, s2 = sprint("Medic")
+		local v3, s3 = sprint("Kamikaze")
+		check("«Камикадзе» быстрее всех и выдыхается раньше всех", v3 > v1 and v3 > v2 and s3 > s1 and s3 > s2, ("скорость %.1f %.1f %.1f, потрачено %.2f %.2f %.2f, груз %s"):format(v1, v2, v3, s1, s2, s3, tostring(me.char:GetAttribute("Load"))))
+		-- пуля толкает
+		local pushed = 0
+		net.Push.OnClientEvent:Connect(function(v)
+			pushed = math.max(pushed, v.Magnitude)
+		end)
+		local foe = server.Entities.living("T")[1]
+		me.hp = 100
+		server.Damage.apply(me, { amount = 30, attacker = foe, cause = "Bullet", zone = "Chest", part = "UpperTorso", spot = Vector3.new(0, 0, -0.5), slant = 1, force = 1, def = foe.inv[2] and serverRequire(shared:FindFirstChild("Weapons")).get("AKM"), dir = Vector3.new(1, 0, 0), pos = me.root.Position })
+		run(0.2)
+		check("пуля толкает тело", pushed > 0.8, pushed)
+		-- звонок, гибель, взрыв
+		local boom = nil
+		net.Blast.OnClientEvent:Connect(function(pos, radius)
+			if radius == 34 then
+				boom = Engine.time
+			end
+		end)
+		me.hp = 100
+		tap("Seven")
+		run(1.5)
+		local crowd = {}
+		for i, ent in server.Entities.living("T") do
+			local spot = server.Nav.node(me.root.Position + CFrame.Angles(0, i * 1.25, 0).LookVector * 22, me.root.Position.Y - 3, 8)
+			if spot then
+				ent.root.CFrame = CFrame.new(server.Nav.pos(spot) + Vector3.new(0, 3, 0))
+				table.insert(crowd, { ent = ent, from = ent.root.Position })
+			end
+		end
+		local at = Engine.time
+		mouse(1, true)
+		run(0.1)
+		mouse(1, false)
+		run(0.6)
+		check("звонит", me.callAt ~= nil and me.alive)
+		local char, n = me.char, 0
+		server.Damage.apply(me, { amount = 900, attacker = foe, cause = "Void", zone = "Chest", part = "UpperTorso", dir = Vector3.new(1, 0, 0), pos = me.root.Position })
+		check("звонящий убит", not me.alive)
+		local cower, fled = {}, {}
+		run(5, function()
+			for _, c in crowd do
+				local ent = c.ent
+				if ent.alive and ent.root and not boom then
+					cower[ent] = cower[ent] or ent.char:GetAttribute("Cower") == true
+					fled[ent] = fled[ent] or (ent.root.Position - c.from).Magnitude > 7
+				end
+			end
+			return boom ~= nil
+		end)
+		check("после гибели всё равно рвануло", boom ~= nil and math.abs(boom - at - 4.4) < 0.6, boom and boom - at)
+		local safe = 0
+		local low = 0
+		for _, c in crowd do
+			safe += if cower[c.ent] or fled[c.ent] then 1 else 0
+			low += if cower[c.ent] then 1 else 0
+		end
+		check("боты спасались", #crowd >= 3 and safe >= #crowd - 1, `{safe} из {#crowd}, легли {low}`)
+		local deaf = 0
+		for _, c in crowd do
+			deaf = math.max(deaf, c.ent.deaf or 0)
+		end
+		check("рядом оглохли", deaf > 0.2, deaf)
+		run(6)
+		local still = 0
+		for _, c in crowd do
+			still += if c.ent.alive and c.ent.char and c.ent.char:GetAttribute("Cower") then 1 else 0
+		end
+		check("встали и воюют дальше", still == 0, still)
+	elseif MODE ~= "Train" then
 		net.Search:FireServer(MODE, { MAP }, "G", "")
 		run(60, function()
 			return match:GetAttribute("Phase") == "Freeze" and State.alive
@@ -581,10 +680,15 @@ if MODE == "Train" or process.args[7] == "ride" then
 				table.insert(tasks, id)
 			end
 		end)
+		click("Нет, я разберусь")
 		net.Train:FireServer()
 		run(30, function()
 			return latest == "Walk" and State.alive
 		end)
+		if DUMP then
+			run(1)
+			fs.writeFile(DUMP .. "-coach.json", serde.encode("json", require("./dump").gui(playerGui)))
+		end
 		check("полигон открылся", latest == "Walk" and State.hall() == 1, latest)
 		local me = server.Entities.byPlayer[player]
 		local P = server.World.points
