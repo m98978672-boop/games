@@ -17,7 +17,7 @@ local WARM = Color3.fromRGB(255, 240, 214)
 local lamp: Part, beam: SpotLight
 local others: { [Model]: { light: SpotLight, lens: Part } } = {}
 local nextAt = 0
-local OWN, SPILL, THEIRS = 3.1, 0.75, 1.6
+local OWN, SPILL, THEIRS = 2.3, 0.55, 1.3
 --[[
 	Настоящий тактический фонарь: узкое яркое пятно (отражатель), вокруг слабая засветка, и всё это висит
 	на оружии — поворот головы луч догоняет с опозданием, на бегу пятно качается, в руках раненого дрожит.

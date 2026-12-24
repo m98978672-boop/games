@@ -30,7 +30,7 @@ local function sun(clock: number, fade: number): number
 	if Light.night(clock) > 0.3 then
 		from, to = 17.4, if clock < 12 then clock + 24 else clock
 	elseif Config.Night.Dusk > 0 then
-		to = if clock < 12 then math.min(clock, 6.6) else math.max(clock, 18.2)
+		to = if clock < 12 then math.min(clock, 6.9) else math.max(clock, 17.3) -- солнце ещё над крышами: после 18 небо в Roblox чёрное
 	end
 	return (from + (to - from) * fade) % 24
 end
@@ -75,7 +75,7 @@ function Light.apply(l: any?, fade: number?)
 	l = l or LOBBY_LIGHT
 	Lighting.ClockTime = if fade then sun(l.ClockTime, k) else l.ClockTime
 	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
-	Lighting.Brightness = (l.Brightness + (2 - l.Brightness) * eve) * 1.15 * (1 - night)
+	Lighting.Brightness = (l.Brightness + (2 - l.Brightness) * eve) * 0.75 * (1 - night)
 	Lighting.Ambient = l.Ambient:Lerp(EVENING, eve):Lerp(black, 0.18):Lerp(black, night)
 	Lighting.OutdoorAmbient = l.OutdoorAmbient:Lerp(EVENING, eve):Lerp(black, 0.08):Lerp(black, night)
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
@@ -99,7 +99,7 @@ function Light.apply(l: any?, fade: number?)
 	local high = math.clamp(math.min(clockNow - 6.2, 17.8 - clockNow) / 2.2, 0, 1)
 	air.Glare = l.Air.Glare * (0.2 + 0.8 * high) * (1 - night)
 	air.Haze = math.min(l.Air.Haze, 1.3 + 1.7 * high)
-	Lighting.Brightness = math.min(Lighting.Brightness, 1.7 + 1.5 * high)
+	Lighting.Brightness = math.min(Lighting.Brightness, 1.1 + 0.75 * high) -- на слабой графике нет сжатия ярких тонов: всё, что светлее, становится сплошным белым
 	local rays = effect("SunRaysEffect", "Rays")
 	rays.Intensity, rays.Spread = air.Glare * 0.16, 0.6
 	local bloom = effect("BloomEffect", "Bloom")

@@ -8,6 +8,7 @@ local Light = require(Shared.Light)
 local Sounds = require(Shared.Sounds)
 local Breach = require(script.Parent.Breach)
 local Smash = require(script.Parent.Smash)
+local Signs = require(script.Parent.Signs)
 local Tanks = require(script.Parent.Tanks)
 local Nav = require(script.Parent.Nav)
 
@@ -27,7 +28,7 @@ local boxes = {} :: { BasePart } -- музыкальные коробки
 	Фонари стоят часто, и под соседними лампами свет складывался: стена рядом с ними на экране
 	становилась сплошным белым пятном. Каждая лампа делится с соседями, а сама не ярче CAP.
 ]]
-local CAP, SHARE = 1.25, 1.7
+local CAP, SHARE = 1, 1.35
 local function calmLamps(model: Instance)
 	local lamps = {}
 	for _, d in model:GetDescendants() do
@@ -227,6 +228,7 @@ function World.load(id: string)
 		blackout(model, Maps.get(id).Dark)
 	end
 	calmLamps(model)
+	Signs.dress(model)
 	clock = Maps.get(id).Light.ClockTime
 	table.clear(lights)
 	for _, d in model:GetDescendants() do

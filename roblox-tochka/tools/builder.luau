@@ -30,6 +30,9 @@ end
 -- Одна деталь. y — низ детали. opts: rx, ry, rz, shape, t, collide, liquid, light, text, shadow, name
 function Builder:box(x, y, z, sx, sy, sz, mat, o)
 	o = o or {}
+	if o.text and o.text[2] ~= "Top" and sx < sz then -- надпись ложится на широкую сторону, а не на торец
+		sx, sz, o.ry = sz, sx, (o.ry or 0) + 90
+	end
 	local look = self.theme.mats[mat] or error("нет материала " .. tostring(mat))
 	table.insert(self.parts, {
 		s = { sx, sy, sz },

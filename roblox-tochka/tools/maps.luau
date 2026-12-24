@@ -1337,4 +1337,15 @@ require("./films")(Maps)
 require("./scenes")(Maps)
 Maps.Kit = nil
 
+-- Грани в одной плоскости мерцают: разводим их у каждой готовой карты
+local settle = require("./settle")
+for id, make in Maps do
+	Maps[id] = function()
+		local b = make()
+		b.flicker = #settle.find(b.parts)
+		b.settled = settle.fix(b.parts)
+		return b
+	end
+end
+
 return Maps

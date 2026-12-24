@@ -14,6 +14,7 @@ local SCALE = 1 / 30
 GunModels.Scale = SCALE
 
 local Skins = require(script.Parent.Skins)
+local Layers = require(script.Parent.Layers)
 
 local Mat = Enum.Material
 local function rgb(r, g, b)
@@ -1111,6 +1112,7 @@ function GunModels.parts(id: string, opticKind: string?): { any }
 		end
 	end
 	cache[key] = convert(rows)
+	Layers.settle(cache[key], 0.005)
 	return cache[key]
 end
 
@@ -1152,7 +1154,7 @@ local function bands(p, finish, seed: number): { any }
 		local r = (math.sin(seed * 12.9 + i * 78.2) * 43758.5) % 1
 		local wide = 0.035 + r * 0.075
 		local cf = p.cf * CFrame.new(0, 0, (i - (n + 1) / 2) * p.size.Z / n + (r - 0.5) * 0.08)
-		local size = Vector3.new(p.size.X + 0.006, p.size.Y + 0.006, wide)
+		local size = Vector3.new(p.size.X + 0.01 + i * 0.004, p.size.Y + 0.01 + i * 0.004, wide)
 		if r > 0.55 then -- пятно не на всю высоту
 			size = Vector3.new(size.X, p.size.Y * 0.6, wide * 1.6)
 			cf *= CFrame.new(0, p.size.Y * (if i % 2 == 0 then 0.203 else -0.203), 0)

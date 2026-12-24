@@ -4,7 +4,7 @@
 	их сумма больше CAP, все тускнеют в одинаковое число раз.
 ]]
 local Glow = {}
-local CAP = 4.5
+local CAP = 3.2
 local lit: { [Light]: { want: number, from: number?, time: number? } } = {}
 
 -- Постоянный источник: want — какую яркость он хочет

@@ -80,7 +80,7 @@ Maps.List = {
 		Name = "Завод", Info = "Литейный цех под вечер. Точка — пульт управления над потоком металла.",
 		Main = "Hold", Ambient = "Factory", Weather = "Embers", Reverb = "Hangar",
 		Light = {
-			ClockTime = 17.7, Brightness = 1.6, Ambient = rgb(78, 74, 74), OutdoorAmbient = rgb(112, 98, 92), Exposure = 0.15,
+			ClockTime = 17.6, Brightness = 1.6, Ambient = rgb(78, 74, 74), OutdoorAmbient = rgb(112, 98, 92), Exposure = 0.15,
 			Air = { Density = 0.34, Offset = 0, Color = rgb(190, 160, 140), Decay = rgb(120, 80, 60), Glare = 0.2, Haze = 2.2 },
 			Grade = { Tint = rgb(255, 236, 220), Contrast = 0.18, Saturation = -0.16 },
 		},
@@ -143,7 +143,7 @@ Maps.List = {
 		Name = "Заправка", Info = "Трасса за городом: АЗС с магазином, шиномонтаж, мотель и кафе. Дорогу перебегают под огнём.",
 		Main = "Bomb", Ambient = "Harbor", Weather = "None", Reverb = "Plain",
 		Light = {
-			ClockTime = 18.1, Brightness = 1.7, Ambient = rgb(84, 82, 92), OutdoorAmbient = rgb(118, 112, 120), Exposure = 0.2,
+			ClockTime = 17.6, Brightness = 1.7, Ambient = rgb(84, 82, 92), OutdoorAmbient = rgb(118, 112, 120), Exposure = 0.2,
 			Air = { Density = 0.3, Offset = 0.1, Color = rgb(214, 172, 146), Decay = rgb(120, 92, 98), Glare = 0.3, Haze = 1.9 },
 			Grade = { Tint = rgb(255, 240, 228), Contrast = 0.15, Saturation = -0.06 },
 		},
@@ -206,7 +206,7 @@ Maps.List = {
 		Name = "Дачи", Info = "Шесть участков, колодец, пруд и платформа электрички. Заборы простреливаются насквозь.",
 		Main = "Bomb", Ambient = "Desert", Weather = "None", Reverb = "Plain",
 		Light = {
-			ClockTime = 18.2, Brightness = 2.2, Ambient = rgb(100, 90, 88), OutdoorAmbient = rgb(132, 118, 112), Exposure = 0.1,
+			ClockTime = 17.6, Brightness = 2.2, Ambient = rgb(100, 90, 88), OutdoorAmbient = rgb(132, 118, 112), Exposure = 0.1,
 			Air = { Density = 0.26, Offset = 0.1, Color = rgb(236, 188, 146), Decay = rgb(150, 104, 92), Glare = 0.4, Haze = 1.7 },
 			Grade = { Tint = rgb(255, 240, 220), Contrast = 0.14, Saturation = 0.02 },
 		},
@@ -251,7 +251,7 @@ Maps.List = {
 		Name = "Крыша", Info = "Плоская крыша в вечернем городе: вентиляция, трубы и машинное отделение.",
 		Main = "Duel", Ambient = "Arctic", Weather = "None", Reverb = "Plain",
 		Light = {
-			ClockTime = 18.4, Brightness = 1.8, Ambient = rgb(90, 82, 96), OutdoorAmbient = rgb(120, 108, 122), Exposure = 0.18,
+			ClockTime = 17.6, Brightness = 1.8, Ambient = rgb(90, 82, 96), OutdoorAmbient = rgb(120, 108, 122), Exposure = 0.18,
 			Air = { Density = 0.26, Offset = 0.1, Color = rgb(232, 170, 150), Decay = rgb(128, 86, 110), Glare = 0.4, Haze = 1.6 },
 			Grade = { Tint = rgb(255, 238, 230), Contrast = 0.15, Saturation = 0.02 },
 		},
@@ -305,7 +305,7 @@ Maps.List = {
 		},
 		Arms = { "KEDR", "MP5", "M870", "OBREZ", "AKM", "AK74", "VAL", "SVD", "SKS", "RPK", "PM", "GLOCK", "TT", "APS", "DEAGLE" },
 		Light = {
-			ClockTime = 17.9, Brightness = 1.9, Ambient = rgb(92, 78, 72), OutdoorAmbient = rgb(122, 100, 90), Exposure = 0.12,
+			ClockTime = 17.6, Brightness = 1.9, Ambient = rgb(92, 78, 72), OutdoorAmbient = rgb(122, 100, 90), Exposure = 0.12,
 			Air = { Density = 0.3, Offset = 0.1, Color = rgb(232, 160, 104), Decay = rgb(140, 78, 62), Glare = 0.45, Haze = 2 },
 			Grade = { Tint = rgb(255, 226, 190), Contrast = 0.2, Saturation = -0.12 },
 		},

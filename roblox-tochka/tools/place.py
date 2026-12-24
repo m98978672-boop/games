@@ -176,7 +176,7 @@ def encode(t, v):
     if t == 0x10: return b"".join(r for r, _ in v) + b"".join(rows([p[4 * k:4 * k + 4] for _, p in v], len(v), 4) for k in range(3))
     if t in (2, 0x1a): return b"".join(bytes(x[k] for x in v) for k in range(len(v[0])))
     return b"".join(rows([x[4 * k:4 * k + 4] for x in v], len(v), 4) for k in range(len(v[0]) // 4))
-def export(luau, m): return [l.split("\t") for l in subprocess.run([luau, "tools/export.luau", "-a", m], capture_output=True, text=True, check=True).stdout.split("\n") if l]
+def export(luau, m, cwd="."): return [l.split("\t") for l in subprocess.run([luau, "tools/export.luau", "-a", m], cwd=cwd, capture_output=True, text=True, check=True).stdout.split("\n") if l]
 def part_of(r):
     v = [float(x) for x in r[2:14]]
     return dict(Name=pack(r[1].encode()), size=b"".join(map(flt, v[:3])), CFrame=cframe(turn(*v[6:9]), *v[3:6]), Color3uint8=bytes(int(x) for x in v[9:12]),
@@ -210,10 +210,13 @@ if "--luau" in sys.argv:
             _, o = text(k.c["props"][prop][1], 4); assert encode(t, v) == bytes(k.c["props"][prop][1][o + 1:]), (k.c["name"], prop)
     listed = [x.strip().strip(chr(34)) for x in open("tools/build.luau", encoding="utf8").read().split("for _, id in {")[1].split("}")[0].split(",")]
     # сверка: карта, которую не меняли, собранная этим кодом, обязана совпасть с той, что уже лежит в плейсе
+    # если менялись все карты сразу, --was <папка прежней roblox-tochka> сверяет с прежними исходниками
+    was = sys.argv[sys.argv.index("--was") + 1] if "--was" in sys.argv else "."
+    home = lambda m: ("Workspace/" if m == "Lobby" else "ServerStorage/Maps/") + m
     same = {r: i for i, r in enumerate(st["Part"].c["refs"])}
     for known in listed:
         have = [r for r in st["Part"].c["refs"] if "/Maps/" + known + "/Geometry/" in "/" + path(r)]
-        want = [part_of(r) for r in export(luau, known) if r[0] == "P"]
+        want = [part_of(r) for r in export(luau, known, was) if r[0] == "P"]
         if have and len(have) == len(want) and all(st["Part"].p["Name"][1][same[r]] == w["Name"] and st["Part"].p["Material"][1][same[r]] == w["Material"] for r, w in zip(have, want)): break
     else: sys.exit("все карты изменились: сверить не с чем")
     print("сверка по карте", known)
@@ -235,7 +238,7 @@ if "--luau" in sys.argv:
     renew = sys.argv[sys.argv.index("--renew") + 1].split(",") if "--renew" in sys.argv else []
     dead = set()
     for m in renew:
-        dead.add(byPath.pop("ServerStorage/Maps/" + m))
+        dead.add(byPath.pop(home(m)))
         grow = True
         while grow:
             more = {k for k, d in zip(kids, dads) if d in dead and k not in dead}; dead |= more; grow = bool(more)
@@ -250,9 +253,9 @@ if "--luau" in sys.argv:
         kids[:], dads[:] = [k for k, _ in pairs], [d for _, d in pairs]; born -= len(dead)
         print("убраны карты", renew, "объектов", len(dead))
     maps = byPath["ServerStorage/Maps"]
-    for m in listed:
-        if "ServerStorage/Maps/" + m in byPath: continue
-        model = st["Model"].add(maps, Name=pack(m.encode()))
+    for m in listed + ["Lobby"]:
+        if home(m) in byPath: continue
+        model = st["Model"].add(byPath["Workspace"] if m == "Lobby" else maps, Name=pack(m.encode()))
         geo, marks = (st["Folder"].add(model, Name=pack(x)) for x in (b"Geometry", b"Markers")); n = 0
         for r in export(luau, m):
             if r[0] == "P": last = st["Part"].add(geo, **part_of(r)); n += 1

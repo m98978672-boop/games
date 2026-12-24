@@ -167,12 +167,12 @@ return function(Maps)
 
 	-- ПОЛИГОН: обучение -------------------------------------------------------------------------------------
 	function Maps.Range()
-		local t = theme({ sand = { { 184, 160, 116 }, "Sand" }, target = { { 196, 74, 52 }, "Metal" }, wire = { { 96, 92, 90 }, "CorrodedMetal" } }, { floor = "dirt", walls = { "forest", "hedge" }, cap = false, low = 16, high = 26, seed = 61, facade = woods })
+		local t = theme({ sand = { { 184, 160, 116 }, "Sand" }, target = { { 196, 74, 52 }, "Metal" }, wire = { { 74, 68, 62 }, "Metal" } }, { floor = "dirt", walls = { "forest", "hedge" }, cap = false, low = 16, high = 26, seed = 61, facade = woods })
 		local b = Builder.new({ bounds = { -108, -50, 108, 50 }, theme = t })
 		b:open(-98, -40, 98, 40)
 		b:finish()
 		local function board(x, z, text, ry)
-			b:box(x, 6.6, z, 11, 2.2, 0.3, "dark", { collide = false, ry = ry or 90, text = { text, "Both", { 255, 236, 200 } } })
+			b:box(x, 6.4, z, 11, 2.8, 0.6, "dark", { collide = false, ry = ry or 90, text = { text, "Both", { 255, 236, 200 } } })
 			b:box(x, 0, z - 5, 0.4, 8.8, 0.4, "steel")
 			b:box(x, 0, z + 5, 0.4, 8.8, 0.4, "steel")
 		end

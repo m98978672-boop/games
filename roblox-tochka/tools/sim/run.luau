@@ -43,6 +43,16 @@ local function toModel(name, b)
 			light.Enabled = true
 			light.Parent = part
 		end
+		if p.text then
+			for _, side in if p.text[2] == "Top" then { "Top" } elseif p.text[2] == "Back" then { "Back" } else { "Front", "Back" } do
+				local gui = Engine.make("SurfaceGui")
+				gui.Face = Enum.NormalId[side]
+				local label = Engine.make("TextLabel")
+				label.Text, label.TextColor3 = p.text[1], Color3.fromRGB(p.text[3][1], p.text[3][2], p.text[3][3])
+				label.Parent = gui
+				gui.Parent = part
+			end
+		end
 		part.Parent = geometry
 	end
 	local markers = Engine.make("Folder")
@@ -168,7 +178,7 @@ Engine.strict = true -- дальше пишет уже игра
 startServer(serverFolder, "src/server/Main.server.luau")
 current = "client"
 local server = {}
-for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat", "Bullets", "Breach", "Torch", "Mines", "Bots" } do
+for _, name in { "Entities", "Damage", "Arsenal", "Care", "Smash", "Signs", "Objective", "Hitbox", "Nav", "World", "Tanks", "Trauma", "Rescue", "Chat", "AntiCheat", "Bullets", "Breach", "Torch", "Mines", "Bots" } do
 	server[name] = serverRequire(serverFolder.Hall1:FindFirstChild(name) or serverFolder:FindFirstChild(name))
 end
 if process.args[7] == "war" then -- «Война» целиком шла бы часами: раунд ужат до двух минут, подкрепления чаще
@@ -1197,6 +1207,61 @@ if process.args[7] == "breach" then
 		Engine.step(1 / 40)
 	end
 	run(1)
+	do -- вывески: буквы во всю высоту щита и на широкой его стороне
+		local all, small, least, narrow = 0, 0, 9, 0
+		for id, make in MapSource do
+			local only = {}
+			for _, p in make().parts do
+				if p.text then
+					table.insert(only, p)
+				end
+			end
+			local copy = toModel(id, { parts = only, markers = {} })
+			server.Signs.dress(copy)
+			for _, d in copy:GetDescendants() do
+				local label = d.ClassName == "SurfaceGui" and d:FindFirstChildOfClass("TextLabel")
+				if label then
+					local s = d.Parent.Size
+					local flat = d.Face == Enum.NormalId.Top
+					local high = if flat then s.Z else s.Y
+					local _, n = label.Text:gsub("\n", "")
+					-- высота строки: Roblox не рисует буквы крупнее 100 точек
+					local line = math.min(100, high * d.PixelsPerStud * label.Size.Y.Scale / (n + 1)) / d.PixelsPerStud * (n + 1) / high
+					all += 1
+					least = math.min(least, line)
+					small += if line < 0.7 then 1 else 0
+					narrow += if not flat and s.X < s.Z then 1 else 0
+				end
+			end
+			copy:Destroy()
+		end
+		check("буквы на вывесках во всю высоту щита", all > 50 and small == 0 and narrow == 0, ("надписей %d, строки занимают не меньше %.0f%% высоты, на торце %d"):format(all, least * 100, narrow))
+		-- днём небо не чернеет, а свет не выжигает светлые стены
+		local Light, Maps = serverRequire(shared:FindFirstChild("Light")), serverRequire(shared:FindFirstChild("Maps"))
+		local wrong = ""
+		for id in Maps.List do
+			local map = Maps.get(id)
+			for k = 0, 1, 0.25 do
+				Light.apply(map.Light, k)
+				local h = Lighting.ClockTime
+				if Lighting.Brightness > 1.86 or Light.night(map.Light.ClockTime) < 0.05 and (h < 6.4 or h > 17.7) then
+					wrong ..= `{id} {k}: {Lighting.Brightness} в {h} `
+				end
+			end
+		end
+		Light.apply(Maps.get(match:GetAttribute("Map")).Light, 0) -- вернуть, как было
+		check("солнце не выжигает стены, днём небо светлое", wrong == "", wrong)
+		local Guns, Layers = serverRequire(shared:FindFirstChild("GunModels")), serverRequire(shared:FindFirstChild("Layers"))
+		local flick, n = 0, 0
+		for id in W.List do
+			local ok, parts = pcall(Guns.parts, id)
+			if ok then
+				n += 1
+				flick += #Layers.find(parts, 0.005)
+			end
+		end
+		check("детали оружия не мерцают", n > 20 and flick == 0, `моделей {n}, пар {flick}`)
+	end
 	local function light()
 		local a = Lighting.OutdoorAmbient
 		return (a.R + a.G + a.B) / 3 * 255 + Lighting.Brightness * 20
