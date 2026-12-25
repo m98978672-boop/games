@@ -24,11 +24,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 21 (temurin)
+      - name: Setup Java 25 (temurin)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Build mod (downloads Minecraft + Fabric)
         working-directory: ${{ env.CLIENT_MOD_DIR }}
