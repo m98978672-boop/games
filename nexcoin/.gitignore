@@ -9,3 +9,6 @@ dist/
 target/
 .gradle/
 node_modules/
+
+# Drop-in packages (built artifacts)
+*.zip
