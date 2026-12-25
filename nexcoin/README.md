@@ -28,7 +28,7 @@ nexcoin/
 - ✅ Java-плагин — источник полный, синтаксис проверен (tree-sitter), **не компилировался** (нет Paper API)
 - ✅ Bedrock плагин — источник полный, синтаксис проверен, **не компилировался** (нет PHP runtime)
 - ✅ Fabric мод — источник полный, синтаксис проверен, **не компилировался** (нет Gradle/Loom)
-- ✅ Supabase схема — готова к применению
+- ✅ Supabase схема — готова к применению (5 таблиц применено); опц. зеркалирование работает через env
 - ⏳ Java/Bedrock/Fabric сборка — требуется окружение с JDK + Paper API / PHP + PocketMine / Gradle + Fabric Loom
 
 ## Запуск (демо)
@@ -74,8 +74,21 @@ node scripts/check-java.js <файл.java>
 node scripts/check-php.js <файл.php>
 ```
 
-## Supabase
-Схема: `supabase/schema.sql`. Применять через Supabase Dashboard -> SQL Editor, либо через `supabase create_migration` (см. docs).
+## Supabase (опционально)
+- Схема БД (5 таблиц: wallets, servers, bounties, escrows, ledger) — `supabase/schema.sql`. Применено в проекте (см. docs/supabase.md).
+- Ядро НЕ зависит от Supabase: основное хранилище — `core/data.json` (JSON, атомарная запись).
+- ЕСЛИ нужно постоянное хранилище: включи зеркало через env:
+  ```
+  NEXCOIN_SUPABASE_URL=https://<project-ref>.supabase.co
+  NEXCOIN_SUPABASE_KEY=<anon или secret key>   # НИКОГДА не коммитьть
+  node core/server.js
+  ```
+  Ядро асинхронно зеркалит wallets/servers/bounties/escrows/ledger в Supabase (best-effort, не ломает работу при недоступности).
+- Однократная миграция локальных данных в Supabase:
+  ```
+  NEXCOIN_SUPABASE_URL=... NEXCOIN_SUPABASE_KEY=... node scripts/migrate-to-supabase.js
+  ```
+  Оно НЕ удалит или не изменит `core/data.json`.
 
 ## Dropbox
 Артефакты (jar/apk/zip) хранятся в Dropbox в /NexCoin/.

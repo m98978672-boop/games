@@ -26,6 +26,13 @@ let lastHash = 'GENESIS_NEXCOIN';
 
 function load() {
   try {
+    // опц.: зеркало в Supabase (env-гейт, без падений). Проверяется асинхронно.
+    if (process.env.NEXCOIN_SUPABASE_URL && process.env.NEXCOIN_SUPABASE_KEY) {
+      try {
+        const mirror = require('./supabase');
+        mirror.check().then(ok => console.log('[supabase-mirror]', ok ? 'включено' : 'выключено (недоступен)')).catch(() => {});
+      } catch (e) { console.error('[supabase-mirror] не запустилось:', e.message); }
+    }
     if (fs.existsSync(DATA_FILE)) {
       state = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       if (!state.nonces) state.nonces = {};
@@ -47,6 +54,8 @@ function save() {
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
     fs.renameSync(tmp, DATA_FILE);
   } catch (e) { console.error('[store] save error', e.message); }
+  // зеркалим в Supabase (best-effort, асинхронно)
+  try { require('./supabase').schedule(state); } catch {}
 }
 
 // Блокчейн-журнал: hash = sha256(prev_hash + JSON(сделки))
