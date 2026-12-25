@@ -46,11 +46,17 @@ function Caller.start()
 			return
 		end
 		Audio.at(Sounds.Phone.Dial, torso.Position, { max = 70, min = 5 })
-		-- последние слова видит тот, кто рядом
+		-- последние слова видит тот, кто рядом, а крик отчаяния слышат все кругом
 		task.delay(0.45, function()
 			if not char.Parent or (char:GetAttribute("HP") or 0) <= 0 then
 				return
 			end
+			Audio.voice(char, "growl", 2)
+			task.delay(1.5, function()
+				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
+					Audio.voice(char, "agony", 1.6)
+				end
+			end)
 			if (torso.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 110 then
 				local eid = tonumber((tostring(char:GetAttribute("Eid") or "x1"):gsub("%D", ""))) or 1
 				local line = Phrases.last(State.match:GetAttribute("Map"), char:GetAttribute("Team"), eid * 3 + (State.match:GetAttribute("Round") or 1))

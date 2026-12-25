@@ -483,8 +483,20 @@ function Wounds.step(dt: number)
 					FX.drops(part.Position + part.CFrame.LookVector * 0.5, part.CFrame.LookVector + V3(0, 0.7, 0), 5, 13, 0.9)
 				end
 			end
-			if now > w.cough and (seen["Lung"] or 0) > 0 then
+			local ribs = seen["Ribs"] or 0
+			if ribs > 0 and now > (w.gasp or 0) and (seen["Lung"] or 0) <= 0 then
+				-- вдох обрывается на боли: короткий, со стоном
+				local first = w.gasp == nil
+				w.gasp = now + rng:NextNumber(3.5, 6) * (if ribs < 1 then 2 else 1)
+				if not first then
+					Audio.voice(char, if rng:NextNumber() < 0.6 then "wheeze" elseif ribs >= 1 then "pain" else "strain", 0.5 + ribs * 0.3)
+				end
+			elseif now > w.cough and (seen["Air"] or 1) < 0.35 then
+				w.cough = now + rng:NextNumber(1.6, 3)
+				Audio.voice(char, "choke", 1)
+			elseif now > w.cough and (seen["Lung"] or 0) > 0 then
 				w.cough = now + rng:NextNumber(4, 8)
+				Audio.voice(char, "cough", 0.9)
 				local head = char:FindFirstChild("Head") :: BasePart?
 				if head and char ~= State.char then
 					FX.drops(head.Position + head.CFrame.LookVector * 0.6 - V3(0, 0.25, 0), head.CFrame.LookVector, 4, 6, 0.8)

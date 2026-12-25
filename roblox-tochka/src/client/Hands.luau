@@ -316,6 +316,9 @@ function Hands.step(dt: number, camera: Camera): (number, Vector3?, Vector3?, Ve
 			Audio.foley(list[event][2])
 			if kind == "Aid" and list[event][1] == 0.88 then
 				Cam.shake(0.35) -- стянул: темнеет в глазах
+				if char then
+					Audio.voice(char, "strain", 0.9) -- стянул рану: стиснул зубы
+				end
 			end
 			if list[event][2] == "shears" then
 				Cam.shake(0.12)

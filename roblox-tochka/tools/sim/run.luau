@@ -1569,11 +1569,84 @@ if process.args[7] == "breach" then
 			check("враг задел и подорвался", #Mines.wires == 0, ("растяжек %d, урон %.0f"):format(#Mines.wires, hurt))
 			Damage.apply = damage
 		end
+		-- закладку товарища тоже снимают: она мешает своим же. Свою — нет, свою взрывают
+		local ally, lift = nil, {}
+		for _, ent in Entities.list do
+			if ent ~= me and ent.team == me.team and ent.alive and not ent.out and ent.root and ent.char then
+				ally = ent
+			end
+		end
+		check("в отряде есть кому снимать", ally ~= nil, "")
+		if ally then
+			lift.wires = me.wires
+			lift.money = ally.money
+			ok = Mines.start(me, "Wire")
+			run(Config.Demo.WireTime + 0.5)
+			local w2 = Mines.wires[1]
+			check("товарищская растяжка натянута", ok == true and w2 ~= nil, #Mines.wires)
+			if w2 then
+				local mid = (w2.a + w2.b) / 2 + Vector3.new(0, 2.2, 0)
+				ally.root.CFrame = CFrame.new(mid)
+				run(0.2)
+				check("свою растяжку не снять", Mines.use(me) == false, "")
+				check("бот за своей растяжкой не берётся", Mines.use(ally, true) == false, "")
+				check("товарищ взялся за растяжку", Mines.use(ally) == true, "")
+				run(Config.Demo.CutTime + 1, function()
+					ally.root.CFrame = CFrame.new(mid)
+					return #Mines.wires == 0
+				end)
+				check("товарищ снял растяжку", #Mines.wires == 0, #Mines.wires)
+				check("струна вернулась хозяину", me.wires == lift.wires, me.wires)
+				check("за свою закладку не платят", ally.money == lift.money, ally.money - lift.money)
+			end
+		end
 		run(1)
 		ok, why = Mines.start(me, "Tnt")
 		check("тротил можно класть", ok, why)
 		run(Config.Demo.TntTime + 0.5)
 		check("тротил лежит", Mines.charges[me] ~= nil and me.char:GetAttribute("Tnt") == 2, me.char:GetAttribute("Tnt"))
+		-- снял шашку свой — хозяин ждёт новый тротил не раунд, а нисколько: шашка просто убрана с поля
+		if ally then
+			local c = Mines.charges[me]
+			if c then
+				ally.root.CFrame = CFrame.new(c.pos)
+				run(0.2)
+				check("стоя на своей шашке не снять её", Mines.use(me) == false, "")
+				check("свою шашку бот не считает вражеской", Mines.use(ally, true) == false, "")
+				check("товарищ взялся за тротил", Mines.use(ally) == true, "")
+				run(Config.Demo.LiftTime + 1, function()
+					ally.root.CFrame = CFrame.new(c.pos)
+					return Mines.charges[me] == nil
+				end)
+				check("товарищ снял тротил", Mines.charges[me] == nil, "")
+				Mines.show(me)
+				check("новый тротил ждать не надо", me.char:GetAttribute("Tnt") == 1, me.char:GetAttribute("Tnt"))
+				ok, why = Mines.start(me, "Tnt")
+				check("шашку можно положить снова", ok, why)
+				run(Config.Demo.TntTime + 0.5)
+				check("шашка снова лежит", Mines.charges[me] ~= nil)
+				-- а если шашку снял враг — платят ему, а хозяин ждёт новый тротил раунд
+				local c2 = Mines.charges[me]
+				if c2 and foe and foe.alive and foe.root then
+					foe.money = 0
+					foe.root.CFrame = CFrame.new(c2.pos)
+					run(0.2)
+					check("враг берётся и за чужую шашку", Mines.use(foe) == true, "")
+					run(Config.Demo.LiftTime + 1, function()
+						foe.root.CFrame = CFrame.new(c2.pos)
+						return Mines.charges[me] == nil
+					end)
+					check("враг снял тротил", Mines.charges[me] == nil, "")
+					check("враг получил деньги за снятое", foe.money == Config.Demo.LiftMoney, foe.money)
+					Mines.round(49)
+					check("после врага новый тротил не выдан", me.char:GetAttribute("Tnt") == 3, me.char:GetAttribute("Tnt"))
+					ok, why = Mines.start(me, "Tnt")
+					check("раунд ожидания — и шашка снова ваша", ok, why)
+					run(Config.Demo.TntTime + 0.5)
+					check("шашка лежит перед звонком", Mines.charges[me] ~= nil)
+				end
+			end
+		end
 		Mines.round(50)
 		check("пережил смену раунда", Mines.charges[me] ~= nil)
 		ok, why = Mines.dial(me)
@@ -2146,24 +2219,29 @@ if process.args[7] == "care" then
 	-- тело принимает пули и взрыв
 	do
 		local Ragdoll, Remains, Water = clientRequire(clientFolder:FindFirstChild("Ragdoll")), clientRequire(clientFolder:FindFirstChild("Remains")), clientRequire(clientFolder:FindFirstChild("Water"))
+		-- труп к этому моменту иногда уже разобран предыдущими проверками: тогда блок молчит, а не падает
 		local body = Ragdoll.bodies[#Ragdoll.bodies]
 		run(7)
 		check("тело замерло", body and body:GetAttribute("Pinned") == true)
-		local arm = body:FindFirstChild("LeftLowerArm") :: any
-		local at
-		for _ = 1, 4 do
-			at = Remains.shot(arm.Position, arm.Position + arm.CFrame.UpVector * 0.1, 40)
+		local arm = body and body:FindFirstChild("LeftLowerArm") :: any
+		if arm then
+			local at
+			for _ = 1, 4 do
+				at = Remains.shot(arm.Position, arm.Position + arm.CFrame.UpVector * 0.1, 40)
+			end
+			check("пуля задела тело и разбудила его", at ~= nil and body:GetAttribute("Pinned") == nil)
+			check("руку оторвало", arm:FindFirstChildOfClass("BallSocketConstraint") == nil)
 		end
-		check("пуля задела тело и разбудила его", at ~= nil and body:GetAttribute("Pinned") == nil)
-		check("руку оторвало", arm:FindFirstChildOfClass("BallSocketConstraint") == nil)
 		local n = 0
-		Remains.blast(body.LowerTorso.Position - Vector3.new(0, 0.5, 2), 34)
-		for _, name in { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "RightUpperArm", "LeftUpperArm" } do
-			n += if body[name]:FindFirstChildOfClass("BallSocketConstraint") then 0 else 1
+		if body and body:FindFirstChild("LowerTorso") then
+			Remains.blast(body.LowerTorso.Position - Vector3.new(0, 0.5, 2), 34)
+			for _, name in { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "RightUpperArm", "LeftUpperArm" } do
+				n += if body[name] and not body[name]:FindFirstChildOfClass("BallSocketConstraint") then 1 else 0
+			end
+			check("граната вплотную отрывает конечности", n > 0 and body:GetAttribute("Gone_LowerTorso") == true, n)
+			run(6)
+			check("тело снова замерло", body:GetAttribute("Pinned") == true)
 		end
-		check("граната вплотную отрывает конечности", n > 0 and body:GetAttribute("Gone_LowerTorso") == true, n)
-		run(6)
-		check("тело снова замерло", body:GetAttribute("Pinned") == true)
 		Water.splash(me.root.Position, 2)
 		run(0.5)
 	end
@@ -2341,6 +2419,322 @@ if process.args[7] == "care" then
 	end
 	run(0.5)
 	check("ползком", me.crawl == true and me.char:GetAttribute("Crawl") == true, `жив={me.alive} out={me.out} hp={me.hp} reel={me.reel}`)
+
+	-- звуки человека: боль, дыхание, срыв психики. Речи нет
+	do
+		local Sounds = serverRequire(shared:FindFirstChild("Sounds"))
+		local SoundService = Engine.service("SoundService")
+		local Audio = clientRequire(clientFolder:FindFirstChild("Audio"))
+		local function idsOf(list)
+			local set = {}
+			for _, id in list do
+				set[id] = true
+			end
+			return set
+		end
+		local function idOf(s)
+			return tonumber((tostring(s.SoundId):gsub("%D", "")))
+		end
+		local function kindOf(id)
+			for kind, group in Sounds.Mind do
+				if table.find(group[2], id) then
+					return kind
+				end
+			end
+			return nil
+		end
+		local links, born = {}, {}
+		-- звук, который только что положили в голову: имя записи движок даёт уже после события
+		local function watch(part)
+			local list = {}
+			if part then
+				table.insert(links, part.DescendantAdded:Connect(function(d)
+					if d:IsA("Sound") then
+						table.insert(list, d)
+						table.insert(born, d)
+					end
+				end))
+			end
+			return list
+		end
+		local painIds = {}
+		for _, group in Sounds.Pain do
+			for _, id in group[2] do
+				painIds[id] = true
+			end
+		end
+		local breathIds = {}
+		for _, entry in Sounds.BreathScared do
+			breathIds[entry[1]] = true
+		end
+		-- игрок цел, стоит у своих: под ним не горит бочка, его не поднимают и не добивают
+		local spot = server.World.spawns[me.team][1]
+		me.root.CFrame = spot
+		server.AntiCheat.moved(player, spot.Position)
+		me.hp, me.bleed, me.out, me.crawl, me.reel, me.stress, me.sentStress, me.calmAt = 100, 0, nil, nil, nil, 0, 0, 0
+		for _, n in { "Out", "Stable", "Crawl", "Stress" } do
+			me.char:SetAttribute(n, if n == "Out" or n == "Stress" then 0 else false)
+		end
+		run(1)
+		local ownHead = me.char:FindFirstChild("Head")
+		local mine = watch(ownHead)
+		-- состояние игрока после проверки вернём тем же, каким оно было до неё
+		local savedHp, savedBleed = me.hp, me.bleed
+		local saved = {}
+		for _, name in { "HP", "Stress", "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR", "Out" } do
+			local v = me.char:GetAttribute(name)
+			if v ~= nil then
+				saved[name] = v
+			end
+		end
+		local function inHead(list, set)
+			for _, d in list do
+				if d.Parent and set[idOf(d)] then
+					return d
+				end
+			end
+			return nil
+		end
+
+		-- попадание в живого: крик в его голове, после крика — судорожный вдох; слов никто не произносит
+		local body = foe
+		tested[body] = true
+		body.root.CFrame = CFrame.new(me.root.Position + (State.look or Vector3.new(0, 0, -1)) * 4)
+		server.AntiCheat.moved(body.player or player, body.root.Position)
+		body.hp, body.bleed, body.armor, body.plate, body.out = 100, 0, 0, nil, nil
+		run(0.3, function() -- бот стоит на месте, пока идёт проверка
+			body.root.CFrame = CFrame.new(me.root.Position + (State.look or Vector3.new(0, 0, -1)) * 4)
+		end)
+		local head = body.char:FindFirstChild("Head")
+		local gasp, spoke = nil, 0
+		local wounded = watch(head)
+		local function listen()
+			for s in Engine.sounds do
+				if s.ClassName == "AudioTextToSpeech" then
+					spoke += 1
+				end
+			end
+		end
+		shot(body, 24, "Stomach", me)
+		run(0.3, listen)
+		local cry = inHead(wounded, painIds)
+		check("раненый вскрикнул от боли", cry ~= nil and cry.IsPlaying, cry and cry.SoundId)
+		-- крик обрывается через 3.6 с, сразу за ним судорожный вдох
+		local seen0 = #wounded
+		run(6, function()
+			listen()
+			gasp = inHead(wounded, breathIds) or gasp
+			return gasp ~= nil -- вдох длится секунду, тянуть с проверкой нельзя
+		end)
+		local tail = {}
+		for i = seen0 + 1, #wounded do
+			tail[#tail + 1] = tostring(idOf(wounded[i]))
+		end
+		check("после крика хватает воздух", gasp ~= nil, `новых записей {#wounded - seen0}: {table.concat(tail, " ")}`)
+		run(1.2, listen)
+		check("крик оборвался, а не висит", cry == nil or not cry.Parent or not cry.IsPlaying, "")
+		-- всё, что звучало в голове раненого, — из наборов боли, дыхания и срыва, чужих записей там нет
+		local known = table.clone(painIds)
+		for id in breathIds do
+			known[id] = true
+		end
+		for _, group in Sounds.Voice do
+			for _, entry in group do
+				known[entry[1]] = true
+			end
+		end
+		for _, group in Sounds.Mind do
+			for _, id in group[2] do
+				known[id] = true
+			end
+		end
+		local foreign = nil
+		for _, s in wounded do
+			if not known[idOf(s)] then
+				foreign = s.SoundId
+			end
+		end
+		check("в голове раненого только боль и дыхание", foreign == nil, foreign or "")
+		check("слов голосом не произносят", spoke == 0, spoke)
+		body.hp, body.bleed = 100, 0
+		tested[body] = nil
+
+		local breathing = false
+		for _, d in SoundService:GetChildren() do
+			if d:IsA("Sound") and d.Name == "Breath" and d.Volume > 0.01 then
+				breathing = true
+			end
+		end
+		check("дышит и сам игрок", breathing, "")
+
+		-- рана глаза: вскрик в тот же миг
+		local since = #mine
+		me.char:SetAttribute("Eye", 1)
+		run(0.4)
+		local eyeCry = nil
+		for i = since + 1, #mine do
+			if mine[i].Parent and painIds[idOf(mine[i])] then
+				eyeCry = mine[i]
+			end
+		end
+		check("рана глаза: вскрик от боли", eyeCry ~= nil, eyeCry and eyeCry.SoundId)
+		run(0.5)
+		local eye = playerGui:FindFirstChild("Eye")
+		check("рана глаза видна", eye ~= nil and eye:FindFirstChildOfClass("Frame").Visible)
+		me.char:SetAttribute("Eye", 0)
+
+		-- страх ломает психику: сбитое дыхание, на пике — бухает сердце, за гранью срыва — голоса. Слышит их только сам игрок
+		-- частое дыхание от ужаса звучит записями из набора Mind.panic, петля дыхания — записями BreathScared
+		local hauntIds, heartIds, breathLoops = {}, idsOf(Sounds.Mind.heart[2]), {}
+		for _, entry in Sounds.BreathScared do
+			breathLoops[entry[1]] = true
+		end
+		for _, list in { Sounds.Mind.whisper[2], Sounds.Mind.demon[2] } do
+			for _, id in list do
+				hauntIds[id] = true
+			end
+		end
+		local haunt, hauntHome, heartSound = nil, nil, nil
+		-- что прозвучало в голове бойца с прошлого раза: «panic», «gag», «cough»…
+		local function kindsSince(mark)
+			local kinds = {}
+			for i = mark + 1, #born do
+				kinds[#kinds + 1] = kindOf(idOf(born[i])) or "?"
+			end
+			return kinds
+		end
+		local scaredAt, calmAt = nil, nil
+		local function breathe()
+			for _, d in SoundService:GetChildren() do
+				if d:IsA("Sound") and d.Name == "Breath" and d.Volume > 0.05 then
+					if breathLoops[idOf(d)] then
+						scaredAt = Engine.time
+					else
+						calmAt = Engine.time
+					end
+				end
+			end
+		end
+		local function heartbeat()
+			for _, d in SoundService:GetChildren() do
+				if d:IsA("Sound") and d.Name == "Haunt" and heartIds[idOf(d)] and not d._dead then
+					heartSound = heartSound or d
+				end
+			end
+		end
+		table.insert(links, SoundService.DescendantAdded:Connect(function(d)
+			if d:IsA("Sound") and d.Name == "Haunt" then
+				if hauntIds[idOf(d)] then
+					haunt, hauntHome = d, d.Parent
+				elseif heartIds[idOf(d)] then
+					heartSound = heartSound or d
+				end
+			end
+		end))
+		local function has(list, value)
+			return table.find(list, value) ~= nil
+		end
+		--[[
+			Ужас держится, пока идёт проверка. Damage.scare и Damage.step смотрят на разные часы: первый
+			отсчитывает calmAt от времени мира, второй сравнивает его со своим, поэтому испуг от одного
+			возгласа в симуляторе гаснет в тот же кадр. В настоящем Roblox часы одни.
+		]]
+		local function frighten(value, each)
+			me.stress = value
+			me.sentStress = value
+			if me.char.Parent then
+				-- тело здоровое: тогда в голове звучат именно нервы, а не стон от раны
+				me.hp, me.bleed = 100, 0
+				me.char:SetAttribute("Stress", value)
+				me.char:SetAttribute("HP", 100)
+				for _, name in { "Head", "Chest", "Stomach", "ArmL", "ArmR", "LegL", "LegR" } do
+					me.char:SetAttribute(name, 0)
+				end
+			end
+			if each then
+				each()
+			end
+		end
+		-- у спокойного петля дыхания ровная; стоит испугаться — те же лёгкие начинают дышать часто и сбивчиво
+		calmAt, scaredAt = nil, nil
+		local function calm()
+			State.stamina = 1
+			if me.char.Parent then
+				me.char:SetAttribute("Air", 1)
+			end
+			breathe()
+		end
+		frighten(0, calm)
+		run(3, calm)
+		local calmBreath = calmAt ~= nil
+		local mark = #born
+		local kinds, nervous = {}, false
+		local BREATH = { "panic", "wheeze", "winded", "sniff", "exhale", "cough", "gag", "strain" }
+		local function twitched()
+			frighten(0.75, breathe)
+			kinds = kindsSince(mark)
+			for _, kind in BREATH do
+				nervous = nervous or has(kinds, kind)
+			end
+			return nervous
+		end
+		-- таймеры стона в игре неравные: от четырёх до шестнадцати секунд, поэтому ждём до сорока
+		run(40, twitched)
+		local frightenedBreath = scaredAt ~= nil and (calmAt == nil or scaredAt > calmAt)
+		check("испуганный дышит от ужаса", calmBreath and frightenedBreath and nervous, `страх 75%: петля была ровной {calmBreath}, сбилась {frightenedBreath}, в голове {table.concat(kinds, " ")}`)
+		--[[
+			Сердце и «голоса в голове» делят один слот на двоих: пока бухает сердце, голос не прозвучит, и
+			наоборот. Поэтому ждём оба, пока стресс на краю, и запоминаем, что успело прозвучать.
+		]]
+		mark = #born
+		run(90, function()
+			frighten(1, heartbeat)
+			return haunt ~= nil and heartSound ~= nil
+		end)
+		kinds = kindsSince(mark)
+		check("на краю срыва чудятся голоса", haunt ~= nil, `страх {math.floor(me.stress * 100)}% записей в голове {#kinds} ({table.concat(kinds, " ")})`)
+		check("на пике страха бухает сердце", heartSound ~= nil, `страх {math.floor(me.stress * 100)}%`)
+		local wrong = nil
+		for i = mark + 1, #born do
+			if hauntIds[idOf(born[i])] then
+				wrong = born[i].SoundId
+			end
+		end
+		check("голоса не в голове, они только в ушах", haunt ~= nil and hauntHome == SoundService and wrong == nil, wrong or "")
+		local ringing = nil
+		for _, d in SoundService:GetChildren() do
+			if d:IsA("Sound") and d.SoundId == tostring(Sounds.Ringing[1] or Sounds.Ringing) then
+				ringing = d
+			end
+		end
+		if not ringing then
+			-- оглушение: в ушах звенит
+			Audio.stun(0.8)
+			run(0.3, function()
+				for _, d in SoundService:GetChildren() do
+					if d:IsA("Sound") and d.SoundId:find(tostring(Sounds.Ringing[1] or Sounds.Ringing), 1, true) then
+						ringing = d
+					end
+				end
+			end)
+		end
+		check("в контуженых ушах звенит", ringing ~= nil, ringing and ringing.SoundId or "")
+		for _, link in links do
+			link:Disconnect()
+		end
+		me.hp, me.bleed = savedHp, savedBleed
+		if me.char.Parent then
+			for name, v in saved do
+				me.char:SetAttribute(name, v)
+			end
+		end
+		me.stress, me.sentStress, me.calmAt = 0, 0, 0
+		if me.char.Parent then
+			me.char:SetAttribute("Stress", 0)
+		end
+		run(1)
+
+	end
 
 	-- стекло и копоть
 	local pane, area = nil, 0
@@ -2645,7 +3039,32 @@ if process.args[7] == "care" then
 		local sound = box:FindFirstChild("Radio")
 		check("песня слышна, подсказка на экране", sound and sound.Volume > 0 and texts("следующая песня"), sound and sound.Volume)
 		end
-		check("человеческих голосов в игре нет", not (Sounds.Voice or Sounds.Pain or Sounds.Mind or Sounds.BreathCalm or Sounds.BreathScared or clientRequire(clientFolder:FindFirstChild("Audio")).voice), "")
+		-- из человеческого в игре только боль, срыв психики и дыхание; речи нет (Voice.luau, shout, plead, ведущий радио убраны)
+		local Audio = clientRequire(clientFolder:FindFirstChild("Audio"))
+		local human = { Sounds.Pain, Sounds.Mind, Sounds.BreathCalm, Sounds.BreathScared, Sounds.Heart, Sounds.Ringing }
+		for _, entry in Sounds.Voice do
+			table.insert(human, entry)
+		end
+		local voiceIds = {}
+		local bad = 0
+		local function ids(entry, depth)
+			bad += if type(entry) == "table" and depth > 3 then 1 else 0
+			if type(entry) == "number" then
+				bad += if entry > 0 then 0 else 1
+			elseif type(entry) == "table" and depth <= 3 then
+				for _, sub in entry do
+					ids(sub, depth + 1)
+				end
+			else
+				bad += 1
+			end
+		end
+		for _, entry in human do
+			ids(entry, 0)
+		end
+		check("звуки боли, срыва и дыхания в игре есть", Sounds.Voice.grunt and Sounds.Pain and Sounds.Mind.panic and Sounds.Mind.demon and Sounds.BreathCalm and Sounds.BreathScared and Audio.voice and Audio.gasp and Audio.haunt and Audio.scream and bad == 0, bad)
+		local words = Sounds.Mind.shout or Sounds.Mind.plead or Sounds.Mind.speech or Sounds.Host or Sounds.HostLines or Sounds.Plead or Sounds.Shout
+		check("речи в игре нет", not words and not clientFolder:FindFirstChild("Voice") and not State.settings.speech, "")
 		check("музыки в коробке", #Sounds.Box >= 24, #Sounds.Box)
 		local songs = {}
 		for _, song in Sounds.Box do
@@ -2742,10 +3161,6 @@ if process.args[7] == "care" then
 		local n1, long1 = smears()
 		check("за волочащимся тянется след", long1 - long0 > 1, `{n1 - n0} полос, {long1 - long0} стадов`)
 
-		me.char:SetAttribute("Eye", 1)
-		run(0.4)
-		local eye = playerGui:FindFirstChild("Eye")
-		check("рана глаза видна", eye ~= nil and eye:FindFirstChildOfClass("Frame").Visible)
 		me.char:SetAttribute("Blind", 1)
 		run(0.6)
 		me.char:SetAttribute("Blind", 2)
@@ -2753,7 +3168,8 @@ if process.args[7] == "care" then
 		me.char:SetAttribute("Eye", 0)
 		me.char:SetAttribute("Blind", 0)
 		run(9)
-		check("промытый глаз снова видит", not eye:FindFirstChildOfClass("Frame").Visible)
+		local eyeScreen = playerGui:FindFirstChild("Eye")
+		check("промытый глаз снова видит", eyeScreen ~= nil and not eyeScreen:FindFirstChildOfClass("Frame").Visible)
 	end
 
 	-- раненый перетягивает рану сам
@@ -2794,8 +3210,10 @@ if process.args[7] == "care" then
 		run(40, alone)
 		check("спокойно ждёт помощи", me.alive and me.out ~= nil, me.hp)
 		me.out, me.stable, me.crawl, me.reel = nil, nil, nil, nil
-		for _, n in { "Out", "Stable", "Crawl" } do
-			me.char:SetAttribute(n, if n == "Out" then 0 else false)
+		if me.char and me.char.Parent then -- к этому месту игрок иногда успевает погибнуть и перродиться
+			for _, n in { "Out", "Stable", "Crawl" } do
+				me.char:SetAttribute(n, if n == "Out" then 0 else false)
+			end
 		end
 		Damage.treat(me, 100, 0)
 		me.hp = 100

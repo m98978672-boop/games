@@ -50,6 +50,7 @@ function Yield.start()
 			local line = table.remove(lines, rng:NextInteger(1, #lines))
 			task.delay(0.1 + i * len * 0.32, function()
 				if State.char == char and State.alive then
+					Audio.voice(char, "moan", 0.7) -- стон от боли: слова только строкой, голосом их никто не произносит
 					Ragdoll.said(Lang.t(line))
 				end
 			end)

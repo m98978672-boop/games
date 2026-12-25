@@ -809,7 +809,7 @@ local function sap(ent, brain, now: number): boolean
 		if key and not (key.seen or {})[ent] then
 			key.seen = key.seen or {}
 			key.seen[ent] = true
-			if math.random() < (if ent.class == "Demo" then 0.95 else 0.45) * (1 - ent.stress * 0.5) and Mines.use(ent) then
+			if math.random() < (if ent.class == "Demo" then 0.95 else 0.45) * (1 - ent.stress * 0.5) and Mines.use(ent, true) then
 				drop(brain)
 				Steer.stop(brain)
 				return true

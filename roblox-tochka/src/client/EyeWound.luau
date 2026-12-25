@@ -8,6 +8,7 @@
 local Lighting = game:GetService("Lighting")
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
+local Audio = require(script.Parent.Audio)
 
 local EyeWound = {}
 local rng = Random.new()
@@ -17,6 +18,7 @@ local SOFT = 7 -- слоёв в размытом крае
 local kit: any = nil
 local k, gone, hurtAt, was, wasBlind = 0, 0, -9, 0, 0 -- k и gone: сила раны и темноты, плавно
 local spasm, squeeze, nextSpasm = 0, 0, 0
+local groanAt = 0 -- когда стонать от следующей судороги века
 local lag = Vector2.zero
 local yaw, pitch = 0, 0
 local due = 0
@@ -93,6 +95,12 @@ function EyeWound.step(dt: number)
 	if v > was + 0.05 or blind > wasBlind then
 		hurtAt = now
 		squeeze, nextSpasm = 1, now + 1.2 -- первое движение — зажмуриться
+		-- удар в глаз: вскрик в первый миг, дальше сдавленный стон; выбитый глаз — крик дольше
+		if State.char then
+			Audio.hush(State.char)
+			Audio.voice(State.char, if blind > wasBlind then "agony" else "pain", 1.5)
+			groanAt = now + 2.5
+		end
 	end
 	was, wasBlind = v, blind
 	if alive then
@@ -128,6 +136,11 @@ function EyeWound.step(dt: number)
 	if now > nextSpasm then
 		nextSpasm = now + rng:NextNumber(0.5, 3.4)
 		squeeze = rng:NextNumber(0.25, 0.75)
+		-- веко сводит судорогой: раненый сдерживает стон, но не всегда
+		if now > groanAt and State.char and math.random() < 0.55 then
+			groanAt = now + rng:NextNumber(4, 9)
+			Audio.voice(State.char, if math.random() < 0.4 then "wheeze" else "moan", 0.5 + k * 0.5)
+		end
 	end
 	squeeze = math.max(0, squeeze - gap * 1.1)
 	spasm += (squeeze - spasm) * math.min(1, gap * 16)

@@ -2,6 +2,8 @@
 	Подрывник. Растяжки: струна поперёк прохода, задел враг — щелчок и взрыв. Ставятся на раунд.
 	Тротил: шашка лежит сколько угодно раундов подряд, пока хозяин не наберёт номер. Взорвал —
 	новую выдадут через раунд. Чужую закладку видно глазами, и её можно снять: подойти и держать F.
+	Снимают и товарищскую: убрал закладку свой — хозяин тут же может положить её снова, штраф
+	ожидания нового тротила получает только тот, чью шашку снял враг.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -148,39 +150,51 @@ function Mines.start(ent, what: string): (boolean, string?)
 	return true
 end
 
--- Чужая закладка под рукой: снять её
-local function foeNear(ent): (any, any)
+--[[
+	Закладка под рукой. Своя не считается: её снимают только тем, что взрывают.
+	foeOnly — искать лишь вражескую: боты так обходят и снимают только то, что им угрожает.
+	Третьим значением возвращает, врагом ли эта закладка положена.
+]]
+local function pick(ent, foeOnly: boolean): (any, any, boolean)
 	local at = ent.root.Position
 	for _, w in wires do
-		if w.team ~= ent.team and math.abs(at.Y - 2.2 - w.a.Y) < 4 then
+		if w.ent ~= ent and (not foeOnly or w.team ~= ent.team) and math.abs(at.Y - 2.2 - w.a.Y) < 4 then
 			local ab = w.b - w.a
 			local k = math.clamp((at - w.a):Dot(ab) / math.max(ab:Dot(ab), 0.01), 0, 1)
 			local gap = at - (w.a + ab * k)
 			if Vector3.new(gap.X, 0, gap.Z).Magnitude < 5.5 then
-				return w, nil
+				return w, nil, w.team ~= ent.team
 			end
 		end
 	end
 	for owner, c in charges do
-		if c.team ~= ent.team and not c.ring and (c.pos - at).Magnitude < 6 then
-			return nil, owner
+		if owner ~= ent and (not foeOnly or c.team ~= ent.team) and not c.ring and (c.pos - at).Magnitude < 6 then
+			return nil, owner, c.team ~= ent.team
 		end
 	end
-	return nil, nil
+	return nil, nil, false
+end
+
+local function foeNear(ent): (any, any, boolean)
+	return pick(ent, true)
 end
 Mines.foeNear = foeNear
 
-function Mines.use(ent): boolean
+--[[
+	Взяться за чужую закладку. foeOnly — только вражеская: так ищут боты, которым своя растяжка
+	не помеха. Игрок же снимает любую не свою: товарищскую, чтобы пройти, и вражескую.
+]]
+function Mines.use(ent, foeOnly: boolean?): boolean
 	if not Objective.live or not ent.alive or ent.out or ent.using then
 		return false
 	end
-	local wire, owner = foeNear(ent)
+	local wire, owner, foe = pick(ent, foeOnly == true)
 	if not wire and not owner then
 		return false
 	end
 	local len = (if wire then D.CutTime else D.LiftTime) * (if ent.kit or ent.class == "Demo" then 0.5 else 1)
 	ent.using = true
-	ent.use = { kind = "Cut", at = os.clock(), len = len, from = ent.root.Position, wire = wire, owner = owner }
+	ent.use = { kind = "Cut", at = os.clock(), len = len, from = ent.root.Position, wire = wire, owner = owner, foe = foe }
 	ent.char:SetAttribute("BusyAt", workspace:GetServerTimeNow())
 	ent.char:SetAttribute("BusyLen", len)
 	ent.char:SetAttribute("Busy", "Cut")
@@ -206,6 +220,7 @@ local function layTnt(ent)
 	piece(model, Vector3.new(0.05, 0.05, 0.5), cf * CFrame.new(-0.28, 0.78, 0.1) * CFrame.Angles(0, 0.5, 0), Color3.fromRGB(176, 40, 34), Enum.Material.SmoothPlastic)
 	piece(model, Vector3.new(0.07, 0.05, 0.07), cf * CFrame.new(0.1, 0.87, -0.2), Color3.fromRGB(230, 40, 30), Enum.Material.Neon, "Led")
 	model:SetAttribute("Team", ent.team)
+	model:SetAttribute("Holder", ent.id)
 	model.Parent = World.model or Room.model
 	charges[ent] = { model = model, pos = at + UP * 0.5, team = ent.team, round = round }
 	show(ent)
@@ -232,6 +247,7 @@ local function layWire(ent)
 	piece(model, Vector3.new(0.34, 0.46, 0.34), CFrame.new(at - UP * 0.1), Color3.fromRGB(70, 80, 50), Enum.Material.Metal)
 	piece(model, Vector3.new(0.1, 0.22, 0.1), CFrame.new(at + UP * 0.22), Color3.fromRGB(120, 116, 104), Enum.Material.Metal)
 	model:SetAttribute("Team", ent.team)
+	model:SetAttribute("Holder", ent.id)
 	model.Parent = World.model or Room.model
 	ent.wires -= 1
 	table.insert(wires, { model = model, a = a, b = b, ent = ent, team = ent.team, boom = at, seen = {} })
@@ -284,21 +300,38 @@ local function finish(ent)
 		if i then
 			table.remove(wires, i)
 			use.wire.model:Destroy()
+			if not use.foe and use.wire.ent then
+				-- струну снял свой: она снова у того, кто её нёс
+				local owner = use.wire.ent
+				owner.wires = (owner.wires or 0) + 1
+				show(owner)
+				if owner.player then
+					Net.to(owner.player, "Announce", "Товарищ снял вашу растяжку", "Она снова у вас", "Deny")
+				end
+			end
 		elseif use.owner and charges[use.owner] and not charges[use.owner].ring then
 			local c = charges[use.owner]
 			charges[use.owner] = nil
-			rest[use.owner] = round + 1 + D.Rest
+			if use.foe then
+				-- закладку снял враг: хозяин ждёт новый тротил раунд
+				rest[use.owner] = round + 1 + D.Rest
+			end
 			c.model:Destroy()
 			show(use.owner)
 			if use.owner.player then
-				Net.to(use.owner.player, "Announce", "Ваш тротил обезвредили", "Новый дадут через раунд", "Deny")
+				Net.to(use.owner.player, "Announce",
+					if use.foe then "Ваш тротил обезвредили" else "Ваш тротил снял товарищ",
+					if use.foe then "Новый дадут через раунд" else "Тротил у вас: заложите в другом месте", "Deny")
 			end
 		else
 			return
 		end
-		Entities.pay(ent, D.LiftMoney)
+		if use.foe then
+			-- платят только за снятую вражескую: иначе двое складывали бы и снимали шашку без конца
+			Entities.pay(ent, D.LiftMoney)
+		end
 		if ent.player then
-			Net.to(ent.player, "Announce", if i then "Растяжка снята" else "Тротил обезврежен", "", ent.team)
+			Net.to(ent.player, "Announce", if i then "Растяжка снята" elseif use.foe then "Тротил обезврежен" else "Тротил товарища снят", "", ent.team)
 		end
 	end
 end

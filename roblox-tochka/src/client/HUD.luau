@@ -497,23 +497,27 @@ local function nearDrop(): Model?
 end
 
 -- Чужая растяжка или тротил рядом: видно, если смотреть под ноги
-local mineAt, mineSeen = 0, false
-local function mineNear(): boolean
+--[[
+	Закладка под ногами: своя, товарищская или вражеская. Свою снять нельзя — её только взрывают,
+	поэтому подсказка про неё молчит. Возвращает: есть ли, и врагом ли она положена.
+]]
+local mineAt, mineSeen, mineFoe = 0, false, false
+local function mineNear(): (boolean, boolean)
 	if os.clock() < mineAt or not State.root then
-		return mineSeen
+		return mineSeen, mineFoe
 	end
-	mineAt, mineSeen = os.clock() + 0.2, false
-	local map = State.map()
+	mineAt, mineSeen, mineFoe = os.clock() + 0.2, false, false
+	local map, own = State.map(), (State.card() or { Name = "" }).Name
 	for _, d in map and map:GetChildren() or {} do
-		if (d.Name == "Wire" or d.Name == "Tnt") and d:IsA("Model") and d:GetAttribute("Team") ~= State.team() then
+		if (d.Name == "Wire" or d.Name == "Tnt") and d:IsA("Model") and d:GetAttribute("Holder") ~= own then
 			local part = d:FindFirstChild("Cord") or d:FindFirstChild("Led")
 			local to = part and (part :: BasePart).Position - workspace.CurrentCamera.CFrame.Position
 			if to and to.Magnitude < 9 and workspace.CurrentCamera.CFrame.LookVector:Dot(to.Unit) > 0.5 then
-				mineSeen = true
+				mineSeen, mineFoe = true, d:GetAttribute("Team") ~= State.team()
 			end
 		end
 	end
-	return mineSeen
+	return mineSeen, mineFoe
 end
 
 local BUSY = { Plant = "Закладка заряда", Defuse = "Обезвреживание", Revive = "Перевязка товарища", Heal = "Перевязка", Yield = "Последний рубеж", Aid = "Перетягиваете рану", Treat = "Зашиваю рану", Tnt = "Закладка тротила", Wire = "Натягиваю растяжку", Cut = "Снимаю чужую закладку" }
@@ -558,8 +562,9 @@ local function stepUse()
 				text = "Держите F — зашить рану"
 			else
 				local near = nearDrop()
-				if mineNear() then
-					text = "Чужая закладка! Держитесь от неё подальше или снимите: F"
+				local here, foe = mineNear()
+				if here then
+					text = if foe then "Чужая закладка! Держитесь от неё подальше или снимите: F" else "Закладка товарища: держите F, чтобы снять"
 				elseif near then
 					text = Lang.f("F — подобрать %s  (%d / %d)", near:GetAttribute("Name"), near:GetAttribute("Mag"), near:GetAttribute("Reserve"))
 				elseif State.attr("Tnt") > 0 then

@@ -87,6 +87,7 @@ local function bind(char: Model)
 		dir = Vector3.new(0, 0, -1),
 		readyUntil = 0,
 		stepAt = 0,
+		moanAt = os.clock() + 6,
 		seed = math.random() * 100,
 		grounded = true,
 	}
@@ -122,8 +123,33 @@ local function bind(char: Model)
 	heard("Bipod", function(v)
 		return if v then "bipod" else "bipodUp"
 	end)
-	heard("Drag", function()
+	heard("Drag", function(v)
+		if v and v ~= "" then
+			task.delay(0.3, function()
+				if char.Parent and v == char:GetAttribute("Drag") then
+					Audio.voice(char, "strain", 0.7) -- поднимает тяжёлое
+				end
+			end)
+		end
 		return "cloth"
+	end)
+	-- раненый кричит: зовёт своих
+	char:GetAttributeChangedSignal("CryAt"):Connect(function()
+		Audio.hush(char)
+		Audio.voice(char, if math.random() < 0.6 then "scream" else "agony", 1.5)
+	end)
+	-- прошит очередью: кричит от боли, пока не упадёт
+	char:GetAttributeChangedSignal("Reel"):Connect(function()
+		if (char:GetAttribute("Reel") or 0) > 0 then
+			Audio.hush(char)
+			task.spawn(function()
+				while char.Parent and (char:GetAttribute("Reel") or 0) > 0 do
+					Audio.hush(char)
+					Audio.voice(char, "agony", 1.7)
+					task.wait(0.75 + math.random() * 0.45)
+				end
+			end)
+		end
 	end)
 end
 
@@ -439,6 +465,56 @@ local function animate(actor, dt: number)
 		State.phase = actor.phase
 	end
 
+	-- Тяжелораненый стонет
+	if now > actor.moanAt then
+		actor.moanAt = now + 5 + math.random() * 6
+		if out then
+			-- слабеет: стонет всё реже и тише, иногда срывается на крик
+			local left = math.clamp((attr("Out") - workspace:GetServerTimeNow()) / Config.Care.Fade, 0, 1)
+			actor.moanAt = now + 1.6 + (1 - left) * 2 + math.random() * 1.6
+			local roll = math.random()
+			Audio.voice(char, if roll < 0.22 * left then "pain" elseif attr("Chest") > 0.4 and roll < 0.75 then (if roll < 0.55 then "choke" else "wheeze") elseif attr("Stomach") > 0.4 and roll < 0.6 then "gag" elseif roll < 0.4 then "cough" else "moan", (0.45 + left * 0.75) * (0.7 + math.random() * 0.6))
+		elseif hurt > 0.5 or attr("Stomach") > 0.45 or attr("Chest") > 0.6 then
+			Audio.voice(char, if attr("Chest") > 0.6 and math.random() < 0.6 then (if math.random() < 0.5 then "wheeze" else "cough") else "moan", if own then 0.6 else 0.9)
+		elseif stress > 0.62 then
+			-- нервы: сперва сбитое дыхание, на самом краю — смех, спазм или крик
+			local roll = math.random()
+			Audio.voice(char, if stress > 0.88 and roll < 0.18 then "laugh" elseif stress > 0.8 and roll < 0.28 then "gag" elseif stress > 0.8 and roll < 0.36 then "strain" elseif stress > 0.7 and roll < 0.6 then "sniff" elseif attr("HP") < 45 and roll < 0.7 then "growl" else "panic", if own then 0.5 else 0.8)
+			actor.moanAt = now + 4 + (1 - stress) * 14 + math.random() * 5
+			actor.shaken = true
+		elseif actor.shaken and stress < 0.4 then
+			actor.shaken = nil -- отпустило
+			Audio.voice(char, if math.random() < 0.7 then "exhale" else "sniff", if own then 0.6 else 0.8)
+		end
+	end
+	--[[
+		На пике страха слышно, как бухает собственное сердце. Голоса и сердце делят один слот,
+		поэтому не успевший звук повторяется скоро, а не через минуту: иначе на краю
+		срыва боец долго слышал бы только сердце.
+	]]
+	if own and stress > 0.72 and now > (actor.beatAt or 0) then
+		actor.beatAt = now + (if Audio.haunt("heart", stress) then 7 + math.random() * 9 else 1.5)
+	end
+	-- на краю срыва и при смерти чудятся голоса: их слышит только он сам
+	if own and now > (actor.hauntAt or now + 4) and (stress > 0.84 or out) then
+		local voice = Audio.haunt(if stress > 0.95 or out and math.random() < 0.4 then "demon" else "whisper", if out then 1 else 0.75)
+		actor.hauntAt = now + (if voice then 14 + math.random() * 16 else 1.5)
+	elseif own and not actor.hauntAt then
+		actor.hauntAt = now + 8
+	end
+end
+
+-- Рвануло среди людей: кричат сразу несколько
+function Characters.outcry(pos: Vector3, radius: number)
+	local n = 0
+	for char, actor in actors do
+		if actor.root.Parent and (char:GetAttribute("HP") or 0) > 0 and (actor.root.Position - pos).Magnitude < radius * 1.3 then
+			n += 1
+		end
+	end
+	if n >= 3 then
+		task.delay(0.35, Audio.many, "crowd", pos + Vector3.new(0, 3, 0), 1)
+	end
 end
 
 -- Бросил гранату: замах виден со стороны
@@ -567,6 +643,10 @@ function Characters.start()
 		if hitActor and not killed then
 			strike(hitActor, zone, dir, math.clamp(1.6 + amount / 9, 2, 9), pos)
 		end
+		-- попали в живого: крик от боли
+		if hitActor and not killed and (char:GetAttribute("HP") or 0) > 0 then
+			Audio.voice(char, "pain", math.clamp(1.1 + amount / 80, 1.1, 1.7))
+		end
 		local k = ZONE_FX[zone] or 1
 		FX.drops(pos, -dir * 0.5 + Vector3.new(0, 0.3, 0), math.floor((3 + amount / 7) * k), 9)
 		if not armored then
@@ -577,8 +657,9 @@ function Characters.start()
 		end
 	end)
 
-	-- волна качает и тех, кого не ранило
+	-- волна качает и тех, кого не ранило; кто рядом — кричит от страха
 	Net.on("Blast", function(pos: Vector3, radius: number)
+		Characters.outcry(pos, radius)
 		for _, actor in actors do
 			if actor.root.Parent then
 				local to = actor.root.Position - pos
@@ -595,7 +676,29 @@ function Characters.start()
 		if not char then
 			return
 		end
+		Audio.hush(char)
+		local fell = char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if fell then -- убитый всегда успевает вскрикнуть
+			if math.random() < 0.65 then
+				Audio.scream(fell.Position + Vector3.new(0, 1.5, 0), 1.15)
+			else
+				Audio.cry("death", fell.Position + Vector3.new(0, 1.5, 0))
+			end
+		end
 		Ragdoll.make(char, info)
+		-- рядом разорвало человека: у того, кто это видел, перехватывает горло
+		if fell and #(info.off or {}) + #(info.pulp or {}) > 0 then
+			for other, actor in actors do
+				if other ~= char and actor.root.Parent and (actor.root.Position - fell.Position).Magnitude < 28 and math.random() < 0.4 then
+					task.delay(0.8 + math.random() * 1.6, function()
+						if other.Parent and (other:GetAttribute("HP") or 0) > 0 then
+							Audio.voice(other, if math.random() < 0.55 then "gag" else "panic", if other == State.char then 0.6 else 0.9)
+						end
+					end)
+					break
+				end
+			end
+		end
 		for _, d in char:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.LocalTransparencyModifier = 1

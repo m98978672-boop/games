@@ -205,6 +205,7 @@ function Carry.start()
 	-- Руки не выдержали: выдох и просевшие плечи
 	Net.on("Load", function(char: Model?)
 		if char then
+			Audio.voice(char, "grunt", 1.3) -- натужный выдох под тяжестью
 			Audio.foley("cloth", if char == State.char then nil else char:GetPivot().Position)
 			if char == State.char then
 				Cam.landed(34)
@@ -214,6 +215,7 @@ function Carry.start()
 	Net.on("Speech", function(char: Model?, name: string, _team: string, index: number)
 		local line = Phrases.Plea[index]
 		if char and line then
+			Audio.voice(char, "moan", 0.8) -- мольба звучит стоном, слова видны строкой
 			local head = char:FindFirstChild("Head") :: BasePart?
 			if head and (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 45 then
 				Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
@@ -227,8 +229,26 @@ function Carry.start()
 			return
 		end
 		local head = char:FindFirstChild("Head") :: BasePart?
-		if stage == "Fail" and char == State.char then
-			Cam.shake(0.7)
+		-- возится с раной: кряхтит, от боли срывается на крик, в страхе задыхается. Слов голосом нет
+		if stage == "Try" then
+			Audio.voice(char, "strain", 0.9)
+			task.delay(1.9, function()
+				if char.Parent and char:GetAttribute("Busy") == "Aid" then
+					Audio.voice(char, if math.random() < 0.5 then "moan" else "panic", 0.9)
+				end
+			end)
+		elseif stage == "Fail" then
+			Audio.voice(char, ({ "pain", "strain" })[math.random(1, 2)], 1.25)
+			task.delay(1.5, function()
+				if char.Parent and (char:GetAttribute("HP") or 0) > 0 then
+					Audio.voice(char, "panic", 0.9)
+				end
+			end)
+			if char == State.char then
+				Cam.shake(0.7)
+			end
+		else
+			Audio.voice(char, "wheeze", 0.9)
 		end
 		if head and (char == State.char or (head.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 40) then
 			Ragdoll.said(Lang.t(name) .. ": " .. Lang.t(line))
