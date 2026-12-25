@@ -29,35 +29,28 @@ jobs:
         working-directory: ${{ env.CLIENT_MOD_DIR }}
         shell: bash
         run: |
-          set +e
+          set -o pipefail
           chmod +x gradlew
           ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
-          code=$?
-          set -e
-          if [ "$code" -ne 0 ]; then
-            echo "## ❌ Fabric mod build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -120 build.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            exit "$code"
-          fi
 
-      - name: Debug: commit build log on failure
+      - name: Debug: publish log as issue on failure
         if: failure()
         working-directory: ${{ env.CLIENT_MOD_DIR }}
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          if [ -f build.log ]; then
-            cp build.log /tmp/last-build.log
-            git config user.email "ci-debug@nexcoin.local"
-            git config user.name "NexCoin CI (debug)"
-            git add -f build.log
-            git commit -q -m "ci(nexcoin): build log on failure (debug)" || echo "git add/commit failed"
-            git push origin arena/26ac9235-games || echo "git push failed"
-          else
-            echo "no build.log found"
-          fi
+          {
+            echo "**Run:** ${{ github.run_id }} ($(git rev-parse --short HEAD))"
+            echo "**Branch:** ${{ github.ref_name }}"
+            echo
+            echo '```'
+            cat build.log 2>/dev/null || echo "(no build.log)"
+            echo '```'
+          } | gh issue create --repo m98978672-boop/games \
+            --title "NexCoin CI build log — $(git rev-parse --short HEAD)" \
+            --body-file -
 
       - name: Upload jar artifact
         if: success() || always()
@@ -68,7 +61,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload build log on failure/with-log
+      - name: Upload build log artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
