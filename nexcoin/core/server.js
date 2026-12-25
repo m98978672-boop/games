@@ -276,20 +276,23 @@ const server = http.createServer(async (req, res) => {
       const w = store.ensureWallet(deviceId, str(b.nickname, 32), ip);
       const now = Date.now();
       const m = store.state.mining[deviceId] || { clicks: 0, last_click: 0, captcha_at: 0 };
-      if (now - m.last_click < 200) return json(res, 429, { ok: false, error: 'too fast, max 5/сек' });
-      const regen = Math.floor((now - (m.last_click || now)) / 1000);
-      w.energy = Math.min(100, w.energy + regen);
-      if (w.energy < 1) return json(res, 429, { ok: false, error: 'нет энергии' });
-      w.energy -= 1; m.last_click = now; m.clicks += 1;
-      if (m.clicks % 50 === 0) {
-        m.captcha_at = now;
-        store.state.mining[deviceId] = m; store.save();
-        return json(res, 200, { ok: true, captcha: true, question: 'кликни по алмазу за 3 сек', clicks: m.clicks });
-      }
+      if (now - m.last_click < 150) return json(res, 429, { ok: false, error: 'too fast, max 6/сек' });
+      m.last_click = now; m.clicks += 1;
       w.shards += 1;
-      if (w.shards >= 100) { w.shards -= 100; w.balance += 1; store.state.stats.mined += 1; store.addLedger('mining_reward', 'system', deviceId, 1, { clicks: m.clicks }); }
+      // 10 осколков = 1 NXC
+      while (w.shards >= 10) {
+        w.shards -= 10; w.balance += 1; store.state.stats.mined += 1;
+        store.addLedger('mining_reward', 'system', deviceId, 1, { clicks: m.clicks });
+      }
       store.state.mining[deviceId] = m; store.save();
-      return json(res, 200, { ok: true, balance: w.balance, shards: w.shards, energy: w.energy, clicks: m.clicks });
+      const captcha = m.clicks % 50 === 0; // мягкое предупреждение каждые 50 кликов — не блокируется
+      return json(res, 200, {
+        ok: true,
+        balance: w.balance, shards: w.shards, clicks: m.clicks,
+        energy: 100,
+        captcha: captcha ? { question: 'кликни по алмазу!' } : undefined,
+        message: captcha ? '⚠️ Капча: кликни по алмазу!' : '⛏️ майнинг...',
+      });
     }
 
     // --- Эскроу для обмена вещей + подтверждение ---

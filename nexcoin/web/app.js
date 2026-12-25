@@ -1,6 +1,11 @@
 // NexCoin Web — демо-интерфейс к Ядру
 const API = ''; // тот же хост, Ядро отдаёт и сайт и API
-let deviceId = localStorage.getItem('nexcoin_device') || 'dev_test1';
+// device_id — автоматически (браузер). Если нет — генерируем новый при первом визите.
+let deviceId = localStorage.getItem('nexcoin_device');
+if (!deviceId) {
+  deviceId = 'dev_web_' + Math.random().toString(36).slice(2, 12);
+  localStorage.setItem('nexcoin_device', deviceId);
+}
 let nickname = localStorage.getItem('nexcoin_nick') || 'Player';
 
 async function api(path, opts = {}) {
@@ -84,8 +89,12 @@ $('#mineBtn').onclick = async () => {
 $('#walletForm').onsubmit = async e => {
   e.preventDefault();
   const f = new FormData(e.target);
-  deviceId = f.get('device_id'); nickname = f.get('nickname') || nickname;
-  localStorage.setItem('nexcoin_device', deviceId); localStorage.setItem('nexcoin_nick', nickname);
+  const typed = (f.get('device_id') || '').toString().trim();
+  deviceId = typed || deviceId;
+  nickname = f.get('nickname') || nickname;
+  refreshDeviceIdEcho();
+  localStorage.setItem('nexcoin_device', deviceId);
+  localStorage.setItem('nexcoin_nick', nickname);
   const r = await api('/api/wallets', { method: 'POST', body: JSON.stringify({ device_id: deviceId, nickname }) });
   $('#walletInfo').textContent = JSON.stringify(r, null, 2);
 };
@@ -118,4 +127,5 @@ $('#matchBtn').onclick = async () => {
   loadPrice(); loadStats();
 };
 
-(async () => { await loadServers(); loadStats(); loadBounties(); })();
+function refreshDeviceIdEcho() { const el = $('#deviceIdEcho'); if (el) el.textContent = deviceId; }
+(async () => { refreshDeviceIdEcho(); await loadServers(); loadStats(); loadBounties(); })();

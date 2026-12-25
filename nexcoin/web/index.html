@@ -47,14 +47,16 @@
   </section>
   <section id="tab-mining" hidden>
     <h2>Майнинг-кликер</h2>
-    <p>Кликай кирку. 100 осколков = 1 NXC. Энергия регенится. Каждые 50 кликов — капча.</p>
+    <p>Кликай кирку. <b>10 осколков = 1 NXC</b>. Лимит 6 кликов/сек. Каждые 50 кликов — капча (мягкое предупреждение).</p>
     <button id="mineBtn" class="pick">⛏️ Клик!</button>
     <div id="mineInfo"></div>
   </section>
   <section id="tab-wallet" hidden>
     <h2>Кошелёк</h2>
+    <p class="deviceInfo">Твой device_id: <code id="deviceIdEcho"></code></p>
+    <small class="hint">device_id — твой "паспорт" в системе. Он автоматически генерируется при первом визите (в Minecraft — из твоего UUID). Не нужно вводить.</small>
     <form id="walletForm">
-      <input name="device_id" placeholder="device_id (напр. dev_test1)" required>
+      <input name="device_id" placeholder="device_id (опц., оставь пустым)">
       <input name="nickname" placeholder="Ник">
       <button>Открыть / создать</button>
     </form>

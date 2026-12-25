@@ -149,8 +149,8 @@ public class NexCoinScreen extends Screen {
 
     private void renderMining(DrawContext context, int x, int y, int mx, int my) {
         context.drawText(client.textRenderer, "Майнинг — кликер (100 осколков = 1 NXC):", x + 20, y + 10, 0xFFFFFFFF);
-        context.drawText(client.textRenderer, "  энергия: 100 (реген 1/сек, лимит 5 кликов/сек)", x + 20, y + 28, 0xFFAAAAAA);
-        context.drawText(client.textRenderer, "  капча каждые 50 кликов", x + 20, y + 42, 0xFFAAAAAA);
+        context.drawText(client.textRenderer, "  лимит 6 кликов/сек • 10 осколков = 1 NXC", x + 20, y + 28, 0xFFAAAAAA);
+        context.drawText(client.textRenderer, "  капча каждые 50 кликов (мягкая)", x + 20, y + 42, 0xFFAAAAAA);
         if (lastMining != null && lastMining.has("captcha") && lastMining.get("captcha").getAsBoolean()) {
             context.drawText(client.textRenderer, "  ⚠️ Капча: кликни по алмазу за 3 сек!", x + 20, y + 60, 0xFFFF5555);
         } else if (lastMining != null && lastMining.has("balance")) {

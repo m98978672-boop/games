@@ -9,3 +9,6 @@ input,select{padding:10px;border-radius:8px;border:0;margin:4px;background:#fff}
 button{padding:10px 14px;border-radius:8px;border:0;background:#facc15;cursor:pointer;font-weight:700}
 .pick{font-size:28px;padding:24px 40px}
 pre{background:#020617;padding:12px;border-radius:8px;overflow:auto}
+.deviceInfo{background:#1e293b;padding:10px;border-radius:8px;margin:8px 0}
+.hint{color:#94a3b8;display:block;margin-top:4px}
+code{background:#020617;padding:2px 6px;border-radius:6px;color:#facc15}
