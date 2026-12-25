@@ -19,12 +19,15 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Config)
 local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
+local Rig = require(Shared.Rig)
 
 local Trauma = {}
 local rng = Random.new()
 local LIMB = { ArmL = true, ArmR = true, LegL = true, LegR = true }
+local ZONES = { "ArmL", "ArmR", "LegL", "LegR" }
 
 local function set(ent, name: string, value: number)
 	ent.trauma[name] = if value > 0 then value else nil
@@ -34,7 +37,10 @@ local function set(ent, name: string, value: number)
 end
 
 function Trauma.reset(ent)
-	ent.trauma, ent.mince = {}, {}
+	ent.trauma, ent.mince, ent.lost = {}, {}, {}
+	for _, zone in ZONES do
+		ent.char:SetAttribute("Lost_" .. zone, "")
+	end
 	for _, name in Vitals.Traumas do
 		ent.char:SetAttribute(name, 0)
 	end
@@ -133,7 +139,44 @@ function Trauma.hit(ent, zone: string, amount: number, info, armored: boolean): 
 	elseif t.Gut or t.Lung then
 		ent.bleed = math.max(ent.bleed, 12)
 	end
+	return Trauma.crippled(ent)
+end
+
+-- Ноги больше не держат: перебитый позвоночник, обе ноги сломаны или обе оторваны
+function Trauma.crippled(ent): boolean
+	local t = ent.trauma or {}
+	local lost = ent.lost or {}
 	return t.Spine ~= nil or (t.BreakLegL ~= nil and t.BreakLegR ~= nil)
+		or (lost.LegL ~= nil and lost.LegR ~= nil)
+end
+
+--[[
+	Конечность оторвана: `part` — та деталь, что держалась на теле, всё ниже неё улетело вместе с
+	ней. Кулья — это вскрытая артерия: без бинта кровь уходит за минуту. Бинт остановит кровотечение
+	и поставит шину, но ногу не вернёт: до конца раунда боец калека.
+	Атрибут Lost_<зона> читают клиенты: по нему деталь снимают с тела и рисуют кулью.
+]]
+function Trauma.sever(ent, part: string): (boolean, string?)
+	local zone = part and Rig.Zone[part]
+	if not zone or not Rig.Limb[zone] or not ent.alive or not ent.char then
+		return false
+	end
+	local lost = ent.lost
+	if not lost then
+		lost = {}
+		ent.lost = lost
+	elseif lost[zone] then
+		return false
+	end
+	lost[zone] = part
+	set(ent, zone, 1)
+	chance(ent, "Break" .. zone, 1)
+	chance(ent, "Artery", 1)
+	ent.char:SetAttribute("ArteryAt", zone)
+	ent.bleed = math.max(ent.bleed, Config.Gore.SeverBleed)
+	-- атрибут пишем последним: раны клиент рисует по перелому, деталь прячет уже по этому значению
+	ent.char:SetAttribute("Lost_" .. zone, part)
+	return true, zone
 end
 
 -- Насколько искромсана каждая деталь тела: по этому гибель решает, что от неё осталось
@@ -163,17 +206,32 @@ function Trauma.pulp(ent, limit: number): { string }
 end
 
 -- Бинт и шина
-function Trauma.treat(ent)
+function Trauma.treat(ent, medic: boolean?)
 	if not ent.trauma then
 		return
 	end
+	local lost = ent.lost or {}
 	for name in table.clone(ent.trauma) do
 		if name == "Artery" then
+			-- жгут перетягивает сосуд выше культи: кровь встаёт, нога от этого не растёт
 			set(ent, name, 0)
 			ent.char:SetAttribute("ArteryAt", "")
-		elseif name ~= "Spine" and name ~= "Blind" and name ~= "Drum" then
-			set(ent, name, 0.5)
+		elseif name == "Eye" then
+			-- глаз промоют и заклеят: кровь сходит, но зрение возвращается не сразу.
+			-- Сам себе глаз не вылечит — это работа врача, см. Care
+			set(ent, name, if medic then 0.12 else math.min(1, (ent.trauma.Eye or 0) * 0.72))
+		elseif name == "Blind" then
+			if medic then
+				set(ent, name, 0) -- врач вымыл кровь из-под века: мир снова виден обоими глазами
+			end
+		elseif name ~= "Spine" and name ~= "Drum" then
+			set(ent, name, if lost[name] ~= nil then 1 else 0.5)
 		end
+	end
+	-- оторванное не срастается: шина стоит, нога остаётся оторванной до конца раунда
+	for zone in lost do
+		set(ent, zone, 1)
+		set(ent, "Break" .. zone, 1)
 	end
 end
 

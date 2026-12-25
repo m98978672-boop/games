@@ -170,6 +170,11 @@ local TRAUMA = { -- по важности
 	{ "Drum", "Лопнула барабанная перепонка: слух не вернётся" },
 }
 local CRACK = { ArmL = "BreakArmL", ArmR = "BreakArmR", LegL = "BreakLegL", LegR = "BreakLegR", Chest = "Ribs" }
+-- Оторванная конечность: на схеме её больше нет, и объяснение своё
+local MAUL = {
+	LegL = "Левая нога оторвана", LegR = "Правая нога оторвана",
+	ArmR = "Правая рука оторвана: стрелять нечем", ArmL = "Левая рука оторвана",
+}
 
 local function buildBody()
 	local f = UI.box(root, 0, 0, 520, 170, { Position = UDim2.new(0, 48, 1, -44), AnchorPoint = Vector2.new(0, 1), BackgroundTransparency = 1 })
@@ -206,6 +211,11 @@ local function stepBody()
 		crack.Visible = State.attr(CRACK[zone]) > 0
 	end
 	for zone, part in body.part do
+		local lost = MAUL[zone] and ((State.char and State.char:GetAttribute("Lost_" .. zone) or "") :: any)
+		if type(lost) == "string" and lost ~= "" then
+			part.BackgroundTransparency = 1 -- деталь улетела, рисовать рану не на чём
+			table.insert(notes, MAUL[zone])
+		end
 		local v = State.attr(zone)
 		part.BackgroundColor3 = if v < 0.05 then C.text else Color3.fromRGB(232, 176, 70):Lerp(HURT, math.clamp(v * 1.4 - 0.2, 0, 1))
 		part.BackgroundTransparency = if v < 0.05 then 0.35 else 0.05

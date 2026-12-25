@@ -24,6 +24,13 @@ local BROAD = 3.9 -- радиус грубой проверки вокруг б�
 
 local PRIORITY = { Head = 4, Chest = 3, Stomach = 2, ArmL = 1, ArmR = 1, LegL = 1, LegR = 1 }
 
+-- Эта деталь уже улетела вместе с конечностью: пуля проходит насквозь
+local function gone(cut: string?, name: string): boolean
+	local chain = cut and Rig.Limb[Rig.Zone[name]]
+	local a = chain and table.find(chain, cut)
+	return chain ~= nil and a ~= nil and table.find(chain, name) >= a
+end
+
 local SHIELD_AT = CFrame.new(0, -0.35, -1.45)
 local SHIELD_HALF = Vector3.new(1.15, 1.85, 0.5)
 
@@ -140,7 +147,11 @@ function Hitbox.cast(from: Vector3, to: Vector3, t: number, shooter, skip): any
 		local first, normal, part = 2, nil, nil
 		local main, mainPart, mainAt, mainFace = nil, nil, 2, nil
 		local touched = {}
+		local lost = ent.lost
 		for _, box in boxes do
+			if lost and gone(lost[box.zone], box.name) then
+				continue
+			end
 			local at, face = Ballistics.rayBox(from, dir, cf * pose[box.name], box.half)
 			if at then
 				touched[box.zone] = true

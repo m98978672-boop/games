@@ -33,7 +33,10 @@ local function collect(map: Instance?)
 			table.insert(basins, {
 				part = d, top = d.Position.Y + d.Size.Y / 2, x = d.Position.X - d.Size.X / 2, z = d.Position.Z - d.Size.Z / 2,
 				nx = math.max(1, math.floor(d.Size.X / step + 0.5)), nz = math.max(1, math.floor(d.Size.Z / step + 0.5)),
-				high = if thick then 0.035 elseif small > 15 then 0.3 else 0.05,
+				-- волна живёт НИЖЕ края чаши: в фонтане вода не переливается через бортик,
+				-- как происходит, если качать её вокруг верхней отметки
+				high = if thick then 0.035 elseif small > 15 then 0.12 else 0.05,
+				cap = d:GetAttribute("Rim") and d.Position.Y + (d :: any):GetAttribute("Rim") or nil,
 			})
 		end
 	end
@@ -132,11 +135,23 @@ function Water.step(map: Instance?)
 					tiles[n] = p
 				end
 				if p.Color ~= b.part.Color or p.Size.X ~= sx then
-					p.Color, p.Material, p.Transparency, p.Reflectance = b.part.Color, b.part.Material, math.max(0.25, b.part.Transparency), 0.2
-					p.Size = Vector3.new(sx, 0.08, sz)
+					-- вода: синевато-зелёная, с зеркалом неба; на гребне светлеет, впадина темнее
+					p.Color = b.part.Color:Lerp(Color3.fromRGB(38, 96, 112), 0.35)
+					p.Material = Enum.Material.Water
+					p.Transparency = math.max(0.16, b.part.Transparency - 0.06)
+					p.Reflectance = 0.34
+					b.clear = p.Transparency
+					p.Size = Vector3.new(sx, 0.07, sz)
+				end
+				local top = math.min(b.top - b.high - 0.035 + h, b.top - 0.035)
+				if b.cap then
+					top = math.min(top, b.cap - 0.02) -- бортик: выше края вода не поднимается
+				end
+				if b.clear then
+					p.Transparency = math.clamp(b.clear - (h / math.max(0.01, b.high)) * 0.05, 0.1, 0.6)
 				end
 				table.insert(moved, p)
-				table.insert(places, CFrame.new(x, b.top + 0.05 + b.high + h, z) * CFrame.Angles(math.clamp(dz, -0.3, 0.3), 0, -math.clamp(dx, -0.3, 0.3)))
+				table.insert(places, CFrame.new(x, top, z) * CFrame.Angles(math.clamp(dz, -0.3, 0.3), 0, -math.clamp(dx, -0.3, 0.3)))
 			end
 		end
 	end

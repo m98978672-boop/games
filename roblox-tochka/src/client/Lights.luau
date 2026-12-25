@@ -13,6 +13,7 @@ local lamps: { any } = {}
 local cast: { [any]: boolean } = {}
 local source: Instance? = nil
 local at, again = 0, 0
+local around = 0
 
 local function budget(): number
 	local ok, level = pcall(function()
@@ -67,6 +68,13 @@ function Lights.step(model: Instance?)
 	table.sort(lamps, function(a, b)
 		return a.d < b.d
 	end)
+	local near = 0
+	for _, lamp in lamps do
+		-- сколько света достаётся глазу: далёкая лампа не спасает от темноты
+		local share = (lamp.light.Brightness or 1) * math.clamp(1 - lamp.d / 46, 0, 1)
+		near = if lamp.light.Enabled and share > near and lamp.d < REACH then share else near
+	end
+	around = math.clamp(near, 0, 1)
 	local most = budget()
 	for i, lamp in lamps do
 		local on = i <= most and lamp.d < REACH
@@ -75,6 +83,12 @@ function Lights.step(model: Instance?)
 			lamp.light.Shadows = on
 		end
 	end
+end
+
+-- Сколько света вокруг камеры: 0 — хоть глаз коли, 1 — ярко. По этому глаз и
+-- привыкает к темноте, см. Light
+function Lights.around(): number
+	return around
 end
 
 return Lights

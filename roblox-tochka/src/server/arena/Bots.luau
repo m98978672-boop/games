@@ -64,8 +64,39 @@ local function eyeOf(ent): Vector3
 	return Pose.eyeAt(ent.root, ent.crouchK, ent.downK, ent.leanK)
 end
 
+--[[
+	Стекло — не стена. Человек стреляет через разбитую витрину и видит через неё, поэтому
+	луч проходит сквозь прозрачное, но не больше двух стёкол подряд: двойной пакет в
+	аквариуме уже мешает. Решение принимает сама деталь — материал и прозрачность.
+]]
+local function thin(part: BasePart): boolean
+	-- витрина, стеклотара, подсветка: сквозь них видно; бетон и металл — нет
+	return part.Material == Enum.Material.Glass
+		or (part.Transparency >= 0.6 and part:GetAttribute("Pane") == true)
+end
+
+local function passable(hit: RaycastResult?): boolean
+	return hit ~= nil and thin(hit.Instance :: BasePart)
+end
+
 local function clear(from: Vector3, to: Vector3): boolean
-	return workspace:Raycast(from, to - from, sight) == nil
+	local at, left = from, to - from
+	for _ = 1, 3 do
+		local hit = workspace:Raycast(at, left, sight)
+		if hit == nil then
+			return true
+		end
+		if not passable(hit) then
+			return false
+		end
+		local on = (to - hit.Position).Magnitude
+		if on < 0.4 then
+			return true
+		end
+		at = hit.Position + left.Unit * 0.4
+		left = to - at
+	end
+	return false
 end
 
 -- Во сколько раз приближает прицел, который бот сейчас держит у глаза; 1 — смотрит поверх ствола
@@ -191,11 +222,23 @@ local function visiblePoint(eye: Vector3, foe, walls): (Vector3?, boolean)
 		if wall and behind(wall, from, to) then
 			return false
 		end
-		local hit = workspace:Raycast(from, to - from, sight)
-		if hit then
-			walls[foe] = hit.Instance
+		local at, left = from, to - from
+		for _ = 1, 3 do
+			local hit = workspace:Raycast(at, left, sight)
+			if hit == nil then
+				return true
+			end
+			if not passable(hit) then -- сквозь витрину бот видит и стреляет, как человек
+				walls[foe] = hit.Instance
+				return false
+			end
+			if (to - hit.Position).Magnitude < 0.4 then
+				return true
+			end
+			at = hit.Position + left.Unit * 0.4
+			left = to - at
 		end
-		return hit == nil
+		return false
 	end
 	local root = foe.root.Position
 	local drop = foe.crouchK * 0.8 + foe.downK
@@ -1046,6 +1089,19 @@ local function fight(ent, brain, def, now: number): (boolean, boolean, boolean)
 		brain.strafe = if still then 0 elseif math.random() < 0.5 then 1 else -1
 		brain.crouch = still and dist > 30 and math.random() < 0.45
 		brain.push = if psycho and dist > 14 then 1 elseif def and def.Class == "Shotgun" and dist > 14 then 1 elseif def and def.Class == "Rifle" and dist < 22 then -1 else 0
+	end
+	-- наклон корпуса, как у живого: высовываясь из-за угла, бот заваливает плечо в шаг
+	local lean = if brain.strafe ~= 0 and ent.state.aim then brain.strafe * 0.62 else 0
+	if lean ~= 0 then
+		local right = ent.root.CFrame.RightVector * lean
+		if not clear(eyeOf(ent), eyeOf(ent) + right * 1.8) then
+			lean = 0 -- в эту сторону стена: наклоняться некуда
+		end
+	end
+	if (brain.lean or 0) ~= lean then
+		brain.lean = lean
+		ent.state.lean = lean -- хитбокс наклоняется вместе с моделью, а не вместо неё
+		ent.char:SetAttribute("Lean", lean)
 	end
 	local go = ent.root.CFrame.RightVector * brain.strafe * 4 + flat(brain.point - eye).Unit * (brain.push or 0) * 4
 	if go.Magnitude > 0.1 and not Nav.flat(root, root + go, 1) then

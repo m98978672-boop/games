@@ -9,6 +9,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Signal)
 local Vitals = require(Shared.Vitals)
+local Rig = require(Shared.Rig)
 local Falls = require(Shared.Falls)
 local Weapons = require(Shared.Weapons)
 local Entities = require(script.Parent.Entities)
@@ -91,9 +92,9 @@ function Damage.daze(ent, power: number, len: number)
 end
 
 -- Перевязка: здоровье, кровь и часть ранений
-function Damage.treat(ent, hp: number, keep: number)
+function Damage.treat(ent, hp: number, keep: number, medic: boolean?)
 	ent.hp, ent.bleed = hp, 0
-	Trauma.treat(ent)
+	Trauma.treat(ent, medic)
 	for zone, value in ent.wounds do
 		ent.wounds[zone] = value * keep
 		if ent.char then
@@ -179,6 +180,15 @@ local function detach(ent, info, overkill: number): ({ string }, { string })
 	local out, hang = {}, {}
 	if not Config.Gore.Detach then
 		return out, hang
+	end
+	-- что оторвали ещё при жизни, на мёртвом теле не держится: цепочка уходит целиком
+	for _, part in ent.lost or {} do
+		local chain = Rig.Limb[Rig.Zone[part]]
+		if chain then
+			for _, name in chain do
+				table.insert(out, name)
+			end
+		end
 	end
 	if info.from and info.reach and ent.root then
 		-- рвёт только вблизи: чем ближе рука или нога к взрыву, тем вернее её оторвёт
@@ -298,8 +308,102 @@ end
 --[[
 	info: amount, zone, touched, part, attacker, def, cause ("Bullet"/"Blast"/"Bleed"/"Void"),
 	      dir, pos, through; у пули ещё force — остаток скорости, spot и slant — место и угол, см. Armor
+	maimed — этим попаданием у цели оторвало руку или ногу (см. sever)
 	Возвращает true, если пуля осталась в броне.
 ]]
+--[[
+	Ампутация. Кулья считается вскрытой артерией: её перевязывают, но конечность назад не растёт.
+	Шок от самого момента отрыва рвёт сознание — см. страх и сердцебиение у клиента.
+]]
+local function sever(ent, part: string?, info): boolean
+	local ok, zone = Trauma.sever(ent, part or "")
+	if not ok then
+		return false
+	end
+	Damage.scare(ent, 0.6)
+	ent.hp -= Config.Gore.SeverPain
+	if ent.char then
+		ent.char:SetAttribute("HP", math.max(0, math.ceil(ent.hp)))
+	end
+	if zone == "ArmR" then
+		Damage.drop(ent) -- оружие держала эта рука: оно ушло вместе с ней
+	elseif (zone == "LegL" or zone == "LegR") and Trauma.crippled(ent) then
+		cripple(ent, "Chest", 1, info) -- второй ноги нет: до конца раунда только ползком
+	end
+	if ent.player then
+		Net.to(ent.player, "Announce",
+			if zone == "LegL" or zone == "LegR" then "Вам оторвало ногу" else "Вам оторвало руку",
+			if zone == "ArmR" then "Оружие потеряно: стрелять нечем" else "Перевяжитесь: кулья кровит без остановки", "Deny")
+	end
+	if ent.hp <= 0 and not ent.out then
+		Damage.save(ent, info or { cause = "Maul", zone = zone, part = part }, 30)
+	end
+	return true
+end
+
+--[[
+	Отрывает конечность по имени детали, державшейся на теле. Наружу — для симуляции и для тех,
+	кто хочет оторвать конечность не взрывом (кусок машины, падение с высоты).
+]]
+function Damage.maul(ent, part: string): (boolean, string?)
+	return sever(ent, part, { cause = "Maul", part = part, zone = Rig.Zone[part] })
+end
+
+-- Рука или нога, изрешечённая тяжёлыми пулями, отрывается: кость и мясо держат не вечно
+local function shotSever(ent, info)
+	local part = info.part
+	if not part or not Config.Gore.Detach or not ent.mince then
+		return
+	end
+	local zone = Rig.Zone[part]
+	if zone and Rig.Limb[zone] and not (ent.lost or {})[zone]
+		and (ent.mince[part] or 0) >= Config.Gore.Pulp * Config.Gore.Sever then
+		sever(ent, part, info)
+	end
+end
+
+--[[
+	Взрыв рядом срывает ближайшую к заряду деталь: струна натянута на высоте колена — от неё теряют
+	голень или стопу, граната под ногами отрывает стопу, снаряд в метре — бедро и плечо.
+]]
+local LOW, HIGH = { LegL = true, LegR = true }, { ArmL = true, ArmR = true }
+local BIAS = 2.2 -- насколько студов «ближе» та конечность, что смотрит на заряд
+
+local function blastSever(ent, at: Vector3, amount: number, def, info): boolean
+	local char = ent.char
+	if not ent.alive or not char or not Config.Gore.Detach then
+		return false
+	end
+	local reach = Config.Gore.SeverBlast * math.clamp(amount / 150, 0.5, 2) * (if def then 0.8 else 1)
+	-- заряд ниже пояса — достается ногам, выше груди — рукам: волна идёт по той конечности, что под ней
+	local waist = char:FindFirstChild("LowerTorso") :: BasePart?
+	local high = waist and (at.Y - waist.Position.Y) or 0
+	local prefer = if high < -0.6 then LOW elseif high > 1.2 then HIGH else nil
+	local lost = ent.lost or {}
+	local best, bestPart, gap = nil, nil, 0
+	for zone, names in Rig.Limb do
+		if not lost[zone] then
+			local bias = if prefer and prefer[zone] then -BIAS else 0
+			for i = #names, 1, -1 do
+				local part = char:FindFirstChild(names[i]) :: BasePart?
+				local near = part and (part.Position - at).Magnitude
+				if near and near < reach then
+					local score = near + bias - i * 0.06 -- на равном расстоянии уйдёт деталь пониже: стопу, а не всю ногу
+					if not best or score < best then
+						best, bestPart, gap = score, names[i], near
+					end
+					break -- выше искать незачем: уйдёт вся цепочка от этой детали
+				end
+			end
+		end
+	end
+	-- чем ближе деталь к заряду, тем вернее её отрывает: впритык нога уходит всегда
+	if bestPart and best ~= nil and rng:NextNumber() < math.clamp(1.4 - gap / reach, 0.35, 1) then
+		return sever(ent, bestPart, info)
+	end
+	return false
+end
+
 function Damage.apply(ent, info): boolean?
 	if not ent.alive or not Damage.Active then
 		return nil
@@ -330,6 +434,7 @@ function Damage.apply(ent, info): boolean?
 			-- мёртв, но пули ещё держат его на ногах
 			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
 			Trauma.mince(ent, info.part, amount, info)
+			shotSever(ent, info)
 			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
 			return armored
 		end
@@ -374,6 +479,7 @@ function Damage.apply(ent, info): boolean?
 		wound(ent, zone, if armored then amount * 0.4 else amount)
 		if not armored then
 			Trauma.mince(ent, info.part, amount, info)
+			shotSever(ent, info)
 		end
 		-- рука, через которую пуля вошла в корпус, тоже ранена
 		if info.touched then
@@ -546,8 +652,16 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 				if under then
 					wave = math.max(wave, 190)
 				end
+				-- сначала конечность, потом урон: оторванная нога забирает часть взрыва на себя,
+				-- и то, что убило бы человека, оставляет его калеком живым
+				local torn = blastSever(ent, pos, amount, def, nil)
+				local blow = wave + (if cut then cut.sum else 0)
+				if torn then -- энергию взрыва забрала оторванная конечность
+					blow *= 0.6
+				end
 				Damage.apply(ent, {
-					amount = wave + (if cut then cut.sum else 0),
+					amount = blow,
+					maimed = torn,
 					def = def,
 					legs = under,
 					shards = cut ~= nil,

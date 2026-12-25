@@ -424,6 +424,23 @@ local CRACK = {
 	BreakArmL = "LeftLowerArm", BreakArmR = "RightLowerArm", BreakLegL = "LeftLowerLeg", BreakLegR = "RightLowerLeg", Ribs = "UpperTorso", Spine = "LowerTorso",
 }
 
+-- Культя: та деталь, на которой держалась улетевшая часть. Кровь идёт с неё, а не с пустоты
+function Wounds.stumped(char: Model, zone: string, gone: string): BasePart?
+	local chain = Rig.Limb[zone]
+	local at = chain and table.find(chain, gone)
+	if not at then
+		return char:FindFirstChild(SPOT[zone]) :: BasePart?
+	elseif at > 1 then
+		return char:FindFirstChild(chain[at - 1]) :: BasePart?
+	end
+	for _, j in Rig.Joints do
+		if j.P1 == gone then
+			return char:FindFirstChild(j.P0) :: BasePart?
+		end
+	end
+	return nil
+end
+
 function Wounds.watch(char: Model)
 	watched[char] = { at = 0, cough = 0 }
 	for name, where in CRACK do
@@ -447,6 +464,74 @@ function Wounds.watch(char: Model)
 	end
 end
 
+--[[
+	Залитый глаз видно не только самому раненому. На голове держатся два приставных
+	куска: тёмное пятно под веком и потёк по щеке. Оба растут вместе с раной, темнеют,
+	когда кровь сворачивается, и исчезают, когда глаз промыли. Тело умирающего — клон
+	модели, поэтому разбитый глаз остаётся на трупе сам собой.
+]]
+local eyes = setmetatable({} :: { [any]: any }, { __mode = "k" })
+local BLOODY, CLOTTED = Color3.fromRGB(96, 8, 6), Color3.fromRGB(38, 4, 4)
+
+local function graft(head: BasePart, size: Vector3, at: CFrame): BasePart
+	local p = Instance.new("Part")
+	p.Name = "Gore"
+	p.Anchored = false
+	p.Massless = true
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Reflectance = 0.22 -- мокрая кровь блестит
+	p.Color = BLOODY
+	p.Size = size
+	p.CFrame = head.CFrame * at
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0, weld.Part1 = head, p
+	weld.Parent = p
+	p.Parent = head
+	return p
+end
+
+function Wounds.eye(char: Model)
+	local head = char:FindFirstChild("Head") :: BasePart?
+	local v = head and math.clamp((char:GetAttribute("Eye") or 0) + (char:GetAttribute("Blind") or 0) * 0.45, 0, 1.5) or 0
+	local kit = eyes[char]
+	if v <= 0.04 then
+		if kit then
+			kit.patch:Destroy()
+			kit.run:Destroy()
+			eyes[char] = nil
+		end
+		return
+	end
+	if not kit then
+		-- у одного бойца залит левый глаз, у другого правый: сторону задаёт имя
+		local left = #(char.Name) % 2 == 0
+		local side = if left then -1 else 1
+		kit = {
+			head = head, left = left,
+			patch = graft(head, Vector3.new(0.3, 0.2, 0.05), CFrame.new(side * head.Size.X * 0.2, head.Size.Y * 0.04, head.Size.Z * 0.46)),
+			run = graft(head, Vector3.new(0.11, 0.3, 0.04), CFrame.new(side * head.Size.X * 0.2, -head.Size.Y * 0.2, head.Size.Z * 0.45)),
+		}
+		eyes[char] = kit
+	end
+	if kit.head ~= head then -- голову пересобрали: крепим заново
+		kit.patch.Parent, kit.run.Parent = nil, nil
+		eyes[char] = nil
+		return Wounds.eye(char)
+	end
+	-- чем сильнее рана, тем шире пятно и длиннее потёк; свернувшаяся кровь темнее
+	local k = math.clamp(v, 0, 1.4)
+	kit.patch.Size = Vector3.new(0.2 + k * 0.22, 0.14 + k * 0.2, 0.05)
+	kit.patch.Color = BLOODY:Lerp(CLOTTED, math.clamp(k - 0.7, 0, 1))
+	kit.patch.Transparency = math.clamp(0.34 - k * 0.3, 0, 0.4)
+	kit.run.Size = Vector3.new(0.08 + k * 0.05, 0.12 + k * 0.5, 0.04)
+	kit.run.CFrame = kit.head.CFrame * CFrame.new((if kit.left then -1 else 1) * kit.head.Size.X * 0.2,
+		-kit.head.Size.Y * 0.12 - kit.run.Size.Y * 0.5 + 0.06, kit.head.Size.Z * 0.45)
+	kit.run.Color = BLOODY:Lerp(CLOTTED, math.clamp(k - 0.9, 0, 1))
+	kit.run.Transparency = kit.patch.Transparency
+end
+
 -- Сколько крови на теле: 0…1. По ней тело, которое тащат, оставляет след
 function Wounds.soaked(model: Model): number
 	local n = 0
@@ -467,6 +552,9 @@ end
 -- Кровь толчками из артерии, кровь изо рта при пробитом лёгком
 function Wounds.step(dt: number)
 	EyeWound.step(dt)
+	for char in watched do
+		Wounds.eye(char)
+	end
 	local now = os.clock()
 	for char, w in watched do
 		if not char.Parent then
@@ -478,7 +566,13 @@ function Wounds.step(dt: number)
 		if (seen.HP or 0) > 0 then
 			if now > w.at and (seen["Artery"] or 0) > 0 then
 				w.at = now + 0.62
-				local part = char:FindFirstChild(SPOT[seen["ArteryAt"]] or "UpperTorso") :: BasePart?
+				local where = seen["ArteryAt"]
+				local part = char:FindFirstChild(SPOT[where] or "UpperTorso") :: BasePart?
+				if not part and where then
+					-- конечность улетела: артерия открыта на культе
+					local gone = char:GetAttribute("Lost_" .. where)
+					part = if type(gone) == "string" and gone ~= "" then Wounds.stumped(char, where :: any, gone :: any) else nil
+				end
 				if part then
 					FX.drops(part.Position + part.CFrame.LookVector * 0.5, part.CFrame.LookVector + V3(0, 0.7, 0), 5, 13, 0.9)
 				end

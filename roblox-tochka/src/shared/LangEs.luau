@@ -545,6 +545,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Túmbate o apoya el cañón en algo plano. L: plegar.",
 	["Витрина"] = "Escaparate",
 	["Любая карта"] = "Cualquier mapa",
+	["Выбрать все"] = "Seleccionar todas",
 	["Крупнее"] = "Más grande",
 	["Идут сейчас"] = "En curso",
 	["Пока ни одного матча"] = "Aún no hay partidas",

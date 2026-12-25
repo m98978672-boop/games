@@ -101,14 +101,20 @@ local function buildActor(team: string, vest: string, gunId: string, at: CFrame,
 	end
 	local gun = GunModels.world(gunId)
 	local pts = GunModels.points(gunId)
-	local weld = Instance.new("Weld")
-	weld.Part0 = char:FindFirstChild("RightHand") :: BasePart
-	weld.Part1 = gun.PrimaryPart
-	weld.C0 = (CFrame.new(pts.right) * Pose.HandRight):Inverse()
-	weld.Parent = gun.PrimaryPart
+	local hand = char:FindFirstChild("RightHand") :: BasePart
+	if gun.PrimaryPart and hand then -- без ствола или без кисти боец стоит и так
+		local weld = Instance.new("Weld")
+		weld.Part0 = hand
+		weld.Part1 = gun.PrimaryPart
+		weld.C0 = (CFrame.new(pts.right) * Pose.HandRight):Inverse()
+		weld.Parent = gun.PrimaryPart
+	end
 	gun.Parent = char
 	for name in Rig.Sizes do
-		(char:FindFirstChild(name) :: BasePart).Anchored = true
+		local part = char:FindFirstChild(name) :: BasePart?
+		if part then
+			part.Anchored = true
+		end
 	end
 	for _, d in char:GetDescendants() do
 		if d:IsA("BasePart") then
@@ -302,6 +308,19 @@ local function buildPlay()
 		end
 	end)
 	play.any.AnchorPoint, play.any.Position = Vector2.new(1, 0), UDim2.new(1, -side - 32, 0, 158)
+	-- все сразу: искать матч по всему режиму, а не по одной карте
+	play.all = button(page, 0, 0, 232, 38, "Выбрать все", 19, { FontFace = F.bold }, function()
+		if seeking() then
+			return
+		end
+		local want = wanted()
+		for _, id in Maps.pool(picked.mode) do
+			if not Maps.get(id).Film or filmLeft(id) > 0 then
+				want[id] = true
+			end
+		end
+	end)
+	play.all.AnchorPoint, play.all.Position = Vector2.new(1, 0), UDim2.new(1, -side - 32 - 242, 0, 158)
 	play.scroll = UI.new("ScrollingFrame", { Position = UDim2.fromOffset(16, 206), Size = UDim2.new(1, -side - 48, 1, -222), BackgroundTransparency = 1, ScrollBarThickness = 8, ScrollBarImageColor3 = C.line, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = page })
 	play.grid = play.scroll
 	local grid = Instance.new("UIGridLayout")
@@ -426,9 +445,10 @@ local function stepPlay()
 			put(item.tag, { TextColor3 = if open then C.red else C.dim })
 		end
 	end
-	local chosen = 0
+	local chosen, shown = 0, 0
 	for id, card in play.cards do
 		if card.b.Visible then
+			shown += 1
 			local on = want[id] == true
 			chosen += if on then 1 else 0
 			paint(card.b, on)
@@ -445,6 +465,7 @@ local function stepPlay()
 	put(play.about, { Text = Lang.t(def.Info) })
 	put(play.head, { Text = if chosen > 0 then Lang.f("Выбрано карт: %d", chosen) elseif picked.mode == "Story" and play.sign == "" then Lang.t("Редкие карты появятся сами, на 25 минут") else Lang.t("Карты: подойдёт любая") })
 	paint(play.any, chosen == 0)
+	paint(play.all, shown > 0 and chosen == shown) -- «выбрать все» горит, когда взято всё
 	for id, b in play.sides do
 		paint(b, id == picked.team)
 	end

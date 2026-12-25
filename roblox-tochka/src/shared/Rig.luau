@@ -68,6 +68,14 @@ Rig.Zone = {
 	RightFoot = "LegR",
 }
 
+-- Что из чего состоит: от корня к кончику. Оторвали деталь — всё ниже неё ушло вместе с ней
+Rig.Limb = {
+	ArmL = { "LeftUpperArm", "LeftLowerArm", "LeftHand" },
+	ArmR = { "RightUpperArm", "RightLowerArm", "RightHand" },
+	LegL = { "LeftUpperLeg", "LeftLowerLeg", "LeftFoot" },
+	LegR = { "RightUpperLeg", "RightLowerLeg", "RightFoot" },
+}
+
 local function shade(c: Color3, k: number): Color3
 	return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
 end

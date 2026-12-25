@@ -35,6 +35,7 @@ local folder = Instance.new("Folder")
 folder.Name = "ViewModel"
 
 local arms: { [string]: { [string]: Part } } = {}
+local mauled = false -- правая рука оторвана: своих рук в кадре быть не должно
 local gun = nil :: any
 local clip, clipAt, clipEv, clipDone = nil :: any, 0, 0, nil :: any
 local idleAt = 0
@@ -89,6 +90,7 @@ end
 -- Цвет рукавов и перчаток берём с собственного персонажа
 function ViewModel.dress()
 	local char = State.char
+	mauled = char ~= nil and (char:GetAttribute("Lost_ArmR") or "") ~= ""
 	local sleeve = char and char:FindFirstChild("RightLowerArm")
 	local glove = char and char:FindFirstChild("RightHand")
 	if sleeve and glove then
@@ -519,7 +521,9 @@ function ViewModel.step(dt: number)
 	end
 	local pull = CFrame.Angles(triggerK * 0.3, 0, 0)
 	local world = cam * g
-	local fade = if scoped then 1 else 0
+	-- правая рука оторвана: своих рук и оружия в кадре нет
+	mauled = (State.char and State.char:GetAttribute("Lost_ArmR") or "") ~= ""
+	local fade = if scoped or mauled then 1 else 0
 	for _, p in gun.parts do
 		local cf = p.cf
 		local hide = fade

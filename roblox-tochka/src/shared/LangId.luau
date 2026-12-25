@@ -538,6 +538,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Tiarap atau sandarkan laras di permukaan rata. L — lipat.",
 	["Витрина"] = "Etalase",
 	["Любая карта"] = "Peta apa pun",
+	["Выбрать все"] = "Pilih semua",
 	["Крупнее"] = "Lebih besar",
 	["Идут сейчас"] = "Sedang berlangsung",
 	["Пока ни одного матча"] = "Belum ada pertandingan",

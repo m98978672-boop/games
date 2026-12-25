@@ -538,6 +538,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Yatın veya namluyu düz bir yere dayayın. L — katla.",
 	["Витрина"] = "Vitrin",
 	["Любая карта"] = "Herhangi bir harita",
+	["Выбрать все"] = "Tümünü seç",
 	["Крупнее"] = "Daha büyük",
 	["Идут сейчас"] = "Devam edenler",
 	["Пока ни одного матча"] = "Henüz maç yok",

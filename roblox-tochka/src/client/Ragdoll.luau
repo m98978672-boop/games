@@ -20,6 +20,8 @@ local Ragdoll = {}
 local rng = Random.new()
 local bodies = {}
 Ragdoll.bodies = bodies
+local cuts: { Model } = {} -- оторванные при жизни руки и ноги: лежат на земле до конца раунда
+Ragdoll.cuts = cuts
 local gears = setmetatable({}, { __mode = "k" }) -- тело → снаряжение и раны и к чему они пристёгнуты
 local copies: { [Model]: Model } = setmetatable({}, { __mode = "k" }) :: any -- боец → его тело
 
@@ -64,6 +66,72 @@ function Ragdoll.sever(ball: any, push: Vector3)
 	p1:ApplyAngularImpulse(rng:NextUnitVector() * p1.AssemblyMass * 9)
 	Audio.at(Sounds.Pop, p1.Position, { max = 60 })
 	Audio.at(Sounds.Bone, p1.Position, { max = 60 })
+end
+
+--[[
+	Живой боец потерял руку или ногу: цепочка деталей снимается с тела целиком и улетает окровавленной,
+	а на теле остаётся кулья. Части не удаляются в никуда — их ищут анимация, раны и подсказки, —
+	поэтому они просто переезжают в отдельную модель на земле. Возвращает имена суставов, которые
+	больше некому двигать: аниматор обязан их отпустить.
+]]
+function Ragdoll.cut(char: Model, name: string): { string }?
+	local part = char:FindFirstChild(name) :: BasePart?
+	local motor = part and part:FindFirstChildOfClass("Motor6D")
+	if not part or not motor or not motor.Part0 then
+		return nil
+	end
+	local p0 = motor.Part0 :: BasePart
+	local at0, at1 = motor.C0, motor.C1
+	-- всё, что держится на этой детали: голень со стопой, предплечье с кистью
+	local chain, here, names = { part }, { [part] = true }, {}
+	local i = 1
+	while i <= #chain do
+		for _, j in Rig.Joints do
+			if j.P0 == chain[i].Name then
+				local kid = char:FindFirstChild(j.P1) :: BasePart?
+				if kid and not here[kid] then
+					here[kid] = true
+					table.insert(chain, kid)
+				end
+				table.insert(names, j.Name)
+			end
+		end
+		i += 1
+	end
+	-- подсумки, обувь и одежда на этой цепи улетают вместе с ней
+	for _, d in char:GetChildren() do
+		local weld = d:IsA("BasePart") and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
+		if weld and here[weld.Part0] then
+			here[d] = true
+			table.insert(chain, d)
+		end
+	end
+	motor:Destroy()
+	table.insert(names, motor.Name)
+	local cut = Instance.new("Model")
+	cut.Name = "Cut"
+	cut.Parent = FX.Folder
+	for _, d in chain do
+		d.Parent = cut
+		if d:IsA("BasePart") then
+			d.CanCollide, d.CanQuery, d.CanTouch = true, false, false
+			d.CastShadow, d.Massless, d.Anchored = true, false, false
+			d.CollisionGroup = "Debris"
+		end
+	end
+	if #cuts > 16 then
+		table.remove(cuts, 1):Destroy()
+	end
+	table.insert(cuts, cut)
+	-- рваные срезы с обеих сторон: кулья на теле и кровь на улетевшей детали
+	Ragdoll.stump(p0, part, at0, at1, 0.7)
+	trail(part, 1.6)
+	local away = (part.Position - p0.Position).Unit * 0.6 + Vector3.new(0, 0.85, 0) + rng:NextUnitVector() * 0.35
+	part:ApplyImpulse(away * part.AssemblyMass * rng:NextNumber(24, 44))
+	part:ApplyAngularImpulse(rng:NextUnitVector() * part.AssemblyMass * 9)
+	Audio.at(Sounds.Pop, part.Position, { max = 70 })
+	Audio.at(Sounds.Impact.flesh, part.Position, { max = 70, min = 6 })
+	return names
 end
 
 local LIMIT = {
@@ -142,6 +210,23 @@ local awake: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local heldAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local watching: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+-- Уткнулся ли в землю: торс завален на бок и лежит низко. Мёртвый человек стоит
+-- только пока падает — закреплять его в вертикальной позе нельзя
+local function lying(body: Model): boolean
+	local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+	if not torso then
+		return true
+	end
+	if math.abs(torso.CFrame.UpVector.Y) > Config.Gore.Lie then
+		return false
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { body, FX.Folder }
+	local hit = workspace:Raycast(torso.Position + Vector3.new(0, 0.4, 0), Vector3.new(0, -6, 0), params)
+	return hit == nil or torso.Position.Y - hit.Position.Y < 2.1
+end
+
 local function settle(body: Model)
 	if watching[body] then
 		return
@@ -152,9 +237,24 @@ local function settle(body: Model)
 			task.wait(0.4)
 		end
 		watching[body] = nil
-		if body.Parent then
-			Ragdoll.pin(body)
+		if not body.Parent then
+			return
 		end
+		local until_ = body:GetAttribute("FallBy") or 0
+		if not lying(body) and os.clock() < until_ then -- ещё заваливается: даём долететь
+			local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+			if torso then
+				torso:ApplyImpulse(Vector3.new(torso.AssemblyLinearVelocity.X * -0.5, -6, torso.AssemblyLinearVelocity.Z * -0.5) * torso.AssemblyMass)
+				torso:ApplyAngularImpulse(Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * torso.AssemblyMass * 3)
+			end
+			awake[body] = os.clock() + 1.2
+			settle(body)
+			return
+		end
+		if not lying(body) then
+			Ragdoll.down(body) -- время вышло, а тело стоит: укладываем его сами
+		end
+		Ragdoll.pin(body)
 	end)
 end
 
@@ -197,6 +297,7 @@ function Ragdoll.make(char: Model, info)
 	end
 	body.Name = "Corpse"
 	body:SetAttribute("At", os.clock())
+	body:SetAttribute("FallBy", os.clock() + Config.Gore.Fall) -- за это время тело обязано улечься
 	body:SetAttribute("Fresh", true) -- в новом раунде тела уже не взять: сервер их забыл
 
 	local off = {}
@@ -425,6 +526,43 @@ function Ragdoll.make(char: Model, info)
 	return body
 end
 
+--[[
+	Тело так и не упало: укладываем его на землю. Плечи разведены, голова повёрнута,
+	ноги согнуты — как у того, кого убили стоящим и кого наконец отпустило.
+]]
+local REST = {
+	UpperTorso = CFrame.Angles(math.rad(88), 0, 0), LowerTorso = CFrame.Angles(math.rad(4), 0, math.rad(6)),
+	Head = CFrame.Angles(math.rad(84), 0, math.rad(18)),
+	RightUpperArm = CFrame.Angles(math.rad(24), 0, math.rad(74)), LeftUpperArm = CFrame.Angles(math.rad(14), 0, math.rad(-62)),
+	RightUpperLeg = CFrame.Angles(math.rad(80), 0, math.rad(12)), LeftUpperLeg = CFrame.Angles(math.rad(88), 0, math.rad(-8)),
+}
+
+function Ragdoll.down(body: Model)
+	local root = body:FindFirstChild("UpperTorso") :: BasePart?
+	if not root then
+		return
+	end
+	local probe = RaycastParams.new()
+	probe.FilterType = Enum.RaycastFilterType.Exclude
+	probe.FilterDescendantsInstances = { FX.Folder, body }
+	local on = workspace:Raycast(root.Position + Vector3.new(0, 0.6, 0), Vector3.new(0, -14, 0), probe)
+	local floor = on and on.Position.Y or root.Position.Y - 1.2
+	local turn = CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0)
+	local at = CFrame.new(root.Position.X, floor + 0.4, root.Position.Z) * turn
+	for name, cf in REST do
+		local part = body:FindFirstChild(name) :: BasePart?
+		if part then
+			part.CFrame = at * CFrame.new(0, -0.1, 0) * cf
+		end
+	end
+	for _, d in body:GetDescendants() do
+		if d:IsA("BasePart") and d ~= root and REST[d.Name] == nil then
+			d.CFrame = d.CFrame - Vector3.new(0, root.Position.Y - floor - 0.4, 0)
+		end
+	end
+end
+
+
 function Ragdoll.pin(body: Model)
 	if not body:GetAttribute("Pinned") then
 		body:SetAttribute("Pinned", true)
@@ -466,6 +604,38 @@ function Ragdoll.crush(pos: Vector3, r: number): { Model }
 	return out
 end
 
+--[[
+	Тело в живом матче лежит не вечно: спустя Config.Gore.Rot секунд оно гаснет и
+	исчезает. Иначе к концу раунда двор превращается в склеп, а слабое железо
+	начинает терять кадры на трупах, которых уже никто не видит.
+]]
+local fading: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+function Ragdoll.step(dt: number)
+	local now = os.clock()
+	for i = #bodies, 1, -1 do
+		local body = bodies[i]
+		if not body.Parent then
+			table.remove(bodies, i)
+		elseif now - (body:GetAttribute("At") or now) > Config.Gore.Rot then
+			local k = math.clamp((now - (body:GetAttribute("At") or now) - Config.Gore.Rot) / 4, 0, 1)
+			if k >= 1 then
+				table.remove(bodies, i)
+				body:Destroy()
+				fading[body] = nil
+			elseif k - (fading[body] :: any or 0) > 0.09 then
+				-- перекраска всего тела дорога, поэтому гасим ступенями по десятой
+				fading[body] = math.floor(k * 10) / 10
+				for _, d in body:GetDescendants() do
+					if d:IsA("BasePart") and d.Transparency < k then
+						d.Transparency = k
+					end
+				end
+			end
+		end
+	end
+end
+
 function Ragdoll.find(id: string): Model?
 	for i = #bodies, 1, -1 do
 		if bodies[i]:GetAttribute("Eid") == id and bodies[i]:GetAttribute("Fresh") then
@@ -501,8 +671,10 @@ Ragdoll.said = function(_text: string) end -- подпись ставит HUD
 
 function Ragdoll.clear()
 	table.clear(bodies)
+	table.clear(fading)
+	table.clear(cuts)
 	for _, body in FX.Folder:GetChildren() do
-		if body.Name == "Corpse" then
+		if body.Name == "Corpse" or body.Name == "Cut" then
 			body:Destroy()
 		end
 	end

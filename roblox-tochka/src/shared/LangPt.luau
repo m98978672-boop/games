@@ -538,6 +538,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Deite ou apoie o cano em algo plano. L: dobrar.",
 	["Витрина"] = "Vitrine",
 	["Любая карта"] = "Qualquer mapa",
+	["Выбрать все"] = "Selecionar todas",
 	["Крупнее"] = "Maior",
 	["Идут сейчас"] = "Em andamento",
 	["Пока ни одного матча"] = "Nenhuma partida ainda",

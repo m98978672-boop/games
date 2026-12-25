@@ -106,4 +106,124 @@ function Light.apply(l: any?, fade: number?)
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.2, 16, 2.8
 end
 
+
+--[[ ============================== ГЛАЗ ======================================
+	Свет как в жизни: яркость кадра — не свойство карты, а состояние глаза.
+	Человек выходит из подвала на солнце и первые секунды ничего не видит; в темноту
+	он прозревает медленно, минуты. Выстрел и взрыв выбеливают поле зрения, а ночью
+	цвет пропадает: глаз различает синий лучше красного (эффект Пуркинье). Всё это
+	считается здесь, потому что дешёвое: пять-шесть записей в Lighting за кадр, без
+	шейдеров и без чтения кадра.
+]]
+local CLEAR = Color3.fromRGB(255, 255, 255)
+local WARM = Color3.fromRGB(255, 244, 222) -- солнце в зените: тени холодные, свет тёплый
+local COLD = Color3.fromRGB(186, 208, 232)
+local adapted, want, glare, seen, dark = 1, 1, 0, 0, 0
+local gradeBase, raysBase, bloomBase, brightBase, expoBase = nil, 0, 0, 1, 0
+
+-- Насколько темно вокруг глаза: 0 — поле днём, 1 — подвал без фонаря. Ставит клиент
+function Light.watch(value: number)
+	dark = math.clamp(value, 0, 1)
+	seen = os.clock()
+end
+
+-- Вспышка: выстрел вблизи, взрыв, светошумовая. Дальше глаз слепнет сам, см. step
+function Light.glare(power: number)
+	glare = math.min(1.6, glare + power)
+end
+
+-- Сколько слепит прямо сейчас: на это можно, например, белить экран
+function Light.blinding(): number
+	return glare
+end
+
+-- Что карта уже попросила у Lighting: глаз считается от этих чисел, а не вместо них
+function Light.applyBase(l: any)
+	gradeBase = { Tint = l.Grade.Tint, Contrast = l.Grade.Contrast, Saturation = l.Grade.Saturation }
+	brightBase, expoBase = Lighting.Brightness or 1, Lighting.ExposureCompensation or 0
+	local rays, bloom = effect("SunRaysEffect", "Rays"), effect("BloomEffect", "Bloom")
+	raysBase, bloomBase = rays.Enabled ~= false and (rays.Intensity or 0) or 0, bloom.Enabled ~= false and (bloom.Intensity or 0) or 0
+end
+
+--[[
+	Пелена глаза поверх кадра. Затемнение по краям (виньетка) и белая пелена после
+	вспышки — единственное, чего Lighting не умеет, а глаз без этого выглядит как
+	рендер движка. Рисуется двумя рамками с радиальным градиентом: никаких шейдеров,
+	работает и на слабом железе.
+]]
+local eyeGui, vignette, whiteout
+local EDGE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.55, 0.02), NumberSequenceKeypoint.new(1, 0.62) })
+local HOLE = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 0) })
+
+function Light.eye(parent: Instance)
+	if eyeGui and eyeGui.Parent == parent then
+		return
+	end
+	if not parent then
+		return
+	end
+	eyeGui = Instance.new("ScreenGui")
+	eyeGui.Name = "Iris"
+	eyeGui.DisplayOrder, eyeGui.IgnoreGuiInset, eyeGui.ResetOnSpawn = 4, true, false
+	eyeGui.Parent = parent
+	local function veil(name: string, color: Color3, ramp: NumberSequence)
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		f.Size = UDim2.fromScale(1, 1)
+		f.Parent = eyeGui
+		local g = Instance.new("UIGradient")
+		g.Type = Enum.GradientType.Radial
+		g.Transparency = ramp
+		g.Parent = f
+		return f
+	end
+	vignette = veil("Vignette", Color3.fromRGB(6, 9, 14), EDGE)
+	whiteout = veil("Whiteout", Color3.fromRGB(238, 240, 244), HOLE)
+	whiteout.BackgroundTransparency = 1
+end
+
+-- Каждый кадр: глаз догоняет свет. К яркому привыкает быстро, к темноте — медленно
+function Light.step(dt: number)
+	if os.clock() - seen > 2.5 then
+		return -- клиент нас не кормит: значит, мы не в бою
+	end
+	want = dark
+	local up = if want < adapted then 6.5 else 0.9 -- из темноты на свет — почти мгновенно
+	adapted += (want - adapted) * math.min(1, dt * up)
+	glare = math.max(0, glare - dt * (1.6 + glare * 2.4)) -- вспышка гаснет за полсекунды
+	local night = math.clamp(dark, 0, 1)
+	-- выдержка: в темноте глаз открывает диафрагму, на свету прикрывает
+	Lighting.ExposureCompensation = expoBase + (1 - adapted) * 0.55 - glare * 0.35
+	Lighting.Brightness = math.clamp(brightBase * (0.82 + (1 - adapted) * 0.5 - glare * 0.12), 0.05, 2.4)
+	-- Fill: в подвале не чёрная яма, а синий полумрак — иначе на слабой графике всё сливается
+	if gradeBase then
+		local grade = effect("ColorCorrectionEffect", "Grade")
+		local lift = math.clamp((1 - adapted) * 0.5 + glare * 0.8, 0, 1)
+		grade.Brightness = math.clamp(-0.02 + (1 - adapted) * 0.14 + glare * 0.5, -0.12, 0.85)
+		-- ночью тёплый tint исчезает, синий остаётся; днём split-tone: тёплый свет, холодные тени
+		grade.TintColor = gradeBase.Tint:Lerp(COLD, night * 0.55):Lerp(CLEAR, glare * 0.75)
+		grade.Saturation = gradeBase.Saturation - night * 0.26 - glare * 0.4
+		grade.Contrast = math.clamp(gradeBase.Contrast + (1 - adapted) * 0.1 - glare * 0.25, -0.4, 0.9)
+	end
+	if eyeGui and eyeGui.Parent then -- пелена поверх кадра: виньетка и белизна после вспышки
+		vignette.BackgroundTransparency = math.clamp(1 - (0.45 + (1 - adapted) * 0.4 + glare * 0.3), 0, 1)
+		whiteout.BackgroundTransparency = math.clamp(1 - glare * 0.85, 0, 1)
+	end
+	if not lean then
+		effect("SunRaysEffect", "Rays").Intensity = raysBase * (0.7 + (1 - adapted) * 0.6) + glare * 0.25
+		local bloom = effect("BloomEffect", "Bloom")
+		bloom.Intensity = bloomBase * (1 + glare * 1.6) + night * 0.06
+		bloom.Threshold = 2.8 - glare * 1.4
+	end
+end
+
+-- База, от которой шаг считает глаз: apply отдаёт сюда то, что посчитал по карте
+local saved = Light.apply
+function Light.apply(l: any?, fade: number?)
+	saved(l, fade)
+	Light.applyBase(l or LOBBY_LIGHT)
+end
+
 return Light

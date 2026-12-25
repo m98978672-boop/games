@@ -538,6 +538,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Hinlegen oder den Lauf auf eine Fläche legen. L — einklappen.",
 	["Витрина"] = "Schaufenster",
 	["Любая карта"] = "Beliebige Karte",
+	["Выбрать все"] = "Alle auswählen",
 	["Крупнее"] = "Größer",
 	["Идут сейчас"] = "Laufen gerade",
 	["Пока ни одного матча"] = "Noch keine Matches",

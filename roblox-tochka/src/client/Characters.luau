@@ -93,6 +93,31 @@ local function bind(char: Model)
 	}
 	actors[char] = actor
 	Wounds.watch(char)
+	--[[
+		Оторванную конечность видно сразу: деталь улетает с тела, на её месте остаётся кулья.
+		Суставы улетевшей цепи аниматор отпускает — иначе нога продолжала бы шагать в воздухе.
+	]]
+	local cut = {}
+	local function maul(zone: string)
+		local part = char:GetAttribute("Lost_" .. zone)
+		if type(part) ~= "string" or part == "" or cut[zone] then
+			return
+		end
+		cut[zone] = true
+		local freed = Ragdoll.cut(char, part)
+		if freed then
+			for _, jn in freed do
+				actor.joints[jn] = nil
+			end
+			Audio.voice(char, "agony", 1) -- крик: отрывает конечность
+		end
+	end
+	for _, zone in { "ArmL", "ArmR", "LegL", "LegR" } do
+		maul(zone) -- боец мог потерять руку и до того, как мы его увидели
+		char:GetAttributeChangedSignal("Lost_" .. zone):Connect(function()
+			maul(zone)
+		end)
+	end
 	char:GetAttributeChangedSignal("ReloadAt"):Connect(function()
 		reloadSounds(actor)
 	end)
@@ -553,6 +578,7 @@ end
 
 local trimAt = 0
 function Characters.step(dt: number)
+	Ragdoll.step(dt)
 	Wounds.step(dt)
 	local eye = workspace.CurrentCamera.CFrame
 	local zoom = math.tan(math.rad(workspace.CurrentCamera.FieldOfView / 2)) / math.tan(math.rad(40))

@@ -174,6 +174,11 @@ function UI.screen(name: string, order: number, low: number?): (any, any)
 	return root, screen
 end
 
+-- Куда клиент кладёт свои экраны
+function UI.gui(): Instance
+	return gui
+end
+
 -- Во сколько раз корень экрана увеличен относительно 1080-го
 function UI.scale(root: any): number
 	return if roots[root] then roots[root].Scale else 1

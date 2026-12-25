@@ -545,6 +545,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Allongez-vous ou posez le canon à plat. L : replier.",
 	["Витрина"] = "Vitrine",
 	["Любая карта"] = "N'importe quelle carte",
+	["Выбрать все"] = "Tout sélectionner",
 	["Крупнее"] = "Plus grand",
 	["Идут сейчас"] = "En cours",
 	["Пока ни одного матча"] = "Aucune partie pour l'instant",

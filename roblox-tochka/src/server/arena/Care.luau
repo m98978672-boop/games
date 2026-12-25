@@ -272,7 +272,7 @@ local function stepUse(ent, now: number)
 		if use.kind == "Treat" then
 			mate.treater = nil
 			mark(mate, "Treated", "")
-			Damage.treat(mate, math.max(mate.hp, math.min(Med.Cap, mate.hp + Med.TreatHp)), 0.35)
+			Damage.treat(mate, math.max(mate.hp, math.min(Med.Cap, mate.hp + Med.TreatHp)), 0.35, true)
 			Damage.scare(mate, -0.35)
 		else
 			mate.out, mate.stable = nil, nil
@@ -281,7 +281,7 @@ local function stepUse(ent, now: number)
 			if mate.using then
 				Objective.stopUse(mate)
 			end
-			Damage.treat(mate, if medic then Med.ReviveHp else C.ReviveHp, if medic then 0.4 else 0.6)
+			Damage.treat(mate, if medic then Med.ReviveHp else C.ReviveHp, if medic then 0.4 else 0.6, medic)
 			mate.stress = math.max(mate.stress, if medic then 0.35 else 0.55)
 		end
 		ent.saves = (ent.saves or 0) + 1

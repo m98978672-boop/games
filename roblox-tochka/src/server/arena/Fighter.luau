@@ -134,8 +134,11 @@ function Fighter.hold(ent, id: string?, optic: string?, skin: string?)
 	end
 	ent.points = GunModels.points(id or "")
 	if id then
-		local gun = GunModels.world(id, optic, skin)
 		local hand = char:FindFirstChild("RightHand") :: BasePart
+		if not hand then
+			return -- нечем держать: правая рука оторвана, оружие бойцу не видят
+		end
+		local gun = GunModels.world(id, optic, skin)
 		local handle = gun.PrimaryPart :: BasePart
 		-- Кисть стоит в точке хвата, значит оружие — это «кисть, повёрнутая обратно»
 		local grip = CFrame.new(ent.points.right) * Pose.HandRight

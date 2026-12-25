@@ -4,6 +4,9 @@
 	добавляется то, что есть у настоящей вывески: рамка, поля, выгоревшая краска и потёки.
 ]]
 local Signs = {}
+-- краска мажет сама по себе: свой источник случайности, чтобы не сбивать
+-- броски игрового math.random (взрыв, дроп, проверка попаданий)
+local paint = Random.new(4242)
 local MOST = 100 -- самая крупная буква, точек
 local FILL = 0.74 -- доля высоты щита под строки
 
@@ -77,6 +80,115 @@ function Signs.dress(model: Instance)
 			local part = d.Parent
 			if label and part and part:IsA("BasePart") then
 				dress(part, d, label)
+			end
+		end
+	end
+end
+--[[
+	Граффити на точках. Букву «А» и «Б» видно через весь двор и без планшета: краска
+	залита крупно на полу, плюс след на ближайшей стене — так сразу понятно, где плечо,
+	когда вокруг пыль, дым и чужие спины. Детали-носители тонкие и без коллизий: пули их
+	не замечают,сеть для ботов не перестраивается.
+]]
+local SITES = { { "SiteA", "А", Color3.fromRGB(198, 66, 44) }, { "SiteB", "Б", Color3.fromRGB(64, 128, 172) } }
+local FONTS = { Enum.Font.GothamBlack, Enum.Font.Bangers }
+
+local function carrier(name: string, cf: CFrame, size: Vector3, parent: Instance): BasePart
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.Material = Enum.Material.Concrete
+	p.Size = size
+	p.CFrame = cf
+	p.Parent = parent
+	return p
+end
+
+-- Баллончик делает букву не идеальной: слой краски чуть развернут и размыт по краям
+local function spray(part: BasePart, face: Enum.NormalId, letter: string, ink: Color3, tilt: number, dots: number)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.BackgroundTransparency = 1
+	gui.AlwaysOnTop = false
+	gui.Transparency = 0.12
+	gui.Rotation = tilt
+	gui.PixelsPerStud = dots
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = FONTS[paint:NextInteger(1, #FONTS)]
+	label.Text = letter
+	label.TextColor3 = ink
+	label.TextTransparency = 0.08
+	label.TextStrokeColor3 = ink:Lerp(Color3.new(0, 0, 0), 0.55)
+	label.TextStrokeTransparency = 0.42
+	label.Parent = gui
+	dress(part, gui, label)
+	return gui
+end
+
+local function faceOf(normal: Vector3, part: BasePart): Enum.NormalId?
+	local axes = {
+		{ part.CFrame.RightVector, Enum.NormalId.Right }, { -part.CFrame.RightVector, Enum.NormalId.Left },
+		{ part.CFrame.LookVector, Enum.NormalId.Front }, { -part.CFrame.LookVector, Enum.NormalId.Back },
+		{ part.CFrame.UpVector, Enum.NormalId.Top }, { -part.CFrame.UpVector, Enum.NormalId.Bottom },
+	}
+	local best, dot = nil, 0.6
+	for _, pair in axes do
+		local k = normal:Dot(pair[1])
+		if k > dot then
+			dot, best = k, pair[2]
+		end
+	end
+	return best
+end
+
+function Signs.sites(root: Instance, zones: { [string]: { cf: CFrame, size: Vector3 } })
+	if not root or not zones then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { root:FindFirstChild("Paint") or root }
+	local board = root:FindFirstChild("Paint") :: Folder?
+	if not board then
+		board = Instance.new("Folder")
+		board.Name = "Paint"
+		board.Parent = root
+	end
+	for _, site in SITES do
+		local zone = zones[site[1]]
+		if zone then
+			local at, span = zone.cf.Position, math.max(zone.size.X, zone.size.Z)
+			-- плита краски на полу
+			local floor = workspace:Raycast(at + Vector3.new(0, math.min(8, zone.size.Y * 0.5), 0), Vector3.new(0, -zone.size.Y - 10, 0), params)
+			if floor then
+				local wide = math.clamp(math.min(zone.size.X, zone.size.Z) * 0.55, 2.4, 6.5)
+				local plate = carrier(site[1] .. "Floor", CFrame.new(floor.Position + Vector3.new(0, 0.03, 0)) * CFrame.Angles(0, math.rad(paint:NextInteger(-24, 24)), 0),
+					Vector3.new(wide, 0.05, wide), board)
+				spray(plate, Enum.NormalId.Top, site[2], site[3], paint:NextInteger(-7, 7), 26)
+			end
+			-- и такая же буква на стене, куда точка упирается
+			for _, dir in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+				local wall = workspace:Raycast(at, dir * (span * 0.5 + 9), params)
+				if wall and math.abs(wall.Normal.Y) < 0.25 then
+					local up = wall.Normal:Cross(Vector3.yAxis)
+					if up.Magnitude < 0.2 then
+						continue
+					end
+					local high = math.clamp(math.min(zone.size.X, zone.size.Z) * 0.42, 1.8, 4.5)
+					local face = faceOf(wall.Normal, wall.Instance)
+					local plate = carrier(site[1] .. "Wall",
+						CFrame.lookAt(wall.Position + wall.Normal * 0.06, wall.Position + wall.Normal * 0.2, Vector3.yAxis),
+						Vector3.new(0.05, high, high), board)
+					if face then
+						spray(plate, face, site[2], site[3], paint:NextInteger(-9, 9), 30)
+					end
+					break
+				end
 			end
 		end
 	end

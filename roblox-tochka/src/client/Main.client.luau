@@ -408,6 +408,23 @@ Torch.start()
 Caller.start()
 State.start()
 
+local gloom = RaycastParams.new()
+gloom.FilterType = Enum.RaycastFilterType.Exclude
+local function seen(map: any, k: number): number
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return 0
+	end
+	if not gloom.FilterDescendantsInstances then
+		gloom.FilterDescendantsInstances = { FX.Folder, State.match }
+	end
+	local night = if map then Light.gloom(map.Light.ClockTime, k) * Config.Night.Look else 0
+	local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 20, 0), gloom)
+	local shade = if roof then 0.3 else 1 -- под перекрытием темно даже в полдень
+	local lamp = Lights.around()
+	return math.clamp(1 - ((1 - night) * shade + lamp * 0.55), 0, 1)
+end
+
 -- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
 local lit: string? = nil
 local litK, litAt = 0, 0
@@ -419,8 +436,16 @@ local function stepLight()
 	if id ~= lit or k ~= litK and (os.clock() > litAt or k == 0) then
 		lit, litK, litAt = id, k, os.clock() + 0.25
 		Light.apply(map and map.Light, if map then k else nil)
+		Light.eye(UI.gui())
+		Light.watch(seen(map, k))
 	end
 end
+
+--[[
+	Насколько темно вокруг глаз, как их понимает человек: ночь карты, крыша над
+	головой и свет ближайшей лампы. Привыкание к темноте и белизна после вспышки
+	считает уже сам Light.
+]]
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
 local waited = 0
@@ -474,6 +499,7 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	Menu.step(dt)
 	Weather.step(dt)
 	stepLight()
+	Light.step(dt)
 	Lights.step(if State.menu then workspace:FindFirstChild("Lobby") else State.map())
 	if not State.menu then
 		Water.step(State.map())

@@ -464,6 +464,7 @@ local function playRound(mode: string, round: number)
 		end
 	end
 
+	local givenUp = Objective.yielded ~= nil -- раунд отдали без боя: тянуть итог незачем
 	Objective.live = false
 	Damage.Active = false
 	Drones.clear()
@@ -491,8 +492,9 @@ local function playRound(mode: string, round: number)
 	showScore()
 	state:SetAttribute("Winner", winner)
 	state:SetAttribute("Reason", reason)
-	setPhase("RoundEnd", M.RoundEndTime)
-	local stop = os.clock() + M.RoundEndTime
+	local rest = if givenUp then math.min(M.RoundEndTime, 2) else M.RoundEndTime
+	setPhase("RoundEnd", rest)
+	local stop = os.clock() + rest
 	while os.clock() < stop and not again do
 		task.wait(0.1)
 	end

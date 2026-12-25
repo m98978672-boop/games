@@ -48,6 +48,14 @@ local RULES = {
 		title = "Сломаны рёбра", text = "Не бегите: обломок проткнёт лёгкое. Тугая повязка (H) снимет половину боли." },
 	{ key = "break", times = 3, when = function() return math.max(State.attr("BreakLegL"), State.attr("BreakLegR"), State.attr("BreakArmL"), State.attr("BreakArmR")) == 1 end,
 		title = "Перелом", text = "Бинт поставит шину и снимет половину боли. Полностью кость до конца раунда не срастётся." },
+	{ key = "maul", times = 3, red = true, when = function(char)
+		local lost = char and char:GetAttribute("Lost_LegL") or ""
+		local other = char and char:GetAttribute("Lost_LegR") or ""
+		return (type(lost) == "string" and lost ~= "") or (type(other) == "string" and other ~= "")
+	end,
+		title = "Нога оторвана", text = "На одной ноге далеко не убежать. Перевяжитесь (H): кулья кровит без остановки, пока вы не встали." },
+	{ key = "maulArm", times = 3, red = true, when = function(char) return (char and char:GetAttribute("Lost_ArmR") or "") ~= "" end,
+		title = "Рука оторвана", text = "Оружие ушло вместе с рукой: стрелять и перезаряжать нечем. Лечит только перевязка, рука не вернётся до конца раунда." },
 	{ key = "leg", times = 3, when = function(char) return Vitals.isLimping(char) and not Vitals.isDown(char) end,
 		title = "Ранена нога", text = "Бежать нельзя. Перевязка поможет." },
 	{ key = "arm", times = 3, when = function(char) return math.max(State.attr("ArmL"), State.attr("ArmR")) > 0.3 end,

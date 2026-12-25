@@ -538,6 +538,7 @@ return {
 	["Лягте или обоприте ствол о ровную поверхность. L — сложить."] = "Połóż się lub oprzyj lufę o płaską powierzchnię. L — złóż.",
 	["Витрина"] = "Witryna",
 	["Любая карта"] = "Dowolna mapa",
+	["Выбрать все"] = "Wybierz wszystkie",
 	["Крупнее"] = "Większe",
 	["Идут сейчас"] = "Trwają teraz",
 	["Пока ни одного матча"] = "Na razie brak meczów",

@@ -233,6 +233,7 @@ function World.load(id: string)
 	end
 	calmLamps(model)
 	Signs.dress(model)
+	Signs.sites(model, World.zones) -- точки размечены краской: буква на полу и на стене
 	clock = Maps.get(id).Light.ClockTime
 	table.clear(lights)
 	for _, d in model:GetDescendants() do

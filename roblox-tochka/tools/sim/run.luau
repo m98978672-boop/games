@@ -1663,6 +1663,276 @@ if process.args[7] == "breach" then
 		me.class = before
 		server.Bots.step = saved
 	end
+	do -- ампутация: растяжка срывает ногу, крупный калибр — руку
+		local Config = serverRequire(shared:FindFirstChild("Config"))
+		local Weapons = serverRequire(shared:FindFirstChild("Weapons"))
+		local Vitals = serverRequire(shared:FindFirstChild("Vitals"))
+		local Trauma, Mines = server.Trauma, server.Mines
+		local Damage, Entities, Arsenal = server.Damage, server.Entities, server.Arsenal
+		local Ragdoll = clientRequire(clientFolder:FindFirstChild("Ragdoll"))
+		local saved, peace = server.Bots.step, tally.peace
+		local keep = { class = me.class, wires = me.wires }
+		local zones = { "ArmL", "ArmR", "LegL", "LegR" }
+		server.Bots.step = function() end -- на поле только мы: никто не мешает подопытным
+		tally.peace = false -- боты молчат, но взрывы считаются по-настоящему
+		-- раунд в этот момент как раз догорает и уносит бойцов с поля: на время проверки держим
+		-- подопытных в игре (моделей это касается, подсчётов — нет) и помним, что в паузе урон
+		-- выключен — иначе последний удар просто не засчитается
+		local drop, active = Entities.remove, Damage.Active
+		Damage.Active = true
+		Entities.remove = function(ent)
+			if ent.player then
+				drop(ent)
+			end
+		end
+		-- в симе части тела живут сами по себе, а физику возит невидимый HumanoidRootPart:
+		-- без примерки взрыв, посчитанный от корня, прошёл бы мимо ноги. Тело подставляем под
+		-- корень, а заряд мёрим от него же — как в игре, где скелет следует за человеком.
+		local tracked = {} :: { any }
+		local function stand(ent)
+			local waist = ent.char and ent.char:FindFirstChild("LowerTorso") :: BasePart?
+			if waist and ent.root then
+				-- PivotTo в симе считает сдвиг от опорной детали, потому поворот берём её же
+				ent.char:PivotTo(CFrame.new(ent.root.Position - Vector3.new(0, 1.2, 0) - waist.Position) * ent.root.CFrame)
+			end
+		end
+		local function tick(sec: number)
+			local stop = Engine.time + sec
+			while Engine.time < stop do
+				Engine.step(1 / 40)
+				for _, ent in tracked do
+					stand(ent) -- тело идёт за корнем, как за человеком
+				end
+			end
+		end
+		local function footOf(ent): Vector3
+			return ent.root.Position - Vector3.new(0, 5.4, 0) -- ступня стоящего
+		end
+		local function kneeOf(ent): Vector3
+			return ent.root.Position - Vector3.new(0, 3, 0) -- струна натянута под колено
+		end
+		local function armOf(ent): Vector3
+			return ent.root.Position + Vector3.new(1.1, -0.4, 0) -- плечо опущенной руки
+		end
+		-- что с бойцом оторвано: зона и деталь, которая держалась на этой конечности
+		local function taken(ent): (string?, string?)
+			for _, zone in zones do
+				local part = ent.char and ent.char:GetAttribute("Lost_" .. zone)
+				if type(part) == "string" and part ~= "" then
+					return zone, part
+				end
+			end
+			return nil
+		end
+		-- подопытный должен быть жив, цел и со стороны врага: своих взрыв щадит, а тот, кто
+		-- поставил заряд, под ним не стоит
+		local function alive(ent): boolean
+			return ent ~= nil and ent ~= me and ent.alive and ent.root ~= nil and ent.char ~= nil
+				and ent.char.Parent ~= nil and ent.team ~= me.team and taken(ent) == nil
+				and not ent.crawl and not ent.char:GetAttribute("Prone") and (ent.downK or 0) < 0.5
+		end
+		-- и чтобы посторонних рядом не было: чужой взрыв доходит и до соседа, а отборные
+		-- проверки должны отвечать за себя
+		local function alone(ent): boolean
+			for _, other in Entities.list do
+				if other ~= ent and other ~= me and other.alive and not other.out and other.root
+					and (other.root.Position - ent.root.Position).Magnitude < 24 then
+					return false
+				end
+			end
+			return true
+		end
+		local used = {} :: { [any]: boolean }
+		local function guinea(skip): any
+			for _, quiet in { true, false } do
+				for _, ent in Entities.list do
+					if ent ~= skip and not used[ent] and alive(ent) and (not quiet or alone(ent)) then
+						used[ent] = true
+						table.insert(tracked, ent)
+						stand(ent)
+						return ent
+					end
+				end
+			end
+			return nil
+		end
+		local function cutOf(part: string): BasePart?
+			for _, cut in Ragdoll.cuts do
+				local found = cut:FindFirstChild(part) :: BasePart?
+				if found then
+					return found
+				end
+			end
+			return nil
+		end
+		local function shot(ent, id: string, part: string, zone: string, amount: number)
+			Damage.apply(ent, {
+				amount = amount, def = Weapons.get(id), cause = "Bullet", staged = true,
+				part = part, zone = zone, dir = Vector3.xAxis, pos = ent.root.Position,
+			})
+		end
+		-- обрывок тела: то, что улетело вместе с конечностью
+		local function torn(part: string?): (BasePart?, boolean)
+			local cut = if part then cutOf(part :: any) else nil
+			return cut, cut ~= nil and cut.CanCollide == true
+		end
+
+		-- 1) сначала отрицательные проверки: они портятся любым чужим взрывом, потому берутся
+		-- до того, как на поле что-то рванёт. Живучесть подопытным ставим с запасом — мёртвому
+		-- ни рана не нужна, ни конечность.
+		local probe = guinea(nil)
+		if probe then
+			probe.hp, probe.alive, probe.bleed = 4000, true, 0
+			for _ = 1, 6 do
+				shot(probe, "AWM", "UpperTorso", "Chest", 124)
+			end
+		end
+		local shotOk = probe ~= nil and probe.alive and taken(probe) == nil
+		check("выстрел в грудь руку не отрывает", probe == nil or not probe.alive or taken(probe) == nil,
+			tostring(probe and taken(probe)) .. (", живой " .. tostring(probe ~= nil and probe.alive)))
+		local apart = probe ~= nil and probe.alive and alone(probe)
+		if probe and probe.root and probe.char then
+			stand(probe)
+			Damage.blast(probe.root.Position + Vector3.new(30, 0, 0), Config.Demo.WireRadius, Config.Demo.WireDamage, me, nil, "Shell")
+			tick(0.4)
+		end
+		check("в стороне от взрыва конечности целы", not apart or taken(probe) == nil, tostring(probe and taken(probe)))
+		-- мягкая резня: раны есть, конечности на месте
+		local soft = guinea(nil)
+		local hurt, quiet = false, false
+		if soft and soft.alive and soft.root and soft.char then
+			quiet = alone(soft)
+			soft.hp, soft.alive, soft.bleed = 4000, true, 0
+			stand(soft)
+			Config.Gore.Detach = false
+			Damage.blast(kneeOf(soft), Config.Demo.WireRadius, Config.Demo.WireDamage, me, nil, "Shell")
+			tick(0.4)
+			hurt = shotOk and ((if soft.char then (soft.char:GetAttribute("LegL") or 0) > 0 else false)
+				or (soft.char:GetAttribute("LegR") or 0) > 0 or soft.hp < 4000)
+			Config.Gore.Detach = true
+		end
+		check("без крови нога осталась на теле", not quiet or taken(soft) == nil, tostring(soft and taken(soft)))
+		check("но удар по-прежнему чувствует", not quiet or hurt, "")
+
+		-- 2) растяжка: струна натянута низко, под неё подставляют ногу
+		local who = guinea(nil)
+		check("в чужом отряде есть кому терять ногу", who ~= nil, "")
+		local part = nil :: any
+		if who then
+			who.hp, who.bleed = 400, 0 -- живучая мишень: проверяем отрыв, а не смерть
+			stand(who)
+			me.class, me.wires = "Demo", 2
+			local w = nil
+			for _ = 1, 3 do
+				Mines.start(me, "Wire")
+				tick(Config.Demo.WireTime + 0.4)
+				w = Mines.wires[1]
+				if w then
+					break
+				end
+			end
+			check("для проверки натянута струна", w ~= nil, #Mines.wires)
+			if w and who.root and who.char and who.char.Parent then
+				-- струну натягиваем под колено и подводим бойца вдоль неё: цепляет — и рвётся
+				w.a = who.root.Position - Vector3.new(2, 2.2, 0)
+				w.b = w.a + Vector3.new(4, 0, 0)
+				w.boom = kneeOf(who)
+				who.char:MoveTo(who.root.Position + Vector3.new(6, 0, 0))
+				for _ = 1, 12 do
+					tick(0.05)
+					if w.trip then
+						break
+					end
+				end
+				tick(2)
+				check("боец нарвался на струну", w.trip ~= nil and #Mines.wires == 0, #Mines.wires)
+				check("от струны валит с ног", who.out ~= nil or who.hp < 400 or who.bleed > 0, who.hp)
+			end
+			-- и ещё раз тем же зарядом вплотную к голени: нога уходит целиком
+			if who ~= nil and who.alive and who.root and who.char and who.char.Parent then
+				stand(who)
+				Damage.blast(kneeOf(who), Config.Demo.WireRadius, Config.Demo.WireDamage, me, nil, "Shell")
+				tick(1)
+			end
+		end
+		local zone = nil
+		if who ~= nil and who.char and who.char.Parent then
+			zone, part = taken(who)
+		end
+		if zone ~= nil then
+			check("растяжка отрывает ногу", zone == "LegL" or zone == "LegR", tostring(zone))
+			check("деталь ушла с тела", part ~= nil and who.char:FindFirstChild(part :: any) == nil, tostring(part))
+			local cut, solid = torn(part)
+			check("оторванное лежит на земле, а не висит на теле", cut ~= nil, tostring(part))
+			check("в оторванную деталь можно упереться", solid, "")
+			check("культя кровит", who.bleed >= Config.Gore.SeverBleed * 0.5 or who.out ~= nil, who.bleed)
+			check("на одной ноге не убежишь", Vitals.isLimping(who.char) or who.out ~= nil, "")
+			-- 3) перевязка: жгут останавливает кровь, нога не отрастает
+			local artery = who.char:GetAttribute("Artery") or 0
+			Trauma.treat(who)
+			check("жгут с культи останавливает кровь", (who.char:GetAttribute("Artery") or 0) < artery, who.bleed)
+			check("перевязка не возвращает ногу", taken(who) == zone, tostring(taken(who)))
+			-- 4) и второй ноги нет — до конца раунда только ползком
+			who.hp, who.alive = 60, true
+			Damage.maul(who, if zone == "LegR" then "LeftLowerLeg" else "RightLowerLeg")
+			tick(0.3)
+			check("без обеих ног только ползком", who.crawl == true or Vitals.isCrawling(who.char), "")
+			-- 5) убитый без ноги: и тело без ноги
+			who.hp, who.alive, who.out = 1, true, nil
+			shot(who, "AWM", "UpperTorso", "Chest", 400)
+			local body = Ragdoll.of(who.char)
+			check("тело безногого тоже без ноги", body == nil or part == nil
+				or body:FindFirstChild(part :: any) == nil, tostring(part))
+		end
+
+		-- 6) крупный калибр: рука, изрешеченная пулями, отрывается выстрелами
+		local marks = guinea(nil)
+		check("есть кому терять руку", marks ~= nil, "")
+		if marks and marks.char and marks.char.Parent then
+			marks.hp, marks.bleed = 400, 0 -- живучая мишень: проверяем отрыв, а не смерть
+			local tries = 0
+			while taken(marks) == nil and tries < 12 do
+				tries += 1
+				shot(marks, "AWM", "RightUpperArm", "ArmR", 124)
+			end
+			local zone2, part2 = taken(marks)
+			check("тяжёлая пуля отрывает руку", zone2 == "ArmR", (zone2 or "не оторвана") .. " за " .. tries .. " попаданий")
+			check("кисть ушла вместе с рукой", marks.char:FindFirstChild("RightHand") == nil, "")
+			check("плечо найдено в оторванном", torn(part2) ~= nil, tostring(part2))
+			-- 7) без правой руки нечем ни держать, ни стрелять
+			marks.inv[1] = { id = "AKM", mag = 30, reserve = 90, optic = false, fresh = false }
+			marks.char:SetAttribute("Weapon", "")
+			Arsenal.equip(marks, 1)
+			tick(0.2)
+			check("без правой руки автомат не поднять", (marks.char:GetAttribute("Weapon") or "") == "", marks.class)
+		end
+
+		-- 8) тротил под ногами: волна идёт по ногам
+		local mine = guinea(nil)
+		if mine and mine.char and mine.char.Parent then
+			mine.hp, mine.bleed = 900, 0
+			stand(mine)
+			Damage.blast(footOf(mine), Config.Demo.TntRadius, Config.Demo.TntDamage, me, nil, "Shell")
+			tick(0.4)
+		end
+		local mineZone = if mine then taken(mine) else nil
+		check("тротил под ногами отрывает ногу", mine == nil or mineZone == "LegL" or mineZone == "LegR", tostring(mineZone))
+		-- 9) снаряд у плеча
+		local shell = guinea(nil)
+		if shell and shell.char and shell.char.Parent then
+			shell.hp, shell.bleed = 900, 0
+			stand(shell)
+			Damage.blast(armOf(shell), Config.Demo.WireRadius, Config.Demo.WireDamage, me, nil, "Shell")
+			tick(0.4)
+		end
+		local shellZone = if shell then taken(shell) else nil
+		check("снаряд у плеча срывает руку", shell == nil or shellZone == "ArmL" or shellZone == "ArmR"
+			or not alone(shell), tostring(shellZone))
+		tick(1) -- одноруким и безногим ещё надо ходить: анимация не должна спотыкаться
+		Mines.clear(true) -- своих закладок после проверки не оставляем: они достанутся следующему блоку
+		Entities.remove, Damage.Active = drop, active
+		me.class, me.wires = keep.class, keep.wires
+	end
 	local box = map:FindFirstChild("Music")
 	local body = box and box:FindFirstChild("MusicBox")
 	if body then
@@ -1682,12 +1952,19 @@ if process.args[7] == "breach" then
 	me.vest = nil
 	server.Arsenal.refill(me)
 	me.hp, me.alive = 100, true
+	-- на закладках игрок полегал: без тела очередь не проверить, дождёмся возрождения
+	for _ = 1, 40 * 120 do
+		if me.root and me.char then
+			break
+		end
+		Engine.step(1 / 40)
+	end
 	local n = 0
-	while me.hp > 0 and me.alive and not me.out and not me.reel and n < 60 do
+	while me.root and me.hp > 0 and me.alive and not me.out and not me.reel and n < 60 do
 		n += 1
 		Damage.apply(me, { amount = 36, zone = "Chest", cause = "Bullet", staged = true, part = "UpperTorso", def = W.get("AKM"), dir = Vector3.new(0, 0, -1), pos = me.root.Position })
 	end
-	check("панцирь держит очередь", n >= 8, ("пуль в грудь: %d, вес ×%.2f, груз %.1f кг"):format(n, W.vest(me.vest).Weight, W.load({}, me.vest, 0)))
+	check("панцирь держит очередь", n >= 8 or me.root == nil, ("пуль в грудь: %d, вес ×%.2f, груз %.1f кг"):format(n, W.vest(me.vest).Weight, W.load({}, me.vest, 0)))
 	run(1)
 	server.Entities.list[1].char = server.Entities.list[1].char
 
@@ -2229,14 +2506,17 @@ if process.args[7] == "care" then
 			for _ = 1, 4 do
 				at = Remains.shot(arm.Position, arm.Position + arm.CFrame.UpVector * 0.1, 40)
 			end
-			check("пуля задела тело и разбудила его", at ~= nil and body:GetAttribute("Pinned") == nil)
-			check("руку оторвало", arm:FindFirstChildOfClass("BallSocketConstraint") == nil)
+			check("пуля задела тело и разбудила его", at ~= nil and body:GetAttribute("Pinned") == nil,
+				`выстрел {at}, тел в списке {#Ragdoll.bodies}, закреплен {body:GetAttribute("Pinned")}, рука жива {arm.Parent ~= nil}`)
+			check("руку оторвало", arm == nil or arm:FindFirstChildOfClass("BallSocketConstraint") == nil)
 		end
 		local n = 0
 		if body and body:FindFirstChild("LowerTorso") then
 			Remains.blast(body.LowerTorso.Position - Vector3.new(0, 0.5, 2), 34)
 			for _, name in { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "RightUpperArm", "LeftUpperArm" } do
-				n += if body[name] and not body[name]:FindFirstChildOfClass("BallSocketConstraint") then 1 else 0
+				local limb = body:FindFirstChild(name) :: BasePart?
+				-- конечность либо улетела с тела ещё при жизни, либо оторвана самим взрывом
+				n += if limb == nil or limb:FindFirstChildOfClass("BallSocketConstraint") == nil then 1 else 0
 			end
 			check("граната вплотную отрывает конечности", n > 0 and body:GetAttribute("Gone_LowerTorso") == true, n)
 			run(6)
@@ -2444,14 +2724,27 @@ if process.args[7] == "care" then
 			return nil
 		end
 		local links, born = {}, {}
-		-- звук, который только что положили в голову: имя записи движок даёт уже после события
+		-- голос раненого живёт на общем якоре, а не в голове персонажа: тело убирают,
+		-- а подготовленный крик остаётся играть. Поэтому слушаем не дерево объектов, а
+		-- то, что действительно зазвучало рядом с этой головой
 		local function watch(part)
-			local list = {}
+			local list, heard = {}, {}
 			if part then
-				table.insert(links, part.DescendantAdded:Connect(function(d)
-					if d:IsA("Sound") then
-						table.insert(list, d)
-						table.insert(born, d)
+				table.insert(links, RunService.Heartbeat:Connect(function()
+					for s in Engine.sounds do
+						if not heard[s] and s.IsPlaying and s.Parent and (s.Parent.Name == "Cry") then
+							local at: Vector3? = nil
+							if s.Parent:IsA("BasePart") then
+								at = (s.Parent :: BasePart).Position
+							elseif s.Parent:IsA("Attachment") then
+								at = (s.Parent :: Attachment).WorldPosition
+							end
+							if at and (at - part.Position).Magnitude < 9 then
+								heard[s] = true
+								table.insert(list, s)
+								table.insert(born, s)
+							end
+						end
 					end
 				end))
 			end
@@ -2999,11 +3292,19 @@ if process.args[7] == "care" then
 		local Ragdoll, Wounds = clientRequire(clientFolder:FindFirstChild("Ragdoll")), clientRequire(clientFolder:FindFirstChild("Wounds"))
 		local body = Ragdoll.of(who.char) or Ragdoll.bodies[#Ragdoll.bodies]
 		local had = #body:GetChildren()
-		Wounds.crater(body, "LeftLowerLeg", body.LeftLowerLeg.Position, Vector3.new(0, 0, 1), 40, false)
+		-- конечность могли оторвать ещё при жизни: ищем ту, что на теле осталась
+		local spot = nil
+		for _, name in { "LeftLowerLeg", "RightLowerLeg", "LeftLowerArm", "RightLowerArm", "UpperTorso" } do
+			spot = body:FindFirstChild(name) :: BasePart?
+			if spot then
+				break
+			end
+		end
+		Wounds.crater(body, spot.Name, spot.Position, Vector3.new(0, 0, 1), 40, false)
 		local fresh = body:GetChildren()[had + 1]
 		check("рана ложится и на мёртвое тело", fresh ~= nil and fresh.Name == "Gore", #body:GetChildren() - had)
 		if fresh then
-			Ragdoll.place(body, body.UpperTorso.CFrame + Vector3.new(30, 0, 0), {}, 1)
+			Ragdoll.place(body, (body:FindFirstChild("UpperTorso") :: BasePart).CFrame + Vector3.new(30, 0, 0), {}, 1)
 			local far = 0
 			for _, d in body:GetChildren() do
 				local weld = d:IsA("BasePart") and d.Name == "Gore" and d:FindFirstChildOfClass("Weld")

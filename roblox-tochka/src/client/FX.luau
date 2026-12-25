@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Light = require(Shared.Light)
 local Sounds = require(Shared.Sounds)
 local Nade = require(Shared.Nade)
 local State = require(script.Parent.State)
@@ -72,8 +73,40 @@ local function ring(count: number, name: string)
 	end
 end
 
-local nextHole = ring(260, "Hole")
 local nextSplat = ring(300, "Splat")
+-- пробоины, потёки и следы живут в своих кольцах: у каждой детали есть пара, по которой
+-- считаем, насколько её разглядеть издалека и сколько ей осталось до высыхания
+local holes, holeAt, holeBase = {}, 0, {}
+local rims, rimAt = {}, 0
+local prints, printAt, printDry, printWet = {}, 0, {}, {}
+local function holeSlot(): (Part, number)
+	holeAt = holeAt % 260 + 1
+	local p = holes[holeAt]
+	if not p then
+		p = newPart("Hole")
+		holes[holeAt] = p
+	end
+	return p, holeAt
+end
+local function rimSlot(): Part
+	rimAt = rimAt % 260 + 1
+	local p = rims[rimAt]
+	if not p then
+		p = newPart("HoleRim")
+		rims[rimAt] = p
+	end
+	return p
+end
+local nextHoleRim = rimSlot
+local function printSlot(): (Part, number)
+	printAt = printAt % 140 + 1
+	local p = prints[printAt]
+	if not p then
+		p = newPart("Print")
+		prints[printAt] = p
+	end
+	return p, printAt
+end
 
 local function onSurface(pos: Vector3, normal: Vector3): CFrame
 	local up = if math.abs(normal.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
@@ -87,12 +120,21 @@ local function tooFar(pos: Vector3): boolean
 end
 
 function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number)
-	local p = nextHole()
-	p.Size = Vector3.new(size, size, 0.03)
-	p.Color = color
-	p.Material = Enum.Material.SmoothPlastic
+	local p, at = holeSlot()
+	holeBase[at] = size
+	-- воронка от пули — это кратер, а не плоская точка: у него есть тёмное дно и светлый
+	-- ободок, потому край даёт блик и пробоину видно даже через полкарты
+	p.Size = Vector3.new(size, size, 0.05)
+	p.Color = color:Lerp(Color3.new(0.04, 0.04, 0.05), 0.35)
+	p.Material = Enum.Material.Slate
 	p.Transparency = 0
-	p.CFrame = onSurface(pos + normal * 0.005, normal)
+	p.CFrame = onSurface(pos + normal * 0.012, normal)
+	local rim = nextHoleRim()
+	rim.Size = Vector3.new(size * 2.1, size * 2.1, 0.03)
+	rim.Color = color:Lerp(Color3.new(1, 1, 1), 0.42)
+	rim.Material = Enum.Material.Slate
+	rim.Transparency = 0.45
+	rim.CFrame = onSurface(pos + normal * 0.004, normal)
 end
 
 -- Пятно крови. part — деталь, на которую легло: за её край не выходит, а что перехлестнуло, ложится на соседнюю сторону
@@ -324,6 +366,7 @@ local turn = false
 
 function FX.step(dt: number)
 	dt = math.min(dt, 0.05)
+	FX.dry(dt)
 	if #chips == 0 then
 		return
 	end
@@ -542,9 +585,10 @@ function FX.print(pos: Vector3, look: Vector3, k: number)
 		if fit < 0.3 then
 			return
 		end
-		local p = nextSplat()
+		local p, at = printSlot()
 		p.Size = Vector3.new(0.34, 0.85, 0.03) * Vector3.new(1, fit / 0.86, 1)
 		p.Color, p.Material, p.Reflectance, p.Transparency = Config.Gore.Color, Enum.Material.SmoothPlastic, 0.04, 1 - 0.85 * k
+		printDry[at], printWet[at] = os.clock(), p.Transparency
 		local flat = Vector3.new(look.X, 0, look.Z)
 		p.CFrame = CFrame.lookAt(spot + hit.Normal * 0.014, spot + hit.Normal, if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis)
 	end
@@ -555,7 +599,16 @@ end
 	волочится, pos — где оно сейчас, k — сколько на нём крови. След тянется полосами: пока идут прямо,
 	растёт последняя, поэтому длинный след — это десяток деталей, а не сотня.
 ]]
-local nextSmear = ring(260, "Smear")
+local smears, smearAt, smearDry, smearWet = {}, 0, {}, {}
+local function smearSlot(): (Part, number)
+	smearAt = smearAt % 260 + 1
+	local p = smears[smearAt]
+	if not p then
+		p = newPart("Smear")
+		smears[smearAt] = p
+	end
+	return p, smearAt
+end
 local trails: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
 function FX.smear(key: any, pos: Vector3, width: number, k: number)
 	if not Config.Gore.Fluids or not State.settings.fluids or k <= 0.02 then
@@ -595,7 +648,10 @@ function FX.smear(key: any, pos: Vector3, width: number, k: number)
 	if p and p.Name == "Smear" and t.stamp == p:GetAttribute("Stamp") and t.dir:Dot(dir) > 0.985 and t.long < 2.6 and wide >= t.size * 0.98 then
 		t.long += len
 	else
-		p = nextSmear()
+		local at
+		p, at = smearSlot()
+		smearDry[at], smearWet[at] = os.clock(), 0
+		t.slot = at
 		t.stamp = (p:GetAttribute("Stamp") or 0) + 1
 		p:SetAttribute("Stamp", t.stamp)
 		t.strip, t.dir, t.long, t.from = p, dir, len, t.at
@@ -609,7 +665,62 @@ function FX.smear(key: any, pos: Vector3, width: number, k: number)
 	p.Size = Vector3.new(t.size, whole.Magnitude, 0.03)
 	local mid = (t.from + spot) / 2 + hit.Normal * t.lift
 	p.CFrame = CFrame.lookAt(mid, mid + hit.Normal, whole.Unit)
+	if t.slot then
+		smearDry[t.slot], smearWet[t.slot] = os.clock(), p.Transparency
+	end
 	t.at, t.normal, t.wide = spot, hit.Normal, wide
+end
+
+--[[
+	Кровь на полу не висит вечно: след сохнет, темнеет и исчезает — как в жизни, где
+	через минуту-другую от капли остаётся пятнышко, а потом и оно стирается. Заодно этим
+	же проходом подсвечиваем пробоины: издалека точка в четверть Studа просто растворяется,
+	поэтому её размер растянута так, чтобы оставаться различимой на экране.
+]]
+local lodAt = 0
+function FX.dry(dt: number)
+	lodAt -= dt
+	if lodAt > 0 then
+		return
+	end
+	lodAt = 0.25
+	local now, eye = os.clock(), workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
+	for i, p in smears do
+		local born, wet = smearDry[i], smearWet[i]
+		if born then
+			local age = now - born
+			if age > Config.Gore.PrintTime then
+				smearDry[i] = nil
+				p.Transparency = 1
+			else
+				p.Transparency = math.clamp(wet + age / Config.Gore.PrintTime, 0, 1)
+			end
+		end
+	end
+	for i, p in prints do
+		local born, wet = printDry[i], printWet[i]
+		if born then
+			local age = now - born
+			if age > Config.Gore.PrintTime * 0.8 then
+				printDry[i] = nil
+				p.Transparency = 1
+			else
+				p.Transparency = math.clamp(wet + age / (Config.Gore.PrintTime * 0.8), 0, 1)
+			end
+		end
+	end
+	if not eye then
+		return
+	end
+	for i, p in holes do
+		local base = holeBase[i]
+		if base then
+			local k = math.clamp((eye - p.Position).Magnitude * Config.Gore.HoleSeen, 1, Config.Gore.HoleCap)
+			if k > 1.02 then
+				p.Size = Vector3.new(base * k, base * k, 0.05)
+			end
+		end
+	end
 end
 
 local flashes, flashAt = {}, 0
@@ -688,9 +799,55 @@ end
 
 -- Взрыв заряда ----------------------------------------------------------------------------
 
+--[[
+	Ударная волна — то, что в жизни идёт первым: сжатый воздух раздувается куполом,
+	по земле расходится кольцо пыли, а экран коротко ведёт в сторону. Дешевле всего делать
+	это двумя деталями с твином: никаких эмитентов и симуляции, а читается издалека лучше,
+	чем огонь, потому что волна именно что прозрачная.
+]]
+function FX.wave(pos: Vector3, radius: number, k: number?)
+	local camera = workspace.CurrentCamera
+	local dist = if camera then (camera.CFrame.Position - pos).Magnitude else 0
+	if dist > 420 then
+		return
+	end
+	local power = (k or 1) * math.clamp(radius / 12, 0.45, 2.4)
+	local dome = newPart("Wave")
+	dome.Material = Enum.Material.Glass
+	dome.Color = Color3.fromRGB(232, 236, 240)
+	dome.Transparency = 0.82
+	dome.Size = Vector3.one * radius * 0.35 * power
+	dome.CFrame = CFrame.new(pos + Vector3.new(0, radius * 0.12, 0))
+	local floor = workspace:Raycast(pos, Vector3.new(0, -26, 0), params)
+	local skirt = newPart("Wave")
+	skirt.Material = Enum.Material.Neon
+	skirt.Color = Color3.fromRGB(196, 186, 168)
+	skirt.Transparency = 0.72
+	skirt.Size = Vector3.new(radius * 0.4, radius * 0.4, 0.05)
+	skirt.CFrame = CFrame.new((floor and floor.Position or pos - Vector3.new(0, 1.4, 0)) + Vector3.new(0, 0.35, 0))
+	local reach = radius * (2.2 + power)
+	TweenService:Create(dome, TweenInfo.new(0.3 + power * 0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.one * reach, Transparency = 1,
+	}):Play()
+	TweenService:Create(skirt, TweenInfo.new(0.42 + power * 0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(reach, reach, 0.04), CFrame = skirt.CFrame * CFrame.new(0, radius * 0.24, 0), Transparency = 1,
+	}):Play()
+	task.delay(0.95, function()
+		dome:Destroy()
+		skirt:Destroy()
+	end)
+end
+
 function FX.blast(pos: Vector3, radius: number)
 	local camera = workspace.CurrentCamera
 	local dist = if camera then (camera.CFrame.Position - pos).Magnitude else 0
+	FX.wave(pos, radius, 1)
+	-- глаз не успевает зажмуриться: вспышка выбеливает кадр, дальше привыкание
+	-- считает сам Light — ровно так же, как после сварки или выстрела в темноте
+	local near = math.clamp(1 - dist / (radius * 6 + 30), 0, 1)
+	if near > 0.05 then
+		Light.glare(near * near * 1.15)
+	end
 	Audio.at(Sounds.Explosion, pos, { volume = 2.2, max = 1200, min = 60, late = true })
 	Audio.at(Sounds.ExplosionFar, pos, { volume = 1, max = 1200, min = 90, late = true })
 	task.delay(0.6 + dist / 1150, function()
@@ -827,6 +984,7 @@ end
 ]]
 function FX.fuel(pos: Vector3, radius: number)
 	local up = Vector3.yAxis
+	FX.wave(pos, radius, 1.4)
 	local k = radius / 24
 	Audio.at(Sounds.Explosion, pos, { volume = 2, max = 1000, min = 48, late = true, pitch = 0.86 })
 	Audio.at(Sounds.Ignite, pos, { volume = 1.6, max = 400, min = 30, pitch = 0.7 })
@@ -851,6 +1009,7 @@ end
 
 function FX.frag(pos: Vector3, radius: number, seed: number)
 	local up = Vector3.yAxis
+	FX.wave(pos, radius * 0.8, 0.7)
 	Audio.at(Sounds.Explosion, pos, { volume = 1.9, max = 900, min = 38, late = true, pitch = 1.22 })
 	Audio.echo(Sounds.Explosion, pos, 1.6, 900)
 	Audio.at(Sounds.Debris, pos, { volume = 0.7, max = 150, min = 12, pitch = 1.2 })
@@ -1085,14 +1244,26 @@ local function rebar(cf: CFrame, size: Vector3)
 		local len = rng:NextNumber(0.7, 1.9)
 		local along = rng:NextNumber(-0.46, 0.46) * w
 		local side = if rng:NextNumber() < 0.6 then 1 else -1
-		local at = cf * (if thinX then Vector3.new(0, side * (size.Y / 2 - len * 0.35), along) else Vector3.new(along, side * (size.Y / 2 - len * 0.35), 0))
-		local p = newPart("Rebar")
-		p.Size = Vector3.new(0.09, len, 0.09)
-		p.Color, p.Material = Color3.fromRGB(104, 66, 46), Enum.Material.CorrodedMetal
-		p.CFrame = CFrame.new(at) * cf.Rotation * CFrame.Angles(rng:NextNumber(-0.5, 0.5), 0, rng:NextNumber(-0.5, 0.5))
-		table.insert(rods, p)
-		if #rods > Quality.get("chips") * 0.3 then
-			table.remove(rods, 1):Destroy()
+		local at = cf * (if thinX then Vector3.new(0, side * (size.Y / 2 - len * 0.35), along) else Vector3.new(along, side * (size.X / 2 - len * 0.35), 0))
+		-- прут гнутый, в ржавчине и с насечкой: прямой куб выглядит леской, а не сталью
+		local thick = rng:NextNumber(0.1, 0.15)
+		local steel = Color3.fromRGB(92, 84, 76):Lerp(Color3.fromRGB(132, 78, 40), rng:NextNumber(0.2, 0.75))
+		local tilt = CFrame.new(at) * cf.Rotation * CFrame.Angles(rng:NextNumber(-0.5, 0.5), 0, rng:NextNumber(-0.5, 0.5))
+		local kink = rng:NextNumber(0.1, 0.4) * side
+		for n = 1, 3 do
+			local p = newPart("Rebar")
+			local piece = len / 3
+			local rib = if n % 2 == 0 then 1.22 else 1
+			p.Size = Vector3.new(thick * rib, piece, thick * rib)
+			p.Color = steel:Lerp(Color3.fromRGB(52, 46, 42), (n - 1) * 0.14)
+			p.Material = Enum.Material.CorrodedMetal
+			p.Reflectance = 0.16
+			local bow = (n - 2) * kink * 0.35
+			p.CFrame = tilt * CFrame.new(0, (n - 2) * piece, 0) * CFrame.Angles(bow * 0.6, 0, bow)
+			table.insert(rods, p)
+			if #rods > Quality.get("chips") * 0.3 then
+				table.remove(rods, 1):Destroy()
+			end
 		end
 	end
 end
@@ -1202,14 +1373,7 @@ function FX.smash(kind: string, list: { any }, dir: Vector3)
 		for _, item in list do
 			local cf, size, color = item[1], item[2], item[3]
 			ruin("stone", cf, Vector3.new(0.3, size.Y, size.Z), color, Vector3.zero, 0.6)
-			for k = 1, 5 do
-				local p = newPart("Rebar")
-				local flat = k % 2 == 0
-				p.Size = if flat then Vector3.new(0.07, 0.07, size.Z * rng:NextNumber(0.5, 0.8)) else Vector3.new(0.07, size.Y * rng:NextNumber(0.5, 0.8), 0.07)
-				p.Color, p.Material = Color3.fromRGB(104, 66, 46), Enum.Material.CorrodedMetal
-				p.CFrame = cf * CFrame.new(0, if flat then (k - 3) * size.Y * 0.16 else 0, if flat then 0 else (k - 3) * size.Z * 0.14)
-				table.insert(rods, p)
-			end
+			rebar(cf, size) -- сетка в теле стены: та же гнутая ржавая сталь, что и на обломках
 			while #rods > Quality.get("chips") * 0.3 do
 				table.remove(rods, 1):Destroy()
 			end
@@ -1296,6 +1460,13 @@ end
 
 -- Новый раунд: крови и луж больше нет
 function FX.wash()
+	-- кровь смываем между раундами: и след, и потёки за телами
+	for i in smears do
+		smearDry[i] = nil
+	end
+	for i in prints do
+		printDry[i] = nil
+	end
 	for _, c in chips do
 		if c.splat then -- капли крови в полёте не должны лечь на чистый пол
 			c.life = 0
@@ -1305,7 +1476,7 @@ function FX.wash()
 	for _, p in folder:GetChildren() do
 		if p.Name == "Puddle" then
 			p:Destroy()
-		elseif p.Name == "Splat" or p.Name == "Streak" or p.Name == "Smear" then
+		elseif p.Name == "Splat" or p.Name == "Streak" or p.Name == "Smear" or p.Name == "Print" then
 			(p :: BasePart).CFrame = AWAY
 		end
 	end

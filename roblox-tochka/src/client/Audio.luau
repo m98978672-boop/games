@@ -24,6 +24,13 @@ local SPEED_OF_SOUND = 1225 -- 343 м/с при 28 см в одном стаде
 local world = Instance.new("SoundGroup")
 world.Name = "World"
 world.Parent = SoundService
+
+-- Своя колода для голоса: дёргать общий math.random нельзя — им пользуется игра,
+-- и лишние броски сдвигали бы подбор записей и остальные проверки.
+local jit = Random.new(20260101)
+local function roll(from: number, span: number): number
+	return from + jit:NextNumber() * span
+end
 local muffle = Instance.new("EqualizerSoundEffect")
 muffle.HighGain, muffle.MidGain, muffle.LowGain = 0, 0, 0
 muffle.Enabled = false
@@ -137,7 +144,8 @@ function Audio.at(entry: any, pos: Vector3, o: Options?)
 		v.eq.MidGain = -9 * dull
 		v.eq.LowGain = 1.5 * dull
 	end
-	sound.Volume = gain
+	-- и громкость каждый раз своя: два одинаковых крика подряд мозг слушателя склеивает в один
+	sound.Volume = gain * roll(0.88, 0.24)
 	local delay = opts.delay or if opts.late and dist > 35 then dist / SPEED_OF_SOUND else 0
 	v.hold = os.clock() + delay + 0.05
 	v.turn = (v.turn or 0) + 1
@@ -323,23 +331,131 @@ end
 local mouths = setmetatable({} :: { [any]: Sound }, { __mode = "k" })
 local criedAt = setmetatable({} :: { [any]: number }, { __mode = "k" })
 local LONGEST = 3.6 -- длинные записи плавно обрываются
+local saidAt = setmetatable({} :: { [any]: { [string]: number } }, { __mode = "k" })
+-- сколько секунд не стоит звать на помощь тем же стоном: иначе новый крик ложится поверх
+-- своего же и вместо боли получается каша
+local HEARD = {
+	pain = 1.2, agony = 3.4, moan = 2.6, grunt = 0.8, cough = 1.6, death = 4,
+	laugh = 4, sob = 3, whisper = 2.4, spasm = 2.2, growl = 2, rattle = 3,
+}
+--[[
+	Крик обязан звучать в том же кадре, что и укол боли. Каждый раз создавать Sound —
+	значит отдать часть времени загрузку записи, поэтому под каждый голос держим один
+	готовый экземпляр: он только перееждает на голову и играет заново.
+]]
+--[[
+	Якорь голосов. Крик не может жить в голове персонажа: тело убирают вместе с
+	детальми, а вместе с ним умирал и подготовленный звук — следующий крик заново
+	ждал загрузки записи. поэтому голос висит на земле (Terrain — обычная деталь, и
+	WorldPosition у него считается прямо от неё), а по карте его переставляет
+	прицепка: голос готов играть в том же кадре, что и укол.
+]]
+local ground = workspace.Terrain or (workspace :: any)
+
+local warm: { [number]: { sound: Sound, spot: Attachment } } = {}
+local following: { [Sound]: { spot: Attachment, head: Instance } } = {} -- крик догоняет того, кто кричит
+local warmed = {} :: { [any]: boolean } -- экземпляр из тёплого запасника: его не выбрасываем
+
+-- Где у детали звучит голос: часть или вся модель — не важно
+local function voiceAt(head: Instance): Vector3
+	if head:IsA("BasePart") then
+		return (head :: BasePart).Position + Vector3.new(0, 0.35, 0)
+	end
+	local root = head:FindFirstChild("Head") :: BasePart? or head:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return (root and root.Position or Vector3.zero) + Vector3.new(0, 1.4, 0)
+end
+
+local function crySound(id: number, head: Instance, volume: number, pitch: number, minD: number, maxD: number): Sound
+	local slot = warm[id]
+	--Sound живёт на своей прицепке у земли: персонажа удаляют вместе с его деталями,
+	--а голос должен пережить раунд, иначе каждый новый крик ждёт загрузку записи
+	if not slot or not slot.sound.Parent then
+		if slot and slot.spot.Parent then
+			slot.spot:Destroy()
+		end
+		local spot = Instance.new("Attachment")
+		spot.Name = "Cry"
+		spot.Parent = ground
+		spot.WorldPosition = voiceAt(head) -- ставим на место до запуска: звук рождается у головы
+		local fresh = Instance.new("Sound")
+		fresh.SoundId = asset(id)
+		fresh.SoundGroup = world
+		fresh.RollOffMode = Enum.RollOffMode.InverseTapered
+		fresh.Parent = spot
+		warmed[fresh] = true
+		slot = { sound = fresh, spot = spot }
+		warm[id] = slot
+	end
+	local sound = slot.sound
+	if sound.IsPlaying then
+		sound:Stop()
+	end
+	slot.spot.WorldPosition = voiceAt(head)
+	following[sound] = { spot = slot.spot, head = head }
+	sound.Volume = volume
+	sound.PlaybackSpeed = pitch
+	sound.RollOffMinDistance = minD
+	sound.RollOffMaxDistance = maxD
+	sound.TimePosition = 0
+	sound:Play()
+	return sound
+end
+
+-- прогрев: первые крики не должны ловить загрузку записи
+task.spawn(function()
+	for _, group in Sounds.Pain do
+		for _, id in { table.unpack(group[2], 1, math.min(6, #group[2])) } do
+			if not warm[id] then
+				local spot = Instance.new("Attachment")
+				spot.Name = "Cry"
+				spot.Parent = ground
+				local s = Instance.new("Sound")
+				s.SoundId = asset(id)
+				s.SoundGroup = world
+				s.RollOffMode = Enum.RollOffMode.InverseTapered
+				s.Parent = spot
+				warmed[s] = true
+				warm[id] = { sound = s, spot = spot }
+			end
+			task.wait()
+		end
+	end
+end)
 function Audio.voice(char: Model, kind: string, loud: number?)
 	local head = char:FindFirstChild("Head")
 	if not head then
 		return
 	end
+	local now = os.clock()
+	local gaps = saidAt[char]
+	if not gaps then
+		gaps = {}
+		saidAt[char] = gaps
+	end
+	-- столько секунд этот голос ещё не договорил: второй слой того же стона читается как каша
+	local quiet = HEARD[kind] or (Sounds.Mind[kind] and 2.6) or 0.9
+	if now - (gaps[kind] or -9) < quiet then
+		return
+	end
 	local old = mouths[char]
 	if old and old.Parent then
-		-- очередь попала за долю секунды: крик продолжается, а не начинается заново на каждой пуле
-		if (kind == "pain" or kind == "agony") and os.clock() - (criedAt[char] or 0) < 0.45 then
+		-- очередь попала за долю секунды: крик продолжается, а не начинается заново
+		if (kind == "pain" or kind == "agony") and now - (criedAt[char] or 0) < 0.45 then
 			return
 		end
 		-- стон не перебивает крик
-		if (kind == "moan" or Sounds.Mind[kind]) and os.clock() - (criedAt[char] or 0) < 2.5 then
+		if (kind == "moan" or Sounds.Mind[kind]) and now - (criedAt[char] or 0) < 2.5 then
 			return
 		end
-		old:Destroy()
+		if warmed[old] then
+			if old.IsPlaying then
+				old:Stop()
+			end
+		else
+			old:Destroy()
+		end
 	end
+	gaps[kind] = now
 	local id, pitch, volume
 	local cry = kind == "pain" or kind == "agony"
 	if cry then
@@ -350,23 +466,18 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	else
 		id, pitch, volume = Sounds.pick(Sounds.Voice[kind])
 	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = asset(id)
-	-- у каждого бойца свой тембр
+	-- у каждого бойца свой тембр, и каждый раз он слегка сбивается: так сто записей
+	-- звучат как один живой человек, а не как один и тот же файл
 	local tone = 0.92 + (#(char:GetAttribute("Eid") or "x") * 37 + (tonumber((char:GetAttribute("Eid") or "x1"):sub(2)) or 1) * 13) % 16 / 100
-	sound.PlaybackSpeed = pitch * tone
-	sound.Volume = volume * (loud or 1)
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	-- крик раненого должен быть слышен стрелку через всю улицу, а не только самому раненому
-	sound.RollOffMinDistance = if cry then 26 else 9
-	sound.RollOffMaxDistance = if cry then 320 elseif kind == "death" then 260 else 90
-	sound.SoundGroup = world
-	sound.Parent = head
-	sound:Play()
+	-- крик раненого должен быть слышен стрелку через всю улицу, а не только самому бойцу
+	local sound = crySound(
+		id, head,
+		volume * (loud or 1) * roll(0.84, 0.32),
+		pitch * tone * roll(0.97, 0.07),
+		if cry then 26 else 9,
+		if cry then 320 elseif kind == "death" then 260 else 90
+	)
 	mouths[char] = sound
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
 	if cry then
 		--[[
 			Живой крик не ровный: он срывается вверх, дрожит и к концу проседает, а потом человек
@@ -377,13 +488,15 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 		task.spawn(function()
 			local t0 = os.clock()
 			local shake = math.random() * 9
-			while sound.Parent and os.clock() - t0 < LONGEST do
+			while sound.Parent and mouths[char] == sound and os.clock() - t0 < LONGEST do
 				local t = os.clock() - t0
 				local bend = if t < 0.18 then 0.97 + (rise - 0.97) * t / 0.18 else rise - (rise - 0.9) * math.min(1, (t - 0.18) / 2.6)
 				sound.PlaybackSpeed = base * (bend + math.noise(t * 13, shake) * 0.035)
 				task.wait(1 / 24)
 			end
-			if kind == "pain" and head.Parent and mouths[char] == nil or not (mouths[char] and mouths[char].Parent) then
+		-- голос из запаса не умирает вместе с деталью: конец крика видно по самому
+		-- звуку, а не по тому, что его родителя убрали
+		if kind == "pain" and head.Parent and (mouths[char] ~= sound or not sound.IsPlaying) then
 				if (char:GetAttribute("HP") or 0) > 0 then
 					Audio.gasp(head)
 				end
@@ -392,10 +505,13 @@ function Audio.voice(char: Model, kind: string, loud: number?)
 	end
 	if cry or Sounds.Mind[kind] then
 		task.delay(LONGEST, function()
-			if sound.Parent then
-				TweenService:Create(sound, TweenInfo.new(0.5), { Volume = 0 }):Play()
-				task.wait(0.5)
-				sound:Destroy()
+			if sound.Parent and mouths[char] == sound then
+				local fade = TweenService:Create(sound, TweenInfo.new(0.5), { Volume = 0 })
+				fade:Play()
+				fade.Completed:Wait()
+				if sound.IsPlaying then
+					sound:Stop()
+				end
 			end
 		end)
 	end
@@ -404,19 +520,16 @@ end
 -- Судорожный вдох после крика
 function Audio.gasp(head: Instance)
 	local id, pitch, volume = Sounds.pick(Sounds.BreathScared)
-	local s = Instance.new("Sound")
-	s.SoundId = asset(id)
-	s.PlaybackSpeed = pitch * (1.1 + math.random() * 0.15)
-	s.Volume = volume * 1.1
-	s.RollOffMode = Enum.RollOffMode.InverseTapered
-	s.RollOffMinDistance, s.RollOffMaxDistance = 5, 50
-	s.SoundGroup = world
-	s.Parent = head
-	s:Play()
+	local s = crySound(id, head, volume * roll(1, 0.24), pitch * roll(1.06, 0.16), 5, 50)
 	task.delay(1.5, function()
-		TweenService:Create(s, TweenInfo.new(0.4), { Volume = 0 }):Play()
-		task.wait(0.5)
-		s:Destroy()
+		if s.Parent then
+			local fade = TweenService:Create(s, TweenInfo.new(0.4), { Volume = 0 })
+			fade:Play()
+			fade.Completed:Wait()
+			if s.IsPlaying then
+				s:Stop()
+			end
+		end
 	end)
 end
 
@@ -439,24 +552,55 @@ end
 -- Погиб — крик обрывается
 function Audio.hush(char: Model)
 	local sound = mouths[char]
+	mouths[char] = nil
 	if sound and sound.Parent then
-		sound:Destroy()
+		if warmed[sound] then -- голос из запаса: его только глушим, он ещё пригодится
+			if sound.IsPlaying then
+				sound:Stop()
+			end
+			sound.TimePosition = 0
+		else
+			sound:Destroy()
+		end
 	end
 end
 
 -- Крик с точки, если тело уже убрали
+-- Один и тот же хор кричащих не должен накладываться сам на себя: смерть whole
+-- команды звучит как несколько голосов, а не как одна и та же запись внахлёст
+local lastCry: { [string]: number } = {}
+
+-- true — такой звук только что звучал, второй слой не нужен
+function Audio.same(kind: string, gap: number): boolean
+	local now = os.clock()
+	if now - (lastCry[kind] or -9) < gap then
+		return true
+	end
+	lastCry[kind] = now
+	return false
+end
+
 function Audio.cry(kind: string, pos: Vector3)
+	if Audio.same(kind .. "cry", 0.9) then
+		return
+	end
 	Audio.at(Sounds.Voice[kind], pos, { volume = 1, max = 260, min = 24 })
 end
 
 -- Предсмертный крик: своя запись из той же сотни. Тело уже убирают, поэтому звук живёт в точке
 function Audio.scream(pos: Vector3, loud: number)
+	if Audio.same("scream", 0.55) then
+		return
+	end
 	local id, pitch, volume = Sounds.pain()
 	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 320, min = 26 })
 end
 
 -- Группа записей срыва с точки: общий крик после взрыва
 function Audio.many(kind: string, pos: Vector3, loud: number)
+	if Audio.same("many" .. kind, 1.4) then
+		return
+	end
 	local id, pitch, volume = Sounds.mind(kind)
 	Audio.at({ id, pitch, volume }, pos, { volume = loud, max = 220, min = 18 })
 end
@@ -637,6 +781,13 @@ end
 local roofAt = 0
 function Audio.update(dt: number)
 	local volume = State.settings.volume
+	for sound, f in following do
+		if not sound.IsPlaying or not f.head or not f.head.Parent then
+			following[sound] = nil
+		else
+			f.spot.WorldPosition = voiceAt(f.head)
+		end
+	end
 	deaf = math.max(0, deaf - dt * 0.28)
 	local lost = Vitals.deaf(State.char)
 	deaf = math.max(deaf, lost)
