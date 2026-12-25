@@ -32,12 +32,24 @@ jobs:
 
       - name: Build mod (downloads Minecraft + Fabric)
         working-directory: ${{ env.CLIENT_MOD_DIR }}
-        run: gradle build --no-daemon
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle build --no-daemon 2>&1 | tee build.log
 
       - name: Upload jar artifact
         uses: actions/upload-artifact@v4
         with:
           name: nexcoin-client-mod
           path: nexcoin/client-mod/build/libs/*.jar
-          if-no-files-found: error
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload build log on failure/with-log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexcoin-build-log
+          path: nexcoin/client-mod/build.log
+          if-no-files-found: ignore
           retention-days: 7
