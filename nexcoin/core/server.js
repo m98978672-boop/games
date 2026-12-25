@@ -11,6 +11,7 @@ const sec = require('./security');
 const PORT = Number(process.env.PORT || 8788);
 const HOST = process.env.HOST || '0.0.0.0';
 const WEB_DIR = path.join(__dirname, '..', 'web');
+const DOWNLOADS_DIR = path.join(__dirname, '..', 'downloads');
 store.load();
 
 // ---------- Константы ----------
@@ -109,6 +110,24 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); }
     } else if (p === '/app.js') { const f = path.join(WEB_DIR, 'app.js'); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/javascript', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); } }
     else if (p === '/style.css') { const f = path.join(WEB_DIR, 'style.css'); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'text/css', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); } }
+
+    // --- Скачиваемые файлы (установщик мода) ---
+    if (p.startsWith('/downloads/')) {
+      const name = path.basename(decodeURIComponent(p.slice('/downloads/'.length).split('?')[0]));
+      if (!/^[\w.\-]+$/.test(name)) return json(res, 400, { ok: false, error: 'invalid_filename' });
+      const f = path.resolve(DOWNLOADS_DIR, name);
+      if (!f.startsWith(DOWNLOADS_DIR) || !fs.existsSync(f) || !fs.statSync(f).isFile()) {
+        return json(res, 404, { ok: false, error: 'download_not_found' });
+      }
+      const isZip = /\.zip$/i.test(name);
+      return res.writeHead(200, {
+        'Content-Type': isZip ? 'application/zip' : 'application/octet-stream',
+        'Content-Disposition': `attachment; filename="${name}"`,
+        'Content-Length': fs.statSync(f).size,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      }).end(fs.readFileSync(f));
+    }
 
     if (p === '/health') return json(res, 200, { ok: true, service: 'nexcoin-core', ts: Date.now(), ledger: store.state.ledger.length });
 
@@ -289,7 +308,6 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, {
         ok: true,
         balance: w.balance, shards: w.shards, clicks: m.clicks,
-        energy: 100,
         captcha: captcha ? { question: 'кликни по алмазу!' } : undefined,
         message: captcha ? '⚠️ Капча: кликни по алмазу!' : '⛏️ майнинг...',
       });

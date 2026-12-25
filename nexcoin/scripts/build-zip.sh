@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Собирает скачиваемый архив с клиентским модом (sources + установщики).
+# Результат: downloads/nexcoin-client-mod.zip  (отдаётся по /downloads/nexcoin-client-mod.zip)
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$ROOT/downloads/nexcoin-client-mod.zip"
+mkdir -p "$ROOT/downloads"
+rm -f "$OUT"
+
+# собираем временную папку пакета
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+mkdir -p "$TMP/client-mod"
+cp -r "$ROOT/client-mod/src" "$TMP/client-mod/src"
+cp "$ROOT/client-mod/build.gradle" "$TMP/client-mod/build.gradle"
+cp "$ROOT/client-mod/fabric.mod.json" "$TMP/client-mod/fabric.mod.json"
+cp "$ROOT/client-mod/settings.gradle" "$TMP/client-mod/settings.gradle"
+cp "$ROOT/client-mod/DROP-IN.md" "$TMP/client-mod/DROP-IN.md"
+cp "$ROOT/client-mod/gradlewrapper.properties" "$TMP/client-mod/gradlewrapper.properties"
+cp "$ROOT/client-mod/INSTALL.txt" "$TMP/client-mod/INSTALL.txt"
+cp -r "$ROOT/client-mod/installer" "$TMP/client-mod/installer"
+chmod +x "$TMP/client-mod/installer/install-mod.sh"
+
+cd "$TMP"
+zip -r -q "$OUT" client-mod
+echo "Собрано: $OUT"
+unzip -l "$OUT" | tail -n 6

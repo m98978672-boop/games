@@ -17,7 +17,7 @@ function $(s) { return document.querySelector(s); }
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
   b.classList.add('active');
-  ['servers','bounty','mining','wallet','price','ledger'].forEach(t => $('#tab-' + t).hidden = t !== b.dataset.tab);
+  ['mod','servers','bounty','mining','wallet','price','ledger'].forEach(t => $('#tab-' + t).hidden = t !== b.dataset.tab);
   if (b.dataset.tab === 'ledger') loadLedger();
   if (b.dataset.tab === 'bounty') loadBounties();
   if (b.dataset.tab === 'price') loadPrice();
@@ -30,7 +30,14 @@ async function loadStats() {
 async function loadServers() {
   const s = await api('/api/servers');
   serversCache = s.servers;
-  $('#servers').innerHTML = s.servers.map(x => `<div class="card"><b>${x.name}</b> <span>${x.online ? '🟢' : '🔴'} ${x.players} игроков</span><br><code>${x.address}</code> • ${x.version} • <code>${x.id}</code></div>`).join('') || 'Нет серверов';
+  $('#servers').innerHTML = s.servers.map(x => `<div class="card">
+    <b>${x.name}</b> <span>${x.online ? '🟢' : '🔴'} ${x.players} игроков</span>
+    <br><code>${x.address}</code> • ${x.version} • <code>${x.id}</code>
+    <div class="srv-actions">
+      <button class="join-btn" onclick="openServer('${x.address}')">🎮 Открыть сервер</button>
+      <button class="copy-btn" onclick="copyAddress('${x.address.replace(/'/g, "\'")}')">📋 Скопировать адрес</button>
+    </div>
+  </div>`).join('') || 'Нет серверов';
   $('#bountyServer').innerHTML = `<option value="ANY">Любой сервер</option>` + s.servers.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
 }
 $('#addServer').onsubmit = async e => {
@@ -128,4 +135,29 @@ $('#matchBtn').onclick = async () => {
 };
 
 function refreshDeviceIdEcho() { const el = $('#deviceIdEcho'); if (el) el.textContent = deviceId; }
-(async () => { refreshDeviceIdEcho(); await loadServers(); loadStats(); loadBounties(); })();
+(async () => { function openServer(address) {
+  // Пробуем сразу открыть сервер через URL-схему мини-игры; иначе — копируем адрес.
+  const addr = String(address).trim();
+  const tryUrl = `minecraft://servers/${addr}`;
+  const a = document.createElement('a');
+  a.href = tryUrl;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // пока что если ничего не произошло через ~1с — показывает подсказку
+  setTimeout(() => {
+    const el = document.getElementById('openHint');
+    if (el) el.textContent = 'Если лаунчер не открыл сервер, нажми «📋 Скопировать адрес» и вставь адрес в меню мультиплеера.';
+  }, 1500);
+}
+function copyAddress(addr) {
+  const a = String(addr).trim();
+  navigator.clipboard?.writeText(a).then(() => {
+    const el = document.getElementById('openHint');
+    if (!el) return;
+    el.textContent = 'Адрес скопирован: ' + a;
+  });
+}
+window.openServer = openServer; window.copyAddress = copyAddress;
+refreshDeviceIdEcho(); await loadServers(); loadStats(); loadBounties(); })();

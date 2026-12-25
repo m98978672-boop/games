@@ -13,7 +13,8 @@
   <div id="stats" class="stats">Загрузка…</div>
 </header>
 <nav>
-  <button data-tab="servers" class="active">Серверы</button>
+  <button data-tab="mod" class="active">Мод</button>
+  <button data-tab="servers">Серверы</button>
   <button data-tab="bounty">Баунти</button>
   <button data-tab="mining">Майнинг</button>
   <button data-tab="wallet">Кошелёк</button>
@@ -21,8 +22,37 @@
   <button data-tab="ledger">Блокчейн</button>
 </nav>
 <main>
+  <section id="tab-mod">
+    <h2>Скачать мод и установить</h2>
+    <p>Модерн устанавливается одним скачиванием — остальное скрипт сделает сам.</p>
+    <div class="card howto">
+      <a class="big-btn" href="/downloads/nexcoin-client-mod.zip" download>⬇️ Скачать мод NexCoin (zip)</a>
+      <ol class="steps">
+        <li>Скачай архив и распакуй (ПКМ → «Распаковать»)</li>
+        <li>Запусти <b>автоустановщик</b>:
+          <span class="os">Linux/macOS: <code>./installer/install-mod.sh</code></span>
+          <span class="os">Windows: <code>installer\install-mod.bat</code></span>
+          <br><small>Скрипт сам находит папку Minecraft и кладёт .jar в <code>.minecraft/mods</code></small>
+        </li>
+        <li>Запусти Minecraft с Fabric и нажми <b>B</b> — откроется меню NexCoin</li>
+      </ol>
+      <div class="warn">
+        <b>⚠️ Про .jar:</b> его нельзя вшивать в архив — здесь нет JDK (Java), чтобы собрать .jar заранее.
+        Поставь <a href="https://fabricmc.net/" target="_blank" rel="noopener">Fabric Loader</a>
+        и Java 17+ — тогда выполни в папке распакованного пакета:
+        <code>cd client-mod &amp;&amp; ./gradlew build</code> (Windows: <code>gradlew.bat build</code>).
+        Скрипт install сам найдёт собранный <code>.jar</code> и скопирует его в моды.
+      </div>
+    </div>
+    <div class="card">
+      <h3>После установки — открой свой сервер одним кликом</h3>
+      <p class="hint">Нажми <b>🎮 Открыть</b> на вкладке «Серверы» — Minecraft попытается подключиться к твоему серверу.</p>
+    </div>
+  </section>
   <section id="tab-servers">
     <h2>Твои серверы</h2>
+    <div id="openHint" class="hint"></div>
+    <p class="hint">Кнопка <b>🎮 Открыть</b> попытается сразу открыть сервер в Minecraft. Если вариант работает не во всех лаунчерах — скопируй адрес и вставь в Minecraft (Multiplayer → Create → «Add server»).</p>
     <div id="servers"></div>
     <h3>Добавить сервер</h3>
     <form id="addServer">
