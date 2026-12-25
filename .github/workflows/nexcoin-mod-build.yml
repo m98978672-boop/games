@@ -28,17 +28,27 @@ jobs:
       - name: Build mod (downloads Minecraft + Fabric)
         working-directory: ${{ env.CLIENT_MOD_DIR }}
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set +e
+          set -o pipefail
           chmod +x gradlew
           ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
           code=$?
-          set -e
           if [ "$code" -ne 0 ]; then
             echo "## ❌ Fabric mod build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -120 build.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "**Run:** ${{ github.run_id }}"
+              echo
+              echo '```'
+              cat build.log 2>/dev/null || echo "(no build.log)"
+              echo '```'
+            } | gh issue create --repo m98978672-boop/games \
+              --title "NexCoin CI build log — $(git rev-parse --short HEAD)" \
+              --body-file -
             exit "$code"
           fi
 
