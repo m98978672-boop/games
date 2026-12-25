@@ -20,7 +20,8 @@ cp "$ROOT/client-mod/DROP-IN.md" "$TMP/client-mod/DROP-IN.md"
 cp "$ROOT/client-mod/gradlewrapper.properties" "$TMP/client-mod/gradlewrapper.properties"
 cp "$ROOT/client-mod/INSTALL.txt" "$TMP/client-mod/INSTALL.txt"
 cp -r "$ROOT/client-mod/installer" "$TMP/client-mod/installer"
-chmod +x "$TMP/client-mod/installer/install-mod.sh"
+# chmod +x на всё, что исполняется
+chmod +x "$TMP/client-mod/installer/bootstrap.sh" "$TMP/client-mod/installer/install-mod.sh" 2>/dev/null || true
 
 cd "$TMP"
 zip -r -q "$OUT" client-mod

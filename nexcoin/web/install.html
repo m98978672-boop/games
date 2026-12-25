@@ -40,9 +40,9 @@
 </header>
 
 <div class="card">
-  <h2>1. Установи мод в свой Minecraft <span class="badge">1 клик</span></h2>
-  <p>Нажми кнопку → выбери папку Minecraft (куда лежат твои игры, например <code>.minecraft</code>) → файлы установятся автоматически.</p>
-  <button id="pickBtn" class="big-btn">⚡ Выбрать папку и установить</button>
+  <h2>1. Установи мод — один клик, одна папка <span class="badge">минимум телодвижений</span></h2>
+  <p><b>Как это работает:</b> ты нажимаешь ОДНУ кнопку → браузер спрашивает у тебя ОДНУ ПАПКУ (папку твоего Minecraft, обычно <code>.minecraft</code>) → установочные файлы пишутся туда автоматически.<br><b>Это единственное действие руками</b> — обязательно браузеру, он не даст написать на диск без твоего разрешения.</p>
+  <button id="pickBtn" class="big-btn">⚡ Выбрать папку и установить мод</button>
   <div id="installLog" class="log"><div class="info">Нажми большую зелёную кнопку — установка пройдёт автоматически.</div></div>
 </div>
 
@@ -100,32 +100,34 @@
     try {
       const root = await dir.getDirectoryHandle('nexcoin', { create: true });
       log('📁 Создал папку: ' + dir.name + '/nexcoin', 'ok');
-      const installerDir = await root.getDirectoryHandle('installer', { create: true });
-      log('📁 Создал папку: nexcoin/installer', 'ok');
-
       // INSTALL.txt — общий инструкция (как во zip)
+      const origin = window.location.origin;
+      const files = [
+        { name: 'bootstrap.sh', url: '/installer/bootstrap.sh', ext: '.sh' },
+        { name: 'bootstrap.bat', url: '/installer/bootstrap.bat', ext: '.bat' },
+      ];
+      for (const f of files) {
+        let txt = await fetch(f.url).then(r => r.text());
+        txt = txt.replace(/__NEXCOIN_SITE__/g, origin);
+        const fh = await root.getFileHandle(f.name, { create: true });
+        const w = await fh.createWritable();
+        if (f.ext === '.bat') await w.write(new TextEncoder().encode(txt.replace(/\n/g, '\r\n')));
+        else await w.write(txt);
+        await w.close();
+        log('✅ Записал ' + f.name, 'ok');
+      }
       const installText = await fetch('/installer/INSTALL.txt').then(r => r.text());
-      const fh = await root.getFileHandle('INSTALL.txt', { create: true });
-      const w = await fh.createWritable(); await w.write(installText); await w.close();
+      const itFh = await root.getFileHandle('INSTALL.txt', { create: true });
+      const itW = await itFh.createWritable();
+      await itW.write(installText);
+      await itW.close();
       log('✅ Записал INSTALL.txt', 'ok');
-
-      // install-mod.sh
-      const sh = await fetch('/installer/install-mod.sh').then(r => r.text());
-      const shFh = await installerDir.getFileHandle('install-mod.sh', { create: true });
-      const shW = await shFh.createWritable(); await shW.write(sh); await shW.close();
-      log('✅ Записал installer/install-mod.sh (Linux/macOS)', 'ok');
-
-      // install-mod.bat
-      const bat = await fetch('/installer/install-mod.bat').then(r => r.text());
-      const batFh = await installerDir.getFileHandle('install-mod.bat', { create: true });
-      const batW = await batFh.createWritable(); await batW.write(bat); await batW.close();
-      log('✅ Записал installer/install-mod.bat (Windows)', 'ok');
 
       log('━━━━━━━━━━━━━━━━━━━━━━━━━━━', 'info');
       log('🎉 Готово! Теперь запусти в терминале:', 'ok');
-      log('   Linux:  cd <папка>/nexcoin/installer && ./install-mod.sh', 'info');
-      log('   Windows: cd <папка>\\nexcoin\\installer && install-mod.bat', 'info');
-      log('Скрипт сам скопирует .jar в .minecraft/mods.', 'info');
+      log('   Linux/macOS:  bash <папка>/nexcoin/bootstrap.sh', 'info');
+      log('   Windows:      <папка>\\nexcoin\\bootstrap.bat', 'info');
+      log('Скрипт сам скачает мод с сайта, соберёт .jar и поставит в .minecraft/mods.', 'info');
     } catch (e) {
       log('❌ Ошибка при записи: ' + e.message, 'err');
     } finally {
