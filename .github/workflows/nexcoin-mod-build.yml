@@ -42,6 +42,23 @@ jobs:
             exit "$code"
           fi
 
+      - name: Debug: commit build log on failure
+        if: failure()
+        working-directory: ${{ env.CLIENT_MOD_DIR }}
+        shell: bash
+        run: |
+          set +e
+          if [ -f build.log ]; then
+            cp build.log /tmp/last-build.log
+            git config user.email "ci-debug@nexcoin.local"
+            git config user.name "NexCoin CI (debug)"
+            git add -f build.log
+            git commit -q -m "ci(nexcoin): build log on failure (debug)" || echo "git add/commit failed"
+            git push origin arena/26ac9235-games || echo "git push failed"
+          else
+            echo "no build.log found"
+          fi
+
       - name: Upload jar artifact
         if: success() || always()
         uses: actions/upload-artifact@v4
