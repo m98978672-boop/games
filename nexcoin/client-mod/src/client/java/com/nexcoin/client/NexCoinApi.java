@@ -6,6 +6,9 @@ import com.google.gson.JsonParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+
 // HTTP-слой NexCoin к Ядру. Ядро и сайт на одном хосте.
 // ВСЕ решения принимает Ядро — мод только шлёт запросы и показывает ответ.
 public class NexCoinApi {
@@ -57,6 +60,69 @@ public class NexCoinApi {
             LOGGER.warn("POST {} failed: {}", path, e.getMessage());
             return null;
         }
+    }
+
+    // ---------- Асинхронные (game-thread-safe) вызовы ----------
+    // Java HttpClient выполняет sendAsync на фоновом потоке — меню не зависает.
+    public CompletableFuture<JsonObject> getAsync(String path) {
+        try {
+            var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(coreUrl + path))
+                .timeout(Duration.ofSeconds(10)).GET().build();
+            return http.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+                .thenApply(res -> {
+                    if (res.statusCode() != 200) { LOGGER.warn("GET {} -> {}", path, res.statusCode()); return null; }
+                    try { return JsonParser.parseString(res.body()).getAsJsonObject(); } catch (Exception e) { return null; }
+                })
+                .exceptionally(e -> { LOGGER.warn("GET {} failed: {}", path, e.getMessage()); return null; });
+        } catch (Exception e) {
+            return CompletableFuture.completedFuture(null);
+        }
+    }
+
+    public CompletableFuture<JsonObject> postAsync(String path, JsonObject body) {
+        try {
+            var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(coreUrl + path))
+                .timeout(Duration.ofSeconds(10))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString(body.toString()))
+                .build();
+            return http.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofString())
+                .thenApply(res -> {
+                    if (res.statusCode() >= 400) { LOGGER.warn("POST {} -> {}", path, res.statusCode()); return null; }
+                    try { return JsonParser.parseString(res.body()).getAsJsonObject(); } catch (Exception e) { return null; }
+                })
+                .exceptionally(e -> { LOGGER.warn("POST {} failed: {}", path, e.getMessage()); return null; });
+        } catch (Exception e) {
+            return CompletableFuture.completedFuture(null);
+        }
+    }
+
+    // Доменная логика — асинхронно
+    public CompletableFuture<JsonObject> mineAsync(String deviceId) {
+        JsonObject body = new JsonObject();
+        body.addProperty("device_id", deviceId);
+        body.addProperty("nickname", nickname);
+        return postAsync("/api/mining/click", body);
+    }
+
+    public CompletableFuture<JsonObject> walletAsync(String deviceId) {
+        return getAsync("/api/wallets/" + deviceId);
+    }
+
+    public CompletableFuture<JsonObject> listServersAsync() {
+        return getAsync("/api/servers");
+    }
+
+    public CompletableFuture<JsonObject> listBountiesAsync(String targetServerId) {
+        String path = "/api/bounty";
+        if (targetServerId != null && !targetServerId.isEmpty() && !targetServerId.equals("ANY")) {
+            path += "?target_server_id=" + java.net.URLEncoder.encode(targetServerId, java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return getAsync(path);
+    }
+
+    public CompletableFuture<JsonObject> requestTransferAsync(String bountyId, String deviceId) {
+        return getAsync("/api/bounty/" + bountyId + "/transfer?device_id=" + java.net.URLEncoder.encode(deviceId, java.nio.charset.StandardCharsets.UTF_8));
     }
 
     // ---------- Доменная логика ----------

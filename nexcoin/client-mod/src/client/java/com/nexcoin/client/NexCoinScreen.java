@@ -8,6 +8,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.concurrent.CompletableFuture;
+
 // NexCoin — экран меню (Fabric 1.21.1, официальные Mojang-маппинги)
 // Вкладки: Отправить / Задания / Майнинг / Обмен / Кошелёк
 // Все действия обрабатываются Ядром; сюда приходит только подпись.
@@ -20,13 +22,21 @@ public class NexCoinScreen extends Screen {
     private final String deviceId;
     private final int currentTab;
 
-    private JsonObject lastWallet = null;
-    private JsonObject lastBounties = null;
-    private JsonObject lastServers = null;
-    private JsonObject lastPrice = null;
-    private JsonObject lastMining = null;
-    private String status = "Загрузка…";
-    private boolean loading = false;
+    private volatile JsonObject lastWallet = null;
+    private volatile JsonObject lastBounties = null;
+    private volatile JsonObject lastServers = null;
+    private volatile JsonObject lastPrice = null;
+    private volatile JsonObject lastMining = null;
+    private volatile String status = "Загрузка…";
+    private volatile boolean loading = false;
+
+    // Асинхронные запросы (опрашиваются в render())
+    private CompletableFuture<JsonObject> serversFuture = null;
+    private CompletableFuture<JsonObject> bountiesFuture = null;
+    private CompletableFuture<JsonObject> walletFuture = null;
+    private CompletableFuture<JsonObject> priceFuture = null;
+    private CompletableFuture<JsonObject> miningFuture = null;
+    private CompletableFuture<JsonObject> transferFuture = null;
 
     public NexCoinScreen(NexCoinApi api) {
         this(api, 0);
@@ -43,7 +53,7 @@ public class NexCoinScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        refresh();
+        startRefresh();
 
         int x = (this.width - W) / 2;
         int y = (this.height - H) / 2;
@@ -66,39 +76,82 @@ public class NexCoinScreen extends Screen {
             Button jump = Button.builder(Component.literal("➡️ Перейти на сервер из задания"), btn -> jumpToFirstBounty())
                 .bounds(x + 10, contentY, W - 20, 24).build();
             this.addRenderableWidget(jump);
-            this.addRenderableWidget(Button.builder(Component.literal("🔄 Обновить"), btn -> this.refresh())
+            this.addRenderableWidget(Button.builder(Component.literal("🔄 Обновить"), btn -> this.startRefresh())
                 .bounds(x + 10, contentY + 32, W - 20, 20).build());
         } else if (this.currentTab == 2) {
             this.addRenderableWidget(Button.builder(Component.literal("⛏️ Клик!"), btn -> this.handleMine())
                 .bounds(x + 10, contentY, W - 20, 34).build());
-            this.addRenderableWidget(Button.builder(Component.literal("🔄 Обновить"), btn -> this.refresh())
+            this.addRenderableWidget(Button.builder(Component.literal("🔄 Обновить"), btn -> this.startRefresh())
                 .bounds(x + 10, contentY + 44, W - 20, 20).build());
         } else {
             // Отправить / Обмен / Кошелёк
-            this.addRenderableWidget(Button.builder(Component.literal("🔄 Обновить"), btn -> this.refresh())
+            this.addRenderableWidget(Button.builder(Component.literal("🔄 Обновить"), btn -> this.startRefresh())
                 .bounds(x + 10, contentY, W - 20, 24).build());
         }
     }
 
-    private void refresh() {
+    // Запуск асинхронной перезагрузки (не блокирует игровой поток)
+    private void startRefresh() {
+        if (bountiesFuture != null || walletFuture != null || priceFuture != null || serversFuture != null) return;
         this.loading = true;
         this.status = "Загрузка…";
-        try {
-            this.lastServers = this.api.listServers();
-            this.lastBounties = this.api.listBounties("");
-            this.lastWallet = this.api.wallet(this.deviceId);
-            this.lastPrice = this.api.get("/api/price");
-            this.loading = false;
-            this.status = "";
-        } catch (Exception e) {
-            this.loading = false;
-            this.status = "Ошибка: " + e.getMessage();
+        this.serversFuture = this.api.listServersAsync();
+        this.bountiesFuture = this.api.listBountiesAsync("");
+        this.walletFuture = this.api.walletAsync(this.deviceId);
+        this.priceFuture = this.api.getAsync("/api/price");
+    }
+
+    // Опрос асинхронных результатов — вызывается из render()
+    private void pollAsyncResults() {
+        if (serversFuture != null && serversFuture.isDone()) { this.lastServers = serversFuture.join(); serversFuture = null; }
+        if (bountiesFuture != null && bountiesFuture.isDone()) { this.lastBounties = bountiesFuture.join(); bountiesFuture = null; }
+        if (priceFuture != null && priceFuture.isDone()) { this.lastPrice = priceFuture.join(); priceFuture = null; }
+        if (walletFuture != null && walletFuture.isDone()) { this.lastWallet = walletFuture.join(); walletFuture = null; }
+
+        if (miningFuture != null && miningFuture.isDone()) {
+            JsonObject r = miningFuture.join();
+            miningFuture = null;
+            if (r != null) {
+                this.lastMining = r;
+                if (r.has("balance") && !r.get("balance").isJsonNull()) {
+                    this.walletFuture = this.api.walletAsync(this.deviceId); // обновить баланс после тика майнинга
+                } else {
+                    this.status = "";
+                }
+            } else {
+                this.loading = false;
+                this.status = "Ошибка майнинга (Ядро недоступно)";
+            }
+        }
+
+        if (transferFuture != null && transferFuture.isDone()) {
+            JsonObject r = transferFuture.join();
+            transferFuture = null;
+            if (r != null && r.get("token") != null && r.get("token").isJsonPrimitive() && !r.get("token").isJsonNull()) {
+                String token = r.get("token").getAsString();
+                if (this.client.player != null) {
+                    this.client.player.displayClientMessage(Component.literal("/nexcoin join " + token), false);
+                }
+                this.status = "Следуй чат-команде";
+            } else {
+                this.status = "Не удалось получить токен перехода";
+            }
+        }
+
+        boolean anyPending = serversFuture != null || bountiesFuture != null || walletFuture != null
+            || priceFuture != null || miningFuture != null || transferFuture != null;
+        if (loading && !anyPending) {
+            loading = false;
+            if (status == null || status.isEmpty() || status.startsWith("Загрузка") || status.startsWith("Клик") || status.startsWith("Перехват")) {
+                this.status = "";
+            }
         }
     }
 
     @Override
     public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
+        this.pollAsyncResults();
 
         int x = (this.width - W) / 2;
         int y = (this.height - H) / 2;
@@ -214,7 +267,7 @@ public class NexCoinScreen extends Screen {
 
     // кнопка «Перейти на сервер» для первого найденного баунти
     private void jumpToFirstBounty() {
-        if (this.lastBounties == null) return;
+        if (this.lastBounties == null) { this.status = "Загрузка…"; return; }
         JsonArray bounties = this.lastBounties.has("bounties") ? this.lastBounties.get("bounties").getAsJsonArray() : new JsonArray();
         if (bounties.size() == 0) { this.status = "Баунти нет"; return; }
         JsonObject b = bounties.get(0).getAsJsonObject();
@@ -224,25 +277,15 @@ public class NexCoinScreen extends Screen {
     }
 
     private void jumpToServer(String bountyId) {
-        JsonObject r = this.api.requestTransfer(bountyId, this.deviceId);
-        if (r != null && r.has("token") && r.get("token").isJsonPrimitive() && !r.get("token").isJsonNull()) {
-            String token = r.get("token").getAsString();
-            if (this.client.player != null) {
-                this.client.player.displayClientMessage(Component.literal("/nexcoin join " + token), false);
-            }
-            this.status = "Следуй чат-команде (см. консоль логи плагина)";
-        } else {
-            this.status = "Не удалось получить токен перехода";
-        }
+        if (transferFuture != null) return; // уже в полёте
+        this.status = "Перехват…";
+        this.transferFuture = this.api.requestTransferAsync(bountyId, this.deviceId);
     }
 
     private void handleMine() {
-        JsonObject r = this.api.mine(this.deviceId);
-        this.lastMining = r;
-        if (r != null && r.has("balance") && !r.get("balance").isJsonNull()) {
-            this.lastWallet = this.api.wallet(this.deviceId);
-        }
-        this.status = "";
+        if (miningFuture != null) return; // уже в полёте
+        this.status = "Клик…";
+        this.miningFuture = this.api.mineAsync(this.deviceId);
     }
 
     @Override
