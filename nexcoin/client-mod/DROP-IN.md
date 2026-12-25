@@ -1,11 +1,11 @@
 # NexCoin — клиентский мод (Fabric 1.21.1)
 
-## Как собрать (на машине с JDK 21+ и интернетом)
+## Как собрать (на машине с JDK 25+ и интернетом)
 ```
 cd client-mod
 ./gradlew build
 ```
-- Java 21+ (JDK 21)
+- Java 25+ (JDK 25 для build-toolchain, compile target — 21)
 - Fabric Loom 1.20-SNAPSHOT / Minecraft 1.21.1 (gradle.properties)
 - Fabric Loader 0.20.1 + Fabric API 0.116.19+1.21.1
 

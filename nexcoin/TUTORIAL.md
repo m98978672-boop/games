@@ -30,7 +30,7 @@ http://127.0.0.1:8788 (локально) или адрес твоего серв
 2. Запусти bootstrap в терминале:
    - **Linux/macOS:** `bash <папка>/nexcoin/bootstrap.sh`
    - **Windows:** `<папка>\nexcoin\bootstrap.bat`
-   - скрипт **сам** определит твою версию Minecraft → **скачает мод с сайта** → соберёт `.jar` (если есть Java 21+) → положит в `.minecraft/mods`
+   - скрипт **сам** определит твою версию Minecraft → **скачает мод с сайта** → соберёт `.jar` (если есть Java 25+) → положит в `.minecraft/mods`
 3. Запусти Minecraft с Fabric — нажми клавишу **B** — откроется меню NexCoin
 
 > ⚠️ .jar собирается на твоей машине — в среде сборки не хватает JDK и файлов Minecraft.
@@ -41,7 +41,7 @@ http://127.0.0.1:8788 (локально) или адрес твоего серв
    - **Esc** — закрыть
 
 > ⚠️ В архиве **нет готового .jar**: в среде сборки нет Java (JDK), поэтому .jar нельзя собрать заранее.
-> Понадобится один раз установить Java 21+ и Fabric Loader (https://fabricmc.net/) —
+> Понадобится один раз установить Java 25+ и Fabric Loader (https://fabricmc.net/) —
 > и потом в папке пакета: `cd client-mod && ./gradlew build` (Windows: `gradlew.bat build`).
 > Скрипт установщика сам найдёт собранный `.jar` и скопирует его в `.minecraft/mods`.
 

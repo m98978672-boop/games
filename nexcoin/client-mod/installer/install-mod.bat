@@ -46,7 +46,7 @@ echo [WARN] Файл nexcoin-client-mod-*.jar не найден.
 echo.
 echo Что нужно (окно сборки):
 echo   A) Установить Fabric Loader: https://fabricmc.net/
-echo   B) Собрать мод локально (нужен Java 21+ и интернет):
+echo   B) Собрать мод локально (нужен Java 25+ (build-toolchain, compile target — 21) и интернет):
 echo      cd "%ROOT%"
 echo      gradlew.bat build
 echo.

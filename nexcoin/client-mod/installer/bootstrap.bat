@@ -3,7 +3,7 @@ rem =====================================================================
 rem  NexCoin bootstrap installer (Windows)
 rem  1) detect Minecraft version + folder
 rem  2) self-download the mod pack from the site
-rem  3) build the .jar (if Java 21+ is present)
+rem  3) build the .jar (if Java 25+ (build-toolchain, compile target — 21) is present)
 rem  4) install into .minecraft\mods
 rem =====================================================================
 setlocal EnableDelayedExpansion
@@ -72,8 +72,8 @@ if errorlevel 1 (
 rem --- 3. build ---
 where java >nul 2>nul
 if errorlevel 1 (
-  echo [ERROR] Java (JDK 21+) не найден.
-  echo         Установи Java 21+ и запусти снова.
+  echo [ERROR] Java (JDK 25+) не найден.
+  echo         Установи Java 25+ (build-toolchain, compile target — 21) и запусти снова.
   echo         cd "%TEMP%\nexcoin-pack\client-mod" ^&^& gradlew.bat build
   exit /b 2
 )

@@ -4,7 +4,7 @@
 # Что делает:
 #   1. находит папку Minecraft (.minecraft)
 #   2. копирует готовый nexcoin-client-mod-*.jar в .minecraft/mods
-#   3. если .jar ещё не собран — честно говорит как собрать (нужен JDK 21+ и Fabric)
+#   3. если .jar ещё не собран — честно говорит как собрать (нужен JDK 25+ и Fabric)
 #
 # Не требует интернета (кроме сборки через gradlew, если нужно).
 set -euo pipefail
@@ -63,7 +63,7 @@ cat <<EOF
 Что нужно (одно из двух):
   A) Установить Fabric Loader (если ещё нет):
      https://fabricmc.net/  →  «Download client» →  ./forge-installer или клиентский лаунчер
-  B) Собрать мод локально — нужны Java 21+ и интернет:
+  B) Собрать мод локально — нужны Java 25+ (build-toolchain, compile target — 21) и интернет:
 
      cd "$ROOT_DIR"
      ./gradlew build

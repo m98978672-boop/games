@@ -4,7 +4,7 @@
 # Что делает автоматически:
 #   1) определяет твою версию Minecraft и папку Minecraft
 #   2) скачивает комплект мода с сайта NexCoin
-#   3) пробует собрать .jar (если есть Java 21+ и Fabric)
+#   3) пробует собрать .jar (если есть Java 25+ (build-toolchain, compile target — 21) и Fabric)
 #   4) ставит мод в .minecraft/mods
 #   5) печатает точные шаги, если чего-то не хватает
 #
@@ -114,8 +114,8 @@ fi
 # Java для сборки
 if ! command -v java >/dev/null 2>&1; then
   echo ""
-  echo "❌ Java (JDK 21+) не найден!"
-  echo "   Установи Java 21+: https://adoptium.net/  или apt/brew/dnf"
+  echo "❌ Java (JDK 25+) не найден!"
+  echo "   Установи Java 25+ (build-toolchain, compile target — 21): https://adoptium.net/  или apt/brew/dnf"
   echo "   После установки:  rm -rf $PACK_DIR/client-mod/build && cd $PACK_DIR/client-mod && ./gradlew build"
   echo "   и положи build/libs/nexcoin-client-mod-*.jar в $MODS_DIR"
   exit 2
@@ -123,6 +123,11 @@ fi
 
 JAVA_VER="$(java -version 2>&1 | head -n 1 | sed 's/.*version "\([0-9]*\).*/\1/')"
 echo "☕ Java найдена: $JAVA_VER"
+# loom 1.20 нужен JVM 25+ для сборки (compile target всё равно 21)
+if [ "$JAVA_VER" -lt 25 ] 2>/dev/null; then
+  echo "⚠️  Java $JAVA_VER — для сборки требуется Java 25+ (или скачай .jar с CI-артефакта)."
+  echo "   Попробуем собрать всё равно…"
+fi
 
 cd "$PACK_DIR/client-mod" || { echo "❌ Нечего собирать: нет $PACK_DIR/client-mod"; exit 1; }
 
