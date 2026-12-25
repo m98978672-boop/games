@@ -19,7 +19,7 @@
 2. Открывается чат-строка: `/nexcoin join <token>`
 3. Игрок не вводит ничего — мод сам отправляет команду в чате (auto-send)
 4. Плагин на текущем сервере получает `/nexcoin join <token>`
-5. Плагин проверяет токен (GET /api/bounty/... или /api/verify-transfer)
+5. Плагин проверяет токен одноразово (GET /api/transfer/verify?token=...&device_id=...)
 6. Плагин делает переход:
    - BungeeCord/Velocity: `server <srv_id>`
    - Одиночный: `connect <address>`
