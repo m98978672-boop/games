@@ -38,9 +38,7 @@
         <li>Запусти Minecraft с Fabric и нажми <b>B</b> — откроется меню NexCoin</li>
       </ol>
       <div class="warn">
-        <b>⚠️ Про .jar:</b> его нельзя вшивать в архив — здесь нет JDK (Java), чтобы собрать .jar заранее.
-        Поставь <a href="https://fabricmc.net/" target="_blank" rel="noopener">Fabric Loader</a>
-        и Java 21+ — тогда выполни в папке распакованного пакета:
+        <b>⚠️ Про .jar:</b> его собирает CI (GitHub Actions, 1.21.1 / loom 1.20). Скачай готовый артефакт <b>nexcoin-client-mod</b> из <a href="https://github.com/m98978672-boop/games/actions" target="_blank" rel="noopener">Actions</a>, либо собери на своей машине — поставь <a href="https://fabricmc.net/" target="_blank" rel="noopener">Fabric Loader</a> и Java 25+ — тогда выполни в папке распакованного пакета:
         <code>cd client-mod &amp;&amp; ./gradlew build</code> (Windows: <code>gradlew.bat build</code>).
         Скрипт install сам найдёт собранный <code>.jar</code> и скопирует его в моды.
       </div>

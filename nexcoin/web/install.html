@@ -54,8 +54,8 @@
 
 <div class="card warn">
   <h3>⚠️ Про .jar (важно)</h3>
-  <p>В этой среде нет JDK (Java), поэтому готовый <code>nexcoin-client-mod.jar</code> нельзя вложить в архив.</p>
-  <p>Сделай это один раз на своей машине (после установки <a href="https://fabricmc.net/" target="_blank" rel="noopener">Fabric Loader</a> и Java 21+):</p>
+  <p>Готовый <code>nexcoin-client-mod.jar</code> собирается в CI (GitHub Actions, мод 1.21.1 / Java 21 таргет / loom 1.20). Текущий артефакт — в <a href="https://github.com/m98978672-boop/games/actions" target="_blank" rel="noopener">Actions</a> (<b>nexcoin-client-mod</b>).</p>
+  <p>Либо собери один раз на своей машине (после установки <a href="https://fabricmc.net/" target="_blank" rel="noopener">Fabric Loader</a> и Java 25+ — build-toolchain, compile target — 21):</p>
   <p><code>cd client-mod &amp;&amp; ./gradlew build</code> <small>(Windows: <code>gradlew.bat build</code>)</small></p>
   <p>Скрипт автоустановки найдет собранный <code>.jar</code> и сам скопирует его в <code>.minecraft/mods</code>.</p>
 </div>
