@@ -4,7 +4,7 @@
 # Что делает автоматически:
 #   1) определяет твою версию Minecraft и папку Minecraft
 #   2) скачивает комплект мода с сайта NexCoin
-#   3) пробует собрать .jar (если есть Java 17+ и Fabric)
+#   3) пробует собрать .jar (если есть Java 21+ и Fabric)
 #   4) ставит мод в .minecraft/mods
 #   5) печатает точные шаги, если чего-то не хватает
 #
@@ -54,16 +54,24 @@ VERSIONS="$(detect_versions)"
 DETECTED="$(echo "$VERSIONS" | tail -n 1)"
 if [ -z "$DETECTED" ]; then
   echo "⚠️  Версию Minecraft не смог распознать (папка versions/ пуста)."
-  echo "   Если твоя версия — 1.21, всё будет работать. Иначе мод всё равно соберётся,"
-  echo "   но не факт, что заработает — убедись, что выбрана версия 1.21."
+  echo "   Мод собран под 1.21.1. Убедись, что у тебя 1.21.1, иначе мод может не заработать."
 else
   echo "🎮 Обнаруженные версии Minecraft: $(echo "$VERSIONS" | tr '\n' ' ')"
   echo "   Версия: $DETECTED"
-  if [ "$DETECTED" != "1.21" ] && [ -z "${NEXCOIN_MC_VERSION:-}" ]; then
-    echo "⚠️  Мод предназначен для 1.21, у тебя: $DETECTED"
-    echo "   Мод может не заработать. Установи Fabric 1.21 или пересоберись:"
-    echo "   sed -i 's/minecraft 1.21/minecraft $DETECTED/' client-mod/build.gradle && cd client-mod && ./gradlew build"
-  fi
+  case "$DETECTED" in
+    1.21.1) ;;  # идеальный вариант
+    1.21.*|1.21)
+      echo "⚠️  Мод собран под 1.21.1, у тебя: $DETECTED"
+      echo "   Версия 1.21.1 — настоятельно рекомендуется. Мод может не заработать."
+      echo "   Установи Fabric 1.21.1 или пересоберись под свою версию:"
+      echo "   sed -i 's/minecraft_version=.*/minecraft_version=$DETECTED/' client-mod/gradle.properties && cd client-mod && ./gradlew build"
+      ;;
+    *)
+      echo "⚠️  Мод предназначен для 1.21.1, у тебя: $DETECTED"
+      echo "   Мод с большой вероятностью не заработает. Установи Fabric 1.21.1 или пересоберись:"
+      echo "   sed -i 's/minecraft_version=.*/minecraft_version=$DETECTED/' client-mod/gradle.properties && cd client-mod && ./gradlew build"
+      ;;
+  esac
 fi
 
 MODS_DIR="$MC_DIR/mods"
@@ -106,8 +114,8 @@ fi
 # Java для сборки
 if ! command -v java >/dev/null 2>&1; then
   echo ""
-  echo "❌ Java (JDK 17+) не найден!"
-  echo "   Установи Java 17+ (или 21): https://adoptium.net/  или apt/brew/dnf"
+  echo "❌ Java (JDK 21+) не найден!"
+  echo "   Установи Java 21+: https://adoptium.net/  или apt/brew/dnf"
   echo "   После установки:  rm -rf $PACK_DIR/client-mod/build && cd $PACK_DIR/client-mod && ./gradlew build"
   echo "   и положи build/libs/nexcoin-client-mod-*.jar в $MODS_DIR"
   exit 2

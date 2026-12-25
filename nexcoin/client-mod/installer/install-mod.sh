@@ -4,7 +4,7 @@
 # Что делает:
 #   1. находит папку Minecraft (.minecraft)
 #   2. копирует готовый nexcoin-client-mod-*.jar в .minecraft/mods
-#   3. если .jar ещё не собран — честно говорит как собрать (нужны JDK 17+ и Fabric)
+#   3. если .jar ещё не собран — честно говорит как собрать (нужен JDK 21+ и Fabric)
 #
 # Не требует интернета (кроме сборки через gradlew, если нужно).
 set -euo pipefail
@@ -52,7 +52,7 @@ if [ -n "$JAR_SRC" ] && [ -f "$JAR_SRC" ]; then
   echo "Дальше:"
   echo "  1) запусти Minecraft с Fabric (предварительно установленный Fabric Loader)"
   echo "  2) нажми клавишу B — откроется меню NexCoin"
-  echo "  3) I — кликнуть майнинг, J — перейти на сервер, R — обновить"
+  echo "  3) нажми ⛏️ Клик! — майнинг, ➡️ Перейти — 1 клик, Обновить — перезагрузить данные"
   exit 0
 fi
 
@@ -63,13 +63,16 @@ cat <<EOF
 Что нужно (одно из двух):
   A) Установить Fabric Loader (если ещё нет):
      https://fabricmc.net/  →  «Download client» →  ./forge-installer или клиентский лаунчер
-  B) Собрать мод локально — нужны Java 17+ и интернет:
+  B) Собрать мод локально — нужны Java 21+ и интернет:
 
      cd "$ROOT_DIR"
-     ./gradlew build            # или сначала: gradle wrapper --gradle-version 8.12
+     ./gradlew build
 
      После сборки в build/libs/ появится nexcoin-client-mod-*.jar —
      этот скрипт сам его найдёт и скопирует при повторном запуске.
+
+     Или скачай готовый .jar с CI:
+     GitHub → Actions → NexCoin — Fabric mod build → артефакт nexcoin-client-mod.
 
 После сборки: снова выполни этот скрипт (bash install-mod.sh).
 EOF

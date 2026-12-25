@@ -37,7 +37,7 @@ if defined FOUND (
   echo Дальше:
   echo   1) Запусти Minecraft с Fabric
   echo   2) Нажми клавишу B — откроется меню NexCoin
-  echo   3) I — майнинг, J — перейти на сервер, R — обновить
+  echo   3) нажми ⛏️ Клик! — майнинг, ➡️ Перейти — 1 клик
   exit /b 0
 )
 
@@ -46,7 +46,7 @@ echo [WARN] Файл nexcoin-client-mod-*.jar не найден.
 echo.
 echo Что нужно (окно сборки):
 echo   A) Установить Fabric Loader: https://fabricmc.net/
-echo   B) Собрать мод локально (нужен Java 17+ и интернет):
+echo   B) Собрать мод локально (нужен Java 21+ и интернет):
 echo      cd "%ROOT%"
 echo      gradlew.bat build
 echo.

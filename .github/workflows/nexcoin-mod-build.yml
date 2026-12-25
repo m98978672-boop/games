@@ -14,7 +14,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,29 +25,29 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Setup Gradle 8.12
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.12'
-
       - name: Build mod (downloads Minecraft + Fabric)
         working-directory: ${{ env.CLIENT_MOD_DIR }}
         shell: bash
         run: |
-          set -o pipefail
-          if ! gradle build --no-daemon 2>&1 | tee build.log; then
-            echo "## ❌ Fabric mod build failed" >> "$GITHUB_STEP_SUMMARY"
+          set +e
+          chmod +x gradlew
+          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
+          code=$?
+          set -e
+          if [ "$code" -ne 0 ]; then
+            echo "## ❌ Fabric mod build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             tail -120 build.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
+            exit "$code"
           fi
 
       - name: Upload jar artifact
+        if: success() || always()
         uses: actions/upload-artifact@v4
         with:
           name: nexcoin-client-mod
-          path: nexcoin/client-mod/build/libs/*.jar
+          path: nexcoin/client-mod/build/libs/nexcoin-client-mod-*.jar
           if-no-files-found: ignore
           retention-days: 7
 

@@ -1,30 +1,28 @@
-# NexCoin — клиентский мод (Fabric)
+# NexCoin — клиентский мод (Fabric 1.21.1)
 
-## Как собрать (на машине с JDK 17+ и интернетом)
+## Как собрать (на машине с JDK 21+ и интернетом)
 ```
 cd client-mod
 ./gradlew build
 ```
-Если нет Gradle-wrapper, сначала:
-```
-gradle wrapper --gradle-version 8.12
-```
-
-- Java 17+ (рекомендуется 21)
-- Fabric Loom 1.7.0+ / Minecraft 1.21 (build.gradle)
-- Fabric API 0.100.0+1.21 (или новее)
+- Java 21+ (JDK 21)
+- Fabric Loom 1.20-SNAPSHOT / Minecraft 1.21.1 (gradle.properties)
+- Fabric Loader 0.20.1 + Fabric API 0.116.19+1.21.1
 
 Результат: `build/libs/nexcoin-client-mod-*.jar`
 
 ## Как установить
-1. Положить `.jar` в `.minecraft/mods/`
+1. Положить .jar в .minecraft/mods/
 2. Запустить Minecraft с Fabric
 3. Клавиша **B** — открыть меню NexCoin
-   - I — кликнуть майнинг
-   - J — перейти на сервер из задания (1 клик)
-   - R — обновить данные
+   - ⛏️/Обновить — майнинг (10 осколков = 1 NXC)
+   - ➡️ Перейти на сервер из задания (1 клик)
    - Esc — закрыть
 
 ## Конфигурация
 Ядро по умолчанию: `http://127.0.0.1:8788` (см. NexCoinApi.java).
 Для прод-окружения: заменить `findCoreUrl()` в NexCoinClient / NexCoinApi.
+
+## CI
+Сборка и загрузка .jar — в GitHub Actions (nexcoin-mod-build.yml).
+Скачай артефакт `nexcoin-client-mod` с CI-запуска.

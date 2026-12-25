@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "nexcoin",
+  "version": "${version}",
+  "name": "NexCoin",
+  "description": "Меню, баунти, майнинг, обмен вещей, кошелёк, переход в 1 клик",
+  "authors": [
+    "NexCoin"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.nexcoin.client.NexCoinClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "custom": {
+    "menu_key": "key.nexcoin.menu"
+  }
+}

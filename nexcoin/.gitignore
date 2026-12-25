@@ -5,6 +5,8 @@ data.json
 build/
 dist/
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 *.apk
 target/
 .gradle/

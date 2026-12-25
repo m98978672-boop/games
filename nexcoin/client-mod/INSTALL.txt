@@ -13,23 +13,24 @@ NexCoin — установка мода в Minecraft
        Linux / macOS / WSL:  bash client-mod/installer/bootstrap.sh
        Windows:              client-mod\installer\bootstrap.bat
      Скрипт сам: найдёт твою папку Minecraft → скачает мод с сайта → соберёт .jar
-     (если найдёт Java 17+) → скопирует в .minecraft/mods → скажет что дальше
+     (если найдёт Java 21+) → скопирует в .minecraft/mods → скажет что дальше
   3) Запусти Minecraft с Fabric → нажми клавишу B → меню NexCoin
 
 НАСТРОЙКА SITE (для авто-скачивания):
   Если запускаешь bootstrap СВОЕЙ папке (не через сайт):
-    NEXCOIN_SITE=https://твоей-домен.xyz/bash bootstrap.sh
+    NEXCOIN_SITE=https://твоей-домен.xyz bash bootstrap.sh
   (в скрипте лежит заглушка __NEXCOIN_SITE__ — через сайт она превращается
   в настоящий адрес. Без NEXCOIN_SITE скачивание пропустится.)
 
 ПРОВЕРКА ВЕРСИИ:
-  Мод предназначен для Minecraft 1.21 (build.gradle).
+  Мод собран под Minecraft 1.21.1 (gradle.properties).
   Скрипт сам проверит версию и предупредит, если у тебя другая.
 
 ПРО .jar (важно, честно):
-  Готового .jar в архиве нет — чтобы собрать .jar, на твоей машине нужен JDK 17+
+  Готового .jar в архиве нет — чтобы собрать .jar, на твоей машине нужен JDK 21+
   и интернет к fabricmc.net. Скрипт сам скачает fabric-loader, соберёт и
-  установит всё за тебя.
+  установит всё за тебя. Или скачай .jar с CI-артефакта:
+  GitHub → Actions → NexCoin — Fabric mod build → артефакт `nexcoin-client-mod`.
 
 Если Fabric Loader ещё не установлен:
   https://fabricmc.net/ → Download Client → Installer → запустить Minecraft
