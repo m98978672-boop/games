@@ -12,6 +12,7 @@ const PORT = Number(process.env.PORT || 8788);
 const HOST = process.env.HOST || '0.0.0.0';
 const WEB_DIR = path.join(__dirname, '..', 'web');
 const DOWNLOADS_DIR = path.join(__dirname, '..', 'downloads');
+const INSTALLER_DIR = path.join(__dirname, '..', 'client-mod', 'installer');
 store.load();
 
 // ---------- Константы ----------
@@ -109,6 +110,7 @@ const server = http.createServer(async (req, res) => {
       const f = path.join(WEB_DIR, 'index.html');
       if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); }
     } else if (p === '/app.js') { const f = path.join(WEB_DIR, 'app.js'); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/javascript', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); } }
+    else if (p === '/install.html') { const f = path.join(WEB_DIR, 'install.html'); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); } }
     else if (p === '/style.css') { const f = path.join(WEB_DIR, 'style.css'); if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'text/css', 'X-Content-Type-Options': 'nosniff' }); return res.end(fs.readFileSync(f)); } }
 
     // --- Скачиваемые файлы (установщик мода) ---
@@ -127,6 +129,22 @@ const server = http.createServer(async (req, res) => {
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
       }).end(fs.readFileSync(f));
+    }
+
+    // --- Установочные файлы для автоустановки (мод) ---
+    if (p.startsWith('/installer/')) {
+      const name = path.basename(decodeURIComponent(p.slice('/installer/'.length).split('?')[0]));
+      if (!/^[\w.\-]+$/.test(name)) return json(res, 400, { ok: false, error: 'invalid_filename' });
+      // скрипты — из installer/, а INSTALL.txt — из корня client-mod/
+      const candidates = [path.resolve(INSTALLER_DIR, name), path.resolve(__dirname, '..', 'client-mod', name)];
+      const f = candidates.find(c => fs.existsSync(c) && fs.statSync(c).isFile());
+      if (!f) return json(res, 404, { ok: false, error: 'installer_not_found' });
+      res.writeHead(200, {
+        'Content-Type': /\.bat$/i.test(name) ? 'application/x-msdownload' : 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.end(fs.readFileSync(f));
     }
 
     if (p === '/health') return json(res, 200, { ok: true, service: 'nexcoin-core', ts: Date.now(), ledger: store.state.ledger.length });
