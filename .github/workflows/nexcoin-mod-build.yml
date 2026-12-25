@@ -8,6 +8,11 @@ on:
       - '.github/workflows/nexcoin-mod-build.yml'
   workflow_dispatch:
 
+permissions:
+  issues: write
+  contents: read
+  actions: read
+
 env:
   CLIENT_MOD_DIR: nexcoin/client-mod
 
@@ -31,24 +36,23 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -o pipefail
+          set +e
           chmod +x gradlew
-          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
+          ./gradlew build --no-daemon --stacktrace > build.log 2>&1
           code=$?
+          tail -120 build.log 2>/dev/null || echo "(no build.log)"
           if [ "$code" -ne 0 ]; then
             echo "## ❌ Fabric mod build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            tail -120 build.log >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
             {
               echo "**Run:** ${{ github.run_id }}"
+              echo "**Branch:** ${{ github.ref_name }}"
               echo
               echo '```'
               cat build.log 2>/dev/null || echo "(no build.log)"
               echo '```'
             } | gh issue create --repo m98978672-boop/games \
               --title "NexCoin CI build log — $(git rev-parse --short HEAD)" \
-              --body-file -
+              --body-file - || echo "(issue publish failed)"
             exit "$code"
           fi
 
@@ -61,7 +65,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload build log on failure/with-log
+      - name: Upload build log artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
