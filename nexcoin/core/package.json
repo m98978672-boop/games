@@ -1,0 +1,8 @@
+{
+  "name": "nexcoin-core",
+  "version": "0.1.0",
+  "description": "NexCoin — крипта для Minecraft-серверов: Ядро-Биржа",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

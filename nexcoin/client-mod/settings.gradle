@@ -1,0 +1,4 @@
+pluginManagement {
+    repositories { gradlePluginPortal(); maven { url 'https://maven.fabricmc.net/' } }
+}
+rootProject.name = 'nexcoin-client-mod'

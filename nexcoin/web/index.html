@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NexCoin — крипта для Minecraft</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>⛏️ NexCoin <span>NXC</span></h1>
+  <p>Крипта для серверов Minecraft. Монеты общие на всех серверах, сделки видны в блокчейне.</p>
+  <div id="stats" class="stats">Загрузка…</div>
+</header>
+<nav>
+  <button data-tab="servers" class="active">Серверы</button>
+  <button data-tab="bounty">Баунти</button>
+  <button data-tab="mining">Майнинг</button>
+  <button data-tab="wallet">Кошелёк</button>
+  <button data-tab="price">Цена</button>
+  <button data-tab="ledger">Блокчейн</button>
+</nav>
+<main>
+  <section id="tab-servers">
+    <h2>Твои серверы</h2>
+    <div id="servers"></div>
+    <h3>Добавить сервер</h3>
+    <form id="addServer">
+      <input name="name" placeholder="Название, напр. PRO" required>
+      <input name="address" placeholder="Адрес, напр. pro.nexcoin.ru:25565" required>
+      <input name="version" placeholder="Версия, напр. 1.21">
+      <button>Зарегистрировать</button>
+    </form>
+    <pre id="serverKey"></pre>
+  </section>
+  <section id="tab-bounty" hidden>
+    <h2>Баунти — задания за монеты</h2>
+    <form id="createBounty">
+      <input name="title" placeholder="Название задания" required>
+      <input name="description" placeholder="Описание">
+      <input name="reward" type="number" placeholder="Награда NXC" required>
+      <input name="required" type="number" placeholder="Сколько нужно (напр. 10)" value="10">
+      <select name="target_server_id" id="bountyServer"></select>
+      <button>Создать баунти (монеты в эскроу)</button>
+    </form>
+    <div id="bounties"></div>
+  </section>
+  <section id="tab-mining" hidden>
+    <h2>Майнинг-кликер</h2>
+    <p>Кликай кирку. 100 осколков = 1 NXC. Энергия регенится. Каждые 50 кликов — капча.</p>
+    <button id="mineBtn" class="pick">⛏️ Клик!</button>
+    <div id="mineInfo"></div>
+  </section>
+  <section id="tab-wallet" hidden>
+    <h2>Кошелёк</h2>
+    <form id="walletForm">
+      <input name="device_id" placeholder="device_id (напр. dev_test1)" required>
+      <input name="nickname" placeholder="Ник">
+      <button>Открыть / создать</button>
+    </form>
+    <pre id="walletInfo"></pre>
+  </section>
+  <section id="tab-price" hidden>
+    <h2>Цена NXC (аукцион / order-book)</h2>
+    <p>Цена обнаруживается рынком: цена лучшей сделки (EMA из последних) или mid(best bid/ask).</p>
+    <div id="priceCard" class="card"></div>
+    <h3>Разместить ордер (bid = купить, ask = продать)</h3>
+    <form id="orderForm">
+      <select name="side"><option value="bid">Купить</option><option value="ask">Продать</option></select>
+      <input name="price" type="number" step="0.001" placeholder="Цена" required>
+      <input name="amount" type="number" placeholder="Кол-во NXC" required>
+      <button>Разместить</button>
+    </form>
+    <button id="matchBtn">⚡ Исполнить сделки (match)</button>
+    <pre id="orderInfo"></pre>
+  </section>
+  <section id="tab-ledger" hidden>
+    <h2>Блокчейн-журнал</h2>
+    <div id="ledger"></div>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

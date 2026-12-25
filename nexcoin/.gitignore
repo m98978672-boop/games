@@ -1,0 +1,11 @@
+# Runtime data (never commit)
+core/data.json
+data.json
+# Build artifacts
+build/
+dist/
+*.jar
+*.apk
+target/
+.gradle/
+node_modules/

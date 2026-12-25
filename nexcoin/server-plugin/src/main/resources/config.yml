@@ -1,0 +1,4 @@
+# NexCoin — конфиг серверного плагина (Paper 1.20.1/1.21)
+core-url: "http://127.0.0.1:8788"
+server-id: "srv_pro"      # ID сервера, зарегистрированный в Ядре (POST /api/servers/register)
+api-key: "demo-pro-key"   # api_key, полученный при регистрации сервера
