@@ -410,19 +410,31 @@ State.start()
 
 local gloom = RaycastParams.new()
 gloom.FilterType = Enum.RaycastFilterType.Exclude
-local function seen(map: any, k: number): number
+local function seen(map: any, k: number): (number, number)
 	local camera = workspace.CurrentCamera
 	if not camera then
-		return 0
+		return 0, 0
 	end
-	if not gloom.FilterDescendantsInstances then
-		gloom.FilterDescendantsInstances = { FX.Folder, State.match }
+	if #gloom.FilterDescendantsInstances == 0 then
+		-- свои руки, чужие тела и эффекты крышей считаться не должны
+		local skip = { FX.Folder }
+		for _, where in { "Characters" } do
+			local box = State.at(where)
+			if box then
+				table.insert(skip, box)
+			end
+		end
+		if State.match then
+			table.insert(skip, State.match)
+		end
+		gloom.FilterDescendantsInstances = skip
 	end
-	local night = if map then Light.gloom(map.Light.ClockTime, k) * Config.Night.Look else 0
+	local night = Light.gloom(map.Light.ClockTime, k) * Config.Night.Look
 	local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 20, 0), gloom)
 	local shade = if roof then 0.3 else 1 -- под перекрытием темно даже в полдень
 	local lamp = Lights.around()
-	return math.clamp(1 - ((1 - night) * shade + lamp * 0.55), 0, 1)
+	-- темно ли вообще и ночь ли: глаз светлеет от первого, цвет пропадает от второго
+	return math.clamp(1 - ((1 - night) * shade + lamp * 0.55), 0, 1), night
 end
 
 -- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
@@ -437,7 +449,11 @@ local function stepLight()
 		lit, litK, litAt = id, k, os.clock() + 0.25
 		Light.apply(map and map.Light, if map then k else nil)
 		Light.eye(UI.gui())
-		Light.watch(seen(map, k))
+		local d, n = 0, 0
+		if map then
+			d, n = seen(map, k)
+		end
+		Light.watch(d, n)
 	end
 end
 
