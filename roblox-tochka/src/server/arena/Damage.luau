@@ -124,6 +124,26 @@ local function topple(ent, kind: string, info: any?)
 		end
 	end
 	ent.fall = Falls.pick(kind, angle, ent.fall, rng)
+	--[[
+		Падение должно быть физическим, а не только позой: без удара
+		боец «тает на месте», и со стороны не видно, что его сбило.
+		Толчок идёт вдоль направления попадания — плечи уходят назад,
+		колени подгибаются позой Falls, а корень успевает сместиться
+		и подскочить. Своему бойцу импульс передаётся через Push:
+		корень у него в сетевом владении клиента, серверная запись
+		ничего не изменит. Силу держим скромной — человека не должно
+		отбросить через всю улицу или столкнуть с пролёта.
+	]]
+	local root = ent.root :: BasePart
+	local knock = if dir and Vector3.new(dir.X, 0, dir.Z).Magnitude > 0.1
+		then Vector3.new(dir.X, 0, dir.Z).Unit else (root.CFrame.LookVector :: Vector3)
+	local power = if kind == "Out" then 7 elseif kind == "Crawl" then 5.5 else 4
+	local shove = knock * power + Vector3.new(0, 1.3, 0)
+	if ent.player then
+		Net.to(ent.player :: Player, "Push", shove)
+	else
+		root.AssemblyLinearVelocity = (root.AssemblyLinearVelocity :: Vector3) + shove
+	end
 	-- кто уже лежит, второй раз не падает: меняется только то, как он лежит
 	ent.fallAt = workspace:GetServerTimeNow() - (if ent.downK > 1.2 then 5 else 0)
 	ent.char:SetAttribute("FallAt", ent.fallAt)

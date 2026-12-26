@@ -48,6 +48,7 @@ local banks: { any } = {}
 local loose: { BasePart } = {}
 local pieces = 0
 local source: Instance? = nil
+local scanRods: (Instance) -> ()
 local busyAt = 0
 
 Breach.guard = function(_part: BasePart): boolean -- цистерны ведут свой счёт, см. Tanks
@@ -193,6 +194,7 @@ function Breach.scan(model: Instance)
 			Breach.add(d)
 		end
 	end
+	scanRods(source :: Instance) -- тяги, на которых висят трубы и вывески
 	bundle() -- обода ящика знают, к какому корпусу они относятся
 end
 
@@ -305,6 +307,149 @@ function drop(part: BasePart)
 					crumble(kind, sib.CFrame, sib.Size, sib.Color)
 					sib:Destroy()
 				end
+			end
+		end
+	end
+end
+
+--[[
+	Опоры. hold.luau ставит висящим деталям — трубам, вывескам, лампам,
+	навесам, проводам — то, на чём они держатся в жизни: тонкие
+	металлические тяги сечением до 0.42 студа. Раньше такая тяга была
+	декорацией: её сбивали выстрелом или снимали взрывом, а труба
+	продолжала висеть в воздухе — ровно та жалоба на «висящие модельки».
+
+	При загрузке карты находится связь «тяга -> деталь»: вокруг каждого
+	конца тяги ищем ближайшую прикреплённую деталь большего объёма (не
+	такую же тягу и не конструкцию из SKIP). Дальше раз в треть секунды
+	смотрим, живы ли опоры детали: тяга удалена или снята с крепления —
+	значит держаться больше не на чем, и деталь падает сама: физика
+	движка, а не подставка. Падает, а не рассыпается: упор можно
+	отстрелить, и деталь должна лечь на землю целой, со своими следами
+	от пуль на месте.
+
+	Не роняем: детали тяжелее HEAVYD студа³ (это конструкция, а не
+	труба), всё из SKIP, и то, что кроме тяги держится на чём-то ещё.
+]]
+local ROD = 0.42
+local HEAVYD = 90
+local rods: { [BasePart]: BasePart } = {}
+local held: { [BasePart]: { BasePart } } = {}
+local rig: { BasePart } = {}
+local rodAt = 0
+
+local function rodlike(part: BasePart): boolean
+	if not part.Anchored or part.Material ~= Enum.Material.Metal or SKIP[part.Name] then
+		return false
+	end
+	local z = part.Size
+	return math.min(z.X, z.Y, z.Z) <= ROD and math.max(z.X, z.Y, z.Z) >= 1 and z.X * z.Y * z.Z <= 6
+end
+
+-- Деталь и так стоит на чём-то: на полу, на подоконнике, на другой
+-- тяге. Такую снимать с крепления бессмысленно — она не висела.
+local function rests(part: BasePart): boolean
+	local cf, z = part.CFrame, part.Size
+	local up = (math.abs((cf :: CFrame).RightVector.Y) * z.X + math.abs((cf :: CFrame).UpVector.Y) * z.Y
+		+ math.abs((cf :: CFrame).LookVector.Y) * z.Z) / 2
+	ground.FilterDescendantsInstances = { source :: Instance }
+	local hit = workspace:Raycast((cf :: CFrame).Position - Vector3.new(0, up - 0.25, 0), Vector3.new(0, -0.9, 0), ground)
+	return hit ~= nil and (hit.Instance :: BasePart) ~= part
+end
+
+local function release(part: BasePart)
+	held[part] = nil
+	part.Anchored = false
+	part.CanCollide = true
+	part.CollisionGroup = "Debris"
+	part.AssemblyLinearVelocity = Vector3.new(rng:NextNumber(-0.6, 0.6), -0.6, rng:NextNumber(-0.6, 0.6))
+	part.AssemblyAngularVelocity = Vector3.new(rng:NextNumber(-2.5, 2.5), rng:NextNumber(-1.5, 1.5), rng:NextNumber(-2.5, 2.5))
+	-- скрип уходящей опоры слышно: иначе деталь снимается с места молча
+	local z = part.Size
+	pcall(function()
+		Room.all("Slab", "Creak", (part :: BasePart).Position, math.max(z.X, z.Y, z.Z) / 2, math.min(z.X, z.Y, z.Z),
+			(part :: BasePart).Position.Y, (part :: BasePart).Color, "metal", rng:NextInteger(1, 2 ^ 20))
+	end)
+end
+
+scanRods = function(model: Instance)
+	table.clear(rods)
+	table.clear(held)
+	table.clear(rig)
+	local isRod: { [BasePart]: boolean } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and rodlike(d :: BasePart) then
+			isRod[d :: BasePart] = true
+			table.insert(rig, d :: BasePart)
+		end
+	end
+	if #rig == 0 then
+		return
+	end
+	inside.FilterDescendantsInstances = { model }
+	for _, rod in rig do
+		local z = rod.Size
+		local long = math.max(z.X, z.Y, z.Z) * 0.5 - 0.25
+		local off = if z.X >= z.Y and z.X >= z.Z then Vector3.new(long, 0, 0)
+			elseif z.Y >= z.Z then Vector3.new(0, long, 0) else Vector3.new(0, 0, long)
+		local best, bestVol = nil :: BasePart?, 0
+		for _, at in { rod.CFrame * CFrame.new(off), rod.CFrame * CFrame.new(-off) } do
+			for _, p in workspace:GetPartBoundsInBox(at, Vector3.one * 1.9, inside) do
+				local q = p.Size
+				local vol = q.X * q.Y * q.Z
+				if p ~= rod and not isRod[p] and not SKIP[p.Name] and p.Anchored and p.Transparency < 0.5
+					and vol > bestVol and vol <= HEAVYD and math.max(q.X, q.Y, q.Z) <= 14 then
+					best, bestVol = p, vol
+				end
+			end
+		end
+		if best then
+			rods[rod] = best :: BasePart
+			local row = held[best :: BasePart]
+			if not row then
+				row = {}
+				held[best :: BasePart] = row
+			end
+			table.insert(row, rod)
+		end
+	end
+end
+
+-- Раз в треть секунды: у какой детали не осталось живых опор.
+-- Проверка дешёвая (тяг на карте десятки), и ловит любой способ их
+-- снять — выстрел, осколок, лом, обвал.
+function Breach.step(_dt: number)
+	local now = os.clock()
+	if now < rodAt or #rig == 0 then
+		return
+	end
+	rodAt = now + 0.34
+	local i = 1
+	while i <= #rig do
+		local rod = rig[i]
+		local piece = rods[rod]
+		if rod.Parent and rod.Anchored then
+			i += 1
+		else
+			table.remove(rig, i)
+			rods[rod] = nil
+			local row = piece and held[piece :: BasePart]
+			local left = 0
+			if row then
+				local k = 1
+				while k <= #row do
+					local r = row[k]
+					if r == rod or not r.Parent or not r.Anchored then
+						table.remove(row, k)
+					else
+						left += 1
+						k += 1
+					end
+				end
+			end
+			if piece and left == 0 and (piece :: BasePart).Parent and (piece :: BasePart).Anchored
+				and not SKIP[(piece :: BasePart).Name] and not rests(piece :: BasePart) then
+				release(piece :: BasePart)
 			end
 		end
 	end

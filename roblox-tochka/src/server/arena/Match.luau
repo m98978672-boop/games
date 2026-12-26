@@ -1042,6 +1042,7 @@ function Match.start()
 		Drones.step(dt)
 		Damage.step(dt)
 		Tanks.step(dt)
+		Breach.step(dt) -- опоры: у чего не осталось тяг, то падает
 		Rescue.step(dt)
 		Care.step()
 		Caller.step()
