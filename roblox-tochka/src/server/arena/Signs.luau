@@ -111,14 +111,15 @@ end
 local function spray(part: BasePart, face: Enum.NormalId, letter: string, ink: Color3, tilt: number, dots: number)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
-	gui.BackgroundTransparency = 1
 	gui.AlwaysOnTop = false
-	gui.Transparency = 0.12
-	gui.Rotation = tilt
 	gui.PixelsPerStud = dots
 	gui.Parent = part
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
+	-- прозрачность и наклон живут на букве: у SurfaceGui нет ни Transparency, ни Rotation,
+	-- ни BackgroundTransparency — движок отвечает ошибкой на попытку их задать
+	label.Transparency = 0.12
+	label.Rotation = tilt
 	label.Font = FONTS[paint:NextInteger(1, #FONTS)]
 	label.Text = letter
 	label.TextColor3 = ink
@@ -150,15 +151,17 @@ function Signs.sites(root: Instance, zones: { [string]: { cf: CFrame, size: Vect
 	if not root or not zones then
 		return
 	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { root:FindFirstChild("Paint") or root }
 	local board = root:FindFirstChild("Paint") :: Folder?
 	if not board then
 		board = Instance.new("Folder")
 		board.Name = "Paint"
 		board.Parent = root
 	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	-- из лучей убирается папка краски, а не вся карта: с картой под фильтром луч не
+	-- находит ни пол, ни стену — буквы на точках не появлялись ни на одной карте
+	params.FilterDescendantsInstances = { board }
 	for _, site in SITES do
 		local zone = zones[site[1]]
 		if zone then

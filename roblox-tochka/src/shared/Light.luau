@@ -8,25 +8,23 @@ local Light = {}
 Light.Photometry = Photometry
 
 --[[
-	Обратный квадрат включается один раз, при первом применении света: после него
-	лампа гаснет с расстоянием по-настоящему, а не линейно до своей границы.
-	Старый движок значения не знает — там падение остаётся как было.
+	Закон падения Sources: у движка он переключается на всём освещении сразу —
+	Lighting.LightAttenuationMode, а не у отдельной лампы (у Light трогать нечего:
+	там только Brightness, Color, Enabled, Shadows и Range, и запись несуществующего
+	свойства роняет скрипт). Legacy гасит пятно ровно до границы, поэтому света
+	хватает на всю комнату сразу; Realistic гасит по обратному квадрату — под
+	плафоном ярко, в углу темно. Режим живёт в Photometry.Realistic, а Photometry.aim
+	сам пересчитывает яркость под него, иначе сцена после переключения стала бы
+	темнее в десятки раз. Ставится один раз: дальше карты меняют только лампы.
 ]]
-function Light.realistic(l: any)
-	if not l or typeof(l) ~= "Instance" then
+local modeSet = nil
+function Light.attenuation()
+	local want = if Photometry.Realistic then Enum.LightAttenuationMode.Realistic else Enum.LightAttenuationMode.Legacy
+	if modeSet == want then
 		return
 	end
-	local done = false
-	pcall(function()
-		done = l:GetAttribute("Falloff") ~= nil
-	end)
-	if done then
-		return
-	end
-	local ok = pcall(function()
-		l.LightAttenuationMode = Enum.LightAttenuationMode.Realistic
-	end)
-	l:SetAttribute("Falloff", if ok then "realistic" else "legacy")
+	modeSet = want
+	Lighting.LightAttenuationMode = want
 end
 
 -- Высота солнца над горизонтом в градусах; считается в разделе ГЛАЗ, а свет
@@ -368,7 +366,7 @@ end
 
 -- Что карта уже попросила у Lighting: глаз считается от этих чисел, а не вместо них
 function Light.applyBase(l: any)
-	Light.realistic(l)
+	Light.attenuation()
 	gradeBase = { Tint = l.Grade.Tint, Contrast = l.Grade.Contrast, Saturation = l.Grade.Saturation }
 	brightBase, expoBase = Lighting.Brightness or 1, Lighting.ExposureCompensation or 0
 	baseLux = Light.lux(altitude(Lighting.ClockTime or l.ClockTime))

@@ -277,6 +277,20 @@ local function checkMotion(ent, now: number)
 	local root = ent.root
 	local p = profile(player)
 	local pos = root.Position
+	--[[
+		Тело двигает не его хозяин: бойца тащат на себе, или он падает физически
+		после ранения. Сверять такие перемещения с шагами того, кого несут, нечего:
+		под «скорость» и «телепорт» попадает как раз честный раненый, а setback
+		обрывает и перетаскивание, и ragdoll — тело возвращается на последнее
+		чистое место прямо на середине падения. Замер переставляем на текущую
+		точку: когда телом снова начнут управлять, запас пойдёт от неё, а не от
+		того, куда тело утащили.
+	]]
+	if ent.carrier or (ent.ragUntil or 0) > workspace:GetServerTimeNow() then
+		p.last, p.lastAt = pos, now
+		p.budget, p.air = 0, 0
+		return
+	end
 	if (p.graceUntil or 0) > now or not p.last then
 		p.last, p.lastAt = pos, now
 		return

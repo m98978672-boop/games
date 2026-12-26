@@ -61,7 +61,6 @@ local function spot(parent: Instance, lm: number, deg: number, ceil: number, tai
 	light.Range = far
 	light:SetAttribute("Want", bright)
 	light:SetAttribute("Far", far)
-	Photometry.fall(light)
 	light.Parent = parent
 	return light
 end

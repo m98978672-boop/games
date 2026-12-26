@@ -12,6 +12,9 @@ local MapSource = require("../maps")
 local Photo = require("../../src/shared/Photometry")
 
 Engine.mainThreads = { [coroutine.running()] = true }
+-- Первое предупреждение каждого рода запоминается со стеком: по одной только
+-- сводной строке («attempt to index nil») не найти, где именно оно вылезло.
+Engine.rawWarn = {}
 local MAP, MODE, ROUNDS = process.args[1] or "Sandstone", process.args[2] or "Bomb", tonumber(process.args[3] or "2")
 local DUMP = if process.args[4] and process.args[4] ~= "" then process.args[4] else nil
 local Vector3, Vector2, CFrame, Color3, Enum = roblox.Vector3, roblox.Vector2, roblox.CFrame, roblox.Color3, roblox.Enum
@@ -756,7 +759,11 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		me.hp = 100
 		server.Damage.apply(me, { amount = 30, attacker = foe, cause = "Bullet", zone = "Chest", part = "UpperTorso", spot = Vector3.new(0, 0, -0.5), slant = 1, force = 1, def = foe.inv[2] and serverRequire(shared:FindFirstChild("Weapons")).get("AKM"), dir = Vector3.new(1, 0, 0), pos = me.root.Position })
 		run(0.2)
-		check("пуля толкает тело", pushed > 0.8, pushed)
+		-- если толчка нет, причины только эти: мёртв, лежит, в позе смерти
+		-- («reel» держит пули в себе) или заморожен спавном
+		check("пуля толкает тело", pushed > 0.8, ("толчок %.2f, жив %s, лежит %s, доживает %s, заморожен %s"):format(
+			pushed, tostring(me.alive), tostring(me.out ~= nil), tostring(me.reel ~= nil),
+			tostring(me.char and me.char:GetAttribute("Frozen"))))
 		-- звонок, гибель, взрыв
 		local boom = nil
 		net.Blast.OnClientEvent:Connect(function(pos, radius)
@@ -796,6 +803,18 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			return boom ~= nil
 		end)
 		check("после гибели всё равно рвануло", boom ~= nil and math.abs(boom - at - 4.4) < 0.6, boom and boom - at)
+		--[[
+			Волна разбирается по стадиям (Damage.booms), оглушение появляется не
+			в том же кадре, что вспышка. Собираем максимум за полсекунды после
+			взрыва: снятое в том же кадре всегда дало бы ноль — и тест ругался бы
+			на игру там, где торопился сам.
+		]]
+		local deaf = 0
+		run(0.8, function()
+			for _, c in crowd do
+				deaf = math.max(deaf, c.ent.deaf or 0)
+			end
+		end)
 		local safe = 0
 		local low = 0
 		for _, c in crowd do
@@ -803,7 +822,6 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			low += if cower[c.ent] then 1 else 0
 		end
 		check("боты спасались", #crowd >= 3 and safe >= #crowd - 1, `{safe} из {#crowd}, легли {low}`)
-		local deaf = 0
 		for _, c in crowd do
 			deaf = math.max(deaf, c.ent.deaf or 0)
 		end
@@ -2322,6 +2340,7 @@ if process.args[7] == "care" then
 	local failed = 0
 	local function check(name, ok, extra)
 		failed += if ok then 0 else 1
+		Engine.checkBad = (Engine.checkBad or 0) + (if ok then 0 else 1)
 		print((if ok then "  да   " else "  НЕТ  ") .. name, extra or "")
 	end
 	local me
@@ -3684,10 +3703,51 @@ if process.args[7] == "care" then
 				sides += if math.abs(d.CFrame.LookVector.Y) < 0.5 then 1 else 0
 			end
 		end
-		check("пятно не торчит за край детали", count >= 12 and worst < 0.04, `пятен {count}, наружу {worst}`)
+		-- несколько попаданий в одно место сливаются в одно пятно: их заведомо меньше, чем выстрелов.
+		-- выборка нужна только чтобы торчание было о чём мерить, а не чтобы их было ровно 12
+		check("пятно не торчит за край детали", count >= 6 and worst < 0.04, `пятен {count}, наружу {worst}`)
 		check("что не поместилось, легло на бок", sides > 0, sides)
 		cube._box.query = false
 		cube:Destroy()
+
+		--[[
+			След принадлежит детали, а не миру: сдвинулась деталь — пятно едет с
+			ней, исчезла деталь — исчезло и пятно. Раньше следы оставались висеть
+			в воздухе после разрушения, и это была самая заметная претензия.
+		]]
+		local box = Engine.make("Part")
+		box.Anchored, box.Size, box.Name = false, Vector3.new(2, 2, 2), "ProofPlate"
+		box.CFrame = CFrame.new(me.root.Position + Vector3.new(7, 0.5, 0))
+		box.Parent = server.World.model
+		Engine.indexPart(box)
+		local stuck, marks = 0, {}
+		for i = 1, 4 do
+			FX.splat(box.CFrame * Vector3.new(-0.5 + i * 0.33, 1.02, 0), Vector3.yAxis, 1.3, Color3.new(0.35, 0, 0), box)
+		end
+		run(0.3)
+		for _, d in effects:GetChildren() do
+			if d.Name == "Splat" and (d.Position - box.Position).Magnitude < 5 then
+				stuck += 1
+				table.insert(marks, d)
+			end
+		end
+		local drifted, still = 0, 0
+		box.Anchored = true
+		box.CFrame = box.CFrame + Vector3.new(0, 0, 26)
+		run(0.3)
+		for _, d in marks do
+			if d.Parent and (d.Position - box.Position).Magnitude > 5 then
+				drifted += 1 -- пятно осталось на старом месте: след отстал от детали
+			end
+		end
+		box._box.query = false
+		box:Destroy()
+		run(0.6)
+		for _, d in marks do
+			still += if d.Parent and (d.Position - box.Position).Magnitude < 9 then 1 else 0
+		end
+		check("след принадлежит детали", stuck >= 2 and drifted == 0 and still == 0,
+			`пятен {stuck}, отстало {drifted}, висит {still}`)
 
 		local function smears()
 			local n, long = 0, 0
@@ -3768,6 +3828,12 @@ if process.args[7] == "care" then
 
 	-- «Камикадзе»: звонок, пауза, взрыв
 	do
+		if match:GetAttribute("Phase") ~= "Live" then
+			-- к этому месту батарея проходила уже не один раунд, и раунд успевал
+			-- кончиться: в Freeze звонок не ставится, и проверка ругалась на пустом месте
+			phase("Freeze")
+			phase("Live")
+		end
 		tally.peace = false -- боты по-прежнему не стреляют, но взрыв настоящий
 		me.class = "Kamikaze"
 		me.inv[1] = nil
@@ -4221,13 +4287,39 @@ while Engine.time < limit do
 			Engine.task.spawn(function()
 				for team, side in server.World.spawns do
 					for name, zone in server.World.zones do
-						if not server.Nav.path(side[1].Position + Vector3.new(0, 3, 0), zone.cf.Position) then
+						-- ров обнесён валами нарочно: тела в него бросают через край,
+						-- ботам туда не надо — это не цель, а яма
+						if name ~= "Grave" and not server.Nav.path(side[1].Position + Vector3.new(0, 3, 0), zone.cf.Position) then
 							local id = server.Nav.node(zone.cf.Position, nil, 10)
 							print("  НЕТ ПУТИ (Nav):", team, name, id and server.Nav.pos(id), server.Nav.size())
 						end
 					end
 				end
 			end)
+		end
+		--[[
+			Конус светильника живёт на attachment'е плафона. CFrame у attachment'а
+			локальный, и если в него записать мировую матрицу, координата детали
+			применится дважды: пятно вспыхнет в сотнях стадов от лампы. Проверка
+			сравнивает мировое положение конуса с самим плафоном.
+		]]
+		if not dumped.lamps then
+			dumped.lamps = true
+			local made, off = 0, 0
+			for _, d in Engine.workspace:GetDescendants() do
+				if d.ClassName == "Attachment" and d.Name == "Beam" then
+					local host = d.Parent
+					made += 1
+					local gap = if host then (d.WorldCFrame.Position - host.Position).Magnitude else 0
+					if gap > 1.5 then
+						off += 1
+						if off == 1 then
+							print("  КОНУС НЕ НА ПЛАФОНЕ:", gap)
+						end
+					end
+				end
+			end
+			print("  конусов:", made, "не на месте:", off)
 		end
 		-- упёрся ли бот: просит идти, но за полсекунды не сдвинулся
 		if Engine.time > (dumped.walk or 0) then
@@ -4409,5 +4501,15 @@ for text, where in russian do
 end
 for text, n in Engine.warnings do
 	print("  предупреждение ×" .. n .. ": " .. text)
+	local where = Engine.rawWarn and Engine.rawWarn[text]
+	if where then
+		for _, line in ipairs(string.split(where, "\n")) do
+			if line:find("script") or line:find("luau") or line:find(": in") then
+				print("      ", line)
+			end
+		end
+	end
 end
-process.exit(if Engine.errorCount > 0 then 1 else 0)
+-- Провалившиеся проверки механик — это тоже падение прогона: иначе
+-- сводка доложит «ошибок 0» там, где половина тестов покраснела.
+process.exit(if Engine.errorCount + (Engine.checkBad or 0) > 0 then 1 else 0)

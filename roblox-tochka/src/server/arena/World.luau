@@ -60,11 +60,11 @@ local function calmLamps(model: Instance)
 		local mine = Photometry.illumine(a.cd, FLOOR)
 		local give = math.clamp((LIT - others) / math.max(mine, 0.01), 0.25, 1)
 		-- физическая дальность: там, где свет падает до порога видимости, лампа и гаснет.
-		-- Aim здесь не нужен: лампа стоит на месте и яркость её больше не меняется,
-		-- а вот FallsOff включает квадратичное падение на всём пятне.
+		-- Aim здесь не нужен: лампа стоит на месте и яркость её больше не меняется.
+		-- Range — единственная ручка, которой движок режет пятно: у Light нет своего
+		-- закона затухания, падение включается сразу для всех (Light.attenuation).
 		a.light.Brightness = a.base * give
 		a.light.Range = math.min(a.range, math.max(6, Photometry.reach(a.cd * give)))
-		Photometry.fall(a.light)
 	end
 end
 

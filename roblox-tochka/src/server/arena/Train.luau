@@ -85,8 +85,9 @@ function Train.touched(part: BasePart)
 				stand = p.CFrame
 			end
 			local d = Vector3.new((stand :: CFrame).X - hinge.X, 0, (stand :: CFrame).Z - hinge.Z)
-			if d.Magnitude < 0.9 then
-			TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { CFrame = hinge * CFrame.Angles(0, 0, -math.pi / 2) * hinge:ToObjectSpace(stand :: CFrame) }):Play()			end
+				if d.Magnitude < 0.9 then
+					TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { CFrame = hinge * CFrame.Angles(0, 0, -math.pi / 2) * hinge:ToObjectSpace(stand :: CFrame) }):Play()
+				end
 		end
 	end
 end

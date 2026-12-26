@@ -486,6 +486,17 @@ local function onSite(): boolean
 	return false
 end
 
+--[[
+	Игрок стоит у заложенного заряда. Координаты приходят атрибутом: в первом
+	кадре после закладки их ещё может не быть, а вычитание nil из вектора — это
+	ошибка арифметики, которая обрывает весь шаг HUD. Подсказка в таком кадре
+	просто не показывается.
+]]
+local function atBomb(match: Instance): boolean
+	local pos, root = match:GetAttribute("BombPos"), State.root
+	return pos ~= nil and root ~= nil and (root.Position :: Vector3 - (pos :: Vector3)).Magnitude < 6.5
+end
+
 local dropAt, dropFound = 0, nil :: Model?
 local function nearDrop(): Model?
 	if os.clock() > dropAt then
@@ -565,7 +576,7 @@ local function stepUse()
 			local body = Carry.target()
 			if char:GetAttribute("Bomb") and match:GetAttribute("Mode") ~= "Story" and match:GetAttribute("Mode") ~= "Case" and onSite() then
 				text = "Держите F, чтобы заложить заряд"
-			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
+			elseif bomb == "Planted" and State.team() == "G" and atBomb(match) then
 				text = "Держите F, чтобы обезвредить"
 			elseif body then
 				asked = true
@@ -599,6 +610,10 @@ local function stepUse()
 		text = "" -- от подсказок о помощи игрок отказался: действие остаётся, напоминание — нет
 	end
 
+	-- сдача подсказывает себя сама: игрок в одиннадцать секунд узнаёт, что раунд можно
+	-- отдать, а не находит это случайно. Готовность считает Yield — то же условие,
+	-- что и на сервере, поэтому подсказка не обещает то, что нажатие не примет.
+	use.yield.Visible = text == "" and Yield.ready()
 	use.frame.Visible = text ~= "" or use.yield.Visible
 	use.text.Text = Lang.t(text)
 	use.bar.Visible = k ~= nil

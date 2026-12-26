@@ -74,6 +74,15 @@ local function stand(ent, at: Vector3): boolean
 	ent.root.CFrame = CFrame.new(ground + Vector3.new(0, 1.15, 0))
 	ent.root.AssemblyLinearVelocity = Vector3.zero
 	ent.root.AssemblyAngularVelocity = Vector3.zero
+	--[[
+		Это перестановка сервера, а не пробег игрока. Без сброса бюджета
+		античит считает возврат тела под руки рывком: "скорость", очки
+		подозрений и — при накоплении — возврат на место у честного человека,
+		которого тащили через яму.
+	]]
+	if ent.player then
+		AntiCheat.moved(ent.player, ent.root.Position)
+	end
 	return true
 end
 

@@ -12,6 +12,8 @@ local Vector3, Vector2, CFrame, Color3, Enum = roblox.Vector3, roblox.Vector2, r
 local db = roblox.getReflectionDatabase()
 
 local Engine = { time = 1000, frame = 0, errors = {}, warnings = {}, errorCount = 0, counters = {} }
+-- Engine.rawWarn = {} — и каждое первое предупреждение запоминается с настоящим
+-- адресом и стеком: маскировка цифр удобна для сводки, но по ней не найти строку.
 local function count(name)
 	Engine.counters[name] = (Engine.counters[name] or 0) + 1
 end
@@ -329,7 +331,8 @@ for _, joint in { "C0", "C1" } do
 end
 function SET.CFrame(self, v)
 	assert(typeof(v) == "CFrame", "CFrame ждёт CFrame, а не " .. typeof(v))
-	assert(v.X == v.X and v.Y == v.Y and v.Z == v.Z, "NaN в CFrame у " .. self._name)
+	assert(v.X == v.X and v.Y == v.Y and v.Z == v.Z,
+		"NaN в CFrame у " .. self._class .. " \"" .. self._name .. "\" (родитель " .. tostring(self._parent) .. ")")
 	self._props.CFrame = v
 end
 function GET.Position(self)
@@ -364,6 +367,7 @@ function SET.WorldPosition(self, v)
 end
 local LIVE = {
 	AssemblyLinearVelocity = Vector3.new(),
+	AssemblyAngularVelocity = Vector3.new(),
 	AssemblyMass = 5,
 	LocalTransparencyModifier = 0,
 	CollisionGroup = "Default",
@@ -406,6 +410,10 @@ MT.__index = function(self, key)
 	local info = self._info
 	if info.signals[key] then
 		return signalOf(self, key)
+	end
+	if rawget(self._sig, key) then
+		-- сигнал добавлен самим симулятором (ScriptContext.Error), в базе классов его нет
+		return self._sig[key]
 	end
 	if info.props[key] ~= nil then
 		if info.defaults[key] ~= nil then
@@ -480,6 +488,43 @@ end
 function Methods:FindFirstChildOfClass(name)
 	for _, kid in self._kids do
 		if kid._class == name then
+			return kid
+		end
+	end
+	return nil
+end
+function Methods:FindFirstAncestorOfClass(name)
+	local at = self._parent
+	while at do
+		if at._class == name then
+			return at
+		end
+		at = at._parent
+	end
+	return nil
+end
+function Methods:FindFirstAncestor(name)
+	local at = self._parent
+	while at do
+		if at._name == name then
+			return at
+		end
+		at = at._parent
+	end
+	return nil
+end
+function Methods:FindFirstChildWhichIsA(name)
+	for _, kid in self._kids do
+		if kid:IsA(name) then
+			return kid
+		end
+	end
+	return nil
+end
+function Methods:FindFirstDescendant(name)
+	local out = descendants(self, {})
+	for _, kid in out do
+		if kid._name == name then
 			return kid
 		end
 	end
@@ -998,6 +1043,11 @@ local function service(name)
 	if not services[name] then
 		local s = make(name)
 		s.Parent = game
+		if name == "ScriptContext" then
+			-- игра вешает на ctx.Error свой репорт ошибок; без сигнала проверка
+			-- «ctx.Error ~= nil» рвёт загрузку клиента, и тест молчит о настоящих падениях
+			s._sig.Error = newSignal()
+		end
 		services[name] = s
 	end
 	return services[name]
@@ -1266,7 +1316,25 @@ local function environment(side)
 		end }, { __index = utf8 }),
 		warn = function(...)
 			local text = table.concat({ ... }, " ")
-			Engine.warnings[text:gsub("[%d%.]+", "N")] = (Engine.warnings[text:gsub("[%d%.]+", "N")] or 0) + 1
+			-- «... сорвался: Ragdoll:808: attempt …» — адрес (слово:число:) оставляем
+			-- целиком, иначе разные места склеиваются в одну строку и баг не найти;
+			-- цифры в самом тексте — в N, чтобы один и тот же бой не плодил десятки строк.
+			local parts, pos = {}, 1
+			while true do
+				local a, b = text:find("[%w_]+:%d+:?", pos)
+				if a == nil then
+					break
+				end
+				table.insert(parts, (text:sub(pos, a - 1):gsub("[%d%.]+", "N")))
+				table.insert(parts, text:sub(a, b))
+				pos = b + 1
+			end
+			table.insert(parts, (text:sub(pos):gsub("[%d%.]+", "N")))
+			local key = table.concat(parts)
+			Engine.warnings[key] = (Engine.warnings[key] or 0) + 1
+			if Engine.rawWarn and Engine.rawWarn[key] == nil then
+				Engine.rawWarn[key] = debug.traceback(text, 2)
+			end
 			if Engine.verbose then
 				print("  ⚠", text)
 			end

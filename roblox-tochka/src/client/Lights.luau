@@ -123,9 +123,16 @@ local function shape(lamp): any
 	end
 	local mount = Instance.new("Attachment")
 	mount.Name = "Beam"
-	-- SpotLight на Attachment светит вдоль его -Z (передняя грань):
-	-- поворот на -90° вокруг X ставит эту ось ровно вниз по плафону
-	mount.CFrame = housing.CFrame * CFrame.Angles(math.rad(-90), 0, 0)
+	--[[
+		CFrame attachment'а, родителя которого играет, — ЛОКАЛЬНЫЙ: движок сам
+		домножает его на CFrame детали. Если записать сюда мировую матрицу
+		(housing.CFrame * ...), координата плафона применится дважды и конус
+		загорится в двухсот стадах от лампы — ровно тот «свет не там, где
+		источник», который было видно на карте. Нужен только наклон.
+		SpotLight на Attachment светит вдоль его -Z (передняя грань):
+		поворот на -90° вокруг X ставит эту ось ровно вниз по плафону.
+	]]
+	mount.CFrame = CFrame.Angles(math.rad(-90), 0, 0)
 	mount.Parent = housing
 	local spot = Instance.new("SpotLight")
 	spot.Face = Enum.NormalId.Front

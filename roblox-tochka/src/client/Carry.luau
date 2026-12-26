@@ -111,7 +111,9 @@ function Carry.target(): any
 	end
 	for _, body in Ragdoll.bodies do
 		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
-		if torso and body:GetAttribute("Fresh") then
+		-- в ров свезено — значит, своё уже сделало: поднимать захороненного
+		-- нельзя, тело вылезает из ямы и остаётся висеть над ней
+		if torso and body:GetAttribute("Fresh") and not body:GetAttribute("Graved") then
 			try(near(body) or torso.Position, function()
 				return { id = body:GetAttribute("Eid"), hurt = false, mate = false }
 			end)

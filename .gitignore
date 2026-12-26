@@ -40,3 +40,4 @@ youtube-bot/data/help-cache.json
 /kvenya/letsplay/build/
 /kvenya/letsplay/audio/*.wav
 /kvenya/letsplay/*.mp4
+.head.luau

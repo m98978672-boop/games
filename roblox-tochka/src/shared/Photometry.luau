@@ -32,18 +32,29 @@ Photometry.Cut = 2
 Photometry.Lit = 260 -- освещённость, при которой поверхность считается залитой (lamp = 1)
 Photometry.Bright = 900 -- потолок под плафоном: голая лампа в 0.7 м от пола
 
+-- Обратный квадрат на всём освещении (Lighting.LightAttenuationMode) и скидка,
+-- которой платит яркость: движок начинает делить на дистанцию в струтах, поэтому
+-- источник усиливается на квадрат опорной дистанции — той, на которой пятно
+-- калибровалось при Legacy (плафон в 2.7 м от пола = 13 стутов). На этой
+-- дистанции кадр остаётся ровно таким же, темнее становится только дальше — то
+-- есть появляется падение, которого в Legacy нет вовсе.
+Photometry.Realistic = false
+Photometry.Sq = 169
+
 Photometry.Bulb = 480 -- люменов на единицу мощности лампы в файле карты
 Photometry.Fit = 0.0044 -- яркость движка на канделу
 Photometry.Comp = 2.6 -- во сколько раз усилить ядро: см. шапку про Tail
 Photometry.Eps = 1 -- студ, ближе которого источник не считается точечным
 
 --[[
-	Кривая движка при FallsOff.InverseSquare — 1/(1 + 64(d/R)²): ядро размыто на
-	масштаб R/8, дальше свет и правда падает как 1/d². Поэтому Range берётся вдвое
-	больше нарисованного радиуса, а ядро усиливается в 2.6 раза: кривая проходит
-	через прежнюю точку на высоте глаз (6-8 студов), а за ней гаснет по-настоящему,
-	а не обрывается границей пятна. Сильнее растягивать незачем: свет в Roblox не
-	знает про стены, и лампа начинает освещать этаж сверху.
+	В Legacy движок гасит по окну 1-(d/R)⁴: до примерно 0.6 дальности почти ровно,
+	а потом обрыв. Поэтому Range берётся вдвое больше нарисованного радиуса, а ядро
+	усиливается в 2.6 раза: кривая проходит через прежнюю точку на высоте глаз
+	(6-8 студов), а за ней гаснет, а не обрывается границей пятна. Сильнее
+	растягивать незачем: свет в Roblox не знает про стены, и лампа начинает
+	освещать этаж сверху. Настоящий обратный квадрат даёт Photometry.Realistic —
+	окно тогда не нужен, но яркость обязана идти через Photometry.gain, иначе
+	сцена потемнеет в Photometry.Sq раз.
 ]]
 Photometry.Tail = 2
 
@@ -97,7 +108,7 @@ end
 -- Сила источника по той яркости, которая стоит на свете в игре. Так клиент
 -- узнаёт канделы карты, не требуя отдельного атрибута: яркость и так реплицируется.
 function Photometry.of(l: any)
-	return (l and l.Brightness or 0) / (Photometry.Fit * Photometry.Comp)
+	return (l and l.Brightness or 0) / (Photometry.Fit * Photometry.Comp * Photometry.gain())
 end
 
 -- Лампа из файла карты: мощность -> поток -> сила -> (яркость, дальность)
@@ -122,34 +133,27 @@ function Photometry.at(lm: number, deg: number, ceil: number, tail: number)
 	return bright, far, cd
 end
 
---[[
-	Заставить движок гасить свет по обратному квадрату, а не линейно до границы.
-	Рабочий рычаг сегодня — FallsOff; глобальный LightAttenuationMode.Realistic
-	ставится на будущее, когда его включат (сейчас он объявлен, но на рендер пока
-	не влияет). Заодно запоминаем, сколько источник может дать на полной мощности,
-	чтобы по яркости потом восстанавливать силу и дальность пятна.
-]]
-function Photometry.fall(l: any)
-	if not l then
-		return
-	end
-	pcall(function()
-		l.FallsOff = Enum.Falloff.InverseSquare
-	end)
-	pcall(function()
-		l.LightAttenuationMode = Enum.LightAttenuationMode.Realistic
-	end)
+-- Сколько умножить яркость в этом режиме падения
+function Photometry.gain(): number
+	return if Photometry.Realistic then Photometry.Sq else 1
 end
 
--- Параметры источника: яркость, дальность и квадратичное падение одним вызовом
+--[[
+	Дальность здесь — не украшение: закон падения у движка либо «ровно до границы»
+	(Legacy), либо обратный квадрат (Realistic), и больше выбирать нечем — у Light
+	позволяет только Brightness, Color, Enabled, Shadows и Range. Поэтому Range ставится
+	равным дистанции, на которой поток падает до Photometry.Cut: пятно обрывается
+	там, где оно должно кончаться, а не там, где кончился множитель в файле карты.
+]]
+
+-- Параметры источника: яркость и дальность одним вызовом, с памятью о желаемом
 function Photometry.aim(l: any, bright: number, far: number)
 	if not l then
 		return bright, far
 	end
-	l.Brightness, l.Range = bright, far
+	l.Brightness, l.Range = bright * Photometry.gain(), far
 	l:SetAttribute("Want", bright)
 	l:SetAttribute("Far", far)
-	Photometry.fall(l)
 	return bright, far
 end
 
@@ -181,16 +185,22 @@ end
 	Ламберта для приёма и геометрия падения луча.
 ]]
 Photometry.Lambert = 1.8
-Photometry.Spill = 0.14 -- доля потока, уходящая в потолок и стены: тёмной стороны у конуса нет
+--[[
+	Доля силы Света вне конуса (отражённый от потолка и стен свет). Названа
+	Wash, а не Spill: Spill — это люмены раструбного света фонаря (см. выше),
+	и когда-то обе величины вписались в одно поле: вторая запись молча стёрла
+	первую, и раструб фонарика погас до 0.14 люмена.
+]]
+Photometry.Wash = 0.14 -- доля потока, уходящая в потолок и стены: тёмной стороны у конуса нет
 
 -- Доля силы в направлении gamma (градусы) от оси конуса раствора theta
 function Photometry.offaxis(gamma: number, theta: number, n: number): number
 	local half = math.rad(math.clamp(theta or 180, 4, 179) / 2)
 	local g = math.rad(math.abs(gamma or 0))
 	if g >= half then
-		return Photometry.Spill
+		return Photometry.Wash
 	end
-	return math.max(Photometry.Spill, (math.cos(g) ^ (n or Photometry.Lambert)) * (1 - (g / half) ^ 4))
+	return math.max(Photometry.Wash, (math.cos(g) ^ (n or Photometry.Lambert)) * (1 - (g / half) ^ 4))
 end
 
 -- Освещённость (люксы) в точке от конусного источника: d — дистанция,

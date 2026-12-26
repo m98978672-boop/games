@@ -161,10 +161,15 @@ local function unhost(rec: any)
 	end
 end
 
--- kind+n — слот кольца, part — деталь, cf — куда метка легла в мире
-local function bind(kind: string, n: number, part: BasePart, cf: CFrame, rec: any?)
+--[[
+	kind+n — слот кольца, host — деталь, на которую легла метка, mark — сама
+	метка, cf — куда метка легла в мире. Запись двигает ТОЛЬКО mark: host
+	в rec.parts означает, что пробоина утащит за собой стену или ящик (а при
+	вытеснении записи drop() отправит деталь под карту).
+--]]
+local function bind(kind: string, n: number, host: BasePart, mark: BasePart?, cf: CFrame, rec: any?)
 	if not rec then
-		rec = { host = part, was = part.CFrame, slots = {}, parts = {} }
+		rec = { host = host, was = host.CFrame, slots = {}, parts = {} }
 		table.insert(hosted, rec)
 		rec.i = #hosted
 		while #hosted > HOST_MAX do
@@ -182,7 +187,9 @@ local function bind(kind: string, n: number, part: BasePart, cf: CFrame, rec: an
 	end
 	box[n] = rec
 	table.insert(rec.slots, { kind = kind, n = n })
-	table.insert(rec.parts, { part = part, cf = rec.was:ToObjectSpace(cf) })
+	if mark ~= nil and mark ~= host and not gone(mark) then
+		table.insert(rec.parts, { part = mark, cf = rec.was:ToObjectSpace(cf) })
+	end
 	return rec
 end
 
@@ -219,7 +226,11 @@ local function stepHosts()
 				end
 			end
 			local at = host.CFrame
-			if at ~= rec.was and #rec.parts > 0 then
+			if at.X ~= at.X or at.Y ~= at.Y or at.Z ~= at.Z then
+				-- деталь ушла в NaN (снесённая физика, битый импорт): метки
+				-- снимаем, иначе BulkMoveTo размажет их по пустоте
+				drop(rec)
+			elseif at ~= rec.was and #rec.parts > 0 then
 				rec.was = at
 				for _, q in rec.parts do
 					table.insert(hmoved, q.part)
@@ -233,9 +244,23 @@ local function stepHosts()
 	end
 end
 
+--[[
+	Ноль или NaN в нормали превращает lookAt в NaN-CFrame, а NaN в CFrame —
+	это улетевшая в пустоту деталь (Studio рвёт её из физики молча). Поэтому
+	нормаль всегда приводим к направлению, а координаты — к числам.
+--]]
+local function firm(v: Vector3, fallback: Vector3): Vector3
+	if v.X == v.X and v.Y == v.Y and v.Z == v.Z and v.Magnitude > 0.02 then
+		return v.Unit
+	end
+	return fallback
+end
+
 local function onSurface(pos: Vector3, normal: Vector3): CFrame
-	local up = if math.abs(normal.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
-	return CFrame.lookAt(pos, pos + normal, up) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
+	local n = firm(normal, Vector3.yAxis)
+	local at = if pos.X == pos.X and pos.Y == pos.Y and pos.Z == pos.Z then pos else Vector3.zero
+	local up = if math.abs(n.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+	return CFrame.lookAt(at, at + n, up) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
 end
 
 -- Далеко от камеры мелочь не разглядеть, там её делаем меньше
@@ -258,7 +283,7 @@ function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number, hos
 	p.Transparency = 0
 	local cf = onSurface(pos + normal * 0.012, normal)
 	p.CFrame = cf
-	local rec = if host and host.Parent then bind("Hole", at, host, cf) else nil
+	local rec = if host and host.Parent then bind("Hole", at, host, p, cf) else nil
 	local rim = nextHoleRim()
 	rim.Size = Vector3.new(size * 2.1, size * 2.1, 0.03)
 	rim.Color = color:Lerp(Color3.new(1, 1, 1), 0.42)
@@ -267,9 +292,9 @@ function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number, hos
 	local rcf = onSurface(pos + normal * 0.004, normal)
 	rim.CFrame = rcf
 	if rec then
-		bind("HoleRim", rimAt, rim, rcf, rec)
+		bind("HoleRim", rimAt, host, rim, rcf, rec)
 	elseif host and host.Parent then
-		bind("HoleRim", rimAt, host, rcf)
+		bind("HoleRim", rimAt, host, rim, rcf)
 	end
 end
 
@@ -328,7 +353,7 @@ function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3, pa
 	local here = cf or onSurface(pos + normal * 0.012, normal)
 	p.CFrame = here
 	if part and part.Parent then
-		bind("Splat", splatAt, part, here)
+		bind("Splat", splatAt, part, p, here)
 	end
 	TweenService:Create(p, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, Config.Gore.SplatTime), { Transparency = 1 }):Play()
 end
@@ -696,15 +721,16 @@ function FX.step(dt: number)
 	-- Привязка следов к деталям — гость в чужом доме: одна ошибка не должна
 	-- останавливать весь шаг эффектов, иначе пробоины замрут по всей карте.
 	if hosts ~= false then
-		local ok = pcall(stepHosts)
+		local ok, why = pcall(stepHosts)
 		if ok == false then
 			hosts = false
 			-- warn() в Output игрок не видит, а молчаливая остановка привязки
 			-- выглядит как «следы опять висят». Поднимаем ошибку в доску
-			-- ошибок на экране (см. Main.client) и живём дальше.
+			-- ошибок на экране (см. Main.client) и живём дальше. Настоящую
+			-- причину пишем целиком: без неё править вслепую.
 			task.spawn(function()
-				error("FX: привязка следов к деталям отключена — шаг сорвался. "
-					.. "Пришлите этот текст вместе со скриншотом", 0)
+				error("FX: привязка следов к деталям отключена — шаг сорвался: "
+					.. tostring(why) .. ". Пришлите этот текст вместе со скриншотом", 0)
 			end)
 		end
 	end
@@ -953,7 +979,7 @@ function FX.print(pos: Vector3, look: Vector3, k: number)
 		p.CFrame = CFrame.lookAt(spot + hit.Normal * 0.014, spot + hit.Normal, if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis)
 			if hit.Instance and (hit.Instance :: BasePart).Parent then
 				-- след на полу: уедет вместе с полом, а не останется висеть
-				bind("Print", at, hit.Instance :: BasePart, p.CFrame)
+				bind("Print", at, hit.Instance :: BasePart, p, p.CFrame)
 			end
 	end
 end
@@ -1449,7 +1475,7 @@ local function stick(recs, host, pt)
 		return
 	end
 	sootAt += 1
-	recs[host] = bind("Soot", sootAt, host, pt.CFrame, recs[host])
+	recs[host] = bind("Soot", sootAt, host, pt, pt.CFrame, recs[host])
 end
 
 local function stain(parts, recs, host, pos: Vector3, normal: Vector3, size: number, lift: number, color: Color3, clear: number)

@@ -194,7 +194,12 @@ function Tracers.step(dt: number)
 	if #flying == 0 then
 		return
 	end
-	Remains.frame()
+	-- Осколок чужого модуля не имеет права заморозить следы: если шаг сорвался
+	-- на одной пуле, остальные всё равно обрабатываются, а сорванная снимается
+	-- с привязки. Невозвращённая пуля — это как раз «след висит»: деталь
+	-- остаётся висеть в воздухе, потому что в ящик она попадёт только в ветке
+	-- дождившейся записи (см. b.fade ниже).
+	pcall(Remains.frame)
 	dt = math.min(dt, 0.05)
 	local characters = State.at("Characters")
 	if characters ~= around or workspace.CurrentCamera ~= eye then
@@ -206,7 +211,12 @@ function Tracers.step(dt: number)
 		local b = flying[i]
 		b.age += dt
 		if not b.dead then
-			advance(b, dt)
+			local ok = pcall(advance, b, dt)
+			if not ok or b.age > 6 then
+				-- шаг сорвался или пуля забыла умереть: гасим её сами, иначе
+				-- деталь навсегда останется висящей в воздухе
+				b.dead = true
+			end
 		else
 			b.fade += dt
 		end
