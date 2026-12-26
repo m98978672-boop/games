@@ -83,9 +83,6 @@ local EVENING = Color3.fromRGB(134, 128, 126)
 
 -- Слабое устройство: без теней от солнца, ореола и лучей — это самое дорогое для видеокарты
 local lean = false
--- Авторская экспозиция карты без привыкания глаза: Light.step отсчитывает EV от
--- неё, а не от того, что глаз уже выставил для тёмного вечера.
-local expoFloor = 0
 function Light.lean(on: boolean)
 	if on == lean then
 		return
@@ -124,24 +121,13 @@ function Light.apply(l: any?, fade: number?)
 	end
 	local mapK = math.clamp((l.OutdoorAmbient.R + l.OutdoorAmbient.G + l.OutdoorAmbient.B) / 3 / 0.5, 0.6, 1.3)
 	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
-	-- Brightness в Future — множитель солнца, а солнце уже задано часами и
-	-- атмосферой: выше ~1.1 при ясном дне небо выбивает в белое, и глаз из
-	-- Fixed-экспозиции его не вытянет. Авторская яркость карты остаётся только
-	-- оттенком и не перетягивает физический потолок.
-	Lighting.Brightness = math.min((l.Brightness + (2 - l.Brightness) * eve) * (0.42 + 0.58 * sky), 0.72 + 0.45 * sky)
+	Lighting.Brightness = (l.Brightness + (2 - l.Brightness) * eve) * (0.42 + 0.58 * sky)
 	Lighting.Ambient = dim(warm, math.min(0.28, mapK * (0.075 + 0.19 * sky)))
 	Lighting.OutdoorAmbient = dim(warm, math.min(0.6, mapK * (0.11 + 0.4 * sky)))
-	-- Рассеянный свет неба: у ясного солнца его доля мала (тени читаются), в
-	-- сумерках и в облаках небо — почти единственный источник.
-	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.42 + 0.28 * (1 - sky), 0.7
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
 	Lighting.ShadowSoftness = if l.Air.Haze > 2.4 then 0.6 else 0.18
 	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела
-	-- Экспозиция теперь одна и физическая: чем темнее небо, тем сильнее открыт
-	-- зрачок. В бою это считает Light.step по люксам, а вне боя (меню, подготовка)
-	-- глаз стоит на этой же кривой, иначе тёмный вечер в Fixed-экспозиции
-	-- выглядел бы чёрным квадратом.
-	expoFloor = math.min(l.Exposure, 0.05)
-	Lighting.ExposureCompensation = math.clamp(expoFloor + (1 - sky) * 1.8, -1, 2.8)
+	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05)
 	Lighting.GlobalShadows = not lean
 	local air = effect("Atmosphere", "Air")
 	for key, value in l.Air do
@@ -297,13 +283,6 @@ function Light.veil(): (number, string)
 end
 
 -- Доля колбочкового зрения: 1 днём, 0 в кромешной тьме (тогда цвета нет).
--- Люксы под открытым небом прямо сейчас: по этой величине лампа понимает,
--- стоит ей спорить с солнцем или нет (см. Photometry.compete).
-function Light.sun(): number
-	local alt = altitude(Lighting.ClockTime or 12)
-	return Light.lux(if alt < -6.5 then alt else math.max(alt, 0))
-end
-
 local function photopic(luminance: number): number
 	return math.clamp((math.log(math.max(0.0004, luminance), 10) + 3) / 3.5, 0, 1)
 end
@@ -311,14 +290,8 @@ end
 -- Что карта уже попросила у Lighting: глаз считается от этих чисел, а не вместо них
 function Light.applyBase(l: any)
 	Light.realistic(l)
-	-- Экспозиция теперь одна и наша: Light.step считает EV по люксах и
-	-- выставленному Compensation. В Histogram движок досветил кадр сам, поверх
-	-- нашей модели, — от этого дневное небо и меню в меню-сцене выбивало в белое.
-	pcall(function()
-		Lighting.ExposureMode = Enum.ExposureMode.Fixed
-	end)
 	gradeBase = { Tint = l.Grade.Tint, Contrast = l.Grade.Contrast, Saturation = l.Grade.Saturation }
-	brightBase, expoBase = Lighting.Brightness or 1, expoFloor
+	brightBase, expoBase = Lighting.Brightness or 1, Lighting.ExposureCompensation or 0
 	baseLux = Light.lux(altitude(Lighting.ClockTime or l.ClockTime))
 	local rays, bloom = effect("SunRaysEffect", "Rays"), effect("BloomEffect", "Bloom")
 	raysBase = rays.Enabled ~= false and (rays.Intensity or 0) or 0
