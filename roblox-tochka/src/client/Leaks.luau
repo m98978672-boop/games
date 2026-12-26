@@ -6,6 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Photometry = require(Shared.Photometry)
 local Sounds = require(Shared.Sounds)
 local FX = require(script.Parent.FX)
 local Audio = require(script.Parent.Audio)
@@ -63,7 +64,8 @@ local function blaze(pos: Vector3, radius: number, till: number)
 	emitter(p, { tex = SMOKE, rate = 9 * k, glow = 0, from = Color3.fromRGB(30, 27, 25), to = Color3.fromRGB(74, 70, 66), size = 4.4 * math.sqrt(k), grow = 2.4, clear = 0.3, life = 4.6, speed = 9, wide = 10, rise = 4 })
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 150, 62)
-	light.Range = math.clamp(radius * 4, 16, 44)
+	-- огонь по яркости с фару: пятно считаем из силы, но не тащим через всё здание
+	Photometry.aim(light, 1.1 + k * 0.6, math.min(Photometry.reach((1.1 + k * 0.6) / Photometry.Fit), math.clamp(radius * 4, 16, 44) * 1.2))
 	light.Parent = p
 	local sound = Audio.attach(p, Sounds.Fire, 140, 8)
 	local b = { part = p, light = light, sound = sound, till = till, power = 1.1 + k * 0.6, seed = math.random() * 50 }

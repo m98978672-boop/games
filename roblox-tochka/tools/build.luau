@@ -7,6 +7,7 @@ local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local luau = require("@lune/luau")
 local MapSource = require("./maps")
+local Photometry = require("../src/shared/Photometry")
 
 local Instance, Vector3, CFrame, Color3, Enum = roblox.Instance, roblox.Vector3, roblox.CFrame, roblox.Color3, roblox.Enum
 
@@ -43,10 +44,19 @@ local function toPart(p)
 	if p.liquid then
 		part:SetAttribute("Liquid", p.liquid)
 	end
+	--[[
+		Лампа описывается световым потоком и углом луча, как настоящий светильник в
+		своем паспорте: мощность из карты переводится в люмены, люмены — в канделы, а
+		из кандел выходят и яркость, и дальность по обратному квадрату. Дальность из
+		карты остаётся только потолком: плафон в нише не светит на весь этаж.
+	]]
+	-- [[ см. src/shared/Photometry.luau: лампа задаётся люменами и углом луча, ]]--
+	-- [[ а не двумя числами: яркость и дальность выходят из обратного квадрата. ]]--
 	if p.light then
 		local light = Instance.new("PointLight")
-		light.Range = p.light[1] * 1.15
-		light.Brightness = p.light[2] * 1.3
+		local bright, far = Photometry.lamp(p.light[2], p.light[5] or 90, p.light[1] * 1.15)
+		light.Range = far
+		light.Brightness = bright
 		light.Color = color(p.light[3])
 		light.Shadows = false
 		light.Parent = part

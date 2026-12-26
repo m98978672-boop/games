@@ -7,6 +7,7 @@
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Net = require(Shared.Net)
+local Photometry = require(Shared.Photometry)
 local Sounds = require(Shared.Sounds)
 local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
@@ -28,11 +29,15 @@ local function mines(what: string, pos: Vector3, len: number)
 	local lampSpot = FX.part("Phone")
 	lampSpot.Size, lampSpot.Transparency, lampSpot.CFrame = Vector3.one * 0.2, 1, CFrame.new(pos)
 	local lamp = Instance.new("PointLight")
-	lamp.Color, lamp.Range, lamp.Shadows = Color3.fromRGB(255, 70, 50), 9, false
+	lamp.Color, lamp.Shadows = Color3.fromRGB(255, 70, 50), false
 	lamp.Parent = lampSpot
+	-- свет от экрана: пятно живёт в метре от телефона, но гаснет по-настоящему,
+	-- поэтому в такт миганию сжимается, а не остаётся тем же кругом
+	Photometry.aim(lamp, 2, math.min(Photometry.reach(2 / Photometry.Fit), 11))
 	local stop = os.clock() + len
 	while os.clock() < stop do
 		lamp.Brightness = if os.clock() * 7 % 1 < 0.5 then 2 else 0.1
+		Photometry.shape(lamp)
 		task.wait()
 	end
 	lampSpot:Destroy()
@@ -80,8 +85,10 @@ function Caller.start()
 			end
 		end
 		local lamp = Instance.new("PointLight")
-		lamp.Color, lamp.Range, lamp.Shadows = Color3.fromRGB(150, 230, 120), 7, false
+		lamp.Color, lamp.Shadows = Color3.fromRGB(150, 230, 120), false
 		lamp.Parent = spot
+		-- мигание бомбы: тот же принцип, пятно от силы света, а не из воздуха
+		Photometry.aim(lamp, 1.6, math.min(Photometry.reach(1.6 / Photometry.Fit), 9))
 		local start = os.clock()
 		local stop = start + fuse - 0.7
 		while os.clock() < stop do
@@ -91,6 +98,7 @@ function Caller.start()
 			end
 			local left = math.clamp((stop - now) / fuse, 0, 1)
 			lamp.Brightness = if math.sin(now * (10 + 26 * (1 - left))) > 0 then 1.6 else 0.2
+			Photometry.shape(lamp)
 			if char == State.char and State.alive then
 				Cam.shake(0.05 + 0.3 * (1 - left))
 			end

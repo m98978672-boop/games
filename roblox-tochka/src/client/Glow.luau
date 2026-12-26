@@ -3,7 +3,11 @@
 	несколько сразу выжигали картинку добела. Каждый такой источник записан здесь, и если рядом с камерой
 	их сумма больше CAP, все тускнеют в одинаковое число раз.
 ]]
+local Photometry = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Photometry)
+
 local Glow = {}
+-- Общий предел яркости: несколько вспышек не должны выбеливать кадр. Но гасить
+-- источник «втрое» значит и сократить его пятно в √3 раза — Glow об этом помнит.
 local CAP = 3.2
 local lit: { [Light]: { want: number, from: number?, time: number? } } = {}
 
@@ -14,14 +18,16 @@ function Glow.set(light: any, want: number)
 		own.want = want
 	else
 		lit[light] = { want = want }
-		light.Brightness = math.min(want, CAP)
 	end
+	light.Brightness = math.min(want, CAP)
+	Photometry.shape(light)
 end
 
 -- Вспышка: гаснет за time секунд
 function Glow.flash(light: any, want: number, time: number)
 	lit[light] = { want = want, from = os.clock(), time = time }
 	light.Brightness = math.min(want, CAP)
+	Photometry.shape(light)
 end
 
 function Glow.count(): number
@@ -58,6 +64,7 @@ function Glow.step()
 	for light, own in lit do
 		if light.Enabled then
 			light.Brightness = (own.now or own.want) * k
+			Photometry.shape(light) -- вместе с яркостью сжимается и пятно
 		end
 	end
 end

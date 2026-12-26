@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Light = require(Shared.Light)
+local Photometry = require(Shared.Photometry)
 local Sounds = require(Shared.Sounds)
 local Nade = require(Shared.Nade)
 local State = require(script.Parent.State)
@@ -435,8 +436,10 @@ local function core(pos: Vector3, radius: number, light: number)
 		glow.Shadows = false
 		glow.Parent = p
 	end
-	glow.Range = math.min(46, light)
-	glow.Brightness = 6
+	-- Дальность не назначена рукой: она считается из силы огня (6 яркости = ~1360
+	-- кандел, свет виден на 90 студов), но запас не даём: пожар в подвале не должен
+	-- освещать улицу сквозь перекрытие, поэтому пятно остаётся в границах карты.
+	Photometry.aim(glow, 6, math.min(Photometry.reach(6 / Photometry.Fit), math.min(46, light) * 1.2))
 	table.insert(fires, {
 		part = p, big = true, light = glow, t = 0, life = 1.1, cool = 0.26,
 		grow = radius * 0.42, a = p.CFrame.Position, b = p.CFrame.Position,
@@ -458,6 +461,7 @@ local function stepFire(dt: number)
 			if f.big then
 				f.part.Size = Vector3.one * (4 + math.min(1, k / 0.28) * f.grow)
 				f.light.Brightness = 6 * (1 - k)
+		Photometry.shape(f.light) -- догорающий огонь светит всё ближе
 			else
 				f.part.CFrame = CFrame.new(f.a + (f.b - f.a) * e) * CFrame.Angles(f.spin * k, f.spin * k * 0.6, 0)
 			end
@@ -894,8 +898,11 @@ function FX.muzzle(cf: CFrame, power: number, quiet: boolean?, inView: boolean?)
 	f[1].CFrame = cf * CFrame.new(0, 0, -0.5 * k)
 	f[2].CFrame = cf * CFrame.new(0, 0, -0.14 * k) * CFrame.Angles(0, 0, spin)
 	f[3].CFrame = f[2].CFrame
-	Glow.set(f.light, 1.6 + power * 0.6)
-	f.light.Range = 11 + power * 3
+	-- дульная вспышка: яркость по калибровке, пятно — куда её видно, но без
+	-- запаса через стену (иначе выстрел выдавал бы позицию через весь дом)
+	local want = 1.6 + power * 0.6
+	Photometry.aim(f.light, want, math.min(Photometry.reach(want / Photometry.Fit), (11 + power * 3) * 1.2))
+	Glow.set(f.light, want)
 	f.light.Shadows = inView == true -- своя вспышка бросает тени на стены
 	f.light.Enabled = true
 	local token = {}
@@ -1057,8 +1064,11 @@ local function flare(pos: Vector3, color: Color3, bright: number, range: number,
 	p.Size = Vector3.one * 0.2
 	p.CFrame = CFrame.new(pos)
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Shadows = color, range, false -- тень от вспышки пересчитывает карту теней, а заметить её нельзя
+	light.Color, light.Shadows = color, false -- тень от вспышки не дают: она живёт кадр
+	-- Вспышка яркая и короткая: дальность берётся из её силы, но запаса не даём —
+	-- иначе заряд освещал бы квартал сквозь стены
 	light.Parent = p
+	Photometry.aim(light, bright, math.min(Photometry.reach(bright / Photometry.Fit), range * 1.2))
 	Glow.flash(light, bright, time)
 	task.delay(time + 0.1, p.Destroy, p)
 end

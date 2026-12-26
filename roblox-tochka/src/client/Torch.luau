@@ -10,6 +10,7 @@ local State = require(script.Parent.State)
 local Audio = require(script.Parent.Audio)
 local Quality = require(script.Parent.Quality)
 local Glow = require(script.Parent.Glow)
+local Photometry = require(Shared.Photometry)
 
 local Torch = {}
 local FAR = 150
@@ -17,7 +18,10 @@ local WARM = Color3.fromRGB(255, 240, 214)
 local lamp: Part, beam: SpotLight
 local others: { [Model]: { light: SpotLight, lens: Part } } = {}
 local nextAt = 0
-local OWN, SPILL, THEIRS = 2.3, 0.55, 1.3
+-- яркость луча и рассеянного света считается из люменов того же прибора,
+-- который вешается на лампу ниже: отдельных чисел для них нет
+local OWN = Photometry.at(Photometry.Torch, 25, 82)
+local SPILL = Photometry.at(Photometry.Spill, 78, 36)
 --[[
 	Настоящий тактический фонарь: узкое яркое пятно (отражатель), вокруг слабая засветка, и всё это висит
 	на оружии — поворот головы луч догоняет с опозданием, на бегу пятно качается, в руках раненого дрожит.
@@ -41,11 +45,21 @@ local function soften(at: CFrame): number
 	return if hit then 0.2 + 0.8 * math.clamp((hit.Distance - 1.5) / 22, 0, 1) ^ 0.8 else 1
 end
 
-local function spot(parent: Instance, power: number, range: number): SpotLight
+--[[
+	Луч фонаря. Указываем люмены и угол — как в паспорте прибора, — а яркость и
+	дальность берёт Photometry: пятно кончается там, где свет упал до порога, и
+	тускнеет по обратному квадрату, а не линейно до границы Range.
+]]
+local function spot(parent: Instance, lm: number, deg: number, ceil: number, tail: number): SpotLight
 	local light = Instance.new("SpotLight")
 	light.Name = "TorchBeam"
-	light.Face, light.Angle, light.Range, light.Brightness = Enum.NormalId.Front, 52, range, power
+	light.Face, light.Angle = Enum.NormalId.Front, deg
 	light.Color, light.Shadows, light.Enabled = WARM, false, false
+	local bright, far = Photometry.at(lm, deg, ceil, tail)
+	light.Range = far
+	light:SetAttribute("Want", bright)
+	light:SetAttribute("Far", far)
+	Photometry.fall(light)
 	light.Parent = parent
 	return light
 end
@@ -61,10 +75,12 @@ end
 
 function Torch.start()
 	lamp = point(Vector3.one * 0.1, "OwnTorch")
-	beam = spot(lamp, 0, 82)
-	beam.Angle, beam.Color = 25, Color3.fromRGB(255, 249, 236)
-	flood = spot(lamp, 0, 36)
-	flood.Name, flood.Angle, flood.Color = "TorchSpill", 78, Color3.fromRGB(236, 238, 255)
+	-- луч 25° и 90 лм — как у ручного фонаря с отражателем: в 6 м около 80 лк
+	beam = spot(lamp, Photometry.Torch, 25, 82)
+	beam.Color = Color3.fromRGB(255, 249, 236)
+	-- и то, что уходит в стороны от рукоятки: широко, слабо, близко
+	flood = spot(lamp, Photometry.Spill, 78, 36)
+	flood.Name, flood.Color = "TorchSpill", Color3.fromRGB(236, 238, 255)
 end
 
 function Torch.toggle()
@@ -176,9 +192,11 @@ function Torch.step()
 		if not others[char] then
 			local lens = point(Vector3.new(0.16, 0.16, 0.08), "TorchLens")
 			lens.Transparency, lens.Material, lens.Color = 0, Enum.Material.Neon, WARM
-			local light = spot(lens, THEIRS, 42)
+			-- чужой фонарь не должен светить сквозь дома на весь двор: запас дальности ему не дают
+			-- чужой фонарь тот же прибор, но вполнакала: луч через весь двор мешал бы видеть своё
+			local light = spot(lens, Photometry.Torch * 0.5, 25, 42, 1)
 			light.Enabled = true
-			Glow.set(light, THEIRS)
+			Glow.set(light, light:GetAttribute("Want") :: number)
 			others[char] = { light = light, lens = lens }
 		end
 	end

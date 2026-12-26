@@ -1,0 +1,139 @@
+--[[
+	Аудит падения света: tools/phcheck.luau [карта ...]
+
+	Проверяет по-настоящему собранные лампы из tools/maps.luau:
+	  * освещённость убывает как 1/r² — без плато и без скачков;
+	  * пятно кончается там, где свет падает до порога, а не обрубается Range;
+	  * под плафоном яркость в бытовом диапазоне (не чёрный пол и не выбеленная стена);
+	  * соседи не складываются в белое пятно (бюджет World.calmLamps послойно).
+]]
+
+local Maps = require("./maps")
+local Photometry = require("../src/shared/Photometry")
+
+local FLOOR = 3.5 -- студней от плафона до пола: там, где смотрят на пятно
+local NEAR, MID, FAR = 6, 12, 24 -- высоты убывания для проверки квадрата
+
+local function close(a: number, b: number, tol: number)
+	if a == 0 and b == 0 then
+		return true
+	end
+	return math.abs(a - b) <= tol * math.max(a, b, 1e-9)
+end
+
+local problems, checked = 0, 0
+
+local function audit(id: string)
+	local b = (Maps :: any)[id]()
+	local list = {}
+	for _, p in b.parts do
+		if p.light then
+			local bright, far, cd = Photometry.lamp(p.light[2], p.light[5] or 90, p.light[1] * 1.15)
+			table.insert(list, {
+				pos = p.p, bright = bright, far = far, cd = cd, drawn = p.light[1], power = p.light[2],
+			})
+		end
+	end
+	if #list == 0 then
+		print((("%-10s ламп нет"):format(id)))
+		return
+	end
+
+	-- 1) форма кривой: обратный квадрат на всём пятне
+	local worst, plateau = 0, 0
+	for _, a in list do
+		for _, pair in { { NEAR, MID }, { MID, FAR } } do
+			local d1, d2 = pair[1], pair[2]
+			if d2 <= a.far then
+				local e1, e2 = Photometry.illumine(a.cd, d1), Photometry.illumine(a.cd, d2)
+				local want = e1 * (d1 / d2) ^ 2
+				worst = math.max(worst, math.abs(e2 - want) / math.max(e2, want))
+			end
+		end
+		-- плато: между 2 и 6 студями свет обязан упасть минимум в четыре раза
+		local flat = Photometry.illumine(a.cd, 6) / math.max(Photometry.illumine(a.cd, 2), 1e-9)
+		plateau = math.max(plateau, if flat > 0.30 then flat else 0)
+	end
+
+	-- 2) что видит движок: старый линейный профиль против нового квадратичного.
+	--    ratio — не стало ли темнее там, где раньше стоял свет;
+	--    steep — форма пятна: уровень на половине радиуса против пятой части радиуса
+	--      (обратный квадрат 0.21, линейное падение 0.625)
+	local ratio, steep, lo, hi = 9, 0, 1e9, 0
+	for _, a in list do
+		local old = (a.power * 1.3) :: number
+		local oldR = a.drawn * 1.15
+		local function level(bright: number, far: number, d: number)
+			if d >= far then
+				return 0
+			end
+			return bright / (1 + 64 * (d / far) ^ 2)
+		end
+		local n6, o6 = level(a.bright, a.far, 6), if 6 < oldR then old * (1 - 6 / oldR) else 0
+		ratio = math.min(ratio, if o6 > 0.01 then n6 / o6 else 9)
+		-- форма пятна смотрим в долях радиуса: только она не зависит от того,
+		-- какую дальность нарисовала карта (у обратного квадрата 0.21, у линейного 0.625)
+		steep = math.max(steep, level(a.bright, a.far, a.far * 0.5) / math.max(level(a.bright, a.far, a.far * 0.2), 1e-9))
+		local e = Photometry.illumine(a.cd, FLOOR)
+		lo, hi = math.min(lo, e), math.max(hi, e)
+	end
+	-- 2b) уровень под плафоном и обрезка пятна картой
+	local cut = 0
+	for _, a in list do
+		if Photometry.reach(a.cd) > a.far * 1.02 then
+			cut += 1
+		end
+	end
+
+	-- 3) бюджет плотности: сколько люкс набирается под лампой вместе с соседями
+	local hot = 0
+	for _, a in list do
+		local sum = Photometry.illumine(a.cd, FLOOR)
+		for _, b in list do
+			if b ~= a then
+				local gap = (a.pos[1] - b.pos[1]) ^ 2 + (a.pos[2] - b.pos[2]) ^ 2 + (a.pos[3] - b.pos[3]) ^ 2
+				gap = math.sqrt(gap)
+				if gap < b.far then
+					sum += Photometry.illumine(b.cd, math.max(FLOOR, gap))
+				end
+			end
+		end
+		hot = math.max(hot, sum)
+	end
+
+	local bad = 0
+	if worst > 0.02 then
+		bad += 1
+	end
+	if plateau > 0.30 then
+		bad += 1
+	end
+	if hi > Photometry.Bright * 2.2 or lo < 25 then
+		bad += 1
+	end
+	-- свет не должен стать тусклее прежнего, а спад — остаться почти ровным:
+	-- у честного обратного квадрата на этих дистанциях 0.18, у линейного 0.53
+	if ratio > 2.2 or ratio < 0.85 then
+		bad += 1
+	end
+	if steep > 0.34 then
+		bad += 1
+	end
+	checked += #list
+	if bad > 0 then
+		problems += 1
+	end
+	print((("%-10s ламп %3d | E под плафоном %4.0f..%5.0f лк | свет %4.2f от прежнего | спад %.2f | срезано %2d%s")
+		:format(id, #list, lo, hi, ratio, steep, cut, if bad > 0 then "  <-- ПРОБЛЕМА" else "")))
+end
+
+-- luau CLI принимает только файлы, поэтому список карт берём из tools/maps.luau
+local ids = {}
+for id in (Maps :: any) do
+	ids[#ids + 1] = id
+end
+table.sort(ids)
+for _, id in ids do
+	audit(id)
+end
+print(("ламп проверено %d, карт с проблемами %d"):format(checked, problems))

@@ -6,6 +6,7 @@ local Room = require(script.Parent.Room)
 local Maps = require(Shared.Maps)
 local Light = require(Shared.Light)
 local Sounds = require(Shared.Sounds)
+local Photometry = require(Shared.Photometry)
 local Breach = require(script.Parent.Breach)
 local Smash = require(script.Parent.Smash)
 local Signs = require(script.Parent.Signs)
@@ -28,35 +29,42 @@ local boxes = {} :: { BasePart } -- музыкальные коробки
 	Фонари стоят часто, и под соседними лампами свет складывался: стена рядом с ними на экране
 	становилась сплошным белым пятном. Каждая лампа делится с соседями, а сама не ярче CAP.
 ]]
-local CAP, SHARE = 1, 1.35
+-- Фонари стоят часто, и под соседними лампами свет складывался: стена под
+-- рядом светильников становилась сплошным белым пятном. Дальше считается по
+-- люксам: сколько света и правда приходит под каждую лампу от соседей, и ровно
+-- настолько своя лампа уступает. Так яркость остаётся физической, а стена — стеной.
+local LIT = Photometry.Bright -- ярче этого стена под плафоном не должна оставаться ни при какой плотности ламп
+local FLOOR = 8 -- студней от плафона до пола: там и смотрим на пятно света
 local function calmLamps(model: Instance)
 	local lamps = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("PointLight") and d.Parent and d.Parent:IsA("BasePart") then
-			table.insert(lamps, { light = d, pos = d.Parent.Position, base = d.Brightness, range = d.Range })
+			-- сила источника: она стоит в яркости, которую выдала сборка карты
+			table.insert(lamps, {
+				light = d, pos = d.Parent.Position, base = d.Brightness, range = d.Range,
+				cd = Photometry.of(d),
+			})
 		end
 	end
 	for _, a in lamps do
-		local sum = 0
+		-- сколько приносят соседи туда, где стоит этот плафон
+		local others = 0
 		for _, b in lamps do
-			local gap = (a.pos - b.pos).Magnitude
-			if gap < b.range then
-				sum += b.base * (1 - gap / b.range) ^ 2
+			if b ~= a and b.light.Enabled then
+				local gap = (a.pos - b.pos).Magnitude
+				if gap < b.range + FLOOR then
+					others += Photometry.illumine(b.cd, math.max(FLOOR, gap))
+				end
 			end
 		end
-		a.light.Brightness = math.min(CAP, a.base * math.min(1, SHARE / math.max(sum, 0.01)))
-		--[[
-			Сколько света лампа может дать в принципе. Освещённость падает как
-			1/R², поэтому у лампы с большим Range яркость обязана быть выше —
-			иначе в метре от неё белый лист. Но и перебор виден: прожектор в
-			подсобке выжигает всю стену. Потолок — 0.65 кандел на квадратный
-			студ дальности, что даёт ~450 люкс в метре от плафона и приемлемо
-			на всей остальной дистанции.
-		]]
-		local perStud = a.light.Range * a.light.Range / 12
-		if a.light.Brightness > perStud then
-			a.light.Brightness = perStud
-		end
+		local mine = Photometry.illumine(a.cd, FLOOR)
+		local give = math.clamp((LIT - others) / math.max(mine, 0.01), 0.25, 1)
+		-- физическая дальность: там, где свет падает до порога видимости, лампа и гаснет.
+		-- Aim здесь не нужен: лампа стоит на месте и яркость её больше не меняется,
+		-- а вот FallsOff включает квадратичное падение на всём пятне.
+		a.light.Brightness = a.base * give
+		a.light.Range = math.min(a.range, math.max(6, Photometry.reach(a.cd * give)))
+		Photometry.fall(a.light)
 	end
 end
 

@@ -3,6 +3,9 @@
 	только ближайшие к камере, а остальные светят как раньше. Чем ниже качество графики
 	в меню Roblox, тем меньше таких ламп.
 ]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Photometry = require(Shared.Photometry)
 local Quality = require(script.Parent.Quality)
 local State = require(script.Parent.State)
 
@@ -68,13 +71,19 @@ function Lights.step(model: Instance?)
 	table.sort(lamps, function(a, b)
 		return a.d < b.d
 	end)
-	local near = 0
+	--[[
+		Сколько света дошло до глаз. Освещённости складываются честно: два плафона по
+		90 лк дают 180 лк, а не «самый яркий». Падение — обратный квадрат E = I/r², так
+		что лампа на другом конце коридора больше не выглядит лампой у лица.
+	]]
+	local lux = 0
 	for _, lamp in lamps do
-		-- сколько света достаётся глазу: далёкая лампа не спасает от темноты
-		local share = (lamp.light.Brightness or 1) * math.clamp(1 - lamp.d / 46, 0, 1)
-		near = if lamp.light.Enabled and share > near and lamp.d < REACH then share else near
+		if lamp.light.Enabled and lamp.d < REACH then
+			-- силу берём из текущей яркости: сервер гасит часть ламп при загрузке карты
+			lux += Photometry.illumine(Photometry.of(lamp.light), lamp.d)
+		end
 	end
-	around = math.clamp(near, 0, 1)
+	around = Photometry.factor(lux)
 	local most = budget()
 	for i, lamp in lamps do
 		local on = i <= most and lamp.d < REACH

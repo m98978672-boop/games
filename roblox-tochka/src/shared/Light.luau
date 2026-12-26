@@ -2,8 +2,32 @@
 local Lighting = game:GetService("Lighting")
 
 local Config = require(script.Parent.Config)
+local Photometry = require(script.Parent.Photometry)
 
 local Light = {}
+Light.Photometry = Photometry
+
+--[[
+	Обратный квадрат включается один раз, при первом применении света: после него
+	лампа гаснет с расстоянием по-настоящему, а не линейно до своей границы.
+	Старый движок значения не знает — там падение остаётся как было.
+]]
+function Light.realistic(l: any)
+	if not l or typeof(l) ~= "Instance" then
+		return
+	end
+	local done = false
+	pcall(function()
+		done = l:GetAttribute("Falloff") ~= nil
+	end)
+	if done then
+		return
+	end
+	local ok = pcall(function()
+		l.LightAttenuationMode = Enum.LightAttenuationMode.Realistic
+	end)
+	l:SetAttribute("Falloff", if ok then "realistic" else "legacy")
+end
 
 -- Высота солнца над горизонтом в градусах; считается в разделе ГЛАЗ, а свет
 -- карты нужен уже здесь, поэтому объявление стоит выше.
@@ -265,6 +289,7 @@ end
 
 -- Что карта уже попросила у Lighting: глаз считается от этих чисел, а не вместо них
 function Light.applyBase(l: any)
+	Light.realistic(l)
 	gradeBase = { Tint = l.Grade.Tint, Contrast = l.Grade.Contrast, Saturation = l.Grade.Saturation }
 	brightBase, expoBase = Lighting.Brightness or 1, Lighting.ExposureCompensation or 0
 	baseLux = Light.lux(altitude(Lighting.ClockTime or l.ClockTime))
@@ -338,7 +363,8 @@ function Light.step(dt: number)
 		return -- клиент не подключил глаз: значит, мы не в бою
 	end
 	-- L = E * rho / pi: сколько света шлют поверхности под ногами
-	local lux = baseLux * (1 - shade * 0.93) + lamp * 260
+	-- вклад ламп приходит уже в люксах: Lights считает сумму I/r² по всем источникам
+	local lux = baseLux * (1 - shade * 0.93) + lamp * Photometry.Lit
 	local target = math.max(0.0006, lux * RHO / math.pi)
 	-- логарифмическое привыкание: к светлому — полсекунды, к темноте — секунды
 	local tau = if target > la then eye.Fast else eye.Slow

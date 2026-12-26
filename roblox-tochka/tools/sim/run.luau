@@ -9,6 +9,7 @@ local serde = require("@lune/serde")
 local roblox = require("@lune/roblox")
 local Engine = require("./engine")
 local MapSource = require("../maps")
+local Photo = require("../../src/shared/Photometry")
 
 Engine.mainThreads = { [coroutine.running()] = true }
 local MAP, MODE, ROUNDS = process.args[1] or "Sandstone", process.args[2] or "Bomb", tonumber(process.args[3] or "2")
@@ -40,6 +41,8 @@ local function toModel(name, b)
 		end
 		if p.light then
 			local light = Engine.make("PointLight")
+			-- те же лампы, что ложатся в плейс (tools/export.luau): из люменов карты
+			light.Brightness, light.Range = Photo.lamp(p.light[2], p.light[5] or 90, p.light[1] * 1.15)
 			light.Enabled = true
 			light.Parent = part
 		end
@@ -2526,6 +2529,43 @@ if process.args[7] == "care" then
 				and grad.Offset == Vector2.new(0.5, 0.5) and dark.Size.X.Scale > 1 and dark.Position.X.Scale < 0
 				and dark.BorderSizePixel == 0, ("рамка %.2f, центр %s"):format(dark and dark.Size.X.Scale or 0,
 					tostring(grad and grad.Offset)))
+			--[[
+				Падение света от источников. Проверяется по формулам, а не на глаз:
+				обратный квадрат даёт вчетверо меньше света на удвоенной дистанции,
+				лампа не должна жечь стену под собой, а пятно — обрезаться границей
+				Range. Иначе свет снова ляжет ровным блином, как было до фотометрии.
+			--]]
+			do
+				local e10, e20 = Photo.illumine(1000, 10), Photo.illumine(1000, 20)
+				check("свет падает как 1/r²", math.abs(e20 * 4 - e10) < 0.02 * e10
+					and math.abs(Photo.reach(2000) - 2 * Photo.reach(500)) < 0.01 * Photo.reach(500)
+					and Photo.factor(0) == 0
+					and Photo.factor(Photo.Lit) == 1 and Photo.factor(Photo.Lit * 4) == 1,
+					("в 10 студях %.0f лк, в 20 %.0f, дальность %.0f ст."):format(e10, e20, Photo.reach(1000)))
+			local lit, hot, cut, worst, who = 0, 0, 0, 0, "-"
+				for _, d in Engine.workspace:GetDescendants() do
+					-- считаем только стационарные лампы карты: вспышки и фонари светят кратко
+					if d:IsA("PointLight") and d.Enabled and (d.Brightness or 0) > 0 and not d:GetAttribute("Want") then
+						lit += 1
+						local cd = Photo.of(d)
+						-- голая лампа в 0.7 м даёт около тысячи люкс; вдвое больше — уже прожектор
+						if Photo.illumine(cd, 3.5) > Photo.Bright * 2 then
+							hot += 1
+							worst = math.max(worst, Photo.illumine(cd, 3.5))
+							who = (d.Parent :: any).Name .. " " .. string.format("%.2f/%.0f", d.Brightness, d.Range)
+						end
+						-- пятно обязано дотягивать хотя бы до того места, где свет ещё виден
+						if d.Range < math.min(Photo.reach(cd), 20) then
+							cut += 1
+						end
+					end
+				end
+				check("лампа не ярче голой лампы в полуметре", hot == 0,
+				("ламп %d, ярких %d: %s, %d лк"):format(lit, hot, who, worst))
+				check("пятно гаснет раньше границы Range", lit == 0 or cut * 4 < lit,
+					("ламп %d, обрезанных %d"):format(lit, cut))
+			end
+
 		else
 			check("вспышка в лицо слепит", false, "нет модуля гранат")
 		end
