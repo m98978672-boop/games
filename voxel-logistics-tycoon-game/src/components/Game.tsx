@@ -6,7 +6,7 @@ import { sfx } from "@/game/sound";
 import { MODELS, PASSENGER_MODELS } from "@/game/catalog";
 import { cargoName, className, detectLang, fmtNum, isLang, LANGS, t as tr, type Key, type Lang } from "@/game/i18n";
 import { levelOf, passiveRate, truckStats, xpFor, type Action, type GameState } from "@/game/rules";
-import { SEAT_COLOR, siteById } from "@/game/world";
+import { SEAT_COLOR, siteById, stopName } from "@/game/world";
 import { Base, Dealer, Drivers, Garage, Orders, Players, UsedMarket } from "./Panels";
 import Minimap from "./Minimap";
 import { rub, short, tons, type PublicPlayer } from "./ui";
@@ -123,7 +123,34 @@ export default function Game() {
     if (token.current) void act({ type: "lang", lang: next });
   }, [act]);
 
-  const setMode = useCallback((m: Mode) => { setModeS(m); engine.current?.setMode(m); }, []);
+  const [watchUid, setWatchUid] = useState<string | null>(null);
+  const startWatch = useCallback((uid: string) => {
+    setWatchUid(uid);
+    setTab(null);
+    engine.current?.watchTruck(uid);
+    setModeS("watch");
+  }, []);
+  const setMode = useCallback((m: Mode) => {
+    const st = stateRef.current;
+    if (m === "watch") {
+      const target = watchUid ?? st?.fleet.find((t) => t.driver)?.uid ?? st?.active;
+      if (target) { startWatch(target); return; }
+    }
+    if (m === "drive") {
+      const at = st?.fleet.find((t) => t.uid === st.active);
+      if (at?.driver) { startWatch(at.uid); return; } // машиной уже ведёт водитель — смотрим, а не рулим
+    }
+    setModeS(m); engine.current?.setMode(m);
+    if (m !== "watch") setWatchUid(null);
+  }, [startWatch, watchUid]);
+  // вернуть руль себе: снять водителя с машины и сесть за неё
+  const takeOver = useCallback(async (uid: string, driverId: string) => {
+    await act({ type: "assign", id: driverId, uid: null });
+    await act({ type: "select", uid });
+    setWatchUid(null);
+    engine.current?.setWatch(null);
+    setMode("drive");
+  }, [act, setMode]);
 
   const interact = useCallback(() => {
     const e = engine.current, s = stateRef.current, h = hudRef.current;
@@ -220,6 +247,10 @@ export default function Game() {
     else if (tut === 2 && s.job?.stage === "deliver") setTut(3);
     else if (tut === 3 && s.stats.own > 0) setTut(4);
   }, [tut, s?.job, s?.stats.own]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const at = s?.fleet.find((t) => t.uid === s.active);
+    if (at?.driver && mode === "drive") startWatch(at.uid);
+  }, [s?.active, s?.fleet, mode, startWatch]);
   const truck = s?.fleet.find((t) => t.uid === s.active), st = truck ? truckStats(truck) : null;
   const rate = s ? Math.max(0, passiveRate(s)) : 0;
   const pos = { x: hud?.x ?? 0, z: hud?.z ?? 0 };
@@ -227,6 +258,8 @@ export default function Game() {
   const left = job?.stage === "deliver" && job.loaded ? Math.round(job.offer.limit - (clock - job.loaded) / 1000) : null;
   const cm = card && card.model >= 0 && card.model < MODELS.length ? MODELS[card.model] : null;
   const pm = card && !cm ? PASSENGER_MODELS[card.model - MODELS.length] : undefined;
+  const watchedTruck = s?.fleet.find((t) => t.uid === watchUid) ?? s?.fleet.find((t) => t.driver);
+  const watchedDriver = watchedTruck?.driver ? s?.staff.find((d) => d.id === watchedTruck.driver) : undefined;
   const goHome = () => {
     const e = engine.current;
     if (!e) return;
@@ -256,7 +289,7 @@ export default function Game() {
           <div className="absolute right-2 top-2 flex w-24 flex-col items-end gap-2 sm:right-4 sm:top-4 sm:w-60">
             <Minimap engine={engine} lang={lang} onClick={() => setMode(mode === "map" ? "drive" : "map")} />
             <div className="flex overflow-hidden rounded-md bg-paper shadow-[0_2px_8px_rgba(0,0,0,.2)]" role="group" aria-label={tr(lang, "cameraGr")}>
-              {([["drive", "camDrive"], ["base", "camBase"], ["map", "camMap"]] as [Mode, Key][]).map(([m, k]) => (
+              {([["drive", "camDrive"], ["base", "camBase"], ["watch", "camWatch"], ["map", "camMap"]] as [Mode, Key][]).map(([m, k]) => (
                 <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`px-1.5 py-2 text-[11px] font-semibold sm:px-3 sm:text-sm ${mode === m ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{tr(lang, k)}</button>
               ))}
             </div>
@@ -281,6 +314,16 @@ export default function Game() {
                 {left !== null && (left > 0 ? <span>, {tr(lang, "bonusLeft", { t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` })}</span> : <span className="text-mute">{tr(lang, "noBonus")}</span>)}
               </p>
               <button className="mt-1 text-sm text-red underline underline-offset-2" disabled={busy || working} onClick={() => act({ type: "cancel" })}>{tr(lang, "cancelJob")}</button>
+            </section>
+          )}
+
+          {mode === "watch" && watchedTruck && (
+            <section className="absolute left-1/2 top-20 w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg bg-paper px-3 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:top-4">
+              <p className="text-sm text-mute">{tr(lang, "camWatch")}</p>
+              <b className="block font-semibold leading-snug">{MODELS[watchedTruck.model].name}</b>
+              {watchedDriver && <p className="mt-0.5 text-sm">{tr(lang, "watchDriver", { name: watchedDriver.name })}</p>}
+              {watchedTruck.trip && <p className="mt-0.5 text-sm text-mute">→ {stopName(watchedTruck.trip.to)}</p>}
+              {watchedTruck.uid === s.active && watchedDriver && <button className="btn mt-2 w-full" disabled={busy || !!s.job} onClick={() => void takeOver(watchedTruck.uid, watchedDriver.id)}>{tr(lang, "gSit")}</button>}
             </section>
           )}
 
@@ -310,17 +353,17 @@ export default function Game() {
           </div>
 
           {tab && (
-            <section className="absolute inset-x-0 bottom-[3.5rem] top-[32%] flex flex-col bg-paper shadow-[0_2px_16px_rgba(0,0,0,.25)] max-sm:rounded-t-xl sm:inset-x-auto sm:bottom-20 sm:left-4 sm:top-[12.25rem] sm:w-[22rem] sm:rounded-lg" aria-label={tr(lang, TABS.find((t) => t[0] === tab)![1])}>
-              <div className="flex items-center justify-between px-4 pb-2 pt-3">
+            <section className="absolute inset-x-2 bottom-[4rem] top-[30%] flex min-w-0 flex-col rounded-xl bg-paper shadow-[0_2px_16px_rgba(0,0,0,.25)] ring-1 ring-black/10 sm:inset-x-auto sm:bottom-20 sm:left-4 sm:top-[13.25rem] sm:w-[22rem]" aria-label={tr(lang, TABS.find((t) => t[0] === tab)![1])}>
+              <div className="flex shrink-0 items-center justify-between px-4 pb-2 pt-3">
                 <h2 className="font-plate text-xl font-semibold">{tr(lang, TABS.find((t) => t[0] === tab)![1])}</h2>
                 <button className="rounded-md px-2 py-1 text-sm font-semibold hover:bg-[#e1e5e0]" onClick={() => setTab(null)}>{tr(lang, "closeBtn")}</button>
               </div>
-              <div className="scroll min-h-0 flex-1 px-4 pb-4">
+              <div className="scroll min-h-0 min-w-0 flex-1 overflow-x-hidden px-4 pb-4">
                 {tab === "orders" && <Orders s={s} act={act} busy={busy} pos={pos} lang={lang} />}
                 {tab === "dealer" && <Dealer s={s} act={act} busy={busy} pos={pos} lang={lang} picked={picked} onPicked={setPicked} />}
                 {tab === "used" && <UsedMarket s={s} act={act} busy={busy} pos={pos} lang={lang} />}
-                {tab === "garage" && <Garage s={s} act={act} busy={busy} pos={pos} lang={lang} onFocus={(u) => { setModeS("map"); engine.current?.focusTruck(u); }} />}
-                {tab === "drivers" && <Drivers s={s} act={act} busy={busy} pos={pos} lang={lang} />}
+                {tab === "garage" && <Garage s={s} act={act} busy={busy} pos={pos} lang={lang} onFocus={(u) => { setModeS("map"); engine.current?.focusTruck(u); }} onWatch={(u) => startWatch(u)} onDrive={(u, d) => void takeOver(u, d)} />}
+                {tab === "drivers" && <Drivers s={s} act={act} busy={busy} pos={pos} lang={lang} onWatch={(u) => startWatch(u)} />}
                 {tab === "base" && <Base s={s} act={act} busy={busy} pos={pos} lang={lang} />}
                 {tab === "players" && <Players s={s} players={players} room={room} seatColor={SEAT_COLOR} lang={lang} />}
               </div>

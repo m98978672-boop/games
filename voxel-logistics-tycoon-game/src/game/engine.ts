@@ -13,7 +13,7 @@ import {
   guidePath, heightAt, nearestEdge, sample, tripPath, type P2, type Path,
 } from "./world";
 
-export type Mode = "drive" | "base" | "map";
+export type Mode = "drive" | "base" | "map" | "watch";
 export interface Pose { x: number; z: number; h: number; v: number }
 export interface RemotePlayer {
   id: string; seat: number; online: boolean; pose: Pose | null;
@@ -117,6 +117,7 @@ export class Engine {
   private guideT = 0;
   private lastDrag = -10;
   private tween: { t: number; from: THREE.Vector3; ft: THREE.Vector3; to: THREE.Vector3; tt: THREE.Vector3 } | null = null;
+  watchUid: string | null = null;
   private hudT = 0;
   private fx: { t: number; load: boolean; done: () => void } | null = null;
   private fxMesh!: THREE.InstancedMesh;
@@ -568,18 +569,37 @@ export class Engine {
 
   setMode(m: Mode) {
     this.mode = m;
-    this.controls.enablePan = m !== "drive";
+    if (m !== "watch") this.watchUid = null;
+    this.controls.enablePan = m !== "drive" && m !== "watch";
     this.controls.autoRotate = m === "base";
     this.controls.autoRotateSpeed = 0.35;
     const seat = this.me?.seat ?? 0;
     const tt = new THREE.Vector3(), to = new THREE.Vector3();
     if (m === "base") { tt.set(BASE_X[seat], 3, BASE_Z); to.set(BASE_X[seat] + 42, 46, BASE_Z + 74); }
     else if (m === "map") { tt.set(0, 0, -20); const k = this.camera.aspect < 1 ? 1.6 : 1; to.set(0, 820 * k, 560 * k); }
+    else if (m === "watch") { const r = this.watchedRig(); if (r) { tt.set(r.x, 2, r.z); to.set(r.x - Math.sin(r.h + 0.6) * 26, 13, r.z - Math.cos(r.h + 0.6) * 26); } else { const d = this.drive; tt.set(d.x, 2, d.z); to.set(d.x - Math.sin(d.h + 0.35) * 25, 12, d.z - Math.cos(d.h + 0.35) * 25); } }
     else { const d = this.drive; tt.set(d.x, 2, d.z); to.set(d.x - Math.sin(d.h + 0.35) * 25, 12, d.z - Math.cos(d.h + 0.35) * 25); }
     this.tween = { t: 0, from: this.camera.position.clone(), ft: this.controls.target.clone(), to, tt };
   }
+  /** Реестр наблюдаемой машины (слежка за водителем) */
+  watchedRig() {
+    if (!this.watchUid || !this.me) return null;
+    const o = [...this.owners.values()].find((q) => q.me);
+    return o?.rigs.get(this.watchUid) ?? null;
+  }
+  /** Включить слежку за машиной водителя: камера следует за ней, руль отключён */
+  watchTruck(uid: string) {
+    this.watchUid = uid;
+    this.setMode("watch");
+    this.watchUid = uid; // setMode чистит watchUid только для других режимов
+  }
+  setWatch(uid: string | null) {
+    this.watchUid = uid;
+    if (!uid && this.mode === "watch") this.mode = "drive";
+  }
   /** Показать точку на карте */
   focus(x: number, z: number, d = 60) {
+    this.watchUid = null;
     this.mode = "map";
     this.controls.enablePan = true;
     this.controls.autoRotate = false;
@@ -642,7 +662,7 @@ export class Engine {
     this.frame++;
     this.wheelN = 0;
     this.actors.length = 0;
-    if (this.me) this.physics(dt);
+    if (this.me && !this.activeTruck()?.driver) this.physics(dt); // активная машина у водителя — ведёт он, не локальная физика
     this.updateOwners(dt);
     this.updateTraffic(dt);
     this.peds?.update(dt, this.camera.position.x, this.camera.position.z);
@@ -756,14 +776,14 @@ export class Engine {
         const active = t.uid === o.state.active;
         let pitch = 0, roll = 0, part = 0, y = 0.05;
         this.batch.setVisibleAt(r.body, true);
-        if (active && o.me) {
+        if (active && o.me && !t.driver) {
           const d = this.drive;
           Object.assign(r, { x: d.x, z: d.z, h: d.h, th: d.th, v: d.v });
           pitch = d.pitch; roll = d.roll;
           y += Math.sin(this.time * 31) * 0.006 + (this.offroad ? Math.abs(d.v) * 0.004 * Math.sin(this.time * 17) : 0);
           if (this.fx) part = this.fx.load ? 0.12 : Math.sin(Math.min(1, this.fx.t / 2.2) * Math.PI);
           this.actors.push({ x: d.x, z: d.z });
-        } else if (active && o.pose && (o.pose.x || o.pose.z)) {
+        } else if (active && o.pose && (o.pose.x || o.pose.z) && !t.driver) {
           const p = o.pose, k = Math.min(1, dt * 3.2);
           const px = p.x + Math.sin(p.h) * p.v * 0.5, pz = p.z + Math.cos(p.h) * p.v * 0.5;
           if (Math.hypot(px - r.x, pz - r.z) > 60) { r.x = px; r.z = pz; r.h = r.th = p.h; }
@@ -979,6 +999,19 @@ export class Engine {
       c.target.lerpVectors(w.ft, w.tt, k);
       this.camera.position.lerpVectors(w.from, w.to, k);
       if (w.t >= 1) this.tween = null;
+    } else if (this.mode === "watch") {
+      const r = this.watchedRig();
+      if (r) {
+        const dx = r.x - c.target.x, dz = r.z - c.target.z;
+        c.target.x += dx; c.target.z += dz;
+        this.camera.position.x += dx; this.camera.position.z += dz;
+        if (this.time - this.lastDrag > 2.5 && Math.abs(r.v) > 2) {
+          const ox = this.camera.position.x - r.x, oz = this.camera.position.z - r.z;
+          const a = wrap(r.h + Math.PI - Math.atan2(ox, oz)) * Math.min(1, dt * 1.2), s = Math.sin(a), k = Math.cos(a);
+          this.camera.position.x = r.x + ox * k + oz * s;
+          this.camera.position.z = r.z + oz * k - ox * s;
+        }
+      }
     } else if (this.mode === "drive" && this.me) {
       const dx = d.x - c.target.x, dz = d.z - c.target.z;
       c.target.x += dx; c.target.z += dz;

@@ -481,7 +481,7 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       if (!d) return { error: M("rDriverNotFound") };
       const t = a.uid ? truck(a.uid) : undefined;
       if (a.uid && !t) return { error: M("rTruckNotFound") };
-      if (t?.uid === s.active) return { error: M("rYouDriveIt") };
+      if (t?.uid === s.active && s.job) return { error: M("rFinishCurrent") }; // личная машина с вашим рейсом — сначала завершите его
       if (t?.driver && t.driver !== d.id) return { error: M("rTruckBusy") };
       s.fleet.forEach((q) => { if (q.driver === d.id && q !== t) { q.driver = undefined; q.trip = undefined; q.loc = "b" + s.seat; } });
       if (t && t.driver !== d.id) { t.driver = d.id; t.loc = "b" + s.seat; t.trip = nextTrip(s, t, d, now); }
