@@ -1,0 +1,31 @@
+name: Publish Cargo Tycoon Roblox Studio download
+
+on:
+  push:
+    branches: [arena/dde7d9a8-games]
+    paths:
+      - .github/workflows/cargo-tycoon-release.yml
+      - cargo-tycoon/CargoTycoon.rbxlx
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'm98978672-boop/games'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the Roblox Studio file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag=cargo-tycoon-studio-v2.0.0
+          test -s cargo-tycoon/CargoTycoon.rbxlx
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'Грузовой тайкун: Логистика 2.0 — Roblox Studio' --notes 'Готовый файл для Roblox Studio. Скачайте CargoTycoon.rbxlx, затем откройте в Studio: File → Open from File… → Play.' --latest=false
+          fi
+          gh release upload "$tag" cargo-tycoon/CargoTycoon.rbxlx --clobber
