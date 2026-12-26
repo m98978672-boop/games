@@ -54,6 +54,7 @@ roblox/src/client/Controller.client.luau    — интерфейс игрока
 roblox/BUILD_IN_STUDIO.lua         — однофайловая сборка для Command Bar
 roblox/TransportTycoonBuilder.plugin.lua    — плагин Studio (кнопка Build)
 roblox/models/TransportTycoonPack.rbxmx     — пак моделей (3644 детали)
+roblox/TransportTycoon.rbxlx                 — готовый файл места: открыл в Studio → Play
 tools/gen-roblox.mjs               — генератор всех Roblox-артефактов из data.js
 tests/smoke.mjs                    — проверки каталога и артефактов
 ```

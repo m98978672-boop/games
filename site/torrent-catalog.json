@@ -6,9 +6,9 @@
     "games": 242,
     "storefront": 26,
     "collection": 216,
-    "files": 3257,
-    "totalBytes": 125008000,
-    "chunks": 678,
+    "files": 3259,
+    "totalBytes": 127234759,
+    "chunks": 686,
     "blockedFiles": 6
   },
   "games": [
@@ -21,11 +21,11 @@
       "play": "transport-tycoon-roblox/index.html",
       "cover": "transport-tycoon-roblox/cover.svg",
       "dir": "transport-tycoon-roblox",
-      "infoHash": "f59071472462aa208bd3250379e29d9568a25e72cae19e60fb404f2d5daad09e",
-      "totalSize": 3472804,
+      "infoHash": "724861d7216b2c076f71532be4d05926c39e79f8e387737c708a52d232b76dab",
+      "totalSize": 5699563,
       "chunkSize": 262144,
-      "chunkCount": 14,
-      "fileCount": 19,
+      "chunkCount": 22,
+      "fileCount": 21,
       "files": [
         {
           "path": "cover.svg",
@@ -56,6 +56,11 @@
           "path": "roblox/BUILD_IN_STUDIO.lua",
           "size": 151144,
           "sha256": "8feaffdb37e6a69023c433dc6bddfcb10bda42224178ca75f1e14965a1895864"
+        },
+        {
+          "path": "roblox/TransportTycoon.rbxlx",
+          "size": 2221118,
+          "sha256": "eb7ab6acbfbd80863a24e148c303c09d4ded9aecda42b079ce04ec256ea56702"
         },
         {
           "path": "roblox/TransportTycoonBuilder.plugin.lua",
@@ -111,6 +116,11 @@
           "path": "style.css",
           "size": 10531,
           "sha256": "747f83b44c43b7d304b271d4dcd66f88c8731fe7aecd62cc30fd2b126cc6dc39"
+        },
+        {
+          "path": "tools/gen-rbxlx.py",
+          "size": 5641,
+          "sha256": "0e6d936d7279c48aca7078e47183bb043451d6b1a64df59f925b72eb966033b7"
         },
         {
           "path": "tools/gen-roblox.mjs",

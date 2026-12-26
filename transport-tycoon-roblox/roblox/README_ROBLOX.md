@@ -2,7 +2,11 @@
 
 В папке `roblox/` лежит полноценная игра на Luau. Карта, заказы между городами, магазин из **112 машин** (по 28 грузовиков, пикапов, «Газелей» и легковых), **48 граждан R15**, грузы, прицепы, колёса, аксессуары и апгрейды офиса — всё строится кодом из единого каталога `src/shared/Catalog.luau` (сгенерирован из браузерного `../data.js`).
 
-## Способ 1 — BUILD_IN_STUDIO.lua (без Rojo, самый простой)
+## Готовый файл места — TransportTycoon.rbxlx (проще всего)
+
+Откройте **`TransportTycoon.rbxlx`** в Roblox Studio: **File → Open From File**. Внутри уже всё расставлено по сервисам: `Catalog` и `TT_Shared`, `Builder`, шаблоны езды/граждан/прицепов, `TT_GameServer`, клиентский интерфейс, а в **ServerStorage** — модель-пак `TransportTycoon_Models` (112 машин, 48 граждан R15, грузы, прицепы, колёса, аксессуары, офисы). Нажмите **Play** — сервер построит карту из 6 городов и выставку техники. Файл пересобирается из исходников: `python3 ../tools/gen-rbxlx.py`.
+
+## Способ 1 — BUILD_IN_STUDIO.lua (без Rojo)
 
 1. Откройте **Roblox Studio** → создайте пустую базу (Baseplate).
 2. Вкладка **View → Command Bar** (панель команд внизу).
@@ -54,7 +58,7 @@ rojo build --output TransportTycoon.rbxlx
 node ../tools/gen-roblox.mjs
 ```
 
-Она пересоберёт `Catalog.luau`, `BUILD_IN_STUDIO.lua`, плагин и `.rbxmx`-пак. Файлы в `src/` (Builder, GameServer, Controller, шаблоны) правятся вручную — генератор их не трогает, а только встраивает в однофайловые сборки.
+Она пересоберёт `Catalog.luau`, `BUILD_IN_STUDIO.lua`, плагин и `.rbxmx`-пак. Готовый файл места после этого пересоберите отдельно: `python3 ../tools/gen-rbxlx.py`. Файлы в `src/` (Builder, GameServer, Controller, шаблоны) правятся вручную — генератор их не трогает, а только встраивает в однофайловые сборки.
 
 ## Известные особенности
 
