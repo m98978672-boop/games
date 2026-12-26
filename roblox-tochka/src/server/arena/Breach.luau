@@ -333,6 +333,10 @@ end
 ]]
 local ROD = 0.42
 local HEAVYD = 90
+-- собственный зонд: общий ground объявлен ниже по файлу (в секции плит),
+-- и на момент компиляции этой функции был бы просто nil
+local rodGround = RaycastParams.new()
+rodGround.FilterType = Enum.RaycastFilterType.Include
 local rods: { [BasePart]: BasePart } = {}
 local held: { [BasePart]: { BasePart } } = {}
 local rig: { BasePart } = {}
@@ -352,8 +356,8 @@ local function rests(part: BasePart): boolean
 	local cf, z = part.CFrame, part.Size
 	local up = (math.abs((cf :: CFrame).RightVector.Y) * z.X + math.abs((cf :: CFrame).UpVector.Y) * z.Y
 		+ math.abs((cf :: CFrame).LookVector.Y) * z.Z) / 2
-	ground.FilterDescendantsInstances = { source :: Instance }
-	local hit = workspace:Raycast((cf :: CFrame).Position - Vector3.new(0, up - 0.25, 0), Vector3.new(0, -0.9, 0), ground)
+	rodGround.FilterDescendantsInstances = { source :: Instance }
+	local hit = workspace:Raycast((cf :: CFrame).Position - Vector3.new(0, up - 0.25, 0), Vector3.new(0, -0.9, 0), rodGround)
 	return hit ~= nil and (hit.Instance :: BasePart) ~= part
 end
 
