@@ -228,6 +228,71 @@ class SoundEngine {
     this.tone(210, 0.1, "square", 0.08, 0, 90);
   }
   scrape() { this.noise(0.1, 1400, 0.07); }
+  /** Визг шин при экстренном торможении */
+  screech() {
+    const ctx = this.ensure(); if (!ctx || !this.master || this.muted) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    const len = Math.floor(ctx.sampleRate * 0.55);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2400; f.Q.value = 7;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.13, t + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + 0.55);
+  }
+  /** Сильный удар: vol 0..1 по расстоянию до камеры */
+  crash(vol: number) {
+    const ctx = this.ensure(); if (!ctx || !this.master || this.muted || vol <= 0.02) return;
+    const t = ctx.currentTime, v = Math.min(1, vol);
+    const src = ctx.createBufferSource();
+    const len = Math.floor(ctx.sampleRate * 0.4);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900;
+    const g = ctx.createGain(); g.gain.value = 0.5 * v;
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t);
+    this.tone(70, 0.4, "sine", 0.45 * v, 0, 34);
+    this.noise(0.08, 3200, 0.12 * v, 0.01);
+  }
+  private sirenNodes: { o: OscillatorNode; g: GainNode } | null = null;
+  /** Сирена ДПС: level 0..1 (близость), 0 — выключить */
+  siren(level: number) {
+    const ctx = this.ensure(); if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    if (level <= 0.01 || this.muted) {
+      if (this.sirenNodes) {
+        this.sirenNodes.g.gain.setTargetAtTime(0.0001, t, 0.15);
+        const n = this.sirenNodes; this.sirenNodes = null;
+        setTimeout(() => { try { n.o.stop(); } catch { /* noop */ } }, 600);
+      }
+      return;
+    }
+    if (!this.sirenNodes) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(880, t);
+      o.frequency.linearRampToValueAtTime(1330, t + 0.7);
+      o.frequency.linearRampToValueAtTime(880, t + 1.4);
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(this.master); o.start();
+      o.onended = () => { /* повтор через setInterval ниже не нужен: LFO */ };
+      this.sirenNodes = { o, g };
+      // двухтональное покачивание частоты
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 0.72; lg.gain.value = 225;
+      lfo.connect(lg); lg.connect(o.frequency); lfo.start();
+      this.sirenLfo = lfo;
+    }
+    this.sirenNodes.g.gain.setTargetAtTime(Math.min(0.075, level * 0.075), t, 0.25);
+  }
+  private sirenLfo: OscillatorNode | null = null;
   reverseBeep() { this.tone(1250, 0.09, "square", 0.05); }
   levelup() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, "triangle", 0.13, i * 0.09)); }
 }

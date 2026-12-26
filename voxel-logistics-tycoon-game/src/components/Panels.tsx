@@ -15,17 +15,25 @@ import { rub, short, tons, type PanelProps, type PublicPlayer } from "./ui";
 const Skill = ({ n, lang }: { n: number; lang: Lang }) => <span className="text-mute">{tt(lang, "drSkill", { n })}</span>;
 
 export function Orders({ s, act, busy, lang }: PanelProps) {
-  const t = s.fleet.find((q) => q.uid === s.active)!, st = truckStats(t);
+  const jobTruck = s.job ? s.fleet.find((q) => q.uid === s.job!.uid) : undefined;
+  const free = s.fleet.filter((q) => !q.driver && !q.trip);
+  const fitFor = (o: (typeof s.offers)[number]) => {
+    const want = cargoById(o.cargo).cls;
+    return free.find((q) => { const st = truckStats(q); return st.cls === want && st.cap >= o.mass; });
+  };
   return (
     <div>
       <p className="mb-3 text-sm text-mute">
-        {tt(lang, "ordDriving", { name: MODELS[t.model].name, cls: className(lang, st.cls).toLowerCase(), cap: tons(st.cap, lang) })}
+        {jobTruck
+          ? tt(lang, "ordDriving", { name: MODELS[jobTruck.model].name, cls: className(lang, truckStats(jobTruck).cls).toLowerCase(), cap: tons(truckStats(jobTruck).cap, lang) })
+          : tt(lang, "ordAuto")}
       </p>
       {s.job && <p className="mb-3 rounded-md bg-yellow/30 px-3 py-2 text-sm">{tt(lang, "ordFinishFirst")}</p>}
       <ul className="divide-y divide-line border-y border-line">
         {s.offers.map((o) => {
           const c = cargoById(o.cargo), a = siteById(o.from), b = siteById(o.to);
-          const why = c.cls !== st.cls ? tt(lang, "ordNeedBody", { cls: className(lang, c.cls).toLowerCase() }) : st.cap < o.mass ? tt(lang, "ordTooHeavy") : "";
+          const fit = fitFor(o);
+          const why = fit ? "" : !free.length ? tt(lang, "rNoFreeTruck") : (() => { const st0 = truckStats(free[0]); return st0.cls !== c.cls ? tt(lang, "ordNeedBody", { cls: className(lang, c.cls).toLowerCase() }) : tt(lang, "ordTooHeavy"); })();
           return (
             <li key={o.id} className="py-3">
               <div className="flex items-baseline justify-between gap-3">
@@ -205,17 +213,18 @@ export function UsedMarket({ s, act, busy, lang }: PanelProps) {
   );
 }
 
-export function Garage({ s, act, busy, pos, onFocus, onWatch, onDrive, lang }: PanelProps & { onFocus: (uid: string) => void; onWatch: (uid: string) => void; onDrive: (uid: string, driverId: string) => void }) {
+export function Garage({ s, act, busy, pos, onFocus, onFollow, lang }: PanelProps & { onFocus: (uid: string) => void; onFollow: (uid: string) => void }) {
   const [open, setOpen] = useState(s.active);
   const home = atService(s, pos.x, pos.z), pump = atFuel(s, pos.x, pos.z);
   const row = (t: Truck) => {
     const m = MODELS[t.model], st = truckStats(t), on = t.uid === s.active, d = s.staff.find((q) => q.id === t.driver);
-    const need = st.tank - t.fuel, fp = fuelPrice(s) * (on && !pump ? 2.2 : 1), rp = Math.round(repairPrice(s, t) * (on && !home ? 2 : 1));
+    const onJob = s.job?.uid === t.uid;
+    const need = st.tank - t.fuel, fp = fuelPrice(s) * (onJob && !pump ? 2.2 : 1), rp = Math.round(repairPrice(s, t) * (onJob && !home ? 2 : 1));
     return (
       <li key={t.uid} className="py-3">
         <button className="flex w-full items-baseline justify-between gap-3 text-left" aria-expanded={open === t.uid} onClick={() => setOpen(open === t.uid ? "" : t.uid)}>
           <span><b className="font-semibold">{m.name}</b><span className="block text-sm text-mute">{m.body.name}, {tons(st.cap, lang)}{t.km != null ? ` · ${tt(lang, "gKm", { n: fmtNum(lang, Math.round(t.km)) })}` : ""}</span></span>
-          <span className="shrink-0 text-right text-sm">{d ? d.name : on ? tt(lang, "gYou") : tt(lang, "gFree")}{t.trip && <span className="block text-mute">→ {stopName(t.trip.to)}</span>}</span>
+          <span className="shrink-0 text-right text-sm">{d ? d.name : onJob ? tt(lang, "gOnJob") : on ? tt(lang, "gYou") : tt(lang, "gFree")}{t.trip && <span className="block text-mute">→ {stopName(t.trip.to)}</span>}</span>
         </button>
         <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
           <div><div className="mb-1 flex justify-between"><span className="text-mute">{tt(lang, "gFuel")}</span>{d ? tt(lang, "gPerTrip") : `${fmtNum(lang, Math.round(t.fuel))} ${tt(lang, "unitL")}`}</div><div className="bar"><i style={{ width: (d ? 100 : (t.fuel / st.tank) * 100) + "%" }} /></div></div>
@@ -224,15 +233,13 @@ export function Garage({ s, act, busy, pos, onFocus, onWatch, onDrive, lang }: P
         {open === t.uid && (
           <div className="mt-3">
             <div className="grid grid-cols-2 gap-2">
-              {!on && !d && <button className="btn" disabled={busy || !!s.job} onClick={() => act({ type: "select", uid: t.uid })}>{tt(lang, "gSit")}</button>}
-              {d && <button className="btn" onClick={() => onWatch(t.uid)}>{tt(lang, "camWatch")}</button>}
-              {d && on && <button className="btn btn-line" disabled={busy || !!s.job} onClick={() => onDrive(t.uid, d.id)}>{tt(lang, "gSit")}</button>}
-              {d && <button className="btn btn-line" onClick={() => onFocus(t.uid)}>{tt(lang, "gShowMap")}</button>}
+              <button className="btn" onClick={() => { act({ type: "select", uid: t.uid }); onFollow(t.uid); }}>{tt(lang, "camWatch")}</button>
+              {(d || t.trip || on) && <button className="btn btn-line" onClick={() => onFocus(t.uid)}>{tt(lang, "gShowMap")}</button>}
               {!d && <button className="btn btn-line" disabled={busy || need < 0.5} onClick={() => act({ type: "refuel", uid: t.uid, ...pos })}>{need < 0.5 ? tt(lang, "gFullTank") : tt(lang, "gFill", { price: rub(need * fp, lang) })}</button>}
               <button className="btn btn-line" disabled={busy || t.cond > 99} onClick={() => act({ type: "repair", uid: t.uid, ...pos })}>{t.cond > 99 ? tt(lang, "gPristine") : tt(lang, "gRepair", { price: rub(rp, lang) })}</button>
-              {!on && !d && <button className="btn btn-line" disabled={busy || s.fleet.length < 2} onClick={() => act({ type: "sell", uid: t.uid })}>{tt(lang, "gSell", { price: rub(sellPrice(t), lang) })}</button>}
+              {!d && !t.trip && <button className="btn btn-line" disabled={busy || s.fleet.length < 2} onClick={() => act({ type: "sell", uid: t.uid })}>{tt(lang, "gSell", { price: rub(sellPrice(t), lang) })}</button>}
             </div>
-            {on && !home && <p className="mt-2 text-sm text-mute">{tt(lang, "gFarNote")}</p>}
+            {onJob && !home && <p className="mt-2 text-sm text-mute">{tt(lang, "gFarNote")}</p>}
             <ul className="mt-3 space-y-2">
               {(Object.keys(UP_INFO) as UpKey[]).map((k) => (
                 <li key={k} className="flex items-center justify-between gap-3 text-sm">
@@ -254,8 +261,8 @@ export function Garage({ s, act, busy, pos, onFocus, onWatch, onDrive, lang }: P
   );
 }
 
-export function Drivers({ s, act, busy, lang, onWatch }: PanelProps & { onWatch: (uid: string) => void }) {
-  const free = s.fleet; // водителя можно назначить на любую машину, включая вашу активную
+export function Drivers({ s, act, busy, lang, onFollow }: PanelProps & { onFollow: (uid: string) => void }) {
+  const free = s.fleet.filter((q) => !q.trip); // машину с вашим заказом ведёт штатный бот
   const full = s.staff.length >= OFFICE_SLOTS[s.base.office];
   return (
     <div>
@@ -273,11 +280,11 @@ export function Drivers({ s, act, busy, lang, onWatch }: PanelProps & { onWatch:
               <div className="mt-2 flex gap-2">
                 <select className="field" aria-label={tt(lang, "drFor", { name: d.name })} disabled={busy} value={t?.uid ?? ""} onChange={(e) => act({ type: "assign", id: d.id, uid: e.target.value || null })}>
                   <option value="">{tt(lang, "drNoTruckOpt")}</option>
-                  {free.filter((q) => !q.driver || q.driver === d.id).map((q) => <option key={q.uid} value={q.uid}>{MODELS[q.model].name}, {tons(truckStats(q).cap, lang)}{q.uid === s.active ? ` · ${tt(lang, "gYou")}` : ""}</option>)}
+                  {free.filter((q) => !q.driver || q.driver === d.id).map((q) => <option key={q.uid} value={q.uid}>{MODELS[q.model].name}, {tons(truckStats(q).cap, lang)}</option>)}
                 </select>
                 <button className="btn btn-line shrink-0" disabled={busy} onClick={() => act({ type: "fire", id: d.id })}>{tt(lang, "drFire")}</button>
               </div>
-              {t && <button className="btn mt-2 w-full" onClick={() => onWatch(t.uid)}>{tt(lang, "camWatch")}</button>}
+              {t && <button className="btn mt-2 w-full" onClick={() => onFollow(t.uid)}>{tt(lang, "camWatch")}</button>}
             </li>
           );
         })}

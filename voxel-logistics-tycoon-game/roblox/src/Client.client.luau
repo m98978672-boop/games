@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
 
 local me = Players.LocalPlayer
 local Shared = RS:WaitForChild("Shared")
@@ -12,6 +13,7 @@ local Rules = require(Shared:WaitForChild("Rules"))
 local B = require(Shared:WaitForChild("Builder"))
 local remotes = RS:WaitForChild("Remotes")
 local Act, StateEv = remotes:WaitForChild("Act"), remotes:WaitForChild("State")
+local SyncEv = remotes:WaitForChild("Sync")
 local S = B.S
 
 local state, companies = nil, {}
@@ -124,13 +126,24 @@ local function num(n) return (string.format("%.1f", n):gsub("%.0$", ""):gsub("%.
 
 local pages = {}
 function pages.orders()
-	local t = Rules.find(state.fleet, "uid", state.active)
-	local st = Rules.stats(t)
-	label(list, "Вы за рулём: " .. Data.MODELS[t.model].name .. ". Кузов: " .. Data.CLASS[st.cls] .. ", до " .. num(st.cap) .. " т", 13, MUTE)
-	if state.job then label(list, "Сначала завершите текущий рейс", 13, INK) end
+	label(list, "Компания сама подберёт свободную машину под каждый заказ. Рейс ведёт бот — вы наблюдаете за ним в камере слежки.", 13, MUTE)
+	if state.job then label(list, "Машина уже в рейсе: " .. Data.MODELS[(Rules.find(state.fleet, "uid", state.job.uid) or state.fleet[1]).model].name, 13, INK) end
 	for _, o in state.offers do
 		local c = Rules.cargo[o.cargo]
-		local why = if c.cls ~= st.cls then "Нужен кузов: " .. Data.CLASS[c.cls] elseif st.cap < o.mass then "Груз слишком тяжёлый" else nil
+		local free, fit = {}, nil
+		for _, q in state.fleet do
+			if not q.driver and not q.trip then
+				table.insert(free, q)
+				local st = Rules.stats(q)
+				if st.cls == c.cls and st.cap >= o.mass then fit = q end
+			end
+		end
+		local why
+		if not fit then
+			if #free == 0 then why = "Нет свободной машины"
+			elseif Rules.stats(free[1]).cls ~= c.cls then why = "Нужен кузов: " .. Data.CLASS[c.cls]
+			else why = "Груз слишком тяжёлый" end
+		end
 		row(c.name .. ", " .. num(o.mass) .. " т: " .. Rules.rub(o.pay),
 			Rules.site[o.from].name .. " → " .. Rules.site[o.to].name .. "\n" .. num(Rules.km(o.from, o.to)) .. " км, бонус до " .. o.limit .. " с" .. (if o.fragile then ", хрупкий" else ""),
 			{ { why or "Взять", function() act({ type = "accept", id = o.id }) end, why ~= nil or state.job ~= nil } })
@@ -166,23 +179,25 @@ end
 function pages.garage()
 	label(list, "Занято мест: " .. #state.fleet .. " из " .. Rules.GARAGE[state.base.garage], 13, MUTE)
 	for _, t in state.fleet do
-		local st, on, d = Rules.stats(t), t.uid == state.active, t.driver and Rules.find(state.staff, "id", t.driver)
+		local st, d = Rules.stats(t), t.driver and Rules.find(state.staff, "id", t.driver)
+		local onJob = t.trip ~= nil or (state.job and state.job.uid == t.uid)
 		local bs = {}
-		if not on and not d then table.insert(bs, { "Сесть за руль", function() act({ type = "select", uid = t.uid }) end, state.job ~= nil }) end
+		if t.uid ~= state.active then table.insert(bs, { "Слежка", function() act({ type = "select", uid = t.uid }) end }) end
 		table.insert(bs, { if openTruck == t.uid then "Свернуть" else "Обслуживание", function()
 			openTruck = if openTruck == t.uid then nil else t.uid
 			render(true)
 		end, false, true })
 		if openTruck == t.uid then
-			if not d then table.insert(bs, { "Заправить", function() act({ type = "refuel", uid = t.uid }) end, st.tank - t.fuel < 0.5, true }) end
+			table.insert(bs, { "Заправить", function() act({ type = "refuel", uid = t.uid }) end, st.tank - t.fuel < 0.5, true })
 			table.insert(bs, { if t.cond > 99 then "Исправна" else "Ремонт, " .. Rules.rub(Rules.repairPrice(state, t)), function() act({ type = "repair", uid = t.uid }) end, t.cond > 99, true })
 			for _, k in Rules.UP_ORDER do
 				local c = Rules.upCost(t, k)
 				table.insert(bs, { Rules.UP[k] .. " " .. t.up[k] .. "/5: " .. (if t.up[k] >= 5 then "максимум" else Rules.rub(c)), function() act({ type = "upgrade", uid = t.uid, key = k }) end, t.up[k] >= 5 or state.money < c, true })
 			end
-			if not on and not d then table.insert(bs, { "Продать, " .. Rules.rub(Rules.sellPrice(t)), function() act({ type = "sell", uid = t.uid }) end, false, true }) end
+			if not d and not onJob then table.insert(bs, { "Продать, " .. Rules.rub(Rules.sellPrice(t)), function() act({ type = "sell", uid = t.uid }) end, #state.fleet < 2, true }) end
 		end
-		row(Data.MODELS[t.model].name .. (if on then " (вы за рулём)" elseif d then " (" .. d.name .. ")" else ""),
+		local tag = if d then " (" .. d.name .. ")" elseif onJob then " (на заказе)" elseif t.uid == state.active then " (слежка)" else ""
+		row(Data.MODELS[t.model].name .. tag,
 			Data.MODELS[t.model].body .. ", " .. num(st.cap) .. " т\nТопливо " .. Rules.round(t.fuel) .. " из " .. st.tank .. " л, состояние " .. Rules.round(t.cond) .. "%", bs)
 	end
 end
@@ -196,7 +211,7 @@ function pages.drivers()
 			table.insert(bs, { "Снять с машины", function() act({ type = "assign", id = d.id }) end, false, true })
 		else
 			for _, q in state.fleet do
-				if q.uid ~= state.active and not q.driver then table.insert(bs, { "Отправить на " .. Data.MODELS[q.model].name, function() act({ type = "assign", id = d.id, uid = q.uid }) end }) end
+				if not q.driver and not q.trip then table.insert(bs, { "Отправить на " .. Data.MODELS[q.model].name, function() act({ type = "assign", id = d.id, uid = q.uid }) end }) end
 			end
 			if #bs == 0 then table.insert(bs, { "Нет свободной машины", nil, true }) end
 		end
@@ -227,22 +242,46 @@ function pages.players()
 end
 
 -- приборы и карточка рейса
-local dash = round(new("Frame", { BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -62), Size = UDim2.fromOffset(390, 50) }, gui), 8)
+local followUid, camMode = nil, "follow" -- камера следует за ботом; followUid = наблюдаемая машина
+local dash = round(new("Frame", { BackgroundColor3 = INK, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -62), Size = UDim2.fromOffset(440, 50) }, gui), 8)
 local lDash = label(dash, "", 15, WHITE, true)
 lDash.AutomaticSize = Enum.AutomaticSize.None
-lDash.Position, lDash.Size = UDim2.fromOffset(16, 0), UDim2.new(1, -136, 1, 0)
-local bHome = button(dash, "На базу", function() act({ type = "recover" }) end)
-bHome.Size, bHome.Position = UDim2.fromOffset(104, 34), UDim2.new(1, -112, 0, 8)
+lDash.Position, lDash.Size = UDim2.fromOffset(16, 0), UDim2.new(1, -252, 1, 0)
+local bPrev = button(dash, "‹", function() end)
+bPrev.Size, bPrev.Position = UDim2.fromOffset(34, 34), UDim2.new(1, -244, 0, 8)
+local bNext = button(dash, "›", function() end)
+bNext.Size, bNext.Position = UDim2.fromOffset(34, 34), UDim2.new(1, -206, 0, 8)
+local bCam = button(dash, "Камера: слежка", function() end)
+bCam.Size, bCam.Position = UDim2.fromOffset(96, 34), UDim2.new(1, -166, 0, 8)
+local bFuel = button(dash, "Заправить", function() end)
+bFuel.Size, bFuel.Position = UDim2.fromOffset(84, 34), UDim2.new(1, -92, 0, 8)
+local function cycleFollow(step)
+	if not state then return end
+	local i = 1
+	for k, t in state.fleet do if t.uid == followUid then i = k end end
+	i = (i - 1 + step) % #state.fleet + 1
+	followUid = state.fleet[i].uid
+	camMode = "follow"
+end
+bPrev.Activated:Connect(function() cycleFollow(-1) end)
+bNext.Activated:Connect(function() cycleFollow(1) end)
+local function toggleCam()
+	camMode = if camMode == "follow" then "free" else "follow"
+	bCam.Text = if camMode == "follow" then "Камера: слежка" else "Камера: свободная"
+	if camMode == "free" then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end
+end
+bCam.Activated:Connect(toggleCam)
+bFuel.Activated:Connect(function()
+	if followUid then act({ type = "refuel", uid = followUid }) end
+end)
 local jobCard = round(new("Frame", { Visible = false, BackgroundColor3 = PAPER, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 60), Size = UDim2.fromOffset(240, 0), AutomaticSize = Enum.AutomaticSize.Y }, gui), 8)
 pad(jobCard, 12, 10)
 stack(jobCard, 6)
 local lJob, lJob2 = label(jobCard, "", 15, INK, true), label(jobCard, "", 13, MUTE)
 button(jobCard, "Отказаться", function() act({ type = "cancel" }) end, false, true)
-local bLoad = button(gui, "", function() end)
-bLoad.AnchorPoint, bLoad.Position, bLoad.Size, bLoad.TextSize, bLoad.Visible = Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -122), UDim2.fromOffset(220, 46), 18, false
 
 local function goal()
-	if state.job then return if state.job.stage == "pickup" then "Езжайте к жёлтому столбу на погрузку" else "Доставьте груз к жёлтому столбу" end
+	if state.job then return if state.job.stage == "pickup" then "Бот едет на погрузку к жёлтому столбу" else "Бот везёт груз к жёлтому столбу" end
 	if state.stats.own == 0 then return "Откройте «Заказы» и возьмите рейс" end
 	if #state.fleet < 2 then return "Накопите на вторую машину" end
 	if #state.staff == 0 then return "Наймите первого водителя" end
@@ -313,50 +352,6 @@ local function target()
 	return if j.stage == "pickup" then j.offer.from else j.offer.to
 end
 
--- ---------- управление ----------
-local drive = { v = 0, yaw = 0, steer = 0, stuck = 0, model = nil }
-local working = false
-local function myTruck()
-	local m = workspace:FindFirstChild("Truck_" .. me.UserId)
-	local root = m and m:FindFirstChild("Root")
-	return if root and root:FindFirstChild("Move") and root:FindFirstChild("Turn") and m:FindFirstChild("Seat") then m else nil
-end
-local function atStop(m)
-	local id = target()
-	if not id or not m then return false end
-	local q, p = Data.STOPS[id], m.Root.Position
-	return (Vector3.new(q.x * S, 0, q.z * S) - Vector3.new(p.X, 0, p.Z)).Magnitude < 14 * S and math.abs(drive.v) < 1.5
-end
-local function interact()
-	local m = myTruck()
-	if working or not atStop(m) then return end
-	working = true
-	local pick = state.job.stage == "pickup"
-	bLoad.Text = if pick then "Грузим…" else "Разгружаем…"
-	-- ящики перелетают между площадкой и кузовом
-	local info = Data.MODELS[m:GetAttribute("Model")]
-	local back = m.Root.CFrame * CFrame.new(0, 3, -(info.l / 2 + (info.trailer or 0)) * S)
-	for i = 1, 6 do
-		task.delay(i * 0.2, function()
-			local c = ghost("Part", { Size = Vector3.one * 2.6, Color = Color3.fromHex("c79a5f"), Material = Enum.Material.SmoothPlastic }, folder)
-			local a, b = back * CFrame.new((i - 3.5) * 3, -1.5, -16), back
-			if not pick then a, b = b, a end
-			for k = 0, 1, 0.04 do
-				c.CFrame = a:Lerp(b, k) * CFrame.new(0, math.sin(k * math.pi) * 6, 0)
-				task.wait()
-			end
-			c:Destroy()
-		end)
-	end
-	task.wait(2.2)
-	act({ type = if pick then "pickup" else "deliver" })
-	working = false
-end
-bLoad.Activated:Connect(interact)
-UIS.InputBegan:Connect(function(i, busy)
-	if not busy and i.KeyCode == Enum.KeyCode.E then interact() end
-end)
-
 local function wrap(a) return math.atan2(math.sin(a), math.cos(a)) end
 
 -- звук двигателя из Creator Store (тот же ассет, что в Builder): тон от скорости, громкость — по расстоянию (RollOff)
@@ -377,95 +372,6 @@ local function setEngine(sound, vol, speed)
 	if vol > 0.01 then if not sound.IsPlaying then sound:Play() end elseif sound.IsPlaying then sound:Stop() end
 end
 
-local rigOf = setmetatable({}, { __mode = "k" }) -- детали физических машин для анимации
-local function describe(m)
-	local r = rigOf[m]
-	if r then return r end
-	local root, model = m:FindFirstChild("Root"), m:GetAttribute("Model")
-	if not root or not model then return nil end
-	r = { root = root, last = root.Position, wheels = {}, spin = 0, info = Data.MODELS[model], sound = engineSound(root) }
-	for _, p in m:GetChildren() do
-		local w = p:FindFirstChildOfClass("Weld")
-		if p.Name == "Trailer" and w then r.trailerWeld, r.c0 = w, w.C0 end
-		if p.ClassName == "Part" and p.Shape == Enum.PartType.Cylinder and w then table.insert(r.wheels, { joint = w, at = w.C0, r = p.Size.Y / 2 }) end
-	end
-	if #r.wheels < 3 then return nil end -- ещё не дошла по сети
-	local maxZ, minZ = -math.huge, math.huge
-	for _, w in r.wheels do
-		if w.joint.Part0 == root then maxZ = math.max(maxZ, w.at.Z); minZ = math.min(minZ, w.at.Z) end
-	end
-	for _, w in r.wheels do w.front = w.joint.Part0 == root and w.at.Z >= maxZ - 0.01 end
-	r.wb = math.max(1.2, maxZ - minZ)
-	rigOf[m] = r
-	return r
-end
-
---- Колёса и прицепы физических машин всех игроков
-local function animateTrucks()
-	for _, c in companies do
-		local m = workspace:FindFirstChild("Truck_" .. c.user)
-		local r = m and describe(m)
-		if not r or not r.root.Parent then continue end
-		local look = r.root.CFrame.ZVector
-		local d = (r.root.Position - r.last):Dot(look)
-		r.last = r.root.Position
-		if math.abs(d) > 30 then continue end
-		local h = math.atan2(look.X, look.Z)
-		r.ph = r.ph or h
-		local dh = wrap(h - r.ph)
-		r.ph = h
-		r.steer = r.steer or 0
-		local target = 0
-		if math.abs(d) > 0.02 and math.abs(dh) < 0.6 then target = math.clamp(math.atan((r.wb or 3) * dh / d), -0.55, 0.55) end
-		r.steer += (target - r.steer) * 0.35
-		B.spinWheels(r, d, r.steer)
-		local spd = math.abs(d) * 60 / S
-		setEngine(r.sound, if c.user == me.UserId then (if spd > 0.5 then 0.5 else 0.22) else (if spd > 0.5 then 0.22 else 0.05), 0.8 + math.min(1, spd / 28) * 0.9)
-		if r.trailerWeld then
-			r.th = r.th or h
-			r.th += d * math.sin(h - r.th) / ((r.info.trailer - 2.4) * S)
-			r.th = h - math.clamp(wrap(h - r.th), -1.1, 1.1)
-			r.trailerWeld.C0 = r.c0 * CFrame.Angles(0, r.th - h, 0)
-		end
-	end
-end
-
-local function control(dt)
-	local m = myTruck()
-	local t = state and Rules.find(state.fleet, "uid", state.active)
-	if not m or not t then return end
-	local root, seat = m.Root, m.Seat
-	local hum = me.Character and me.Character:FindFirstChildOfClass("Humanoid")
-	if drive.model ~= m then
-		local z = root.CFrame.ZVector
-		drive.model, drive.v, drive.steer, drive.stuck, drive.yaw = m, 0, 0, 0, math.atan2(z.X, z.Z)
-	end
-	local active = hum and seat.Occupant == hum and not working
-	local gas = if active then seat.ThrottleFloat else 0
-	local steer = if active then -seat.SteerFloat else 0
-	local st, info, v = Rules.stats(t), Data.MODELS[t.model], drive.v
-	local max = if t.fuel <= 0 then 6 else st.speed
-	if not active then
-		v -= math.sign(v) * math.min(math.abs(v), 14 * dt)
-	elseif gas > 0 then
-		v += (if v < 0 then 12 else st.accel * math.max(0, 1 - (v / max) ^ 2)) * dt * gas
-	elseif gas < 0 then
-		v = if v > 0.5 then v - 13 * dt else math.max(-6, v - 4 * dt)
-	else
-		v -= math.sign(v) * math.min(math.abs(v), 1.4 * dt)
-	end
-	-- упёрлись в препятствие
-	local real = root.AssemblyLinearVelocity:Dot(root.CFrame.ZVector) / S
-	drive.stuck = if math.abs(v) > 3 and math.abs(real) < math.abs(v) * 0.35 then drive.stuck + dt else 0
-	if drive.stuck > 0.15 then v, drive.stuck = real, 0 end
-	drive.v = v
-	drive.steer += math.clamp(steer - drive.steer, -4 * dt, 4 * dt)
-	drive.yaw += v * math.tan(drive.steer * 0.62 / (1 + math.abs(v) * 0.075)) / (info.l * 0.6) * dt
-	root.Turn.CFrame = CFrame.Angles(0, drive.yaw, 0)
-	-- машина держится на постоянной высоте: карта у дорог плоская
-	root.Move.VectorVelocity = Vector3.new(math.sin(drive.yaw) * v * S, math.clamp((0.2 - root.Position.Y) * 8, -30, 30), math.cos(drive.yaw) * v * S)
-end
-
 -- ---------- трафик: 700 моделей, позиции считаются по времени сервера ----------
 local loops = {}
 for i, l in Data.LOOPS do
@@ -476,11 +382,11 @@ local cars = {}
 for i, c in Data.TRAFFIC do cars[i] = { model = c[1], loop = c[2], s = c[3] * S, x = c[4] * S, z = c[5] * S, h = c[6], seed = i } end
 local NEAR, FAR = 420, 500 -- стады: ближе создаём модель, дальше убираем
 
-local function setPose(c, front, back, trailerBack, near)
+local function setPose(c, front, back, trailerBack, near, yawOff)
 	local mid, d = (front + back) / 2, front - back
 	if d.Magnitude < 0.01 then return end
 	local h = math.atan2(d.X, d.Z)
-	local cf = CFrame.new(mid.X, 0.2, mid.Z) * CFrame.Angles(0, h, 0)
+	local cf = CFrame.new(mid.X, 0.2, mid.Z) * CFrame.Angles(0, h + (yawOff or 0), 0)
 	c.rig.root.CFrame = cf
 	if c.rig.trailerWeld and trailerBack then
 		local pin = (cf * CFrame.new(0, 0, c.rig.hitch)).Position
@@ -507,18 +413,66 @@ local function drop(c)
 	c.rig, c.lastPos = nil, nil
 end
 
-local function updateTraffic(now, focus)
+-- ---------- общая симуляция: все машины — боты с состоянием (скорость, полоса, лампы) ----------
+local OT = 5.5 * S -- смещение полосы обгона, стады
+local ents, incidents, pendingInc, crashCool = {}, {}, {}, {}
+local followedPos, followedHead, followedSpeed, jobBotPos, jobBot = nil, nil, 0, nil, nil
+local shakeT, nightNowVal = 0, false
+local function approachV(cur, target, dt, accel, brake)
+	if target > cur then return math.min(target, cur + accel * dt) end
+	return math.max(target, cur - brake * dt)
+end
+local function leftOf(dir) return Vector3.new(dir.Z, 0, -dir.X) end
+local function pathFrame(path, sq, laneLat, wrap)
+	local function at(q)
+		if wrap then return B.sample(path, q % path.len) end
+		return B.sample(path, math.clamp(q, 0, path.len))
+	end
+	local f0, b0 = at(sq + 8), at(sq - 8)
+	local dir = f0 - b0
+	if dir.Magnitude < 0.05 then return f0, b0, at(sq), nil, nil end
+	dir = dir.Unit
+	local off = leftOf(dir) * laneLat
+	return f0 + off, b0 + off, at(sq) + off, dir, leftOf(dir)
+end
+local function stepSignals(e, dt)
+	if e.sigT and e.sigT > 0 then
+		e.sigT -= dt
+		if e.sigT <= 0 then
+			if e.sigSide == "L" and e.otPending then e.ot, e.laneT = true, (e.baseLane or 0) + OT end
+			if e.sigSide == "R" then e.ot, e.otPending, e.laneT = false, false, e.baseLane or 0 end
+			e.sigSide, e.otPending = nil, false
+		end
+	end
+end
+local function lampsFor(e)
+	local hazard = (e.crashT or 0) > 0
+	local blink = (os.clock() * 1.4) % 1 < 0.55
+	return { head = nightNowVal, brake = e.brake or hazard, hazard = hazard,
+		left = hazard or (e.sigSide == "L" and blink), right = hazard or (e.sigSide == "R" and blink) }
+end
+
+local function prepTraffic(focus)
+	for i = #ents, 1, -1 do ents[i] = nil end
 	local budget = 2 -- не больше двух новых моделей за кадр
 	for _, c in cars do
-		local m = Data.MODELS[c.model] or Data.PASSENGER[c.model - #Data.MODELS] -- легковые/автобусы после грузовых
-		local L, path, s, p = m.l * S, loops[c.loop], 0, nil
+		local m = Data.MODELS[c.model] or Data.PASSENGER[c.model - #Data.MODELS]
+		local path = loops[c.loop]
+		c.lenS, c.widS, c.baseLane, c.keyStr, c.isOwnFleet = m.l * S, m.w * S, 0, "c" .. c.seed, false
 		if path then
-			s = (c.s + now % 1e6 * path.speed) % path.len
-			p = B.sample(path, s)
+			if c.sState == nil then
+				c.sState, c.v, c.laneLat, c.laneT, c.crashT, c.sigT, c.prevV = c.s % path.len, path.speed, 0, 0, 0, 0, path.speed
+			end
+			c.desired = path.speed
+			local f, b, mid, dir, left = pathFrame(path, c.sState, c.laneLat or 0, true)
+			c.frontPt, c.backPt, c.pos = f, b, mid
+			if dir then c.head, c.left = dir, left end
 		else
-			p = Vector3.new(c.x, 0, c.z)
+			c.pos = Vector3.new(c.x, 0, c.z)
+			c.head, c.left = Vector3.new(math.sin(c.h), 0, math.cos(c.h)), leftOf(Vector3.new(math.sin(c.h), 0, math.cos(c.h)))
+			c.v, c.desired, c.laneLat, c.crashT = 0, 0, 0, 0
 		end
-		local d = (p - focus).Magnitude
+		local d = (c.pos - focus).Magnitude
 		if c.rig then
 			if d > FAR then
 				drop(c)
@@ -527,20 +481,40 @@ local function updateTraffic(now, focus)
 		elseif d < NEAR and budget > 0 then
 			budget -= 1
 			c.rig = B.vehicle(c.model, true)
-			c.rig.root.CFrame = CFrame.new(p.X, 0.25, p.Z) * CFrame.Angles(0, c.h, 0)
+			c.rig.root.CFrame = CFrame.new(c.pos.X, 0.25, c.pos.Z) * CFrame.Angles(0, c.h, 0)
 			c.rig.model.Parent = folder
-		else
-			continue
 		end
-		if path then
-			local function at(q) return B.sample(path, q % path.len) end
-			setPose(c, at(s - L * 0.17), at(s - L * 0.83), m.trailer and at(s - L - (m.trailer - 2.6) * S), d < 200)
-		elseif d < 200 then
+		if c.rig and path then table.insert(ents, c) end
+	end
+end
+
+local function moveTraffic(dt, focus)
+	for _, c in cars do
+		local path = loops[c.loop]
+		if path and c.sState ~= nil then
+			c.prevV = c.v
+			local target = c.vDes or c.desired or path.speed
+			if (c.crashT or 0) > 0 then c.crashT -= dt; target = 0 end
+			c.v = approachV(c.v, target, dt, 4.5 * S, 8 * S)
+			stepSignals(c, dt)
+			c.laneLat += math.clamp((c.laneT or 0) - (c.laneLat or 0), -1.3 * S * dt, 1.3 * S * dt)
+			c.sState = (c.sState + c.v * dt) % path.len
+			if c.rig then
+				local m = Data.MODELS[c.model] or Data.PASSENGER[c.model - #Data.MODELS]
+				local f, b, mid, dir, left = pathFrame(path, c.sState, c.laneLat, true)
+				if dir then c.head, c.left = dir, left end
+				c.pos = mid
+				local d = (mid - focus).Magnitude
+				local tBack
+				if m.trailer then tBack = B.sample(path, (c.sState - m.l * S * 0.5 - (m.trailer - 2.6) * S) % path.len) + (c.left or Vector3.new(1, 0, 0)) * c.laneLat end
+				setPose(c, f, b, tBack, d < 200, if (c.crashT or 0) > 0 then c.yawOff or 0 else 0)
+				B.lamps(c.rig, lampsFor(c))
+				if c.rig.sound then setEngine(c.rig.sound, if d < 170 then 0.15 else 0, 0.85 + math.min(1, c.v / (28 * S)) * 0.85) end
+			end
+		elseif c.rig then
 			B.animatePart(c.rig, os.clock() + c.seed, math.clamp((0.5 - 0.5 * math.cos(os.clock() * 0.45 + c.seed)) * 1.6 - 0.4, 0, 1))
-		end
-		if c.rig.sound then
-			if path then setEngine(c.rig.sound, if d < 160 then 0.16 else 0, 0.85 + math.min(1, path.speed / (28 * S)) * 0.85)
-			else setEngine(c.rig.sound, 0, 1) end
+			B.lamps(c.rig, { head = nightNowVal })
+			if c.rig.sound then setEngine(c.rig.sound, 0, 1) end
 		end
 	end
 end
@@ -629,59 +603,404 @@ local function updatePeds(now, focus)
 	end
 end
 
--- ---------- машины сотрудников ----------
-local workers = {}
-local function updateWorkers(now, focus)
-	local seen = {}
+-- ---------- машины компаний: все флотные фуры — боты по рейсам состояния ----------
+local bots = {}
+local function followKeyStr() return me.UserId .. ":" .. (followUid or "") end
+
+local function prepFleet(now, focus)
+	followedPos, jobBotPos, jobBot = nil, nil, nil
+	local seen, fk = {}, followKeyStr()
 	for _, co in companies do
 		local slot = 0
 		for _, t in co.fleet do
-			if t.active then continue end
-			local key = co.user .. t.uid
+			local key = co.user .. ":" .. t.uid
 			seen[key] = true
-			local c = workers[key]
-			if not c then
-				c = { seed = #key }
-				workers[key] = c
-			end
+			local b = bots[key]
+			if not b then b = { seed = #key }; bots[key] = b end
 			local m = Data.MODELS[t.model]
-			local L, path, s, p = m.l * S, nil, 0, nil
+			b.user, b.uid, b.model, b.keyStr = co.user, t.uid, t.model, key
+			b.isOwnFleet = co.user == me.UserId
+			b.isOwnJob = b.isOwnFleet and state ~= nil and state.job ~= nil and state.job.uid == t.uid
 			if t.trip then
-				path = pathOf(t.trip.from .. ">" .. t.trip.to)
+				local path = pathOf(t.trip.from .. ">" .. t.trip.to)
 				if not path then continue end
-				local u, e = math.clamp((now - t.trip.start) / t.trip.dur, 0, 1), 0.04
-				local w = if u < e then u * u / (2 * e) elseif u > 1 - e then 1 - e - (1 - u) ^ 2 / (2 * e) else u - e / 2
-				s = w / (1 - e) * path.len
-				p = B.sample(path, s)
+				local sig = t.trip.from .. ">" .. t.trip.to .. "@" .. t.trip.start
+				if b.sig ~= sig then
+					b.sig, b.path = sig, path
+					local u = math.clamp((now - t.trip.start - (t.trip.lag or 0)) / math.max(1, t.trip.dur), 0, 1)
+					b.s, b.v, b.laneLat, b.laneT, b.crashT = u * path.len, 0, 0, 0, 0
+					b.ot, b.otPending, b.sigSide, b.sigT, b.yawOff, b.lagAcc, b.prevV = false, false, nil, 0, 0, 0, 0
+				end
+				b.path = path
+				b.lenS, b.widS, b.baseLane = m.l * S, m.w * S, 0
+				local f, bk, mid, dir, left = pathFrame(path, b.s or 0, b.laneLat or 0, false)
+				b.frontPt, b.backPt, b.pos = f, bk, mid
+				if dir then b.head, b.left = dir, left end
+				local endT = t.trip.start + t.trip.dur + (if b.isOwnJob then b.lagAcc or 0 else t.trip.lag or 0)
+				local rem, maxV = endT - now, m.kmh / 3.6 * S
+				b.desired = if rem > 0 then math.clamp(path.len / rem, 0, maxV * 1.12) else 0
+				if b.isOwnJob then jobBot, jobBotPos = b, b.pos end
+				local d = (b.pos - focus).Magnitude
+				local wantRig = d < NEAR or key == fk
+				if b.rig then
+					if d > FAR and not wantRig then drop(b) end
+				elseif wantRig then
+					b.rig = B.vehicle(t.model, true)
+					b.rig.model.Parent = folder
+				end
+				if b.rig then table.insert(ents, b) end
+				if key == fk then followedPos, followedHead, followedSpeed = b.pos, b.head, b.v or 0 end
 			else
-				local b, col = Data.STOPS["b" .. co.seat], slot % 9
-				p = Vector3.new((b.x - 36 + col * 9) * S, 0, (b.z - (if m.trailer then 2 else 9) - (if col == 4 then 5 else 0) - slot // 9 * 7) * S)
+				b.path = nil
+				local bb, col = Data.STOPS["b" .. co.seat], slot % 9
+				b.pos = Vector3.new((bb.x - 36 + col * 9) * S, 0, (bb.z - (if m.trailer then 2 else 9) - (if col == 4 then 5 else 0) - slot // 9 * 7) * S)
+				b.head, b.left, b.v, b.desired, b.crashT = Vector3.new(0, 0, 1), Vector3.new(1, 0, 0), 0, 0, 0
+				b.lenS, b.widS, b.laneLat = m.l * S, m.w * S, 0
 				slot += 1
-			end
-			local d = (p - focus).Magnitude
-			if d > FAR then drop(c) end
-			if not c.rig and d < NEAR then
-				c.rig = B.vehicle(t.model, true)
-				c.rig.model.Parent = folder
-			end
-			if c.rig and path then
-				setPose(c, B.sample(path, math.min(path.len, s + L * 0.33)), B.sample(path, math.min(path.len - L * 0.66, s - L * 0.33)), m.trailer and B.sample(path, s - L / 2 - (m.trailer - 2) * S), d < 200)
-			elseif c.rig then
-				c.rig.root.CFrame = CFrame.new(p.X, 0.2, p.Z)
-			end
-			if c.rig and c.rig.sound then
-				if path and t.trip then setEngine(c.rig.sound, if d < 200 then 0.2 else 0, 0.8 + math.min(1, (path.len / math.max(1, t.trip.dur)) / (28 * S)) * 0.9)
-				else setEngine(c.rig.sound, 0, 1) end
+				local d = (b.pos - focus).Magnitude
+				if b.rig then
+					if d > FAR and key ~= fk then drop(b) end
+				elseif d < NEAR or key == fk then
+					b.rig = B.vehicle(t.model, true)
+					b.rig.model.Parent = folder
+				end
+				if key == fk then followedPos, followedHead, followedSpeed = b.pos, b.head, 0 end
 			end
 		end
 	end
-	for k, c in table.clone(workers) do
+	for k, b in table.clone(bots) do
 		if not seen[k] then
-			drop(c)
-			workers[k] = nil
+			drop(b)
+			bots[k] = nil
 		end
 	end
 end
+
+local function moveFleet(dt, focus)
+	local fk = followKeyStr()
+	for key, b in bots do
+		if not b.rig then continue end
+		if b.path then
+			b.prevV = b.v
+			local target = b.vDes or b.desired or 0
+			if (b.crashT or 0) > 0 then b.crashT -= dt; target = 0 end
+			local mm = Data.MODELS[b.model]
+			b.v = approachV(b.v, target, dt, (mm.accel or 4) * S, 8 * S)
+			stepSignals(b, dt)
+			b.laneLat += math.clamp((b.laneT or 0) - (b.laneLat or 0), -1.3 * S * dt, 1.3 * S * dt)
+			if b.isOwnJob and b.s < b.path.len - 2 * S and b.v < 0.4 * S and ((b.crashT or 0) > 0 or (b.vDes or 1) == 0) then
+				b.lagAcc = (b.lagAcc or 0) + dt
+			end
+			b.s = math.clamp((b.s or 0) + b.v * dt, 0, b.path.len)
+			local f, bk, mid, dir, left = pathFrame(b.path, b.s, b.laneLat, false)
+			if dir then b.head, b.left = dir, left end
+			b.pos, b.frontPt, b.backPt = mid, f, bk
+			local tBack
+			if mm.trailer then tBack = B.sample(b.path, math.max(0, b.s - (b.lenS or mm.l * S) / 2 - (mm.trailer - 2.6) * S)) + (b.left or Vector3.new(1, 0, 0)) * (b.laneLat or 0) end
+			local d = (mid - focus).Magnitude
+			setPose(b, f, bk, tBack, d < 260, if (b.crashT or 0) > 0 then b.yawOff or 0 else 0)
+			B.lamps(b.rig, lampsFor(b))
+			if b.rig.sound then setEngine(b.rig.sound, if d < 220 then 0.2 else 0, 0.8 + math.min(1, b.v / (28 * S)) * 0.9) end
+			if key == fk then followedPos, followedHead, followedSpeed = mid, b.head, b.v end
+			if b.isOwnJob then jobBot, jobBotPos = b, mid end
+		else
+			b.rig.root.CFrame = CFrame.new(b.pos.X, 0.2, b.pos.Z)
+			B.lamps(b.rig, { head = nightNowVal })
+			if b.rig.sound then setEngine(b.rig.sound, 0, 1) end
+			if key == fk then followedPos, followedHead, followedSpeed = b.pos, b.head, 0 end
+		end
+	end
+end
+
+-- ---------- взаимодействия: следование, обгон с поворотником, ДТП ----------
+local function passClear(e)
+	for _, o in ents do
+		if o ~= e and o.pos then
+			local rel = o.pos - e.pos
+			local lon, lat = rel:Dot(e.head), rel:Dot(e.left)
+			if math.abs(lat - OT) < (e.widS + o.widS) / 2 + 1.2 * S and lon > -15 * S and lon < 50 * S then return false end
+		end
+	end
+	return true
+end
+local function followSpeed(e, leader, gapM)
+	if gapM < 1.3 then e.brake = true; return 0 end
+	local v = leader.v
+	if gapM < 7 then v = math.min(v, (gapM - 1.3) * 0.7 * S) end
+	if v < e.v - 0.8 * S then e.brake = true end
+	return math.min(e.desired, v)
+end
+local function registerCrash(e, o, closingMS)
+	local key = e.keyStr .. "|" .. o.keyStr
+	if (crashCool[key] or -9) > os.clock() then return end
+	crashCool[key] = os.clock() + 6
+	local sev = math.max(1, math.min(4, Rules.round(closingMS / 4)))
+	local dur = 16 + sev * 7
+	for _, ref in { e, o } do
+		ref.crashT = math.max(ref.crashT or 0, dur)
+		ref.v, ref.ot, ref.otPending, ref.sigSide = 0, false, false, nil
+		ref.laneT = ref.laneLat or 0
+		ref.yawOff = (if (ref.seed or 1) % 2 == 0 then 1 else -1) * (0.12 + ((ref.seed or 3) % 5) * 0.04)
+	end
+	local pos, head = (e.pos + o.pos) / 2, e.head
+	local found
+	for _, inc in incidents do
+		if (inc.pos - pos).Magnitude < 35 * S and inc.phase == "work" then found = inc end
+	end
+	if found then
+		found.dur = math.max(found.dur, found.t + dur)
+		found.sev = math.max(found.sev, sev)
+	else
+		table.insert(incidents, { pos = pos, head = head, left = leftOf(head), t = 0, dur = dur, sev = sev, phase = "work", dps = nil, smoke = nil })
+	end
+	local own
+	for _, ref in { e, o } do
+		if ref.isOwnFleet then
+			own = ref
+			local other = if ref == e then o else e
+			local fault = (ref.prevV or 0) >= (other.prevV or 0) - S or (other.crashT or 0) > 0
+			table.insert(pendingInc, { uid = ref.uid, sev = sev, fault = fault })
+		end
+	end
+	if own then
+		shakeT = 0.45
+		say("ДТП с вашей машиной! Есть повреждения, ДПС уже на месте", true)
+	end
+end
+local function interact()
+	for _, e in ents do e.vDes, e.brake = e.desired, false end
+	for _, e in ents do
+		if (e.crashT or 0) > 0 then e.vDes, e.brake = 0, true; continue end
+		if not e.head or not e.pos then continue end
+		local leader, leadGap = nil, math.huge
+		for _, o in ents do
+			if o == e or not o.pos or not o.head then continue end
+			local rel = o.pos - e.pos
+			local lon, lat = rel:Dot(e.head), rel:Dot(e.left)
+			if lon <= 0 then continue end
+			local gap = lon - (e.lenS + o.lenS) / 2
+			local sameLane = math.abs(lat) < (e.widS + o.widS) / 2 + 1.0 * S
+			if sameLane and gap < 16 * S and gap < leadGap then leader, leadGap = o, gap end
+			if sameLane and gap < 0.7 * S and (o.crashT or 0) <= 0 then
+				local closing = (e.prevV or 0) - (o.prevV or 0)
+				if closing > 2.5 * S then registerCrash(e, o, closing / S) end
+			end
+		end
+		for _, inc in incidents do
+			if inc.phase ~= "work" then continue end
+			local rel = inc.pos - e.pos
+			local lon, lat = rel:Dot(e.head), rel:Dot(e.left)
+			if lon > 0 and lon < 38 * S and math.abs(lat) < 5 * S then
+				if lon < 9 * S then e.vDes, e.brake = 0, true
+				else e.vDes = math.min(e.vDes, math.max(1.5 * S, (lon - 9 * S) * 0.25)) end
+			end
+		end
+		if leader and (e.crashT or 0) <= 0 then
+			local gapM = leadGap / S
+			local slow = (leader.crashT or 0) > 0 or leader.v < e.desired * 0.72
+			if e.ot then
+				e.vDes = math.max(e.vDes, e.desired * 1.12)
+				local rel = leader.pos - e.pos
+				if rel:Dot(e.head) < -(e.lenS + leader.lenS) / 2 - 2 * S and not e.sigSide then e.sigSide, e.sigT = "R", 0.4 end
+			elseif slow and gapM < 15 and e.desired > 1 then
+				if not e.sigSide then
+					if passClear(e) then e.sigSide, e.sigT, e.otPending = "L", 0.5, true
+					else e.vDes = followSpeed(e, leader, gapM) end
+				end
+			else
+				e.vDes = followSpeed(e, leader, gapM)
+			end
+		end
+	end
+end
+
+-- ---------- ДПС: машина с мигалками, офицер и конусы у места ДТП ----------
+local function weldTo(p0, p1, cf)
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1, w.C0 = p0, p1, cf
+	w.Parent = p1
+	return w
+end
+local function rigPart(root, size, color, cf, mat)
+	local pt = ghost("Part", { Size = size, Color = color, Material = mat or Enum.Material.SmoothPlastic }, nil)
+	pt.Anchored = false
+	weldTo(root, pt, cf)
+	return pt
+end
+local function makePoliceRig()
+	local model = Instance.new("Model")
+	model.Name = "DPS"
+	local root = ghost("Part", { Size = Vector3.one, Transparency = 1 }, nil)
+	root.Name = "Root"
+	root.Parent = model
+	model.PrimaryPart = root
+	local white, dark, glass = Color3.fromHex("f2f3f0"), Color3.fromHex("1d2224"), Color3.fromHex("22303a")
+	local blue = Color3.fromHex("2456c8")
+	rigPart(root, Vector3.new(5.7, 1.8, 13.2), white, CFrame.new(0, 2.2, 0))
+	rigPart(root, Vector3.new(5.85, 0.9, 13.3), dark, CFrame.new(0, 1.25, 0))
+	rigPart(root, Vector3.new(5.1, 1.7, 6), glass, CFrame.new(0, 3.9, -0.6))
+	rigPart(root, Vector3.new(5.3, 0.5, 5.4), white, CFrame.new(0, 4.95, -0.6))
+	rigPart(root, Vector3.new(0.18, 0.7, 12), blue, CFrame.new(-2.95, 2.3, 0))
+	rigPart(root, Vector3.new(0.18, 0.7, 12), blue, CFrame.new(2.95, 2.3, 0))
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local wp = ghost("Part", { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 2.5, 2.5), Color = Color3.fromHex("26282a") }, nil)
+			wp.Anchored = false
+			weldTo(root, wp, CFrame.new(sx * 2.85, 1.25, sz * 4.2))
+		end
+		rigPart(root, Vector3.new(1.4, 0.7, 0.3), Color3.fromHex("ffe9a8"), CFrame.new(sx * 1.9, 2.4, 6.65), Enum.Material.Neon)
+		rigPart(root, Vector3.new(1.4, 0.7, 0.3), Color3.fromHex("c4170d"), CFrame.new(sx * 1.9, 2.4, -6.65), Enum.Material.Neon)
+	end
+	rigPart(root, Vector3.new(4.6, 0.5, 1.6), dark, CFrame.new(0, 5.4, -0.6))
+	local lampR = rigPart(root, Vector3.new(2.1, 0.8, 1.4), Color3.fromHex("ff2a18"), CFrame.new(-1.15, 5.95, -0.6), Enum.Material.Neon)
+	local lampB = rigPart(root, Vector3.new(2.1, 0.8, 1.4), Color3.fromHex("2a6bff"), CFrame.new(1.15, 5.95, -0.6), Enum.Material.Neon)
+	local lightR = Instance.new("PointLight")
+	lightR.Color, lightR.Range, lightR.Brightness = Color3.fromHex("ff2a18"), 34, 0
+	lightR.Parent = lampR
+	local lightB = Instance.new("PointLight")
+	lightB.Color, lightB.Range, lightB.Brightness = Color3.fromHex("2a6bff"), 34, 0
+	lightB.Parent = lampB
+	-- офицер
+	local oroot = ghost("Part", { Size = Vector3.one, Transparency = 1 }, nil)
+	oroot.Name = "Officer"
+	local navy, shirt, skin = Color3.fromHex("22304f"), Color3.fromHex("7fb2d9"), Color3.fromHex("c9997a")
+	rigPart(oroot, Vector3.new(0.55, 1.9, 0.6), navy, CFrame.new(-0.35, 0.95, 0))
+	rigPart(oroot, Vector3.new(0.55, 1.9, 0.6), navy, CFrame.new(0.35, 0.95, 0))
+	rigPart(oroot, Vector3.new(1.5, 1.9, 0.8), shirt, CFrame.new(0, 2.85, 0))
+	rigPart(oroot, Vector3.new(1.6, 0.45, 0.9), Color3.fromHex("d8e6c8"), CFrame.new(0, 3.15, 0), Enum.Material.Neon)
+	rigPart(oroot, Vector3.new(0.45, 1.7, 0.5), shirt, CFrame.new(-1.05, 2.8, 0))
+	rigPart(oroot, Vector3.new(0.45, 1.7, 0.5), shirt, CFrame.new(1.05, 2.8, 0))
+	rigPart(oroot, Vector3.new(0.95, 1, 0.95), skin, CFrame.new(0, 4.35, 0))
+	rigPart(oroot, Vector3.new(1.05, 0.35, 1.05), navy, CFrame.new(0, 4.95, 0))
+	rigPart(oroot, Vector3.new(1.05, 0.18, 0.7), navy, CFrame.new(0, 4.8, 0.8))
+	-- конусы
+	local cones = {}
+	for k = 1, 4 do
+		local cr = ghost("Part", { Size = Vector3.one, Transparency = 1 }, nil)
+		cr.Name = "Cone" .. k
+		local orange = Color3.fromHex("e8641b")
+		rigPart(cr, Vector3.new(1.7, 0.25, 1.7), orange, CFrame.new(0, 0.12, 0))
+		rigPart(cr, Vector3.new(1.2, 1.1, 1.2), orange, CFrame.new(0, 0.8, 0))
+		rigPart(cr, Vector3.new(1.3, 0.35, 1.3), Color3.fromHex("f5f6f3"), CFrame.new(0, 1.15, 0))
+		rigPart(cr, Vector3.new(0.7, 0.7, 0.7), orange, CFrame.new(0, 1.65, 0))
+		table.insert(cones, cr)
+	end
+	return { model = model, root = root, lampR = lampR, lampB = lampB, lightR = lightR, lightB = lightB,
+		officer = oroot, cones = cones, sound = engineSound(root), inc = nil, t = 0 }
+end
+local dpsUnits = {}
+local function dpsSetParent(u, parent)
+	u.model.Parent = parent
+	u.officer.Parent = parent
+	for _, cr in u.cones do cr.Parent = parent end
+end
+local function updateIncidents(dt, focus)
+	for i = #incidents, 1, -1 do
+		local inc = incidents[i]
+		if inc.phase == "work" then
+			inc.t += dt
+			if inc.t >= inc.dur then
+				inc.phase, inc.lt = "leave", 0
+				if inc.dps then inc.dps.t = 0 end
+			end
+		elseif inc.phase == "leave" then
+			inc.lt += dt
+			if inc.lt > 3.2 then
+				if inc.smoke then inc.smoke:Destroy() end
+				table.remove(incidents, i)
+				continue
+			end
+		end
+		if not inc.smoke and (inc.pos - focus).Magnitude < 450 then
+			local sp = ghost("Part", { Size = Vector3.one * 2, Transparency = 1, Position = inc.pos + Vector3.new(0, 4, 0) }, folder)
+			local em = Instance.new("ParticleEmitter")
+			em.Rate, em.Lifetime, em.Speed = 9, NumberRange.new(1.6, 3.2), NumberRange.new(2, 4)
+			em.Size, em.Transparency = NumberSequence.new(3, 9), NumberSequence.new(0.35, 1)
+			em.Color = Color3.fromHex("3a3a3a")
+			em.Parent = sp
+			inc.smoke = sp
+		end
+		if inc.phase == "work" and not inc.dps and (inc.pos - focus).Magnitude < 750 then
+			local u
+			for _, q in dpsUnits do
+				if not q.inc then u = q; break end
+			end
+			if not u and #dpsUnits < 3 then
+				u = makePoliceRig()
+				table.insert(dpsUnits, u)
+			end
+			if u then
+				inc.dps, u.inc, u.t = u, inc, 0
+				u.parkPos = inc.pos - inc.head * (14 * S) + inc.left * (2 * S)
+				u.fromPos = u.parkPos - inc.head * (32 * S)
+				dpsSetParent(u, folder)
+			end
+		end
+	end
+	for _, u in dpsUnits do
+		local inc = u.inc
+		if not inc then continue end
+		u.t += dt
+		local a = math.clamp(u.t / 3, 0, 1)
+		a = a * a * (3 - 2 * a)
+		local pos, arrived
+		if inc.phase == "work" then
+			pos = u.fromPos:Lerp(u.parkPos, a)
+			arrived = a >= 1
+		else
+			pos = u.parkPos:Lerp(inc.pos + inc.head * (48 * S), a)
+			arrived = false
+			if a >= 1 then
+				u.inc = nil
+				dpsSetParent(u, nil)
+				continue
+			end
+		end
+		local hy = math.atan2(inc.head.X, inc.head.Z)
+		u.root.CFrame = CFrame.new(pos.X, 0.2, pos.Z) * CFrame.Angles(0, hy, 0)
+		u.officer.Parent = if arrived then folder else nil
+		if arrived then
+			local op = inc.pos + inc.left * (4.5 * S) + inc.head * (2 * S)
+			u.officer.CFrame = CFrame.new(op.X, 0, op.Z) * CFrame.Angles(0, math.atan2(-inc.left.X, -inc.left.Z), 0)
+		end
+		for k, cr in u.cones do
+			cr.Parent = if arrived then folder else nil
+			if arrived then
+				local cp = inc.pos - inc.head * ((10 + k * 3.5) * S) + inc.left * (1 * S)
+				cr.CFrame = CFrame.new(cp.X, 0, cp.Z) * CFrame.Angles(0, hy, 0)
+			end
+		end
+		local ph = (os.clock() * 2.4) % 1
+		local redOn = ph < 0.5
+		u.lampR.Color, u.lightR.Brightness = if redOn then Color3.fromHex("ff2a18") else Color3.fromHex("571109"), if redOn then 2.4 else 0
+		u.lampB.Color, u.lightB.Brightness = if redOn then Color3.fromHex("123066") else Color3.fromHex("2a6bff"), if redOn then 0 else 2.4
+		setEngine(u.sound, if (pos - focus).Magnitude < 280 then 0.22 else 0, 1.15 + 0.45 * math.sin(os.clock() * 5.5))
+	end
+end
+
+-- ---------- камера слежки и синк ботов ----------
+local camPos, syncAcc = nil, 0
+local function updateCamera(dt)
+	local cam = workspace.CurrentCamera
+	if camMode == "follow" and followedPos and followedHead then
+		cam.CameraType = Enum.CameraType.Scriptable
+		local want = CFrame.lookAt(followedPos - followedHead * (16 * S) + Vector3.new(0, 7 * S, 0), followedPos + followedHead * (6 * S) + Vector3.new(0, 2 * S, 0))
+		if shakeT > 0 then
+			shakeT -= dt
+			want = want * CFrame.new((math.random() - 0.5) * 1.4, (math.random() - 0.5) * 1.4, 0)
+		end
+		camPos = (camPos or want):Lerp(want, math.clamp(dt * 4, 0, 1))
+		cam.CFrame = camPos
+	else
+		camPos = nil
+		if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
+	end
+end
+UIS.InputBegan:Connect(function(i, busy)
+	if busy then return end
+	if i.KeyCode == Enum.KeyCode.C then cycleFollow(1)
+	elseif i.KeyCode == Enum.KeyCode.F then toggleCam() end
+end)
 
 -- ---------- ветряки ----------
 local mills = {}
@@ -694,26 +1013,27 @@ end
 
 -- ---------- обновление цели и приборов ----------
 local function updateHud(now, focus)
-	local m = myTruck()
-	local t = Rules.find(state.fleet, "uid", state.active)
-	if t then lDash.Text = Rules.round(math.abs(drive.v) * 3.6) .. " км/ч    " .. Rules.round(t.fuel) .. " л    " .. Rules.round(t.cond) .. "%" end
-	bHome.Text = if state.job and state.job.stage == "deliver" then "На дорогу" else "На базу"
+	local t = if state and followUid then Rules.find(state.fleet, "uid", followUid) else nil
+	if t then
+		lDash.Text = Data.MODELS[t.model].name .. "  " .. Rules.round(followedSpeed / S * 3.6) .. " км/ч  " .. Rules.round(t.fuel) .. " л  " .. Rules.round(t.cond) .. "%"
+	end
 	local id = target()
 	jobCard.Visible = id ~= nil
 	marker.Parent = if id then folder else nil
-	bLoad.Visible = atStop(m)
-	if bLoad.Visible and not working then bLoad.Text = if state.job.stage == "pickup" then "Загрузить (E)" else "Разгрузить (E)" end
 	local used = 0
 	if id then
 		local q, o = Data.STOPS[id], state.job.offer
 		local goalPos = Vector3.new(q.x * S, 0, q.z * S)
 		marker.Position = goalPos + Vector3.new(0, 130, 0)
-		local from = if m then Vector3.new(m.Root.Position.X, 0, m.Root.Position.Z) else focus
+		local from = jobBotPos or followedPos or focus
 		bl.Text = Rules.stopName(id) .. ", " .. Rules.round((goalPos - from).Magnitude / S, 10) .. " м"
+		local atEnd = jobBot and jobBot.path and (jobBot.s or 0) >= jobBot.path.len - 1
 		lJob.Text = (if state.job.stage == "pickup" then "Погрузка: " else "Доставка: ") .. Rules.stopName(id)
 		local left = if state.job.loaded then math.ceil(o.limit - (now - state.job.loaded)) else nil
-		lJob2.Text = Rules.cargo[o.cargo].name .. ", " .. num(o.mass) .. " т, " .. Rules.rub(o.pay) .. (if not left then "" elseif left > 0 then "\nБонус ещё " .. left .. " с" else "\nБез бонуса")
-		-- стрелки по дороге: на доставке от погрузки, на погрузке от базы
+		local tail = ""
+		if atEnd then tail = "\nМашина на месте: идёт " .. (if state.job.stage == "pickup" then "погрузка" else "разгрузка") .. "…"
+		elseif left then tail = if left > 0 then "\nБонус ещё " .. left .. " с" else "\nБез бонуса" end
+		lJob2.Text = Rules.cargo[o.cargo].name .. ", " .. num(o.mass) .. " т, " .. Rules.rub(o.pay) .. tail
 		local path = pathOf((if state.job.stage == "deliver" then o.from else "b" .. state.seat) .. ">" .. id)
 		if path then
 			local best, bd = 0, math.huge
@@ -725,8 +1045,8 @@ local function updateHud(now, focus)
 				for k = best + 30 + now * 18 % 27, path.len - 10, 27 do
 					if used >= #arrows then break end
 					used += 1
-					local a, b = B.sample(path, k), B.sample(path, k + 2)
-					arrows[used].CFrame = CFrame.lookAt(a + Vector3.new(0, 0.45, 0), b + Vector3.new(0, 0.45, 0))
+					local a, b2 = B.sample(path, k), B.sample(path, k + 2)
+					arrows[used].CFrame = CFrame.lookAt(a + Vector3.new(0, 0.45, 0), b2 + Vector3.new(0, 0.45, 0))
 					arrows[used].Parent = folder
 				end
 			end
@@ -736,19 +1056,43 @@ local function updateHud(now, focus)
 end
 
 StateEv.OnClientEvent:Connect(function(s, pub)
+	local prevJobUid = state and state.job and state.job.uid or nil
+	local prevActive = state and state.active or nil
 	state, companies = s, pub
+	if s.active ~= prevActive then followUid = s.active end
+	if s.job and s.job.uid ~= prevJobUid then
+		followUid, camMode = s.job.uid, "follow"
+		bCam.Text = "Камера: слежка"
+	end
+	if not followUid or not Rules.find(s.fleet, "uid", followUid) then
+		followUid = if s.job then s.job.uid else s.active
+	end
 	render(false)
 end)
-RunService.Heartbeat:Connect(control)
-RunService.RenderStepped:Connect(function()
+
+RunService.RenderStepped:Connect(function(dt)
+	dt = math.min(dt, 0.05)
+	local now = workspace:GetServerTimeNow()
+	nightNowVal = Lighting.ClockTime >= 18.2 or Lighting.ClockTime <= 7.6
 	local cam = workspace.CurrentCamera.CFrame
-	local focus, now = Vector3.new(cam.X, 0, cam.Z), workspace:GetServerTimeNow()
-	updateTraffic(now, focus)
+	local focus = followedPos or Vector3.new(cam.X, 0, cam.Z)
+	prepTraffic(focus)
+	if state then prepFleet(now, focus) end
+	interact()
+	moveTraffic(dt, focus)
+	if state then moveFleet(dt, focus) end
+	updateIncidents(dt, focus)
 	updatePeds(now, focus)
-	updateWorkers(now, focus)
-	animateTrucks()
 	for i, m in mills do
 		for k, b in m.blades do b.CFrame = m.cf * CFrame.Angles(0, 0, now % 1e4 * 0.8 + i + k * math.pi * 2 / 3) * CFrame.new(0, 21, 0) end
+	end
+	updateCamera(dt)
+	syncAcc += dt
+	if syncAcc >= 1 then
+		syncAcc = 0
+		local jp = jobBotPos
+		SyncEv:FireServer({ x = if jp then jp.X / S else 0, z = if jp then jp.Z / S else 0, jobLag = if jobBot then jobBot.lagAcc or 0 else 0, inc = pendingInc })
+		pendingInc = {}
 	end
 	if state then updateHud(now, focus) end
 end)

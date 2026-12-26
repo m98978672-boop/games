@@ -146,6 +146,39 @@ function B.vehicle(id, anchored)
 		hub.Parent = model
 		table.insert(rig.wheels, { joint = joint, at = at, r = r, front = v[6] ~= "1" and v[3] * K >= maxZ - 0.01 })
 	end
+	-- лампочки: фары и поворотники спереди, габариты/стопы/поворотники сзади (на прицепе, если есть)
+	local lampProto = proto:Clone()
+	lampProto.Material = Enum.Material.Neon
+	lampProto.Anchored, lampProto.Massless, lampProto.CanCollide = false, true, false
+	lampProto.TopSurface, lampProto.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	local function lamp(parent, x, y, z, wdt, name)
+		local lp = lampProto:Clone()
+		lp.Name = name
+		lp.Size = Vector3.new(wdt, 0.7, 0.3)
+		weld(parent, lp, CFrame.new(x, y, z))
+		lp.Parent = model
+		return lp
+	end
+	local fx, fz = m.w * S * 0.5 - 1.3, m.l * S * 0.5 + 0.15
+	local L = {}
+	L.headL, L.headR = lamp(root, -fx, 3.1, fz, 1.7, "HeadL"), lamp(root, fx, 3.1, fz, 1.7, "HeadR")
+	L.indFL, L.indFR = lamp(root, -fx - 1.15, 3.1, fz, 0.9, "IndFL"), lamp(root, fx + 1.15, 3.1, fz, 0.9, "IndFR")
+	local rear = rig.trailer or root
+	local rz = if rig.trailer then -((m.trailer or 8) * S) + 0.6 else -(m.l * S * 0.5) - 0.15
+	L.tailL, L.tailR = lamp(rear, -fx, 3.1, rz, 1.7, "TailL"), lamp(rear, fx, 3.1, rz, 1.7, "TailR")
+	L.indRL, L.indRR = lamp(rear, -fx - 1.15, 3.1, rz, 0.9, "IndRL"), lamp(rear, fx + 1.15, 3.1, rz, 0.9, "IndRR")
+	rig.lampParts = L
+	local beamPart = proto:Clone()
+	beamPart.Name, beamPart.Size = "Beam", Vector3.new(1, 1, 1)
+	beamPart.Transparency, beamPart.Anchored, beamPart.Massless, beamPart.CanCollide, beamPart.CanTouch, beamPart.CanQuery = 1, false, true, false, false, false
+	beamPart.CastShadow = false
+	local beam = Instance.new("SpotLight")
+	beam.Name, beam.Angle, beam.Range, beam.Brightness = "BeamLight", 42, 95, 0
+	beam.Color, beam.Shadows = Color3.fromHex("ffedb5"), false
+	beam.Parent = beamPart
+	weld(root, beamPart, CFrame.new(0, 3.2, fz) * CFrame.Angles(0, math.pi, 0))
+	beamPart.Parent = model
+	rig.beam = beam
 	return rig
 end
 
@@ -171,6 +204,24 @@ function B.spinWheels(rig, studs, steer)
 		if w.front and steer then w.joint.C0 = w.at * CFrame.Angles(0, steer, 0) * CFrame.Angles(rig.spin, 0, 0)
 		else w.joint.C0 = w.at * CFrame.Angles(rig.spin, 0, 0) end
 	end
+end
+
+--- Динамика лампочек: o = { head, brake, left, right, hazard } (left/right/hazard уже мигают по фазе снаружи)
+local C_HEAD_ON, C_HEAD_OFF = Color3.fromHex("fff0b3"), Color3.fromHex("6b6852")
+local C_BRAKE, C_TAIL, C_TAIL_OFF = Color3.fromHex("ff2a18"), Color3.fromHex("c4170d"), Color3.fromHex("571109")
+local C_IND_ON, C_IND_OFF = Color3.fromHex("ffa018"), Color3.fromHex("7a4a08")
+function B.lamps(rig, o)
+	local L = rig.lampParts
+	if not L then return end
+	local hc = if o.head then C_HEAD_ON else C_HEAD_OFF
+	L.headL.Color, L.headR.Color = hc, hc
+	local tc = if o.brake then C_BRAKE elseif o.head then C_TAIL else C_TAIL_OFF
+	L.tailL.Color, L.tailR.Color = tc, tc
+	local li = if o.hazard or o.left then C_IND_ON else C_IND_OFF
+	local ri = if o.hazard or o.right then C_IND_ON else C_IND_OFF
+	L.indFL.Color, L.indRL.Color = li, li
+	L.indFR.Color, L.indRR.Color = ri, ri
+	if rig.beam then rig.beam.Brightness = if o.head then 2.6 else 0 end
 end
 
 --- Строит группу закреплённых коробок. solid решает, нужны ли столкновения

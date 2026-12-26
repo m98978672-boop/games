@@ -8,7 +8,7 @@ export type FxSound = "cash" | "pickup" | "buy" | "confirm";
 export type BaseKey = "garage" | "warehouse" | "fuel" | "workshop" | "office" | "training";
 export type UpKey = "engine" | "tank" | "cargo";
 
-export interface Trip { from: string; to: string; cargo: string; start: number; dur: number; pay: number; cost: number }
+export interface Trip { from: string; to: string; cargo: string; start: number; dur: number; pay: number; cost: number; lagMs?: number }
 export interface Truck {
   uid: string;
   model: number;
@@ -22,7 +22,7 @@ export interface Truck {
 }
 export interface Staff { id: string; name: string; skill: number; runs: number }
 export interface Offer { id: string; cargo: string; from: string; to: string; mass: number; pay: number; limit: number; fragile: boolean }
-export interface Job { offer: Offer; stage: "pickup" | "deliver"; accepted: number; loaded?: number; hits: number }
+export interface Job { offer: Offer; stage: "pickup" | "deliver"; accepted: number; loaded?: number; hits: number; uid: string }
 export interface UsedOffer { id: string; model: number; price: number; cond: number; km: number; fuelPct: number; seller: string }
 export interface GameState {
   v: 1;
@@ -52,8 +52,6 @@ export type Action =
   | { type: "select"; uid: string }
   | { type: "accept"; id: string }
   | { type: "cancel" }
-  | { type: "pickup"; x: number; z: number }
-  | { type: "deliver"; x: number; z: number }
   | { type: "refuel"; uid: string; x: number; z: number }
   | { type: "repair"; uid: string; x: number; z: number }
   | { type: "upgrade"; uid: string; key: UpKey }
@@ -201,6 +199,11 @@ export function restoreSave(raw: unknown): GameState | null {
   s.offers = Array.isArray(s.offers) ? s.offers : [];
   s.log = Array.isArray(s.log) ? s.log.slice(0, 24) : [];
   if (!s.job || typeof s.job !== "object") s.job = null;
+  if (s.job) {
+    if (typeof s.job.uid !== "string" || !s.fleet.some((t) => t.uid === s.job!.uid)) s.job.uid = s.fleet.some((t) => t.uid === s.active) ? s.active : s.fleet[0].uid;
+    s.job.hits = Math.max(0, Math.floor(num(s.job.hits, 0)));
+    s.job.loaded = s.job.loaded ? num(s.job.loaded, s.last) : undefined;
+  }
   s.lang = isLang(s.lang) ? s.lang : "ru";
   s.used = Array.isArray(s.used) ? s.used.filter((u) => u && Number.isInteger(u.model) && !!MODELS[u.model]) : [];
   s.usedAt = num(s.usedAt, Date.now());
@@ -245,13 +248,74 @@ function nextTrip(s: GameState, t: Truck, d: Staff, start: number): Trip {
 
 const OFFLINE_CAP = 8 * 3600_000;
 
+/** Нога рейса бота: порожняя к погрузке или с грузом к заказчику. Скорость — как у водителя средней руки. */
+function legTrip(s: GameState, t: Truck, from: string, to: string, cargo: string, start: number): Trip {
+  const st = truckStats(t), km = tripKm(from, to);
+  const v = Math.min(st.speed, 27) * 0.8;
+  return { from, to, cargo, start, dur: Math.round(((km * 1000) / v + 10) * 1000), pay: 0, cost: 0 };
+}
+
+/** Учёт одной завершённой ноги рейса: топливо, износ, пробег */
+function applyLeg(s: GameState, t: Truck, tr: Trip) {
+  const st = truckStats(t), km = tripKm(tr.from, tr.to);
+  t.fuel = Math.max(0, t.fuel - km * st.use);
+  t.cond = Math.max(5, t.cond - km * 0.8 * (1 - (s.base.workshop - 1) * 0.12));
+  s.stats.km += km;
+  t.km = (t.km ?? 0) + km;
+  if (t.cond < 35) { const c = repairPrice(s, t); s.money -= c; t.cond = 100; }
+}
+
+/** Доигрывает заказ игрока (машиной ведёт бот) до момента now */
+function settleJob(s: GameState, now: number) {
+  const j = s.job;
+  if (!j) return;
+  const tk = s.fleet.find((q) => q.uid === j.uid);
+  if (!tk) { s.job = null; return; }
+  const lang = langOf(s);
+  let guard = 0;
+  while (s.job && guard++ < 4) {
+    if (!tk.trip) {
+      const to = j.stage === "pickup" ? j.offer.from : j.offer.to;
+      const from = j.stage === "pickup" ? tk.loc : j.offer.from;
+      tk.trip = legTrip(s, tk, from, to, j.stage === "pickup" ? "" : j.offer.cargo, Math.max(s.last, now - 900_000));
+      if (tk.trip.start + tk.trip.dur + (tk.trip.lagMs ?? 0) < now && j.stage === "deliver") tk.trip.start = now - tk.trip.dur - 2000;
+    }
+    const tr = tk.trip, end = tr.start + tr.dur + (tr.lagMs ?? 0);
+    if (end > now) return;
+    applyLeg(s, tk, tr);
+    if (j.stage === "pickup") {
+      j.stage = "deliver";
+      j.loaded = end;
+      tk.loc = tr.to;
+      tk.trip = legTrip(s, tk, tr.to, j.offer.to, j.offer.cargo, end);
+    } else {
+      const A = STOPS[j.offer.from], B = STOPS[j.offer.to], sec = (end - (j.loaded ?? end)) / 1000;
+      let k = 1 + (s.base.warehouse - 1) * 0.06;
+      if (sec <= j.offer.limit * 0.5) k += 0.2;
+      if (sec <= j.offer.limit) k += 0.25;
+      if (j.offer.fragile) k -= Math.min(0.5, j.hits * 0.05);
+      const sum = Math.round(j.offer.pay * k);
+      s.money += sum;
+      s.xp += 12 + Math.round(sum / 320);
+      s.stats.own++;
+      s.stats.earned += sum;
+      log(s, end, t(lang, "logCargo", { cargo: cargoName(lang, j.offer.cargo), mass: fmtNum(lang, j.offer.mass, 1), unit: t(lang, "unitT") }), sum);
+      tk.loc = tr.to;
+      tk.trip = undefined;
+      s.job = null;
+      makeOffers(s);
+      return;
+    }
+  }
+}
+
 /** Доигрывает рейсы сотрудников до момента now (в том числе пока игрок был офлайн) */
 export function settle(s: GameState, now: number) {
   const from = Math.max(s.last, now - OFFLINE_CAP);
   let income = 0, runs = 0;
   for (const t of s.fleet) {
     const d = t.driver ? s.staff.find((q) => q.id === t.driver) : undefined;
-    if (!d) { t.driver = undefined; t.trip = undefined; continue; }
+    if (!d) { if (s.job?.uid !== t.uid) { t.driver = undefined; t.trip = undefined; } continue; }
     if (!t.trip) t.trip = nextTrip(s, t, d, Math.max(from, s.last));
     if (t.trip.start + t.trip.dur < from) t.trip.start = from - t.trip.dur;
     let guard = 0;
@@ -269,6 +333,7 @@ export function settle(s: GameState, now: number) {
       t.trip = nextTrip(s, t, d, end);
     }
   }
+  settleJob(s, now);
   s.money = Math.round(s.money);
   if (runs > 0) {
     const lang = langOf(s), h = s.log[0];
@@ -293,6 +358,21 @@ export function passiveRate(s: GameState) {
     v += ((gross * 0.84) / (2 - share) - KM * st.use * fuelPrice(s) * 0.5) / (((KM * 1000) / speed + 6) / 60);
   }
   return Math.round(v / 100) * 100;
+}
+
+/** ДТП с машиной игрока: повреждения всегда, штраф — если виновата наша машина */
+export function incident(s: GameState, uid: string, sev: number, fault: boolean, now: number) {
+  const tk = s.fleet.find((q) => q.uid === uid);
+  if (!tk) return;
+  const sv = Math.max(1, Math.min(4, Math.round(sev)));
+  tk.cond = Math.max(5, tk.cond - (2 + sv * 3.5) * (1 - (s.base.workshop - 1) * 0.12));
+  if (s.job?.uid === uid) s.job.hits++;
+  const lang = langOf(s);
+  if (fault) {
+    const fine = Math.round(Math.min(Math.max(0, s.money), MODELS[tk.model].price * (0.006 + sv * 0.009)));
+    s.money -= fine;
+    log(s, now, t(lang, "logCrashFine"), -fine);
+  } else log(s, now, t(lang, "logCrash"), 0);
 }
 
 /** Учёт пробега активной машины */
@@ -351,8 +431,8 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       const t = truck(a.uid);
       if (!t) return { error: M("rTruckNotFound") };
       if (s.fleet.length < 2) return { error: M("rLastTruck") };
-      if (t.uid === s.active) return { error: M("rSwitchFirst") };
       if (t.driver) return { error: M("rRemoveDriver") };
+      if (t.trip || s.job?.uid === t.uid) return { error: M("rTruckBusy") };
       const p = sellPrice(t);
       s.money += p;
       s.fleet = s.fleet.filter((q) => q !== t);
@@ -362,20 +442,25 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
     case "select": {
       const t = truck(a.uid);
       if (!t) return { error: M("rTruckNotFound") };
-      if (t.driver) return { error: M("rDriverBusy") };
-      if (s.job) return { error: M("rFinishJobFirst") };
       s.active = t.uid;
-      t.loc = "b" + s.seat;
       return { ok: M("rDrivingYou") };
     }
     case "accept": {
-      const o = s.offers.find((q) => q.id === a.id), t = truck(s.active);
-      if (!o || !t) return { error: M("rOrderGone") };
+      const o = s.offers.find((q) => q.id === a.id);
+      if (!o) return { error: M("rOrderGone") };
       if (s.job) return { error: M("rFinishCurrent") };
-      const st = truckStats(t);
-      if (st.cls !== cargoById(o.cargo).cls) return { error: M("rNeedBodyType") };
-      if (st.cap < o.mass) return { error: M("rTooHeavy", { mass: fmtNum(lang, o.mass, 1), cap: fmtNum(lang, st.cap, 1) }) };
-      s.job = { offer: o, stage: "pickup", accepted: now, hits: 0 };
+      const free = s.fleet.filter((q) => !q.driver && !q.trip);
+      const want = cargoById(o.cargo);
+      const fit = free.filter((q) => { const st = truckStats(q); return st.cls === want.cls && st.cap >= o.mass; });
+      if (!fit.length) {
+        if (!free.length) return { error: M("rNoFreeTruck") };
+        const st = truckStats(free[0]);
+        if (st.cls !== want.cls) return { error: M("rNeedBodyType") };
+        return { error: M("rTooHeavy", { mass: fmtNum(lang, o.mass, 1), cap: fmtNum(lang, st.cap, 1) }) };
+      }
+      const t = fit.find((q) => q.uid === s.active) ?? fit.sort((x, y) => truckStats(y).cap - truckStats(x).cap)[0];
+      s.job = { offer: o, stage: "pickup", accepted: now, hits: 0, uid: t.uid };
+      t.trip = legTrip(s, t, t.loc, o.from, "", now);
       s.offers = s.offers.filter((q) => q !== o);
       return { ok: M("rAccepted"), fx: "confirm" };
     }
@@ -384,44 +469,18 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       const fine = s.job.stage === "deliver" ? Math.min(Math.max(0, s.money), Math.round(s.job.offer.pay * 0.15)) : 0;
       s.money -= fine;
       if (fine) log(s, now, M("logFine"), -fine);
+      const jt = s.fleet.find((q) => q.uid === s.job!.uid);
+      if (jt) { jt.trip = undefined; jt.loc = "b" + s.seat; }
       s.job = null;
       makeOffers(s);
       return { ok: fine ? M("rCancelledFine", { sum: rub(fine) }) : M("rCancelled") };
-    }
-    case "pickup": {
-      if (!s.job || s.job.stage !== "pickup") return { error: M("rNoPickupJob") };
-      if (!near(s.job.offer.from, a.x, a.z, 26)) return { error: M("rGoLoadZone") };
-      s.job.stage = "deliver";
-      s.job.loaded = now;
-      return { ok: M("rLoaded"), fx: "pickup" };
-    }
-    case "deliver": {
-      const j = s.job;
-      if (!j || j.stage !== "deliver") return { error: M("rBodyEmpty") };
-      if (!near(j.offer.to, a.x, a.z, 26)) return { error: M("rGoUnloadZone") };
-      const A = STOPS[j.offer.from], B = STOPS[j.offer.to], sec = (now - j.loaded!) / 1000;
-      if (sec < Math.hypot(A.x - B.x, A.z - B.z) / 60) return { error: M("rPaperwork") };
-      let k = 1 + (s.base.warehouse - 1) * 0.06;
-      const notes: string[] = [];
-      if (sec <= j.offer.limit * 0.5) { k += 0.2; notes.push(M("noteExpress")); }
-      if (sec <= j.offer.limit) { k += 0.25; notes.push(M("noteOnTime")); }
-      if (j.offer.fragile) { const p = Math.min(0.5, j.hits * 0.05); if (p) { k -= p; notes.push(M("noteFragile", { p: Math.round(p * 100) })); } }
-      const sum = Math.round(j.offer.pay * k);
-      s.money += sum;
-      s.xp += 12 + Math.round(sum / 320);
-      s.stats.own++;
-      s.stats.earned += sum;
-      log(s, now, M("logCargo", { cargo: cargoName(lang, j.offer.cargo), mass: fmtNum(lang, j.offer.mass, 1), unit: M("unitT") }), sum);
-      s.job = null;
-      makeOffers(s);
-      return { ok: M("rPayOk", { sum: rub(sum) }) + (notes.length ? " (" + notes.join(", ") + ")" : ""), fx: "cash" };
     }
     case "refuel": {
       const t = truck(a.uid);
       if (!t) return { error: M("rTruckNotFound") };
       const st = truckStats(t), want = st.tank - t.fuel;
       if (want < 0.5) return { error: M("rTankFull") };
-      const price = fuelPrice(s) * (atFuel(s, a.x, a.z) || t.uid !== s.active ? 1 : 2.2);
+      const price = fuelPrice(s) * (atFuel(s, a.x, a.z) || t.uid !== s.job?.uid ? 1 : 2.2);
       const l = Math.min(want, Math.max(0, s.money) / price);
       if (l < 1) { t.fuel = Math.max(t.fuel, Math.min(st.tank, 8)); return { ok: M("rCanister") }; }
       s.money -= Math.round(l * price);
@@ -433,7 +492,7 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       const t = truck(a.uid);
       if (!t) return { error: M("rTruckNotFound") };
       if (t.cond > 99) return { error: M("rTruckFine") };
-      const c = Math.round(repairPrice(s, t) * (atService(s, a.x, a.z) || t.uid !== s.active ? 1 : 2));
+      const c = Math.round(repairPrice(s, t) * (atService(s, a.x, a.z) || t.uid !== s.job?.uid ? 1 : 2));
       if (!pay(c)) return need(c);
       t.cond = 100;
       log(s, now, M("logRepair", { name: MODELS[t.model].name }), -c);
@@ -481,7 +540,7 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       if (!d) return { error: M("rDriverNotFound") };
       const t = a.uid ? truck(a.uid) : undefined;
       if (a.uid && !t) return { error: M("rTruckNotFound") };
-      if (t?.uid === s.active && s.job) return { error: M("rFinishCurrent") }; // личная машина с вашим рейсом — сначала завершите его
+      if (t?.uid === s.job?.uid || t?.trip) return { error: M("rFinishCurrent") }; // машина на вашем заказе занята
       if (t?.driver && t.driver !== d.id) return { error: M("rTruckBusy") };
       s.fleet.forEach((q) => { if (q.driver === d.id && q !== t) { q.driver = undefined; q.trip = undefined; q.loc = "b" + s.seat; } });
       if (t && t.driver !== d.id) { t.driver = d.id; t.loc = "b" + s.seat; t.trip = nextTrip(s, t, d, now); }

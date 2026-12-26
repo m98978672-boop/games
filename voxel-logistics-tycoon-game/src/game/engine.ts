@@ -10,10 +10,10 @@ import { sfx } from "./sound";
 import { type Box } from "./voxel";
 import {
   BASE_D, BASE_W, BASE_X, BASE_Z, BOUND, CITIES, EDGES, LANE, LOOPS, NODES, PLACED, RAIL_Z, ROAD, SEAT_COLOR, SITES, STOPS,
-  guidePath, heightAt, nearestEdge, sample, tripPath, type P2, type Path,
+  guidePath, heightAt, lanePath, nearestEdge, sample, tripPath, type P2, type Path,
 } from "./world";
 
-export type Mode = "drive" | "base" | "map" | "watch";
+export type Mode = "follow" | "base" | "map";
 export interface Pose { x: number; z: number; h: number; v: number }
 export interface RemotePlayer {
   id: string; seat: number; online: boolean; pose: Pose | null;
@@ -21,22 +21,29 @@ export interface RemotePlayer {
 }
 export interface Hud {
   speed: number; x: number; z: number; h: number;
-  dist: number | null; // метров до цели по дороге
-  atStop: boolean; // стоим в зоне погрузки/разгрузки
+  dist: number | null; // метров до цели по дороге (машина заказа)
+  atStop: boolean; // машина заказа стоит в зоне погрузки/разгрузки
+  loading: boolean; // идёт погрузка/разгрузка (машина стоит у точки)
   service: boolean; fuel: boolean; offroad: boolean;
 }
+export interface IncidentInfo { sev: number; mine: boolean; dist: number }
 export interface Pick3D { model: number; owner?: string; uid?: string; x: number; z: number }
 export interface Callbacks {
   onHud: (h: Hud) => void;
   onPick: (p: Pick3D | null) => void;
   onHit: () => void;
   onInteract: () => void;
+  onIncident: (i: IncidentInfo) => void;
 }
 export interface MapDot { x: number; z: number; color: number; me?: boolean; big?: boolean }
 
-interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number; lag: number }
+interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number; lag: number; brake: number; ind: number; yawK: number; rollK: number; crashed: number; tripStart: number; prevV: number; prevGap: number; loading: boolean; loadEdge: boolean }
+interface LampAnchor { w: number; fz: number; bz: number; tw: number; tbz: number }
+interface IncVeh { rig: Rig; t?: Traffic; uid?: string; me: boolean; fault: boolean }
+interface Incident { x: number; z: number; h: number; sev: number; t0: number; state: number; dispatchAt: number; onsceneAt: number; vehs: IncVeh[]; smokeT: number; unit: DpsUnit | null }
+interface DpsUnit { g: THREE.Group; red: THREE.Mesh; blue: THREE.Mesh; light: THREE.PointLight; officer: THREE.Group; cones: THREE.Group; wheels: THREE.Mesh[]; mode: string; path: Path | null; s: number; v: number; x: number; z: number; h: number; parkX: number; parkZ: number; parkH: number; spin: number }
 interface Owner { id: string; seat: number; rigs: Map<string, Rig>; state: RemotePlayer["state"]; pose: Pose | null; me: boolean; online: boolean; label?: THREE.Sprite; labelText?: string }
-interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number; accel: number; brake: number; off: number; placed: boolean; ovt: number; ovtCd: number }
+interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number; accel: number; brake: number; off: number; placed: boolean; ovt: number; ovtCd: number; crashed: number; ind: number; brakeLamp: number; yawK: number; rollK: number; sigT: number; skidAcc: number }
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -73,8 +80,7 @@ export class Engine {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(42, 1, 1, 4000);
   controls: OrbitControls;
-  mode: Mode = "drive";
-  input = { gas: 0, steer: 0, brake: false };
+  mode: Mode = "follow";
   meters = 0;
   hits = 0;
   timeOffset = 0;
@@ -117,7 +123,24 @@ export class Engine {
   private guideT = 0;
   private lastDrag = -10;
   private tween: { t: number; from: THREE.Vector3; ft: THREE.Vector3; to: THREE.Vector3; tt: THREE.Vector3 } | null = null;
-  watchUid: string | null = null;
+  followUid: string | null = null;
+  private anchors: LampAnchor[] = [];
+  private lampMesh!: THREE.InstancedMesh;
+  private lampN = 0;
+  private beamMesh!: THREE.InstancedMesh;
+  private beamN = 0;
+  private nightF = 0;
+  private incidents: Incident[] = [];
+  private dpsPool: DpsUnit[] = [];
+  private pendingInc: { uid: string; sev: number; fault: boolean }[] = [];
+  private ownerSnap: { rig: Rig; x: number; z: number; h: number; len: number; w: number; uid?: string; me: boolean }[] = [];
+  private smokeMesh!: THREE.InstancedMesh;
+  private smokeP: { life: number; max: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; flame: boolean }[] = [];
+  private smokeCur = 0;
+  private skidMesh!: THREE.InstancedMesh;
+  private skidP: { life: number; x: number; z: number; h: number }[] = [];
+  private skidCur = 0;
+  private screechT = 0;
   private hudT = 0;
   private fx: { t: number; load: boolean; done: () => void } | null = null;
   private fxMesh!: THREE.InstancedMesh;
@@ -157,8 +180,6 @@ export class Engine {
     on("keydown", (e) => {
       const el = e.target as HTMLElement;
       if (el.tagName === "INPUT" || el.tagName === "SELECT") return;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code) && el.tagName !== "BUTTON") e.preventDefault();
-      if (e.code === "KeyE" && !e.repeat) this.cb.onInteract();
       this.keys.add(e.code);
     });
     on("keyup", (e) => this.keys.delete(e.code));
@@ -259,12 +280,21 @@ export class Engine {
       const cruise = spec.kind === "car" ? (block ? 8.5 + (i % 5) * 0.7 : 16 + (i % 7) * 0.9)
         : spec.kind === "utility" ? (block ? 7.5 + (i % 5) * 0.5 : 13.5 + (i % 6) * 0.7)
         : (block ? 6.8 + (i % 5) * 0.5 : 11 + (i % 7) * 0.6);
-      const t: Traffic = { model: p.model, loop: p.loop, s: p.s, v: 5, base: Math.min(cruise, (spec.kmh / 3.6) * 0.8), rig, parked: p.loop < 0, pitch: 0, yieldAt: -9, accel: spec.accel, brake: spec.brake, off: (((i * 37) % 11) / 10 - 0.5) * 1.4, placed: false, ovt: 0, ovtCd: 0 };
+      const t: Traffic = { model: p.model, loop: p.loop, s: p.s, v: 5, base: Math.min(cruise, (spec.kmh / 3.6) * 0.8), rig, parked: p.loop < 0, pitch: 0, yieldAt: -9, accel: spec.accel, brake: spec.brake, off: (((i * 37) % 11) / 10 - 0.5) * 1.4, placed: false, ovt: 0, ovtCd: 0, crashed: 0, ind: 0, brakeLamp: 0, yawK: 0, rollK: 0, sigT: 0, skidAcc: 0 };
       if (t.parked) { rig.x = p.x; rig.z = p.z; rig.h = p.h; }
       else this.rings[p.loop].push(t);
       this.traffic.push(t);
     });
     this.rings.forEach((r) => r.sort((a, b) => a.s - b.s));
+    this.anchors = this.shapes.map((s) => {
+      let fz = -Infinity, bz = Infinity, hw = 0;
+      for (const b of s.body) { fz = Math.max(fz, b[2] + b[5] / 2); bz = Math.min(bz, b[2] - b[5] / 2); hw = Math.max(hw, Math.abs(b[0]) + b[3] / 2); }
+      let tw = hw, tbz = 0;
+      if (s.trailer) { tbz = Infinity; for (const b of s.trailer) { tbz = Math.min(tbz, b[2] - b[5] / 2); tw = Math.max(tw, Math.abs(b[0]) + b[3] / 2); } }
+      return { w: hw * 2, fz, bz, tw: tw * 2, tbz };
+    });
+    this.buildFxPools();
+    this.buildPolice();
     this.peds = new Pedestrians();
     this.scene.add(this.peds.mesh);
     // ограничения скорости в поворотах
@@ -283,7 +313,7 @@ export class Engine {
 
   private makeRig(model: number, info: { owner?: string; uid?: string }): Rig {
     const g = this.geo[model];
-    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN, lag: 0 };
+    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN, lag: 0, brake: 0, ind: 0, yawK: 0, rollK: 0, crashed: 0, tripStart: -1, prevV: 0, prevGap: 999, loading: false, loadEdge: false };
     for (const id of [rig.body, rig.trailer, rig.part]) if (id >= 0) this.pickInfo.set(id, { model, ...info, rig });
     return rig;
   }
@@ -294,14 +324,15 @@ export class Engine {
   /** Ставит машину и её детали в мир. partA - фаза подвижной детали */
   private placeRig(r: Rig, y: number, pitch: number, roll: number, partA: number, dt: number) {
     const s = this.shapes[r.model];
-    E.set(pitch, r.h, roll, "YXZ");
+    if (dt > 0) { const dk = Math.max(0, 1 - dt * 2.2); r.yawK *= dk; r.rollK *= Math.max(0, 1 - dt * 3); }
+    E.set(pitch, r.h + r.yawK, roll + r.rollK, "YXZ");
     M.compose(V.set(r.x, y, r.z), Q.setFromEuler(E), S1);
     this.batch.setMatrixAt(r.body, M);
     r.spin += (r.v * dt) / trafficSpec(r.model).r;
     let trailerM: THREE.Matrix4 | null = null;
     if (r.trailer >= 0) {
       const hx = r.x + Math.sin(r.h) * s.hitch, hz = r.z + Math.cos(r.h) * s.hitch;
-      E.set(0, r.th, roll * 0.5, "YXZ");
+      E.set(0, r.th + r.yawK * 0.5, roll * 0.5 + r.rollK * 0.5, "YXZ");
       M2.compose(V.set(hx, y, hz), Q.setFromEuler(E), S1);
       this.batch.setMatrixAt(r.trailer, M2);
       trailerM = M2;
@@ -333,7 +364,354 @@ export class Engine {
         this.wheelMesh.setMatrixAt(this.wheelN++, M3);
       }
     }
+    this.emitLamps(r);
   }
+
+  private static C_HEAD = new THREE.Color(1.9, 1.65, 1.05);
+  private static C_HEAD_DAY = new THREE.Color(0.62, 0.58, 0.45);
+  private static C_BRAKE = new THREE.Color(2.6, 0.16, 0.1);
+  private static C_TAIL = new THREE.Color(0.5, 0.06, 0.05);
+  private static C_IND = new THREE.Color(2.1, 0.95, 0.08);
+  private static C_IND_OFF = new THREE.Color(0.3, 0.15, 0.02);
+  private tmpCol = new THREE.Color();
+  /** Фары, стоп-сигналы, поворотники и лучи света ближайших машин (инстансинг) */
+  private emitLamps(r: Rig) {
+    const a = this.anchors[r.model];
+    if (!a || this.lampN > 2500) return;
+    const c = this.camera.position, dx = r.x - c.x, dz = r.z - c.z;
+    if (dx * dx + dz * dz > 340 * 340) return;
+    const hh = r.h + r.yawK, sh = Math.sin(hh), ch = Math.cos(hh);
+    // локальная точка (lx,lz) -> мировая; правая сторона машины = -X локально
+    const put = (lx: number, y: number, lz: number, col: THREE.Color, sx: number, sy: number) => {
+      if (this.lampN >= 2600) return;
+      E.set(0, hh, 0); Q.setFromEuler(E);
+      M.compose(V.set(r.x + lx * ch + lz * sh, y, r.z - lx * sh + lz * ch), Q, S1.set(sx, sy, 0.1));
+      this.lampMesh.setMatrixAt(this.lampN, M);
+      this.lampMesh.setColorAt(this.lampN, col);
+      this.lampN++;
+    };
+    const head = this.tmpCol.copy(Engine.C_HEAD_DAY).lerp(Engine.C_HEAD, r.v > 0.3 ? this.nightF : this.nightF * 0.35);
+    const brake = Engine.C_TAIL.clone().lerp(Engine.C_BRAKE, Math.min(1, r.brake));
+    const blink = (this.time * 1.45 + (r.model % 7) * 0.13 + (r.body % 5) * 0.07) % 1 < 0.45;
+    const indL = r.ind === 2 ? blink : r.ind === -1 ? blink : false; // -1: поворот налево (локально -X — сторона встречного потока при обгоне)
+    const indR = r.ind === 2 ? blink : r.ind === 1 ? blink : false;
+    const indCol = blink ? Engine.C_IND : Engine.C_IND_OFF;
+    const x1 = a.w * 0.34, x2 = a.tw * 0.36;
+    put(-x1, 0.92, a.fz + 0.07, head, 0.4, 0.26); put(x1, 0.92, a.fz + 0.07, head, 0.4, 0.26);
+    put(-x1, 0.95, a.bz - 0.07, brake, 0.42, 0.24); put(x1, 0.95, a.bz - 0.07, brake, 0.42, 0.24);
+    put(-x1 - 0.22, 0.92, a.fz + 0.05, r.ind < 0 || r.ind === 2 ? indCol : Engine.C_IND_OFF, 0.3, 0.22);
+    put(x1 + 0.22, 0.92, a.fz + 0.05, r.ind > 0 || r.ind === 2 ? indCol : Engine.C_IND_OFF, 0.3, 0.22);
+    put(-x1 - 0.22, 0.95, a.bz - 0.05, r.ind < 0 || r.ind === 2 ? indCol : Engine.C_IND_OFF, 0.3, 0.22);
+    put(x1 + 0.22, 0.95, a.bz - 0.05, r.ind > 0 || r.ind === 2 ? indCol : Engine.C_IND_OFF, 0.3, 0.22);
+    void indL; void indR;
+    if (r.trailer >= 0) {
+      const s2 = this.shapes[r.model];
+      const hx = r.x + sh * s2.hitch, hz = r.z + ch * s2.hitch, sth = Math.sin(r.th), cth = Math.cos(r.th);
+      const tput = (lx: number, col: THREE.Color, side: number) => {
+        if (this.lampN >= 2600) return;
+        E.set(0, r.th, 0); Q.setFromEuler(E);
+        M.compose(V.set(hx + lx * cth + a.tbz * sth, 0.95, hz - lx * sth + a.tbz * cth), Q, S1.set(0.42, 0.24, 0.1));
+        this.lampMesh.setMatrixAt(this.lampN, M);
+        this.lampMesh.setColorAt(this.lampN, col);
+        this.lampN++;
+        void side;
+      };
+      tput(-x2, brake, -1); tput(x2, brake, 1);
+    }
+    // луч света фар ночью
+    if (this.nightF > 0.22 && r.v > 0.3 && this.beamN < 680) {
+      E.set(0, hh, 0); Q.setFromEuler(E);
+      M.compose(V.set(r.x + sh * 9.5, 0.85, r.z + ch * 9.5), Q, S1.set(1, 1, 1));
+      this.beamMesh.setMatrixAt(this.beamN++, M);
+    }
+    S1.set(1, 1, 1);
+  }
+
+  /** Пулы дыма от ДТП и следов шин */
+  private buildFxPools() {
+    this.lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), 2600);
+    this.lampMesh.frustumCulled = false;
+    this.lampMesh.count = 0;
+    this.scene.add(this.lampMesh);
+    const cone = new THREE.CylinderGeometry(2.7, 0.35, 17, 12, 1, true);
+    cone.rotateX(Math.PI / 2);
+    cone.translate(0, 0, 8.5);
+    this.beamMesh = new THREE.InstancedMesh(cone, new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }), 680);
+    this.beamMesh.frustumCulled = false;
+    this.beamMesh.count = 0;
+    this.scene.add(this.beamMesh);
+    this.smokeMesh = new THREE.InstancedMesh(voxelGeometry([[0, -0.5, 0, 1, 1, 1, 0xffffff]], [], { bottom: true }), voxelMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), 260);
+    this.smokeMesh.frustumCulled = false;
+    this.smokeMesh.count = 260;
+    for (let i = 0; i < 260; i++) { this.smokeP.push({ life: 0, max: 1, x: 0, y: -10, z: 0, vx: 0, vy: 0, vz: 0, size: 1, flame: false }); this.smokeMesh.setColorAt(i, new THREE.Color(0x555a5e)); }
+    this.scene.add(this.smokeMesh);
+    this.skidMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.04, 3.2), new THREE.MeshBasicMaterial({ color: 0x141414, transparent: true, opacity: 0.32, depthWrite: false }), 320);
+    this.skidMesh.frustumCulled = false;
+    this.skidMesh.count = 320;
+    for (let i = 0; i < 320; i++) { this.skidP.push({ life: 0, x: 0, z: 0, h: 0 }); M.compose(V.set(0, -10, 0), Q.identity(), S1.set(0.001, 0.001, 0.001)); this.skidMesh.setMatrixAt(i, M); }
+    S1.set(1, 1, 1);
+    this.scene.add(this.skidMesh);
+  }
+  private spawnSmoke(x: number, y: number, z: number, flame: boolean) {
+    const p = this.smokeP[this.smokeCur];
+    this.smokeCur = (this.smokeCur + 1) % this.smokeP.length;
+    p.x = x; p.y = y; p.z = z; p.flame = flame;
+    p.vx = (Math.sin(this.time * 13 + this.smokeCur * 7) * 0.5); p.vz = Math.cos(this.time * 11 + this.smokeCur * 5) * 0.5;
+    p.vy = flame ? 3.2 : 1.6;
+    p.max = p.life = flame ? 0.7 : 2.6;
+    p.size = flame ? 0.8 : 1.1;
+    this.smokeMesh.setColorAt(this.smokeCur, flame ? new THREE.Color(2.2, 0.75, 0.12) : new THREE.Color(0.32, 0.33, 0.35));
+  }
+  private spawnSkid(x: number, z: number, h: number) {
+    const p = this.skidP[this.skidCur];
+    this.skidCur = (this.skidCur + 1) % this.skidP.length;
+    p.life = 26; p.x = x; p.z = z; p.h = h;
+  }
+  private updateFxPools(dt: number) {
+    for (let i = 0; i < this.smokeP.length; i++) {
+      const p = this.smokeP[i];
+      let sc = 0.001;
+      if (p.life > 0) {
+        p.life -= dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        const u = 1 - Math.max(0, p.life) / p.max;
+        sc = p.size * (0.6 + u * 2.4) * Math.min(1, Math.max(0, p.life) / p.max * 2.5);
+        E.set(0, this.time + i, 0); Q.setFromEuler(E);
+        M.compose(V.set(p.x, p.y, p.z), Q, S1.set(sc, sc, sc));
+      } else { M.compose(V.set(0, -20, 0), Q.identity(), S1.set(0.001, 0.001, 0.001)); }
+      this.smokeMesh.setMatrixAt(i, M);
+    }
+    S1.set(1, 1, 1);
+    if (this.smokeMesh.instanceColor) this.smokeMesh.instanceColor.needsUpdate = true;
+    this.smokeMesh.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < this.skidP.length; i++) {
+      const p = this.skidP[i];
+      if (p.life > 0) {
+        p.life -= dt;
+        E.set(0, p.h, 0); Q.setFromEuler(E);
+        M.compose(V.set(p.x, 0.07, p.z), Q, S1.set(1, 1, 1));
+      } else M.compose(V.set(0, -20, 0), Q.identity(), S1.set(0.001, 0.001, 0.001));
+      this.skidMesh.setMatrixAt(i, M);
+    }
+    S1.set(1, 1, 1);
+    this.skidMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Машины ДПС с мигалками, инспектор и конусы */
+  private buildPolice() {
+    for (let k = 0; k < 2; k++) {
+      const g = new THREE.Group();
+      const body: Box[] = [
+        [0, 0.55, 0, 1.85, 0.75, 4.5, 0xf2f2ee], [0, 0.95, 1.7, 1.8, 0.35, 1.1, 0xf2f2ee],
+        [0, 1.28, -0.1, 1.72, 0.52, 2.0, 0x35525f], [0, 1.62, -0.1, 1.66, 0.16, 1.9, 0xf2f2ee],
+        [-0.94, 0.62, 0, 0.06, 0.3, 4.4, 0x2456c8], [0.94, 0.62, 0, 0.06, 0.3, 4.4, 0x2456c8],
+        [0, 0.7, 2.26, 1.85, 0.3, 0.06, 0x2456c8], [0, 0.7, -2.26, 1.85, 0.3, 0.06, 0x2456c8],
+        [0, 1.78, -0.1, 1.3, 0.12, 0.5, 0x23272a],
+        [-0.62, 0.72, 2.26, 0.42, 0.24, 0.06, 0xfff0c2, 1], [0.62, 0.72, 2.26, 0.42, 0.24, 0.06, 0xfff0c2, 1],
+        [-0.62, 0.75, -2.26, 0.42, 0.22, 0.06, 0xc8302a, 0.7], [0.62, 0.75, -2.26, 0.42, 0.22, 0.06, 0xc8302a, 0.7],
+        [0, 0.28, 2.28, 1.9, 0.22, 0.1, 0x23272a], [0, 0.28, -2.28, 1.9, 0.22, 0.1, 0x23272a],
+        [0, 0.62, 2.3, 0.5, 0.16, 0.04, 0xf3f3ee],
+      ];
+      const bm = new THREE.Mesh(voxelGeometry(body, [], { bottom: true }), this.mat);
+      bm.castShadow = bm.receiveShadow = true;
+      g.add(bm);
+      const wheels: THREE.Mesh[] = [];
+      const wgeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+      wgeo.rotateZ(Math.PI / 2);
+      const wmat = new THREE.MeshLambertMaterial({ color: 0x23272a });
+      for (const [wx, wz] of [[-0.85, 1.45], [0.85, 1.45], [-0.85, -1.45], [0.85, -1.45]] as [number, number][]) {
+        const w = new THREE.Mesh(wgeo, wmat);
+        w.position.set(wx, 0.34, wz);
+        w.castShadow = true;
+        g.add(w); wheels.push(w);
+      }
+      const mkLamp = (color: number, x: number) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.44), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+        m.position.set(x, 1.95, -0.1);
+        g.add(m);
+        return m;
+      };
+      const red = mkLamp(0xff2222, -0.34), blue = mkLamp(0x2244ff, 0.34);
+      const light = new THREE.PointLight(0xff3344, 0, 70, 1.8);
+      light.position.set(0, 2.6, 0);
+      g.add(light);
+      // инспектор в светоотражающем жилете
+      const officer = new THREE.Group();
+      const ob: Box[] = [
+        [-0.11, 0.45, 0, 0.18, 0.9, 0.24, 0x1f2a44], [0.11, 0.45, 0, 0.18, 0.9, 0.24, 0x1f2a44],
+        [0, 1.18, 0, 0.54, 0.62, 0.32, 0xd8e021], [0, 1.22, 0.18, 0.5, 0.1, 0.04, 0xd8dde2],
+        [-0.36, 1.12, 0, 0.14, 0.58, 0.2, 0xc8cf1e], [0.36, 1.12, 0, 0.14, 0.58, 0.2, 0xc8cf1e],
+        [0, 1.7, 0, 0.34, 0.36, 0.34, 0xe8b48c], [0, 1.93, 0, 0.4, 0.13, 0.4, 0x2456c8], [0, 1.88, 0.24, 0.36, 0.05, 0.18, 0x2456c8],
+        [0, 1.45, 0.2, 0.2, 0.12, 0.06, 0x23272a],
+      ];
+      const om = new THREE.Mesh(voxelGeometry(ob, [], { bottom: true }), this.mat);
+      om.castShadow = true;
+      officer.add(om);
+      officer.visible = false;
+      this.scene.add(officer);
+      const cones = new THREE.Group();
+      const coneB: Box[] = [[0, 0.25, 0, 0.34, 0.5, 0.34, 0xe2641e], [0, 0.12, 0, 0.5, 0.1, 0.5, 0xe2641e], [0, 0.38, 0, 0.36, 0.1, 0.36, 0xf2f2ee]];
+      for (let i = 0; i < 3; i++) { const cm2 = new THREE.Mesh(voxelGeometry(coneB, [], { bottom: true }), this.mat); cm2.castShadow = true; cones.add(cm2); }
+      cones.visible = false;
+      this.scene.add(cones);
+      g.visible = false;
+      this.scene.add(g);
+      this.dpsPool.push({ g, red, blue, light, officer, cones, wheels, mode: "idle", path: null, s: 0, v: 0, x: 0, z: 0, h: 0, parkX: 0, parkZ: 0, parkH: 0, spin: 0 });
+    }
+  }
+
+  private sevOf(closing: number) { return closing > 15 ? 4 : closing > 10 ? 3 : closing > 6.5 ? 2 : 1; }
+
+  /** Регистрация ДТП: дым, звук по расстоянию, событие для штрафов, выезд ДПС */
+  private registerCrash(vehs: IncVeh[], x: number, z: number, h: number, sev: number) {
+    for (const v of vehs) if (v.me && v.uid) this.pendingInc.push({ uid: v.uid, sev, fault: v.fault });
+    const dc = Math.hypot(x - this.camera.position.x, z - this.camera.position.z);
+    if (dc < 260) sfx.crash((1 - dc / 260) * (0.5 + sev * 0.16));
+    this.cb.onIncident({ sev, mine: vehs.some((v) => v.me), dist: dc });
+    for (const v of vehs) if (v.rig.crashed > 0) {
+      const fx = v.rig.x + Math.sin(v.rig.h) * 2, fz = v.rig.z + Math.cos(v.rig.h) * 2;
+      for (let i = 0; i < 5; i++) this.spawnSmoke(fx, 1.2, fz, sev >= 3);
+    }
+    const near = this.incidents.find((i) => Math.hypot(i.x - x, i.z - z) < 20);
+    if (near) { near.vehs.push(...vehs); near.sev = Math.max(near.sev, sev); return; }
+    if (this.incidents.length >= 3) return;
+    this.incidents.push({ x, z, h, sev, t0: this.time, state: 0, dispatchAt: this.time + 4 + sev * 1.5 + ((Math.abs(x * 13 + z * 7) | 0) % 5), onsceneAt: 0, vehs: [...vehs], smokeT: 0, unit: null });
+  }
+
+  /** Столкновение двух машин трафика */
+  private crashPair(a: Traffic, b: Traffic, sev: number) {
+    const dur = 20 + sev * 9 + ((a.model * 3 + b.model) % 9);
+    for (const [t, sgn] of [[a, 1], [b, -1]] as [Traffic, number][]) {
+      t.crashed = dur; t.v = 0; t.ovt = 0;
+      t.yawK = sgn * (0.14 + sev * 0.11); t.rollK = (0.03 + sev * 0.018) * sgn;
+      t.rig.yawK = t.yawK; t.rig.rollK = t.rollK; t.rig.crashed = dur; t.rig.ind = 2; t.rig.brake = 1;
+    }
+    const A = a.rig, B = b.rig;
+    this.registerCrash([
+      { rig: A, t: a, me: false, fault: false }, { rig: B, t: b, me: false, fault: false },
+    ], (A.x + B.x) / 2, (A.z + B.z) / 2, Math.atan2(Math.sin(A.h) + Math.sin(B.h), Math.cos(A.h) + Math.cos(B.h)), sev);
+  }
+
+  /** Столкновение машины компании: виновник — тот, кто сзади (догнал) */
+  private ownerCrash(self: Rig, selfUid: string | undefined, selfMe: boolean, other: { rig: Rig; t?: Traffic; uid?: string; me: boolean }, speed: number) {
+    const sev = this.sevOf(speed * 1.4);
+    const dur = 18 + sev * 9;
+    const sgn = (self.model % 2 ? 1 : -1);
+    self.crashed = dur; self.yawK = sgn * (0.12 + sev * 0.1); self.rollK = 0.035 + sev * 0.02; self.ind = 2; self.brake = 1;
+    const vehs: IncVeh[] = [{ rig: self, uid: selfUid, me: selfMe, fault: true }];
+    if (other.t) {
+      other.t.crashed = dur; other.t.v = 0; other.t.yawK = -self.yawK; other.t.rollK = -self.rollK;
+      other.rig.yawK = other.t.yawK; other.rig.rollK = other.t.rollK; other.rig.crashed = dur; other.rig.ind = 2;
+      vehs.push({ rig: other.rig, t: other.t, me: false, fault: false });
+    } else {
+      other.rig.crashed = dur; other.rig.yawK = -self.yawK; other.rig.rollK = -self.rollK; other.rig.ind = 2;
+      vehs.push({ rig: other.rig, uid: other.uid, me: other.me, fault: false });
+    }
+    const mx = (self.x + other.rig.x) / 2, mz = (self.z + other.rig.z) / 2;
+    this.registerCrash(vehs, mx, mz, self.h, sev);
+  }
+
+  /** ДПС: выезд, мигалки, инспектор, конусы; потом уезд и возобновление движения */
+  private updateIncidents(dt: number) {
+    // дым/пламя из разбитых машин
+    for (const inc of this.incidents) {
+      inc.smokeT -= dt;
+      if (inc.smokeT <= 0 && inc.state < 3) {
+        inc.smokeT = inc.sev >= 3 && this.time - inc.t0 < 12 ? 0.09 : 0.22;
+        for (const v of inc.vehs) {
+          if (v.rig.crashed <= 0) continue;
+          const sp = trafficSpec(v.rig.model);
+          const fx = v.rig.x + Math.sin(v.rig.h) * sp.len * 0.28, fz = v.rig.z + Math.cos(v.rig.h) * sp.len * 0.28;
+          this.spawnSmoke(fx, 1.1, fz, inc.sev >= 3 && this.time - inc.t0 < 12);
+        }
+      }
+    }
+    for (let i = this.incidents.length - 1; i >= 0; i--) {
+      const inc = this.incidents[i];
+      if (inc.state === 0 && this.time >= inc.dispatchAt) {
+        const u = this.dpsPool.find((q) => q.mode === "idle");
+        if (!u) continue;
+        const bh = inc.h, bx = -Math.sin(bh), bz = -Math.cos(bh);
+        const sx = inc.x + bx * 115, sz = inc.z + bz * 115;
+        const ep = nearestEdge(inc.x, inc.z).p;
+        u.path = lanePath([[sx, sz], ep, [inc.x + bx * 10, inc.z + bz * 10]], false);
+        u.parkX = inc.x + bx * 10; u.parkZ = inc.z + bz * 10; u.parkH = bh;
+        u.s = 0; u.v = 6; u.mode = "arrive";
+        u.x = sx; u.z = sz; u.h = bh;
+        u.g.visible = true;
+        u.officer.visible = false; u.cones.visible = false;
+        inc.unit = u; inc.state = 1;
+      } else if (inc.state === 1 && inc.unit) {
+        const u = inc.unit, path = u.path!;
+        const left = path.len - u.s;
+        u.v += Math.min(10 * dt, (Math.min(26, 3 + left * 0.4) - u.v));
+        if (u.v < 0) u.v = 0;
+        u.s += u.v * dt;
+        u.spin += (u.v * dt) / 0.34;
+        const p = sample(path, u.s), p2 = sample(path, Math.min(path.len, u.s + 2)), p0 = sample(path, Math.max(0, u.s - 2));
+        u.x = p[0]; u.z = p[1];
+        if (Math.abs(p2[0] - p0[0]) + Math.abs(p2[1] - p0[1]) > 0.01) u.h = Math.atan2(p2[0] - p0[0], p2[1] - p0[1]);
+        if (u.s >= path.len - 1.2) {
+          u.x = u.parkX; u.z = u.parkZ; u.h = u.parkH; u.v = 0;
+          inc.state = 2; inc.onsceneAt = this.time;
+          const rh = inc.h, rx = Math.cos(rh), rz = -Math.sin(rh);
+          u.officer.position.set(inc.x + rx * 3.2, 0, inc.z + rz * 3.2);
+          u.officer.rotation.y = rh + Math.PI;
+          u.officer.visible = true;
+          u.cones.children.forEach((cm2, ci) => {
+            const fx = Math.sin(rh), fz = Math.cos(rh), offs: [number, number][] = [[7, 0], [3, 3.4], [-6, 2.4]];
+            cm2.position.set(inc.x + fx * offs[ci][0] + rx * offs[ci][1], 0, inc.z + fz * offs[ci][0] + rz * offs[ci][1]);
+          });
+          u.cones.visible = true;
+        }
+        u.g.position.set(u.x, 0.05, u.z);
+        u.g.rotation.y = u.h;
+        for (const w of u.wheels) w.rotation.x = u.spin;
+      } else if (inc.state === 2 && inc.unit) {
+        if (this.time - inc.onsceneAt > 16 + inc.sev * 7) {
+          inc.state = 3;
+          const u = inc.unit;
+          u.mode = "leave"; u.v = 4;
+          u.officer.visible = false; u.cones.visible = false;
+          for (const v of inc.vehs) { if (v.t) v.t.crashed = Math.max(0, Math.min(v.t.crashed, 4)); }
+          inc.unit = null;
+          // машина ДПС доезжает и прячется через служебный таймер ниже
+          this.retireDps.push({ u, until: this.time + 14 });
+        }
+      }
+      if (inc.state === 3) this.incidents.splice(i, 1);
+    }
+    // уезжающие машины ДПС
+    for (let i = this.retireDps.length - 1; i >= 0; i--) {
+      const r = this.retireDps[i], u = r.u;
+      u.v = Math.min(20, u.v + 6 * dt);
+      u.x += Math.sin(u.h) * u.v * dt; u.z += Math.cos(u.h) * u.v * dt;
+      u.spin += (u.v * dt) / 0.34;
+      u.g.position.set(u.x, 0.05, u.z);
+      u.g.rotation.y = u.h;
+      for (const w of u.wheels) w.rotation.x = u.spin;
+      if (this.time >= r.until || Math.abs(u.x) > BOUND || Math.abs(u.z) > BOUND) {
+        u.g.visible = false; u.mode = "idle"; u.light.intensity = 0;
+        this.retireDps.splice(i, 1);
+      }
+    }
+    // мигалки и сирена по ближайшей активной машине ДПС
+    let sirenL = 0;
+    for (const u of this.dpsPool) {
+      const on = u.mode === "arrive" || u.mode === "park" || u.mode === "leave";
+      if (!on) { u.light.intensity = 0; continue; }
+      const phase = (this.time * 2.4) % 1 < 0.5;
+      (u.red.material as THREE.MeshBasicMaterial).color.setRGB(phase ? 3.2 : 0.3, phase ? 0.25 : 0.06, phase ? 0.2 : 0.1);
+      (u.blue.material as THREE.MeshBasicMaterial).color.setRGB(phase ? 0.15 : 0.3, phase ? 0.3 : 0.35, phase ? 0.7 : 3.0);
+      u.light.color.setHex(phase ? 0xff3344 : 0x3355ff);
+      u.light.intensity = 130;
+      const d = Math.hypot(u.x - this.camera.position.x, u.z - this.camera.position.z);
+      sirenL = Math.max(sirenL, Math.max(0, 1 - d / 230));
+      u.mode = u.mode === "arrive" && u.v < 0.1 ? "park" : u.mode;
+    }
+    sfx.siren(sirenL);
+  }
+  private retireDps: { u: DpsUnit; until: number }[] = [];
 
   private buildMarkers() {
     const mk = (b: Box[]) => new THREE.Mesh(voxelGeometry(b, [], { bottom: true }), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
@@ -497,30 +875,23 @@ export class Engine {
   now() { return Date.now() + this.timeOffset; }
 
   setMe(id: string, s: GameState, pose?: Pose | null) {
-    const first = !this.me, changed = this.me && this.me.active !== s.active, moved = this.me && this.me.seat !== s.seat;
+    const first = !this.me, moved = this.me && this.me.seat !== s.seat;
+    const jobChanged = !!s.job && this.me?.job?.uid !== s.job.uid;
     this.me = s;
     this.updateOwner({ id, seat: s.seat, online: true, pose: null, state: { company: s.company, base: s.base, fleet: s.fleet, active: s.active, loaded: s.job?.stage === "deliver" } }, true);
-    if (first && pose && Math.abs(pose.x) + Math.abs(pose.z) > 0) { this.drive.x = pose.x; this.drive.z = pose.z; this.drive.h = this.drive.th = pose.h; this.snap(); }
-    else if (first || changed || moved) this.toBase();
+    if (s.job && !this.followUid) this.followUid = s.job.uid;
+    if (moved) this.followUid = s.job?.uid ?? s.active;
+    if (first && pose && Math.abs(pose.x) + Math.abs(pose.z) > 0) { this.drive.x = pose.x; this.drive.z = pose.z; this.drive.h = this.drive.th = pose.h; }
+    if (first || moved) this.snapFollow();
+    else if (jobChanged && this.mode === "follow" && !this.followUid) this.snapFollow();
   }
-  toBase() {
+  private snapFollow() {
+    if (this.mode !== "follow") return;
+    const r = this.followRig();
     const b = STOPS["b" + (this.me?.seat ?? 0)];
-    Object.assign(this.drive, { x: b.x, z: b.z - 4, h: 0, v: 0, th: 0, steer: 0 });
-    this.snap();
-  }
-  /** Вытащить машину на ближайшую полосу */
-  unstick() {
-    const d = this.drive, { e, p } = nearestEdge(d.x, d.z), [a, b] = EDGES[e], dx = NODES[b][0] - NODES[a][0], dz = NODES[b][1] - NODES[a][1], l = Math.hypot(dx, dz);
-    const h = Math.atan2(dx, dz);
-    Object.assign(d, { x: p[0] - (dz / l) * LANE, z: p[1] + (dx / l) * LANE, h, th: h, v: 0, steer: 0 });
-    this.snap();
-  }
-  private snap() {
-    if (this.mode === "drive") {
-      const d = this.drive;
-      this.controls.target.set(d.x, 2, d.z);
-      this.camera.position.set(d.x - Math.sin(d.h + 0.35) * 25, 12, d.z - Math.cos(d.h + 0.35) * 25);
-    }
+    const x = r && (r.x || r.z) ? r.x : b.x, z = r && (r.x || r.z) ? r.z : b.z - 4, h = r ? r.h : 0;
+    this.controls.target.set(x, 2, z);
+    this.camera.position.set(x - Math.sin(h + 0.35) * 25, 12, z - Math.cos(h + 0.35) * 25);
   }
   setPlayers(list: RemotePlayer[]) {
     const keep = new Set(list.map((p) => p.id));
@@ -569,37 +940,47 @@ export class Engine {
 
   setMode(m: Mode) {
     this.mode = m;
-    if (m !== "watch") this.watchUid = null;
-    this.controls.enablePan = m !== "drive" && m !== "watch";
+    this.controls.enablePan = m !== "follow";
     this.controls.autoRotate = m === "base";
     this.controls.autoRotateSpeed = 0.35;
     const seat = this.me?.seat ?? 0;
     const tt = new THREE.Vector3(), to = new THREE.Vector3();
     if (m === "base") { tt.set(BASE_X[seat], 3, BASE_Z); to.set(BASE_X[seat] + 42, 46, BASE_Z + 74); }
     else if (m === "map") { tt.set(0, 0, -20); const k = this.camera.aspect < 1 ? 1.6 : 1; to.set(0, 820 * k, 560 * k); }
-    else if (m === "watch") { const r = this.watchedRig(); if (r) { tt.set(r.x, 2, r.z); to.set(r.x - Math.sin(r.h + 0.6) * 26, 13, r.z - Math.cos(r.h + 0.6) * 26); } else { const d = this.drive; tt.set(d.x, 2, d.z); to.set(d.x - Math.sin(d.h + 0.35) * 25, 12, d.z - Math.cos(d.h + 0.35) * 25); } }
-    else { const d = this.drive; tt.set(d.x, 2, d.z); to.set(d.x - Math.sin(d.h + 0.35) * 25, 12, d.z - Math.cos(d.h + 0.35) * 25); }
+    else {
+      const r = this.followRig();
+      const b = STOPS["b" + seat];
+      const x = r && (r.x || r.z) ? r.x : b.x, z = r && (r.x || r.z) ? r.z : b.z - 4, h = r ? r.h : 0;
+      tt.set(x, 2, z); to.set(x - Math.sin(h + 0.5) * 26, 12.5, z - Math.cos(h + 0.5) * 26);
+    }
     this.tween = { t: 0, from: this.camera.position.clone(), ft: this.controls.target.clone(), to, tt };
   }
-  /** Реестр наблюдаемой машины (слежка за водителем) */
-  watchedRig() {
-    if (!this.watchUid || !this.me) return null;
-    const o = [...this.owners.values()].find((q) => q.me);
-    return o?.rigs.get(this.watchUid) ?? null;
+  private meOwner() { return [...this.owners.values()].find((q) => q.me) ?? null; }
+  /** Машина под наблюдением: выбранная следящая, иначе машина заказа, иначе активная */
+  followRig(): Rig | null {
+    const o = this.meOwner();
+    if (!o || !this.me) return null;
+    const uid = this.followUid ?? this.me.job?.uid ?? this.me.active;
+    return o.rigs.get(uid) ?? o.rigs.get(this.me.active) ?? null;
   }
-  /** Включить слежку за машиной водителя: камера следует за ней, руль отключён */
-  watchTruck(uid: string) {
-    this.watchUid = uid;
-    this.setMode("watch");
-    this.watchUid = uid; // setMode чистит watchUid только для других режимов
+  /** Включить следящую камеру за машиной */
+  followTruck(uid: string) {
+    this.followUid = uid;
+    this.setMode("follow");
   }
-  setWatch(uid: string | null) {
-    this.watchUid = uid;
-    if (!uid && this.mode === "watch") this.mode = "drive";
+  /** Машина вашего текущего заказа (ведёт бот) */
+  jobRig(): Rig | null {
+    if (!this.me?.job) return null;
+    return this.meOwner()?.rigs.get(this.me.job.uid) ?? null;
   }
+  /** Задержка рейса бота из-за пробок/ДТП, мс — уходит на сервер для честного расчёта сроков */
+  jobLagMs() { const r = this.jobRig(); return r ? Math.round(r.lag * 1000) : 0; }
+  /** События ДТП с моими машинами для сервера (штрафы/повреждения) */
+  takeIncidents() { const out = this.pendingInc; this.pendingInc = []; return out; }
+  /** Поза наблюдаемой машины для синка/мини-карты */
+  followPose() { const r = this.followRig(); return r ? { x: r.x, z: r.z, h: r.h, v: r.v } : { x: this.drive.x, z: this.drive.z, h: this.drive.h, v: 0 }; }
   /** Показать точку на карте */
   focus(x: number, z: number, d = 60) {
-    this.watchUid = null;
     this.mode = "map";
     this.controls.enablePan = true;
     this.controls.autoRotate = false;
@@ -621,8 +1002,8 @@ export class Engine {
     for (const o of this.owners.values()) for (const t of o.state.fleet) {
       const r = o.rigs.get(t.uid);
       if (!r) continue;
-      const act = t.uid === o.state.active;
-      if (act || t.trip) out.push({ x: r.x, z: r.z, color: SEAT_COLOR[o.seat], big: act, me: act && o.me });
+      const act = t.uid === o.state.active, job = o.me && this.me?.job?.uid === t.uid;
+      if (act || t.trip || job) out.push({ x: r.x, z: r.z, color: SEAT_COLOR[o.seat], big: act || job, me: (act || job) && o.me });
     }
     return out;
   }
@@ -661,161 +1042,129 @@ export class Engine {
   private step(dt: number) {
     this.frame++;
     this.wheelN = 0;
+    this.lampN = 0;
+    this.beamN = 0;
     this.actors.length = 0;
-    if (this.me && !this.activeTruck()?.driver) this.physics(dt); // активная машина у водителя — ведёт он, не локальная физика
     this.updateOwners(dt);
     this.updateTraffic(dt);
+    this.updateIncidents(dt);
+    this.updateFxPools(dt);
     this.peds?.update(dt, this.camera.position.x, this.camera.position.z);
     this.wheelMesh.count = this.wheelN;
     this.wheelMesh.instanceMatrix.needsUpdate = true;
+    this.lampMesh.count = this.lampN;
+    this.lampMesh.instanceMatrix.needsUpdate = true;
+    if (this.lampMesh.instanceColor) this.lampMesh.instanceColor.needsUpdate = true;
+    this.beamMesh.count = this.beamN;
+    this.beamMesh.instanceMatrix.needsUpdate = true;
+    (this.beamMesh.material as THREE.MeshBasicMaterial).opacity = 0.09 * this.nightF;
     for (const f of this.movers) f(this.time, dt);
     this.updateGuide(dt);
     this.updateFx(dt);
     this.updateCamera(dt);
     this.updateLight();
-    // звук: гул двигателя, клаксон (B), сигнал заднего хода
-    const drv = this.mode === "drive" && !!this.me && !this.fx;
-    const thr = drv && (this.keys.has("KeyW") || this.keys.has("ArrowUp") || this.input.gas > 0) ? 1 : drv && this.drive.v > 0.5 ? 0.4 : 0;
-    sfx.engine(drv ? this.drive.v : 0, thr, drv);
+    // поза наблюдаемой машины: общий снимок для HUD, мини-карты и автосейва
+    const fr = this.followRig();
+    if (fr) Object.assign(this.drive, { x: fr.x, z: fr.z, h: fr.h, th: fr.th, v: fr.v, steer: fr.steer });
+    // звук: двигатель наблюдаемой машины, клаксон (B)
+    const drv = this.mode === "follow" && !!fr && !this.fx;
+    const thr = !fr || fr.v < 0.4 ? 0.25 : fr.brake > 0.5 ? 0.15 : 0.8;
+    sfx.engine(drv && fr ? fr.v : 0, drv ? thr : 0, drv);
     sfx.horn(drv && this.keys.has("KeyB"));
-    if (drv && this.drive.v < -0.5) { this.revT -= dt; if (this.revT <= 0) { this.revT = 0.75; sfx.reverseBeep(); } } else this.revT = 0.4;
     if ((this.hudT -= dt) <= 0) { this.hudT = 0.12; this.emitHud(); }
   }
 
-  private blocked(x: number, z: number, r: number) {
-    if (Math.abs(x) > BOUND || Math.abs(z) > BOUND || heightAt(Math.floor(x / 20) * 20 + 10, Math.floor(z / 20) * 20 + 10) !== 0 || x < -640) return true;
-    const a = this.solids.get(Math.floor(x / 32) + "," + Math.floor(z / 32));
-    return !!a?.some((s) => x > s.x0 - r && x < s.x1 + r && z > s.z0 - r && z < s.z1 + r);
-  }
-
-  private activeTruck(): Truck | undefined { return this.me?.fleet.find((t) => t.uid === this.me!.active); }
   private offroad = false;
-  private revT = 0;
-
-  private physics(dt: number) {
-    const d = this.drive, t = this.activeTruck();
-    if (!t) return;
-    const m = MODELS[t.model], st = truckStats(t), L = m.body.l;
-    const k = this.keys, driving = this.mode === "drive" && !this.fx;
-    const has = (...c: string[]) => c.some((q) => k.has(q));
-    let gas = driving ? (has("KeyW", "ArrowUp") ? 1 : 0) - (has("KeyS", "ArrowDown") ? 1 : 0) || this.input.gas : 0;
-    const steer = driving ? (has("KeyA", "ArrowLeft") ? 1 : 0) - (has("KeyD", "ArrowRight") ? 1 : 0) || this.input.steer : 0;
-    const brake = has("Space") || this.input.brake || !driving;
-    this.offroad = nearestEdge(d.x, d.z).d > ROAD / 2 + 2 && !this.paved(d.x, d.z);
-    const loaded = this.me?.job?.stage === "deliver";
-    let max = st.speed * (this.offroad ? 0.45 : 1);
-    if (t.fuel <= 0) max = Math.min(max, 6);
-    if (brake) gas = 0;
-    const v0 = d.v;
-    if (brake) d.v -= Math.sign(d.v) * Math.min(Math.abs(d.v), 14 * dt);
-    else if (gas > 0) d.v += d.v < 0 ? 12 * dt : st.accel * (loaded ? 0.75 : 1) * Math.max(0, 1 - (d.v / max) ** 2) * dt * gas;
-    else if (gas < 0) d.v = d.v > 0.5 ? d.v - 13 * dt : Math.max(-6, d.v - 4 * dt);
-    else d.v -= Math.sign(d.v) * Math.min(Math.abs(d.v), 1.4 * dt);
-    if (d.v > max) d.v = Math.max(max, d.v - 9 * dt);
-    d.steer += clamp(steer - d.steer, -4 * dt, 4 * dt);
-    const yaw = (d.v * Math.tan((d.steer * 0.62) / (1 + Math.abs(d.v) * 0.075))) / (L * 0.6);
-    const nh = d.h + yaw * dt, nx = d.x + Math.sin(nh) * d.v * dt, nz = d.z + Math.cos(nh) * d.v * dt;
-    const f = L / 2 - 0.4, r = m.body.w * 0.42;
-    let hit = false;
-    for (const q of [f, 0, -f]) if (this.blocked(nx + Math.sin(nh) * q, nz + Math.cos(nh) * q, r) && !this.blocked(d.x + Math.sin(d.h) * q, d.z + Math.cos(d.h) * q, r)) hit = true;
-    // столкновения с трафиком
-    for (const a of this.traffic) {
-      const R = a.rig, dx = R.x - nx, dz = R.z - nz;
-      if (dx * dx + dz * dz > 400) continue;
-      const bs = trafficSpec(a.model), s = Math.sin(R.h), c = Math.cos(R.h);
-      for (const q of [f, -f]) {
-        const px = nx + Math.sin(nh) * q - R.x, pz = nz + Math.cos(nh) * q - R.z;
-        const lz = px * s + pz * c, lx = px * c - pz * s;
-        const inside = Math.abs(lz) < bs.len / 2 + 0.2 && Math.abs(lx) < bs.w / 2 + r;
-        const away = (q > 0 ? 1 : -1) * d.v <= 0;
-        if (inside && !away) { hit = true; a.v = 0; }
-      }
-    }
-    // столкновения с грузовиками компании и других игроков
-    for (const o of this.owners.values()) for (const [uid, R] of o.rigs) {
-      if (o.me && uid === this.me!.active) continue;
-      const dx = R.x - nx, dz = R.z - nz;
-      if (dx * dx + dz * dz > 500) continue;
-      const bs = trafficSpec(R.model), s2 = Math.sin(R.h), c2 = Math.cos(R.h);
-      for (const q of [f, -f]) {
-        const px = nx + Math.sin(nh) * q - R.x, pz = nz + Math.cos(nh) * q - R.z;
-        const lz = px * s2 + pz * c2, lx = px * c2 - pz * s2;
-        const inside = Math.abs(lz) < bs.len / 2 + 0.2 && Math.abs(lx) < bs.w / 2 + r;
-        const away = (q > 0 ? 1 : -1) * d.v <= 0;
-        if (inside && !away) hit = true;
-      }
-    }
-    if (hit) {
-      const hard = Math.abs(d.v) > 3.5;
-      d.v = Math.abs(d.v) > 0.6 ? -Math.sign(d.v) * Math.min(3, Math.abs(d.v) * 0.35) : 0;
-      if (hard) { this.hits++; this.cb.onHit(); sfx.hit(); }
-    } else {
-      this.meters += Math.hypot(nx - d.x, nz - d.z);
-      d.x = nx; d.z = nz; d.h = nh;
-    }
-    if (m.body.trailer) {
-      d.th += ((d.v * Math.sin(d.h - d.th)) / (m.body.trailer - 2.4)) * dt;
-      d.th = d.h - clamp(wrap(d.h - d.th), -1.15, 1.15);
-    } else d.th = d.h;
-    d.pitch = lerp(d.pitch, clamp(-(d.v - v0) / Math.max(dt, 0.001) * 0.0035, -0.03, 0.04), Math.min(1, dt * 6));
-    d.roll = lerp(d.roll, clamp(yaw * d.v * 0.006, -0.05, 0.05), Math.min(1, dt * 5));
-  }
-
-  private paved(x: number, z: number) {
-    if (Math.abs(z - BASE_Z) < 34 && BASE_X.some((b) => Math.abs(x - b) < BASE_W / 2)) return true;
-    return Object.values(STOPS).some((s) => Math.abs(x - s.x) < 25 && Math.abs(z - s.z) < 40) || CITIES.some((c) => Math.abs(x - c.x) < 170 && Math.abs(z - c.z) < 170);
-  }
 
   private updateOwners(dt: number) {
     const now = this.now();
+    const snap: { rig: Rig; x: number; z: number; h: number; len: number; w: number; uid?: string; me: boolean }[] = [];
     for (const o of this.owners.values()) {
       let slot = 0;
       const b = STOPS["b" + o.seat];
       for (const t of o.state.fleet) {
         const r = o.rigs.get(t.uid)!, B = MODELS[t.model].body, L = B.l;
-        const active = t.uid === o.state.active;
         let pitch = 0, roll = 0, part = 0, y = 0.05;
         this.batch.setVisibleAt(r.body, true);
-        if (active && o.me && !t.driver) {
-          const d = this.drive;
-          Object.assign(r, { x: d.x, z: d.z, h: d.h, th: d.th, v: d.v });
-          pitch = d.pitch; roll = d.roll;
-          y += Math.sin(this.time * 31) * 0.006 + (this.offroad ? Math.abs(d.v) * 0.004 * Math.sin(this.time * 17) : 0);
-          if (this.fx) part = this.fx.load ? 0.12 : Math.sin(Math.min(1, this.fx.t / 2.2) * Math.PI);
-          this.actors.push({ x: d.x, z: d.z });
-        } else if (active && o.pose && (o.pose.x || o.pose.z) && !t.driver) {
-          const p = o.pose, k = Math.min(1, dt * 3.2);
-          const px = p.x + Math.sin(p.h) * p.v * 0.5, pz = p.z + Math.cos(p.h) * p.v * 0.5;
-          if (Math.hypot(px - r.x, pz - r.z) > 60) { r.x = px; r.z = pz; r.h = r.th = p.h; }
-          const ox = r.x, oz = r.z;
-          r.x = lerp(r.x, px, k); r.z = lerp(r.z, pz, k); r.h += wrap(p.h - r.h) * k;
-          r.v = (Math.hypot(r.x - ox, r.z - oz) / Math.max(dt, 0.001)) * (p.v < 0 ? -1 : 1);
-          r.th = r.h - clamp(wrap(r.h - (r.th + ((r.v * Math.sin(r.h - r.th)) / ((B.trailer ?? 6) - 2)) * dt)), -1.1, 1.1);
-          this.actors.push({ x: r.x, z: r.z });
-        } else if (t.trip) {
-          // рейс водителя: позиция по времени сервера, одинаковая у всех игроков
-          const tr = t.trip, path = tripPath(tr.from, tr.to), u = clamp((now - tr.start - r.lag * 1000) / tr.dur, 0, 1);
+        if (t.trip) {
+          // рейс бота: позиция по времени сервера, одинаковая у всех игроков
+          const tr = t.trip, path = tripPath(tr.from, tr.to);
+          if (tr.start !== r.tripStart) { r.tripStart = tr.start; r.lag = 0; r.prevGap = 999; r.prevV = 0; }
+          const u = clamp((now - tr.start - r.lag * 1000) / tr.dur, 0, 1);
           const e = 0.04, w = u < e ? (u * u) / (2 * e) : u > 1 - e ? 1 - e - ((1 - u) * (1 - u)) / (2 * e) : u - e / 2;
           const s = (w / (1 - e)) * path.len;
           const A = sample(path, s + L * 0.33), C = sample(path, s - L * 0.33);
           const h = Math.atan2(A[0] - C[0], A[1] - C[1]);
           if (s + L * 0.33 < path.len) r.h = Math.hypot(A[0] - C[0], A[1] - C[1]) > 0.5 ? h : r.h;
-          // объезд попутного трафика
-          let want = 0, blocked = false;
           const fx = Math.sin(r.h), fz = Math.cos(r.h);
-          for (const a of this.traffic) { const dx = a.rig.x - r.x, dz = a.rig.z - r.z; if (dx * dx + dz * dz < 1200) { const lo = dx * fx + dz * fz, la = -dx * fz + dz * fx - r.shift; if (Math.cos(a.rig.h - r.h) > 0.7 && Math.abs(la) < 3.4 && lo > -4 && lo < L + 9) { want = 2.1; a.yieldAt = this.time; if (lo < L * 0.5 + 7 && Math.abs(la) < 2.4) blocked = true; } } }
-          // не проезжаем сквозь трафик: копим локальную задержку, пока впереди тесно
-          r.lag = clamp(r.lag + (blocked ? dt * 0.85 : -dt * 0.7), 0, tr.dur * 0.3);
+          // препятствие впереди: трафик, машины компаний (снимок прошлого кадра), ДПС
+          let gapMin = 999, minLa = 0, obsT: Traffic | undefined, obsRig: Rig | undefined, obsUid: string | undefined, obsMe = false;
+          const consider = (x: number, z: number, hh: number, len: number, la: number) => {
+            const dx = x - r.x, dz = z - r.z;
+            if (Math.cos(hh - r.h) < 0.55) return;
+            const lo = dx * fx + dz * fz, g = lo - (L * 0.5 + len * 0.5);
+            if (g < gapMin) { gapMin = g; minLa = la; }
+          };
+          for (const a of this.traffic) {
+            const dx = a.rig.x - r.x, dz = a.rig.z - r.z;
+            if (dx * dx + dz * dz > 2500) continue;
+            const la = -dx * fz + dz * fx - r.shift;
+            if (Math.abs(la) < 3.4) { const g0 = gapMin; consider(a.rig.x, a.rig.z, a.rig.h, trafficSpec(a.model).len, la); if (gapMin < g0) { obsT = a; obsRig = a.rig; obsUid = undefined; obsMe = false; } }
+          }
+          for (const q of this.ownerSnap) {
+            if (q.rig === r) continue;
+            const dx = q.x - r.x, dz = q.z - r.z;
+            if (dx * dx + dz * dz > 2500) continue;
+            const la = -dx * fz + dz * fx - r.shift;
+            if (Math.abs(la) < 3.4) { const g0 = gapMin; consider(q.x, q.z, q.h, q.len, la); if (gapMin < g0) { obsT = undefined; obsRig = q.rig; obsUid = q.uid; obsMe = q.me; } }
+          }
+          for (const du of this.dpsPool) {
+            if (du.mode === "idle") continue;
+            const dx = du.x - r.x, dz = du.z - r.z;
+            if (dx * dx + dz * dz > 2500) continue;
+            const la = -dx * fz + dz * fx - r.shift;
+            if (Math.abs(la) < 3.4) consider(du.x, du.z, du.h, 4.6, la);
+          }
+          // объезд/truck logic: смещаемся, только если впереди попутная машина не вплотную
+          let want = 0;
+          if (gapMin < 999 && gapMin > 2.5 && gapMin < L * 0.5 + 12 && Math.abs(minLa) < 3.2) want = 2.1;
+          const blocked = gapMin < L * 0.5 + 6 && Math.abs(minLa) < 2.8;
+          const hardStop = gapMin < 1.3 && Math.abs(minLa) < 2.8;
+          if (r.crashed > 0) r.crashed -= dt;
+          const prevV = r.prevV;
+          if (r.crashed > 0) {
+            r.lag += dt; // разбитая машина стоит на месте (u заморожен задержкой)
+          } else if (hardStop) {
+            r.lag += dt;
+            if (r.prevGap >= 1.3 && prevV > 6.5 && obsRig) {
+              this.ownerCrash(r, t.uid, o.me, { rig: obsRig, t: obsT, uid: obsUid, me: obsMe }, prevV);
+              r.brake = 1;
+            }
+          } else if (blocked) {
+            r.lag += dt * 0.85; // копим задержку, пока впереди тесно
+          } else {
+            r.lag -= dt * 0.7;
+          }
+          if (t.fuel <= 0 && r.crashed <= 0) r.lag += dt * 0.45; // бак пуст: едва ползёт
+          const lagCap = tr.dur * ((r.crashed > 0 || t.fuel <= 0) ? 0.95 : 0.35);
+          r.lag = clamp(r.lag, 0, lagCap);
           r.shift = lerp(r.shift, want, Math.min(1, dt * 1.6));
+          r.ind = r.crashed > 0 ? 2 : want - r.shift > 0.3 ? 1 : want - r.shift < -0.3 ? -1 : 0;
           const nx = (A[0] + C[0]) / 2 + fz * r.shift, nz = (A[1] + C[1]) / 2 - fx * r.shift;
           r.v = Math.min(30, Math.hypot(nx - r.x, nz - r.z) / Math.max(dt, 0.001));
+          const dec = (prevV - r.v) / Math.max(dt, 0.001);
+          r.brake = lerp(r.brake, r.crashed > 0 || hardStop ? 1 : blocked ? Math.max(0.7, clamp(dec / 6, 0, 1)) : clamp(dec / 6, 0, 1), Math.min(1, dt * 9));
+          r.prevV = r.v; r.prevGap = gapMin;
           r.x = nx; r.z = nz;
+          y += Math.sin(this.time * 31) * 0.004 * Math.min(1, r.v / 10);
           // створки открыты в начале и в конце рейса (погрузка/разгрузка)
           const dw = Math.min(0.05, 7000 / tr.dur);
           if (u < dw) part = Math.sin((u / dw) * Math.PI);
           else if (u > 1 - dw) part = Math.sin(((1 - u) / dw) * Math.PI);
+          r.loading = r.v < 1.2 && (u < dw || u > 1 - dw) && r.crashed <= 0;
+          if (r.loading && !r.loadEdge && o.me && this.me?.job?.uid === t.uid && !this.fx) this.playLoad(this.me.job.stage === "pickup", () => {});
+          r.loadEdge = r.loading;
           if (B.trailer) { const hx = r.x + fx * this.shapes[t.model].hitch, hz = r.z + fz * this.shapes[t.model].hitch, T = sample(path, s - L / 2 - B.trailer + 2); r.th = Math.atan2(hx - T[0] - fz * r.shift, hz - T[1] + fx * r.shift); }
-          this.actors.push({ x: r.x, z: r.z });
         } else {
           // стоит на базе
           const col = slot % 9, row = Math.floor(slot / 9);
@@ -824,11 +1173,19 @@ export class Engine {
           if (col === 4) { r.x += 0; r.z -= 5; }
           this.batch.setVisibleAt(r.body, slot < 18);
           slot++;
+          r.brake = 0; r.ind = 0; r.crashed = 0; r.yawK = 0; r.rollK = 0; r.loading = false; r.shift = 0; r.lag = 0;
         }
         this.placeRig(r, y, pitch, roll, part, dt);
+        this.actors.push({ x: r.x, z: r.z });
+        snap.push({ rig: r, x: r.x, z: r.z, h: r.h, len: L + (B.trailer ?? 0), w: B.w, uid: o.me ? t.uid : undefined, me: o.me });
       }
-      if (o.label) { const r = o.rigs.get(o.state.active); o.label.visible = !!r && o.online && this.mode !== "map"; if (r) o.label.position.set(r.x, 6, r.z); }
+      if (o.label) {
+        const lr = o.rigs.get(o.state.fleet.find((q) => q.trip)?.uid ?? o.state.active);
+        o.label.visible = !!lr && o.online && this.mode !== "map";
+        if (lr) o.label.position.set(lr.x, 6, lr.z);
+      }
     }
+    this.ownerSnap = snap;
   }
 
   private updateTraffic(dt: number) {
@@ -837,6 +1194,13 @@ export class Engine {
       const path = LOOPS[li].path, lim = this.limits[li];
       for (let i = 0; i < ring.length; i++, gi++) {
         const a = ring[i], spec = trafficSpec(a.model), r = a.rig, lead = ring[(i + 1) % ring.length], leadLen = trafficSpec(lead.model).len;
+        if (a.crashed > 0) {
+          a.crashed -= dt; a.v = 0; a.ind = 2; a.brakeLamp = 1;
+          r.ind = 2; r.brake = 1; r.v = 0;
+          a.pitch = lerp(a.pitch, 0, Math.min(1, dt * 4));
+          this.placeRig(r, 0.05 + Math.sin(this.time * 23 + i) * 0.006, a.pitch, 0, 0, dt);
+          continue;
+        }
         let gap = lead === a ? 999 : ((lead.s - a.s + path.len) % path.len) - leadLen;
         const f1 = Math.sin(r.h), f2 = Math.cos(r.h);
         let agap = 999;
@@ -846,7 +1210,7 @@ export class Engine {
         }
         // обгон: быстрый уходит влево, когда полоса свободна и нет встречных
         a.ovtCd -= dt;
-        if (!a.ovt && LOOPS[li].kind === "tour" && a.ovtCd <= 0 && lead !== a && gap < 18 && gap > 0.5 && a.v > lead.v + 0.7 && this.laneClear(r, -3.2)) a.ovt = 1;
+        if (!a.ovt && LOOPS[li].kind === "tour" && a.ovtCd <= 0 && lead !== a && gap < 18 && gap > 0.5 && a.v > lead.v + 0.7 && this.laneClear(r, -3.2) && !this.oncomingClose(r)) { a.ovt = 1; a.sigT = 0.5; }
         if (a.ovt === 1 && !this.laneClear(r, -3.2, 24)) a.ovt = 3;
         let effGap = gap;
         if (a.ovt === 1 || a.ovt === 2) {
@@ -859,9 +1223,20 @@ export class Engine {
         // дистанция зависит от скорости: чем быстрее едем, тем раньше тормозим
         want = Math.min(want, Math.max(0, (effGap - (2 + a.v * 0.45)) * 0.6));
         want = Math.min(want, Math.max(0, (agap - (2 + a.v * 0.45)) * 0.6));
+        for (const inc of this.incidents) {
+          if (inc.state >= 3) continue;
+          const dx = inc.x - r.x, dz = inc.z - r.z, ahead = dx * f1 + dz * f2, lat = -dx * f2 + dz * f1;
+          if (ahead > -2 && ahead < 38 && Math.abs(lat) < 4.4) want = Math.min(want, Math.max(0, (ahead - 10) * 0.45));
+        }
         const ac = clamp(want - a.v, -a.brake * dt, a.accel * dt);
+        const dec = -ac / Math.max(dt, 0.001);
+        a.brakeLamp = lerp(a.brakeLamp, clamp(dec / 5, 0, 1), Math.min(1, dt * 10));
+        if (a.v < 0.08 && gap < 7) a.brakeLamp = 1;
+        if (dec > 4.4 && a.v > 9 && this.time > this.screechT && Math.hypot(r.x - this.camera.position.x, r.z - this.camera.position.z) < 175) { sfx.screech(); this.screechT = this.time + 0.45; }
+        if (dec > 4 && a.v > 7) { a.skidAcc += a.v * dt; while (a.skidAcc > 3) { a.skidAcc -= 3; this.spawnSkid(r.x - Math.sin(r.h) * spec.len * 0.3, r.z - Math.cos(r.h) * spec.len * 0.3, r.h); } } else a.skidAcc = 0;
         a.v = Math.max(0, a.v + ac);
         a.s = (a.s + a.v * dt) % path.len;
+        if (gap < 0.2 && lead !== a && a.crashed <= 0 && lead.crashed <= 0 && a.v - lead.v > 3.2) this.crashPair(a, lead, this.sevOf(a.v - lead.v));
         a.pitch = lerp(a.pitch, clamp((-ac / dt) * 0.004, -0.02, 0.03), Math.min(1, dt * 5));
         const at = (s: number) => sample(path, ((s % path.len) + path.len) % path.len);
         const A = at(a.s - spec.len * 0.17), C = at(a.s - spec.len * 0.83);
@@ -876,7 +1251,11 @@ export class Engine {
         let wantShift = this.time - a.yieldAt < 0.4 ? 1.6 : 0;
         if (a.ovt === 1 || a.ovt === 2) wantShift = -3.1;
         if (a.ovt === 3) { wantShift = 0; if (Math.abs(r.shift) < 0.35) { a.ovt = 0; a.ovtCd = 3 + (i % 4); } }
-        r.shift = lerp(r.shift, wantShift, Math.min(1, dt * 1.7));
+        if (a.ovt === 1 && a.sigT > 0) { a.sigT -= dt; wantShift = 0; }
+        if (a.ovt === 1 && a.sigT <= 0 && this.oncomingClose(r)) a.ovt = 3;
+        r.shift = lerp(r.shift, wantShift, Math.min(1, dt * 1.45));
+        a.ind = a.sigT > 0 && a.ovt === 1 ? -1 : wantShift - r.shift > 0.3 ? 1 : wantShift - r.shift < -0.3 ? -1 : 0;
+        r.ind = a.ind; r.brake = a.brakeLamp;
         const lat = a.off + r.shift;
         r.x -= Math.cos(r.h) * lat;
         r.z += Math.sin(r.h) * lat;
@@ -917,8 +1296,15 @@ export class Engine {
                 const pl = LOOPS[trail.loop].path.len;
                 trail.s = (((trail.s - ov * 0.7) % pl) + pl) % pl;
                 if (trail.ovt === 1) trail.ovt = 3;
+              } else if (a.crashed > 0 || b.crashed > 0) {
+                const mov = a.crashed > 0 ? b : a;
+                mov.v = 0; if (mov.ovt) mov.ovt = 3;
+                const pl = LOOPS[mov.loop].path.len; mov.s = (((mov.s - ov) % pl) + pl) % pl;
               } else {
-                for (const t of [a, b]) { t.v *= 0.35; if (t.ovt) t.ovt = 3; const pl = LOOPS[t.loop].path.len; t.s = (((t.s - ov * 0.4) % pl) + pl) % pl; }
+                const cosd = Math.cos(A.h - B.h);
+                const closing = cosd < -0.6 ? a.v + b.v : Math.max(a.v, b.v) * 0.75;
+                if (closing > 4.5) this.crashPair(a, b, this.sevOf(closing));
+                else for (const t of [a, b]) { t.v *= 0.35; if (t.ovt) t.ovt = 3; const pl = LOOPS[t.loop].path.len; t.s = (((t.s - ov * 0.4) % pl) + pl) % pl; }
               }
             }
           }
@@ -946,11 +1332,31 @@ export class Engine {
     for (const q of this.actors) if (blocked(q.x, q.z)) return false;
     return true;
   }
+  /** Есть ли встречная машина в полосе обгона на опасной дистанции */
+  private oncomingClose(r: Rig) {
+    const fx = Math.sin(r.h), fz = Math.cos(r.h);
+    for (const b of this.traffic) {
+      if (b.parked || b.rig === r) continue;
+      const dx = b.rig.x - r.x, dz = b.rig.z - r.z;
+      if (dx * dx + dz * dz > 3600) continue;
+      if (Math.cos(b.rig.h - r.h) > -0.55) continue;
+      const lo = dx * fx + dz * fz, la = -dx * fz + dz * fx;
+      if (lo > -6 && lo < 58 && Math.abs(la + 3.2) < 5.4) return true;
+    }
+    for (const q of this.actors) {
+      const dx = q.x - r.x, dz = q.z - r.z;
+      if (dx * dx + dz * dz > 3600) continue;
+      const lo = dx * fx + dz * fz, la = -dx * fz + dz * fx;
+      if (lo > -6 && lo < 58 && Math.abs(la + 3.2) < 5.4) return true;
+    }
+    return false;
+  }
 
   private updateGuide(dt: number) {
-    const to = this.targetStop(), d = this.drive;
-    this.marker.visible = !!to;
-    if (!to) { this.guide = null; this.guideTo = ""; this.chevrons.count = 0; return; }
+    const to = this.targetStop();
+    const d = this.jobRig() ?? this.followRig();
+    this.marker.visible = !!to && !!d;
+    if (!to || !d) { this.guide = null; this.guideTo = ""; this.chevrons.count = 0; return; }
     const st = STOPS[to];
     this.marker.position.set(st.x, 0, st.z);
     this.guideT -= dt;
@@ -974,7 +1380,9 @@ export class Engine {
     const f = this.fx;
     if (!f) { this.fxMesh.count = 0; return; }
     f.t += dt;
-    const d = this.drive, t = this.activeTruck(), B = MODELS[t?.model ?? 0].body;
+    const d = this.jobRig() ?? this.followRig();
+    if (!d) { this.fxMesh.count = 0; return; }
+    const t = this.me?.fleet.find((q) => q.uid === (this.me?.job?.uid ?? this.me?.active)), B = MODELS[t?.model ?? d.model].body;
     const back = -B.l / 2 - (B.trailer ? B.trailer - 1.8 : 0);
     const h = B.trailer ? d.th : d.h, bx = d.x + Math.sin(h) * back, bz = d.z + Math.cos(h) * back;
     this.fxMesh.count = 8;
@@ -991,7 +1399,7 @@ export class Engine {
   }
 
   private updateCamera(dt: number) {
-    const c = this.controls, d = this.drive;
+    const c = this.controls;
     if (this.tween) {
       const w = this.tween;
       w.t = Math.min(1, w.t + dt / 1.3);
@@ -999,29 +1407,18 @@ export class Engine {
       c.target.lerpVectors(w.ft, w.tt, k);
       this.camera.position.lerpVectors(w.from, w.to, k);
       if (w.t >= 1) this.tween = null;
-    } else if (this.mode === "watch") {
-      const r = this.watchedRig();
+    } else if (this.mode === "follow") {
+      const r = this.followRig();
       if (r) {
         const dx = r.x - c.target.x, dz = r.z - c.target.z;
         c.target.x += dx; c.target.z += dz;
         this.camera.position.x += dx; this.camera.position.z += dz;
         if (this.time - this.lastDrag > 2.5 && Math.abs(r.v) > 2) {
           const ox = this.camera.position.x - r.x, oz = this.camera.position.z - r.z;
-          const a = wrap(r.h + Math.PI - Math.atan2(ox, oz)) * Math.min(1, dt * 1.2), s = Math.sin(a), k = Math.cos(a);
+          const a = wrap(r.h + Math.PI - Math.atan2(ox, oz)) * Math.min(1, dt * 1.3), s = Math.sin(a), k = Math.cos(a);
           this.camera.position.x = r.x + ox * k + oz * s;
           this.camera.position.z = r.z + oz * k - ox * s;
         }
-      }
-    } else if (this.mode === "drive" && this.me) {
-      const dx = d.x - c.target.x, dz = d.z - c.target.z;
-      c.target.x += dx; c.target.z += dz;
-      this.camera.position.x += dx; this.camera.position.z += dz;
-      if (this.time - this.lastDrag > 2.5 && Math.abs(d.v) > 2) {
-        // мягко заходим за машину
-        const ox = this.camera.position.x - d.x, oz = this.camera.position.z - d.z;
-        const a = wrap((d.v < 0 ? d.h : d.h) + Math.PI - Math.atan2(ox, oz)) * Math.min(1, dt * 1.5), s = Math.sin(a), k = Math.cos(a);
-        this.camera.position.x = d.x + ox * k + oz * s;
-        this.camera.position.z = d.z + oz * k - ox * s;
       }
     }
     c.target.y = clamp(c.target.y, 0, 60);
@@ -1059,6 +1456,7 @@ export class Engine {
     mix(1, this.sun.color); mix(2, this.hemi.color); mix(3, this.hemi.groundColor);
     this.sun.intensity = lerp(K[i][2], K[i + 1][2], k);
     const night = lerp(K[i][3], K[i + 1][3], k);
+    this.nightF = night;
     uNight.value = 0.1 + night * 0.9;
     this.hemi.intensity = 1.8 + night * 0.5;
     const a = day < 0.8 ? (day / 0.8) * Math.PI : ((day - 0.8) / 0.2) * Math.PI;
@@ -1072,12 +1470,14 @@ export class Engine {
   }
 
   private emitHud() {
-    const d = this.drive, to = this.targetStop(), s = to ? STOPS[to] : null, me = this.me;
+    const fr = this.followRig(), jr = this.jobRig(), me = this.me;
+    const to = this.targetStop(), s = to ? STOPS[to] : null;
     this.cb.onHud({
-      speed: Math.abs(d.v) * 3.6, x: d.x, z: d.z, h: d.h, offroad: this.offroad,
-      dist: s && this.guide ? Math.max(0, this.guide.len - Math.hypot(d.x - this.guideAt[0], d.z - this.guideAt[1])) : null,
-      atStop: !!s && Math.hypot(s.x - d.x, s.z - d.z) < 14 && Math.abs(d.v) < 1.2,
-      service: !!me && atService(me, d.x, d.z), fuel: !!me && atFuel(me, d.x, d.z),
+      speed: Math.abs(fr?.v ?? 0) * 3.6, x: fr?.x ?? 0, z: fr?.z ?? 0, h: fr?.h ?? 0, offroad: false,
+      dist: s && jr && this.guide ? Math.max(0, this.guide.len - Math.hypot(jr.x - this.guideAt[0], jr.z - this.guideAt[1])) : null,
+      atStop: !!s && !!jr && Math.hypot(s.x - jr.x, s.z - jr.z) < 14 && Math.abs(jr.v) < 1.2,
+      loading: !!jr?.loading,
+      service: !!me && !!jr && atService(me, jr.x, jr.z), fuel: !!me && !!jr && atFuel(me, jr.x, jr.z),
     });
   }
 

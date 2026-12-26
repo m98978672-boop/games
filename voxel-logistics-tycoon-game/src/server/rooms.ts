@@ -15,7 +15,7 @@ export function join(input: { token?: string; company?: string; room?: string; l
   return usePg() ? pg.join(input) : memory.join(input);
 }
 
-export function sync(token: string, body: { pose?: Partial<Pose>; meters?: number; hits?: number }) {
+export function sync(token: string, body: { pose?: Partial<Pose>; meters?: number; hits?: number; jobLag?: number; inc?: { uid: string; sev: number; fault: boolean }[] }) {
   return usePg() ? pg.sync(token, body) : memory.sync(token, body);
 }
 

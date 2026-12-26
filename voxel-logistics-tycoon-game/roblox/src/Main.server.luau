@@ -23,6 +23,9 @@ Act.Parent = remotes
 local StateEv = Instance.new("RemoteEvent")
 StateEv.Name = "State"
 StateEv.Parent = remotes
+local SyncEv = Instance.new("RemoteEvent")
+SyncEv.Name = "Sync"
+SyncEv.Parent = remotes
 remotes.Parent = RS
 
 local store
@@ -139,93 +142,6 @@ local function sendAll()
 	end
 end
 
-local function removeTruck(c)
-	if c.truck then c.truck.model:Destroy() end
-	c.truck = nil
-end
-
-local function spawnTruck(p, c, at)
-	removeTruck(c)
-	local t = Rules.find(c.s.fleet, "uid", c.s.active)
-	if not t then return end
-	local m = Data.MODELS[t.model]
-	local rig = B.vehicle(t.model, false)
-	local root, model = rig.root, rig.model
-	model.Name = "Truck_" .. p.UserId
-	model:SetAttribute("Model", t.model)
-	-- невидимый корпус для столкновений
-	local hull = Instance.new("Part")
-	hull.Name = "Hull"
-	hull.Transparency = 1
-	hull.CastShadow = false
-	hull.Size = Vector3.new(m.w * S * 0.9, 4, m.l * S * 0.96)
-	hull.CustomPhysicalProperties = PhysicalProperties.new(0.6, 0, 0.1, 100, 100)
-	local hw = Instance.new("Weld")
-	hw.Part0, hw.Part1, hw.C0 = root, hull, CFrame.new(0, 3.6, 0)
-	hw.Parent = hull
-	hull.Parent = model
-	-- сиденье смотрит в -Z, а машина в +Z, поэтому разворот
-	local seat = Instance.new("VehicleSeat")
-	seat.Name = "Seat"
-	seat.Transparency = 1
-	seat.Size = Vector3.new(2, 0.6, 2)
-	seat.HeadsUpDisplay = false
-	seat.CanCollide = false
-	seat.Massless = true
-	seat.MaxSpeed = 0
-	seat.Torque = 0
-	local sw = Instance.new("Weld")
-	sw.Part0, sw.Part1 = root, seat
-	sw.C0 = CFrame.new(-m.w * S * 0.18, if m.w > 1.6 then 3.4 else 2.6, m.l * S * 0.3) * CFrame.Angles(0, math.pi, 0)
-	sw.Parent = seat
-	seat.Parent = model
-	local att = Instance.new("Attachment")
-	att.Parent = root
-	local lv = Instance.new("LinearVelocity")
-	lv.Name = "Move"
-	lv.Attachment0 = att
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.VectorVelocity = Vector3.zero
-	lv.Parent = root
-	local ao = Instance.new("AlignOrientation")
-	ao.Name = "Turn"
-	ao.Mode = Enum.OrientationAlignmentMode.OneAttachment
-	ao.Attachment0 = att
-	ao.Responsiveness = 45
-	ao.Parent = root
-	local b = Data.STOPS["b" .. c.seat]
-	local cf = at or CFrame.new(b.x * S, 0.2, (b.z - 4) * S)
-	model:PivotTo(cf)
-	model.Parent = workspace
-	local mass = root.AssemblyMass
-	lv.MaxForce = mass * 1500
-	ao.MaxTorque = mass * 60000
-	ao.CFrame = cf.Rotation
-	c.truck, c.last, c.speed = rig, cf.Position, 0
-	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
-		local hum = seat.Occupant
-		if not hum then return end
-		if Players:GetPlayerFromCharacter(hum.Parent) ~= p then
-			task.defer(function() hum.Sit = false end) -- чужую машину занять нельзя
-		elseif root:CanSetNetworkOwnership() then
-			root:SetNetworkOwner(p)
-		end
-	end)
-end
-
-local function sit(p, c)
-	local ch = p.Character
-	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
-	local seat = c.truck and c.truck.model:FindFirstChild("Seat")
-	if not hum or not seat then return end
-	hum.Sit = false
-	task.wait(0.1)
-	if ch.Parent and seat.Parent then
-		ch:PivotTo(seat.CFrame + Vector3.new(0, 3, 0))
-		seat:Sit(hum)
-	end
-end
-
 local function save(p, c)
 	if not store then return end
 	local ok, err = pcall(function() store:SetAsync("u" .. p.UserId, c.s) end)
@@ -246,7 +162,7 @@ local function join(p)
 		p:Kick("На сервере уже 5 компаний. Зайдите на другой сервер.")
 		return
 	end
-	local c = { seat = seat, hits = 0, busy = 0, speed = 0 }
+	local c = { seat = seat, busy = 0, incAt = {}, x = Data.STOPS["b" .. seat].x, z = Data.STOPS["b" .. seat].z }
 	companies[p] = c -- место занято до конца загрузки
 	local now = workspace:GetServerTimeNow()
 	c.s = Rules.newGame(seat, p.DisplayName, now)
@@ -257,6 +173,7 @@ local function join(p)
 			c.s = saved
 			c.s.company = p.DisplayName
 			Rules.reseat(c.s, seat)
+			Rules.migrate(c.s)
 		elseif not ok then
 			c.noSave = true -- не затираем прогресс, если загрузка сорвалась
 			warn("Загрузка не удалась, прогресс этой сессии не сохранится:", saved)
@@ -286,18 +203,14 @@ local function join(p)
 	p:LoadCharacter()
 	if companies[p] ~= c then return end
 	Rules.settle(c.s, workspace:GetServerTimeNow())
-	spawnTruck(p, c)
 	c.ready = true
 	sendAll()
-	task.wait(1)
-	if companies[p] == c then sit(p, c) end
 end
 
 local function leave(p)
 	local c = companies[p]
 	if not c then return end
 	companies[p] = nil
-	removeTruck(c)
 	drawBase(c.seat, nil)
 	if c.ready and not c.noSave then
 		Rules.settle(c.s, workspace:GetServerTimeNow())
@@ -323,22 +236,30 @@ game:BindToClose(function()
 	while n > 0 and os.clock() - t < 25 do task.wait() end
 end)
 
---- Ближайшая точка на правой полосе дороги
-local function onRoad(q)
-	local best, bd = nil, math.huge
-	q = Vector3.new(q.X, 0, q.Z)
-	for _, e in Data.EDGES do
-		local u, v = Vector3.new(e[1], 0, e[2]) * S, Vector3.new(e[3], 0, e[4]) * S
-		local d = v - u
-		local pt = u + d * math.clamp((q - u):Dot(d) / d:Dot(d), 0, 1)
-		local r = (pt - q).Magnitude
-		if r < bd then
-			bd = r
-			best = CFrame.new(pt + Vector3.new(-d.Z, 0, d.X).Unit * 3.1 * S + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, math.atan2(d.X, d.Z), 0)
+-- Клиент сообщает позицию наблюдаемой машины, задержку бота (lag) и свои ДТП
+SyncEv.OnServerEvent:Connect(function(p, data)
+	local c = companies[p]
+	if not c or not c.ready or type(data) ~= "table" then return end
+	local now = workspace:GetServerTimeNow()
+	Rules.settle(c.s, now)
+	if type(data.x) == "number" then c.x = math.clamp(data.x, -1500, 1500) end
+	if type(data.z) == "number" then c.z = math.clamp(data.z, -1500, 1500) end
+	if c.s.job then
+		local tk = Rules.find(c.s.fleet, "uid", c.s.job.uid)
+		if tk and tk.trip then tk.trip.lag = math.clamp(tonumber(data.jobLag) or 0, 0, 1800) end
+	end
+	if type(data.inc) == "table" then
+		for _, inc in data.inc do
+			if type(inc) == "table" and type(inc.uid) == "string" and #inc.uid < 24 then
+				local last = c.incAt[inc.uid] or -9
+				if os.clock() - last > 1.5 then
+					c.incAt[inc.uid] = os.clock()
+					Rules.incident(c.s, inc.uid, tonumber(inc.sev) or 1, inc.fault == true, now)
+				end
+			end
 		end
 	end
-	return best
-end
+end)
 
 Act.OnServerInvoke = function(p, a)
 	local c = companies[p]
@@ -346,31 +267,13 @@ Act.OnServerInvoke = function(p, a)
 	if os.clock() - c.busy < 0.1 then return { error = "Слишком быстро" } end
 	c.busy = os.clock()
 	local now = workspace:GetServerTimeNow()
-	if a.type == "recover" then
-		-- с грузом на ближайшую дорогу, пустым на базу
-		local at = if c.s.job and c.s.job.stage == "deliver" and c.truck then onRoad(c.truck.root.Position) else nil
-		spawnTruck(p, c, at)
-		task.spawn(sit, p, c)
-		return { ok = if at then "Машина на дороге" else "Машина на базе" }
-	end
-	-- координаты берём только с сервера
-	local root = c.truck and c.truck.root
-	local pos = if root then root.Position else Vector3.zero
-	local clean = { type = a.type, x = pos.X / S, z = pos.Z / S, model = tonumber(a.model) }
+	Rules.settle(c.s, now)
+	local clean = { type = a.type, x = c.x, z = c.z, model = tonumber(a.model) }
 	for _, k in { "uid", "id", "key" } do
 		if type(a[k]) == "string" and #a[k] < 24 then clean[k] = a[k] end
 	end
-	if (a.type == "pickup" or a.type == "deliver") and root and root.AssemblyLinearVelocity.Magnitude > 8 then return { error = "Сначала остановитесь" } end
-	Rules.settle(c.s, now)
 	local err, ok = Rules.apply(c.s, clean, now)
-	if not err then
-		if a.type == "select" then
-			spawnTruck(p, c)
-			task.spawn(sit, p, c)
-		elseif a.type == "base" then
-			task.spawn(drawBase, c.seat, c.s.base)
-		end
-	end
+	if not err and a.type == "base" then task.spawn(drawBase, c.seat, c.s.base) end
 	sendAll()
 	return { error = err, ok = ok }
 end
@@ -380,16 +283,6 @@ task.spawn(buildWorld)
 -- ---------- такт сервера ----------
 local acc, saveAt = 0, os.clock() + 90
 RunService.Heartbeat:Connect(function(dt)
-	for _, c in companies do
-		if c.truck and c.truck.root.Parent then
-			local v = c.truck.root.AssemblyLinearVelocity.Magnitude / S
-			if c.speed - v > 5 and (c.hitAt or 0) < os.clock() then
-				c.hits += 1
-				c.hitAt = os.clock() + 0.7
-			end
-			c.speed = v
-		end
-	end
 	acc += dt
 	if acc < 1 then return end
 	acc = 0
@@ -398,13 +291,6 @@ RunService.Heartbeat:Connect(function(dt)
 	for p, c in companies do
 		if not c.ready then continue end
 		Rules.settle(c.s, now)
-		if c.truck and c.truck.root.Parent then
-			local q = c.truck.root.Position
-			local d = (Vector3.new(q.X, 0, q.Z) - Vector3.new(c.last.X, 0, c.last.Z)).Magnitude / S
-			if d < 90 then Rules.drive(c.s, d, c.hits) end
-			c.last, c.hits = q, 0
-			if q.Y < -40 then spawnTruck(p, c) end
-		end
 		p.leaderstats["Деньги"].Value = c.s.money
 		p.leaderstats["Уровень"].Value = Rules.level(c.s.xp)
 	end

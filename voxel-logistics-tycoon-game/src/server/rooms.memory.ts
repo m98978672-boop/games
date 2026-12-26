@@ -4,7 +4,7 @@
 // DATABASE_URL. Вся мультиплеерная логика общая — правила в @/game/rules.
 // Данные сбрасываются при перезапуске сервера.
 import { randomBytes, randomUUID } from "crypto";
-import { apply, drive, newGame, restoreSave, settle, type Action, type GameState } from "@/game/rules";
+import { apply, incident, newGame, restoreSave, settle, type Action, type GameState } from "@/game/rules";
 import { isLang } from "@/game/i18n";
 import type { Pose } from "@/db/schema";
 
@@ -148,9 +148,19 @@ function withPlayer<T>(token: string, fn: (s: GameState, now: number, last: numb
   return { me, state: s, now, out };
 }
 
-export async function sync(token: string, body: { pose?: Partial<Pose>; meters?: number; hits?: number }) {
-  const r = withPlayer(token, (s, now, last) => {
-    drive(s, num(body.meters), num(body.hits), now - last);
+
+/** События от клиента: задержка рейса бота (пробки/ДТП) и ДТП с машинами игрока */
+function applyBotReport(s: GameState, body: { jobLag?: number; inc?: { uid: string; sev: number; fault: boolean }[] }, now: number) {
+  if (typeof body.jobLag === "number" && s.job) {
+    const t = s.fleet.find((q) => q.uid === s.job!.uid);
+    if (t?.trip) t.trip.lagMs = Math.max(t.trip.lagMs ?? 0, Math.min(1_800_000, Math.round(body.jobLag)));
+  }
+  if (Array.isArray(body.inc)) for (const i of body.inc) if (i && typeof i.uid === "string" && typeof i.sev === "number") incident(s, i.uid, i.sev, !!i.fault, now);
+}
+
+export async function sync(token: string, body: { pose?: Partial<Pose>; meters?: number; hits?: number; jobLag?: number; inc?: { uid: string; sev: number; fault: boolean }[] }) {
+  const r = withPlayer(token, (s, now) => {
+    applyBotReport(s, body, now);
     const p = body.pose;
     return { pose: p ? { x: num(p.x), z: num(p.z), h: num(p.h), v: num(p.v) } : undefined, out: null };
   });

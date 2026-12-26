@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Engine, Hud, Mode, Pick3D } from "@/game/engine";
 import { sfx } from "@/game/sound";
 import { MODELS, PASSENGER_MODELS } from "@/game/catalog";
@@ -42,8 +42,8 @@ export default function Game() {
   const canvas = useRef<HTMLCanvasElement>(null), engine = useRef<Engine | null>(null);
   const [load, setLoad] = useState({ p: 0, text: "" }), [fatal, setFatal] = useState("");
   const [state, setState] = useState<GameState | null>(null), [players, setPlayers] = useState<PublicPlayer[]>([]);
-  const [room, setRoom] = useState(""), [tab, setTab] = useState<Tab | null>(null), [mode, setModeS] = useState<Mode>("drive");
-  const [hud, setHud] = useState<Hud | null>(null), [busy, setBusy] = useState(false), [working, setWorking] = useState(false);
+  const [room, setRoom] = useState(""), [tab, setTab] = useState<Tab | null>(null), [mode, setModeS] = useState<Mode>("follow");
+  const [hud, setHud] = useState<Hud | null>(null), [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad?: boolean; id: number } | null>(null), [offline, setOffline] = useState(false);
   const [muted, setMuted] = useState(sfx.muted);
   const toggleMute = useCallback(() => { setMuted((m) => { sfx.setMuted(!m); return !m; }); }, []);
@@ -59,7 +59,7 @@ export default function Game() {
   useEffect(() => { try { if (!localStorage.getItem("ct-tut-done")) setTut(0); } catch { setTut(0); } }, []);
   const finishTut = useCallback(() => { try { localStorage.setItem("ct-tut-done", "1"); } catch { /* noop */ } setTut(null); }, []);
   const openTutorial = useCallback(() => { try { localStorage.removeItem("ct-tut-done"); } catch { /* noop */ } setTut(0); }, []);
-  const token = useRef(""), meId = useRef(""), lastNow = useRef(0), stateRef = useRef<GameState | null>(null), hudRef = useRef<Hud | null>(null), busyRef = useRef(false), lastSaveAt = useRef(0);
+  const token = useRef(""), meId = useRef(""), lastNow = useRef(0), stateRef = useRef<GameState | null>(null), hudRef = useRef<Hud | null>(null), busyRef = useRef(false), lastSaveAt = useRef(0), followUidRef = useRef<string | null>(null);
 
   // автосейв: состояние и позиция в localStorage (восстановится на сервере, даже если тот перезапустился)
   const saveNow = useCallback((st: GameState, pose?: PoseLike | null, force = false) => {
@@ -89,6 +89,15 @@ export default function Game() {
     setClock(now);
     const e = engine.current;
     if (e) { e.timeOffset = now - Date.now(); e.setMe(meId.current, s, pose); }
+    if (s.job?.uid) {
+      const cur = followUidRef.current;
+      const curTruck = cur ? s.fleet.find((q) => q.uid === cur) : undefined;
+      if (!cur || (curTruck && !curTruck.trip && cur !== s.job.uid)) {
+        followUidRef.current = s.job.uid;
+        setFollowUid(s.job.uid);
+        if (e?.mode === "follow") e.followTruck(s.job.uid);
+      }
+    }
     saveNow(s, pose);
   }, [saveNow]);
 
@@ -123,44 +132,29 @@ export default function Game() {
     if (token.current) void act({ type: "lang", lang: next });
   }, [act]);
 
-  const [watchUid, setWatchUid] = useState<string | null>(null);
-  const startWatch = useCallback((uid: string) => {
-    setWatchUid(uid);
+  const [followUid, setFollowUid] = useState<string | null>(null);
+  const startFollow = useCallback((uid: string) => {
+    followUidRef.current = uid;
+    setFollowUid(uid);
     setTab(null);
-    engine.current?.watchTruck(uid);
-    setModeS("watch");
+    engine.current?.followTruck(uid);
+    setModeS("follow");
   }, []);
   const setMode = useCallback((m: Mode) => {
-    const st = stateRef.current;
-    if (m === "watch") {
-      const target = watchUid ?? st?.fleet.find((t) => t.driver)?.uid ?? st?.active;
-      if (target) { startWatch(target); return; }
-    }
-    if (m === "drive") {
-      const at = st?.fleet.find((t) => t.uid === st.active);
-      if (at?.driver) { startWatch(at.uid); return; } // машиной уже ведёт водитель — смотрим, а не рулим
+    if (m === "follow") {
+      const st = stateRef.current;
+      const target = followUidRef.current ?? st?.job?.uid ?? st?.active;
+      if (target) { startFollow(target); return; }
     }
     setModeS(m); engine.current?.setMode(m);
-    if (m !== "watch") setWatchUid(null);
-  }, [startWatch, watchUid]);
-  // вернуть руль себе: снять водителя с машины и сесть за неё
-  const takeOver = useCallback(async (uid: string, driverId: string) => {
-    await act({ type: "assign", id: driverId, uid: null });
-    await act({ type: "select", uid });
-    setWatchUid(null);
-    engine.current?.setWatch(null);
-    setMode("drive");
-  }, [act, setMode]);
-
-  const interact = useCallback(() => {
-    const e = engine.current, s = stateRef.current, h = hudRef.current;
-    if (!e || !s?.job || !h?.atStop || e.busy) return;
-    const loading = s.job.stage === "pickup";
-    setWorking(true);
-    e.playLoad(loading, async () => { await act({ type: loading ? "pickup" : "deliver", x: e.drive.x, z: e.drive.z }); setWorking(false); });
-  }, [act]);
-  const interactRef = useRef(interact);
-  useEffect(() => { interactRef.current = interact; }, [interact]);
+  }, [startFollow]);
+  const cycleFollow = useCallback((dir: number) => {
+    const st = stateRef.current;
+    if (!st?.fleet.length) return;
+    const cur = followUidRef.current ?? st.job?.uid ?? st.active;
+    const i = Math.max(0, st.fleet.findIndex((t) => t.uid === cur));
+    startFollow(st.fleet[(i + dir + st.fleet.length) % st.fleet.length].uid);
+  }, [startFollow]);
 
   useEffect(() => {
     let dead = false, e: Engine | null = null;
@@ -173,7 +167,11 @@ export default function Game() {
           onHud: (h) => { hudRef.current = h; setHud(h); },
           onPick: (p) => setCard(p),
           onHit: () => {},
-          onInteract: () => interactRef.current(),
+          onInteract: () => {},
+          onIncident: (i) => {
+            if (i.mine) say(tr(langRef.current, "crashMine"), true);
+            else if (i.dist < 350 && i.sev >= 2) say(tr(langRef.current, "crashSeen"));
+          },
         });
         engine.current = e;
         (window as unknown as { __engine: Engine }).__engine = e;
@@ -209,7 +207,7 @@ export default function Game() {
     }
     saveNow(data.state, data.pose, true);
     engine.current?.setPlayers([]);
-    setMode("drive");
+    setMode("follow");
     if (data.state.stats.own === 0 && window.innerWidth > 760) setTab("orders");
   }, [accept, setMode, saveNow]);
 
@@ -221,11 +219,11 @@ export default function Game() {
       const e = engine.current;
       if (!e || busySync) return;
       busySync = true;
-      const meters = e.meters, hits = e.hits, d = e.drive;
+      const pose = e.followPose();
       try {
-        const { status, data } = await post("/api/sync", { token: token.current, pose: { x: d.x, z: d.z, h: d.h, v: d.v }, meters, hits });
+        const { status, data } = await post("/api/sync", { token: token.current, pose, jobLag: e.jobLagMs(), inc: e.takeIncidents() });
         if (status === 200) {
-          e.meters -= meters; e.hits -= hits; fails = 0;
+          fails = 0;
           setOffline(false);
           if (!data.seated) { await enter("", data.room).catch(() => enter("", "")); }
           else { accept(data.state, data.now); setPlayers(data.players); e.setPlayers(data.players); }
@@ -247,10 +245,6 @@ export default function Game() {
     else if (tut === 2 && s.job?.stage === "deliver") setTut(3);
     else if (tut === 3 && s.stats.own > 0) setTut(4);
   }, [tut, s?.job, s?.stats.own]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const at = s?.fleet.find((t) => t.uid === s.active);
-    if (at?.driver && mode === "drive") startWatch(at.uid);
-  }, [s?.active, s?.fleet, mode, startWatch]);
   const truck = s?.fleet.find((t) => t.uid === s.active), st = truck ? truckStats(truck) : null;
   const rate = s ? Math.max(0, passiveRate(s)) : 0;
   const pos = { x: hud?.x ?? 0, z: hud?.z ?? 0 };
@@ -258,14 +252,10 @@ export default function Game() {
   const left = job?.stage === "deliver" && job.loaded ? Math.round(job.offer.limit - (clock - job.loaded) / 1000) : null;
   const cm = card && card.model >= 0 && card.model < MODELS.length ? MODELS[card.model] : null;
   const pm = card && !cm ? PASSENGER_MODELS[card.model - MODELS.length] : undefined;
-  const watchedTruck = s?.fleet.find((t) => t.uid === watchUid) ?? s?.fleet.find((t) => t.driver);
-  const watchedDriver = watchedTruck?.driver ? s?.staff.find((d) => d.id === watchedTruck.driver) : undefined;
-  const goHome = () => {
-    const e = engine.current;
-    if (!e) return;
-    if (job?.stage === "deliver") { e.unstick(); say(tr(lang, "towed")); } else { e.toBase(); say(tr(lang, "atBaseMsg")); }
-    setMode("drive");
-  };
+  const followedTruck = s?.fleet.find((t) => t.uid === followUid) ?? s?.fleet.find((t) => t.uid === s.job?.uid) ?? truck;
+  const followedDriver = followedTruck?.driver ? s?.staff.find((d) => d.id === followedTruck.driver) : undefined;
+  const followedStats = followedTruck ? truckStats(followedTruck) : null;
+  const followedDest = !followedTruck ? "" : s?.job?.uid === followedTruck.uid ? siteById(s.job.stage === "pickup" ? s.job.offer.from : s.job.offer.to).name : followedTruck.trip ? stopName(followedTruck.trip.to) : tr(lang, "atBaseMsg");
 
   return (
     <main className="fixed inset-0 overflow-hidden">
@@ -287,9 +277,9 @@ export default function Game() {
           </header>
 
           <div className="absolute right-2 top-2 flex w-24 flex-col items-end gap-2 sm:right-4 sm:top-4 sm:w-60">
-            <Minimap engine={engine} lang={lang} onClick={() => setMode(mode === "map" ? "drive" : "map")} />
+            <Minimap engine={engine} lang={lang} onClick={() => setMode(mode === "map" ? "follow" : "map")} />
             <div className="flex overflow-hidden rounded-md bg-paper shadow-[0_2px_8px_rgba(0,0,0,.2)]" role="group" aria-label={tr(lang, "cameraGr")}>
-              {([["drive", "camDrive"], ["base", "camBase"], ["watch", "camWatch"], ["map", "camMap"]] as [Mode, Key][]).map(([m, k]) => (
+              {([["follow", "camDrive"], ["base", "camBase"], ["map", "camMap"]] as [Mode, Key][]).map(([m, k]) => (
                 <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`px-1.5 py-2 text-[11px] font-semibold sm:px-3 sm:text-sm ${mode === m ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{tr(lang, k)}</button>
               ))}
             </div>
@@ -306,50 +296,42 @@ export default function Game() {
 
           {job && (
             <section className={`absolute left-2 top-[7.75rem] w-[min(15.5rem,calc(100vw-8.25rem))] rounded-lg bg-paper px-3 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:left-auto sm:right-4 sm:top-[16.5rem] sm:w-60 ${tab ? "max-sm:hidden" : ""}`}>
-              <p className="text-sm text-mute">{job.stage === "pickup" ? tr(lang, "stagePickup") : tr(lang, "stageDeliver")}</p>
+              <p className="text-sm text-mute">{hud?.loading ? (job.stage === "pickup" ? tr(lang, "loadingNow") : tr(lang, "unloadingNow")) : job.stage === "pickup" ? tr(lang, "stagePickup") : tr(lang, "stageDeliver")}</p>
               <b className="block font-semibold leading-snug">{siteById(job.stage === "pickup" ? job.offer.from : job.offer.to).name}</b>
               <p className="mt-1 text-sm">{cargoName(lang, job.offer.cargo)}, {tons(job.offer.mass, lang)}, {rub(job.offer.pay, lang)}</p>
               <p className="text-sm">
                 {hud?.dist != null && (hud.dist < 950 ? tr(lang, "distM", { n: fmtNum(lang, Math.round(hud.dist / 10) * 10) }) : tr(lang, "distKm", { n: fmtNum(lang, hud.dist / 1000, 1) }))}
                 {left !== null && (left > 0 ? <span>, {tr(lang, "bonusLeft", { t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` })}</span> : <span className="text-mute">{tr(lang, "noBonus")}</span>)}
               </p>
-              <button className="mt-1 text-sm text-red underline underline-offset-2" disabled={busy || working} onClick={() => act({ type: "cancel" })}>{tr(lang, "cancelJob")}</button>
+              <button className="mt-1 text-sm text-red underline underline-offset-2" disabled={busy} onClick={() => act({ type: "cancel" })}>{tr(lang, "cancelJob")}</button>
             </section>
           )}
 
-          {mode === "watch" && watchedTruck && (
-            <section className="absolute left-1/2 top-20 w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg bg-paper px-3 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:top-4">
-              <p className="text-sm text-mute">{tr(lang, "camWatch")}</p>
-              <b className="block font-semibold leading-snug">{MODELS[watchedTruck.model].name}</b>
-              {watchedDriver && <p className="mt-0.5 text-sm">{tr(lang, "watchDriver", { name: watchedDriver.name })}</p>}
-              {watchedTruck.trip && <p className="mt-0.5 text-sm text-mute">→ {stopName(watchedTruck.trip.to)}</p>}
-              {watchedTruck.uid === s.active && watchedDriver && <button className="btn mt-2 w-full" disabled={busy || !!s.job} onClick={() => void takeOver(watchedTruck.uid, watchedDriver.id)}>{tr(lang, "gSit")}</button>}
+          {mode === "follow" && followedTruck && (
+            <section className="absolute left-1/2 top-20 w-[min(19rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg bg-paper px-3 py-2.5 text-center shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:top-4">
+              <p className="text-sm text-mute">{tr(lang, "camDrive")}</p>
+              <div className="flex items-center justify-center gap-1">
+                <button className="rounded-md px-2 py-1 text-base font-bold hover:bg-[#e1e5e0]" aria-label="‹" onClick={() => cycleFollow(-1)}>‹</button>
+                <b className="font-semibold leading-snug">{MODELS[followedTruck.model].name}</b>
+                <button className="rounded-md px-2 py-1 text-base font-bold hover:bg-[#e1e5e0]" aria-label="›" onClick={() => cycleFollow(1)}>›</button>
+              </div>
+              {followedDriver && <p className="mt-0.5 text-sm">{tr(lang, "watchDriver", { name: followedDriver.name })}</p>}
+              <p className="mt-0.5 text-sm text-mute">→ {followedDest}</p>
             </section>
           )}
-
-          {mode === "drive" && !tab && <TouchPad engine={engine} lang={lang} />}
 
           <div className={`pointer-events-none absolute bottom-[4.25rem] left-1/2 -translate-x-1/2 flex-col items-center gap-2 sm:bottom-20 ${tab ? "hidden lg:flex" : "flex"}`}>
-            {hud?.atStop && job && mode === "drive" && (
-              <button className="btn pointer-events-auto !min-h-12 !px-6 !text-lg shadow-[0_2px_10px_rgba(0,0,0,.3)]" disabled={working || busy} onClick={interact}>
-                {working ? (job.stage === "pickup" ? tr(lang, "loadingNow") : tr(lang, "unloadingNow")) : (job.stage === "pickup" ? tr(lang, "loadBtn") : tr(lang, "unloadBtn"))}
-              </button>
-            )}
-            {mode === "drive" && !job && (hud?.fuel || truck.fuel < st.tank * 0.2) && truck.fuel < st.tank * 0.9 && (
-              <button className="btn pointer-events-auto" disabled={busy} onClick={() => act({ type: "refuel", uid: truck.uid, ...pos })}>{hud?.fuel ? tr(lang, "refuelHere") : tr(lang, "refuelMobile")}</button>
-            )}
-            {mode === "drive" && job && truck.fuel < st.tank * 0.15 && (
-              <button className="btn pointer-events-auto" disabled={busy} onClick={() => act({ type: "refuel", uid: truck.uid, ...pos })}>{tr(lang, "lowFuelBtn")}</button>
-            )}
-            {mode === "drive" && (
+            {mode === "follow" && followedTruck && followedStats && (
               <div className="pointer-events-auto flex items-center gap-3 rounded-lg bg-ink px-3 py-2 text-white sm:gap-5 sm:px-5">
                 <span className="font-plate w-16 text-right text-2xl font-semibold leading-none sm:w-20 sm:text-3xl">{Math.round(hud?.speed ?? 0)}<small className="block text-[11px] font-normal text-white/75">{tr(lang, "kmh")}</small></span>
-                <Gauge name={tr(lang, "gaugeFuel")} v={truck.fuel / st.tank} text={`${fmtNum(lang, Math.round(truck.fuel))} ${tr(lang, "unitL")}`} />
-                <Gauge name={tr(lang, "gaugeTruck")} v={truck.cond / 100} text={Math.round(truck.cond) + "%"} />
-                <button className="whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold ring-1 ring-white/50 hover:bg-white/15 sm:text-sm" onClick={goHome} disabled={working}>{job?.stage === "deliver" ? tr(lang, "toRoad") : tr(lang, "toBase")}</button>
+                <Gauge name={tr(lang, "gaugeFuel")} v={followedTruck.fuel / followedStats.tank} text={`${fmtNum(lang, Math.round(followedTruck.fuel))} ${tr(lang, "unitL")}`} />
+                <Gauge name={tr(lang, "gaugeTruck")} v={followedTruck.cond / 100} text={Math.round(followedTruck.cond) + "%"} />
+                {followedTruck.fuel < followedStats.tank * 0.9 && (
+                  <button className="whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold ring-1 ring-white/50 hover:bg-white/15 sm:text-sm" disabled={busy} onClick={() => act({ type: "refuel", uid: followedTruck.uid, ...pos })}>{followedTruck.fuel < followedStats.tank * 0.2 ? tr(lang, "lowFuelBtn") : tr(lang, "refuelMobile")}</button>
+                )}
               </div>
             )}
-            {mode === "drive" && !tab && s.stats.own === 0 && tut === null && <p className="hidden w-max max-w-[90vw] rounded-md bg-paper px-3 py-1.5 text-sm sm:block">{tr(lang, "helpHint")}</p>}
+            {mode === "follow" && !tab && s.stats.own === 0 && tut === null && <p className="hidden w-max max-w-[90vw] rounded-md bg-paper px-3 py-1.5 text-sm sm:block">{tr(lang, "helpHint")}</p>}
           </div>
 
           {tab && (
@@ -362,8 +344,8 @@ export default function Game() {
                 {tab === "orders" && <Orders s={s} act={act} busy={busy} pos={pos} lang={lang} />}
                 {tab === "dealer" && <Dealer s={s} act={act} busy={busy} pos={pos} lang={lang} picked={picked} onPicked={setPicked} />}
                 {tab === "used" && <UsedMarket s={s} act={act} busy={busy} pos={pos} lang={lang} />}
-                {tab === "garage" && <Garage s={s} act={act} busy={busy} pos={pos} lang={lang} onFocus={(u) => { setModeS("map"); engine.current?.focusTruck(u); }} onWatch={(u) => startWatch(u)} onDrive={(u, d) => void takeOver(u, d)} />}
-                {tab === "drivers" && <Drivers s={s} act={act} busy={busy} pos={pos} lang={lang} onWatch={(u) => startWatch(u)} />}
+                {tab === "garage" && <Garage s={s} act={act} busy={busy} pos={pos} lang={lang} onFocus={(u) => { setModeS("map"); engine.current?.focusTruck(u); }} onFollow={(u) => startFollow(u)} />}
+                {tab === "drivers" && <Drivers s={s} act={act} busy={busy} pos={pos} lang={lang} onFollow={(u) => startFollow(u)} />}
                 {tab === "base" && <Base s={s} act={act} busy={busy} pos={pos} lang={lang} />}
                 {tab === "players" && <Players s={s} players={players} room={room} seatColor={SEAT_COLOR} lang={lang} />}
               </div>
@@ -426,28 +408,6 @@ function Gauge({ name, v, text }: { name: string; v: number; text: string }) {
   );
 }
 
-function TouchPad({ engine, lang }: { engine: React.RefObject<Engine | null>; lang: Lang }) {
-  const hold = (on: (e: Engine) => void, off: (e: Engine) => void) => ({
-    onPointerDown: (e: RPE<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); if (engine.current) on(engine.current); },
-    onPointerUp: () => engine.current && off(engine.current),
-    onPointerCancel: () => engine.current && off(engine.current),
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  });
-  const cls = "touch size-16 rounded-lg bg-paper/90 text-sm font-semibold active:bg-yellow";
-  return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-36 hidden justify-between [&_button]:pointer-events-auto [@media(pointer:coarse)]:flex">
-      <div className="flex items-end gap-2">
-        <button className={cls} aria-label={tr(lang, "touchLeft")} {...hold((e) => (e.input.steer = 1), (e) => (e.input.steer = 0))}>◀</button>
-        <button className={cls} aria-label={tr(lang, "touchRight")} {...hold((e) => (e.input.steer = -1), (e) => (e.input.steer = 0))}>▶</button>
-      </div>
-      <div className="flex items-end gap-2">
-        <button className={cls} aria-label={tr(lang, "hornAria")} onPointerDown={() => sfx.horn(true)} onPointerUp={() => sfx.horn(false)} onPointerLeave={() => sfx.horn(false)}>📣</button>
-        <button className={cls} {...hold((e) => (e.input.gas = -1), (e) => (e.input.gas = 0))}>{tr(lang, "touchBack")}</button>
-        <button className={cls + " !h-24"} {...hold((e) => (e.input.gas = 1), (e) => (e.input.gas = 0))}>{tr(lang, "touchGas")}</button>
-      </div>
-    </div>
-  );
-}
 
 function Start({ load, fatal, onEnter, lang, onLang }: { load: { p: number; text: string }; fatal: string; onEnter: (c: string, r: string) => Promise<void>; lang: Lang; onLang: (l: Lang) => void }) {
   const [saved, setSaved] = useState(false), [company, setCompany] = useState(""), [room, setRoom] = useState(""), [err, setErr] = useState(""), [wait, setWait] = useState(false);
