@@ -44,24 +44,25 @@ jobs:
           tail -120 build.log 2>/dev/null || echo "(no build.log)"
           if [ "$code" -ne 0 ]; then
             echo "## ❌ Paper plugin build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
-            ok=0
-            for i in 1 2 3; do
-              if {
-                echo "**Run:** ${{ github.run_id }}"
-                echo "**Branch:** ${{ github.ref_name }}"
-                echo
-                echo '```'
-                cat build.log 2>/dev/null || echo "(no build.log)"
-                echo '```'
-              } | gh issue create --repo m98978672-boop/games \
-                --title "NexCoin Paper plugin build log — $(git rev-parse --short HEAD)" \
-                --body-file -; then
-                ok=1; break
-              fi
-              echo "(issue publish attempt $i failed — retrying)"
-              sleep 5
-            done
-            [ "$ok" = "1" ] || echo "(issue publish failed)" >> "$GITHUB_STEP_SUMMARY"
+            REVISION="$(git rev-parse --short HEAD)"
+            python3 - "$REVISION" <<'PY'
+import json, os, sys
+rev = sys.argv[1] if len(sys.argv) > 1 else "unknown"
+run = os.environ.get("GITHUB_RUN_ID", "unknown")
+ref = os.environ.get("GITHUB_REF_NAME", "unknown")
+try:
+    log = open("build.log", errors="replace").read()
+except Exception:
+    log = "(no build.log)"
+payload = {
+    "title": f"NexCoin Paper plugin build log — {rev}",
+    "body": f"**Run:** {run}\n**Branch:** {ref}\n\n\`\`\`\n{log}\n\`\`\`",
+}
+with open("/tmp/issue.json", "w") as f:
+    json.dump(payload, f)
+PY
+            curl -sS -X POST -H "Authorization: token $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" --data-binary @/tmp/issue.json https://api.github.com/repos/m98978672-boop/games/issues > /tmp/issue-result.json || echo "(issue publish failed — curl error)"
+            head -c 200 /tmp/issue-result.json 2>/dev/null || true
             exit "$code"
           fi
 
