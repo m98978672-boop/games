@@ -223,7 +223,7 @@ public class NexCoinPlugin extends JavaPlugin implements CommandExecutor {
         var v = map(json).get(key);
         if (v == null) return "";
         if (v.type == JsonValue.Type.STRING) return v.str;
-        if (v.type == JsonValue.Type.NUMBER) return v.num.toString();
+        if (v.type == JsonValue.Type.NUMBER) return String.valueOf(v.num);
         return "";
     }
     private static double dbl(JsonValue json, String key) {
