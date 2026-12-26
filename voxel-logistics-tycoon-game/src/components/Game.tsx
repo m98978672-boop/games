@@ -34,7 +34,7 @@ function goal(s: GameState, lang: Lang): string {
 
 export default function Game() {
   const canvas = useRef<HTMLCanvasElement>(null), engine = useRef<Engine | null>(null);
-  const [load, setLoad] = useState({ p: 0, text: "Загружаем мир" }), [fatal, setFatal] = useState("");
+  const [load, setLoad] = useState({ p: 0, text: "" }), [fatal, setFatal] = useState("");
   const [state, setState] = useState<GameState | null>(null), [players, setPlayers] = useState<PublicPlayer[]>([]);
   const [room, setRoom] = useState(""), [tab, setTab] = useState<Tab | null>(null), [mode, setModeS] = useState<Mode>("drive");
   const [hud, setHud] = useState<Hud | null>(null), [busy, setBusy] = useState(false), [working, setWorking] = useState(false);
@@ -131,7 +131,7 @@ export default function Game() {
         e.mode = "base";
         e.controls.autoRotate = true;
         e.controls.autoRotateSpeed = 0.25;
-        await e.build((p, text) => !dead && setLoad({ p, text }));
+        await e.build((p) => !dead && setLoad({ p, text: tr(langRef.current, "loadWorld") }));
       } catch (err) {
         console.error(err);
         if (!dead) setFatal(tr(langRef.current, "fatal3d"));
@@ -404,7 +404,7 @@ function Start({ load, fatal, onEnter, lang, onLang }: { load: { p: number; text
               {!saved && <label className="block text-sm font-medium">{tr(lang, "startCompany")}<input className="field mt-1" maxLength={22} value={company} onChange={(e) => setCompany(e.target.value)} placeholder={tr(lang, "startCompanyPh")} /></label>}
               <label className="mt-3 block text-sm font-medium first:mt-0">{tr(lang, "startRoom")}<input className="field mt-1 uppercase placeholder:normal-case" maxLength={8} value={room} onChange={(e) => setRoom(e.target.value)} placeholder={tr(lang, "startRoomPh")} /></label>
               {err && <p className="mt-2 text-sm text-red" role="alert">{err}</p>}
-              <button className="btn mt-4 !min-h-12 w-full !text-base" disabled={!ready || wait}>{!ready ? load.text : wait ? tr(lang, "enteringBtn") : saved ? tr(lang, "continueBtn") : tr(lang, "startBtn")}</button>
+              <button className="btn mt-4 !min-h-12 w-full !text-base" disabled={!ready || wait}>{!ready ? load.text || tr(lang, "loadWorld") : wait ? tr(lang, "enteringBtn") : saved ? tr(lang, "continueBtn") : tr(lang, "startBtn")}</button>
               {!ready && <div className="bar mt-3" role="progressbar" aria-valuenow={Math.round(load.p * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: load.p * 100 + "%" }} /></div>}
             </>
           )}
