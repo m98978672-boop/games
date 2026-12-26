@@ -102,11 +102,22 @@ export function voxelGeometry(boxes: Box[], wins: Win[] = [], { ao = false, bott
   return geo;
 }
 
-/** Колесо единичного радиуса и ширины, ось вдоль X */
+/** Колесо единичного радиуса и ширины, ось вдоль X: шина с протектором, диск, ступицы и гайки */
 export function wheelGeometry() {
   const T = 0x26282a;
-  return voxelGeometry([
+  const b: Box[] = [
     [0, -1, 0, 1, 2, 0.8, T], [0, -0.4, 0, 1, 0.8, 2, T], [0, -0.74, 0, 0.98, 1.48, 1.48, 0x2e3133],
     [0, -0.5, 0, 1.06, 1, 1, 0x9aa1a3], [0, -0.5, 0, 1.1, 1, 0.2, 0x565c5f], [0, -0.1, 0, 1.1, 0.2, 1, 0x565c5f], [0, -0.18, 0, 1.18, 0.36, 0.36, 0xc7cbcb],
-  ], [], { bottom: true });
+    [0.56, -0.56, 0, 0.1, 1.12, 1.12, 0xb9bfc2], [-0.56, -0.56, 0, 0.1, 1.12, 1.12, 0xb9bfc2],
+    [0.64, -0.15, 0, 0.12, 0.3, 0.3, 0xd6dadd], [-0.64, -0.15, 0, 0.12, 0.3, 0.3, 0xd6dadd],
+  ];
+  for (const sx of [0.62, -0.62]) for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    b.push([sx, Math.sin(a) * 0.3 - 0.05, Math.cos(a) * 0.3 - 0.05, 0.07, 0.1, 0.1, 0x2b2e30]);
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.39;
+    b.push([0, Math.sin(a) * 0.99 - 0.1, Math.cos(a) * 0.99 - 0.1, 1.04, 0.2, 0.2, 0x1f2123]);
+  }
+  return voxelGeometry(b, [], { bottom: true });
 }
