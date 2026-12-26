@@ -466,6 +466,44 @@ local function animate(actor, dt: number)
 		aid = if out and work == "Aid" then math.clamp((workspace:GetServerTimeNow() - attr("BusyAt")) / math.max(0.5, attr("BusyLen")), 0, 1) else nil,
 		gun = if gunId and gunId ~= "" and not out and not working then GunModels.points(gunId) else nil,
 	})
+	--[[
+		Куда лечь. Поза лежит в координатах корня, где пол — на три
+		стада ниже его центра, и на ступенях, бордюре, склоне или
+		кустыке персонаж повисал над поверхностью либо закапывался в
+		неё: на скриншотах это выглядело как «тело лежит в воздухе».
+		Ищем настоящий пол под корпусом и переносим позу целиком —
+		сдвиг ограничиваем тремя четвертями студа (позу не должно
+		прыгать), наклон берём из нормали и крутим вокруг точки
+		касания, чтобы ноги не задёргивались. Один луч за кадр,
+		только у лежащих: стоячим и едущим в транспорте не трогаем.
+	]]
+	local rest: CFrame? = nil
+	if not ride and actor.down > 1.4 then
+		floor.FilterDescendantsInstances = { char, State.at("Characters"), FX.Folder }
+		local contact = root.Position - Vector3.new(0, 3, 0)
+		local hit = workspace:Raycast(contact + Vector3.new(0, 2.4, 0), Vector3.new(0, -7, 0), floor)
+		if hit and (hit.Normal :: Vector3).Y > 0.6 then
+			local n = hit.Normal :: Vector3
+			local f = root.CFrame.LookVector
+			local r = root.CFrame.RightVector
+			local shift = math.clamp((hit.Position :: Vector3).Y - contact.Y, -0.75, 0.75)
+			local pitch = math.asin(math.clamp(-n:Dot(f), -0.8, 0.8))
+			local roll = math.asin(math.clamp(n:Dot(r), -0.8, 0.8))
+			rest = CFrame.lookAt(contact, contact + f, Vector3.yAxis)
+				* CFrame.Angles(math.clamp(pitch, -0.32, 0.32), 0, math.clamp(roll, -0.32, 0.32))
+				* CFrame.new(0, 3 + shift, 0)
+		end
+	end
+	if rest then
+		-- подводим плавно: резкая доводка читалась бы как подскок
+		actor.rest = if actor.rest then (actor.rest :: CFrame):Lerp(rest, math.min(1, dt * 5)) else rest
+		local off = root.CFrame:ToObjectSpace(actor.rest :: CFrame)
+		for name, cf in pose do
+			pose[name] = off * cf
+		end
+	elseif actor.rest then
+		actor.rest = nil
+	end
 	if ride then -- тело едет в автобусе, а корень уже на обочине
 		local off = root.CFrame:ToObjectSpace(ride.cf)
 		for name, cf in pose do

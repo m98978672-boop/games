@@ -31,6 +31,43 @@ local function gone(cut: string?, name: string): boolean
 	return chain ~= nil and a ~= nil and table.find(chain, name) >= a
 end
 
+local probe = RaycastParams.new()
+probe.FilterType = Enum.RaycastFilterType.Exclude
+local REST_EVERY = 0.25 -- луч раз в четверть секунды на бойца: лёжа он не двигается быстро
+
+--[[
+	Куда ложится тело. Поза считает пол на три стада ниже центра корня,
+	и на ступенях, бордюре или склоне нарисованный лежачий боец висит
+	над землёй или закапывается в неё. Клиент позу доводит (см.
+	Characters), и хитбоксы обязаны ехать вместе с ней, иначе пули
+	ловят не то, что видит стрелок. Формула та же: сдвиг до трёх
+	четвертей студа, наклон из нормали, поворот вокруг точки касания.
+]]
+local function restAt(ent, root: BasePart, now: number): CFrame?
+	if (ent.downK or 0) <= 1.4 then
+		ent.rest, ent.restAt = nil, 0
+		return nil
+	end
+	if ent.rest and now - (ent.restAt or 0) < REST_EVERY then
+		return ent.rest :: CFrame
+	end
+	ent.restAt = now
+	probe.FilterDescendantsInstances = { ent.char or root, root.Parent :: Instance }
+	local contact = root.Position - Vector3.new(0, 3, 0)
+	local hit = workspace:Raycast(contact + Vector3.new(0, 2.4, 0), Vector3.new(0, -7, 0), probe)
+	if not hit or (hit.Normal :: Vector3).Y <= 0.6 then
+		ent.rest = nil
+		return nil
+	end
+	local n, f, r = hit.Normal :: Vector3, root.CFrame.LookVector, root.CFrame.RightVector
+	local shift = math.clamp((hit.Position :: Vector3).Y - contact.Y, -0.75, 0.75)
+	ent.rest = CFrame.lookAt(contact, contact + f, Vector3.yAxis)
+		* CFrame.Angles(math.clamp(math.asin(math.clamp(-n:Dot(f), -0.8, 0.8)), -0.32, 0.32), 0,
+			math.clamp(math.asin(math.clamp(n:Dot(r), -0.8, 0.8)), -0.32, 0.32))
+		* CFrame.new(0, 3 + shift, 0)
+	return ent.rest :: CFrame
+end
+
 local SHIELD_AT = CFrame.new(0, -0.35, -1.45)
 local SHIELD_HALF = Vector3.new(1.15, 1.85, 0.5)
 
@@ -53,6 +90,7 @@ function Hitbox.record(now: number)
 				vel = root.AssemblyLinearVelocity,
 				crouch = ent.crouchK,
 				down = ent.downK,
+				rest = restAt(ent, root, now),
 				lean = ent.leanK,
 				pitch = ent.state.pitch,
 				points = if ent.out then nil else ent.points,
@@ -84,6 +122,13 @@ local function solve(snap)
 			ready = 1,
 			gun = snap.points,
 		})
+		if snap.rest then
+			-- та же доводка, что и на клиенте: картинка и хитбоксы вместе
+			local off = snap.cf:ToObjectSpace(snap.rest :: CFrame)
+			for name, cf in snap.pose :: { [string]: CFrame } do
+				(snap.pose :: { [string]: CFrame })[name] = off * cf
+			end
+		end
 	end
 	return snap.pose
 end

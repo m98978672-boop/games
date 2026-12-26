@@ -101,7 +101,15 @@ local function pendant(housing: BasePart): (boolean, number, Vector3)
 		beam = src and src:GetAttribute("Beam")
 	end
 	local theta = if typeof(beam) == "number" then (beam :: number) else 90
-	return roof ~= nil and floor ~= nil, theta, axis
+	-- Конус ставим в двух случаях. Первый — классический подвесной
+	-- светильник: потолок над плафоном, пол под ним. Второй — уличный
+	-- фонарь или прожектор на штанге: потолка над ним нет, но сам
+	-- корпус развёрнут раструбом вниз и висит выше человеческого роста.
+	-- Верх раструба — это локальная -Y детали: если она смотрит вверх
+	-- (лампа в керосинке, ночник), конус вниз был бы неправдой.
+	local downish = (axis :: Vector3).Y > 0.6
+	local high = floor ~= nil and (housing.Position :: Vector3).Y - (floor.Position :: Vector3).Y > 3
+	return (roof ~= nil and floor ~= nil) or (downish and high), theta, axis
 end
 
 -- конус создаётся один раз на лампу и живёт до смены карты
