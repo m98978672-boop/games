@@ -45,8 +45,17 @@ probe.FilterType = Enum.RaycastFilterType.Exclude
 	пятно ровно под ней, а свет сквозь корпус и так не проходит. Проверяем шестью
 	лучами по 2.2 студа: больше половины упёрлись — лампа не тенит.
 ]]
+local function fixture(housing: BasePart): Instance
+	-- вся карта — тоже одна Model: исключать её нельзя, иначе проверять нечего
+	local root = housing:FindFirstAncestorOfClass("Model")
+	if root == nil or root == source then
+		return housing
+	end
+	return root
+end
+
 local function mounted(housing: BasePart): boolean
-	local root: Instance = housing:FindFirstAncestorOfClass("Model") or housing
+	local root = fixture(housing)
 	probe.FilterDescendantsInstances = { root }
 	local blocked = 0
 	for _, dir in RAY do
@@ -69,10 +78,16 @@ local function collect(model: Instance?)
 	for _, item in model:GetDescendants() do
 		if item:IsA("Light") and item.Parent and item.Parent:IsA("BasePart") then
 			local housing = item.Parent :: BasePart
-				table.insert(lamps, {
-					light = item, pos = housing.Position, d = 0,
-					free = #lamps < 400 and not mounted(housing),
-				})
+			local free = true
+			if #lamps < 400 then
+				-- проверка оправы — гость: луч не должен иметь возможности
+				-- сорвать сбор ламп целиком
+				local ok, res = pcall(mounted, housing)
+				free = ok and not res
+			end
+			table.insert(lamps, {
+				light = item, pos = housing.Position, d = 0, free = free,
+			})
 		end
 	end
 end

@@ -3,6 +3,72 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+--[[
+	Доска ошибок. Раньше сорванный модуль выглядел как «пропало меню»: пустое
+	небо и ни одной подсказки. Здесь первые три ошибки игры печатаются прямо на
+	экране — вместе с именем скрипта. Доска ставится до загрузки модулей и сама
+	по себе не может мешать игре: при отсутствии ошибок на экране ничего нет.
+--]]
+task.spawn(function()
+	local seen, shown = {}, 0
+	local function tell(message, source)
+		local text = tostring(message or "?")
+		if seen[text] or shown >= 3 then
+			return
+		end
+		seen[text], shown = true, shown + 1
+		pcall(function()
+			local gui = Instance.new("ScreenGui")
+			gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.IgnoreGuiInset = "CrashNote", 100, false, true
+			local note = Instance.new("TextLabel")
+			note.Size = UDim2.fromScale(0.66, 0)
+			note.AutomaticSize = Enum.AutomaticSize.Y
+			note.Position = UDim2.fromScale(0.17, 0.03)
+			note.BackgroundColor3 = Color3.fromRGB(38, 10, 10)
+			note.BackgroundTransparency = 0.12
+			note.BorderSizePixel = 0
+			note.Font = Enum.Font.SourceSansBold
+			note.TextSize = 20
+			note.TextWrapped = true
+			note.TextXAlignment = Enum.TextXAlignment.Left
+			note.TextYAlignment = Enum.TextYAlignment.Top
+			note.TextColor3 = Color3.fromRGB(255, 210, 200)
+			note.Text = "ОШИБКА " .. tostring(shown) .. " · " .. tostring(source or "?") .. "\n" .. text
+			local pad = Instance.new("UIPadding")
+			pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8)
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+			pad.Parent = note
+			note.Parent = gui
+			gui.Parent = Players:WaitForChild("LocalPlayer"):WaitForChild("PlayerGui")
+		end)
+	end
+	local okSinks, sinks = pcall(function()
+		return game:GetService("ScriptSinks")
+	end)
+	local hooked = false
+	if okSinks and sinks then
+		local okGet, sink = pcall(function()
+			return sinks:GetSink("RBXScriptSink")
+		end)
+		if okGet and sink and sink.Error then
+			hooked = true
+			sink.Error:Connect(function(notice)
+				tell(notice and notice.Message, notice and notice.Script and notice.Script.Name)
+			end)
+		end
+	end
+	local okCtx, ctx = pcall(function()
+		return game:GetService("ScriptContext")
+	end)
+	if not hooked and okCtx and ctx and ctx.Error then
+		ctx.Error:Connect(function(message, trace, byScript)
+			tell(message, byScript ~= nil and byScript.Name or "?")
+		end)
+	end
+end)
+
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Net = require(Shared.Net)

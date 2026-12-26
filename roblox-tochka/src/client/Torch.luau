@@ -159,11 +159,15 @@ function Torch.step()
 		-- дальность по первой поверхности: конус обрывается там, где кончается
 		-- воздух перед преградой, и за стеной остаётся так же темно, как в жизни.
 		local soft, stop = soften(lamp.CFrame, beam:GetAttribute("Far") or 60)
+		stop = stop or 60
 		near += (soft - near) * (1 - math.exp(-dt * 12)) -- одинаково при любой частоте кадров
-		local keep = math.min(beam:GetAttribute("Far") or 60, stop + 1.2)
-		if math.abs((beam.Range - keep) :: number) > 0.4 then
-			beam.Range, flood.Range = keep, math.min(flood:GetAttribute("Far") or 24, keep)
-		end
+		-- упор по стене — гость в чужом цикле: сорвать шаг фонаря он не вправе
+		pcall(function()
+			local keep = math.min(beam:GetAttribute("Far") or 60, stop + 1.2)
+			if math.abs((beam.Range - keep) :: number) > 0.4 then
+				beam.Range, flood.Range = keep, math.min(flood:GetAttribute("Far") or 24, keep)
+			end
+		end)
 		Glow.set(beam, OWN * near * power)
 		Glow.set(flood, SPILL * (0.45 + near * 0.55) * power)
 	else

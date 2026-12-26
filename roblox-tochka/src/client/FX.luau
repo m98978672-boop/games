@@ -63,11 +63,18 @@ end
 
 -- Пятна и пробоины: кольцо деталей, старые используются заново ----------------
 
+-- Кольцо переживает карту: деталь, уничтоженная вместе со своей моделью,
+-- отдаёт nil на Parent, и писать ей нельзя. Такие слоты просто наполняются
+-- заново — иначе один уничтоженный объект убил бы весь эффект.
+local function gone(p: Part?): boolean
+	return p ~= nil and p.Parent == nil
+end
+
 local function ring(count: number, name: string)
 	local list, at = {}, 0
 	return function(): Part
 		at = at % count + 1
-		if not list[at] then
+		if not list[at] or gone(list[at]) then
 			list[at] = newPart(name)
 		end
 		return list[at]
@@ -79,7 +86,7 @@ local splats, splatAt = {}, 0
 local function splatSlot(): (Part, number)
 	splatAt = splatAt % 300 + 1
 	local p = splats[splatAt]
-	if not p then
+	if not p or gone(p) then
 		p = newPart("Splat")
 		splats[splatAt] = p
 	end
@@ -94,7 +101,7 @@ local prints, printAt, printDry, printWet = {}, 0, {}, {}
 local function holeSlot(): (Part, number)
 	holeAt = holeAt % 260 + 1
 	local p = holes[holeAt]
-	if not p then
+	if not p or gone(p) then
 		p = newPart("Hole")
 		holes[holeAt] = p
 	end
@@ -103,7 +110,7 @@ end
 local function rimSlot(): Part
 	rimAt = rimAt % 260 + 1
 	local p = rims[rimAt]
-	if not p then
+	if not p or gone(p) then
 		p = newPart("HoleRim")
 		rims[rimAt] = p
 	end
@@ -113,7 +120,7 @@ local nextHoleRim = rimSlot
 local function printSlot(): (Part, number)
 	printAt = printAt % 140 + 1
 	local p = prints[printAt]
-	if not p then
+	if not p or gone(p) then
 		p = newPart("Print")
 		prints[printAt] = p
 	end
@@ -130,6 +137,7 @@ end
 	метку, и всего записей не больше HOST_MAX.
 --]]
 local hosted: { any } = {}
+local hosts = true -- false, если шаг привязки сорвался
 local slotRec: { [string]: { [number]: any } } = { Hole = {}, HoleRim = {}, Splat = {}, Print = {} }
 local HOST_MAX = 240
 
@@ -145,8 +153,9 @@ local function unhost(rec: any)
 	table.remove(hosted)
 	rec.i = nil
 	for _, slot in rec.slots do
-		if slotRec[slot.kind][slot.n] == rec then
-			slotRec[slot.kind][slot.n] = nil
+		local box2 = slotRec[slot.kind]
+		if box2 and box2[slot.n] == rec then
+			box2[slot.n] = nil
 		end
 	end
 end
@@ -161,11 +170,16 @@ local function bind(kind: string, n: number, part: BasePart, cf: CFrame, rec: an
 			unhost(hosted[1])
 		end
 	end
-	local old = slotRec[kind][n]
+	local box = slotRec[kind]
+	if not box then
+		box = {}
+		slotRec[kind] = box
+	end
+	local old = box[n]
 	if old then
 		unhost(old)
 	end
-	slotRec[kind][n] = rec
+	box[n] = rec
 	table.insert(rec.slots, { kind = kind, n = n })
 	table.insert(rec.parts, { part = part, cf = rec.was:ToObjectSpace(cf) })
 	return rec
@@ -174,8 +188,11 @@ end
 -- Детали нет — метка уходит в ящик, как и положено освободившейся детали
 local function drop(rec: any)
 	for _, q in rec.parts do
-		q.part.CFrame = AWAY
+		if not gone(q.part) then
+			q.part.CFrame = AWAY
+		end
 	end
+	table.clear(rec.parts)
 	unhost(rec)
 end
 
@@ -194,7 +211,7 @@ local function stepHosts()
 			drop(rec)
 		else
 			local at = host.CFrame
-			if at ~= rec.was then
+			if at ~= rec.was and #rec.parts > 0 then
 				rec.was = at
 				for _, q in rec.parts do
 					table.insert(hmoved, q.part)
@@ -656,7 +673,15 @@ end
 function FX.step(dt: number)
 	dt = math.min(dt, 0.05)
 	FX.dry(dt)
-	stepHosts()
+	-- Привязка следов к деталям — гость в чужом доме: одна ошибка не должна
+	-- останавливать весь шаг эффектов, иначе пробоины замрут по всей карте.
+	if hosts ~= false then
+		local ok = pcall(stepHosts)
+		if ok == false then
+			hosts = false
+			warn("[FX] привязка следов отключена: шаг сорвался")
+		end
+	end
 	stepJobs(8)
 	stepFire(dt)
 	if #chips == 0 then
