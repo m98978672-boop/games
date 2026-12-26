@@ -66,7 +66,7 @@ local RULES = {
 		title = "Вы подрывник", text = "K — тротил, Y — растяжка. Тротил лежит сколько угодно раундов и взрывается только по вашему звонку: 7 и ЛКМ." },
 	{ key = "tired", times = 4, when = function() return State.stamina < 0.12 end,
 		title = "Вы выдохлись", text = "Броня, автомат и заряд весят. Остановитесь и отдышитесь: чем больше бегали, тем дольше возвращаются силы." },
-	{ key = "torch", times = 3, when = function(char) return not char:GetAttribute("Torch") and Config.Night.Dusk >= 0 and Light.fade(State.match) > 0.7 and Light.gloom(Lighting.ClockTime, 1) > 0.4 end,
+	{ key = "torch", times = 3, when = function(char) return not char:GetAttribute("Torch") and Config.Night.Dusk > 0 and Light.fade(State.match) > 0.7 and (Light.sky or 1) < 0.42 end,
 		title = "Стемнело", text = "J — фонарик. С ним видно дальше, но и вас заметят раньше." },
 	{ key = "legsOn", times = 4, when = function() return State.bipod end,
 		title = "Пулемёт стоит на сошках", text = "Отдача в несколько раз слабее. Пойдёте — оружие поднимется, остановитесь — снова встанет. L — сложить сошки." },

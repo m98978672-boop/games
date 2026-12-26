@@ -30,7 +30,14 @@ local foes: { any } = {}
 local memo: any = {} -- чем занят текущий шаг
 
 local function at(name: string): Vector3
-	return World.points[name].Position
+	local point = World.points[name]
+	if not point then
+		-- метки на карте нет: иначе луч и перенос падают на nil, а боец
+		-- остаётся там, где его создал движок, то есть под картой
+		local side = World.spawns.G[1] or World.spawns.T[1] or CFrame.new(0, 6, 0)
+		return side.Position
+	end
+	return point.Position
 end
 
 local function near(name: string, reach: number): boolean
@@ -375,7 +382,7 @@ function Train.run(ent: any, alive: () -> boolean): boolean
 					break
 				end
 				Care.release(ent)
-				Fighter.spawn(ent, World.points[step.back])
+				Fighter.spawn(ent, World.points[step.back] or World.spawns.G[1] or CFrame.new(0, 6, 0))
 				Fighter.freeze(ent, false)
 				Arsenal.refill(ent)
 				if not ent.inv[1] then

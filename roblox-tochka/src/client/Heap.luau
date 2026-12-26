@@ -47,7 +47,7 @@ local function lay(body: Model, spot: Vector3, index: number)
 		return false
 	end
 	Ragdoll.pin(body)
-	body:SetAttribute("Fresh", false)
+	body:SetAttribute("Graved", true) -- в ров складываем один раз за раунд
 	-- снизу широко, кверху горкой
 	local k = math.min(1, index / MOST)
 	local wide = 1 - k * 0.72
@@ -86,11 +86,29 @@ function Heap.gather()
 	if hit then
 		spot = Vector3.new(grave.X, hit.Position.Y + 0.2, grave.Z)
 	end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local keep = {}
 	for _, body in table.clone(Ragdoll.bodies) do
-		if body.Parent then
+		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+		keep[body] = body
+		if body.Parent and torso and not body:GetAttribute("Graved") then
+			-- тело в руках, только что выпущенное из рук и лежащее рядом с
+			-- глазами игрока в ров не свозят: иначе товарищ «пропадает»
+			if Ragdoll.busy(body) or (torso.Position - eye).Magnitude < 30 then
+				continue
+			end
 			total += 1
 			if #heap >= MOST then -- новые ложатся поверх, нижние уходят под землю
-				local old = table.remove(heap, 1) :: Model
+				local gone = 1
+				for n, old in ipairs(heap) do
+					local t = old:FindFirstChild("UpperTorso") :: BasePart?
+					if t and not Ragdoll.busy(old) and (t.Position - eye).Magnitude > 30 then
+						gone = n
+						break
+					end
+				end
+				local old = table.remove(heap, gone) :: Model
+				keep[old] = nil
 				old:Destroy()
 			end
 			if lay(body, spot, #heap + 1) then
@@ -98,7 +116,14 @@ function Heap.gather()
 			end
 		end
 	end
-	table.clear(Ragdoll.bodies)
+	-- тела остаются в списке: на них должен находиться и «X» взятия, и
+	-- Ragdoll.find, и очистка в конце раунда. table.clear ломал подсказку.
+	for i = #Ragdoll.bodies, 1, -1 do
+		local body = Ragdoll.bodies[i]
+		if not body.Parent or keep[body] == nil then
+			table.remove(Ragdoll.bodies, i)
+		end
+	end
 	write()
 end
 

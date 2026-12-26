@@ -126,7 +126,11 @@ function Ragdoll.cut(char: Model, name: string): { string }?
 	-- рваные срезы с обеих сторон: кулья на теле и кровь на улетевшей детали
 	Ragdoll.stump(p0, part, at0, at1, 0.7)
 	trail(part, 1.6)
-	local away = (part.Position - p0.Position).Unit * 0.6 + Vector3.new(0, 0.85, 0) + rng:NextUnitVector() * 0.35
+	local off = part.Position - p0.Position
+	-- направление может совпасть с началом отсчёта: Unit от нуля даёт NaN,
+	-- а с NaN деталь улетает за карту и не возвращается
+	local away = (if off.Magnitude > 0.05 then off.Unit * 0.6 else Vector3.yAxis * 0.6)
+		+ Vector3.new(0, 0.85, 0) + rng:NextUnitVector() * 0.35
 	part:ApplyImpulse(away * part.AssemblyMass * rng:NextNumber(24, 44))
 	part:ApplyAngularImpulse(rng:NextUnitVector() * part.AssemblyMass * 9)
 	Audio.at(Sounds.Pop, part.Position, { max = 70 })
@@ -259,6 +263,12 @@ local function settle(body: Model)
 end
 
 -- Замершее тело снова в физике: в него попали. Одновременно — не больше нескольких
+-- Тело сейчас в руках или только что из них выпало. Переноска и сбор
+-- могилы не должны тянуть его в другую точку карты.
+function Ragdoll.busy(body: Model): boolean
+	return os.clock() - (heldAt[body] or -9) < 6
+end
+
 function Ragdoll.wake(body: Model)
 	if os.clock() - (heldAt[body] or -9) < 0.4 then
 		return -- его несут
@@ -659,10 +669,61 @@ end
 ]]
 local fading: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+-- Страховка: тело, у которого координата стала NaN или уехала за пределы
+-- карты, возвращаем на последнее вменяемое место и закрепляем. Без этого
+-- одна неудачная физика оставляла на карте «улетевшую модельку» навсегда.
+local saneAt: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local sanePose: { [Model]: { any } } = setmetatable({}, { __mode = "k" }) :: any
+local saneT: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function sound(pos: Vector3): boolean
+	return pos.X == pos.X and pos.Y == pos.Y and pos.Z == pos.Z and math.abs(pos.Y) < 3000
+end
+
+-- Возвращает false, если тело пришлось возвращать. Позу помним не каждый кадр:
+-- переставить двадцать деталей тела — дороже, чем проверить три числа.
+function Ragdoll.check(body: Model): boolean
+	local root = body:FindFirstChild("UpperTorso") :: BasePart?
+	if not root or not body.Parent then
+		return true
+	end
+	local at = root.CFrame
+	local was, t = saneAt[body], os.clock()
+	if not sound(at.Position) or (was and (at.Position - was.Position).Magnitude > 240) then
+		local rel = sanePose[body]
+		if not was or not rel then
+			return false
+		end
+		for _, pair in rel do
+			if pair[1].Parent then
+				pair[1].CFrame = was * pair[2]
+				pair[1].AssemblyLinearVelocity = Vector3.zero
+				pair[1].AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+		Ragdoll.pin(body)
+		return false
+	end
+	if not was or t - (saneT[body] or 0) > 0.5 then
+		saneAt[body], saneT[body] = at, t
+		local rel = {}
+		for _, d in body:GetDescendants() do
+			if d:IsA("BasePart") then
+				table.insert(rel, { d, at:ToObjectSpace(d.CFrame) })
+			end
+		end
+		sanePose[body] = rel
+	end
+	return true
+end
+
 function Ragdoll.step(dt: number)
 	local now = os.clock()
 	for i = #bodies, 1, -1 do
 		local body = bodies[i]
+		if body.Parent then
+			Ragdoll.check(body) -- страховка от улетевшей модельки
+		end
 		if not body.Parent then
 			table.remove(bodies, i)
 		elseif now - (body:GetAttribute("At") or now) > Config.Gore.Rot then

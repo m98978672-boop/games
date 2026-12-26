@@ -83,6 +83,8 @@ function Fighter.spawn(ent, at: CFrame)
 
 	-- корень рига стоит на 3 стада выше подошв
 	char:PivotTo(at * CFrame.new(0, 3.05, 0))
+	-- куда возвращать бойца, если под ним кончилась карта (см. AntiCheat)
+	ent.home = at * CFrame.new(0, 3.05, 0)
 	ent.char = char
 	ent.hum = char:FindFirstChildOfClass("Humanoid")
 	ent.root = char.PrimaryPart

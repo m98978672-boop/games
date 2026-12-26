@@ -1606,6 +1606,14 @@ local DUST = {
 local HEAVY = { stone = "stone", plaster = "stone", metal = "metal", plastic = "plastic", cloth = "cloth", wood = "wood" }
 local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood = Enum.Material.Wood, tile = Enum.Material.CeramicTiles, stone = Enum.Material.Concrete, plaster = Enum.Material.Plaster, metal = Enum.Material.Metal, plastic = Enum.Material.SmoothPlastic, cloth = Enum.Material.Fabric }
 
+-- Какие метки считать следами выстрела: обод пробоины (HoleRim) и отпечатки
+-- (Print) раньше в список не входили, и после разрушения детали в воздухе
+-- оставался висеть светлый квадратик — «след пули весит в воздухе».
+local MARK = {
+	Hole = true, HoleRim = true, Print = true, Scorch = true,
+	Splat = true, Streak = true, Smear = true,
+}
+
 -- Следы пуль на куске, которого больше нет, иначе они висели бы в воздухе
 -- Прятать метку, оставив её в записи привязки, нельзя: деталь уйдёт
 -- в ящик и будет использована для другого следа, а запись продолжит
@@ -1627,7 +1635,7 @@ end
 local function unmark(list: { any })
 	local marks = {}
 	for _, p in folder:GetChildren() do
-		if (p.Name == "Hole" or p.Name == "Splat" or p.Name == "Streak" or p.Name == "Smear" or p.Name == "Scorch") and (p :: BasePart).Position.Y > -200 then
+		if MARK[p.Name] and (p :: BasePart).Position.Y > -200 then
 			table.insert(marks, p)
 		end
 	end

@@ -53,14 +53,20 @@ function Light.gloom(clock: number, fade: number): number
 end
 
 -- Солнце идёт к своему месту: на ночной карте раунд начинается вечером, на дневной — к вечеру и придёт
-local function sun(clock: number, fade: number): number
+-- Возвращает ещё и признак «wound»: дневная карта, которая темнеет
+-- движением солнца. Для неё просадку высоты солнца считать второй раз нельзя:
+-- свет тускнел дважды и карта к середине раунда становилась ночной под дневным
+-- небом — отсюда и «под фонарями темно», и подсказка «Стемнело» в полдень.
+local function sun(clock: number, fade: number): (number, boolean)
 	local from, to = clock, clock
+	local wound = false
 	if Light.night(clock) > 0.3 then
 		from, to = 17.4, if clock < 12 then clock + 24 else clock
 	elseif Config.Night.Dusk > 0 then
+		wound = true
 		to = if clock < 12 then math.min(clock, 6.9) else math.max(clock, 17.3) -- солнце ещё над крышами: после 18 небо в Roblox чёрное
 	end
-	return (from + (to - from) * fade) % 24
+	return (from + (to - from) * fade) % 24, wound
 end
 
 local function effect(class: string, name: string): any
@@ -100,7 +106,11 @@ function Light.apply(l: any?, fade: number?)
 	-- на ночной карте подготовка идёт при вечернем свете
 	local eve = if l then Light.night(l.ClockTime) * (1 - k) else 0
 	l = l or LOBBY_LIGHT
-	Lighting.ClockTime = if fade then sun(l.ClockTime, k) else l.ClockTime
+	local clock, wound = l.ClockTime, false
+	if fade then
+		clock, wound = sun(l.ClockTime, k)
+	end
+	Lighting.ClockTime = clock
 	--[[
 		Сколько света в небе на самом деле — люксы под открытым небом, делённые
 		на ясное полуденное небо. Из этой одной доли растут и яркость солнца, и
@@ -112,8 +122,9 @@ function Light.apply(l: any?, fade: number?)
 		18 просто чёрное), но понижаем высоту солнца: люксы падают по той же кривой,
 		что и на настоящем закате, и свет, и тени темнеют вместе.
 	]]
-	local alt = altitude(Lighting.ClockTime) - 26 * night
+	local alt = altitude(clock) - (if wound then 0 else 26 * night)
 	local sky = math.clamp(Light.lux(alt) / 90000, 0.0000005, 1) ^ 0.42
+	Light.sky = sky -- честная доля дневного неба: по ней судят подсказки
 	local warm = Light.tint(alt)
 	-- у Color3 нет умножения на число: затемнение цвета считается по каналам
 	local function dim(c: Color3, k: number): Color3
@@ -146,7 +157,11 @@ function Light.apply(l: any?, fade: number?)
 	local high = math.clamp(math.min(clockNow - 6.2, 17.8 - clockNow) / 2.2, 0, 1)
 	air.Glare = l.Air.Glare * (0.2 + 0.8 * high) * (1 - night)
 	air.Haze = math.min(l.Air.Haze, 1.3 + 1.7 * high)
-	Lighting.Brightness = math.min(Lighting.Brightness, 1.1 + 0.75 * high) -- на слабой графике нет сжатия ярких тонов: всё, что светлее, становится сплошным белым
+	if lean then -- только на слабом устройстве: там яркое солнце ломает bloom
+		Lighting.Brightness = math.min(Lighting.Brightness, 1.1 + 0.75 * high)
+		-- без этого потолка на слабом устройстве всё, что светлее, становится
+		-- сплошным белым пятном
+	end
 	local rays = effect("SunRaysEffect", "Rays")
 	rays.Intensity, rays.Spread = air.Glare * 0.16, 0.6
 	local bloom = effect("BloomEffect", "Bloom")

@@ -321,6 +321,24 @@ local function checkMotion(ent, now: number)
 		end
 	end
 
+	-- Под ногами кончилась карта: пролом, яма или неудачная точка высадки.
+	-- Ждать, пока боец уйдёт в пустоту и раунд сломается, нельзя — его вернём
+	-- на последнее чистое место, а если такого нет, на место высадки.
+	if p.air > 1.1 then
+		-- луч из-под бедра, а не из центра тела: из своего же бойца его не видно
+		local deep = workspace:Raycast(pos + Vector3.new(1.2, 0, 0), Vector3.new(0, -620, 0), solid)
+		if (not deep or pos.Y < -240) and (p.safe or ent.home) then
+			local back = if p.safe then p.safe else ent.home
+			root.CFrame = back
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			AntiCheat.moved(player, back.Position)
+			p.air = 0
+			Net.to(player, "Setback")
+			return
+		end
+	end
+
 	-- Внутри стены честный боец не бывает
 	if #workspace:GetPartBoundsInBox(CFrame.new(pos), Vector3.new(0.5, 0.8, 0.5), inside) > 0 then
 		p.clip = (p.clip or 0) + 1
