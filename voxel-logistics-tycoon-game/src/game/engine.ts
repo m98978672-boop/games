@@ -6,6 +6,7 @@ import { uNight, voxelGeometry, voxelMaterial, wheelGeometry } from "./geometry"
 import { atFuel, atService, truckStats, type GameState, type Truck } from "./rules";
 import { buildPassengerVehicle, buildVehicle, type VehicleShape } from "./vehicles";
 import { Pedestrians } from "./pedestrians";
+import { sfx } from "./sound";
 import { type Box } from "./voxel";
 import {
   BASE_D, BASE_W, BASE_X, BASE_Z, BOUND, CITIES, EDGES, LANE, LOOPS, NODES, PLACED, RAIL_Z, ROAD, SEAT_COLOR, SITES, STOPS,
@@ -33,9 +34,9 @@ export interface Callbacks {
 }
 export interface MapDot { x: number; z: number; color: number; me?: boolean; big?: boolean }
 
-interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number }
+interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number; lag: number }
 interface Owner { id: string; seat: number; rigs: Map<string, Rig>; state: RemotePlayer["state"]; pose: Pose | null; me: boolean; online: boolean; label?: THREE.Sprite; labelText?: string }
-interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number; accel: number; brake: number; off: number; placed: boolean }
+interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number; accel: number; brake: number; off: number; placed: boolean; ovt: number; ovtCd: number }
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -257,7 +258,7 @@ export class Engine {
       const cruise = spec.kind === "car" ? (block ? 8.5 + (i % 5) * 0.7 : 16 + (i % 7) * 0.9)
         : spec.kind === "utility" ? (block ? 7.5 + (i % 5) * 0.5 : 13.5 + (i % 6) * 0.7)
         : (block ? 6.8 + (i % 5) * 0.5 : 11 + (i % 7) * 0.6);
-      const t: Traffic = { model: p.model, loop: p.loop, s: p.s, v: 5, base: Math.min(cruise, (spec.kmh / 3.6) * 0.8), rig, parked: p.loop < 0, pitch: 0, yieldAt: -9, accel: spec.accel, brake: spec.brake, off: (((i * 37) % 11) / 10 - 0.5) * 1.4, placed: false };
+      const t: Traffic = { model: p.model, loop: p.loop, s: p.s, v: 5, base: Math.min(cruise, (spec.kmh / 3.6) * 0.8), rig, parked: p.loop < 0, pitch: 0, yieldAt: -9, accel: spec.accel, brake: spec.brake, off: (((i * 37) % 11) / 10 - 0.5) * 1.4, placed: false, ovt: 0, ovtCd: 0 };
       if (t.parked) { rig.x = p.x; rig.z = p.z; rig.h = p.h; }
       else this.rings[p.loop].push(t);
       this.traffic.push(t);
@@ -281,7 +282,7 @@ export class Engine {
 
   private makeRig(model: number, info: { owner?: string; uid?: string }): Rig {
     const g = this.geo[model];
-    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN };
+    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN, lag: 0 };
     for (const id of [rig.body, rig.trailer, rig.part]) if (id >= 0) this.pickInfo.set(id, { model, ...info, rig });
     return rig;
   }
@@ -652,6 +653,12 @@ export class Engine {
     this.updateFx(dt);
     this.updateCamera(dt);
     this.updateLight();
+    // звук: гул двигателя, клаксон (B), сигнал заднего хода
+    const drv = this.mode === "drive" && !!this.me && !this.fx;
+    const thr = drv && (this.keys.has("KeyW") || this.keys.has("ArrowUp") || this.input.gas > 0) ? 1 : drv && this.drive.v > 0.5 ? 0.4 : 0;
+    sfx.engine(drv ? Math.abs(this.drive.v) : 0, thr, drv);
+    sfx.horn(drv && this.keys.has("KeyB"));
+    if (drv && this.drive.v < -0.5) { this.revT -= dt; if (this.revT <= 0) { this.revT = 0.75; sfx.reverseBeep(); } } else this.revT = 0.4;
     if ((this.hudT -= dt) <= 0) { this.hudT = 0.12; this.emitHud(); }
   }
 
@@ -663,6 +670,7 @@ export class Engine {
 
   private activeTruck(): Truck | undefined { return this.me?.fleet.find((t) => t.uid === this.me!.active); }
   private offroad = false;
+  private revT = 0;
 
   private physics(dt: number) {
     const d = this.drive, t = this.activeTruck();
@@ -703,10 +711,24 @@ export class Engine {
         if (inside && !away) { hit = true; a.v = 0; }
       }
     }
+    // столкновения с грузовиками компании и других игроков
+    for (const o of this.owners.values()) for (const [uid, R] of o.rigs) {
+      if (o.me && uid === this.me!.active) continue;
+      const dx = R.x - nx, dz = R.z - nz;
+      if (dx * dx + dz * dz > 500) continue;
+      const bs = trafficSpec(R.model), s2 = Math.sin(R.h), c2 = Math.cos(R.h);
+      for (const q of [f, -f]) {
+        const px = nx + Math.sin(nh) * q - R.x, pz = nz + Math.cos(nh) * q - R.z;
+        const lz = px * s2 + pz * c2, lx = px * c2 - pz * s2;
+        const inside = Math.abs(lz) < bs.len / 2 + 0.2 && Math.abs(lx) < bs.w / 2 + r;
+        const away = (q > 0 ? 1 : -1) * d.v <= 0;
+        if (inside && !away) hit = true;
+      }
+    }
     if (hit) {
       const hard = Math.abs(d.v) > 3.5;
       d.v = Math.abs(d.v) > 0.6 ? -Math.sign(d.v) * Math.min(3, Math.abs(d.v) * 0.35) : 0;
-      if (hard) { this.hits++; this.cb.onHit(); }
+      if (hard) { this.hits++; this.cb.onHit(); sfx.hit(); }
     } else {
       this.meters += Math.hypot(nx - d.x, nz - d.z);
       d.x = nx; d.z = nz; d.h = nh;
@@ -752,20 +774,26 @@ export class Engine {
           this.actors.push({ x: r.x, z: r.z });
         } else if (t.trip) {
           // рейс водителя: позиция по времени сервера, одинаковая у всех игроков
-          const tr = t.trip, path = tripPath(tr.from, tr.to), u = clamp((now - tr.start) / tr.dur, 0, 1);
+          const tr = t.trip, path = tripPath(tr.from, tr.to), u = clamp((now - tr.start - r.lag * 1000) / tr.dur, 0, 1);
           const e = 0.04, w = u < e ? (u * u) / (2 * e) : u > 1 - e ? 1 - e - ((1 - u) * (1 - u)) / (2 * e) : u - e / 2;
           const s = (w / (1 - e)) * path.len;
           const A = sample(path, s + L * 0.33), C = sample(path, s - L * 0.33);
           const h = Math.atan2(A[0] - C[0], A[1] - C[1]);
           if (s + L * 0.33 < path.len) r.h = Math.hypot(A[0] - C[0], A[1] - C[1]) > 0.5 ? h : r.h;
           // объезд попутного трафика
-          let want = 0;
+          let want = 0, blocked = false;
           const fx = Math.sin(r.h), fz = Math.cos(r.h);
-          for (const a of this.traffic) { const dx = a.rig.x - r.x, dz = a.rig.z - r.z; if (dx * dx + dz * dz < 420 && Math.abs(-dx * fz + dz * fx - r.shift) < 2.9 + r.shift && Math.abs(dx * fx + dz * fz) < L + 7 && Math.cos(a.rig.h - r.h) > 0.7) { want = 1.5; a.yieldAt = this.time; } }
+          for (const a of this.traffic) { const dx = a.rig.x - r.x, dz = a.rig.z - r.z; if (dx * dx + dz * dz < 1200) { const lo = dx * fx + dz * fz, la = -dx * fz + dz * fx - r.shift; if (Math.cos(a.rig.h - r.h) > 0.7 && Math.abs(la) < 3.4 && lo > -4 && lo < L + 9) { want = 2.1; a.yieldAt = this.time; if (lo < L * 0.5 + 7 && Math.abs(la) < 2.4) blocked = true; } } }
+          // не проезжаем сквозь трафик: копим локальную задержку, пока впереди тесно
+          r.lag = clamp(r.lag + (blocked ? dt * 0.85 : -dt * 0.7), 0, tr.dur * 0.3);
           r.shift = lerp(r.shift, want, Math.min(1, dt * 1.6));
           const nx = (A[0] + C[0]) / 2 + fz * r.shift, nz = (A[1] + C[1]) / 2 - fx * r.shift;
           r.v = Math.min(30, Math.hypot(nx - r.x, nz - r.z) / Math.max(dt, 0.001));
           r.x = nx; r.z = nz;
+          // створки открыты в начале и в конце рейса (погрузка/разгрузка)
+          const dw = Math.min(0.05, 7000 / tr.dur);
+          if (u < dw) part = Math.sin((u / dw) * Math.PI);
+          else if (u > 1 - dw) part = Math.sin(((1 - u) / dw) * Math.PI);
           if (B.trailer) { const hx = r.x + fx * this.shapes[t.model].hitch, hz = r.z + fz * this.shapes[t.model].hitch, T = sample(path, s - L / 2 - B.trailer + 2); r.th = Math.atan2(hx - T[0] - fz * r.shift, hz - T[1] + fx * r.shift); }
           this.actors.push({ x: r.x, z: r.z });
         } else {
@@ -791,13 +819,26 @@ export class Engine {
         const a = ring[i], spec = trafficSpec(a.model), r = a.rig, lead = ring[(i + 1) % ring.length], leadLen = trafficSpec(lead.model).len;
         let gap = lead === a ? 999 : ((lead.s - a.s + path.len) % path.len) - leadLen;
         const f1 = Math.sin(r.h), f2 = Math.cos(r.h);
+        let agap = 999;
         for (const q of this.actors) {
           const dx = q.x - r.x, dz = q.z - r.z, ah = dx * f1 + dz * f2 - spec.len / 2, sd = Math.abs(-dx * f2 + dz * f1);
-          if (ah > -1 && ah < 22 && sd < 3) gap = Math.min(gap, ah - 4);
+          if (ah > -1 && ah < 22 && sd < 3) agap = Math.min(agap, ah - 4);
         }
-        let want = Math.min(a.base, lim[Math.floor(a.s / 2) % lim.length]);
+        // обгон: быстрый уходит влево, когда полоса свободна и нет встречных
+        a.ovtCd -= dt;
+        if (!a.ovt && LOOPS[li].kind === "tour" && a.ovtCd <= 0 && lead !== a && gap < 18 && gap > 0.5 && a.v > lead.v + 0.7 && this.laneClear(r, -3.2)) a.ovt = 1;
+        if (a.ovt === 1 && !this.laneClear(r, -3.2, 24)) a.ovt = 3;
+        let effGap = gap;
+        if (a.ovt === 1 || a.ovt === 2) {
+          effGap = 999;
+          const ahead = (a.s - lead.s + path.len) % path.len;
+          if (a.ovt === 1 && ahead > leadLen + 5 && ahead < path.len / 2) a.ovt = 2;
+          if (a.ovt === 2 && ahead > leadLen + 10 && ahead < path.len / 2) a.ovt = 3;
+        } else if (a.ovt === 3) effGap = gap > 2 ? gap : 999;
+        let want = Math.min(a.base * (a.ovt ? 1.12 : 1), lim[Math.floor(a.s / 2) % lim.length]);
         // дистанция зависит от скорости: чем быстрее едем, тем раньше тормозим
-        want = Math.min(want, Math.max(0, (gap - (2 + a.v * 0.45)) * 0.6));
+        want = Math.min(want, Math.max(0, (effGap - (2 + a.v * 0.45)) * 0.6));
+        want = Math.min(want, Math.max(0, (agap - (2 + a.v * 0.45)) * 0.6));
         const ac = clamp(want - a.v, -a.brake * dt, a.accel * dt);
         a.v = Math.max(0, a.v + ac);
         a.s = (a.s + a.v * dt) % path.len;
@@ -812,7 +853,10 @@ export class Engine {
           r.th = Math.atan2(r.x + Math.sin(r.h) * hs - T[0], r.z + Math.cos(r.h) * hs - T[1]);
         }
         // прижимаемся к обочине, пропуская грузовик компании; плюс личное смещение в полосе
-        r.shift = lerp(r.shift, this.time - a.yieldAt < 0.4 ? 1.6 : 0, Math.min(1, dt * 1.8));
+        let wantShift = this.time - a.yieldAt < 0.4 ? 1.6 : 0;
+        if (a.ovt === 1 || a.ovt === 2) wantShift = -3.1;
+        if (a.ovt === 3) { wantShift = 0; if (Math.abs(r.shift) < 0.35) { a.ovt = 0; a.ovtCd = 3 + (i % 4); } }
+        r.shift = lerp(r.shift, wantShift, Math.min(1, dt * 1.7));
         const lat = a.off + r.shift;
         r.x -= Math.cos(r.h) * lat;
         r.z += Math.sin(r.h) * lat;
@@ -824,11 +868,65 @@ export class Engine {
         }
       }
     });
+    // Столкновения между кольцами (перекрёстки): пространственная сетка, задний тормозит, встречные останавливаются
+    {
+      const mv = this.traffic.filter((t) => !t.parked);
+      const grid = new Map<string, number[]>();
+      const ckey = (x: number, z: number) => Math.floor(x / 12) + "," + Math.floor(z / 12);
+      const circles = (t: Traffic) => { const R = t.rig, sp = trafficSpec(t.model), fx = Math.sin(R.h), fz = Math.cos(R.h), o = sp.len * 0.24; return [[R.x + fx * o, R.z + fz * o], [R.x - fx * o, R.z - fz * o]] as [number, number][]; };
+      mv.forEach((t, idx) => { for (const [cx, cz] of circles(t)) { const k = ckey(cx, cz); let arr = grid.get(k); if (!arr) grid.set(k, (arr = [])); arr.push(idx); } });
+      const done = new Set<number>();
+      for (let i = 0; i < mv.length; i++) {
+        const a = mv[i], A = a.rig, ra = Math.max(1.15, trafficSpec(a.model).w * 0.62);
+        for (const [cx, cz] of circles(a)) {
+          const gx = Math.floor(cx / 12), gz = Math.floor(cz / 12);
+          for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+            const arr = grid.get((gx + ox) + "," + (gz + oz)); if (!arr) continue;
+            for (const j of arr) {
+              if (j <= i || done.has(i * 8192 + j)) continue;
+              done.add(i * 8192 + j);
+              const b = mv[j], B = b.rig, rb = Math.max(1.15, trafficSpec(b.model).w * 0.62);
+              let ov = 0;
+              for (const [ax2, az2] of circles(a)) for (const [bx2, bz2] of circles(b)) { const dx = bx2 - ax2, dz = bz2 - az2, rr = ra + rb - 0.1, d2 = dx * dx + dz * dz; if (d2 < rr * rr) ov = Math.max(ov, rr - Math.sqrt(d2)); }
+              if (!ov) continue;
+              const dx = B.x - A.x, dz = B.z - A.z;
+              if (Math.cos(A.h - B.h) > 0.6) {
+                const trail = dx * Math.sin(A.h) + dz * Math.cos(A.h) > 0 ? a : b;
+                const other = trail === a ? b : a;
+                trail.v = Math.min(trail.v, other.v * 0.92);
+                const pl = LOOPS[trail.loop].path.len;
+                trail.s = (((trail.s - ov * 0.7) % pl) + pl) % pl;
+                if (trail.ovt === 1) trail.ovt = 3;
+              } else {
+                for (const t of [a, b]) { t.v *= 0.35; if (t.ovt) t.ovt = 3; const pl = LOOPS[t.loop].path.len; t.s = (((t.s - ov * 0.4) % pl) + pl) % pl; }
+              }
+            }
+          }
+        }
+      }
+    }
     for (const a of this.traffic) if (a.parked) {
       const p = 0.5 - 0.5 * Math.cos(this.time * 0.45 + a.model);
       this.placeRig(a.rig, 0.07 + Math.sin(this.time * 27 + a.model) * 0.007, 0, 0, clamp(p * 1.6 - 0.4, 0, 1), dt);
     }
   }
+  /** Свободна ли полоса со смещением lat впереди: нет машин в коридоре (своих и встречных) */
+  private laneClear(r: Rig, lat: number, ahead = 30) {
+    const fx = Math.sin(r.h), fz = Math.cos(r.h);
+    const blocked = (x: number, z: number) => {
+      const dx = x - r.x, dz = z - r.z, lo = dx * fx + dz * fz;
+      if (lo < -8 || lo > ahead) return false;
+      const la = -dx * fz + dz * fx;
+      return Math.abs(la - lat) < 2.7;
+    };
+    for (const b of this.traffic) {
+      if (b.parked || b.rig === r) continue;
+      if (blocked(b.rig.x, b.rig.z)) return false;
+    }
+    for (const q of this.actors) if (blocked(q.x, q.z)) return false;
+    return true;
+  }
+
   private updateGuide(dt: number) {
     const to = this.targetStop(), d = this.drive;
     this.marker.visible = !!to;

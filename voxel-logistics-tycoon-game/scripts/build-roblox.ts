@@ -89,7 +89,34 @@ const list = (n: string, a: Lua[]) => `D.${n} = {\n${a.map((x) => "\t" + lua(x))
 const map = (n: string, o: Record<string, Lua>) => `D.${n} = {\n${Object.entries(o).map(([k, v]) => `\t["${k}"] = ${lua(v)}`).join(",\n")}\n}\n`;
 const table = (name: string, note: string, src: string) => files.push({ name, dir: "Voxels", cls: "ModuleScript", src: `-- Создано автоматически: ${note}\nlocal D = {}\n${src}return D\n` });
 table("Catalog", "700 моделей", list("MODELS", MODELS.map((m) => ({ name: m.name, body: m.body.name, cls: m.body.cls, price: m.price, cap: m.cap, kmh: m.kmh, accel: m.accel, tank: m.tank, use: m.use, level: m.level, l: m.body.l, w: m.body.w, trailer: m.body.trailer }))));
-table("Routes", "маршруты и кольца движения", map("PATHS", paths) + map("KM", km) + list("LOOPS", LOOPS.map((l) => ({ pts: line(l.path), speed: l.kind === "block" ? 6.5 : 11.5 }))));
+// маршруты режем на несколько файлов: STUDIO-лимит 200k на скрипт, а пар точек стало 485
+const routeNames: string[] = [];
+const emitRoute = (src: string) => { const nm = routeNames.length ? "Routes" + (routeNames.length + 1) : "Routes"; table(nm, "маршруты и кольца движения", src); routeNames.push(nm); };
+const listAt = (n: string, a: Lua[], off: number) => `D.${n} = {\n${a.map((x, i) => `\t[${off + i + 1}] = ${lua(x)}`).join(",\n")}\n}\n`;
+{
+  let cur: Record<string, string> = {}, len = 0;
+  for (const [k, v] of Object.entries(paths)) {
+    const sz = (v as string).length + k.length + 12;
+    if (len + sz > 150000 && Object.keys(cur).length) { emitRoute(map("PATHS", cur)); cur = {}; len = 0; }
+    cur[k] = v; len += sz;
+  }
+  if (Object.keys(cur).length) emitRoute(map("PATHS", cur));
+  let curKm: Record<string, number> = {}; len = 0;
+  for (const [k, v] of Object.entries(km)) {
+    const sz = k.length + 16;
+    if (len + sz > 150000 && Object.keys(curKm).length) { emitRoute(map("KM", curKm)); curKm = {}; len = 0; }
+    curKm[k] = v; len += sz;
+  }
+  emitRoute(map("KM", curKm));
+  const loopItems = LOOPS.map((l) => ({ pts: line(l.path), speed: l.kind === "block" ? 6.5 : 11.5 }));
+  let curLoops: Lua[] = [], off = 0; len = 0;
+  for (const it of loopItems) {
+    const sz = lua(it).length + 4;
+    if (len + sz > 150000 && curLoops.length) { emitRoute(listAt("LOOPS", curLoops, off)); off += curLoops.length; curLoops = []; len = 0; }
+    curLoops.push(it); len += sz;
+  }
+  emitRoute(listAt("LOOPS", curLoops, off));
+}
 table("Bases", "постройки базы по уровням", map("BASE", base));
 files.push({
   name: "Data", dir: "Shared", cls: "ModuleScript",
@@ -99,7 +126,7 @@ files.push({
     map("STOPS", Object.fromEntries(Object.entries(STOPS).map(([k, s]) => [k, { x: s.x, z: s.z }]))) +
     list("EDGES", EDGES.map(([a, b]) => [...NODES[a], ...NODES[b]])) + list("SMOKE", sc.smoke) + list("MILLS", sc.mills) + list("BLOCKS", CITIES.flatMap((_, c) => Array.from({ length: 25 }, (_, k) => blockCenter(c, k % 5, Math.floor(k / 5))))) + list("PASSENGER", PASSENGER_MODELS.map((p, i) => ({ name: p.arch.name + " " + (i + 1), l: p.arch.l, w: p.arch.w, kmh: p.arch.kmh, kind: p.arch.kind }))) +
     "-- модель, кольцо (0 = стоянка), метры по кольцу, x, z, поворот\n" + list("TRAFFIC", PLACED.map((p) => [p.model + 1, p.loop + 1, p.s, p.x, p.z, p.h])) +
-    'for _, n in { "Catalog", "Routes", "Bases" } do\n\tfor k, v in require(V[n]) do D[k] = v end\nend\nreturn D\n',
+    `for _, n in { "Catalog", ${routeNames.map((n) => `\"${n}\"`).join(", ")}, "Bases" } do\n\tfor k, v in require(V[n]) do if type(D[k]) == "table" and type(v) == "table" then for kk, vv in pairs(v) do D[k][kk] = vv end else D[k] = v end end\nend\nreturn D\n`,
 });
 const own = (f: string) => readFileSync("roblox/src/" + f, "utf8");
 files.push(

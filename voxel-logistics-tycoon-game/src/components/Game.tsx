@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import type { Engine, Hud, Mode, Pick3D } from "@/game/engine";
+import { sfx } from "@/game/sound";
 import { CLASS_NAME, MODELS } from "@/game/catalog";
 import { levelOf, passiveRate, truckStats, xpFor, type Action, type GameState } from "@/game/rules";
 import { SEAT_COLOR, cargoById, siteById } from "@/game/world";
@@ -37,6 +38,8 @@ export default function Game() {
   const [room, setRoom] = useState(""), [tab, setTab] = useState<Tab | null>(null), [mode, setModeS] = useState<Mode>("drive");
   const [hud, setHud] = useState<Hud | null>(null), [busy, setBusy] = useState(false), [working, setWorking] = useState(false);
   const [toast, setToast] = useState<{ text: string; bad?: boolean; id: number } | null>(null), [offline, setOffline] = useState(false);
+  const [muted, setMuted] = useState(sfx.muted);
+  const toggleMute = useCallback(() => { setMuted((m) => { sfx.setMuted(!m); return !m; }); }, []);
   const [picked, setPicked] = useState(0), [card, setCard] = useState<Pick3D | null>(null), [clock, setClock] = useState(0);
   const token = useRef(""), meId = useRef(""), lastNow = useRef(0), stateRef = useRef<GameState | null>(null), hudRef = useRef<Hud | null>(null), busyRef = useRef(false);
 
@@ -53,6 +56,13 @@ export default function Game() {
     if (e) { e.timeOffset = now - Date.now(); e.setMe(meId.current, s, pose); }
   }, []);
 
+  const soundFor = (text: string) => {
+    if (text.includes("Оплата")) sfx.cash();
+    else if (text.includes("Груз на борту")) sfx.pickup();
+    else if (text.includes("Продано") || text.includes("стоит на вашей базе")) sfx.buy();
+    else if (text.includes("Заказ принят")) sfx.confirm();
+    else sfx.click();
+  };
   const act = useCallback(async (a: Action) => {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -60,10 +70,11 @@ export default function Game() {
     try {
       const { data } = await post("/api/action", { token: token.current, action: a });
       if (data.state) accept(data.state, data.now);
-      if (data.error) say(data.error, true);
-      else if (data.ok) say(data.ok);
+      if (data.error) { say(data.error, true); sfx.denied(); }
+      else if (data.ok) { say(data.ok); soundFor(data.ok); }
       return !data.error;
     } catch {
+      sfx.denied();
       say("Нет связи с сервером. Попробуйте ещё раз", true);
       return false;
     } finally { busyRef.current = false; setBusy(false); }
@@ -148,6 +159,8 @@ export default function Game() {
 
   const s = state;
   const lvl = s ? levelOf(s.xp) : 1, from = s ? (lvl === 1 ? 0 : xpFor(lvl)) : 0, next = xpFor(lvl + 1);
+  const lvlRef = useRef(lvl);
+  useEffect(() => { if (lvl > lvlRef.current) sfx.levelup(); lvlRef.current = lvl; }, [lvl]);
   const truck = s?.fleet.find((t) => t.uid === s.active), st = truck ? truckStats(truck) : null;
   const rate = s ? Math.max(0, passiveRate(s)) : 0;
   const pos = { x: hud?.x ?? 0, z: hud?.z ?? 0 };
@@ -186,6 +199,7 @@ export default function Game() {
                 <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`px-1.5 py-2 text-[11px] font-semibold sm:px-3 sm:text-sm ${mode === m ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{n}</button>
               ))}
             </div>
+            <button onClick={toggleMute} className="rounded-md bg-paper px-3 py-1.5 text-sm font-semibold shadow-[0_2px_8px_rgba(0,0,0,.2)]" aria-label="Включить или выключить звук">{muted ? "🔇 Без звука" : "🔊 Звук"}</button>
           </div>
 
           {job && (
@@ -223,7 +237,7 @@ export default function Game() {
                 <button className="whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold ring-1 ring-white/50 hover:bg-white/15 sm:text-sm" onClick={goHome} disabled={working}>{job?.stage === "deliver" ? "На дорогу" : "На базу"}</button>
               </div>
             )}
-            {mode === "drive" && !tab && s.stats.own === 0 && <p className="hidden w-max max-w-[90vw] rounded-md bg-paper px-3 py-1.5 text-sm sm:block">WASD: езда, пробел: тормоз, E: погрузка, мышь: камера. Щёлкните любую машину, чтобы узнать модель.</p>}
+            {mode === "drive" && !tab && s.stats.own === 0 && <p className="hidden w-max max-w-[90vw] rounded-md bg-paper px-3 py-1.5 text-sm sm:block">WASD: езда, пробел: тормоз, E: погрузка, B: клаксон, мышь: камера. Щёлкните любую машину, чтобы узнать модель.</p>}
           </div>
 
           {tab && (
@@ -296,6 +310,7 @@ function TouchPad({ engine }: { engine: React.RefObject<Engine | null> }) {
         <button className={cls} aria-label="Направо" {...hold((e) => (e.input.steer = -1), (e) => (e.input.steer = 0))}>▶</button>
       </div>
       <div className="flex items-end gap-2">
+        <button className={cls} aria-label="Клаксон" onPointerDown={() => sfx.horn(true)} onPointerUp={() => sfx.horn(false)} onPointerLeave={() => sfx.horn(false)}>📣</button>
         <button className={cls} {...hold((e) => (e.input.gas = -1), (e) => (e.input.gas = 0))}>Назад</button>
         <button className={cls + " !h-24"} {...hold((e) => (e.input.gas = 1), (e) => (e.input.gas = 0))}>Газ</button>
       </div>
@@ -321,7 +336,7 @@ function Start({ load, fatal, onEnter }: { load: { p: number; text: string }; fa
       <form onSubmit={go} className="w-full max-w-[25rem]">
         <div className="sign bg-green px-7 pb-6 pt-6">
           <h1 className="font-plate text-4xl font-semibold leading-none sm:text-5xl">Грузовой край</h1>
-          <p className="mt-3 leading-snug">Возите грузы между тремя городами, копите на машины и нанимайте водителей, пока компания не начнёт работать без вас.</p>
+          <p className="mt-3 leading-snug">Возите грузы между пятью городами, копите на машины и нанимайте водителей, пока компания не начнёт работать без вас.</p>
         </div>
         <div className="mx-auto h-3 w-[70%] border-x-[10px] border-[#8f989b]" />
         <div className="rounded-[10px] bg-paper p-5">

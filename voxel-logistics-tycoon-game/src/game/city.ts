@@ -88,8 +88,10 @@ const WALLS = [
   [0xb5573c, 0xc77a52, 0xd8bd94, 0x5a8285, 0xe3d8c2, 0x8f4436, 0xcfa56a],
   [0xa59c8d, 0x8f9698, 0xc0a878, 0x75837f, 0xb0694a, 0xcbc4b2, 0x6a7378],
   [0xe8dcc0, 0xd6bd90, 0xbccaa6, 0xdfae88, 0xf0ead8, 0xc98f66, 0xa9bcbb],
+  [0x9db08a, 0x7d9a72, 0xc4b294, 0x5f7d6b, 0xdccdb2, 0x8a6a4a, 0xb8c4bb],
+  [0xb08a6a, 0x96806a, 0xcbb79a, 0x6f7d82, 0xd8c8ae, 0x7a5a44, 0xa89478],
 ];
-const ROOFS = [[0x6b4a40, 0x565b5e, 0x7d8a86], [0x55595b, 0x6d665c, 0x4a4f53], [0xa8482f, 0x4f7a5b, 0x7d4a35, 0x3f6f86]];
+const ROOFS = [[0x6b4a40, 0x565b5e, 0x7d8a86], [0x55595b, 0x6d665c, 0x4a4f53], [0xa8482f, 0x4f7a5b, 0x7d4a35, 0x3f6f86], [0x4a6b4a, 0x5b4a40, 0x6b7d72, 0x3f5a4a], [0x6b5a44, 0x565b5e, 0x7d6a52, 0x4f5a63]];
 
 function rooftop(B: Builder, r: Rng, x: number, y: number, z: number, w: number, d: number) {
   const n = 1 + Math.floor(r() * 3);
@@ -370,6 +372,16 @@ function park(B: Builder, c: number) {
     B.b(x, 0.3, z, 6, 1.4, 6, 0x6a7378); B.b(x, 1.7, z, 3.4, 2, 3.4, 0x8f9698);
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; B.b(x + Math.cos(a) * 3.4, 6.9 + Math.sin(a) * 3.4, z, 1.5, 1.5, 1.2, 0xc88f22); if (i % 2) B.b(x + Math.cos(a) * 4.5, 6.9 + Math.sin(a) * 4.5, z, 1, 1, 1, 0xd8a13a); }
     B.solid(x, z, 6, 6);
+  } else if (c === 3) { // северная ёлка
+    B.b(x, 0.8, z, 1.6, 1.6, 1.6, 0x6a4a2c);
+    for (let i = 0; i < 5; i++) { const w = 9 - i * 1.5; B.b(x, 2.2 + i * 2.2, z, w, 2.4, w, i % 2 ? 0x2e6b3a : 0x357a42); }
+    B.b(x, 14.4, z, 1.4, 1.4, 1.4, 0xffe3a6, 1);
+    B.solid(x, z, 7, 7);
+  } else if (c === 4) { // шахтный копёр
+    B.b(x, 0.6, z, 5, 1.2, 5, 0x8f9698);
+    for (let i = 0; i < 4; i++) B.b(x, 2.4 + i * 2.8, z, 4.4 - i * 0.5, 2.8, 4.4 - i * 0.5, i % 2 ? 0xa33b2e : 0xd8452e);
+    B.b(x, 14.2, z, 2.4, 1.6, 2.4, 0x31444f);
+    B.solid(x, z, 6, 6);
   } else { // фонтан и часовня с часами
     B.b(x, 0.3, z, 8, 0.7, 8, 0xd9ceb4); B.b(x, 0.6, z, 7, 0.5, 7, 0x7fb4c4); B.b(x, 0.6, z, 1.4, 2.6, 1.4, 0xd9ceb4); B.b(x, 3.2, z, 3, 0.4, 3, 0xd9ceb4); B.b(x, 3.6, z, 0.6, 1.4, 0.6, 0xbfe0ea); B.solid(x, z, 8, 8);
   }
@@ -390,7 +402,7 @@ function cityBlock(B: Builder, c: number, i: number, j: number) {
   B.b(x, 0, z, 51, 0.16, 51, WALK);
   B.b(x, 0.16, z, 43, 0.05, 43, c === 2 ? 0x86a05c : pick(r, [0x9a968a, 0x7f9a5c, 0x8c8a82]));
   const cd = Math.max(Math.abs(i - 2), Math.abs(j - 2));
-  const hmax = [[13, 8, 5], [12, 7, 5], [5, 3, 2]][c][cd];
+  const hmax = [[13, 8, 5], [12, 7, 5], [5, 3, 2], [6, 4, 2], [10, 6, 4]][c][cd];
   const cols = r() < 0.5 ? 2 : 3, rows = cols === 3 ? 2 : r() < 0.5 ? 2 : 3;
   const cw = 43 / cols, cr = 43 / rows;
   for (let a = 0; a < cols; a++) for (let b = 0; b < rows; b++) {

@@ -1,6 +1,6 @@
 import { MODELS, STARTER_MODEL, type CargoClass } from "./catalog";
 import { rng } from "./voxel";
-import { CARGO, SITES, STOPS, cargoById, tripKm } from "./world";
+import { CARGO, CITIES, SITES, STOPS, cargoById, tripKm } from "./world";
 
 export type BaseKey = "garage" | "warehouse" | "fuel" | "workshop" | "office" | "training";
 export type UpKey = "engine" | "tank" | "cargo";
@@ -243,7 +243,7 @@ export function drive(s: GameState, meters: number, hits: number, elapsed: numbe
 
 const near = (id: string, x: number, z: number, r: number) => Math.hypot(STOPS[id].x - x, STOPS[id].z - z) < r;
 export const atService = (s: GameState, x: number, z: number) => near("b" + s.seat, x, z, 45);
-export const atFuel = (s: GameState, x: number, z: number) => atService(s, x, z) || [0, 1, 2].some((i) => near("f" + i, x, z, 24));
+export const atFuel = (s: GameState, x: number, z: number) => atService(s, x, z) || CITIES.some((_, i) => near("f" + i, x, z, 24));
 const rub = (n: number) => Math.round(n).toLocaleString("ru-RU") + "\u00a0₽";
 
 /** Применяет действие. Возвращает текст ошибки либо сообщение об успехе. */
@@ -319,6 +319,7 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       if (sec < Math.hypot(A.x - B.x, A.z - B.z) / 60) return { error: "Груз ещё оформляют" };
       let k = 1 + (s.base.warehouse - 1) * 0.06;
       const notes: string[] = [];
+      if (sec <= j.offer.limit * 0.5) { k += 0.2; notes.push("экспресс +20%"); }
       if (sec <= j.offer.limit) { k += 0.25; notes.push("в срок +25%"); }
       if (j.offer.fragile) { const p = Math.min(0.5, j.hits * 0.05); if (p) { k -= p; notes.push(`бой груза −${Math.round(p * 100)}%`); } }
       const sum = Math.round(j.offer.pay * k);

@@ -15,6 +15,8 @@ export const CITIES: City[] = [
   { id: 0, name: "Портовск", x: -448, z: 320, about: "морской порт" },
   { id: 1, name: "Сталегорск", x: 448, z: 320, about: "заводы и уголь" },
   { id: 2, name: "Зерноград", x: 0, z: -416, about: "поля и лес" },
+  { id: 3, name: "Тайгоград", x: -448, z: -320, about: "лес, север и стекло" },
+  { id: 4, name: "Рудогорск", x: 448, z: -320, about: "руда, металл и авто" },
 ];
 
 // ---------- грузы ----------
@@ -36,6 +38,10 @@ export const CARGO: Cargo[] = [
   { id: "auto", name: "Автомобили", cls: "cars", mult: 1.4 },
   { id: "turbine", name: "Турбина", cls: "heavy", mult: 1.5 },
   { id: "digger", name: "Экскаватор", cls: "heavy", mult: 1.4 },
+  { id: "ore", name: "Руда", cls: "bulk", mult: 1.12 },
+  { id: "glass", name: "Стекло", cls: "box", mult: 1.2 },
+  { id: "iceblock", name: "Лёд", cls: "fridge", mult: 1.05 },
+  { id: "cotton", name: "Хлопок", cls: "box", mult: 0.9 },
 ];
 export const cargoById = (id: string) => CARGO.find((c) => c.id === id)!;
 
@@ -53,12 +59,20 @@ export const SITES: Site[] = [
   { id: "s9", name: "Молокозавод", city: 2, i: 4, j: 1, kind: "milk", out: ["milk", "dairy", "bread"] },
   { id: "s10", name: "Лесопилка", city: 2, i: 1, j: 4, kind: "saw", out: ["planks", "cont", "digger", "bread"] },
   { id: "s11", name: "Оптовый рынок", city: 2, i: 3, j: 4, kind: "market", out: ["parcel", "tech", "fish", "auto"] },
+  { id: "s12", name: "Тайгалес", city: 3, i: 0, j: 1, kind: "saw", out: ["planks", "cont", "glass"] },
+  { id: "s13", name: "Рыбхоз «Север»", city: 3, i: 4, j: 0, kind: "fish", out: ["fish", "iceblock", "parcel"] },
+  { id: "s14", name: "Стеклозавод «Тайга»", city: 3, i: 1, j: 4, kind: "chem", out: ["glass", "tech", "cont"] },
+  { id: "s15", name: "Ярмарка Тайгограда", city: 3, i: 4, j: 4, kind: "market", out: ["cotton", "parcel", "dairy", "bread"] },
+  { id: "s16", name: "Рудный карьер", city: 4, i: 0, j: 0, kind: "coal", out: ["ore", "coal", "digger"] },
+  { id: "s17", name: "ГОК «Рудогорск»", city: 4, i: 4, j: 1, kind: "steel", out: ["ore", "pipes", "turbine", "coal"] },
+  { id: "s18", name: "Автосборочный цех", city: 4, i: 1, j: 4, kind: "auto", out: ["auto", "tech", "glass"] },
+  { id: "s19", name: "Криотерминал", city: 4, i: 4, j: 4, kind: "oil", out: ["iceblock", "milk", "petrol"] },
 ];
 export const siteById = (id: string) => SITES.find((s) => s.id === id)!;
 
 export const blockCenter = (c: number, i: number, j: number): P2 => [CITIES[c].x + (i - 2) * PITCH, CITIES[c].z + (j - 2) * PITCH];
-export const STATION_BLOCK: P2[] = [[2, 3], [2, 1], [2, 3]];
-export const PARKING_BLOCK: P2[] = [[1, 1], [3, 3], [3, 1]];
+export const STATION_BLOCK: P2[] = [[2, 3], [2, 1], [2, 3], [2, 3], [2, 1]];
+export const PARKING_BLOCK: P2[] = [[1, 1], [3, 3], [3, 1], [1, 1], [3, 3]];
 export const PARK_BLOCK: P2 = [2, 2];
 
 // ---------- базы игроков ----------
@@ -118,8 +132,10 @@ for (const c of CITIES)
     }
 export const HIGHWAYS: P2[][] = [
   [[-288, 288], [288, 288]],
-  [[-416, 160], [-416, -384], [-160, -384]],
-  [[416, 160], [416, -384], [160, -384]],
+  [[-416, 160], [-416, -352], [-416, -384], [-160, -384]],
+  [[416, 160], [416, -352], [416, -384], [160, -384]],
+  [[-160, -384], [160, -384]],
+  [[-288, -160], [288, -160]],
 ];
 for (const h of HIGHWAYS) for (let i = 1; i < h.length; i++) edge(node(...h[i - 1]), node(...h[i]));
 
@@ -304,7 +320,7 @@ export const PLACED: Placed[] = (() => {
     return arr;
   };
   const out: Placed[] = [];
-  // стоянка-витрина: минимум по 3 машины каждого из 35 кузовов, добор до 120
+  // стоянка-витрина: минимум по 3 машины каждого из 35 кузовов, добор до 200 (5 городов × 40)
   const parkedModels: number[] = [];
   const usedParked = new Set<number>();
   for (const b of BODIES) {
@@ -314,7 +330,7 @@ export const PLACED: Placed[] = (() => {
       usedParked.add(id);
     }
   }
-  while (parkedModels.length < 120) {
+  while (parkedModels.length < 200) {
     const id = Math.floor(r() * MODELS.length);
     if (!usedParked.has(id)) {
       usedParked.add(id);
@@ -349,7 +365,7 @@ export const PLACED: Placed[] = (() => {
   const allIds = MODELS.map((m) => m.id), allW = MODELS.map(truckW);
   const lenOf = (id: number) => (id < MODELS.length ? totalLength(MODELS[id]) : PASSENGER_MODELS[id - MODELS.length].arch.l);
   // колода видов: грузовиков ровно floor(15%), случайным перебором не превысить
-  const TOTAL = 400;
+  const TOTAL = 520;
   const trucksN = Math.floor(TOTAL * 0.15);
   const utilN = Math.round(TOTAL * 0.13);
   const carsN = TOTAL - trucksN - utilN;
