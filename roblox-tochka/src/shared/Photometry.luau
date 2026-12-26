@@ -100,11 +100,6 @@ function Photometry.of(l: any)
 	return (l and l.Brightness or 0) / (Photometry.Fit * Photometry.Comp)
 end
 
--- Люксы, которые источник даёт в d студях, прямо из его яркости
-function Photometry.lux(l: any, d: number)
-	return Photometry.illumine(Photometry.of(l), d)
-end
-
 -- Лампа из файла карты: мощность -> поток -> сила -> (яркость, дальность)
 function Photometry.lamp(power: number, deg: number, ceil: number)
 	local cd = Photometry.candela(Photometry.Bulb * (power or 1), deg or 90)
@@ -174,13 +169,17 @@ function Photometry.shape(l: any)
 	l.Range = math.max(6, far * math.sqrt(math.clamp((l.Brightness or 0) / want, 0.04, 1)))
 end
 
--- Люксы от набора источников: { {cd = ..., d = ...}, ... }. Свет складывается
--- по-настоящему: два плафона по 90 лк дают 180 лк, а не «самый яркий».
-function Photometry.over(lamps: any, cut: number)
+--[[
+	Люксы от набора источников: { {light = ..., d = ...}, ... }. Свет складывается
+	по-настоящему: два плафона по 90 лк дают 180 лк, а не «самый яркий». Сила
+	берётся из яркости, которая стоит на свете сейчас, — её правит сервер.
+--]]
+function Photometry.over(lamps: any, far: number)
 	local lux = 0
 	for _, a in lamps do
-		if a.d < Photometry.reach(a.cd, cut) then
-			lux += Photometry.illumine(a.cd, a.d)
+		local cd = Photometry.of(a.light)
+		if cd > 0 and a.d < math.min(far or 1 / 0, Photometry.reach(cd)) then
+			lux += Photometry.illumine(cd, a.d)
 		end
 	end
 	return lux

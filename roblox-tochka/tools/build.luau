@@ -50,8 +50,6 @@ local function toPart(p)
 		из кандел выходят и яркость, и дальность по обратному квадрату. Дальность из
 		карты остаётся только потолком: плафон в нише не светит на весь этаж.
 	]]
-	-- [[ см. src/shared/Photometry.luau: лампа задаётся люменами и углом луча, ]]--
-	-- [[ а не двумя числами: яркость и дальность выходят из обратного квадрата. ]]--
 	if p.light then
 		local light = Instance.new("PointLight")
 		local bright, far = Photometry.lamp(p.light[2], p.light[5] or 90, p.light[1] * 1.15)

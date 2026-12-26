@@ -74,15 +74,11 @@ function Lights.step(model: Instance?)
 	--[[
 		Сколько света дошло до глаз. Освещённости складываются честно: два плафона по
 		90 лк дают 180 лк, а не «самый яркий». Падение — обратный квадрат E = I/r², так
-		что лампа на другом конце коридора больше не выглядит лампой у лица.
+		что лампа на другом конце коридора больше не выглядит лампой у лица. Сила
+		берётся из теперешней яркости: сервер при загрузке карты делит свет между
+		соседями, и часть ламп после этого горит слабее.
 	]]
-	local lux = 0
-	for _, lamp in lamps do
-		if lamp.light.Enabled and lamp.d < REACH then
-			-- силу берём из текущей яркости: сервер гасит часть ламп при загрузке карты
-			lux += Photometry.illumine(Photometry.of(lamp.light), lamp.d)
-		end
-	end
+	local lux = Photometry.over(lamps, REACH)
 	around = Photometry.factor(lux)
 	local most = budget()
 	for i, lamp in lamps do
