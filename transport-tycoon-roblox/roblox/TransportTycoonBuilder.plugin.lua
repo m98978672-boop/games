@@ -674,7 +674,7 @@ function Builder.BuildWorld()
 		local road = part(map, "Road_" .. pair[1] .. "_" .. pair[2], Vector3.new(38, 0.9, len),
 			CFrame.new(mid.X, -0.2, mid.Z) * CFrame.Angles(0, yaw, 0), 0x3c4046, Enum.Material.Asphalt, { anchored = true, collide = false })
 		road.CanCollide = true
-		local step = 95
+		local step = 140
 		for d = 140, len - 140, step do
 			local p = a + dir.Unit * d
 			local dash = part(map, "Dash", Vector3.new(2.2, 0.16, 16), CFrame.new(p.X, 0.34, p.Z) * CFrame.Angles(0, yaw, 0),
@@ -784,7 +784,7 @@ function Builder.BuildWorld()
 	-- деревья и горы
 	local rt = Random.new(555)
 	local placed, tries = 0, 0
-	while placed < 240 and tries < 4000 do
+	while placed < 160 and tries < 4000 do
 		tries = tries + 1
 		local x, z = rt:NextNumber(-5600, 5600), rt:NextNumber(-5600, 5600)
 		if x > 3900 then continue end
@@ -836,8 +836,9 @@ function Builder.BuildWorld()
 		table.insert(Builder.Plots, { pos = Vector3.new(px, 0, pz), spawn = spawn.CFrame * CFrame.new(0, 4, 0), slots = slots })
 	end
 
-	Builder.BuildDepot()
-	print("[TT] Карта построена: города, дороги, участки, выставка.")
+	-- Выставку (BuildDepot) GameServer строит отложенно через task.defer:
+	-- карта и зоны готовы сразу, детальные модели выставки догружаются в фоне.
+	print("[TT] Карта построена: города, дороги, участки.")
 end
 
 -- Выставка ВСЕХ моделей — отдельно от карты (юго-запад), как в ТЗ
@@ -985,6 +986,16 @@ end
 print("[TT] Строим карту и выставку техники…")
 local okWorld, errWorld = pcall(function() Builder.BuildWorld() end)
 if not okWorld then warn("[TT] Ошибка построения мира: " .. tostring(errWorld)) end
+
+-- выставка техники — в фоне, чтобы игра стартовала сразу после карты
+task.defer(function()
+	local okDepot, errDepot = pcall(function() Builder.BuildDepot() end)
+	if okDepot then
+		print("[TT] Выставка техники построена.")
+	else
+		warn("[TT] Ошибка выставки: " .. tostring(errDepot))
+	end
+end)
 
 -- граждане ходят по своим городам
 local citFolder = Instance.new("Folder"); citFolder.Name = "TT_Citizens"; citFolder.Parent = WS

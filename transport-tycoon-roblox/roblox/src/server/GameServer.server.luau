@@ -39,6 +39,16 @@ print("[TT] Строим карту и выставку техники…")
 local okWorld, errWorld = pcall(function() Builder.BuildWorld() end)
 if not okWorld then warn("[TT] Ошибка построения мира: " .. tostring(errWorld)) end
 
+-- выставка техники — в фоне, чтобы игра стартовала сразу после карты
+task.defer(function()
+	local okDepot, errDepot = pcall(function() Builder.BuildDepot() end)
+	if okDepot then
+		print("[TT] Выставка техники построена.")
+	else
+		warn("[TT] Ошибка выставки: " .. tostring(errDepot))
+	end
+end)
+
 -- граждане ходят по своим городам
 local citFolder = Instance.new("Folder"); citFolder.Name = "TT_Citizens"; citFolder.Parent = WS
 task.defer(function()

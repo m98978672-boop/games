@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Собирает готовый файл места TransportTycoon.rbxlx из Luau-исходников и модель-пака.
+"""Собирает готовый ЛЁГКИЙ файл места TransportTycoon.rbxlx из Luau-исходников и модель-пака.
 
 Файл открывается прямо в Roblox Studio (Open From File) — без Command Bar и Rojo.
-Workspace уже содержит СТАТИЧНОЕ ПРЕВЬЮ карты: землю, трассы между городами,
-города со зданиями и складами, зоны доставки/АЗС/СТО, деревья, горы, реку,
-порт и аэропорт, а также выставку моделей (TransportTycoon_Models из .rbxmx).
-При Play GameServer удаляет превью (TT_PreviewMap, TransportTycoon_Models)
-и Builder строит живую игровую карту на тех же местах.
+Workspace содержит СТАТИЧНОЕ ПРЕВЬЮ: землю, трассы, города, зоны, деревья и
+ОБЛЕГЧЁННУЮ выставку моделей (крупные детали пака: кузова, кабины, колёса,
+торсы/головы граждан — без мелочей вроде дисков, фар и зеркал; полный детальный
+пак — models/TransportTycoonPack.rbxmx). При Play GameServer удаляет превью
+(TT_PreviewMap, TransportTycoon_Models), Builder строит живую карту сразу,
+а детальную выставку техники — в фоне (task.defer), чтобы старт был быстрым.
 
   ReplicatedStorage/TT_Shared/Catalog          (ModuleScript)
   ServerScriptService/TT_Modules/Builder       (ModuleScript)
@@ -59,7 +60,7 @@ tpl_drive = read('src/server/templates/VehicleDrive.server.luau')
 tpl_citizen = read('src/server/templates/CitizenAnim.server.luau')
 tpl_trailer = read('src/server/templates/TrailerTow.server.luau')
 
-# --- модель-пак: дерево TransportTycoon_Models + bbox для площадки выставки ---
+# --- модель-пак: облегчаем (оставляем крупные детали), считаем bbox, перенумеровываем ---
 pack_path = ROB / 'models/TransportTycoonPack.rbxmx'
 pack_root = ET.parse(pack_path).getroot()
 pack_folder = None
@@ -71,6 +72,64 @@ for el in pack_root.iter('Item'):
             break
 assert pack_folder is not None, 'в паке не найден TransportTycoon_Models'
 pack_folder = copy.deepcopy(pack_folder)
+
+def pname(el):
+    p = el.find('Properties')
+    s = p.find('string') if p is not None else None
+    return s.text if (s is not None and s.text) else ''
+
+def pvol(el):
+    sz = el.find('Properties/Vector3')
+    if sz is None:
+        return 0.0
+    return abs(float(sz.findtext('X')) * float(sz.findtext('Y')) * float(sz.findtext('Z')))
+
+DROP_SUB = ['Rim', 'Light', 'Mirror', 'Roof', 'Exhaust', 'Step', 'Grille', 'Plate',
+            'Mudflap', 'Deflector', 'Snorkel', 'Handle', 'Wiper', 'Antenna', 'Horn',
+            'TankCap', 'FuelTank', 'Spare', 'Bumper']
+VEH_KEEP = ['Chassis', 'BodyLow', 'Cab', 'Cargo', 'Van', 'Tent', 'Bed', 'Board',
+            'Wheel', 'Box', 'Container', 'Fridge', 'Hood', 'Cabin', 'Trunk']
+CITIZEN_KEEP = {'Head', 'Hair', 'UpperTorso', 'LowerTorso', 'LeftUpperLeg', 'RightUpperLeg',
+                'LeftLowerLeg', 'RightLowerLeg', 'LeftFoot', 'RightFoot',
+                'LeftUpperArm', 'RightUpperArm'}
+TRAILER_KEEP = ['TrailerRoot', 'Wheel', 'Drawbar', 'FlatBox', 'Tent', 'Fridge',
+                'Container', 'Tank', 'Stake', 'Box', 'Board', 'Cargo']
+
+def keep_vehicle(nm, vol):
+    if any(d in nm for d in DROP_SUB):
+        return False
+    if any(nm.startswith(k) for k in VEH_KEEP):
+        return True
+    return vol >= 80
+
+def keep_trailer(nm, vol):
+    if any(d in nm for d in DROP_SUB):
+        return False
+    return any(nm.startswith(k) for k in TRAILER_KEEP)
+
+removed = 0
+for f in list(pack_folder):
+    if f.tag != 'Item' or f.get('class') != 'Folder':
+        continue
+    fname = pname(f)
+    for m in list(f):
+        if m.tag != 'Item' or m.get('class') != 'Model':
+            continue
+        for ch in list(m):
+            if ch.tag != 'Item' or ch.get('class') != 'Part':
+                continue
+            nm = pname(ch)
+            if fname.startswith('Vehicles'):
+                keep = keep_vehicle(nm, pvol(ch))
+            elif fname.startswith('Citizens'):
+                keep = nm in CITIZEN_KEEP
+            elif fname.startswith('Trailers'):
+                keep = keep_trailer(nm, pvol(ch))
+            else:
+                keep = True  # грузы, колёса, аксессуары, офисы — как есть
+            if not keep:
+                m.remove(ch)
+                removed += 1
 
 minx = minz = 1e18
 maxx = maxz = -1e18
@@ -93,7 +152,7 @@ for el in pack_folder.iter():
 pack_xml = ET.tostring(pack_folder, encoding='unicode')
 pack_parts = n
 
-# --- статичное превью карты ---
+# --- статичное превью карты (облегчённое) ---
 S = 3.4
 CITIES = {  # id: (имя, x*S, z*S) из data.js
     'volzhsk':   ('Волжск',        0 * S,  700 * S),
@@ -156,14 +215,14 @@ preview = []
 
 # земля (верх на y=0)
 preview.append(part('Ground', 0, -2, -700, 10400, 4, 10400, 0x6f9a52))
-# площадка выставки (верх на y=0.3, выше земли — без мерцания)
+# площадка выставки (верх на y=0.3)
 pcx, pcz = (minx + maxx) / 2, (minz + maxz) / 2
 preview.append(part('ShowcasePlatform', pcx, -1.2, pcz,
                     (maxx - minx) + 320, 3, (maxz - minz) + 320, 0x9aa0a6))
 # река на западе
 preview.append(part('River', -4400, -0.4, -700, 280, 1, 10200, 0x3d7ac4))
 
-# трассы + разметка
+# трассы + разметка (шаг разметки крупный — ради скорости файла)
 for ai, (a, b) in enumerate(ROADS):
     ax, az = CITIES[a][1], CITIES[a][2]
     bx, bz = CITIES[b][1], CITIES[b][2]
@@ -172,16 +231,15 @@ for ai, (a, b) in enumerate(ROADS):
     yaw = math.atan2(-(bz - az), bx - ax)
     rot = yaw_rot(yaw)
     preview.append(part(f'Road_{a}_{b}', mx, -0.6, mz, L, 1.5, 68, 0x3c4046, rot=rot))
-    ux, uz = (bx - ax) / (L - 320), (bz - az) / (L - 320)
-    steps = int((L - 320) / 210)
+    steps = int((L - 320) / 420)
     for i in range(1, steps):
         t = i / steps
         preview.append(part(f'Dash_{ai}_{i}', ax + (bx - ax) * t, 0.3, az + (bz - az) * t,
-                            70, 0.5, 8, 0xf2f2ea, rot=rot))
+                            80, 0.5, 8, 0xf2f2ea, rot=rot))
 
 # города: здания, склад, зоны
 palette = [0xcfc8ba, 0xb7c2cc, 0xd8c3a5, 0xa8b6c2, 0xc4b8a8, 0x9fb4c0, 0xb0a696]
-extras = {  # дополнительные точки, от которых здания отступают дальше
+extras = {
     'port': [(CITIES['port'][1] + 430, CITIES['port'][2] + 330)],
     'airport': [(CITIES['airport'][1] + 150, CITIES['airport'][2] - 150)],
 }
@@ -192,7 +250,7 @@ for cid, (cname, cx, cz) in CITIES.items():
     preview.append(part(f'RepairZone_{cid}', cx + 130, 0.85, cz - 290, 95, 1.2, 95, 0xf2b544))
     placed = 0
     tries = 0
-    while placed < 16 and tries < 300:
+    while placed < 12 and tries < 300:
         tries += 1
         x = cx + rng.uniform(-440, 440)
         z = cz + rng.uniform(-440, 440)
@@ -224,10 +282,10 @@ for i, (x, z, w) in enumerate([(-4700, -4900, 900), (4700, -5300, 1000), (-4900,
                                (4900, 3600, 900), (-800, -5500, 1100), (2400, 4000, 800)]):
     preview.append(part(f'Mountain_{i}', x, 40, z, w, 320, w, 0x8a8f96, shape=1))
 
-# деревья
+# деревья (облегчённо: 80 штук)
 greens = [0x35663a, 0x3f7a3a, 0x2e5c33, 0x4a8548]
 placed = tries = 0
-while placed < 170 and tries < 4000:
+while placed < 80 and tries < 4000:
     tries += 1
     x = rng.uniform(-5000, 5000)
     z = rng.uniform(-5800, 4200)
@@ -243,12 +301,14 @@ while placed < 170 and tries < 4000:
 preview_xml = folder('TT_PreviewMap', ''.join(preview))
 static_parts = len(preview)
 
-readme_text = ('Транспортный Тайкун — готовая сборка. В Workspace уже статичное превью карты '
-               '(TT_PreviewMap: 6 городов, трассы, деревья) и выставка моделей '
+readme_text = ('Транспортный Тайкун — готовая сборка (лёгкая витрина для быстрой загрузки). '
+               'В Workspace статичное превью карты (TT_PreviewMap) и облегчённая выставка '
                'TransportTycoon_Models (112 машин, 48 граждан R15, грузы, прицепы, колёса, '
-               'аксессуары, офисы). Нажмите Play: GameServer удалит превью и построит живую '
-               'игровую карту с заказами. Для сохранения прогресса включите Studio Access to '
-               'API Services: Game Settings -> Security.')
+               'аксессуары, офисы — крупные детали; полная детальная версия пака: '
+               'models/TransportTycoonPack.rbxmx). Нажмите Play: GameServer удалит превью, '
+               'сразу построит живую карту, а детальную выставку техники достроит в фоне. '
+               'Для сохранения прогресса включите Studio Access to API Services: '
+               'Game Settings -> Security.')
 
 services = ''.join([
     item('Workspace', 'Workspace', preview_xml + pack_xml),
@@ -278,5 +338,6 @@ doc = ('<?xml version="1.0" encoding="utf-8"?>\n'
        '</roblox>\n')
 
 OUT.write_text(doc, encoding='utf-8')
-print(f'{OUT}: {len(doc.encode("utf-8"))} байт | пак: {pack_parts} referent, '
-      f'bbox x[{minx:.0f}..{maxx:.0f}] z[{minz:.0f}..{maxz:.0f}] | статичных частей превью: {static_parts}')
+print(f'{OUT}: {len(doc.encode("utf-8"))} байт | облегчённый пак: {pack_parts} referent '
+      f'(вырезано деталей: {removed}) | превью карты: {static_parts} частей | '
+      f'всего деталей в файле: {pack_parts + static_parts}')
