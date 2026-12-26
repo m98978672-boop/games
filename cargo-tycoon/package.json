@@ -1,11 +1,15 @@
 {
   "name": "cargo-tycoon-logistics",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node tools/build.mjs",
-    "test": "node tools/test.mjs",
+    "build": "node tools/build.mjs && node tools/build-web.mjs",
+    "build:web": "node tools/build-web.mjs",
+    "start": "node tools/serve.mjs",
+    "dev": "node tools/serve.mjs",
+    "test": "node tools/test.mjs && node tools/test-web.mjs",
+    "test:browser": "node tools/test-web.mjs --browser",
     "preview": "node tools/render-preview.mjs",
     "package": "python3 tools/package.py"
   },

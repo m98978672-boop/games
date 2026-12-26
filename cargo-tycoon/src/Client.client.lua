@@ -260,7 +260,7 @@ local function refreshUI()
 		local order = state.orders[index]
 		if order then
 			row.title.Text = Config.Products[order.product].Name .. " ×" .. tostring(order.quantity) .. (if order.premium then " • ПРЕМИУМ" else "")
-			row.detail.Text = "Оплата: " .. money(order.price) .. " • на складе: " .. tostring(state.goods[order.product] or 0)
+			row.detail.Text = (Config.CityNames[order.city] or "Центральный") .. " • " .. money(order.price) .. " • на складе: " .. tostring(state.goods[order.product] or 0)
 			row.timer.Text = if order.taken then "УЖЕ ОТПРАВЛЕН" else "Осталось: " .. timeText(order.expires - Workspace:GetServerTimeNow())
 			row.ship.Text = if order.taken then "В РЕЙСЕ" else "ОТПРАВИТЬ"
 			row.ship.AutoButtonColor = not order.taken and (state.goods[order.product] or 0) >= order.quantity
@@ -280,7 +280,7 @@ local function refreshUI()
 		if not truck or not truck.owned then row.status.Text = "ЗАКРЫТО • купи в дереве прокачек"; row.drive.AutoButtonColor = false; row.back.AutoButtonColor = false
 		else
 			local status = truck.status
-			if status == "idle" then row.status.Text = "НА БАЗЕ • свободен" elseif status == "manual" then row.status.Text = "УПРАВЛЕНИЕ ИГРОКОМ" elseif string.sub(status,1,6) == "supply" then row.status.Text = "СЫРЬЁ • " .. (if truck.job and truck.job.resource then Config.Raw[truck.job.resource].Name else "в пути") elseif string.sub(status,1,6) == "online" then row.status.Text = "ИНТЕРНЕТ-ЗАКАЗ • в пути" else row.status.Text = status end
+			if status == "idle" then row.status.Text = "НА БАЗЕ • свободен" elseif status == "manual" then row.status.Text = "УПРАВЛЕНИЕ ИГРОКОМ" elseif string.sub(status,1,6) == "supply" then row.status.Text = "СЫРЬЁ • " .. (if truck.job and truck.job.resource then Config.Raw[truck.job.resource].Name else "в пути") elseif string.sub(status,1,6) == "online" then row.status.Text = "ИНТЕРНЕТ • " .. (if truck.job and truck.job.city then Config.CityNames[truck.job.city] or "в пути" else "в пути") else row.status.Text = status end
 			row.drive.AutoButtonColor = status == "idle"; row.back.AutoButtonColor = status == "idle" or status == "manual"
 		end
 	end

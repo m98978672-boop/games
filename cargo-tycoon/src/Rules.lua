@@ -197,7 +197,8 @@ function Rules.order(profile, index, seed, now, market, config)
 	if market and market.hot == product then multiplier += 0.10 end
 	if Rules.has(profile, "logistics") then multiplier *= 1.15 end
 	local gross = math.floor(entry.Price * quantity * multiplier + 0.5)
-	return { id = tostring(seed) .. "_" .. tostring(index), product = product, quantity = quantity, price = gross - 20, multiplier = multiplier, expires = now + config.OrderTTL, premium = index == 3 and Rules.has(profile, "contracts") }
+	local cities = { "hub", "forest", "steel", "port", "sun", "east" }; local city = index == 1 and "hub" or cities[(seed + index) % #cities + 1]
+	return { id = tostring(seed) .. "_" .. tostring(index), city = city, product = product, quantity = quantity, price = gross - 20, multiplier = multiplier, expires = now + config.OrderTTL, premium = index == 3 and Rules.has(profile, "contracts") }
 end
 
 function Rules.canShip(profile, order, now, config)

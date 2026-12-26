@@ -1,6 +1,6 @@
 -- Грузовой тайкун: баланс, продукты и дерево прокачек.
 local Config = {}
-Config.Version = "1.0.0"
+Config.Version = "2.0.0"
 Config.Title = "ГРУЗОВОЙ ТАЙКУН"
 Config.Subtitle = "ЛОГИСТИКА"
 Config.MaxPlayers = 4
@@ -18,14 +18,15 @@ Config.MarketInterval = 120
 Config.SaveInterval = 45
 Config.DailyReward = 150
 Config.AllowStudioDataStore = false
-Config.DataStoreName = "CargoTycoon_Profile_v1"
+Config.DataStoreName = "CargoTycoon_Profile_v2"
 
 Config.Raw = {
-	wood = { Name = "Дерево", Price = 7, Color = Color3.fromRGB(184, 135, 88) },
-	steel = { Name = "Сталь", Price = 9, Color = Color3.fromRGB(127, 153, 177) },
-	plastic = { Name = "Пластик", Price = 8, Color = Color3.fromRGB(86, 214, 195) },
+	wood = { Name = "Дерево", Price = 7, Color = Color3.fromRGB(184, 135, 88), City = "forest" },
+	steel = { Name = "Сталь", Price = 9, Color = Color3.fromRGB(127, 153, 177), City = "steel" },
+	plastic = { Name = "Пластик", Price = 8, Color = Color3.fromRGB(86, 214, 195), City = "port" },
 }
 Config.RawOrder = { "wood", "steel", "plastic" }
+Config.CityNames = { hub = "Центральный", forest = "Лесной", steel = "Стальград", port = "Портовый", sun = "Солнечный", east = "Восточный" }
 Config.Products = {
 	crates = { Name = "Ящики", Recipe = { wood = 2, plastic = 1 }, Time = 6, Price = 55, Color = Color3.fromRGB(255, 179, 71) },
 	furniture = { Name = "Мебель", Recipe = { wood = 3, steel = 2 }, Time = 10, Price = 125, Color = Color3.fromRGB(136, 181, 218) },

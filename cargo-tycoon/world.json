@@ -1,7 +1,7 @@
 {
   "title": "ГРУЗОВОЙ ТАЙКУН: Логистика",
-  "version": "1.0.0",
-  "size": 420,
+  "version": "2.0.0",
+  "size": 1200,
   "spawn": [0, 3, 0],
   "plots": [
     {"id": 1, "name": "БАЗА 01", "position": [-105, 0, 85], "side": 1, "accent": "#ffb347"},
@@ -11,18 +11,41 @@
   ],
   "supplier": {"position": [-175, 0, 0], "name": "ПОСТАВЩИК", "accent": "#56d6c3"},
   "market": {"position": [175, 0, 0], "name": "ТОРГОВЫЙ ХАБ", "accent": "#ffb347"},
+  "cities": [
+    {"id": "forest", "name": "Лесной", "position": [-400, 0, -220], "accent": "#68d6a0", "role": "Дерево", "resource": "wood"},
+    {"id": "steel", "name": "Стальград", "position": [0, 0, -400], "accent": "#89b9ed", "role": "Сталь", "resource": "steel"},
+    {"id": "port", "name": "Портовый", "position": [420, 0, -170], "accent": "#a79aff", "role": "Пластик", "resource": "plastic"},
+    {"id": "sun", "name": "Солнечный", "position": [400, 0, 260], "accent": "#ffb347", "role": "Мебель и электроника", "product": "furniture"},
+    {"id": "east", "name": "Восточный", "position": [-420, 0, 260], "accent": "#ff858d", "role": "Ящики и доставка", "product": "crates"},
+    {"id": "hub", "name": "Центральный", "position": [0, 0, 0], "accent": "#56d6c3", "role": "Логистический узел", "product": "electronics"}
+  ],
   "roads": [
-    {"position": [0, 0, 0], "size": [380, 0.18, 18]},
-    {"position": [0, 0, 0], "size": [18, 0.18, 340]},
+    {"position": [0, 0, 0], "size": [840, 0.18, 18]},
+    {"position": [0, 0, 0], "size": [18, 0.18, 800]},
     {"position": [-26, 0, 85], "size": [52, 0.18, 14]},
     {"position": [26, 0, 85], "size": [52, 0.18, 14]},
     {"position": [-26, 0, -85], "size": [52, 0.18, 14]},
-    {"position": [26, 0, -85], "size": [52, 0.18, 14]}
+    {"position": [26, 0, -85], "size": [52, 0.18, 14]},
+    {"position": [-290, 0, -110], "size": [260, 0.18, 18]},
+    {"position": [-400, 0, -165], "size": [18, 0.18, 110]},
+    {"position": [-175, 0, -55], "size": [18, 0.18, 110]},
+    {"position": [210, 0, -285], "size": [420, 0.18, 18]},
+    {"position": [420, 0, -227], "size": [18, 0.18, 116]},
+    {"position": [420, 0, 45], "size": [18, 0.18, 430]},
+    {"position": [0, 0, 260], "size": [840, 0.18, 18]},
+    {"position": [-420, 0, 20], "size": [18, 0.18, 480]},
+    {"position": [400, 0, 260], "size": [40, 0.18, 18]}
   ],
   "decor": [
     {"position": [-180, 0, 145], "type": "tree"}, {"position": [-155, 0, 150], "type": "tree"},
     {"position": [160, 0, 145], "type": "tree"}, {"position": [180, 0, 120], "type": "tree"},
     {"position": [-180, 0, -140], "type": "tree"}, {"position": [-155, 0, -150], "type": "tree"},
-    {"position": [160, 0, -145], "type": "tree"}, {"position": [180, 0, -120], "type": "tree"}
+    {"position": [160, 0, -145], "type": "tree"}, {"position": [180, 0, -120], "type": "tree"},
+    {"position": [-500, 0, -320], "type": "tree"}, {"position": [-470, 0, -260], "type": "tree"},
+    {"position": [-320, 0, -330], "type": "tree"}, {"position": [-260, 0, -240], "type": "tree"},
+    {"position": [240, 0, -360], "type": "tree"}, {"position": [320, 0, -330], "type": "tree"},
+    {"position": [520, 0, -80], "type": "tree"}, {"position": [520, 0, 120], "type": "tree"},
+    {"position": [310, 0, 350], "type": "tree"}, {"position": [200, 0, 360], "type": "tree"},
+    {"position": [-300, 0, 350], "type": "tree"}, {"position": [-500, 0, 340], "type": "tree"}
   ]
 }

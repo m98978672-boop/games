@@ -3,12 +3,12 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 241,
-    "storefront": 25,
+    "games": 242,
+    "storefront": 26,
     "collection": 216,
-    "files": 3238,
-    "totalBytes": 121535196,
-    "chunks": 664,
+    "files": 3248,
+    "totalBytes": 122367008,
+    "chunks": 668,
     "blockedFiles": 6
   },
   "games": [
@@ -10024,6 +10024,77 @@
           "path": "vendor/three.min.js",
           "size": 742866,
           "sha256": "0fed30c6bdfe79c1272c478dd2194e5f37fb91fb7b4607ddcfbb6a1b8a5b3988"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
+    {
+      "gameId": "cargo-tycoon",
+      "title": "ГРУЗОВОЙ ТАЙКУН",
+      "subtitle": "Логистика 2.0: шесть городов и своя грузовая империя",
+      "accent": "#ffb347",
+      "version": "v2.0",
+      "play": "cargo-tycoon/index.html",
+      "cover": "cargo-tycoon/cover.svg",
+      "dir": "cargo-tycoon",
+      "infoHash": "9398d2b2954a9e4c7bda6d00da0977b88848699e06f26af3626962d826200762",
+      "totalSize": 831812,
+      "chunkSize": 262144,
+      "chunkCount": 4,
+      "fileCount": 10,
+      "files": [
+        {
+          "path": ".gitignore",
+          "size": 23,
+          "sha256": "fb2fa396e0f8c1eddff35438eb16bfd69238d88340524866c22a95bda3cef577"
+        },
+        {
+          "path": "cover.svg",
+          "size": 3448,
+          "sha256": "438f715b3bc3cda7908c4aaf6e54039291f0f67872d683c9acaeead3d43bcb7a"
+        },
+        {
+          "path": "game.js",
+          "size": 738719,
+          "sha256": "c149e6d8ad2e0e086559becf4c942f9fe30900757517355500377f3e18c365c7"
+        },
+        {
+          "path": "index.html",
+          "size": 6322,
+          "sha256": "d8d0cba8d1f6ee4e09a6977c9cc2b69c8a2d168ed8f04337170602c4f7712cca"
+        },
+        {
+          "path": "style.css",
+          "size": 14167,
+          "sha256": "f829151a10a53822634dff31ab2ac0255d8d7d9076fa9e37841a3e73a6f29731"
+        },
+        {
+          "path": "web/data.js",
+          "size": 10348,
+          "sha256": "7344a745653fd84f0666abf7b2298c033abcf4824b4db3b37c3c7c25546951a7"
+        },
+        {
+          "path": "web/main.js",
+          "size": 21222,
+          "sha256": "45eb57b2c00abe27f308dd788e64c97e9a135a4b0fabff43423449a985340806"
+        },
+        {
+          "path": "web/scene.js",
+          "size": 18924,
+          "sha256": "f750d26c3b1a4d76d2908c3e4803cb8e830d3d71e17313e625b6970fcc75d502"
+        },
+        {
+          "path": "web/state.js",
+          "size": 15118,
+          "sha256": "98f813a138acd41f1b29635d01bf7395fd935c4098d56f7e7d5bd55ffc5a6142"
+        },
+        {
+          "path": "world.json",
+          "size": 3521,
+          "sha256": "0c0ae445b0ec9cc71e60c58a775e5803b520fbe1e2585996c88d9910f3e912db"
         }
       ],
       "blocked": [],

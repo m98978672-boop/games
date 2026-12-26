@@ -116,7 +116,7 @@ local function resetPlot(p)
 	local panel = gui and gui:FindFirstChild("Panel")
 	local text = panel and panel:FindFirstChild("Text")
 	if text then text.Text = p.plot.name .. " • СВОБОДНО" end
-	for _, truck in ipairs(p.trucks) do setTruckOwned(truck, truck.id == 1); truck.model:PivotTo(CFrame.new(vector(truck.base))); setCargo(truck, false, 0) end
+	for _, truck in ipairs(p.trucks) do setTruckOwned(truck, truck.id == 1); truck.model:PivotTo(CFrame.new(vector(truck.base))); truck.yaw = 0; setCargo(truck, false, 0) end
 	for _, product in ipairs(Config.ProductOrder) do
 		local locked = model:FindFirstChild(product .. "Locked", true)
 		if locked then locked.Transparency = if product == "crates" then 1 else 0; local surface = locked:FindFirstChild("Sign"); if surface then surface.Enabled = product ~= "crates" end end
@@ -132,7 +132,7 @@ local function snapshot(player)
 	local trucks = {}
 	for _, truck in ipairs(p.trucks) do
 		local status = if not truck.owned then "locked" elseif truck.job then truck.job.kind .. "_" .. truck.job.phase elseif truck.seat and truck.seat.Occupant then "manual" else "idle"
-		trucks[#trucks + 1] = { id = truck.id, owned = truck.owned, status = status, job = if truck.job then { kind = truck.job.kind, phase = truck.job.phase, resource = truck.job.resource, amount = truck.job.amount, product = truck.job.order and truck.job.order.product or nil, quantity = truck.job.order and truck.job.order.quantity or nil } else nil }
+		trucks[#trucks + 1] = { id = truck.id, owned = truck.owned, status = status, job = if truck.job then { kind = truck.job.kind, phase = truck.job.phase, city = truck.job.city, resource = truck.job.resource, amount = truck.job.amount, product = truck.job.order and truck.job.order.product or nil, quantity = truck.job.order and truck.job.order.quantity or nil } else nil }
 	end
 	stateEvent:FireClient(player, { ready = p.ready, plot = p.plot.id, money = p.profile.money, rep = p.profile.rep, level = Rules.level(p.profile.rep), raw = p.profile.raw, goods = p.profile.goods, rawCap = rawCap, goodsCap = goodsCap, tech = p.profile.tech, production = p.profile.production, stats = p.profile.stats, goalsClaimed = p.profile.goalsClaimed, settings = p.profile.settings, dailyClaimed = p.profile.daily == Rules.dailyKey(os.time()), orders = p.orders, orderRefresh = p.orderRefresh, market = market, trucks = trucks })
 end
@@ -216,8 +216,8 @@ local function orientTruck(truck, position, nextPoint)
 end
 
 local function startJob(p, truck, kind, data)
-	local route = if kind == "supply" then p.plot.routes.supplier[truck.id] else p.plot.routes.market[truck.id]
-	truck.job = { kind = kind, phase = "out", path = Rules.copy(route), segment = 1, progress = 0, wait = 0, resource = data.resource, amount = data.amount, cost = data.cost, order = data.order, paid = false, delivered = false }
+	local route = if kind == "supply" then (p.plot.cityRoutes and p.plot.cityRoutes[Config.Raw[data.resource].City] and p.plot.cityRoutes[Config.Raw[data.resource].City][truck.id] or p.plot.routes.supplier[truck.id]) else (data.order.city and p.plot.cityRoutes and p.plot.cityRoutes[data.order.city] and p.plot.cityRoutes[data.order.city][truck.id] or p.plot.routes.market[truck.id])
+	truck.job = { kind = kind, phase = "out", path = Rules.copy(route), segment = 1, progress = 0, wait = 0, city = if kind == "supply" then Config.Raw[data.resource].City else data.order.city, resource = data.resource, amount = data.amount, cost = data.cost, order = data.order, paid = false, delivered = false }
 	if truck.prompt then truck.prompt.Enabled = false end
 	if truck.seat then truck.seat.Disabled = true end
 	setCargo(truck, kind == "online", if kind == "online" then data.order.quantity else 0)
@@ -278,7 +278,7 @@ local function completeReturn(p, truck)
 	end
 	truck.job = nil
 	setCargo(truck, false, 0)
-	truck.model:PivotTo(CFrame.new(vector(truck.base)))
+	truck.model:PivotTo(CFrame.new(vector(truck.base))); truck.yaw = 0
 	if truck.prompt then truck.prompt.Enabled = true end
 	if truck.seat then truck.seat.Disabled = false end
 	dirty(p); scheduleSave(p); snapshot(p.player)
@@ -297,19 +297,24 @@ local function cancelJobs(p)
 			end
 			truck.job = nil
 			setCargo(truck, false, 0)
-			truck.model:PivotTo(CFrame.new(vector(truck.base)))
+			truck.model:PivotTo(CFrame.new(vector(truck.base))); truck.yaw = 0
 		end
 	end
 end
 
 local function blocked(position)
-	if position.X < -195 or position.X > 195 or position.Z < -165 or position.Z > 165 then return true end
+	if position.X < -575 or position.X > 575 or position.Z < -425 or position.Z > 425 then return true end
 	for _, plot in ipairs(World.plots) do
 		local x = (position.X - plot.position[1]) * plot.side
 		local z = position.Z - plot.position[3]
 		if (x >= -46 and x <= -24 and z >= 16 and z <= 34) or (x >= 9 and x <= 41 and z >= 9 and z <= 35) or (x >= -38 and x <= 8 and z >= -34 and z <= -2) then return true end
 	end
-	if math.abs(position.Z) <= 16 and (position.X <= -158 or position.X >= 158) then return true end
+	if (math.abs(position.X + 175) < 18 and math.abs(position.Z + 35) < 17) or (math.abs(position.X - 175) < 18 and math.abs(position.Z - 35) < 17) then return true end
+	for _, city in ipairs(World.cities) do
+		for row = 0, 2 do for col = 0, 2 do
+			if not (city.id == "hub" and row == 1 and col == 1) and math.abs(position.X - (city.position[1] - 29 + col * 29)) < 10 and math.abs(position.Z - (city.position[3] - 22 + row * 23)) < 9 then return true end
+		end end
+	end
 	return false
 end
 

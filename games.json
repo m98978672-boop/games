@@ -4,6 +4,19 @@
   "comment": "Каталог доступных игр. URL — относительный путь от корня сайта; обложка — путь к изображению. Остальные прежние игры из тега archive/full-games-2026-12-10 добавляются отдельно.",
   "games": [
     {
+      "id": "cargo-tycoon",
+      "title": "Грузовой тайкун 2.0 — Логистика",
+      "genre": "strategy",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "cargo-tycoon/cover.svg",
+      "url": "cargo-tycoon/",
+      "description": "Большая 3D-карта, шесть городов и дороги между ними. Производи товары, отправляй грузовики и проходи 12 глав кампании от 60 минут.",
+      "authors": ["Games"],
+      "tags": ["3D", "стратегия", "логистика", "грузовики", "производство", "города"],
+      "description_en": "A 3D logistics strategy with six connected cities, production, trucks and a 12-chapter campaign lasting at least 60 active minutes."
+    },
+    {
       "id": "mesh-studio",
       "title": "MESH STUDIO — 3D-редактор",
       "genre": "sandbox",

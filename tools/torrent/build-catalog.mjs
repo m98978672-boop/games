@@ -55,6 +55,9 @@ const NOT_FOR_PLAY_RE = /(^|\/)(docs?|screenshots?|shots|assets\/shots|tests?)(\
 // RoxTown's checked-in voice-generation helpers only produce assets already
 // present under public/; they are development inputs, not part of the playable download.
 const SOURCE_ONLY_GAME_FILES = new Map([
+  ['cargo-tycoon', new Set([
+    'CargoTycoon.rbxlx', 'CargoTycoon.zip', 'preview.png', 'factory.png', 'office.png', 'overview.png', 'browser.png', 'mobile.png', 'package.json',
+  ])],
   ['roxtown', new Set([
     'tools/make_designed_voice.py',
     'tools/make_southern_voices.py',
@@ -64,6 +67,7 @@ const SOURCE_ONLY_GAME_FILES = new Map([
   ])],
 ]);
 function notForPlay(relPath, gameId) {
+  if (gameId === 'cargo-tycoon' && /^(tools|src)\//.test(relPath)) return true;
   if (SOURCE_ONLY_GAME_FILES.get(gameId)?.has(relPath)) return true;
   if (NOT_FOR_PLAY_RE.test(relPath)) return true;
   if (/\.(md|markdown|rst)$/i.test(relPath) && !(/(^|\/)assets\//i.test(relPath) && DOCS_ONLY_RE.test(relPath))) return true;

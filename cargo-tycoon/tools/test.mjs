@@ -42,7 +42,7 @@ for(const [name,file] of Object.entries(sourceMap)){
   assert(instance,`${name} missing`); assert.equal(instance.properties.Source.String,fs.readFileSync(path.join(root,'src',file),'utf8'),`${name} source differs`);
 }
 const {data,visuals}=createScene();
-assert.equal(data.plots.length,4); assert(visuals.length>900);
+assert.equal(data.plots.length,4); assert.equal(data.cities.length,6); assert(data.roads.length>=14); assert(visuals.length>900); assert(find('Part','Ground').properties.Size.Vector3[0]===1200); assert(find('Model','City_hub')); assert(find('Model','City_forest'));
 assert.equal(instances.filter(i=>i.name==='OfficeInteriorDesk').length,4);
 assert(instances.filter(i=>i.name==='OfficeBody').every(i=>Math.abs(i.properties.Size.Vector3[1]-0.6)<0.001));
 for(const plot of data.plots){

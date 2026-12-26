@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c1822">
+  <meta name="description" content="Грузовой тайкун 2.0 — игра прямо в браузере: большая карта, шесть городов, грузовики, производство и кампания от 60 минут.">
+  <title>Грузовой тайкун 2.0 — Логистика</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%230d1d27'/%3E%3Cpath d='M7 15h18v13H7zM25 20h6l4 5v3H25z' fill='%23ffb347'/%3E%3Ccircle cx='13' cy='29' r='4' fill='%2356d6c3'/%3E%3Ccircle cx='30' cy='29' r='4' fill='%2356d6c3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">▰</span><div><strong>ГРУЗОВОЙ ТАЙКУН</strong><small>ЛОГИСТИКА <b>2.0</b> <span>• ИГРА В БРАУЗЕРЕ</span></small></div></div>
+    <div class="stats"><div class="stat"><span>КАССА</span><b id="money">1 000 ₽</b></div><div class="stat"><span>ГЛАВА</span><b id="chapter-number">01 / 12</b></div><div class="stat"><span>В ИГРЕ</span><b id="play-time">00:00</b></div><div class="stat fleet-stat"><span>ФЛОТ</span><b id="fleet-count">1 / 3</b></div></div>
+    <div class="top-actions"><div class="engine-hud-slot" data-engine-badge aria-label="Движок игры"></div><button id="sound" class="icon-button" title="Звук" aria-label="Звук">♫</button><button id="pause" class="icon-button" title="Пауза" aria-label="Пауза">Ⅱ</button><button id="help" class="icon-button" title="Помощь" aria-label="Помощь">?</button></div>
+  </header>
+
+  <main class="layout">
+    <aside class="panel mission-panel" id="mission-panel">
+      <div class="panel-head"><span class="eyebrow">ТВОЯ КАМПАНИЯ</span><span class="pill" id="chapter-pill">ГЛАВА 1</span></div>
+      <h1 id="chapter-title">Первый рейс</h1><p id="chapter-subtitle" class="muted">Ящики уже на складе. Отправь их в Центральный.</p>
+      <div class="progress"><i id="chapter-progress"></i></div><div id="goals" class="goals"></div>
+      <div class="reward"><span>НАГРАДА ЗА ГЛАВУ</span><b id="chapter-reward">+180 ₽</b></div>
+      <div class="quick"><button class="primary" id="quick-produce">Произвести ящики <b>+1</b></button><button id="quick-supply">Закупить дерево <b>8</b></button><button id="base-actions" class="subtle">Все линии и сырьё <b>↗</b></button></div>
+      <div class="inventory"><div><span>СЫРЬЁ</span><b id="raw-total">28 / 60</b></div><div><span>ТОВАРЫ</span><b id="goods-total">2 / 30</b></div></div>
+      <div class="stock" id="stock"></div>
+      <div class="hint"><b>ПОДСКАЗКА</b><span id="hint">Нажми «Отправить» у первого заказа — груз уже готов.</span></div>
+    </aside>
+
+    <section class="map-panel" aria-label="Карта региона">
+      <canvas id="scene" aria-label="Трёхмерная карта с дорогами между шестью городами"></canvas>
+      <div class="map-top"><div><span class="live-dot"></span><b>РЕГИОН ЛОГИСТИКИ</b><small>6 городов • 7 трасс • 1 200 × 900</small></div><div class="map-controls"><button id="zoom-in" aria-label="Приблизить">+</button><button id="zoom-out" aria-label="Отдалить">−</button><button id="map-fit" aria-label="Вся карта">⌖</button></div></div>
+      <div class="map-legend"><span><i></i> Трасса</span><span><i></i> Твой грузовик</span><span><i></i> Город</span></div>
+      <div class="map-bottom"><span id="map-status">Карта открыта • перетаскивай и приближай</span><button id="focus-base">К БАЗЕ ↗</button></div>
+      <div class="loading" id="loading"><span></span><b>СТРОИМ КАРТУ…</b></div>
+    </section>
+
+    <aside class="panel orders-panel" id="orders-panel">
+      <div class="panel-head"><span class="eyebrow">ИНТЕРНЕТ • ЗАКАЗЫ</span><button id="refresh-orders" class="text-button">Обновить ↻</button></div>
+      <h2>Куда отправим груз?</h2><p class="muted">Товар резервируется. Оплата — после доставки в город.</p>
+      <div id="orders" class="orders"></div>
+      <div class="jobs-heading"><span>ГРУЗОВИКИ В ПУТИ</span><b id="jobs-count">0</b></div><div id="jobs" class="jobs"></div>
+      <div class="cities"><span>ГОРОДА НА КАРТЕ</span><div id="city-buttons"></div></div>
+    </aside>
+  </main>
+
+  <nav class="toolbar" aria-label="Действия"><button id="mobile-mission" class="mobile-only">☷<span>Задачи</span></button><button id="mobile-orders" class="mobile-only">▣<span>Заказы</span></button><button id="nav-map" class="active">⌖<span>Карта</span></button><button id="nav-base">⌂<span>База</span></button><button id="office">▤<span>Офис</span></button><button id="tech">♜<span>Прокачки</span></button><button id="nav-help">?<span>Помощь</span></button></nav>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div class="modal-backdrop" id="modal" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button id="modal-close" class="modal-close" aria-label="Закрыть">×</button><span class="eyebrow" id="modal-eyebrow">ЛОГИСТИКА</span><h2 id="modal-title"></h2><p id="modal-subtitle" class="muted"></p><div id="modal-body"></div></section></div>
+  <noscript><div class="noscript">Для игры нужен JavaScript. Включи его в браузере и обнови страницу.</div></noscript>
+  <script src="../shared/engine.js"></script>
+  <script src="game.js"></script>
+  <script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>
