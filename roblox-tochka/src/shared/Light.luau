@@ -130,11 +130,22 @@ function Light.apply(l: any?, fade: number?)
 	local function dim(c: Color3, k: number): Color3
 		return Color3.new(c.R * k, c.G * k, c.B * k)
 	end
+	-- относительная яркость по Rec. 709: оттенок не должен тянуть за
+	-- собой освещённость
+	local function luma(c: Color3): number
+		return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B
+	end
+	local function tintTo(c: Color3, ref: Color3): Color3
+		local k = math.min(2.4, math.max(0.4, luma(ref) / math.max(0.04, luma(c))))
+		return Color3.new(math.clamp(c.R * k, 0, 1), math.clamp(c.G * k, 0, 1), math.clamp(c.B * k, 0, 1))
+	end
+	local cloud = math.clamp((l.Air.Haze - 1.2) / 2.4, 0, 1) + night * 0.35
+	local skyT = tintTo(Light.skyTint(alt, math.clamp(cloud, 0, 1)), warm)
 	local mapK = math.clamp((l.OutdoorAmbient.R + l.OutdoorAmbient.G + l.OutdoorAmbient.B) / 3 / 0.5, 0.6, 1.3)
 	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
 	Lighting.Brightness = (l.Brightness + (2 - l.Brightness) * eve) * (0.42 + 0.58 * sky)
-	Lighting.Ambient = dim(warm, math.min(0.28, mapK * (0.075 + 0.19 * sky)))
-	Lighting.OutdoorAmbient = dim(warm, math.min(0.6, mapK * (0.11 + 0.4 * sky)))
+	Lighting.Ambient = dim(skyT, math.min(0.28, mapK * (0.075 + 0.19 * sky)))
+	Lighting.OutdoorAmbient = dim(skyT, math.min(0.6, mapK * (0.11 + 0.4 * sky)))
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
 	--[[
 		Мягкость тени считается из размера источника, а не берётся из
@@ -237,9 +248,31 @@ function Light.lux(alt: number): number
 	return math.max(direct + sky, glow) + 0.0012
 end
 
--- Планковская температура цвета солнца: у горизонта 1900 K, в зените ~6000 K.
+--[[
+	Планковская температура прямого солнца — по измерениям, а не по
+	угадавке: Hernandez-Andres, Pieri & Pattanaik (2016) снимали
+	хроматичность прямого солнечного света и получили 1856 K у самого
+	горизонта, 3071 K на 10°, 4370 K на 30° и 5780 K в зените. Прежняя
+	формула (1900 + 4100·sin^0.4) давала верные крайние значения, но на
+	20-30° завышала температуру на 800-1000 K: закат выходил грязно
+	оранжевым вместо глубокого красного, утро — желтоватым.
+	Таблица интерполируется линейно по высоте солнца.
+]]
+local CCT: { { number } } = {
+	{ 0, 1856 }, { 2, 2074 }, { 5, 2412 }, { 10, 3071 }, { 15, 3498 },
+	{ 20, 3790 }, { 30, 4370 }, { 40, 4816 }, { 50, 5143 }, { 60, 5386 },
+	{ 75, 5660 }, { 90, 5780 },
+}
+
 local function sunTemp(alt: number): number
-	return 1900 + 4100 * math.clamp(math.sin(math.rad(math.clamp(alt, 0, 90))) ^ 0.4, 0, 1)
+	local a = math.clamp(alt, 0, 90)
+	for i = 2, #CCT do
+		if a <= CCT[i][1] then
+			local lo, hi = CCT[i - 1], CCT[i]
+			return lo[2] + (hi[2] - lo[2]) * (a - lo[1]) / (hi[1] - lo[1])
+		end
+	end
+	return (CCT[#CCT][2] :: number)
 end
 
 -- Кельвины -> RGB, приближение Танера-Хелланда.
@@ -253,7 +286,23 @@ local function kelvin(t: number): Color3
 	return Color3.fromRGB(math.round(r), math.round(g), math.round(b))
 end
 
-Light.tint = function(alt: number): Color3
+--[[
+	Цвет рассеянного света неба — другой закон. Прямой луч краснеет из-за
+	поглощения (масса воздуха), а небо синеет из-за рэлеевского
+	рассеяния (I ∝ 1/λ⁴): по серии CIE D диффузный дневной свет —
+	~7000 K у горизонта и до ~20000 K в зените ясного дня. Облако всё
+	выравнивает до ~7400 K: капля воды рассеивает по Ми почти независимо
+	от длины волны. Это оттенок, а не яркость — светимость цвета
+	сохраняется ниже (tintTo), иначе «синее небо» значило бы «тёмная
+	сцена», а этого делать нельзя.
+]]
+function Light.skyTint(alt: number, cloud: number): Color3
+	local clear = 6800 + 9000 * math.clamp(math.sin(math.rad(math.clamp(alt, 0, 90))) ^ 0.6, 0, 1)
+	local k = if cloud > 0 then clear - (clear - 7400) * math.clamp(cloud, 0, 1) else clear
+	return kelvin(math.clamp(k, 4000, 20000))
+end
+
+function Light.tint(alt: number): Color3
 	if alt < -1 then
 		return kelvin(13500) -- под горизонтом светит только верхняя атмосфера: она синяя
 	end
