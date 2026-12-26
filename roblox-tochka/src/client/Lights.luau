@@ -18,6 +18,30 @@ local source: Instance? = nil
 local at, again = 0, 0
 local around = 0
 
+--[[
+	Свет конусом, а не во все стороны.
+
+	Точечный источник в движке льёт свет на сферу: плафон под
+	потолком освещает сам потолок, стену за собой и воздух выше
+	крыши, а пятно на полу выглядит блином без падения к краю.
+	В паспорте светильника стоит другое: поток Φ (люмены) собран в
+	телесный угол Ω = 2π(1-cos γ₀), сила I = Φ/Ω (канделы), и по
+	конусу она распределена как I(γ) = I·cosⁿγ с плавным сходом на
+	границе (см. Photometry).
+
+	Поэтому ближним направленным светильникам вместо PointLight
+	подставляется SpotLight на оси вниз: тот же поток, та же сила
+	под осью, но форма пятна совпадает с теми числами, которыми
+	лампа уже посчитана. Свет перестаёт дырявить перекрытие, не
+	жжёт глаза у плафона — пятно темнее к краю, и у корпуса
+	наконец появляется собственная тень.
+
+	Лампе на стене или на штанге конус не ставится: луч от плафона
+	вверх не находит потолок, значит вниз конусом она светить не
+	обязана. Углы шире CONE неотличимы от сферы — тоже не трогаем.
+]]
+local CONE = 150
+
 local function budget(): number
 	local ok, level = pcall(function()
 		return UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value
@@ -65,7 +89,105 @@ local function mounted(housing: BasePart): boolean
 	return blocked >= 3
 end
 
+-- висит ли плафон под перекрытием: тогда его свет идёт конусом вниз
+local function pendant(housing: BasePart): (boolean, number, Vector3)
+	probe.FilterDescendantsInstances = { fixture(housing) }
+	local axis = -(housing.CFrame.UpVector :: Vector3)
+	local roof = workspace:Raycast(housing.Position, axis * -5, probe)
+	local floor = workspace:Raycast(housing.Position, axis * 46, probe)
+	local beam = housing:GetAttribute("Beam")
+	if typeof(beam) ~= "number" then
+		local src = housing:FindFirstChildOfClass("PointLight")
+		beam = src and src:GetAttribute("Beam")
+	end
+	local theta = if typeof(beam) == "number" then (beam :: number) else 90
+	return roof ~= nil and floor ~= nil, theta, axis
+end
+
+-- конус создаётся один раз на лампу и живёт до смены карты
+local function shape(lamp): any
+	if lamp.spot then
+		return lamp.spot
+	end
+	local housing = lamp.housing
+	if not housing or not housing.Parent then
+		return nil
+	end
+	local mount = Instance.new("Attachment")
+	mount.Name = "Beam"
+	-- SpotLight на Attachment светит вдоль его -Z (передняя грань):
+	-- поворот на -90° вокруг X ставит эту ось ровно вниз по плафону
+	mount.CFrame = housing.CFrame * CFrame.Angles(math.rad(-90), 0, 0)
+	mount.Parent = housing
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Front
+	spot.Enabled = false
+	spot.Shadows = false
+	spot.Color = lamp.light.Color
+	spot.Angle = 90
+	spot.Range = lamp.light.Range
+	spot.Parent = mount
+	lamp.mount, lamp.spot = mount, spot
+	return spot
+end
+
+--[[
+	Включить или снять конус. Точечный источник не гасится: он остаётся
+	малым свечением самого плафона и отражённым светом под ним, иначе
+	комната теряла бы ровно столько, сколько конус ей не долил (потолок
+	и стены отражают 50-70% потока, движок этого не считает). Дальность
+	свечения ужимается до GLOW, весь дальний свет несёт конус — иначе
+	поток лампы сложился бы дважды, и сцена посветлела.
+]]
+local GLOW = 16
+--[[
+	Ослеплённость. Глаз слепит не яркость лампы вообще, а освещённость
+	сетчатки: она растёт как I/d², и когда прямая освещённость на глазу
+	переходит бытовую границу неудобства (в нормах освещения это UGR>19,
+	примерно 800-1200 лк от точечного источника в поле зрения), детали
+	вокруг плафона исчезают в белом. Поэтому конус ближней лампы
+	добирается только до Glare: сама лампа остаётся яркой, но в метре от
+	неё глаз уже не слепит, и пятно на стене читается.
+]]
+local Glare = 1000
+
+local function cone(lamp, on: boolean)
+	local spot = shape(lamp)
+	if not spot or not lamp.housing or not lamp.housing.Parent then
+		return
+	end
+	if not on then
+		spot.Enabled = false
+		if lamp.glow then
+			lamp.light.Range, lamp.glow = lamp.glow, nil
+		end
+		return
+	end
+	-- яркость ведём за точечным источником каждый кадр: её правят сервер
+	-- (World.calmLamps) и Glow, конус обязан показывать те же канделы
+	spot.Enabled = true
+	spot.Color = lamp.light.Color
+	-- сила под осью, пересчитанная в освещённость на глазу: от неё и
+	-- считаем запас против ослепления (см. Glare)
+	local cd = Photometry.of(lamp.light)
+	local at = Photometry.cone(cd, math.max(0.6, lamp.gap or lamp.d), lamp.gamma or 0, lamp.theta)
+	local k = if at > Glare then Glare / at else 1
+	spot.Brightness = lamp.light.Brightness * math.max(0.25, k)
+	spot.Angle = math.clamp(lamp.theta, 20, 160)
+	spot.Shadows = cast[lamp.light] == true
+	if not lamp.glow then
+		lamp.glow = lamp.light.Range
+	end
+	spot.Range = lamp.glow
+	lamp.light.Range = math.min(lamp.glow * 0.45, GLOW)
+end
+
 local function collect(model: Instance?)
+	for _, old in lamps do
+		if old.mount and old.mount.Parent then
+			old.mount:Destroy()
+		end
+	end
 	table.clear(lamps)
 	if model ~= source then
 		table.clear(cast) -- лампы прошлой карты больше не держим
@@ -84,8 +206,10 @@ local function collect(model: Instance?)
 				local ok, res = pcall(mounted, housing)
 				free = ok and not res
 			end
+			local hanging, theta, axis = pendant(housing)
 			table.insert(lamps, {
-				light = item, pos = housing.Position, d = 0, free = free,
+				light = item, pos = housing.Position, d = 0, free = free, housing = housing, axis = axis,
+				theta = if hanging and theta < CONE then theta else nil, gamma = 0,
 			})
 		end
 	end
@@ -113,7 +237,16 @@ function Lights.step(model: Instance?)
 		-- каждом повороте пропадала. Кто уже отбрасывает тень, держит её: иначе две равные лампы мигали по очереди
 		local far = to.Magnitude
 		lamp.gap = far -- настоящее расстояние: по нему считается освещённость
-		lamp.d = if lamp.light.Enabled then far * (if far > 34 and to:Dot(look) < 0 then 1.5 else 1) * (if cast[lamp.light] then 0.86 else 1) else 1e9
+		-- лампа считается горящей, даже когда её свет переведён в конус:
+		-- иначе выключенный PointLight выбил бы её из бюджета, конус
+		-- снялся бы, и на следующем шаге всё включилось бы заново
+		local lit = lamp.light.Enabled or (lamp.spot ~= nil and (lamp.spot :: any).Enabled)
+		lamp.d = if lit then far * (if far > 34 and to:Dot(look) < 0 then 1.5 else 1) * (if cast[lamp.light] then 0.86 else 1) else 1e9
+		if lamp.theta then
+			-- угол между осью плафона и направлением на глаз: по нему
+			-- Photometry.offaxis решает, сколько света дошло до камеры
+			lamp.gamma = if far > 0.1 then math.deg(math.acos(math.clamp((lamp.axis :: Vector3):Dot(to / far), -1, 1))) else 0
+		end
 	end
 	table.sort(lamps, function(a, b)
 		return a.d < b.d
@@ -134,6 +267,11 @@ function Lights.step(model: Instance?)
 		if cast[lamp.light] ~= on then
 			cast[lamp.light] = on
 			lamp.light.Shadows = on
+		end
+		-- конус держим только на ближних направленных лампах: дальше
+		-- пятна сливаются, а цена — второй источник на каждую лампу
+		if lamp.theta then
+			cone(lamp, on and lamp.d < REACH * 0.7)
 		end
 	end
 end

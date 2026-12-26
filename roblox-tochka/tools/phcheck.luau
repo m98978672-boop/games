@@ -31,6 +31,7 @@ local function audit(id: string)
 			local bright, far, cd = Photometry.lamp(p.light[2], p.light[5] or 90, p.light[1] * 1.15)
 			table.insert(list, {
 				pos = p.p, bright = bright, far = far, cd = cd, drawn = p.light[1], power = p.light[2],
+				beam = p.light[5] or 90,
 			})
 		end
 	end
@@ -125,7 +126,78 @@ local function audit(id: string)
 	-- проваливается в черноту, как на скриншотах с Range
 	local dark = was > 0 and now * Photometry.Lit < 30
 
+	--[[
+		5) конус. Ближние направленные светильники клиент переводит из
+		   PointLight в SpotLight (см. Lights), и аудит обязан сойтись
+		   с паспортом лампы: поток, собранный в телесный угол, даёт
+		   силу I = Φ/Ω; под осью освещённость должна оставаться в
+		   бытовом диапазоне (EN 12464-1: коридор 100 лк, комната 150,
+		   мастерская 300-500), а у края пятна — падать минимум в
+		   четыре раза, иначе на экране снова ровный блин.
+	]]
+	--[[
+		Пол под плафоном нужен, чтобы проверить форму пятна: высота
+		подвеса берётся по верхней грани самой близкой твёрдой детали
+		под лампой, радиус пятна — h·tan(γ₀/2) из той же геометрии.
+	]]
+	local floors = {}
+	for _, q in b.parts do
+		if q.solid then
+			table.insert(floors, { x = q.p[1], z = q.p[3], hx = q.s[1] / 2, hz = q.s[3] / 2, top = q.p[2] + q.s[2] / 2 })
+		end
+	end
+	local beamErr, edge, under, over = 0, 1, math.huge, 0
+	local cones, poolSum, wide = 0, 0, 0
+	for _, a in list do
+		local theta = a.beam
+		local cd = Photometry.candela(Photometry.Bulb * a.power, theta)
+		beamErr = math.max(beamErr, math.abs(cd - a.cd) / math.max(cd, a.cd, 1e-9))
+		local axis = Photometry.cone(cd, FLOOR, 0, theta)
+		local rim = Photometry.cone(cd, FLOOR, theta / 2 + 6, theta)
+		edge = math.min(edge, if axis > 0.01 then rim / axis else 1)
+		under = math.min(under, axis)
+		over = math.max(over, axis)
+		if Photometry.pool(FLOOR, theta) > math.min(a.drawn * 1.15, Photometry.reach(cd)) + 1 then
+			beamErr = math.max(beamErr, 1) -- конус шире потолка, который разрешила карта
+		end
+		if theta < 150 then
+			cones += 1
+			local h = nil :: number?
+			for _, f in floors do
+				local dy = a.pos[2] - f.top
+				if dy > 0.2 and dy < 30 and math.abs(a.pos[1] - f.x) < f.hx + 0.4 and math.abs(a.pos[3] - f.z) < f.hz + 0.4 then
+					h = if h == nil then dy else math.min(h :: number, dy)
+				end
+			end
+			if h and (h :: number) > 0.5 then
+				local pool = Photometry.pool(h :: number, theta)
+				poolSum += pool
+				wide += if pool > a.drawn * 1.15 + 2 then 1 else 0
+			end
+		end
+	end
+	if under == math.huge then
+		under = 0
+	end
+	local cone = (" | конусов %d (%.2f края), пол %d..%d лк, пятно %.1f st, шире %d")
+		:format(cones, edge, math.floor(under + 0.5), math.floor(over + 0.5),
+			if cones > 0 then poolSum / cones else 0, wide)
+
 	local bad = 0
+	if beamErr > 0.02 then
+		bad += 1
+	end
+	if edge > 0.25 then
+		bad += 1
+	end
+	if over > 1400 or under < 15 then
+		bad += 1
+	end
+	-- конус не должен вылезать за радиус, который карта разрешила:
+	-- это тот же свет сквозь стену, только нарисованный формой пятна
+	if wide > 0 then
+		bad += 1
+	end
 	if worst > 0.02 then
 		bad += 1
 	end
@@ -150,8 +222,8 @@ local function audit(id: string)
 	if bad > 0 then
 		problems += 1
 	end
-	print((("%-10s ламп %3d | E под плафоном %4.0f..%5.0f лк | свет %4.2f от прежнего | спад %.2f | срезано %2d%s")
-		:format(id, #list, lo, hi, ratio, steep, cut, night
+	print((("%-10s ламп %3d | E под плафоном %4.0f..%5.0f лк | свет %4.2f от прежнего | спад %.2f | срезано %2d%s%s")
+		:format(id, #list, lo, hi, ratio, steep, cut, night, cone
 		.. (if bad > 0 then "  <-- ПРОБЛЕМА" else ""))))
 end
 

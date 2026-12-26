@@ -170,6 +170,41 @@ function Photometry.shape(l: any)
 end
 
 --[[
+	Распределение силы света в конусе. Светильник задают кривой
+	I(γ) = I₀·cosⁿ(γ) от оси: n = 1 — голая лампа как ламбертовский
+	диффузор, n = 1.6-2.5 — отражатель бытового даунлайтера (типовые
+	кривые светораспределения, CIE 124), n > 3 — узкий прожектор.
+	На границе угла сила уходит в ноль плавно, множителем
+	(1 - (γ/γ₀)^4): иначе пятно кончается «ножом», и глаз читает
+	нарисованный круг вместо света. Освещённость горизонтальной
+	плоскости под осью — E = I·cos³γ / d²: два косинуса, закон
+	Ламберта для приёма и геометрия падения луча.
+]]
+Photometry.Lambert = 1.8
+Photometry.Spill = 0.14 -- доля потока, уходящая в потолок и стены: тёмной стороны у конуса нет
+
+-- Доля силы в направлении gamma (градусы) от оси конуса раствора theta
+function Photometry.offaxis(gamma: number, theta: number, n: number): number
+	local half = math.rad(math.clamp(theta or 180, 4, 179) / 2)
+	local g = math.rad(math.abs(gamma or 0))
+	if g >= half then
+		return Photometry.Spill
+	end
+	return math.max(Photometry.Spill, (math.cos(g) ^ (n or Photometry.Lambert)) * (1 - (g / half) ^ 4))
+end
+
+-- Освещённость (люксы) в точке от конусного источника: d — дистанция,
+-- gamma — отклонение направления на точку от оси светильника
+function Photometry.cone(cd: number, d: number, gamma: number, theta: number): number
+	return Photometry.illumine((cd or 0) * Photometry.offaxis(gamma, theta), d)
+end
+
+-- Радиус светового пятна на полу под плафоном высотой h студов
+function Photometry.pool(h: number, theta: number): number
+	return (h or 0) * math.tan(math.rad(math.clamp(theta or 90, 4, 179) / 2))
+end
+
+--[[
 	Люксы от набора источников: { {light = ..., d = ...}, ... }. Свет складывается
 	по-настоящему: два плафона по 90 лк дают 180 лк, а не «самый яркий». Сила
 	берётся из яркости, которая стоит на свете сейчас, — её правит сервер.
@@ -180,7 +215,9 @@ function Photometry.over(lamps: any, far: number)
 		local cd = Photometry.of(a.light)
 		local d = a.gap or a.d -- настоящая дистанция, без штрафа за спиной
 		if cd > 0 and d < math.min(far or 1 / 0, Photometry.reach(cd)) then
-			lux += Photometry.illumine(cd, d)
+			-- конусный светильник считает освещённость по своей кривой:
+			-- под осью полная сила, у края пятна — почти ничего
+			lux += if a.theta and a.gamma then Photometry.cone(cd, d, a.gamma, a.theta) else Photometry.illumine(cd, d)
 		end
 	end
 	return lux

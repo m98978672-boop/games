@@ -52,7 +52,12 @@ local function toPart(p)
 	]]
 	if p.light then
 		local light = Instance.new("PointLight")
-		local bright, far = Photometry.lamp(p.light[2], p.light[5] or 90, p.light[1] * 1.15)
+		local beam = p.light[5] or 90
+		-- угол луча нужен и клиенту: по нему ближний светильник
+		-- переворачивается в конус (см. Lights), иначе он светил бы
+		-- во все стороны, хотя сила в нём посчитана на 90°
+		light:SetAttribute("Beam", beam)
+		local bright, far = Photometry.lamp(p.light[2], beam, p.light[1] * 1.15)
 		light.Range = far
 		light.Brightness = bright
 		light.Color = color(p.light[3])
