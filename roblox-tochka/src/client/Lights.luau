@@ -29,12 +29,11 @@ local function budget(): number
 	return math.min(own, if level <= 3 then 1 elseif level <= 6 then 4 else 9)
 end
 
-local RAY = {}
-for _, turn in { 0, 90, 180, 270 } do
-	table.insert(RAY, CFrame.Angles(0, math.rad(turn), 0).VectorZAxis)
-end
-table.insert(RAY, Vector3.yAxis)
-table.insert(RAY, -Vector3.yAxis)
+-- шесть лучей от плафона: четыре стороны, пол и потолок. Векторы берутся
+-- готовые: у CFrame нет члена VectorZAxis (в Roblox это LookVector/XVector/
+-- ZVector), а обращение к нему на верхнем уровне модуля роняло весь Lights —
+-- без теней от ламп и без учёта света вокруг камеры
+local RAY = { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis, Vector3.yAxis, -Vector3.yAxis }
 
 local probe = RaycastParams.new()
 probe.FilterType = Enum.RaycastFilterType.Exclude

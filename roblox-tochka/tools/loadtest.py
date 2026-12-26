@@ -18,6 +18,16 @@ import subprocess
 import sys
 
 STUBS = r'''--[[ заглушки среды Roblox; генерирует tools/loadtest.py, руками не править ]]
+-- Роблокс на обращение к несуществующему члену отвечает ошибкой «X is not a
+-- valid member of CFrame», поэтому заглушка строгая: иначе опечатка в имени
+-- члена всплывает только в Studio и роняет модуль при загрузке
+local V3M = { Cross = 1, Dot = 1, Lerp = 1, Rotate = 1 }
+local CFM = {
+	ToWorldSpace = 1, ToObjectSpace = 1, PointToWorldSpace = 1, PointToObjectSpace = 1,
+	VectorToWorldSpace = 1, VectorToObjectSpace = 1, Inverse = 1, inverse = 1, Lerp = 1,
+	Pivoted = 1, Orthonormalize = 1, GetComponents = 1, getComponents = 1, IsIdentity = 1,
+	XVector = 1, YVector = 1, ZVector = 1, toWorldSpace = 1, toObjectSpace = 1,
+}
 local v3mt
 local function vec(x, y, z)
 	return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, v3mt)
@@ -31,9 +41,12 @@ v3mt = { __index = function(o, k)
 	elseif k == "X" or k == "Y" or k == "Z" then
 		return 0
 	end
-	return function(...)
-		return vec(0, 0, 0)
+	if V3M[k] == 1 then
+		return function(...)
+			return vec(0, 0, 0)
+		end
 	end
+	error("[" .. tostring(k) .. "] is not a valid member of Vector3", 2)
 end, __add = function(a, b) return vec(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end,
 __sub = function(a, b) return vec(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end,
 __mul = function(a, b)
@@ -52,14 +65,18 @@ __unm = function(a) return vec(-a.X, -a.Y, -a.Z) end }
 local function cf()
 	local t
 	t = setmetatable({ Position = vec(0, 0, 0), LookVector = vec(0, 0, -1),
-		RightVector = vec(1, 0, 0), UpVector = vec(0, 1, 0) }, {
+		RightVector = vec(1, 0, 0), UpVector = vec(0, 1, 0), Orientation = vec(0, 0, 0),
+		Width = 1, Height = 1, Depth = 1, Velocity = vec(0, 0, 0), RotVelocity = vec(0, 0, 0) }, {
 		__index = function(o, k)
 			if k == "XVector" then
 				return o.RightVector
 			end
-			return function(...)
-				return o, vec(0, 0, 0)
+			if CFM[k] == 1 then
+				return function(...)
+					return o, vec(0, 0, 0)
+				end
 			end
+			error("[" .. tostring(k) .. "] is not a valid member of CFrame", 2)
 		end,
 		__mul = function(a, b) return a end })
 	return t
@@ -95,8 +112,12 @@ end
 -- таблицы, поэтому require просто пропускает их к себе
 local rrequire = require
 local require = function(x, ...)
-	if type(x) == "table" then
+	if type(x) == "table" or type(x) == "function" then
+		-- модуль может возвращать и функцию (Pulse), это законно
 		return x
+	end
+	if x == nil then
+		error("требую nil: модуль не найден среди исходников", 2)
 	end
 	return rrequire(x, ...)
 end
@@ -126,6 +147,7 @@ folder = setmetatable({}, {
 				if ok then
 					return mod
 				end
+				print("[нет] " .. tostring(n) .. ": " .. tostring(mod))
 				return nil
 			end
 		elseif key == "GetDescendants" or key == "GetChildren" then
@@ -181,8 +203,16 @@ Players.LocalPlayer.Character = inst("Character")
 Instance = { new = function(kind) return inst(kind) end }
 RaycastParams = { new = function() return inst("RaycastParams") end }
 OverlapParams = { new = function() return inst("OverlapParams") end }
-ColorSequence = { new = function() return {} end }
-NumberSequence = { new = function() return {} end }
+ColorSequenceKeypoint = { new = function(...) return { Time = 0, Value = 0 } end }
+ColorSequence = { new = function(...) return { Keypoints = {} } end }
+NumberSequenceKeypoint = { new = function(t, v, sp) return { Time = t, Value = v } end }
+NumberSequence = { new = function(...) return { Keypoints = {} } end }
+Font = { new = function(f, w, st) return { Family = f, Weight = w, Style = st } end }
+Rect = { new = function(...) return {} end }
+Faces = { new = function(...) return {} end }
+Axes = { new = function(...) return {} end }
+PhysicalProperties = { new = function(...) return {} end }
+DateTime = { now = function() return { UnixTimestampMillis = 0 } end }
 Random = { new = function(seed) return {
 	NextNumber = function(_, a, b) return (a or 0) + 1 end,
 	NextInteger = function(_, a, b) return a or 1 end } end }
@@ -224,7 +254,13 @@ end })
 script = inst("ModuleScript")
 script.Name = "probe"
 script.Parent = folder
+workspace.CurrentCamera.ViewportSize = Vector2.new(1280, 720)
+workspace.CurrentCamera.FieldOfView = 70
+workspace.CurrentCamera.CFrame = CFrame.new()
 '''
+
+GOOD = "загрузился"
+BAD = "СБОЙ"
 
 TAIL = '''
 local ok, err = pcall(module, "TARGET")
@@ -288,28 +324,32 @@ def run(files):
         with open(tmp, 'w', encoding='utf-8') as f:
             f.write(text)
         r = subprocess.run([luau, '.probe.luau'], capture_output=True, text=True, timeout=180, cwd=here)
-        raw = (r.stdout + r.stderr).strip()
         label = os.path.relpath(target, base).replace(os.sep, '/')
-        lines = [l for l in raw.split('\n') if l and 'stacktrace' not in l and '[C] function' not in l
-                 and not l.startswith('./.probe') and '.probe.luau' not in l or 'СБОЙ' in l]
-        shown = []
-        for l in lines[:6]:
-            m = re.search(r'\.probe\.luau:(\d+)', l)
+        shown, verdict = [], None
+        for line in (r.stdout + r.stderr).split('\n'):
+            if not line or 'среда собрана' in line or 'stacktrace' in line or line.startswith('[C] '):
+                continue
+            # знак вердикта теряется при переписывании строки, поэтому сначала
+            # читаем его, потом подставляем настоящий файл и строку
+            raw = line
+            m = re.search(r'\.probe\.luau:(\d+)', line)
             if m:
                 f2, l2 = locate(marks, int(m.group(1)))
-                l = '%s:%d: %s' % (f2 or label, l2 or 0, l.split(': ', 1)[-1])
-            shown.append(l)
-        if r.returncode != 0:
+                line = '%s:%s: %s' % (f2 or label, l2 or '?', line.split(': ', 1)[-1])
+            if GOOD in raw:
+                verdict = verdict or GOOD
+            elif BAD in raw:
+                verdict = BAD
+                shown.append(line)
+            elif m or '[нет]' in line:
+                shown.append(line)
+        if verdict == BAD or r.returncode != 0:
             bad += 1
             print('✗ ' + label)
-        elif any('СБОЙ' in l for l in shown):
-            bad += 1
-            print('✗ ' + label)
+            for line in shown[:4]:
+                print('   ' + line)
         else:
-            print('✓ ' + label)
-        for l in shown:
-            if 'СБОЙ' in l or 'probe' in l or ':' in l:
-                print('   ' + l)
+            print('✓ ' + label + ((' · ' + shown[0]) if shown else ''))
     if os.path.exists(tmp):
         os.remove(tmp)
     print('модулей с боем:', bad)

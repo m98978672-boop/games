@@ -714,6 +714,25 @@ RunService.PreSimulation:Connect(function(dt)
 end)
 
 local hideAt = 0
+-- Ошибка в одном шаге не должна убивать весь цикл: BindToRenderStep после
+-- необработанной ошибки отключается совсем, и тогда замирают сразу камера,
+-- стрельба, свет и эффекты. Поэтому каждый шаг зовётся через safe(): бой
+-- одного модуля — это пропущенный шаг и одна строка на доске, а не
+-- остановленная игра. Возвраты шагам не нужны, поэтому их не сохраняем.
+local blamed = {}
+local function safe(name: string, fn, ...): any
+	local ok, first = pcall(fn, ...)
+	if not ok then
+		local text = tostring(first)
+		warn("[точка] шаг " .. name .. " сорвался: " .. text)
+		if not blamed[text] then
+			blamed[text] = true
+			note("шаг " .. name .. " сорвался: " .. text, name)
+		end
+	end
+end
+
+
 RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, function(dt: number)
 	if State.alive then
 		if not State.char or not State.char.Parent then
@@ -726,44 +745,44 @@ RunService:BindToRenderStep("Tochka", Enum.RenderPriority.Camera.Value + 1, func
 	local free = State.blocked()
 	UserInputService.MouseBehavior = if free then Enum.MouseBehavior.Default else Enum.MouseBehavior.LockCenter
 	UserInputService.MouseIconEnabled = free
-	Touch.step(dt)
-	Movement.step(dt)
+	safe("Touch.step", Touch.step, dt)
+	safe("Movement.step", Movement.step, dt)
 	if not State.pilot then
-		Cam.step(dt)
+		safe("Cam.step", Cam.step, dt)
 	end
-	Drone.step(dt)
-	Gun.step(dt)
+	safe("Drone.step", Drone.step, dt)
+	safe("Gun.step", Gun.step, dt)
 	if not State.menu then
-		ViewModel.step(dt)
+		safe("ViewModel.step", ViewModel.step, dt)
 	end
-	Tracers.step(dt)
-	Nades.step(dt)
-	Carry.step(dt)
-	FX.step(dt)
-	Leaks.step(dt)
+	safe("Tracers.step", Tracers.step, dt)
+	safe("Nades.step", Nades.step, dt)
+	safe("Carry.step", Carry.step, dt)
+	safe("FX.step", FX.step, dt)
+	safe("Leaks.step", Leaks.step, dt)
 	if not State.menu then
-		Trail.step()
+		safe("Trail.step", Trail.step)
 	end
-	Optic.step(dt)
-	BodyCam.step(dt)
-	Hints.step(dt)
-	Tutor.step(dt)
-	HUD.step(dt)
-	Buy.step()
-	Menu.step(dt)
-	Weather.step(dt)
-	stepLight()
-	Light.step(dt)
-	Lights.step(if State.menu then workspace:FindFirstChild("Lobby") else State.map())
+	safe("Optic.step", Optic.step, dt)
+	safe("BodyCam.step", BodyCam.step, dt)
+	safe("Hints.step", Hints.step, dt)
+	safe("Tutor.step", Tutor.step, dt)
+	safe("HUD.step", HUD.step, dt)
+	safe("Buy.step", Buy.step)
+	safe("Menu.step", Menu.step, dt)
+	safe("Weather.step", Weather.step, dt)
+	safe("stepLight", stepLight)
+	safe("Light.step", Light.step, dt)
+	safe("Lights.step", Lights.step, if State.menu then workspace:FindFirstChild("Lobby") else State.map())
 	if not State.menu then
-		Water.step(State.map())
+		safe("Water.step", Water.step, State.map())
 	end
-	Quality.step(dt)
-	Shine.step()
-	Heap.step(dt)
-	Torch.step()
-	Glow.step()
-	Radio.step()
-	Audio.update(dt)
-	stepBomb()
+	safe("Quality.step", Quality.step, dt)
+	safe("Shine.step", Shine.step)
+	safe("Heap.step", Heap.step, dt)
+	safe("Torch.step", Torch.step)
+	safe("Glow.step", Glow.step)
+	safe("Radio.step", Radio.step)
+	safe("Audio.update", Audio.update, dt)
+	safe("stepBomb", stepBomb)
 end)
