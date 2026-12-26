@@ -172,7 +172,7 @@ function renderers.orders()
 	local ok, board = pcall(function() return fnGetBoard:InvokeServer() end)
 	if not ok or type(board) ~= "table" then addText(scroll, "Не удалось получить заказы. Попробуйте позже.", 14, COL.red, true) return end
 	local sel = selectedEntry()
-	addText(scroll, "Машина для заказов: " .. (sel and specOf(sel.specId).name or "—") .. " (меняется в «Гараж»)", 13, COL.dim)
+	addText(scroll, "Машина для заказов: " .. (sel and specOf(sel.specId) and specOf(sel.specId).name or "—") .. " (меняется в «Гараж»)", 13, COL.dim)
 	local rb = addButton(scroll, "↻ Новые заказы (под выбранную машину)", COL.card, function()
 		-- сервер сам регенерирует после завершения; здесь просто перечитываем
 		clearScroll(); renderers.orders()
@@ -182,7 +182,7 @@ function renderers.orders()
 	for _, o in ipairs(board) do
 		local cargo = cargoOf(o.cargoId)
 		local card = makeCard(scroll)
-		addText(card, cargo.name .. " · " .. cargo.mass .. " т", 15, COL.text, true)
+		addText(card, (cargo and cargo.name or "?") .. " · " .. (cargo and cargo.mass or 0) .. " т", 15, COL.text, true)
 		local from = Catalog.cities[1]; local to = Catalog.cities[1]
 		for _, c in ipairs(Catalog.cities) do if c.id == o.from then from = c end if c.id == o.to then to = c end end
 		addText(card, from.name .. " → " .. to.name .. " · " .. o.distKm .. " км · " .. math.floor(o.deadlineSec / 60) .. " мин", 13, COL.dim)
@@ -376,6 +376,7 @@ closeBtn.MouseButton1Click:Connect(closePanel)
 
 local function openPanel(name)
 	fetchData()
+	if not DATA then toast("Сервер ещё не ответил — подождите секунду и попробуйте снова.", "bad") return end
 	if currentPanel == name then closePanel() return end
 	currentPanel = name
 	panel.Visible = true

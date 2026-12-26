@@ -7,7 +7,7 @@
     "storefront": 26,
     "collection": 216,
     "files": 3260,
-    "totalBytes": 126612165,
+    "totalBytes": 126613911,
     "chunks": 684,
     "blockedFiles": 6
   },
@@ -21,8 +21,8 @@
       "play": "transport-tycoon-roblox/index.html",
       "cover": "transport-tycoon-roblox/cover.svg",
       "dir": "transport-tycoon-roblox",
-      "infoHash": "fe9f098d5a2928b57051264e73be067e99f94e151395cba6e64cb8c4a49b979b",
-      "totalSize": 5076969,
+      "infoHash": "bd403601c41a51beb5b9a92d0752ecc178e6bce617c03e64a34576fa895658af",
+      "totalSize": 5078715,
       "chunkSize": 262144,
       "chunkCount": 20,
       "fileCount": 22,
@@ -54,23 +54,23 @@
         },
         {
           "path": "roblox/BUILD_IN_STUDIO.lua",
-          "size": 152123,
-          "sha256": "074234c3c8468a8501a3b77bccdb8fc2f99bc20687b1a6d63738d52da7295297"
+          "size": 152432,
+          "sha256": "63c7d3a3c6151c5a9680ea5f23c4f7435aab5819a5b69dbf532c99996dc413a3"
         },
         {
           "path": "roblox/TransportTycoon.rbxlx",
-          "size": 1496294,
-          "sha256": "63d15a162ab5134c4101d577c78c02dcdb9b4ad469de24b642c7318ae82b064c"
+          "size": 1496821,
+          "sha256": "3480edb89c262ddca161d0ce1917cd77f6b45e5881ce2275048e8aed4618e15b"
         },
         {
           "path": "roblox/TransportTycoon.rbxlx.zip",
-          "size": 88871,
-          "sha256": "f8fcbb05f86e866c1df222aa1e4a4fce5b959983be69377eefe6ffa3985cfd5f"
+          "size": 88945,
+          "sha256": "d91b259424aded714b36235f9ed7470a2ca4362227f17fb8128e8eff6a7c2bd6"
         },
         {
           "path": "roblox/TransportTycoonBuilder.plugin.lua",
-          "size": 151882,
-          "sha256": "16254dd71b6062bba0a59fe570b5f6fac738eb18ce897eef90702bd25e730856"
+          "size": 152191,
+          "sha256": "e4fac7e3e28fb2da699c71d166646169c7ce69cc2f6a4099d5d87c10e5ead2c2"
         },
         {
           "path": "roblox/default.project.json",
@@ -84,18 +84,18 @@
         },
         {
           "path": "roblox/src/client/Controller.client.luau",
-          "size": 25608,
-          "sha256": "c3c4e4b33dd391f6f5c9e554ad8bc3808266958bc3d842d6db83c4ba42b89321"
+          "size": 25826,
+          "sha256": "e1bedb1aa859f391f1f49976620f8515fa4110d1d608381724b7fde18494ff49"
         },
         {
           "path": "roblox/src/server/GameServer.server.luau",
-          "size": 33381,
-          "sha256": "95d7ba4a55c36d3c1c1978932b340f8d14268c2285bcc11cafc8308b0eafcee0"
+          "size": 33773,
+          "sha256": "52c942305a127e8bc1d03a18af1864ef377a3b2ea993220555426398de10eaf0"
         },
         {
           "path": "roblox/src/server/modules/Builder.luau",
-          "size": 54796,
-          "sha256": "2c5d8b2950bae4403c69e3a564d4e582847e6c0c679252126294c83a36f5f33b"
+          "size": 54713,
+          "sha256": "88e2fa1860d7b18ea9c2024963cdfe9f938bfafc4137a8f6dcdb4b194916b4dc"
         },
         {
           "path": "roblox/src/server/templates/CitizenAnim.server.luau",

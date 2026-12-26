@@ -55,8 +55,6 @@ local function part(parent, name, size, cf, hex, material, opts)
 	p.CFrame = cf
 	p.Color = colr(hex)
 	p.Material = material or Enum.Material.SmoothPlastic
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
 	if opts.shape then p.Shape = opts.shape end
 	p.Anchored = opts.anchored or false
 	p.CanCollide = opts.collide ~= false
@@ -138,9 +136,9 @@ end
 function Builder.PivotOnGround(model, pos, rotY, groundY)
 	local cf, sz = model:GetBoundingBox()
 	local minY = cf.Position.Y - sz.Y / 2
-	local primary = model.PrimaryPart
-	local primaryY = primary and primary.Position.Y or cf.Position.Y
-	model:PivotTo(CFrame.new(pos.X, primaryY + ((groundY or 0) - minY), pos.Z) * CFrame.Angles(0, rotY or 0, 0))
+	local off = model:GetPivot():Inverse() * cf
+	local cf2 = CFrame.new(pos.X, cf.Position.Y + ((groundY or 0) - minY), pos.Z) * CFrame.Angles(0, rotY or 0, 0)
+	model:PivotTo(cf2 * off:Inverse())
 end
 
 local CITIES = {}
@@ -678,7 +676,7 @@ function Builder.BuildWorld()
 		local yaw = math.atan2(dir.X, dir.Z)
 		local mid = (a + b) / 2
 		local road = part(map, "Road_" .. pair[1] .. "_" .. pair[2], Vector3.new(38, 0.9, len),
-			CFrame.new(mid.X, -0.2, mid.Z) * CFrame.Angles(0, yaw, 0), 0x3c4046, Enum.Material.Asphalt, { anchored = true, collide = false })
+			CFrame.new(mid.X, -0.2, mid.Z) * CFrame.Angles(0, yaw, 0), 0x3c4046, Enum.Material.Slate, { anchored = true, collide = false })
 		road.CanCollide = true
 		local step = 140
 		for d = 140, len - 140, step do
@@ -700,7 +698,7 @@ function Builder.BuildWorld()
 	local palette = { 0xcfc8ba, 0xb7c2cc, 0xd8c3a5, 0xc4b8a8, 0xd9c9a8, 0xbccbbe }
 	for _, city in ipairs(Catalog.cities) do
 		local c = cityPos(city)
-		local r = Random.new(math.floor(city.x * 3 + city.z * 7 + 1000))
+		local r = Random.new(math.abs(math.floor(city.x * 3 + city.z * 7 + 1000)) % 100000 + 17)
 		local plaza = part(map, "Plaza_" .. city.id, Vector3.new(0.7, 720, 720), CFrame.new(c.X, 0.1, c.Z) * CFrame.Angles(0, 0, math.rad(90)),
 			0xa9adb2, Enum.Material.Concrete, { anchored = true, shape = Enum.PartType.Cylinder })
 		local n = city.home and 26 or 18
@@ -781,7 +779,7 @@ function Builder.BuildWorld()
 			palette[rport:NextInteger(1, #palette)], Enum.Material.Metal, { anchored = true })
 	end
 	local air = CITIES.airport; local ac = cityPos(air)
-	part(map, "Runway", Vector3.new(782, 1.4, 88), CFrame.new(ac.X + 782, 0.4, ac.Z - 714) * CFrame.Angles(0, 0.5, 0), 0x3c4046, Enum.Material.Asphalt, { anchored = true })
+	part(map, "Runway", Vector3.new(782, 1.4, 88), CFrame.new(ac.X + 782, 0.4, ac.Z - 714) * CFrame.Angles(0, 0.5, 0), 0x3c4046, Enum.Material.Slate, { anchored = true })
 	local plane = Instance.new("Model"); plane.Name = "Plane"; plane.Parent = map
 	local fus = part(plane, "Fuselage", Vector3.new(U(40), U(6.4), U(6.4)), CFrame.new(ac.X + 850, 31, ac.Z - 629) * CFrame.Angles(0, 0.5 + math.pi, 0), 0xf2f3f4, Enum.Material.SmoothPlastic, { anchored = true, shape = Enum.PartType.Cylinder })
 	part(plane, "Wing", Vector3.new(U(42), 3, U(7)), CFrame.new(ac.X + 850, 28, ac.Z - 636) * CFrame.Angles(0, 0.5, 0), 0xb33a2b, Enum.Material.SmoothPlastic, { anchored = true })
@@ -836,7 +834,7 @@ function Builder.BuildWorld()
 		local slots = {}
 		for sIdx = 1, 4 do
 			local sx, sz = px - 120 + (sIdx - 1) * 85, pz + 120
-			part(map, "GarageSlot_" .. i .. "_" .. sIdx, Vector3.new(52, 0.5, 86), CFrame.new(sx, 1.1, sz), 0x3c4046, Enum.Material.Asphalt, { anchored = true, collide = false })
+			part(map, "GarageSlot_" .. i .. "_" .. sIdx, Vector3.new(52, 0.5, 86), CFrame.new(sx, 1.1, sz), 0x3c4046, Enum.Material.Slate, { anchored = true, collide = false })
 			table.insert(slots, Vector3.new(sx, 3, sz))
 		end
 		table.insert(Builder.Plots, { pos = Vector3.new(px, 0, pz), spawn = spawn.CFrame * CFrame.new(0, 4, 0), slots = slots })
@@ -1007,7 +1005,7 @@ end)
 local citFolder = Instance.new("Folder"); citFolder.Name = "TT_Citizens"; citFolder.Parent = WS
 task.defer(function()
 	for _, cs in ipairs(Catalog.citizens) do
-		local city = Builder.Cities[cs.homeCity]
+		local city = Builder.Cities[cs.homeCity] or Builder.Cities.volzhsk
 		local cp = Builder.cityPos(city)
 		local m = Builder.BuildCitizen(cs, { static = false })
 		local ang = math.random() * math.pi * 2
@@ -1431,6 +1429,8 @@ evBuyTrailer.OnServerEvent:Connect(function(player, trailerId)
 	if not data or not tr then return end
 	if data.money < tr.price then notify(player, "Не хватает денег.", "bad") return end
 	if table.find(data.trailersOwned or {}, tr.id) then notify(player, "Такой прицеп уже куплен.", "bad") return end
+	local bao = activeOrders[player]
+	if bao and bao.state == "deliver" then notify(player, "Сначала довезите груз.", "bad") return end
 	data.money = data.money - tr.price
 	table.insert(data.trailersOwned, tr.id)
 	local entry = selectedEntry(player)
@@ -1458,6 +1458,8 @@ evEquipTrailer.OnServerEvent:Connect(function(player, trailerId)
 	else
 		local tr = trailerById[tostring(trailerId)]
 		if not tr or not table.find(data.trailersOwned or {}, tr.id) then notify(player, "Прицеп не куплен.", "bad") return end
+		local eao = activeOrders[player]
+		if eao and eao.state == "deliver" then notify(player, "Сначала довезите груз.", "bad") return end
 		entry.trailerId = tr.id
 		local veh = spawned[player] and spawned[player][entry.specId]
 		if veh then spawnTrailerFor(player, entry, veh) end
@@ -1523,7 +1525,7 @@ end)
 
 evTow.OnServerEvent:Connect(function(player)
 	local data = playerData[player]; if not data or data.money < 3000 then notify(player, "Эвакуатор стоит 3 000 ₽.", "bad") return end
-	local entry = selectedEntry(player)
+	local entry = selectedEntry(player); if not entry then return end
 	local veh = spawned[player] and spawned[player][entry.specId]
 	if not veh then return end
 	local chassis = veh:FindFirstChild("Chassis"); if not chassis then return end
@@ -1548,7 +1550,7 @@ local function addPrompt(zonePart, actionText, objectText, handler)
 	pr.Parent = zonePart
 	pr.Triggered:Connect(function(player)
 		local data = playerData[player]; if not data then return end
-		local entry = selectedEntry(player)
+		local entry = selectedEntry(player); if not entry then return end
 		local veh = spawned[player] and spawned[player][entry.specId]
 		if not veh then notify(player, "Ваша машина не заспавнена — выберите её в гараже.", "bad") return end
 		local chassis = veh:FindFirstChild("Chassis"); if not chassis then return end

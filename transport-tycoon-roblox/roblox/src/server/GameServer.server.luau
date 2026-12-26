@@ -53,7 +53,7 @@ end)
 local citFolder = Instance.new("Folder"); citFolder.Name = "TT_Citizens"; citFolder.Parent = WS
 task.defer(function()
 	for _, cs in ipairs(Catalog.citizens) do
-		local city = Builder.Cities[cs.homeCity]
+		local city = Builder.Cities[cs.homeCity] or Builder.Cities.volzhsk
 		local cp = Builder.cityPos(city)
 		local m = Builder.BuildCitizen(cs, { static = false })
 		local ang = math.random() * math.pi * 2
@@ -477,6 +477,8 @@ evBuyTrailer.OnServerEvent:Connect(function(player, trailerId)
 	if not data or not tr then return end
 	if data.money < tr.price then notify(player, "Не хватает денег.", "bad") return end
 	if table.find(data.trailersOwned or {}, tr.id) then notify(player, "Такой прицеп уже куплен.", "bad") return end
+	local bao = activeOrders[player]
+	if bao and bao.state == "deliver" then notify(player, "Сначала довезите груз.", "bad") return end
 	data.money = data.money - tr.price
 	table.insert(data.trailersOwned, tr.id)
 	local entry = selectedEntry(player)
@@ -504,6 +506,8 @@ evEquipTrailer.OnServerEvent:Connect(function(player, trailerId)
 	else
 		local tr = trailerById[tostring(trailerId)]
 		if not tr or not table.find(data.trailersOwned or {}, tr.id) then notify(player, "Прицеп не куплен.", "bad") return end
+		local eao = activeOrders[player]
+		if eao and eao.state == "deliver" then notify(player, "Сначала довезите груз.", "bad") return end
 		entry.trailerId = tr.id
 		local veh = spawned[player] and spawned[player][entry.specId]
 		if veh then spawnTrailerFor(player, entry, veh) end
@@ -569,7 +573,7 @@ end)
 
 evTow.OnServerEvent:Connect(function(player)
 	local data = playerData[player]; if not data or data.money < 3000 then notify(player, "Эвакуатор стоит 3 000 ₽.", "bad") return end
-	local entry = selectedEntry(player)
+	local entry = selectedEntry(player); if not entry then return end
 	local veh = spawned[player] and spawned[player][entry.specId]
 	if not veh then return end
 	local chassis = veh:FindFirstChild("Chassis"); if not chassis then return end
@@ -594,7 +598,7 @@ local function addPrompt(zonePart, actionText, objectText, handler)
 	pr.Parent = zonePart
 	pr.Triggered:Connect(function(player)
 		local data = playerData[player]; if not data then return end
-		local entry = selectedEntry(player)
+		local entry = selectedEntry(player); if not entry then return end
 		local veh = spawned[player] and spawned[player][entry.specId]
 		if not veh then notify(player, "Ваша машина не заспавнена — выберите её в гараже.", "bad") return end
 		local chassis = veh:FindFirstChild("Chassis"); if not chassis then return end
