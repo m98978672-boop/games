@@ -1,0 +1,394 @@
+import type { Model } from "./catalog";
+import { rng, shade, type Box } from "./voxel";
+
+// Машина смотрит в +Z, начало координат - центр машины на земле.
+export interface Wheel { x: number; y: number; z: number; r: number; w: number; t: 0 | 1 }
+export interface Part { kind: "spin" | "tilt" | "sway" | "beacon"; pivot: [number, number, number]; boxes: Box[] }
+export interface VehicleShape {
+  body: Box[];
+  trailer?: Box[]; // начало координат - шкворень
+  hitch: number; // z шкворня на тягаче
+  part?: Part;
+  wheels: Wheel[];
+}
+
+const DARK = 0x23272a, GLASS = 0x35525f, CHROME = 0xb4babd, LAMP = 0xfff0c2, RED = 0xc8302a, AMBER = 0xf2a33a, WOOD = 0xa57a4c;
+
+function wheels(out: Wheel[], W: number, r: number, zs: number[], t: 0 | 1, dual = true) {
+  for (const z of zs) for (const s of [-1, 1]) {
+    const w = dual ? r * 0.8 : r * 0.55;
+    out.push({ x: s * (W / 2 - w / 2 + 0.02), y: r, z, r, w, t });
+  }
+}
+
+function lights(o: Box[], W: number, z: number, y: number, grille: number, main: number, H: number) {
+  const s = Math.max(0.16, W * 0.12);
+  for (const k of [-1, 1]) {
+    o.push([k * (W / 2 - s * 0.9), y, z + 0.03, s * 1.2, s * 0.85, 0.1, LAMP, 1]);
+    o.push([k * (W / 2 - s * 0.35), y + s * 0.9, z + 0.02, s * 0.5, s * 0.4, 0.08, AMBER, 0.6]);
+  }
+  const gw = W * 0.52;
+  if (grille === 0) for (let i = 0; i < 3; i++) o.push([0, y + i * H * 0.1, z + 0.02, gw, H * 0.055, 0.07, DARK]);
+  if (grille === 1) o.push([0, y - 0.02, z + 0.02, gw, H * 0.3, 0.06, DARK], [0, y + H * 0.11, z + 0.05, gw * 0.9, 0.05, 0.06, CHROME]);
+  if (grille === 2) o.push([0, y, z + 0.02, gw * 1.1, H * 0.13, 0.07, CHROME], [0, y + H * 0.17, z + 0.02, 0.24, 0.16, 0.07, CHROME]);
+  if (grille === 3) for (let i = -2; i <= 2; i++) o.push([i * gw * 0.22, y, z + 0.02, gw * 0.1, H * 0.3, 0.07, CHROME]);
+  o.push([0, y - 0.34, z + 0.02, W * 0.98, 0.24, 0.22, grille === 3 ? CHROME : shade(main, 0.55)]);
+  o.push([0, y - 0.28, z + 0.15, 0.5, 0.12, 0.03, 0xf3f3ee]);
+}
+
+/** Кабина грузовика, возвращает z задней стенки */
+function cab(o: Box[], m: Model, front: number, W: number, floor: number, H: number, big: boolean): number {
+  const { cab: style, stripe, grille, roof, a } = m.brand;
+  const c = m.color, w = W * 0.96;
+  let D = big ? 2.05 : 1.55;
+  const top = floor + H;
+  let z1 = front;
+  if (style === 2) {
+    const hood = big ? 1.15 : 0.8;
+    o.push([0, floor, front - hood / 2, w * 0.82, H * 0.46, hood, c]);
+    o.push([0, floor + H * 0.46, front - hood / 2 - 0.05, w * 0.5, 0.08, hood * 0.85, shade(c, 0.88)]);
+    for (const s of [-1, 1]) o.push([s * w * 0.43, floor, front - hood * 0.5, w * 0.13, H * 0.26, hood * 0.95, shade(c, 0.8)]);
+    lights(o, w * 0.9, front, floor + 0.12, grille, c, H);
+    z1 = front - hood;
+    D = big ? 1.55 : 1.25;
+  } else lights(o, w, front, floor + 0.12, grille, c, H);
+  if (style === 4) D += 0.5;
+  const zc = z1 - D / 2, wy = floor + H * 0.5, wh = H * 0.36;
+  o.push([0, floor, zc, w, H * 0.5, D, c]);
+  const inset = style === 3 ? 0.22 : 0.06;
+  // стойки и стекло
+  o.push([0, wy, zc - inset / 2, w * 0.95, wh, D - inset, GLASS]);
+  for (const s of [-1, 1]) {
+    o.push([s * w * 0.455, wy, z1 - inset - 0.03, 0.12, wh, 0.13, c]);
+    o.push([s * w * 0.45, wy, z1 - D * 0.62, 0.14, wh, D * 0.13, c]);
+    o.push([s * w * 0.45, wy, z1 - D + 0.09, 0.14, wh, 0.2, c]);
+    // зеркала, ручка, подножка
+    o.push([s * (w / 2 + 0.14), wy + 0.02, z1 - 0.12, 0.14, wh * 0.75, 0.09, DARK]);
+    o.push([s * (w / 2 + 0.01), wy - 0.18, z1 - D * 0.5, 0.05, 0.06, 0.2, DARK]);
+    o.push([s * (w / 2 - 0.05), floor - 0.22, zc, 0.24, 0.14, D * 0.5, DARK]);
+  }
+  o.push([0, wy + wh, zc - inset / 2, w, H * 0.14, D - inset, shade(c, 1.06)]);
+  o.push([0, wy + wh * 0.84, z1 - inset + 0.07, w * 0.92, 0.07, 0.24, DARK]);
+  // ливрея
+  if (stripe === 1) o.push([0, floor + H * 0.3, zc, w + 0.03, H * 0.09, D + 0.02, a]);
+  if (stripe === 2) o.push([0, floor, zc, w + 0.03, H * 0.16, D + 0.02, a]);
+  if (stripe === 3) for (const s of [-1, 1]) o.push([s * w * 0.5, floor + 0.04, z1 - D * 0.72, 0.05, H * 0.44, D * 0.3, a]);
+  const rt = top;
+  if (style === 1 && big) {
+    o.push([0, rt, zc - 0.1, w * 0.94, 0.34, D * 0.75, c], [0, rt + 0.34, zc - 0.28, w * 0.9, 0.3, D * 0.5, a]);
+  } else {
+    if (roof === 1) {
+      o.push([0, rt + 0.07, z1 - 0.45, w * 0.8, 0.05, 0.06, DARK]);
+      for (let i = -2; i <= 2; i++) o.push([i * w * 0.18, rt + 0.06, z1 - 0.4, 0.17, 0.16, 0.12, LAMP, 0.8]);
+    }
+    if (roof === 4) for (const s of [-1, 1]) o.push([s * w * 0.42, rt + 0.03, zc, 0.07, 0.12, D * 0.8, CHROME]);
+  }
+  if (roof === 2 && big) for (const s of [-1, 1]) {
+    o.push([s * w * 0.44, floor, z1 - D - 0.16, 0.17, H + 0.55, 0.17, CHROME], [s * w * 0.44, floor + H + 0.55, z1 - D - 0.16, 0.1, 0.12, 0.1, DARK]);
+  }
+  if (roof === 3) o.push([0, rt, z1 - 0.5, 0.5, 0.05, 0.2, DARK]);
+  return z1 - D;
+}
+
+function tail(o: Box[], W: number, z: number, y: number) {
+  for (const s of [-1, 1]) {
+    o.push([s * W * 0.4, y, z - 0.03, W * 0.13, 0.15, 0.08, RED, 0.7], [s * W * 0.27, y, z - 0.03, W * 0.08, 0.15, 0.08, AMBER, 0.3]);
+    o.push([s * W * 0.36, y - 0.42, z + 0.12, W * 0.2, 0.34, 0.05, DARK]);
+  }
+  o.push([0, y - 0.02, z - 0.02, 0.5, 0.12, 0.04, 0xf3f3ee]);
+}
+
+/** Кузов под груз. zf - передняя стенка, len - длина, y - пол, H - высота борта */
+function cargo(o: Box[], kind: string, m: Model, zf: number, len: number, y: number, W: number, H: number): Part | undefined {
+  const z = zf - len / 2, a = m.brand.a, c = m.color, r = rng(m.id * 97 + 5);
+  const pale = [0xe9e8e1, 0xdcdcd4, 0xf1eee4, 0xcfd8d8][Math.floor(r() * 4)];
+  const zb = zf - len;
+  switch (kind) {
+    case "box": {
+      const col = r() < 0.35 ? c : pale;
+      o.push([0, y, z, W, H, len, col], [0, y + H, z, W * 0.96, 0.06, len * 0.98, shade(col, 0.9)]);
+      const st = m.brand.stripe;
+      const band = col === c ? a : c;
+      if (st === 0) o.push([0, y + H * 0.42, z, W + 0.04, H * 0.18, len * 0.7, band]);
+      if (st === 1) o.push([0, y + H * 0.12, z, W + 0.04, H * 0.12, len - 0.02, band]);
+      if (st === 2) for (let i = 0; i < 4; i++) o.push([0, y + H * (0.2 + i * 0.15), zf - len * (0.2 + i * 0.16), W + 0.04, H * 0.15, len * 0.2, band]);
+      if (st === 3) o.push([0, y + H * 0.3, zf - len * 0.28, W + 0.04, H * 0.42, len * 0.26, band], [0, y + H * 0.42, zf - len * 0.28, W + 0.06, H * 0.18, len * 0.12, a]);
+      o.push([0, y + 0.08, zb - 0.02, 0.05, H * 0.88, 0.05, DARK]);
+      for (const s of [-1, 1]) o.push([s * W * 0.2, y + 0.1, zb - 0.03, 0.05, H * 0.8, 0.05, CHROME]);
+      o.push([0, y - 0.08, z, W + 0.04, 0.1, len + 0.03, DARK]);
+      return;
+    }
+    case "tent": {
+      const col = r() < 0.6 ? c : a;
+      o.push([0, y, z, W, H * 0.22, len, shade(col, 0.6)], [0, y + H * 0.22, z, W * 0.98, H * 0.72, len * 0.99, col], [0, y + H * 0.94, z, W * 0.8, H * 0.08, len * 0.97, shade(col, 1.1)]);
+      const n = Math.round(len / 1.1);
+      for (let i = 0; i <= n; i++) o.push([0, y + H * 0.2, zf - 0.06 - (i * (len - 0.12)) / n, W + 0.03, H * 0.72, 0.07, shade(col, 0.82)]);
+      o.push([0, y + H * 0.48, z, W + 0.05, H * 0.24, len * 0.36, m.brand.c[2]]);
+      return;
+    }
+    case "fridge": {
+      o.push([0, y, z, W, H, len, 0xeef0ec], [0, y + H * 0.06, z, W + 0.04, H * 0.13, len - 0.02, c]);
+      o.push([0, y + H * 0.42, zf - len * 0.45, W + 0.04, H * 0.2, len * 0.3, 0x3f8fb0], [0, y + H * 0.48, zf - len * 0.45, W + 0.06, H * 0.08, len * 0.16, 0xffffff]);
+      o.push([0, y + H * 0.58, zf + 0.2, W * 0.8, H * 0.36, 0.4, 0xd5dad8]);
+      for (let i = 0; i < 3; i++) o.push([0, y + H * (0.63 + i * 0.09), zf + 0.41, W * 0.6, H * 0.045, 0.04, DARK]);
+      o.push([0, y + 0.06, zb - 0.02, 0.05, H * 0.9, 0.05, 0x8a9294]);
+      return;
+    }
+    case "flat": {
+      o.push([0, y, z, W, 0.14, len, WOOD]);
+      for (const s of [-1, 1]) {
+        o.push([s * (W / 2 - 0.04), y + 0.14, z, 0.08, H * 0.2, len, c], [s * (W / 2 - 0.03), y + 0.14 + H * 0.06, z, 0.1, H * 0.05, len * 0.98, a]);
+        for (let i = 0; i <= 3; i++) o.push([s * (W / 2 - 0.02), y, zf - 0.06 - (i * (len - 0.12)) / 3, 0.1, H * 0.28, 0.08, DARK]);
+      }
+      o.push([0, y + 0.14, zb + 0.04, W, H * 0.2, 0.08, c], [0, y + 0.14, zf - 0.05, W, H * 0.52, 0.1, shade(c, 0.8)]);
+      const load = Math.floor(r() * 4), n = Math.max(1, Math.floor(len / 1.25));
+      for (let i = 0; i < n; i++) {
+        const zz = zf - 0.65 - i * ((len - 0.3) / n);
+        if (load === 0) o.push([0, y + 0.14, zz, W * 0.72, H * (0.24 + r() * 0.2), 0.95, [0xc79a5f, 0xb98a50, 0xd3aa70][i % 3]], [0, y + 0.2, zz, W * 0.74, H * 0.05, 0.97, 0x8a6238]);
+        if (load === 1) for (const s of [-1, 1]) o.push([s * W * 0.2, y + 0.14, zz, W * 0.32, H * 0.32, 0.75, [0x3f7f8c, 0xc0532f, 0x5c6a72][(i + (s > 0 ? 1 : 0)) % 3]]);
+        if (load === 2) o.push([0, y + 0.14, zz, W * 0.78, H * 0.26, 1.05, 0xb5654a], [0, y + 0.14 + H * 0.26, zz, W * 0.6, H * 0.1, 0.9, 0xc47a5d]);
+      }
+      if (load === 3) for (let i = -2; i <= 2; i++) o.push([i * W * 0.16, y + 0.14, z, W * 0.12, H * 0.14, len * 0.9, i % 2 ? 0x8f989c : 0xa9b1b3]);
+      return;
+    }
+    case "logs": {
+      o.push([0, y - 0.05, z, W * 0.5, 0.16, len, DARK]);
+      for (let i = 0; i < 3; i++) for (const s of [-1, 1]) o.push([s * (W / 2 - 0.06), y, zf - 0.5 - (i * (len - 1)) / 2, 0.12, H * 0.92, 0.14, a]);
+      o.push([0, y, zf - 0.06, W, H * 0.8, 0.12, shade(c, 0.7)]);
+      const rows = 4;
+      for (let k = 0; k < rows; k++) for (let i = 0; i < 4; i++) {
+        const lw = (W - 0.3) / 4, off = k % 2 ? 0.06 : -0.06, L2 = len * (0.88 + r() * 0.1);
+        const col = [0x8b5f3a, 0x7a5232, 0x9b6d45, 0xa87b50][Math.floor(r() * 4)];
+        const x = -W / 2 + 0.15 + lw * (i + 0.5) + off, yy = y + 0.12 + k * H * 0.21;
+        o.push([x, yy, z, lw * 0.92, H * 0.19, L2, col], [x, yy + H * 0.03, z, lw * 0.6, H * 0.13, L2 + 0.05, 0xd9b27c]);
+      }
+      return;
+    }
+    case "bulk": case "tilt": {
+      const b: Box[] = [];
+      const col = m.brand.stripe % 2 ? a : c, load = [0xc2a266, 0x3a3a3c, 0x8f8a80, 0xb77b45][Math.floor(r() * 4)];
+      const half = len / 2;
+      // координаты от задней петли
+      b.push([0, 0, half, W, 0.12, len, shade(col, 0.6)], [0, 0, len - 0.05, W, H, 0.12, col], [0, H * 0.94, len + 0.32, W * 0.94, 0.09, 0.75, shade(col, 0.85)]);
+      b.push([0, 0.05, 0.05, W * 0.97, H * 0.86, 0.1, shade(col, 0.78)]);
+      const ribs = Math.max(3, Math.round(len / 0.95));
+      for (const s of [-1, 1]) {
+        b.push([s * (W / 2 - 0.05), 0, half, 0.1, H, len, col], [s * (W / 2 - 0.03), H, half, 0.14, 0.08, len, shade(col, 1.12)]);
+        for (let i = 0; i <= ribs; i++) b.push([s * (W / 2 + 0.01), 0.04, 0.1 + (i * (len - 0.2)) / ribs, 0.08, H * 0.94, 0.1, shade(col, 0.82)]);
+      }
+      b.push([0, H * 0.3, half, W - 0.22, H * 0.4, len - 0.25, load], [0, H * 0.7, half + 0.1, W * 0.62, H * 0.16, len * 0.62, shade(load, 1.12)], [0, H * 0.86, half + 0.2, W * 0.3, H * 0.1, len * 0.3, shade(load, 1.2)]);
+      if (kind === "tilt") {
+        o.push([0, y - 0.14, zf - len * 0.5, 0.3, 0.12, len * 0.6, CHROME]);
+        return { kind: "tilt", pivot: [0, y, zb], boxes: b };
+      }
+      for (const q of b) o.push([q[0], q[1] + y, q[2] + zb, q[3], q[4], q[5], q[6], q[7]]);
+      return;
+    }
+    case "tank": {
+      const col = r() < 0.5 ? pale : r() < 0.5 ? c : a;
+      o.push([0, y, z, W * 0.55, H * 0.12, len * 0.96, DARK]);
+      o.push([0, y + H * 0.1, z, W * 0.6, H * 0.86, len * 0.97, col], [0, y + H * 0.22, z, W * 0.98, H * 0.6, len * 0.97, col], [0, y + H * 0.15, z, W * 0.82, H * 0.76, len, shade(col, 0.95)]);
+      o.push([0, y + H * 0.44, z, W + 0.02, H * 0.14, len * 0.94, c === col ? a : c]);
+      const n = Math.max(2, Math.round(len / 2.6));
+      for (let i = 0; i < n; i++) {
+        const zz = zf - len * ((i + 0.5) / n);
+        o.push([0, y + H * 0.95, zz, 0.6, 0.13, 0.6, CHROME], [0, y + H * 0.13, zz, W * 0.86, H * 0.8, 0.09, shade(col, 0.72)]);
+      }
+      for (const s of [-1, 1]) o.push([s * W * 0.28, y + H * 1.02, z, 0.05, 0.06, len * 0.9, CHROME]);
+      o.push([0, y + H * 0.2, zb - 0.06, 0.16, H * 0.8, 0.1, CHROME], [W * 0.3, y + H * 0.4, zb - 0.03, 0.4, 0.4, 0.05, AMBER]);
+      return;
+    }
+    case "cont": {
+      const col = [0x2f6f8f, 0xb5482e, 0x3e7a57, 0xd8a13a, 0x7d858a, 0x8a3b3b][Math.floor(r() * 6)];
+      o.push([0, y - 0.1, z, W * 0.7, 0.14, len, DARK], [0, y + 0.04, z, W * 0.96, H, len, col]);
+      const n = Math.round(len / 0.55);
+      for (let i = 0; i <= n; i++) o.push([0, y + 0.14, zf - 0.08 - (i * (len - 0.16)) / n, W, H * 0.88, 0.14, shade(col, i % 2 ? 0.9 : 1.05)]);
+      for (const s of [-1, 1]) for (const e of [0.06, len - 0.06]) o.push([s * W * 0.47, y + 0.04, zf - e, 0.16, H + 0.03, 0.16, shade(col, 0.7)]);
+      o.push([0, y + H * 0.55, z, W + 0.04, H * 0.18, len * 0.3, 0xf0eee6]);
+      for (const s of [-1, 1]) o.push([s * W * 0.18, y + 0.15, zb - 0.04, 0.06, H * 0.86, 0.06, CHROME]);
+      return;
+    }
+    case "cars": {
+      const n = Math.max(1, Math.floor(len / 4.1)), decks = len > 7 ? 2 : 1;
+      for (let d = 0; d < decks; d++) {
+        const dy = y + d * H * 0.52;
+        o.push([0, dy, z, W, 0.12, len, d ? a : 0x5c6468]);
+        for (let i = 0; i < n; i++) {
+          const zz = zf - (len * (i + 0.5)) / n, cc = [0xb8322c, 0x2f6ea3, 0xe9e4d8, 0x3a4046, 0xd8a13a, 0x4d7d5f][Math.floor(r() * 6)], cw = W * 0.72;
+          o.push([0, dy + 0.3, zz, cw, 0.42, 3.5, cc], [0, dy + 0.72, zz - 0.15, cw * 0.88, 0.4, 1.8, GLASS], [0, dy + 1.1, zz - 0.15, cw * 0.84, 0.06, 1.6, cc]);
+          for (const s of [-1, 1]) for (const e of [-1.1, 1.1]) o.push([s * cw * 0.45, dy + 0.12, zz + e, 0.2, 0.5, 0.55, DARK]);
+          o.push([0, dy + 0.45, zz + 1.76, cw * 0.9, 0.12, 0.05, LAMP]);
+        }
+      }
+      if (decks > 1) for (const s of [-1, 1]) for (let i = 0; i <= 3; i++) o.push([s * (W / 2 - 0.05), y, zf - 0.1 - (i * (len - 0.2)) / 3, 0.1, H * 0.62, 0.14, c]);
+      else o.push([0, y + 0.12, zf - 0.1, W, H * 0.5, 0.12, a]);
+      return;
+    }
+    case "heavy": {
+      o.push([0, y, z, W * 1.08, 0.32, len, a], [0, y + 0.32, z, W, 0.05, len * 0.98, WOOD]);
+      for (let i = 0; i < 6; i++) o.push([W * 0.55, y + 0.06, zf - (len * (i + 0.5)) / 6, 0.05, 0.2, len / 12, DARK], [-W * 0.55, y + 0.06, zf - (len * (i + 0.5)) / 6, 0.05, 0.2, len / 12, DARK]);
+      const k = m.brand.stripe, q = y + 0.37;
+      if (k === 0) { // экскаватор
+        for (const s of [-1, 1]) o.push([s * W * 0.36, q, z, W * 0.22, 0.65, len * 0.34, DARK]);
+        o.push([0, q + 0.6, z - 0.3, W * 0.8, 0.9, len * 0.28, 0xe2a52e], [W * 0.18, q + 1.5, z + 0.3, W * 0.4, 0.8, 1.3, GLASS], [W * 0.18, q + 2.3, z + 0.3, W * 0.42, 0.08, 1.4, 0xe2a52e]);
+        o.push([-W * 0.15, q + 1.1, z + 2, 0.35, 0.4, 2.6, 0xe2a52e], [-W * 0.15, q + 0.5, z + 3.4, 0.35, 0.9, 0.4, 0xc88f22], [-W * 0.15, q, z + 3.6, 0.9, 0.55, 0.7, 0x5c6468]);
+      } else if (k === 1) { // трансформатор
+        o.push([0, q, z, W * 0.8, 1.7, len * 0.4, 0x7d8c8f]);
+        for (let i = 0; i < 8; i++) o.push([0, q + 0.15, z - len * 0.18 + i * len * 0.052, W * 1.02, 1.3, 0.12, 0x64757a]);
+        for (let i = -1; i <= 1; i++) o.push([i * 0.6, q + 1.7, z, 0.24, 0.6, 0.24, 0xa5532f], [i * 0.6, q + 2.3, z, 0.12, 0.2, 0.12, CHROME]);
+      } else if (k === 2) { // лопасть ветряка / балки
+        for (let i = 0; i < 6; i++) o.push([0, q + i * 0.24, z, W * (0.9 - i * 0.12), 0.24, len * (0.95 - i * 0.1), i % 2 ? 0xe9ebe6 : 0xdadfdb]);
+      } else { // турбина
+        o.push([0, q, z, W * 0.6, 0.4, len * 0.6, WOOD]);
+        for (let i = 0; i < 5; i++) { const s = [1.1, 1.6, 2, 1.7, 1.2][i]; o.push([0, q + 1.4 - s / 2, z + (i - 2) * len * 0.11, W * 0.42 * s, s, len * 0.09, i % 2 ? 0x9fa9ab : 0xc3c9c8]); }
+      }
+      return;
+    }
+  }
+}
+
+const KIND: Record<string, string> = {
+  moto: "box", caddy: "box", minivan: "box", van: "box", bread: "box", post: "box", box_m: "box", tent: "tent", pickup: "flat", flat_s: "flat", flat_m: "flat",
+  fridge_s: "fridge", fridge_m: "fridge", dump_s: "tilt", dump_m: "tilt", dump_xl: "tilt", grain: "bulk", milk: "tank", fuel: "tank", gas: "tank", garbage: "garbage",
+  crane: "flat", tow: "cars", log: "logs", cont_r: "cont", mixer: "mixer", semi_tent: "tent", semi_fridge: "fridge", semi_tank: "tank", semi_cont: "cont",
+  semi_cars: "cars", semi_log: "logs", semi_dump: "bulk", semi_low: "heavy", semi_mod: "heavy",
+};
+
+export function buildVehicle(m: Model): VehicleShape {
+  const { body: B, brand } = m;
+  const o: Box[] = [], wh: Wheel[] = [];
+  const W = B.w, L = B.l, r = B.r, front = L / 2, back = -L / 2, big = B.cap >= 4;
+  const kind = KIND[B.id];
+  const c = m.color, a = brand.a;
+  const floor = r * 1.25;
+  const hitch = back + 1.2;
+  let part: Part | undefined;
+  let trailer: Box[] | undefined;
+
+  if (B.id === "moto") {
+    // трёхколёсный мотогрузовик
+    o.push([0, floor * 0.8, 0.95, 0.7, 0.5, 1, c], [0, floor + 0.3, 1.2, 0.95, 0.5, 0.1, GLASS], [0, floor + 0.1, 1.28, 0.95, 0.24, 0.12, c]);
+    o.push([0, floor + 0.05, 1.4, 0.24, 0.24, 0.12, LAMP, 1], [0, floor + 0.32, 0.95, 1.1, 0.07, 0.07, DARK], [0, floor + 0.12, 0.45, 0.6, 0.16, 0.55, DARK]);
+    if (brand.cab % 2) o.push([0, floor + 1.12, 0.75, 1.15, 0.07, 1.2, a], [-0.5, floor + 0.3, 1.2, 0.06, 0.82, 0.06, DARK], [0.5, floor + 0.3, 1.2, 0.06, 0.82, 0.06, DARK]);
+    cargo(o, brand.grille > 1 ? "flat" : "box", m, 0.1, 1.7, floor, W, 0.95 + brand.stripe * 0.06);
+    tail(o, W, back, floor);
+    wh.push({ x: 0, y: r, z: 1.2, r, w: 0.2, t: 0 });
+    wheels(wh, W, r, [-0.95], 0, false);
+  } else if (B.id === "caddy" || B.id === "minivan" || B.id === "van" || B.id === "pickup") {
+    // легковое основание: капот + салон
+    const H = B.h - r * 0.9, y = r * 0.9, hood = brand.cab === 0 ? L * 0.12 : L * (0.16 + (brand.cab % 3) * 0.02);
+    const pick = B.id === "pickup";
+    o.push([0, y, 0, W, H * 0.42, L, c]);
+    lights(o, W, front, y + 0.22, brand.grille, c, H);
+    const cabL = pick ? L * (brand.cab === 4 ? 0.42 : 0.32) : L - hood - 0.05;
+    const zc = front - hood - cabL / 2 - (pick ? 0.25 : 0);
+    if (pick) {
+      o.push([0, y + H * 0.42, front - hood * 0.9, W * 0.92, H * 0.1, hood * 1.7, shade(c, 0.94)]);
+      o.push([0, y + H * 0.42, zc, W * 0.92, H * 0.42, cabL, GLASS], [0, y + H * 0.84, zc, W * 0.9, H * 0.12, cabL * 0.94, c]);
+      for (const s of [-1, 1]) for (const e of [-0.47, 0, 0.47]) o.push([s * W * 0.44, y + H * 0.42, zc + e * cabL, 0.12, H * 0.44, 0.11, c]);
+      const zf = zc - cabL / 2 - 0.05, len = zf - back;
+      o.push([0, y + H * 0.43, zf - len / 2, W * 0.8, 0.04, len * 0.94, DARK]);
+      for (const s of [-1, 1]) o.push([s * W * 0.46, y + H * 0.42, zf - len / 2, W * 0.08, H * 0.16, len, c]);
+      o.push([0, y + H * 0.42, back + 0.05, W, H * 0.16, 0.1, c]);
+      const q = rng(m.id);
+      for (let i = 0; i < 2 + brand.stripe; i++) o.push([(q() - 0.5) * W * 0.4, y + H * 0.46, zf - 0.4 - q() * (len - 0.8), 0.6, 0.3 + q() * 0.35, 0.55, [WOOD, 0x4f7f86, 0xc79a5f, 0xb5654a][i % 4]]);
+    } else {
+      const col = c;
+      o.push([0, y + H * 0.42, zc - 0.05, W * 0.96, H * 0.58, cabL - 0.1, col]);
+      o.push([0, y + H * 0.45, zc + cabL / 2 - 0.35, W * 0.985, H * 0.33, 0.78, GLASS], [0, y + H * 0.46, zc + cabL / 2 - 0.08, W * 0.86, H * 0.36, 0.14, GLASS]);
+      for (const s of [-1, 1]) {
+        o.push([s * W * 0.455, y + H * 0.42, zc + cabL / 2 - 0.1, 0.12, H * 0.42, 0.18, col]);
+        o.push([s * W * 0.485, y + 0.1, zc + cabL / 2 - 0.95, 0.04, H * 0.8, 0.04, shade(col, 0.6)], [s * W * 0.49, y + H * 0.36, zc - cabL * 0.1, 0.05, 0.07, cabL * 0.5, shade(col, 0.6)]);
+        o.push([s * (W / 2 + 0.11), y + H * 0.45, zc + cabL / 2 - 0.2, 0.16, 0.24, 0.1, DARK]);
+      }
+      if (B.id === "minivan") o.push([0, y + H * 0.48, zc - cabL * 0.18, W * 0.98, H * 0.28, cabL * 0.36, GLASS]);
+      const st = brand.stripe;
+      if (st === 0) o.push([0, y + H * 0.5, zc - cabL * 0.18, W * 0.99, H * 0.3, cabL * 0.32, a]);
+      if (st === 1) o.push([0, y + H * 0.22, 0, W + 0.03, H * 0.09, L * 0.98, a]);
+      if (st === 2) o.push([0, y, 0, W + 0.03, H * 0.14, L * 0.98, a]);
+      if (st === 3) o.push([0, y + H * 0.42, zc - cabL * 0.3, W * 0.99, H * 0.58, cabL * 0.2, a]);
+      if (brand.roof === 4 || brand.roof === 1) {
+        for (const e of [-0.3, 0, 0.3]) o.push([0, y + H, zc + e * cabL, W * 0.8, 0.07, 0.08, CHROME]);
+        if (brand.roof === 1) o.push([0, y + H + 0.06, zc - 0.1, W * 0.5, 0.2, cabL * 0.6, WOOD]);
+      }
+      o.push([0, y + H * 0.45, back + 0.02, W * 0.82, H * 0.34, 0.08, GLASS], [0, y + 0.1, back - 0.02, 0.05, H * 0.78, 0.05, DARK]);
+    }
+    tail(o, W, back, y + 0.3);
+    o.push([0, y - 0.04, back - 0.02, W * 0.98, 0.18, 0.14, DARK]);
+    for (const s of [-1, 1]) for (const e of [1, -1]) o.push([s * (W / 2 - 0.03), y - 0.02, e * L * 0.31, 0.12, r * 1.2, r * 2.4, DARK]);
+    wheels(wh, W + 0.06, r, [L * 0.31, -L * 0.31], 0, false);
+  } else {
+    // грузовое шасси
+    for (const s of [-1, 1]) o.push([s * W * 0.17, floor - 0.2, 0, 0.16, 0.24, L * 0.97, DARK]);
+    o.push([0, floor - 0.18, 0, W * 0.3, 0.1, L * 0.9, 0x31363a]);
+    const semi = !!B.trailer;
+    const cabH = semi ? B.h - floor - (brand.cab === 1 ? 0.65 : 0.15) : Math.min(B.h - floor, big ? 2.35 : 1.75) * (0.94 + (brand.cab % 3) * 0.03);
+    const zr = cab(o, m, front, W, floor - 0.1, cabH, big);
+    // баки, аккумуляторы, брызговики
+    const midZ = semi ? zr - 0.75 : (zr + back) / 2 + 0.4;
+    o.push([W * 0.38, floor - 0.42, midZ, W * 0.2, 0.46, semi ? 1 : 1.3, brand.grille > 1 ? CHROME : DARK], [-W * 0.38, floor - 0.36, midZ, W * 0.2, 0.4, 0.8, 0x3a4044]);
+    const len = zr - 0.12 - back, H = B.h - floor;
+    const axF = front - (brand.cab === 2 ? 0.95 : 0.85) * (big ? 1.1 : 0.9);
+    const zs = [axF];
+    if (B.axles === 4 && !semi) zs.push(axF - r * 2.3);
+    const rear = B.axles === 2 ? [back + L * 0.2] : [back + r * 1.5, back + r * 3.7];
+    zs.push(...rear);
+    if (B.axles === 4 && semi) zs.push(back + r * 5.9);
+    wheels(wh, W, r, zs, 0);
+    for (const z of zs) if (kind !== "tilt" || z > zr) for (const s of [-1, 1]) o.push([s * W * 0.41, r * 2.06, z, W * 0.2, 0.08, r * 2.2, DARK]);
+
+    if (semi) {
+      const T = B.trailer!, t: Box[] = [];
+      trailer = t;
+      o.push([0, floor, hitch, 1.1, 0.14, 1.2, 0x3a4044], [0, floor + 0.05, zr - 0.2, W * 0.7, 0.9, 0.08, 0x4a5055]);
+      o.push([0.3, floor + 0.7, zr - 0.35, 0.07, 0.07, 0.6, RED], [-0.3, floor + 0.7, zr - 0.35, 0.07, 0.07, 0.6, 0x2f6ea3]);
+      tail(o, W, back, floor - 0.1);
+      const low = kind === "heavy", ty = low ? 0.72 : floor + 0.2, tH = 3.95 - ty;
+      if (low) {
+        t.push([0, floor + 0.14, -0.5, W * 0.6, 0.35, 2.3, a], [0, ty, -1.7, W * 0.6, floor + 0.5 - ty, 0.4, a]);
+        cargo(t, "heavy", m, -1.8, T - 2.4, ty, W, tH);
+      } else {
+        for (const s of [-1, 1]) t.push([s * W * 0.18, ty - 0.24, 0.6 - T / 2, 0.14, 0.24, T * 0.96, DARK]);
+        cargo(t, kind, m, 0.55, T, ty, W + 0.05, Math.min(tH, kind === "bulk" ? 1.7 : kind === "logs" ? 2.4 : 2.75));
+        for (const s of [-1, 1]) t.push([s * W * 0.32, 0.25, -2.4, 0.16, ty - 0.4, 0.16, CHROME], [s * W * 0.42, ty - 0.55, -T * 0.42, 0.08, 0.34, T * 0.3, 0x4a5055]);
+      }
+      tail(t, W, 0.6 - T, ty - 0.12);
+      const n = B.id === "semi_mod" ? 7 : 3, tr = low ? 0.34 : r * 0.94;
+      const zt = Array.from({ length: n }, (_, i) => 0.6 - T + tr * 1.6 + i * tr * (low ? 2.6 : 2.3));
+      wheels(wh, W, tr, zt, 1);
+    } else if (kind === "mixer") {
+      o.push([0, floor, zr - len / 2, W * 0.7, 0.2, len, shade(c, 0.7)], [0, floor + 0.2, zr - 0.5, W * 0.7, 1.2, 0.4, a]);
+      o.push([0, floor + 0.2, back + 0.55, W * 0.5, 1.6, 0.2, a], [0, floor + 2, back + 0.2, 0.9, 0.5, 0.7, shade(a, 0.8)], [0, floor + 0.7, back - 0.05, 0.4, 0.12, 1, CHROME]);
+      const b: Box[] = [], n = 7, dl = len - 1.5;
+      for (let i = 0; i < n; i++) {
+        const s = [0.9, 1.5, 1.95, 2.1, 1.95, 1.5, 1][i], z = dl / 2 - (dl * (i + 0.5)) / n, cc = i % 2 ? c : 0xeceae2;
+        b.push([0, -s / 2, z, s * 0.62, s, dl / n, cc], [0, -s * 0.31, z, s, s * 0.62, dl / n, cc], [0, -s * 0.44, z, s * 0.86, s * 0.88, dl / n - 0.02, shade(cc, 0.95)]);
+        b.push([s * 0.45, 0, z, 0.2, 0.2, dl / n, a]);
+      }
+      part = { kind: "spin", pivot: [0, floor + 1.45, zr - len / 2 - 0.05], boxes: b };
+      tail(o, W, back, floor - 0.1);
+    } else if (kind === "garbage") {
+      o.push([0, floor, zr - 0.1 - (len - 1.6) / 2, W, H * 0.92, len - 1.6, c], [0, floor + H * 0.92, zr - 0.1 - (len - 1.6) / 2, W * 0.8, 0.1, len - 1.9, shade(c, 0.85)]);
+      for (let i = 0; i < 5; i++) o.push([0, floor + 0.1, zr - 0.35 - i * ((len - 2) / 4.4), W + 0.05, H * 0.8, 0.12, shade(c, 0.8)]);
+      o.push([0, floor + 0.3, back + 0.85, W * 0.96, H * 0.72, 1.4, a], [0, floor + 0.35, back + 0.12, W * 0.8, H * 0.4, 0.2, DARK]);
+      for (const s of [-1, 1]) o.push([s * W * 0.44, floor + 0.1, back + 0.05, 0.12, H * 0.55, 0.14, CHROME], [s * W * 0.25, floor - 0.15, back - 0.35, 0.7, 0.95, 0.6, 0x4d7d5f], [s * W * 0.25, floor + 0.8, back - 0.35, 0.76, 0.1, 0.66, 0x2f5a44]);
+      tail(o, W, back, floor - 0.1);
+    } else {
+      let zf = zr - 0.12, l2 = len;
+      if (B.id === "crane") {
+        zf -= 1.1; l2 -= 1.1;
+        o.push([0, floor, zf + 0.55, 0.9, 0.9, 0.8, a], [0, floor - 0.2, zf + 0.5, W * 1.02, 0.2, 0.3, DARK]);
+        part = { kind: "sway", pivot: [0, floor + 0.9, zf + 0.55], boxes: [[0, 0, 0, 0.45, 1.5, 0.45, a], [0, 1.4, -1.7, 0.3, 0.34, 3.8, a], [0, 1.44, -4.2, 0.2, 0.24, 1.6, CHROME], [0, 0.5, -4.8, 0.05, 1, 0.05, DARK], [0, 0.25, -4.8, 0.28, 0.28, 0.28, AMBER]] };
+      }
+      const p = cargo(o, kind, m, zf, l2, floor + 0.05, W, kind === "logs" ? 2.3 : kind === "tilt" ? Math.min(H * 0.62, 2) : kind === "bulk" ? 1.7 : H - 0.05);
+      part = part ?? p;
+      tail(o, W, back, floor - 0.1);
+    }
+    if (!part && brand.roof === 3) {
+      const zTop = front - (brand.cab === 2 ? 1.7 : 0.5);
+      const yt = o.filter((q) => Math.abs(q[2] - zTop) < q[5] / 2 && Math.abs(q[0]) < 0.2).reduce((s, q) => Math.max(s, q[1] + q[4]), 0);
+      part = { kind: "beacon", pivot: [0, yt, zTop], boxes: [[0, 0, 0, 0.22, 0.2, 0.22, AMBER, 1], [0, 0.05, 0.12, 0.12, 0.1, 0.05, 0xfff0c2, 1], [0, 0.2, 0, 0.26, 0.05, 0.26, DARK]] };
+    }
+  }
+  return { body: o, trailer, hitch, part, wheels: wh };
+}

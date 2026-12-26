@@ -1,0 +1,433 @@
+--!nocheck
+-- Правила экономики. Чистая логика без обращений к Roblox API, выполняется на сервере.
+-- Цены, шансы и уровни меняйте здесь.
+local Data = require(script.Parent.Data)
+
+local R = {}
+
+R.MAX_LEVEL = 6
+R.GARAGE = { 2, 4, 7, 11, 16, 25 }
+R.OFFICE = { 1, 3, 6, 10, 15, 24 }
+R.FUEL_PRICE = 62
+R.OFFLINE_CAP = 8 * 3600
+R.BASE_ORDER = { "garage", "office", "warehouse", "fuel", "workshop", "training" }
+R.BASE = {
+	garage = { name = "Гараж", cost = 26000, text = function(l) return "Мест для машин: " .. R.GARAGE[l] end },
+	office = { name = "Офис", cost = 22000, text = function(l) return "Водителей в штате: до " .. R.OFFICE[l] end },
+	warehouse = { name = "Склад", cost = 30000, text = function(l) return if l > 1 then "Оплата рейсов: +" .. (l - 1) * 6 .. "%" else "Обычная оплата рейсов" end },
+	fuel = { name = "Топливный парк", cost = 18000, text = function(l) return if l > 1 then "Топливо дешевле на " .. (l - 1) * 10 .. "%" else "Обычная цена топлива" end },
+	workshop = { name = "Мастерская", cost = 20000, text = function(l) return if l > 1 then "Износ и ремонт: −" .. (l - 1) * 12 .. "%" else "Обычный износ и ремонт" end },
+	training = { name = "Учебная площадка", cost = 24000, text = function(l) return if l > 1 then "Водители быстрее на " .. (l - 1) * 7 .. "%" else "Обычная скорость водителей" end },
+}
+R.UP_ORDER = { "engine", "tank", "cargo" }
+R.UP = { engine = "Двигатель", tank = "Бак", cargo = "Кузов" }
+
+local FIRST = { "Андрей", "Марина", "Олег", "Тимур", "Светлана", "Игорь", "Руслан", "Нина", "Павел", "Дамир", "Елена", "Степан", "Юлия", "Артур", "Галина", "Михаил" }
+local LAST = { "Дорохов", "Ким", "Литвин", "Ахмедов", "Гончар", "Ткач", "Шевчук", "Бойко", "Рогач", "Мельник", "Черных", "Седых", "Коваль", "Белых", "Глушко", "Долгих" }
+local MASS = { box = 6, flat = 10, fridge = 8, bulk = 14, tank = 12, cont = 20, cars = 10, heavy = 40 }
+
+local function round(n, k)
+	k = k or 1
+	return math.floor(n / k + 0.5) * k
+end
+R.round = round
+
+function R.rub(n)
+	local s = tostring(math.abs(round(n)))
+	local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")
+	return (if n < 0 then "-" else "") .. out .. " ₽"
+end
+
+local cargoById, siteById = {}, {}
+for _, c in Data.CARGO do cargoById[c.id] = c end
+for _, s in Data.SITES do siteById[s.id] = s end
+R.cargo, R.site = cargoById, siteById
+
+function R.stopName(id)
+	if siteById[id] then return siteById[id].name end
+	return "База " .. (tonumber(id:sub(2)) + 1)
+end
+
+function R.level(xp) return 1 + math.floor((xp / 60) ^ 0.55) end
+function R.baseCost(k, l) return round(R.BASE[k].cost * 2.7 ^ (l - 1), 1000) end
+function R.upCost(t, k) return round(Data.MODELS[t.model].price * 0.09 * (t.up[k] + 1) + 1500, 100) end
+function R.hireCost(d) return 4000 + d.skill * 3500 end
+function R.sellPrice(t)
+	local p = Data.MODELS[t.model].price
+	return round(p * (0.45 + 0.2 * t.cond / 100) + (t.up.engine + t.up.tank + t.up.cargo) * p * 0.04, 100)
+end
+
+function R.stats(t)
+	local m = Data.MODELS[t.model]
+	local weak = if t.cond < 25 then 0.6 else 1
+	return {
+		cap = round(m.cap * (1 + t.up.cargo * 0.07), 0.1),
+		tank = round(m.tank * (1 + t.up.tank * 0.2)),
+		speed = m.kmh / 3.6 * (1 + t.up.engine * 0.08) * weak,
+		accel = m.accel * (1 + t.up.engine * 0.08) * weak,
+		use = m.use,
+		cls = m.cls,
+	}
+end
+function R.fuelPrice(s) return R.FUEL_PRICE * (1 - (s.base.fuel - 1) * 0.1) end
+function R.repairPrice(s, t)
+	return round((100 - t.cond) * (18 + Data.MODELS[t.model].price * 0.0009) * (1 - (s.base.workshop - 1) * 0.12))
+end
+function R.jobPay(cargo, mass, km) return (1600 + mass ^ 0.75 * km * 3300) * cargoById[cargo].mult end
+function R.km(a, b) return Data.KM[a .. ">" .. b] or 1.2 end
+
+local function find(list, key, v)
+	for i, q in list do
+		if q[key] == v then return q, i end
+	end
+	return nil
+end
+R.find = find
+
+local function nextId(s, p)
+	s.seq += 1
+	return p .. s.seq
+end
+
+local function newDriver(s)
+	local top = math.min(5, 2 + math.floor(R.level(s.xp) / 3))
+	return { id = nextId(s, "d"), name = FIRST[math.random(#FIRST)] .. " " .. LAST[math.random(#LAST)], skill = math.random(top), runs = 0 }
+end
+
+function R.makeOffers(s)
+	s.offers = {}
+	local active = find(s.fleet, "uid", s.active)
+	for i = 1, 9 do
+		-- четыре заказа под текущую машину, два под парк, три случайных
+		local t = if i <= 4 then active elseif i <= 6 then s.fleet[math.random(#s.fleet)] else nil
+		local st = if t then R.stats(t) else nil
+		local pool = {}
+		for _, c in Data.CARGO do
+			if not st or c.cls == st.cls then table.insert(pool, c) end
+		end
+		local cargo = pool[math.random(#pool)]
+		local from, to = {}, {}
+		for _, q in Data.SITES do
+			if table.find(q.out, cargo.id) then table.insert(from, q) end
+		end
+		local a = from[math.random(#from)]
+		for _, q in Data.SITES do
+			if q.id ~= a.id and (i % 3 == 0 or q.city ~= a.city) then table.insert(to, q) end
+		end
+		local b = to[math.random(#to)]
+		local mass = if st then st.cap * (0.55 + math.random() * 0.45) else MASS[cargo.cls] * (0.4 + math.random())
+		mass = math.max(0.2, round(mass, 0.1))
+		if st then mass = math.min(mass, st.cap) end
+		local km, fragile = R.km(a.id, b.id), math.random() < 0.25
+		table.insert(s.offers, {
+			id = nextId(s, "o"), cargo = cargo.id, from = a.id, to = b.id, mass = mass, fragile = fragile,
+			pay = round(R.jobPay(cargo.id, mass, km) * (if fragile then 1.2 else 1) * (0.92 + math.random() * 0.2), 50),
+			limit = round(35 + km * 1000 / 11),
+		})
+	end
+end
+
+function R.newGame(seat, company, now)
+	local m = Data.MODELS[Data.STARTER]
+	local s = {
+		v = 1, company = company, money = 30000, xp = 0, seat = seat, seq = 1, last = now,
+		base = { garage = 1, warehouse = 1, fuel = 1, workshop = 1, office = 1, training = 1 },
+		fleet = { { uid = "t1", model = Data.STARTER, fuel = m.tank, cond = 100, up = { engine = 0, tank = 0, cargo = 0 }, loc = "b" .. seat } },
+		active = "t1", staff = {}, pool = {}, offers = {}, stats = { own = 0, staff = 0, km = 0, earned = 0 },
+	}
+	for _ = 1, 3 do table.insert(s.pool, newDriver(s)) end
+	R.makeOffers(s)
+	return s
+end
+
+--- Меняет место игрока на сервере: рейсы, начатые со старой базы, стартуют с новой
+function R.reseat(s, seat)
+	local old, new = "b" .. s.seat, "b" .. seat
+	s.seat = seat
+	for _, t in s.fleet do
+		if t.loc == old then t.loc = new end
+		if t.trip and t.trip.from == old then t.trip.from = new end
+	end
+end
+
+local function fits(id, cls)
+	local out, q = {}, siteById[id]
+	if q then
+		for _, c in q.out do
+			if cargoById[c].cls == cls then table.insert(out, c) end
+		end
+	end
+	return out
+end
+
+local function nextTrip(s, t, d, start)
+	local st = R.stats(t)
+	local here, opts = fits(t.loc, st.cls), {}
+	for _, q in Data.SITES do
+		if q.id ~= t.loc and (#here > 0 or #fits(q.id, st.cls) > 0) then table.insert(opts, q.id) end
+	end
+	local to = opts[math.random(#opts)]
+	local cargo = if #here > 0 then here[math.random(#here)] else nil
+	local km = R.km(t.loc, to)
+	local v = math.min(st.speed, 25) * (0.5 + d.skill * 0.05) * (1 + (s.base.training - 1) * 0.07)
+	local gross = if cargo then R.jobPay(cargo, st.cap * (0.6 + math.random() * 0.35), km) * (1 + (s.base.warehouse - 1) * 0.06) * (0.6 + d.skill * 0.05) else 0
+	return {
+		from = t.loc, to = to, cargo = cargo, start = start, dur = km * 1000 / v + 6,
+		pay = round(gross), cost = round(km * st.use * R.fuelPrice(s) * 0.5 + gross * 0.16),
+	}
+end
+
+--- Доигрывает рейсы водителей до момента now
+function R.settle(s, now)
+	local from = math.max(s.last, now - R.OFFLINE_CAP)
+	for _, t in s.fleet do
+		local d = t.driver and find(s.staff, "id", t.driver)
+		if not d then
+			t.driver, t.trip = nil, nil
+			continue
+		end
+		if not t.trip then t.trip = nextTrip(s, t, d, from) end
+		if t.trip.start + t.trip.dur < from then t.trip.start = from - t.trip.dur end
+		local guard = 0
+		while t.trip.start + t.trip.dur <= now and guard < 1200 do
+			guard += 1
+			local tr = t.trip
+			s.money += tr.pay - tr.cost
+			s.stats.earned += tr.pay - tr.cost
+			s.stats.km += R.km(tr.from, tr.to)
+			if tr.cargo then
+				d.runs += 1
+				s.stats.staff += 1
+				s.xp += round(tr.pay / 900)
+				if d.skill < 5 and d.runs % 40 == 0 then d.skill += 1 end
+			end
+			t.loc = tr.to
+			t.cond -= 1.1 * (1 - (s.base.workshop - 1) * 0.12)
+			if t.cond < 35 then
+				s.money -= R.repairPrice(s, t)
+				t.cond = 100
+			end
+			t.trip = nextTrip(s, t, d, tr.start + tr.dur)
+		end
+	end
+	s.money = round(s.money)
+	s.last = now
+end
+
+--- Средний доход водителей в минуту с учётом порожних рейсов
+function R.rate(s)
+	local v, km = 0, 1.2
+	for _, t in s.fleet do
+		local d = t.driver and find(s.staff, "id", t.driver)
+		if not d then continue end
+		local st, sum, n, with = R.stats(t), 0, 0, 0
+		for _, c in Data.CARGO do
+			if c.cls == st.cls then
+				sum += c.mult
+				n += 1
+			end
+		end
+		for _, q in Data.SITES do
+			if #fits(q.id, st.cls) > 0 then with += 1 end
+		end
+		local gross = (1600 + (st.cap * 0.775) ^ 0.75 * km * 3300) * sum / n * (1 + (s.base.warehouse - 1) * 0.06) * (0.6 + d.skill * 0.05)
+		local speed = math.min(st.speed, 25) * (0.5 + d.skill * 0.05) * (1 + (s.base.training - 1) * 0.07)
+		v += (gross * 0.84 / (2 - with / #Data.SITES) - km * st.use * R.fuelPrice(s) * 0.5) / ((km * 1000 / speed + 6) / 60)
+	end
+	return math.max(0, round(v, 100))
+end
+
+--- Расход топлива и износ активной машины. meters и hits измеряет сервер
+function R.drive(s, meters, hits)
+	local t = find(s.fleet, "uid", s.active)
+	if not t then return end
+	t.fuel = math.max(0, t.fuel - meters / 1000 * R.stats(t).use)
+	t.cond = math.max(5, t.cond - meters / 1000 * 0.8 * (1 - (s.base.workshop - 1) * 0.12) - hits * 1.2)
+	if s.job and s.job.stage == "deliver" then s.job.hits += hits end
+	s.stats.km += meters / 1000
+end
+
+local function near(id, x, z, r)
+	local p = Data.STOPS[id]
+	return (p.x - x) ^ 2 + (p.z - z) ^ 2 < r * r
+end
+function R.atBase(s, x, z) return near("b" .. s.seat, x, z, 45) end
+function R.atFuel(s, x, z)
+	return R.atBase(s, x, z) or near("f0", x, z, 24) or near("f1", x, z, 24) or near("f2", x, z, 24)
+end
+
+local A = {}
+
+function A.buy(s, a)
+	local m = Data.MODELS[a.model]
+	if not m then return "Нет такой модели" end
+	if R.level(s.xp) < m.level then return "Откроется на уровне " .. m.level end
+	if #s.fleet >= R.GARAGE[s.base.garage] then return "В гараже нет места. Расширьте гараж" end
+	if s.money < m.price then return "Не хватает " .. R.rub(m.price - s.money) end
+	s.money -= m.price
+	table.insert(s.fleet, { uid = nextId(s, "t"), model = a.model, fuel = m.tank, cond = 100, up = { engine = 0, tank = 0, cargo = 0 }, loc = "b" .. s.seat })
+	return nil, m.name .. " стоит на вашей базе"
+end
+function A.sell(s, a)
+	local t, i = find(s.fleet, "uid", a.uid)
+	if not t then return "Машина не найдена" end
+	if t.uid == s.active then return "Сначала пересядьте в другую машину" end
+	if t.driver then return "Сначала снимите водителя" end
+	local p = R.sellPrice(t)
+	s.money += p
+	table.remove(s.fleet, i)
+	return nil, "Продано за " .. R.rub(p)
+end
+function A.select(s, a)
+	local t = find(s.fleet, "uid", a.uid)
+	if not t then return "Машина не найдена" end
+	if t.driver then return "Машина занята водителем" end
+	if s.job then return "Сначала завершите заказ" end
+	s.active, t.loc = t.uid, "b" .. s.seat
+	return nil, "Машина ждёт у ворот базы"
+end
+function A.accept(s, a, now)
+	local o, i = find(s.offers, "id", a.id)
+	local t = find(s.fleet, "uid", s.active)
+	if not o or not t then return "Заказ уже недоступен" end
+	if s.job then return "Сначала завершите текущий заказ" end
+	local st = R.stats(t)
+	if st.cls ~= cargoById[o.cargo].cls then return "Нужен другой тип кузова" end
+	if st.cap < o.mass then return "Груз слишком тяжёлый для этой машины" end
+	s.job = { offer = o, stage = "pickup", accepted = now, hits = 0 }
+	table.remove(s.offers, i)
+	return nil, "Заказ принят. Едем на погрузку"
+end
+function A.cancel(s)
+	if not s.job then return "Нет активного заказа" end
+	local fine = if s.job.stage == "deliver" then math.min(math.max(0, s.money), round(s.job.offer.pay * 0.15)) else 0
+	s.money -= fine
+	s.job = nil
+	R.makeOffers(s)
+	return nil, if fine > 0 then "Заказ отменён, штраф " .. R.rub(fine) else "Заказ отменён"
+end
+function A.pickup(s, a, now)
+	if not s.job or s.job.stage ~= "pickup" then return "Нет заказа на погрузку" end
+	if not near(s.job.offer.from, a.x, a.z, 18) then return "Подъезжайте к зоне погрузки" end
+	s.job.stage, s.job.loaded = "deliver", now
+	return nil, "Груз на борту"
+end
+function A.deliver(s, a, now)
+	local j = s.job
+	if not j or j.stage ~= "deliver" then return "Кузов пуст" end
+	if not near(j.offer.to, a.x, a.z, 18) then return "Подъезжайте к зоне разгрузки" end
+	local p, q, sec = Data.STOPS[j.offer.from], Data.STOPS[j.offer.to], now - j.loaded
+	if sec < math.sqrt((p.x - q.x) ^ 2 + (p.z - q.z) ^ 2) / 60 then return "Груз ещё оформляют" end
+	local k, note = 1 + (s.base.warehouse - 1) * 0.06, ""
+	if sec <= j.offer.limit then
+		k += 0.25
+		note = " (в срок +25%)"
+	end
+	if j.offer.fragile then k -= math.min(0.5, j.hits * 0.05) end
+	local sum = round(j.offer.pay * k)
+	s.money += sum
+	s.xp += 12 + round(sum / 320)
+	s.stats.own += 1
+	s.stats.earned += sum
+	s.job = nil
+	R.makeOffers(s)
+	return nil, "Оплата " .. R.rub(sum) .. note
+end
+function A.refuel(s, a)
+	local t = find(s.fleet, "uid", a.uid)
+	if not t then return "Машина не найдена" end
+	local want = R.stats(t).tank - t.fuel
+	if want < 0.5 then return "Бак полный" end
+	local price = R.fuelPrice(s) * (if R.atFuel(s, a.x, a.z) or t.uid ~= s.active then 1 else 2.2)
+	local l = math.min(want, math.max(0, s.money) / price)
+	if l < 1 then
+		t.fuel = math.max(t.fuel, math.min(R.stats(t).tank, 8))
+		return nil, "Коллеги поделились канистрой: 8 л"
+	end
+	s.money -= round(l * price)
+	t.fuel += l
+	return nil, "Залито " .. round(l) .. " л за " .. R.rub(l * price)
+end
+function A.repair(s, a)
+	local t = find(s.fleet, "uid", a.uid)
+	if not t then return "Машина не найдена" end
+	if t.cond > 99 then return "Машина исправна" end
+	local c = R.repairPrice(s, t) * (if R.atBase(s, a.x, a.z) or t.uid ~= s.active then 1 else 2)
+	if s.money < c then return "Не хватает " .. R.rub(c - s.money) end
+	s.money -= c
+	t.cond = 100
+	return nil, "Ремонт выполнен, " .. R.rub(c)
+end
+function A.upgrade(s, a)
+	local t = find(s.fleet, "uid", a.uid)
+	if not t or not R.UP[a.key] then return "Машина не найдена" end
+	if t.up[a.key] >= 5 then return "Улучшено до предела" end
+	local c = R.upCost(t, a.key)
+	if s.money < c then return "Не хватает " .. R.rub(c - s.money) end
+	s.money -= c
+	t.up[a.key] += 1
+	return nil, R.UP[a.key] .. ": ступень " .. t.up[a.key]
+end
+function A.base(s, a)
+	if not R.BASE[a.key] then return "Нет такой постройки" end
+	local l = s.base[a.key]
+	if l >= R.MAX_LEVEL then return "Построено полностью" end
+	local c = R.baseCost(a.key, l)
+	if s.money < c then return "Не хватает " .. R.rub(c - s.money) end
+	s.money -= c
+	s.base[a.key] = l + 1
+	return nil, R.BASE[a.key].name .. ": уровень " .. (l + 1)
+end
+function A.hire(s, a)
+	local d, i = find(s.pool, "id", a.id)
+	if not d then return "Кандидат уже ушёл" end
+	if #s.staff >= R.OFFICE[s.base.office] then return "Нет рабочих мест. Расширьте офис" end
+	local c = R.hireCost(d)
+	if s.money < c then return "Не хватает " .. R.rub(c - s.money) end
+	s.money -= c
+	table.remove(s.pool, i)
+	table.insert(s.staff, d)
+	table.insert(s.pool, newDriver(s))
+	return nil, d.name .. " в штате. Назначьте машину"
+end
+local function release(s, id, except)
+	for _, t in s.fleet do
+		if t.driver == id and t ~= except then t.driver, t.trip, t.loc = nil, nil, "b" .. s.seat end
+	end
+end
+function A.fire(s, a)
+	local d, i = find(s.staff, "id", a.id)
+	if not d then return "Водитель не найден" end
+	release(s, d.id)
+	table.remove(s.staff, i)
+	return nil, "Договор расторгнут"
+end
+function A.assign(s, a, now)
+	local d = find(s.staff, "id", a.id)
+	if not d then return "Водитель не найден" end
+	local t = a.uid and find(s.fleet, "uid", a.uid)
+	if a.uid and not t then return "Машина не найдена" end
+	if t and t.uid == s.active then return "На этой машине ездите вы" end
+	if t and t.driver and t.driver ~= d.id then return "Машина уже занята" end
+	release(s, d.id, t)
+	if t and t.driver ~= d.id then
+		t.driver, t.loc = d.id, "b" .. s.seat
+		t.trip = nextTrip(s, t, d, now)
+	end
+	return nil, d.name .. (if t then " выехал в рейс" else " отдыхает")
+end
+function A.refresh(s)
+	if s.money < 300 then return "Не хватает денег" end
+	s.money -= 300
+	R.makeOffers(s)
+	return nil, "Новые заказы получены"
+end
+
+--- Возвращает (ошибка, сообщение)
+function R.apply(s, a, now)
+	local f = type(a) == "table" and type(a.type) == "string" and A[a.type]
+	if not f then return "Неизвестное действие" end
+	return f(s, a, now)
+end
+
+return R
