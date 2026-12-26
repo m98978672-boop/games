@@ -1,0 +1,71 @@
+name: NexCoin — Paper plugin build
+
+on:
+  push:
+    branches: [arena/26ac9235-games]
+    paths:
+      - 'nexcoin/server-plugin/**'
+      - '.github/workflows/nexcoin-server-plugin-build.yml'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 (temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build plugin (Maven)
+        working-directory: nexcoin/server-plugin
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          mvn -B package > build.log 2>&1
+          code=$?
+          tail -120 build.log 2>/dev/null || echo "(no build.log)"
+          if [ "$code" -ne 0 ]; then
+            echo "## ❌ Paper plugin build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "**Run:** ${{ github.run_id }}"
+              echo "**Branch:** ${{ github.ref_name }}"
+              echo
+              echo '```'
+              cat build.log 2>/dev/null || echo "(no build.log)"
+              echo '```'
+            } | gh issue create --repo m98978672-boop/games \
+              --title "NexCoin Paper plugin build log — $(git rev-parse --short HEAD)" \
+              --body-file - || echo "(issue publish failed)"
+            exit "$code"
+          fi
+
+      - name: Upload plugin jar artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexcoin-plugin
+          path: nexcoin/server-plugin/target/nexcoin-plugin-*.jar
+          retention-days: 7
+
+      - name: Upload build log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexcoin-plugin-build-log
+          path: nexcoin/server-plugin/build.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,7 +1,7 @@
 name: NexCoin
 version: 0.1.0
 main: com.nexcoin.plugin.NexCoinPlugin
-api-version: '1.20'
+api-version: '1.21'
 author: NexCoin
 description: Крипта для серверов — проверка сервера квеста, подпись событий, переход по токену
 commands:

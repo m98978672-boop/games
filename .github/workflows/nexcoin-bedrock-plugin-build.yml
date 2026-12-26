@@ -1,0 +1,40 @@
+name: NexCoin — Bedrock plugin build
+
+on:
+  push:
+    branches: [arena/26ac9235-games]
+    paths:
+      - 'nexcoin/bedrock-plugin/**'
+      - '.github/workflows/nexcoin-bedrock-plugin-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP (curl)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, json
+
+      - name: Lint plugin (PHP syntax check)
+        working-directory: nexcoin/bedrock-plugin
+        shell: bash
+        run: |
+          set -e
+          php -l src/NexCoinBedrock.php
+
+      - name: Upload plugin source artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexcoin-bedrock-plugin
+          path: nexcoin/bedrock-plugin/src/NexCoinBedrock.php
+          retention-days: 7
