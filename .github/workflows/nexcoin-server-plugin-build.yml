@@ -45,27 +45,8 @@ jobs:
           if [ "$code" -ne 0 ]; then
             echo "## ❌ Paper plugin build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
             REVISION="$(git rev-parse --short HEAD)"
-            python3 -c '
-import json, os, sys
-rev = sys.argv[1]
-run = os.environ.get("GITHUB_RUN_ID", "unknown")
-ref = os.environ.get("GITHUB_REF_NAME", "unknown")
-try:
-    log = open("build.log", errors="replace").read()
-except Exception:
-    log = "(no build.log)"
-body = "**Run:** " + run + "\n**Branch:** " + ref + "\n\n```\n" + log + "\n```"
-payload = {"title": "NexCoin Paper plugin build log — " + rev, "body": body}
-with open("/tmp/issue.json", "w") as f:
-    json.dump(payload, f, ensure_ascii=False)
-' "$REVISION"
-            curl -sS -X POST \
-              -H "Authorization: token $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              -H "Content-Type: application/json" \
-              --data-binary @/tmp/issue.json \
-              https://api.github.com/repos/m98978672-boop/games/issues > /tmp/issue-result.json \
-              && head -c 200 /tmp/issue-result.json 2>/dev/null || echo "(issue publish failed — curl error)"
+            python3 -c "import json,os,sys; rev=sys.argv[1]; run=os.environ.get('GITHUB_RUN_ID','unknown'); ref=os.environ.get('GITHUB_REF_NAME','unknown'); log=open('build.log',errors='replace').read() if os.path.exists('build.log') else '(no build.log)'; body='**Run:** '+run+'\n**Branch:** '+ref+'\n\n\`\`\`\n'+log+'\n\`\`\`'; open('/tmp/issue.json','w').write(json.dumps({'title':'NexCoin Paper plugin build log — '+rev,'body':body},ensure_ascii=False))" "$REVISION"
+            curl -sS -X POST -H "Authorization: token $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" --data-binary @/tmp/issue.json https://api.github.com/repos/m98978672-boop/games/issues > /tmp/issue-result.json && head -c 200 /tmp/issue-result.json 2>/dev/null || echo "(issue publish failed — curl error)"
             exit "$code"
           fi
 
