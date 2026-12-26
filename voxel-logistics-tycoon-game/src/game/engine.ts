@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MODELS, PASSENGER_MODELS, trafficSpec } from "./catalog";
 import { baseBoxes, buildScenery, buildTerrain, type Solid } from "./city";
 import { uNight, voxelGeometry, voxelMaterial, wheelGeometry } from "./geometry";
@@ -37,7 +38,7 @@ export interface Callbacks {
 }
 export interface MapDot { x: number; z: number; color: number; me?: boolean; big?: boolean }
 
-interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number; lag: number; brake: number; ind: number; yawK: number; rollK: number; crashed: number; tripStart: number; prevV: number; prevGap: number; loading: boolean; loadEdge: boolean }
+interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number; lag: number; brake: number; ind: number; yawK: number; rollK: number; crashed: number; tripStart: number; prevV: number; prevGap: number; loading: boolean; loadEdge: boolean; avX: number; avZ: number; depT: number }
 interface LampAnchor { w: number; fz: number; bz: number; tw: number; tbz: number }
 interface IncVeh { rig: Rig; t?: Traffic; uid?: string; me: boolean; fault: boolean }
 interface Incident { x: number; z: number; h: number; sev: number; t0: number; state: number; dispatchAt: number; onsceneAt: number; vehs: IncVeh[]; smokeT: number; unit: DpsUnit | null }
@@ -50,6 +51,19 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/** Пересечение ориентированных прямоугольников (SAT): габариты машин при проверке следующей позиции */
+function obbHit(ax: number, az: number, ah: number, al: number, aw: number, bx: number, bz: number, bh: number, bl: number, bw: number, pad = 0) {
+  const dx = bx - ax, dz = bz - az;
+  const fa = [Math.sin(ah), Math.cos(ah)], la = [Math.cos(ah), -Math.sin(ah)], fb = [Math.sin(bh), Math.cos(bh)], lb = [Math.cos(bh), -Math.sin(bh)];
+  for (const [ux, uz] of [fa, la, fb, lb]) {
+    const dist = Math.abs(dx * ux + dz * uz);
+    const ra = (al / 2) * Math.abs(fa[0] * ux + fa[1] * uz) + (aw / 2) * Math.abs(la[0] * ux + la[1] * uz);
+    const rb = (bl / 2) * Math.abs(fb[0] * ux + fb[1] * uz) + (bw / 2) * Math.abs(lb[0] * ux + lb[1] * uz);
+    if (dist > ra + rb + pad) return false;
+  }
+  return true;
+}
 
 function signSprite(text: string, bg: string, fg = "#ffffff", sub?: string) {
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
@@ -133,7 +147,7 @@ export class Engine {
   private incidents: Incident[] = [];
   private dpsPool: DpsUnit[] = [];
   private pendingInc: { uid: string; sev: number; fault: boolean }[] = [];
-  private ownerSnap: { rig: Rig; x: number; z: number; h: number; len: number; w: number; uid?: string; me: boolean }[] = [];
+  private ownerSnap: { rig: Rig; x: number; z: number; h: number; len: number; w: number; loading: boolean; atStart: boolean; uid?: string; me: boolean }[] = [];
   private smokeMesh!: THREE.InstancedMesh;
   private smokeP: { life: number; max: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; flame: boolean }[] = [];
   private smokeCur = 0;
@@ -145,6 +159,7 @@ export class Engine {
   private fx: { t: number; load: boolean; done: () => void } | null = null;
   private fxMesh!: THREE.InstancedMesh;
   private actors: { x: number; z: number }[] = [];
+  private loaders: { g: THREE.Group; forks: THREE.Group; box: THREE.Mesh; x: number; z: number; pileX: number; pileZ: number; phase: number }[] = [];
   private ro: ResizeObserver;
   private off: (() => void)[] = [];
   private disposed = false;
@@ -236,6 +251,7 @@ export class Engine {
     await tick();
     this.buildMovers(sc.smoke, sc.mills);
     this.buildMarkers();
+    this.buildLoaders();
     this.ready = true;
     this.last = performance.now();
     this.loop();
@@ -313,7 +329,7 @@ export class Engine {
 
   private makeRig(model: number, info: { owner?: string; uid?: string }): Rig {
     const g = this.geo[model];
-    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN, lag: 0, brake: 0, ind: 0, yawK: 0, rollK: 0, crashed: 0, tripStart: -1, prevV: 0, prevGap: 999, loading: false, loadEdge: false };
+    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN, lag: 0, brake: 0, ind: 0, yawK: 0, rollK: 0, crashed: 0, tripStart: -1, prevV: 0, prevGap: 999, loading: false, loadEdge: false, avX: 0, avZ: 0, depT: 0 };
     for (const id of [rig.body, rig.trailer, rig.part]) if (id >= 0) this.pickInfo.set(id, { model, ...info, rig });
     return rig;
   }
@@ -1061,6 +1077,7 @@ export class Engine {
     for (const f of this.movers) f(this.time, dt);
     this.updateGuide(dt);
     this.updateFx(dt);
+    this.updateLoaders(dt);
     this.updateCamera(dt);
     this.updateLight();
     // поза наблюдаемой машины: общий снимок для HUD, мини-карты и автосейва
@@ -1076,21 +1093,116 @@ export class Engine {
 
   private offroad = false;
 
+  /** Точка внутри твёрдого объёма (здания/заборы/цистерны) с запасом r */
+  private solidHit(x: number, z: number, r: number) {
+    const ci = Math.floor(x / 32), cj = Math.floor(z / 32);
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+      const arr = this.solids.get(i + "," + j);
+      if (!arr) continue;
+      for (const s of arr) if (x > s.x0 - r && x < s.x1 + r && z > s.z0 - r && z < s.z1 + r) return true;
+    }
+    return false;
+  }
+  /** Габариты машины (центр, углы, середины сторон) пересекаются со зданиями */
+  private rigSolid(x: number, z: number, h: number, len: number, w: number) {
+    const fx = Math.sin(h), fz = Math.cos(h), hl = len / 2, hw = w / 2;
+    const pts = [[x, z], [x + fx * hl + fz * hw, z + fz * hl - fx * hw], [x + fx * hl - fz * hw, z + fz * hl + fx * hw], [x - fx * hl + fz * hw, z - fz * hl - fx * hw], [x - fx * hl - fz * hw, z - fz * hl + fx * hw], [x + fx * hl, z + fz * hl], [x - fx * hl, z - fz * hl], [x + fz * hw, z - fx * hw], [x - fz * hw, z + fx * hw]];
+    for (const [px, pz] of pts) if (this.solidHit(px, pz, 0.12)) return true;
+    return false;
+  }
+
+  /** Погрузчики у каждой точки погрузки/базы: ездят между штабелем груза и задней частью фуры, пока идёт погрузка/разгрузка */
+  private buildLoaders() {
+    const colored = (list: [number, number, number, number, number, number, number][]) => {
+      const geos = list.map(([x, y, z, w, h, d, c]) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        g.translate(x, y, z);
+        const col = new THREE.Color(c), n = g.attributes.position.count, arr = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) { arr[i * 3] = col.r; arr[i * 3 + 1] = col.g; arr[i * 3 + 2] = col.b; }
+        g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+        return g;
+      });
+      return mergeGeometries(geos)!;
+    };
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const bodyGeo = colored([
+      [0, 0.65, -0.2, 1.5, 0.9, 2.7, 0xe5a823],
+      [0, 1.45, -0.95, 1.4, 0.7, 0.7, 0x2f3336],
+      [-0.62, 1.5, 1.25, 0.14, 2.9, 0.14, 0x2f3336], [0.62, 1.5, 1.25, 0.14, 2.9, 0.14, 0x2f3336],
+      [0, 2.95, 1.25, 1.4, 0.14, 0.14, 0x2f3336],
+      [-0.55, 1.6, -1.15, 0.1, 1.1, 0.1, 0x2f3336], [0.55, 1.6, -1.15, 0.1, 1.1, 0.1, 0x2f3336], [0, 2.15, -1.15, 1.2, 0.1, 0.1, 0x2f3336],
+      [-0.72, 0.32, 0.85, 0.22, 0.64, 0.64, 0x1d1f20], [0.72, 0.32, 0.85, 0.22, 0.64, 0.64, 0x1d1f20],
+      [-0.72, 0.24, -0.95, 0.22, 0.48, 0.48, 0x1d1f20], [0.72, 0.24, -0.95, 0.22, 0.48, 0.48, 0x1d1f20],
+    ]);
+    const forkGeo = colored([
+      [-0.4, 0.04, 0.55, 0.12, 0.08, 1.3, 0x8f9698], [0.4, 0.04, 0.55, 0.12, 0.08, 1.3, 0x8f9698],
+      [0, 0.55, -0.05, 1.1, 1.1, 0.1, 0x8f9698],
+    ]);
+    const crateGeo = colored([[0, 0.45, 0.15, 1.05, 0.9, 1.0, 0xb98a50]]);
+    let idx = 0;
+    for (const [id, st] of Object.entries(STOPS)) {
+      if (id[0] !== "s" && id[0] !== "b") continue;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bodyGeo, mat); body.castShadow = true; g.add(body);
+      const forks = new THREE.Group(); forks.position.set(0, 0.12, 1.35);
+      const fm = new THREE.Mesh(forkGeo, mat); fm.castShadow = true; forks.add(fm);
+      const box = new THREE.Mesh(crateGeo, mat); box.castShadow = true; forks.add(box);
+      g.add(forks);
+      const pileX = st.x + 7, pileZ = st.z - 5;
+      g.position.set(pileX, 0, pileZ);
+      this.scene.add(g);
+      this.loaders.push({ g, forks, box, x: st.x, z: st.z, pileX, pileZ, phase: idx++ * 1.37 });
+    }
+  }
+
+  private updateLoaders(_dt: number) {
+    const cam = this.camera.position;
+    for (const L of this.loaders) {
+      const dc = Math.hypot(cam.x - L.x, cam.z - L.z);
+      let rig: (typeof this.ownerSnap)[number] | undefined, best = 400;
+      if (dc < 520) for (const q of this.ownerSnap) {
+        if (!q.loading) continue;
+        const d = Math.hypot(q.x - L.x, q.z - L.z);
+        if (d < best) { best = d; rig = q; }
+      }
+      if (!rig) { L.g.position.set(L.pileX, 0, L.pileZ); L.g.rotation.y = 0; L.forks.position.y = 0.12; L.box.visible = true; continue; }
+      const B = MODELS[rig.rig.model].body;
+      const bh = B.trailer ? rig.rig.th : rig.h;
+      const back = (B.trailer ? B.trailer : B.l * 0.5) + 2.2;
+      const bx = rig.x - Math.sin(bh) * back, bz = rig.z - Math.cos(bh) * back;
+      const load = rig.atStart;
+      const p0x = load ? L.pileX : bx, p0z = load ? L.pileZ : bz;
+      const p1x = load ? bx : L.pileX, p1z = load ? bz : L.pileZ;
+      const T = 7, ph = ((this.time + L.phase) % T) / T;
+      const ss = (t: number) => t * t * (3 - 2 * t);
+      let x = p0x, z = p0z, lift = 0.12, carry = true, dirx = p1x - p0x, dirz = p1z - p0z;
+      if (ph < 0.4) { const k = ss(ph / 0.4); x = lerp(p0x, p1x, k); z = lerp(p0z, p1z, k); lift = 0.5; }
+      else if (ph < 0.52) { x = p1x; z = p1z; const k = (ph - 0.4) / 0.12; lift = lerp(0.5, 1.7, k); carry = k < 0.7; dirx = Math.sin(rig.h); dirz = Math.cos(rig.h); }
+      else if (ph < 0.92) { const k = ss((ph - 0.52) / 0.4); x = lerp(p1x, p0x, k); z = lerp(p1z, p0z, k); lift = 0.12; carry = false; dirx = p0x - p1x; dirz = p0z - p1z; }
+      else { x = p0x; z = p0z; const k = (ph - 0.92) / 0.08; lift = lerp(0.12, 0.5, k); carry = k > 0.3; dirx = p1x - p0x; dirz = p1z - p0z; }
+      L.g.position.set(x, 0, z);
+      if (Math.hypot(dirx, dirz) > 0.05) L.g.rotation.y = Math.atan2(dirx, dirz);
+      L.forks.position.y = lift;
+      L.box.visible = carry;
+    }
+  }
+
   private updateOwners(dt: number) {
     const now = this.now();
-    const snap: { rig: Rig; x: number; z: number; h: number; len: number; w: number; uid?: string; me: boolean }[] = [];
+    const snap: { rig: Rig; x: number; z: number; h: number; len: number; w: number; loading: boolean; atStart: boolean; uid?: string; me: boolean }[] = [];
     for (const o of this.owners.values()) {
       let slot = 0;
       const b = STOPS["b" + o.seat];
       for (const t of o.state.fleet) {
         const r = o.rigs.get(t.uid)!, B = MODELS[t.model].body, L = B.l;
-        let pitch = 0, roll = 0, part = 0, y = 0.05;
+        let pitch = 0, roll = 0, part = 0, y = 0.05, atStart = true;
         this.batch.setVisibleAt(r.body, true);
         if (t.trip) {
           // рейс бота: позиция по времени сервера, одинаковая у всех игроков
           const tr = t.trip, path = tripPath(tr.from, tr.to);
-          if (tr.start !== r.tripStart) { r.tripStart = tr.start; r.lag = 0; r.prevGap = 999; r.prevV = 0; }
+          if (tr.start !== r.tripStart) { r.tripStart = tr.start; r.lag = 0; r.prevGap = 999; r.prevV = 0; r.avX = 0; r.avZ = 0; r.depT = this.time; }
           const u = clamp((now - tr.start - r.lag * 1000) / tr.dur, 0, 1);
+          atStart = u < 0.5;
           const e = 0.04, w = u < e ? (u * u) / (2 * e) : u > 1 - e ? 1 - e - ((1 - u) * (1 - u)) / (2 * e) : u - e / 2;
           const s = (w / (1 - e)) * path.len;
           const A = sample(path, s + L * 0.33), C = sample(path, s - L * 0.33);
@@ -1098,64 +1210,115 @@ export class Engine {
           if (s + L * 0.33 < path.len) r.h = Math.hypot(A[0] - C[0], A[1] - C[1]) > 0.5 ? h : r.h;
           const fx = Math.sin(r.h), fz = Math.cos(r.h);
           // препятствие впереди: трафик, машины компаний (снимок прошлого кадра), ДПС
+          // умный водитель: дистанция по скорости, безопасная полоса обгона, уступка на перекрёстках,
+          // жёсткий запрет наезда по габаритам (SAT) и на здания (solids) — иначе полный стоп через лаг
           let gapMin = 999, minLa = 0, obsT: Traffic | undefined, obsRig: Rig | undefined, obsUid: string | undefined, obsMe = false;
-          const consider = (x: number, z: number, hh: number, len: number, la: number) => {
+          let crossRate = 1;
+          const consider = (x: number, z: number, hh: number, len: number, ow: number) => {
             const dx = x - r.x, dz = z - r.z;
             if (Math.cos(hh - r.h) < 0.55) return;
-            const lo = dx * fx + dz * fz, g = lo - (L * 0.5 + len * 0.5);
+            const lo = dx * fx + dz * fz, la = -dx * fz + dz * fx - r.shift;
+            if (Math.abs(la) > B.w / 2 + ow / 2 + 0.5) return;
+            const g = lo - (L * 0.5 + len * 0.5);
             if (g < gapMin) { gapMin = g; minLa = la; }
+          };
+          const crossCheck = (x: number, z: number, hh: number) => {
+            if (Math.abs(Math.cos(hh - r.h)) > 0.5) return;
+            const dx = x - r.x, dz = z - r.z, lo = dx * fx + dz * fz, la = -dx * fz + dz * fx;
+            if (lo > 3 && lo < 30 && Math.abs(la) < 7 && Math.abs(la) < lo) crossRate = Math.min(crossRate, 0.12);
           };
           for (const a of this.traffic) {
             const dx = a.rig.x - r.x, dz = a.rig.z - r.z;
             if (dx * dx + dz * dz > 2500) continue;
-            const la = -dx * fz + dz * fx - r.shift;
-            if (Math.abs(la) < 3.4) { const g0 = gapMin; consider(a.rig.x, a.rig.z, a.rig.h, trafficSpec(a.model).len, la); if (gapMin < g0) { obsT = a; obsRig = a.rig; obsUid = undefined; obsMe = false; } }
+            const sp = trafficSpec(a.model);
+            const g0 = gapMin; consider(a.rig.x, a.rig.z, a.rig.h, sp.len, sp.w);
+            if (gapMin < g0) { obsT = a; obsRig = a.rig; obsUid = undefined; obsMe = false; }
+            crossCheck(a.rig.x, a.rig.z, a.rig.h);
           }
           for (const q of this.ownerSnap) {
             if (q.rig === r) continue;
             const dx = q.x - r.x, dz = q.z - r.z;
             if (dx * dx + dz * dz > 2500) continue;
-            const la = -dx * fz + dz * fx - r.shift;
-            if (Math.abs(la) < 3.4) { const g0 = gapMin; consider(q.x, q.z, q.h, q.len, la); if (gapMin < g0) { obsT = undefined; obsRig = q.rig; obsUid = q.uid; obsMe = q.me; } }
+            const g0 = gapMin; consider(q.x, q.z, q.h, q.len, q.w);
+            if (gapMin < g0) { obsT = undefined; obsRig = q.rig; obsUid = q.uid; obsMe = q.me; }
+            crossCheck(q.x, q.z, q.h);
           }
           for (const du of this.dpsPool) {
             if (du.mode === "idle") continue;
             const dx = du.x - r.x, dz = du.z - r.z;
             if (dx * dx + dz * dz > 2500) continue;
-            const la = -dx * fz + dz * fx - r.shift;
-            if (Math.abs(la) < 3.4) consider(du.x, du.z, du.h, 4.6, la);
+            consider(du.x, du.z, du.h, 4.6, 1.9);
           }
-          // объезд/truck logic: смещаемся, только если впереди попутная машина не вплотную
+          // объезд: смещаемся только если впереди попутная машина и полоса свободна (нет встречных)
           let want = 0;
-          if (gapMin < 999 && gapMin > 2.5 && gapMin < L * 0.5 + 12 && Math.abs(minLa) < 3.2) want = 2.1;
-          const blocked = gapMin < L * 0.5 + 6 && Math.abs(minLa) < 2.8;
-          const hardStop = gapMin < 1.3 && Math.abs(minLa) < 2.8;
+          if (gapMin > 2.5 && gapMin < L * 0.5 + 12 && Math.abs(minLa) < B.w / 2 + 1.6) want = 2.1;
+          if (want > 0) {
+            const chk = (x: number, z: number, hh: number, ow: number) => {
+              const dx = x - r.x, dz = z - r.z, lo = dx * fx + dz * fz, la = -dx * fz + dz * fx - r.shift;
+              if (lo < -6 || lo > 36) return true;
+              if (Math.abs(la - want) < B.w / 2 + ow / 2 + 0.4) return false;
+              if (Math.cos(hh - r.h) < -0.5 && lo > 0 && lo < 58 && Math.abs(la - want) < B.w / 2 + ow / 2 + 1.6) return false;
+              return true;
+            };
+            let free = true;
+            for (const a of this.traffic) { if (a.parked) continue; const dx = a.rig.x - r.x, dz = a.rig.z - r.z; if (dx * dx + dz * dz > 3600) continue; if (!chk(a.rig.x, a.rig.z, a.rig.h, trafficSpec(a.model).w)) { free = false; break; } }
+            if (free) for (const q of this.ownerSnap) { if (q.rig === r) continue; const dx = q.x - r.x, dz = q.z - r.z; if (dx * dx + dz * dz > 3600) continue; if (!chk(q.x, q.z, q.h, q.w)) { free = false; break; } }
+            if (!free) want = 0;
+          }
           if (r.crashed > 0) r.crashed -= dt;
           const prevV = r.prevV;
-          if (r.crashed > 0) {
-            r.lag += dt; // разбитая машина стоит на месте (u заморожен задержкой)
-          } else if (hardStop) {
-            r.lag += dt;
-            if (r.prevGap >= 1.3 && prevV > 6.5 && obsRig) {
-              this.ownerCrash(r, t.uid, o.me, { rig: obsRig, t: obsT, uid: obsUid, me: obsMe }, prevV);
-              r.brake = 1;
-            }
-          } else if (blocked) {
-            r.lag += dt * 0.85; // копим задержку, пока впереди тесно
-          } else {
-            r.lag -= dt * 0.7;
+          // скорость продвижения по маршруту: плавное торможение по дистанции и уступка на перекрёстке
+          let rate = crossRate;
+          if (gapMin < 999) { const dg = 2.2 + prevV * 0.5; if (gapMin < dg) rate = Math.min(rate, clamp((gapMin - 0.7) / Math.max(dg - 0.7, 0.4), 0, 1)); }
+          if (r.crashed <= 0 && gapMin < 1.1 && r.prevGap >= 1.1 && prevV > 6.5 && obsRig) {
+            this.ownerCrash(r, t.uid, o.me, { rig: obsRig, t: obsT, uid: obsUid, me: obsMe }, prevV);
+            r.brake = 1;
           }
-          if (t.fuel <= 0 && r.crashed <= 0) r.lag += dt * 0.45; // бак пуст: едва ползёт
-          const lagCap = tr.dur * ((r.crashed > 0 || t.fuel <= 0) ? 0.95 : 0.35);
-          r.lag = clamp(r.lag, 0, lagCap);
           r.shift = lerp(r.shift, want, Math.min(1, dt * 1.6));
           r.ind = r.crashed > 0 ? 2 : want - r.shift > 0.3 ? 1 : want - r.shift < -0.3 ? -1 : 0;
           const nx = (A[0] + C[0]) / 2 + fz * r.shift, nz = (A[1] + C[1]) / 2 - fx * r.shift;
-          r.v = Math.min(30, Math.hypot(nx - r.x, nz - r.z) / Math.max(dt, 0.001));
+          // жёсткая проверка: следующая позиция не должна быть внутри зданий или других машин
+          const fullLen = L + (B.trailer ?? 0);
+          const pad = u < 0.04 || u > 0.96 || this.time - r.depT < 2.5 ? -0.9 : 0.05;
+          const tryPos = (ox: number, oz: number) => {
+            const px = nx + ox, pz = nz + oz;
+            if (this.rigSolid(px, pz, r.h, fullLen, B.w)) return false;
+            for (const a of this.traffic) {
+              const dx = a.rig.x - px, dz = a.rig.z - pz;
+              if (dx * dx + dz * dz > 2500) continue;
+              const sp = trafficSpec(a.model);
+              if (obbHit(px, pz, r.h, fullLen, B.w, a.rig.x, a.rig.z, a.rig.h, sp.len, sp.w, pad)) return false;
+            }
+            for (const q of this.ownerSnap) {
+              if (q.rig === r) continue;
+              const dx = q.x - px, dz = q.z - pz;
+              if (dx * dx + dz * dz > 2500) continue;
+              if (obbHit(px, pz, r.h, fullLen, B.w, q.x, q.z, q.h, q.len, q.w, pad)) return false;
+            }
+            return true;
+          };
+          let hardBlock = false;
+          if (Math.hypot(r.avX, r.avZ) < 0.05 && tryPos(0, 0)) {
+            // свободно
+          } else {
+            let ok = false;
+            const cands: [number, number][] = [[r.avX, r.avZ], [fz * 1.4, -fx * 1.4], [-fz * 1.4, fx * 1.4], [fz * 2.8, -fx * 2.8], [-fz * 2.8, fx * 2.8], [fz * 4.2, -fx * 4.2], [-fz * 4.2, fx * 4.2]];
+            for (const [ox, oz] of cands) if (tryPos(ox, oz)) { r.avX = ox; r.avZ = oz; ok = true; break; }
+            if (!ok) hardBlock = true;
+            else if (tryPos(0, 0)) { r.avX *= 0.75; r.avZ *= 0.75; if (Math.hypot(r.avX, r.avZ) < 0.2) { r.avX = 0; r.avZ = 0; } }
+          }
+          if (r.crashed > 0 || hardBlock) r.lag += dt;
+          else if (rate < 1) r.lag += dt * (1 - rate);
+          else r.lag -= dt * 0.7;
+          if (t.fuel <= 0 && r.crashed <= 0) r.lag += dt * 0.45; // бак пуст: едва ползёт
+          const lagCap = tr.dur * ((r.crashed > 0 || t.fuel <= 0) ? 0.95 : 0.4);
+          r.lag = clamp(r.lag, 0, lagCap);
+          const bx0 = r.x, bz0 = r.z;
+          if (!hardBlock) { r.x = nx + r.avX; r.z = nz + r.avZ; }
+          r.v = Math.min(30, Math.hypot(r.x - bx0, r.z - bz0) / Math.max(dt, 0.001));
           const dec = (prevV - r.v) / Math.max(dt, 0.001);
-          r.brake = lerp(r.brake, r.crashed > 0 || hardStop ? 1 : blocked ? Math.max(0.7, clamp(dec / 6, 0, 1)) : clamp(dec / 6, 0, 1), Math.min(1, dt * 9));
+          r.brake = lerp(r.brake, r.crashed > 0 || hardBlock ? 1 : rate < 0.6 ? Math.max(0.7, clamp(dec / 6, 0, 1)) : clamp(dec / 6, 0, 1), Math.min(1, dt * 9));
           r.prevV = r.v; r.prevGap = gapMin;
-          r.x = nx; r.z = nz;
           y += Math.sin(this.time * 31) * 0.004 * Math.min(1, r.v / 10);
           // створки открыты в начале и в конце рейса (погрузка/разгрузка)
           const dw = Math.min(0.05, 7000 / tr.dur);
@@ -1177,7 +1340,7 @@ export class Engine {
         }
         this.placeRig(r, y, pitch, roll, part, dt);
         this.actors.push({ x: r.x, z: r.z });
-        snap.push({ rig: r, x: r.x, z: r.z, h: r.h, len: L + (B.trailer ?? 0), w: B.w, uid: o.me ? t.uid : undefined, me: o.me });
+        snap.push({ rig: r, x: r.x, z: r.z, h: r.h, len: L + (B.trailer ?? 0), w: B.w, loading: r.loading, atStart, uid: o.me ? t.uid : undefined, me: o.me });
       }
       if (o.label) {
         const lr = o.rigs.get(o.state.fleet.find((q) => q.trip)?.uid ?? o.state.active);
@@ -1259,6 +1422,7 @@ export class Engine {
         const lat = a.off + r.shift;
         r.x -= Math.cos(r.h) * lat;
         r.z += Math.sin(r.h) * lat;
+        if (this.rigSolid(r.x, r.z, r.h, spec.len, spec.w)) { r.x += Math.cos(r.h) * lat; r.z -= Math.sin(r.h) * lat; r.shift = 0; }
         // LOD: матрицы дальних машин обновляем раз в 5 кадров по очереди (хотя бы раз — всегда)
         const dxc = this.camera.position.x - r.x, dzc = this.camera.position.z - r.z;
         if (dxc * dxc + dzc * dzc <= 850 * 850 || !a.placed || gi % 5 === 0) {

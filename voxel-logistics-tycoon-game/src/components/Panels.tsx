@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BODIES, BRANDS, CLASS_NAME, MODELS, type CargoClass } from "@/game/catalog";
 import {
-  BASE_INFO, GARAGE_SLOTS, MAX_LEVEL, OFFICE_SLOTS, UP_INFO, atFuel, atService, baseCost, fuelPrice, hireCost, levelOf, passiveRate, repairPrice, sellPrice, truckStats, upCost,
+  BASE_INFO, GARAGE_SLOTS, MAX_LEVEL, OFFICE_SLOTS, UP_INFO, atFuel, atService, baseCost, fuelPrice, hireCost, hotCargo, levelOf, passiveRate, repairPrice, sellPrice, truckStats, upCost,
   type BaseKey, type Truck, type UpKey,
 } from "@/game/rules";
 import { CITIES, cargoById, siteById, stopName, tripKm } from "@/game/world";
@@ -28,6 +28,7 @@ export function Orders({ s, act, busy, lang }: PanelProps) {
           ? tt(lang, "ordDriving", { name: MODELS[jobTruck.model].name, cls: className(lang, truckStats(jobTruck).cls).toLowerCase(), cap: tons(truckStats(jobTruck).cap, lang) })
           : tt(lang, "ordAuto")}
       </p>
+      <p className="mb-3 text-sm text-mute">{tt(lang, "repLine", { n: Math.round(s.rep ?? 50) })} · {tt(lang, "demandHot", { cargo: cargoName(lang, hotCargo(Date.now())) })}</p>
       {s.job && <p className="mb-3 rounded-md bg-yellow/30 px-3 py-2 text-sm">{tt(lang, "ordFinishFirst")}</p>}
       <ul className="divide-y divide-line border-y border-line">
         {s.offers.map((o) => {
@@ -47,7 +48,7 @@ export function Orders({ s, act, busy, lang }: PanelProps) {
               <div className="mt-2 flex items-center justify-between gap-3">
                 <span className="text-sm text-mute">
                   {tt(lang, "ordKmBonus", { km: fmtNum(lang, tripKm(o.from, o.to), 1), t: `${Math.floor(o.limit / 60)}:${String(o.limit % 60).padStart(2, "0")}` })}
-                  {o.fragile && <span className="text-red">{tt(lang, "ordFragile")}</span>}
+                  {o.fragile && <span className="text-red">{tt(lang, "ordFragile")}</span>}{o.chain && o.chain > 1 && <span className="font-semibold"> · {tt(lang, "ordChain", { n: o.chain })}</span>}{tripKm(o.from, o.to) > 650 && <span className="font-semibold"> · {tt(lang, "ordLong")}</span>}
                 </span>
                 {why ? <span className="text-right text-sm text-mute">{why}</span> : <button className="btn" disabled={busy || !!s.job} onClick={() => act({ type: "accept", id: o.id })}>{tt(lang, "ordTake")}</button>}
               </div>

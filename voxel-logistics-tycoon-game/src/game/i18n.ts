@@ -68,6 +68,7 @@ const ru = {
   tut4t: "Отлично!", tut4: "Деньги уже на вашем счету. Дальше — больше: грузовики в Автосалоне и на Рынке БУ, водители в вкладке «Водители», а карта огромная — пять городов.",
   // заказы
   ordDriving: "На заказе: {name}, {cls}, до {cap}",
+  repLine: "Репутация компании: {n}/100", demandHot: "Сегодня повышенный спрос: {cargo}", ordChain: "цепочка из {n} рейсов", ordLong: "дальний рейс +15%", jobChain: "этап цепочки {a}/{b}", logDailyBonus: "Бонус дня", logChainBonus: "Бонус за цепочку заказов",
   ordFinishFirst: "Сначала завершите текущий рейс. Новые заказы можно посмотреть заранее.",
   ordNeedBody: "Нужен кузов: {cls}", ordTooHeavy: "Груз слишком тяжёлый",
   ordKmBonus: "{km} км, бонус до {t}", ordFragile: ", хрупкий", ordTake: "Взять",
@@ -193,6 +194,7 @@ const en: Record<Key, string> = {
   tut3t: "Delivery", tut3: "Cargo will load itself, then the truck takes it to the customer. Beat the deadline for bonuses — and watch the road: bots crash, and traffic police issue fines!",
   tut4t: "Excellent!", tut4: "The money is already in your account. Next: trucks at the Dealer and the Used Market, drivers in the “Drivers” tab — and a huge map of five cities.",
   ordDriving: "On the job: {name}, {cls}, up to {cap}",
+  repLine: "Company reputation: {n}/100", demandHot: "High demand today: {cargo}", ordChain: "chain of {n} legs", ordLong: "long haul +15%", jobChain: "chain leg {a}/{b}", logDailyBonus: "Daily bonus", logChainBonus: "Chain contract bonus",
   ordFinishFirst: "Finish your current job first. You can browse new orders ahead of time.",
   ordNeedBody: "Needs body: {cls}", ordTooHeavy: "Cargo too heavy",
   ordKmBonus: "{km} km, bonus until {t}", ordFragile: ", fragile", ordTake: "Take",

@@ -127,6 +127,7 @@ local function num(n) return (string.format("%.1f", n):gsub("%.0$", ""):gsub("%.
 local pages = {}
 function pages.orders()
 	label(list, "Компания сама подберёт свободную машину под каждый заказ. Рейс ведёт бот — вы наблюдаете за ним в камере слежки.", 13, MUTE)
+	label(list, "Репутация компании: " .. Rules.round(state.rep or 50) .. "/100 · сегодня спрос: " .. ((Rules.cargo[Rules.hotCargo(os.time())] or {}).name or ""), 13, MUTE)
 	if state.job then label(list, "Машина уже в рейсе: " .. Data.MODELS[(Rules.find(state.fleet, "uid", state.job.uid) or state.fleet[1]).model].name, 13, INK) end
 	for _, o in state.offers do
 		local c = Rules.cargo[o.cargo]
@@ -145,7 +146,7 @@ function pages.orders()
 			else why = "Груз слишком тяжёлый" end
 		end
 		row(c.name .. ", " .. num(o.mass) .. " т: " .. Rules.rub(o.pay),
-			Rules.site[o.from].name .. " → " .. Rules.site[o.to].name .. "\n" .. num(Rules.km(o.from, o.to)) .. " км, бонус до " .. o.limit .. " с" .. (if o.fragile then ", хрупкий" else ""),
+			Rules.site[o.from].name .. " → " .. Rules.site[o.to].name .. "\n" .. num(Rules.km(o.from, o.to)) .. " км, бонус до " .. o.limit .. " с" .. (if o.fragile then ", хрупкий" else "") .. (if o.chain and o.chain > 1 then ", цепочка ×" .. o.chain else "") .. (if Rules.km(o.from, o.to) > 650 then ", дальний рейс" else ""),
 			{ { why or "Взять", function() act({ type = "accept", id = o.id }) end, why ~= nil or state.job ~= nil } })
 	end
 	button(list, "Другие заказы, 300 ₽", function() act({ type = "refresh" }) end, false, true)
@@ -415,6 +416,49 @@ end
 
 -- ---------- общая симуляция: все машины — боты с состоянием (скорость, полоса, лампы) ----------
 local OT = 5.5 * S -- смещение полосы обгона, стады
+-- сетка зданий (solids): боты не должны проезжать сквозь постройки
+local solidGrid = {}
+do
+	local cell = 32 * S
+	for _, sd in Data.SOLIDS or {} do
+		for ci = math.floor(sd[1] * S / cell), math.floor(sd[3] * S / cell) do
+			for cj = math.floor(sd[2] * S / cell), math.floor(sd[4] * S / cell) do
+				local k = ci .. "," .. cj
+				local arr = solidGrid[k]
+				if not arr then arr = {}; solidGrid[k] = arr end
+				table.insert(arr, sd)
+			end
+		end
+	end
+end
+local function solidAt(px, pz, r)
+	local cell = 32 * S
+	local ci, cj = math.floor(px / cell), math.floor(pz / cell)
+	for di = -1, 1 do
+		for dj = -1, 1 do
+			local arr = solidGrid[(ci + di) .. "," .. (cj + dj)]
+			if arr then
+				for _, sd in arr do
+					if px > sd[1] * S - r and px < sd[3] * S + r and pz > sd[2] * S - r and pz < sd[4] * S + r then return true end
+				end
+			end
+		end
+	end
+	return false
+end
+local function botSolid(pos, head, lenS, widS)
+	if not pos or not head then return false end
+	local left = Vector3.new(head.Z, 0, -head.X)
+	local hl, hw, m = lenS / 2, widS / 2, 0.12 * S
+	if solidAt(pos.X, pos.Z, m) then return true end
+	for _, sf in { -1, 1 } do
+		for _, sw in { -1, 1 } do
+			local px, pz = pos + head * (hl * sf) + left * (hw * sw)
+			if solidAt(px.X, px.Z, m) then return true end
+		end
+	end
+	return false
+end
 local ents, incidents, pendingInc, crashCool = {}, {}, {}, {}
 local followedPos, followedHead, followedSpeed, jobBotPos, jobBot = nil, nil, 0, nil, nil
 local shakeT, nightNowVal = 0, false
@@ -681,18 +725,33 @@ local function moveFleet(dt, focus)
 	for key, b in bots do
 		if not b.rig then continue end
 		if b.path then
-			b.prevV = b.v
+			b.prevV, b.holdT = b.v, nil
 			local target = b.vDes or b.desired or 0
 			if (b.crashT or 0) > 0 then b.crashT -= dt; target = 0 end
 			local mm = Data.MODELS[b.model]
 			b.v = approachV(b.v, target, dt, (mm.accel or 4) * S, 8 * S)
 			stepSignals(b, dt)
 			b.laneLat += math.clamp((b.laneT or 0) - (b.laneLat or 0), -1.3 * S * dt, 1.3 * S * dt)
-			if b.isOwnJob and b.s < b.path.len - 2 * S and b.v < 0.4 * S and ((b.crashT or 0) > 0 or (b.vDes or 1) == 0) then
+			if b.isOwnJob and b.s < b.path.len - 2 * S and b.v < 0.4 * S and ((b.crashT or 0) > 0 or b.holdT or (b.vDes or 1) == 0) then
 				b.lagAcc = (b.lagAcc or 0) + dt
 			end
-			b.s = math.clamp((b.s or 0) + b.v * dt, 0, b.path.len)
-			local f, bk, mid, dir, left = pathFrame(b.path, b.s, b.laneLat, false)
+			local ns = math.clamp((b.s or 0) + b.v * dt, 0, b.path.len)
+			local f, bk, mid, dir, left = pathFrame(b.path, ns, b.laneLat, false)
+			if dir and botSolid(mid, dir, b.lenS or 6 * S, b.widS or 2.5 * S) then
+				local ok = false
+				for _, off in { -1.5 * S, 1.5 * S, -3 * S, 3 * S, -4.5 * S, 4.5 * S } do
+					local f2, bk2, mid2 = pathFrame(b.path, ns, (b.laneLat or 0) + off, false)
+					if not botSolid(mid2, dir, b.lenS or 6 * S, b.widS or 2.5 * S) then
+						f, bk, mid, b.laneLat, ok = f2, bk2, mid2, (b.laneLat or 0) + off, true
+						break
+					end
+				end
+				if not ok then
+					ns, b.v, b.holdT = b.s or 0, 0, true
+					f, bk, mid, dir, left = pathFrame(b.path, ns, b.laneLat, false)
+				end
+			end
+			b.s = ns
 			if dir then b.head, b.left = dir, left end
 			b.pos, b.frontPt, b.backPt = mid, f, bk
 			local tBack
@@ -780,6 +839,9 @@ local function interact()
 			if lon <= 0 then continue end
 			local gap = lon - (e.lenS + o.lenS) / 2
 			local sameLane = math.abs(lat) < (e.widS + o.widS) / 2 + 1.0 * S
+			if lon > 3 * S and lon < 30 * S and math.abs(lat) < 7 * S and math.abs(lat) < lon and math.abs(e.head:Dot(o.head)) < 0.5 and (o.v or 0) > 0.4 * S then
+				e.vDes = math.min(e.vDes, e.v * 0.35)
+			end
 			if sameLane and gap < 16 * S and gap < leadGap then leader, leadGap = o, gap end
 			if sameLane and gap < 0.7 * S and (o.crashT or 0) <= 0 then
 				local closing = (e.prevV or 0) - (o.prevV or 0)
@@ -888,6 +950,98 @@ local function makePoliceRig()
 	return { model = model, root = root, lampR = lampR, lampB = lampB, lightR = lightR, lightB = lightB,
 		officer = oroot, cones = cones, sound = engineSound(root), inc = nil, t = 0 }
 end
+-- ---------- погрузчики (вилочные): анимация погрузки/разгрузки у каждой точки ----------
+local loaders = {}
+local function buildLoaders()
+	local folderL = Instance.new("Folder")
+	folderL.Name = "Loaders"
+	folderL.Parent = workspace
+	local idx = 0
+	for id, st in Data.STOPS do
+		if id:sub(1, 1) ~= "s" and id:sub(1, 1) ~= "b" then continue end
+		local model = Instance.new("Model")
+		model.Name = "Loader"
+		local root = ghost("Part", { Size = Vector3.one, Transparency = 1 }, nil)
+		root.Name = "Root"
+		root.Parent = model
+		model.PrimaryPart = root
+		local yellow, dark = Color3.fromHex("e5a823"), Color3.fromHex("2f3336")
+		rigPart(root, Vector3.new(4.5, 2.7, 8.1), yellow, CFrame.new(0, 1.95, -0.6))
+		rigPart(root, Vector3.new(0.42, 8.7, 0.42), dark, CFrame.new(-1.86, 4.5, 3.75))
+		rigPart(root, Vector3.new(0.42, 8.7, 0.42), dark, CFrame.new(1.86, 4.5, 3.75))
+		rigPart(root, Vector3.new(4.2, 0.42, 0.42), dark, CFrame.new(0, 8.85, 3.75))
+		local forks = ghost("Part", { Size = Vector3.one, Transparency = 1 }, nil)
+		forks.Name = "Forks"
+		forks.Parent = model
+		local fw = weldTo(root, forks, CFrame.new(0, 0.36, 4.05))
+		rigPart(forks, Vector3.new(3.3, 0.24, 3.9), Color3.fromHex("8f9698"), CFrame.new(0, 0, 1.65))
+		rigPart(forks, Vector3.new(3.3, 3.3, 0.3), Color3.fromHex("8f9698"), CFrame.new(0, 1.65, -0.15))
+		local box = rigPart(forks, Vector3.new(3.15, 2.7, 3), Color3.fromHex("b98a50"), CFrame.new(0, 1.47, 0.45))
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local wp = ghost("Part", { Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.66, 1.92, 1.92), Color = Color3.fromHex("1d1f20") }, nil)
+				wp.Anchored = false
+				weldTo(root, wp, CFrame.new(sx * 2.16, 0.96, if sz < 0 then -2.85 else 2.55))
+			end
+		end
+		model.Parent = folderL
+		local pile = Vector3.new((st.x + 7) * S, 0, (st.z - 5) * S)
+		model:PivotTo(CFrame.new(pile))
+		table.insert(loaders, { model = model, forksWeld = fw, box = box, stop = Vector3.new(st.x * S, 0, st.z * S), pile = pile, phase = idx * 1.37 })
+		idx += 1
+	end
+end
+local function updateLoaders()
+	local nowC = os.clock()
+	for _, L in loaders do
+		local target
+		for _, b in bots do
+			if b.path and b.pos and b.head and (b.isOwnFleet or b.s) then
+				local nearEnd = (b.s or 0) < 6 * S or b.s > b.path.len - 6 * S
+				if nearEnd and ((b.v or 0) < 1.2 * S or b.s > b.path.len - 6 * S) and (b.pos - L.stop).Magnitude < 16 * S then
+					target = b
+					break
+				end
+			end
+		end
+		if not target then
+			L.model:PivotTo(CFrame.new(L.pile))
+			L.box.Transparency = 0
+			continue
+		end
+		local rear = target.pos - target.head * ((target.lenS or 8 * S) / 2 + 2 * S)
+		local load = (target.s or 0) < target.path.len / 2
+		local p0 = if load then L.pile else rear
+		local p1 = if load then rear else L.pile
+		local ph = ((nowC + L.phase) % 7) / 7
+		local pos, liftY, carry = p0, 0.36, true
+		if ph < 0.4 then
+			local k = ph / 0.4
+			k = k * k * (3 - 2 * k)
+			pos, liftY = p0:Lerp(p1, k), 1.5
+		elseif ph < 0.52 then
+			local k = (ph - 0.4) / 0.12
+			pos, liftY, carry = p1, 1.5 + 3.6 * k, k < 0.7
+		elseif ph < 0.92 then
+			local k = (ph - 0.52) / 0.4
+			k = k * k * (3 - 2 * k)
+			pos, liftY, carry = p1:Lerp(p0, k), 0.36, false
+		else
+			local k = (ph - 0.92) / 0.08
+			pos, liftY, carry = p0, 0.36 + 1.14 * k, k > 0.3
+		end
+		local dirv = p1 - p0
+		local posV = Vector3.new(pos.X, 0, pos.Z)
+		if dirv.Magnitude > 0.1 then
+			L.model:PivotTo(CFrame.lookAt(posV, posV + dirv))
+		else
+			L.model:PivotTo(CFrame.new(posV))
+		end
+		L.forksWeld.C0 = CFrame.new(0, liftY, 4.05)
+		L.box.Transparency = if carry then 0 else 1
+	end
+end
+buildLoaders()
 local dpsUnits = {}
 local function dpsSetParent(u, parent)
 	u.model.Parent = parent
@@ -1081,6 +1235,7 @@ RunService.RenderStepped:Connect(function(dt)
 	interact()
 	moveTraffic(dt, focus)
 	if state then moveFleet(dt, focus) end
+	updateLoaders()
 	updateIncidents(dt, focus)
 	updatePeds(now, focus)
 	for i, m in mills do

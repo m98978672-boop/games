@@ -296,7 +296,7 @@ export default function Game() {
 
           {job && (
             <section className={`absolute left-2 top-[7.75rem] w-[min(15.5rem,calc(100vw-8.25rem))] rounded-lg bg-paper px-3 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:left-auto sm:right-4 sm:top-[16.5rem] sm:w-60 ${tab ? "max-sm:hidden" : ""}`}>
-              <p className="text-sm text-mute">{hud?.loading ? (job.stage === "pickup" ? tr(lang, "loadingNow") : tr(lang, "unloadingNow")) : job.stage === "pickup" ? tr(lang, "stagePickup") : tr(lang, "stageDeliver")}</p>
+              <p className="text-sm text-mute">{hud?.loading ? (job.stage === "pickup" ? tr(lang, "loadingNow") : tr(lang, "unloadingNow")) : job.stage === "pickup" ? tr(lang, "stagePickup") : tr(lang, "stageDeliver")}{job.chainTot > 1 && <span> · {tr(lang, "jobChain", { a: job.chainTot - job.legsLeft + 1, b: job.chainTot })}</span>}</p>
               <b className="block font-semibold leading-snug">{siteById(job.stage === "pickup" ? job.offer.from : job.offer.to).name}</b>
               <p className="mt-1 text-sm">{cargoName(lang, job.offer.cargo)}, {tons(job.offer.mass, lang)}, {rub(job.offer.pay, lang)}</p>
               <p className="text-sm">

@@ -48,7 +48,7 @@ function R.stopName(id)
 	return "База " .. (tonumber(id:sub(2)) + 1)
 end
 
-function R.level(xp) return 1 + math.floor((xp / 60) ^ 0.55) end
+function R.level(xp) return math.min(16, 1 + math.floor((xp / 150) ^ 0.62)) end
 function R.baseCost(k, l) return round(R.BASE[k].cost * 2.7 ^ (l - 1), 1000) end
 function R.upCost(t, k) return round(Data.MODELS[t.model].price * 0.09 * (t.up[k] + 1) + 1500, 100) end
 function R.hireCost(d) return 4000 + d.skill * 3500 end
@@ -69,11 +69,19 @@ function R.stats(t)
 		cls = m.cls,
 	}
 end
-function R.fuelPrice(s) return R.FUEL_PRICE * (1 - (s.base.fuel - 1) * 0.1) end
+function R.fuelPrice(s) return round(R.FUEL_PRICE * (1 - (s.base.fuel - 1) * 0.1) * (0.85 + (((R.dayOf(os.time()) * 2654435761) % 1000) / 1000) * 0.35)) end
 function R.repairPrice(s, t)
 	return round((100 - t.cond) * (18 + Data.MODELS[t.model].price * 0.0009) * (1 - (s.base.workshop - 1) * 0.12))
 end
 function R.jobPay(cargo, mass, km) return (1600 + mass ^ 0.75 * km * 3300) * cargoById[cargo].mult end
+function R.dayOf(now) return math.floor(now / 86400) end
+function R.hotCargo(now) return Data.CARGO[((R.dayOf(now) * 5 + 3) % #Data.CARGO) + 1].id end
+function R.coldCargo(now) return Data.CARGO[((R.dayOf(now) * 5 + 8) % #Data.CARGO) + 1].id end
+function R.demandMult(cargo, now)
+	if cargo == R.hotCargo(now) then return 1.35 end
+	if cargo == R.coldCargo(now) then return 0.8 end
+	return 1
+end
 function R.km(a, b) return Data.KM[a .. ">" .. b] or 1.2 end
 
 local function find(list, key, v)
@@ -105,7 +113,14 @@ function R.makeOffers(s)
 		for _, c in Data.CARGO do
 			if not st or c.cls == st.cls then table.insert(pool, c) end
 		end
-		local cargo = pool[math.random(#pool)]
+		local cargo
+		do
+			local tot, ws = 0, {}
+			for _, c in pool do local w = R.demandMult(c.id, s.last); ws[c] = w; tot += w end
+			local roll = math.random() * tot
+			for _, c in pool do roll -= ws[c]; if roll <= 0 then cargo = c; break end end
+			cargo = cargo or pool[1]
+		end
 		local from, to = {}, {}
 		for _, q in Data.SITES do
 			if table.find(q.out, cargo.id) then table.insert(from, q) end
@@ -119,9 +134,11 @@ function R.makeOffers(s)
 		mass = math.max(0.2, round(mass, 0.1))
 		if st then mass = math.min(mass, st.cap) end
 		local km, fragile = R.km(a.id, b.id), math.random() < 0.25
+		local chain = 1
+		if ((s.rep or 50) >= 25 or R.level(s.xp) >= 2) and math.random() < 0.15 then chain = math.random(2, 4) end
 		table.insert(s.offers, {
-			id = nextId(s, "o"), cargo = cargo.id, from = a.id, to = b.id, mass = mass, fragile = fragile,
-			pay = round(R.jobPay(cargo.id, mass, km) * (if fragile then 1.2 else 1) * (0.92 + math.random() * 0.2), 50),
+			id = nextId(s, "o"), cargo = cargo.id, from = a.id, to = b.id, mass = mass, fragile = fragile, chain = chain,
+			pay = round(R.jobPay(cargo.id, mass, km) * (if fragile then 1.2 else 1) * (0.92 + math.random() * 0.2) * R.demandMult(cargo.id, s.last) * (0.9 + math.min(100, s.rep or 50) / 500) * (if km > 650 then 1.15 else 1), 50),
 			limit = round(35 + km * 1000 / 11),
 		})
 	end
@@ -130,7 +147,7 @@ end
 function R.newGame(seat, company, now)
 	local m = Data.MODELS[Data.STARTER]
 	local s = {
-		v = 1, company = company, money = 30000, xp = 0, seat = seat, seq = 1, last = now,
+		v = 1, company = company, money = 30000, xp = 0, rep = 50, seat = seat, seq = 1, last = now,
 		base = { garage = 1, warehouse = 1, fuel = 1, workshop = 1, office = 1, training = 1 },
 		fleet = { { uid = "t1", model = Data.STARTER, fuel = m.tank, cond = 100, up = { engine = 0, tank = 0, cargo = 0 }, loc = "b" .. seat } },
 		active = "t1", staff = {}, pool = {}, offers = {}, stats = { own = 0, staff = 0, km = 0, earned = 0 },
@@ -199,11 +216,16 @@ end
 
 --- Миграция старых сейвов: заказ без uid, рейсы без lag
 function R.migrate(s)
+	s.rep = math.clamp(s.rep or 50, 0, 100)
 	if s.job then
 		if not s.job.offer then
 			s.job = nil
-		elseif not s.job.uid or not find(s.fleet, "uid", s.job.uid) then
-			s.job.uid = if find(s.fleet, "uid", s.active) then s.active else s.fleet[1].uid
+		else
+			if not s.job.uid or not find(s.fleet, "uid", s.job.uid) then
+				s.job.uid = if find(s.fleet, "uid", s.active) then s.active else s.fleet[1].uid
+			end
+			s.job.legsLeft = math.max(1, s.job.legsLeft or 1)
+			s.job.chainTot = math.max(s.job.legsLeft, s.job.chainTot or s.job.legsLeft)
 		end
 	end
 	for _, t in s.fleet do
@@ -244,11 +266,46 @@ local function settleJob(s, now)
 			if sec <= j.offer.limit then k += 0.25 end
 			if j.offer.fragile then k -= math.min(0.5, j.hits * 0.05) end
 			local sum = round(j.offer.pay * k)
+			s.rep = math.clamp((s.rep or 50) + 1, 0, 100)
+			tk.loc = tr.to
+			if s.dayBonusDay ~= R.dayOf(endAt) then
+				s.dayBonusDay = R.dayOf(endAt)
+				sum += round(sum * 0.15)
+			end
 			s.money += sum
 			s.xp += 12 + round(sum / 320)
 			s.stats.own += 1
 			s.stats.earned += sum
-			tk.loc = tr.to
+			if (j.legsLeft or 1) > 1 then
+				local cls = cargoById[j.offer.cargo].cls
+				local outs = {}
+				for _, q in Data.SITES do
+					if q.id ~= tr.to then
+						for _, cid in q.out do
+							if cargoById[cid].cls == cls then table.insert(outs, q); break end
+						end
+					end
+				end
+				local dest = outs[math.random(#outs)]
+				if dest then
+					local cargo2
+					for _, cid in dest.out do
+						if cargoById[cid].cls == cls then cargo2 = cid; break end
+					end
+					local km2 = R.km(tr.to, dest.id)
+					j.offer = { id = nextId(s, "o"), cargo = cargo2, from = tr.to, to = dest.id, mass = j.offer.mass, fragile = math.random() < 0.25, pay = round(R.jobPay(cargo2, j.offer.mass, km2) * (0.92 + math.random() * 0.2) * R.demandMult(cargo2, endAt) * (0.9 + s.rep / 500) * (if km2 > 650 then 1.15 else 1), 50), limit = round(35 + km2 * 1000 / 11) }
+					j.legsLeft -= 1
+					j.stage, j.loaded, j.hits = "pickup", nil, 0
+					tk.trip = legTrip(s, tk, tr.to, dest.id, "", endAt)
+					return
+				end
+			end
+			if (j.chainTot or 1) > 1 then
+				local bonus = round(j.offer.pay * 0.3)
+				s.money += bonus
+				s.stats.earned += bonus
+				s.rep = math.min(100, s.rep + 2)
+			end
 			tk.trip = nil
 			s.job = nil
 			R.makeOffers(s)
@@ -265,7 +322,10 @@ function R.incident(s, uid, sev, fault, now)
 	tk.cond = math.max(5, tk.cond - (2 + sv * 3.5) * (1 - (s.base.workshop - 1) * 0.12))
 	if s.job and s.job.uid == uid then s.job.hits += 1 end
 	if fault then
-		s.money -= round(math.min(math.max(0, s.money), Data.MODELS[tk.model].price * (0.006 + sv * 0.009)))
+		local drv = tk.driver and find(s.staff, "id", tk.driver)
+		local disc = if drv then 1 - 0.06 * (drv.skill - 1) else 1
+		s.money -= round(math.min(math.max(0, s.money), Data.MODELS[tk.model].price * (0.006 + sv * 0.009)) * disc)
+		s.rep = math.max(0, (s.rep or 50) - 3)
 	end
 end
 
@@ -396,7 +456,7 @@ function A.accept(s, a, now)
 			if cap > best then best, t = cap, q end
 		end
 	end
-	s.job = { offer = o, stage = "pickup", accepted = now, hits = 0, uid = t.uid }
+	s.job = { offer = o, stage = "pickup", accepted = now, hits = 0, uid = t.uid, legsLeft = o.chain or 1, chainTot = o.chain or 1 }
 	t.trip = legTrip(s, t, t.loc, o.from, "", now)
 	table.remove(s.offers, i)
 	return nil, "Заказ принят: машина выехала на погрузку"
@@ -405,6 +465,7 @@ function A.cancel(s)
 	if not s.job then return "Нет активного заказа" end
 	local fine = if s.job.stage == "deliver" then math.min(math.max(0, s.money), round(s.job.offer.pay * 0.15)) else 0
 	s.money -= fine
+	s.rep = math.max(0, (s.rep or 50) - 6)
 	local jt = find(s.fleet, "uid", s.job.uid)
 	if jt then jt.trip, jt.loc = nil, "b" .. s.seat end
 	s.job = nil

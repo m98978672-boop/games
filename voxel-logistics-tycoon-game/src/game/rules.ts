@@ -21,8 +21,8 @@ export interface Truck {
   km?: number; // пробег, км (у БУ-машин стартует с пробега у продавца)
 }
 export interface Staff { id: string; name: string; skill: number; runs: number }
-export interface Offer { id: string; cargo: string; from: string; to: string; mass: number; pay: number; limit: number; fragile: boolean }
-export interface Job { offer: Offer; stage: "pickup" | "deliver"; accepted: number; loaded?: number; hits: number; uid: string }
+export interface Offer { id: string; cargo: string; from: string; to: string; mass: number; pay: number; limit: number; fragile: boolean; chain?: number }
+export interface Job { offer: Offer; stage: "pickup" | "deliver"; accepted: number; loaded?: number; hits: number; uid: string; legsLeft: number; chainTot: number }
 export interface UsedOffer { id: string; model: number; price: number; cond: number; km: number; fuelPct: number; seller: string }
 export interface GameState {
   v: 1;
@@ -40,6 +40,8 @@ export interface GameState {
   lang?: Lang;
   used?: UsedOffer[];
   usedAt?: number;
+  rep: number;
+  dayBonusDay?: number;
   stats: { own: number; staff: number; km: number; earned: number };
   seat: number;
   seq: number;
@@ -82,8 +84,8 @@ export const UP_INFO: Record<UpKey, { name: string; text: string }> = {
 };
 export const FUEL_PRICE = 62;
 
-export const levelOf = (xp: number) => 1 + Math.floor(Math.pow(xp / 60, 0.55));
-export const xpFor = (level: number) => Math.ceil(60 * Math.pow(level - 1, 1 / 0.55));
+export const levelOf = (xp: number) => Math.min(16, 1 + Math.floor(Math.pow(xp / 150, 0.62)));
+export const xpFor = (level: number) => Math.ceil(150 * Math.pow(level - 1, 1 / 0.62));
 export const baseCost = (k: BaseKey, l: number) => Math.round((BASE_INFO[k].cost * Math.pow(2.7, l - 1)) / 1000) * 1000;
 export const upCost = (t: Truck, k: UpKey) => Math.round((MODELS[t.model].price * 0.09 * (t.up[k] + 1) + 1500) / 100) * 100;
 export const hireCost = (s: Staff) => 4000 + s.skill * 3500;
@@ -102,7 +104,13 @@ export function truckStats(t: Truck): TruckStats {
     cls: m.body.cls,
   };
 }
-export const fuelPrice = (s: GameState) => FUEL_PRICE * (1 - (s.base.fuel - 1) * 0.1);
+export const dayOf = (now: number) => Math.floor(now / 86_400_000);
+export const hotCargo = (now: number) => CARGO[(((dayOf(now) * 5 + 3) % CARGO.length) + CARGO.length) % CARGO.length].id;
+export const coldCargo = (now: number) => CARGO[(((dayOf(now) * 5 + 8) % CARGO.length) + CARGO.length) % CARGO.length].id;
+/** Спрос дня: один груз тарифицируется дороже, другой — дешевле (меняется ежедневно) */
+export const demandMult = (cargo: string, now: number) => (cargo === hotCargo(now) ? 1.35 : cargo === coldCargo(now) ? 0.8 : 1);
+const fuelDayMult = (now: number) => { const h = ((dayOf(now) * 2654435761) >>> 0) % 1000 / 1000; return 0.85 + h * 0.35; };
+export const fuelPrice = (s: GameState) => Math.round(FUEL_PRICE * (1 - (s.base.fuel - 1) * 0.1) * fuelDayMult(Date.now()));
 export const repairPrice = (s: GameState, t: Truck) => Math.round((100 - t.cond) * (18 + MODELS[t.model].price * 0.0009) * (1 - (s.base.workshop - 1) * 0.12));
 
 export const jobPay = (cargo: string, mass: number, km: number) => (1600 + Math.pow(mass, 0.75) * km * 3300) * cargoById(cargo).mult;
@@ -130,7 +138,9 @@ export function makeOffers(s: GameState) {
     const base = i < 4 && active ? active : t;
     const st = fit ? truckStats(base) : null;
     const pool = CARGO.filter((c) => (st ? c.cls === st.cls : true));
-    const cargo = pool[Math.floor(r() * pool.length)];
+    const wts = pool.map((c) => demandMult(c.id, s.last));
+    let wr = r() * wts.reduce((a2, b2) => a2 + b2, 0), cargo = pool[0];
+    for (let ci = 0; ci < pool.length; ci++) { wr -= wts[ci]; if (wr <= 0) { cargo = pool[ci]; break; } }
     const from = SITES.filter((q) => q.out.includes(cargo.id));
     const a = from[Math.floor(r() * from.length)];
     const bs = SITES.filter((q) => q.id !== a.id && (i % 3 === 0 || q.city !== a.city));
@@ -138,9 +148,10 @@ export function makeOffers(s: GameState) {
     const caps = { box: 6, flat: 10, fridge: 8, bulk: 14, tank: 12, cont: 20, cars: 10, heavy: 40 };
     const mass = Math.max(0.2, Math.round((st ? st.cap * (0.55 + r() * 0.45) : caps[cargo.cls] * (0.4 + r())) * 10) / 10);
     const km = tripKm(a.id, b.id), fragile = r() < 0.25;
+    const chain = ((s.rep ?? 50) >= 25 || levelOf(s.xp) >= 2) && r() < 0.15 ? 2 + Math.floor(r() * 3) : 1;
     s.offers.push({
-      id: "o" + s.seq, cargo: cargo.id, from: a.id, to: b.id, mass, fragile,
-      pay: Math.round((jobPay(cargo.id, mass, km) * (fragile ? 1.2 : 1) * (0.92 + r() * 0.2)) / 50) * 50,
+      id: "o" + s.seq, cargo: cargo.id, from: a.id, to: b.id, mass, fragile, ...(chain > 1 ? { chain } : {}),
+      pay: Math.round((jobPay(cargo.id, mass, km) * (fragile ? 1.2 : 1) * (0.92 + r() * 0.2) * demandMult(cargo.id, s.last) * (0.9 + Math.min(100, s.rep ?? 50) / 500) * (km > 650 ? 1.15 : 1)) / 50) * 50,
       limit: Math.round(35 + (km * 1000) / 11),
     });
   }
@@ -163,7 +174,7 @@ export function ensureUsed(s: GameState, now: number) { if (!s.used?.length || !
 export function newGame(seat: number, company: string, now: number, lang?: string): GameState {
   const m = MODELS[STARTER_MODEL];
   const s: GameState = {
-    v: 1, company, money: 30000, xp: 0, seat, seq: Math.floor(now / 1000) % 100000, last: now,
+    v: 1, company, money: 30000, xp: 0, rep: 50, seat, seq: Math.floor(now / 1000) % 100000, last: now,
     base: { garage: 1, warehouse: 1, fuel: 1, workshop: 1, office: 1, training: 1 },
     fleet: [{ uid: "t1", model: STARTER_MODEL, fuel: m.tank, cond: 100, up: { engine: 0, tank: 0, cargo: 0 }, loc: "b" + seat }],
     active: "t1", staff: [], pool: [], offers: [], job: null, log: [], stats: { own: 0, staff: 0, km: 0, earned: 0 },
@@ -191,6 +202,8 @@ export function restoreSave(raw: unknown): GameState | null {
   const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
   s.company = s.company.trim().slice(0, 22);
   s.xp = Math.max(0, num(s.xp, 0));
+  s.rep = Math.max(0, Math.min(100, num(s.rep, 50)));
+  if (s.dayBonusDay != null) s.dayBonusDay = Math.floor(num(s.dayBonusDay, 0));
   s.seat = Math.max(0, Math.min(4, Math.floor(num(s.seat, 0))));
   s.seq = Math.max(0, Math.floor(num(s.seq, 0)));
   s.last = Math.max(0, num(s.last, Date.now()));
@@ -202,6 +215,8 @@ export function restoreSave(raw: unknown): GameState | null {
   if (s.job) {
     if (typeof s.job.uid !== "string" || !s.fleet.some((t) => t.uid === s.job!.uid)) s.job.uid = s.fleet.some((t) => t.uid === s.active) ? s.active : s.fleet[0].uid;
     s.job.hits = Math.max(0, Math.floor(num(s.job.hits, 0)));
+    s.job.legsLeft = Math.max(1, Math.floor(num(s.job.legsLeft, 1)));
+    s.job.chainTot = Math.max(s.job.legsLeft, Math.floor(num(s.job.chainTot, s.job.legsLeft)));
     s.job.loaded = s.job.loaded ? num(s.job.loaded, s.last) : undefined;
   }
   s.lang = isLang(s.lang) ? s.lang : "ru";
@@ -289,18 +304,42 @@ function settleJob(s: GameState, now: number) {
       tk.loc = tr.to;
       tk.trip = legTrip(s, tk, tr.to, j.offer.to, j.offer.cargo, end);
     } else {
-      const A = STOPS[j.offer.from], B = STOPS[j.offer.to], sec = (end - (j.loaded ?? end)) / 1000;
+      const sec = (end - (j.loaded ?? end)) / 1000;
       let k = 1 + (s.base.warehouse - 1) * 0.06;
       if (sec <= j.offer.limit * 0.5) k += 0.2;
       if (sec <= j.offer.limit) k += 0.25;
       if (j.offer.fragile) k -= Math.min(0.5, j.hits * 0.05);
-      const sum = Math.round(j.offer.pay * k);
+      let sum = Math.round(j.offer.pay * k);
+      s.rep = Math.max(0, Math.min(100, (s.rep ?? 50) + 1));
+      tk.loc = tr.to;
+      let dailyExtra = 0;
+      const day = dayOf(end);
+      if (s.dayBonusDay !== day) { s.dayBonusDay = day; dailyExtra = Math.round(sum * 0.15); sum += dailyExtra; }
       s.money += sum;
       s.xp += 12 + Math.round(sum / 320);
       s.stats.own++;
       s.stats.earned += sum;
       log(s, end, t(lang, "logCargo", { cargo: cargoName(lang, j.offer.cargo), mass: fmtNum(lang, j.offer.mass, 1), unit: t(lang, "unitT") }), sum);
-      tk.loc = tr.to;
+      if (dailyExtra) log(s, end, t(lang, "logDailyBonus"), dailyExtra);
+      if (j.legsLeft > 1) {
+        // следующая нога цепочки: сразу новый рейс из этого же места, бонус — за всю цепочку в конце
+        const r = rand(s);
+        const cls = cargoById(j.offer.cargo).cls;
+        const outs = SITES.filter((q) => q.id !== tr.to && q.out.some((c) => cargoById(c).cls === cls));
+        const dest = outs[Math.floor(r() * outs.length)];
+        if (dest) {
+          const cargo2 = dest.out.map(cargoById).find((c) => c.cls === cls)!.id;
+          const km2 = tripKm(tr.to, dest.id);
+          j.offer = { id: "o" + s.seq, cargo: cargo2, from: tr.to, to: dest.id, mass: j.offer.mass, fragile: r() < 0.25, pay: Math.round((jobPay(cargo2, j.offer.mass, km2) * (0.92 + r() * 0.2) * demandMult(cargo2, end) * (0.9 + s.rep / 500) * (km2 > 650 ? 1.15 : 1)) / 50) * 50, limit: Math.round(35 + (km2 * 1000) / 11) };
+          j.legsLeft--;
+          j.stage = "pickup";
+          j.loaded = undefined;
+          j.hits = 0;
+          tk.trip = legTrip(s, tk, tr.to, dest.id, "", end);
+          return;
+        }
+      }
+      if (j.chainTot > 1) { const bonus = Math.round(j.offer.pay * 0.3); s.money += bonus; s.stats.earned += bonus; s.rep = Math.min(100, s.rep + 2); log(s, end, t(lang, "logChainBonus"), bonus); }
       tk.trip = undefined;
       s.job = null;
       makeOffers(s);
@@ -369,7 +408,9 @@ export function incident(s: GameState, uid: string, sev: number, fault: boolean,
   if (s.job?.uid === uid) s.job.hits++;
   const lang = langOf(s);
   if (fault) {
-    const fine = Math.round(Math.min(Math.max(0, s.money), MODELS[tk.model].price * (0.006 + sv * 0.009)));
+    const drv = tk.driver ? s.staff.find((q) => q.id === tk.driver) : undefined;
+    const fine = Math.round(Math.min(Math.max(0, s.money), MODELS[tk.model].price * (0.006 + sv * 0.009)) * (drv ? 1 - 0.06 * (drv.skill - 1) : 1));
+    s.rep = Math.max(0, (s.rep ?? 50) - 3);
     s.money -= fine;
     log(s, now, t(lang, "logCrashFine"), -fine);
   } else log(s, now, t(lang, "logCrash"), 0);
@@ -459,7 +500,7 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
         return { error: M("rTooHeavy", { mass: fmtNum(lang, o.mass, 1), cap: fmtNum(lang, st.cap, 1) }) };
       }
       const t = fit.find((q) => q.uid === s.active) ?? fit.sort((x, y) => truckStats(y).cap - truckStats(x).cap)[0];
-      s.job = { offer: o, stage: "pickup", accepted: now, hits: 0, uid: t.uid };
+      s.job = { offer: o, stage: "pickup", accepted: now, hits: 0, uid: t.uid, legsLeft: o.chain ?? 1, chainTot: o.chain ?? 1 };
       t.trip = legTrip(s, t, t.loc, o.from, "", now);
       s.offers = s.offers.filter((q) => q !== o);
       return { ok: M("rAccepted"), fx: "confirm" };
@@ -468,6 +509,7 @@ export function apply(s: GameState, a: Action, now: number): { error?: string; o
       if (!s.job) return { error: M("rNoActiveJob") };
       const fine = s.job.stage === "deliver" ? Math.min(Math.max(0, s.money), Math.round(s.job.offer.pay * 0.15)) : 0;
       s.money -= fine;
+      s.rep = Math.max(0, (s.rep ?? 50) - 6);
       if (fine) log(s, now, M("logFine"), -fine);
       const jt = s.fleet.find((q) => q.uid === s.job!.uid);
       if (jt) { jt.trip = undefined; jt.loc = "b" + s.seat; }
