@@ -2391,6 +2391,118 @@ if process.args[7] == "care" then
 	end
 	local foe = Entities.living(if me.team == "T" then "G" else "T")[1]
 
+
+	-- сорванное тело при резком отпускании не встаёт столбом
+	do
+		local body = mate()
+		if body then
+			tested[body] = true -- чтобы run() не подлечивал его за нас
+			body.alive, body.hp, body.bleed = true, 14, 5
+			body.out = math.huge -- без сознания надолго: встать сам он не может
+			body.downUntil, body.crawl, body.carrier = 0, nil, nil
+			body.hum.PlatformStand = false
+			bring(body, 2.4)
+			me.alive, me.out, me.drag, me.dragRest, me.downUntil = true, nil, nil, 0, 0
+			local got = server.Care.grab(me, body.id)
+			run(0.8)
+			server.Care.drop(me, true) -- бросок на бегу: руки разжимаются внезапно
+			run(0.9) -- 0.4 с рывка и укладка
+			local lin, ang = body.root.AssemblyLinearVelocity, body.root.AssemblyAngularVelocity
+			check("отпущенное тело не встаёт", got and body.hum.PlatformStand == true
+				and lin.Magnitude < 1 and ang.Magnitude < 1,
+				("захват %s, стоит %s, скорости %.1f/%.1f"):format(tostring(got), tostring(body.hum.PlatformStand), lin.Magnitude, ang.Magnitude))
+			body.out, body.hp, body.bleed, body.hum.PlatformStand = nil, 100, 0, false
+			tested[body] = nil
+			run(0.8)
+		else
+			check("отпущенное тело не встаёт", false, "нет раненого рядом")
+		end
+	end
+	-- вспышка в лицо: глаз обязан ослепнуть всерьёз, а не мигнуть белым
+	do
+		local Light = clientRequire(shared:FindFirstChild("Light"))
+		local Ns = serverRequire(serverFolder.Hall1:FindFirstChild("Nades"))
+		local iris = playerGui:FindFirstChild("Iris")
+		local white, dark = iris and iris:FindFirstChild("Whiteout"), iris and iris:FindFirstChild("Vignette")
+		local function veil(): number
+			return if white then white.BackgroundTransparency :: any else 1
+		end
+		if Ns and Light then
+			local def = W.any(if me.team == "T" then "ZARYA" else "M84")
+			me.alive, me.out, me.drag, me.reel, me.crawl, me.downUntil = true, nil, nil, nil, nil, 0
+			local look = State.look or Vector3.new(0, 0, -1)
+			local flat = Vector3.new(look.X, 0, look.Z)
+			if flat.Magnitude < 0.1 then
+				flat = me.root.CFrame.LookVector
+			end
+			-- у спавна может стоять стена: ищем свободную сторону, иначе вспышка не дойдёт
+			for _, dir in { flat, -flat, me.root.CFrame.RightVector, -me.root.CFrame.RightVector } do
+				local way = Engine.workspace:Raycast(me.root.Position + Vector3.new(0, 1.1, 0), dir * 3)
+				if not way then
+					flat = dir
+					break
+				end
+			end
+			local before = Light.blinding()
+			local mine = {
+				id = 91, def = def, owner = me, bounced = 0, left = 0, vel = Vector3.zero, rest = true,
+				pos = me.root.Position + Vector3.new(0, 1.1, 0) + flat.Unit * 2.2, boomAt = -1e9,
+			}
+			--[[
+				Зал ведёт гранаты своим шагом и своими часами, поэтому запал ставим
+				«уже истёк»: подрыв случится на ближайшем же кадре.
+			]]
+			table.insert(Ns.flying, mine)
+			run(0.35, function()
+				Ns.step(1 / 40)
+			end)
+			local hit, trans = Light.blinding(), veil()
+			local dazed = me.char:GetAttribute("Daze") or 0
+			run(4)
+			local hold = Light.blinding()
+			run(20)
+			local calm, ctrans = Light.blinding(), veil()
+			check("вспышка в лицо слепит", before < 0.2 and hit > 1 and trans < 0.4,
+				("слепит %.2f, пелена %.2f"):format(hit, trans))
+			check("ослепление держится секундами", hold > 0.4, ("через 4 с %.2f"):format(hold))
+			check("глаз отходит сам", calm < 0.25 and ctrans > 0.9, ("через 24 с %.2f, пелена %.2f"):format(calm, ctrans))
+			check("вспышка оглушает", dazed > 0.4, ("оглушение %.2f"):format(dazed))
+			--[[
+				Свет проверяется по формулам, а не на глаз: оптическая масса воздуха,
+				люксы по высоте солнца, планковская температура. Плюс глаз не имеет
+				права проваливать кадр в черноту — ни днём, ни ночью.
+			]]
+			local Lit = Engine.game:GetService("Lighting")
+			local function am(alt: number): number
+				return Light.airMass(alt)
+			end
+			check("масса воздуха по Кастену-Янгу", math.abs(am(90) - 1) < 0.06 and math.abs(am(30) - 2) < 0.25
+				and math.abs(am(10) - 5.6) < 1.2, ("зенит %.2f, 30° %.2f, 10° %.2f"):format(am(90), am(30), am(10)))
+			local noon, hor0, civ, astro = Light.lux(90), Light.lux(0), Light.lux(-6), Light.lux(-18)
+			check("люксы совпадают с небом", noon > 80000 and noon < 115000 and hor0 > 800 and hor0 < 2200
+				and civ > 50 and civ < 320 and astro > 0.2 and astro < 3.5,
+				("зенит %.0f, горизонт %.0f, сумерки %.0f, астрономические %.1f"):format(noon, hor0, civ, astro))
+			local warm, cold = Light.tint(0), Light.tint(70)
+			check("цвет солнца по Планку", warm.R > 0.94 and warm.B < warm.R and cold.B > 0.78 and cold.G > 0.78,
+				("у горизонта %.0f/%.0f, в зените %.0f/%.0f"):format(warm.R * 255, warm.B * 255, cold.R * 255, cold.B * 255))
+			local sky = Lit.OutdoorAmbient
+			local grade = Lit:FindFirstChildOfClass("ColorCorrectionEffect")
+			local grad = dark and dark:FindFirstChildOfClass("UIGradient")
+			check("кадр не проваливается в черноту", (sky.R + sky.G + sky.B) / 3 >= 0.045 and Lit.Ambient
+				and Lit.Brightness >= 0.33 and Lit.ExposureCompensation > -2.6 and Lit.ExposureCompensation < 4.7
+				and veil() > 0.96 and (if dark then dark.BackgroundTransparency :: any else 1) > 0.5
+				and (if grade then grade.Brightness < 0.4 else true),
+				("выдержка %.2f, солнце %.2f, небо %.2f, пелена %.2f, часы %.1f"):format(Lit.ExposureCompensation,
+					Lit.Brightness, (sky.R + sky.G + sky.B) / 3, veil(), Lit.ClockTime))
+			check("пелена собрана правильно", dark ~= nil and grad ~= nil and grad.Type.Name == "Radial"
+				and grad.Offset == Vector2.new(0.5, 0.5) and dark.Size.X.Scale > 1 and dark.Position.X.Scale < 0
+				and dark.BorderSizePixel == 0, ("рамка %.2f, центр %s"):format(dark and dark.Size.X.Scale or 0,
+					tostring(grad and grad.Offset)))
+		else
+			check("вспышка в лицо слепит", false, "нет модуля гранат")
+		end
+	end
+
 	-- поднять товарища
 	local friend = mate()
 	tested[friend] = true

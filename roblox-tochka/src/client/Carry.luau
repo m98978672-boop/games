@@ -171,6 +171,7 @@ function Carry.step(dt: number)
 			if not h.from then
 				h.from = h.root.CFrame * HOLD:Lerp(FRONT, h.front)
 				h.t = 0
+				h.tip = if h.front > 0.4 then (if math.random() < 0.5 then -0.7 else 0.7) else 0.24
 				local look = h.root.CFrame.LookVector
 				local params = RaycastParams.new()
 				params.FilterDescendantsInstances = { State.at("Characters"), FX.Folder }
@@ -192,10 +193,18 @@ function Carry.step(dt: number)
 					FX.dust(pos - Vector3.new(0, 2.8, 0))
 				end
 			end
-			local pose = Pose.solve({ down = 2 - 2 * h.front * (1 - k) ^ 2, back = 1, ready = 0, legL = 0.6 })
-			Ragdoll.place(body, CFrame.new(pos) * h.from.Rotation:Lerp(h.to.Rotation, k), pose, 0.6)
+			--[[
+				Тело в руках не выпрямляется: отпущенное, оно заваливается на бок и
+				оседает, а не стоит секунду столбом. Поза отпускается только вниз.
+			]]
+			local settle = math.min(1, h.t / 0.26) ^ 0.6
+			local down = math.max(2 * (1 - h.front), 2 * settle + (2 * (1 - h.front)) * (1 - settle))
+			local tip = (h.tip or 0) * math.min(1, h.t / 0.34) ^ 1.4
+			local pose = Pose.solve({ down = down, back = 1, ready = 0, legL = 0.6 + tip * 0.6 })
+			Ragdoll.place(body, CFrame.new(pos) * (h.from.Rotation:Lerp(h.to.Rotation, k) * CFrame.Angles(tip * 0.5, 0, tip)), pose, 0.6)
 			if h.t > 1.1 then
 				held[body] = nil
+				Ragdoll.wake(body) -- последние сантиметры до земли делает физика, а не кукла
 			end
 		end
 	end

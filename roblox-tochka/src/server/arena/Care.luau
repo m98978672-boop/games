@@ -276,6 +276,9 @@ local function stepUse(ent, now: number)
 			Damage.scare(mate, -0.35)
 		else
 			mate.out, mate.stable = nil, nil
+			if mate.hum then
+				mate.hum.PlatformStand = false -- ожил: ноги снова его
+			end
 			mark(mate, "Out", 0)
 			mark(mate, "Stable", false)
 			if mate.using then
@@ -420,7 +423,16 @@ function Care.settle(ent, load, tired: boolean?)
 		if body.alive and body.root then
 			body.root.CFrame = CFrame.new(at) * ent.root.CFrame.Rotation
 			body.root.AssemblyLinearVelocity = Vector3.zero
-			body.hum.PlatformStand = false
+			--[[
+				Без сознания тело не встаёт: позу держит анимация, а не Humanoid. Иначе
+				в кадр отпуска он успевает выпрямиться на ноги и только потом падает —
+				мёртвый (и потерявший сознание) так не делает.
+			]]
+			body.hum.PlatformStand = body.out ~= nil
+			if body.out ~= nil then
+				body.root.AssemblyLinearVelocity = Vector3.zero
+				body.root.AssemblyAngularVelocity = Vector3.zero
+			end
 			body.root.Massless = false
 			if load.start and (at - load.start).Magnitude > 25 and body.team == ent.team then
 				Care.carried(ent)

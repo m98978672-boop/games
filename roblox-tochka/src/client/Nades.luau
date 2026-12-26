@@ -5,6 +5,8 @@ local Net = require(Shared.Net)
 local Nade = require(Shared.Nade)
 local GunModels = require(Shared.GunModels)
 local Sounds = require(Shared.Sounds)
+local Config = require(Shared.Config)
+local Light = require(Shared.Light)
 local State = require(script.Parent.State)
 local UI = require(script.Parent.UI)
 local Audio = require(script.Parent.Audio)
@@ -154,12 +156,21 @@ function Nades.start()
 		end
 	end)
 	Net.on("Flash", function(power: number)
-		if State.alive then
-			blind = math.max(blind, math.clamp(power * 1.15, 0, 1.15))
-			blindFor = 1.2 + power * 3
-			Audio.stun(math.clamp(power, 0.2, 1))
+		if not State.alive then
+			return
 		end
-	end)
+		--[[
+		Фонить у самых глаз — это не «белый экран на секунду». Вспышка в 1-2 метрах
+		на десять порядков ярче неба: сетчатка выгорает целиком, первые полсекунды
+		человек не видит ничего, потом ещё несколько секунд разобрать можно не всё,
+		и долго мешает пятно. Поэтому: белая пелена глаза, длинная слепота и остаток.
+		]]
+		local full = power * power -- вблизи зависимость квадратичная: половина дистанции — четверть слепоты
+		blind = math.max(blind, math.clamp(0.35 + full * 1.25, 0, 1.6))
+		blindFor = 2.5 + power * 9
+		Light.glare(0.5 + power * Config.Eye.Flash)
+		Audio.stun(math.clamp(0.35 + power, 0.2, 1.4))
+end)
 	State.Spawned:Connect(function()
 		blind = 0
 	end)

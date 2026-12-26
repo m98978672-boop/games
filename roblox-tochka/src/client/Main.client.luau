@@ -410,7 +410,7 @@ State.start()
 
 local gloom = RaycastParams.new()
 gloom.FilterType = Enum.RaycastFilterType.Exclude
-local function seen(map: any, k: number): (number, number)
+local function seen(): (number, number)
 	local camera = workspace.CurrentCamera
 	if not camera then
 		return 0, 0
@@ -429,17 +429,19 @@ local function seen(map: any, k: number): (number, number)
 		end
 		gloom.FilterDescendantsInstances = skip
 	end
-	local night = Light.gloom(map.Light.ClockTime, k) * Config.Night.Look
-	local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 20, 0), gloom)
-	local shade = if roof then 0.3 else 1 -- под перекрытием темно даже в полдень
-	local lamp = Lights.around()
-	-- темно ли вообще и ночь ли: глаз светлеет от первого, цвет пропадает от второго
-	return math.clamp(1 - ((1 - night) * shade + lamp * 0.55), 0, 1), night
+	--[[
+		От глаза нужно только одно: закрыто ли небо. Сумерки, ночь и цвет солнца Light
+		считает сам по часам карты — через высоту солнца, массу воздуха и люксы.
+	]]
+	local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 22, 0), gloom)
+	local sky = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 70, 0), gloom)
+	local blocked = if roof then (if sky then 1 else 0.84) else 0 -- одна плита пропускает часть неба
+	return blocked, Lights.around()
 end
 
 -- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
 local lit: string? = nil
-local litK, litAt = 0, 0
+local litK, litAt, skyAt = 0, 0, 0
 local function stepLight()
 	local id = if State.menu then "" else State.match:GetAttribute("Map") or ""
 	local map = Maps.get(id)
@@ -449,18 +451,22 @@ local function stepLight()
 		lit, litK, litAt = id, k, os.clock() + 0.25
 		Light.apply(map and map.Light, if map then k else nil)
 		Light.eye(UI.gui())
-		local d, n = 0, 0
-		if map then
-			d, n = seen(map, k)
-		end
-		Light.watch(d, n)
+	end
+	--[[
+		А небо над головой смотрим часто: зашёл под перекрытие — глаз темнеет сразу,
+		вышел на свет — привыкает по своим часам. Два луча шесть раз в секунду стоят
+		дешевле, чем один пересчёт теней.
+	]]
+	if map and os.clock() > skyAt then
+		skyAt = os.clock() + 0.16
+		local blocked, lamp = seen()
+		Light.watch(blocked, lamp)
 	end
 end
 
 --[[
-	Насколько темно вокруг глаз, как их понимает человек: ночь карты, крыша над
-	головой и свет ближайшей лампы. Привыкание к темноте и белизна после вспышки
-	считает уже сам Light.
+	Что видит глаз: закрыто ли небо перекрытием и сколько рядом горящей лампы.
+	Дальше всё делает Light — по люксам, экспозиции и логарифму привыкания.
 ]]
 
 -- Суставы ставим перед физикой, иначе поза отстанет на кадр
