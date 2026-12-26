@@ -3,15 +3,131 @@
   "generatedAt": "2026-11-18T00:00:00.000Z",
   "chunkSize": 262144,
   "stats": {
-    "games": 241,
-    "storefront": 25,
+    "games": 242,
+    "storefront": 26,
     "collection": 216,
-    "files": 3238,
-    "totalBytes": 121535196,
-    "chunks": 664,
+    "files": 3257,
+    "totalBytes": 125008000,
+    "chunks": 678,
     "blockedFiles": 6
   },
   "games": [
+    {
+      "gameId": "transport-tycoon-roblox",
+      "title": "ТРАНСПОРТНЫЙ ТАЙКУН",
+      "subtitle": "Грузоперевозки между городами: от ГАЗели до штаб-квартиры",
+      "accent": "#f2b544",
+      "version": "v1.0",
+      "play": "transport-tycoon-roblox/index.html",
+      "cover": "transport-tycoon-roblox/cover.svg",
+      "dir": "transport-tycoon-roblox",
+      "infoHash": "f59071472462aa208bd3250379e29d9568a25e72cae19e60fb404f2d5daad09e",
+      "totalSize": 3472804,
+      "chunkSize": 262144,
+      "chunkCount": 14,
+      "fileCount": 19,
+      "files": [
+        {
+          "path": "cover.svg",
+          "size": 5251,
+          "sha256": "6be9bc4e1a174844c837f70a5e246e8246d3531372ad9b1ac61b8627520d1dd8"
+        },
+        {
+          "path": "data.js",
+          "size": 26160,
+          "sha256": "54567da800074cc56534177ece532066ff83b5d9c1e6298c1e5d50cce178e385"
+        },
+        {
+          "path": "game.js",
+          "size": 137940,
+          "sha256": "4fb7ff7adb723cd1ecae219a46515d08e9bb7597d31709c06be8836c1881985c"
+        },
+        {
+          "path": "index.html",
+          "size": 5402,
+          "sha256": "4cf3b72fc4073fa31034b4e3f7bbea9c5de230a6ed3175858a528ff4d0a7d433"
+        },
+        {
+          "path": "package.json",
+          "size": 531,
+          "sha256": "c466072d433a33785b03953b61eb2c061eb41d2f40538a6575d24d4cb1a8fd89"
+        },
+        {
+          "path": "roblox/BUILD_IN_STUDIO.lua",
+          "size": 151144,
+          "sha256": "8feaffdb37e6a69023c433dc6bddfcb10bda42224178ca75f1e14965a1895864"
+        },
+        {
+          "path": "roblox/TransportTycoonBuilder.plugin.lua",
+          "size": 150903,
+          "sha256": "cede72bafac385b55baeae3f9abe7b05eefafdf5d64a6711a9bcf580865b07d9"
+        },
+        {
+          "path": "roblox/default.project.json",
+          "size": 597,
+          "sha256": "99160ba8e4d461e723e8b94075b192ddd490c54ad0fb4447dfa2e618c0979f24"
+        },
+        {
+          "path": "roblox/models/TransportTycoonPack.rbxmx",
+          "size": 2040147,
+          "sha256": "6a431a53d9f4dbf61a6656385710e937fd498ccf07bb2412f20881122ae5401d"
+        },
+        {
+          "path": "roblox/src/client/Controller.client.luau",
+          "size": 25608,
+          "sha256": "c3c4e4b33dd391f6f5c9e554ad8bc3808266958bc3d842d6db83c4ba42b89321"
+        },
+        {
+          "path": "roblox/src/server/GameServer.server.luau",
+          "size": 32600,
+          "sha256": "60249de18c70106a4723bb022b848c9970c260129ea2e07ccb33e16a73e73d7f"
+        },
+        {
+          "path": "roblox/src/server/modules/Builder.luau",
+          "size": 54598,
+          "sha256": "a9b166df60807032c9d1db4b0a36b01d0a96b025b3d900b1c52c3f29f00ad3c4"
+        },
+        {
+          "path": "roblox/src/server/templates/CitizenAnim.server.luau",
+          "size": 3622,
+          "sha256": "2b7508e239cc4b3fd14529dec1e41ce8f03e9780a932fc2cba1f0a20a9a4f3b7"
+        },
+        {
+          "path": "roblox/src/server/templates/TrailerTow.server.luau",
+          "size": 3006,
+          "sha256": "18d792cb3748a2de6409af8d24af54534f1e13d145c9bc5c35f157770b3672d9"
+        },
+        {
+          "path": "roblox/src/server/templates/VehicleDrive.server.luau",
+          "size": 5193,
+          "sha256": "b2f0db4f97752e436d784c713f272abd059c244db80f22376e061708096b1c0b"
+        },
+        {
+          "path": "roblox/src/shared/Catalog.luau",
+          "size": 49231,
+          "sha256": "db152acfb6da5598a5171242fcace423408f02ffd6fbcfe1c5532461350c1021"
+        },
+        {
+          "path": "style.css",
+          "size": 10531,
+          "sha256": "747f83b44c43b7d304b271d4dcd66f88c8731fe7aecd62cc30fd2b126cc6dc39"
+        },
+        {
+          "path": "tools/gen-roblox.mjs",
+          "size": 27474,
+          "sha256": "a4a88a5392eb6b173661f8736e08b12bab44c139dc68c0406462f0f93ab3e0a8"
+        },
+        {
+          "path": "vendor/three.min.js",
+          "size": 742866,
+          "sha256": "0fed30c6bdfe79c1272c478dd2194e5f37fb91fb7b4607ddcfbb6a1b8a5b3988"
+        }
+      ],
+      "blocked": [],
+      "blockedCount": 0,
+      "blockedBytes": 0,
+      "addedAt": "2026-11-18T00:00:00.000Z"
+    },
     {
       "gameId": "jackal-island",
       "title": "ОСТРОВ ШАКАЛОВ",

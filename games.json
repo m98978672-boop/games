@@ -160,6 +160,29 @@
         "воксели"
       ],
       "description_en": "A first-person voxel survival shooter: your boat wrecks on an island ruled by bandits. Gather resources, craft ammo, fight off raids and storm the chieftain's fort. An 8-chapter story with two endings. Desktop only; in Russian."
+    },
+    {
+      "id": "transport-tycoon-roblox",
+      "title": "Транспортный Тайкун",
+      "genre": "tycoon",
+      "added": "2026-12",
+      "status": "в каталоге",
+      "cover": "transport-tycoon-roblox/cover.svg",
+      "url": "transport-tycoon-roblox/",
+      "description": "3D-тайкун транспортной компании: большая карта на 6 городов, заказы между городами, 112 машин (грузовики, пикапы, Газели, легковые), 48 граждан R15, грузы, прицепы, колёса и апгрейды офиса. Браузерное превью плюс полный проект для Roblox Studio (Luau).",
+      "authors": [
+        "Games"
+      ],
+      "tags": [
+        "3D",
+        "тайкун",
+        "грузоперевозки",
+        "труки",
+        "roblox",
+        "мультиплеер",
+        "города"
+      ],
+      "description_en": "A 3D transport-company tycoon: a big map with 6 cities, inter-city delivery orders, 112 vehicles (trucks, pickups, vans, cars), 48 R15 citizens, cargo, trailers, wheels and office upgrades. Playable browser preview plus a full Roblox Studio project in Luau."
     }
   ]
 }

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Транспортный Тайкун — Roblox-карта в браузере: грузоперевозки между городами</title>
+<meta name="description" content="Большая карта на 6 городов, 112 машин, 48 жителей R15, грузы, прицепы, колёса и апгрейды офиса. Браузерное 3D-превью роблокс-тайкуна транспортной компании: бегайте персонажем, садитесь за руль, возите заказы между городами. Плюс полный код для Roblox Studio (Luau + модель-пак).">
+<meta name="theme-color" content="#0e141b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Транспортный Тайкун — доставляй грузы между городами">
+<meta property="og:description" content="112 машин · 48 граждан R15 · 20 грузов · прицепы, колёса, аксессуары и офис. Играйте в браузере и собирайте ту же карту в Roblox Studio.">
+<meta property="og:image" content="cover.svg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e141b'/%3E%3Cpath d='M4 21h15v-6H6l2-5h11l2 6' fill='%23f2b544'/%3E%3Ccircle cx='9' cy='23' r='3' fill='%23e8e8e6'/%3E%3Ccircle cx='19' cy='23' r='3' fill='%23e8e8e6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=1">
+<script src="../shared/engine.js"></script>
+</head>
+<body>
+<div id="app" aria-label="3D игра Транспортный Тайкун"></div>
+
+<!-- Верхняя панель -->
+<header class="topbar">
+  <a class="brand" href="../index.html" title="Все игры MiniForge">
+    <span class="logo">ТТ</span>
+    <span class="brand-text"><b>ТРАНСПОРТНЫЙ ТАЙКУН</b><i>роблокс-карта · грузоперевозки</i></span>
+  </a>
+  <div class="top-stats">
+    <div class="stat money"><span>Касса</span><b id="hud-money">—</b></div>
+    <div class="stat"><span>Репутация</span><b id="hud-rep">0</b></div>
+    <div class="stat"><span>Уровень</span><b id="hud-level">1</b></div>
+    <div class="stat online"><span>Онлайн</span><b id="hud-online">1</b></div>
+  </div>
+  <div class="engine-hud-slot" data-engine-badge></div>
+</header>
+
+<!-- Трекер заказа -->
+<div id="order-tracker" class="hidden">
+  <div class="ot-title" id="ot-title">Заказ</div>
+  <div class="ot-line" id="ot-line">—</div>
+  <div class="ot-bar"><i id="ot-bar-fill"></i></div>
+</div>
+
+<!-- Мини-карта -->
+<div id="minimap-box">
+  <canvas id="minimap" width="170" height="170" aria-label="Мини-карта"></canvas>
+  <div id="mm-coords">Волжск</div>
+</div>
+
+<!-- Панель спидометра -->
+<div id="dashboard" class="hidden">
+  <div class="dash-speed"><b id="dash-kmh">0</b><span>км/ч</span></div>
+  <div class="dash-gauges">
+    <label>Топливо <b id="dash-fuel-num">—</b></label>
+    <div class="gauge"><i id="dash-fuel-fill"></i></div>
+    <label>Состояние <b id="dash-dmg-num">—</b></label>
+    <div class="gauge dmg"><i id="dash-dmg-fill"></i></div>
+  </div>
+  <div class="dash-gear" id="dash-gear">P</div>
+</div>
+
+<!-- Подсказка действия -->
+<div id="hint" class="hidden"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<!-- Нижняя панель действий -->
+<nav id="actionbar">
+  <button data-panel="orders" class="abtn">📋 Заказы <kbd id="badge-orders"></kbd></button>
+  <button data-panel="salon" class="abtn">🚗 Салон</button>
+  <button data-panel="garage" class="abtn">🔧 Гараж</button>
+  <button data-panel="tuning" class="abtn">🛞 Тюнинг</button>
+  <button data-panel="office" class="abtn">🏢 Офис</button>
+  <button id="btn-enter" class="abtn accent">🚪 Сесть за руль <kbd>E</kbd></button>
+  <button id="btn-mode" class="abtn">🎥 Камера: персонаж <kbd>C</kbd></button>
+  <button data-panel="help" class="abtn">❔ Помощь</button>
+</nav>
+
+<!-- Панели -->
+<section id="panel" class="hidden" role="dialog" aria-modal="false">
+  <div class="panel-head">
+    <h2 id="panel-title">Панель</h2>
+    <div id="panel-tools"></div>
+    <button id="panel-close" aria-label="Закрыть">✕</button>
+  </div>
+  <div id="panel-body"></div>
+</section>
+
+<!-- Мобильное управление -->
+<div id="touch-ui" class="hidden">
+  <div id="joystick"><i id="joy-knob"></i></div>
+  <div class="touch-btns">
+    <button id="t-interact" class="tbtn big">E</button>
+    <button id="t-gas" class="tbtn">ГАЗ</button>
+    <button id="t-brake" class="tbtn">ТОРМОЗ</button>
+    <button id="t-jump" class="tbtn">ПРЫЖОК</button>
+  </div>
+</div>
+
+<div id="loading">Собираем карту, машины и граждан…</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="data.js"></script>
+<script src="game.js"></script>
+<script src="../shared/engine-bootstrap.js" defer></script>
+</body>
+</html>

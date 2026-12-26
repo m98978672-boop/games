@@ -1,0 +1,32 @@
+{
+  "name": "TransportTycoon",
+  "tree": {
+    "$className": "DataModel",
+
+    "ReplicatedStorage": {
+      "TT_Shared": {
+        "$path": "src/shared"
+      }
+    },
+
+    "ServerScriptService": {
+      "TT_Modules": {
+        "$path": "src/server/modules"
+      },
+      "TT_Templates": {
+        "$path": "src/server/templates"
+      },
+      "TT_GameServer": {
+        "$path": "src/server/GameServer.server.luau"
+      }
+    },
+
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "TT_Client": {
+          "$path": "src/client/Controller.client.luau"
+        }
+      }
+    }
+  }
+}

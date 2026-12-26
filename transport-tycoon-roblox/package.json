@@ -1,0 +1,10 @@
+{
+  "name": "transport-tycoon-roblox",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Транспортный тайкун: большая карта на 6 городов, 112 машин, 48 граждан R15, грузы/прицепы/колёса/офис. Браузерное 3D-превью (Three.js) + полный проект для Roblox Studio (Luau, Rojo, BUILD_IN_STUDIO.lua, модель-пак rbxmx).",
+  "scripts": {
+    "test": "node tests/smoke.mjs",
+    "gen": "node tools/gen-roblox.mjs"
+  }
+}
