@@ -26,7 +26,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
 
       - name: Build plugin (Maven)
         working-directory: nexcoin/server-plugin
@@ -39,7 +38,7 @@ jobs:
             echo "mvn not found — installing Maven"
             sudo apt-get update -q && sudo apt-get install -y -q maven
           fi
-          mvn -B package > build.log 2>&1
+          mvn -B -e -Dstyle.color=never package > build.log 2>&1
           code=$?
           tail -120 build.log 2>/dev/null || echo "(no build.log)"
           if [ "$code" -ne 0 ]; then
