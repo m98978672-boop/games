@@ -6,16 +6,57 @@ local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 
 --[[
-	Доска ошибок. Раньше сорванный модуль выглядел как «пропало меню»: пустое
-	небо и ни одной подсказки. Здесь первые три ошибки игры печатаются прямо на
-	экране — вместе с именем скрипта. Доска ставится до загрузки модулей и сама
-	по себе не может мешать игре: при отсутствии ошибок на экране ничего нет.
+	Доска запуска. Пустой экран без интерфейса — это либо сорванный модуль, либо
+	застрявший require. Output не всегда под рукой, поэтому текущий шаг запуска
+	пишется маленькой серой строкой вниз экрана, а первые три необработанные
+	ошибки игры — красной плашкой сверху. Всё обёрнуто в pcall: доска не может
+	ни сломать запуск, ни остаться на экране, если интерфейс поднялся.
 --]]
+local bootLine
+local function step(name)
+	print("[точка] " .. name)
+	if bootLine then
+		pcall(function()
+			bootLine.Text = "запуск: " .. name
+		end)
+	end
+end
+
+local guiParent
+pcall(function()
+	local me = Players.LocalPlayer
+	if me then
+		guiParent = me:WaitForChild("PlayerGui", 5)
+	end
+end)
+if guiParent then
+	pcall(function()
+		local gui = Instance.new("ScreenGui")
+		gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.IgnoreGuiInset = "BootTrace", 99, false, true
+		local line = Instance.new("TextLabel")
+		line.Size = UDim2.fromScale(0.5, 0)
+		line.AutomaticSize = Enum.AutomaticSize.Y
+		line.Position = UDim2.fromScale(0.01, 0.95)
+		line.BackgroundColor3 = Color3.fromRGB(12, 14, 16)
+		line.BackgroundTransparency = 0.35
+		line.BorderSizePixel = 0
+		line.Font = Enum.Font.SourceSans
+		line.TextSize = 15
+		line.TextXAlignment = Enum.TextXAlignment.Left
+		line.TextColor3 = Color3.fromRGB(158, 166, 174)
+		line.TextWrapped = true
+		line.Text = "запуск: требую модули"
+		line.Parent = gui
+		gui.Parent = guiParent
+		bootLine = line
+	end)
+end
+
 task.spawn(function()
 	local seen, shown = {}, 0
 	local function tell(message, source)
 		local text = tostring(message or "?")
-		if seen[text] or shown >= 3 then
+		if seen[text] or shown >= 3 or not guiParent then
 			return
 		end
 		seen[text], shown = true, shown + 1
@@ -41,7 +82,7 @@ task.spawn(function()
 			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 			pad.Parent = note
 			note.Parent = gui
-			gui.Parent = Players:WaitForChild("LocalPlayer"):WaitForChild("PlayerGui")
+			gui.Parent = guiParent
 		end)
 	end
 	local okSinks, sinks = pcall(function()
@@ -80,12 +121,20 @@ local Client = script.Parent
 local State = require(Client:WaitForChild("State"))
 local UI = require(Client:WaitForChild("UI"))
 local Audio = require(Client:WaitForChild("Audio"))
+step("требую FX")
 local FX = require(Client:WaitForChild("FX"))
+step("FX загружен")
+step("требую Tracers")
 local Tracers = require(Client:WaitForChild("Tracers"))
+step("Tracers загружен")
+step("требую Ragdoll")
 local Ragdoll = require(Client:WaitForChild("Ragdoll"))
+step("Ragdoll загружен")
 local Characters = require(Client:WaitForChild("Characters"))
 local Cam = require(Client:WaitForChild("Cam"))
+step("требую ViewModel")
 local ViewModel = require(Client:WaitForChild("ViewModel"))
+step("ViewModel загружен")
 local Gun = require(Client:WaitForChild("Gun"))
 local Movement = require(Client:WaitForChild("Movement"))
 local BodyCam = require(Client:WaitForChild("BodyCam"))
@@ -95,11 +144,16 @@ local Buy = require(Client:WaitForChild("Buy"))
 local QuickChat = require(Client:WaitForChild("QuickChat"))
 local Weather = require(Client:WaitForChild("Weather"))
 local Drone = require(Client:WaitForChild("Drone"))
+step("требую Lights")
 local Lights = require(Client:WaitForChild("Lights"))
+step("Lights загружен")
+step("требую остальные модули")
 local Touch = require(Client:WaitForChild("Touch"))
 local Guard = require(Client:WaitForChild("Guard"))
 local Nades = require(Client:WaitForChild("Nades"))
+step("требую Carry")
 local Carry = require(Client:WaitForChild("Carry"))
+step("Carry загружен")
 local Yield = require(Client:WaitForChild("Yield"))
 local Poll = require(Client:WaitForChild("Poll"))
 local Tutor = require(Client:WaitForChild("Tutor"))
@@ -113,10 +167,13 @@ local Shine = require(Client:WaitForChild("Shine"))
 local Water = require(Client:WaitForChild("Water"))
 local Remains = require(Client:WaitForChild("Remains"))
 local Heap = require(Client:WaitForChild("Heap"))
+step("требую Torch")
 local Torch = require(Client:WaitForChild("Torch"))
+step("Torch загружен")
 local Glow = require(Client:WaitForChild("Glow"))
 local Radio = require(Client:WaitForChild("Radio"))
 local Caller = require(Client:WaitForChild("Caller"))
+step("модули требуются полностью")
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -458,7 +515,16 @@ Gun.start()
 Movement.start()
 BodyCam.start()
 HUD.start()
+step("открываю меню")
 Menu.start()
+step("меню запущено")
+task.delay(4, function()
+	if bootLine then
+		pcall(function()
+			bootLine.Parent = nil
+		end)
+	end
+end)
 Buy.start()
 QuickChat.start()
 Touch.start(actions)
