@@ -145,7 +145,7 @@ export function Dealer({ s, act, busy, picked, onPicked, lang }: PanelProps & { 
         {list.slice(0, n).map((x) => (
           <button key={x.id} onClick={(e) => { onPicked(x.id); e.currentTarget.closest(".scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }}
             className={`overflow-hidden rounded-lg text-left transition ${x.id === picked ? "bg-[#e9f1ea] shadow-[0_2px_8px_rgba(0,0,0,.15)] ring-2 ring-green" : "bg-white ring-1 ring-line hover:shadow-[0_2px_8px_rgba(0,0,0,.12)]"}`}>
-            <img src={thumbURL(x.id)} alt={x.name} loading="lazy" className="h-24 w-full object-cover" style={{ background: "linear-gradient(160deg,#dfe9e1,#b7cdc0)" }} />
+            <img src={thumbURL(x.id)} alt={x.name} loading="lazy" className="aspect-[7/4] w-full object-contain" style={{ background: "linear-gradient(160deg,#dfe9e1,#b7cdc0)" }} />
             <span className="block p-2">
               <span className="block truncate text-sm font-medium">{x.name}</span>
               <span className="block truncate text-xs text-mute">{x.body.name} · {tons(x.cap, lang)}</span>

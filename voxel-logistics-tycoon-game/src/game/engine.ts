@@ -656,7 +656,7 @@ export class Engine {
     // звук: гул двигателя, клаксон (B), сигнал заднего хода
     const drv = this.mode === "drive" && !!this.me && !this.fx;
     const thr = drv && (this.keys.has("KeyW") || this.keys.has("ArrowUp") || this.input.gas > 0) ? 1 : drv && this.drive.v > 0.5 ? 0.4 : 0;
-    sfx.engine(drv ? Math.abs(this.drive.v) : 0, thr, drv);
+    sfx.engine(drv ? this.drive.v : 0, thr, drv);
     sfx.horn(drv && this.keys.has("KeyB"));
     if (drv && this.drive.v < -0.5) { this.revT -= dt; if (this.revT <= 0) { this.revT = 0.75; sfx.reverseBeep(); } } else this.revT = 0.4;
     if ((this.hudT -= dt) <= 0) { this.hudT = 0.12; this.emitHud(); }

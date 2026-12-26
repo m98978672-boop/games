@@ -5,9 +5,20 @@ class SoundEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private engOsc: OscillatorNode | null = null;
+  private engOsc2: OscillatorNode | null = null;
   private engSub: OscillatorNode | null = null;
+  private engShaper: WaveShaperNode | null = null;
   private engGain: GainNode | null = null;
   private engFilter: BiquadFilterNode | null = null;
+  private engNoiseGain: GainNode | null = null;
+  private engNoiseFilter: BiquadFilterNode | null = null;
+  private engTurbo: OscillatorNode | null = null;
+  private engTurboGain: GainNode | null = null;
+  private engGear = 1;
+  private engRpm = 700;
+  private engThr = 0;
+  private engShift = 0;
+  private engLastT = 0;
   private hornNodes: OscillatorNode[] = [];
   private lastEngine = -1;
   muted = false;
@@ -67,31 +78,95 @@ class SoundEngine {
     src.start(t0);
   }
 
-  /** Гул двигателя: speed — м/с, rpm — нагрузка газом 0..1, on — за рулём */
-  engine(speed: number, rpm: number, on: boolean) {
+  /** Дизельный двигатель: speed — м/с со знаком, thr — газ 0..1, on — за рулём.
+   *  Модель: обороты с передачами и переключениями, основная частота вспышек
+   *  6-цилиндрового 4-тактного дизеля (rpm/60*3), гармоники через waveshaper+ФНЧ,
+   *  шум выхлопа/воздуха и слабый свист турбины под нагрузкой. */
+  engine(speed: number, thr: number, on: boolean) {
     const ctx = this.ensure(); if (!ctx || !this.master) return;
     const t = ctx.currentTime;
     if (!on || this.muted) {
-      if (this.engGain) this.engGain.gain.setTargetAtTime(0, t, 0.1);
+      if (this.engGain) this.engGain.gain.setTargetAtTime(0, t, 0.09);
+      this.engLastT = t;
       return;
     }
     if (!this.engOsc) {
-      this.engOsc = ctx.createOscillator(); this.engOsc.type = "sawtooth";
-      this.engSub = ctx.createOscillator(); this.engSub.type = "square";
-      this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = "lowpass"; this.engFilter.frequency.value = 380; this.engFilter.Q.value = 2;
+      // периодическая волна с затухающими гармониками — мягче голой пилы
+      const re = new Float32Array(18), im = new Float32Array(18);
+      for (let k = 1; k < 18; k++) { const a = 1 / Math.pow(k, 0.85); re[k] = 0; im[k] = -a; }
+      const wave = ctx.createPeriodicWave(re, im);
+      const g1 = ctx.createGain(); g1.gain.value = 0.55;
+      const g2 = ctx.createGain(); g2.gain.value = 0.16;
+      const gSub = ctx.createGain(); gSub.gain.value = 0.5;
+      this.engOsc = ctx.createOscillator(); this.engOsc.setPeriodicWave(wave);
+      this.engOsc2 = ctx.createOscillator(); this.engOsc2.type = "sawtooth";
+      this.engSub = ctx.createOscillator(); this.engSub.type = "sine";
+      this.engShaper = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; curve[i] = Math.tanh(2.1 * x) / Math.tanh(2.1 * 0.72); }
+      this.engShaper.curve = curve;
+      this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = "lowpass"; this.engFilter.frequency.value = 320; this.engFilter.Q.value = 0.7;
       this.engGain = ctx.createGain(); this.engGain.gain.value = 0;
-      this.engOsc.connect(this.engFilter); this.engSub.connect(this.engFilter);
-      this.engFilter.connect(this.engGain); this.engGain.connect(this.master);
-      this.engOsc.start(); this.engSub.start();
+      this.engOsc.connect(g1); g1.connect(this.engShaper);
+      this.engOsc2.connect(g2); g2.connect(this.engShaper);
+      this.engSub.connect(gSub); gSub.connect(this.engShaper);
+      this.engShaper.connect(this.engFilter); this.engFilter.connect(this.engGain); this.engGain.connect(this.master);
+      // шум выхлопа/воздуха — зацикленный буфер через полосовой фильтр
+      const nlen = ctx.sampleRate * 2;
+      const nbuf = ctx.createBuffer(1, nlen, ctx.sampleRate);
+      const nd = nbuf.getChannelData(0);
+      for (let i = 0; i < nlen; i++) nd[i] = Math.random() * 2 - 1;
+      const nsrc = ctx.createBufferSource(); nsrc.buffer = nbuf; nsrc.loop = true;
+      this.engNoiseFilter = ctx.createBiquadFilter(); this.engNoiseFilter.type = "bandpass"; this.engNoiseFilter.frequency.value = 420; this.engNoiseFilter.Q.value = 0.8;
+      this.engNoiseGain = ctx.createGain(); this.engNoiseGain.gain.value = 0.015;
+      nsrc.connect(this.engNoiseFilter); this.engNoiseFilter.connect(this.engNoiseGain); this.engNoiseGain.connect(this.engGain);
+      nsrc.start();
+      // турбина: тонкий свист только под нагрузкой на высоких оборотах
+      this.engTurbo = ctx.createOscillator(); this.engTurbo.type = "sine"; this.engTurbo.frequency.value = 1400;
+      this.engTurboGain = ctx.createGain(); this.engTurboGain.gain.value = 0;
+      this.engTurbo.connect(this.engTurboGain); this.engTurboGain.connect(this.engGain);
+      this.engOsc.start(); this.engOsc2.start(); this.engSub.start(); this.engTurbo.start();
+      this.engGear = 1; this.engRpm = 640; this.engThr = 0; this.engShift = 0; this.engLastT = t; this.lastEngine = -1;
     }
-    const f = 42 + Math.abs(speed) * 5.5 + rpm * 26;
-    if (Math.abs(f - this.lastEngine) > 1.5) {
+    const dt = Math.min(0.05, Math.max(0.004, this.engLastT ? t - this.engLastT : 0.016));
+    this.engLastT = t;
+    const thrC = Math.max(0, Math.min(1, thr));
+    this.engThr += (thrC - this.engThr) * (1 - Math.exp(-dt * 7));
+    // передачи по скорости (верхние границы, м/с) с гистерезисом на понижение
+    const tops = [3.2, 6.8, 11.5, 16.5, 22.5, 29.5, 38];
+    const sp = Math.min(Math.abs(speed), 42);
+    const reverse = speed < -0.3;
+    let gear = this.engGear;
+    while (gear < 7 && sp > tops[gear - 1]) gear++;
+    while (gear > 1 && sp < tops[gear - 2] * 0.62) gear--;
+    if (reverse) gear = Math.min(gear, 2);
+    if (gear !== this.engGear) { this.engGear = gear; this.engShift = 0.18; }
+    this.engShift = Math.max(0, this.engShift - dt);
+    const prevTop = gear === 1 ? 0 : tops[gear - 2];
+    const frac = Math.max(0, Math.min(1, (sp - prevTop) / Math.max(0.1, tops[gear - 1] - prevTop)));
+    let target: number;
+    if (sp < 0.35) target = 700 + this.engThr * 260; // холостые + подгазовка на месте
+    else target = 1220 + frac * 1280 + this.engThr * 160 * (1 - frac);
+    if (reverse) target = Math.min(target, 1900);
+    const rate = target > this.engRpm ? 3.0 : 2.4;
+    this.engRpm += (target - this.engRpm) * (1 - Math.exp(-dt * rate));
+    const rpmNorm = Math.max(0, Math.min(1, (this.engRpm - 700) / 1900));
+    const wobble = Math.sin(t * 9.1) * 13 * (1 - rpmNorm) + Math.sin(t * 23.7) * 4; // лёгкая «лохматость» холостых
+    const f = Math.max(18, (this.engRpm + wobble) * 0.05); // 6 цил., 4 такта: вспышек 3 за оборот
+    if (Math.abs(f - this.lastEngine) > 0.6) {
       this.lastEngine = f;
-      this.engOsc!.frequency.setTargetAtTime(f, t, 0.08);
-      this.engSub!.frequency.setTargetAtTime(f / 2, t, 0.08);
-      this.engFilter!.frequency.setTargetAtTime(280 + Math.abs(speed) * 22 + rpm * 260, t, 0.1);
+      this.engOsc!.frequency.setTargetAtTime(f, t, 0.045);
+      this.engOsc2!.frequency.setTargetAtTime(f * 1.005, t, 0.045);
+      this.engSub!.frequency.setTargetAtTime(f / 2, t, 0.045);
+      this.engFilter!.frequency.setTargetAtTime(260 + rpmNorm * 950 + this.engThr * 420, t, 0.07);
+      this.engNoiseFilter!.frequency.setTargetAtTime(380 + rpmNorm * 1100 + this.engThr * 450, t, 0.07);
+      this.engTurbo!.frequency.setTargetAtTime(900 + rpmNorm * 2600 + this.engThr * 600, t, 0.09);
     }
-    this.engGain!.gain.setTargetAtTime(0.028 + rpm * 0.03 + Math.min(0.03, Math.abs(speed) * 0.001), t, 0.1);
+    const dip = this.engShift > 0 ? 0.55 + 0.45 * (1 - this.engShift / 0.18) : 1; // провал при переключении
+    this.engGain!.gain.setTargetAtTime((0.034 + this.engThr * 0.07 + rpmNorm * 0.042) * dip, t, 0.08);
+    this.engNoiseGain!.gain.setTargetAtTime((0.012 + this.engThr * 0.045 + rpmNorm * 0.024) * dip, t, 0.1);
+    const turbo = this.engThr > 0.7 && rpmNorm > 0.55 ? (rpmNorm - 0.55) * 0.02 * this.engThr : 0;
+    this.engTurboGain!.gain.setTargetAtTime(turbo * dip, t, 0.12);
   }
 
   horn(on: boolean) {
