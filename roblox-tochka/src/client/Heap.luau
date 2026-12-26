@@ -75,6 +75,17 @@ function Heap.gather()
 		return
 	end
 	local spot = grave - Vector3.new(0, 4, 0)
+	-- Гору складывают от пола, а не от отметки рва: ниже первого ряда тела
+	-- ложились в грунт, и первый же выстрел по такому телу выталкивал его
+	-- из-под земли на пару десятков studs/с.
+	local probe = RaycastParams.new()
+	probe.FilterType = Enum.RaycastFilterType.Exclude
+	probe.FilterDescendantsInstances = { FX.Folder }
+	probe.CollisionGroup = "Debris"
+	local hit = workspace:Raycast(grave + Vector3.yAxis * 6, Vector3.yAxis * -60, probe)
+	if hit then
+		spot = Vector3.new(grave.X, hit.Position.Y + 0.2, grave.Z)
+	end
 	for _, body in table.clone(Ragdoll.bodies) do
 		if body.Parent then
 			total += 1

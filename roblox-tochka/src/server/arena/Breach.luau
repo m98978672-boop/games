@@ -44,6 +44,8 @@ local SOUND = { Stereo = true, MusicBox = true }
 local rng = Random.new()
 local info: { [BasePart]: any } = {}
 local banks: { any } = {}
+-- мелкие детали карты: корпус ящика, его обода, днища бочек — всё, что не стена
+local loose: { BasePart } = {}
 local pieces = 0
 local source: Instance? = nil
 local busyAt = 0
@@ -111,12 +113,79 @@ function Breach.add(part: BasePart)
 	elseif long <= 9 then
 		local bulk = (part.Size.X * part.Size.Y * part.Size.Z) ^ (1 / 3)
 		info[part] = { d = 0, hp = TOUGH[kind][1] * math.clamp(bulk * 0.6, 0.3, 3), kind = kind }
+		table.insert(loose, part)
+	end
+end
+
+--[[
+	Ящик — это три детали: корпус и два обода; бочка — корпус и два днища
+	(tools/builder.luau). Если выбить только корпус, обода повиснут в воздухе,
+	а выстрел в обод ни к чему не ведёт. После сканирования деталь, чей центр
+	попал внутрь другой, большей, записывается к ней в связку: держатся вместе,
+	падают вместе.
+]]
+local function box(p: Vector3): (number, number, number)
+	return math.floor(p.X / 6), math.floor(p.Y / 6), math.floor(p.Z / 6)
+end
+
+local function mark(p: Vector3): string
+	local x, y, z = box(p)
+	return x .. ":" .. y .. ":" .. z
+end
+
+local function bundle()
+	local grid: { [string]: { BasePart } } = {}
+	for _, p in loose do
+		local s = p.Size * 0.5
+		local c = p.Position
+		-- деталь занимает все ячейки, до которых дотягивается её коробка
+		for ix = math.floor((c.X - s.X) / 6), math.floor((c.X + s.X) / 6) do
+			for iy = math.floor((c.Y - s.Y) / 6), math.floor((c.Y + s.Y) / 6) do
+				for iz = math.floor((c.Z - s.Z) / 6), math.floor((c.Z + s.Z) / 6) do
+					local key = ix .. ":" .. iy .. ":" .. iz
+					local row = grid[key]
+					if not row then
+						row = {}
+						grid[key] = row
+					end
+					table.insert(row, p)
+				end
+			end
+		end
+	end
+	for _, a in loose do
+		local row = grid[mark(a.Position)]
+		if row then
+			local va = a.Size.X * a.Size.Y * a.Size.Z
+			local best, less = nil, math.huge
+			for _, b in row do
+				if b ~= a then
+					local vb = b.Size.X * b.Size.Y * b.Size.Z
+					local inB = b.CFrame:PointToObjectSpace(a.Position)
+					local half = b.Size * 0.5 + Vector3.new(0.1, 0.1, 0.1)
+					if vb > va * 1.8 and vb < less
+					and math.abs(inB.X) <= half.X and math.abs(inB.Y) <= half.Y and math.abs(inB.Z) <= half.Z then
+						local on = info[b]
+						if on and on.kind == info[a].kind then
+							best, less = b, vb
+						end
+					end
+				end
+			end
+			if best then
+				local rec, up = info[a], info[best]
+				rec.owner = best
+				up.with = up.with or {}
+				table.insert(up.with, a)
+			end
+		end
 	end
 end
 
 function Breach.scan(model: Instance)
 	table.clear(info)
 	table.clear(banks)
+	table.clear(loose)
 	pieces, busyAt = 0, 0
 	source = model:FindFirstChild("Geometry") or model
 	for _, d in (source :: Instance):GetDescendants() do
@@ -124,6 +193,7 @@ function Breach.scan(model: Instance)
 			Breach.add(d)
 		end
 	end
+	bundle() -- обода ящика знают, к какому корпусу они относятся
 end
 
 -- На детали стоят или по ней ходят: лестница, крыльцо, помост
@@ -205,6 +275,12 @@ function drop(part: BasePart)
 		wreck(part, "blast", Vector3.yAxis)
 		return
 	end
+	-- обод сам не держится: удар по нему — это удар по ящику
+	local up = rec and rec.owner
+	if up and up ~= part and up.Parent and info[up] then
+		drop(up)
+		return
+	end
 	info[part] = nil
 	if part.Parent then
 		if rec and rec.furniture then -- по столу ходили — больше не ходят, а то, что на нём стояло, падает следом
@@ -219,8 +295,18 @@ function drop(part: BasePart)
 				end
 			end
 		end
-		crumble(if rec then rec.kind else "wood", part.CFrame, part.Size, part.Color)
+		local kind, kids = if rec then rec.kind else "wood", rec and rec.with
+		crumble(kind, part.CFrame, part.Size, part.Color)
 		part:Destroy()
+		if kids then -- вместе с корпусом уходят и обода, иначе они висят в воздухе
+			for _, sib in kids do
+				if sib.Parent then
+					info[sib] = nil
+					crumble(kind, sib.CFrame, sib.Size, sib.Color)
+					sib:Destroy()
+				end
+			end
+		end
 	end
 end
 

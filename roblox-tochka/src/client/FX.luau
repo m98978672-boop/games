@@ -486,7 +486,13 @@ export type Chip = { life: number?, bounce: number?, splat: Color3?, spin: numbe
 
 -- Сколько секунд обломок лежит на полу: щепки от ящика видны дольше стекловаты,
 -- пластик и стекло осыпаются быстрее. Нет записи — кусок тает, как раньше.
-local STAY = { wood = { 14, 26 }, glass = { 8, 15 }, metal = { 10, 18 }, plastic = { 8, 14 } }
+-- Мешковина и доски корпуса живут почти до конца раунда: в жизни после разбитого
+-- ящика или мешков остаётся лежать то, из чего они были собраны.
+local STAY = {
+	wood = { 46, 110 }, glass = { 10, 20 }, metal = { 44, 100 }, plastic = { 26, 60 },
+	cloth = { 70, 150 }, tile = { 50, 110 }, stone = { 60, 130 }, plaster = { 40, 90 },
+	lamp = { 22, 44 },
+}
 
 
 function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, material: Enum.Material, o: Chip?)
@@ -495,10 +501,16 @@ function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, mater
 		-- Так обломки остаются на карте надолго, но не могут вытеснить пыль от
 		-- только что брошенной гранаты.
 		local gone = 0
+		-- Уходить должен тот, что лежит дальше всего от глаз: иначе у ноги игрока
+		-- обломки исчезали первыми, хотя именно их он и видит.
+		local eye = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position or Vector3.zero
+		local best = -1.0
 		for n, c in ipairs(chips) do
 			if c.rest then
-				gone = n
-				break
+				local d = (c.pos - eye).Magnitude - (c.stay or 0) * 0.1
+				if d > best then
+					best, gone = d, n
+				end
 			end
 		end
 		if gone == 0 then
@@ -1584,7 +1596,13 @@ function FX.newRound()
 end
 
 -- Разлетевшееся хрупкое: { CFrame, Size, Color } на каждую деталь
-local DUST = { wood = Color3.fromRGB(150, 124, 92), tile = Color3.fromRGB(196, 194, 186), stone = Color3.fromRGB(168, 158, 146), plaster = Color3.fromRGB(206, 202, 194) }
+local DUST = {
+	wood = Color3.fromRGB(150, 124, 92), tile = Color3.fromRGB(196, 194, 186),
+	stone = Color3.fromRGB(168, 158, 146), plaster = Color3.fromRGB(206, 202, 194),
+	-- мешок с песком рвётся пылью песка, бочка — ржавой гарью
+	cloth = Color3.fromRGB(192, 172, 130), metal = Color3.fromRGB(120, 96, 74),
+	plastic = Color3.fromRGB(150, 148, 144),
+}
 local HEAVY = { stone = "stone", plaster = "stone", metal = "metal", plastic = "plastic", cloth = "cloth", wood = "wood" }
 local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood = Enum.Material.Wood, tile = Enum.Material.CeramicTiles, stone = Enum.Material.Concrete, plaster = Enum.Material.Plaster, metal = Enum.Material.Metal, plastic = Enum.Material.SmoothPlastic, cloth = Enum.Material.Fabric }
 
@@ -1628,7 +1646,14 @@ end
 	Куски бетона, кирпича и дерева. Крупные обломки остаются лежать под дырой, мелочь сыплется следом,
 	пыль сперва вылетает по удару, а потом стоит облаком. По краю дыры в бетоне торчит гнутая арматура.
 ]]
-local RAW = { stone = Color3.fromRGB(150, 144, 136), plaster = Color3.fromRGB(198, 190, 178), wood = Color3.fromRGB(176, 138, 94) }
+-- Куски каких материалов стоит резать на крупные обломки (см. FX.smash).
+-- Ткань мешка и металл бочки попали сюда специально: без этой строки из них
+-- получалась только щепочка на полторы секунды.
+local RAW = {
+	stone = Color3.fromRGB(150, 144, 136), plaster = Color3.fromRGB(198, 190, 178),
+	wood = Color3.fromRGB(176, 138, 94), cloth = Color3.fromRGB(162, 142, 104),
+	metal = Color3.fromRGB(116, 112, 110), plastic = Color3.fromRGB(146, 142, 136),
+}
 local rods: { BasePart } = {}
 local function rebar(cf: CFrame, size: Vector3)
 	-- самая тонкая сторона куска — толщина стены, прутья торчат из длинных краёв внутрь дыры
@@ -1666,7 +1691,11 @@ local function ruin(kind: string, cf: CFrame, size: Vector3, color: Color3, dir:
 	local pos, area = cf.Position, size.Magnitude
 	local far = tooFar(pos)
 	local thin = math.min(size.X, size.Y, size.Z)
-	local big = math.clamp(math.floor(area * area * 0.16 * share), 1, if far then 2 else 7)
+	-- Мешок с песком: не щепки, а несколько увесистых мешковин; их всегда не меньше
+	-- двух, иначе на карте оставалась пыль и ничего больше.
+	local lumpy = kind == "cloth"
+	local big = math.clamp(math.floor(area * area * (if lumpy then 0.5 else 0.16) * share),
+		if lumpy then 3 else 1, if far then (if lumpy then 3 else 2) else 7)
 	local small = if far then 2 else math.clamp(math.floor(area * 3 * share), 3, 16)
 	local raw = RAW[kind]
 	local function spotIn(): Vector3
@@ -1677,8 +1706,14 @@ local function ruin(kind: string, cf: CFrame, size: Vector3, color: Color3, dir:
 	end
 	for _ = 1, big do
 		local s = math.clamp(area / math.sqrt(big) * rng:NextNumber(0.2, 0.42), 0.3, 1.9)
-		local shape = if kind == "wood" then Vector3.new(math.min(s * 0.4, 0.5), math.min(thin, 0.3), s * 1.7) else Vector3.new(s, math.clamp(thin * rng:NextNumber(0.6, 1), 0.2, 1.1), s * rng:NextNumber(0.55, 0.95))
-		FX.chip(spotIn(), throw(0.55), shape, color:Lerp(raw, rng:NextNumber(0.1, 0.6)), MATTER[kind], { life = 6, stay = rng:NextNumber(24, 50), bounce = 0.12, spin = 4, sound = if rng:NextNumber() < 0.6 then Sounds.Impact[HEAVY[kind]] else nil })
+		local shape = if kind == "wood" then Vector3.new(math.min(s * 0.4, 0.5), math.min(thin, 0.3), s * 1.7)
+			elseif lumpy then Vector3.new(s * rng:NextNumber(1.1, 1.6), s * rng:NextNumber(0.45, 0.75), s * rng:NextNumber(0.9, 1.4))
+			else Vector3.new(s, math.clamp(thin * rng:NextNumber(0.6, 1), 0.2, 1.1), s * rng:NextNumber(0.55, 0.95))
+		FX.chip(spotIn(), throw(if lumpy then 0.3 else 0.55), shape, color:Lerp(raw, rng:NextNumber(0.1, 0.6)), MATTER[kind], {
+			life = 6, stay = (STAY[kind] or { 24, 50 })[2] * rng:NextNumber(0.6, 1.0),
+			bounce = if lumpy then 0.03 else 0.12, spin = if lumpy then 1.4 else 4,
+			sound = if rng:NextNumber() < 0.6 then Sounds.Impact[HEAVY[kind]] else nil,
+		})
 	end
 	for n = 1, small do
 		local s = rng:NextNumber(0.08, 0.34)

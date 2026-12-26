@@ -272,11 +272,33 @@ function Ragdoll.wake(body: Model)
 		if n >= Quality.get("awake") then
 			return
 		end
+		-- Тело лежало намертво приклеенным, нередко внахлёст с грунтом: куча у
+		-- рва начинается ниже отметки рва (см. Heap.gather). Если просто снять
+		-- якорь внутри пола, физика вытолкнет пересечение ударом в десятки
+		-- studs/с — и труп «улетает» со двора. Поэтому тело сначала поднимают
+		-- на поверхность, а скорости ему обнуляют.
+		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
+		local rise = 0.0
+		if torso then
+			local probe = RaycastParams.new()
+			probe.FilterType = Enum.RaycastFilterType.Exclude
+			probe.FilterDescendantsInstances = { body, FX.Folder }
+			probe.CollisionGroup = "Debris" -- сквозь тела и ошмётки, по одному грунту
+			local hit = workspace:Raycast(torso.Position + Vector3.yAxis * 2, Vector3.yAxis * -30, probe)
+			if hit then
+				rise = math.clamp(hit.Position.Y + 1.1 - torso.Position.Y, 0, 7)
+			end
+		end
 		body:SetAttribute("Pinned", nil)
 		for _, d in body:GetDescendants() do
 			if d:IsA("BasePart") then
+				if rise > 0.05 then
+					d.CFrame = d.CFrame + Vector3.yAxis * rise
+				end
 				d.Anchored = false
 				d.CanCollide = Rig.Sizes[d.Name] ~= nil
+				d.AssemblyLinearVelocity = Vector3.zero
+				d.AssemblyAngularVelocity = Vector3.zero
 			end
 		end
 	end
