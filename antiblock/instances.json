@@ -1,37 +1,37 @@
 {
- "updated": "2026-12-26T13:29:58.970Z",
+ "updated": "2026-12-26T22:08:18.887Z",
  "invidious": [
   {
    "url": "https://yt.chocolatemoo53.com",
-   "ms": 660
+   "ms": 624
   },
   {
    "url": "https://invidious.tiekoetter.com",
-   "ms": 865
+   "ms": 831
   },
   {
    "url": "https://inv.nadeko.net",
-   "ms": 911
+   "ms": 974
   }
  ],
  "piped": [
   {
+   "url": "https://do.piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
+   "ms": 77
+  },
+  {
    "url": "https://piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
-   "ms": 88
+   "ms": 109
   },
   {
    "url": "https://cf.piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
-   "ms": 101
-  },
-  {
-   "url": "https://do.piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
-   "ms": 389
+   "ms": 122
   }
  ],
  "pipedApis": [
   {
    "url": "https://api.piped.private.coffee",
-   "ms": 1024
+   "ms": 1328
   }
  ],
  "player": {
