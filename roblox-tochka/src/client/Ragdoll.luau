@@ -747,7 +747,10 @@ end
 
 function Ragdoll.find(id: string): Model?
 	for i = #bodies, 1, -1 do
-		if bodies[i]:GetAttribute("Eid") == id and bodies[i]:GetAttribute("Fresh") then
+		-- «Свежесть» теперь переживает захоронение, иначе с тела снимали
+		-- метку «X»; но в ров тащить мёртвого нельзя.
+		if bodies[i]:GetAttribute("Eid") == id and bodies[i]:GetAttribute("Fresh")
+			and not bodies[i]:GetAttribute("Graved") then
 			return bodies[i]
 		end
 	end
