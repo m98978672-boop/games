@@ -137,6 +137,7 @@ end
 	метку, и всего записей не больше HOST_MAX.
 --]]
 local hosted: { any } = {}
+local drop: (any) -> () -- определена ниже: bind прячет вытесненные записи
 local hosts = true -- false, если шаг привязки сорвался
 local slotRec: { [string]: { [number]: any } } = { Hole = {}, HoleRim = {}, Splat = {}, Print = {} }
 local HOST_MAX = 240
@@ -167,7 +168,7 @@ local function bind(kind: string, n: number, part: BasePart, cf: CFrame, rec: an
 		table.insert(hosted, rec)
 		rec.i = #hosted
 		while #hosted > HOST_MAX do
-			unhost(hosted[1])
+			drop(hosted[1]) -- иначе снятое с привязки пятно повиснет в воздухе
 		end
 	end
 	local box = slotRec[kind]
@@ -186,7 +187,7 @@ local function bind(kind: string, n: number, part: BasePart, cf: CFrame, rec: an
 end
 
 -- Детали нет — метка уходит в ящик, как и положено освободившейся детали
-local function drop(rec: any)
+drop = function(rec: any)
 	for _, q in rec.parts do
 		if not gone(q.part) then
 			q.part.CFrame = AWAY
@@ -210,6 +211,13 @@ local function stepHosts()
 		if not host.Parent or not host:IsDescendantOf(workspace) then
 			drop(rec)
 		else
+			-- деталь метки могли убрать (новый раунд, снос): тащить её за
+			-- собой запись не должна, иначе шаг падает на мёртвой детали
+			for q = #rec.parts, 1, -1 do
+				if gone(rec.parts[q].part) then
+					table.remove(rec.parts, q)
+				end
+			end
 			local at = host.CFrame
 			if at ~= rec.was and #rec.parts > 0 then
 				rec.was = at
@@ -1417,7 +1425,22 @@ end
 local SOOT = "rbxasset://textures/particles/smoke_main.dds"
 local scorches = {}
 
-local function stain(parts, pos: Vector3, normal: Vector3, size: number, lift: number, color: Color3, clear: number)
+local sootAt = 0
+
+--[[
+	Копоть принадлежит детали: пока деталь жива, пятно едет вместе с
+	ней — ящик сдвинули, след остаётся на той же грани; ящик разнесли,
+	следа нет. Одна запись привязки на деталь, все пятна с неё в неё же.
+--]]
+local function stick(recs, host, pt)
+	if host == nil or gone(host) then
+		return
+	end
+	sootAt += 1
+	recs[host] = bind("Soot", sootAt, host, pt.CFrame, recs[host])
+end
+
+local function stain(parts, recs, host, pos: Vector3, normal: Vector3, size: number, lift: number, color: Color3, clear: number)
 	local p = newPart("Scorch")
 	p.Transparency = 1
 	p.Size = Vector3.new(size, size * rng:NextNumber(0.86, 1), 0.02)
@@ -1428,10 +1451,11 @@ local function stain(parts, pos: Vector3, normal: Vector3, size: number, lift: n
 	d.Transparency = clear
 	d.Face = Enum.NormalId.Front
 	d.Parent = p
+	stick(recs, host, p)
 	table.insert(parts, p)
 end
 
-local function pit(parts, pos: Vector3, normal: Vector3, along: Vector3, l: number, w: number, tone: number)
+local function pit(parts, recs, host, pos: Vector3, normal: Vector3, along: Vector3, l: number, w: number, tone: number)
 	local flat = along - normal * along:Dot(normal)
 	if flat.Magnitude < 0.05 then
 		return
@@ -1442,6 +1466,7 @@ local function pit(parts, pos: Vector3, normal: Vector3, along: Vector3, l: numb
 	p.Transparency = 0.12
 	p.Size = Vector3.new(w, 0.02, l)
 	p.CFrame = CFrame.lookAt(pos + normal * 0.006, pos + normal * 0.006 + flat, normal)
+	stick(recs, host, p)
 	table.insert(parts, p)
 end
 
@@ -1456,6 +1481,7 @@ function FX.scorch(pos: Vector3, kind: string)
 	ignore()
 	local t = TRACE[kind] or TRACE.Frag
 	local parts = {}
+	local recs = {}
 	local floor = workspace:Raycast(pos + Vector3.new(0, 0.8, 0), Vector3.new(0, -7, 0), params)
 	if floor and floor.Normal.Y > 0.7 then
 		local at, n = floor.Position, floor.Normal
@@ -1468,11 +1494,11 @@ function FX.scorch(pos: Vector3, kind: string)
 				size *= 0.8
 			end
 		end
-		stain(parts, at, n, size * 1.5, 0.02, t.wide, 0.15 + t.clear)
-		stain(parts, at, n, size, 0.045, t.dark, t.clear)
-		stain(parts, at, n, size * 0.62, 0.07, t.dark, t.clear)
+		stain(parts, recs, floor.Instance, at, n, size * 1.5, 0.02, t.wide, 0.15 + t.clear)
+		stain(parts, recs, floor.Instance, at, n, size, 0.045, t.dark, t.clear)
+		stain(parts, recs, floor.Instance, at, n, size * 0.62, 0.07, t.dark, t.clear)
 		if kind == "Bomb" or kind == "Frag" then
-			stain(parts, at, n, size * 0.45, 0.095, t.dark, 0)
+			stain(parts, recs, floor.Instance, at, n, size * 0.45, 0.095, t.dark, 0)
 		end
 		for i = 1, t.pits do
 			local a = i / t.pits * 6.283 + rng:NextNumber(-0.15, 0.15)
@@ -1480,7 +1506,7 @@ function FX.scorch(pos: Vector3, kind: string)
 			local spot = at + dir * t.size * rng:NextNumber(0.3, 0.95)
 			local hit = workspace:Raycast(spot + Vector3.new(0, 0.4, 0), Vector3.new(0, -0.8, 0), params)
 			if hit and hit.Normal.Y > 0.7 then
-				pit(parts, hit.Position, hit.Normal, dir, rng:NextNumber(0.18, 0.7), rng:NextNumber(0.04, 0.11), rng:NextInteger(26, 44))
+				pit(parts, recs, hit.Instance, hit.Position, hit.Normal, dir, rng:NextNumber(0.18, 0.7), rng:NextNumber(0.04, 0.11), rng:NextInteger(26, 44))
 			end
 		end
 	end
@@ -1515,16 +1541,16 @@ function FX.scorch(pos: Vector3, kind: string)
 			end
 			table.insert(laid, wall.Position)
 			local lift = 0.02 + #laid * 0.004
-			stain(parts, wall.Position, n, size * 1.25, lift, t.wide, 0.55 - k * 0.4)
+			stain(parts, recs, wall.Instance, wall.Position, n, size * 1.25, lift, t.wide, 0.55 - k * 0.4)
 			if k > 0.4 then
-				stain(parts, wall.Position, n, size * 0.8, lift + 0.05, t.dark, 0.6 - k * 0.6)
+				stain(parts, recs, wall.Instance, wall.Position, n, size * 0.8, lift + 0.05, t.dark, 0.6 - k * 0.6)
 			end
 			if t.pits > 0 and k > 0.35 then -- выбоины вокруг
 				for _ = 1, 2 do
 					local spot = wall.Position + (cf.RightVector * rng:NextNumber(-0.4, 0.4) + cf.UpVector * rng:NextNumber(-0.4, 0.4)) * size
 					local hit = workspace:Raycast(spot + n * 0.4, n * -0.8, params)
 					if hit and hit.Normal:Dot(n) > 0.9 then
-						pit(parts, hit.Position, n, spot - pos, rng:NextNumber(0.15, 0.5), rng:NextNumber(0.05, 0.13), rng:NextInteger(30, 52))
+						pit(parts, recs, hit.Instance, hit.Position, n, spot - pos, rng:NextNumber(0.15, 0.5), rng:NextNumber(0.05, 0.13), rng:NextInteger(30, 52))
 					end
 				end
 			end
@@ -1539,13 +1565,16 @@ function FX.scorch(pos: Vector3, kind: string)
 		end
 		soot(Vector3.yAxis)
 	end
-	table.insert(scorches, { parts = parts, round = State.match:GetAttribute("Round") or 1 })
+	table.insert(scorches, { parts = parts, recs = recs, round = State.match:GetAttribute("Round") or 1 })
 end
 
 function FX.newRound()
 	local round = State.match:GetAttribute("Round") or 1
 	for i = #scorches, 1, -1 do
 		if round >= scorches[i].round + 3 or round < scorches[i].round or #scorches > 14 and i == 1 then
+			for _, rec in pairs(scorches[i].recs) do
+				unhost(rec)
+			end
 			for _, p in scorches[i].parts do
 				p:Destroy()
 			end
@@ -1560,6 +1589,23 @@ local HEAVY = { stone = "stone", plaster = "stone", metal = "metal", plastic = "
 local MATTER = { glass = Enum.Material.Glass, lamp = Enum.Material.Glass, wood = Enum.Material.Wood, tile = Enum.Material.CeramicTiles, stone = Enum.Material.Concrete, plaster = Enum.Material.Plaster, metal = Enum.Material.Metal, plastic = Enum.Material.SmoothPlastic, cloth = Enum.Material.Fabric }
 
 -- Следы пуль на куске, которого больше нет, иначе они висели бы в воздухе
+-- Прятать метку, оставив её в записи привязки, нельзя: деталь уйдёт
+-- в ящик и будет использована для другого следа, а запись продолжит
+-- её двигать. Поэтому сначала снимаем деталь со всех записей.
+local function detach(pt)
+	for r = #hosted, 1, -1 do
+		local rec = hosted[r]
+		for q = #rec.parts, 1, -1 do
+			if rec.parts[q].part == pt then
+				table.remove(rec.parts, q)
+			end
+		end
+		if #rec.parts == 0 then
+			unhost(rec)
+		end
+	end
+end
+
 local function unmark(list: { any })
 	local marks = {}
 	for _, p in folder:GetChildren() do
@@ -1573,6 +1619,7 @@ local function unmark(list: { any })
 			local at = cf:PointToObjectSpace((p :: BasePart).Position)
 			if math.abs(at.X) < half.X and math.abs(at.Y) < half.Y and math.abs(at.Z) < half.Z then
 				(p :: BasePart).CFrame = AWAY
+				detach(p :: BasePart)
 			end
 		end
 	end
@@ -1843,6 +1890,9 @@ end
 
 function FX.clear()
 	for _, s in scorches do
+		for _, rec in pairs(s.recs) do
+			unhost(rec)
+		end
 		for _, p in s.parts do
 			p:Destroy()
 		end

@@ -131,6 +131,7 @@ task.spawn(function()
 end)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
+local Client = script.Parent
 if Shared == nil then
 	note("ReplicatedStorage.Shared не пришёл за 15 секунд", "Shared")
 end
@@ -224,7 +225,6 @@ local Maps = needS("Maps")
 local Light = needS("Light")
 local Sounds = needS("Sounds")
 
-local Client = script.Parent
 local State = needC("State")
 local UI = needC("UI")
 local Audio = needC("Audio")

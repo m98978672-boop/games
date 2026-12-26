@@ -153,8 +153,11 @@ function Torch.step()
 		local sway = CFrame.Angles(math.noise(now * 1.7, 3) * shake * 2 + math.sin(now * 9) * shake * 0.4, math.noise(now * 1.5, 8) * shake * 2, 0)
 		aim = aim:Lerp(cf.Rotation, 1 - math.exp(-dt * 17))
 		lamp.CFrame = CFrame.new((cf * CFrame.new(0.35, -0.4, -0.6)).Position) * aim * sway
-		beam.Shadows = Quality.level() >= 3
-		-- Луч не знает про стены: без упора по дальности фонарь светил бы сквозь
+		-- Тень включаем обоим лучам: без неё SpotLight не знает про геометрию
+		-- и свой фонарь просвечивает стену насквозь — боковой засвет особенно
+		-- заметен, потому что широкий. На слабой графике остаются оба выключены.
+		local cast = Quality.level() >= 3
+		beam.Shadows, flood.Shadows = cast, cast
 		-- бетон — пятно на стене за перекрытием появлялось из ниоткуда. Держим
 		-- дальность по первой поверхности: конус обрывается там, где кончается
 		-- воздух перед преградой, и за стеной остаётся так же темно, как в жизни.
@@ -210,9 +213,11 @@ function Torch.step()
 			-- чужой фонарь не должен светить сквозь дома на весь двор: запас дальности ему не дают
 			-- чужой фонарь тот же прибор, но вполнакала: луч через весь двор мешал бы видеть своё
 			local light = spot(lens, Photometry.Torch * 0.5, 25, 42, 1)
-			light.Enabled = true
+			-- чужой фонарь тоже упирается в геометрию: без тени он освещал комнату
+			-- через две стены. Теневой луч дороже, поэтому порог выше — один
+			-- источник на экране, а не десять
+			light.Enabled, light.Shadows = true, Quality.level() >= 4
 			Glow.set(light, light:GetAttribute("Want") :: number)
-			others[char] = { light = light, lens = lens }
 		end
 	end
 	for char in others do
