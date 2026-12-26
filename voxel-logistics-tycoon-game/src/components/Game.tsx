@@ -47,6 +47,17 @@ export default function Game() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean; id: number } | null>(null), [offline, setOffline] = useState(false);
   const [muted, setMuted] = useState(sfx.muted);
   const toggleMute = useCallback(() => { setMuted((m) => { sfx.setMuted(!m); return !m; }); }, []);
+  const musicRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const a = new Audio("/music/ambient.wav");
+    a.loop = true; a.volume = 0.15; a.preload = "auto";
+    musicRef.current = a;
+    const start = () => { if (!sfx.muted) a.play().catch(() => {}); };
+    window.addEventListener("pointerdown", start, { once: true });
+    window.addEventListener("keydown", start, { once: true });
+    return () => { window.removeEventListener("pointerdown", start); window.removeEventListener("keydown", start); a.pause(); };
+  }, []);
+  useEffect(() => { const a = musicRef.current; if (!a) return; if (muted) a.pause(); else a.play().catch(() => {}); }, [muted]);
   const [lang, setLang] = useState<Lang>("ru");
   const langRef = useRef<Lang>("ru");
   useEffect(() => {

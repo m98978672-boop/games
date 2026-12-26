@@ -10,7 +10,7 @@ import { Pedestrians } from "./pedestrians";
 import { sfx } from "./sound";
 import { type Box } from "./voxel";
 import {
-  BASE_D, BASE_W, BASE_X, BASE_Z, BOUND, CITIES, EDGES, LANE, LOOPS, NODES, PLACED, RAIL_Z, ROAD, SEAT_COLOR, SITES, STOPS,
+  BASE_D, BASE_W, BASE_X, BASE_Z, BOUND, CITIES, EDGES, HIGHWAY_Z, LANE, LOOPS, NODES, PLACED, RAIL_Z, ROAD, SEAT_COLOR, SITES, STOPS,
   guidePath, heightAt, lanePath, nearestEdge, sample, tripPath, type P2, type Path,
 } from "./world";
 
@@ -515,65 +515,82 @@ export class Engine {
 
   /** Машины ДПС с мигалками, инспектор и конусы */
   private buildPolice() {
-    for (let k = 0; k < 2; k++) {
-      const g = new THREE.Group();
-      const body: Box[] = [
-        [0, 0.55, 0, 1.85, 0.75, 4.5, 0xf2f2ee], [0, 0.95, 1.7, 1.8, 0.35, 1.1, 0xf2f2ee],
-        [0, 1.28, -0.1, 1.72, 0.52, 2.0, 0x35525f], [0, 1.62, -0.1, 1.66, 0.16, 1.9, 0xf2f2ee],
-        [-0.94, 0.62, 0, 0.06, 0.3, 4.4, 0x2456c8], [0.94, 0.62, 0, 0.06, 0.3, 4.4, 0x2456c8],
-        [0, 0.7, 2.26, 1.85, 0.3, 0.06, 0x2456c8], [0, 0.7, -2.26, 1.85, 0.3, 0.06, 0x2456c8],
-        [0, 1.78, -0.1, 1.3, 0.12, 0.5, 0x23272a],
-        [-0.62, 0.72, 2.26, 0.42, 0.24, 0.06, 0xfff0c2, 1], [0.62, 0.72, 2.26, 0.42, 0.24, 0.06, 0xfff0c2, 1],
-        [-0.62, 0.75, -2.26, 0.42, 0.22, 0.06, 0xc8302a, 0.7], [0.62, 0.75, -2.26, 0.42, 0.22, 0.06, 0xc8302a, 0.7],
-        [0, 0.28, 2.28, 1.9, 0.22, 0.1, 0x23272a], [0, 0.28, -2.28, 1.9, 0.22, 0.1, 0x23272a],
-        [0, 0.62, 2.3, 0.5, 0.16, 0.04, 0xf3f3ee],
-      ];
-      const bm = new THREE.Mesh(voxelGeometry(body, [], { bottom: true }), this.mat);
-      bm.castShadow = bm.receiveShadow = true;
-      g.add(bm);
-      const wheels: THREE.Mesh[] = [];
-      const wgeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
-      wgeo.rotateZ(Math.PI / 2);
-      const wmat = new THREE.MeshLambertMaterial({ color: 0x23272a });
-      for (const [wx, wz] of [[-0.85, 1.45], [0.85, 1.45], [-0.85, -1.45], [0.85, -1.45]] as [number, number][]) {
-        const w = new THREE.Mesh(wgeo, wmat);
-        w.position.set(wx, 0.34, wz);
-        w.castShadow = true;
-        g.add(w); wheels.push(w);
-      }
-      const mkLamp = (color: number, x: number) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.44), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
-        m.position.set(x, 1.95, -0.1);
-        g.add(m);
-        return m;
-      };
-      const red = mkLamp(0xff2222, -0.34), blue = mkLamp(0x2244ff, 0.34);
-      const light = new THREE.PointLight(0xff3344, 0, 70, 1.8);
-      light.position.set(0, 2.6, 0);
-      g.add(light);
-      // инспектор в светоотражающем жилете
-      const officer = new THREE.Group();
-      const ob: Box[] = [
-        [-0.11, 0.45, 0, 0.18, 0.9, 0.24, 0x1f2a44], [0.11, 0.45, 0, 0.18, 0.9, 0.24, 0x1f2a44],
-        [0, 1.18, 0, 0.54, 0.62, 0.32, 0xd8e021], [0, 1.22, 0.18, 0.5, 0.1, 0.04, 0xd8dde2],
-        [-0.36, 1.12, 0, 0.14, 0.58, 0.2, 0xc8cf1e], [0.36, 1.12, 0, 0.14, 0.58, 0.2, 0xc8cf1e],
-        [0, 1.7, 0, 0.34, 0.36, 0.34, 0xe8b48c], [0, 1.93, 0, 0.4, 0.13, 0.4, 0x2456c8], [0, 1.88, 0.24, 0.36, 0.05, 0.18, 0x2456c8],
-        [0, 1.45, 0.2, 0.2, 0.12, 0.06, 0x23272a],
-      ];
-      const om = new THREE.Mesh(voxelGeometry(ob, [], { bottom: true }), this.mat);
-      om.castShadow = true;
-      officer.add(om);
-      officer.visible = false;
-      this.scene.add(officer);
-      const cones = new THREE.Group();
-      const coneB: Box[] = [[0, 0.25, 0, 0.34, 0.5, 0.34, 0xe2641e], [0, 0.12, 0, 0.5, 0.1, 0.5, 0xe2641e], [0, 0.38, 0, 0.36, 0.1, 0.36, 0xf2f2ee]];
-      for (let i = 0; i < 3; i++) { const cm2 = new THREE.Mesh(voxelGeometry(coneB, [], { bottom: true }), this.mat); cm2.castShadow = true; cones.add(cm2); }
-      cones.visible = false;
-      this.scene.add(cones);
-      g.visible = false;
-      this.scene.add(g);
-      this.dpsPool.push({ g, red, blue, light, officer, cones, wheels, mode: "idle", path: null, s: 0, v: 0, x: 0, z: 0, h: 0, parkX: 0, parkZ: 0, parkH: 0, spin: 0 });
+    for (let k = 0; k < 2; k++) this.dpsPool.push(this.makeDpsUnit());
+    // стационарные посты ДПС на шоссе у каждой базы: машина с мигалками, инспектор и конусы
+    const postAt = (x: number, z: number, h: number) => {
+      const u = this.makeDpsUnit();
+      u.mode = "post";
+      u.x = x; u.z = z; u.h = h; u.parkX = x; u.parkZ = z; u.parkH = h; u.v = 0;
+      u.g.visible = true; u.officer.visible = true; u.cones.visible = true;
+      u.g.position.set(x, 0.05, z); u.g.rotation.y = h;
+      const fx = Math.sin(h), fz = Math.cos(h), rx = Math.cos(h), rz = -Math.sin(h);
+      u.officer.position.set(x + rx * 2.2 + fx * 1.2, 0, z + rz * 2.2 + fz * 1.2);
+      u.officer.rotation.y = h + Math.PI;
+      const offs: [number, number][] = [[-8, 0], [-4, 3.2], [5, 2.6]];
+      u.cones.children.forEach((cm2, ci) => cm2.position.set(x + fx * offs[ci][0] + rx * offs[ci][1], 0, z + fz * offs[ci][0] + rz * offs[ci][1]));
+      this.dpsPool.push(u);
+    };
+    BASE_X.forEach((bx, i) => postAt(bx + (i % 2 ? 58 : -58), HIGHWAY_Z - 10, i % 2 ? -Math.PI / 2 : Math.PI / 2));
+  }
+
+  private makeDpsUnit(): DpsUnit {
+    const g = new THREE.Group();
+    const body: Box[] = [
+      [0, 0.55, 0, 1.85, 0.75, 4.5, 0xf2f2ee], [0, 0.95, 1.7, 1.8, 0.35, 1.1, 0xf2f2ee],
+      [0, 1.28, -0.1, 1.72, 0.52, 2.0, 0x35525f], [0, 1.62, -0.1, 1.66, 0.16, 1.9, 0xf2f2ee],
+      [-0.94, 0.62, 0, 0.06, 0.3, 4.4, 0x2456c8], [0.94, 0.62, 0, 0.06, 0.3, 4.4, 0x2456c8],
+      [0, 0.7, 2.26, 1.85, 0.3, 0.06, 0x2456c8], [0, 0.7, -2.26, 1.85, 0.3, 0.06, 0x2456c8],
+      [0, 1.78, -0.1, 1.3, 0.12, 0.5, 0x23272a],
+      [-0.62, 0.72, 2.26, 0.42, 0.24, 0.06, 0xfff0c2, 1], [0.62, 0.72, 2.26, 0.42, 0.24, 0.06, 0xfff0c2, 1],
+      [-0.62, 0.75, -2.26, 0.42, 0.22, 0.06, 0xc8302a, 0.7], [0.62, 0.75, -2.26, 0.42, 0.22, 0.06, 0xc8302a, 0.7],
+      [0, 0.28, 2.28, 1.9, 0.22, 0.1, 0x23272a], [0, 0.28, -2.28, 1.9, 0.22, 0.1, 0x23272a],
+      [0, 0.62, 2.3, 0.5, 0.16, 0.04, 0xf3f3ee],
+    ];
+    const bm = new THREE.Mesh(voxelGeometry(body, [], { bottom: true }), this.mat);
+    bm.castShadow = bm.receiveShadow = true;
+    g.add(bm);
+    const wheels: THREE.Mesh[] = [];
+    const wgeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+    wgeo.rotateZ(Math.PI / 2);
+    const wmat = new THREE.MeshLambertMaterial({ color: 0x23272a });
+    for (const [wx, wz] of [[-0.85, 1.45], [0.85, 1.45], [-0.85, -1.45], [0.85, -1.45]] as [number, number][]) {
+      const w = new THREE.Mesh(wgeo, wmat);
+      w.position.set(wx, 0.34, wz);
+      w.castShadow = true;
+      g.add(w); wheels.push(w);
     }
+    const mkLamp = (color: number, x: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.44), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+      m.position.set(x, 1.95, -0.1);
+      g.add(m);
+      return m;
+    };
+    const red = mkLamp(0xff2222, -0.34), blue = mkLamp(0x2244ff, 0.34);
+    const light = new THREE.PointLight(0xff3344, 0, 70, 1.8);
+    light.position.set(0, 2.6, 0);
+    g.add(light);
+    // инспектор в светоотражающем жилете
+    const officer = new THREE.Group();
+    const ob: Box[] = [
+      [-0.11, 0.45, 0, 0.18, 0.9, 0.24, 0x1f2a44], [0.11, 0.45, 0, 0.18, 0.9, 0.24, 0x1f2a44],
+      [0, 1.18, 0, 0.54, 0.62, 0.32, 0xd8e021], [0, 1.22, 0.18, 0.5, 0.1, 0.04, 0xd8dde2],
+      [-0.36, 1.12, 0, 0.14, 0.58, 0.2, 0xc8cf1e], [0.36, 1.12, 0, 0.14, 0.58, 0.2, 0xc8cf1e],
+      [0, 1.7, 0, 0.34, 0.36, 0.34, 0xe8b48c], [0, 1.93, 0, 0.4, 0.13, 0.4, 0x2456c8], [0, 1.88, 0.24, 0.36, 0.05, 0.18, 0x2456c8],
+      [0, 1.45, 0.2, 0.2, 0.12, 0.06, 0x23272a],
+    ];
+    const om = new THREE.Mesh(voxelGeometry(ob, [], { bottom: true }), this.mat);
+    om.castShadow = true;
+    officer.add(om);
+    officer.visible = false;
+    this.scene.add(officer);
+    const cones = new THREE.Group();
+    const coneB: Box[] = [[0, 0.25, 0, 0.34, 0.5, 0.34, 0xe2641e], [0, 0.12, 0, 0.5, 0.1, 0.5, 0xe2641e], [0, 0.38, 0, 0.36, 0.1, 0.36, 0xf2f2ee]];
+    for (let i = 0; i < 3; i++) { const cm2 = new THREE.Mesh(voxelGeometry(coneB, [], { bottom: true }), this.mat); cm2.castShadow = true; cones.add(cm2); }
+    cones.visible = false;
+    this.scene.add(cones);
+    g.visible = false;
+    this.scene.add(g);
+    return { g, red, blue, light, officer, cones, wheels, mode: "idle", path: null, s: 0, v: 0, x: 0, z: 0, h: 0, parkX: 0, parkZ: 0, parkH: 0, spin: 0 };
   }
 
   private sevOf(closing: number) { return closing > 15 ? 4 : closing > 10 ? 3 : closing > 6.5 ? 2 : 1; }
@@ -714,7 +731,7 @@ export class Engine {
     // мигалки и сирена по ближайшей активной машине ДПС
     let sirenL = 0;
     for (const u of this.dpsPool) {
-      const on = u.mode === "arrive" || u.mode === "park" || u.mode === "leave";
+      const on = u.mode === "arrive" || u.mode === "park" || u.mode === "leave" || u.mode === "post";
       if (!on) { u.light.intensity = 0; continue; }
       const phase = (this.time * 2.4) % 1 < 0.5;
       (u.red.material as THREE.MeshBasicMaterial).color.setRGB(phase ? 3.2 : 0.3, phase ? 0.25 : 0.06, phase ? 0.2 : 0.1);
@@ -722,7 +739,7 @@ export class Engine {
       u.light.color.setHex(phase ? 0xff3344 : 0x3355ff);
       u.light.intensity = 130;
       const d = Math.hypot(u.x - this.camera.position.x, u.z - this.camera.position.z);
-      sirenL = Math.max(sirenL, Math.max(0, 1 - d / 230));
+      if (u.mode !== "post") sirenL = Math.max(sirenL, Math.max(0, 1 - d / 230));
       u.mode = u.mode === "arrive" && u.v < 0.1 ? "park" : u.mode;
     }
     sfx.siren(sirenL);
@@ -1085,8 +1102,6 @@ export class Engine {
     if (fr) Object.assign(this.drive, { x: fr.x, z: fr.z, h: fr.h, th: fr.th, v: fr.v, steer: fr.steer });
     // звук: двигатель наблюдаемой машины, клаксон (B)
     const drv = this.mode === "follow" && !!fr && !this.fx;
-    const thr = !fr || fr.v < 0.4 ? 0.25 : fr.brake > 0.5 ? 0.15 : 0.8;
-    sfx.engine(drv && fr ? fr.v : 0, drv ? thr : 0, drv);
     sfx.horn(drv && this.keys.has("KeyB"));
     if ((this.hudT -= dt) <= 0) { this.hudT = 0.12; this.emitHud(); }
   }

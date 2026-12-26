@@ -39,10 +39,10 @@ Lighting.OutdoorAmbient = Color3.fromRGB(150, 152, 150)
 Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.ShadowSoftness = 0.5
 local atm = Instance.new("Atmosphere")
-atm.Density = 0.28
+atm.Density = 0.012 -- иначе всё дальше пары сотен стадов тонет в тумане и машины выглядят прозрачными
 atm.Color = Color3.fromRGB(199, 220, 226)
 atm.Decay = Color3.fromRGB(150, 160, 160)
-atm.Haze = 1.2
+atm.Haze = 0.35
 atm.Parent = Lighting
 
 -- ---------- карта ----------

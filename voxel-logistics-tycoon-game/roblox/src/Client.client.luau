@@ -53,6 +53,11 @@ local function button(parent, text, cb, off, line)
 end
 
 local gui = new("ScreenGui", { Name = "Cargo", ResetOnSpawn = false }, me:WaitForChild("PlayerGui"))
+-- тихая мелодичная фоновая музыка: Morning Mood (APMOfficial) из Creator Store
+local music = Instance.new("Sound")
+music.Name, music.SoundId, music.Looped, music.Volume = "Music", "rbxassetid://1846088038", true, 0.16
+music.Parent = gui
+music:Play()
 local sign = round(new("Frame", { BackgroundColor3 = GREEN, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(320, 116) }, gui), 10)
 local inner = round(new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12) }, sign), 7)
 new("UIStroke", { Color = WHITE, Thickness = 2 }, inner)
@@ -381,7 +386,7 @@ for i, l in Data.LOOPS do
 end
 local cars = {}
 for i, c in Data.TRAFFIC do cars[i] = { model = c[1], loop = c[2], s = c[3] * S, x = c[4] * S, z = c[5] * S, h = c[6], seed = i } end
-local NEAR, FAR = 420, 500 -- стады: ближе создаём модель, дальше убираем
+local NEAR, FAR = 650, 820 -- стады: ближе создаём модель, дальше убираем
 
 local function setPose(c, front, back, trailerBack, near, yawOff)
 	local mid, d = (front + back) / 2, front - back
@@ -498,7 +503,7 @@ end
 
 local function prepTraffic(focus)
 	for i = #ents, 1, -1 do ents[i] = nil end
-	local budget = 2 -- не больше двух новых моделей за кадр
+	local budget = 3 -- не больше трёх новых моделей за кадр
 	for _, c in cars do
 		local m = Data.MODELS[c.model] or Data.PASSENGER[c.model - #Data.MODELS]
 		local path = loops[c.loop]
@@ -948,7 +953,7 @@ local function makePoliceRig()
 		table.insert(cones, cr)
 	end
 	return { model = model, root = root, lampR = lampR, lampB = lampB, lightR = lightR, lightB = lightB,
-		officer = oroot, cones = cones, sound = engineSound(root), inc = nil, t = 0 }
+		officer = oroot, cones = cones, inc = nil, t = 0 }
 end
 -- ---------- погрузчики (вилочные): анимация погрузки/разгрузки у каждой точки ----------
 local loaders = {}
@@ -1042,6 +1047,39 @@ local function updateLoaders()
 	end
 end
 buildLoaders()
+-- ---------- стационарные посты ДПС на шоссе у баз ----------
+local dpsPosts = {}
+local function buildDpsPosts()
+	local folderP = Instance.new("Folder")
+	folderP.Name = "DpsPosts"
+	folderP.Parent = workspace
+	for i, bx in Data.BASE_X do
+		local east = i % 2 == 0
+		local cf = CFrame.new((bx + (if east then -58 else 58)) * S, 0, (Data.BASE_Z + 28) * S) * CFrame.Angles(0, if east then math.pi / 2 else -math.pi / 2, 0)
+		local u = makePoliceRig()
+		u.model.Parent = folderP
+		u.officer.Parent = folderP
+		for _, cr in u.cones do cr.Parent = folderP end
+		u.root.CFrame = cf
+		u.officer.CFrame = cf * CFrame.new(7, 0, 5)
+		for j, cr in u.cones do
+			cr.CFrame = cf * CFrame.new((j - 2) * 7, 0, -30 - j * 6)
+		end
+		local bb = new("BillboardGui", { AlwaysOnTop = true, Size = UDim2.fromOffset(110, 44), StudsOffsetWorldSpace = Vector3.new(0, 11, 0) }, u.root)
+		new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = YELLOW, TextColor3 = INK, Font = Enum.Font.GothamBold, TextSize = 18, Text = "ДПС" }, bb)
+		table.insert(dpsPosts, u)
+	end
+end
+local function updateDpsPosts()
+	local ph = (os.clock() * 2.4) % 1 < 0.5
+	for _, u in dpsPosts do
+		u.lampR.Transparency = if ph then 0 else 1
+		u.lampB.Transparency = if ph then 1 else 0
+		u.lightR.Brightness = if ph then 2.5 else 0
+		u.lightB.Brightness = if ph then 0 else 2.5
+	end
+end
+buildDpsPosts()
 local dpsUnits = {}
 local function dpsSetParent(u, parent)
 	u.model.Parent = parent
@@ -1236,6 +1274,7 @@ RunService.RenderStepped:Connect(function(dt)
 	moveTraffic(dt, focus)
 	if state then moveFleet(dt, focus) end
 	updateLoaders()
+	updateDpsPosts()
 	updateIncidents(dt, focus)
 	updatePeds(now, focus)
 	for i, m in mills do
