@@ -33,7 +33,7 @@ export interface Callbacks {
 }
 export interface MapDot { x: number; z: number; color: number; me?: boolean; big?: boolean }
 
-interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number }
+interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number; steer: number; ph: number }
 interface Owner { id: string; seat: number; rigs: Map<string, Rig>; state: RemotePlayer["state"]; pose: Pose | null; me: boolean; online: boolean; label?: THREE.Sprite; labelText?: string }
 interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number; accel: number; brake: number; off: number; placed: boolean }
 
@@ -89,6 +89,8 @@ export class Engine {
   private batch!: THREE.BatchedMesh;
   private wheelMesh!: THREE.InstancedMesh;
   private wheelN = 0;
+  private steerIdx: Set<number>[] = []; // индексы передних (рулевых) колёс по моделям
+  private wheelbase: number[] = [];
   private shapes: VehicleShape[] = [];
   private geo: { body: number; trailer: number; part: number }[] = [];
   private pickInfo = new Map<number, { model: number; owner?: string; uid?: string; rig: Rig }>();
@@ -219,6 +221,17 @@ export class Engine {
 
   private async buildVehicles(progress: (p: number, t: string) => void) {
     this.shapes = [...MODELS.map(buildVehicle), ...PASSENGER_MODELS.map(buildPassengerVehicle)];
+    this.steerIdx = this.shapes.map((s) => {
+      const own = s.wheels.map((w, i) => ({ w, i })).filter((x) => x.w.t === 0);
+      const fz = Math.max(...own.map((x) => x.w.z));
+      const set = new Set<number>();
+      for (const x of own) if (x.w.z === fz) set.add(x.i);
+      return set;
+    });
+    this.wheelbase = this.shapes.map((s) => {
+      const zs = s.wheels.filter((w) => w.t === 0).map((w) => w.z);
+      return Math.max(1.2, Math.max(...zs) - Math.min(...zs));
+    });
     let verts = 0;
     for (const s of this.shapes) verts += (s.body.length + (s.trailer?.length ?? 0)) * 20 + (s.part?.boxes.length ?? 0) * 24;
     this.batch = new THREE.BatchedMesh(4096, Math.ceil(verts * 1.25), Math.ceil(verts * 1.25 * 1.5), this.mat);
@@ -268,7 +281,7 @@ export class Engine {
 
   private makeRig(model: number, info: { owner?: string; uid?: string }): Rig {
     const g = this.geo[model];
-    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0 };
+    const rig: Rig = { model, body: this.batch.addInstance(g.body), trailer: g.trailer >= 0 ? this.batch.addInstance(g.trailer) : -1, part: g.part >= 0 ? this.batch.addInstance(g.part) : -1, th: 0, spin: 0, x: 0, z: 0, h: 0, v: 0, shift: 0, steer: 0, ph: NaN };
     for (const id of [rig.body, rig.trailer, rig.part]) if (id >= 0) this.pickInfo.set(id, { model, ...info, rig });
     return rig;
   }
@@ -300,10 +313,19 @@ export class Engine {
       M3.compose(V.set(...p.pivot), Q.setFromEuler(E), S1).premultiply(M);
       this.batch.setMatrixAt(r.part, M3);
     }
+    // руль передних колёс по изменению курса (модель велосипеда)
+    if (!Number.isFinite(r.ph)) { r.ph = r.h; r.steer = 0; }
+    const dh = wrap(r.h - r.ph);
+    r.ph = r.h;
+    let steerT = 0;
+    if (dt > 0 && Math.abs(dh) < 0.6 && Math.abs(r.v) > 0.4) steerT = clamp(Math.atan(((this.wheelbase[r.model] ?? 3) * dh) / Math.max(dt, 0.001) / r.v), -0.55, 0.55);
+    r.steer += clamp(steerT - r.steer, -2.5 * dt, 2.5 * dt);
     const c = this.camera.position, d2 = (c.x - r.x) ** 2 + (c.z - r.z) ** 2 + c.y * c.y;
     if (d2 < 420 * 420 && this.wheelN < 6980) {
-      for (const w of s.wheels) {
-        E.set(r.spin, 0, 0);
+      const si = this.steerIdx[r.model];
+      for (let wi = 0; wi < s.wheels.length; wi++) {
+        const w = s.wheels[wi];
+        if (si && si.has(wi)) E.set(r.spin, r.steer, 0, "YXZ"); else E.set(r.spin, 0, 0);
         M3.compose(V.set(w.x, w.y, w.z), Q.setFromEuler(E), S1);
         M3.scale(V.set(w.w, w.r, w.r)).premultiply(w.t && trailerM ? trailerM : M);
         this.wheelMesh.setMatrixAt(this.wheelN++, M3);

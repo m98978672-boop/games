@@ -107,6 +107,12 @@ function B.vehicle(id, anchored)
 		rig.part, rig.partWeld = sub("Moving", rig.pivot)
 		group(f[3], rig.part)
 	end
+	local maxZ, minZ = -math.huge, math.huge
+	for l in string.gmatch(f[4], "[^;]+") do
+		local v = string.split(l, ",")
+		if v[6] ~= "1" then maxZ = math.max(maxZ, v[3] * K); minZ = math.min(minZ, v[3] * K) end
+	end
+	rig.wb = math.max(1.2, maxZ - minZ) -- колёсная база для руля
 	for l in string.gmatch(f[4], "[^;]+") do
 		local v = string.split(l, ",")
 		local r, wd = v[4] * K, v[5] * K
@@ -126,7 +132,7 @@ function B.vehicle(id, anchored)
 		hub.Massless = true
 		weld(w, hub, CFrame.new())
 		hub.Parent = model
-		table.insert(rig.wheels, { joint = joint, at = at, r = r })
+		table.insert(rig.wheels, { joint = joint, at = at, r = r, front = v[6] ~= "1" and v[3] * K >= maxZ - 0.01 })
 	end
 	return rig
 end
@@ -147,9 +153,12 @@ function B.animatePart(rig, t, work)
 	rig.partWeld.C0 = rig.pivot * r
 end
 
-function B.spinWheels(rig, studs)
+function B.spinWheels(rig, studs, steer)
 	rig.spin += studs / rig.wheels[1].r
-	for _, w in rig.wheels do w.joint.C0 = w.at * CFrame.Angles(rig.spin, 0, 0) end
+	for _, w in rig.wheels do
+		if w.front and steer then w.joint.C0 = w.at * CFrame.Angles(0, steer, 0) * CFrame.Angles(rig.spin, 0, 0)
+		else w.joint.C0 = w.at * CFrame.Angles(rig.spin, 0, 0) end
+	end
 end
 
 --- Строит группу закреплённых коробок. solid решает, нужны ли столкновения

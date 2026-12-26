@@ -372,6 +372,12 @@ local function describe(m)
 		if p.ClassName == "Part" and p.Shape == Enum.PartType.Cylinder and w then table.insert(r.wheels, { joint = w, at = w.C0, r = p.Size.Y / 2 }) end
 	end
 	if #r.wheels < 3 then return nil end -- ещё не дошла по сети
+	local maxZ, minZ = -math.huge, math.huge
+	for _, w in r.wheels do
+		if w.joint.Part0 == root then maxZ = math.max(maxZ, w.at.Z); minZ = math.min(minZ, w.at.Z) end
+	end
+	for _, w in r.wheels do w.front = w.joint.Part0 == root and w.at.Z >= maxZ - 0.01 end
+	r.wb = math.max(1.2, maxZ - minZ)
 	rigOf[m] = r
 	return r
 end
@@ -386,9 +392,16 @@ local function animateTrucks()
 		local d = (r.root.Position - r.last):Dot(look)
 		r.last = r.root.Position
 		if math.abs(d) > 30 then continue end
-		B.spinWheels(r, d)
+		local h = math.atan2(look.X, look.Z)
+		r.ph = r.ph or h
+		local dh = wrap(h - r.ph)
+		r.ph = h
+		r.steer = r.steer or 0
+		local target = 0
+		if math.abs(d) > 0.02 and math.abs(dh) < 0.6 then target = math.clamp(math.atan((r.wb or 3) * dh / d), -0.55, 0.55) end
+		r.steer += (target - r.steer) * 0.35
+		B.spinWheels(r, d, r.steer)
 		if r.trailerWeld then
-			local h = math.atan2(look.X, look.Z)
 			r.th = r.th or h
 			r.th += d * math.sin(h - r.th) / ((r.info.trailer - 2.4) * S)
 			r.th = h - math.clamp(wrap(h - r.th), -1.1, 1.1)
@@ -454,7 +467,17 @@ local function setPose(c, front, back, trailerBack, near)
 		c.rig.trailerWeld.C0 = CFrame.new(0, 0, c.rig.hitch) * CFrame.Angles(0, math.atan2(pin.X - trailerBack.X, pin.Z - trailerBack.Z) - h, 0)
 	end
 	if near then
-		if c.lastPos then B.spinWheels(c.rig, math.min(10, (mid - c.lastPos).Magnitude)) end
+		if c.lastPos then
+			local dist = (mid - c.lastPos).Magnitude
+			c.ph = c.ph or h
+			local dh = wrap(h - c.ph)
+			c.ph = h
+			c.steer = c.steer or 0
+			local target = 0
+			if dist > 0.02 and math.abs(dh) < 0.6 then target = math.clamp(math.atan((c.rig.wb or 3) * dh / dist), -0.55, 0.55) end
+			c.steer += (target - c.steer) * 0.35
+			B.spinWheels(c.rig, math.min(10, dist), c.steer)
+		end
 		B.animatePart(c.rig, os.clock() + c.seed, 0)
 	end
 	c.lastPos = mid
