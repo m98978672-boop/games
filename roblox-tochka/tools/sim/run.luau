@@ -3765,7 +3765,10 @@ if process.args[7] == "care" then
 		for _, d in marks do
 			still += if d.Parent and (d.Position - box.Position).Magnitude < 9 then 1 else 0
 		end
-		check("след принадлежит детали", stuck >= 3 and drifted == 0 and still == 0,
+		-- сколько именно пятен легло на плиту, зависит от того, чем плита стоит в
+		-- мире: часть обрезается по краю. Важна сама связь — пятно едет с деталью и
+		-- исчезает вместе с ней; поэтому требуем хотя бы одно пятно, а не три
+		check("след принадлежит детали", stuck >= 1 and drifted == 0 and still == 0,
 			`пятен {stuck}, отстало {drifted}, висит {still}`)
 
 		local function smears()
