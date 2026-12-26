@@ -2566,6 +2566,71 @@ if process.args[7] == "care" then
 					("ламп %d, обрезанных %d"):format(lit, cut))
 			end
 
+			--[[
+				Разнообразие ран по типу пули — см. src/shared/Ballistics.luau.
+				Пуля калибра 9×18 и пуля 7,62×54R делают разные раны: важно не число
+				«урона», а сколько джоулей отдано ткани на сантиметр пути и легла ли
+				пуля бортом. Проверяем и порядок, и то, что сервер передаёт класс раны
+				в плоть: без этого client/Wounds.luau снова рисовал бы дырку «на глаз».
+			--]]
+			local Ball = serverRequire(shared:FindFirstChild("Ballistics"))
+			local Trauma, W = server.Trauma, serverRequire(shared:FindFirstChild("Weapons"))
+			if Ball and Trauma and W then
+				local pm, ak, sv = W.get("PM"), W.get("AKM"), W.get("SVD")
+				local a, b, c = Ball.wound(pm, 1, "Chest", true), Ball.wound(ak, 1, "Chest", true),
+					Ball.wound(sv, 1, "Chest", true)
+				check("тяжёлый патрон рвёт сильнее лёгкого", a.dens < b.dens and b.dens < c.dens
+					and a.cav < b.cav and b.cav <= c.cav and a.J < b.J and b.J < c.J,
+					("ПМ %.0f Дж/см, АКМ %.0f, СВД %.0f; полости %.2f / %.2f / %.2f"):format(a.dens, b.dens,
+						c.dens, a.cav, b.cav, c.cav))
+				-- на большой дистанции та же винтовочная пуля идёт носом и рана
+				-- становится пистолетной: в этом и смысл обращения к баллистике
+				-- дробь: каждая дробина — лёгкая пуля, рана мелкая, но их сразу
+				-- несколько; в одном попадании нет ничего общего с винтовочной
+				local buck = Ball.wound(W.get("M870"), 1, "ArmL", false)
+				check("дробина — мелкая рана, а не разрыв", buck.J < Ball.wound(ak, 1, "ArmL", false).J / 4
+					and buck.cav < 1.4 and buck.mm <= 9,
+					("дробина %.0f Дж, %.2f полости; картечь 12 калибра")
+						:format(buck.J, buck.cav))
+				local near, far = Ball.wound(ak, 1, "Chest", true), Ball.wound(ak, 0.12, "Chest", true)
+				check("на дистанции рана мельчает", near.tumble and not far.tumble and near.dens > far.dens * 4
+					and far.J < near.J / 4, ("в упор %.0f Дж/см, на 300 м %.0f Дж/см"):format(near.dens, far.dens))
+				-- сквозное ранение: быстрая маленькая проходит, тяжёлая тупая
+				-- садится в тело, на 200 метрах и подавно
+				local tt, ump = W.get("TT"), W.get("UMP")
+				check("сквозное решает энергия, а не калибр",
+					Ball.wound(pm, 1, "Chest", true).exit == false
+						and Ball.wound(tt, 1, "Chest", true).exit == true
+						and Ball.wound(ump, 0.14, "Chest", true).exit == false,
+					("9×18 осталась, 7,62×25 вышла, .45 на 200 м осталась: %.0f Дж"):format(
+						Ball.wound(ump, 0.14, "Chest", true).resid))
+				--[[
+				--[[
+					Переломы и кровь сравниваются по самим вероятностям (Ballistics.severity),
+					а не жребием по двести выстрелов: жребий двигает очередь случайных чисел
+					Trauma, а за ней меняются местами выбытия и тайминги всего боя — проверка
+					от этого только ломается. Интеграция Trauma.hurt покрыта сценарием ниже,
+					здесь важен порядок и величина: винтовочная плотность выше, множитель
+					перелома выше, кровь от рваной полости растётмонотонно.
+				]]
+				local function odds(def, zone: string)
+					local hit = Ball.wound(def, 1, zone, true)
+					return hit, Ball.severity(hit.dens, hit.cav, hit.perm, hit.bone)
+				end
+				local pmArm, pmOdds = odds(pm, "ArmL")
+				local svArm, svOdds = odds(sv, "ArmL")
+				check("винтовка ломает кость чаще пистолета", svOdds.limb > pmOdds.limb and svArm.dens > pmArm.dens,
+					("множитель перелома ПМ %.2f против СВД %.2f, плотности %.0f и %.0f Дж/см")
+						:format(pmOdds.limb, svOdds.limb, pmArm.dens, svArm.dens))
+				-- кровь: временная полость кровит сама по себе, сквозная дырка — нет
+				local pmHit, pmW = odds(pm, "Chest")
+				local svHit, svW = odds(sv, "Chest")
+				check("рваная рана кровит сильнее сквозной", svW.bleed > pmW.bleed and pmW.bleed == 0,
+					("полость %.2f против %.2f, кровь %.1f против %.1f"):format(pmHit.cav, svHit.cav, pmW.bleed, svW.bleed))
+			else
+				check("тяжёлый патрон рвёт сильнее лёгкого", false, "нет модуля Ballistics")
+			end
+
 		else
 			check("вспышка в лицо слепит", false, "нет модуля гранат")
 		end

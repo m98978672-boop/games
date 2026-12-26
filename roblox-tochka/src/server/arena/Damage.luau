@@ -12,6 +12,7 @@ local Vitals = require(Shared.Vitals)
 local Rig = require(Shared.Rig)
 local Falls = require(Shared.Falls)
 local Weapons = require(Shared.Weapons)
+local Ballistics = require(Shared.Ballistics)
 local Entities = require(script.Parent.Entities)
 local Smash = require(script.Parent.Smash)
 local Breach = require(script.Parent.Breach)
@@ -42,6 +43,7 @@ Damage.spill = function(_part: Instance, _pos: Vector3, _normal: Vector3, _power
 Damage.heat = function(_pos: Vector3, _radius: number, _by) end
 
 local rng = Random.new()
+local brng = Random.new() -- жребий баллистики: не трогает очередь остального урона
 
 --[[
 	Толчок. Пуля почти не двигает человека, зато дробь в упор и взрывная волна сбивают с шага и
@@ -223,12 +225,28 @@ local function detach(ent, info, overkill: number): ({ string }, { string })
 		end
 	elseif info.def and info.part then
 		local limb = info.part:gsub("Hand", "LowerArm"):gsub("Foot", "LowerLeg")
-		if table.find(LIMBS, limb) and (info.def.Damage >= 48 or (info.def.Pellets and (info.volley or 0) > 55) or overkill > 14 or rng:NextNumber() < 0.3) then
-			-- пистолетная пуля и осколок чаще перебивают, чем отрывают
-			local clean = info.def.Damage >= 70 or (info.volley or 0) > 80 or overkill > 45 or rng:NextNumber() < 0.45
+		--[[
+			Конечность отрывает энергией и импульсом пули, а не паспортным уроном:
+			рвёт то, что способно размотать ткань — от 1600 Дж (это 7,62×39 в упор)
+			и от 3,8 кг·м/с, полностью — у 3200 Дж и 7,8 кг·м/с. Дальность входит
+			сама собой: на 300 метрах у того же автомата энергии уже не хватает, а
+			пистолет не отрывает никак, каким бы метким ни был стрелок. Пороги
+			подогнаны по частоте: по всему арсеналу на дистанциях 5..250 м отрыв
+			случается в 42.4% попаданий в руку или ногу — столько же давало правило
+			«Damage >= 48». Считает tools/severcheck.luau.
+		]]
+		local joule = if info.hit then info.hit.J else info.def.Damage * 40
+		local push = if info.hit then Ballistics.momentum(info.def, info.force) else info.def.Damage * 0.1
+		local tear = Ballistics.tear(joule, push)
+		if table.find(LIMBS, limb) and (rng:NextNumber() < math.max(tear, 0.3)
+			or (info.def.Pellets and (info.volley or 0) > 55) or overkill > 14) then
+			-- рвёт начисто только двукратный запас энергии: иначе конец висит на лоскуте
+			local clean = rng:NextNumber() < math.max(Ballistics.clean(joule, push), 0.45)
+				or (info.volley or 0) > 80 or overkill > 45
 			table.insert(if clean then out else hang, limb)
 		end
-		if info.zone == "Head" and Config.Gore.DetachHead and (info.def.Damage >= 70 or (info.def.Pellets and (info.volley or 0) > 90)) then
+		if info.zone == "Head" and Config.Gore.DetachHead and (Ballistics.clean(joule, push) >= 0.5
+			or (info.def.Pellets and (info.volley or 0) > 90)) then
 			table.insert(out, "Head")
 		end
 	end
@@ -405,20 +423,18 @@ local function blastSever(ent, at: Vector3, amount: number, def, info): boolean
 end
 
 --[[
-	Пройдёт ли пуля насквозь. Решают остаточная энергия и пробитие снаряда
-	против толщины ткани: винтовка делает сквозное и в груди, пистолет — редко
-	даже в руке, а пуля, прошедшая через стену, уже не выходит.
+	Класс раны считается терминальной баллистикой — см. src/shared/Ballistics.luau.
+	Сервер даёт только долю энергии, что осталась у пули: остальное выводится из
+	паспорта патрона (масса, скорость, форма пули) и толщины тела по анатомии. Отсюда
+	и сквозное ранение, и размер выходной раны, и то, насколько тело разорвано:
+	винтовка накоротке рвёт, та же винтовка на 300 метрах делает дырку шилом, а
+	пистолетная пуля чаще остаётся внутри.
 ]]
-local DEPTH = {
-	Head = 1.5, Chest = 2.6, Stomach = 2.2, Pelvis = 2.2, Back = 2.4, Shoulder = 1.9,
-	ArmL = 1.15, ArmR = 1.15, LegL = 1.5, LegR = 1.5, Hand = 0.7, Foot = 0.9,
-}
-
-local function exits(def, force, zone: string): boolean
+local function strike(def, force, zone: string, bone: boolean)
 	if not def then
-		return false
+		return nil
 	end
-	return (def.Pen or 0.4) * math.max(0.2, force or 1) > (DEPTH[zone] or 2) * 0.28
+	return Ballistics.wound(def, force, zone, bone)
 end
 
 function Damage.apply(ent, info): boolean?
@@ -429,10 +445,12 @@ function Damage.apply(ent, info): boolean?
 	local vest = Weapons.vest(ent.vest)
 	local mult = if info.cause == "Bullet" then Vitals.Damage[zone] or 1 else 1
 	local armored = false
+	local passed = 1 -- какая доля энергии пули дошла до тела: броня забирает свою
 	info.raw = info.amount * mult
 	if vest and info.cause == "Bullet" then
 		local what, share = Armor.meet(ent, zone, info.part, info.spot, Armor.threat(info.def, info.force), info.slant)
 		armored = what == "stop"
+		passed = share
 		-- каска остановила пулю: удар в голову есть, раны нет
 		mult = if armored and zone == "Head" then 1.4 * share else mult * share
 	elseif vest and (info.cause == "Blast" or info.cause == "Fire") then
@@ -441,8 +459,22 @@ function Damage.apply(ent, info): boolean?
 	end
 	local amount = info.amount * mult
 	info.stopped = armored
-	if info.cause == "Bullet" and not armored then
-		info.exit = exits(info.def, info.force, zone)
+	--[[
+		Класс раны считается терминальной баллистикой (см. strike выше и
+		src/shared/Ballistics.luau): из остатка энергии, толщины тела по анатомии и
+		того, легла ли пуля бортом. Броня меняет картину: пуля, застрявшая в
+		пластине, ломает рёбра ударом, но внутренности не рвёт — в тело вошла
+		только доля share.
+	]]
+	if info.cause == "Bullet" then
+		-- Кость на пути тянем один раз: по ней считаются и перелом, и энергия,
+		-- которая ушла на то, чтобы её сломать. Жребий берётся из отдельного
+		-- генератора: общий rng Damage ведёт и очерёдность отрываемых конечностей,
+		-- и разброс падений, и вставлять в него лишний вызов значит переиграть
+		-- всем уже подобранным сценариям — на глазах это выглядит как новый баг.
+		local bone = info.def ~= nil and brng:NextNumber() < (Ballistics.Share[zone] or 0.3)
+		local hit = strike(info.def, (info.force or 1) * passed, zone, bone)
+		info.hit = hit
 	end
 
 	local now = os.clock()
@@ -455,7 +487,7 @@ function Damage.apply(ent, info): boolean?
 			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
 			Trauma.mince(ent, info.part, amount, info)
 			shotSever(ent, info)
-			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored, info.exit)
+			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored, info.exit, if info.hit then info.hit.cav else 1, if info.hit then info.hit.perm else 9)
 			return armored
 		end
 		ent.reel = nil
@@ -534,11 +566,15 @@ function Damage.apply(ent, info): boolean?
 
 	local killed = ent.hp <= 0
 	if info.cause == "Bullet" or info.cause == "Blast" then
-		Room.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored, info.exit)
+		Room.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored, info.exit, if info.hit then info.hit.cav else 1, if info.hit then info.hit.perm else 9)
 	end
 	if not killed and info.cause == "Bullet" and info.dir then
-		-- дробь и винтовка толкают заметно, пистолет — едва
-		local punch = math.clamp((info.volley or info.raw or 20) / 24, 0.4, 4.5) * (if armored then 1.25 else 1)
+		-- дробь и винтовка толкают заметно, пистолет — едва: толкает импульс
+		-- (масса на скорость), а не дыра в ткани — отсюда .45 АС «Вал» валит
+		-- с ног лучше, чем шило 5,7×28 при вдвое меньшей ране
+		local kick = if info.hit then info.hit.J / 900 + Ballistics.momentum(info.def, info.force) / 9 else 2
+		local punch = math.clamp((info.volley or info.raw or 20) / 24, 0.4, 4.5) * math.clamp(0.55 + kick * 0.28, 0.6, 1.8)
+			* (if armored then 1.25 else 1)
 		Damage.shove(ent, Vector3.new(info.dir.X, 0, info.dir.Z) * punch * 1.7)
 		if zone == "Head" then
 			Trauma.loud(ent, if armored then 0.55 else 0.3) -- каска звенит, как колокол

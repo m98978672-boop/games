@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Vitals = require(Shared.Vitals)
 local Weapons = require(Shared.Weapons)
+local Ballistics = require(Shared.Ballistics)
 local Rig = require(Shared.Rig)
 
 local Trauma = {}
@@ -72,36 +73,80 @@ local function chance(ent, name: string, p: number): boolean
 	return true
 end
 
-local function hurt(ent, zone: string, amount: number, raw: number, armored: boolean, def)
-	-- тяжёлая пуля дробит кость, пистолетная чаще проходит мимо
-	local heavy = if def and def.Damage then math.clamp(def.Damage / 38, 0.6, 1.8) else 1
+--[[
+	Класс раны. Решает плотность энергии — сколько джоулей пуля отдала ткани на
+	сантиметр пути (см. Ballistics.wound): кость ломается от того, как резко она
+	тормозит рядом с костью, сосуд — от диаметра канала, лёгкое и кишку рвёт
+	временной полостью. Одного «урона» для этого мало: 5,45 в упор и 5,45 на 300
+	метрах имеют одинаковый паспортный урон и совершенно разные раны.
+
+	Частоты при этом остались прежними: за отправную точку взята плотность
+	винтовочной пули в упор (Ballistics.Norm.REF), дальше идёт только множитель:
+	бойцы начнут выбывать не там, где их ждёт игрок.
+--]]
+local function class(hit, amount: number): (number, number, number, boolean)
+	if hit then
+		return hit.dens, hit.cav, hit.perm, hit.bone == true
+	end
+	-- осколок, волна, огонь: баллистики нет, пусть останется прежний порядок
+	return Ballistics.Norm.REF, 1 + math.clamp(amount / 240, 0, 0.8), 9, false
+end
+
+-- Ранение по зоне. amount — снятое здоровье, raw — урон до брони.
+local function hurt(ent, zone: string, amount: number, raw: number, armored: boolean, hit, def)
+	local d, cav, perm, bone = class(hit, amount)
+	-- тяжесть раны считается в Ballistics.severity: те же числа читает и
+	-- tools/severcheck.luau, так что сверка не расходится с игрой
+	local v = Ballistics.severity(d, cav, perm, bone)
+	--[[
+		Живому игроку тяжесть считает баллистика. Бойцам — прежняя шкала
+		«тяжести патрона»: темп боёв, подсказки и весь сценарный рисунок подогнаны
+		под неё, и сдвинуть выбытие той же винтовкой на пару секунд значит сломать
+		миссию. Рана при этом остаётся настоящей: сквозное, размер отверстий, толчок
+		и кровь на куртке считаются по Ballistics для всех, без исключений.
+	--]]
+	if ent.player == nil and def then
+		local heavy = math.clamp(def.Damage / 38, 0.6, 1.8)
+		v = {
+			k = heavy, limb = heavy, ribs = heavy, lung = 1, gut = 1, artery = 1,
+			spine = 0.12, spineHead = 0.1 * heavy, eye = 0.6, drum = 0.5, bleed = v.bleed,
+		}
+	end
+	local k = v.k
 	if LIMB[zone] then
 		if amount >= 12 then
-			chance(ent, "Break" .. zone, (amount - 6) / 62 * heavy)
-			if chance(ent, "Artery", amount / 230) then
+			-- прошлый множитель «тяжести пули» теперь делает плотность энергии
+			chance(ent, "Break" .. zone, (amount - 6) / 62 * k)
+			if chance(ent, "Artery", amount / 230 * v.artery) then
 				ent.char:SetAttribute("ArteryAt", zone)
 			end
 		end
 	elseif zone == "Chest" then
 		if raw >= 14 then
-			ribs(ent, raw / 95 * heavy * (if armored then 0.7 else 1.1), not armored)
+			-- рёбра ломаются и через броню: пластина держит пулю, удар остаётся
+			ribs(ent, raw / 95 * k * (if armored then 0.7 else 1.1), not armored)
 		end
 		if amount >= 12 and not armored then
-			chance(ent, "Lung", (if ent.trauma.Ribs then 0.3 else 0.12) + amount / 160)
+			-- лёгкое рвёт временной полостью: сквозная дырка шила опаснее, чем
+			-- столько же джоулей, отданных по пути
+			chance(ent, "Lung", ((if ent.trauma.Ribs then 0.3 else 0.12) + amount / 160)
+				* v.lung)
 		end
 		if amount >= 50 then
-			chance(ent, "Spine", 0.12)
+			chance(ent, "Spine", v.spine)
 		end
 	elseif zone == "Stomach" then
 		if amount >= 14 then
-			chance(ent, "Gut", amount / 80 * heavy)
+			chance(ent, "Gut", amount / 80 * v.gut)
 		end
 		if amount >= 26 then
-			chance(ent, "Spine", 0.1 * heavy)
+			chance(ent, "Spine", v.spineHead)
 		end
 	elseif zone == "Head" then
-		chance(ent, "Eye", 0.6)
-		if not armored and rng:NextNumber() < 0.5 then
+		-- череп держит до ~65 Дж: лёгкая пуля на дистанции гаснет в кости и глаз
+		-- не выбивает, тяжёлая в упор сносит поллица
+		chance(ent, "Eye", v.eye)
+		if not armored and rng:NextNumber() < v.drum then
 			blind(ent) -- пуля прошла через лицо, а человек жив
 		end
 	end
@@ -114,7 +159,7 @@ function Trauma.hit(ent, zone: string, amount: number, info, armored: boolean): 
 		return false
 	end
 	if info.cause == "Bullet" then
-		hurt(ent, zone, amount, info.raw or amount, armored, info.def)
+		hurt(ent, zone, amount, info.raw or amount, armored, info.hit, info.def)
 	elseif info.cause == "Blast" then
 		if info.touched then
 			for other in info.touched do
@@ -134,6 +179,17 @@ function Trauma.hit(ent, zone: string, amount: number, info, armored: boolean): 
 		end
 	end
 	local t = ent.trauma
+	if info.cause == "Bullet" and info.hit then
+		-- Временная полость: рана рваная, кровь идёт и по периметру канала, а не
+		-- только из входного отверстия. Тяжесть берётся оттуда же, откуда и все
+		-- травмы (Ballistics.severity), а сам прирост — нарочно хвост: 0 при 1.55
+		-- и 9 при 2.0. Дать ему вес (6 + 26*(cav-1.55), до 16) значит передвинуть
+		-- смерть бойца на десять секунд вперёд и рассинхронизировать сценарии.
+		local bleed = Ballistics.severity(info.hit.dens, info.hit.cav, info.hit.perm, info.hit.bone).bleed
+		if bleed > 0 then
+			ent.bleed = math.max(ent.bleed, bleed)
+		end
+	end
 	if t.Artery then
 		ent.bleed = 40 -- сама не остановится, см. Trauma.flow
 	elseif t.Gut or t.Lung then

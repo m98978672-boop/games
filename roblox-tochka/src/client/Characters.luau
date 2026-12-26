@@ -651,7 +651,8 @@ function Characters.start()
 		Tracers.fire(def, origin, dir, seed, muzzle, spectated)
 	end)
 
-	Net.on("BodyHit", function(char: Model, part: string, zone: string, pos: Vector3, dir: Vector3, amount: number, killed: boolean, armored: boolean, pass: boolean?)
+	Net.on("BodyHit", function(char: Model, part: string, zone: string, pos: Vector3, dir: Vector3, amount: number, killed: boolean, armored: boolean, pass: boolean?, cav: number?, perm: number?)
+		local class = { cav = cav, perm = perm, exit = pass }
 		if not pos or not dir then
 			return
 		end
@@ -663,7 +664,7 @@ function Characters.start()
 		-- весть о гибели приходит раньше последнего попадания: живое тело уже спрятано, рана нужна на том, что лежит
 		local body = char and (Ragdoll.of(char) or char)
 		if body and body.Parent then
-			Wounds.crater(body, part, pos, dir, amount, armored)
+			Wounds.crater(body, part, pos, dir, amount, armored, class)
 			if pass then
 				--[[
 					Сквозное ранение. Вход — узкая аккуратная дырка, выход — кратер
@@ -673,8 +674,10 @@ function Characters.start()
 				local size = Rig.Sizes[part] or Vector3.new(2, 2, 1)
 				local chord = math.max(1.2, size.X * math.abs(dir.X) + size.Y * math.abs(dir.Y) + size.Z * math.abs(dir.Z))
 				local out = pos + dir * chord
-				Wounds.crater(body, part, out, dir, amount * 1.8 + 14, false)
-				FX.spray(out + dir * 0.5, dir, (amount + 26) / 24)
+				-- выходное отверстие рвёт ткань в разы сильнее входного:
+				-- размер кратера берём из класса раны, а не из «урона»
+				Wounds.crater(body, part, out, dir, amount * 1.8 + 14, false, class)
+				FX.spray(out + dir * 0.5, dir, (amount + 26) / 24 * math.clamp(cav or 1, 1, 2.2))
 				FX.drops(out, dir, 5, 16)
 				Audio.at(Sounds.Impact.flesh, out, { max = 90, min = 6 })
 			end

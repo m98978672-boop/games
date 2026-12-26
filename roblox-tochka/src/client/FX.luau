@@ -1017,15 +1017,24 @@ function FX.blast(pos: Vector3, radius: number, why: string?)
 			cube(at, dir, reach, time, size, hot)
 		end)
 	end
+	--[[
+		Крошка и грунт вылетают не в тот же кадр, что вспышка: свет идёт мгновенно,
+		а отрывает землю ударной волной — у самой воронки это около одной десятой
+		секунды, крупные куски волна переворачивает ещё позже. Раньше обломки
+		стартовали синхронно с огнём, и взрыв выглядел плоской картинкой, а не
+		нарастающим выбросом.
+	]]
 	for i = 1, 46 do
 		local size = rng:NextNumber(0.15, 0.7)
 		local vel = spread(Vector3.yAxis, 1.1) * rng:NextNumber(24, 72)
-		later(0.02 + 0.006 * i, function()
+		local lag = 0.07 + rng:NextNumber(0, 0.2) + size * 0.45 + (i / 46) * 0.12
+		later(lag, function()
 			FX.chip(pos + Vector3.new(0, 1, 0), vel, Vector3.new(size, size, size), Color3.fromRGB(92, 84, 76), Enum.Material.Concrete)
 		end)
 	end
+	-- пыль из-под волны: первый клубок встаёт, когда волна дошла до грунта
 	for k = 0, 8 do
-		task.delay(k * 0.18, puff, pos + Vector3.new(rng:NextNumber(-4, 4), 2, rng:NextNumber(-4, 4)), Vector3.yAxis, Color3.fromRGB(62, 58, 55), 15, 5, 4.5, 14)
+		task.delay(0.12 + k * 0.18, puff, pos + Vector3.new(rng:NextNumber(-4, 4), 2, rng:NextNumber(-4, 4)), Vector3.yAxis, Color3.fromRGB(62, 58, 55), 15, 5, 4.5, 14)
 	end
 	FX.scorch(pos, "Bomb")
 end

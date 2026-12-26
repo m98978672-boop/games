@@ -159,7 +159,11 @@ end
 local LEG = { LeftUpperLeg = true, RightUpperLeg = true, LeftLowerLeg = true, RightLowerLeg = true }
 
 -- Попадание. dir — куда летела пуля
-function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, amount: number, armored: boolean)
+-- класс раны пришёл с сервера из Ballistics.wound: cav — временная полость,
+-- perm — канал пули в миллиметрах, exit — вышла ли пуля с другой стороны
+export type WoundClass = { cav: number?, perm: number?, exit: boolean? }
+
+function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, amount: number, armored: boolean, class: WoundClass?)
 	local part = char:FindFirstChild(name) :: BasePart?
 	if not part or not Rig.Sizes[name] or not State.settings.fluids or not Config.Gore.Fluids or amount < 6 then
 		return
@@ -191,20 +195,28 @@ function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, am
 		Вход: маленькая круглая дырка с тёмным ободком, вокруг намокла одежда. Выход у винтовочной и автоматной пули
 		шире и рваный: края вывернуты наружу. Рёбра и кости пуля не раскрывает, она прошивает; см. Weapons.tear.
 	]]
-	local k = math.clamp(0.2 + amount / 170, 0.22, 0.52)
+	--[[
+		Класс раны по терминальной баллистике: cav — во сколько раз временная
+		полость шире канала пули, perm — сам канал в миллиметрах. От пистолета
+		дырка круглая и чистая, от винтовки накоротке — рваная и втрое шире.
+	]]
+	local tear = if class then math.clamp((class.cav or 1) * 0.55 + (class.perm or 9) / 20, 0.7, 1.9) else 1
+	local bore = if class then math.clamp((class.perm or 9) / 9, 0.62, 2.4) else 1
+	local k = math.clamp(0.2 + amount * tear / 170, 0.22, 0.52)
 	local front, x, y, below = place(part, pos, -dir, k * 1.9, k * 1.9)
 	local fit = math.min(x, y)
 	local spin = rng:NextNumber(0, 6.28)
 	disc(part, k * 1.5 * fit, 0.03, front, SOAK) -- одежда вокруг намокла неровно
 	disc(part, k * 0.95 * fit, 0.034, front * CFrame.new(math.cos(spin) * k * 0.45 * fit, math.sin(spin) * k * 0.45 * fit, 0), SOAK)
-	local hole = (0.1 + k * 0.2) * fit
+	local hole = (0.1 + k * 0.2) * fit * bore
 	disc(part, hole * 1.75, 0.046, front, FLESH)
 	disc(part, hole * 1.3, 0.056, front, RAW)
 	disc(part, hole, 0.066, front, DEEP)
-	if amount >= 14 then
-		runs(part, front, if amount >= 30 then 2 else 1, 0.35 + k * 0.9, hole, below)
+	if amount * tear >= 14 then
+		-- рваные края появляются там, где ткань растянула временная полость
+		runs(part, front, if amount * tear >= 30 or tear > 1.5 then 2 else 1, 0.35 + k * 0.9, hole, below)
 	end
-	if amount >= 22 then
+	if amount * tear >= 22 or (class and class.exit) then
 		local back
 		back, x, y, below = place(part, pos + dir, dir, k * 2.6, k * 2.6)
 		fit = math.min(x, y)

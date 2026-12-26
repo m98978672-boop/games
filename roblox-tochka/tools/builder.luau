@@ -421,11 +421,14 @@ function Builder:wall(x1, z1, x2, z2, h, t, mat, gaps, y)
 	piece(at, len, 0, h)
 end
 
--- Обрезка детали по прямоугольнику: вместо одной детали — до шести целых кусков.
--- Так проход прорезается сквозь уже насыпанные массы зданий, не перестраивая карту.
-local function clip(part, lo, hi)
+-- Стройка, которую можно резать по прямоугольнику: стены, перекрытия, карнизы
+-- и крыши — всё, что стоит на пути человека. Набор передают, где режут иначе.
+local BUILT = { Building = true, Wall = true, Cornice = true, Floor = true, Roof = true }
+
+-- вырезает из бруска параллелепипед lo..hi; на выходе бруски, которые остались
+local function clip(part, lo, hi, cut)
 	local name = part.name
-	if name ~= "Building" and name ~= "Cornice" and name ~= "Floor" and name ~= "Roof" then
+	if not (cut or BUILT)[name] then
 		return { part }
 	end
 	local p, s = part.p, part.s
@@ -457,6 +460,84 @@ local function clip(part, lo, hi)
 	add(cx1, cy1, cz2, cx2, cy2, z2)
 	return out
 end
+
+--[[
+	Вообще-то ворота режет тот же clip, что и проход в здании. Но блоки у края
+	нарезваются слиянием клеток, и проём иногда попадает в соседнюю клетку: рама
+	оказывается замурована в бетоне. Здесь мы просто проходимся по всем барьерам
+	и вырезаем шахту двери заново — по факту стоящей детали, а не по расчёту.
+--]]
+function Builder:unblock()
+	--[[
+		Ворота, которые слияние блоков замуровало внутри здания, машина не чинит:
+		она рисует то, что ей дали. Здесь каждый вход проверяется как человек —
+		впритык ли к раме стена, есть ли чем пройти в поясе и в голове, — и лишь
+		тогда шахта двери прорезается заново. Считается по факту стоящей детали, а
+		не по расчёту клетки, поэтому прорез помогает и там, где сетка промахнулась
+		мимо блока.
+	]]
+	local cx, cz = (self.x1 + self.x2) / 2, (self.z1 + self.z2) / 2
+	local gates = {}
+	for _, p in self.parts do
+		if p.name == "Barrier" and math.min(p.s[1], p.s[3]) < 1 and math.max(p.s[1], p.s[3]) < 12 then
+			table.insert(gates, p)
+		end
+	end
+	-- стоит ли точка внутри стройки; свои ворота и прозрачное не в счёт
+	local function wall(at, skip)
+		for _, p in self.parts do
+			if p ~= skip and BUILT[p.name] and p.solid ~= false and p.t < 1
+				and math.abs(p.p[1] - at[1]) <= p.s[1] / 2 and math.abs(p.p[2] - at[2]) <= p.s[2] / 2
+				and math.abs(p.p[3] - at[3]) <= p.s[3] / 2
+			then
+				return true
+			end
+		end
+		return false
+	end
+	for _, g in gates do
+		local acrossX = g.s[1] < g.s[3] -- плоскость перпендикулярна X: ходим вдоль X
+		-- box() хранит центр детали, а рисуем мы её от пола: низ рамы и есть
+		-- уровень плиты. Прорез начинаем на палец выше него, чтобы пол под ногами
+		-- остался, а стену над полом убрало.
+		local base = g.p[2] - g.s[2] / 2
+		local inward = if acrossX then (g.p[1] > cx and -1 or 1) else (g.p[3] > cz and -1 or 1)
+		local plane = if acrossX then g.p[1] else g.p[3]
+		local cross = if acrossX then g.p[3] else g.p[1]
+		local cell = self.CELL or 2
+		-- проба внутрь: пояс и голова на первом и на втором шагу от рамы
+		local buried = false
+		for _, step in { 1.2, 3.4 } do
+			local along = plane + inward * step
+			for _, up in { base + 2.4, base + 5.2 } do
+				local at = if acrossX then { along, up, cross } else { cross, up, along }
+				if wall(at, g) then
+					buried = true
+				end
+			end
+		end
+		if buried then
+			-- inward уже указывает вглубь карты: прорез идёт от плоскости края внутрь
+			local deep = plane + inward * (3 * cell + 4)
+			local lo = { if acrossX then math.min(plane, deep) - 0.2 else cross - cell - 0.4,
+				base + 0.15, if acrossX then cross - cell - 0.4 else math.min(plane, deep) - 0.2 }
+			local hi = { if acrossX then math.max(plane, deep) + 0.2 else cross + cell + 0.4,
+				base + 9, if acrossX then cross + cell + 0.4 else math.max(plane, deep) + 0.2 }
+			local kept = {}
+			for _, part in self.parts do
+				if part ~= g then
+					for _, q in clip(part, lo, hi) do
+						table.insert(kept, q)
+					end
+				else
+					table.insert(kept, g)
+				end
+			end
+			self.parts = kept
+		end
+	end
+end
+
 
 --[[
 	Вход и выход. Замкнутой карты не бывает: у любого здания есть дверь, в него
@@ -587,6 +668,8 @@ function Builder:gates()
 	if cut < 2 then
 		self:edges(cut, busy, nx, nz, theme)
 	end
+	-- что бы ни нарезал merge зданий, проём обязано быть чем пройти
+	self:unblock()
 end
 
 function Builder:carve(plan, label, theme, nx, nz)
@@ -714,6 +797,26 @@ function Builder:portal(dir, line, label, nx, nz, theme)
 	local h = 7
 	local cross = if alongX then self.z1 + (line + 1) * CELL else self.x1 + (line + 1) * CELL
 	local plane = border + inward * 0.3
+	--[[
+		Ворота не могут стоять внутри здания: merge нарезает блоки у края карты,
+		и без прорези рама вместе с лентой оказывается замурована в бетоне — ровно
+		то, на что жалуются игроки: «вход есть, войти нельзя». Прорезаем коридор на
+		две клетки вглубь. Пол не трогаем: снизу объём начинается от верха плиты,
+		и под ногами остаётся сплошное покрытие.
+	]]
+	local depth = 2 * CELL + 1
+	local inner = border - inward * depth
+	local lo = { if alongX then math.min(border, inner) - 0.2 else cross - CELL - 0.3,
+		y + 0.05, if alongX then cross - CELL - 0.3 else math.min(border, inner) - 0.2 }
+	local hi = { if alongX then math.max(border, inner) + 0.2 else cross + CELL + 0.3,
+		y + h + 2.4, if alongX then cross + CELL + 0.3 else math.max(border, inner) + 0.2 }
+	local kept = {}
+	for _, part in self.parts do
+		for _, q in clip(part, lo, hi) do
+			table.insert(kept, q)
+		end
+	end
+	self.parts = kept
 	-- преграда по плоскости края: без стены, но наружу не выпустит
 	self:box(plane, y, cross, if alongX then 0.5 else CELL * 2 + 2, h + 2, if alongX then CELL * 2 + 2 else 0.5, mat(theme, "dark"), { t = 1, name = "Barrier" })
 	-- рама ворот: два столба и перекладина — вход виден издалека

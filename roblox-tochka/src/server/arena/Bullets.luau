@@ -90,7 +90,9 @@ local function advance(b, dt: number)
 					def = b.def, cause = "Bullet", attacker = b.ent, through = b.walls > 0,
 				})
 			else
-				Room.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false, b.def.Pen * b.energy > 0.72)
+				-- класс раны того же калибра: из мёртвого тела пуля тоже выходит рвано
+				local w = Ballistics.wound(b.def, b.energy * falloff(b.def, b.dist), "Chest", false)
+				Room.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false, b.def.Pen * b.energy > 0.72, if w then w.cav else 1, if w then w.perm else 9)
 			end
 			b.power -= 1.1
 			b.energy *= 0.5
