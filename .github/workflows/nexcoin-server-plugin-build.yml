@@ -42,6 +42,11 @@ jobs:
           code=$?
           tail -120 build.log 2>/dev/null || echo "(no build.log)"
           if [ "$code" -ne 0 ]; then
+            grep -E "ERROR|BUILD FAILED|Could not|Failed" build.log 2>/dev/null | head -25 | sed 's/^/::error:: /' > /tmp/errors.txt
+            cat /tmp/errors.txt
+            while IFS= read -r line; do echo "::error::$line"; done < /tmp/errors.txt
+          fi
+          if [ "$code" -ne 0 ]; then
             echo "## ❌ Paper plugin build failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
             REVISION="$(git rev-parse --short HEAD)"
             python3 -c "import json,os,sys; rev=sys.argv[1]; run=os.environ.get('GITHUB_RUN_ID','unknown'); ref=os.environ.get('GITHUB_REF_NAME','unknown'); log=open('build.log',errors='replace').read() if os.path.exists('build.log') else '(no build.log)'; body='**Run:** '+run+'\n**Branch:** '+ref+'\n\n\`\`\`\n'+log+'\n\`\`\`'; open('/tmp/issue.json','w').write(json.dumps({'title':'NexCoin Paper plugin build log — '+rev,'body':body},ensure_ascii=False))" "$REVISION"
