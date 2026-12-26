@@ -1,0 +1,28 @@
+{
+  "title": "ГРУЗОВОЙ ТАЙКУН: Логистика",
+  "version": "1.0.0",
+  "size": 420,
+  "spawn": [0, 3, 0],
+  "plots": [
+    {"id": 1, "name": "БАЗА 01", "position": [-105, 0, 85], "side": 1, "accent": "#ffb347"},
+    {"id": 2, "name": "БАЗА 02", "position": [105, 0, 85], "side": -1, "accent": "#56d6c3"},
+    {"id": 3, "name": "БАЗА 03", "position": [-105, 0, -85], "side": 1, "accent": "#8ea9ff"},
+    {"id": 4, "name": "БАЗА 04", "position": [105, 0, -85], "side": -1, "accent": "#f38b9a"}
+  ],
+  "supplier": {"position": [-175, 0, 0], "name": "ПОСТАВЩИК", "accent": "#56d6c3"},
+  "market": {"position": [175, 0, 0], "name": "ТОРГОВЫЙ ХАБ", "accent": "#ffb347"},
+  "roads": [
+    {"position": [0, 0, 0], "size": [380, 0.18, 18]},
+    {"position": [0, 0, 0], "size": [18, 0.18, 340]},
+    {"position": [-26, 0, 85], "size": [52, 0.18, 14]},
+    {"position": [26, 0, 85], "size": [52, 0.18, 14]},
+    {"position": [-26, 0, -85], "size": [52, 0.18, 14]},
+    {"position": [26, 0, -85], "size": [52, 0.18, 14]}
+  ],
+  "decor": [
+    {"position": [-180, 0, 145], "type": "tree"}, {"position": [-155, 0, 150], "type": "tree"},
+    {"position": [160, 0, 145], "type": "tree"}, {"position": [180, 0, 120], "type": "tree"},
+    {"position": [-180, 0, -140], "type": "tree"}, {"position": [-155, 0, -150], "type": "tree"},
+    {"position": [160, 0, -145], "type": "tree"}, {"position": [180, 0, -120], "type": "tree"}
+  ]
+}

@@ -1,0 +1,45 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createDom, readXml } from 'rbx-dom';
+import { root, createScene, helpers } from './world.mjs';
+
+const { inst, folder, stringValue, cf, look, color, enumValue, content } = helpers;
+const source = name => fs.readFileSync(path.join(root, 'src', name), 'utf8');
+const quote = value => JSON.stringify(value).replace(/\u2028/g, '\\u{2028}').replace(/\u2029/g, '\\u{2029}');
+function lua(value, indent = 0) {
+  if (value === null) return 'nil';
+  if (typeof value === 'string') return quote(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) return `{ ${value.map(x => lua(x, indent)).join(', ')} }`;
+  const pad = '  '.repeat(indent), inner = '  '.repeat(indent + 1);
+  return `{\n${Object.entries(value).map(([k,v]) => `${inner}[${quote(k)}] = ${lua(v, indent + 1)}`).join(',\n')}\n${pad}}`;
+}
+const { scene, data, visuals } = createScene();
+const worldLua = `-- Автоматически создано из world.json. Не редактируй вручную; запусти npm run build.\nreturn ${lua(data)}\n`;
+fs.writeFileSync(path.join(root, 'src', 'WorldData.lua'), worldLua);
+const module = (name, text) => inst('ModuleScript', name, { Source: text });
+const sound = (name, uri, volume, pitch = 1) => inst('Sound', name, { SoundId: content(uri), Volume: volume, PlaybackSpeed: pitch, Looped: false, RollOffMode: enumValue(0), RollOffMinDistance: 10, RollOffMaxDistance: 100 });
+const audio = folder('Audio', [sound('Click','rbxasset://sounds/electronicpingshort.wav',0.35,1.3), sound('Sale','rbxasset://sounds/electronicpingshort.wav',0.55,1.0), sound('Dispatch','rbxasset://sounds/action_jump.mp3',0.28,0.8), sound('Upgrade','rbxasset://sounds/electronicpingshort.wav',0.55,1.35)]);
+const remotes = folder('Remotes', [inst('RemoteEvent','Action'), inst('RemoteEvent','State'), inst('RemoteEvent','Fx')]);
+const about = folder('About', [stringValue('Version',data.version), stringValue('Instructions','Открой в Roblox Studio и нажми Play. Производи товары, закупай сырьё грузовиками, продавай в офисе или отправляй интернет-заказы. T — дерево прокачек, P — производство, F — флот, O — офис, I — интернет, G — задачи.'), stringValue('Age','8+; без оружия, насилия и платных преимуществ.'), stringValue('Save','DataStore включается после публикации; в Studio по умолчанию работает только сессия.')]);
+const shared = folder('CargoTycoon',[module('Config',source('Config.lua')),module('Rules',source('Rules.lua')),module('WorldData',worldLua),remotes,audio,about]);
+const camera = inst('Camera','Camera',{CFrame:cf([75,100,175],look([75,100,175],[-75,5,75])),Focus:cf([-75,5,75]),CameraType:enumValue(5),FieldOfView:65});
+const workspace = inst('Workspace','Workspace',{Gravity:196.2,FallenPartsDestroyHeight:-80,StreamingEnabled:false,CurrentCamera:helpers.ref(camera.referent)},[camera,inst('Terrain','Terrain'),scene]);
+const sky=inst('Sky','Sky',{CelestialBodiesShown:true,StarCount:1000,MoonAngularSize:6,SunAngularSize:12,SkyboxBk:content('rbxasset://textures/sky/sky512_bk.tex'),SkyboxDn:content('rbxasset://textures/sky/sky512_dn.tex'),SkyboxFt:content('rbxasset://textures/sky/sky512_ft.tex'),SkyboxLf:content('rbxasset://textures/sky/sky512_lf.tex'),SkyboxRt:content('rbxasset://textures/sky/sky512_rt.tex'),SkyboxUp:content('rbxasset://textures/sky/sky512_up.tex')});
+const lighting=inst('Lighting','Lighting',{Technology:enumValue(3),ClockTime:14,GeographicLatitude:45,Brightness:2.2,Ambient:color('#60788a'),OutdoorAmbient:color('#9ab2c0'),FogColor:color('#a8bcc8'),FogStart:200,FogEnd:700,GlobalShadows:true,EnvironmentDiffuseScale:0.75,EnvironmentSpecularScale:0.7},[sky,inst('Atmosphere','Atmosphere',{Density:0.22,Offset:0.15,Color:color('#dce8ed'),Decay:color('#627d92'),Glare:0.08,Haze:0.8}),inst('BloomEffect','Bloom',{Intensity:0.18,Size:14,Threshold:1.1,Enabled:true}),inst('ColorCorrectionEffect','ColorCorrection',{Brightness:0.02,Contrast:0.08,Saturation:0.06,TintColor:color('#fff4df'),Enabled:true})]);
+const starterPlayer=inst('StarterPlayer','StarterPlayer',{CharacterWalkSpeed:18,CharacterJumpPower:45,CharacterUseJumpPower:true,CameraMaxZoomDistance:60,CameraMinZoomDistance:8,EnableMouseLockOption:true,AutoJumpEnabled:false},[inst('StarterPlayerScripts','StarterPlayerScripts',{},[inst('LocalScript','CargoClient',{Source:source('Client.client.lua')})])]);
+const starterGui=inst('StarterGui','StarterGui',{},[inst('ScreenGui','CargoHUD',{ResetOnSpawn:false,ZIndexBehavior:enumValue(1),ScreenInsets:enumValue(2),DisplayOrder:20,Enabled:true})]);
+const server=inst('ServerScriptService','ServerScriptService',{},[inst('Script','CargoServer',{Source:source('Server.server.lua')})]);
+const players=inst('Players','Players',{MaxPlayers:4,RespawnTime:2,CharacterAutoLoads:true});
+const soundService=inst('SoundService','SoundService',{RespectFilteringEnabled:true});
+const replicated=inst('ReplicatedStorage','ReplicatedStorage',{},[shared]);
+const dom=createDom({className:'DataModel',name:'CargoTycoon',children:[workspace,lighting,replicated,server,starterPlayer,starterGui,soundService,players,inst('Teams','Teams'),inst('StarterPack','StarterPack'),inst('ServerStorage','ServerStorage')]});
+let xml=dom.toXml({propertyBehavior:'errorOnUnknown'}).toString();
+xml=xml.replace(/<string name="Source">([\s\S]*?)<\/string>/g,'<ProtectedString name="Source">$1</ProtectedString>');
+const aliases={AudioContent:'SoundId',TextureContent:'Texture',SkyboxBackContent:'SkyboxBk',SkyboxDownContent:'SkyboxDn',SkyboxFrontContent:'SkyboxFt',SkyboxLeftContent:'SkyboxLf',SkyboxRightContent:'SkyboxRt',SkyboxUpContent:'SkyboxUp'};
+for(const [canonical,old] of Object.entries(aliases))xml=xml.replaceAll(`<Content name="${canonical}">`,`<Content name="${old}">`);
+xml=xml.replaceAll('<uri>','<url>').replaceAll('</uri>','</url>');
+xml=xml.replace(/^<roblox version="4">/,'<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">');
+fs.writeFileSync(path.join(root,'CargoTycoon.rbxlx'),`<?xml version="1.0" encoding="utf-8"?>\n${xml}`);
+const roundtrip=readXml(Buffer.from(xml),{propertyBehavior:'errorOnUnknown'});
+console.log(`CargoTycoon.rbxlx: ${roundtrip.instanceCount} instances, ${data.plots.length} plots, 12 trucks, 3 products, ${visuals.length} visible parts; XML ${(Buffer.byteLength(xml)/1024).toFixed(1)} KiB.`);
