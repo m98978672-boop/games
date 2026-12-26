@@ -11,6 +11,7 @@ local Audio = require(script.Parent.Audio)
 local FX = require(script.Parent.FX)
 local Cam = require(script.Parent.Cam)
 local Remains = require(script.Parent.Remains)
+local Ragdoll = require(script.Parent.Ragdoll)
 local Water = require(script.Parent.Water)
 local State = require(script.Parent.State)
 
@@ -122,6 +123,9 @@ local function advance(b, dt: number)
 			b.pos = body.Position
 			b.dist += (body.Position - from).Magnitude
 			b.dead = true
+			-- Тело получает импульс как любое тело: конечность дёргается, а
+			-- тот, кто тащит человека, чувствует удар через руки.
+			Ragdoll.shock(body.Instance :: BasePart, dir, Ballistics.round(b.def).mass * (vel.Magnitude * 0.2))
 			return
 		end
 		local meat = Remains.shot(from, stop, b.def.Damage * math.clamp(1 - b.dist / 900, 0.4, 1), Weapons.tear(b.def))

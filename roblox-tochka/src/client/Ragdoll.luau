@@ -706,4 +706,40 @@ function Ragdoll.clear()
 	end
 end
 
+--[[
+	Пуля бьёт по телу. Импульс берётся настоящий: p = m·v снаряда [кг·м/с], а в
+	единицах движка (1 студ = 0.2 м) это 5p. Деталь массой M получает скорость
+	5p/M студ/с — доли студ/с: выстрел человека не отбрасывает, конечность
+	вздрагивает вокруг сустава. Плечо до центра тела даёт подкрутку, и тело
+	качается, а не улетает — так и в жизни.
+--]]
+Ragdoll.lastHit = nil :: any
+
+function Ragdoll.shock(part: BasePart?, dir: Vector3, p: number): number
+	if not part or part.Anchored or part.Transparency > 0.9 then
+		return 0
+	end
+	local model = part:FindFirstAncestorOfClass("Model")
+	if not model then
+		return 0
+	end
+	local torso = (model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart")) :: BasePart?
+	if not torso then
+		return 0 -- не человек: жесть, доска, техника — у них своя физика в FX
+	end
+	local m = part.AssemblyMass
+	if m <= 0.05 then
+		return 0
+	end
+	local push = dir.Unit * (p * 5)
+	part:ApplyImpulse(push)
+	local arm = part.Position - torso.Position
+	if arm.Magnitude > 0.1 then
+		part.AssemblyAngularVelocity += arm.Unit:Cross(dir.Unit) * math.min(4, p * 5 / m * 0.5)
+	end
+	local dv = push.Magnitude / m
+	Ragdoll.lastHit = { model = model, dir = dir.Unit, v = dv, part = part }
+	return dv
+end
+
 return Ragdoll

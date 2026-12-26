@@ -344,6 +344,25 @@ local function seat(ent)
 	end
 end
 
+-- Лёжа тело занимает больше места, чем его корень: рука торчит ближе, чем
+-- спина. Берут за то, что ближе, — иначе человек у порога не может подхватить
+-- товарища, который растянулся в дверном проёме.
+local function grasp(char: Instance?, at: Vector3): Vector3?
+	if not char then
+		return nil
+	end
+	local best, gap = nil, 1e9
+	for _, p in char:GetChildren() do
+		if p:IsA("BasePart") then
+			local d = (p.Position - at).Magnitude
+			if d < gap then
+				best, gap = p.Position, d
+			end
+		end
+	end
+	return best
+end
+
 function Care.grab(ent, id: string): boolean
 	local now = os.clock()
 	if not Objective.live or not ent.alive or not ent.root or ent.out or ent.crawl or ent.drag or ent.using or now < (ent.dragRest or 0) or now < ent.downUntil then
@@ -351,9 +370,9 @@ function Care.grab(ent, id: string): boolean
 	end
 	for _, body in Entities.list do
 		if body.id == id and body ~= ent and not body.carrier then
-			local at = if body.alive then (if body.out and body.root then body.root.Position else nil) else body.corpse
+			local at = if body.alive then (if body.out then grasp(body.char, ent.root.Position) or (body.root and body.root.Position) else nil) else body.corpse
 			-- у каждого клиента тело падает чуть по-своему, отсюда запас
-			if not at or (at - ent.root.Position).Magnitude > C.Reach + (if body.alive then 1 else 7) then
+			if not at or (at - ent.root.Position).Magnitude > C.Reach + (if body.alive then 2.5 else 7) then
 				return false
 			end
 			ent.drag = { ent = body, shield = false, till = now + C.DragTime, start = ent.root.Position }

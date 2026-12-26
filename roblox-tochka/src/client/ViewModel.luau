@@ -476,8 +476,15 @@ function ViewModel.step(dt: number)
 
 	local run = math.clamp(State.speed / 13, 0, 1.3) * (1 - aimK * 0.74)
 	local ph = State.phase
-	local bob = CF(math.sin(ph) * 0.045 * run, -math.abs(math.cos(ph)) * 0.045 * run + (if State.air then 0.05 else 0), 0)
-		* CFrame.Angles(math.abs(math.cos(ph)) * 0.014 * run, math.sin(ph) * 0.022 * run, math.sin(ph) * 0.02 * run)
+	-- Хромота в руках: на больную ногу оружие уходит вниз и заваливается в
+	-- сторону этой ноги — в том же ритме, что и глаз (см. Cam). Без этого от
+	-- первого лица подвох ноги не читается: камера качается, а руки нет.
+	local lL, lR = State.attr("LegL"), State.attr("LegR")
+	local limp = (lL * math.max(0, -math.cos(ph)) + lR * math.max(0, math.cos(ph))) * math.min(run * 1.6, 1)
+	local bob = CF(math.sin(ph) * (0.045 + lL * 0.02 - lR * 0.02) * run,
+		-math.abs(math.cos(ph)) * 0.045 * run - limp * 0.05 + (if State.air then 0.05 else 0), limp * 0.03)
+		* CFrame.Angles(math.abs(math.cos(ph)) * 0.014 * run + limp * 0.02, math.sin(ph) * 0.022 * run,
+			math.sin(ph) * 0.02 * run + limp * 0.05)
 
 	local fear = Vitals.sway(char) - 1
 	local calm = CF(-lag.X * 0.05 * loose, 0, -lag.Z * 0.06 * loose) * CF(0, math.sin(clock * (1.35 + fear * 0.9)) * (0.008 + fear * 0.004) * loose, 0)

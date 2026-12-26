@@ -220,6 +220,9 @@ local function tooFar(pos: Vector3): boolean
 end
 
 function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number, host: BasePart?)
+	if host ~= nil and host:GetAttribute("Liquid") ~= nil then
+		return -- в воде дырок не бывает: там брызги, см. Water
+	end
 	local p, at = holeSlot()
 	holeBase[at] = size
 	-- воронка от пули — это кратер, а не плоская точка: у него есть тёмное дно и светлый
@@ -247,6 +250,14 @@ end
 
 -- Пятно крови. part — деталь, на которую легло: за её край не выходит, а что перехлестнуло, ложится на соседнюю сторону
 function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3, part: BasePart?, wrapped: boolean?)
+	local sink = part ~= nil and part:GetAttribute("Liquid") ~= nil
+	if sink then
+		-- Жидкость не держит след сверху: копоть, масло и кровь уходят в толщу,
+		-- где их и видно сквозь воду размытым пятном, а не лежат плёнкой на
+		-- зеркале. Грани у объёма нет, поэтому раскладку по Stain пропускаем.
+		pos -= normal * 0.42
+		part = nil
+	end
 	local w, h = size, size * rng:NextNumber(0.6, 1)
 	local cf = nil
 	if part then
@@ -278,11 +289,17 @@ function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3, pa
 		end
 	end
 	local p, splatAt = splatSlot()
+	if sink then
+		w, h = w * 1.4, h * 1.4 -- в объёме растекается шире
+	end
 	p.Size = Vector3.new(w, h, 0.04)
 	p.Color = color
 	p.Material = Enum.Material.SmoothPlastic
 	p.Reflectance = 0.06
 	p.Transparency = 0.05
+	if sink then
+		p.Transparency, p.Reflectance = 0.46, 0 -- мутный сгусток в воде, не плёнка
+	end
 	local here = cf or onSurface(pos + normal * 0.012, normal)
 	p.CFrame = here
 	if part and part.Parent then
@@ -920,7 +937,7 @@ function FX.smear(key: any, pos: Vector3, width: number, k: number)
 	end
 	ignore()
 	local hit = workspace:Raycast(pos + Vector3.new(0, 0.6, 0), Vector3.new(0, -2.4, 0), params)
-	if not hit or hit.Normal.Y < 0.6 or hit.Instance.Transparency > 0.9 then -- оторвалось от пола
+	if not hit or hit.Normal.Y < 0.6 or hit.Instance.Transparency > 0.9 or hit.Instance:GetAttribute("Liquid") ~= nil then -- оторвалось от пола
 		trails[key] = nil
 		return
 	end

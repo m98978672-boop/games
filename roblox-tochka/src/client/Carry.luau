@@ -73,6 +73,23 @@ function Carry.target(): any
 		return nil
 	end
 	local best = 0.55
+	-- Лёжачего берут за ближайшую часть тела: у тела, растянутого в дверном
+	-- проёме, корень может быть и в девяти студах, а рука — под ногами.
+	local parts = { "HumanoidRootPart", "UpperTorso", "LowerTorso", "Head", "LeftHand", "RightHand", "LeftFoot", "RightFoot" }
+	local function near(model: Instance): (Vector3?, number)
+		local best, gap = nil, 1e9
+		for _, name in parts do
+			local p = model:FindFirstChild(name) :: BasePart?
+			if p then
+				local d = (p.Position - State.root.Position).Magnitude
+				if d < gap then
+					best, gap = p.Position, d
+				end
+			end
+		end
+		return best, gap
+	end
+
 	local function try(pos: Vector3, make: () -> any)
 		local to = pos - State.eye
 		local dist = (pos - State.root.Position).Magnitude
@@ -86,7 +103,8 @@ function Carry.target(): any
 	for _, char in State.at("Characters"):GetChildren() do
 		local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root and char ~= State.char and (char:GetAttribute("Out") or 0) > 0 and (char:GetAttribute("HP") or 0) > 0 and (char:GetAttribute("Carrier") or "") == "" then
-			try(root.Position - Vector3.new(0, 2, 0), function()
+			local at = near(char) or (root.Position - Vector3.new(0, 2, 0))
+			try(at, function()
 				return { id = char:GetAttribute("Eid"), hurt = true, mate = char:GetAttribute("Team") == State.team(), char = char }
 			end)
 		end
@@ -94,7 +112,7 @@ function Carry.target(): any
 	for _, body in Ragdoll.bodies do
 		local torso = body:FindFirstChild("UpperTorso") :: BasePart?
 		if torso and body:GetAttribute("Fresh") then
-			try(torso.Position, function()
+			try(near(body) or torso.Position, function()
 				return { id = body:GetAttribute("Eid"), hurt = false, mate = false }
 			end)
 		end
@@ -177,6 +195,13 @@ function Carry.step(dt: number)
 				end
 				h.seen = os.clock()
 				h.root = root
+				local last = Ragdoll.lastHit
+				if char == State.char and last and last.model == body and last.v > 0.04 then
+					-- По телу, которое тащишь, бьют пули: рывок через руки
+					-- настоящий, хоть и короткий — импульс снаряда в кг·м/с.
+					Ragdoll.lastHit = nil
+					Cam.hit(last.dir, math.clamp(last.v * 1.8, 0.15, 1.2))
+				end
 				h.k = math.min(1, h.k + dt * 3)
 				h.front += ((if char:GetAttribute("Shield") then 1 else 0) - h.front) * math.min(1, dt * 9)
 				local pose = Pose.solve({ down = 2 * (1 - h.front), back = 1, t = os.clock() * 0.2, ready = 0, legL = 0.6 })

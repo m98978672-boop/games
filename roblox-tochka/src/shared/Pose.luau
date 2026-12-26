@@ -128,8 +128,8 @@ function Pose.solve(s: State): { [string]: CFrame }
 	local cosP, sinP = math.cos(phase), math.sin(phase)
 	-- На раненую ногу боец припадает: таз проваливается, корпус заваливается в её сторону
 	local onLeft, onRight = math.max(0, -cosP), math.max(0, cosP)
-	local dip = (legL * onLeft + legR * onRight) * 0.26 * moving
-	local roll = (legL * onLeft - legR * onRight) * 0.17 * moving + (legL - legR) * 0.05
+	local dip = (legL * onLeft + legR * onRight) * 0.34 * moving
+	local roll = (legL * onLeft - legR * onRight) * 0.22 * moving + (legL - legR) * 0.05
 
 	local breath = math.sin(t * (1.5 + stress * 4.5)) * (0.012 + stress * 0.012)
 	local hip = 0.05 + crouch * 0.92 + run * 0.06 + dip - math.cos(phase * 2) * 0.05 * run
@@ -393,11 +393,17 @@ function Pose.solve(s: State): { [string]: CFrame }
 	-- Ноги ----------------------------------------------------------------
 	local function leg(side: string, sign: number, p: number, hurt: number)
 		local hipPos = (lower * CF(sign * 0.48, -0.25, 0)).Position
-		local reach = (0.26 + 0.6 * run) * moving * (1 - hurt * 0.4)
-		local lift = math.max(0, math.cos(p)) * (0.12 + 0.46 * run) * moving * (1 - hurt * 0.65)
+			-- Хромота читается темпом, а не длиной шага: над больной ногой вес
+			-- проскакивается (фаза уходит быстрее, чем нога успевает отойти
+			-- назад), зато здоровая делает длинный мах. Перекоос считается из
+			-- самой величины раны — при hurt = 0 фаза не меняется вовсе.
+			local w = p - hurt * 0.55 * math.sin(p)
+			local guard = math.max(legL, legR)
+			local reach = (0.26 + 0.6 * run) * moving * (1 - hurt * 0.4) * (1 + (guard - hurt) * 0.3)
+			local lift = math.max(0, math.cos(w)) * (0.12 + 0.46 * run) * moving * (1 - hurt * 0.65)
 		local still = 1 - moving
 		local foot = V3(sign * (0.5 + crouch * 0.12), GROUND + ANKLE + lift, sign * (0.22 + crouch * 0.42) * still * (if long then 1 else 0.6))
-			+ dir * (math.sin(p) * reach)
+			+ dir * (math.sin(w) * reach)
 		if air > 0 then
 			foot += V3(0, 0.55 * air, (0.25 + sign * 0.3) * air)
 		end
@@ -423,6 +429,12 @@ function Pose.solve(s: State): { [string]: CFrame }
 			local wide = if flung then lower:VectorToWorldSpace(V3(flung.X - sign * 0.5, 0, 0)) * 0.7 * (1 - moving) else Vector3.zero
 			foot = foot:Lerp(V3(along.X + wide.X, GROUND + ANKLE + 0.1, along.Z + wide.Z), smooth(lie))
 		end
+			if hurt > 0.08 then
+				-- носок волочится: подъём меньше, у земли стопа ещё и
+				-- разворачивается наружу, как у того, кто бережёт ногу
+				foot = V3(foot.X, math.max(GROUND + ANKLE + 0.02, foot.Y - hurt * 0.16), foot.Z)
+				lift = lift * (1 - hurt * 0.5)
+			end
 		local knee, ankle = bend(hipPos, foot, LEG_A, LEG_B, if aid and sign > 0 then V3(0.15, 1, 0) elseif lie > 0.5 then V3(sign * 0.8, 0.4, 0) else V3(sign * 0.14, 0.12, -1))
 		local hint = if down > 0.5 then ARM_HINT else Vector3.zAxis
 		out[side .. "UpperLeg"] = bone(hipPos, knee, hint) * CF(0, -0.45, 0)
