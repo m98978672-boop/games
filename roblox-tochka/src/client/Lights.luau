@@ -66,6 +66,7 @@ function Lights.step(model: Instance?)
 		-- далёкая лампа за спиной уступает той, что в кадре. Ближняя не уступает: её тень лежит перед глазами и при
 		-- каждом повороте пропадала. Кто уже отбрасывает тень, держит её: иначе две равные лампы мигали по очереди
 		local far = to.Magnitude
+		lamp.gap = far -- настоящее расстояние: по нему считается освещённость
 		lamp.d = if lamp.light.Enabled then far * (if far > 34 and to:Dot(look) < 0 then 1.5 else 1) * (if cast[lamp.light] then 0.86 else 1) else 1e9
 	end
 	table.sort(lamps, function(a, b)

@@ -178,8 +178,9 @@ function Photometry.over(lamps: any, far: number)
 	local lux = 0
 	for _, a in lamps do
 		local cd = Photometry.of(a.light)
-		if cd > 0 and a.d < math.min(far or 1 / 0, Photometry.reach(cd)) then
-			lux += Photometry.illumine(cd, a.d)
+		local d = a.gap or a.d -- настоящая дистанция, без штрафа за спиной
+		if cd > 0 and d < math.min(far or 1 / 0, Photometry.reach(cd)) then
+			lux += Photometry.illumine(cd, d)
 		end
 	end
 	return lux
