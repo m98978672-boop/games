@@ -59,6 +59,17 @@ local function weld(root, p, cf)
 	return w
 end
 
+-- Готовый зацикленный звук двигателя из Creator Store: "Engine Sound Loop 7" (Czlopek, asset 6667206432).
+-- Громкость и тон (PlaybackSpeed) выставляет клиент по скорости и расстоянию.
+local function engineSound(parent, pitch)
+	local s = Instance.new("Sound")
+	s.Name, s.SoundId, s.Looped, s.Volume = "EngineSound", "rbxassetid://6667206432", true, 0
+	s.PlaybackSpeed, s.RollOffMinDistance, s.RollOffMaxDistance = pitch or 1, 8, 200
+	s.RollOffMode = Enum.RollOffMode.Linear
+	s.Parent = parent
+	return s
+end
+
 local function makeRoot(name, anchored)
 	local r = proto:Clone()
 	r.Name = name
@@ -80,6 +91,7 @@ function B.vehicle(id, anchored)
 	root.Parent = model
 	model.PrimaryPart = root
 	local rig = { model = model, root = root, wheels = {}, hitch = f[5] * K, spin = 0 }
+	rig.sound = engineSound(root, if id <= #Data.MODELS then 1 else 1.35)
 	local function group(data, to)
 		for l in string.gmatch(data, "[^;]+") do
 			local p, cf = B.part(l)
