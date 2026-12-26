@@ -25,12 +25,10 @@ nexcoin/
 - ✅ Ядро (Node) — написано, протестировано (13 тестов), E2E-проверено
 - ✅ Web-дашборд — работает, 7 вкладок, проверено через HTTP
 - ✅ Установщик мода — скачивается с сайта (`/downloads/nexcoin-client-mod.zip`), автоустановщик .sh/.bat сам находит `.minecraft/mods`
-- ✅ Java-плагин — источник полный, синтаксис проверен (tree-sitter), **не компилировался** (нет Paper API)
-- ✅ Bedrock плагин — источник полный, синтаксис проверен, **не компилировался** (нет PHP runtime)
-- ✅ Fabric мод — источник полный; сборка .jar идёт через GitHub Actions (CI) — без локального JDK/Loom
-  Результат: .jar в артефакте CI. Локально: `cd client-mod && ./gradlew build` (нужен JDK 25+)
+- ✅ Java Paper-плагин — источник полный; сборка через GitHub Actions (CI), Java 21 (release 21, paper-api 1.21), .jar в артефакте `nexcoin-plugin`. Локально: `cd server-plugin && mvn package` (нужен JDK 21+ и Paper API)
+- ✅ Bedrock плагин — источник полный; сборка через GitHub Actions (CI) (php -l + артефакт). Сборка .php не требуется — просто скопировать в `plugins/` PocketMine-MP
+- ✅ Fabric мод — сборка .jar идёт через GitHub Actions (CI), temurin 25 (loom 1.20, таргет — 21)
 - ✅ Supabase схема — готова к применению (5 таблиц применено); опц. зеркалирование работает через env
-- ⏳ Java/Paper/Bedrock-сборка — нужен JDK 17+ (Paper) / PHP + PocketMine
 
 ## Запуск (демо)
 ```
@@ -97,7 +95,7 @@ node scripts/check-php.js <файл.php>
 
 ## Запуск плагинов
 - **Java Paper (PaperMC):** `cd server-plugin && mvn package` — потребуется JDK 21+ и Paper API. Результат: `target/nexcoin-plugin-*.jar`.
-- **Bedrock (PocketMine-MP):** символьно скопировать `bedrock-plugin/src/NexCoinBedrock.php` в `plugins/` PocketMine-MP.
+- **Bedrock (PocketMine-MP):** скопировать `bedrock-plugin/src/NexCoinBedrock.php` в `plugins/` PocketMine-MP.
 - **Fabric мод:** `cd client-mod && ./gradlew build` — потребуется JDK 25+ и Fabric Loom. Результат: `build/libs/*.jar`.
 
 ## Команды плагина
