@@ -155,7 +155,8 @@ function Nades.start()
 			FX.flash(pos)
 		end
 	end)
-	Net.on("Flash", function(power: number)
+	-- граната называет себя: игрок имеет право знать, от чего у него побелело
+	Net.on("Flash", function(power: number, name: string?)
 		if not State.alive then
 			return
 		end
@@ -168,7 +169,7 @@ function Nades.start()
 		local full = power * power -- вблизи зависимость квадратичная: половина дистанции — четверть слепоты
 		blind = math.max(blind, math.clamp(0.35 + full * 1.25, 0, 1.6))
 		blindFor = 2.5 + power * 9
-		Light.glare(0.5 + power * Config.Eye.Flash)
+		Light.glare(0.5 + power * Config.Eye.Flash, name or "Светошумовая граната")
 		Audio.stun(math.clamp(0.35 + power, 0.2, 1.4))
 end)
 	State.Spawned:Connect(function()

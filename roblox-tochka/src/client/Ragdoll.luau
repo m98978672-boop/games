@@ -283,6 +283,32 @@ function Ragdoll.wake(body: Model)
 	settle(body)
 end
 
+-- Волна по бесчувственным телам: лёжа человек не приклеен к месту — его подбрасывает
+-- и разворачивает туда, куда ударило. Тела, которые сейчас несут, не трогаем.
+function Ragdoll.blast(pos: Vector3, radius: number, k: number)
+	local reach = radius * 1.6
+	for _, body in bodies do
+		local root = body:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			local delta = root.Position - pos
+			local dist = delta.Magnitude
+			if dist < reach then
+				local over = (1 - dist / reach) * k
+				if over > 0.12 then
+					Ragdoll.wake(body)
+					local dir = if dist > 0.4 then delta.Unit else Vector3.yAxis
+					local push = dir * (26 * over) + Vector3.new(0, 18 * over, 0)
+					for _, d in body:GetDescendants() do
+						if d:IsA("BasePart") and not d.Anchored then
+							d.AssemblyLinearVelocity = d.AssemblyLinearVelocity + push
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 function Ragdoll.make(char: Model, info)
 	local root = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local phase = State.current()

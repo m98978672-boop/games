@@ -536,8 +536,11 @@ local function stepUse()
 	local char, match = State.char, State.match
 	local phase = State.current()
 	local carried = if State.alive and char then State.attr("Out") > 0 else false
-	use.cry.Visible = carried and (char:GetAttribute("Carrier") or "") == "" and State.now() - State.attr("CryAt") > 3.5
+	-- «помощь» по вкусу игрока: напоминания перевязать или позвать на помощь можно выключить
+	local aid, asked = State.settings.assist, false
+	use.cry.Visible = aid and carried and (char:GetAttribute("Carrier") or "") == "" and State.now() - State.attr("CryAt") > 3.5
 	if carried then
+		asked = true -- всё, что показывает лежащему: звать ли на помощь, идёт ли медик
 		k = if char:GetAttribute("Busy") == "Aid" then math.clamp((State.now() - State.attr("BusyAt")) / math.max(0.1, State.attr("BusyLen")), 0, 1) else math.clamp((State.attr("Out") - State.now()) / Config.Care.Fade, 0, 1)
 		text = if (char:GetAttribute("Carrier") or "") ~= ""
 			then "1 — «прикрывайся мной», 2 — «не надо»"
@@ -551,7 +554,7 @@ local function stepUse()
 	elseif State.alive and char then
 		local busy = char:GetAttribute("Busy") or ""
 		if (char:GetAttribute("Treated") or "") ~= "" then
-			text = "Медик зашивает вам рану: не двигайтесь"
+			asked = true
 		elseif busy ~= "" then
 			k = math.clamp((State.now() - State.attr("BusyAt")) / math.max(0.1, State.attr("BusyLen")), 0, 1)
 			text = BUSY[busy] or ""
@@ -565,10 +568,11 @@ local function stepUse()
 			elseif bomb == "Planted" and State.team() == "G" and State.root and (State.root.Position - match:GetAttribute("BombPos")).Magnitude < 6.5 then
 				text = "Держите F, чтобы обезвредить"
 			elseif body then
+				asked = true
 				text = if not body.mate then "X — тащить"
 					elseif State.bandages > 0 then "Держите F — перевязать. X — тащить"
 					else "Нужен бинт. X — тащить"
-			elseif Carry.patient() then
+			elseif aid and Carry.patient() then
 				text = "Держите F — зашить рану"
 			else
 				local near = nearDrop()
@@ -591,7 +595,10 @@ local function stepUse()
 			end
 		end
 	end
-	use.yield.Visible = Yield.ready()
+	if asked and not aid then
+		text = "" -- от подсказок о помощи игрок отказался: действие остаётся, напоминание — нет
+	end
+
 	use.frame.Visible = text ~= "" or use.yield.Visible
 	use.text.Text = Lang.t(text)
 	use.bar.Visible = k ~= nil

@@ -210,6 +210,8 @@ local eye = Config.Eye
 local shade, lamp = 0, 0 -- насколько небо закрыто над глазами и сколько рядом лампы
 local la = 400 -- яркость, к которой привык глаз, кд/м²
 local peak, at, sting = 0, -9, 0 -- вспышка: пик, момент, остаточный след
+local cause, caption = "", nil -- чем именно ослепило и где это подписать
+local veilText, veilAt = "", 0.0 -- подпись пелены обновляем не каждый кадр
 local gradeBase, raysBase, bloomBase, brightBase, expoBase, baseLux = nil, 0, 0, 1, 0, 1000
 local sunTint = Color3.fromRGB(255, 250, 240) -- оттенок солнца по его планковской температуре
 
@@ -220,16 +222,40 @@ function Light.watch(blocked: number, fromLamp: number)
 end
 
 -- Вспышка рядом: выстрел в темном коридоре, взрыв, светошумовая у самых глаз.
-function Light.glare(power: number)
+function Light.glare(power: number, why: string?)
 	local now = os.clock()
 	peak = math.max(peak * math.exp(-(now - at) / 1.4), power)
-	at, sting = now, math.min(1.6, sting + power * 0.6)
+		if power >= peak * 0.7 and why then
+			cause = why
+		end
+	at, sting = now, math.min(1.6, sting + power * 0.6) -- без этой строки глаз не слепнет вовсе
 end
 
 -- Сколько слепит сейчас: на это белят экран и снижают точность.
 function Light.blinding(): number
 	local now = os.clock()
 	return math.clamp(peak / (1 + (now - at) / 1.6) + sting * 0.4, 0, 2)
+end
+
+-- Ослеплён ли игрок и чем: секунды до конца пелены и её причина. Экран белеет
+-- молча, и игрок не понимает, что с ним, — поэтому пелену подписываем прямо на экране.
+function Light.veil(): (number, string)
+	local g = Light.blinding()
+	if g < 0.3 then
+		return 0, ""
+	end
+	-- той же формулой, что и шаг глаза: пик спадает гиперболой, пятно — линейно
+	local p, s, left = peak, sting, 0.0
+	while left < 90 do
+		local dt = 0.25
+		p = p / (1 + dt / 1.6) * (1 - dt / 8)
+		s = math.max(0, s - dt * (3 / Config.Eye.Rest))
+		if p + s * 0.45 < 0.3 then
+			break
+		end
+		left += dt
+	end
+	return left, if cause ~= "" then cause else "Вспышка"
 end
 
 -- Доля колбочкового зрения: 1 днём, 0 в кромешной тьме (тогда цвета нет).
@@ -298,6 +324,12 @@ function Light.eye(parent: Instance)
 	end
 	vignette = veil("Vignette", Color3.fromRGB(8, 11, 16), EDGE)
 	whiteout = veil("Whiteout", Color3.fromRGB(236, 238, 242), HOLE)
+	caption = Instance.new("TextLabel")
+	caption.Name, caption.Size, caption.Position, caption.AnchorPoint = "Veil", UDim2.fromScale(1, 0.16), UDim2.new(0, 0, 0.72, 0), Vector2.new(0.5, 0.5)
+	caption.BackgroundTransparency, caption.BorderSizePixel = 1, 0
+	caption.Font, caption.TextSize, caption.TextColor3 = Enum.Font.SourceSansBold, 25, Color3.fromRGB(250, 250, 248)
+	caption.TextStrokeTransparency, caption.Text, caption.TextWrapped = 0.4, "", true
+	caption.Visible, caption.Parent = false, eyeGui
 end
 
 -- Каждый кадр: глаз догоняет свет
@@ -335,6 +367,22 @@ function Light.step(dt: number)
 	-- виньетка = cos^4: шире зрачок — темнее углы
 	vignette.BackgroundTransparency = 1 - math.clamp(0.08 + (1 - p) * 0.2 + glareVis * 0.12, 0, 0.42)
 	whiteout.BackgroundTransparency = 1 - math.clamp(glareVis * 0.75, 0, 0.8)
+	-- Белое пятно на весь экран игрок обязан понимать: подписываем причину и срок.
+	if caption and caption.Parent then
+		if glareVis > 0.45 then
+			if os.clock() - veilAt > 0.4 then
+				veilAt = os.clock()
+				local left, why = Light.veil()
+				veilText = ("%s: перед глазами белёсое пятно, зрение вернётся через %d с"):format(why, math.ceil(left))
+			end
+			caption.Visible, caption.Text = true, veilText
+		else
+			caption.Visible = false
+			if glareVis < 0.2 and sting == 0 then
+				cause = "" -- пелена сошла: следующий раз назовём заново
+			end
+		end
+	end
 	if not lean then
 		local rays = effect("SunRaysEffect", "Rays")
 		rays.Intensity = raysBase * (0.85 + (1 - p) * 0.25) + glareVis * 0.3

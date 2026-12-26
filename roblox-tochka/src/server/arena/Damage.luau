@@ -404,6 +404,23 @@ local function blastSever(ent, at: Vector3, amount: number, def, info): boolean
 	return false
 end
 
+--[[
+	Пройдёт ли пуля насквозь. Решают остаточная энергия и пробитие снаряда
+	против толщины ткани: винтовка делает сквозное и в груди, пистолет — редко
+	даже в руке, а пуля, прошедшая через стену, уже не выходит.
+]]
+local DEPTH = {
+	Head = 1.5, Chest = 2.6, Stomach = 2.2, Pelvis = 2.2, Back = 2.4, Shoulder = 1.9,
+	ArmL = 1.15, ArmR = 1.15, LegL = 1.5, LegR = 1.5, Hand = 0.7, Foot = 0.9,
+}
+
+local function exits(def, force, zone: string): boolean
+	if not def then
+		return false
+	end
+	return (def.Pen or 0.4) * math.max(0.2, force or 1) > (DEPTH[zone] or 2) * 0.28
+end
+
 function Damage.apply(ent, info): boolean?
 	if not ent.alive or not Damage.Active then
 		return nil
@@ -424,6 +441,9 @@ function Damage.apply(ent, info): boolean?
 	end
 	local amount = info.amount * mult
 	info.stopped = armored
+	if info.cause == "Bullet" and not armored then
+		info.exit = exits(info.def, info.force, zone)
+	end
 
 	local now = os.clock()
 	local reel = ent.reel
@@ -435,7 +455,7 @@ function Damage.apply(ent, info): boolean?
 			reel.last, reel.info, reel.over = now, info, reel.over + amount * 0.4
 			Trauma.mince(ent, info.part, amount, info)
 			shotSever(ent, info)
-			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored)
+			Room.all("BodyHit", ent.char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), false, armored, info.exit)
 			return armored
 		end
 		ent.reel = nil
@@ -514,7 +534,7 @@ function Damage.apply(ent, info): boolean?
 
 	local killed = ent.hp <= 0
 	if info.cause == "Bullet" or info.cause == "Blast" then
-		Room.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored)
+		Room.all("BodyHit", char, info.part or "UpperTorso", zone, info.pos, info.dir, math.round(amount), killed, armored, info.exit)
 	end
 	if not killed and info.cause == "Bullet" and info.dir then
 		-- дробь и винтовка толкают заметно, пистолет — едва
@@ -569,10 +589,19 @@ sight.CollisionGroup = "Bullets"
 
 -- Осколки: каждый летит своим лучом. Возвращает, кому сколько досталось и куда
 local SHARD = { Head = 2.1, Chest = 1, Stomach = 1.1, ArmL = 0.55, ArmR = 0.55, LegL = 0.6, LegR = 0.6 }
-local function shards(pos: Vector3, reach: number, seed: number, attacker): { [any]: any }
-	local cuts = {}
-	local now = workspace:GetServerTimeNow()
-	for _, dir in Nade.shards(seed) do
+local SLICE = 34 -- осколков за кадр: веер в 130 направлений расходится на четыре кадра
+
+--[[
+	Один укус осколков. Берёт следующий срез направлений и говорит true, когда
+	веер пройден целиком. Дробить нужно именно его: 130 лучей вместе с Hitbox.cast
+	и крошением стен в одном кадре — это и есть тот фриз на гранате.
+]]
+local function shards(job): boolean
+	local pos, reach, attacker, cuts = job.pos, job.reach, job.attacker, job.cuts
+	local now, dirs = job.now, job.dirs
+	local upto = math.min(#dirs, job.at + SLICE - 1)
+	for i = job.at, upto do
+		local dir = dirs[i]
 		local wall = workspace:Raycast(pos, dir * reach, sight)
 		local stop = if wall then wall.Position else pos + dir * reach
 		local hit = Hitbox.cast(pos, stop, now, nil, {})
@@ -604,21 +633,39 @@ local function shards(pos: Vector3, reach: number, seed: number, attacker): { [a
 			Damage.spill(wall.Instance, wall.Position, wall.Normal, 26, attacker)
 		end
 	end
-	return cuts
+	job.at = upto + 1
+	return job.at > #dirs
 end
 
--- def передаёт граната: она не ранит своих и не достаёт за стену. look — «Fuel» у бочек, они своих тоже щадят
+local booms: { any } = {}
+Damage.booms = booms -- очередь взрывов: на неё смотрит симулятор
+
+-- Тротиловый эквивалент считается из радиуса поражения: 9.5 метров — полкило.
+local function tntOf(radius: number): number
+	return math.max(0.06, 0.5 * (radius * 0.28 / 9.5) ^ 3)
+end
+
+--[[
+	Взрыв ставится в очередь: картинка и звук летят сразу, а осколки, крошение
+	стен и счёт по людям разлагаются на несколько кадров. За 1/60 секунды этого
+	никто не замечает, зато просадка на гранате исчезает совсем.
+]]
 function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, def, look: string?)
-	sight.FilterDescendantsInstances = { Room.Characters :: Instance }
 	local seed = rng:NextInteger(1, 2 ^ 20)
 	Room.all("Blast", pos, radius, look or (if def then "Nade" else "Bomb"), seed)
-	local cuts = if def then shards(pos, radius * Nade.REACH, seed, attacker) else {}
-	Breach.flush()
-	Smash.blast(pos, if def then radius * 0.8 else radius)
-	-- дрон, снаряд, заряд и цистерна рвут стены; граната — только доски и штукатурку
-	local nade = def ~= nil and def.Id ~= "FPV"
-	Breach.blast(pos, if nade then 2.6 else math.clamp(radius * 0.27, 5, 13), not nade)
-	Damage.heat(pos, radius, attacker)
+	table.insert(booms, {
+		pos = pos, radius = radius, amount = amount, attacker = attacker, def = def, seed = seed,
+		cuts = {}, dirs = if def then Nade.shards(seed) else {}, reach = radius * Nade.REACH,
+		now = workspace:GetServerTimeNow(), at = 1, stage = 0,
+	})
+end
+
+
+local function people(job)
+	local pos, radius, amount, attacker, def = job.pos, job.radius, job.amount, job.attacker, job.def
+	local cuts = job.cuts
+	local tnt = tntOf(radius)
+	sight.FilterDescendantsInstances = { Room.Characters :: Instance }
 	for _, ent in table.clone(Entities.list) do
 		local root = ent.root
 		if ent.alive and root then
@@ -628,8 +675,14 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 				if dist < radius then -- своих взрыв щадит, но оглушает и толкает
 					Damage.scare(ent, 0.3)
 					Trauma.loud(ent, 0.8 * (1 - dist / radius) + 0.15)
+					-- своего волна не калечит, но валит с ног: та же физика давления,
+					-- только без осколков и вдвое слабее
+					local z = math.max(0.55, dist * 0.28) / tnt
+					local dp = (0.84 / z + 2.7 / (z * z) + 7 / (z * z * z)) * 10
+					local push = math.min(46, 26 * math.sqrt(math.max(0, dp - 0.05)))
 					local away = Vector3.new(delta.X, 0, delta.Z)
-					Damage.shove(ent, (if away.Magnitude > 0.5 then away.Unit else Vector3.zero) * 16 * (1 - dist / radius))
+					Damage.shove(ent, (if away.Magnitude > 0.5 then away.Unit else Vector3.zero) * push
+						+ Vector3.new(0, push * 0.25, 0))
 				end
 			elseif dist < radius then
 				local k = 1 - dist / radius
@@ -678,7 +731,22 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 				})
 				local away = Vector3.new(delta.X, 0, delta.Z)
 				away = if away.Magnitude > 0.5 then away.Unit else Vector3.zero
-				Damage.shove(ent, (away * 34 + Vector3.new(0, 15, 0)) * k * (if hidden then 0.35 else 1) * low * math.clamp(radius / 26, 0.6, 1.3))
+				--[[
+					Волна бьёт по давлению, а не по подобранному числу. Пиковое давление
+					свободного взрыва по Садовскому: ΔP = 0.84/Z + 2.7/Z² + 7/Z³ МПа, где
+					Z = d / W^(1/3) — приведённое расстояние, W — тротиловый эквивалент.
+					Заряд в 0.5 кг (граната) на 3 стадах даёт десятки бар: человека
+					отбрасывает, на 20 стадах остаётся 1-2 бара — его сбивает с ног.
+					Скорость растёт как корень из избыточного давления: 0.2 бара — толчок,
+					полбара — прыжок, бар — полёт через комнату.
+				]]
+				local z = math.max(0.55, dist * 0.28) / tnt
+				local dp = (0.84 / z + 2.7 / (z * z) + 7 / (z * z * z)) * 10 -- бар
+				local push = math.min(85, 32 * math.sqrt(math.max(0, dp - 0.05))) * (if hidden then 0.4 else 1) * low
+				Damage.shove(ent, away * push + Vector3.new(0, push * 0.42, 0))
+				if push > 26 and not ent.out then
+					ent.downUntil = math.max(ent.downUntil, os.clock() + math.clamp(push / 40, 0.4, 2.2))
+				end
 			elseif dist < radius * 2.5 then
 				Damage.scare(ent, 0.3)
 				Trauma.loud(ent, 0.3 * (1 - (dist / radius - 1) / 1.5))
@@ -693,9 +761,76 @@ function Damage.blast(pos: Vector3, radius: number, amount: number, attacker, de
 	end
 end
 
+-- Один шаг взрыва: true — работа ещё есть.
+--[[
+ Один кадр — одна забота. Осколки, крошение стен, брешь, жар и счёт по людям
+ идут разными кадрами: ни один взрыв, даже четыре сразу, не забирает себе кадр.
+]]
+local function boom(job): boolean
+	if job.stage == 0 then
+		job.stage = if job.def and not shards(job) then 0 else 1
+		return true
+	end
+	if job.stage == 1 then
+		sight.FilterDescendantsInstances = { Room.Characters :: Instance }
+		Smash.blast(job.pos, if job.def then job.radius * 0.8 else job.radius)
+		job.stage = 2
+		return true
+	end
+	if job.stage == 2 then
+		-- дрон, снаряд, заряд и цистерна рвут стены; граната — только доски и штукатурку
+		local nade = job.def ~= nil and job.def.Id ~= "FPV"
+		Breach.blast(job.pos, if nade then 2.6 else math.clamp(job.radius * 0.27, 5, 13), not nade)
+		Breach.flush()
+		job.stage = 3
+		return true
+	end
+	if job.stage == 3 then
+		Damage.heat(job.pos, job.radius, job.attacker)
+		job.stage = 4
+		return true
+	end
+	people(job)
+	return false
+end
+
+--[[
+	Конец раунда: крошить стены и считать жар уже незачем, а вот счёт по людям
+	обязан дойти — иначе взрыв, случившийся на самой сирене, молча не убьёт никого.
+]]
+Damage.calm = function()
+	for _, job in booms do
+		-- долаживаем взрыв целиком: осколки, стены, жар и счёт по людям
+		for _ = 1, 12 do
+			if not boom(job) then
+				break
+			end
+		end
+	end
+	table.clear(booms)
+end
+
 -- Кровопотеря, испуг, вставание после падения. Вызывается каждый кадр.
 function Damage.step(dt: number)
 	local now = os.clock()
+	--[[
+		Взрывы этого кадра: один шаг очереди, остальное дойдёт на следующих.
+		Тяжёлых участков (крошение стен, брешь, жар) — не больше одного на кадр,
+		иначе четыре гранаты сразу соберут весь свой вес в один кадр.
+	]]
+	local heavy = false
+	for i = #booms, 1, -1 do
+		local job = booms[i]
+		if job.stage >= 1 and job.stage <= 3 then
+			if heavy then
+				continue
+			end
+			heavy = true
+		end
+		if not boom(job) then
+			table.remove(booms, i)
+		end
+	end
 	for _, ent in table.clone(Entities.list) do
 		if ent.alive then
 			ent.crouchK += ((if ent.state.crouch then 1 else 0) - ent.crouchK) * math.min(1, dt * 10)

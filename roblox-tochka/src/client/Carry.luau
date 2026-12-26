@@ -24,6 +24,38 @@ local Carry = {}
 local HOLD = CFrame.new(0.15, 0, -2.9) * CFrame.Angles(0, math.rad(12), 0)
 local FRONT = CFrame.new(0, -0.1, -1.45)
 
+--[[
+	Пол под куклой: тело, которое тащат, не имеет права уйти сквозь карту. Куклы
+	и эффекты из луча исключены, остаётся земля и сама карта.
+]]
+local ground = RaycastParams.new()
+ground.FilterType = Enum.RaycastFilterType.Exclude
+local skipGround = { State.at("Characters"), FX.Folder }
+
+local function floorY(at: Vector3): number
+	ground.FilterDescendantsInstances = skipGround
+	local hit = workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, -14, 0), ground)
+	return if hit then hit.Position.Y + 1.1 else -math.huge
+end
+
+--[[
+ Помощь зовут туда, где до человека можно дотянуться: тело под картой, в другой
+ комнате или за стеной подсказку не вызывает. Иначе кнопки висят, хотя раненого
+ уже несут, бросили или уронили понизу.
+]]
+local function reachable(at: Vector3): boolean
+	local base = floorY(at)
+	if base == -math.huge or at.Y < base - 3 then
+		return false
+	end
+	local to = at - State.eye
+	if to.Magnitude < 1.5 then
+		return true
+	end
+	local wall = workspace:Raycast(State.eye, to, ground)
+	return wall == nil or (wall.Position - at).Magnitude < 2.2
+end
+
 local found: any, foundAt = nil, 0
 
 function Carry.busy(): boolean
@@ -44,7 +76,7 @@ function Carry.target(): any
 	local function try(pos: Vector3, make: () -> any)
 		local to = pos - State.eye
 		local dist = (pos - State.root.Position).Magnitude
-		if dist < Config.Care.Reach and to.Magnitude > 0.1 then
+		if dist < Config.Care.Reach and to.Magnitude > 0.1 and reachable(pos) then
 			local score = to.Unit:Dot(State.look)
 			if score > best then
 				best, found = score, make()
@@ -148,7 +180,14 @@ function Carry.step(dt: number)
 				h.k = math.min(1, h.k + dt * 3)
 				h.front += ((if char:GetAttribute("Shield") then 1 else 0) - h.front) * math.min(1, dt * 9)
 				local pose = Pose.solve({ down = 2 * (1 - h.front), back = 1, t = os.clock() * 0.2, ready = 0, legL = 0.6 })
-				Ragdoll.place(body, root.CFrame * HOLD:Lerp(FRONT, h.front), pose, 0.25 + 0.75 * h.k)
+				local hold = root.CFrame * HOLD:Lerp(FRONT, h.front)
+				-- ниже пола куклу не опускаем: иначе через кадр она под картой
+				local low = floorY(hold.Position)
+				local where = hold.Position
+				if where.Y < low then
+					where = Vector3.new(where.X, low, where.Z)
+				end
+				Ragdoll.place(body, CFrame.new(where) * (hold - hold.Position), pose, 0.25 + 0.75 * h.k)
 				-- окровавленное тело волочится: полоса за тазом и две за ногами
 				h.soaked = h.soaked or Wounds.soaked(body)
 				if h.soaked > 0 then
@@ -183,7 +222,7 @@ function Carry.step(dt: number)
 			h.t += dt
 			local k = math.clamp(h.t / 0.46, 0, 1)
 			local rise = math.sin(k * math.pi) * 0.55 * h.front + math.sin(k * math.pi) * 0.25
-			local pos = h.from.Position:Lerp(h.to.Position, k) + Vector3.new(0, rise - (1 - k) * k * 0.4, 0)
+			local pos = h.from.Position:Lerp(h.to.Position, k) + Vector3.new(0, rise - (1 - k) * k * 0.4, 0) :: any
 			if k >= 1 then
 				local after = h.t - 0.46
 				pos += Vector3.new(0, math.max(0, math.sin(after * 15)) * 0.16 * math.exp(-after * 9), 0)
@@ -201,6 +240,10 @@ function Carry.step(dt: number)
 			local down = math.max(2 * (1 - h.front), 2 * settle + (2 * (1 - h.front)) * (1 - settle))
 			local tip = (h.tip or 0) * math.min(1, h.t / 0.34) ^ 1.4
 			local pose = Pose.solve({ down = down, back = 1, ready = 0, legL = 0.6 + tip * 0.6 })
+			local low = floorY(pos)
+			if pos.Y < low then
+				pos = Vector3.new(pos.X, low, pos.Z)
+			end
 			Ragdoll.place(body, CFrame.new(pos) * (h.from.Rotation:Lerp(h.to.Rotation, k) * CFrame.Angles(tip * 0.5, 0, tip)), pose, 0.6)
 			if h.t > 1.1 then
 				held[body] = nil

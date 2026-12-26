@@ -52,6 +52,31 @@ local function own(ent)
 	end)
 end
 
+--[[
+	Пол под точкой. Тело, которое тащат, не имеет права провалиться в грунт или
+	встать внутри стены: оттуда его не вытаскивает ни физика, ни игрок.
+]]
+local soft = RaycastParams.new()
+soft.FilterType = Enum.RaycastFilterType.Exclude
+
+function Care.floor(at: Vector3, reach: number): Vector3?
+	soft.FilterDescendantsInstances = { Room.Characters :: Instance }
+	local hit = workspace:Raycast(at + Vector3.new(0, 4, 0), Vector3.new(0, -(reach + 4), 0), soft)
+	return if hit then hit.Position else nil
+end
+
+-- Поставить тело на землю: ногами в пол, а не в пустоту
+local function stand(ent, at: Vector3): boolean
+	local ground = Care.floor(at, 12)
+	if not ground then
+		return false
+	end
+	ent.root.CFrame = CFrame.new(ground + Vector3.new(0, 1.15, 0))
+	ent.root.AssemblyLinearVelocity = Vector3.zero
+	ent.root.AssemblyAngularVelocity = Vector3.zero
+	return true
+end
+
 local function near(ent, other): boolean
 	return ent.root ~= nil and other.root ~= nil and (ent.root.Position - other.root.Position).Magnitude <= C.Reach
 end
@@ -337,6 +362,16 @@ function Care.grab(ent, id: string): boolean
 				local weld = Instance.new("Weld")
 				weld.Name = "Carry"
 				weld.Part0, weld.Part1 = ent.root, body.root
+				--[[
+				Руки не вытягивают человека из-за стены. Тело сначала ставят перед
+				собой на пол, и только тогда закрепляют: короткий рычаг не прошивает
+				геометрию на первом же повороте и не уносит товарища под карту.
+				]]
+				local front = ent.root.Position + ent.root.CFrame.LookVector * 2.3
+				if not stand(body, front) then
+					-- яма, лестница, шахта: ставим туда, где пол есть — под ногами того, кто тащит
+					stand(body, ent.root.Position)
+				end
 				weld.C0 = ent.root.CFrame:ToObjectSpace(body.root.CFrame)
 				ent.drag.weld = weld
 				seat(ent)
@@ -421,7 +456,10 @@ function Care.settle(ent, load, tired: boolean?)
 		local wall = workspace:Raycast(ent.root.Position, look * 4, params)
 		local at = ent.root.Position + look * (if wall then math.max(0, wall.Distance - 1.4) else 2.4)
 		if body.alive and body.root then
-			body.root.CFrame = CFrame.new(at) * ent.root.CFrame.Rotation
+			-- кладём на пол, а не в воздух и не в грунт
+			local ground = Care.floor(at, 12)
+			at = if ground then ground else at
+			body.root.CFrame = CFrame.new(at + Vector3.new(0, 1.15, 0)) * ent.root.CFrame.Rotation
 			body.root.AssemblyLinearVelocity = Vector3.zero
 			--[[
 				Без сознания тело не встаёт: позу держит анимация, а не Humanoid. Иначе
@@ -510,6 +548,27 @@ function Care.step()
 			local load = ent.drag
 			if load and (now > load.till or now < ent.downUntil or ent.crawl or not load.ent.card.Parent or (load.ent.alive and not load.ent.out)) then
 				Care.drop(ent, now > load.till)
+				continue
+			end
+			if load and load.ent.root and ent.root then
+				--[[
+					Тело, которое тащат, не должно уйти под карту или остаться за
+					стеной: как только оно отрывается от земли дальше чем на метр
+					или отстаёт больше чем на девять стадов, его возвращают под руки.
+					Упрямого — отпускают, чтобы кнопки перевязки не висели в воздухе.
+				]]
+				local d = load.ent.root.Position - ent.root.Position
+				if d.Magnitude > 9 or d.Y < -9 then
+					load.lost = (load.lost or 0) + 1
+					if not stand(load.ent, ent.root.Position + ent.root.CFrame.LookVector * 2.3) then
+						stand(load.ent, ent.root.Position)
+					end
+					if load.lost > 5 then
+						Care.drop(ent, false)
+					end
+				elseif d.Magnitude < 5 then
+					load.lost = nil
+				end
 			end
 		end
 	end

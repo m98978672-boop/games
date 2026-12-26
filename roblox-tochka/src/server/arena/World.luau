@@ -45,6 +45,18 @@ local function calmLamps(model: Instance)
 			end
 		end
 		a.light.Brightness = math.min(CAP, a.base * math.min(1, SHARE / math.max(sum, 0.01)))
+		--[[
+			Сколько света лампа может дать в принципе. Освещённость падает как
+			1/R², поэтому у лампы с большим Range яркость обязана быть выше —
+			иначе в метре от неё белый лист. Но и перебор виден: прожектор в
+			подсобке выжигает всю стену. Потолок — 0.65 кандел на квадратный
+			студ дальности, что даёт ~450 люкс в метре от плафона и приемлемо
+			на всей остальной дистанции.
+		]]
+		local perStud = a.light.Range * a.light.Range / 12
+		if a.light.Brightness > perStud then
+			a.light.Brightness = perStud
+		end
 	end
 end
 

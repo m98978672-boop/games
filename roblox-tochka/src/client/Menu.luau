@@ -693,6 +693,7 @@ local function buildSettings(page)
 	toggle("smooth", "Плавная мышь", "Сглаживает рывки, когда мало кадров")
 	toggle("bob", "Качание камеры", "Выключите, если укачивает")
 	toggle("fluids", "Капли от попаданий", "Без них вместо капель — пыль")
+	toggle("assist", "Подсказки о помощи", "«Перевязать», «Позвать на помощь», «К вам идёт медик»")
 	-- графика: на «авто» игра сама следит за частотой кадров
 	local GRAPHICS, NAMES = { "auto", "low", "mid", "high" }, { auto = "Авто", low = "Низкая", mid = "Средняя", high = "Высокая" }
 	local g = UI.box(page, 0, y, 640, 68, { BackgroundColor3 = C.raised, BackgroundTransparency = 0.25 })

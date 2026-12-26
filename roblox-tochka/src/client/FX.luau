@@ -364,9 +364,148 @@ local moved: { BasePart } = {}
 local places: { CFrame } = {}
 local turn = false
 
+--[[
+	Огонь взрыва ведёт свой список: кубики берутся из ящика и возвращаются в него,
+	поэтому на гранате не создаётся ни одной новой детали и не заводится ни одной
+	лишней котировины. Весь веер пламени и крошка раскладываются на несколько кадров
+	— взрыв перестает быть тем самым фризом.
+]]
+local spareFire: { Part } = {}
+local spareCore: { Part } = {}
+local fires: { any } = {}
+local jobs: { any } = {}
+local jobAt = 0.0
+local FIRE_OUT = Color3.fromRGB(46, 43, 41)
+
+-- Очередь по времени: очередная порция огня выходит, когда придёт её черёд
+local function later(after: number, fn: () -> ())
+	jobAt = math.max(jobAt + 0.001, os.clock() + after)
+	table.insert(jobs, { at = jobAt, fn = fn })
+end
+
+local function take(list: { Part }, name: string): Part
+	local p = table.remove(list)
+	if not p then
+		p = newPart(name)
+	end
+	p.Transparency = 0
+	p.Parent = folder
+	return p
+end
+
+-- Куб пламени: растёт, летит в сторону, остывает в дым
+local function cube(at: CFrame, dir: Vector3, reach: number, time: number, size: number, color: Color3)
+	if #fires >= 90 then
+		return
+	end
+	local p = take(spareFire, "Fire")
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = Vector3.one * size
+	p.CFrame = at
+	table.insert(fires, {
+		part = p, t = 0, life = time, cool = 0.28, a = at.Position,
+		b = at.Position + dir * reach + Vector3.new(0, reach * 0.4, 0), spin = rng:NextNumber(-1.6, 1.6),
+	})
+end
+
+--[[
+	Ядро взрыва: светящаяся сфера. Свет без теней — тени от вспышки стоят
+	пересчёта карты теней на каждом кадре, а разглядеть их за треть секунды нельзя.
+]]
+local function core(pos: Vector3, radius: number, light: number)
+	local has = 0
+	for _, f in fires do
+		if f.big then
+			has += 1
+		end
+	end
+	if has >= 3 then
+		return
+	end
+	local p = take(spareCore, "Blast")
+	p.Material = Enum.Material.Neon
+	p.Color = Color3.fromRGB(255, 236, 190)
+	p.Size = Vector3.new(4, 4, 4)
+	p.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(0.5, 0.7, 0.3)
+	local glow = p:FindFirstChildOfClass("PointLight")
+	if not glow then
+		glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 186, 110)
+		glow.Shadows = false
+		glow.Parent = p
+	end
+	glow.Range = math.min(46, light)
+	glow.Brightness = 6
+	table.insert(fires, {
+		part = p, big = true, light = glow, t = 0, life = 1.1, cool = 0.26,
+		grow = radius * 0.42, a = p.CFrame.Position, b = p.CFrame.Position,
+	})
+end
+
+local function stepFire(dt: number)
+	for i = #fires, 1, -1 do
+		local f = fires[i]
+		f.t += dt
+		local k = f.t / f.life
+		if k >= 1 then
+			f.part.CFrame = AWAY
+			f.part.Parent = folder
+			table.insert(if f.big then spareCore else spareFire, f.part)
+			table.remove(fires, i)
+		else
+			local e = 1 - (1 - k) ^ 2
+			if f.big then
+				f.part.Size = Vector3.one * (4 + math.min(1, k / 0.28) * f.grow)
+				f.light.Brightness = 6 * (1 - k)
+			else
+				f.part.CFrame = CFrame.new(f.a + (f.b - f.a) * e) * CFrame.Angles(f.spin * k, f.spin * k * 0.6, 0)
+			end
+			if k < f.cool then
+				f.part.Transparency = 0
+			else
+				f.part.Material = Enum.Material.SmoothPlastic
+				f.part.Color = FIRE_OUT
+				f.part.Transparency = (k - f.cool) / (1 - f.cool)
+			end
+		end
+	end
+end
+
+-- Восемь дел на кадр: вспышка гаснет за полсекунды, а не одним ударом по кадрам
+local function stepJobs(budget: number)
+	local now = os.clock()
+	local n = 0
+	while #jobs > 0 and jobs[1].at <= now and n < budget do
+		local j = table.remove(jobs, 1)
+		n += 1
+		j.fn()
+	end
+end
+
+--[[
+	Запас на готовке: карту загрузили — кубики уже лежат в ящике, и первый взрыв
+	не тратит кадр на создание восьмидесяти деталей.
+]]
+function FX.warm()
+	while #spareFire < 24 do
+		local p = newPart("Fire")
+		p.CFrame = AWAY
+		table.insert(spareFire, p)
+	end
+	while #spareCore < 3 do
+		local p = newPart("Blast")
+		p.CFrame = AWAY
+		table.insert(spareCore, p)
+	end
+end
+
+
 function FX.step(dt: number)
 	dt = math.min(dt, 0.05)
 	FX.dry(dt)
+	stepJobs(8)
+	stepFire(dt)
 	if #chips == 0 then
 		return
 	end
@@ -838,7 +977,7 @@ function FX.wave(pos: Vector3, radius: number, k: number?)
 	end)
 end
 
-function FX.blast(pos: Vector3, radius: number)
+function FX.blast(pos: Vector3, radius: number, why: string?)
 	local camera = workspace.CurrentCamera
 	local dist = if camera then (camera.CFrame.Position - pos).Magnitude else 0
 	FX.wave(pos, radius, 1)
@@ -846,7 +985,7 @@ function FX.blast(pos: Vector3, radius: number)
 	-- считает сам Light — ровно так же, как после сварки или выстрела в темноте
 	local near = math.clamp(1 - dist / (radius * 6 + 30), 0, 1)
 	if near > 0.05 then
-		Light.glare(near * near * 1.15)
+		Light.glare(near * near * 1.15, why or "Взрыв")
 	end
 	Audio.at(Sounds.Explosion, pos, { volume = 2.2, max = 1200, min = 60, late = true })
 	Audio.at(Sounds.ExplosionFar, pos, { volume = 1, max = 1200, min = 90, late = true })
@@ -854,41 +993,29 @@ function FX.blast(pos: Vector3, radius: number)
 		Audio.at(Sounds.Debris, pos, { volume = 1.2, max = 260, min = 20 })
 	end)
 
-	local core = newPart("Blast")
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(255, 236, 190)
-	core.Size = Vector3.new(4, 4, 4)
-	core.CFrame = CFrame.new(pos + Vector3.new(0, 2, 0)) * CFrame.Angles(0.5, 0.7, 0.3)
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 186, 110)
-	light.Range = 52
-	light.Shadows = true
-	light.Parent = core
-	Glow.flash(light, 6, 0.9)
-	TweenService:Create(core, TweenInfo.new(0.28, Enum.EasingStyle.Quad), { Size = Vector3.one * radius * 0.42, Transparency = 1 }):Play()
-	task.delay(1, core.Destroy, core)
+	core(pos, radius, radius * 1.4 + 12)
 
-	for i = 1, 26 do -- огненные кубы остывают в дым
-		local cube = newPart("Fire")
-		cube.Material = Enum.Material.Neon
-		cube.Color = Color3.fromRGB(255, rng:NextInteger(120, 210), 60)
-		local s = rng:NextNumber(2, 5)
-		cube.Size = Vector3.one * s
+	--[[
+		Веер пламени и крошка идут порциями: восемь дел на кадр, весь взрыв —
+		за полсекунды. Глаз видит растущий огненный купол, а не один удар по кадрам.
+	]]
+	for i = 1, 26 do
 		local dir = spread(Vector3.new(0, 0.7, 0), 1)
-		cube.CFrame = CFrame.new(pos + dir * 2) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
+		local size = rng:NextNumber(2, 5)
 		local reach = rng:NextNumber(0.12, 0.42) * radius
 		local time = rng:NextNumber(0.7, 1.5)
-		TweenService:Create(cube, TweenInfo.new(time, Enum.EasingStyle.Quint), { CFrame = CFrame.new(pos + dir * reach + Vector3.new(0, reach * 0.4, 0)) * CFrame.Angles(rng:NextNumber(0, 9), rng:NextNumber(0, 9), 0), Size = Vector3.one * s * 1.6 }):Play()
-		task.delay(0.12 + i * 0.012, function()
-			cube.Material = Enum.Material.SmoothPlastic
-			TweenService:Create(cube, TweenInfo.new(time), { Color = Color3.fromRGB(46, 43, 41), Transparency = 1 }):Play()
-			task.wait(time + 0.1)
-			cube:Destroy()
+		local hot = Color3.fromRGB(255, rng:NextInteger(120, 210), 60)
+		local at = CFrame.new(pos + dir * 2) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
+		later(0.012 * i, function()
+			cube(at, dir, reach, time, size, hot)
 		end)
 	end
-	for _ = 1, 46 do
-		local s = rng:NextNumber(0.15, 0.7)
-		FX.chip(pos + Vector3.new(0, 1, 0), spread(Vector3.yAxis, 1.1) * rng:NextNumber(24, 72), Vector3.new(s, s, s), Color3.fromRGB(92, 84, 76), Enum.Material.Concrete, { life = rng:NextNumber(1.6, 3.4), bounce = 0.35 })
+	for i = 1, 46 do
+		local size = rng:NextNumber(0.15, 0.7)
+		local vel = spread(Vector3.yAxis, 1.1) * rng:NextNumber(24, 72)
+		later(0.02 + 0.006 * i, function()
+			FX.chip(pos + Vector3.new(0, 1, 0), vel, Vector3.new(size, size, size), Color3.fromRGB(92, 84, 76), Enum.Material.Concrete)
+		end)
 	end
 	for k = 0, 8 do
 		task.delay(k * 0.18, puff, pos + Vector3.new(rng:NextNumber(-4, 4), 2, rng:NextNumber(-4, 4)), Vector3.yAxis, Color3.fromRGB(62, 58, 55), 15, 5, 4.5, 14)
@@ -930,7 +1057,7 @@ local function flare(pos: Vector3, color: Color3, bright: number, range: number,
 	p.Size = Vector3.one * 0.2
 	p.CFrame = CFrame.new(pos)
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Shadows = color, range, true
+	light.Color, light.Range, light.Shadows = color, range, false -- тень от вспышки пересчитывает карту теней, а заметить её нельзя
 	light.Parent = p
 	Glow.flash(light, bright, time)
 	task.delay(time + 0.1, p.Destroy, p)
@@ -941,7 +1068,7 @@ end
 	который поднимается столбом, летящие балки, пожар на месте. Звук приходит позже света.
 ]]
 function FX.charge(pos: Vector3, radius: number)
-	FX.blast(pos, radius)
+	FX.blast(pos, radius, "Зарыв")
 	flare(pos + Vector3.new(0, 6, 0), Color3.fromRGB(255, 214, 160), 9, 60, 1.6)
 	burst(pos, Vector3.yAxis, { tex = "fire_main.dds", color = Color3.fromRGB(255, 226, 160), to = Color3.fromRGB(196, 62, 16), size = 26, life = 1.3, speed = 46, count = 40, wide = 70, glow = 0.9, lit = 0, rise = 12, clear = 0.05 })
 	burst(pos + Vector3.new(0, 4, 0), Vector3.yAxis, { color = Color3.fromRGB(58, 50, 46), to = Color3.fromRGB(26, 24, 24), size = 34, life = 8, speed = 52, count = 42, wide = 26, rise = 7, clear = 0.05, drag = 2.2, grow = 1.4 })
@@ -1489,6 +1616,19 @@ function FX.clear()
 			p:Destroy()
 		end
 	end
+	--[[
+		Огонь гасим сразу: ни одного куба, который пережил раунд и теперь висит
+		над новой картой. Деталь возвращается в ящик, очередь чистится.
+	]]
+	for _, f in fires do
+		f.light = nil
+		f.part.CFrame = AWAY
+		f.part.Parent = folder
+		table.insert(if f.big then spareCore else spareFire, f.part)
+	end
+	table.clear(fires)
+	table.clear(jobs)
+	jobAt = 0.0
 	table.clear(scorches)
 	table.clear(rods)
 	table.clear(trails)

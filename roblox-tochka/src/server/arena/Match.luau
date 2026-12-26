@@ -542,7 +542,7 @@ local function cleanUp()
 	Damage.Active = false
 	Arsenal.canFire = false
 	safe("цели", Objective.start, "Elim")
-	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["звонки"] = Caller.clear, ["закладки"] = Mines.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
+	for name, fn in { ["пули"] = Bullets.clear, ["гранаты"] = Nades.clear, ["взрывы"] = Damage.calm, ["звонки"] = Caller.clear, ["закладки"] = Mines.clear, ["вещи"] = Drops.clear, ["раненые"] = Care.clear, ["дроны"] = Drones.reset } do
 		safe(name, fn)
 	end
 	for _, ent in table.clone(Entities.list) do

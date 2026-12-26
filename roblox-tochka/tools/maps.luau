@@ -1346,6 +1346,7 @@ local hold = require("./hold")
 for id, make in Maps do
 	Maps[id] = function()
 		local b = make()
+		b:gates() -- вход и выход: замкнутой карты не бывает
 		b.rods = hold.fix(b.parts) -- трубам и вывескам — подвесы и кронштейны
 		b.flicker = #settle.find(b.parts)
 		b.settled = settle.fix(b.parts)

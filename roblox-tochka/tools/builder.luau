@@ -421,4 +421,335 @@ function Builder:wall(x1, z1, x2, z2, h, t, mat, gaps, y)
 	piece(at, len, 0, h)
 end
 
+-- Обрезка детали по прямоугольнику: вместо одной детали — до шести целых кусков.
+-- Так проход прорезается сквозь уже насыпанные массы зданий, не перестраивая карту.
+local function clip(part, lo, hi)
+	local name = part.name
+	if name ~= "Building" and name ~= "Cornice" and name ~= "Floor" and name ~= "Roof" then
+		return { part }
+	end
+	local p, s = part.p, part.s
+	local x1, y1, z1 = p[1] - s[1] / 2, p[2] - s[2] / 2, p[3] - s[3] / 2
+	local x2, y2, z2 = p[1] + s[1] / 2, p[2] + s[2] / 2, p[3] + s[3] / 2
+	if x2 <= lo[1] or x1 >= hi[1] or y2 <= lo[2] or y1 >= hi[2] or z2 <= lo[3] or z1 >= hi[3] then
+		return { part }
+	end
+	local cx1, cy1, cz1 = math.max(x1, lo[1]), math.max(y1, lo[2]), math.max(z1, lo[3])
+	local cx2, cy2, cz2 = math.min(x2, hi[1]), math.min(y2, hi[2]), math.min(z2, hi[3])
+	local out = {}
+	local function add(ax1, ay1, az1, ax2, ay2, az2)
+		if ax2 - ax1 < 0.06 or ay2 - ay1 < 0.06 or az2 - az1 < 0.06 then
+			return
+		end
+		local q = {}
+		for k, v in part do
+			q[k] = v
+		end
+		q.s = { ax2 - ax1, ay2 - ay1, az2 - az1 }
+		q.p = { (ax1 + ax2) / 2, (ay1 + ay2) / 2, (az1 + az2) / 2 }
+		table.insert(out, q)
+	end
+	add(x1, y1, z1, cx1, y2, z2)
+	add(cx2, y1, z1, x2, y2, z2)
+	add(cx1, y1, z1, cx2, cy1, z2)
+	add(cx1, cy2, z1, cx2, y2, z2)
+	add(cx1, cy1, z1, cx2, cy2, cz1)
+	add(cx1, cy1, cz2, cx2, cy2, z2)
+	return out
+end
+
+--[[
+	Вход и выход. Замкнутой карты не бывает: у любого здания есть дверь, в него
+	входят и из него уходят. Прорезаем проход сквозь массу здания до самого края
+	карты, а чтобы оттуда не ушли в пустоту, в проёме висит аварийная лента на
+	столбиках и невидимая преграда у кромки — ограда опасного участка, а не стена.
+	Лента тянется через весь проём, свет в проходе свой, а снаружи виден уходящий
+	вниз тоннель: выход существует, просто туда нельзя.
+]]
+local DIRS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+local NAMES = { "ВЫХОД", "ВХОД" }
+
+local function mat(theme, ...)
+	for _, want in { ... } do
+		if theme.mats[want] then
+			return want
+		end
+	end
+	return next(theme.mats)
+end
+
+function Builder:gates()
+	local theme, nx, nz = self.theme, self.nx, self.nz
+	-- клетки, в которых трогать здание нельзя: спавны, точки, зоны
+	local busy = {}
+	for _, m in self.markers do
+		local w, d = m.s[1] / 2 + 7, m.s[3] / 2 + 7
+		for i = math.floor((m.p[1] - w - self.x1) / CELL), math.floor((m.p[1] + w - self.x1) / CELL) do
+			for j = math.floor((m.p[3] - d - self.z1) / CELL), math.floor((m.p[3] + d - self.z1) / CELL) do
+				busy[i .. "," .. j] = true
+			end
+		end
+	end
+	local function isOpen(i, j)
+		return self:cell(i, j) ~= nil
+	end
+	local best = {}
+	for d = 1, 4 do
+		local dir = DIRS[d]
+		local alongX = dir[1] ~= 0
+		local lines = if alongX then nz else nx
+		local span = if alongX then nx else nz
+		local score = 0
+		for line = 1, lines - 4 do
+			for depth = 3, math.min(7, span - 8) do
+				-- (step — от края внутрь, k — поперёк прохода) -> клетка сетки
+				local function at(step, k)
+					if alongX then
+						return (dir[1] > 0 and nx - 1 - step or step), line + k
+					end
+					return line + k, (dir[2] > 0 and nz - 1 - step or step)
+				end
+				local ok = true
+				for step = 0, depth + 1 do
+					for k = -1, 2 do
+						local i, j = at(step, k)
+						local inside = step < depth and (k == 0 or k == 1)
+						local roomy = step >= depth and (k == 0 or k == 1)
+						if i < 0 or j < 0 or i >= nx or j >= nz then
+							-- край карты: за ним ничего нет, это и есть наружная стена проёма
+							if step < depth then
+								ok = false
+							end
+						elseif inside then
+							if isOpen(i, j) then
+								ok = false
+							end
+						elseif roomy and step == depth then
+							if not isOpen(i, j) then
+								ok = false
+							end
+						elseif step == depth + 1 and k == 0 then
+							if not isOpen(i, j) then
+								ok = false -- проход обязан вести дальше в здание, а не упираться
+							end
+						elseif (k == -1 or k == 2) and step < depth then
+							if isOpen(i, j) then
+								ok = false -- бока прохода должны быть глухими
+							end
+						end
+						if busy[i .. "," .. j] then
+							ok = false
+						end
+						if not ok then
+							break
+						end
+					end
+					if not ok then
+						break
+					end
+				end
+				local rank = if ok then hash(line * 7 + d, depth * 3, theme.seed) else 0
+				if rank > score then
+					score, best[d] = rank, { dir = dir, line = line, depth = depth }
+				end
+			end
+		end
+	end
+	--[[
+		Вход и выход ищем на противоположных сторонах — так у карты появляется
+		начало и конец. Если здание глухое только с двух сторон, берём что есть;
+		если же карта открыта (двор, порт), ставим ворота прямо у края.
+	]]
+	local order = {}
+	for d = 1, 4 do
+		if best[d] then
+			table.insert(order, d)
+		end
+	end
+	local chosen = {}
+	local pair = { { 1, 2 }, { 3, 4 } }
+	for _, p in pair do
+		if best[p[1]] and best[p[2]] then
+			chosen = { { plan = best[p[1]], label = NAMES[1] }, { plan = best[p[2]], label = NAMES[2] } }
+			break
+		end
+	end
+	if #chosen == 0 and #order >= 2 then
+		chosen = { { plan = best[order[1]], label = NAMES[1] }, { plan = best[order[2]], label = NAMES[2] } }
+	elseif #chosen == 0 and #order == 1 then
+		chosen = { { plan = best[order[1]], label = NAMES[1] } }
+	end
+	local cut = 0
+	for _, gate in chosen do
+		self:carve(gate.plan, gate.label, theme, nx, nz)
+		cut += 1
+	end
+	if cut < 2 then
+		self:edges(cut, busy, nx, nz, theme)
+	end
+end
+
+function Builder:carve(plan, label, theme, nx, nz)
+	local dir, line, depth = plan.dir, plan.line, plan.depth
+	local alongX = dir[1] ~= 0
+	-- клетка комнаты, в которую выходит проход: её пол и потолок и берём для прореза
+	local ri = alongX and (dir[1] > 0 and nx - 1 - depth or depth) or line
+	local rj = alongX and line or (dir[2] > 0 and nz - 1 - depth or depth)
+	local room = self:cell(ri, rj)
+	if not room then
+		return
+	end
+	local y = room.y
+	local roof = room.roof or (y + 11)
+	local span = depth * CELL
+	-- границы прореза в мировых координатах
+	local border = if alongX then (dir[1] > 0 and self.x2 or self.x1) else (dir[2] > 0 and self.z2 or self.z1)
+	local inward = if dir[1] ~= 0 then -dir[1] else -dir[2]
+	local mouth = border -- плоскость края карты
+	local far = mouth + inward * span -- где проход начинается внутри здания
+	local cross = if alongX then self.z1 + (line + 1) * CELL else self.x1 + (line + 1) * CELL
+	local lo = { if alongX then math.min(far, mouth) - 0.2 else cross - CELL - 0.1, y - 0.7, if alongX then cross - CELL - 0.1 else math.min(far, mouth) - 0.2 }
+	local hi = { if alongX then math.max(far, mouth) + 0.2 else cross + CELL + 0.1, roof + 10, if alongX then cross + CELL + 0.1 else math.max(far, mouth) + 0.2 }
+	local kept = {}
+	for _, part in self.parts do
+		for _, q in clip(part, lo, hi) do
+			table.insert(kept, q)
+		end
+	end
+	self.parts = kept
+	-- пол, потолок, откосы
+	local mid = (far + mouth) / 2
+	local sx, sz = if alongX then span else CELL * 2, if alongX then CELL * 2 else span
+	self:box(mid, y - 0.7, cross, sx, 0.7, sz, room.floor, { name = "Floor" })
+	self:box(mid, roof, cross, sx, 1, sz, room.ceil or theme.ceil, { name = "Roof", collide = false })
+	-- невидимая преграда у самой кромки: она держит внутри, а не стена
+	self:box(mouth + inward * 0.3, y - 0.6, cross, if alongX then 0.5 else CELL * 2 + 1.2, roof - y + 2, if alongX then CELL * 2 + 1.2 else 0.5, mat(theme, "dark"), { t = 1, name = "Barrier" })
+	-- столбики и лента в полутора метрах от края
+	local post = mouth + inward * 1.6
+	self:tape(post, y, cross, alongX)
+	-- табличка над проёмом: откуда пришёл и куда уходишь — видно
+	self:box(mouth + inward * 0.9, roof - 1.5, cross, CELL * 2 + 0.6, 1.5, 0.3, mat(theme, "blue", "red", "trim"), {
+		collide = false, shadow = false, ry = if alongX then 90 else 0, text = { label, "Both", { 238, 242, 238 } },
+	})
+	-- свет прохода: у двери всегда есть лампа
+	self:box(mid, roof - 0.5, cross, 1, 0.18, 0.5, mat(theme, "glow", "glowCold"), {
+		collide = false, shadow = false, light = { 26, 1.2, { 255, 224, 170 } },
+	})
+	--[[
+		Наружный хвост: за лентой виден уходящий вниз тоннель. Он вне границ
+		карты и без столкновений — по нему никто не пойдёт, но выход существует.
+	]]
+	for n = 1, 3 do
+		local d = mouth - inward * (n * 4 - 2)
+		self:box(d, y - 0.6 - n * 1.1, cross, if alongX then 4 else CELL * 2 + 1, 0.6, if alongX then CELL * 2 + 1 else 4, room.floor, { collide = false, shadow = false })
+		self:box(d, y - n * 1.1, cross, if alongX then 4 else 0.7, 7, if alongX then 0.7 else 4, mat(theme, "w1", "b1", "dark"), { collide = false, shadow = false })
+	end
+	self:box(mouth - inward * 6, roof - 0.4, cross, if alongX then 13 else CELL * 2 + 2, 0.8, if alongX then CELL * 2 + 2 else 13, mat(theme, "w2", "w1", "dark"), { collide = false, shadow = false })
+end
+
+--[[
+	Ворота у края. Когда здание не даёт прорезать проход (двор, полигон, порт),
+	выход ставим прямо на границе карты: рама, лента на столбиках и уходящий
+	наружу тоннель. Неvidимая преграда в плоскости края держит всех внутри.
+]]
+function Builder:edges(done, busy, nx, nz, theme)
+	local want = 2 - done
+	if want <= 0 then
+		return
+	end
+	local picked = {}
+	for d = 1, 4 do
+		local dir = DIRS[d]
+		local alongX = dir[1] ~= 0
+		local lines = if alongX then nz else nx
+		local score = 0
+		local spot = nil
+		for line = 2, lines - 4 do
+			local function at(step, k)
+				if alongX then
+					return (dir[1] > 0 and nx - 1 - step or step), line + k
+				end
+				return line + k, (dir[2] > 0 and nz - 1 - step or step)
+			end
+			local i0, j0 = at(0, 0)
+			local i1, j1 = at(0, 1)
+			local i2, j2 = at(1, 0)
+			if self:cell(i0, j0) and self:cell(i1, j1) and self:cell(i2, j2)
+				and not busy[i0 .. "," .. j0] and not busy[i1 .. "," .. j1] and not busy[i2 .. "," .. j2] then
+				local rank = hash(line * 13 + d, 5, theme.seed)
+				if rank > score then
+					score, spot = rank, { dir = dir, line = line }
+				end
+			end
+		end
+		if spot then
+			table.insert(picked, spot)
+		end
+	end
+	-- разные стороны, чтобы вход и выход не стояли плечом к плечу
+	table.sort(picked, function(a, b)
+		return a.dir[1] * 3 + a.dir[2] < b.dir[1] * 3 + b.dir[2]
+	end)
+	local n = 0
+	for k, spot in picked do
+		if n >= want then
+			break
+		end
+		if k == 1 or spot.dir ~= picked[k - 1].dir then
+			n += 1
+			self:portal(spot.dir, spot.line, NAMES[math.min(2, done + n)], nx, nz, theme)
+		end
+	end
+end
+
+function Builder:portal(dir, line, label, nx, nz, theme)
+	local alongX = dir[1] ~= 0
+	local border = if alongX then (dir[1] > 0 and self.x2 or self.x1) else (dir[2] > 0 and self.z2 or self.z1)
+	local inward = if dir[1] ~= 0 then -dir[1] else -dir[2]
+	local bi = alongX and (dir[1] > 0 and nx - 1 or 0) or line
+	local bj = alongX and line or (dir[2] > 0 and nz - 1 or 0)
+	local cell = self:cell(bi, bj)
+	local y = cell and cell.y or 0
+	local floor = cell and cell.floor or theme.floor
+	local h = 7
+	local cross = if alongX then self.z1 + (line + 1) * CELL else self.x1 + (line + 1) * CELL
+	local plane = border + inward * 0.3
+	-- преграда по плоскости края: без стены, но наружу не выпустит
+	self:box(plane, y, cross, if alongX then 0.5 else CELL * 2 + 2, h + 2, if alongX then CELL * 2 + 2 else 0.5, mat(theme, "dark"), { t = 1, name = "Barrier" })
+	-- рама ворот: два столба и перекладина — вход виден издалека
+	local brick = mat(theme, "w1", "b1", "m1", "dark")
+	for _, side in { -CELL - 0.2, CELL + 0.2 } do
+		self:box(if alongX then plane else cross + side, y, if alongX then cross + side else plane, if alongX then 1.2 else 0.8, h, if alongX then 0.8 else 1.2, brick)
+	end
+	self:box(plane, y + h, cross, if alongX then 1.4 else CELL * 2 + 2.4, 1.2, if alongX then CELL * 2 + 2.4 else 1.4, brick, { collide = false })
+	self:tape(plane + inward * 1.4, y, cross, alongX)
+	self:box(plane + inward * 0.7, y + h + 0.7, cross, if alongX then CELL * 2 + 1.6 else 0.4, 1.5, if alongX then 0.4 else CELL * 2 + 1.6, mat(theme, "blue", "red", "trim"), {
+		collide = false, shadow = false, ry = if alongX then 90 else 0, text = { label, "Both", { 238, 242, 238 } },
+	})
+	self:box(plane + inward * 2.4, y + h - 0.4, cross, 1, 0.18, 0.5, mat(theme, "glow", "glowCold"), { collide = false, shadow = false, light = { 26, 1.2, { 255, 224, 170 } } })
+	-- за воротами — уходящая вниз дорога: выход существует, просто туда нельзя
+	for k = 1, 3 do
+		local d = border - inward * (k * 5 - 2)
+		self:box(d, y - 0.6 - k * 1.2, cross, if alongX then 5 else CELL * 2 + 2, 0.6, if alongX then CELL * 2 + 2 else 5, floor, { collide = false, shadow = false })
+		self:box(d, y - k * 1.2, cross, if alongX then 5 else 0.7, h, if alongX then 0.7 else 5, brick, { collide = false, shadow = false })
+	end
+	self:box(border - inward * 7, y + h - 0.2, cross, if alongX then 16 else CELL * 2 + 3, 0.8, if alongX then CELL * 2 + 3 else 16, brick, { collide = false, shadow = false })
+end
+
+-- Аварийная лента через весь проём: жёлто-черная, в двух уровнях, без столкновений
+function Builder:tape(at, y, cross, alongX)
+	local tape = mat(self.theme, "trim", "paint", "tile", "dark")
+	for _, side in { -CELL / 2 - 0.15, CELL / 2 + 0.15 } do
+		self:box(if alongX then at else cross + side, y, if alongX then cross + side else at, 0.24, 1.45, 0.24, mat(self.theme, "dark", "steel"), { collide = false, shadow = false })
+	end
+	for row = 0, 1 do
+		local h = y + 0.7 + row * 0.55
+		for k = 0, 7 do
+			local t = -CELL + (k + 0.5) * (CELL * 2 / 8)
+			local color = if k % 2 == 0 then { 246, 199, 26 } else { 24, 22, 20 }
+			self:box(if alongX then at else cross + t, h, if alongX then cross + t else at, if alongX then 0.1 else CELL * 2 / 8, 0.16, if alongX then CELL * 2 / 8 else 0.1, tape, { color = color, collide = false, shadow = false })
+		end
+	end
+end
+
 return Builder

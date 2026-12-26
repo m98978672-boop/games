@@ -90,7 +90,7 @@ local function advance(b, dt: number)
 					def = b.def, cause = "Bullet", attacker = b.ent, through = b.walls > 0,
 				})
 			else
-				Room.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false)
+				Room.all("BodyHit", nil, "UpperTorso", "Chest", hit.pos, dir, math.round(b.def.Damage * b.energy), false, false, b.def.Pen * b.energy > 0.72)
 			end
 			b.power -= 1.1
 			b.energy *= 0.5

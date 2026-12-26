@@ -76,6 +76,7 @@ local State = {
 		volume = 1,
 		edge = Config.Camera.EdgeDarkness,
 		fluids = true,
+		assist = true, -- подсказки о помощи: «перевязать», «позвать на помощь», «к вам идёт медик»
 		cross = true,
 		marks = true,
 		bob = true,

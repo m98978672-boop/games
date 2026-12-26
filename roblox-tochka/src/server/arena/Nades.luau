@@ -96,7 +96,7 @@ local function flash(n)
 		Damage.scare(ent, 0.35 * power)
 		Damage.daze(ent, power * 0.75, 1.5 + power * 5)
 		if ent.player then
-			Net.to(ent.player, "Flash", power)
+			Net.to(ent.player, "Flash", power, n.def.Name or "Светошумовая граната")
 		elseif power > 0.25 then
 			ent.blindUntil = os.clock() + 1 + power * 4.5
 		end

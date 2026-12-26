@@ -111,6 +111,7 @@ local function enter(char: Model?)
 	local hum = char:WaitForChild("Humanoid", 5)
 	State.char, State.root, State.hum = char, root, hum
 	State.alive = true
+	FX.warm() -- запас деталей взрыва готовим заранее, а не в момент гранаты
 	local _, yaw = root.CFrame:ToOrientation()
 	State.yaw, State.pitch = yaw, 0
 	hideSelf(char)
@@ -327,6 +328,7 @@ end)
 Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: number?)
 	Remains.blast(pos, radius)
 	Water.blast(pos, radius)
+	Ragdoll.blast(pos, radius, if kind == "Nade" then 0.7 else 1)
 	if kind == "Nade" then
 		FX.frag(pos, radius, seed or 1)
 	elseif kind == "Fuel" then
@@ -334,7 +336,7 @@ Net.on("Blast", function(pos: Vector3, radius: number, kind: string?, seed: numb
 	elseif radius == Config.Match.BlastRadius then
 		FX.charge(pos, radius)
 	else
-		FX.blast(pos, radius)
+			FX.blast(pos, radius, if kind == "FPV" then "Дрон-камикадзе" elseif kind == "Shell" then "Снаряд" else "Взрыв")
 	end
 end)
 

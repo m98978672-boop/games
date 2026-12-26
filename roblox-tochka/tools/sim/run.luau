@@ -1422,6 +1422,10 @@ if process.args[7] == "breach" then
 			Engine.step(1 / 40)
 		end
 	end
+ -- взрыв разложен по кадрам: даём очереди доработать, прежде чем считать обломки
+for _ = 1, 60 do
+  Engine.step(1 / 40)
+ end
 	check("дрон рвёт стены", Breach.count() > before, ("взрывов %d, кусков %d → %d, деталей %d → %d, самый долгий %.0f мс"):format(blasts, before, Breach.count(), count0, #map.Geometry:GetDescendants(), slow * 1000))
 	-- карта с дырами: сетка заново, за край выйти нельзя
 	local seeds = {}
@@ -1917,6 +1921,24 @@ if process.args[7] == "breach" then
 		end
 		local mineZone = if mine then taken(mine) else nil
 		check("тротил под ногами отрывает ногу", mine == nil or mineZone == "LegL" or mineZone == "LegR", tostring(mineZone))
+-- 8б) взрыв не имеет права вешать кадры: меряем закладку, самый долгий кадр и очистку очереди
+  local peak, submit, queued, spent = 0.0, 0.0, 0, 0.0
+  local sky = (me and me.root and me.root.Position or Vector3.zero) + Vector3.new(0, 260, 0)
+  local t0 = os.clock()
+  for _ = 1, 4 do
+   Damage.blast(sky + Vector3.new(_ * 3, 0, 0), Config.Demo.TntRadius, Config.Demo.TntDamage, me, nil, "Shell")
+  end
+  submit, queued = os.clock() - t0, #Damage.booms
+  local f0 = os.clock()
+  for _ = 1, 60 do
+   local a1 = os.clock()
+   Engine.step(1 / 40)
+   peak = math.max(peak, os.clock() - a1)
+  end
+  spent = os.clock() - f0
+  check("четыре взрыва не вешают игру", submit < 0.01 and queued == 4 and peak < 0.02 and #Damage.booms == 0,
+   ("закладка %.1f мс, в очереди %d, самый долгий кадр %.1f мс, %d кадров %.1f мс, осталось %d"):format(submit * 1000, queued, peak * 1000, 60, spent * 1000, #Damage.booms))
+
 		-- 9) снаряд у плеча
 		local shell = guinea(nil)
 		if shell and shell.char and shell.char.Parent then
@@ -2457,6 +2479,12 @@ if process.args[7] == "care" then
 				Ns.step(1 / 40)
 			end)
 			local hit, trans = Light.blinding(), veil()
+			-- белое окно без объяснений игрок читает как зависшую игру: игра обязана назвать причину
+			local left, why = Light.veil()
+			local note = iris and iris:FindFirstChild("Veil")
+			check("слепоту игра называет сама", left > 0 and why ~= "" and note ~= nil and note.Visible
+				and (note.Text :: string):find(why, 1, true) ~= nil,
+				("ещё %d с из-за «%s»: «%s»"):format(math.ceil(left), why, note and note.Text or "подписи нет"))
 			local dazed = me.char:GetAttribute("Daze") or 0
 			run(4)
 			local hold = Light.blinding()
