@@ -5,6 +5,7 @@
 // Данные сбрасываются при перезапуске сервера.
 import { randomBytes, randomUUID } from "crypto";
 import { apply, drive, newGame, settle, type Action, type GameState } from "@/game/rules";
+import { isLang } from "@/game/i18n";
 import type { Pose } from "@/db/schema";
 
 export const SEATS = 5;
@@ -49,7 +50,7 @@ function freeSeat(room: string, now: number): number | null {
   return seat;
 }
 
-export async function join(input: { token?: string; company?: string; room?: string }) {
+export async function join(input: { token?: string; company?: string; room?: string; lang?: string }) {
   const now = Date.now();
   const me = input.token ? byToken.get(input.token) : undefined;
   const want = (input.room ?? "").trim().toUpperCase().slice(0, 8);
@@ -80,6 +81,7 @@ export async function join(input: { token?: string; company?: string; room?: str
   }
   if (me) {
     const s = me.state;
+    if (isLang(input.lang)) s.lang = input.lang;
     settle(s, now);
     if (s.seat !== seat) reseat(s, seat);
     const pose = me.seat === seat && me.room === room ? me.pose : null;
@@ -92,7 +94,7 @@ export async function join(input: { token?: string; company?: string; room?: str
   }
   const token = randomBytes(24).toString("hex");
   const company = (input.company ?? "").trim().slice(0, 22) || "Новая компания";
-  const s = newGame(seat, company, now);
+  const s = newGame(seat, company, now, input.lang);
   const row: Row = { id: randomUUID(), token, room, seat, state: s, pose: null, lastSeen: now };
   byToken.set(token, row);
   return { token, id: row.id, room, seat, state: s, pose: null, now };

@@ -3,10 +3,11 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { Engine } from "@/game/engine";
 import { BASE_X, BASE_Z, EDGES, NODES, RAIL_Z, SEAT_COLOR, SEA_X, SITES, STOPS, CITIES, HALF } from "@/game/world";
+import { t, type Lang } from "@/game/i18n";
 
 const S = 800; // полуширина карты в метрах
 
-export default function Minimap({ engine, onClick }: { engine: RefObject<Engine | null>; onClick: () => void }) {
+export default function Minimap({ engine, onClick, lang }: { engine: RefObject<Engine | null>; onClick: () => void; lang: Lang }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current!, g = c.getContext("2d")!, R = 440;
@@ -47,7 +48,7 @@ export default function Minimap({ engine, onClick }: { engine: RefObject<Engine 
     return () => clearInterval(t);
   }, [engine]);
   return (
-    <button onClick={onClick} aria-label="Открыть карту" className="block overflow-hidden rounded-lg border-[3px] border-white shadow-[0_2px_8px_rgba(0,0,0,.25)]">
+    <button onClick={onClick} aria-label={t(lang, "mapAria")} className="block overflow-hidden rounded-lg border-[3px] border-white shadow-[0_2px_8px_rgba(0,0,0,.25)]">
       <canvas ref={ref} className="block size-24 sm:size-44" />
     </button>
   );

@@ -1,6 +1,9 @@
 import { MODELS, STARTER_MODEL, type CargoClass } from "./catalog";
 import { rng } from "./voxel";
 import { CARGO, CITIES, SITES, STOPS, cargoById, tripKm } from "./world";
+import { cargoName, fmtMoney, fmtNum, isLang, t, type Key, type Lang } from "./i18n";
+
+export type FxSound = "cash" | "pickup" | "buy" | "confirm";
 
 export type BaseKey = "garage" | "warehouse" | "fuel" | "workshop" | "office" | "training";
 export type UpKey = "engine" | "tank" | "cargo";
@@ -15,10 +18,12 @@ export interface Truck {
   driver?: string;
   trip?: Trip;
   loc: string;
+  km?: number; // пробег, км (у БУ-машин стартует с пробега у продавца)
 }
 export interface Staff { id: string; name: string; skill: number; runs: number }
 export interface Offer { id: string; cargo: string; from: string; to: string; mass: number; pay: number; limit: number; fragile: boolean }
 export interface Job { offer: Offer; stage: "pickup" | "deliver"; accepted: number; loaded?: number; hits: number }
+export interface UsedOffer { id: string; model: number; price: number; cond: number; km: number; fuelPct: number; seller: string }
 export interface GameState {
   v: 1;
   company: string;
@@ -31,7 +36,10 @@ export interface GameState {
   pool: Staff[];
   offers: Offer[];
   job: Job | null;
-  log: { t: number; text: string; amt: number }[];
+  log: { t: number; text: string; amt: number; key?: string; runs?: number }[];
+  lang?: Lang;
+  used?: UsedOffer[];
+  usedAt?: number;
   stats: { own: number; staff: number; km: number; earned: number };
   seat: number;
   seq: number;
@@ -54,7 +62,9 @@ export type Action =
   | { type: "fire"; id: string }
   | { type: "assign"; id: string; uid: string | null }
   | { type: "refresh" }
-  | { type: "rename"; name: string };
+  | { type: "rename"; name: string }
+  | { type: "buyUsed"; id: string }
+  | { type: "lang"; lang: string };
 
 export const MAX_LEVEL = 6;
 export const GARAGE_SLOTS = [0, 2, 4, 7, 11, 16, 25];
@@ -138,21 +148,37 @@ export function makeOffers(s: GameState) {
   }
 }
 
-export function newGame(seat: number, company: string, now: number): GameState {
+export const langOf = (s: GameState): Lang => (isLang(s.lang) ? s.lang : "ru");
+
+const SELLERS = ["VostokAuto", "TransNord", "PitStop", "АвтоМир", "SeverTrans", "EuroLog", "Дальнобой", "GRUZOVIK", "KamazCity", "TruckPoint", "СеверАвто", "MotorHub"];
+function genUsed(s: GameState): UsedOffer {
+  const r = rng(s.seq++ * 31337 + s.seat * 7717 + 41);
+  const m = MODELS[Math.floor(r() * MODELS.length)];
+  const cond = Math.round((34 + r() * 56) * 10) / 10;
+  const km = Math.round(12000 + r() * 560000);
+  const price = Math.max(3000, Math.round((m.price * (0.38 + r() * 0.34) * (0.55 + cond / 260)) / 50) * 50);
+  return { id: "u" + s.seq, model: m.id, price, cond, km, fuelPct: 0.15 + r() * 0.65, seller: SELLERS[Math.floor(r() * SELLERS.length)] };
+}
+export function makeUsed(s: GameState, now: number) { s.usedAt = now; s.used = Array.from({ length: 6 }, () => genUsed(s)); }
+export function ensureUsed(s: GameState, now: number) { if (!s.used?.length || !s.usedAt || now - s.usedAt > 900_000) makeUsed(s, now); }
+
+export function newGame(seat: number, company: string, now: number, lang?: string): GameState {
   const m = MODELS[STARTER_MODEL];
   const s: GameState = {
     v: 1, company, money: 30000, xp: 0, seat, seq: Math.floor(now / 1000) % 100000, last: now,
     base: { garage: 1, warehouse: 1, fuel: 1, workshop: 1, office: 1, training: 1 },
     fleet: [{ uid: "t1", model: STARTER_MODEL, fuel: m.tank, cond: 100, up: { engine: 0, tank: 0, cargo: 0 }, loc: "b" + seat }],
     active: "t1", staff: [], pool: [], offers: [], job: null, log: [], stats: { own: 0, staff: 0, km: 0, earned: 0 },
+    lang: isLang(lang) ? lang : "ru", used: [], usedAt: now,
   };
   s.pool = [newStaff(s), newStaff(s), newStaff(s)];
   makeOffers(s);
+  makeUsed(s, now);
   return s;
 }
 
-const log = (s: GameState, t: number, text: string, amt: number) => {
-  s.log.unshift({ t, text, amt });
+const log = (s: GameState, t: number, text: string, amt: number, key?: string, runs?: number) => {
+  s.log.unshift({ t, text, amt, key, runs });
   s.log.length = Math.min(s.log.length, 24);
 };
 
@@ -197,6 +223,7 @@ export function settle(s: GameState, now: number) {
       if (tr.cargo) { runs++; d.runs++; s.stats.staff++; s.xp += Math.round(tr.pay / 900); if (d.skill < 5 && d.runs % 40 === 0) d.skill++; }
       s.stats.earned += net;
       s.stats.km += tripKm(tr.from, tr.to);
+      t.km = (t.km ?? 0) + tripKm(tr.from, tr.to);
       t.loc = tr.to;
       t.cond -= 1.1 * (1 - (s.base.workshop - 1) * 0.12);
       if (t.cond < 35) { const c = repairPrice(s, t); s.money -= c; income -= c; t.cond = 100; }
@@ -205,9 +232,9 @@ export function settle(s: GameState, now: number) {
   }
   s.money = Math.round(s.money);
   if (runs > 0) {
-    const h = s.log[0];
-    if (h && h.text.startsWith("Рейсы водителей") && now - h.t < 60000) { h.amt += Math.round(income); h.text = `Рейсы водителей: ${(parseInt(h.text.split(": ")[1]) || 0) + runs}`; }
-    else log(s, now, `Рейсы водителей: ${runs}`, Math.round(income));
+    const lang = langOf(s), h = s.log[0];
+    if (h && h.key === "drivers" && now - h.t < 60000) { h.amt += Math.round(income); h.runs = (h.runs ?? 0) + runs; h.text = t(lang, "logDriversRuns", { n: h.runs }); }
+    else log(s, now, t(lang, "logDriversRuns", { n: runs }), Math.round(income), "drivers", runs);
   }
   s.last = now;
 }
@@ -239,182 +266,204 @@ export function drive(s: GameState, meters: number, hits: number, elapsed: numbe
   t.cond = Math.max(5, t.cond - (m / 1000) * 0.8 * (1 - (s.base.workshop - 1) * 0.12) - h * 1.2);
   if (s.job?.stage === "deliver") s.job.hits += h;
   s.stats.km += m / 1000;
+  t.km = (t.km ?? 0) + m / 1000;
 }
 
 const near = (id: string, x: number, z: number, r: number) => Math.hypot(STOPS[id].x - x, STOPS[id].z - z) < r;
 export const atService = (s: GameState, x: number, z: number) => near("b" + s.seat, x, z, 45);
 export const atFuel = (s: GameState, x: number, z: number) => atService(s, x, z) || CITIES.some((_, i) => near("f" + i, x, z, 24));
-const rub = (n: number) => Math.round(n).toLocaleString("ru-RU") + "\u00a0₽";
+const rubOf = (s: GameState) => (n: number) => fmtMoney(langOf(s), n);
 
 /** Применяет действие. Возвращает текст ошибки либо сообщение об успехе. */
-export function apply(s: GameState, a: Action, now: number): { error?: string; ok?: string } {
+export function apply(s: GameState, a: Action, now: number): { error?: string; ok?: string; fx?: FxSound } {
+  ensureUsed(s, now);
+  const lang = langOf(s), rub = rubOf(s);
+  const M = (k: Key, p?: Record<string, string | number>) => t(lang, k, p);
+  const TK = (k: Key) => t(lang, k);
   const truck = (uid: string) => s.fleet.find((t) => t.uid === uid);
   const pay = (n: number) => { if (s.money < n) return false; s.money -= n; return true; };
-  const need = (n: number) => ({ error: `Не хватает ${rub(n - s.money)}` });
+  const need = (n: number) => ({ error: M("rNeedMoney", { sum: rub(n - s.money) }) });
   switch (a.type) {
     case "buy": {
       const m = MODELS[a.model];
-      if (!m) return { error: "Нет такой модели" };
-      if (levelOf(s.xp) < m.level) return { error: `Откроется на уровне ${m.level}` };
-      if (s.fleet.length >= GARAGE_SLOTS[s.base.garage]) return { error: "В гараже нет места. Расширьте гараж на базе" };
+      if (!m) return { error: M("rNoModel") };
+      if (levelOf(s.xp) < m.level) return { error: M("rLevelOpens", { n: m.level }) };
+      if (s.fleet.length >= GARAGE_SLOTS[s.base.garage]) return { error: M("rGarageFull") };
       if (!pay(m.price)) return need(m.price);
       s.seq++;
       s.fleet.push({ uid: "t" + s.seq, model: m.id, fuel: m.tank, cond: 100, up: { engine: 0, tank: 0, cargo: 0 }, loc: "b" + s.seat });
-      log(s, now, `Покупка: ${m.name}`, -m.price);
-      return { ok: `${m.name} стоит на вашей базе` };
+      log(s, now, M("logBuy", { name: m.name }), -m.price);
+      return { ok: M("rBuyOk", { name: m.name }), fx: "buy" };
+    }
+    case "buyUsed": {
+      const u = s.used!.find((q) => q.id === a.id);
+      if (!u) return { error: M("rUsedGone") };
+      if (s.fleet.length >= GARAGE_SLOTS[s.base.garage]) return { error: M("rGarageFull") };
+      if (!pay(u.price)) return need(u.price);
+      const m = MODELS[u.model];
+      s.seq++;
+      s.fleet.push({ uid: "t" + s.seq, model: m.id, fuel: Math.round(m.tank * u.fuelPct), cond: u.cond, km: u.km, up: { engine: 0, tank: 0, cargo: 0 }, loc: "b" + s.seat });
+      s.used = s.used!.filter((q) => q !== u);
+      s.used.push(genUsed(s));
+      log(s, now, M("logBuyUsed", { name: m.name }), -u.price);
+      return { ok: M("rUsedBought", { name: m.name }), fx: "buy" };
     }
     case "sell": {
       const t = truck(a.uid);
-      if (!t) return { error: "Машина не найдена" };
-      if (s.fleet.length < 2) return { error: "Последнюю машину продать нельзя" };
-      if (t.uid === s.active) return { error: "Сначала пересядьте в другую машину" };
-      if (t.driver) return { error: "Сначала снимите водителя" };
+      if (!t) return { error: M("rTruckNotFound") };
+      if (s.fleet.length < 2) return { error: M("rLastTruck") };
+      if (t.uid === s.active) return { error: M("rSwitchFirst") };
+      if (t.driver) return { error: M("rRemoveDriver") };
       const p = sellPrice(t);
       s.money += p;
       s.fleet = s.fleet.filter((q) => q !== t);
-      log(s, now, `Продажа: ${MODELS[t.model].name}`, p);
-      return { ok: `Продано за ${rub(p)}` };
+      log(s, now, M("logSell", { name: MODELS[t.model].name }), p);
+      return { ok: M("rSoldOk", { sum: rub(p) }), fx: "buy" };
     }
     case "select": {
       const t = truck(a.uid);
-      if (!t) return { error: "Машина не найдена" };
-      if (t.driver) return { error: "Машина занята водителем" };
-      if (s.job) return { error: "Сначала завершите заказ" };
+      if (!t) return { error: M("rTruckNotFound") };
+      if (t.driver) return { error: M("rDriverBusy") };
+      if (s.job) return { error: M("rFinishJobFirst") };
       s.active = t.uid;
       t.loc = "b" + s.seat;
-      return { ok: "Вы за рулём" };
+      return { ok: M("rDrivingYou") };
     }
     case "accept": {
       const o = s.offers.find((q) => q.id === a.id), t = truck(s.active);
-      if (!o || !t) return { error: "Заказ уже недоступен" };
-      if (s.job) return { error: "Сначала завершите текущий заказ" };
+      if (!o || !t) return { error: M("rOrderGone") };
+      if (s.job) return { error: M("rFinishCurrent") };
       const st = truckStats(t);
-      if (st.cls !== cargoById(o.cargo).cls) return { error: "Нужен другой тип кузова" };
-      if (st.cap < o.mass) return { error: `Груз ${o.mass} т, а машина берёт ${st.cap} т` };
+      if (st.cls !== cargoById(o.cargo).cls) return { error: M("rNeedBodyType") };
+      if (st.cap < o.mass) return { error: M("rTooHeavy", { mass: fmtNum(lang, o.mass, 1), cap: fmtNum(lang, st.cap, 1) }) };
       s.job = { offer: o, stage: "pickup", accepted: now, hits: 0 };
       s.offers = s.offers.filter((q) => q !== o);
-      return { ok: "Заказ принят. Едем на погрузку" };
+      return { ok: M("rAccepted"), fx: "confirm" };
     }
     case "cancel": {
-      if (!s.job) return { error: "Нет активного заказа" };
+      if (!s.job) return { error: M("rNoActiveJob") };
       const fine = s.job.stage === "deliver" ? Math.min(Math.max(0, s.money), Math.round(s.job.offer.pay * 0.15)) : 0;
       s.money -= fine;
-      if (fine) log(s, now, "Штраф за отказ", -fine);
+      if (fine) log(s, now, M("logFine"), -fine);
       s.job = null;
       makeOffers(s);
-      return { ok: fine ? `Заказ отменён, штраф ${rub(fine)}` : "Заказ отменён" };
+      return { ok: fine ? M("rCancelledFine", { sum: rub(fine) }) : M("rCancelled") };
     }
     case "pickup": {
-      if (!s.job || s.job.stage !== "pickup") return { error: "Нет заказа на погрузку" };
-      if (!near(s.job.offer.from, a.x, a.z, 26)) return { error: "Подъезжайте к зоне погрузки" };
+      if (!s.job || s.job.stage !== "pickup") return { error: M("rNoPickupJob") };
+      if (!near(s.job.offer.from, a.x, a.z, 26)) return { error: M("rGoLoadZone") };
       s.job.stage = "deliver";
       s.job.loaded = now;
-      return { ok: "Груз на борту" };
+      return { ok: M("rLoaded"), fx: "pickup" };
     }
     case "deliver": {
       const j = s.job;
-      if (!j || j.stage !== "deliver") return { error: "Кузов пуст" };
-      if (!near(j.offer.to, a.x, a.z, 26)) return { error: "Подъезжайте к зоне разгрузки" };
+      if (!j || j.stage !== "deliver") return { error: M("rBodyEmpty") };
+      if (!near(j.offer.to, a.x, a.z, 26)) return { error: M("rGoUnloadZone") };
       const A = STOPS[j.offer.from], B = STOPS[j.offer.to], sec = (now - j.loaded!) / 1000;
-      if (sec < Math.hypot(A.x - B.x, A.z - B.z) / 60) return { error: "Груз ещё оформляют" };
+      if (sec < Math.hypot(A.x - B.x, A.z - B.z) / 60) return { error: M("rPaperwork") };
       let k = 1 + (s.base.warehouse - 1) * 0.06;
       const notes: string[] = [];
-      if (sec <= j.offer.limit * 0.5) { k += 0.2; notes.push("экспресс +20%"); }
-      if (sec <= j.offer.limit) { k += 0.25; notes.push("в срок +25%"); }
-      if (j.offer.fragile) { const p = Math.min(0.5, j.hits * 0.05); if (p) { k -= p; notes.push(`бой груза −${Math.round(p * 100)}%`); } }
+      if (sec <= j.offer.limit * 0.5) { k += 0.2; notes.push(M("noteExpress")); }
+      if (sec <= j.offer.limit) { k += 0.25; notes.push(M("noteOnTime")); }
+      if (j.offer.fragile) { const p = Math.min(0.5, j.hits * 0.05); if (p) { k -= p; notes.push(M("noteFragile", { p: Math.round(p * 100) })); } }
       const sum = Math.round(j.offer.pay * k);
       s.money += sum;
       s.xp += 12 + Math.round(sum / 320);
       s.stats.own++;
       s.stats.earned += sum;
-      log(s, now, `${cargoById(j.offer.cargo).name}, ${j.offer.mass} т`, sum);
+      log(s, now, M("logCargo", { cargo: cargoName(lang, j.offer.cargo), mass: fmtNum(lang, j.offer.mass, 1), unit: M("unitT") }), sum);
       s.job = null;
       makeOffers(s);
-      return { ok: `Оплата ${rub(sum)}${notes.length ? " (" + notes.join(", ") + ")" : ""}` };
+      return { ok: M("rPayOk", { sum: rub(sum) }) + (notes.length ? " (" + notes.join(", ") + ")" : ""), fx: "cash" };
     }
     case "refuel": {
       const t = truck(a.uid);
-      if (!t) return { error: "Машина не найдена" };
+      if (!t) return { error: M("rTruckNotFound") };
       const st = truckStats(t), want = st.tank - t.fuel;
-      if (want < 0.5) return { error: "Бак полный" };
+      if (want < 0.5) return { error: M("rTankFull") };
       const price = fuelPrice(s) * (atFuel(s, a.x, a.z) || t.uid !== s.active ? 1 : 2.2);
       const l = Math.min(want, Math.max(0, s.money) / price);
-      if (l < 1) { t.fuel = Math.max(t.fuel, Math.min(st.tank, 8)); return { ok: "Коллеги поделились канистрой: 8 л" }; }
+      if (l < 1) { t.fuel = Math.max(t.fuel, Math.min(st.tank, 8)); return { ok: M("rCanister") }; }
       s.money -= Math.round(l * price);
       t.fuel += l;
-      log(s, now, `Топливо, ${Math.round(l)} л`, -Math.round(l * price));
-      return { ok: `Залито ${Math.round(l)} л за ${rub(l * price)}` };
+      log(s, now, M("logFuel", { l: Math.round(l) }), -Math.round(l * price));
+      return { ok: M("rRefuelOk", { l: Math.round(l), sum: rub(l * price) }) };
     }
     case "repair": {
       const t = truck(a.uid);
-      if (!t) return { error: "Машина не найдена" };
-      if (t.cond > 99) return { error: "Машина исправна" };
+      if (!t) return { error: M("rTruckNotFound") };
+      if (t.cond > 99) return { error: M("rTruckFine") };
       const c = Math.round(repairPrice(s, t) * (atService(s, a.x, a.z) || t.uid !== s.active ? 1 : 2));
       if (!pay(c)) return need(c);
       t.cond = 100;
-      log(s, now, `Ремонт: ${MODELS[t.model].name}`, -c);
-      return { ok: `Ремонт выполнен, ${rub(c)}` };
+      log(s, now, M("logRepair", { name: MODELS[t.model].name }), -c);
+      return { ok: M("rRepairOk", { sum: rub(c) }) };
     }
     case "upgrade": {
       const t = truck(a.uid);
-      if (!t || !(a.key in UP_INFO)) return { error: "Машина не найдена" };
-      if (t.up[a.key] >= 5) return { error: "Улучшено до предела" };
+      if (!t || !(a.key in UP_INFO)) return { error: M("rTruckNotFound") };
+      if (t.up[a.key] >= 5) return { error: M("rUpgradedMax") };
       const c = upCost(t, a.key);
       if (!pay(c)) return need(c);
       t.up[a.key]++;
-      log(s, now, `${UP_INFO[a.key].name}: ${MODELS[t.model].name}`, -c);
-      return { ok: `${UP_INFO[a.key].name}: ступень ${t.up[a.key]}` };
+      log(s, now, M("logUpgrade", { up: TK(("upn_" + a.key) as Key), name: MODELS[t.model].name }), -c);
+      return { ok: M("rUpgraded", { name: TK(("upn_" + a.key) as Key), n: t.up[a.key] }) };
     }
     case "base": {
-      if (!(a.key in BASE_INFO)) return { error: "Нет такой постройки" };
+      if (!(a.key in BASE_INFO)) return { error: M("rNoBuilding") };
       const l = s.base[a.key];
-      if (l >= MAX_LEVEL) return { error: "Построено полностью" };
+      if (l >= MAX_LEVEL) return { error: M("rBuiltMax") };
       const c = baseCost(a.key, l);
       if (!pay(c)) return need(c);
       s.base[a.key]++;
-      log(s, now, `${BASE_INFO[a.key].name}, уровень ${l + 1}`, -c);
-      return { ok: `${BASE_INFO[a.key].name}: уровень ${l + 1}` };
+      log(s, now, M("logBase", { base: t(lang, ("bname_" + a.key) as Key), n: l + 1 }), -c);
+      return { ok: M("rBuilt", { name: t(lang, ("bname_" + a.key) as Key), n: l + 1 }) };
     }
     case "hire": {
       const d = s.pool.find((q) => q.id === a.id);
-      if (!d) return { error: "Кандидат уже ушёл" };
-      if (s.staff.length >= OFFICE_SLOTS[s.base.office]) return { error: "Нет рабочих мест. Расширьте офис на базе" };
+      if (!d) return { error: M("rCandidateGone") };
+      if (s.staff.length >= OFFICE_SLOTS[s.base.office]) return { error: M("rNoWorkplaces") };
       const c = hireCost(d);
       if (!pay(c)) return need(c);
       s.staff.push(d);
       s.pool = s.pool.filter((q) => q !== d);
       s.pool.push(newStaff(s));
-      log(s, now, `Найм: ${d.name}`, -c);
-      return { ok: `${d.name} в штате. Назначьте машину` };
+      log(s, now, M("logHire", { name: d.name }), -c);
+      return { ok: M("rHired", { name: d.name }) };
     }
     case "fire": {
       s.fleet.forEach((t) => { if (t.driver === a.id) { t.driver = undefined; t.trip = undefined; t.loc = "b" + s.seat; } });
       s.staff = s.staff.filter((q) => q.id !== a.id);
-      return { ok: "Договор расторгнут" };
+      return { ok: M("rFired") };
     }
     case "assign": {
       const d = s.staff.find((q) => q.id === a.id);
-      if (!d) return { error: "Водитель не найден" };
+      if (!d) return { error: M("rDriverNotFound") };
       const t = a.uid ? truck(a.uid) : undefined;
-      if (a.uid && !t) return { error: "Машина не найдена" };
-      if (t?.uid === s.active) return { error: "На этой машине ездите вы" };
-      if (t?.driver && t.driver !== d.id) return { error: "Машина уже занята" };
+      if (a.uid && !t) return { error: M("rTruckNotFound") };
+      if (t?.uid === s.active) return { error: M("rYouDriveIt") };
+      if (t?.driver && t.driver !== d.id) return { error: M("rTruckBusy") };
       s.fleet.forEach((q) => { if (q.driver === d.id && q !== t) { q.driver = undefined; q.trip = undefined; q.loc = "b" + s.seat; } });
       if (t && t.driver !== d.id) { t.driver = d.id; t.loc = "b" + s.seat; t.trip = nextTrip(s, t, d, now); }
-      return { ok: t ? `${d.name} выехал в рейс` : `${d.name} отдыхает` };
+      return { ok: t ? M("rDriverLeft", { name: d.name }) : M("rDriverResting", { name: d.name }) };
     }
     case "refresh": {
       if (!pay(300)) return need(300);
       makeOffers(s);
-      return { ok: "Новые заказы получены" };
+      return { ok: M("rNewOrders") };
     }
     case "rename": {
       const n = String(a.name).trim().slice(0, 22);
-      if (n.length < 2) return { error: "Слишком короткое название" };
+      if (n.length < 2) return { error: M("rShortName") };
       s.company = n;
-      return { ok: "Название изменено" };
+      return { ok: M("rRenamed") };
+    }
+    case "lang": {
+      if (isLang(a.lang)) s.lang = a.lang;
+      return { ok: t(langOf(s), "rLangOk") };
     }
     default:
-      return { error: "Неизвестное действие" };
+      return { error: M("rUnknownAction") };
   }
 }

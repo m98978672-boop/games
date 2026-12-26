@@ -3,6 +3,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { players, type Pose } from "@/db/schema";
 import { apply, drive, newGame, settle, type Action, type GameState } from "@/game/rules";
+import { isLang } from "@/game/i18n";
 
 export const SEATS = 5;
 const AWAY_MS = 90_000; // после этого место в комнате может занять другой
@@ -49,7 +50,7 @@ function reseat(s: GameState, seat: number) {
   }
 }
 
-export async function join(input: { token?: string; company?: string; room?: string }) {
+export async function join(input: { token?: string; company?: string; room?: string; lang?: string }) {
   await ensureSchema();
   return db.transaction(async (tx) => {
     await lockRooms(tx);
@@ -75,6 +76,7 @@ export async function join(input: { token?: string; company?: string; room?: str
     }
     if (me) {
       const s = me.state;
+      if (isLang(input.lang)) s.lang = input.lang;
       settle(s, now);
       if (s.seat !== seat) reseat(s, seat);
       await tx.update(players).set({ room, seat, state: s, pose: me.seat === seat && me.room === room ? me.pose : null, lastSeen: now }).where(eq(players.id, me.id));
@@ -82,7 +84,7 @@ export async function join(input: { token?: string; company?: string; room?: str
     }
     const token = randomBytes(24).toString("hex");
     const company = (input.company ?? "").trim().slice(0, 22) || "Новая компания";
-    const s = newGame(seat, company, now);
+    const s = newGame(seat, company, now, input.lang);
     const [row] = await tx.insert(players).values({ token, room, seat, state: s, lastSeen: now }).returning({ id: players.id });
     return { token, id: row.id, room, seat, state: s, pose: null, now };
   });

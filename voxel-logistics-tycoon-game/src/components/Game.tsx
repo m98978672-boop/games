@@ -3,15 +3,16 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import type { Engine, Hud, Mode, Pick3D } from "@/game/engine";
 import { sfx } from "@/game/sound";
-import { CLASS_NAME, MODELS } from "@/game/catalog";
+import { MODELS } from "@/game/catalog";
+import { cargoName, className, detectLang, fmtNum, isLang, LANGS, t as tr, type Key, type Lang } from "@/game/i18n";
 import { levelOf, passiveRate, truckStats, xpFor, type Action, type GameState } from "@/game/rules";
-import { SEAT_COLOR, cargoById, siteById } from "@/game/world";
-import { Base, Dealer, Drivers, Garage, Orders, Players, Roblox } from "./Panels";
+import { SEAT_COLOR, siteById } from "@/game/world";
+import { Base, Dealer, Drivers, Garage, Orders, Players, UsedMarket } from "./Panels";
 import Minimap from "./Minimap";
 import { rub, short, tons, type PublicPlayer } from "./ui";
 
-type Tab = "orders" | "dealer" | "garage" | "drivers" | "base" | "players" | "roblox";
-const TABS: [Tab, string][] = [["orders", "Заказы"], ["dealer", "Автосалон"], ["garage", "Гараж"], ["drivers", "Водители"], ["base", "База"], ["players", "Игроки"], ["roblox", "Roblox"]];
+type Tab = "orders" | "dealer" | "used" | "garage" | "drivers" | "base" | "players";
+const TABS: [Tab, Key][] = [["orders", "tab_orders"], ["dealer", "tab_dealer"], ["used", "tab_used"], ["garage", "tab_garage"], ["drivers", "tab_drivers"], ["base", "tab_base"], ["players", "tab_players"]];
 const KEY = "cargo.token";
 
 const post = async (url: string, body: unknown) => {
@@ -19,16 +20,16 @@ const post = async (url: string, body: unknown) => {
   return { status: r.status, data: await r.json() };
 };
 
-function goal(s: GameState): string {
-  if (!s.job && s.stats.own === 0) return "Откройте «Заказы» и возьмите первый рейс";
-  if (s.job?.stage === "pickup") return "Следуйте по жёлтым стрелкам на погрузку";
-  if (s.job) return "Доставьте груз по жёлтым стрелкам";
-  if (s.fleet.length < 2) return "Накопите на вторую машину для водителя";
-  if (!s.staff.length) return "Наймите первого водителя";
-  if (!s.fleet.some((t) => t.driver)) return "Назначьте водителю машину";
-  if (s.staff.length < 5) return `Соберите штат из 5 водителей: сейчас ${s.staff.length}`;
-  if (s.staff.length < 24) return "Компания работает без вас. Расширяйте офис и гараж";
-  return "Вы построили крупнейшую компанию края";
+function goal(s: GameState, lang: Lang): string {
+  if (!s.job && s.stats.own === 0) return tr(lang, "goal1");
+  if (s.job?.stage === "pickup") return tr(lang, "goal2");
+  if (s.job) return tr(lang, "goal3");
+  if (s.fleet.length < 2) return tr(lang, "goal4");
+  if (!s.staff.length) return tr(lang, "goal5");
+  if (!s.fleet.some((t) => t.driver)) return tr(lang, "goal6");
+  if (s.staff.length < 5) return tr(lang, "goal7", { n: s.staff.length });
+  if (s.staff.length < 24) return tr(lang, "goal8");
+  return tr(lang, "goal9");
 }
 
 export default function Game() {
@@ -40,7 +41,18 @@ export default function Game() {
   const [toast, setToast] = useState<{ text: string; bad?: boolean; id: number } | null>(null), [offline, setOffline] = useState(false);
   const [muted, setMuted] = useState(sfx.muted);
   const toggleMute = useCallback(() => { setMuted((m) => { sfx.setMuted(!m); return !m; }); }, []);
+  const [lang, setLang] = useState<Lang>("ru");
+  const langRef = useRef<Lang>("ru");
+  useEffect(() => {
+    let v: Lang = detectLang();
+    try { const saved = localStorage.getItem("ct-lang"); if (isLang(saved)) v = saved; } catch { /* noop */ }
+    langRef.current = v; setLang(v);
+  }, []);
   const [picked, setPicked] = useState(0), [card, setCard] = useState<Pick3D | null>(null), [clock, setClock] = useState(0);
+  const [tut, setTut] = useState<number | null>(null);
+  useEffect(() => { try { if (!localStorage.getItem("ct-tut-done")) setTut(0); } catch { setTut(0); } }, []);
+  const finishTut = useCallback(() => { try { localStorage.setItem("ct-tut-done", "1"); } catch { /* noop */ } setTut(null); }, []);
+  const openTutorial = useCallback(() => { try { localStorage.removeItem("ct-tut-done"); } catch { /* noop */ } setTut(0); }, []);
   const token = useRef(""), meId = useRef(""), lastNow = useRef(0), stateRef = useRef<GameState | null>(null), hudRef = useRef<Hud | null>(null), busyRef = useRef(false);
 
   const say = useCallback((text: string, bad = false) => setToast({ text, bad, id: Date.now() }), []);
@@ -56,13 +68,6 @@ export default function Game() {
     if (e) { e.timeOffset = now - Date.now(); e.setMe(meId.current, s, pose); }
   }, []);
 
-  const soundFor = (text: string) => {
-    if (text.includes("Оплата")) sfx.cash();
-    else if (text.includes("Груз на борту")) sfx.pickup();
-    else if (text.includes("Продано") || text.includes("стоит на вашей базе")) sfx.buy();
-    else if (text.includes("Заказ принят")) sfx.confirm();
-    else sfx.click();
-  };
   const act = useCallback(async (a: Action) => {
     if (busyRef.current) return false;
     busyRef.current = true;
@@ -71,14 +76,28 @@ export default function Game() {
       const { data } = await post("/api/action", { token: token.current, action: a });
       if (data.state) accept(data.state, data.now);
       if (data.error) { say(data.error, true); sfx.denied(); }
-      else if (data.ok) { say(data.ok); soundFor(data.ok); }
+      else if (data.ok) {
+        say(data.ok);
+        if (data.fx === "cash") sfx.cash();
+        else if (data.fx === "pickup") sfx.pickup();
+        else if (data.fx === "buy") sfx.buy();
+        else if (data.fx === "confirm") sfx.confirm();
+        else sfx.click();
+      }
       return !data.error;
     } catch {
       sfx.denied();
-      say("Нет связи с сервером. Попробуйте ещё раз", true);
+      say(tr(langRef.current, "noServer"), true);
       return false;
     } finally { busyRef.current = false; setBusy(false); }
   }, [accept, say]);
+
+  const changeLang = useCallback((next: Lang) => {
+    langRef.current = next;
+    setLang(next);
+    try { localStorage.setItem("ct-lang", next); } catch { /* noop */ }
+    if (token.current) void act({ type: "lang", lang: next });
+  }, [act]);
 
   const setMode = useCallback((m: Mode) => { setModeS(m); engine.current?.setMode(m); }, []);
 
@@ -115,7 +134,7 @@ export default function Game() {
         await e.build((p, text) => !dead && setLoad({ p, text }));
       } catch (err) {
         console.error(err);
-        if (!dead) setFatal("Не удалось запустить 3D. Включите аппаратное ускорение в браузере или откройте игру в другом браузере.");
+        if (!dead) setFatal(tr(langRef.current, "fatal3d"));
       }
     })();
     return () => { dead = true; e?.dispose(); engine.current = null; };
@@ -123,7 +142,7 @@ export default function Game() {
 
   const enter = useCallback(async (company: string, code: string) => {
     const saved = localStorage.getItem(KEY) ?? undefined;
-    const { data } = await post("/api/join", { token: saved, company, room: code || undefined });
+    const { data } = await post("/api/join", { token: saved, company, room: code || undefined, lang: langRef.current });
     if (data.error) throw new Error(data.error);
     token.current = data.token; meId.current = data.id; localStorage.setItem(KEY, data.token);
     setRoom(data.room);
@@ -161,6 +180,13 @@ export default function Game() {
   const lvl = s ? levelOf(s.xp) : 1, from = s ? (lvl === 1 ? 0 : xpFor(lvl)) : 0, next = xpFor(lvl + 1);
   const lvlRef = useRef(lvl);
   useEffect(() => { if (lvl > lvlRef.current) sfx.levelup(); lvlRef.current = lvl; }, [lvl]);
+  // авто-продвижение обучения по состоянию игры
+  useEffect(() => {
+    if (tut === null || !s) return;
+    if (tut === 1 && s.job) setTut(2);
+    else if (tut === 2 && s.job?.stage === "deliver") setTut(3);
+    else if (tut === 3 && s.stats.own > 0) setTut(4);
+  }, [tut, s?.job, s?.stats.own]); // eslint-disable-line react-hooks/exhaustive-deps
   const truck = s?.fleet.find((t) => t.uid === s.active), st = truck ? truckStats(truck) : null;
   const rate = s ? Math.max(0, passiveRate(s)) : 0;
   const pos = { x: hud?.x ?? 0, z: hud?.z ?? 0 };
@@ -169,91 +195,99 @@ export default function Game() {
   const goHome = () => {
     const e = engine.current;
     if (!e) return;
-    if (job?.stage === "deliver") { e.unstick(); say("Тягач вытащил вас на дорогу"); } else { e.toBase(); say("Машина на базе"); }
+    if (job?.stage === "deliver") { e.unstick(); say(tr(lang, "towed")); } else { e.toBase(); say(tr(lang, "atBaseMsg")); }
     setMode("drive");
   };
 
   return (
     <main className="fixed inset-0 overflow-hidden">
-      <div className="absolute inset-0"><canvas ref={canvas} className="touch block size-full" aria-label="Карта игры" /></div>
+      <div className="absolute inset-0"><canvas ref={canvas} className="touch block size-full" aria-label={tr(lang, "canvasAria")} /></div>
 
-      {!s && <Start load={load} fatal={fatal} onEnter={enter} />}
+      {!s && <Start load={load} fatal={fatal} onEnter={enter} lang={lang} onLang={changeLang} />}
 
       {s && truck && st && (
         <>
           <header className="sign absolute left-2 top-2 w-[min(15.5rem,calc(100vw-8.25rem))] bg-green px-4 py-3 sm:left-4 sm:top-4 sm:w-[22rem]">
             <div className="flex items-baseline justify-between gap-2">
               <h1 className="font-plate min-w-0 truncate text-base font-semibold sm:text-lg">{s.company}</h1>
-              <span className="shrink-0 text-xs sm:text-sm">Уровень {lvl}</span>
+              <span className="shrink-0 text-xs sm:text-sm">{tr(lang, "level", { n: lvl })}</span>
             </div>
-            <p className="font-plate mt-0.5 text-xl font-semibold leading-tight sm:text-3xl">{short(s.money)}</p>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-sm bg-green-d" title={`Опыт: ${s.xp} из ${next}`}><i className="block h-full bg-white" style={{ width: Math.min(100, ((s.xp - from) / (next - from)) * 100) + "%" }} /></div>
-            <p className="mt-2 hidden text-sm leading-snug sm:block">{goal(s)}</p>
-            {rate > 0 && <p className="mt-1 text-xs sm:text-sm">Водители приносят около {rub(rate)}/мин</p>}
+            <p className="font-plate mt-0.5 text-xl font-semibold leading-tight sm:text-3xl">{short(s.money, lang)}</p>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-sm bg-green-d" title={tr(lang, "xpTitle", { xp: s.xp, next })}><i className="block h-full bg-white" style={{ width: Math.min(100, ((s.xp - from) / (next - from)) * 100) + "%" }} /></div>
+            <p className="mt-2 hidden text-sm leading-snug sm:block">{goal(s, lang)}</p>
+            {rate > 0 && <p className="mt-1 text-xs sm:text-sm">{tr(lang, "driversEarn", { sum: rub(rate, lang) })}</p>}
           </header>
 
           <div className="absolute right-2 top-2 flex w-24 flex-col items-end gap-2 sm:right-4 sm:top-4 sm:w-60">
-            <Minimap engine={engine} onClick={() => setMode(mode === "map" ? "drive" : "map")} />
-            <div className="flex overflow-hidden rounded-md bg-paper shadow-[0_2px_8px_rgba(0,0,0,.2)]" role="group" aria-label="Камера">
-              {([["drive", "Руль"], ["base", "База"], ["map", "Карта"]] as [Mode, string][]).map(([m, n]) => (
-                <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`px-1.5 py-2 text-[11px] font-semibold sm:px-3 sm:text-sm ${mode === m ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{n}</button>
+            <Minimap engine={engine} lang={lang} onClick={() => setMode(mode === "map" ? "drive" : "map")} />
+            <div className="flex overflow-hidden rounded-md bg-paper shadow-[0_2px_8px_rgba(0,0,0,.2)]" role="group" aria-label={tr(lang, "cameraGr")}>
+              {([["drive", "camDrive"], ["base", "camBase"], ["map", "camMap"]] as [Mode, Key][]).map(([m, k]) => (
+                <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)} className={`px-1.5 py-2 text-[11px] font-semibold sm:px-3 sm:text-sm ${mode === m ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{tr(lang, k)}</button>
               ))}
             </div>
-            <button onClick={toggleMute} className="rounded-md bg-paper px-3 py-1.5 text-sm font-semibold shadow-[0_2px_8px_rgba(0,0,0,.2)]" aria-label="Включить или выключить звук">{muted ? "🔇 Без звука" : "🔊 Звук"}</button>
+            <div className="flex items-center gap-2">
+              <select value={lang} onChange={(e) => changeLang(e.target.value as Lang)} aria-label={tr(lang, "langLabel")} title={tr(lang, "langLabel")}
+                className="min-w-0 rounded-md bg-paper px-2 py-1.5 text-sm font-semibold shadow-[0_2px_8px_rgba(0,0,0,.2)]">
+                {LANGS.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
+              </select>
+              <button onClick={openTutorial} aria-label={tr(lang, "tutHelpAria")} title={tr(lang, "tutHelpAria")}
+                className="size-8 shrink-0 rounded-full bg-paper text-base font-bold shadow-[0_2px_8px_rgba(0,0,0,.2)] hover:bg-[#e1e5e0]">?</button>
+            </div>
+            <button onClick={toggleMute} className="rounded-md bg-paper px-3 py-1.5 text-sm font-semibold shadow-[0_2px_8px_rgba(0,0,0,.2)]" aria-label={tr(lang, "muteAria")}>{muted ? tr(lang, "muteOn") : tr(lang, "muteOff")}</button>
           </div>
 
           {job && (
             <section className={`absolute left-2 top-[7.75rem] w-[min(15.5rem,calc(100vw-8.25rem))] rounded-lg bg-paper px-3 py-2.5 shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:left-auto sm:right-4 sm:top-[16.5rem] sm:w-60 ${tab ? "max-sm:hidden" : ""}`}>
-              <p className="text-sm text-mute">{job.stage === "pickup" ? "Погрузка" : "Доставка"}</p>
+              <p className="text-sm text-mute">{job.stage === "pickup" ? tr(lang, "stagePickup") : tr(lang, "stageDeliver")}</p>
               <b className="block font-semibold leading-snug">{siteById(job.stage === "pickup" ? job.offer.from : job.offer.to).name}</b>
-              <p className="mt-1 text-sm">{cargoById(job.offer.cargo).name}, {tons(job.offer.mass)}, {rub(job.offer.pay)}</p>
+              <p className="mt-1 text-sm">{cargoName(lang, job.offer.cargo)}, {tons(job.offer.mass, lang)}, {rub(job.offer.pay, lang)}</p>
               <p className="text-sm">
-                {hud?.dist != null && `${hud.dist < 950 ? Math.round(hud.dist / 10) * 10 + " м" : (hud.dist / 1000).toFixed(1).replace(".", ",") + " км"}`}
-                {left !== null && (left > 0 ? <span>, бонус ещё {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span> : <span className="text-mute">, без бонуса</span>)}
+                {hud?.dist != null && (hud.dist < 950 ? tr(lang, "distM", { n: fmtNum(lang, Math.round(hud.dist / 10) * 10) }) : tr(lang, "distKm", { n: fmtNum(lang, hud.dist / 1000, 1) }))}
+                {left !== null && (left > 0 ? <span>, {tr(lang, "bonusLeft", { t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` })}</span> : <span className="text-mute">{tr(lang, "noBonus")}</span>)}
               </p>
-              <button className="mt-1 text-sm text-red underline underline-offset-2" disabled={busy || working} onClick={() => act({ type: "cancel" })}>Отказаться</button>
+              <button className="mt-1 text-sm text-red underline underline-offset-2" disabled={busy || working} onClick={() => act({ type: "cancel" })}>{tr(lang, "cancelJob")}</button>
             </section>
           )}
 
-          {mode === "drive" && !tab && <TouchPad engine={engine} />}
+          {mode === "drive" && !tab && <TouchPad engine={engine} lang={lang} />}
 
           <div className={`pointer-events-none absolute bottom-[4.25rem] left-1/2 -translate-x-1/2 flex-col items-center gap-2 sm:bottom-20 ${tab ? "hidden lg:flex" : "flex"}`}>
             {hud?.atStop && job && mode === "drive" && (
               <button className="btn pointer-events-auto !min-h-12 !px-6 !text-lg shadow-[0_2px_10px_rgba(0,0,0,.3)]" disabled={working || busy} onClick={interact}>
-                {working ? (job.stage === "pickup" ? "Грузим…" : "Разгружаем…") : (job.stage === "pickup" ? "Загрузить (E)" : "Разгрузить (E)")}
+                {working ? (job.stage === "pickup" ? tr(lang, "loadingNow") : tr(lang, "unloadingNow")) : (job.stage === "pickup" ? tr(lang, "loadBtn") : tr(lang, "unloadBtn"))}
               </button>
             )}
             {mode === "drive" && !job && (hud?.fuel || truck.fuel < st.tank * 0.2) && truck.fuel < st.tank * 0.9 && (
-              <button className="btn pointer-events-auto" disabled={busy} onClick={() => act({ type: "refuel", uid: truck.uid, ...pos })}>{hud?.fuel ? "Заправить" : "Вызвать заправщик (дороже)"}</button>
+              <button className="btn pointer-events-auto" disabled={busy} onClick={() => act({ type: "refuel", uid: truck.uid, ...pos })}>{hud?.fuel ? tr(lang, "refuelHere") : tr(lang, "refuelMobile")}</button>
             )}
             {mode === "drive" && job && truck.fuel < st.tank * 0.15 && (
-              <button className="btn pointer-events-auto" disabled={busy} onClick={() => act({ type: "refuel", uid: truck.uid, ...pos })}>Мало топлива: заправить</button>
+              <button className="btn pointer-events-auto" disabled={busy} onClick={() => act({ type: "refuel", uid: truck.uid, ...pos })}>{tr(lang, "lowFuelBtn")}</button>
             )}
             {mode === "drive" && (
               <div className="pointer-events-auto flex items-center gap-3 rounded-lg bg-ink px-3 py-2 text-white sm:gap-5 sm:px-5">
-                <span className="font-plate w-16 text-right text-2xl font-semibold leading-none sm:w-20 sm:text-3xl">{Math.round(hud?.speed ?? 0)}<small className="block text-[11px] font-normal text-white/75">км/ч</small></span>
-                <Gauge name="Топливо" v={truck.fuel / st.tank} text={Math.round(truck.fuel) + " л"} />
-                <Gauge name="Машина" v={truck.cond / 100} text={Math.round(truck.cond) + "%"} />
-                <button className="whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold ring-1 ring-white/50 hover:bg-white/15 sm:text-sm" onClick={goHome} disabled={working}>{job?.stage === "deliver" ? "На дорогу" : "На базу"}</button>
+                <span className="font-plate w-16 text-right text-2xl font-semibold leading-none sm:w-20 sm:text-3xl">{Math.round(hud?.speed ?? 0)}<small className="block text-[11px] font-normal text-white/75">{tr(lang, "kmh")}</small></span>
+                <Gauge name={tr(lang, "gaugeFuel")} v={truck.fuel / st.tank} text={`${fmtNum(lang, Math.round(truck.fuel))} ${tr(lang, "unitL")}`} />
+                <Gauge name={tr(lang, "gaugeTruck")} v={truck.cond / 100} text={Math.round(truck.cond) + "%"} />
+                <button className="whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-semibold ring-1 ring-white/50 hover:bg-white/15 sm:text-sm" onClick={goHome} disabled={working}>{job?.stage === "deliver" ? tr(lang, "toRoad") : tr(lang, "toBase")}</button>
               </div>
             )}
-            {mode === "drive" && !tab && s.stats.own === 0 && <p className="hidden w-max max-w-[90vw] rounded-md bg-paper px-3 py-1.5 text-sm sm:block">WASD: езда, пробел: тормоз, E: погрузка, B: клаксон, мышь: камера. Щёлкните любую машину, чтобы узнать модель.</p>}
+            {mode === "drive" && !tab && s.stats.own === 0 && tut === null && <p className="hidden w-max max-w-[90vw] rounded-md bg-paper px-3 py-1.5 text-sm sm:block">{tr(lang, "helpHint")}</p>}
           </div>
 
           {tab && (
-            <section className="absolute inset-x-0 bottom-[3.5rem] top-[32%] flex flex-col bg-paper shadow-[0_2px_16px_rgba(0,0,0,.25)] max-sm:rounded-t-xl sm:inset-x-auto sm:bottom-20 sm:left-4 sm:top-[12.25rem] sm:w-[22rem] sm:rounded-lg" aria-label={TABS.find((t) => t[0] === tab)![1]}>
+            <section className="absolute inset-x-0 bottom-[3.5rem] top-[32%] flex flex-col bg-paper shadow-[0_2px_16px_rgba(0,0,0,.25)] max-sm:rounded-t-xl sm:inset-x-auto sm:bottom-20 sm:left-4 sm:top-[12.25rem] sm:w-[22rem] sm:rounded-lg" aria-label={tr(lang, TABS.find((t) => t[0] === tab)![1])}>
               <div className="flex items-center justify-between px-4 pb-2 pt-3">
-                <h2 className="font-plate text-xl font-semibold">{TABS.find((t) => t[0] === tab)![1]}</h2>
-                <button className="rounded-md px-2 py-1 text-sm font-semibold hover:bg-[#e1e5e0]" onClick={() => setTab(null)}>Закрыть</button>
+                <h2 className="font-plate text-xl font-semibold">{tr(lang, TABS.find((t) => t[0] === tab)![1])}</h2>
+                <button className="rounded-md px-2 py-1 text-sm font-semibold hover:bg-[#e1e5e0]" onClick={() => setTab(null)}>{tr(lang, "closeBtn")}</button>
               </div>
               <div className="scroll min-h-0 flex-1 px-4 pb-4">
-                {tab === "orders" && <Orders s={s} act={act} busy={busy} pos={pos} />}
-                {tab === "dealer" && <Dealer s={s} act={act} busy={busy} pos={pos} picked={picked} onPicked={setPicked} />}
-                {tab === "garage" && <Garage s={s} act={act} busy={busy} pos={pos} onFocus={(u) => { setModeS("map"); engine.current?.focusTruck(u); }} />}
-                {tab === "drivers" && <Drivers s={s} act={act} busy={busy} pos={pos} />}
-                {tab === "base" && <Base s={s} act={act} busy={busy} pos={pos} />}
-                {tab === "players" && <Players s={s} players={players} room={room} seatColor={SEAT_COLOR} />}
-                {tab === "roblox" && <Roblox />}
+                {tab === "orders" && <Orders s={s} act={act} busy={busy} pos={pos} lang={lang} />}
+                {tab === "dealer" && <Dealer s={s} act={act} busy={busy} pos={pos} lang={lang} picked={picked} onPicked={setPicked} />}
+                {tab === "used" && <UsedMarket s={s} act={act} busy={busy} pos={pos} lang={lang} />}
+                {tab === "garage" && <Garage s={s} act={act} busy={busy} pos={pos} lang={lang} onFocus={(u) => { setModeS("map"); engine.current?.focusTruck(u); }} />}
+                {tab === "drivers" && <Drivers s={s} act={act} busy={busy} pos={pos} lang={lang} />}
+                {tab === "base" && <Base s={s} act={act} busy={busy} pos={pos} lang={lang} />}
+                {tab === "players" && <Players s={s} players={players} room={room} seatColor={SEAT_COLOR} lang={lang} />}
               </div>
             </section>
           )}
@@ -261,25 +295,44 @@ export default function Game() {
           {card && (
             <aside className="absolute bottom-20 right-4 hidden w-60 rounded-lg bg-paper p-3 shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:block">
               <b className="font-semibold">{MODELS[card.model].name}</b>
-              <p className="text-sm text-mute">{MODELS[card.model].body.name}, {CLASS_NAME[MODELS[card.model].body.cls].toLowerCase()}</p>
-              <p className="text-sm">{card.owner ? `Владелец: ${card.owner}` : `${tons(MODELS[card.model].cap)}, ${short(MODELS[card.model].price)}`}</p>
+              <p className="text-sm text-mute">{MODELS[card.model].body.name}, {className(lang, MODELS[card.model].body.cls).toLowerCase()}</p>
+              <p className="text-sm">{card.owner ? tr(lang, "cardOwner", { name: card.owner }) : `${tons(MODELS[card.model].cap, lang)}, ${short(MODELS[card.model].price, lang)}`}</p>
               <div className="mt-2 flex gap-2">
-                <button className="btn flex-1" onClick={() => { setPicked(card.model); setTab("dealer"); setCard(null); }}>В автосалон</button>
-                <button className="btn btn-line" onClick={() => setCard(null)}>Скрыть</button>
+                <button className="btn flex-1" onClick={() => { setPicked(card.model); setTab("dealer"); setCard(null); }}>{tr(lang, "toDealerBtn")}</button>
+                <button className="btn btn-line" onClick={() => setCard(null)}>{tr(lang, "hideBtn")}</button>
               </div>
             </aside>
           )}
 
-          <nav className="absolute inset-x-0 bottom-0 flex overflow-x-auto bg-paper [scrollbar-width:none] sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:-translate-x-1/2 sm:rounded-lg sm:shadow-[0_2px_8px_rgba(0,0,0,.25)]" aria-label="Разделы">
-            {TABS.map(([k, n]) => (
-              <button key={k} aria-pressed={tab === k} onClick={() => { setTab(tab === k ? null : k); if (k === "base" && tab !== k) setMode("base"); }} className={`min-h-14 shrink-0 px-3.5 text-sm font-semibold sm:min-h-12 sm:px-4 ${tab === k ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{n}</button>
+          <nav className="absolute inset-x-0 bottom-0 flex overflow-x-auto bg-paper [scrollbar-width:none] sm:inset-x-auto sm:bottom-4 sm:left-1/2 sm:-translate-x-1/2 sm:rounded-lg sm:shadow-[0_2px_8px_rgba(0,0,0,.25)]" aria-label={tr(lang, "navAria")}>
+            {TABS.map(([k, key]) => (
+              <button key={k} aria-pressed={tab === k} onClick={() => { setTab(tab === k ? null : k); if (k === "base" && tab !== k) setMode("base"); }} className={`min-h-14 shrink-0 px-3.5 text-sm font-semibold sm:min-h-12 sm:px-4 ${tab === k ? "bg-ink text-white" : "hover:bg-[#e1e5e0]"}`}>{tr(lang, key)}</button>
             ))}
           </nav>
+
+          {tut !== null && (
+            <div className="pointer-events-none absolute inset-x-3 bottom-44 z-30 flex justify-center sm:bottom-28">
+              <div className="pointer-events-auto w-full max-w-md rounded-xl bg-paper p-4 shadow-[0_10px_36px_rgba(0,0,0,.4)] ring-1 ring-black/10">
+                <div className="flex items-baseline justify-between gap-3">
+                  <b className="font-plate text-lg font-semibold">{tr(lang, ("tut" + tut + "t") as Key)}</b>
+                  <span className="shrink-0 text-xs text-mute">{tr(lang, "tutStep", { n: tut + 1 })}</span>
+                </div>
+                <p className="mt-1.5 text-sm leading-snug">{tr(lang, ("tut" + tut) as Key)}</p>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <div className="flex gap-1.5">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={`size-2 rounded-full ${i === tut ? "bg-green" : "bg-line"}`} />)}</div>
+                  <div className="flex gap-2">
+                    {tut < 4 && <button className="btn btn-line" onClick={finishTut}>{tr(lang, "tutSkip")}</button>}
+                    <button className="btn" onClick={() => (tut < 4 ? setTut(tut + 1) : finishTut())}>{tr(lang, tut < 4 ? "tutNext" : "tutDoneBtn")}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </>
       )}
 
       <div aria-live="polite" className="pointer-events-none absolute left-1/2 top-3 z-20 w-max max-w-[min(26rem,90vw)] -translate-x-1/2">
-        {offline && <p className="mb-2 rounded-md bg-red px-4 py-2 text-sm font-semibold text-white">Связь потеряна. Пробуем подключиться снова</p>}
+        {offline && <p className="mb-2 rounded-md bg-red px-4 py-2 text-sm font-semibold text-white">{tr(lang, "offlineMsg")}</p>}
         {toast && <p key={toast.id} className={`toast rounded-md px-4 py-2.5 text-sm font-semibold shadow-[0_2px_10px_rgba(0,0,0,.25)] ${toast.bad ? "bg-red text-white" : "bg-yellow text-ink"}`}>{toast.text}</p>}
       </div>
     </main>
@@ -295,7 +348,7 @@ function Gauge({ name, v, text }: { name: string; v: number; text: string }) {
   );
 }
 
-function TouchPad({ engine }: { engine: React.RefObject<Engine | null> }) {
+function TouchPad({ engine, lang }: { engine: React.RefObject<Engine | null>; lang: Lang }) {
   const hold = (on: (e: Engine) => void, off: (e: Engine) => void) => ({
     onPointerDown: (e: RPE<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); if (engine.current) on(engine.current); },
     onPointerUp: () => engine.current && off(engine.current),
@@ -306,19 +359,19 @@ function TouchPad({ engine }: { engine: React.RefObject<Engine | null> }) {
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-36 hidden justify-between [&_button]:pointer-events-auto [@media(pointer:coarse)]:flex">
       <div className="flex items-end gap-2">
-        <button className={cls} aria-label="Налево" {...hold((e) => (e.input.steer = 1), (e) => (e.input.steer = 0))}>◀</button>
-        <button className={cls} aria-label="Направо" {...hold((e) => (e.input.steer = -1), (e) => (e.input.steer = 0))}>▶</button>
+        <button className={cls} aria-label={tr(lang, "touchLeft")} {...hold((e) => (e.input.steer = 1), (e) => (e.input.steer = 0))}>◀</button>
+        <button className={cls} aria-label={tr(lang, "touchRight")} {...hold((e) => (e.input.steer = -1), (e) => (e.input.steer = 0))}>▶</button>
       </div>
       <div className="flex items-end gap-2">
-        <button className={cls} aria-label="Клаксон" onPointerDown={() => sfx.horn(true)} onPointerUp={() => sfx.horn(false)} onPointerLeave={() => sfx.horn(false)}>📣</button>
-        <button className={cls} {...hold((e) => (e.input.gas = -1), (e) => (e.input.gas = 0))}>Назад</button>
-        <button className={cls + " !h-24"} {...hold((e) => (e.input.gas = 1), (e) => (e.input.gas = 0))}>Газ</button>
+        <button className={cls} aria-label={tr(lang, "hornAria")} onPointerDown={() => sfx.horn(true)} onPointerUp={() => sfx.horn(false)} onPointerLeave={() => sfx.horn(false)}>📣</button>
+        <button className={cls} {...hold((e) => (e.input.gas = -1), (e) => (e.input.gas = 0))}>{tr(lang, "touchBack")}</button>
+        <button className={cls + " !h-24"} {...hold((e) => (e.input.gas = 1), (e) => (e.input.gas = 0))}>{tr(lang, "touchGas")}</button>
       </div>
     </div>
   );
 }
 
-function Start({ load, fatal, onEnter }: { load: { p: number; text: string }; fatal: string; onEnter: (c: string, r: string) => Promise<void> }) {
+function Start({ load, fatal, onEnter, lang, onLang }: { load: { p: number; text: string }; fatal: string; onEnter: (c: string, r: string) => Promise<void>; lang: Lang; onLang: (l: Lang) => void }) {
   const [saved, setSaved] = useState(false), [company, setCompany] = useState(""), [room, setRoom] = useState(""), [err, setErr] = useState(""), [wait, setWait] = useState(false);
   useEffect(() => {
     // значения доступны только в браузере
@@ -329,23 +382,29 @@ function Start({ load, fatal, onEnter }: { load: { p: number; text: string }; fa
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(""); setWait(true);
-    try { await onEnter(company, room); } catch (x) { setErr(x instanceof Error ? x.message : "Нет связи с сервером"); setWait(false); }
+    try { await onEnter(company, room); } catch (x) { setErr(x instanceof Error ? x.message : tr(lang, "noServer")); setWait(false); }
   };
   return (
     <div className="absolute inset-0 flex items-end p-3 sm:items-center sm:p-10">
       <form onSubmit={go} className="w-full max-w-[25rem]">
         <div className="sign bg-green px-7 pb-6 pt-6">
-          <h1 className="font-plate text-4xl font-semibold leading-none sm:text-5xl">Грузовой край</h1>
-          <p className="mt-3 leading-snug">Возите грузы между пятью городами, копите на машины и нанимайте водителей, пока компания не начнёт работать без вас.</p>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="font-plate text-4xl font-semibold leading-none sm:text-5xl">{tr(lang, "startTitle")}</h1>
+            <select value={lang} onChange={(e) => onLang(e.target.value as Lang)} aria-label={tr(lang, "langLabel")} title={tr(lang, "langLabel")}
+              className="shrink-0 rounded-md bg-white/90 px-2 py-1.5 text-sm font-semibold text-ink shadow">
+              {LANGS.map((l) => <option key={l.code} value={l.code}>{l.native}</option>)}
+            </select>
+          </div>
+          <p className="mt-3 leading-snug">{tr(lang, "startIntro")}</p>
         </div>
         <div className="mx-auto h-3 w-[70%] border-x-[10px] border-[#8f989b]" />
         <div className="rounded-[10px] bg-paper p-5">
           {fatal ? <p className="text-red">{fatal}</p> : (
             <>
-              {!saved && <label className="block text-sm font-medium">Название компании<input className="field mt-1" maxLength={22} value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Например, Северный путь" /></label>}
-              <label className="mt-3 block text-sm font-medium first:mt-0">Код комнаты, если играете с друзьями<input className="field mt-1 uppercase placeholder:normal-case" maxLength={8} value={room} onChange={(e) => setRoom(e.target.value)} placeholder="Можно не заполнять" /></label>
+              {!saved && <label className="block text-sm font-medium">{tr(lang, "startCompany")}<input className="field mt-1" maxLength={22} value={company} onChange={(e) => setCompany(e.target.value)} placeholder={tr(lang, "startCompanyPh")} /></label>}
+              <label className="mt-3 block text-sm font-medium first:mt-0">{tr(lang, "startRoom")}<input className="field mt-1 uppercase placeholder:normal-case" maxLength={8} value={room} onChange={(e) => setRoom(e.target.value)} placeholder={tr(lang, "startRoomPh")} /></label>
               {err && <p className="mt-2 text-sm text-red" role="alert">{err}</p>}
-              <button className="btn mt-4 !min-h-12 w-full !text-base" disabled={!ready || wait}>{!ready ? load.text : wait ? "Входим…" : saved ? "Продолжить игру" : "Открыть компанию"}</button>
+              <button className="btn mt-4 !min-h-12 w-full !text-base" disabled={!ready || wait}>{!ready ? load.text : wait ? tr(lang, "enteringBtn") : saved ? tr(lang, "continueBtn") : tr(lang, "startBtn")}</button>
               {!ready && <div className="bar mt-3" role="progressbar" aria-valuenow={Math.round(load.p * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: load.p * 100 + "%" }} /></div>}
             </>
           )}
