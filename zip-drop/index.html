@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Скинь ZIP — игра заработает</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#0b1020; color:#eef2ff; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:28px 16px 48px; }
+  h1 { font-size: clamp(26px, 5vw, 42px); margin: 8px 0 6px; text-align:center; }
+  .sub { color:#a5b4fc; text-align:center; max-width:640px; margin:0 0 24px; line-height:1.5; }
+  .drop { width:min(680px, 100%); border:3px dashed #6366f1; border-radius:20px; padding:44px 20px; text-align:center; cursor:pointer; background:#111736; transition:.2s; }
+  .drop:hover, .drop.over { border-color:#22d3ee; background:#16205c; transform: translateY(-2px); }
+  .drop .big { font-size:56px; line-height:1; }
+  .drop .txt { font-size:20px; font-weight:700; margin-top:12px; }
+  .drop .hint { color:#94a3b8; margin-top:6px; font-size:14px; }
+  button, .btn { border:0; border-radius:12px; padding:12px 20px; font-size:16px; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
+  .primary { background:#6366f1; color:#fff; }
+  .primary:hover { background:#818cf8; }
+  .play { background:#16a34a; color:#fff; font-size:20px; padding:16px 28px; }
+  .play:hover { background:#22c55e; }
+  .ghost { background:#1e293b; color:#e2e8f0; }
+  .ghost:hover { background:#334155; }
+  .barwrap { width:min(680px,100%); height:12px; background:#1e293b; border-radius:99px; overflow:hidden; margin-top:18px; display:none; }
+  #bar { height:100%; width:0%; background:linear-gradient(90deg,#6366f1,#22d3ee); transition:width .2s; }
+  #status { width:min(680px,100%); margin-top:16px; text-align:center; line-height:1.5; }
+  #status.error { color:#fca5a5; }
+  #status.ok { color:#86efac; }
+  .card { display:none; width:min(680px,100%); margin-top:18px; background:#14532d; border:1px solid #22c55e; border-radius:16px; padding:20px; text-align:center; }
+  .card.show { display:block; }
+  .card .url { word-break:break-all; color:#bbf7d0; font-size:13px; margin-top:10px; }
+  .req { width:min(680px,100%); margin-top:26px; background:#111736; border:1px solid #27335f; border-radius:16px; padding:16px 20px; color:#cbd5e1; line-height:1.6; font-size:14px; }
+  .req b { color:#fff; }
+  code { background:#0b1020; padding:2px 6px; border-radius:6px; color:#7dd3fc; }
+  #projects { width:min(680px,100%); margin-top:26px; }
+  #projects h2 { font-size:18px; margin:0 0 10px; }
+  .proj { display:flex; gap:10px; align-items:center; justify-content:space-between; background:#111736; border:1px solid #27335f; border-radius:12px; padding:12px 14px; margin-bottom:8px; flex-wrap:wrap; }
+  .proj .name { font-weight:700; }
+  .proj .meta { color:#94a3b8; font-size:13px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+</style>
+</head>
+<body>
+  <h1>📦 Скинь ZIP — игра заработает</h1>
+  <p class="sub">Перетащи сюда архив с веб-игрой. Я сам распакую его и дам прямую ссылку на запуск.<br>Работает для Godot (HTML5-экспорт), Unity WebGL и обычных HTML/JS игр.</p>
+
+  <div class="drop" id="drop" role="button" tabindex="0" aria-label="Выбрать ZIP файл">
+    <div class="big">🗜️</div>
+    <div class="txt">Перетащи .zip сюда</div>
+    <div class="hint">или кликни и выбери файл · до 250 МБ</div>
+  </div>
+  <input type="file" id="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+  <div class="barwrap" id="barwrap"><div id="bar"></div></div>
+  <div id="status"></div>
+
+  <div class="card" id="result">
+    <div style="font-size:20px;font-weight:800">✅ Распакован! Игра готова</div>
+    <p id="resultText" style="margin:8px 0 14px"></p>
+    <a class="btn play" id="playLink" href="#" target="_blank" rel="noopener">▶ Играть</a>
+    <div class="url" id="playUrl"></div>
+  </div>
+
+  <div class="req">
+    <b>Что должно быть внутри ZIP:</b><br>
+    • <code>index.html</code> в корне архива или в одной папке внутри — сервер сам его найдёт.<br>
+    • Все файлы игры рядом с ним (js, wasm, картинки, звуки) — как после экспорта из Godot/Unity.<br>
+    • Обычный <code>.exe</code> / <code>.apk</code> в браузере не запустится — нужен именно веб-экспорт.
+  </div>
+
+  <div id="projects">
+    <h2>Уже распакованные игры</h2>
+    <div id="plist"><span style="color:#94a3b8">Пока пусто — загрузи первый ZIP выше ↑</span></div>
+  </div>
+
+<script>
+const drop = document.getElementById('drop');
+const input = document.getElementById('file');
+const statusEl = document.getElementById('status');
+const barwrap = document.getElementById('barwrap');
+const bar = document.getElementById('bar');
+const result = document.getElementById('result');
+
+drop.addEventListener('click', () => input.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }});
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) upload(f); });
+input.addEventListener('change', () => { if (input.files[0]) upload(input.files[0]); });
+
+function setStatus(msg, cls) { statusEl.textContent = msg || ''; statusEl.className = cls || ''; }
+
+function upload(file) {
+  if (!/\.zip$/i.test(file.name) && file.type !== 'application/zip') {
+    setStatus('⚠️ Нужен именно .zip архив, а ты дал: ' + file.name, 'error');
+    return;
+  }
+  result.classList.remove('show');
+  barwrap.style.display = 'block';
+  bar.style.width = '0%';
+  setStatus('Загружаю и распаковываю: ' + file.name + ' (' + (file.size/1048576).toFixed(1) + ' МБ)…');
+
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/upload?name=' + encodeURIComponent(file.name));
+  xhr.setRequestHeader('Content-Type', 'application/zip');
+  xhr.setRequestHeader('X-Filename', encodeURIComponent(file.name));
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) bar.style.width = Math.round(e.loaded / e.total * 100) + '%';
+  };
+  xhr.onload = () => {
+    bar.style.width = '100%';
+    let data = {};
+    try { data = JSON.parse(xhr.responseText); } catch (_) {}
+    if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+      const url = location.origin + data.play_url;
+      document.getElementById('playLink').href = data.play_url;
+      document.getElementById('playUrl').textContent = url;
+      document.getElementById('resultText').textContent =
+        file.name + ' · файлов: ' + data.files + (data.entry ? ' · запуск: ' + data.entry : '');
+      result.classList.add('show');
+      setStatus(data.entry ? '🎉 Всё работает — жми «Играть»!' : '⚠️ ' + data.message, data.entry ? 'ok' : 'error');
+      loadProjects();
+    } else {
+      setStatus('❌ ' + (data.error || ('Ошибка загрузки, код ' + xhr.status)), 'error');
+    }
+  };
+  xhr.onerror = () => setStatus('❌ Сеть оборвалась при загрузке. Попробуй ещё раз.', 'error');
+  xhr.send(file);
+}
+
+async function loadProjects() {
+  const list = document.getElementById('plist');
+  try {
+    const r = await fetch('/api/projects');
+    const data = await r.json();
+    if (!data.projects || !data.projects.length) {
+      list.innerHTML = '<span style="color:#94a3b8">Пока пусто — загрузи первый ZIP выше ↑</span>';
+      return;
+    }
+    list.innerHTML = '';
+    for (const p of data.projects) {
+      const div = document.createElement('div');
+      div.className = 'proj';
+      div.innerHTML = '<div><div class="name"></div><div class="meta"></div></div>';
+      div.querySelector('.name').textContent = p.zip_name || p.slug;
+      div.querySelector('.meta').textContent = (p.files ? p.files + ' файлов · ' : '') + (p.entry || 'нет index.html');
+      const row = document.createElement('div');
+      row.className = 'row';
+      if (p.entry) {
+        const a = document.createElement('a');
+        a.className = 'btn primary'; a.href = p.play_url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = '▶ Играть';
+        row.appendChild(a);
+      }
+      const d = document.createElement('button');
+      d.className = 'btn ghost'; d.textContent = '🗑 Удалить';
+      d.onclick = async () => { await fetch('/delete/' + encodeURIComponent(p.slug), {method:'POST'}); loadProjects(); };
+      row.appendChild(d);
+      div.appendChild(row);
+      list.appendChild(div);
+    }
+  } catch (_) { /* сервер недоступен — просто молчим */ }
+}
+loadProjects();
+</script>
+</body>
+</html>
