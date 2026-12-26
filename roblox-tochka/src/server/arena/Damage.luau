@@ -148,6 +148,41 @@ local function topple(ent, kind: string, info: any?)
 	ent.fallAt = workspace:GetServerTimeNow() - (if ent.downK > 1.2 then 5 else 0)
 	ent.char:SetAttribute("FallAt", ent.fallAt)
 	ent.char:SetAttribute("Fall", ent.fall)
+	--[[
+		Падение отдаётся физике. Humanoid в состоянии Ragdoll меняет
+		шарниры рига на подпружиненные шаровые связи: тело складывается,
+		едет по земле и замирает само, а не по таблице поз. Окно держится
+		ровно столько, сколько идёт падение из Falls, потом состояние
+		снимается — шарниры возвращаются на место, а клиент за Config.Care.Ramp
+		секунд доводит позу силой шарнира (Motor6D.Intensity), чтобы
+		перехода «бесформенное тело -> лежит» не было видно.
+
+		Всё в pcall: если сборка не знает ни состояния, ни Intensity,
+		ничего не ломается — падение остаётся прежним, позным. Подножку
+		("Down") в ragdoll не отдаём: там боец через полсекунды встаёт.
+	]]
+	local hum, char = ent.hum :: Humanoid?, ent.char :: Model
+	if hum ~= nil and char ~= nil and kind ~= "Down" then
+		local len = (Config.Care.Ragdoll :: number) * (if kind == "Out" then 1 else 0.8)
+		local untilAt = workspace:GetServerTimeNow() + len
+		ent.ragUntil = untilAt
+		char:SetAttribute("RagUntil", untilAt)
+		pcall(function()
+			local h = hum :: Humanoid
+			h.BreakJointsOnDeath = false
+			h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			h:ChangeState(Enum.HumanoidStateType.Ragdoll)
+		end)
+		task.delay(len, function()
+			local h = hum :: Humanoid
+			if h.Parent ~= nil then
+				pcall(function()
+					h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+					h:ChangeState(Enum.HumanoidStateType.Freefall)
+				end)
+			end
+		end)
+	end
 end
 Damage.topple = topple
 

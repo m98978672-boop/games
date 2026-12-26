@@ -510,6 +510,42 @@ local function animate(actor, dt: number)
 			pose[name] = off * cf
 		end
 	end
+	--[[
+		Окно ragdoll. На время падения сервер переводит Humanoid в
+		физическое состояние, и в эти секунды кости пишет движок: тело
+		складывается, едет по земле и замирает само. Наша задача — не
+		мешать: силу шарнира (Motor6D.Intensity) опускаем до нуля, а
+		после окна поднимаем обратно за Config.Care.Ramp секунд. Без этого
+		боец выныривал бы из физики в нарисованную позу одним кадром.
+		Если сборка не знает Intensity, запись не удаётся и падение
+		остаётся позным — ровно как было до этой правки.
+	]]
+	local rag = attr("RagUntil")
+	if rag > workspace:GetServerTimeNow() then
+		if char == State.char then
+			-- Своего бойца в ragdoll не отдаём: вместе с телом переворачивается
+			-- и камера, а её кувырок игрок терпеть не обязан — он и так видит,
+			-- что его сбили, по импульсу, позе и тряске. Просим движок вернуть
+			-- состояние себе одному (клиент владеет своим корнем) и пишем позу
+			-- как обычно. Чужие тела падают физикой: на них это и положено смотреть.
+			if (actor.ragSelf or 0) < rag then
+				actor.ragSelf = rag
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				pcall(function()
+					local h = hum :: Humanoid
+					h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+					h:ChangeState(Enum.HumanoidStateType.Freefall)
+				end)
+			end
+			actor.ragK = 1
+		else
+			actor.ragK = 0
+		end
+	else
+		actor.ragK = math.min(1, (if type(actor.ragK) == "number" then actor.ragK :: number else 1)
+			+ dt / math.max(0.2, Config.Care.Ramp :: number))
+	end
+	local ragK = actor.ragK :: number
 	local sway = if actor.sway and now < actor.swayUntil then actor.sway else nil
 	actor.sway = sway
 	local bent = Wounds.bent(char, actor.speed, actor.phase)
@@ -522,6 +558,13 @@ local function animate(actor, dt: number)
 				cf *= CFrame.Angles(math.clamp(p.X, -0.8, 0.8), math.clamp(p.Y, -0.8, 0.8), math.clamp(p.Z, -0.7, 0.7))
 			end
 			motor.Transform = if bent and bent[name] then cf * bent[name] else cf
+			if ragK < 1 or actor.ragFlush then
+				-- последний кадр возврата поднимает силу шарнира до конца
+				actor.ragFlush = ragK < 1
+				pcall(function()
+					(motor :: any).Intensity = ragK
+				end)
+			end
 		end
 	end
 	if own then

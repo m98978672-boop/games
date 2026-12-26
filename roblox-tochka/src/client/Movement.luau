@@ -169,6 +169,16 @@ function Movement.step(dt: number)
 	if State.air and not State.menu then
 		rescue(dt, root, char)
 	end
+	--[[
+		Пока тело отдано физике (ragdoll после сбива с ног), управлением не
+		занимаемся: толкать кости в нарисованную позу значит отменять
+		падение. Окно короткое — Config.Care.Ragdoll секунд.
+	]]
+	local rag = char ~= nil and char:GetAttribute("RagUntil") or 0
+	if type(rag) == "number" and (rag :: number) > workspace:GetServerTimeNow() then
+		State.speed = 0
+		return
+	end
 
 	local isDown = Vitals.isDown(char)
 	local reloading = State.attr("ReloadAt") > 0

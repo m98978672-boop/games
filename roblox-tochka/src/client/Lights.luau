@@ -240,7 +240,17 @@ function Lights.step(model: Instance?)
 	end
 	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
 	for _, lamp in lamps do
-		local to = lamp.pos - eye
+		-- плафон может уехать с места: лампы висят на тех же тягах,
+		-- что и трубы, а тягу выбивают выстрелом. Точка, дальность и ось
+		-- конуса обязаны следовать за корпусом, иначе пятно света
+		-- останется висеть там, где лампа горела до падения.
+		local housing = lamp.housing
+		if housing ~= nil and (housing :: BasePart).Parent ~= nil
+			and (housing :: BasePart).Position ~= (lamp.pos :: Vector3) then
+			lamp.pos = (housing :: BasePart).Position :: Vector3
+			lamp.axis = -((housing :: BasePart).CFrame.UpVector :: Vector3)
+		end
+		local to = (lamp.pos :: Vector3) - eye
 		-- далёкая лампа за спиной уступает той, что в кадре. Ближняя не уступает: её тень лежит перед глазами и при
 		-- каждом повороте пропадала. Кто уже отбрасывает тень, держит её: иначе две равные лампы мигали по очереди
 		local far = to.Magnitude
