@@ -4,13 +4,13 @@
 	а тень даёт только свой, и то не на слабой графике.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Net = require(Shared.Net)
-local Sounds = require(Shared.Sounds)
-local State = require(script.Parent.State)
-local Audio = require(script.Parent.Audio)
-local Quality = require(script.Parent.Quality)
-local Glow = require(script.Parent.Glow)
-local Photometry = require(Shared.Photometry)
+local Net = require(Shared:WaitForChild("Net", 10))
+local Sounds = require(Shared:WaitForChild("Sounds", 10))
+local State = require(script.Parent:WaitForChild("State", 10))
+local Audio = require(script.Parent:WaitForChild("Audio", 10))
+local Quality = require(script.Parent:WaitForChild("Quality", 10))
+local Glow = require(script.Parent:WaitForChild("Glow", 10))
+local Photometry = require(Shared:WaitForChild("Photometry", 10))
 
 local Torch = {}
 local FAR = 150
@@ -27,8 +27,8 @@ local SPILL = Photometry.at(Photometry.Spill, 78, 36)
 	на оружии — поворот головы луч догоняет с опозданием, на бегу пятно качается, в руках раненого дрожит.
 	Состояние держит сам клиент (want): атрибут на теле только для чужих, поэтому выключатель не залипает.
 ]]
-local ViewModel = require(script.Parent.ViewModel)
-local Anims = require(Shared.Anims)
+local ViewModel = require(script.Parent:WaitForChild("ViewModel", 10))
+local Anims = require(Shared:WaitForChild("Anims", 10))
 local flood: SpotLight
 local want, lit, power = false, false, 0 -- чего хотел игрок, что щёлкнул тумблер, как разгорелась лампа
 local flipAt, litAt, askAt = 0, 0, 0

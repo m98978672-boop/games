@@ -6,174 +6,265 @@ local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
 
 --[[
-	Доска запуска. Пустой экран без интерфейса — это либо сорванный модуль, либо
-	застрявший require. Output не всегда под рукой, поэтому текущий шаг запуска
-	пишется маленькой серой строкой вниз экрана, а первые три необработанные
-	ошибки игры — красной плашкой сверху. Всё обёрнуто в pcall: доска не может
-	ни сломать запуск, ни остаться на экране, если интерфейс поднялся.
+	Доска запуска и стойкая загрузка модулей.
+
+	Пустой экран без интерфейса — это либо сорванный модуль, либо застрявший
+	require: Main требует ~45 модулей подряд, и один бой раньше убивал всё
+	остальное, включая меню. Теперь каждый модуль требуется через need(): бой
+	или пропажа записывается красной строкой на экран, а вместо модуля
+	подставляется пустышка, так что меню открывается в любом случае. Внизу
+	экрана идёт трасса запуска ("требую Lights" → "Lights ok"), по ней видно,
+	на чём встало, даже без Output. Всё обёрнуто в pcall: доска не может ни
+	сломать запуск, ни остаться на экране, когда интерфейс поднялся.
+	Проверка без Roblox: python3 tools/loadtest.py
 --]]
-local bootLine
+local lines: { string } = {}
+local board, bootLine, guiParent
+local function flush()
+	if board ~= nil then
+		pcall(function()
+			board.Text = table.concat(lines, "\n")
+		end)
+	end
+end
+local function note(message, source)
+	if #lines >= 6 then
+		return
+	end
+	table.insert(lines, "ОШИБКА · " .. tostring(source or "?") .. ": " .. tostring(message))
+	if board ~= nil then
+		pcall(function()
+			board.Visible = true
+		end)
+	end
+	flush()
+end
 local function step(name)
 	print("[точка] " .. name)
-	if bootLine then
+	if bootLine ~= nil then
 		pcall(function()
 			bootLine.Text = "запуск: " .. name
 		end)
 	end
 end
 
-local guiParent
 pcall(function()
 	local me = Players.LocalPlayer
-	if me then
+	if me ~= nil then
 		guiParent = me:WaitForChild("PlayerGui", 5)
 	end
+	if guiParent == nil then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.IgnoreGuiInset = "BootTrace", 99, false, true
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+	board = Instance.new("TextLabel")
+	board.Size = UDim2.fromScale(0.72, 0)
+	board.AutomaticSize = Enum.AutomaticSize.Y
+	board.Position = UDim2.fromScale(0.14, 0.03)
+	board.BackgroundColor3 = Color3.fromRGB(40, 10, 10)
+	board.BackgroundTransparency = 0.1
+	board.BorderSizePixel = 0
+	board.Font = Enum.Font.SourceSansBold
+	board.TextSize = 21
+	board.TextWrapped = true
+	board.TextXAlignment = Enum.TextXAlignment.Left
+	board.TextYAlignment = Enum.TextYAlignment.Top
+	board.TextColor3 = Color3.fromRGB(255, 208, 196)
+	board.Text = ""
+	board.Visible = false
+	board.Parent = gui
+	bootLine = Instance.new("TextLabel")
+	bootLine.Size = UDim2.fromScale(0.5, 0)
+	bootLine.AutomaticSize = Enum.AutomaticSize.Y
+	bootLine.Position = UDim2.fromScale(0.01, 0.945)
+	bootLine.BackgroundColor3 = Color3.fromRGB(12, 14, 16)
+	bootLine.BackgroundTransparency = 0.35
+	bootLine.BorderSizePixel = 0
+	bootLine.Font = Enum.Font.SourceSans
+	bootLine.TextSize = 15
+	bootLine.TextXAlignment = Enum.TextXAlignment.Left
+	bootLine.TextColor3 = Color3.fromRGB(158, 166, 174)
+	bootLine.TextWrapped = true
+	bootLine.Text = "запуск: требую модули"
+	bootLine.Parent = gui
+	pad.Parent = board
+	gui.Parent = guiParent
 end)
-if guiParent then
-	pcall(function()
-		local gui = Instance.new("ScreenGui")
-		gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.IgnoreGuiInset = "BootTrace", 99, false, true
-		local line = Instance.new("TextLabel")
-		line.Size = UDim2.fromScale(0.5, 0)
-		line.AutomaticSize = Enum.AutomaticSize.Y
-		line.Position = UDim2.fromScale(0.01, 0.95)
-		line.BackgroundColor3 = Color3.fromRGB(12, 14, 16)
-		line.BackgroundTransparency = 0.35
-		line.BorderSizePixel = 0
-		line.Font = Enum.Font.SourceSans
-		line.TextSize = 15
-		line.TextXAlignment = Enum.TextXAlignment.Left
-		line.TextColor3 = Color3.fromRGB(158, 166, 174)
-		line.TextWrapped = true
-		line.Text = "запуск: требую модули"
-		line.Parent = gui
-		gui.Parent = guiParent
-		bootLine = line
-	end)
-end
 
+-- необработанные ошибки игры: первые несколько выводим на экран
 task.spawn(function()
-	local seen, shown = {}, 0
+	local seen = {}
 	local function tell(message, source)
 		local text = tostring(message or "?")
-		if seen[text] or shown >= 3 or not guiParent then
-			return
+		if not seen[text] then
+			seen[text] = true
+			note(text, source)
 		end
-		seen[text], shown = true, shown + 1
-		pcall(function()
-			local gui = Instance.new("ScreenGui")
-			gui.Name, gui.DisplayOrder, gui.ResetOnSpawn, gui.IgnoreGuiInset = "CrashNote", 100, false, true
-			local note = Instance.new("TextLabel")
-			note.Size = UDim2.fromScale(0.66, 0)
-			note.AutomaticSize = Enum.AutomaticSize.Y
-			note.Position = UDim2.fromScale(0.17, 0.03)
-			note.BackgroundColor3 = Color3.fromRGB(38, 10, 10)
-			note.BackgroundTransparency = 0.12
-			note.BorderSizePixel = 0
-			note.Font = Enum.Font.SourceSansBold
-			note.TextSize = 20
-			note.TextWrapped = true
-			note.TextXAlignment = Enum.TextXAlignment.Left
-			note.TextYAlignment = Enum.TextYAlignment.Top
-			note.TextColor3 = Color3.fromRGB(255, 210, 200)
-			note.Text = "ОШИБКА " .. tostring(shown) .. " · " .. tostring(source or "?") .. "\n" .. text
-			local pad = Instance.new("UIPadding")
-			pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 8), UDim.new(0, 8)
-			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
-			pad.Parent = note
-			note.Parent = gui
-			gui.Parent = guiParent
-		end)
 	end
 	local okSinks, sinks = pcall(function()
 		return game:GetService("ScriptSinks")
 	end)
 	local hooked = false
-	if okSinks and sinks then
+	if okSinks and sinks ~= nil then
 		local okGet, sink = pcall(function()
 			return sinks:GetSink("RBXScriptSink")
 		end)
-		if okGet and sink and sink.Error then
+		if okGet and sink ~= nil and sink.Error ~= nil then
 			hooked = true
 			sink.Error:Connect(function(notice)
-				tell(notice and notice.Message, notice and notice.Script and notice.Script.Name)
+				tell(notice and notice.Message, notice and notice.Script ~= nil and notice.Script.Name or nil)
 			end)
 		end
 	end
 	local okCtx, ctx = pcall(function()
 		return game:GetService("ScriptContext")
 	end)
-	if not hooked and okCtx and ctx and ctx.Error then
+	if not hooked and okCtx and ctx ~= nil and ctx.Error ~= nil then
 		ctx.Error:Connect(function(message, trace, byScript)
 			tell(message, byScript ~= nil and byScript.Name or "?")
 		end)
 	end
 end)
 
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
-local Net = require(Shared.Net)
-local Maps = require(Shared.Maps)
-local Light = require(Shared.Light)
-local Sounds = require(Shared.Sounds)
+local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
+if Shared == nil then
+	note("ReplicatedStorage.Shared не пришёл за 15 секунд", "Shared")
+end
+
+-- Пустышка вместо сорванного модуля: её можно вызывать, складывать, сравнивать,
+-- писать в неё; она отдаёт 0 и пустоту, поэтому код вокруг неё живёт дальше.
+local ghost
+ghost = setmetatable({}, {
+	__index = function()
+		return ghost
+	end,
+	__newindex = function()
+	end,
+	__call = function()
+		return ghost
+	end,
+	__add = function()
+		return 0
+	end,
+	__sub = function()
+		return 0
+	end,
+	__mul = function()
+		return 0
+	end,
+	__div = function()
+		return 0
+	end,
+	__mod = function()
+		return 0
+	end,
+	__pow = function()
+		return 0
+	end,
+	__unm = function()
+		return 0
+	end,
+	__len = function()
+		return 0
+	end,
+	__lt = function()
+		return false
+	end,
+	__le = function()
+		return false
+	end,
+	__eq = function(a, b)
+		return a == b
+	end,
+	__tostring = function()
+		return "0"
+	end,
+	__concat = function()
+		return "0"
+	end,
+})
+
+local dead: { string } = {}
+local function need(folder, name: string): any
+	if folder == nil then
+		table.insert(dead, name .. " (папки нет)")
+		note("Модуль " .. name .. " негде искать: папка не пришла", name)
+		return ghost
+	end
+	step("требую " .. name)
+	local holder = folder:WaitForChild(name, 8)
+	if holder == nil then
+		table.insert(dead, name .. " (нет в игре)")
+		note("Модуль " .. name .. " не найден в игре — его надо добавить в place", name)
+		return ghost
+	end
+	local ok, mod = pcall(require, holder :: Instance)
+	if not ok or (type(mod) ~= "table" and type(mod) ~= "function") then
+		table.insert(dead, name .. " (сорвался)")
+		note("Модуль " .. name .. " не загрузился: " .. tostring(mod), name)
+		return ghost
+	end
+	step(name .. " ok")
+	return mod
+end
+local function needS(name: string): any
+	return need(Shared, name)
+end
+local function needC(name: string): any
+	return need(Client, name)
+end
+
+local Config = needS("Config")
+local Net = needS("Net")
+local Maps = needS("Maps")
+local Light = needS("Light")
+local Sounds = needS("Sounds")
 
 local Client = script.Parent
-local State = require(Client:WaitForChild("State"))
-local UI = require(Client:WaitForChild("UI"))
-local Audio = require(Client:WaitForChild("Audio"))
-step("требую FX")
-local FX = require(Client:WaitForChild("FX"))
-step("FX загружен")
-step("требую Tracers")
-local Tracers = require(Client:WaitForChild("Tracers"))
-step("Tracers загружен")
-step("требую Ragdoll")
-local Ragdoll = require(Client:WaitForChild("Ragdoll"))
-step("Ragdoll загружен")
-local Characters = require(Client:WaitForChild("Characters"))
-local Cam = require(Client:WaitForChild("Cam"))
-step("требую ViewModel")
-local ViewModel = require(Client:WaitForChild("ViewModel"))
-step("ViewModel загружен")
-local Gun = require(Client:WaitForChild("Gun"))
-local Movement = require(Client:WaitForChild("Movement"))
-local BodyCam = require(Client:WaitForChild("BodyCam"))
-local HUD = require(Client:WaitForChild("HUD"))
-local Menu = require(Client:WaitForChild("Menu"))
-local Buy = require(Client:WaitForChild("Buy"))
-local QuickChat = require(Client:WaitForChild("QuickChat"))
-local Weather = require(Client:WaitForChild("Weather"))
-local Drone = require(Client:WaitForChild("Drone"))
-step("требую Lights")
-local Lights = require(Client:WaitForChild("Lights"))
-step("Lights загружен")
-step("требую остальные модули")
-local Touch = require(Client:WaitForChild("Touch"))
-local Guard = require(Client:WaitForChild("Guard"))
-local Nades = require(Client:WaitForChild("Nades"))
-step("требую Carry")
-local Carry = require(Client:WaitForChild("Carry"))
-step("Carry загружен")
-local Yield = require(Client:WaitForChild("Yield"))
-local Poll = require(Client:WaitForChild("Poll"))
-local Tutor = require(Client:WaitForChild("Tutor"))
-local Ride = require(Client:WaitForChild("Ride"))
-local Optic = require(Client:WaitForChild("Optic"))
-local Hints = require(Client:WaitForChild("Hints"))
-local Leaks = require(Client:WaitForChild("Leaks"))
-local Trail = require(Client:WaitForChild("Trail"))
-local Quality = require(Client:WaitForChild("Quality"))
-local Shine = require(Client:WaitForChild("Shine"))
-local Water = require(Client:WaitForChild("Water"))
-local Remains = require(Client:WaitForChild("Remains"))
-local Heap = require(Client:WaitForChild("Heap"))
-step("требую Torch")
-local Torch = require(Client:WaitForChild("Torch"))
-step("Torch загружен")
-local Glow = require(Client:WaitForChild("Glow"))
-local Radio = require(Client:WaitForChild("Radio"))
-local Caller = require(Client:WaitForChild("Caller"))
-step("модули требуются полностью")
+local State = needC("State")
+local UI = needC("UI")
+local Audio = needC("Audio")
+local FX = needC("FX")
+local Tracers = needC("Tracers")
+local Ragdoll = needC("Ragdoll")
+local Characters = needC("Characters")
+local Cam = needC("Cam")
+local ViewModel = needC("ViewModel")
+local Gun = needC("Gun")
+local Movement = needC("Movement")
+local BodyCam = needC("BodyCam")
+local HUD = needC("HUD")
+local Menu = needC("Menu")
+local Buy = needC("Buy")
+local QuickChat = needC("QuickChat")
+local Weather = needC("Weather")
+local Drone = needC("Drone")
+local Lights = needC("Lights")
+local Touch = needC("Touch")
+local Guard = needC("Guard")
+local Nades = needC("Nades")
+local Carry = needC("Carry")
+local Yield = needC("Yield")
+local Poll = needC("Poll")
+local Tutor = needC("Tutor")
+local Ride = needC("Ride")
+local Optic = needC("Optic")
+local Hints = needC("Hints")
+local Leaks = needC("Leaks")
+local Trail = needC("Trail")
+local Quality = needC("Quality")
+local Shine = needC("Shine")
+local Water = needC("Water")
+local Remains = needC("Remains")
+local Heap = needC("Heap")
+local Torch = needC("Torch")
+local Glow = needC("Glow")
+local Radio = needC("Radio")
+local Caller = needC("Caller")
 
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
@@ -517,13 +608,20 @@ BodyCam.start()
 HUD.start()
 step("открываю меню")
 Menu.start()
-step("меню запущено")
 task.delay(4, function()
-	if bootLine then
-		pcall(function()
+	step("меню открыто")
+	pcall(function()
+		if #dead > 0 then
+			if bootLine ~= nil then
+				bootLine.Text = "без этих модулей: " .. table.concat(dead, ", ")
+			end
+		elseif bootLine ~= nil then
 			bootLine.Parent = nil
-		end)
-	end
+		end
+		if #lines == 0 and board ~= nil then
+			board.Parent = nil
+		end
+	end)
 end)
 Buy.start()
 QuickChat.start()

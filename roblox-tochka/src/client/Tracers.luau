@@ -3,17 +3,17 @@
 	и тающий след за ним. Пролёт рядом с головой слышно и видно по вздрогнувшей камере.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Ballistics = require(Shared.Ballistics)
-local Sounds = require(Shared.Sounds)
-local Weapons = require(Shared.Weapons)
-local Audio = require(script.Parent.Audio)
-local FX = require(script.Parent.FX)
-local Cam = require(script.Parent.Cam)
-local Remains = require(script.Parent.Remains)
-local Ragdoll = require(script.Parent.Ragdoll)
-local Water = require(script.Parent.Water)
-local State = require(script.Parent.State)
+local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
+local Ballistics = require(Shared:WaitForChild("Ballistics", 10))
+local Sounds = require(Shared:WaitForChild("Sounds", 10))
+local Weapons = require(Shared:WaitForChild("Weapons", 10))
+local Audio = require(script.Parent:WaitForChild("Audio", 10))
+local FX = require(script.Parent:WaitForChild("FX", 10))
+local Cam = require(script.Parent:WaitForChild("Cam", 10))
+local Remains = require(script.Parent:WaitForChild("Remains", 10))
+local Ragdoll = require(script.Parent:WaitForChild("Ragdoll", 10))
+local Water = require(script.Parent:WaitForChild("Water", 10))
+local State = require(script.Parent:WaitForChild("State", 10))
 
 local Tracers = {}
 

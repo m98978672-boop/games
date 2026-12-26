@@ -4,17 +4,17 @@
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
-local Light = require(Shared.Light)
-local Photometry = require(Shared.Photometry)
-local Sounds = require(Shared.Sounds)
-local Nade = require(Shared.Nade)
-local State = require(script.Parent.State)
-local Audio = require(script.Parent.Audio)
-local Glow = require(script.Parent.Glow)
-local Quality = require(script.Parent.Quality)
-local Stain = require(script.Parent.Stain)
+local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
+local Config = require(Shared:WaitForChild("Config", 10))
+local Light = require(Shared:WaitForChild("Light", 10))
+local Photometry = require(Shared:WaitForChild("Photometry", 10))
+local Sounds = require(Shared:WaitForChild("Sounds", 10))
+local Nade = require(Shared:WaitForChild("Nade", 10))
+local State = require(script.Parent:WaitForChild("State", 10))
+local Audio = require(script.Parent:WaitForChild("Audio", 10))
+local Glow = require(script.Parent:WaitForChild("Glow", 10))
+local Quality = require(script.Parent:WaitForChild("Quality", 10))
+local Stain = require(script.Parent:WaitForChild("Stain", 10))
 
 local FX = {}
 

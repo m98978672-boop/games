@@ -4,10 +4,10 @@
 	в меню Roblox, тем меньше таких ламп.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Photometry = require(Shared.Photometry)
-local Quality = require(script.Parent.Quality)
-local State = require(script.Parent.State)
+local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
+local Photometry = require(Shared:WaitForChild("Photometry", 10))
+local Quality = require(script.Parent:WaitForChild("Quality", 10))
+local State = require(script.Parent:WaitForChild("State", 10))
 
 local Lights = {}
 

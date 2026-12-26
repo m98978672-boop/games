@@ -4,16 +4,16 @@
 	конструктора: срез закрыт заглушкой, внутри ничего нет.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
-local Rig = require(Shared.Rig)
-local Falls = require(Shared.Falls)
-local Sounds = require(Shared.Sounds)
-local State = require(script.Parent.State)
-local Audio = require(script.Parent.Audio)
-local FX = require(script.Parent.FX)
-local Wounds = require(script.Parent.Wounds)
-local Quality = require(script.Parent.Quality)
+local Shared = ReplicatedStorage:WaitForChild("Shared", 15)
+local Config = require(Shared:WaitForChild("Config", 10))
+local Rig = require(Shared:WaitForChild("Rig", 10))
+local Falls = require(Shared:WaitForChild("Falls", 10))
+local Sounds = require(Shared:WaitForChild("Sounds", 10))
+local State = require(script.Parent:WaitForChild("State", 10))
+local Audio = require(script.Parent:WaitForChild("Audio", 10))
+local FX = require(script.Parent:WaitForChild("FX", 10))
+local Wounds = require(script.Parent:WaitForChild("Wounds", 10))
+local Quality = require(script.Parent:WaitForChild("Quality", 10))
 
 local Ragdoll = {}
 
