@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-26T12:49:21.061Z",
+  "updatedAt": "2026-12-26T21:38:49.754Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-26T12:49:21.061Z",
+    "lastRunAt": "2026-12-26T21:38:49.754Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,8 +19,8 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 78,
-    "lastSourcesReachable": 11,
+    "totalRuns": 79,
+    "lastSourcesReachable": 10,
     "categoriesCount": 6,
     "backlog": {
       "total": 107,
@@ -2526,6 +2526,695 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-habr-news-d312a219a2",
+      "code": "T-309",
+      "category": "tech",
+      "title": "Запретил LLM считать цены и выбирать складские строки: как я переписал ИИ-подбор серверов по B2B-остаткам",
+      "summary": "У системных интеграторов и в B2B-дистрибуции железа есть рутинная, но дорогая по времени задача. Менеджеру в Telegram падает запрос от заказчика в свободном стиле: «нужен сервер 2U под виртуализацию, два процессора EPYC,",
+      "body": [
+        "У системных интеграторов и в B2B-дистрибуции железа есть рутинная, но дорогая по времени задача. Менеджеру в Telegram падает запрос от заказчика в свободном стиле: «нужен сервер 2U под виртуализацию, два процессора EPYC, 512 ГБ памяти, быстрые NVMe, пара сетевых карт 25GbE SFP28, самый дешевый рабочий вариант из наличия в Москве». Дальше начинается раскопка прайсов крупных дистрибьюторов: проверить сотни строк по нескольким веткам каталога, не перепутать остатки по складам и валюты, прикинуть аналоги, если точной позиции нет, и передать черновик пресейл-",
+        "Когда я начал делать Stock Configurator – бота на FastAPI, PostgreSQL и LLM, который превращает такой текст в черновик спецификации в Excel по живым остаткам дистрибьюторов, – я сначала пошел «правильным» путем из учебников по ИИ-пайплайнам. Навесил классификатор требований, детерминированный парсер, планировщик ролей, отсечку лишних кандидатов до модели и пачку валидаторов перед каждым шагом.",
+        "Через несколько недель реальных прогонов эта обвязка начала сама ломать нормальные заявки. В итоге я вырезал большую часть эвристик, вернулся к базовому разделению ответственности и дошел до странного на первый взгляд правила: модель вообще не видит ID складских строк и не отвечает за арифметику . Она выбирает только товары по смыслу, а раскладку по складам, деление количества, остатки вида «10+», валюты и суммы делает обычный детерминированный код уже после ответа LLM."
+      ],
+      "tags": [
+        "Сезон Back to Basics",
+        "искусственный интеллект",
+        "llm",
+        "python"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1125556/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125556",
+      "publishedAt": "2026-12-26T21:29:30.000Z",
+      "readMin": 2,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1125556/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125556"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-309.svg",
+      "imageCaption": "Обложка рубрики: Запретил LLM считать цены и выбирать складские строки: как я переписал",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-1b7d042e1c",
+      "code": "T-310",
+      "category": "tech",
+      "title": "Радиосвязь без единого бита: DeepJSCC + Wavelet OFDM для семантической передачи видео на 5.8 ГГц",
+      "summary": "В предыдущей публикации рассматривалась практическая реализация семантической связи (JSCC) для передачи коротких текстовых сообщений на КВ и УКВ поверх чирп-модуляции (CSS), позволяющая работать ниже уровня шумов и обход",
+      "body": [
+        "В предыдущей публикации рассматривалась практическая реализация семантической связи (JSCC) для передачи коротких текстовых сообщений на КВ и УКВ поверх чирп-модуляции (CSS), позволяющая работать ниже уровня шумов и обходить классический \"эффект обрыва\" без кодов коррекции ошибок и CRC.",
+        "В данной статье задача масштабируется на передачу цветного видео в радиоканале шириной 2 МГц со сжатием 192:1 при полном отказе от битов, кодеков H.264/H.265 и дискретных созвездий. Нейросетевые кодеки напрямую формируют непрерывные комплексные отсчеты I/Q поверх 5-уровневой вейвлет-модуляции (WOFDM), а прием и синхронизация в диапазоне 5.8 ГГц выполняются слепым DSP-демодулятором на стеке из HackRF и LibreSDR."
+      ],
+      "tags": [
+        "sdr",
+        "deepjscc",
+        "wofdm",
+        "нейросети"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1125546/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125546",
+      "publishedAt": "2026-12-26T20:48:22.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1125546/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125546"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-310.svg",
+      "imageCaption": "Обложка рубрики: Радиосвязь без единого бита: DeepJSCC + Wavelet OFDM для семантической",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-6c1e0c294d",
+      "code": "G-252",
+      "category": "games",
+      "title": "Миры American Truck Simulator и ETS 2 могут объединить? Разработчики тизерят обновление режима с автомобилями Road Trip",
+      "summary": "Пока игроки могут исследовать просторы виртуальной версии США.",
+      "body": [
+        "Пока игроки могут исследовать просторы виртуальной версии США.",
+        "Недавно разработчики симулятора водителя-дальнобойщика American Truck SImulator опубликовали новый дневник, посвящённый режим с обычными автомобилями Road Trip.",
+        "Они изучили отзывы и рассказали, что работают над внедрением предустановленных настроек, которые игроки смогут сохранять и загружать. Студия SCS Software планирует реализовать это в одном из ближайших обновлений. Апдейт позволит легко переключаться между конфигурациями для управления грузовиками и автомобилями — не придётся каждый раз вручную всё регулировать.",
+        "Также разработчики намерены и дальше дорабатывать «Атлас» — в него будут включать новые штаты, в том числе будущие локации из дополнений. Помимо этого, они хотят включить в «Атлас» больше интересных мест для исследования."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/26/miry-american-truck-simulator-i-ets-2-mogut-obieedinit-razrabotciki-tizeriat-obnovlenie-rezima-s-avtomobiliami-road-trip.html",
+      "publishedAt": "2026-12-26T20:14:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/26/miry-american-truck-simulator-i-ets-2-mogut-obieedinit-razrabotciki-tizeriat-obnovlenie-rezima-s-avtomobiliami-road-trip.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-252.svg",
+      "imageCaption": "Обложка рубрики: Миры American Truck Simulator и ETS 2 могут объединить? Разработчики т",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-5f6e31d08e",
+      "code": "G-253",
+      "category": "games",
+      "title": "Праздничный тизер The Expanse: Osiris Reborn — Owlcat показала сражения и заражённого «Деда Мороза»",
+      "summary": "Разработчики устроили эффектную демонстрацию.",
+      "body": [
+        "Разработчики устроили эффектную демонстрацию.",
+        "Недавно Owlcat Games опубликовала новый тизер научно-фантастической экшен-RPG The Expanse: Osiris Reborn. На этот раз студия показала не промо-арт или скриншоты, а представила небольшой ролик с кадрами игрового процесса.",
+        "Разработчики решили добавить в него тематические элементы в честь новогодних праздников, поэтому в ролике присутствуют яркие вспышки и есть местный аналог «Деда Мороза» (заражённый с бородой и в характерной красной шапке):",
+        "Команда The Expanse: Osiris Reborn поздравляет вас с наступающими Новым годом и Рождеством и желает вам просто космически отдохнуть и повеселиться!"
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/26/prazdnicnyi-tizer-the-expanse-osiris-reborn-owlcat-pokazala-srazeniia-i-zarazennogo-deda-moroza.html",
+      "publishedAt": "2026-12-26T20:02:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/26/prazdnicnyi-tizer-the-expanse-osiris-reborn-owlcat-pokazala-srazeniia-i-zarazennogo-deda-moroza.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-253.svg",
+      "imageCaption": "Обложка рубрики: Праздничный тизер The Expanse: Osiris Reborn — Owlcat показала сражени",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-ca417283ea",
+      "code": "G-254",
+      "category": "games",
+      "title": "Хоррор-выживание на Марсе: показали 9 минут геймплея Martian Isolation",
+      "summary": "Скоро разработчики проведут плейтест.",
+      "body": [
+        "Скоро разработчики проведут плейтест.",
+        "Недавно на YouTube-канале IGN опубликовали расширенную презентацию игрового процесса Martian Isolation. Это игра про выживание на Марсе с элементами хоррора от студии Golden Milestone Studio.",
+        "Игрокам в Martian Isolation предлагают примерить роль командира марсианской миссии, которая обернулась катастрофой. Авария унесла жизни остальных членов команды и теперь протагонисту в одиночку предстоит выживать на красной планете.",
+        "Связи с Землёй нет и необходимо самостоятельно исследовать поверхность, обслуживать оборудование и поддерживать работоспособность базы, распределять ресурсы и выращивать еду."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/26/xorror-vyzivanie-na-marse-pokazali-9-minut-geimpleia-martian-isolation.html",
+      "publishedAt": "2026-12-26T19:53:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/26/xorror-vyzivanie-na-marse-pokazali-9-minut-geimpleia-martian-isolation.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-254.svg",
+      "imageCaption": "Обложка рубрики: Хоррор-выживание на Марсе: показали 9 минут геймплея Martian Isolation",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-9c497f1748",
+      "code": "T-311",
+      "category": "tech",
+      "title": "Полная функция Кеплера: как закон движения планет превращает пилу в меандр",
+      "summary": "Иногда обычные давно известные вещи дают неожиданные результаты, если на них посмотреть немного по другим углом. В статье рассматривается функция полярного угла между радиусом-вектором, соединяющим планету на орбите и ба",
+      "body": [
+        "Иногда обычные давно известные вещи дают неожиданные результаты, если на них посмотреть немного по другим углом. В статье рассматривается функция полярного угла между радиусом-вектором, соединяющим планету на орбите и барицентр системы, состоящей из двух тел, и большой осью эллиптической орбиты планеты, которая выведена на основе второго закона Кеплера, и построены ее графики при разных эксцентриситетах. В предельных случаях эти графики принимают вид пилообразного сигнала и прямоугольного (меандра)."
+      ],
+      "tags": [
+        "математика",
+        "небесная механика",
+        "астрономия",
+        "законы кеплера"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1125456/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125456",
+      "publishedAt": "2026-12-26T19:49:32.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1125456/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125456"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-311.svg",
+      "imageCaption": "Обложка рубрики: Полная функция Кеплера: как закон движения планет превращает пилу в ме",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-472f44b1c0",
+      "code": "T-312",
+      "category": "tech",
+      "title": "Куда исчезли 444 байта?",
+      "summary": "В декабре столкнулся со странной проблемой. Подключение есть, интернет не работает. Через некоторое время всё восстанавливается без каких-либо изменений настроек.",
+      "body": [
+        "В декабре столкнулся со странной проблемой. Подключение есть, интернет не работает. Через некоторое время всё восстанавливается без каких-либо изменений настроек.",
+        "Начал проверять свои серверы. Ping проходит, TCP-соединение устанавливается, а TLS зависает. В журнале диагностики постоянно встречается одно и то же число: 444 байта.",
+        "Расскажу, что удалось выяснить и какие вопросы остались без ответа."
+      ],
+      "tags": [
+        "TCP",
+        "TLS",
+        "RIPE Atlas",
+        "tcpdump"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1125540/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125540",
+      "publishedAt": "2026-12-26T19:48:38.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1125540/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125540"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-312.svg",
+      "imageCaption": "Обложка рубрики: Куда исчезли 444 байта?",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-347bf245fa",
+      "code": "G-255",
+      "category": "games",
+      "title": "Escape from Tarkov не получила обещанную механику в духе Call of Duty и Arc Raiders — Никита Буянов объяснил причину отсутствия нокдаунов",
+      "summary": "Не всё из дорожной карты добралось до релиза в 2026 году.",
+      "body": [
+        "Не всё из дорожной карты добралось до релиза в 2026 году.",
+        "В конце декабря в Escape from Tarkov запустили второй сезон «Untarl Control» и выпустили крупное обновление 1.4.0.0. Игроки изучили патчноут и обратили внимание на отсутствие одной из ранее заявленных функций.",
+        "Ранее в этом году Battlestate Games в дорожной карте указывала, что в апдейт 1.4.0.0 также появится «система лечения союзников, нокдауна и поднятия».",
+        "Предполагалось, что это будет нечто вроде Arc Raiders или Call of Duty: персонаж мог бы «упасть» после получения несмертельного ранения и получить возможность отстреливаться (публиковались подобные анимации)."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/26/escape-from-tarkov-ne-polucila-obeshhannuiu-mexaniku-v-duxe-call-of-duty-i-arc-raiders-nikita-buianov-obieiasnil-pricinu-otsutstviia-nokdaunov.html",
+      "publishedAt": "2026-12-26T19:42:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/26/escape-from-tarkov-ne-polucila-obeshhannuiu-mexaniku-v-duxe-call-of-duty-i-arc-raiders-nikita-buianov-obieiasnil-pricinu-otsutstviia-nokdaunov.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-255.svg",
+      "imageCaption": "Обложка рубрики: Escape from Tarkov не получила обещанную механику в духе Call of Duty ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-67048903d9",
+      "code": "C-154",
+      "category": "security",
+      "title": "Плутоний и уран хотят выводить из организма обычной капсулой. Первые испытания на людях уже завершены",
+      "summary": "Новая разработка изменит подход к оказанию помощи при ядерных авариях.",
+      "body": [
+        "Новая разработка изменит подход к оказанию помощи при ядерных авариях."
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585951.php",
+      "publishedAt": "2026-12-26T19:06:03.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585951.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-154.svg",
+      "imageCaption": "Обложка рубрики: Плутоний и уран хотят выводить из организма обычной капсулой. Первые и",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-ddd06a5a29",
+      "code": "W-299",
+      "category": "world",
+      "title": "Turkey put Hamas chief under protection over Israel assassination fears, Palestinian official tells BBC",
+      "summary": "The official claims Turkey told Khalil al-Hayya they had tracked secret messages indicating an Israeli plot to kill Hamas leaders there.",
+      "body": [
+        "The official claims Turkey told Khalil al-Hayya they had tracked secret messages indicating an Israeli plot to kill Hamas leaders there."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/crz99gl7dpdzo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-26T19:03:59.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/crz99gl7dpdzo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-299.svg",
+      "imageCaption": "Обложка рубрики: Turkey put Hamas chief under protection over Israel assassination fear",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-41eb8a8cfc",
+      "code": "W-300",
+      "category": "world",
+      "title": "Hezbollah protests hit airport again after Christmas pause in Beirut",
+      "summary": "Travellers once again have to drag their cases as roads are blocked in the worst showdown between Hezbollah and the government in years.",
+      "body": [
+        "Travellers once again have to drag their cases as roads are blocked in the worst showdown between Hezbollah and the government in years."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/c6y44ped40gzo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-26T18:27:47.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/c6y44ped40gzo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-300.svg",
+      "imageCaption": "Обложка рубрики: Hezbollah protests hit airport again after Christmas pause in Beirut",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-3dnews-44e2ceecbb",
+      "code": "T-313",
+      "category": "tech",
+      "title": "Продажи Steam Deck рухнули в четыре раза в 2026 году — расплата за дефицит и взвинченные цены",
+      "summary": "В 2026 году продажи портативных консолей Steam Deck от Valve сократились примерно в четыре раза по сравнению с предыдущим годом. К такому выводу пришёл игровой портал Boiling Steam, проведший собственное исследование на ",
+      "body": [
+        "В 2026 году продажи портативных консолей Steam Deck от Valve сократились примерно в четыре раза по сравнению с предыдущим годом. К такому выводу пришёл игровой портал Boiling Steam, проведший собственное исследование на основе рейтингов продаж Steam и количества пользовательских отзывов. По оценкам издания, в 2025 году Valve реализовала около 1,13 млн устройств, а в 2026-м — лишь 270 тыс. Источник изображения: Valve"
+      ],
+      "tags": [
+        "- игровые консоли"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153148/prodagi-steam-deck-ruhnuli-v-chetire-raza-v-2026-godu-rasplata-za-defitsit-i-vzvinchennie-tseni",
+      "publishedAt": "2026-12-26T18:25:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153148/prodagi-steam-deck-ruhnuli-v-chetire-raza-v-2026-godu-rasplata-za-defitsit-i-vzvinchennie-tseni"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-313.svg",
+      "imageCaption": "Обложка рубрики: Продажи Steam Deck рухнули в четыре раза в 2026 году — расплата за деф",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-13d3429ae9",
+      "code": "C-155",
+      "category": "security",
+      "title": "Жизнь из неживой материи: в этом году биологи приблизились к невозможному",
+      "summary": "Без предков и миллиардов лет эволюции: рождение SpudCell.",
+      "body": [
+        "Без предков и миллиардов лет эволюции: рождение SpudCell."
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585937.php",
+      "publishedAt": "2026-12-26T18:19:37.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585937.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-155.svg",
+      "imageCaption": "Обложка рубрики: Жизнь из неживой материи: в этом году биологи приблизились к невозможн",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-2df1d89d6d",
+      "code": "C-156",
+      "category": "security",
+      "title": "С Рождеством, Coinbase. Ваши $86 миллионов уже едут к новым хозяевам",
+      "summary": "Причиной инцидента стала ошибка при обработке депозитов.",
+      "body": [
+        "Причиной инцидента стала ошибка при обработке депозитов."
+      ],
+      "tags": [
+        "Кибератаки/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585965.php",
+      "publishedAt": "2026-12-26T17:08:18.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585965.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-156.svg",
+      "imageCaption": "Обложка рубрики: С Рождеством, Coinbase. Ваши $86 миллионов уже едут к новым хозяевам",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-1f7821e47d",
+      "code": "W-298",
+      "category": "world",
+      "title": "Finland accuses Russia of new airspace violation, days after shooting down suspected missile",
+      "summary": "Finland's defence minister said it took the \"suspected territorial violation\" seriously and an investigation has been launched.",
+      "body": [
+        "Finland's defence minister said it took the \"suspected territorial violation\" seriously and an investigation has been launched."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cmq55l7xl5qpo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-26T16:48:08.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cmq55l7xl5qpo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-298.svg",
+      "imageCaption": "Обложка рубрики: Finland accuses Russia of new airspace violation, days after shooting ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-caedbb3962",
+      "code": "C-157",
+      "category": "security",
+      "title": "Доктор ChatGPT, разрешите мне не лечиться. Нейросети оказались опасно уступчивыми врачами",
+      "summary": "Пациент всегда прав, дажее если рискует умереть.",
+      "body": [
+        "Пациент всегда прав, дажее если рискует умереть."
+      ],
+      "tags": [
+        "Наука/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/585936.php",
+      "publishedAt": "2026-12-26T16:13:20.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/585936.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-157.svg",
+      "imageCaption": "Обложка рубрики: Доктор ChatGPT, разрешите мне не лечиться. Нейросети оказались опасно ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-5a3017a5bf",
+      "code": "T-314",
+      "category": "tech",
+      "title": "В эвакуационном шутере Escape from Tarkov стартовал второй сезон: фракция Untar, новые модификаторы и кое-что ещё",
+      "summary": "Разработчики из Battlestate Games опубликовали трейлер второго сезона Escape from Tarkov, который стартовал 26 декабря. Он получил название Untar Control и посвящён контингенту Untar в Норвинской области. У всех игроков ",
+      "body": [
+        "Разработчики из Battlestate Games опубликовали трейлер второго сезона Escape from Tarkov, который стартовал 26 декабря. Он получил название Untar Control и посвящён контингенту Untar в Норвинской области. У всех игроков появится возможность поучаствовать в крупной операции по эвакуации населения из Таркова. Источник изображения: Battlestate Games"
+      ],
+      "tags": [
+        "- игры"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153147/v-evakuatsionnom-shutere-escape-from-tarkov-startoval-vtoroy-sezon-fraktsiya-untar-novie-modifikatori-i-koechto-eshchyo",
+      "publishedAt": "2026-12-26T15:25:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153147/v-evakuatsionnom-shutere-escape-from-tarkov-startoval-vtoroy-sezon-fraktsiya-untar-novie-modifikatori-i-koechto-eshchyo"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-314.svg",
+      "imageCaption": "Обложка рубрики: В эвакуационном шутере Escape from Tarkov стартовал второй сезон: фрак",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-5e8e550049",
+      "code": "W-297",
+      "category": "world",
+      "title": "Zelensky warns of potential 'massive' Russian strikes ahead of next ceasefire",
+      "summary": "His warning comes after one person was killed and 13 others injured in a strike in Kyiv, with attacks also reported in Zaporizhzhia and Odesa.",
+      "body": [
+        "His warning comes after one person was killed and 13 others injured in a strike in Kyiv, with attacks also reported in Zaporizhzhia and Odesa."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cqlyyvv34eydo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-26T13:05:14.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cqlyyvv34eydo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-26",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-297.svg",
+      "imageCaption": "Обложка рубрики: Zelensky warns of potential 'massive' Russian strikes ahead of next ce",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-lenta-top-58bba9bc26",
       "code": "W-292",
       "category": "world",
@@ -3397,689 +4086,6 @@
       "image": "site/assets/news/g-247.svg",
       "imageCaption": "Обложка рубрики: Ещё одна рекомпиляция — вышел фанатский ПК-порт Twisted Metal (2012)",
       "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-179572d0df",
-      "code": "W-295",
-      "category": "world",
-      "title": "Boko Haram kills 56 Chad soldiers near Niger border, army says",
-      "summary": "The attack, in the Lake Chad region, comes amid a resurgence of jihadist violence affecting several West African nations.",
-      "body": [
-        "The attack, in the Lake Chad region, comes amid a resurgence of jihadist violence affecting several West African nations."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cm700e9dg8xwo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-26T08:34:20.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cm700e9dg8xwo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-295.svg",
-      "imageCaption": "Обложка рубрики: Boko Haram kills 56 Chad soldiers near Niger border, army says",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-bcd5c6f0fe",
-      "code": "T-308",
-      "category": "tech",
-      "title": "Представлен смартфон-переросток Honor Tablet X10 Note с ёмкой батареей и 7,5-дюймовым экраном",
-      "summary": "Honor решила объединить смартфон и планшет в одном устройстве: Tablet X10 Note получил относительно широкий экран диагональю 7,5 дюйма, но при этом легко помещается в карман. Несмотря на компактные размеры, производитель",
-      "body": [
-        "Honor решила объединить смартфон и планшет в одном устройстве: Tablet X10 Note получил относительно широкий экран диагональю 7,5 дюйма, но при этом легко помещается в карман. Несмотря на компактные размеры, производитель умудрился установить аккумулятор ёмкостью 9000 мА&middot;ч, а также добавить поддержку 5G и защиту от воды и пыли по стандартам IP69K. Источник изображений: Honor"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153138/predstavlen-smartfonpererostok-honor-tablet-x10-note-s-yomkoy-batareey-i-75dyuymovim-ekranom",
-      "publishedAt": "2026-12-26T08:10:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153138/predstavlen-smartfonpererostok-honor-tablet-x10-note-s-yomkoy-batareey-i-75dyuymovim-ekranom"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-308.svg",
-      "imageCaption": "Обложка рубрики: Представлен смартфон-переросток Honor Tablet X10 Note с ёмкой батареей",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-top-f68f028523",
-      "code": "F-963",
-      "category": "facts",
-      "title": "Программисты стали не нужны? Отлично. Давайте уберем еще и менеджеров",
-      "summary": "Помните песенку про прекрасное далеко? Надеюсь, кому-то я сейчас разблокировала воспоминание об этом прекрасном сериале. Я же родилась несколько поздновато, чтобы напевать эту песенку в детстве, зато как раз вовремя, что",
-      "body": [
-        "Помните песенку про прекрасное далеко? Надеюсь, кому-то я сейчас разблокировала воспоминание об этом прекрасном сериале. Я же родилась несколько поздновато, чтобы напевать эту песенку в детстве, зато как раз вовремя, чтобы напевать ее сейчас.",
-        "А вообще, не замечаете иронии? Человечество несколько столетий пыталось избавить само себя от необходимости работать, а теперь, когда у него начало что-то получаться, изо всех сил пытается сохранить за собой возможность эту самую работу работать. Так кто же распределяет путевки в наше прекрасное далеко с круизом по реке Стикс? Почему программистов туда отправляют чуть ли не целыми танкерами, а люди, которые отправляют туда программистов, сами пока никуда не торопятся?",
-        "Менеджеры, родненькие, а вы-то с нами поплывете на этой яхте с веселым названием «автоматизация»?"
-      ],
-      "tags": [
-        "искусственный интеллект",
-        "автоматизация",
-        "менеджмент",
-        "управление разработкой"
-      ],
-      "sourceName": "Хабр Популярное",
-      "sourceUrl": "https://habr.com/ru/articles/1124934/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1124934",
-      "publishedAt": "2026-12-26T07:00:29.000Z",
-      "readMin": 1,
-      "icon": "⚡",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Популярное)",
-          "url": "https://habr.com/ru/articles/1124934/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1124934"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/f-963.svg",
-      "imageCaption": "Обложка рубрики: Программисты стали не нужны? Отлично. Давайте уберем еще и менеджеров",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-8418f330a5",
-      "code": "C-153",
-      "category": "security",
-      "title": "WebRTC Skimmer May Have Stolen 32,000+ Supré Customers’ Credit Card Data",
-      "summary": "Australian fashion retailer Supré has disclosed that more than 32,000 customers may have had their credit card information stolen by threat actors as part of a skimming attack that recently came to light.",
-      "body": [
-        "Australian fashion retailer Supré has disclosed that more than 32,000 customers may have had their credit card information stolen by threat actors as part of a skimming attack that recently came to light.",
-        "According to ABC News, the skimmer was present on the retailer's checkout page from November 10 until December 24, 2026. In a statement shared with Australia's public broadcaster, a"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/webrtc-skimmer-may-have-stolen-32000.html",
-      "publishedAt": "2026-12-26T06:46:11.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/webrtc-skimmer-may-have-stolen-32000.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-153.svg",
-      "imageCaption": "Обложка рубрики: WebRTC Skimmer May Have Stolen 32,000+ Supré Customers’ Credit Card Da",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-9eb223ddc0",
-      "code": "G-241",
-      "category": "games",
-      "title": "Для Warhammer 40,000 и «Ереси Хоруса» анонсировали пластиковую миниатюру титана класса «Гончая»",
-      "summary": "Games Workshop представила пластиковую миниатюру титана-разведчика класса «Гончая», которую можно будет использовать в настольных играх Warhammer: The Horus Heresy и Warhammer 40,000. Новинка может похвастаться впечатляю",
-      "body": [
-        "Games Workshop представила пластиковую миниатюру титана-разведчика класса «Гончая», которую можно будет использовать в настольных играх Warhammer: The Horus Heresy и Warhammer 40,000. Новинка может похвастаться впечатляющей детализацией и размерами.",
-        "Компания Games Workshop приготовила под конец года приятный подарок для фанатов богомашин, которых Адептус Механикус считают наивысшими воплощениями Омниссии.",
-        "Права на изображения принадлежат Games Workshop // Изображение: Официальный сайт сообщества Warhammer – Warhammer-community // https://www.warhammer-community.com/en-gb/articles/lhed7nqy/christmas-day-reveal-the-warhound-titan-now-in-plastic/ Права на изображения принадлежат Games Workshop // Изображение: Официальный сайт сообщества Warhammer – Warhammer-community // https://www.warhammer-community.com/en-gb/articles/lhed7nqy/christmas-day-reveal-the-warhound-titan-now-in-plastic/ Команда сообщила о том, что для настольных игр Warhammer: The Horus Heresy",
-        "Набор «Гончей» отличается невероятной детализацией: куда ни глянь, всюду трубы, поршни и декоративные элементы, включая полностью проработанную кабину, в которой находятся принцепс и два модератора."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/26/dlia-warhammer-40000-i-eresi-xorusa-anonsirovali-plastikovuiu-miniatiuru-titana-klassa-goncaia.html",
-      "publishedAt": "2026-12-26T05:34:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/26/dlia-warhammer-40000-i-eresi-xorusa-anonsirovali-plastikovuiu-miniatiuru-titana-klassa-goncaia.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-241.svg",
-      "imageCaption": "Обложка рубрики: Для Warhammer 40,000 и «Ереси Хоруса» анонсировали пластиковую миниатю",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-d1aa4636a3",
-      "code": "W-288",
-      "category": "world",
-      "title": "Американский военный корабль заметили вблизи берегов Кубы",
-      "summary": "Американский военный корабль заметили вблизи берегов Кубы",
-      "body": [
-        "Американский военный корабль заметили вблизи берегов Кубы. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/26/amerikanskiy-voennyy-korabl-zametili-vblizi-beregov-kuby/",
-      "publishedAt": "2026-12-26T05:28:59.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/26/amerikanskiy-voennyy-korabl-zametili-vblizi-beregov-kuby/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-288.svg",
-      "imageCaption": "Обложка рубрики: Американский военный корабль заметили вблизи берегов Кубы",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-7613df38e1",
-      "code": "W-289",
-      "category": "world",
-      "title": "Минобороны России сделало заявление об ударах по Украине после прекращения перемирия",
-      "summary": "Минобороны России сделало заявление об ударах по Украине после прекращения перемирия",
-      "body": [
-        "Минобороны России сделало заявление об ударах по Украине после прекращения перемирия. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/26/minoborony-rossii-sdelalo-zayavlenie-ob-udarah-po-ukraine-posle-prekrascheniya-peremiriya/",
-      "publishedAt": "2026-12-26T05:21:49.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/26/minoborony-rossii-sdelalo-zayavlenie-ob-udarah-po-ukraine-posle-prekrascheniya-peremiriya/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-289.svg",
-      "imageCaption": "Обложка рубрики: Минобороны России сделало заявление об ударах по Украине после прекращ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-3e2503e2a1",
-      "code": "W-290",
-      "category": "world",
-      "title": "В США назвали условие для мира на Украине",
-      "summary": "В США назвали условие для мира на Украине",
-      "body": [
-        "В США назвали условие для мира на Украине. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/26/v-ssha-nazvali-uslovie-dlya-mira-na-ukraine/",
-      "publishedAt": "2026-12-26T05:18:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/26/v-ssha-nazvali-uslovie-dlya-mira-na-ukraine/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-290.svg",
-      "imageCaption": "Обложка рубрики: В США назвали условие для мира на Украине",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-80e099f800",
-      "code": "W-287",
-      "category": "world",
-      "title": "Минздрав России предложил скорректировать порядок выдачи больничного. Что изменится?",
-      "summary": "Минздрав России предложил скорректировать порядок выдачи больничного. Что изменится?",
-      "body": [
-        "Минздрав России предложил скорректировать порядок выдачи больничного. Что изменится?. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/26/long-minzdrav-rossii-predlozhil-izmenit-poryadok-vydachi-bolnichnogo-chto-izmenitsya/",
-      "publishedAt": "2026-12-26T05:17:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/26/long-minzdrav-rossii-predlozhil-izmenit-poryadok-vydachi-bolnichnogo-chto-izmenitsya/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-287.svg",
-      "imageCaption": "Обложка рубрики: Минздрав России предложил скорректировать порядок выдачи больничного. ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-0acec4470e",
-      "code": "W-296",
-      "category": "world",
-      "title": "Japan's defence minister admits failures over soldier's death",
-      "summary": "The case of a young soldier allegedly beaten to death during a training session has shocked Japan.",
-      "body": [
-        "The case of a young soldier allegedly beaten to death during a training session has shocked Japan."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cwy88y54lv9jo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-26T05:10:00.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cwy88y54lv9jo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-296.svg",
-      "imageCaption": "Обложка рубрики: Japan's defence minister admits failures over soldier's death",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-aa4bc32ce4",
-      "code": "C-143",
-      "category": "security",
-      "title": "У вас почта на SpaceWeb? Срочно смените пароли. Хакеры уже добрались до их хешей",
-      "summary": "Российский хостинг подтвердил кибератаку и начал принудительный сброс паролей клиентов.",
-      "body": [
-        "Российский хостинг подтвердил кибератаку и начал принудительный сброс паролей клиентов."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585939.php",
-      "publishedAt": "2026-12-26T05:07:00.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585939.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-143.svg",
-      "imageCaption": "Обложка рубрики: У вас почта на SpaceWeb? Срочно смените пароли. Хакеры уже добрались д",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-nasa-797185efe7",
-      "code": "S-066",
-      "category": "science",
-      "title": "APOD: 2026 December 26 – Starry Night by Jean-François Millet",
-      "summary": "APOD: 2026 December 26 –…",
-      "body": [
-        "APOD: 2026 December 26 –…",
-        "Astronomy Picture of the Day",
-        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
-        "Starry Night by Jean-François Millet"
-      ],
-      "tags": [
-        "APOD"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://science.nasa.gov/image-article/apod-2026-december-26-starry-night-by-jean-francois-millet/",
-      "publishedAt": "2026-12-26T05:05:00.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://science.nasa.gov/image-article/apod-2026-december-26-starry-night-by-jean-francois-millet/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-066.svg",
-      "imageCaption": "Обложка рубрики: APOD: 2026 December 26 – Starry Night by Jean-François Millet",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-news-e8f5f9b12f",
-      "code": "T-296",
-      "category": "tech",
-      "title": "Выпуск обновления дистрибутива для одноплатных ПК DietPi 10.10",
-      "summary": "Состоялся выпуск проекта дистрибутива DietPi 10.10 для одноплатных ПК на базе архитектур ARM и RISC‑V, таких как Raspberry Pi, Orange Pi, NanoPi, BananaPi, BeagleBone Black, Rock64, Rock Pi, Quartz64, Pine64, Asus Tinker",
-      "body": [
-        "Состоялся выпуск проекта дистрибутива DietPi 10.10 для одноплатных ПК на базе архитектур ARM и RISC‑V, таких как Raspberry Pi, Orange Pi, NanoPi, BananaPi, BeagleBone Black, Rock64, Rock Pi, Quartz64, Pine64, Asus Tinker, Odroid и VisionFive 2. Версия проекта DietPi 9.0 вышла в январе 2024 года. Сборку DietPi 10.0 представили в январе 2026 года.",
-        "Дистрибутив DietPi построен на пакетной базе Debian и доступен в сборках для более чем 50 плат."
-      ],
-      "tags": [
-        "dietpi"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1125158/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125158",
-      "publishedAt": "2026-12-26T04:57:49.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1125158/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125158"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-296.svg",
-      "imageCaption": "Обложка рубрики: Выпуск обновления дистрибутива для одноплатных ПК DietPi 10.10",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-037f4de68d",
-      "code": "C-144",
-      "category": "security",
-      "title": "Руль остался, водитель исчез бесследно. Uber запускает конвейер роботакси для армии из 35 тысяч машин",
-      "summary": "Учили город, копили стаж? Сочувствуем.",
-      "body": [
-        "Учили город, копили стаж? Сочувствуем."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585929.php",
-      "publishedAt": "2026-12-26T04:31:04.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585929.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-144.svg",
-      "imageCaption": "Обложка рубрики: Руль остался, водитель исчез бесследно. Uber запускает конвейер робота",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-1d20d39ba9",
-      "code": "T-297",
-      "category": "tech",
-      "title": "АЦП своими руками: преобразуем напряжение во временной интервал с помощью ПЛИС",
-      "summary": "Была у меня микросхема ПЛИС очень дешёвая, для очень дешёвого устройства. Нужно было измерять напряжения, а у дешёвых ПЛИС, увы нет встроенных АЦП, а закладывать в девайс микросхему в четверть цены вычислителя как то про",
-      "body": [
-        "Была у меня микросхема ПЛИС очень дешёвая, для очень дешёвого устройства. Нужно было измерять напряжения, а у дешёвых ПЛИС, увы нет встроенных АЦП, а закладывать в девайс микросхему в четверть цены вычислителя как то противоречило концепту дешёвого девайса.",
-        "Поэтому АЦП был построен на компараторе с конденсатором."
-      ],
-      "tags": [
-        "Слономышь",
-        "АЦП на транзисторах",
-        "АЦП на компараторе",
-        "Преобразование напряжения"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/860926/?utm_source=habrahabr&utm_medium=rss&utm_campaign=860926",
-      "publishedAt": "2026-12-26T04:30:19.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/860926/?utm_source=habrahabr&utm_medium=rss&utm_campaign=860926"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-297.svg",
-      "imageCaption": "Обложка рубрики: АЦП своими руками: преобразуем напряжение во временной интервал с помо",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-38ff07ff7b",
-      "code": "T-298",
-      "category": "tech",
-      "title": "Пять инженеров, больше трёхсот серверов и нулевой бюджет: зачем мы пустили ИИ к серверам",
-      "summary": "За год мы прошли от подсказок в чате до ИИ-агента, который сам работает на боевых серверах. Рассказываю, какие задачи мы ему поручили, где он ошибался и какие решения остались за инженерами.",
-      "body": [
-        "За год мы прошли от подсказок в чате до ИИ-агента, который сам работает на боевых серверах. Рассказываю, какие задачи мы ему поручили, где он ошибался и какие решения остались за инженерами."
-      ],
-      "tags": [
-        "ИИ-агенты",
-        "системное администрировани",
-        "Linux",
-        "Claude Code"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1125398/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125398",
-      "publishedAt": "2026-12-26T03:45:51.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1125398/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1125398"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-298.svg",
-      "imageCaption": "Обложка рубрики: Пять инженеров, больше трёхсот серверов и нулевой бюджет: зачем мы пус",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-c5f7df116a",
-      "code": "C-145",
-      "category": "security",
-      "title": "Сын играл с телефоном? Суд не поверил: за звёзды в Telegram женщине назначили восемь лет колонии",
-      "summary": "Функция поддержки авторов каналов оказалась в центре дела о финансировании терроризма.",
-      "body": [
-        "Функция поддержки авторов каналов оказалась в центре дела о финансировании терроризма."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/585938.php",
-      "publishedAt": "2026-12-26T03:33:15.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/585938.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-145.svg",
-      "imageCaption": "Обложка рубрики: Сын играл с телефоном? Суд не поверил: за звёзды в Telegram женщине на",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-d918ca7f1d",
-      "code": "G-243",
-      "category": "games",
-      "title": "Анонсировали фанатский ремейк MMORPG Warhammer Online: Age of Reckoning — вышел трейлер War Legacy",
-      "summary": "Поклонники хотят вернуть любимый проект.",
-      "body": [
-        "Поклонники хотят вернуть любимый проект.",
-        "В конце декабря автор YouTube-канала Hazmy опубликовал дебютный тизер-трейлер масштабного проекта «War Legacy». Его создатели планируют воссоздать с нуля закрытую MMORPG Warhammer Online: Age of Reckoning.",
-        "Hazmy объяснил, что они не стремятся сделать новую MMORPG или предложить свежий взгляд на Warhammer Online: Age of Reckoning. У них иная цель — просто хотят вернуться в любимую игру:",
-        "Мы хотим снова играть в ту самую оригинальную версию игры. Когда вы входите в игру, должно создаваться впечатление, что она только что возобновила работу, и вы продолжаете играть за своего персонажа с того места, где остановились перед закрытием серверов."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/26/anonsirovali-fanatskii-remeik-mmorpg-warhammer-online-age-of-reckoning-vysel-treiler-war-legacy.html",
-      "publishedAt": "2026-12-26T03:02:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/26/anonsirovali-fanatskii-remeik-mmorpg-warhammer-online-age-of-reckoning-vysel-treiler-war-legacy.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-26",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-243.svg",
-      "imageCaption": "Обложка рубрики: Анонсировали фанатский ремейк MMORPG Warhammer Online: Age of Reckonin",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
     },
     {
       "id": "s301-voyager-1-one-light-day",
