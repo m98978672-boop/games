@@ -100064,6 +100064,7 @@ Config.SaveInterval = 45
 Config.DailyReward = 150
 Config.AllowStudioDataStore = false
 Config.DataStoreName = "CargoTycoon_Profile_v2"
+Config.CampaignSeconds = 3600
 
 Config.Raw = {
 	wood = { Name = "Дерево", Price = 7, Color = Color3.fromRGB(184, 135, 88), City = "forest" },
@@ -100072,6 +100073,7 @@ Config.Raw = {
 }
 Config.RawOrder = { "wood", "steel", "plastic" }
 Config.CityNames = { hub = "Центральный", forest = "Лесной", steel = "Стальград", port = "Портовый", sun = "Солнечный", east = "Восточный" }
+Config.CityOrder = { "hub", "forest", "steel", "port", "sun", "east" }
 Config.Products = {
 	crates = { Name = "Ящики", Recipe = { wood = 2, plastic = 1 }, Time = 6, Price = 55, Color = Color3.fromRGB(255, 179, 71) },
 	furniture = { Name = "Мебель", Recipe = { wood = 3, steel = 2 }, Time = 10, Price = 125, Color = Color3.fromRGB(136, 181, 218) },
@@ -100100,6 +100102,22 @@ Config.Tech = {
 Config.TechById = {}
 for _, tech in ipairs(Config.Tech) do Config.TechById[tech.Id] = tech end
 
+Config.Chapters = {
+	{ Name = "Первый рейс", Subtitle = "Ящики уже на складе. Отправь их в Центральный.", Reward = 180, Goals = { { Type = "deliver", Target = 2, City = "hub", Label = "Доставь 2 заказа в Центральный" }, { Type = "produce", Target = 3, Label = "Произведи 3 товара" } } },
+	{ Name = "Склад и сырьё", Subtitle = "Расширь склад и наладь поставки.", Reward = 260, Goals = { { Type = "tech", Id = "warehouse1", Label = "Купи «Склад I»" }, { Type = "supply", Target = 2, Label = "Получи 2 поставки сырья" }, { Type = "produce", Target = 6, Label = "Произведи 6 товаров" } } },
+	{ Name = "Новый маршрут", Subtitle = "Лесной и Стальград ждут твои грузы.", Reward = 420, Goals = { { Type = "deliver", Target = 3, City = "forest", Label = "Доставь 3 заказа в Лесной" }, { Type = "deliver", Target = 2, City = "steel", Label = "Доставь 2 заказа в Стальград" }, { Type = "tech", Id = "fleet2", Label = "Купи второй грузовик" } } },
+	{ Name = "Мебельный цех", Subtitle = "Открой мебель и отправь её в Солнечный.", Reward = 520, Goals = { { Type = "tech", Id = "furniture", Label = "Открой линию мебели" }, { Type = "produce", Product = "furniture", Target = 5, Label = "Произведи 5 единиц мебели" }, { Type = "deliver", Target = 3, City = "sun", Label = "Доставь 3 заказа в Солнечный" } } },
+	{ Name = "Портовый контракт", Subtitle = "Наладь пластик и большие поставки.", Reward = 650, Goals = { { Type = "deliver", Target = 4, City = "port", Label = "Доставь 4 заказа в Портовый" }, { Type = "supply", Target = 3, Label = "Получи 3 поставки сырья" }, { Type = "tech", Id = "capacity1", Label = "Купи большой кузов" } } },
+	{ Name = "Электроника", Subtitle = "Новый продукт открывает дорогие контракты.", Reward = 780, Goals = { { Type = "tech", Id = "electronics", Label = "Открой электронику" }, { Type = "produce", Product = "electronics", Target = 4, Label = "Произведи 4 единицы электроники" }, { Type = "deliver", Target = 3, City = "hub", Label = "Доставь 3 заказа в Центральный" } } },
+	{ Name = "Автоматизация", Subtitle = "Пусть линии работают, пока грузовики в пути.", Reward = 900, Goals = { { Type = "tech", Id = "automation", Label = "Купи автопроизводство" }, { Type = "produce", Target = 12, Label = "Произведи 12 товаров" }, { Type = "deliver", Target = 4, Label = "Доставь 4 интернет-заказа" } } },
+	{ Name = "Третий грузовик", Subtitle = "Три рейса одновременно — три источника дохода.", Reward = 1050, Goals = { { Type = "tech", Id = "fleet3", Label = "Купи третий грузовик" }, { Type = "deliver", Target = 5, Label = "Доставь 5 интернет-заказов" }, { Type = "tech", Id = "warehouse2", Label = "Купи «Склад II»" } } },
+	{ Name = "Междугородняя сеть", Subtitle = "Соедини все шесть городов регулярными рейсами.", Reward = 1250, Goals = { { Type = "cities", Target = 6, Label = "Доставь хотя бы по одному заказу во все 6 городов" }, { Type = "deliver", Target = 6, Label = "Доставь 6 интернет-заказов" }, { Type = "tech", Id = "market1", Label = "Купи маркетплейс" } } },
+	{ Name = "Премиум-контракты", Subtitle = "Крупные партии дают большую прибыль.", Reward = 1450, Goals = { { Type = "tech", Id = "contracts", Label = "Открой премиум-контракты" }, { Type = "deliver", Target = 5, Label = "Доставь 5 интернет-заказов" }, { Type = "produce", Target = 15, Label = "Произведи 15 товаров" } } },
+	{ Name = "Логистический штаб", Subtitle = "Собери финальную инфраструктуру компании.", Reward = 1800, Goals = { { Type = "tech", Id = "expansion", Label = "Расширь базу" }, { Type = "tech", Id = "logistics", Label = "Построй логистический штаб" }, { Type = "deliver", Target = 6, Label = "Доставь 6 интернет-заказов" } } },
+	{ Name = "Большой финал", Subtitle = "Последняя серия рейсов и итог компании.", Reward = 3000, Goals = { { Type = "deliver", Target = 8, Label = "Доставь 8 интернет-заказов" }, { Type = "produce", Target = 20, Label = "Произведи 20 товаров" }, { Type = "time", Target = 3600, Label = "Проведи в активной игре не меньше 60 минут" } } },
+}
+
+-- Совместимость со старыми сохранениями; в новом интерфейсе используется кампания.
 Config.Goals = {
 	{ Id = "produce", Name = "Первый выпуск", Description = "Произведи 5 товаров.", Stat = "produced", Target = 5, Reward = 120, XP = 15 },
 	{ Id = "office", Name = "Офис открыт", Description = "Продай 3 товара в офисе.", Stat = "officeSold", Target = 3, Reward = 150, XP = 20 },
@@ -100263,6 +100281,7 @@ function Rules.tickProduction(profile, dt, config)
 					line.queue -= 1
 					profile.goods[product] += 1
 					profile.stats.produced += 1
+					profile.stats.byProduct[product] = (profile.stats.byProduct[product] or 0) + 1
 					completed[#completed + 1] = product
 				end
 				if line.queue == 0 then line.progress = 0 end
@@ -100310,10 +100329,12 @@ function Rules.canSupply(profile, resource, quantity, incoming, config)
 	return true, cost
 end
 
-function Rules.order(profile, index, seed, now, market, config)
+function Rules.order(profile, index, seed, now, market, config, forcedCity)
 	local product = config.ProductOrder[(index - 1) % #config.ProductOrder + 1]
+	if not Rules.productUnlocked(profile, product) then product = "crates" end
 	local entry = config.Products[product]
 	local quantity = 2 + ((seed + index * 3) % 4)
+	if profile.chapter == 1 then quantity = 2 end
 	if Rules.has(profile, "contracts") and index == 3 then quantity += 3 end
 	local multiplier = 1.28 + ((seed + index) % 4) * 0.07
 	if Rules.has(profile, "market1") then multiplier += 0.10 end
@@ -100321,7 +100342,7 @@ function Rules.order(profile, index, seed, now, market, config)
 	if market and market.hot == product then multiplier += 0.10 end
 	if Rules.has(profile, "logistics") then multiplier *= 1.15 end
 	local gross = math.floor(entry.Price * quantity * multiplier + 0.5)
-	local cities = { "hub", "forest", "steel", "port", "sun", "east" }; local city = index == 1 and "hub" or cities[(seed + index) % #cities + 1]
+	local cities = config.CityOrder; local city = if type(forcedCity) == "string" and config.CityNames[forcedCity] then forcedCity elseif index == 1 and (profile.chapter or 1) == 1 then "hub" else cities[(seed + index) % #cities + 1]
 	return { id = tostring(seed) .. "_" .. tostring(index), city = city, product = product, quantity = quantity, price = gross - 20, multiplier = multiplier, expires = now + config.OrderTTL, premium = index == 3 and Rules.has(profile, "contracts") }
 end
 
@@ -100344,11 +100365,55 @@ function Rules.completeOrder(profile, order)
 	profile.money += order.price
 	profile.stats.onlineDelivered += 1
 	profile.stats.shippedUnits += order.quantity
+	if type(order.city) == "string" then profile.stats.cities[order.city] = (profile.stats.cities[order.city] or 0) + 1 end
 	profile.rep += 8 + order.quantity * 2
 end
 
-function Rules.goalProgress(profile, goal)
-	return math.min(profile.stats[goal.Stat] or 0, goal.Target)
+function Rules.chapterCounters(profile, config)
+	local stats = profile.stats or {}; local base = profile.chapterStart or {}
+	local byProduct, cities = {}, {}
+	for _, id in ipairs(config.ProductOrder) do byProduct[id] = math.max(0, ((stats.byProduct or {})[id] or 0) - ((base.byProduct or {})[id] or 0)) end
+	for _, id in ipairs(config.CityOrder) do cities[id] = math.max(0, ((stats.cities or {})[id] or 0) - ((base.cities or {})[id] or 0)) end
+	return { produced = math.max(0, (stats.produced or 0) - (base.produced or 0)), supplied = math.max(0, (stats.supplyReceived or 0) - (base.supplyReceived or 0)), delivered = math.max(0, (stats.onlineDelivered or 0) - (base.onlineDelivered or 0)), byProduct = byProduct, cities = cities }
+end
+
+function Rules.goalProgress(profile, goal, config)
+	if goal.Stat then return math.min((profile.stats[goal.Stat] or 0), goal.Target) end
+	local counters = Rules.chapterCounters(profile, config)
+	local value = 0
+	if goal.Type == "tech" then value = if Rules.has(profile, goal.Id) then 1 else 0
+	elseif goal.Type == "time" then value = profile.playTime or 0
+	elseif goal.Type == "cities" then
+		for _, id in ipairs(config.CityOrder) do if ((profile.stats.cities or {})[id] or 0) > 0 then value += 1 end end
+	elseif goal.Type == "deliver" then value = if goal.City then counters.cities[goal.City] or 0 else counters.delivered
+	elseif goal.Type == "produce" then value = if goal.Product then counters.byProduct[goal.Product] or 0 else counters.produced
+	elseif goal.Type == "supply" then value = counters.supplied end
+	return math.min(value, goal.Target or 1)
+end
+
+function Rules.chapterReady(profile, config)
+	local chapter = config.Chapters[profile.chapter or 1]
+	if not chapter then return false end
+	for _, goal in ipairs(chapter.Goals) do if Rules.goalProgress(profile, goal, config) < (goal.Target or 1) then return false end end
+	return true
+end
+
+function Rules.captureChapter(profile)
+	return { produced = profile.stats.produced, supplyReceived = profile.stats.supplyReceived, onlineDelivered = profile.stats.onlineDelivered, byProduct = Rules.copy(profile.stats.byProduct), cities = Rules.copy(profile.stats.cities) }
+end
+
+function Rules.tickCampaign(profile, dt, config)
+	if profile.finished then return false, profile.chapter end
+	profile.playTime = math.min(config.CampaignSeconds, (profile.playTime or 0) + math.max(0, finite(dt, 0)))
+	local advanced = false
+	while not profile.finished and Rules.chapterReady(profile, config) do
+		local current = config.Chapters[profile.chapter]
+		profile.money += current.Reward; profile.rep += 40; advanced = true
+		if profile.chapter == #config.Chapters then profile.finished = true; break end
+		profile.chapter += 1
+		profile.chapterStart = Rules.captureChapter(profile)
+	end
+	return advanced, profile.chapter
 end
 
 function Rules.claimGoal(profile, id, config)
@@ -100408,6 +100473,7 @@ function Rules.sanitizeProfile(raw, config)
 	local profile = {
 		money = Rules.integer(source.money, 0, 100000000, config.StartMoney), rep = Rules.integer(source.rep, 0, 100000000, 0),
 		tech = tech, raw = {}, goods = {}, production = {}, stats = {}, goalsClaimed = {}, daily = if type(source.daily) == "string" then source.daily else "",
+		chapter = Rules.integer(source.chapter, 1, #config.Chapters, 1), playTime = math.clamp(finite(source.playTime, 0), 0, config.CampaignSeconds), finished = false,
 		settings = { autoProduction = type(source.settings) == "table" and source.settings.autoProduction == true or false, autoSupply = type(source.settings) == "table" and source.settings.autoSupply == true or false },
 	}
 	local rawCap, goodsCap = Rules.capacities(profile, config)
@@ -100421,6 +100487,19 @@ function Rules.sanitizeProfile(raw, config)
 	for _, key in ipairs({ "produced", "officeSold", "supplyReceived", "onlineDelivered", "shippedUnits", "upgrades" }) do
 		profile.stats[key] = Rules.integer(type(source.stats) == "table" and source.stats[key] or nil, 0, 100000000, 0)
 	end
+	profile.stats.byProduct = {}; profile.stats.cities = {}
+	for _, id in ipairs(config.ProductOrder) do profile.stats.byProduct[id] = Rules.integer(type(source.stats) == "table" and type(source.stats.byProduct) == "table" and source.stats.byProduct[id] or nil, 0, 100000000, 0) end
+	for _, id in ipairs(config.CityOrder) do profile.stats.cities[id] = Rules.integer(type(source.stats) == "table" and type(source.stats.cities) == "table" and source.stats.cities[id] or nil, 0, 100000000, 0) end
+	profile.chapterStart = { produced = 0, supplyReceived = 0, onlineDelivered = 0, byProduct = {}, cities = {} }
+	for _, id in ipairs(config.ProductOrder) do profile.chapterStart.byProduct[id] = 0 end
+	for _, id in ipairs(config.CityOrder) do profile.chapterStart.cities[id] = 0 end
+	if type(source.chapterStart) == "table" then
+		local base = source.chapterStart
+		for _, key in ipairs({ "produced", "supplyReceived", "onlineDelivered" }) do profile.chapterStart[key] = Rules.integer(base[key], 0, profile.stats[key], 0) end
+		for _, id in ipairs(config.ProductOrder) do profile.chapterStart.byProduct[id] = Rules.integer(type(base.byProduct) == "table" and base.byProduct[id] or nil, 0, profile.stats.byProduct[id], 0) end
+		for _, id in ipairs(config.CityOrder) do profile.chapterStart.cities[id] = Rules.integer(type(base.cities) == "table" and base.cities[id] or nil, 0, profile.stats.cities[id], 0) end
+	end
+	if source.finished == true and profile.chapter == #config.Chapters and profile.playTime >= config.CampaignSeconds and Rules.chapterReady(profile, config) then profile.finished = true end
 	if type(source.goalsClaimed) == "table" then
 		for _, goal in ipairs(config.Goals) do if source.goalsClaimed[goal.Id] == true then profile.goalsClaimed[goal.Id] = true end end
 	end
@@ -100922,7 +101001,7 @@ local function snapshot(player)
 		local status = if not truck.owned then "locked" elseif truck.job then truck.job.kind .. "_" .. truck.job.phase elseif truck.seat and truck.seat.Occupant then "manual" else "idle"
 		trucks[#trucks + 1] = { id = truck.id, owned = truck.owned, status = status, job = if truck.job then { kind = truck.job.kind, phase = truck.job.phase, city = truck.job.city, resource = truck.job.resource, amount = truck.job.amount, product = truck.job.order and truck.job.order.product or nil, quantity = truck.job.order and truck.job.order.quantity or nil } else nil }
 	end
-	stateEvent:FireClient(player, { ready = p.ready, plot = p.plot.id, money = p.profile.money, rep = p.profile.rep, level = Rules.level(p.profile.rep), raw = p.profile.raw, goods = p.profile.goods, rawCap = rawCap, goodsCap = goodsCap, tech = p.profile.tech, production = p.profile.production, stats = p.profile.stats, goalsClaimed = p.profile.goalsClaimed, settings = p.profile.settings, dailyClaimed = p.profile.daily == Rules.dailyKey(os.time()), orders = p.orders, orderRefresh = p.orderRefresh, market = market, trucks = trucks })
+	stateEvent:FireClient(player, { ready = p.ready, plot = p.plot.id, money = p.profile.money, rep = p.profile.rep, level = Rules.level(p.profile.rep), raw = p.profile.raw, goods = p.profile.goods, rawCap = rawCap, goodsCap = goodsCap, tech = p.profile.tech, production = p.profile.production, stats = p.profile.stats, goalsClaimed = p.profile.goalsClaimed, chapter = p.profile.chapter, chapterStart = p.profile.chapterStart, playTime = p.profile.playTime, finished = p.profile.finished, active = p.active, settings = p.profile.settings, dailyClaimed = p.profile.daily == Rules.dailyKey(os.time()), orders = p.orders, orderRefresh = p.orderRefresh, market = market, trucks = trucks })
 end
 
 local function saveProfile(p)
@@ -100946,7 +101025,7 @@ local function scheduleSave(p)
 end
 
 local function loadProfile(p)
-	if not store then p.ready = true; return end
+	if not store then p.ready = true; snapshot(p.player); return end
 	local success, data = false, nil
 	for attempt = 1, 3 do
 		local ok, result = pcall(function() return store:GetAsync("p_" .. tostring(p.player.UserId)) end)
@@ -100970,12 +101049,50 @@ local function teleport(player, position)
 	root.CFrame = CFrame.new(vector(position))
 end
 
+local function orderCity(p, index, used)
+	local chapter = Config.Chapters[p.profile.chapter]
+	if chapter then
+		for _, goal in ipairs(chapter.Goals) do
+			if goal.Type == "deliver" and goal.City and not used[goal.City] and Rules.goalProgress(p.profile, goal, Config) < (goal.Target or 1) then return goal.City end
+		end
+		for _, goal in ipairs(chapter.Goals) do
+			if goal.Type == "cities" then
+				for _, city in ipairs(Config.CityOrder) do if (p.profile.stats.cities[city] or 0) == 0 and not used[city] then return city end end
+			end
+		end
+	end
+	if p.profile.chapter == 1 and index == 1 and not used.hub then return "hub" end
+	for offset = 0, #Config.CityOrder - 1 do
+		local city = Config.CityOrder[(p.orderGeneration + index + offset - 1) % #Config.CityOrder + 1]
+		if not used[city] then return city end
+	end
+	return Config.CityOrder[(p.orderGeneration + index - 1) % #Config.CityOrder + 1]
+end
+
+local function newOrder(p, index, used)
+	local city = orderCity(p, index, used); used[city] = true
+	local seed = math.floor(now()) + p.plot.id * 1000 + p.orderGeneration * 17
+	return Rules.order(p.profile, index, seed, now(), market, Config, city)
+end
+
 refreshOrders = function(p)
 	p.orderGeneration += 1
 	p.orders = {}
-	local seed = math.floor(now()) + p.plot.id * 1000 + p.orderGeneration * 17
-	for index = 1, 3 do p.orders[index] = Rules.order(p.profile, index, seed, now(), market, Config) end
+	local used = {}
+	for index = 1, 3 do p.orders[index] = newOrder(p, index, used) end
 	p.orderRefresh = now() + Config.OrderRefresh
+end
+
+local function replaceOrder(p, orderId)
+	for index, order in ipairs(p.orders) do
+		if order.id == orderId then
+			p.orderGeneration += 1
+			local used = {}
+			for otherIndex, entry in ipairs(p.orders) do if otherIndex ~= index then used[entry.city] = true end end
+			p.orders[index] = newOrder(p, index, used)
+			break
+		end
+	end
 end
 
 local function freeTruck(p)
@@ -101036,6 +101153,7 @@ local function shipOrder(p, orderId)
 	if not truck then toast(p.player, "Нет свободного грузовика. Дождись рейса или купи второй.", "warning"); return end
 	Rules.reserveOrder(p.profile, order)
 	startJob(p, truck, "online", { order = order })
+	replaceOrder(p, order.id)
 	dirty(p); scheduleSave(p); snapshot(p.player)
 	toast(p.player, "Заказ отправлен: " .. Config.Products[order.product].Name .. " ×" .. tostring(order.quantity), "success")
 end
@@ -101160,6 +101278,10 @@ local function onAction(player, name, data)
 	local p = states[player]
 	if not p or type(name) ~= "string" then return end
 	if name == "Sync" then if not rateLimited(p, name, 1) then snapshot(player) end; return end
+	if name == "Activity" then
+		if type(data) == "table" and type(data.active) == "boolean" and p.active ~= data.active then p.active = data.active; snapshot(player) end
+		return
+	end
 	if not p.ready then return end
 	if name == "Produce" then
 		if rateLimited(p, name, 0.2) or type(data) ~= "table" then return end
@@ -101228,7 +101350,7 @@ local function onPlayer(player)
 	if not plot then player:Kick("Все базы заняты."); return end
 	usedPlots[plot.id] = true
 	local plotModel = world.Plots:FindFirstChild("Plot" .. tostring(plot.id))
-	local p = { player = player, plot = plot, plotModel = plotModel, profile = Rules.sanitizeProfile(nil, Config), ready = false, canSave = true, dirty = false, saving = false, saveScheduled = false, lastAction = {}, orders = {}, orderRefresh = 0, orderGeneration = 0, trucks = {} }
+	local p = { player = player, plot = plot, plotModel = plotModel, profile = Rules.sanitizeProfile(nil, Config), ready = false, active = true, canSave = true, dirty = false, saving = false, saveScheduled = false, lastAction = {}, orders = {}, orderRefresh = 0, orderGeneration = 0, trucks = {} }
 	states[player] = p
 	for index = 1, 3 do
 		local model = plotModel and plotModel:FindFirstChild("Truck" .. tostring(index), true)
@@ -101278,34 +101400,43 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	for player, p in pairs(states) do
 		if p.ready then
-			local completed = Rules.tickProduction(p.profile, dt, Config)
-			if #completed > 0 then dirty(p); scheduleSave(p); fxEvent:FireClient(player, "Produced", { products = completed }) end
-			if t >= p.orderRefresh then refreshOrders(p) end
-			for _, truck in ipairs(p.trucks) do
-				if truck.job then
-					local job = truck.job
-					if job.phase == "loading" then
-						job.wait -= dt
-						if job.wait <= 0 then completeOutbound(p, truck) end
-					else
-						local position, arrived = Rules.advanceRoute(job, dt, Rules.truckSpeed(p.profile, Config))
-						if position then
-							local nextPoint = job.path[math.min(job.segment + 1, #job.path)]
-							orientTruck(truck, vector(position), nextPoint)
+			if p.active then
+				local previousSecond = math.floor(p.profile.playTime)
+				local completed = Rules.tickProduction(p.profile, dt, Config)
+				if #completed > 0 then dirty(p); scheduleSave(p); fxEvent:FireClient(player, "Produced", { products = completed }) end
+				local advanced, chapter = Rules.tickCampaign(p.profile, math.min(dt, 1), Config)
+				if math.floor(p.profile.playTime) ~= previousSecond then dirty(p) end
+				if advanced then
+					local message = if p.profile.finished then "Кампания пройдена! Можно продолжать свободную игру." else "Глава " .. tostring(chapter) .. ": " .. Config.Chapters[chapter].Name
+					toast(player, message, "success"); fxEvent:FireClient(player, "Upgrade", { chapter = chapter }); dirty(p); scheduleSave(p); setStats(player, p.profile); refreshOrders(p); snapshot(player)
+				end
+				for _, truck in ipairs(p.trucks) do
+					if truck.job then
+						local job = truck.job
+						if job.phase == "loading" then
+							job.wait -= dt
+							if job.wait <= 0 then completeOutbound(p, truck) end
+						else
+							local position, arrived = Rules.advanceRoute(job, dt, Rules.truckSpeed(p.profile, Config))
+							if position then
+								local nextPoint = job.path[math.min(job.segment + 1, #job.path)]
+								orientTruck(truck, vector(position), nextPoint)
+							end
+							if arrived then
+								if job.phase == "out" then job.phase = "loading"; job.wait = Config.LoadTime else completeReturn(p, truck) end
+							end
 						end
-						if arrived then
-							if job.phase == "out" then job.phase = "loading"; job.wait = Config.LoadTime else completeReturn(p, truck) end
-						end
-					end
-				else driveTruck(p, truck, dt) end
+					else driveTruck(p, truck, dt) end
+				end
 			end
+			if t >= p.orderRefresh then refreshOrders(p) end
 		end
 	end
 	autoTimer += dt
 	if autoTimer >= 5 then
 		autoTimer = 0
 		for _, p in pairs(states) do
-			if p.ready and p.profile.settings.autoSupply and Rules.has(p.profile, "autoSupply") then
+			if p.ready and p.active and p.profile.settings.autoSupply and Rules.has(p.profile, "autoSupply") then
 				for _, resource in ipairs(Config.RawOrder) do
 					if p.profile.raw[resource] < 8 then
 						local pending = false
@@ -101340,7 +101471,7 @@ local function shutdownSave()
 end
 
 game:BindToClose(shutdownSave)
-print("[CargoTycoon] Логистика готова: 4 базы, 3 товара, 16 улучшений, офис и интернет-продажи.")
+print("[CargoTycoon] Логистика 2.0: 4 базы, 6 городов, 12 глав, 60 минут активной игры, 3 товара и 16 улучшений.")
 ]]></ProtectedString>
       </Properties>
     </Item>
@@ -101405,6 +101536,7 @@ local function button(parent, name, value, size, position, color, textColor, tex
 end
 local function money(value) return tostring(math.floor(value or 0)) .. " ₽" end
 local function timeText(seconds) local value = math.max(0, math.ceil(seconds or 0)); return string.format("%02d:%02d", math.floor(value / 60), value % 60) end
+local function activeTimeText(seconds) local value = math.max(0, math.floor(seconds or 0)); return string.format("%02d:%02d", math.floor(value / 60), value % 60) end
 
 local brand = frame(root, "Brand", UDim2.fromOffset(240, 72), UDim2.fromOffset(16, 12), palette.Background, 0.05, 16); stroke(brand, palette.Stroke, 1)
 frame(brand, "Stripe", UDim2.fromOffset(5, 44), UDim2.fromOffset(12, 14), palette.Amber, 0, 3)
@@ -101418,17 +101550,18 @@ local marketFrame = frame(root, "Market", UDim2.fromOffset(220, 72), UDim2.new(1
 local marketTitle = text(marketFrame, "Title", "СПРОС: ЯЩИКИ", UDim2.fromOffset(196, 25), UDim2.fromOffset(12, 8), palette.Amber, 15, true)
 local marketTimer = text(marketFrame, "Timer", "+12% • 02:00", UDim2.fromOffset(196, 20), UDim2.fromOffset(12, 39), palette.Muted, 12, true)
 
-local mission = frame(root, "Mission", UDim2.fromOffset(250, 100), UDim2.fromOffset(16, 94), palette.Background, 0.05, 16); stroke(mission, palette.Stroke, 1)
-text(mission, "Caption", "ТЕКУЩАЯ ЗАДАЧА", UDim2.fromOffset(220, 18), UDim2.fromOffset(14, 8), palette.Muted, 10, true)
-local missionTitle = text(mission, "Title", "Первый выпуск", UDim2.fromOffset(220, 28), UDim2.fromOffset(14, 29), palette.Text, 18, true)
-local missionProgress = text(mission, "Progress", "0 / 5", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 62), palette.Teal, 13, true)
-local inventory = frame(root, "Inventory", UDim2.fromOffset(250, 90), UDim2.fromOffset(16, 204), palette.Background, 0.05, 16); stroke(inventory, palette.Stroke, 1)
+local mission = frame(root, "Mission", UDim2.fromOffset(250, 132), UDim2.fromOffset(16, 94), palette.Background, 0.05, 16); stroke(mission, palette.Stroke, 1)
+text(mission, "Caption", "ГЛАВА 1/12", UDim2.fromOffset(220, 18), UDim2.fromOffset(14, 8), palette.Muted, 10, true)
+local missionTitle = text(mission, "Title", "Первый рейс", UDim2.fromOffset(220, 28), UDim2.fromOffset(14, 29), palette.Text, 18, true)
+local missionProgress = text(mission, "Progress", "0 / 2 целей • +180 ₽", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 62), palette.Teal, 13, true)
+local missionTime = text(mission, "Time", "00:00 / 60:00 • активная игра", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 94), palette.Amber, 12, true)
+local inventory = frame(root, "Inventory", UDim2.fromOffset(250, 90), UDim2.fromOffset(16, 238), palette.Background, 0.05, 16); stroke(inventory, palette.Stroke, 1)
 local rawText = text(inventory, "Raw", "СЫРЬЁ 28/60", UDim2.fromOffset(220, 24), UDim2.fromOffset(14, 12), palette.Text, 15, true)
 local goodsText = text(inventory, "Goods", "ТОВАРЫ 2/30", UDim2.fromOffset(220, 24), UDim2.fromOffset(14, 48), palette.Text, 15, true)
 
 local toolbar = frame(root, "Toolbar", UDim2.fromOffset(760, 62), UDim2.new(0.5, -380, 1, -78), palette.Background, 0.05, 16); stroke(toolbar, palette.Stroke, 1)
 local toolbarButtons = {}
-local toolbarData = { {"office","ОФИС","O"}, {"online","ИНТЕРНЕТ","I"}, {"production","ЛИНИИ","P"}, {"supply","СЫРЬЁ","S"}, {"fleet","ФЛОТ","F"}, {"tech","ПРОКАЧКИ","T"}, {"goals","ЗАДАЧИ","G"}, {"help","ПОМОЩЬ","H"} }
+local toolbarData = { {"office","ОФИС","O"}, {"online","ИНТЕРНЕТ","I"}, {"production","ЛИНИИ","P"}, {"supply","СЫРЬЁ","S"}, {"fleet","ФЛОТ","F"}, {"tech","ПРОКАЧКИ","T"}, {"goals","КАМПАНИЯ","G"}, {"help","ПОМОЩЬ","H"} }
 for index, entry in ipairs(toolbarData) do
 	local item = button(toolbar, entry[1], entry[2], UDim2.fromOffset(86, 42), UDim2.fromOffset(10 + (index - 1) * 94, 10), palette.PanelLight, palette.Text, 11)
 	toolbarButtons[entry[1]] = item
@@ -101549,18 +101682,27 @@ for _, entry in ipairs(Config.Tech) do
 end
 techBuy.Activated:Connect(function() action:FireServer("BuyTech", { id = selectedTech }) end)
 
-local goalsPanel, closeGoals = panel("goals", 700, 470, "ЗАДАЧИ • НАГРАДЫ", "Выполняй задачи, получай деньги и репутацию.")
-local goalRows = {}
-for index, goal in ipairs(Config.Goals) do
-	local row = frame(goalsPanel, goal.Id, UDim2.new(1, -40, 0, 54), UDim2.fromOffset(20, 88 + (index - 1) * 60), palette.PanelLight, 0, 10)
-	local title = text(row, "Title", goal.Name, UDim2.new(1, -150, 0, 22), UDim2.fromOffset(12, 5), palette.Text, 15, true)
-	local detail = text(row, "Detail", goal.Description, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(12, 29), palette.Muted, 11); detail.TextWrapped = true
-	local claim = button(row, "Claim", "+" .. goal.Reward, UDim2.fromOffset(110, 32), UDim2.new(1, -122, 0, 11), palette.Background, palette.Muted, 12); claim.Activated:Connect(function() action:FireServer("ClaimGoal", { id = goal.Id }) end)
-	goalRows[goal.Id] = { title = title, detail = detail, claim = claim }
+local goalsPanel, closeGoals = panel("goals", 700, 570, "КАМПАНИЯ • 12 ГЛАВ", "Цели выполняются автоматически; награда начисляется после главы.")
+local campaignSummary = text(goalsPanel, "CampaignSummary", "Глава 1/12 • Первый рейс", UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, 80), palette.Amber, 16, true)
+local chapterScroll = Instance.new("ScrollingFrame"); chapterScroll.Name = "Chapters"; chapterScroll.Size = UDim2.new(1, -40, 0, 372); chapterScroll.Position = UDim2.fromOffset(20, 114); chapterScroll.BackgroundColor3 = palette.Background; chapterScroll.BackgroundTransparency = 0.1; chapterScroll.BorderSizePixel = 0; chapterScroll.ScrollBarThickness = 6; chapterScroll.CanvasSize = UDim2.fromOffset(0, #Config.Chapters * 116); chapterScroll.Parent = goalsPanel; corner(chapterScroll, 12); stroke(chapterScroll, palette.Stroke, 1)
+local chapterRows = {}
+for index, chapter in ipairs(Config.Chapters) do
+	local row = frame(chapterScroll, "Chapter" .. index, UDim2.new(1, -12, 0, 108), UDim2.fromOffset(6, 6 + (index - 1) * 116), palette.PanelLight, 0, 10)
+	local title = text(row, "Title", tostring(index) .. ". " .. chapter.Name, UDim2.new(1, -115, 0, 23), UDim2.fromOffset(10, 3), palette.Text, 14, true)
+	local reward = text(row, "Reward", "+" .. tostring(chapter.Reward) .. " ₽", UDim2.fromOffset(82, 23), UDim2.new(1, -92, 0, 3), palette.Amber, 12, true, Enum.TextXAlignment.Right)
+	local goals = {}
+	for goalIndex, goal in ipairs(chapter.Goals) do
+		local label = text(row, "Goal" .. goalIndex, goal.Label, UDim2.new(1, -93, 0, 24), UDim2.fromOffset(10, 29 + (goalIndex - 1) * 24), palette.Muted, 12); label.TextWrapped = true
+		local progress = text(row, "Progress" .. goalIndex, "0 / " .. tostring(goal.Target or 1), UDim2.fromOffset(64, 24), UDim2.new(1, -74, 0, 29 + (goalIndex - 1) * 24), palette.Muted, 11, true, Enum.TextXAlignment.Right)
+		goals[goalIndex] = { label = label, progress = progress }
+	end
+	chapterRows[index] = { row = row, title = title, reward = reward, goals = goals }
 end
+local pauseButton = button(goalsPanel, "Pause", "ПАУЗА (Q)", UDim2.fromOffset(140, 36), UDim2.fromOffset(20, 506), palette.Amber, palette.Background, 13)
+local campaignTime = text(goalsPanel, "Time", "00:00 / 60:00", UDim2.new(1, -190, 0, 36), UDim2.fromOffset(170, 506), palette.Teal, 14, true, Enum.TextXAlignment.Right)
 
-local helpPanel, closeHelp = panel("help", 650, 450, "КАК ИГРАТЬ", "Цель: построить логистическую компанию и открыть все 16 улучшений.")
-local helpText = text(helpPanel, "Body", "1. В офисе продавай стартовые ящики или поставь их в очередь на линии.\n2. Закажи сырьё в меню «Сырьё»: грузовик привезёт его со склада поставщика.\n3. Производи ящики, мебель и электронику; сырьё расходуется при постановке в очередь.\n4. В офисе продавай сразу, а в интернете отправляй выгодные заказы грузовиками.\n5. Покупай улучшения: склад, новые линии, второй и третий грузовики, автоматизацию и контракты.\n6. В свободный грузовик можно сесть у парковки: WASD — движение, пробел — выйти.\n\nКлавиши: O — офис, I — интернет, P — линии, S — сырьё, F — флот, T — прокачки, G — задачи, H — помощь.", UDim2.new(1, -40, 0, 330), UDim2.fromOffset(20, 88), palette.Text, 15); helpText.TextWrapped = true; helpText.TextYAlignment = Enum.TextYAlignment.Top
+local helpPanel, closeHelp = panel("help", 650, 450, "КАК ИГРАТЬ", "Цель: пройти 12 глав и построить логистическую компанию.")
+local helpText = text(helpPanel, "Body", "1. В офисе продавай стартовые ящики или поставь их в очередь на линии.\n2. Закажи сырьё в меню «Сырьё»: грузовик привезёт его со склада поставщика.\n3. Производи ящики, мебель и электронику; сырьё расходуется при постановке в очередь.\n4. В офисе продавай сразу, а в интернете отправляй выгодные заказы грузовиками.\n5. Покупай улучшения: склад, новые линии, второй и третий грузовики, автоматизацию и контракты.\n6. В свободный грузовик можно сесть у парковки: WASD — движение, пробел — выйти.\n7. Кампания: 12 глав и минимум 60 минут активной игры. Пауза и потеря фокуса не считаются.\n\nКлавиши: O — офис, I — интернет, P — линии, S — сырьё, F — флот, T — прокачки, G — кампания, Q — пауза, H — помощь.", UDim2.new(1, -40, 0, 330), UDim2.fromOffset(20, 88), palette.Text, 15); helpText.TextWrapped = true; helpText.TextYAlignment = Enum.TextYAlignment.Top
 
 local currentPanel = nil
 local function openPanel(name)
@@ -101571,10 +101713,27 @@ end
 for key, item in pairs(toolbarButtons) do item.Activated:Connect(function() openPanel(key) end) end
 for _, close in ipairs({closeOffice,closeOnline,closeProduction,closeSupply,closeFleet,closeTech,closeGoals,closeHelp}) do close.Activated:Connect(function() openPanel(nil) end) end
 
-local state = { ready = false, plot = 1, money = Config.StartMoney, rep = 0, level = 1, raw = {wood=12,steel=8,plastic=8}, goods = {crates=2,furniture=0,electronics=0}, rawCap = 60, goodsCap = 30, tech = {}, production = {crates={queue=0,progress=0},furniture={queue=0,progress=0},electronics={queue=0,progress=0}}, stats = {produced=0,officeSold=0,supplyReceived=0,onlineDelivered=0,shippedUnits=0,upgrades=0}, goalsClaimed = {}, settings = {autoProduction=false,autoSupply=false}, dailyClaimed = false, orders = {}, orderRefresh = 0, market = {hot="crates",ends=0}, trucks = {} }
+local state = Rules.sanitizeProfile(nil, Config)
+state.ready = false; state.plot = 1; state.level = 1; state.rawCap = Config.RawCapacity; state.goodsCap = Config.GoodsCapacity; state.dailyClaimed = false; state.orders = {}; state.orderRefresh = 0; state.market = {hot="crates",ends=0}; state.trucks = {}; state.active = true
 local compact = false
 local toastToken = 0
 local soundOn = true
+local focused = true
+local paused = false
+local lastViewedChapter = 0
+local refreshUI
+
+local function setActivity()
+	local active = focused and not paused
+	state.active = active
+	action:FireServer("Activity", { active = active })
+	if refreshUI then refreshUI() end
+end
+local function togglePause()
+	paused = not paused
+	setActivity()
+end
+pauseButton.Activated:Connect(togglePause)
 
 local function playSound(name)
 	if not soundOn then return end
@@ -101593,7 +101752,7 @@ local function recipeText(product)
 	return table.concat(parts, " + ")
 end
 
-local function refreshUI()
+refreshUI = function()
 	cashText.Text = money(state.money)
 	levelText.Text = "УРОВЕНЬ " .. tostring(state.level)
 	repText.Text = "РЕПУТАЦИЯ " .. tostring(state.rep) .. " • БАЗА " .. tostring(state.plot)
@@ -101605,9 +101764,18 @@ local function refreshUI()
 	for _, id in ipairs(Config.ProductOrder) do goodsTotal += state.goods[id] or 0 end
 	rawText.Text = "СЫРЬЁ " .. tostring(rawTotal) .. "/" .. tostring(state.rawCap)
 	goodsText.Text = "ТОВАРЫ " .. tostring(goodsTotal) .. "/" .. tostring(state.goodsCap)
-	local activeGoal = nil
-	for _, goal in ipairs(Config.Goals) do if not state.goalsClaimed[goal.Id] then activeGoal = goal; break end end
-	if activeGoal then missionTitle.Text = activeGoal.Name; missionProgress.Text = tostring(math.min(state.stats[activeGoal.Stat] or 0, activeGoal.Target)) .. " / " .. tostring(activeGoal.Target) .. " • +" .. tostring(activeGoal.Reward) .. " ₽" else missionTitle.Text = "Все задачи выполнены"; missionProgress.Text = "Развивай компанию дальше" end
+	local chapter = Config.Chapters[state.chapter] or Config.Chapters[1]
+	local done = 0
+	for _, goal in ipairs(chapter.Goals) do if Rules.goalProgress(state, goal, Config) >= (goal.Target or 1) then done += 1 end end
+	mission.Caption.Text = if state.finished then "КАМПАНИЯ ПРОЙДЕНА" else "ГЛАВА " .. tostring(state.chapter) .. "/" .. tostring(#Config.Chapters)
+	missionTitle.Text = if state.finished then "Логистика: завершено!" else chapter.Name
+	missionProgress.Text = if state.finished then (if compact then "Свободная игра" else "Можно продолжать свободную игру") else tostring(done) .. "/" .. tostring(#chapter.Goals) .. " целей • +" .. tostring(chapter.Reward) .. " ₽"
+	local clock = activeTimeText(state.playTime) .. " / " .. activeTimeText(Config.CampaignSeconds)
+	missionTime.Text = if state.finished then clock .. " • завершено" elseif not state.active then clock .. " • пауза" else clock .. " • активная игра"
+	campaignSummary.Text = if state.finished then "Кампания пройдена • свободная игра" else "Глава " .. tostring(state.chapter) .. "/" .. tostring(#Config.Chapters) .. " • " .. chapter.Name
+	campaignTime.Text = clock .. (if state.finished then " • готово" elseif not state.active then " • пауза" else "")
+	pauseButton.Text = if state.active then "ПАУЗА (Q)" else "ПРОДОЛЖИТЬ (Q)"
+	pauseButton.BackgroundColor3 = if state.active then palette.Amber else palette.Teal
 	for _, product in ipairs(Config.ProductOrder) do
 		local row = officeRows[product]; local stock = state.goods[product] or 0
 		row.info.Text = tostring(stock) .. " шт. • " .. money(Rules.officePrice(state, product, state.market, Config)) .. " за шт."
@@ -101671,11 +101839,21 @@ local function refreshUI()
 		techBuy.TextColor3 = if ok then palette.Background else palette.Muted
 		techBuy.AutoButtonColor = ok
 	end
-	for _, goal in ipairs(Config.Goals) do
-		local row = goalRows[goal.Id]; local progress = Rules.goalProgress(state, goal); local claimed = state.goalsClaimed[goal.Id]
-		row.detail.Text = goal.Description .. "  " .. tostring(progress) .. "/" .. tostring(goal.Target)
-		row.claim.Text = if claimed then "ПОЛУЧЕНО" elseif progress >= goal.Target then "ЗАБРАТЬ" else "+" .. tostring(goal.Reward)
-		row.claim.AutoButtonColor = not claimed and progress >= goal.Target
+	for index, entry in ipairs(Config.Chapters) do
+		local row = chapterRows[index]; local complete = state.finished or index < state.chapter; local current = index == state.chapter and not state.finished
+		row.row.BackgroundColor3 = if current then palette.PanelLight else palette.Background
+		row.title.TextColor3 = if complete then palette.Teal elseif current then palette.Amber else palette.Muted
+		row.reward.Text = if complete then "✓ " .. tostring(entry.Reward) .. " ₽" else "+" .. tostring(entry.Reward) .. " ₽"
+		for goalIndex, goal in ipairs(entry.Goals) do
+			local item = row.goals[goalIndex]; local value = if complete then (goal.Target or 1) elseif current or goal.Type == "time" then Rules.goalProgress(state, goal, Config) else 0
+			local met = value >= (goal.Target or 1)
+			local progress = if goal.Type == "tech" then (if met then "✓" else "—") elseif goal.Type == "time" then activeTimeText(value) .. "/" .. activeTimeText(goal.Target) else tostring(math.floor(value)) .. "/" .. tostring(goal.Target)
+			item.progress.Text = progress; item.label.TextColor3 = if met then palette.Teal elseif current then palette.Text else palette.Muted; item.progress.TextColor3 = if met then palette.Teal elseif current then palette.Amber else palette.Muted
+		end
+	end
+	if lastViewedChapter ~= state.chapter then
+		lastViewedChapter = state.chapter
+		chapterScroll.CanvasPosition = Vector2.new(0, math.max(0, (state.chapter - 1) * 116))
 	end
 end
 
@@ -101687,15 +101865,23 @@ local function layout()
 		local brandWidth = math.min(180, (size.X - 24) / 2); local statsWidth = math.min(170, (size.X - 24) / 2)
 		brand.Size = UDim2.fromOffset(brandWidth, 62); brand.Position = UDim2.fromOffset(10, 8); brand.Title.Size = UDim2.fromOffset(brandWidth - 38, 26); brand.Title.TextSize = if size.X < 360 then 12 else 15; brand.Subtitle.Size = UDim2.fromOffset(brandWidth - 38, 18); brand.Subtitle.TextSize = 9
 		statsFrame.Size = UDim2.fromOffset(statsWidth, 62); statsFrame.Position = UDim2.new(1, -statsWidth - 10, 0, 8); cashText.Size = UDim2.fromOffset(statsWidth - 28, 28); cashText.TextSize = 21; levelText.Position = UDim2.fromOffset(14, 38); levelText.Size = UDim2.fromOffset(statsWidth - 28, 16); levelText.TextSize = 10; repText.Visible = false
-		marketFrame.Visible = false; mission.Visible = false; inventory.Visible = false
+		marketFrame.Visible = false; mission.Visible = true; inventory.Visible = false
+		local missionWidth = math.min(360, size.X - 20); mission.Size = UDim2.fromOffset(missionWidth, 58); mission.Position = UDim2.new(0.5, -missionWidth / 2, 0, 78); mission.Caption.Visible = false
+		missionTitle.Size = UDim2.fromOffset(missionWidth - 20, 22); missionTitle.Position = UDim2.fromOffset(10, 4); missionTitle.TextSize = 13
+		missionProgress.Size = UDim2.fromOffset(missionWidth / 2 - 15, 18); missionProgress.Position = UDim2.fromOffset(10, 30); missionProgress.TextSize = 10
+		missionTime.Size = UDim2.fromOffset(missionWidth / 2 - 15, 18); missionTime.Position = UDim2.fromOffset(missionWidth / 2 + 4, 30); missionTime.TextSize = 10; missionTime.TextXAlignment = Enum.TextXAlignment.Right
 		local toolbarWidth = math.min(360, size.X - 20); local buttonWidth = (toolbarWidth - 44) / 4
 		toolbar.Size = UDim2.fromOffset(toolbarWidth, 108); toolbar.Position = UDim2.new(0.5, -toolbarWidth / 2, 1, -120)
 		for index, entry in ipairs(toolbarData) do local item = toolbarButtons[entry[1]]; local col=(index-1)%4; local row=math.floor((index-1)/4); item.Size=UDim2.fromOffset(buttonWidth,40); item.Position=UDim2.fromOffset(10+col*(buttonWidth+8),10+row*48); item.TextSize=10 end
-		local toastWidth = math.min(340, size.X - 20); toastFrame.Size=UDim2.fromOffset(toastWidth,48); toastFrame.Position=UDim2.new(0.5,-toastWidth/2,0,82); toastText.Size=UDim2.fromOffset(toastWidth-28,36); toastText.TextSize=13
+		local toastWidth = math.min(340, size.X - 20); toastFrame.Size=UDim2.fromOffset(toastWidth,48); toastFrame.Position=UDim2.new(0.5,-toastWidth/2,0,144); toastText.Size=UDim2.fromOffset(toastWidth-28,36); toastText.TextSize=13
 	else
 		brand.Size=UDim2.fromOffset(240,72); brand.Position=UDim2.fromOffset(16,12); brand.Title.Size=UDim2.fromOffset(205,28); brand.Title.TextSize=19; brand.Subtitle.Size=UDim2.fromOffset(205,20); brand.Subtitle.TextSize=11
 		statsFrame.Size=UDim2.fromOffset(330,72); statsFrame.Position=UDim2.new(0.5,-165,0,12); cashText.Size=UDim2.fromOffset(155,32); cashText.TextSize=26; levelText.Position=UDim2.fromOffset(180,8); levelText.Size=UDim2.fromOffset(135,22); levelText.TextSize=14; repText.Visible=true
 		marketFrame.Visible=true; mission.Visible=true; inventory.Visible=true
+		mission.Size=UDim2.fromOffset(250,132); mission.Position=UDim2.fromOffset(16,94); mission.Caption.Visible=true
+		missionTitle.Size=UDim2.fromOffset(220,28); missionTitle.Position=UDim2.fromOffset(14,29); missionTitle.TextSize=18
+		missionProgress.Size=UDim2.fromOffset(220,20); missionProgress.Position=UDim2.fromOffset(14,62); missionProgress.TextSize=13
+		missionTime.Size=UDim2.fromOffset(220,20); missionTime.Position=UDim2.fromOffset(14,94); missionTime.TextSize=12; missionTime.TextXAlignment=Enum.TextXAlignment.Left
 		toolbar.Size=UDim2.fromOffset(760,62); toolbar.Position=UDim2.new(0.5,-380,1,-78)
 		for index, entry in ipairs(toolbarData) do local item=toolbarButtons[entry[1]]; item.Size=UDim2.fromOffset(86,42); item.Position=UDim2.fromOffset(10+(index-1)*94,10); item.TextSize=11 end
 		toastFrame.Size=UDim2.fromOffset(440,52); toastFrame.Position=UDim2.new(0.5,-220,0,102); toastText.Size=UDim2.fromOffset(412,40); toastText.TextSize=15
@@ -101705,6 +101891,12 @@ local function layout()
 		item.Size=UDim2.fromOffset(width,height); item.Position=UDim2.fromScale(0.5,0.5)
 		local scale = item:FindFirstChildOfClass("UIScale") or Instance.new("UIScale"); scale.Parent=item; scale.Scale=math.min(1,(size.Y-70)/height,(size.X-24)/width)
 	end
+	for _, row in ipairs(chapterRows) do
+		row.title.TextSize = if compact then 12 else 14
+		for _, item in ipairs(row.goals) do item.label.TextSize = if compact then 11 else 12 end
+	end
+	campaignSummary.TextSize = if compact then 13 else 16
+	campaignTime.TextSize = if compact then 11 else 14
 	if compact then
 		techScroll.Size=UDim2.fromOffset(320,340); techScroll.Position=UDim2.fromOffset(20,88); techScroll.CanvasSize=UDim2.fromOffset(330,520)
 		techDetail.Size=UDim2.fromOffset(320,150); techDetail.Position=UDim2.fromOffset(20,440)
@@ -101749,8 +101941,11 @@ UserInputService.InputBegan:Connect(function(input,processed)
 	elseif key==Enum.KeyCode.F then openPanel("fleet")
 	elseif key==Enum.KeyCode.T then openPanel("tech")
 	elseif key==Enum.KeyCode.G then openPanel("goals")
+	elseif key==Enum.KeyCode.Q then togglePause()
 	elseif key==Enum.KeyCode.H then openPanel("help") end
 end)
+UserInputService.WindowFocusReleased:Connect(function() focused = false; setActivity() end)
+UserInputService.WindowFocused:Connect(function() focused = true; setActivity() end)
 
 local uiTimer=0
 RunService.RenderStepped:Connect(function(dt)

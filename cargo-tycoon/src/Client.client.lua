@@ -40,6 +40,7 @@ local function button(parent, name, value, size, position, color, textColor, tex
 end
 local function money(value) return tostring(math.floor(value or 0)) .. " ₽" end
 local function timeText(seconds) local value = math.max(0, math.ceil(seconds or 0)); return string.format("%02d:%02d", math.floor(value / 60), value % 60) end
+local function activeTimeText(seconds) local value = math.max(0, math.floor(seconds or 0)); return string.format("%02d:%02d", math.floor(value / 60), value % 60) end
 
 local brand = frame(root, "Brand", UDim2.fromOffset(240, 72), UDim2.fromOffset(16, 12), palette.Background, 0.05, 16); stroke(brand, palette.Stroke, 1)
 frame(brand, "Stripe", UDim2.fromOffset(5, 44), UDim2.fromOffset(12, 14), palette.Amber, 0, 3)
@@ -53,17 +54,18 @@ local marketFrame = frame(root, "Market", UDim2.fromOffset(220, 72), UDim2.new(1
 local marketTitle = text(marketFrame, "Title", "СПРОС: ЯЩИКИ", UDim2.fromOffset(196, 25), UDim2.fromOffset(12, 8), palette.Amber, 15, true)
 local marketTimer = text(marketFrame, "Timer", "+12% • 02:00", UDim2.fromOffset(196, 20), UDim2.fromOffset(12, 39), palette.Muted, 12, true)
 
-local mission = frame(root, "Mission", UDim2.fromOffset(250, 100), UDim2.fromOffset(16, 94), palette.Background, 0.05, 16); stroke(mission, palette.Stroke, 1)
-text(mission, "Caption", "ТЕКУЩАЯ ЗАДАЧА", UDim2.fromOffset(220, 18), UDim2.fromOffset(14, 8), palette.Muted, 10, true)
-local missionTitle = text(mission, "Title", "Первый выпуск", UDim2.fromOffset(220, 28), UDim2.fromOffset(14, 29), palette.Text, 18, true)
-local missionProgress = text(mission, "Progress", "0 / 5", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 62), palette.Teal, 13, true)
-local inventory = frame(root, "Inventory", UDim2.fromOffset(250, 90), UDim2.fromOffset(16, 204), palette.Background, 0.05, 16); stroke(inventory, palette.Stroke, 1)
+local mission = frame(root, "Mission", UDim2.fromOffset(250, 132), UDim2.fromOffset(16, 94), palette.Background, 0.05, 16); stroke(mission, palette.Stroke, 1)
+text(mission, "Caption", "ГЛАВА 1/12", UDim2.fromOffset(220, 18), UDim2.fromOffset(14, 8), palette.Muted, 10, true)
+local missionTitle = text(mission, "Title", "Первый рейс", UDim2.fromOffset(220, 28), UDim2.fromOffset(14, 29), palette.Text, 18, true)
+local missionProgress = text(mission, "Progress", "0 / 2 целей • +180 ₽", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 62), palette.Teal, 13, true)
+local missionTime = text(mission, "Time", "00:00 / 60:00 • активная игра", UDim2.fromOffset(220, 20), UDim2.fromOffset(14, 94), palette.Amber, 12, true)
+local inventory = frame(root, "Inventory", UDim2.fromOffset(250, 90), UDim2.fromOffset(16, 238), palette.Background, 0.05, 16); stroke(inventory, palette.Stroke, 1)
 local rawText = text(inventory, "Raw", "СЫРЬЁ 28/60", UDim2.fromOffset(220, 24), UDim2.fromOffset(14, 12), palette.Text, 15, true)
 local goodsText = text(inventory, "Goods", "ТОВАРЫ 2/30", UDim2.fromOffset(220, 24), UDim2.fromOffset(14, 48), palette.Text, 15, true)
 
 local toolbar = frame(root, "Toolbar", UDim2.fromOffset(760, 62), UDim2.new(0.5, -380, 1, -78), palette.Background, 0.05, 16); stroke(toolbar, palette.Stroke, 1)
 local toolbarButtons = {}
-local toolbarData = { {"office","ОФИС","O"}, {"online","ИНТЕРНЕТ","I"}, {"production","ЛИНИИ","P"}, {"supply","СЫРЬЁ","S"}, {"fleet","ФЛОТ","F"}, {"tech","ПРОКАЧКИ","T"}, {"goals","ЗАДАЧИ","G"}, {"help","ПОМОЩЬ","H"} }
+local toolbarData = { {"office","ОФИС","O"}, {"online","ИНТЕРНЕТ","I"}, {"production","ЛИНИИ","P"}, {"supply","СЫРЬЁ","S"}, {"fleet","ФЛОТ","F"}, {"tech","ПРОКАЧКИ","T"}, {"goals","КАМПАНИЯ","G"}, {"help","ПОМОЩЬ","H"} }
 for index, entry in ipairs(toolbarData) do
 	local item = button(toolbar, entry[1], entry[2], UDim2.fromOffset(86, 42), UDim2.fromOffset(10 + (index - 1) * 94, 10), palette.PanelLight, palette.Text, 11)
 	toolbarButtons[entry[1]] = item
@@ -184,18 +186,27 @@ for _, entry in ipairs(Config.Tech) do
 end
 techBuy.Activated:Connect(function() action:FireServer("BuyTech", { id = selectedTech }) end)
 
-local goalsPanel, closeGoals = panel("goals", 700, 470, "ЗАДАЧИ • НАГРАДЫ", "Выполняй задачи, получай деньги и репутацию.")
-local goalRows = {}
-for index, goal in ipairs(Config.Goals) do
-	local row = frame(goalsPanel, goal.Id, UDim2.new(1, -40, 0, 54), UDim2.fromOffset(20, 88 + (index - 1) * 60), palette.PanelLight, 0, 10)
-	local title = text(row, "Title", goal.Name, UDim2.new(1, -150, 0, 22), UDim2.fromOffset(12, 5), palette.Text, 15, true)
-	local detail = text(row, "Detail", goal.Description, UDim2.new(1, -150, 0, 18), UDim2.fromOffset(12, 29), palette.Muted, 11); detail.TextWrapped = true
-	local claim = button(row, "Claim", "+" .. goal.Reward, UDim2.fromOffset(110, 32), UDim2.new(1, -122, 0, 11), palette.Background, palette.Muted, 12); claim.Activated:Connect(function() action:FireServer("ClaimGoal", { id = goal.Id }) end)
-	goalRows[goal.Id] = { title = title, detail = detail, claim = claim }
+local goalsPanel, closeGoals = panel("goals", 700, 570, "КАМПАНИЯ • 12 ГЛАВ", "Цели выполняются автоматически; награда начисляется после главы.")
+local campaignSummary = text(goalsPanel, "CampaignSummary", "Глава 1/12 • Первый рейс", UDim2.new(1, -40, 0, 24), UDim2.fromOffset(20, 80), palette.Amber, 16, true)
+local chapterScroll = Instance.new("ScrollingFrame"); chapterScroll.Name = "Chapters"; chapterScroll.Size = UDim2.new(1, -40, 0, 372); chapterScroll.Position = UDim2.fromOffset(20, 114); chapterScroll.BackgroundColor3 = palette.Background; chapterScroll.BackgroundTransparency = 0.1; chapterScroll.BorderSizePixel = 0; chapterScroll.ScrollBarThickness = 6; chapterScroll.CanvasSize = UDim2.fromOffset(0, #Config.Chapters * 116); chapterScroll.Parent = goalsPanel; corner(chapterScroll, 12); stroke(chapterScroll, palette.Stroke, 1)
+local chapterRows = {}
+for index, chapter in ipairs(Config.Chapters) do
+	local row = frame(chapterScroll, "Chapter" .. index, UDim2.new(1, -12, 0, 108), UDim2.fromOffset(6, 6 + (index - 1) * 116), palette.PanelLight, 0, 10)
+	local title = text(row, "Title", tostring(index) .. ". " .. chapter.Name, UDim2.new(1, -115, 0, 23), UDim2.fromOffset(10, 3), palette.Text, 14, true)
+	local reward = text(row, "Reward", "+" .. tostring(chapter.Reward) .. " ₽", UDim2.fromOffset(82, 23), UDim2.new(1, -92, 0, 3), palette.Amber, 12, true, Enum.TextXAlignment.Right)
+	local goals = {}
+	for goalIndex, goal in ipairs(chapter.Goals) do
+		local label = text(row, "Goal" .. goalIndex, goal.Label, UDim2.new(1, -93, 0, 24), UDim2.fromOffset(10, 29 + (goalIndex - 1) * 24), palette.Muted, 12); label.TextWrapped = true
+		local progress = text(row, "Progress" .. goalIndex, "0 / " .. tostring(goal.Target or 1), UDim2.fromOffset(64, 24), UDim2.new(1, -74, 0, 29 + (goalIndex - 1) * 24), palette.Muted, 11, true, Enum.TextXAlignment.Right)
+		goals[goalIndex] = { label = label, progress = progress }
+	end
+	chapterRows[index] = { row = row, title = title, reward = reward, goals = goals }
 end
+local pauseButton = button(goalsPanel, "Pause", "ПАУЗА (Q)", UDim2.fromOffset(140, 36), UDim2.fromOffset(20, 506), palette.Amber, palette.Background, 13)
+local campaignTime = text(goalsPanel, "Time", "00:00 / 60:00", UDim2.new(1, -190, 0, 36), UDim2.fromOffset(170, 506), palette.Teal, 14, true, Enum.TextXAlignment.Right)
 
-local helpPanel, closeHelp = panel("help", 650, 450, "КАК ИГРАТЬ", "Цель: построить логистическую компанию и открыть все 16 улучшений.")
-local helpText = text(helpPanel, "Body", "1. В офисе продавай стартовые ящики или поставь их в очередь на линии.\n2. Закажи сырьё в меню «Сырьё»: грузовик привезёт его со склада поставщика.\n3. Производи ящики, мебель и электронику; сырьё расходуется при постановке в очередь.\n4. В офисе продавай сразу, а в интернете отправляй выгодные заказы грузовиками.\n5. Покупай улучшения: склад, новые линии, второй и третий грузовики, автоматизацию и контракты.\n6. В свободный грузовик можно сесть у парковки: WASD — движение, пробел — выйти.\n\nКлавиши: O — офис, I — интернет, P — линии, S — сырьё, F — флот, T — прокачки, G — задачи, H — помощь.", UDim2.new(1, -40, 0, 330), UDim2.fromOffset(20, 88), palette.Text, 15); helpText.TextWrapped = true; helpText.TextYAlignment = Enum.TextYAlignment.Top
+local helpPanel, closeHelp = panel("help", 650, 450, "КАК ИГРАТЬ", "Цель: пройти 12 глав и построить логистическую компанию.")
+local helpText = text(helpPanel, "Body", "1. В офисе продавай стартовые ящики или поставь их в очередь на линии.\n2. Закажи сырьё в меню «Сырьё»: грузовик привезёт его со склада поставщика.\n3. Производи ящики, мебель и электронику; сырьё расходуется при постановке в очередь.\n4. В офисе продавай сразу, а в интернете отправляй выгодные заказы грузовиками.\n5. Покупай улучшения: склад, новые линии, второй и третий грузовики, автоматизацию и контракты.\n6. В свободный грузовик можно сесть у парковки: WASD — движение, пробел — выйти.\n7. Кампания: 12 глав и минимум 60 минут активной игры. Пауза и потеря фокуса не считаются.\n\nКлавиши: O — офис, I — интернет, P — линии, S — сырьё, F — флот, T — прокачки, G — кампания, Q — пауза, H — помощь.", UDim2.new(1, -40, 0, 330), UDim2.fromOffset(20, 88), palette.Text, 15); helpText.TextWrapped = true; helpText.TextYAlignment = Enum.TextYAlignment.Top
 
 local currentPanel = nil
 local function openPanel(name)
@@ -206,10 +217,27 @@ end
 for key, item in pairs(toolbarButtons) do item.Activated:Connect(function() openPanel(key) end) end
 for _, close in ipairs({closeOffice,closeOnline,closeProduction,closeSupply,closeFleet,closeTech,closeGoals,closeHelp}) do close.Activated:Connect(function() openPanel(nil) end) end
 
-local state = { ready = false, plot = 1, money = Config.StartMoney, rep = 0, level = 1, raw = {wood=12,steel=8,plastic=8}, goods = {crates=2,furniture=0,electronics=0}, rawCap = 60, goodsCap = 30, tech = {}, production = {crates={queue=0,progress=0},furniture={queue=0,progress=0},electronics={queue=0,progress=0}}, stats = {produced=0,officeSold=0,supplyReceived=0,onlineDelivered=0,shippedUnits=0,upgrades=0}, goalsClaimed = {}, settings = {autoProduction=false,autoSupply=false}, dailyClaimed = false, orders = {}, orderRefresh = 0, market = {hot="crates",ends=0}, trucks = {} }
+local state = Rules.sanitizeProfile(nil, Config)
+state.ready = false; state.plot = 1; state.level = 1; state.rawCap = Config.RawCapacity; state.goodsCap = Config.GoodsCapacity; state.dailyClaimed = false; state.orders = {}; state.orderRefresh = 0; state.market = {hot="crates",ends=0}; state.trucks = {}; state.active = true
 local compact = false
 local toastToken = 0
 local soundOn = true
+local focused = true
+local paused = false
+local lastViewedChapter = 0
+local refreshUI
+
+local function setActivity()
+	local active = focused and not paused
+	state.active = active
+	action:FireServer("Activity", { active = active })
+	if refreshUI then refreshUI() end
+end
+local function togglePause()
+	paused = not paused
+	setActivity()
+end
+pauseButton.Activated:Connect(togglePause)
 
 local function playSound(name)
 	if not soundOn then return end
@@ -228,7 +256,7 @@ local function recipeText(product)
 	return table.concat(parts, " + ")
 end
 
-local function refreshUI()
+refreshUI = function()
 	cashText.Text = money(state.money)
 	levelText.Text = "УРОВЕНЬ " .. tostring(state.level)
 	repText.Text = "РЕПУТАЦИЯ " .. tostring(state.rep) .. " • БАЗА " .. tostring(state.plot)
@@ -240,9 +268,18 @@ local function refreshUI()
 	for _, id in ipairs(Config.ProductOrder) do goodsTotal += state.goods[id] or 0 end
 	rawText.Text = "СЫРЬЁ " .. tostring(rawTotal) .. "/" .. tostring(state.rawCap)
 	goodsText.Text = "ТОВАРЫ " .. tostring(goodsTotal) .. "/" .. tostring(state.goodsCap)
-	local activeGoal = nil
-	for _, goal in ipairs(Config.Goals) do if not state.goalsClaimed[goal.Id] then activeGoal = goal; break end end
-	if activeGoal then missionTitle.Text = activeGoal.Name; missionProgress.Text = tostring(math.min(state.stats[activeGoal.Stat] or 0, activeGoal.Target)) .. " / " .. tostring(activeGoal.Target) .. " • +" .. tostring(activeGoal.Reward) .. " ₽" else missionTitle.Text = "Все задачи выполнены"; missionProgress.Text = "Развивай компанию дальше" end
+	local chapter = Config.Chapters[state.chapter] or Config.Chapters[1]
+	local done = 0
+	for _, goal in ipairs(chapter.Goals) do if Rules.goalProgress(state, goal, Config) >= (goal.Target or 1) then done += 1 end end
+	mission.Caption.Text = if state.finished then "КАМПАНИЯ ПРОЙДЕНА" else "ГЛАВА " .. tostring(state.chapter) .. "/" .. tostring(#Config.Chapters)
+	missionTitle.Text = if state.finished then "Логистика: завершено!" else chapter.Name
+	missionProgress.Text = if state.finished then (if compact then "Свободная игра" else "Можно продолжать свободную игру") else tostring(done) .. "/" .. tostring(#chapter.Goals) .. " целей • +" .. tostring(chapter.Reward) .. " ₽"
+	local clock = activeTimeText(state.playTime) .. " / " .. activeTimeText(Config.CampaignSeconds)
+	missionTime.Text = if state.finished then clock .. " • завершено" elseif not state.active then clock .. " • пауза" else clock .. " • активная игра"
+	campaignSummary.Text = if state.finished then "Кампания пройдена • свободная игра" else "Глава " .. tostring(state.chapter) .. "/" .. tostring(#Config.Chapters) .. " • " .. chapter.Name
+	campaignTime.Text = clock .. (if state.finished then " • готово" elseif not state.active then " • пауза" else "")
+	pauseButton.Text = if state.active then "ПАУЗА (Q)" else "ПРОДОЛЖИТЬ (Q)"
+	pauseButton.BackgroundColor3 = if state.active then palette.Amber else palette.Teal
 	for _, product in ipairs(Config.ProductOrder) do
 		local row = officeRows[product]; local stock = state.goods[product] or 0
 		row.info.Text = tostring(stock) .. " шт. • " .. money(Rules.officePrice(state, product, state.market, Config)) .. " за шт."
@@ -306,11 +343,21 @@ local function refreshUI()
 		techBuy.TextColor3 = if ok then palette.Background else palette.Muted
 		techBuy.AutoButtonColor = ok
 	end
-	for _, goal in ipairs(Config.Goals) do
-		local row = goalRows[goal.Id]; local progress = Rules.goalProgress(state, goal); local claimed = state.goalsClaimed[goal.Id]
-		row.detail.Text = goal.Description .. "  " .. tostring(progress) .. "/" .. tostring(goal.Target)
-		row.claim.Text = if claimed then "ПОЛУЧЕНО" elseif progress >= goal.Target then "ЗАБРАТЬ" else "+" .. tostring(goal.Reward)
-		row.claim.AutoButtonColor = not claimed and progress >= goal.Target
+	for index, entry in ipairs(Config.Chapters) do
+		local row = chapterRows[index]; local complete = state.finished or index < state.chapter; local current = index == state.chapter and not state.finished
+		row.row.BackgroundColor3 = if current then palette.PanelLight else palette.Background
+		row.title.TextColor3 = if complete then palette.Teal elseif current then palette.Amber else palette.Muted
+		row.reward.Text = if complete then "✓ " .. tostring(entry.Reward) .. " ₽" else "+" .. tostring(entry.Reward) .. " ₽"
+		for goalIndex, goal in ipairs(entry.Goals) do
+			local item = row.goals[goalIndex]; local value = if complete then (goal.Target or 1) elseif current or goal.Type == "time" then Rules.goalProgress(state, goal, Config) else 0
+			local met = value >= (goal.Target or 1)
+			local progress = if goal.Type == "tech" then (if met then "✓" else "—") elseif goal.Type == "time" then activeTimeText(value) .. "/" .. activeTimeText(goal.Target) else tostring(math.floor(value)) .. "/" .. tostring(goal.Target)
+			item.progress.Text = progress; item.label.TextColor3 = if met then palette.Teal elseif current then palette.Text else palette.Muted; item.progress.TextColor3 = if met then palette.Teal elseif current then palette.Amber else palette.Muted
+		end
+	end
+	if lastViewedChapter ~= state.chapter then
+		lastViewedChapter = state.chapter
+		chapterScroll.CanvasPosition = Vector2.new(0, math.max(0, (state.chapter - 1) * 116))
 	end
 end
 
@@ -322,15 +369,23 @@ local function layout()
 		local brandWidth = math.min(180, (size.X - 24) / 2); local statsWidth = math.min(170, (size.X - 24) / 2)
 		brand.Size = UDim2.fromOffset(brandWidth, 62); brand.Position = UDim2.fromOffset(10, 8); brand.Title.Size = UDim2.fromOffset(brandWidth - 38, 26); brand.Title.TextSize = if size.X < 360 then 12 else 15; brand.Subtitle.Size = UDim2.fromOffset(brandWidth - 38, 18); brand.Subtitle.TextSize = 9
 		statsFrame.Size = UDim2.fromOffset(statsWidth, 62); statsFrame.Position = UDim2.new(1, -statsWidth - 10, 0, 8); cashText.Size = UDim2.fromOffset(statsWidth - 28, 28); cashText.TextSize = 21; levelText.Position = UDim2.fromOffset(14, 38); levelText.Size = UDim2.fromOffset(statsWidth - 28, 16); levelText.TextSize = 10; repText.Visible = false
-		marketFrame.Visible = false; mission.Visible = false; inventory.Visible = false
+		marketFrame.Visible = false; mission.Visible = true; inventory.Visible = false
+		local missionWidth = math.min(360, size.X - 20); mission.Size = UDim2.fromOffset(missionWidth, 58); mission.Position = UDim2.new(0.5, -missionWidth / 2, 0, 78); mission.Caption.Visible = false
+		missionTitle.Size = UDim2.fromOffset(missionWidth - 20, 22); missionTitle.Position = UDim2.fromOffset(10, 4); missionTitle.TextSize = 13
+		missionProgress.Size = UDim2.fromOffset(missionWidth / 2 - 15, 18); missionProgress.Position = UDim2.fromOffset(10, 30); missionProgress.TextSize = 10
+		missionTime.Size = UDim2.fromOffset(missionWidth / 2 - 15, 18); missionTime.Position = UDim2.fromOffset(missionWidth / 2 + 4, 30); missionTime.TextSize = 10; missionTime.TextXAlignment = Enum.TextXAlignment.Right
 		local toolbarWidth = math.min(360, size.X - 20); local buttonWidth = (toolbarWidth - 44) / 4
 		toolbar.Size = UDim2.fromOffset(toolbarWidth, 108); toolbar.Position = UDim2.new(0.5, -toolbarWidth / 2, 1, -120)
 		for index, entry in ipairs(toolbarData) do local item = toolbarButtons[entry[1]]; local col=(index-1)%4; local row=math.floor((index-1)/4); item.Size=UDim2.fromOffset(buttonWidth,40); item.Position=UDim2.fromOffset(10+col*(buttonWidth+8),10+row*48); item.TextSize=10 end
-		local toastWidth = math.min(340, size.X - 20); toastFrame.Size=UDim2.fromOffset(toastWidth,48); toastFrame.Position=UDim2.new(0.5,-toastWidth/2,0,82); toastText.Size=UDim2.fromOffset(toastWidth-28,36); toastText.TextSize=13
+		local toastWidth = math.min(340, size.X - 20); toastFrame.Size=UDim2.fromOffset(toastWidth,48); toastFrame.Position=UDim2.new(0.5,-toastWidth/2,0,144); toastText.Size=UDim2.fromOffset(toastWidth-28,36); toastText.TextSize=13
 	else
 		brand.Size=UDim2.fromOffset(240,72); brand.Position=UDim2.fromOffset(16,12); brand.Title.Size=UDim2.fromOffset(205,28); brand.Title.TextSize=19; brand.Subtitle.Size=UDim2.fromOffset(205,20); brand.Subtitle.TextSize=11
 		statsFrame.Size=UDim2.fromOffset(330,72); statsFrame.Position=UDim2.new(0.5,-165,0,12); cashText.Size=UDim2.fromOffset(155,32); cashText.TextSize=26; levelText.Position=UDim2.fromOffset(180,8); levelText.Size=UDim2.fromOffset(135,22); levelText.TextSize=14; repText.Visible=true
 		marketFrame.Visible=true; mission.Visible=true; inventory.Visible=true
+		mission.Size=UDim2.fromOffset(250,132); mission.Position=UDim2.fromOffset(16,94); mission.Caption.Visible=true
+		missionTitle.Size=UDim2.fromOffset(220,28); missionTitle.Position=UDim2.fromOffset(14,29); missionTitle.TextSize=18
+		missionProgress.Size=UDim2.fromOffset(220,20); missionProgress.Position=UDim2.fromOffset(14,62); missionProgress.TextSize=13
+		missionTime.Size=UDim2.fromOffset(220,20); missionTime.Position=UDim2.fromOffset(14,94); missionTime.TextSize=12; missionTime.TextXAlignment=Enum.TextXAlignment.Left
 		toolbar.Size=UDim2.fromOffset(760,62); toolbar.Position=UDim2.new(0.5,-380,1,-78)
 		for index, entry in ipairs(toolbarData) do local item=toolbarButtons[entry[1]]; item.Size=UDim2.fromOffset(86,42); item.Position=UDim2.fromOffset(10+(index-1)*94,10); item.TextSize=11 end
 		toastFrame.Size=UDim2.fromOffset(440,52); toastFrame.Position=UDim2.new(0.5,-220,0,102); toastText.Size=UDim2.fromOffset(412,40); toastText.TextSize=15
@@ -340,6 +395,12 @@ local function layout()
 		item.Size=UDim2.fromOffset(width,height); item.Position=UDim2.fromScale(0.5,0.5)
 		local scale = item:FindFirstChildOfClass("UIScale") or Instance.new("UIScale"); scale.Parent=item; scale.Scale=math.min(1,(size.Y-70)/height,(size.X-24)/width)
 	end
+	for _, row in ipairs(chapterRows) do
+		row.title.TextSize = if compact then 12 else 14
+		for _, item in ipairs(row.goals) do item.label.TextSize = if compact then 11 else 12 end
+	end
+	campaignSummary.TextSize = if compact then 13 else 16
+	campaignTime.TextSize = if compact then 11 else 14
 	if compact then
 		techScroll.Size=UDim2.fromOffset(320,340); techScroll.Position=UDim2.fromOffset(20,88); techScroll.CanvasSize=UDim2.fromOffset(330,520)
 		techDetail.Size=UDim2.fromOffset(320,150); techDetail.Position=UDim2.fromOffset(20,440)
@@ -384,8 +445,11 @@ UserInputService.InputBegan:Connect(function(input,processed)
 	elseif key==Enum.KeyCode.F then openPanel("fleet")
 	elseif key==Enum.KeyCode.T then openPanel("tech")
 	elseif key==Enum.KeyCode.G then openPanel("goals")
+	elseif key==Enum.KeyCode.Q then togglePause()
 	elseif key==Enum.KeyCode.H then openPanel("help") end
 end)
+UserInputService.WindowFocusReleased:Connect(function() focused = false; setActivity() end)
+UserInputService.WindowFocused:Connect(function() focused = true; setActivity() end)
 
 local uiTimer=0
 RunService.RenderStepped:Connect(function(dt)

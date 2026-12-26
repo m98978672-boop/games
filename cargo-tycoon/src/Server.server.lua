@@ -134,7 +134,7 @@ local function snapshot(player)
 		local status = if not truck.owned then "locked" elseif truck.job then truck.job.kind .. "_" .. truck.job.phase elseif truck.seat and truck.seat.Occupant then "manual" else "idle"
 		trucks[#trucks + 1] = { id = truck.id, owned = truck.owned, status = status, job = if truck.job then { kind = truck.job.kind, phase = truck.job.phase, city = truck.job.city, resource = truck.job.resource, amount = truck.job.amount, product = truck.job.order and truck.job.order.product or nil, quantity = truck.job.order and truck.job.order.quantity or nil } else nil }
 	end
-	stateEvent:FireClient(player, { ready = p.ready, plot = p.plot.id, money = p.profile.money, rep = p.profile.rep, level = Rules.level(p.profile.rep), raw = p.profile.raw, goods = p.profile.goods, rawCap = rawCap, goodsCap = goodsCap, tech = p.profile.tech, production = p.profile.production, stats = p.profile.stats, goalsClaimed = p.profile.goalsClaimed, settings = p.profile.settings, dailyClaimed = p.profile.daily == Rules.dailyKey(os.time()), orders = p.orders, orderRefresh = p.orderRefresh, market = market, trucks = trucks })
+	stateEvent:FireClient(player, { ready = p.ready, plot = p.plot.id, money = p.profile.money, rep = p.profile.rep, level = Rules.level(p.profile.rep), raw = p.profile.raw, goods = p.profile.goods, rawCap = rawCap, goodsCap = goodsCap, tech = p.profile.tech, production = p.profile.production, stats = p.profile.stats, goalsClaimed = p.profile.goalsClaimed, chapter = p.profile.chapter, chapterStart = p.profile.chapterStart, playTime = p.profile.playTime, finished = p.profile.finished, active = p.active, settings = p.profile.settings, dailyClaimed = p.profile.daily == Rules.dailyKey(os.time()), orders = p.orders, orderRefresh = p.orderRefresh, market = market, trucks = trucks })
 end
 
 local function saveProfile(p)
@@ -158,7 +158,7 @@ local function scheduleSave(p)
 end
 
 local function loadProfile(p)
-	if not store then p.ready = true; return end
+	if not store then p.ready = true; snapshot(p.player); return end
 	local success, data = false, nil
 	for attempt = 1, 3 do
 		local ok, result = pcall(function() return store:GetAsync("p_" .. tostring(p.player.UserId)) end)
@@ -182,12 +182,50 @@ local function teleport(player, position)
 	root.CFrame = CFrame.new(vector(position))
 end
 
+local function orderCity(p, index, used)
+	local chapter = Config.Chapters[p.profile.chapter]
+	if chapter then
+		for _, goal in ipairs(chapter.Goals) do
+			if goal.Type == "deliver" and goal.City and not used[goal.City] and Rules.goalProgress(p.profile, goal, Config) < (goal.Target or 1) then return goal.City end
+		end
+		for _, goal in ipairs(chapter.Goals) do
+			if goal.Type == "cities" then
+				for _, city in ipairs(Config.CityOrder) do if (p.profile.stats.cities[city] or 0) == 0 and not used[city] then return city end end
+			end
+		end
+	end
+	if p.profile.chapter == 1 and index == 1 and not used.hub then return "hub" end
+	for offset = 0, #Config.CityOrder - 1 do
+		local city = Config.CityOrder[(p.orderGeneration + index + offset - 1) % #Config.CityOrder + 1]
+		if not used[city] then return city end
+	end
+	return Config.CityOrder[(p.orderGeneration + index - 1) % #Config.CityOrder + 1]
+end
+
+local function newOrder(p, index, used)
+	local city = orderCity(p, index, used); used[city] = true
+	local seed = math.floor(now()) + p.plot.id * 1000 + p.orderGeneration * 17
+	return Rules.order(p.profile, index, seed, now(), market, Config, city)
+end
+
 refreshOrders = function(p)
 	p.orderGeneration += 1
 	p.orders = {}
-	local seed = math.floor(now()) + p.plot.id * 1000 + p.orderGeneration * 17
-	for index = 1, 3 do p.orders[index] = Rules.order(p.profile, index, seed, now(), market, Config) end
+	local used = {}
+	for index = 1, 3 do p.orders[index] = newOrder(p, index, used) end
 	p.orderRefresh = now() + Config.OrderRefresh
+end
+
+local function replaceOrder(p, orderId)
+	for index, order in ipairs(p.orders) do
+		if order.id == orderId then
+			p.orderGeneration += 1
+			local used = {}
+			for otherIndex, entry in ipairs(p.orders) do if otherIndex ~= index then used[entry.city] = true end end
+			p.orders[index] = newOrder(p, index, used)
+			break
+		end
+	end
 end
 
 local function freeTruck(p)
@@ -248,6 +286,7 @@ local function shipOrder(p, orderId)
 	if not truck then toast(p.player, "Нет свободного грузовика. Дождись рейса или купи второй.", "warning"); return end
 	Rules.reserveOrder(p.profile, order)
 	startJob(p, truck, "online", { order = order })
+	replaceOrder(p, order.id)
 	dirty(p); scheduleSave(p); snapshot(p.player)
 	toast(p.player, "Заказ отправлен: " .. Config.Products[order.product].Name .. " ×" .. tostring(order.quantity), "success")
 end
@@ -372,6 +411,10 @@ local function onAction(player, name, data)
 	local p = states[player]
 	if not p or type(name) ~= "string" then return end
 	if name == "Sync" then if not rateLimited(p, name, 1) then snapshot(player) end; return end
+	if name == "Activity" then
+		if type(data) == "table" and type(data.active) == "boolean" and p.active ~= data.active then p.active = data.active; snapshot(player) end
+		return
+	end
 	if not p.ready then return end
 	if name == "Produce" then
 		if rateLimited(p, name, 0.2) or type(data) ~= "table" then return end
@@ -440,7 +483,7 @@ local function onPlayer(player)
 	if not plot then player:Kick("Все базы заняты."); return end
 	usedPlots[plot.id] = true
 	local plotModel = world.Plots:FindFirstChild("Plot" .. tostring(plot.id))
-	local p = { player = player, plot = plot, plotModel = plotModel, profile = Rules.sanitizeProfile(nil, Config), ready = false, canSave = true, dirty = false, saving = false, saveScheduled = false, lastAction = {}, orders = {}, orderRefresh = 0, orderGeneration = 0, trucks = {} }
+	local p = { player = player, plot = plot, plotModel = plotModel, profile = Rules.sanitizeProfile(nil, Config), ready = false, active = true, canSave = true, dirty = false, saving = false, saveScheduled = false, lastAction = {}, orders = {}, orderRefresh = 0, orderGeneration = 0, trucks = {} }
 	states[player] = p
 	for index = 1, 3 do
 		local model = plotModel and plotModel:FindFirstChild("Truck" .. tostring(index), true)
@@ -490,34 +533,43 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	for player, p in pairs(states) do
 		if p.ready then
-			local completed = Rules.tickProduction(p.profile, dt, Config)
-			if #completed > 0 then dirty(p); scheduleSave(p); fxEvent:FireClient(player, "Produced", { products = completed }) end
-			if t >= p.orderRefresh then refreshOrders(p) end
-			for _, truck in ipairs(p.trucks) do
-				if truck.job then
-					local job = truck.job
-					if job.phase == "loading" then
-						job.wait -= dt
-						if job.wait <= 0 then completeOutbound(p, truck) end
-					else
-						local position, arrived = Rules.advanceRoute(job, dt, Rules.truckSpeed(p.profile, Config))
-						if position then
-							local nextPoint = job.path[math.min(job.segment + 1, #job.path)]
-							orientTruck(truck, vector(position), nextPoint)
+			if p.active then
+				local previousSecond = math.floor(p.profile.playTime)
+				local completed = Rules.tickProduction(p.profile, dt, Config)
+				if #completed > 0 then dirty(p); scheduleSave(p); fxEvent:FireClient(player, "Produced", { products = completed }) end
+				local advanced, chapter = Rules.tickCampaign(p.profile, math.min(dt, 1), Config)
+				if math.floor(p.profile.playTime) ~= previousSecond then dirty(p) end
+				if advanced then
+					local message = if p.profile.finished then "Кампания пройдена! Можно продолжать свободную игру." else "Глава " .. tostring(chapter) .. ": " .. Config.Chapters[chapter].Name
+					toast(player, message, "success"); fxEvent:FireClient(player, "Upgrade", { chapter = chapter }); dirty(p); scheduleSave(p); setStats(player, p.profile); refreshOrders(p); snapshot(player)
+				end
+				for _, truck in ipairs(p.trucks) do
+					if truck.job then
+						local job = truck.job
+						if job.phase == "loading" then
+							job.wait -= dt
+							if job.wait <= 0 then completeOutbound(p, truck) end
+						else
+							local position, arrived = Rules.advanceRoute(job, dt, Rules.truckSpeed(p.profile, Config))
+							if position then
+								local nextPoint = job.path[math.min(job.segment + 1, #job.path)]
+								orientTruck(truck, vector(position), nextPoint)
+							end
+							if arrived then
+								if job.phase == "out" then job.phase = "loading"; job.wait = Config.LoadTime else completeReturn(p, truck) end
+							end
 						end
-						if arrived then
-							if job.phase == "out" then job.phase = "loading"; job.wait = Config.LoadTime else completeReturn(p, truck) end
-						end
-					end
-				else driveTruck(p, truck, dt) end
+					else driveTruck(p, truck, dt) end
+				end
 			end
+			if t >= p.orderRefresh then refreshOrders(p) end
 		end
 	end
 	autoTimer += dt
 	if autoTimer >= 5 then
 		autoTimer = 0
 		for _, p in pairs(states) do
-			if p.ready and p.profile.settings.autoSupply and Rules.has(p.profile, "autoSupply") then
+			if p.ready and p.active and p.profile.settings.autoSupply and Rules.has(p.profile, "autoSupply") then
 				for _, resource in ipairs(Config.RawOrder) do
 					if p.profile.raw[resource] < 8 then
 						local pending = false
@@ -552,4 +604,4 @@ local function shutdownSave()
 end
 
 game:BindToClose(shutdownSave)
-print("[CargoTycoon] Логистика готова: 4 базы, 3 товара, 16 улучшений, офис и интернет-продажи.")
+print("[CargoTycoon] Логистика 2.0: 4 базы, 6 городов, 12 глав, 60 минут активной игры, 3 товара и 16 улучшений.")

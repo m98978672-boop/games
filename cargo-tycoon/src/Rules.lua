@@ -139,6 +139,7 @@ function Rules.tickProduction(profile, dt, config)
 					line.queue -= 1
 					profile.goods[product] += 1
 					profile.stats.produced += 1
+					profile.stats.byProduct[product] = (profile.stats.byProduct[product] or 0) + 1
 					completed[#completed + 1] = product
 				end
 				if line.queue == 0 then line.progress = 0 end
@@ -186,10 +187,12 @@ function Rules.canSupply(profile, resource, quantity, incoming, config)
 	return true, cost
 end
 
-function Rules.order(profile, index, seed, now, market, config)
+function Rules.order(profile, index, seed, now, market, config, forcedCity)
 	local product = config.ProductOrder[(index - 1) % #config.ProductOrder + 1]
+	if not Rules.productUnlocked(profile, product) then product = "crates" end
 	local entry = config.Products[product]
 	local quantity = 2 + ((seed + index * 3) % 4)
+	if profile.chapter == 1 then quantity = 2 end
 	if Rules.has(profile, "contracts") and index == 3 then quantity += 3 end
 	local multiplier = 1.28 + ((seed + index) % 4) * 0.07
 	if Rules.has(profile, "market1") then multiplier += 0.10 end
@@ -197,7 +200,7 @@ function Rules.order(profile, index, seed, now, market, config)
 	if market and market.hot == product then multiplier += 0.10 end
 	if Rules.has(profile, "logistics") then multiplier *= 1.15 end
 	local gross = math.floor(entry.Price * quantity * multiplier + 0.5)
-	local cities = { "hub", "forest", "steel", "port", "sun", "east" }; local city = index == 1 and "hub" or cities[(seed + index) % #cities + 1]
+	local cities = config.CityOrder; local city = if type(forcedCity) == "string" and config.CityNames[forcedCity] then forcedCity elseif index == 1 and (profile.chapter or 1) == 1 then "hub" else cities[(seed + index) % #cities + 1]
 	return { id = tostring(seed) .. "_" .. tostring(index), city = city, product = product, quantity = quantity, price = gross - 20, multiplier = multiplier, expires = now + config.OrderTTL, premium = index == 3 and Rules.has(profile, "contracts") }
 end
 
@@ -220,11 +223,55 @@ function Rules.completeOrder(profile, order)
 	profile.money += order.price
 	profile.stats.onlineDelivered += 1
 	profile.stats.shippedUnits += order.quantity
+	if type(order.city) == "string" then profile.stats.cities[order.city] = (profile.stats.cities[order.city] or 0) + 1 end
 	profile.rep += 8 + order.quantity * 2
 end
 
-function Rules.goalProgress(profile, goal)
-	return math.min(profile.stats[goal.Stat] or 0, goal.Target)
+function Rules.chapterCounters(profile, config)
+	local stats = profile.stats or {}; local base = profile.chapterStart or {}
+	local byProduct, cities = {}, {}
+	for _, id in ipairs(config.ProductOrder) do byProduct[id] = math.max(0, ((stats.byProduct or {})[id] or 0) - ((base.byProduct or {})[id] or 0)) end
+	for _, id in ipairs(config.CityOrder) do cities[id] = math.max(0, ((stats.cities or {})[id] or 0) - ((base.cities or {})[id] or 0)) end
+	return { produced = math.max(0, (stats.produced or 0) - (base.produced or 0)), supplied = math.max(0, (stats.supplyReceived or 0) - (base.supplyReceived or 0)), delivered = math.max(0, (stats.onlineDelivered or 0) - (base.onlineDelivered or 0)), byProduct = byProduct, cities = cities }
+end
+
+function Rules.goalProgress(profile, goal, config)
+	if goal.Stat then return math.min((profile.stats[goal.Stat] or 0), goal.Target) end
+	local counters = Rules.chapterCounters(profile, config)
+	local value = 0
+	if goal.Type == "tech" then value = if Rules.has(profile, goal.Id) then 1 else 0
+	elseif goal.Type == "time" then value = profile.playTime or 0
+	elseif goal.Type == "cities" then
+		for _, id in ipairs(config.CityOrder) do if ((profile.stats.cities or {})[id] or 0) > 0 then value += 1 end end
+	elseif goal.Type == "deliver" then value = if goal.City then counters.cities[goal.City] or 0 else counters.delivered
+	elseif goal.Type == "produce" then value = if goal.Product then counters.byProduct[goal.Product] or 0 else counters.produced
+	elseif goal.Type == "supply" then value = counters.supplied end
+	return math.min(value, goal.Target or 1)
+end
+
+function Rules.chapterReady(profile, config)
+	local chapter = config.Chapters[profile.chapter or 1]
+	if not chapter then return false end
+	for _, goal in ipairs(chapter.Goals) do if Rules.goalProgress(profile, goal, config) < (goal.Target or 1) then return false end end
+	return true
+end
+
+function Rules.captureChapter(profile)
+	return { produced = profile.stats.produced, supplyReceived = profile.stats.supplyReceived, onlineDelivered = profile.stats.onlineDelivered, byProduct = Rules.copy(profile.stats.byProduct), cities = Rules.copy(profile.stats.cities) }
+end
+
+function Rules.tickCampaign(profile, dt, config)
+	if profile.finished then return false, profile.chapter end
+	profile.playTime = math.min(config.CampaignSeconds, (profile.playTime or 0) + math.max(0, finite(dt, 0)))
+	local advanced = false
+	while not profile.finished and Rules.chapterReady(profile, config) do
+		local current = config.Chapters[profile.chapter]
+		profile.money += current.Reward; profile.rep += 40; advanced = true
+		if profile.chapter == #config.Chapters then profile.finished = true; break end
+		profile.chapter += 1
+		profile.chapterStart = Rules.captureChapter(profile)
+	end
+	return advanced, profile.chapter
 end
 
 function Rules.claimGoal(profile, id, config)
@@ -284,6 +331,7 @@ function Rules.sanitizeProfile(raw, config)
 	local profile = {
 		money = Rules.integer(source.money, 0, 100000000, config.StartMoney), rep = Rules.integer(source.rep, 0, 100000000, 0),
 		tech = tech, raw = {}, goods = {}, production = {}, stats = {}, goalsClaimed = {}, daily = if type(source.daily) == "string" then source.daily else "",
+		chapter = Rules.integer(source.chapter, 1, #config.Chapters, 1), playTime = math.clamp(finite(source.playTime, 0), 0, config.CampaignSeconds), finished = false,
 		settings = { autoProduction = type(source.settings) == "table" and source.settings.autoProduction == true or false, autoSupply = type(source.settings) == "table" and source.settings.autoSupply == true or false },
 	}
 	local rawCap, goodsCap = Rules.capacities(profile, config)
@@ -297,6 +345,19 @@ function Rules.sanitizeProfile(raw, config)
 	for _, key in ipairs({ "produced", "officeSold", "supplyReceived", "onlineDelivered", "shippedUnits", "upgrades" }) do
 		profile.stats[key] = Rules.integer(type(source.stats) == "table" and source.stats[key] or nil, 0, 100000000, 0)
 	end
+	profile.stats.byProduct = {}; profile.stats.cities = {}
+	for _, id in ipairs(config.ProductOrder) do profile.stats.byProduct[id] = Rules.integer(type(source.stats) == "table" and type(source.stats.byProduct) == "table" and source.stats.byProduct[id] or nil, 0, 100000000, 0) end
+	for _, id in ipairs(config.CityOrder) do profile.stats.cities[id] = Rules.integer(type(source.stats) == "table" and type(source.stats.cities) == "table" and source.stats.cities[id] or nil, 0, 100000000, 0) end
+	profile.chapterStart = { produced = 0, supplyReceived = 0, onlineDelivered = 0, byProduct = {}, cities = {} }
+	for _, id in ipairs(config.ProductOrder) do profile.chapterStart.byProduct[id] = 0 end
+	for _, id in ipairs(config.CityOrder) do profile.chapterStart.cities[id] = 0 end
+	if type(source.chapterStart) == "table" then
+		local base = source.chapterStart
+		for _, key in ipairs({ "produced", "supplyReceived", "onlineDelivered" }) do profile.chapterStart[key] = Rules.integer(base[key], 0, profile.stats[key], 0) end
+		for _, id in ipairs(config.ProductOrder) do profile.chapterStart.byProduct[id] = Rules.integer(type(base.byProduct) == "table" and base.byProduct[id] or nil, 0, profile.stats.byProduct[id], 0) end
+		for _, id in ipairs(config.CityOrder) do profile.chapterStart.cities[id] = Rules.integer(type(base.cities) == "table" and base.cities[id] or nil, 0, profile.stats.cities[id], 0) end
+	end
+	if source.finished == true and profile.chapter == #config.Chapters and profile.playTime >= config.CampaignSeconds and Rules.chapterReady(profile, config) then profile.finished = true end
 	if type(source.goalsClaimed) == "table" then
 		for _, goal in ipairs(config.Goals) do if source.goalsClaimed[goal.Id] == true then profile.goalsClaimed[goal.Id] = true end end
 	end

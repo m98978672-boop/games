@@ -19,6 +19,7 @@ Config.SaveInterval = 45
 Config.DailyReward = 150
 Config.AllowStudioDataStore = false
 Config.DataStoreName = "CargoTycoon_Profile_v2"
+Config.CampaignSeconds = 3600
 
 Config.Raw = {
 	wood = { Name = "Дерево", Price = 7, Color = Color3.fromRGB(184, 135, 88), City = "forest" },
@@ -27,6 +28,7 @@ Config.Raw = {
 }
 Config.RawOrder = { "wood", "steel", "plastic" }
 Config.CityNames = { hub = "Центральный", forest = "Лесной", steel = "Стальград", port = "Портовый", sun = "Солнечный", east = "Восточный" }
+Config.CityOrder = { "hub", "forest", "steel", "port", "sun", "east" }
 Config.Products = {
 	crates = { Name = "Ящики", Recipe = { wood = 2, plastic = 1 }, Time = 6, Price = 55, Color = Color3.fromRGB(255, 179, 71) },
 	furniture = { Name = "Мебель", Recipe = { wood = 3, steel = 2 }, Time = 10, Price = 125, Color = Color3.fromRGB(136, 181, 218) },
@@ -55,6 +57,22 @@ Config.Tech = {
 Config.TechById = {}
 for _, tech in ipairs(Config.Tech) do Config.TechById[tech.Id] = tech end
 
+Config.Chapters = {
+	{ Name = "Первый рейс", Subtitle = "Ящики уже на складе. Отправь их в Центральный.", Reward = 180, Goals = { { Type = "deliver", Target = 2, City = "hub", Label = "Доставь 2 заказа в Центральный" }, { Type = "produce", Target = 3, Label = "Произведи 3 товара" } } },
+	{ Name = "Склад и сырьё", Subtitle = "Расширь склад и наладь поставки.", Reward = 260, Goals = { { Type = "tech", Id = "warehouse1", Label = "Купи «Склад I»" }, { Type = "supply", Target = 2, Label = "Получи 2 поставки сырья" }, { Type = "produce", Target = 6, Label = "Произведи 6 товаров" } } },
+	{ Name = "Новый маршрут", Subtitle = "Лесной и Стальград ждут твои грузы.", Reward = 420, Goals = { { Type = "deliver", Target = 3, City = "forest", Label = "Доставь 3 заказа в Лесной" }, { Type = "deliver", Target = 2, City = "steel", Label = "Доставь 2 заказа в Стальград" }, { Type = "tech", Id = "fleet2", Label = "Купи второй грузовик" } } },
+	{ Name = "Мебельный цех", Subtitle = "Открой мебель и отправь её в Солнечный.", Reward = 520, Goals = { { Type = "tech", Id = "furniture", Label = "Открой линию мебели" }, { Type = "produce", Product = "furniture", Target = 5, Label = "Произведи 5 единиц мебели" }, { Type = "deliver", Target = 3, City = "sun", Label = "Доставь 3 заказа в Солнечный" } } },
+	{ Name = "Портовый контракт", Subtitle = "Наладь пластик и большие поставки.", Reward = 650, Goals = { { Type = "deliver", Target = 4, City = "port", Label = "Доставь 4 заказа в Портовый" }, { Type = "supply", Target = 3, Label = "Получи 3 поставки сырья" }, { Type = "tech", Id = "capacity1", Label = "Купи большой кузов" } } },
+	{ Name = "Электроника", Subtitle = "Новый продукт открывает дорогие контракты.", Reward = 780, Goals = { { Type = "tech", Id = "electronics", Label = "Открой электронику" }, { Type = "produce", Product = "electronics", Target = 4, Label = "Произведи 4 единицы электроники" }, { Type = "deliver", Target = 3, City = "hub", Label = "Доставь 3 заказа в Центральный" } } },
+	{ Name = "Автоматизация", Subtitle = "Пусть линии работают, пока грузовики в пути.", Reward = 900, Goals = { { Type = "tech", Id = "automation", Label = "Купи автопроизводство" }, { Type = "produce", Target = 12, Label = "Произведи 12 товаров" }, { Type = "deliver", Target = 4, Label = "Доставь 4 интернет-заказа" } } },
+	{ Name = "Третий грузовик", Subtitle = "Три рейса одновременно — три источника дохода.", Reward = 1050, Goals = { { Type = "tech", Id = "fleet3", Label = "Купи третий грузовик" }, { Type = "deliver", Target = 5, Label = "Доставь 5 интернет-заказов" }, { Type = "tech", Id = "warehouse2", Label = "Купи «Склад II»" } } },
+	{ Name = "Междугородняя сеть", Subtitle = "Соедини все шесть городов регулярными рейсами.", Reward = 1250, Goals = { { Type = "cities", Target = 6, Label = "Доставь хотя бы по одному заказу во все 6 городов" }, { Type = "deliver", Target = 6, Label = "Доставь 6 интернет-заказов" }, { Type = "tech", Id = "market1", Label = "Купи маркетплейс" } } },
+	{ Name = "Премиум-контракты", Subtitle = "Крупные партии дают большую прибыль.", Reward = 1450, Goals = { { Type = "tech", Id = "contracts", Label = "Открой премиум-контракты" }, { Type = "deliver", Target = 5, Label = "Доставь 5 интернет-заказов" }, { Type = "produce", Target = 15, Label = "Произведи 15 товаров" } } },
+	{ Name = "Логистический штаб", Subtitle = "Собери финальную инфраструктуру компании.", Reward = 1800, Goals = { { Type = "tech", Id = "expansion", Label = "Расширь базу" }, { Type = "tech", Id = "logistics", Label = "Построй логистический штаб" }, { Type = "deliver", Target = 6, Label = "Доставь 6 интернет-заказов" } } },
+	{ Name = "Большой финал", Subtitle = "Последняя серия рейсов и итог компании.", Reward = 3000, Goals = { { Type = "deliver", Target = 8, Label = "Доставь 8 интернет-заказов" }, { Type = "produce", Target = 20, Label = "Произведи 20 товаров" }, { Type = "time", Target = 3600, Label = "Проведи в активной игре не меньше 60 минут" } } },
+}
+
+-- Совместимость со старыми сохранениями; в новом интерфейсе используется кампания.
 Config.Goals = {
 	{ Id = "produce", Name = "Первый выпуск", Description = "Произведи 5 товаров.", Stat = "produced", Target = 5, Reward = 120, XP = 15 },
 	{ Id = "office", Name = "Офис открыт", Description = "Продай 3 товара в офисе.", Stat = "officeSold", Target = 3, Reward = 150, XP = 20 },
