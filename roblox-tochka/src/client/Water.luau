@@ -36,7 +36,9 @@ local function collect(map: Instance?)
 				-- волна живёт НИЖЕ края чаши: в фонтане вода не переливается через бортик,
 				-- как происходит, если качать её вокруг верхней отметки
 				high = if thick then 0.035 elseif small > 15 then 0.12 else 0.05,
-				cap = d:GetAttribute("Rim") and d.Position.Y + (d :: any):GetAttribute("Rim") or nil,
+				-- отдельного бортика нет ни на одной чаше: край — верх самого
+				-- объёма, его держит high выше. Отсекать волну по атрибуту,
+				-- который никто не заводит, — проверять пустоту
 			})
 		end
 	end
@@ -143,10 +145,8 @@ function Water.step(map: Instance?)
 					b.clear = p.Transparency
 					p.Size = Vector3.new(sx, 0.07, sz)
 				end
+				-- бортик — верх объёма минус амплитуда: выше края вода не поднимается
 				local top = math.min(b.top - b.high - 0.035 + h, b.top - 0.035)
-				if b.cap then
-					top = math.min(top, b.cap - 0.02) -- бортик: выше края вода не поднимается
-				end
 				if b.clear then
 					p.Transparency = math.clamp(b.clear - (h / math.max(0.01, b.high)) * 0.05, 0.1, 0.6)
 				end

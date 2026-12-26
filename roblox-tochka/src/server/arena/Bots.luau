@@ -70,9 +70,10 @@ end
 	аквариуме уже мешает. Решение принимает сама деталь — материал и прозрачность.
 ]]
 local function thin(part: BasePart): boolean
-	-- витрина, стеклотара, подсветка: сквозь них видно; бетон и металл — нет
+	-- витрина, стеклотара, подсветка: сквозь них видно; бетон и металл — нет.
+	-- Отдельного атрибута для стекла никто не заводит: все стёкла в картах —
+	-- Material.Glass, а ветка по атрибуту только делала вид, что их различает
 	return part.Material == Enum.Material.Glass
-		or (part.Transparency >= 0.6 and part:GetAttribute("Pane") == true)
 end
 
 local function passable(hit: RaycastResult?): boolean

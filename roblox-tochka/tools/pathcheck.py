@@ -129,9 +129,13 @@ def tree(path):
     # левая часть присваивания целиком: Mines.wires, Mines.charges = wires, charges
     for line in text.split('\n'):
         st = line.strip()
-        if not st.startswith(root + '.') or '=' not in st:
+        lhs = st.split('=', 1)[0]
+        # только множественная левая часть: Mod.a, Mod.b = x, y. Одинарная запись
+        # разобрана выше как литерал, и помечать её «неизвестной» — значит ослепить
+        # проверку на всех модулях, которые пишут поля построчно
+        if not st.startswith(root + '.') or '=' not in st or ',' not in lhs:
             continue
-        for mm in re.finditer(re.escape(root) + r'\.([\w.]+)', st.split('=', 1)[0]):
+        for mm in re.finditer(re.escape(root) + r'\.([\w.]+)', lhs):
             node = keys.setdefault(mm.group(1).split('.')[0], {})
             if isinstance(node, dict):
                 node['*'] = {}
