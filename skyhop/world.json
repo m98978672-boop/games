@@ -1,0 +1,36 @@
+{
+  "title": "НЕБОПРЫГ: Сады Ветра",
+  "version": "1.0.0",
+  "spawn": {"position": [0, 18, 51], "lookAt": [-12, 18, 35]},
+  "islands": [
+    {"id": 0, "name": "Стартовый сад", "position": [0, 18, 42], "radius": 22, "top": "#55d9b2", "accent": "#70ffe0", "rock": "#344d73", "theme": "hub"},
+    {"id": 1, "name": "Мятные сады", "position": [-40, 25, -10], "radius": 17, "top": "#75e2aa", "accent": "#8effca", "rock": "#355878", "theme": "mint"},
+    {"id": 2, "name": "Лунный каньон", "position": [15, 33, -65], "radius": 17, "top": "#9b91f4", "accent": "#c3a7ff", "rock": "#3e3768", "theme": "moon"},
+    {"id": 3, "name": "Солнечный мост", "position": [75, 42, -104], "radius": 17, "top": "#ffd079", "accent": "#ffe18b", "rock": "#725078", "theme": "sun"},
+    {"id": 4, "name": "Обсерватория", "position": [122, 50, -48], "radius": 17, "top": "#76c9f4", "accent": "#9be8ff", "rock": "#385980", "theme": "observatory"},
+    {"id": 5, "name": "Вершина ветра", "position": [167, 58, 13], "radius": 21, "top": "#ff9cc3", "accent": "#ffbce1", "rock": "#60447b", "theme": "finish"}
+  ],
+  "segments": [
+    {"from": 0, "to": 1, "steps": 5, "moving": [3], "fans": []},
+    {"from": 1, "to": 2, "steps": 5, "moving": [2], "fans": [4]},
+    {"from": 2, "to": 3, "steps": 5, "moving": [], "fans": []},
+    {"from": 3, "to": 4, "steps": 5, "moving": [3], "fans": [4]},
+    {"from": 4, "to": 5, "steps": 5, "moving": [2], "fans": []}
+  ],
+  "clouds": [
+    {"position": [-72, 1, 48], "scale": 1.0},
+    {"position": [-90, 14, -72], "scale": 0.9},
+    {"position": [65, 8, 33], "scale": 1.0},
+    {"position": [150, 22, -115], "scale": 0.9},
+    {"position": [220, 18, -20], "scale": 1.0},
+    {"position": [-15, -2, -125], "scale": 1.0},
+    {"position": [115, -9, 61], "scale": 0.9},
+    {"position": [-60, 42, -105], "scale": 0.7},
+    {"position": [210, 52, 61], "scale": 0.7}
+  ],
+  "distantIslands": [
+    {"position": [-96, 5, -37], "radius": 6, "top": "#68d9c1", "accent": "#82ffe0", "rock": "#344d73"},
+    {"position": [47, 11, 72], "radius": 7, "top": "#a696ef", "accent": "#c3a7ff", "rock": "#3e3768"},
+    {"position": [213, 30, -67], "radius": 6, "top": "#ffd079", "accent": "#ffe18b", "rock": "#725078"}
+  ]
+}
