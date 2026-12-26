@@ -1,11 +1,11 @@
 // Собирает версию для Roblox из тех же данных, что и сайт.
 // Запуск: npx esbuild scripts/build-roblox.ts --bundle --platform=node --alias:@=./src --outfile=/tmp/rbx.js && node /tmp/rbx.js
 import { mkdirSync, readFileSync, writeFileSync } from "fs";
-import { CLASS_NAME, MODELS, STARTER_MODEL } from "@/game/catalog";
+import { CLASS_NAME, MODELS, PASSENGER_MODELS, STARTER_MODEL } from "@/game/catalog";
 import { baseBoxes, buildScenery, buildTerrain, type BaseLevels } from "@/game/city";
-import { buildVehicle } from "@/game/vehicles";
+import { buildPassengerVehicle, buildVehicle, type VehicleShape } from "@/game/vehicles";
 import type { Box, Chunk } from "@/game/voxel";
-import { BASE_X, BASE_Z, CARGO, EDGES, LOOPS, NODES, PLACED, SEAT_COLOR, SITES, STOPS, tripPath, type Path } from "@/game/world";
+import { BASE_X, BASE_Z, CARGO, CITIES, EDGES, LOOPS, NODES, PLACED, SEAT_COLOR, SITES, STOPS, blockCenter, tripPath, type Path } from "@/game/world";
 
 const LIMIT = 190_000; // Studio не даёт править скрипты длиннее 200 000 символов
 const cm = (v: number) => String(Math.round(v * 100) || 0);
@@ -45,15 +45,13 @@ for (const c of sc.chunks.values()) addChunk(flat(c));
 addChunk(buildTerrain(20, true).filter((b) => b[1] + b[4] > 0.5));
 const WORLD_FILES = pack("World", chunkLines);
 
-// машины
-const VEHICLE_FILES = pack("Vehicles", MODELS.map((m) => {
-  const v = buildVehicle(m);
-  return [
-    boxes(v.body), v.trailer ? boxes(v.trailer) : "", v.part ? boxes(v.part.boxes) : "",
-    v.wheels.map((w) => [cm(w.x), cm(w.y), cm(w.z), cm(w.r), cm(w.w), w.t].join(",")).join(";"),
-    cm(v.hitch), v.part ? [v.part.kind, ...v.part.pivot.map(cm)].join(",") : "",
-  ].join("|");
-}));
+// машины: сначала 700 грузовых (индексы 1..700), затем легковые и автобусы городского трафика
+const packVehicle = (v: VehicleShape) => [
+  boxes(v.body), v.trailer ? boxes(v.trailer) : "", v.part ? boxes(v.part.boxes) : "",
+  v.wheels.map((w) => [cm(w.x), cm(w.y), cm(w.z), cm(w.r), cm(w.w), w.t].join(",")).join(";"),
+  cm(v.hitch), v.part ? [v.part.kind, ...v.part.pivot.map(cm)].join(",") : "",
+].join("|");
+const VEHICLE_FILES = pack("Vehicles", [...MODELS.map((m) => packVehicle(buildVehicle(m))), ...PASSENGER_MODELS.map((p) => packVehicle(buildPassengerVehicle(p)))]);
 
 // базы: общий набор и отдельный набор на каждый уровень каждого модуля
 const KEYS: (keyof BaseLevels)[] = ["garage", "warehouse", "fuel", "workshop", "office", "training"];
@@ -91,7 +89,7 @@ const list = (n: string, a: Lua[]) => `D.${n} = {\n${a.map((x) => "\t" + lua(x))
 const map = (n: string, o: Record<string, Lua>) => `D.${n} = {\n${Object.entries(o).map(([k, v]) => `\t["${k}"] = ${lua(v)}`).join(",\n")}\n}\n`;
 const table = (name: string, note: string, src: string) => files.push({ name, dir: "Voxels", cls: "ModuleScript", src: `-- Создано автоматически: ${note}\nlocal D = {}\n${src}return D\n` });
 table("Catalog", "700 моделей", list("MODELS", MODELS.map((m) => ({ name: m.name, body: m.body.name, cls: m.body.cls, price: m.price, cap: m.cap, kmh: m.kmh, accel: m.accel, tank: m.tank, use: m.use, level: m.level, l: m.body.l, w: m.body.w, trailer: m.body.trailer }))));
-table("Routes", "маршруты и кольца движения", map("PATHS", paths) + map("KM", km) + list("LOOPS", LOOPS.map((l) => ({ pts: line(l.path), speed: l.kind === "block" ? 7 : 13 }))));
+table("Routes", "маршруты и кольца движения", map("PATHS", paths) + map("KM", km) + list("LOOPS", LOOPS.map((l) => ({ pts: line(l.path), speed: l.kind === "block" ? 6.5 : 11.5 }))));
 table("Bases", "постройки базы по уровням", map("BASE", base));
 files.push({
   name: "Data", dir: "Shared", cls: "ModuleScript",
@@ -99,7 +97,7 @@ files.push({
     `D.VEHICLE_FILES = ${VEHICLE_FILES}\nD.WORLD_FILES = ${WORLD_FILES}\nD.STARTER = ${STARTER_MODEL + 1}\nD.BASE_Z = ${BASE_Z}\nD.BASE_X = ${lua(BASE_X)}\nD.SEAT_COLOR = ${lua(SEAT_COLOR.map(hex))}\nD.CLASS = ${lua(CLASS_NAME)}\n` +
     list("CARGO", CARGO.map((c) => ({ ...c }))) + list("SITES", SITES.map((s) => ({ id: s.id, name: s.name, city: s.city, out: s.out }))) +
     map("STOPS", Object.fromEntries(Object.entries(STOPS).map(([k, s]) => [k, { x: s.x, z: s.z }]))) +
-    list("EDGES", EDGES.map(([a, b]) => [...NODES[a], ...NODES[b]])) + list("SMOKE", sc.smoke) + list("MILLS", sc.mills) +
+    list("EDGES", EDGES.map(([a, b]) => [...NODES[a], ...NODES[b]])) + list("SMOKE", sc.smoke) + list("MILLS", sc.mills) + list("BLOCKS", CITIES.flatMap((_, c) => Array.from({ length: 25 }, (_, k) => blockCenter(c, k % 5, Math.floor(k / 5))))) + list("PASSENGER", PASSENGER_MODELS.map((p, i) => ({ name: p.arch.name + " " + (i + 1), l: p.arch.l, w: p.arch.w, kmh: p.arch.kmh, kind: p.arch.kind }))) +
     "-- модель, кольцо (0 = стоянка), метры по кольцу, x, z, поворот\n" + list("TRAFFIC", PLACED.map((p) => [p.model + 1, p.loop + 1, p.s, p.x, p.z, p.h])) +
     'for _, n in { "Catalog", "Routes", "Bases" } do\n\tfor k, v in require(V[n]) do D[k] = v end\nend\nreturn D\n',
 });

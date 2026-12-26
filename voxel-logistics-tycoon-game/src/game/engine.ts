@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { MODELS } from "./catalog";
+import { MODELS, PASSENGER_MODELS, trafficSpec } from "./catalog";
 import { baseBoxes, buildScenery, buildTerrain, type Solid } from "./city";
 import { uNight, voxelGeometry, voxelMaterial, wheelGeometry } from "./geometry";
 import { atFuel, atService, truckStats, type GameState, type Truck } from "./rules";
-import { buildVehicle, type VehicleShape } from "./vehicles";
+import { buildPassengerVehicle, buildVehicle, type VehicleShape } from "./vehicles";
+import { Pedestrians } from "./pedestrians";
 import { type Box } from "./voxel";
 import {
   BASE_D, BASE_W, BASE_X, BASE_Z, BOUND, CITIES, EDGES, LANE, LOOPS, NODES, PLACED, RAIL_Z, ROAD, SEAT_COLOR, SITES, STOPS,
@@ -34,7 +35,7 @@ export interface MapDot { x: number; z: number; color: number; me?: boolean; big
 
 interface Rig { model: number; body: number; trailer: number; part: number; th: number; spin: number; x: number; z: number; h: number; v: number; shift: number }
 interface Owner { id: string; seat: number; rigs: Map<string, Rig>; state: RemotePlayer["state"]; pose: Pose | null; me: boolean; online: boolean; label?: THREE.Sprite; labelText?: string }
-interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number }
+interface Traffic { model: number; loop: number; s: number; v: number; base: number; rig: Rig; parked: boolean; pitch: number; yieldAt: number; accel: number; brake: number; off: number; placed: boolean }
 
 const V = new THREE.Vector3(), Q = new THREE.Quaternion(), S1 = new THREE.Vector3(1, 1, 1), E = new THREE.Euler(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -92,6 +93,8 @@ export class Engine {
   private geo: { body: number; trailer: number; part: number }[] = [];
   private pickInfo = new Map<number, { model: number; owner?: string; uid?: string; rig: Rig }>();
   private traffic: Traffic[] = [];
+  private peds: Pedestrians | null = null;
+  private frame = 0;
   private rings: Traffic[][] = [];
   private limits: Float32Array[] = [];
   private solids = new Map<string, Solid[]>();
@@ -200,7 +203,7 @@ export class Engine {
       this.scene.add(m);
       if (++n % 20 === 0) { progress(0.2 + (0.3 * n) / sc.chunks.size, "Строим три города"); await tick(); if (this.disposed) return; }
     }
-    progress(0.55, "Собираем 700 машин");
+    progress(0.55, "Собираем машины");
     await tick();
     await this.buildVehicles(progress);
     if (this.disposed) return;
@@ -215,10 +218,10 @@ export class Engine {
   }
 
   private async buildVehicles(progress: (p: number, t: string) => void) {
-    this.shapes = MODELS.map(buildVehicle);
+    this.shapes = [...MODELS.map(buildVehicle), ...PASSENGER_MODELS.map(buildPassengerVehicle)];
     let verts = 0;
     for (const s of this.shapes) verts += (s.body.length + (s.trailer?.length ?? 0)) * 20 + (s.part?.boxes.length ?? 0) * 24;
-    this.batch = new THREE.BatchedMesh(1600, verts, verts * 1.5, this.mat);
+    this.batch = new THREE.BatchedMesh(4096, Math.ceil(verts * 1.25), Math.ceil(verts * 1.25 * 1.5), this.mat);
     this.batch.castShadow = this.batch.receiveShadow = true;
     this.batch.sortObjects = false;
     this.batch.frustumCulled = false;
@@ -226,7 +229,7 @@ export class Engine {
       const s = this.shapes[i];
       const add = (b: Box[], bottom = false) => { const g = voxelGeometry(b, [], { bottom }); const id = this.batch.addGeometry(g); g.dispose(); return id; };
       this.geo.push({ body: add(s.body), trailer: s.trailer ? add(s.trailer) : -1, part: s.part ? add(s.part.boxes, true) : -1 });
-      if (i % 70 === 69) { progress(0.55 + (0.35 * i) / 700, `Собираем машины: ${i + 1} из 700`); await tick(); if (this.disposed) return; }
+      if (i % 70 === 69) { progress(0.55 + (0.35 * i) / this.shapes.length, `Собираем машины: ${i + 1} из ${this.shapes.length}`); await tick(); if (this.disposed) return; }
     }
     this.scene.add(this.batch);
     this.wheelMesh = new THREE.InstancedMesh(wheelGeometry(), this.mat, 7000);
@@ -237,12 +240,18 @@ export class Engine {
     PLACED.forEach((p, i) => {
       const rig = this.makeRig(p.model, {});
       const block = p.loop >= 0 && LOOPS[p.loop].kind === "block";
-      const t: Traffic = { model: p.model, loop: p.loop, s: p.s, v: 5, base: block ? 7.5 + (i % 7) * 0.5 : 15 + (i % 9) * 0.7, rig, parked: p.loop < 0, pitch: 0, yieldAt: -9 };
+      const spec = trafficSpec(p.model);
+      const cruise = spec.kind === "car" ? (block ? 8.5 + (i % 5) * 0.7 : 16 + (i % 7) * 0.9)
+        : spec.kind === "utility" ? (block ? 7.5 + (i % 5) * 0.5 : 13.5 + (i % 6) * 0.7)
+        : (block ? 6.8 + (i % 5) * 0.5 : 11 + (i % 7) * 0.6);
+      const t: Traffic = { model: p.model, loop: p.loop, s: p.s, v: 5, base: Math.min(cruise, (spec.kmh / 3.6) * 0.8), rig, parked: p.loop < 0, pitch: 0, yieldAt: -9, accel: spec.accel, brake: spec.brake, off: (((i * 37) % 11) / 10 - 0.5) * 1.4, placed: false };
       if (t.parked) { rig.x = p.x; rig.z = p.z; rig.h = p.h; }
       else this.rings[p.loop].push(t);
       this.traffic.push(t);
     });
     this.rings.forEach((r) => r.sort((a, b) => a.s - b.s));
+    this.peds = new Pedestrians();
+    this.scene.add(this.peds.mesh);
     // ограничения скорости в поворотах
     this.limits = LOOPS.map(({ path }) => {
       const m = Math.ceil(path.len / 2), a = new Float32Array(m);
@@ -273,7 +282,7 @@ export class Engine {
     E.set(pitch, r.h, roll, "YXZ");
     M.compose(V.set(r.x, y, r.z), Q.setFromEuler(E), S1);
     this.batch.setMatrixAt(r.body, M);
-    r.spin += (r.v * dt) / MODELS[r.model].body.r;
+    r.spin += (r.v * dt) / trafficSpec(r.model).r;
     let trailerM: THREE.Matrix4 | null = null;
     if (r.trailer >= 0) {
       const hx = r.x + Math.sin(r.h) * s.hitch, hz = r.z + Math.cos(r.h) * s.hitch;
@@ -607,11 +616,13 @@ export class Engine {
   }
 
   private step(dt: number) {
+    this.frame++;
     this.wheelN = 0;
     this.actors.length = 0;
     if (this.me) this.physics(dt);
     this.updateOwners(dt);
     this.updateTraffic(dt);
+    this.peds?.update(dt, this.camera.position.x, this.camera.position.z);
     this.wheelMesh.count = this.wheelN;
     this.wheelMesh.instanceMatrix.needsUpdate = true;
     for (const f of this.movers) f(this.time, dt);
@@ -661,11 +672,11 @@ export class Engine {
     for (const a of this.traffic) {
       const R = a.rig, dx = R.x - nx, dz = R.z - nz;
       if (dx * dx + dz * dz > 400) continue;
-      const b = MODELS[a.model].body, s = Math.sin(R.h), c = Math.cos(R.h);
+      const bs = trafficSpec(a.model), s = Math.sin(R.h), c = Math.cos(R.h);
       for (const q of [f, -f]) {
         const px = nx + Math.sin(nh) * q - R.x, pz = nz + Math.cos(nh) * q - R.z;
         const lz = px * s + pz * c, lx = px * c - pz * s;
-        const inside = Math.abs(lz) < b.l / 2 + 0.2 && Math.abs(lx) < b.w / 2 + r;
+        const inside = Math.abs(lz) < bs.len / 2 + 0.2 && Math.abs(lx) < bs.w / 2 + r;
         const away = (q > 0 ? 1 : -1) * d.v <= 0;
         if (inside && !away) { hit = true; a.v = 0; }
       }
@@ -751,31 +762,44 @@ export class Engine {
   }
 
   private updateTraffic(dt: number) {
+    let gi = this.frame;
     this.rings.forEach((ring, li) => {
       const path = LOOPS[li].path, lim = this.limits[li];
-      for (let i = 0; i < ring.length; i++) {
-        const a = ring[i], B = MODELS[a.model].body, r = a.rig, lead = ring[(i + 1) % ring.length], LB = MODELS[lead.model].body;
-        let gap = lead === a ? 999 : ((lead.s - a.s + path.len) % path.len) - (LB.l + (LB.trailer ?? 0));
+      for (let i = 0; i < ring.length; i++, gi++) {
+        const a = ring[i], spec = trafficSpec(a.model), r = a.rig, lead = ring[(i + 1) % ring.length], leadLen = trafficSpec(lead.model).len;
+        let gap = lead === a ? 999 : ((lead.s - a.s + path.len) % path.len) - leadLen;
         const f1 = Math.sin(r.h), f2 = Math.cos(r.h);
         for (const q of this.actors) {
-          const dx = q.x - r.x, dz = q.z - r.z, ah = dx * f1 + dz * f2 - B.l / 2, sd = Math.abs(-dx * f2 + dz * f1);
+          const dx = q.x - r.x, dz = q.z - r.z, ah = dx * f1 + dz * f2 - spec.len / 2, sd = Math.abs(-dx * f2 + dz * f1);
           if (ah > -1 && ah < 22 && sd < 3) gap = Math.min(gap, ah - 4);
         }
         let want = Math.min(a.base, lim[Math.floor(a.s / 2) % lim.length]);
-        want = Math.min(want, Math.max(0, (gap - 2.5) * 0.7));
-        const ac = clamp(want - a.v, -10 * dt, 2.6 * dt);
+        // дистанция зависит от скорости: чем быстрее едем, тем раньше тормозим
+        want = Math.min(want, Math.max(0, (gap - (2 + a.v * 0.45)) * 0.6));
+        const ac = clamp(want - a.v, -a.brake * dt, a.accel * dt);
         a.v = Math.max(0, a.v + ac);
         a.s = (a.s + a.v * dt) % path.len;
         a.pitch = lerp(a.pitch, clamp((-ac / dt) * 0.004, -0.02, 0.03), Math.min(1, dt * 5));
         const at = (s: number) => sample(path, ((s % path.len) + path.len) % path.len);
-        const A = at(a.s - B.l * 0.17), C = at(a.s - B.l * 0.83);
+        const A = at(a.s - spec.len * 0.17), C = at(a.s - spec.len * 0.83);
         r.x = (A[0] + C[0]) / 2; r.z = (A[1] + C[1]) / 2; r.v = a.v;
         r.h = Math.atan2(A[0] - C[0], A[1] - C[1]);
-        if (B.trailer) { const hs = this.shapes[a.model].hitch, T = at(a.s - B.l - B.trailer + 2.6); r.th = Math.atan2(r.x + Math.sin(r.h) * hs - T[0], r.z + Math.cos(r.h) * hs - T[1]); }
-        // прижимаемся к обочине, пропуская грузовик компании
+        if (spec.kind === "truck" && MODELS[a.model].body.trailer) {
+          const hs = this.shapes[a.model].hitch, tr = MODELS[a.model].body.trailer!;
+          const T = at(a.s - MODELS[a.model].body.l - tr + 2.6);
+          r.th = Math.atan2(r.x + Math.sin(r.h) * hs - T[0], r.z + Math.cos(r.h) * hs - T[1]);
+        }
+        // прижимаемся к обочине, пропуская грузовик компании; плюс личное смещение в полосе
         r.shift = lerp(r.shift, this.time - a.yieldAt < 0.4 ? 1.6 : 0, Math.min(1, dt * 1.8));
-        r.x -= Math.cos(r.h) * r.shift; r.z += Math.sin(r.h) * r.shift;
-        this.placeRig(r, 0.05 + Math.sin(this.time * 23 + i) * 0.006 * Math.min(1, a.v), a.pitch, 0, 0, dt);
+        const lat = a.off + r.shift;
+        r.x -= Math.cos(r.h) * lat;
+        r.z += Math.sin(r.h) * lat;
+        // LOD: матрицы дальних машин обновляем раз в 5 кадров по очереди (хотя бы раз — всегда)
+        const dxc = this.camera.position.x - r.x, dzc = this.camera.position.z - r.z;
+        if (dxc * dxc + dzc * dzc <= 850 * 850 || !a.placed || gi % 5 === 0) {
+          this.placeRig(r, 0.05 + Math.sin(this.time * 23 + i) * 0.006 * Math.min(1, a.v), a.pitch, 0, 0, dt);
+          a.placed = true;
+        }
       }
     });
     for (const a of this.traffic) if (a.parked) {
@@ -783,7 +807,6 @@ export class Engine {
       this.placeRig(a.rig, 0.07 + Math.sin(this.time * 27 + a.model) * 0.007, 0, 0, clamp(p * 1.6 - 0.4, 0, 1), dt);
     }
   }
-
   private updateGuide(dt: number) {
     const to = this.targetStop(), d = this.drive;
     this.marker.visible = !!to;

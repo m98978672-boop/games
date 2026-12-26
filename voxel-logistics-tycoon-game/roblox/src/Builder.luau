@@ -72,7 +72,7 @@ end
 --- Возвращает таблицу: model, root, trailer, part, wheels, hitch, kind, pivot.
 -- anchored = true: декоративная машина, которую двигает клиент
 function B.vehicle(id, anchored)
-	local m = Data.MODELS[id]
+	local m = Data.MODELS[id] or Data.PASSENGER[id - #Data.MODELS] -- легковые и автобусы трафика идут после 700 грузовых
 	local f = string.split(vehicleLine(id), "|")
 	local model = Instance.new("Model")
 	model.Name = m.name

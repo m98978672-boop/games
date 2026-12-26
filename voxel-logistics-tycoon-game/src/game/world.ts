@@ -1,5 +1,5 @@
-import { MODELS, totalLength, type CargoClass } from "./catalog";
-import { noise } from "./voxel";
+import { BODIES, MODELS, PASSENGER_MODELS, totalLength, type CargoClass, type Model } from "./catalog";
+import { noise, rng, type Rng } from "./voxel";
 
 export type P2 = [number, number];
 export const PITCH = 64;
@@ -277,37 +277,137 @@ export const LOOPS: Loop[] = (() => {
   return out;
 })();
 
-/** Расстановка всех 700 моделей: каждая встречается на карте ровно один раз */
+/** Расстановка машин на карте: стоянка-витрина + реалистичный трафик.
+ * Раньше все 700 грузовых моделей ездили ровно по одному разу (трафик был
+ * на 100% грузовым). Теперь: движение — легковые, автобусы и ровно 15%
+ * грузовиков (TOTAL_MOVING задаёт долю жёсткой квотой колоды, случайно
+ * превысить 15% нельзя), а все кузова грузовиков показаны на стоянках. */
 export interface Placed { model: number; loop: number; s: number; x: number; z: number; h: number }
+export const TRAFFIC_STATS = { moving: 0, cars: 0, utility: 0, trucks: 0, truckShare: 0, parked: 0 };
+
+function wpick<T>(r: Rng, items: readonly T[], weights: readonly number[]): T {
+  let x = r() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < items.length; i++) {
+    x -= weights[i];
+    if (x <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
 export const PLACED: Placed[] = (() => {
+  const r = rng(20261226);
+  const shuffle = <T,>(arr: T[]): T[] => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(r() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
   const out: Placed[] = [];
-  const blocks = LOOPS.map((l, i) => ({ l, i })).filter((q) => q.l.kind === "block");
-  const tours = LOOPS.map((l, i) => ({ l, i })).filter((q) => q.l.kind === "tour");
-  const order = MODELS.map((x) => x.id).sort((a, b) => ((a * 389) % 701) - ((b * 389) % 701));
-  const semis = order.filter((i) => MODELS[i].body.trailer), rest = order.filter((i) => !MODELS[i].body.trailer);
-  const tourLen = tours.reduce((s, q) => s + q.l.path.len, 0);
-  let k = 0;
-  tours.forEach((q, ti) => {
-    const n = ti === tours.length - 1 ? semis.length - k : Math.round((semis.length * q.l.path.len) / tourLen);
-    for (let i = 0; i < n; i++) out.push({ model: semis[k++], loop: q.i, s: ((i + 0.5) / n) * q.l.path.len, x: 0, z: 0, h: 0 });
-  });
-  // стоянки
-  let r = 0;
+  // стоянка-витрина: минимум по 3 машины каждого из 35 кузовов, добор до 120
+  const parkedModels: number[] = [];
+  const usedParked = new Set<number>();
+  for (const b of BODIES) {
+    const ofBody = shuffle(MODELS.filter((m) => m.body.id === b.id).map((m) => m.id));
+    for (const id of ofBody.slice(0, 3)) {
+      parkedModels.push(id);
+      usedParked.add(id);
+    }
+  }
+  while (parkedModels.length < 120) {
+    const id = Math.floor(r() * MODELS.length);
+    if (!usedParked.has(id)) {
+      usedParked.add(id);
+      parkedModels.push(id);
+    }
+  }
+  let pk = 0;
   PARKING_BLOCK.forEach(([i, j], c) => {
     const [cx, cz] = blockCenter(c, i, j);
     for (let row = 0; row < 4; row++)
       for (let col = 0; col < 10; col++)
-        out.push({ model: rest[r++], loop: -1, s: 0, x: cx - 20.7 + col * 4.6, z: cz + [-18, -6, 6, 18][row], h: row % 2 ? Math.PI : 0 });
+        out.push({ model: parkedModels[pk++], loop: -1, s: 0, x: cx - 20.7 + col * 4.6, z: cz + [-18, -6, 6, 18][row], h: row % 2 ? Math.PI : 0 });
   });
-  const moving = rest.length - r;
-  blocks.forEach((q, bi) => {
-    const n = Math.floor(((bi + 1) * moving) / blocks.length) - Math.floor((bi * moving) / blocks.length);
-    const len = q.l.path.len;
-    for (let i = 0; i < n; i++) out.push({ model: rest[r++], loop: q.i, s: ((i + (bi % 3) * 0.3) / n) * len, x: 0, z: 0, h: 0 });
+  // пулы моделей по видам трафика
+  const carArchW: Record<string, number> = { sedan: 20, hatch: 16, wagon: 10, coupe: 5, suv: 15, cross: 13, minivan: 7, pickupP: 7 };
+  const utilArchW: Record<string, number> = { bus: 45, coach: 25, vanP: 30 };
+  const carPool: number[] = [], utilPool: number[] = [];
+  PASSENGER_MODELS.forEach((p, i) => {
+    const idx = MODELS.length + i;
+    if (p.arch.kind === "car") for (let k = 0; k < (carArchW[p.arch.id] ?? 0); k++) carPool.push(idx);
+    else for (let k = 0; k < (utilArchW[p.arch.id] ?? 0); k++) utilPool.push(idx);
   });
+  // грузовики: лёгкие и среднетоннажные встречаются чаще тяжёлых и тягачей
+  const truckW = (m: Model) => {
+    let w = Math.pow(5.5 / totalLength(m), 1.6);
+    if (m.body.tier >= 6) w *= 0.3;
+    if (m.body.trailer) w *= 0.5;
+    return w;
+  };
+  const rigid = MODELS.filter((m) => !m.body.trailer);
+  const rigidIds = rigid.map((m) => m.id), rigidW = rigid.map(truckW);
+  const allIds = MODELS.map((m) => m.id), allW = MODELS.map(truckW);
+  const lenOf = (id: number) => (id < MODELS.length ? totalLength(MODELS[id]) : PASSENGER_MODELS[id - MODELS.length].arch.l);
+  // колода видов: грузовиков ровно floor(15%), случайным перебором не превысить
+  const TOTAL = 400;
+  const trucksN = Math.floor(TOTAL * 0.15);
+  const utilN = Math.round(TOTAL * 0.13);
+  const carsN = TOTAL - trucksN - utilN;
+  const deck = shuffle<string>([
+    ...Array.from({ length: trucksN }, () => "truck"),
+    ...Array.from({ length: utilN }, () => "utility"),
+    ...Array.from({ length: carsN }, () => "car"),
+  ]);
+  const totalLen = LOOPS.reduce((s, l) => s + l.path.len, 0);
+  let assigned = 0;
+  LOOPS.forEach((loop, li) => {
+    const isLast = li === LOOPS.length - 1;
+    const want = isLast ? deck.length - assigned : Math.round((deck.length * loop.path.len) / totalLen);
+    const n = Math.min(want, Math.floor(loop.path.len / 16));
+    const entries: { model: number; s: number }[] = [];
+    const spacing = loop.path.len / Math.max(1, n);
+    for (let i = 0; i < n && assigned < deck.length; i++) {
+      const kind = deck[assigned++];
+      const model =
+        kind === "car" ? carPool[Math.floor(r() * carPool.length)] :
+        kind === "utility" ? utilPool[Math.floor(r() * utilPool.length)] :
+        loop.kind === "tour" ? wpick(r, allIds, allW) : wpick(r, rigidIds, rigidW);
+      entries.push({ model, s: (((i + 0.5) * spacing + (r() - 0.5) * spacing * 0.45) % loop.path.len + loop.path.len) % loop.path.len });
+    }
+    entries.sort((a, b) => a.s - b.s);
+    // минимальные интервалы: машины не появляются внутри друг друга
+    let prevS = -Infinity, prevLen = 0;
+    for (const e of entries) {
+      const L = lenOf(e.model);
+      if (e.s < prevS + prevLen + 5) e.s = prevS + prevLen + 5;
+      if (e.s >= loop.path.len) e.s -= loop.path.len;
+      prevS = e.s;
+      prevLen = L;
+    }
+    for (const e of entries) out.push({ model: e.model, loop: li, s: e.s, x: 0, z: 0, h: 0 });
+  });
+  // остаток колоды (если коротким петлям не хватило места) — на самую длинную тур-петлю
+  if (assigned < deck.length) {
+    let best = 0;
+    LOOPS.forEach((l, i) => { if (l.path.len > LOOPS[best].path.len) best = i; });
+    const loop = LOOPS[best];
+    while (assigned < deck.length) {
+      const kind = deck[assigned++];
+      const model = kind === "car" ? carPool[Math.floor(r() * carPool.length)] : kind === "utility" ? utilPool[Math.floor(r() * utilPool.length)] : wpick(r, allIds, allW);
+      out.push({ model, loop: best, s: r() * loop.path.len, x: 0, z: 0, h: 0 });
+    }
+  }
+  for (const p of out) {
+    if (p.loop < 0) TRAFFIC_STATS.parked++;
+    else if (p.model < MODELS.length) TRAFFIC_STATS.trucks++;
+    else if (PASSENGER_MODELS[p.model - MODELS.length].arch.kind === "utility") TRAFFIC_STATS.utility++;
+    else TRAFFIC_STATS.cars++;
+  }
+  TRAFFIC_STATS.moving = TRAFFIC_STATS.cars + TRAFFIC_STATS.utility + TRAFFIC_STATS.trucks;
+  TRAFFIC_STATS.truckShare = TRAFFIC_STATS.moving ? TRAFFIC_STATS.trucks / TRAFFIC_STATS.moving : 0;
   return out;
 })();
-export const bodyLen = (id: number) => totalLength(MODELS[id]);
+export const bodyLen = (id: number) => (id < MODELS.length ? totalLength(MODELS[id]) : PASSENGER_MODELS[id - MODELS.length].arch.l);
 
 // ---------- рельеф ----------
 /** Расстояние до застройки: 0 внутри города/дороги */

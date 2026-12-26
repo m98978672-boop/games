@@ -467,7 +467,7 @@ end
 local function updateTraffic(now, focus)
 	local budget = 2 -- не больше двух новых моделей за кадр
 	for _, c in cars do
-		local m = Data.MODELS[c.model]
+		local m = Data.MODELS[c.model] or Data.PASSENGER[c.model - #Data.MODELS] -- легковые/автобусы после грузовых
 		local L, path, s, p = m.l * S, loops[c.loop], 0, nil
 		if path then
 			s = (c.s + now % 1e6 * path.speed) % path.len
@@ -495,6 +495,90 @@ local function updateTraffic(now, focus)
 		elseif d < 200 then
 			B.animatePart(c.rig, os.clock() + c.seed, math.clamp((0.5 - 0.5 * math.cos(os.clock() * 0.45 + c.seed)) * 1.6 - 0.4, 0, 1))
 		end
+	end
+end
+
+-- ---------- горожане: ходят по тротуарам вокруг кварталов (как на сайте) ----------
+local PED_N, PED_HALF = 44, 24 * S
+local PED_PERIM = 8 * PED_HALF
+local pedShirts = { "c94f42", "3f6fb5", "3f9160", "e0a52e", "7a4fa3", "d9732f", "2f8f83", "d8d3c3", "44546a", "b54f6e" }
+local pedPants = { "2b3440", "3a4a63", "1d2024", "6b5a43", "4a4f55", "71453a" }
+local pedSkin = { "f2c89b", "e0ac83", "c68642", "8d5524", "ffdbac" }
+local pedHair = { "2b2118", "4a3220", "b08d57", "d9d9d9", "141414", "7a4a26" }
+local peds = {}
+for i = 1, PED_N do
+	local b = Data.BLOCKS[(i * 13) % #Data.BLOCKS + 1]
+	peds[i] = {
+		cx = b[1] * S, cz = b[2] * S, s0 = (i * 7919) % PED_PERIM,
+		dir = if i % 2 == 0 then 1 else -1,
+		speed = (1.05 + (i * 29 % 10) / 16) * S,
+		shirt = Color3.fromHex(pedShirts[i % #pedShirts + 1]),
+		pants = Color3.fromHex(pedPants[i % #pedPants + 1]),
+		skin = Color3.fromHex(pedSkin[i % #pedSkin + 1]),
+		hair = Color3.fromHex(pedHair[i % #pedHair + 1]),
+	}
+end
+local function pedPart(size, color, parent)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Size, p.Color = size, color
+	p.Parent = parent
+	return p
+end
+local function makePed(p)
+	local g = Instance.new("Folder")
+	g.Parent = folder
+	return {
+		g = g,
+		torso = pedPart(Vector3.new(0.52, 0.62, 0.28) * S, p.shirt, g),
+		head = pedPart(Vector3.new(0.3, 0.32, 0.3) * S, p.skin, g),
+		hair = pedPart(Vector3.new(0.34, 0.1, 0.34) * S, p.hair, g),
+		legL = pedPart(Vector3.new(0.16, 0.8, 0.18) * S, p.pants, g),
+		legR = pedPart(Vector3.new(0.16, 0.8, 0.18) * S, p.pants, g),
+		armL = pedPart(Vector3.new(0.13, 0.62, 0.15) * S, p.shirt, g),
+		armR = pedPart(Vector3.new(0.13, 0.62, 0.15) * S, p.shirt, g),
+	}
+end
+local function updatePeds(now, focus)
+	local budget = 3 -- не больше трёх новых человечков за кадр
+	for _, p in peds do
+		local per = (p.s0 + now * p.speed * p.dir) % PED_PERIM
+		if per < 0 then per += PED_PERIM end
+		local seg = math.floor(per / (2 * PED_HALF)) % 4
+		local t = per % (2 * PED_HALF) - PED_HALF
+		local x, z, dx, dz = 0, 0, 0, 0
+		if seg == 0 then x, z, dx = t, -PED_HALF, 1
+		elseif seg == 1 then x, z, dz = PED_HALF, t, 1
+		elseif seg == 2 then x, z, dx = -t, PED_HALF, -1
+		else x, z, dz = -PED_HALF, -t, -1 end
+		local pos = Vector3.new(p.cx + x, 0, p.cz + z)
+		local d = (pos - focus).Magnitude
+		if p.rig then
+			if d > 500 then
+				p.rig.g:Destroy()
+				p.rig = nil
+				continue
+			end
+		elseif d < 420 and budget > 0 then
+			budget -= 1
+			p.rig = makePed(p)
+		else
+			continue
+		end
+		local h = math.atan2(dx * p.dir, dz * p.dir)
+		local phase = per * 1.5
+		local bob = math.abs(math.sin(phase)) * 0.05 * S
+		local root = CFrame.new(pos.X, 0, pos.Z) * CFrame.Angles(0, h, 0)
+		local r = p.rig
+		r.torso.CFrame = root * CFrame.new(0, 1.11 * S + bob, 0)
+		r.head.CFrame = root * CFrame.new(0, 1.58 * S + bob, 0)
+		r.hair.CFrame = root * CFrame.new(0, 1.76 * S + bob, 0)
+		local swing = math.sin(phase) * 0.6
+		r.legL.CFrame = root * CFrame.new(0.11 * S, 0.8 * S, 0) * CFrame.Angles(swing, 0, 0) * CFrame.new(0, -0.4 * S, 0)
+		r.legR.CFrame = root * CFrame.new(-0.11 * S, 0.8 * S, 0) * CFrame.Angles(-swing, 0, 0) * CFrame.new(0, -0.4 * S, 0)
+		r.armL.CFrame = root * CFrame.new(0.36 * S, 1.36 * S, 0) * CFrame.Angles(-swing * 0.7, 0, 0) * CFrame.new(0, -0.31 * S, 0)
+		r.armR.CFrame = root * CFrame.new(-0.36 * S, 1.36 * S, 0) * CFrame.Angles(swing * 0.7, 0, 0) * CFrame.new(0, -0.31 * S, 0)
 	end
 end
 
@@ -609,6 +693,7 @@ RunService.RenderStepped:Connect(function()
 	local cam = workspace.CurrentCamera.CFrame
 	local focus, now = Vector3.new(cam.X, 0, cam.Z), workspace:GetServerTimeNow()
 	updateTraffic(now, focus)
+	updatePeds(now, focus)
 	updateWorkers(now, focus)
 	animateTrucks()
 	for i, m in mills do

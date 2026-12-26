@@ -1,4 +1,4 @@
-import type { Model } from "./catalog";
+import type { Model, PassengerModel } from "./catalog";
 import { rng, shade, type Box } from "./voxel";
 
 // Машина смотрит в +Z, начало координат - центр машины на земле.
@@ -391,4 +391,167 @@ export function buildVehicle(m: Model): VehicleShape {
     }
   }
   return { body: o, trailer, hitch, part, wheels: wh };
+}
+
+/** Легковая машина или автобус для городского трафика. Смотрит в +Z, как buildVehicle. */
+export function buildPassengerVehicle(pm: PassengerModel): VehicleShape {
+  const A = pm.arch, c = pm.color, W = A.w, L = A.l, r = A.r, front = L / 2, back = -L / 2;
+  const o: Box[] = [], wh: Wheel[] = [];
+  const y = r * 0.85, bodyH = A.h - y;
+  let tailY = y + 0.3, roofY = y + bodyH;
+  const glassBand = (yc: number, zc: number, len: number, hgt: number, inset = 0.04) => {
+    o.push([0, yc, zc, W * 0.94, hgt, len, GLASS]);
+    for (const s of [-1, 1]) o.push([s * (W / 2 - inset), yc + hgt / 2, zc, 0.1, hgt * 0.9, len, shade(c, 0.92)]);
+  };
+  const pillars = (yc: number, zA: number, zB: number, hgt: number) => {
+    for (const s of [-1, 1]) for (const z of [zA, (zA + zB) / 2, zB]) o.push([s * (W / 2 - 0.05), yc, z, 0.12, hgt, 0.14, c]);
+  };
+  const mirrors = (yc: number, z: number) => {
+    for (const s of [-1, 1]) o.push([s * (W / 2 + 0.09), yc, z, 0.1, 0.16, 0.07, DARK]);
+  };
+  switch (A.id) {
+    case "sedan": {
+      o.push([0, y, 0, W, bodyH * 0.62, L * 0.98, c]);
+      lights(o, W, front, y + 0.18, 1, c, A.h);
+      const cabZ = 0.25, cabL = L * 0.46;
+      o.push([0, y + bodyH * 0.62, front - 0.85, W * 0.9, 0.14, 1.15, shade(c, 0.94)]); // капот
+      glassBand(y + bodyH * 0.62, cabZ, cabL, bodyH * 0.42);
+      pillars(y + bodyH * 0.62, cabZ + cabL / 2 - 0.08, cabZ - cabL / 2 + 0.08, bodyH * 0.42);
+      o.push([0, y + bodyH * 0.62, front - 1.02, W * 0.88, bodyH * 0.3, 0.16, GLASS]); // лобовое (ступенька)
+      o.push([0, y + bodyH * 1.04, cabZ, W * 0.92, 0.09, cabL * 0.94, c]); // крыша
+      o.push([0, y + bodyH * 0.62, back + 0.5, W * 0.94, 0.12, 0.95, shade(c, 0.92)]); // крышка багажника
+      roofY = y + bodyH * 1.13;
+      mirrors(y + bodyH * 0.78, front - 1.15);
+      break;
+    }
+    case "coupe": {
+      o.push([0, y, 0, W, bodyH * 0.6, L * 0.98, c]);
+      lights(o, W, front, y + 0.18, 1, c, A.h);
+      o.push([0, y + bodyH * 0.6, front - 0.8, W * 0.9, 0.12, 1.0, shade(c, 0.94)]);
+      glassBand(y + bodyH * 0.6, 0.35, L * 0.36, bodyH * 0.34);
+      o.push([0, y + bodyH * 0.94, 0.35, W * 0.92, 0.09, L * 0.34, c]);
+      o.push([0, y + bodyH * 0.6, back + 0.55, W * 0.94, 0.1, 0.9, shade(c, 0.92)]);
+      roofY = y + bodyH * 1.03;
+      mirrors(y + bodyH * 0.72, front - 1.05);
+      break;
+    }
+    case "hatch": {
+      o.push([0, y, 0, W, bodyH * 0.62, L * 0.98, c]);
+      lights(o, W, front, y + 0.18, 1, c, A.h);
+      const cabL = L * 0.58;
+      glassBand(y + bodyH * 0.62, -0.25, cabL, bodyH * 0.44);
+      pillars(y + bodyH * 0.62, front - 1.05, -0.25 - cabL / 2 + 0.08, bodyH * 0.44);
+      o.push([0, y + bodyH * 0.62, front - 1.0, W * 0.88, bodyH * 0.3, 0.16, GLASS]);
+      o.push([0, y + bodyH * 1.06, front - 1.25, W * 0.92, 0.09, cabL * 0.9, c]);
+      o.push([0, y + bodyH * 0.78, back + 0.16, W * 0.9, bodyH * 0.3, 0.1, GLASS]); // заднее стекло
+      roofY = y + bodyH * 1.15;
+      mirrors(y + bodyH * 0.8, front - 1.15);
+      break;
+    }
+    case "wagon": {
+      o.push([0, y, 0, W, bodyH * 0.62, L * 0.98, c]);
+      lights(o, W, front, y + 0.18, 1, c, A.h);
+      const cabL = L * 0.62;
+      glassBand(y + bodyH * 0.62, -0.3, cabL, bodyH * 0.44);
+      pillars(y + bodyH * 0.62, front - 1.05, -0.3 - cabL / 2 + 0.08, bodyH * 0.44);
+      o.push([0, y + bodyH * 1.06, -0.3, W * 0.92, 0.09, cabL * 0.92, c]);
+      o.push([0, y + bodyH * 0.68, back + 0.03, W * 0.86, bodyH * 0.36, 0.08, GLASS]);
+      roofY = y + bodyH * 1.15;
+      mirrors(y + bodyH * 0.8, front - 1.15);
+      break;
+    }
+    case "suv":
+    case "cross": {
+      const tall = A.id === "suv";
+      o.push([0, y, 0, W, bodyH * 0.52, L * 0.98, c]);
+      lights(o, W, front, y + 0.2, 1, c, A.h);
+      o.push([0, y + bodyH * 0.52, front - 0.75, W * 0.92, 0.12, 1.0, shade(c, 0.94)]);
+      const cabL = L * (tall ? 0.66 : 0.6);
+      glassBand(y + bodyH * 0.52, -0.3, cabL, bodyH * 0.4);
+      pillars(y + bodyH * 0.52, front - 1.15, -0.3 - cabL / 2 + 0.08, bodyH * 0.4);
+      o.push([0, y + bodyH * 0.92, -0.3, W * 0.94, 0.1, cabL * 0.94, c]);
+      for (const s of [-1, 1]) {
+        o.push([s * (W / 2 - 0.06), y + bodyH * 0.98, -0.3, 0.08, 0.08, cabL * 0.9, DARK]); // рейлинги
+        o.push([s * (W / 2 - 0.02), y + 0.08, 0, 0.14, 0.12, L * 0.7, DARK]); // подножка
+      }
+      if (tall) o.push([0, y + bodyH * 0.45, back - 0.1, 0.72, 0.72, 0.2, DARK]); // запаска
+      tailY = y + 0.38;
+      roofY = y + bodyH * 1.02;
+      mirrors(y + bodyH * 0.68, front - 1.3);
+      break;
+    }
+    case "minivan": {
+      o.push([0, y, 0, W, bodyH * 0.5, L * 0.98, c]);
+      lights(o, W, front, y + 0.2, 1, c, A.h);
+      const cabL = L * 0.72;
+      o.push([0, y + bodyH * 0.5, front - 0.7, W * 0.92, 0.14, 0.9, shade(c, 0.94)]);
+      glassBand(y + bodyH * 0.5, -0.55, cabL, bodyH * 0.42);
+      pillars(y + bodyH * 0.5, front - 1.1, -0.55 - cabL / 2 + 0.1, bodyH * 0.42);
+      o.push([0, y + bodyH * 0.92, -0.45, W * 0.94, 0.1, cabL * 0.95, c]);
+      o.push([0, y + bodyH * 0.6, back + 0.03, W * 0.88, bodyH * 0.34, 0.08, GLASS]);
+      tailY = y + 0.36;
+      roofY = y + bodyH * 1.02;
+      mirrors(y + bodyH * 0.66, front - 1.25);
+      break;
+    }
+    case "pickupP": {
+      o.push([0, y, 0, W, bodyH * 0.48, L * 0.98, c]);
+      lights(o, W, front, y + 0.2, 1, c, A.h);
+      const cabL = L * 0.4, cabZ = front - 1.35 - cabL / 2;
+      o.push([0, y + bodyH * 0.48, front - 0.95, W * 0.92, 0.14, 1.1, shade(c, 0.94)]);
+      glassBand(y + bodyH * 0.48, cabZ, cabL, bodyH * 0.4);
+      o.push([0, y + bodyH * 0.88, cabZ, W * 0.94, 0.1, cabL * 0.95, c]);
+      const zf = cabZ - cabL / 2 - 0.05, blen = zf - back;
+      o.push([0, y + bodyH * 0.3, zf - blen / 2, W * 0.82, 0.08, blen * 0.94, DARK]); // пол кузова
+      for (const s of [-1, 1]) o.push([s * (W / 2 - 0.08), y + bodyH * 0.42, zf - blen / 2, 0.14, bodyH * 0.3, blen, c]);
+      o.push([0, y + bodyH * 0.42, back + 0.07, W, bodyH * 0.3, 0.12, c]);
+      roofY = y + bodyH * 0.98;
+      mirrors(y + bodyH * 0.66, front - 1.45);
+      break;
+    }
+    case "vanP": {
+      o.push([0, y, front - 0.55, W, bodyH * 0.42, 1.1, c]); // капот
+      lights(o, W, front, y + 0.2, 1, c, A.h);
+      const zf = front - 1.1, bx = (zf + back) / 2, blen = zf - back;
+      o.push([0, y, bx, W, bodyH * 0.92, blen, shade(c, 0.96)]);
+      o.push([0, y + bodyH * 0.6, zf - 0.35, W * 0.9, bodyH * 0.3, 0.6, GLASS]); // лобовое + передние окна
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) o.push([s * (W / 2 - 0.02), y + bodyH * 0.62, zf - 1.1 - i * 1.3, 0.08, bodyH * 0.26, 0.95, GLASS]);
+      o.push([0, y + bodyH * 0.25, bx, W + 0.03, 0.16, blen * 0.96, shade(c, 0.7)]); // поясная полоса
+      tailY = y + 0.36;
+      roofY = y + bodyH * 0.92;
+      mirrors(y + bodyH * 0.68, zf - 0.2);
+      break;
+    }
+    case "bus":
+    case "coach": {
+      const coach = A.id === "coach";
+      o.push([0, y, 0, W, bodyH * 0.42, L * 0.99, c]);
+      lights(o, W, front, y + 0.28, 1, c, A.h);
+      const winY = y + bodyH * 0.46, winH = bodyH * (coach ? 0.34 : 0.3);
+      o.push([0, y + bodyH * 0.42, 0, W * 0.98, bodyH * 0.5, L * 0.99, shade(c, 1.02)]);
+      // полоса окон: сегменты со стойками между ними
+      const seg = L / 9;
+      for (let i = 0; i < 9; i++) {
+        const z = front - seg * (i + 0.5);
+        for (const s of [-1, 1]) o.push([s * (W / 2 - 0.03), winY, z, 0.1, winH, seg * 0.78, GLASS]);
+      }
+      o.push([0, winY, front - 0.04, W * 0.9, winH * 1.15, 0.1, GLASS]); // лобовое
+      o.push([0, winY + winH * 0.85, front - 0.04, W * 0.46, 0.3, 0.12, DARK, 0.5]); // табло
+      o.push([0, y + bodyH * 0.2, 0, W + 0.03, 0.3, L * 0.99, shade(c, 0.72)]); // юбка
+      for (const s of [-1, 1]) o.push([s * (W / 2 - 0.03), y + bodyH * 0.2, 0, 0.08, 0.14, L * 0.96, CHROME]);
+      // двери справа
+      o.push([W / 2 - 0.02, y + 0.05, front - 1.5, 0.08, bodyH * 0.78, 1.2, DARK]);
+      if (!coach) o.push([W / 2 - 0.02, y + 0.05, 0.4, 0.08, bodyH * 0.78, 1.2, DARK]);
+      tailY = y + 0.42;
+      roofY = y + bodyH * 0.92;
+      mirrors(winY + 0.1, front - 0.3);
+      break;
+    }
+  }
+  if (pm.taxi) o.push([0, roofY, front - L * 0.22, 0.52, 0.2, 0.3, 0xffd34d, 1]); // шашка такси
+  tail(o, W, back, tailY);
+  for (const s of [-1, 1]) for (const e of [1, -1]) o.push([s * (W / 2 - 0.03), y - 0.02, e * L * 0.31, 0.12, r * 1.25, r * 2.3, DARK]);
+  const busLike = A.id === "bus" || A.id === "coach";
+  wheels(wh, W + 0.06, r, [busLike ? L * 0.33 : L * 0.31, busLike ? -L * 0.33 : -L * 0.31], 0, busLike);
+  return { body: o, hitch: 0, wheels: wh };
 }

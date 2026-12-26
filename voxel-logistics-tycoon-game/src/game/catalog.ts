@@ -158,3 +158,86 @@ export const MODELS: Model[] = BODIES.flatMap((body, bi) =>
 
 export const STARTER_MODEL = MODELS.findIndex((x) => x.body.id === "caddy"); // «Бурлак», каблучок
 export const totalLength = (x: Model) => x.body.l + (x.body.trailer ? x.body.trailer - 0.6 : 0);
+
+// ---------- легковой трафик (не продаётся в автосалоне) ----------
+// Все 700 моделей выше — грузовые. Для городского трафика нужен другой
+// состав: легковые машины, автобусы и лишь часть грузовиков. Архетипы ниже
+// строятся в vehicles.ts (buildPassengerVehicle), индекс в общем списке
+// машин = MODELS.length + индекс в PASSENGER_MODELS.
+export type TrafficKind = "car" | "utility" | "truck";
+
+export interface PassengerArch {
+  id: string;
+  name: string;
+  kind: "car" | "utility";
+  l: number;
+  w: number;
+  h: number;
+  r: number;
+  kmh: number;
+  accel: number; // м/с^2
+  brake: number; // м/с^2
+  colors: number[];
+}
+
+const CAR_COLORS = [0xf2f2f0, 0xc7ccd1, 0x70767e, 0x1d2024, 0x263f5c, 0x2f6db3, 0xb3322c, 0x671e26, 0x2e5d46, 0xcbbfa5, 0xd97b2f];
+export const TAXI_COLOR = 0xf5c21e;
+
+const pa = (
+  id: string, name: string, kind: "car" | "utility", l: number, w: number, h: number, r: number, kmh: number, accel: number, brake: number, colors: number[],
+): PassengerArch => ({ id, name, kind, l, w, h, r, kmh, accel, brake, colors });
+
+export const PASSENGER_ARCH: PassengerArch[] = [
+  pa("sedan", "Седан", "car", 4.6, 1.8, 1.42, 0.33, 170, 3.4, 6, [...CAR_COLORS, TAXI_COLOR]),
+  pa("hatch", "Хэтчбек", "car", 4.25, 1.8, 1.5, 0.33, 165, 3.4, 6, [...CAR_COLORS, TAXI_COLOR]),
+  pa("wagon", "Универсал", "car", 4.8, 1.85, 1.52, 0.34, 165, 3.2, 6, CAR_COLORS.slice(0, 10)),
+  pa("coupe", "Купе", "car", 4.35, 1.85, 1.28, 0.34, 190, 3.9, 6.5, [0x1d2024, 0xb3322c, 0xf2f2f0, 0xc7ccd1, 0x2f6db3, 0xd97b2f, 0x2e5d46, 0x671e26]),
+  pa("suv", "Внедорожник", "car", 4.7, 1.95, 1.78, 0.39, 175, 3.0, 6, CAR_COLORS),
+  pa("cross", "Кроссовер", "car", 4.45, 1.9, 1.62, 0.37, 175, 3.2, 6, CAR_COLORS),
+  pa("minivan", "Минивэн", "car", 4.95, 1.95, 1.98, 0.36, 160, 2.7, 5.5, CAR_COLORS.slice(0, 9)),
+  pa("pickupP", "Пикап", "car", 5.05, 1.95, 1.82, 0.38, 170, 2.9, 5.5, CAR_COLORS.slice(0, 9)),
+  pa("vanP", "Пассажирский фургон", "utility", 5.6, 2.0, 2.05, 0.38, 150, 2.2, 5, [0xf2f2f0, 0x70767e, 0xcbbfa5, 0x2f6db3, 0x263f5c, 0x2e5d46, 0xb3322c]),
+  pa("bus", "Городской автобус", "utility", 11, 2.5, 3.0, 0.5, 110, 1.7, 4.5, [0xf5c21e, 0x2f6db3, 0xf2f2f0, 0x3f9160, 0xb3322c, 0xd97b2f]),
+  pa("coach", "Междугородний автобус", "utility", 12, 2.55, 3.25, 0.52, 125, 1.9, 4.5, [0xf2f2f0, 0x9fb4c4, 0x2f5d8a, 0xc7ccd1, 0x4a6b4f]),
+];
+
+export interface PassengerModel {
+  arch: PassengerArch;
+  color: number;
+  taxi: boolean;
+}
+
+export const PASSENGER_MODELS: PassengerModel[] = PASSENGER_ARCH.flatMap((arch) =>
+  arch.colors.map((color) => ({ arch, color, taxi: color === TAXI_COLOR && (arch.id === "sedan" || arch.id === "hatch") })),
+);
+
+/** Смещение легковых моделей в общем списке: индекс >= этого — не грузовик */
+export const PASSENGER_OFFSET = MODELS.length;
+
+export interface TrafficSpec {
+  len: number; // полная длина с прицепом, м
+  w: number;
+  r: number; // радиус колеса
+  kmh: number;
+  kind: TrafficKind;
+  accel: number;
+  brake: number;
+}
+
+/** Единые ходовые характеристики любой машины из трафика (грузовик или легковая) */
+export function trafficSpec(model: number): TrafficSpec {
+  if (model < MODELS.length) {
+    const m = MODELS[model];
+    return {
+      len: totalLength(m),
+      w: m.body.w,
+      r: m.body.r,
+      kmh: m.kmh,
+      kind: "truck",
+      accel: Math.max(0.9, Math.min(2.0, 2.2 - m.body.cap * 0.012 - (m.body.trailer ? 0.25 : 0))),
+      brake: Math.max(3, 4.6 - m.body.cap * 0.015),
+    };
+  }
+  const p = PASSENGER_MODELS[model - PASSENGER_OFFSET];
+  return { len: p.arch.l, w: p.arch.w, r: p.arch.r, kmh: p.arch.kmh, kind: p.arch.kind, accel: p.arch.accel, brake: p.arch.brake };
+}
