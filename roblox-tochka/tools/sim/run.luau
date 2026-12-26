@@ -2959,6 +2959,9 @@ if process.args[7] == "care" then
 	end
 
 	-- ползком
+	-- стрелок мог выбыть на предыдущих проверках: мёртвый атаковать не может,
+	-- и тогда вся проверка крутилась бы впустую, поэтому берём живого
+	foe = Entities.living(if me.team == "T" then "G" else "T")[1] or foe
 	for _ = 1, 40 do
 		if me.crawl then
 			break
@@ -3093,8 +3096,15 @@ if process.args[7] == "care" then
 			tail[#tail + 1] = tostring(idOf(wounded[i]))
 		end
 		check("после крика хватает воздух", gasp ~= nil, `новых записей {#wounded - seen0}: {table.concat(tail, " ")}`)
+		-- крик намеренно повторяется, пока бойца прошивает очередь: сначала
+		-- даём тряске кончиться, иначе проверяем не тишину, а середину крика
+		local reel0 = Engine.time
+		while body.char and (body.char:GetAttribute("Reel") or 0) > 0 and Engine.time - reel0 < 20 do
+			run(0.4, listen)
+		end
 		run(1.2, listen)
-		check("крик оборвался, а не висит", cry == nil or not cry.Parent or not cry.IsPlaying, "")
+		check("крик оборвался, а не висит", cry == nil or not cry.Parent or not cry.IsPlaying,
+			if body.char then `тряска {body.char:GetAttribute("Reel")}` else "")
 		-- всё, что звучало в голове раненого, — из наборов боли, дыхания и срыва, чужих записей там нет
 		local known = table.clone(painIds)
 		for id in breathIds do
@@ -3342,7 +3352,9 @@ if process.args[7] == "care" then
 	run(0.3)
 	tap("Two")
 	run(1.2)
-	check("подсказка U", texts("U — сдаться"))
+	local foeTeam = if me.team == "T" then "G" else "T"
+	check("подсказка U", texts("U — сдаться"),
+		`ствол 2 {me.inv[2] and me.inv[2].id}, живой {State.alive}, фаза {State.current()}, своих {match:GetAttribute("Alive" .. me.team)}, чужих {match:GetAttribute("Alive" .. foeTeam)}, занят {me.char:GetAttribute("Busy")}`)
 	tap("U")
 	run(3)
 	check("ещё не всё", match:GetAttribute("Phase") == "Live")
@@ -3729,7 +3741,7 @@ if process.args[7] == "care" then
 		for i = 1, 4 do
 			-- пятна берём мельче самой плиты: большое пятно на маленькой детали
 			-- обрезается по грани и исчезает вовсе — так устроена укладка крови
-			FX.splat(box.CFrame * Vector3.new(-0.24 + i * 0.15, 1.02, 0), Vector3.yAxis, 0.7, Color3.new(0.35, 0, 0), box)
+			FX.splat(box.CFrame * Vector3.new(-0.6 + i * 0.4, 1.02, i % 2 * 0.3 - 0.15), Vector3.yAxis, 0.5, Color3.new(0.35, 0, 0), box)
 		end
 		run(0.3)
 		for _, d in effects:GetChildren() do
