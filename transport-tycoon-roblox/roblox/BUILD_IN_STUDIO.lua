@@ -981,6 +981,13 @@ for _, t in ipairs(Catalog.trailers) do trailerById[t.id] = t end
 for _, w in ipairs(Catalog.wheels) do wheelById[w.id] = w end
 for _, a in ipairs(Catalog.accessories) do accById[a.id] = a end
 
+-- готовый .rbxlx содержит статичное превью (TT_PreviewMap + выставка в Workspace):
+-- при запуске заменяем его живой постройкой Builder, чтобы не было дублей
+for _, nm in ipairs({ "TT_PreviewMap", "TransportTycoon_Models" }) do
+	local old = WS:FindFirstChild(nm)
+	if old then old:Destroy() end
+end
+
 print("[TT] Строим карту и выставку техники…")
 local okWorld, errWorld = pcall(function() Builder.BuildWorld() end)
 if not okWorld then warn("[TT] Ошибка построения мира: " .. tostring(errWorld)) end

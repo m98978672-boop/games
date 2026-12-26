@@ -69,7 +69,7 @@ for (const marker of ['КАМАЗ-5320', 'Citizens_R15', 'Cargo · 20', 'Trailer
 const partCount = (pack.match(/class="Part"/g) || []).length;
 ok(partCount > 2500, `rbxmx: ${partCount} частей (>2500)`);
 const rbxlx = readFileSync(join(root, 'roblox/TransportTycoon.rbxlx'), 'utf8');
-ok(rbxlx.startsWith('<?xml') && rbxlx.includes('TT_GameServer') && rbxlx.includes('TransportTycoon_Models'), 'rbxlx: готовое место со скриптами и модель-паком');
+ok(rbxlx.startsWith('<?xml') && rbxlx.includes('TT_GameServer') && rbxlx.includes('TransportTycoon_Models') && rbxlx.includes('TT_PreviewMap'), 'rbxlx: готовое место со скриптами, модель-паком и превью карты в Workspace');
 const obj = JSON.parse(readFileSync(join(root, 'roblox/default.project.json'), 'utf8'));
 ok(obj.tree && obj.tree.$className === 'DataModel' && obj.tree.ServerScriptService, 'default.project.json: дерево Rojo валидно');
 
