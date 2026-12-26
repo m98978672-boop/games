@@ -679,7 +679,13 @@ function FX.step(dt: number)
 		local ok = pcall(stepHosts)
 		if ok == false then
 			hosts = false
-			warn("[FX] привязка следов отключена: шаг сорвался")
+			-- warn() в Output игрок не видит, а молчаливая остановка привязки
+			-- выглядит как «следы опять висят». Поднимаем ошибку в доску
+			-- ошибок на экране (см. Main.client) и живём дальше.
+			task.spawn(function()
+				error("FX: привязка следов к деталям отключена — шаг сорвался. "
+					.. "Пришлите этот текст вместе со скриншотом", 0)
+			end)
 		end
 	end
 	stepJobs(8)
