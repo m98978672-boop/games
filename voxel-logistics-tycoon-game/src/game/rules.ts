@@ -177,6 +177,45 @@ export function newGame(seat: number, company: string, now: number, lang?: strin
   return s;
 }
 
+/** Проверка и нормализация клиентского автосейва (localStorage): сервер принимает
+ *  его только если токен уже не найден (например, сервер перезапущен и память потеряна). */
+export function restoreSave(raw: unknown): GameState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const src = (raw as { state?: unknown }).state ?? raw;
+  if (!src || typeof src !== "object") return null;
+  let s: GameState;
+  try { s = JSON.parse(JSON.stringify(src)) as GameState; } catch { return null; }
+  if (s.v !== 1 || typeof s.company !== "string" || !s.company.trim()) return null;
+  if (typeof s.money !== "number" || !Number.isFinite(s.money)) return null;
+  if (!Array.isArray(s.fleet) || !s.fleet.length) return null;
+  if (!s.fleet.every((t) => t && typeof t.uid === "string" && Number.isInteger(t.model) && !!MODELS[t.model])) return null;
+  if (!s.base || typeof s.base !== "object" || !s.stats || typeof s.stats !== "object") return null;
+  const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+  s.company = s.company.trim().slice(0, 22);
+  s.xp = Math.max(0, num(s.xp, 0));
+  s.seat = Math.max(0, Math.min(4, Math.floor(num(s.seat, 0))));
+  s.seq = Math.max(0, Math.floor(num(s.seq, 0)));
+  s.last = Math.max(0, num(s.last, Date.now()));
+  s.staff = Array.isArray(s.staff) ? s.staff : [];
+  s.pool = Array.isArray(s.pool) ? s.pool : [];
+  s.offers = Array.isArray(s.offers) ? s.offers : [];
+  s.log = Array.isArray(s.log) ? s.log.slice(0, 24) : [];
+  if (!s.job || typeof s.job !== "object") s.job = null;
+  s.lang = isLang(s.lang) ? s.lang : "ru";
+  s.used = Array.isArray(s.used) ? s.used.filter((u) => u && Number.isInteger(u.model) && !!MODELS[u.model]) : [];
+  s.usedAt = num(s.usedAt, Date.now());
+  s.stats = { own: Math.max(0, num(s.stats.own, 0)), staff: Math.max(0, num(s.stats.staff, 0)), km: Math.max(0, num(s.stats.km, 0)), earned: Math.max(0, num(s.stats.earned, 0)) };
+  for (const t of s.fleet) {
+    t.fuel = Math.max(0, num(t.fuel, 0));
+    t.cond = Math.max(0, Math.min(100, num(t.cond, 100)));
+    t.up = { engine: Math.max(0, Math.min(5, Math.floor(num(t.up?.engine, 0)))), tank: Math.max(0, Math.min(5, Math.floor(num(t.up?.tank, 0)))), cargo: Math.max(0, Math.min(5, Math.floor(num(t.up?.cargo, 0)))) };
+    if (typeof t.loc !== "string" || !t.loc) t.loc = "b" + s.seat;
+    if (t.km != null) t.km = Math.max(0, num(t.km, 0));
+  }
+  if (!s.fleet.some((t) => t.uid === s.active)) s.active = s.fleet[0].uid;
+  return s;
+}
+
 const log = (s: GameState, t: number, text: string, amt: number, key?: string, runs?: number) => {
   s.log.unshift({ t, text, amt, key, runs });
   s.log.length = Math.min(s.log.length, 24);

@@ -14,6 +14,11 @@ class SoundEngine {
   private engNoiseFilter: BiquadFilterNode | null = null;
   private engTurbo: OscillatorNode | null = null;
   private engTurboGain: GainNode | null = null;
+  private engLfo: OscillatorNode | null = null;
+  private engLfoGain: GainNode | null = null;
+  private engPulseGain: GainNode | null = null;
+  private engWindFilter: BiquadFilterNode | null = null;
+  private engWindGain: GainNode | null = null;
   private engGear = 1;
   private engRpm = 700;
   private engThr = 0;
@@ -45,7 +50,10 @@ class SoundEngine {
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.9;
-      this.master.connect(this.ctx.destination);
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.knee.value = 18; comp.ratio.value = 6;
+      comp.attack.value = 0.004; comp.release.value = 0.24;
+      this.master.connect(comp); comp.connect(this.ctx.destination);
       return this.ctx;
     } catch { return null; }
   }
@@ -119,8 +127,19 @@ class SoundEngine {
       const nsrc = ctx.createBufferSource(); nsrc.buffer = nbuf; nsrc.loop = true;
       this.engNoiseFilter = ctx.createBiquadFilter(); this.engNoiseFilter.type = "bandpass"; this.engNoiseFilter.frequency.value = 420; this.engNoiseFilter.Q.value = 0.8;
       this.engNoiseGain = ctx.createGain(); this.engNoiseGain.gain.value = 0.015;
-      nsrc.connect(this.engNoiseFilter); this.engNoiseFilter.connect(this.engNoiseGain); this.engNoiseGain.connect(this.engGain);
-      nsrc.start();
+      // вспышки выхлопа: шум режется прямоугольным LFO на частоте вспышек (putt-putt дизеля)
+      this.engPulseGain = ctx.createGain(); this.engPulseGain.gain.value = 0.68;
+      this.engLfo = ctx.createOscillator(); this.engLfo.type = "square"; this.engLfo.frequency.value = 35;
+      this.engLfoGain = ctx.createGain(); this.engLfoGain.gain.value = 0.3;
+      this.engLfo.connect(this.engLfoGain); this.engLfoGain.connect(this.engPulseGain.gain);
+      nsrc.connect(this.engNoiseFilter); this.engNoiseFilter.connect(this.engPulseGain); this.engPulseGain.connect(this.engNoiseGain); this.engNoiseGain.connect(this.engGain);
+      nsrc.start(); this.engLfo.start();
+      // ветер/набегающий поток: второй источник того же шума через НЧ, громкость от скорости
+      const wsrc = ctx.createBufferSource(); wsrc.buffer = nbuf; wsrc.loop = true;
+      this.engWindFilter = ctx.createBiquadFilter(); this.engWindFilter.type = "lowpass"; this.engWindFilter.frequency.value = 500;
+      this.engWindGain = ctx.createGain(); this.engWindGain.gain.value = 0;
+      wsrc.connect(this.engWindFilter); this.engWindFilter.connect(this.engWindGain); this.engWindGain.connect(this.engGain);
+      wsrc.start();
       // турбина: тонкий свист только под нагрузкой на высоких оборотах
       this.engTurbo = ctx.createOscillator(); this.engTurbo.type = "sine"; this.engTurbo.frequency.value = 1400;
       this.engTurboGain = ctx.createGain(); this.engTurboGain.gain.value = 0;
@@ -161,12 +180,16 @@ class SoundEngine {
       this.engFilter!.frequency.setTargetAtTime(260 + rpmNorm * 950 + this.engThr * 420, t, 0.07);
       this.engNoiseFilter!.frequency.setTargetAtTime(380 + rpmNorm * 1100 + this.engThr * 450, t, 0.07);
       this.engTurbo!.frequency.setTargetAtTime(900 + rpmNorm * 2600 + this.engThr * 600, t, 0.09);
+      this.engLfo!.frequency.setTargetAtTime(f, t, 0.045);
+      this.engLfoGain!.gain.setTargetAtTime(0.2 + this.engThr * 0.24, t, 0.1);
+      this.engWindFilter!.frequency.setTargetAtTime(450 + sp * 30, t, 0.12);
     }
     const dip = this.engShift > 0 ? 0.55 + 0.45 * (1 - this.engShift / 0.18) : 1; // провал при переключении
     this.engGain!.gain.setTargetAtTime((0.034 + this.engThr * 0.07 + rpmNorm * 0.042) * dip, t, 0.08);
     this.engNoiseGain!.gain.setTargetAtTime((0.012 + this.engThr * 0.045 + rpmNorm * 0.024) * dip, t, 0.1);
     const turbo = this.engThr > 0.7 && rpmNorm > 0.55 ? (rpmNorm - 0.55) * 0.02 * this.engThr : 0;
     this.engTurboGain!.gain.setTargetAtTime(turbo * dip, t, 0.12);
+    this.engWindGain!.gain.setTargetAtTime(Math.pow(Math.min(1, sp / 38), 2) * 0.05, t, 0.15);
   }
 
   horn(on: boolean) {

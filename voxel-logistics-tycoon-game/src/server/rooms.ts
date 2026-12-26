@@ -11,7 +11,7 @@ export const SEATS = 5;
 
 const usePg = () => !!process.env.DATABASE_URL;
 
-export function join(input: { token?: string; company?: string; room?: string; lang?: string }) {
+export function join(input: { token?: string; company?: string; room?: string; lang?: string; save?: unknown }) {
   return usePg() ? pg.join(input) : memory.join(input);
 }
 

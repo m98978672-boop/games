@@ -53,7 +53,8 @@ export function Orders({ s, act, busy, lang }: PanelProps) {
 }
 
 function VehicleView({ id }: { id: number }) {
-  const ref = useRef<HTMLCanvasElement>(null), view = useRef<Preview | null>(null), want = useRef(id);
+  const safeId = MODELS[id] ? id : 0;
+  const ref = useRef<HTMLCanvasElement>(null), view = useRef<Preview | null>(null), want = useRef(safeId);
   useEffect(() => {
     let dead = false;
     import("@/game/engine").then(({ Preview }) => {
@@ -63,8 +64,8 @@ function VehicleView({ id }: { id: number }) {
     });
     return () => { dead = true; view.current?.dispose(); view.current = null; };
   }, []);
-  useEffect(() => { want.current = id; view.current?.show(id); }, [id]);
-  return <canvas ref={ref} className="touch block h-44 w-full cursor-grab sm:h-52" aria-label={MODELS[id].name} />;
+  useEffect(() => { want.current = safeId; view.current?.show(safeId); }, [safeId]);
+  return <canvas ref={ref} className="touch block h-44 w-full cursor-grab sm:h-52" aria-label={MODELS[safeId].name} />;
 }
 
 function StatBar({ label, v, text }: { label: string; v: number; text: string }) {
@@ -89,7 +90,8 @@ export function Dealer({ s, act, busy, picked, onPicked, lang }: PanelProps & { 
     return MODELS.filter((m) => (!cls || m.body.cls === cls) && (!brand || m.brand.name === brand) && (!can || (m.price <= s.money && m.level <= lvl)) && (!w || (m.name + " " + m.body.name).toLowerCase().includes(w))).sort(sorts[sort] ?? sorts.priceAsc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cls, brand, q, can, s.money, lvl, sort]);
-  const m = MODELS[picked], full = s.fleet.length >= GARAGE_SLOTS[s.base.garage];
+  const pickedSafe = MODELS[picked] ? picked : 0;
+  const m = MODELS[pickedSafe], full = s.fleet.length >= GARAGE_SLOTS[s.base.garage];
   const why = m.level > lvl ? tt(lang, "dNeedLevel", { n: m.level }) : m.price > s.money ? tt(lang, "dNotEnough", { sum: rub(m.price - s.money, lang) }) : full ? tt(lang, "dGarageFull") : "";
   const chip = (active: boolean) => `shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-line transition ${active ? "bg-ink text-white" : "bg-white hover:bg-[#e6eae5]"}`;
   return (
@@ -97,7 +99,7 @@ export function Dealer({ s, act, busy, picked, onPicked, lang }: PanelProps & { 
       {/* герой-карточка выбранной модели */}
       <div className="overflow-hidden rounded-xl shadow-[0_2px_10px_rgba(0,0,0,.18)] ring-1 ring-black/10">
         <div className="relative" style={{ background: "linear-gradient(165deg,#d7e6dd 0%,#a9c3b2 55%,#8fb3a4 100%)" }}>
-          <VehicleView id={picked} />
+          <VehicleView id={pickedSafe} />
           <span className="font-plate absolute right-2 top-2 rounded-full bg-ink/85 px-2.5 py-1 text-sm font-semibold text-white">{rub(m.price, lang)}</span>
           {m.level > lvl && <span className="absolute left-2 top-2 rounded-full bg-amber-200/95 px-2.5 py-1 text-xs font-bold text-amber-900">🔒 {tt(lang, "dLvlBadge", { n: m.level })}</span>}
           <div className="pointer-events-none absolute bottom-2 left-3">
@@ -112,7 +114,7 @@ export function Dealer({ s, act, busy, picked, onPicked, lang }: PanelProps & { 
             <StatBar label={tt(lang, "dTank")} v={m.tank / 800} text={`${fmtNum(lang, m.tank)} ${tt(lang, "unitL")}`} />
             <StatBar label={tt(lang, "dLevel")} v={m.level / 12} text={tt(lang, "dLevelFrom", { n: m.level })} />
           </div>
-          <button className="btn mt-3 w-full !min-h-11" disabled={busy || !!why} onClick={() => act({ type: "buy", model: picked })}>{why || tt(lang, "dBuy")}</button>
+          <button className="btn mt-3 w-full !min-h-11" disabled={busy || !!why} onClick={() => act({ type: "buy", model: pickedSafe })}>{why || tt(lang, "dBuy")}</button>
         </div>
       </div>
 
@@ -144,7 +146,7 @@ export function Dealer({ s, act, busy, picked, onPicked, lang }: PanelProps & { 
       <div className="mt-2 grid grid-cols-2 gap-2">
         {list.slice(0, n).map((x) => (
           <button key={x.id} onClick={(e) => { onPicked(x.id); e.currentTarget.closest(".scroll")?.scrollTo({ top: 0, behavior: "smooth" }); }}
-            className={`overflow-hidden rounded-lg text-left transition ${x.id === picked ? "bg-[#e9f1ea] shadow-[0_2px_8px_rgba(0,0,0,.15)] ring-2 ring-green" : "bg-white ring-1 ring-line hover:shadow-[0_2px_8px_rgba(0,0,0,.12)]"}`}>
+            className={`overflow-hidden rounded-lg text-left transition ${x.id === pickedSafe ? "bg-[#e9f1ea] shadow-[0_2px_8px_rgba(0,0,0,.15)] ring-2 ring-green" : "bg-white ring-1 ring-line hover:shadow-[0_2px_8px_rgba(0,0,0,.12)]"}`}>
             <img src={thumbURL(x.id)} alt={x.name} loading="lazy" className="aspect-[7/4] w-full object-contain" style={{ background: "linear-gradient(160deg,#dfe9e1,#b7cdc0)" }} />
             <span className="block p-2">
               <span className="block truncate text-sm font-medium">{x.name}</span>

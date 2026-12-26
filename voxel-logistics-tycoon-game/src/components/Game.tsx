@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE } from "react";
 import type { Engine, Hud, Mode, Pick3D } from "@/game/engine";
 import { sfx } from "@/game/sound";
-import { MODELS } from "@/game/catalog";
+import { MODELS, PASSENGER_MODELS } from "@/game/catalog";
 import { cargoName, className, detectLang, fmtNum, isLang, LANGS, t as tr, type Key, type Lang } from "@/game/i18n";
 import { levelOf, passiveRate, truckStats, xpFor, type Action, type GameState } from "@/game/rules";
 import { SEAT_COLOR, siteById } from "@/game/world";
@@ -14,6 +14,12 @@ import { rub, short, tons, type PublicPlayer } from "./ui";
 type Tab = "orders" | "dealer" | "used" | "garage" | "drivers" | "base" | "players";
 const TABS: [Tab, Key][] = [["orders", "tab_orders"], ["dealer", "tab_dealer"], ["used", "tab_used"], ["garage", "tab_garage"], ["drivers", "tab_drivers"], ["base", "tab_base"], ["players", "tab_players"]];
 const KEY = "cargo.token";
+const SAVE_KEY = "cargo.save.v1";
+type PoseLike = { x: number; z: number; h: number; v: number };
+type SaveData = { state: GameState; pose: PoseLike | null; savedAt: number };
+function readSave(): SaveData | null {
+  try { const r = localStorage.getItem(SAVE_KEY); if (!r) return null; const o = JSON.parse(r); return o?.state ? o as SaveData : null; } catch { return null; }
+}
 
 const post = async (url: string, body: unknown) => {
   const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -53,7 +59,24 @@ export default function Game() {
   useEffect(() => { try { if (!localStorage.getItem("ct-tut-done")) setTut(0); } catch { setTut(0); } }, []);
   const finishTut = useCallback(() => { try { localStorage.setItem("ct-tut-done", "1"); } catch { /* noop */ } setTut(null); }, []);
   const openTutorial = useCallback(() => { try { localStorage.removeItem("ct-tut-done"); } catch { /* noop */ } setTut(0); }, []);
-  const token = useRef(""), meId = useRef(""), lastNow = useRef(0), stateRef = useRef<GameState | null>(null), hudRef = useRef<Hud | null>(null), busyRef = useRef(false);
+  const token = useRef(""), meId = useRef(""), lastNow = useRef(0), stateRef = useRef<GameState | null>(null), hudRef = useRef<Hud | null>(null), busyRef = useRef(false), lastSaveAt = useRef(0);
+
+  // автосейв: состояние и позиция в localStorage (восстановится на сервере, даже если тот перезапустился)
+  const saveNow = useCallback((st: GameState, pose?: PoseLike | null, force = false) => {
+    const now = Date.now();
+    if (!force && now - lastSaveAt.current < 2000) return;
+    lastSaveAt.current = now;
+    const d = engine.current?.drive;
+    const p = pose ?? (d ? { x: d.x, z: d.z, h: d.h, v: d.v } : null);
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({ state: st, pose: p, savedAt: now })); } catch { /* noop */ }
+  }, []);
+  useEffect(() => {
+    const save = () => { const st = stateRef.current; if (st) saveNow(st, null, true); };
+    const vis = () => { if (document.visibilityState === "hidden") save(); };
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", vis);
+    return () => { window.removeEventListener("pagehide", save); document.removeEventListener("visibilitychange", vis); };
+  }, [saveNow]);
 
   const say = useCallback((text: string, bad = false) => setToast({ text, bad, id: Date.now() }), []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4200); return () => clearTimeout(t); }, [toast]);
@@ -66,7 +89,8 @@ export default function Game() {
     setClock(now);
     const e = engine.current;
     if (e) { e.timeOffset = now - Date.now(); e.setMe(meId.current, s, pose); }
-  }, []);
+    saveNow(s, pose);
+  }, [saveNow]);
 
   const act = useCallback(async (a: Action) => {
     if (busyRef.current) return false;
@@ -141,17 +165,26 @@ export default function Game() {
   }, []);
 
   const enter = useCallback(async (company: string, code: string) => {
-    const saved = localStorage.getItem(KEY) ?? undefined;
-    const { data } = await post("/api/join", { token: saved, company, room: code || undefined, lang: langRef.current });
+    const name = company.trim().slice(0, 22);
+    const savedToken = localStorage.getItem(KEY) ?? undefined;
+    const save = readSave();
+    const { data } = await post("/api/join", { token: savedToken, company: name, room: code || undefined, lang: langRef.current, save });
     if (data.error) throw new Error(data.error);
     token.current = data.token; meId.current = data.id; localStorage.setItem(KEY, data.token);
     setRoom(data.room);
     history.replaceState(null, "", "/?room=" + data.room);
     accept(data.state, data.now, data.pose);
+    // введённое на старте имя применяем и к существующей/восстановленной компании
+    const localName = save?.state?.company;
+    if (name.length >= 2 && data.state.company !== name && (!localName || name !== localName)) {
+      const r = await post("/api/action", { token: data.token, action: { type: "rename", name } });
+      if (r.data.state) accept(r.data.state, r.data.now);
+    }
+    saveNow(data.state, data.pose, true);
     engine.current?.setPlayers([]);
     setMode("drive");
     if (data.state.stats.own === 0 && window.innerWidth > 760) setTab("orders");
-  }, [accept, setMode]);
+  }, [accept, setMode, saveNow]);
 
   const joined = !!state;
   useEffect(() => {
@@ -192,6 +225,8 @@ export default function Game() {
   const pos = { x: hud?.x ?? 0, z: hud?.z ?? 0 };
   const job = s?.job;
   const left = job?.stage === "deliver" && job.loaded ? Math.round(job.offer.limit - (clock - job.loaded) / 1000) : null;
+  const cm = card && card.model >= 0 && card.model < MODELS.length ? MODELS[card.model] : null;
+  const pm = card && !cm ? PASSENGER_MODELS[card.model - MODELS.length] : undefined;
   const goHome = () => {
     const e = engine.current;
     if (!e) return;
@@ -292,13 +327,13 @@ export default function Game() {
             </section>
           )}
 
-          {card && (
+          {card && (cm || pm) && (
             <aside className="absolute bottom-20 right-4 hidden w-60 rounded-lg bg-paper p-3 shadow-[0_2px_8px_rgba(0,0,0,.2)] sm:block">
-              <b className="font-semibold">{MODELS[card.model].name}</b>
-              <p className="text-sm text-mute">{MODELS[card.model].body.name}, {className(lang, MODELS[card.model].body.cls).toLowerCase()}</p>
-              <p className="text-sm">{card.owner ? tr(lang, "cardOwner", { name: card.owner }) : `${tons(MODELS[card.model].cap, lang)}, ${short(MODELS[card.model].price, lang)}`}</p>
+              <b className="font-semibold">{cm ? cm.name : pm!.arch.name}</b>
+              <p className="text-sm text-mute">{cm ? `${cm.body.name}, ${className(lang, cm.body.cls).toLowerCase()}` : pm!.arch.name}</p>
+              <p className="text-sm">{card.owner ? tr(lang, "cardOwner", { name: card.owner }) : cm ? `${tons(cm.cap, lang)}, ${short(cm.price, lang)}` : `${fmtNum(lang, pm!.arch.kmh)} ${tr(lang, "kmh")}`}</p>
               <div className="mt-2 flex gap-2">
-                <button className="btn flex-1" onClick={() => { setPicked(card.model); setTab("dealer"); setCard(null); }}>{tr(lang, "toDealerBtn")}</button>
+                {cm && <button className="btn flex-1" onClick={() => { setPicked(cm.id); setTab("dealer"); setCard(null); }}>{tr(lang, "toDealerBtn")}</button>}
                 <button className="btn btn-line" onClick={() => setCard(null)}>{tr(lang, "hideBtn")}</button>
               </div>
             </aside>
@@ -375,9 +410,18 @@ function Start({ load, fatal, onEnter, lang, onLang }: { load: { p: number; text
   const [saved, setSaved] = useState(false), [company, setCompany] = useState(""), [room, setRoom] = useState(""), [err, setErr] = useState(""), [wait, setWait] = useState(false);
   useEffect(() => {
     // значения доступны только в браузере
-    const t = setTimeout(() => { setSaved(!!localStorage.getItem(KEY)); setRoom(new URLSearchParams(location.search).get("room")?.slice(0, 8) ?? ""); }, 0);
+    const t = setTimeout(() => {
+      const sv = readSave();
+      setSaved(!!localStorage.getItem(KEY) || !!sv?.state);
+      if (sv?.state?.company) setCompany(sv.state.company);
+      setRoom(new URLSearchParams(location.search).get("room")?.slice(0, 8) ?? "");
+    }, 0);
     return () => clearTimeout(t);
   }, []);
+  const freshCompany = () => {
+    try { localStorage.removeItem(KEY); localStorage.removeItem(SAVE_KEY); } catch { /* noop */ }
+    setSaved(false); setCompany(""); setErr("");
+  };
   const ready = load.p >= 1;
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -401,11 +445,12 @@ function Start({ load, fatal, onEnter, lang, onLang }: { load: { p: number; text
         <div className="rounded-[10px] bg-paper p-5">
           {fatal ? <p className="text-red">{fatal}</p> : (
             <>
-              {!saved && <label className="block text-sm font-medium">{tr(lang, "startCompany")}<input className="field mt-1" maxLength={22} value={company} onChange={(e) => setCompany(e.target.value)} placeholder={tr(lang, "startCompanyPh")} /></label>}
+              <label className="block text-sm font-medium">{tr(lang, "startCompany")}<input className="field mt-1" maxLength={22} value={company} onChange={(e) => setCompany(e.target.value)} placeholder={tr(lang, "startCompanyPh")} autoComplete="off" /></label>
               <label className="mt-3 block text-sm font-medium first:mt-0">{tr(lang, "startRoom")}<input className="field mt-1 uppercase placeholder:normal-case" maxLength={8} value={room} onChange={(e) => setRoom(e.target.value)} placeholder={tr(lang, "startRoomPh")} /></label>
               {err && <p className="mt-2 text-sm text-red" role="alert">{err}</p>}
               <button className="btn mt-4 !min-h-12 w-full !text-base" disabled={!ready || wait}>{!ready ? load.text || tr(lang, "loadWorld") : wait ? tr(lang, "enteringBtn") : saved ? tr(lang, "continueBtn") : tr(lang, "startBtn")}</button>
               {!ready && <div className="bar mt-3" role="progressbar" aria-valuenow={Math.round(load.p * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: load.p * 100 + "%" }} /></div>}
+              {saved && <button type="button" className="btn btn-line mt-3 w-full" onClick={freshCompany}>{tr(lang, "startNewCompany")}</button>}
             </>
           )}
         </div>

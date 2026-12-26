@@ -2,7 +2,7 @@ import { randomBytes } from "crypto";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { players, type Pose } from "@/db/schema";
-import { apply, drive, newGame, settle, type Action, type GameState } from "@/game/rules";
+import { apply, drive, newGame, restoreSave, settle, type Action, type GameState } from "@/game/rules";
 import { isLang } from "@/game/i18n";
 
 export const SEATS = 5;
@@ -50,7 +50,7 @@ function reseat(s: GameState, seat: number) {
   }
 }
 
-export async function join(input: { token?: string; company?: string; room?: string; lang?: string }) {
+export async function join(input: { token?: string; company?: string; room?: string; lang?: string; save?: unknown }) {
   await ensureSchema();
   return db.transaction(async (tx) => {
     await lockRooms(tx);
@@ -83,10 +83,23 @@ export async function join(input: { token?: string; company?: string; room?: str
       return { token: me.token, id: me.id, room, seat, state: s, pose: me.seat === seat ? me.pose : null, now };
     }
     const token = randomBytes(24).toString("hex");
-    const company = (input.company ?? "").trim().slice(0, 22) || "Новая компания";
-    const s = newGame(seat, company, now, input.lang);
-    const [row] = await tx.insert(players).values({ token, room, seat, state: s, lastSeen: now }).returning({ id: players.id });
-    return { token, id: row.id, room, seat, state: s, pose: null, now };
+    // автосейв клиента на случай, если запись в БД не найдена
+    const restored = restoreSave(input.save);
+    let pose: Pose | null = null;
+    let s: GameState;
+    if (restored) {
+      s = restored;
+      if (isLang(input.lang)) s.lang = input.lang;
+      if (s.seat !== seat) reseat(s, seat);
+      settle(s, now);
+      const sp = (input.save as { pose?: unknown })?.pose as Partial<Pose> | undefined;
+      if (sp && typeof sp === "object") pose = { x: num(sp.x), z: num(sp.z), h: num(sp.h), v: num(sp.v) };
+    } else {
+      const company = (input.company ?? "").trim().slice(0, 22) || "Новая компания";
+      s = newGame(seat, company, now, input.lang);
+    }
+    const [row] = await tx.insert(players).values({ token, room, seat, state: s, pose, lastSeen: now }).returning({ id: players.id });
+    return { token, id: row.id, room, seat, state: s, pose, now };
   });
 }
 

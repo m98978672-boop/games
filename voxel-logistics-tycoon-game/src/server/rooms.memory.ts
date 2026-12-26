@@ -4,7 +4,7 @@
 // DATABASE_URL. Вся мультиплеерная логика общая — правила в @/game/rules.
 // Данные сбрасываются при перезапуске сервера.
 import { randomBytes, randomUUID } from "crypto";
-import { apply, drive, newGame, settle, type Action, type GameState } from "@/game/rules";
+import { apply, drive, newGame, restoreSave, settle, type Action, type GameState } from "@/game/rules";
 import { isLang } from "@/game/i18n";
 import type { Pose } from "@/db/schema";
 
@@ -50,7 +50,7 @@ function freeSeat(room: string, now: number): number | null {
   return seat;
 }
 
-export async function join(input: { token?: string; company?: string; room?: string; lang?: string }) {
+export async function join(input: { token?: string; company?: string; room?: string; lang?: string; save?: unknown }) {
   const now = Date.now();
   const me = input.token ? byToken.get(input.token) : undefined;
   const want = (input.room ?? "").trim().toUpperCase().slice(0, 8);
@@ -93,11 +93,24 @@ export async function join(input: { token?: string; company?: string; room?: str
     return { token: me.token, id: me.id, room, seat, state: s, pose, now };
   }
   const token = randomBytes(24).toString("hex");
-  const company = (input.company ?? "").trim().slice(0, 22) || "Новая компания";
-  const s = newGame(seat, company, now, input.lang);
-  const row: Row = { id: randomUUID(), token, room, seat, state: s, pose: null, lastSeen: now };
+  // автосейв клиента: если токен не найден (сервер перезапущен), восстанавливаем состояние и позицию из localStorage
+  const restored = restoreSave(input.save);
+  let pose: Pose | null = null;
+  let s: GameState;
+  if (restored) {
+    s = restored;
+    if (isLang(input.lang)) s.lang = input.lang;
+    if (s.seat !== seat) reseat(s, seat);
+    settle(s, now);
+    const sp = (input.save as { pose?: unknown })?.pose as Partial<Pose> | undefined;
+    if (sp && typeof sp === "object") pose = { x: num(sp.x), z: num(sp.z), h: num(sp.h), v: num(sp.v) };
+  } else {
+    const company = (input.company ?? "").trim().slice(0, 22) || "Новая компания";
+    s = newGame(seat, company, now, input.lang);
+  }
+  const row: Row = { id: randomUUID(), token, room, seat, state: s, pose, lastSeen: now };
   byToken.set(token, row);
-  return { token, id: row.id, room, seat, state: s, pose: null, now };
+  return { token, id: row.id, room, seat, state: s, pose, now };
 }
 
 export interface PublicPlayer {
