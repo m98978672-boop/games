@@ -101,6 +101,30 @@ local function audit(id: string)
 		hot = math.max(hot, sum)
 	end
 
+	-- 4) ночь у спавна: сколько люкс доставалось глазу старым способом
+	--    (яркость ближней лампы x линейная дистанция) и новым (сумма освещённостей
+	--    всех ламп по обратному квадрату). Новым меньше половины прежнего значит
+	--    карта ночью стала чёрной — ровно та жалоба со скриншотов.
+	local was, now = 0, 0
+	for _, m in (b.markers or {}) :: any do
+		if m.kind == "SpawnT" or m.kind == "SpawnG" then
+			local sum, best = 0, 0
+			for _, a in list do
+				local gap = math.sqrt((m.p[1] - a.pos[1]) ^ 2 + (m.p[2] - a.pos[2]) ^ 2 + (m.p[3] - a.pos[3]) ^ 2)
+				sum += Photometry.illumine(a.cd, gap)
+				if gap < a.drawn * 1.15 then
+					best = math.max(best, (a.power * 1.3) * math.clamp(1 - gap / 46, 0, 1))
+				end
+			end
+			was, now = math.max(was, math.min(best, 1)), math.max(now, Photometry.factor(sum))
+		end
+	end
+	local night = (" | ночь у спавна %d -> %d лк"):format(math.floor(was * Photometry.Lit + 0.5),
+		math.floor(now * Photometry.Lit + 0.5))
+	-- 30 лк на глазу — это выдержка EV 3.6, кадр ещё читается; ниже — карта ночью
+	-- проваливается в черноту, как на скриншотах с Range
+	local dark = was > 0 and now * Photometry.Lit < 30
+
 	local bad = 0
 	if worst > 0.02 then
 		bad += 1
@@ -119,12 +143,16 @@ local function audit(id: string)
 	if steep > 0.34 then
 		bad += 1
 	end
+	if dark then
+		bad += 1
+	end
 	checked += #list
 	if bad > 0 then
 		problems += 1
 	end
 	print((("%-10s ламп %3d | E под плафоном %4.0f..%5.0f лк | свет %4.2f от прежнего | спад %.2f | срезано %2d%s")
-		:format(id, #list, lo, hi, ratio, steep, cut, if bad > 0 then "  <-- ПРОБЛЕМА" else "")))
+		:format(id, #list, lo, hi, ratio, steep, cut, night
+		.. (if bad > 0 then "  <-- ПРОБЛЕМА" else ""))))
 end
 
 -- luau CLI принимает только файлы, поэтому список карт берём из tools/maps.luau
