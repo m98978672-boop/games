@@ -374,9 +374,21 @@ function Pose.solve(s: State): { [string]: CFrame }
 			arm("Right", 1, shoulderR, upper * CF(0.35, -0.75, if back then -0.68 else 0.2) * ANG(0.2, 0, 1.1))
 		end
 	else
-		local swing = sinP * 0.62 * run
-		arm("Left", -1, shoulderL, CF(shoulderL + V3(-0.08, -1.86, -0.18 + swing)) * ANG(0.12, 0, 0))
-		arm("Right", 1, shoulderR, CF(shoulderR + V3(0.08, -1.86, -0.18 - swing)) * ANG(0.12, 0, 0))
+		--[[
+			Мах рук асимметричен, как сам шаг: вперёд рука уходит коротко и
+			быстро (это толчок), назад — длинно и мягко (инерция), левая и
+			правая не зеркальные копии, а с лагом в треть такта — корпус от
+			этого доворачивается. Зеркальный мах туда-сюда читался как
+			робот на месте, и это было видно и в очках, и на своих руках.
+		]]
+		local function stroke(ph: number): number
+			local v = math.sin(ph)
+			return if v > 0 then v * 0.42 else v * 0.8
+		end
+		local swingL = stroke(phase + 0.34) * 0.62 * run
+		local swingR = stroke(phase + math.pi - 0.34) * 0.62 * run
+		arm("Left", -1, shoulderL, CF(shoulderL + V3(-0.08 - swingL * 0.06, -1.86 + math.abs(swingL) * 0.06, -0.18 + swingL)) * ANG(0.12 + swingL * 0.12, 0, 0.05))
+		arm("Right", 1, shoulderR, CF(shoulderR + V3(0.08 + swingR * 0.06, -1.86 + math.abs(swingR) * 0.06, -0.18 + swingR)) * ANG(0.12 + swingR * 0.12, 0, -0.05))
 	end
 
 	if s.cower and lie > 0.5 then

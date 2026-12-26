@@ -120,6 +120,39 @@ local function approach(from: number, to: number, k: number): number
 	return from + (to - from) * math.min(1, k)
 end
 
+-- Клиент получает карту на доли секунды позже, чем себя. Пока коллизии
+-- пола нет, боец с сетевым владельцем-клиентом проваливается вниз, и сервер
+-- этому не мешает: для него это честное падение, а setback бьёт только по
+-- нарушителям. Ушли ниже места высадки и под ногами пусто с секунду —
+-- встаём на него сами, без ведома сервера.
+local lostAt, lostProbe = 0, RaycastParams.new()
+lostProbe.FilterType = Enum.RaycastFilterType.Exclude
+
+local function rescue(dt: number, root: BasePart, char: Model?)
+	if char == nil then
+		lostAt = 0
+		return
+	end
+	local home = (char :: Model):GetAttribute("Home")
+	if typeof(home) ~= "Vector3" then
+		return
+	end
+	lostProbe.FilterDescendantsInstances = { State.at("Characters") }
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -60, 0), lostProbe)
+	local gap = if hit then root.Position.Y - (hit :: RaycastResult).Position.Y else 999
+	if root.Position.Y > (home :: Vector3).Y - 8 or gap < 40 then
+		lostAt = 0
+		return
+	end
+	lostAt += dt
+	if lostAt > 1 then
+		lostAt = 0
+		root.CFrame = CFrame.new((home :: Vector3).X, (home :: Vector3).Y + 3.2, (home :: Vector3).Z)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
 function Movement.step(dt: number)
 	local hum, char, root = State.hum, State.char, State.root
 	if not State.alive or not hum or not root then
@@ -133,6 +166,9 @@ function Movement.step(dt: number)
 	local vel = root.AssemblyLinearVelocity
 	State.speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 	State.air = hum.FloorMaterial == Enum.Material.Air
+	if State.air and not State.menu then
+		rescue(dt, root, char)
+	end
 
 	local isDown = Vitals.isDown(char)
 	local reloading = State.attr("ReloadAt") > 0

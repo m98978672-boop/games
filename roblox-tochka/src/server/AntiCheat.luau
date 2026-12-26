@@ -327,8 +327,16 @@ local function checkMotion(ent, now: number)
 	if p.air > 1.1 then
 		-- луч из-под бедра, а не из центра тела: из своего же бойца его не видно
 		local deep = workspace:Raycast(pos + Vector3.new(1.2, 0, 0), Vector3.new(0, -620, 0), solid)
-		if (not deep or pos.Y < -240) and (p.safe or ent.home) then
-			local back = if p.safe then p.safe else ent.home
+		local gap = if deep then pos.Y - (deep :: RaycastResult).Position.Y else 999
+		local home = ent.home :: CFrame?
+		-- Пустота под ногами: луч не находит пол вовсе, или пол ниже больше
+		-- чем на 90 студа (дальше не падает даже крыша самого высокого
+		-- корпуса), или боец ушёл под своё место высадки и под ним тоже
+		-- пусто. Провалиться на второй этаж честному падению не даём: там
+		-- пол находится сразу под ногами.
+		local under = home ~= nil and pos.Y < (home :: CFrame).Y - 12
+		if (not deep or gap > 90 or (under and gap > 40) or pos.Y < -240) and (p.safe or home) then
+			local back = if p.safe then (p.safe :: CFrame) else (home :: CFrame)
 			root.CFrame = back
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero

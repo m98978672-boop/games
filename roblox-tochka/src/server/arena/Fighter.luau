@@ -18,6 +18,10 @@ local Fighter = {}
 local folder = Room.Characters
 Fighter.Folder = folder
 
+-- зонд для постановки бойца на пол (см. Fighter.spawn)
+local probe = RaycastParams.new()
+probe.FilterType = Enum.RaycastFilterType.Exclude
+
 function Fighter.despawn(ent)
 	ent.alive = false
 	local char = ent.char
@@ -82,9 +86,33 @@ function Fighter.spawn(ent, at: CFrame)
 	end
 
 	-- корень рига стоит на 3 стада выше подошв
-	char:PivotTo(at * CFrame.new(0, 3.05, 0))
+	local stand = at * CFrame.new(0, 3.05, 0)
+		--[[
+		Ноги ищем лучом, а не верим отметке. Плита маркера тонкая
+		(0.4 студа), и боец, вставший подошвами ровно в неё, выталкивается
+		физикой наружу — чаще вниз, сквозь плиту: на полигоне это и было
+		«спавнюсь под спавном и падаю в дыру». Луч сверху вниз находит
+		верх плиты или пол под ней, обратный луч — пол, если маркер
+		оказался внутри геометрии. Берём surface повыше и ставим бойца
+		на 0.15 студа над ним, чтобы опора была под ногами с первого кадра.
+	]]
+	probe.FilterDescendantsInstances = { folder, char }
+	local from = stand.Position
+	local skin = workspace:Raycast(from + Vector3.new(0, 1.5, 0), Vector3.new(0, -50, 0), probe)
+	local under = workspace:Raycast(from - Vector3.new(0, 6, 0), Vector3.new(0, 14, 0), probe)
+	local top = nil :: number?
+	for _, hit in { skin, under } do
+		if hit and hit.Normal.Y > 0.6 and math.abs(hit.Position.Y - from.Y) < 34 then
+			top = if top then math.max(top :: number, hit.Position.Y) else hit.Position.Y
+		end
+	end
+	if top then
+		stand = CFrame.new(from.X, (top :: number) + 3.2, from.Z) * at.Rotation
+	end
+	char:PivotTo(stand)
 	-- куда возвращать бойца, если под ним кончилась карта (см. AntiCheat)
-	ent.home = at * CFrame.new(0, 3.05, 0)
+	ent.home = stand
+	char:SetAttribute("Home", stand.Position)
 	ent.char = char
 	ent.hum = char:FindFirstChildOfClass("Humanoid")
 	ent.root = char.PrimaryPart
