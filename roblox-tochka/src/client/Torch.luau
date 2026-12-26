@@ -39,10 +39,12 @@ local softAt = 0
 local wall = RaycastParams.new()
 wall.FilterType = Enum.RaycastFilterType.Exclude
 
-local function soften(at: CFrame): number
+local function soften(at: CFrame, far: number): (number, number)
 	wall.FilterDescendantsInstances = { State.at("Characters"), workspace:FindFirstChild("Effects") :: Instance, workspace.CurrentCamera }
-	local hit = workspace:Raycast(at.Position, at.LookVector * 26, wall)
-	return if hit then 0.2 + 0.8 * math.clamp((hit.Distance - 1.5) / 22, 0, 1) ^ 0.8 else 1
+	-- ищем не короче луча: нужен не только блик на стене, но и сама стена
+	local hit = workspace:Raycast(at.Position, at.LookVector * math.max(26, far or 26), wall)
+	local soft = if hit then 0.2 + 0.8 * math.clamp((hit.Distance - 1.5) / 22, 0, 1) ^ 0.8 else 1
+	return soft, hit and hit.Distance or (far or 26)
 end
 
 --[[
@@ -152,7 +154,16 @@ function Torch.step()
 		aim = aim:Lerp(cf.Rotation, 1 - math.exp(-dt * 17))
 		lamp.CFrame = CFrame.new((cf * CFrame.new(0.35, -0.4, -0.6)).Position) * aim * sway
 		beam.Shadows = Quality.level() >= 3
-		near += (soften(lamp.CFrame) - near) * (1 - math.exp(-dt * 12)) -- одинаково при любой частоте кадров
+		-- Луч не знает про стены: без упора по дальности фонарь светил бы сквозь
+		-- бетон — пятно на стене за перекрытием появлялось из ниоткуда. Держим
+		-- дальность по первой поверхности: конус обрывается там, где кончается
+		-- воздух перед преградой, и за стеной остаётся так же темно, как в жизни.
+		local soft, stop = soften(lamp.CFrame, beam:GetAttribute("Far") or 60)
+		near += (soft - near) * (1 - math.exp(-dt * 12)) -- одинаково при любой частоте кадров
+		local keep = math.min(beam:GetAttribute("Far") or 60, stop + 1.2)
+		if math.abs((beam.Range - keep) :: number) > 0.4 then
+			beam.Range, flood.Range = keep, math.min(flood:GetAttribute("Far") or 24, keep)
+		end
 		Glow.set(beam, OWN * near * power)
 		Glow.set(flood, SPILL * (0.45 + near * 0.55) * power)
 	else

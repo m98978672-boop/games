@@ -74,7 +74,18 @@ local function ring(count: number, name: string)
 	end
 end
 
-local nextSplat = ring(300, "Splat")
+-- пятна живут в своём кольце; индекс нужен, чтобы помнить, на какой детали пятно
+local splats, splatAt = {}, 0
+local function splatSlot(): (Part, number)
+	splatAt = splatAt % 300 + 1
+	local p = splats[splatAt]
+	if not p then
+		p = newPart("Splat")
+		splats[splatAt] = p
+	end
+	return p, splatAt
+end
+local nextSplat = splatSlot
 -- пробоины, потёки и следы живут в своих кольцах: у каждой детали есть пара, по которой
 -- считаем, насколько её разглядеть издалека и сколько ей осталось до высыхания
 local holes, holeAt, holeBase = {}, 0, {}
@@ -109,6 +120,94 @@ local function printSlot(): (Part, number)
 	return p, printAt
 end
 
+--[[
+	Метка принадлежит детали. Пробоина, ободок, пятно и след лежат не в мире, а
+	на той детали, в которую попали: упал ящик — след уехал вместе с ним на то же
+	место грани; разнесли ящик — следа больше нет. Хранится только сдвиг метки в
+	системе координат детали, поэтому каждый кадр нужно всего одно сравнение
+	CFrame — неподвижные стены (их подавляющее большинство) не стоят ничего.
+	Кольца при этом не растут: запись снимается, как только слот берут под новую
+	метку, и всего записей не больше HOST_MAX.
+--]]
+local hosted: { any } = {}
+local slotRec: { [string]: { [number]: any } } = { Hole = {}, HoleRim = {}, Splat = {}, Print = {} }
+local HOST_MAX = 240
+
+local function unhost(rec: any)
+	if not rec.i then
+		return
+	end
+	local last = hosted[#hosted]
+	hosted[rec.i] = last
+	if last then
+		last.i = rec.i
+	end
+	table.remove(hosted)
+	rec.i = nil
+	for _, slot in rec.slots do
+		if slotRec[slot.kind][slot.n] == rec then
+			slotRec[slot.kind][slot.n] = nil
+		end
+	end
+end
+
+-- kind+n — слот кольца, part — деталь, cf — куда метка легла в мире
+local function bind(kind: string, n: number, part: BasePart, cf: CFrame, rec: any?)
+	if not rec then
+		rec = { host = part, was = part.CFrame, slots = {}, parts = {} }
+		table.insert(hosted, rec)
+		rec.i = #hosted
+		while #hosted > HOST_MAX do
+			unhost(hosted[1])
+		end
+	end
+	local old = slotRec[kind][n]
+	if old then
+		unhost(old)
+	end
+	slotRec[kind][n] = rec
+	table.insert(rec.slots, { kind = kind, n = n })
+	table.insert(rec.parts, { part = part, cf = rec.was:ToObjectSpace(cf) })
+	return rec
+end
+
+-- Детали нет — метка уходит в ящик, как и положено освободившейся детали
+local function drop(rec: any)
+	for _, q in rec.parts do
+		q.part.CFrame = AWAY
+	end
+	unhost(rec)
+end
+
+local hmoved, hplaces = {}, {}
+
+local function stepHosts()
+	if #hosted == 0 then
+		return
+	end
+	table.clear(hmoved)
+	table.clear(hplaces)
+	for i = #hosted, 1, -1 do
+		local rec = hosted[i]
+		local host = rec.host
+		if not host.Parent or not host:IsDescendantOf(workspace) then
+			drop(rec)
+		else
+			local at = host.CFrame
+			if at ~= rec.was then
+				rec.was = at
+				for _, q in rec.parts do
+					table.insert(hmoved, q.part)
+					table.insert(hplaces, at * q.cf)
+				end
+			end
+		end
+	end
+	if #hmoved > 0 then
+		workspace:BulkMoveTo(hmoved, hplaces, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
 local function onSurface(pos: Vector3, normal: Vector3): CFrame
 	local up = if math.abs(normal.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
 	return CFrame.lookAt(pos, pos + normal, up) * CFrame.Angles(0, 0, rng:NextNumber(0, 6.28))
@@ -120,7 +219,7 @@ local function tooFar(pos: Vector3): boolean
 	return camera ~= nil and (camera.CFrame.Position - pos).Magnitude > 110
 end
 
-function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number)
+function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number, host: BasePart?)
 	local p, at = holeSlot()
 	holeBase[at] = size
 	-- воронка от пули — это кратер, а не плоская точка: у него есть тёмное дно и светлый
@@ -129,13 +228,21 @@ function FX.hole(pos: Vector3, normal: Vector3, color: Color3, size: number)
 	p.Color = color:Lerp(Color3.new(0.04, 0.04, 0.05), 0.35)
 	p.Material = Enum.Material.Slate
 	p.Transparency = 0
-	p.CFrame = onSurface(pos + normal * 0.012, normal)
+	local cf = onSurface(pos + normal * 0.012, normal)
+	p.CFrame = cf
+	local rec = if host and host.Parent then bind("Hole", at, host, cf) else nil
 	local rim = nextHoleRim()
 	rim.Size = Vector3.new(size * 2.1, size * 2.1, 0.03)
 	rim.Color = color:Lerp(Color3.new(1, 1, 1), 0.42)
 	rim.Material = Enum.Material.Slate
 	rim.Transparency = 0.45
-	rim.CFrame = onSurface(pos + normal * 0.004, normal)
+	local rcf = onSurface(pos + normal * 0.004, normal)
+	rim.CFrame = rcf
+	if rec then
+		bind("HoleRim", rimAt, rim, rcf, rec)
+	elseif host and host.Parent then
+		bind("HoleRim", rimAt, host, rcf)
+	end
 end
 
 -- Пятно крови. part — деталь, на которую легло: за её край не выходит, а что перехлестнуло, ложится на соседнюю сторону
@@ -170,13 +277,17 @@ function FX.splat(pos: Vector3, normal: Vector3, size: number, color: Color3, pa
 			cf = CFrame.fromMatrix(mid + out, u, normal:Cross(u))
 		end
 	end
-	local p = nextSplat()
+	local p, splatAt = splatSlot()
 	p.Size = Vector3.new(w, h, 0.04)
 	p.Color = color
 	p.Material = Enum.Material.SmoothPlastic
 	p.Reflectance = 0.06
 	p.Transparency = 0.05
-	p.CFrame = cf or onSurface(pos + normal * 0.012, normal)
+	local here = cf or onSurface(pos + normal * 0.012, normal)
+	p.CFrame = here
+	if part and part.Parent then
+		bind("Splat", splatAt, part, here)
+	end
 	TweenService:Create(p, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, Config.Gore.SplatTime), { Transparency = 1 }):Play()
 end
 
@@ -331,9 +442,29 @@ local spare: { Part } = {}
 
 export type Chip = { life: number?, bounce: number?, splat: Color3?, spin: number?, sound: any?, gravity: number?, fade: boolean?, stay: number? }
 
+-- Сколько секунд обломок лежит на полу: щепки от ящика видны дольше стекловаты,
+-- пластик и стекло осыпаются быстрее. Нет записи — кусок тает, как раньше.
+local STAY = { wood = { 14, 26 }, glass = { 8, 15 }, metal = { 10, 18 }, plastic = { 8, 14 } }
+
+
 function FX.chip(pos: Vector3, vel: Vector3, size: Vector3, color: Color3, material: Enum.Material, o: Chip?)
 	if #chips >= Quality.get("chips") then
-		return
+		-- Пул набит: выгоняем самого старого полежавшего — живой эффект важнее.
+		-- Так обломки остаются на карте надолго, но не могут вытеснить пыль от
+		-- только что брошенной гранаты.
+		local gone = 0
+		for n, c in ipairs(chips) do
+			if c.rest then
+				gone = n
+				break
+			end
+		end
+		if gone == 0 then
+			return
+		end
+		local old = table.remove(chips, gone)
+		old.part.CFrame = AWAY
+		table.insert(spare, old.part)
 	end
 	local opts: Chip = o or {}
 	local p = table.remove(spare) or newPart("Chip")
@@ -508,6 +639,7 @@ end
 function FX.step(dt: number)
 	dt = math.min(dt, 0.05)
 	FX.dry(dt)
+	stepHosts()
 	stepJobs(8)
 	stepFire(dt)
 	if #chips == 0 then
@@ -556,9 +688,26 @@ function FX.step(dt: number)
 			c.rot = CFrame.fromAxisAngle(c.axis, c.spin * dt) * c.rot
 		end
 		if done then
-			c.part.CFrame = AWAY
-			table.insert(spare, c.part)
-			table.remove(chips, i)
+			local free = true
+			if not c.rest and c.size.Magnitude > 0.35 then
+				-- Кусок умер в воздухе — не оставляем его висеть: опускаем на то, что
+				-- под ним, и там он лежит своё время. Под пустотой убираем сразу.
+				local below = workspace:Raycast(c.pos, Vector3.yAxis * -60, params)
+				if below and below.Normal.Y > 0.6 then
+					c.pos = below.Position + Vector3.yAxis * (c.size.Y * 0.5 + 0.01)
+					c.rot = CFrame.Angles(0, rng:NextNumber(0, 6.283), 0)
+					c.part.Size = c.size
+					c.rest, c.still, c.age, c.life = true, true, 0, c.stay or 6
+					table.insert(moved, c.part)
+					table.insert(places, CFrame.new(c.pos) * c.rot)
+					free = false
+				end
+			end
+			if free then
+				c.part.CFrame = AWAY
+				table.insert(spare, c.part)
+				table.remove(chips, i)
+			end
 		else
 			local left = c.life - c.age
 			if left < 0.25 then
@@ -613,18 +762,18 @@ FX.puff = puff
 -- Попадание пули в мир ---------------------------------------------------------------
 
 local GREY = Color3.fromRGB(40, 38, 36)
-function FX.impact(pos: Vector3, normal: Vector3, kind: string, color: Color3, dir: Vector3, power: number)
+function FX.impact(pos: Vector3, normal: Vector3, kind: string, color: Color3, dir: Vector3, power: number, host: BasePart?)
 	Audio.at(Sounds.Impact[kind] or Sounds.Impact.stone, pos, { max = 130, min = 6 })
 	local out = (normal * 1.4 - dir * 0.4).Unit
 	local n = if tooFar(pos) then 1 else math.floor(4 + power * 3)
 	if kind == "metal" then
-		FX.hole(pos, normal, Color3.fromRGB(28, 28, 30), 0.13)
+		FX.hole(pos, normal, Color3.fromRGB(28, 28, 30), 0.13, host)
 		for _ = 1, n + 3 do
 			FX.chip(pos, spread(out, 0.8) * rng:NextNumber(14, 34), Vector3.new(0.045, 0.045, 0.12), Color3.fromRGB(255, 196, 96), Enum.Material.Neon, { life = rng:NextNumber(0.15, 0.4), bounce = 0.4 })
 		end
 		return
 	elseif kind == "glass" then
-		FX.hole(pos, normal, Color3.fromRGB(225, 240, 246), 0.24)
+		FX.hole(pos, normal, Color3.fromRGB(225, 240, 246), 0.24, host)
 		for _ = 1, n + 4 do
 			local s = rng:NextNumber(0.05, 0.14)
 			FX.chip(pos, spread(out, 0.9) * rng:NextNumber(5, 14), Vector3.new(s, s * 0.3, s), Color3.fromRGB(200, 226, 236), Enum.Material.Glass, { life = 1 })
@@ -638,7 +787,7 @@ function FX.impact(pos: Vector3, normal: Vector3, kind: string, color: Color3, d
 		end
 		return
 	end
-	FX.hole(pos, normal, if kind == "wood" then Color3.fromRGB(54, 34, 20) else GREY, 0.17)
+	FX.hole(pos, normal, if kind == "wood" then Color3.fromRGB(54, 34, 20) else GREY, 0.17, host)
 	if kind ~= "cloth" then
 		puff(pos, normal, color:Lerp(Color3.new(1, 1, 1), 0.25), 1.2 + power * 0.4, 4, 0.8, 6)
 	end
@@ -734,6 +883,10 @@ function FX.print(pos: Vector3, look: Vector3, k: number)
 		printDry[at], printWet[at] = os.clock(), p.Transparency
 		local flat = Vector3.new(look.X, 0, look.Z)
 		p.CFrame = CFrame.lookAt(spot + hit.Normal * 0.014, spot + hit.Normal, if flat.Magnitude > 0.1 then flat.Unit else Vector3.xAxis)
+			if hit.Instance and (hit.Instance :: BasePart).Parent then
+				-- след на полу: уедет вместе с полом, а не останется висеть
+				bind("Print", at, hit.Instance :: BasePart, p.CFrame)
+			end
 	end
 end
 
@@ -1180,7 +1333,7 @@ function FX.frag(pos: Vector3, radius: number, seed: number)
 		end
 		local hit = workspace:Raycast(pos, dir * radius * Nade.REACH, params)
 		if hit and hit.Distance > 2 then
-			FX.hole(hit.Position, hit.Normal, Color3.fromRGB(36, 34, 32), rng:NextNumber(0.07, 0.2))
+			FX.hole(hit.Position, hit.Normal, Color3.fromRGB(36, 34, 32), rng:NextNumber(0.07, 0.2), hit.Instance :: BasePart)
 			if puffs < 9 then
 				puffs += 1
 				local s = rng:NextNumber(0.05, 0.12)
@@ -1554,7 +1707,18 @@ function FX.smash(kind: string, list: { any }, dir: Vector3)
 			local s = math.clamp(area / math.sqrt(count) * rng:NextNumber(0.25, 0.6), 0.07, 0.9)
 			local shape = if kind == "wood" then Vector3.new(s * 0.22, s * 0.12, s * 1.9) elseif kind == "stone" or kind == "plaster" then Vector3.new(s, s * rng:NextNumber(0.4, 0.8), s * rng:NextNumber(0.5, 1)) else Vector3.new(s, 0.05, s * rng:NextNumber(0.5, 1))
 			local push = if dir.Magnitude > 0 then dir * rng:NextNumber(1, 9) else rng:NextUnitVector() * rng:NextNumber(8, 26)
-			FX.chip(at, push + rng:NextUnitVector() * 2.4, shape, if kind == "lamp" then Color3.fromRGB(214, 218, 220) else color, MATTER[kind], { life = rng:NextNumber(1.6, 3.4), bounce = 0.22, spin = 7, sound = if n <= 2 and (kind == "glass" or kind == "lamp" or kind == "tile") then Sounds.Impact.glass else nil })
+			-- Кусок разбитой модели остаётся лежать: щепка и опилки не тают в
+			-- воздухе, а уступают место только новому эффекту (см. вытеснение в
+			-- FX.chip) — и падают, как им положено по физике.
+			FX.chip(at, push + rng:NextUnitVector() * 2.4, shape, if kind == "lamp" then Color3.fromRGB(214, 218, 220) else color, MATTER[kind], { life = rng:NextNumber(1.6, 3.4), bounce = 0.22, spin = 7, sound = if n <= 2 and (kind == "glass" or kind == "lamp" or kind == "tile") then Sounds.Impact.glass else nil, stay = STAY[kind] and rng:NextNumber(STAY[kind][1], STAY[kind][2]) })
+			if kind == "wood" then
+				-- труха: мелкая и недолгая, но на полу, а не в воздухе
+				for _ = 1, 2 do
+					FX.chip(at + Vector3.new(0, rng:NextNumber(0, 0.3), 0), push * 0.3 + rng:NextUnitVector() * 1.6,
+						Vector3.new(0.05, 0.03, 0.05), DUST.wood, Enum.Material.Sand,
+						{ life = 1.4, bounce = 0.05, spin = 3, gravity = 1.3, stay = rng:NextNumber(9, 16) })
+				end
+			end
 		end
 		if kind == "lamp" then
 			FX.sparks(pos, Vector3.new(0, -1, 0))

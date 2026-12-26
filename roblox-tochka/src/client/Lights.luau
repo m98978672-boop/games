@@ -29,6 +29,34 @@ local function budget(): number
 	return math.min(own, if level <= 3 then 1 elseif level <= 6 then 4 else 9)
 end
 
+local RAY = {}
+for _, turn in { 0, 90, 180, 270 } do
+	table.insert(RAY, CFrame.Angles(0, math.rad(turn), 0).VectorZAxis)
+end
+table.insert(RAY, Vector3.yAxis)
+table.insert(RAY, -Vector3.yAxis)
+
+local probe = RaycastParams.new()
+probe.FilterType = Enum.RaycastFilterType.Exclude
+
+--[[
+	Смонтирован ли плафон. Источник, обложенный оправой, потолком или стеной
+	вплотную, не даёт полезной тени: локальная тень от такой лампы рисует чёрное
+	пятно ровно под ней, а свет сквозь корпус и так не проходит. Проверяем шестью
+	лучами по 2.2 студа: больше половины упёрлись — лампа не тенит.
+]]
+local function mounted(housing: BasePart): boolean
+	local root: Instance = housing:FindFirstAncestorOfClass("Model") or housing
+	probe.FilterDescendantsInstances = { root }
+	local blocked = 0
+	for _, dir in RAY do
+		if workspace:Raycast(housing.Position, dir * 2.2, probe) then
+			blocked += 1
+		end
+	end
+	return blocked >= 3
+end
+
 local function collect(model: Instance?)
 	table.clear(lamps)
 	if model ~= source then
@@ -40,7 +68,11 @@ local function collect(model: Instance?)
 	end
 	for _, item in model:GetDescendants() do
 		if item:IsA("Light") and item.Parent and item.Parent:IsA("BasePart") then
-			table.insert(lamps, { light = item, pos = item.Parent.Position, d = 0 })
+			local housing = item.Parent :: BasePart
+				table.insert(lamps, {
+					light = item, pos = housing.Position, d = 0,
+					free = #lamps < 400 and not mounted(housing),
+				})
 		end
 	end
 end
@@ -83,7 +115,8 @@ function Lights.step(model: Instance?)
 	around = Photometry.factor(lux)
 	local most = budget()
 	for i, lamp in lamps do
-		local on = i <= most and lamp.d < REACH
+		-- тень включаем только свободной лампе: у плафона в оправе она гасит свет
+		local on = i <= most and lamp.d < REACH and lamp.free ~= false
 		if cast[lamp.light] ~= on then
 			cast[lamp.light] = on
 			lamp.light.Shadows = on

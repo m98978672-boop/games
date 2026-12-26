@@ -100,7 +100,7 @@ local function strike(b, hit: RaycastResult, dir: Vector3)
 		Water.splash(hit.Position, math.clamp(b.def.Damage / 60, 0.3, 2))
 		return
 	end
-	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.35, 2.4))
+	FX.impact(hit.Position, hit.Normal, surface.fx, part.Color, dir, math.clamp(b.def.Damage / 40, 0.35, 2.4), part)
 	if part:GetAttribute("Liquid") == "Steam" then -- остальные течи ведёт сервер, рисует Leaks
 		FX.steam(hit.Position, hit.Normal)
 	end
@@ -168,7 +168,7 @@ local function advance(b, dt: number)
 			b.power = power
 			from = hit.Position + dir * (thick + 0.03)
 			-- выходное отверстие
-			FX.impact(from, dir, Ballistics.surface(hit.Material).fx, (hit.Instance :: BasePart).Color, -dir, 0.6)
+			FX.impact(from, dir, Ballistics.surface(hit.Material).fx, (hit.Instance :: BasePart).Color, -dir, 0.6, hit.Instance :: BasePart)
 			if (from - hit.Position).Magnitude > (to - hit.Position).Magnitude then
 				to = from
 			end
