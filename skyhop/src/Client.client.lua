@@ -115,7 +115,7 @@ local brand = frame(root, "Brand", UDim2.fromOffset(220, 72), UDim2.fromOffset(1
 stroke(brand, palette.Stroke, 1)
 local brandStripe = frame(brand, "Stripe", UDim2.fromOffset(5, 42), UDim2.fromOffset(12, 15), palette.Mint, 0, 3)
 local brandTitle = text(brand, "Title", "НЕБОПРЫГ", UDim2.fromOffset(180, 30), UDim2.fromOffset(28, 8), palette.Text, 24, true)
-local brandSub = text(brand, "Subtitle", "САДЫ ВЕТРА  •  8+", UDim2.fromOffset(180, 20), UDim2.fromOffset(28, 41), palette.Muted, 12, false)
+local brandSub = text(brand, "Subtitle", "САДЫ ВЕТРА • СЛОЖНЫЙ • 8+", UDim2.fromOffset(180, 20), UDim2.fromOffset(28, 41), palette.Muted, 11, false)
 
 local progress = frame(root, "Progress", UDim2.fromOffset(250, 72), UDim2.new(0.5, -125, 0, 12), palette.Background, 0.08, 16)
 stroke(progress, palette.Stroke, 1)
@@ -135,6 +135,14 @@ local shopButton = button(root, "Shop", "МАГАЗИН", UDim2.fromOffset(75, 3
 local recordsButton = button(root, "Records", "РЕКОРДЫ", UDim2.fromOffset(75, 34), UDim2.new(1, -91, 0, 80), palette.PanelLight, palette.Text, 10)
 local dailyButton = button(root, "Daily", "ПОДАРОК +25", UDim2.fromOffset(155, 34), UDim2.new(1, -171, 0, 120), palette.PanelLight, palette.Gold, 12)
 local soundButton = button(root, "Sound", "ЗВУК: ВКЛ", UDim2.fromOffset(155, 32), UDim2.new(1, -171, 0, 160), palette.PanelLight, palette.Mint, 11)
+
+local mission = frame(root, "Mission", UDim2.fromOffset(220, 98), UDim2.fromOffset(16, 94), palette.Background, 0.06, 16)
+stroke(mission, palette.Stroke, 1)
+local missionTitle = text(mission, "Title", "ПЕЧАТИ ВЕТРА  0/3", UDim2.fromOffset(196, 24), UDim2.fromOffset(12, 8), palette.Gold, 16, true)
+local missionStatus = text(mission, "Status", "Испытания: острова 1, 2 и 4", UDim2.fromOffset(196, 24), UDim2.fromOffset(12, 33), palette.Muted, 11, false)
+missionStatus.TextWrapped = true
+local mapButton = button(mission, "Map", "КАРТА", UDim2.fromOffset(94, 28), UDim2.fromOffset(12, 62), palette.PanelLight, palette.Text, 11)
+local questButton = button(mission, "Quest", "ЗАДАНИЕ", UDim2.fromOffset(94, 28), UDim2.fromOffset(114, 62), palette.PanelLight, palette.Gold, 11)
 
 local windBanner = frame(root, "WindBanner", UDim2.fromOffset(320, 34), UDim2.new(0.5, -160, 0, 100), palette.Background, 0.05, 14)
 windBanner.Visible = false
@@ -162,6 +170,7 @@ local scrim = frame(root, "Modal", UDim2.fromScale(1, 1), UDim2.fromScale(0, 0),
 scrim.Visible = false
 scrim.Active = true
 scrim.ZIndex = 10
+local modal
 
 local function panel(name, width, height)
 	local item = frame(scrim, name, UDim2.fromOffset(width, height), UDim2.new(0.5, -width / 2, 0.5, -height / 2), palette.Panel, 0, 20)
@@ -213,12 +222,39 @@ local finishReward = text(finishPanel, "Reward", "+60 монет", UDim2.fromOff
 local finishAgain = button(finishPanel, "Again", "ЕЩЁ РАЗ", UDim2.fromOffset(180, 42), UDim2.fromOffset(120, 168), palette.Mint, palette.Background, 15)
 local closeFinish = button(finishPanel, "Close", "×", UDim2.fromOffset(34, 30), UDim2.fromOffset(366, 14), palette.PanelLight, palette.Text, 20)
 
-local state = { ready = false, checkpoint = 0, coins = 0, stars = 0, finishes = 0, best = 0, runStars = 0, started = 0, finished = false, elapsed = 0, equipped = "mint", owned = { mint = true }, dailyClaimed = false, windActive = false, windEnds = 0, windCharge = 0, windGoal = Config.WindGoal, leaderboard = {} }
+local mapPanel = panel("MapPanel", 420, 320)
+mapPanel.Visible = false
+text(mapPanel, "Title", "МАРШРУТ", UDim2.fromOffset(300, 32), UDim2.fromOffset(20, 16), palette.Text, 23, true)
+text(mapPanel, "Subtitle", "Открытые острова доступны для повторного посещения.", UDim2.fromOffset(370, 20), UDim2.fromOffset(20, 52), palette.Muted, 12)
+local closeMap = button(mapPanel, "Close", "×", UDim2.fromOffset(34, 30), UDim2.fromOffset(366, 14), palette.PanelLight, palette.Text, 20)
+local mapButtons = {}
+for index, checkpoint in ipairs(World.checkpoints) do
+	local col = (index - 1) % 2
+	local row = math.floor((index - 1) / 2)
+	local item = button(mapPanel, "Island" .. checkpoint.id, tostring(checkpoint.id) .. "  " .. checkpoint.name, UDim2.fromOffset(180, 54), UDim2.fromOffset(20 + col * 195, 84 + row * 70), palette.PanelLight, palette.Text, 12)
+	mapButtons[checkpoint.id] = item
+	item.Activated:Connect(function()
+		action:FireServer("Travel", { index = checkpoint.id })
+		modal(nil)
+	end)
+end
+
+local questPanel = panel("QuestPanel", 360, 260)
+questPanel.Visible = false
+text(questPanel, "Title", "ЕЖЕДНЕВНОЕ ЗАДАНИЕ", UDim2.fromOffset(280, 32), UDim2.fromOffset(20, 16), palette.Text, 21, true)
+text(questPanel, "Subtitle", "Обновляется в 00:00 UTC. Награда: 60 монет.", UDim2.fromOffset(320, 20), UDim2.fromOffset(20, 52), palette.Muted, 12)
+local closeQuest = button(questPanel, "Close", "×", UDim2.fromOffset(34, 30), UDim2.fromOffset(306, 14), palette.PanelLight, palette.Text, 20)
+local questStarsText = text(questPanel, "Stars", "Звёзды: 0/12", UDim2.fromOffset(300, 28), UDim2.fromOffset(20, 88), palette.Text, 16, true)
+local questTrialsText = text(questPanel, "Trials", "Испытания: 0/1", UDim2.fromOffset(300, 28), UDim2.fromOffset(20, 120), palette.Text, 16, true)
+local questClaim = button(questPanel, "Claim", "ЗАБРАТЬ +60", UDim2.fromOffset(180, 42), UDim2.fromOffset(90, 180), palette.PanelLight, palette.Muted, 14)
+
+local state = { ready = false, checkpoint = 0, coins = 0, stars = 0, finishes = 0, best = 0, bestCombo = 0, seals = {}, trialBest = {}, sealCount = 0, trialId = nil, trialName = "", trialRunes = 0, trialEnds = 0, trialTime = 0, questStars = 0, questTrials = 0, questClaimed = false, combo = 0, comboEnds = 0, runStars = 0, started = 0, finished = false, elapsed = 0, equipped = "mint", owned = { mint = true }, dailyClaimed = false, windActive = false, windEnds = 0, windCharge = 0, windGoal = Config.WindGoal, leaderboard = {} }
 local soundOn = true
 local activeSounds = {}
 local ambientSound = nil
 local ambientToken = 0
 local hiddenStars = {}
+local hiddenRunes = {}
 local lastDash = -100
 local lastJump = -100
 local jumps = 0
@@ -227,12 +263,16 @@ local lastFinished = false
 local lastWind = false
 local compact = false
 local stars = {}
+local runeVisuals = {}
+local moverByPad = {}
 
-local function modal(which)
+modal = function(which)
 	scrim.Visible = which ~= nil
 	shopPanel.Visible = which == "shop"
 	recordsPanel.Visible = which == "records"
 	finishPanel.Visible = which == "finish"
+	mapPanel.Visible = which == "map"
+	questPanel.Visible = which == "quest"
 end
 
 local function toast(message, kind)
@@ -398,6 +438,42 @@ local function resetStars()
 	end
 end
 
+local function hideRune(id, hidden)
+	for _, trial in ipairs(World.trials) do
+		local model = world.Trials:FindFirstChild(trial.id)
+		local folder = model and model:FindFirstChild("Runes")
+		local rune = folder and folder:FindFirstChild(id)
+		if rune then
+			for _, item in ipairs(rune:GetDescendants()) do
+				if item:IsA("BasePart") and item.Name ~= "Trigger" then item.LocalTransparencyModifier = if hidden then 1 else 0
+				elseif item:IsA("PointLight") or item:IsA("BillboardGui") then item.Enabled = not hidden end
+			end
+			if hidden then hiddenRunes[id] = true else hiddenRunes[id] = nil end
+			return
+		end
+	end
+end
+
+local function resetRunes()
+	for id in pairs(hiddenRunes) do hideRune(id, false) end
+end
+
+local function updateGate()
+	local portal = world.Decor:FindFirstChild("Portal")
+	local gate = portal and portal:FindFirstChild("Gate")
+	local open = state.sealCount >= 3
+	if gate then
+		for _, item in ipairs(gate:GetChildren()) do
+			if item:IsA("BasePart") and string.sub(item.Name, 1, 7) == "GateBar" then item.LocalTransparencyModifier = if open then 1 else 0 end
+		end
+	end
+	local emitter = portal and portal:FindFirstChild("PortalEmitter")
+	local label = emitter and emitter:FindFirstChild("Label")
+	local panel = label and label:FindFirstChild("Panel")
+	local textLabel = panel and panel:FindFirstChild("Text")
+	if textLabel then textLabel.Text = if open then "ПОРТАЛ ОТКРЫТ • ФИНИШ" else "ФИНИШ • 3 ПЕЧАТИ ВЕТРА" end
+end
+
 local function trailFor(target)
 	local character = target.Character
 	if not character then
@@ -455,6 +531,37 @@ local function refreshUI()
 	local nextPoint = World.checkpoints[state.checkpoint + 2]
 	zoneText.Text = if state.finished then "ФИНИШ!" elseif nextPoint then string.upper(nextPoint.name) else "ВЕРШИНА ВЕТРА"
 	windText.Text = if state.windActive then "ВЕТЕР: ×2 МОНЕТЫ" else "ВЕТЕР " .. tostring(state.windCharge) .. "/" .. tostring(state.windGoal)
+	missionTitle.Text = "ПЕЧАТИ ВЕТРА  " .. tostring(state.sealCount) .. "/3"
+	if state.trialId then
+		local left = math.max(0, math.ceil(state.trialEnds - Workspace:GetServerTimeNow()))
+		missionStatus.Text = state.trialName .. " • " .. tostring(state.trialRunes) .. "/3 • " .. tostring(left) .. "с"
+	elseif state.sealCount >= 3 then
+		missionStatus.Text = "Портал открыт • доберись до вершины"
+	else
+		missionStatus.Text = "Испытания: острова 1, 2 и 4"
+	end
+	for id, item in pairs(mapButtons) do
+		local unlocked = id <= state.checkpoint
+		local checkpoint = World.checkpoints[id + 1]
+		item.Text = tostring(id) .. "  " .. checkpoint.name
+		for _, trial in ipairs(World.trials) do
+			if trial.island == id then
+				local best = (state.trialBest or {})[trial.id] or 0
+				item.Text ..= "\n" .. (if state.seals[trial.id] then "ПЕЧАТЬ • " .. Rules.formatTime(best) else "ИСПЫТАНИЕ • " .. tostring(trial.time) .. "с")
+			end
+		end
+		item.BackgroundColor3 = if unlocked then palette.PanelLight else palette.Background
+		item.TextColor3 = if unlocked then palette.Text else palette.Muted
+		item.AutoButtonColor = unlocked
+	end
+	questStarsText.Text = "Звёзды: " .. tostring(math.min(state.questStars, Config.QuestStars)) .. "/" .. tostring(Config.QuestStars)
+	questTrialsText.Text = "Испытания: " .. tostring(math.min(state.questTrials, Config.QuestTrials)) .. "/" .. tostring(Config.QuestTrials)
+	local ready = state.questStars >= Config.QuestStars and state.questTrials >= Config.QuestTrials and not state.questClaimed
+	questClaim.Text = if state.questClaimed then "ПОЛУЧЕНО" elseif ready then "ЗАБРАТЬ +" .. tostring(Config.QuestReward) else "ЕЩЁ НЕ ГОТОВО"
+	questClaim.BackgroundColor3 = if ready then palette.Gold else palette.PanelLight
+	questClaim.TextColor3 = if ready then palette.Background else palette.Muted
+	questClaim.AutoButtonColor = ready
+	updateGate()
 	dailyButton.Text = if state.dailyClaimed then "ПОЛУЧЕНО" else "ПОДАРОК +25"
 	if compact then
 		dailyButton.Text = if state.dailyClaimed then "ПОЛУЧЕНО" else "ПОДАРОК"
@@ -489,13 +596,13 @@ local function refreshUI()
 	end
 	if state.finished and not lastFinished then
 		finishTime.Text = Rules.formatTime(state.elapsed)
-		local reward = Rules.finishReward(Config.FinishValue, Config.StarBonusAt, Config.StarBonusValue, state.runStars)
+		local reward = Rules.finishReward(Config.FinishValue, Config.StarBonusAt, Config.StarBonusValue, state.runStars, state.elapsed, Config.SpeedBonusAt, Config.SpeedBonusValue)
 		finishReward.Text = "+" .. tostring(reward) .. " монет • " .. tostring(state.runStars) .. " звёзд"
 		modal("finish")
 	end
 	lastFinished = state.finished
 	if state.windActive and not lastWind then
-		windBanner.Visible = true
+		windBanner.Visible = not compact
 	end
 	if not state.windActive then
 		windBanner.Visible = false
@@ -519,6 +626,7 @@ local function layout()
 		brandSub.Size = UDim2.fromOffset(if small then 92 else 108, 16)
 		brandSub.Position = UDim2.fromOffset(18, 32)
 		brandSub.TextSize = 8
+		brandSub.Text = "СЛОЖНЫЙ • 8+"
 		coins.Size = UDim2.fromOffset(if small then 62 else 70, 54)
 		coins.Position = UDim2.fromOffset(if small then 126 else 144, 8)
 		coinIcon.Visible = false
@@ -558,13 +666,27 @@ local function layout()
 		soundButton.Position = UDim2.new(1, -56, 0, 70)
 		soundButton.Text = "ЗВУК"
 		soundButton.TextSize = 9
+		mission.Size = UDim2.fromOffset(140, 72)
+		mission.Position = UDim2.fromOffset(8, 108)
+		missionTitle.Size = UDim2.fromOffset(124, 20)
+		missionTitle.Position = UDim2.fromOffset(8, 5)
+		missionTitle.TextSize = 12
+		missionStatus.Size = UDim2.fromOffset(124, 18)
+		missionStatus.Position = UDim2.fromOffset(8, 25)
+		missionStatus.TextSize = 9
+		mapButton.Size = UDim2.fromOffset(60, 22)
+		mapButton.Position = UDim2.fromOffset(8, 46)
+		mapButton.TextSize = 9
+		questButton.Size = UDim2.fromOffset(60, 22)
+		questButton.Position = UDim2.fromOffset(72, 46)
+		questButton.TextSize = 9
 		windBanner.Size = UDim2.fromOffset(280, 30)
-		windBanner.Position = UDim2.new(0.5, -140, 0, 108)
+		windBanner.Position = UDim2.new(0.5, -140, 0, 188)
 		windBannerText.Size = UDim2.fromOffset(264, 24)
 		windBannerText.Position = UDim2.fromOffset(8, 3)
 		windBannerText.TextSize = 11
 		toastFrame.Size = UDim2.fromOffset(290, 46)
-		toastFrame.Position = UDim2.new(0.5, -145, 0, 160)
+		toastFrame.Position = UDim2.new(0.5, -145, 0, 220)
 		toastText.Size = UDim2.fromOffset(270, 38)
 		toastText.Position = UDim2.fromOffset(10, 4)
 		toastText.TextSize = 12
@@ -574,6 +696,7 @@ local function layout()
 		hintText.Position = UDim2.fromOffset(10, 4)
 		hintText.TextSize = 10
 		hintText.Text = "Прыжок ×2  •  РЫВОК  •  К ТОЧКЕ"
+		hint.Visible = false
 		dashButton.Size = UDim2.fromOffset(118, 48)
 		dashButton.Position = UDim2.new(0.5, -59, 1, -78)
 		dashButton.TextSize = 13
@@ -622,6 +745,27 @@ local function layout()
 		finishReward.Size = UDim2.fromOffset(280, 28)
 		finishAgain.Position = UDim2.fromOffset(70, 168)
 		closeFinish.Position = UDim2.fromOffset(274, 14)
+		mapPanel.Size = UDim2.fromOffset(320, 320)
+		mapPanel.Position = UDim2.new(0.5, -160, 0.5, -160)
+		mapPanel.Title.Size = UDim2.fromOffset(240, 32)
+		mapPanel.Subtitle.Size = UDim2.fromOffset(280, 20)
+		mapPanel.Subtitle.TextSize = 10
+		closeMap.Position = UDim2.fromOffset(274, 14)
+		for index, checkpoint in ipairs(World.checkpoints) do
+			local col = (index - 1) % 2
+			local row = math.floor((index - 1) / 2)
+			local item = mapButtons[checkpoint.id]
+			item.Size = UDim2.fromOffset(132, 54)
+			item.Position = UDim2.fromOffset(18 + col * 150, 84 + row * 70)
+			item.TextSize = 10
+		end
+		questPanel.Size = UDim2.fromOffset(320, 260)
+		questPanel.Position = UDim2.new(0.5, -160, 0.5, -130)
+		questPanel.Title.Size = UDim2.fromOffset(240, 32)
+		questPanel.Subtitle.Size = UDim2.fromOffset(280, 20)
+		questPanel.Subtitle.TextSize = 10
+		closeQuest.Position = UDim2.fromOffset(274, 14)
+		questClaim.Position = UDim2.fromOffset(70, 180)
 	else
 		brand.Size = UDim2.fromOffset(220, 72)
 		brand.Position = UDim2.fromOffset(16, 12)
@@ -632,7 +776,8 @@ local function layout()
 		brandTitle.TextSize = 24
 		brandSub.Size = UDim2.fromOffset(180, 20)
 		brandSub.Position = UDim2.fromOffset(28, 41)
-		brandSub.TextSize = 12
+		brandSub.TextSize = 11
+		brandSub.Text = "САДЫ ВЕТРА • СЛОЖНЫЙ • 8+"
 		coins.Size = UDim2.fromOffset(155, 60)
 		coins.Position = UDim2.new(1, -171, 0, 12)
 		coinIcon.Visible = true
@@ -672,6 +817,20 @@ local function layout()
 		soundButton.Position = UDim2.new(1, -171, 0, 160)
 		soundButton.Text = if soundOn then "ЗВУК: ВКЛ" else "ЗВУК: ВЫКЛ"
 		soundButton.TextSize = 11
+		mission.Size = UDim2.fromOffset(220, 98)
+		mission.Position = UDim2.fromOffset(16, 94)
+		missionTitle.Size = UDim2.fromOffset(196, 24)
+		missionTitle.Position = UDim2.fromOffset(12, 8)
+		missionTitle.TextSize = 16
+		missionStatus.Size = UDim2.fromOffset(196, 24)
+		missionStatus.Position = UDim2.fromOffset(12, 33)
+		missionStatus.TextSize = 11
+		mapButton.Size = UDim2.fromOffset(94, 28)
+		mapButton.Position = UDim2.fromOffset(12, 62)
+		mapButton.TextSize = 11
+		questButton.Size = UDim2.fromOffset(94, 28)
+		questButton.Position = UDim2.fromOffset(114, 62)
+		questButton.TextSize = 11
 		windBanner.Size = UDim2.fromOffset(320, 34)
 		windBanner.Position = UDim2.new(0.5, -160, 0, 100)
 		windBannerText.Size = UDim2.fromOffset(300, 28)
@@ -736,6 +895,27 @@ local function layout()
 		finishReward.Size = UDim2.fromOffset(350, 28)
 		finishAgain.Position = UDim2.fromOffset(120, 168)
 		closeFinish.Position = UDim2.fromOffset(366, 14)
+		mapPanel.Size = UDim2.fromOffset(420, 320)
+		mapPanel.Position = UDim2.new(0.5, -210, 0.5, -160)
+		mapPanel.Title.Size = UDim2.fromOffset(300, 32)
+		mapPanel.Subtitle.Size = UDim2.fromOffset(370, 20)
+		mapPanel.Subtitle.TextSize = 12
+		closeMap.Position = UDim2.fromOffset(366, 14)
+		for index, checkpoint in ipairs(World.checkpoints) do
+			local col = (index - 1) % 2
+			local row = math.floor((index - 1) / 2)
+			local item = mapButtons[checkpoint.id]
+			item.Size = UDim2.fromOffset(180, 54)
+			item.Position = UDim2.fromOffset(20 + col * 195, 84 + row * 70)
+			item.TextSize = 12
+		end
+		questPanel.Size = UDim2.fromOffset(360, 260)
+		questPanel.Position = UDim2.new(0.5, -180, 0.5, -130)
+		questPanel.Title.Size = UDim2.fromOffset(280, 32)
+		questPanel.Subtitle.Size = UDim2.fromOffset(320, 20)
+		questPanel.Subtitle.TextSize = 12
+		closeQuest.Position = UDim2.fromOffset(306, 14)
+		questClaim.Position = UDim2.fromOffset(90, 180)
 	end
 	soundButton.TextColor3 = if soundOn then palette.Mint else palette.Muted
 	refreshUI()
@@ -775,22 +955,20 @@ local function jump()
 	if not rootPart or not humanoid or humanoid.Health <= 0 then
 		return
 	end
-	local grounded = humanoid.FloorMaterial ~= Enum.Material.Air or humanoid:GetState() == Enum.HumanoidStateType.Landed
+	local stateNow = humanoid:GetState()
+	local grounded = (humanoid.FloorMaterial ~= Enum.Material.Air or stateNow == Enum.HumanoidStateType.Landed) and stateNow ~= Enum.HumanoidStateType.Jumping and stateNow ~= Enum.HumanoidStateType.Freefall
 	if grounded then
 		jumps = 0
 	end
 	if os.clock() - lastJump < 0.18 then
 		return
 	end
-	if jumps == 0 then
+	if grounded and jumps == 0 then
 		jumps = 1
 		lastJump = os.clock()
-		if not grounded then
-			rootPart.AssemblyLinearVelocity = Vector3.new(rootPart.AssemblyLinearVelocity.X, Config.DoubleJumpPower, rootPart.AssemblyLinearVelocity.Z)
-			burst(rootPart.Position, palette.Mint, 10)
-			playSound("Jump", 1.05, 0.7)
-		end
-	elseif jumps == 1 then
+		return
+	end
+	if jumps < 2 then
 		jumps = 2
 		lastJump = os.clock()
 		rootPart.AssemblyLinearVelocity = Vector3.new(rootPart.AssemblyLinearVelocity.X, Config.DoubleJumpPower, rootPart.AssemblyLinearVelocity.Z)
@@ -809,6 +987,8 @@ local function bindCharacter(character)
 	humanoid.StateChanged:Connect(function(_, newState)
 		if newState == Enum.HumanoidStateType.Landed or newState == Enum.HumanoidStateType.Running then
 			jumps = 0
+		elseif newState == Enum.HumanoidStateType.Jumping and jumps == 0 then
+			jumps = 1
 		end
 	end)
 	character:WaitForChild("HumanoidRootPart", 10)
@@ -817,6 +997,9 @@ end
 
 shopButton.Activated:Connect(function() modal("shop"); soundPattern("Click") end)
 recordsButton.Activated:Connect(function() modal("records"); soundPattern("Click") end)
+mapButton.Activated:Connect(function() modal("map"); soundPattern("Click") end)
+questButton.Activated:Connect(function() modal("quest"); soundPattern("Click") end)
+questClaim.Activated:Connect(function() action:FireServer("Quest", {}); soundPattern("Click") end)
 dailyButton.Activated:Connect(function() action:FireServer("Daily", {}); soundPattern("Click") end)
 soundButton.Activated:Connect(function()
 	soundOn = not soundOn
@@ -836,6 +1019,8 @@ finishAgain.Activated:Connect(function() modal(nil); action:FireServer("Restart"
 closeShop.Activated:Connect(function() modal(nil); soundPattern("Click") end)
 closeRecords.Activated:Connect(function() modal(nil); soundPattern("Click") end)
 closeFinish.Activated:Connect(function() modal(nil); soundPattern("Click") end)
+closeMap.Activated:Connect(function() modal(nil); soundPattern("Click") end)
+closeQuest.Activated:Connect(function() modal(nil); soundPattern("Click") end)
 UserInputService.JumpRequest:Connect(jump)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then return end
@@ -845,6 +1030,10 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		action:FireServer(if state.finished then "Restart" else "Respawn", {})
 	elseif input.KeyCode == Enum.KeyCode.N then
 		action:FireServer("Restart", {})
+	elseif input.KeyCode == Enum.KeyCode.M then
+		modal("map")
+	elseif input.KeyCode == Enum.KeyCode.J then
+		modal("quest")
 	elseif input.KeyCode == Enum.KeyCode.Escape then
 		modal(nil)
 	end
@@ -862,7 +1051,7 @@ fxEvent.OnClientEvent:Connect(function(kind, data)
 		hideStar(data.id, true)
 		burst(data.position, palette.Gold, 14)
 		soundPattern("Star")
-		coinFlash.Text = "+" .. tostring(data.amount or Config.StarValue)
+		coinFlash.Text = "+" .. tostring(data.amount or Config.StarValue) .. (if (data.combo or 0) >= 3 then " ×" .. tostring(Rules.comboMultiplier(data.combo)) else "")
 		coinFlash.TextTransparency = 0
 		TweenService:Create(coinFlash, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 1 }):Play()
 	elseif kind == "Checkpoint" then
@@ -888,10 +1077,40 @@ fxEvent.OnClientEvent:Connect(function(kind, data)
 	elseif kind == "Fan" then
 		burst(data.position + Vector3.new(0, 2, 0), palette.Blue, 18)
 		playSound("Wind", 1, 0.75)
+	elseif kind == "Crumble" then
+		local character = player.Character
+		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+		if rootPart and (rootPart.Position - data.position).Magnitude < 24 then
+			burst(data.position + Vector3.new(0, 0.6, 0), palette.Pink, if data.phase == "warning" then 8 else 14)
+			if data.phase == "warning" then playSound("Click", 0.72, 0.35) end
+		end
+	elseif kind == "Spinner" then
+		burst(data.position, palette.Gold, 16)
+		toast("Балка! Прыгай или обходи её.", "warning")
+		playSound("Fall", 1.1, 0.45)
 	elseif kind == "Dash" then
 		if data.playerId ~= player.UserId then
 			burst(data.position, Config.getTrail(data.trail or "mint").Color, 10)
 		end
+	elseif kind == "TrialStart" then
+		resetRunes()
+		toast(tostring(data.name) .. " • " .. tostring(data.hint or "Собери 3 руны по порядку."), "info")
+		soundPattern("Checkpoint")
+	elseif kind == "Rune" then
+		hideRune(data.id, true)
+		burst(data.position, palette.Gold, 16)
+		toast("Руна " .. tostring(data.order) .. "/3", "success")
+		soundPattern("Star")
+	elseif kind == "TrialComplete" then
+		burst(data.position or Vector3.zero, palette.Gold, 24)
+		toast(if data.first then "Печать получена! +" .. tostring(data.reward) .. " монет" else "Испытание пройдено! +" .. tostring(data.reward) .. " монет", "success")
+		soundPattern("Finish")
+		task.delay(1.4, resetRunes)
+	elseif kind == "TrialReset" then
+		resetRunes()
+	elseif kind == "Quest" then
+		toast("Ежедневное задание: +" .. tostring(data.amount) .. " монет!", "success")
+		soundPattern("Checkpoint")
 	elseif kind == "Daily" then
 		toast("Ежедневный подарок: +" .. tostring(data.amount) .. " монет!", "success")
 		soundPattern("Checkpoint")
@@ -902,6 +1121,7 @@ fxEvent.OnClientEvent:Connect(function(kind, data)
 		end
 	elseif kind == "ResetStars" then
 		resetStars()
+		resetRunes()
 		modal(nil)
 	elseif kind == "OpenShop" then
 		modal("shop")
@@ -915,10 +1135,22 @@ Players.PlayerAdded:Connect(bindTrail)
 player.CharacterAdded:Connect(bindCharacter)
 if player.Character then task.spawn(bindCharacter, player.Character) end
 
+for _, mover in ipairs(World.movers) do
+	moverByPad[mover.pad] = mover
+end
 for _, entry in ipairs(World.stars) do
 	local model = world.Stars:FindFirstChild("Star" .. string.sub(entry.id, 2))
 	if model and model:FindFirstChild("Core") then
-		table.insert(stars, { core = model.Core, base = Vector3.new(entry.position[1], entry.position[2], entry.position[3]), phase = #stars * 0.65 })
+		table.insert(stars, { core = model.Core, base = Vector3.new(entry.position[1], entry.position[2], entry.position[3]), phase = #stars * 0.65, mover = moverByPad[entry.pad] })
+	end
+end
+for _, trial in ipairs(World.trials) do
+	local trialModel = world.Trials:FindFirstChild(trial.id)
+	local folder = trialModel and trialModel:FindFirstChild("Runes")
+	for _, rune in ipairs(trial.runes) do
+		local model = folder and folder:FindFirstChild(rune.id)
+		local core = model and model:FindFirstChild("Core")
+		if core then table.insert(runeVisuals, { core = core, base = Vector3.new(rune.position[1], rune.position[2], rune.position[3]), phase = #runeVisuals * 0.65, mover = moverByPad[rune.pad] }) end
 	end
 end
 
@@ -927,7 +1159,22 @@ RunService.RenderStepped:Connect(function(dt)
 	local t = Workspace:GetServerTimeNow()
 	for _, star in ipairs(stars) do
 		if star.core.Parent then
-			star.core.CFrame = CFrame.new(star.base + Vector3.new(0, math.sin(t * 2 + star.phase) * 0.28, 0)) * CFrame.Angles(0, t * 1.2 + star.phase, 0)
+			local position = star.base
+			if star.mover then
+				local offset = math.sin(t * star.mover.speed + star.mover.phase) * star.mover.amplitude
+				position += Vector3.new(star.mover.axis[1], star.mover.axis[2], star.mover.axis[3]) * offset
+			end
+			star.core.CFrame = CFrame.new(position + Vector3.new(0, math.sin(t * 2 + star.phase) * 0.28, 0)) * CFrame.Angles(0, t * 1.2 + star.phase, 0)
+		end
+	end
+	for _, rune in ipairs(runeVisuals) do
+		if rune.core.Parent then
+			local position = rune.base
+			if rune.mover then
+				local offset = math.sin(t * rune.mover.speed + rune.mover.phase) * rune.mover.amplitude
+				position += Vector3.new(rune.mover.axis[1], rune.mover.axis[2], rune.mover.axis[3]) * offset
+			end
+			rune.core.CFrame = CFrame.new(position + Vector3.new(0, math.sin(t * 1.6 + rune.phase) * 0.14, 0))
 		end
 	end
 	uiTimer += dt
@@ -935,6 +1182,17 @@ RunService.RenderStepped:Connect(function(dt)
 		uiTimer = 0
 		local elapsed = if state.finished then state.elapsed else if state.started > 0 then math.max(0, t - state.started) else 0
 		timerText.Text = Rules.formatTime(elapsed)
+		if state.trialId then
+			local left = math.max(0, math.ceil(state.trialEnds - t))
+			missionStatus.Text = state.trialName .. " • " .. tostring(state.trialRunes) .. "/3 • " .. tostring(left) .. "с"
+		end
+		if state.combo >= 3 and t <= state.comboEnds then
+			coinCaption.Text = if compact then "×" .. tostring(Rules.comboMultiplier(state.combo)) else "КОМБО ×" .. tostring(Rules.comboMultiplier(state.combo))
+			coinCaption.TextColor3 = palette.Gold
+		else
+			coinCaption.Text = "МОНЕТЫ"
+			coinCaption.TextColor3 = palette.Muted
+		end
 		local cooldown = math.max(0, Config.DashCooldown - (os.clock() - lastDash))
 		dashBar.Size = UDim2.new(cooldown / Config.DashCooldown, 0, 0.12, 0)
 		dashButton.BackgroundColor3 = if cooldown <= 0 then palette.Mint else palette.PanelLight
@@ -944,7 +1202,7 @@ RunService.RenderStepped:Connect(function(dt)
 			local left = math.max(0, math.ceil(state.windEnds - t))
 			windBannerText.Text = "ВЕТЕР УДАЧИ • ×2 • " .. tostring(left) .. "с"
 		end
-		if state.checkpoint > 0 or state.windActive or (state.started > 0 and t - state.started > 22) then
+		if compact or state.checkpoint > 0 or state.windActive or (state.started > 0 and t - state.started > 22) then
 			hint.Visible = false
 		else
 			hint.Visible = true

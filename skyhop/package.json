@@ -1,13 +1,14 @@
 {
   "name": "skyhop-gardens-of-wind",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node tools/test.mjs",
     "audio": "python3 tools/make_audio.py",
-    "preview": "node tools/render-preview.mjs"
+    "preview": "node tools/render-preview.mjs",
+    "package": "python3 tools/package.py"
   },
   "devDependencies": {
     "@sparticuz/chromium": "158.0.1",

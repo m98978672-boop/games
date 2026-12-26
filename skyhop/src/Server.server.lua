@@ -24,6 +24,11 @@ local starData = {}
 local checkpointData = {}
 local fanData = {}
 local movers = {}
+local moverByPad = {}
+local crumbles = {}
+local spinners = {}
+local trials = {}
+local runes = {}
 local rotors = {}
 local windActive = false
 local windEnds = 0
@@ -48,6 +53,28 @@ end
 
 local function now()
 	return Workspace:GetServerTimeNow()
+end
+
+local function movingPosition(position, mover)
+	if mover then
+		local offset = math.sin(now() * mover.speed + mover.phase) * mover.amplitude
+		return position + vector(mover.axis) * offset
+	end
+	return position
+end
+
+local function starPosition(star)
+	return movingPosition(star.position, star.mover)
+end
+
+local function runePosition(rune)
+	return movingPosition(rune.position, rune.mover)
+end
+
+local function trialPad(trialId, padId)
+	local trial = trialId and world.Trials:FindFirstChild(trialId)
+	local pads = trial and trial:FindFirstChild("Pads")
+	return pads and pads:FindFirstChild(padId)
 end
 
 local function getPlayerFromHit(hit)
@@ -137,6 +164,7 @@ local function snapshot(player)
 		return
 	end
 	local profile = p.profile
+	Rules.resetQuest(profile, Rules.dailyKey(os.time()))
 	stateEvent:FireClient(player, {
 		ready = p.ready,
 		checkpoint = p.checkpoint,
@@ -144,6 +172,20 @@ local function snapshot(player)
 		stars = profile.stars,
 		finishes = profile.finishes,
 		best = profile.best,
+		bestCombo = profile.bestCombo,
+		seals = profile.seals,
+		trialBest = profile.trialBest,
+		sealCount = Rules.sealCount(profile.seals),
+		trialId = p.trialId,
+		trialName = p.trialName,
+		trialRunes = p.trialRunes,
+		trialEnds = p.trialEnds,
+		trialTime = p.trialTime,
+		questStars = profile.questStars,
+		questTrials = profile.questTrials,
+		questClaimed = profile.questClaimed,
+		combo = if now() <= p.comboEnds then p.combo else 0,
+		comboEnds = p.comboEnds,
 		runStars = p.runStars,
 		started = p.started,
 		finished = p.finished,
@@ -285,6 +327,13 @@ local function startRun(player, resetStars)
 	p.checkpoint = 0
 	p.collected = {}
 	p.runStars = 0
+	p.combo = 0
+	p.comboEnds = 0
+	p.trialId = nil
+	p.trialName = ""
+	p.trialRunes = 0
+	p.trialEnds = 0
+	p.trialTime = 0
 	p.started = now()
 	p.finished = false
 	p.elapsed = 0
@@ -326,16 +375,23 @@ local function collectStar(player, star)
 		return
 	end
 	local root = getRoot(player)
-	if not root or (root.Position - star.position).Magnitude > 5.4 then
+	local position = starPosition(star)
+	if not root or (root.Position - position).Magnitude > 5.4 then
 		return
 	end
 	p.collected[star.id] = true
 	p.runStars += 1
 	p.profile.stars += 1
-	local reward = Rules.starReward(Config.StarValue, windActive)
+	Rules.resetQuest(p.profile, Rules.dailyKey(os.time()))
+	p.profile.questStars += 1
+	local t = now()
+	if t <= p.comboEnds then p.combo += 1 else p.combo = 1 end
+	p.comboEnds = t + Config.ComboWindow
+	p.profile.bestCombo = math.max(p.profile.bestCombo, p.combo)
+	local reward = Rules.starReward(Config.StarValue, windActive, p.combo)
 	p.profile.coins += reward
 	setStats(player, p.profile)
-	fxEvent:FireClient(player, "Star", { id = star.id, position = star.position, amount = reward, wind = windActive })
+	fxEvent:FireClient(player, "Star", { id = star.id, position = position, amount = reward, wind = windActive, combo = p.combo })
 	if not windActive then
 		windCharge += 1
 		if windCharge >= Config.WindGoal then
@@ -352,7 +408,7 @@ local function finish(player, p, checkpoint)
 	p.finished = true
 	p.elapsed = math.max(0, now() - p.started)
 	p.profile.finishes += 1
-	local reward = Rules.finishReward(Config.FinishValue, Config.StarBonusAt, Config.StarBonusValue, p.runStars)
+	local reward = Rules.finishReward(Config.FinishValue, Config.StarBonusAt, Config.StarBonusValue, p.runStars, p.elapsed, Config.SpeedBonusAt, Config.SpeedBonusValue)
 	p.profile.coins += reward
 	local oldBest = p.profile.best
 	p.profile.best = Rules.newBest(p.profile.best, p.elapsed)
@@ -377,6 +433,13 @@ local function advance(player, index)
 		return
 	end
 	if index == #World.checkpoints - 1 then
+		if Rules.sealCount(p.profile.seals) < 3 then
+			if os.clock() - p.lastGateToast > 5 then
+				p.lastGateToast = os.clock()
+				toast(player, "Портал закрыт: собери 3 печати в испытаниях. Открой карту (M), чтобы вернуться.", "warning")
+			end
+			return
+		end
 		finish(player, p, checkpoint)
 		return
 	end
@@ -384,6 +447,11 @@ local function advance(player, index)
 	p.profile.coins += Config.CheckpointValue
 	setStats(player, p.profile)
 	fxEvent:FireAllClients("Checkpoint", { playerId = player.UserId, index = index, position = vector(checkpoint.position), name = checkpoint.name })
+	if index == 1 then
+		toast(player, "Розовые плитки исчезают: прыгай сразу!", "info")
+	elseif index == 2 then
+		toast(player, "На следующих островах есть вращающиеся балки. Их можно обойти или перепрыгнуть.", "info")
+	end
 	dirty(p)
 	scheduleSave(p)
 	snapshot(player)
@@ -400,7 +468,7 @@ local function fanBoost(player, fan)
 	end
 	local position = fan.position
 	local horizontal = Vector3.new(root.Position.X - position.X, 0, root.Position.Z - position.Z).Magnitude
-	if horizontal > 4.6 or math.abs(root.Position.Y - (position.Y + 3)) > 4.2 then
+	if horizontal > (fan.size / 2 + 0.6) or math.abs(root.Position.Y - (position.Y + 3)) > 4.2 then
 		return
 	end
 	p.lastFan = os.clock()
@@ -408,6 +476,153 @@ local function fanBoost(player, fan)
 	local lift = if windActive then Config.WindFanBoost else Config.NormalFanBoost
 	root.AssemblyLinearVelocity = Vector3.new(direction.X * 29, lift, direction.Z * 29)
 	fxEvent:FireClient(player, "Fan", { position = position })
+end
+
+local function setCrumble(entry, phase, time)
+	entry.phase = phase
+	entry.changedAt = time
+	local collapsed = phase == "collapsed"
+	local warning = phase == "warning"
+	entry.platform.CanCollide = not collapsed
+	entry.platform.CanTouch = not collapsed
+	entry.platform.CanQuery = not collapsed
+	for _, item in ipairs(entry.parts) do
+		item.Transparency = if collapsed then 0.78 else entry.original[item] or 0
+	end
+	if entry.surface then
+		entry.surface.Color = if warning then Color3.fromRGB(255, 107, 134) elseif collapsed then Color3.fromRGB(255, 107, 134) else entry.baseColor
+	end
+	if entry.gui then
+		entry.gui.Enabled = not collapsed
+	end
+	if phase ~= "ready" then
+		fxEvent:FireAllClients("Crumble", { position = entry.position, phase = phase })
+	end
+end
+
+local function triggerCrumble(entry, player)
+	if entry.phase ~= "ready" or not player then
+		return
+	end
+	local p = states[player]
+	local root = getRoot(player)
+	if not p or not p.ready or not root then
+		return
+	end
+	local horizontal = Vector3.new(root.Position.X - entry.position.X, 0, root.Position.Z - entry.position.Z)
+	if math.abs(horizontal.X) > entry.size / 2 + 0.6 or math.abs(horizontal.Z) > entry.size / 2 + 0.6 then
+		return
+	end
+	if math.abs(root.Position.Y - (entry.position.Y + 3)) > 1.6 then
+		return
+	end
+	setCrumble(entry, "warning", now())
+end
+
+local function spinnerHit(player, spinner)
+	local p = states[player]
+	local root = getRoot(player)
+	if not p or not p.ready or not root or os.clock() - p.lastSpinner < Config.SpinnerCooldown then
+		return
+	end
+	local dx = root.Position.X - spinner.position.X
+	local dz = root.Position.Z - spinner.position.Z
+	local dy = root.Position.Y - (spinner.position.Y + 1.15)
+	if not Rules.spinnerHit(dx, dz, dy, spinner.angle, spinner.radius, 0.85, 2.25) then
+		return
+	end
+	p.lastSpinner = os.clock()
+	local direction = Vector3.new(spinner.center.X - root.Position.X, 0, spinner.center.Z - root.Position.Z)
+	if direction.Magnitude < 0.1 then
+		direction = Vector3.new(0, 0, -1)
+	end
+	direction = direction.Unit
+	root.AssemblyLinearVelocity = direction * Config.SpinnerPush + Vector3.new(0, Config.SpinnerLift, 0)
+	fxEvent:FireClient(player, "Spinner", { position = root.Position })
+end
+
+local function cancelTrial(player, p, message)
+	if not p.trialId then
+		return
+	end
+	local id = p.trialId
+	p.trialId = nil
+	p.trialName = ""
+	p.trialRunes = 0
+	p.trialEnds = 0
+	p.trialTime = 0
+	fxEvent:FireClient(player, "TrialReset", { id = id })
+	if message then toast(player, message, "warning") end
+	snapshot(player)
+end
+
+local function startTrial(player, id)
+	local p = states[player]
+	local trial = trials[id]
+	local root = getRoot(player)
+	if not p or not p.ready or not trial or not root then return end
+	if p.checkpoint < trial.island then
+		toast(player, "Сначала открой этот остров.", "warning")
+		return
+	end
+	if (root.Position - trial.beacon).Magnitude > 12 then
+		toast(player, "Подойди к маяку испытания.", "warning")
+		return
+	end
+	if p.trialId == id then
+		toast(player, "Испытание уже идёт: собери руны по порядку.", "info")
+		return
+	end
+	cancelTrial(player, p)
+	p.trialId = id
+	p.trialName = trial.name
+	p.trialRunes = 0
+	p.trialTime = trial.time
+	p.trialStarted = now()
+	p.trialEnds = now() + trial.time
+	fxEvent:FireClient(player, "TrialStart", { id = id, name = trial.name, time = trial.time, hint = trial.hint })
+	snapshot(player)
+end
+
+local function completeTrial(player, p, trial)
+	local elapsed = math.max(0, now() - p.trialStarted)
+	local first = not p.profile.seals[trial.id]
+	p.profile.seals[trial.id] = true
+	p.profile.trialBest[trial.id] = Rules.newBest(p.profile.trialBest[trial.id] or 0, elapsed)
+	Rules.resetQuest(p.profile, Rules.dailyKey(os.time()))
+	p.profile.questTrials += 1
+	local reward = if first then trial.reward else Config.TrialRepeatReward
+	p.profile.coins += reward
+	p.trialId = nil
+	p.trialName = ""
+	p.trialRunes = 0
+	p.trialEnds = 0
+	p.trialTime = 0
+	fxEvent:FireClient(player, "TrialComplete", { id = trial.id, name = trial.name, reward = reward, first = first, seals = Rules.sealCount(p.profile.seals), position = vector(trial.runes[#trial.runes].position) })
+	dirty(p)
+	scheduleSave(p)
+	snapshot(player)
+	task.delay(1.2, function()
+		if states[player] == p and not p.trialId then
+			teleport(player, trial.island)
+		end
+	end)
+end
+
+local function collectRune(player, rune)
+	local p = states[player]
+	local trial = trials[rune.trial]
+	local root = getRoot(player)
+	if not p or not p.ready or not trial or not root or p.trialId ~= trial.id or now() > p.trialEnds then return end
+	local position = runePosition(rune)
+	if rune.order ~= p.trialRunes + 1 or (root.Position - position).Magnitude > 5.2 then return end
+	p.trialRunes = rune.order
+	fxEvent:FireClient(player, "Rune", { id = rune.id, trial = trial.id, order = rune.order, position = position })
+	if p.trialRunes >= #trial.runes then
+		completeTrial(player, p, trial)
+	else
+		snapshot(player)
+	end
 end
 
 local function onCharacter(player, p, character)
@@ -428,6 +643,7 @@ local function onCharacter(player, p, character)
 	player:SetAttribute("SkyhopTrail", p.profile.equipped)
 	humanoid.Died:Connect(function()
 		if states[player] then
+			cancelTrial(player, p)
 			fxEvent:FireClient(player, "Fall", { message = "Ветер вернул тебя к контрольной точке." })
 		end
 	end)
@@ -438,7 +654,8 @@ local function onPlayer(player)
 	local p = {
 		player = player, userId = player.UserId, profile = Rules.sanitizeProfile(nil, Config.Trails), ready = false, canSave = true,
 		checkpoint = 0, collected = {}, runStars = 0, started = 0, finished = false, elapsed = 0,
-		lastDash = -100, lastFan = -100, lastAction = {}, spawnGrace = 0, dirty = false, saving = false, saveScheduled = false,
+		combo = 0, comboEnds = 0, trialId = nil, trialName = "", trialRunes = 0, trialEnds = 0, trialTime = 0, trialStarted = 0,
+		lastDash = -100, lastFan = -100, lastSpinner = -100, lastGateToast = -100, lastAction = {}, spawnGrace = 0, dirty = false, saving = false, saveScheduled = false,
 	}
 	states[player] = p
 	setStats(player, p.profile)
@@ -528,14 +745,41 @@ local function onAction(player, name, data)
 		if rateLimited(p, name, 1.5) then
 			return
 		end
+		cancelTrial(player, p, "Испытание сброшено. Попробуй снова у маяка.")
 		teleport(player, p.checkpoint)
 		fxEvent:FireClient(player, "Fall", { message = "Возврат к контрольной точке. Монеты сохранены!" })
 	elseif name == "Restart" then
 		if rateLimited(p, name, 2) then
 			return
 		end
+		cancelTrial(player, p)
 		startRun(player, true)
 		toast(player, "Новый забег! Ветер уже ждёт.", "info")
+	elseif name == "Travel" then
+		if rateLimited(p, name, 1) or type(data) ~= "table" or type(data.index) ~= "number" or data.index ~= math.floor(data.index) then return end
+		if data.index < 0 or data.index > p.checkpoint or not checkpointData[data.index] then
+			toast(player, "Этот остров ещё закрыт.", "warning")
+			return
+		end
+		cancelTrial(player, p)
+		teleport(player, data.index)
+		toast(player, "Переход: " .. checkpointData[data.index].name, "info")
+	elseif name == "Trial" then
+		if rateLimited(p, name, 1) or type(data) ~= "table" or type(data.id) ~= "string" then return end
+		startTrial(player, data.id)
+	elseif name == "Quest" then
+		if rateLimited(p, name, 1) then return end
+		Rules.resetQuest(p.profile, Rules.dailyKey(os.time()))
+		if not Rules.questReady(p.profile, Config.QuestStars, Config.QuestTrials) then
+			toast(player, "Задание ещё не выполнено или награда уже получена.", "info")
+			return
+		end
+		p.profile.questClaimed = true
+		p.profile.coins += Config.QuestReward
+		fxEvent:FireClient(player, "Quest", { amount = Config.QuestReward })
+		dirty(p)
+		scheduleSave(p)
+		snapshot(player)
 	elseif name == "Cosmetic" then
 		if rateLimited(p, name, 0.3) or type(data) ~= "table" or type(data.id) ~= "string" then
 			return
@@ -589,12 +833,17 @@ for _, checkpoint in ipairs(World.checkpoints) do
 	end
 end
 
+for _, mover in ipairs(World.movers) do
+	moverByPad[mover.pad] = mover
+end
+
 for _, star in ipairs(World.stars) do
 	local model = world.Stars:FindFirstChild("Star" .. string.sub(star.id, 2))
-	local entry = { id = star.id, position = vector(star.position), stage = star.stage }
+	local entry = { id = star.id, position = vector(star.position), stage = star.stage, mover = moverByPad[star.pad] }
 	table.insert(starData, entry)
 	if model then
 		local trigger = model:FindFirstChild("Trigger")
+		entry.trigger = trigger
 		if trigger then
 			trigger.Touched:Connect(function(hit)
 				local player = getPlayerFromHit(hit)
@@ -608,7 +857,7 @@ end
 
 for _, fan in ipairs(World.fans) do
 	local model = world.Fans:FindFirstChild(fan.id)
-	local entry = { id = fan.id, position = vector(fan.position), direction = vector(fan.direction) }
+	local entry = { id = fan.id, position = vector(fan.position), direction = vector(fan.direction), size = fan.size }
 	table.insert(fanData, entry)
 	if model then
 		local trigger = model:FindFirstChild("Trigger")
@@ -628,13 +877,65 @@ for _, fan in ipairs(World.fans) do
 end
 
 for _, mover in ipairs(World.movers) do
-	local model = world.Movers:FindFirstChild(mover.id)
+	local model = if mover.trial then trialPad(mover.trial, mover.pad) else world.Movers:FindFirstChild(mover.id)
 	if model then
 		local platform = model:FindFirstChild("Platform")
 		local align = platform and platform:FindFirstChild("Move")
 		if platform and align then
 			platform:SetNetworkOwner(nil)
-			table.insert(movers, { part = platform, align = align, base = vector(mover.position) - Vector3.new(0, 0.5, 0), axis = mover.axis, amplitude = mover.amplitude, speed = mover.speed, phase = mover.phase })
+			table.insert(movers, { part = platform, align = align, base = vector(mover.position) - Vector3.new(0, 0.38, 0), axis = vector(mover.axis), amplitude = mover.amplitude, speed = mover.speed, phase = mover.phase })
+		end
+	end
+end
+
+for _, crumble in ipairs(World.crumbles) do
+	local model = if crumble.trial then trialPad(crumble.trial, crumble.pad) else world.Path:FindFirstChild(crumble.pad)
+	local platform = model and model:FindFirstChild("Platform")
+	if platform then
+		local entry = { id = crumble.id, position = vector(crumble.position), size = crumble.size, platform = platform, surface = model:FindFirstChild("Surface"), gui = nil, parts = {}, original = {}, phase = "ready", changedAt = 0 }
+		for _, item in ipairs(model:GetChildren()) do
+			if item:IsA("BasePart") then
+				table.insert(entry.parts, item)
+				entry.original[item] = item.Transparency
+			end
+		end
+		if entry.surface then
+			entry.baseColor = entry.surface.Color
+			entry.gui = entry.surface:FindFirstChild("TileTexture")
+		end
+		platform.Touched:Connect(function(hit)
+			triggerCrumble(entry, getPlayerFromHit(hit))
+		end)
+		table.insert(crumbles, entry)
+	end
+end
+
+for _, spinner in ipairs(World.spinners) do
+	local model = world.Hazards:FindFirstChild(spinner.id)
+	local rotor = model and model:FindFirstChild("RotorModel")
+	if rotor then
+		table.insert(spinners, { model = rotor, position = vector(spinner.position), center = vector(spinner.center), radius = spinner.radius, speed = spinner.speed, angle = 0 })
+	end
+end
+
+for _, trial in ipairs(World.trials) do
+	local model = world.Trials:FindFirstChild(trial.id)
+	local entry = { id = trial.id, name = trial.name, island = trial.island, beacon = vector(trial.beacon), time = trial.time, reward = trial.reward, hint = trial.hint, runes = trial.runes }
+	trials[trial.id] = entry
+	if model then
+		local beacon = model:FindFirstChild("Beacon")
+		local base = beacon and beacon:FindFirstChild("Beacon")
+		local prompt = base and base:FindFirstChild("StartTrial")
+		if prompt then prompt.Triggered:Connect(function(player) startTrial(player, trial.id) end) end
+		local runeFolder = model:FindFirstChild("Runes")
+		if runeFolder then
+			for _, rune in ipairs(trial.runes) do
+				local runeModel = runeFolder:FindFirstChild(rune.id)
+				local trigger = runeModel and runeModel:FindFirstChild("Trigger")
+				local data = { id = rune.id, trial = trial.id, order = rune.order, position = vector(rune.position), mover = moverByPad[rune.pad], trigger = trigger }
+				table.insert(runes, data)
+				if trigger then trigger.Touched:Connect(function(hit) collectRune(getPlayerFromHit(hit), data) end) end
+			end
 		end
 	end
 end
@@ -672,13 +973,25 @@ RunService.Heartbeat:Connect(function(dt)
 	local t = now()
 	for _, mover in ipairs(movers) do
 		local offset = math.sin(t * mover.speed + mover.phase) * mover.amplitude
-		local target = mover.base
-		if mover.axis == "X" then
-			target += Vector3.new(offset, 0, 0)
-		else
-			target += Vector3.new(0, 0, offset)
+		mover.align.Position = mover.base + mover.axis * offset
+	end
+	for _, entry in ipairs(crumbles) do
+		local phase = Rules.crumblePhase(entry.phase, entry.changedAt, t, Config.CrumbleWarning, Config.CrumbleReset)
+		if phase ~= entry.phase then
+			setCrumble(entry, phase, t)
 		end
-		mover.align.Position = target
+	end
+	for _, spinner in ipairs(spinners) do
+		spinner.angle = t * spinner.speed
+		spinner.model:PivotTo(CFrame.new(spinner.position + Vector3.new(0, 1.15, 0)) * CFrame.Angles(0, spinner.angle, 0))
+	end
+	for _, star in ipairs(starData) do
+		if star.mover and star.trigger then
+			star.trigger.CFrame = CFrame.new(starPosition(star))
+		end
+	end
+	for _, rune in ipairs(runes) do
+		if rune.mover and rune.trigger then rune.trigger.CFrame = CFrame.new(runePosition(rune)) end
 	end
 	for _, rotor in ipairs(rotors) do
 		local speed = if windActive then 4.8 else 2.2
@@ -689,15 +1002,30 @@ RunService.Heartbeat:Connect(function(dt)
 		scanTimer = 0
 		for player, p in pairs(states) do
 			local root = getRoot(player)
+			if p.ready and p.trialId and t > p.trialEnds then
+				cancelTrial(player, p, "Время вышло. Испытание можно повторить у маяка.")
+			end
 			if p.ready and root and os.clock() >= p.spawnGrace then
 				if root.Position.Y < Config.FallHeight then
+					cancelTrial(player, p, "Испытание сброшено. Попробуй снова у маяка.")
 					teleport(player, p.checkpoint)
 					fxEvent:FireClient(player, "Fall", { message = "Ветер вернул тебя к контрольной точке. Монеты сохранены!" })
 				else
+					for _, rune in ipairs(runes) do
+						if p.trialId == rune.trial and (root.Position - runePosition(rune)).Magnitude < 5.0 then collectRune(player, rune) end
+					end
 					for _, star in ipairs(starData) do
-						if (root.Position - star.position).Magnitude < 5.1 then
+						if (root.Position - starPosition(star)).Magnitude < 5.1 then
 							collectStar(player, star)
 						end
+					end
+					for _, entry in ipairs(crumbles) do
+						if entry.phase == "ready" and math.abs(root.Position.X - entry.position.X) <= entry.size / 2 and math.abs(root.Position.Z - entry.position.Z) <= entry.size / 2 and math.abs(root.Position.Y - (entry.position.Y + 3)) < 0.85 and root.AssemblyLinearVelocity.Y <= 2 then
+							triggerCrumble(entry, player)
+						end
+					end
+					for _, spinner in ipairs(spinners) do
+						spinnerHit(player, spinner)
 					end
 					local nextCheckpoint = p.checkpoint + 1
 					if checkpointData[nextCheckpoint] and (root.Position - vector(checkpointData[nextCheckpoint].position)).Magnitude < 7.5 then

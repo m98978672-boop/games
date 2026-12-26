@@ -1,21 +1,37 @@
 {
   "title": "НЕБОПРЫГ: Сады Ветра",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "spawn": {"position": [0, 18, 51], "lookAt": [-12, 18, 35]},
   "islands": [
-    {"id": 0, "name": "Стартовый сад", "position": [0, 18, 42], "radius": 22, "top": "#55d9b2", "accent": "#70ffe0", "rock": "#344d73", "theme": "hub"},
-    {"id": 1, "name": "Мятные сады", "position": [-40, 25, -10], "radius": 17, "top": "#75e2aa", "accent": "#8effca", "rock": "#355878", "theme": "mint"},
-    {"id": 2, "name": "Лунный каньон", "position": [15, 33, -65], "radius": 17, "top": "#9b91f4", "accent": "#c3a7ff", "rock": "#3e3768", "theme": "moon"},
-    {"id": 3, "name": "Солнечный мост", "position": [75, 42, -104], "radius": 17, "top": "#ffd079", "accent": "#ffe18b", "rock": "#725078", "theme": "sun"},
-    {"id": 4, "name": "Обсерватория", "position": [122, 50, -48], "radius": 17, "top": "#76c9f4", "accent": "#9be8ff", "rock": "#385980", "theme": "observatory"},
-    {"id": 5, "name": "Вершина ветра", "position": [167, 58, 13], "radius": 21, "top": "#ff9cc3", "accent": "#ffbce1", "rock": "#60447b", "theme": "finish"}
+    {"id": 0, "name": "Стартовый сад", "position": [0, 18, 42], "radius": 22, "top": "#607f72", "accent": "#75e8cb", "rock": "#23364f", "theme": "hub"},
+    {"id": 1, "name": "Мятные сады", "position": [-40, 25, -10], "radius": 17, "top": "#668c73", "accent": "#8adbb3", "rock": "#29465a", "theme": "mint"},
+    {"id": 2, "name": "Лунный каньон", "position": [15, 33, -65], "radius": 17, "top": "#77718f", "accent": "#b9a6e8", "rock": "#302e50", "theme": "moon"},
+    {"id": 3, "name": "Солнечный мост", "position": [75, 42, -104], "radius": 17, "top": "#b98a54", "accent": "#f1c775", "rock": "#4b3b50", "theme": "sun"},
+    {"id": 4, "name": "Обсерватория", "position": [122, 50, -48], "radius": 17, "top": "#6a8f9e", "accent": "#8fd5e8", "rock": "#2b405d", "theme": "observatory"},
+    {"id": 5, "name": "Вершина ветра", "position": [167, 58, 13], "radius": 21, "top": "#a6758f", "accent": "#e5a8c4", "rock": "#43334f", "theme": "finish"}
   ],
   "segments": [
-    {"from": 0, "to": 1, "steps": 5, "moving": [3], "fans": []},
-    {"from": 1, "to": 2, "steps": 5, "moving": [2], "fans": [4]},
-    {"from": 2, "to": 3, "steps": 5, "moving": [], "fans": []},
-    {"from": 3, "to": 4, "steps": 5, "moving": [3], "fans": [4]},
-    {"from": 4, "to": 5, "steps": 5, "moving": [2], "fans": []}
+    {"from": 0, "to": 1, "steps": 4, "padSize": 5.4, "zigzag": 1.0, "moving": [2], "crumble": [], "fans": []},
+    {"from": 1, "to": 2, "steps": 4, "padSize": 4.8, "zigzag": 2.4, "moving": [2], "crumble": [4], "fans": [3]},
+    {"from": 2, "to": 3, "steps": 4, "padSize": 4.5, "zigzag": 3.0, "moving": [3], "crumble": [2, 4], "fans": []},
+    {"from": 3, "to": 4, "steps": 4, "padSize": 4.4, "zigzag": 3.2, "moving": [2], "crumble": [3], "fans": [4]},
+    {"from": 4, "to": 5, "steps": 4, "padSize": 4.2, "zigzag": 4.2, "moving": [3], "crumble": [2, 4], "fans": []}
+  ],
+  "trials": [
+    {"id": "mint", "name": "Садовые руны", "island": 1, "direction": [-0.8, 0, -0.6], "time": 38, "reward": 35, "accent": "#8effca", "hint": "Собери 3 руны по порядку."},
+    {"id": "moon", "name": "Лунный шаг", "island": 2, "direction": [0, 0, -1], "time": 36, "reward": 35, "accent": "#c3a7ff", "hint": "Вторая платформа движется: дождись подходящего момента."},
+    {"id": "observatory", "name": "Ветерный контур", "island": 4, "direction": [0.9, 0, -0.43], "time": 34, "reward": 35, "accent": "#9be8ff", "hint": "Вторая плитка исчезает: прыгай сразу!"}
+  ],
+  "spinners": [
+    {"id": "Spinner01", "island": 3, "offset": [8, 0, 7], "radius": 5.5, "speed": 1.4},
+    {"id": "Spinner02", "island": 4, "offset": [9, 0, 6], "radius": 5.5, "speed": 1.7}
+  ],
+  "bonusStars": [
+    {"segment": 0, "step": 2, "offset": 5.2, "stage": 0},
+    {"segment": 1, "step": 2, "offset": 5.5, "stage": 1},
+    {"segment": 2, "step": 3, "offset": 5.8, "stage": 2},
+    {"segment": 3, "step": 2, "offset": 6.0, "stage": 3},
+    {"segment": 4, "step": 3, "offset": 6.2, "stage": 4}
   ],
   "clouds": [
     {"position": [-72, 1, 48], "scale": 1.0},
@@ -29,8 +45,8 @@
     {"position": [210, 52, 61], "scale": 0.7}
   ],
   "distantIslands": [
-    {"position": [-96, 5, -37], "radius": 6, "top": "#68d9c1", "accent": "#82ffe0", "rock": "#344d73"},
-    {"position": [47, 11, 72], "radius": 7, "top": "#a696ef", "accent": "#c3a7ff", "rock": "#3e3768"},
-    {"position": [213, 30, -67], "radius": 6, "top": "#ffd079", "accent": "#ffe18b", "rock": "#725078"}
+    {"position": [-96, 5, -37], "radius": 6, "top": "#4f8066", "accent": "#8adbb3", "rock": "#29465a"},
+    {"position": [47, 11, 72], "radius": 7, "top": "#625c86", "accent": "#b9a6e8", "rock": "#302e50"},
+    {"position": [213, 30, -67], "radius": 6, "top": "#b98a54", "accent": "#f1c775", "rock": "#4b3b50"}
   ]
 }

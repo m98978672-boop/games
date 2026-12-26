@@ -29,14 +29,31 @@ function Rules.sanitizeProfile(raw, trails)
 	end
 	local equipped = if type(source.equipped) == "string" and owned[source.equipped] then source.equipped else "mint"
 	local daily = if type(source.daily) == "string" then source.daily else ""
+	local seals = {}
+	for _, id in ipairs({ "mint", "moon", "observatory" }) do
+		seals[id] = type(source.seals) == "table" and source.seals[id] == true or false
+	end
+	local trialBest = {}
+	if type(source.trialBest) == "table" then
+		for _, id in ipairs({ "mint", "moon", "observatory" }) do
+			trialBest[id] = math.max(0, finite(source.trialBest[id], 0))
+		end
+	end
 	return {
 		coins = Rules.clampInteger(source.coins, 0, 100000000, 0),
 		stars = Rules.clampInteger(source.stars, 0, 100000000, 0),
 		finishes = Rules.clampInteger(source.finishes, 0, 100000000, 0),
 		best = math.max(0, finite(source.best, 0)),
+		bestCombo = Rules.clampInteger(source.bestCombo, 0, 1000000, 0),
+		seals = seals,
+		trialBest = trialBest,
 		owned = owned,
 		equipped = equipped,
 		daily = daily,
+		questDay = if type(source.questDay) == "string" then source.questDay else "",
+		questStars = Rules.clampInteger(source.questStars, 0, 1000000, 0),
+		questTrials = Rules.clampInteger(source.questTrials, 0, 1000000, 0),
+		questClaimed = source.questClaimed == true,
 	}
 end
 
@@ -61,12 +78,69 @@ function Rules.canCollect(collected, starId, starStage, checkpoint)
 	return type(starId) == "string" and not collected[starId] and starStage <= checkpoint + 1
 end
 
-function Rules.starReward(base, windActive)
-	return base * (if windActive then 2 else 1)
+function Rules.comboMultiplier(combo)
+	if combo >= 6 then
+		return 3
+	elseif combo >= 3 then
+		return 2
+	end
+	return 1
 end
 
-function Rules.finishReward(base, starBonusAt, starBonusValue, runStars)
-	return base + (if runStars >= starBonusAt then starBonusValue else 0)
+function Rules.starReward(base, windActive, combo)
+	local multiplier = Rules.comboMultiplier(combo or 0)
+	if windActive and multiplier < 2 then multiplier = 2 end
+	return base * multiplier
+end
+
+function Rules.finishReward(base, starBonusAt, starBonusValue, runStars, elapsed, speedAt, speedValue)
+	local reward = base + (if runStars >= starBonusAt then starBonusValue else 0)
+	if type(elapsed) == "number" and elapsed > 0 and type(speedAt) == "number" and elapsed <= speedAt then
+		reward += speedValue or 0
+	end
+	return reward
+end
+
+function Rules.sealCount(seals)
+	local count = 0
+	for _, id in ipairs({ "mint", "moon", "observatory" }) do
+		if type(seals) == "table" and seals[id] == true then
+			count += 1
+		end
+	end
+	return count
+end
+
+function Rules.questReady(profile, stars, trials)
+	return profile.questStars >= stars and profile.questTrials >= trials and not profile.questClaimed
+end
+
+function Rules.resetQuest(profile, day)
+	if profile.questDay ~= day then
+		profile.questDay = day
+		profile.questStars = 0
+		profile.questTrials = 0
+		profile.questClaimed = false
+	end
+end
+
+function Rules.crumblePhase(phase, changedAt, now, warning, reset)
+	if phase == "warning" and now - changedAt >= warning then
+		return "collapsed"
+	end
+	if phase == "collapsed" and now - changedAt >= reset then
+		return "ready"
+	end
+	return phase
+end
+
+function Rules.spinnerHit(dx, dz, dy, angle, radius, width, height)
+	if math.abs(dy) > height then
+		return false
+	end
+	local along = dx * math.cos(angle) + dz * math.sin(angle)
+	local across = math.abs(-dx * math.sin(angle) + dz * math.cos(angle))
+	return math.abs(along) <= radius + width and across <= width
 end
 
 function Rules.newBest(current, elapsed)
