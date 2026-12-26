@@ -74,8 +74,19 @@ function Train.touched(part: BasePart)
 	fallen[best] = true
 	local hinge = CFrame.new(at(best) + Vector3.new(0, 0.35, 0))
 	for _, p in (World.model :: Instance):GetDescendants() do
-		if p:IsA("BasePart") and p.Name == "Target" and Vector3.new(p.Position.X - hinge.X, 0, p.Position.Z - hinge.Z).Magnitude < 3 then
-			TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { CFrame = hinge * CFrame.Angles(0, 0, -math.pi / 2) * hinge:ToObjectSpace(p.CFrame) }):Play()
+		-- Падаем только сами себя и только от исходной стойки. Раньше в захват
+		-- попадали соседние мишени (радиус три стада), а каждое новое падение
+		-- считалось от уже повёрнутой позы: после пары попаданий мишень уезжала
+		-- вверх и висела в небе над полигоном.
+		if p:IsA("BasePart") and p.Name == "Target" then
+			local stand = p:GetAttribute("Stand") :: CFrame?
+			if not stand then
+				p:SetAttribute("Stand", p.CFrame)
+				stand = p.CFrame
+			end
+			local d = Vector3.new((stand :: CFrame).X - hinge.X, 0, (stand :: CFrame).Z - hinge.Z)
+			if d.Magnitude < 0.9 then
+			TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { CFrame = hinge * CFrame.Angles(0, 0, -math.pi / 2) * hinge:ToObjectSpace(stand :: CFrame) }):Play()			end
 		end
 	end
 end

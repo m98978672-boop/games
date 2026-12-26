@@ -236,6 +236,13 @@ local function pointAt(dir: Vector3?)
 end
 
 local eyes, around, skyAt = 1, 1, 0
+-- Полусфера над головой: один луч вверх давал щелчок яркости, когда из-под
+-- ящика выходишь на солнце. Пять лучей меняют долю открытого неба плавно.
+local SKY = {
+	Vector3.new(0, 1, 0), Vector3.new(0.6, 1, 0), Vector3.new(-0.6, 1, 0),
+	Vector3.new(0, 1, 0.6), Vector3.new(0, 1, -0.6),
+}
+local sky = 1 :: number -- доля открытого неба над камерой
 local shade = RaycastParams.new()
 shade.FilterType = Enum.RaycastFilterType.Exclude
 function BodyCam.step(dt: number)
@@ -262,12 +269,27 @@ function BodyCam.step(dt: number)
 		ничего не видно, и это проходит за несколько секунд. К свету привыкают быстро, к темноте медленно.
 	]]
 	if os.clock() > skyAt then
-		skyAt = os.clock() + 0.25
+		skyAt = os.clock() + 0.1
 		shade.FilterDescendantsInstances = { State.at("Characters"), camera }
-		around = if workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 60, 0), shade) then 0.25 else 1
+		local from = camera.CFrame.Position
+		local open = 0
+		for _, dir in SKY do
+			if not workspace:Raycast(from, dir * 70, shade) then
+				open += 1
+			end
+		end
+		sky = open / #SKY
 	end
+	-- Сколько света дошло бы до глаз без тени от перекрытия: доля неба, а не
+	-- «да/нет». Граница между тенью навеса и солнцем теперь плавная, за
+	-- треть секунды, а не одним кадром.
+	local want = 0.34 + 0.66 * sky
+	around += (want - around) * math.min(1, dt * 3.2)
 	eyes += (around - eyes) * math.min(1, dt * (if around > eyes then 1.7 else 0.4))
-	grade.Brightness = (around - eyes) * 0.09 + flash * -0.05 + math.noise(os.clock() * 7) * 0.008
+	-- Тени от перекрытия движок не рисует там, где нет солнца (рассеянный свет
+	-- не блокируется), поэтому под накрытием кадр чуть уходит в тень руками.
+	local cover = 1 - math.clamp((around - 0.34) / 0.66, 0, 1)
+	grade.Brightness = (around - eyes) * 0.06 - cover * 0.035 + flash * -0.05 + math.noise(os.clock() * 7) * 0.008
 	grade.TintColor = Color3.new(1, 1 - flash * 0.18 - low * 0.05, 1 - flash * 0.2 - low * 0.06)
 	-- прицел сам по себе резкий: мутнеет он только от усталости глаза и грязного стекла (Optic)
 	local daze = Vitals.daze(State.char)
