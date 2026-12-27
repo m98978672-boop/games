@@ -221,7 +221,9 @@ do
 		if tally.peace and (info.cause == "Bullet" or info.cause == "Blast") and not info.staged then
 			return
 		end
-		if info.cause == "Bullet" and info.attacker and info.attacker.bot and ent.alive then
+		-- staged — это урон, подставленный самой проверкой: выстрела бота под ним нет,
+		-- и в знаменателе его тоже нет; с ними точность ботов показывала 700 %
+		if info.cause == "Bullet" and info.attacker and info.attacker.bot and ent.alive and not info.staged then
 			tally.hits += 1
 			local band = "h" .. (info.attacker.band or "c")
 			tally[band] = (tally[band] or 0) + 1
@@ -768,7 +770,10 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		end)
 		local foe = server.Entities.living("T")[1]
 		me.hp = 100
-		server.Damage.apply(me, { amount = 30, attacker = foe, cause = "Bullet", zone = "Chest", part = "UpperTorso", spot = Vector3.new(0, 0, -0.5), slant = 1, force = 1, def = foe.inv[2] and serverRequire(shared:FindFirstChild("Weapons")).get("AKM"), dir = Vector3.new(1, 0, 0), pos = me.root.Position })
+		-- берём винтовочный попад с запасом: Damage.shove сам выбрасывает всё, что
+		-- слабее 0.8 стадов в секунду («пуля почти не двигает человека»), и на лёгком
+		-- выстреле проверка ругалась бы на отказ, который правильный
+		server.Damage.apply(me, { amount = 240, attacker = foe, cause = "Bullet", zone = "Chest", part = "UpperTorso", spot = Vector3.new(0, 0, -0.5), slant = 1, force = 1, def = foe.inv[2] and serverRequire(shared:FindFirstChild("Weapons")).get("AKM"), dir = Vector3.new(1, 0, 0), pos = me.root.Position })
 		run(0.2)
 		-- если толчка нет, причины только эти: мёртв, лежит, в позе смерти
 		-- («reel» держит пули в себе) или заморожен спавном
@@ -840,7 +845,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		run(6)
 		local still = 0
 		for _, c in crowd do
-			still += if c.ent.alive and c.ent.char and c.attrib(ent, "Cower") then 1 else 0
+			still += if c.ent.alive and c.ent.char and attrib(c.ent, "Cower") then 1 else 0
 		end
 		check("встали и воюют дальше", still == 0, still)
 	elseif MODE ~= "Train" then

@@ -11,7 +11,8 @@ run() {
   map=$1; mode=$2; flag=$3; seed=$4
   [ "$flag" = "none" ] && flag=""
   log="$out/$map-$mode-${flag:-plain}.log"
-  timeout 400 "$sim" /tmp/build/simout tools/sim/run.luau "$map" "$mode" 1 '' "${seed:-7}" '' "$flag" >"$log" 2>&1
+  # фронта на два ядра хватает за час виртуального времени: 400 секунд не было
+  timeout 900 "$sim" /tmp/build/simout tools/sim/run.luau "$map" "$mode" 1 '' "${seed:-7}" '' "$flag" >"$log" 2>&1
   line=$(grep -E "^ИТОГ" "$log" | head -1)
   echo "== $map $mode ${flag:-} ${line:-ПРОГОН ОБОРВАЛСЯ}"
   grep -E "предупреждение|ОШИБКА|НЕ ПЕРЕВЕДЕНО" "$log" | sed 's/^/   /'
