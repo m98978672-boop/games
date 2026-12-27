@@ -45,6 +45,20 @@ function Movement.toggleProne()
 	task.delay(0.28, Audio.foley, if State.prone then "prone" else "cloth")
 end
 
+-- Античит вернул нас на последнюю проверенную точку. Переставить себя должен
+-- сам клиент: пока мы держим тело, серверная запись позиции перебивается нашим
+-- же следующим шагом, и возврат превращается в дерганье туда-сюда.
+function Movement.snap(where: any)
+	local root = State.root
+	if not root or typeof(where) ~= "CFrame" then
+		return
+	end
+	local pos = (where :: CFrame).Position
+	root.CFrame = CFrame.new(pos.X, pos.Y, pos.Z) * (root.CFrame - root.CFrame.Position)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+end
+
 function Movement.rise()
 	if State.prone then
 		Movement.toggleProne()

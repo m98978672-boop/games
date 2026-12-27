@@ -275,7 +275,10 @@ local function setback(player: Player, p, root: BasePart)
 		p.last = nil
 		p.budget = 6
 		p.graceUntil = os.clock() + 0.6
-		Net.to(player, "Setback")
+		-- Тело игрока физически принадлежит клиенту: серверная запись в CFrame
+		-- на своём игроке держится ровно до следующего кадра клиента. Возврат
+		-- держится только если его сам клиент проглотит — отсюда канал Setback.
+		Net.to(player, "Setback", p.safe)
 	end
 end
 
@@ -373,7 +376,7 @@ local function checkMotion(ent, now: number)
 			root.AssemblyAngularVelocity = Vector3.zero
 			AntiCheat.moved(player, back.Position)
 			p.air = 0
-			Net.to(player, "Setback")
+			Net.to(player, "Setback", back)
 			return
 		end
 	end

@@ -533,6 +533,10 @@ local function stepBomb()
 	end
 end
 
+Net.on("Setback", function(where: any)
+	Movement.snap(where)
+end)
+
 Net.on("Nade", function(_id, _kind, _pos, _vel, _at, char: Model?)
 	if char and char ~= State.char then
 		Characters.toss(char)
