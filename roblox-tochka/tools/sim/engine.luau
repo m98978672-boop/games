@@ -668,6 +668,10 @@ function Methods:GetPropertyChangedSignal(name)
 	assert(self._info.props[name] ~= nil, "нет свойства " .. name)
 	return signalOf(self, "p:" .. name)
 end
+function Methods:GetPivot()
+	assert(self._class == "Model", "GetPivot не у модели")
+	return self._props.PrimaryPart and self._props.PrimaryPart.CFrame or CFrame.identity
+end
 function Methods:PivotTo(cf)
 	assert(self._class == "Model" and self.PrimaryPart, "PivotTo без PrimaryPart")
 	Engine.moveModel(self, cf)

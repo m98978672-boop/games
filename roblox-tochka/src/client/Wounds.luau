@@ -39,7 +39,8 @@ local function stick(part: BasePart, size: Vector3, cf: CFrame, color: Color3)
 	p.Reflectance = if color == BONE then 0 else 0.08
 	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow, p.Massless = false, false, false, false, true
 	p.CollisionGroup = "Debris"
-	p.LocalTransparencyModifier = part.LocalTransparencyModifier
+	-- деталь ампутрована и спрятана сервером: сгусток на её месте повис бы в воздухе
+	p.LocalTransparencyModifier = if part.Transparency >= 1 then 1 else part.LocalTransparencyModifier
 	p.CFrame = part.CFrame * cf
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1, weld.C0 = part, p, cf
@@ -168,6 +169,9 @@ function Wounds.crater(char: Model, name: string, pos: Vector3, dir: Vector3, am
 	if not part or not Rig.Sizes[name] or not State.settings.fluids or not Config.Gore.Fluids or amount < 6 then
 		return
 	end
+	if part.Transparency >= 1 then
+		return -- конечности на теле больше нет: рану на ней рисовать не на чем
+	end
 	-- своё тело из камеры видно только снизу, далёкое не видно вовсе. Но погибший покажет все раны
 	if watched[char] and ((char == State.char and not LEG[name]) or (pos - workspace.CurrentCamera.CFrame.Position).Magnitude > FAR) then
 		local list = unseen[char] or {}
@@ -285,7 +289,15 @@ local function ribs(torso: BasePart, side: number)
 end
 
 -- Рваный срез: мясо, обломок кости, лоскуты кожи и одежды по краю, жилы. n — куда смотрит срез
+-- одна культя на деталь: и на живом теле, и на теле после смерти срез рисует один раз,
+-- иначе каждое новое ранение в ту же кость плодит по десятку сгустков
+local stumps: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 function Wounds.stump(part: BasePart, spot: Vector3, n: Vector3, wide: number, long: number)
+	if stumps[part] or part.Transparency >= 1 then
+		return
+	end
+	stumps[part] = true
 	local turn = if math.abs(n.X) > 0.5 then CFrame.Angles(0, -math.pi / 2 * math.sign(n.X), 0) else CFrame.Angles(math.pi / 2 * math.sign(n.Y), 0, 0)
 	local at = CFrame.new(spot) * turn
 	stick(part, V3(wide, wide, 0.12), at, FLESH)

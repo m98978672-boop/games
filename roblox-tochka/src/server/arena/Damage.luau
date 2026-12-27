@@ -73,7 +73,8 @@ local function unbury(ent, char: Model, root: BasePart)
 	if lift < 0.05 then
 		return
 	end
-	char:PivotTo(CFrame.new(root.Position.X, hit.Position.Y + LYING, root.Position.Z) * (root.CFrame - root.Position))
+	-- PivotTo двигает модель по её пивоту, а не по корню: сдвиг считаем от корня
+	char:PivotTo(CFrame.new(root.Position.X, hit.Position.Y + LYING, root.Position.Z) * root.CFrame:Inverse() * char:GetPivot())
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	ent.safe = root.CFrame
@@ -121,7 +122,7 @@ local function sink(ent, now: number, force: boolean?): boolean
 	if back == nil then
 		return false -- вернуть некуда: остаётся только считать его погибшим
 	end
-	char:PivotTo(back)
+	char:PivotTo(back * root.CFrame:Inverse() * char:GetPivot()) -- то же: цель задана корнем
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	ent.safe = back

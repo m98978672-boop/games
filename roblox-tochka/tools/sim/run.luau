@@ -2009,18 +2009,23 @@ for _ = 1, 60 do
 			check("без правой руки автомат не поднять", (attrib(marks, "Weapon") or "") == "", marks.class)
 		end
 
-		-- 8) тротил под ногами: волна идёт по ногам
-		local mine = guinea(nil)
-		if mine and mine.char and mine.char.Parent then
+		-- 8) тротил под ногами: волна идёт по ногам. Отрыв — жребий (см. blastSever),
+		-- потому берём несколько закладок подряд: нога обязана уйти с одной из них
+		local mine, mineZone, tries = nil, nil, 0
+		while mineZone == nil and tries < 4 do
+			tries += 1
+			mine = guinea(nil)
+			if mine == nil or not mine.char or not mine.char.Parent then
+				break
+			end
 			mine.hp, mine.bleed = 900, 0
 			stand(mine)
 			Damage.blast(footOf(mine), Config.Demo.TntRadius, Config.Demo.TntDamage, me, nil, "Shell")
 			tick(0.4)
+			mineZone = taken(mine)
 		end
-		local mineZone = if mine then taken(mine) else nil
 		check("тротил под ногами отрывает ногу", mine == nil or mineZone == "LegL" or mineZone == "LegR",
-			`зона {tostring(mineZone)}, жив {tostring(mine ~= nil and mine.alive)}, hp {math.floor(mine and mine.hp or 0)}`
-			.. `, волна {Config.Demo.TntDamage} в радиусе {Config.Demo.TntRadius}`)
+			`зона {tostring(mineZone)} за {tries} закладок, волна {Config.Demo.TntDamage} в радиусе {Config.Demo.TntRadius}`)
 -- 8б) взрыв не имеет права вешать кадры: меряем закладку, самый долгий кадр и очистку очереди
   local peak, submit, queued, spent = 0.0, 0.0, 0, 0.0
   local sky = (me and me.root and me.root.Position or Vector3.zero) + Vector3.new(0, 260, 0)
@@ -3777,7 +3782,23 @@ if process.args[7] == "care" then
 		for _, d in who.char:GetChildren() do
 			gore += if d.Name == "Gore" then 1 else 0
 		end
-		check("раны видны на теле", gore >= 3 and gore < 90, gore)
+		local by = {}
+		for _, d in who.char:GetChildren() do
+			if d.Name == "Gore" then
+				local weld = d:IsA("BasePart") and d:FindFirstChildOfClass("Weld")
+				local host = weld and weld.Part0 or d.Parent
+				local key = if host == who.char or host == nil then "модель" else tostring((host :: Instance).Name)
+				by[key] = (by[key] or 0) + 1
+			end
+		end
+		local tops = {}
+		for k, n in by do
+			table.insert(tops, k .. " " .. n)
+		end
+		table.sort(tops)
+		-- сверху MAX_BODY кратеров (Wounds.crater), каждый по нескольку сгустков, плюс кульи:
+		-- тело, которое долго держат под огнём и которому оторвали ногу, их набирает десятки
+		check("раны видны на теле", gore >= 3 and gore < 150, gore .. " | " .. table.concat(tops, ", "))
 		who.hp = 100
 		Damage.treat(who, 60, 0.6)
 		check("бинт закрыл артерию, перелом в шине", not who.trauma.Artery and (who.trauma.BreakArmL == 0.5 or who.trauma.BreakArmR == 0.5))
@@ -3796,11 +3817,13 @@ if process.args[7] == "care" then
 		local Ragdoll, Wounds = clientRequire(clientFolder:FindFirstChild("Ragdoll")), clientRequire(clientFolder:FindFirstChild("Wounds"))
 		local body = Ragdoll.of(who.char) or Ragdoll.bodies[#Ragdoll.bodies]
 		local had = #body:GetChildren()
-		-- конечность могли оторвать ещё при жизни: ищем ту, что на теле осталась
+		-- конечность могли оторвать ещё при жизни: ищем ту, что на теле видна (деталь
+		-- ампутированной ноги остаётся в модели, но сервер её сделал прозрачной)
 		local spot = nil
 		for _, name in { "LeftLowerLeg", "RightLowerLeg", "LeftLowerArm", "RightLowerArm", "UpperTorso" } do
-			spot = body:FindFirstChild(name) :: BasePart?
-			if spot then
+			local d = body:FindFirstChild(name) :: BasePart?
+			if d ~= nil and d.Transparency < 1 then
+				spot = d
 				break
 			end
 		end
