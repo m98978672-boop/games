@@ -2774,6 +2774,7 @@ if process.args[7] == "care" then
 		for _, ent in Entities.list do
 			ent.bandages = 0 -- бинтов ни у кого: помочь ему нечем
 		end
+		friend.aidAt = 1e9 -- перерождение сбрасывает срок самопомощи: держим его закрытым
 		if friend.treater then -- медик успел начать перетяжку: обрываем, иначе срок уедет на AidWait
 			Objective.stopUse(friend.treater)
 			friend.treater, friend.treatUntil = nil, nil
@@ -3157,7 +3158,9 @@ if process.args[7] == "care" then
 		end
 
 		-- попадание в живого: крик в его голове, после крика — судорожный вдох; слов никто не произносит
-		local body = foe
+		-- берём любого живого чужака: foe к концу батареи мог погибнуть, а мёртвому
+		-- Damage.apply не считает урон, и проверка ловила бы просто пустоту
+		local body = Entities.living(if me.team == "T" then "G" else "T")[1] or foe
 		tested[body] = true
 		body.root.CFrame = CFrame.new(me.root.Position + (State.look or Vector3.new(0, 0, -1)) * 4)
 		server.AntiCheat.moved(body.player or player, body.root.Position)
