@@ -45,7 +45,8 @@ jobs:
         run: |
           set -euo pipefail
           cd roblox-tunnel-horror
-          "$RUNNER_TEMP/rojo/rojo" build --output "$RUNNER_TEMP/TunnelRat67.rbxlx" --format rbxlx default.project.json
+          # Rojo 7.x определяет формат по расширению вывода: .rbxlx — binary place.
+          "$RUNNER_TEMP/rojo/rojo" build --output "$RUNNER_TEMP/TunnelRat67.rbxlx" default.project.json
           ls -la "$RUNNER_TEMP/TunnelRat67.rbxlx"
           # Sanity: rbxlx — zip-архив; Classes.xml должен присутствовать
           unzip -l "$RUNNER_TEMP/TunnelRat67.rbxlx" | grep -E 'Classes\.xml|Instances\.xml' | head
