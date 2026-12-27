@@ -106,17 +106,65 @@ function Ragdoll.cut(char: Model, name: string): { string }?
 			table.insert(chain, d)
 		end
 	end
-	motor:Destroy()
-	table.insert(names, motor.Name)
+	--[[
+		Улетает копия, а не сам боец. Модель бойца на этом клиенте — только отражение
+		серверной: перенесённую в FX ногу сервер держит своим шарниром и каждый кадр
+		присылает её положение, оттого конечность дёргается и возвращается на плечо.
+		Своя копия принадлежит этому клиенту: её двигает физика, она уносит с собой
+		раны и кровь. Оригиналы прячет сервер — см. Trauma.sever.
+	]]
+	local map: { [Instance]: Instance } = {}
+	for _, d in chain do
+		local copy = (d :: BasePart):Clone()
+		if copy ~= nil then
+			copy.Anchored = true
+			copy.CanCollide, copy.CanQuery, copy.CanTouch = false, false, false
+			map[d :: BasePart] = copy
+		end
+	end
+	local fly = map[part] :: BasePart?
+	if fly == nil then
+		return names
+	end
 	local cut = Instance.new("Model")
 	cut.Name = "Cut"
+	for _, d in chain do
+		local copy = map[d] :: BasePart?
+		if copy then
+			copy.CFrame = d.CFrame
+			copy.Parent = cut
+		end
+	end
+	--[[
+		Шарниры внутри цепочки переводим на копии — нога остаётся ногой, а не набором
+		кусков. Всё, что тянулось к телу, снимаем: иначе оторванная конечность намертво
+		привязана к бедру и летает вместе с ним.
+	]]
+	for _, d in cut:GetDescendants() do
+		if d:IsA("Motor6D") or d:IsA("Weld") then
+			local joint = d :: Motor6D
+			local a, b = joint.Part0 :: BasePart?, joint.Part1 :: BasePart?
+			if a ~= nil and map[a] ~= nil then
+				a = map[a] :: BasePart
+				joint.Part0 = a
+			end
+			if b ~= nil and map[b] ~= nil then
+				b = map[b] :: BasePart
+				joint.Part1 = b
+			end
+			if a == nil or b == nil or map[a] == nil or map[b] == nil then
+				joint:Destroy()
+			end
+		end
+	end
 	cut.Parent = FX.Folder
 	for _, d in chain do
-		d.Parent = cut
-		if d:IsA("BasePart") then
-			d.CanCollide, d.CanQuery, d.CanTouch = true, false, false
-			d.CastShadow, d.Massless, d.Anchored = true, false, false
-			d.CollisionGroup = "Debris"
+		local copy = map[d] :: BasePart?
+		if copy then
+			copy.Anchored = false
+			copy.CanCollide, copy.CanQuery, copy.CanTouch = true, false, false
+			copy.CastShadow, copy.Massless = true, false
+			copy.CollisionGroup = "Debris"
 		end
 	end
 	if #cuts > 16 then
@@ -124,17 +172,17 @@ function Ragdoll.cut(char: Model, name: string): { string }?
 	end
 	table.insert(cuts, cut)
 	-- рваные срезы с обеих сторон: кулья на теле и кровь на улетевшей детали
-	Ragdoll.stump(p0, part, at0, at1, 0.7)
-	trail(part, 1.6)
-	local off = part.Position - p0.Position
+	Ragdoll.stump(p0, fly, at0, at1, 0.7)
+	trail(fly, 1.6)
+	local off = fly.Position - p0.Position
 	-- направление может совпасть с началом отсчёта: Unit от нуля даёт NaN,
 	-- а с NaN деталь улетает за карту и не возвращается
 	local away = (if off.Magnitude > 0.05 then off.Unit * 0.6 else Vector3.yAxis * 0.6)
 		+ Vector3.new(0, 0.85, 0) + rng:NextUnitVector() * 0.35
-	part:ApplyImpulse(away * part.AssemblyMass * rng:NextNumber(24, 44))
-	part:ApplyAngularImpulse(rng:NextUnitVector() * part.AssemblyMass * 9)
-	Audio.at(Sounds.Pop, part.Position, { max = 70 })
-	Audio.at(Sounds.Impact.flesh, part.Position, { max = 70, min = 6 })
+	fly:ApplyImpulse(away * fly.AssemblyMass * rng:NextNumber(24, 44))
+	fly:ApplyAngularImpulse(rng:NextUnitVector() * fly.AssemblyMass * 9)
+	Audio.at(Sounds.Pop, fly.Position, { max = 70 })
+	Audio.at(Sounds.Impact.flesh, fly.Position, { max = 70, min = 6 })
 	return names
 end
 

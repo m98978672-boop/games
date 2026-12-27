@@ -207,6 +207,41 @@ function Trauma.crippled(ent): boolean
 end
 
 --[[
+	Конечность уходит с тела по-настоящему, а не на картинке. Клиент перенести деталь не может:
+	боец реплицируется сервером, серверный шарнир цел, и он каждый кадр возвращает ногу на бедро —
+	отрыв остаётся подёргиванием. Поэтому решает сервер: деталь прячется и перестаёт цеплять лучи,
+	а летящий кусок клиент лепит сам, своей копией (см. Ragdoll.cut).
+]]
+local function erase(char: Model, part: string)
+	local chain = Rig.Limb[Rig.Zone[part]]
+	if not chain then
+		return
+	end
+	local gone: { [Instance]: boolean } = {}
+	local from = table.find(chain, part)
+	if not from then
+		return
+	end
+	for i = from, #chain do
+		local d = char:FindFirstChild(chain[i]) :: BasePart?
+		if d then
+			gone[d] = true
+			d.Transparency = 1
+			d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = false, false, false, false
+		end
+	end
+	-- подсумки, обувь и одежда на этой цепочке тем более больше ни к чему не пристёгнуты
+	for _, d in char:GetChildren() do
+		local weld = d:IsA("BasePart") and not Rig.Sizes[d.Name] and d:FindFirstChildOfClass("Weld")
+		if weld and gone[weld.Part0] then
+			(d :: BasePart).Transparency = 1
+			(d :: BasePart).CanCollide = false
+			(d :: BasePart).CanQuery, (d :: BasePart).CanTouch = false, false
+		end
+	end
+end
+
+--[[
 	Конечность оторвана: `part` — та деталь, что держалась на теле, всё ниже неё улетело вместе с
 	ней. Кулья — это вскрытая артерия: без бинта кровь уходит за минуту. Бинт остановит кровотечение
 	и поставит шину, но ногу не вернёт: до конца раунда боец калека.
@@ -231,6 +266,7 @@ function Trauma.sever(ent, part: string): (boolean, string?)
 	ent.char:SetAttribute("ArteryAt", zone)
 	ent.bleed = math.max(ent.bleed, Config.Gore.SeverBleed)
 	-- атрибут пишем последним: раны клиент рисует по перелому, деталь прячет уже по этому значению
+	erase(ent.char :: Model, part)
 	ent.char:SetAttribute("Lost_" .. zone, part)
 	return true, zone
 end

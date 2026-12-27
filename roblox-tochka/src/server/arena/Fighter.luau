@@ -113,6 +113,9 @@ function Fighter.spawn(ent, at: CFrame)
 	char:PivotTo(stand)
 	-- куда возвращать бойца, если под ним кончилась карта (см. AntiCheat)
 	ent.home = stand
+	-- куда возвращать, если под ногами кончится карта (см. AntiCheat и Damage.sink):
+	-- старое место прошлогоднего раунда подставлять нельзя
+	ent.safe, ent.checkAt = nil, 0
 	char:SetAttribute("Home", stand.Position)
 	ent.char = char
 	ent.hum = char:FindFirstChildOfClass("Humanoid")

@@ -45,6 +45,89 @@ Damage.heat = function(_pos: Vector3, _radius: number, _by) end
 local rng = Random.new()
 local brng = Random.new() -- жребий баллистики: не трогает очередь остального урона
 
+local ground = RaycastParams.new()
+ground.FilterType = Enum.RaycastFilterType.Exclude
+ground.RespectCanCollide = true
+
+-- нога человека кончается на три студа ниже корня (см. Rig.Sizes и Rig.Joints), стойка стоит на полу
+FEET, LYING = 3.0, 0.72
+
+--[[
+	Тело в полу. Пока Humanoid падал в состоянии Ragdoll, он ехал по земле и нередко въезжал
+	в покрытие — а обратно его отдаёт не физика, а шарниры: вошедшее в пол тело физика выталкивает
+	ударом в десятки студа/с, и боец вместо того чтобы лежать, тонет в асфальте. Поэтому перед тем
+	как снять ragdoll, тело поднимают на поверхность (тот же приём у оживающих трупов, Ragdoll.wake).
+]]
+local function unbury(ent, char: Model, root: BasePart)
+	if ent.player ~= nil then
+		return -- своего бойца держит его клиент, сервер его не переставит
+	end
+	local probe = ground
+	probe.FilterDescendantsInstances = { char :: Model }
+	local here = root.Position
+	local hit = workspace:Raycast(here + Vector3.new(0, 1.4, 0), Vector3.new(0, -14, 0), probe)
+	if hit == nil or hit.Position.Y <= here.Y then
+		return -- крышка пола ниже центра тела: лежать нормально
+	end
+	local lift = hit.Position.Y + LYING - here.Y
+	if lift < 0.05 then
+		return
+	end
+	char:PivotTo(CFrame.new(root.Position.X, hit.Position.Y + LYING, root.Position.Z) * (root.CFrame - root.Position))
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	ent.safe = root.CFrame
+end
+
+--[[
+	Карта под ногами кончилась: пролом, сорванная плита, неудачная точка высадки. За игроком следит
+	AntiCheat — он помнит последнее чистое место и возвращает бойца туда. У ботов такого стража не
+	было: уходил под землю — и через минуту погибал от «Void», на глазах у своих. Здесь то же самое,
+	что делает страж игрока: пока под бедром есть пол рядом, бойца не трогаем; провалился — ставим
+	на последнее место, где он стоял обеими ногами, а если такого нет, на место высадки.
+]]
+local function sink(ent, now: number, force: boolean?): boolean
+	local root, char = ent.root, ent.char :: Model?
+	-- своего бойца двигает его компьютер: серверной перестановкой его не вернуть,
+	-- там за это стоит AntiCheat со своим Setback
+	if root == nil or char == nil or ent.player ~= nil then
+		return false
+	end
+	if not force and now < (ent.checkAt or 0) then
+		return false -- раз в четверть секунды: луч под ногами дорогого в нём ничего нет
+	end
+	ent.checkAt = now + 0.2
+	local home = ent.home :: CFrame?
+	local pos = root.Position
+	-- вниз смотрим только когда боец и правда ушёл под уровень высадки: в лишнем луче нужды нет
+	if pos.Y > (if home then (home :: CFrame).Y else 400) - 10 and pos.Y > -60 then
+		return false
+	end
+	local probe = ground
+	probe.FilterDescendantsInstances = { char :: Model }
+	local deep = workspace:Raycast(pos + Vector3.new(1.2, 0, 0), Vector3.new(0, -620, 0), probe)
+	local gap = if deep then pos.Y - (deep :: RaycastResult).Position.Y else 999
+	-- Провалиться на второй этаж честному падению не даём: там пол находится сразу под ногами.
+	local under = home ~= nil and pos.Y < (home :: CFrame).Y - 12
+	if deep ~= nil and gap <= 90 and not (under and gap > 40) then
+		-- цел до земли, а под собой видит пол: значит просто упал с высоты, так и надо
+		ent.safe = root.CFrame
+		return false
+	end
+	local back = ent.safe :: CFrame?
+	if back == nil or (home ~= nil and back.Position.Y < (home :: CFrame).Y - 8) then
+		back = home -- запомненное место само под землёй: ставим на базу
+	end
+	if back == nil then
+		return false -- вернуть некуда: остаётся только считать его погибшим
+	end
+	char:PivotTo(back)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	ent.safe = back
+	return true
+end
+
 --[[
 	Толчок. Пуля почти не двигает человека, зато дробь в упор и взрывная волна сбивают с шага и
 	отбрасывают. Игроку его исполняет свой компьютер (тело считает он), боту — Steer.
@@ -176,6 +259,7 @@ local function topple(ent, kind: string, info: any?)
 		task.delay(len, function()
 			local h = hum :: Humanoid
 			if h.Parent ~= nil then
+				unbury(ent, char, root)
 				pcall(function()
 					h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
 					h:ChangeState(Enum.HumanoidStateType.Freefall)
@@ -931,6 +1015,17 @@ function Damage.step(dt: number)
 			if ent.reel and (now > ent.reel.till or now - ent.reel.last > 0.32) then
 				collapse(ent)
 				continue
+			end
+			if ent.hum ~= nil and ent.hum.FloorMaterial ~= Enum.Material.Air and ent.root ~= nil then
+				local here, home = ent.root.Position, ent.home :: CFrame?
+				-- стоящим на полу считаем только того, кто ещё не ушёл под уровень высадки:
+				-- иначе провалившийся боец сам себе запомнит место под землёй
+				if home == nil or here.Y > (home :: CFrame).Y - 8 then
+					ent.safe = ent.root.CFrame -- последнее место, где боец точно стоял на полу
+				end
+			end
+			if ent.root ~= nil and sink(ent, now, ent.root.Position.Y < -60) then
+				continue -- боец возвращён на землю: этот кадр про него забываем
 			end
 			if ent.root and ent.root.Position.Y < -80 then
 				Damage.apply(ent, { amount = 1000, cause = "Void", zone = "Chest" })

@@ -1836,6 +1836,33 @@ for _ = 1, 60 do
 			})
 		end
 		-- обрывок тела: то, что улетело вместе с конечностью
+		-- летящий кусок не имеет права остаться пристёгнутым к живому телу: сервер свой
+		-- шарнир не снимал, и копия, привязанная к бедру, вернётся на место в первый же кадр
+		local function inside(host: Instance?, model: Instance): boolean
+			local d = host
+			while d ~= nil do
+				if d == model then
+					return true
+				end
+				d = d.Parent
+			end
+			return false
+		end
+		local function loose(found: BasePart?): boolean
+			local model = found and found.Parent :: Model?
+			if model == nil then
+				return false
+			end
+			for _, d in model:GetDescendants() do
+				if d:IsA("Motor6D") or d:IsA("Weld") then
+					local joint = d :: Motor6D
+					if not inside(joint.Part0, model :: Model) or not inside(joint.Part1, model :: Model) then
+						return false
+					end
+				end
+			end
+			return true
+		end
 		local function torn(part: string?): (BasePart?, boolean)
 			local cut = if part then cutOf(part :: any) else nil
 			return cut, cut ~= nil and cut.CanCollide == true
@@ -1925,9 +1952,18 @@ for _ = 1, 60 do
 		end
 		if zone ~= nil then
 			check("растяжка отрывает ногу", zone == "LegL" or zone == "LegR", tostring(zone))
-			check("деталь ушла с тела", part ~= nil and who.char:FindFirstChild(part :: any) == nil, tostring(part))
+			--[[
+				Прячет сервер: деталь остаётся в модели бойца, но прозрачна и не цепляет
+				лучи. Перенести её на клиенте мало — сервер держит её своим шарниром и
+				каждым кадром возвращает на тело, поэтому проверяем видимость, а не состав.
+			]]
+			local left = if part then who.char:FindFirstChild(part :: any) :: BasePart? else nil
+			check("деталь ушла с тела", left == nil or (left.Transparency >= 1 and not left.CanCollide),
+				if left == nil then "детали нет" else `прозрачность {left.Transparency}, столкновение {tostring(left.CanCollide)}`)
 			local cut, solid = torn(part)
 			check("оторванное лежит на земле, а не висит на теле", cut ~= nil, tostring(part))
+			check("оторванное — своя деталь, а не та, что на бойце", cut ~= nil and cut ~= left, "")
+			check("кусок больше не держится за тело", loose(cut), "")
 			check("в оторванную деталь можно упереться", solid, "")
 			check("культя кровит", who.bleed >= Config.Gore.SeverBleed * 0.5 or who.out ~= nil, who.bleed)
 			check("на одной ноге не убежишь", Vitals.isLimping(who.char) or who.out ~= nil, "")
@@ -1945,8 +1981,8 @@ for _ = 1, 60 do
 			who.hp, who.alive, who.out = 1, true, nil
 			shot(who, "AWM", "UpperTorso", "Chest", 400)
 			local body = Ragdoll.of(who.char)
-			check("тело безногого тоже без ноги", body == nil or part == nil
-				or body:FindFirstChild(part :: any) == nil, tostring(part))
+			local limp = if body and part then body:FindFirstChild(part :: any) :: BasePart? else nil
+			check("тело безногого тоже без ноги", limp == nil or limp.Transparency >= 1, tostring(part))
 		end
 
 		-- 6) крупный калибр: рука, изрешеченная пулями, отрывается выстрелами
@@ -1961,7 +1997,9 @@ for _ = 1, 60 do
 			end
 			local zone2, part2 = taken(marks)
 			check("тяжёлая пуля отрывает руку", zone2 == "ArmR", (zone2 or "не оторвана") .. " за " .. tries .. " попаданий")
-			check("кисть ушла вместе с рукой", marks.char:FindFirstChild("RightHand") == nil, "")
+			local hand = marks.char:FindFirstChild("RightHand") :: BasePart?
+			check("кисть ушла вместе с рукой", hand == nil or hand.Transparency >= 1,
+				hand == nil and "кисти нет" or `прозрачность {hand.Transparency}`)
 			check("плечо найдено в оторванном", torn(part2) ~= nil, tostring(part2))
 			-- 7) без правой руки нечем ни держать, ни стрелять
 			marks.inv[1] = { id = "AKM", mag = 30, reserve = 90, optic = false, fresh = false }
@@ -1980,7 +2018,9 @@ for _ = 1, 60 do
 			tick(0.4)
 		end
 		local mineZone = if mine then taken(mine) else nil
-		check("тротил под ногами отрывает ногу", mine == nil or mineZone == "LegL" or mineZone == "LegR", tostring(mineZone))
+		check("тротил под ногами отрывает ногу", mine == nil or mineZone == "LegL" or mineZone == "LegR",
+			`зона {tostring(mineZone)}, жив {tostring(mine ~= nil and mine.alive)}, hp {math.floor(mine and mine.hp or 0)}`
+			.. `, волна {Config.Demo.TntDamage} в радиусе {Config.Demo.TntRadius}`)
 -- 8б) взрыв не имеет права вешать кадры: меряем закладку, самый долгий кадр и очистку очереди
   local peak, submit, queued, spent = 0.0, 0.0, 0, 0.0
   local sky = (me and me.root and me.root.Position or Vector3.zero) + Vector3.new(0, 260, 0)
@@ -2475,6 +2515,36 @@ if process.args[7] == "care" then
 		local look = State.look or Vector3.new(0, 0, -1)
 		local flat = Vector3.new(look.X, 0, look.Z).Unit
 		ent.root.CFrame = CFrame.new(me.root.Position + flat * d)
+	end
+	--[[
+		Товарищ под картой. За игроком следит AntiCheat, ботов же раньше просто убивало «Void»,
+		когда они уходили в пролом: отряд видел, как свой тонет в асфальте и гибнет ни за что.
+		Теперь сервер ставит его обратно туда, где он стоял обеими ногами.
+	]]
+	do
+		needLive()
+		local limp = mate()
+		check("есть кого возвращать на землю", limp ~= nil and limp.root ~= nil, "")
+		if limp and limp.root and limp.char and limp.char.Parent then
+			run(0.6) -- сервер должен успеть запомнить чистое место под ногами
+			local stand = limp.root.Position
+			limp.root.CFrame = CFrame.new(stand.X, stand.Y - 200, stand.Z) -- ушёл под карту
+			run(0.3)
+			local back = limp.root ~= nil and limp.char.Parent ~= nil and limp.root.Position or nil
+			check("провалившегося товарища ставит на землю, а не убивает", limp.alive and back ~= nil
+				and Vector3.new(back.X - stand.X, 0, back.Z - stand.Z).Magnitude < 9
+				and math.abs(back.Y - stand.Y) < 6,
+				`высота {math.floor(if back then back.Y else -999)} от {math.floor(stand.Y)}, жив {tostring(limp.alive)}`)
+			-- падение с высоты — не провал: с крыши боец падает сам, и под ногами у него пол
+			if limp.alive and limp.root and limp.char.Parent then
+				limp.root.CFrame = CFrame.new(stand.X, stand.Y + 44, stand.Z)
+				run(0.3)
+				local gap = limp.root ~= nil and (limp.root.Position - stand).Magnitude or 0
+				check("падение с крыши не считает провалом", limp.alive and gap > 20, math.floor(gap))
+			else
+				check("падение с крыши не считает провалом", false, "товарищ не дожил")
+			end
+		end
 	end
 	local function lookDown()
 		State.pitch = -0.7

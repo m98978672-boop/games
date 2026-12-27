@@ -248,7 +248,7 @@ end
 
 function Arsenal.equip(ent, slot: number, quiet: boolean?)
 	local w = ent.inv[slot]
-	if not w or not ent.char or (ent.lost and ent.lost.ArR) then
+	if not w or not ent.char or (ent.lost and ent.lost.ArmR) then
 		return -- нечем держать: правая рука оторвана
 	end
 	stopReload(ent)
@@ -282,7 +282,7 @@ function Arsenal.best(ent)
 end
 
 function Arsenal.reload(ent): boolean
-	if ent.lost and ent.lost.ArR then
+	if ent.lost and ent.lost.ArmR then
 		return false -- одной рукой затвор не передёрнуть
 	end
 	local w, def = Arsenal.current(ent)
@@ -352,7 +352,7 @@ function Arsenal.fire(ent, origin: Vector3, look: Vector3, sentAt: number, seed:
 	if not Arsenal.canFire or not ent.alive or not w or def.Class == "Bomb" or def.Class == "Grenade" then
 		return false
 	end
-	if ent.lost and ent.lost.ArR then
+	if ent.lost and ent.lost.ArmR then
 		return false -- стрелять нечем: рука с оружием улетела
 	end
 	if ent.reload or ent.out or ent.reel or w.jam or w.mag <= 0 or now < ent.readyAt or ent.using or (ent.drag and def.Class ~= "Pistol") then
