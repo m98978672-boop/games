@@ -211,7 +211,11 @@ local function restoreInstance(inst: Instance): ()
 			local name = attrName:sub(3)
 			local value = inst:GetAttribute(attrName)
 			if value ~= nil then
-				applyOne(inst, name, value)
+				-- pcall: одна неудачная проперти не должна ломать восстановление
+				-- всех остальных инстансов в дереве.
+				pcall(function()
+					applyOne(inst, name, value)
+				end)
 			end
 		end
 	end

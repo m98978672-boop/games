@@ -1151,25 +1151,55 @@ function LobbyManager.ensureHub(): ()
 		spawnFolder.Name = "LobbySpawns"
 		spawnFolder.Parent = map
 	end
+	-- Одна общая спавн-плита вместо 30 отдельных SpawnLocation.
+	-- Игроки спавнятся по кругу на этой плитке.
+	local spawnPlate = spawnFolder:FindFirstChild("SpawnPlate")
+	if spawnPlate == nil or not spawnPlate:IsA("Part") then
+		if spawnPlate then spawnPlate:Destroy() end
+		spawnPlate = Instance.new("Part")
+		spawnPlate.Name = "SpawnPlate"
+		spawnPlate.Size = Vector3.new(60, 1, 60)
+		spawnPlate.Position = Vector3.new(-150, 0.5, -20)
+		spawnPlate.Color = Color3.fromRGB(80, 70, 50)
+		spawnPlate.Material = Enum.Material.Concrete
+		spawnPlate.Anchored = true
+		spawnPlate.CanCollide = true
+		spawnPlate.Parent = spawnFolder
+	end
+	-- Сохраняем информацию о плитке для WorldService.
+	spawnPlate:SetAttribute("SpawnPlate", true)
+	spawnPlate:SetAttribute("SpawnRadius", 22)
 	for index = 1, Config.HUB_MAX_PLAYERS do
 		local name = "LobbySpawn_" .. index
 		local spawn = Workspace:FindFirstChild(name, true)
+		-- Удаляем старые SpawnLocation — спавн теперь на общей плитке.
+		if spawn ~= nil and spawn:IsA("SpawnLocation") then
+			spawn:Destroy()
+			spawn = nil
+		end
 		if spawn == nil then
 			spawn = Instance.new("SpawnLocation")
 			spawn.Name = name
 			spawn.Size = Vector3.new(4, 0.3, 4)
-			local column = (index - 1) % 5
-			local row = math.floor((index - 1) / 5)
-			spawn.Position = Vector3.new(-174 + column * 8, 0.2, -20 + row * 8)
 			spawn.Anchored = true
 			spawn.Parent = spawnFolder
 		end
+		-- Позиционируем спавны по кругу на общей плитке.
 		if spawn:IsA("SpawnLocation") then
 			local location = spawn :: SpawnLocation
 			location.Neutral = true
 			location.Duration = 0
-			location.Enabled = true -- spawn должен работать: респены и PivotTo читают позицию
+			-- Enabled=false — скрываем визуальную метку спавна. Позицию
+			-- читаем через PivotTo/CFrame, визуальная плита — SpawnPlate.
+			location.Enabled = false
 			location.CanCollide = false
+			local angle = (index - 1) * (2 * math.pi / Config.HUB_MAX_PLAYERS)
+			local radius = 12
+			location.Position = Vector3.new(
+				-150 + math.cos(angle) * radius,
+				1.5,
+				-20 + math.sin(angle) * radius
+			)
 		end
 		spawn:SetAttribute("SlotIndex", index)
 		spawn:SetAttribute("HubIndex", index)
