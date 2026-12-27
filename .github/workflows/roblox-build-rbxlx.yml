@@ -53,6 +53,10 @@ jobs:
           if [ "$code" -ne 0 ]; then
             echo "::error::rojo build failed with exit $code. Last log lines:"
             tail -60 "$RUNNER_TEMP/build.log" | sed 's/^/::error::/'
+            {
+              echo '## Rojo build log (failure)'
+              cat "$RUNNER_TEMP/build.log"
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           ls -la "$RUNNER_TEMP/TunnelRat67.rbxlx"
