@@ -49,11 +49,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Transparency": 1
@@ -121,11 +116,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  86.0,
-                  90.0,
-                  54.0
                 ],
                 "Material": "Fabric"
               },
@@ -326,11 +316,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  190.0,
-                  150.0,
-                  112.0
-                ],
                 "Material": "Fabric"
               },
               "Children": [
@@ -371,11 +356,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  58.0,
-                  62.0,
-                  40.0
                 ],
                 "Material": "Fabric",
                 "CanCollide": false
@@ -443,11 +423,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  58.0,
-                  62.0,
-                  40.0
-                ],
                 "Material": "Fabric",
                 "CanCollide": false
               }
@@ -476,11 +451,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  74.0,
-                  62.0,
-                  44.0
-                ],
                 "Material": "Fabric",
                 "CanCollide": false
               }
@@ -508,11 +478,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  74.0,
-                  62.0,
-                  44.0
                 ],
                 "Material": "Fabric",
                 "CanCollide": false
@@ -554,11 +519,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ],
                 "Material": "Fabric",
                 "Shape": "Cylinder",
                 "CanCollide": false,
@@ -593,11 +553,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  196.0,
-                  176.0,
-                  120.0
                 ],
                 "Material": "Fabric",
                 "Shape": "Cylinder",
@@ -634,11 +589,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ],
                 "Material": "Fabric",
                 "Shape": "Cylinder",
                 "CanCollide": false,
@@ -673,11 +623,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  196.0,
-                  176.0,
-                  120.0
                 ],
                 "Material": "Fabric",
                 "Shape": "Cylinder",
@@ -714,11 +659,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ],
                 "Material": "Fabric",
                 "Shape": "Cylinder",
                 "CanCollide": false,
@@ -754,11 +694,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  200.0,
-                  196.0,
-                  180.0
-                ],
                 "Material": "Fabric",
                 "CanCollide": false,
                 "Massless": true
@@ -787,11 +722,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  58.0,
-                  46.0,
-                  30.0
                 ],
                 "Material": "Fabric",
                 "CanCollide": false,
@@ -822,11 +752,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  70.0,
-                  60.0,
-                  40.0
-                ],
                 "Material": "Fabric",
                 "CanCollide": false,
                 "Massless": true
@@ -855,11 +780,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  48.0,
-                  50.0,
-                  50.0
                 ],
                 "Material": "Metal",
                 "CanCollide": false,
@@ -890,11 +810,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  72.0,
-                  54.0,
-                  36.0
-                ],
                 "Material": "Wood",
                 "CanCollide": false,
                 "Massless": true
@@ -923,11 +838,6 @@
                   -1.0,
                   0.0,
                   0.0
-                ],
-                "Color": [
-                  22.0,
-                  22.0,
-                  22.0
                 ],
                 "Material": "Metal",
                 "Shape": "Cylinder",
@@ -959,11 +869,6 @@
                   0.259,
                   0.966
                 ],
-                "Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ],
                 "Material": "Metal",
                 "CanCollide": false,
                 "Massless": true
@@ -992,11 +897,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  72.0,
-                  54.0,
-                  36.0
                 ],
                 "Material": "Wood",
                 "CanCollide": false,
@@ -1047,11 +947,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  228.0,
-                  226.0,
-                  216.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -1120,11 +1015,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  20.0,
-                  17.0,
-                  17.0
                 ],
                 "Material": "Slate"
               },
@@ -1307,53 +1197,7 @@
                       180.0,
                       180.0
                     ],
-                    "Transparency": [
-                      [
-                        0,
-                        0.35
-                      ],
-                      [
-                        1,
-                        1
-                      ]
-                    ],
-                    "Lifetime": [
-                      1.2,
-                      2.4
-                    ],
-                    "Speed": [
-                      0.5,
-                      1.6
-                    ],
-                    "Color": [
-                      [
-                        0,
-                        [
-                          12,
-                          10,
-                          10
-                        ]
-                      ],
-                      [
-                        1,
-                        [
-                          40,
-                          8,
-                          8
-                        ]
-                      ]
-                    ],
-                    "Rate": 14,
-                    "Size": [
-                      [
-                        0,
-                        1.2
-                      ],
-                      [
-                        1,
-                        3.4
-                      ]
-                    ]
+                    "Rate": 14
                   }
                 }
               ]
@@ -1381,11 +1225,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
                 ],
                 "Material": "Slate"
               },
@@ -1428,11 +1267,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false
               }
@@ -1460,11 +1294,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
                 ],
                 "Material": "Slate",
                 "CanCollide": false
@@ -1494,11 +1323,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  20.0,
-                  17.0,
-                  17.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false
               }
@@ -1526,11 +1350,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  20.0,
-                  17.0,
-                  17.0
                 ],
                 "Material": "Slate",
                 "CanCollide": false
@@ -1571,11 +1390,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  255.0,
-                  30.0,
-                  20.0
                 ],
                 "Material": "Neon",
                 "Shape": "Ball",
@@ -1628,11 +1442,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  255.0,
-                  30.0,
-                  20.0
-                ],
                 "Material": "Neon",
                 "Shape": "Ball",
                 "CanCollide": false,
@@ -1684,11 +1493,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  20.0,
-                  17.0,
-                  17.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false,
                 "Massless": true
@@ -1717,11 +1521,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -1752,11 +1551,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -1785,11 +1579,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -1820,11 +1609,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -1853,11 +1637,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -1888,11 +1667,6 @@
                   0.0,
                   -1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -1921,11 +1695,6 @@
                   0.0,
                   0.0,
                   -1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -1956,11 +1725,6 @@
                   0.0,
                   -1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -1989,11 +1753,6 @@
                   0.0,
                   0.0,
                   -1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -2024,11 +1783,6 @@
                   0.0,
                   -1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -2057,11 +1811,6 @@
                   0.0,
                   0.0,
                   -1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -2092,11 +1841,6 @@
                   -0.94,
                   0.342
                 ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false,
                 "Massless": true
@@ -2125,11 +1869,6 @@
                   0.0,
                   -0.94,
                   0.342
-                ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
                 ],
                 "Material": "Slate",
                 "CanCollide": false,
@@ -2160,11 +1899,6 @@
                   -0.94,
                   0.342
                 ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false,
                 "Massless": true
@@ -2193,11 +1927,6 @@
                   0.0,
                   -0.94,
                   0.342
-                ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
                 ],
                 "Material": "Slate",
                 "CanCollide": false,
@@ -2228,11 +1957,6 @@
                   -0.94,
                   0.342
                 ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false,
                 "Massless": true
@@ -2261,11 +1985,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
                 ],
                 "Material": "Slate",
                 "CanCollide": false,
@@ -2296,11 +2015,6 @@
                   0.0,
                   -1.0
                 ],
-                "Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ],
                 "Material": "Slate",
                 "CanCollide": false,
                 "Massless": true
@@ -2329,11 +2043,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -2364,11 +2073,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -2397,11 +2101,6 @@
                   0.0,
                   0.0,
                   1.0
-                ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
@@ -2432,11 +2131,6 @@
                   0.0,
                   1.0
                 ],
-                "Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,
                 "Massless": true
@@ -2465,11 +2159,6 @@
                   0.0,
                   0.0,
                   -1.0
-                ],
-                "Color": [
-                  228.0,
-                  226.0,
-                  216.0
                 ],
                 "Material": "SmoothPlastic",
                 "CanCollide": false,

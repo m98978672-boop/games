@@ -40,11 +40,15 @@ STRIP_PROPERTIES = {
     "ClockTime", "SoundId", "CornerRadius",
 }
 
-# Per-class properties to strip because their VariantType (UDim2/UDim/Matrix3)
-# is NOT supported by Rojo's AmbiguousValue resolution. UI elements get
-# default Position/Size; runtime code (Ui.luau, PlayerHud.luau) builds and
-# positions most UI at runtime anyway.
-# Note: Part.Position/Size are Vector3 (supported) — NOT stripped.
+# Per-class properties to strip because their VariantType is NOT supported
+# by Rojo's AmbiguousValue resolution (no matching arm in resolution.rs).
+#
+# Color3uint8: BasePart.Color uses Color3uint8 (integer RGB), which Rojo
+#   cannot resolve. Strip for BasePart subclasses. PointLight/SpotLight.Color
+#   are Color3 (float) and ARE supported — must NOT strip those.
+# ColorSequence/NumberRange/NumberSequence: ParticleEmitter/UIGradient sequence
+#   props — Rojo has no arm for these.
+# UDim2/UDim: UI element Position/Size/Padding.
 STRIP_BY_CLASS = {
     "Frame": {"Position", "Size"},
     "ImageLabel": {"Position", "Size"},
@@ -52,6 +56,16 @@ STRIP_BY_CLASS = {
     "TextButton": {"Position", "Size"},
     "UIListLayout": {"Padding"},
     "UIPadding": {"PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom"},
+    "Part": {"Color"},
+    "WedgePart": {"Color"},
+    "Cylinder": {"Color"},
+    "MeshPart": {"Color"},
+    "CornerWedgePart": {"Color"},
+    "TrussPart": {"Color"},
+    "Seat": {"Color"},
+    "SpawnLocation": {"Color"},
+    "ParticleEmitter": {"Color", "Lifetime", "Speed", "Transparency", "Size"},
+    "UIGradient": {"Color", "Transparency"},
 }
 
 REF_PROPERTIES = {"PrimaryPart", "SoundGroup"}

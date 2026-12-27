@@ -50,17 +50,7 @@
                   "className": "UIGradient",
                   "Name": "UIGradient",
                   "Properties": {
-                    "Rotation": 90,
-                    "Transparency": [
-                      [
-                        0,
-                        0.2
-                      ],
-                      [
-                        1,
-                        1
-                      ]
-                    ]
+                    "Rotation": 90
                   }
                 }
               ]
@@ -82,17 +72,7 @@
                   "className": "UIGradient",
                   "Name": "UIGradient",
                   "Properties": {
-                    "Rotation": 270,
-                    "Transparency": [
-                      [
-                        0,
-                        0.2
-                      ],
-                      [
-                        1,
-                        1
-                      ]
-                    ]
+                    "Rotation": 270
                   }
                 }
               ]
@@ -114,17 +94,7 @@
                   "className": "UIGradient",
                   "Name": "UIGradient",
                   "Properties": {
-                    "Rotation": 0,
-                    "Transparency": [
-                      [
-                        0,
-                        0.2
-                      ],
-                      [
-                        1,
-                        1
-                      ]
-                    ]
+                    "Rotation": 0
                   }
                 }
               ]
@@ -146,17 +116,7 @@
                   "className": "UIGradient",
                   "Name": "UIGradient",
                   "Properties": {
-                    "Rotation": 180,
-                    "Transparency": [
-                      [
-                        0,
-                        0.2
-                      ],
-                      [
-                        1,
-                        1
-                      ]
-                    ]
+                    "Rotation": 180
                   }
                 }
               ]
@@ -975,25 +935,7 @@
               "className": "UIGradient",
               "Name": "UIGradient",
               "Properties": {
-                "Rotation": 35,
-                "Color": [
-                  [
-                    0,
-                    [
-                      255,
-                      255,
-                      255
-                    ]
-                  ],
-                  [
-                    1,
-                    [
-                      206,
-                      186,
-                      150
-                    ]
-                  ]
-                ]
+                "Rotation": 35
               }
             },
             {
