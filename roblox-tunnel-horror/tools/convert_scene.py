@@ -90,6 +90,42 @@ def convert_value(value):
     return value
 
 
+def encode_attr_value(value):
+    """Encode a value for use as a Rojo attribute.
+
+    Rojo's resolve_unambiguous() only handles Bool/Number/String. Arrays
+    and objects fail with "Cannot unambiguously resolve the value", so
+    we serialize them as comma-separated strings. Props.luau parses them.
+
+    Format conventions (match Props.luau):
+      - [a, b, c]      -> "a,b,c"
+      - [[t,v], [t,v]] -> "t1,v1|t2,v2"   (for NumberSequence/ColorSequence)
+      - bool/number/str -> passed through
+    """
+    if isinstance(value, bool) or isinstance(value, (int, float)) or isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        # Check if it's a sequence-of-pairs (like [[t,v],...] or [[t,[r,g,b]],...])
+        if value and isinstance(value[0], list):
+            # Sequence: join each point with "|", each coord with ","
+            points = []
+            for point in value:
+                if isinstance(point, list) and len(point) >= 2:
+                    # If the value is a list (like ColorSequence [[t, [r,g,b]]]),
+                    # flatten: [t, [r,g,b]] -> [t, r, g, b]
+                    if isinstance(point[1], list):
+                        flat = [str(point[0])] + [str(c) for c in point[1]]
+                    else:
+                        flat = [str(c) for c in point]
+                    points.append(",".join(flat))
+            return "|".join(points)
+        # Plain list: comma-separate
+        return ",".join(str(v) for v in value)
+    if isinstance(value, dict):
+        return json.dumps(value)
+    return str(value)
+
+
 def convert_node(node):
     """Convert one scene.json node into a Rojo .model.json node dict.
 
@@ -109,10 +145,16 @@ def convert_node(node):
     # Store stripped props as R_<prop> attributes so runtime (Props.luau)
     # can restore them. Rojo validates Properties but Attributes can hold
     # arbitrary JSON values.
+    #
+    # IMPORTANT: Rojo's resolve_unambiguous() only resolves Bool/Number/String
+    # — arrays and objects cannot be set as attributes (they fail with
+    # "Cannot unambiguously resolve the value"). So we serialize list/dict
+    # values as JSON strings, and Props.luau decodes them.
     stripped_attrs = {}
     for key, value in props.items():
         if key in STRIP_PROPERTIES or key in class_strip:
-            stripped_attrs["R_" + key] = convert_value(value)
+            encoded = encode_attr_value(value)
+            stripped_attrs["R_" + key] = encoded
             continue
         if key in REF_PROPERTIES:
             # value like "@Floor" or "@Ambience"

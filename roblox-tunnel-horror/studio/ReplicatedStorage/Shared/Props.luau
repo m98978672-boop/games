@@ -10,6 +10,10 @@
 	к инстансу — так UI-элементы получают Position/Size, части — Color,
 	TextLabel — Font и т.д.
 
+	Важно: Rojo's resolve_unambiguous() резолвит только Bool/Number/String.
+	Аррейсы и объекты не могут быть атрибутами, поэтому конвертор сериализует
+	их в JSON-строки. Этот модуль декодирует JSON-строки обратно в таблицы.
+
 	Куда: ReplicatedStorage/Shared/Props.luau (ModuleScript)
 	Использование: Props.restoreAll() — пройтись по иерархии и применить R_*.
 ]]
@@ -24,72 +28,88 @@ local roots = {
 }
 
 -- Утилиты для конвертации значений из R_* атрибутов в Roblox-типы.
+-- Значения приходят либо как простые (bool/number/string), либо как
+-- строки с разделителями "," (для списков) — формат, который парсит Luau.
 
-local function toUDim2(v)
-	if type(v) ~= "table" or #v < 4 then return nil end
-	return UDim2.new(v[1], v[2], v[3], v[4])
+local function parseList(s: string): { number }?
+	if type(s) ~= "string" then return nil end
+	local parts = string.split(s, ",")
+	local result = {}
+	for _, p in ipairs(parts) do
+		local n = tonumber(p)
+		if n == nil then return nil end
+		result[#result + 1] = n
+	end
+	return result
 end
 
-local function toColor3(v)
-	if type(v) ~= "table" or #v < 3 then return nil end
-	return Color3.fromRGB(v[1], v[2], v[3])
+local function parseUDim2(s: string): UDim2?
+	if type(s) ~= "string" then return nil end
+	local parts = parseList(s)
+	if not parts or #parts < 4 then return nil end
+	return UDim2.new(parts[1], parts[2], parts[3], parts[4])
 end
 
-local function toColorSequence(v)
-	if type(v) ~= "table" or #v < 1 then return nil end
+local function parseColor3(s: string): Color3?
+	if type(s) ~= "string" then return nil end
+	local parts = parseList(s)
+	if not parts or #parts < 3 then return nil end
+	return Color3.fromRGB(parts[1], parts[2], parts[3])
+end
+
+local function parseColorSequence(s: string): ColorSequence?
+	-- Формат: "t1,r1,g1,b1|t2,r2,g2,b2" — разделитель "|" между точками
+	if type(s) ~= "string" then return nil end
+	local points = string.split(s, "|")
 	local colors = {}
-	for _, point in ipairs(v) do
-		if type(point) == "table" and type(point[2]) == "table" then
-			colors[#colors + 1] = Color3.fromRGB(point[2][1], point[2][2], point[2][3])
-		end
+	for _, point in ipairs(points) do
+		local coords = parseList(point)
+		if not coords or #coords < 4 then return nil end
+		colors[#colors + 1] = Color3.fromRGB(coords[2], coords[3], coords[4])
 	end
 	if #colors == 0 then return nil end
 	return ColorSequence.new(table.unpack(colors))
 end
 
-local function toNumberSequence(v)
-	if type(v) ~= "table" or #v < 2 then return nil end
-	local a, b = v[1], v[2]
-	if type(a) == "table" and type(b) == "table" then
-		a = a[2]
-		b = b[2]
+local function parseNumberSequence(s: string): NumberSequence?
+	-- Формат: "t1,v1|t2,v2" или просто "v1,v2"
+	if type(s) ~= "string" then return nil end
+	local parts = string.split(s, "|")
+	if #parts == 1 then
+		local vals = parseList(parts[1])
+		if not vals or #vals < 2 then return nil end
+		return NumberSequence.new(vals[1], vals[2])
+	else
+		local v1 = parseList(parts[1])
+		local v2 = parseList(parts[2])
+		if not v1 or not v2 then return nil end
+		return NumberSequence.new(v1[2], v2[2])
 	end
-	if type(a) ~= "number" or type(b) ~= "number" then return nil end
-	return NumberSequence.new(a, b)
 end
 
-local function toFont(v)
-	-- scene.json stores Font as a plain string (family name). Accept both
-	-- string and {family, weight, style} table forms.
-	local family, weight, style
+local function toFont(v: any): Font?
+	-- Font приходит как строка (название шрифта)
 	if type(v) == "string" then
-		family = v
-	elseif type(v) == "table" and type(v.family) == "string" then
-		family = v.family
-		weight = v.weight
-		style = v.style
+		return Font.new(v, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
 	end
-	if family == nil then return nil end
-	weight = weight or "Regular"
-	style = style or "Normal"
-	local w = Enum.FontWeight[weight] or Enum.FontWeight.Regular
-	local s = Enum.FontStyle[style] or Enum.FontStyle.Normal
-	return Font.new(family, w, s)
+	return nil
 end
 
-local function toUDim(v)
-	if type(v) ~= "table" or #v < 2 then return nil end
-	return UDim.new(v[1], v[2])
+local function parseUDim(s: string): UDim?
+	if type(s) ~= "string" then return nil end
+	local parts = parseList(s)
+	if not parts or #parts < 2 then return nil end
+	return UDim.new(parts[1], parts[2])
 end
 
 -- Применяет одно R_<name> значение к инстансу.
-local function applyOne(inst: Instance, name: string, value): ()
+local function applyOne(inst: Instance, name: string, value: any): ()
 	local cls = inst.ClassName
 
 	if name == "Position" or name == "Size" then
 		-- UDim2 для UI-элементов (Frame, TextLabel, TextButton, ImageLabel)
 		if inst:IsA("GuiObject") then
-			local udim = toUDim2(value)
+			local udim = parseUDim2(value)
 			if udim ~= nil then
 				if name == "Position" then inst.Position = udim else inst.Size = udim end
 			end
@@ -99,10 +119,10 @@ local function applyOne(inst: Instance, name: string, value): ()
 
 	if name == "Color" then
 		if inst:IsA("ParticleEmitter") or inst:IsA("UIGradient") then
-			local seq = toColorSequence(value)
+			local seq = parseColorSequence(value)
 			if seq ~= nil then inst.Color = seq end
 		elseif inst:IsA("BasePart") then
-			local color = toColor3(value)
+			local color = parseColor3(value)
 			if color ~= nil then inst.Color = color end
 		end
 		return
@@ -118,7 +138,7 @@ local function applyOne(inst: Instance, name: string, value): ()
 
 	if name == "Lifetime" or name == "Speed" or name == "Transparency" or name == "Size" then
 		if inst:IsA("ParticleEmitter") or inst:IsA("UIGradient") then
-			local seq = toNumberSequence(value)
+			local seq = parseNumberSequence(value)
 			if seq ~= nil then
 				if name == "Lifetime" then inst.Lifetime = seq
 				elseif name == "Speed" then inst.Speed = seq
@@ -138,7 +158,7 @@ local function applyOne(inst: Instance, name: string, value): ()
 
 	if name == "CornerRadius" then
 		if inst:IsA("UICorner") then
-			local udim = toUDim(value)
+			local udim = parseUDim(value)
 			if udim ~= nil then inst.CornerRadius = udim end
 		end
 		return

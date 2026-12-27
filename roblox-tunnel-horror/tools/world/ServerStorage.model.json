@@ -54,11 +54,7 @@
                 "Transparency": 1
               },
               "Attributes": {
-                "R_Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ],
+                "R_Color": "228,226,216",
                 "Rojo_Id": "ref-PrimaryPart-HumanoidRootPart-0"
               },
               "Children": [
@@ -125,11 +121,7 @@
                 "Material": "Fabric"
               },
               "Attributes": {
-                "R_Color": [
-                  86.0,
-                  90.0,
-                  54.0
-                ]
+                "R_Color": "86,90,54"
               },
               "Children": [
                 {
@@ -331,11 +323,7 @@
                 "Material": "Fabric"
               },
               "Attributes": {
-                "R_Color": [
-                  190.0,
-                  150.0,
-                  112.0
-                ]
+                "R_Color": "190,150,112"
               },
               "Children": [
                 {
@@ -380,11 +368,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  58.0,
-                  62.0,
-                  40.0
-                ]
+                "R_Color": "58,62,40"
               },
               "Children": [
                 {
@@ -453,11 +437,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  58.0,
-                  62.0,
-                  40.0
-                ]
+                "R_Color": "58,62,40"
               }
             },
             {
@@ -488,11 +468,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  74.0,
-                  62.0,
-                  44.0
-                ]
+                "R_Color": "74,62,44"
               }
             },
             {
@@ -523,11 +499,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  74.0,
-                  62.0,
-                  44.0
-                ]
+                "R_Color": "74,62,44"
               }
             },
             {
@@ -578,11 +550,7 @@
                 "Tags": [
                   "NonLaHat"
                 ],
-                "R_Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ]
+                "R_Color": "196,176,120"
               }
             },
             {
@@ -618,11 +586,7 @@
                 "Tags": [
                   "NonLaHat"
                 ],
-                "R_Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ]
+                "R_Color": "196,176,120"
               }
             },
             {
@@ -658,11 +622,7 @@
                 "Tags": [
                   "NonLaHat"
                 ],
-                "R_Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ]
+                "R_Color": "196,176,120"
               }
             },
             {
@@ -698,11 +658,7 @@
                 "Tags": [
                   "NonLaHat"
                 ],
-                "R_Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ]
+                "R_Color": "196,176,120"
               }
             },
             {
@@ -738,11 +694,7 @@
                 "Tags": [
                   "NonLaHat"
                 ],
-                "R_Color": [
-                  196.0,
-                  176.0,
-                  120.0
-                ]
+                "R_Color": "196,176,120"
               }
             },
             {
@@ -774,11 +726,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  200.0,
-                  196.0,
-                  180.0
-                ]
+                "R_Color": "200,196,180"
               }
             },
             {
@@ -810,11 +758,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  58.0,
-                  46.0,
-                  30.0
-                ]
+                "R_Color": "58,46,30"
               }
             },
             {
@@ -846,11 +790,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  70.0,
-                  60.0,
-                  40.0
-                ]
+                "R_Color": "70,60,40"
               }
             },
             {
@@ -882,11 +822,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -918,11 +854,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  72.0,
-                  54.0,
-                  36.0
-                ]
+                "R_Color": "72,54,36"
               }
             },
             {
@@ -955,11 +887,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             },
             {
@@ -991,11 +919,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -1027,11 +951,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  72.0,
-                  54.0,
-                  36.0
-                ]
+                "R_Color": "72,54,36"
               }
             }
           ]
@@ -1084,11 +1004,7 @@
                 "Transparency": 1
               },
               "Attributes": {
-                "R_Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ],
+                "R_Color": "228,226,216",
                 "Rojo_Id": "ref-PrimaryPart-HumanoidRootPart-1"
               },
               "Children": [
@@ -1155,11 +1071,7 @@
                 "Material": "Slate"
               },
               "Attributes": {
-                "R_Color": [
-                  20.0,
-                  17.0,
-                  17.0
-                ]
+                "R_Color": "20,17,17"
               },
               "Children": [
                 {
@@ -1343,52 +1255,11 @@
                     "Rate": 14
                   },
                   "Attributes": {
-                    "R_Transparency": [
-                      [
-                        0,
-                        0.35
-                      ],
-                      [
-                        1,
-                        1
-                      ]
-                    ],
-                    "R_Lifetime": [
-                      1.2,
-                      2.4
-                    ],
-                    "R_Speed": [
-                      0.5,
-                      1.6
-                    ],
-                    "R_Color": [
-                      [
-                        0,
-                        [
-                          12,
-                          10,
-                          10
-                        ]
-                      ],
-                      [
-                        1,
-                        [
-                          40,
-                          8,
-                          8
-                        ]
-                      ]
-                    ],
-                    "R_Size": [
-                      [
-                        0,
-                        1.2
-                      ],
-                      [
-                        1,
-                        3.4
-                      ]
-                    ]
+                    "R_Transparency": "0,0.35|1,1",
+                    "R_Lifetime": "1.2,2.4",
+                    "R_Speed": "0.5,1.6",
+                    "R_Color": "0,12,10,10|1,40,8,8",
+                    "R_Size": "0,1.2|1,3.4"
                   }
                 }
               ]
@@ -1420,11 +1291,7 @@
                 "Material": "Slate"
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               },
               "Children": [
                 {
@@ -1469,11 +1336,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -1504,11 +1367,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -1539,11 +1398,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  20.0,
-                  17.0,
-                  17.0
-                ]
+                "R_Color": "20,17,17"
               }
             },
             {
@@ -1574,11 +1429,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  20.0,
-                  17.0,
-                  17.0
-                ]
+                "R_Color": "20,17,17"
               }
             },
             {
@@ -1629,11 +1480,7 @@
                 "Tags": [
                   "MonsterEye"
                 ],
-                "R_Color": [
-                  255.0,
-                  30.0,
-                  20.0
-                ]
+                "R_Color": "255,30,20"
               },
               "Children": [
                 {
@@ -1685,11 +1532,7 @@
                 "Tags": [
                   "MonsterEye"
                 ],
-                "R_Color": [
-                  255.0,
-                  30.0,
-                  20.0
-                ]
+                "R_Color": "255,30,20"
               },
               "Children": [
                 {
@@ -1737,11 +1580,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  20.0,
-                  17.0,
-                  17.0
-                ]
+                "R_Color": "20,17,17"
               }
             },
             {
@@ -1773,11 +1612,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -1809,11 +1644,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -1845,11 +1676,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -1881,11 +1708,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -1917,11 +1740,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -1953,11 +1772,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -1989,11 +1804,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2025,11 +1836,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2061,11 +1868,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2097,11 +1900,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2133,11 +1932,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2169,11 +1964,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2205,11 +1996,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2241,11 +2028,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2277,11 +2060,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2313,11 +2092,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2349,11 +2124,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2385,11 +2156,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  34.0,
-                  26.0,
-                  26.0
-                ]
+                "R_Color": "34,26,26"
               }
             },
             {
@@ -2421,11 +2188,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2457,11 +2220,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2493,11 +2252,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2529,11 +2284,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  206.0,
-                  196.0,
-                  170.0
-                ]
+                "R_Color": "206,196,170"
               }
             },
             {
@@ -2574,11 +2325,7 @@
                 "Tags": [
                   "JumpscareCamAnchor"
                 ],
-                "R_Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ]
+                "R_Color": "228,226,216"
               },
               "Children": [
                 {

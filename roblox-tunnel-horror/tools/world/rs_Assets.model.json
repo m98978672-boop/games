@@ -44,11 +44,7 @@
             "Tags": [
               "WallMark"
             ],
-            "R_Color": [
-              228.0,
-              226.0,
-              216.0
-            ]
+            "R_Color": "228,226,216"
           },
           "Children": [
             {
@@ -77,12 +73,7 @@
                   },
                   "Attributes": {
                     "R_Font": "PermanentMarker",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 },
                 {
@@ -99,12 +90,7 @@
                   },
                   "Attributes": {
                     "R_Image": "",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 }
               ]
@@ -149,11 +135,7 @@
             "Tags": [
               "WallMark"
             ],
-            "R_Color": [
-              228.0,
-              226.0,
-              216.0
-            ]
+            "R_Color": "228,226,216"
           },
           "Children": [
             {
@@ -182,12 +164,7 @@
                   },
                   "Attributes": {
                     "R_Font": "PermanentMarker",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 },
                 {
@@ -204,12 +181,7 @@
                   },
                   "Attributes": {
                     "R_Image": "",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 }
               ]
@@ -254,11 +226,7 @@
             "Tags": [
               "WallMark"
             ],
-            "R_Color": [
-              228.0,
-              226.0,
-              216.0
-            ]
+            "R_Color": "228,226,216"
           },
           "Children": [
             {
@@ -287,12 +255,7 @@
                   },
                   "Attributes": {
                     "R_Font": "PermanentMarker",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 },
                 {
@@ -309,12 +272,7 @@
                   },
                   "Attributes": {
                     "R_Image": "",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 }
               ]
@@ -359,11 +317,7 @@
             "Tags": [
               "WallMark"
             ],
-            "R_Color": [
-              228.0,
-              226.0,
-              216.0
-            ]
+            "R_Color": "228,226,216"
           },
           "Children": [
             {
@@ -392,12 +346,7 @@
                   },
                   "Attributes": {
                     "R_Font": "PermanentMarker",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 },
                 {
@@ -414,12 +363,7 @@
                   },
                   "Attributes": {
                     "R_Image": "",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 }
               ]
@@ -464,11 +408,7 @@
             "Tags": [
               "WallMark"
             ],
-            "R_Color": [
-              228.0,
-              226.0,
-              216.0
-            ]
+            "R_Color": "228,226,216"
           },
           "Children": [
             {
@@ -497,12 +437,7 @@
                   },
                   "Attributes": {
                     "R_Font": "PermanentMarker",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 },
                 {
@@ -519,12 +454,7 @@
                   },
                   "Attributes": {
                     "R_Image": "",
-                    "R_Size": [
-                      1.0,
-                      0.0,
-                      1.0,
-                      0.0
-                    ]
+                    "R_Size": "1,0,1,0"
                   }
                 }
               ]
@@ -608,11 +538,7 @@
                 "Material": "Metal"
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               },
               "Children": [
                 {
@@ -662,42 +588,10 @@
                         "LightEmission": 1
                       },
                       "Attributes": {
-                        "R_Color": [
-                          [
-                            0,
-                            [
-                              255,
-                              230,
-                              150
-                            ]
-                          ],
-                          [
-                            1,
-                            [
-                              255,
-                              120,
-                              40
-                            ]
-                          ]
-                        ],
-                        "R_Lifetime": [
-                          0.04,
-                          0.09
-                        ],
-                        "R_Speed": [
-                          8.0,
-                          14.0
-                        ],
-                        "R_Size": [
-                          [
-                            0,
-                            0.7
-                          ],
-                          [
-                            1,
-                            0.1
-                          ]
-                        ]
+                        "R_Color": "0,255,230,150|1,255,120,40",
+                        "R_Lifetime": "0.04,0.09",
+                        "R_Speed": "8,14",
+                        "R_Size": "0,0.7|1,0.1"
                       }
                     },
                     {
@@ -712,52 +606,11 @@
                         ]
                       },
                       "Attributes": {
-                        "R_Color": [
-                          [
-                            0,
-                            [
-                              160,
-                              160,
-                              160
-                            ]
-                          ],
-                          [
-                            1,
-                            [
-                              160,
-                              160,
-                              160
-                            ]
-                          ]
-                        ],
-                        "R_Transparency": [
-                          [
-                            0,
-                            0.5
-                          ],
-                          [
-                            1,
-                            1
-                          ]
-                        ],
-                        "R_Lifetime": [
-                          0.6,
-                          1.2
-                        ],
-                        "R_Speed": [
-                          1.0,
-                          3.0
-                        ],
-                        "R_Size": [
-                          [
-                            0,
-                            0.3
-                          ],
-                          [
-                            1,
-                            1.4
-                          ]
-                        ]
+                        "R_Color": "0,160,160,160|1,160,160,160",
+                        "R_Transparency": "0,0.5|1,1",
+                        "R_Lifetime": "0.6,1.2",
+                        "R_Speed": "1,3",
+                        "R_Size": "0,0.3|1,1.4"
                       }
                     }
                   ]
@@ -793,11 +646,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  72.0,
-                  54.0,
-                  36.0
-                ]
+                "R_Color": "72,54,36"
               }
             },
             {
@@ -829,11 +678,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  72.0,
-                  54.0,
-                  36.0
-                ]
+                "R_Color": "72,54,36"
               }
             },
             {
@@ -865,11 +710,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -901,11 +742,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  92.0,
-                  94.0,
-                  90.0
-                ]
+                "R_Color": "92,94,90"
               }
             },
             {
@@ -938,11 +775,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             },
             {
@@ -974,11 +807,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             },
             {
@@ -1010,11 +839,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             },
             {
@@ -1046,11 +871,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -1082,11 +903,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             },
             {
@@ -1118,11 +935,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -1154,11 +967,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -1190,11 +999,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             }
           ]
@@ -1248,11 +1053,7 @@
                 "Material": "Metal"
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             },
             {
@@ -1285,11 +1086,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  58.0,
-                  62.0,
-                  40.0
-                ]
+                "R_Color": "58,62,40"
               }
             },
             {
@@ -1322,11 +1119,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  86.0,
-                  90.0,
-                  54.0
-                ]
+                "R_Color": "86,90,54"
               }
             },
             {
@@ -1360,11 +1153,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  240.0,
-                  236.0,
-                  200.0
-                ]
+                "R_Color": "240,236,200"
               }
             },
             {
@@ -1397,11 +1186,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  48.0,
-                  50.0,
-                  50.0
-                ]
+                "R_Color": "48,50,50"
               }
             },
             {
@@ -1433,11 +1218,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  170.0,
-                  36.0,
-                  30.0
-                ]
+                "R_Color": "170,36,30"
               }
             },
             {
@@ -1470,11 +1251,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ]
+                "R_Color": "228,226,216"
               },
               "Children": [
                 {
@@ -1562,11 +1339,7 @@
                 "Material": "Sand"
               },
               "Attributes": {
-                "R_Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ]
+                "R_Color": "228,226,216"
               },
               "Children": [
                 {
@@ -1620,11 +1393,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  196.0,
-                  170.0,
-                  112.0
-                ]
+                "R_Color": "196,170,112"
               }
             },
             {
@@ -1656,11 +1425,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  22.0,
-                  22.0,
-                  22.0
-                ]
+                "R_Color": "22,22,22"
               }
             }
           ]
@@ -1710,11 +1475,7 @@
                 "Material": "Fabric"
               },
               "Attributes": {
-                "R_Color": [
-                  196.0,
-                  170.0,
-                  112.0
-                ]
+                "R_Color": "196,170,112"
               },
               "Children": [
                 {
@@ -1739,12 +1500,7 @@
                         ]
                       },
                       "Attributes": {
-                        "R_Size": [
-                          1.0,
-                          0.0,
-                          1.0,
-                          0.0
-                        ]
+                        "R_Size": "1,0,1,0"
                       },
                       "Children": [
                         {
@@ -1755,12 +1511,7 @@
                             "BackgroundTransparency": 1
                           },
                           "Attributes": {
-                            "R_Size": [
-                              1.0,
-                              0.0,
-                              1.0,
-                              0.0
-                            ]
+                            "R_Size": "1,0,1,0"
                           },
                           "Children": [
                             {
@@ -1780,18 +1531,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.058,
-                                  0.0,
-                                  0.387,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.073,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.058,0,0.387,0",
+                                "R_Size": "0.073,0,0.017,0"
                               }
                             },
                             {
@@ -1811,18 +1552,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.162,
-                                  0.0,
-                                  0.387,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.084,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.162,0,0.387,0",
+                                "R_Size": "0.084,0,0.017,0"
                               }
                             },
                             {
@@ -1842,18 +1573,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.277,
-                                  0.0,
-                                  0.387,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.089,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.277,0,0.387,0",
+                                "R_Size": "0.089,0,0.017,0"
                               }
                             },
                             {
@@ -1873,18 +1594,8 @@
                                 "Crawl": true,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.143,
-                                  0.0,
-                                  0.269,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.006,
-                                  0.0,
-                                  0.104,
-                                  0.0
-                                ]
+                                "R_Position": "0.143,0,0.269,0",
+                                "R_Size": "0.006,0,0.104,0"
                               }
                             },
                             {
@@ -1904,18 +1615,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.162,
-                                  0.0,
-                                  0.238,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.068,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.162,0,0.238,0",
+                                "R_Size": "0.068,0,0.017,0"
                               }
                             },
                             {
@@ -1935,18 +1636,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.314,
-                                  0.0,
-                                  0.238,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.052,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.314,0,0.238,0",
+                                "R_Size": "0.052,0,0.017,0"
                               }
                             },
                             {
@@ -1966,18 +1657,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.376,
-                                  0.0,
-                                  0.269,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.104,
-                                  0.0
-                                ]
+                                "R_Position": "0.376,0,0.269,0",
+                                "R_Size": "0.012,0,0.104,0"
                               }
                             },
                             {
@@ -1997,18 +1678,8 @@
                                 "Crawl": true,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.379,
-                                  0.0,
-                                  0.131,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.006,
-                                  0.0,
-                                  0.093,
-                                  0.0
-                                ]
+                                "R_Position": "0.379,0,0.131,0",
+                                "R_Size": "0.006,0,0.093,0"
                               }
                             },
                             {
@@ -2028,18 +1699,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.141,
-                                  0.0,
-                                  0.418,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.119,
-                                  0.0
-                                ]
+                                "R_Position": "0.141,0,0.418,0",
+                                "R_Size": "0.012,0,0.119,0"
                               }
                             },
                             {
@@ -2059,18 +1720,8 @@
                                 "Crawl": true,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.162,
-                                  0.0,
-                                  0.555,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.055,
-                                  0.0,
-                                  0.009,
-                                  0.0
-                                ]
+                                "R_Position": "0.162,0,0.555,0",
+                                "R_Size": "0.055,0,0.009,0"
                               }
                             },
                             {
@@ -2090,18 +1741,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.256,
-                                  0.0,
-                                  0.418,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.086,
-                                  0.0
-                                ]
+                                "R_Position": "0.256,0,0.418,0",
+                                "R_Size": "0.012,0,0.086,0"
                               }
                             },
                             {
@@ -2121,18 +1762,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.141,
-                                  0.0,
-                                  0.582,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.097,
-                                  0.0
-                                ]
+                                "R_Position": "0.141,0,0.582,0",
+                                "R_Size": "0.012,0,0.097,0"
                               }
                             },
                             {
@@ -2152,18 +1783,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.398,
-                                  0.0,
-                                  0.387,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.105,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.398,0,0.387,0",
+                                "R_Size": "0.105,0,0.017,0"
                               }
                             },
                             {
@@ -2183,18 +1804,8 @@
                                 "Crawl": true,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.379,
-                                  0.0,
-                                  0.418,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.006,
-                                  0.0,
-                                  0.119,
-                                  0.0
-                                ]
+                                "R_Position": "0.379,0,0.418,0",
+                                "R_Size": "0.006,0,0.119,0"
                               }
                             },
                             {
@@ -2214,18 +1825,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.398,
-                                  0.0,
-                                  0.551,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.105,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.398,0,0.551,0",
+                                "R_Size": "0.105,0,0.017,0"
                               }
                             },
                             {
@@ -2245,18 +1846,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.512,
-                                  0.0,
-                                  0.418,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.119,
-                                  0.0
-                                ]
+                                "R_Position": "0.512,0,0.418,0",
+                                "R_Size": "0.012,0,0.119,0"
                               }
                             },
                             {
@@ -2276,18 +1867,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.534,
-                                  0.0,
-                                  0.387,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.068,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.534,0,0.387,0",
+                                "R_Size": "0.068,0,0.017,0"
                               }
                             },
                             {
@@ -2307,18 +1888,8 @@
                                 "Crawl": true,
                                 "Hidden": true,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.696,
-                                  0.0,
-                                  0.391,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.115,
-                                  0.0,
-                                  0.009,
-                                  0.0
-                                ]
+                                "R_Position": "0.696,0,0.391,0",
+                                "R_Size": "0.115,0,0.009,0"
                               }
                             },
                             {
@@ -2338,18 +1909,8 @@
                                 "Crawl": false,
                                 "Hidden": true,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.821,
-                                  0.0,
-                                  0.418,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.328,
-                                  0.0
-                                ]
+                                "R_Position": "0.821,0,0.418,0",
+                                "R_Size": "0.012,0,0.328,0"
                               }
                             },
                             {
@@ -2369,18 +1930,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.843,
-                                  0.0,
-                                  0.76,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.094,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.843,0,0.76,0",
+                                "R_Size": "0.094,0,0.017,0"
                               }
                             },
                             {
@@ -2400,18 +1951,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": false,
-                                "R_Position": [
-                                  0.821,
-                                  0.0,
-                                  0.791,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.134,
-                                  0.0
-                                ]
+                                "R_Position": "0.821,0,0.791,0",
+                                "R_Size": "0.012,0,0.134,0"
                               }
                             },
                             {
@@ -2431,18 +1972,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": true,
-                                "R_Position": [
-                                  0.512,
-                                  0.0,
-                                  0.579,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.012,
-                                  0.0,
-                                  0.169,
-                                  0.0
-                                ]
+                                "R_Position": "0.512,0,0.579,0",
+                                "R_Size": "0.012,0,0.169,0"
                               }
                             },
                             {
@@ -2462,18 +1993,8 @@
                                 "Crawl": false,
                                 "Hidden": false,
                                 "Flooded": true,
-                                "R_Position": [
-                                  0.7,
-                                  0.0,
-                                  0.76,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.114,
-                                  0.0,
-                                  0.017,
-                                  0.0
-                                ]
+                                "R_Position": "0.7,0,0.76,0",
+                                "R_Size": "0.114,0,0.017,0"
                               }
                             },
                             {
@@ -2493,18 +2014,8 @@
                                 "Crawl": true,
                                 "Hidden": true,
                                 "Flooded": true,
-                                "R_Position": [
-                                  0.662,
-                                  0.0,
-                                  0.788,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.006,
-                                  0.0,
-                                  0.087,
-                                  0.0
-                                ]
+                                "R_Position": "0.662,0,0.788,0",
+                                "R_Size": "0.006,0,0.087,0"
                               }
                             },
                             {
@@ -2521,18 +2032,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.029,
-                                  0.0,
-                                  0.377,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.029,0,0.377,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2549,18 +2050,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.134,
-                                  0.0,
-                                  0.377,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.134,0,0.377,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2577,18 +2068,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.134,
-                                  0.0,
-                                  0.228,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.134,0,0.228,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2605,18 +2086,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.369,
-                                  0.0,
-                                  0.228,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.369,0,0.228,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2633,18 +2104,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.369,
-                                  0.0,
-                                  0.377,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.369,0,0.377,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2661,18 +2122,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.249,
-                                  0.0,
-                                  0.377,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.249,0,0.377,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2689,18 +2140,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.134,
-                                  0.0,
-                                  0.541,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.134,0,0.541,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2717,18 +2158,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.505,
-                                  0.0,
-                                  0.377,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.505,0,0.377,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2745,18 +2176,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.369,
-                                  0.0,
-                                  0.541,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.369,0,0.541,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2773,18 +2194,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.505,
-                                  0.0,
-                                  0.541,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.505,0,0.541,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2801,18 +2212,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.814,
-                                  0.0,
-                                  0.75,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.814,0,0.75,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2829,18 +2230,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.814,
-                                  0.0,
-                                  0.377,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.814,0,0.377,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2857,18 +2248,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.94,
-                                  0.0,
-                                  0.75,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.94,0,0.75,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2885,18 +2266,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.814,
-                                  0.0,
-                                  0.929,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.026,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.814,0,0.929,0",
+                                "R_Size": "0.026,0,0.037,0"
                               }
                             },
                             {
@@ -2913,18 +2284,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.22,
-                                  0.0,
-                                  0.507,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.084,
-                                  0.0,
-                                  0.104,
-                                  0.0
-                                ]
+                                "R_Position": "0.22,0,0.507,0",
+                                "R_Size": "0.084,0,0.104,0"
                               },
                               "Children": [
                                 {
@@ -2955,18 +2316,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.233,
-                                  0.0,
-                                  0.198,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.079,
-                                  0.0,
-                                  0.097,
-                                  0.0
-                                ]
+                                "R_Position": "0.233,0,0.198,0",
+                                "R_Size": "0.079,0,0.097,0"
                               },
                               "Children": [
                                 {
@@ -2997,18 +2348,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.348,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.068,
-                                  0.0,
-                                  0.09,
-                                  0.0
-                                ]
+                                "R_Position": "0.348,0,0.037,0",
+                                "R_Size": "0.068,0,0.09,0"
                               },
                               "Children": [
                                 {
@@ -3039,18 +2380,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.113,
-                                  0.0,
-                                  0.683,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.068,
-                                  0.0,
-                                  0.097,
-                                  0.0
-                                ]
+                                "R_Position": "0.113,0,0.683,0",
+                                "R_Size": "0.068,0,0.097,0"
                               },
                               "Children": [
                                 {
@@ -3081,18 +2412,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.605,
-                                  0.0,
-                                  0.332,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.089,
-                                  0.0,
-                                  0.127,
-                                  0.0
-                                ]
+                                "R_Position": "0.605,0,0.332,0",
+                                "R_Size": "0.089,0,0.127,0"
                               },
                               "Children": [
                                 {
@@ -3123,18 +2444,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.505,
-                                  0.0,
-                                  0.75,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.194,
-                                  0.0,
-                                  0.037,
-                                  0.0
-                                ]
+                                "R_Position": "0.505,0,0.75,0",
+                                "R_Size": "0.194,0,0.037,0"
                               },
                               "Children": [
                                 {
@@ -3165,18 +2476,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.636,
-                                  0.0,
-                                  0.877,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.058,
-                                  0.0,
-                                  0.082,
-                                  0.0
-                                ]
+                                "R_Position": "0.636,0,0.877,0",
+                                "R_Size": "0.058,0,0.082,0"
                               },
                               "Children": [
                                 {
@@ -3212,18 +2513,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.262,
-                                  0.0,
-                                  0.56,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.07,
-                                  0.0,
-                                  0.035,
-                                  0.0
-                                ]
+                                "R_Position": "0.262,0,0.56,0",
+                                "R_Size": "0.07,0,0.035,0"
                               }
                             },
                             {
@@ -3245,18 +2536,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.272,
-                                  0.0,
-                                  0.246,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.07,
-                                  0.0,
-                                  0.035,
-                                  0.0
-                                ]
+                                "R_Position": "0.272,0,0.246,0",
+                                "R_Size": "0.07,0,0.035,0"
                               }
                             },
                             {
@@ -3278,18 +2559,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.382,
-                                  0.0,
-                                  0.082,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.06,
-                                  0.0,
-                                  0.03,
-                                  0.0
-                                ]
+                                "R_Position": "0.382,0,0.082,0",
+                                "R_Size": "0.06,0,0.03,0"
                               }
                             },
                             {
@@ -3311,18 +2582,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.147,
-                                  0.0,
-                                  0.731,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.05,
-                                  0.0,
-                                  0.025,
-                                  0.0
-                                ]
+                                "R_Position": "0.147,0,0.731,0",
+                                "R_Size": "0.05,0,0.025,0"
                               }
                             },
                             {
@@ -3344,18 +2605,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.649,
-                                  0.0,
-                                  0.396,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.07,
-                                  0.0,
-                                  0.035,
-                                  0.0
-                                ]
+                                "R_Position": "0.649,0,0.396,0",
+                                "R_Size": "0.07,0,0.035,0"
                               }
                             },
                             {
@@ -3377,18 +2628,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.602,
-                                  0.0,
-                                  0.821,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.11,
-                                  0.0,
-                                  0.055,
-                                  0.0
-                                ]
+                                "R_Position": "0.602,0,0.821,0",
+                                "R_Size": "0.11,0,0.055,0"
                               }
                             },
                             {
@@ -3411,18 +2652,8 @@
                               "Attributes": {
                                 "TrapName": "Trap_Tripwire_1",
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.223,
-                                  0.0,
-                                  0.373,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.075,
-                                  0.0,
-                                  0.038,
-                                  0.0
-                                ]
+                                "R_Position": "0.223,0,0.373,0",
+                                "R_Size": "0.075,0,0.038,0"
                               }
                             },
                             {
@@ -3445,18 +2676,8 @@
                               "Attributes": {
                                 "TrapName": "Trap_Tripwire_2",
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.359,
-                                  0.0,
-                                  0.224,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.075,
-                                  0.0,
-                                  0.038,
-                                  0.0
-                                ]
+                                "R_Position": "0.359,0,0.224,0",
+                                "R_Size": "0.075,0,0.038,0"
                               }
                             },
                             {
@@ -3479,18 +2700,8 @@
                               "Attributes": {
                                 "TrapName": "Trap_PunjiPit_1",
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.165,
-                                  0.0,
-                                  0.455,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.075,
-                                  0.0,
-                                  0.038,
-                                  0.0
-                                ]
+                                "R_Position": "0.165,0,0.455,0",
+                                "R_Size": "0.075,0,0.038,0"
                               }
                             },
                             {
@@ -3513,18 +2724,8 @@
                               "Attributes": {
                                 "TrapName": "Trap_SpiderHole_1",
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.165,
-                                  0.0,
-                                  0.608,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.075,
-                                  0.0,
-                                  0.038,
-                                  0.0
-                                ]
+                                "R_Position": "0.165,0,0.608,0",
+                                "R_Size": "0.075,0,0.038,0"
                               }
                             },
                             {
@@ -3547,18 +2748,8 @@
                               "Attributes": {
                                 "TrapName": "Trap_SpiderHole_2",
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.469,
-                                  0.0,
-                                  0.537,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.075,
-                                  0.0,
-                                  0.038,
-                                  0.0
-                                ]
+                                "R_Position": "0.469,0,0.537,0",
+                                "R_Size": "0.075,0,0.038,0"
                               }
                             },
                             {
@@ -3581,18 +2772,8 @@
                               "Attributes": {
                                 "TrapName": "Trap_PunjiPit_2",
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.537,
-                                  0.0,
-                                  0.455,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.075,
-                                  0.0,
-                                  0.038,
-                                  0.0
-                                ]
+                                "R_Position": "0.537,0,0.455,0",
+                                "R_Size": "0.075,0,0.038,0"
                               }
                             },
                             {
@@ -3619,18 +2800,8 @@
                                   "MapYouAreHere"
                                 ],
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.115,
-                                  0.0,
-                                  0.321,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.13,
-                                  0.0,
-                                  0.065,
-                                  0.0
-                                ]
+                                "R_Position": "0.115,0,0.321,0",
+                                "R_Size": "0.13,0,0.065,0"
                               }
                             },
                             {
@@ -3645,28 +2816,15 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.953,
-                                  0.0,
-                                  0.769,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.07,
-                                  0.0,
-                                  0.1,
-                                  0.0
-                                ]
+                                "R_Position": "0.953,0,0.769,0",
+                                "R_Size": "0.07,0,0.1,0"
                               },
                               "Children": [
                                 {
                                   "className": "UICorner",
                                   "Name": "UICorner",
                                   "Attributes": {
-                                    "R_CornerRadius": [
-                                      1.0,
-                                      0.0
-                                    ]
+                                    "R_CornerRadius": "1,0"
                                   }
                                 },
                                 {
@@ -3702,18 +2860,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.937,
-                                  0.0,
-                                  0.701,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.11,
-                                  0.0,
-                                  0.055,
-                                  0.0
-                                ]
+                                "R_Position": "0.937,0,0.701,0",
+                                "R_Size": "0.11,0,0.055,0"
                               }
                             },
                             {
@@ -3735,18 +2883,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.895,
-                                  0.0,
-                                  0.955,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.1,
-                                  0.0,
-                                  0.05,
-                                  0.0
-                                ]
+                                "R_Position": "0.895,0,0.955,0",
+                                "R_Size": "0.1,0,0.05,0"
                               }
                             },
                             {
@@ -3768,18 +2906,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.068,
-                                  0.0,
-                                  0.918,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.08,
-                                  0.0,
-                                  0.04,
-                                  0.0
-                                ]
+                                "R_Position": "0.068,0,0.918,0",
+                                "R_Size": "0.08,0,0.04,0"
                               }
                             },
                             {
@@ -3801,18 +2929,8 @@
                               },
                               "Attributes": {
                                 "R_Font": "PermanentMarker",
-                                "R_Position": [
-                                  0.723,
-                                  0.0,
-                                  0.06,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.36,
-                                  0.0,
-                                  0.18,
-                                  0.0
-                                ]
+                                "R_Position": "0.723,0,0.06,0",
+                                "R_Size": "0.36,0,0.18,0"
                               }
                             },
                             {
@@ -3832,28 +2950,15 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.22,
-                                  0.0,
-                                  0.7,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.16,
-                                  0.0,
-                                  0.208,
-                                  0.0
-                                ]
+                                "R_Position": "0.22,0,0.7,0",
+                                "R_Size": "0.16,0,0.208,0"
                               },
                               "Children": [
                                 {
                                   "className": "UICorner",
                                   "Name": "UICorner",
                                   "Attributes": {
-                                    "R_CornerRadius": [
-                                      1.0,
-                                      0.0
-                                    ]
+                                    "R_CornerRadius": "1,0"
                                   }
                                 }
                               ]
@@ -3875,28 +2980,15 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.72,
-                                  0.0,
-                                  0.18,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.12,
-                                  0.0,
-                                  0.156,
-                                  0.0
-                                ]
+                                "R_Position": "0.72,0,0.18,0",
+                                "R_Size": "0.12,0,0.156,0"
                               },
                               "Children": [
                                 {
                                   "className": "UICorner",
                                   "Name": "UICorner",
                                   "Attributes": {
-                                    "R_CornerRadius": [
-                                      1.0,
-                                      0.0
-                                    ]
+                                    "R_CornerRadius": "1,0"
                                   }
                                 }
                               ]
@@ -3918,28 +3010,15 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.55,
-                                  0.0,
-                                  0.82,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.09,
-                                  0.0,
-                                  0.117,
-                                  0.0
-                                ]
+                                "R_Position": "0.55,0,0.82,0",
+                                "R_Size": "0.09,0,0.117,0"
                               },
                               "Children": [
                                 {
                                   "className": "UICorner",
                                   "Name": "UICorner",
                                   "Attributes": {
-                                    "R_CornerRadius": [
-                                      1.0,
-                                      0.0
-                                    ]
+                                    "R_CornerRadius": "1,0"
                                   }
                                 }
                               ]
@@ -3957,18 +3036,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.5,
-                                  0.0,
-                                  0.0,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  0.0,
-                                  2.0,
-                                  1.0,
-                                  0.0
-                                ]
+                                "R_Position": "0.5,0,0,0",
+                                "R_Size": "0,2,1,0"
                               }
                             },
                             {
@@ -3984,18 +3053,8 @@
                                 "BorderSizePixel": 0
                               },
                               "Attributes": {
-                                "R_Position": [
-                                  0.0,
-                                  0.0,
-                                  0.5,
-                                  0.0
-                                ],
-                                "R_Size": [
-                                  1.0,
-                                  0.0,
-                                  0.0,
-                                  2.0
-                                ]
+                                "R_Position": "0,0,0.5,0",
+                                "R_Size": "1,0,0,2"
                               }
                             }
                           ]
@@ -4036,11 +3095,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  198.0,
-                  152.0
-                ]
+                "R_Color": "216,198,152"
               }
             },
             {
@@ -4073,11 +3128,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  198.0,
-                  152.0
-                ]
+                "R_Color": "216,198,152"
               }
             },
             {
@@ -4109,11 +3160,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "R_Color": [
-                  150.0,
-                  124.0,
-                  76.0
-                ]
+                "R_Color": "150,124,76"
               }
             }
           ]
@@ -4167,11 +3214,7 @@
                 "Material": "Metal"
               },
               "Attributes": {
-                "R_Color": [
-                  86.0,
-                  90.0,
-                  54.0
-                ],
+                "R_Color": "86,90,54",
                 "Rojo_Id": "ref-PrimaryPart-Box-0"
               },
               "Children": [
@@ -4218,11 +3261,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  176.0,
-                  60.0
-                ]
+                "R_Color": "216,176,60"
               }
             },
             {
@@ -4254,11 +3293,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  176.0,
-                  60.0
-                ]
+                "R_Color": "216,176,60"
               }
             },
             {
@@ -4290,11 +3325,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  176.0,
-                  60.0
-                ]
+                "R_Color": "216,176,60"
               }
             },
             {
@@ -4326,11 +3357,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  176.0,
-                  60.0
-                ]
+                "R_Color": "216,176,60"
               }
             }
           ]
@@ -4379,11 +3406,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  112.0,
-                  68.0,
-                  42.0
-                ],
+                "R_Color": "112,68,42",
                 "Rojo_Id": "ref-PrimaryPart-Cell_A-1"
               },
               "Children": [
@@ -4430,11 +3453,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  112.0,
-                  68.0,
-                  42.0
-                ]
+                "R_Color": "112,68,42"
               }
             },
             {
@@ -4466,11 +3485,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  92.0,
-                  94.0,
-                  90.0
-                ]
+                "R_Color": "92,94,90"
               }
             },
             {
@@ -4502,11 +3517,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  92.0,
-                  94.0,
-                  90.0
-                ]
+                "R_Color": "92,94,90"
               }
             }
           ]
@@ -4556,11 +3567,7 @@
                 "Material": "Fabric"
               },
               "Attributes": {
-                "R_Color": [
-                  196.0,
-                  170.0,
-                  112.0
-                ],
+                "R_Color": "196,170,112",
                 "Rojo_Id": "ref-PrimaryPart-Sheet-2"
               },
               "Children": [
@@ -4596,12 +3603,7 @@
                       },
                       "Attributes": {
                         "R_Font": "PermanentMarker",
-                        "R_Size": [
-                          1.0,
-                          0.0,
-                          1.0,
-                          0.0
-                        ]
+                        "R_Size": "1,0,1,0"
                       }
                     }
                   ]
@@ -4650,11 +3652,7 @@
                 "Shape": "Cylinder"
               },
               "Attributes": {
-                "R_Color": [
-                  216.0,
-                  198.0,
-                  152.0
-                ]
+                "R_Color": "216,198,152"
               }
             },
             {
@@ -4685,11 +3683,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  120.0,
-                  96.0,
-                  60.0
-                ]
+                "R_Color": "120,96,60"
               }
             },
             {
@@ -4720,11 +3714,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  140.0,
-                  104.0,
-                  62.0
-                ]
+                "R_Color": "140,104,62"
               }
             }
           ]
@@ -4771,11 +3761,7 @@
                 "Material": "Metal"
               },
               "Attributes": {
-                "R_Color": [
-                  228.0,
-                  226.0,
-                  216.0
-                ],
+                "R_Color": "228,226,216",
                 "Rojo_Id": "ref-PrimaryPart-Box-3"
               },
               "Children": [
@@ -4822,11 +3808,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  170.0,
-                  36.0,
-                  30.0
-                ]
+                "R_Color": "170,36,30"
               }
             },
             {
@@ -4857,11 +3839,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "R_Color": [
-                  170.0,
-                  36.0,
-                  30.0
-                ]
+                "R_Color": "170,36,30"
               }
             }
           ]
