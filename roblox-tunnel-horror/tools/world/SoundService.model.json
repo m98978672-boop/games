@@ -1,0 +1,1192 @@
+{
+  "className": "SoundService",
+  "Name": "SoundService",
+  "Children": [
+    {
+      "className": "SoundGroup",
+      "Name": "Ambience",
+      "Properties": {
+        "Volume": 0.7
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorSoundGroup"
+        ],
+        "Rojo_Id": "ref-SoundGroup-Ambience-6"
+      },
+      "Children": [
+        {
+          "className": "ReverbSoundEffect",
+          "Name": "TunnelReverb",
+          "Properties": {
+            "Enabled": true,
+            "Priority": 1,
+            "WetLevel": -6,
+            "DryLevel": -2,
+            "Diffusion": 0.7,
+            "DecayTime": 2.4,
+            "Density": 0.9
+          }
+        },
+        {
+          "className": "EqualizerSoundEffect",
+          "Name": "UnderwaterMuffle",
+          "Properties": {
+            "Enabled": false,
+            "HighGain": -42,
+            "MidGain": -14,
+            "Priority": 2,
+            "LowGain": 3
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_JungleNight",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Ночные джунгли: цикады, лягушки, ветер",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-0"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_TunnelDrone",
+          "Properties": {
+            "Volume": 0.4,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Низкий гул земли в туннелях",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-1"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_WaterDrips",
+          "Properties": {
+            "Volume": 0.35,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Капли воды, эхо",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-2"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_Whisper",
+          "Properties": {
+            "Volume": 0.25,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Шёпот на вьетнамском (галлюцинации)",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-3"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_DistantArtillery",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Далёкие разрывы артиллерии",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-4"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_LobbyRadioStatic",
+          "Properties": {
+            "Volume": 0.3,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Радиопомехи в лобби",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-5"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Amb_Heartbeat",
+          "Properties": {
+            "Volume": 0.6,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Сердцебиение (страх / CursedHeart)",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-6"
+          }
+        }
+      ]
+    },
+    {
+      "className": "SoundGroup",
+      "Name": "SFX",
+      "Properties": {
+        "Volume": 0.9
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorSoundGroup"
+        ],
+        "Rojo_Id": "ref-SoundGroup-SFX-26"
+      },
+      "Children": [
+        {
+          "className": "ReverbSoundEffect",
+          "Name": "TunnelReverb",
+          "Properties": {
+            "Enabled": true,
+            "Priority": 1,
+            "WetLevel": -6,
+            "DryLevel": -2,
+            "Diffusion": 0.7,
+            "DecayTime": 2.4,
+            "Density": 0.9
+          }
+        },
+        {
+          "className": "EqualizerSoundEffect",
+          "Name": "UnderwaterMuffle",
+          "Properties": {
+            "Enabled": false,
+            "HighGain": -42,
+            "MidGain": -14,
+            "Priority": 2,
+            "LowGain": 3
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Pistol_Fire",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Выстрел старого пистолета",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-7"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Pistol_EmptyClick",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Щелчок без патронов",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-8"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Flashlight_Click",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Клик фонарика вкл/выкл",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-9"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Flashlight_Flicker",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Треск мерцающего фонаря перед разрядом",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-10"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Chalk_Draw",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Рисование мелом/углём по стене",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-11"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Map_Unfold",
+          "Properties": {
+            "Volume": 0.6,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Шорох старой бумажной карты",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-12"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Item_Pickup",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Подбор предмета",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-13"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Hatch_Open",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скрип деревянного люка",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-14"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Ladder_Climb",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Лазание по лестнице",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-15"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Trap_PunjiFall",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Провал в яму Пунджи",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-16"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Trap_TripwireSnap",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Срыв растяжки",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-17"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Trap_GrenadeExplosion",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Взрыв гранаты",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-18"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Trap_SpiderHoleOpen",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Резко открывающийся люк-засада",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-19"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "C4_Plant",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Установка C4",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-20"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "C4_Beep",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Писк таймера C4",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-21"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "C4_Explosion",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Взрыв C4",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-22"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Tunnel_Collapse",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Обрушение туннеля",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-23"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Helicopter_Loop",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Вертолёт UH-1 (петля)",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-24"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Radio_Call",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Вызов эвакуации по рации",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-25"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Heart_Destroy",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Разрушение проклятого сердца",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-26"
+          }
+        }
+      ]
+    },
+    {
+      "className": "SoundGroup",
+      "Name": "Player",
+      "Properties": {
+        "Volume": 0.8
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorSoundGroup"
+        ],
+        "Rojo_Id": "ref-SoundGroup-Player-33"
+      },
+      "Children": [
+        {
+          "className": "ReverbSoundEffect",
+          "Name": "TunnelReverb",
+          "Properties": {
+            "Enabled": true,
+            "Priority": 1,
+            "WetLevel": -6,
+            "DryLevel": -2,
+            "Diffusion": 0.7,
+            "DecayTime": 2.4,
+            "Density": 0.9
+          }
+        },
+        {
+          "className": "EqualizerSoundEffect",
+          "Name": "UnderwaterMuffle",
+          "Properties": {
+            "Enabled": false,
+            "HighGain": -42,
+            "MidGain": -14,
+            "Priority": 2,
+            "LowGain": 3
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Footstep_Dirt",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Шаги по земле",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-27"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Footstep_Wood",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Шаги по дереву",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-28"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Crawl_Loop",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Ползание по лазу",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-29"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Breath_Heavy",
+          "Properties": {
+            "Volume": 0.4,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Тяжёлое дыхание (низкая стамина)",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-30"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Player_Hurt",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Получение урона",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-31"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Player_Death",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Смерть игрока",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-32"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Heartbeat_Fast",
+          "Properties": {
+            "Volume": 0.6,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Учащённый пульс при страхе",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-33"
+          }
+        }
+      ]
+    },
+    {
+      "className": "SoundGroup",
+      "Name": "Enemies",
+      "Properties": {
+        "Volume": 0.9
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorSoundGroup"
+        ],
+        "Rojo_Id": "ref-SoundGroup-Enemies-42"
+      },
+      "Children": [
+        {
+          "className": "ReverbSoundEffect",
+          "Name": "TunnelReverb",
+          "Properties": {
+            "Enabled": true,
+            "Priority": 1,
+            "WetLevel": -6,
+            "DryLevel": -2,
+            "Diffusion": 0.7,
+            "DecayTime": 2.4,
+            "Density": 0.9
+          }
+        },
+        {
+          "className": "EqualizerSoundEffect",
+          "Name": "UnderwaterMuffle",
+          "Properties": {
+            "Enabled": false,
+            "HighGain": -42,
+            "MidGain": -14,
+            "Priority": 2,
+            "LowGain": 3
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "VC_Shout_1",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Крик вьетнамца №1",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-34"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "VC_Shout_2",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Крик вьетнамца №2",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-35"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "VC_Alert",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Вьетнамец заметил игрока",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-36"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "VC_RifleShot",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Выстрел винтовки",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-37"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "VC_Footsteps",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Шаги патруля",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-38"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "VC_Death",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Смерть вьетнамца",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-39"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Monster_Growl",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Рык монстра",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-40"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Monster_Screech",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Визг монстра при атаке",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-41"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Monster_Crawl",
+          "Properties": {
+            "Volume": 0.6,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скрежет когтей по земле",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-42"
+          }
+        }
+      ]
+    },
+    {
+      "className": "SoundGroup",
+      "Name": "Jumpscares",
+      "Properties": {
+        "Volume": 1
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorSoundGroup"
+        ],
+        "Rojo_Id": "ref-SoundGroup-Jumpscares-49"
+      },
+      "Children": [
+        {
+          "className": "ReverbSoundEffect",
+          "Name": "TunnelReverb",
+          "Properties": {
+            "Enabled": true,
+            "Priority": 1,
+            "WetLevel": -6,
+            "DryLevel": -2,
+            "Diffusion": 0.7,
+            "DecayTime": 2.4,
+            "Density": 0.9
+          }
+        },
+        {
+          "className": "EqualizerSoundEffect",
+          "Name": "UnderwaterMuffle",
+          "Properties": {
+            "Enabled": false,
+            "HighGain": -42,
+            "MidGain": -14,
+            "Priority": 2,
+            "LowGain": 3
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_1_MonsterJumpscare",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скример 1: атака монстра",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-43"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_2_Hallucination",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скример 2: силуэт + шёпот",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-44"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_3_VietcongAmbush",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скример 3: засада",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-45"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_4_UnderwaterGhost",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скример 4: призрак под водой",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-46"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_5_LightsFlicker",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Скример 5: мерцание света",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-47"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_FalseFootsteps",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Ложные шаги позади",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-48"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Scare_Ending5Stinger",
+          "Properties": {
+            "Volume": 1,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Стингер концовки 5 (ложный выход)",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-49"
+          }
+        }
+      ]
+    },
+    {
+      "className": "SoundGroup",
+      "Name": "Underwater",
+      "Properties": {
+        "Volume": 0.8
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorSoundGroup"
+        ],
+        "Rojo_Id": "ref-SoundGroup-Underwater-55"
+      },
+      "Children": [
+        {
+          "className": "ReverbSoundEffect",
+          "Name": "TunnelReverb",
+          "Properties": {
+            "Enabled": false,
+            "Priority": 1,
+            "WetLevel": -6,
+            "DryLevel": -2,
+            "Diffusion": 0.7,
+            "DecayTime": 2.4,
+            "Density": 0.9
+          }
+        },
+        {
+          "className": "EqualizerSoundEffect",
+          "Name": "UnderwaterMuffle",
+          "Properties": {
+            "Enabled": true,
+            "HighGain": -42,
+            "MidGain": -14,
+            "Priority": 2,
+            "LowGain": 3
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Water_Splash",
+          "Properties": {
+            "Volume": 0.8,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Всплеск при входе в воду",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-50"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Water_Bubbles",
+          "Properties": {
+            "Volume": 0.6,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Бульканье воды / пузыри",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-51"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Water_SwimLoop",
+          "Properties": {
+            "Volume": 0.5,
+            "Looped": true,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Плавание",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-52"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Water_Submerge",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Погружение",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-53"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Water_Emerge",
+          "Properties": {
+            "Volume": 0.7,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Всплытие + вдох",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-54"
+          }
+        },
+        {
+          "className": "Sound",
+          "Name": "Water_Drowning",
+          "Properties": {
+            "Volume": 0.9,
+            "Looped": false,
+            "RollOffMaxDistance": 90
+          },
+          "Attributes": {
+            "Description": "Захлёбывание",
+            "Placeholder": true,
+            "Tags": [
+              "SoundPlaceholder"
+            ],
+            "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-55"
+          }
+        }
+      ]
+    }
+  ]
+}

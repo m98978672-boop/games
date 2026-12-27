@@ -32,7 +32,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
 
-local Services = script:WaitForChild("Services")
+local Services = script.Parent:WaitForChild("Services")
 local WorldService = require(Services:WaitForChild("WorldService"))
 local AtmosphereService = require(Services:WaitForChild("AtmosphereService"))
 local MatchService = require(Services:WaitForChild("MatchService"))

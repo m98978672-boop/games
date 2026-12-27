@@ -1,0 +1,136 @@
+{
+  "className": "Folder",
+  "Name": "Animations",
+  "Children": [
+    {
+      "className": "Animation",
+      "Name": "Player_Crawl",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Movement",
+        "Description": "Ползание по-пластунски",
+        "Looped": true,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Player_PistolHold",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action",
+        "Description": "Удержание пистолета",
+        "Looped": true,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Player_PistolFire",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action2",
+        "Description": "Отдача при выстреле",
+        "Looped": false,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Player_FlashlightHold",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action",
+        "Description": "Удержание фонаря",
+        "Looped": true,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Player_ReadMap",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action",
+        "Description": "Чтение бумажной карты двумя руками",
+        "Looped": true,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Player_DrawMark",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action2",
+        "Description": "Рисование метки мелом на стене",
+        "Looped": false,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Vietcong_Walk",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Movement",
+        "Description": "Патруль вьетнамца",
+        "Looped": true,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Vietcong_Shoot",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action",
+        "Description": "Выстрел из винтовки",
+        "Looped": false,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Monster_Crawl",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Movement",
+        "Description": "Ползущий монстр",
+        "Looped": true,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    },
+    {
+      "className": "Animation",
+      "Name": "Monster_Jumpscare",
+      "Attributes": {
+        "Placeholder": true,
+        "Priority": "Action4",
+        "Description": "Атака в камеру (JumpscareCamAnchor)",
+        "Looped": false,
+        "Tags": [
+          "AnimationPlaceholder"
+        ]
+      }
+    }
+  ]
+}

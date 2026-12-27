@@ -1,0 +1,2501 @@
+{
+  "className": "ServerStorage",
+  "Name": "ServerStorage",
+  "Children": [
+    {
+      "className": "Folder",
+      "Name": "Enemies",
+      "Children": [
+        {
+          "className": "Model",
+          "Name": "NPC_Vietcong",
+          "Attributes": {
+            "EnemyType": "NPC_Vietcong",
+            "VisionRange": 45,
+            "WalkAnimation": "Vietcong_Walk",
+            "ShootAnimation": "Vietcong_Shoot",
+            "ChaseSpeed": 13,
+            "HearingRange": 30,
+            "PatrolSpeed": 9,
+            "Damage": 25,
+            "Tags": [
+              "Enemy",
+              "Vietcong"
+            ],
+            "Rojo_Target_PrimaryPart": "ref-PrimaryPart-HumanoidRootPart-0"
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "HumanoidRootPart",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -132.0,
+                  3.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Transparency": 1
+              },
+              "Children": [
+                {
+                  "className": "Motor6D",
+                  "Name": "RootJoint",
+                  "Properties": {
+                    "C0": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                }
+              ],
+              "Attributes": {
+                "Rojo_Id": "ref-PrimaryPart-HumanoidRootPart-0"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Torso",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -132.0,
+                  3.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  86.0,
+                  90.0,
+                  54.0
+                ],
+                "Material": "Fabric"
+              },
+              "Children": [
+                {
+                  "className": "Motor6D",
+                  "Name": "Neck",
+                  "Properties": {
+                    "C0": [
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.0,
+                      -0.5,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Right Shoulder",
+                  "Properties": {
+                    "C0": [
+                      1.0,
+                      0.5,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      -0.5,
+                      0.5,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Left Shoulder",
+                  "Properties": {
+                    "C0": [
+                      -1.0,
+                      0.5,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.5,
+                      0.5,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Right Hip",
+                  "Properties": {
+                    "C0": [
+                      1.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.5,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Left Hip",
+                  "Properties": {
+                    "C0": [
+                      -1.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      -0.5,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Head",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.0,
+                  1.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -132.0,
+                  4.5,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  190.0,
+                  150.0,
+                  112.0
+                ],
+                "Material": "Fabric"
+              },
+              "Children": [
+                {
+                  "className": "SpecialMesh",
+                  "Name": "Mesh",
+                  "Properties": {
+                    "Scale": [
+                      1.25,
+                      1.25,
+                      1.25
+                    ],
+                    "MeshType": "Head"
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Right Arm",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -130.5,
+                  3.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  58.0,
+                  62.0,
+                  40.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false
+              },
+              "Children": [
+                {
+                  "className": "Attachment",
+                  "Name": "RifleMuzzle",
+                  "Properties": {
+                    "CFrame": [
+                      -0.25,
+                      -0.27,
+                      -4.0,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  },
+                  "Children": [
+                    {
+                      "className": "PointLight",
+                      "Name": "MuzzleFlashLight",
+                      "Properties": {
+                        "Enabled": false,
+                        "Color": [
+                          255.0,
+                          200.0,
+                          120.0
+                        ],
+                        "Brightness": 6,
+                        "Range": 14
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Left Arm",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -133.5,
+                  3.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  58.0,
+                  62.0,
+                  40.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Right Leg",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -131.5,
+                  1.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  74.0,
+                  62.0,
+                  44.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Left Leg",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -132.5,
+                  1.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  74.0,
+                  62.0,
+                  44.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Humanoid",
+              "Name": "Humanoid",
+              "Properties": {
+                "RigType": "R6",
+                "MaxHealth": 100,
+                "WalkSpeed": 9,
+                "HipHeight": 0,
+                "DisplayDistanceType": "None",
+                "BreakJointsOnDeath": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Hat_Tier_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  3.4,
+                  3.4
+                ],
+                "CFrame": [
+                  -132.0,
+                  5.22,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  176.0,
+                  120.0
+                ],
+                "Material": "Fabric",
+                "Shape": "Cylinder",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "NonLaHat"
+                ]
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Hat_Tier_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  2.6,
+                  2.6
+                ],
+                "CFrame": [
+                  -132.0,
+                  5.44,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  176.0,
+                  120.0
+                ],
+                "Material": "Fabric",
+                "Shape": "Cylinder",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "NonLaHat"
+                ]
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Hat_Tier_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  1.8,
+                  1.8
+                ],
+                "CFrame": [
+                  -132.0,
+                  5.66,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  176.0,
+                  120.0
+                ],
+                "Material": "Fabric",
+                "Shape": "Cylinder",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "NonLaHat"
+                ]
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Hat_Tier_4",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  1.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -132.0,
+                  5.88,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  176.0,
+                  120.0
+                ],
+                "Material": "Fabric",
+                "Shape": "Cylinder",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "NonLaHat"
+                ]
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Hat_Tier_5",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  0.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -132.0,
+                  6.1,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  176.0,
+                  120.0
+                ],
+                "Material": "Fabric",
+                "Shape": "Cylinder",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "NonLaHat"
+                ]
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Scarf",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.1,
+                  0.4,
+                  1.1
+                ],
+                "CFrame": [
+                  -132.0,
+                  3.95,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  200.0,
+                  196.0,
+                  180.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "AmmoBelt",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.1,
+                  0.35,
+                  1.1
+                ],
+                "CFrame": [
+                  -132.0,
+                  2.25,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  58.0,
+                  46.0,
+                  30.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "ChestPouch",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.8,
+                  0.7,
+                  0.3
+                ],
+                "CFrame": [
+                  -132.4,
+                  3.1,
+                  -62.62,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  70.0,
+                  60.0,
+                  40.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rifle_Receiver",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.3,
+                  0.45,
+                  1.7
+                ],
+                "CFrame": [
+                  -130.75,
+                  2.65,
+                  -63.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rifle_Stock",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.3,
+                  0.55,
+                  1.3
+                ],
+                "CFrame": [
+                  -130.75,
+                  2.53,
+                  -61.55,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  72.0,
+                  54.0,
+                  36.0
+                ],
+                "Material": "Wood",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rifle_Barrel",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.1,
+                  0.14,
+                  0.14
+                ],
+                "CFrame": [
+                  -130.75,
+                  2.73,
+                  -64.9,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal",
+                "Shape": "Cylinder",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rifle_Magazine",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.75,
+                  0.42
+                ],
+                "CFrame": [
+                  -130.75,
+                  2.1,
+                  -63.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.966,
+                  -0.259,
+                  0.0,
+                  0.259,
+                  0.966
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rifle_Handguard",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.32,
+                  0.3,
+                  1.0
+                ],
+                "CFrame": [
+                  -130.75,
+                  2.65,
+                  -64.2,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  72.0,
+                  54.0,
+                  36.0
+                ],
+                "Material": "Wood",
+                "CanCollide": false,
+                "Massless": true
+              }
+            }
+          ]
+        },
+        {
+          "className": "Model",
+          "Name": "Monster_TunnelHorror",
+          "Attributes": {
+            "EnemyType": "Monster_TunnelHorror",
+            "ChaseSpeed": 19,
+            "JumpscareAnimation": "Monster_Jumpscare",
+            "FlashlightStunTime": 2.5,
+            "CrawlAnimation": "Monster_Crawl",
+            "CrawlSpeed": 12,
+            "KillDistance": 4,
+            "Rare": true,
+            "Tags": [
+              "Enemy",
+              "Monster"
+            ],
+            "Rojo_Target_PrimaryPart": "ref-PrimaryPart-HumanoidRootPart-1"
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "HumanoidRootPart",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.0,
+                  2.0,
+                  1.0
+                ],
+                "CFrame": [
+                  -126.0,
+                  5.6,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Transparency": 1
+              },
+              "Children": [
+                {
+                  "className": "Motor6D",
+                  "Name": "RootJoint",
+                  "Properties": {
+                    "C0": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                }
+              ],
+              "Attributes": {
+                "Rojo_Id": "ref-PrimaryPart-HumanoidRootPart-1"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Torso",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.8,
+                  3.2,
+                  0.9
+                ],
+                "CFrame": [
+                  -126.0,
+                  5.6,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  20.0,
+                  17.0,
+                  17.0
+                ],
+                "Material": "Slate"
+              },
+              "Children": [
+                {
+                  "className": "Motor6D",
+                  "Name": "Neck",
+                  "Properties": {
+                    "C0": [
+                      0.0,
+                      1.6,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.0,
+                      -0.95,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Right Shoulder",
+                  "Properties": {
+                    "C0": [
+                      0.9,
+                      1.1,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      -0.3,
+                      2.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Left Shoulder",
+                  "Properties": {
+                    "C0": [
+                      -0.9,
+                      1.1,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.3,
+                      2.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Right Hip",
+                  "Properties": {
+                    "C0": [
+                      0.9,
+                      -1.6,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      0.35,
+                      2.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "Motor6D",
+                  "Name": "Left Hip",
+                  "Properties": {
+                    "C0": [
+                      -0.9,
+                      -1.6,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ],
+                    "C1": [
+                      -0.35,
+                      2.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      -1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                },
+                {
+                  "className": "ParticleEmitter",
+                  "Name": "DarkSmoke",
+                  "Properties": {
+                    "SpreadAngle": [
+                      180.0,
+                      180.0
+                    ],
+                    "Transparency": [
+                      [
+                        0,
+                        0.35
+                      ],
+                      [
+                        1,
+                        1
+                      ]
+                    ],
+                    "Lifetime": [
+                      1.2,
+                      2.4
+                    ],
+                    "Speed": [
+                      0.5,
+                      1.6
+                    ],
+                    "Color": [
+                      [
+                        0,
+                        [
+                          12,
+                          10,
+                          10
+                        ]
+                      ],
+                      [
+                        1,
+                        [
+                          40,
+                          8,
+                          8
+                        ]
+                      ]
+                    ],
+                    "Rate": 14,
+                    "Size": [
+                      [
+                        0,
+                        1.2
+                      ],
+                      [
+                        1,
+                        3.4
+                      ]
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Head",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.3,
+                  1.9,
+                  1.3
+                ],
+                "CFrame": [
+                  -126.0,
+                  8.15,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate"
+              },
+              "Children": [
+                {
+                  "className": "SpecialMesh",
+                  "Name": "Mesh",
+                  "Properties": {
+                    "Scale": [
+                      1.0,
+                      1.0,
+                      1.0
+                    ],
+                    "MeshType": "Sphere"
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Right Arm",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.6,
+                  5.0,
+                  0.6
+                ],
+                "CFrame": [
+                  -124.8,
+                  4.7,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Left Arm",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.6,
+                  5.0,
+                  0.6
+                ],
+                "CFrame": [
+                  -127.2,
+                  4.7,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Right Leg",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.7,
+                  4.0,
+                  0.7
+                ],
+                "CFrame": [
+                  -125.45,
+                  2.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  20.0,
+                  17.0,
+                  17.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Left Leg",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.7,
+                  4.0,
+                  0.7
+                ],
+                "CFrame": [
+                  -126.55,
+                  2.0,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  20.0,
+                  17.0,
+                  17.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Humanoid",
+              "Name": "Humanoid",
+              "Properties": {
+                "RigType": "R6",
+                "MaxHealth": 100000,
+                "WalkSpeed": 12,
+                "HipHeight": 0,
+                "DisplayDistanceType": "None",
+                "BreakJointsOnDeath": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Eye",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.28,
+                  0.28,
+                  0.28
+                ],
+                "CFrame": [
+                  -126.3,
+                  8.4,
+                  -62.6,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  255.0,
+                  30.0,
+                  20.0
+                ],
+                "Material": "Neon",
+                "Shape": "Ball",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "MonsterEye"
+                ]
+              },
+              "Children": [
+                {
+                  "className": "PointLight",
+                  "Name": "PointLight",
+                  "Properties": {
+                    "Shadows": false,
+                    "Color": [
+                      255.0,
+                      30.0,
+                      20.0
+                    ],
+                    "Brightness": 2,
+                    "Range": 7
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Eye",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.28,
+                  0.28,
+                  0.28
+                ],
+                "CFrame": [
+                  -125.7,
+                  8.4,
+                  -62.6,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  255.0,
+                  30.0,
+                  20.0
+                ],
+                "Material": "Neon",
+                "Shape": "Ball",
+                "CanCollide": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "Tags": [
+                  "MonsterEye"
+                ]
+              },
+              "Children": [
+                {
+                  "className": "PointLight",
+                  "Name": "PointLight",
+                  "Properties": {
+                    "Shadows": false,
+                    "Color": [
+                      255.0,
+                      30.0,
+                      20.0
+                    ],
+                    "Brightness": 2,
+                    "Range": 7
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "Jaw",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.9,
+                  0.5,
+                  0.8
+                ],
+                "CFrame": [
+                  -126.0,
+                  7.1,
+                  -62.25,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  20.0,
+                  17.0,
+                  17.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Tooth_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.1,
+                  0.35,
+                  0.12
+                ],
+                "CFrame": [
+                  -126.36,
+                  7.43,
+                  -62.62,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Tooth_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.1,
+                  0.35,
+                  0.12
+                ],
+                "CFrame": [
+                  -126.18,
+                  7.43,
+                  -62.62,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Tooth_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.1,
+                  0.35,
+                  0.12
+                ],
+                "CFrame": [
+                  -126.0,
+                  7.43,
+                  -62.62,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Tooth_4",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.1,
+                  0.35,
+                  0.12
+                ],
+                "CFrame": [
+                  -125.82,
+                  7.43,
+                  -62.62,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Tooth_5",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.1,
+                  0.35,
+                  0.12
+                ],
+                "CFrame": [
+                  -125.64,
+                  7.43,
+                  -62.62,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Claw_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  1.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -125.0,
+                  1.6,
+                  -62.1,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Claw_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  1.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -124.8,
+                  1.6,
+                  -62.1,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Claw_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  1.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -124.6,
+                  1.6,
+                  -62.1,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Claw_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  1.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -127.4,
+                  1.6,
+                  -62.1,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Claw_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  1.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -127.2,
+                  1.6,
+                  -62.1,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "Claw_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  1.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -127.0,
+                  1.6,
+                  -62.1,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "SpineSpike_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.7,
+                  0.6
+                ],
+                "CFrame": [
+                  -126.0,
+                  6.55,
+                  -61.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.342,
+                  0.94,
+                  0.0,
+                  -0.94,
+                  0.342
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "SpineSpike_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.7,
+                  0.6
+                ],
+                "CFrame": [
+                  -126.0,
+                  6.0,
+                  -61.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.342,
+                  0.94,
+                  0.0,
+                  -0.94,
+                  0.342
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "SpineSpike_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.7,
+                  0.6
+                ],
+                "CFrame": [
+                  -126.0,
+                  5.45,
+                  -61.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.342,
+                  0.94,
+                  0.0,
+                  -0.94,
+                  0.342
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "SpineSpike_4",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.7,
+                  0.6
+                ],
+                "CFrame": [
+                  -126.0,
+                  4.9,
+                  -61.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.342,
+                  0.94,
+                  0.0,
+                  -0.94,
+                  0.342
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "WedgePart",
+              "Name": "SpineSpike_5",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.7,
+                  0.6
+                ],
+                "CFrame": [
+                  -126.0,
+                  4.35,
+                  -61.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.342,
+                  0.94,
+                  0.0,
+                  -0.94,
+                  0.342
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "CornerWedgePart",
+              "Name": "ShoulderGrowth_R",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.9,
+                  0.8,
+                  0.9
+                ],
+                "CFrame": [
+                  -125.1,
+                  7.5,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "CornerWedgePart",
+              "Name": "ShoulderGrowth_L",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.9,
+                  0.8,
+                  0.9
+                ],
+                "CFrame": [
+                  -126.9,
+                  7.5,
+                  -62.0,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  34.0,
+                  26.0,
+                  26.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rib_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.5,
+                  0.12,
+                  0.2
+                ],
+                "CFrame": [
+                  -126.0,
+                  6.15,
+                  -62.5,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rib_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.5,
+                  0.12,
+                  0.2
+                ],
+                "CFrame": [
+                  -126.0,
+                  5.7,
+                  -62.5,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rib_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.5,
+                  0.12,
+                  0.2
+                ],
+                "CFrame": [
+                  -126.0,
+                  5.25,
+                  -62.5,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Rib_4",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.5,
+                  0.12,
+                  0.2
+                ],
+                "CFrame": [
+                  -126.0,
+                  4.8,
+                  -62.5,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  206.0,
+                  196.0,
+                  170.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "JumpscareCamAnchor",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.2,
+                  0.2
+                ],
+                "CFrame": [
+                  -126.0,
+                  8.25,
+                  -64.5,
+                  -1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  -1.0
+                ],
+                "Color": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "CanTouch": false,
+                "Transparency": 1,
+                "CanQuery": false,
+                "Massless": true
+              },
+              "Attributes": {
+                "ShakeIntensity": 0.6,
+                "Distance": 2.5,
+                "FieldOfView": 50,
+                "Tags": [
+                  "JumpscareCamAnchor"
+                ]
+              },
+              "Children": [
+                {
+                  "className": "Attachment",
+                  "Name": "CamAttachment"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

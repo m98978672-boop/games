@@ -61,11 +61,40 @@
         "QuickChat": {
           "$className": "RemoteEvent"
         }
+      },
+      "Assets": {
+        "$path": "tools/world/rs_Assets.model.json"
+      },
+      "GameConfig": {
+        "$path": "tools/world/rs_GameConfig.model.json"
+      },
+      "Animations": {
+        "$path": "tools/world/rs_Animations.model.json"
       }
+    },
+
+    "Workspace": {
+      "$path": "tools/world/Workspace.model.json"
+    },
+
+    "Lighting": {
+      "$path": "tools/world/Lighting.model.json"
+    },
+
+    "SoundService": {
+      "$path": "tools/world/SoundService.model.json"
+    },
+
+    "ServerStorage": {
+      "$path": "tools/world/ServerStorage.model.json"
     },
 
     "ServerScriptService": {
       "$path": "studio/ServerScriptService"
+    },
+
+    "StarterGui": {
+      "$path": "tools/world/StarterGui.model.json"
     },
 
     "StarterPlayer": {

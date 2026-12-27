@@ -1,0 +1,3845 @@
+{
+  "className": "StarterGui",
+  "Name": "StarterGui",
+  "Children": [
+    {
+      "className": "ScreenGui",
+      "Name": "HorrorHUD",
+      "Properties": {
+        "DisplayOrder": 10,
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": "Sibling"
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorGui"
+        ]
+      },
+      "Children": [
+        {
+          "className": "Frame",
+          "Name": "FearVignette",
+          "Properties": {
+            "BackgroundColor3": [
+              22.0,
+              22.0,
+              22.0
+            ],
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          },
+          "Attributes": {
+            "Intensity": 0.35,
+            "MaxIntensity": 1
+          },
+          "Children": [
+            {
+              "className": "Frame",
+              "Name": "Edge_Top",
+              "Properties": {
+                "BackgroundColor3": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "BackgroundTransparency": 0,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIGradient",
+                  "Name": "UIGradient",
+                  "Properties": {
+                    "Rotation": 90,
+                    "Transparency": [
+                      [
+                        0,
+                        0.2
+                      ],
+                      [
+                        1,
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Frame",
+              "Name": "Edge_Bottom",
+              "Properties": {
+                "BackgroundColor3": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "BackgroundTransparency": 0,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIGradient",
+                  "Name": "UIGradient",
+                  "Properties": {
+                    "Rotation": 270,
+                    "Transparency": [
+                      [
+                        0,
+                        0.2
+                      ],
+                      [
+                        1,
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Frame",
+              "Name": "Edge_Left",
+              "Properties": {
+                "BackgroundColor3": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "BackgroundTransparency": 0,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIGradient",
+                  "Name": "UIGradient",
+                  "Properties": {
+                    "Rotation": 0,
+                    "Transparency": [
+                      [
+                        0,
+                        0.2
+                      ],
+                      [
+                        1,
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Frame",
+              "Name": "Edge_Right",
+              "Properties": {
+                "BackgroundColor3": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "BackgroundTransparency": 0,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIGradient",
+                  "Name": "UIGradient",
+                  "Properties": {
+                    "Rotation": 180,
+                    "Transparency": [
+                      [
+                        0,
+                        0.2
+                      ],
+                      [
+                        1,
+                        1
+                      ]
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "HealthVignette",
+          "Properties": {
+            "BackgroundColor3": [
+              170.0,
+              36.0,
+              30.0
+            ],
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          },
+          "Attributes": {
+            "FlashTransparency": 0.6
+          }
+        },
+        {
+          "className": "Frame",
+          "Name": "UnderwaterOverlay",
+          "Properties": {
+            "BackgroundColor3": [
+              30.0,
+              90.0,
+              90.0
+            ],
+            "BackgroundTransparency": 0.55,
+            "BorderSizePixel": 0,
+            "Visible": false
+          }
+        },
+        {
+          "className": "Frame",
+          "Name": "StatusPanel",
+          "Properties": {
+            "BackgroundColor3": [
+              18.0,
+              19.0,
+              15.0
+            ],
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "Frame",
+              "Name": "HealthBar",
+              "Properties": {
+                "BackgroundColor3": [
+                  12.0,
+                  12.0,
+                  10.0
+                ],
+                "BackgroundTransparency": 0.3,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      126.0,
+                      118.0,
+                      86.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                },
+                {
+                  "className": "Frame",
+                  "Name": "Fill",
+                  "Properties": {
+                    "BorderSizePixel": 0,
+                    "BackgroundColor3": [
+                      150.0,
+                      40.0,
+                      34.0
+                    ]
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Caption",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "Text": "HP 100",
+                    "TextXAlignment": "Left",
+                    "TextSize": 12,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "ZIndex": 2
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Frame",
+              "Name": "StaminaBar",
+              "Properties": {
+                "BackgroundColor3": [
+                  12.0,
+                  12.0,
+                  10.0
+                ],
+                "BackgroundTransparency": 0.3,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      126.0,
+                      118.0,
+                      86.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                },
+                {
+                  "className": "Frame",
+                  "Name": "Fill",
+                  "Properties": {
+                    "BorderSizePixel": 0,
+                    "BackgroundColor3": [
+                      170.0,
+                      156.0,
+                      96.0
+                    ]
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Caption",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "Text": "СТАМИНА",
+                    "TextXAlignment": "Left",
+                    "TextSize": 12,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "ZIndex": 2
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Frame",
+              "Name": "OxygenBar",
+              "Properties": {
+                "BackgroundColor3": [
+                  12.0,
+                  12.0,
+                  10.0
+                ],
+                "BackgroundTransparency": 0.3,
+                "BorderSizePixel": 0,
+                "Visible": false
+              },
+              "Attributes": {
+                "HiddenOnLand": true
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      126.0,
+                      118.0,
+                      86.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                },
+                {
+                  "className": "Frame",
+                  "Name": "Fill",
+                  "Properties": {
+                    "BorderSizePixel": 0,
+                    "BackgroundColor3": [
+                      70.0,
+                      150.0,
+                      190.0
+                    ]
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Caption",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "Text": "КИСЛОРОД",
+                    "TextXAlignment": "Left",
+                    "TextSize": 12,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "ZIndex": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "AmmoPanel",
+          "Properties": {
+            "BackgroundColor3": [
+              18.0,
+              19.0,
+              15.0
+            ],
+            "BackgroundTransparency": 0.35,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "UIStroke",
+              "Name": "UIStroke",
+              "Properties": {
+                "Color": [
+                  126.0,
+                  118.0,
+                  86.0
+                ],
+                "Transparency": 0,
+                "ApplyStrokeMode": "Border",
+                "Thickness": 1
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "AmmoCaption",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "ПИСТОЛЕТ .45",
+                "TextXAlignment": "Left",
+                "TextSize": 12,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "AmmoLabel",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "7 / 7",
+                "TextXAlignment": "Left",
+                "TextSize": 36,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "FlashlightCaption",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "ФОНАРЬ",
+                "TextXAlignment": "Left",
+                "TextSize": 12,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "BatteryLabel",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Text": "100%",
+                "TextXAlignment": "Left",
+                "TextSize": 28,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "BatteryBar",
+              "Properties": {
+                "BackgroundColor3": [
+                  12.0,
+                  12.0,
+                  10.0
+                ],
+                "BackgroundTransparency": 0.3,
+                "BorderSizePixel": 0
+              },
+              "Attributes": {
+                "FlickerBelow": 20
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      126.0,
+                      118.0,
+                      86.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                },
+                {
+                  "className": "Frame",
+                  "Name": "Fill",
+                  "Properties": {
+                    "BorderSizePixel": 0,
+                    "BackgroundColor3": [
+                      216.0,
+                      176.0,
+                      60.0
+                    ]
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Caption",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "Text": "",
+                    "TextXAlignment": "Left",
+                    "TextSize": 12,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "ZIndex": 2
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "KeyHints",
+          "Properties": {
+            "BackgroundColor3": [
+              18.0,
+              19.0,
+              15.0
+            ],
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "UIListLayout",
+              "Name": "UIListLayout",
+              "Properties": {
+                "FillDirection": "Vertical",
+                "SortOrder": "LayoutOrder"
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Hint_1",
+              "Properties": {
+                "TextWrapped": false,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "[C] Ползти",
+                "TextXAlignment": "Left",
+                "TextSize": 14,
+                "BackgroundTransparency": 0.45,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 1,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Children": [
+                {
+                  "className": "UIPadding",
+                  "Name": "UIPadding"
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Hint_2",
+              "Properties": {
+                "TextWrapped": false,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "[F] Фонарь",
+                "TextXAlignment": "Left",
+                "TextSize": 14,
+                "BackgroundTransparency": 0.45,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 2,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Children": [
+                {
+                  "className": "UIPadding",
+                  "Name": "UIPadding"
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Hint_3",
+              "Properties": {
+                "TextWrapped": false,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "[M] Старая карта",
+                "TextXAlignment": "Left",
+                "TextSize": 14,
+                "BackgroundTransparency": 0.45,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 3,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Children": [
+                {
+                  "className": "UIPadding",
+                  "Name": "UIPadding"
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Hint_4",
+              "Properties": {
+                "TextWrapped": false,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "[G] Оставить метку на стене",
+                "TextXAlignment": "Left",
+                "TextSize": 14,
+                "BackgroundTransparency": 0.45,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 4,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Children": [
+                {
+                  "className": "UIPadding",
+                  "Name": "UIPadding"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "TextLabel",
+          "Name": "ObjectiveLabel",
+          "Properties": {
+            "TextWrapped": true,
+            "TextColor3": [
+              216.0,
+              198.0,
+              152.0
+            ],
+            "Text": "ЦЕЛЬ: откройте люк и спуститесь в туннель",
+            "TextXAlignment": "Left",
+            "TextSize": 17,
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          }
+        },
+        {
+          "className": "Frame",
+          "Name": "QuestRow",
+          "Properties": {
+            "BackgroundColor3": [
+              18.0,
+              19.0,
+              15.0
+            ],
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "UIListLayout",
+              "Name": "UIListLayout",
+              "Properties": {
+                "FillDirection": "Horizontal",
+                "SortOrder": "LayoutOrder"
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Slot_Map",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "КАРТА —",
+                "TextXAlignment": "Center",
+                "TextSize": 12,
+                "BackgroundTransparency": 0.4,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 1,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Attributes": {
+                "Owned": false
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Slot_Documents",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "ДОКУМЕНТЫ —",
+                "TextXAlignment": "Center",
+                "TextSize": 12,
+                "BackgroundTransparency": 0.4,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 2,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Attributes": {
+                "Owned": false
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Slot_C4",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "C4 —",
+                "TextXAlignment": "Center",
+                "TextSize": 12,
+                "BackgroundTransparency": 0.4,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 3,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Attributes": {
+                "Owned": false
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Slot_Notes",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "ЗАПИСКИ 0/3",
+                "TextXAlignment": "Center",
+                "TextSize": 12,
+                "BackgroundTransparency": 0.4,
+                "BorderSizePixel": 0,
+                "LayoutOrder": 4,
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ]
+              },
+              "Attributes": {
+                "Owned": false
+              }
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "Crosshair",
+          "Properties": {
+            "BackgroundColor3": [
+              216.0,
+              198.0,
+              152.0
+            ],
+            "BackgroundTransparency": 0.2,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "UICorner",
+              "Name": "UICorner"
+            }
+          ]
+        },
+        {
+          "className": "TextLabel",
+          "Name": "InteractHint",
+          "Properties": {
+            "TextWrapped": true,
+            "TextColor3": [
+              216.0,
+              198.0,
+              152.0
+            ],
+            "Text": "[E] Взаимодействовать",
+            "TextXAlignment": "Center",
+            "TextSize": 16,
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "Visible": false
+          }
+        },
+        {
+          "className": "TextLabel",
+          "Name": "SubtitleLabel",
+          "Properties": {
+            "TextWrapped": true,
+            "TextColor3": [
+              216.0,
+              198.0,
+              152.0
+            ],
+            "Text": "",
+            "TextXAlignment": "Center",
+            "TextSize": 18,
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0
+          }
+        },
+        {
+          "className": "TextLabel",
+          "Name": "EscapeTimerLabel",
+          "Properties": {
+            "TextWrapped": true,
+            "TextColor3": [
+              230.0,
+              40.0,
+              30.0
+            ],
+            "Text": "45.0",
+            "TextXAlignment": "Center",
+            "TextSize": 58,
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "Visible": false
+          },
+          "Attributes": {
+            "Format": "%.1f",
+            "Duration": 45
+          },
+          "Children": [
+            {
+              "className": "UIStroke",
+              "Name": "UIStroke",
+              "Properties": {
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Transparency": 0,
+                "ApplyStrokeMode": "Contextual",
+                "Thickness": 2
+              }
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "OldMapOverlay",
+          "Properties": {
+            "Visible": false,
+            "AnchorPoint": [
+              0.5,
+              0.5
+            ],
+            "BackgroundColor3": [
+              196.0,
+              170.0,
+              112.0
+            ],
+            "Rotation": -1.5,
+            "ZIndex": 20,
+            "BorderSizePixel": 0
+          },
+          "Attributes": {
+            "RequiresMap": true,
+            "TeamHasMap": false,
+            "ToggleKey": "M",
+            "Tags": [
+              "OldMapOverlay"
+            ]
+          },
+          "Children": [
+            {
+              "className": "UIAspectRatioConstraint",
+              "Name": "UIAspectRatioConstraint",
+              "Properties": {
+                "AspectRatio": 1.42
+              }
+            },
+            {
+              "className": "UIStroke",
+              "Name": "UIStroke",
+              "Properties": {
+                "Color": [
+                  96.0,
+                  70.0,
+                  40.0
+                ],
+                "Transparency": 0,
+                "ApplyStrokeMode": "Border",
+                "Thickness": 3
+              }
+            },
+            {
+              "className": "UIGradient",
+              "Name": "UIGradient",
+              "Properties": {
+                "Rotation": 35,
+                "Color": [
+                  [
+                    0,
+                    [
+                      255,
+                      255,
+                      255
+                    ]
+                  ],
+                  [
+                    1,
+                    [
+                      206,
+                      186,
+                      150
+                    ]
+                  ]
+                ]
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "EdgeBurn_1",
+              "Properties": {
+                "BackgroundColor3": [
+                  90.0,
+                  62.0,
+                  34.0
+                ],
+                "BackgroundTransparency": 0.72,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "EdgeBurn_2",
+              "Properties": {
+                "BackgroundColor3": [
+                  90.0,
+                  62.0,
+                  34.0
+                ],
+                "BackgroundTransparency": 0.72,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "EdgeBurn_3",
+              "Properties": {
+                "BackgroundColor3": [
+                  90.0,
+                  62.0,
+                  34.0
+                ],
+                "BackgroundTransparency": 0.72,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "EdgeBurn_4",
+              "Properties": {
+                "BackgroundColor3": [
+                  90.0,
+                  62.0,
+                  34.0
+                ],
+                "BackgroundTransparency": 0.72,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "Sheet",
+              "Properties": {
+                "BackgroundColor3": [
+                  196.0,
+                  170.0,
+                  112.0
+                ],
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "Frame",
+                  "Name": "TunnelScheme",
+                  "Properties": {
+                    "BorderSizePixel": 0,
+                    "BackgroundTransparency": 1
+                  },
+                  "Children": [
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C01_Entry_J1",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C02_J1_J5",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C03_J5_J4",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C04_J1_J2_Crawl",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.4,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": true,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C05_J2_Storage",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C06_Storage_J3",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C07_J3_J4",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C08_J3_Medbay_Crawl",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.4,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": true,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C09_J1_J6",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C10_J6_HQ_Crawl",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.4,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": true,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C11_J5_HQ",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C12_J6_Torture",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C13_J4_J7_LongDark",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C14_J4_J9_Crawl",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.4,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": true,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C15_J9_J10",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C16_J7_J10",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C17_J7_Deep",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C18_Deep_J12_EscapeCrawl",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.4,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": true,
+                        "Hidden": true,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C19_J12_J11_EscapeRun",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": true,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C20_J11_ExitTrue",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_C21_J11_ExitFalse",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": false
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_U01_SlopeDown",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          58.0,
+                          86.0,
+                          100.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": true
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_U02_SlopeUp",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundTransparency": 0.15,
+                        "BackgroundColor3": [
+                          58.0,
+                          86.0,
+                          100.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": false,
+                        "Hidden": false,
+                        "Flooded": true
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Line_U03_SecretCrawl",
+                      "Properties": {
+                        "Visible": false,
+                        "BackgroundTransparency": 0.4,
+                        "BackgroundColor3": [
+                          58.0,
+                          86.0,
+                          100.0
+                        ],
+                        "BorderSizePixel": 0
+                      },
+                      "Attributes": {
+                        "Crawl": true,
+                        "Hidden": true,
+                        "Flooded": true
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_N_Entry",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J1_Crossroad",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J2_NorthCorner",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J3_MedJunction",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J4_Crossroad",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J5_HQJunction",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J6_SouthJunction",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J7_DeepJunction",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J9_SouthCorner",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J10_WaterGate",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J11_FinalFork",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_J12_EscapeCorner",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_N_ExitTrue",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_N_ExitFalse",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "BackgroundTransparency": 0.1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_Room_HQ",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_Room_Storage",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_Room_Medbay",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_Room_Torture",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_Room_DeepSector",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_FloodedHall",
+                      "Properties": {
+                        "Visible": true,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Node_SecretAltarRoom",
+                      "Properties": {
+                        "Visible": false,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ],
+                        "BackgroundTransparency": 0.25,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              62.0,
+                              40.0,
+                              24.0
+                            ],
+                            "Thickness": 2
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label_HQ",
+                      "Properties": {
+                        "TextColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "ШТАБ",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label_Storage",
+                      "Properties": {
+                        "TextColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "СКЛАД",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label_Medbay",
+                      "Properties": {
+                        "TextColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "ЛАЗАРЕТ",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label_Torture",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "? ? ?",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label_Deep",
+                      "Properties": {
+                        "TextColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "ОПОРА",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label_Water",
+                      "Properties": {
+                        "TextColor3": [
+                          50.0,
+                          80.0,
+                          96.0
+                        ],
+                        "Text": "~ ВОДА ~",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Danger_1",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "✖",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TrapName": "Trap_Tripwire_1"
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Danger_2",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "✖",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TrapName": "Trap_Tripwire_2"
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Danger_3",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "☠",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TrapName": "Trap_PunjiPit_1"
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Danger_4",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "☠",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TrapName": "Trap_SpiderHole_1"
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Danger_5",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "☠",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TrapName": "Trap_SpiderHole_2"
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Danger_6",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "☠",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TrapName": "Trap_PunjiPit_2"
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "YouAreHere",
+                      "Properties": {
+                        "TextColor3": [
+                          170.0,
+                          36.0,
+                          30.0
+                        ],
+                        "Text": "● ВЫ ЗДЕСЬ",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      },
+                      "Attributes": {
+                        "TracksPlayer": true,
+                        "EnglishText": "YOU ARE HERE",
+                        "Tags": [
+                          "MapYouAreHere"
+                        ]
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "ExitTrue_Ring",
+                      "Properties": {
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UICorner",
+                          "Name": "UICorner"
+                        },
+                        {
+                          "className": "UIStroke",
+                          "Name": "UIStroke",
+                          "Properties": {
+                            "Color": [
+                              30.0,
+                              96.0,
+                              44.0
+                            ],
+                            "Thickness": 3
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "ExitTrue_Mark",
+                      "Properties": {
+                        "TextColor3": [
+                          30.0,
+                          96.0,
+                          44.0
+                        ],
+                        "Text": "ВЫХОД ✔",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "ExitFalse_Mark",
+                      "Properties": {
+                        "TextColor3": [
+                          96.0,
+                          20.0,
+                          18.0
+                        ],
+                        "Text": "✖ ЛОВУШКА",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Compass",
+                      "Properties": {
+                        "TextColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "С ↑",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Title",
+                      "Properties": {
+                        "TextColor3": [
+                          62.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "SO DO DIA DAO — CU CHI",
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundTransparency": 1,
+                        "TextScaled": true
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Stain_1",
+                      "Properties": {
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundColor3": [
+                          110.0,
+                          76.0,
+                          40.0
+                        ],
+                        "BackgroundTransparency": 0.82,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UICorner",
+                          "Name": "UICorner"
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Stain_2",
+                      "Properties": {
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundColor3": [
+                          110.0,
+                          76.0,
+                          40.0
+                        ],
+                        "BackgroundTransparency": 0.82,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UICorner",
+                          "Name": "UICorner"
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Stain_3",
+                      "Properties": {
+                        "AnchorPoint": [
+                          0.5,
+                          0.5
+                        ],
+                        "BackgroundColor3": [
+                          110.0,
+                          76.0,
+                          40.0
+                        ],
+                        "BackgroundTransparency": 0.82,
+                        "BorderSizePixel": 0
+                      },
+                      "Children": [
+                        {
+                          "className": "UICorner",
+                          "Name": "UICorner"
+                        }
+                      ]
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Fold_V",
+                      "Properties": {
+                        "BackgroundColor3": [
+                          96.0,
+                          70.0,
+                          40.0
+                        ],
+                        "BackgroundTransparency": 0.6,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "Frame",
+                      "Name": "Fold_H",
+                      "Properties": {
+                        "BackgroundColor3": [
+                          96.0,
+                          70.0,
+                          40.0
+                        ],
+                        "BackgroundTransparency": 0.6,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "CloseHint",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  62.0,
+                  40.0,
+                  24.0
+                ],
+                "Text": "[M] закрыть карту",
+                "TextXAlignment": "Center",
+                "TextSize": 14,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "WallMarkWheel",
+          "Properties": {
+            "Visible": false,
+            "AnchorPoint": [
+              0.5,
+              1.0
+            ],
+            "BackgroundTransparency": 0.25,
+            "BackgroundColor3": [
+              18.0,
+              19.0,
+              15.0
+            ],
+            "ZIndex": 15,
+            "BorderSizePixel": 0
+          },
+          "Attributes": {
+            "Selected": "Arrow",
+            "ToggleKey": "G"
+          },
+          "Children": [
+            {
+              "className": "UIStroke",
+              "Name": "UIStroke",
+              "Properties": {
+                "Color": [
+                  126.0,
+                  118.0,
+                  86.0
+                ],
+                "Transparency": 0,
+                "ApplyStrokeMode": "Border",
+                "Thickness": 1
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Title",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "МЕТКА НА СТЕНЕ",
+                "TextXAlignment": "Left",
+                "TextSize": 12,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Counter",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "МЕТОК: 12/12",
+                "TextXAlignment": "Right",
+                "TextSize": 12,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "Buttons",
+              "Properties": {
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ],
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIListLayout",
+                  "Name": "UIListLayout",
+                  "Properties": {
+                    "FillDirection": "Horizontal",
+                    "SortOrder": "LayoutOrder"
+                  }
+                },
+                {
+                  "className": "TextButton",
+                  "Name": "Mark_Arrow",
+                  "Properties": {
+                    "LayoutOrder": 1,
+                    "TextColor3": [
+                      216.0,
+                      198.0,
+                      152.0
+                    ],
+                    "Text": "➔",
+                    "TextSize": 34,
+                    "BackgroundColor3": [
+                      86.0,
+                      90.0,
+                      54.0
+                    ],
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "MarkType": "Arrow",
+                    "Hotkey": 1
+                  },
+                  "Children": [
+                    {
+                      "className": "UIStroke",
+                      "Name": "UIStroke",
+                      "Properties": {
+                        "Color": [
+                          126.0,
+                          118.0,
+                          86.0
+                        ],
+                        "Transparency": 0,
+                        "ApplyStrokeMode": "Border",
+                        "Thickness": 1
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Caption",
+                      "Properties": {
+                        "TextWrapped": false,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Стрелка",
+                        "TextXAlignment": "Center",
+                        "TextSize": 10,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "HotkeyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "1",
+                        "TextXAlignment": "Left",
+                        "TextSize": 11,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "TextButton",
+                  "Name": "Mark_Cross",
+                  "Properties": {
+                    "LayoutOrder": 2,
+                    "TextColor3": [
+                      216.0,
+                      198.0,
+                      152.0
+                    ],
+                    "Text": "✖",
+                    "TextSize": 34,
+                    "BackgroundColor3": [
+                      40.0,
+                      42.0,
+                      32.0
+                    ],
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "MarkType": "Cross",
+                    "Hotkey": 2
+                  },
+                  "Children": [
+                    {
+                      "className": "UIStroke",
+                      "Name": "UIStroke",
+                      "Properties": {
+                        "Color": [
+                          126.0,
+                          118.0,
+                          86.0
+                        ],
+                        "Transparency": 0,
+                        "ApplyStrokeMode": "Border",
+                        "Thickness": 1
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Caption",
+                      "Properties": {
+                        "TextWrapped": false,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Опасность",
+                        "TextXAlignment": "Center",
+                        "TextSize": 10,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "HotkeyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "2",
+                        "TextXAlignment": "Left",
+                        "TextSize": 11,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "TextButton",
+                  "Name": "Mark_Skull",
+                  "Properties": {
+                    "LayoutOrder": 3,
+                    "TextColor3": [
+                      216.0,
+                      198.0,
+                      152.0
+                    ],
+                    "Text": "☠",
+                    "TextSize": 34,
+                    "BackgroundColor3": [
+                      40.0,
+                      42.0,
+                      32.0
+                    ],
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "MarkType": "Skull",
+                    "Hotkey": 3
+                  },
+                  "Children": [
+                    {
+                      "className": "UIStroke",
+                      "Name": "UIStroke",
+                      "Properties": {
+                        "Color": [
+                          126.0,
+                          118.0,
+                          86.0
+                        ],
+                        "Transparency": 0,
+                        "ApplyStrokeMode": "Border",
+                        "Thickness": 1
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Caption",
+                      "Properties": {
+                        "TextWrapped": false,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Череп",
+                        "TextXAlignment": "Center",
+                        "TextSize": 10,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "HotkeyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "3",
+                        "TextXAlignment": "Left",
+                        "TextSize": 11,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "TextButton",
+                  "Name": "Mark_Safe",
+                  "Properties": {
+                    "LayoutOrder": 4,
+                    "TextColor3": [
+                      216.0,
+                      198.0,
+                      152.0
+                    ],
+                    "Text": "✔",
+                    "TextSize": 34,
+                    "BackgroundColor3": [
+                      40.0,
+                      42.0,
+                      32.0
+                    ],
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "MarkType": "Safe",
+                    "Hotkey": 4
+                  },
+                  "Children": [
+                    {
+                      "className": "UIStroke",
+                      "Name": "UIStroke",
+                      "Properties": {
+                        "Color": [
+                          126.0,
+                          118.0,
+                          86.0
+                        ],
+                        "Transparency": 0,
+                        "ApplyStrokeMode": "Border",
+                        "Thickness": 1
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "Caption",
+                      "Properties": {
+                        "TextWrapped": false,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Проверено",
+                        "TextXAlignment": "Center",
+                        "TextSize": 10,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "HotkeyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "4",
+                        "TextXAlignment": "Left",
+                        "TextSize": 11,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Frame",
+          "Name": "JumpscareOverlay",
+          "Properties": {
+            "Visible": false,
+            "BackgroundTransparency": 0,
+            "BackgroundColor3": [
+              22.0,
+              22.0,
+              22.0
+            ],
+            "ZIndex": 50,
+            "BorderSizePixel": 0
+          },
+          "Attributes": {
+            "ScareCount": 5,
+            "DefaultDuration": 1.2,
+            "Tags": [
+              "JumpscareOverlay"
+            ]
+          },
+          "Children": [
+            {
+              "className": "ImageLabel",
+              "Name": "ScareImage",
+              "Properties": {
+                "ScaleType": "Crop",
+                "ZIndex": 51,
+                "BackgroundTransparency": 1
+              }
+            },
+            {
+              "className": "ImageLabel",
+              "Name": "StaticNoise",
+              "Properties": {
+                "ImageTransparency": 0.7,
+                "ScaleType": "Tile",
+                "ZIndex": 52,
+                "BackgroundTransparency": 1
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "FlashWhite",
+              "Properties": {
+                "BackgroundTransparency": 1,
+                "BackgroundColor3": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "ZIndex": 53,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "FlashRed",
+              "Properties": {
+                "BackgroundTransparency": 1,
+                "BackgroundColor3": [
+                  200.0,
+                  20.0,
+                  16.0
+                ],
+                "ZIndex": 54,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Placeholder",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  200.0,
+                  30.0,
+                  24.0
+                ],
+                "Text": "[ SCARE IMAGE 1–5 ]",
+                "TextXAlignment": "Center",
+                "TextSize": 34,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0,
+                "ZIndex": 55
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "className": "ScreenGui",
+      "Name": "LobbyUI",
+      "Properties": {
+        "DisplayOrder": 20,
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": "Sibling"
+      },
+      "Attributes": {
+        "Mode": "Friends",
+        "MaxPlayers": 4,
+        "Tags": [
+          "HorrorGui"
+        ]
+      },
+      "Children": [
+        {
+          "className": "Frame",
+          "Name": "MainPanel",
+          "Properties": {
+            "AnchorPoint": [
+              0.0,
+              0.5
+            ],
+            "BackgroundColor3": [
+              18.0,
+              19.0,
+              15.0
+            ],
+            "BackgroundTransparency": 0.12,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "UIStroke",
+              "Name": "UIStroke",
+              "Properties": {
+                "Color": [
+                  126.0,
+                  118.0,
+                  86.0
+                ],
+                "Transparency": 0,
+                "ApplyStrokeMode": "Border",
+                "Thickness": 1
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Title",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "TUNNEL RATS",
+                "TextXAlignment": "Left",
+                "TextSize": 34,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "Subtitle",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "КУТИ, 1967 — КООПЕРАТИВ ДО 4 ИГРОКОВ",
+                "TextXAlignment": "Left",
+                "TextSize": 12,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "Divider",
+              "Properties": {
+                "BackgroundColor3": [
+                  126.0,
+                  118.0,
+                  86.0
+                ],
+                "BackgroundTransparency": 0.3,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "PlayerList",
+              "Properties": {
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ],
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIListLayout",
+                  "Name": "UIListLayout",
+                  "Properties": {
+                    "FillDirection": "Vertical",
+                    "SortOrder": "LayoutOrder"
+                  }
+                },
+                {
+                  "className": "Frame",
+                  "Name": "PlayerSlot_1",
+                  "Properties": {
+                    "LayoutOrder": 1,
+                    "BackgroundColor3": [
+                      34.0,
+                      36.0,
+                      28.0
+                    ],
+                    "BackgroundTransparency": 0.2,
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "SlotIndex": 1,
+                    "UserId": 0,
+                    "Ready": false
+                  },
+                  "Children": [
+                    {
+                      "className": "TextLabel",
+                      "Name": "Index",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          216.0,
+                          176.0,
+                          60.0
+                        ],
+                        "Text": "1",
+                        "TextXAlignment": "Left",
+                        "TextSize": 24,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "NameLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          216.0,
+                          198.0,
+                          152.0
+                        ],
+                        "Text": "Вы",
+                        "TextXAlignment": "Left",
+                        "TextSize": 16,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "ReadyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          190.0,
+                          80.0,
+                          60.0
+                        ],
+                        "Text": "НЕ ГОТОВ",
+                        "TextXAlignment": "Right",
+                        "TextSize": 12,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "Frame",
+                  "Name": "PlayerSlot_2",
+                  "Properties": {
+                    "LayoutOrder": 2,
+                    "BackgroundColor3": [
+                      34.0,
+                      36.0,
+                      28.0
+                    ],
+                    "BackgroundTransparency": 0.2,
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "SlotIndex": 2,
+                    "UserId": 0,
+                    "Ready": false
+                  },
+                  "Children": [
+                    {
+                      "className": "TextLabel",
+                      "Name": "Index",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          216.0,
+                          176.0,
+                          60.0
+                        ],
+                        "Text": "2",
+                        "TextXAlignment": "Left",
+                        "TextSize": 24,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "NameLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Ожидание игрока…",
+                        "TextXAlignment": "Left",
+                        "TextSize": 16,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "ReadyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          190.0,
+                          80.0,
+                          60.0
+                        ],
+                        "Text": "НЕ ГОТОВ",
+                        "TextXAlignment": "Right",
+                        "TextSize": 12,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "Frame",
+                  "Name": "PlayerSlot_3",
+                  "Properties": {
+                    "LayoutOrder": 3,
+                    "BackgroundColor3": [
+                      34.0,
+                      36.0,
+                      28.0
+                    ],
+                    "BackgroundTransparency": 0.2,
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "SlotIndex": 3,
+                    "UserId": 0,
+                    "Ready": false
+                  },
+                  "Children": [
+                    {
+                      "className": "TextLabel",
+                      "Name": "Index",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          216.0,
+                          176.0,
+                          60.0
+                        ],
+                        "Text": "3",
+                        "TextXAlignment": "Left",
+                        "TextSize": 24,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "NameLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Ожидание игрока…",
+                        "TextXAlignment": "Left",
+                        "TextSize": 16,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "ReadyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          190.0,
+                          80.0,
+                          60.0
+                        ],
+                        "Text": "НЕ ГОТОВ",
+                        "TextXAlignment": "Right",
+                        "TextSize": 12,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "Frame",
+                  "Name": "PlayerSlot_4",
+                  "Properties": {
+                    "LayoutOrder": 4,
+                    "BackgroundColor3": [
+                      34.0,
+                      36.0,
+                      28.0
+                    ],
+                    "BackgroundTransparency": 0.2,
+                    "BorderSizePixel": 0
+                  },
+                  "Attributes": {
+                    "SlotIndex": 4,
+                    "UserId": 0,
+                    "Ready": false
+                  },
+                  "Children": [
+                    {
+                      "className": "TextLabel",
+                      "Name": "Index",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          216.0,
+                          176.0,
+                          60.0
+                        ],
+                        "Text": "4",
+                        "TextXAlignment": "Left",
+                        "TextSize": 24,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "NameLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          152.0,
+                          140.0,
+                          98.0
+                        ],
+                        "Text": "Ожидание игрока…",
+                        "TextXAlignment": "Left",
+                        "TextSize": 16,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    },
+                    {
+                      "className": "TextLabel",
+                      "Name": "ReadyLabel",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          190.0,
+                          80.0,
+                          60.0
+                        ],
+                        "Text": "НЕ ГОТОВ",
+                        "TextXAlignment": "Right",
+                        "TextSize": 12,
+                        "BackgroundTransparency": 1,
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "ModeCaption",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "РЕЖИМ ИГРЫ",
+                "TextXAlignment": "Left",
+                "TextSize": 12,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "ModeToggle",
+              "Properties": {
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ],
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              },
+              "Attributes": {
+                "Selected": "Friends"
+              },
+              "Children": [
+                {
+                  "className": "TextButton",
+                  "Name": "FriendsButton",
+                  "Properties": {
+                    "TextColor3": [
+                      216.0,
+                      198.0,
+                      152.0
+                    ],
+                    "Text": "ДРУЗЬЯ",
+                    "AutoButtonColor": true,
+                    "TextSize": 16,
+                    "BackgroundColor3": [
+                      86.0,
+                      90.0,
+                      54.0
+                    ],
+                    "BorderSizePixel": 0
+                  },
+                  "Children": [
+                    {
+                      "className": "UIStroke",
+                      "Name": "UIStroke",
+                      "Properties": {
+                        "Color": [
+                          126.0,
+                          118.0,
+                          86.0
+                        ],
+                        "Transparency": 0,
+                        "ApplyStrokeMode": "Border",
+                        "Thickness": 1
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "TextButton",
+                  "Name": "PublicButton",
+                  "Properties": {
+                    "TextColor3": [
+                      216.0,
+                      198.0,
+                      152.0
+                    ],
+                    "Text": "ПУБЛИЧНЫЙ",
+                    "AutoButtonColor": true,
+                    "TextSize": 16,
+                    "BackgroundColor3": [
+                      40.0,
+                      42.0,
+                      32.0
+                    ],
+                    "BorderSizePixel": 0
+                  },
+                  "Children": [
+                    {
+                      "className": "UIStroke",
+                      "Name": "UIStroke",
+                      "Properties": {
+                        "Color": [
+                          126.0,
+                          118.0,
+                          86.0
+                        ],
+                        "Transparency": 0,
+                        "ApplyStrokeMode": "Border",
+                        "Thickness": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "className": "TextButton",
+              "Name": "ReadyButton",
+              "Properties": {
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "ГОТОВ",
+                "AutoButtonColor": true,
+                "TextSize": 26,
+                "BackgroundColor3": [
+                  64.0,
+                  110.0,
+                  54.0
+                ],
+                "BorderSizePixel": 0
+              },
+              "Attributes": {
+                "Ready": false
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      126.0,
+                      118.0,
+                      86.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "StatusLabel",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "Игроков: 1/4 — ждём готовности",
+                "TextXAlignment": "Left",
+                "TextSize": 14,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "EndingsLabel",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Text": "Открыто концовок: 0/5",
+                "TextXAlignment": "Left",
+                "TextSize": 14,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "className": "ScreenGui",
+      "Name": "EndingScreenUI",
+      "Properties": {
+        "Enabled": false,
+        "DisplayOrder": 100,
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": "Sibling"
+      },
+      "Attributes": {
+        "Tags": [
+          "HorrorGui"
+        ]
+      },
+      "Children": [
+        {
+          "className": "Frame",
+          "Name": "Background",
+          "Properties": {
+            "BackgroundColor3": [
+              6.0,
+              6.0,
+              5.0
+            ],
+            "BackgroundTransparency": 0.04,
+            "BorderSizePixel": 0
+          },
+          "Children": [
+            {
+              "className": "TextLabel",
+              "Name": "EndingIndexLabel",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  152.0,
+                  140.0,
+                  98.0
+                ],
+                "Text": "КОНЦОВКА 1 / 5",
+                "TextXAlignment": "Center",
+                "TextSize": 18,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "EndingTitle",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "ЭВАКУАЦИЯ",
+                "TextXAlignment": "Center",
+                "TextSize": 68,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "Divider",
+              "Properties": {
+                "BackgroundColor3": [
+                  126.0,
+                  118.0,
+                  86.0
+                ],
+                "BackgroundTransparency": 0.2,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "TextLabel",
+              "Name": "EndingDescription",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "Вы нашли документы, выбрались через настоящий выход и дождались вертолёта. Все выжившие улетают вместе.",
+                "TextXAlignment": "Center",
+                "TextSize": 20,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            },
+            {
+              "className": "Frame",
+              "Name": "StatsFrame",
+              "Properties": {
+                "BackgroundColor3": [
+                  18.0,
+                  19.0,
+                  15.0
+                ],
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              },
+              "Children": [
+                {
+                  "className": "UIListLayout",
+                  "Name": "UIListLayout",
+                  "Properties": {
+                    "SortOrder": "LayoutOrder",
+                    "FillDirection": "Horizontal",
+                    "HorizontalAlignment": "Center"
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Stat_Survivors",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      152.0,
+                      140.0,
+                      98.0
+                    ],
+                    "Text": "Выжило: 0/4",
+                    "TextXAlignment": "Center",
+                    "TextSize": 15,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "LayoutOrder": 1
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Stat_Time",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      152.0,
+                      140.0,
+                      98.0
+                    ],
+                    "Text": "Время: 00:00",
+                    "TextXAlignment": "Center",
+                    "TextSize": 15,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "LayoutOrder": 2
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "Stat_Marks",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      152.0,
+                      140.0,
+                      98.0
+                    ],
+                    "Text": "Меток: 0",
+                    "TextXAlignment": "Center",
+                    "TextSize": 15,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0,
+                    "LayoutOrder": 3
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Frame",
+              "Name": "BadgeNotice",
+              "Properties": {
+                "BackgroundColor3": [
+                  34.0,
+                  36.0,
+                  28.0
+                ],
+                "BackgroundTransparency": 0.2,
+                "BorderSizePixel": 0,
+                "Visible": false
+              },
+              "Attributes": {
+                "BadgeId": 0,
+                "AwardOnShow": true,
+                "Tags": [
+                  "BadgePlaceholder"
+                ]
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      216.0,
+                      176.0,
+                      60.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                },
+                {
+                  "className": "ImageLabel",
+                  "Name": "BadgeIcon",
+                  "Properties": {
+                    "BackgroundColor3": [
+                      216.0,
+                      176.0,
+                      60.0
+                    ],
+                    "BackgroundTransparency": 0.6,
+                    "BorderSizePixel": 0
+                  }
+                },
+                {
+                  "className": "TextLabel",
+                  "Name": "BadgeLabel",
+                  "Properties": {
+                    "TextWrapped": true,
+                    "TextColor3": [
+                      216.0,
+                      176.0,
+                      60.0
+                    ],
+                    "Text": "Значок получен: Эвакуация",
+                    "TextXAlignment": "Left",
+                    "TextSize": 15,
+                    "BackgroundTransparency": 1,
+                    "BorderSizePixel": 0
+                  }
+                }
+              ]
+            },
+            {
+              "className": "TextButton",
+              "Name": "ReturnToLobbyButton",
+              "Properties": {
+                "TextColor3": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Text": "ВЕРНУТЬСЯ В ЛОББИ",
+                "AutoButtonColor": true,
+                "TextSize": 20,
+                "BackgroundColor3": [
+                  86.0,
+                  90.0,
+                  54.0
+                ],
+                "BorderSizePixel": 0
+              },
+              "Attributes": {
+                "Action": "ReturnToLobby"
+              },
+              "Children": [
+                {
+                  "className": "UIStroke",
+                  "Name": "UIStroke",
+                  "Properties": {
+                    "Color": [
+                      126.0,
+                      118.0,
+                      86.0
+                    ],
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "Border",
+                    "Thickness": 1
+                  }
+                }
+              ]
+            },
+            {
+              "className": "TextLabel",
+              "Name": "ProgressLabel",
+              "Properties": {
+                "TextWrapped": true,
+                "TextColor3": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Text": "Открыто концовок: 1/5",
+                "TextXAlignment": "Center",
+                "TextSize": 15,
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0
+              }
+            }
+          ]
+        },
+        {
+          "className": "Folder",
+          "Name": "EndingsData",
+          "Children": [
+            {
+              "className": "Configuration",
+              "Name": "Ending_1",
+              "Attributes": {
+                "Key": "Extraction",
+                "BadgeId": 0,
+                "Description": "Вы нашли документы, выбрались через настоящий выход и дождались вертолёта. Все выжившие улетают вместе.",
+                "EndingId": 1,
+                "Title": "Эвакуация",
+                "Tags": [
+                  "EndingData"
+                ]
+              }
+            },
+            {
+              "className": "Configuration",
+              "Name": "Ending_2",
+              "Attributes": {
+                "Key": "BuryTheTunnels",
+                "BadgeId": 0,
+                "Description": "C4 заложен на несущей опоре. 45 секунд — и туннели Кути перестали существовать.",
+                "EndingId": 2,
+                "Title": "Похоронить туннели",
+                "Tags": [
+                  "EndingData"
+                ]
+              }
+            },
+            {
+              "className": "Configuration",
+              "Name": "Ending_3",
+              "Attributes": {
+                "Key": "BreakTheCurse",
+                "BadgeId": 0,
+                "Description": "Три записки ритуала привели к алтарю. Выстрел в проклятое сердце — и тварь исчезла навсегда.",
+                "EndingId": 3,
+                "Title": "Снять проклятие",
+                "Tags": [
+                  "EndingData"
+                ]
+              }
+            },
+            {
+              "className": "Configuration",
+              "Name": "Ending_4",
+              "Attributes": {
+                "Key": "Betrayal",
+                "BadgeId": 0,
+                "Description": "Ты улетел немедленно. Напарники остались внизу, и рация ещё долго хрипела их голосами.",
+                "EndingId": 4,
+                "Title": "Предательство",
+                "Tags": [
+                  "EndingData"
+                ]
+              }
+            },
+            {
+              "className": "Configuration",
+              "Name": "Ending_5",
+              "Attributes": {
+                "Key": "FalseExit",
+                "BadgeId": 0,
+                "Description": "Свет в конце туннеля оказался приманкой. Наверху вас уже ждали.",
+                "EndingId": 5,
+                "Title": "Ложный выход",
+                "Tags": [
+                  "EndingData"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

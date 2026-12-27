@@ -1,0 +1,133 @@
+{
+  "className": "Lighting",
+  "Name": "Lighting",
+  "Properties": {
+    "GeographicLatitude": 11,
+    "Brightness": 0.55,
+    "Ambient": [
+      7.0,
+      9.0,
+      11.0
+    ],
+    "OutdoorAmbient": [
+      16.0,
+      22.0,
+      28.0
+    ],
+    "ColorShift_Top": [
+      40.0,
+      52.0,
+      70.0
+    ],
+    "ColorShift_Bottom": [
+      6.0,
+      8.0,
+      6.0
+    ],
+    "EnvironmentDiffuseScale": 0.12,
+    "EnvironmentSpecularScale": 0.08,
+    "ExposureCompensation": -0.45,
+    "GlobalShadows": true,
+    "ShadowSoftness": 0.35,
+    "FogColor": [
+      10.0,
+      14.0,
+      12.0
+    ],
+    "FogStart": 0,
+    "FogEnd": 140
+  },
+  "Attributes": {
+    "TunnelAmbientG": 4,
+    "HorrorPreset": "NightJungle",
+    "TunnelAmbientB": 5,
+    "TunnelAmbientR": 4
+  },
+  "Children": [
+    {
+      "className": "Atmosphere",
+      "Name": "HorrorAtmosphere",
+      "Properties": {
+        "Density": 0.52,
+        "Haze": 2.6,
+        "Color": [
+          24.0,
+          32.0,
+          30.0
+        ],
+        "Decay": [
+          8.0,
+          12.0,
+          10.0
+        ],
+        "Glare": 0,
+        "Offset": 0.08
+      }
+    },
+    {
+      "className": "Sky",
+      "Name": "NightSky",
+      "Properties": {
+        "StarCount": 1800,
+        "SunAngularSize": 0,
+        "CelestialBodiesShown": true,
+        "MoonAngularSize": 9
+      }
+    },
+    {
+      "className": "ColorCorrectionEffect",
+      "Name": "HorrorColorCorrection",
+      "Properties": {
+        "Contrast": 0.22,
+        "TintColor": [
+          214.0,
+          226.0,
+          208.0
+        ],
+        "Brightness": -0.04,
+        "Saturation": -0.38
+      }
+    },
+    {
+      "className": "ColorCorrectionEffect",
+      "Name": "UnderwaterColorCorrection",
+      "Properties": {
+        "Enabled": false,
+        "Contrast": 0.1,
+        "TintColor": [
+          96.0,
+          150.0,
+          140.0
+        ],
+        "Brightness": -0.1,
+        "Saturation": -0.2
+      }
+    },
+    {
+      "className": "BloomEffect",
+      "Name": "HorrorBloom",
+      "Properties": {
+        "Threshold": 1.6,
+        "Intensity": 0.35,
+        "Size": 18
+      }
+    },
+    {
+      "className": "BlurEffect",
+      "Name": "HorrorBlur",
+      "Properties": {
+        "Size": 0
+      }
+    },
+    {
+      "className": "DepthOfFieldEffect",
+      "Name": "HorrorDepthOfField",
+      "Properties": {
+        "FarIntensity": 0.28,
+        "InFocusRadius": 22,
+        "FocusDistance": 16,
+        "NearIntensity": 0.08
+      }
+    }
+  ]
+}

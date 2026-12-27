@@ -1,0 +1,3744 @@
+{
+  "className": "Folder",
+  "Name": "Assets",
+  "Children": [
+    {
+      "className": "Folder",
+      "Name": "WallMarks",
+      "Children": [
+        {
+          "className": "Part",
+          "Name": "WallMarkTemplate",
+          "Properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2.4,
+              0.05
+            ],
+            "CFrame": [
+              -163.0,
+              3.5,
+              -62.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "Color": [
+              228.0,
+              226.0,
+              216.0
+            ],
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "Transparency": 1,
+            "CanQuery": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "Attributes": {
+            "MarkType": "Arrow",
+            "IsTemplate": true,
+            "OwnerUserId": 0,
+            "Tags": [
+              "WallMark"
+            ]
+          },
+          "Children": [
+            {
+              "className": "SurfaceGui",
+              "Name": "MarkGui",
+              "Properties": {
+                "LightInfluence": 1,
+                "SizingMode": "PixelsPerStud",
+                "Face": "Front",
+                "PixelsPerStud": 50
+              },
+              "Children": [
+                {
+                  "className": "TextLabel",
+                  "Name": "Symbol",
+                  "Properties": {
+                    "BackgroundTransparency": 1,
+                    "TextColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "TextTransparency": 0.1,
+                    "Text": "➔",
+                    "TextScaled": true
+                  }
+                },
+                {
+                  "className": "ImageLabel",
+                  "Name": "Icon",
+                  "Properties": {
+                    "ImageColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "Visible": false,
+                    "BackgroundTransparency": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Part",
+          "Name": "WallMark_Cross",
+          "Properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2.4,
+              0.05
+            ],
+            "CFrame": [
+              -160.0,
+              3.5,
+              -62.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "Color": [
+              228.0,
+              226.0,
+              216.0
+            ],
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "Transparency": 1,
+            "CanQuery": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "Attributes": {
+            "MarkType": "Cross",
+            "IsTemplate": true,
+            "OwnerUserId": 0,
+            "Tags": [
+              "WallMark"
+            ]
+          },
+          "Children": [
+            {
+              "className": "SurfaceGui",
+              "Name": "MarkGui",
+              "Properties": {
+                "LightInfluence": 1,
+                "SizingMode": "PixelsPerStud",
+                "Face": "Front",
+                "PixelsPerStud": 50
+              },
+              "Children": [
+                {
+                  "className": "TextLabel",
+                  "Name": "Symbol",
+                  "Properties": {
+                    "BackgroundTransparency": 1,
+                    "TextColor3": [
+                      170.0,
+                      36.0,
+                      30.0
+                    ],
+                    "TextTransparency": 0.1,
+                    "Text": "✖",
+                    "TextScaled": true
+                  }
+                },
+                {
+                  "className": "ImageLabel",
+                  "Name": "Icon",
+                  "Properties": {
+                    "ImageColor3": [
+                      170.0,
+                      36.0,
+                      30.0
+                    ],
+                    "Visible": false,
+                    "BackgroundTransparency": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Part",
+          "Name": "WallMark_Skull",
+          "Properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2.4,
+              0.05
+            ],
+            "CFrame": [
+              -157.0,
+              3.5,
+              -62.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "Color": [
+              228.0,
+              226.0,
+              216.0
+            ],
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "Transparency": 1,
+            "CanQuery": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "Attributes": {
+            "MarkType": "Skull",
+            "IsTemplate": true,
+            "OwnerUserId": 0,
+            "Tags": [
+              "WallMark"
+            ]
+          },
+          "Children": [
+            {
+              "className": "SurfaceGui",
+              "Name": "MarkGui",
+              "Properties": {
+                "LightInfluence": 1,
+                "SizingMode": "PixelsPerStud",
+                "Face": "Front",
+                "PixelsPerStud": 50
+              },
+              "Children": [
+                {
+                  "className": "TextLabel",
+                  "Name": "Symbol",
+                  "Properties": {
+                    "BackgroundTransparency": 1,
+                    "TextColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "TextTransparency": 0.1,
+                    "Text": "☠",
+                    "TextScaled": true
+                  }
+                },
+                {
+                  "className": "ImageLabel",
+                  "Name": "Icon",
+                  "Properties": {
+                    "ImageColor3": [
+                      228.0,
+                      226.0,
+                      216.0
+                    ],
+                    "Visible": false,
+                    "BackgroundTransparency": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Part",
+          "Name": "WallMark_Safe",
+          "Properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2.4,
+              0.05
+            ],
+            "CFrame": [
+              -154.0,
+              3.5,
+              -62.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "Color": [
+              228.0,
+              226.0,
+              216.0
+            ],
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "Transparency": 1,
+            "CanQuery": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "Attributes": {
+            "MarkType": "Safe",
+            "IsTemplate": true,
+            "OwnerUserId": 0,
+            "Tags": [
+              "WallMark"
+            ]
+          },
+          "Children": [
+            {
+              "className": "SurfaceGui",
+              "Name": "MarkGui",
+              "Properties": {
+                "LightInfluence": 1,
+                "SizingMode": "PixelsPerStud",
+                "Face": "Front",
+                "PixelsPerStud": 50
+              },
+              "Children": [
+                {
+                  "className": "TextLabel",
+                  "Name": "Symbol",
+                  "Properties": {
+                    "BackgroundTransparency": 1,
+                    "TextColor3": [
+                      70.0,
+                      150.0,
+                      70.0
+                    ],
+                    "TextTransparency": 0.1,
+                    "Text": "✔",
+                    "TextScaled": true
+                  }
+                },
+                {
+                  "className": "ImageLabel",
+                  "Name": "Icon",
+                  "Properties": {
+                    "ImageColor3": [
+                      70.0,
+                      150.0,
+                      70.0
+                    ],
+                    "Visible": false,
+                    "BackgroundTransparency": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Part",
+          "Name": "WallMark_Exit",
+          "Properties": {
+            "Anchored": true,
+            "Size": [
+              2.4,
+              2.4,
+              0.05
+            ],
+            "CFrame": [
+              -151.0,
+              3.5,
+              -62.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ],
+            "Color": [
+              228.0,
+              226.0,
+              216.0
+            ],
+            "Material": "SmoothPlastic",
+            "CanCollide": false,
+            "Transparency": 1,
+            "CanQuery": false,
+            "CanTouch": false,
+            "CastShadow": false
+          },
+          "Attributes": {
+            "MarkType": "Exit",
+            "IsTemplate": true,
+            "OwnerUserId": 0,
+            "Tags": [
+              "WallMark"
+            ]
+          },
+          "Children": [
+            {
+              "className": "SurfaceGui",
+              "Name": "MarkGui",
+              "Properties": {
+                "LightInfluence": 1,
+                "SizingMode": "PixelsPerStud",
+                "Face": "Front",
+                "PixelsPerStud": 50
+              },
+              "Children": [
+                {
+                  "className": "TextLabel",
+                  "Name": "Symbol",
+                  "Properties": {
+                    "BackgroundTransparency": 1,
+                    "TextColor3": [
+                      216.0,
+                      176.0,
+                      60.0
+                    ],
+                    "TextTransparency": 0.1,
+                    "Text": "EXIT",
+                    "TextScaled": true
+                  }
+                },
+                {
+                  "className": "ImageLabel",
+                  "Name": "Icon",
+                  "Properties": {
+                    "ImageColor3": [
+                      216.0,
+                      176.0,
+                      60.0
+                    ],
+                    "Visible": false,
+                    "BackgroundTransparency": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "ModuleScript",
+          "Name": "WallMarkUtil",
+          "Properties": {
+            "Source": "-- WallMarkUtil — постановка метки ровно по нормали поверхности (после Raycast).\nlocal WallMarkUtil = {}\n\n-- CFrame плашки: грань Front (-Z) смотрит ОТ стены, плашка отодвинута на offset.\nfunction WallMarkUtil.GetMarkCFrame(hitPosition, hitNormal, offset)\n\toffset = offset or 0.03\n\tlocal pos = hitPosition + hitNormal * offset\n\tlocal up = Vector3.new(0, 1, 0)\n\tif math.abs(hitNormal.Y) > 0.95 then\n\t\tup = Vector3.new(0, 0, -1) -- пол / потолок\n\tend\n\treturn CFrame.lookAt(pos, pos + hitNormal, up)\nend\n\n-- Сервер: клонирует шаблон, ставит по результату Raycast и возвращает метку.\nfunction WallMarkUtil.PlaceMark(template, raycastResult, markType, symbol, parent, ownerUserId)\n\tlocal mark = template:Clone()\n\tmark.Name = \"WallMark_\" .. markType\n\tmark.CFrame = WallMarkUtil.GetMarkCFrame(raycastResult.Position, raycastResult.Normal)\n\tmark:SetAttribute(\"MarkType\", markType)\n\tmark:SetAttribute(\"OwnerUserId\", ownerUserId or 0)\n\tmark:SetAttribute(\"IsTemplate\", false)\n\tmark.MarkGui.Symbol.Text = symbol\n\tmark.Parent = parent\n\treturn mark\nend\n\nreturn WallMarkUtil\n"
+          }
+        }
+      ]
+    },
+    {
+      "className": "Folder",
+      "Name": "Tools",
+      "Children": [
+        {
+          "className": "Tool",
+          "Name": "Pistol",
+          "Properties": {
+            "RequiresHandle": true,
+            "ToolTip": "Старый пистолет — 7 патронов",
+            "CanBeDropped": false,
+            "Grip": [
+              0.0,
+              -0.1,
+              0.1,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "Attributes": {
+            "MaxAmmo": 7,
+            "FireCooldown": 0.45,
+            "EmptySound": "Pistol_EmptyClick",
+            "FireSound": "Pistol_Fire",
+            "Ammo": 7,
+            "Range": 180,
+            "Damage": 50,
+            "AnchorMode": "Dynamic",
+            "Tags": [
+              "Tool_Pistol",
+              "StarterGear"
+            ]
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Handle",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.32,
+                  1.0,
+                  0.48
+                ],
+                "CFrame": [
+                  -178.0,
+                  3.1,
+                  -61.7,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.985,
+                  0.174,
+                  0.0,
+                  -0.174,
+                  0.985
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal"
+              },
+              "Children": [
+                {
+                  "className": "Attachment",
+                  "Name": "MuzzleAttachment",
+                  "Properties": {
+                    "CFrame": [
+                      0.0,
+                      1.179,
+                      -1.62,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      0.985,
+                      -0.174,
+                      0.0,
+                      0.174,
+                      0.985
+                    ]
+                  },
+                  "Children": [
+                    {
+                      "className": "PointLight",
+                      "Name": "MuzzleFlashLight",
+                      "Properties": {
+                        "Enabled": false,
+                        "Color": [
+                          255.0,
+                          200.0,
+                          120.0
+                        ],
+                        "Brightness": 6,
+                        "Range": 12
+                      }
+                    },
+                    {
+                      "className": "ParticleEmitter",
+                      "Name": "MuzzleFlash",
+                      "Properties": {
+                        "Enabled": false,
+                        "Color": [
+                          [
+                            0,
+                            [
+                              255,
+                              230,
+                              150
+                            ]
+                          ],
+                          [
+                            1,
+                            [
+                              255,
+                              120,
+                              40
+                            ]
+                          ]
+                        ],
+                        "Rate": 0,
+                        "Lifetime": [
+                          0.04,
+                          0.09
+                        ],
+                        "Speed": [
+                          8.0,
+                          14.0
+                        ],
+                        "SpreadAngle": [
+                          18.0,
+                          18.0
+                        ],
+                        "LightEmission": 1,
+                        "Size": [
+                          [
+                            0,
+                            0.7
+                          ],
+                          [
+                            1,
+                            0.1
+                          ]
+                        ]
+                      }
+                    },
+                    {
+                      "className": "ParticleEmitter",
+                      "Name": "MuzzleSmoke",
+                      "Properties": {
+                        "Enabled": false,
+                        "Color": [
+                          [
+                            0,
+                            [
+                              160,
+                              160,
+                              160
+                            ]
+                          ],
+                          [
+                            1,
+                            [
+                              160,
+                              160,
+                              160
+                            ]
+                          ]
+                        ],
+                        "Rate": 0,
+                        "Transparency": [
+                          [
+                            0,
+                            0.5
+                          ],
+                          [
+                            1,
+                            1
+                          ]
+                        ],
+                        "Lifetime": [
+                          0.6,
+                          1.2
+                        ],
+                        "Speed": [
+                          1.0,
+                          3.0
+                        ],
+                        "SpreadAngle": [
+                          25.0,
+                          25.0
+                        ],
+                        "Size": [
+                          [
+                            0,
+                            0.3
+                          ],
+                          [
+                            1,
+                            1.4
+                          ]
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "GripPanel_L",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.05,
+                  0.8,
+                  0.4
+                ],
+                "CFrame": [
+                  -178.18,
+                  3.1,
+                  -61.7,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.985,
+                  0.174,
+                  0.0,
+                  -0.174,
+                  0.985
+                ],
+                "Color": [
+                  72.0,
+                  54.0,
+                  36.0
+                ],
+                "Material": "Wood",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "GripPanel_R",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.05,
+                  0.8,
+                  0.4
+                ],
+                "CFrame": [
+                  -177.82,
+                  3.1,
+                  -61.7,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.985,
+                  0.174,
+                  0.0,
+                  -0.174,
+                  0.985
+                ],
+                "Color": [
+                  72.0,
+                  54.0,
+                  36.0
+                ],
+                "Material": "Wood",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Frame",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.3,
+                  0.3,
+                  1.5
+                ],
+                "CFrame": [
+                  -178.0,
+                  3.7,
+                  -62.2,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Slide",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.34,
+                  0.34,
+                  1.7
+                ],
+                "CFrame": [
+                  -178.0,
+                  4.0,
+                  -62.2,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  92.0,
+                  94.0,
+                  90.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Barrel",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.5,
+                  0.2,
+                  0.2
+                ],
+                "CFrame": [
+                  -178.0,
+                  3.98,
+                  -63.2,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "FrontSight",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.06,
+                  0.1,
+                  0.12
+                ],
+                "CFrame": [
+                  -178.0,
+                  4.22,
+                  -62.95,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "RearSight",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.22,
+                  0.1,
+                  0.1
+                ],
+                "CFrame": [
+                  -178.0,
+                  4.22,
+                  -61.45,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Hammer",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.1,
+                  0.22,
+                  0.14
+                ],
+                "CFrame": [
+                  -178.0,
+                  4.12,
+                  -61.28,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Trigger",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.06,
+                  0.22,
+                  0.08
+                ],
+                "CFrame": [
+                  -178.0,
+                  3.48,
+                  -62.2,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "TriggerGuard",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.08,
+                  0.06,
+                  0.5
+                ],
+                "CFrame": [
+                  -178.0,
+                  3.34,
+                  -62.28,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "TriggerGuard_Front",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.08,
+                  0.22,
+                  0.06
+                ],
+                "CFrame": [
+                  -178.0,
+                  3.45,
+                  -62.5,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "MagazineBase",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.3,
+                  0.08,
+                  0.52
+                ],
+                "CFrame": [
+                  -178.0,
+                  2.568,
+                  -61.606,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.985,
+                  0.174,
+                  0.0,
+                  -0.174,
+                  0.985
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true
+              }
+            }
+          ]
+        },
+        {
+          "className": "Tool",
+          "Name": "Flashlight",
+          "Properties": {
+            "RequiresHandle": true,
+            "ToolTip": "Фонарик — батарея садится быстро",
+            "CanBeDropped": false
+          },
+          "Attributes": {
+            "ClickSound": "Flashlight_Click",
+            "FlickerBelow": 20,
+            "IsOn": false,
+            "DrainPerSecond": 1.35,
+            "Battery": 100,
+            "MaxBattery": 100,
+            "AnchorMode": "Dynamic",
+            "Tags": [
+              "Tool_Flashlight",
+              "StarterGear"
+            ]
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Handle",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.3,
+                  0.3,
+                  1.4
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.5,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Metal"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Body",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.6,
+                  0.5,
+                  0.5
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.5,
+                  -62.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  58.0,
+                  62.0,
+                  40.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Head",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.5,
+                  0.8,
+                  0.8
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.5,
+                  -63.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  86.0,
+                  90.0,
+                  54.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Lens",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.06,
+                  0.66,
+                  0.66
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.5,
+                  -63.27,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  240.0,
+                  236.0,
+                  200.0
+                ],
+                "Material": "Glass",
+                "CanCollide": false,
+                "Massless": true,
+                "Transparency": 0.2,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "TailCap",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.15,
+                  0.54,
+                  0.54
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.5,
+                  -61.14,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  48.0,
+                  50.0,
+                  50.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Massless": true,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Button",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.14,
+                  0.08,
+                  0.26
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.77,
+                  -62.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  170.0,
+                  36.0,
+                  30.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "LightEmitter",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.2,
+                  0.2,
+                  0.2
+                ],
+                "CFrame": [
+                  -174.5,
+                  3.5,
+                  -63.3,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false,
+                "Transparency": 1,
+                "Massless": true
+              },
+              "Children": [
+                {
+                  "className": "SpotLight",
+                  "Name": "Beam",
+                  "Properties": {
+                    "Enabled": false,
+                    "Shadows": true,
+                    "Brightness": 2.2,
+                    "Color": [
+                      255.0,
+                      236.0,
+                      190.0
+                    ],
+                    "Face": "Front",
+                    "Range": 42,
+                    "Angle": 58
+                  }
+                },
+                {
+                  "className": "PointLight",
+                  "Name": "Spill",
+                  "Properties": {
+                    "Enabled": false,
+                    "Color": [
+                      255.0,
+                      236.0,
+                      190.0
+                    ],
+                    "Brightness": 0.5,
+                    "Range": 6
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "className": "Tool",
+          "Name": "ChalkMarker",
+          "Properties": {
+            "RequiresHandle": true,
+            "ToolTip": "Уголь — [G] оставить метку на стене",
+            "CanBeDropped": false
+          },
+          "Attributes": {
+            "MaxDistance": 10,
+            "DrawSound": "Chalk_Draw",
+            "MarkTypes": "Arrow,Cross,Skull,Safe",
+            "UsesLeft": 12,
+            "SelectedMark": "Arrow",
+            "Cooldown": 1.5,
+            "MaxUses": 12,
+            "AnchorMode": "Dynamic",
+            "Tags": [
+              "Tool_ChalkMarker",
+              "StarterGear"
+            ]
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Handle",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.28,
+                  0.28,
+                  1.0
+                ],
+                "CFrame": [
+                  -171.5,
+                  3.5,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "Material": "Sand"
+              },
+              "Children": [
+                {
+                  "className": "Attachment",
+                  "Name": "TipAttachment",
+                  "Properties": {
+                    "CFrame": [
+                      0.0,
+                      0.0,
+                      -0.7,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0,
+                      1.0
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "PaperWrap",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.31,
+                  0.31,
+                  0.4
+                ],
+                "CFrame": [
+                  -171.5,
+                  3.5,
+                  -61.75,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  170.0,
+                  112.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "CharcoalTip",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  0.24,
+                  0.2
+                ],
+                "CFrame": [
+                  -171.5,
+                  3.5,
+                  -62.58,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  22.0,
+                  22.0,
+                  22.0
+                ],
+                "Material": "Slate",
+                "CanCollide": false,
+                "Massless": true
+              }
+            }
+          ]
+        },
+        {
+          "className": "Tool",
+          "Name": "OldPaperMap",
+          "Properties": {
+            "RequiresHandle": true,
+            "ToolTip": "Старая карта туннелей — [M]",
+            "CanBeDropped": false
+          },
+          "Attributes": {
+            "ShowsTrueExit": true,
+            "RequiresPickup": "OldPaperMap_Pickup",
+            "UnfoldSound": "Map_Unfold",
+            "AnchorMode": "Dynamic",
+            "Tags": [
+              "Tool_OldPaperMap"
+            ]
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Handle",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  2.6,
+                  1.9,
+                  0.05
+                ],
+                "CFrame": [
+                  -167.5,
+                  3.5,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  170.0,
+                  112.0
+                ],
+                "Material": "Fabric"
+              },
+              "Children": [
+                {
+                  "className": "SurfaceGui",
+                  "Name": "MapGui",
+                  "Properties": {
+                    "LightInfluence": 0.6,
+                    "SizingMode": "PixelsPerStud",
+                    "Face": "Front",
+                    "PixelsPerStud": 200
+                  },
+                  "Children": [
+                    {
+                      "className": "Frame",
+                      "Name": "Paper",
+                      "Properties": {
+                        "BorderSizePixel": 0,
+                        "BackgroundColor3": [
+                          196.0,
+                          170.0,
+                          112.0
+                        ]
+                      },
+                      "Children": [
+                        {
+                          "className": "Frame",
+                          "Name": "TunnelScheme",
+                          "Properties": {
+                            "BorderSizePixel": 0,
+                            "BackgroundTransparency": 1
+                          },
+                          "Children": [
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C01_Entry_J1",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C02_J1_J5",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C03_J5_J4",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C04_J1_J2_Crawl",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.4,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": true,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C05_J2_Storage",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C06_Storage_J3",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C07_J3_J4",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C08_J3_Medbay_Crawl",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.4,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": true,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C09_J1_J6",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C10_J6_HQ_Crawl",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.4,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": true,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C11_J5_HQ",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C12_J6_Torture",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C13_J4_J7_LongDark",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C14_J4_J9_Crawl",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.4,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": true,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C15_J9_J10",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C16_J7_J10",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C17_J7_Deep",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C18_Deep_J12_EscapeCrawl",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.4,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": true,
+                                "Hidden": true,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C19_J12_J11_EscapeRun",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": true,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C20_J11_ExitTrue",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_C21_J11_ExitFalse",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": false
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_U01_SlopeDown",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  58.0,
+                                  86.0,
+                                  100.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": true
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_U02_SlopeUp",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundTransparency": 0.15,
+                                "BackgroundColor3": [
+                                  58.0,
+                                  86.0,
+                                  100.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": false,
+                                "Hidden": false,
+                                "Flooded": true
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Line_U03_SecretCrawl",
+                              "Properties": {
+                                "Visible": false,
+                                "BackgroundTransparency": 0.4,
+                                "BackgroundColor3": [
+                                  58.0,
+                                  86.0,
+                                  100.0
+                                ],
+                                "BorderSizePixel": 0
+                              },
+                              "Attributes": {
+                                "Crawl": true,
+                                "Hidden": true,
+                                "Flooded": true
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_N_Entry",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J1_Crossroad",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J2_NorthCorner",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J3_MedJunction",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J4_Crossroad",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J5_HQJunction",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J6_SouthJunction",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J7_DeepJunction",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J9_SouthCorner",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J10_WaterGate",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J11_FinalFork",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_J12_EscapeCorner",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_N_ExitTrue",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_N_ExitFalse",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "BackgroundTransparency": 0.1,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_Room_HQ",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_Room_Storage",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_Room_Medbay",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_Room_Torture",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_Room_DeepSector",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_FloodedHall",
+                              "Properties": {
+                                "Visible": true,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Node_SecretAltarRoom",
+                              "Properties": {
+                                "Visible": false,
+                                "BackgroundColor3": [
+                                  196.0,
+                                  170.0,
+                                  112.0
+                                ],
+                                "BackgroundTransparency": 0.25,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      62.0,
+                                      40.0,
+                                      24.0
+                                    ],
+                                    "Thickness": 2
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Label_HQ",
+                              "Properties": {
+                                "TextColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "Text": "ШТАБ",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Label_Storage",
+                              "Properties": {
+                                "TextColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "Text": "СКЛАД",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Label_Medbay",
+                              "Properties": {
+                                "TextColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "Text": "ЛАЗАРЕТ",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Label_Torture",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "? ? ?",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Label_Deep",
+                              "Properties": {
+                                "TextColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "Text": "ОПОРА",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Label_Water",
+                              "Properties": {
+                                "TextColor3": [
+                                  50.0,
+                                  80.0,
+                                  96.0
+                                ],
+                                "Text": "~ ВОДА ~",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Danger_1",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "✖",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TrapName": "Trap_Tripwire_1"
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Danger_2",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "✖",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TrapName": "Trap_Tripwire_2"
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Danger_3",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "☠",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TrapName": "Trap_PunjiPit_1"
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Danger_4",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "☠",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TrapName": "Trap_SpiderHole_1"
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Danger_5",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "☠",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TrapName": "Trap_SpiderHole_2"
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Danger_6",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "☠",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TrapName": "Trap_PunjiPit_2"
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "YouAreHere",
+                              "Properties": {
+                                "TextColor3": [
+                                  170.0,
+                                  36.0,
+                                  30.0
+                                ],
+                                "Text": "● ВЫ ЗДЕСЬ",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              },
+                              "Attributes": {
+                                "TracksPlayer": true,
+                                "EnglishText": "YOU ARE HERE",
+                                "Tags": [
+                                  "MapYouAreHere"
+                                ]
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "ExitTrue_Ring",
+                              "Properties": {
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UICorner",
+                                  "Name": "UICorner"
+                                },
+                                {
+                                  "className": "UIStroke",
+                                  "Name": "UIStroke",
+                                  "Properties": {
+                                    "Color": [
+                                      30.0,
+                                      96.0,
+                                      44.0
+                                    ],
+                                    "Thickness": 3
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "ExitTrue_Mark",
+                              "Properties": {
+                                "TextColor3": [
+                                  30.0,
+                                  96.0,
+                                  44.0
+                                ],
+                                "Text": "ВЫХОД ✔",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "ExitFalse_Mark",
+                              "Properties": {
+                                "TextColor3": [
+                                  96.0,
+                                  20.0,
+                                  18.0
+                                ],
+                                "Text": "✖ ЛОВУШКА",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Compass",
+                              "Properties": {
+                                "TextColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "Text": "С ↑",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "TextLabel",
+                              "Name": "Title",
+                              "Properties": {
+                                "TextColor3": [
+                                  62.0,
+                                  40.0,
+                                  24.0
+                                ],
+                                "Text": "SO DO DIA DAO — CU CHI",
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundTransparency": 1,
+                                "TextScaled": true
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Stain_1",
+                              "Properties": {
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundColor3": [
+                                  110.0,
+                                  76.0,
+                                  40.0
+                                ],
+                                "BackgroundTransparency": 0.82,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UICorner",
+                                  "Name": "UICorner"
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Stain_2",
+                              "Properties": {
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundColor3": [
+                                  110.0,
+                                  76.0,
+                                  40.0
+                                ],
+                                "BackgroundTransparency": 0.82,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UICorner",
+                                  "Name": "UICorner"
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Stain_3",
+                              "Properties": {
+                                "AnchorPoint": [
+                                  0.5,
+                                  0.5
+                                ],
+                                "BackgroundColor3": [
+                                  110.0,
+                                  76.0,
+                                  40.0
+                                ],
+                                "BackgroundTransparency": 0.82,
+                                "BorderSizePixel": 0
+                              },
+                              "Children": [
+                                {
+                                  "className": "UICorner",
+                                  "Name": "UICorner"
+                                }
+                              ]
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Fold_V",
+                              "Properties": {
+                                "BackgroundColor3": [
+                                  96.0,
+                                  70.0,
+                                  40.0
+                                ],
+                                "BackgroundTransparency": 0.6,
+                                "BorderSizePixel": 0
+                              }
+                            },
+                            {
+                              "className": "Frame",
+                              "Name": "Fold_H",
+                              "Properties": {
+                                "BackgroundColor3": [
+                                  96.0,
+                                  70.0,
+                                  40.0
+                                ],
+                                "BackgroundTransparency": 0.6,
+                                "BorderSizePixel": 0
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "className": "Part",
+              "Name": "RolledEdge_L",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.9,
+                  0.16,
+                  0.16
+                ],
+                "CFrame": [
+                  -168.82,
+                  3.5,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "RolledEdge_R",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.9,
+                  0.16,
+                  0.16
+                ],
+                "CFrame": [
+                  -166.18,
+                  3.5,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "TornCorner",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.5,
+                  0.4,
+                  0.06
+                ],
+                "CFrame": [
+                  -166.45,
+                  4.25,
+                  -62.0,
+                  0.766,
+                  -0.643,
+                  0.0,
+                  0.643,
+                  0.766,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  150.0,
+                  124.0,
+                  76.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Massless": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "className": "Folder",
+      "Name": "Pickups",
+      "Children": [
+        {
+          "className": "Model",
+          "Name": "AmmoBox",
+          "Attributes": {
+            "Respawns": false,
+            "Amount": 2,
+            "ItemId": "Ammo",
+            "AnchorMode": "Prop",
+            "IsTemplate": true,
+            "Tags": [
+              "Pickup",
+              "AmmoPickup"
+            ],
+            "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Box-0"
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Box",
+              "Properties": {
+                "Anchored": true,
+                "Size": [
+                  1.2,
+                  0.6,
+                  0.8
+                ],
+                "CFrame": [
+                  -147.0,
+                  3.3,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  86.0,
+                  90.0,
+                  54.0
+                ],
+                "Material": "Metal"
+              },
+              "Children": [
+                {
+                  "className": "ProximityPrompt",
+                  "Name": "Prompt",
+                  "Properties": {
+                    "RequiresLineOfSight": false,
+                    "GamepadKeyCode": "ButtonX",
+                    "ActionText": "Подобрать патроны",
+                    "KeyboardKeyCode": "E",
+                    "MaxActivationDistance": 7,
+                    "HoldDuration": 0.3,
+                    "ObjectText": "Патроны .45 ACP"
+                  }
+                }
+              ],
+              "Attributes": {
+                "Rojo_Id": "ref-PrimaryPart-Box-0"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Label",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.8,
+                  0.02,
+                  0.5
+                ],
+                "CFrame": [
+                  -147.0,
+                  3.61,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Bullet_1",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.45,
+                  0.16,
+                  0.16
+                ],
+                "CFrame": [
+                  -146.15,
+                  3.225,
+                  -62.2,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Bullet_2",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.45,
+                  0.16,
+                  0.16
+                ],
+                "CFrame": [
+                  -146.15,
+                  3.225,
+                  -62.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Bullet_3",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.45,
+                  0.16,
+                  0.16
+                ],
+                "CFrame": [
+                  -146.15,
+                  3.225,
+                  -61.8,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  216.0,
+                  176.0,
+                  60.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Shape": "Cylinder"
+              }
+            }
+          ]
+        },
+        {
+          "className": "Model",
+          "Name": "BatteryPickup",
+          "Attributes": {
+            "Charge": 35,
+            "Respawns": false,
+            "ItemId": "Battery",
+            "AnchorMode": "Prop",
+            "IsTemplate": true,
+            "Tags": [
+              "Pickup",
+              "BatteryPickup"
+            ],
+            "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Cell_A-1"
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Cell_A",
+              "Properties": {
+                "Anchored": true,
+                "Size": [
+                  1.0,
+                  0.42,
+                  0.42
+                ],
+                "CFrame": [
+                  -144.0,
+                  3.21,
+                  -62.25,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  112.0,
+                  68.0,
+                  42.0
+                ],
+                "Material": "Metal",
+                "Shape": "Cylinder"
+              },
+              "Children": [
+                {
+                  "className": "ProximityPrompt",
+                  "Name": "Prompt",
+                  "Properties": {
+                    "RequiresLineOfSight": false,
+                    "GamepadKeyCode": "ButtonX",
+                    "ActionText": "Подобрать батарейки",
+                    "KeyboardKeyCode": "E",
+                    "MaxActivationDistance": 7,
+                    "HoldDuration": 0.3,
+                    "ObjectText": "Батарейки для фонаря"
+                  }
+                }
+              ],
+              "Attributes": {
+                "Rojo_Id": "ref-PrimaryPart-Cell_A-1"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Cell_B",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.0,
+                  0.42,
+                  0.42
+                ],
+                "CFrame": [
+                  -144.0,
+                  3.21,
+                  -61.75,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  112.0,
+                  68.0,
+                  42.0
+                ],
+                "Material": "Metal",
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Cap_A",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  0.2,
+                  0.2
+                ],
+                "CFrame": [
+                  -143.44,
+                  3.21,
+                  -62.25,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  92.0,
+                  94.0,
+                  90.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Cap_B",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.12,
+                  0.2,
+                  0.2
+                ],
+                "CFrame": [
+                  -143.44,
+                  3.21,
+                  -61.75,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  92.0,
+                  94.0,
+                  90.0
+                ],
+                "Material": "Metal",
+                "CanCollide": false,
+                "Shape": "Cylinder"
+              }
+            }
+          ]
+        },
+        {
+          "className": "Model",
+          "Name": "OldPaperMap_Pickup",
+          "Attributes": {
+            "GivesTool": "OldPaperMap",
+            "RevealsTrueExit": true,
+            "TeamItem": true,
+            "ItemId": "OldPaperMap",
+            "AnchorMode": "Prop",
+            "IsTemplate": true,
+            "Tags": [
+              "Pickup",
+              "MapPickup",
+              "QuestItem"
+            ],
+            "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Sheet-2"
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Sheet",
+              "Properties": {
+                "Anchored": true,
+                "Size": [
+                  2.3,
+                  0.04,
+                  1.7
+                ],
+                "CFrame": [
+                  -140.5,
+                  3.02,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  196.0,
+                  170.0,
+                  112.0
+                ],
+                "Material": "Fabric"
+              },
+              "Children": [
+                {
+                  "className": "SurfaceGui",
+                  "Name": "SurfaceGui",
+                  "Properties": {
+                    "LightInfluence": 0.3,
+                    "SizingMode": "PixelsPerStud",
+                    "Face": "Top",
+                    "PixelsPerStud": 40
+                  },
+                  "Children": [
+                    {
+                      "className": "TextLabel",
+                      "Name": "Label",
+                      "Properties": {
+                        "TextWrapped": true,
+                        "TextColor3": [
+                          70.0,
+                          40.0,
+                          24.0
+                        ],
+                        "Text": "SO DO DIA DAO",
+                        "TextScaled": true,
+                        "BackgroundTransparency": 1,
+                        "BackgroundColor3": [
+                          22.0,
+                          22.0,
+                          22.0
+                        ],
+                        "BorderSizePixel": 0
+                      }
+                    }
+                  ]
+                },
+                {
+                  "className": "ProximityPrompt",
+                  "Name": "Prompt",
+                  "Properties": {
+                    "RequiresLineOfSight": false,
+                    "GamepadKeyCode": "ButtonX",
+                    "ActionText": "Взять старую карту",
+                    "KeyboardKeyCode": "E",
+                    "MaxActivationDistance": 8,
+                    "HoldDuration": 0.8,
+                    "ObjectText": "Потрёпанная карта туннелей"
+                  }
+                }
+              ],
+              "Attributes": {
+                "Rojo_Id": "ref-PrimaryPart-Sheet-2"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "RolledEdge",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  1.7,
+                  0.3,
+                  0.3
+                ],
+                "CFrame": [
+                  -141.7,
+                  3.15,
+                  -62.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  -1.0,
+                  0.0,
+                  0.0
+                ],
+                "Color": [
+                  216.0,
+                  198.0,
+                  152.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false,
+                "Shape": "Cylinder"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Crease",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.03,
+                  0.045,
+                  1.7
+                ],
+                "CFrame": [
+                  -140.2,
+                  3.022,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  120.0,
+                  96.0,
+                  60.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Stain",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.6,
+                  0.045,
+                  0.5
+                ],
+                "CFrame": [
+                  -139.8,
+                  3.022,
+                  -61.6,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  140.0,
+                  104.0,
+                  62.0
+                ],
+                "Material": "Fabric",
+                "CanCollide": false
+              }
+            }
+          ]
+        },
+        {
+          "className": "Model",
+          "Name": "MedkitPickup",
+          "Attributes": {
+            "Heal": 50,
+            "ItemId": "Medkit",
+            "AnchorMode": "Prop",
+            "IsTemplate": true,
+            "Tags": [
+              "Pickup",
+              "MedkitPickup"
+            ],
+            "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Box-3"
+          },
+          "Children": [
+            {
+              "className": "Part",
+              "Name": "Box",
+              "Properties": {
+                "Anchored": true,
+                "Size": [
+                  1.4,
+                  0.7,
+                  1.0
+                ],
+                "CFrame": [
+                  -137.5,
+                  3.35,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  228.0,
+                  226.0,
+                  216.0
+                ],
+                "Material": "Metal"
+              },
+              "Children": [
+                {
+                  "className": "ProximityPrompt",
+                  "Name": "Prompt",
+                  "Properties": {
+                    "RequiresLineOfSight": false,
+                    "GamepadKeyCode": "ButtonX",
+                    "ActionText": "Взять аптечку",
+                    "KeyboardKeyCode": "E",
+                    "MaxActivationDistance": 7,
+                    "HoldDuration": 0.5,
+                    "ObjectText": "Полевая аптечка"
+                  }
+                }
+              ],
+              "Attributes": {
+                "Rojo_Id": "ref-PrimaryPart-Box-3"
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Cross_A",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.8,
+                  0.02,
+                  0.24
+                ],
+                "CFrame": [
+                  -137.5,
+                  3.71,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  170.0,
+                  36.0,
+                  30.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false
+              }
+            },
+            {
+              "className": "Part",
+              "Name": "Cross_B",
+              "Properties": {
+                "Anchored": false,
+                "Size": [
+                  0.24,
+                  0.02,
+                  0.8
+                ],
+                "CFrame": [
+                  -137.5,
+                  3.71,
+                  -62.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  1.0
+                ],
+                "Color": [
+                  170.0,
+                  36.0,
+                  30.0
+                ],
+                "Material": "SmoothPlastic",
+                "CanCollide": false
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

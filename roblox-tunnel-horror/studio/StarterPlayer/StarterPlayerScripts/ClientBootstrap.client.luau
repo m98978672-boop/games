@@ -19,8 +19,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Localization = require(Shared:WaitForChild("Localization"))
+local Tags = require(Shared:WaitForChild("Tags"))
 
-local Modules = script:WaitForChild("Modules")
+local Modules = script.Parent:WaitForChild("Modules")
 local Ui = require(Modules:WaitForChild("Ui"))
 local CameraFx = require(Modules:WaitForChild("CameraFx"))
 local SoundController = require(Modules:WaitForChild("SoundController"))
@@ -46,6 +47,10 @@ local player = Players.LocalPlayer
 -- Локальные предпочтения: язык и тонкая настройка. Сервер их не читает.
 Localization.init()
 Settings.init()
+
+-- Восстанавливаем CollectionService-теги (CrawlZone и др.) из атрибута "Tags"
+-- до инициализации PlayerController, который на старте делает GetTagged("CrawlZone").
+Tags.restoreAll()
 
 Ui.init(player)
 CameraFx.init()

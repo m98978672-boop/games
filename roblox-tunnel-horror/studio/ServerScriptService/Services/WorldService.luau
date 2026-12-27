@@ -15,6 +15,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Util = require(Shared:WaitForChild("Util"))
+local Tags = require(Shared:WaitForChild("Tags"))
 
 local WorldService = {}
 
@@ -166,6 +167,11 @@ function WorldService.describe(): { string }
 end
 
 function WorldService.init(): ()
+	-- Восстанавливаем CollectionService-теги из атрибута "Tags" (rbxlx их
+	-- не сериализует, а OxygenService/EnemyService/PickupService и т.д.
+	-- читают через GetTagged). Должно быть до инициализации сервисов,
+	-- которые на старте делают GetTagged.
+	Tags.restoreAll()
 	for _, name in ipairs(Config.NAMES.lobbySpawns) do
 		WorldService.getLandmark(name)
 	end
