@@ -1310,7 +1310,14 @@ local function environment(side)
 		end },
 		os = { clock = function()
 			return Engine.time
-		end, time = os.time, date = os.date },
+		end,
+		-- Настоящие часы привязывают прогон к тому, когда его запустили: лоток
+		-- аукциона и цены считаются как os.time() // HouseTime, и один и тот же
+		-- сценарий утром и вечером ждёт уже другого набора лотов. Осевое время
+		-- то же, что у workspace:GetServerTimeNow()
+		time = function()
+			return 1766480000 + math.floor(Engine.time)
+		end, date = os.date },
 		utf8 = setmetatable({ nfcnormalize = function(text)
 			return text
 		end }, { __index = utf8 }),

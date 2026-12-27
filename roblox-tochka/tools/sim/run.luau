@@ -275,6 +275,12 @@ local function attrib(ent, name)
 	return ent.char and ent.char:GetAttribute(name)
 end
 
+-- игровые часы: движок прогона подменяет os.time модулей на виртуальное время,
+-- и сверять ожидания аукциона надо с тем же отсчётом, а не с датой на стене
+local function at()
+	return Engine.workspace:GetServerTimeNow()
+end
+
 local function mouse(button, down)
 	local input = { KeyCode = nil, UserInputType = Enum.UserInputType["MouseButton" .. button], Position = Vector3.new(), Delta = Vector3.new() }
 	Engine.signal(UIS, if down then "InputBegan" else "InputEnded"):Fire(input, false)
@@ -462,7 +468,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 	click("Аукцион")
 	wait(8)
 	local lots = Auction.list()
-	check("игра выставила реликвии", #lots == 2 + (if Auction.season(os.time() // 28800) then 1 else 0) + (if Auction.rare(os.time() // 28800) then 1 else 0), #lots)
+	check("игра выставила реликвии", #lots == 2 + (if Auction.season(at() // 28800) then 1 else 0) + (if Auction.rare(at() // 28800) then 1 else 0), #lots)
 	for i = #lots, 1, -1 do -- «Камикадзе» проверяется отдельно
 		if lots[i].skin:sub(1, 1) == "@" then
 			table.remove(lots, i)
@@ -660,7 +666,7 @@ if Engine.cloud then -- магазин, кейсы, форма и аукцион
 		data.classes, data.skins, data.outfits = keep.classes, keep.skins, keep.outfits
 		-- лот камикадзе: ровно один из розыгрышей недели
 		local K, weeks = Config.Kamikaze, 0
-		local first = os.time() // Config.Shop.Auction.HouseTime // K.Every
+		local first = at() // Config.Shop.Auction.HouseTime // K.Every
 		for week = first, first + 9 do
 			local got = 0
 			for slot = week * K.Every, week * K.Every + K.Every - 1 do
