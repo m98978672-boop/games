@@ -43,3 +43,4 @@ youtube-bot/data/help-cache.json
 
 # приёмник файлов от пользователя (tools/inbox)
 /inbox/
+/roblox-tunnel-horror/dist/
