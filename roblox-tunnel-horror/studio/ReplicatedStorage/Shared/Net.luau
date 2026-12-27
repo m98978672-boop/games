@@ -10,6 +10,11 @@
 		Remotes/GetLobbyState      (RemoteFunction, C→S)        — первичный запрос снимка
 		Remotes/StartGame          (RemoteEvent, S→C)           — затемнение/телепорт/старт матча
 		Remotes/ZoneChanged        (RemoteEvent, S→C)           — смена звуковой зоны (лобби / поверхность / туннели / вода)
+		Remotes/PlayerStats        (RemoteEvent, S→C)           — этап 2: патроны, батарея, стамина, стойка, HP
+		Remotes/CombatFx           (RemoteEvent, S→C)           — этап 2: выстрел, щелчок, попадание, перезарядка
+		Remotes/FirePistol         (RemoteEvent, C→S)           — этап 2: выстрел/перезарядка (сервер считает сам)
+		Remotes/ToggleFlashlight   (RemoteEvent, C→S)           — этап 2: включить/выключить фонарь
+		Remotes/CrouchState        (RemoteEvent, C→S)           — этап 2: стойка Stand/Crouch/Crawl + спринт
 		Remotes/GetUnlockedEndings (RemoteFunction, C→S)        — этап 5, уже создан builder.lua
 
 	Пакеты опознаются полем kind: "state" | "notice" | "fadeOut" | "fadeIn" | "spawned" | "matchStarted".
@@ -35,12 +40,34 @@ export type Packet = {
 type ContractEntry = "RemoteEvent" | "RemoteFunction"
 type Contract = { [string]: ContractEntry }
 
+export type PlayerStatsPacket = {
+	ammo: number,
+	magazine: number,
+	reserve: number,
+	battery: number,
+	batteryMax: number,
+	flashlight: boolean,
+	flicker: boolean,
+	stamina: number,
+	staminaMax: number,
+	stance: string,
+	sprinting: boolean,
+	bleeding: boolean,
+	health: number,
+	inMatch: boolean,
+}
+
 local CONTRACT: Contract = {
 	LobbyAction = "RemoteEvent",
 	GetLobbyState = "RemoteFunction",
 	StartGame = "RemoteEvent",
 	ZoneChanged = "RemoteEvent",
 	GetUnlockedEndings = "RemoteFunction",
+	PlayerStats = "RemoteEvent",
+	CombatFx = "RemoteEvent",
+	FirePistol = "RemoteEvent",
+	ToggleFlashlight = "RemoteEvent",
+	CrouchState = "RemoteEvent",
 }
 
 local cache: { [string]: Instance } = {}
@@ -118,6 +145,26 @@ end
 
 function Net.zoneChanged(): RemoteEvent
 	return Net.get("ZoneChanged") :: RemoteEvent
+end
+
+function Net.playerStats(): RemoteEvent
+	return Net.get("PlayerStats") :: RemoteEvent
+end
+
+function Net.combatFx(): RemoteEvent
+	return Net.get("CombatFx") :: RemoteEvent
+end
+
+function Net.firePistol(): RemoteEvent
+	return Net.get("FirePistol") :: RemoteEvent
+end
+
+function Net.toggleFlashlight(): RemoteEvent
+	return Net.get("ToggleFlashlight") :: RemoteEvent
+end
+
+function Net.crouchState(): RemoteEvent
+	return Net.get("CrouchState") :: RemoteEvent
 end
 
 function Net.getUnlockedEndings(): RemoteFunction

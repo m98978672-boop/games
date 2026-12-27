@@ -13,15 +13,17 @@
 2. [`docs/STAGE-1.md`](./docs/STAGE-1.md) — **Этап 1**: лобби до 4 игроков, телепорт ко входу
    в туннель, ночная атмосфера. Структура Explorer, ассеты из Creator Store, порядок сборки,
    контракт Remote, чек-лист приёмки.
-3. [`studio/`](./studio) — код этапа 1: 16 файлов Luau (`--!strict`), раскладка повторяет
-   сервисы Roblox (`ReplicatedStorage/`, `ServerScriptService/`, `StarterPlayer/`).
+3. [`docs/STAGE-2.md`](./docs/STAGE-2.md) — **Этап 2**: ползание и камера, фонарик с батареей,
+   пистолет на 7 патронов (серверный Raycast), выносливость, HUD.
+4. [`studio/`](./studio) — код этапов 1–2: 28 файлов Luau (`--!strict`), раскладка повторяет
+   сервисы Roblox (`ReplicatedStorage/`, `ServerScriptService/`, `StarterPlayer/`, `tools/`).
 
 ## Порядок сборки (кратко)
 
 ```bash
 # 1. карта: вставить src/data/builder.lua в Command Bar Studio
 # 2. папки и Remote-объекты: вставить studio/tools/Scaffold.luau в Command Bar
-# 3. вставить 16 файлов из studio/ по путям из docs/STAGE-1.md, шаг 4–6
+# 3. вставить файлы из studio/ по путям из docs/STAGE-1.md (шаг 4–6) и docs/STAGE-2.md (шаг 3)
 # 4. Play (F5)
 ```
 

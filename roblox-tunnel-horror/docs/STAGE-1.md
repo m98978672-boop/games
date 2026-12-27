@@ -64,7 +64,7 @@ ReplicatedStorage
 
 ServerScriptService
 ├── GameServer                (Script)        ← единственный серверный Script, порядок init
-└── Services                  (Folder)        ← дочерняя папка GameServer
+└── Services                  (Folder)        ← дочерняя папка GameServer (после этапа 2 модулей 12)
     ├── AntiExploit           (ModuleScript)  токен-бакет на игрока, санитайзер строк
     ├── WorldService          (ModuleScript)  поиск карты, спавны, ProximityPrompt
     ├── AtmosphereService     (ModuleScript)  Lighting/Atmosphere/CC/Bloom/Blur/DOF по зонам
@@ -339,5 +339,23 @@ if(e.isDirectory())walk(f);else if(f.endsWith('.luau')){parse(fs.readFileSync(f,
 
 ---
 
-**Дальше:** команда «Следующий этап» → Этап 2 (ползание и камера, фонарик с батареей,
-пистолет на 7 патронов, выносливость), затем этапы 3–5.
+## 11. Что добавил Этап 2
+
+Этап 1 не переписан, только дополнен:
+
+- `Config.STAGE2` — патроны/батарея/стамина/скорости/клавиши.
+- `Net` — два новых RemoteEvent в контракте: `PlayerStats` (сервер→клиент) и
+  `CombatFx` (сервер→клиент); доступ: `Net.playerStats()`, `Net.combatFx()`,
+  `Net.firePistol()`, `Net.toggleFlashlight()`, `Net.crouchState()`.
+- `MatchService` — `onMatchStart(cb)` / `onMatchEnd(cb)` и сброс `PlayerState`
+  на старте и на возврате в лобби.
+- `GameServer` — инициализирует 12 модулей (6 из этапа 1 + 6 из этапа 2).
+- `Scaffold.luau` — создаёт `PlayerStats` и `CombatFx`, если их ещё нет.
+- `Ui` — подсказка в матче теперь про этап 2 (`C`, `Ctrl`, `Shift`, `F`, ЛКМ, `R`).
+
+Подробности, ассеты, баланс и чек-лист — в [`STAGE-2.md`](./STAGE-2.md).
+
+---
+
+**Дальше:** команда «Следующий этап» → Этап 3 (подводные туннели с кислородом и ловушки
+вьетнамцев), затем этапы 4–5.

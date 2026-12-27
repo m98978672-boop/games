@@ -20,6 +20,7 @@ local SoundController = {}
 local FADE_TIME = 2.5
 
 local known: { [string]: Sound } = {}
+local loops: { [string]: Sound } = {}
 local currentZone: Config.WorldZone = "Lobby"
 
 -- Все Sound из групп Ambience/SFX/... Индекс по имени, чтобы не искать каждый кадр.
@@ -94,6 +95,41 @@ function SoundController.play(name: string, volume: number?): Sound?
 	sound.Volume = volume or 0.7
 	sound:Play()
 	return sound
+end
+
+-- Долгий звук с управляемой громкостью (дыхание, ползание, шаги монстра на этапе 4).
+-- Один клон на имя: сколько бы раз ни вызывали, голосовых каналов не жрёт.
+function SoundController.setLoop(name: string, volume: number, fadeTime: number?): ()
+	local base = known[name]
+	if base == nil then
+		return
+	end
+	local sound = loops[name]
+	if sound == nil or sound.Parent == nil then
+		sound = base:Clone()
+		sound.Name = name .. "_Loop"
+		sound.Looped = true
+		sound.Volume = 0
+		sound.Parent = base.Parent
+		loops[name] = sound
+	end
+
+	local target = math.clamp(volume, 0, 1)
+	local fade = fadeTime or 0.5
+	if target > 0 and not sound.IsPlaying then
+		sound:Play()
+	end
+	if math.abs(sound.Volume - target) > 0.01 then
+		TweenService:Create(sound, TweenInfo.new(fade), { Volume = target }):Play()
+	end
+	if target <= 0 then
+		task.delay(fade + 0.1, function()
+			local current = loops[name]
+			if current ~= nil and current.Volume <= 0.01 and current.IsPlaying then
+				current:Stop()
+			end
+		end)
+	end
 end
 
 function SoundController.getZone(): Config.WorldZone

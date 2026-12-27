@@ -1,0 +1,219 @@
+--!strict
+--[[
+	PlayerState — единственный источник правды по состоянию игрока в матче:
+	патроны (магазин + запас), батарея фонаря, выносливость, стойка, кровотечение.
+	Любой другой серверный модуль меняет состояние ТОЛЬКО через этот модуль, а клиент
+	видит его лишь пакетами Remotes/PlayerStats (8 раз в секунду, с троттлингом).
+
+	Куда положить: ServerScriptService/GameServer/Services/PlayerState  (ModuleScript)
+
+	Почему так: если бы патроны считал клиент, эксплойт с бесконечной стрельбой был бы
+	тривиальным. Здесь клиент присылает только «нажал выстрел», а всё остальное решает сервер.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
+
+local PlayerState = {}
+
+export type Stance = "Stand" | "Crouch" | "Crawl"
+
+export type State = {
+	player: Player,
+	userId: number,
+	inMatch: boolean,
+	ammo: number,
+	reserve: number,
+	battery: number,
+	flashlightOn: boolean,
+	stamina: number,
+	stance: Stance,
+	sprinting: boolean,
+	bleeding: boolean,
+	reloadEndsAt: number,
+	lastShotAt: number,
+	lastSentAt: number,
+}
+
+local S = Config.STAGE2
+local states: { [Player]: State } = {}
+
+local function emptyState(player: Player): State
+	return {
+		player = player,
+		userId = player.UserId,
+		inMatch = false,
+		ammo = S.magazine,
+		reserve = S.reserveStart,
+		battery = S.batterySeconds,
+		flashlightOn = false,
+		stamina = S.stamina,
+		stance = "Stand",
+		sprinting = false,
+		bleeding = false,
+		reloadEndsAt = 0,
+		lastShotAt = 0,
+		lastSentAt = 0,
+	}
+end
+
+function PlayerState.ensure(player: Player): State
+	local state = states[player]
+	if state == nil then
+		state = emptyState(player)
+		states[player] = state
+	end
+	return state
+end
+
+function PlayerState.get(player: Player): State
+	return PlayerState.ensure(player)
+end
+
+function PlayerState.tryGet(player: Player): State?
+	return states[player]
+end
+
+function PlayerState.reset(player: Player, inMatch: boolean): State
+	local state = emptyState(player)
+	state.inMatch = inMatch
+	states[player] = state
+	PlayerState.broadcast(state, true)
+	return state
+end
+
+function PlayerState.forget(player: Player): ()
+	states[player] = nil
+end
+
+-- ---------------------------------------------------------------- утилиты персонажа
+function PlayerState.character(state: State): Model?
+	local character = state.player.Character
+	if character == nil or character.Parent == nil then
+		return nil
+	end
+	return character
+end
+
+function PlayerState.humanoid(state: State): Humanoid?
+	local character = PlayerState.character(state)
+	if character == nil then
+		return nil
+	end
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
+function PlayerState.isAlive(state: State): boolean
+	local humanoid = PlayerState.humanoid(state)
+	return humanoid ~= nil and humanoid.Health > 0
+end
+
+-- Инструмент считается «в руках», только если он ребёнок персонажа (а не Backpack).
+function PlayerState.holdsTool(state: State, toolName: string): boolean
+	local character = PlayerState.character(state)
+	if character == nil then
+		return false
+	end
+	local tool = character:FindFirstChild(toolName)
+	return tool ~= nil and tool:IsA("Tool")
+end
+
+-- ---------------------------------------------------------------- патроны и батарея
+function PlayerState.spendRound(state: State): boolean
+	if state.ammo <= 0 then
+		return false
+	end
+	state.ammo -= 1
+	return true
+end
+
+function PlayerState.addReserve(state: State, amount: number): number
+	local before = state.reserve
+	state.reserve = math.clamp(state.reserve + amount, 0, S.reserveMax)
+	return state.reserve - before
+end
+
+function PlayerState.addBattery(state: State, seconds: number): number
+	local before = state.battery
+	state.battery = math.clamp(state.battery + seconds, 0, S.batteryMax)
+	return state.battery - before
+end
+
+function PlayerState.isReloading(state: State): boolean
+	return state.reloadEndsAt > os.clock()
+end
+
+function PlayerState.setStance(state: State, stance: Stance): boolean
+	if state.stance == stance then
+		return false
+	end
+	state.stance = stance
+	if stance ~= "Stand" then
+		state.sprinting = false
+	end
+	return true
+end
+
+-- ---------------------------------------------------------------- пакет для клиента
+function PlayerState.pack(state: State): Net.PlayerStatsPacket
+	local humanoid = PlayerState.humanoid(state)
+	return {
+		ammo = state.ammo,
+		magazine = S.magazine,
+		reserve = state.reserve,
+		battery = math.max(0, math.floor(state.battery * 10 + 0.5) / 10),
+		batteryMax = S.batteryMax,
+		flashlight = state.flashlightOn,
+		flicker = state.battery <= S.batteryMax * S.flickerBelow,
+		stamina = math.floor(state.stamina + 0.5),
+		staminaMax = S.stamina,
+		stance = state.stance,
+		sprinting = state.sprinting,
+		bleeding = state.bleeding,
+		health = if humanoid ~= nil then math.floor(humanoid.Health + 0.5) else 0,
+		inMatch = state.inMatch,
+	}
+end
+
+function PlayerState.broadcast(state: State, force: boolean?): ()
+	local now = os.clock()
+	local interval = 1 / math.max(1, S.statsHz)
+	if not force and now - state.lastSentAt < interval then
+		return
+	end
+	state.lastSentAt = now
+	if state.player.Parent == Players then
+		Net.playerStats():FireClient(state.player, PlayerState.pack(state))
+	end
+end
+
+function PlayerState.broadcastAll(force: boolean?): ()
+	for _, state in pairs(states) do
+		PlayerState.broadcast(state, force)
+	end
+end
+
+function PlayerState.init(): ()
+	-- тик отправки: держит HUD свежим, не давая клиенту «угадывать» значения
+	task.spawn(function()
+		local interval = 1 / math.max(1, S.statsHz)
+		while true do
+			task.wait(interval)
+			for _, state in pairs(states) do
+				PlayerState.broadcast(state, false)
+			end
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player: Player)
+		PlayerState.forget(player)
+	end)
+
+	print("[PlayerState] готов: патроны " .. S.magazine .. ", батарея " .. S.batterySeconds .. " c, стамина " .. S.stamina)
+end
+
+return PlayerState

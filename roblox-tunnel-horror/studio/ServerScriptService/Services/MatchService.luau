@@ -17,6 +17,7 @@ local Net = require(Shared:WaitForChild("Net"))
 
 local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local AtmosphereService = require(script.Parent:WaitForChild("AtmosphereService"))
+local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 
 local MatchService = {}
 
@@ -29,8 +30,35 @@ export type RosterEntry = {
 
 local inMatch = false
 
+export type StartListener = (roster: { RosterEntry }, mode: Config.LobbyMode) -> ()
+export type EndListener = () -> ()
+
+local startListeners: { StartListener } = {}
+local endListeners: { EndListener } = {}
+
 function MatchService.isInMatch(): boolean
 	return inMatch
+end
+
+-- Этапы 2–5 подписываются здесь: выдача снаряжения, спавн врагов, сброс HUD.
+function MatchService.onMatchStart(callback: StartListener): ()
+	table.insert(startListeners, callback)
+end
+
+function MatchService.onMatchEnd(callback: EndListener): ()
+	table.insert(endListeners, callback)
+end
+
+local function fireStart(roster: { RosterEntry }, mode: Config.LobbyMode): ()
+	for _, callback in ipairs(startListeners) do
+		task.spawn(callback, roster, mode)
+	end
+end
+
+local function fireEnd(): ()
+	for _, callback in ipairs(endListeners) do
+		task.spawn(callback)
+	end
 end
 
 -- Ждём, пока реплицируется персонаж после респавна (иначе PivotTo уходит в никуда).
@@ -124,9 +152,16 @@ function MatchService.start(roster: { RosterEntry }, _mode: Config.LobbyMode, on
 			return
 		end
 
+		-- матч начался: у всех чистые патроны/батарея/стамина и своя стойка
+		for _, entry in ipairs(roster) do
+			if entry.player.Parent == Players then
+				PlayerState.reset(entry.player, true)
+			end
+		end
 		AtmosphereService.applyZone("Surface")
 		task.wait(Config.TELEPORT.hold)
 		Net.startGame():FireAllClients({ kind = "fadeIn" })
+		fireStart(roster, _mode)
 		onComplete(true, nil)
 	end)
 end
@@ -144,7 +179,13 @@ function MatchService.returnToLobby(roster: { RosterEntry }, onComplete: (() -> 
 		end
 
 		AtmosphereService.applyZone("Lobby")
+		for _, entry in ipairs(roster) do
+			if entry.player.Parent == Players then
+				PlayerState.reset(entry.player, false)
+			end
+		end
 		inMatch = false
+		fireEnd()
 		task.wait(Config.TELEPORT.hold)
 		Net.startGame():FireAllClients({ kind = "fadeIn" })
 		if onComplete ~= nil then

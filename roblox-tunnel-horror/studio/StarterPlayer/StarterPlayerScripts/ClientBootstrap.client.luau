@@ -21,6 +21,12 @@ local Modules = script:WaitForChild("Modules")
 local Ui = require(Modules:WaitForChild("Ui"))
 local CameraFx = require(Modules:WaitForChild("CameraFx"))
 local SoundController = require(Modules:WaitForChild("SoundController"))
+local LocalPlayerState = require(Modules:WaitForChild("LocalPlayerState"))
+local PlayerHud = require(Modules:WaitForChild("PlayerHud"))
+local PlayerController = require(Modules:WaitForChild("PlayerController"))
+local AnimationController = require(Modules:WaitForChild("AnimationController"))
+local FlashlightController = require(Modules:WaitForChild("FlashlightController"))
+local WeaponController = require(Modules:WaitForChild("WeaponController"))
 local LobbyController = require(Modules:WaitForChild("LobbyController"))
 
 local player = Players.LocalPlayer
@@ -28,6 +34,12 @@ local player = Players.LocalPlayer
 Ui.init(player)
 CameraFx.init()
 SoundController.init("Lobby")
+LocalPlayerState.init()
+PlayerHud.init()
+AnimationController.init()
+PlayerController.init()
+FlashlightController.init()
+WeaponController.init()
 LobbyController.init()
 
 -- Пока идёт загрузка, экран чёрный: игрок не должен видеть, как реплицируется карта.
@@ -36,4 +48,5 @@ task.delay(0.6, function()
 	CameraFx.fade(0, 1.2)
 end)
 
-print("[ClientBootstrap] клиент этапа 1 запущен, таймер готовности " .. Config.READY_COUNTDOWN .. " c")
+print("[ClientBootstrap] клиент этапа 2 запущен: лобби + пистолет " .. Config.STAGE2.magazine
+	.. " патронов, фонарь " .. Config.STAGE2.batterySeconds .. " c, стамина " .. Config.STAGE2.stamina)

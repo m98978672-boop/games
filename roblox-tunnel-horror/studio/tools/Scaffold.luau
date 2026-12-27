@@ -48,6 +48,8 @@ local CONTRACT: { { name: string, className: string } } = {
 	{ name = "GetLobbyState", className = "RemoteFunction" }, -- клиент→сервер: первичный снимок
 	{ name = "StartGame", className = "RemoteEvent" }, -- сервер→клиент: затемнение/телепорт/старт
 	{ name = "ZoneChanged", className = "RemoteEvent" }, -- сервер→клиент: смена звуковой зоны
+	{ name = "PlayerStats", className = "RemoteEvent" }, -- этап 2: патроны/батарея/стамина/HUD
+	{ name = "CombatFx", className = "RemoteEvent" }, -- этап 2: вспышка, трассер, щелчок, хитмаркер
 	{ name = "GetUnlockedEndings", className = "RemoteFunction" }, -- этап 5: доска «Открыто концовок X/5»
 	{ name = "FirePistol", className = "RemoteEvent" }, -- этап 2
 	{ name = "ToggleFlashlight", className = "RemoteEvent" }, -- этап 2

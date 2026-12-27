@@ -232,6 +232,53 @@ Config.PLAYER = {
 	maxHealth = 100,
 }
 
+-- ------------------------------------------------------------------ этап 2: игрок, оружие, свет
+Config.STAGE2 = {
+	-- пистолет: ровно 7 патронов в магазине и ноль в запасе на старте матча
+	magazine = 7,
+	reserveStart = 0,
+	reserveMax = 14,
+	reloadTime = 1.15,
+	fireCooldown = 0.42,
+	range = 120,
+	damage = 34,
+	headMultiplier = 3, -- попадание в Head убивает вьетнамца с 1 выстрела (этап 4)
+	ammoPickupAmount = 3,
+
+	-- фонарик: короткий заряд, ниже 20% мерцает, потом тухнет
+	batterySeconds = 150,
+	batteryMax = 240,
+	batteryPickupSeconds = 60,
+	flickerBelow = 0.2,
+
+	-- выносливость
+	stamina = 100,
+	sprintDrainPerSecond = 18,
+	regenPerSecond = 12,
+	regenDelay = 1.2,
+	crawlRegenPerSecond = 6,
+	sprintMinStamina = 12,
+
+	-- скорости по стойкам (studs/s)
+	speeds = { Stand = 16, Crouch = 8, Crawl = 5.5, Sprint = 24 },
+
+	-- хитбокс ползания (правьте аккуратно: см. docs/STAGE-2.md, «если проваливается»)
+	crawlRootSize = Vector3.new(2, 1.2, 2),
+	crawlHipHeight = 0.4,
+
+	statsHz = 8, -- частота пакетов PlayerStats на игрока
+	tickHz = 10, -- частота серверного тика стамины/батареи
+
+	-- клавиши (клиент читает отсюда, чтобы не было магии в коде)
+	keys = {
+		crawl = Enum.KeyCode.C,
+		crouch = Enum.KeyCode.LeftControl,
+		sprint = Enum.KeyCode.LeftShift,
+		flashlight = Enum.KeyCode.F,
+		reload = Enum.KeyCode.R,
+	},
+}
+
 -- ------------------------------------------------------------------ защита от эксплойтов
 Config.LIMITS = {
 	nameLength = 24, -- анти-спам длинных строк в Remote
