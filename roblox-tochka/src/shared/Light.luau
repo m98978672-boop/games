@@ -152,15 +152,17 @@ function Light.apply(l: any?, fade: number?)
 		линейно с расстоянием за преградой — примерно 0.0093 студа на
 		студ глубины. Мутная дымка и облачность превращают источник в
 		светящийся купол в десятки градусов: тень становится широкой и
-		почти исчезает. Поэтому мягкость ведём непрерывно по дымке, а
-		Max и размер окна дают тот самый рост тени кдали.
+		почти исчезает. Поэтому мягкость ведём непрерывно по дымке
+		единственной доступной ручкой.
 	]]
 	local pen = math.clamp((l.Air.Haze - 1.4) / 1.6, 0, 1)
 	Lighting.ShadowSoftness = 0.14 + 0.46 * pen
-	pcall(function()
-		Lighting.ShadowSoftnessMax = 0.55 + 0.35 * pen
-		Lighting.ShadowWindowSize = if pen > 0.5 then 14 else 9
-	end)
+	--[[
+		Больше ручек нет: у Lighting существует только ShadowSoftness — ни
+		ShadowSoftnessMax, ни ShadowWindowSize движок не знает. Обе строки стояли
+		в одном pcall, и падение на первой глушило вторую: размер окна теней не
+		выставлялся ни разу за всю игру.
+	]]
 	-- выдержка выше нуля вместе с фонарями выжигала белые стены и асфальт добела
 	Lighting.ExposureCompensation = math.min(l.Exposure, 0.05)
 	Lighting.GlobalShadows = not lean

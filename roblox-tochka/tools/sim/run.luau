@@ -177,6 +177,10 @@ if process.args[7] == "touch" or process.args[7] == "phone" then
 	input._props.TouchEnabled = true
 	input._props.KeyboardEnabled = false
 end
+-- Уровень качества картинки: цифра в седьмом поле (например «4») кладёт его в
+-- UserGameSettings, и Lights начинает экономить тени. Без этого ветка budget()
+-- в Lights не исполняется ни в одном прогоне.
+Engine.qualityLevel = tonumber(process.args[7]) or 0
 Engine.cloud = process.args[7] == "care"
 local serverRequire, startServer = Engine.loader("server")
 Engine.addModules(shared, "src/shared")
@@ -1142,6 +1146,19 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 	end
 	for text, n in Engine.warnings do
 		print("  предупреждение ×" .. n .. ": " .. text)
+	end
+	do
+		local kinds = 0
+		for _ in Engine.suppressed do
+			kinds += 1
+		end
+		print(("ПОДАВЛЕНО pcall: %d (видов %d)"):format(Engine.supCount or 0, kinds))
+		for key, n in Engine.suppressed do
+			-- отказы хранилищ сим моделирует нарочно, их показывать не нужно
+			if not (key:find("DataStore") or key:find("MemoryStore") or key:find("ScriptSinks")) then
+				print("  x" .. n .. " " .. (key:gsub("|.+", "")))
+			end
+		end
 	end
 	print(("ИТОГ %s/%s: проверок не прошло %d, ошибок %d"):format(MAP, MODE, bad, Engine.errorCount))
 	process.exit(if bad + Engine.errorCount > 0 then 1 else 0)
@@ -4642,6 +4659,22 @@ for k, v in Engine.counters do
 	end
 end
 print(("ИТОГ %s/%s: раундов %d, ошибок %d, %.0f с реального времени; %s"):format(MAP, MODE, rounds, Engine.errorCount, os.clock() - began, table.concat(names, " ")))
+-- Что игра проглотила сама: внутри pcall падение не считается ошибкой прогона,
+-- а между тем это невыполненный кусок логики — часто как раз тот, что должен
+-- был поднять раненого или выдать товар.
+do
+	local list = {}
+	for key, n in Engine.suppressed or {} do
+		table.insert(list, { key = key, n = n })
+	end
+	table.sort(list, function(a, b)
+		return a.n > b.n
+	end)
+	print(("ПОДАВЛЕНО pcall: %d (видов %d)"):format(Engine.supCount or 0, #list))
+	for i = 1, math.min(40, #list) do
+		print("  x" .. list[i].n .. " " .. (list[i].key:gsub("|.+", "")))
+	end
+end
 print(("БОТЫ: выстрелов %d, попаданий %.0f%% · упало %d, поднято %d, перевязок %d · ползком %d · разбито %d"):format(tally.shots, tally.hits / math.max(1, tally.shots) * 100, tally.fell, tally.saved, tally.healed, tally.crawl, tally.broken))
 print(("  упёрлись в преграду: %.1f%% времени, стояли: %.0f%%"):format((tally.wall or 0) / math.max(1, tally.time or 1) * 100, (tally.still or 0) / math.max(1, tally.time or 1) * 100))
 for _, band in { { "a", "до 25" }, { "b", "25–60" }, { "c", "дальше 60" } } do

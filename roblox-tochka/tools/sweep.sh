@@ -15,7 +15,7 @@ run() {
   timeout 900 "$sim" /tmp/build/simout tools/sim/run.luau "$map" "$mode" 1 '' "${seed:-7}" '' "$flag" >"$log" 2>&1
   line=$(grep -E "^ИТОГ" "$log" | head -1)
   echo "== $map $mode ${flag:-} ${line:-ПРОГОН ОБОРВАЛСЯ}"
-  grep -E "предупреждение|ОШИБКА|НЕ ПЕРЕВЕДЕНО" "$log" | sed 's/^/   /'
+  grep -E "предупреждение|ОШИБКА|НЕ ПЕРЕВЕДЕНО|^  x[0-9]" "$log" | sed 's/^/   /'
 }
 n=0
 while read -r map mode flag seed; do

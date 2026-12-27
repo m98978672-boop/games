@@ -12,6 +12,7 @@ local Vector3, Vector2, CFrame, Color3, Enum = roblox.Vector3, roblox.Vector2, r
 local db = roblox.getReflectionDatabase()
 
 local Engine = { time = 1000, frame = 0, errors = {}, warnings = {}, errorCount = 0, counters = {} }
+Engine.suppressed, Engine.supCount = {}, 0
 -- Engine.rawWarn = {} — и каждое первое предупреждение запоминается с настоящим
 -- адресом и стеком: маскировка цифр удобна для сводки, но по ней не найти строку.
 local function count(name)
@@ -34,6 +35,23 @@ local function report(where, err)
 	end
 	Engine.errors[key] += 1
 end
+--[[
+	Молчаливые pcall. Игра оборачивает в pcall около семидесяти мест — от хранилища
+	до лучей, — и ошибка внутри такой обёртки наружу не выходит вовсе: сим доложил бы
+	«ошибок 0» там, где половина кода падает и проглатывается на месте. Подавленное
+	считается отдельно, чтобы не путать с настоящими падениями, но и не терять их.
+]]
+local function noteSuppressed(err)
+	Engine.supCount = (Engine.supCount or 0) + 1
+	local key = (tostring(err) .. "|" .. (debug.traceback("", 3):gsub(":%d+:", ":N:"))):sub(1, 260)
+	Engine.suppressed = Engine.suppressed or {}
+	local n = Engine.suppressed[key]
+	Engine.suppressed[key] = (n or 0) + 1
+	if n == nil and Engine.verbose then
+		print("  ⊘ подавлено pcall:", tostring(err))
+	end
+end
+
 local function resume(thread, ...)
 	local ok, err = coroutine.resume(thread, ...)
 	if not ok then
@@ -682,6 +700,8 @@ function Methods:Move(dir)
 	self._goal = nil
 	self._move = if dir.Magnitude > 1 then dir.Unit else dir
 end
+function Methods:SetStateEnabled(_state, _on: boolean) end
+function Methods:ChangeState(_state) end
 function Methods:Play()
 	self._props.IsPlaying = true
 	self._endAt = Engine.time + (if self.Name == "Music" then 90 else 1.5)
@@ -1043,6 +1063,22 @@ local function service(name)
 	if not services[name] then
 		local s = make(name)
 		s.Parent = game
+		if name == "UserGameSettings" then
+			-- UserSettings():GetService("UserGameSettings").SavedQualityLevel.Value —
+			-- оттуда игра узнаёт качество картинки и экономит тени на слабых машинах.
+			-- SavedQualityLevel — перечисление (Enum.QualityLevel), а не дочерний объект,
+			-- поэтому значение подвешиваем свойством: .Value игра читает с него сама.
+			s._props.SavedQualityLevel = { Value = Engine.qualityLevel or 0 }
+		end
+		if name == "TextChatService" then
+			-- окно и строка ввода есть в реальном TextChatService всегда; без них
+			-- клиентское скрытие стандартного чата падало внутрь pcall
+			for _, kind in { "ChatWindowConfiguration", "ChatInputBarConfiguration" } do
+				local cfg = make(kind)
+				cfg.Name = kind
+				cfg.Parent = s
+			end
+		end
 		if name == "ScriptContext" then
 			-- игра вешает на ctx.Error свой репорт ошибок; без сигнала проверка
 			-- «ctx.Error ~= nil» рвёт загрузку клиента, и тест молчит о настоящих падениях
@@ -1347,6 +1383,28 @@ local function environment(side)
 			end
 		end,
 		print = print,
+		UserSettings = function()
+			local out = {}
+			function out:GetService(name: string)
+				return service(name)
+			end
+			return out
+		end,
+		-- игра видит обёрнутые pcall: падения внутри них становятся видны
+		pcall = function(fn, ...)
+			local ok, err = pcall(fn, ...)
+			if not ok then
+				noteSuppressed(err)
+			end
+			return ok, err
+		end,
+		xpcall = function(fn, handler, ...)
+			local ok, err = xpcall(fn, handler, ...)
+			if not ok then
+				noteSuppressed(err)
+			end
+			return ok, err
+		end,
 	}
 	env.side = side
 	return env
