@@ -2774,8 +2774,12 @@ if process.args[7] == "care" then
 		for _, ent in Entities.list do
 			ent.bandages = 0 -- бинтов ни у кого: помочь ему нечем
 		end
+		if friend.treater then -- медик успел начать перетяжку: обрываем, иначе срок уедет на AidWait
+			Objective.stopUse(friend.treater)
+			friend.treater, friend.treatUntil = nil, nil
+		end
 		-- шагаем ровно до срока, который сам движок назначил, а не наугад
-		local step = if friend.out then math.min(8, math.max(0.5, friend.out - Engine.time + 0.6)) else 2
+		local step = if friend.out then math.min(2, math.max(0.5, friend.out - Engine.time + 0.6)) else 2
 		run(step)
 		waited += step
 	end
@@ -3158,7 +3162,9 @@ if process.args[7] == "care" then
 		body.root.CFrame = CFrame.new(me.root.Position + (State.look or Vector3.new(0, 0, -1)) * 4)
 		server.AntiCheat.moved(body.player or player, body.root.Position)
 		body.hp, body.bleed, body.armor, body.plate, body.out = 100, 0, 0, nil, nil
-		run(0.3, function() -- бот стоит на месте, пока идёт проверка
+		-- крик от боли не повторяется чаще, чем раз в 0.45 с: дадим паузе пройти,
+		-- иначе проверка ловила не отсутствие крика, а его передышку
+		run(0.7, function() -- бот стоит на месте, пока идёт проверка
 			body.root.CFrame = CFrame.new(me.root.Position + (State.look or Vector3.new(0, 0, -1)) * 4)
 		end)
 		local head = body.char:FindFirstChild("Head")
@@ -3434,10 +3440,22 @@ if process.args[7] == "care" then
 	-- сдача
 	me.crawl = nil
 	me.char:SetAttribute("Crawl", false)
-	for _, ent in table.clone(Entities.list) do
-		if ent.team == me.team and ent ~= me and ent.alive then
-			tested[ent] = true
-			shot(ent, 900, "Head", foe)
+	-- подсказка полагается последнему бойцу: одного трупа мало, раунд успевает
+	-- поднять убитых, а чужие боты могут добить кого-то из своих — добиваем, пока
+	-- своих в раунде не останется ровно один
+	for _ = 1, 4 do
+		for _, ent in table.clone(Entities.list) do
+			if ent.team == me.team and ent ~= me and ent.alive then
+				tested[ent] = true
+				shot(ent, 900, "Head", foe)
+			end
+		end
+		run(0.4)
+		if match:GetAttribute("Phase") ~= "Live" then
+			needLive()
+		end
+		if (match:GetAttribute("Alive" .. me.team) or 9) <= 1 then
+			break
 		end
 	end
 	run(0.3)
@@ -3491,7 +3509,7 @@ if process.args[7] == "care" then
 		run(1.5)
 		check("к нему послан бот", me.helper ~= nil and attrib(me, "Helper") ~= "", me.helper and me.helper.name .. " " .. attrib(me, "HelperGap") .. " м")
 		check("раненый видит, кто идёт", texts("К вам идёт"))
-		for _ = 1, 10 do
+		for _ = 1, 30 do -- поднять лежащего бот успевает не сразу: он ещё и стреляет в ответ
 			run(2)
 			if not me.out then
 				break
