@@ -39,6 +39,8 @@ local FlashlightService = require(Services:WaitForChild("FlashlightService"))
 local PickupService = require(Services:WaitForChild("PickupService"))
 local OxygenService = require(Services:WaitForChild("OxygenService"))
 local TrapService = require(Services:WaitForChild("TrapService"))
+local EnemyService = require(Services:WaitForChild("EnemyService"))
+local MonsterService = require(Services:WaitForChild("MonsterService"))
 local LobbyService = require(Services:WaitForChild("LobbyService"))
 local PlayerService = require(Services:WaitForChild("PlayerService"))
 
@@ -54,6 +56,8 @@ FlashlightService.init()
 PickupService.init(MatchService)
 OxygenService.init()
 TrapService.init(MatchService)
+EnemyService.init(MatchService)
+MonsterService.init(MatchService)
 LobbyService.init(MatchService)
 PlayerService.init(LobbyService)
 
@@ -65,6 +69,8 @@ print("Максимум игроков в лобби: " .. Config.MAX_PLAYERS ..
 print("Этап 2: пистолет " .. Config.STAGE2.magazine .. " патронов, фонарь " .. Config.STAGE2.batterySeconds .. " c, стамина " .. Config.STAGE2.stamina)
 print("Этап 3: кислород " .. Config.STAGE3.oxygenMax .. " c, вид от первого лица: "
 	.. (if Config.CAMERA.firstPerson then "да" else "нет"))
+print("Этап 4: вьетнамцы " .. Config.STAGE4.vc.health .. " HP (3 попадания / 1 в голову), монстр через "
+	.. Config.STAGE4.monster.firstSpawnMin .. "–" .. Config.STAGE4.monster.firstSpawnMax .. " c")
 for _, line in ipairs(report) do
 	print("  • " .. line)
 end

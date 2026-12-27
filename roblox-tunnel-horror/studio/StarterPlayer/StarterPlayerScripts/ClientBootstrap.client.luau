@@ -30,6 +30,7 @@ local WeaponController = require(Modules:WaitForChild("WeaponController"))
 local FirstPersonController = require(Modules:WaitForChild("FirstPersonController"))
 local UnderwaterController = require(Modules:WaitForChild("UnderwaterController"))
 local TrapController = require(Modules:WaitForChild("TrapController"))
+local EnemyController = require(Modules:WaitForChild("EnemyController"))
 local LobbyController = require(Modules:WaitForChild("LobbyController"))
 
 local player = Players.LocalPlayer
@@ -46,6 +47,7 @@ FlashlightController.init()
 WeaponController.init()
 UnderwaterController.init()
 TrapController.init()
+EnemyController.init()
 LobbyController.init()
 
 -- Пока идёт загрузка, экран чёрный: игрок не должен видеть, как реплицируется карта.
@@ -54,5 +56,5 @@ task.delay(0.6, function()
 	CameraFx.fade(0, 1.2)
 end)
 
-print("[ClientBootstrap] клиент этапа 3 запущен: первый вид, пистолет " .. Config.STAGE2.magazine
+print("[ClientBootstrap] клиент этапа 4 запущен: первый вид, пистолет " .. Config.STAGE2.magazine
 	.. " патронов, фонарь " .. Config.STAGE2.batterySeconds .. " c, кислород " .. Config.STAGE3.oxygenMax .. " c")

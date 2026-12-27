@@ -35,6 +35,8 @@ export type State = {
 	sprinting: boolean,
 	bleeding: boolean,
 	bleedUntil: number,
+	forcedFlicker: boolean,
+	forcedFlickerUntil: number,
 	oxygen: number,
 	underwater: boolean,
 	depth: number,
@@ -62,6 +64,8 @@ local function emptyState(player: Player): State
 		sprinting = false,
 		bleeding = false,
 		bleedUntil = 0,
+		forcedFlicker = false,
+		forcedFlickerUntil = 0,
 		oxygen = S3.oxygenMax,
 		underwater = false,
 		depth = 0,
@@ -172,6 +176,25 @@ function PlayerState.setBleeding(state: State, bleeding: boolean, seconds: numbe
 	return was ~= bleeding
 end
 
+-- Этап 4: Монстр рядом заставляет фонарь мерцать (визуально), заряд при этом не тратится.
+function PlayerState.setForcedFlicker(state: State, on: boolean, seconds: number?): boolean
+	local was = state.forcedFlicker
+	state.forcedFlicker = on
+	state.forcedFlickerUntil = if on then os.clock() + (seconds or 5) else 0
+	return was ~= on
+end
+
+function PlayerState.isForcedFlicker(state: State): boolean
+	if not state.forcedFlicker then
+		return false
+	end
+	if os.clock() >= state.forcedFlickerUntil then
+		state.forcedFlicker = false
+		return false
+	end
+	return true
+end
+
 -- Возвращает true, если факт «под водой» изменился (клиенту нужен переходный пакет).
 function PlayerState.setUnderwater(state: State, underwater: boolean, depth: number): boolean
 	local changed = state.underwater ~= underwater
@@ -206,7 +229,7 @@ function PlayerState.pack(state: State): Net.PlayerStatsPacket
 		battery = math.max(0, math.floor(state.battery * 10 + 0.5) / 10),
 		batteryMax = S.batteryMax,
 		flashlight = state.flashlightOn,
-		flicker = state.battery <= S.batteryMax * S.flickerBelow,
+		flicker = state.battery <= S.batteryMax * S.flickerBelow or PlayerState.isForcedFlicker(state),
 		stamina = math.floor(state.stamina + 0.5),
 		staminaMax = S.stamina,
 		stance = state.stance,

@@ -13,6 +13,7 @@
 		Remotes/PlayerStats        (RemoteEvent, S→C)           — этап 2: патроны, батарея, стамина, стойка, HP, кислород
 		Remotes/OxygenUpdate       (RemoteEvent, S→C)           — этап 3: погружение/всплытие/предупреждения/утопление
 		Remotes/TrapTriggered      (RemoteEvent, S→C)           — этап 3: сработавшая ловушка (пунджи, растяжка, нора)
+		Remotes/MonsterEvent       (RemoteEvent, S→C)           — этап 4: спавн/гул/приближение/атака/уход Монстра
 		Remotes/CombatFx           (RemoteEvent, S→C)           — этап 2: выстрел, щелчок, попадание, перезарядка
 		Remotes/FirePistol         (RemoteEvent, C→S)           — этап 2: выстрел/перезарядка (сервер считает сам)
 		Remotes/ToggleFlashlight   (RemoteEvent, C→S)           — этап 2: включить/выключить фонарь
@@ -84,6 +85,7 @@ local CONTRACT: Contract = {
 	CrouchState = "RemoteEvent",
 	OxygenUpdate = "RemoteEvent",
 	TrapTriggered = "RemoteEvent",
+	MonsterEvent = "RemoteEvent",
 }
 
 local cache: { [string]: Instance } = {}
@@ -189,6 +191,10 @@ end
 
 function Net.trapTriggered(): RemoteEvent
 	return Net.get("TrapTriggered") :: RemoteEvent
+end
+
+function Net.monsterEvent(): RemoteEvent
+	return Net.get("MonsterEvent") :: RemoteEvent
 end
 
 function Net.getUnlockedEndings(): RemoteFunction

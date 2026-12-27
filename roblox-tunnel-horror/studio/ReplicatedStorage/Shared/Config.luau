@@ -342,6 +342,66 @@ Config.STAGE3 = {
 	triggerSoundRange = 65, -- слышимость ловушки от места срабатывания
 }
 
+-- ------------------------------------------------------------------ этап 4: ИИ вьетнамцев и Монстр
+Config.STAGE4 = {
+	-- папка, куда сервер складывает живых NPC (чтобы клиенты и скрипты их видели)
+	enemiesFolder = "Enemies",
+	enemyTag = "Enemy",
+
+	-- чемпионы-вьетконговцы: спавнятся на EnemySpawn с EnemyType = NPC_Vietcong
+	vc = {
+		health = 100,
+		walkSpeed = 12,
+		chaseSpeed = 17,
+		-- зрение
+		sightRange = 55,
+		flashlightBonus = 1.7, -- игрок со включённым фонарём виден дальше
+		crouchFactor = 0.72, -- присевшего/ползущего замечают позже
+		sprintFactor = 1.15,
+		fovDegrees = 130,
+		-- слух
+		hearRange = 95, -- выстрел игрока
+		hearSprintRange = 26,
+		-- бой
+		attackRange = 42,
+		fireInterval = 1.15,
+		damage = 34, -- 3 попадания в корпус = смерть (100 HP), в голову — 102 = сразу
+		headMultiplier = 3,
+		accuracy = 0.55, -- 0..1, меньше = больше разброс
+		spreadStuds = 3.6,
+		loseSightAfter = 7, -- секунд преследования после потери контакта
+		-- движение
+		brainHz = 3,
+		repathInterval = 1.4,
+		arriveDistance = 3.5,
+		patrolPause = 2.5,
+		respawnAfter = 90, -- возрождение вьетнамца на своей точке
+		corpseSeconds = 25,
+		stepSoundRange = 30,
+		stepSoundInterval = 0.65,
+	},
+	-- монстр: редкий, раз в 2–4 минуты, гасит фонарики, гул, догоняет
+	monster = {
+		enabled = true,
+		firstSpawnMin = 120,
+		firstSpawnMax = 240,
+		nextSpawnMin = 120,
+		nextSpawnMax = 240,
+		lifetime = 95,
+		walkSpeed = 15,
+		brainHz = 4,
+		repathInterval = 1.0,
+		killRange = 6,
+		damage = 100,
+		growlInterval = 7,
+		flickerRange = 65, -- в этом радиусе фонарики мерцают
+		lightRange = 32, -- фонарь в лицо отгоняет
+		retreatAfterLight = 3,
+		proximityRange = 80,
+		proximityHz = 1,
+	},
+}
+
 -- ------------------------------------------------------------------ защита от эксплойтов
 Config.LIMITS = {
 	nameLength = 24, -- анти-спам длинных строк в Remote

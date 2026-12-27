@@ -52,6 +52,7 @@ local CONTRACT: { { name: string, className: string } } = {
 	{ name = "CombatFx", className = "RemoteEvent" }, -- этап 2: вспышка, трассер, щелчок, хитмаркер
 	{ name = "OxygenUpdate", className = "RemoteEvent" }, -- этап 3: погружение, кислород, утопление
 	{ name = "TrapTriggered", className = "RemoteEvent" }, -- этап 3: пунджи, растяжка, нора с пауками
+	{ name = "MonsterEvent", className = "RemoteEvent" }, -- этап 4: спавн/гул/атака/уход Монстра
 	{ name = "GetUnlockedEndings", className = "RemoteFunction" }, -- этап 5: доска «Открыто концовок X/5»
 	{ name = "FirePistol", className = "RemoteEvent" }, -- этап 2
 	{ name = "ToggleFlashlight", className = "RemoteEvent" }, -- этап 2

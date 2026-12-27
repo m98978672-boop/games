@@ -17,7 +17,9 @@
    пистолет на 7 патронов (серверный Raycast), выносливость, HUD.
 4. [`docs/STAGE-3.md`](./docs/STAGE-3.md) — **Этап 3**: затопленные туннели с кислородом,
    три ловушки вьетнамцев на `CollectionService`, вид от первого лица (включён по умолчанию).
-5. [`studio/`](./studio) — код этапов 1–3: 33 файла Luau (`--!strict`), раскладка повторяет
+5. [`docs/STAGE-4.md`](./docs/STAGE-4.md) — **Этап 4**: ИИ вьетнамцев (PathfindingService +
+   Raycast, реакция на свет и выстрелы, 3 попадания / 1 в голову) и редкий Монстр.
+6. [`studio/`](./studio) — код этапов 1–4: 37 файлов Luau (`--!strict`), раскладка повторяет
    сервисы Roblox (`ReplicatedStorage/`, `ServerScriptService/`, `StarterPlayer/`, `tools/`).
 
 Играть от первого лица: Studio → **Play**, либо **Test → Clients and Servers → 2 players**
@@ -29,7 +31,7 @@
 # 1. карта: вставить src/data/builder.lua в Command Bar Studio
 # 2. папки и Remote-объекты: вставить studio/tools/Scaffold.luau в Command Bar
 # 3. вставить файлы из studio/ по путям из docs/STAGE-1.md (шаг 4–6),
-#    docs/STAGE-2.md (шаг 3) и docs/STAGE-3.md (раздел 5)
+#    docs/STAGE-2.md (шаг 3), docs/STAGE-3.md (раздел 5) и docs/STAGE-4.md (раздел 5)
 # 4. Play (F5)
 ```
 

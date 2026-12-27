@@ -25,6 +25,16 @@ local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 
 local CombatService = {}
 
+export type ShotListener = (player: Player, position: Vector3) -> ()
+
+-- Этап 4: ИИ слышит выстрелы. EnemyService подписывается здесь, чтобы не дублировать
+-- логику «кто где стрелял» и не плодить лишние Remote.
+local shotListeners: { ShotListener } = {}
+
+function CombatService.onShot(callback: ShotListener): ()
+	table.insert(shotListeners, callback)
+end
+
 local S = Config.STAGE2
 
 -- ---------------------------------------------------------------- хелперы
@@ -123,6 +133,10 @@ local function handleFire(player: Player, directionHint: unknown): ()
 	PlayerState.spendRound(state)
 	state.lastShotAt = now
 	PlayerState.broadcast(state, true)
+
+	for _, listener in ipairs(shotListeners) do
+		task.spawn(listener, player, head.Position)
+	end
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
