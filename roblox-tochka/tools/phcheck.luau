@@ -183,6 +183,56 @@ local function audit(id: string)
 		:format(cones, edge, math.floor(under + 0.5), math.floor(over + 0.5),
 			if cones > 0 then poolSum / cones else 0, wide)
 
+	--[[
+		6) форма пятна, которую нарисует клиент. Photometry.patch — те же
+		   числа, что Lights.luau ставит на конус, поэтому проверка считает
+		   настоящее деление света, а не его пересказ.
+
+		   В режиме затухания по умолчанию движок держит яркость ровной до
+		   границы Range, так что всё, что не влезло в ядро, исчезает вовсе.
+		   Значит у ядра обязан остаться запас до дальности карты (иначе это
+		   прежний блин), юбка обязана быть шире ядра и тусклее его (иначе
+		   пятна не видно), на краю лужи должно оставаться не больше трети
+		   света под плафоном (иначе градиента нет), а под самим плафоном —
+		   ярко (иначе фонарь стал свечкой).
+	]]
+	-- вердикт по одной лампе: блин, юбка, контраст края, тусклость
+	local function verdict(cd: number, beam: number, drawn: number, core: number, skirt: number, share: number)
+		local pool = Photometry.pool(FLOOR, beam)
+		local flat = core > drawn * 0.75
+		local thin = skirt <= core * 1.4 or share >= 0.55
+		-- сколько света остаётся на удвоенном радиусе лужи: ядро там уже
+		-- погасло, юбка держится на своей линейке
+		local rim = share * math.max(0, 1 - pool * 2 / math.max(skirt, 1))
+		return flat, thin, rim > 0.3, Photometry.illumine(cd, FLOOR) < 25
+	end
+	local flatN, thinN, rimN, dimN, least = 0, 0, 0, 0, 1e9
+	for _, a in list do
+		local drawn = a.drawn * 1.15
+		local core, skirt, share = Photometry.patch(a.beam, FLOOR, drawn, false)
+		local flat, thin, wide, dim = verdict(a.cd, a.beam, drawn, core, skirt, share)
+		flatN += if flat then 1 else 0
+		thinN += if thin then 1 else 0
+		rimN += if wide then 1 else 0
+		dimN += if dim then 1 else 0
+		least = math.min(least, Photometry.illumine(a.cd, FLOOR))
+	end
+	--[[
+		Позитивный контроль: те же лампы по прежнему правилу (конус на всю
+		дальность карты, юбки нет) обязаны проваливать ровно те же проверки —
+		иначе гейт ничего не измеряет.
+	]]
+	local was = 0
+	for _, a in list do
+		local drawn = a.drawn * 1.15
+		local flat, thin = verdict(a.cd, a.beam, drawn, drawn, drawn, 1)
+		if flat or thin then
+			was += 1
+		end
+	end
+	local shape = (" | пятно: блинов %d, без юбки %d, без края %d, тусклых %d (мин %d лк), по-старому %d из %d"):format(
+		flatN, thinN, rimN, dimN, math.floor(least + 0.5), was, #list)
+
 	local bad = 0
 	if beamErr > 0.02 then
 		bad += 1
@@ -196,6 +246,9 @@ local function audit(id: string)
 	-- конус не должен вылезать за радиус, который карта разрешила:
 	-- это тот же свет сквозь стену, только нарисованный формой пятна
 	if wide > 0 then
+		bad += 1
+	end
+	if flatN > 0 or thinN > 0 or rimN > 0 or dimN > 0 then
 		bad += 1
 	end
 	if worst > 0.02 then
@@ -223,7 +276,7 @@ local function audit(id: string)
 		problems += 1
 	end
 	print((("%-10s ламп %3d | E под плафоном %4.0f..%5.0f лк | свет %4.2f от прежнего | спад %.2f | срезано %2d%s%s")
-		:format(id, #list, lo, hi, ratio, steep, cut, night, cone
+		:format(id, #list, lo, hi, ratio, steep, cut, night, cone .. shape
 		.. (if bad > 0 then "  <-- ПРОБЛЕМА" else ""))))
 end
 

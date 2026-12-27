@@ -215,6 +215,40 @@ function Photometry.pool(h: number, theta: number): number
 end
 
 --[[
+	Как конус делит свет: ядро пятна и юбка вокруг.
+
+	Движок в режиме затухания по умолчанию держит яркость почти ровной до
+	самой границы Range и обрывает её там (в Realistic такой беды нет, см.
+	Photometry.Realistic). Значит Range и есть размер пятна: оставь
+	дальность, которую нарисовала карта, — и по всей улице ляжет ровный
+	блин, а под плафоном не станет светлее, чем в двадцати студах от него.
+	Тому, что игрок назвал «под лампой не светло», цена именно эта
+	плоскость: лужа есть, но она одинакова всюду.
+
+	Поэтому ядру достаётся полтора радиуса лужи, а дальше свет дорисовывает
+	второй конус — втрое слабее. Получается то, что видно у настоящего
+	фонаря: яркое пятно под плафоном и чуть светлее вокруг.
+]]
+Photometry.Glow = 16 -- ближе этого ядро не ставим: пятно размера столешницы
+Photometry.Hang = 3.5 -- высота подвеса, когда пола под плафоном не нашли
+Photometry.Under = 1.5 -- во сколько раз ядро шире лужи
+Photometry.Around = 3 -- во сколько раз юбка шире лужи
+Photometry.Share = 0.3 -- сколько яркости достаётся юбке под открытым небом
+Photometry.Washed = 0.42 -- и под перекрытием: стены и потолок отражают половину потока
+
+-- theta — раствор плафона, drop — высота над полом, drawn — дальность карты,
+-- covered — есть ли над плафоном перекрытие. Отдаёт ядро, юбку и долю юбки.
+function Photometry.patch(theta: number, drop: number, drawn: number, covered: boolean): (number, number, number)
+	local half = math.rad(math.clamp(theta or 90, 20, 160) / 2)
+	-- гипотенуза лужи: от плафона до края светлого круга на полу
+	local pool = math.max(drop or Photometry.Hang, 1) / math.cos(half)
+	local far = math.max(drawn or pool * 4, pool * 2) -- дальность карты, но не уже двух луж
+	local core = math.min(math.max(pool * Photometry.Under, Photometry.Glow), far * 0.55)
+	local skirt = math.min(math.max(core * 1.8, pool * Photometry.Around), far)
+	return core, skirt, if covered then Photometry.Washed else Photometry.Share
+end
+
+--[[
 	Люксы от набора источников: { {light = ..., d = ...}, ... }. Свет складывается
 	по-настоящему: два плафона по 90 лк дают 180 лк, а не «самый яркий». Сила
 	берётся из яркости, которая стоит на свете сейчас, — её правит сервер.

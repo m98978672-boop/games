@@ -108,8 +108,16 @@ local function pendant(housing: BasePart): (boolean, number, Vector3)
 	-- Верх раструба — это локальная -Y детали: если она смотрит вверх
 	-- (лампа в керосинке, ночник), конус вниз был бы неправдой.
 	local downish = (axis :: Vector3).Y > 0.6
-	local high = floor ~= nil and (housing.Position :: Vector3).Y - (floor.Position :: Vector3).Y > 3
-	return (roof ~= nil and floor ~= nil) or (downish and high), theta, axis
+	local drop = if floor then math.abs((housing.Position :: Vector3).Y - (floor.Position :: Vector3).Y) else nil
+	local high = drop ~= nil and drop > 3
+	--[[
+		Перекрытия над плафоном нет — фонарь стоит под открытым небом, и
+		светить ему надо пятном на земле, а не ровным блином на всю улицу.
+		Конус вниз правдив и для раструба, повёрнутого вниз, и для лампы на
+		штанге выше человеческого роста: уличный светильник светит туда, где
+		стоит человек, а не в небо.
+	]]
+	return floor ~= nil and (roof ~= nil or downish or high), theta, axis, drop, roof == nil
 end
 
 -- конус создаётся один раз на лампу и живёт до смены карты
@@ -142,7 +150,22 @@ local function shape(lamp): any
 	spot.Angle = 90
 	spot.Range = lamp.light.Range
 	spot.Parent = mount
-	lamp.mount, lamp.spot = mount, spot
+	--[[
+		Юбка. Тот же плафон, та же ось, но дальше и втрое слабее: пятно
+		гаснет на границе лужи, а вокруг остаётся тусклая обводка. Без неё
+		фонарь рисовал бы светлый диск с чёрным краем — так же далеко от
+		правды, как прежний ровный блин на всю улицу.
+	]]
+	local skirt = Instance.new("SpotLight")
+	skirt.Name = "Skirt"
+	skirt.Face = Enum.NormalId.Front
+	skirt.Enabled = false
+	skirt.Shadows = false
+	skirt.Color = lamp.light.Color
+	skirt.Angle = 110
+	skirt.Range = lamp.light.Range
+	skirt.Parent = mount
+	lamp.mount, lamp.spot, lamp.skirt = mount, spot, skirt
 	return spot
 end
 
@@ -154,7 +177,7 @@ end
 	свечения ужимается до GLOW, весь дальний свет несёт конус — иначе
 	поток лампы сложился бы дважды, и сцена посветлела.
 ]]
-local GLOW = 16
+local GLOW = Photometry.Glow -- ядро пятна не меньше столешницы; см. Photometry.patch
 --[[
 	Ослеплённость. Глаз слепит не яркость лампы вообще, а освещённость
 	сетчатки: она растёт как I/d², и когда прямая освещённость на глазу
@@ -173,6 +196,9 @@ local function cone(lamp, on: boolean)
 	end
 	if not on then
 		spot.Enabled = false
+		if lamp.skirt then
+			(lamp.skirt :: any).Enabled = false
+		end
 		if lamp.glow then
 			lamp.light.Range, lamp.glow = lamp.glow, nil
 		end
@@ -187,13 +213,39 @@ local function cone(lamp, on: boolean)
 	local cd = Photometry.of(lamp.light)
 	local at = Photometry.cone(cd, math.max(0.6, lamp.gap or lamp.d), lamp.gamma or 0, lamp.theta)
 	local k = if at > Glare then Glare / at else 1
-	spot.Brightness = lamp.light.Brightness * math.max(0.25, k)
 	spot.Angle = math.clamp(lamp.theta, 20, 160)
 	spot.Shadows = cast[lamp.light] == true
 	if not lamp.glow then
 		lamp.glow = lamp.light.Range
 	end
-	spot.Range = lamp.glow
+	--[[
+		Дальность конуса. В режиме затухания по умолчанию движок держит
+		яркость почти ровной до самой границы и обрывает её там: Range и
+		есть размер пятна. Поставишь дальность карты — и по всей улице
+		ляжет одинаково светлый блин, а под плафоном не станет светлее,
+		чем в двадцати студах от него. Поэтому ядру остаётся гипотенуза
+		лужи h/cos(γ/2): у её края свет в разы слабее, чем под осью, и у
+		пятна наконец появляется край.
+	]]
+	-- ядро и юбку считает Photometry: та же арифметика, что проверяет phcheck
+	local core, skirt, share = Photometry.patch(spot.Angle, lamp.drop, lamp.glow, lamp.sky ~= true)
+	spot.Brightness = lamp.light.Brightness * math.max(0.25, k)
+	spot.Range = core
+	if lamp.skirt then
+		local wide = (lamp.skirt :: any) :: SpotLight
+		wide.Enabled = true
+		wide.Color = lamp.light.Color
+		-- юбка раскрывается шире ядра: настоящее пятно фонаря кончается
+		-- там, где кончается раствор раструба, а «чуть светлее вокруг»
+		-- несут именно края — узкий конус дал бы светлый диск с чёрным
+		-- ободом вместо обводки
+		wide.Angle = math.min(175, spot.Angle * 1.9)
+		wide.Range = skirt
+		-- юбка не имеет права перетянуть ядро: иначе «яркое пятно и чуть
+		-- светлее вокруг» снова превращается в ровный блин на всю улицу
+		wide.Brightness = spot.Brightness * share
+		wide.Shadows = false
+	end
 	lamp.light.Range = math.min(lamp.glow * 0.45, GLOW)
 end
 
@@ -221,10 +273,11 @@ local function collect(model: Instance?)
 				local ok, res = pcall(mounted, housing)
 				free = ok and not res
 			end
-			local hanging, theta, axis = pendant(housing)
+			local hanging, theta, axis, drop, sky = pendant(housing)
 			table.insert(lamps, {
 				light = item, pos = housing.Position, d = 0, free = free, housing = housing, axis = axis,
 				theta = if hanging and theta < CONE then theta else nil, gamma = 0,
+				drop = drop, sky = sky,
 			})
 		end
 	end
@@ -288,7 +341,10 @@ function Lights.step(model: Instance?)
 	local most = budget()
 	for i, lamp in lamps do
 		-- тень включаем только свободной лампе: у плафона в оправе она гасит свет
-		local on = i <= most and lamp.d < REACH and lamp.free ~= false
+		-- теням нужна свободная оправа, конусу — нет: уличный фонарь всегда
+		-- сидит на штанге, и луч от плафона в сторону упирается в неё же,
+		-- но от этого его лужа света на асфальте не исчезает
+		local on = i <= most and lamp.d < REACH
 		if cast[lamp.light] ~= on then
 			cast[lamp.light] = on
 			lamp.light.Shadows = on

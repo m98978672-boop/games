@@ -38,6 +38,8 @@ Care.carried = function(_ent) end -- вынес раненого и положи
 Care.cried = function(_ent) end
 -- Кого спасли: для заданий
 Care.saved = function(_ent, _mate, _kind) end
+-- Куда ушла плата за груз: заглушка, Match переопределяет её под анонсы
+Care.money = function(_ent, _amount, _why) end
 local TweenService = game:GetService("TweenService")
 
 local function mark(ent, name: string, value: any)
@@ -331,7 +333,9 @@ local function stepUse(ent, now: number)
 				Net.to(ent.player, "Announce", "Товарищ спасён", "Награда медику: $500 и жетоны", ent.team)
 			end
 		else
-			Entities.pay(ent, 200)
+			-- 300 за раненого, 200 за того, кого вернули из мёртвых: груз
+			-- стоит ровно столько, что на его концах
+			Entities.pay(ent, if use.kind == "Treat" then C.SaveMoney else C.CorpseMoney)
 		end
 		if mate.player then
 			Arsenal.sync(mate)
@@ -522,6 +526,16 @@ function Care.settle(ent, load, tired: boolean?)
 			if load.start and (at - load.start).Magnitude > 25 and body.team == ent.team then
 				Care.carried(ent)
 			end
+			--[[
+				Раненый, которого вынесли из-под огня, стоит 300. Плата один
+				раз на человека: иначе тело гоняют туда-сюда ради денег, и
+				«300» превращается в конвейер.
+			]]
+			if load.start and (at - load.start).Magnitude > 25 and body.team == ent.team and not body.liftPaid then
+				body.liftPaid = true
+				Entities.pay(ent, C.SaveMoney)
+				Care.money(ent, C.SaveMoney, "Раненый вынесен")
+			end
 			body.root.RootPriority = 0
 			own(body)
 			if body.player then
@@ -533,6 +547,14 @@ function Care.settle(ent, load, tired: boolean?)
 			-- видимого мертвеца неподнимаемым
 			local low = Care.floor(at, 12)
 			body.corpse = if low then low + Vector3.new(0, 1.1, 0) else at
+			-- труп, убранный с линии огня, — 200: меньше раненого, но тоже
+			-- плата, а не бесплатная работа. Та же дистанция, тот же один
+			-- раз на тело.
+			if load.start and (at - load.start).Magnitude > 25 and body.team == ent.team and not body.liftPaid then
+				body.liftPaid = true
+				Entities.pay(ent, C.CorpseMoney)
+				Care.money(ent, C.CorpseMoney, "Тело вынесено")
+			end
 		end
 		mark(ent, "Drag", "")
 		mark(ent, "Shield", false)

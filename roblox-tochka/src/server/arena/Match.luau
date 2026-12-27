@@ -959,6 +959,11 @@ function Match.start()
 		Shop.pay(ent, Config.Shop.Save)
 		Tasks.did(ent, "Save")
 	end
+	Care.money = function(ent, amount, why)
+		if ent.player then
+			Net.to(ent.player, "Announce", why, ("Награда: $%d"):format(amount), ent.team)
+		end
+	end
 	Care.selfDone = function(ent)
 		Tasks.did(ent, "Heal")
 	end

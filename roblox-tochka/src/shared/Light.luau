@@ -166,9 +166,18 @@ function Light.apply(l: any?, fade: number?)
 	-- (1.1 + 0.75 на высшем солнце) и что требует проверка прогона. Числа в файлах
 	-- карт (до 3.0) считались до фотометрии глаза, когда выдержку никто не трогал.
 	Lighting.Brightness = math.min(SUN, (l.Brightness + (2 - l.Brightness) * eve) * (0.42 + 0.58 * sky))
-	Lighting.Ambient = dim(skyT, math.min(0.28, mapK * (0.075 + 0.19 * sky)))
-	Lighting.OutdoorAmbient = dim(skyT, math.min(0.6, mapK * (0.11 + 0.4 * sky)))
-	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
+	--[[
+		Заливка неба не имеет права спорить с прямым солнцем. Прежние 0.26
+		Ambient и 0.5 OutdoorAmbient при солнце 1.8 давали днём кадр, где
+		тень от света различается на треть: «когда небо светлое, всё очень
+		яркое, не как в реале». При высоком солнце треть заливки уходит в
+		контраст, а в сумерках, где солнце с небом не спорит, заливка остаётся
+		прежней — иначе вечером картинка провалится в черноту.
+	]]
+	local wash = 1 - 0.34 * sky
+	Lighting.Ambient = dim(skyT, math.min(0.28, mapK * (0.075 + 0.19 * sky) * wash))
+	Lighting.OutdoorAmbient = dim(skyT, math.min(0.6, mapK * (0.11 + 0.4 * sky) * wash))
+	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.62 - 0.24 * sky, 0.7
 	--[[
 		Мягкость тени считается из размера источника, а не берётся из
 		фантазии: у солнца угловой диаметр 0.53°, поэтому край тени у

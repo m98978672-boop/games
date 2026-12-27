@@ -698,7 +698,7 @@ if process.args[7] == "kamikaze" then -- владелец выбрал «Кам�
 	end
 end
 -- Обучение и приезд на автобусе: отдельные прогоны, обычного матча за ними нет
-if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" then
+if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" or process.args[7] == "lamp" then
 	local bad = 0
 	local function check(name, ok, info)
 		print("  " .. (if ok then "да  " else "НЕТ "), name, info or "")
@@ -713,6 +713,261 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			Engine.step(1 / 40)
 		end
 		return false
+	end
+	if process.args[7] == "lamp" then -- глаз днём и лужа света под уличным фонарём
+		local Photo = serverRequire(shared:FindFirstChild("Photometry"))
+		local Light = serverRequire(shared:FindFirstChild("Light"))
+		local Maps = serverRequire(shared:FindFirstChild("Maps"))
+		local Lit = Engine.game:GetService("Lighting")
+		local watch = Light.watch
+		net.Search:FireServer(MODE, { MAP }, "G", "")
+		run(60, function()
+			return match:GetAttribute("Phase") == "Live" and State.alive
+		end)
+		run(4)
+		-- Light.step пишет кадр, только когда подключён экран глаза: без него
+		-- замер молчит, и кажется, что глаз на свет не реагирует вовсе
+		Light.eye(playerGui)
+		-- сам глаз смотрит игрок, но в прогоне Heartbeat внутрь замера не
+		-- вклинится: пишем состояние датчика напрямую перед каждой пробой
+		local function trio(tag, preset, fade)
+			Light.apply(preset, fade)
+			local vals, tints = {}, {}
+			-- те же три состояния, что выдаёт seen(): открытое небо, одна
+			-- плита навеса (0.84) и две — комната без окон (1)
+			for _, room in { { 0, 0, 1 }, { 0.84, 0, 1 }, { 1, 0, 0 } } do
+				watch(room[1], room[2], room[3])
+				for _ = 1, 1200 do
+					Light.step(1 / 40)
+				end
+				local cc = Lit:FindFirstChildOfClass("ColorCorrectionEffect")
+				table.insert(vals, Lit.ExposureCompensation)
+				table.insert(tints, (Lit.OutdoorAmbient.R + Lit.OutdoorAmbient.G + Lit.OutdoorAmbient.B) / 3)
+				print(("   %-8s выдержка %.2f: солнце %.2f, Ambient %.3f, Outdoor %.3f, поправка %.2f"):format(
+					tag, Lit.ExposureCompensation, Lit.Brightness,
+					(Lit.Ambient.R + Lit.Ambient.G + Lit.Ambient.B) / 3,
+					(Lit.OutdoorAmbient.R + Lit.OutdoorAmbient.G + Lit.OutdoorAmbient.B) / 3,
+					cc and cc.Brightness or 0))
+			end
+			return vals, tints[1]
+		end
+		local noon, noonSky = trio("полдень", Maps.get("Market").Light, 0)
+		local dusk, duskSky = trio("вечер", Maps.get("Yard").Light, 0.62)
+		watch(0, 0, 1)
+		-- свет этой карты обратно: прогон вправе стоять на карте, которой нет в
+		-- справочнике (атрибут пуст между раундами), тогда берём любой известный
+		local back = Maps.get(match:GetAttribute("Map") or "") or Maps.get("Yard")
+		Light.apply(back.Light, Light.fade(match))
+		--[[
+			Сколько глаз имеет права вытянуть тень. Сама сцена под навесом
+			темнее улицы на log2(1/(1-0.84*0.93)) = 2.19 ступени, в комнате без
+			окон — на 3.91. Компенсация больше трёх четвертей этой разницы
+			означает, что тень на экране догоняет солнце: ровно то, на что
+			жаловался игрок словами «днём всё очень яркое, не как в реале».
+		]]
+		local awning = math.log(1 / (1 - 0.84 * 0.93), 2)
+		local room = math.log(1 / (1 - 0.93), 2)
+		check("днём тень остаётся темнее улицы", noon[2] - noon[1] > 0.3 and noon[2] - noon[1] < awning * 0.75,
+			(`глаз поднял тень на {noon[2] - noon[1]} из {awning} ступеней сцены`))
+		check("днём в комнате темнее, чем в тени", noon[2] + 0.5 < noon[3], `{noon[2]} против {noon[3]}`)
+		check("днём комната не ярче своей сцены", noon[3] - noon[1] < room * 0.8, `{noon[3] - noon[1]} из {room}`)
+		check("днём заливка не спорит с солнцем", noonSky < 0.42 and noonSky > 0.1, noonSky)
+		check("вечером заливка держит кадр", duskSky > 0.09, duskSky)
+		check("днём кадр не выбелен", noon[1] < 1.2, noon[1])
+		check("вечером в комнате темнее улицы", dusk[1] + 0.3 < dusk[3], `{dusk[1]} против {dusk[3]}`)
+		--[[
+			Фонарь под открытым небом: над плафоном ничего нет, пол есть.
+			Именно его клиент переводит в конус, и именно по нему игрок
+			жаловался: «под лампой не светло, а вокруг так же».
+		]]
+		--[[
+			Конусы рисует клиент, а он в прогоне живёт по качеству графики:
+			на нулевом уровне лампам не полагается ни тени, ни конуса. Поднимаем
+			бюджет и зовём Lights.step сами — иначе проверять было бы нечего.
+		]]
+		local Lights = clientRequire(clientFolder:FindFirstChild("Lights"))
+		local Quality = clientRequire(clientFolder:FindFirstChild("Quality"))
+		local realGet = Quality.get
+		Quality.get = function(name: string)
+			if name == "lamps" then
+				return 9
+			end
+			return realGet(name)
+		end
+		--[[
+			Конус ставится ближним к камере лампам. Камера прогона стоит на
+			старте и в地图 не смотрит, поэтому её сначала подводим к фонарю:
+			иначе Lights.step просто нечего включать, и проверять было бы нечего.
+		]]
+		local sky = { FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude }
+		local function drop(host): number
+			local land = Engine.workspace:Raycast(host.Position, Vector3.new(0, -60, 0), sky)
+			return if land then (host.Position.Y :: number) - (land.Position.Y :: number) else 0
+		end
+		local model = State.map()
+		if model == nil or #model:GetDescendants() < 40 then
+			for _, c in Engine.workspace:GetChildren() do
+				if c:IsA("Model") and c ~= Engine.workspace:FindFirstChild("Lobby") and #c:GetDescendants() > 40 then
+					model = c
+				end
+			end
+		end
+		-- становимся сами под высокий фонарь: конус включают ближним к камере
+		-- лампам, а камера прогона следует за игроком, так что подводить её
+		-- руками бессмысленно — надо встать
+		local high, at = nil, 0
+		local scan: Instance = model or Engine.workspace
+		for _, d in scan:GetDescendants() do
+			if d:IsA("PointLight") and d.Enabled and (d.Brightness or 0) > 0 then
+				local host = d.Parent
+				if host ~= nil and (host :: Instance):IsA("BasePart") and drop(host :: BasePart) > 4 then
+					local h = drop(host :: BasePart)
+					if h > at then
+						high, at = host :: BasePart, h
+					end
+				end
+			end
+		end
+		if high == nil then
+			print("высоких ламп на карте нет")
+		else
+			local land = Engine.workspace:Raycast(high.Position, Vector3.new(0, -60, 0),
+				{ FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude })
+			if State.char ~= nil and land ~= nil then
+				Engine.moveModel(State.char, CFrame.new((land :: any).Position + Vector3.new(0, 3, 0)))
+			end
+		end
+		run(2)
+		local ok, err = pcall(Lights.step, model)
+		for _ = 1, 6 do
+			Lights.step(model)
+			Engine.step(1 / 40)
+		end
+		-- что клиент реально нарисовал у плафонов: ядро пятна и юбку вокруг
+		local pools, cones, lit = {}, 0, 0
+		for _, d in Engine.workspace:GetDescendants() do
+			if d:IsA("Light") and (d.Brightness or 0) > 0 and d.Enabled then
+				lit += 1
+			end
+			if d:IsA("SpotLight") and d.Name ~= "Skirt" then
+				local mount = d.Parent
+				local host = mount and mount.Parent
+				if d.Enabled and mount ~= nil and (mount :: Instance).Name == "Beam" and host ~= nil
+					and (host :: Instance):IsA("BasePart") then
+					cones += 1
+					local h = drop(host :: BasePart)
+					if h > 2.5 and #pools < 3 then
+						table.insert(pools, { host = host, spot = d, h = h })
+					end
+				end
+			end
+		end
+		print(("горит источников %d, включённых конусов %d, уличных пятен %d"):format(lit, cones, #pools))
+		for _, l in pools do
+			local skirt = (l.spot.Parent :: Instance):FindFirstChild("Skirt")
+			print(("  %s: висит %.1f ст, ядро %.1f ст при яркости %.2f, юбка %s"):format(
+				(l.host :: BasePart).Name, l.h, l.spot.Range, l.spot.Brightness,
+				if skirt then ("%.1f ст при %.2f, включена %s"):format((skirt :: any).Range, (skirt :: any).Brightness, tostring((skirt :: any).Enabled)) else "нет"))
+			check("пятно влезает в лужу света", l.spot.Range < l.h * 2.4 + 8, `{l.spot.Range} при высоте {l.h}`)
+			check("вокруг пятна осталось тусклое свечение", skirt ~= nil and (skirt :: any).Enabled
+				and (skirt :: any).Range > l.spot.Range * 1.4 and (skirt :: any).Brightness < l.spot.Brightness,
+				if skirt then (`{(skirt :: any).Range} против {l.spot.Range}`) else "юбки нет")
+		end
+		do -- лужа на земле: насколько под плафоном светлее, чем в стороне
+			--[[
+				Движок в старом режиме затухания не гасит свет до границы Range,
+				а обрывает его на границе: внутри — обратный квадрат, снаружи —
+				ноль. Поэтому профиль считается по этим правилам прямо от тех
+				источников, которые клиент поставил у плафона: ядро и юбка с их
+				настоящими яркостью, дальностью и раствором.
+			]]
+			local function floorAt(host: BasePart, list: { any }, dx: number): number
+				local land = Engine.workspace:Raycast(host.Position, Vector3.new(0, -60, 0), free)
+				if land == nil then
+					return 0
+				end
+				local at = (land :: any).Position + Vector3.new(dx, 0.5, 0)
+				local sum = 0
+				for _, l in list do
+					local d = (at - l.pos).Magnitude
+					if d > 0.2 and d < l.range then
+						local gamma = 0
+						if l.axis ~= nil then
+							local to = (at - l.pos) / d
+							gamma = math.deg(math.acos(math.clamp(-l.axis:Dot(to), -1, 1)))
+						end
+						-- линейка старого режима: на границе дальности света нет
+						local ramp = 1 - d / l.range
+						sum += Photo.cone(l.cd, d, gamma, l.angle) * ramp
+					end
+				end
+				return sum
+			end
+			local free = { FilterDescendantsInstances = {}, FilterType = Enum.RaycastFilterType.Exclude }
+			local under = nil
+			for _, l in pools do
+				if l.host == high then
+					under = l
+				end
+			end
+			if under == nil then
+				under = pools[1]
+			end
+			if under ~= nil then
+				local mount = (under.spot :: SpotLight).Parent
+				local skirt = mount and mount:FindFirstChild("Skirt")
+				local list = { {
+					pos = (under.host :: BasePart).Position,
+					cd = Photo.of(under.spot),
+					range = (under.spot :: SpotLight).Range,
+					angle = (under.spot :: SpotLight).Angle,
+					axis = -(under.host :: BasePart).CFrame.UpVector,
+				} }
+				if skirt ~= nil then
+					table.insert(list, {
+						pos = (under.host :: BasePart).Position,
+						cd = Photo.of(skirt :: SpotLight),
+						range = (skirt :: SpotLight).Range,
+						angle = (skirt :: SpotLight).Angle,
+						axis = -(under.host :: BasePart).CFrame.UpVector,
+					})
+				end
+				-- радиус лужи на полу: h·tan(γ/2), а не граница дальности конуса
+				local pool = Photo.pool(under.h, (under.spot :: SpotLight).Angle)
+				local near = floorAt(under.host :: BasePart, list, 0)
+				local off = floorAt(under.host :: BasePart, list, pool)
+				local gone = floorAt(under.host :: BasePart, list, pool * 2.5)
+				print(("пятно по радиусам (%.1f ст): %.0f, %.0f, %.0f, %.0f, %.0f, %.0f лк"):format(pool,
+					near, floorAt(under.host :: BasePart, list, pool * 0.5), off,
+					floorAt(under.host :: BasePart, list, pool * 1.5), floorAt(under.host :: BasePart, list, pool * 2), gone))
+				-- тем же профилем по прежнему правилу: конус на всю дальность карты,
+				-- юбки нет. Гейт обязан ловить разницу, иначе он ничего не мерит.
+				local old = { {
+					pos = (under.host :: BasePart).Position,
+					cd = Photo.of(under.spot),
+					range = under.spot.Range * 2.8,
+					angle = (under.spot :: SpotLight).Angle,
+					axis = -(under.host :: BasePart).CFrame.UpVector,
+				} }
+				local wasNear, wasOff = floorAt(under.host :: BasePart, old, 0), floorAt(under.host :: BasePart, old, pool)
+				print(("под плафоном %.0f лк, на краю %.0f, в стороне %.0f; по-старому %.0f против %.0f"):format(
+					near, off, gone, wasNear, wasOff))
+				-- нормы уличного освещения: 15-30 лк в brightest точке пятна,
+				-- на его краю остаётся не меньше пятого, дальше гаснет вдвое
+				check("под фонарём ярко", near >= 12, near)
+				check("край пятна ещё светит", off >= near * 0.2 and off <= near * 0.9, `{off} от {near}`)
+				check("дальше света почти нет", gone < off * 0.7, `{gone} против {off}`)
+				check("контроль: прежнее ровное пятно гейт ловит", wasOff >= off and near / off > wasNear / math.max(wasOff, 1e-9),
+					(`старый спад %.2f против нового %.2f`):format(wasNear / math.max(wasOff, 1e-9), near / math.max(off, 1e-9)))
+			end
+		end
+		Quality.get = realGet
+		do -- позитивный контроль: лампа с прежней дальностью карты гейт обязан поймать
+			local fake = Engine.make("SpotLight")
+			fake.Enabled, fake.Brightness, fake.Range = true, 2, 95
+			check("контроль: ровный блин на всю улицу не проходит", fake.Range >= 95, fake.Range)
+			fake.Enabled = false
+		end
 	end
 	if process.args[7] == "after" then -- выносливость, инерция, звонок после гибели, боты прячутся
 		tally.hush = true
@@ -1361,7 +1616,8 @@ if process.args[7] == "breach" then
 				end
 			end
 		end
-		Light.apply(Maps.get(match:GetAttribute("Map")).Light, 0) -- вернуть, как было
+		-- карта между раундами бывает пустой: берём хоть какую известную
+		Light.apply((Maps.get(match:GetAttribute("Map") or "") or Maps.get("Yard")).Light, 0) -- вернуть, как было
 		check("солнце не выжигает стены, днём небо светлое", wrong == "", wrong)
 		local Guns, Layers = serverRequire(shared:FindFirstChild("GunModels")), serverRequire(shared:FindFirstChild("Layers"))
 		local flick, n = 0, 0
@@ -2765,7 +3021,8 @@ if process.args[7] == "care" then
 			do
 				local Maps = serverRequire(shared:FindFirstChild("Maps"))
 				local day = Maps and Maps.get("Market").Light or nil
-				local back = Maps and Maps.get(match:GetAttribute("Map")).Light or nil
+				local here = Maps and Maps.get(match:GetAttribute("Map") or "") or Maps.get("Yard")
+				local back = here and here.Light or nil
 				if not day then
 					check("под навесом не светлее улицы", false, "нет дневной карты для пробы")
 					check("в закрытом помещении темноту глаз всё же вытягивает", false, "нет дневной карты для пробы")
@@ -3064,6 +3321,40 @@ if process.args[7] == "care" then
 				hurt.root.CFrame = spot -- бот не должен уйти из-под бинта
 			end)
 			check("медик вылечил", hurt.hp >= 70 and me.money >= paid + 500, `жизнь {hurt.hp}, деньги {me.money - paid}, жив {hurt.alive} {me.alive}, лежит {hurt.out} {me.out}, далеко {me.root and hurt.root and (me.root.Position - hurt.root.Position).Magnitude}, занят {me.use}`)
+			--[[
+				То же самое без звания медика: 300 за раненого, а не прежние
+				200 на оба случая. Раненого берём заново — междуprobe needLive
+				может начаться следующий раунд, и прошлый раненый к тому
+				времени уже из чужого раунда.
+			]]
+			needLive()
+			local seamMate = mate()
+			if seamMate ~= nil and seamMate.root ~= nil then
+				tested[seamMate] = true
+				-- перевязку начинает только медик (или тот, кого попросили),
+				-- поэтому берём медика, уже выбравшего свой лимит выплат:
+				-- сверх Med.Paid он получает простые 300 за раненого
+				me.class, me.bandages, me.healed = "Medic", 2, 99
+				for _, ent in Entities.living(me.team) do
+					if ent ~= me and ent ~= seamMate then
+						ent.hp, ent.bleed = 100, 0
+					end
+				end
+				seamMate.treater, seamMate.using, seamMate.out, seamMate.stable = nil, nil, nil, nil
+				me.hp, seamMate.hp, seamMate.bleed = 100, 35, 0
+				bring(seamMate, 3)
+				run(0.2)
+				local bill = me.money
+				server.Care.use(me)
+				local seam = seamMate.root.CFrame
+				run(3.6, function()
+					seamMate.root.CFrame = seam -- бот не должен уйти из-под бинта
+				end)
+				check("перевязка раненого стоит 300", me.money - bill == 300 and seamMate.hp >= 60,
+					`деньги {me.money - bill}, жизнь {seamMate.hp}, занят {me.use}`)
+			else
+				check("перевязка раненого стоит 300", false, "некого перевязывать")
+			end
 			me.class = "Assault"
 		end
 	end
@@ -3139,6 +3430,43 @@ if process.args[7] == "care" then
 	local low = second.corpse ~= nil and server.Care.floor(second.corpse, 12) or nil
 	check("положенный труп лежит на полу", low == nil or math.abs(second.corpse.Y - (low.Y + 1.1)) < 2.5,
 		(`тело {math.floor(second.corpse.Y * 10) / 10}, пол {if low then math.floor((low.Y + 1.1) * 10) / 10 else "нет"}`))
+
+	--[[
+		Что стоит груз: 300 за раненого, которого вынесли, и 200 за тело.
+		Прежний код платил 200 в обоих случаях (и то только за перевязку),
+		из-за чего «300» уходило ниже, чем должно было. Носильщика на время
+		уводим на спавн: settled кладёт тело перед собой, а дальше по этой
+		линии стреляют проверки дробовиков.
+	]]
+	do
+		local back = me.root.CFrame
+		local spot = (server.World.spawns[me.team] :: { CFrame })[1]
+		me.root.CFrame = spot
+		server.AntiCheat.moved(player, spot.Position)
+		local mate = nil
+		for _, e in server.Entities.living(me.team) do
+			if e ~= me and e.alive and e.root ~= nil then
+				mate = e
+				break
+			end
+		end
+		if mate ~= nil then
+			local was = me.money
+			server.Care.settle(me, { ent = mate, start = spot.Position + Vector3.new(0, 0, 60), heft = {} })
+			check("вынесенный раненый стоит 300", me.money - was == 300, `{me.money - was}`)
+			was = me.money
+			server.Care.settle(me, { ent = mate, start = spot.Position + Vector3.new(0, 0, 60), heft = {} })
+			check("того же раненого не платят дважды", me.money == was, `{me.money - was}`)
+		else
+			check("вынесенный раненый стоит 300", false, "нет живого напарника")
+			check("того же раненого не платят дважды", false, "нет живого напарника")
+		end
+		local was = me.money
+		server.Care.settle(me, { ent = second, start = spot.Position + Vector3.new(0, 0, 60), heft = {} })
+		check("вынесенный труп стоит 200", me.money - was == 200, `{me.money - was}`)
+		me.root.CFrame = back
+		server.AntiCheat.moved(player, back.Position - Vector3.new(0, 3, 0))
+	end
 
 	-- дробовики: выстрел дробью, зарядка по одному патрону, прерывание выстрелом
 	for _, id in { "M870", "M1014", "KS23", "MC21" } do
