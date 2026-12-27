@@ -15,15 +15,16 @@
 		Remotes/TrapTriggered      (RemoteEvent, S→C)           — этап 3: сработавшая ловушка (пунджи, растяжка, нора)
 		Remotes/MonsterEvent       (RemoteEvent, S→C)           — этап 4: спавн/гул/приближение/атака/уход Монстра
 		Remotes/TriggerJumpscare   (RemoteEvent, S→C)           — этап 5: скример (ScareId 1–5) с камерой и звуком
-		Remotes/TriggerEnding      (RemoteEvent, S→C)           — этап 5: концовка + статистика матча
-		Remotes/PickupItem         (RemoteEvent, S→C)           — этап 5: подобранный квестовый предмет и текст записки
-		Remotes/CombatFx           (RemoteEvent, S→C)           — этап 2: выстрел, щелчок, попадание, перезарядка
-		Remotes/FirePistol         (RemoteEvent, C→S)           — этап 2: выстрел/перезарядка (сервер считает сам)
-		Remotes/ToggleFlashlight   (RemoteEvent, C→S)           — этап 2: включить/выключить фонарь
-		Remotes/CrouchState        (RemoteEvent, C→S)           — этап 2: стойка Stand/Crouch/Crawl + спринт
-		Remotes/GetUnlockedEndings (RemoteFunction, C→S)        — этап 5, уже создан builder.lua
+	Remotes/TriggerEnding      (RemoteEvent, S→C)           — этап 5: концовка + статистика матча
+	Remotes/PickupItem         (RemoteEvent, S→C)           — этап 5: подобранный квестовый предмет и текст записки
+	Remotes/CombatFx           (RemoteEvent, S→C)           — этап 2: выстрел, щелчок, попадание, перезарядка
+	Remotes/FirePistol         (RemoteEvent, C→S)           — этап 2: выстрел/перезарядка (сервер считает сам)
+	Remotes/ToggleFlashlight   (RemoteEvent, C→S)           — этап 2: включить/выключить фонарь
+	Remotes/CrouchState        (RemoteEvent, C→S)           — этап 2: стойка Stand/Crouch/Crawl + спринт
+	Remotes/GetUnlockedEndings (RemoteFunction, C→S)        — этап 5, уже создан builder.lua
+	Remotes/QuickChat          (RemoteEvent, Both)          — быстрый чат: клиент→сервер индекс фразы, сервер→клиент текст
 
-	Пакеты опознаются полем kind: "state" | "notice" | "fadeOut" | "fadeIn" | "spawned" | "matchStarted".
+	Пакеты опознаются полем kind: "state" | "notice" | "fadeOut" | "fadeIn" | "spawned" | "matchStarted" | "quickChat".
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -59,6 +60,18 @@ export type PlayerStatsPacket = {
 	stance: string,
 	sprinting: boolean,
 	bleeding: boolean,
+	poisoned: boolean?,
+	poisonUntil: number?,
+	poisonRemaining: number?,
+	slowUntil: number?,
+	slowRemaining: number?,
+	crawlUntil: number?,
+	crawlRemaining: number?,
+	lameUntil: number?,
+	lameRemaining: number?,
+	trappedUntil: number?,
+	trappedRemaining: number?,
+	soldierRole: number?,
 	health: number,
 	inMatch: boolean,
 	oxygen: number,
@@ -101,6 +114,7 @@ local CONTRACT: Contract = {
 	TriggerJumpscare = "RemoteEvent",
 	TriggerEnding = "RemoteEvent",
 	PickupItem = "RemoteEvent",
+	QuickChat = "RemoteEvent",
 }
 
 local cache: { [string]: Instance } = {}
@@ -224,6 +238,10 @@ function Net.pickupItem(): RemoteEvent
 	return Net.get("PickupItem") :: RemoteEvent
 end
 
+function Net.quickChat(): RemoteEvent
+	return Net.get("QuickChat") :: RemoteEvent
+end
+
 function Net.getUnlockedEndings(): RemoteFunction
 	return Net.get("GetUnlockedEndings") :: RemoteFunction
 end
@@ -239,9 +257,10 @@ function Net.broadcastState(snapshot: Config.Snapshot): ()
 	Net.lobbyAction():FireAllClients({ kind = "state", snapshot = snapshot })
 end
 
--- Сервер: тост одному игроку.
-function Net.notify(player: Player, text: string, tone: Config.NoticeTone?): ()
-	Net.lobbyAction():FireClient(player, { kind = "notice", text = text, tone = tone or "info" })
+-- Сервер: тост одному игроку. Если передан key — клиент переведёт текст
+-- на свой язык (Localization); иначе текст используется как есть.
+function Net.notify(player: Player, text: string, tone: Config.NoticeTone?, key: string?): ()
+	Net.lobbyAction():FireClient(player, { kind = "notice", text = text, tone = tone or "info", key = key })
 end
 
 -- Сервер: тост всем.

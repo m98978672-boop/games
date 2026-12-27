@@ -16,8 +16,9 @@
 		11. TeamService.init()    — командные квесты: карта, документы, C4, записки, сердце
 		12. ScareService.init()   — пять скримеров на ScareTrigger (ScareId 1–5)
 		13. LobbyService.init()   — лобби, готовность, таймер, команды с клиента
-		14. EndingService.init()  — жизни, концовки, экран результатов, DataStore
-		15. PlayerService.init()  — респавн вне матча
+	14. EndingService.init()  — жизни, концовки, экран результатов, DataStore
+	15. PlayerService.init()  — респавн вне матча
+	16. ChatService.init()    — быстрый чат (работает при заблокированном чате) + антиспам
 
 	Куда положить: ServerScriptService/GameServer  (Script, RunContext = Legacy/Server)
 	Дочерняя папка: ServerScriptService/GameServer/Services  (все ModuleScript этапа 1)
@@ -25,6 +26,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -49,6 +51,14 @@ local ScareService = require(Services:WaitForChild("ScareService"))
 local LobbyService = require(Services:WaitForChild("LobbyService"))
 local EndingService = require(Services:WaitForChild("EndingService"))
 local PlayerService = require(Services:WaitForChild("PlayerService"))
+local ChatService = require(Services:WaitForChild("ChatService"))
+
+local Systems = ServerScriptService:FindFirstChild("Systems")
+if Systems == nil then Systems = script:FindFirstChild("Systems") end
+if Systems == nil then Systems = script.Parent:FindFirstChild("Systems") end
+assert(Systems ~= nil, "Создайте ServerScriptService/Systems и скопируйте модули этапа 6")
+local SoldierMorphSystem = require(Systems:WaitForChild("SoldierMorphSystem"))
+local VietnamNpcModels = require(Systems:WaitForChild("VietnamNpcModels"))
 
 Net.init()
 WorldService.init()
@@ -61,14 +71,17 @@ CombatService.init()
 FlashlightService.init()
 PickupService.init(MatchService)
 OxygenService.init()
+VietnamNpcModels.install()
 TrapService.init(MatchService)
 EnemyService.init(MatchService)
 MonsterService.init(MatchService)
 TeamService.init(MatchService)
 ScareService.init(MatchService)
 LobbyService.init(MatchService)
+SoldierMorphSystem.init(MatchService)
 EndingService.init(LobbyService, MatchService)
 PlayerService.init(LobbyService)
+ChatService.init()
 
 -- Кнопка «Вернуться в лобби» на экране концовки не ждёт полный таймер результатов
 LobbyService.addCommandHandler("returnFromEnding", function(_player: Player): boolean

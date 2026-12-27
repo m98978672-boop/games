@@ -133,14 +133,30 @@ local function givePickup(player: Player, model: Instance, kind: string): ()
 		Net.notify(player, "+" .. math.floor(added) .. " c заряда фонаря", "info")
 	elseif kind == "MedkitPickup" then
 		local humanoid = PlayerState.humanoid(state)
+		if humanoid == nil then return end
 		local heal = tonumber(model:GetAttribute("Heal")) or 50
-		if humanoid == nil or humanoid.Health >= humanoid.MaxHealth then
-			Net.notify(player, "Здоровье полное — аптечка не нужна", "warn")
+		local character = player.Character
+		local isMedic = player:GetAttribute("SoldierRole") == 2
+			or (character ~= nil and character:GetAttribute("SoldierRole") == 2)
+		if isMedic then heal *= Config.STAGE6.traps.bambooViper.medicHealMultiplier end
+		local needsHeal = humanoid.Health < humanoid.MaxHealth or state.bleeding
+		local wasPoisoned = state.poisoned
+		local canCure = isMedic and wasPoisoned
+		if not needsHeal and not canCure then
+			if state.poisoned then
+				Net.notify(player, "Яд может нейтрализовать только Медик (роль 2)", "warn")
+			else
+				Net.notify(player, "Здоровье полное — аптечка не нужна", "warn")
+			end
 			return
 		end
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
 		local stopped = PlayerState.setBleeding(state, false)
-		Net.notify(player, "+" .. heal .. " HP" .. (if stopped then " · кровотечение остановлено" else ""), "info")
+		local cured = if canCure then PlayerState.setPoison(state, false) else false
+		Net.notify(player, "+" .. math.floor(heal) .. " HP"
+			.. (if stopped then " · кровотечение остановлено" else "")
+			.. (if cured then " · яд выведен Медиком" else "")
+			.. (if wasPoisoned and not isMedic then " · яд остаётся, нужен Медик" else ""), "info")
 	else
 		return
 	end

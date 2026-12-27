@@ -1,0 +1,3 @@
+# локальные artifacts сборки: внешний API-дамп и бинарники Luau
+tools/api.json
+tools/bin/

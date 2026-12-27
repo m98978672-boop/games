@@ -429,6 +429,7 @@ do
 			{ "TrapTriggered", "ServerToClient", "Сработала ловушка: тип, позиция" },
 			{ "MonsterEvent", "ServerToClient", "События монстра: Spawn / Chase / Lost / Attack" },
 			{ "TriggerEnding", "ServerToClient", "Показ концовки: endingId, статистика" },
+			{ "QuickChat", "Both", "Быстрый чат: индекс фразы клиент→сервер, текст сервер→клиент" },
 		}
 		for _, def in ipairs(REMOTE_EVENTS) do
 			local re = make("RemoteEvent", { Name = def[1] }, remotes)
@@ -452,7 +453,11 @@ do
 local GameConfig = {}
 
 GameConfig.GameTitle = "Tunnel Rats: Cu Chi '67"
-GameConfig.MaxPlayers = 4
+GameConfig.MaxPlayers = 4 -- размер отряда
+GameConfig.HubCapacity = 30 -- физический хаб на 30 спавнов
+GameConfig.SquadSize = 4 -- максимумplayers в одном отряде
+GameConfig.MatchPlaceId = 0 -- 0 = текущий плейс; укажите ID плейса для production
+GameConfig.UsePlaceTeleport = false -- true только после заполнения MatchPlaceId
 GameConfig.MinPlayersToStart = 1
 GameConfig.LobbyCountdown = 5 -- сек после того, как все нажали «Готов»
 
@@ -1151,7 +1156,7 @@ return GameConfig
 	end
 
 	---------------------------------------------------------------------------
-	-- 5. WORKSPACE / Map_Lobby — закрытая комната ожидания на 4 игроков
+	-- 5. WORKSPACE / Map_Lobby — военный хаб на 30 игроков, отряд по-прежнему до 4
 	---------------------------------------------------------------------------
 	local function looseNode(name, kind, center, sx, sz, h, opts)
 		return { name = name, kind = kind, c = center, sx = sx, sz = sz, h = h, opts = opts or {}, doors = {}, links = {} }
@@ -1159,33 +1164,36 @@ return GameConfig
 
 	do
 		local map = folder("Map_Lobby", Workspace)
-		attrs(map, { MapRole = "Lobby", MaxPlayers = 4 })
+		attrs(map, { MapRole = "Lobby", MaxPlayers = 30, SquadSize = 4, CameraMode = "Classic" })
 		local LX, LZ = -150, 0
-		buildRoom(map, looseNode("LobbyRoom", "Room", V(LX, 0, LZ), 44, 32, 12, {
+		buildRoom(map, looseNode("LobbyRoom", "Room", V(LX, 0, LZ), 64, 52, 12, {
 			plain = true, tag = "LobbyShell",
 			floorColor = C.ConcreteDark, floorMat = M.Concrete, wallColor = C.Concrete, wallMat = M.Concrete, ceilColor = C.ConcreteDark,
 		}))
 
-		-- 4 пронумерованных спавна
+		-- 30 пронумерованных спавнов: сетка 5 × 6, правая сторона отдана под брифинг.
 		local spawns = folder("LobbySpawns", map)
-		for i = 1, 4 do
-			local sp = rawPart("SpawnLocation", spawns, "LobbySpawn_" .. i, V(5, 0.4, 5), at(LX - 14, 0.2, LZ - 10.5 + (i - 1) * 7), C.OliveDark, M.Metal)
+		for i = 1, 30 do
+			local column = (i - 1) % 5
+			local row = math.floor((i - 1) / 5)
+			local sp = rawPart("SpawnLocation", spawns, "LobbySpawn_" .. i, V(5, 0.4, 5), at(LX - 24 + column * 8, 0.2, LZ - 20 + row * 8), C.OliveDark, M.Metal)
 			sp.Neutral = true
 			sp.Duration = 0
-			sp.Enabled = true
-			attrs(sp, { SlotIndex = i })
+			sp.Enabled = false
+			sp.CanCollide = false
+			attrs(sp, { SlotIndex = i, HubIndex = i })
 			tag(sp, "LobbySpawn")
 			surfaceText(sp, Enum.NormalId.Top, tostring(i), { TextColor3 = C.Yellow, Font = Enum.Font.Oswald })
 		end
 
-		-- зона старта
-		local startZone = block(map, "StartZone", V(12, 0.3, 10), at(LX + 13, 0.15, LZ), C.Green, M.Neon, { Transparency = 0.45, CanCollide = false })
+		-- зона высадки отдельного отряда (не ограничивает число игроков в хабе)
+		local startZone = block(map, "StartZone", V(10, 0.3, 10), at(LX + 20, 0.15, LZ + 10), C.Green, M.Neon, { Transparency = 0.45, CanCollide = false })
 		tag(startZone, "StartZone")
 		attrs(startZone, { RequiresAllReady = true, MinPlayers = 1, MaxPlayers = 4, TeleportTarget = "SurfaceSpawns" })
-		prompt(startZone, "Начать вылазку", "Вход в туннели", 1.5, 12)
-		local startVolume = zone(map, "StartZoneVolume", V(12, 8, 10), at(LX + 13, 4, LZ))
+		prompt(startZone, "Начать высадку", "Отряд в туннели", 1.5, 12)
+		local startVolume = zone(map, "StartZoneVolume", V(10, 8, 10), at(LX + 20, 4, LZ + 10))
 		tag(startVolume, "StartZoneVolume")
-		local door = block(map, "BunkerDoor", V(0.6, 9, 8), at(LX + 21.7, 4.5, LZ), C.MetalDark, M.DiamondPlate)
+		local door = block(map, "BunkerDoor", V(0.6, 9, 8), at(LX + 31.7, 4.5, LZ + 10), C.MetalDark, M.DiamondPlate)
 		surfaceText(door, Enum.NormalId.Left, "ВЫЛАЗКА\nCU CHI — 1967", { TextColor3 = C.Yellow, Font = Enum.Font.Oswald, PixelsPerStud = 24 })
 
 		-- доска выбора режима «Друзья / Публичная» (северная стена)
@@ -1215,19 +1223,19 @@ return GameConfig
 
 		-- обстановка бункера
 		local decor = folder("Decor", map)
-		local _, tableTop = tableProp(decor, "BriefingTable", V(LX, 0, LZ), 9, 5, 0)
+		local _, tableTop = tableProp(decor, "BriefingTable", V(LX + 20, 0, LZ - 10), 9, 5, 0)
 		local paper = block(decor, "BriefingMap", V(5.5, 0.05, 3.4), tableTop * at(0, 0.03, 0), C.Paper, M.Fabric, { CanCollide = false })
 		surfaceText(paper, Enum.NormalId.Top, "РАЙОН КУТИ — СЕКТОР 4", { TextColor3 = C.Black, PixelsPerStud = 30 })
-		for i, z in ipairs({ -12.5, 12.5 }) do
+		for i, z in ipairs({ -22, 22 }) do
 			local bench = make("Model", { Name = "Bench_" .. i }, decor)
-			local seat = block(bench, "Seat", V(9, 0.4, 1.8), at(LX - 14, 1.6, z), C.Wood, M.WoodPlanks)
-			block(bench, "Leg_1", V(0.4, 1.4, 1.6), at(LX - 18, 0.7, z), C.WoodDark, M.Wood)
-			block(bench, "Leg_2", V(0.4, 1.4, 1.6), at(LX - 10, 0.7, z), C.WoodDark, M.Wood)
+			local seat = block(bench, "Seat", V(9, 0.4, 1.8), at(LX + 20, 1.6, z), C.Wood, M.WoodPlanks)
+			block(bench, "Leg_1", V(0.4, 1.4, 1.6), at(LX + 16, 0.7, z), C.WoodDark, M.Wood)
+			block(bench, "Leg_2", V(0.4, 1.4, 1.6), at(LX + 24, 0.7, z), C.WoodDark, M.Wood)
 			weldModel(bench, seat, "Prop")
 		end
 		for i = 1, 4 do
-			local z = (i <= 2) and (-13.5 + (i - 1) * 2.6) or (10.9 + (i - 3) * 2.6)
-			local locker = block(decor, "Locker_" .. i, V(1.8, 7, 2.4), at(LX - 21, 3.5, z), C.Olive, M.Metal)
+			local x = LX - 24 + (i - 1) * 8
+			local locker = block(decor, "Locker_" .. i, V(1.8, 7, 2.4), at(x, 3.5, LZ - 24), C.Olive, M.Metal)
 			surfaceText(locker, Enum.NormalId.Right, tostring(i), { TextColor3 = C.Paper, PixelsPerStud = 14 })
 		end
 		for i = 1, 3 do
@@ -1235,11 +1243,11 @@ return GameConfig
 			light(lamp, "PointLight", C.Lamp, 28, 1.1)
 			tag(lamp, "LobbyLamp")
 		end
-		crate(decor, "AmmoCrate_1", V(LX + 4, 0, LZ - 12.5), V(4, 2.5, 3), 8, C.Olive)
-		crate(decor, "AmmoCrate_2", V(LX + 8.5, 0, LZ - 12.8), V(3, 2, 3), -12, C.Olive)
-		crate(decor, "AmmoCrate_3", V(LX + 5, 2.5, LZ - 12.5), V(2.5, 1.8, 2.5), 20, C.Khaki)
-		barrel(decor, "Barrel_1", V(LX + 18, 0, LZ + 12.5))
-		barrel(decor, "Barrel_2", V(LX + 15.2, 0, LZ + 13.2), C.Rust)
+		crate(decor, "AmmoCrate_1", V(LX + 27, 0, LZ - 20), V(4, 2.5, 3), 8, C.Olive)
+		crate(decor, "AmmoCrate_2", V(LX + 27, 0, LZ - 15.5), V(3, 2, 3), -12, C.Olive)
+		crate(decor, "AmmoCrate_3", V(LX + 27, 2.5, LZ - 20), V(2.5, 1.8, 2.5), 20, C.Khaki)
+		barrel(decor, "Barrel_1", V(LX + 28, 0, LZ + 20))
+		barrel(decor, "Barrel_2", V(LX + 24.5, 0, LZ + 21), C.Rust)
 		local radio = block(decor, "LobbyRadio", V(2.4, 1.4, 1.2), tableTop * at(-3, 0.7, -1.2), C.OliveDark, M.Metal)
 		cylY(decor, "LobbyRadio_Antenna", 2.6, 0.12, tableTop * at(-3.9, 2.6, -1.2), C.Metal, M.Metal, { CanCollide = false })
 		tag(radio, "LobbyRadio")

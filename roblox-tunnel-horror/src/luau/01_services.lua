@@ -139,6 +139,7 @@
 			{ "TrapTriggered", "ServerToClient", "Сработала ловушка: тип, позиция" },
 			{ "MonsterEvent", "ServerToClient", "События монстра: Spawn / Chase / Lost / Attack" },
 			{ "TriggerEnding", "ServerToClient", "Показ концовки: endingId, статистика" },
+			{ "QuickChat", "Both", "Быстрый чат: индекс фразы клиент→сервер, текст сервер→клиент" },
 		}
 		for _, def in ipairs(REMOTE_EVENTS) do
 			local re = make("RemoteEvent", { Name = def[1] }, remotes)
@@ -162,7 +163,11 @@
 local GameConfig = {}
 
 GameConfig.GameTitle = "Tunnel Rats: Cu Chi '67"
-GameConfig.MaxPlayers = 4
+GameConfig.MaxPlayers = 4 -- размер отряда
+GameConfig.HubCapacity = 30 -- физический хаб на 30 спавнов
+GameConfig.SquadSize = 4 -- максимумplayers в одном отряде
+GameConfig.MatchPlaceId = 0 -- 0 = текущий плейс; укажите ID плейса для production
+GameConfig.UsePlaceTeleport = false -- true только после заполнения MatchPlaceId
 GameConfig.MinPlayersToStart = 1
 GameConfig.LobbyCountdown = 5 -- сек после того, как все нажали «Готов»
 

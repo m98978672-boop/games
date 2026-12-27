@@ -186,6 +186,32 @@ function SoundManager.mute(on: boolean): ()
 	end
 end
 
+-- Применение тонкой настройки громкостей (Settings): множитель 0..1 на базовую
+-- громкость SoundGroup. masterVolume — глобальный множитель для всех групп.
+function SoundManager.applySettings(settings: { [string]: any }): ()
+	local master = if typeof(settings.masterVolume) == "number" then settings.masterVolume :: number else 1
+	local groups = {
+		Ambience = if typeof(settings.ambienceVolume) == "number" then settings.ambienceVolume :: number else 1,
+		SFX = if typeof(settings.sfxVolume) == "number" then settings.sfxVolume :: number else 1,
+		Player = master,
+		Enemies = master,
+		Jumpscares = if typeof(settings.jumpscareVolume) == "number" then settings.jumpscareVolume :: number else 1,
+		Underwater = master,
+	}
+	for _, group in ipairs(collectGroups()) do
+		local multiplier = groups[group.Name] or master
+		local base = baseVolumes[group.Name]
+		if base == nil then
+			base = group.Volume
+			baseVolumes[group.Name] = base
+		end
+		local target = base * multiplier
+		if math.abs(group.Volume - target) > 0.005 then
+			TweenService:Create(group, TweenInfo.new(0.25, Enum.EasingStyle.Sine), { Volume = target }):Play()
+		end
+	end
+end
+
 function SoundManager.isMuted(): boolean
 	return muted
 end

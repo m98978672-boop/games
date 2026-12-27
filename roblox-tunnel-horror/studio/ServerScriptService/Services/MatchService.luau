@@ -10,6 +10,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -19,6 +20,10 @@ local WorldService = require(script.Parent:WaitForChild("WorldService"))
 local AtmosphereService = require(script.Parent:WaitForChild("AtmosphereService"))
 local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 
+local systems = ServerScriptService:FindFirstChild("Systems") or script.Parent.Parent:FindFirstChild("Systems")
+local mapGeneratorModule = if systems ~= nil then systems:FindFirstChild("MapGenerator") else nil
+local MapGenerator: any = if mapGeneratorModule ~= nil then require(mapGeneratorModule) else nil
+
 local MatchService = {}
 
 export type RosterEntry = {
@@ -26,6 +31,8 @@ export type RosterEntry = {
 	userId: number,
 	slot: number,
 	ready: boolean,
+	role: number?,
+	roleName: string?,
 }
 
 local inMatch = false
@@ -123,7 +130,42 @@ function MatchService.teleport(player: Player, target: CFrame): boolean
 	return true
 end
 
--- Старт матча: затемнение → расстановка у входа в туннель → ночные джунгли → свет.
+-- Восстановление матча после TeleportToPrivateServer. Игроки прибывают в новый
+-- плейс уже на поверхности (или на спавне этого плейса), поэтому телепорт
+-- выполняется только если персонаж ещё не у соответствующего surface-спавна.
+local function characterNear(player: Player, target: CFrame, tolerance: number): boolean
+	local character = player.Character
+	if character == nil then return false end
+	local root = character.PrimaryPart
+	if root == nil then return false end
+	return (root.Position - target.Position).Magnitude <= tolerance
+end
+
+function MatchService.restoreMatch(roster: { RosterEntry }, mode: Config.LobbyMode): ()
+	if inMatch then return end
+	task.spawn(function()
+		inMatch = true
+		Net.startGame():FireAllClients({ kind = "fadeOut", text = "Восстановление отряда…" })
+		if MapGenerator ~= nil then
+			local ok, err = pcall(function() MapGenerator:GenerateDungeon() end)
+			if not ok then warn("[MatchService] restore GenerateDungeon: " .. tostring(err)) end
+		end
+		WorldService.refresh()
+		for index, entry in ipairs(roster) do
+			if entry.player.Parent == Players then
+				local target = WorldService.getSurfaceSpawn(entry.slot > 0 and entry.slot or index, #roster)
+				MatchService.teleport(entry.player, target)
+				PlayerState.reset(entry.player, true)
+			end
+		end
+		AtmosphereService.applyZone("Surface")
+		fireStart(roster, mode)
+		task.wait(Config.TELEPORT.hold)
+		Net.startGame():FireAllClients({ kind = "fadeIn" })
+	end)
+end
+
+-- Старт матча: затемнение → генерация/проверка трёх секторов → расстановка у входа.
 function MatchService.start(roster: { RosterEntry }, _mode: Config.LobbyMode, onComplete: (boolean, string?) -> ()): ()
 	task.spawn(function()
 		if inMatch then
@@ -134,6 +176,21 @@ function MatchService.start(roster: { RosterEntry }, _mode: Config.LobbyMode, on
 
 		Net.startGame():FireAllClients({ kind = "fadeOut", text = "Спуск в туннели…" })
 		task.wait(Config.TELEPORT.fadeOut)
+
+		-- В Studio и при UsePlaceTeleport=false карта всегда существует в текущем плейсе.
+		-- GenerateDungeon безопасно возвращает уже собранные 3 сектора либо строит fallback.
+		if MapGenerator ~= nil then
+			local generated, generateErr = pcall(function()
+				MapGenerator:GenerateDungeon()
+			end)
+			if not generated then
+				inMatch = false
+				Net.startGame():FireAllClients({ kind = "fadeIn" })
+				onComplete(false, "GenerateDungeon failed: " .. tostring(generateErr))
+				return
+			end
+		end
+		WorldService.refresh()
 
 		local placed = 0
 		for index, entry in ipairs(roster) do

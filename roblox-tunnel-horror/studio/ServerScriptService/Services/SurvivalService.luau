@@ -105,6 +105,13 @@ end
 
 SurvivalService.applyStance = applyStance
 
+-- Морф (SoldierMorphSystem) меняет тело внутри того же Model: старые части
+-- удаляются, клон вставляется. Кэш rig-оригиналов по Model нужно сбросить,
+-- иначе Stand восстановит старый rootSize / hipHeight до морфа.
+function SurvivalService.forgetRig(character: Model): ()
+	originals[character] = nil
+end
+
 function SurvivalService.resetStance(player: Player): ()
 	local state = PlayerState.tryGet(player)
 	if state == nil then
@@ -116,6 +123,51 @@ function SurvivalService.resetStance(player: Player): ()
 	applyStance(state)
 end
 
+local statusApplied: { [Player]: boolean } = {}
+
+local function updateTrapStatus(player: Player, state: PlayerState.State, now: number, interval: number): ()
+	if state.poisoned then
+		if now >= state.poisonUntil then
+			PlayerState.setPoison(state, false)
+			Net.notify(player, "Яд бамбуковой гадюки вышел", "info")
+			PlayerState.broadcast(state, true)
+		else
+			local poisonedHumanoid = PlayerState.humanoid(state)
+			if poisonedHumanoid ~= nil and poisonedHumanoid.Health > 0 then
+				poisonedHumanoid:TakeDamage(state.poisonDamagePerSecond * interval)
+			end
+		end
+	end
+
+	local crawling = PlayerState.hasTrapStatus(state, "crawl")
+	local slowed = PlayerState.hasTrapStatus(state, "slow")
+	local lame = PlayerState.hasTrapStatus(state, "lame")
+	local trapped = PlayerState.hasTrapStatus(state, "trapped")
+	local active = crawling or slowed or lame or trapped
+	if active then state.sprinting = false end
+	if crawling and state.stance ~= "Crawl" then
+		PlayerState.setStance(state, "Crawl")
+	elseif not crawling and statusApplied[player] == true and state.stance == "Crawl" then
+		-- После бамбуковой плети возвращаем обычную стойку, а не застреваем в ползании.
+		PlayerState.setStance(state, "Stand")
+	end
+	if active or statusApplied[player] == true then
+		applyStance(state)
+		local humanoid = PlayerState.humanoid(state)
+		if humanoid ~= nil then
+			if trapped then
+				humanoid.WalkSpeed = 0
+				humanoid.JumpPower = 0
+			else
+				if slowed then humanoid.WalkSpeed *= 0.55 end
+				if lame then humanoid.WalkSpeed *= 0.65 end
+			end
+		end
+		statusApplied[player] = active
+		PlayerState.broadcast(state, false)
+	end
+end
+
 local function staminaLoop(): ()
 	task.spawn(function()
 		local interval = 1 / math.max(1, S.tickHz)
@@ -125,6 +177,7 @@ local function staminaLoop(): ()
 			for _, player in ipairs(Players:GetPlayers()) do
 				local state = PlayerState.tryGet(player)
 				if state ~= nil and state.inMatch and PlayerState.isAlive(state) then
+					updateTrapStatus(player, state, now, interval)
 					local humanoid = PlayerState.humanoid(state)
 					local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
 					if state.sprinting and moving then
@@ -208,14 +261,19 @@ function SurvivalService.init(): ()
 		end
 
 		local stance = AntiExploit.oneOf(data.stance, { "Stand", "Crouch", "Crawl" })
-		if stance ~= nil and PlayerState.setStance(state, stance :: PlayerState.Stance) then
-			applyStance(state)
-			PlayerState.broadcast(state, true)
+		local forcedCrawl = PlayerState.hasTrapStatus(state, "crawl")
+		local trapped = PlayerState.hasTrapStatus(state, "trapped")
+		if stance ~= nil and (not forcedCrawl or stance == "Crawl") and not trapped then
+			if PlayerState.setStance(state, stance :: PlayerState.Stance) then
+				applyStance(state)
+				PlayerState.broadcast(state, true)
+			end
 		end
 
 		local sprint = AntiExploit.boolean(data.sprint)
 		if sprint ~= nil then
 			local canSprint = sprint
+				and not trapped
 				and state.stance == "Stand"
 				and state.stamina > S.sprintMinStamina
 				and PlayerState.isAlive(state)
@@ -233,6 +291,7 @@ function SurvivalService.init(): ()
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastSprintAt[player] = nil
+		statusApplied[player] = nil
 	end)
 
 	staminaLoop()

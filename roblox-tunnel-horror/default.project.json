@@ -1,0 +1,70 @@
+{
+	"name": "Tunnel Rats 67",
+	"$className": "DataModel",
+
+	"ReplicatedStorage": {
+		"$className": "ReplicatedStorage",
+		"Shared": "studio/ReplicatedStorage/Shared",
+		"Remotes": {
+			"$className": "Folder",
+			"LobbyAction": {
+				"$className": "RemoteEvent"
+			},
+			"GetLobbyState": {
+				"$className": "RemoteFunction"
+			},
+			"StartGame": {
+				"$className": "RemoteEvent"
+			},
+			"ZoneChanged": {
+				"$className": "RemoteEvent"
+			},
+			"PlayerStats": {
+				"$className": "RemoteEvent"
+			},
+			"OxygenUpdate": {
+				"$className": "RemoteEvent"
+			},
+			"TrapTriggered": {
+				"$className": "RemoteEvent"
+			},
+			"MonsterEvent": {
+				"$className": "RemoteEvent"
+			},
+			"TriggerJumpscare": {
+				"$className": "RemoteEvent"
+			},
+			"TriggerEnding": {
+				"$className": "RemoteEvent"
+			},
+			"PickupItem": {
+				"$className": "RemoteEvent"
+			},
+			"CombatFx": {
+				"$className": "RemoteEvent"
+			},
+			"FirePistol": {
+				"$className": "RemoteEvent"
+			},
+			"ToggleFlashlight": {
+				"$className": "RemoteEvent"
+			},
+			"CrouchState": {
+				"$className": "RemoteEvent"
+			},
+			"GetUnlockedEndings": {
+				"$className": "RemoteFunction"
+			},
+			"QuickChat": {
+				"$className": "RemoteEvent"
+			}
+		}
+	},
+
+	"ServerScriptService": "studio/ServerScriptService",
+
+	"StarterPlayer": {
+		"$className": "StarterPlayer",
+		"StarterPlayerScripts": "studio/StarterPlayer/StarterPlayerScripts"
+	}
+}

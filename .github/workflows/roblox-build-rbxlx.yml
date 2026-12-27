@@ -1,0 +1,70 @@
+name: Build Tunnel Rats 67 RBXLX
+
+# Собирает TunnelRat67.rbxlx из roblox-tunnel-horror/studio через Rojo и
+# отправляет результат в GitHub Release как прямой файл для скачивания.
+#
+# Rojo не продаётся и не лежит в npm/pypi как готовый бинарник; его публикуют
+# только как release-архивы на github.com/rojo-rbx/rojo. На GitHub Actions-раннерах
+# download release-ассетов работает, поэтому сборка делается там.
+
+on:
+  push:
+    branches: [arena/75c9f07a-games]
+    paths:
+      - 'roblox-tunnel-horror/**'
+      - '.github/workflows/roblox-build-rbxlx.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: roblox-rbxlx-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download Rojo v7.8.1 (Linux x86_64)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rojo"
+          curl -fsSL --retry 3 --retry-delay 2 \
+            'https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip' \
+            -o "$RUNNER_TEMP/rojo.zip"
+          unzip -o "$RUNNER_TEMP/rojo.zip" -d "$RUNNER_TEMP/rojo"
+          chmod +x "$RUNNER_TEMP/rojo/rojo"
+          "$RUNNER_TEMP/rojo/rojo" --version
+
+      - name: Build RBXLX with Rojo
+        run: |
+          set -euo pipefail
+          cd roblox-tunnel-horror
+          "$RUNNER_TEMP/rojo/rojo" build --output "$RUNNER_TEMP/TunnelRat67.rbxlx" --format rbxlx default.project.json
+          ls -la "$RUNNER_TEMP/TunnelRat67.rbxlx"
+          # Sanity: rbxlx — zip-архив; Classes.xml должен присутствовать
+          unzip -l "$RUNNER_TEMP/TunnelRat67.rbxlx" | grep -E 'Classes\.xml|Instances\.xml' | head
+
+      - name: Publish release with RBXLX asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="tunnelrats67-rbxlx-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$tag" \
+            --title "Tunnel Rats 67 — RBXLX build $tag" \
+            --notes "Автоматическая сборка RBXLX из roblox-tunnel-horror/studio (Rojo v7.8.1). Файл TunnelRat67.rbxlx — прямой скачай в Roblox Studio (File > Import)." \
+            "$RUNNER_TEMP/TunnelRat67.rbxlx"
+          gh release view "$tag" --json tagName,url --jq '.tagName, .url'
+
+      - name: Upload RBXLX artifact (mirror)
+        uses: actions/upload-artifact@v4
+        with:
+          name: TunnelRat67.rbxlx
+          path: ${{ runner.temp }}/TunnelRat67.rbxlx
+          if-no-files-found: error

@@ -18,9 +18,11 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 local SoundService = game:GetService("SoundService")
 local PathfindingService = game:GetService("PathfindingService")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -46,6 +48,7 @@ export type BuildOptions = {
 	skin: Color3?,
 	eyes: boolean?,
 	rifle: boolean?,
+	variant: string?,
 }
 
 local agentParams = {
@@ -248,10 +251,35 @@ end
 -- ---------------------------------------------------------------- публичная сборка
 function NpcFactory.build(kind: string, position: Vector3, options: BuildOptions): Model
 	local model: Model? = nil
+	local requestedKind = kind
+	if options.variant ~= nil then
+		local variant = options.variant :: string
+		if variant == "Scout" or variant == "Guard" or variant == "Sapper" then
+			requestedKind = "NPC_Vietcong_" .. variant
+		end
+	elseif kind == "Vietcong" then
+		-- Разные точки спавна получают разные визуальные варианты, без смены ИИ.
+		local variantIndex = 1 + (math.floor(math.abs(position.X + position.Z)) % 3)
+		local variantName = if variantIndex == 1 then "Scout" elseif variantIndex == 2 then "Guard" else "Sapper"
+		requestedKind = "NPC_Vietcong_" .. variantName
+	end
 
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	local enemies = if assets ~= nil then assets:FindFirstChild("Enemies") else nil
-	local template = if enemies ~= nil then enemies:FindFirstChild(kind) else nil
+	local template: Instance? = nil
+	-- Новые варианты NPC лежат в ServerStorage/Enemies; старый Assets/Enemies
+	-- остаётся совместимым источником для пользовательских мешей Toolbox.
+	local serverEnemies = ServerStorage:FindFirstChild("Enemies")
+	if serverEnemies ~= nil then
+		template = serverEnemies:FindFirstChild(requestedKind)
+	end
+	if template == nil then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local enemies = if assets ~= nil then assets:FindFirstChild("Enemies") else nil
+		if enemies ~= nil then template = enemies:FindFirstChild(requestedKind) end
+	end
+	if template == nil and serverEnemies ~= nil then
+		template = serverEnemies:FindFirstChild("NPC_Vietcong_Guard")
+			or serverEnemies:FindFirstChild("NPC_Vietcong")
+	end
 	if template ~= nil and template:IsA("Model") and template:FindFirstChildOfClass("Humanoid") ~= nil then
 		model = template:Clone()
 	else
@@ -274,9 +302,14 @@ function NpcFactory.build(kind: string, position: Vector3, options: BuildOptions
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	humanoid.AutoRotate = true
 
-	-- рост рига: ноги уходят вниз примерно на 3 * scale, поэтому поднимаем на 4 * scale
-	local lift = 4 * (options.scale or 1)
-	botModel:PivotTo(CFrame.new(position + Vector3.new(0, lift, 0)))
+	if botModel:GetAttribute("GroundAligned") == true then
+		-- Наш процедурный R6 имеет стопы на -2 относительно корня: корень на 3 над землёй.
+		botModel:PivotTo(CFrame.new(position + Vector3.new(0, 3, 0)))
+	else
+		-- Совместимость с authored R6/R15 из Toolbox и старым buildPlaceholder.
+		local lift = 4 * (options.scale or 1)
+		botModel:PivotTo(CFrame.new(position + Vector3.new(0, lift, 0)))
+	end
 
 	local folder = Workspace:FindFirstChild(Config.STAGE4.enemiesFolder)
 	if folder == nil then
@@ -379,42 +412,116 @@ function NpcFactory.canSee(from: Vector3, target: BasePart, ignore: { Instance }
 end
 
 -- ---------------------------------------------------------------- анимация
+-- Если authored Animation с AnimationId отсутствует, включаем процедурные позы
+-- Motor6D. Так ходьба/присед/прицел/удар работают без Toolbox-анимаций.
+type ProceduralTrack = {
+	name: string,
+	loop: boolean,
+	startedAt: number,
+	connection: RBXScriptConnection?,
+	base: { [string]: CFrame },
+}
+
+local proceduralTracks: { [Model]: ProceduralTrack } = {}
+
+local function stopProcedural(model: Model): ()
+	local track = proceduralTracks[model]
+	if track == nil then return end
+	if track.connection ~= nil then track.connection:Disconnect() end
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("Motor6D") then
+			local joint = descendant :: Motor6D
+			local base = track.base[joint.Name]
+			if base ~= nil then joint.C0 = base end
+		end
+	end
+	proceduralTracks[model] = nil
+end
+
+local function startProcedural(model: Model, animationName: string, loop: boolean): ()
+	stopProcedural(model)
+	local torso = model:FindFirstChild("Torso")
+	if torso == nil then return end
+	local base: { [string]: CFrame } = {}
+	for _, jointName in ipairs({ "Left Shoulder", "Right Shoulder", "Left Hip", "Right Hip" }) do
+		local joint = torso:FindFirstChild(jointName)
+		if joint ~= nil and joint:IsA("Motor6D") then base[jointName] = (joint :: Motor6D).C0 end
+	end
+	local track: ProceduralTrack = {
+		name = animationName,
+		loop = loop,
+		startedAt = os.clock(),
+		connection = nil,
+		base = base,
+	}
+	proceduralTracks[model] = track
+	model:SetAttribute("NpcPose", animationName)
+	track.connection = RunService.Heartbeat:Connect(function()
+		if model.Parent == nil or proceduralTracks[model] ~= track then
+			stopProcedural(model)
+			return
+		end
+		local elapsed = os.clock() - track.startedAt
+		if not loop and elapsed > 1.25 then
+			stopProcedural(model)
+			return
+		end
+		local phase = math.sin(elapsed * 7)
+		local lower = animationName == "NPC_Crouch" or animationName == "Enemy_Crouch"
+		local aim = animationName == "NPC_Aim" or animationName == "Enemy_Aim" or animationName == "Enemy_Fire"
+		local melee = animationName == "NPC_Melee" or animationName == "Enemy_Melee"
+		for jointName, baseC0 in pairs(base) do
+			local angle = 0
+			if lower then
+				if jointName == "Left Hip" or jointName == "Right Hip" then angle = 0.85 end
+			elseif aim then
+				if jointName == "Right Shoulder" then angle = -1.1 elseif jointName == "Left Shoulder" then angle = -0.85 end
+				if animationName == "Enemy_Fire" and jointName == "Right Shoulder" then angle += math.max(0, 1 - elapsed * 4) * 0.35 end
+			elseif melee then
+				if jointName == "Right Shoulder" then angle = -1.2 + phase * 0.8 end
+			elseif animationName == "NPC_Walk" or animationName == "Enemy_Walk" then
+				if jointName == "Left Shoulder" then angle = phase * 0.45
+				elseif jointName == "Right Shoulder" then angle = -phase * 0.45
+				elseif jointName == "Left Hip" then angle = -phase * 0.45
+				elseif jointName == "Right Hip" then angle = phase * 0.45 end
+			end
+			local joint = torso:FindFirstChild(jointName)
+			if joint ~= nil and joint:IsA("Motor6D") then
+				(joint :: Motor6D).C0 = baseC0 * CFrame.Angles(angle, 0, 0)
+			end
+		end
+	end)
+end
+
 function NpcFactory.playAnimation(model: Model, animationName: string, loop: boolean): AnimationTrack?
 	local humanoid = model:FindFirstChildOfClass("Humanoid")
-	if humanoid == nil then
-		return nil
-	end
+	if humanoid == nil then return nil end
 	local animations = ReplicatedStorage:FindFirstChild("Animations")
 	local animation = if animations ~= nil then animations:FindFirstChild(animationName) else nil
-	if animation == nil or not animation:IsA("Animation") then
-		return nil
-	end
-	if animation.AnimationId == "" then
-		if not warnedAnimations[animationName] then
-			warnedAnimations[animationName] = true
-			warn("[NpcFactory] у Animation «" .. animationName .. "» пустой AnimationId — пропущено")
+	if animation ~= nil and animation:IsA("Animation") and animation.AnimationId ~= "" then
+		stopProcedural(model)
+		local perModel = tracks[model]
+		if perModel == nil then
+			perModel = {}
+			tracks[model] = perModel
 		end
-		return nil
+		local track = perModel[animationName]
+		if track == nil then
+			track = humanoid:LoadAnimation(animation)
+			track.Looped = loop
+			perModel[animationName] = track
+		end
+		if not track.IsPlaying then track:Play(0.2) end
+		return track
 	end
-
-	local perModel = tracks[model]
-	if perModel == nil then
-		perModel = {}
-		tracks[model] = perModel
-	end
-	local track = perModel[animationName]
-	if track == nil then
-		track = humanoid:LoadAnimation(animation)
-		track.Looped = loop
-		perModel[animationName] = track
-	end
-	if not track.IsPlaying then
-		track:Play(0.2)
-	end
-	return track
+	local current = proceduralTracks[model]
+	if current ~= nil and current.name == animationName and current.loop == loop then return nil end
+	startProcedural(model, animationName, loop)
+	return nil
 end
 
 function NpcFactory.stopAnimations(model: Model): ()
+	stopProcedural(model)
 	local perModel = tracks[model]
 	if perModel == nil then
 		return

@@ -20,6 +20,19 @@ export type MemberPublic = {
 	ready: boolean,
 	isHost: boolean,
 	slot: number,
+	role: number,
+	roleName: string,
+}
+
+export type BrowserEntry = {
+	roomId: string,
+	name: string,
+	hostName: string,
+	mode: LobbyMode,
+	players: number,
+	maxPlayers: number,
+	passwordRequired: boolean,
+	phase: Phase,
 }
 
 export type Snapshot = {
@@ -32,6 +45,12 @@ export type Snapshot = {
 	maxPlayers: number,
 	minPlayers: number,
 	canStartNow: boolean,
+	-- Поля этапа 6 optional, чтобы старый клиент продолжал читать снимок.
+	roomId: string?,
+	roomName: string?,
+	passwordRequired: boolean?,
+	hubCapacity: number?,
+	browser: { BrowserEntry }?,
 }
 
 export type AtmosphereProfile = {
@@ -60,10 +79,12 @@ export type AtmosphereProfile = {
 local Config = {}
 
 -- ------------------------------------------------------------------ лобби
-Config.MAX_PLAYERS = 4
+Config.MAX_PLAYERS = 4 -- размер отряда, а не вместимость хаба
+Config.HUB_MAX_PLAYERS = 30 -- 30 физических точек спавна в Map_Lobby
+Config.SQUAD_SIZE = 4
 Config.READY_COUNTDOWN = 15 -- секунд до автостарта, когда все готовы
 Config.MIN_PLAYERS_TO_START = 1 -- в Studio удобно тестировать одному
-Config.HOST_START_MIN_PLAYERS = 1 -- «Старт сейчас» доступен хосту уже с одним игроком
+Config.HOST_START_MIN_PLAYERS = 1 -- «Начать высадку» доступно хосту уже с одним игроком
 Config.RATE_LIMIT = { capacity = 12, refillPerSecond = 5 }
 Config.CLIENT_COMMAND_COOLDOWN = 0.25
 Config.NOTICE_TIME = 3.2
@@ -71,6 +92,12 @@ Config.NOTICE_TIME = 3.2
 Config.LOBBY = {
 	defaultMode = "Public" :: LobbyMode,
 	autoJoin = false, -- true: игрок попадает в очередь сразу при заходе на сервер
+	hubCapacity = 30,
+	squadSize = 4,
+	passwordLength = 4,
+	browserRefreshSeconds = 2,
+	defaultRoomName = "Отряд",
+	freeCamera = true, -- Classic в хабе; LockFirstPerson включается в матче
 }
 
 -- ------------------------------------------------------------------ телепорт и матч
@@ -81,6 +108,7 @@ Config.TELEPORT = {
 	freezeWalkSpeed = 0.8,
 	characterTimeout = 4,
 	surfaceRing = 7, -- радиус, по которому раскидываем игроков у входа в туннель
+	restoreTolerance = 12, -- если персонаж уже у surface-спавна после телепорта — не трогаем
 }
 
 Config.MATCH = {
@@ -88,10 +116,18 @@ Config.MATCH = {
 }
 
 -- ------------------------------------------------------------------ имена объектов в Explorer
+local function spawnNames(prefix: string, count: number): { string }
+	local names: { string } = {}
+	for index = 1, count do
+		table.insert(names, prefix .. index)
+	end
+	return names
+end
+
 Config.NAMES = {
 	remotesFolder = "Remotes",
-	lobbySpawns = { "LobbySpawn_1", "LobbySpawn_2", "LobbySpawn_3", "LobbySpawn_4" },
-	surfaceSpawns = { "SurfaceSpawn_1", "SurfaceSpawn_2", "SurfaceSpawn_3", "SurfaceSpawn_4" },
+	lobbySpawns = spawnNames("LobbySpawn_", Config.HUB_MAX_PLAYERS),
+	surfaceSpawns = spawnNames("SurfaceSpawn_", 4),
 	lobbyFolder = "Map_Lobby",
 	startZone = "StartZone",
 	modeBoard = "ModeBoard",
@@ -453,10 +489,136 @@ Config.STAGE5 = {
 	},
 }
 
+-- ------------------------------------------------------------------ этап 6: хаб, солдаты, NPC и исторические ловушки
+Config.STAGE6 = {
+	hub = {
+		capacity = 30,
+		spawnColumns = 5,
+		spawnRows = 6,
+		cameraMode = "Classic",
+	},
+	soldiers = {
+		folder = "PlayerModels",
+		roles = {
+			{ id = 1, template = "Soldier_1_Lead", name = "Боец 1", title = "Командир / Tunnel Rat" },
+			{ id = 2, template = "Soldier_2_Medic", name = "Боец 2", title = "Медик" },
+			{ id = 3, template = "Soldier_3_RTO", name = "Боец 3", title = "Радист" },
+			{ id = 4, template = "Soldier_4_Heavy", name = "Боец 4", title = "Тяжёлый" },
+		},
+		headTransparency = 1,
+		bodyTransparency = 1, -- локально для своего персонажа; остальные видят модель полностью
+		retroTextureFilter = "Pixelated",
+	},
+	npc = {
+		folder = "Enemies",
+		variants = { "NPC_Vietcong_Scout", "NPC_Vietcong_Guard", "NPC_Vietcong_Sapper" },
+		walkAnimation = "NPC_Walk",
+		crouchAnimation = "NPC_Crouch",
+		aimAnimation = "NPC_Aim",
+		meleeAnimation = "NPC_Melee",
+	},
+	traps = {
+		punji = {
+			tag = "Trap_PunjiPit", damage = 35, bleedSeconds = 8, slowSeconds = 8,
+			rearmSeconds = 18, rescueHoldTime = 1.2, enabled = true,
+		},
+		bambooWhip = {
+			tag = "Trap_BambooWhip", damage = 40, crawlSeconds = 8,
+			defuseHoldTime = 1.8, rearmSeconds = 20, enabled = true,
+		},
+		pendulum = {
+			tag = "Trap_SpikedPendulum", damage = 50, shake = 1.35,
+			dodgeWindow = 0.65, rearmSeconds = 16, enabled = true,
+		},
+		tripwireGrenade = {
+			tag = "Trap_TripwireGrenade", damage = 75, radius = 12,
+			fuseSeconds = 1.2, defuseHoldTime = 2, rearmSeconds = 24, enabled = true,
+		},
+		cartridgeSpike = {
+			tag = "Trap_CartridgeSpike", damage = 30, lameSeconds = 8,
+			oneShot = true, rearmSeconds = 0, enabled = true,
+		},
+		spiderHole = {
+			tag = "Trap_SpiderHole", damage = 25, scareSeconds = 3,
+			falseScareChance = 0.5, rearmSeconds = 35, enabled = true,
+		},
+		bambooViper = {
+			tag = "Trap_BambooViper", damage = 8, poisonSeconds = 15,
+			poisonDamagePerSecond = 0.8, medicHealMultiplier = 2,
+			antidoteHoldTime = 1.4, rearmSeconds = 25, enabled = true,
+		},
+		falseCollapse = {
+			tag = "Trap_FalseCollapse", damage = 20, blockSeconds = 12,
+			rearmSeconds = 30, enabled = true,
+		},
+	},
+}
+
 -- ------------------------------------------------------------------ защита от эксплойтов
 Config.LIMITS = {
 	nameLength = 24, -- анти-спам длинных строк в Remote
 	maxCommandPayloadBytes = 512,
+}
+
+-- ------------------------------------------------------------------ локализация
+-- Выбор языка при заходе в игру; выбор сохраняется навсегда (UserSettings клиента).
+Config.LOCALIZATION = {
+	defaultLanguage = "ru",
+	languages = { "ru", "en", "uk" },
+	storageKey = "TunnelRats67_Language",
+}
+
+-- ------------------------------------------------------------------ настройки игрока
+-- Тонкая настройка: всё хранится локально на клиенте (UserSettings) и не
+-- отправляется на сервер — сервер никогда не доверяет настройкам игрока.
+Config.SETTINGS = {
+	storageKey = "TunnelRats67_Settings",
+	-- 0..1 — громкости умножаются на базовые значения SoundGroup/Sound.
+	masterVolume = 0.8,
+	ambienceVolume = 0.9,
+	sfxVolume = 0.9,
+	jumpscareVolume = 1.0,
+	-- масштаб FieldOfView от первого лица (0.8..1.3)
+	cameraFovScale = 1.0,
+	-- подсказки по управлению и тосты сервера
+	hintsEnabled = true,
+	subtitlesEnabled = true,
+	-- тряска камеры (ловушки, скримеры)
+	screenShakeEnabled = true,
+	-- подсветка селекта ролей в лобби
+	lobbyHighlightsEnabled = true,
+}
+
+-- ------------------------------------------------------------------ быстрый чат
+-- Фразы доступны даже когда чат игрока заблокирован: сервер принимает только
+-- индекс фразы, сам формирует текст и раздаёт всем — клиенты рисуют свои окна.
+Config.QUICK_CHAT = {
+	storageKey = "TunnelRats67_QuickChat",
+	-- индексы 0..#phrases — ключ фразы; текст берётся из Localization.
+	phrases = {
+		"needAmmo",
+		"needMedic",
+		"enemyAhead",
+		"trapAhead",
+		"waitForMe",
+		"letsGo",
+		"help",
+		"thanks",
+		"reportIn",
+		"holdPosition",
+	},
+	windowSeconds = 6, -- как долго окно чата держит последнее сообщение
+	maxVisible = 4,
+}
+
+-- ------------------------------------------------------------------ антиспам чата
+Config.RATE_LIMIT.chat = {
+	capacity = 5, --Token bucket на быстрый чат
+	refillPerSecond = 0.8,
+	cooldown = 1.0, -- минимальный интервал между сообщениями, секунды
+	maxStrikes = 3, -- страйков до временного мута
+	muteSeconds = 30,
+	maxPhraseIndex = 32,
 }
 
 return Config

@@ -48,6 +48,8 @@ type Monster = {
 	nextGrowlAt: number,
 	nextProximityAt: number,
 	lightExposure: number,
+	noisePosition: Vector3?,
+	noiseUntil: number,
 	alive: boolean,
 }
 
@@ -215,6 +217,8 @@ function MonsterService.spawn(): ()
 		nextGrowlAt = 0,
 		nextProximityAt = 0,
 		lightExposure = 0,
+		noisePosition = nil,
+		noiseUntil = 0,
 		alive = true,
 	}
 	current = monster
@@ -229,6 +233,14 @@ function MonsterService.spawn(): ()
 end
 
 local function huntStep(monster: Monster, now: number): ()
+	if monster.noisePosition ~= nil and now < monster.noiseUntil then
+		NpcFactory.playAnimation(monster.model, "Monster_Walk", true)
+		if NpcFactory.moveTo(monster.npc, monster.noisePosition, now, M.repathInterval, 3) then
+			monster.noisePosition = nil
+		end
+		return
+	end
+	monster.noisePosition = nil
 	local target, targetPart, distance = nearestTarget(monster)
 	if target == nil or targetPart == nil then
 		return
@@ -297,6 +309,16 @@ local function retreatStep(monster: Monster, now: number): ()
 	end
 	if now - monster.spawnedAt > M.lifetime then
 		despawn("timeout")
+	end
+end
+
+function MonsterService.alert(position: Vector3, radius: number): ()
+	local monster = current
+	if monster ~= nil and monster.alive and (monster.root.Position - position).Magnitude <= radius then
+		monster.noisePosition = position
+		monster.noiseUntil = os.clock() + 8
+		monster.state = "Hunt"
+		NpcFactory.playSoundAt("Monster_Growl", monster.root.Position, 0.8, 130)
 	end
 end
 

@@ -35,6 +35,13 @@ export type State = {
 	sprinting: boolean,
 	bleeding: boolean,
 	bleedUntil: number,
+	poisoned: boolean,
+	poisonUntil: number,
+	poisonDamagePerSecond: number,
+	slowUntil: number,
+	crawlUntil: number,
+	lameUntil: number,
+	trappedUntil: number,
 	forcedFlicker: boolean,
 	forcedFlickerUntil: number,
 	oxygen: number,
@@ -81,6 +88,13 @@ function PlayerState.respawn(state: State): ()
 	state.sprinting = false
 	state.bleeding = false
 	state.bleedUntil = 0
+	state.poisoned = false
+	state.poisonUntil = 0
+	state.poisonDamagePerSecond = 0
+	state.slowUntil = 0
+	state.crawlUntil = 0
+	state.lameUntil = 0
+	state.trappedUntil = 0
 	state.underwater = false
 	state.depth = 0
 	state.envSpeedMult = 1
@@ -105,6 +119,13 @@ local function emptyState(player: Player): State
 		sprinting = false,
 		bleeding = false,
 		bleedUntil = 0,
+		poisoned = false,
+		poisonUntil = 0,
+		poisonDamagePerSecond = 0,
+		slowUntil = 0,
+		crawlUntil = 0,
+		lameUntil = 0,
+		trappedUntil = 0,
 		forcedFlicker = false,
 		forcedFlickerUntil = 0,
 		oxygen = S3.oxygenMax,
@@ -220,6 +241,49 @@ function PlayerState.setBleeding(state: State, bleeding: boolean, seconds: numbe
 	return was ~= bleeding
 end
 
+function PlayerState.setPoison(state: State, active: boolean, seconds: number?, damagePerSecond: number?): boolean
+	local was = state.poisoned
+	state.poisoned = active
+	if active then
+		state.poisonUntil = os.clock() + (seconds or 15)
+		state.poisonDamagePerSecond = damagePerSecond or 0.8
+	else
+		state.poisonUntil = 0
+		state.poisonDamagePerSecond = 0
+	end
+	return was ~= active
+end
+
+function PlayerState.setTrapStatus(state: State, kind: string, seconds: number): ()
+	local untilTime = os.clock() + math.max(0, seconds)
+	if kind == "slow" then
+		state.slowUntil = math.max(state.slowUntil, untilTime)
+	elseif kind == "crawl" then
+		state.crawlUntil = math.max(state.crawlUntil, untilTime)
+	elseif kind == "lame" then
+		state.lameUntil = math.max(state.lameUntil, untilTime)
+	elseif kind == "trapped" then
+		state.trappedUntil = math.max(state.trappedUntil, untilTime)
+	end
+end
+
+function PlayerState.clearTrapStatus(state: State, kind: string): ()
+	if kind == "slow" then state.slowUntil = 0
+	elseif kind == "crawl" then state.crawlUntil = 0
+	elseif kind == "lame" then state.lameUntil = 0
+	elseif kind == "trapped" then state.trappedUntil = 0
+	end
+end
+
+function PlayerState.hasTrapStatus(state: State, kind: string): boolean
+	local now = os.clock()
+	if kind == "slow" then return state.slowUntil > now end
+	if kind == "crawl" then return state.crawlUntil > now end
+	if kind == "lame" then return state.lameUntil > now end
+	if kind == "trapped" then return state.trappedUntil > now end
+	return false
+end
+
 -- Этап 4: Монстр рядом заставляет фонарь мерцать (визуально), заряд при этом не тратится.
 function PlayerState.setForcedFlicker(state: State, on: boolean, seconds: number?): boolean
 	local was = state.forcedFlicker
@@ -280,6 +344,18 @@ function PlayerState.pack(state: State): Net.PlayerStatsPacket
 		stance = state.stance,
 		sprinting = state.sprinting,
 		bleeding = state.bleeding,
+		poisoned = state.poisoned,
+		poisonUntil = state.poisonUntil,
+		poisonRemaining = if state.poisoned then math.max(0, state.poisonUntil - os.clock()) else 0,
+		slowUntil = state.slowUntil,
+		slowRemaining = math.max(0, state.slowUntil - os.clock()),
+		crawlUntil = state.crawlUntil,
+		crawlRemaining = math.max(0, state.crawlUntil - os.clock()),
+		lameUntil = state.lameUntil,
+		lameRemaining = math.max(0, state.lameUntil - os.clock()),
+		trappedUntil = state.trappedUntil,
+		trappedRemaining = math.max(0, state.trappedUntil - os.clock()),
+		soldierRole = if state.player.Character ~= nil then state.player.Character:GetAttribute("SoldierRole") else state.player:GetAttribute("SoldierRole"),
 		health = if humanoid ~= nil then math.floor(humanoid.Health + 0.5) else 0,
 		inMatch = state.inMatch,
 		oxygen = math.floor(state.oxygen + 0.5),

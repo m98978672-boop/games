@@ -13,6 +13,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 local StarterPlayer = game:GetService("StarterPlayer")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
 
 local function ensureFolder(parent: Instance, name: string): Folder
 	local existing = parent:FindFirstChild(name)
@@ -63,10 +65,18 @@ local CONTRACT: { { name: string, className: string } } = {
 	{ name = "TriggerJumpscare", className = "RemoteEvent" }, -- этап 5: скримеры
 	{ name = "TriggerEnding", className = "RemoteEvent" }, -- этап 5: концовки
 	{ name = "RequestTeamInventory", className = "RemoteFunction" }, -- этап 2
+	{ name = "QuickChat", className = "RemoteEvent" }, -- быстрый чат (работает при заблокированном чате)
 }
 
 local shared = ensureFolder(ReplicatedStorage, "Shared")
 local remotes = ensureFolder(ReplicatedStorage, "Remotes")
+-- Этап 6: отдельная папка Systems не смешивается с Services внутри GameServer.
+ensureFolder(ServerScriptService, "Systems")
+local playerModels = ensureFolder(ServerStorage, "PlayerModels")
+local enemyModels = ensureFolder(ServerStorage, "Enemies")
+ensureFolder(Workspace, "Traps")
+playerModels:SetAttribute("Stage", 6)
+enemyModels:SetAttribute("Stage", 6)
 
 -- Сервисы живут ВНУТРИ Script GameServer (ServerScriptService/GameServer/Services),
 -- поэтому папку создаём только после того, как скрипт вставлен руками.
@@ -97,15 +107,19 @@ print("Папки: ReplicatedStorage/" .. shared.Name .. ", ReplicatedStorage/" 
 	", " .. servicesPath .. ", StarterPlayerScripts/" .. modules.Name)
 print("Remote-объектов в контракте: " .. #CONTRACT .. ", создано сейчас: " .. created)
 print("Дальше вставьте руками (см. docs/STAGE-1.md … STAGE-5.md):")
-print("  ReplicatedStorage.Shared: Config, Net, Util  (ModuleScript)")
+print("  ReplicatedStorage.Shared: Config, Net, Util, Localization, Settings  (ModuleScript)")
+print("  ServerScriptService: Systems: LobbyManager, MapGenerator, SoldierMorphSystem,")
+print("    TrapSystem, TrapModels, VietnamNpcModels (ModuleScript)")
+print("  ServerStorage: PlayerModels (4 soldier templates), Enemies (3 NPC variants)")
 print("  ServerScriptService: GameServer (Script) + дочерняя папка Services:")
 print("    AntiExploit, WorldService, AtmosphereService, MatchService, PlayerState,")
 print("    LoadoutService, SurvivalService, CombatService, FlashlightService, PickupService,")
 print("    OxygenService, TrapService, NpcFactory, EnemyService, MonsterService,")
-print("    TeamService, ScareService, LobbyService, EndingService, PlayerService")
+print("    TeamService, ScareService, LobbyService, EndingService, PlayerService, ChatService")
 print("  StarterPlayerScripts: ClientBootstrap (LocalScript) + дочерняя папка Modules:")
 print("    Ui, CameraFx, SoundController, SoundManager, ScareFx, EndingScreen,")
 print("    LocalPlayerState, PlayerHud, PlayerController, AnimationController,")
 print("    FlashlightController, WeaponController, FirstPersonController,")
-print("    UnderwaterController, TrapController, EnemyController, LobbyController")
+print("    UnderwaterController, TrapController, EnemyController, LobbyController,")
+print("    QuickChat, SettingsPanel")
 print("================================================")

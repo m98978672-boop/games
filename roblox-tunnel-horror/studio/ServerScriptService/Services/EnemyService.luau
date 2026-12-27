@@ -374,7 +374,12 @@ local function attackStep(bot: Bot, now: number): ()
 		return
 	end
 	NpcFactory.face(bot.npc, head.Position)
-	NpcFactory.playAnimation(bot.model, "Enemy_Fire", false)
+	local weapon = bot.model:GetAttribute("Weapon")
+	if weapon == "Machete" then
+		NpcFactory.playAnimation(bot.model, "Enemy_Melee", false)
+	else
+		NpcFactory.playAnimation(bot.model, "Enemy_Fire", false)
+	end
 	if now >= bot.nextShotAt then
 		fireAt(bot, target, now)
 	end
@@ -464,8 +469,30 @@ local function onBotDied(bot: Bot): ()
 	end)
 end
 
+-- Громкий взрыв / шаг ловушки: бот переходит в Investigate к точке шума.
+function EnemyService.alert(position: Vector3, radius: number): ()
+	for _, bot in ipairs(bots) do
+		if bot.alive and (bot.root.Position - position).Magnitude <= radius then
+			bot.state = "Investigate"
+			bot.target = nil
+			bot.lastKnown = position
+			bot.npc.nextRepathAt = 0
+			NpcFactory.playAnimation(bot.model, "Enemy_Alert", false)
+		end
+	end
+end
+
 -- ---------------------------------------------------------------- спавн
 function EnemyService.spawnAt(spawnPoint: BasePart): ()
+	local rawVariant = spawnPoint:GetAttribute("NpcVariant") or spawnPoint:GetAttribute("EnemyType")
+	local variant: string? = nil
+	if typeof(rawVariant) == "string" then
+		local text = rawVariant :: string
+		if string.find(text, "Scout", 1, true) ~= nil then variant = "Scout"
+		elseif string.find(text, "Sapper", 1, true) ~= nil then variant = "Sapper"
+		elseif string.find(text, "Guard", 1, true) ~= nil then variant = "Guard"
+		end
+	end
 	local model = NpcFactory.build("Vietcong", spawnPoint.Position, {
 		name = "VC_" .. spawnPoint.Name,
 		scale = 1,
@@ -475,6 +502,7 @@ function EnemyService.spawnAt(spawnPoint: BasePart): ()
 		pants = Color3.fromRGB(46, 44, 36),
 		skin = Color3.fromRGB(188, 158, 118),
 		rifle = true,
+		variant = variant,
 	})
 	CollectionService:AddTag(model, S.enemyTag)
 

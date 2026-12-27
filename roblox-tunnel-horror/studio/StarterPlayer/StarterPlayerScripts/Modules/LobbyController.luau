@@ -42,6 +42,12 @@ end
 local function applySnapshot(snapshot: Config.Snapshot): ()
 	current = snapshot
 	Ui.render(snapshot, Players.LocalPlayer.UserId)
+	if typeof(snapshot.browser) == "table" then
+		Ui.renderBrowser(snapshot.browser :: { Config.BrowserEntry })
+	end
+	-- Камера на клиенте управляется только FirstPersonController (из Stats.inMatch,
+	-- который ставит сервер). LobbyController не трогает CameraMode — иначе
+	-- фаза снимка и статс-пакет начинают бороться за режим камеры.
 end
 
 local function onStatePacket(packet: Net.Packet): ()
@@ -115,11 +121,8 @@ end
 
 function LobbyController.init(): ()
 	Ui.bind(function(action: string, value: any?)
-		if action == "setMode" then
-			send("setMode", value)
-		else
-			send(action)
-		end
+		-- value обязателен для createRoom/joinRoom/setRole/kick/setPassword.
+		send(action, value)
 	end)
 
 	Net.lobbyAction().OnClientEvent:Connect(function(packet: Net.Packet)
@@ -129,10 +132,15 @@ function LobbyController.init(): ()
 		local kind = packet.kind
 		if kind == "state" then
 			onStatePacket(packet)
+		elseif kind == "browser" then
+			if typeof(packet.rooms) == "table" then
+				Ui.renderBrowser(packet.rooms :: { Config.BrowserEntry })
+			end
 		elseif kind == "notice" then
 			local text = packet.text
 			if typeof(text) == "string" then
-				Ui.notice(text, packet.tone)
+				local key = packet.key
+				Ui.notice(text, packet.tone, if typeof(key) == "string" then key else nil)
 			end
 		end
 	end)
