@@ -20,6 +20,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Settings = require(Shared:WaitForChild("Settings"))
 local Localization = require(Shared:WaitForChild("Localization"))
 local Tags = require(Shared:WaitForChild("Tags"))
+local Props = require(Shared:WaitForChild("Props"))
 
 local Modules = script.Parent:WaitForChild("Modules")
 local Ui = require(Modules:WaitForChild("Ui"))
@@ -47,6 +48,11 @@ local player = Players.LocalPlayer
 -- Локальные предпочтения: язык и тонкая настройка. Сервер их не читает.
 Localization.init()
 Settings.init()
+
+-- Восстанавливаем проперти, которые Rojo не применил в .model.json
+-- (UDim2 Position/Size, Color3uint8 Color, Font и т.д.) из R_* атрибутов.
+-- Должно быть до Ui.init(), который работает с UI-элементами.
+Props.restoreAll()
 
 -- Восстанавливаем CollectionService-теги (CrawlZone и др.) из атрибута "Tags"
 -- до инициализации PlayerController, который на старте делает GetTagged("CrawlZone").

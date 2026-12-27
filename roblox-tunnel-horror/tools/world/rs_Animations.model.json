@@ -12,7 +12,8 @@
         "Looped": true,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -25,7 +26,8 @@
         "Looped": true,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -38,7 +40,8 @@
         "Looped": false,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -51,7 +54,8 @@
         "Looped": true,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -64,7 +68,8 @@
         "Looped": true,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -77,7 +82,8 @@
         "Looped": false,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -90,7 +96,8 @@
         "Looped": true,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -103,7 +110,8 @@
         "Looped": false,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -116,7 +124,8 @@
         "Looped": true,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     },
     {
@@ -129,7 +138,8 @@
         "Looped": false,
         "Tags": [
           "AnimationPlaceholder"
-        ]
+        ],
+        "R_AnimationId": ""
       }
     }
   ]

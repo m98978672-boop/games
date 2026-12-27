@@ -41,7 +41,8 @@
     "TunnelAmbientG": 4,
     "HorrorPreset": "NightJungle",
     "TunnelAmbientB": 5,
-    "TunnelAmbientR": 4
+    "TunnelAmbientR": 4,
+    "R_ClockTime": 0.4
   },
   "Children": [
     {

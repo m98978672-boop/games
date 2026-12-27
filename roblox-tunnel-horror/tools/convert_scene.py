@@ -106,8 +106,13 @@ def convert_node(node):
     class_strip = STRIP_BY_CLASS.get(cls, set())
     converted = {}
     pending_refs = {}
+    # Store stripped props as R_<prop> attributes so runtime (Props.luau)
+    # can restore them. Rojo validates Properties but Attributes can hold
+    # arbitrary JSON values.
+    stripped_attrs = {}
     for key, value in props.items():
         if key in STRIP_PROPERTIES or key in class_strip:
+            stripped_attrs["R_" + key] = convert_value(value)
             continue
         if key in REF_PROPERTIES:
             # value like "@Floor" or "@Ambience"
@@ -117,7 +122,7 @@ def convert_node(node):
     if converted:
         out["Properties"] = converted
 
-    # Attributes: merge node attributes + tag.
+    # Attributes: merge node attributes + tag + stripped-prop backups (R_*).
     attrs = {}
     for key, value in (node.get("a") or {}).items():
         attrs[key] = convert_value(value)
@@ -131,6 +136,10 @@ def convert_node(node):
             tags_list.append(tag)
     if tags_list:
         attrs["Tags"] = tags_list
+
+    # Merge stripped-prop backups so runtime can restore Position/Size/Color/etc.
+    for key, value in stripped_attrs.items():
+        attrs[key] = value
 
     if attrs:
         out["Attributes"] = attrs

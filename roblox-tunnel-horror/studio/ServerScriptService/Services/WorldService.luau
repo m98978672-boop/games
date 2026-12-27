@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Util = require(Shared:WaitForChild("Util"))
 local Tags = require(Shared:WaitForChild("Tags"))
+local Props = require(Shared:WaitForChild("Props"))
 
 local WorldService = {}
 
@@ -167,10 +168,14 @@ function WorldService.describe(): { string }
 end
 
 function WorldService.init(): ()
+	-- Восстанавливаем проперти, которые Rojo не применил в .model.json
+	-- (UDim2 Position/Size, Color3uint8 Color, Font, sequence-типы и т.д.)
+	-- из R_* атрибутов. Должно быть до инициализации сервисов, которые
+	-- читают геометрию (OxygenService и т.д.).
+	Props.restoreAll()
 	-- Восстанавливаем CollectionService-теги из атрибута "Tags" (rbxlx их
 	-- не сериализует, а OxygenService/EnemyService/PickupService и т.д.
-	-- читают через GetTagged). Должно быть до инициализации сервисов,
-	-- которые на старте делают GetTagged.
+	-- читают через GetTagged).
 	Tags.restoreAll()
 	for _, name in ipairs(Config.NAMES.lobbySpawns) do
 		WorldService.getLandmark(name)
