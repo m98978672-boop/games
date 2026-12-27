@@ -265,16 +265,35 @@
 		local x0, x1, z0, z1 = cx - sx / 2, cx + sx / 2, cz - sz / 2, cz + sz / 2
 		local hx0, hx1, hz0, hz1 = hx - hs / 2, hx + hs / 2, hz - hs / 2, hz + hs / 2
 		local function slab(sname, ax, bx, az, bz)
+			-- Вырожденную плиту не создаём: если проём прижат к краю плиты грунта,
+			-- ширина/глубина выходит в 0, а Part нулевого размера Roblox зажимает
+			-- до 0.05 и пишет предупреждение в Output (было на Map_Extraction: Ground_W).
+			if bx - ax <= 0.05 or bz - az <= 0.05 then
+				return nil
+			end
 			local p = block(model, sname, V(bx - ax, thickness, bz - az), at((ax + bx) / 2, -thickness / 2, (az + bz) / 2), color, material)
 			p:SetAttribute("Surface", "Ground")
 			return p
 		end
-		local west = slab("Ground_W", x0, hx0, z0, z1)
-		slab("Ground_E", hx1, x1, z0, z1)
-		slab("Ground_N", hx0, hx1, z0, hz0)
-		slab("Ground_S", hx0, hx1, hz1, z1)
+		local slabs = {
+			{ "Ground_W", x0, hx0, z0, z1 },
+			{ "Ground_E", hx1, x1, z0, z1 },
+			{ "Ground_N", hx0, hx1, z0, hz0 },
+			{ "Ground_S", hx0, hx1, hz1, z1 },
+		}
+		local primary
+		for _, s in ipairs(slabs) do
+			local p = slab(s[1], s[2], s[3], s[4], s[5])
+			if p and not primary then
+				primary = p -- PrimaryPart — первая реально созданная плита
+			end
+		end
 		tag(model, "SurfaceGround")
-		weldModel(model, west, "Static")
+		if not primary then
+			warn("[" .. BUILD_NAME .. "] " .. name .. ": все плиты грунта вырождены, проверьте проём")
+			return model
+		end
+		weldModel(model, primary, "Static")
 		return model
 	end
 

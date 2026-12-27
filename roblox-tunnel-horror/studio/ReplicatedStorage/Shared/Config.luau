@@ -1,0 +1,241 @@
+--!strict
+--[[
+	Config — единственный источник чисел, имён объектов и профилей света для всей игры
+	(этапы 1–5). Клиент и сервер читают один и тот же модуль, поэтому баланс и названия
+	никогда не разъезжаются.
+
+	Куда положить: ReplicatedStorage/Shared/Config  (ModuleScript)
+	Кто требует: ServerScriptService/GameServer, StarterPlayerScripts/ClientBootstrap и все их модули.
+]]
+
+export type LobbyMode = "Friends" | "Public"
+export type Phase = "Idle" | "Waiting" | "Countdown" | "Loading" | "InMatch" | "Results"
+export type NoticeTone = "info" | "warn" | "error"
+export type WorldZone = "Lobby" | "Surface" | "Tunnels" | "Underwater"
+
+export type MemberPublic = {
+	userId: number,
+	name: string,
+	displayName: string,
+	ready: boolean,
+	isHost: boolean,
+	slot: number,
+}
+
+export type Snapshot = {
+	phase: Phase,
+	mode: LobbyMode,
+	hostUserId: number?,
+	members: { MemberPublic },
+	countdownEndsAt: number?,
+	serverTime: number,
+	maxPlayers: number,
+	minPlayers: number,
+	canStartNow: boolean,
+}
+
+export type AtmosphereProfile = {
+	clockTime: number,
+	brightness: number,
+	ambient: Color3,
+	outdoorAmbient: Color3,
+	exposureCompensation: number,
+	fogStart: number,
+	fogEnd: number,
+	fogColor: Color3,
+	atmosphereDensity: number,
+	atmosphereHaze: number,
+	atmosphereDecay: Color3,
+	tint: Color3,
+	contrast: number,
+	saturation: number,
+	colorBrightness: number,
+	bloomThreshold: number,
+	bloomIntensity: number,
+	blurSize: number,
+	dofFarIntensity: number,
+	dofFocusDistance: number,
+}
+
+local Config = {}
+
+-- ------------------------------------------------------------------ лобби
+Config.MAX_PLAYERS = 4
+Config.READY_COUNTDOWN = 15 -- секунд до автостарта, когда все готовы
+Config.MIN_PLAYERS_TO_START = 1 -- в Studio удобно тестировать одному
+Config.HOST_START_MIN_PLAYERS = 1 -- «Старт сейчас» доступен хосту уже с одним игроком
+Config.RATE_LIMIT = { capacity = 12, refillPerSecond = 5 }
+Config.CLIENT_COMMAND_COOLDOWN = 0.25
+Config.NOTICE_TIME = 3.2
+
+Config.LOBBY = {
+	defaultMode = "Public" :: LobbyMode,
+	autoJoin = false, -- true: игрок попадает в очередь сразу при заходе на сервер
+}
+
+-- ------------------------------------------------------------------ телепорт и матч
+Config.TELEPORT = {
+	fadeOut = 0.45,
+	hold = 0.9,
+	fadeIn = 0.7,
+	freezeWalkSpeed = 0.8,
+	characterTimeout = 4,
+	surfaceRing = 7, -- радиус, по которому раскидываем игроков у входа в туннель
+}
+
+Config.MATCH = {
+	invulnerabilityAfterTeleport = 1.5, -- чтобы не умереть от ловушки в кадре затемнения
+}
+
+-- ------------------------------------------------------------------ имена объектов в Explorer
+Config.NAMES = {
+	remotesFolder = "Remotes",
+	lobbySpawns = { "LobbySpawn_1", "LobbySpawn_2", "LobbySpawn_3", "LobbySpawn_4" },
+	surfaceSpawns = { "SurfaceSpawn_1", "SurfaceSpawn_2", "SurfaceSpawn_3", "SurfaceSpawn_4" },
+	lobbyFolder = "Map_Lobby",
+	startZone = "StartZone",
+	modeBoard = "ModeBoard",
+	modeGui = "ModeGui",
+	modeButtons = { Friends = "FriendsButton", Public = "PublicButton" },
+	tunnelEntrance = "TunnelEntrance",
+	lighting = {
+		atmosphere = "HorrorAtmosphere",
+		sky = "NightSky",
+		colorCorrection = "HorrorColorCorrection",
+		underwaterColorCorrection = "UnderwaterColorCorrection",
+		bloom = "HorrorBloom",
+		blur = "HorrorBlur",
+		depthOfField = "HorrorDepthOfField",
+	},
+	soundGroups = { "Ambience", "SFX", "Player", "Enemies", "Jumpscares", "Underwater" },
+	-- имена Sound, которые уже создаёт builder.lua в SoundService/<группа>
+	ambience = {
+		Lobby = { "Amb_LobbyRadioStatic", "Amb_Heartbeat" },
+		Surface = { "Amb_JungleNight", "Amb_DistantArtillery" },
+		Tunnels = { "Amb_TunnelDrone", "Amb_WaterDrips" },
+		Underwater = { "Amb_TunnelDrone", "Amb_WaterDrips" },
+	},
+	ambienceVolume = {
+		Lobby = { Amb_LobbyRadioStatic = 0.25, Amb_Heartbeat = 0.1 },
+		Surface = { Amb_JungleNight = 0.55, Amb_DistantArtillery = 0.35 },
+		Tunnels = { Amb_TunnelDrone = 0.45, Amb_WaterDrips = 0.3 },
+		Underwater = { Amb_TunnelDrone = 0.22, Amb_WaterDrips = 0.4 },
+	},
+}
+
+-- ------------------------------------------------------------------ атмосфера
+Config.ATMOSPHERE_TWEEN = {
+	time = 2.2,
+	style = Enum.EasingStyle.Quad,
+	direction = Enum.EasingDirection.Out,
+}
+
+Config.ATMOSPHERE = {
+	Lobby = {
+		clockTime = 0.35,
+		brightness = 0.85,
+		ambient = Color3.fromRGB(26, 24, 22),
+		outdoorAmbient = Color3.fromRGB(38, 34, 30),
+		exposureCompensation = -0.15,
+		fogStart = 40,
+		fogEnd = 400,
+		fogColor = Color3.fromRGB(24, 22, 20),
+		atmosphereDensity = 0.22,
+		atmosphereHaze = 0.8,
+		atmosphereDecay = Color3.fromRGB(96, 88, 76),
+		tint = Color3.fromRGB(255, 246, 232),
+		contrast = 0.02,
+		saturation = -0.05,
+		colorBrightness = 0.02,
+		bloomThreshold = 1.4,
+		bloomIntensity = 0.25,
+		blurSize = 0,
+		dofFarIntensity = 0.05,
+		dofFocusDistance = 30,
+	} :: AtmosphereProfile,
+
+	Surface = {
+		clockTime = 0.15, -- глухая ночь
+		brightness = 0.42,
+		ambient = Color3.fromRGB(8, 10, 12),
+		outdoorAmbient = Color3.fromRGB(18, 24, 30),
+		exposureCompensation = -0.5,
+		fogStart = 12,
+		fogEnd = 145,
+		fogColor = Color3.fromRGB(12, 16, 14),
+		atmosphereDensity = 0.46,
+		atmosphereHaze = 2.4,
+		atmosphereDecay = Color3.fromRGB(58, 70, 66),
+		tint = Color3.fromRGB(148, 172, 186),
+		contrast = 0.16,
+		saturation = -0.28,
+		colorBrightness = -0.06,
+		bloomThreshold = 1.8,
+		bloomIntensity = 0.18,
+		blurSize = 0,
+		dofFarIntensity = 0.12,
+		dofFocusDistance = 22,
+	} :: AtmosphereProfile,
+
+	Tunnels = {
+		clockTime = 0.15,
+		brightness = 0.04,
+		ambient = Color3.fromRGB(2, 2, 2),
+		outdoorAmbient = Color3.fromRGB(0, 0, 0),
+		exposureCompensation = -0.7,
+		fogStart = 0,
+		fogEnd = 32,
+		fogColor = Color3.fromRGB(8, 7, 6),
+		atmosphereDensity = 0.72,
+		atmosphereHaze = 4,
+		atmosphereDecay = Color3.fromRGB(40, 33, 26),
+		tint = Color3.fromRGB(196, 176, 140),
+		contrast = 0.24,
+		saturation = -0.35,
+		colorBrightness = -0.12,
+		bloomThreshold = 2.2,
+		bloomIntensity = 0.12,
+		blurSize = 0,
+		dofFarIntensity = 0.2,
+		dofFocusDistance = 14,
+	} :: AtmosphereProfile,
+
+	Underwater = {
+		clockTime = 0.15,
+		brightness = 0.02,
+		ambient = Color3.fromRGB(1, 3, 4),
+		outdoorAmbient = Color3.fromRGB(0, 2, 3),
+		exposureCompensation = -0.85,
+		fogStart = 0,
+		fogEnd = 18,
+		fogColor = Color3.fromRGB(6, 14, 15),
+		atmosphereDensity = 0.8,
+		atmosphereHaze = 5,
+		atmosphereDecay = Color3.fromRGB(26, 40, 40),
+		tint = Color3.fromRGB(128, 186, 186),
+		contrast = 0.3,
+		saturation = -0.45,
+		colorBrightness = -0.2,
+		bloomThreshold = 2.6,
+		bloomIntensity = 0.1,
+		blurSize = 6,
+		dofFarIntensity = 0.3,
+		dofFocusDistance = 8,
+	} :: AtmosphereProfile,
+}
+
+-- ------------------------------------------------------------------ игрок (этап 2 подключится сюда)
+Config.PLAYER = {
+	defaultWalkSpeed = 16,
+	crawlWalkSpeed = 6,
+	defaultJumpPower = 50,
+	maxHealth = 100,
+}
+
+-- ------------------------------------------------------------------ защита от эксплойтов
+Config.LIMITS = {
+	nameLength = 24, -- анти-спам длинных строк в Remote
+	maxCommandPayloadBytes = 512,
+}
+
+return Config

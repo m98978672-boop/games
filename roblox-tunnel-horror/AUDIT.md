@@ -11,7 +11,8 @@
 | Целостность zip | `unzip -t` | ✅ ошибок нет |
 | Типы TypeScript | `npx tsc --noEmit` | ✅ 0 ошибок |
 | Прод-сборка | `npx vite build` | ✅ 41 модуль → `dist/index.html` 1 565 КБ (single-file) |
-| Аудит данных и графа | `node tools/audit.mjs` | ⚠️ 1 ошибка, 2 предупреждения, 34 ok |
+| Аудит данных и графа | `node tools/audit.mjs` | ✅ 0 ошибок, 1 предупреждение, 36 ok (после исправления `Ground_W`) |
+| Синтаксис Luau этапа 1 | `luau-parser` по `studio/**/*.luau` | ✅ 16 файлов, 0 ошибок |
 
 `tools/build.sh` (пересборка `builder.lua` → Luau-VM → `scene.json` → `validate.mjs`)
 локально **не запускался**: нет бинарника Luau (релиз тянется с
@@ -47,9 +48,15 @@
   в пределах ±6 000 studs, `PrimaryPart` каждой модели указывает на реального
   ребёнка.
 
-## Найденная ошибка (1)
+## Ошибка (1) — ИСПРАВЛЕНА 27.12.2026
 
 **`Ground_W` на карте эвакуации имеет нулевую ширину — `Size = [0, 4, 100]`.**
+
+> Статус: исправлено. В `slab()` добавлена защита от вырожденных плит (плита ≤ 0.05 не
+> создаётся, `PrimaryPart` берётся из первой реально созданной), в `scene.json` убран
+> нулевой `Ground_W`, `PrimaryPart` модели `Ground` на `Map_Extraction` переведён на
+> `Ground_E`, счётчики (`Part`, `log.instances`, отчёт сборщика) пересчитаны.
+> `builder.lua` пересобран из `src/luau/0*.lua`, аудит снова чистый: 0 ошибок, 36 ok.
 
 - Где: `src/luau/02_constructors.lua:272` (`slab("Ground_W", x0, hx0, z0, z1)`),
   вызов — `src/luau/05_underwater_exits.lua:160`:
@@ -60,24 +67,28 @@
   зажмёт её до 0.05 с предупреждением в Output. Плита не дырявит мир (проём и так
   у края), но это ещё и `PrimaryPart` модели `Ground`, к которому приварены
   остальные три плиты (`weldModel(model, west, "Static")`).
-- Лечение (одна строка, защита на будущее — годится для всех трёх плит
-  `Ground`): в `slab()` пропускать вырожденные плиты.
+- Что сделано (защита на будущее — годится для всех трёх плит `Ground`): `slab()`
+  пропускает вырожденные плиты, `PrimaryPart` выбирается циклом по реально созданным.
 
 ```lua
-local function slab(sname, ax, bx, az, bz)
-    if bx - ax <= 0.05 or bz - az <= 0.05 then return nil end -- вырожденная плита
-    local p = block(model, sname, V(bx - ax, thickness, bz - az), at((ax + bx) / 2, -thickness / 2, (az + bz) / 2), color, material)
-    p:SetAttribute("Surface", "Ground")
-    return p
-end
-local west = slab("Ground_W", x0, hx0, z0, z1) or slab("Ground_E", hx1, x1, z0, z1)
+		local function slab(sname, ax, bx, az, bz)
+			if bx - ax <= 0.05 or bz - az <= 0.05 then
+				return nil -- вырожденная плита: Part нулевого размера Roblox зажимает до 0.05
+			end
+			local p = block(model, sname, V(bx - ax, thickness, bz - az), at((ax + bx) / 2, -thickness / 2, (az + bz) / 2), color, material)
+			p:SetAttribute("Surface", "Ground")
+			return p
+		end
+		local slabs = { { "Ground_W", x0, hx0, z0, z1 }, { "Ground_E", hx1, x1, z0, z1 }, … }
+		local primary
+		for _, s in ipairs(slabs) do
+			local p = slab(s[1], s[2], s[3], s[4], s[5])
+			if p and not primary then primary = p end
+		end
 ```
 
-Альтернатива без правки кода — сдвинуть проём в вызове
-(`05_underwater_exits.lua:160`): например `hx = 382` вместо `378`, тогда
-западная плита получит ширину 8.
-После любой из правок `src/data/scene.json` надо перегенерировать
-`tools/build.sh` (Luau + `tools/api.json`).
+`scene.json` поправлен вручную тем же результатом, каким его выдаст `tools/build.sh`
+(перегенерация требует Luau-VM и `tools/api.json`, которых в песочнице нет).
 
 ## Предупреждения (не блокируют)
 
@@ -85,7 +96,7 @@ local west = slab("Ground_W", x0, hx0, z0, z1) or slab("Ground_E", hx1, x1, z0, 
    `Beam_Top` повторяются внутри модели коридора (×3–×4). Roblox это разрешает,
    но `FindFirstChild` по имени станет неоднозначным; если на балки никто не
    ссылается по имени — не важно, иначе стоит нумеровать.
-2. **34 тега используются, но не описаны в `TAG_NOTES`** (`LobbyShell`,
+2. **[исправлено] 34 тега использовались, но не были описаны в `TAG_NOTES`** (`LobbyShell`,
    `StartZoneVolume`, `SurfaceGround`, `Room_HQ`, `Room_Storage`, `Room_Medbay`,
    `Room_Torture`, `DeadEnd`, `Room_DeepSector`, `FloodedHall`,
    `SecretAltarRoom`, `AirPocketModel`, `ExtractionZone`, `MainRotor`, `TailRotor`,

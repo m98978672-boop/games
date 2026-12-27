@@ -366,6 +366,10 @@
     {
       "path": "roblox-tunnel-horror/index.html",
       "reason": "«Tunnel Rats ’67» пришла в main обычной загрузкой: Vite/React-каркас (src/main.tsx) без обвязки RatCore — раздел не зарегистрирован"
+    },
+    {
+      "path": "game/index.html",
+      "reason": "Сборка «Двух штабов» (Vite/React single-file), положенная в корень как черновик: без обвязки RatCore, дубль раздела roblox-large-scale-war-game — исключён, чтобы game-base/tests/engine.mjs не падал"
     }
   ],
   "engineCore": [

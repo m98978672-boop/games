@@ -1,0 +1,95 @@
+--[[
+	Scaffold — одноразовый помощник для Roblox Studio.
+	Вставьте ВЕСЬ этот файл в Command Bar (View → Command Bar) и нажмите Enter.
+
+	Что делает:
+	  • создаёт папки ReplicatedStorage/Shared, ReplicatedStorage/Remotes,
+	    ServerScriptService/Services, StarterPlayer/StarterPlayerScripts/Modules;
+	  • создаёт все Remote-объекты контракта (включая 16 из builder.lua и ZoneChanged этапа 1);
+	  • ничего не удаляет и не перезаписывает: существующие объекты только проверяет;
+	  • печатает в Output список того, что осталось вставить руками (файлы .luau из папки studio/).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local StarterPlayer = game:GetService("StarterPlayer")
+
+local function ensureFolder(parent: Instance, name: string): Folder
+	local existing = parent:FindFirstChild(name)
+	if existing ~= nil then
+		if not existing:IsA("Folder") then
+			error("«" .. name .. "» уже существует и это не Folder — переименуйте вручную")
+		end
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
+local function ensureRemote(parent: Folder, name: string, className: string): Instance
+	local existing = parent:FindFirstChild(name)
+	if existing ~= nil then
+		if existing.ClassName ~= className then
+			warn("«" .. name .. "» должен быть " .. className .. ", а сейчас " .. existing.ClassName)
+		end
+		return existing
+	end
+	local remote = Instance.new(className)
+	remote.Name = name
+	remote.Parent = parent
+	return remote
+end
+
+-- Полный контракт Remote-объектов: этап 1 использует первые пять, остальные ждут этапов 2–5.
+local CONTRACT: { { name: string, className: string } } = {
+	{ name = "LobbyAction", className = "RemoteEvent" }, -- клиент→сервер: команды; сервер→клиент: снимок состояния
+	{ name = "GetLobbyState", className = "RemoteFunction" }, -- клиент→сервер: первичный снимок
+	{ name = "StartGame", className = "RemoteEvent" }, -- сервер→клиент: затемнение/телепорт/старт
+	{ name = "ZoneChanged", className = "RemoteEvent" }, -- сервер→клиент: смена звуковой зоны
+	{ name = "GetUnlockedEndings", className = "RemoteFunction" }, -- этап 5: доска «Открыто концовок X/5»
+	{ name = "FirePistol", className = "RemoteEvent" }, -- этап 2
+	{ name = "ToggleFlashlight", className = "RemoteEvent" }, -- этап 2
+	{ name = "CrouchState", className = "RemoteEvent" }, -- этап 2
+	{ name = "PlaceWallMark", className = "RemoteEvent" }, -- этап 2
+	{ name = "ToggleMap", className = "RemoteEvent" }, -- этап 2
+	{ name = "PickupItem", className = "RemoteEvent" }, -- этап 2
+	{ name = "OxygenUpdate", className = "RemoteEvent" }, -- этап 3
+	{ name = "TrapTriggered", className = "RemoteEvent" }, -- этап 3
+	{ name = "TriggerJumpscare", className = "RemoteEvent" }, -- этап 5
+	{ name = "MonsterEvent", className = "RemoteEvent" }, -- этап 4
+	{ name = "TriggerEnding", className = "RemoteEvent" }, -- этап 5
+	{ name = "RequestTeamInventory", className = "RemoteFunction" }, -- этап 2
+}
+
+local shared = ensureFolder(ReplicatedStorage, "Shared")
+local remotes = ensureFolder(ReplicatedStorage, "Remotes")
+local services = ensureFolder(ServerScriptService, "Services")
+
+local starterPlayerScripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
+if starterPlayerScripts == nil then
+	error("Нет StarterPlayerScripts — проверьте, что Place не сломан")
+end
+local modules = ensureFolder(starterPlayerScripts, "Modules")
+
+local created = 0
+for _, entry in ipairs(CONTRACT) do
+	local before = remotes:FindFirstChild(entry.name)
+	ensureRemote(remotes, entry.name, entry.className)
+	if before == nil then
+		created += 1
+	end
+end
+
+print("================ SCAFFOLD ГОТОВ ================")
+print("Папки: ReplicatedStorage/" .. shared.Name .. ", ReplicatedStorage/" .. remotes.Name ..
+	", ServerScriptService/" .. services.Name .. ", StarterPlayerScripts/" .. modules.Name)
+print("Remote-объектов в контракте: " .. #CONTRACT .. ", создано сейчас: " .. created)
+print("Дальше вставьте руками (см. STAGE-1.md):")
+print("  ReplicatedStorage.Shared: Config, Net, Util  (ModuleScript)")
+print("  ServerScriptService: GameServer (Script) + дочерняя папка Services:")
+print("    AntiExploit, WorldService, AtmosphereService, MatchService, LobbyService, PlayerService")
+print("  StarterPlayerScripts: ClientBootstrap (LocalScript) + дочерняя папка Modules:")
+print("    Ui, CameraFx, SoundController, LobbyController")
+print("================================================")
