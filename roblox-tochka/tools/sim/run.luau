@@ -4016,6 +4016,9 @@ if process.args[7] == "care" then
 			phase("Live")
 		end
 		tally.peace = false -- боты по-прежнему не стреляют, но взрыв настоящий
+		-- раунд за время батареи успевает перелицоваться: без ожидания Live
+		-- звонок и взрыв проверялись бы в Freeze, где их просто нет
+		needLive()
 		me.class = "Kamikaze"
 		me.inv[1] = nil
 		server.Arsenal.refill(me)

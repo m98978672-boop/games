@@ -13,19 +13,18 @@ Light.Photometry = Photometry
 	там только Brightness, Color, Enabled, Shadows и Range, и запись несуществующего
 	свойства роняет скрипт). Legacy гасит пятно ровно до границы, поэтому света
 	хватает на всю комнату сразу; Realistic гасит по обратному квадрату — под
-	плафоном ярко, в углу темно. Режим живёт в Photometry.Realistic, а Photometry.aim
-	сам пересчитывает яркость под него, иначе сцена после переключения стала бы
-	темнее в десятки раз. Ставится один раз: дальше карты меняют только лампы.
+	плафоном ярко, в углу темно.
+
+	Скрипт этот переключатель дёрнуть не может: движок отвечает «The current thread
+	cannot write 'LightAttenuationMode' (lacking capability PluginOrOpenCloud)» —
+	свойство отдано только плагинам и OpenCloud. Раньше запись стояла здесь,
+	ошибка вылетала из Light.apply и рвала весь шаг света на клиенте: за отказом
+	не доходило ни до глаза, ни до привыкания к небу, ни до лучей над головой.
+	Режим ставится в Studio у Lighting (и там же сохраняется в плейс); значение
+	по умолчанию — Legacy, что соответствует Photometry.Realistic = false. Если
+	режим меняют, Photometry.aim обязан пересчитать яркость под него, иначе сцена
+	станет темнее в десятки раз.
 ]]
-local modeSet = nil
-function Light.attenuation()
-	local want = if Photometry.Realistic then Enum.LightAttenuationMode.Realistic else Enum.LightAttenuationMode.Legacy
-	if modeSet == want then
-		return
-	end
-	modeSet = want
-	Lighting.LightAttenuationMode = want
-end
 
 -- Высота солнца над горизонтом в градусах; считается в разделе ГЛАЗ, а свет
 -- карты нужен уже здесь, поэтому объявление стоит выше.
@@ -368,7 +367,6 @@ end
 
 -- Что карта уже попросила у Lighting: глаз считается от этих чисел, а не вместо них
 function Light.applyBase(l: any)
-	Light.attenuation()
 	gradeBase = { Tint = l.Grade.Tint, Contrast = l.Grade.Contrast, Saturation = l.Grade.Saturation }
 	brightBase, expoBase = Lighting.Brightness or 1, Lighting.ExposureCompensation or 0
 	baseLux = Light.lux(altitude(Lighting.ClockTime or l.ClockTime))

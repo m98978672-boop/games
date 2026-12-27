@@ -269,11 +269,14 @@ local Caller = needC("Caller")
 -- Стандартный интерфейс Roblox не нужен. Вызов может не пройти с первого раза.
 task.spawn(function()
 	for _ = 1, 20 do
-		local ok = pcall(function()
+		-- двумя отдельными попытками: отказ в одном не должен отменять другое
+		local a = pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, false)
+		end)
+		local b = pcall(function()
 			StarterGui:SetCore("ResetButtonCallback", false)
 		end)
-		if ok then
+		if a and b then
 			break
 		end
 		task.wait(0.5)
@@ -685,7 +688,12 @@ local function stepLight()
 	-- темнеет плавно, но свет переставляем не каждый кадр: тени от солнца пересчитываются целиком
 	if id ~= lit or k ~= litK and (os.clock() > litAt or k == 0) then
 		lit, litK, litAt = id, k, os.clock() + 0.25
-		Light.apply(map and map.Light, if map then k else nil)
+		-- свет ставим не боясь: движок вправе отказать скрипту в одном свойстве,
+		-- и из-за такого отказа не должно отменяться всё остальное в этом шаге
+		local ok, why = pcall(Light.apply, map and map.Light, if map then k else nil)
+		if not ok then
+			warn("[точка] свет карты не поставлен: " .. tostring(why))
+		end
 		Light.eye(UI.gui())
 	end
 	--[[

@@ -62,7 +62,7 @@ local function calmLamps(model: Instance)
 		-- физическая дальность: там, где свет падает до порога видимости, лампа и гаснет.
 		-- Aim здесь не нужен: лампа стоит на месте и яркость её больше не меняется.
 		-- Range — единственная ручка, которой движок режет пятно: у Light нет своего
-		-- закона затухания, падение включается сразу для всех (Light.attenuation).
+		-- закона затухания, а тот включается только режимом Lighting в плейсе.
 		a.light.Brightness = a.base * give
 		a.light.Range = math.min(a.range, math.max(6, Photometry.reach(a.cd * give)))
 	end

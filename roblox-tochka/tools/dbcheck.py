@@ -23,8 +23,18 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB = sys.argv[1] if len(sys.argv) > 1 else '/tmp/build/simout/db.luau'
 
+# Свойства, которые движок отбирает у скрипта уже во время исполнения: в базе
+# классов они значатся ReadWrite, но запись отвечает «The current thread cannot
+# write 'X' (lacking capability PluginOrOpenCloud)». Список ведётся по настоящим
+# отказам Studio — такие записями рвутся целые шаги скрипта, если ошибка не упакована.
+CAPABILITY = {
+    'Lighting': {'LightAttenuationMode'},
+}
+
 ENUM = re.compile(r'\bEnum\.(\w+)\.(\w+)')
 NEW = re.compile(r'Instance\.new\("(\w+)"\)')
+# сервисы: именно на них чаще всего и натыкаешься на «скрипту это не принадлежит»
+SERVICE = re.compile(r'\blocal\s+(\w+)\s*(?::[^=\n]+)?=\s*[\w.:]*GetService\(\s*"(\w+)"\s*\)')
 BIND = re.compile(r'\blocal\s+(\w+)(?:\s*<[^>]*>)?(?:\s*:[^=]+)?\s*=\s*Instance\.new\("(\w+)"\)')
 # аннотация типа: имя, двоеточие, класс. Вызов метода (`Menu:Fire(on)`) под
 # тот же шаблон попадает — его отсекает проверка на '.' слева и '(' справа
@@ -56,6 +66,7 @@ SetNetworkOwnerShouldWait CollectGarbage GetDebugId P
 def load(path):
     text = open(path, encoding='utf-8', errors='replace').read()
     enums = {}
+    noscript = {}
     for m in re.finditer(r'^E\["(\w+)"\] = \{(.*)\}$', text, re.M):
         enums[m.group(1)] = set(re.findall(r'\["(\w+)"\]', m.group(2)))
     cls = {}
@@ -80,7 +91,11 @@ def load(path):
                         break
                 i += 1
         cls[m.group(1)] = (sup.group(1) if sup else None, props)
-    return enums, cls
+        for block in ('P=',):
+            at = body.find(block)
+            if at >= 0:
+                noscript[m.group(1)] = set(re.findall(r'\["(\w+)"\]="[^"]*!"', body[at:]))
+    return enums, cls, noscript
 
 
 def known(cls, name, prop):
@@ -128,11 +143,23 @@ def scopes(lines):
 
 
 def bindings(lines, lo, hi, cls):
-    """Классы переменных внутри диапазона. Два разных класса у одного имени — не проверяем."""
-    types = {}
+    """Классы переменных внутри диапазона. Два разных класса у одного имени — не проверяем.
+    Вторым списком идут имена из GetService: у сервиса скрипт вправе спросить и дочерний
+    объект по имени (`ReplicatedStorage.Shared`), поэтому отсутствия поля в базе ему мало,
+    а право на запись проверяется как обычно."""
+    types, loose = {}, set()
     body = '\n'.join(lines[lo:hi + 1])
     for m in BIND.finditer(body):
         name, kind = m.group(1), m.group(2)
+        if types.get(name, kind) != kind:
+            types[name] = None
+        else:
+            types[name] = kind
+    for m in SERVICE.finditer(body):
+        name, kind = m.group(1), m.group(2)
+        if kind not in cls or not subclass(cls, kind, 'Instance'):
+            continue
+        loose.add(name)
         if types.get(name, kind) != kind:
             types[name] = None
         else:
@@ -147,14 +174,28 @@ def bindings(lines, lo, hi, cls):
             types[name] = None
         else:
             types[name] = kind
-    return {k: v for k, v in types.items() if v}
+    return {k: v for k, v in types.items() if v}, loose
+
+
+def closed(cls, noscript, name, prop):
+    """Пишется ли свойство скрипту: по базе («!») и по отказам во время исполнения."""
+    seen = set()
+    while name and name not in seen:
+        seen.add(name)
+        if prop in noscript.get(name, ()):
+            return 'в базе оно помечено как не пишущееся скриптом'
+        if prop in CAPABILITY.get(name, ()):
+            return 'Studio отказывает в записи (lacking capability PluginOrOpenCloud)'
+        entry = cls.get(name)
+        name = entry[0] if entry else None
+    return None
 
 
 def main():
     if not os.path.exists(DB):
         print('базы классов нет:', DB)
         return 2
-    enums, cls = load(DB)
+    enums, cls, noscript = load(DB)
     bad = []
     for base, _, files in os.walk(os.path.join(ROOT, 'src')):
         for fn in sorted(files):
@@ -185,7 +226,7 @@ def main():
             if at < len(lines) - 1:
                 free.append((at, len(lines) - 1))
             for lo, hi in ranges + free:
-                types = bindings(lines, lo, hi, cls)
+                types, loose = bindings(lines, lo, hi, cls)
                 if not types:
                     continue
                 for i in range(lo, hi + 1):
@@ -201,7 +242,12 @@ def main():
                                 or line[m.end():m.end() + 6].startswith(':Once'):
                             continue  # это событие, а не свойство: его в списке свойств нет
                         if known(cls, kind, prop) is False:
-                            bad.append('%s:%d: %s.%s — у %s такого свойства нет' % (path, i + 1, var, prop, kind))
+                            if var not in loose:  # у сервиса может быть дочерний объект с таким именем
+                                bad.append('%s:%d: %s.%s — у %s такого свойства нет' % (path, i + 1, var, prop, kind))
+                        elif re.match(r'\s*=(?!=)', line[m.end():]):
+                            why = closed(cls, noscript, kind, prop)
+                            if why:
+                                bad.append('%s:%d: %s.%s — скрипту не пишется: %s' % (path, i + 1, var, prop, why))
     for item in bad:
         print('НЕТ В БАЗЕ', item)
     print('dbcheck: расхождений', len(bad))

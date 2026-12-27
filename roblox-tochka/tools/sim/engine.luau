@@ -446,6 +446,16 @@ MT.__index = function(self, key)
 	end
 	error(("%s is not a valid member of %s \"%s\""):format(tostring(key), self._class, self._name), 2)
 end
+--[[
+	Права на запись во время исполнения. В базе классов такие свойства числятся
+	ReadWrite, но движок закрывает их уже в рантайме: скрипт получает
+	«The current thread cannot write 'X' (lacking capability PluginOrOpenCloud)».
+	Список ведётся вручную по настоящим отказам Studio — иначе сим разрешает то,
+	что на игре рвёт целый шаг скрипта.
+]]
+local CAPABILITY: { [string]: { [string]: boolean } } = {
+	Lighting = { LightAttenuationMode = true },
+}
 MT.__newindex = function(self, key, v)
 	if type(key) == "string" and key:byte(1) == 95 then
 		rawset(self, key, v)
@@ -460,6 +470,10 @@ MT.__newindex = function(self, key, v)
 	local info = self._info
 	if key ~= "Name" and key ~= "Parent" and info.props[key] == nil then
 		error(("%s is not a valid member of %s \"%s\""):format(tostring(key), self._class, self._name), 2)
+	end
+	local cap = CAPABILITY[self._class]
+	if cap and cap[key] then
+		error("The current thread cannot write '" .. key .. "' (lacking capability PluginOrOpenCloud)", 2)
 	end
 	if info.locked[key] and Engine.strict then
 		error(("%s.%s скрипту недоступно"):format(self._class, key), 2)
@@ -1392,11 +1406,13 @@ local function environment(side)
 		end,
 		-- игра видит обёрнутые pcall: падения внутри них становятся видны
 		pcall = function(fn, ...)
-			local ok, err = pcall(fn, ...)
+			-- четыре слота, а не два: pcall возвращает всё, что вернула функция,
+			-- и обрезанные значения тихо поменяли бы поведение игры под прогоном
+			local ok, a, b, c = pcall(fn, ...)
 			if not ok then
-				noteSuppressed(err)
+				noteSuppressed(a)
 			end
-			return ok, err
+			return ok, a, b, c
 		end,
 		xpcall = function(fn, handler, ...)
 			local ok, err = xpcall(fn, handler, ...)
