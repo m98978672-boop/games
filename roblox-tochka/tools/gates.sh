@@ -27,7 +27,7 @@ else
 fi
 
 # 2. Формат, порядок, пути, схемы
-for t in formatcheck order pathcheck dbcheck apicheck attrcheck netcheck loadtest; do
+for t in formatcheck order pathcheck dbcheck apicheck attrcheck netcheck timecheck loadtest; do
 	if [ -f "tools/$t.py" ]; then
 		out=$(python3 "tools/$t.py" 2>&1)
 		code=$?
