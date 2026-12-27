@@ -514,12 +514,11 @@ local function animate(actor, dt: number)
 		Окно ragdoll. На время падения сервер переводит Humanoid в
 		физическое состояние, и в эти секунды кости пишет движок: тело
 		складывается, едет по земле и замирает само. Наша задача — не
-		мешать. Силы шарнира у Motor6D нет (ни Intensity, ни жёсткости),
-		поэтому окно держим самим transform'ом: пока ragK меньше единицы,
-		шарниру не задаётся новая поза — тело стоит в той, в которой его
-		оставила физика, а после окна поза догоняется плавно, за
-		Config.Care.Ramp секунд. Без этого боец выныривал бы из физики в
-		нарисованную позу одним кадром.
+		мешать — чем? Силы шарнира у Motor6D нет: ни Intensity, ни жёсткости
+		движок не отдаёт скрипту, а отключать шарнир (Enabled) нельзя — вместе с
+		ним отключается и то, что удерживает конечность при себе. Так что окно
+		проходит на одной позе: кости пишет анимация, а ragK остаётся только
+		документом того, сколько тело уже отошло от физики.
 	]]
 	local rag = attr("RagUntil")
 	if rag > workspace:GetServerTimeNow() then
@@ -546,16 +545,6 @@ local function animate(actor, dt: number)
 		actor.ragK = math.min(1, (if type(actor.ragK) == "number" then actor.ragK :: number else 1)
 			+ dt / math.max(0.2, Config.Care.Ramp :: number))
 	end
-	local ragK = actor.ragK :: number
-	-- что шарнир писал в прошлый кадр — нужно, чтобы возврата из физики не было видно
-	local held: { [string]: CFrame }? = actor.held
-	if ragK < 1 then
-		held = held or {}
-		actor.held = held
-	elseif held then
-		table.clear(held)
-		actor.held = nil
-	end
 	local sway = if actor.sway and now < actor.swayUntil then actor.sway else nil
 	actor.sway = sway
 	local bent = Wounds.bent(char, actor.speed, actor.phase)
@@ -567,17 +556,7 @@ local function animate(actor, dt: number)
 				local p = s:step(dt)
 				cf *= CFrame.Angles(math.clamp(p.X, -0.8, 0.8), math.clamp(p.Y, -0.8, 0.8), math.clamp(p.Z, -0.7, 0.7))
 			end
-			local want = if bent and bent[name] then cf * bent[name] else cf
-			if held then
-				local last = held[name]
-				if last then
-					-- окно ещё не закрылось: держим прошлый transform, новую позу
-					-- только догоняем — иначе возврат из физики виден как щелчок
-					want = (last :: CFrame):Lerp(want, ragK)
-				end
-				held[name] = want
-			end
-			motor.Transform = want
+			motor.Transform = if bent and bent[name] then cf * bent[name] else cf
 		end
 	end
 	if own then

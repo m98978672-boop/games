@@ -2440,6 +2440,30 @@ if process.args[7] == "care" then
 			me = ent
 		end
 	end
+	--[[
+		Возврат античита. Сервер переставляет бойца на последнюю проверенную точку,
+		но тело игрока физически принадлежит клиенту: без ответа клиента запись в
+		root.CFrame на своём бойце держится один кадр. Раньше канал Setback просто
+		никому не был нужен, и «setback» оставался только очками подозрений.
+	]]
+	do
+		needLive()
+		local root = State.root
+		if root and State.alive then
+			local from = root.CFrame
+			-- цель рядом и почти на той же высоте: за пару кадров боец успевает
+			-- немного упасть, и по вертикали мерил бы падение, а не возврат
+			local where = from + Vector3.new(5, 0.4, 0)
+			net.Setback:FireClient(player, where)
+			run(0.1)
+			local gap = (root.Position - where.Position).Magnitude
+			local away = (root.Position - from.Position).Magnitude
+			check("вернули на точку сервера", gap < 2.5 and away > 1.5,
+				`до цели {math.floor(gap * 10) / 10}, сместило {math.floor(away * 10) / 10}`)
+		else
+			check("вернули на точку сервера", false, "своего тела нет")
+		end
+	end
 	local function mate()
 		for _, ent in Entities.living(me.team) do
 			if ent ~= me then
