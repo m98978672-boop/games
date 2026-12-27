@@ -31,6 +31,19 @@ local answer = require(Shared.Pulse)
 
 local AntiCheat = {}
 local settings = Config.AntiCheat
+
+--[[
+	Возврат на последнее чистое место — мера против движения: полёта, скорости,
+	телепорта, сквозной стены. На остальные подозрения она не распространяется:
+	игрока, который три секунды водит прицелом за стеной (там могли пройти впотьмах,
+	можно смотреть на дверь, за которой идёт бой), отбрасывает назад в самый
+	неподходящий кадр — а от читерства это не лечит вовсе. Такие пункты всё равно
+	копятся в общий счёт и ведут к кику и бану по своим порогам.
+]]
+local MOVE = {
+	["телепорт"] = true, ["скорость"] = true, ["рывок вверх"] = true, ["полёт"] = true,
+	["сквозь стену"] = true, ["подмена скорости на клиенте"] = true,
+}
 local profiles: { [Player]: any } = {}
 local studio = RunService:IsStudio()
 local rng = Random.new()
@@ -72,6 +85,7 @@ local function profile(player: Player)
 			log = {},
 			kinds = {},
 			trace = 0,
+			move = 0, -- только движение: по этому счёту игрока возвращает назад
 			saw = setmetatable({}, { __mode = "k" }),
 			worst = 0,
 		}
@@ -98,7 +112,7 @@ local function punish(player: Player, p, ban: boolean, reason: string)
 	end
 	if studio then
 		warn(("[Античит] в Studio наказания выключены. Было бы: %s — %s"):format(if ban then "бан" else "кик", reason))
-		p.score = 0
+		p.score, p.move = 0, 0
 		return
 	end
 	p.gone = true
@@ -139,6 +153,9 @@ function AntiCheat.flag(player: Player, reason: string, points: number)
 		points *= 0.5
 	end
 	p.score += points
+	if MOVE[reason] then
+		p.move = (p.move or 0) + points
+	end
 	table.insert(p.log, 1, reason)
 	p.log[13] = nil
 	warn(("[Античит] %s: %s, +%.1f, всего %.0f"):format(player.Name, reason, points, p.score))
@@ -252,7 +269,7 @@ function AntiCheat.nudge(player: Player, far: number)
 end
 
 local function setback(player: Player, p, root: BasePart)
-	if p.score >= settings.SetbackScore and p.safe then
+	if (p.move or 0) >= settings.SetbackScore and p.safe then
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.CFrame = p.safe
 		p.last = nil
@@ -602,6 +619,7 @@ function AntiCheat.start()
 					local p = profile(ent.player)
 					p.worst = math.max(p.worst, p.score)
 					p.score = math.max(0, p.score - settings.Decay * 0.2)
+					p.move = math.max(0, (p.move or 0) - settings.Decay * 0.2)
 					if settings.Enabled then
 						if ent.alive and ent.root and not ent.carrier then
 							checkMotion(ent, now)

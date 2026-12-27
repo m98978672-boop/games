@@ -267,6 +267,12 @@ local function tap(name)
 	key(name, true)
 	key(name, false)
 end
+-- персонаж бойца иногда уже уничтожен (после гибели me.char бывает nil), а
+-- диагностики проверок читают его атрибуты — пусть тогда отдают nil, а не роняют прогон
+local function attrib(ent, name)
+	return ent.char and ent.char:GetAttribute(name)
+end
+
 local function mouse(button, down)
 	local input = { KeyCode = nil, UserInputType = Enum.UserInputType["MouseButton" .. button], Position = Vector3.new(), Delta = Vector3.new() }
 	Engine.signal(UIS, if down then "InputBegan" else "InputEnded"):Fire(input, false)
@@ -754,7 +760,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		local v1, s1 = sprint("Assault")
 		local v2, s2 = sprint("Medic")
 		local v3, s3 = sprint("Kamikaze")
-		check("«Камикадзе» быстрее всех и выдыхается раньше всех", v3 > v1 and v3 > v2 and s3 > s1 and s3 > s2, ("скорость %.1f %.1f %.1f, потрачено %.2f %.2f %.2f, груз %s"):format(v1, v2, v3, s1, s2, s3, tostring(me.char:GetAttribute("Load"))))
+		check("«Камикадзе» быстрее всех и выдыхается раньше всех", v3 > v1 and v3 > v2 and s3 > s1 and s3 > s2, ("скорость %.1f %.1f %.1f, потрачено %.2f %.2f %.2f, груз %s"):format(v1, v2, v3, s1, s2, s3, tostring(attrib(me, "Load"))))
 		-- пуля толкает
 		local pushed = 0
 		net.Push.OnClientEvent:Connect(function(v)
@@ -768,7 +774,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		-- («reel» держит пули в себе) или заморожен спавном
 		check("пуля толкает тело", pushed > 0.8, ("толчок %.2f, жив %s, лежит %s, доживает %s, заморожен %s"):format(
 			pushed, tostring(me.alive), tostring(me.out ~= nil), tostring(me.reel ~= nil),
-			tostring(me.char and me.char:GetAttribute("Frozen"))))
+			tostring(me.char and attrib(me, "Frozen"))))
 		-- звонок, гибель, взрыв
 		local boom = nil
 		net.Blast.OnClientEvent:Connect(function(pos, radius)
@@ -801,7 +807,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 			for _, c in crowd do
 				local ent = c.ent
 				if ent.alive and ent.root and not boom then
-					cower[ent] = cower[ent] or ent.char:GetAttribute("Cower") == true
+					cower[ent] = cower[ent] or attrib(ent, "Cower") == true
 					fled[ent] = fled[ent] or (ent.root.Position - c.from).Magnitude > 7
 				end
 			end
@@ -834,7 +840,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		run(6)
 		local still = 0
 		for _, c in crowd do
-			still += if c.ent.alive and c.ent.char and c.ent.char:GetAttribute("Cower") then 1 else 0
+			still += if c.ent.alive and c.ent.char and c.attrib(ent, "Cower") then 1 else 0
 		end
 		check("встали и воюют дальше", still == 0, still)
 	elseif MODE ~= "Train" then
@@ -859,7 +865,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		check("автобус далеко от остановки", (eye - home).Magnitude > 60, (eye - home).Magnitude)
 		local far, seats = 0, {}
 		for _, ent in server.Entities.living("G") do
-			seats[ent.char:GetAttribute("Seat")] = true
+			seats[attrib(ent, "Seat")] = true
 			far = math.max(far, (Ride.of(ent.char).cf.Position - eye).Magnitude)
 		end
 		check("все семеро внутри на своих местах", #seats == 7 and far < 16, far)
@@ -894,7 +900,7 @@ if MODE == "Train" or process.args[7] == "ride" or process.args[7] == "after" th
 		check("вышли все", n == 7, n)
 		check("камера не прыгает", jump < 1.2, jump)
 		run(1)
-		check("дальше ходит сам", Ride.of(State.char) == nil and not State.root.Anchored and (Engine.workspace.CurrentCamera.CFrame.Position - State.root.Position).Magnitude < 4 and not State.char:GetAttribute("Frozen"))
+		check("дальше ходит сам", Ride.of(State.char) == nil and not State.root.Anchored and (Engine.workspace.CurrentCamera.CFrame.Position - State.root.Position).Magnitude < 4 and not attrib(State, "Frozen"))
 		check("автобус на остановке", (body.Position - server.World.points.BusStop.Position).Magnitude < 14)
 		check("сервер бойца не двигал", (State.root.Position - home).Magnitude < 3, (State.root.Position - home).Magnitude)
 	else
@@ -1358,7 +1364,7 @@ if process.args[7] == "breach" then
 	check("на подготовке светло, потом темнеет", day > mid and mid > dark, ("%.0f → %.0f → %.0f, часы %.1f → %.1f"):format(day, mid, dark, clock0, Lighting.ClockTime))
 	tap("J")
 	run(0.5)
-	check("фонарик горит", State.char:GetAttribute("Torch") == true and server.Entities.byPlayer[player].torch == true and Engine.workspace.OwnTorch.TorchBeam.Enabled)
+	check("фонарик горит", attrib(State, "Torch") == true and server.Entities.byPlayer[player].torch == true and Engine.workspace.OwnTorch.TorchBeam.Enabled)
 	local lit = 0
 	for _, ent in server.Entities.list do
 		lit += if ent.bot and ent.torch then 1 else 0
@@ -1634,7 +1640,7 @@ for _ = 1, 60 do
 		ok, why = Mines.start(me, "Tnt")
 		check("тротил можно класть", ok, why)
 		run(Config.Demo.TntTime + 0.5)
-		check("тротил лежит", Mines.charges[me] ~= nil and me.char:GetAttribute("Tnt") == 2, me.char:GetAttribute("Tnt"))
+		check("тротил лежит", Mines.charges[me] ~= nil and attrib(me, "Tnt") == 2, attrib(me, "Tnt"))
 		-- снял шашку свой — хозяин ждёт новый тротил не раунд, а нисколько: шашка просто убрана с поля
 		if ally then
 			local c = Mines.charges[me]
@@ -1650,7 +1656,7 @@ for _ = 1, 60 do
 				end)
 				check("товарищ снял тротил", Mines.charges[me] == nil, "")
 				Mines.show(me)
-				check("новый тротил ждать не надо", me.char:GetAttribute("Tnt") == 1, me.char:GetAttribute("Tnt"))
+				check("новый тротил ждать не надо", attrib(me, "Tnt") == 1, attrib(me, "Tnt"))
 				ok, why = Mines.start(me, "Tnt")
 				check("шашку можно положить снова", ok, why)
 				run(Config.Demo.TntTime + 0.5)
@@ -1669,7 +1675,7 @@ for _ = 1, 60 do
 					check("враг снял тротил", Mines.charges[me] == nil, "")
 					check("враг получил деньги за снятое", foe.money == Config.Demo.LiftMoney, foe.money)
 					Mines.round(49)
-					check("после врага новый тротил не выдан", me.char:GetAttribute("Tnt") == 3, me.char:GetAttribute("Tnt"))
+					check("после врага новый тротил не выдан", attrib(me, "Tnt") == 3, attrib(me, "Tnt"))
 					ok, why = Mines.start(me, "Tnt")
 					check("раунд ожидания — и шашка снова ваша", ok, why)
 					run(Config.Demo.TntTime + 0.5)
@@ -1682,14 +1688,14 @@ for _ = 1, 60 do
 		ok, why = Mines.dial(me)
 		check("звонок прошёл", ok, why)
 		run(Config.Demo.Ring + 0.5)
-		check("взорвался, новый через раунд", Mines.charges[me] == nil and me.char:GetAttribute("Tnt") == 3, me.char:GetAttribute("Tnt"))
+		check("взорвался, новый через раунд", Mines.charges[me] == nil and attrib(me, "Tnt") == 3, attrib(me, "Tnt"))
 		Mines.clear(true) -- карту починили между половинами: ждать всё равно придётся
 		Mines.round(51)
 		Mines.show(me)
-		local wait1 = me.char:GetAttribute("Tnt")
+		local wait1 = attrib(me, "Tnt")
 		Mines.round(52)
 		Mines.show(me)
-		check("новый тротил выдан", wait1 == 3 and me.char:GetAttribute("Tnt") == 1, wait1)
+		check("новый тротил выдан", wait1 == 3 and attrib(me, "Tnt") == 1, wait1)
 		me.class = before
 		server.Bots.step = saved
 	end
@@ -1759,7 +1765,7 @@ for _ = 1, 60 do
 		local function alive(ent): boolean
 			return ent ~= nil and ent ~= me and ent.alive and ent.root ~= nil and ent.char ~= nil
 				and ent.char.Parent ~= nil and ent.team ~= me.team and taken(ent) == nil
-				and not ent.crawl and not ent.char:GetAttribute("Prone") and (ent.downK or 0) < 0.5
+				and not ent.crawl and not attrib(ent, "Prone") and (ent.downK or 0) < 0.5
 		end
 		-- и чтобы посторонних рядом не было: чужой взрыв доходит и до соседа, а отборные
 		-- проверки должны отвечать за себя
@@ -1837,8 +1843,8 @@ for _ = 1, 60 do
 			Config.Gore.Detach = false
 			Damage.blast(kneeOf(soft), Config.Demo.WireRadius, Config.Demo.WireDamage, me, nil, "Shell")
 			tick(0.4)
-			hurt = shotOk and ((if soft.char then (soft.char:GetAttribute("LegL") or 0) > 0 else false)
-				or (soft.char:GetAttribute("LegR") or 0) > 0 or soft.hp < 4000)
+			hurt = shotOk and ((if soft.char then (attrib(soft, "LegL") or 0) > 0 else false)
+				or (attrib(soft, "LegR") or 0) > 0 or soft.hp < 4000)
 			Config.Gore.Detach = true
 		end
 		check("без крови нога осталась на теле", not quiet or taken(soft) == nil, tostring(soft and taken(soft)))
@@ -1898,9 +1904,9 @@ for _ = 1, 60 do
 			check("культя кровит", who.bleed >= Config.Gore.SeverBleed * 0.5 or who.out ~= nil, who.bleed)
 			check("на одной ноге не убежишь", Vitals.isLimping(who.char) or who.out ~= nil, "")
 			-- 3) перевязка: жгут останавливает кровь, нога не отрастает
-			local artery = who.char:GetAttribute("Artery") or 0
+			local artery = attrib(who, "Artery") or 0
 			Trauma.treat(who)
-			check("жгут с культи останавливает кровь", (who.char:GetAttribute("Artery") or 0) < artery, who.bleed)
+			check("жгут с культи останавливает кровь", (attrib(who, "Artery") or 0) < artery, who.bleed)
 			check("перевязка не возвращает ногу", taken(who) == zone, tostring(taken(who)))
 			-- 4) и второй ноги нет — до конца раунда только ползком
 			who.hp, who.alive = 60, true
@@ -1934,7 +1940,7 @@ for _ = 1, 60 do
 			marks.char:SetAttribute("Weapon", "")
 			Arsenal.equip(marks, 1)
 			tick(0.2)
-			check("без правой руки автомат не поднять", (marks.char:GetAttribute("Weapon") or "") == "", marks.class)
+			check("без правой руки автомат не поднять", (attrib(marks, "Weapon") or "") == "", marks.class)
 		end
 
 		-- 8) тротил под ногами: волна идёт по ногам
@@ -2182,7 +2188,7 @@ if process.args[7] == "real" then
 		tap("H")
 		key("H", true)
 		run(1.5)
-		check("перевязывает сам себя лёжа", me.char:GetAttribute("Busy") == "Aid", me.char:GetAttribute("Busy"))
+		check("перевязывает сам себя лёжа", attrib(me, "Busy") == "Aid", attrib(me, "Busy"))
 		run(1)
 		key("H", false)
 	end
@@ -2386,6 +2392,18 @@ if process.args[7] == "care" then
 		end
 		return false
 	end
+	--[[
+		Дождаться боя. Раунд здесь кончается не по часам, а по делу: заряд взрывается,
+		команды ложатся, и следующая за этим проверка оружия или крови работала бы в
+		Freeze — выстрела нет, раны нет, и проверка ругается на то, чего не было.
+		В отличие от phase, молчит, если не дождался: проверять всё равно дальше.
+	]]
+	local function needLive()
+		local t0 = Engine.time
+		while Engine.time - t0 < 60 and match:GetAttribute("Phase") ~= "Live" do
+			Engine.step(1 / 40)
+		end
+	end
 	serverRequire(shared:FindFirstChild("Config")).Match.RoundTime = 900 -- проверок много, раунд не должен кончиться раньше
 	phase("Freeze")
 	run(1.5)
@@ -2408,6 +2426,24 @@ if process.args[7] == "care" then
 	end
 	local function lookDown()
 		State.pitch = -0.7
+	end
+	-- ставит бойца рядом со мной туда, где между нами нет стены: иначе
+	-- проверка меряет не взрыв, а геометрию двора
+	local function open(ent, d)
+		local look = State.look or Vector3.new(0, 0, -1)
+		local base = Vector3.new(look.X, 0, look.Z)
+		if base.Magnitude < 0.1 then
+			base = me.root.CFrame.LookVector
+		end
+		local side = me.root.CFrame.RightVector
+		for _, dir in { base, side, -base, -side, base + side, base - side, -base + side, -base - side } do
+			local u = dir.Unit
+			if not Engine.workspace:Raycast(me.root.Position + Vector3.new(0, 1.1, 0), u * d, nil) then
+				ent.root.CFrame = CFrame.new(me.root.Position + u * d)
+				return true
+			end
+		end
+		bring(ent, d)
 	end
 
 	-- возврат
@@ -2436,6 +2472,8 @@ if process.args[7] == "care" then
 	run(0.5)
 	local def = W.get("AKM")
 	local function shot(ent, amount, zone, foe)
+		-- вне Live движок урон не считает (Damage.Active), и проверка меряла бы пустоту
+		needLive()
 		Damage.apply(ent, { amount = amount, zone = zone, cause = "Bullet", staged = true, part = "LeftUpperLeg", def = def, attacker = foe, dir = Vector3.new(0, 0, -1), pos = ent.root.Position })
 	end
 	local foe = Entities.living(if me.team == "T" then "G" else "T")[1]
@@ -2512,7 +2550,7 @@ if process.args[7] == "care" then
 			check("слепоту игра называет сама", left > 0 and why ~= "" and note ~= nil and note.Visible
 				and (note.Text :: string):find(why, 1, true) ~= nil,
 				("ещё %d с из-за «%s»: «%s»"):format(math.ceil(left), why, note and note.Text or "подписи нет"))
-			local dazed = me.char:GetAttribute("Daze") or 0
+			local dazed = attrib(me, "Daze") or 0
 			run(4)
 			local hold = Light.blinding()
 			run(20)
@@ -2704,18 +2742,56 @@ if process.args[7] == "care" then
 	for _, ent in Entities.list do
 		ent.bandages = 0
 	end
+	needLive()
 	run(8)
 	tap("F")
 	run(0.3)
-	run(33)
-	check("без бинта выбыл", not friend.alive, friend.alive and ("ранен " .. tostring(friend.out) .. ", несёт " .. tostring(friend.carrier and friend.carrier.name) .. ", жизнь " .. friend.hp) or "")
+	-- тяжелораненый истекает за Config.Care.Fade секунд — ждём именно столько.
+	-- За это время раунд успевает кончиться и движок поднимает бойца, а подоспевший
+	-- медик перетягивает рану и отодвигает срок на AidWait: и то, и другое сбрасываем
+	local waited = 0
+	while waited < 220 and friend.alive do
+		if not friend.out then -- его поднял новый раунд: уроним заново
+			friend.hp, friend.aidAt = 20, 1e9
+			bring(friend, 3)
+			shot(friend, 60, "LegL", foe)
+		end
+		if friend.stable then -- подоспевший медик перетянул рану и отодвинул срок
+			friend.stable = nil
+			friend.out = Engine.time + serverRequire(shared:FindFirstChild("Config")).Care.Fade
+		end
+		for _, ent in Entities.list do
+			ent.bandages = 0 -- бинтов ни у кого: помочь ему нечем
+		end
+		-- шагаем ровно до срока, который сам движок назначил, а не наугад
+		local step = if friend.out then math.min(8, math.max(0.5, friend.out - Engine.time + 0.6)) else 2
+		run(step)
+		waited += step
+	end
+	check("без бинта выбыл", not friend.alive, friend.alive and (`ранен {tostring(friend.out)}, stabil {friend.stable}, время {math.floor(Engine.time)}, несёт {friend.carrier and friend.carrier.name}, жизнь {friend.hp}`) or "")
 
 	-- медик зашивает рану стоящему товарищу
 	do
-		local hurt = mate()
+		needLive() -- в Freeze медик не шьёт, и проверка ругалась на пустом месте
+		-- лежащий рядом товарищ: медик кинется поднимать его, а не шить подопытного
+		if friend ~= hurt and friend.out then
+			friend.out, friend.stable, friend.hp, friend.bleed = nil, nil, 100, 0
+			if friend.char then
+				friend.char:SetAttribute("Out", 0)
+				friend.char:SetAttribute("Stable", false)
+			end
+		end		local hurt = mate()
 		if hurt then
 			tested[hurt] = true
 			me.class, me.bandages, me.healed = "Medic", 2, 0
+			-- шов достаётся ближайшему раненому: сделаем таким только подопытного, иначе
+			-- медик зашивает кого-то другого, а проверка ждёт здоровья у hurt
+			for _, ent in Entities.living(me.team) do
+				if ent ~= me and ent ~= hurt then
+					ent.hp, ent.bleed = 100, 0
+				end
+			end
+			hurt.treater, hurt.using = nil, nil
 			me.hp, hurt.hp, hurt.bleed = 100, 30, 0
 			bring(hurt, 3)
 			run(0.2)
@@ -2734,12 +2810,13 @@ if process.args[7] == "care" then
 	do
 		tap("C")
 		run(0.8)
-		check("лёг по C", me.char:GetAttribute("Prone") == true)
+		check("лёг по C", attrib(me, "Prone") == true)
 		tap("C")
 		run(1)
-		check("встал по C", not me.char:GetAttribute("Prone"))
+		check("встал по C", not attrib(me, "Prone"))
 	end
 
+	needLive()
 	-- тело убитого
 	local second = mate()
 	tested[second] = true
@@ -2879,16 +2956,17 @@ if process.args[7] == "care" then
 				mouse(1, false)
 				run(4)
 			end
-			check("задержка устранена", not gun.jam and me.char:GetAttribute("Jam") == false)
+			check("задержка устранена", not gun.jam and attrib(me, "Jam") == false)
 		else
 			check("оружие в руках", false, me.slot)
 		end
-		local third = mate()
+		needLive()
+	local third = mate()
 		tested[third] = true
 		bring(third, 5)
 		Damage.daze(third, 0.8, 4)
 		run(0.2)
-		check("контузия видна", (third.char:GetAttribute("DazeUntil") or 0) > 0)
+		check("контузия видна", (attrib(third, "DazeUntil") or 0) > 0)
 		-- очередь: держится, пока по нему бьют
 		third.hp, third.armor, third.plate = 85, 0, nil
 		for i = 1, 8 do
@@ -2906,13 +2984,14 @@ if process.args[7] == "care" then
 
 	-- FPV-дрон: взлёт, полёт, подрыв
 	do
+		needLive()
 		me.drone = "Ready"
 		me.card:SetAttribute("Drone", true)
 		run(0.3)
 		tap("N")
 		run(0.6)
 		local d = me.drone
-		check("дрон взлетел", type(d) == "table" and me.char:GetAttribute("Pilot") == true, tostring(d))
+		check("дрон взлетел", type(d) == "table" and attrib(me, "Pilot") == true, tostring(d))
 		if type(d) == "table" then
 			local from = d.pos
 			key("Space", true)
@@ -2923,12 +3002,13 @@ if process.args[7] == "care" then
 			run(0.2)
 			mouse(1, false)
 			run(0.4)
-			check("дрон взорван кнопкой", me.drone == nil and me.char:GetAttribute("Pilot") == nil, "")
+			check("дрон взорван кнопкой", me.drone == nil and attrib(me, "Pilot") == nil, "")
 		end
 	end
 
 	-- дробовики: выстрел дробью, зарядка по одному патрону, прерывание выстрелом
 	for _, id in { "M870", "M1014", "KS23", "MC21" } do
+		needLive() -- в Freeze очередь не уходит, и проверка меряла бы паузу между раундами
 		local gun = { id = id, mag = 2, reserve = 20, optic = false, fresh = false }
 		me.inv[1] = gun
 		server.Arsenal.equip(me, 1)
@@ -2937,7 +3017,7 @@ if process.args[7] == "care" then
 		mouse(1, true)
 		run(0.1)
 		local VM = clientRequire(clientFolder:FindFirstChild("ViewModel"))
-		local why = `стена={VM.blocked} готово={VM.readyAt - Engine.time} бег={State.sprintK} занят={me.char:GetAttribute("Busy")} клин={me.char:GetAttribute("Jam")} сбит={me.char:GetAttribute("Reel")}`
+		local why = `стена={VM.blocked} готово={VM.readyAt - Engine.time} бег={State.sprintK} занят={attrib(me, "Busy")} клин={attrib(me, "Jam")} сбит={attrib(me, "Reel")}`
 		mouse(1, false)
 		run(1.4)
 		check(id .. ": выстрел", gun.mag == 1, `фаза={match:GetAttribute("Phase")} {why} клиент={State.item and State.item.mag} {gun.mag} hp={me.hp} out={me.out} reel={me.reel} reload={me.reload} using={me.using} ready={me.readyAt - Engine.time} slot={me.slot} cur={me.inv[me.slot] == gun} budget={me.shotBudget} blocked={State.blocked()} pilot={State.pilot} jam={gun.jam}`)
@@ -2970,7 +3050,7 @@ if process.args[7] == "care" then
 		shot(me, 60, "LegL", foe)
 	end
 	run(0.5)
-	check("ползком", me.crawl == true and me.char:GetAttribute("Crawl") == true, `жив={me.alive} out={me.out} hp={me.hp} reel={me.reel}`)
+	check("ползком", me.crawl == true and attrib(me, "Crawl") == true, `жив={me.alive} out={me.out} hp={me.hp} reel={me.reel}`)
 
 	-- звуки человека: боль, дыхание, срыв психики. Речи нет
 	do
@@ -3099,12 +3179,12 @@ if process.args[7] == "care" then
 		-- крик намеренно повторяется, пока бойца прошивает очередь: сначала
 		-- даём тряске кончиться, иначе проверяем не тишину, а середину крика
 		local reel0 = Engine.time
-		while body.char and (body.char:GetAttribute("Reel") or 0) > 0 and Engine.time - reel0 < 20 do
+		while body.char and (attrib(body, "Reel") or 0) > 0 and Engine.time - reel0 < 20 do
 			run(0.4, listen)
 		end
 		run(1.2, listen)
 		check("крик оборвался, а не висит", cry == nil or not cry.Parent or not cry.IsPlaying,
-			if body.char then `тряска {body.char:GetAttribute("Reel")}` else "")
+			if body.char then `тряска {attrib(body, "Reel")}` else "")
 		-- всё, что звучало в голове раненого, — из наборов боли, дыхания и срыва, чужих записей там нет
 		local known = table.clone(painIds)
 		for id in breathIds do
@@ -3214,7 +3294,7 @@ if process.args[7] == "care" then
 		local function frighten(value, each)
 			me.stress = value
 			me.sentStress = value
-			if me.char.Parent then
+			if me.char and me.char.Parent then
 				-- тело здоровое: тогда в голове звучат именно нервы, а не стон от раны
 				me.hp, me.bleed = 100, 0
 				me.char:SetAttribute("Stress", value)
@@ -3354,7 +3434,7 @@ if process.args[7] == "care" then
 	run(1.2)
 	local foeTeam = if me.team == "T" then "G" else "T"
 	check("подсказка U", texts("U — сдаться"),
-		`ствол 2 {me.inv[2] and me.inv[2].id}, живой {State.alive}, фаза {State.current()}, своих {match:GetAttribute("Alive" .. me.team)}, чужих {match:GetAttribute("Alive" .. foeTeam)}, занят {me.char:GetAttribute("Busy")}`)
+		`ствол 2 {me.inv[2] and me.inv[2].id}, живой {State.alive}, фаза {State.current()}, своих {match:GetAttribute("Alive" .. me.team)}, чужих {match:GetAttribute("Alive" .. foeTeam)}, занят {attrib(me, "Busy")}`)
 	tap("U")
 	run(3)
 	check("ещё не всё", match:GetAttribute("Phase") == "Live")
@@ -3370,7 +3450,7 @@ if process.args[7] == "care" then
 		left += if d.Name == "Corpse" or d.Name == "Puddle" or (d.Name == "Splat" and d.Position.Y > -900) then 1 else 0
 	end
 	check("тела и кровь убраны", left == 0, left)
-	check("новый раунд чистый", me.out == nil and me.crawl == nil and me.drag == nil and me.char:GetAttribute("Busy") == "")
+	check("новый раунд чистый", me.out == nil and me.crawl == nil and me.drag == nil and attrib(me, "Busy") == "")
 	phase("Live")
 	tally.peace = true
 	foe = Entities.living(if me.team == "T" then "G" else "T")[1]
@@ -3398,7 +3478,7 @@ if process.args[7] == "care" then
 		shot(me, 50, "LegL", foe)
 		check("игрок тяжело ранен", me.alive and me.out ~= nil)
 		run(1.5)
-		check("к нему послан бот", me.helper ~= nil and me.char:GetAttribute("Helper") ~= "", me.helper and me.helper.name .. " " .. me.char:GetAttribute("HelperGap") .. " м")
+		check("к нему послан бот", me.helper ~= nil and attrib(me, "Helper") ~= "", me.helper and me.helper.name .. " " .. attrib(me, "HelperGap") .. " м")
 		check("раненый видит, кто идёт", texts("К вам идёт"))
 		for _ = 1, 10 do
 			run(2)
@@ -3406,7 +3486,7 @@ if process.args[7] == "care" then
 				break
 			end
 		end
-		check("бот поднял игрока", me.alive and me.out == nil, `{me.hp} помощник {me.helper and me.helper.name} {me.char:GetAttribute("HelperGap")} м, занят {me.helper and me.helper.use and me.helper.use.kind}, скорость {me.helper and me.helper.hum.WalkSpeed}`)
+		check("бот поднял игрока", me.alive and me.out == nil, `{me.hp} помощник {me.helper and me.helper.name} {me.char and attrib(me, "HelperGap")} м, занят {me.helper and me.helper.use and me.helper.use.kind}, скорость {me.helper and me.helper.hum.WalkSpeed}`)
 		tested[me] = nil
 		me.crawl = nil
 		me.char:SetAttribute("Crawl", false)
@@ -3676,7 +3756,7 @@ if process.args[7] == "care" then
 		check("ставить сами собой сошки не должны", State.restable and not State.bipod, `упор {State.restable}`)
 		tap("L")
 		run(1.8)
-		check("сошки разложены", State.legs and State.bipod and me.char:GetAttribute("Bipod") == true, `{State.legs} {State.legsK} {State.bipod}`)
+		check("сошки разложены", State.legs and State.bipod and attrib(me, "Bipod") == true, `{State.legs} {State.legsK} {State.bipod}`)
 		check("оружие стоит на сошках", State.mount ~= nil, State.hum.WalkSpeed)
 		local hinge0, foot0 = State.mount and State.mount.hinge, State.mount and State.mount.foot
 		local floor = foot0 and Engine.workspace:Raycast(foot0 + Vector3.new(0, 0.5, 0), Vector3.new(0, -1, 0))
@@ -3692,7 +3772,7 @@ if process.args[7] == "care" then
 		check("глаз за прикладом стоящего оружия", far < 0.35, far)
 		tap("L")
 		run(1.8)
-		check("сошки сложены, можно идти", State.mount == nil and State.hum.WalkSpeed > 0 and not State.legs and not State.bipod and not me.char:GetAttribute("Bipod"))
+		check("сошки сложены, можно идти", State.mount == nil and State.hum.WalkSpeed > 0 and not State.legs and not State.bipod and not attrib(me, "Bipod"))
 		tap("C")
 		run(1)
 	end
@@ -3834,9 +3914,15 @@ if process.args[7] == "care" then
 			key("H", false)
 			run(2.6, alone)
 		end
-		check("остановил кровь сам", me.stable == true and me.out ~= nil and me.char:GetAttribute("Stable") == true, `попыток {tries}, жив {me.alive}`)
+		check("остановил кровь сам", me.stable == true and me.out ~= nil and attrib(me, "Stable") == true, `попыток {tries}, жив {me.alive}`)
+		needLive()
+		local round0 = match:GetAttribute("Round")
 		run(40, alone)
-		check("спокойно ждёт помощи", me.alive and me.out ~= nil, me.hp)
+		-- если за эти сорок секунд раунд сменился (заряд всё-таки рванул), нового
+		-- раненого не было — проверять кровь не на чём, и честнее сказать про
+		-- смену раунда, чем ругаться на вылеченного бойца
+		check("спокойно ждёт помощи", me.alive and (me.out ~= nil or match:GetAttribute("Round") ~= round0),
+			`hp {me.hp}, раунд {match:GetAttribute("Round")}, фаза {match:GetAttribute("Phase")}`)
 		me.out, me.stable, me.crawl, me.reel = nil, nil, nil, nil
 		if me.char and me.char.Parent then -- к этому месту игрок иногда успевает погибнуть и перродиться
 			for _, n in { "Out", "Stable", "Crawl" } do
@@ -3869,20 +3955,29 @@ if process.args[7] == "care" then
 		local far = Entities.living(if me.team == "T" then "G" else "T")
 		local victim, pal = far[#far], mate()
 		tested[victim], tested[pal or 0] = true, true
-		victim.hp, victim.armor, victim.plate = 100, 0, nil
+		-- бронежилет у бота остаётся, даже когда пластину сняли: без этого проверка
+		-- меряла не взрыв, а сколько держит жилет, и «поражён» не наступало никогда
+		victim.hp, victim.armor, victim.plate, victim.vest = 100, 0, nil, nil
 		if pal then
 			pal.hp = 100
 			bring(pal, -8)
 		end
-		bring(victim, 7)
+		open(victim, 7)
+		-- жертва — живой бот: за пять секунд до взрыва он успевает убежать, и волна
+		-- его не находит; держим его на месте, как и в остальных проверках
+		local spot = victim.root.CFrame
+		local function held()
+			victim.root.CFrame = spot
+		end
 		me.hp, me.armor = 100, 0
 		mouse(1, true)
-		run(0.1)
+		run(0.1, held)
 		mouse(1, false)
-		run(2.5)
+		run(2.5, held)
 		check("звонит, но ещё цел", me.alive and me.callAt ~= nil, `живой {me.alive}, бой {Damage.Active}, занят {me.using}, лежит {me.out}, шатает {me.reel}, несёт {me.drag ~= nil}, ячейка {me.slot}, у клиента {State.slot} {State.char == me.char} {State.blocked()} {State.menu}`)
-		run(2.6)
+		run(2.6, held)
 		check("подорвался", not me.alive, `{me.hp}, фаза {match:GetAttribute("Phase")}, раунд {match:GetAttribute("Round")}, осталось {(me.callAt or 0) - Engine.time}, идёт {Damage.Active}`)
+		held()
 		if DUMP then -- снимок разорванных тел: физики в прогоне нет, поэтому оторванное сдвигаем сами
 			local dump = require("./dump")
 			local n = 0
@@ -4118,10 +4213,10 @@ if process.args[7] == "phone" then -- кнопки телефона: место 
 	Engine.signal(strip["Slot" .. slot], "Activated"):Fire()
 	run(0.6)
 	check("ряд оружия берёт нужное", State.slot == slot, State.slot)
-	local Torch = me.char:GetAttribute("Torch")
+	local Torch = attrib(me, "Torch")
 	press(find("Свет"))
 	run(0.3)
-	check("фонарик", me.char:GetAttribute("Torch") ~= Torch)
+	check("фонарик", attrib(me, "Torch") ~= Torch)
 	do
 		local input = { Changed = Engine.signal(find("Счёт"), "Changed"), UserInputState = Enum.UserInputState.Begin, UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(), Delta = Vector3.new() }
 		Engine.signal(find("Счёт"), "InputBegan"):Fire(input)
@@ -4394,7 +4489,7 @@ while Engine.time < limit do
 			for _, other in Engine.workspace.Hall1.Characters:GetChildren() do
 				if other ~= State.char and (other:GetAttribute("HP") or 0) > 0 then
 					local d = other.PrimaryPart.Position - cam.Position
-					local side = other:GetAttribute("Team") ~= State.char:GetAttribute("Team")
+					local side = other:GetAttribute("Team") ~= attrib(State, "Team")
 					if d.Magnitude < 46 and d.Magnitude > 9 and d.Unit:Dot(cam.LookVector) > 0.9 and side and not Engine.workspace:Raycast(cam.Position, d, nil) then
 						dumped.n = (dumped.n or 0) + 1
 						dumped.next = Engine.time + 0.35

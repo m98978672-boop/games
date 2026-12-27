@@ -24,6 +24,9 @@ READ = re.compile(r'GetAttribute\(\s*"([^"]+)"')
 HELPER = re.compile(r'\b(?:mark|attr|set|put|note|give|show|chance|wound|roll)\(\s*[^,()]+,\s*"([^"]+)"')
 ANY = re.compile(r'"([A-Z][A-Za-z_]{1,18})"')  # вообще любое упоминание имени в дереве
 SIGNAL = re.compile(r'GetAttributeChangedSignal\(\s*"([^"]+)"')  # свойства — другой договор
+# прогон читает атрибуты персонажа через помощник attrib(боец, "Имя"): без этого
+# слова проверки перестали бы считываться, а два года назад именно так и ловили опечатки
+HARNESS = re.compile(r'\battrib\(\s*[^,()]+,\s*"([^"]+)"')
 CONCAT = re.compile(r'(?:SetAttribute|mark|attr|set|put)\(\s*[^,()]*?,?\s*"([^"]*)"\s*\.\.')
 DYNAMIC = re.compile(r'SetAttribute\(\s*[A-Za-z_]')
 
@@ -49,6 +52,8 @@ def main():
                         dyn = True
                     for m in READ.finditer(line):
                         read.setdefault(m.group(1), []).append('%s:%d' % (path, i))
+                    for m in HARNESS.finditer(line):
+                        read.setdefault(m.group(1), []).append('%s:%d' % (path, i))
                     for m in ANY.finditer(line):
                         before = line[:m.start()][-18:]
                         if re.search(r'(?:GetAttribute|attr|read|have|Get)\(\s*$', before):
@@ -58,7 +63,22 @@ def main():
                         sig.setdefault(m.group(1), []).append('%s:%d' % (path, i))
     bad = 0
     for name in sorted(read):
-        if name in wrote or any(name.startswith(p) for p in prefixes):
+        if name in wrote:
+            continue
+        # «H» .. at, «Break» .. zone: имя собрано из куска и перебора. Но кусок
+        # должен быть именно началом, а хвост — числом или тем же словом из дерева,
+        # иначе любая однобуквенная склейка («S» .. at) прикрывает Stable, Stress
+        # и всё остальное, что на «S» начинается, — проверка на этом слепа
+        def stitched(n):
+            for p in prefixes:
+                if not n.startswith(p):
+                    continue
+                tail = n[len(p):]
+                if tail == '' or tail.isdigit() or tail in said:
+                    return True
+            return False
+
+        if stitched(name):
             continue
         # имя встречается в дереве и вне этих чтений: значит его кто-то заводит
         # динамически — SetAttribute(name, ...) из цикла по списку зон или травм.
