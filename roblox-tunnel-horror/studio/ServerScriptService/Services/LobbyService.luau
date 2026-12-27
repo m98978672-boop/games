@@ -56,6 +56,9 @@ local hostUserId: number? = nil
 local countdownEndsAt: number? = nil
 local countdownToken: number = 0
 local dirty: boolean = false
+-- Дополнительные команды от других сервисов (этап 5: «returnFromEnding» у EndingService).
+-- Нужны, чтобы EndingService не делал require LobbyService (иначе циклическая зависимость).
+local extraHandlers: { [string]: (Player) -> boolean } = {}
 local startedAt: number? = nil
 
 local function now(): number
@@ -450,6 +453,10 @@ function LobbyService.returnToLobby(): ()
 	end)
 end
 
+function LobbyService.addCommandHandler(action: string, handler: (Player) -> boolean): ()
+	extraHandlers[action] = handler
+end
+
 -- ------------------------------------------------------------------ команды с клиента
 local function handleCommand(player: Player, payload: unknown): ()
 	local data = AntiExploit.table(payload)
@@ -493,7 +500,12 @@ local function handleCommand(player: Player, payload: unknown): ()
 			Net.lobbyAction():FireClient(player, { kind = "state", snapshot = buildSnapshot() })
 		end
 	else
-		warn("[LobbyService] " .. player.Name .. " прислал неизвестную команду: " .. action)
+		local extra = extraHandlers[action]
+		if extra ~= nil then
+			extra(player)
+		else
+			warn("[LobbyService] " .. player.Name .. " прислал неизвестную команду: " .. action)
+		end
 	end
 end
 

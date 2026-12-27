@@ -402,6 +402,57 @@ Config.STAGE4 = {
 	},
 }
 
+-- ------------------------------------------------------------------ этап 5: скримеры, команда, концовки
+Config.STAGE5 = {
+	-- пять скримеров на готовых ScareTrigger (ScareId 1–5, Cooldown/OneShot/Chance читаются из карты)
+	scares = {
+		enabled = true,
+		playerCooldown = 20, -- общий кулдаун скримеров на игрока
+		maxPerPlayerPerMatch = 10,
+		shakes = { [1] = 1.6, [2] = 0.5, [3] = 0.9, [4] = 1.1, [5] = 0.45 },
+		freeze = { [1] = 1.4, [2] = 0, [3] = 0.6, [4] = 1.6, [5] = 0 },
+		ghostOxygenPenalty = 12,
+		-- картинки скримеров: вставь свои rbxassetid, пустая строка = процедурная вспышка
+		images = {
+			[1] = "",
+			[2] = "",
+			[3] = "",
+			[4] = "",
+			[5] = "",
+		},
+	},
+
+	-- командные задачи: предметы, C4, сердце, выходы (этап 5)
+	team = {
+		notesRequired = 3,
+		c4TimerFallback = 45,
+		c4Damage = 55,
+		c4DamageRadius = 40,
+		objectiveDefault = "Спуститесь в туннели: найдите карту в штабе и документы у командира",
+		objectiveC4 = "C4 у вас: заложите заряд на несущей опоре в глубоком секторе",
+		objectiveC4Planted = "C4 тикает — уходите к выходу!",
+		objectiveHeart = "Сердце проклятого на алтаре: три записки собраны — стреляйте",
+		objectiveExitTrue = "Выход настоящий — ведите команду к свету",
+		objectiveExitFalse = "Выход выглядит слишком легко…",
+	},
+
+	-- концовки и жизни
+	endings = {
+		lives = 2, -- возрождений на игрока за матч
+		respawnDelay = 4.5,
+		resultsSeconds = 9, -- сколько висит экран концовки до возврата в лобби
+		saveUnlocked = true, -- DataStore; в Studio без API тихо пропускается
+		dataStoreKey = "TunnelRats67_Endings_v1",
+	},
+
+	-- звуковой менеджер (клиент)
+	sound = {
+		maxVoices = 14,
+		duckFactor = 0.35,
+		duckSeconds = 3,
+	},
+}
+
 -- ------------------------------------------------------------------ защита от эксплойтов
 Config.LIMITS = {
 	nameLength = 24, -- анти-спам длинных строк в Remote

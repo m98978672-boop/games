@@ -1,7 +1,9 @@
 --!strict
 --[[
 	LocalPlayerState — последний пакет Remotes/PlayerStats на клиенте.
-	Единственное место, откуда HUD, оружие и фонарик берут патроны/батарею/стамину.
+	Единственное место, откуда HUD, оружие и фонарик берут патроны/батарею/стамину,
+	а с этапа 5 — ещё и командные квесты (карта/документы/C4/записки), цель, таймер C4,
+	жизни и статистику.
 
 	Куда положить: StarterPlayer/StarterPlayerScripts/ClientBootstrap/Modules/LocalPlayerState  (ModuleScript)
 ]]
@@ -35,6 +37,15 @@ local DEFAULT: Stats = {
 	oxygenMax = Config.STAGE3.oxygenMax,
 	underwater = false,
 	depth = 0,
+	kills = 0,
+	deaths = 0,
+	lives = Config.STAGE5.endings.lives,
+	teamNotes = 0,
+	teamMap = false,
+	teamDocs = false,
+	teamC4 = false,
+	objective = Config.STAGE5.team.objectiveDefault,
+	c4Timer = 0,
 }
 
 local current: Stats? = nil

@@ -13,8 +13,11 @@
 		8.  CombatService.init()  — выстрелы, перезарядка, урон
 		9.  FlashlightService     — заряд фонаря, мерцание, автоотключение
 		10. PickupService.init()  — патроны/батарейки/аптечки, лут-точки
-		11. LobbyService.init()   — лобби, готовность, таймер, команды с клиента
-		12. PlayerService.init()  — респавн вне матча
+		11. TeamService.init()    — командные квесты: карта, документы, C4, записки, сердце
+		12. ScareService.init()   — пять скримеров на ScareTrigger (ScareId 1–5)
+		13. LobbyService.init()   — лобби, готовность, таймер, команды с клиента
+		14. EndingService.init()  — жизни, концовки, экран результатов, DataStore
+		15. PlayerService.init()  — респавн вне матча
 
 	Куда положить: ServerScriptService/GameServer  (Script, RunContext = Legacy/Server)
 	Дочерняя папка: ServerScriptService/GameServer/Services  (все ModuleScript этапа 1)
@@ -41,7 +44,10 @@ local OxygenService = require(Services:WaitForChild("OxygenService"))
 local TrapService = require(Services:WaitForChild("TrapService"))
 local EnemyService = require(Services:WaitForChild("EnemyService"))
 local MonsterService = require(Services:WaitForChild("MonsterService"))
+local TeamService = require(Services:WaitForChild("TeamService"))
+local ScareService = require(Services:WaitForChild("ScareService"))
 local LobbyService = require(Services:WaitForChild("LobbyService"))
+local EndingService = require(Services:WaitForChild("EndingService"))
 local PlayerService = require(Services:WaitForChild("PlayerService"))
 
 Net.init()
@@ -58,8 +64,16 @@ OxygenService.init()
 TrapService.init(MatchService)
 EnemyService.init(MatchService)
 MonsterService.init(MatchService)
+TeamService.init(MatchService)
+ScareService.init(MatchService)
 LobbyService.init(MatchService)
+EndingService.init(LobbyService, MatchService)
 PlayerService.init(LobbyService)
+
+-- Кнопка «Вернуться в лобби» на экране концовки не ждёт полный таймер результатов
+LobbyService.addCommandHandler("returnFromEnding", function(_player: Player): boolean
+	return EndingService.skipResults()
+end)
 
 Players.CharacterAutoLoads = true
 
@@ -71,6 +85,8 @@ print("Этап 3: кислород " .. Config.STAGE3.oxygenMax .. " c, вид 
 	.. (if Config.CAMERA.firstPerson then "да" else "нет"))
 print("Этап 4: вьетнамцы " .. Config.STAGE4.vc.health .. " HP (3 попадания / 1 в голову), монстр через "
 	.. Config.STAGE4.monster.firstSpawnMin .. "–" .. Config.STAGE4.monster.firstSpawnMax .. " c")
+print("Этап 5: 5 скримеров (кулдаун " .. Config.STAGE5.scares.playerCooldown .. " c), концовок 5, "
+	.. Config.STAGE5.endings.lives .. " жизни, результаты " .. Config.STAGE5.endings.resultsSeconds .. " c")
 for _, line in ipairs(report) do
 	print("  • " .. line)
 end

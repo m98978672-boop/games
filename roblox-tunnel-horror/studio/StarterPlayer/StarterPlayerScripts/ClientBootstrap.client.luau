@@ -5,7 +5,8 @@
 
 	Куда положить: StarterPlayer/StarterPlayerScripts/ClientBootstrap  (LocalScript)
 	Дочерняя папка: StarterPlayer/StarterPlayerScripts/ClientBootstrap/Modules
-		Ui, CameraFx, SoundController, LobbyController  (все ModuleScript)
+		Ui, CameraFx, SoundController, SoundManager, ScareFx, EndingScreen, LobbyController
+		и остальные контроллеры этапов 2–4  (все ModuleScript)
 
 	Порядок инициализации важен: Ui создаёт PlayerGui.GameUI, на который опираются
 	CameraFx.fade и LobbyController.
@@ -31,6 +32,9 @@ local FirstPersonController = require(Modules:WaitForChild("FirstPersonControlle
 local UnderwaterController = require(Modules:WaitForChild("UnderwaterController"))
 local TrapController = require(Modules:WaitForChild("TrapController"))
 local EnemyController = require(Modules:WaitForChild("EnemyController"))
+local SoundManager = require(Modules:WaitForChild("SoundManager"))
+local ScareFx = require(Modules:WaitForChild("ScareFx"))
+local EndingScreen = require(Modules:WaitForChild("EndingScreen"))
 local LobbyController = require(Modules:WaitForChild("LobbyController"))
 
 local player = Players.LocalPlayer
@@ -38,6 +42,7 @@ local player = Players.LocalPlayer
 Ui.init(player)
 CameraFx.init()
 SoundController.init("Lobby")
+SoundManager.init("Lobby")
 LocalPlayerState.init()
 PlayerHud.init()
 FirstPersonController.init()
@@ -48,6 +53,8 @@ WeaponController.init()
 UnderwaterController.init()
 TrapController.init()
 EnemyController.init()
+ScareFx.init()
+EndingScreen.init()
 LobbyController.init()
 
 -- Пока идёт загрузка, экран чёрный: игрок не должен видеть, как реплицируется карта.
@@ -56,5 +63,6 @@ task.delay(0.6, function()
 	CameraFx.fade(0, 1.2)
 end)
 
-print("[ClientBootstrap] клиент этапа 4 запущен: первый вид, пистолет " .. Config.STAGE2.magazine
-	.. " патронов, фонарь " .. Config.STAGE2.batterySeconds .. " c, кислород " .. Config.STAGE3.oxygenMax .. " c")
+print("[ClientBootstrap] клиент этапа 5 запущен: HUD + 5 скримеров + экран концовок; пистолет "
+	.. Config.STAGE2.magazine .. " патронов, фонарь " .. Config.STAGE2.batterySeconds
+	.. " c, кислород " .. Config.STAGE3.oxygenMax .. " c, жизней " .. Config.STAGE5.endings.lives)

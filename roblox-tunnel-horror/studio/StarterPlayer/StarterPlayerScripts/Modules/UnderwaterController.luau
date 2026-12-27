@@ -23,6 +23,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Modules = script.Parent
 local LocalPlayerState = require(Modules:WaitForChild("LocalPlayerState"))
 local SoundController = require(Modules:WaitForChild("SoundController"))
+local SoundManager = require(Modules:WaitForChild("SoundManager"))
 local CameraFx = require(Modules:WaitForChild("CameraFx"))
 local Ui = require(Modules:WaitForChild("Ui"))
 
@@ -132,7 +133,7 @@ local function enterWater(depth: number?): ()
 	blurEffect.Enabled = true
 	blurEffect.Size = UNDERWATER.blurSize
 
-	SoundController.setMuffle(true)
+	SoundManager.setUnderwater(true)
 	SoundController.play("Water_Splash", 0.7)
 	SoundController.play("Water_Submerge", 0.85)
 	SoundController.setLoop("Water_SwimLoop", 0.32, 0.6)
@@ -168,7 +169,8 @@ local function exitWater(): ()
 		blurEffect.Enabled = false
 	end
 
-	SoundController.setMuffle(false)
+	SoundManager.setUnderwater(false)
+	SoundManager.heartbeat(0)
 	SoundController.setLoop("Water_SwimLoop", 0, 0.4)
 	SoundController.play("Water_Emerge", 0.8)
 	detachBubbles()
@@ -186,12 +188,14 @@ local function onPacket(packet: any): ()
 	elseif kind == "warn" then
 		Ui.notice("Воздух кончается: " .. tostring(packet.label), "warn")
 		SoundController.play("Water_Drowning", 0.45)
+		SoundManager.heartbeat(0.65)
 		CameraFx.shake(0.12, 0.3)
 	elseif kind == "airpocket" then
 		Ui.notice(tostring(packet.label), "info")
 	elseif kind == "drown" then
 		Ui.notice("Нет воздуха! Всплывай!", "error")
 		SoundController.play("Water_Drowning", 0.7)
+		SoundManager.heartbeat(1)
 		CameraFx.shake(0.4, 0.35)
 	elseif kind == "death" then
 		Ui.notice(tostring(packet.label), "error")

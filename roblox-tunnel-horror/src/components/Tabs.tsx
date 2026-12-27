@@ -3,6 +3,7 @@ import source from '../data/builder.lua?raw';
 import { scene, stats, tagSummary, remotes, animations, soundGroups, type RNode } from '../three/sceneData';
 import { drawGui } from '../three/guiCanvas';
 import { TAG_NOTES, DO_NOT_DELETE, REPLACE_CHECKLIST, SCRIPT_PLAN } from '../data/manifest';
+import { STAGE5_MODULES } from '../luau/stage5Modules';
 
 // ------------------------------------------------------------------ helpers
 function download(name: string, text: string) {
@@ -55,42 +56,85 @@ function highlight(lines: string[]) {
 }
 
 export function CodeTab() {
-  const lines = useMemo(() => source.replace(/\n$/, '').split('\n'), []);
-  const html = useMemo(() => highlight(lines), [lines]);
-  const sections = useMemo(() => lines.map((l, i) => ({ m: /^\t-- (\d+(?:\.\d+)?)\. (.+)$/.exec(l), i })).filter((x) => x.m && !x.m[1].includes('.')).map((x) => ({ line: x.i, title: `${x.m![1]}. ${x.m![2]}` })), [lines]);
+  const [selectedId, setSelectedId] = useState('builder');
   const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const selectedModule = STAGE5_MODULES.find((m) => m.id === selectedId);
+  const activeSource = selectedModule?.source ?? source;
+  const lines = useMemo(() => activeSource.replace(/\n$/, '').split('\n'), [activeSource]);
+  const html = useMemo(() => highlight(lines), [lines]);
+  const sections = useMemo(() => lines.map((l, i) => ({ m: /^\t-- (\d+(?:\.\d+)?)\. (.+)$/.exec(l), i })).filter((x) => x.m && !x.m[1].includes('.')).map((x) => ({ line: x.i, title: `${x.m![1]}. ${x.m![2]}` })), [lines]);
   const jump = (line: number) => box.current?.querySelector(`#L${line}`)?.scrollIntoView({ block: 'start' });
+  const fileName = selectedModule?.file ?? 'BuildTunnelHorrorTemplate.lua';
   return (
     <div className="doc-tab">
       <aside className="doc-side bevel">
-        <div className="panel-h"><span className="title">Сборщик</span></div>
+        <div className="panel-h"><span className="title">{selectedModule ? 'Код этапа 5' : 'Сборщик'}</span></div>
         <div className="p-2 space-y-2">
-          <div className="inset p-2 space-y-1">
-            <div><b>{lines.length}</b> строк · <b>{(source.length / 1024).toFixed(0)}</b> КБ · один блок <code>do … end</code></div>
-            <div className="ok">✔ исполнен в Luau VM на мок-API: 0 ошибок</div>
-            <div className="ok">✔ {stats.classesChecked} классов и {stats.enumsChecked} Enum сверены с API-дампом Roblox</div>
-            <div className="ok">✔ GameConfig и WallMarkUtil компилируются</div>
-            <div className="dim">Результат: {stats.instances} инстансов, {stats.parts} деталей, {stats.welds} WeldConstraint, {stats.motors} Motor6D, {stats.tags} тегов.</div>
-          </div>
+          <label className="dim field-label">Исходник
+            <select
+              className="field"
+              value={selectedId}
+              onChange={(e) => { setSelectedId(e.target.value); setCopied(false); }}
+              aria-label="Исходный Luau-файл"
+            >
+              <option value="builder">Карта · builder.lua</option>
+              {(['Сервер', 'Клиент'] as const).map((group) => (
+                <optgroup key={group} label={group}>
+                  {STAGE5_MODULES.filter((m) => m.group === group).map((m) => (
+                    <option key={m.id} value={m.id}>{m.label}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          {selectedModule ? (
+            <div className="inset p-2 space-y-1">
+              <div><b>{selectedModule.label}</b> · {selectedModule.group}</div>
+              <div className="mono text-[11px]">{selectedModule.path}</div>
+              <div><b>{lines.length}</b> строк · <b>{(activeSource.length / 1024).toFixed(0)}</b> КБ</div>
+              <div className="dim">Это ModuleScript из папки studio/. Код показан напрямую из исходника, без копии в builder.lua.</div>
+            </div>
+          ) : (
+            <div className="inset p-2 space-y-1">
+              <div><b>{lines.length}</b> строк · <b>{(source.length / 1024).toFixed(0)}</b> КБ · один блок <code>do … end</code></div>
+              <div className="ok">✔ исполнен в Luau VM на мок-API: 0 ошибок</div>
+              <div className="ok">✔ {stats.classesChecked} классов и {stats.enumsChecked} Enum сверены с API-дампом Roblox</div>
+              <div className="ok">✔ GameConfig и WallMarkUtil компилируются</div>
+              <div className="dim">Результат: {stats.instances} инстансов, {stats.parts} деталей, {stats.welds} WeldConstraint, {stats.motors} Motor6D, {stats.tags} тегов.</div>
+            </div>
+          )}
           <div className="flex flex-wrap gap-1">
-            <button className="btn primary" onClick={async () => { setCopied(await copyText(source)); setTimeout(() => setCopied(false), 1800); }}>{copied ? 'Скопировано ✔' : 'Копировать весь скрипт'}</button>
-            <button className="btn" onClick={() => download('BuildTunnelHorrorTemplate.lua', source)}>Скачать .lua</button>
+            <button className="btn primary" onClick={async () => { setCopied(await copyText(activeSource)); setTimeout(() => setCopied(false), 1800); }}>{copied ? 'Скопировано ✔' : 'Копировать весь скрипт'}</button>
+            <button className="btn" onClick={() => download(fileName, activeSource)}>Скачать {selectedModule ? '.luau' : '.lua'}</button>
           </div>
-          <div className="inset p-2 space-y-1">
-            <div className="title text-[12px] text-[var(--amber)]">Как запустить</div>
-            <div>1. Studio → <b>View → Command Bar</b>, вставить скрипт, Enter.</div>
-            <div>2. Если Command Bar обрезает вставку: сохраните .lua и запустите через <b>Model → Run Script</b>.</div>
-            <div>3. В Output появится <code>[BuildTunnelHorrorTemplate] готово…</code></div>
-            <div>4. Повторный запуск безопасен (старая сборка удаляется). Ctrl+Z откатывает всё.</div>
-          </div>
-          <div className="title text-[12px] text-[var(--amber)] pt-1">Разделы</div>
-          <div className="sections">
-            {sections.map((s) => <button key={s.line} className="sec" onClick={() => jump(s.line)}>{s.title}</button>)}
-          </div>
+          {selectedModule ? (
+            <div className="inset p-2 space-y-1">
+              <div className="title text-[12px] text-[var(--amber)]">Как установить</div>
+              <div>1. Откройте указанный путь в Studio.</div>
+              <div>2. Скопируйте код в ModuleScript с таким же именем.</div>
+              <div>3. Подключение уже есть в GameServer или ClientBootstrap.</div>
+            </div>
+          ) : (
+            <div className="inset p-2 space-y-1">
+              <div className="title text-[12px] text-[var(--amber)]">Как запустить</div>
+              <div>1. Studio → <b>View → Command Bar</b>, вставить скрипт, Enter.</div>
+              <div>2. Если Command Bar обрезает вставку: сохраните .lua и запустите через <b>Model → Run Script</b>.</div>
+              <div>3. В Output появится <code>[BuildTunnelHorrorTemplate] готово…</code></div>
+              <div>4. Повторный запуск безопасен (старая сборка удаляется). Ctrl+Z откатывает всё.</div>
+            </div>
+          )}
+          {!selectedModule && (
+            <>
+              <div className="title text-[12px] text-[var(--amber)] pt-1">Разделы</div>
+              <div className="sections">
+                {sections.map((s) => <button key={s.line} className="sec" onClick={() => jump(s.line)}>{s.title}</button>)}
+              </div>
+            </>
+          )}
         </div>
       </aside>
-      <div className="code inset" ref={box} tabIndex={0} aria-label="Luau-скрипт сборщика">
+      <div className="code inset" ref={box} tabIndex={0} aria-label={selectedModule ? `Luau-модуль ${selectedModule.label}` : 'Luau-скрипт сборщика'}>
         <pre>
           {html.map((h, i) => (
             <div className="ln" id={`L${i}`} key={i}><span className="no">{i + 1}</span><span dangerouslySetInnerHTML={{ __html: h || ' ' }} /></div>

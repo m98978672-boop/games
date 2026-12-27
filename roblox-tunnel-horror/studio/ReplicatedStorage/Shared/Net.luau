@@ -14,6 +14,9 @@
 		Remotes/OxygenUpdate       (RemoteEvent, S→C)           — этап 3: погружение/всплытие/предупреждения/утопление
 		Remotes/TrapTriggered      (RemoteEvent, S→C)           — этап 3: сработавшая ловушка (пунджи, растяжка, нора)
 		Remotes/MonsterEvent       (RemoteEvent, S→C)           — этап 4: спавн/гул/приближение/атака/уход Монстра
+		Remotes/TriggerJumpscare   (RemoteEvent, S→C)           — этап 5: скример (ScareId 1–5) с камерой и звуком
+		Remotes/TriggerEnding      (RemoteEvent, S→C)           — этап 5: концовка + статистика матча
+		Remotes/PickupItem         (RemoteEvent, S→C)           — этап 5: подобранный квестовый предмет и текст записки
 		Remotes/CombatFx           (RemoteEvent, S→C)           — этап 2: выстрел, щелчок, попадание, перезарядка
 		Remotes/FirePistol         (RemoteEvent, C→S)           — этап 2: выстрел/перезарядка (сервер считает сам)
 		Remotes/ToggleFlashlight   (RemoteEvent, C→S)           — этап 2: включить/выключить фонарь
@@ -62,6 +65,15 @@ export type PlayerStatsPacket = {
 	oxygenMax: number,
 	underwater: boolean,
 	depth: number,
+	kills: number,
+	deaths: number,
+	lives: number,
+	teamNotes: number,
+	teamMap: boolean,
+	teamDocs: boolean,
+	teamC4: boolean,
+	objective: string,
+	c4Timer: number,
 }
 
 export type OxygenPacket = {
@@ -86,6 +98,9 @@ local CONTRACT: Contract = {
 	OxygenUpdate = "RemoteEvent",
 	TrapTriggered = "RemoteEvent",
 	MonsterEvent = "RemoteEvent",
+	TriggerJumpscare = "RemoteEvent",
+	TriggerEnding = "RemoteEvent",
+	PickupItem = "RemoteEvent",
 }
 
 local cache: { [string]: Instance } = {}
@@ -195,6 +210,18 @@ end
 
 function Net.monsterEvent(): RemoteEvent
 	return Net.get("MonsterEvent") :: RemoteEvent
+end
+
+function Net.triggerJumpscare(): RemoteEvent
+	return Net.get("TriggerJumpscare") :: RemoteEvent
+end
+
+function Net.triggerEnding(): RemoteEvent
+	return Net.get("TriggerEnding") :: RemoteEvent
+end
+
+function Net.pickupItem(): RemoteEvent
+	return Net.get("PickupItem") :: RemoteEvent
 end
 
 function Net.getUnlockedEndings(): RemoteFunction

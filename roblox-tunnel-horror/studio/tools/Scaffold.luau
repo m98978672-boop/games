@@ -59,18 +59,22 @@ local CONTRACT: { { name: string, className: string } } = {
 	{ name = "CrouchState", className = "RemoteEvent" }, -- этап 2
 	{ name = "PlaceWallMark", className = "RemoteEvent" }, -- этап 2
 	{ name = "ToggleMap", className = "RemoteEvent" }, -- этап 2
-	{ name = "PickupItem", className = "RemoteEvent" }, -- этап 2
-	{ name = "OxygenUpdate", className = "RemoteEvent" }, -- этап 3
-	{ name = "TrapTriggered", className = "RemoteEvent" }, -- этап 3
-	{ name = "TriggerJumpscare", className = "RemoteEvent" }, -- этап 5
-	{ name = "MonsterEvent", className = "RemoteEvent" }, -- этап 4
-	{ name = "TriggerEnding", className = "RemoteEvent" }, -- этап 5
+	{ name = "PickupItem", className = "RemoteEvent" }, -- этап 5: тексты записок
+	{ name = "TriggerJumpscare", className = "RemoteEvent" }, -- этап 5: скримеры
+	{ name = "TriggerEnding", className = "RemoteEvent" }, -- этап 5: концовки
 	{ name = "RequestTeamInventory", className = "RemoteFunction" }, -- этап 2
 }
 
 local shared = ensureFolder(ReplicatedStorage, "Shared")
 local remotes = ensureFolder(ReplicatedStorage, "Remotes")
-local services = ensureFolder(ServerScriptService, "Services")
+
+-- Сервисы живут ВНУТРИ Script GameServer (ServerScriptService/GameServer/Services),
+-- поэтому папку создаём только после того, как скрипт вставлен руками.
+local gameServer = ServerScriptService:FindFirstChild("GameServer")
+local services: Folder? = nil
+if gameServer ~= nil and gameServer:IsA("Script") then
+	services = ensureFolder(gameServer, "Services")
+end
 
 local starterPlayerScripts = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 if starterPlayerScripts == nil then
@@ -88,13 +92,20 @@ for _, entry in ipairs(CONTRACT) do
 end
 
 print("================ SCAFFOLD ГОТОВ ================")
+local servicesPath = if services ~= nil then "ServerScriptService/GameServer/Services" else "ServerScriptService/GameServer/Services (создастся после вставки Script GameServer)"
 print("Папки: ReplicatedStorage/" .. shared.Name .. ", ReplicatedStorage/" .. remotes.Name ..
-	", ServerScriptService/" .. services.Name .. ", StarterPlayerScripts/" .. modules.Name)
+	", " .. servicesPath .. ", StarterPlayerScripts/" .. modules.Name)
 print("Remote-объектов в контракте: " .. #CONTRACT .. ", создано сейчас: " .. created)
-print("Дальше вставьте руками (см. STAGE-1.md):")
+print("Дальше вставьте руками (см. docs/STAGE-1.md … STAGE-5.md):")
 print("  ReplicatedStorage.Shared: Config, Net, Util  (ModuleScript)")
 print("  ServerScriptService: GameServer (Script) + дочерняя папка Services:")
-print("    AntiExploit, WorldService, AtmosphereService, MatchService, LobbyService, PlayerService")
+print("    AntiExploit, WorldService, AtmosphereService, MatchService, PlayerState,")
+print("    LoadoutService, SurvivalService, CombatService, FlashlightService, PickupService,")
+print("    OxygenService, TrapService, NpcFactory, EnemyService, MonsterService,")
+print("    TeamService, ScareService, LobbyService, EndingService, PlayerService")
 print("  StarterPlayerScripts: ClientBootstrap (LocalScript) + дочерняя папка Modules:")
-print("    Ui, CameraFx, SoundController, LobbyController")
+print("    Ui, CameraFx, SoundController, SoundManager, ScareFx, EndingScreen,")
+print("    LocalPlayerState, PlayerHud, PlayerController, AnimationController,")
+print("    FlashlightController, WeaponController, FirstPersonController,")
+print("    UnderwaterController, TrapController, EnemyController, LobbyController")
 print("================================================")

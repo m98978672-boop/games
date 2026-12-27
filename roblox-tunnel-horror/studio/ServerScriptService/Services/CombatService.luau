@@ -158,11 +158,14 @@ local function handleFire(player: Player, directionHint: unknown): ()
 				local victimPlayer = if victimCharacter ~= nil and victimCharacter:IsA("Model")
 					then Players:GetPlayerFromCharacter(victimCharacter)
 					else nil
-				if victimPlayer == nil then -- по своим не стреляем
+				if victimPlayer == nil then -- по своим не стреляем (NPC — можно)
 					local multiplier = if part.Name == "Head" then S.headMultiplier else 1
 					damage = S.damage * multiplier
 					victimHumanoid:TakeDamage(damage)
 					killed = victimHumanoid.Health <= 0
+					if killed then
+						state.kills += 1
+					end
 				end
 			else
 				local shootable = shootableFromPart(part)

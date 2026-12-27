@@ -21,7 +21,7 @@ local Util = require(Shared:WaitForChild("Util"))
 local Modules = script.Parent
 local Ui = require(Modules:WaitForChild("Ui"))
 local CameraFx = require(Modules:WaitForChild("CameraFx"))
-local SoundController = require(Modules:WaitForChild("SoundController"))
+local SoundManager = require(Modules:WaitForChild("SoundManager"))
 
 local LobbyController = {}
 
@@ -152,7 +152,7 @@ function LobbyController.init(): ()
 
 	Net.zoneChanged().OnClientEvent:Connect(function(zone: any)
 		if typeof(zone) == "string" then
-			SoundController.setZone(zone :: Config.WorldZone)
+			SoundManager.setZone(zone :: Config.WorldZone)
 		end
 	end)
 

@@ -41,6 +41,9 @@ export type State = {
 	underwater: boolean,
 	depth: number,
 	envSpeedMult: number,
+	kills: number,
+	deaths: number,
+	lives: number,
 	reloadEndsAt: number,
 	lastShotAt: number,
 	lastSentAt: number,
@@ -48,6 +51,44 @@ export type State = {
 
 local S = Config.STAGE2
 local S3 = Config.STAGE3
+local S5 = Config.STAGE5
+
+-- Командное состояние (какие предметы собраны, таймер C4) поставляет TeamService,
+-- чтобы HUD получал всё одним пакетом и не плодил лишние Remote.
+export type TeamState = {
+	notes: number,
+	hasMap: boolean,
+	hasDocs: boolean,
+	hasC4: boolean,
+	objective: string,
+	c4Timer: number,
+}
+
+local teamProvider: (() -> TeamState)? = nil
+
+function PlayerState.setTeamProvider(provider: () -> TeamState): ()
+	teamProvider = provider
+end
+
+-- Возрождение внутри матча: восстанавливаем ресурсы, но НЕ обнуляем убийства/смерти/жизни.
+function PlayerState.respawn(state: State): ()
+	state.ammo = S.magazine
+	state.battery = S.batterySeconds
+	state.flashlightOn = false
+	state.stamina = S.stamina
+	state.oxygen = S3.oxygenMax
+	state.stance = "Stand"
+	state.sprinting = false
+	state.bleeding = false
+	state.bleedUntil = 0
+	state.underwater = false
+	state.depth = 0
+	state.envSpeedMult = 1
+	state.forcedFlicker = false
+	state.forcedFlickerUntil = 0
+	state.reloadEndsAt = 0
+	PlayerState.broadcast(state, true)
+end
 local states: { [Player]: State } = {}
 
 local function emptyState(player: Player): State
@@ -70,6 +111,9 @@ local function emptyState(player: Player): State
 		underwater = false,
 		depth = 0,
 		envSpeedMult = 1,
+		kills = 0,
+		deaths = 0,
+		lives = Config.STAGE5.endings.lives,
 		reloadEndsAt = 0,
 		lastShotAt = 0,
 		lastSentAt = 0,
@@ -222,6 +266,7 @@ end
 -- ---------------------------------------------------------------- пакет для клиента
 function PlayerState.pack(state: State): Net.PlayerStatsPacket
 	local humanoid = PlayerState.humanoid(state)
+	local team: TeamState? = if teamProvider ~= nil then (teamProvider :: () -> TeamState)() else nil
 	return {
 		ammo = state.ammo,
 		magazine = S.magazine,
@@ -241,6 +286,15 @@ function PlayerState.pack(state: State): Net.PlayerStatsPacket
 		oxygenMax = S3.oxygenMax,
 		underwater = state.underwater,
 		depth = math.max(0, math.floor(state.depth * 10 + 0.5) / 10),
+		kills = state.kills,
+		deaths = state.deaths,
+		lives = state.lives,
+		teamNotes = if team ~= nil then team.notes else 0,
+		teamMap = if team ~= nil then team.hasMap else false,
+		teamDocs = if team ~= nil then team.hasDocs else false,
+		teamC4 = if team ~= nil then team.hasC4 else false,
+		objective = if team ~= nil then team.objective else S5.team.objectiveDefault,
+		c4Timer = if team ~= nil then team.c4Timer else 0,
 	}
 end
 
