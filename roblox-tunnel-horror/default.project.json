@@ -5,7 +5,9 @@
 
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Shared": "studio/ReplicatedStorage/Shared",
+      "Shared": {
+        "$path": "studio/ReplicatedStorage/Shared"
+      },
       "Remotes": {
         "$className": "Folder",
         "LobbyAction": {
@@ -62,11 +64,15 @@
       }
     },
 
-    "ServerScriptService": "studio/ServerScriptService",
+    "ServerScriptService": {
+      "$path": "studio/ServerScriptService"
+    },
 
     "StarterPlayer": {
       "$className": "StarterPlayer",
-      "StarterPlayerScripts": "studio/StarterPlayer/StarterPlayerScripts"
+      "StarterPlayerScripts": {
+        "$path": "studio/StarterPlayer/StarterPlayerScripts"
+      }
     }
   }
 }
