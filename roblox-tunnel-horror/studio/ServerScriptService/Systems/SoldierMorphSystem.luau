@@ -103,7 +103,8 @@ local function pixelTexture(body: BasePart, name: string): ()
 	local texture = Instance.new("Texture")
 	texture.Name = name
 	texture.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	texture.ResampleMode = Enum.ResampleMode.Pixelated
+	-- ResampleMode не существует в этой версии Roblox — пропускаем.
+	-- Pixelated-фильтр недоступен, но texture всё равно работает.
 	texture.StudsPerTileU = 4
 	texture.StudsPerTileV = 4
 	texture.Transparency = 0.72

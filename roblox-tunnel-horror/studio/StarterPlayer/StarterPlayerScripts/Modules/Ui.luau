@@ -323,7 +323,7 @@ function Ui.init(localPlayer: Player): ()
 		browserModeButton.Text = if browserMode == "Public" then "Публичное" else "Только для друзей"
 	end)
 	passwordBox = textBox(browser, "Пароль (4 цифры)", UDim2.new(0.5, 6, 0, 290), UDim2.new(0.5, -18, 0, 30))
-	passwordBox.MaxLength = 4
+	pcall(function() passwordBox.MaxLength = 4 end)
 	passwordBox.TextChanged:Connect(function()
 		-- Клиент только подсказывает формат; сервер проверяет строку заново.
 		local digits = string.gsub(passwordBox.Text, "%D", "")

@@ -172,11 +172,19 @@ function WorldService.init(): ()
 	-- (UDim2 Position/Size, Color3uint8 Color, Font, sequence-типы и т.д.)
 	-- из R_* атрибутов. Должно быть до инициализации сервисов, которые
 	-- читают геометрию (OxygenService и т.д.).
-	Props.restoreAll()
+	local okProps, errProps = pcall(Props.restoreAll)
+	if not okProps then
+		warn("[WorldService] Props.restoreAll FAILED: " .. tostring(errProps))
+	end
 	-- Восстанавливаем CollectionService-теги из атрибута "Tags" (rbxlx их
 	-- не сериализует, а OxygenService/EnemyService/PickupService и т.д.
 	-- читают через GetTagged).
-	Tags.restoreAll()
+	local okTags, errTags = pcall(Tags.restoreAll)
+	if not okTags then
+		warn("[WorldService] Tags.restoreAll FAILED: " .. tostring(errTags))
+	else
+		print("[WorldService] Tags.restoreAll OK")
+	end
 	for _, name in ipairs(Config.NAMES.lobbySpawns) do
 		WorldService.getLandmark(name)
 	end

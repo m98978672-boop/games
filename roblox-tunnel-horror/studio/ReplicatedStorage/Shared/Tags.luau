@@ -26,16 +26,38 @@ local roots = {
 	game:GetService("ServerStorage"),
 }
 
+local tagCount = 0
+local instancesWithTags = 0
+
 local function restoreInstance(inst: Instance): ()
 	local tags = inst:GetAttribute("Tags")
-	-- Tags come as a pipe-separated string ("WaterVolume|AirPocketModel")
-	-- because Rojo cannot set array attributes. Split and apply each tag.
-	if type(tags) ~= "string" then
+	if tags == nil then
 		return
 	end
-	for tag in string.gmatch(tags, "[^|]+") do
-		if #tag > 0 and not CollectionService:HasTag(inst, tag) then
+	local tagList: { string } = {}
+	if type(tags) == "string" then
+		-- Pipe-separated string: "WaterVolume|AirPocketModel"
+		for tag in string.gmatch(tags, "[^|]+") do
+			if #tag > 0 then
+				tagList[#tagList + 1] = tag
+			end
+		end
+	elseif type(tags) == "table" then
+		-- Fallback: Tags came as a table (e.g. Tags variant from Rojo)
+		for _, tag in ipairs(tags) do
+			if type(tag) == "string" and #tag > 0 then
+				tagList[#tagList + 1] = tag
+			end
+		end
+	end
+	if #tagList == 0 then
+		return
+	end
+	instancesWithTags += 1
+	for _, tag in ipairs(tagList) do
+		if not CollectionService:HasTag(inst, tag) then
 			CollectionService:AddTag(inst, tag)
+			tagCount += 1
 		end
 	end
 end
@@ -52,6 +74,7 @@ function Tags.restoreAll(): ()
 	for _, root in ipairs(roots) do
 		walk(root)
 	end
+	print("[Tags] restoreAll done: " .. instancesWithTags .. " instances, " .. tagCount .. " tags restored")
 end
 
 return Tags
