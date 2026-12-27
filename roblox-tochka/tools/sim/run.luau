@@ -3967,7 +3967,9 @@ if process.args[7] == "care" then
 			pal.hp = 100
 			bring(pal, -8)
 		end
-		open(victim, 7)
+		if not open(victim, 7) then
+			open(victim, 4) -- в углу двора свободных направлений не нашлось
+		end
 		-- жертва — живой бот: за пять секунд до взрыва он успевает убежать, и волна
 		-- его не находит; держим его на месте, как и в остальных проверках
 		local spot = victim.root.CFrame
