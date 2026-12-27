@@ -63,7 +63,15 @@ local subtitlesEnabled = true
 local function create(className: string, props: { [string]: any }, parent: Instance?): Instance
 	local instance = Instance.new(className)
 	for key, value in pairs(props) do
-		(instance :: any)[key] = value
+		-- Некоторые проперти могут не поддерживаться в конкретной версии Studio
+		-- (например MaxLength на TextBox) — игнорируем ошибки, чтобы не ломать UI.
+		local ok = pcall(function()
+			(instance :: any)[key] = value
+		end)
+		if not ok then
+			-- Пробуем установить через SetAttribute для гибкости
+			instance:SetAttribute(key, value)
+		end
 	end
 	if parent ~= nil then
 		instance.Parent = parent

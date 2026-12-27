@@ -106,6 +106,26 @@ end
 local function applyOne(inst: Instance, name: string, value: any): ()
 	local cls = inst.ClassName
 
+	-- ParticleEmitter/UIGradient sequence-проперти — обрабатываем до
+	-- UDim2-блока, чтобы Size для ParticleEmitter не падало в GuiObject-ветку.
+	if inst:IsA("ParticleEmitter") or inst:IsA("UIGradient") then
+		if name == "Color" then
+			local seq = parseColorSequence(value)
+			if seq ~= nil then inst.Color = seq end
+			return
+		end
+		if name == "Lifetime" or name == "Speed" or name == "Transparency" or name == "Size" then
+			local seq = parseNumberSequence(value)
+			if seq ~= nil then
+				if name == "Lifetime" then inst.Lifetime = seq
+				elseif name == "Speed" then inst.Speed = seq
+				elseif name == "Transparency" then inst.Transparency = seq
+				elseif name == "Size" and inst:IsA("ParticleEmitter") then inst.Size = seq end
+			end
+			return
+		end
+	end
+
 	if name == "Position" or name == "Size" then
 		-- UDim2 для UI-элементов (Frame, TextLabel, TextButton, ImageLabel)
 		if inst:IsA("GuiObject") then
@@ -118,10 +138,7 @@ local function applyOne(inst: Instance, name: string, value: any): ()
 	end
 
 	if name == "Color" then
-		if inst:IsA("ParticleEmitter") or inst:IsA("UIGradient") then
-			local seq = parseColorSequence(value)
-			if seq ~= nil then inst.Color = seq end
-		elseif inst:IsA("BasePart") then
+		if inst:IsA("BasePart") then
 			local color = parseColor3(value)
 			if color ~= nil then inst.Color = color end
 		end
@@ -132,19 +149,6 @@ local function applyOne(inst: Instance, name: string, value: any): ()
 		if inst:IsA("TextLabel") or inst:IsA("TextButton") then
 			local font = toFont(value)
 			if font ~= nil then inst.Font = font end
-		end
-		return
-	end
-
-	if name == "Lifetime" or name == "Speed" or name == "Transparency" or name == "Size" then
-		if inst:IsA("ParticleEmitter") or inst:IsA("UIGradient") then
-			local seq = parseNumberSequence(value)
-			if seq ~= nil then
-				if name == "Lifetime" then inst.Lifetime = seq
-				elseif name == "Speed" then inst.Speed = seq
-				elseif name == "Transparency" then inst.Transparency = seq
-				elseif name == "Size" and inst:IsA("ParticleEmitter") then inst.Size = seq end
-			end
 		end
 		return
 	end

@@ -30,9 +30,7 @@
             "InnerHeight": 12,
             "Links": "",
             "AnchorMode": "Static",
-            "Tags": [
-              "LobbyShell"
-            ],
+            "Tags": "LobbyShell",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-0"
           },
           "Children": [
@@ -251,9 +249,7 @@
               },
               "Attributes": {
                 "RoomName": "LobbyRoom",
-                "Tags": [
-                  "RoomZone"
-                ],
+                "Tags": "RoomZone",
                 "R_Color": "228,226,216"
               }
             }
@@ -296,9 +292,7 @@
               "Attributes": {
                 "SlotIndex": 1,
                 "HubIndex": 1,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -374,9 +368,7 @@
               "Attributes": {
                 "SlotIndex": 2,
                 "HubIndex": 2,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -452,9 +444,7 @@
               "Attributes": {
                 "SlotIndex": 3,
                 "HubIndex": 3,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -530,9 +520,7 @@
               "Attributes": {
                 "SlotIndex": 4,
                 "HubIndex": 4,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -608,9 +596,7 @@
               "Attributes": {
                 "SlotIndex": 5,
                 "HubIndex": 5,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -686,9 +672,7 @@
               "Attributes": {
                 "SlotIndex": 6,
                 "HubIndex": 6,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -764,9 +748,7 @@
               "Attributes": {
                 "SlotIndex": 7,
                 "HubIndex": 7,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -842,9 +824,7 @@
               "Attributes": {
                 "SlotIndex": 8,
                 "HubIndex": 8,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -920,9 +900,7 @@
               "Attributes": {
                 "SlotIndex": 9,
                 "HubIndex": 9,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -998,9 +976,7 @@
               "Attributes": {
                 "SlotIndex": 10,
                 "HubIndex": 10,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1076,9 +1052,7 @@
               "Attributes": {
                 "SlotIndex": 11,
                 "HubIndex": 11,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1154,9 +1128,7 @@
               "Attributes": {
                 "SlotIndex": 12,
                 "HubIndex": 12,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1232,9 +1204,7 @@
               "Attributes": {
                 "SlotIndex": 13,
                 "HubIndex": 13,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1310,9 +1280,7 @@
               "Attributes": {
                 "SlotIndex": 14,
                 "HubIndex": 14,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1388,9 +1356,7 @@
               "Attributes": {
                 "SlotIndex": 15,
                 "HubIndex": 15,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1466,9 +1432,7 @@
               "Attributes": {
                 "SlotIndex": 16,
                 "HubIndex": 16,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1544,9 +1508,7 @@
               "Attributes": {
                 "SlotIndex": 17,
                 "HubIndex": 17,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1622,9 +1584,7 @@
               "Attributes": {
                 "SlotIndex": 18,
                 "HubIndex": 18,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1700,9 +1660,7 @@
               "Attributes": {
                 "SlotIndex": 19,
                 "HubIndex": 19,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1778,9 +1736,7 @@
               "Attributes": {
                 "SlotIndex": 20,
                 "HubIndex": 20,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1856,9 +1812,7 @@
               "Attributes": {
                 "SlotIndex": 21,
                 "HubIndex": 21,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -1934,9 +1888,7 @@
               "Attributes": {
                 "SlotIndex": 22,
                 "HubIndex": 22,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2012,9 +1964,7 @@
               "Attributes": {
                 "SlotIndex": 23,
                 "HubIndex": 23,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2090,9 +2040,7 @@
               "Attributes": {
                 "SlotIndex": 24,
                 "HubIndex": 24,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2168,9 +2116,7 @@
               "Attributes": {
                 "SlotIndex": 25,
                 "HubIndex": 25,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2246,9 +2192,7 @@
               "Attributes": {
                 "SlotIndex": 26,
                 "HubIndex": 26,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2324,9 +2268,7 @@
               "Attributes": {
                 "SlotIndex": 27,
                 "HubIndex": 27,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2402,9 +2344,7 @@
               "Attributes": {
                 "SlotIndex": 28,
                 "HubIndex": 28,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2480,9 +2420,7 @@
               "Attributes": {
                 "SlotIndex": 29,
                 "HubIndex": 29,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2558,9 +2496,7 @@
               "Attributes": {
                 "SlotIndex": 30,
                 "HubIndex": 30,
-                "Tags": [
-                  "LobbySpawn"
-                ],
+                "Tags": "LobbySpawn",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -2638,9 +2574,7 @@
             "RequiresAllReady": true,
             "MinPlayers": 1,
             "MaxPlayers": 4,
-            "Tags": [
-              "StartZone"
-            ],
+            "Tags": "StartZone",
             "R_Color": "70,150,70"
           },
           "Children": [
@@ -2690,9 +2624,7 @@
             "CanQuery": false
           },
           "Attributes": {
-            "Tags": [
-              "StartZoneVolume"
-            ],
+            "Tags": "StartZoneVolume",
             "R_Color": "228,226,216"
           }
         },
@@ -2793,9 +2725,7 @@
           },
           "Attributes": {
             "SelectedMode": "Friends",
-            "Tags": [
-              "LobbyModeBoard"
-            ],
+            "Tags": "LobbyModeBoard",
             "R_Color": "72,54,36"
           },
           "Children": [
@@ -2907,9 +2837,7 @@
           },
           "Attributes": {
             "Mode": "Friends",
-            "Tags": [
-              "LobbyModeButton"
-            ],
+            "Tags": "LobbyModeButton",
             "R_Color": "70,150,70"
           },
           "Children": [
@@ -2956,9 +2884,7 @@
           },
           "Attributes": {
             "Mode": "Public",
-            "Tags": [
-              "LobbyModeButton"
-            ],
+            "Tags": "LobbyModeButton",
             "R_Color": "216,176,60"
           },
           "Children": [
@@ -3006,9 +2932,7 @@
           "Attributes": {
             "Unlocked": 0,
             "Total": 5,
-            "Tags": [
-              "EndingsBoard"
-            ],
+            "Tags": "EndingsBoard",
             "R_Color": "72,54,36"
           },
           "Children": [
@@ -3153,9 +3077,7 @@
               "Name": "BriefingTable",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Top-1"
               },
               "Children": [
@@ -3887,9 +3809,7 @@
                 "Material": "Neon"
               },
               "Attributes": {
-                "Tags": [
-                  "LobbyLamp"
-                ],
+                "Tags": "LobbyLamp",
                 "R_Color": "255,196,120"
               },
               "Children": [
@@ -3936,9 +3856,7 @@
                 "Material": "Neon"
               },
               "Attributes": {
-                "Tags": [
-                  "LobbyLamp"
-                ],
+                "Tags": "LobbyLamp",
                 "R_Color": "255,196,120"
               },
               "Children": [
@@ -3985,9 +3903,7 @@
                 "Material": "Neon"
               },
               "Attributes": {
-                "Tags": [
-                  "LobbyLamp"
-                ],
+                "Tags": "LobbyLamp",
                 "R_Color": "255,196,120"
               },
               "Children": [
@@ -4012,9 +3928,7 @@
               "Name": "AmmoCrate_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-4"
               },
               "Children": [
@@ -4116,9 +4030,7 @@
               "Name": "AmmoCrate_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-5"
               },
               "Children": [
@@ -4220,9 +4132,7 @@
               "Name": "AmmoCrate_3",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-6"
               },
               "Children": [
@@ -4324,9 +4234,7 @@
               "Name": "Barrel_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-7"
               },
               "Children": [
@@ -4431,9 +4339,7 @@
               "Name": "Barrel_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-8"
               },
               "Children": [
@@ -4560,9 +4466,7 @@
                 "Material": "Metal"
               },
               "Attributes": {
-                "Tags": [
-                  "LobbyRadio"
-                ],
+                "Tags": "LobbyRadio",
                 "R_Color": "58,62,40"
               }
             },
@@ -4614,9 +4518,7 @@
           "Name": "Ground",
           "Attributes": {
             "AnchorMode": "Static",
-            "Tags": [
-              "SurfaceGround"
-            ],
+            "Tags": "SurfaceGround",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Ground_W-9"
           },
           "Children": [
@@ -4785,9 +4687,7 @@
             "LeadsTo": "Map_Tunnels/N_Entry",
             "Depth": 30,
             "AnchorMode": "Prop",
-            "Tags": [
-              "TunnelEntrance"
-            ],
+            "Tags": "TunnelEntrance",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Frame_N-10"
           },
           "Children": [
@@ -4941,9 +4841,7 @@
               "Attributes": {
                 "OpenAngle": 105,
                 "IsOpen": false,
-                "Tags": [
-                  "TunnelHatch"
-                ],
+                "Tags": "TunnelHatch",
                 "R_Color": "110,82,52"
               },
               "Children": [
@@ -5058,9 +4956,7 @@
                 "HingeAxis": "Z",
                 "OpenAngle": 105,
                 "OpenTime": 0.9,
-                "Tags": [
-                  "HingeTarget"
-                ],
+                "Tags": "HingeTarget",
                 "R_Color": "228,226,216"
               },
               "Children": [
@@ -5107,9 +5003,7 @@
               },
               "Attributes": {
                 "SlotIndex": 1,
-                "Tags": [
-                  "SurfaceSpawn"
-                ],
+                "Tags": "SurfaceSpawn",
                 "R_Color": "58,46,34"
               }
             },
@@ -5144,9 +5038,7 @@
               },
               "Attributes": {
                 "SlotIndex": 2,
-                "Tags": [
-                  "SurfaceSpawn"
-                ],
+                "Tags": "SurfaceSpawn",
                 "R_Color": "58,46,34"
               }
             },
@@ -5181,9 +5073,7 @@
               },
               "Attributes": {
                 "SlotIndex": 3,
-                "Tags": [
-                  "SurfaceSpawn"
-                ],
+                "Tags": "SurfaceSpawn",
                 "R_Color": "58,46,34"
               }
             },
@@ -5218,9 +5108,7 @@
               },
               "Attributes": {
                 "SlotIndex": 4,
-                "Tags": [
-                  "SurfaceSpawn"
-                ],
+                "Tags": "SurfaceSpawn",
                 "R_Color": "58,46,34"
               }
             }
@@ -5661,9 +5549,7 @@
               "Name": "Crate_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-11"
               },
               "Children": [
@@ -5765,9 +5651,7 @@
               "Name": "Crate_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-12"
               },
               "Children": [
@@ -5869,9 +5753,7 @@
               "Name": "Crate_3",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-13"
               },
               "Children": [
@@ -5973,9 +5855,7 @@
               "Name": "Crate_4",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-14"
               },
               "Children": [
@@ -6077,9 +5957,7 @@
               "Name": "Crate_5",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-15"
               },
               "Children": [
@@ -6181,9 +6059,7 @@
               "Name": "Barrel_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-16"
               },
               "Children": [
@@ -6288,9 +6164,7 @@
               "Name": "Barrel_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-17"
               },
               "Children": [
@@ -6867,10 +6741,7 @@
                   "Attributes": {
                     "BaseBrightness": 1.4,
                     "Flicker": true,
-                    "Tags": [
-                      "Campfire",
-                      "TunnelLamp"
-                    ],
+                    "Tags": "Campfire|TunnelLamp",
                     "R_Color": "255,120,40"
                   },
                   "Children": [
@@ -7212,9 +7083,7 @@
                   "Attributes": {
                     "SweepAngle": 0,
                     "Flicker": false,
-                    "Tags": [
-                      "Searchlight"
-                    ],
+                    "Tags": "Searchlight",
                     "R_Color": "255,244,214"
                   },
                   "Children": [
@@ -7249,9 +7118,7 @@
               "Name": "Tree_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-22"
               },
               "Children": [
@@ -7420,9 +7287,7 @@
               "Name": "Tree_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-23"
               },
               "Children": [
@@ -7591,9 +7456,7 @@
               "Name": "Tree_3",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-24"
               },
               "Children": [
@@ -7762,9 +7625,7 @@
               "Name": "Bamboo_4",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-25"
               },
               "Children": [
@@ -8091,9 +7952,7 @@
               "Name": "Tree_5",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-26"
               },
               "Children": [
@@ -8262,9 +8121,7 @@
               "Name": "Tree_6",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-27"
               },
               "Children": [
@@ -8433,9 +8290,7 @@
               "Name": "Tree_7",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-28"
               },
               "Children": [
@@ -8604,9 +8459,7 @@
               "Name": "Bamboo_8",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-29"
               },
               "Children": [
@@ -8933,9 +8786,7 @@
               "Name": "Tree_9",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-30"
               },
               "Children": [
@@ -9104,9 +8955,7 @@
               "Name": "Tree_10",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-31"
               },
               "Children": [
@@ -9275,9 +9124,7 @@
               "Name": "Tree_11",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-32"
               },
               "Children": [
@@ -9446,9 +9293,7 @@
               "Name": "Bamboo_12",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-33"
               },
               "Children": [
@@ -9775,9 +9620,7 @@
               "Name": "Tree_13",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-34"
               },
               "Children": [
@@ -9946,9 +9789,7 @@
               "Name": "Tree_14",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-35"
               },
               "Children": [
@@ -10117,9 +9958,7 @@
               "Name": "Tree_15",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-36"
               },
               "Children": [
@@ -10288,9 +10127,7 @@
               "Name": "Bamboo_16",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-37"
               },
               "Children": [
@@ -10617,9 +10454,7 @@
               "Name": "Tree_17",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-38"
               },
               "Children": [
@@ -10788,9 +10623,7 @@
               "Name": "Tree_18",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-39"
               },
               "Children": [
@@ -10959,9 +10792,7 @@
               "Name": "Tree_19",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-40"
               },
               "Children": [
@@ -11130,9 +10961,7 @@
               "Name": "Bamboo_20",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-41"
               },
               "Children": [
@@ -11459,9 +11288,7 @@
               "Name": "Tree_21",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-42"
               },
               "Children": [
@@ -11630,9 +11457,7 @@
               "Name": "Tree_22",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-43"
               },
               "Children": [
@@ -11801,9 +11626,7 @@
               "Name": "Tree_23",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-44"
               },
               "Children": [
@@ -11972,9 +11795,7 @@
               "Name": "Bamboo_24",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-45"
               },
               "Children": [
@@ -12301,9 +12122,7 @@
               "Name": "Tree_25",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-46"
               },
               "Children": [
@@ -12472,9 +12291,7 @@
               "Name": "Tree_26",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-47"
               },
               "Children": [
@@ -12643,9 +12460,7 @@
               "Name": "Tree_27",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-48"
               },
               "Children": [
@@ -12814,9 +12629,7 @@
               "Name": "Bamboo_28",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-49"
               },
               "Children": [
@@ -13143,9 +12956,7 @@
               "Name": "Tree_29",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-50"
               },
               "Children": [
@@ -13314,9 +13125,7 @@
               "Name": "Tree_30",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-51"
               },
               "Children": [
@@ -13485,9 +13294,7 @@
               "Name": "Tree_31",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-52"
               },
               "Children": [
@@ -13656,9 +13463,7 @@
               "Name": "Bamboo_32",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-53"
               },
               "Children": [
@@ -13985,9 +13790,7 @@
               "Name": "Tree_33",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-54"
               },
               "Children": [
@@ -14156,9 +13959,7 @@
               "Name": "Tree_34",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-55"
               },
               "Children": [
@@ -14327,9 +14128,7 @@
               "Name": "Bush_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-56"
               },
               "Children": [
@@ -14437,9 +14236,7 @@
               "Name": "Bush_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-57"
               },
               "Children": [
@@ -14547,9 +14344,7 @@
               "Name": "Bush_3",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-58"
               },
               "Children": [
@@ -14657,9 +14452,7 @@
               "Name": "Bush_4",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-59"
               },
               "Children": [
@@ -14767,9 +14560,7 @@
               "Name": "Bush_5",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-60"
               },
               "Children": [
@@ -14877,9 +14668,7 @@
               "Name": "Bush_6",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-61"
               },
               "Children": [
@@ -14987,9 +14776,7 @@
               "Name": "Bush_7",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-62"
               },
               "Children": [
@@ -15097,9 +14884,7 @@
               "Name": "Bush_8",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-63"
               },
               "Children": [
@@ -15207,9 +14992,7 @@
               "Name": "Bush_9",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-64"
               },
               "Children": [
@@ -15317,9 +15100,7 @@
               "Name": "Bush_10",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-65"
               },
               "Children": [
@@ -15427,9 +15208,7 @@
               "Name": "Bush_11",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-66"
               },
               "Children": [
@@ -15537,9 +15316,7 @@
               "Name": "Bush_12",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-67"
               },
               "Children": [
@@ -15647,9 +15424,7 @@
               "Name": "Bush_13",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-68"
               },
               "Children": [
@@ -15757,9 +15532,7 @@
               "Name": "Bush_14",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-69"
               },
               "Children": [
@@ -15867,9 +15640,7 @@
               "Name": "Bush_15",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-70"
               },
               "Children": [
@@ -15977,9 +15748,7 @@
               "Name": "Bush_16",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-71"
               },
               "Children": [
@@ -16087,9 +15856,7 @@
               "Name": "Bush_17",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-72"
               },
               "Children": [
@@ -16197,9 +15964,7 @@
               "Name": "Bush_18",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Leaves_1-73"
               },
               "Children": [
@@ -16517,9 +16282,7 @@
                 "Transparency": 1
               },
               "Attributes": {
-                "Tags": [
-                  "MapBoundary"
-                ],
+                "Tags": "MapBoundary",
                 "R_Color": "228,226,216"
               }
             },
@@ -16552,9 +16315,7 @@
                 "Transparency": 1
               },
               "Attributes": {
-                "Tags": [
-                  "MapBoundary"
-                ],
+                "Tags": "MapBoundary",
                 "R_Color": "228,226,216"
               }
             },
@@ -16587,9 +16348,7 @@
                 "Transparency": 1
               },
               "Attributes": {
-                "Tags": [
-                  "MapBoundary"
-                ],
+                "Tags": "MapBoundary",
                 "R_Color": "228,226,216"
               }
             },
@@ -16622,9 +16381,7 @@
                 "Transparency": 1
               },
               "Attributes": {
-                "Tags": [
-                  "MapBoundary"
-                ],
+                "Tags": "MapBoundary",
                 "R_Color": "228,226,216"
               }
             }
@@ -16661,9 +16418,7 @@
             "CanQuery": false
           },
           "Attributes": {
-            "Tags": [
-              "AmbientFX"
-            ],
+            "Tags": "AmbientFX",
             "R_Color": "228,226,216"
           },
           "Children": [
@@ -16691,9 +16446,7 @@
           "className": "Folder",
           "Name": "AmbushClearing",
           "Attributes": {
-            "Tags": [
-              "AmbushClearing"
-            ]
+            "Tags": "AmbushClearing"
           },
           "Children": [
             {
@@ -16701,9 +16454,7 @@
               "Name": "Ground",
               "Attributes": {
                 "AnchorMode": "Static",
-                "Tags": [
-                  "SurfaceGround"
-                ],
+                "Tags": "SurfaceGround",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Ground_W-74"
               },
               "Children": [
@@ -16839,9 +16590,7 @@
               "Name": "BambooWall_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-75"
               },
               "Children": [
@@ -17168,9 +16917,7 @@
               "Name": "BambooWall_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-76"
               },
               "Children": [
@@ -17497,9 +17244,7 @@
               "Name": "BambooWall_3",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-77"
               },
               "Children": [
@@ -17826,9 +17571,7 @@
               "Name": "BambooWall_4",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-78"
               },
               "Children": [
@@ -18155,9 +17898,7 @@
               "Name": "BambooWall_5",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-79"
               },
               "Children": [
@@ -18484,9 +18225,7 @@
               "Name": "BambooWall_6",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-80"
               },
               "Children": [
@@ -18813,9 +18552,7 @@
               "Name": "BambooWall_7",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-81"
               },
               "Children": [
@@ -19142,9 +18879,7 @@
               "Name": "BambooWall_8",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-82"
               },
               "Children": [
@@ -19471,9 +19206,7 @@
               "Name": "BambooWall_9",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-83"
               },
               "Children": [
@@ -19800,9 +19533,7 @@
               "Name": "BambooWall_10",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-84"
               },
               "Children": [
@@ -20129,9 +19860,7 @@
               "Name": "BambooWall_11",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-85"
               },
               "Children": [
@@ -20458,9 +20187,7 @@
               "Name": "BambooWall_12",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-86"
               },
               "Children": [
@@ -20787,9 +20514,7 @@
               "Name": "BambooWall_13",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-87"
               },
               "Children": [
@@ -21116,9 +20841,7 @@
               "Name": "BambooWall_14",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-88"
               },
               "Children": [
@@ -21474,9 +21197,7 @@
                 "Ambush": true,
                 "Active": true,
                 "EndingLink": 5,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -21514,9 +21235,7 @@
                 "Ambush": true,
                 "Active": true,
                 "EndingLink": 5,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -21554,9 +21273,7 @@
                 "Ambush": true,
                 "Active": true,
                 "EndingLink": 5,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -21594,9 +21311,7 @@
                 "Ambush": true,
                 "Active": true,
                 "EndingLink": 5,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -21633,9 +21348,7 @@
               "Attributes": {
                 "EndingLink": 5,
                 "ScareSound": "Scare_Ending5Stinger",
-                "Tags": [
-                  "AmbushZone"
-                ],
+                "Tags": "AmbushZone",
                 "R_Color": "228,226,216"
               }
             },
@@ -21666,9 +21379,7 @@
                 "Material": "Neon"
               },
               "Attributes": {
-                "Tags": [
-                  "AmbushLight"
-                ],
+                "Tags": "AmbushLight",
                 "R_Color": "255,244,214"
               },
               "Children": [
@@ -21747,9 +21458,7 @@
                 "InnerHeight": 7,
                 "Links": "J1_Crossroad",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-89"
               },
               "Children": [
@@ -21977,9 +21686,7 @@
                 "InnerHeight": 7,
                 "Links": "N_Entry,J5_HQJunction,J2_NorthCorner,J6_SouthJunction",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-90"
               },
               "Children": [
@@ -22418,9 +22125,7 @@
                 "InnerHeight": 7,
                 "Links": "J1_Crossroad,Room_Storage",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-91"
               },
               "Children": [
@@ -22739,9 +22444,7 @@
                 "InnerHeight": 7,
                 "Links": "Room_Storage,J4_Crossroad,Room_Medbay",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-92"
               },
               "Children": [
@@ -23120,9 +22823,7 @@
                 "InnerHeight": 7,
                 "Links": "J5_HQJunction,J3_MedJunction,J7_DeepJunction,J9_SouthCorner",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-93"
               },
               "Children": [
@@ -23561,9 +23262,7 @@
                 "InnerHeight": 7,
                 "Links": "J1_Crossroad,J4_Crossroad,Room_HQ",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-94"
               },
               "Children": [
@@ -23942,9 +23641,7 @@
                 "InnerHeight": 7,
                 "Links": "J1_Crossroad,Room_HQ,Room_Torture",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-95"
               },
               "Children": [
@@ -24323,9 +24020,7 @@
                 "InnerHeight": 7,
                 "Links": "J4_Crossroad,J10_WaterGate,Room_DeepSector",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-96"
               },
               "Children": [
@@ -24704,9 +24399,7 @@
                 "InnerHeight": 7,
                 "Links": "J4_Crossroad,J10_WaterGate",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-97"
               },
               "Children": [
@@ -25025,9 +24718,7 @@
                 "InnerHeight": 7,
                 "Links": "J9_SouthCorner,J7_DeepJunction,FloodedHall",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-98"
               },
               "Children": [
@@ -25409,10 +25100,7 @@
                 "TrueExit": "East",
                 "RoomTitle": "Финальная развилка",
                 "FalseExit": "South",
-                "Tags": [
-                  "TunnelJunction",
-                  "FinalFork"
-                ],
+                "Tags": "TunnelJunction|FinalFork",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-99"
               },
               "Children": [
@@ -25851,9 +25539,7 @@
                 "InnerHeight": 7,
                 "Links": "Room_DeepSector,J11_FinalFork",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-100"
               },
               "Children": [
@@ -26500,9 +26186,7 @@
                     "Material": "Wood"
                   },
                   "Attributes": {
-                    "Tags": [
-                      "Ladder"
-                    ],
+                    "Tags": "Ladder",
                     "R_Color": "72,54,36"
                   }
                 }
@@ -26636,9 +26320,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -26788,9 +26470,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -26940,9 +26620,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.6,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "160,210,200"
                   },
                   "Children": [
@@ -26981,9 +26659,7 @@
                 "AnchorMode": "Static",
                 "To": "J1_Crossroad",
                 "From": "N_Entry",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-105"
               },
               "Children": [
@@ -27510,9 +27186,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -27545,9 +27219,7 @@
                 "AnchorMode": "Static",
                 "To": "J5_HQJunction",
                 "From": "J1_Crossroad",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-107"
               },
               "Children": [
@@ -28047,9 +27719,7 @@
                 "AnchorMode": "Static",
                 "To": "J4_Crossroad",
                 "From": "J5_HQJunction",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-108"
               },
               "Children": [
@@ -28666,9 +28336,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -28701,10 +28369,7 @@
                 "AnchorMode": "Static",
                 "To": "J2_NorthCorner",
                 "From": "J1_Crossroad",
-                "Tags": [
-                  "TunnelSection",
-                  "CrawlSection"
-                ],
+                "Tags": "TunnelSection|CrawlSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-110"
               },
               "Children": [
@@ -29134,9 +28799,7 @@
                   "Attributes": {
                     "Height": 3.2,
                     "ForceCrawl": true,
-                    "Tags": [
-                      "CrawlZone"
-                    ],
+                    "Tags": "CrawlZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -29153,9 +28816,7 @@
                 "AnchorMode": "Static",
                 "To": "Room_Storage",
                 "From": "J2_NorthCorner",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-111"
               },
               "Children": [
@@ -29565,9 +29226,7 @@
                 "AnchorMode": "Static",
                 "To": "J3_MedJunction",
                 "From": "Room_Storage",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-112"
               },
               "Children": [
@@ -29887,9 +29546,7 @@
                 "AnchorMode": "Static",
                 "To": "J4_Crossroad",
                 "From": "J3_MedJunction",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-113"
               },
               "Children": [
@@ -30416,9 +30073,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -30451,10 +30106,7 @@
                 "AnchorMode": "Static",
                 "To": "Room_Medbay",
                 "From": "J3_MedJunction",
-                "Tags": [
-                  "TunnelSection",
-                  "CrawlSection"
-                ],
+                "Tags": "TunnelSection|CrawlSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-115"
               },
               "Children": [
@@ -30884,9 +30536,7 @@
                   "Attributes": {
                     "Height": 3.2,
                     "ForceCrawl": true,
-                    "Tags": [
-                      "CrawlZone"
-                    ],
+                    "Tags": "CrawlZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -30903,9 +30553,7 @@
                 "AnchorMode": "Static",
                 "To": "J6_SouthJunction",
                 "From": "J1_Crossroad",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-116"
               },
               "Children": [
@@ -31436,10 +31084,7 @@
                 "AnchorMode": "Static",
                 "To": "Room_HQ",
                 "From": "J6_SouthJunction",
-                "Tags": [
-                  "TunnelSection",
-                  "CrawlSection"
-                ],
+                "Tags": "TunnelSection|CrawlSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-117"
               },
               "Children": [
@@ -31779,9 +31424,7 @@
                   "Attributes": {
                     "Height": 3.2,
                     "ForceCrawl": true,
-                    "Tags": [
-                      "CrawlZone"
-                    ],
+                    "Tags": "CrawlZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -31798,9 +31441,7 @@
                 "AnchorMode": "Static",
                 "To": "Room_HQ",
                 "From": "J5_HQJunction",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-118"
               },
               "Children": [
@@ -32120,9 +31761,7 @@
                 "AnchorMode": "Static",
                 "To": "Room_Torture",
                 "From": "J6_SouthJunction",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-119"
               },
               "Children": [
@@ -32473,9 +32112,7 @@
                 "AnchorMode": "Static",
                 "To": "J7_DeepJunction",
                 "From": "J4_Crossroad",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-120"
               },
               "Children": [
@@ -33065,10 +32702,7 @@
                 "AnchorMode": "Static",
                 "To": "J9_SouthCorner",
                 "From": "J4_Crossroad",
-                "Tags": [
-                  "TunnelSection",
-                  "CrawlSection"
-                ],
+                "Tags": "TunnelSection|CrawlSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-121"
               },
               "Children": [
@@ -33588,9 +33222,7 @@
                   "Attributes": {
                     "Height": 3.2,
                     "ForceCrawl": true,
-                    "Tags": [
-                      "CrawlZone"
-                    ],
+                    "Tags": "CrawlZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -33607,9 +33239,7 @@
                 "AnchorMode": "Static",
                 "To": "J10_WaterGate",
                 "From": "J9_SouthCorner",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-122"
               },
               "Children": [
@@ -34140,9 +33770,7 @@
                 "AnchorMode": "Static",
                 "To": "J10_WaterGate",
                 "From": "J7_DeepJunction",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-123"
               },
               "Children": [
@@ -34673,9 +34301,7 @@
                 "AnchorMode": "Static",
                 "To": "Room_DeepSector",
                 "From": "J7_DeepJunction",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-124"
               },
               "Children": [
@@ -35202,9 +34828,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -35237,10 +34861,7 @@
                 "AnchorMode": "Static",
                 "To": "J12_EscapeCorner",
                 "From": "Room_DeepSector",
-                "Tags": [
-                  "TunnelSection",
-                  "CrawlSection"
-                ],
+                "Tags": "TunnelSection|CrawlSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-126"
               },
               "Children": [
@@ -35850,9 +35471,7 @@
                   "Attributes": {
                     "Height": 3.2,
                     "ForceCrawl": true,
-                    "Tags": [
-                      "CrawlZone"
-                    ],
+                    "Tags": "CrawlZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -35869,9 +35488,7 @@
                 "AnchorMode": "Static",
                 "To": "J11_FinalFork",
                 "From": "J12_EscapeCorner",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-127"
               },
               "Children": [
@@ -37008,10 +36625,7 @@
                 "AnchorMode": "Static",
                 "RoomTitle": "Штаб вьетнамцев",
                 "QuestItems": "Intel_Documents,OldPaperMap_Pickup,RitualNote_1",
-                "Tags": [
-                  "TunnelRoom",
-                  "Room_HQ"
-                ],
+                "Tags": "TunnelRoom|Room_HQ",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-128"
               },
               "Children": [
@@ -37590,9 +37204,7 @@
                   },
                   "Attributes": {
                     "RoomName": "Room_HQ",
-                    "Tags": [
-                      "RoomZone"
-                    ],
+                    "Tags": "RoomZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -37610,10 +37222,7 @@
                 "AnchorMode": "Static",
                 "RoomTitle": "Склад",
                 "QuestItems": "Explosives_C4",
-                "Tags": [
-                  "TunnelRoom",
-                  "Room_Storage"
-                ],
+                "Tags": "TunnelRoom|Room_Storage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-129"
               },
               "Children": [
@@ -38192,9 +37801,7 @@
                   },
                   "Attributes": {
                     "RoomName": "Room_Storage",
-                    "Tags": [
-                      "RoomZone"
-                    ],
+                    "Tags": "RoomZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -38212,10 +37819,7 @@
                 "AnchorMode": "Static",
                 "RoomTitle": "Медпункт",
                 "QuestItems": "RitualNote_2",
-                "Tags": [
-                  "TunnelRoom",
-                  "Room_Medbay"
-                ],
+                "Tags": "TunnelRoom|Room_Medbay",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-130"
               },
               "Children": [
@@ -38704,9 +38308,7 @@
                   },
                   "Attributes": {
                     "RoomName": "Room_Medbay",
-                    "Tags": [
-                      "RoomZone"
-                    ],
+                    "Tags": "RoomZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -38725,11 +38327,7 @@
                 "QuestItems": "RitualNote_3",
                 "RoomTitle": "Комната пыток",
                 "ScareZone": "Scare_MonsterJumpscare",
-                "Tags": [
-                  "TunnelRoom",
-                  "Room_Torture",
-                  "DeadEnd"
-                ],
+                "Tags": "TunnelRoom|Room_Torture|DeadEnd",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-131"
               },
               "Children": [
@@ -39218,9 +38816,7 @@
                   },
                   "Attributes": {
                     "RoomName": "Room_Torture",
-                    "Tags": [
-                      "RoomZone"
-                    ],
+                    "Tags": "RoomZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -39238,10 +38834,7 @@
                 "AnchorMode": "Static",
                 "RoomTitle": "Глубокий сектор",
                 "QuestItems": "Blast_Anchor",
-                "Tags": [
-                  "TunnelRoom",
-                  "Room_DeepSector"
-                ],
+                "Tags": "TunnelRoom|Room_DeepSector",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-132"
               },
               "Children": [
@@ -39820,9 +39413,7 @@
                   },
                   "Attributes": {
                     "RoomName": "Room_DeepSector",
-                    "Tags": [
-                      "RoomZone"
-                    ],
+                    "Tags": "RoomZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -39837,9 +39428,7 @@
                   "Name": "CommandTable",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Top-133"
                   },
                   "Children": [
@@ -40004,10 +39593,7 @@
                     "EndingLink": 1,
                     "ItemId": "Intel_Documents",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "QuestItem",
-                      "Pickup"
-                    ],
+                    "Tags": "QuestItem|Pickup",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Folder-134"
                   },
                   "Children": [
@@ -40131,11 +39717,7 @@
                     "TeamItem": true,
                     "ItemId": "RitualNote_1",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "RitualNote",
-                      "QuestItem"
-                    ],
+                    "Tags": "Pickup|RitualNote|QuestItem",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Sheet-135"
                   },
                   "Children": [
@@ -40260,9 +39842,7 @@
                   "Name": "Chair_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Seat-136"
                   },
                   "Children": [
@@ -40454,9 +40034,7 @@
                   "Name": "Chair_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Seat-137"
                   },
                   "Children": [
@@ -40648,9 +40226,7 @@
                   "Name": "Chair_3",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Seat-138"
                   },
                   "Children": [
@@ -40842,9 +40418,7 @@
                   "Name": "RadioTable",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Top-139"
                   },
                   "Children": [
@@ -41008,10 +40582,7 @@
                     "PlaysSound": "Amb_Whisper",
                     "RadioId": "HQ",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Radio",
-                      "Interactable"
-                    ],
+                    "Tags": "Radio|Interactable",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-140"
                   },
                   "Children": [
@@ -41232,9 +40803,7 @@
                   },
                   "Attributes": {
                     "HintExit": "East",
-                    "Tags": [
-                      "WallMapBoard"
-                    ],
+                    "Tags": "WallMapBoard",
                     "R_Color": "196,170,112"
                   },
                   "Children": [
@@ -41282,9 +40851,7 @@
                   "Name": "MapCrate",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-141"
                   },
                   "Children": [
@@ -41390,11 +40957,7 @@
                     "TeamItem": true,
                     "ItemId": "OldPaperMap",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "MapPickup",
-                      "QuestItem"
-                    ],
+                    "Tags": "Pickup|MapPickup|QuestItem",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Sheet-142"
                   },
                   "Children": [
@@ -41582,9 +41145,7 @@
                   "Name": "Bunk",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Frame-143"
                   },
                   "Children": [
@@ -41898,9 +41459,7 @@
                   "Name": "Shelf",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Side_L-144"
                   },
                   "Children": [
@@ -42305,9 +41864,7 @@
                       "Attributes": {
                         "BaseBrightness": 1.1,
                         "Flicker": true,
-                        "Tags": [
-                          "TunnelLamp"
-                        ],
+                        "Tags": "TunnelLamp",
                         "R_Color": "255,196,120"
                       },
                       "Children": [
@@ -42361,9 +41918,7 @@
                   "Attributes": {
                     "Chance": 0.5,
                     "LootType": "Battery",
-                    "Tags": [
-                      "LootSpawn"
-                    ],
+                    "Tags": "LootSpawn",
                     "R_Color": "70,150,70"
                   }
                 }
@@ -42378,9 +41933,7 @@
                   "Name": "Shelf_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Side_L-146"
                   },
                   "Children": [
@@ -42692,9 +42245,7 @@
                   "Name": "Shelf_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Side_L-147"
                   },
                   "Children": [
@@ -43036,9 +42587,7 @@
                   "Name": "Shelf_3",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Side_L-148"
                   },
                   "Children": [
@@ -43320,9 +42869,7 @@
                   "Name": "Crate_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-149"
                   },
                   "Children": [
@@ -43424,9 +42971,7 @@
                   "Name": "Crate_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-150"
                   },
                   "Children": [
@@ -43528,9 +43073,7 @@
                   "Name": "Crate_3",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-151"
                   },
                   "Children": [
@@ -43632,9 +43175,7 @@
                   "Name": "Crate_4",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-152"
                   },
                   "Children": [
@@ -43736,9 +43277,7 @@
                   "Name": "Crate_C4",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-153"
                   },
                   "Children": [
@@ -43840,9 +43379,7 @@
                   "Name": "Barrel_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-154"
                   },
                   "Children": [
@@ -43947,9 +43484,7 @@
                   "Name": "Barrel_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-155"
                   },
                   "Children": [
@@ -44057,10 +43592,7 @@
                     "EndingLink": 2,
                     "ItemId": "Explosives_C4",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "QuestItem",
-                      "Pickup"
-                    ],
+                    "Tags": "QuestItem|Pickup",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Charge_1-156"
                   },
                   "Children": [
@@ -44259,10 +43791,7 @@
                     "Amount": 2,
                     "ItemId": "Ammo",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "AmmoPickup"
-                    ],
+                    "Tags": "Pickup|AmmoPickup",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Box-157"
                   },
                   "Children": [
@@ -44449,10 +43978,7 @@
                     "Respawns": false,
                     "ItemId": "Battery",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "BatteryPickup"
-                    ],
+                    "Tags": "Pickup|BatteryPickup",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Cell_A-158"
                   },
                   "Children": [
@@ -44632,9 +44158,7 @@
                   "Attributes": {
                     "Chance": 0.35,
                     "LootType": "Ammo",
-                    "Tags": [
-                      "LootSpawn"
-                    ],
+                    "Tags": "LootSpawn",
                     "R_Color": "216,176,60"
                   }
                 },
@@ -44670,9 +44194,7 @@
                   "Attributes": {
                     "Chance": 0.35,
                     "LootType": "Ammo",
-                    "Tags": [
-                      "LootSpawn"
-                    ],
+                    "Tags": "LootSpawn",
                     "R_Color": "216,176,60"
                   }
                 },
@@ -44708,9 +44230,7 @@
                   "Attributes": {
                     "Chance": 0.5,
                     "LootType": "Battery",
-                    "Tags": [
-                      "LootSpawn"
-                    ],
+                    "Tags": "LootSpawn",
                     "R_Color": "70,150,70"
                   }
                 },
@@ -44746,9 +44266,7 @@
                   "Attributes": {
                     "Chance": 0.5,
                     "LootType": "Battery",
-                    "Tags": [
-                      "LootSpawn"
-                    ],
+                    "Tags": "LootSpawn",
                     "R_Color": "70,150,70"
                   }
                 },
@@ -44880,9 +44398,7 @@
                       "Attributes": {
                         "BaseBrightness": 0.9,
                         "Flicker": true,
-                        "Tags": [
-                          "TunnelLamp"
-                        ],
+                        "Tags": "TunnelLamp",
                         "R_Color": "255,196,120"
                       },
                       "Children": [
@@ -44915,9 +44431,7 @@
                   "Name": "Cot_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Frame-160"
                   },
                   "Children": [
@@ -45169,9 +44683,7 @@
                   "Name": "Cot_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Frame-161"
                   },
                   "Children": [
@@ -45423,9 +44935,7 @@
                   "Name": "Cot_3",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Frame-162"
                   },
                   "Children": [
@@ -45677,9 +45187,7 @@
                   "Name": "Cot_4",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Frame-163"
                   },
                   "Children": [
@@ -45931,9 +45439,7 @@
                   "Name": "SurgeryTable",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Top-164"
                   },
                   "Children": [
@@ -46157,9 +45663,7 @@
                   "Name": "MedCrate_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-165"
                   },
                   "Children": [
@@ -46323,9 +45827,7 @@
                   "Name": "MedCrate_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-166"
                   },
                   "Children": [
@@ -46489,9 +45991,7 @@
                   "Name": "MedCrate_3",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-167"
                   },
                   "Children": [
@@ -46754,11 +46254,7 @@
                     "TeamItem": true,
                     "ItemId": "RitualNote_2",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "RitualNote",
-                      "QuestItem"
-                    ],
+                    "Tags": "Pickup|RitualNote|QuestItem",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Sheet-168"
                   },
                   "Children": [
@@ -46885,10 +46381,7 @@
                     "Heal": 50,
                     "ItemId": "Medkit",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "MedkitPickup"
-                    ],
+                    "Tags": "Pickup|MedkitPickup",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Box-169"
                   },
                   "Children": [
@@ -47034,9 +46527,7 @@
                   "Attributes": {
                     "Chance": 0.6,
                     "LootType": "Battery",
-                    "Tags": [
-                      "LootSpawn"
-                    ],
+                    "Tags": "LootSpawn",
                     "R_Color": "70,150,70"
                   }
                 },
@@ -47168,9 +46659,7 @@
                       "Attributes": {
                         "BaseBrightness": 0.85,
                         "Flicker": true,
-                        "Tags": [
-                          "TunnelLamp"
-                        ],
+                        "Tags": "TunnelLamp",
                         "R_Color": "210,230,200"
                       },
                       "Children": [
@@ -47203,10 +46692,7 @@
                   "Name": "Cage_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop",
-                      "Cage"
-                    ],
+                    "Tags": "Prop|Cage",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Base-171"
                   },
                   "Children": [
@@ -47898,10 +47384,7 @@
                   "Name": "Cage_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop",
-                      "Cage"
-                    ],
+                    "Tags": "Prop|Cage",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Base-172"
                   },
                   "Children": [
@@ -48593,9 +48076,7 @@
                   "Name": "Chain_1",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "ChainPlaceholder"
-                    ],
+                    "Tags": "ChainPlaceholder",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Link_1-173"
                   },
                   "Children": [
@@ -48824,9 +48305,7 @@
                   "Name": "Chain_2",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "ChainPlaceholder"
-                    ],
+                    "Tags": "ChainPlaceholder",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Link_1-174"
                   },
                   "Children": [
@@ -49055,9 +48534,7 @@
                   "Name": "Chain_3",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "ChainPlaceholder"
-                    ],
+                    "Tags": "ChainPlaceholder",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Link_1-175"
                   },
                   "Children": [
@@ -49286,9 +48763,7 @@
                   "Name": "Chain_4",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "ChainPlaceholder"
-                    ],
+                    "Tags": "ChainPlaceholder",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Link_1-176"
                   },
                   "Children": [
@@ -49517,9 +48992,7 @@
                   "Name": "TortureChair",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Seat-177"
                   },
                   "Children": [
@@ -49773,9 +49246,7 @@
                   "Name": "ToolTable",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Prop"
-                    ],
+                    "Tags": "Prop",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Top-178"
                   },
                   "Children": [
@@ -50162,11 +49633,7 @@
                     "TeamItem": true,
                     "ItemId": "RitualNote_3",
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "Pickup",
-                      "RitualNote",
-                      "QuestItem"
-                    ],
+                    "Tags": "Pickup|RitualNote|QuestItem",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Sheet-179"
                   },
                   "Children": [
@@ -50414,9 +49881,7 @@
                       "Attributes": {
                         "BaseBrightness": 0.7,
                         "Flicker": true,
-                        "Tags": [
-                          "TunnelLamp"
-                        ],
+                        "Tags": "TunnelLamp",
                         "R_Color": "255,80,60"
                       },
                       "Children": [
@@ -50449,9 +49914,7 @@
                   "Name": "SupportPillar",
                   "Attributes": {
                     "AnchorMode": "Prop",
-                    "Tags": [
-                      "SupportPillar"
-                    ],
+                    "Tags": "SupportPillar",
                     "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Core-181"
                   },
                   "Children": [
@@ -50699,10 +50162,7 @@
                         "Planted": false,
                         "EndingLink": 2,
                         "Timer": 45,
-                        "Tags": [
-                          "BlastAnchor",
-                          "QuestTarget"
-                        ],
+                        "Tags": "BlastAnchor|QuestTarget",
                         "R_Color": "216,176,60"
                       },
                       "Children": [
@@ -51283,9 +50743,7 @@
                   "Attributes": {
                     "OpensOnC4": true,
                     "LeadsTo": "J12_EscapeCorner",
-                    "Tags": [
-                      "C4EscapeDoor"
-                    ],
+                    "Tags": "C4EscapeDoor",
                     "R_Color": "72,54,36"
                   }
                 },
@@ -51546,9 +51004,7 @@
                       "Attributes": {
                         "BaseBrightness": 0.6,
                         "Flicker": true,
-                        "Tags": [
-                          "TunnelLamp"
-                        ],
+                        "Tags": "TunnelLamp",
                         "R_Color": "255,196,120"
                       },
                       "Children": [
@@ -51589,9 +51045,7 @@
                 "AnchorMode": "Static",
                 "To": "N_ExitTrue",
                 "From": "J11_FinalFork",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-183"
               },
               "Children": [
@@ -52091,9 +51545,7 @@
                 "AnchorMode": "Static",
                 "To": "N_ExitFalse",
                 "From": "J11_FinalFork",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-184"
               },
               "Children": [
@@ -52710,9 +52162,7 @@
                   "Attributes": {
                     "BaseBrightness": 0.8,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -52744,9 +52194,7 @@
                 "InnerHeight": 7,
                 "Links": "J11_FinalFork",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-186"
               },
               "Children": [
@@ -52974,9 +52422,7 @@
                 "InnerHeight": 7,
                 "Links": "J11_FinalFork",
                 "AnchorMode": "Static",
-                "Tags": [
-                  "TunnelJunction"
-                ],
+                "Tags": "TunnelJunction",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-187"
               },
               "Children": [
@@ -53532,9 +52978,7 @@
                     "Material": "Wood"
                   },
                   "Attributes": {
-                    "Tags": [
-                      "Ladder"
-                    ],
+                    "Tags": "Ladder",
                     "R_Color": "72,54,36"
                   }
                 }
@@ -53878,9 +53322,7 @@
                     "Material": "Wood"
                   },
                   "Attributes": {
-                    "Tags": [
-                      "Ladder"
-                    ],
+                    "Tags": "Ladder",
                     "R_Color": "72,54,36"
                   }
                 }
@@ -53914,9 +53356,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "Tags": [
-                  "ForkSign"
-                ],
+                "Tags": "ForkSign",
                 "R_Color": "150,122,82"
               },
               "Children": [
@@ -53987,9 +53427,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "Tags": [
-                  "ForkSign"
-                ],
+                "Tags": "ForkSign",
                 "R_Color": "72,54,36"
               },
               "Children": [
@@ -54067,9 +53505,7 @@
                 "EndingIds": "1,4",
                 "ShownOnOldMap": true,
                 "ExitType": "True",
-                "Tags": [
-                  "ExitTrigger"
-                ],
+                "Tags": "ExitTrigger",
                 "R_Color": "228,226,216"
               }
             },
@@ -54108,9 +53544,7 @@
                 "EndingIds": "5",
                 "ScareSound": "Scare_Ending5Stinger",
                 "ExitType": "False",
-                "Tags": [
-                  "ExitTrigger"
-                ],
+                "Tags": "ExitTrigger",
                 "R_Color": "228,226,216"
               }
             },
@@ -54242,9 +53676,7 @@
                   "Attributes": {
                     "BaseBrightness": 1.1,
                     "Flicker": true,
-                    "Tags": [
-                      "TunnelLamp"
-                    ],
+                    "Tags": "TunnelLamp",
                     "R_Color": "255,196,120"
                   },
                   "Children": [
@@ -54326,9 +53758,7 @@
                 "AnchorMode": "Static",
                 "To": "FloodedHall",
                 "From": "J10_WaterGate",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-191"
               },
               "Children": [
@@ -54468,9 +53898,7 @@
                 "AnchorMode": "Static",
                 "To": "J11_FinalFork",
                 "From": "FloodedHall",
-                "Tags": [
-                  "TunnelSection"
-                ],
+                "Tags": "TunnelSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-192"
               },
               "Children": [
@@ -54610,10 +54038,7 @@
                 "AnchorMode": "Static",
                 "To": "SecretAltarRoom",
                 "From": "FloodedHall",
-                "Tags": [
-                  "TunnelSection",
-                  "CrawlSection"
-                ],
+                "Tags": "TunnelSection|CrawlSection",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor_1-193"
               },
               "Children": [
@@ -55043,9 +54468,7 @@
                   "Attributes": {
                     "Height": 3.2,
                     "ForceCrawl": true,
-                    "Tags": [
-                      "CrawlZone"
-                    ],
+                    "Tags": "CrawlZone",
                     "R_Color": "228,226,216"
                   }
                 }
@@ -55066,10 +54489,7 @@
             "WaterSurfaceY": -38,
             "RoomTitle": "Затопленный зал",
             "HasAirPocket": true,
-            "Tags": [
-              "TunnelRoom",
-              "FloodedHall"
-            ],
+            "Tags": "TunnelRoom|FloodedHall",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-194"
           },
           "Children": [
@@ -55437,9 +54857,7 @@
               },
               "Attributes": {
                 "RoomName": "FloodedHall",
-                "Tags": [
-                  "RoomZone"
-                ],
+                "Tags": "RoomZone",
                 "R_Color": "228,226,216"
               }
             }
@@ -55458,10 +54876,7 @@
             "QuestItems": "CursedHeart",
             "RoomTitle": "Тайный алтарь",
             "Hidden": true,
-            "Tags": [
-              "TunnelRoom",
-              "SecretAltarRoom"
-            ],
+            "Tags": "TunnelRoom|SecretAltarRoom",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Floor-195"
           },
           "Children": [
@@ -55920,9 +55335,7 @@
               },
               "Attributes": {
                 "RoomName": "SecretAltarRoom",
-                "Tags": [
-                  "RoomZone"
-                ],
+                "Tags": "RoomZone",
                 "R_Color": "228,226,216"
               }
             }
@@ -56006,9 +55419,7 @@
           "Name": "AirPocket",
           "Attributes": {
             "AnchorMode": "Static",
-            "Tags": [
-              "AirPocketModel"
-            ],
+            "Tags": "AirPocketModel",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Pocket_Wall_W-197"
           },
           "Children": [
@@ -56352,9 +55763,7 @@
               "Attributes": {
                 "OxygenRefill": true,
                 "RefillPerSecond": 30,
-                "Tags": [
-                  "AirPocket"
-                ],
+                "Tags": "AirPocket",
                 "R_Color": "228,226,216"
               }
             }
@@ -56488,9 +55897,7 @@
               "Attributes": {
                 "BaseBrightness": 0.5,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "170,220,200"
               },
               "Children": [
@@ -56550,9 +55957,7 @@
                 "SurfaceY": -38,
                 "FloorY": -46,
                 "DrainsOxygen": true,
-                "Tags": [
-                  "WaterVolume"
-                ],
+                "Tags": "WaterVolume",
                 "R_Color": "228,226,216"
               }
             },
@@ -56590,9 +55995,7 @@
                 "SurfaceY": -38,
                 "FloorY": -46,
                 "DrainsOxygen": true,
-                "Tags": [
-                  "WaterVolume"
-                ],
+                "Tags": "WaterVolume",
                 "R_Color": "228,226,216"
               }
             },
@@ -56630,9 +56033,7 @@
                 "SurfaceY": -38,
                 "FloorY": -46,
                 "DrainsOxygen": true,
-                "Tags": [
-                  "WaterVolume"
-                ],
+                "Tags": "WaterVolume",
                 "R_Color": "228,226,216"
               }
             },
@@ -56670,9 +56071,7 @@
                 "SurfaceY": -38,
                 "FloorY": -46,
                 "DrainsOxygen": true,
-                "Tags": [
-                  "WaterVolume"
-                ],
+                "Tags": "WaterVolume",
                 "R_Color": "228,226,216"
               }
             }
@@ -56687,9 +56086,7 @@
               "Name": "SunkenCrate_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-199"
               },
               "Children": [
@@ -56791,9 +56188,7 @@
               "Name": "SunkenCrate_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Prop"
-                ],
+                "Tags": "Prop",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-200"
               },
               "Children": [
@@ -57409,9 +56804,7 @@
               },
               "Attributes": {
                 "ScareLink": "Scare_UnderwaterGhost",
-                "Tags": [
-                  "GhostSpawn"
-                ],
+                "Tags": "GhostSpawn",
                 "R_Color": "228,226,216"
               }
             }
@@ -57448,10 +56841,7 @@
             "Breakable": true,
             "HintNote": 3,
             "HitsToBreak": 1,
-            "Tags": [
-              "SecretDoor",
-              "Shootable"
-            ],
+            "Tags": "SecretDoor|Shootable",
             "R_Color": "54,44,32"
           }
         },
@@ -57464,9 +56854,7 @@
               "Name": "Altar",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Altar"
-                ],
+                "Tags": "Altar",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Base-201"
               },
               "Children": [
@@ -57603,11 +56991,7 @@
                 "PulsePeriod": 1.1,
                 "Destroyed": false,
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "CursedHeart",
-                  "QuestTarget",
-                  "Shootable"
-                ],
+                "Tags": "CursedHeart|QuestTarget|Shootable",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-HeartCore-202"
               },
               "Children": [
@@ -57781,9 +57165,7 @@
                     "Transparency": 1
                   },
                   "Attributes": {
-                    "Tags": [
-                      "ShootableHitbox"
-                    ],
+                    "Tags": "ShootableHitbox",
                     "R_Color": "170,36,30"
                   }
                 }
@@ -58040,9 +57422,7 @@
               "Attributes": {
                 "BaseBrightness": 0.7,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "255,170,70"
               },
               "Children": [
@@ -58125,9 +57505,7 @@
               "Attributes": {
                 "BaseBrightness": 0.7,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "255,170,70"
               },
               "Children": [
@@ -58210,9 +57588,7 @@
               "Attributes": {
                 "BaseBrightness": 0.7,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "255,170,70"
               },
               "Children": [
@@ -58295,9 +57671,7 @@
               "Attributes": {
                 "BaseBrightness": 0.7,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "255,170,70"
               },
               "Children": [
@@ -58380,9 +57754,7 @@
               "Attributes": {
                 "BaseBrightness": 0.7,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "255,170,70"
               },
               "Children": [
@@ -58465,9 +57837,7 @@
               "Attributes": {
                 "BaseBrightness": 0.7,
                 "Flicker": true,
-                "Tags": [
-                  "TunnelLamp"
-                ],
+                "Tags": "TunnelLamp",
                 "R_Color": "255,170,70"
               },
               "Children": [
@@ -58733,9 +58103,7 @@
           "Name": "Ground",
           "Attributes": {
             "AnchorMode": "Static",
-            "Tags": [
-              "SurfaceGround"
-            ],
+            "Tags": "SurfaceGround",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Ground_E-203"
           },
           "Children": [
@@ -58844,9 +58212,7 @@
               "Name": "Tree_1",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-204"
               },
               "Children": [
@@ -59015,9 +58381,7 @@
               "Name": "Tree_2",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-205"
               },
               "Children": [
@@ -59186,9 +58550,7 @@
               "Name": "Tree_3",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-206"
               },
               "Children": [
@@ -59357,9 +58719,7 @@
               "Name": "Bamboo_4",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-207"
               },
               "Children": [
@@ -59686,9 +59046,7 @@
               "Name": "Tree_5",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-208"
               },
               "Children": [
@@ -59857,9 +59215,7 @@
               "Name": "Tree_6",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-209"
               },
               "Children": [
@@ -60028,9 +59384,7 @@
               "Name": "Tree_7",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-210"
               },
               "Children": [
@@ -60199,9 +59553,7 @@
               "Name": "Bamboo_8",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-211"
               },
               "Children": [
@@ -60528,9 +59880,7 @@
               "Name": "Tree_9",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-212"
               },
               "Children": [
@@ -60699,9 +60049,7 @@
               "Name": "Tree_10",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-213"
               },
               "Children": [
@@ -60870,9 +60218,7 @@
               "Name": "Tree_13",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-214"
               },
               "Children": [
@@ -61041,9 +60387,7 @@
               "Name": "Tree_14",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-215"
               },
               "Children": [
@@ -61212,9 +60556,7 @@
               "Name": "Tree_15",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-216"
               },
               "Children": [
@@ -61383,9 +60725,7 @@
               "Name": "Bamboo_16",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-217"
               },
               "Children": [
@@ -61712,9 +61052,7 @@
               "Name": "Tree_17",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-218"
               },
               "Children": [
@@ -61883,9 +61221,7 @@
               "Name": "Tree_18",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-219"
               },
               "Children": [
@@ -62054,9 +61390,7 @@
               "Name": "Tree_19",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-220"
               },
               "Children": [
@@ -62225,9 +61559,7 @@
               "Name": "Bamboo_20",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-221"
               },
               "Children": [
@@ -62554,9 +61886,7 @@
               "Name": "Tree_21",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-222"
               },
               "Children": [
@@ -62725,9 +62055,7 @@
               "Name": "Tree_22",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-223"
               },
               "Children": [
@@ -62896,9 +62224,7 @@
               "Name": "Tree_23",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Trunk-224"
               },
               "Children": [
@@ -63067,9 +62393,7 @@
               "Name": "Bamboo_24",
               "Attributes": {
                 "AnchorMode": "Prop",
-                "Tags": [
-                  "Foliage"
-                ],
+                "Tags": "Foliage",
                 "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stalk_1-225"
               },
               "Children": [
@@ -63424,9 +62748,7 @@
             "CanQuery": false
           },
           "Attributes": {
-            "Tags": [
-              "ExtractionZone"
-            ],
+            "Tags": "ExtractionZone",
             "R_Color": "228,226,216"
           }
         },
@@ -63459,9 +62781,7 @@
             "Shape": "Cylinder"
           },
           "Attributes": {
-            "Tags": [
-              "LandingZone"
-            ],
+            "Tags": "LandingZone",
             "R_Color": "170,150,110"
           }
         },
@@ -63470,9 +62790,7 @@
           "Name": "RadioCrate",
           "Attributes": {
             "AnchorMode": "Prop",
-            "Tags": [
-              "Prop"
-            ],
+            "Tags": "Prop",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-226"
           },
           "Children": [
@@ -63578,10 +62896,7 @@
             "EndingLink": 1,
             "Called": false,
             "AnchorMode": "Prop",
-            "Tags": [
-              "ExtractionRadio",
-              "QuestTarget"
-            ],
+            "Tags": "ExtractionRadio|QuestTarget",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-227"
           },
           "Children": [
@@ -63775,9 +63090,7 @@
           "Attributes": {
             "Color": "Purple",
             "Active": false,
-            "Tags": [
-              "SmokeZone"
-            ],
+            "Tags": "SmokeZone",
             "R_Color": "150,70,170"
           },
           "Children": [
@@ -63842,9 +63155,7 @@
             "Capacity": 4,
             "ArrivalTime": 30,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Helicopter"
-            ],
+            "Tags": "Helicopter",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-CabinFloor-228"
           },
           "Children": [
@@ -64238,9 +63549,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "Tags": [
-                  "TailRotor"
-                ],
+                "Tags": "TailRotor",
                 "R_Color": "22,22,22"
               }
             },
@@ -64304,9 +63613,7 @@
               },
               "Attributes": {
                 "SpinSpeed": 14,
-                "Tags": [
-                  "MainRotor"
-                ],
+                "Tags": "MainRotor",
                 "R_Color": "22,22,22"
               }
             },
@@ -64578,9 +63885,7 @@
               },
               "Attributes": {
                 "IsPilotSeat": true,
-                "Tags": [
-                  "HeliSeat"
-                ],
+                "Tags": "HeliSeat",
                 "R_Color": "142,132,112"
               }
             },
@@ -64612,9 +63917,7 @@
               },
               "Attributes": {
                 "IsPilotSeat": true,
-                "Tags": [
-                  "HeliSeat"
-                ],
+                "Tags": "HeliSeat",
                 "R_Color": "142,132,112"
               }
             },
@@ -64646,9 +63949,7 @@
               },
               "Attributes": {
                 "IsPilotSeat": false,
-                "Tags": [
-                  "HeliSeat"
-                ],
+                "Tags": "HeliSeat",
                 "R_Color": "142,132,112"
               }
             },
@@ -64680,9 +63981,7 @@
               },
               "Attributes": {
                 "IsPilotSeat": false,
-                "Tags": [
-                  "HeliSeat"
-                ],
+                "Tags": "HeliSeat",
                 "R_Color": "142,132,112"
               }
             },
@@ -64714,9 +64013,7 @@
               },
               "Attributes": {
                 "IsPilotSeat": false,
-                "Tags": [
-                  "HeliSeat"
-                ],
+                "Tags": "HeliSeat",
                 "R_Color": "142,132,112"
               }
             },
@@ -64748,9 +64045,7 @@
               },
               "Attributes": {
                 "IsPilotSeat": false,
-                "Tags": [
-                  "HeliSeat"
-                ],
+                "Tags": "HeliSeat",
                 "R_Color": "142,132,112"
               }
             },
@@ -64783,10 +64078,7 @@
               "Attributes": {
                 "EndingLink": 4,
                 "RequiresTeammatesBelow": true,
-                "Tags": [
-                  "BetrayalButton",
-                  "QuestTarget"
-                ],
+                "Tags": "BetrayalButton|QuestTarget",
                 "R_Color": "170,36,30"
               },
               "Children": [
@@ -64838,9 +64130,7 @@
               "Attributes": {
                 "Capacity": 4,
                 "EndingLink": 1,
-                "Tags": [
-                  "HeliBoardZone"
-                ],
+                "Tags": "HeliBoardZone",
                 "R_Color": "228,226,216"
               }
             },
@@ -64900,9 +64190,7 @@
           "Name": "SupplyCrate_1",
           "Attributes": {
             "AnchorMode": "Prop",
-            "Tags": [
-              "Prop"
-            ],
+            "Tags": "Prop",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-229"
           },
           "Children": [
@@ -65004,9 +64292,7 @@
           "Name": "SupplyCrate_2",
           "Attributes": {
             "AnchorMode": "Prop",
-            "Tags": [
-              "Prop"
-            ],
+            "Tags": "Prop",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-230"
           },
           "Children": [
@@ -65108,9 +64394,7 @@
           "Name": "FuelBarrel",
           "Attributes": {
             "AnchorMode": "Prop",
-            "Tags": [
-              "Prop"
-            ],
+            "Tags": "Prop",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-231"
           },
           "Children": [
@@ -65241,9 +64525,7 @@
           "Attributes": {
             "BaseBrightness": 1.3,
             "Flicker": true,
-            "Tags": [
-              "TunnelLamp"
-            ],
+            "Tags": "TunnelLamp",
             "R_Color": "255,60,40"
           },
           "Children": [
@@ -65282,10 +64564,7 @@
             "Defused": false,
             "Damage": 80,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Trap",
-              "Trap_Tripwire"
-            ],
+            "Tags": "Trap|Trap_Tripwire",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stake_L-232"
           },
           "Children": [
@@ -65380,9 +64659,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "Tags": [
-                  "Tripwire"
-                ],
+                "Tags": "Tripwire",
                 "R_Color": "150,126,84"
               }
             },
@@ -65414,9 +64691,7 @@
                 "Shape": "Ball"
               },
               "Attributes": {
-                "Tags": [
-                  "DefusePoint"
-                ],
+                "Tags": "DefusePoint",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -65528,9 +64803,7 @@
               },
               "Attributes": {
                 "TrapType": "Tripwire",
-                "Tags": [
-                  "TrapTrigger"
-                ],
+                "Tags": "TrapTrigger",
                 "R_Color": "228,226,216"
               }
             },
@@ -65568,9 +64841,7 @@
               "Attributes": {
                 "Damage": 80,
                 "Radius": 10,
-                "Tags": [
-                  "BlastZone"
-                ],
+                "Tags": "BlastZone",
                 "R_Color": "170,36,30"
               }
             }
@@ -65586,10 +64857,7 @@
             "Defused": false,
             "Damage": 80,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Trap",
-              "Trap_Tripwire"
-            ],
+            "Tags": "Trap|Trap_Tripwire",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Stake_L-233"
           },
           "Children": [
@@ -65684,9 +64952,7 @@
                 "CanCollide": false
               },
               "Attributes": {
-                "Tags": [
-                  "Tripwire"
-                ],
+                "Tags": "Tripwire",
                 "R_Color": "150,126,84"
               }
             },
@@ -65718,9 +64984,7 @@
                 "Shape": "Ball"
               },
               "Attributes": {
-                "Tags": [
-                  "DefusePoint"
-                ],
+                "Tags": "DefusePoint",
                 "R_Color": "58,62,40"
               },
               "Children": [
@@ -65832,9 +65096,7 @@
               },
               "Attributes": {
                 "TrapType": "Tripwire",
-                "Tags": [
-                  "TrapTrigger"
-                ],
+                "Tags": "TrapTrigger",
                 "R_Color": "228,226,216"
               }
             },
@@ -65872,9 +65134,7 @@
               "Attributes": {
                 "Damage": 80,
                 "Radius": 10,
-                "Tags": [
-                  "BlastZone"
-                ],
+                "Tags": "BlastZone",
                 "R_Color": "170,36,30"
               }
             }
@@ -65889,10 +65149,7 @@
             "Armed": true,
             "Damage": 60,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Trap",
-              "Trap_PunjiPit"
-            ],
+            "Tags": "Trap|Trap_PunjiPit",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Pit_Bottom-234"
           },
           "Children": [
@@ -66074,9 +65331,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66107,9 +65362,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66140,9 +65393,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66173,9 +65424,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66206,9 +65455,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66239,9 +65486,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66272,9 +65517,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66305,9 +65548,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66338,9 +65579,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66371,9 +65610,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66404,9 +65641,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66437,9 +65672,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66470,9 +65703,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66503,9 +65734,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66536,9 +65765,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66569,9 +65796,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66602,9 +65827,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66635,9 +65858,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66668,9 +65889,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66701,9 +65920,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66734,9 +65951,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66767,9 +65982,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66800,9 +66013,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66833,9 +66044,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66866,9 +66075,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -66901,9 +66108,7 @@
               "Attributes": {
                 "Fragile": true,
                 "BreakDelay": 0.15,
-                "Tags": [
-                  "TrapLid"
-                ],
+                "Tags": "TrapLid",
                 "R_Color": "84,64,44"
               }
             },
@@ -67032,9 +66237,7 @@
               },
               "Attributes": {
                 "TrapType": "PunjiPit",
-                "Tags": [
-                  "TrapTrigger"
-                ],
+                "Tags": "TrapTrigger",
                 "R_Color": "228,226,216"
               }
             },
@@ -67071,9 +66274,7 @@
               "Attributes": {
                 "Bleed": true,
                 "Damage": 60,
-                "Tags": [
-                  "DamageZone"
-                ],
+                "Tags": "DamageZone",
                 "R_Color": "228,226,216"
               }
             },
@@ -67108,9 +66309,7 @@
                 "CanQuery": false
               },
               "Attributes": {
-                "Tags": [
-                  "RescuePoint"
-                ],
+                "Tags": "RescuePoint",
                 "R_Color": "228,226,216"
               },
               "Children": [
@@ -67141,10 +66340,7 @@
             "Armed": true,
             "Damage": 25,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Trap",
-              "Trap_SpiderHole"
-            ],
+            "Tags": "Trap|Trap_SpiderHole",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Pit_Bottom-235"
           },
           "Children": [
@@ -67326,9 +66522,7 @@
                 "Material": "Mud"
               },
               "Attributes": {
-                "Tags": [
-                  "SpiderHoleLid"
-                ],
+                "Tags": "SpiderHoleLid",
                 "R_Color": "84,64,44"
               }
             },
@@ -67396,9 +66590,7 @@
                 "HingeAxis": "X",
                 "OpenAngle": 100,
                 "OpenTime": 0.12,
-                "Tags": [
-                  "HingeTarget"
-                ],
+                "Tags": "HingeTarget",
                 "R_Color": "228,226,216"
               },
               "Children": [
@@ -67439,10 +66631,7 @@
               "Attributes": {
                 "EnemyType": "NPC_Vietcong",
                 "Ambush": true,
-                "Tags": [
-                  "EnemySpawn",
-                  "AmbushSpawn"
-                ],
+                "Tags": "EnemySpawn|AmbushSpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -67478,9 +66667,7 @@
               },
               "Attributes": {
                 "TrapType": "SpiderHole",
-                "Tags": [
-                  "TrapTrigger"
-                ],
+                "Tags": "TrapTrigger",
                 "R_Color": "228,226,216"
               }
             }
@@ -67495,10 +66682,7 @@
             "Armed": true,
             "Damage": 25,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Trap",
-              "Trap_SpiderHole"
-            ],
+            "Tags": "Trap|Trap_SpiderHole",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Pit_Bottom-236"
           },
           "Children": [
@@ -67680,9 +66864,7 @@
                 "Material": "Mud"
               },
               "Attributes": {
-                "Tags": [
-                  "SpiderHoleLid"
-                ],
+                "Tags": "SpiderHoleLid",
                 "R_Color": "84,64,44"
               }
             },
@@ -67750,9 +66932,7 @@
                 "HingeAxis": "X",
                 "OpenAngle": 100,
                 "OpenTime": 0.12,
-                "Tags": [
-                  "HingeTarget"
-                ],
+                "Tags": "HingeTarget",
                 "R_Color": "228,226,216"
               },
               "Children": [
@@ -67793,10 +66973,7 @@
               "Attributes": {
                 "EnemyType": "NPC_Vietcong",
                 "Ambush": true,
-                "Tags": [
-                  "EnemySpawn",
-                  "AmbushSpawn"
-                ],
+                "Tags": "EnemySpawn|AmbushSpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -67832,9 +67009,7 @@
               },
               "Attributes": {
                 "TrapType": "SpiderHole",
-                "Tags": [
-                  "TrapTrigger"
-                ],
+                "Tags": "TrapTrigger",
                 "R_Color": "228,226,216"
               }
             }
@@ -67849,10 +67024,7 @@
             "Armed": true,
             "Damage": 60,
             "AnchorMode": "Prop",
-            "Tags": [
-              "Trap",
-              "Trap_PunjiPit"
-            ],
+            "Tags": "Trap|Trap_PunjiPit",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Pit_Bottom-237"
           },
           "Children": [
@@ -68034,9 +67206,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68067,9 +67237,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68100,9 +67268,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68133,9 +67299,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68166,9 +67330,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68199,9 +67361,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68232,9 +67392,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68265,9 +67423,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68298,9 +67454,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68331,9 +67485,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68364,9 +67516,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68397,9 +67547,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68430,9 +67578,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68463,9 +67609,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68496,9 +67640,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68529,9 +67671,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68562,9 +67702,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68595,9 +67733,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68628,9 +67764,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68661,9 +67795,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68694,9 +67826,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68727,9 +67857,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68760,9 +67888,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68793,9 +67919,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68826,9 +67950,7 @@
                 "Material": "Wood"
               },
               "Attributes": {
-                "Tags": [
-                  "PunjiSpike"
-                ],
+                "Tags": "PunjiSpike",
                 "R_Color": "156,146,84"
               }
             },
@@ -68861,9 +67983,7 @@
               "Attributes": {
                 "Fragile": true,
                 "BreakDelay": 0.15,
-                "Tags": [
-                  "TrapLid"
-                ],
+                "Tags": "TrapLid",
                 "R_Color": "84,64,44"
               }
             },
@@ -68992,9 +68112,7 @@
               },
               "Attributes": {
                 "TrapType": "PunjiPit",
-                "Tags": [
-                  "TrapTrigger"
-                ],
+                "Tags": "TrapTrigger",
                 "R_Color": "228,226,216"
               }
             },
@@ -69031,9 +68149,7 @@
               "Attributes": {
                 "Bleed": true,
                 "Damage": 60,
-                "Tags": [
-                  "DamageZone"
-                ],
+                "Tags": "DamageZone",
                 "R_Color": "228,226,216"
               }
             },
@@ -69068,9 +68184,7 @@
                 "CanQuery": false
               },
               "Attributes": {
-                "Tags": [
-                  "RescuePoint"
-                ],
+                "Tags": "RescuePoint",
                 "R_Color": "228,226,216"
               },
               "Children": [
@@ -69140,9 +68254,7 @@
             "OneShot": false,
             "Cooldown": 120,
             "SpawnPoint": "Monster_Spawn_Torture",
-            "Tags": [
-              "ScareTrigger"
-            ],
+            "Tags": "ScareTrigger",
             "R_Color": "200,40,40"
           }
         },
@@ -69187,9 +68299,7 @@
             "OneShot": false,
             "Cooldown": 90,
             "Figure": "HallucinationFigure",
-            "Tags": [
-              "ScareTrigger"
-            ],
+            "Tags": "ScareTrigger",
             "R_Color": "150,80,200"
           }
         },
@@ -69200,9 +68310,7 @@
             "VanishOnFlashlight": true,
             "VisibleByDefault": false,
             "AnchorMode": "Prop",
-            "Tags": [
-              "HallucinationFigure"
-            ],
+            "Tags": "HallucinationFigure",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Body-238"
           },
           "Children": [
@@ -69378,9 +68486,7 @@
             "OneShot": true,
             "Cooldown": 0,
             "SpawnPoint": "Scare3_AmbushSpawn",
-            "Tags": [
-              "ScareTrigger"
-            ],
+            "Tags": "ScareTrigger",
             "R_Color": "220,140,40"
           }
         },
@@ -69417,9 +68523,7 @@
             "EnemyType": "NPC_Vietcong",
             "Ambush": true,
             "Active": false,
-            "Tags": [
-              "EnemySpawn"
-            ],
+            "Tags": "EnemySpawn",
             "R_Color": "170,36,30"
           }
         },
@@ -69463,9 +68567,7 @@
             "OneShot": false,
             "Cooldown": 60,
             "OxygenThreshold": 0.3,
-            "Tags": [
-              "ScareTrigger"
-            ],
+            "Tags": "ScareTrigger",
             "R_Color": "60,160,200"
           }
         },
@@ -69510,9 +68612,7 @@
             "OneShot": false,
             "Cooldown": 75,
             "Sound": "Scare_5_LightsFlicker",
-            "Tags": [
-              "ScareTrigger"
-            ],
+            "Tags": "ScareTrigger",
             "R_Color": "230,220,90"
           }
         },
@@ -69548,9 +68648,7 @@
           },
           "Attributes": {
             "Sound": "Scare_FalseFootsteps",
-            "Tags": [
-              "ScareSoundEmitter"
-            ],
+            "Tags": "ScareSoundEmitter",
             "R_Color": "228,226,216"
           }
         }
@@ -69601,9 +68699,7 @@
                 "IsRoom": false,
                 "Node": "N_Entry",
                 "Links": "J1_Crossroad",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69644,9 +68740,7 @@
                 "IsRoom": false,
                 "Node": "J1_Crossroad",
                 "Links": "N_Entry,J5_HQJunction,J2_NorthCorner,J6_SouthJunction",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69687,9 +68781,7 @@
                 "IsRoom": false,
                 "Node": "J2_NorthCorner",
                 "Links": "J1_Crossroad,Room_Storage",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69730,9 +68822,7 @@
                 "IsRoom": false,
                 "Node": "J3_MedJunction",
                 "Links": "Room_Storage,J4_Crossroad,Room_Medbay",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69773,9 +68863,7 @@
                 "IsRoom": false,
                 "Node": "J4_Crossroad",
                 "Links": "J5_HQJunction,J3_MedJunction,J7_DeepJunction,J9_SouthCorner",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69816,9 +68904,7 @@
                 "IsRoom": false,
                 "Node": "J5_HQJunction",
                 "Links": "J1_Crossroad,J4_Crossroad,Room_HQ",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69859,9 +68945,7 @@
                 "IsRoom": false,
                 "Node": "J6_SouthJunction",
                 "Links": "J1_Crossroad,Room_HQ,Room_Torture",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69902,9 +68986,7 @@
                 "IsRoom": false,
                 "Node": "J7_DeepJunction",
                 "Links": "J4_Crossroad,J10_WaterGate,Room_DeepSector",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69945,9 +69027,7 @@
                 "IsRoom": false,
                 "Node": "J9_SouthCorner",
                 "Links": "J4_Crossroad,J10_WaterGate",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -69988,9 +69068,7 @@
                 "IsRoom": false,
                 "Node": "J10_WaterGate",
                 "Links": "J9_SouthCorner,J7_DeepJunction,FloodedHall",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70031,9 +69109,7 @@
                 "IsRoom": false,
                 "Node": "J11_FinalFork",
                 "Links": "J12_EscapeCorner,N_ExitTrue,N_ExitFalse,FloodedHall",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70074,9 +69150,7 @@
                 "IsRoom": false,
                 "Node": "J12_EscapeCorner",
                 "Links": "Room_DeepSector,J11_FinalFork",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70117,9 +69191,7 @@
                 "IsRoom": false,
                 "Node": "N_ExitTrue",
                 "Links": "J11_FinalFork",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70160,9 +69232,7 @@
                 "IsRoom": false,
                 "Node": "N_ExitFalse",
                 "Links": "J11_FinalFork",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70203,9 +69273,7 @@
                 "IsRoom": true,
                 "Node": "Room_HQ",
                 "Links": "J6_SouthJunction,J5_HQJunction",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70246,9 +69314,7 @@
                 "IsRoom": true,
                 "Node": "Room_Storage",
                 "Links": "J2_NorthCorner,J3_MedJunction",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70289,9 +69355,7 @@
                 "IsRoom": true,
                 "Node": "Room_Medbay",
                 "Links": "J3_MedJunction",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70332,9 +69396,7 @@
                 "IsRoom": true,
                 "Node": "Room_Torture",
                 "Links": "J6_SouthJunction",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70375,9 +69437,7 @@
                 "IsRoom": true,
                 "Node": "Room_DeepSector",
                 "Links": "J7_DeepJunction,J12_EscapeCorner",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             },
@@ -70418,9 +69478,7 @@
                 "IsRoom": true,
                 "Node": "FloodedHall",
                 "Links": "J10_WaterGate,J11_FinalFork,SecretAltarRoom",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "60,160,220"
               }
             },
@@ -70461,9 +69519,7 @@
                 "IsRoom": true,
                 "Node": "SecretAltarRoom",
                 "Links": "FloodedHall",
-                "Tags": [
-                  "PatrolWaypoint"
-                ],
+                "Tags": "PatrolWaypoint",
                 "R_Color": "216,176,60"
               }
             }
@@ -70507,9 +69563,7 @@
                 "Ambush": false,
                 "Active": true,
                 "PatrolStart": "Room_HQ",
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -70547,9 +69601,7 @@
                 "Ambush": false,
                 "Active": true,
                 "PatrolStart": "Room_Storage",
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -70587,9 +69639,7 @@
                 "Ambush": false,
                 "Active": true,
                 "PatrolStart": "J9_SouthCorner",
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -70627,9 +69677,7 @@
                 "Ambush": false,
                 "Active": true,
                 "PatrolStart": "J7_DeepJunction",
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "170,36,30"
               }
             },
@@ -70668,9 +69716,7 @@
                 "Active": true,
                 "SpawnChance": 0.18,
                 "Rare": true,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "150,70,170"
               }
             },
@@ -70709,9 +69755,7 @@
                 "Active": true,
                 "ScareLink": "Scare_MonsterJumpscare",
                 "Rare": true,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "150,70,170"
               }
             },
@@ -70750,9 +69794,7 @@
                 "Active": true,
                 "OnlyAfterC4": true,
                 "Rare": true,
-                "Tags": [
-                  "EnemySpawn"
-                ],
+                "Tags": "EnemySpawn",
                 "R_Color": "150,70,170"
               }
             }

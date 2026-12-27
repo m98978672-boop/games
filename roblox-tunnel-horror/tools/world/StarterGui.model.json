@@ -11,9 +11,7 @@
         "ZIndexBehavior": "Sibling"
       },
       "Attributes": {
-        "Tags": [
-          "HorrorGui"
-        ],
+        "Tags": "HorrorGui",
         "R_IgnoreGuiInset": true
       },
       "Children": [
@@ -1097,9 +1095,7 @@
             "RequiresMap": true,
             "TeamHasMap": false,
             "ToggleKey": "M",
-            "Tags": [
-              "OldMapOverlay"
-            ],
+            "Tags": "OldMapOverlay",
             "R_Position": "0.5,0,0.5,0",
             "R_Size": "0.72,0,0.84,0"
           },
@@ -2513,9 +2509,7 @@
                       "Attributes": {
                         "TracksPlayer": true,
                         "EnglishText": "YOU ARE HERE",
-                        "Tags": [
-                          "MapYouAreHere"
-                        ],
+                        "Tags": "MapYouAreHere",
                         "R_Font": "PermanentMarker",
                         "R_Position": "0.115,0,0.321,0",
                         "R_Size": "0.13,0,0.065,0"
@@ -3278,9 +3272,7 @@
           "Attributes": {
             "ScareCount": 5,
             "DefaultDuration": 1.2,
-            "Tags": [
-              "JumpscareOverlay"
-            ],
+            "Tags": "JumpscareOverlay",
             "R_Size": "1,0,1,0"
           },
           "Children": [
@@ -3383,9 +3375,7 @@
       "Attributes": {
         "Mode": "Friends",
         "MaxPlayers": 4,
-        "Tags": [
-          "HorrorGui"
-        ],
+        "Tags": "HorrorGui",
         "R_IgnoreGuiInset": true
       },
       "Children": [
@@ -4091,9 +4081,7 @@
         "ZIndexBehavior": "Sibling"
       },
       "Attributes": {
-        "Tags": [
-          "HorrorGui"
-        ],
+        "Tags": "HorrorGui",
         "R_IgnoreGuiInset": true
       },
       "Children": [
@@ -4313,9 +4301,7 @@
               "Attributes": {
                 "BadgeId": 0,
                 "AwardOnShow": true,
-                "Tags": [
-                  "BadgePlaceholder"
-                ],
+                "Tags": "BadgePlaceholder",
                 "R_Position": "0.5,-150,0.67,0",
                 "R_Size": "0,300,0,52"
               },
@@ -4455,9 +4441,7 @@
                 "Description": "Вы нашли документы, выбрались через настоящий выход и дождались вертолёта. Все выжившие улетают вместе.",
                 "EndingId": 1,
                 "Title": "Эвакуация",
-                "Tags": [
-                  "EndingData"
-                ]
+                "Tags": "EndingData"
               }
             },
             {
@@ -4469,9 +4453,7 @@
                 "Description": "C4 заложен на несущей опоре. 45 секунд — и туннели Кути перестали существовать.",
                 "EndingId": 2,
                 "Title": "Похоронить туннели",
-                "Tags": [
-                  "EndingData"
-                ]
+                "Tags": "EndingData"
               }
             },
             {
@@ -4483,9 +4465,7 @@
                 "Description": "Три записки ритуала привели к алтарю. Выстрел в проклятое сердце — и тварь исчезла навсегда.",
                 "EndingId": 3,
                 "Title": "Снять проклятие",
-                "Tags": [
-                  "EndingData"
-                ]
+                "Tags": "EndingData"
               }
             },
             {
@@ -4497,9 +4477,7 @@
                 "Description": "Ты улетел немедленно. Напарники остались внизу, и рация ещё долго хрипела их голосами.",
                 "EndingId": 4,
                 "Title": "Предательство",
-                "Tags": [
-                  "EndingData"
-                ]
+                "Tags": "EndingData"
               }
             },
             {
@@ -4511,9 +4489,7 @@
                 "Description": "Свет в конце туннеля оказался приманкой. Наверху вас уже ждали.",
                 "EndingId": 5,
                 "Title": "Ложный выход",
-                "Tags": [
-                  "EndingData"
-                ]
+                "Tags": "EndingData"
               }
             }
           ]

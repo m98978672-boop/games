@@ -41,9 +41,7 @@
             "MarkType": "Arrow",
             "IsTemplate": true,
             "OwnerUserId": 0,
-            "Tags": [
-              "WallMark"
-            ],
+            "Tags": "WallMark",
             "R_Color": "228,226,216"
           },
           "Children": [
@@ -132,9 +130,7 @@
             "MarkType": "Cross",
             "IsTemplate": true,
             "OwnerUserId": 0,
-            "Tags": [
-              "WallMark"
-            ],
+            "Tags": "WallMark",
             "R_Color": "228,226,216"
           },
           "Children": [
@@ -223,9 +219,7 @@
             "MarkType": "Skull",
             "IsTemplate": true,
             "OwnerUserId": 0,
-            "Tags": [
-              "WallMark"
-            ],
+            "Tags": "WallMark",
             "R_Color": "228,226,216"
           },
           "Children": [
@@ -314,9 +308,7 @@
             "MarkType": "Safe",
             "IsTemplate": true,
             "OwnerUserId": 0,
-            "Tags": [
-              "WallMark"
-            ],
+            "Tags": "WallMark",
             "R_Color": "228,226,216"
           },
           "Children": [
@@ -405,9 +397,7 @@
             "MarkType": "Exit",
             "IsTemplate": true,
             "OwnerUserId": 0,
-            "Tags": [
-              "WallMark"
-            ],
+            "Tags": "WallMark",
             "R_Color": "228,226,216"
           },
           "Children": [
@@ -505,10 +495,7 @@
             "Range": 180,
             "Damage": 50,
             "AnchorMode": "Dynamic",
-            "Tags": [
-              "Tool_Pistol",
-              "StarterGear"
-            ]
+            "Tags": "Tool_Pistol|StarterGear"
           },
           "Children": [
             {
@@ -1020,10 +1007,7 @@
             "Battery": 100,
             "MaxBattery": 100,
             "AnchorMode": "Dynamic",
-            "Tags": [
-              "Tool_Flashlight",
-              "StarterGear"
-            ]
+            "Tags": "Tool_Flashlight|StarterGear"
           },
           "Children": [
             {
@@ -1306,10 +1290,7 @@
             "Cooldown": 1.5,
             "MaxUses": 12,
             "AnchorMode": "Dynamic",
-            "Tags": [
-              "Tool_ChalkMarker",
-              "StarterGear"
-            ]
+            "Tags": "Tool_ChalkMarker|StarterGear"
           },
           "Children": [
             {
@@ -1443,9 +1424,7 @@
             "RequiresPickup": "OldPaperMap_Pickup",
             "UnfoldSound": "Map_Unfold",
             "AnchorMode": "Dynamic",
-            "Tags": [
-              "Tool_OldPaperMap"
-            ]
+            "Tags": "Tool_OldPaperMap"
           },
           "Children": [
             {
@@ -2796,9 +2775,7 @@
                               "Attributes": {
                                 "TracksPlayer": true,
                                 "EnglishText": "YOU ARE HERE",
-                                "Tags": [
-                                  "MapYouAreHere"
-                                ],
+                                "Tags": "MapYouAreHere",
                                 "R_Font": "PermanentMarker",
                                 "R_Position": "0.115,0,0.321,0",
                                 "R_Size": "0.13,0,0.065,0"
@@ -3180,10 +3157,7 @@
             "ItemId": "Ammo",
             "AnchorMode": "Prop",
             "IsTemplate": true,
-            "Tags": [
-              "Pickup",
-              "AmmoPickup"
-            ],
+            "Tags": "Pickup|AmmoPickup",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Box-0"
           },
           "Children": [
@@ -3371,10 +3345,7 @@
             "ItemId": "Battery",
             "AnchorMode": "Prop",
             "IsTemplate": true,
-            "Tags": [
-              "Pickup",
-              "BatteryPickup"
-            ],
+            "Tags": "Pickup|BatteryPickup",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Cell_A-1"
           },
           "Children": [
@@ -3532,11 +3503,7 @@
             "ItemId": "OldPaperMap",
             "AnchorMode": "Prop",
             "IsTemplate": true,
-            "Tags": [
-              "Pickup",
-              "MapPickup",
-              "QuestItem"
-            ],
+            "Tags": "Pickup|MapPickup|QuestItem",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Sheet-2"
           },
           "Children": [
@@ -3727,10 +3694,7 @@
             "ItemId": "Medkit",
             "AnchorMode": "Prop",
             "IsTemplate": true,
-            "Tags": [
-              "Pickup",
-              "MedkitPickup"
-            ],
+            "Tags": "Pickup|MedkitPickup",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-Box-3"
           },
           "Children": [

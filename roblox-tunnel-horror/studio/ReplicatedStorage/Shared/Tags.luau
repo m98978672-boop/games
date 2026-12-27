@@ -28,11 +28,13 @@ local roots = {
 
 local function restoreInstance(inst: Instance): ()
 	local tags = inst:GetAttribute("Tags")
-	if type(tags) ~= "table" then
+	-- Tags come as a pipe-separated string ("WaterVolume|AirPocketModel")
+	-- because Rojo cannot set array attributes. Split and apply each tag.
+	if type(tags) ~= "string" then
 		return
 	end
-	for _, tag in ipairs(tags) do
-		if type(tag) == "string" and #tag > 0 and not CollectionService:HasTag(inst, tag) then
+	for tag in string.gmatch(tags, "[^|]+") do
+		if #tag > 0 and not CollectionService:HasTag(inst, tag) then
 			CollectionService:AddTag(inst, tag)
 		end
 	end

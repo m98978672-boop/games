@@ -177,7 +177,9 @@ def convert_node(node):
         else:
             tags_list.append(tag)
     if tags_list:
-        attrs["Tags"] = tags_list
+        # Encode as pipe-separated string — Rojo cannot set array attributes.
+        # Tags.luau splits on "|" at runtime.
+        attrs["Tags"] = "|".join(tags_list)
 
     # Merge stripped-prop backups so runtime can restore Position/Size/Color/etc.
     for key, value in stripped_attrs.items():

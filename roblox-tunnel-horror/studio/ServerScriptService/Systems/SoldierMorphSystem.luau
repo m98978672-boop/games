@@ -102,7 +102,7 @@ local function pixelTexture(body: BasePart, name: string): ()
 	-- Pixelated даёт ретро-фильтр даже при небольшом разрешении текстуры.
 	local texture = Instance.new("Texture")
 	texture.Name = name
-	texture.TextureId = "rbxasset://textures/particles/smoke_main.dds"
+	texture.Texture = "rbxasset://textures/particles/smoke_main.dds"
 	texture.ResampleMode = Enum.ResampleMode.Pixelated
 	texture.StudsPerTileU = 4
 	texture.StudsPerTileV = 4

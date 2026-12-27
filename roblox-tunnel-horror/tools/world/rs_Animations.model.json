@@ -10,9 +10,7 @@
         "Priority": "Movement",
         "Description": "Ползание по-пластунски",
         "Looped": true,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -24,9 +22,7 @@
         "Priority": "Action",
         "Description": "Удержание пистолета",
         "Looped": true,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -38,9 +34,7 @@
         "Priority": "Action2",
         "Description": "Отдача при выстреле",
         "Looped": false,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -52,9 +46,7 @@
         "Priority": "Action",
         "Description": "Удержание фонаря",
         "Looped": true,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -66,9 +58,7 @@
         "Priority": "Action",
         "Description": "Чтение бумажной карты двумя руками",
         "Looped": true,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -80,9 +70,7 @@
         "Priority": "Action2",
         "Description": "Рисование метки мелом на стене",
         "Looped": false,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -94,9 +82,7 @@
         "Priority": "Movement",
         "Description": "Патруль вьетнамца",
         "Looped": true,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -108,9 +94,7 @@
         "Priority": "Action",
         "Description": "Выстрел из винтовки",
         "Looped": false,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -122,9 +106,7 @@
         "Priority": "Movement",
         "Description": "Ползущий монстр",
         "Looped": true,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     },
@@ -136,9 +118,7 @@
         "Priority": "Action4",
         "Description": "Атака в камеру (JumpscareCamAnchor)",
         "Looped": false,
-        "Tags": [
-          "AnimationPlaceholder"
-        ],
+        "Tags": "AnimationPlaceholder",
         "R_AnimationId": ""
       }
     }

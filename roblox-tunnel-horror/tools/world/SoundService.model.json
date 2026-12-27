@@ -9,9 +9,7 @@
         "Volume": 0.7
       },
       "Attributes": {
-        "Tags": [
-          "HorrorSoundGroup"
-        ],
+        "Tags": "HorrorSoundGroup",
         "Rojo_Id": "ref-SoundGroup-Ambience-6"
       },
       "Children": [
@@ -50,9 +48,7 @@
           "Attributes": {
             "Description": "Ночные джунгли: цикады, лягушки, ветер",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-0"
           }
@@ -68,9 +64,7 @@
           "Attributes": {
             "Description": "Низкий гул земли в туннелях",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-1"
           }
@@ -86,9 +80,7 @@
           "Attributes": {
             "Description": "Капли воды, эхо",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-2"
           }
@@ -104,9 +96,7 @@
           "Attributes": {
             "Description": "Шёпот на вьетнамском (галлюцинации)",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-3"
           }
@@ -122,9 +112,7 @@
           "Attributes": {
             "Description": "Далёкие разрывы артиллерии",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-4"
           }
@@ -140,9 +128,7 @@
           "Attributes": {
             "Description": "Радиопомехи в лобби",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-5"
           }
@@ -158,9 +144,7 @@
           "Attributes": {
             "Description": "Сердцебиение (страх / CursedHeart)",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Ambience-6"
           }
@@ -174,9 +158,7 @@
         "Volume": 0.9
       },
       "Attributes": {
-        "Tags": [
-          "HorrorSoundGroup"
-        ],
+        "Tags": "HorrorSoundGroup",
         "Rojo_Id": "ref-SoundGroup-SFX-26"
       },
       "Children": [
@@ -215,9 +197,7 @@
           "Attributes": {
             "Description": "Выстрел старого пистолета",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-7"
           }
@@ -233,9 +213,7 @@
           "Attributes": {
             "Description": "Щелчок без патронов",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-8"
           }
@@ -251,9 +229,7 @@
           "Attributes": {
             "Description": "Клик фонарика вкл/выкл",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-9"
           }
@@ -269,9 +245,7 @@
           "Attributes": {
             "Description": "Треск мерцающего фонаря перед разрядом",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-10"
           }
@@ -287,9 +261,7 @@
           "Attributes": {
             "Description": "Рисование мелом/углём по стене",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-11"
           }
@@ -305,9 +277,7 @@
           "Attributes": {
             "Description": "Шорох старой бумажной карты",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-12"
           }
@@ -323,9 +293,7 @@
           "Attributes": {
             "Description": "Подбор предмета",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-13"
           }
@@ -341,9 +309,7 @@
           "Attributes": {
             "Description": "Скрип деревянного люка",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-14"
           }
@@ -359,9 +325,7 @@
           "Attributes": {
             "Description": "Лазание по лестнице",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-15"
           }
@@ -377,9 +341,7 @@
           "Attributes": {
             "Description": "Провал в яму Пунджи",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-16"
           }
@@ -395,9 +357,7 @@
           "Attributes": {
             "Description": "Срыв растяжки",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-17"
           }
@@ -413,9 +373,7 @@
           "Attributes": {
             "Description": "Взрыв гранаты",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-18"
           }
@@ -431,9 +389,7 @@
           "Attributes": {
             "Description": "Резко открывающийся люк-засада",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-19"
           }
@@ -449,9 +405,7 @@
           "Attributes": {
             "Description": "Установка C4",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-20"
           }
@@ -467,9 +421,7 @@
           "Attributes": {
             "Description": "Писк таймера C4",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-21"
           }
@@ -485,9 +437,7 @@
           "Attributes": {
             "Description": "Взрыв C4",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-22"
           }
@@ -503,9 +453,7 @@
           "Attributes": {
             "Description": "Обрушение туннеля",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-23"
           }
@@ -521,9 +469,7 @@
           "Attributes": {
             "Description": "Вертолёт UH-1 (петля)",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-24"
           }
@@ -539,9 +485,7 @@
           "Attributes": {
             "Description": "Вызов эвакуации по рации",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-25"
           }
@@ -557,9 +501,7 @@
           "Attributes": {
             "Description": "Разрушение проклятого сердца",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-SFX-26"
           }
@@ -573,9 +515,7 @@
         "Volume": 0.8
       },
       "Attributes": {
-        "Tags": [
-          "HorrorSoundGroup"
-        ],
+        "Tags": "HorrorSoundGroup",
         "Rojo_Id": "ref-SoundGroup-Player-33"
       },
       "Children": [
@@ -614,9 +554,7 @@
           "Attributes": {
             "Description": "Шаги по земле",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-27"
           }
@@ -632,9 +570,7 @@
           "Attributes": {
             "Description": "Шаги по дереву",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-28"
           }
@@ -650,9 +586,7 @@
           "Attributes": {
             "Description": "Ползание по лазу",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-29"
           }
@@ -668,9 +602,7 @@
           "Attributes": {
             "Description": "Тяжёлое дыхание (низкая стамина)",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-30"
           }
@@ -686,9 +618,7 @@
           "Attributes": {
             "Description": "Получение урона",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-31"
           }
@@ -704,9 +634,7 @@
           "Attributes": {
             "Description": "Смерть игрока",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-32"
           }
@@ -722,9 +650,7 @@
           "Attributes": {
             "Description": "Учащённый пульс при страхе",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Player-33"
           }
@@ -738,9 +664,7 @@
         "Volume": 0.9
       },
       "Attributes": {
-        "Tags": [
-          "HorrorSoundGroup"
-        ],
+        "Tags": "HorrorSoundGroup",
         "Rojo_Id": "ref-SoundGroup-Enemies-42"
       },
       "Children": [
@@ -779,9 +703,7 @@
           "Attributes": {
             "Description": "Крик вьетнамца №1",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-34"
           }
@@ -797,9 +719,7 @@
           "Attributes": {
             "Description": "Крик вьетнамца №2",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-35"
           }
@@ -815,9 +735,7 @@
           "Attributes": {
             "Description": "Вьетнамец заметил игрока",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-36"
           }
@@ -833,9 +751,7 @@
           "Attributes": {
             "Description": "Выстрел винтовки",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-37"
           }
@@ -851,9 +767,7 @@
           "Attributes": {
             "Description": "Шаги патруля",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-38"
           }
@@ -869,9 +783,7 @@
           "Attributes": {
             "Description": "Смерть вьетнамца",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-39"
           }
@@ -887,9 +799,7 @@
           "Attributes": {
             "Description": "Рык монстра",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-40"
           }
@@ -905,9 +815,7 @@
           "Attributes": {
             "Description": "Визг монстра при атаке",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-41"
           }
@@ -923,9 +831,7 @@
           "Attributes": {
             "Description": "Скрежет когтей по земле",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Enemies-42"
           }
@@ -939,9 +845,7 @@
         "Volume": 1
       },
       "Attributes": {
-        "Tags": [
-          "HorrorSoundGroup"
-        ],
+        "Tags": "HorrorSoundGroup",
         "Rojo_Id": "ref-SoundGroup-Jumpscares-49"
       },
       "Children": [
@@ -980,9 +884,7 @@
           "Attributes": {
             "Description": "Скример 1: атака монстра",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-43"
           }
@@ -998,9 +900,7 @@
           "Attributes": {
             "Description": "Скример 2: силуэт + шёпот",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-44"
           }
@@ -1016,9 +916,7 @@
           "Attributes": {
             "Description": "Скример 3: засада",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-45"
           }
@@ -1034,9 +932,7 @@
           "Attributes": {
             "Description": "Скример 4: призрак под водой",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-46"
           }
@@ -1052,9 +948,7 @@
           "Attributes": {
             "Description": "Скример 5: мерцание света",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-47"
           }
@@ -1070,9 +964,7 @@
           "Attributes": {
             "Description": "Ложные шаги позади",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-48"
           }
@@ -1088,9 +980,7 @@
           "Attributes": {
             "Description": "Стингер концовки 5 (ложный выход)",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Jumpscares-49"
           }
@@ -1104,9 +994,7 @@
         "Volume": 0.8
       },
       "Attributes": {
-        "Tags": [
-          "HorrorSoundGroup"
-        ],
+        "Tags": "HorrorSoundGroup",
         "Rojo_Id": "ref-SoundGroup-Underwater-55"
       },
       "Children": [
@@ -1145,9 +1033,7 @@
           "Attributes": {
             "Description": "Всплеск при входе в воду",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-50"
           }
@@ -1163,9 +1049,7 @@
           "Attributes": {
             "Description": "Бульканье воды / пузыри",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-51"
           }
@@ -1181,9 +1065,7 @@
           "Attributes": {
             "Description": "Плавание",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-52"
           }
@@ -1199,9 +1081,7 @@
           "Attributes": {
             "Description": "Погружение",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-53"
           }
@@ -1217,9 +1097,7 @@
           "Attributes": {
             "Description": "Всплытие + вдох",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-54"
           }
@@ -1235,9 +1113,7 @@
           "Attributes": {
             "Description": "Захлёбывание",
             "Placeholder": true,
-            "Tags": [
-              "SoundPlaceholder"
-            ],
+            "Tags": "SoundPlaceholder",
             "R_SoundId": "",
             "Rojo_Target_SoundGroup": "ref-SoundGroup-Underwater-55"
           }

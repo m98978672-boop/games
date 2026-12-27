@@ -18,10 +18,7 @@
             "HearingRange": 30,
             "PatrolSpeed": 9,
             "Damage": 25,
-            "Tags": [
-              "Enemy",
-              "Vietcong"
-            ],
+            "Tags": "Enemy|Vietcong",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-HumanoidRootPart-0"
           },
           "Children": [
@@ -547,9 +544,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "NonLaHat"
-                ],
+                "Tags": "NonLaHat",
                 "R_Color": "196,176,120"
               }
             },
@@ -583,9 +578,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "NonLaHat"
-                ],
+                "Tags": "NonLaHat",
                 "R_Color": "196,176,120"
               }
             },
@@ -619,9 +612,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "NonLaHat"
-                ],
+                "Tags": "NonLaHat",
                 "R_Color": "196,176,120"
               }
             },
@@ -655,9 +646,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "NonLaHat"
-                ],
+                "Tags": "NonLaHat",
                 "R_Color": "196,176,120"
               }
             },
@@ -691,9 +680,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "NonLaHat"
-                ],
+                "Tags": "NonLaHat",
                 "R_Color": "196,176,120"
               }
             },
@@ -968,10 +955,7 @@
             "CrawlSpeed": 12,
             "KillDistance": 4,
             "Rare": true,
-            "Tags": [
-              "Enemy",
-              "Monster"
-            ],
+            "Tags": "Enemy|Monster",
             "Rojo_Target_PrimaryPart": "ref-PrimaryPart-HumanoidRootPart-1"
           },
           "Children": [
@@ -1477,9 +1461,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "MonsterEye"
-                ],
+                "Tags": "MonsterEye",
                 "R_Color": "255,30,20"
               },
               "Children": [
@@ -1529,9 +1511,7 @@
                 "Massless": true
               },
               "Attributes": {
-                "Tags": [
-                  "MonsterEye"
-                ],
+                "Tags": "MonsterEye",
                 "R_Color": "255,30,20"
               },
               "Children": [
@@ -2322,9 +2302,7 @@
                 "ShakeIntensity": 0.6,
                 "Distance": 2.5,
                 "FieldOfView": 50,
-                "Tags": [
-                  "JumpscareCamAnchor"
-                ],
+                "Tags": "JumpscareCamAnchor",
                 "R_Color": "228,226,216"
               },
               "Children": [
