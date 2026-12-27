@@ -200,5 +200,24 @@ StarterPlayer/StarterPlayerScripts/ClientBootstrap/Modules   ← +6 модуле
 - `AtmosphereService.applyZone("Tunnels"|"Underwater")` и `SoundController.setZone` — включаются
   одной строкой при входе в воду (этап 3).
 
-**Дальше:** команда «Следующий этап» → Этап 3: подводные туннели (кислород, мутная вода,
-искажение звука) и все три ловушки вьетнамцев.
+## 10. Что добавил Этап 3
+
+Этап 2 не переписан, только дополнен:
+
+- `Config.CAMERA` (первый вид, FOV) и `Config.STAGE3` (кислород, вода, три ловушки).
+- `Net` — два Remote: `OxygenUpdate`, `TrapTriggered`; в пакет `PlayerStats` добавлены
+  `oxygen`, `oxygenMax`, `underwater`, `depth`.
+- `PlayerState` — кислород, кровотечение (`bleedUntil`), `envSpeedMult`; `SurvivalService`
+  умножает скорость на `envSpeedMult` (вода) и снимает HP при кровотечении, а хитбокс
+  ползания теперь корректен и для R6 (R6 не поддерживает `HipHeight`).
+- `PickupService` — аптечка заодно останавливает кровотечение.
+- `PlayerHud` — строка **ВОЗ** (кислород), появляется под водой и при неполном баллоне.
+- `PlayerController` — низкие лазы (`CrawlZone`, `ForceCrawl`) сами укладывают игрока ползком.
+- `SoundController` — `playAt(name, position, volume)` и `setMuffle(on)`.
+
+Подробности — в [`STAGE-3.md`](./STAGE-3.md).
+
+---
+
+**Дальше:** команда «Следующий этап» → Этап 4: ИИ вьетнамцев (PathfindingService + Raycast,
+реакция на свет и выстрелы, 2–3 выстрела, 1 в голову) и редкий Монстр.

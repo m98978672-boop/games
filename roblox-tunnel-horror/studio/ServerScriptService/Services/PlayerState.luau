@@ -34,12 +34,18 @@ export type State = {
 	stance: Stance,
 	sprinting: boolean,
 	bleeding: boolean,
+	bleedUntil: number,
+	oxygen: number,
+	underwater: boolean,
+	depth: number,
+	envSpeedMult: number,
 	reloadEndsAt: number,
 	lastShotAt: number,
 	lastSentAt: number,
 }
 
 local S = Config.STAGE2
+local S3 = Config.STAGE3
 local states: { [Player]: State } = {}
 
 local function emptyState(player: Player): State
@@ -55,6 +61,11 @@ local function emptyState(player: Player): State
 		stance = "Stand",
 		sprinting = false,
 		bleeding = false,
+		bleedUntil = 0,
+		oxygen = S3.oxygenMax,
+		underwater = false,
+		depth = 0,
+		envSpeedMult = 1,
 		reloadEndsAt = 0,
 		lastShotAt = 0,
 		lastSentAt = 0,
@@ -143,6 +154,33 @@ function PlayerState.addBattery(state: State, seconds: number): number
 	return state.battery - before
 end
 
+-- ---------------------------------------------------------------- кислород, кровотечение, вода
+function PlayerState.addOxygen(state: State, delta: number): number
+	local before = state.oxygen
+	state.oxygen = math.clamp(state.oxygen + delta, 0, S3.oxygenMax)
+	return state.oxygen - before
+end
+
+function PlayerState.setBleeding(state: State, bleeding: boolean, seconds: number?): boolean
+	local was = state.bleeding
+	state.bleeding = bleeding
+	if bleeding then
+		state.bleedUntil = os.clock() + (seconds or 20)
+	else
+		state.bleedUntil = 0
+	end
+	return was ~= bleeding
+end
+
+-- Возвращает true, если факт «под водой» изменился (клиенту нужен переходный пакет).
+function PlayerState.setUnderwater(state: State, underwater: boolean, depth: number): boolean
+	local changed = state.underwater ~= underwater
+	state.underwater = underwater
+	state.depth = depth
+	state.envSpeedMult = if underwater then S3.envSpeedMultiplier else 1
+	return changed
+end
+
 function PlayerState.isReloading(state: State): boolean
 	return state.reloadEndsAt > os.clock()
 end
@@ -176,6 +214,10 @@ function PlayerState.pack(state: State): Net.PlayerStatsPacket
 		bleeding = state.bleeding,
 		health = if humanoid ~= nil then math.floor(humanoid.Health + 0.5) else 0,
 		inMatch = state.inMatch,
+		oxygen = math.floor(state.oxygen + 0.5),
+		oxygenMax = S3.oxygenMax,
+		underwater = state.underwater,
+		depth = math.max(0, math.floor(state.depth * 10 + 0.5) / 10),
 	}
 end
 

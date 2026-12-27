@@ -36,6 +36,16 @@ local function placeInLobby(player: Player, slot: number): ()
 	end)
 end
 
+-- Вид от первого лица (этап 3): ставим на Player, чтобы камера не «выпрыгивала» в третий вид.
+local function applyCameraMode(player: Player): ()
+	local camera = Config.CAMERA
+	if camera.firstPerson then
+		player.CameraMode = Enum.CameraMode.LockFirstPerson
+		player.CameraMinZoomDistance = camera.zoomDistance
+		player.CameraMaxZoomDistance = camera.zoomDistance
+	end
+end
+
 local function onCharacterAdded(player: Player, character: Model): ()
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if humanoid ~= nil and humanoid:IsA("Humanoid") then
@@ -56,12 +66,14 @@ function PlayerService.init(lobby: LobbyApi): ()
 	lobbyApi = lobby
 
 	Players.PlayerAdded:Connect(function(player: Player)
+		applyCameraMode(player)
 		player.CharacterAdded:Connect(function(character: Model)
 			onCharacterAdded(player, character)
 		end)
 	end)
 
 	for _, player in ipairs(Players:GetPlayers()) do
+		applyCameraMode(player)
 		player.CharacterAdded:Connect(function(character: Model)
 			onCharacterAdded(player, character)
 		end)
@@ -70,7 +82,7 @@ function PlayerService.init(lobby: LobbyApi): ()
 		end
 	end
 
-	print("[PlayerService] готов: респавн вне матча — в комнату ожидания")
+	print("[PlayerService] готов: респавн вне матча — в комнату ожидания, вид от первого лица")
 end
 
 return PlayerService

@@ -10,6 +10,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -129,6 +130,68 @@ function SoundController.setLoop(name: string, volume: number, fadeTime: number?
 				current:Stop()
 			end
 		end)
+	end
+end
+
+-- Разовый звук в точке мира: одноразовая невидимая «колонка», чтобы выстрел или взрыв
+-- доносился из нужной стороны (и глох по расстоянию). Убирается сама.
+function SoundController.playAt(name: string, position: Vector3, volume: number?): Sound?
+	local base = SoundService:FindFirstChild(name, true)
+	if base == nil or not base:IsA("Sound") then
+		return nil
+	end
+	local emitter = Instance.new("Part")
+	emitter.Name = "SfxEmitter"
+	emitter.Size = Vector3.new(0.2, 0.2, 0.2)
+	emitter.Transparency = 1
+	emitter.Anchored = true
+	emitter.CanCollide = false
+	emitter.CanQuery = false
+	emitter.CanTouch = false
+	emitter.CastShadow = false
+	emitter.Position = position
+	emitter.Parent = Workspace
+
+	local sound = base:Clone()
+	sound.Looped = false
+	sound.Volume = volume or 0.7
+	sound.RollOffMinDistance = 6
+	sound.RollOffMaxDistance = 90
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.Parent = emitter
+	sound:Play()
+
+	sound.Ended:Once(function()
+		emitter:Destroy()
+	end)
+	task.delay(8, function()
+		if emitter.Parent ~= nil then
+			emitter:Destroy()
+		end
+	end)
+	return sound
+end
+
+-- Приглушение мира под водой: EqualizerSoundEffect живёт только на клиенте,
+-- поэтому «вату в ушах» слышит лишь тот, кто действительно погрузился.
+function SoundController.setMuffle(on: boolean): ()
+	for _, groupName in ipairs(Config.NAMES.soundGroups) do
+		local group = SoundService:FindFirstChild(groupName)
+		if group ~= nil and group:IsA("SoundGroup") then
+			local existing = group:FindFirstChild("UnderwaterLowpass")
+			if on then
+				if existing == nil then
+					local eq = Instance.new("EqualizerSoundEffect")
+					eq.Name = "UnderwaterLowpass"
+					eq.HighGain = -42
+					eq.MidGain = -18
+					eq.LowGain = 5
+					eq.Parent = group
+				end
+			elseif existing ~= nil then
+				existing:Destroy()
+			end
+		end
 	end
 end
 

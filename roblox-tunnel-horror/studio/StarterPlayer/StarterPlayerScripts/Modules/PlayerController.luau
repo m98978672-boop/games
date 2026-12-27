@@ -14,6 +14,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -37,6 +38,7 @@ local currentOffset: number = 0
 local bobPhase: number = 0
 local stepTimer: number = 0
 local lastSent: number = 0
+local crawlZones: { BasePart } = {}
 
 -- множители покачивания по стойкам
 local BOB = {
@@ -60,6 +62,28 @@ local function setStance(next: string): ()
 	end
 	stance = next
 	sendIntent(true)
+end
+
+-- Низкие лазы (тег CrawlZone, атрибут ForceCrawl) — этап 3: в них сервер разрешает только
+-- ползти, поэтому клиент сам переключает стойку, чтобы игрок не бился головой о потолок.
+local function refreshCrawlZones(): ()
+	table.clear(crawlZones)
+	for _, instance in ipairs(CollectionService:GetTagged("CrawlZone")) do
+		if instance:IsA("BasePart") and instance:GetAttribute("ForceCrawl") == true then
+			table.insert(crawlZones, instance)
+		end
+	end
+end
+
+local function insideForcedCrawl(position: Vector3): boolean
+	for _, zone in ipairs(crawlZones) do
+		local localPoint = zone.CFrame:PointToObjectSpace(position)
+		local half = zone.Size * 0.5
+		if math.abs(localPoint.X) <= half.X and math.abs(localPoint.Y) <= half.Y and math.abs(localPoint.Z) <= half.Z then
+			return true
+		end
+	end
+	return false
 end
 
 local function humanoidOf(): Humanoid?
@@ -108,6 +132,14 @@ local function onRenderStepped(deltaTime: number): ()
 	-- сервер — источник правды по стойке: если он сбросил (старт матча, смерть) — синхронизируемся
 	if stats.inMatch and stats.stance ~= stance then
 		stance = stats.stance
+	end
+
+	-- низкий лаз: принудительное ползание (встать можно только выйдя из объёма)
+	if stats.inMatch and stance ~= "Crawl" then
+		local root = humanoid.RootPart
+		if root ~= nil and insideForcedCrawl(root.Position) then
+			setStance("Crawl")
+		end
 	end
 
 	-- если Shift зажат, а сервер спринт не включил (кончилась стамина) — просим снова,
@@ -182,7 +214,11 @@ function PlayerController.init(): ()
 		end
 	end)
 
-	print("[PlayerController] готов: C — ползти, Ctrl — присесть, Shift — бежать")
+	refreshCrawlZones()
+	CollectionService:GetInstanceAddedSignal("CrawlZone"):Connect(refreshCrawlZones)
+	CollectionService:GetInstanceRemovedSignal("CrawlZone"):Connect(refreshCrawlZones)
+
+	print("[PlayerController] готов: C — ползти, Ctrl — присесть, Shift — бежать, лазы сами укладывают ползком")
 end
 
 return PlayerController

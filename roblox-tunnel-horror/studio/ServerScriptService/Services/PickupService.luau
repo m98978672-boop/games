@@ -139,7 +139,8 @@ local function givePickup(player: Player, model: Instance, kind: string): ()
 			return
 		end
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
-		Net.notify(player, "+" .. heal .. " HP", "info")
+		local stopped = PlayerState.setBleeding(state, false)
+		Net.notify(player, "+" .. heal .. " HP" .. (if stopped then " · кровотечение остановлено" else ""), "info")
 	else
 		return
 	end

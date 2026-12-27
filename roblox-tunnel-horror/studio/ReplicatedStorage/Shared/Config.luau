@@ -263,7 +263,8 @@ Config.STAGE2 = {
 	speeds = { Stand = 16, Crouch = 8, Crawl = 5.5, Sprint = 24 },
 
 	-- хитбокс ползания (правьте аккуратно: см. docs/STAGE-2.md, «если проваливается»)
-	crawlRootSize = Vector3.new(2, 1.2, 2),
+	crawlRootSize = Vector3.new(2, 1.2, 2), -- R15: высоту корня можно уменьшать (есть HipHeight)
+	crawlRootSizeR6 = Vector3.new(2, 2, 1), -- R6: HipHeight нет — высоту не трогаем, иначе персонаж висит
 	crawlHipHeight = 0.4,
 
 	statsHz = 8, -- частота пакетов PlayerStats на игрока
@@ -277,6 +278,68 @@ Config.STAGE2 = {
 		flashlight = Enum.KeyCode.F,
 		reload = Enum.KeyCode.R,
 	},
+}
+
+-- ------------------------------------------------------------------ камера (вид от первого лица)
+Config.CAMERA = {
+	firstPerson = true, -- хоррор от первого лица: колесо мыши не выбивает в третий вид
+	fov = 70,
+	sprintFov = 76,
+	underwaterFov = 63,
+	fovLerpSeconds = 0.35,
+	zoomDistance = 0.5, -- CameraMinZoomDistance = CameraMaxZoomDistance
+}
+
+-- ------------------------------------------------------------------ этап 3: вода, кислород, ловушки
+Config.STAGE3 = {
+	-- кислород: полный баллон ~78 c под водой, на поверхности восстанавливается
+	oxygenMax = 78,
+	refillPerSecond = 26,
+	drownDamagePerSecond = 11,
+	warnThresholds = { 0.6, 0.35, 0.15 }, -- доли остатка, на которых сервер шлёт предупреждение
+	drownWarnInterval = 4, -- как часто напоминать «воздуха нет»
+	tickHz = 5,
+
+	-- вода: части с тегом WaterVolume (builder.lua уже расставил их в Map_Underwater),
+	-- они невидимы, поэтому сервер делает их видимой водой
+	waterTags = { "WaterVolume" },
+	airPocketTags = { "AirPocketModel" },
+	waterMaterial = Enum.Material.Water,
+	waterTransparency = 0.35,
+	waterColor = Color3.fromRGB(46, 78, 76),
+	submergedDepth = 0.25, -- насколько голова должна быть ниже поверхности
+	envSpeedMultiplier = 0.72, -- под водой идём медленнее (сервер сам считает скорость)
+
+	-- ловушки вьетнамцев: три типа, размечены тегами builder.lua
+	traps = {
+		punji = {
+			tag = "Trap_PunjiPit",
+			damage = 60,
+			bleedSeconds = 30,
+			rearmSeconds = 40,
+			fall = "Trap_PunjiFall",
+			enabled = true,
+		},
+		tripwire = {
+			tag = "Trap_Tripwire",
+			damage = 80,
+			radius = 10,
+			rearmSeconds = 75,
+			snap = "Trap_TripwireSnap",
+			blast = "Trap_GrenadeExplosion",
+			enabled = true,
+		},
+		spiderhole = {
+			tag = "Trap_SpiderHole",
+			damage = 25,
+			rearmSeconds = 50,
+			open = "Trap_SpiderHoleOpen",
+			enabled = true,
+		},
+	},
+	defuseHoldTime = 1.6, -- сколько держать E на растяжке, чтобы обезвредить
+	bleedDamagePerSecond = 1.2, -- кровотечение от пунджи (снимает аптечка)
+	triggerSoundRange = 65, -- слышимость ловушки от места срабатывания
 }
 
 -- ------------------------------------------------------------------ защита от эксплойтов

@@ -31,6 +31,7 @@ local COLORS = {
 	health = Color3.fromRGB(178, 66, 52),
 	stamina = Color3.fromRGB(190, 176, 92),
 	battery = Color3.fromRGB(150, 186, 96),
+	oxygen = Color3.fromRGB(118, 174, 198),
 	ammo = Color3.fromRGB(228, 214, 160),
 	dotOn = Color3.fromRGB(232, 214, 148),
 	dotOff = Color3.fromRGB(58, 56, 48),
@@ -42,6 +43,9 @@ local healthFill: Frame? = nil
 local healthText: TextLabel? = nil
 local staminaFill: Frame? = nil
 local staminaText: TextLabel? = nil
+local oxygenRow: Frame? = nil
+local oxygenFill: Frame? = nil
+local oxygenText: TextLabel? = nil
 local batteryFill: Frame? = nil
 local batteryText: TextLabel? = nil
 local ammoText: TextLabel? = nil
@@ -119,7 +123,7 @@ local function build(localPlayer: Player): ()
 		Name = "Vitals",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 18, 1, -52),
-		Size = UDim2.fromOffset(232, 74),
+		Size = UDim2.fromOffset(232, 96),
 		BackgroundColor3 = COLORS.panel,
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
@@ -156,9 +160,32 @@ local function build(localPlayer: Player): ()
 
 	staminaFill, staminaText = makeBar(left, UDim2.fromOffset(40, 30), UDim2.new(1, -52, 0, 14), COLORS.stamina)
 
+	-- кислород (этап 3): строка появляется только под водой или пока баллон не полон
+	oxygenRow = create("Frame", {
+		Name = "OxygenRow",
+		Position = UDim2.fromOffset(0, 50),
+		Size = UDim2.new(1, 0, 0, 16),
+		BackgroundTransparency = 1,
+		Visible = false,
+	}, left) :: Frame
+
+	local oxygenLabel = create("TextLabel", {
+		Text = "ВОЗ",
+		Position = UDim2.fromOffset(10, 1),
+		Size = UDim2.fromOffset(30, 14),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBold,
+		TextSize = 12,
+		TextColor3 = COLORS.muted,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, oxygenRow) :: TextLabel
+	oxygenLabel.Text = "ВОЗ"
+
+	oxygenFill, oxygenText = makeBar(oxygenRow, UDim2.fromOffset(40, 1), UDim2.new(1, -52, 0, 14), COLORS.oxygen)
+
 	stanceText = create("TextLabel", {
 		Text = "СТОЯ",
-		Position = UDim2.fromOffset(10, 50),
+		Position = UDim2.fromOffset(10, 72),
 		Size = UDim2.new(1, -20, 0, 18),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
@@ -317,6 +344,19 @@ local function render(stats: LocalPlayerState.Stats): ()
 	end
 	for index, dot in ipairs(dots) do
 		dot.BackgroundColor3 = if index <= stats.ammo then COLORS.dotOn else COLORS.dotOff
+	end
+
+	local oxygenRatio = math.clamp(stats.oxygen / math.max(1, stats.oxygenMax), 0, 1)
+	setFill(oxygenFill, oxygenRatio)
+	if oxygenText ~= nil then
+		oxygenText.Text = tostring(math.floor(oxygenRatio * 100)) .. "%"
+	end
+	if oxygenFill ~= nil then
+		oxygenFill.BackgroundColor3 = if oxygenRatio < 0.25 then COLORS.danger else COLORS.oxygen
+	end
+	local airRow = oxygenRow
+	if airRow ~= nil then
+		airRow.Visible = stats.inMatch and (stats.underwater or stats.oxygen < stats.oxygenMax)
 	end
 
 	if stanceText ~= nil then

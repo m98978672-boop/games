@@ -31,6 +31,10 @@ local DEFAULT: Stats = {
 	bleeding = false,
 	health = 100,
 	inMatch = false,
+	oxygen = Config.STAGE3.oxygenMax,
+	oxygenMax = Config.STAGE3.oxygenMax,
+	underwater = false,
+	depth = 0,
 }
 
 local current: Stats? = nil

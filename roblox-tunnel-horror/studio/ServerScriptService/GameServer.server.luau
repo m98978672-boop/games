@@ -37,6 +37,8 @@ local SurvivalService = require(Services:WaitForChild("SurvivalService"))
 local CombatService = require(Services:WaitForChild("CombatService"))
 local FlashlightService = require(Services:WaitForChild("FlashlightService"))
 local PickupService = require(Services:WaitForChild("PickupService"))
+local OxygenService = require(Services:WaitForChild("OxygenService"))
+local TrapService = require(Services:WaitForChild("TrapService"))
 local LobbyService = require(Services:WaitForChild("LobbyService"))
 local PlayerService = require(Services:WaitForChild("PlayerService"))
 
@@ -50,6 +52,8 @@ SurvivalService.init()
 CombatService.init()
 FlashlightService.init()
 PickupService.init(MatchService)
+OxygenService.init()
+TrapService.init(MatchService)
 LobbyService.init(MatchService)
 PlayerService.init(LobbyService)
 
@@ -59,6 +63,8 @@ local report = WorldService.describe()
 print("========== Tunnel Rats '67 — сервер этапа 1 ==========")
 print("Максимум игроков в лобби: " .. Config.MAX_PLAYERS .. " | таймер готовности: " .. Config.READY_COUNTDOWN .. " c")
 print("Этап 2: пистолет " .. Config.STAGE2.magazine .. " патронов, фонарь " .. Config.STAGE2.batterySeconds .. " c, стамина " .. Config.STAGE2.stamina)
+print("Этап 3: кислород " .. Config.STAGE3.oxygenMax .. " c, вид от первого лица: "
+	.. (if Config.CAMERA.firstPerson then "да" else "нет"))
 for _, line in ipairs(report) do
 	print("  • " .. line)
 end

@@ -353,7 +353,8 @@ if(e.isDirectory())walk(f);else if(f.endsWith('.luau')){parse(fs.readFileSync(f,
 - `Scaffold.luau` — создаёт `PlayerStats` и `CombatFx`, если их ещё нет.
 - `Ui` — подсказка в матче теперь про этап 2 (`C`, `Ctrl`, `Shift`, `F`, ЛКМ, `R`).
 
-Подробности, ассеты, баланс и чек-лист — в [`STAGE-2.md`](./STAGE-2.md).
+Подробности, ассеты, баланс и чек-лист — в [`STAGE-2.md`](./STAGE-2.md) (и [`STAGE-3.md`](./STAGE-3.md)
+для воды, кислорода и ловушек).
 
 ---
 

@@ -318,7 +318,7 @@ function Ui.render(snapshot: Config.Snapshot, localUserId: number): ()
 
 	if hintLabel ~= nil then
 		hintLabel.Text = if snapshot.phase == "InMatch"
-			then "C — ползти · Ctrl — присесть · Shift — бежать · F — фонарь · ЛКМ — выстрел · R — перезарядка"
+			then "C — ползти · Ctrl — присесть · Shift — бежать · F — фонарь · ЛКМ — выстрел · R — перезарядка · под водой следи за ВОЗДУХОМ"
 			else "E — войти в лобби · кнопки «Готов»/«Старт сейчас» — на панели снизу"
 	end
 end

@@ -11,7 +11,6 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -35,38 +34,6 @@ local player = Players.LocalPlayer
 local pistol: Tool? = nil
 local muzzleLight: PointLight? = nil
 local lastShotAt: number = 0
-
--- ---------------------------------------------------------------- звук в точке мира
-local function playAt(name: string, position: Vector3, volume: number): ()
-	local base = SoundService:FindFirstChild(name, true)
-	if base == nil or not base:IsA("Sound") then
-		return
-	end
-	local emitter = Instance.new("Part")
-	emitter.Name = "SfxEmitter"
-	emitter.Size = Vector3.new(0.2, 0.2, 0.2)
-	emitter.Transparency = 1
-	emitter.Anchored = true
-	emitter.CanCollide = false
-	emitter.CanQuery = false
-	emitter.CanTouch = false
-	emitter.Position = position
-	emitter.Parent = Workspace
-
-	local sound = base:Clone()
-	sound.Looped = false
-	sound.Volume = volume
-	sound.Parent = emitter
-	sound:Play()
-	sound.Ended:Once(function()
-		emitter:Destroy()
-	end)
-	task.delay(4, function()
-		if emitter.Parent ~= nil then
-			emitter:Destroy()
-		end
-	end)
-end
 
 -- ---------------------------------------------------------------- визуал выстрела
 local function drawTracer(origin: Vector3, target: Vector3): ()
@@ -229,7 +196,7 @@ local function onCombatFx(packet: any): ()
 		if typeof(origin) ~= "Vector3" then
 			return
 		end
-		playAt("Pistol_Fire", origin :: Vector3, 0.8)
+		SoundController.playAt("Pistol_Fire", origin :: Vector3, 0.8)
 		if typeof(hit) == "Vector3" then
 			drawTracer(origin :: Vector3, hit :: Vector3)
 		end

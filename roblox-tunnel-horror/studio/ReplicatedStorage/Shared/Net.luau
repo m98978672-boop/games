@@ -10,7 +10,9 @@
 		Remotes/GetLobbyState      (RemoteFunction, C→S)        — первичный запрос снимка
 		Remotes/StartGame          (RemoteEvent, S→C)           — затемнение/телепорт/старт матча
 		Remotes/ZoneChanged        (RemoteEvent, S→C)           — смена звуковой зоны (лобби / поверхность / туннели / вода)
-		Remotes/PlayerStats        (RemoteEvent, S→C)           — этап 2: патроны, батарея, стамина, стойка, HP
+		Remotes/PlayerStats        (RemoteEvent, S→C)           — этап 2: патроны, батарея, стамина, стойка, HP, кислород
+		Remotes/OxygenUpdate       (RemoteEvent, S→C)           — этап 3: погружение/всплытие/предупреждения/утопление
+		Remotes/TrapTriggered      (RemoteEvent, S→C)           — этап 3: сработавшая ловушка (пунджи, растяжка, нора)
 		Remotes/CombatFx           (RemoteEvent, S→C)           — этап 2: выстрел, щелчок, попадание, перезарядка
 		Remotes/FirePistol         (RemoteEvent, C→S)           — этап 2: выстрел/перезарядка (сервер считает сам)
 		Remotes/ToggleFlashlight   (RemoteEvent, C→S)           — этап 2: включить/выключить фонарь
@@ -55,6 +57,18 @@ export type PlayerStatsPacket = {
 	bleeding: boolean,
 	health: number,
 	inMatch: boolean,
+	oxygen: number,
+	oxygenMax: number,
+	underwater: boolean,
+	depth: number,
+}
+
+export type OxygenPacket = {
+	kind: string, -- "submerge" | "surface" | "warn" | "drown" | "death" | "airpocket"
+	oxygen: number?,
+	oxygenMax: number?,
+	depth: number?,
+	label: string?,
 }
 
 local CONTRACT: Contract = {
@@ -68,6 +82,8 @@ local CONTRACT: Contract = {
 	FirePistol = "RemoteEvent",
 	ToggleFlashlight = "RemoteEvent",
 	CrouchState = "RemoteEvent",
+	OxygenUpdate = "RemoteEvent",
+	TrapTriggered = "RemoteEvent",
 }
 
 local cache: { [string]: Instance } = {}
@@ -165,6 +181,14 @@ end
 
 function Net.crouchState(): RemoteEvent
 	return Net.get("CrouchState") :: RemoteEvent
+end
+
+function Net.oxygenUpdate(): RemoteEvent
+	return Net.get("OxygenUpdate") :: RemoteEvent
+end
+
+function Net.trapTriggered(): RemoteEvent
+	return Net.get("TrapTriggered") :: RemoteEvent
 end
 
 function Net.getUnlockedEndings(): RemoteFunction

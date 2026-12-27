@@ -26,6 +26,7 @@ local PlayerState = require(script.Parent:WaitForChild("PlayerState"))
 local SurvivalService = {}
 
 local S = Config.STAGE2
+local S3 = Config.STAGE3
 
 type RigOriginal = {
 	rootSize: Vector3,
@@ -75,6 +76,8 @@ local function applyStance(state: PlayerState.State): ()
 	elseif state.sprinting then
 		speed = S.speeds.Sprint
 	end
+	-- вода (этап 3): серверное замедление, чтобы клиент не мог «плавать со скоростью бега»
+	speed = speed * (state.envSpeedMult > 0 and state.envSpeedMult or 1)
 	humanoid.WalkSpeed = speed
 
 	local low = stance ~= "Stand"
@@ -83,7 +86,10 @@ local function applyStance(state: PlayerState.State): ()
 
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if root ~= nil and root:IsA("BasePart") then
-		root.Size = if low then S.crawlRootSize else record.rootSize
+		-- R6 игнорирует HipHeight: если уменьшить высоту корня, персонаж повиснет в воздухе,
+		-- поэтому у R6 хитбокс сжимаем только по горизонтали (см. Config.STAGE2.crawlRootSizeR6)
+		local lowSize = if humanoid.RigType == Enum.HumanoidRigType.R6 then S.crawlRootSizeR6 else S.crawlRootSize
+		root.Size = if low then lowSize else record.rootSize
 	end
 
 	if humanoid.RigType == Enum.HumanoidRigType.R15 then
@@ -132,6 +138,20 @@ local function staminaLoop(): ()
 					elseif now - (lastSprintAt[player] or 0) > S.regenDelay then
 						local regen = if state.stance == "Crawl" then S.crawlRegenPerSecond else S.regenPerSecond
 						state.stamina = math.min(S.stamina, state.stamina + regen * interval)
+					end
+
+					-- кровотечение (этап 3): медленно снимает HP, пока не истечёт время или не выпьют аптечку
+					if state.bleeding then
+						if now >= state.bleedUntil then
+							state.bleeding = false
+							Net.notify(player, "Кровотечение остановилось", "info")
+							PlayerState.broadcast(state, true)
+						else
+							local bleedingHumanoid = PlayerState.humanoid(state)
+							if bleedingHumanoid ~= nil and bleedingHumanoid.Health > 0 then
+								bleedingHumanoid:TakeDamage(S3.bleedDamagePerSecond * interval)
+							end
+						end
 					end
 				end
 			end
