@@ -403,11 +403,22 @@ function Care.grab(ent, id: string): boolean
 				weld.C0 = ent.root.CFrame:ToObjectSpace(body.root.CFrame)
 				ent.drag.weld = weld
 				seat(ent)
+				--[[
+					Вес снимаем со всех деталей, но помним, с каких именно. Декор рига
+					(Rig.luau ставит Gear невесомым сразу) возвращать к весу нельзя:
+					подсумок и жилет повисли бы на Humanoid. А без списка прежний код
+					возвращал вес одному корню — руки, голова и ноги перенесённого
+					товарища оставались невесомыми до конца раунда, и такое тело
+					проваливалось сквозь геометрию, не держало позу и уходило под карту.
+				]]
+				local heft = {}
 				for _, p in body.char:GetDescendants() do
-					if p:IsA("BasePart") then
+					if p:IsA("BasePart") and not p.Massless then
 						p.Massless = true
+						table.insert(heft, p)
 					end
 				end
+				ent.drag.heft = heft
 				body.hum.PlatformStand = true
 				body.root.RootPriority = -20
 				weld.Parent = ent.root
@@ -476,6 +487,14 @@ function Care.settle(ent, load, tired: boolean?)
 	if load.weld then
 		load.weld:Destroy()
 	end
+	-- груз отпущен независимо от того, жив ли тот, кто его нёс: детали обратно
+	-- тяжелели только внутри ветки «у носильщика есть корень», и труп, которого
+	-- уронили вместе с носителем, оставался невесомым навсегда
+	for _, p in (load.heft or {}) :: { BasePart } do
+		if p.Parent then
+			p.Massless = false
+		end
+	end
 	if ent.root then
 		-- кладём перед собой, но не в стену
 		local look = ent.root.CFrame.LookVector
@@ -509,7 +528,11 @@ function Care.settle(ent, load, tired: boolean?)
 				AntiCheat.moved(body.player, at - Vector3.new(0, 3, 0))
 			end
 		else
-			body.corpse = at
+			-- труп тоже кладём на пол: запись о теле — это то место, откуда его
+			-- берут снова, и оставленная в воздухе или в грунте запись делает
+			-- видимого мертвеца неподнимаемым
+			local low = Care.floor(at, 12)
+			body.corpse = if low then low + Vector3.new(0, 1.1, 0) else at
 		end
 		mark(ent, "Drag", "")
 		mark(ent, "Shield", false)
@@ -578,6 +601,29 @@ function Care.step()
 				Care.drop(ent, now > load.till)
 				continue
 			end
+			if load and load.weld and not load.ent.alive then
+				--[[
+					Раненый умер на руках. Сварка держала живого: труп ведёт другая
+					система, и висеть привязанным к носителю он не должен. Обычно
+					это делает Damage.Died → Care.release, но Страж не имеет права
+					держать груз, который перестал быть раненым, — на всякий случай.
+				]]
+				Care.drop(ent, false)
+				continue
+			end
+			if load and not load.weld and not load.ent.alive and ent.root then
+				--[[
+					Трупом ведёт клиентская кукла, но серверная запись обязана ехать
+					рядом: по ней тело берут снова и по ней решают, далеко ли оно.
+					До этой правки её обновляли только в момент броска, и «адрес»
+					мертвеца оставался у места смерти — унести тело из-под огня и
+					передать товарищу было нельзя.
+				]]
+				local at = ent.root.Position + ent.root.CFrame.LookVector * 1.7 - Vector3.new(0, 0.6, 0)
+				local low = Care.floor(at, 12)
+				load.ent.corpse = if low then low + Vector3.new(0, 1.1, 0) else at
+				continue
+			end
 			if load and load.ent.root and ent.root then
 				--[[
 					Тело, которое тащат, не должно уйти под карту или остаться за
@@ -613,7 +659,12 @@ end
 Damage.save = fall
 Damage.Died:Connect(function(ent)
 	ent.out = nil
-	Care.drop(ent)
+	--[[
+		Раненый, который умер на руках, перестаёт быть раненым: сваренное к нему
+		соединение держит уже труп, а труп ведёт другая система. Освобождаем того,
+		кто нёс, — через полсекунды его можно поднять заново, уже как «200».
+	]]
+	Care.release(ent)
 	if ent.root then
 		ent.corpse = ent.root.Position
 	end

@@ -61,7 +61,16 @@ local function sun(clock: number, fade: number): (number, boolean)
 		from, to = 17.4, if clock < 12 then clock + 24 else clock
 	elseif Config.Night.Dusk > 0 then
 		wound = true
-		to = if clock < 12 then math.min(clock, 6.9) else math.max(clock, 17.3) -- солнце ещё над крышами: после 18 небо в Roblox чёрное
+		--[[
+			Вечерняя карта не стоит на месте. Прежний предел 17.3 для карты, автором
+			поставленной в 17.4, был достигнут ещё до старта раунда: небо за весь бой
+			не двигалось ни на долю, и «на подготовке светло, потом темнеет» темнело
+			только на бумаге. Теперь вечер добавляет Wind часов, но не дальше 17.7:
+			после 17.7 небо Roblox рисует чёрное, а боты по часам карты всё ещё
+			считают, что день. Основное затемнение идёт не часами, а посадкой солнца
+			за крыши — см. SUNSET ниже, там же, где и для ночных карт.
+		]]
+		to = if clock < 12 then math.min(clock, 6.9) else math.min(math.max(clock, 17.3) + Config.Night.Wind, 17.7)
 	end
 	return (from + (to - from) * fade) % 24, wound
 end
@@ -83,6 +92,13 @@ local LOBBY_LIGHT = {
 }
 
 local EVENING = Color3.fromRGB(134, 128, 126)
+
+-- Потолок солнца в единицах движка: выше белое становится белым пятном, а не стеной
+local SUN = 1.8
+-- На сколько градусов садится солнце за крыши к концу световой фазы раунда. Часы
+-- при этом не двигаются: небо Roblox после 17.7 чёрное, а боты по часам карты всё
+-- ещё считают день. 16° — примерно от верхушек дворов до края крыш.
+local SUNSET = 16.0
 
 -- Слабое устройство: без теней от солнца, ореола и лучей — это самое дорогое для видеокарты
 local lean = false
@@ -119,7 +135,11 @@ function Light.apply(l: any?, fade: number?)
 		18 просто чёрное), но понижаем высоту солнца: люксы падают по той же кривой,
 		что и на настоящем закате, и свет, и тени темнеют вместе.
 	]]
-	local alt = altitude(clock) - (if wound then 0 else 26 * night)
+	-- Раунд идёт — солнце уходит за крыши. Для карт, которые темнеют движением
+	-- солнца (wound), посадку ведём отдельно: часы остаются вечерними, а люксы,
+	-- а с ними свет и тени, падают по той же кривой заката.
+	local alt = altitude(clock) - (if wound then SUNSET * k else 26 * night)
+	Light.alt = alt -- та же высота, что видят поверхности: от неё считает глаз, см. applyBase
 	local sky = math.clamp(Light.lux(alt) / 90000, 0.0000005, 1) ^ 0.42
 	Light.sky = sky -- честная доля дневного неба: по ней судят подсказки
 	local warm = Light.tint(alt)
@@ -139,8 +159,13 @@ function Light.apply(l: any?, fade: number?)
 	local cloud = math.clamp((l.Air.Haze - 1.2) / 2.4, 0, 1) + night * 0.35
 	local skyT = tintTo(Light.skyTint(alt, math.clamp(cloud, 0, 1)), warm)
 	local mapK = math.clamp((l.OutdoorAmbient.R + l.OutdoorAmbient.G + l.OutdoorAmbient.B) / 3 / 0.5, 0.6, 1.3)
-	-- прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными
-	Lighting.Brightness = (l.Brightness + (2 - l.Brightness) * eve) * (0.42 + 0.58 * sky)
+	-- Прямой свет сильнее рассеянного: тогда тени читаются, а углы остаются тёмными.
+	-- и не выше потолка: Brightness около трёх уже не добавляет света, а отнимает —
+	-- белая краска, мел и асфальт уходят в сплошное белое пятно, из которого глаз не
+	-- лепит стены обратно. Потолок тот же, что держит слабое устройство ниже
+	-- (1.1 + 0.75 на высшем солнце) и что требует проверка прогона. Числа в файлах
+	-- карт (до 3.0) считались до фотометрии глаза, когда выдержку никто не трогал.
+	Lighting.Brightness = math.min(SUN, (l.Brightness + (2 - l.Brightness) * eve) * (0.42 + 0.58 * sky))
 	Lighting.Ambient = dim(skyT, math.min(0.28, mapK * (0.075 + 0.19 * sky)))
 	Lighting.OutdoorAmbient = dim(skyT, math.min(0.6, mapK * (0.11 + 0.4 * sky)))
 	Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale = 0.6, 0.7
@@ -309,7 +334,7 @@ function Light.tint(alt: number): Color3
 end
 
 local eye = Config.Eye
-local shade, lamp = 0, 0 -- насколько небо закрыто над глазами и сколько рядом лампы
+local shade, lamp, skyview = 0, 0, 1 -- небо над глазами, лампа рядом, видно ли небо в кадре
 local la = 400 -- яркость, к которой привык глаз, кд/м²
 local peak, at, sting = 0, -9, 0 -- вспышка: пик, момент, остаточный след
 local cause, caption = "", nil -- чем именно ослепило и где это подписать
@@ -317,10 +342,12 @@ local veilText, veilAt = "", 0.0 -- подпись пелены обновляе
 local gradeBase, raysBase, bloomBase, brightBase, expoBase, baseLux = nil, 0, 0, 1, 0, 1000
 local sunTint = Color3.fromRGB(255, 250, 240) -- оттенок солнца по его планковской температуре
 
--- Что видит глаз: 0 — открытое небо, 1 — комната без окон; lamp — 0…1 от лампы.
-function Light.watch(blocked: number, fromLamp: number)
+-- Что видит глаз: 0 — открытое небо, 1 — комната без окон; lamp — 0…1 от лампы;
+-- open — есть ли в кадре яркое небо (1) или взгляд упёрся в стену (0).
+function Light.watch(blocked: number, fromLamp: number, open: number?)
 	shade = math.clamp(blocked, 0, 1)
 	lamp = math.clamp(fromLamp or 0, 0, 1)
+	skyview = math.clamp(open == nil and 1 or open, 0, 1)
 end
 
 -- Вспышка рядом: выстрел в темном коридоре, взрыв, светошумовая у самых глаз.
@@ -369,7 +396,10 @@ end
 function Light.applyBase(l: any)
 	gradeBase = { Tint = l.Grade.Tint, Contrast = l.Grade.Contrast, Saturation = l.Grade.Saturation }
 	brightBase, expoBase = Lighting.Brightness or 1, Lighting.ExposureCompensation or 0
-	baseLux = Light.lux(altitude(Lighting.ClockTime or l.ClockTime))
+	-- глаз обязан привыкать к той же высоте солнца, что стоит на кадре: сажать
+	-- солнце за крыши и при этом мерить выдержку по полудню — значит делать
+	-- вечер пересвета, а ночь черноты
+	baseLux = Light.lux(Light.alt or altitude(Lighting.ClockTime or l.ClockTime))
 	local rays, bloom = effect("SunRaysEffect", "Rays"), effect("BloomEffect", "Bloom")
 	raysBase = rays.Enabled ~= false and (rays.Intensity or 0) or 0
 	bloomBase = bloom.Enabled ~= false and (bloom.Intensity or 0) or 0
@@ -434,6 +464,24 @@ function Light.eye(parent: Instance)
 	caption.Visible, caption.Parent = false, eyeGui
 end
 
+--[[
+	Экспозиция глаза для яркости сцены L (кд/м²): EV100 = log2(L·S/K), S = 100,
+	K = 12.5, дальше логарифмическое сжатие разницы и границы, за которыми глаз
+	уже не тянет. Одна формула на случай «куда глаз пришёл бы здесь» и на случай
+	«куда глаз пришёл бы под открытым небом в тот же час» — второй нужен, чтобы
+	тень не могла стать ярче солнца.
+]]
+local function expose(l: number): number
+	local ev = math.log(math.max(0.0006, l) * 8) / LN2
+	local raw = (eye.Ref - ev) * eye.Gain
+	return math.clamp((if raw < 0 then -1 else 1) * math.log(1 + math.abs(raw) * 1.6), eye.Min, eye.Max)
+end
+
+-- Сколько адаптации к темноте оставляет небо в кадре: яркое небо — самый
+-- светлый объект кадра, и глаз усредняет по нему. 0.72 — под навесом остаётся
+-- примерно четверть вытягивания, в комнате без окон — вся.
+local SKY_WEIGHT = 0.72
+
 -- Каждый кадр: глаз догоняет свет
 function Light.step(dt: number)
 	if not eyeGui or not eyeGui.Parent then
@@ -447,11 +495,17 @@ function Light.step(dt: number)
 	local tau = if target > la then eye.Fast else eye.Slow
 	local f = math.clamp(dt / tau, 0, 1)
 	la = math.exp(math.log(la) + (math.log(target) - math.log(la)) * f)
-	-- экспозиция: EV100 = log2(L * S / K), S = 100, K = 12.5
-	local ev = math.log(la * 8) / LN2
-	local raw = (eye.Ref - ev) * eye.Gain
-	local gain = (if raw < 0 then -1 else 1) * math.log(1 + math.abs(raw) * 1.6)
-	gain = math.clamp(gain, eye.Min, eye.Max)
+	local gain = expose(la)
+	--[[
+		Тень не имеет права стать ярче солнца. Прежний потолок eye.Max считался от
+		нуля: в тени навес глаз брал +4.6 EV, экран под навесом становился светлее
+		улицы, а шаг на улицу — «всё темнее», как и просил игрок. Теперь потолок
+		меряется от той же выдержки, что глаз взял бы под открытым небом в этот час:
+		пока небо в кадре, вытягивать тень можно лишь частично.
+	]]
+	local lift = expose(baseLux * RHO / math.pi)
+	local skyIn = if shade >= 0.999 then 0 else math.min(1, (1 - shade) * 5) * skyview
+	gain = math.min(gain, lift + (eye.Max - lift) * (1 - SKY_WEIGHT * skyIn))
 	local p = photopic(la)
 	-- вспышка: пик сразу, спад гиперболой, остаточное пятно — десятки секунд
 	peak = peak / (1 + dt / 1.6) * (1 - dt / 8)
@@ -500,7 +554,7 @@ end
 local saved = Light.apply
 function Light.apply(l: any?, fade: number?)
 	saved(l, fade)
-	local alt = altitude(Lighting.ClockTime) - 26 * math.clamp(1 - Light.lux(altitude(Lighting.ClockTime)) / 900, 0, 1)
+	local alt = Light.alt or altitude(Lighting.ClockTime) - 26 * math.clamp(1 - Light.lux(altitude(Lighting.ClockTime)) / 900, 0, 1)
 	local tint = Light.tint(alt) -- У SunRaysEffect нет цвета, поэтому оттенок солнца уходит в дымку и в коррекцию кадра
 	sunTint = tint
 	local air = effect("Atmosphere", "Air")

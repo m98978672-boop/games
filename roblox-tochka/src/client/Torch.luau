@@ -170,8 +170,10 @@ function Torch.step()
 				beam.Range, flood.Range = keep, math.min(flood:GetAttribute("Far") or 24, keep)
 			end
 		end)
-		Glow.set(beam, OWN * near * power)
-		Glow.set(flood, SPILL * (0.45 + near * 0.55) * power)
+		-- свой луч идёт мимо общего предела вспышек: рядом горящая бочка или
+		-- собственная очередь не имели права гасить то, чем игрок светит себе под ноги
+		Glow.hold(beam, OWN * near * power)
+		Glow.hold(flood, SPILL * (0.45 + near * 0.55) * power)
 	else
 		beam.Brightness, flood.Brightness = 0, 0
 		aim = camera.CFrame.Rotation

@@ -649,10 +649,10 @@ State.start()
 
 local gloom = RaycastParams.new()
 gloom.FilterType = Enum.RaycastFilterType.Exclude
-local function seen(): (number, number)
+local function seen(): (number, number, number)
 	local camera = workspace.CurrentCamera
 	if not camera then
-		return 0, 0
+		return 0, 0, 1
 	end
 	if #gloom.FilterDescendantsInstances == 0 then
 		-- свои руки, чужие тела и эффекты крышей считаться не должны
@@ -671,11 +671,20 @@ local function seen(): (number, number)
 	--[[
 		От глаза нужно только одно: закрыто ли небо. Сумерки, ночь и цвет солнца Light
 		считает сам по часам карты — через высоту солнца, массу воздуха и люксы.
+		Второй луч идёт от первой найденной плиты, а не от глаз: прежнее «if roof then
+		(if sky then 1 else 0.84)» никогда не давало 0.84 — любая плита в 22 студях
+		попадалась и лучу в 70, то есть навес считался герметичной комнатой. Теперь
+		одна плита (навес, сарай, ветки) пропускает небо в кадр, а вторая над ней —
+		этаж или перекрытие — не пропускает.
 	]]
-	local roof = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 22, 0), gloom)
-	local sky = workspace:Raycast(camera.CFrame.Position, Vector3.new(0, 70, 0), gloom)
-	local blocked = if roof then (if sky then 1 else 0.84) else 0 -- одна плита пропускает часть неба
-	return blocked, Lights.around()
+	local here = camera.CFrame.Position
+	local roof = workspace:Raycast(here, Vector3.new(0, 22, 0), gloom)
+	local above = if roof then workspace:Raycast(here + Vector3.new(0, (roof.Distance :: number) + 2, 0), Vector3.new(0, 68, 0), gloom) else nil
+	local blocked = if roof then (if above then 1 else 0.84) else 0
+	-- видно ли небо именно в кадре: взгляд упёрся в стену — яркого неба в кадре нет,
+	-- и глаз адаптируется к тени целиком; луч вдоль взгляда идёт на 90 студов
+	local gaze = workspace:Raycast(here, camera.CFrame.LookVector * 90, gloom)
+	return blocked, Lights.around(), if gaze == nil or gaze.Distance > 40 then 1 else 0
 end
 
 -- Свет у каждого свой: в меню — вечер на базе, в матче — время суток его карты
@@ -703,8 +712,8 @@ local function stepLight()
 	]]
 	if map and os.clock() > skyAt then
 		skyAt = os.clock() + 0.16
-		local blocked, lamp = seen()
-		Light.watch(blocked, lamp)
+		local blocked, lamp, open = seen()
+		Light.watch(blocked, lamp, open)
 	end
 end
 

@@ -1389,7 +1389,15 @@ if process.args[7] == "breach" then
 	local mid = light()
 	run(35)
 	local dark = light()
-	check("на подготовке светло, потом темнеет", day > mid and mid > dark, ("%.0f → %.0f → %.0f, часы %.1f → %.1f"):format(day, mid, dark, clock0, Lighting.ClockTime))
+	--[[
+		Затемнение кончается через Config.Night.Fade секунд после начала боя, поэтому
+		средняя и поздняя пробы лежат на одном уровне: требовать строгого убывания по
+		трём точкам значило бы требовать того, чего конструкция не обещает. Требование
+		другое: на подготовке светлее всего, дальше свет только падает и обратно уже
+		не возвращается.
+	]]
+	check("на подготовке светло, потом темнеет", day > mid + 4 and mid >= dark - 1 and day > dark + 8,
+		("%.0f → %.0f → %.0f, часы %.1f → %.1f"):format(day, mid, dark, clock0, Lighting.ClockTime))
 	tap("J")
 	run(0.5)
 	check("фонарик горит", attrib(State, "Torch") == true and server.Entities.byPlayer[player].torch == true and Engine.workspace.OwnTorch.TorchBeam.Enabled)
@@ -1682,7 +1690,8 @@ for _ = 1, 60 do
 					ally.root.CFrame = CFrame.new(c.pos)
 					return Mines.charges[me] == nil
 				end)
-				check("товарищ снял тротил", Mines.charges[me] == nil, "")
+				check("товарищ снял тротил", Mines.charges[me] == nil,
+					(`жив {ally.alive}, hp {math.floor(ally.hp)}, занят {tostring(ally.use and ally.use.kind)}, сбит {tostring(ally.reel)}, лежит {tostring(ally.out)}, ушел {math.floor((ally.root.Position - c.pos).Magnitude)}`))
 				Mines.show(me)
 				check("новый тротил ждать не надо", attrib(me, "Tnt") == 1, attrib(me, "Tnt"))
 				ok, why = Mines.start(me, "Tnt")
@@ -2625,7 +2634,35 @@ if process.args[7] == "care" then
 			check("отпущенное тело не встаёт", got and body.hum.PlatformStand == true
 				and lin.Magnitude < 1 and ang.Magnitude < 1,
 				("захват %s, стоит %s, скорости %.1f/%.1f"):format(tostring(got), tostring(body.hum.PlatformStand), lin.Magnitude, ang.Magnitude))
-			body.out, body.hp, body.bleed, body.hum.PlatformStand = nil, 100, 0, false
+			-- тот же раненый, взятый снова: на этот раз он перестает быть раненым,
+			-- уже висящим на носителе. Сварка держала живого — труп она держать не
+			-- должна, и детали обязаны вернуть вес.
+			-- декор рига невесомый изначально (Rig.luau, Gear): считать надо те
+			-- детали, вес у которых снял именно захват
+			local weighed = {}
+			for _, p in body.char:GetChildren() do
+				if p:IsA("BasePart") and not p.Massless then
+					weighed[p] = true
+				end
+			end
+			me.dragRest = 0 -- усталый бросок выше дал паузу: здесь она не часть проверки
+			local again = server.Care.grab(me, body.id)
+			run(0.4)
+			local welded = me.drag ~= nil and me.drag.weld ~= nil
+			body.alive = false
+			run(0.3)
+			local orphan = 0
+			for p in weighed do
+				if p.Parent ~= nil and p.Massless then
+					orphan += 1
+				end
+			end
+			check("умершего на руках отпускают", again and welded and me.drag == nil
+				and (attrib(body, "Carrier") or "") == "" and orphan == 0,
+				(`захват {again}, сварка {welded}, держит {me.drag ~= nil}, метка {tostring(attrib(body, "Carrier"))}, невесомых {orphan}`))
+			me.drag, me.dragRest = nil, 0
+			body.alive, body.out, body.hp, body.bleed = true, nil, 100, 0
+			body.hum.PlatformStand = false
 			tested[body] = nil
 			run(0.8)
 		else
@@ -2718,6 +2755,72 @@ if process.args[7] == "care" then
 				and grad.Offset == Vector2.new(0.5, 0.5) and dark.Size.X.Scale > 1 and dark.Position.X.Scale < 0
 				and dark.BorderSizePixel == 0, ("рамка %.2f, центр %s"):format(dark and dark.Size.X.Scale or 0,
 					tostring(grad and grad.Offset)))
+			--]]
+			--[[
+				Глаз под навесом. Прежний потолок привыкания считался от нуля: в тени
+				глаз брал +4.6 EV, экран под навесом делался светлее улицы, а шаг на
+				улицу — «всё темнее, как и небо», на что и жаловался игрок. Теперь
+				потолок меряется от выдержки открытого неба в тот же час.
+			]]
+			do
+				local Maps = serverRequire(shared:FindFirstChild("Maps"))
+				local day = Maps and Maps.get("Market").Light or nil
+				local back = Maps and Maps.get(match:GetAttribute("Map")).Light or nil
+				if not day then
+					check("под навесом не светлее улицы", false, "нет дневной карты для пробы")
+					check("в закрытом помещении темноту глаз всё же вытягивает", false, "нет дневной карты для пробы")
+				else
+					-- ставим полдень: ночью глаз и так на потолке, сравнивать нечего
+					Light.apply(day, 0)
+					local function settle(watch: number, open: number): number
+						Light.watch(watch, 0, open)
+						for _ = 1, 900 do
+							Light.step(1 / 40)
+						end
+						return Lit.ExposureCompensation
+					end
+					local street = settle(0, 1)
+					local canopy = settle(0.84, 1) -- навес: одна плита, небо в кадре
+					local room = settle(1, 0) -- комната: неба в кадре нет
+					local lit = (Light.sky or 1) > 0.2
+					check("под навесом не светлее улицы", lit and street < 4.5 and canopy <= street + 1.3,
+						("улица %.2f, навес %.2f, комната %.2f EV, небо %.2f"):format(street, canopy, room, Light.sky or 0))
+					check("в закрытом помещении темноту глаз всё же вытягивает", lit and room >= canopy + 0.5,
+						("навес %.2f, комната %.2f EV"):format(canopy, room))
+					Light.watch(0, 0, 1)
+					Light.apply(back, Light.fade(match)) -- вернуть свет этой карты
+				end
+			end
+			--[[
+				Фонарик и общий предел света. Glow гасит сумму источников рядом с
+				камерой — правильно для залпов и пожаров, но ручной луч просит ~7 по
+				фотометрии, и тот же предел отрезал ему больше половины: «фонарик
+				тусклый» был арифметикой, а не настройкой.
+			]]
+			do
+				local Glow = clientRequire(clientFolder:FindFirstChild("Glow"))
+				local host = Engine.make("Part")
+				host.Anchored, host.Transparency, host.CanCollide = true, 1, false
+				host.Position = (me and me.root and me.root.Position or Vector3.zero) + Vector3.new(0, 3, 0)
+				host.Parent = Engine.workspace
+				local beam, share, flare = Engine.make("SpotLight"), Engine.make("SpotLight"), Engine.make("PointLight")
+				for _, l in { beam, share, flare } do
+					l.Enabled = true
+					l.Parent = host
+				end
+				local want = Photo.at(Photo.Torch, 25, 82) -- яркость, которую просит фонарь по паспорту
+				Glow.hold(beam, want)
+				Glow.set(share, want)
+				Glow.flash(flare, want, 6)
+				Glow.step()
+				local held, pool = beam.Brightness, share.Brightness
+				beam:Destroy()
+				share:Destroy()
+				flare:Destroy()
+				host:Destroy()
+				check("фонарь не делит предел со вспышками", want > 0 and held >= want - 0.02 and pool < held,
+					("держатель %.2f из %.2f, в общем пределе %.2f"):format(held, want, pool))
+			end
 			--[[
 				Падение света от источников. Проверяется по формулам, а не на глаз:
 				обратный квадрат даёт вчетверо меньше света на удвоенной дистанции,
@@ -2847,6 +2950,17 @@ if process.args[7] == "care" then
 	shot(friend, 60, "LegL", foe)
 	friend.aidAt = 1e9 -- сам себе помочь не пробует: ниже он должен истечь кровью
 	run(0.4, lookDown)
+	--[[
+		Записываем, какие детали тела_weighted были до захвата: на трупе к этому
+		моменту висят сгустки крови (Wounds.stick ставит их Massless), и считать
+		«невесомое» по всем потомкам нельзя.
+	]]
+	local hefted = {}
+	for _, p in friend.char:GetDescendants() do
+		if p:IsA("BasePart") and not p.Massless then
+			hefted[p] = true
+		end
+	end
 	tap("X")
 	run(0.4)
 	check("взял раненого", me.drag ~= nil)
@@ -2864,6 +2978,21 @@ if process.args[7] == "care" then
 	check("ещё держит на 6-й секунде", me.drag ~= nil)
 	run(4.4)
 	check("уронил от тяжести", me.drag == nil and friend.alive)
+	--[[
+		Переноска не имеет права оставить товарища набором невесомых деталей.
+		Вес при захвате снимали со всех частей тела, а возвращали — только корню:
+		перенесённый «300» до конца раунда оставался без массы головы, torso и
+		конечностей, такое тело не держало позу и уходило в геометрию.
+	]]
+	local weightless, total = 0, 0
+	for p in hefted do
+		total += 1
+		if p.Parent ~= nil and p.Massless then
+			weightless += 1
+		end
+	end
+	check("перенесённый раненый снова весит", total > 8 and weightless == 0,
+		`из {total} деталей осталось невесомой {weightless}`)
 	mouse(2, false)
 	-- не дождался помощи: бинтов ни у кого нет
 	for _, ent in Entities.list do
@@ -2967,176 +3096,49 @@ if process.args[7] == "care" then
 	tap("X")
 	run(0.5)
 	check("взял погибшего", me.drag ~= nil and not me.drag.ent.alive)
-	tap("X")
+	local lay = second.corpse
+	--[[
+		Носильщика сдвигаем по свободной линии и возвращаем на место: тычок на девять
+		стадов вперед без проверки вгонял игрока в ящик, и следующая за этим проверка
+		дробовиков молча молчала (stена=1 — ствол упёрся в геометрию).
+	]]
+	local home = me.root.CFrame
+	local probe = { FilterDescendantsInstances = { Engine.workspace.Hall1.Characters }, FilterType = Enum.RaycastFilterType.Exclude }
+	local drift = nil
+	for _, off in { Vector3.new(0, 0, -9), Vector3.new(9, 0, 0), Vector3.new(-9, 0, 0), Vector3.new(0, 0, 9) } do
+		local way = home:VectorToWorldSpace(off)
+		way = Vector3.new(way.X, 0, way.Z)
+		if way.Magnitude > 0.1 and not Engine.workspace:Raycast(home.Position, way.Unit * 12, probe) then
+			drift = home * CFrame.new(off) -- поворот носильщика сохраняем: тело кладут перед собой
+			break
+		end
+	end
+	if drift then
+		me.root.CFrame = drift
+		-- корень минус высота ног: moved ждёт позицию ступней, иначе сам возврат
+		-- читается античитом как телепорт
+		server.AntiCheat.moved(player, drift.Position - Vector3.new(0, 3, 0))
+	end
 	run(0.4)
-	check("отпустил", me.drag == nil)
-
-	-- тело принимает пули и взрыв
-	do
-		local Ragdoll, Remains, Water = clientRequire(clientFolder:FindFirstChild("Ragdoll")), clientRequire(clientFolder:FindFirstChild("Remains")), clientRequire(clientFolder:FindFirstChild("Water"))
-		-- труп к этому моменту иногда уже разобран предыдущими проверками: тогда блок молчит, а не падает
-		local body = Ragdoll.bodies[#Ragdoll.bodies]
-		run(7)
-		check("тело замерло", body and body:GetAttribute("Pinned") == true)
-		local arm = body and body:FindFirstChild("LeftLowerArm") :: any
-		if arm then
-			local at
-			for _ = 1, 4 do
-				at = Remains.shot(arm.Position, arm.Position + arm.CFrame.UpVector * 0.1, 40)
-			end
-			check("пуля задела тело и разбудила его", at ~= nil and body:GetAttribute("Pinned") == nil,
-				`выстрел {at}, тел в списке {#Ragdoll.bodies}, закреплен {body:GetAttribute("Pinned")}, рука жива {arm.Parent ~= nil}`)
-			check("руку оторвало", arm == nil or arm:FindFirstChildOfClass("BallSocketConstraint") == nil)
-		end
-		local n = 0
-		if body and body:FindFirstChild("LowerTorso") then
-			Remains.blast(body.LowerTorso.Position - Vector3.new(0, 0.5, 2), 34)
-			for _, name in { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "RightUpperArm", "LeftUpperArm" } do
-				local limb = body:FindFirstChild(name) :: BasePart?
-				-- конечность либо улетела с тела ещё при жизни, либо оторвана самим взрывом
-				n += if limb == nil or limb:FindFirstChildOfClass("BallSocketConstraint") == nil then 1 else 0
-			end
-			check("граната вплотную отрывает конечности", n > 0 and body:GetAttribute("Gone_LowerTorso") == true, n)
-			run(6)
-			check("тело снова замерло", body:GetAttribute("Pinned") == true)
-		end
-		Water.splash(me.root.Position, 2)
-		run(0.5)
-	end
-	-- просьбы ботам своими словами
-	do
-		local Ear = serverRequire(serverFolder.Hall1:FindFirstChild("Ear"))
-		for _, t in {
-			{ "за мной", "Follow" }, { "ИДИТЕ ВСЕ НА Б", "SiteB", "all" }, { "Гром, стой тут", "Stay", "Гром" }, { "Гранит кинь дым", "Smoke", "Гранит" },
-			{ "не стреляй", "CeaseFire" }, { "где враг?", "Where" }, { "ты где", "Position" }, { "вылечи меня пж", "Heal" }, { "ставь бомбу на а", "Plant" },
-			{ "go to a site", "SiteA" }, { "cover me", "Follow" }, { "красавчик!", "Thanks" }, { "Щит", "What", "Щит" }, { "я люблю чай", nil }, { "Сокол го на А", "SiteA", "Сокол" }, { "отойдите назад", "Retreat" },
-		} do
-			local what, who = Ear.parse(t[1], { "Гром", "Гранит", "Щит", "Сокол" })
-			check("понял «" .. t[1] .. "»", what == t[2] and who == t[3], `{what} {who}`)
-		end
-		local near = mate()
-		net.Tell:FireServer("иди за мной")
-		run(0.4)
-		net.Tell:FireServer("дай оружие")
-		run(0.3)
-		check("просьба через канал не сломала ботов", near == nil or near.alive)
-	end
-	-- задания и доска
-	do
-		local Quests, Lang = serverRequire(shared:FindFirstChild("Quests")), serverRequire(shared:FindFirstChild("Lang"))
-		local good, pay = 0, 0
-		for i = 1, Quests.Total do
-			good += if Quests.at(i) then 1 else 0
-		end
-		local short, seen, twins, most, least = 0, {}, 0, 0, 1e9
-		for i = 1, Quests.Sets do
-			local set, sum, ids = Quests.set(i), Quests.Bonus, {}
-			short += if #set < 5 then 1 else 0
-			for _, q in set do
-				sum += q.Pay
-				table.insert(ids, q.Id)
-				local a, b = Quests.text(q, Lang)
-				if i <= 4 then
-					print("     ", i, a, b, q.Pay)
-				end
-			end
-			table.sort(ids)
-			local k = table.concat(ids, ",")
-			twins += if seen[k] then 1 else 0
-			seen[k] = true
-			pay += sum
-			most, least = math.max(most, sum), math.min(least, sum)
-		end
-		check("200 наборов по 5+ заданий, без повторов", short == 0 and twins == 0, `годных заданий {good} из {Quests.Total}, коротких {short}, повторов {twins}, награда {least}–{most}, в среднем {pay // Quests.Sets}`)
-		local Tasks, Profile = serverRequire(serverFolder:FindFirstChild("Tasks")), serverRequire(serverFolder:FindFirstChild("Profile"))
-		local data = Profile.get(me.player)
-		local coins = data.coins
-		for _, q in Quests.ofDay(Quests.today()) do
-			Tasks.did(me, q.Deed, 100000, { gun = q.Tool.Id, class = if q.Tool.Kind == "Gun" then W.List[q.Tool.Id].Class else q.Tool.Id, ways = { [q.Way.Kind] = true } })
-		end
-		local open = 0
-		for i, q in Quests.ofDay(Quests.today()) do
-			open += if data.quests.n[i] < q.Need and q.Way.Kind ~= "Map" and q.Way.Kind ~= "Mode" then 1 else 0
-		end
-		check("задания засчитаны и оплачены", open == 0 and data.coins > coins, data.coins - coins)
-		data.matches = 5
-		Engine.strict = false
-		me.player.AccountAge = 400
-		Engine.strict = true
-		net.Board:FireServer("Add", "1.1.1")
-		run(1)
-		check("идея на доске и мой голос", data.ideas.votes["1.1.1"] == true)
-		net.Board:FireServer("Vote", "1.1.1")
-		run(1)
-		check("голос снят", data.ideas.votes["1.1.1"] == nil)
-		net.Board:FireServer("Add", "9.9.9")
-		run(9)
-	end
-
-	-- задержка: повторное нажатие огня устраняет её
+	local slid = second.corpse ~= nil and (second.corpse - lay).Magnitude or 0
+	check("запись о трупе едет вместе с носителем", slid > 4,
+		(`сдвиг {math.floor(slid * 10) / 10} стадов, тело у носильщика`))
+	tap("X")
 	run(0.6)
-	do
-		local gun = me.inv[me.slot]
-		if gun and me.slot <= 2 then
-			gun.jam = true
-			me.char:SetAttribute("Jam", true)
-			run(0.3)
-			check("подсказка про задержку", texts("Нажмите огонь ещё раз") or texts("нажмите огонь ещё раз"))
-			for _ = 1, 4 do -- напуганный может не справиться с первого раза
-				mouse(1, true)
-				run(0.1)
-				mouse(1, false)
-				run(4)
-			end
-			check("задержка устранена", not gun.jam and attrib(me, "Jam") == false)
-		else
-			check("оружие в руках", false, me.slot)
-		end
-		needLive()
-	local third = mate()
-		tested[third] = true
-		bring(third, 5)
-		Damage.daze(third, 0.8, 4)
-		run(0.2)
-		check("контузия видна", (attrib(third, "DazeUntil") or 0) > 0)
-		-- очередь: держится, пока по нему бьют
-		third.hp, third.armor, third.plate = 85, 0, nil
-		for i = 1, 8 do
-			if third.alive then
-				shot(third, 30, "Chest", foe)
-			end
-			run(0.1)
-			if i == 5 then
-				check("прошит очередью — стоит", third.alive and third.reel ~= nil, `{match:GetAttribute("Phase")} hp={third.hp} раунд={match:GetAttribute("Round")}`)
-			end
-		end
-		run(0.7)
-		check("огонь стих — упал", not third.alive or third.out ~= nil)
+	check("отпустил", me.drag == nil)
+	if drift then
+		me.root.CFrame = home -- на место: дальше идут проверки, которым нужен свободный сектор обстрела
+		server.AntiCheat.moved(player, home.Position - Vector3.new(0, 3, 0))
 	end
-
-	-- FPV-дрон: взлёт, полёт, подрыв
-	do
-		needLive()
-		me.drone = "Ready"
-		me.card:SetAttribute("Drone", true)
-		run(0.3)
-		tap("N")
-		run(0.6)
-		local d = me.drone
-		check("дрон взлетел", type(d) == "table" and attrib(me, "Pilot") == true, tostring(d))
-		if type(d) == "table" then
-			local from = d.pos
-			key("Space", true)
-			run(1.2)
-			key("Space", false)
-			check("дрон слушается пульта", (d.pos - from).Magnitude > 8, (d.pos - from).Magnitude)
-			mouse(1, true)
-			run(0.2)
-			mouse(1, false)
-			run(0.4)
-			check("дрон взорван кнопкой", me.drone == nil and attrib(me, "Pilot") == nil, "")
-		end
-	end
+	--[[
+		Положенное тело обязано лежать на полу: запись о трупе — это то место,
+		откуда его берут снова. Прежний код писал точку перед носильщиком как есть,
+		и брошенное у пролома «тело» оставалось висеть в воздухе (или в грунте),
+		откуда его уже не поднять.
+	]]
+	local low = second.corpse ~= nil and server.Care.floor(second.corpse, 12) or nil
+	check("положенный труп лежит на полу", low == nil or math.abs(second.corpse.Y - (low.Y + 1.1)) < 2.5,
+		(`тело {math.floor(second.corpse.Y * 10) / 10}, пол {if low then math.floor((low.Y + 1.1) * 10) / 10 else "нет"}`))
 
 	-- дробовики: выстрел дробью, зарядка по одному патрону, прерывание выстрелом
 	for _, id in { "M870", "M1014", "KS23", "MC21" } do

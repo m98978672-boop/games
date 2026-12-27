@@ -9,7 +9,22 @@ local Glow = {}
 -- Общий предел яркости: несколько вспышек не должны выбеливать кадр. Но гасить
 -- источник «втрое» значит и сократить его пятно в √3 раза — Glow об этом помнит.
 local CAP = 3.2
+-- Потолок одного направленного источника. Фонарь по фотометрии просит ~7
+-- (90 лм в луч 25°), а общий предел вспышек отрезал ему половину ещё на входе:
+-- «фонарик тусклый» был не настройкой, а арифметикой. Вспышка широкая и краткая,
+-- узкий луч в руках игрока — нет: у него свой потолок.
+local TOP = 9
 local lit: { [Light]: { want: number, from: number?, time: number? } } = {}
+local held: { [Light]: number } = {} -- то, что игрок держит в руках: вспышки его не гасят
+
+-- Направленный постоянный источник (фонарь). В общий предел он входит вдвое
+-- легче вспышки и сам его держит, но не делит его с пожарищем: иначе одна горящая
+-- бочка гасила фонарь до трети.
+function Glow.hold(light: any, want: number)
+	held[light] = want
+	light.Brightness = math.min(want, TOP)
+	Photometry.shape(light)
+end
 
 -- Постоянный источник: want — какую яркость он хочет
 function Glow.set(light: any, want: number)
@@ -39,12 +54,21 @@ function Glow.count(): number
 end
 
 function Glow.step()
-	if next(lit) == nil then
+	if next(lit) == nil and next(held) == nil then
 		return
 	end
 	local camera = workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	local now, sum = os.clock(), 0
+	for light, want in held do -- фонарь в счёт входит, но сам не гаснет: он узкий и под контролем
+		local host = light.Parent
+		if not host or not host.Parent then
+			held[light] = nil
+		elseif light.Enabled then
+			local gap = ((host :: BasePart).Position - eye).Magnitude
+			sum += want * math.clamp(1.6 - gap / math.max(light.Range, 1), 0, 1) * 0.5
+		end
+	end
 	for light, own in lit do
 		local host = light.Parent
 		if not host or not host.Parent or (own.from and now - own.from > (own.time :: number)) then
