@@ -1,49 +1,41 @@
 {
- "updated": "2026-12-27T06:05:55.367Z",
+ "updated": "2026-12-27T13:42:17.431Z",
  "invidious": [
   {
-   "url": "https://yt.chocolatemoo53.com",
-   "ms": 536
-  },
-  {
    "url": "https://invidious.tiekoetter.com",
-   "ms": 718
+   "ms": 726
   },
   {
    "url": "https://inv.nadeko.net",
-   "ms": 784
+   "ms": 1120
   }
  ],
  "piped": [
   {
-   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
-   "ms": 94
-  },
-  {
    "url": "https://do.piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
-   "ms": 101
+   "ms": 44
   },
   {
    "url": "https://piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
-   "ms": 113
+   "ms": 71
+  },
+  {
+   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fapi.piped.private.coffee",
+   "ms": 75
   }
  ],
  "pipedApis": [
   {
    "url": "https://api.piped.private.coffee",
-   "ms": 1143
+   "ms": 1613
   }
  ],
- "player": {
-  "https://yt.chocolatemoo53.com": {
-   "p": 0,
-   "h": true
-  }
- },
+ "player": {},
  "stale": [],
  "notes": [
   "официальный API Piped не ответил",
-  "фронтенды переключены на запасной API https://api.piped.private.coffee"
+  "фронтенды переключены на запасной API https://api.piped.private.coffee",
+  "ни один инстанс не отдал потоки встроенному плееру"
  ],
  "pipedApi": "https://api.piped.private.coffee"
 }
