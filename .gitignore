@@ -40,3 +40,6 @@ youtube-bot/data/help-cache.json
 /kvenya/letsplay/build/
 /kvenya/letsplay/audio/*.wav
 /kvenya/letsplay/*.mp4
+
+# приёмник файлов от пользователя (tools/inbox)
+/inbox/
