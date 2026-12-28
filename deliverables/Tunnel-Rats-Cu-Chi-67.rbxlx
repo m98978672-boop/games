@@ -63221,6 +63221,9 @@ local function cacheSounds()
 	for _, descendant in ipairs(SoundService:GetDescendants()) do
 		if descendant:IsA("Sound") and descendant:GetAttribute("TunnelRatsTransient") ~= true then
 			soundsByName[descendant.Name] = descendant
+			if baseSoundVolumes[descendant] == nil then
+				baseSoundVolumes[descendant] = tonumber(descendant.Volume) or 1
+			end
 			local configuredId = soundAssetOverrides[descendant.Name]
 			if configuredId then
 				descendant.SoundId = configuredId
@@ -63246,6 +63249,7 @@ local function createOverrideSound(name: string, assetId: string): Sound
 	template:SetAttribute("TunnelRatsAudioSource", soundAssetSources[name] or "")
 	template.Looped = false
 	template.Volume = 0.7
+	baseSoundVolumes[template] = template.Volume
 	if group then
 		template.SoundGroup = group
 	end
@@ -63321,7 +63325,10 @@ playSound = function(name: string, position: Vector3?): boolean
 	clone.Parent = parent
 	clone.RollOffMaxDistance = 90
 	local group = clone.SoundGroup
-	local volume = tonumber(clone.Volume) or 1
+	-- applyAudioSettings also adjusts template volumes.  Clone from the saved
+	-- authored volume, not that already-adjusted value, or category/master
+	-- attenuation is applied twice on every playback.
+	local volume = baseSoundVolumes[template] or tonumber(template.Volume) or 1
 	baseSoundVolumes[clone] = volume
 	clone.Volume = volume * categoryVolume(group and group.Name or "SFX")
 	if group == nil then
