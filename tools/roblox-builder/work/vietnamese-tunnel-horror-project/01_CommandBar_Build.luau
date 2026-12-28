@@ -345,38 +345,38 @@ do
 		gear(m, "RightHand", "GloveR", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
 	end
 
-	local GOLD = rgb(215, 175, 75)
+	local GOLD = rgb(240, 195, 80)
 
 	local m = soldier(1, "Commander", "Командир", true)
 	webbing(m)
-	gear(m, "Torso", "CmdDiamond", V(0.36, 0.36, 0.06), CF(0.5, 0.5, -0.56) * ANG(0, 0, 45), M.Metal, GOLD)
-	gear(m, "Torso", "CmdBar", V(0.4, 0.1, 0.06), CF(0.5, 0.2, -0.56), M.Metal, GOLD)
-	gear(m, "Torso", "CmdBackBar", V(0.7, 0.12, 0.06), CF(0, 0.45, 0.56), M.Metal, GOLD)
+	gear(m, "Torso", "CmdDiamond", V(0.56, 0.56, 0.08), CF(0.48, 0.5, -0.58) * ANG(0, 0, 45), M.Neon, GOLD)
+	gear(m, "Torso", "CmdBar", V(0.62, 0.17, 0.08), CF(0.48, 0.18, -0.58), M.Neon, GOLD)
+	gear(m, "Torso", "CmdBackBar", V(1.0, 0.2, 0.08), CF(0, 0.45, 0.58), M.Neon, GOLD)
 
 	m = soldier(2, "Medic", "Медик", false)
 	webbing(m)
-	gear(m, "Torso", "MedPlate", V(0.52, 0.52, 0.05), CF(0, 0.35, -0.55), M.Fabric, rgb(228, 222, 205))
-	gear(m, "Torso", "MedCrossV", V(0.13, 0.4, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
-	gear(m, "Torso", "MedCrossH", V(0.4, 0.13, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
-	gear(m, "Torso", "MedBackPlate", V(0.44, 0.44, 0.05), CF(0, 0.35, 0.55), M.Fabric, rgb(228, 222, 205))
-	gear(m, "Torso", "MedBackCrossV", V(0.11, 0.34, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
-	gear(m, "Torso", "MedBackCrossH", V(0.34, 0.11, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
+	gear(m, "Torso", "MedPlate", V(0.74, 0.74, 0.07), CF(0, 0.35, -0.57), M.Fabric, rgb(240, 234, 216))
+	gear(m, "Torso", "MedCrossV", V(0.19, 0.58, 0.08), CF(0, 0.35, -0.61), M.Neon, rgb(205, 38, 30))
+	gear(m, "Torso", "MedCrossH", V(0.58, 0.19, 0.08), CF(0, 0.35, -0.61), M.Neon, rgb(205, 38, 30))
+	gear(m, "Torso", "MedBackPlate", V(0.64, 0.64, 0.07), CF(0, 0.35, 0.57), M.Fabric, rgb(240, 234, 216))
+	gear(m, "Torso", "MedBackCrossV", V(0.16, 0.48, 0.08), CF(0, 0.35, 0.61), M.Neon, rgb(205, 38, 30))
+	gear(m, "Torso", "MedBackCrossH", V(0.48, 0.16, 0.08), CF(0, 0.35, 0.61), M.Neon, rgb(205, 38, 30))
 
 	m = soldier(3, "RTO", "Радист", false)
 	webbing(m)
-	gear(m, "Torso", "RadioPlate", V(0.44, 0.44, 0.06), CF(0, 0.35, -0.56), M.Metal, rgb(42, 48, 36))
-	gear(m, "Torso", "RadioDot", V(0.15, 0.15, 0.07), CF(0, 0.32, -0.6), M.Metal, rgb(120, 210, 215))
-	gear(m, "Torso", "RadioBar", V(0.3, 0.07, 0.07), CF(0, 0.54, -0.6), M.Metal, rgb(120, 210, 215))
-	gear(m, "Torso", "RadioBack", V(0.4, 0.4, 0.06), CF(0, 0.35, 0.56), M.Metal, rgb(42, 48, 36))
-	gear(m, "Torso", "RadioBackDot", V(0.13, 0.13, 0.07), CF(0, 0.35, 0.6), M.Metal, rgb(120, 210, 215))
+	gear(m, "Torso", "RadioPlate", V(0.64, 0.64, 0.08), CF(0, 0.35, -0.58), M.Metal, rgb(36, 44, 40))
+	gear(m, "Torso", "RadioDot", V(0.23, 0.23, 0.09), CF(0, 0.32, -0.63), M.Neon, rgb(130, 225, 235))
+	gear(m, "Torso", "RadioBar", V(0.46, 0.12, 0.09), CF(0, 0.56, -0.63), M.Neon, rgb(130, 225, 235))
+	gear(m, "Torso", "RadioBack", V(0.58, 0.58, 0.08), CF(0, 0.35, 0.58), M.Metal, rgb(36, 44, 40))
+	gear(m, "Torso", "RadioBackDot", V(0.2, 0.2, 0.09), CF(0, 0.35, 0.63), M.Neon, rgb(130, 225, 235))
 
 	m = soldier(4, "Assault", "Штурмовик", true)
 	webbing(m)
 	for row = 0, 1 do
-		gear(m, "Torso", "ChevronL", V(0.34, 0.09, 0.06), CF(-0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, 32), M.Fabric, rgb(205, 200, 175))
-		gear(m, "Torso", "ChevronR", V(0.34, 0.09, 0.06), CF(0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, -32), M.Fabric, rgb(205, 200, 175))
+		gear(m, "Torso", "ChevronL", V(0.5, 0.14, 0.08), CF(-0.2, 0.5 - row * 0.27, -0.58) * ANG(0, 0, 32), M.Neon, rgb(225, 218, 190))
+		gear(m, "Torso", "ChevronR", V(0.5, 0.14, 0.08), CF(0.2, 0.5 - row * 0.27, -0.58) * ANG(0, 0, -32), M.Neon, rgb(225, 218, 190))
 	end
-	gear(m, "Torso", "AssaultBackBar", V(0.6, 0.1, 0.06), CF(0, 0.4, 0.56), M.Fabric, rgb(205, 200, 175))
+	gear(m, "Torso", "AssaultBackBar", V(0.9, 0.16, 0.08), CF(0, 0.42, 0.58), M.Neon, rgb(225, 218, 190))
 end
 
 ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -762,7 +762,7 @@ end
 -- переход на ярус ниже (40 studs по лестнице)
 local function shaft(parent, name, sector, openTop)
 	local m, pal = module(parent, name, sector, "Shaft")
-	block(m, pal, "TopFloor", -4, 4, -1, 0, 0, -2, true)
+	block(m, pal, "TopFloor", -4, 4, -1, 0, 0, -3, true)
 	local wallTop = openTop and 0 or 6
 	if not openTop then block(m, pal, "TopCeiling", -4, 4, 6, 7, 0, -10) end
 	-- у входной шахты потолка нет: яма открыта в небо (прежняя плита на y=6 висела над поляной)
@@ -772,7 +772,7 @@ local function shaft(parent, name, sector, openTop)
 	block(m, pal, "BottomFloor", -4, 4, -41, -40, -1, -10, true)
 	-- лестница у переднего левого угла: с площадки (z 0..-2) шагнул на неё — и спускайся.
 	-- (прежняя FrontWall во всю высоту и лестница за ней делали шахту запечатанной стеной)
-	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -2.6), Material = M.Wood, Color = woodC}, m)
+	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -3.1), Material = M.Wood, Color = woodC}, m)
 	exitPoint(m, CF(0, -40, -10))
 	return m
 end
@@ -1090,9 +1090,12 @@ do
 	part(S, "GroundS", V(160, 2, 80), CF(0, -1, 40), M.Grass, grass)
 	part(S, "GroundW", V(76, 2, 9), CF(-42, -1, -4.5), M.Grass, grass)
 	part(S, "GroundE", V(76, 2, 9), CF(42, -1, -4.5), M.Grass, grass)
-	local hatchLid = part(S, "HatchLid", V(6.4, 0.5, 6.4), CF(0, 0.26, 3.4), M.WoodPlanks, woodC)
+	local hatchLid = part(S, "HatchLid", V(6.4, 0.5, 6.4), CF(-7.4, 0.26, -4.5), M.WoodPlanks, woodC) -- снятая крышка лежит на траве слева от ямы
 	prompt(hatchLid, "Спуститься", "Люк в туннели", "HatchDown", 0) -- кнопка: спуск по шахте вниз (или сам по лестнице)
-	for _, x in ipairs({-3.3, 3.3}) do deco(S, "HatchRim", V(0.6, 0.3, 7.2), CF(x, 0.15, 0), M.Wood, woodC) end
+	-- деревянное обрамление ямы: люк читается как вход в шахту, а не случайная дыра в земле
+	for _, x in ipairs({-4.3, 4.3}) do deco(S, "HatchRim", V(0.55, 0.22, 9.8), CF(x, 0.11, -4.5), M.Wood, woodC) end
+	deco(S, "HatchRimN", V(9.2, 0.22, 0.55), CF(0, 0.11, -9.3), M.Wood, woodC)
+	deco(S, "HatchRimS", V(9.2, 0.22, 0.55), CF(0, 0.11, 0.3), M.Wood, woodC)
 	for i = 1, 4 do
 		marker(S, "Spawn" .. i, CF(-9 + (i - 1) * 6, 0.1, 18))
 	end

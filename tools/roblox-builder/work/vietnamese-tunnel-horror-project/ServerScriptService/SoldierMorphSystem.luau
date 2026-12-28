@@ -12,10 +12,10 @@ local SKIN = Color3.fromRGB(190, 142, 104)
 -- форма красит тело ПОД КЛАСС: силуэт/знаки даёт шаблон в ServerStorage/Soldiers,
 -- а цвет формы, ботинок и кожи различает классы даже без снаряжения
 local ROLE_STYLES = {
-	Commander = {shirt = Color3.fromRGB(96, 84, 54), trousers = Color3.fromRGB(66, 58, 38), boots = Color3.fromRGB(52, 36, 22), skin = Color3.fromRGB(196, 150, 110), gloves = Color3.fromRGB(64, 46, 28)},
-	Medic = {shirt = Color3.fromRGB(126, 118, 90), trousers = Color3.fromRGB(88, 84, 64), boots = Color3.fromRGB(60, 44, 28), skin = Color3.fromRGB(210, 170, 130), gloves = Color3.fromRGB(70, 52, 32)},
-	RTO = {shirt = Color3.fromRGB(64, 78, 64), trousers = Color3.fromRGB(50, 60, 48), boots = Color3.fromRGB(34, 30, 24), skin = Color3.fromRGB(176, 128, 92), gloves = Color3.fromRGB(38, 36, 30)},
-	Assault = {shirt = Color3.fromRGB(56, 64, 40), trousers = Color3.fromRGB(44, 50, 32), boots = Color3.fromRGB(24, 22, 18), skin = Color3.fromRGB(188, 140, 102), gloves = Color3.fromRGB(28, 26, 22)},
+	Commander = {shirt = Color3.fromRGB(128, 104, 52), trousers = Color3.fromRGB(88, 72, 42), boots = Color3.fromRGB(58, 38, 20), skin = Color3.fromRGB(198, 152, 112), gloves = Color3.fromRGB(104, 76, 38)},
+	Medic = {shirt = Color3.fromRGB(164, 150, 110), trousers = Color3.fromRGB(114, 104, 80), boots = Color3.fromRGB(66, 48, 30), skin = Color3.fromRGB(212, 172, 132), gloves = Color3.fromRGB(126, 100, 66)},
+	RTO = {shirt = Color3.fromRGB(44, 64, 76), trousers = Color3.fromRGB(36, 50, 62), boots = Color3.fromRGB(30, 28, 26), skin = Color3.fromRGB(176, 128, 92), gloves = Color3.fromRGB(30, 34, 36)},
+	Assault = {shirt = Color3.fromRGB(42, 52, 28), trousers = Color3.fromRGB(32, 40, 22), boots = Color3.fromRGB(20, 18, 16), skin = Color3.fromRGB(188, 140, 102), gloves = Color3.fromRGB(22, 20, 18)},
 }
 local DEFAULT_STYLE = {shirt = OLIVE, trousers = TROUSERS, boots = BOOTS, skin = SKIN, gloves = Color3.fromRGB(48, 38, 26)}
 

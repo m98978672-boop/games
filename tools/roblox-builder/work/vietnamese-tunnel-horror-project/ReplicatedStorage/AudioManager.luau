@@ -250,7 +250,7 @@ function AudioManager.Start()
 					end
 				end
 				-- БЛИЗКИЙ ВРАГ: его стон/дыхание слышно позиционно — главный нагнетатель
-				if nowClock - enemyScanAt > 8 then
+				if nowClock - enemyScanAt > 3 then
 					enemyScanAt = nowClock
 					refreshEnemyRoots()
 				end

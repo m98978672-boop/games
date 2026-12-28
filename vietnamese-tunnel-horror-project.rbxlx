@@ -413,38 +413,38 @@
     		gear(m, "RightHand", "GloveR", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
     	end
     
-    	local GOLD = rgb(215, 175, 75)
+    	local GOLD = rgb(240, 195, 80)
     
     	local m = soldier(1, "Commander", "Командир", true)
     	webbing(m)
-    	gear(m, "Torso", "CmdDiamond", V(0.36, 0.36, 0.06), CF(0.5, 0.5, -0.56) * ANG(0, 0, 45), M.Metal, GOLD)
-    	gear(m, "Torso", "CmdBar", V(0.4, 0.1, 0.06), CF(0.5, 0.2, -0.56), M.Metal, GOLD)
-    	gear(m, "Torso", "CmdBackBar", V(0.7, 0.12, 0.06), CF(0, 0.45, 0.56), M.Metal, GOLD)
+    	gear(m, "Torso", "CmdDiamond", V(0.56, 0.56, 0.08), CF(0.48, 0.5, -0.58) * ANG(0, 0, 45), M.Neon, GOLD)
+    	gear(m, "Torso", "CmdBar", V(0.62, 0.17, 0.08), CF(0.48, 0.18, -0.58), M.Neon, GOLD)
+    	gear(m, "Torso", "CmdBackBar", V(1.0, 0.2, 0.08), CF(0, 0.45, 0.58), M.Neon, GOLD)
     
     	m = soldier(2, "Medic", "Медик", false)
     	webbing(m)
-    	gear(m, "Torso", "MedPlate", V(0.52, 0.52, 0.05), CF(0, 0.35, -0.55), M.Fabric, rgb(228, 222, 205))
-    	gear(m, "Torso", "MedCrossV", V(0.13, 0.4, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
-    	gear(m, "Torso", "MedCrossH", V(0.4, 0.13, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
-    	gear(m, "Torso", "MedBackPlate", V(0.44, 0.44, 0.05), CF(0, 0.35, 0.55), M.Fabric, rgb(228, 222, 205))
-    	gear(m, "Torso", "MedBackCrossV", V(0.11, 0.34, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
-    	gear(m, "Torso", "MedBackCrossH", V(0.34, 0.11, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
+    	gear(m, "Torso", "MedPlate", V(0.74, 0.74, 0.07), CF(0, 0.35, -0.57), M.Fabric, rgb(240, 234, 216))
+    	gear(m, "Torso", "MedCrossV", V(0.19, 0.58, 0.08), CF(0, 0.35, -0.61), M.Neon, rgb(205, 38, 30))
+    	gear(m, "Torso", "MedCrossH", V(0.58, 0.19, 0.08), CF(0, 0.35, -0.61), M.Neon, rgb(205, 38, 30))
+    	gear(m, "Torso", "MedBackPlate", V(0.64, 0.64, 0.07), CF(0, 0.35, 0.57), M.Fabric, rgb(240, 234, 216))
+    	gear(m, "Torso", "MedBackCrossV", V(0.16, 0.48, 0.08), CF(0, 0.35, 0.61), M.Neon, rgb(205, 38, 30))
+    	gear(m, "Torso", "MedBackCrossH", V(0.48, 0.16, 0.08), CF(0, 0.35, 0.61), M.Neon, rgb(205, 38, 30))
     
     	m = soldier(3, "RTO", "Радист", false)
     	webbing(m)
-    	gear(m, "Torso", "RadioPlate", V(0.44, 0.44, 0.06), CF(0, 0.35, -0.56), M.Metal, rgb(42, 48, 36))
-    	gear(m, "Torso", "RadioDot", V(0.15, 0.15, 0.07), CF(0, 0.32, -0.6), M.Metal, rgb(120, 210, 215))
-    	gear(m, "Torso", "RadioBar", V(0.3, 0.07, 0.07), CF(0, 0.54, -0.6), M.Metal, rgb(120, 210, 215))
-    	gear(m, "Torso", "RadioBack", V(0.4, 0.4, 0.06), CF(0, 0.35, 0.56), M.Metal, rgb(42, 48, 36))
-    	gear(m, "Torso", "RadioBackDot", V(0.13, 0.13, 0.07), CF(0, 0.35, 0.6), M.Metal, rgb(120, 210, 215))
+    	gear(m, "Torso", "RadioPlate", V(0.64, 0.64, 0.08), CF(0, 0.35, -0.58), M.Metal, rgb(36, 44, 40))
+    	gear(m, "Torso", "RadioDot", V(0.23, 0.23, 0.09), CF(0, 0.32, -0.63), M.Neon, rgb(130, 225, 235))
+    	gear(m, "Torso", "RadioBar", V(0.46, 0.12, 0.09), CF(0, 0.56, -0.63), M.Neon, rgb(130, 225, 235))
+    	gear(m, "Torso", "RadioBack", V(0.58, 0.58, 0.08), CF(0, 0.35, 0.58), M.Metal, rgb(36, 44, 40))
+    	gear(m, "Torso", "RadioBackDot", V(0.2, 0.2, 0.09), CF(0, 0.35, 0.63), M.Neon, rgb(130, 225, 235))
     
     	m = soldier(4, "Assault", "Штурмовик", true)
     	webbing(m)
     	for row = 0, 1 do
-    		gear(m, "Torso", "ChevronL", V(0.34, 0.09, 0.06), CF(-0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, 32), M.Fabric, rgb(205, 200, 175))
-    		gear(m, "Torso", "ChevronR", V(0.34, 0.09, 0.06), CF(0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, -32), M.Fabric, rgb(205, 200, 175))
+    		gear(m, "Torso", "ChevronL", V(0.5, 0.14, 0.08), CF(-0.2, 0.5 - row * 0.27, -0.58) * ANG(0, 0, 32), M.Neon, rgb(225, 218, 190))
+    		gear(m, "Torso", "ChevronR", V(0.5, 0.14, 0.08), CF(0.2, 0.5 - row * 0.27, -0.58) * ANG(0, 0, -32), M.Neon, rgb(225, 218, 190))
     	end
-    	gear(m, "Torso", "AssaultBackBar", V(0.6, 0.1, 0.06), CF(0, 0.4, 0.56), M.Fabric, rgb(205, 200, 175))
+    	gear(m, "Torso", "AssaultBackBar", V(0.9, 0.16, 0.08), CF(0, 0.42, 0.58), M.Neon, rgb(225, 218, 190))
     end
     
     ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -830,7 +830,7 @@
     -- переход на ярус ниже (40 studs по лестнице)
     local function shaft(parent, name, sector, openTop)
     	local m, pal = module(parent, name, sector, "Shaft")
-    	block(m, pal, "TopFloor", -4, 4, -1, 0, 0, -2, true)
+    	block(m, pal, "TopFloor", -4, 4, -1, 0, 0, -3, true)
     	local wallTop = openTop and 0 or 6
     	if not openTop then block(m, pal, "TopCeiling", -4, 4, 6, 7, 0, -10) end
     	-- у входной шахты потолка нет: яма открыта в небо (прежняя плита на y=6 висела над поляной)
@@ -840,7 +840,7 @@
     	block(m, pal, "BottomFloor", -4, 4, -41, -40, -1, -10, true)
     	-- лестница у переднего левого угла: с площадки (z 0..-2) шагнул на неё — и спускайся.
     	-- (прежняя FrontWall во всю высоту и лестница за ней делали шахту запечатанной стеной)
-    	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -2.6), Material = M.Wood, Color = woodC}, m)
+    	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -3.1), Material = M.Wood, Color = woodC}, m)
     	exitPoint(m, CF(0, -40, -10))
     	return m
     end
@@ -1158,9 +1158,12 @@
     	part(S, "GroundS", V(160, 2, 80), CF(0, -1, 40), M.Grass, grass)
     	part(S, "GroundW", V(76, 2, 9), CF(-42, -1, -4.5), M.Grass, grass)
     	part(S, "GroundE", V(76, 2, 9), CF(42, -1, -4.5), M.Grass, grass)
-    	local hatchLid = part(S, "HatchLid", V(6.4, 0.5, 6.4), CF(0, 0.26, 3.4), M.WoodPlanks, woodC)
+    	local hatchLid = part(S, "HatchLid", V(6.4, 0.5, 6.4), CF(-7.4, 0.26, -4.5), M.WoodPlanks, woodC) -- снятая крышка лежит на траве слева от ямы
     	prompt(hatchLid, "Спуститься", "Люк в туннели", "HatchDown", 0) -- кнопка: спуск по шахте вниз (или сам по лестнице)
-    	for _, x in ipairs({-3.3, 3.3}) do deco(S, "HatchRim", V(0.6, 0.3, 7.2), CF(x, 0.15, 0), M.Wood, woodC) end
+    	-- деревянное обрамление ямы: люк читается как вход в шахту, а не случайная дыра в земле
+    	for _, x in ipairs({-4.3, 4.3}) do deco(S, "HatchRim", V(0.55, 0.22, 9.8), CF(x, 0.11, -4.5), M.Wood, woodC) end
+    	deco(S, "HatchRimN", V(9.2, 0.22, 0.55), CF(0, 0.11, -9.3), M.Wood, woodC)
+    	deco(S, "HatchRimS", V(9.2, 0.22, 0.55), CF(0, 0.11, 0.3), M.Wood, woodC)
     	for i = 1, 4 do
     		marker(S, "Spawn" .. i, CF(-9 + (i - 1) * 6, 0.1, 18))
     	end
@@ -1497,10 +1500,10 @@
     -- форма красит тело ПОД КЛАСС: силуэт/знаки даёт шаблон в ServerStorage/Soldiers,
     -- а цвет формы, ботинок и кожи различает классы даже без снаряжения
     local ROLE_STYLES = {
-    	Commander = {shirt = Color3.fromRGB(96, 84, 54), trousers = Color3.fromRGB(66, 58, 38), boots = Color3.fromRGB(52, 36, 22), skin = Color3.fromRGB(196, 150, 110), gloves = Color3.fromRGB(64, 46, 28)},
-    	Medic = {shirt = Color3.fromRGB(126, 118, 90), trousers = Color3.fromRGB(88, 84, 64), boots = Color3.fromRGB(60, 44, 28), skin = Color3.fromRGB(210, 170, 130), gloves = Color3.fromRGB(70, 52, 32)},
-    	RTO = {shirt = Color3.fromRGB(64, 78, 64), trousers = Color3.fromRGB(50, 60, 48), boots = Color3.fromRGB(34, 30, 24), skin = Color3.fromRGB(176, 128, 92), gloves = Color3.fromRGB(38, 36, 30)},
-    	Assault = {shirt = Color3.fromRGB(56, 64, 40), trousers = Color3.fromRGB(44, 50, 32), boots = Color3.fromRGB(24, 22, 18), skin = Color3.fromRGB(188, 140, 102), gloves = Color3.fromRGB(28, 26, 22)},
+    	Commander = {shirt = Color3.fromRGB(128, 104, 52), trousers = Color3.fromRGB(88, 72, 42), boots = Color3.fromRGB(58, 38, 20), skin = Color3.fromRGB(198, 152, 112), gloves = Color3.fromRGB(104, 76, 38)},
+    	Medic = {shirt = Color3.fromRGB(164, 150, 110), trousers = Color3.fromRGB(114, 104, 80), boots = Color3.fromRGB(66, 48, 30), skin = Color3.fromRGB(212, 172, 132), gloves = Color3.fromRGB(126, 100, 66)},
+    	RTO = {shirt = Color3.fromRGB(44, 64, 76), trousers = Color3.fromRGB(36, 50, 62), boots = Color3.fromRGB(30, 28, 26), skin = Color3.fromRGB(176, 128, 92), gloves = Color3.fromRGB(30, 34, 36)},
+    	Assault = {shirt = Color3.fromRGB(42, 52, 28), trousers = Color3.fromRGB(32, 40, 22), boots = Color3.fromRGB(20, 18, 16), skin = Color3.fromRGB(188, 140, 102), gloves = Color3.fromRGB(22, 20, 18)},
     }
     local DEFAULT_STYLE = {shirt = OLIVE, trousers = TROUSERS, boots = BOOTS, skin = SKIN, gloves = Color3.fromRGB(48, 38, 26)}
     
@@ -4136,7 +4139,7 @@
     		e.waypoints = nil
     	end
     	e.pathDest = dest
-    	e.nextPathAt = os.clock() + 18 -- путь не пересчитываем по таймеру: только от смены цели/Blocked/застревания
+    	e.nextPathAt = os.clock() + 4
     	e.lastPos = e.root.Position
     	e.lastPosAt = os.clock()
     end
@@ -4339,14 +4342,7 @@
     	end
     	e.lastHealthTick = e.humanoid.Health
     
-    	local target, dist
-    	if e.nextSenseAt and now < e.nextSenseAt then
-    		target, dist = e.sensedTarget, e.sensedDist -- зрение обновляем не чаще 0.3с: рейкасты дорогие
-    	else
-    		target, dist = sense(e)
-    		e.sensedTarget, e.sensedDist = target, dist
-    		e.nextSenseAt = now + 0.3
-    	end
+    	local target, dist = sense(e)
     	if target then
     		local _, troot = aliveChar(target)
     		if troot then
@@ -4552,7 +4548,7 @@
     	end
     
     	-- движение к цели/последней известной точке
-    	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt then
+    	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt + 6 then
     		computePath(e, dest)
     	end
     	if not followPath(e, now) then
@@ -4677,7 +4673,7 @@
     	local runtime = workspace:WaitForChild("Map_Runtime")
     	watchFolder(runtime)
     	while true do
-    		task.wait(12)
+    		task.wait(4)
     		if runtime.Parent then
     			for _, d in ipairs(runtime:GetDescendants()) do
     				if d:IsA("Model") then activate(d) end
@@ -6303,7 +6299,7 @@
     					end
     				end
     				-- БЛИЗКИЙ ВРАГ: его стон/дыхание слышно позиционно — главный нагнетатель
-    				if nowClock - enemyScanAt > 8 then
+    				if nowClock - enemyScanAt > 3 then
     					enemyScanAt = nowClock
     					refreshEnemyRoots()
     				end
@@ -6809,38 +6805,38 @@
       		gear(m, &quot;RightHand&quot;, &quot;GloveR&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
       	end
       
-      	local GOLD = rgb(215, 175, 75)
+      	local GOLD = rgb(240, 195, 80)
       
       	local m = soldier(1, &quot;Commander&quot;, &quot;Командир&quot;, true)
       	webbing(m)
-      	gear(m, &quot;Torso&quot;, &quot;CmdDiamond&quot;, V(0.36, 0.36, 0.06), CF(0.5, 0.5, -0.56) * ANG(0, 0, 45), M.Metal, GOLD)
-      	gear(m, &quot;Torso&quot;, &quot;CmdBar&quot;, V(0.4, 0.1, 0.06), CF(0.5, 0.2, -0.56), M.Metal, GOLD)
-      	gear(m, &quot;Torso&quot;, &quot;CmdBackBar&quot;, V(0.7, 0.12, 0.06), CF(0, 0.45, 0.56), M.Metal, GOLD)
+      	gear(m, &quot;Torso&quot;, &quot;CmdDiamond&quot;, V(0.56, 0.56, 0.08), CF(0.48, 0.5, -0.58) * ANG(0, 0, 45), M.Neon, GOLD)
+      	gear(m, &quot;Torso&quot;, &quot;CmdBar&quot;, V(0.62, 0.17, 0.08), CF(0.48, 0.18, -0.58), M.Neon, GOLD)
+      	gear(m, &quot;Torso&quot;, &quot;CmdBackBar&quot;, V(1.0, 0.2, 0.08), CF(0, 0.45, 0.58), M.Neon, GOLD)
       
       	m = soldier(2, &quot;Medic&quot;, &quot;Медик&quot;, false)
       	webbing(m)
-      	gear(m, &quot;Torso&quot;, &quot;MedPlate&quot;, V(0.52, 0.52, 0.05), CF(0, 0.35, -0.55), M.Fabric, rgb(228, 222, 205))
-      	gear(m, &quot;Torso&quot;, &quot;MedCrossV&quot;, V(0.13, 0.4, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
-      	gear(m, &quot;Torso&quot;, &quot;MedCrossH&quot;, V(0.4, 0.13, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
-      	gear(m, &quot;Torso&quot;, &quot;MedBackPlate&quot;, V(0.44, 0.44, 0.05), CF(0, 0.35, 0.55), M.Fabric, rgb(228, 222, 205))
-      	gear(m, &quot;Torso&quot;, &quot;MedBackCrossV&quot;, V(0.11, 0.34, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
-      	gear(m, &quot;Torso&quot;, &quot;MedBackCrossH&quot;, V(0.34, 0.11, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
+      	gear(m, &quot;Torso&quot;, &quot;MedPlate&quot;, V(0.74, 0.74, 0.07), CF(0, 0.35, -0.57), M.Fabric, rgb(240, 234, 216))
+      	gear(m, &quot;Torso&quot;, &quot;MedCrossV&quot;, V(0.19, 0.58, 0.08), CF(0, 0.35, -0.61), M.Neon, rgb(205, 38, 30))
+      	gear(m, &quot;Torso&quot;, &quot;MedCrossH&quot;, V(0.58, 0.19, 0.08), CF(0, 0.35, -0.61), M.Neon, rgb(205, 38, 30))
+      	gear(m, &quot;Torso&quot;, &quot;MedBackPlate&quot;, V(0.64, 0.64, 0.07), CF(0, 0.35, 0.57), M.Fabric, rgb(240, 234, 216))
+      	gear(m, &quot;Torso&quot;, &quot;MedBackCrossV&quot;, V(0.16, 0.48, 0.08), CF(0, 0.35, 0.61), M.Neon, rgb(205, 38, 30))
+      	gear(m, &quot;Torso&quot;, &quot;MedBackCrossH&quot;, V(0.48, 0.16, 0.08), CF(0, 0.35, 0.61), M.Neon, rgb(205, 38, 30))
       
       	m = soldier(3, &quot;RTO&quot;, &quot;Радист&quot;, false)
       	webbing(m)
-      	gear(m, &quot;Torso&quot;, &quot;RadioPlate&quot;, V(0.44, 0.44, 0.06), CF(0, 0.35, -0.56), M.Metal, rgb(42, 48, 36))
-      	gear(m, &quot;Torso&quot;, &quot;RadioDot&quot;, V(0.15, 0.15, 0.07), CF(0, 0.32, -0.6), M.Metal, rgb(120, 210, 215))
-      	gear(m, &quot;Torso&quot;, &quot;RadioBar&quot;, V(0.3, 0.07, 0.07), CF(0, 0.54, -0.6), M.Metal, rgb(120, 210, 215))
-      	gear(m, &quot;Torso&quot;, &quot;RadioBack&quot;, V(0.4, 0.4, 0.06), CF(0, 0.35, 0.56), M.Metal, rgb(42, 48, 36))
-      	gear(m, &quot;Torso&quot;, &quot;RadioBackDot&quot;, V(0.13, 0.13, 0.07), CF(0, 0.35, 0.6), M.Metal, rgb(120, 210, 215))
+      	gear(m, &quot;Torso&quot;, &quot;RadioPlate&quot;, V(0.64, 0.64, 0.08), CF(0, 0.35, -0.58), M.Metal, rgb(36, 44, 40))
+      	gear(m, &quot;Torso&quot;, &quot;RadioDot&quot;, V(0.23, 0.23, 0.09), CF(0, 0.32, -0.63), M.Neon, rgb(130, 225, 235))
+      	gear(m, &quot;Torso&quot;, &quot;RadioBar&quot;, V(0.46, 0.12, 0.09), CF(0, 0.56, -0.63), M.Neon, rgb(130, 225, 235))
+      	gear(m, &quot;Torso&quot;, &quot;RadioBack&quot;, V(0.58, 0.58, 0.08), CF(0, 0.35, 0.58), M.Metal, rgb(36, 44, 40))
+      	gear(m, &quot;Torso&quot;, &quot;RadioBackDot&quot;, V(0.2, 0.2, 0.09), CF(0, 0.35, 0.63), M.Neon, rgb(130, 225, 235))
       
       	m = soldier(4, &quot;Assault&quot;, &quot;Штурмовик&quot;, true)
       	webbing(m)
       	for row = 0, 1 do
-      		gear(m, &quot;Torso&quot;, &quot;ChevronL&quot;, V(0.34, 0.09, 0.06), CF(-0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, 32), M.Fabric, rgb(205, 200, 175))
-      		gear(m, &quot;Torso&quot;, &quot;ChevronR&quot;, V(0.34, 0.09, 0.06), CF(0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, -32), M.Fabric, rgb(205, 200, 175))
+      		gear(m, &quot;Torso&quot;, &quot;ChevronL&quot;, V(0.5, 0.14, 0.08), CF(-0.2, 0.5 - row * 0.27, -0.58) * ANG(0, 0, 32), M.Neon, rgb(225, 218, 190))
+      		gear(m, &quot;Torso&quot;, &quot;ChevronR&quot;, V(0.5, 0.14, 0.08), CF(0.2, 0.5 - row * 0.27, -0.58) * ANG(0, 0, -32), M.Neon, rgb(225, 218, 190))
       	end
-      	gear(m, &quot;Torso&quot;, &quot;AssaultBackBar&quot;, V(0.6, 0.1, 0.06), CF(0, 0.4, 0.56), M.Fabric, rgb(205, 200, 175))
+      	gear(m, &quot;Torso&quot;, &quot;AssaultBackBar&quot;, V(0.9, 0.16, 0.08), CF(0, 0.42, 0.58), M.Neon, rgb(225, 218, 190))
       end
       
       ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -7226,7 +7222,7 @@
       -- переход на ярус ниже (40 studs по лестнице)
       local function shaft(parent, name, sector, openTop)
       	local m, pal = module(parent, name, sector, &quot;Shaft&quot;)
-      	block(m, pal, &quot;TopFloor&quot;, -4, 4, -1, 0, 0, -2, true)
+      	block(m, pal, &quot;TopFloor&quot;, -4, 4, -1, 0, 0, -3, true)
       	local wallTop = openTop and 0 or 6
       	if not openTop then block(m, pal, &quot;TopCeiling&quot;, -4, 4, 6, 7, 0, -10) end
       	-- у входной шахты потолка нет: яма открыта в небо (прежняя плита на y=6 висела над поляной)
@@ -7236,7 +7232,7 @@
       	block(m, pal, &quot;BottomFloor&quot;, -4, 4, -41, -40, -1, -10, true)
       	-- лестница у переднего левого угла: с площадки (z 0..-2) шагнул на неё — и спускайся.
       	-- (прежняя FrontWall во всю высоту и лестница за ней делали шахту запечатанной стеной)
-      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -2.6), Material = M.Wood, Color = woodC}, m)
+      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -3.1), Material = M.Wood, Color = woodC}, m)
       	exitPoint(m, CF(0, -40, -10))
       	return m
       end
@@ -7554,9 +7550,12 @@
       	part(S, &quot;GroundS&quot;, V(160, 2, 80), CF(0, -1, 40), M.Grass, grass)
       	part(S, &quot;GroundW&quot;, V(76, 2, 9), CF(-42, -1, -4.5), M.Grass, grass)
       	part(S, &quot;GroundE&quot;, V(76, 2, 9), CF(42, -1, -4.5), M.Grass, grass)
-      	local hatchLid = part(S, &quot;HatchLid&quot;, V(6.4, 0.5, 6.4), CF(0, 0.26, 3.4), M.WoodPlanks, woodC)
+      	local hatchLid = part(S, &quot;HatchLid&quot;, V(6.4, 0.5, 6.4), CF(-7.4, 0.26, -4.5), M.WoodPlanks, woodC) -- снятая крышка лежит на траве слева от ямы
       	prompt(hatchLid, &quot;Спуститься&quot;, &quot;Люк в туннели&quot;, &quot;HatchDown&quot;, 0) -- кнопка: спуск по шахте вниз (или сам по лестнице)
-      	for _, x in ipairs({-3.3, 3.3}) do deco(S, &quot;HatchRim&quot;, V(0.6, 0.3, 7.2), CF(x, 0.15, 0), M.Wood, woodC) end
+      	-- деревянное обрамление ямы: люк читается как вход в шахту, а не случайная дыра в земле
+      	for _, x in ipairs({-4.3, 4.3}) do deco(S, &quot;HatchRim&quot;, V(0.55, 0.22, 9.8), CF(x, 0.11, -4.5), M.Wood, woodC) end
+      	deco(S, &quot;HatchRimN&quot;, V(9.2, 0.22, 0.55), CF(0, 0.11, -9.3), M.Wood, woodC)
+      	deco(S, &quot;HatchRimS&quot;, V(9.2, 0.22, 0.55), CF(0, 0.11, 0.3), M.Wood, woodC)
       	for i = 1, 4 do
       		marker(S, &quot;Spawn&quot; .. i, CF(-9 + (i - 1) * 6, 0.1, 18))
       	end
