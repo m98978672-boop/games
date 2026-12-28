@@ -5,7 +5,7 @@
 ]]
 
 local RunService = game:GetService("RunService")
-assert(not RunService:IsRunning(), "Останови Play и запусти сборщик в режиме редактирования")
+if RunService:IsRunning() then print("[Сборщик] Запуск в Play: мир собирается в рантайме") end
 
 local RS = game:GetService("ReplicatedStorage")
 local SS = game:GetService("ServerStorage")
@@ -1274,5 +1274,5 @@ do
 	ensure(SPS, "LocalScript", "EquipmentClient")
 end
 
-CHS:SetWaypoint("Cu Chi tunnels build")
-print("[Сборщик] Готово. Теперь вставь код в 8 созданных скриптов (см. README) и нажми Play.")
+pcall(function() CHS:SetWaypoint("Cu Chi tunnels build") end)
+print("[Сборщик] Готово. Мир, префабы и UI на месте, код скриптов из .rbxlx уже внутри.")

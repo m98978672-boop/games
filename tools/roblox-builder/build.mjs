@@ -508,8 +508,87 @@ end
   const spTree = mkTree(byService('StarterPlayer'), (d) => (d.toLowerCase() === 'starterplayerscripts' ? 'StarterPlayerScripts' : 'Folder'));
   const ssTree = mkTree(byService('ServerStorage'));
 
+  // Авто-сборка мира при Play: Command Bar строитель (01_*.luau) кладём
+  // ModuleScript-ом WorldBuilder в ServerScriptService, а Script WorldBootstrap
+  // выполняет его при старте сервера — мир (лобби/карта/префабы/UI) появляется сам,
+  // вручную в Command Bar ничего запускать не надо.
+  const builderFile = files.find((f) => f.kind === 'commandbar' && /(^|\/)01[_-]/.test(f.name))
+    || files.find((f) => f.kind === 'commandbar' && !/(^|\/)02[_-]/.test(f.name));
+  const bootstrapLua = `-- WorldBootstrap (Script): строит мир при старте сервера
+local Players = game:GetService("Players")
+local ServerScriptService = game:GetService("ServerScriptService")
+local StarterGui = game:GetService("StarterGui")
+
+local built = false
+
+local function giveGui(player)
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if not playerGui then return end
+	for _, gui in ipairs(StarterGui:GetChildren()) do
+		if not playerGui:FindFirstChild(gui.Name) then
+			gui:Clone().Parent = playerGui
+		end
+	end
+end
+
+local function buildWorld()
+	if built then return end
+	built = true
+	local builderModule = ServerScriptService:WaitForChild("WorldBuilder", 10)
+	if not builderModule then
+		warn("[WorldBootstrap] Нет модуля WorldBuilder в ServerScriptService")
+		return
+	end
+	-- временная площадка: строитель сносит Baseplate и спавны, игроки не должны провалиться
+	local platform = Instance.new("Part")
+	platform.Name = "BootstrapPlatform"
+	platform.Anchored = true
+	platform.CanCollide = true
+	platform.Size = Vector3.new(240, 2, 240)
+	platform.Position = Vector3.new(0, -3, 0)
+	platform.Material = Enum.Material.Ground
+	platform.Transparency = 0.5
+	platform.Parent = workspace
+	print("[WorldBootstrap] Строю мир: лобби, поверхность, туннели, префабы... (несколько секунд)")
+	local ok, err = pcall(require, builderModule)
+	platform:Destroy()
+	if not ok then
+		warn("[WorldBootstrap] Ошибка сборки мира: " .. tostring(err))
+		return
+	end
+	-- GUI уже зашедшим игрокам + телепорт в лагерь
+	local lobby = workspace:FindFirstChild("Map_Lobby")
+	local spawn = lobby and lobby:FindFirstChild("LobbySpawn", true)
+	for _, player in ipairs(Players:GetPlayers()) do
+		giveGui(player)
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if character and humanoid and humanoid.Health > 0 and root and player:GetAttribute("Deployed") ~= true then
+			if spawn and spawn:IsA("BasePart") then
+				character:PivotTo(spawn.CFrame * CFrame.new(0, 3, 0))
+			end
+		end
+	end
+	print("[WorldBootstrap] Мир готов! Создай отряд в панели и жми «Начать высадку»")
+end
+
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(function()
+		local playerGui = player:WaitForChild("PlayerGui", 60)
+		if playerGui and built then giveGui(player) end
+	end)
+end)
+
+buildWorld()
+`;
+  const bootstrapItems = (builderFile && builderFile.text)
+    ? [scriptItem(xml, 'ModuleScript', 'WorldBuilder', builderFile.text), scriptItem(xml, 'Script', 'WorldBootstrap', bootstrapLua)]
+    : [];
+
   const serverScriptService = xml.item('ServerScriptService', 'ServerScriptService', [], [
     scriptItem(xml, 'Script', 'Main', mainLua),
+    ...bootstrapItems,
     ...sssTree,
   ]);
 

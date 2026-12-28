@@ -7,7 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui", 15)
-local gui = playerGui and playerGui:WaitForChild("LobbyUI", 15)
+local gui = playerGui and playerGui:WaitForChild("LobbyUI", 180)
 if not gui then
 	warn("[LobbyClient] Нет StarterGui/LobbyUI — сначала запусти Command Bar сборщик (01_CommandBar_Build)")
 	return

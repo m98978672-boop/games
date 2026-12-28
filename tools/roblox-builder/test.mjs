@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildFromZip, classifyFile, extractPartsFromText } from './build.mjs';
+import { buildFromZip, buildPlaceXml, classifyFile, extractPartsFromText } from './build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,6 +30,21 @@ assert.equal(classifyFile('my-project/StarterPlayer/StarterPlayerScripts/LobbyCl
 assert.equal(classifyFile('01_CommandBar_Build.luau').kind, 'commandbar');
 assert.equal(classifyFile('.shots/menu.png').kind, 'skip');
 assert.equal(classifyFile('package-lock.json').kind, 'skip');
+// Command Bar строитель (01_*) превращается в авто-сборку мира при Play
+{
+  const xml = buildPlaceXml({
+    placeName: 'Test',
+    files: [
+      { name: 'game/01_CommandBar_Build.luau', kind: 'commandbar', text: 'print("builder")' },
+      { name: 'game/ServerScriptService/MapGenerator.luau', kind: 'script', className: 'ModuleScript', service: 'ServerScriptService', text: 'return {}' },
+    ],
+    parts: [],
+    stats: { total: 2, scripts: 1, parts: 0, zipName: 't.zip' },
+  });
+  assert.ok(xml.includes('>WorldBuilder<') || xml.includes('WorldBuilder"'), 'нет WorldBuilder');
+  assert.ok(xml.includes('WorldBootstrap'), 'нет WorldBootstrap');
+  assert.ok(xml.includes('MapGenerator'), 'нет MapGenerator в корне SSS');
+}
 assert.equal(classifyFile('node_modules/react/index.js').kind, 'skip');
 assert.equal(classifyFile('src/App.tsx').kind, 'text');
 assert.equal(classifyFile('tex/grass.png').kind, 'binary');
