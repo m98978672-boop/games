@@ -286,13 +286,32 @@ local function tickEnemy(e)
 	-- атаки
 	if target and targetRoot then
 		local d = (targetRoot.Position - rootPos).Magnitude
+			-- приближение Монстра: фонарь начинает мигать (клиент читает FlickerUntil)
+			if e.isMonster and d < 32 then
+				workspace:SetAttribute("FlickerUntil", workspace:GetServerTimeNow() + 1.2)
+			end
 		if e.isMonster then
 			if d < e.cfg.MeleeRange and now >= e.attackNextAt then
 				e.attackNextAt = now + e.cfg.MeleeCd
 				damagePlayer(target, e.cfg.MeleeDamage)
-				JumpscareRemote:FireClient(target, "MonsterCapture", e.anchorCF or e.head)
-				sound("Jumpscare", targetRoot.Position)
-				shake(target, 1.2, 0.8)
+				-- спека: перед скримером фонарь мигает и гаснет, затем захват
+				local anchorCF, blastPos = e.anchorCF or e.head, targetRoot.Position
+				task.spawn(function()
+					local wasOn = target:GetAttribute("FlashOn") == true
+					if wasOn then
+					for _ = 1, 3 do
+						target:SetAttribute("FlashOn", false)
+						task.wait(0.12)
+						if target.Parent then target:SetAttribute("FlashOn", true) end
+						task.wait(0.12)
+					end
+					end -- if wasOn
+					if not target.Parent then return end
+					target:SetAttribute("FlashOn", false)
+					JumpscareRemote:FireClient(target, "MonsterCapture", anchorCF)
+					sound("Jumpscare", blastPos)
+					shake(target, 1.2, 0.8)
+				end)
 				vanishMonster()
 				return
 			end

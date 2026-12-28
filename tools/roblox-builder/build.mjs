@@ -225,8 +225,10 @@ export function classifyFile(name) {
     // Если путь начинается с имени сервиса (ReplicatedStorage/...,
     // ServerScriptService/..., StarterPlayer/...) — уважаем его как есть.
     const KNOWN_SERVICES = { replicatedstorage: 'ReplicatedStorage', serverscriptservice: 'ServerScriptService', serverstorage: 'ServerStorage', startergui: 'StarterGui', starterplayer: 'StarterPlayer' };
-    const firstSeg = lower.split('/')[0];
-    let service = KNOWN_SERVICES[firstSeg] || null;
+    let service = null;
+    for (const seg of lower.split('/').slice(0, -1)) {
+      if (KNOWN_SERVICES[seg]) { service = KNOWN_SERVICES[seg]; break; }
+    }
     if (!service) {
       service = className === 'Script' ? 'ServerScriptService'
         : className === 'LocalScript' ? 'StarterGui' : 'ReplicatedStorage';
@@ -383,12 +385,13 @@ function stringValueItem(xml, name, value) {
   return xml.item('StringValue', name, [`<string name="Value">${xmlEscape(value)}</string>`]);
 }
 
-function folderItem(xml, name, children) {
-  return xml.item('Folder', name, [], children);
+function folderItem(xml, name, children, className = 'Folder') {
+  return xml.item(className, name, [], children);
 }
 
-/** Строит дерево Folder-ов по путям файлов. transform(file) → Item-строка. */
-function buildTree(xml, files, transform) {
+/** Строит дерево Folder-ов по путям файлов. transform(file) → Item-строка.
+  folderClass(dirName) → класс папки (StarterPlayerScripts — не Folder!). */
+function buildTree(xml, files, transform, folderClass = null) {
   // files: [{ path: 'a/b/c.txt', ... }]
   // Корень — полноценный узел { dirs: Map, files: [] }: файлы без подпапки
   // обязаны попадать в результат, а не в одноразовый массив.
@@ -405,7 +408,7 @@ function buildTree(xml, files, transform) {
   }
   const render = (node) => {
     const out = [];
-    for (const [dirName, child] of node.dirs) out.push(folderItem(xml, dirName, render(child)));
+    for (const [dirName, child] of node.dirs) out.push(folderItem(xml, dirName, render(child), folderClass ? folderClass(dirName) : 'Folder'));
     for (const f of node.files) out.push(transform(f));
     return out;
   };
@@ -473,20 +476,21 @@ export function buildPlaceXml({ placeName, files, parts, stats, baseZ = null }) 
   const SERVICE_SEGS = ['replicatedstorage', 'serverscriptservice', 'serverstorage', 'startergui', 'starterplayer'];
   const relPath = (name) => {
     const segs = String(name).replace(/\\/g, '/').split('/').filter(Boolean);
-    if (segs.length > 1 && SERVICE_SEGS.includes(segs[0].toLowerCase())) segs.shift();
+    const svcIdx = segs.findIndex((sg) => SERVICE_SEGS.includes(sg.toLowerCase()));
+    if (svcIdx >= 0) return segs.slice(svcIdx + 1).join('/');
     return segs.join('/');
   };
   // Имя скрипта в Studio: EquipmentSystem.server.luau → EquipmentSystem
   const scriptName = (fn) => String(fn).replace(/\.(server|client)\.(luau|lua)$/i, '').replace(/\.(luau|lua)$/i, '');
   const byService = (s) => luaFiles.filter((f) => f.service === s);
-  const mkTree = (list) => buildTree(xml, list.map((f) => ({ path: relPath(f.name), f })), (node) =>
-    scriptItem(xml, node.f.className, scriptName(node.fileName), node.f.text));
+  const mkTree = (list, folderClass = null) => buildTree(xml, list.map((f) => ({ path: relPath(f.name), f })), (node) =>
+    scriptItem(xml, node.f.className, scriptName(node.fileName), node.f.text), folderClass);
 
   const mainLua = `-- ${placeName} — собрано из ZIP через Roblox Builder
 -- Этот скрипт — заглушка-старт: он печатает список файлов и ждёт
 -- переноса игровой логики с TypeScript/JavaScript на Lua.
 -- Исходники лежат в ReplicatedStorage/SourceFiles, Lua-модули —
--- в ReplicatedStorage/SourceScripts. Карта уже стоит в Workspace.
+-- в ReplicatedStorage. Карта уже стоит в Workspace.
 
 print("[${placeName}] Место собрано из ZIP: файлов ${stats.total}, скриптов ${stats.scripts}, блоков ${stats.parts}")
 
@@ -500,12 +504,13 @@ end
   const sssTree = mkTree(byService('ServerScriptService'));
   const rsTree = mkTree(byService('ReplicatedStorage'));
   const sgTree = mkTree(byService('StarterGui'));
-  const spTree = mkTree(byService('StarterPlayer'));
+  // StarterPlayerScripts — настоящий класс сервиса, иначе LocalScript-ы не запустятся
+  const spTree = mkTree(byService('StarterPlayer'), (d) => (d.toLowerCase() === 'starterplayerscripts' ? 'StarterPlayerScripts' : 'Folder'));
   const ssTree = mkTree(byService('ServerStorage'));
 
   const serverScriptService = xml.item('ServerScriptService', 'ServerScriptService', [], [
     scriptItem(xml, 'Script', 'Main', mainLua),
-    ...(sssTree.length ? [folderItem(xml, 'ScriptsFromZip', sssTree)] : []),
+    ...sssTree,
   ]);
 
   // --- исходники (текст) ---
@@ -539,7 +544,7 @@ return {
   const replicated = xml.item('ReplicatedStorage', 'ReplicatedStorage', [], [
     scriptItem(xml, 'ModuleScript', 'PlaceData', placeDataLua),
     ...(sourceTree.length ? [folderItem(xml, 'SourceFiles', sourceTree)] : []),
-    ...(rsTree.length ? [folderItem(xml, 'SourceScripts', rsTree)] : []),
+    ...rsTree,
   ]);
 
   // Command Bar-скрипты сборки мира — StringValue в ServerStorage:
@@ -550,11 +555,11 @@ return {
   const serverStorage = xml.item('ServerStorage', 'ServerStorage', [], [
     ...(assetItems.length ? [folderItem(xml, 'Assets', assetItems)] : []),
     ...(commandbarItems.length ? [folderItem(xml, 'CommandBarScripts', commandbarItems)] : []),
-    ...(ssTree.length ? [folderItem(xml, 'ScriptsFromZip', ssTree)] : []),
+    ...ssTree,
   ]);
 
   const starterGui = xml.item('StarterGui', 'StarterGui', [], [
-    ...(sgTree.length ? [folderItem(xml, 'ClientScripts', sgTree)] : []),
+    ...sgTree,
   ]);
 
   const starterPlayer = xml.item('StarterPlayer', 'StarterPlayer', [], spTree);

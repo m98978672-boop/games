@@ -273,6 +273,15 @@ traps.Trap_SpiderHole = function(model)
 		sound("Trap_SpiderHole", trigger.Position)
 		shake(player, 0.9, 0.5)
 		damage(player, 10)
+		-- «SpiderHole»: вьетконговцы услышали шум и прислали разведчика;
+		-- EnemyAI сам подхватит модель из Map_Runtime по имени со словом Scout
+		local enemiesFolder = ServerStorage:FindFirstChild("Enemies")
+		local scoutTpl = enemiesFolder and enemiesFolder:FindFirstChild("NPC_Vietcong_Scout")
+		if scoutTpl then
+			local scout = scoutTpl:Clone()
+			scout:PivotTo(CFrame.new(trigger.Position + Vector3.new(0, math.random(4, 6), 0)))
+			scout.Parent = workspace:FindFirstChild("Map_Runtime") or workspace
+		end
 		NoiseEvent:Fire(trigger.Position, 60)
 		notify(player, "Люк захлопнулся под тобой!")
 	end)

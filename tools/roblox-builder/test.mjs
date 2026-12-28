@@ -22,6 +22,11 @@ assert.equal(classifyFile('StarterPlayer/StarterPlayerScripts/EquipmentClient.cl
 assert.equal(classifyFile('StarterPlayer/StarterPlayerScripts/EquipmentClient.client.luau').service, 'StarterPlayer');
 assert.equal(classifyFile('ReplicatedStorage/GameConfig.luau').className, 'ModuleScript');
 assert.equal(classifyFile('ReplicatedStorage/GameConfig.luau').service, 'ReplicatedStorage');
+// ZIP, обёрнутый в папку проекта: сервис ищем не только в первом сегменте
+assert.equal(classifyFile('my-project/ReplicatedStorage/GameConfig.luau').service, 'ReplicatedStorage');
+assert.equal(classifyFile('my-project/ServerScriptService/MapGenerator.luau').service, 'ServerScriptService');
+assert.equal(classifyFile('my-project/ServerScriptService/MapGenerator.luau').className, 'ModuleScript');
+assert.equal(classifyFile('my-project/StarterPlayer/StarterPlayerScripts/LobbyClient.client.luau').service, 'StarterPlayer');
 assert.equal(classifyFile('01_CommandBar_Build.luau').kind, 'commandbar');
 assert.equal(classifyFile('.shots/menu.png').kind, 'skip');
 assert.equal(classifyFile('package-lock.json').kind, 'skip');

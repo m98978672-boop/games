@@ -94,6 +94,9 @@ JumpscareRemote.OnClientEvent:Connect(function(mode, arg)
 		flash(Color3.fromRGB(0, 0, 0), 0.25, 0.5)
 		CameraFX.Shake(0.5, 0.5)
 	elseif mode == "Underwater" then
+		-- силуэт прямо перед игроком под водой (спека)
+		local cam = workspace.CurrentCamera
+		if cam then ghostAt(CFrame.new(cam.CFrame.Position + cam.CFrame.LookVector * 9)) end
 		flash(Color3.fromRGB(8, 14, 22), 0.45, 1.1)
 		CameraFX.Shake(0.3, 0.4)
 	elseif mode == "Trap" then
