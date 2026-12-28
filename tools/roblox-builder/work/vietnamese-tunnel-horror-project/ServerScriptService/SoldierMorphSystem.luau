@@ -33,6 +33,31 @@ local function resolve(character, key)
 		local found = character:FindFirstChild(name)
 		if found then return found, name end
 	end
+	-- аватар нестандартный (не чистый R6/R15): ищем хосты по подстрокам и объёму,
+	-- чтобы снаряжение всё равно приварилось к телу, а не висело в воздухе / не пропадало
+	if key == "Head" then
+		for _, d in ipairs(character:GetChildren()) do
+			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and string.find(d.Name, "Head") then
+				return d, d.Name
+			end
+		end
+	elseif key == "Torso" or key == "Waist" then
+		local best, bestVol
+		for _, d in ipairs(character:GetChildren()) do
+			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" and not string.find(d.Name, "Head") then
+				local v = d.Size.X * d.Size.Y * d.Size.Z
+				if not bestVol or v > bestVol then best, bestVol = d, v end
+			end
+		end
+		if best then return best, best.Name end
+	elseif key == "LeftHand" or key == "RightHand" then
+		local side = key == "LeftHand" and "Left" or "Right"
+		for _, d in ipairs(character:GetChildren()) do
+			if d:IsA("BasePart") and string.find(d.Name, side) and (string.find(d.Name, "Arm") or string.find(d.Name, "Hand")) then
+				return d, d.Name
+			end
+		end
+	end
 	return nil
 end
 
@@ -46,7 +71,7 @@ local function paint(character, rolled, style)
 		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
 		local n = d.Name
 		local color
-		if n == "Head" or n == "Neck" then
+		if n == "Head" or n == "Neck" or string.find(n, "Head") then
 			color = style.skin
 		elseif string.find(n, "Hand") then
 			color = style.gloves -- кисти всегда в перчатках; R6-рука красится ниже как рукав
@@ -159,6 +184,17 @@ function SoldierMorphSystem.Apply(character, roleId)
 			offset = CFrame.new(0, 0.95, 0) * offset -- R15: центр LowerTorso на ~1 stud ниже R6-торса
 		end
 		local piece = source:Clone()
+		local EXPECTED = {Torso = Vector3.new(2, 2, 1), UpperTorso = Vector3.new(2, 2, 1), LowerTorso = Vector3.new(2, 1, 1),
+			["Left Arm"] = Vector3.new(1, 2, 1), ["Right Arm"] = Vector3.new(1, 2, 1),
+			LeftHand = Vector3.new(1, 1, 1), RightHand = Vector3.new(1, 1, 1)}
+		local exp = EXPECTED[hostName]
+		if exp and offset and source:GetAttribute("AttachTo") ~= "Head" then
+			local hs = host.Size
+			local k = Vector3.new(hs.X / exp.X, hs.Y / exp.Y, hs.Z / exp.Z)
+			local op = offset.Position
+			offset = CFrame.new(op.X * k.X, op.Y * k.Y, op.Z * k.Z) * (offset - op)
+			piece.Size = Vector3.new(piece.Size.X * k.X, piece.Size.Y * k.Y, piece.Size.Z * k.Z)
+		end
 		piece.CanCollide = false
 		piece.CanTouch = false
 		piece.CanQuery = false

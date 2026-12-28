@@ -160,11 +160,25 @@ end
 Bindables.DeploySquad.Event:Connect(deploySquad)
 
 local function onPlayer(player)
-	player.CharacterAdded:Connect(function()
+	player.CharacterAdded:Connect(function(character)
 		-- смерть или респаун возвращает в лагерь
 		player:SetAttribute("Deployed", false)
 		player:SetAttribute("FlashOn", false)
 		player:SetAttribute("HealingSelf", false)
+		-- МОДЕЛЬКА ИГРОКА: солдатский облик сразу при появлении (и в лагере, и после респауна),
+		-- а не только после деплоя — иначе свой аватар не меняется никогда
+		task.spawn(function()
+			local waited = 0
+			while not player:HasAppearanceLoaded() and waited < 6 and player.Character == character do
+				waited += task.wait(0.2)
+			end
+			if player.Character ~= character then return end
+			if not character:FindFirstChildOfClass("Humanoid") then return end
+			local idx = player:GetAttribute("Role")
+			local roleId = (idx and GameConfig.Roles[idx] and GameConfig.Roles[idx].Id) or "Assault"
+			local ok, err = pcall(SoldierMorphSystem.Apply, character, roleId)
+			if not ok then warn("[Equipment] не применил модельку при появлении:", err) end
+		end)
 	end)
 end
 Players.PlayerAdded:Connect(onPlayer)
