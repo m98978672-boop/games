@@ -1,0 +1,3219 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+<Meta name="ExplicitAutoJoints">true</Meta>
+<External>null</External>
+<External>nil</External>
+  <Item class="Workspace" referent="RBX00000000000000000000000000000003">
+    <Properties>
+      <string name="Name">Workspace</string>
+    </Properties>
+    <Item class="Part" referent="RBX00000000000000000000000000000000">
+      <Properties>
+        <string name="Name">Baseplate</string>
+        <CoordinateFrame name="CFrame"><X>0</X><Y>-0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Vector3 name="Size"><X>2048</X><Y>1</Y><Z>2048</Z></Vector3>
+        <Color3 name="Color"><R>0.639</R><G>0.635</G><B>0.647</B></Color3>
+        <int name="Material">256</int>
+        <bool name="Anchored">true</bool>
+        <bool name="CanCollide">true</bool>
+      </Properties>
+    </Item>
+    <Item class="SpawnLocation" referent="RBX00000000000000000000000000000001">
+      <Properties>
+        <string name="Name">SpawnNorth</string>
+        <CoordinateFrame name="CFrame"><X>0</X><Y>1</Y><Z>-120</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Vector3 name="Size"><X>12</X><Y>1</Y><Z>12</Z></Vector3>
+        <Color3 name="Color"><R>0.32</R><G>0.39</G><B>0.44</B></Color3>
+        <bool name="Anchored">true</bool>
+        <bool name="Neutral">true</bool>
+        <int name="Duration">0</int>
+      </Properties>
+    </Item>
+    <Item class="SpawnLocation" referent="RBX00000000000000000000000000000002">
+      <Properties>
+        <string name="Name">SpawnSouth</string>
+        <CoordinateFrame name="CFrame"><X>0</X><Y>1</Y><Z>120</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+        <Vector3 name="Size"><X>12</X><Y>1</Y><Z>12</Z></Vector3>
+        <Color3 name="Color"><R>0.53</R><G>0.42</G><B>0.21</B></Color3>
+        <bool name="Anchored">true</bool>
+        <bool name="Neutral">true</bool>
+        <int name="Duration">0</int>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX0000000000000000000000000000000F">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="RBX0000000000000000000000000000000D">
+      <Properties>
+        <string name="Name">Main</string>
+        <ProtectedString name="Source"><![CDATA[-- Vietnamese Tunnel Horror Project — собрано из ZIP через Roblox Builder
+    -- Этот скрипт — заглушка-старт: он печатает список файлов и ждёт
+    -- переноса игровой логики с TypeScript/JavaScript на Lua.
+    -- Исходники лежат в ReplicatedStorage/SourceFiles, Lua-модули —
+    -- в ReplicatedStorage/SourceScripts. Карта уже стоит в Workspace.
+    
+    print("[Vietnamese Tunnel Horror Project] Место собрано из ZIP: файлов 10, скриптов 8, блоков 0")
+    
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local sourceFiles = ReplicatedStorage:FindFirstChild("SourceFiles")
+    if sourceFiles then
+    	print("[Vietnamese Tunnel Horror Project] SourceFiles:", #sourceFiles:GetDescendants(), "объектов с исходниками")
+    end
+    ]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX0000000000000000000000000000000E">
+      <Properties>
+        <string name="Name">ScriptsFromZip</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX00000000000000000000000000000004">
+        <Properties>
+          <string name="Name">SoldierMorphSystem</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/SoldierMorphSystem (ModuleScript)
+      -- Head и Neck не удаляются никогда: мы только красим тело и навешиваем снаряжение.
+      local ServerStorage = game:GetService("ServerStorage")
+      
+      local Soldiers = ServerStorage:WaitForChild("Soldiers")
+      
+      local OLIVE = Color3.fromRGB(78, 86, 52)
+      local TROUSERS = Color3.fromRGB(58, 64, 40)
+      local BOOTS = Color3.fromRGB(30, 24, 18)
+      local SKIN = Color3.fromRGB(190, 142, 104)
+      
+      local SoldierMorphSystem = {}
+      
+      local function resolve(character, key)
+      	local names = {
+      		Head = {"Head"},
+      		Torso = {"UpperTorso", "Torso"},
+      		Waist = {"LowerTorso", "Torso"},
+      		LeftHand = {"LeftHand", "Left Arm"},
+      		RightHand = {"RightHand", "Right Arm"},
+      	}
+      	for _, name in ipairs(names[key] or {}) do
+      		local found = character:FindFirstChild(name)
+      		if found then return found, name end
+      	end
+      	return nil
+      end
+      
+      local function paint(character, rolled)
+      	for _, child in ipairs(character:GetChildren()) do
+      		if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") then
+      			child:Destroy()
+      		end
+      	end
+      	for _, d in ipairs(character:GetChildren()) do
+      		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
+      		local n = d.Name
+      		local color
+      		if n == "Head" then
+      			color = SKIN
+      		elseif string.find(n, "Hand") or (rolled and (string.find(n, "LowerArm") or n == "Left Arm" or n == "Right Arm")) then
+      			color = SKIN
+      		elseif string.find(n, "Foot") then
+      			color = BOOTS
+      		elseif string.find(n, "Leg") or n == "LowerTorso" then
+      			color = TROUSERS
+      		else
+      			color = OLIVE
+      		end
+      		d.Color = color
+      		if n ~= "Head" then
+      			d.Material = Enum.Material.Fabric
+      			if d:IsA("MeshPart") then d.TextureID = "" end
+      			local appearance = d:FindFirstChildOfClass("SurfaceAppearance")
+      			if appearance then appearance:Destroy() end
+      		end
+      	end
+      end
+      
+      function SoldierMorphSystem.Apply(character, roleId)
+      	local template = Soldiers:FindFirstChild(roleId)
+      	if not template then
+      		warn("[SoldierMorph] нет модели", roleId)
+      		return
+      	end
+      	local old = character:FindFirstChild("SoldierGear")
+      	if old then old:Destroy() end
+      
+      	paint(character, template:GetAttribute("RolledSleeves"))
+      
+      	local folder = Instance.new("Folder")
+      	folder.Name = "SoldierGear"
+      	folder.Parent = character
+      
+      	for _, source in ipairs(template:GetChildren()) do
+      		local host, hostName = resolve(character, source:GetAttribute("AttachTo"))
+      		if not host then continue end
+      		local offset = source:GetAttribute("Offset")
+      		-- R6: торс и руки одна часть, смещаем пояс и перчатки
+      		if hostName == "Torso" and source:GetAttribute("AttachTo") == "Waist" then
+      			offset = CFrame.new(0, -0.9, 0) * offset
+      		elseif hostName == "Left Arm" or hostName == "Right Arm" then
+      			offset = CFrame.new(0, -0.9, 0) * offset
+      		end
+      		local piece = source:Clone()
+      		piece.CanCollide = false
+      		piece.CanTouch = false
+      		piece.CanQuery = false
+      		piece.Massless = true
+      		piece.CFrame = host.CFrame * offset
+      		piece:SetAttribute("Gear", true)
+      		piece.Anchored = false
+      		piece.Parent = folder
+      		local weld = Instance.new("WeldConstraint")
+      		weld.Part0 = host
+      		weld.Part1 = piece
+      		weld.Parent = piece
+      	end
+      end
+      
+      return SoldierMorphSystem
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX00000000000000000000000000000005">
+        <Properties>
+          <string name="Name">EquipmentSystem</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/EquipmentSystem (Script)
+      local Players = game:GetService("Players")
+      local RunService = game:GetService("RunService")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local ServerStorage = game:GetService("ServerStorage")
+      local ServerScriptService = game:GetService("ServerScriptService")
+      local ProximityPromptService = game:GetService("ProximityPromptService")
+      
+      local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+      local SoldierMorphSystem = require(ServerScriptService:WaitForChild("SoldierMorphSystem"))
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local Bindables = ServerStorage:WaitForChild("Bindables")
+      local Tools = ServerStorage:WaitForChild("Tools")
+      local marksFolder = workspace:WaitForChild("Marks")
+      
+      local lastShot, lastMark, lastHeal = {}, {}, {}
+      local squadHasMap = false
+      
+      local function notify(player, text)
+      	Remotes.Notify:FireClient(player, text)
+      end
+      
+      local function sound(name, position)
+      	Remotes.PlaySound:FireAllClients(name, position)
+      end
+      
+      local function alive(player)
+      	local character = player.Character
+      	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+      	local root = character and character:FindFirstChild("HumanoidRootPart")
+      	if humanoid and root and humanoid.Health > 0 then
+      		return character, humanoid, root
+      	end
+      	return nil
+      end
+      
+      local function deployed(player)
+      	return player:GetAttribute("Deployed") == true
+      end
+      
+      ---------------------------------------------------------------- ЛЕЧЕНИЕ
+      local function heal(healer, target)
+      	local _, _, healerRoot = alive(healer)
+      	local targetCharacter, targetHumanoid, targetRoot = alive(target)
+      	if not healerRoot or not targetCharacter then return end
+      	if (healerRoot.Position - targetRoot.Position).Magnitude > 10 then return end
+      	if os.clock() < (lastHeal[healer] or 0) then
+      		notify(healer, "Бинты ещё не готовы")
+      		return
+      	end
+      	lastHeal[healer] = os.clock() + GameConfig.HealCooldown
+      	targetHumanoid.Health = math.min(targetHumanoid.MaxHealth, targetHumanoid.Health + GameConfig.HealAmount)
+      	-- эти атрибуты выставляют ловушки (Часть 2)
+      	target:SetAttribute("Bleeding", false)
+      	target:SetAttribute("Poisoned", false)
+      	target:SetAttribute("SpeedMultiplier", 1)
+      	sound("Bandage", targetRoot.Position)
+      	notify(target, "Перевязка сделана")
+      end
+      
+      local function addHealPrompt(player, root)
+      	local prompt = Instance.new("ProximityPrompt")
+      	prompt.Name = "HealPrompt"
+      	prompt.ActionText = "Перевязать"
+      	prompt.ObjectText = player.DisplayName
+      	prompt.HoldDuration = GameConfig.AllyHealTime -- клиент медика укорачивает локально
+      	prompt.MaxActivationDistance = 6
+      	prompt.RequiresLineOfSight = false
+      	prompt.KeyboardKeyCode = Enum.KeyCode.T
+      	prompt:SetAttribute("ItemId", "HealAlly")
+      	prompt.Parent = root
+      	local started = {}
+      	prompt.PromptButtonHoldBegan:Connect(function(healer)
+      		started[healer] = os.clock()
+      	end)
+      	prompt.Triggered:Connect(function(healer)
+      		if healer == player or not deployed(healer) then return end
+      		local need = healer:GetAttribute("Role") == 2 and GameConfig.MedicAllyHealTime or GameConfig.AllyHealTime
+      		if os.clock() - (started[healer] or os.clock()) < need - 0.4 then return end
+      		heal(healer, player)
+      	end)
+      end
+      
+      ---------------------------------------------------------------- ВЫСАДКА
+      local function giveTools(player)
+      	local backpack = player:FindFirstChildOfClass("Backpack")
+      	if not backpack then return end
+      	backpack:ClearAllChildren()
+      	for _, name in ipairs({"Pistol", "Flashlight", "Chalk"}) do
+      		local tool = Tools:FindFirstChild(name)
+      		if tool then tool:Clone().Parent = backpack end
+      	end
+      end
+      
+      local function chestLight(character)
+      	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+      	if not torso then return end
+      	local attachment = Instance.new("Attachment")
+      	attachment.Name = "FlashAttachment"
+      	attachment.Position = Vector3.new(0.4, 0.2, -0.7)
+      	attachment.Parent = torso
+      	local light = Instance.new("SpotLight")
+      	light.Name = "ChestLight"
+      	light.Face = Enum.NormalId.Front
+      	light.Angle = 55
+      	light.Range = 45
+      	light.Brightness = 3
+      	light.Color = Color3.fromRGB(255, 236, 190)
+      	light.Shadows = true
+      	light.Enabled = false
+      	light.Parent = attachment
+      end
+      
+      local function deploySquad(squad, spawns)
+      	local surface = workspace:FindFirstChild("Map_Surface")
+      	for index, player in ipairs(squad) do
+      		if index > GameConfig.MaxSquadSize then break end
+      		if deployed(player) then continue end
+      		task.spawn(function()
+      			local character, humanoid = alive(player)
+      			if not character then return end
+      			local waited = 0
+      			while not player:HasAppearanceLoaded() and waited < 5 do
+      				waited += task.wait(0.2)
+      			end
+      			if player.Character ~= character or humanoid.Health <= 0 then return end
+      
+      			local role = GameConfig.Roles[index]
+      			player:SetAttribute("Role", index)
+      			player:SetAttribute("Ammo", GameConfig.PistolStartAmmo)
+      			player:SetAttribute("Battery", 100)
+      			player:SetAttribute("FlashOn", false)
+      			player:SetAttribute("HasMap", squadHasMap)
+      			player:SetAttribute("SpeedMultiplier", 1)
+      			player:SetAttribute("Bleeding", false)
+      			player:SetAttribute("Poisoned", false)
+      
+      			humanoid:UnequipTools()
+      			SoldierMorphSystem.Apply(character, role.Id)
+      			local regen = character:FindFirstChild("Health")
+      			if regen and regen:IsA("Script") then regen:Destroy() end -- без авто-регенерации
+      			giveTools(player)
+      			chestLight(character)
+      			local root = character:FindFirstChild("HumanoidRootPart")
+      			addHealPrompt(player, root)
+      
+      			local point = spawns and spawns[index]
+      			if not point then
+      				local marker = surface and surface:FindFirstChild("Spawn" .. index)
+      				point = marker and marker.CFrame or CFrame.new(0, 0, 18)
+      			end
+      			root.AssemblyLinearVelocity = Vector3.zero
+      			character:PivotTo(point + Vector3.new(0, 3.5, 0))
+      			player:SetAttribute("Deployed", true)
+      			notify(player, "Ты — " .. role.Title .. ". Люк впереди. Спускайся.")
+      		end)
+      	end
+      end
+      Bindables.DeploySquad.Event:Connect(deploySquad)
+      
+      local function onPlayer(player)
+      	player.CharacterAdded:Connect(function()
+      		-- смерть или респаун возвращает в лагерь
+      		player:SetAttribute("Deployed", false)
+      		player:SetAttribute("FlashOn", false)
+      	end)
+      end
+      Players.PlayerAdded:Connect(onPlayer)
+      for _, player in ipairs(Players:GetPlayers()) do onPlayer(player) end
+      Players.PlayerRemoving:Connect(function(player)
+      	lastShot[player], lastMark[player], lastHeal[player] = nil, nil, nil
+      end)
+      
+      ---------------------------------------------------------------- ПОЛЗАНИЕ
+      Remotes.CrawlState.OnServerEvent:Connect(function(player, state)
+      	local character = alive(player)
+      	if character and deployed(player) and type(state) == "boolean" then
+      		character:SetAttribute("Crawling", state)
+      	end
+      end)
+      
+      ---------------------------------------------------------------- ПИСТОЛЕТ
+      Remotes.PistolFire.OnServerEvent:Connect(function(player, origin, direction)
+      	if typeof(origin) ~= "Vector3" or typeof(direction) ~= "Vector3" then return end
+      	if direction.Magnitude ~= direction.Magnitude or direction.Magnitude < 0.5 then return end
+      	local character, _, root = alive(player)
+      	if not character or not deployed(player) then return end
+      	local tool = character:FindFirstChild("Pistol")
+      	if not tool or (origin - root.Position).Magnitude > 8 then return end
+      	if os.clock() - (lastShot[player] or 0) < GameConfig.PistolCooldown - 0.05 then return end
+      	local ammo = player:GetAttribute("Ammo") or 0
+      	if ammo <= 0 then return end
+      	lastShot[player] = os.clock()
+      	player:SetAttribute("Ammo", ammo - 1)
+      
+      	local params = RaycastParams.new()
+      	params.FilterType = Enum.RaycastFilterType.Exclude
+      	local ignore = {character, marksFolder}
+      	if not GameConfig.FriendlyFire then
+      		for _, other in ipairs(Players:GetPlayers()) do
+      			if other.Character then table.insert(ignore, other.Character) end
+      		end
+      	end
+      	params.FilterDescendantsInstances = ignore
+      
+      	-- защита от стрельбы сквозь стену: сначала луч от персонажа до камеры
+      	if workspace:Raycast(root.Position, origin - root.Position, params) then
+      		origin = root.Position
+      	end
+      	local unit = direction.Unit
+      	local result = workspace:Raycast(origin, unit * GameConfig.PistolRange, params)
+      	local hitPosition = result and result.Position or origin + unit * GameConfig.PistolRange
+      
+      	if result then
+      		local hit = result.Instance
+      		if hit:GetAttribute("Shootable") then
+      			Bindables.ShootableHit:Fire(player, hit)
+      			if hit:GetAttribute("Shootable") == "CursedHeart" then
+      				notify(player, "Сердце содрогнулось...")
+      			end
+      		end
+      		local model = hit:FindFirstAncestorOfClass("Model")
+      		local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+      		if humanoid and humanoid.Health > 0 then
+      			humanoid:SetAttribute("LastHitBy", player.UserId)
+      			humanoid:TakeDamage(hit.Name == "Head" and GameConfig.HeadDamage or GameConfig.BodyDamage)
+      		end
+      	end
+      
+      	local muzzle = tool.Handle:FindFirstChild("Muzzle")
+      	Remotes.PistolFX:FireAllClients(player, muzzle and muzzle.WorldPosition or origin, hitPosition, result ~= nil)
+      	Bindables.NoiseEvent:Fire(root.Position, 100)
+      end)
+      
+      ---------------------------------------------------------------- ФОНАРИК
+      local function setFlash(player, on)
+      	local character = player.Character
+      	player:SetAttribute("FlashOn", on)
+      	if not character then return end
+      	local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+      	local attachment = torso and torso:FindFirstChild("FlashAttachment")
+      	local light = attachment and attachment:FindFirstChild("ChestLight")
+      	if light then light.Enabled = on end
+      end
+      
+      Remotes.FlashlightToggle.OnServerEvent:Connect(function(player)
+      	local _, _, root = alive(player)
+      	if not root or not deployed(player) then return end
+      	local on = not player:GetAttribute("FlashOn")
+      	if on and (player:GetAttribute("Battery") or 0) <= 0 then
+      		notify(player, "Батарея села")
+      		sound("Flashlight", root.Position)
+      		return
+      	end
+      	setFlash(player, on)
+      	sound("Flashlight", root.Position)
+      end)
+      
+      local tick = 0
+      RunService.Heartbeat:Connect(function(dt)
+      	tick += dt
+      	if tick < 0.25 then return end
+      	local elapsed = tick
+      	tick = 0
+      	for _, player in ipairs(Players:GetPlayers()) do
+      		if deployed(player) and player:GetAttribute("FlashOn") then
+      			local battery = math.max(0, (player:GetAttribute("Battery") or 0) - elapsed * 100 / GameConfig.BatterySeconds)
+      			player:SetAttribute("Battery", battery)
+      			if battery <= 0 then setFlash(player, false) end
+      		end
+      	end
+      end)
+      
+      ---------------------------------------------------------------- МЕЛ
+      local SYMBOLS = {Arrow = "➔", Danger = "✖", Skull = "☠", Checked = "✔"}
+      
+      Remotes.PlaceMark.OnServerEvent:Connect(function(player, markType, lookOrigin, lookDirection)
+      	local symbol = SYMBOLS[markType]
+      	if not symbol or typeof(lookOrigin) ~= "Vector3" or typeof(lookDirection) ~= "Vector3" then return end
+      	if lookDirection.Magnitude ~= lookDirection.Magnitude or lookDirection.Magnitude < 0.5 then return end
+      	local character, _, root = alive(player)
+      	if not character or not deployed(player) then return end
+      	if (lookOrigin - root.Position).Magnitude > 8 then return end
+      	if os.clock() - (lastMark[player] or 0) < 1 then return end
+      
+      	local params = RaycastParams.new()
+      	params.FilterType = Enum.RaycastFilterType.Exclude
+      	local ignore = {marksFolder}
+      	for _, other in ipairs(Players:GetPlayers()) do
+      		if other.Character then table.insert(ignore, other.Character) end
+      	end
+      	params.FilterDescendantsInstances = ignore
+      	params.RespectCanCollide = true
+      
+      	local look = lookDirection.Unit
+      	local result = workspace:Raycast(lookOrigin, look * GameConfig.MarkRange, params)
+      	if not result or not result.Instance.Anchored then
+      		notify(player, "Подойди ближе к стене")
+      		return
+      	end
+      	lastMark[player] = os.clock()
+      
+      	local normal = result.Normal
+      	-- стрелка показывает, куда смотрел игрок вдоль стены; взгляд в упор = "вперёд" (вверх)
+      	local along = look - normal * look:Dot(normal)
+      	if along.Magnitude < 0.35 then
+      		local up = Vector3.yAxis - normal * normal.Y
+      		if up.Magnitude < 0.1 then up = look - normal * look:Dot(normal) end
+      		along = up
+      	end
+      	if along.Magnitude < 0.01 then along = Vector3.xAxis end
+      	along = along.Unit
+      	local right = markType == "Arrow" and -along or nil
+      	if not right then
+      		local flatUp = math.abs(normal.Y) > 0.9 and Vector3.new(look.X, 0, look.Z).Unit or Vector3.yAxis
+      		right = normal:Cross(flatUp).Unit
+      	end
+      
+      	local mark = Instance.new("Part")
+      	mark.Name = "ChalkMark"
+      	mark.Anchored = true
+      	mark.CanCollide = false
+      	mark.CanTouch = false
+      	mark.CanQuery = false
+      	mark.CastShadow = false
+      	mark.Transparency = 1
+      	mark.Size = Vector3.new(2.2, 2.2, 0.05)
+      	mark.CFrame = CFrame.fromMatrix(result.Position + normal * 0.06, right, normal:Cross(-right), normal * -1)
+      
+      	local gui = Instance.new("SurfaceGui")
+      	gui.Face = Enum.NormalId.Front
+      	gui.LightInfluence = 1
+      	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+      	gui.PixelsPerStud = 50
+      	gui.Parent = mark
+      	local label = Instance.new("TextLabel")
+      	label.Size = UDim2.fromScale(1, 1)
+      	label.BackgroundTransparency = 1
+      	label.Text = symbol
+      	label.TextScaled = true
+      	label.Font = Enum.Font.PermanentMarker
+      	label.TextColor3 = markType == "Danger" and Color3.fromRGB(215, 90, 70) or Color3.fromRGB(232, 230, 215)
+      	label.Parent = gui
+      	mark.Parent = marksFolder
+      
+      	local marks = marksFolder:GetChildren()
+      	if #marks > GameConfig.MaxMarks then marks[1]:Destroy() end
+      	sound("Chalk", result.Position)
+      end)
+      
+      ---------------------------------------------------------------- БИНТ НА СЕБЯ
+      local healing = {}
+      Remotes.Heal.OnServerEvent:Connect(function(player)
+      	local _, humanoid, root = alive(player)
+      	if not root or not deployed(player) or healing[player] then return end
+      	if humanoid.Health >= humanoid.MaxHealth and not player:GetAttribute("Bleeding") and not player:GetAttribute("Poisoned") then
+      		notify(player, "Ты не ранен")
+      		return
+      	end
+      	if os.clock() < (lastHeal[player] or 0) then
+      		notify(player, "Бинты ещё не готовы")
+      		return
+      	end
+      	healing[player] = true
+      	local duration = player:GetAttribute("Role") == 2 and GameConfig.MedicSelfHealTime or GameConfig.SelfHealTime
+      	notify(player, "Перевязываешься... не двигайся")
+      	local start = root.Position
+      	task.delay(duration, function()
+      		healing[player] = nil
+      		local _, _, now = alive(player)
+      		if now == root and (now.Position - start).Magnitude < 3 then
+      			heal(player, player)
+      		else
+      			notify(player, "Перевязка прервана")
+      		end
+      	end)
+      end)
+      
+      ---------------------------------------------------------------- ПОДБОР ПРЕДМЕТОВ
+      -- Здесь патроны, батареи, карта и тестовая высадка. Сюжетные предметы подключает Часть 2.
+      ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+      	local itemId = prompt:GetAttribute("ItemId")
+      	if not itemId or not alive(player) then return end
+      
+      	if itemId == "QuickDeploy" then
+      		if not (RunService:IsStudio() or GameConfig.AllowQuickDeploy) then return end
+      		local squad = {player}
+      		local position = prompt.Parent.Position
+      		for _, other in ipairs(Players:GetPlayers()) do
+      			local _, _, root = alive(other)
+      			if other ~= player and root and (root.Position - position).Magnitude < 40 and #squad < GameConfig.MaxSquadSize then
+      				table.insert(squad, other)
+      			end
+      		end
+      		deploySquad(squad)
+      		return
+      	end
+      
+      	if not deployed(player) then return end
+      	local _, _, root = alive(player)
+      	local part = prompt.Parent
+      	if not part or (root.Position - part.Position).Magnitude > prompt.MaxActivationDistance + 4 then return end
+      	local model = part:FindFirstAncestorOfClass("Model")
+      
+      	if itemId == "AmmoBox" then
+      		local add = math.random(GameConfig.AmmoBoxMin, GameConfig.AmmoBoxMax)
+      		player:SetAttribute("Ammo", (player:GetAttribute("Ammo") or 0) + add)
+      		notify(player, "Патроны: +" .. add)
+      	elseif itemId == "BatteryPickup" then
+      		if (player:GetAttribute("Battery") or 0) > 95 then
+      			notify(player, "Батарея почти полная")
+      			return
+      		end
+      		player:SetAttribute("Battery", math.min(100, player:GetAttribute("Battery") + GameConfig.BatteryPickupPercent))
+      		notify(player, "Батарея заменена")
+      	elseif itemId == "OldPaperMap" then
+      		squadHasMap = true
+      		for _, other in ipairs(Players:GetPlayers()) do
+      			if deployed(other) then
+      				other:SetAttribute("HasMap", true)
+      				notify(other, "Отряд нашёл старую карту. Нажми [M]")
+      			end
+      		end
+      	else
+      		return
+      	end
+      	prompt.Enabled = false
+      	sound("Pickup", part.Position)
+      	Bindables.ItemCollected:Fire(player, itemId)
+      	if model then model:Destroy() end
+      end)
+      
+      ---------------------------------------------------------------- ДАННЫЕ КАРТЫ
+      local function worldExtent(cf, size)
+      	local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+      	return math.abs(r.X) * size.X + math.abs(u.X) * size.Y + math.abs(l.X) * size.Z,
+      		math.abs(r.Z) * size.X + math.abs(u.Z) * size.Y + math.abs(l.Z) * size.Z
+      end
+      
+      local lastMapRequest = {}
+      Remotes.MapData.OnServerEvent:Connect(function(player)
+      	if not player:GetAttribute("HasMap") or os.clock() - (lastMapRequest[player] or 0) < 0.5 then return end
+      	lastMapRequest[player] = os.clock()
+      	local data = {modules = {}, objectives = {}}
+      	for _, folderName in ipairs({"Map_Runtime", "Map_TestTunnel"}) do
+      		local folder = workspace:FindFirstChild(folderName)
+      		if not folder then continue end
+      		for _, d in ipairs(folder:GetDescendants()) do
+      			if d:IsA("Model") and d:GetAttribute("ModuleName") and d:GetAttribute("Kind") ~= "Cap" then
+      				local cf, size = d:GetBoundingBox()
+      				local w, depth = worldExtent(cf, size)
+      				table.insert(data.modules, {
+      					x = cf.X, z = cf.Z, w = w, d = depth,
+      					tier = d:GetAttribute("Sector"), kind = d:GetAttribute("Kind"),
+      				})
+      			end
+      			local objective = d:GetAttribute("Objective")
+      			if objective then
+      				local position = d:IsA("Model") and d:GetPivot().Position or d.Position
+      				table.insert(data.objectives, {name = objective, position = position})
+      			end
+      		end
+      	end
+      	Remotes.MapData:FireClient(player, data)
+      end)
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ReplicatedStorage" referent="RBX00000000000000000000000000000014">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBX00000000000000000000000000000011">
+      <Properties>
+        <string name="Name">PlaceData</string>
+        <ProtectedString name="Source"><![CDATA[-- Метаданные места (сгенерировано сборщиком)
+    return {
+    	Name = "Vietnamese Tunnel Horror Project",
+    	Files = 10,
+    	Scripts = 8,
+    	Parts = 0,
+    	SourceZip = "vietnamese-tunnel-horror-project (1).zip",
+    }
+    ]]></ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="RBX00000000000000000000000000000012">
+      <Properties>
+        <string name="Name">SourceFiles</string>
+      </Properties>
+      <Item class="StringValue" referent="RBX00000000000000000000000000000010">
+        <Properties>
+          <string name="Name">README.md</string>
+          <string name="Value"># Туннели Кути, 1968 — Часть 1
+      
+      ## Установка
+      1. Открой пустой **Baseplate** в Roblox Studio. Включи View → **Command Bar** и **Output**.
+      2. Вставь весь `01_CommandBar_Build.luau` в Command Bar и нажми Enter. Дождись `[Сборщик] Готово`.
+      3. Сборщик создаст 8 пустых скриптов с правильными типами. Открой каждый, удали содержимое и вставь код из одноимённого файла.
+      4. Выбери `Workspace` и выключи **StreamingEnabled** (Properties).
+      5. Выбери `Lighting` и проверь: `LightingStyle = Soft`, `PrioritizeLightingQuality = true` (аналог ShadowMap; если видишь `Technology`, поставь `ShadowMap`).
+      6. Нажми **Play**. В лагере подойди к рации на столе и удерживай `E`.
+      
+      ## Карта Explorer (куда что вставлять)
+      
+      | Путь | Тип | Файл |
+      |---|---|---|
+      | ReplicatedStorage/GameConfig | ModuleScript | ReplicatedStorage/GameConfig.luau |
+      | ReplicatedStorage/AudioConfig | ModuleScript | ReplicatedStorage/AudioConfig.luau |
+      | ReplicatedStorage/AudioManager | ModuleScript | ReplicatedStorage/AudioManager.luau |
+      | ReplicatedStorage/CameraFX | ModuleScript | ReplicatedStorage/CameraFX.luau |
+      | ServerScriptService/SoldierMorphSystem | ModuleScript | ServerScriptService/SoldierMorphSystem.luau |
+      | ServerScriptService/EquipmentSystem | Script | ServerScriptService/EquipmentSystem.server.luau |
+      | StarterPlayer/StarterPlayerScripts/FirstPersonController | LocalScript | .../FirstPersonController.client.luau |
+      | StarterPlayer/StarterPlayerScripts/EquipmentClient | LocalScript | .../EquipmentClient.client.luau |
+      
+      ### Что строит Command Bar
+      - **ReplicatedStorage/Remotes (RemoteEvent):** CrawlState, PistolFire, PistolFX, FlashlightToggle, PlaceMark, Heal, MapData, Notify, PlaySound, CameraShake, LobbyRequest, LobbyUpdate, Jumpscare, ShowEnding
+      - **ServerStorage/Bindables:** DeploySquad, NoiseEvent, ShootableHit, ItemCollected
+      - **ServerStorage:** Items, Tools, Soldiers (4), Enemies (3 вьетнамца и монстр), Traps (8)
+      - **ServerStorage/MapModules:**
+        - Sector1: S1_Straight, S1_Long, S1_Crawl, S1_TurnL, S1_TurnR, S1_Fork, S1_Cross, S1_DeadEnd, S1_Cap, S1_Gate, S1_Shaft
+        - Sector2: S2_Straight, S2_Long, S2_Crawl, S2_TurnL, S2_TurnR, S2_Fork, S2_DeadEnd, S2_Cap, S2_Gate, S2_Shaft
+        - Sector3: S3_Straight, S3_TurnL, S3_TurnR, S3_Fork, S3_DeadEnd, S3_Cap, S3_Flooded, S3_Submerged, S3_SecretPassage, FinalFork, Exit_True, Exit_False
+        - Rooms: Room_HQ, Room_Warehouse, Room_Medbay, Room_Torture, Room_DeepSector, Room_Barracks, Room_Radio, Room_Collapse, SecretAltarRoom
+      - **Workspace:** Map_Lobby, Map_Surface, Map_Extraction, Map_TestTunnel, Map_Runtime, Marks
+      - **StarterGui:** HorrorHUD, FilmGrain, OldMapOverlay, WallMarkWheel, LobbyUI, EndingScreenUI
+      
+      ## Управление
+      `C` / `LeftControl` — ползти · `F` — фонарь · `ЛКМ` — выстрел / действие предметом · `G` — мел · `M` — карта · `H` — бинт себе · `T` — перевязать напарника · `E` — взять · `1–3` — инвентарь
+      
+      ## Проверочный маршрут (тестовый участок)
+      1. Высадка → люк → вниз по лестнице.
+      2. Прямой коридор → низкий лаз (нажми `C`; внутри встать нельзя) → развилка.
+      3. Налево: патроны и батарея в тупике.
+      4. Направо: штаб с картой (`M`) и неподвижной мишенью для стрельбы.
+      
+      ## Что пока не работает (войдёт в Часть 2)
+      Генератор трёх ярусов, комнаты отрядов в лобби, срабатывание ловушек, ИИ врагов и монстра, скримеры, ключ, вентили, C4, вода с кислородом и 5 концовок. Модели и префабы для них уже строятся. Смерть сейчас возвращает в лагерь.
+      
+      ## Звуки
+      В `AudioConfig` стоят временные встроенные звуки Roblox с изменённой высотой тона. Для финальной атмосферы замени `Id` на свои из Creator Store. Если звук не загрузился, в Output появится `[AudioMissing]`.
+      </string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="RBX00000000000000000000000000000013">
+      <Properties>
+        <string name="Name">SourceScripts</string>
+      </Properties>
+      <Item class="ModuleScript" referent="RBX00000000000000000000000000000006">
+        <Properties>
+          <string name="Name">GameConfig</string>
+          <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/GameConfig (ModuleScript)
+      local GameConfig = {
+      	-- Лобби / телепорт (используется LobbyManager из Части 2)
+      	UsePlaceTeleport = false, -- true: отряд уезжает на ReserveServer (только в опубликованной игре)
+      	MaxSquadSize = 4,
+      	AllowQuickDeploy = false, -- рация в лобби: в Studio работает всегда, в продакшене только при true
+      
+      	-- Движение
+      	WalkSpeed = 12,
+      	CrawlSpeed = 5,
+      	CrawlHipHeightR15 = 0.2,
+      	CrawlHipHeightR6 = -1.8,
+      	CrawlCameraOffsetY = -0.4, -- вместе с опусканием HipHeight камера опускается примерно на 2.2 studs
+      	CameraForward = -0.45,
+      	StandClearance = 5.3, -- сколько studs над полом нужно, чтобы встать
+      
+      	-- Окружение
+      	TunnelDepth = -8, -- камера ниже этой высоты считается под землёй
+      	TunnelFogStart = 8,
+      	TunnelFogEnd = 50,
+      
+      	-- Пистолет
+      	PistolStartAmmo = 7,
+      	AmmoBoxMin = 4,
+      	AmmoBoxMax = 7,
+      	PistolCooldown = 0.35,
+      	PistolRange = 200,
+      	HeadDamage = 100,
+      	BodyDamage = 40, -- 3 попадания в тело
+      	FriendlyFire = false,
+      
+      	-- Фонарик
+      	BatterySeconds = 150,
+      	BatteryPickupPercent = 50,
+      	BatteryLowPercent = 20,
+      
+      	-- Мел
+      	MaxMarks = 60,
+      	MarkRange = 9,
+      
+      	-- Лечение
+      	HealAmount = 45,
+      	HealCooldown = 25,
+      	SelfHealTime = 5,
+      	MedicSelfHealTime = 2.5,
+      	AllyHealTime = 4,
+      	MedicAllyHealTime = 1.8,
+      
+      	Roles = {
+      		[1] = {Id = "Commander", Title = "Командир"},
+      		[2] = {Id = "Medic", Title = "Медик"},
+      		[3] = {Id = "RTO", Title = "Радист"},
+      		[4] = {Id = "Assault", Title = "Штурмовик"},
+      	},
+      }
+      
+      return GameConfig
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX00000000000000000000000000000007">
+        <Properties>
+          <string name="Name">AudioConfig</string>
+          <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/AudioConfig (ModuleScript)
+      -- Здесь только встроенные звуки Roblox (черновые, с изменённой высотой тона).
+      -- Для настоящей хоррор-атмосферы впиши в Id свои "rbxassetid://..." из Creator Store (Toolbox -> Audio).
+      -- Пустой или не загрузившийся Id даст warn("[AudioMissing]: ...") и не сломает игру.
+      
+      local B = "rbxasset://sounds/"
+      local STEP, SWIM, SPLASH = B .. "action_footsteps_plastic.mp3", B .. "action_swim.mp3", B .. "impact_water.mp3"
+      local SNAP, SWITCH, CLICK = B .. "snap.mp3", B .. "switch.wav", B .. "clickfast.wav"
+      local BOOM, THUD, SWING = B .. "impact_explosion_03.mp3", B .. "action_jump_land.mp3", B .. "swordslash.wav"
+      local GROAN, PING, FALL = B .. "uuhhh.mp3", B .. "electronicpingshort.wav", B .. "action_falling.ogg"
+      
+      local function s(id, volume, speed, looped, maxDistance)
+      	return {Id = id, Volume = volume or 0.6, Speed = speed or 1, Looped = looped or false, MaxDistance = maxDistance or 80}
+      end
+      
+      return {
+      	-- движение
+      	StepMud = s(STEP, 0.35, 1.15),
+      	StepWood = s(STEP, 0.5, 0.85),
+      	Crawl = s(STEP, 0.3, 0.55),
+      	Splash = s(SPLASH, 0.6, 1),
+      	Swim = s(SWIM, 0.5, 1),
+      	-- снаряжение
+      	PistolShot = s(BOOM, 0.9, 2.3, false, 220),
+      	PistolEmpty = s(CLICK, 0.8, 1.4),
+      	Flashlight = s(SWITCH, 0.6, 1),
+      	Chalk = s(STEP, 0.6, 2.4),
+      	MapPaper = s(B .. "action_get_up.mp3", 0.6, 1.7),
+      	Pickup = s(CLICK, 0.7, 0.8),
+      	Bandage = s(B .. "action_get_up.mp3", 0.7, 0.7),
+      	Valve = s(B .. "swordlunge.wav", 1, 0.25, false, 200),
+      	-- ловушки
+      	Trap_PunjiPit = s(SNAP, 1, 0.6),
+      	Trap_BambooWhip = s(SWING, 1, 0.8),
+      	Trap_SpikedPendulum = s(SWING, 1, 0.45),
+      	Trap_TripwireGrenade = s(PING, 0.9, 1.8),
+      	GrenadeBlast = s(BOOM, 1, 0.9, false, 300),
+      	Trap_CartridgeSpike = s(BOOM, 0.8, 3, false, 120),
+      	Trap_SpiderHole = s(THUD, 1, 0.6),
+      	Trap_BambooViper = s(SNAP, 1, 1.8),
+      	Trap_FalseCollapse = s(BOOM, 1, 0.45, false, 200),
+      	-- враги и скримеры
+      	VietcongAlert = s(GROAN, 0.7, 1.5, false, 100),
+      	VietcongShot = s(BOOM, 0.8, 1.9, false, 200),
+      	VietcongDeath = s(GROAN, 0.8, 0.9),
+      	MonsterRumble = s(FALL, 1, 0.18, true, 250),
+      	MonsterRoar = s(GROAN, 1, 0.35, false, 250),
+      	Jumpscare = s(GROAN, 1, 0.55),
+      	Whisper = s(FALL, 0.25, 0.4),
+      	Bubbles = s(SWIM, 0.4, 0.6, true),
+      	Heartbeat = s(THUD, 0.7, 0.5),
+      	-- окружение
+      	Crickets = s(PING, 0.04, 2.6),
+      	HeliFar = s(FALL, 0.18, 0.3, true),
+      	TunnelDrone = s(FALL, 0.08, 0.12, true),
+      	Drip = s(SPLASH, 0.12, 2.2),
+      }
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX00000000000000000000000000000008">
+        <Properties>
+          <string name="Name">AudioManager</string>
+          <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/AudioManager (ModuleScript, клиентский)
+      local Players = game:GetService("Players")
+      local RunService = game:GetService("RunService")
+      local SoundService = game:GetService("SoundService")
+      local ContentProvider = game:GetService("ContentProvider")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      
+      local Config = require(ReplicatedStorage:WaitForChild("AudioConfig"))
+      local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+      
+      local AudioManager = {}
+      local templates = {}
+      local worldGroup, reverb, muffle
+      local started = false
+      
+      local function build()
+      	if worldGroup then return end
+      	worldGroup = Instance.new("SoundGroup")
+      	worldGroup.Name = "World"
+      	worldGroup.Parent = SoundService
+      
+      	reverb = Instance.new("ReverbSoundEffect")
+      	reverb.DecayTime = 2.2
+      	reverb.Density = 0.8
+      	reverb.WetLevel = -8
+      	reverb.DryLevel = 0
+      	reverb.Enabled = false
+      	reverb.Parent = worldGroup
+      
+      	muffle = Instance.new("EqualizerSoundEffect")
+      	muffle.HighGain = -40
+      	muffle.MidGain = -18
+      	muffle.LowGain = 4
+      	muffle.Enabled = false
+      	muffle.Parent = worldGroup
+      
+      	for name, info in pairs(Config) do
+      		local sound = Instance.new("Sound")
+      		sound.Name = name
+      		sound.SoundId = info.Id
+      		sound.Volume = info.Volume
+      		sound.PlaybackSpeed = info.Speed
+      		sound.Looped = info.Looped
+      		sound.RollOffMaxDistance = info.MaxDistance
+      		sound.RollOffMinDistance = 8
+      		sound.SoundGroup = worldGroup
+      		sound.Parent = worldGroup
+      		templates[name] = sound
+      		if info.Id == "" then
+      			warn("[AudioMissing]: пустой SoundId", name)
+      		else
+      			task.spawn(function()
+      				pcall(ContentProvider.PreloadAsync, ContentProvider, {sound})
+      			end)
+      			task.delay(5, function()
+      				if not sound.IsLoaded then
+      					warn("[AudioMissing]: не загрузился за 5 сек", name)
+      				end
+      			end)
+      		end
+      	end
+      end
+      
+      -- position == nil -> звук в голове игрока (2D)
+      function AudioManager.Play(name, position)
+      	build()
+      	local template = templates[name]
+      	if not template then
+      		warn("[AudioMissing]: нет записи в AudioConfig", name)
+      		return nil
+      	end
+      	local sound = template:Clone()
+      	local holder
+      	if position then
+      		holder = Instance.new("Attachment")
+      		holder.Parent = workspace.Terrain
+      		holder.WorldPosition = position
+      		sound.Parent = holder
+      	else
+      		sound.Parent = worldGroup
+      	end
+      	sound:Play()
+      	if not sound.Looped then
+      		task.delay(8, function()
+      			if holder then holder:Destroy() else sound:Destroy() end
+      		end)
+      	end
+      	return sound
+      end
+      
+      local function isWater(position)
+      	local corner = Vector3.new(math.floor(position.X / 4), math.floor(position.Y / 4), math.floor(position.Z / 4)) * 4
+      	local region = Region3.new(corner, corner + Vector3.one * 4) -- ровно тот воксель, где камера
+      	local materials = workspace.Terrain:ReadVoxels(region, 4)
+      	return materials[1][1][1] == Enum.Material.Water
+      end
+      
+      function AudioManager.Start()
+      	build()
+      	if started then return end
+      	started = true
+      	local player = Players.LocalPlayer
+      	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+      
+      	remotes:WaitForChild("PlaySound").OnClientEvent:Connect(function(name, position)
+      		AudioManager.Play(name, position)
+      	end)
+      
+      	local loops = {}
+      	local function loop(name, active)
+      		if active and not loops[name] then
+      			loops[name] = AudioManager.Play(name)
+      		elseif not active and loops[name] then
+      			loops[name]:Destroy()
+      			loops[name] = nil
+      		end
+      	end
+      
+      	local stepDistance = {}
+      	local nextAmbient, envTimer = 0, 0
+      	RunService.Heartbeat:Connect(function(dt)
+      		local camera = workspace.CurrentCamera
+      		local camPos = camera.CFrame.Position
+      		local underground = camPos.Y < GameConfig.TunnelDepth
+      
+      		envTimer += dt
+      		if envTimer > 0.2 then
+      			envTimer = 0
+      			local underwater = underground and isWater(camPos)
+      			reverb.Enabled = underground and not underwater
+      			muffle.Enabled = underwater
+      			loop("Bubbles", underwater)
+      			local deployed = player:GetAttribute("Deployed") == true
+      			loop("TunnelDrone", deployed and underground)
+      			loop("HeliFar", deployed and not underground)
+      		end
+      
+      		if os.clock() > nextAmbient and player:GetAttribute("Deployed") then
+      			if underground then
+      				nextAmbient = os.clock() + math.random(20, 60) / 10
+      				local offset = Vector3.new(math.random(-18, 18), math.random(-2, 4), math.random(-18, 18))
+      				AudioManager.Play("Drip", camPos + offset)
+      			else
+      				nextAmbient = os.clock() + math.random(3, 12) / 10
+      				AudioManager.Play("Crickets", camPos + Vector3.new(math.random(-30, 30), 0, math.random(-30, 30)))
+      			end
+      		end
+      
+      		-- шаги всех игроков считаются локально по пройденному расстоянию
+      		for _, other in ipairs(Players:GetPlayers()) do
+      			local character = other.Character
+      			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+      			local root = character and character:FindFirstChild("HumanoidRootPart")
+      			if humanoid and root and humanoid.Health > 0 then
+      				local velocity = root.AssemblyLinearVelocity
+      				local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+      				local crawling = character:GetAttribute("Crawling") == true
+      				local swimming = humanoid:GetState() == Enum.HumanoidStateType.Swimming
+      				if speed > 1 and (swimming or humanoid.FloorMaterial ~= Enum.Material.Air) then
+      					local travelled = (stepDistance[other] or 0) + speed * dt
+      					local stride = crawling and 2.6 or (swimming and 5 or 4.2)
+      					if travelled >= stride then
+      						travelled = 0
+      						local name = "StepMud"
+      						if swimming then
+      							name = "Swim"
+      						elseif crawling then
+      							name = "Crawl"
+      						elseif humanoid.FloorMaterial == Enum.Material.WoodPlanks then
+      							name = "StepWood"
+      						end
+      						AudioManager.Play(name, root.Position - Vector3.new(0, 1, 0))
+      					end
+      					stepDistance[other] = travelled
+      				end
+      			end
+      		end
+      	end)
+      
+      	-- встроенные "пластиковые" шаги Roblox отключаем
+      	local function quiet(character)
+      		local root = character:WaitForChild("HumanoidRootPart", 10)
+      		if not root then return end
+      		local function mute(child)
+      			if child:IsA("Sound") and child.Name == "Running" then
+      				child.SoundId = ""
+      			end
+      		end
+      		for _, child in ipairs(root:GetChildren()) do mute(child) end
+      		root.ChildAdded:Connect(mute)
+      	end
+      	local function hook(other)
+      		other.CharacterAdded:Connect(quiet)
+      		if other.Character then task.spawn(quiet, other.Character) end
+      	end
+      	Players.PlayerAdded:Connect(hook)
+      	for _, other in ipairs(Players:GetPlayers()) do hook(other) end
+      	Players.PlayerRemoving:Connect(function(other) stepDistance[other] = nil end)
+      end
+      
+      return AudioManager
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="RBX00000000000000000000000000000009">
+        <Properties>
+          <string name="Name">CameraFX</string>
+          <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/CameraFX (ModuleScript): общее состояние тряски и отдачи для клиентских скриптов
+      local CameraFX = {}
+      local shakeUntil, shakeDuration, shakeIntensity = 0, 1, 0
+      local recoil = 0
+      
+      function CameraFX.Shake(intensity, duration)
+      	shakeIntensity = intensity
+      	shakeDuration = math.max(duration, 0.05)
+      	shakeUntil = os.clock() + shakeDuration
+      end
+      
+      function CameraFX.Recoil(degrees)
+      	recoil += math.rad(degrees)
+      end
+      
+      -- возвращает CFrame случайной тряски на этот кадр
+      function CameraFX.GetShake()
+      	local left = shakeUntil - os.clock()
+      	if left <= 0 then return CFrame.identity end
+      	local power = shakeIntensity * (left / shakeDuration) * 0.02
+      	return CFrame.Angles((math.random() - 0.5) * power, (math.random() - 0.5) * power, (math.random() - 0.5) * power)
+      end
+      
+      -- порция отдачи на этот кадр (плавный подброс ствола)
+      function CameraFX.ConsumeRecoil(dt)
+      	local step = recoil * math.min(1, dt * 18)
+      	recoil -= step
+      	return step
+      end
+      
+      return CameraFX
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerStorage" referent="RBX00000000000000000000000000000017">
+    <Properties>
+      <string name="Name">ServerStorage</string>
+    </Properties>
+    <Item class="Folder" referent="RBX00000000000000000000000000000016">
+      <Properties>
+        <string name="Name">CommandBarScripts</string>
+      </Properties>
+      <Item class="StringValue" referent="RBX00000000000000000000000000000015">
+        <Properties>
+          <string name="Name">01_CommandBar_Build.luau</string>
+          <string name="Value">--[[
+      	ТУННЕЛИ КУТИ 1968 — СБОРЩИК МИРА
+      	Вставить целиком в Command Bar (View -&gt; Command Bar) в режиме РЕДАКТИРОВАНИЯ (не Play) и нажать Enter.
+      	Повторный запуск безопасен: мир и UI пересоздаются, код в существующих скриптах не трогается.
+      ]]
+      
+      local RunService = game:GetService(&quot;RunService&quot;)
+      assert(not RunService:IsRunning(), &quot;Останови Play и запусти сборщик в режиме редактирования&quot;)
+      
+      local RS = game:GetService(&quot;ReplicatedStorage&quot;)
+      local SS = game:GetService(&quot;ServerStorage&quot;)
+      local SSS = game:GetService(&quot;ServerScriptService&quot;)
+      local SG = game:GetService(&quot;StarterGui&quot;)
+      local SP = game:GetService(&quot;StarterPlayer&quot;)
+      local Lighting = game:GetService(&quot;Lighting&quot;)
+      local CHS = game:GetService(&quot;ChangeHistoryService&quot;)
+      
+      local V = Vector3.new
+      local CF = CFrame.new
+      local rgb = Color3.fromRGB
+      local M = Enum.Material
+      local rad = math.rad
+      local function ANG(x, y, z) return CFrame.Angles(rad(x), rad(y), rad(z)) end
+      local rng = Random.new(1968)
+      
+      ---------------------------------------------------------------- БАЗОВЫЕ ПОМОЩНИКИ
+      local function new(class, props, parent)
+      	local o = Instance.new(class)
+      	for k, v in pairs(props or {}) do o[k] = v end
+      	o.Parent = parent
+      	return o
+      end
+      
+      local function wipe(parent, name)
+      	for _, c in ipairs(parent:GetChildren()) do
+      		if c.Name == name then c:Destroy() end
+      	end
+      end
+      
+      local function folder(parent, name)
+      	wipe(parent, name)
+      	return new(&quot;Folder&quot;, {Name = name}, parent)
+      end
+      
+      local function part(parent, name, size, cf, mat, color, props)
+      	local p = Instance.new(&quot;Part&quot;)
+      	p.Name = name
+      	p.Anchored = true
+      	p.TopSurface = Enum.SurfaceType.Smooth
+      	p.BottomSurface = Enum.SurfaceType.Smooth
+      	p.Size = size
+      	p.CFrame = cf
+      	p.Material = mat or M.Ground
+      	p.Color = color or rgb(70, 55, 40)
+      	for k, v in pairs(props or {}) do p[k] = v end
+      	p.Parent = parent
+      	return p
+      end
+      
+      -- декор: не мешает ходить и не ловит пули
+      local function deco(parent, name, size, cf, mat, color, props)
+      	local p = part(parent, name, size, cf, mat, color, props)
+      	p.CanCollide = false
+      	p.CanTouch = false
+      	p.CanQuery = false
+      	for k, v in pairs(props or {}) do p[k] = v end -- явные свойства важнее значений по умолчанию
+      	return p
+      end
+      
+      local function marker(parent, name, cf, attrs)
+      	local p = deco(parent, name, V(1, 0.2, 1), cf, M.Ground, rgb(0, 0, 0), {Transparency = 1, CastShadow = false})
+      	for k, v in pairs(attrs or {}) do p:SetAttribute(k, v) end
+      	return p
+      end
+      
+      local function sphereMesh(p)
+      	new(&quot;SpecialMesh&quot;, {MeshType = Enum.MeshType.Sphere}, p)
+      	return p
+      end
+      
+      local function pointLight(p, color, range, brightness, shadows)
+      	return new(&quot;PointLight&quot;, {Color = color, Range = range, Brightness = brightness, Shadows = shadows or false}, p)
+      end
+      
+      local function prompt(p, action, object, itemId, hold)
+      	local pp = new(&quot;ProximityPrompt&quot;, {
+      		ActionText = action, ObjectText = object, HoldDuration = hold or 0,
+      		MaxActivationDistance = 7, RequiresLineOfSight = false,
+      	}, p)
+      	pp:SetAttribute(&quot;ItemId&quot;, itemId)
+      	return pp
+      end
+      
+      local function surfaceText(p, face, text, color, font)
+      	local sg = new(&quot;SurfaceGui&quot;, {Face = face, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 40, LightInfluence = 1}, p)
+      	return new(&quot;TextLabel&quot;, {
+      		Name = &quot;Label&quot;, Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text,
+      		TextColor3 = color or rgb(230, 225, 200), TextScaled = true, Font = font or Enum.Font.SpecialElite,
+      	}, sg)
+      end
+      
+      -- приварить все части модели к root (вызывать, пока модель в Workspace)
+      local function weldAll(model, root)
+      	for _, d in ipairs(model:GetDescendants()) do
+      		if d:IsA(&quot;BasePart&quot;) and d ~= root then
+      			d.Anchored = false
+      			new(&quot;WeldConstraint&quot;, {Part0 = root, Part1 = d}, d)
+      		end
+      	end
+      end
+      
+      ---------------------------------------------------------------- ОСВЕЩЕНИЕ
+      do
+      	pcall(function() Lighting.Technology = Enum.Technology.ShadowMap end)
+      	pcall(function() Lighting.LightingStyle = Enum.LightingStyle.Soft end) -- замена ShadowMap в новом освещении
+      	pcall(function() Lighting.PrioritizeLightingQuality = true end)
+      	Lighting.Brightness = 0.15
+      	Lighting.Ambient = rgb(6, 7, 6)
+      	Lighting.OutdoorAmbient = rgb(22, 27, 32)
+      	Lighting.ClockTime = 0
+      	Lighting.GlobalShadows = true
+      	Lighting.EnvironmentDiffuseScale = 0
+      	Lighting.EnvironmentSpecularScale = 0
+      	Lighting.FogColor = rgb(0, 0, 0)
+      	Lighting.FogStart = 20
+      	Lighting.FogEnd = 400
+      	for _, c in ipairs(Lighting:GetChildren()) do
+      		if c:IsA(&quot;Atmosphere&quot;) or c:IsA(&quot;ColorCorrectionEffect&quot;) then c:Destroy() end
+      	end
+      	new(&quot;Atmosphere&quot;, {Density = 0.38, Offset = 0, Color = rgb(34, 42, 36), Decay = rgb(10, 14, 10), Glare = 0, Haze = 2}, Lighting)
+      	new(&quot;ColorCorrectionEffect&quot;, {Name = &quot;HorrorGrade&quot;, Saturation = -0.3, Contrast = 0.15, TintColor = rgb(214, 222, 188)}, Lighting)
+      end
+      
+      ---------------------------------------------------------------- REMOTES / BINDABLES
+      do
+      	local remotes = folder(RS, &quot;Remotes&quot;)
+      	for _, n in ipairs({
+      		&quot;CrawlState&quot;, &quot;PistolFire&quot;, &quot;PistolFX&quot;, &quot;FlashlightToggle&quot;, &quot;PlaceMark&quot;, &quot;Heal&quot;,
+      		&quot;MapData&quot;, &quot;Notify&quot;, &quot;PlaySound&quot;, &quot;CameraShake&quot;,
+      		-- используются во 2-й части
+      		&quot;LobbyRequest&quot;, &quot;LobbyUpdate&quot;, &quot;Jumpscare&quot;, &quot;ShowEnding&quot;,
+      	}) do
+      		new(&quot;RemoteEvent&quot;, {Name = n}, remotes)
+      	end
+      	local bind = folder(SS, &quot;Bindables&quot;)
+      	for _, n in ipairs({&quot;DeploySquad&quot;, &quot;NoiseEvent&quot;, &quot;ShootableHit&quot;, &quot;ItemCollected&quot;}) do
+      		new(&quot;BindableEvent&quot;, {Name = n}, bind)
+      	end
+      end
+      
+      ---------------------------------------------------------------- ПРЕДМЕТЫ (ServerStorage/Items)
+      local Items = folder(SS, &quot;Items&quot;)
+      
+      local function itemModel(name, itemId, action, label, rootSize, mat, color, hold)
+      	local m = new(&quot;Model&quot;, {Name = name}, Items)
+      	local root = deco(m, &quot;Root&quot;, rootSize, CF(0, rootSize.Y / 2, 0), mat, color, {CanQuery = true})
+      	m.PrimaryPart = root
+      	m.WorldPivot = CF()
+      	root.PivotOffset = CF(0, -rootSize.Y / 2, 0)
+      	if itemId then prompt(root, action, label, itemId, hold) end
+      	return m, root
+      end
+      
+      do
+      	local m, r = itemModel(&quot;RustKey_Crowbar&quot;, &quot;RustKey_Crowbar&quot;, &quot;Взять&quot;, &quot;Ржавый ключ-монтировка&quot;, V(0.25, 0.2, 2.6), M.CorrodedMetal, rgb(120, 70, 35))
+      	deco(m, &quot;Hook&quot;, V(0.25, 0.2, 0.7), CF(0.3, 0.1, -1.2) * ANG(0, 55, 0), M.CorrodedMetal, r.Color)
+      	deco(m, &quot;Ring&quot;, V(0.8, 0.15, 0.5), CF(0, 0.1, 1.35), M.CorrodedMetal, rgb(150, 110, 50))
+      	m:SetAttribute(&quot;Objective&quot;, &quot;Ключ&quot;)
+      
+      	m = itemModel(&quot;AmmoBox&quot;, &quot;AmmoBox&quot;, &quot;Взять&quot;, &quot;Патроны .45 ACP&quot;, V(1.1, 0.6, 0.6), M.CorrodedMetal, rgb(70, 78, 45))
+      	deco(m, &quot;Stripe&quot;, V(1.12, 0.1, 0.62), CF(0, 0.45, 0), M.Metal, rgb(190, 160, 60))
+      
+      	m = itemModel(&quot;BatteryPickup&quot;, &quot;BatteryPickup&quot;, &quot;Взять&quot;, &quot;Батарея BA-30&quot;, V(0.45, 0.8, 0.45), M.Metal, rgb(150, 120, 50))
+      	deco(m, &quot;Cap&quot;, V(0.2, 0.15, 0.2), CF(0, 0.87, 0), M.Metal, rgb(180, 180, 170))
+      
+      	m = itemModel(&quot;Intel_Documents&quot;, &quot;Intel_Documents&quot;, &quot;Забрать&quot;, &quot;Разведданные&quot;, V(1.4, 0.25, 1.1), M.Fabric, rgb(140, 120, 80), 1)
+      	deco(m, &quot;Paper&quot;, V(1.1, 0.06, 0.85), CF(0.08, 0.29, 0.05) * ANG(0, 8, 0), M.Fabric, rgb(205, 195, 160))
+      	deco(m, &quot;Stamp&quot;, V(0.35, 0.02, 0.2), CF(0.2, 0.33, 0.1), M.Fabric, rgb(120, 25, 20))
+      	m:SetAttribute(&quot;Objective&quot;, &quot;Разведданные&quot;)
+      
+      	m = itemModel(&quot;OldPaperMap_Pickup&quot;, &quot;OldPaperMap&quot;, &quot;Взять&quot;, &quot;Старая карта&quot;, V(1.6, 0.08, 1.2), M.Fabric, rgb(170, 148, 102), 0.5)
+      	deco(m, &quot;Line1&quot;, V(1.2, 0.02, 0.06), CF(0, 0.1, -0.2) * ANG(0, 20, 0), M.Fabric, rgb(60, 40, 25))
+      	deco(m, &quot;Line2&quot;, V(0.06, 0.02, 0.8), CF(0.3, 0.1, 0.1), M.Fabric, rgb(60, 40, 25))
+      	m:SetAttribute(&quot;Objective&quot;, &quot;Карта&quot;)
+      
+      	for i = 1, 3 do
+      		m = itemModel(&quot;RitualNote_&quot; .. i, &quot;RitualNote_&quot; .. i, &quot;Прочитать&quot;, &quot;Ритуальная записка &quot; .. i .. &quot;/3&quot;, V(0.9, 0.06, 1.1), M.Fabric, rgb(180, 160, 120), 0.8)
+      		deco(m, &quot;Sigil&quot;, V(0.4, 0.02, 0.4), CF(0, 0.08, 0) * ANG(0, 45, 0), M.Fabric, rgb(90, 10, 10))
+      		m:SetAttribute(&quot;Objective&quot;, &quot;Записка&quot;)
+      	end
+      
+      	m = itemModel(&quot;Explosives_C4&quot;, &quot;Explosives_C4&quot;, &quot;Взять&quot;, &quot;Взрывчатка C4&quot;, V(1.6, 0.7, 0.9), M.Fabric, rgb(72, 76, 48), 1)
+      	for i = -1, 1 do deco(m, &quot;Block&quot;, V(0.4, 0.25, 0.8), CF(i * 0.5, 0.82, 0), M.Sand, rgb(190, 180, 140)) end
+      	deco(m, &quot;Wire&quot;, V(1.3, 0.08, 0.08), CF(0, 1, 0), M.Metal, rgb(150, 30, 20))
+      	m:SetAttribute(&quot;Objective&quot;, &quot;C4&quot;)
+      
+      	m = itemModel(&quot;SectorValve&quot;, &quot;SectorValve&quot;, &quot;Крутить&quot;, &quot;Ржавый вентиль&quot;, V(0.5, 3, 0.5), M.CorrodedMetal, rgb(100, 60, 35), 3)
+      	for i = 0, 7 do
+      		local a = i * math.pi / 4
+      		deco(m, &quot;Rim&quot;, V(0.75, 0.2, 0.2), CF(math.cos(a) * 0.9, 3 + math.sin(a) * 0.9, -0.3) * CFrame.Angles(0, 0, a + math.pi / 2), M.CorrodedMetal, rgb(140, 45, 30))
+      	end
+      	deco(m, &quot;SpokeA&quot;, V(1.8, 0.15, 0.15), CF(0, 3, -0.3), M.CorrodedMetal, rgb(140, 45, 30))
+      	deco(m, &quot;SpokeB&quot;, V(0.15, 1.8, 0.15), CF(0, 3, -0.3), M.CorrodedMetal, rgb(140, 45, 30))
+      	m:SetAttribute(&quot;Objective&quot;, &quot;Вентиль&quot;)
+      
+      	local heart, hr = itemModel(&quot;CursedHeart&quot;, nil, nil, nil, V(1.3, 1.5, 1.1), M.Slate, rgb(80, 8, 8))
+      	sphereMesh(hr)
+      	hr:SetAttribute(&quot;Shootable&quot;, &quot;CursedHeart&quot;)
+      	pointLight(hr, rgb(190, 10, 10), 10, 1.2)
+      	for i = 1, 6 do
+      		deco(heart, &quot;Vein&quot;, V(0.12, 1.2, 0.12), CF(rng:NextNumber(-0.6, 0.6), rng:NextNumber(0.4, 1.3), rng:NextNumber(-0.5, 0.5)) * ANG(rng:NextInteger(-60, 60), 0, rng:NextInteger(-60, 60)), M.Slate, rgb(40, 0, 0))
+      	end
+      
+      	m = itemModel(&quot;Radio&quot;, &quot;ExtractionRadio&quot;, &quot;Вызвать вертолёт&quot;, &quot;Рация&quot;, V(1.6, 1.4, 0.8), M.Metal, rgb(68, 74, 48), 3)
+      	deco(m, &quot;Antenna&quot;, V(0.08, 2.4, 0.08), CF(0.6, 2.6, 0), M.Metal, rgb(30, 30, 30))
+      	deco(m, &quot;Dial&quot;, V(0.35, 0.35, 0.05), CF(-0.3, 1, -0.43), M.Metal, rgb(200, 190, 150))
+      end
+      
+      local function putItem(name, parent, cf)
+      	local c = Items[name]:Clone()
+      	c:PivotTo(cf)
+      	c.Parent = parent
+      	return c
+      end
+      
+      ---------------------------------------------------------------- ИНСТРУМЕНТЫ (ServerStorage/Tools)
+      do
+      	local Tools = folder(SS, &quot;Tools&quot;)
+      	local function tool(name, tip, handleSize, mat, color)
+      		local t = new(&quot;Tool&quot;, {Name = name, ToolTip = tip, CanBeDropped = false, RequiresHandle = true}, nil)
+      		local h = part(t, &quot;Handle&quot;, handleSize, CF(0, 50, 0), mat, color)
+      		h.Anchored = false
+      		t.Parent = workspace
+      		h.Anchored = true -- чтобы не упал во время сборки
+      		return t, h
+      	end
+      	local function add(t, h, name, size, offset, mat, color)
+      		local p = part(t, name, size, h.CFrame * offset, mat, color)
+      		return p
+      	end
+      	local function finish(t, h)
+      		for _, d in ipairs(t:GetChildren()) do
+      			if d:IsA(&quot;BasePart&quot;) then
+      				d.CanCollide = false
+      				d.CanTouch = false
+      				d.CanQuery = false
+      				d.Massless = true
+      				if d ~= h then
+      					d.Anchored = false
+      					new(&quot;WeldConstraint&quot;, {Part0 = h, Part1 = d}, d)
+      				end
+      			end
+      		end
+      		h.Anchored = false
+      		t.Parent = Tools
+      	end
+      
+      	local black, steel = rgb(32, 32, 34), rgb(78, 78, 80)
+      	local t, h = tool(&quot;Pistol&quot;, &quot;M1911&quot;, V(0.28, 0.8, 0.35), M.WoodPlanks, rgb(82, 48, 28))
+      	add(t, h, &quot;Slide&quot;, V(0.3, 0.3, 1.25), CF(0, 0.48, -0.42), M.Metal, steel)
+      	add(t, h, &quot;Frame&quot;, V(0.26, 0.14, 0.95), CF(0, 0.28, -0.3), M.Metal, black)
+      	add(t, h, &quot;TriggerGuard&quot;, V(0.1, 0.06, 0.4), CF(0, 0.02, -0.35), M.Metal, black)
+      	add(t, h, &quot;Sight&quot;, V(0.06, 0.1, 0.08), CF(0, 0.67, -0.98), M.Metal, black)
+      	new(&quot;Attachment&quot;, {Name = &quot;Muzzle&quot;, Position = V(0, 0.48, -1.15)}, h)
+      	t.Grip = CF(0, -0.15, 0.1)
+      	finish(t, h)
+      
+      	t, h = tool(&quot;Flashlight&quot;, &quot;Фонарь TL-122&quot;, V(0.45, 0.45, 1.3), M.Metal, rgb(70, 76, 45))
+      	add(t, h, &quot;Head&quot;, V(0.65, 0.65, 0.4), CF(0, 0, -0.82), M.Metal, rgb(60, 64, 40))
+      	add(t, h, &quot;Lens&quot;, V(0.5, 0.5, 0.05), CF(0, 0, -1.04), M.Glass, rgb(235, 228, 190))
+      	add(t, h, &quot;Switch&quot;, V(0.14, 0.14, 0.28), CF(0, 0.28, -0.1), M.Metal, black)
+      	finish(t, h)
+      
+      	t, h = tool(&quot;Chalk&quot;, &quot;Мел / уголь&quot;, V(0.22, 0.22, 0.85), M.Sand, rgb(225, 222, 205))
+      	add(t, h, &quot;Wrap&quot;, V(0.26, 0.26, 0.3), CF(0, 0, 0.25), M.Fabric, rgb(110, 90, 60))
+      	finish(t, h)
+      end
+      
+      ---------------------------------------------------------------- 4 СОЛДАТА США (ServerStorage/Soldiers)
+      local Soldiers = folder(SS, &quot;Soldiers&quot;)
+      local olive, oliveDark, canvas = rgb(78, 86, 52), rgb(58, 64, 40), rgb(112, 104, 70)
+      do
+      	local function soldier(index, name, title, sleeves)
+      		local m = new(&quot;Model&quot;, {Name = name}, Soldiers)
+      		m:SetAttribute(&quot;Index&quot;, index)
+      		m:SetAttribute(&quot;Title&quot;, title)
+      		m:SetAttribute(&quot;RolledSleeves&quot;, sleeves)
+      		return m
+      	end
+      	local function gear(m, attach, name, size, offset, mat, color, hide, sphere)
+      		local p = deco(m, name, size, offset, mat, color, {Massless = true})
+      		p:SetAttribute(&quot;AttachTo&quot;, attach)
+      		p:SetAttribute(&quot;Offset&quot;, offset)
+      		if hide then p:SetAttribute(&quot;HideInFirstPerson&quot;, true) end
+      		if sphere then sphereMesh(p) end
+      		return p
+      	end
+      	local function helmet(m)
+      		gear(m, &quot;Head&quot;, &quot;M1_Dome&quot;, V(1.55, 1.05, 1.65), CF(0, 0.45, 0), M.Fabric, olive, true, true)
+      		gear(m, &quot;Head&quot;, &quot;M1_Brim&quot;, V(1.7, 0.18, 1.82), CF(0, 0.38, 0), M.Metal, oliveDark, true, true)
+      	end
+      	local function webbing(m)
+      		for _, x in ipairs({-0.6, 0.6}) do
+      			gear(m, &quot;Torso&quot;, &quot;Strap&quot;, V(0.22, 1.65, 1.08), CF(x, 0, 0), M.Fabric, canvas)
+      		end
+      		gear(m, &quot;Waist&quot;, &quot;Belt&quot;, V(2.1, 0.28, 1.1), CF(0, 0.05, 0), M.Fabric, canvas)
+      		gear(m, &quot;Waist&quot;, &quot;PouchL&quot;, V(0.45, 0.5, 0.3), CF(-0.6, -0.05, -0.65), M.Fabric, canvas)
+      		gear(m, &quot;Waist&quot;, &quot;PouchR&quot;, V(0.45, 0.5, 0.3), CF(0.6, -0.05, -0.65), M.Fabric, canvas)
+      		gear(m, &quot;Waist&quot;, &quot;Canteen&quot;, V(0.55, 0.7, 0.4), CF(-0.75, -0.2, 0.7), M.Fabric, oliveDark)
+      	end
+      
+      	local m = soldier(1, &quot;Commander&quot;, &quot;Командир&quot;, true)
+      	helmet(m)
+      	webbing(m)
+      	gear(m, &quot;Head&quot;, &quot;CamoBand&quot;, V(1.6, 0.14, 1.7), CF(0, 0.55, 0), M.Grass, rgb(70, 74, 38), true, true)
+      	gear(m, &quot;Head&quot;, &quot;Cigarettes&quot;, V(0.14, 0.34, 0.44), CF(0.8, 0.62, 0), M.Fabric, rgb(215, 210, 190), true)
+      	gear(m, &quot;Torso&quot;, &quot;Binoculars&quot;, V(0.6, 0.35, 0.3), CF(0, 0.05, -0.68), M.Metal, rgb(35, 35, 35))
+      
+      	m = soldier(2, &quot;Medic&quot;, &quot;Медик&quot;, false)
+      	helmet(m)
+      	webbing(m)
+      	gear(m, &quot;Head&quot;, &quot;CrossBack&quot;, V(0.55, 0.55, 0.05), CF(0, 0.58, -0.82), M.Fabric, rgb(185, 180, 165), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossV&quot;, V(0.13, 0.4, 0.04), CF(0, 0.58, -0.86), M.Fabric, rgb(120, 40, 35), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossH&quot;, V(0.4, 0.13, 0.04), CF(0, 0.58, -0.87), M.Fabric, rgb(120, 40, 35), true)
+      	gear(m, &quot;Waist&quot;, &quot;MedBag&quot;, V(0.5, 0.9, 1), CF(1.3, -0.3, 0), M.Fabric, canvas)
+      	gear(m, &quot;Waist&quot;, &quot;MedBagCross&quot;, V(0.04, 0.35, 0.12), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
+      	gear(m, &quot;Waist&quot;, &quot;MedBagCross2&quot;, V(0.05, 0.12, 0.35), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
+      	gear(m, &quot;Torso&quot;, &quot;Bandage&quot;, V(0.35, 0.35, 0.22), CF(-0.6, 0.35, -0.64), M.Fabric, rgb(205, 200, 180))
+      
+      	m = soldier(3, &quot;RTO&quot;, &quot;Радист&quot;, false)
+      	webbing(m)
+      	gear(m, &quot;Head&quot;, &quot;Boonie_Crown&quot;, V(1.35, 0.6, 1.35), CF(0, 0.6, 0), M.Fabric, olive, true, true)
+      	gear(m, &quot;Head&quot;, &quot;Boonie_Brim&quot;, V(2, 0.12, 2), CF(0, 0.45, 0), M.Fabric, oliveDark, true, true)
+      	gear(m, &quot;Torso&quot;, &quot;PRC25&quot;, V(1.5, 1.5, 0.65), CF(0, 0, 0.85), M.Metal, rgb(66, 72, 46), true)
+      	gear(m, &quot;Torso&quot;, &quot;PRC25_Panel&quot;, V(1.3, 0.3, 0.55), CF(0, 0.9, 0.85), M.Metal, rgb(40, 42, 32), true)
+      	gear(m, &quot;Torso&quot;, &quot;Antenna&quot;, V(0.07, 3, 0.07), CF(0.55, 2.3, 0.95) * ANG(8, 0, -6), M.Metal, rgb(25, 25, 25), true)
+      	gear(m, &quot;Torso&quot;, &quot;Handset&quot;, V(0.22, 0.65, 0.25), CF(-0.7, 0.45, -0.65), M.Metal, rgb(30, 30, 28))
+      
+      	m = soldier(4, &quot;Assault&quot;, &quot;Штурмовик&quot;, true)
+      	helmet(m)
+      	webbing(m)
+      	for i = -1, 1 do
+      		gear(m, &quot;Head&quot;, &quot;Tally&quot;, V(0.04, 0.26, 0.04), CF(i * 0.12, 0.62, -0.84) * ANG(0, 0, 12), M.Metal, rgb(200, 195, 175), true)
+      	end
+      	gear(m, &quot;Torso&quot;, &quot;FlakFront&quot;, V(1.95, 1.55, 0.22), CF(0, -0.02, -0.57), M.Fabric, rgb(92, 96, 62))
+      	gear(m, &quot;Torso&quot;, &quot;FlakBack&quot;, V(1.95, 1.55, 0.22), CF(0, -0.02, 0.57), M.Fabric, rgb(92, 96, 62))
+      	gear(m, &quot;Torso&quot;, &quot;FlakZip&quot;, V(0.07, 1.5, 0.04), CF(0, -0.02, -0.7), M.Metal, rgb(45, 45, 35))
+      	gear(m, &quot;Waist&quot;, &quot;AmmoPouch&quot;, V(0.9, 0.55, 0.35), CF(0, -0.05, 0.7), M.Fabric, canvas)
+      	gear(m, &quot;LeftHand&quot;, &quot;GloveL&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
+      	gear(m, &quot;RightHand&quot;, &quot;GloveR&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
+      end
+      
+      ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
+      local Enemies = folder(SS, &quot;Enemies&quot;)
+      
+      local function r6Rig(name, skin, shirt, pants, armLen)
+      	armLen = armLen or 2
+      	local m = new(&quot;Model&quot;, {Name = name}, workspace)
+      	local function limb(n, size, pos, color, mat)
+      		return part(m, n, size, CF(pos), mat or M.Fabric, color, {CanCollide = false})
+      	end
+      	local root = limb(&quot;HumanoidRootPart&quot;, V(2, 2, 1), V(0, 3, 0), shirt)
+      	root.Transparency = 1
+      	root.CanCollide = true
+      	local torso = limb(&quot;Torso&quot;, V(2, 2, 1), V(0, 3, 0), shirt)
+      	local head = limb(&quot;Head&quot;, V(1.2, 1.2, 1.2), V(0, 4.6, 0), skin, M.Leather)
+      	local ra = limb(&quot;Right Arm&quot;, V(0.9, armLen, 0.9), V(1.45, 4 - armLen / 2, 0), shirt)
+      	local la = limb(&quot;Left Arm&quot;, V(0.9, armLen, 0.9), V(-1.45, 4 - armLen / 2, 0), shirt)
+      	local rl = limb(&quot;Right Leg&quot;, V(0.95, 2, 0.95), V(0.5, 1, 0), pants)
+      	local ll = limb(&quot;Left Leg&quot;, V(0.95, 2, 0.95), V(-0.5, 1, 0), pants)
+      	local function motor(n, p0, p1, c0, c1)
+      		new(&quot;Motor6D&quot;, {Name = n, Part0 = p0, Part1 = p1, C0 = c0, C1 = c1}, p0)
+      	end
+      	local rootRot = ANG(-90, 0, 180)
+      	motor(&quot;RootJoint&quot;, root, torso, rootRot, rootRot)
+      	motor(&quot;Neck&quot;, torso, head, CF(0, 1, 0) * rootRot, CF(0, -0.6, 0) * rootRot)
+      	motor(&quot;Right Shoulder&quot;, torso, ra, CF(1, 0.5, 0) * ANG(0, 90, 0), CF(-0.45, armLen / 2 - 0.5, 0) * ANG(0, 90, 0))
+      	motor(&quot;Left Shoulder&quot;, torso, la, CF(-1, 0.5, 0) * ANG(0, -90, 0), CF(0.45, armLen / 2 - 0.5, 0) * ANG(0, -90, 0))
+      	motor(&quot;Right Hip&quot;, torso, rl, CF(1, -1, 0) * ANG(0, 90, 0), CF(0.5, 1, 0) * ANG(0, 90, 0))
+      	motor(&quot;Left Hip&quot;, torso, ll, CF(-1, -1, 0) * ANG(0, -90, 0), CF(-0.5, 1, 0) * ANG(0, -90, 0))
+      	new(&quot;Humanoid&quot;, {RigType = Enum.HumanoidRigType.R6, DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None, MaxHealth = 100, Health = 100}, m)
+      	m.PrimaryPart = root
+      	return m
+      end
+      
+      local function finishRig(m)
+      	for _, d in ipairs(m:GetChildren()) do
+      		if d:IsA(&quot;BasePart&quot;) and d:GetAttribute(&quot;Gear&quot;) then
+      			local host = m[d:GetAttribute(&quot;Gear&quot;)]
+      			d.Anchored = false
+      			new(&quot;WeldConstraint&quot;, {Part0 = host, Part1 = d}, d)
+      		end
+      	end
+      	for _, d in ipairs(m:GetChildren()) do
+      		if d:IsA(&quot;BasePart&quot;) then d.Anchored = false end
+      	end
+      	m.Parent = Enemies
+      end
+      
+      local function rigGear(m, host, name, size, cf, mat, color, sphere)
+      	local p = deco(m, name, size, cf, mat, color, {Massless = true, CanQuery = false})
+      	p:SetAttribute(&quot;Gear&quot;, host)
+      	if sphere then sphereMesh(p) end
+      	return p
+      end
+      
+      do
+      	local skin = rgb(176, 130, 92)
+      	local function face(m)
+      		rigGear(m, &quot;Head&quot;, &quot;EyeL&quot;, V(0.18, 0.09, 0.05), CF(-0.24, 4.7, -0.61), M.Slate, rgb(15, 10, 8))
+      		rigGear(m, &quot;Head&quot;, &quot;EyeR&quot;, V(0.18, 0.09, 0.05), CF(0.24, 4.7, -0.61), M.Slate, rgb(15, 10, 8))
+      		rigGear(m, &quot;Head&quot;, &quot;Mouth&quot;, V(0.4, 0.06, 0.05), CF(0, 4.25, -0.61), M.Slate, rgb(70, 35, 30))
+      	end
+      	local function scarf(m, color)
+      		rigGear(m, &quot;Torso&quot;, &quot;Scarf&quot;, V(1.5, 0.35, 1.15), CF(0, 3.95, 0), M.Fabric, color)
+      		rigGear(m, &quot;Torso&quot;, &quot;ScarfTail&quot;, V(0.35, 0.9, 0.08), CF(0.25, 3.5, -0.56), M.Fabric, color)
+      	end
+      	local function rifle(m, curvedMag)
+      		rigGear(m, &quot;Right Arm&quot;, &quot;Stock&quot;, V(0.25, 0.4, 1), CF(1.45, 2.05, 0.45), M.Wood, rgb(100, 60, 30))
+      		rigGear(m, &quot;Right Arm&quot;, &quot;Receiver&quot;, V(0.25, 0.35, 1.1), CF(1.45, 2.1, -0.55), M.Metal, rgb(35, 35, 35))
+      		rigGear(m, &quot;Right Arm&quot;, &quot;Barrel&quot;, V(0.14, 0.14, 1.5), CF(1.45, 2.2, -1.8), M.Metal, rgb(35, 35, 35))
+      		if curvedMag then
+      			rigGear(m, &quot;Right Arm&quot;, &quot;Mag&quot;, V(0.2, 0.75, 0.35), CF(1.45, 1.65, -0.8) * ANG(25, 0, 0), M.Metal, rgb(45, 40, 32))
+      		end
+      	end
+      
+      	local m = r6Rig(&quot;NPC_Vietcong_Scout&quot;, skin, rgb(28, 28, 30), rgb(22, 22, 24))
+      	face(m)
+      	scarf(m, rgb(150, 140, 120))
+      	for i = 0, 3 do -- нон ла: конус из дисков
+      		rigGear(m, &quot;Head&quot;, &quot;NonLa&quot;, V(2.3 - i * 0.55, 0.2, 2.3 - i * 0.55), CF(0, 5.2 + i * 0.16, 0), M.Sand, rgb(172, 148, 95), true)
+      	end
+      	rigGear(m, &quot;Right Arm&quot;, &quot;MacheteGrip&quot;, V(0.18, 0.22, 0.6), CF(1.45, 2, -0.3), M.Wood, rgb(70, 45, 25))
+      	rigGear(m, &quot;Right Arm&quot;, &quot;MacheteBlade&quot;, V(0.08, 0.4, 1.8), CF(1.45, 2.05, -1.5), M.Metal, rgb(120, 110, 100))
+      	m:SetAttribute(&quot;Weapon&quot;, &quot;Machete&quot;)
+      	finishRig(m)
+      
+      	m = r6Rig(&quot;NPC_Vietcong_Guard&quot;, skin, rgb(52, 56, 40), rgb(40, 44, 32))
+      	face(m)
+      	scarf(m, rgb(120, 30, 25))
+      	rigGear(m, &quot;Head&quot;, &quot;MuCoi&quot;, V(1.5, 0.85, 1.55), CF(0, 5.2, 0), M.Fabric, rgb(92, 100, 64), true)
+      	rigGear(m, &quot;Head&quot;, &quot;MuCoiBrim&quot;, V(1.75, 0.14, 1.85), CF(0, 5.08, 0), M.Fabric, rgb(82, 90, 58), true)
+      	rifle(m, true)
+      	m:SetAttribute(&quot;Weapon&quot;, &quot;AK47&quot;)
+      	finishRig(m)
+      
+      	m = r6Rig(&quot;NPC_Vietcong_Sapper&quot;, skin, rgb(58, 46, 34), rgb(26, 24, 22))
+      	face(m)
+      	scarf(m, rgb(40, 40, 40))
+      	rigGear(m, &quot;Head&quot;, &quot;Headband&quot;, V(1.26, 0.25, 1.26), CF(0, 5, 0), M.Fabric, rgb(130, 120, 100))
+      	rigGear(m, &quot;Torso&quot;, &quot;Satchel&quot;, V(1, 1, 0.5), CF(-0.5, 2.6, 0.75), M.Fabric, rgb(90, 80, 50))
+      	rifle(m, false)
+      	m:SetAttribute(&quot;Weapon&quot;, &quot;SKS&quot;)
+      	finishRig(m)
+      
+      	local pale = rgb(125, 118, 100)
+      	local mon = r6Rig(&quot;Monster_TunnelHorror&quot;, pale, rgb(58, 46, 38), rgb(45, 34, 28), 2.9)
+      	for _, n in ipairs({&quot;Torso&quot;, &quot;Right Arm&quot;, &quot;Left Arm&quot;, &quot;Right Leg&quot;, &quot;Left Leg&quot;}) do
+      		mon[n].Material = M.Mud
+      	end
+      	for i = 0, 3 do
+      		rigGear(mon, &quot;Torso&quot;, &quot;Rib&quot;, V(1.7 - i * 0.1, 0.12, 0.1), CF(0, 3.6 - i * 0.32, -0.54), M.Slate, rgb(160, 148, 125))
+      		rigGear(mon, &quot;Torso&quot;, &quot;Spine&quot;, V(0.25, 0.25, 0.4), CF(0, 3.7 - i * 0.4, 0.6) * ANG(45, 0, 0), M.Slate, rgb(150, 135, 110))
+      	end
+      	rigGear(mon, &quot;Head&quot;, &quot;SocketL&quot;, V(0.35, 0.3, 0.06), CF(-0.27, 4.75, -0.6), M.Slate, rgb(5, 2, 2))
+      	rigGear(mon, &quot;Head&quot;, &quot;SocketR&quot;, V(0.35, 0.3, 0.06), CF(0.27, 4.75, -0.6), M.Slate, rgb(5, 2, 2))
+      	rigGear(mon, &quot;Head&quot;, &quot;EyeL&quot;, V(0.1, 0.1, 0.05), CF(-0.27, 4.75, -0.64), M.Neon, rgb(200, 170, 110))
+      	rigGear(mon, &quot;Head&quot;, &quot;EyeR&quot;, V(0.1, 0.1, 0.05), CF(0.27, 4.75, -0.64), M.Neon, rgb(200, 170, 110))
+      	rigGear(mon, &quot;Head&quot;, &quot;Maw&quot;, V(0.7, 0.5, 0.07), CF(0, 4.2, -0.6), M.Slate, rgb(25, 0, 0))
+      	for i = -2, 2 do
+      		rigGear(mon, &quot;Head&quot;, &quot;Tooth&quot;, V(0.07, 0.18, 0.05), CF(i * 0.13, 4.38 - (i % 2) * 0.34, -0.66), M.Slate, rgb(200, 185, 140))
+      	end
+      	for _, x in ipairs({-1.45, 1.45}) do
+      		local host = x &gt; 0 and &quot;Right Arm&quot; or &quot;Left Arm&quot;
+      		for i = -1, 1 do
+      			rigGear(mon, host, &quot;Claw&quot;, V(0.12, 0.6, 0.12), CF(x + i * 0.25, 0.85, -0.3) * ANG(30, 0, 0), M.Slate, rgb(35, 28, 20))
+      		end
+      	end
+      	local anchor = rigGear(mon, &quot;Head&quot;, &quot;JumpscareCamAnchor&quot;, V(0.2, 0.2, 0.2), CF(0, 4.6, -2.3) * ANG(0, 180, 0), M.Slate, pale)
+      	anchor.Transparency = 1
+      	finishRig(mon)
+      end
+      
+      ---------------------------------------------------------------- 8 ЛОВУШЕК (ServerStorage/Traps)
+      do
+      	local Traps = folder(SS, &quot;Traps&quot;)
+      	local wood, dirt, steel = rgb(96, 68, 40), rgb(62, 47, 32), rgb(75, 62, 50)
+      	local bamboo = rgb(142, 126, 66)
+      	local function trap(name, triggerSize, triggerCF)
+      		local m = new(&quot;Model&quot;, {Name = name}, Traps)
+      		m:SetAttribute(&quot;TrapType&quot;, name)
+      		local t = deco(m, &quot;Trigger&quot;, triggerSize, triggerCF, M.Ground, dirt, {Transparency = 1, CanTouch = true})
+      		m.PrimaryPart = t
+      		t.PivotOffset = triggerCF:Inverse() -- точка установки = центр на полу
+      		return m
+      	end
+      
+      	local m = trap(&quot;Trap_PunjiPit&quot;, V(4, 1, 4), CF(0, 0.6, 0))
+      	deco(m, &quot;Cover&quot;, V(4.4, 0.12, 4.4), CF(0, 0.07, 0), M.Grass, rgb(72, 66, 36))
+      	deco(m, &quot;PitShadow&quot;, V(4, 0.04, 4), CF(0, 0.02, 0), M.Slate, rgb(8, 6, 4))
+      	for x = -1.5, 1.5, 1 do
+      		for z = -1.5, 1.5, 1 do
+      			deco(m, &quot;Stake&quot;, V(0.18, 1.1, 0.18), CF(x, -0.65, z) * ANG(rng:NextInteger(-9, 9), 0, rng:NextInteger(-9, 9)), M.Wood, bamboo, {Transparency = 1})
+      		end
+      	end
+      
+      	m = trap(&quot;Trap_BambooWhip&quot;, V(6, 0.5, 0.4), CF(0, 2.6, 0))
+      	deco(m, &quot;Wire&quot;, V(6, 0.04, 0.04), CF(0, 2.6, 0), M.Metal, rgb(130, 125, 110))
+      	local pole = deco(m, &quot;Pole&quot;, V(0.35, 5.5, 0.35), CF(2.8, 2.75, 0.6), M.Wood, bamboo)
+      	for i = 0, 3 do
+      		deco(m, &quot;Spike&quot;, V(0.9, 0.12, 0.12), pole.CFrame * CF(-0.55, 0.4 + i * 0.3, 0), M.Wood, rgb(160, 140, 80))
+      	end
+      
+      	m = trap(&quot;Trap_SpikedPendulum&quot;, V(5, 4, 1), CF(0, 2, 0))
+      	local pivot = deco(m, &quot;Pivot&quot;, V(0.6, 0.4, 0.6), CF(0, 5.8, -2), M.CorrodedMetal, steel)
+      	deco(m, &quot;Arm&quot;, V(0.2, 3.4, 0.2), CF(0, 4, -2), M.Wood, wood, {Transparency = 1})
+      	local log = deco(m, &quot;Log&quot;, V(3.6, 0.9, 0.9), CF(0, 2.3, -2), M.Wood, wood, {Transparency = 1})
+      	for x = -1.5, 1.5, 0.75 do
+      		deco(m, &quot;Spike&quot;, V(0.14, 0.14, 1.7), log.CFrame * CF(x, 0, 0), M.CorrodedMetal, steel, {Transparency = 1})
+      	end
+      	pivot:SetAttribute(&quot;Length&quot;, 3.5)
+      
+      	m = trap(&quot;Trap_TripwireGrenade&quot;, V(6, 0.6, 0.4), CF(0, 0.55, 0))
+      	deco(m, &quot;Wire&quot;, V(6, 0.04, 0.04), CF(0, 0.55, 0), M.Metal, rgb(140, 135, 115))
+      	deco(m, &quot;StakeL&quot;, V(0.2, 0.8, 0.2), CF(-2.85, 0.4, 0), M.Wood, wood)
+      	sphereMesh(deco(m, &quot;Grenade&quot;, V(0.45, 0.6, 0.45), CF(2.7, 0.55, 0), M.CorrodedMetal, rgb(65, 72, 40)))
+      	deco(m, &quot;Spoon&quot;, V(0.1, 0.45, 0.08), CF(2.7, 0.65, -0.26), M.Metal, rgb(120, 120, 110))
+      
+      	m = trap(&quot;Trap_CartridgeSpike&quot;, V(1.2, 0.6, 1.2), CF(0, 0.3, 0))
+      	deco(m, &quot;Tube&quot;, V(0.3, 0.3, 0.3), CF(0, 0.05, 0), M.Wood, bamboo)
+      	deco(m, &quot;Cartridge&quot;, V(0.14, 0.3, 0.14), CF(0, 0.22, 0), M.Metal, rgb(180, 140, 60))
+      	deco(m, &quot;Leaves&quot;, V(1.3, 0.06, 1.3), CF(0, 0.03, 0) * ANG(0, 30, 0), M.Grass, rgb(70, 62, 34))
+      
+      	m = trap(&quot;Trap_SpiderHole&quot;, V(6, 3, 6), CF(0, 1.5, 0))
+      	deco(m, &quot;Hole&quot;, V(2.6, 0.04, 2.6), CF(1.6, 0.03, -1), M.Slate, rgb(5, 4, 3))
+      	deco(m, &quot;Lid&quot;, V(2.8, 0.2, 2.8), CF(1.6, 0.14, -1), M.WoodPlanks, wood)
+      	deco(m, &quot;LidDirt&quot;, V(2.6, 0.08, 2.6), CF(1.6, 0.27, -1), M.Ground, dirt)
+      	marker(m, &quot;AmbushPoint&quot;, CF(1.6, 0.1, -1))
+      
+      	m = trap(&quot;Trap_BambooViper&quot;, V(4, 3, 1.5), CF(0, 1.5, 0))
+      	deco(m, &quot;Nest&quot;, V(1.6, 0.5, 0.6), CF(0, 2.95, 0), M.Wood, bamboo)
+      	for i = 0, 6 do
+      		sphereMesh(deco(m, &quot;Snake&quot;, V(0.26, 0.26, 0.42), CF(math.sin(i) * 0.14, 2.9 - i * 0.14, -0.1), M.Grass, rgb(78, 130, 40)))
+      	end
+      
+      	m = trap(&quot;Trap_FalseCollapse&quot;, V(2, 2, 2), CF(0, 1, 0))
+      	deco(m, &quot;Bait&quot;, V(1.1, 0.6, 0.6), CF(0, 0.3, 0), M.CorrodedMetal, rgb(70, 78, 45))
+      	marker(m, &quot;BaitPoint&quot;, CF(0, 0.7, 0))
+      	for i = 1, 4 do
+      		deco(m, &quot;Beam&quot;, V(6, 0.45, 0.5), CF(0, 5.7, -3 + i * 1.2) * ANG(0, rng:NextInteger(-10, 10), 0), M.Wood, wood)
+      	end
+      	for i = 1, 8 do
+      		deco(m, &quot;Debris&quot;, V(1.6, 1.4, 1.6), CF(rng:NextNumber(0.8, 2.2), rng:NextNumber(0.6, 3), rng:NextNumber(-2, 2)), M.Ground, dirt, {Transparency = 1})
+      	end
+      end
+      
+      ---------------------------------------------------------------- МОДУЛИ КАРТЫ (ServerStorage/MapModules)
+      -- Правило коннекторов: EntryPoint в (0,0,0), движение вперёд по -Z. LookVector коннектора = направление движения.
+      -- Проходы 6x6, лаз 5 x 3.2. Декор CanCollide=false, чтобы игрок ни за что не цеплялся.
+      local Modules = folder(SS, &quot;MapModules&quot;)
+      local S1F, S2F, S3F, RoomsF = folder(Modules, &quot;Sector1&quot;), folder(Modules, &quot;Sector2&quot;), folder(Modules, &quot;Sector3&quot;), folder(Modules, &quot;Rooms&quot;)
+      
+      local PAL = {
+      	[1] = {wall = rgb(66, 48, 32), floor = rgb(50, 38, 26), wm = M.Ground, fm = M.Mud},
+      	[2] = {wall = rgb(58, 50, 40), floor = rgb(66, 48, 30), wm = M.Ground, fm = M.WoodPlanks},
+      	[3] = {wall = rgb(42, 48, 44), floor = rgb(30, 36, 30), wm = M.Slate, fm = M.Mud},
+      }
+      local woodC = rgb(84, 58, 34)
+      
+      local function module(parent, name, sector, kind)
+      	local m = new(&quot;Model&quot;, {Name = name}, parent)
+      	m:SetAttribute(&quot;Sector&quot;, sector)
+      	m:SetAttribute(&quot;Kind&quot;, kind or &quot;Corridor&quot;)
+      	m:SetAttribute(&quot;ModuleName&quot;, name)
+      	local e = marker(m, &quot;EntryPoint&quot;, CF())
+      	m.PrimaryPart = e
+      	return m, PAL[sector]
+      end
+      
+      local function exitPoint(m, cf, index)
+      	return marker(m, &quot;ExitPoint&quot;, cf, {Index = index or 1})
+      end
+      
+      local function block(m, pal, name, x0, x1, y0, y1, z0, z1, isFloor)
+      	return part(m, name, V(math.abs(x1 - x0), math.abs(y1 - y0), math.abs(z1 - z0)), CF((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
+      		isFloor and pal.fm or pal.wm, isFloor and pal.floor or pal.wall)
+      end
+      
+      local function frame(m, z)
+      	deco(m, &quot;PostL&quot;, V(0.35, 6, 0.45), CF(-2.82, 3, z), M.Wood, woodC)
+      	deco(m, &quot;PostR&quot;, V(0.35, 6, 0.45), CF(2.82, 3, z), M.Wood, woodC)
+      	deco(m, &quot;Beam&quot;, V(6, 0.35, 0.5), CF(0, 5.82, z), M.Wood, woodC)
+      end
+      
+      local function lumps(m, pal, z0, z1)
+      	for _ = 1, 8 do
+      		local side = rng:NextInteger(0, 1) * 2 - 1
+      		deco(m, &quot;Lump&quot;, V(rng:NextNumber(0.3, 0.7), rng:NextNumber(0.5, 1.6), rng:NextNumber(0.8, 2)),
+      			CF(side * 3, rng:NextNumber(0.3, 5.4), rng:NextNumber(z1 + 1, z0 - 1)) * ANG(rng:NextInteger(-20, 20), 0, rng:NextInteger(-20, 20)),
+      			pal.wm, pal.wall:Lerp(rgb(0, 0, 0), rng:NextNumber(0, 0.25)))
+      	end
+      end
+      
+      -- прямой участок вдоль -Z от z0 до z1 (z1 &lt; z0)
+      local function corridor(m, pal, z0, z1, skipLeft)
+      	block(m, pal, &quot;Floor&quot;, -4, 4, -1, 0, z0, z1, true)
+      	block(m, pal, &quot;Ceiling&quot;, -4, 4, 6, 7, z0, z1)
+      	if not skipLeft then block(m, pal, &quot;WallL&quot;, -4, -3, 0, 6, z0, z1) end
+      	block(m, pal, &quot;WallR&quot;, 3, 4, 0, 6, z0, z1)
+      	for z = z0 - 2, z1 + 1, -6 do frame(m, z) end
+      	lumps(m, pal, z0, z1)
+      end
+      
+      local function straight(parent, name, sector, length, kind)
+      	local m, pal = module(parent, name, sector, kind)
+      	corridor(m, pal, 0, -length)
+      	exitPoint(m, CF(0, 0, -length))
+      	marker(m, &quot;TrapPoint&quot;, CF(0, 0, -length / 2))
+      	marker(m, &quot;EnemySpawn&quot;, CF(0, 0, -length + 2))
+      	marker(m, &quot;ItemPoint&quot;, CF(2.1, 0, -length / 2 - 2))
+      	return m
+      end
+      
+      local function crawl(parent, name, sector)
+      	local m, pal = module(parent, name, sector, &quot;Crawl&quot;)
+      	corridor(m, pal, 0, -3)
+      	corridor(m, pal, -13, -16)
+      	block(m, pal, &quot;Floor&quot;, -4, 4, -1, 0, -3, -13, true)
+      	block(m, pal, &quot;CrawlCeiling&quot;, -2.5, 2.5, 3.2, 7, -3, -13)
+      	block(m, pal, &quot;CrawlL&quot;, -4, -2.5, 0, 7, -3, -13)
+      	block(m, pal, &quot;CrawlR&quot;, 2.5, 4, 0, 7, -3, -13)
+      	deco(m, &quot;LintelA&quot;, V(5, 0.25, 0.3), CF(0, 3.33, -3), M.Wood, woodC)
+      	deco(m, &quot;LintelB&quot;, V(5, 0.25, 0.3), CF(0, 3.33, -13), M.Wood, woodC)
+      	exitPoint(m, CF(0, 0, -16))
+      	marker(m, &quot;CrawlTrapPoint&quot;, CF(0, 0, -8))
+      	return m
+      end
+      
+      -- квадратная клетка 8x8 с выбором выходов
+      local function junction(parent, name, sector, exits, kind)
+      	local m, pal = module(parent, name, sector, kind or &quot;Junction&quot;)
+      	block(m, pal, &quot;Floor&quot;, -4, 4, -1, 0, 0, -8, true)
+      	block(m, pal, &quot;Ceiling&quot;, -4, 4, 6, 7, 0, -8)
+      	-- угловые столбы
+      	block(m, pal, &quot;CornerFL&quot;, -4, -3, 0, 6, 0, -1)
+      	block(m, pal, &quot;CornerFR&quot;, 3, 4, 0, 6, 0, -1)
+      	block(m, pal, &quot;CornerBL&quot;, -4, -3, 0, 6, -7, -8)
+      	block(m, pal, &quot;CornerBR&quot;, 3, 4, 0, 6, -7, -8)
+      	local index = 0
+      	if exits.L then index += 1; exitPoint(m, CF(-4, 0, -4) * ANG(0, 90, 0), index)
+      	else block(m, pal, &quot;WallL&quot;, -4, -3, 0, 6, -1, -7) end
+      	if exits.R then index += 1; exitPoint(m, CF(4, 0, -4) * ANG(0, -90, 0), index)
+      	else block(m, pal, &quot;WallR&quot;, 3, 4, 0, 6, -1, -7) end
+      	if exits.F then index += 1; exitPoint(m, CF(0, 0, -8), index)
+      	else block(m, pal, &quot;WallF&quot;, -3, 3, 0, 6, -7, -8) end
+      	marker(m, &quot;EnemySpawn&quot;, CF(0, 0, -4))
+      	marker(m, &quot;TrapPoint&quot;, CF(0, 0, -4))
+      	return m
+      end
+      
+      local function deadEnd(parent, name, sector)
+      	local m, pal = module(parent, name, sector, &quot;DeadEnd&quot;)
+      	corridor(m, pal, 0, -6)
+      	block(m, pal, &quot;EndWall&quot;, -4, 4, 0, 6, -6, -7)
+      	marker(m, &quot;ItemPoint&quot;, CF(0, 0, -4.5))
+      	marker(m, &quot;KeyPoint&quot;, CF(0, 0, -3.5))
+      	marker(m, &quot;ValvePoint&quot;, CF(0, 0, -5.4))
+      	return m
+      end
+      
+      local function cap(parent, name, sector)
+      	local m, pal = module(parent, name, sector, &quot;Cap&quot;)
+      	block(m, pal, &quot;CapWall&quot;, -4, 4, -1, 7, 0, -1)
+      	return m
+      end
+      
+      local function gate(parent, name, sector, gateName, mat, color)
+      	local m, pal = module(parent, name, sector, &quot;Gate&quot;)
+      	corridor(m, pal, 0, -10)
+      	local g = new(&quot;Model&quot;, {Name = gateName}, m)
+      	local door = part(g, &quot;Door&quot;, V(6, 6, 0.8), CF(0, 3, -5), mat, color)
+      	g.PrimaryPart = door
+      	for _, y in ipairs({1.2, 4.8}) do
+      		deco(g, &quot;Band&quot;, V(6, 0.4, 0.15), CF(0, y, -4.52), M.CorrodedMetal, rgb(80, 55, 35))
+      	end
+      	exitPoint(m, CF(0, 0, -10))
+      	return m, g, door
+      end
+      
+      -- сектор 1
+      straight(S1F, &quot;S1_Straight&quot;, 1, 12)
+      straight(S1F, &quot;S1_Long&quot;, 1, 18)
+      crawl(S1F, &quot;S1_Crawl&quot;, 1)
+      junction(S1F, &quot;S1_TurnL&quot;, 1, {L = true}, &quot;Turn&quot;)
+      junction(S1F, &quot;S1_TurnR&quot;, 1, {R = true}, &quot;Turn&quot;)
+      junction(S1F, &quot;S1_Fork&quot;, 1, {L = true, R = true})
+      junction(S1F, &quot;S1_Cross&quot;, 1, {L = true, R = true, F = true})
+      deadEnd(S1F, &quot;S1_DeadEnd&quot;, 1)
+      cap(S1F, &quot;S1_Cap&quot;, 1)
+      do
+      	local _, g, door = gate(S1F, &quot;S1_Gate&quot;, 1, &quot;Gate_RustKey&quot;, M.WoodPlanks, rgb(72, 48, 28))
+      	g:SetAttribute(&quot;RequiresItem&quot;, &quot;RustKey_Crowbar&quot;)
+      	prompt(door, &quot;Отпереть засов&quot;, &quot;Запертая дверь&quot;, &quot;Gate_RustKey&quot;, 2)
+      end
+      
+      -- сектор 2
+      straight(S2F, &quot;S2_Straight&quot;, 2, 12)
+      straight(S2F, &quot;S2_Long&quot;, 2, 18)
+      crawl(S2F, &quot;S2_Crawl&quot;, 2)
+      junction(S2F, &quot;S2_TurnL&quot;, 2, {L = true}, &quot;Turn&quot;)
+      junction(S2F, &quot;S2_TurnR&quot;, 2, {R = true}, &quot;Turn&quot;)
+      junction(S2F, &quot;S2_Fork&quot;, 2, {L = true, R = true})
+      deadEnd(S2F, &quot;S2_DeadEnd&quot;, 2)
+      cap(S2F, &quot;S2_Cap&quot;, 2)
+      do
+      	local _, g, door = gate(S2F, &quot;S2_Gate&quot;, 2, &quot;BulkheadGate&quot;, M.CorrodedMetal, rgb(86, 66, 48))
+      	g:SetAttribute(&quot;ValvesRequired&quot;, 3)
+      	prompt(door, &quot;Осмотреть&quot;, &quot;Гермодверь: нужны вентили&quot;, &quot;BulkheadGate&quot;, 0)
+      end
+      
+      -- переход на ярус ниже (40 studs по лестнице)
+      local function shaft(parent, name, sector)
+      	local m, pal = module(parent, name, sector, &quot;Shaft&quot;)
+      	block(m, pal, &quot;TopFloor&quot;, -4, 4, -1, 0, 0, -2, true)
+      	block(m, pal, &quot;TopCeiling&quot;, -4, 4, 6, 7, 0, -10)
+      	block(m, pal, &quot;WallL&quot;, -4, -3, -40, 6, 0, -10)
+      	block(m, pal, &quot;WallR&quot;, 3, 4, -40, 6, 0, -10)
+      	block(m, pal, &quot;FrontWall&quot;, -3, 3, -40, -1, -1, -2)
+      	block(m, pal, &quot;BackWall&quot;, -3, 3, -34, 6, -9, -10)
+      	block(m, pal, &quot;BottomFloor&quot;, -4, 4, -41, -40, -1, -10, true)
+      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(2, 42, 2), CFrame = CF(0, -19, -3), Material = M.Wood, Color = woodC}, m)
+      	exitPoint(m, CF(0, -40, -10))
+      	return m
+      end
+      shaft(S1F, &quot;S1_Shaft&quot;, 1)
+      shaft(S2F, &quot;S2_Shaft&quot;, 2)
+      
+      -- комнаты 22x22, высота 9
+      local function room(parent, name, sector, kind, hasExit)
+      	local m, pal = module(parent, name, sector, kind)
+      	block(m, pal, &quot;Floor&quot;, -12, 12, -1, 0, 0, -24, true)
+      	block(m, pal, &quot;Ceiling&quot;, -12, 12, 9, 10, 0, -24)
+      	block(m, pal, &quot;WallL&quot;, -12, -11, 0, 9, 0, -24)
+      	block(m, pal, &quot;WallR&quot;, 11, 12, 0, 9, 0, -24)
+      	for _, z in ipairs({{0, -1}, {-23, -24}}) do
+      		local open = z[1] == 0 or hasExit
+      		if open then
+      			block(m, pal, &quot;DoorL&quot;, -11, -3, 0, 9, z[1], z[2])
+      			block(m, pal, &quot;DoorR&quot;, 3, 11, 0, 9, z[1], z[2])
+      			block(m, pal, &quot;Lintel&quot;, -3, 3, 6, 9, z[1], z[2])
+      		else
+      			block(m, pal, &quot;Wall&quot;, -11, 11, 0, 9, z[1], z[2])
+      		end
+      	end
+      	for _, x in ipairs({-10.6, 10.6}) do
+      		for _, z in ipairs({-6, -12, -18}) do
+      			deco(m, &quot;Pillar&quot;, V(0.7, 9, 0.7), CF(x, 4.5, z), M.Wood, woodC)
+      		end
+      	end
+      	for _, z in ipairs({-6, -12, -18}) do
+      		deco(m, &quot;RoofBeam&quot;, V(22, 0.5, 0.6), CF(0, 8.75, z), M.Wood, woodC)
+      	end
+      	local lamp = deco(m, &quot;Lamp&quot;, V(0.5, 0.7, 0.5), CF(0, 8, -12), M.Glass, rgb(255, 190, 110), {Transparency = 0.3})
+      	pointLight(lamp, rgb(255, 165, 80), 18, 0.8, true)
+      	deco(m, &quot;LampWire&quot;, V(0.05, 0.7, 0.05), CF(0, 8.65, -12), M.Metal, rgb(20, 20, 20))
+      	marker(m, &quot;EnemySpawn&quot;, CF(4, 0, -17))
+      	marker(m, &quot;ItemPoint&quot;, CF(-8, 0, -19))
+      	if hasExit then exitPoint(m, CF(0, 0, -24)) end
+      	return m, pal
+      end
+      
+      local function tableAt(m, x, z)
+      	part(m, &quot;TableTop&quot;, V(5, 0.35, 3), CF(x, 2.8, z), M.WoodPlanks, rgb(92, 64, 38))
+      	for _, o in ipairs({{-2.2, -1.2}, {2.2, -1.2}, {-2.2, 1.2}, {2.2, 1.2}}) do
+      		part(m, &quot;TableLeg&quot;, V(0.3, 2.65, 0.3), CF(x + o[1], 1.32, z + o[2]), M.Wood, woodC)
+      	end
+      end
+      local function crate(m, x, y, z, s)
+      	part(m, &quot;Crate&quot;, V(s, s, s), CF(x, y + s / 2, z) * ANG(0, rng:NextInteger(-12, 12), 0), M.WoodPlanks, rgb(84, 68, 40))
+      end
+      local function cot(m, x, z, color)
+      	part(m, &quot;Cot&quot;, V(3, 0.3, 6), CF(x, 1.3, z), M.Fabric, color or rgb(110, 100, 70))
+      	for _, dz in ipairs({-2.8, 2.8}) do part(m, &quot;CotLeg&quot;, V(3, 1.15, 0.3), CF(x, 0.575, z + dz), M.Wood, woodC) end
+      end
+      local TOP = 3 -- высота столешницы
+      
+      do
+      	local m = room(RoomsF, &quot;Room_HQ&quot;, 2, &quot;Room_HQ&quot;, true)
+      	tableAt(m, -6.5, -10)
+      	tableAt(m, 6.5, -14)
+      	putItem(&quot;Intel_Documents&quot;, m, CF(-7.5, TOP, -10))
+      	putItem(&quot;OldPaperMap_Pickup&quot;, m, CF(-5.2, TOP, -10) * ANG(0, 15, 0))
+      	putItem(&quot;RitualNote_1&quot;, m, CF(6.5, TOP, -14))
+      	local flag = deco(m, &quot;Flag&quot;, V(0.15, 3.5, 5.5), CF(-10.9, 5.5, -12), M.Fabric, rgb(120, 25, 20))
+      	deco(m, &quot;Star&quot;, V(0.05, 1.2, 1.2), flag.CFrame * CF(0.11, 0, 0) * ANG(45, 0, 0), M.Fabric, rgb(200, 160, 50))
+      
+      	m = room(RoomsF, &quot;Room_Warehouse&quot;, 2, &quot;Room_Warehouse&quot;, true)
+      	for _, z in ipairs({-5, -9, -16, -20}) do
+      		crate(m, -8.5, 0, z, 3.4)
+      		crate(m, 8.5, 0, z, 3)
+      	end
+      	crate(m, -8.5, 3.4, -9, 2.4)
+      	tableAt(m, 6, -12.5)
+      	putItem(&quot;Explosives_C4&quot;, m, CF(6, TOP, -12.5))
+      	marker(m, &quot;ItemPoint&quot;, CF(-5.5, 0, -14))
+      	marker(m, &quot;ItemPoint&quot;, CF(5.5, 0, -19))
+      
+      	m = room(RoomsF, &quot;Room_Medbay&quot;, 2, &quot;Room_Medbay&quot;, true)
+      	for _, z in ipairs({-5.5, -13}) do cot(m, -8, z); cot(m, 8, z) end
+      	deco(m, &quot;Blood&quot;, V(3, 0.04, 2), CF(-6, 0.03, -16), M.Mud, rgb(70, 8, 6))
+      	tableAt(m, 6.5, -19.5)
+      	putItem(&quot;RitualNote_2&quot;, m, CF(6.5, TOP, -19.5))
+      
+      	m = room(RoomsF, &quot;Room_Torture&quot;, 2, &quot;Room_Torture&quot;, true)
+      	part(m, &quot;Chair&quot;, V(2, 0.3, 2), CF(-6.5, 1.8, -13), M.Wood, rgb(60, 30, 20))
+      	part(m, &quot;ChairBase&quot;, V(1.8, 1.65, 1.8), CF(-6.5, 0.83, -13), M.Wood, rgb(50, 28, 18))
+      	part(m, &quot;ChairBack&quot;, V(2, 3, 0.3), CF(-6.5, 3.4, -13.85), M.Wood, rgb(60, 30, 20))
+      	for i = 1, 5 do
+      		deco(m, &quot;Chain&quot;, V(0.12, rng:NextNumber(2.5, 4.5), 0.12), CF(rng:NextNumber(3.5, 9), 7, rng:NextNumber(-20, -4)), M.CorrodedMetal, rgb(80, 60, 45))
+      	end
+      	deco(m, &quot;Blood&quot;, V(4, 0.04, 3.5), CF(-6.5, 0.03, -12), M.Mud, rgb(65, 5, 4))
+      	tableAt(m, 6.5, -17)
+      	putItem(&quot;RitualNote_3&quot;, m, CF(6.5, TOP, -17))
+      	marker(m, &quot;ScreamerPoint&quot;, CF(-6.5, 0, -18))
+      
+      	m = room(RoomsF, &quot;Room_DeepSector&quot;, 2, &quot;Room_DeepSector&quot;, true)
+      	for _, x in ipairs({-7, 7}) do
+      		part(m, &quot;Support&quot;, V(2, 9, 2), CF(x, 4.5, -12), M.Slate, rgb(55, 55, 50))
+      	end
+      	local anchor = part(m, &quot;Blast_Anchor&quot;, V(1.6, 1.6, 0.6), CF(-7, 3, -10.7), M.CorrodedMetal, rgb(150, 50, 30))
+      	anchor:SetAttribute(&quot;Objective&quot;, &quot;Точка подрыва&quot;)
+      	prompt(anchor, &quot;Заложить C4&quot;, &quot;Несущая опора&quot;, &quot;Blast_Anchor&quot;, 4)
+      
+      	m = room(RoomsF, &quot;Room_Barracks&quot;, 2, &quot;Room_Mini&quot;, true)
+      	for _, z in ipairs({-5.5, -12.5, -19}) do cot(m, -8, z, rgb(72, 66, 46)); cot(m, 8, z, rgb(72, 66, 46)) end
+      
+      	m = room(RoomsF, &quot;Room_Radio&quot;, 2, &quot;Room_Mini&quot;, true)
+      	tableAt(m, -7, -12)
+      	putItem(&quot;Radio&quot;, m, CF(-7, TOP, -12) * ANG(0, -90, 0)):FindFirstChildWhichIsA(&quot;ProximityPrompt&quot;, true):Destroy()
+      	crate(m, 8, 0, -18, 3)
+      
+      	m = room(RoomsF, &quot;Room_Collapse&quot;, 2, &quot;Room_Mini&quot;, true)
+      	for i = 1, 14 do
+      		local side = rng:NextInteger(0, 1) * 2 - 1
+      		part(m, &quot;Rubble&quot;, V(rng:NextNumber(1.5, 3.5), rng:NextNumber(1, 2.5), rng:NextNumber(1.5, 3.5)),
+      			CF(side * rng:NextNumber(6.5, 9.5), rng:NextNumber(0.4, 1.5), rng:NextNumber(-20, -4)) * ANG(rng:NextInteger(-25, 25), rng:NextInteger(0, 180), 0), M.Ground, rgb(58, 44, 30))
+      	end
+      	deco(m, &quot;FallenBeam&quot;, V(0.8, 0.8, 13), CF(7, 3.5, -12) * ANG(22, 8, 0), M.Wood, woodC)
+      
+      	m = room(RoomsF, &quot;SecretAltarRoom&quot;, 3, &quot;SecretAltarRoom&quot;, false)
+      	part(m, &quot;AltarStep&quot;, V(8, 0.8, 5), CF(0, 0.4, -18), M.Slate, rgb(38, 36, 34))
+      	part(m, &quot;Altar&quot;, V(5, 2.2, 2.6), CF(0, 1.9, -18.5), M.Slate, rgb(48, 40, 38))
+      	putItem(&quot;CursedHeart&quot;, m, CF(0, 3, -18.5))
+      	for _, x in ipairs({-2.1, 2.1}) do
+      		local c = deco(m, &quot;Candle&quot;, V(0.25, 0.8, 0.25), CF(x, 3.4, -18.2), M.Sand, rgb(200, 180, 130))
+      		pointLight(c, rgb(255, 120, 40), 8, 0.7)
+      		new(&quot;Fire&quot;, {Size = 1, Heat = 2}, c)
+      	end
+      end
+      
+      -- сектор 3
+      straight(S3F, &quot;S3_Straight&quot;, 3, 12)
+      junction(S3F, &quot;S3_TurnL&quot;, 3, {L = true}, &quot;Turn&quot;)
+      junction(S3F, &quot;S3_TurnR&quot;, 3, {R = true}, &quot;Turn&quot;)
+      junction(S3F, &quot;S3_Fork&quot;, 3, {L = true, R = true})
+      deadEnd(S3F, &quot;S3_DeadEnd&quot;, 3)
+      cap(S3F, &quot;S3_Cap&quot;, 3)
+      
+      local function water(m, cf, size)
+      	local w = marker(m, &quot;WaterVolume&quot;, cf)
+      	w.Size = size
+      end
+      do
+      	local m = straight(S3F, &quot;S3_Flooded&quot;, 3, 16, &quot;Flooded&quot;)
+      	water(m, CF(0, 1.4, -8), V(6, 2.8, 16))
+      
+      	local pal
+      	m, pal = module(S3F, &quot;S3_Submerged&quot;, 3, &quot;Submerged&quot;)
+      	corridor(m, pal, 0, -8)
+      	corridor(m, pal, -16, -24)
+      	block(m, pal, &quot;Floor&quot;, -4, 4, -1, 0, -8, -16, true)
+      	block(m, pal, &quot;WallL&quot;, -4, -3, 0, 10, -8, -16)
+      	block(m, pal, &quot;WallR&quot;, 3, 4, 0, 10, -8, -16)
+      	block(m, pal, &quot;PocketRoof&quot;, -4, 4, 10, 11, -8, -16)
+      	block(m, pal, &quot;PocketA&quot;, -3, 3, 7, 10, -7, -8)
+      	block(m, pal, &quot;PocketB&quot;, -3, 3, 7, 10, -16, -17)
+      	water(m, CF(0, 3, -12), V(6, 6, 24))
+      	marker(m, &quot;AirPocket&quot;, CF(0, 8, -12))
+      	exitPoint(m, CF(0, 0, -24))
+      
+      	-- проход с боковым подводным лазом в алтарь (выход Index=2)
+      	m, pal = module(S3F, &quot;S3_SecretPassage&quot;, 3, &quot;SecretPassage&quot;)
+      	corridor(m, pal, 0, -16, true)
+      	block(m, pal, &quot;LeftA&quot;, -4, -3, 0, 6, 0, -5)
+      	block(m, pal, &quot;LeftB&quot;, -4, -3, 0, 6, -11, -16)
+      	block(m, pal, &quot;LeftTop&quot;, -4, -3, 6, 7, -5, -11)
+      	water(m, CF(0, 2.5, -8), V(6, 5, 16))
+      	exitPoint(m, CF(0, 0, -16), 1)
+      	exitPoint(m, CF(-4, 0, -8) * ANG(0, 90, 0), 2)
+      
+      	junction(S3F, &quot;FinalFork&quot;, 3, {L = true, R = true}, &quot;FinalFork&quot;)
+      
+      	for _, name in ipairs({&quot;Exit_True&quot;, &quot;Exit_False&quot;}) do
+      		local e, p = module(S3F, name, 3, name)
+      		corridor(e, p, 0, -14)
+      		block(e, p, &quot;EndWall&quot;, -4, 4, 0, 6, -14, -15)
+      		new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(2, 6, 2), CFrame = CF(0, 3, -13), Material = M.Wood, Color = woodC}, e)
+      		local t = deco(e, &quot;ExitTrigger&quot;, V(6, 6, 3), CF(0, 3, -11), M.Ground, rgb(0, 0, 0), {Transparency = 1, CanTouch = true})
+      		t:SetAttribute(&quot;ExitType&quot;, name)
+      		if name == &quot;Exit_True&quot; then t:SetAttribute(&quot;Objective&quot;, &quot;Выход&quot;) end
+      		local glow = deco(e, &quot;Glow&quot;, V(3, 0.2, 2), CF(0, 5.9, -12), M.Glass, name == &quot;Exit_True&quot; and rgb(120, 140, 170) or rgb(150, 110, 70), {Transparency = 0.4})
+      		pointLight(glow, glow.Color, 10, 0.7)
+      	end
+      end
+      
+      ---------------------------------------------------------------- WORKSPACE
+      for _, n in ipairs({&quot;Map_Lobby&quot;, &quot;Map_Surface&quot;, &quot;Map_Extraction&quot;, &quot;Map_TestTunnel&quot;, &quot;Map_Runtime&quot;, &quot;Marks&quot;}) do
+      	wipe(workspace, n)
+      end
+      for _, c in ipairs(workspace:GetChildren()) do
+      	if (c.Name == &quot;Baseplate&quot; and c:IsA(&quot;BasePart&quot;)) or c:IsA(&quot;SpawnLocation&quot;) then c:Destroy() end
+      end
+      new(&quot;Folder&quot;, {Name = &quot;Map_Runtime&quot;}, workspace)
+      new(&quot;Folder&quot;, {Name = &quot;Marks&quot;}, workspace)
+      
+      local function tree(parent, pos)
+      	local h = rng:NextNumber(14, 24)
+      	part(parent, &quot;Trunk&quot;, V(1.4, h, 1.4), CF(pos + V(0, h / 2, 0)) * ANG(rng:NextInteger(-4, 4), rng:NextInteger(0, 90), rng:NextInteger(-4, 4)), M.Wood, rgb(48, 36, 24))
+      	for _ = 1, 3 do
+      		local s = rng:NextNumber(7, 11)
+      		sphereMesh(deco(parent, &quot;Leaves&quot;, V(s, s * 0.55, s), CF(pos + V(rng:NextNumber(-3, 3), h + rng:NextNumber(-2, 2), rng:NextNumber(-3, 3))), M.Grass, rgb(30, 48, 24)))
+      	end
+      end
+      local function sandbags(parent, cf, count, rows)
+      	for r = 0, rows - 1 do
+      		for i = 0, count - 1 do
+      			part(parent, &quot;Sandbag&quot;, V(3, 1, 1.6), cf * CF(i * 3 + (r % 2) * 1.5, 0.5 + r, 0) * ANG(0, rng:NextInteger(-5, 5), 0), M.Fabric, rgb(128, 112, 76))
+      		end
+      	end
+      end
+      local function huey(parent, cf)
+      	local m = new(&quot;Model&quot;, {Name = &quot;Huey&quot;}, parent)
+      	local c = rgb(52, 58, 38)
+      	local body = part(m, &quot;Body&quot;, V(8, 6, 12), cf * CF(0, 4.5, 0), M.CorrodedMetal, c)
+      	m.PrimaryPart = body
+      	part(m, &quot;Nose&quot;, V(7, 4.5, 4), cf * CF(0, 3.8, -8), M.CorrodedMetal, c)
+      	deco(m, &quot;Glass&quot;, V(6.8, 2, 0.2), cf * CF(0, 5, -10), M.Glass, rgb(30, 40, 45), {Transparency = 0.4})
+      	part(m, &quot;Tail&quot;, V(2, 2, 14), cf * CF(0, 5.5, 13), M.CorrodedMetal, c)
+      	part(m, &quot;Fin&quot;, V(0.5, 5, 2.5), cf * CF(0, 8, 19.5), M.CorrodedMetal, c)
+      	part(m, &quot;Mast&quot;, V(1, 2, 1), cf * CF(0, 8.5, 0), M.CorrodedMetal, rgb(30, 30, 30))
+      	deco(m, &quot;Rotor&quot;, V(34, 0.2, 1.4), cf * CF(0, 9.6, 0) * ANG(0, 25, 0), M.Metal, rgb(30, 30, 30))
+      	for _, x in ipairs({-3.5, 3.5}) do
+      		part(m, &quot;Skid&quot;, V(0.5, 0.5, 14), cf * CF(x, 0.25, -1), M.CorrodedMetal, rgb(30, 30, 30))
+      		for _, z in ipairs({-4, 3}) do part(m, &quot;Strut&quot;, V(0.3, 1.4, 0.3), cf * CF(x, 1.1, z), M.CorrodedMetal, rgb(30, 30, 30)) end
+      	end
+      	return m
+      end
+      local function lantern(parent, pos, range)
+      	part(parent, &quot;LanternPost&quot;, V(0.35, 6, 0.35), CF(pos + V(0, 3, 0)), M.Wood, woodC)
+      	local l = deco(parent, &quot;Lantern&quot;, V(0.8, 1, 0.8), CF(pos + V(0, 6.5, 0)), M.Glass, rgb(255, 185, 100), {Transparency = 0.3})
+      	pointLight(l, rgb(255, 170, 90), range or 24, 1.4, true)
+      end
+      local function invisibleWalls(parent, center, half)
+      	for _, d in ipairs({V(half, 0, 0), V(-half, 0, 0), V(0, 0, half), V(0, 0, -half)}) do
+      		local size = d.X ~= 0 and V(1, 40, half * 2) or V(half * 2, 40, 1)
+      		part(parent, &quot;Border&quot;, size, CF(center + d + V(0, 20, 0)), M.Ground, rgb(0, 0, 0), {Transparency = 1, CastShadow = false})
+      	end
+      end
+      
+      -- ЛОББИ на 30 игроков
+      do
+      	local L = new(&quot;Model&quot;, {Name = &quot;Map_Lobby&quot;}, workspace)
+      	local o = V(1500, 0, 0)
+      	part(L, &quot;Ground&quot;, V(130, 2, 130), CF(o + V(0, -1, 0)), M.Ground, rgb(72, 60, 40))
+      	invisibleWalls(L, o, 56)
+      	for i = 0, 29 do
+      		new(&quot;SpawnLocation&quot;, {
+      			Name = &quot;LobbySpawn&quot;, Anchored = true, CanCollide = false, Transparency = 1, Size = V(3, 0.4, 3),
+      			CFrame = CF(o + V(-12.5 + (i % 6) * 5, 0.2, 14 + math.floor(i / 6) * 5)), Neutral = true, Duration = 0, CanTouch = false,
+      		}, L)
+      	end
+      	for _, side in ipairs({
+      		CF(o + V(-48, 0, -50)), CF(o + V(-48, 0, 50)),
+      		CF(o + V(-50, 0, 48)) * ANG(0, 90, 0), CF(o + V(50, 0, 48)) * ANG(0, 90, 0),
+      	}) do
+      		sandbags(L, side, 33, 4)
+      	end
+      	for _, p in ipairs({V(-18, 0, -8), V(18, 0, -8), V(-18, 0, 28), V(18, 0, 28), V(0, 0, -30)}) do lantern(L, o + p, 30) end
+      	for _ = 1, 18 do crate(L, o.X + rng:NextNumber(-46, -30), 0, rng:NextNumber(-44, 44), rng:NextNumber(2.5, 4)) end
+      	for i = 0, 3 do
+      		local c = CF(o + V(36, 0, -30 + i * 18))
+      		part(L, &quot;TentL&quot;, V(0.4, 9, 12), c * CF(-3.5, 3, 0) * ANG(0, 0, -50), M.Fabric, oliveDark)
+      		part(L, &quot;TentR&quot;, V(0.4, 9, 12), c * CF(3.5, 3, 0) * ANG(0, 0, 50), M.Fabric, oliveDark)
+      	end
+      	tableAt(L, o.X, -4)
+      	putItem(&quot;OldPaperMap_Pickup&quot;, L, CF(o + V(-1, TOP, -4))):FindFirstChildWhichIsA(&quot;ProximityPrompt&quot;, true):Destroy()
+      	local radio = putItem(&quot;Radio&quot;, L, CF(o + V(1.5, TOP, -4)) * ANG(0, 180, 0))
+      	local pp = radio:FindFirstChildWhichIsA(&quot;ProximityPrompt&quot;, true)
+      	pp.ActionText, pp.ObjectText, pp.HoldDuration = &quot;Высадить отряд (тест)&quot;, &quot;Рация штаба&quot;, 1
+      	pp:SetAttribute(&quot;ItemId&quot;, &quot;QuickDeploy&quot;)
+      	huey(L, CF(o + V(-5, 0, -72)) * ANG(0, 60, 0))
+      	local lampPos = o + V(24, 0, -36)
+      	part(L, &quot;SearchBase&quot;, V(2, 4, 2), CF(lampPos + V(0, 2, 0)), M.CorrodedMetal, oliveDark)
+      	local head = part(L, &quot;Searchlight&quot;, V(3, 3, 2), CFrame.lookAt(lampPos + V(0, 5.5, 0), o + V(0, 8, -70)), M.CorrodedMetal, oliveDark)
+      	new(&quot;SpotLight&quot;, {Range = 60, Brightness = 5, Angle = 30, Face = Enum.NormalId.Front, Shadows = true, Color = rgb(220, 225, 255)}, head)
+      	local board = part(L, &quot;EndingsBoard&quot;, V(14, 6, 0.5), CF(o + V(0, 6, -44)) * ANG(0, 180, 0), M.WoodPlanks, rgb(66, 46, 28))
+      	surfaceText(board, Enum.NormalId.Front, &quot;Открыто концовок: 0 / 5&quot;)
+      	part(L, &quot;BoardPostL&quot;, V(0.6, 3, 0.6), CF(o + V(-6, 1.5, -44)), M.Wood, woodC)
+      	part(L, &quot;BoardPostR&quot;, V(0.6, 3, 0.6), CF(o + V(6, 1.5, -44)), M.Wood, woodC)
+      	local bl = deco(L, &quot;BoardLamp&quot;, V(2, 0.4, 0.4), CF(o + V(0, 9.6, -42)), M.Glass, rgb(255, 190, 110))
+      	pointLight(bl, rgb(255, 180, 100), 14, 1.2)
+      	for i, s in ipairs(Soldiers:GetChildren()) do
+      		local idx = s:GetAttribute(&quot;Index&quot;) or i
+      		local base = o + V(-15 + (idx - 1) * 10, 0, -22)
+      		local man = new(&quot;Model&quot;, {Name = &quot;Mannequin_&quot; .. s.Name}, L)
+      		local turn = CF(base) * ANG(0, 180, 0)
+      		local function body(n, size, off, color) return part(man, n, size, turn * off, M.Fabric, color) end
+      		local torso = body(&quot;Torso&quot;, V(2, 1.6, 1), CF(0, 3.2, 0), olive)
+      		local waist = body(&quot;Waist&quot;, V(2, 0.4, 1), CF(0, 2.2, 0), oliveDark)
+      		local headP = body(&quot;Head&quot;, V(1.2, 1.2, 1.2), CF(0, 4.6, 0), rgb(196, 150, 112))
+      		local skinOrSleeve = s:GetAttribute(&quot;RolledSleeves&quot;) and rgb(196, 150, 112) or olive
+      		body(&quot;LA&quot;, V(0.9, 2, 0.9), CF(-1.45, 3, 0), skinOrSleeve)
+      		body(&quot;RA&quot;, V(0.9, 2, 0.9), CF(1.45, 3, 0), skinOrSleeve)
+      		body(&quot;LL&quot;, V(0.95, 2, 0.95), CF(-0.5, 1, 0), oliveDark)
+      		body(&quot;RL&quot;, V(0.95, 2, 0.95), CF(0.5, 1, 0), oliveDark)
+      		local map = {Head = headP.CFrame, Torso = torso.CFrame, Waist = waist.CFrame, LeftHand = turn * CF(-1.45, 2.1, 0), RightHand = turn * CF(1.45, 2.1, 0)}
+      		for _, g in ipairs(s:GetChildren()) do
+      			local c = g:Clone()
+      			c.CFrame = map[g:GetAttribute(&quot;AttachTo&quot;)] * g:GetAttribute(&quot;Offset&quot;)
+      			c.Parent = man
+      		end
+      		local plate = deco(man, &quot;NamePlate&quot;, V(4, 1, 0.2), turn * CF(0, 0.8, -2.2), M.WoodPlanks, rgb(60, 44, 26))
+      		surfaceText(plate, Enum.NormalId.Front, idx .. &quot;. &quot; .. s:GetAttribute(&quot;Title&quot;))
+      	end
+      end
+      
+      -- ПОВЕРХНОСТЬ: поляна и люк
+      do
+      	local S = new(&quot;Model&quot;, {Name = &quot;Map_Surface&quot;}, workspace)
+      	local grass = rgb(42, 56, 28)
+      	part(S, &quot;GroundN&quot;, V(160, 2, 77), CF(0, -1, -41.5), M.Grass, grass)
+      	part(S, &quot;GroundS&quot;, V(160, 2, 77), CF(0, -1, 41.5), M.Grass, grass)
+      	part(S, &quot;GroundW&quot;, V(77, 2, 6), CF(-41.5, -1, 0), M.Grass, grass)
+      	part(S, &quot;GroundE&quot;, V(77, 2, 6), CF(41.5, -1, 0), M.Grass, grass)
+      	local wall = rgb(60, 44, 30)
+      	-- шахта от -25 до 0, на дне выход в сторону -Z
+      	part(S, &quot;ShaftW&quot;, V(1, 24, 8), CF(-3.5, -14, 0), M.Ground, wall)
+      	part(S, &quot;ShaftE&quot;, V(1, 24, 8), CF(3.5, -14, 0), M.Ground, wall)
+      	part(S, &quot;ShaftS&quot;, V(6, 24, 1), CF(0, -14, 3.5), M.Ground, wall)
+      	part(S, &quot;ShaftN&quot;, V(6, 17, 1), CF(0, -10.5, -3.5), M.Ground, wall)
+      	part(S, &quot;BottomW&quot;, V(1, 6, 8), CF(-3.5, -22, 0), M.Ground, wall)
+      	part(S, &quot;BottomE&quot;, V(1, 6, 8), CF(3.5, -22, 0), M.Ground, wall)
+      	part(S, &quot;BottomS&quot;, V(6, 6, 1), CF(0, -22, 3.5), M.Ground, wall)
+      	part(S, &quot;BottomFloor&quot;, V(8, 1, 7), CF(0, -25.5, 0.5), M.Mud, rgb(50, 38, 26))
+      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(2, 26, 2), CFrame = CF(0, -12, 2), Material = M.Wood, Color = woodC}, S)
+      	part(S, &quot;HatchLid&quot;, V(6.4, 0.5, 6.4), CF(-7, 1.6, 0) * ANG(0, 0, -28), M.WoodPlanks, woodC)
+      	for _, x in ipairs({-3.3, 3.3}) do deco(S, &quot;HatchRim&quot;, V(0.6, 0.3, 7.2), CF(x, 0.15, 0), M.Wood, woodC) end
+      	for i = 1, 4 do
+      		marker(S, &quot;Spawn&quot; .. i, CF(-9 + (i - 1) * 6, 0.1, 18))
+      	end
+      	for _ = 1, 110 do
+      		local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(30, 72)
+      		tree(S, V(math.cos(a) * d, 0, math.sin(a) * d))
+      	end
+      	for _ = 1, 160 do
+      		local p = V(rng:NextNumber(-60, 60), 0, rng:NextNumber(-60, 60))
+      		if p.Magnitude &gt; 9 then
+      			deco(S, &quot;Fern&quot;, V(rng:NextNumber(1, 3), rng:NextNumber(0.8, 2.2), 0.15), CF(p + V(0, 0.6, 0)) * ANG(rng:NextInteger(-30, 30), rng:NextInteger(0, 180), 0), M.Grass, rgb(48, 70, 30))
+      		end
+      	end
+      	invisibleWalls(S, V(0, 0, 0), 62)
+      	huey(S, CF(22, -1, 34) * ANG(12, 40, 18))
+      	local ember = deco(S, &quot;Wreck_Fire&quot;, V(1, 0.5, 1), CF(17, 0.3, 30), M.Slate, rgb(60, 30, 10))
+      	new(&quot;Fire&quot;, {Size = 5, Heat = 8}, ember)
+      	pointLight(ember, rgb(255, 130, 50), 30, 1.5, true)
+      	lantern(S, V(6, 0, 4), 16)
+      end
+      
+      -- ЭВАКУАЦИЯ
+      do
+      	local E = new(&quot;Model&quot;, {Name = &quot;Map_Extraction&quot;}, workspace)
+      	local o = V(-1500, 0, 0)
+      	part(E, &quot;Ground&quot;, V(140, 2, 140), CF(o + V(0, -1, 0)), M.Grass, rgb(46, 60, 30))
+      	invisibleWalls(E, o, 60)
+      	for i = 0, 3 do marker(E, &quot;Spawn&quot; .. (i + 1), CF(o + V(-6 + i * 4, 0.1, 40))) end
+      	for _ = 1, 90 do
+      		local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(34, 68)
+      		tree(E, o + V(math.cos(a) * d, 0, math.sin(a) * d))
+      	end
+      	huey(E, CF(o + V(0, 0, -20)))
+      	putItem(&quot;Radio&quot;, E, CF(o + V(10, 0, 8)))
+      	local zone = deco(E, &quot;BoardingZone&quot;, V(14, 6, 10), CF(o + V(0, 3, -12)), M.Ground, rgb(0, 0, 0), {Transparency = 1, CanTouch = true})
+      	zone:SetAttribute(&quot;Zone&quot;, &quot;Boarding&quot;)
+      	for _, p in ipairs({V(-12, 0, -8), V(12, 0, -8), V(0, 0, 22)}) do lantern(E, o + p, 26) end
+      end
+      
+      -- ТЕСТОВЫЙ УЧАСТОК (генератор из Части 2 удаляет его перед построением лабиринта)
+      do
+      	local T = new(&quot;Folder&quot;, {Name = &quot;Map_TestTunnel&quot;}, workspace)
+      	local function place(src, cf)
+      		local c = src:Clone()
+      		c:PivotTo(cf)
+      		c.Parent = T
+      		local exits = {}
+      		for _, d in ipairs(c:GetChildren()) do
+      			if d.Name == &quot;ExitPoint&quot; then exits[d:GetAttribute(&quot;Index&quot;)] = d.CFrame end
+      		end
+      		return c, exits
+      	end
+      	local _, e = place(S1F.S1_Straight, CF(0, -25, -3))
+      	_, e = place(S1F.S1_Crawl, e[1])
+      	_, e = place(S1F.S1_Fork, e[1])
+      	local left, right = e[1], e[2]
+      	local _, l = place(S1F.S1_Long, left)
+      	local dead = place(S1F.S1_DeadEnd, l[1])
+      	putItem(&quot;AmmoBox&quot;, dead, dead.ItemPoint.CFrame)
+      	putItem(&quot;BatteryPickup&quot;, dead, dead.ItemPoint.CFrame * CF(1.6, 0, 0))
+      	local _, r = place(S1F.S1_Straight, right)
+      	local hq, h = place(RoomsF.Room_HQ, r[1])
+      	place(S1F.S1_Cap, h[1])
+      	local target = Enemies.NPC_Vietcong_Guard:Clone()
+      	target.Name = &quot;TargetDummy&quot;
+      	target.PrimaryPart.Anchored = true
+      	target:PivotTo(hq.EnemySpawn.CFrame * CF(0, 3, 0) * ANG(0, 180, 0))
+      	target.Parent = T
+      end
+      
+      ---------------------------------------------------------------- UI
+      do
+      	local function gui(name, order, enabled)
+      		wipe(SG, name)
+      		return new(&quot;ScreenGui&quot;, {Name = name, DisplayOrder = order, ResetOnSpawn = false, IgnoreGuiInset = true,
+      			Enabled = enabled ~= false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling}, SG)
+      	end
+      	local function frame(parent, name, size, pos, color, trans, anchor)
+      		return new(&quot;Frame&quot;, {Name = name, Size = size, Position = pos, AnchorPoint = anchor or Vector2.new(0, 0),
+      			BackgroundColor3 = color or rgb(0, 0, 0), BackgroundTransparency = trans or 0, BorderSizePixel = 0, Active = false}, parent)
+      	end
+      	local function label(parent, name, text, size, pos, anchor, tsize, color, font)
+      		return new(&quot;TextLabel&quot;, {Name = name, Text = text, Size = size, Position = pos, AnchorPoint = anchor or Vector2.new(0, 0),
+      			BackgroundTransparency = 1, TextColor3 = color or rgb(222, 214, 186), TextSize = tsize or 18,
+      			Font = font or Enum.Font.SpecialElite, TextWrapped = true, TextStrokeTransparency = 0.5}, parent)
+      	end
+      	local function button(parent, name, text, size, pos, anchor, modal)
+      		local b = new(&quot;TextButton&quot;, {Name = name, Text = text, Size = size, Position = pos, AnchorPoint = anchor or Vector2.new(0, 0),
+      			BackgroundColor3 = rgb(52, 46, 32), BorderSizePixel = 0, TextColor3 = rgb(230, 220, 190), TextSize = 20,
+      			Font = Enum.Font.SpecialElite, Modal = modal or false}, parent)
+      		new(&quot;UIStroke&quot;, {Color = rgb(150, 135, 90), Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, b)
+      		return b
+      	end
+      	local full = UDim2.fromScale(1, 1)
+      	local mid = Vector2.new(0.5, 0.5)
+      
+      	local hud = gui(&quot;HorrorHUD&quot;, 100)
+      	local vig = frame(hud, &quot;Vignette&quot;, full, UDim2.new(), nil, 1)
+      	local function edge(name, size, pos, rot)
+      		local f = frame(vig, name, size, pos, rgb(0, 0, 0), 0)
+      		new(&quot;UIGradient&quot;, {Rotation = rot, Transparency = NumberSequence.new(0.15, 1)}, f)
+      	end
+      	edge(&quot;Top&quot;, UDim2.fromScale(1, 0.24), UDim2.fromScale(0, 0), 90)
+      	edge(&quot;Bottom&quot;, UDim2.fromScale(1, 0.24), UDim2.fromScale(0, 0.76), 270)
+      	edge(&quot;Left&quot;, UDim2.fromScale(0.18, 1), UDim2.fromScale(0, 0), 0)
+      	edge(&quot;Right&quot;, UDim2.fromScale(0.18, 1), UDim2.fromScale(0.82, 0), 180)
+      	frame(hud, &quot;DamageFlash&quot;, full, UDim2.new(), rgb(130, 0, 0), 1)
+      	local cross = frame(hud, &quot;Crosshair&quot;, UDim2.fromOffset(6, 6), UDim2.fromScale(0.5, 0.5), rgb(255, 255, 255), 0, mid)
+      	new(&quot;UICorner&quot;, {CornerRadius = UDim.new(1, 0)}, cross)
+      	new(&quot;UIStroke&quot;, {Color = rgb(0, 0, 0), Thickness = 1.5}, cross)
+      	cross.Visible = false
+      	local stats = frame(hud, &quot;Stats&quot;, full, UDim2.new(), nil, 1)
+      	stats.Visible = false
+      	label(stats, &quot;RoleLabel&quot;, &quot;&quot;, UDim2.fromOffset(360, 24), UDim2.new(0, 18, 1, -112))
+      	label(stats, &quot;HealthLabel&quot;, &quot;&quot;, UDim2.fromOffset(360, 24), UDim2.new(0, 18, 1, -84))
+      	label(stats, &quot;AmmoLabel&quot;, &quot;&quot;, UDim2.fromOffset(260, 30), UDim2.new(1, -18, 1, -90), Vector2.new(1, 0), 24)
+      	label(stats, &quot;BatteryLabel&quot;, &quot;&quot;, UDim2.fromOffset(260, 24), UDim2.new(1, -18, 1, -56), Vector2.new(1, 0))
+      	label(stats, &quot;Hint&quot;, &quot;[F] фонарь  [C] ползти  [G] мел  [M] карта  [H] бинт  [1-3] инвентарь&quot;, UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 0, 58), nil, 14, rgb(150, 145, 125))
+      	for _, n in ipairs({&quot;RoleLabel&quot;, &quot;HealthLabel&quot;}) do stats[n].TextXAlignment = Enum.TextXAlignment.Left end
+      	for _, n in ipairs({&quot;AmmoLabel&quot;, &quot;BatteryLabel&quot;}) do stats[n].TextXAlignment = Enum.TextXAlignment.Right end
+      	local o2 = frame(stats, &quot;OxygenBar&quot;, UDim2.fromOffset(240, 10), UDim2.new(0.5, 0, 0.82, 0), rgb(20, 20, 20), 0.3, mid)
+      	frame(o2, &quot;Fill&quot;, full, UDim2.new(), rgb(120, 170, 190), 0)
+      	o2.Visible = false
+      	label(hud, &quot;Message&quot;, &quot;&quot;, UDim2.new(0.7, 0, 0, 70), UDim2.fromScale(0.5, 0.7), mid, 22)
+      
+      	local grain = gui(&quot;FilmGrain&quot;, 90)
+      	local holder = frame(grain, &quot;FilmGrain&quot;, full, UDim2.new(), nil, 1)
+      	for i = 1, 220 do
+      		local v = rng:NextInteger(60, 255)
+      		frame(holder, &quot;Grain&quot;, UDim2.fromOffset(rng:NextInteger(2, 4), rng:NextInteger(2, 4)), UDim2.fromScale(rng:NextNumber(), rng:NextNumber()), rgb(v, v, v), 0.92)
+      	end
+      
+      	local mapGui = gui(&quot;OldMapOverlay&quot;, 110)
+      	local root = frame(mapGui, &quot;Root&quot;, full, UDim2.new(), rgb(0, 0, 0), 0.35)
+      	root.Visible = false
+      	local paper = frame(root, &quot;Paper&quot;, UDim2.fromScale(0.62, 0.82), UDim2.fromScale(0.5, 0.5), rgb(186, 164, 118), 0, mid)
+      	new(&quot;UIStroke&quot;, {Color = rgb(92, 72, 44), Thickness = 4}, paper)
+      	new(&quot;UIGradient&quot;, {Rotation = 35, Color = ColorSequence.new({
+      		ColorSequenceKeypoint.new(0, rgb(215, 205, 180)), ColorSequenceKeypoint.new(0.45, rgb(255, 250, 235)),
+      		ColorSequenceKeypoint.new(0.7, rgb(220, 205, 175)), ColorSequenceKeypoint.new(1, rgb(180, 160, 130))})}, paper)
+      	for _ = 1, 14 do
+      		local s = rng:NextInteger(18, 90)
+      		local st = frame(paper, &quot;Stain&quot;, UDim2.fromOffset(s, math.floor(s * rng:NextNumber(0.6, 1))), UDim2.fromScale(rng:NextNumber(0, 0.85), rng:NextNumber(0, 0.85)), rgb(110, 78, 40), rng:NextNumber(0.75, 0.9))
+      		new(&quot;UICorner&quot;, {CornerRadius = UDim.new(1, 0)}, st)
+      	end
+      	frame(paper, &quot;FoldV&quot;, UDim2.new(0, 2, 1, 0), UDim2.fromScale(0.5, 0), rgb(110, 90, 58), 0.4)
+      	frame(paper, &quot;FoldH&quot;, UDim2.new(1, 0, 0, 2), UDim2.fromScale(0, 0.52), rgb(110, 90, 58), 0.4)
+      	local ink = rgb(55, 36, 20)
+      	label(paper, &quot;Title&quot;, &quot;СХЕМА ТУННЕЛЕЙ — КУТИ&quot;, UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 8), nil, 24, ink).TextStrokeTransparency = 1
+      	for i = 1, 3 do
+      		button(paper, &quot;Tier&quot; .. i, &quot;Ярус &quot; .. i, UDim2.new(0.18, 0, 0, 30), UDim2.new(0.2 + (i - 1) * 0.21, 0, 0, 48))
+      	end
+      	local cv = frame(paper, &quot;Canvas&quot;, UDim2.new(0.92, 0, 1, -150), UDim2.new(0.04, 0, 0, 90), rgb(0, 0, 0), 1)
+      	cv.ClipsDescendants = true
+      	label(paper, &quot;Legend&quot;, &quot;✚ — вы   ★ — настоящий выход&quot;, UDim2.new(0.6, 0, 0, 24), UDim2.new(0.04, 0, 1, -50), nil, 15, ink).TextStrokeTransparency = 1
+      	label(paper, &quot;Radio&quot;, &quot;&quot;, UDim2.new(0.6, 0, 0, 24), UDim2.new(0.04, 0, 1, -28), nil, 17, rgb(125, 30, 20)).TextStrokeTransparency = 1
+      	button(paper, &quot;Close&quot;, &quot;Закрыть [M]&quot;, UDim2.fromOffset(150, 34), UDim2.new(1, -14, 1, -12), Vector2.new(1, 1), true)
+      
+      	local wheel = gui(&quot;WallMarkWheel&quot;, 111)
+      	local wr = frame(wheel, &quot;Root&quot;, full, UDim2.new(), rgb(0, 0, 0), 0.55)
+      	wr.Visible = false
+      	label(wr, &quot;Title&quot;, &quot;Что нацарапать на стене?  [G] — отмена&quot;, UDim2.new(1, 0, 0, 30), UDim2.new(0, 0, 0.5, -170), nil, 22)
+      	for _, b in ipairs({
+      		{&quot;Arrow&quot;, &quot;➔\nСтрелка&quot;, 0, -90}, {&quot;Danger&quot;, &quot;✖\nОпасность&quot;, 110, 0},
+      		{&quot;Skull&quot;, &quot;☠\nЧереп&quot;, 0, 90}, {&quot;Checked&quot;, &quot;✔\nПроверено&quot;, -110, 0},
+      	}) do
+      		button(wr, b[1], b[2], UDim2.fromOffset(100, 80), UDim2.new(0.5, b[3], 0.5, b[4]), mid, true)
+      	end
+      
+      	local lobby = gui(&quot;LobbyUI&quot;, 80, false) -- включает LobbyManager (Часть 2)
+      	local panel = frame(lobby, &quot;Root&quot;, UDim2.fromOffset(420, 440), UDim2.new(1, -16, 0.5, 0), rgb(26, 26, 18), 0.08, Vector2.new(1, 0.5))
+      	label(panel, &quot;Title&quot;, &quot;ОТРЯДЫ&quot;, UDim2.new(1, 0, 0, 34), UDim2.new(), nil, 24)
+      	button(panel, &quot;ModePublic&quot;, &quot;Публичная&quot;, UDim2.fromOffset(128, 30), UDim2.fromOffset(10, 40))
+      	button(panel, &quot;ModeFriends&quot;, &quot;Друзья&quot;, UDim2.fromOffset(128, 30), UDim2.fromOffset(146, 40))
+      	button(panel, &quot;ModePassword&quot;, &quot;Пароль&quot;, UDim2.fromOffset(128, 30), UDim2.fromOffset(282, 40))
+      	new(&quot;TextBox&quot;, {Name = &quot;PasswordBox&quot;, PlaceholderText = &quot;4 цифры&quot;, Text = &quot;&quot;, Size = UDim2.fromOffset(190, 30), Position = UDim2.fromOffset(10, 78),
+      		BackgroundColor3 = rgb(15, 15, 10), TextColor3 = rgb(230, 220, 190), Font = Enum.Font.Code, TextSize = 20, ClearTextOnFocus = false}, panel)
+      	button(panel, &quot;SizeButton&quot;, &quot;Мест: 4&quot;, UDim2.fromOffset(200, 30), UDim2.fromOffset(210, 78))
+      	button(panel, &quot;Create&quot;, &quot;Создать отряд&quot;, UDim2.fromOffset(400, 34), UDim2.fromOffset(10, 116))
+      	local list = new(&quot;ScrollingFrame&quot;, {Name = &quot;RoomList&quot;, Size = UDim2.fromOffset(400, 220), Position = UDim2.fromOffset(10, 160),
+      		BackgroundTransparency = 0.6, BackgroundColor3 = rgb(0, 0, 0), BorderSizePixel = 0, ScrollBarThickness = 6,
+      		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new()}, panel)
+      	new(&quot;UIListLayout&quot;, {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)
+      	button(panel, &quot;Start&quot;, &quot;Начать высадку&quot;, UDim2.fromOffset(195, 36), UDim2.fromOffset(10, 390))
+      	button(panel, &quot;Leave&quot;, &quot;Выйти&quot;, UDim2.fromOffset(195, 36), UDim2.fromOffset(215, 390))
+      
+      	local ending = gui(&quot;EndingScreenUI&quot;, 120)
+      	local er = frame(ending, &quot;Root&quot;, full, UDim2.new(), rgb(0, 0, 0), 0)
+      	er.Visible = false
+      	label(er, &quot;Title&quot;, &quot;&quot;, UDim2.new(0.8, 0, 0, 60), UDim2.fromScale(0.5, 0.35), mid, 40)
+      	label(er, &quot;Description&quot;, &quot;&quot;, UDim2.new(0.6, 0, 0, 160), UDim2.fromScale(0.5, 0.52), mid, 22)
+      	button(er, &quot;Continue&quot;, &quot;В лагерь&quot;, UDim2.fromOffset(220, 44), UDim2.fromScale(0.5, 0.75), mid, true)
+      end
+      
+      ---------------------------------------------------------------- НАСТРОЙКИ И ПУСТЫЕ ОБЪЕКТЫ СКРИПТОВ
+      do
+      	SP.CameraMode = Enum.CameraMode.Classic
+      	SP.CameraMaxZoomDistance = 20
+      	SP.CameraMinZoomDistance = 0.5
+      	SP.EnableMouseLockOption = false
+      	local SPS = SP:WaitForChild(&quot;StarterPlayerScripts&quot;)
+      	local function ensure(parent, class, name)
+      		local found = parent:FindFirstChild(name)
+      		if found and found.ClassName ~= class then
+      			warn(&quot;[Сборщик] &quot; .. name .. &quot; имеет тип &quot; .. found.ClassName .. &quot;, нужен &quot; .. class)
+      		elseif not found then
+      			new(class, {Name = name}, parent)
+      		end
+      	end
+      	ensure(RS, &quot;ModuleScript&quot;, &quot;GameConfig&quot;)
+      	ensure(RS, &quot;ModuleScript&quot;, &quot;AudioConfig&quot;)
+      	ensure(RS, &quot;ModuleScript&quot;, &quot;AudioManager&quot;)
+      	ensure(RS, &quot;ModuleScript&quot;, &quot;CameraFX&quot;)
+      	ensure(SSS, &quot;ModuleScript&quot;, &quot;SoldierMorphSystem&quot;)
+      	ensure(SSS, &quot;Script&quot;, &quot;EquipmentSystem&quot;)
+      	ensure(SPS, &quot;LocalScript&quot;, &quot;FirstPersonController&quot;)
+      	ensure(SPS, &quot;LocalScript&quot;, &quot;EquipmentClient&quot;)
+      end
+      
+      CHS:SetWaypoint(&quot;Cu Chi tunnels build&quot;)
+      print(&quot;[Сборщик] Готово. Теперь вставь код в 8 созданных скриптов (см. README) и нажми Play.&quot;)
+      </string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="StarterGui" referent="RBX00000000000000000000000000000018">
+    <Properties>
+      <string name="Name">StarterGui</string>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX00000000000000000000000000000019">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="Folder" referent="RBX0000000000000000000000000000000C">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="RBX0000000000000000000000000000000A">
+        <Properties>
+          <string name="Name">FirstPersonController</string>
+          <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/FirstPersonController (LocalScript)
+      local Players = game:GetService("Players")
+      local RunService = game:GetService("RunService")
+      local UserInputService = game:GetService("UserInputService")
+      local ContextActionService = game:GetService("ContextActionService")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local Lighting = game:GetService("Lighting")
+      
+      local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+      local AudioManager = require(ReplicatedStorage:WaitForChild("AudioManager"))
+      local CameraFX = require(ReplicatedStorage:WaitForChild("CameraFX"))
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      
+      local player = Players.LocalPlayer
+      local playerGui = player:WaitForChild("PlayerGui")
+      local hud = playerGui:WaitForChild("HorrorHUD")
+      local overlays = {
+      	playerGui:WaitForChild("OldMapOverlay"),
+      	playerGui:WaitForChild("WallMarkWheel"),
+      	playerGui:WaitForChild("EndingScreenUI"),
+      }
+      
+      AudioManager.Start()
+      
+      local wantCrawl = false
+      local wasDeployed = false
+      local bobTime, bobWeight = 0, 0
+      local lastShake = CFrame.identity
+      local lastLook = nil
+      local swayX, swayY = 0, 0
+      local rigs = {} -- [character] = {alpha, phase, posed}
+      
+      ---------------------------------------------------------------- СОСТОЯНИЕ
+      local function isDeployed()
+      	return player:GetAttribute("Deployed") == true
+      end
+      
+      local function overlayOpen()
+      	for _, gui in ipairs(overlays) do
+      		local root = gui:FindFirstChild("Root")
+      		if gui.Enabled and root and root.Visible then return true end
+      	end
+      	return false
+      end
+      
+      local function getCharacter()
+      	local character = player.Character
+      	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+      	local root = character and character:FindFirstChild("HumanoidRootPart")
+      	if humanoid and root and humanoid.Health > 0 then
+      		return character, humanoid, root
+      	end
+      	return nil
+      end
+      
+      ---------------------------------------------------------------- ПОЛЗАНИЕ
+      local function canStand(character, humanoid, root)
+      	local hip = humanoid.HipHeight
+      	local height = root.Size.Y / 2 + hip
+      	if humanoid.RigType == Enum.HumanoidRigType.R6 then height += 2 end
+      	local floorY = root.Position.Y - height
+      
+      	local params = RaycastParams.new()
+      	params.FilterType = Enum.RaycastFilterType.Exclude
+      	local ignore = {}
+      	for _, other in ipairs(Players:GetPlayers()) do
+      		if other.Character then table.insert(ignore, other.Character) end
+      	end
+      	params.FilterDescendantsInstances = ignore
+      	params.RespectCanCollide = true
+      	params.IgnoreWater = true
+      
+      	for _, offset in ipairs({Vector3.zero, Vector3.new(0.9, 0, 0.6), Vector3.new(-0.9, 0, 0.6), Vector3.new(0.9, 0, -0.6), Vector3.new(-0.9, 0, -0.6)}) do
+      		local world = root.CFrame:VectorToWorldSpace(offset)
+      		local origin = Vector3.new(root.Position.X + world.X, floorY + 1.6, root.Position.Z + world.Z)
+      		if workspace:Raycast(origin, Vector3.new(0, GameConfig.StandClearance - 1.6, 0), params) then
+      			return false
+      		end
+      	end
+      	return true
+      end
+      
+      local function setCrawl(value)
+      	local character, humanoid, root = getCharacter()
+      	if not character then return end
+      	if value == wantCrawl then return end
+      	if not value and not canStand(character, humanoid, root) then
+      		return -- над головой потолок: остаёмся лёжа
+      	end
+      	wantCrawl = value
+      	local rig = rigs[character]
+      	if value and (not rig or rig.alpha < 0.01) then
+      		character:SetAttribute("BaseHipHeight", humanoid.HipHeight)
+      	end
+      	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, not value)
+      	character:SetAttribute("Crawling", value)
+      	Remotes.CrawlState:FireServer(value)
+      end
+      
+      ContextActionService:BindAction("Crawl", function(_, state)
+      	if state == Enum.UserInputState.Begin and isDeployed() and not overlayOpen() then
+      		setCrawl(not wantCrawl)
+      	end
+      	return Enum.ContextActionResult.Pass
+      end, true, Enum.KeyCode.C, Enum.KeyCode.LeftControl, Enum.KeyCode.ButtonB)
+      ContextActionService:SetTitle("Crawl", "Ползти")
+      
+      ---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ
+      -- rotation задаётся в пространстве родительской части, поэтому одинаково работает на R6 и R15
+      local function jointPose(motor, rotation, offset)
+      	local c0 = motor.C0.Rotation
+      	return c0:Inverse() * CFrame.new(offset or Vector3.zero) * rotation * c0
+      end
+      
+      -- Новые R15-аватары используют AnimationConstraint вместо Motor6D (Avatar Joint Upgrade).
+      -- У обоих есть Transform и читаемый C0, поэтому дальше код общий.
+      local function getMotors(character)
+      	local motors = {}
+      	for _, d in ipairs(character:GetDescendants()) do
+      		if d:IsA("Motor6D") or d:IsA("AnimationConstraint") then motors[d.Name] = d end
+      	end
+      	return motors
+      end
+      
+      local CRAWL_JOINTS = {"Root", "RootJoint", "Neck", "RightShoulder", "LeftShoulder", "Right Shoulder", "Left Shoulder",
+      	"RightElbow", "LeftElbow", "RightHip", "LeftHip", "Right Hip", "Left Hip", "RightKnee", "LeftKnee"}
+      
+      local function animateCrawl(motors, alpha, phase, isLocal)
+      	local rx = CFrame.Angles
+      	local function set(name, rotation, offset)
+      		local motor = motors[name]
+      		if motor then
+      			motor.Transform = motor.Transform:Lerp(jointPose(motor, rotation, offset), alpha)
+      		end
+      	end
+      	local s = math.sin(phase)
+      	local rootOffset = Vector3.new(0, -0.3, isLocal and 0.7 or 0.3)
+      	local tilt = rx(math.rad(-75), 0, math.sin(phase) * 0.08)
+      	set("Root", tilt, rootOffset)
+      	set("RootJoint", tilt, rootOffset)
+      	set("Neck", rx(math.rad(65), 0, 0))
+      	for _, side in ipairs({{"Right", 1}, {"Left", -1}}) do
+      		local name, sign = side[1], side[2]
+      		local arm = rx(math.rad(148) + s * sign * 0.45, 0, sign * 0.25)
+      		set(name .. "Shoulder", arm)
+      		set(name .. " Shoulder", arm)
+      		set(name .. "Elbow", rx(math.rad(30) - s * sign * 0.3, 0, 0))
+      		local leg = rx(math.rad(8) - s * sign * 0.35, 0, sign * 0.2)
+      		set(name .. "Hip", leg)
+      		set(name .. " Hip", leg)
+      		set(name .. "Knee", rx(-math.max(0, s * sign) * 0.7, 0, 0))
+      	end
+      end
+      
+      -- PreSimulation выполняется после Animator, поэтому Transform не перетирается
+      RunService.PreSimulation:Connect(function(dt)
+      	for _, other in ipairs(Players:GetPlayers()) do
+      		local character = other.Character
+      		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+      		local root = character and character:FindFirstChild("HumanoidRootPart")
+      		if not (humanoid and root) or humanoid.Health <= 0 then continue end
+      
+      		local rig = rigs[character]
+      		if not rig then
+      			rig = {alpha = 0, phase = 0, posed = false}
+      			rigs[character] = rig
+      		end
+      		local isLocal = other == player
+      		local crawling
+      		if isLocal then
+      			crawling = wantCrawl
+      		else
+      			crawling = character:GetAttribute("Crawling") == true
+      		end
+      		rig.alpha += ((crawling and 1 or 0) - rig.alpha) * math.min(1, dt * 9)
+      		if rig.alpha < 0.01 and not crawling then rig.alpha = 0 end
+      
+      		local velocity = root.AssemblyLinearVelocity
+      		rig.phase += dt * Vector3.new(velocity.X, 0, velocity.Z).Magnitude * 1.5
+      
+      		local r15 = humanoid.RigType == Enum.HumanoidRigType.R15
+      		if isLocal then
+      			local base = character:GetAttribute("BaseHipHeight")
+      			if base and (rig.alpha > 0 or rig.posed) then
+      				local low = r15 and GameConfig.CrawlHipHeightR15 or GameConfig.CrawlHipHeightR6
+      				humanoid.HipHeight = base + (low - base) * rig.alpha
+      			end
+      			if rig.alpha > 0.05 then
+      				-- Humanoid каждый кадр включает коллизию обратно, поэтому выключаем перед физикой
+      				for _, name in ipairs({"Head", "UpperTorso", "LowerTorso", "Torso"}) do
+      					local bodyPart = character:FindFirstChild(name)
+      					if bodyPart then bodyPart.CanCollide = false end
+      				end
+      			end
+      		end
+      
+      		-- рука с оружием/мелом следует за взглядом
+      		local tool = character:FindFirstChildOfClass("Tool")
+      		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5
+      		if not (aiming or rig.alpha > 0 or rig.posed) then continue end
+      		local motors = getMotors(character)
+      		if aiming then
+      			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
+      			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
+      			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
+      			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
+      			if motors.RightElbow then motors.RightElbow.Transform = CFrame.identity end
+      			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
+      		end
+      
+      		if rig.alpha > 0 then
+      			animateCrawl(motors, rig.alpha, rig.phase, isLocal)
+      			rig.posed = true
+      		elseif rig.posed then
+      			rig.posed = false
+      			for _, name in ipairs(CRAWL_JOINTS) do
+      				if motors[name] then motors[name].Transform = CFrame.identity end
+      			end
+      		end
+      	end
+      	for character in pairs(rigs) do
+      		if not character.Parent then rigs[character] = nil end
+      	end
+      end)
+      
+      ---------------------------------------------------------------- РЕЖИМ КАМЕРЫ
+      local function applyCameraMode()
+      	if isDeployed() then
+      		player.CameraMaxZoomDistance = 0.5
+      		player.CameraMinZoomDistance = 0.5
+      		player.CameraMode = Enum.CameraMode.LockFirstPerson
+      	else
+      		player.CameraMode = Enum.CameraMode.Classic
+      		player.CameraMaxZoomDistance = 20
+      		player.CameraMinZoomDistance = 0.5
+      		task.defer(function()
+      			-- отодвигаем камеру после первого лица
+      			if isDeployed() then return end
+      			player.CameraMinZoomDistance = 12
+      			task.wait(0.2)
+      			if not isDeployed() then player.CameraMinZoomDistance = 0.5 end
+      		end)
+      		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+      		UserInputService.MouseIconEnabled = true
+      		local _, humanoid = getCharacter()
+      		if humanoid then
+      			humanoid.CameraOffset = Vector3.zero
+      			humanoid.WalkSpeed = 16
+      		end
+      	end
+      end
+      player:GetAttributeChangedSignal("Deployed"):Connect(applyCameraMode)
+      
+      player.CharacterAdded:Connect(function()
+      	wantCrawl = false
+      	applyCameraMode()
+      end)
+      applyCameraMode()
+      
+      ---------------------------------------------------------------- ОКРУЖЕНИЕ (локально)
+      local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+      local surface = {Ambient = Lighting.Ambient, Outdoor = Lighting.OutdoorAmbient, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd}
+      local wasUnderground = false
+      local function updateEnvironment()
+      	local underground = workspace.CurrentCamera.CFrame.Position.Y < GameConfig.TunnelDepth
+      	if underground == wasUnderground then return end
+      	wasUnderground = underground
+      	if underground then
+      		if atmosphere then atmosphere.Parent = nil end -- с Atmosphere свойства FogEnd не действуют
+      		Lighting.Ambient = Color3.fromRGB(3, 3, 3)
+      		Lighting.OutdoorAmbient = Color3.new(0, 0, 0)
+      		Lighting.FogColor = Color3.new(0, 0, 0)
+      		Lighting.FogStart = GameConfig.TunnelFogStart
+      		Lighting.FogEnd = GameConfig.TunnelFogEnd
+      	else
+      		if atmosphere then atmosphere.Parent = Lighting end
+      		Lighting.Ambient = surface.Ambient
+      		Lighting.OutdoorAmbient = surface.Outdoor
+      		Lighting.FogStart = surface.FogStart
+      		Lighting.FogEnd = surface.FogEnd
+      	end
+      end
+      
+      ---------------------------------------------------------------- КАДР
+      local LIMB_WORDS = {"Arm", "Hand", "Leg", "Foot", "Torso"}
+      
+      local function updateTransparency(character)
+      	for _, d in ipairs(character:GetDescendants()) do
+      		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
+      		local hidden = d.Name == "Head" or d:GetAttribute("HideInFirstPerson") == true
+      			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil
+      		if hidden then
+      			d.LocalTransparencyModifier = 1
+      		elseif d:FindFirstAncestorWhichIsA("Tool") or d:GetAttribute("Gear") then
+      			d.LocalTransparencyModifier = 0
+      		else
+      			for _, word in ipairs(LIMB_WORDS) do
+      				if string.find(d.Name, word) then
+      					d.LocalTransparencyModifier = 0
+      					break
+      				end
+      			end
+      		end
+      	end
+      end
+      
+      -- убираем тряску прошлого кадра, чтобы она не накапливалась
+      RunService:BindToRenderStep("HorrorUndoShake", Enum.RenderPriority.Camera.Value - 1, function()
+      	local camera = workspace.CurrentCamera
+      	if camera.CameraType ~= Enum.CameraType.Scriptable then
+      		camera.CFrame = camera.CFrame * lastShake:Inverse()
+      	end
+      	lastShake = CFrame.identity
+      end)
+      
+      RunService:BindToRenderStep("HorrorFirstPerson", Enum.RenderPriority.Camera.Value + 1, function(dt)
+      	local camera = workspace.CurrentCamera
+      	local deployed = isDeployed()
+      	local open = overlayOpen()
+      	local character, humanoid, root = getCharacter()
+      	updateEnvironment()
+      
+      	local crosshair = hud:FindFirstChild("Crosshair")
+      	if crosshair then crosshair.Visible = deployed and not open and character ~= nil end
+      
+      	if not deployed then
+      		if wasDeployed then
+      			wasDeployed = false
+      			wantCrawl = false
+      		end
+      		return
+      	end
+      	wasDeployed = true
+      
+      	if open or not character then
+      		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+      		UserInputService.MouseIconEnabled = true
+      	else
+      		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+      		UserInputService.MouseIconEnabled = false
+      	end
+      	if not character then return end
+      
+      	updateTransparency(character)
+      
+      	local multiplier = player:GetAttribute("SpeedMultiplier") or 1
+      	humanoid.WalkSpeed = (wantCrawl and GameConfig.CrawlSpeed or GameConfig.WalkSpeed) * multiplier
+      
+      	local velocity = root.AssemblyLinearVelocity
+      	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+      	local moving = speed > 1 and humanoid.FloorMaterial ~= Enum.Material.Air
+      	bobWeight += ((moving and 1 or 0) - bobWeight) * math.min(1, dt * 8)
+      	bobTime += dt * math.max(speed, 0) * 0.75
+      	local amplitude = (wantCrawl and 0.09 or 0.12) * bobWeight
+      	local bob = Vector3.new(math.cos(bobTime) * amplitude * 0.6, -math.abs(math.sin(bobTime)) * amplitude, 0)
+      
+      	local rig = rigs[character]
+      	local alpha = rig and rig.alpha or 0
+      	local target = Vector3.new(0, GameConfig.CrawlCameraOffsetY * alpha, GameConfig.CameraForward) + bob
+      	humanoid.CameraOffset = humanoid.CameraOffset:Lerp(target, math.min(1, dt * 14))
+      
+      	if camera.CameraType ~= Enum.CameraType.Scriptable then
+      		local look = camera.CFrame.LookVector
+      		if lastLook then
+      			local yawDelta = math.clamp(lastLook:Cross(look).Y, -0.2, 0.2)
+      			swayX += (math.clamp(-yawDelta * 2.5, -0.18, 0.18) - swayX) * math.min(1, dt * 7)
+      			swayY = math.sin(bobTime) * 0.025 * bobWeight
+      		end
+      		lastLook = look
+      		camera.CFrame = camera.CFrame * CFrame.Angles(CameraFX.ConsumeRecoil(dt), 0, 0)
+      		lastShake = CameraFX.GetShake()
+      		camera.CFrame = camera.CFrame * lastShake
+      	end
+      end)
+      
+      Remotes:WaitForChild("CameraShake").OnClientEvent:Connect(function(intensity, duration)
+      	CameraFX.Shake(intensity, duration)
+      end)
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX0000000000000000000000000000000B">
+        <Properties>
+          <string name="Name">EquipmentClient</string>
+          <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/EquipmentClient (LocalScript)
+      local Players = game:GetService("Players")
+      local RunService = game:GetService("RunService")
+      local UserInputService = game:GetService("UserInputService")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local TweenService = game:GetService("TweenService")
+      local ProximityPromptService = game:GetService("ProximityPromptService")
+      local Debris = game:GetService("Debris")
+      
+      local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+      local AudioManager = require(ReplicatedStorage:WaitForChild("AudioManager"))
+      local CameraFX = require(ReplicatedStorage:WaitForChild("CameraFX"))
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      
+      local player = Players.LocalPlayer
+      local playerGui = player:WaitForChild("PlayerGui")
+      local hud = playerGui:WaitForChild("HorrorHUD")
+      local stats = hud:WaitForChild("Stats")
+      local mapRoot = playerGui:WaitForChild("OldMapOverlay"):WaitForChild("Root")
+      local paper = mapRoot:WaitForChild("Paper")
+      local canvas = paper:WaitForChild("Canvas")
+      local wheelRoot = playerGui:WaitForChild("WallMarkWheel"):WaitForChild("Root")
+      local grain = playerGui:WaitForChild("FilmGrain"):WaitForChild("FilmGrain")
+      
+      local function deployed()
+      	return player:GetAttribute("Deployed") == true
+      end
+      
+      local function livingCharacter()
+      	local character = player.Character
+      	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+      	if humanoid and humanoid.Health > 0 then return character, humanoid end
+      	return nil
+      end
+      
+      ---------------------------------------------------------------- СООБЩЕНИЯ И УРОН
+      local messageId = 0
+      local function showMessage(text)
+      	messageId += 1
+      	local id = messageId
+      	hud.Message.Text = text
+      	task.delay(4, function()
+      		if id == messageId then hud.Message.Text = "" end
+      	end)
+      end
+      Remotes.Notify.OnClientEvent:Connect(showMessage)
+      
+      local function watchDamage(character)
+      	local humanoid = character:WaitForChild("Humanoid", 10)
+      	if not humanoid then return end
+      	local last = humanoid.Health
+      	humanoid.HealthChanged:Connect(function(health)
+      		if health < last and deployed() then
+      			hud.DamageFlash.BackgroundTransparency = 0.45
+      			TweenService:Create(hud.DamageFlash, TweenInfo.new(0.8), {BackgroundTransparency = 1}):Play()
+      			CameraFX.Shake(math.clamp((last - health) / 8, 1, 5), 0.4)
+      		end
+      		last = health
+      	end)
+      end
+      player.CharacterAdded:Connect(watchDamage)
+      if player.Character then task.spawn(watchDamage, player.Character) end
+      
+      ---------------------------------------------------------------- ПИСТОЛЕТ
+      local nextShot = 0
+      local function shoot()
+      	if not deployed() or mapRoot.Visible or wheelRoot.Visible or os.clock() < nextShot then return end
+      	nextShot = os.clock() + GameConfig.PistolCooldown
+      	if (player:GetAttribute("Ammo") or 0) <= 0 then
+      		AudioManager.Play("PistolEmpty")
+      		showMessage("Щёлк. Патронов нет.")
+      		return
+      	end
+      	local camera = workspace.CurrentCamera
+      	Remotes.PistolFire:FireServer(camera.CFrame.Position, camera.CFrame.LookVector)
+      	AudioManager.Play("PistolShot")
+      	CameraFX.Recoil(3.5)
+      	CameraFX.Shake(2, 0.18)
+      end
+      
+      Remotes.PistolFX.OnClientEvent:Connect(function(shooter, muzzle, hitPosition, didHit)
+      	local function spot(position)
+      		local p = Instance.new("Part")
+      		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+      		p.Transparency = 1
+      		p.Size = Vector3.one * 0.2
+      		p.Position = position
+      		p.Parent = workspace.CurrentCamera
+      		Debris:AddItem(p, 1.5)
+      		return p
+      	end
+      	local function smoke(parent, count, size)
+      		local emitter = Instance.new("ParticleEmitter")
+      		emitter.Color = ColorSequence.new(Color3.fromRGB(140, 135, 125))
+      		emitter.Size = NumberSequence.new(size, size * 3)
+      		emitter.Transparency = NumberSequence.new(0.6, 1)
+      		emitter.Lifetime = NumberRange.new(0.5, 1)
+      		emitter.Speed = NumberRange.new(0.5, 2)
+      		emitter.SpreadAngle = Vector2.new(40, 40)
+      		emitter.LightInfluence = 1
+      		emitter.Enabled = false
+      		emitter.Parent = parent
+      		emitter:Emit(count)
+      	end
+      	local flash = spot(muzzle)
+      	local light = Instance.new("PointLight")
+      	light.Color = Color3.fromRGB(255, 190, 100)
+      	light.Range = 22
+      	light.Brightness = 5
+      	light.Parent = flash
+      	task.delay(0.07, function() light:Destroy() end)
+      	smoke(flash, 6, 0.25)
+      	if didHit then smoke(spot(hitPosition), 5, 0.3) end
+      	if shooter ~= player then AudioManager.Play("PistolShot", muzzle) end
+      end)
+      
+      local function hookTool(tool)
+      	if not tool:IsA("Tool") or tool:GetAttribute("Hooked") then return end
+      	tool:SetAttribute("Hooked", true)
+      	tool.Activated:Connect(function()
+      		if tool.Name == "Pistol" then
+      			shoot()
+      		elseif tool.Name == "Flashlight" then
+      			Remotes.FlashlightToggle:FireServer()
+      		elseif tool.Name == "Chalk" and deployed() and not mapRoot.Visible then
+      			wheelRoot.Visible = true
+      		end
+      	end)
+      end
+      local function hookCharacter(character)
+      	-- свою кнопку "Перевязать" себе не показываем
+      	local function hideOwnPrompt(d)
+      		if d.Name == "HealPrompt" and d:IsA("ProximityPrompt") then d.Enabled = false end
+      	end
+      	character.DescendantAdded:Connect(hideOwnPrompt)
+      	for _, d in ipairs(character:GetDescendants()) do hideOwnPrompt(d) end
+      	character.ChildAdded:Connect(hookTool)
+      	for _, child in ipairs(character:GetChildren()) do hookTool(child) end
+      end
+      player.CharacterAdded:Connect(function(character)
+      	mapRoot.Visible = false
+      	wheelRoot.Visible = false
+      	hookCharacter(character)
+      end)
+      if player.Character then hookCharacter(player.Character) end
+      
+      ---------------------------------------------------------------- КОЛЕСО МЕТОК
+      for _, name in ipairs({"Arrow", "Danger", "Skull", "Checked"}) do
+      	wheelRoot:WaitForChild(name).Activated:Connect(function()
+      		wheelRoot.Visible = false
+      		local camera = workspace.CurrentCamera
+      		Remotes.PlaceMark:FireServer(name, camera.CFrame.Position, camera.CFrame.LookVector)
+      	end)
+      end
+      
+      ---------------------------------------------------------------- КАРТА
+      local mapData = nil
+      local tier = 1
+      local meMarker, markerTransform = nil, nil
+      
+      local function ink(parent, size, position, color, transparency)
+      	local f = Instance.new("Frame")
+      	f.AnchorPoint = Vector2.new(0.5, 0.5)
+      	f.Size = size
+      	f.Position = position
+      	f.BackgroundColor3 = color
+      	f.BackgroundTransparency = transparency or 0
+      	f.BorderSizePixel = 0
+      	f.Parent = parent
+      	return f
+      end
+      
+      local function inkText(text, position, color, size)
+      	local t = Instance.new("TextLabel")
+      	t.AnchorPoint = Vector2.new(0.5, 0.5)
+      	t.Position = position
+      	t.Size = UDim2.fromOffset(150, size + 4)
+      	t.BackgroundTransparency = 1
+      	t.Font = Enum.Font.PermanentMarker
+      	t.TextSize = size
+      	t.TextColor3 = color
+      	t.Text = text
+      	t.ZIndex = 3
+      	t.Parent = canvas
+      	return t
+      end
+      
+      local ROOM_NAMES = {
+      	Room_HQ = "Штаб", Room_Warehouse = "Склад", Room_Medbay = "Медпункт", Room_Torture = "Допросная",
+      	Room_DeepSector = "Глубокий сектор", Gate = "Затвор", Shaft = "Спуск",
+      }
+      
+      local function drawMap()
+      	canvas:ClearAllChildren()
+      	meMarker, markerTransform = nil, nil
+      	for i = 1, 3 do
+      		paper["Tier" .. i].BackgroundColor3 = i == tier and Color3.fromRGB(125, 40, 28) or Color3.fromRGB(52, 46, 32)
+      	end
+      	if not mapData then return end
+      	local list = {}
+      	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+      	for _, m in ipairs(mapData.modules) do
+      		if m.tier == tier then
+      			table.insert(list, m)
+      			minX, maxX = math.min(minX, m.x - m.w / 2), math.max(maxX, m.x + m.w / 2)
+      			minZ, maxZ = math.min(minZ, m.z - m.d / 2), math.max(maxZ, m.z + m.d / 2)
+      		end
+      	end
+      	if #list == 0 then
+      		inkText("Не разведано", UDim2.fromScale(0.5, 0.5), Color3.fromRGB(55, 36, 20), 24)
+      		return
+      	end
+      	local view = canvas.AbsoluteSize
+      	local scale = math.min(view.X / (maxX - minX + 12), view.Y / (maxZ - minZ + 12), 6)
+      	local cx, cz = (minX + maxX) / 2, (minZ + maxZ) / 2
+      	markerTransform = function(x, z)
+      		return UDim2.new(0.5, (x - cx) * scale, 0.5, (z - cz) * scale)
+      	end
+      	for _, m in ipairs(list) do
+      		local color = Color3.fromRGB(70, 48, 28)
+      		if m.kind == "Flooded" or m.kind == "Submerged" then
+      			color = Color3.fromRGB(56, 72, 80)
+      		elseif string.sub(m.kind, 1, 4) == "Room" or m.kind == "SecretAltarRoom" then
+      			color = Color3.fromRGB(100, 68, 36)
+      		end
+      		-- потайной алтарь на карте не отмечен
+      		if m.kind ~= "SecretAltarRoom" then
+      			local rect = ink(canvas, UDim2.fromOffset(math.max(3, m.w * scale - 1), math.max(3, m.d * scale - 1)), markerTransform(m.x, m.z), color, 0.15)
+      			local stroke = Instance.new("UIStroke")
+      			stroke.Color = Color3.fromRGB(45, 28, 14)
+      			stroke.Thickness = 1
+      			stroke.Parent = rect
+      			if ROOM_NAMES[m.kind] then
+      				inkText(ROOM_NAMES[m.kind], markerTransform(m.x, m.z), Color3.fromRGB(235, 220, 185), 13)
+      			end
+      			if m.kind == "Exit_True" then
+      				inkText("★ ВЫХОД", markerTransform(m.x, m.z), Color3.fromRGB(160, 25, 15), 22)
+      			end
+      		end
+      	end
+      	meMarker = inkText("✚", UDim2.fromScale(0.5, 0.5), Color3.fromRGB(170, 25, 15), 22)
+      end
+      
+      Remotes.MapData.OnClientEvent:Connect(function(data)
+      	mapData = data
+      	task.wait() -- ждём расчёта AbsoluteSize
+      	if mapRoot.Visible then drawMap() end
+      end)
+      
+      local function currentTier()
+      	local y = workspace.CurrentCamera.CFrame.Position.Y
+      	if y > -45 then return 1 elseif y > -85 then return 2 end
+      	return 3
+      end
+      
+      local function toggleMap()
+      	if mapRoot.Visible then
+      		mapRoot.Visible = false
+      		return
+      	end
+      	if not player:GetAttribute("HasMap") then
+      		showMessage("Карты нет. Говорят, она в штабе...")
+      		return
+      	end
+      	wheelRoot.Visible = false
+      	tier = currentTier()
+      	mapRoot.Visible = true
+      	AudioManager.Play("MapPaper")
+      	drawMap()
+      	Remotes.MapData:FireServer()
+      end
+      
+      paper:WaitForChild("Close").Activated:Connect(function() mapRoot.Visible = false end)
+      for i = 1, 3 do
+      	paper:WaitForChild("Tier" .. i).Activated:Connect(function()
+      		tier = i
+      		drawMap()
+      	end)
+      end
+      
+      ---------------------------------------------------------------- КЛАВИШИ
+      UserInputService.InputBegan:Connect(function(input, processed)
+      	if processed or not deployed() or not livingCharacter() then return end
+      	local key = input.KeyCode
+      	if key == Enum.KeyCode.F then
+      		Remotes.FlashlightToggle:FireServer()
+      	elseif key == Enum.KeyCode.G then
+      		if not mapRoot.Visible then wheelRoot.Visible = not wheelRoot.Visible end
+      	elseif key == Enum.KeyCode.M then
+      		toggleMap()
+      	elseif key == Enum.KeyCode.H then
+      		Remotes.Heal:FireServer()
+      	end
+      end)
+      
+      -- медик держит кнопку перевязки меньше
+      ProximityPromptService.PromptShown:Connect(function(prompt)
+      	if prompt:GetAttribute("ItemId") == "HealAlly" then
+      		prompt.HoldDuration = player:GetAttribute("Role") == 2 and GameConfig.MedicAllyHealTime or GameConfig.AllyHealTime
+      	end
+      end)
+      
+      ---------------------------------------------------------------- ЛУЧ ФОНАРЯ (у себя светит из камеры)
+      local beamPart, beam, spill
+      local function ensureBeam()
+      	if beamPart and beamPart.Parent then return end
+      	beamPart = Instance.new("Part")
+      	beamPart.Name = "FlashBeam"
+      	beamPart.Anchored, beamPart.CanCollide, beamPart.CanTouch, beamPart.CanQuery = true, false, false, false
+      	beamPart.Transparency = 1
+      	beamPart.Size = Vector3.one * 0.2
+      	beamPart.Parent = workspace.CurrentCamera
+      	beam = Instance.new("SpotLight")
+      	beam.Face = Enum.NormalId.Front
+      	beam.Angle = 55
+      	beam.Range = 52
+      	beam.Color = Color3.fromRGB(255, 236, 190)
+      	beam.Shadows = true
+      	beam.Parent = beamPart
+      	spill = Instance.new("PointLight")
+      	spill.Range = 9
+      	spill.Color = Color3.fromRGB(255, 225, 170)
+      	spill.Parent = beamPart
+      end
+      
+      local grainTimer = 0
+      local grainParts = grain:GetChildren()
+      
+      RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value + 2, function(dt)
+      	ensureBeam()
+      	local camera = workspace.CurrentCamera
+      	local character, humanoid = livingCharacter()
+      	local active = deployed() and character ~= nil
+      
+      	grainTimer += dt
+      	if grainTimer > 1 / 18 then
+      		grainTimer = 0
+      		for _ = 1, 70 do
+      			local speck = grainParts[math.random(#grainParts)]
+      			speck.Position = UDim2.fromScale(math.random(), math.random())
+      		end
+      	end
+      
+      	local on = active and player:GetAttribute("FlashOn") == true
+      	local battery = player:GetAttribute("Battery") or 0
+      	local power = 1
+      	if on then
+      		local flickerUntil = workspace:GetAttribute("FlickerUntil") -- приближение монстра (Часть 2)
+      		if flickerUntil and workspace:GetServerTimeNow() < flickerUntil then
+      			power = math.noise(os.clock() * 18, 0) > 0 and 1 or 0.08
+      		elseif battery < GameConfig.BatteryLowPercent then
+      			local weak = 0.35 + 0.65 * battery / GameConfig.BatteryLowPercent
+      			power = math.noise(os.clock() * 9, 3) > -0.12 and weak or 0.05
+      		end
+      	end
+      	beamPart.CFrame = camera.CFrame * CFrame.new(0.5, -0.45, -0.3)
+      	beam.Enabled = on
+      	spill.Enabled = on
+      	beam.Brightness = 3.2 * power
+      	spill.Brightness = 0.35 * power
+      
+      	-- свой нагрудный свет гасим локально, чтобы не было двойного пятна
+      	if character then
+      		local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+      		local attachment = torso and torso:FindFirstChild("FlashAttachment")
+      		local chest = attachment and attachment:FindFirstChild("ChestLight")
+      		if chest then chest.Enabled = false end
+      	end
+      
+      	stats.Visible = active
+      	if not active then
+      		mapRoot.Visible = false
+      		wheelRoot.Visible = false
+      		return
+      	end
+      
+      	local role = GameConfig.Roles[player:GetAttribute("Role") or 1]
+      	stats.RoleLabel.Text = role.Title
+      	local status = ""
+      	if player:GetAttribute("Bleeding") then status ..= "  КРОВОТЕЧЕНИЕ" end
+      	if player:GetAttribute("Poisoned") then status ..= "  ЯД" end
+      	stats.HealthLabel.Text = "Здоровье: " .. math.ceil(humanoid.Health) .. status
+      	stats.AmmoLabel.Text = "M1911: " .. (player:GetAttribute("Ammo") or 0)
+      	stats.BatteryLabel.Text = "Фонарь: " .. math.ceil(battery) .. "%" .. (on and " ●" or " ○")
+      
+      	if mapRoot.Visible then
+      		local position = camera.CFrame.Position
+      		if meMarker and markerTransform then
+      			meMarker.Visible = tier == currentTier()
+      			meMarker.Position = markerTransform(position.X, position.Z)
+      		end
+      		-- радист ловит пеленг на ближайшую цель
+      		local text = ""
+      		if player:GetAttribute("Role") == 3 and mapData then
+      			local nearest, best = nil, math.huge
+      			for _, o in ipairs(mapData.objectives) do
+      				local distance = (o.position - position).Magnitude
+      				if distance < best then nearest, best = o, distance end
+      			end
+      			if nearest then
+      				local offset = nearest.position - position
+      				local arrows = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"}
+      				local bearing = math.atan2(offset.X, -offset.Z) -- 0 = север карты
+      				local index = math.floor((bearing / (math.pi / 4)) + 0.5) % 8 + 1
+      				local level = offset.Y < -15 and ", ниже" or (offset.Y > 15 and ", выше" or "")
+      				text = "PRC-25: " .. nearest.name .. " " .. arrows[index] .. " ~" .. math.floor(best) .. level
+      			end
+      		end
+      		paper.Radio.Text = text
+      	end
+      end)
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Lighting" referent="RBX0000000000000000000000000000001A">
+    <Properties>
+      <string name="Name">Lighting</string>
+    </Properties>
+  </Item>
+</roblox>
