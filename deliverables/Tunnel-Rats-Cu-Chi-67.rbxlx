@@ -46440,7 +46440,7 @@ local TRANSLATIONS: { [string]: { string } } = {
 	qualityHelp = { "Low favors performance; High adds blur and depth of field.", "Низкое качество экономит ресурсы; высокое добавляет blur и глубину резкости.", "Baja prioriza el rendimiento; Alta añade desenfoque y profundidad de campo.", "Faible privilégie les performances ; Élevée ajoute flou et profondeur de champ.", "Niedrig spart Leistung; Hoch fügt Unschärfe und Tiefenschärfe hinzu.", "Baixa prioriza o desempenho; Alta adiciona desfoque e profundidad de campo." },
 	settingsHelp = { "Opens settings. Press P to toggle this panel.", "Открывает настройки. Нажмите P, чтобы открыть или закрыть панель.", "Abre los ajustes. Pulsa P para mostrar u ocultar este panel.", "Ouvre les paramètres. Appuyez sur P pour afficher ou masquer ce panneau.", "Öffnet die Einstellungen. Drücke P zum Ein- oder Ausblenden.", "Abre as configurações. Pressione P para mostrar ou ocultar este painel." },
 	settingsFooterHelp = { "Save stores your profile; Defaults restores defaults; Language changes UI text; Close returns to the menu.", "Сохранить сохраняет профиль; По умолчанию восстанавливает значения; Язык меняет текст интерфейса; Закрыть возвращает в меню.", "Guardar guarda tu perfil; Predeterminados restaura valores; Idioma cambia el texto; Cerrar vuelve al menú.", "Enregistrer enregistre votre profil ; Défaut restaure les valeurs ; Langue change le texte ; Fermer retourne au menu.", "Speichern speichert dein Profil; Standard stellt Werte wieder her; Sprache ändert UI-Text; Schließen kehrt zum Menü zurück.", "Salvar guarda seu perfil; Padrões restaura valores; Idioma altera o texto; Fechar volta ao menu." },
-	lobbyControlsHelp = { "Move the cursor to click. Hold right mouse to turn. C: prone. P: settings.", "Двигайте курсор для кнопок. Удерживайте правую кнопку мыши для поворота. C: ползти. P: настройки.", "Mueve el cursor para hacer clic. Mantén el botón derecho para girar. C: gateo. P: ajustes.", "Déplacez la souris pour cliquer. Maintenez le bouton droit pour tourner. C : ramper. P : paramètres.", "Bewege den Cursor für Klicks. Halte die rechte Maustaste zum Drehen. C: Kriechen. P: Einstellungen.", "Mova o cursor para clicar. Segure o botão direito para girar. C: rastrejar. P: configurações." },
+	lobbyControlsHelp = { "Move the mouse to look; the cursor stays free for buttons. C: prone. P: settings.", "Двигайте мышь для поворота камеры; курсор остаётся свободным для кнопок. C: ползти. P: настройки.", "Mueve el ratón para girar; el cursor permanece libre para los botones. C: gateo. P: ajustes.", "Déplacez la souris pour tourner ; le curseur reste libre pour les boutons. C : ramper. P : paramètres.", "Bewege die Maus zum Drehen; der Cursor bleibt für Buttons frei. C: Kriechen. P: Einstellungen.", "Mova o mouse para girar; o cursor permanece livre para os botões. C: rastejar. P: configurações." },
 	on = { "On", "Вкл", "Activado", "Activé", "An", "Ligado" },
 	off = { "Off", "Выкл", "Desactivado", "Désactivé", "Aus", "Desligado" },
 	notReady = { "NOT READY", "НЕ ГОТОВ", "NO LISTO", "PAS PRÊT", "NICHT BEREIT", "NÃO PRONTO" },
@@ -59853,7 +59853,7 @@ local ammoHUDUntil = 0
 local lastObjectiveText: string? = nil
 local lastQuestSignature: string? = nil
 local lastPistolEquipped = false
-local lobbyLookDragging = false
+local lastMouseLocation: Vector2? = nil
 
 local function playerGui(): PlayerGui
 	return player:WaitForChild("PlayerGui")
@@ -59917,7 +59917,10 @@ local function applyVisualSettings(incoming: any)
 		depth.Enabled = settings.Quality == "High"
 	end
 	player.CameraFieldOfView = settings.FieldOfView
-	UserInputService.MouseDeltaSensitivity = settings.MouseSensitivity
+	-- Camera look below uses raw screen-position deltas and applies the
+	-- player's setting exactly once.  Do not scale the same delta a second
+	-- time through MouseDeltaSensitivity.
+	UserInputService.MouseDeltaSensitivity = 1
 	if Workspace.CurrentCamera then
 		Workspace.CurrentCamera.FieldOfView = settings.FieldOfView
 	end
@@ -59934,18 +59937,11 @@ local function isEndingVisible(): boolean
 end
 
 local function setMouseMode()
-	-- Keep the native cursor free in every state, as in the approved cursor/HUD
-	-- behavior.  The lobby additionally uses right-drag for camera turning so
-	-- ordinary cursor movement remains available for GUI and SurfaceGui buttons.
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	local menuOpen = (ui and ui.IsSettingsOpen()) == true
-		or (ui and not ui.IsLanguageChosen()) == true
-		or focusedTextBox() or isEndingVisible() or mapOpen or markOpen
+	-- Keep the native cursor free in every state.  Camera look is driven by
+	-- screen-position deltas in updateMouseLook, so it does not depend on a
+	-- locked pointer or on a right-button drag.
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	UserInputService.MouseIconEnabled = true
-	if state ~= "Lobby" or menuOpen then
-		lobbyLookDragging = false
-	end
 end
 
 local function revealHUDDetails(seconds: number)
@@ -60165,6 +60161,7 @@ end
 
 local function setupCharacter(character: Model)
 	currentCharacter = character
+	lastMouseLocation = nil
 	headPartTransparency = {}
 	headDecalVisibility = {}
 	setFirstPersonHeadHidden(character, true)
@@ -60606,6 +60603,89 @@ local function clearTransientVisuals()
 	end
 end
 
+local function guiObjectIsVisible(object: Instance): boolean
+	local current: Instance? = object
+	while current do
+		if current:IsA("ScreenGui") and current.Enabled == false then
+			return false
+		end
+		if current:IsA("GuiObject") and current.Visible == false then
+			return false
+		end
+		current = current.Parent
+	end
+	return true
+end
+
+local function pointerOverInteractiveGui(): boolean
+	-- GetMouseDelta is not reliable with MouseBehavior.Default on every
+	-- Studio version.  Absolute mouse location is available with a free
+	-- cursor; use it only to avoid turning while the pointer is on a button.
+	local ok, objects = pcall(function()
+		local position = UserInputService:GetMouseLocation()
+		return playerGui():GetGuiObjectsAtPosition(math.floor(position.X), math.floor(position.Y))
+	end)
+	if not ok or type(objects) ~= "table" then
+		return false
+	end
+	for _, object in ipairs(objects) do
+		local current: Instance? = object
+		while current do
+			if (current:IsA("GuiButton") or current:IsA("TextButton") or current:IsA("TextBox") or current:IsA("ScrollingFrame"))
+				and guiObjectIsVisible(current) then
+				return true
+			end
+			current = current.Parent
+		end
+	end
+	return false
+end
+
+local function applyLookDelta(deltaX: number, deltaY: number)
+	if deltaX == 0 and deltaY == 0 then
+		return
+	end
+	local sensitivity = settings.MouseSensitivity * 0.002
+	yaw -= deltaX * sensitivity
+	pitch -= deltaY * sensitivity * (settings.InvertY and -1 or 1)
+	pitch = math.clamp(pitch, -1.45, 1.45)
+end
+
+local function updateMouseLook()
+	local location = UserInputService:GetMouseLocation()
+	local previous = lastMouseLocation
+	lastMouseLocation = location
+	if not previous then
+		return
+	end
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	if state ~= "Playing" and state ~= "Lobby" then
+		return
+	end
+	if state == "Playing" and blockingGameplayInput() then
+		return
+	end
+	if state == "Lobby" and blockingMenuInput() then
+		return
+	end
+	if pointerOverInteractiveGui() then
+		return
+	end
+	-- Use absolute positions rather than InputChanged.Delta: this remains
+	-- functional with the approved free-native-cursor behavior in Studio.
+	applyLookDelta(location.X - previous.X, location.Y - previous.Y)
+end
+
+-- Mouse.Move makes the update responsive between render steps.  Both entry
+-- points use the same previous-position record, so a render immediately after
+-- the event sees zero delta and cannot apply the movement twice.
+pcall(function()
+	local mouse = player:GetMouse()
+	mouse.Move:Connect(function()
+		updateMouseLook()
+	end)
+end)
+
 local function updateCamera(_deltaTime: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -60973,13 +61053,6 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		end
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		-- A free cursor and mouse look can coexist in the lobby: hold the
-		-- right button and drag on empty space to turn without clicking a GUI.
-		lobbyLookDragging = not processed and not blockingMenuInput()
-			and Workspace:GetAttribute("TunnelRatsGameState") == "Lobby"
-		return
-	end
 	if processed or blockingInput() then
 		return
 	end
@@ -61019,9 +61092,6 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 end)
 
 UserInputService.InputEnded:Connect(function(input: InputObject)
-	if input.UserInputType == Enum.UserInputType.MouseButton2 then
-		lobbyLookDragging = false
-	end
 	if input.KeyCode == Enum.KeyCode.LeftControl then
 		setCrouching(false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
@@ -61029,33 +61099,6 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 		sprintIntent = false
 		sendMovement(true)
 	end
-end)
-
-UserInputService.InputChanged:Connect(function(input: InputObject)
-	if input.UserInputType ~= Enum.UserInputType.MouseMovement then
-		return
-	end
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	if state == "Lobby" then
-		-- Default mouse behavior does not lock the pointer.  Require an
-		-- explicit right-button drag so ordinary cursor movement remains
-		-- available for the lobby's buttons.
-		if not lobbyLookDragging
-			or not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-			or blockingMenuInput() then
-			return
-		end
-	elseif state == "Playing" then
-		if blockingGameplayInput() then
-			return
-		end
-	else
-		return
-	end
-	local sensitivity = settings.MouseSensitivity * 0.002
-	yaw -= input.Delta.X * sensitivity
-	pitch -= input.Delta.Y * sensitivity * (settings.InvertY and -1 or 1)
-	pitch = math.clamp(pitch, -1.45, 1.45)
 end)
 
 player.CharacterRemoving:Connect(function(character: Model)
@@ -61267,6 +61310,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 end)
 
 RunService.RenderStepped:Connect(function(deltaTime: number)
+	updateMouseLook()
 	updateCamera(deltaTime)
 end)
 
