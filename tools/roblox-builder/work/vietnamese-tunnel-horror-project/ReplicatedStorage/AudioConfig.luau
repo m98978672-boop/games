@@ -15,9 +15,9 @@ end
 
 return {
 	-- движение
-	StepMud = s(STEP, 0.35, 1.15),
-	StepWood = s(STEP, 0.5, 0.85),
-	Crawl = s(STEP, 0.3, 0.55),
+	StepMud = s(STEP, 0.35, 1.15, false, 48),
+	StepWood = s(STEP, 0.5, 0.85, false, 48),
+	Crawl = s(STEP, 0.3, 0.55, false, 40),
 	Splash = s(SPLASH, 0.6, 1),
 	Swim = s(SWIM, 0.5, 1),
 	-- снаряжение

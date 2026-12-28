@@ -24,6 +24,37 @@ local DeploySquad = Bindables:WaitForChild("DeploySquad")
 local rooms = {} -- id -> {Id, Name, Leader, Visibility, Password, Max, Members={UserId}}
 local roomOf = {} -- Player -> roomId
 local nextId = 1
+local invites = {} -- userId -> {{Id, From, RoomId, At}} приглашения в маленькие отряды
+local nextInviteId = 1
+
+local function pruneInvites(userId)
+	local now = os.clock()
+	local list = invites[userId] or {}
+	for i = #list, 1, -1 do
+		if now - list[i].At > 120 then table.remove(list, i) end
+	end
+	invites[userId] = list
+	return list
+end
+
+local function addToRoom(player, room)
+	local oldId = roomOf[player]
+	if oldId and rooms[oldId] and oldId ~= room.Id then
+		local old = rooms[oldId]
+		local members = {}
+		for _, uid in ipairs(old.Members) do
+			if uid ~= player.UserId then table.insert(members, uid) end
+		end
+		old.Members = members
+		if #members == 0 then
+			rooms[oldId] = nil
+		elseif old.Leader == player.UserId then
+			old.Leader = members[1]
+		end
+	end
+	table.insert(room.Members, player.UserId)
+	roomOf[player] = room.Id
+end
 
 local function notify(p, text)
 	Notify:FireClient(p, text)
@@ -50,12 +81,31 @@ local function sendUpdate(p)
 	table.sort(list, function(a, b) return a.Id < b.Id end)
 	local myId = roomOf[p] or 0
 	local room = rooms[myId]
+	local online = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		table.insert(online, {UserId = pl.UserId, Name = pl.DisplayName, InRoom = roomOf[pl] or 0})
+	end
+	local myInvites = {}
+	for _, inv in ipairs(pruneInvites(p.UserId)) do
+		local from = Players:GetPlayerByUserId(inv.From)
+		local targetRoom = rooms[inv.RoomId]
+		table.insert(myInvites, {
+			Id = inv.Id,
+			FromName = from and from.DisplayName or "Игрок",
+			RoomId = inv.RoomId,
+			RoomName = targetRoom and targetRoom.Name or "Отряд",
+		})
+	end
 	LobbyUpdate:FireClient(p, {
 		rooms = list,
 		yourRoom = myId,
 		isLeader = room ~= nil and room.Leader == p.UserId or false,
 		memberCount = room and #roomPlayers(room) or 0,
 		maxSize = room and room.Max or GameConfig.MaxSquadSize,
+		players = online,
+		invites = myInvites,
+		lobbyCount = #online,
+		lobbyMax = GameConfig.MaxLobbyPlayers or 30,
 	})
 end
 
@@ -158,11 +208,87 @@ LobbyRequest.OnServerEvent:Connect(function(player, action, a1, a2, a3)
 			end
 		end
 
-		removeFromRoom(player)
-		table.insert(room.Members, player.UserId)
-		roomOf[player] = id
+		addToRoom(player, room)
 		notify(player, "Ты в отряде: " .. room.Name)
 		broadcast()
+		return
+	end
+
+	if action == "Invite" then
+		local targetId = tonumber(a1)
+		local target = targetId and Players:GetPlayerByUserId(targetId)
+		if not target or target == player then return end
+		local roomId = roomOf[player]
+		if not roomId or not rooms[roomId] then
+			-- приглашающий сам без отряда: создаём ему маленький отряд на ходу
+			roomId = nextId
+			nextId += 1
+			rooms[roomId] = {
+				Id = roomId, Name = "Отряд " .. player.DisplayName, Leader = player.UserId,
+				Visibility = "Public", Password = "", Max = GameConfig.MaxSquadSize, Members = {player.UserId},
+			}
+			roomOf[player] = roomId
+			notify(player, "Создан твой отряд — приглашай людей в него")
+		end
+		local room = rooms[roomId]
+		if roomOf[target] == roomId then
+			notify(player, target.DisplayName .. " уже в твоём отряде")
+			return
+		end
+		if #roomPlayers(room) >= room.Max then
+			notify(player, "Отряд полон")
+			return
+		end
+		local list = pruneInvites(target.UserId)
+		for _, inv in ipairs(list) do
+			if inv.RoomId == roomId then
+				notify(player, "Приглашение уже отправлено")
+				sendUpdate(player)
+				return
+			end
+		end
+		table.insert(list, {Id = nextInviteId, From = player.UserId, RoomId = roomId, At = os.clock()})
+		nextInviteId += 1
+		sendUpdate(target)
+		notify(player, "Приглашение отправлено: " .. target.DisplayName)
+		broadcast()
+		return
+	end
+
+	if action == "AcceptInvite" then
+		local invId = tonumber(a1)
+		local list = pruneInvites(player.UserId)
+		for i, inv in ipairs(list) do
+			if inv.Id == invId then
+				table.remove(list, i)
+				local room = rooms[inv.RoomId]
+				if room then
+					if #roomPlayers(room) >= room.Max then
+						notify(player, "Отряд уже полон")
+					else
+						addToRoom(player, room)
+						notify(player, "Ты в отряде: " .. room.Name)
+					end
+				else
+					notify(player, "Отряд распался")
+				end
+				break
+			end
+		end
+		broadcast()
+		return
+	end
+
+	if action == "DeclineInvite" then
+		local invId = tonumber(a1)
+		local list = pruneInvites(player.UserId)
+		for i, inv in ipairs(list) do
+			if inv.Id == invId then
+				table.remove(list, i)
+				break
+			end
+		end
+		sendUpdate(player)
 		return
 	end
 
@@ -215,6 +341,11 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 Players.PlayerAdded:Connect(function(player)
+	local maxLobby = GameConfig.MaxLobbyPlayers or 30
+	if #Players:GetPlayers() > maxLobby then
+		player:Kick("Большое лобби Кути заполнено (" .. maxLobby .. " человек). Зайди чуть позже.")
+		return
+	end
 	task.delay(1.5, function()
 		if player.Parent then sendUpdate(player) end
 	end)

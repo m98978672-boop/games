@@ -12,12 +12,12 @@ local SKIN = Color3.fromRGB(190, 142, 104)
 -- форма красит тело ПОД КЛАСС: силуэт/знаки даёт шаблон в ServerStorage/Soldiers,
 -- а цвет формы, ботинок и кожи различает классы даже без снаряжения
 local ROLE_STYLES = {
-	Commander = {shirt = Color3.fromRGB(96, 84, 54), trousers = Color3.fromRGB(66, 58, 38), boots = Color3.fromRGB(52, 36, 22), skin = Color3.fromRGB(196, 150, 110)},
-	Medic = {shirt = Color3.fromRGB(126, 118, 90), trousers = Color3.fromRGB(88, 84, 64), boots = Color3.fromRGB(60, 44, 28), skin = Color3.fromRGB(210, 170, 130)},
-	RTO = {shirt = Color3.fromRGB(64, 78, 64), trousers = Color3.fromRGB(50, 60, 48), boots = Color3.fromRGB(34, 30, 24), skin = Color3.fromRGB(176, 128, 92)},
-	Assault = {shirt = Color3.fromRGB(56, 64, 40), trousers = Color3.fromRGB(44, 50, 32), boots = Color3.fromRGB(24, 22, 18), skin = Color3.fromRGB(188, 140, 102)},
+	Commander = {shirt = Color3.fromRGB(96, 84, 54), trousers = Color3.fromRGB(66, 58, 38), boots = Color3.fromRGB(52, 36, 22), skin = Color3.fromRGB(196, 150, 110), gloves = Color3.fromRGB(64, 46, 28)},
+	Medic = {shirt = Color3.fromRGB(126, 118, 90), trousers = Color3.fromRGB(88, 84, 64), boots = Color3.fromRGB(60, 44, 28), skin = Color3.fromRGB(210, 170, 130), gloves = Color3.fromRGB(70, 52, 32)},
+	RTO = {shirt = Color3.fromRGB(64, 78, 64), trousers = Color3.fromRGB(50, 60, 48), boots = Color3.fromRGB(34, 30, 24), skin = Color3.fromRGB(176, 128, 92), gloves = Color3.fromRGB(38, 36, 30)},
+	Assault = {shirt = Color3.fromRGB(56, 64, 40), trousers = Color3.fromRGB(44, 50, 32), boots = Color3.fromRGB(24, 22, 18), skin = Color3.fromRGB(188, 140, 102), gloves = Color3.fromRGB(28, 26, 22)},
 }
-local DEFAULT_STYLE = {shirt = OLIVE, trousers = TROUSERS, boots = BOOTS, skin = SKIN}
+local DEFAULT_STYLE = {shirt = OLIVE, trousers = TROUSERS, boots = BOOTS, skin = SKIN, gloves = Color3.fromRGB(48, 38, 26)}
 
 local SoldierMorphSystem = {}
 
@@ -48,9 +48,10 @@ local function paint(character, rolled, style)
 		local color
 		if n == "Head" or n == "Neck" then
 			color = style.skin
-		elseif string.find(n, "Hand") or (rolled and string.find(n, "LowerArm")) then
-			-- R15: кисти (и предплечья с засученными рукавами) — кожа; R6: рука целиком в цвете формы
-			color = style.skin
+		elseif string.find(n, "Hand") then
+			color = style.gloves -- кисти всегда в перчатках; R6-рука красится ниже как рукав
+		elseif rolled and string.find(n, "LowerArm") then
+			color = style.skin -- засученные рукава R15: предплечье голое
 		elseif string.find(n, "Foot") then
 			color = style.boots
 		elseif string.find(n, "Leg") or n == "LowerTorso" then
@@ -97,14 +98,14 @@ local function addFace(character, folder)
 	end
 	local z = -sz / 2
 	local white, dark = Color3.fromRGB(228, 222, 205), Color3.fromRGB(18, 12, 8)
-	piece("EyeWhiteL", Vector3.new(sx * 0.24, sy * 0.17, 0.04), Vector3.new(-sx * 0.22, sy * 0.08, z - 0.02), white)
-	piece("EyeWhiteR", Vector3.new(sx * 0.24, sy * 0.17, 0.04), Vector3.new(sx * 0.22, sy * 0.08, z - 0.02), white)
-	piece("EyeL", Vector3.new(sx * 0.11, sy * 0.13, 0.04), Vector3.new(-sx * 0.22, sy * 0.08, z - 0.045), dark)
-	piece("EyeR", Vector3.new(sx * 0.11, sy * 0.13, 0.04), Vector3.new(sx * 0.22, sy * 0.08, z - 0.045), dark)
-	piece("BrowL", Vector3.new(sx * 0.3, sy * 0.07, 0.04), Vector3.new(-sx * 0.22, sy * 0.22, z - 0.03), Color3.fromRGB(40, 28, 16), math.rad(14))
-	piece("BrowR", Vector3.new(sx * 0.3, sy * 0.07, 0.04), Vector3.new(sx * 0.22, sy * 0.22, z - 0.03), Color3.fromRGB(40, 28, 16), -math.rad(14))
-	piece("Nose", Vector3.new(sx * 0.11, sy * 0.16, 0.07), Vector3.new(0, -sy * 0.04, z - 0.04), Color3.fromRGB(165, 120, 88))
-	piece("Mouth", Vector3.new(sx * 0.36, sy * 0.09, 0.04), Vector3.new(0, -sy * 0.26, z - 0.02), Color3.fromRGB(70, 38, 30))
+	piece("EyeWhiteL", Vector3.new(sx * 0.24, sy * 0.17, 0.06), Vector3.new(-sx * 0.22, sy * 0.04, z - 0.1), white)
+	piece("EyeWhiteR", Vector3.new(sx * 0.24, sy * 0.17, 0.06), Vector3.new(sx * 0.22, sy * 0.04, z - 0.1), white)
+	piece("EyeL", Vector3.new(sx * 0.11, sy * 0.13, 0.06), Vector3.new(-sx * 0.22, sy * 0.04, z - 0.13), dark)
+	piece("EyeR", Vector3.new(sx * 0.11, sy * 0.13, 0.06), Vector3.new(sx * 0.22, sy * 0.04, z - 0.13), dark)
+	piece("BrowL", Vector3.new(sx * 0.3, sy * 0.07, 0.06), Vector3.new(-sx * 0.22, sy * 0.18, z - 0.11), Color3.fromRGB(40, 28, 16), math.rad(14))
+	piece("BrowR", Vector3.new(sx * 0.3, sy * 0.07, 0.06), Vector3.new(sx * 0.22, sy * 0.18, z - 0.11), Color3.fromRGB(40, 28, 16), -math.rad(14))
+	piece("Nose", Vector3.new(sx * 0.11, sy * 0.16, 0.1), Vector3.new(0, -sy * 0.08, z - 0.12), Color3.fromRGB(165, 120, 88))
+	piece("Mouth", Vector3.new(sx * 0.36, sy * 0.09, 0.06), Vector3.new(0, -sy * 0.28, z - 0.1), Color3.fromRGB(70, 38, 30))
 end
 
 function SoldierMorphSystem.Apply(character, roleId)
@@ -133,12 +134,18 @@ function SoldierMorphSystem.Apply(character, roleId)
 			offset = CFrame.new(0, -0.9, 0) * offset
 		elseif hostName == "Left Arm" or hostName == "Right Arm" then
 			offset = CFrame.new(0, -0.9, 0) * offset
+		elseif hostName == "LowerTorso" and offset then
+			offset = CFrame.new(0, 0.95, 0) * offset -- R15: центр LowerTorso на ~1 stud ниже R6-торса
 		end
 		local piece = source:Clone()
 		piece.CanCollide = false
 		piece.CanTouch = false
 		piece.CanQuery = false
 		piece.Massless = true
+		if (hostName == "LeftHand" or hostName == "RightHand")
+			and (string.sub(piece.Name, 1, 5) == "Glove" or string.sub(piece.Name, 1, 6) == "Bracer") then
+			piece.Size = Vector3.new(0.58, 0.42, 0.58) -- R15-кисть меньше R6-руки: не кубы-кулаки
+		end
 		piece.CFrame = host.CFrame * offset
 		piece:SetAttribute("Gear", true)
 		piece.Anchored = false

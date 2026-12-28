@@ -135,26 +135,120 @@ end
 
 local function sense(e)
 	local best, bestDist = nil, math.huge
+	local peripheral = false
+	local periphPos, periphDist = nil, math.huge
+	local flashPos, flashDist = nil, math.huge
+	local fwd = e.root.CFrame.LookVector
+	local fwdFlat = Vector3.new(fwd.X, 0, fwd.Z)
+	if fwdFlat.Magnitude > 0.01 then fwdFlat = fwdFlat.Unit end
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("Deployed") then
 			local _, root, ch = aliveChar(p)
 			if root then
 				local dist = (root.Position - e.root.Position).Magnitude
-				if dist < bestDist then
-					local sight = e.cfg.Sight
-					if e.kind ~= "Monster" then
-						if ch:GetAttribute("Crawling") == true then sight *= 0.55 end
-						if p:GetAttribute("FlashOn") then sight *= 1.35 end
-						if root.AssemblyLinearVelocity.Magnitude > 16 then sight *= 1.25 end
+				local sight = e.cfg.Sight
+				if e.kind ~= "Monster" then
+					if ch:GetAttribute("Crawling") == true then sight *= 0.55 end
+					if p:GetAttribute("FlashOn") then sight *= 1.35 end
+					if root.AssemblyLinearVelocity.Magnitude > 16 then sight *= 1.25 end
+				end
+				local flashOn = p:GetAttribute("FlashOn") == true
+				if dist < sight or (flashOn and dist < 55) then
+					local los = e.kind == "Monster" or hasLOS(e, p, root, ch)
+					if los and flashOn and dist < flashDist then
+						flashPos, flashDist = root.Position, dist -- свет выдаёт позицию, даже без взгляда в упор
 					end
-					if dist < sight and (e.kind == "Monster" or hasLOS(e, p, root, ch)) then
-						best, bestDist = p, dist
+					if los and dist < sight then
+						local seen = true
+						if e.kind ~= "Monster" and dist >= 7 then
+							local toT = root.Position - e.root.Position
+							toT = Vector3.new(toT.X, 0, toT.Z)
+							local dot = toT.Magnitude > 0.1 and fwdFlat:Dot(toT.Unit) or 1
+							if dot > 0.42 then
+								seen = true -- в конусе ~130 градусов
+							elseif dot > -0.1 then
+								peripheral = true
+								if dist < periphDist then periphPos, periphDist = root.Position, dist end
+								seen = false -- краем глаза: только подозрение (точку запомним)
+							else
+								seen = false -- за спиной не видит
+							end
+						end
+						if seen and dist < bestDist then best, bestDist = p, dist end
 					end
 				end
 			end
 		end
 	end
+	-- подозрение: видно = 100, свет = 60 (расследовать), краем глаза копит, без стимулов тает
+	if best then
+		e.suspicion = 100
+	elseif flashPos then
+		e.suspicion = math.max(e.suspicion or 0, 60)
+		e.lastKnown = flashPos
+		e.lookPos = flashPos
+		e.lightSeenAt = os.clock()
+	elseif peripheral then
+		e.suspicion = math.min(100, (e.suspicion or 0) + 9)
+		if periphPos then
+			e.lastKnown = periphPos
+			e.lookPos = periphPos
+		end
+	else
+		e.suspicion = math.max(0, (e.suspicion or 0) - 0.6)
+	end
 	return best, bestDist
+end
+
+---------------------------------------------------------------- ОЦЕНКА ПАТРОНОВ ИГРОКА ПО ЗВУКУ
+-- Вьетнамцы слушают выстрелы: каждый услышанный выстрел минус один патрон в их оценке,
+-- сухой щелчок = «пусто» (с ошибкой: могут недооценить на 1-2 или не услышать выстрел в шуму).
+-- Подбор патронов враги не видят: оценка занижает запас — и они лезут в атаку не вовремя.
+local function ammoRecord(e, player)
+	e.ammoEst = e.ammoEst or {}
+	local rec = e.ammoEst[player]
+	if not rec then
+		rec = {n = math.clamp(7 + rng:NextInteger(-2, 2), 0, 10)} -- стартовая оценка тоже с ошибкой
+		e.ammoEst[player] = rec
+	end
+	return rec
+end
+
+local function enemyAmmoEstimate(e, player)
+	if e.isMonster or not player then return 7 end
+	return math.clamp(ammoRecord(e, player).n + rng:NextInteger(-1, 1), 0, 99)
+end
+
+local function hearShots(player, dry)
+	local _, root = aliveChar(player)
+	if not root then return end
+	for _, e in ipairs(enemies) do
+		if not e.dead and not e.isMonster and e.model.Parent then
+			local dist = (e.root.Position - root.Position).Magnitude
+			if dry then
+				if dist < 32 and rng:NextNumber() < 0.8 then
+					local rec = ammoRecord(e, player)
+					rec.n = rng:NextNumber() < 0.2 and rng:NextInteger(1, 2) or 0 -- иногда «показалось, что ещё 1-2 осталось»
+				end
+			else
+				local chance = dist < 35 and 1 or (dist < 70 and 0.75 or 0)
+				if chance > 0 and rng:NextNumber() < chance then
+					local rec = ammoRecord(e, player)
+					rec.n = math.max(0, rec.n - 1)
+				end
+			end
+		end
+	end
+end
+
+Remotes:WaitForChild("PistolFire").OnServerEvent:Connect(function(player)
+	hearShots(player, false)
+end)
+local DryFireRemote = Remotes:WaitForChild("DryFire", 15)
+if DryFireRemote then
+	DryFireRemote.OnServerEvent:Connect(function(player)
+		hearShots(player, true)
+	end)
 end
 
 local function computePath(e, dest)
@@ -261,6 +355,9 @@ local function wakeMonster()
 	hum.Health = CFG.Monster.Health
 	hum.WalkSpeed = CFG.Monster.Speed
 	root.Anchored = false
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("Sound") and d.Name == "Running" then d.Volume = 0 d.SoundId = "" end
+	end
 
 	-- появляется за спиной цели (ищет пол под ногами), иначе — рядом с целью
 	local cand = troot.Position - troot.LookVector * 22
@@ -279,7 +376,7 @@ local function wakeMonster()
 		kind = "Monster", cfg = CFG.Monster, anchorCF = anchor,
 		isMonster = true, dead = false, attackNextAt = 0, lastAlertAt = 0,
 		spawnCF = clone:GetPivot(),
-		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0, animSeed = rng:NextNumber(0, 20),
+		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0, animSeed = rng:NextNumber(0, 20), flankSide = rng:NextInteger(0, 1) * 2 - 1, suspicion = 0, flankSide = rng:NextInteger(0, 1) * 2 - 1, suspicion = 0,
 		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
 		muzzlePart = clone:FindFirstChild("Barrel", true),
 	}
@@ -297,6 +394,10 @@ local function wakeMonster()
 end
 
 DeploySquad.Event:Connect(function()
+	for _, e in ipairs(enemies) do
+		e.ammoEst = nil -- новый забег: оценка патронов заново (и снова с ошибкой)
+		e.suspicion = 0
+	end
 	if not monster.started then
 		monster.started = true
 		scheduleMonster()
@@ -314,6 +415,19 @@ local function tickEnemy(e)
 	local now = os.clock()
 	local rootPos = e.root.Position
 
+	if e.lastHealthTick ~= nil and e.humanoid.Health < e.lastHealthTick and not e.isMonster then
+		-- больно: нырнуть в укрытие сбоку от линии огня, не стреляя секунду
+		e.coverUntil = now + 1.1
+		local away = e.lookPos and (rootPos - e.lookPos) or Vector3.new(1, 0, 0)
+		away = Vector3.new(away.X, 0, away.Z)
+		if away.Magnitude < 0.1 then away = Vector3.new(1, 0, 0) end
+		local perp = Vector3.new(-away.Z, 0, away.X) * (rng:NextInteger(0, 1) * 2 - 1)
+		e.coverDest = rootPos + away.Unit * 4 + perp * 8
+		e.path = nil
+		e.nextPathAt = 0
+	end
+	e.lastHealthTick = e.humanoid.Health
+
 	local target, dist = sense(e)
 	if target then
 		local _, troot = aliveChar(target)
@@ -324,22 +438,49 @@ local function tickEnemy(e)
 				if not e.isMonster then sound("VietcongAlert", rootPos) end
 			end
 			e.target = target
+			e.lastSeen = now
 			e.lastKnown = troot.Position
 			e.lookPos = troot.Position
 		end
 	end
 
-	-- цель для движения
-	local dest = nil
-	if e.target then
-		local _, troot = aliveChar(e.target)
-		if troot then
-			dest = troot.Position
-		else
-			e.target = nil
+	-- цель для движения: ведёт только то, что видно СЕЙЧАС (без телепатии по старой цели),
+	-- с заходом сбоку; потеряв цель — расследование и поиск вокруг последней точки
+	if not target and e.target and e.lastSeen and now - e.lastSeen > 2 then
+		e.target = nil
+		if e.lastKnown and not e.searchAnchor then
+			e.searchAnchor = e.lastKnown
+			e.searchLeft = 3
 		end
 	end
-	if not dest and e.lastKnown then dest = e.lastKnown end
+	local dest = nil
+	if target then
+		local _, troot = aliveChar(target)
+		if troot then
+			local est = enemyAmmoEstimate(e, target)
+			e.aggrBoost = est <= 2 and 1.25 or 1 -- слышали пустой магазин: бегут смелее
+			if e.isMonster or dist < 9 then
+				dest = troot.Position
+			else
+				local toT = troot.Position - rootPos
+				local flat = Vector3.new(toT.X, 0, toT.Z)
+				if flat.Magnitude > 0.1 then
+					local f = flat.Unit
+					local perp = Vector3.new(-f.Z, 0, f.X) * (e.flankSide or 1)
+					dest = troot.Position + perp * 7 - f * 3 -- заход сбоку снижает шанс встречного огня
+				else
+					dest = troot.Position
+				end
+			end
+		end
+	end
+	if not dest and e.lastKnown and ((e.suspicion or 0) >= 25 or e.searchAnchor or (e.lastSeen and now - e.lastSeen < 2)) then
+		dest = e.lastKnown
+		e.lookPos = e.lastKnown
+	end
+	if not e.isMonster then
+		e.humanoid.WalkSpeed = e.cfg.Speed * (e.aggrBoost or 1)
+	end
 
 	-- Монстр без живых целей растворяется
 	if e.isMonster and not dest then
@@ -361,12 +502,15 @@ local function tickEnemy(e)
 		end
 	end
 
+	if e.coverUntil and now < e.coverUntil and e.coverDest then dest = e.coverDest end
+	if e.strafeUntil and now < e.strafeUntil and e.strafeDest then dest = e.strafeDest end
+
 	local visible = target ~= nil and e.target == target
 	local _, targetRoot = target and aliveChar(target)
 
 	-- атаки
 	e.aiming = false
-	if target and targetRoot then
+	if target and targetRoot and now >= (e.coverUntil or 0) then
 		local d = (targetRoot.Position - rootPos).Magnitude
 			-- приближение Монстра: фонарь начинает мигать (клиент читает FlickerUntil)
 			if e.isMonster and d < 32 then
@@ -407,14 +551,31 @@ local function tickEnemy(e)
 				shake(target, 0.35, 0.3)
 			end
 		else
-			-- Guard / Sapper: дистанция и очереди
-			if visible and d >= e.cfg.MinRange and d <= e.cfg.MaxRange then
+			-- Guard / Sapper: дистанция, очереди, страфы; темп и смелость зависят от оценки патронов цели
+			local est = enemyAmmoEstimate(e, target)
+			local minRange = e.cfg.MinRange * (est <= 2 and 0.55 or (est >= 5 and 1.15 or 1))
+			local shotCd = e.cfg.ShotCd * (est <= 2 and 0.7 or (est >= 5 and 1.25 or 1))
+			if visible and d >= minRange and d <= e.cfg.MaxRange then
 				e.aiming = true
 				local look = Vector3.new(targetRoot.Position.X, rootPos.Y, targetRoot.Position.Z)
 				e.root.CFrame = CFrame.lookAt(rootPos, look)
-				e.humanoid:MoveTo(rootPos)
+				if not (e.strafeUntil and now < e.strafeUntil) then e.humanoid:MoveTo(rootPos) end
+				if now >= (e.strafeAt or 0) then
+					-- перебежка вбок между очередями: целься — не стой столбом
+					e.strafeAt = now + rng:NextInteger(3, 5)
+					local toT = targetRoot.Position - rootPos
+					toT = Vector3.new(toT.X, 0, toT.Z)
+					if toT.Magnitude > 0.1 then
+						local f = toT.Unit
+						local perp = Vector3.new(-f.Z, 0, f.X) * (rng:NextInteger(0, 1) * 2 - 1)
+						e.strafeDest = rootPos + perp * 9 + f * 2
+						e.strafeUntil = now + 1.1
+						e.path = nil
+						e.nextPathAt = 0
+					end
+				end
 				if now >= e.attackNextAt then
-					e.attackNextAt = now + e.cfg.ShotCd
+					e.attackNextAt = now + shotCd
 					e.reloadAt = now + e.cfg.Burst * 0.14 + 0.55 -- после очереди ствол уводится вниз
 					e.reloadDur = 0.85
 					local shooter = e
@@ -439,7 +600,7 @@ local function tickEnemy(e)
 						end
 					end)
 				end
-				return
+				if not (e.strafeUntil and now < e.strafeUntil) then return end
 			elseif d < e.cfg.MeleeRange and now >= e.attackNextAt then
 				e.attackNextAt = now + 1.2
 				damagePlayer(target, 10)
@@ -454,9 +615,21 @@ local function tickEnemy(e)
 	end
 	if not followPath(e, now) then
 		if (rootPos - dest).Magnitude < 4 then
-			e.lastKnown = nil
+			if e.searchAnchor and e.searchLeft and e.searchLeft > 0 then
+				-- точку осмотрели: пошарим вокруг ещё пару раз, потом отпустим
+				e.searchLeft -= 1
+				e.lastKnown = e.searchAnchor + Vector3.new(rng:NextInteger(-14, 14), 0, rng:NextInteger(-14, 14))
+				e.lookPos = e.lastKnown
+				if e.searchLeft <= 0 then e.searchAnchor = nil end
+			else
+				e.lastKnown = nil
+				e.searchAnchor = nil
+				e.searchLeft = nil
+				e.suspicion = 0
+			end
 			e.path = nil
-			if e.isMonster then e.target = nil end
+			e.nextPathAt = 0
+			if e.isMonster and not e.lastKnown then e.target = nil end
 		end
 	end
 
@@ -497,6 +670,9 @@ local function activate(model)
 	hum.Health = cfg.Health
 	hum.WalkSpeed = cfg.Speed
 	root.Anchored = false
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Sound") and d.Name == "Running" then d.Volume = 0 d.SoundId = "" end
+	end
 
 	local rec = {
 		model = model, humanoid = hum, root = root,
@@ -555,7 +731,13 @@ NoiseEvent.Event:Connect(function(position, radius, kind)
 	for _, e in ipairs(enemies) do
 		if not e.dead and e.model.Parent and (e.root.Position - position).Magnitude < r then
 			e.lastKnown = position
+			e.lookPos = position
 			e.target = nil
+			e.suspicion = math.max(e.suspicion or 0, 50)
+			if not e.searchAnchor then
+				e.searchAnchor = position
+				e.searchLeft = 2
+			end
 			e.nextPathAt = 0
 		end
 	end
@@ -733,6 +915,274 @@ task.spawn(function()
 					scheduleMonster(60)
 				end
 			end
+		end
+	end
+end)
+
+
+---------------------------------------------------------------- ГЛАЗА ИЗ СТЕН (засады)
+-- Паре светящихся глаз на стене: если игрок посмотрит прямо на них (конус взгляда + прямая
+-- видимость) или выстрелит по глазам — они гаснут. Не заметил за ~13-19 сек — глаза расширяются,
+-- стена трескается и из пролома выходят два охотника (скаут + страж) с целью именно на этого игрока.
+local ShootableHit = Bindables:WaitForChild("ShootableHit", 10)
+local eyeEvents = {} -- [player] = rec
+local eyeNextTry = {} -- [player] = os.clock()
+
+local function destroyEyes(rec)
+	if rec.model.Parent then rec.model:Destroy() end
+end
+
+local function eyeSeenBy(rec)
+	local _, root = aliveChar(rec.player)
+	if not root then return true end
+	local toEyes = rec.pos - root.Position
+	local dist = toEyes.Magnitude
+	if dist > 22 then return false end
+	local flat = Vector3.new(toEyes.X, 0, toEyes.Z)
+	if flat.Magnitude < 0.1 then return true end
+	local fwd = root.CFrame.LookVector
+	local fwdFlat = Vector3.new(fwd.X, 0, fwd.Z)
+	if fwdFlat.Magnitude < 0.1 or fwdFlat:Dot(flat.Unit) < 0.86 then return false end
+	local from = root.Position + Vector3.new(0, 3, 0)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {rec.model}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ignore, pl.Character) end
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	return workspace:Raycast(from, rec.pos - from, params) == nil
+end
+
+local function spawnWallEyes(player, root)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ignore, pl.Character) end
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	local origin = root.Position + Vector3.new(0, 3, 0)
+	for _ = 1, 10 do
+		local ang = rng:NextNumber(0, math.pi * 2)
+		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+		local hit = workspace:Raycast(origin, dir * 20, params)
+		if hit and math.abs(hit.Normal.Y) < 0.4 then
+			local dist = (hit.Position - root.Position).Magnitude
+			if dist >= 6 and dist <= 20 then
+				local n = Vector3.new(hit.Normal.X, 0, hit.Normal.Z)
+				if n.Magnitude > 0.1 then
+					n = n.Unit
+					local pos = Vector3.new(hit.Position.X, root.Position.Y + 3.2, hit.Position.Z) + n * 0.14
+					if workspace:Raycast(origin, pos - origin, params) == nil then
+						-- собираем глаза: тёмное гнездо, два светящихся шара, трещины (скрыты до предупреждения)
+						local model = Instance.new("Model")
+						model.Name = "WallEyes"
+						local right = Vector3.new(-n.Z, 0, n.X)
+						local function eyePart(name, size, at, mat, color)
+							local part = Instance.new("Part")
+							part.Name = name
+							part.Size = size
+							part.Material = mat
+							part.Color = color
+							part.Anchored = true
+							part.CanCollide = false
+							part.CanTouch = false
+							part.CastShadow = false
+							part.CFrame = CFrame.lookAt(at, at + n)
+							part.Parent = model
+							return part
+						end
+						local socket = eyePart("EyeSocket", Vector3.new(1.7, 1.0, 0.1), pos - n * 0.03, Enum.Material.Slate, Color3.fromRGB(8, 6, 5))
+						socket.CanCollide = true -- иначе рейкаст пистолета (RespectCanCollide) пролетит сквозь
+						socket:SetAttribute("Shootable", "WallEye")
+						socket:SetAttribute("WallEye", true)
+						local eyes = {}
+						local eyeSize = Vector3.new(0.36, 0.36, 0.14)
+						for i, side in ipairs({-1, 1}) do
+							local eye = eyePart(i == 1 and "WallEyeL" or "WallEyeR", eyeSize, pos + right * (side * 0.34) + n * 0.07,
+								Enum.Material.Neon, Color3.fromRGB(255, 178, 78))
+							local mesh = Instance.new("SpecialMesh")
+							mesh.MeshType = Enum.MeshType.Sphere
+							mesh.Parent = eye
+							eye.CanCollide = true
+							eye:SetAttribute("Shootable", "WallEye")
+							eye:SetAttribute("WallEye", true)
+							table.insert(eyes, eye)
+						end
+						local light = Instance.new("PointLight")
+						light.Color = Color3.fromRGB(255, 170, 70)
+						light.Range = 7
+						light.Brightness = 1.6
+						light.Parent = eyes[1]
+						local cracks = {}
+						for i = 1, 3 do
+							local crack = eyePart("Crack" .. i, Vector3.new(0.09, 1.4 + i * 0.4, 0.06),
+								pos + right * (i - 2) * 0.55 + Vector3.new(0, -1.1, 0) + n * 0.05,
+								Enum.Material.Slate, Color3.fromRGB(4, 3, 2))
+							crack.Transparency = 1
+							crack.CFrame = crack.CFrame * CFrame.Angles(0, 0, (i - 2) * 0.4)
+							table.insert(cracks, crack)
+						end
+						model.Parent = workspace
+						return {
+							player = player, model = model, pos = pos, normal = n,
+							bornAt = os.clock(), timeout = 13 + rng:NextNumber(0, 6),
+							eyes = eyes, eyeSize = eyeSize, cracks = cracks, light = light,
+						}
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function breachEyes(rec)
+	local player = rec.player
+	local _, root = aliveChar(player)
+	burstFX(rec.pos, Color3.fromRGB(96, 74, 52), 24, 1.3)
+	sound("Trap_FalseCollapse", rec.pos)
+	if player.Parent then shake(player, 0.5, 0.5) end
+	-- пролом в стене: тёмный провал и падающие обломки
+	local hole = Instance.new("Part")
+	hole.Name = "WallBreach"
+	hole.Size = Vector3.new(3.1, 4.4, 0.12)
+	hole.Material = Enum.Material.Slate
+	hole.Color = Color3.fromRGB(5, 4, 3)
+	hole.Transparency = 0.12
+	hole.Anchored = true
+	hole.CanCollide = false
+	hole.CanTouch = false
+	hole.CastShadow = false
+	hole.CFrame = CFrame.lookAt(rec.pos + rec.normal * 0.02, rec.pos + rec.normal * 2)
+	hole.Parent = workspace
+	task.delay(25, function() if hole.Parent then hole:Destroy() end end)
+	for _ = 1, 5 do
+		local chunk = Instance.new("Part")
+		chunk.Name = "DebrisChunk"
+		local s = rng:NextNumber(0.4, 1.0)
+		chunk.Size = Vector3.new(s, s, s)
+		chunk.Material = Enum.Material.Ground
+		chunk.Color = Color3.fromRGB(80, 62, 42)
+		chunk.Anchored = true
+		chunk.CanCollide = false
+		chunk.CanTouch = false
+		chunk.Position = rec.pos + Vector3.new(rng:NextNumber(-1.5, 1.5), rng:NextNumber(-1, 1), rng:NextNumber(-1.5, 1.5)) + rec.normal * 0.5
+		chunk.Parent = workspace
+		task.spawn(function()
+			TweenService:Create(chunk, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = chunk.Position + Vector3.new(rng:NextNumber(-2, 2), -4.5, rng:NextNumber(-2, 2)),
+				Transparency = 1,
+			}):Play()
+			task.wait(1.3)
+			if chunk.Parent then chunk:Destroy() end
+		end)
+	end
+	-- охотники выходят из пролома по бокам и сразу знают, кого искать
+	if EnemiesFolder and root then
+		local runtime = workspace:FindFirstChild("Map_Runtime") or workspace
+		for i, kind in ipairs({"Scout", "Guard"}) do
+			local tpl = EnemiesFolder:FindFirstChild(kind == "Scout" and "NPC_Vietcong_Scout" or "NPC_Vietcong_Guard")
+			if tpl then
+				local clone = tpl:Clone()
+				local side = Vector3.new(-rec.normal.Z, 0, rec.normal.X) * (i == 1 and -5 or 5)
+				local at = rec.pos - rec.normal * 1.5 + side
+				local down = workspace:Raycast(at + Vector3.new(0, 25, 0), Vector3.new(0, -60, 0))
+				local y = down and down.Position.Y + 3 or root.Position.Y + 3
+				clone:PivotTo(CFrame.new(Vector3.new(at.X, y, at.Z), root.Position))
+				clone:SetAttribute("EnemyKind", kind)
+				clone:SetAttribute("Sector", 2)
+				clone.Parent = runtime
+				activate(clone)
+				for _, e in ipairs(enemies) do
+					if e.model == clone then
+						e.target = player
+						e.lastSeen = os.clock()
+						e.lastKnown = root.Position
+						e.lookPos = root.Position
+						e.suspicion = 100
+					end
+				end
+			end
+		end
+	end
+	destroyEyes(rec)
+	eyeEvents[player] = nil
+	eyeNextTry[player] = os.clock() + rng:NextInteger(40, 75)
+end
+
+if ShootableHit then
+	ShootableHit.Event:Connect(function(player, hit)
+		local rec = eyeEvents[player]
+		if rec and hit and hit:GetAttribute("WallEye") then
+			-- выстрел по глазам «антиоживляет» засаду: глаза гаснут, пролома не будет
+			burstFX(rec.pos, Color3.fromRGB(255, 178, 78), 10, 0.5)
+			sound("Whisper", rec.pos)
+			destroyEyes(rec)
+			eyeEvents[player] = nil
+			eyeNextTry[player] = os.clock() + rng:NextInteger(35, 70)
+		end
+	end)
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.25)
+		local now = os.clock()
+		for _, player in ipairs(Players:GetPlayers()) do
+			if eyeNextTry[player] == nil then
+				eyeNextTry[player] = now + rng:NextInteger(12, 25)
+			end
+			local _, root = aliveChar(player)
+			local rec = eyeEvents[player]
+			if rec then
+				if not root or not player:GetAttribute("Deployed") then
+					destroyEyes(rec)
+					eyeEvents[player] = nil
+				elseif (root.Position - rec.pos).Magnitude > 26 then
+					destroyEyes(rec) -- ушёл далеко: глаза остались в стене
+					eyeEvents[player] = nil
+					eyeNextTry[player] = now + rng:NextInteger(20, 40)
+				elseif eyeSeenBy(rec) then
+					burstFX(rec.pos, Color3.fromRGB(255, 178, 78), 8, 0.5)
+					sound("Whisper", rec.pos)
+					destroyEyes(rec)
+					eyeEvents[player] = nil
+					eyeNextTry[player] = now + rng:NextInteger(35, 65)
+				elseif now - rec.bornAt > rec.timeout then
+					breachEyes(rec)
+				else
+					local widen = (now - rec.bornAt > rec.timeout * 0.6) and 1.35 or 1
+					if widen > 1 then
+						for _, crack in ipairs(rec.cracks) do crack.Transparency = 0.25 end
+					end
+					local blink = (now % 3.7) < 0.16 and 0.15 or 1
+					for _, eye in ipairs(rec.eyes) do
+						eye.Size = Vector3.new(rec.eyeSize.X * widen, rec.eyeSize.Y * widen * blink, rec.eyeSize.Z)
+					end
+					if rec.light then rec.light.Brightness = widen > 1 and 2.6 or 1.6 end
+				end
+			elseif root and player:GetAttribute("Deployed") and root.Position.Y < -8 and now >= eyeNextTry[player] then
+				local newRec = spawnWallEyes(player, root)
+				if newRec then
+					eyeEvents[player] = newRec
+				else
+					eyeNextTry[player] = now + 8
+				end
+			end
+		end
+		local gone = {}
+		for player in pairs(eyeEvents) do
+			if not player.Parent then table.insert(gone, player) end
+		end
+		for _, player in ipairs(gone) do
+			local rec = eyeEvents[player]
+			if rec then destroyEyes(rec) end
+			eyeEvents[player] = nil
+			eyeNextTry[player] = nil
 		end
 	end
 end)

@@ -88,6 +88,8 @@ local function shoot()
 	nextShot = os.clock() + GameConfig.PistolCooldown
 	if (player:GetAttribute("Ammo") or 0) <= 0 then
 		player:SetAttribute("WeaponDryAt", os.clock()) -- кисть дёргается на пустом щелчке
+		local dryRemote = Remotes:FindFirstChild("DryFire")
+		if dryRemote then dryRemote:FireServer() end -- враги слышат пустой щелчок
 		AudioManager.Play("PistolEmpty")
 		showMessage("Щёлк. Патронов нет.")
 		return
@@ -390,14 +392,14 @@ local grainParts = grain:GetChildren()
 ---------------------------------------------------------------- ТРЕКЕР ЦЕЛЕЙ И КОМПАС
 local objectiveGui = Instance.new("ScreenGui")
 objectiveGui.Name = "ObjectiveHUD"
-objectiveGui.DisplayOrder = 80
+objectiveGui.DisplayOrder = 105 -- поверх HorrorHUD: виньетка не накрывает текст цели и компас
 objectiveGui.ResetOnSpawn = false
 objectiveGui.Parent = playerGui
 
 local objectiveLabel = Instance.new("TextLabel")
-objectiveLabel.AnchorPoint = Vector2.new(0, 0)
-objectiveLabel.Position = UDim2.fromOffset(12, 118)
-objectiveLabel.Size = UDim2.fromOffset(370, 76)
+objectiveLabel.AnchorPoint = Vector2.new(0.5, 0)
+objectiveLabel.Position = UDim2.new(0.5, 0, 0, 48) -- по центру под компасом: вне тёмных краёв виньетки
+objectiveLabel.Size = UDim2.fromOffset(620, 62)
 objectiveLabel.BackgroundColor3 = Color3.fromRGB(8, 8, 6)
 objectiveLabel.BackgroundTransparency = 0.45
 objectiveLabel.BorderSizePixel = 0
@@ -405,7 +407,7 @@ objectiveLabel.Font = Enum.Font.SpecialElite
 objectiveLabel.TextSize = 15
 objectiveLabel.TextColor3 = Color3.fromRGB(225, 215, 180)
 objectiveLabel.TextWrapped = true
-objectiveLabel.TextXAlignment = Enum.TextXAlignment.Left
+objectiveLabel.TextXAlignment = Enum.TextXAlignment.Center
 objectiveLabel.TextYAlignment = Enum.TextYAlignment.Top
 objectiveLabel.Parent = objectiveGui
 
@@ -430,31 +432,31 @@ local function updateObjective(camera)
 	local text
 	local blastEndsAt = workspace:GetAttribute("BlastEndsAt") or 0
 	if not deployed() then
-		text = "Лагерь: собери отряд в панели «ОТРЯДЫ» -> «Начать высадку»"
+		text = "ЛАГЕРЬ: создай отряд или позови людей из списка справа → командир жмёт «Начать высадку»"
 	elseif workspace:GetAttribute("RadioCalled") == true then
-		text = "ВЕРТОЛЁТ В ПУТИ — все в зону посадки на поляне!"
+		text = "ВЕРТОЛЁТ В ПУТИ — все бегите в зону посадки на поляне у лагеря!"
 	elseif blastEndsAt > 0 and workspace:GetServerTimeNow() < blastEndsAt then
 		text = "ОБВАЛ ЧЕРЕЗ " .. math.ceil(blastEndsAt - workspace:GetServerTimeNow()) .. " СЕК — БЕГИТЕ К ВЫХОДУ!"
 	elseif camY > -8 then
-		text = "Спустись в люк. В Секторе 1 в тупиках лежит ржавый ключ-монтировка"
+		text = "СЕКТОР 0 · ПОВЕРХНОСТЬ: иди к люку у лагеря и спускайся вниз [E]"
 	elseif camY > -45 then
 		text = player:GetAttribute("HasRustKey") == true
-			and "Ключ есть — открой им затвор в Сектор 2"
-			or "Ищи ржавый ключ-монтировку в тупиках Сектора 1. Метки мелом [G] помогут не заблудиться"
+			and "СЕКТОР 1: ключ есть → иди к затвору с решёткой и открой его ключом — проход в Сектор 2"
+			or "СЕКТОР 1: ржавый ключ-монтировка лежит в тупиковых комнатах → подбери его и найди затвор в Сектор 2. Мелки [G] помогут не плутать"
 	elseif camY > -85 then
-		local parts = {}
+		local parts = {"СЕКТОР 2"}
 		if player:GetAttribute("HasIntel") ~= true then
-			table.insert(parts, "Штаб: забери карту [M] и разведданные")
+			table.insert(parts, "в Штабе забери карту [M] и разведданные")
 		end
 		local valves = workspace:GetAttribute("ValvesTurned") or 0
 		if valves < 3 then
-			table.insert(parts, "Поверни вентили: " .. valves .. "/3 — откроют гермодверь в Сектор 3")
+			table.insert(parts, "поверни вентили в тупиках: " .. valves .. "/3 (откроют гермодверь в Сектор 3)")
 		end
 		if player:GetAttribute("HasC4") == true then
-			table.insert(parts, "C4: опора в Глубоком секторе — концовка 2 (по желанию)")
+			table.insert(parts, "C4 есть: можно заложить в опору Глубокого сектора (концовка 2, по желанию)")
 		end
-		if #parts == 0 then parts[1] = "Гермодверь открыта — путь в Сектор 3" end
-		text = table.concat(parts, ". ")
+		if #parts == 1 then parts[1] = "СЕКТОР 2: гермодверь открыта → путь в Сектор 3" end
+		text = table.concat(parts, " · ")
 	else
 		local notes = player:GetAttribute("RitualNotes") or 0
 		local parts = {"Следи за кислородом: под водой прячься в воздушные карманы"}
@@ -464,7 +466,7 @@ local function updateObjective(camera)
 			table.insert(parts, "Потайной проход в алтарь: расстреляй проклятое сердце")
 		end
 		table.insert(parts, "Финальная развилка: Exit_True — выход, Exit_False — засада")
-		text = table.concat(parts, ". ")
+		text = "СЕКТОР 3: " .. table.concat(parts, " · ")
 	end
 	objectiveLabel.Text = text
 	objectiveGui.Enabled = true

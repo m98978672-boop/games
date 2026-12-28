@@ -675,6 +675,10 @@ end
 
 ---------------------------------------------------------------- ПУБЛИЧНЫЙ API
 function MapGenerator.Generate(seed)
+	if generated then
+		print("[MapGenerator] Карта этого сервера уже готова — отряд высаживается в неё же")
+		return true, nil
+	end
 	if not loadTemplates() then return false, "Нет префабов карты (ServerStorage/MapModules пуст)" end
 	startOxygen()
 

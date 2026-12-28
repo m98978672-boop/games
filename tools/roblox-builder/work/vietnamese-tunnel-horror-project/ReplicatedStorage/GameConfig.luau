@@ -3,6 +3,7 @@ local GameConfig = {
 	-- Лобби / телепорт (используется LobbyManager из Части 2)
 	UsePlaceTeleport = false, -- true: отряд уезжает на ReserveServer (только в опубликованной игре)
 	MaxSquadSize = 4,
+	MaxLobbyPlayers = 30, -- большое общее лобби: до 30 человек, отряды внутри него маленькие
 	AllowQuickDeploy = false, -- рация в лобби: в Studio работает всегда, в продакшене только при true
 
 	-- Движение

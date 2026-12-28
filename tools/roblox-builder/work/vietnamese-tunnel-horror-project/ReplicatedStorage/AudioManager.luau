@@ -10,6 +10,7 @@ local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
 
 local AudioManager = {}
 local templates = {}
+local lastStepAt = {} -- троттлинг шагов: один сэмпл не должен накладываться сам на себя
 local worldGroup, reverb, muffle
 local started = false
 
@@ -89,9 +90,20 @@ function AudioManager.Play(name, position, options)
 		sound.PlaybackSpeed *= 0.92 + math.random() * 0.16
 		sound.Volume *= 0.85 + math.random() * 0.3
 	end
+	if STEP_NAMES[name] then
+		local nowStep = os.clock()
+		if nowStep - (lastStepAt[name] or 0) < 0.06 then
+			if holder then holder:Destroy() else sound:Destroy() end
+			return nil
+		end
+		lastStepAt[name] = nowStep
+		sound.TimePosition = math.random() * 0.06 -- старт не с нуля: клип не звучит одинаково
+	end
 	sound:Play()
 	if not sound.Looped then
-		task.delay(8, function()
+		-- не держим холдер 8 секунд: короткий шаг живёт по своей длине, без «эха» наложений
+		local life = STEP_NAMES[name] and math.clamp((sound.TimeLength or 0.35) + 0.35, 0.5, 3) or 8
+		task.delay(life, function()
 			if holder then holder:Destroy() else sound:Destroy() end
 		end)
 	elseif position then
@@ -139,6 +151,16 @@ function AudioManager.Start()
 				if d.Volume ~= 0 then d.Volume = 0 end
 				if d.SoundId ~= "" then d.SoundId = "" end
 				if d.Playing then d.Playing = false end
+				if not d:GetAttribute("MuteHooked") then
+					-- движок может вернуть SoundId/Volume на следующем шаге — перехватываем сразу
+					d:SetAttribute("MuteHooked", true)
+					local function remute()
+						if d.Volume ~= 0 then d.Volume = 0 end
+						if d.SoundId ~= "" then d.SoundId = "" end
+					end
+					d:GetPropertyChangedSignal("Volume"):Connect(remute)
+					d:GetPropertyChangedSignal("SoundId"):Connect(remute)
+				end
 			end
 		end
 	end

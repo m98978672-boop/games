@@ -135,7 +135,7 @@ end
 do
 	local remotes = folder(RS, "Remotes")
 	for _, n in ipairs({
-		"CrawlState", "PistolFire", "PistolFX", "FlashlightToggle", "PlaceMark", "Heal",
+		"CrawlState", "PistolFire", "PistolFX", "DryFire", "FlashlightToggle", "PlaceMark", "Heal",
 		"MapData", "Notify", "PlaySound", "CameraShake",
 		-- используются во 2-й части
 		"LobbyRequest", "LobbyUpdate", "Jumpscare", "ShowEnding",
@@ -238,6 +238,11 @@ do
 		local p = part(t, name, size, h.CFrame * offset, mat, color)
 		return p
 	end
+	local function cyl(t, h, name, d, len, offset, mat, color)
+		local p = add(t, h, name, V(d, d, len), offset * ANG(90, 0, 0), mat, color)
+		new("SpecialMesh", {MeshType = Enum.MeshType.Cylinder}, p)
+		return p
+	end
 	local function finish(t, h)
 		for _, d in ipairs(t:GetChildren()) do
 			if d:IsA("BasePart") then
@@ -258,21 +263,42 @@ do
 	local black, steel = rgb(32, 32, 34), rgb(78, 78, 80)
 	local t, h = tool("Pistol", "M1911", V(0.28, 0.8, 0.35), M.WoodPlanks, rgb(82, 48, 28))
 	add(t, h, "Slide", V(0.3, 0.3, 1.25), CF(0, 0.48, -0.42), M.Metal, steel)
+	add(t, h, "SlideRib", V(0.1, 0.06, 1.1), CF(0, 0.65, -0.42), M.Metal, black)
 	add(t, h, "Frame", V(0.26, 0.14, 0.95), CF(0, 0.28, -0.3), M.Metal, black)
-	add(t, h, "TriggerGuard", V(0.1, 0.06, 0.4), CF(0, 0.02, -0.35), M.Metal, black)
+	add(t, h, "TriggerGuard", V(0.08, 0.05, 0.42), CF(0, 0.02, -0.35), M.Metal, black)
+	add(t, h, "Trigger", V(0.06, 0.2, 0.08), CF(0, 0.14, -0.3) * ANG(25, 0, 0), M.Metal, steel)
+	add(t, h, "Hammer", V(0.12, 0.24, 0.18), CF(0, 0.62, 0.3) * ANG(20, 0, 0), M.Metal, black)
 	add(t, h, "Sight", V(0.06, 0.1, 0.08), CF(0, 0.67, -0.98), M.Metal, black)
-	new("Attachment", {Name = "Muzzle", Position = V(0, 0.48, -1.15)}, h)
+	add(t, h, "RearSightL", V(0.07, 0.12, 0.07), CF(-0.09, 0.68, 0.14), M.Metal, black)
+	add(t, h, "RearSightR", V(0.07, 0.12, 0.07), CF(0.09, 0.68, 0.14), M.Metal, black)
+	add(t, h, "GripPanelL", V(0.06, 0.62, 0.3), CF(-0.17, -0.05, 0.08), M.Wood, rgb(112, 70, 38))
+	add(t, h, "GripPanelR", V(0.06, 0.62, 0.3), CF(0.17, -0.05, 0.08), M.Wood, rgb(112, 70, 38))
+	add(t, h, "MagBase", V(0.3, 0.1, 0.38), CF(0, -0.42, 0.12), M.Metal, black)
+	cyl(t, h, "Barrel", 0.17, 0.5, CF(0, 0.5, -1.18), M.Metal, rgb(52, 52, 56))
+	cyl(t, h, "MuzzleRing", 0.23, 0.12, CF(0, 0.5, -1.36), M.Metal, black)
+	new("Attachment", {Name = "Muzzle", Position = V(0, 0.5, -1.45)}, h)
 	t.Grip = CF(0, -0.15, 0.1)
 	finish(t, h)
 
-	t, h = tool("Flashlight", "Фонарь TL-122", V(0.45, 0.45, 1.3), M.Metal, rgb(70, 76, 45))
-	add(t, h, "Head", V(0.65, 0.65, 0.4), CF(0, 0, -0.82), M.Metal, rgb(60, 64, 40))
-	add(t, h, "Lens", V(0.5, 0.5, 0.05), CF(0, 0, -1.04), M.Glass, rgb(235, 228, 190))
-	add(t, h, "Switch", V(0.14, 0.14, 0.28), CF(0, 0.28, -0.1), M.Metal, black)
+	t, h = tool("Flashlight", "Фонарь TL-122", V(0.34, 0.34, 1.2), M.Metal, rgb(70, 76, 45))
+	cyl(t, h, "Body", 0.52, 1.25, CF(0, 0, 0), M.Metal, rgb(70, 76, 45))
+	cyl(t, h, "Head", 0.74, 0.5, CF(0, 0, -0.85), M.Metal, rgb(60, 64, 40))
+	cyl(t, h, "LensRing", 0.66, 0.1, CF(0, 0, -1.12), M.Metal, black)
+	cyl(t, h, "Lens", 0.56, 0.08, CF(0, 0, -1.18), M.Glass, rgb(245, 238, 200))
+	cyl(t, h, "TailCap", 0.54, 0.2, CF(0, 0, 0.68), M.Metal, black)
+	for _, z in ipairs({-0.38, 0, 0.38}) do
+		cyl(t, h, "GripRib", 0.57, 0.09, CF(0, 0, z), M.Metal, rgb(44, 48, 30))
+	end
+	add(t, h, "Switch", V(0.16, 0.16, 0.3), CF(0, 0.3, -0.25), M.Metal, black)
+	add(t, h, "Strap", V(0.08, 0.55, 0.14), CF(0, -0.42, 0.72) * ANG(15, 0, 0), M.Fabric, rgb(90, 78, 52))
 	finish(t, h)
 
-	t, h = tool("Chalk", "Мел / уголь", V(0.22, 0.22, 0.85), M.Sand, rgb(225, 222, 205))
-	add(t, h, "Wrap", V(0.26, 0.26, 0.3), CF(0, 0, 0.25), M.Fabric, rgb(110, 90, 60))
+	t, h = tool("Chalk", "Мел / уголь", V(0.2, 0.2, 0.5), M.Wood, rgb(110, 84, 52))
+	cyl(t, h, "Holder", 0.34, 0.55, CF(0, 0, 0.18), M.Wood, rgb(110, 84, 52))
+	cyl(t, h, "HolderBand", 0.37, 0.09, CF(0, 0, -0.05), M.Metal, rgb(120, 105, 70))
+	cyl(t, h, "ChalkStick", 0.21, 0.5, CF(0, 0, -0.38), M.Sand, rgb(232, 228, 212))
+	cyl(t, h, "ChalkTip", 0.13, 0.22, CF(0, 0, -0.7), M.Sand, rgb(245, 242, 230))
+	cyl(t, h, "TailCap", 0.3, 0.16, CF(0, 0, 0.52), M.Metal, rgb(140, 120, 80))
 	finish(t, h)
 end
 
@@ -307,6 +333,10 @@ do
 		gear(m, "Waist", "PouchL", V(0.45, 0.5, 0.3), CF(-0.6, -0.05, -0.65), M.Fabric, canvas)
 		gear(m, "Waist", "PouchR", V(0.45, 0.5, 0.3), CF(0.6, -0.05, -0.65), M.Fabric, canvas)
 		gear(m, "Waist", "Canteen", V(0.55, 0.7, 0.4), CF(-0.75, -0.2, 0.7), M.Fabric, oliveDark)
+		gear(m, "LeftHand", "BracerL", V(0.98, 0.55, 0.98), CF(0, 0.55, 0), M.Leather, rgb(52, 40, 26))
+		gear(m, "RightHand", "BracerR", V(0.98, 0.55, 0.98), CF(0, 0.55, 0), M.Leather, rgb(52, 40, 26))
+		gear(m, "LeftHand", "GloveL", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
+		gear(m, "RightHand", "GloveR", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
 	end
 
 	local m = soldier(1, "Commander", "Командир", true)
@@ -373,8 +403,6 @@ do
 	gear(m, "Torso", "FlakBack", V(1.95, 1.55, 0.22), CF(0, -0.02, 0.57), M.Fabric, rgb(92, 96, 62))
 	gear(m, "Torso", "FlakZip", V(0.07, 1.5, 0.04), CF(0, -0.02, -0.7), M.Metal, rgb(45, 45, 35))
 	gear(m, "Waist", "AmmoPouch", V(0.9, 0.55, 0.35), CF(0, -0.05, 0.7), M.Fabric, canvas)
-	gear(m, "LeftHand", "GloveL", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
-	gear(m, "RightHand", "GloveR", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
 	gear(m, "Torso", "VestStripe1", V(1.5, 0.14, 0.07), CF(0, 0.35, -0.72), M.Fabric, rgb(34, 38, 24))
 	gear(m, "Torso", "VestStripe2", V(1.5, 0.14, 0.07), CF(0, 0, -0.72), M.Fabric, rgb(34, 38, 24))
 	gear(m, "Torso", "VestStripe3", V(1.5, 0.14, 0.07), CF(0, -0.35, -0.72), M.Fabric, rgb(34, 38, 24))
@@ -1199,32 +1227,43 @@ do
 
 	local hud = gui("HorrorHUD", 100)
 	local vig = frame(hud, "Vignette", full, UDim2.new(), nil, 1)
+	vig.ZIndex = 1
 	local function edge(name, size, pos, rot)
 		local f = frame(vig, name, size, pos, rgb(0, 0, 0), 0)
-		new("UIGradient", {Rotation = rot, Transparency = NumberSequence.new(0.15, 1)}, f)
+		new("UIGradient", {Rotation = rot, Transparency = NumberSequence.new(0.45, 1)}, f)
 	end
-	edge("Top", UDim2.fromScale(1, 0.24), UDim2.fromScale(0, 0), 90)
-	edge("Bottom", UDim2.fromScale(1, 0.24), UDim2.fromScale(0, 0.76), 270)
-	edge("Left", UDim2.fromScale(0.18, 1), UDim2.fromScale(0, 0), 0)
-	edge("Right", UDim2.fromScale(0.18, 1), UDim2.fromScale(0.82, 0), 180)
-	frame(hud, "DamageFlash", full, UDim2.new(), rgb(130, 0, 0), 1)
+	edge("Top", UDim2.fromScale(1, 0.18), UDim2.fromScale(0, 0), 90)
+	edge("Bottom", UDim2.fromScale(1, 0.18), UDim2.fromScale(0, 0.82), 270)
+	edge("Left", UDim2.fromScale(0.12, 1), UDim2.fromScale(0, 0), 0)
+	edge("Right", UDim2.fromScale(0.12, 1), UDim2.fromScale(0.88, 0), 180)
+	local dmgFlash = frame(hud, "DamageFlash", full, UDim2.new(), rgb(130, 0, 0), 1)
+	dmgFlash.ZIndex = 30
 	local cross = frame(hud, "Crosshair", UDim2.fromOffset(6, 6), UDim2.fromScale(0.5, 0.5), rgb(255, 255, 255), 0, mid)
 	new("UICorner", {CornerRadius = UDim.new(1, 0)}, cross)
 	new("UIStroke", {Color = rgb(0, 0, 0), Thickness = 1.5}, cross)
+	cross.ZIndex = 40
 	cross.Visible = false
 	local stats = frame(hud, "Stats", full, UDim2.new(), nil, 1)
+	stats.ZIndex = 50 -- весь текст ПОВЕРХ виньетки: по краям читается всегда
 	stats.Visible = false
-	label(stats, "RoleLabel", "", UDim2.fromOffset(360, 24), UDim2.new(0, 18, 1, -112))
-	label(stats, "HealthLabel", "", UDim2.fromOffset(360, 24), UDim2.new(0, 18, 1, -84))
-	label(stats, "AmmoLabel", "", UDim2.fromOffset(260, 30), UDim2.new(1, -18, 1, -90), Vector2.new(1, 0), 24)
-	label(stats, "BatteryLabel", "", UDim2.fromOffset(260, 24), UDim2.new(1, -18, 1, -56), Vector2.new(1, 0))
-	label(stats, "Hint", "[F] фонарь  [C] ползти  [G] мел  [M] карта  [H] бинт  [1-3] инвентарь", UDim2.new(1, 0, 0, 20), UDim2.new(0, 0, 0, 58), nil, 14, rgb(150, 145, 125))
+	frame(stats, "BackL", UDim2.fromOffset(392, 84), UDim2.new(0, 14, 1, -150), rgb(8, 8, 6), 0.35)
+	frame(stats, "BackR", UDim2.fromOffset(292, 84), UDim2.new(1, -14, 1, -134), rgb(8, 8, 6), 0.35, Vector2.new(1, 0))
+	label(stats, "RoleLabel", "", UDim2.fromOffset(360, 24), UDim2.new(0, 28, 1, -126))
+	label(stats, "HealthLabel", "", UDim2.fromOffset(360, 24), UDim2.new(0, 28, 1, -98))
+	label(stats, "AmmoLabel", "", UDim2.fromOffset(260, 30), UDim2.new(1, -28, 1, -112), Vector2.new(1, 0), 24)
+	label(stats, "BatteryLabel", "", UDim2.fromOffset(260, 24), UDim2.new(1, -28, 1, -76), Vector2.new(1, 0))
+	label(stats, "Hint", "[F] фонарь  [C] ползти  [G] мел  [M] карта  [H] бинт  [1-3] инвентарь", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 76), nil, 15, rgb(205, 198, 170))
+	for _, n in ipairs({"RoleLabel", "HealthLabel", "AmmoLabel", "BatteryLabel", "Hint"}) do
+		stats[n].TextStrokeTransparency = 0.2
+	end
 	for _, n in ipairs({"RoleLabel", "HealthLabel"}) do stats[n].TextXAlignment = Enum.TextXAlignment.Left end
 	for _, n in ipairs({"AmmoLabel", "BatteryLabel"}) do stats[n].TextXAlignment = Enum.TextXAlignment.Right end
-	local o2 = frame(stats, "OxygenBar", UDim2.fromOffset(240, 10), UDim2.new(0.5, 0, 0.82, 0), rgb(20, 20, 20), 0.3, mid)
+	local o2 = frame(stats, "OxygenBar", UDim2.fromOffset(240, 10), UDim2.new(0.5, 0, 0.76, 0), rgb(20, 20, 20), 0.3, mid) -- выше нижней кромки виньетки
 	frame(o2, "Fill", full, UDim2.new(), rgb(120, 170, 190), 0)
 	o2.Visible = false
-	label(hud, "Message", "", UDim2.new(0.7, 0, 0, 70), UDim2.fromScale(0.5, 0.7), mid, 22)
+	local msgLabel = label(hud, "Message", "", UDim2.new(0.7, 0, 0, 70), UDim2.fromScale(0.5, 0.7), mid, 22)
+	msgLabel.ZIndex = 55
+	msgLabel.TextStrokeTransparency = 0.15
 
 	local grain = gui("FilmGrain", 90)
 	local holder = frame(grain, "FilmGrain", full, UDim2.new(), nil, 1)
@@ -1270,9 +1309,9 @@ do
 		button(wr, b[1], b[2], UDim2.fromOffset(100, 80), UDim2.new(0.5, b[3], 0.5, b[4]), mid, true)
 	end
 
-	local lobby = gui("LobbyUI", 80, false) -- включает LobbyManager (Часть 2)
-	local panel = frame(lobby, "Root", UDim2.fromOffset(420, 440), UDim2.new(1, -16, 0.5, 0), rgb(26, 26, 18), 0.08, Vector2.new(1, 0.5))
-	label(panel, "Title", "ОТРЯДЫ", UDim2.new(1, 0, 0, 34), UDim2.new(), nil, 24)
+	local lobby = gui("LobbyUI", 130, false) -- поверх HorrorHUD: виньетка не накрывает кнопки отрядов
+	local panel = frame(lobby, "Root", UDim2.fromOffset(420, 640), UDim2.new(1, -24, 0.5, 0), rgb(26, 26, 18), 0.08, Vector2.new(1, 0.5))
+	label(panel, "Title", "ОТРЯДЫ · ЛОББИ КУТИ", UDim2.new(1, 0, 0, 34), UDim2.new(), nil, 24)
 	button(panel, "ModePublic", "Публичная", UDim2.fromOffset(128, 30), UDim2.fromOffset(10, 40))
 	button(panel, "ModeFriends", "Друзья", UDim2.fromOffset(128, 30), UDim2.fromOffset(146, 40))
 	button(panel, "ModePassword", "Пароль", UDim2.fromOffset(128, 30), UDim2.fromOffset(282, 40))
@@ -1280,12 +1319,22 @@ do
 		BackgroundColor3 = rgb(15, 15, 10), TextColor3 = rgb(230, 220, 190), Font = Enum.Font.Code, TextSize = 20, ClearTextOnFocus = false}, panel)
 	button(panel, "SizeButton", "Мест: 4", UDim2.fromOffset(200, 30), UDim2.fromOffset(210, 78))
 	button(panel, "Create", "Создать отряд", UDim2.fromOffset(400, 34), UDim2.fromOffset(10, 116))
-	local list = new("ScrollingFrame", {Name = "RoomList", Size = UDim2.fromOffset(400, 220), Position = UDim2.fromOffset(10, 160),
+	local list = new("ScrollingFrame", {Name = "RoomList", Size = UDim2.fromOffset(400, 150), Position = UDim2.fromOffset(10, 160),
 		BackgroundTransparency = 0.6, BackgroundColor3 = rgb(0, 0, 0), BorderSizePixel = 0, ScrollBarThickness = 6,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new()}, panel)
 	new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)
-	button(panel, "Start", "Начать высадку", UDim2.fromOffset(195, 36), UDim2.fromOffset(10, 390))
-	button(panel, "Leave", "Выйти", UDim2.fromOffset(195, 36), UDim2.fromOffset(215, 390))
+	label(panel, "PeopleHead", "ЛЮДИ В ЛОББИ — КЛИКНИ, ЧТОБЫ ПОЗВАТЬ В СВОЙ ОТРЯД", UDim2.new(1, -20, 0, 18), UDim2.fromOffset(10, 318), nil, 12, rgb(214, 196, 140))
+	local people = new("ScrollingFrame", {Name = "PeopleList", Size = UDim2.fromOffset(400, 190), Position = UDim2.fromOffset(10, 340),
+		BackgroundTransparency = 0.6, BackgroundColor3 = rgb(0, 0, 0), BorderSizePixel = 0, ScrollBarThickness = 6,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new()}, panel)
+	new("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, people)
+	button(panel, "Start", "Начать высадку", UDim2.fromOffset(195, 36), UDim2.fromOffset(10, 540))
+	button(panel, "Leave", "Выйти", UDim2.fromOffset(195, 36), UDim2.fromOffset(215, 540))
+	local inviteBox = frame(panel, "InviteBox", UDim2.fromOffset(400, 52), UDim2.fromOffset(10, 582), rgb(44, 36, 20), 0.05)
+	inviteBox.Visible = false
+	label(inviteBox, "Text", "", UDim2.new(1, -200, 0, 52), UDim2.new(0, 8, 0, 0), nil, 13, rgb(232, 214, 158))
+	button(inviteBox, "Accept", "ПРИНЯТЬ", UDim2.fromOffset(92, 36), UDim2.fromOffset(204, 8))
+	button(inviteBox, "Decline", "ОТКЛОНИТЬ", UDim2.fromOffset(92, 36), UDim2.fromOffset(302, 8))
 
 	local ending = gui("EndingScreenUI", 120)
 	local er = frame(ending, "Root", full, UDim2.new(), rgb(0, 0, 0), 0)
