@@ -410,6 +410,51 @@ local function damagePlayer(player, amount)
 	if hum and hum.Health > 0 then hum:TakeDamage(amount) end
 end
 
+
+---------------------------------------------------------------- ЖИВАЯ ЖИЗНЬ NPC (патрули и действия на месте)
+-- В покое враг не статуя: бродит между проходимыми точками у спавна, а между
+-- переходами делает что-то на месте: прислушивается, осматривает оружие,
+-- приседает к земле, осматривается по сторонам, переминается с ноги на ногу.
+local LIFE_ACTIONS = {"lookout", "lookout", "listen", "listen", "check", "inspect", "shift", "shift"}
+
+local function startLifePause(e, now)
+	e.patrolDest = nil
+	e.path = nil
+	e.lifeAction = LIFE_ACTIONS[rng:NextInteger(1, #LIFE_ACTIONS)]
+	e.lifeUntil = now + rng:NextNumber(3, 6.5)
+end
+
+local function pickPatrolPoint(e, rootPos)
+	local base = e.spawnCF.Position
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore = {e.model}
+	for _, pl in ipairs(Players:GetPlayers()) do
+		if pl.Character then table.insert(ignore, pl.Character) end
+	end
+	params.FilterDescendantsInstances = ignore
+	params.RespectCanCollide = true
+	for _ = 1, 8 do
+		local ang = rng:NextNumber(0, math.pi * 2)
+		local dist = rng:NextNumber(4, 15)
+		local cand = base + Vector3.new(math.cos(ang) * dist, 0, math.sin(ang) * dist)
+		if (cand - rootPos).Magnitude >= 4 and (cand - rootPos).Magnitude <= 34 then
+			local floorHit = workspace:Raycast(cand + Vector3.new(0, 25, 0), Vector3.new(0, -60, 0), params)
+			if floorHit and floorHit.Normal.Y > 0.7 and math.abs(floorHit.Position.Y - base.Y) < 12 then
+				-- точка не в стене: вокруг на уровне глаз должно быть свободно хотя бы в 3 из 4 сторон
+				local origin = floorHit.Position + Vector3.new(0, 3, 0)
+				local free = 0
+				for _, dir in ipairs({Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1)}) do
+					if not workspace:Raycast(origin, dir * 2.4, params) then free += 1 end
+				end
+				if free >= 3 then
+					return floorHit.Position + Vector3.new(0, 3, 0)
+				end
+			end
+		end
+	end
+	return nil
+end
 local function tickEnemy(e)
 	if e.dead or not e.model.Parent then return end
 	local now = os.clock()
@@ -479,7 +524,11 @@ local function tickEnemy(e)
 		e.lookPos = e.lastKnown
 	end
 	if not e.isMonster then
-		e.humanoid.WalkSpeed = e.cfg.Speed * (e.aggrBoost or 1)
+		local spd = e.cfg.Speed * (e.aggrBoost or 1)
+		if not target and (e.suspicion or 0) < 25 and not e.searchAnchor then
+			spd *= 0.6 -- мирный патруль: шаг, а не бег
+		end
+		e.humanoid.WalkSpeed = spd
 	end
 
 	-- Монстр без живых целей растворяется
@@ -488,17 +537,37 @@ local function tickEnemy(e)
 		return
 	end
 
-	-- idle: бродит около точки спавна
-	if not dest then
-		if not e.wanderAt or now >= e.wanderAt then
-			e.wanderAt = now + rng:NextInteger(6, 10)
-			local base = e.spawnCF.Position
-			local off = Vector3.new(rng:NextInteger(-12, 12), 0, rng:NextInteger(-12, 12))
-			e.lastKnown = base + off
-			dest = e.lastKnown
-			e.nextPathAt = 0
-		else
+	-- живая жизнь в покое: патруль между точками + паузы с действиями
+	if not dest and not e.isMonster then
+		if (e.suspicion or 0) >= 25 or e.searchAnchor then
+			e.lifeAction = nil -- встревожен: никаких «мирных» поз, только настороженность
 			return
+		end
+		if e.lifeUntil and now < e.lifeUntil then
+			e.humanoid:MoveTo(rootPos) -- пауза с действием: стоим на месте
+			return
+		end
+		e.lifeAction = nil
+		if e.patrolDest and e.patrolSince and now - e.patrolSince > 14 then
+			e.patrolDest = nil -- точка патруля не далась за 14 секунд: отпустим
+			e.path = nil
+		end
+		if e.patrolDest then
+			dest = e.patrolDest
+		elseif rng:NextNumber() < 0.35 then
+			startLifePause(e, now) -- иногда просто поделать что-то на месте, не уходя далеко
+			return
+		else
+			local pt = pickPatrolPoint(e, rootPos)
+			if pt then
+				e.patrolDest = pt
+				e.patrolSince = now
+				e.nextPathAt = 0
+				dest = pt
+			else
+				startLifePause(e, now)
+				return
+			end
 		end
 	end
 
@@ -615,6 +684,9 @@ local function tickEnemy(e)
 	end
 	if not followPath(e, now) then
 		if (rootPos - dest).Magnitude < 4 then
+			if e.patrolDest and dest == e.patrolDest then
+				startLifePause(e, now) -- дошёл: теперь что-то поделает на месте
+			end
 			if e.searchAnchor and e.searchLeft and e.searchLeft > 0 then
 				-- точку осмотрели: пошарим вокруг ещё пару раз, потом отпустим
 				e.searchLeft -= 1
@@ -681,6 +753,7 @@ local function activate(model)
 		target = nil, lastKnown = nil, path = nil, waypoints = nil, wpIndex = 2,
 		attackNextAt = 0, lastAlertAt = 0, nextPathAt = 0,
 		spawnCF = model:GetPivot(), wanderAt = 0,
+		lifeAction = nil, lifeUntil = 0, lifeShown = nil, lifeAmt = 0, patrolDest = nil, patrolSince = 0,
 		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0, animSeed = rng:NextNumber(0, 20),
 		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
 		muzzlePart = model:FindFirstChild("Barrel", true),
@@ -819,17 +892,30 @@ task.spawn(function()
 			e.sneakAmt = (e.sneakAmt or 0) + (sneakTarget - (e.sneakAmt or 0)) * math.min(1, dt * 5)
 			local sneak = e.sneakAmt or 0
 			local crouch = a * (1 - moveAmt) -- стрелок встал и целится: присед
+			-- живая пауза: мирное действие на месте (без цели, в покое и без тревоги)
+			local lifeActive = e.lifeAction ~= nil and not e.target and not moving
+				and (e.suspicion or 0) < 25 and not e.searchAnchor
+			if lifeActive then e.lifeShown = e.lifeAction end
+			e.lifeAmt = (e.lifeAmt or 0) + ((lifeActive and 1 or 0) - (e.lifeAmt or 0)) * math.min(1, dt * 3.5)
+			local la = e.lifeAmt or 0
+			local shown = e.lifeShown
+			local lListen = shown == "listen" and la or 0
+			local lInspect = shown == "inspect" and la or 0
+			local lCheck = shown == "check" and la or 0
+			local lLook = shown == "lookout" and la or 0
+			local lShift = shown == "shift" and la or 0
 			local swimming = hum:GetState() == Enum.HumanoidStateType.Swimming
 			local freefall = hum:GetState() == Enum.HumanoidStateType.Freefall
 			-- корпус
 			local alertYaw = alert * 0.3 * ((e.headYaw or 0) >= 0 and 1 or -1)
 			local basePitch = (e.isMonster and 0.38 or 0.07) + sneak * 0.38 + crouch * 0.22 + strike * 0.45
+				+ lListen * 0.3 + lInspect * 0.35 + lCheck * 0.12
 				- flinch * 0.25 - stagger * 0.5 + breathe
-			local rootOffset = CFrame.new(0, bob - crouch * 0.38 - sneak * 0.22, -strike * 0.7)
-			poseJoint(m.RootJoint, CFrame.Angles(basePitch, alertYaw, math.sin(ph) * 0.03 * moveAmt + stagger * 0.35) * rootOffset)
-			local idleSway = math.sin(now * 0.8 + seed) * 0.03 * idleAmt
-			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.72 * amp + sneak * 0.3 + crouch * 0.35 + idleSway, 0, 0.04))
-			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.72 * amp - sneak * 0.15 - crouch * 0.2 - idleSway, 0, -0.04))
+			local rootOffset = CFrame.new(0, bob - crouch * 0.38 - sneak * 0.22 - lListen * 0.34 - lInspect * 0.5, -strike * 0.7)
+			poseJoint(m.RootJoint, CFrame.Angles(basePitch, alertYaw, math.sin(ph) * 0.03 * moveAmt + stagger * 0.35 + lShift * math.sin(now * 0.9 + seed) * 0.07) * rootOffset)
+			local idleSway = math.sin(now * 0.8 + seed) * 0.03 * idleAmt * (1 + lShift * 1.8) -- переминается с ноги на ногу
+			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.72 * amp + sneak * 0.3 + crouch * 0.35 + lListen * 0.5 + lInspect * 0.95 + idleSway, 0, 0.04))
+			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.72 * amp - sneak * 0.15 - crouch * 0.2 + lListen * 0.35 + lInspect * 0.75 - idleSway, 0, -0.04))
 			-- голова следит за целью; без цели в покое — осматривается; у монстра нервный тик
 			local yaw = 0
 			if e.lookPos then
@@ -840,7 +926,10 @@ task.spawn(function()
 				end
 			end
 			if not e.target and not moving then
-				yaw = math.sin(now * 0.35 + seed) * 0.55
+				-- дозорный крутит головой шире и быстрее; прислушивается — почти неподвижен; чинит оружие — смотрит в него
+				local sweepSpeed = 0.35 + lLook * 0.5
+				local sweepAmp = math.max(0.08, 0.55 + lLook * 0.45 - lListen * 0.35 - lCheck * 0.45)
+				yaw = math.sin(now * sweepSpeed + seed) * sweepAmp
 			end
 			local headRate = alert > 0 and 18 or 6
 			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * headRate)
@@ -850,7 +939,7 @@ task.spawn(function()
 				local burst = math.max(0, math.sin(now * 1.4 + seed)) -- редкие судорожные подёргивания
 				twitch += burst ^ 6 * math.sin(now * 27) * 0.18
 			end
-			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2 - stagger * 0.25 + reloadAmt * 0.35 + crouch * 0.1, e.headYaw or 0, twitch))
+			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2 - stagger * 0.25 + reloadAmt * 0.35 + crouch * 0.1 + lCheck * 0.42 + lInspect * 0.28 + lListen * 0.15, e.headYaw or 0, twitch + lListen * 0.3))
 			-- руки по типу врага
 			if swimming then
 				local paddle = math.sin(now * 6 + seed)
@@ -862,12 +951,12 @@ task.spawn(function()
 				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 * amp - strike * 1.5 - flinch * 0.5 - stagger * 0.6 + breathe * 2 + alert * 0.4, 0, 0.22 + twitch))
 				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55 * amp + breathe * 2, 0, -0.22 - twitch))
 			elseif e.kind == "Scout" then
-				local tap = math.sin(now * 2.1 + seed) * 0.07 * idleAmt -- мачете постукивает в покое
-				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5 - stagger * 0.6 - sneak * math.rad(22) + tap + alert * math.rad(18) + (freefall and 0.4 or 0), 0, 0.25 + strike * 0.15 + sneak * 0.2))
+				local tap = math.sin(now * (2.1 + lCheck * 3.2) + seed) * (0.07 + lCheck * 0.05) * idleAmt -- мачете постукивает в покое; чинит — быстрее
+				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) + lCheck * math.rad(15) - strike * math.rad(75) - flinch * 0.5 - stagger * 0.6 - sneak * math.rad(22) + tap + alert * math.rad(18) + (freefall and 0.4 or 0), 0, 0.25 + strike * 0.15 + sneak * 0.2))
 				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65 * amp - sneak * 0.3 - breathe * 1.5, 0, -0.12))
 			else
-				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4 - stagger * 0.5 - reloadAmt * math.rad(38) + breathe * 1.5 + alert * math.rad(18), 0, 0.18 - 0.1 * a + reloadAmt * 0.12))
-				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a) * amp - reloadAmt * math.rad(42) - flinch * 0.3, 0, -0.15 + 0.08 * a))
+				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a + lCheck * 40) - recoil * 0.18 - flinch * 0.4 - stagger * 0.5 - reloadAmt * math.rad(38) + breathe * 1.5 + alert * math.rad(18), 0, 0.18 - 0.1 * a + reloadAmt * 0.12))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a + lCheck * 34) - swing * 0.6 * (1 - a) * amp - reloadAmt * math.rad(42) - flinch * 0.3, 0, -0.15 + 0.08 * a))
 			end
 		end
 	end

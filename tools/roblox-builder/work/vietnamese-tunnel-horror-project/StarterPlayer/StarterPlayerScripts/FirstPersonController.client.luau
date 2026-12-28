@@ -365,29 +365,41 @@ local function applyEnvironment(dt)
 end
 
 ---------------------------------------------------------------- КАДР
-local LIMB_WORDS = {"Arm", "Hand", "Leg", "Foot", "Torso"}
-
-local function weldedToHead(part)
+-- в первом лице видно только руки и инструменты: торс, ноги и всё навешенное на них
+-- (рюкзак, разгрузка, пояс) прячем целиком — иначе на бегу/спринте в кадр лезет своё туловище
+local function weldHostName(part)
 	local weld = part:FindFirstChildOfClass("WeldConstraint")
-	return weld ~= nil and weld.Part0 ~= nil and weld.Part0.Name == "Head"
+	if weld and weld.Part0 then return weld.Part0.Name end
+	return nil
+end
+
+local function isBodyName(name)
+	return name == "Torso" or name == "UpperTorso" or name == "LowerTorso"
+		or string.find(name, "Leg") ~= nil or string.find(name, "Foot") ~= nil
+end
+
+local function isArmName(name)
+	return string.find(name, "Arm") ~= nil or string.find(name, "Hand") ~= nil
 end
 
 local function updateTransparency(character)
 	for _, d in ipairs(character:GetDescendants()) do
 		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
-		local hidden = d.Name == "Head" or d:GetAttribute("HideInFirstPerson") == true
-			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil or weldedToHead(d)
+		if d:FindFirstAncestorWhichIsA("Tool") then
+			d.LocalTransparencyModifier = 0
+			continue
+		end
+		local host = weldHostName(d)
+		local hidden = d.Name == "Head" or isBodyName(d.Name)
+			or d:GetAttribute("HideInFirstPerson") == true
+			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil
+			or (host ~= nil and (host == "Head" or isBodyName(host)))
 		if hidden then
 			d.LocalTransparencyModifier = 1
-		elseif d:FindFirstAncestorWhichIsA("Tool") or d:GetAttribute("Gear") then
+		elseif isArmName(d.Name) or (host ~= nil and isArmName(host)) or d:GetAttribute("Gear") then
 			d.LocalTransparencyModifier = 0
 		else
-			for _, word in ipairs(LIMB_WORDS) do
-				if string.find(d.Name, word) then
-					d.LocalTransparencyModifier = 0
-					break
-				end
-			end
+			d.LocalTransparencyModifier = 1
 		end
 	end
 end
@@ -438,6 +450,12 @@ RunService:BindToRenderStep("HorrorFirstPerson", Enum.RenderPriority.Camera.Valu
 		if wasDeployed then
 			wasDeployed = false
 			wantCrawl = false
+			-- вернулись в лагерь (третье лицо): тело снова видно целиком
+			if character then
+				for _, d in ipairs(character:GetDescendants()) do
+					if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end
+				end
+			end
 		end
 		return
 	end
