@@ -46418,6 +46418,29 @@ local TRANSLATIONS: { [string]: { string } } = {
 	low = { "Low", "Низкое", "Baja", "Faible", "Niedrig", "Baixa" },
 	medium = { "Medium", "Среднее", "Media", "Moyen", "Mittel", "Média" },
 	high = { "High", "Высокое", "Alta", "Élevée", "Hoch", "Alta" },
+	masterVolumeHelp = { "Adjusts all game audio together.", "Регулирует общий звук игры.", "Ajusta todo el audio del juego.", "Ajuste tout le son du jeu.", "Stellt die gesamte Spiellautstärke ein.", "Ajusta todo o som do jogo." },
+	ambienceVolumeHelp = { "Controls tunnel ambience and water sounds.", "Управляет звуками туннелей и воды.", "Controla el ambiente de túneles y el agua.", "Contrôle l’ambiance des tunnels et de l’eau.", "Steuert Tunnelatmosphäre und Wassgeräusche.", "Controla o ambiente dos túneis e da água." },
+	sfxVolumeHelp = { "Controls weapons, tools, traps and interactions.", "Управляет звуками оружия, инструментов, ловушек и взаимодействий.", "Controla armas, herramientas, trampas e interacciones.", "Contrôle les armes, outils, pièges et interactions.", "Steuert Waffen, Werkzeuge, Fallen und Interaktionen.", "Controla armas, ferramentas, armadilhas e interações." },
+	enemyVolumeHelp = { "Controls monster, jumpscare and enemy audio.", "Управляет звуками монстров, скримеров и врагов.", "Controla el audio de monstros, sustos y enemigos.", "Contrôle le son des monstres, frayeurs et ennemis.", "Steuert Monster-, Schreck- und Gegnergeräusche.", "Controla o som de monstros, sustos e inimigos." },
+	uiScaleHelp = { "Scales interface text without changing gameplay.", "Меняет размер текста интерфейса, не влияя на игровой процесс.", "Escala el texto de la interfaz sin cambiar el juego.", "Change la taille du texte de l’interface sans modifier le jeu.", "Skaliert UI-Text ohne Einfluss auf das Spiel.", "Dimensiona o texto da interface sem alterar o jogo." },
+	fieldOfViewHelp = { "Changes how much of the scene is visible.", "Меняет часть сцены, видимую на экране.", "Cambia cuánta escena ves.", "Change la quantité de scène visible.", "Ändert den sichtbaren Ausschnitt der Szene.", "Altera quanta cena você vê." },
+	mouseSensitivityHelp = { "Changes camera turning speed; use −/+ or type a value.", "Меняет скорость поворота камеры; используйте −/+ или введите значение.", "Cambia la velocidad de giro; usa −/+ o escribe un valor.", "Change la vitesse de rotation ; utilisez −/+ ou saisissez une valeur.", "Ändert die Drehgeschwindigkeit; nutze −/+ oder gib einen Wert ein.", "Altera a velocidade de giro; use −/+ ou digite um valor." },
+	invertYHelp = { "Switches vertical mouse look direction on or off.", "Включает или отключает инверсию вертикального обзора мышью.", "Activa o desactiva la vista vertical invertida.", "Active ou désactive l’inversion verticale de la souris.", "Schaltet die vertikale Mausumkehr ein oder aus.", "Ativa ou desativa a inversão vertical do mouse." },
+	fogEnabledHelp = { "Turns dense tunnel fog on or off.", "Включает или отключает плотный туман в туннелях.", "Activa o desactiva la niebla densa de los túneles.", "Active ou désactive le brouillard dense des tunnels.", "Schaltet dichten Tunnelnebel ein oder aus.", "Ativa ou desativa a névoa densa dos túneis." },
+	fogStartHelp = { "Sets where distance fog begins.", "Задаёт начало тумана на расстоянии.", "Define dónde comienza la niebla a distancia.", "Définit le début du brouillard de distance.", "Legt den Beginn des Nebels in der Ferne fest.", "Define onde começa a névoa de distância." },
+	fogEndHelp = { "Sets where distance fog ends.", "Задаёт конец тумана на расстоянии.", "Define dónde termina la niebla a distancia.", "Définit la fin du brouillard de distance.", "Legt das Ende des Nebels in der Ferne fest.", "Define onde termina a névoa de distância." },
+	ambientBrightnessHelp = { "Changes overall scene brightness.", "Меняет общую яркость сцены.", "Cambia el brillo general de la escena.", "Change la luminosité générale de la scène.", "Ändert die allgemeine Helligkeit der Szene.", "Altera o brilho geral da cena." },
+	colorSaturationHelp = { "Changes color intensity from dull to vivid.", "Меняет насыщенность цвета от тусклой до яркой.", "Cambia la intensidad del color, de apagado a vivo.", "Change l’intensité des couleurs, du terne au vif.", "Ändert die Farbsättigung von matter bis leuchtend.", "Altera a intensidade das cores, de apagada a viva." },
+	colorContrastHelp = { "Changes the difference between light and dark.", "Меняет разницу между светлыми и тёмными участками.", "Cambia la diferencia entre zonas claras y oscuras.", "Change le contraste entre zones claires et sombres.", "Ändert den Kontrast zwischen hellen und dunklen Bereichen.", "Altera o contraste entre áreas claras e escuras." },
+	cameraShakeHelp = { "Controls camera shake during scares and hits.", "Управляет тряской камеры при скримерах и попаданиях.", "Controla la sacudida de cámara durante sustos y golpes.", "Contrôle la secousse de la caméra pendant les frayeurs et les coups.", "Steuert Kameraverwacklung bei Schreckmomenten und Treffern.", "Controla o tremor da câmera durante sustos e impactos." },
+	subtitlesHelp = { "Shows or hides spoken dialogue subtitles.", "Показывает или скрывает субтитры к речи.", "Muestra u oculta los subtítulos del diálogo.", "Affiche ou masque les sous-titres des dialogues.", "Zeigt oder verbirgt Untertitel für Sprechdialoge.", "Mostra ou oculta as legendas dos dialogues." },
+	crosshairHelp = { "Shows or hides the pistol crosshair.", "Показывает или скрывает прицел пистолета.", "Muestra u oculta la mira del pistola.", "Affiche ou masque le réticule du pistolet.", "Zeigt oder verbirgt das Pistolen-Fadenkreuz.", "Mostra ou oculta a mira da pistola." },
+	keyHintsHelp = { "Shows or hides keyboard control hints.", "Показывает или скрывает подсказки клавиш управления.", "Muestra u oculta las pistas de teclas de control.", "Affiche ou masque les indices des touches de contrôle.", "Zeigt oder verbirgt Tastaturhinweise.", "Mostra ou oculta as dicas de teclas de controle." },
+	shadowsHelp = { "Turns dynamic shadows on or off.", "Включает или отключает динамические тени.", "Activa o desactiva las sombras dinámicas.", "Active ou désactive les ombres dynamiques.", "Schaltet dynamische Schatten ein oder aus.", "Ativa ou desativa as sombras dynamics." },
+	qualityHelp = { "Low favors performance; High adds blur and depth of field.", "Низкое качество экономит ресурсы; высокое добавляет blur и глубину резкости.", "Baja prioriza el rendimiento; Alta añade desenfoque y profundidad de campo.", "Faible privilégie les performances ; Élevée ajoute flou et profondeur de champ.", "Niedrig spart Leistung; Hoch fügt Unschärfe und Tiefenschärfe hinzu.", "Baixa prioriza o desempenho; Alta adiciona desfoque e profundidad de campo." },
+	settingsHelp = { "Opens settings. Press P to toggle this panel.", "Открывает настройки. Нажмите P, чтобы открыть или закрыть панель.", "Abre los ajustes. Pulsa P para mostrar u ocultar este panel.", "Ouvre les paramètres. Appuyez sur P pour afficher ou masquer ce panneau.", "Öffnet die Einstellungen. Drücke P zum Ein- oder Ausblenden.", "Abre as configurações. Pressione P para mostrar ou ocultar este painel." },
+	settingsFooterHelp = { "Save stores your profile; Defaults restores defaults; Language changes UI text; Close returns to the menu.", "Сохранить сохраняет профиль; По умолчанию восстанавливает значения; Язык меняет текст интерфейса; Закрыть возвращает в меню.", "Guardar guarda tu perfil; Predeterminados restaura valores; Idioma cambia el texto; Cerrar vuelve al menú.", "Enregistrer enregistre votre profil ; Défaut restaure les valeurs ; Langue change le texte ; Fermer retourne au menu.", "Speichern speichert dein Profil; Standard stellt Werte wieder her; Sprache ändert UI-Text; Schließen kehrt zum Menü zurück.", "Salvar guarda seu perfil; Padrões restaura valores; Idioma altera o texto; Fechar volta ao menu." },
+	lobbyControlsHelp = { "Move the cursor to click. Hold right mouse to turn. C: prone. P: settings.", "Двигайте курсор для кнопок. Удерживайте правую кнопку мыши для поворота. C: ползти. P: настройки.", "Mueve el cursor para hacer clic. Mantén el botón derecho para girar. C: gateo. P: ajustes.", "Déplacez la souris pour cliquer. Maintenez le bouton droit pour tourner. C : ramper. P : paramètres.", "Bewege den Cursor für Klicks. Halte die rechte Maustaste zum Drehen. C: Kriechen. P: Einstellungen.", "Mova o cursor para clicar. Segure o botão direito para girar. C: rastrejar. P: configurações." },
 	on = { "On", "Вкл", "Activado", "Activé", "An", "Ligado" },
 	off = { "Off", "Выкл", "Desactivado", "Désactivé", "Aus", "Desligado" },
 	notReady = { "NOT READY", "НЕ ГОТОВ", "NO LISTO", "PAS PRÊT", "NICHT BEREIT", "NÃO PRONTO" },
@@ -46996,6 +47019,35 @@ local PAPER = Color3.fromRGB(228, 226, 216)
 local KHAKI = Color3.fromRGB(196, 176, 120)
 local OLIVE = Color3.fromRGB(64, 110, 54)
 
+-- SETTING_ORDER uses the settings payload's PascalCase keys, while the
+-- translation dictionary intentionally uses lower-camel display keys.
+local SETTING_LABEL_KEYS: { [string]: string } = {
+	MasterVolume = "masterVolume",
+	AmbienceVolume = "ambienceVolume",
+	SFXVolume = "sfxVolume",
+	EnemyVolume = "enemyVolume",
+	UIScale = "uiScale",
+	FieldOfView = "fieldOfView",
+	MouseSensitivity = "mouseSensitivity",
+	InvertY = "invertY",
+	FogEnabled = "fogEnabled",
+	FogStart = "fogStart",
+	FogEnd = "fogEnd",
+	AmbientBrightness = "ambientBrightness",
+	ColorSaturation = "colorSaturation",
+	ColorContrast = "colorContrast",
+	CameraShake = "cameraShake",
+	Subtitles = "subtitles",
+	Crosshair = "crosshair",
+	KeyHints = "keyHints",
+	Shadows = "shadows",
+	Quality = "quality",
+}
+
+local function settingLabelKey(key: string): string
+	return SETTING_LABEL_KEYS[key] or key
+end
+
 local function make(className: string, props: any, parent: Instance?): Instance
 	local instance = Instance.new(className)
 	for key, value in pairs(props or {}) do
@@ -47173,6 +47225,9 @@ function ClientUI.Create(context: any): any
 	local launcher = button(screen, "SettingsButton", translated("settings") .. " [P]", UDim2.new(1, -16, 0, 16), UDim2.new(0, 150, 0, 38), DARK, 15)
 	launcher.AnchorPoint = Vector2.new(1, 0)
 	setKey(launcher, "settings", " [P]")
+	local launcherHelp = label(screen, "SettingsButtonHelp", translated("settingsHelp"), UDim2.new(1, -166, 0, 56), UDim2.new(0, 150, 0, 30), 11, KHAKI)
+	launcherHelp.AnchorPoint = Vector2.new(1, 0)
+	setKey(launcherHelp, "settingsHelp")
 
 	local layer = make("Frame", {
 		Name = "SettingsLayer",
@@ -47228,7 +47283,7 @@ function ClientUI.Create(context: any): any
 	local scroll = make("ScrollingFrame", {
 		Name = "SettingsScroll",
 		Position = UDim2.new(0, 20, 0, 130),
-		Size = UDim2.new(1, -40, 1, -202),
+		Size = UDim2.new(1, -40, 1, -228),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
@@ -47236,6 +47291,7 @@ function ClientUI.Create(context: any): any
 		ScrollBarThickness = 5,
 		ScrollingEnabled = true,
 	}, panel) :: ScrollingFrame
+	-- The scroll viewport ends above the footer help, not underneath it.
 	make("UIListLayout", {
 		FillDirection = Enum.FillDirection.Vertical,
 		Padding = UDim.new(0, 6),
@@ -47270,15 +47326,18 @@ function ClientUI.Create(context: any): any
 	local function makeNumberRow(key: string, index: number)
 		local row = make("Frame", {
 			Name = "Setting_" .. key,
-			Size = UDim2.new(1, 0, 0, 46),
+			Size = UDim2.new(1, 0, 0, 70),
 			LayoutOrder = index,
 			BackgroundColor3 = Color3.fromRGB(28, 30, 24),
 			BackgroundTransparency = 0.25,
 			BorderSizePixel = 0,
 		}, scroll) :: Frame
 		corner(row, 2)
-		local caption = label(row, "Caption", translated(key), UDim2.new(0, 10, 0, 0), UDim2.new(0.53, -10, 1, 0), 15, PAPER)
-		setKey(caption, key)
+		local labelKey = settingLabelKey(key)
+		local caption = label(row, "Caption", translated(labelKey), UDim2.new(0, 10, 0, 5), UDim2.new(0.53, -10, 0, 22), 15, PAPER)
+		setKey(caption, labelKey)
+		local help = label(row, "Help", translated(labelKey .. "Help"), UDim2.new(0, 10, 0, 31), UDim2.new(0.53, -10, 0, 32), 11, KHAKI)
+		setKey(help, labelKey .. "Help")
 		local minus = button(row, "Minus", "−", UDim2.new(0.57, 0, 0.5, -16), UDim2.new(0, 32, 0, 32), DARK, 20)
 		local value = make("TextBox", {
 			Name = "Value",
@@ -47318,42 +47377,48 @@ function ClientUI.Create(context: any): any
 				value.Text = formatNumber(settings[key])
 			end
 		end)
-		settingControls[key] = { Value = value, Caption = caption }
+		settingControls[key] = { Value = value, Caption = caption, Help = help }
 	end
 
 	local function makeBooleanRow(key: string, index: number)
 		local row = make("Frame", {
 			Name = "Setting_" .. key,
-			Size = UDim2.new(1, 0, 0, 46),
+			Size = UDim2.new(1, 0, 0, 70),
 			LayoutOrder = index,
 			BackgroundColor3 = Color3.fromRGB(28, 30, 24),
 			BackgroundTransparency = 0.25,
 			BorderSizePixel = 0,
 		}, scroll) :: Frame
 		corner(row, 2)
-		local caption = label(row, "Caption", translated(key), UDim2.new(0, 10, 0, 0), UDim2.new(0.62, -10, 1, 0), 15, PAPER)
-		setKey(caption, key)
+		local labelKey = settingLabelKey(key)
+		local caption = label(row, "Caption", translated(labelKey), UDim2.new(0, 10, 0, 5), UDim2.new(0.62, -10, 0, 22), 15, PAPER)
+		setKey(caption, labelKey)
+		local help = label(row, "Help", translated(labelKey .. "Help"), UDim2.new(0, 10, 0, 31), UDim2.new(0.62, -10, 0, 32), 11, KHAKI)
+		setKey(help, labelKey .. "Help")
 		local toggle = button(row, "Toggle", "", UDim2.new(0.68, 0, 0.5, -16), UDim2.new(0.28, 0, 0, 32), DARK, 14)
 		toggle.MouseButton1Click:Connect(function()
 			settings[key] = not settings[key]
 			commit()
 		end)
-		settingControls[key] = { Toggle = toggle, Caption = caption }
+		settingControls[key] = { Toggle = toggle, Caption = caption, Help = help }
 	end
 
 	local function makeQualityRow(index: number)
 		local key = "Quality"
 		local row = make("Frame", {
 			Name = "Setting_Quality",
-			Size = UDim2.new(1, 0, 0, 46),
+			Size = UDim2.new(1, 0, 0, 70),
 			LayoutOrder = index,
 			BackgroundColor3 = Color3.fromRGB(28, 30, 24),
 			BackgroundTransparency = 0.25,
 			BorderSizePixel = 0,
 		}, scroll) :: Frame
 		corner(row, 2)
-		local caption = label(row, "Caption", translated(key), UDim2.new(0, 10, 0, 0), UDim2.new(0.48, -10, 1, 0), 15, PAPER)
-		setKey(caption, key)
+		local labelKey = settingLabelKey(key)
+		local caption = label(row, "Caption", translated(labelKey), UDim2.new(0, 10, 0, 5), UDim2.new(0.48, -10, 0, 22), 15, PAPER)
+		setKey(caption, labelKey)
+		local help = label(row, "Help", translated(labelKey .. "Help"), UDim2.new(0, 10, 0, 31), UDim2.new(0.48, -10, 0, 32), 11, KHAKI)
+		setKey(help, labelKey .. "Help")
 		local choices: { [string]: TextButton } = {}
 		for choiceIndex, quality in ipairs({ "Low", "Medium", "High" }) do
 			local choice = button(row, quality, translated(quality:lower()), UDim2.new(0.53, (choiceIndex - 1) * 74, 0.5, -15), UDim2.new(0, 68, 0, 30), DARK, 12)
@@ -47364,7 +47429,7 @@ function ClientUI.Create(context: any): any
 			end)
 			choices[quality] = choice
 		end
-		settingControls[key] = { Choices = choices, Caption = caption }
+		settingControls[key] = { Choices = choices, Caption = caption, Help = help }
 	end
 
 	for index, key in ipairs(Shared.SETTING_ORDER) do
@@ -47379,15 +47444,17 @@ function ClientUI.Create(context: any): any
 
 	local footer = make("Frame", {
 		Name = "Footer",
-		Position = UDim2.new(0, 20, 1, -62),
-		Size = UDim2.new(1, -40, 0, 48),
+		Position = UDim2.new(0, 20, 1, -88),
+		Size = UDim2.new(1, -40, 0, 76),
 		BackgroundTransparency = 1,
 	}, panel) :: Frame
-	local saveButton = button(footer, "SaveButton", translated("save"), UDim2.new(0, 0, 0, 0), UDim2.new(0.25, 0, 1, 0), OLIVE, 16)
+	local saveButton = button(footer, "SaveButton", translated("save"), UDim2.new(0, 0, 0, 0), UDim2.new(0.25, 0, 0, 32), OLIVE, 16)
 	setKey(saveButton, "save")
-	local resetButton = button(footer, "ResetButton", translated("defaults"), UDim2.new(0.27, 0, 0, 0), UDim2.new(0.25, 0, 1, 0), DARK, 14)
+	local resetButton = button(footer, "ResetButton", translated("defaults"), UDim2.new(0.27, 0, 0, 0), UDim2.new(0.25, 0, 0, 32), DARK, 14)
 	setKey(resetButton, "defaults")
-	local status = label(footer, "Status", "", UDim2.new(0.54, 0, 0, 0), UDim2.new(0.46, 0, 1, 0), 13, KHAKI)
+	local status = label(footer, "Status", "", UDim2.new(0.54, 0, 0, 0), UDim2.new(0.46, 0, 0, 32), 13, KHAKI)
+	local footerHelp = label(footer, "FooterHelp", translated("settingsFooterHelp"), UDim2.new(0, 0, 0, 39), UDim2.new(1, 0, 0, 34), 11, KHAKI)
+	setKey(footerHelp, "settingsFooterHelp")
 	saveButton.MouseButton1Click:Connect(function()
 		settingsSave:FireServer(settings)
 		status.Text = translated("saved")
@@ -47468,6 +47535,16 @@ function ClientUI.Create(context: any): any
 	-- Lobby role selector and the existing ready/mode/ending buttons.
 	local lobbyGui = playerGui:FindFirstChild("LobbyUI") or playerGui:WaitForChild("LobbyUI", 5)
 	local rolePanel: Frame? = nil
+	local function connectModeButton(modeButton: Instance?, mode: string)
+		if not modeButton or not modeButton:IsA("TextButton")
+			or modeButton:GetAttribute("TunnelRatsModeConnected") == true then
+			return
+		end
+		modeButton:SetAttribute("TunnelRatsModeConnected", true)
+		modeButton.MouseButton1Click:Connect(function()
+			modeRequest:FireServer(mode)
+		end)
+	end
 	if lobbyGui then
 		rolePanel = make("Frame", {
 			Name = "TunnelRatsRolePanel",
@@ -47501,13 +47578,28 @@ function ClientUI.Create(context: any): any
 			end)
 		end
 		for _, modeName in ipairs({ "FriendsButton", "PublicButton" }) do
-			local modeButton = lobbyGui:FindFirstChild(modeName, true)
-			if modeButton and modeButton:IsA("TextButton") then
-				modeButton.MouseButton1Click:Connect(function()
-					modeRequest:FireServer(modeName == "PublicButton" and "Public" or "Friends")
-				end)
+			connectModeButton(lobbyGui:FindFirstChild(modeName, true), modeName == "PublicButton" and "Public" or "Friends")
+		end
+	end
+
+	-- The authored lobby also has SurfaceGui buttons on ModeBoard.  They are
+	-- separate instances from LobbyUI, so wire them explicitly as well.
+	local worldLobby = Workspace:FindFirstChild("Map_Lobby")
+	if worldLobby then
+		for _, descendant in ipairs(worldLobby:GetDescendants()) do
+			if descendant:IsA("TextButton") then
+				if descendant.Name == "FriendsButton" then
+					connectModeButton(descendant, "Friends")
+				elseif descendant.Name == "PublicButton" then
+					connectModeButton(descendant, "Public")
+				end
 			end
 		end
+		localizeRoot(worldLobby)
+	end
+	if lobbyGui then
+		local controlsHelp = label(lobbyGui, "ControlsHelp", translated("lobbyControlsHelp"), UDim2.new(1, -420, 0, 20), UDim2.new(0, 388, 0, 58), 12, KHAKI)
+		setKey(controlsHelp, "lobbyControlsHelp")
 	end
 
 	local endingGui = playerGui:FindFirstChild("EndingScreenUI") or playerGui:WaitForChild("EndingScreenUI", 5)
@@ -47821,9 +47913,14 @@ function ClientUI.Create(context: any): any
 
 	refreshControls = function()
 		for key, control in pairs(settingControls) do
+			local labelKey = settingLabelKey(key)
 			if control.Caption then
-				setKey(control.Caption, key)
-				control.Caption.Text = translated(key)
+				setKey(control.Caption, labelKey)
+				control.Caption.Text = translated(labelKey)
+			end
+			if control.Help then
+				setKey(control.Help, labelKey .. "Help")
+				control.Help.Text = translated(labelKey .. "Help")
 			end
 			if control.Value then
 				control.Value.Text = formatNumber(settings[key])
@@ -49461,6 +49558,39 @@ local function findTool(player: Player, name: string): Tool?
 	return nil
 end
 
+local function prepareTool(tool: Tool): boolean
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+	local handle = tool:FindFirstChild("Handle")
+	if handle and not handle:IsA("BasePart") then
+		handle = nil
+	end
+	if not handle then
+		handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(0.5, 0.5, 0.5)
+		handle.Parent = tool
+		for _, descendant in ipairs(tool:GetDescendants()) do
+			if descendant:IsA("BasePart") and descendant ~= handle then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = descendant
+				weld.Parent = handle
+			end
+		end
+	end
+	tool.PrimaryPart = handle
+	handle.Anchored = false
+	handle.CanCollide = false
+	handle.Massless = true
+	for _, descendant in ipairs(tool:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = false
+		end
+	end
+	return true
+end
+
 local function giveTool(player: Player, name: string)
 	if name == "OldPaperMap" and player:GetAttribute("HasOldMap") ~= true then
 		return
@@ -49484,8 +49614,10 @@ local function giveTool(player: Player, name: string)
 		end
 		local tool = template:Clone()
 		tool.Name = name
-		tool.CanBeDropped = false
-		tool.RequiresHandle = false
+		if not prepareTool(tool) then
+			tool:Destroy()
+			return
+		end
 		tool:SetAttribute("TunnelRatsGear", name)
 		tool.Parent = backpack
 	end)
@@ -58136,6 +58268,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local RunService = game:GetService("RunService")
 local BadgeService = game:GetService("BadgeService")
 local StarterGui = game:GetService("StarterGui")
+local StarterPlayer = game:GetService("StarterPlayer")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
@@ -58172,6 +58305,15 @@ end
 
 if Workspace:GetAttribute("TunnelRatsGameState") == nil then
 	Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
+end
+
+-- Shift-lock is a server-side player setting.  Leaving it enabled can override
+-- the lobby's free cursor even when the LocalScript requests Default mode.
+pcall(function()
+	StarterPlayer.EnableMouseLockOption = false
+end)
+local function configureMouse(player: Player)
+	player.DevEnableMouseLock = false
 end
 
 local remotes = ensureChild(ReplicatedStorage, "Remotes", "Folder")
@@ -58607,6 +58749,44 @@ end
 
 local EQUIPPABLE_TOOLS = { Pistol = true, Flashlight = true, ChalkMarker = true, OldPaperMap = true }
 
+local function prepareTool(tool: Tool): boolean
+	-- Roblox's default equip path welds a direct Handle to the right hand.
+	-- Do not disable RequiresHandle: without that contract a cloned tool can
+	-- remain at its authored world position and appear to be invisible.
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+	local handle = tool:FindFirstChild("Handle")
+	if handle and not handle:IsA("BasePart") then
+		handle = nil
+	end
+	if not handle then
+		-- The supplied assets already have a Handle.  This fallback keeps a
+		-- malformed clone from silently becoming an unequippable tool.
+		handle = Instance.new("Part")
+		handle.Name = "Handle"
+		handle.Size = Vector3.new(0.5, 0.5, 0.5)
+		handle.Parent = tool
+		for _, descendant in ipairs(tool:GetDescendants()) do
+			if descendant:IsA("BasePart") and descendant ~= handle then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = descendant
+				weld.Parent = handle
+			end
+		end
+	end
+	tool.PrimaryPart = handle
+	handle.Anchored = false
+	handle.CanCollide = false
+	handle.Massless = true
+	for _, descendant in ipairs(tool:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = false
+		end
+	end
+	return true
+end
+
 local function equipTool(player: Player, name: string): boolean
 	if not EQUIPPABLE_TOOLS[name] then
 		return false
@@ -58615,6 +58795,9 @@ local function equipTool(player: Player, name: string): boolean
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	local tool = findTool(player, name)
 	if character == nil or tool == nil then
+		return false
+	end
+	if not prepareTool(tool) then
 		return false
 	end
 	for _, child in ipairs(character:GetChildren()) do
@@ -58766,6 +58949,7 @@ local function giveGear(player: Player)
 			end
 			local existing = findTool(player, template.Name)
 				if existing then
+					prepareTool(existing)
 					if template.Name == "Pistol" then
 						local savedAmmo = tonumber(player:GetAttribute("TunnelRatsAmmo")) or tonumber(existing:GetAttribute("Ammo")) or 7
 						existing:SetAttribute("Ammo", savedAmmo)
@@ -58779,21 +58963,17 @@ local function giveGear(player: Player)
 			local tool = template:Clone()
 			tool.Name = template.Name
 			tool:SetAttribute("TunnelRatsGear", template.Name)
-			tool.CanBeDropped = false
-			tool.RequiresHandle = false
-				if template.Name == "Pistol" then
-					tool:SetAttribute("Ammo", tonumber(player:GetAttribute("TunnelRatsAmmo")) or 7)
-					tool:SetAttribute("MaxAmmo", 7)
+			if not prepareTool(tool) then
+				tool:Destroy()
+				continue
+			end
+			if template.Name == "Pistol" then
+				tool:SetAttribute("Ammo", tonumber(player:GetAttribute("TunnelRatsAmmo")) or 7)
+				tool:SetAttribute("MaxAmmo", 7)
 			elseif template.Name == "Flashlight" then
 				tool:SetAttribute("Battery", state.Battery)
 				tool:SetAttribute("MaxBattery", 100)
 				tool:SetAttribute("IsOn", false)
-			end
-			local handle = tool:FindFirstChild("Handle")
-			if handle and handle:IsA("BasePart") then
-				handle.Anchored = false
-				handle.CanCollide = false
-				handle.Massless = true
 			end
 			if template.Name == "Flashlight" then
 				local emitter = tool:FindFirstChild("LightEmitter")
@@ -59155,7 +59335,8 @@ end
 -- Client movement is only an input intent.  The server decides the actual
 -- state, including the no-standing rule inside an authored CrawlZone.
 crouchState.OnServerEvent:Connect(function(player: Player, incoming: any)
-	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
+	if gameState ~= "Playing" and gameState ~= "Lobby" then
 		movementInput[player.UserId] = {}
 		return
 	end
@@ -59187,7 +59368,8 @@ crouchState.OnServerEvent:Connect(function(player: Player, incoming: any)
 end)
 
 toggleFlashlight.OnServerEvent:Connect(function(player: Player, desired: any)
-	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
+	if gameState ~= "Playing" and gameState ~= "Lobby" then
 		return
 	end
 	local state = stateFor(player)
@@ -59212,7 +59394,8 @@ toggleFlashlight.OnServerEvent:Connect(function(player: Player, desired: any)
 end)
 
 equipRequest.OnServerEvent:Connect(function(player: Player, name: any)
-	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or type(name) ~= "string" then
+	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
+	if (gameState ~= "Playing" and gameState ~= "Lobby") or type(name) ~= "string" then
 		return
 	end
 	equipTool(player, name)
@@ -59350,7 +59533,8 @@ local function updateMovement(player: Player, deltaTime: number)
 	end
 	local state = stateFor(player)
 	local input = movementInput[player.UserId] or {}
-	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
+	if gameState ~= "Playing" and gameState ~= "Lobby" then
 		if state.Crawling or state.Crouching or state.Sprinting then
 			Character.ApplyPhysicalState(character, false, false)
 			state.Crawling = false
@@ -59411,6 +59595,18 @@ local function updateMovement(player: Player, deltaTime: number)
 	setAttribute(player, "TunnelRatsSprinting", sprinting)
 	setAttribute(player, "TunnelRatsStamina", state.Stamina)
 	setAttribute(player, "TunnelRatsMoveState", crawling and "Crawl" or crouching and "Crouch" or sprinting and "Sprint" or underwater and "Swim" or "Stand")
+
+	-- Lobby prone/crouch/sprint and flashlight previews are useful, but they
+	-- must not start a mission's oxygen or battery simulation early.
+	if gameState ~= "Playing" then
+		setAttribute(player, "TunnelRatsStamina", state.Stamina)
+		setAttribute(player, "TunnelRatsOxygen", state.Oxygen)
+		setAttribute(player, "TunnelRatsUnderwater", underwater)
+		setAttribute(player, "TunnelRatsAirPocket", airPocket)
+		setAttribute(player, "TunnelRatsSector", underwater and "Underwater" or root.Position.Y < -5 and "Tunnels" or "Surface")
+		updateFlashlightTool(player)
+		return
+	end
 
 	local oxygenMax = configNumber("Oxygen", "Max", 100)
 	local drainsOxygen = not underwater or water == nil or water:GetAttribute("DrainsOxygen") ~= false
@@ -59478,6 +59674,7 @@ RunService.Heartbeat:Connect(function(deltaTime: number)
 end)
 
 local function initializePlayer(player: Player, existing: boolean)
+	configureMouse(player)
 	if not existing then
 		player:SetAttribute("TunnelRatsRole", "Rifleman")
 		player:SetAttribute("TunnelRatsReady", false)
@@ -59656,6 +59853,7 @@ local ammoHUDUntil = 0
 local lastObjectiveText: string? = nil
 local lastQuestSignature: string? = nil
 local lastPistolEquipped = false
+local lobbyLookDragging = false
 
 local function playerGui(): PlayerGui
 	return player:WaitForChild("PlayerGui")
@@ -59736,25 +59934,44 @@ local function isEndingVisible(): boolean
 end
 
 local function setMouseMode()
-	-- Keep the native cursor under the pointer in every gameplay state.  The
-	-- camera still consumes MouseMovement.Delta below; LockCenter would hide
-	-- and pin the cursor instead of letting it follow the mouse.
+	-- Keep the native cursor free in every state, as in the approved cursor/HUD
+	-- behavior.  The lobby additionally uses right-drag for camera turning so
+	-- ordinary cursor movement remains available for GUI and SurfaceGui buttons.
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	local menuOpen = (ui and ui.IsSettingsOpen()) == true
+		or (ui and not ui.IsLanguageChosen()) == true
+		or focusedTextBox() or isEndingVisible() or mapOpen or markOpen
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 	UserInputService.MouseIconEnabled = true
+	if state ~= "Lobby" or menuOpen then
+		lobbyLookDragging = false
+	end
 end
 
 local function revealHUDDetails(seconds: number)
 	detailsHUDUntil = math.max(detailsHUDUntil, os.clock() + seconds)
 end
 
+local function interactiveState(): boolean
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	return state == "Playing" or state == "Lobby"
+end
+
 local function blockingInput(): boolean
+	-- Lobby controls are intentionally usable while the menu is open.  The
+	-- ending and modal UI still block them; gameplay-only actions use the
+	-- stricter blockingGameplayInput below.
 	return not ui or ui.IsSettingsOpen() or not ui.IsLanguageChosen()
-		or focusedTextBox() or isEndingVisible()
-		or Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
+		or focusedTextBox() or isEndingVisible() or not interactiveState()
+end
+
+local function blockingMenuInput(): boolean
+	return blockingInput() or mapOpen or markOpen
 end
 
 local function blockingGameplayInput(): boolean
-	return blockingInput() or mapOpen or markOpen
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	return blockingInput() or state ~= "Playing" or mapOpen or markOpen
 end
 
 local function findTool(name: string, equippedOnly: boolean?): Tool?
@@ -59981,7 +60198,7 @@ local function setupCharacter(character: Model)
 end
 
 local function toggleCrawl()
-	if blockingGameplayInput() then
+	if blockingMenuInput() then
 		return
 	end
 	-- This is an input intent, not the crawl implementation.  Server.lua
@@ -59995,7 +60212,7 @@ local function toggleCrawl()
 end
 
 local function setCrouching(value: boolean)
-	if crawlIntent or crawling or (value and blockingGameplayInput()) then
+	if crawlIntent or crawling or (value and blockingMenuInput()) then
 		return
 	end
 	crouchIntent = value
@@ -60003,14 +60220,14 @@ local function setCrouching(value: boolean)
 end
 
 local function equipTool(name: string)
-	if blockingGameplayInput() then
+	if blockingMenuInput() then
 		return
 	end
 	equipRequest:FireServer(name)
 end
 
 local function toggleFlashlight()
-	if blockingGameplayInput() then
+	if blockingMenuInput() then
 		return
 	end
 	if not findTool("Flashlight") then
@@ -60083,7 +60300,7 @@ local function requestWallMark(markType: string?)
 end
 
 local function toggleMarkWheel()
-	if blockingInput() then
+	if blockingGameplayInput() then
 		return
 	end
 	markOpen = not markOpen
@@ -60756,6 +60973,13 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		end
 		return
 	end
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		-- A free cursor and mouse look can coexist in the lobby: hold the
+		-- right button and drag on empty space to turn without clicking a GUI.
+		lobbyLookDragging = not processed and not blockingMenuInput()
+			and Workspace:GetAttribute("TunnelRatsGameState") == "Lobby"
+		return
+	end
 	if processed or blockingInput() then
 		return
 	end
@@ -60795,6 +61019,9 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 end)
 
 UserInputService.InputEnded:Connect(function(input: InputObject)
+	if input.UserInputType == Enum.UserInputType.MouseButton2 then
+		lobbyLookDragging = false
+	end
 	if input.KeyCode == Enum.KeyCode.LeftControl then
 		setCrouching(false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
@@ -60805,7 +61032,24 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 end)
 
 UserInputService.InputChanged:Connect(function(input: InputObject)
-	if input.UserInputType ~= Enum.UserInputType.MouseMovement or blockingGameplayInput() then
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement then
+		return
+	end
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	if state == "Lobby" then
+		-- Default mouse behavior does not lock the pointer.  Require an
+		-- explicit right-button drag so ordinary cursor movement remains
+		-- available for the lobby's buttons.
+		if not lobbyLookDragging
+			or not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+			or blockingMenuInput() then
+			return
+		end
+	elseif state == "Playing" then
+		if blockingGameplayInput() then
+			return
+		end
+	else
 		return
 	end
 	local sensitivity = settings.MouseSensitivity * 0.002
@@ -61027,6 +61271,7 @@ RunService.RenderStepped:Connect(function(deltaTime: number)
 end)
 
 RunService.Heartbeat:Connect(function(deltaTime: number)
+	setMouseMode()
 	updateHUD(deltaTime)
 	sendMovement(false)
 	if os.clock() - lastInteractionPush >= 0.2 then
