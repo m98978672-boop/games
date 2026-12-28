@@ -60,11 +60,17 @@ GameConfig.Remotes = {
 		ChalkPaint = "RE_ChalkPaint",
 	},
 	Bindables = {
-		-- сервер -> сервер (пикапы, ловушки, концовки)
+		-- сервер -> сервер, с возвратом значения (пикапы)
 		GiveAmmo = "BE_GiveAmmo",
 		GiveBattery = "BE_GiveBattery",
 		HealPlayer = "BE_HealPlayer",
 		SetDeployed = "BE_SetDeployed",
+	},
+	BindableEvents = {
+		-- сервер -> сервер, без возврата (оркестрация забега)
+		StartRound = "BE_StartRound",
+		RequestEnding = "BE_RequestEnding",
+		RoundPhase = "BE_RoundPhase",
 	},
 	-- Протокол Notify: (kind: string, a: any, b: any)
 	NotifyKinds = {
@@ -106,6 +112,19 @@ GameConfig.Attributes = {
 	TrapType = "TrapType",
 	PickupType = "PickupType",
 	HideInLobby = "HideInLobby",
+	-- Часть 2: отряд, роли, прогресс забега
+	SquadSlot = "SquadSlot", -- 1..4, выдаёт LobbyManager
+	Role = "Role", -- Commander / Medic / RTO / Assault
+	HasCrowbar = "HasCrowbar",
+	ValvesTurned = "ValvesTurned",
+	BulkheadOpen = "BulkheadOpen",
+	C4Placed = "C4Placed",
+	C4Timer = "C4Timer",
+	Escaped = "Escaped",
+	EndingId = "EndingId",
+	InWater = "InWater",
+	Downed = "Downed",
+	CurrentRoom = "CurrentRoom",
 }
 
 GameConfig.Tags = {
@@ -223,7 +242,7 @@ GameConfig.Chalk = {
 	Thickness = 0.09,
 	Color = Color3.fromRGB(228, 226, 210),
 	Transparency = 0.12,
-	Material = Enum.Material.Plaster,
+	Material = Enum.Material.Slate,
 	LifetimeSeconds = 0, -- 0 = до конца раунда
 }
 
@@ -280,6 +299,37 @@ GameConfig.Tunnel = {
 	WaterLevel = {
 		[3] = -3.5, -- относительно пола яруса 3 (полузатопленные участки)
 	},
+}
+
+-- Параметры процедурного забега (MapGenerator / RoundDirector / TrapSystem)
+GameConfig.Round = {
+	StartSector = 1,
+	BranchChance = 0.55, -- шанс вырастить ветку от ExitPoint_B
+	BranchSteps = { Min = 1, Max = 3 },
+	MaxBranchesPerSector = 4,
+	TrapCountPerSector = { [1] = 6, [2] = 8, [3] = 5 },
+	EnemyCountPerSector = { [1] = 2, [2] = 4, [3] = 3 },
+	RoomOverlapPadding = 3, -- стадов между префабами (проверка GetBoundingBox)
+	PlacementAttempts = 6, -- попыток поставить один префаб до отката
+	SectorSeedAttempts = 15, -- Retry-Seed: до 15 пересевов яруса
+	DeadEndCount = { [1] = 3, [2] = 4, [3] = 2 },
+	C4EscapeSeconds = 45,
+	C4NoiseRadius = 400,
+	OxygenDrainSeconds = 40, -- полный баллон под водой
+	OxygenRefillPerSecond = 0.45,
+	LowOxygenThreshold = 0.3,
+	ValveNoiseRadius = 160,
+	MonsterFlickerLead = 4,
+	SurviveLogSeconds = 10,
+	TransitionRoomSize = 14,
+	TransitionShaftHeight = 40,
+}
+
+GameConfig.Roles = {
+	[1] = "Commander",
+	[2] = "Medic",
+	[3] = "RTO",
+	[4] = "Assault",
 }
 
 GameConfig.Rooms = {

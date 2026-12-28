@@ -6,12 +6,21 @@
 
 Ретро-реалистика 2000-х: почти нулевой ambient, `ShadowMap`, плотный туман, грязно-болотный
 `ColorCorrection`, плёночное зерно, виньетка, только луч фонарика и редкие лампы.
+Материалы уровня — только `Mud`, `Ground`, `WoodPlanks`, `Slate`, `CorrodedMetal`, `Grass`
+(вода — `Terrain`/`Enum.Material.Water`), все текстуры с `ResampleMode = Pixelated`.
 
-> **Статус:** готов **Часть 1** — каркас плейса, лобби 30 игроков, поверхность с люком,
-> 3D-префабы всех трёх ярусов с коннекторами, 4 солдата, 3 вьетнамца, Монстр, 8 ловушек,
-> фонарик, M1911, мел, карта, идеальное первое лицо и ползание.
-> Часть 2 (по запросу «ДАЛЬШЕ»): `MapGenerator`, `LobbyManager`, `TrapSystem`, ИИ врагов,
-> скримеры, 5 концовок, `MapOverlay`-рендер схемы, кислород и вода.
+> **Статус:** готовы **Часть 1 и Часть 2**.
+> Часть 1: каркас плейса, лагерь на 30 игроков, поверхность с люком, 3D-префабы трёх ярусов,
+> 4 солдата, 3 вьетнамца, Монстр, 8 ловушек, M1911 (7 патронов), фонарик, мел, карта,
+> первое лицо и ползание.
+> Часть 2: процедурный `MapGenerator` (3 яруса, Retry-Seed, `ValidateCriticalPath`),
+> `LobbyManager` (комнаты/друзья/пароль/высадка), `SoldierMorphSystem`, `RoundDirector`
+> (цели, кислород, C4, выходы), `TrapSystem`, `EnemyAI` (вьетнамцы + Монстр),
+> `JumpscareSystem`, `EndingSystem` (5 концовок и доска `X / 5`), `MapClient` (живая схема
+> туннелей), `LobbyClient`, `JumpscareClient`.
+
+`cu-chi-tunnels/tools/audit.mjs` — служебный анализатор репозитория (Node, не часть игры):
+проверяет контракты имён, пути файлов и синтаксис Luau. Подробности — §10.
 
 ---
 
@@ -23,27 +32,46 @@
 | `src/ReplicatedStorage/Modules/AudioConfig.luau` | ModuleScript | `ReplicatedStorage/Modules/AudioConfig` |
 | `src/ReplicatedStorage/Modules/AudioManager.luau` | ModuleScript | `ReplicatedStorage/Modules/AudioManager` |
 | `src/ReplicatedStorage/Modules/Net.luau` | ModuleScript | `ReplicatedStorage/Modules/Net` |
+| `src/ServerScriptService/SoldierMorphSystem.luau` | ModuleScript | `ServerScriptService/SoldierMorphSystem` |
+| `src/ServerScriptService/MapGenerator.luau` | ModuleScript | `ServerScriptService/MapGenerator` |
 | `src/ServerScriptService/EquipmentSystem.luau` | **Script** | `ServerScriptService/EquipmentSystem` |
+| `src/ServerScriptService/CharacterService.luau` | **Script** | `ServerScriptService/CharacterService` |
+| `src/ServerScriptService/LobbyManager.luau` | **Script** | `ServerScriptService/LobbyManager` |
+| `src/ServerScriptService/RoundDirector.luau` | **Script** | `ServerScriptService/RoundDirector` |
+| `src/ServerScriptService/TrapSystem.luau` | **Script** | `ServerScriptService/TrapSystem` |
+| `src/ServerScriptService/EnemyAI.luau` | **Script** | `ServerScriptService/EnemyAI` |
+| `src/ServerScriptService/JumpscareSystem.luau` | **Script** | `ServerScriptService/JumpscareSystem` |
+| `src/ServerScriptService/EndingSystem.luau` | **Script** | `ServerScriptService/EndingSystem` |
 | `src/StarterPlayer/StarterPlayerScripts/FirstPersonController.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/FirstPersonController` |
 | `src/StarterPlayer/StarterPlayerScripts/EquipmentInput.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/EquipmentInput` |
+| `src/StarterPlayer/StarterPlayerScripts/LobbyClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/LobbyClient` |
+| `src/StarterPlayer/StarterPlayerScripts/MapClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/MapClient` |
+| `src/StarterPlayer/StarterPlayerScripts/JumpscareClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/JumpscareClient` |
 | `studio/Builder.luau` | Command Bar | вставляется в Command Bar Studio, в Explorer не остаётся |
 
 Имена **ModuleScript / Script / LocalScript** должны совпадать с таблицей: модули подключаются
-через `require(Modules:WaitForChild("GameConfig"))`, скрипты — по именам в дереве.
+через `require(script.Parent:WaitForChild("SoldierMorphSystem"))` и
+`require(Modules:WaitForChild("GameConfig"))`, скрипты — по именам в дереве.
 
-## 2. Установка за 6 шагов
+## 2. Установка
 
 1. Создай новый Place (Baseplate), удали `Baseplate`.
 2. `View → Command Bar`, вставь **весь** `studio/Builder.luau`, Enter.
    Если Command Bar не принимает длинный текст: вставь код в `ServerScriptService` **Script**,
    нажми Play, дождись `[Builder] 7/7 готово`, Stop, удали этот Script.
-3. В `ReplicatedStorage` уже есть папка `Modules` — вставь туда 4 ModuleScript из таблицы выше
-   (имя каждого = имя файла без `.luau`).
-4. В `ServerScriptService` создай **Script** `EquipmentSystem` и вставь код.
-5. В `StarterPlayer/StarterPlayerScripts` создай два **LocalScript**: `FirstPersonController`,
-   `EquipmentInput`, вставь код.
-6. Play. Проверь: камера Classic в лагере, свободный курсор, слева панель `LobbyUI`,
-   доска концовок `0 / 5`, у люка лестница вниз, в руках M1911 (7 патронов).
+3. В `ReplicatedStorage/Modules` вставь 4 ModuleScript: `GameConfig`, `AudioConfig`,
+   `AudioManager`, `Net`.
+4. В `ServerScriptService` вставь **ModuleScript** `SoldierMorphSystem`, **ModuleScript**
+   `MapGenerator` и **Script**-ы: `EquipmentSystem`, `CharacterService`, `LobbyManager`,
+   `RoundDirector`, `TrapSystem`, `EnemyAI`, `JumpscareSystem`, `EndingSystem`.
+5. В `StarterPlayer/StarterPlayerScripts` вставь 5 **LocalScript**:
+   `FirstPersonController`, `EquipmentInput`, `LobbyClient`, `MapClient`, `JumpscareClient`.
+6. `Play`. Лагерь: свободный курсор, панель `LobbyUI`, «СОЗДАТЬ ОТРЯД» → «ВЫСАДКА В ТУННЕЛИ»,
+   после затемнения карта строится, отряд появляется у люка на поляне.
+7. Публикация (по желанию): `Game Settings → Security → Enable Studio Access to API Services`
+   (нужно для сохранения открытых концовок), в `GameConfig.Session.TeleportPlaceId` впиши
+   PlaceId отдельного места-забега и поставь `UsePlaceTeleport = true`. По умолчанию `false`:
+   карта строится прямо в текущем сервере — так работает кнопка Play в Studio.
 
 Builder идемпотентен: повторный запуск пересоздаёт всё, кроме `ReplicatedStorage/Modules`
 (там твои скрипты). Скрипты удаляются только тобой.
@@ -53,36 +81,39 @@ Builder идемпотентен: повторный запуск пересоз
 ```
 ReplicatedStorage
 ├── Modules
-│   ├── GameConfig            (ModuleScript)
-│   ├── AudioConfig           (ModuleScript)
-│   ├── AudioManager          (ModuleScript)
-│   └── Net                   (ModuleScript)
+│   ├── GameConfig            (ModuleScript: все константы и имена)
+│   ├── AudioConfig           (ModuleScript: 60+ звуков и группы)
+│   ├── AudioManager          (ModuleScript: 3D/локальное воспроизведение)
+│   └── Net                   (ModuleScript: доступ к Remotes по ключам)
 ├── Remotes                    (Folder — создаёт Builder, чинит Net.EnsureAll)
 │   ├── RE_SetCrawl  RE_Fire  RE_Flashlight  RE_Chalk  RE_MapRequest  RE_Interact
 │   ├── RE_Pickup  RE_LobbyAction  RE_MapData  RE_Notify  RE_LobbyState
 │   ├── RE_Jumpscare  RE_Objective  RE_Ending  RE_EnemyAlert  RE_ChalkPaint
-│   └── BE_GiveAmmo  BE_GiveBattery  BE_HealPlayer  BE_SetDeployed   (BindableFunction)
+│   ├── BE_GiveAmmo  BE_GiveBattery  BE_HealPlayer  BE_SetDeployed   (BindableFunction)
+│   └── BE_StartRound  BE_RequestEnding  BE_RoundPhase               (BindableEvent)
 ├── Tools
 │   └── Pistol                 (Tool: Handle + Slide + Grip + Trigger, Attachment "Muzzle")
 └── RoundState
-    ├── MapGraph               (StringValue — сюда MapGenerator пишет JSON схемы)
-    └── Seed                   (NumberValue)
+    ├── MapGraph               (StringValue — JSON схемы от MapGenerator)
+    ├── Seed                   (NumberValue)
+    └── FoundEndings           (StringValue — id открытых концовок через запятую)
 
 Workspace
 ├── Map_Lobby                  (Model: лагерь на 30 игроков, SpawnLocation, доска концовок)
-├── Map_Surface                (Model: ночная поляна, люк, шахта -25, 4 точки спавна)
+├── Map_Surface                (Model: ночная поляна, люк, шахта -25, Spawn_Surface_1..4)
 ├── Map_Generated              (Folder — сюда MapGenerator кладёт собранную карту)
 ├── ChalkMarks                 (Folder — отметки мелом для всех игроков)
-├── Effects                    (Folder — следы пуль, дым)
+├── Effects                    (Folder — трассеры, пыль, обвал)
 └── AudioSources               (Folder — временные 3D-источники AudioManager)
 
 ServerStorage
 ├── MapModules                 (Folder — префабы с коннекторами, см. §5)
-│   ├── S1_Straight  S1_Corner  S1_LowCrawl  S1_Branch  S1_DeadEnd
-│   ├── S2_Straight  S2_LowCrawl  S2_Branch  S2_DeadEnd
+│   ├── S1_Straight  S1_Corner_A  S1_Corner_B  S1_LowCrawl  S1_Branch  S1_DeadEnd
+│   ├── S2_Straight  S2_Corner_A  S2_Corner_B  S2_LowCrawl  S2_Branch  S2_DeadEnd
 │   ├── Room_HQ  Room_Warehouse  Room_Medbay  Room_Torture  Room_DeepSector
 │   ├── Room_Barracks  Room_Radio  Room_Collapse
-│   ├── S3_Straight  S3_Flooded  S3_LowCrawl  SecretAltarRoom  Exit_True  Exit_False
+│   ├── S3_Straight  S3_Flooded  S3_Corner_A  S3_Corner_B  S3_LowCrawl  S3_DeadEnd
+│   ├── SecretAltarRoom  Exit_True  Exit_False
 │   └── Map_Extraction
 ├── Interactables              (Folder: BulkheadGate, SectorValve, Blast_Anchor)
 ├── SoldierKits                (Folder: Soldier_Commander / Medic / RTO / Assault)
@@ -93,25 +124,39 @@ ServerStorage
                                  RitualNote_1..3, CursedHeart)
 
 StarterGui
-├── HorrorHUD        (прицел-точка, виньетка, зерно, урон, патроны, батарея, мел, ярус)
+├── HorrorHUD        (прицел-точка, виньетка, зерно, урон, патроны, батарея, мел, ярус,
+│                     OxygenFrame/OxygenFill/OxygenLabel)
 ├── LobbyUI          (комнаты, видимость, пароль, 4 слота отряда, «ВЫСАДКА»)
 ├── OldMapOverlay    (бумага, 3 вкладки ярусов, MapCanvas, MapStatus)
 ├── WallMarkWheel    (4 значка мела + закрытие)
 └── EndingScreenUI   (чёрный экран концовки + возврат в лагерь)
 
 ServerScriptService
-└── EquipmentSystem  (Script, Часть 1)
+├── SoldierMorphSystem  (ModuleScript: морф солдата по роли)
+├── MapGenerator        (ModuleScript: процедурная карта)
+├── EquipmentSystem     (Script: пистолет/фонарь/мел/карта/ползание)
+├── CharacterService    (Script: роль, морф на респавне, состояния)
+├── LobbyManager        (Script: комнаты, пароль, друзья, высадка)
+├── RoundDirector       (Script: цели, кислород, C4, выходы)
+├── TrapSystem          (Script: 8 ловушек)
+├── EnemyAI             (Script: вьетнамцы и Монстр)
+├── JumpscareSystem     (Script: когда и какой скример)
+└── EndingSystem        (Script: 5 концовок и доска X / 5)
 
 StarterPlayer/StarterPlayerScripts
-├── FirstPersonController  (LocalScript, Часть 1)
-└── EquipmentInput         (LocalScript, Часть 1)
+├── FirstPersonController  (LocalScript: камера, ползание, скрытие головы)
+├── EquipmentInput         (LocalScript: ЛКМ/F/G/M, HUD снаряжения)
+├── LobbyClient            (LocalScript: LobbyUI)
+├── MapClient              (LocalScript: схема туннелей, кислород, экран концовки)
+└── JumpscareClient        (LocalScript: 5 скримеров и камера ужаса)
 ```
 
 ## 4. Remote-контракт (имена совпадают байт-в-байт)
 
 Имена живут **только** в `GameConfig.Remotes`. Скрипты обращаются по ключам:
-`Net.Event("Fire")`, `Net.Bindable("GiveAmmo")`. Если ключа нет — падение на этапе разработки,
-а не молчаливая поломка у игрока. `Net.EnsureAll()` на сервере досоздаёт недостающие объекты.
+`Net.Event("Fire")`, `Net.Bindable("GiveAmmo")`, `Net.BindableEvent("StartRound")`.
+Если ключа нет — падение на этапе разработки, а не молчаливая поломка у игрока.
+`Net.EnsureAll()` на сервере досоздаёт недостающие объекты.
 
 | Ключ | Имя | Направление | Аргументы |
 |---|---|---|---|
@@ -120,51 +165,87 @@ StarterPlayer/StarterPlayerScripts
 | `Flashlight` | `RE_Flashlight` | client → server | `()` |
 | `Chalk` | `RE_Chalk` | client → server | `(glyph: string, origin: Vector3, direction: Vector3)` |
 | `MapRequest` | `RE_MapRequest` | client → server | `()` |
-| `Interact` / `Pickup` / `LobbyAction` | `RE_Interact` / `RE_Pickup` / `RE_LobbyAction` | client → server | для Части 2 |
+| `LobbyAction` | `RE_LobbyAction` | client → server | `(action: string, a: any, b: any)` |
 | `MapData` | `RE_MapData` | server → client | `(json: string)` |
 | `Notify` | `RE_Notify` | server → client | `(kind: string, a: any, b: any)` |
+| `LobbyState` | `RE_LobbyState` | server → client | `(state: table)` |
+| `Objective` | `RE_Objective` | server → client | `({ text, valves, valvesTotal, bulkhead, c4, c4Timer })` |
+| `Jumpscare` | `RE_Jumpscare` | server → client | `(kind: string, payload: table)` |
+| `EnemyAlert` | `RE_EnemyAlert` | server → client | `(kind: string, position: Vector3?)` |
+| `Ending` | `RE_Ending` | server → client | `({ id, title, number, found, total, subtitle })` |
 | `ChalkPaint` | `RE_ChalkPaint` | server → all | `(glyph, position: Vector3, normal: Vector3)` |
-| `Jumpscare` / `Objective` / `Ending` / `EnemyAlert` / `LobbyState` | одноимённые | server → client | для Части 2 |
+| `GiveAmmo` | `BE_GiveAmmo` | server → server | `Invoke(player, amount) → boolean` |
+| `GiveBattery` | `BE_GiveBattery` | server → server | `Invoke(player, amount) → boolean` |
+| `HealPlayer` | `BE_HealPlayer` | server → server | `Invoke(player, amount) → boolean` |
+| `SetDeployed` | `BE_SetDeployed` | server → server | резерв |
+| `StartRound` | `BE_StartRound` | server → server | `Fire(roomId: string, members: {Player}, seed: number)` |
+| `RequestEnding` | `BE_RequestEnding` | server → server | `Fire(endingId: string, player: Player?, note: string?)` |
+| `RoundPhase` | `BE_RoundPhase` | server → server | `Fire(phase: string, data: table)` |
+
+`phase`: `deploy`, `c4`, `altar`, `sector3`, `escape`, `over`.
 
 `Notify` kinds: `Shake` (a=сила, b=сек), `Recoil`, `DryFire`, `Message` (a=текст, b=сек),
 `Flash`, `Hurt`, `Sector`. Их обрабатывают `FirstPersonController` (тряска/отдача) и
 `EquipmentInput` (подсказки/сухой щелчок).
 
-**Сервер уже публикует шум для ИИ:** `workspace:GetAttribute("NoisePosition")`,
-`"NoiseRadius"`, `"NoiseTime"` — обновляются на каждый выстрел и на каждую отметку мелом.
-`EnemyAI` из Части 2 читает их и идёт на звук (это же приманивает Монстра).
+**Сервер публикует шум для ИИ:** `workspace:GetAttribute("NoisePosition")`, `"NoiseRadius"`,
+`"NoiseTime"` — обновляются на выстрел, вентиль, лом, взрыв и отметку мелом. `EnemyAI` идёт
+на звук, это же приманивает Монстра.
+
+### 4.1 Действия лобби (`RE_LobbyAction`)
+
+| `action` | `a` | `b` | Что происходит |
+|---|---|---|---|
+| `create` | `"public"` / `"friends"` / `"password"` | 4-значный код | создать комнату, игрок = слот 1 (Commander) |
+| `join` | `roomId` | код (если нужен) | войти в комнату, слот выдаётся свободный |
+| `joincode` | 4-значный код | — | войти в комнату по коду |
+| `leave` | — | — | выйти из отряда |
+| `refresh` | — | — | переслать состояние (RE_LobbyState) |
+| `role` | номер слота 1..4 | — | сменить роль (слоты меняются местами) |
+| `visibility` | `public`/`friends`/`password` | код | только хозяин комнаты |
+| `start` | — | — | только хозяин: высадка |
+
+`RE_LobbyState` — одна таблица:
+`{ rooms = {{id, host, visibility, players, max, running}}, roomId, visibility, isHost, running, squad = {{slot, name, role, isHost, userId}}, status, endings = {found, total}, deployed }`.
+Комнаты «только друзья» не видны тем, кто не в друзьях у хозяина (`IsFriendsWithAsync`
+в `pcall` + кэш), комнаты с кодом в список не попадают вовсе — вход только по коду.
 
 ## 5. Контракт префабов (важно для `MapGenerator`)
 
 * Коннекторы — невидимые Part с тегом `Connector`, именами `EntryPoint`, `ExitPoint`,
-  `ExitPoint_B`. **Все на уровне пола `y = 0`** (пол префаба — верх плоскости `y = 0`).
-* `EntryPoint.LookVector` смотрит **внутрь** префаба.
-  `ExitPoint.LookVector` смотрит **наружу**.
+  `ExitPoint_B`. **Все на уровне пола `y = 0`** (пол префаба — плоскость `y = 0`).
+* `EntryPoint.LookVector` смотрит **внутрь** префаба, `ExitPoint` — **наружу**.
   Стыковка: `next.EntryPoint.CFrame = prev.ExitPoint.CFrame` (без дополнительных поворотов).
 * Размеры проверены под R15:
+
   | Что | Размер | Кто проходит |
   |---|---|---|
   | Коридор | 6 (X) × 7 (Y) | R15 стоя, полный рост |
   | Лаз `*_LowCrawl` | 5 × 3.6 | только ползком (сервер форсит) |
   | Дверной проём | 7 × 7 | R15 стоя + камера |
   | Комната HQ | 26 × 9 × 20 | 4 игрока + стол |
-* **Как работает лаз без багов:** потолок лаза `CanCollide = false`, `CanQuery = true`
-  (иначе стоящий R15 физически не войдёт), а внутри лежит триггер `CrawlZone`
-  (`CanTouch = true`, тег `CrawlZone`). Касание триггера держит состояние «ползком» и на
-  клиенте (`FirstPersonController`), и на сервере (`EquipmentSystem`) — встать в лазе нельзя,
-  `Raycast` в потолок это подтверждает. Персонаж **не** использует `Sit`, `PlatformStand`
-  и не крутит `HumanoidRootPart`: поза строится через `Motor6D.Transform`.
+
+* **Лаз без багов:** потолок лаза `CanCollide = false`, `CanQuery = true`, внутри лежит
+  триггер `CrawlZone` (`CanTouch = true`, тег `CrawlZone`). Касание держит состояние «ползком»
+  и на клиенте, и на сервере; встать в лазе нельзя (`Raycast` в потолок).
+  Персонаж **не** использует `Sit`, `PlatformStand` и не крутит `HumanoidRootPart`:
+  поза строится через `Motor6D.Transform`.
 * Вода яруса 3: Part с атрибутом `IsWater = true`, `WaterDepth`, тег `WaterVolume`
-  (`S3_Flooded`, `SecretAltarRoom`). Твоя `Oxygen`-логика (Часть 2) читает их.
+  (`S3_Flooded`, `SecretAltarRoom`) плюс `Terrain:FillBlock(..., Enum.Material.Water)`.
+  `RoundDirector` считает по схеме AABB-объёмы и тратит кислород.
+* Ярусы: `Y = -25` (ярус 1), `-65` (ярус 2), `-105` (ярус 3). Переходы — процедурная
+  комната с шахтой и `TrussPart` (глубина 40 стадов).
 
 ## 6. Контракты моделей
 
 **Солдаты** (`ServerStorage/SoldierKits/Soldier_*`): внутри Model-и `Mount_Head` и
-`Mount_UpperTorso` с атрибутом `MountTo`. Детали внутри заданы **относительно центра**
-части тела, у всех `CanCollide = false`, `Massless = true`, `HideInFirstPerson = true`.
-`SoldierMorphSystem`: для каждой детали — `part.CFrame = bodyPart.CFrame * part.CFrame`,
-затем `WeldConstraint` к `bodyPart`. `Head` и `Neck` **никогда не удалять** — только скрывать
-локально (`FirstPersonController` это уже делает, включая антенну рации).
+`Mount_UpperTorso` с атрибутом `MountTo`. Детали заданы **относительно центра** части тела,
+у всех `CanCollide = false`, `CanTouch = false`, `Massless = true`, `HideInFirstPerson = true`.
+`SoldierMorphSystem` ставит `part.CFrame = bodyPart.CFrame * part.CFrame` и приваривает
+`WeldConstraint` к части тела. `Head` и `Neck` (и вообще скелет) **никогда не удаляются** —
+клиент только скрывает лицо/аксессуары через `LocalTransparencyModifier = 1`.
+Роли: `GameConfig.Roles` = 1 Commander, 2 Medic, 3 RTO, 4 Assault; слот выдаёт `LobbyManager`,
+`CharacterService` применяет морф на каждый респавн и при смене роли в лагере.
 
 **Враги** — R6-риги с корректными `Motor6D` (`RootJoint`, `Neck`, `Left/Right Shoulder`,
 `Left/Right Hip`), тегом `Enemy`, атрибутами `IsEnemy`, `EnemyKind`, `SightRange`,
@@ -173,64 +254,103 @@ StarterPlayer/StarterPlayerScripts
 
 **Ловушки** — 8 моделей, тег `Trap`, атрибут `TrapType` (`PunjiPit`, `BambooWhip`,
 `SpikedPendulum`, `TripwireGrenade`, `CartridgeSpike`, `SpiderHole`, `BambooViper`,
-`FalseCollapse`), внутри `Trigger` (`CanTouch`, невидимый) и якоря
-(`EscapeAnchor`, `AmbushAnchor`, `WhipArm`, `PendulumHead`, `Grenade`, `Hatch`, `SnakeHead`).
-Числовые параметры (урон, горение, радиус взрыва, шум) — `GameConfig.Traps`.
+`FalseCollapse`), внутри `Trigger` (`CanTouch`, невидимый) и якоря (`EscapeAnchor`,
+`AmbushAnchor`, `WhipArm`, `PendulumHead`, `Grenade`, `Hatch`, `SnakeHead`).
+Числовые параметры — `GameConfig.Traps`.
 
-**Пикапы** — Model с тегом `Pickup`, атрибутом `PickupType` и `ProximityPrompt`
-(`ActionText = "Взять"`). Часть 2 вешает `PromptTriggered` и вызывает
-`Net.Bindable("GiveAmmo"):Invoke(player, 7)` / `GiveBattery` / `HealPlayer`.
+**Пикапы** — Model с тегом `Pickup`, атрибутом `PickupType` и `ProximityPrompt` на **первой
+BasePart** (`ActionText = "Взять"`). Промпт внутри `Model` не работает — это проверяет аудит.
+`RoundDirector` подключает `Triggered` и выдаёт: лом, карту (всем), интел, C4, записки,
+патроны (`BE_GiveAmmo`), батарею (`BE_GiveBattery`), бинты (`BE_HealPlayer`), сердце.
 
 ## 7. Управление
 
 | Клавиша | Действие |
 |---|---|
-`C` / `LeftControl` | ползание (встать можно только если `Raycast` в потолок чист) |
-`F` | фонарик (серверная батарея ~165 сек, ниже 20% мерцает, на нуле гаснет) |
-`G` | колесо значков мела (стрелка / крест / череп / галочка; `1..4` — быстрый выбор) |
-`M` | старая карта (запрос схемы у сервера, только при наличии карты у отряда) |
-`ЛКМ` | выстрел из M1911 (если пистолет в руках), иначе переключение фонаря |
-`Esc` | закрыть любое меню (курсор возвращается в захват, никаких невидимых кнопок) |
+| `C` / `LeftControl` | ползание (встать можно только если `Raycast` в потолок чист) |
+| `F` | фонарик (серверная батарея ~165 сек, ниже 20% мерцает, на нуле гаснет) |
+| `G` | колесо значков мела (стрелка / крест / череп / галочка; `1..4` — быстрый выбор) |
+| `M` | старая карта (запрос схемы у сервера, только при наличии карты у отряда) |
+| `ЛКМ` | выстрел из M1911 (если пистолет в руках), иначе переключение фонаря |
+| `Esc` | закрыть любое меню (курсор возвращается в захват, никаких невидимых кнопок) |
 
 ## 8. Звук
 
-`AudioConfig` — 40+ звуков, 7 звуковых групп с эффектами: эхо туннелей (`ReverbSoundEffect`),
-глухой звук под водой (`EqualizerSoundEffect` на сознании `Master`), «жесть» выстрела
-(`DistortionSoundEffect`). По умолчанию стоят **встроенные звуки клиента** `rbxasset://sounds/*` —
-они есть у каждого игрока и не проходят модерацию; характер делается питчем и группой.
-Свои звуки: замени `Id` на `rbxassetid://…`. Если звук не прогрузился за 5 секунд,
-`AudioManager` пишет `warn("[AudioMissing]:", <имя>, <SoundId>)` и подставляет
-гарантированный `AudioConfig.FallbackSoundId` — как требует ТЗ.
+`AudioConfig` — 60+ звуков, 7 звуковых групп с эффектами: эхо туннелей (`ReverbSoundEffect`),
+глухой звук под водой (`EqualizerSoundEffect`), «жесть» выстрела (`DistortionSoundEffect`).
+По умолчанию стоят **встроенные звуки клиента** `rbxasset://sounds/*` — они есть у каждого
+игрока и не проходят модерацию; характер делается питчем и группой. Свои звуки: замени `Id`
+на `rbxassetid://…`. Если звук не прогрузился за 5 секунд, `AudioManager` пишет
+`warn("[AudioMissing]:", <имя>, <SoundId>)` и подставляет `AudioConfig.FallbackSoundId`.
 
-## 9. Что проверено и как тестировать
+## 9. Логика Части 2
 
-`FirstPersonController`:
-- в лагере `Classic`, курсор свободный; после `player:SetAttribute("Deployed", true)` —
-  `LockFirstPerson`, зум 0.5/0.5, прицел 6×6, курсор заперт;
-- все меню (`OldMapOverlay`, `WallMarkWheel`, `EndingScreenUI`) при `Enabled = true`
-  освобождают курсор, при закрытии — снова захват, прицел гаснет;
-- `Head`, лицо, все `Accessory` и детали с `HideInFirstPerson` скрыты
-  (`LocalTransparencyModifier = 1`), торс/руки/ноги принудительно видимы (`0`);
-- ползание: камера `Y ≈ -1.9`, скорость 4.5, `Motor6D.Transform` перебирает руки/ноги,
-  встать внутри лаза нельзя (и клиент, и сервер делают `Raycast`);
-- поза ползания считается **каждым клиентом для всех персонажей** по атрибуту `Crawling`
-  (`Motor6D.Transform` не реплицируется), поэтому напарник ползёт по-настоящему, а не «столбом»;
-- сервер держит ползание геометрической проверкой границ `CrawlZone`, а не только `Touched`
-  (у персонажа, которым владеет клиент, серверный `Touched` может не сработать на скорости).
+### 9.1 `MapGenerator` (ModuleScript)
 
-Как быстро проверить без Части 2 (в Play, один игрок):
+`MapGenerator.Generate(seed)` → таблица схемы (она же JSON в `RoundState/MapGraph`).
 
-```lua
--- Command Bar, пока игра запущена:
-game.Players.LocalPlayer:SetAttribute("Deployed", true)   -- включает первое лицо/туннельный режим
-game.Players.LocalPlayer:SetAttribute("HasMap", true)     -- разрешает запрос карты (M)
-workspace.Map_Generated:FindFirstChild("Test")            -- пусто: карту соберёт MapGenerator из Части 2
-```
+* три яруса по 12–16 / 18–24 / 12–16 сегментов, стыковка строго по коннекторам;
+* проверка пересечений `Model:GetBoundingBox()` по XZ с запасом
+  `GameConfig.Round.RoomOverlapPadding = 3` стада (запас по высоте не нужен: ярусы разнесены на 40);
+* комнаты яруса 2 (`Room_HQ`, `Warehouse`, `Medbay`, `Torture`, `DeepSector`, `Barracks`,
+  `Radio`, `Collapse`) пробуются на каждом шаге — до трёх разных имён за шаг, критичные первыми;
+* ветки от `ExitPoint_B` (`BranchChance = 0.55`, 1–3 сегмента) и тупики с наградами;
+* переходы между ярусами — процедурная комната 14×14 с шахтой 8×8 и `TrussPart`;
+* засов на ломе (`CrowbarGate`) на переходе 1→2, гермодверь (`BulkheadGate`) на 2→3;
+* 3 `SectorValve`, лом, интел, C4, точка подрыва, 3 записки, алтарь с `CursedHeart`,
+  `Exit_True` и `Exit_False` в финальной развилке;
+* ловушки `{6, 8, 5}` и враги `{2, 4, 3}` по ярусам — на случайных коридорах/комнатах;
+* вода `Terrain:FillBlock` в `S3_Flooded` и алтаре;
+* `MapGenerator.Validate()` — критический путь (лом, 3 вентиля, гермодверь, интел, C4, точка
+  подрыва, сердце, оба выхода, 3 записки). Не прошло — новый сид, до
+  `GameConfig.Round.SectorSeedAttempts = 15` попыток; после — аварийная сборка без проверки
+  пересечений (полный состав карты сохраняется).
 
-Проверка туннеля руками: склонируй `ServerStorage/MapModules/S1_LowCrawl` в
-`workspace.Map_Generated`, встань у входа — сервер включит ползание, встать внутри не даст.
-Стрельба: `EquipmentSystem` уже raycast-ит, наносит урон моделям с тегом `Enemy`,
-оставляет след пули, шумит на 140 стадов (`workspace.NoiseRadius`).
+### 9.2 `LobbyManager` + `LobbyClient`
+
+Комнаты до 4 бойцов (лагерь — до 30), видимость `public`/`friends`/`password`,
+`IsFriendsWithAsync` в `pcall` с кэшем, код — ровно 4 цифры, антиспам действий 0.35 с.
+Хозяин жмёт «ВЫСАДКА В ТУННЕЛИ» → `BE_StartRound`. При
+`GameConfig.Session.UsePlaceTeleport = true` и заданном `TeleportPlaceId` — `ReserveServer` +
+`TeleportToPrivateServer`; при любой ошибке (в том числе в Studio) карта строится на месте.
+`LobbyClient` рисует список комнат, состав отряда (клик по слоту меняет роль), счётчик
+концовок, скрывает `LobbyUI`/показывает HUD по атрибуту `Deployed`.
+
+### 9.3 `RoundDirector`
+
+Высадка к `Spawn_Surface_1..4`, атрибуты `Deployed/SafeZone/Sector/Oxygen`, подключение
+промптов (вентили, гермодверь, засов, C4, оба выхода, крысиная нора), подбор предметов,
+кислород (40 с полного баллона, `0.45/с` восстановление, урон при нуле), таймер C4
+(`C4EscapeSeconds = 45` → взрыв, 60 с на выход), отслеживание яруса по Y, определение
+«отряд погиб» и вызов концовок через `BE_RequestEnding`.
+
+### 9.4 `TrapSystem`, `EnemyAI`, `JumpscareSystem` + `JumpscareClient`
+
+* `TrapSystem`: 8 типов, урон/тайминги из `GameConfig.Traps`, `Touched` + геометрическая
+  страховка раз в 0.2 с (быстрый шаг не проскакивает), пунджи — 4 нажатия «выбраться»,
+  хлыст безопасен ползком, растяжка даёт 1.2 с фитиля и радиус 14, паучий люк может
+  выбросить засаду-вьетконговца, обвал перекрывает проход на 12 с.
+* `EnemyAI`: `PathfindingService` (AgentRadius 2.2 / AgentHeight 5.2), патруль, слух на
+  `Workspace.Noise*`, зрение 110° с `Raycast`, стрельба или мачете, патроны убийце,
+  Монстр раз в 2–4 минуты: идёт на ближайшего, на 9 стадах срывает камеру скримером
+  `MonsterFace` с `JumpscareCamAnchor` и уходит.
+* `JumpscareSystem` решает когда: страх = здоровье + кислород + кровотечение + глубина +
+  C4 + `ScareBoost`, интервал от 55 с (спокойно) до 8 с (паника). Пять видов:
+  `MonsterFace`, `TunnelFace`, `WallHand`, `BatSwarm`, `FallingBody`.
+  `JumpscareClient` на 1–2 секунды ставит `CameraType.Scriptable`, ведёт камеру к источнику,
+  рисует силуэт из `Frame`/`UICorner` (внешних картинок нет) и возвращает управление.
+
+### 9.5 `EndingSystem` + `MapClient`
+
+Пять концовок (`GameConfig.Endings`): `evac`, `buried`, `curse`, `rat`, `false`.
+`RoundDirector` вызывает `BE_RequestEnding`, игрок сразу видит свой экран,
+отряд ждёт остальных; когда все определились — раунд закрывается, новые концовки
+сохраняются (`DataStoreService`, при выключенном API — только на сервер), доска в лагере
+показывает `ОТКРЫТО КОНЦОВОК: X / 5`, через 9 секунд все возвращаются в лагерь.
+`MapClient` рисует настоящую схему из `RoundState/MapGraph` (резерв — обход
+`Workspace/Map_Generated`): три вкладки-яруса, комнаты с подписями (ШТАБ, СКЛАД, МЕДПУНКТ…),
+метка `Exit_True`, точка «ты здесь» (обновляется, пока карта открыта), `OxygenFrame` с
+процентами, синий оттенок и подводный звук по атрибуту `InWater`, экран концовки.
 
 ## 10. Проверка кода в репозитории
 
@@ -240,15 +360,42 @@ node cu-chi-tunnels/tools/audit.mjs
 #   npm i --no-save luau-web
 ```
 
-Скрипт проверяет: отсутствие заглушек `TODO/-- добавьте`, совпадение всех имён `RemoteEvent` /
-`BindableFunction` в `GameConfig` и в `studio/Builder.luau`, наличие файлов по путям из README,
-согласованность атрибутов/тегов/`Notify`-типов между сервером и клиентом, наличие всех
-обязательных моделей и локаций в Builder, а при установленном `luau-web` — синтаксис Luau.
+Аудит проверяет: наличие всех 21 файлов и их описание в `README.md`; совпадение имён
+`RemoteEvent`/`BindableFunction`/`BindableEvent` в `GameConfig`, `studio/Builder.luau` и в
+каждом вызове `Net.Event/Net.Bindable/Net.BindableEvent`; что `ATTR.*`, `TAGS.*`,
+`NotifyKinds.*` объявлены; что префабы из `MapGenerator.PREFABS` реально создаются Builder'ом;
+наличие обязательных объектов (комнаты, ловушки, враги, HUD, кислород) и настроек
+(`UsePlaceTeleport`, `C4EscapeSeconds`, `OxygenDrainSeconds` и т.д.); отсутствие заглушек
+`TODO` / «добавьте код сами»; при установленном `luau-web` — синтаксис всех 20 `.luau`.
 
-## 11. Часть 2 (следующее сообщение «ДАЛЬШЕ»)
+## 11. Как проверить игру
 
-`MapGenerator` (3 яруса, Retry-Seed до 15 попыток, `ValidateCriticalPath`), `LobbyManager`
-(публичные комнаты / друзья через `IsFriendsWithAsync` / пароль, `TeleportService:ReserveServer`
-при `GameConfig.Session.UsePlaceTeleport = true`), `TrapSystem` (8 ловушек), ИИ вьетнамцев
-(`PathfindingService`) и Монстра, 5 скримеров, `EndingsSystem` + доска `0/5`, рендер схемы
-в `OldMapOverlay`, кислород/вода, `SoldierMorphSystem`.
+Одиночная проверка в Studio (`Play`, затем Command Bar):
+
+```lua
+local player = game.Players.LocalPlayer
+player:SetAttribute("HasMap", true)        -- карта отряда (M)
+player:SetAttribute("HasCrowbar", true)    -- засов на ярусе 1
+player:SetAttribute("HasC4", true)         -- закладка C4 на точке подрыва
+player:SetAttribute("HasIntel", true)      -- эвакуация через Exit_True
+player:SetAttribute("Sector", 3)           -- кислород и вода
+```
+
+Проверка карты: `workspace.Map_Generated` должен содержать `Sector_1..3`, в каждом — префабы
+с коннекторами, в ярусе 2 — 8 комнат, на финале — `Exit_True`/`Exit_False`.
+Проверка концовок: `game.ReplicatedStorage.Remotes.BE_RequestEnding:Fire("curse", player, "тест")`
+— экран концовки, доска в лагере увеличивает счётчик.
+
+## 12. Ограничения и решения
+
+* Никаких `Sit`/`PlatformStand`/доворотов `HumanoidRootPart` — только `Motor6D.Transform`
+  и `CameraOffset`; поза ползания считается каждым клиентом по атрибуту `Crawling`.
+* `Motor6D.Transform` не реплицируется — поэтому `FirstPersonController` анимирует
+  **все** риги, а не только свой.
+* У `Tool` каждая деталь `Anchored = false`, `CanCollide = false`, `Massless = true`,
+  приварена `WeldConstraint` к `Handle`; стрельба идёт из `InputBegan`, а не из `Tool.Activated`,
+  поэтому запертый курсор не мешает и пистолет не выпадает.
+* `Model:GetBoundingBox()` возвращает `(CFrame, Vector3x)` — оба значения читаются всегда
+  (иначе `ExitPoint` теряется и карта «схлопывается»).
+* Меню (`OldMapOverlay`, `WallMarkWheel`, `EndingScreenUI`) при закрытии **выключены**
+  (`Enabled = false`), а не прозрачны: невидимых кнопок поверх игры нет.

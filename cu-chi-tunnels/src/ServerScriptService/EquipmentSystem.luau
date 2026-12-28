@@ -224,6 +224,13 @@ local function updateFlashlight(player, state, dt)
 	if not state.flashlightOn or not state.spotlight then
 		return
 	end
+	-- В лагере фонарь работает «на базе» и не тратит батарею: иначе игрок сожжёт
+	-- её до высадки. В туннелях — обычный расход.
+	if player:GetAttribute(ATTR.SafeZone) == true then
+		state.spotlight.Enabled = true
+		state.spotlight.Brightness = LIGHT.Brightness
+		return
+	end
 	state.battery = math.max(0, state.battery - dt / LIGHT.FullBatterySeconds)
 	local now = os.clock()
 	if now - state.lastBatterySync > 0.25 then
@@ -343,6 +350,11 @@ local function handleFire(player, origin, direction)
 		return
 	end
 	if not character:IsDescendantOf(Workspace) then
+		return
+	end
+	-- SafeZone = лагерь/поверхность: оружие и мел заблокированы, чтобы нельзя было
+	-- устроить перестрелку в лобби до высадки.
+	if player:GetAttribute(ATTR.SafeZone) == true or player:GetAttribute(ATTR.Deployed) ~= true then
 		return
 	end
 	local now = os.clock()
@@ -489,6 +501,9 @@ end
 
 local function handleChalk(player, glyph, origin, direction)
 	if type(glyph) ~= "string" then
+		return
+	end
+	if player:GetAttribute(ATTR.SafeZone) == true or player:GetAttribute(ATTR.Deployed) ~= true then
 		return
 	end
 	local allowed = false

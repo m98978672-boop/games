@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Аудит исходников CU CHI 1968 без внешних зависимостей.
 // Проверяет то, что обычно ломается при ручной вставке скриптов в Roblox Studio:
-//   1. имена RemoteEvent в GameConfig == имена в studio/Builder.luau,
-//   2. все ATTR.* / TAGS.* / NotifyKinds.* реально объявлены в GameConfig,
-//   3. файлы из структуры проекта существуют и лежат по своим путям,
-//   4. в коде нет заглушек (TODO / «добавьте код сами» / пустых функций-заглушек),
-//   5. префабы, которые требует GameConfig (комнаты, цели, ловушки), есть в Builder,
-//   6. (опционально) синтаксис Luau, если установлен пакет luau-web.
+//   1. файлы из структуры проекта существуют и описаны в README;
+//   2. имена RemoteEvent / BindableFunction / BindableEvent в GameConfig,
+//      Builder и в вызовах Net.Event("Ключ") совпадают;
+//   3. все ATTR.* / TAGS.* / NotifyKinds.* реально объявлены в GameConfig;
+//   4. в коде нет заглушек (TODO / «добавьте код сами» / пустых функций);
+//   5. префабы из MapGenerator.PREFABS существуют в Builder;
+//   6. ключевые игровые объекты и настройки Part 1/Part 2 на месте;
+//   7. (опционально) синтаксис Luau, если установлен пакет luau-web.
 //
 // Запуск: node cu-chi-tunnels/tools/audit.mjs
 
@@ -23,9 +25,23 @@ const EXPECTED_FILES = [
   'src/ReplicatedStorage/Modules/AudioConfig.luau',
   'src/ReplicatedStorage/Modules/AudioManager.luau',
   'src/ReplicatedStorage/Modules/Net.luau',
+  // Part 1
   'src/ServerScriptService/EquipmentSystem.luau',
   'src/StarterPlayer/StarterPlayerScripts/FirstPersonController.luau',
   'src/StarterPlayer/StarterPlayerScripts/EquipmentInput.luau',
+  // Part 2
+  'src/ServerScriptService/MapGenerator.luau',
+  'src/ServerScriptService/LobbyManager.luau',
+  'src/ServerScriptService/CharacterService.luau',
+  'src/ServerScriptService/SoldierMorphSystem.luau',
+  'src/ServerScriptService/RoundDirector.luau',
+  'src/ServerScriptService/TrapSystem.luau',
+  'src/ServerScriptService/EnemyAI.luau',
+  'src/ServerScriptService/JumpscareSystem.luau',
+  'src/ServerScriptService/EndingSystem.luau',
+  'src/StarterPlayer/StarterPlayerScripts/LobbyClient.luau',
+  'src/StarterPlayer/StarterPlayerScripts/MapClient.luau',
+  'src/StarterPlayer/StarterPlayerScripts/JumpscareClient.luau',
 ]
 
 const problems = []
@@ -35,7 +51,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8')
 const fail = (message) => problems.push(message)
 
 // ---------------------------------------------------------------------------
-// 1. Файлы
+// 1. Файлы и README
 // ---------------------------------------------------------------------------
 for (const rel of EXPECTED_FILES) {
   if (!fs.existsSync(path.join(ROOT, rel))) {
@@ -43,21 +59,29 @@ for (const rel of EXPECTED_FILES) {
   }
 }
 
-const luauFiles = EXPECTED_FILES.filter((rel) => rel.endsWith('.luau'))
+const luauFiles = EXPECTED_FILES.filter((rel) => rel.endsWith('.luau') && fs.existsSync(path.join(ROOT, rel)))
 const sources = Object.fromEntries(luauFiles.map((rel) => [rel, read(rel)]))
 const allSource = Object.values(sources).join('\n')
+const readme = fs.existsSync(path.join(ROOT, 'README.md')) ? read('README.md') : ''
+
+for (const rel of EXPECTED_FILES) {
+  const base = path.basename(rel, '.luau')
+  if (!readme.includes(base)) fail(`README.md не описывает ${base} — путь в Explorer должен быть у каждого скрипта`)
+}
 
 // ---------------------------------------------------------------------------
-// 2. Remote-имена: GameConfig и Builder
+// 2. Remote-имена: GameConfig, Builder и фактические вызовы
 // ---------------------------------------------------------------------------
 const config = sources['src/ReplicatedStorage/Modules/GameConfig.luau']
 const builder = sources['studio/Builder.luau']
 
 const eventsBlock = config.slice(config.indexOf('Events = {'), config.indexOf('Bindables = {'))
-const bindablesBlock = config.slice(config.indexOf('Bindables = {'), config.indexOf('NotifyKinds = {'))
+const bindablesBlock = config.slice(config.indexOf('Bindables = {'), config.indexOf('BindableEvents = {'))
+const bindableEventsBlock = config.slice(config.indexOf('BindableEvents = {'), config.indexOf('NotifyKinds = {'))
 
 const configEvents = new Set([...eventsBlock.matchAll(/=\s*"((?:RE|BE)_[A-Za-z0-9]+)"/g)].map((m) => m[1]))
 const configBindables = new Set([...bindablesBlock.matchAll(/=\s*"((?:RE|BE)_[A-Za-z0-9]+)"/g)].map((m) => m[1]))
+const configBindableEvents = new Set([...bindableEventsBlock.matchAll(/=\s*"((?:RE|BE)_[A-Za-z0-9]+)"/g)].map((m) => m[1]))
 
 const builderEventsBlock = builder.slice(
   builder.indexOf('local remoteEvents = {'),
@@ -70,17 +94,39 @@ const builderBindables = new Set(
   builderBindableLine ? [...builderBindableLine[1].matchAll(/"((?:RE|BE)_[A-Za-z0-9]+)"/g)].map((m) => m[1]) : []
 )
 
-for (const name of configEvents) {
-  if (!builderEvents.has(name)) fail(`GameConfig объявляет ${name}, а Builder его не создаёт`)
+const builderBindableEventLine = builder.match(/local bindableEventNames = \{([^}]*)\}/)
+const builderBindableEvents = new Set(
+  builderBindableEventLine
+    ? [...builderBindableEventLine[1].matchAll(/"((?:RE|BE)_[A-Za-z0-9]+)"/g)].map((m) => m[1])
+    : []
+)
+
+const compareSets = (configSet, builderSet, label) => {
+  for (const name of configSet) {
+    if (!builderSet.has(name)) fail(`GameConfig объявляет ${name}, а Builder его не создаёт (${label})`)
+  }
+  for (const name of builderSet) {
+    if (!configSet.has(name)) fail(`Builder создаёт ${name}, которого нет в GameConfig (${label})`)
+  }
 }
-for (const name of builderEvents) {
-  if (!configEvents.has(name)) fail(`Builder создаёт ${name}, которого нет в GameConfig.Remotes.Events`)
-}
-for (const name of configBindables) {
-  if (!builderBindables.has(name)) fail(`GameConfig объявляет ${name}, а Builder его не создаёт`)
-}
-for (const name of builderBindables) {
-  if (!configBindables.has(name)) fail(`Builder создаёт ${name}, которого нет в GameConfig.Remotes.Bindables`)
+compareSets(configEvents, builderEvents, 'RemoteEvent')
+compareSets(configBindables, builderBindables, 'BindableFunction')
+compareSets(configBindableEvents, builderBindableEvents, 'BindableEvent')
+
+// Каждый вызов Net.Event("Ключ") / Net.Bindable("Ключ") / Net.BindableEvent("Ключ")
+const keyChecks = [
+  { pattern: /Net\.Event\("([A-Za-z0-9]+)"\)/g, known: new Set([...eventsBlock.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*)\s*=/gm)].map((m) => m[1])), label: 'RemoteEvent' },
+  { pattern: /Net\.Bindable\("([A-Za-z0-9]+)"\)/g, known: new Set([...bindablesBlock.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*)\s*=/gm)].map((m) => m[1])), label: 'BindableFunction' },
+  { pattern: /Net\.BindableEvent\("([A-Za-z0-9]+)"\)/g, known: new Set([...bindableEventsBlock.matchAll(/^\s*([A-Za-z][A-Za-z0-9]*)\s*=/gm)].map((m) => m[1])), label: 'BindableEvent' },
+]
+for (const [rel, source] of Object.entries(sources)) {
+  for (const check of keyChecks) {
+    for (const match of source.matchAll(check.pattern)) {
+      if (!check.known.has(match[1])) {
+        fail(`${rel}: Net.${check.label}("${match[1]}") — ключа нет в GameConfig.Remotes`)
+      }
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -113,24 +159,28 @@ for (const rel of luauFiles) {
 // ---------------------------------------------------------------------------
 // 4. Заглушки
 // ---------------------------------------------------------------------------
-const forbidden = [/--\s*TODO/i, /--\s*FIXME/i, /добавьте код сами/i, /your code here/i, /\.\.\.\s*$/m]
+const forbidden = [/--\s*TODO/i, /--\s*FIXME/i, /добавьте код сами/i, /your code here/i]
 for (const [rel, source] of Object.entries(sources)) {
-  const lines = source.split('\n')
   for (const pattern of forbidden) {
-    if (pattern.test(source)) {
-      if (pattern.source === '\\.\\.\\.\\s*$') {
-        // троеточие допустимо только внутри строк, поэтому проверяем построчно
-        const badLine = lines.find((line) => /^\s*\.\.\.\s*$/.test(line))
-        if (badLine !== undefined) fail(`${rel}: заглушка "${badLine.trim()}"`)
-      } else {
-        fail(`${rel}: найден маркер заглушки ${pattern}`)
-      }
-    }
+    if (pattern.test(source)) fail(`${rel}: найден маркер заглушки ${pattern}`)
   }
+  const badLine = source.split('\n').find((line) => /^\s*\.\.\.\s*$/.test(line))
+  if (badLine !== undefined) fail(`${rel}: заглушка "${badLine.trim()}"`)
 }
 
 // ---------------------------------------------------------------------------
-// 5. Ключевые игровые объекты присутствуют в Builder
+// 5. Префабы MapGenerator существуют в Builder
+// ---------------------------------------------------------------------------
+const mapGenerator = sources['src/ServerScriptService/MapGenerator.luau']
+const prefabBlock = mapGenerator.slice(mapGenerator.indexOf('local PREFABS = {'), mapGenerator.indexOf('-- Коннекторы префабов'))
+const prefabNames = new Set([...prefabBlock.matchAll(/"((?:S[123]_|Room_)[A-Za-z0-9_]+)"/g)].map((m) => m[1]))
+if (prefabNames.size === 0) fail('MapGenerator: не найдено ни одного имени префаба в PREFABS')
+for (const name of prefabNames) {
+  if (!builder.includes(`"${name}"`)) fail(`MapGenerator требует префаб "${name}", а Builder его не создаёт`)
+}
+
+// ---------------------------------------------------------------------------
+// 6. Ключевые игровые объекты и настройки
 // ---------------------------------------------------------------------------
 const requiredObjects = [
   'Room_HQ',
@@ -175,13 +225,53 @@ const requiredObjects = [
   'EntryPoint',
   'ExitPoint',
   'CrawlZone',
+  'Map_Generated',
+  'Map_Lobby',
+  'Map_Surface',
+  'EndingsBoard',
+  'Spawn_Surface_',
+  'OxygenFrame',
 ]
 for (const name of requiredObjects) {
   if (!builder.includes(`"${name}"`)) fail(`Builder не создаёт "${name}" (требуется GameConfig/README)`)
 }
 
+const requiredConfig = [
+  'UsePlaceTeleport',
+  'SectorSeedAttempts',
+  'RoomOverlapPadding',
+  'C4EscapeSeconds',
+  'OxygenDrainSeconds',
+  'LowOxygenThreshold',
+  'ValveNoiseRadius',
+  'TransitionRoomSize',
+  'SectorY',
+  'SegmentCounts',
+  'M1911Magazine',
+  'FullBatterySeconds',
+  'FilmGrainTexture',
+]
+for (const key of requiredConfig) {
+  if (!config.includes(key)) fail(`GameConfig не содержит обязательную настройку ${key}`)
+}
+
+const requiredRuntime = [
+  ['src/ServerScriptService/RoundDirector.luau', ['RatHole', 'Oxygen', 'HasCursedHeart']],
+  ['src/ServerScriptService/MapGenerator.luau', ['ValidateCriticalPath', 'SectorSeedAttempts', 'GetBoundingBox']],
+  ['src/ServerScriptService/LobbyManager.luau', ['IsFriendsWithAsync', 'UsePlaceTeleport']],
+  ['src/ServerScriptService/SoldierMorphSystem.luau', ['Massless', 'HideInFirstPerson']],
+  ['src/ServerScriptService/EnemyAI.luau', ['PathfindingService', 'JumpscareCamAnchor']],
+  ['src/StarterPlayer/StarterPlayerScripts/MapClient.luau', ['MapGraph', 'Exit_True']],
+]
+for (const [rel, needles] of requiredRuntime) {
+  const source = sources[rel] || ''
+  for (const needle of needles) {
+    if (!source.includes(needle)) fail(`${rel}: отсутствует обязательный фрагмент "${needle}"`)
+  }
+}
+
 // ---------------------------------------------------------------------------
-// 6. Необязательная проверка синтаксиса Luau
+// 7. Необязательная проверка синтаксиса Luau
 // ---------------------------------------------------------------------------
 let syntaxChecked = 0
 try {
@@ -200,11 +290,11 @@ try {
 // Итог
 // ---------------------------------------------------------------------------
 const lineCount = allSource.split('\n').length
-console.log(`CU CHI 1968 — аудит`)
+console.log('CU CHI 1968 — аудит')
 console.log(`  файлов: ${EXPECTED_FILES.length}, строк Luau: ${lineCount}`)
-console.log(`  RemoteEvent: ${configEvents.size}, BindableFunction: ${configBindables.size}`)
+console.log(`  RemoteEvent: ${configEvents.size}, BindableFunction: ${configBindables.size}, BindableEvent: ${configBindableEvents.size}`)
 console.log(`  атрибутов: ${attributeKeys.size}, тегов: ${tagKeys.size}, Notify kinds: ${notifyKeys.size}`)
-console.log(`  обязательных объектов проверено: ${requiredObjects.length}`)
+console.log(`  префабов в PREFABS: ${prefabNames.size}, обязательных объектов: ${requiredObjects.length}`)
 if (syntaxChecked > 0) console.log(`  синтаксис Luau: ${syntaxChecked} файлов OK`)
 for (const note of notes) console.log(`  i ${note}`)
 if (problems.length > 0) {

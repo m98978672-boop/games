@@ -153,7 +153,7 @@ local function gearPart(parent, name, size, position, color, material, mount)
 	p.Massless = true
 	p.CastShadow = false
 	p.Color = color
-	p.Material = material or Enum.Material.Fabric
+	p.Material = material or Enum.Material.Ground
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p:SetAttribute("HideInFirstPerson", true)
@@ -296,6 +296,13 @@ for _, name in ipairs(bindableNames) do
 	fn.Parent = remotes
 end
 
+local bindableEventNames = { "BE_StartRound", "BE_RequestEnding", "BE_RoundPhase" }
+for _, name in ipairs(bindableEventNames) do
+	local event = Instance.new("BindableEvent")
+	event.Name = name
+	event.Parent = remotes
+end
+
 -- Пистолет M1911: настоящий Tool (не ломается: всё приварено, CanCollide=false)
 local toolsFolder = fresh(ReplicatedStorage, "Tools", "Folder")
 local pistol = Instance.new("Tool")
@@ -345,7 +352,7 @@ grip.CanCollide = false
 grip.CanQuery = false
 grip.Massless = true
 grip.Color = Color3.fromRGB(40, 30, 22)
-grip.Material = Enum.Material.Wood
+grip.Material = Enum.Material.WoodPlanks
 grip.TopSurface = Enum.SurfaceType.Smooth
 grip.BottomSurface = Enum.SurfaceType.Smooth
 grip.Parent = pistol
@@ -563,6 +570,38 @@ local sectorStroke = Instance.new("UIStroke")
 sectorStroke.Thickness = 1.4
 sectorStroke.Color = C.Black
 sectorStroke.Parent = sectorLabel
+
+local oxygenFrame = ui(hud, "Frame", "OxygenFrame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 22),
+	Size = UDim2.fromOffset(240, 16),
+	BackgroundColor3 = Color3.fromRGB(24, 30, 34),
+	BorderSizePixel = 0,
+	BackgroundTransparency = 0.35,
+	Visible = false,
+})
+roundCorners(oxygenFrame, 3)
+local oxygenFill = ui(oxygenFrame, "Frame", "OxygenFill", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(120, 190, 200),
+	BorderSizePixel = 0,
+})
+roundCorners(oxygenFill, 3)
+local oxygenLabel = ui(hud, "TextLabel", "OxygenLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 2),
+	Size = UDim2.fromOffset(240, 18),
+	BackgroundTransparency = 1,
+	Font = Enum.Font.Code,
+	TextSize = 13,
+	TextColor3 = Color3.fromRGB(196, 214, 214),
+	Text = "КИСЛОРОД 100%",
+	Visible = false,
+})
+local oxygenStroke = Instance.new("UIStroke")
+oxygenStroke.Thickness = 1.4
+oxygenStroke.Color = C.Black
+oxygenStroke.Parent = oxygenLabel
 
 local hintLabel = ui(hud, "TextLabel", "HintLabel", {
 	AnchorPoint = Vector2.new(0.5, 1),
@@ -978,7 +1017,7 @@ warn("[Builder] 4/7 префабы туннелей")
 local mapModules = fresh(ServerStorage, "MapModules", "Folder")
 
 local function connector(mdl, name, position, lookDirection)
-	local c = part(mdl, name, Vector3.new(0.6, 0.6, 0.6), CFrame.lookAt(position, position + lookDirection), Color3.fromRGB(200, 60, 200), Enum.Material.Metal, {
+	local c = part(mdl, name, Vector3.new(0.6, 0.6, 0.6), CFrame.lookAt(position, position + lookDirection), Color3.fromRGB(200, 60, 200), Enum.Material.CorrodedMetal, {
 		collide = false,
 		touch = false,
 		query = false,
@@ -1097,7 +1136,7 @@ local function buildCorridor(prefabName, length, opts)
 	if crawl then
 		CollectionService:AddTag(ceiling, "CrawlCeiling")
 		ceiling:SetAttribute("CrawlCeiling", true)
-		local zone = part(mdl, "CrawlZone", Vector3.new(width - 1.5, 3, length - 3), CFrame.new(0, 1.5, 0), Color3.fromRGB(80, 180, 220), Enum.Material.Metal, {
+		local zone = part(mdl, "CrawlZone", Vector3.new(width - 1.5, 3, length - 3), CFrame.new(0, 1.5, 0), Color3.fromRGB(80, 180, 220), Enum.Material.CorrodedMetal, {
 			collide = false,
 			query = false,
 			touch = true,
@@ -1146,13 +1185,25 @@ local function pickupModel(name, pickupType, buildFn)
 	mdl:SetAttribute("PickupType", pickupType)
 	CollectionService:AddTag(mdl, "Pickup")
 	buildFn(mdl)
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Взять"
-	prompt.ObjectText = name
-	prompt.HoldDuration = 0.15
-	prompt.MaxActivationDistance = 9
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = mdl
+	-- ProximityPrompt работает только внутри BasePart/Attachment. Родитель-модель
+	-- молча не реагирует на нажатие, поэтому вешаем промпт на первую деталь.
+	local hostPart = nil
+	for _, descendant in ipairs(mdl:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			hostPart = descendant
+			break
+		end
+	end
+	if hostPart then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "PickupPrompt"
+		prompt.ActionText = "Взять"
+		prompt.ObjectText = name
+		prompt.HoldDuration = 0.15
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = hostPart
+	end
 	return mdl
 end
 
@@ -1171,24 +1222,24 @@ end)
 
 pickupModel("BatteryPickup", "BatteryPickup", function(mdl)
 	solidProp(mdl, "Cell", Vector3.new(0.5, 1.1, 0.5), Vector3.new(0, 0.55, 0), Color3.fromRGB(48, 52, 44), Enum.Material.CorrodedMetal, Enum.PartType.Cylinder)
-	solidProp(mdl, "Terminal", Vector3.new(0.22, 0.16, 0.22), Vector3.new(0, 1.15, 0), Color3.fromRGB(160, 148, 96), Enum.Material.Metal, Enum.PartType.Cylinder)
+	solidProp(mdl, "Terminal", Vector3.new(0.22, 0.16, 0.22), Vector3.new(0, 1.15, 0), Color3.fromRGB(160, 148, 96), Enum.Material.CorrodedMetal, Enum.PartType.Cylinder)
 end)
 
 pickupModel("Intel_Documents", "Intel_Documents", function(mdl)
-	solidProp(mdl, "Folder", Vector3.new(1.1, 0.06, 0.8), Vector3.new(0, 0.04, 0), Color3.fromRGB(120, 104, 74), Enum.Material.Fabric)
-	solidProp(mdl, "Pages", Vector3.new(1.0, 0.05, 0.72), Vector3.new(0.03, 0.09, 0), C.Paper, Enum.Material.Plaster)
-	solidProp(mdl, "Stamp", Vector3.new(0.3, 0.02, 0.2), Vector3.new(-0.22, 0.12, 0.15), C.Blood, Enum.Material.Plaster)
+	solidProp(mdl, "Folder", Vector3.new(1.1, 0.06, 0.8), Vector3.new(0, 0.04, 0), Color3.fromRGB(120, 104, 74), Enum.Material.Ground)
+	solidProp(mdl, "Pages", Vector3.new(1.0, 0.05, 0.72), Vector3.new(0.03, 0.09, 0), C.Paper, Enum.Material.Slate)
+	solidProp(mdl, "Stamp", Vector3.new(0.3, 0.02, 0.2), Vector3.new(-0.22, 0.12, 0.15), C.Blood, Enum.Material.Slate)
 end)
 
 pickupModel("OldPaperMap_Pickup", "OldPaperMap_Pickup", function(mdl)
-	solidProp(mdl, "Roll", Vector3.new(0.24, 1.4, 0.24), Vector3.new(0, 0.12, 0), C.Paper, Enum.Material.Plaster, Enum.PartType.Cylinder)
-	solidProp(mdl, "Tie", Vector3.new(0.28, 0.1, 0.28), Vector3.new(0, 0.12, 0.3), Color3.fromRGB(96, 84, 60), Enum.Material.Fabric, Enum.PartType.Cylinder)
+	solidProp(mdl, "Roll", Vector3.new(0.24, 1.4, 0.24), Vector3.new(0, 0.12, 0), C.Paper, Enum.Material.Slate, Enum.PartType.Cylinder)
+	solidProp(mdl, "Tie", Vector3.new(0.28, 0.1, 0.28), Vector3.new(0, 0.12, 0.3), Color3.fromRGB(96, 84, 60), Enum.Material.Ground, Enum.PartType.Cylinder)
 end)
 
 pickupModel("Explosives_C4", "Explosives_C4", function(mdl)
-	solidProp(mdl, "Block", Vector3.new(1.2, 0.4, 0.7), Vector3.new(0, 0.2, 0), Color3.fromRGB(96, 88, 62), Enum.Material.Fabric)
-	solidProp(mdl, "Timer", Vector3.new(0.35, 0.16, 0.28), Vector3.new(0.35, 0.48, 0), Color3.fromRGB(40, 40, 36), Enum.Material.Metal)
-	solidProp(mdl, "Wire_Red", Vector3.new(0.05, 0.05, 0.7), Vector3.new(-0.3, 0.44, 0), Color3.fromRGB(140, 30, 24), Enum.Material.Fabric)
+	solidProp(mdl, "Block", Vector3.new(1.2, 0.4, 0.7), Vector3.new(0, 0.2, 0), Color3.fromRGB(96, 88, 62), Enum.Material.Ground)
+	solidProp(mdl, "Timer", Vector3.new(0.35, 0.16, 0.28), Vector3.new(0.35, 0.48, 0), Color3.fromRGB(40, 40, 36), Enum.Material.CorrodedMetal)
+	solidProp(mdl, "Wire_Red", Vector3.new(0.05, 0.05, 0.7), Vector3.new(-0.3, 0.44, 0), Color3.fromRGB(140, 30, 24), Enum.Material.Ground)
 end)
 
 pickupModel("RustKey_Crowbar", "RustKey_Crowbar", function(mdl)
@@ -1198,16 +1249,16 @@ end)
 
 for index = 1, 3 do
 	pickupModel("RitualNote_" .. index, "RitualNote_" .. index, function(mdl)
-		local sheet = solidProp(mdl, "Sheet", Vector3.new(0.8, 0.03, 1.0), Vector3.new(0, 0.03, 0), C.Paper, Enum.Material.Plaster)
+		local sheet = solidProp(mdl, "Sheet", Vector3.new(0.8, 0.03, 1.0), Vector3.new(0, 0.03, 0), C.Paper, Enum.Material.Slate)
 		sheet.CFrame = sheet.CFrame * CFrame.Angles(0, math.rad(index * 12), 0)
 		for line = 1, 4 do
-			solidProp(mdl, "Ink_" .. line, Vector3.new(0.55, 0.01, 0.05), Vector3.new(0, 0.06, -0.3 + line * 0.18), C.Ink, Enum.Material.Plaster)
+			solidProp(mdl, "Ink_" .. line, Vector3.new(0.55, 0.01, 0.05), Vector3.new(0, 0.06, -0.3 + line * 0.18), C.Ink, Enum.Material.Slate)
 		end
 	end)
 end
 
 pickupModel("CursedHeart", "CursedHeart", function(mdl)
-	solidProp(mdl, "Heart", Vector3.new(0.8, 0.9, 0.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(120, 16, 20), Enum.Material.Neon, Enum.PartType.Ball)
+	solidProp(mdl, "Heart", Vector3.new(0.8, 0.9, 0.8), Vector3.new(0, 0.9, 0), Color3.fromRGB(120, 16, 20), Enum.Material.Slate, Enum.PartType.Ball)
 	solidProp(mdl, "Vein_A", Vector3.new(0.1, 0.7, 0.1), Vector3.new(0.35, 1.1, 0), Color3.fromRGB(72, 10, 12), Enum.Material.Slate)
 	solidProp(mdl, "Vein_B", Vector3.new(0.1, 0.5, 0.1), Vector3.new(-0.3, 0.7, 0.2), Color3.fromRGB(72, 10, 12), Enum.Material.Slate)
 end)
@@ -1262,7 +1313,7 @@ local function addSupports(mdl, length, height, width, color, material)
 end
 
 local s1Straight = buildCorridor("S1_Straight", 24, { sector = 1, color = C.Mud, material = Enum.Material.Mud, floorMaterial = Enum.Material.Ground, floorColor = C.MudDark })
-addSupports(s1Straight, 24, T.WalkHeight, T.InnerWidth, C.WoodDark, Enum.Material.Wood)
+addSupports(s1Straight, 24, T.WalkHeight, T.InnerWidth, C.WoodDark, Enum.Material.WoodPlanks)
 
 local s1Corner = buildRoom("S1_Corner", 12, 12, 7, {
 	sector = 1,
@@ -1273,7 +1324,25 @@ local s1Corner = buildRoom("S1_Corner", 12, 12, 7, {
 		{ side = "South", point = "ExitPoint" },
 	},
 })
-propAt(s1Corner, "Root", Vector3.new(0.6, 0.9, 0.6), Vector3.new(-4, 0.45, 4), C.WoodDark, Enum.Material.Wood, { collide = false })
+local s1CornerA = buildRoom("S1_Corner_A", 12, 12, 7, {
+	sector = 1,
+	color = C.Mud,
+	material = Enum.Material.Mud,
+	openings = {
+		{ side = "West", point = "EntryPoint" },
+		{ side = "South", point = "ExitPoint" },
+	},
+})
+local s1CornerB = buildRoom("S1_Corner_B", 12, 12, 7, {
+	sector = 1,
+	color = C.Mud,
+	material = Enum.Material.Mud,
+	openings = {
+		{ side = "West", point = "EntryPoint" },
+		{ side = "North", point = "ExitPoint" },
+	},
+})
+propAt(s1Corner, "Root", Vector3.new(0.6, 0.9, 0.6), Vector3.new(-4, 0.45, 4), C.WoodDark, Enum.Material.WoodPlanks, { collide = false })
 
 local s1Crawl = buildCorridor("S1_LowCrawl", 18, {
 	sector = 1,
@@ -1287,7 +1356,7 @@ local s1Crawl = buildCorridor("S1_LowCrawl", 18, {
 })
 
 local s1Branch = buildCorridor("S1_Branch", 24, { sector = 1, branchSide = "East", color = C.Mud, material = Enum.Material.Mud })
-addSupports(s1Branch, 24, T.WalkHeight, T.InnerWidth, C.WoodDark, Enum.Material.Wood)
+addSupports(s1Branch, 24, T.WalkHeight, T.InnerWidth, C.WoodDark, Enum.Material.WoodPlanks)
 
 buildCorridor("S1_DeadEnd", 12, { sector = 1, deadEnd = true, color = C.Mud, material = Enum.Material.Mud })
 
@@ -1324,11 +1393,34 @@ addSupports(s2Branch, 24, T.WalkHeight, T.InnerWidth, C.Wood, Enum.Material.Wood
 
 buildCorridor("S2_DeadEnd", 10, { sector = 2, deadEnd = true, color = C.WoodDark, material = Enum.Material.WoodPlanks })
 
+buildRoom("S2_Corner_A", 12, 12, 7, {
+	sector = 2,
+	color = C.WoodDark,
+	material = Enum.Material.WoodPlanks,
+	floorColor = C.Wood,
+	floorMaterial = Enum.Material.WoodPlanks,
+	openings = {
+		{ side = "West", point = "EntryPoint" },
+		{ side = "South", point = "ExitPoint" },
+	},
+})
+buildRoom("S2_Corner_B", 12, 12, 7, {
+	sector = 2,
+	color = C.WoodDark,
+	material = Enum.Material.WoodPlanks,
+	floorColor = C.Wood,
+	floorMaterial = Enum.Material.WoodPlanks,
+	openings = {
+		{ side = "West", point = "EntryPoint" },
+		{ side = "North", point = "ExitPoint" },
+	},
+})
+
 -- --- Штаб -----------------------------------------------------------------
 local hq = buildRoom("Room_HQ", 26, 20, 9, {
 	sector = 2,
 	color = C.Concrete,
-	material = Enum.Material.Concrete,
+	material = Enum.Material.Slate,
 	floorColor = C.Wood,
 	floorMaterial = Enum.Material.WoodPlanks,
 	openings = {
@@ -1338,12 +1430,12 @@ local hq = buildRoom("Room_HQ", 26, 20, 9, {
 })
 propAt(hq, "Table_Top", Vector3.new(7, 0.3, 3.6), Vector3.new(0, 3.1, 0), C.Wood, Enum.Material.WoodPlanks)
 for _, offset in ipairs({ Vector3.new(-3, 0, -1.4), Vector3.new(3, 0, -1.4), Vector3.new(-3, 0, 1.4), Vector3.new(3, 0, 1.4) }) do
-	propAt(hq, "Table_Leg", Vector3.new(0.3, 3, 0.3), Vector3.new(0, 1.5, 0) + offset, C.WoodDark, Enum.Material.Wood)
+	propAt(hq, "Table_Leg", Vector3.new(0.3, 3, 0.3), Vector3.new(0, 1.5, 0) + offset, C.WoodDark, Enum.Material.WoodPlanks)
 end
-propAt(hq, "Table_Paper", Vector3.new(4.6, 0.05, 2.6), Vector3.new(-0.6, 3.28, 0), C.Paper, Enum.Material.Plaster)
-propAt(hq, "Radio_Box", Vector3.new(1.2, 1.1, 0.9), Vector3.new(2.4, 3.8, 0), C.Olive, Enum.Material.Metal)
-propAt(hq, "Radio_Antenna", Vector3.new(0.08, 2.4, 0.08), Vector3.new(2.9, 5.2, 0), C.Steel, Enum.Material.Metal)
-propAt(hq, "Lamp_Housing", Vector3.new(0.6, 0.3, 0.6), Vector3.new(0, 8.6, 0), C.Steel, Enum.Material.Metal, { collide = false })
+propAt(hq, "Table_Paper", Vector3.new(4.6, 0.05, 2.6), Vector3.new(-0.6, 3.28, 0), C.Paper, Enum.Material.Slate)
+propAt(hq, "Radio_Box", Vector3.new(1.2, 1.1, 0.9), Vector3.new(2.4, 3.8, 0), C.Olive, Enum.Material.CorrodedMetal)
+propAt(hq, "Radio_Antenna", Vector3.new(0.08, 2.4, 0.08), Vector3.new(2.9, 5.2, 0), C.Steel, Enum.Material.CorrodedMetal)
+propAt(hq, "Lamp_Housing", Vector3.new(0.6, 0.3, 0.6), Vector3.new(0, 8.6, 0), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 local hqLamp = Instance.new("PointLight")
 hqLamp.Brightness = 2.4
 hqLamp.Range = 26
@@ -1353,8 +1445,8 @@ hqLamp.Parent = hq:FindFirstChild("Lamp_Housing")
 for index = 1, 3 do
 	propAt(hq, "Shelf_" .. index, Vector3.new(6, 0.2, 1.2), Vector3.new(-9, 2 + index * 1.5, -8), C.Wood, Enum.Material.WoodPlanks)
 end
-propAt(hq, "Sandbag_A", Vector3.new(2.6, 1.2, 1.4), Vector3.new(8, 0.6, -7), C.Canvas, Enum.Material.Fabric)
-propAt(hq, "Sandbag_B", Vector3.new(2.6, 1.2, 1.4), Vector3.new(8, 1.8, -7), C.Canvas, Enum.Material.Fabric)
+propAt(hq, "Sandbag_A", Vector3.new(2.6, 1.2, 1.4), Vector3.new(8, 0.6, -7), C.Canvas, Enum.Material.Ground)
+propAt(hq, "Sandbag_B", Vector3.new(2.6, 1.2, 1.4), Vector3.new(8, 1.8, -7), C.Canvas, Enum.Material.Ground)
 placePickup(hq, "Intel_Documents", CFrame.new(0.4, 3.3, 0))
 placePickup(hq, "OldPaperMap_Pickup", CFrame.new(-2.2, 3.42, 0.4))
 placePickup(hq, "RitualNote_1", CFrame.new(-9, 5.2, -8))
@@ -1365,7 +1457,7 @@ local warehouse = buildRoom("Room_Warehouse", 22, 18, 8, {
 	color = C.WoodDark,
 	material = Enum.Material.WoodPlanks,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 	openings = {
 		{ side = "North", point = "EntryPoint" },
 		{ side = "East", point = "ExitPoint" },
@@ -1386,9 +1478,9 @@ placePickup(warehouse, "BatteryPickup", CFrame.new(-8, 2.25, 6))
 local medbay = buildRoom("Room_Medbay", 18, 16, 8, {
 	sector = 2,
 	color = C.Concrete,
-	material = Enum.Material.Concrete,
+	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 	openings = {
 		{ side = "West", point = "EntryPoint" },
 		{ side = "South", point = "ExitPoint" },
@@ -1396,11 +1488,11 @@ local medbay = buildRoom("Room_Medbay", 18, 16, 8, {
 })
 for index = 1, 2 do
 	local z = -4 + (index - 1) * 5
-	propAt(medbay, "Cot_Frame_" .. index, Vector3.new(6, 0.3, 2.2), Vector3.new(-4, 1.6, z), C.Steel, Enum.Material.Metal)
-	propAt(medbay, "Cot_Leg_" .. index, Vector3.new(0.2, 1.6, 0.2), Vector3.new(-6.6, 0.8, z), C.Steel, Enum.Material.Metal)
-	propAt(medbay, "Cot_Sheet_" .. index, Vector3.new(5.6, 0.2, 2), Vector3.new(-4, 1.75, z), C.White, Enum.Material.Fabric)
+	propAt(medbay, "Cot_Frame_" .. index, Vector3.new(6, 0.3, 2.2), Vector3.new(-4, 1.6, z), C.Steel, Enum.Material.CorrodedMetal)
+	propAt(medbay, "Cot_Leg_" .. index, Vector3.new(0.2, 1.6, 0.2), Vector3.new(-6.6, 0.8, z), C.Steel, Enum.Material.CorrodedMetal)
+	propAt(medbay, "Cot_Sheet_" .. index, Vector3.new(5.6, 0.2, 2), Vector3.new(-4, 1.75, z), C.White, Enum.Material.Ground)
 end
-propAt(medbay, "Cabinet", Vector3.new(2, 4, 1), Vector3.new(6, 2, -6), C.White, Enum.Material.Metal)
+propAt(medbay, "Cabinet", Vector3.new(2, 4, 1), Vector3.new(6, 2, -6), C.White, Enum.Material.CorrodedMetal)
 propAt(medbay, "Table", Vector3.new(3, 0.2, 2), Vector3.new(4, 2.6, 4), C.Wood, Enum.Material.WoodPlanks)
 placePickup(medbay, "RitualNote_2", CFrame.new(4, 2.75, 4))
 
@@ -1416,10 +1508,10 @@ local torture = buildRoom("Room_Torture", 18, 18, 9, {
 		{ side = "North", point = "ExitPoint" },
 	},
 })
-propAt(torture, "Chair_Seat", Vector3.new(2, 0.3, 2), Vector3.new(0, 2.4, 0), C.WoodDark, Enum.Material.Wood)
-propAt(torture, "Chair_Back", Vector3.new(2, 2.4, 0.3), Vector3.new(0, 3.6, 1), C.WoodDark, Enum.Material.Wood)
+propAt(torture, "Chair_Seat", Vector3.new(2, 0.3, 2), Vector3.new(0, 2.4, 0), C.WoodDark, Enum.Material.WoodPlanks)
+propAt(torture, "Chair_Back", Vector3.new(2, 2.4, 0.3), Vector3.new(0, 3.6, 1), C.WoodDark, Enum.Material.WoodPlanks)
 for _, offset in ipairs({ Vector3.new(-0.8, 0, -0.8), Vector3.new(0.8, 0, -0.8), Vector3.new(-0.8, 0, 0.8), Vector3.new(0.8, 0, 0.8) }) do
-	propAt(torture, "Chair_Leg", Vector3.new(0.2, 2.4, 0.2), Vector3.new(0, 1.2, 0) + offset, C.WoodDark, Enum.Material.Wood)
+	propAt(torture, "Chair_Leg", Vector3.new(0.2, 2.4, 0.2), Vector3.new(0, 1.2, 0) + offset, C.WoodDark, Enum.Material.WoodPlanks)
 end
 propAt(torture, "Drain", Vector3.new(3, 0.2, 3), Vector3.new(0, 0.1, -4), C.MudDark, Enum.Material.Slate)
 propAt(torture, "Hook_Beam", Vector3.new(8, 0.4, 0.4), Vector3.new(0, 8.4, -6), C.Rust, Enum.Material.CorrodedMetal)
@@ -1439,7 +1531,7 @@ local deep = buildRoom("Room_DeepSector", 24, 24, 10, {
 		{ side = "East", point = "ExitPoint" },
 	},
 })
-local blastAnchor = propAt(deep, "Blast_Anchor", Vector3.new(4, 0.4, 4), Vector3.new(0, 0.2, 0), Color3.fromRGB(150, 40, 120), Enum.Material.Neon, { query = true })
+local blastAnchor = propAt(deep, "Blast_Anchor", Vector3.new(4, 0.4, 4), Vector3.new(0, 0.2, 0), Color3.fromRGB(150, 40, 120), Enum.Material.Slate, { query = true })
 blastAnchor:SetAttribute("Objective", "Blast_Anchor")
 propAt(deep, "Rubble_A", Vector3.new(4, 2, 4), Vector3.new(-8, 1, 7), C.MudDark, Enum.Material.Slate)
 propAt(deep, "Rubble_B", Vector3.new(3, 1.4, 3), Vector3.new(6, 0.7, -8), C.MudDark, Enum.Material.Slate)
@@ -1460,23 +1552,23 @@ for index = 1, 2 do
 	local x = -3 + (index - 1) * 6
 	propAt(barracks, "Bunk_" .. index, Vector3.new(2.4, 0.2, 5.4), Vector3.new(x, 1.4, 0), C.Wood, Enum.Material.WoodPlanks)
 	propAt(barracks, "Bunk_Top_" .. index, Vector3.new(2.4, 0.2, 5.4), Vector3.new(x, 3.4, 0), C.Wood, Enum.Material.WoodPlanks)
-	propAt(barracks, "Bunk_Mattress_" .. index, Vector3.new(2.2, 0.3, 5), Vector3.new(x, 1.6, 0), C.Canvas, Enum.Material.Fabric)
+	propAt(barracks, "Bunk_Mattress_" .. index, Vector3.new(2.2, 0.3, 5), Vector3.new(x, 1.6, 0), C.Canvas, Enum.Material.Ground)
 end
 
 local radioRoom = buildRoom("Room_Radio", 14, 14, 8, {
 	sector = 2,
 	color = C.Concrete,
-	material = Enum.Material.Concrete,
+	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 	openings = {
 		{ side = "West", point = "EntryPoint" },
 		{ side = "North", point = "ExitPoint" },
 	},
 })
-propAt(radioRoom, "Rack", Vector3.new(1, 6, 6), Vector3.new(-5.5, 3, 0), C.Steel, Enum.Material.Metal)
-propAt(radioRoom, "Radio_Unit", Vector3.new(0.9, 1.2, 2), Vector3.new(-4.9, 4, 0), C.Olive, Enum.Material.Metal)
-propAt(radioRoom, "Antenna", Vector3.new(0.1, 6, 0.1), Vector3.new(0, 8.5, 0), C.Steel, Enum.Material.Metal, { collide = false })
+propAt(radioRoom, "Rack", Vector3.new(1, 6, 6), Vector3.new(-5.5, 3, 0), C.Steel, Enum.Material.CorrodedMetal)
+propAt(radioRoom, "Radio_Unit", Vector3.new(0.9, 1.2, 2), Vector3.new(-4.9, 4, 0), C.Olive, Enum.Material.CorrodedMetal)
+propAt(radioRoom, "Antenna", Vector3.new(0.1, 6, 0.1), Vector3.new(0, 8.5, 0), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 
 local collapse = buildRoom("Room_Collapse", 16, 16, 8, {
 	sector = 2,
@@ -1502,7 +1594,7 @@ local s3Straight = buildCorridor("S3_Straight", 24, {
 	color = C.Concrete,
 	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 })
 addSupports(s3Straight, 24, T.WalkHeight, T.InnerWidth, C.Rust, Enum.Material.CorrodedMetal)
 
@@ -1511,9 +1603,9 @@ local s3Flooded = buildCorridor("S3_Flooded", 24, {
 	color = C.Concrete,
 	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 })
-local water = part(s3Flooded, "WaterVolume", Vector3.new(T.InnerWidth, 4, 24), CFrame.new(0, 2, 0), Color3.fromRGB(30, 70, 70), Enum.Material.Glass, {
+local water = part(s3Flooded, "WaterVolume", Vector3.new(T.InnerWidth, 4, 24), CFrame.new(0, 2, 0), Color3.fromRGB(30, 70, 70), Enum.Material.Slate, {
 	collide = false,
 	query = false,
 	touch = true,
@@ -1531,7 +1623,39 @@ local s3Crawl = buildCorridor("S3_LowCrawl", 18, {
 	color = C.Concrete,
 	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
+})
+
+buildRoom("S3_Corner_A", 12, 12, 7, {
+	sector = 3,
+	color = C.Concrete,
+	material = Enum.Material.Slate,
+	floorColor = C.Concrete,
+	floorMaterial = Enum.Material.Slate,
+	openings = {
+		{ side = "West", point = "EntryPoint" },
+		{ side = "South", point = "ExitPoint" },
+	},
+})
+buildRoom("S3_Corner_B", 12, 12, 7, {
+	sector = 3,
+	color = C.Concrete,
+	material = Enum.Material.Slate,
+	floorColor = C.Concrete,
+	floorMaterial = Enum.Material.Slate,
+	openings = {
+		{ side = "West", point = "EntryPoint" },
+		{ side = "North", point = "ExitPoint" },
+	},
+})
+
+buildCorridor("S3_DeadEnd", 10, {
+	sector = 3,
+	deadEnd = true,
+	color = C.Concrete,
+	material = Enum.Material.Slate,
+	floorColor = C.Concrete,
+	floorMaterial = Enum.Material.Slate,
 })
 
 local altar = buildRoom("SecretAltarRoom", 14, 14, 8, {
@@ -1539,7 +1663,7 @@ local altar = buildRoom("SecretAltarRoom", 14, 14, 8, {
 	color = C.Concrete,
 	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 	openings = {
 		{ side = "North", point = "EntryPoint" },
 	},
@@ -1557,7 +1681,7 @@ for index = 1, 4 do
 	light.Shadows = true
 	light.Parent = candle
 end
-local altarWater = part(altar, "AltarWater", Vector3.new(14, 5, 14), CFrame.new(0, 2.5, 0), Color3.fromRGB(26, 62, 66), Enum.Material.Glass, {
+local altarWater = part(altar, "AltarWater", Vector3.new(14, 5, 14), CFrame.new(0, 2.5, 0), Color3.fromRGB(26, 62, 66), Enum.Material.Slate, {
 	collide = false,
 	query = false,
 	touch = true,
@@ -1573,13 +1697,13 @@ local exitTrue = buildRoom("Exit_True", 14, 14, 9, {
 	color = C.Concrete,
 	material = Enum.Material.Slate,
 	floorColor = C.Concrete,
-	floorMaterial = Enum.Material.Concrete,
+	floorMaterial = Enum.Material.Slate,
 	openings = {
 		{ side = "West", point = "EntryPoint" },
 	},
 	prefabType = "Exit",
 })
-local exitTrueMarker = propAt(exitTrue, "Exit_True", Vector3.new(6, 8, 0.5), Vector3.new(5, 4, 5), Color3.fromRGB(120, 190, 120), Enum.Material.Neon, { query = true, transparency = 0.55 })
+local exitTrueMarker = propAt(exitTrue, "Exit_True", Vector3.new(6, 8, 0.5), Vector3.new(5, 4, 5), Color3.fromRGB(120, 190, 120), Enum.Material.Slate, { query = true, transparency = 0.55 })
 exitTrueMarker:SetAttribute("Objective", "Exit_True")
 local ladder = Instance.new("TrussPart")
 ladder.Name = "EscapeLadder"
@@ -1601,31 +1725,31 @@ local exitFalse = buildRoom("Exit_False", 14, 14, 9, {
 	},
 	prefabType = "Exit",
 })
-local exitFalseMarker = propAt(exitFalse, "Exit_False", Vector3.new(6, 8, 0.5), Vector3.new(-5, 4, 5), Color3.fromRGB(200, 60, 50), Enum.Material.Neon, { query = true, transparency = 0.55 })
+local exitFalseMarker = propAt(exitFalse, "Exit_False", Vector3.new(6, 8, 0.5), Vector3.new(-5, 4, 5), Color3.fromRGB(200, 60, 50), Enum.Material.Slate, { query = true, transparency = 0.55 })
 exitFalseMarker:SetAttribute("Objective", "Exit_False")
-propAt(exitFalse, "FakeLadder_Base", Vector3.new(3, 0.4, 3), Vector3.new(-5, 0.2, 5), C.WoodDark, Enum.Material.Wood)
+propAt(exitFalse, "FakeLadder_Base", Vector3.new(3, 0.4, 3), Vector3.new(-5, 0.2, 5), C.WoodDark, Enum.Material.WoodPlanks)
 
 -- --- Карта эвакуации (поляна) --------------------------------------------
 local extraction = model(mapModules, "Map_Extraction")
 part(extraction, "Ground", Vector3.new(160, 2, 160), CFrame.new(0, -1, 0), C.Grass, Enum.Material.Grass)
-part(extraction, "Pad", Vector3.new(40, 1, 40), CFrame.new(0, 0.2, 0), C.Concrete, Enum.Material.Concrete, { query = false })
+part(extraction, "Pad", Vector3.new(40, 1, 40), CFrame.new(0, 0.2, 0), C.Concrete, Enum.Material.Slate, { query = false })
 for index = 1, 12 do
 	local angle = (index / 12) * math.pi * 2
-	part(extraction, "Smoke_" .. index, Vector3.new(0.6, 0.6, 0.6), CFrame.new(math.cos(angle) * 18, 0.9, math.sin(angle) * 18), Color3.fromRGB(255, 140, 60), Enum.Material.Neon, { collide = false, query = false, transparency = 0.3 })
+	part(extraction, "Smoke_" .. index, Vector3.new(0.6, 0.6, 0.6), CFrame.new(math.cos(angle) * 18, 0.9, math.sin(angle) * 18), Color3.fromRGB(255, 140, 60), Enum.Material.Slate, { collide = false, query = false, transparency = 0.3 })
 end
-local radioTower = part(extraction, "Radio_Mast", Vector3.new(0.4, 18, 0.4), CFrame.new(0, 9, 12), C.Steel, Enum.Material.Metal)
-part(extraction, "Radio_Box", Vector3.new(1.4, 1.2, 1), CFrame.new(1.4, 0.6, 12), C.Olive, Enum.Material.Metal)
+local radioTower = part(extraction, "Radio_Mast", Vector3.new(0.4, 18, 0.4), CFrame.new(0, 9, 12), C.Steel, Enum.Material.CorrodedMetal)
+part(extraction, "Radio_Box", Vector3.new(1.4, 1.2, 1), CFrame.new(1.4, 0.6, 12), C.Olive, Enum.Material.CorrodedMetal)
 local beacon = Instance.new("PointLight")
 beacon.Brightness = 2
 beacon.Range = 40
 beacon.Color = Color3.fromRGB(160, 220, 255)
 beacon.Parent = radioTower
 local heli = model(extraction, "Helicopter_Evac")
-part(heli, "Body", Vector3.new(5, 4, 12), CFrame.new(0, 6, -22), C.Olive, Enum.Material.Metal, { collide = false })
-part(heli, "Tail", Vector3.new(1.4, 1.4, 8), CFrame.new(0, 6.6, -30), C.Olive, Enum.Material.Metal, { collide = false })
-part(heli, "Rotor", Vector3.new(22, 0.2, 1), CFrame.new(0, 8.6, -22), Color3.fromRGB(40, 40, 40), Enum.Material.Metal, { collide = false, query = false, transparency = 0.35 })
-part(heli, "Skid_A", Vector3.new(0.6, 0.6, 9), CFrame.new(-2, 3.4, -22), C.Steel, Enum.Material.Metal, { collide = false })
-part(heli, "Skid_B", Vector3.new(0.6, 0.6, 9), CFrame.new(2, 3.4, -22), C.Steel, Enum.Material.Metal, { collide = false })
+part(heli, "Body", Vector3.new(5, 4, 12), CFrame.new(0, 6, -22), C.Olive, Enum.Material.CorrodedMetal, { collide = false })
+part(heli, "Tail", Vector3.new(1.4, 1.4, 8), CFrame.new(0, 6.6, -30), C.Olive, Enum.Material.CorrodedMetal, { collide = false })
+part(heli, "Rotor", Vector3.new(22, 0.2, 1), CFrame.new(0, 8.6, -22), Color3.fromRGB(40, 40, 40), Enum.Material.CorrodedMetal, { collide = false, query = false, transparency = 0.35 })
+part(heli, "Skid_A", Vector3.new(0.6, 0.6, 9), CFrame.new(-2, 3.4, -22), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
+part(heli, "Skid_B", Vector3.new(0.6, 0.6, 9), CFrame.new(2, 3.4, -22), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 extraction:SetAttribute("PrefabType", "Extraction")
 
 -- --- Интерактивные объекты ------------------------------------------------
@@ -1639,23 +1763,23 @@ part(bulkhead, "Frame_Right", Vector3.new(1, 8, 2), CFrame.new(4, 4, 0), C.Steel
 local doorPanel = part(bulkhead, "Door", Vector3.new(7, 7, 0.6), CFrame.new(0, 3.5, 0), C.Rust, Enum.Material.CorrodedMetal)
 doorPanel:SetAttribute("GatePart", true)
 for index = 1, 4 do
-	part(bulkhead, "Rivet_" .. index, Vector3.new(0.3, 0.3, 0.8), CFrame.new(-2.6 + index * 1.3, 4.6, 0.35), C.Steel, Enum.Material.Metal, { collide = false })
+	part(bulkhead, "Rivet_" .. index, Vector3.new(0.3, 0.3, 0.8), CFrame.new(-2.6 + index * 1.3, 4.6, 0.35), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 end
 bulkhead.PrimaryPart = doorPanel
 
 local valve = model(interactables, "SectorValve")
 valve:SetAttribute("Objective", "SectorValve")
 local valveBase = part(valve, "Base", Vector3.new(1, 1, 0.6), CFrame.new(0, 0, 0), C.Rust, Enum.Material.CorrodedMetal)
-local wheel = part(valve, "Wheel", Vector3.new(1.8, 1.8, 0.25), CFrame.new(0, 0, -0.45), C.Steel, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
+local wheel = part(valve, "Wheel", Vector3.new(1.8, 1.8, 0.25), CFrame.new(0, 0, -0.45), C.Steel, Enum.Material.CorrodedMetal, { shape = Enum.PartType.Cylinder })
 wheel.CFrame = wheel.CFrame * CFrame.Angles(0, 0, math.rad(90))
 for index = 1, 4 do
-	part(valve, "Spoke_" .. index, Vector3.new(1.8, 0.16, 0.16), CFrame.new(0, 0, -0.45) * CFrame.Angles(0, 0, math.rad(45 * index)), C.Steel, Enum.Material.Metal, { collide = false })
+	part(valve, "Spoke_" .. index, Vector3.new(1.8, 0.16, 0.16), CFrame.new(0, 0, -0.45) * CFrame.Angles(0, 0, math.rad(45 * index)), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 end
 valve.PrimaryPart = wheel
 
 local blastAnchorModel = model(interactables, "Blast_Anchor")
 blastAnchorModel:SetAttribute("Objective", "Blast_Anchor")
-local anchorPlate = part(blastAnchorModel, "Plate", Vector3.new(3, 0.4, 3), CFrame.new(0, 0.2, 0), Color3.fromRGB(140, 40, 110), Enum.Material.Neon, { query = true })
+local anchorPlate = part(blastAnchorModel, "Plate", Vector3.new(3, 0.4, 3), CFrame.new(0, 0.2, 0), Color3.fromRGB(140, 40, 110), Enum.Material.Slate, { query = true })
 blastAnchorModel.PrimaryPart = anchorPlate
 
 end
@@ -1671,7 +1795,7 @@ local lobby = fresh(Workspace, "Map_Lobby", "Model")
 lobby:SetAttribute("MapType", "Lobby")
 
 part(lobby, "Ground", Vector3.new(220, 2, 220), CFrame.new(0, -1, 0), C.Grass, Enum.Material.Grass)
-local pad = part(lobby, "Pad", Vector3.new(130, 1, 130), CFrame.new(0, -0.2, 0), C.Concrete, Enum.Material.Concrete, { query = false })
+local pad = part(lobby, "Pad", Vector3.new(130, 1, 130), CFrame.new(0, -0.2, 0), C.Concrete, Enum.Material.Slate, { query = false })
 pad.TopSurface = Enum.SurfaceType.Smooth
 
 local spawnLocation = Instance.new("SpawnLocation")
@@ -1682,7 +1806,7 @@ spawnLocation.Anchored = true
 spawnLocation.CanCollide = true
 spawnLocation.Transparency = 0.25
 spawnLocation.Color = C.Concrete
-spawnLocation.Material = Enum.Material.Concrete
+spawnLocation.Material = Enum.Material.Slate
 spawnLocation.Neutral = true
 spawnLocation.Duration = 0
 spawnLocation.TopSurface = Enum.SurfaceType.Smooth
@@ -1700,10 +1824,10 @@ for _, row in ipairs(sandbagRows) do
 	local count = math.floor(distance / 3)
 	for index = 0, count do
 		local position = row.from:Lerp(row.to, index / count)
-		local bag = part(lobby, "Sandbag_" .. tostring(math.random(1000, 9999)), Vector3.new(3, 1.2, 1.6), CFrame.new(position) * CFrame.Angles(0, math.rad(math.random(-6, 6)), 0), C.Canvas, Enum.Material.Fabric)
+		local bag = part(lobby, "Sandbag_" .. tostring(math.random(1000, 9999)), Vector3.new(3, 1.2, 1.6), CFrame.new(position) * CFrame.Angles(0, math.rad(math.random(-6, 6)), 0), C.Canvas, Enum.Material.Ground)
 		bag.CanCollide = true
 		if index % 2 == 0 then
-			part(lobby, "Sandbag_Top_" .. tostring(math.random(1000, 9999)), Vector3.new(3, 1.2, 1.6), CFrame.new(position + Vector3.new(0, 1.2, 0)), C.Canvas, Enum.Material.Fabric)
+			part(lobby, "Sandbag_Top_" .. tostring(math.random(1000, 9999)), Vector3.new(3, 1.2, 1.6), CFrame.new(position + Vector3.new(0, 1.2, 0)), C.Canvas, Enum.Material.Ground)
 		end
 	end
 end
@@ -1717,11 +1841,11 @@ end
 
 local mapTable = part(lobby, "MapTable_Top", Vector3.new(8, 0.3, 4), CFrame.new(8, 3.1, -6), C.Wood, Enum.Material.WoodPlanks)
 for _, offset in ipairs({ Vector3.new(-3.4, 0, -1.6), Vector3.new(3.4, 0, -1.6), Vector3.new(-3.4, 0, 1.6), Vector3.new(3.4, 0, 1.6) }) do
-	part(lobby, "MapTable_Leg", Vector3.new(0.3, 3, 0.3), CFrame.new(Vector3.new(8, 1.5, -6) + offset), C.WoodDark, Enum.Material.Wood)
+	part(lobby, "MapTable_Leg", Vector3.new(0.3, 3, 0.3), CFrame.new(Vector3.new(8, 1.5, -6) + offset), C.WoodDark, Enum.Material.WoodPlanks)
 end
-local tableMap = part(lobby, "MapTable_Paper", Vector3.new(6.4, 0.06, 3), CFrame.new(8, 3.28, -6), C.Paper, Enum.Material.Plaster)
+local tableMap = part(lobby, "MapTable_Paper", Vector3.new(6.4, 0.06, 3), CFrame.new(8, 3.28, -6), C.Paper, Enum.Material.Slate)
 surfaceText(tableMap, Enum.NormalId.Top, "КУТИ — СЕКТОР 1-3\nВХОД: ЛЮК НА ПОЛЯНЕ", C.Ink, "MapTableText")
-local tableLamp = part(lobby, "Table_Lamp", Vector3.new(0.5, 0.8, 0.5), CFrame.new(11, 3.6, -6), C.Steel, Enum.Material.Metal, { collide = false })
+local tableLamp = part(lobby, "Table_Lamp", Vector3.new(0.5, 0.8, 0.5), CFrame.new(11, 3.6, -6), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 local lampLight = Instance.new("PointLight")
 lampLight.Brightness = 2.2
 lampLight.Range = 22
@@ -1729,17 +1853,17 @@ lampLight.Color = Color3.fromRGB(255, 200, 130)
 lampLight.Shadows = true
 lampLight.Parent = tableLamp
 
-part(lobby, "Tent_Left", Vector3.new(0.3, 6, 10), CFrame.new(-16, 3, -22) * CFrame.Angles(0, 0, math.rad(18)), C.Canvas, Enum.Material.Fabric)
-part(lobby, "Tent_Right", Vector3.new(0.3, 6, 10), CFrame.new(-12, 3, -22) * CFrame.Angles(0, 0, math.rad(-18)), C.Canvas, Enum.Material.Fabric)
-part(lobby, "Tent_Pole", Vector3.new(0.3, 6.4, 0.3), CFrame.new(-14, 3.2, -26.8), C.WoodDark, Enum.Material.Wood)
+part(lobby, "Tent_Left", Vector3.new(0.3, 6, 10), CFrame.new(-16, 3, -22) * CFrame.Angles(0, 0, math.rad(18)), C.Canvas, Enum.Material.Ground)
+part(lobby, "Tent_Right", Vector3.new(0.3, 6, 10), CFrame.new(-12, 3, -22) * CFrame.Angles(0, 0, math.rad(-18)), C.Canvas, Enum.Material.Ground)
+part(lobby, "Tent_Pole", Vector3.new(0.3, 6.4, 0.3), CFrame.new(-14, 3.2, -26.8), C.WoodDark, Enum.Material.WoodPlanks)
 
 -- Прожектор на вышке
-local towerBase = part(lobby, "Tower_Base", Vector3.new(8, 0.6, 8), CFrame.new(30, 0.3, -30), C.Steel, Enum.Material.Metal)
-part(lobby, "Tower_Leg_A", Vector3.new(0.5, 14, 0.5), CFrame.new(27, 7, -33), C.Steel, Enum.Material.Metal, { collide = false })
-part(lobby, "Tower_Leg_B", Vector3.new(0.5, 14, 0.5), CFrame.new(33, 7, -33), C.Steel, Enum.Material.Metal, { collide = false })
-part(lobby, "Tower_Leg_C", Vector3.new(0.5, 14, 0.5), CFrame.new(27, 7, -27), C.Steel, Enum.Material.Metal, { collide = false })
-part(lobby, "Tower_Leg_D", Vector3.new(0.5, 14, 0.5), CFrame.new(33, 7, -27), C.Steel, Enum.Material.Metal, { collide = false })
-local searchHead = part(lobby, "Searchlight_Head", Vector3.new(3, 3, 3), CFrame.new(30, 14.5, -30), C.Steel, Enum.Material.Metal, { collide = false })
+local towerBase = part(lobby, "Tower_Base", Vector3.new(8, 0.6, 8), CFrame.new(30, 0.3, -30), C.Steel, Enum.Material.CorrodedMetal)
+part(lobby, "Tower_Leg_A", Vector3.new(0.5, 14, 0.5), CFrame.new(27, 7, -33), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
+part(lobby, "Tower_Leg_B", Vector3.new(0.5, 14, 0.5), CFrame.new(33, 7, -33), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
+part(lobby, "Tower_Leg_C", Vector3.new(0.5, 14, 0.5), CFrame.new(27, 7, -27), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
+part(lobby, "Tower_Leg_D", Vector3.new(0.5, 14, 0.5), CFrame.new(33, 7, -27), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
+local searchHead = part(lobby, "Searchlight_Head", Vector3.new(3, 3, 3), CFrame.new(30, 14.5, -30), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 local searchSpot = Instance.new("SpotLight")
 searchSpot.Face = Enum.NormalId.Front
 searchSpot.Angle = 55
@@ -1758,19 +1882,19 @@ local boardStroke = Instance.new("UIStroke")
 boardStroke.Thickness = 2
 boardStroke.Color = C.Ink
 boardStroke.Parent = boardLabel
-part(lobby, "Board_Post_A", Vector3.new(0.4, 5, 0.4), CFrame.new(15, 2, 9), C.WoodDark, Enum.Material.Wood)
-part(lobby, "Board_Post_B", Vector3.new(0.4, 5, 0.4), CFrame.new(25, 2, 6), C.WoodDark, Enum.Material.Wood)
+part(lobby, "Board_Post_A", Vector3.new(0.4, 5, 0.4), CFrame.new(15, 2, 9), C.WoodDark, Enum.Material.WoodPlanks)
+part(lobby, "Board_Post_B", Vector3.new(0.4, 5, 0.4), CFrame.new(25, 2, 6), C.WoodDark, Enum.Material.WoodPlanks)
 
 -- Вертушка вдалеке (силуэт)
 local heliSilhouette = model(lobby, "Helicopter_Distant")
-part(heliSilhouette, "Body", Vector3.new(6, 5, 16), CFrame.new(-95, 32, -120), C.Olive, Enum.Material.Metal, { collide = false, query = false, shadow = false })
-part(heliSilhouette, "Tail", Vector3.new(1.6, 1.6, 10), CFrame.new(-95, 32, -131), C.Olive, Enum.Material.Metal, { collide = false, query = false, shadow = false })
-part(heliSilhouette, "Rotor", Vector3.new(28, 0.2, 1.2), CFrame.new(-95, 35, -120), Color3.fromRGB(30, 30, 30), Enum.Material.Metal, { collide = false, query = false, shadow = false, transparency = 0.4 })
+part(heliSilhouette, "Body", Vector3.new(6, 5, 16), CFrame.new(-95, 32, -120), C.Olive, Enum.Material.CorrodedMetal, { collide = false, query = false, shadow = false })
+part(heliSilhouette, "Tail", Vector3.new(1.6, 1.6, 10), CFrame.new(-95, 32, -131), C.Olive, Enum.Material.CorrodedMetal, { collide = false, query = false, shadow = false })
+part(heliSilhouette, "Rotor", Vector3.new(28, 0.2, 1.2), CFrame.new(-95, 35, -120), Color3.fromRGB(30, 30, 30), Enum.Material.CorrodedMetal, { collide = false, query = false, shadow = false, transparency = 0.4 })
 
 -- Ночные огни лагеря
 for index = 1, 4 do
 	local angle = (index / 4) * math.pi * 2
-	local pole = part(lobby, "Lamp_Pole_" .. index, Vector3.new(0.4, 10, 0.4), CFrame.new(math.cos(angle) * 42, 5, math.sin(angle) * 42), C.Steel, Enum.Material.Metal, { collide = false })
+	local pole = part(lobby, "Lamp_Pole_" .. index, Vector3.new(0.4, 10, 0.4), CFrame.new(math.cos(angle) * 42, 5, math.sin(angle) * 42), C.Steel, Enum.Material.CorrodedMetal, { collide = false })
 	local light = Instance.new("PointLight")
 	light.Brightness = 1.6
 	light.Range = 34
@@ -1787,25 +1911,34 @@ local signLabel = surfaceText(lobby:FindFirstChild("Sign"), Enum.NormalId.Front,
 local surface = fresh(Workspace, "Map_Surface", "Model")
 surface:SetAttribute("MapType", "Surface")
 
+-- Лагерь и поляна НЕ должны стоять в одной точке: иначе пад лобби перекрывает
+-- люк, и отряд не может спуститься в туннели. Выносим игровую поверхность на
+-- 700 стадов по X. Все координаты секции ниже записаны в локальных осях
+-- (0,0,0 = центр люка), а surfacePart() добавляет SURFACE_ORIGIN.
+local SURFACE_ORIGIN = Vector3.new(700, 0, 0)
+local function surfacePart(name, size, cframe, color, material, opts)
+	return surfacePart( name, size, cframe + SURFACE_ORIGIN, color, material, opts)
+end
+
 -- Земля сделана четырьмя плитами, чтобы в центре остался настоящий проём под люк 16x16
-part(surface, "Ground_North", Vector3.new(240, 2, 112), CFrame.new(0, -1, -64), C.Grass, Enum.Material.Grass)
-part(surface, "Ground_South", Vector3.new(240, 2, 112), CFrame.new(0, -1, 64), C.Grass, Enum.Material.Grass)
-part(surface, "Ground_West", Vector3.new(112, 2, 16), CFrame.new(-64, -1, 0), C.Grass, Enum.Material.Grass)
-part(surface, "Ground_East", Vector3.new(112, 2, 16), CFrame.new(64, -1, 0), C.Grass, Enum.Material.Grass)
-part(surface, "DirtPath", Vector3.new(14, 0.4, 90), CFrame.new(0, 0.15, 55), C.Mud, Enum.Material.Ground, { query = false })
+surfacePart("Ground_North", Vector3.new(240, 2, 112), CFrame.new(0, -1, -64), C.Grass, Enum.Material.Grass)
+surfacePart("Ground_South", Vector3.new(240, 2, 112), CFrame.new(0, -1, 64), C.Grass, Enum.Material.Grass)
+surfacePart("Ground_West", Vector3.new(112, 2, 16), CFrame.new(-64, -1, 0), C.Grass, Enum.Material.Grass)
+surfacePart("Ground_East", Vector3.new(112, 2, 16), CFrame.new(64, -1, 0), C.Grass, Enum.Material.Grass)
+surfacePart("DirtPath", Vector3.new(14, 0.4, 90), CFrame.new(0, 0.15, 55), C.Mud, Enum.Material.Ground, { query = false })
 
 -- Шахта вниз: 12x12, от 0 до -25
 local shaftDepth = 25
-part(surface, "Shaft_Wall_North", Vector3.new(16, shaftDepth, 2), CFrame.new(0, -shaftDepth / 2, -7), C.MudDark, Enum.Material.Ground)
-part(surface, "Shaft_Wall_West", Vector3.new(2, shaftDepth, 16), CFrame.new(-7, -shaftDepth / 2, 0), C.MudDark, Enum.Material.Ground)
-part(surface, "Shaft_Wall_East", Vector3.new(2, shaftDepth, 16), CFrame.new(7, -shaftDepth / 2, 0), C.MudDark, Enum.Material.Ground)
+surfacePart("Shaft_Wall_North", Vector3.new(16, shaftDepth, 2), CFrame.new(0, -shaftDepth / 2, -7), C.MudDark, Enum.Material.Ground)
+surfacePart("Shaft_Wall_West", Vector3.new(2, shaftDepth, 16), CFrame.new(-7, -shaftDepth / 2, 0), C.MudDark, Enum.Material.Ground)
+surfacePart("Shaft_Wall_East", Vector3.new(2, shaftDepth, 16), CFrame.new(7, -shaftDepth / 2, 0), C.MudDark, Enum.Material.Ground)
 -- Южная стена с настоящим дверным проёмом 7x7 на уровне дна шахты:
 -- иначе первый коридор Сектора 1 упирался бы в стену.
-part(surface, "Shaft_Wall_South_A", Vector3.new(4.5, shaftDepth, 2), CFrame.new(-5.75, -shaftDepth / 2, 7), C.MudDark, Enum.Material.Ground)
-part(surface, "Shaft_Wall_South_B", Vector3.new(4.5, shaftDepth, 2), CFrame.new(5.75, -shaftDepth / 2, 7), C.MudDark, Enum.Material.Ground)
-part(surface, "Shaft_Wall_South_Lintel", Vector3.new(7, shaftDepth - T.DoorHeight, 2), CFrame.new(0, -shaftDepth / 2 + T.DoorHeight / 2, 7), C.MudDark, Enum.Material.Ground)
-part(surface, "Shaft_Floor", Vector3.new(16, 2, 16), CFrame.new(0, -shaftDepth - 1, 0), C.MudDark, Enum.Material.Mud)
-local shaftEntry = part(surface, "Shaft_EntryPoint", Vector3.new(0.6, 0.6, 0.6), CFrame.lookAt(Vector3.new(0, -shaftDepth, 8), Vector3.new(0, -shaftDepth, 10)), Color3.fromRGB(200, 60, 200), Enum.Material.Metal, { collide = false, query = false, touch = false, transparency = 1 })
+surfacePart("Shaft_Wall_South_A", Vector3.new(4.5, shaftDepth, 2), CFrame.new(-5.75, -shaftDepth / 2, 7), C.MudDark, Enum.Material.Ground)
+surfacePart("Shaft_Wall_South_B", Vector3.new(4.5, shaftDepth, 2), CFrame.new(5.75, -shaftDepth / 2, 7), C.MudDark, Enum.Material.Ground)
+surfacePart("Shaft_Wall_South_Lintel", Vector3.new(7, shaftDepth - T.DoorHeight, 2), CFrame.new(0, -shaftDepth / 2 + T.DoorHeight / 2, 7), C.MudDark, Enum.Material.Ground)
+surfacePart("Shaft_Floor", Vector3.new(16, 2, 16), CFrame.new(0, -shaftDepth - 1, 0), C.MudDark, Enum.Material.Mud)
+local shaftEntry = surfacePart("Shaft_EntryPoint", Vector3.new(0.6, 0.6, 0.6), CFrame.lookAt(Vector3.new(0, -shaftDepth, 8), Vector3.new(0, -shaftDepth, 10)), Color3.fromRGB(200, 60, 200), Enum.Material.CorrodedMetal, { collide = false, query = false, touch = false, transparency = 1 })
 shaftEntry:SetAttribute("Connector", true)
 CollectionService:AddTag(shaftEntry, "Connector")
 
@@ -1813,20 +1946,20 @@ local ladderTruss = Instance.new("TrussPart")
 ladderTruss.Name = "Shaft_Ladder"
 ladderTruss.Size = Vector3.new(2, shaftDepth + 1, 2)
 ladderTruss.Anchored = true
-ladderTruss.CFrame = CFrame.new(-5.5, -(shaftDepth + 1) / 2 + 0.5, 0)
+ladderTruss.CFrame = CFrame.new(-5.5, -(shaftDepth + 1) / 2 + 0.5, 0) + SURFACE_ORIGIN
 ladderTruss.Color = C.Rust
 ladderTruss.Material = Enum.Material.CorrodedMetal
 ladderTruss.Parent = surface
 
 -- Люк: две створки, открытые наружу
-local hatchLeft = part(surface, "Hatch_Left", Vector3.new(7, 0.3, 7), CFrame.new(-3.5, 0.4, -13) * CFrame.Angles(math.rad(-70), 0, 0), C.Rust, Enum.Material.CorrodedMetal)
-local hatchRight = part(surface, "Hatch_Right", Vector3.new(7, 0.3, 7), CFrame.new(3.5, 0.4, -13) * CFrame.Angles(math.rad(-70), 0, 0), C.Rust, Enum.Material.CorrodedMetal)
-part(surface, "Hatch_Lip", Vector3.new(18, 0.6, 18), CFrame.new(0, 0.1, 0), C.MudDark, Enum.Material.Ground, { query = false })
+local hatchLeft = surfacePart("Hatch_Left", Vector3.new(7, 0.3, 7), CFrame.new(-3.5, 0.4, -13) * CFrame.Angles(math.rad(-70), 0, 0), C.Rust, Enum.Material.CorrodedMetal)
+local hatchRight = surfacePart("Hatch_Right", Vector3.new(7, 0.3, 7), CFrame.new(3.5, 0.4, -13) * CFrame.Angles(math.rad(-70), 0, 0), C.Rust, Enum.Material.CorrodedMetal)
+surfacePart("Hatch_Lip", Vector3.new(18, 0.6, 18), CFrame.new(0, 0.1, 0), C.MudDark, Enum.Material.Ground, { query = false })
 
 -- Земляной бруствер вокруг люка
 for index = 1, 10 do
 	local angle = (index / 10) * math.pi * 2
-	part(surface, "Berm_" .. index, Vector3.new(4, 1.4, 3), CFrame.new(math.cos(angle) * 11, 0.7, math.sin(angle) * 11) * CFrame.Angles(0, math.rad(index * 36), 0), C.MudDark, Enum.Material.Ground)
+	surfacePart("Berm_" .. index, Vector3.new(4, 1.4, 3), CFrame.new(math.cos(angle) * 11, 0.7, math.sin(angle) * 11) * CFrame.Angles(0, math.rad(index * 36), 0), C.MudDark, Enum.Material.Ground)
 end
 
 -- Джунгли: деревья и бамбук
@@ -1834,27 +1967,27 @@ for index = 1, 18 do
 	local angle = (index / 18) * math.pi * 2 + 0.4
 	local radius = 40 + (index % 4) * 12
 	local position = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
-	local trunk = part(surface, "Tree_Trunk_" .. index, Vector3.new(1.6, 28 + (index % 3) * 6, 1.6), CFrame.new(position + Vector3.new(0, 14, 0)), Color3.fromRGB(46, 36, 26), Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
+	local trunk = surfacePart("Tree_Trunk_" .. index, Vector3.new(1.6, 28 + (index % 3) * 6, 1.6), CFrame.new(position + Vector3.new(0, 14, 0)), Color3.fromRGB(46, 36, 26), Enum.Material.WoodPlanks, { shape = Enum.PartType.Cylinder })
 	trunk.CFrame = trunk.CFrame * CFrame.Angles(0, 0, math.rad(90))
-	local canopy = part(surface, "Tree_Canopy_" .. index, Vector3.new(18, 12, 18), CFrame.new(position + Vector3.new(0, 30, 0)), Color3.fromRGB(24, 32, 18), Enum.Material.Grass, { shape = Enum.PartType.Ball, collide = false, query = false })
+	local canopy = surfacePart("Tree_Canopy_" .. index, Vector3.new(18, 12, 18), CFrame.new(position + Vector3.new(0, 30, 0)), Color3.fromRGB(24, 32, 18), Enum.Material.Grass, { shape = Enum.PartType.Ball, collide = false, query = false })
 end
 for index = 1, 10 do
 	local angle = (index / 10) * math.pi * 2 + 1.1
-	part(surface, "Bamboo_" .. index, Vector3.new(0.5, 14, 0.5), CFrame.new(math.cos(angle) * 26, 7, math.sin(angle) * 26) * CFrame.Angles(0, 0, math.rad((index % 3) * 3)), Color3.fromRGB(74, 82, 46), Enum.Material.Grass, { shape = Enum.PartType.Cylinder })
+	surfacePart("Bamboo_" .. index, Vector3.new(0.5, 14, 0.5), CFrame.new(math.cos(angle) * 26, 7, math.sin(angle) * 26) * CFrame.Angles(0, 0, math.rad((index % 3) * 3)), Color3.fromRGB(74, 82, 46), Enum.Material.Grass, { shape = Enum.PartType.Cylinder })
 end
 
 -- 4 точки спавна отряда на поверхности (включаются Part 2 при высадке)
 for index = 1, 4 do
 	local angle = (index / 4) * math.pi * 2
-	local spawnMarker = part(surface, "Spawn_Surface_" .. index, Vector3.new(3, 0.4, 3), CFrame.new(math.cos(angle) * 16, 0.3, math.sin(angle) * 16), Color3.fromRGB(120, 160, 120), Enum.Material.Grass, { collide = false, query = true, transparency = 0.55 })
+	local spawnMarker = surfacePart("Spawn_Surface_" .. index, Vector3.new(3, 0.4, 3), CFrame.new(math.cos(angle) * 16, 0.3, math.sin(angle) * 16), Color3.fromRGB(120, 160, 120), Enum.Material.Grass, { collide = false, query = true, transparency = 0.55 })
 	spawnMarker:SetAttribute("SpawnPoint", index)
 end
 
 -- Столбы и колючая проволока у входа
 for index = 1, 4 do
-	part(surface, "Fence_Post_" .. index, Vector3.new(0.4, 4, 0.4), CFrame.new(-14 + index * 9, 2, 14), C.WoodDark, Enum.Material.Wood)
+	surfacePart("Fence_Post_" .. index, Vector3.new(0.4, 4, 0.4), CFrame.new(-14 + index * 9, 2, 14), C.WoodDark, Enum.Material.WoodPlanks)
 end
-part(surface, "Fence_Wire", Vector3.new(36, 0.06, 0.06), CFrame.new(0, 3, 14), C.Steel, Enum.Material.Metal, { collide = false, query = false })
+surfacePart("Fence_Wire", Vector3.new(36, 0.06, 0.06), CFrame.new(0, 3, 14), C.Steel, Enum.Material.CorrodedMetal, { collide = false, query = false })
 
 end
 
@@ -1888,7 +2021,7 @@ local function mountGear(mount, name, size, localCFrame, color, material, shape)
 	p.Massless = true
 	p.CastShadow = true
 	p.Color = color
-	p.Material = material or Enum.Material.Fabric
+	p.Material = material or Enum.Material.Ground
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if shape then
@@ -1904,59 +2037,59 @@ local commander = model(soldierKits, "Soldier_Commander")
 commander:SetAttribute("Role", "Commander")
 local cHead = kitMount(commander, "Mount_Head", "Head")
 local cTorso = kitMount(commander, "Mount_UpperTorso", "UpperTorso")
-mountGear(cHead, "M1_Dome", Vector3.new(2.2, 1.3, 2.4), CFrame.new(0, 0.42, 0), Color3.fromRGB(74, 78, 50), Enum.Material.Metal, Enum.PartType.Ball)
-mountGear(cHead, "M1_Brim", Vector3.new(0.16, 2.7, 2.7), CFrame.new(0, 0.05, -0.18) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(64, 68, 44), Enum.Material.Metal)
-mountGear(cHead, "Camo_Band", Vector3.new(0.3, 2.3, 2.3), CFrame.new(0, 0.38, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(58, 66, 40), Enum.Material.Fabric)
-mountGear(cHead, "Cig_Pack", Vector3.new(0.34, 0.12, 0.46), CFrame.new(0.72, 0.5, -0.42) * CFrame.Angles(math.rad(12), 0, 0), Color3.fromRGB(206, 198, 180), Enum.Material.Fabric)
-mountGear(cTorso, "Chest_Rig", Vector3.new(2.1, 1.2, 0.34), CFrame.new(0, 0.1, -0.56), Color3.fromRGB(62, 66, 44), Enum.Material.Fabric)
-mountGear(cTorso, "Strap_L", Vector3.new(0.22, 1.9, 0.22), CFrame.new(-0.7, 0.4, -0.4) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromRGB(52, 56, 36), Enum.Material.Fabric)
-mountGear(cTorso, "Strap_R", Vector3.new(0.22, 1.9, 0.22), CFrame.new(0.7, 0.4, -0.4) * CFrame.Angles(0, 0, math.rad(-12)), Color3.fromRGB(52, 56, 36), Enum.Material.Fabric)
-mountGear(cTorso, "Canteen", Vector3.new(0.5, 0.9, 0.4), CFrame.new(0.86, -0.35, 0.5), Color3.fromRGB(58, 62, 42), Enum.Material.Fabric)
-mountGear(cTorso, "Map_Case", Vector3.new(0.16, 0.5, 0.36), CFrame.new(-0.9, -0.2, 0.4), Color3.fromRGB(96, 82, 58), Enum.Material.Fabric)
+mountGear(cHead, "M1_Dome", Vector3.new(2.2, 1.3, 2.4), CFrame.new(0, 0.42, 0), Color3.fromRGB(74, 78, 50), Enum.Material.CorrodedMetal, Enum.PartType.Ball)
+mountGear(cHead, "M1_Brim", Vector3.new(0.16, 2.7, 2.7), CFrame.new(0, 0.05, -0.18) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(64, 68, 44), Enum.Material.CorrodedMetal)
+mountGear(cHead, "Camo_Band", Vector3.new(0.3, 2.3, 2.3), CFrame.new(0, 0.38, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(58, 66, 40), Enum.Material.Ground)
+mountGear(cHead, "Cig_Pack", Vector3.new(0.34, 0.12, 0.46), CFrame.new(0.72, 0.5, -0.42) * CFrame.Angles(math.rad(12), 0, 0), Color3.fromRGB(206, 198, 180), Enum.Material.Ground)
+mountGear(cTorso, "Chest_Rig", Vector3.new(2.1, 1.2, 0.34), CFrame.new(0, 0.1, -0.56), Color3.fromRGB(62, 66, 44), Enum.Material.Ground)
+mountGear(cTorso, "Strap_L", Vector3.new(0.22, 1.9, 0.22), CFrame.new(-0.7, 0.4, -0.4) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromRGB(52, 56, 36), Enum.Material.Ground)
+mountGear(cTorso, "Strap_R", Vector3.new(0.22, 1.9, 0.22), CFrame.new(0.7, 0.4, -0.4) * CFrame.Angles(0, 0, math.rad(-12)), Color3.fromRGB(52, 56, 36), Enum.Material.Ground)
+mountGear(cTorso, "Canteen", Vector3.new(0.5, 0.9, 0.4), CFrame.new(0.86, -0.35, 0.5), Color3.fromRGB(58, 62, 42), Enum.Material.Ground)
+mountGear(cTorso, "Map_Case", Vector3.new(0.16, 0.5, 0.36), CFrame.new(-0.9, -0.2, 0.4), Color3.fromRGB(96, 82, 58), Enum.Material.Ground)
 
 -- --- 2. МЕДИК: M1 с выцветшим крестом, сумка, бинты ----------------------
 local medic = model(soldierKits, "Soldier_Medic")
 medic:SetAttribute("Role", "Medic")
 local mHead = kitMount(medic, "Mount_Head", "Head")
 local mTorso = kitMount(medic, "Mount_UpperTorso", "UpperTorso")
-mountGear(mHead, "M1_Dome", Vector3.new(2.2, 1.3, 2.4), CFrame.new(0, 0.42, 0), Color3.fromRGB(72, 76, 50), Enum.Material.Metal, Enum.PartType.Ball)
-mountGear(mHead, "M1_Brim", Vector3.new(0.16, 2.7, 2.7), CFrame.new(0, 0.05, -0.18) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(62, 66, 44), Enum.Material.Metal)
-mountGear(mHead, "Medic_Pad", Vector3.new(0.7, 0.7, 0.12), CFrame.new(0, 0.55, -1.1), Color3.fromRGB(196, 190, 172), Enum.Material.Fabric)
-mountGear(mHead, "Medic_Cross_V", Vector3.new(0.16, 0.46, 0.06), CFrame.new(0, 0.55, -1.17), Color3.fromRGB(140, 58, 52), Enum.Material.Fabric)
-mountGear(mHead, "Medic_Cross_H", Vector3.new(0.44, 0.16, 0.06), CFrame.new(0, 0.55, -1.17), Color3.fromRGB(140, 58, 52), Enum.Material.Fabric)
-mountGear(mTorso, "Medic_Bag", Vector3.new(1.5, 1.3, 0.7), CFrame.new(0.3, -0.2, 0.72), Color3.fromRGB(74, 78, 52), Enum.Material.Fabric)
-mountGear(mTorso, "Bandage_Roll", Vector3.new(0.28, 0.5, 0.28), CFrame.new(-0.75, 0.2, -0.5) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(206, 200, 182), Enum.Material.Fabric)
-mountGear(mTorso, "Bandage_Roll_2", Vector3.new(0.24, 0.44, 0.24), CFrame.new(-0.75, -0.25, -0.5) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(196, 190, 172), Enum.Material.Fabric)
+mountGear(mHead, "M1_Dome", Vector3.new(2.2, 1.3, 2.4), CFrame.new(0, 0.42, 0), Color3.fromRGB(72, 76, 50), Enum.Material.CorrodedMetal, Enum.PartType.Ball)
+mountGear(mHead, "M1_Brim", Vector3.new(0.16, 2.7, 2.7), CFrame.new(0, 0.05, -0.18) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(62, 66, 44), Enum.Material.CorrodedMetal)
+mountGear(mHead, "Medic_Pad", Vector3.new(0.7, 0.7, 0.12), CFrame.new(0, 0.55, -1.1), Color3.fromRGB(196, 190, 172), Enum.Material.Ground)
+mountGear(mHead, "Medic_Cross_V", Vector3.new(0.16, 0.46, 0.06), CFrame.new(0, 0.55, -1.17), Color3.fromRGB(140, 58, 52), Enum.Material.Ground)
+mountGear(mHead, "Medic_Cross_H", Vector3.new(0.44, 0.16, 0.06), CFrame.new(0, 0.55, -1.17), Color3.fromRGB(140, 58, 52), Enum.Material.Ground)
+mountGear(mTorso, "Medic_Bag", Vector3.new(1.5, 1.3, 0.7), CFrame.new(0.3, -0.2, 0.72), Color3.fromRGB(74, 78, 52), Enum.Material.Ground)
+mountGear(mTorso, "Bandage_Roll", Vector3.new(0.28, 0.5, 0.28), CFrame.new(-0.75, 0.2, -0.5) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(206, 200, 182), Enum.Material.Ground)
+mountGear(mTorso, "Bandage_Roll_2", Vector3.new(0.24, 0.44, 0.24), CFrame.new(-0.75, -0.25, -0.5) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(196, 190, 172), Enum.Material.Ground)
 
 -- --- 3. РАДИСТ (RTO): панама джунглей + PRC-25 с антенной ----------------
 local rto = model(soldierKits, "Soldier_RTO")
 rto:SetAttribute("Role", "RTO")
 local rHead = kitMount(rto, "Mount_Head", "Head")
 local rTorso = kitMount(rto, "Mount_UpperTorso", "UpperTorso")
-mountGear(rHead, "Boonie_Dome", Vector3.new(2.2, 1.1, 2.3), CFrame.new(0, 0.4, 0), Color3.fromRGB(70, 76, 48), Enum.Material.Fabric, Enum.PartType.Ball)
-mountGear(rHead, "Boonie_Brim", Vector3.new(0.14, 3.1, 3.1), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(62, 68, 42), Enum.Material.Fabric)
-mountGear(rTorso, "PRC25_Body", Vector3.new(1.4, 1.8, 0.8), CFrame.new(0, 0.1, 0.78), Color3.fromRGB(58, 66, 42), Enum.Material.Metal)
-mountGear(rTorso, "PRC25_Panel", Vector3.new(0.9, 0.7, 0.12), CFrame.new(0, 0.5, 1.16), Color3.fromRGB(34, 38, 28), Enum.Material.Metal)
-mountGear(rTorso, "Antenna", Vector3.new(0.07, 3.2, 0.07), CFrame.new(0.45, 2.1, 0.8), Color3.fromRGB(28, 30, 24), Enum.Material.Metal)
-mountGear(rTorso, "Handset", Vector3.new(0.24, 0.4, 0.2), CFrame.new(-0.85, 0.5, -0.42), Color3.fromRGB(28, 30, 24), Enum.Material.Metal)
-mountGear(rTorso, "Antenna_Tip", Vector3.new(0.12, 0.16, 0.12), CFrame.new(0.45, 3.72, 0.8), Color3.fromRGB(140, 40, 36), Enum.Material.Metal)
+mountGear(rHead, "Boonie_Dome", Vector3.new(2.2, 1.1, 2.3), CFrame.new(0, 0.4, 0), Color3.fromRGB(70, 76, 48), Enum.Material.Ground, Enum.PartType.Ball)
+mountGear(rHead, "Boonie_Brim", Vector3.new(0.14, 3.1, 3.1), CFrame.new(0, 0.12, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(62, 68, 42), Enum.Material.Ground)
+mountGear(rTorso, "PRC25_Body", Vector3.new(1.4, 1.8, 0.8), CFrame.new(0, 0.1, 0.78), Color3.fromRGB(58, 66, 42), Enum.Material.CorrodedMetal)
+mountGear(rTorso, "PRC25_Panel", Vector3.new(0.9, 0.7, 0.12), CFrame.new(0, 0.5, 1.16), Color3.fromRGB(34, 38, 28), Enum.Material.CorrodedMetal)
+mountGear(rTorso, "Antenna", Vector3.new(0.07, 3.2, 0.07), CFrame.new(0.45, 2.1, 0.8), Color3.fromRGB(28, 30, 24), Enum.Material.CorrodedMetal)
+mountGear(rTorso, "Handset", Vector3.new(0.24, 0.4, 0.2), CFrame.new(-0.85, 0.5, -0.42), Color3.fromRGB(28, 30, 24), Enum.Material.CorrodedMetal)
+mountGear(rTorso, "Antenna_Tip", Vector3.new(0.12, 0.16, 0.12), CFrame.new(0.45, 3.72, 0.8), Color3.fromRGB(140, 40, 36), Enum.Material.CorrodedMetal)
 
 -- --- 4. ШТУРМОВИК: бронежилет M52, каска с зарубками, подсумки ----------
 local assault = model(soldierKits, "Soldier_Assault")
 assault:SetAttribute("Role", "Assault")
 local aHead = kitMount(assault, "Mount_Head", "Head")
 local aTorso = kitMount(assault, "Mount_UpperTorso", "UpperTorso")
-mountGear(aHead, "M1_Dome", Vector3.new(2.2, 1.3, 2.4), CFrame.new(0, 0.42, 0), Color3.fromRGB(68, 72, 48), Enum.Material.Metal, Enum.PartType.Ball)
-mountGear(aHead, "M1_Brim", Vector3.new(0.16, 2.7, 2.7), CFrame.new(0, 0.05, -0.18) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(58, 62, 42), Enum.Material.Metal)
+mountGear(aHead, "M1_Dome", Vector3.new(2.2, 1.3, 2.4), CFrame.new(0, 0.42, 0), Color3.fromRGB(68, 72, 48), Enum.Material.CorrodedMetal, Enum.PartType.Ball)
+mountGear(aHead, "M1_Brim", Vector3.new(0.16, 2.7, 2.7), CFrame.new(0, 0.05, -0.18) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(58, 62, 42), Enum.Material.CorrodedMetal)
 for index = 1, 3 do
-	mountGear(aHead, "Notch_" .. index, Vector3.new(0.1, 0.16, 0.5), CFrame.new(-0.9 + index * 0.5, 0.95, -0.4), Color3.fromRGB(44, 46, 34), Enum.Material.Metal)
+	mountGear(aHead, "Notch_" .. index, Vector3.new(0.1, 0.16, 0.5), CFrame.new(-0.9 + index * 0.5, 0.95, -0.4), Color3.fromRGB(44, 46, 34), Enum.Material.CorrodedMetal)
 end
-mountGear(aTorso, "Flak_Vest", Vector3.new(2.2, 1.7, 0.5), CFrame.new(0, 0, -0.46), Color3.fromRGB(56, 60, 40), Enum.Material.Fabric)
-mountGear(aTorso, "Pouch_A", Vector3.new(0.5, 0.6, 0.3), CFrame.new(-0.6, -0.4, -0.78), Color3.fromRGB(48, 52, 34), Enum.Material.Fabric)
-mountGear(aTorso, "Pouch_B", Vector3.new(0.5, 0.6, 0.3), CFrame.new(0, -0.4, -0.78), Color3.fromRGB(48, 52, 34), Enum.Material.Fabric)
-mountGear(aTorso, "Pouch_C", Vector3.new(0.5, 0.6, 0.3), CFrame.new(0.6, -0.4, -0.78), Color3.fromRGB(48, 52, 34), Enum.Material.Fabric)
-mountGear(aTorso, "Glove_L", Vector3.new(0.36, 0.4, 0.36), CFrame.new(-0.9, -0.9, 0.1), Color3.fromRGB(34, 32, 26), Enum.Material.Fabric)
-mountGear(aTorso, "Glove_R", Vector3.new(0.36, 0.4, 0.36), CFrame.new(0.9, -0.9, 0.1), Color3.fromRGB(34, 32, 26), Enum.Material.Fabric)
+mountGear(aTorso, "Flak_Vest", Vector3.new(2.2, 1.7, 0.5), CFrame.new(0, 0, -0.46), Color3.fromRGB(56, 60, 40), Enum.Material.Ground)
+mountGear(aTorso, "Pouch_A", Vector3.new(0.5, 0.6, 0.3), CFrame.new(-0.6, -0.4, -0.78), Color3.fromRGB(48, 52, 34), Enum.Material.Ground)
+mountGear(aTorso, "Pouch_B", Vector3.new(0.5, 0.6, 0.3), CFrame.new(0, -0.4, -0.78), Color3.fromRGB(48, 52, 34), Enum.Material.Ground)
+mountGear(aTorso, "Pouch_C", Vector3.new(0.5, 0.6, 0.3), CFrame.new(0.6, -0.4, -0.78), Color3.fromRGB(48, 52, 34), Enum.Material.Ground)
+mountGear(aTorso, "Glove_L", Vector3.new(0.36, 0.4, 0.36), CFrame.new(-0.9, -0.9, 0.1), Color3.fromRGB(34, 32, 26), Enum.Material.Ground)
+mountGear(aTorso, "Glove_R", Vector3.new(0.36, 0.4, 0.36), CFrame.new(0.9, -0.9, 0.1), Color3.fromRGB(34, 32, 26), Enum.Material.Ground)
 
 -- ===========================================================================
 -- 17. ВРАГИ: три вьетнамца и Монстр (R6-риги, готовые к PathfindingService)
@@ -1976,7 +2109,7 @@ local function r6Rig(name, config)
 		p.Anchored = false
 		p.CanCollide = true
 		p.Color = color
-		p.Material = material or Enum.Material.Fabric
+		p.Material = material or Enum.Material.Ground
 		p.TopSurface = Enum.SurfaceType.Smooth
 		p.BottomSurface = Enum.SurfaceType.Smooth
 		p.Parent = mdl
@@ -2050,7 +2183,7 @@ local function gearOn(rig, part, name, size, offset, color, material, shape)
 	p.CanTouch = false
 	p.Massless = true
 	p.Color = color
-	p.Material = material or Enum.Material.Fabric
+	p.Material = material or Enum.Material.Ground
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	if shape then
@@ -2071,11 +2204,11 @@ local scout, scoutRig = r6Rig("NPC_Vietcong_Scout", {
 	pants = Color3.fromRGB(24, 26, 20),
 	cloth = Color3.fromRGB(30, 32, 24),
 })
-gearOn(scout, scoutRig.head, "NonLa_A", Vector3.new(0.18, 3.2, 3.2), CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(174, 158, 108), Enum.Material.Fabric, Enum.PartType.Cylinder)
-gearOn(scout, scoutRig.head, "NonLa_B", Vector3.new(0.16, 2.4, 2.4), CFrame.new(0, 0.72, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(184, 168, 118), Enum.Material.Fabric, Enum.PartType.Cylinder)
-gearOn(scout, scoutRig.head, "NonLa_C", Vector3.new(0.14, 1.4, 1.4), CFrame.new(0, 0.86, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(192, 176, 126), Enum.Material.Fabric, Enum.PartType.Cylinder)
-gearOn(scout, scoutRig.torso, "Scarf", Vector3.new(0.9, 0.3, 0.9), CFrame.new(0, 0.95, 0), Color3.fromRGB(120, 30, 24), Enum.Material.Fabric)
-gearOn(scout, scoutRig.torso, "Ammo_Pouch", Vector3.new(0.7, 0.5, 0.25), CFrame.new(0, -0.3, -0.6), Color3.fromRGB(58, 52, 34), Enum.Material.Fabric)
+gearOn(scout, scoutRig.head, "NonLa_A", Vector3.new(0.18, 3.2, 3.2), CFrame.new(0, 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(174, 158, 108), Enum.Material.Ground, Enum.PartType.Cylinder)
+gearOn(scout, scoutRig.head, "NonLa_B", Vector3.new(0.16, 2.4, 2.4), CFrame.new(0, 0.72, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(184, 168, 118), Enum.Material.Ground, Enum.PartType.Cylinder)
+gearOn(scout, scoutRig.head, "NonLa_C", Vector3.new(0.14, 1.4, 1.4), CFrame.new(0, 0.86, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(192, 176, 126), Enum.Material.Ground, Enum.PartType.Cylinder)
+gearOn(scout, scoutRig.torso, "Scarf", Vector3.new(0.9, 0.3, 0.9), CFrame.new(0, 0.95, 0), Color3.fromRGB(120, 30, 24), Enum.Material.Ground)
+gearOn(scout, scoutRig.torso, "Ammo_Pouch", Vector3.new(0.7, 0.5, 0.25), CFrame.new(0, -0.3, -0.6), Color3.fromRGB(58, 52, 34), Enum.Material.Ground)
 gearOn(scout, scoutRig.rightArm, "AK_Body", Vector3.new(0.22, 0.24, 2.2), CFrame.new(0, -0.55, -0.6), Color3.fromRGB(38, 34, 28), Enum.Material.CorrodedMetal)
 gearOn(scout, scoutRig.rightArm, "AK_Mag", Vector3.new(0.18, 0.6, 0.28), CFrame.new(0, -0.85, -0.6) * CFrame.Angles(math.rad(18), 0, 0), Color3.fromRGB(46, 40, 32), Enum.Material.CorrodedMetal)
 
@@ -2089,9 +2222,9 @@ local guard, guardRig = r6Rig("NPC_Vietcong_Guard", {
 	pants = Color3.fromRGB(44, 48, 34),
 	cloth = Color3.fromRGB(54, 58, 40),
 })
-gearOn(guard, guardRig.head, "MuCoi_Dome", Vector3.new(2.2, 1.2, 2.2), CFrame.new(0, 0.45, 0), Color3.fromRGB(56, 62, 40), Enum.Material.Metal, Enum.PartType.Ball)
-gearOn(guard, guardRig.head, "MuCoi_Brim", Vector3.new(0.16, 2.8, 2.8), CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(50, 56, 36), Enum.Material.Metal)
-gearOn(guard, guardRig.torso, "Webbing", Vector3.new(2.1, 0.9, 0.3), CFrame.new(0, 0, -0.56), Color3.fromRGB(44, 48, 32), Enum.Material.Fabric)
+gearOn(guard, guardRig.head, "MuCoi_Dome", Vector3.new(2.2, 1.2, 2.2), CFrame.new(0, 0.45, 0), Color3.fromRGB(56, 62, 40), Enum.Material.CorrodedMetal, Enum.PartType.Ball)
+gearOn(guard, guardRig.head, "MuCoi_Brim", Vector3.new(0.16, 2.8, 2.8), CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(50, 56, 36), Enum.Material.CorrodedMetal)
+gearOn(guard, guardRig.torso, "Webbing", Vector3.new(2.1, 0.9, 0.3), CFrame.new(0, 0, -0.56), Color3.fromRGB(44, 48, 32), Enum.Material.Ground)
 gearOn(guard, guardRig.rightArm, "SKS_Body", Vector3.new(0.2, 0.22, 2.9), CFrame.new(0, -0.55, -0.8), Color3.fromRGB(52, 38, 26), Enum.Material.WoodPlanks)
 gearOn(guard, guardRig.rightArm, "SKS_Barrel", Vector3.new(0.1, 0.1, 1.4), CFrame.new(0, -0.55, -2.4), Color3.fromRGB(38, 36, 32), Enum.Material.CorrodedMetal)
 
@@ -2105,10 +2238,10 @@ local sapper, sapperRig = r6Rig("NPC_Vietcong_Sapper", {
 	pants = Color3.fromRGB(22, 24, 18),
 	cloth = Color3.fromRGB(28, 30, 22),
 })
-gearOn(sapper, sapperRig.head, "Headband", Vector3.new(2.05, 0.3, 1.05), CFrame.new(0, 0.3, 0), Color3.fromRGB(112, 32, 26), Enum.Material.Fabric)
-gearOn(sapper, sapperRig.torso, "Charge_Bag", Vector3.new(1.2, 1.1, 0.6), CFrame.new(0, -0.1, 0.7), Color3.fromRGB(62, 56, 36), Enum.Material.Fabric)
-gearOn(sapper, sapperRig.rightArm, "Machete_Blade", Vector3.new(0.06, 0.34, 1.6), CFrame.new(0, -0.8, -0.5), Color3.fromRGB(150, 150, 142), Enum.Material.Metal)
-gearOn(sapper, sapperRig.rightArm, "Machete_Grip", Vector3.new(0.12, 0.12, 0.5), CFrame.new(0, -0.8, 0.3), Color3.fromRGB(40, 32, 24), Enum.Material.Wood)
+gearOn(sapper, sapperRig.head, "Headband", Vector3.new(2.05, 0.3, 1.05), CFrame.new(0, 0.3, 0), Color3.fromRGB(112, 32, 26), Enum.Material.Ground)
+gearOn(sapper, sapperRig.torso, "Charge_Bag", Vector3.new(1.2, 1.1, 0.6), CFrame.new(0, -0.1, 0.7), Color3.fromRGB(62, 56, 36), Enum.Material.Ground)
+gearOn(sapper, sapperRig.rightArm, "Machete_Blade", Vector3.new(0.06, 0.34, 1.6), CFrame.new(0, -0.8, -0.5), Color3.fromRGB(150, 150, 142), Enum.Material.CorrodedMetal)
+gearOn(sapper, sapperRig.rightArm, "Machete_Grip", Vector3.new(0.12, 0.12, 0.5), CFrame.new(0, -0.8, 0.3), Color3.fromRGB(40, 32, 24), Enum.Material.WoodPlanks)
 
 -- --- Монстр (Monster_TunnelHorror) ---------------------------------------
 local monster, monsterRig = r6Rig("Monster_TunnelHorror", {
@@ -2128,8 +2261,8 @@ monsterRig.humanoid.DisplayName = "???"
 monster:SetAttribute("Monster", true)
 CollectionService:AddTag(monster, "Monster")
 gearOn(monster, monsterRig.head, "Face_Void", Vector3.new(1.4, 1.0, 0.16), CFrame.new(0, 0, -0.52), Color3.fromRGB(6, 6, 6), Enum.Material.Slate)
-gearOn(monster, monsterRig.head, "Eye_L", Vector3.new(0.26, 0.26, 0.1), CFrame.new(-0.4, 0.2, -0.6), Color3.fromRGB(190, 220, 150), Enum.Material.Neon, Enum.PartType.Ball)
-gearOn(monster, monsterRig.head, "Eye_R", Vector3.new(0.26, 0.26, 0.1), CFrame.new(0.4, 0.2, -0.6), Color3.fromRGB(190, 220, 150), Enum.Material.Neon, Enum.PartType.Ball)
+gearOn(monster, monsterRig.head, "Eye_L", Vector3.new(0.26, 0.26, 0.1), CFrame.new(-0.4, 0.2, -0.6), Color3.fromRGB(190, 220, 150), Enum.Material.Slate, Enum.PartType.Ball)
+gearOn(monster, monsterRig.head, "Eye_R", Vector3.new(0.26, 0.26, 0.1), CFrame.new(0.4, 0.2, -0.6), Color3.fromRGB(190, 220, 150), Enum.Material.Slate, Enum.PartType.Ball)
 gearOn(monster, monsterRig.rightArm, "Claw_A", Vector3.new(0.08, 0.6, 0.08), CFrame.new(0, -1.35, -0.2), Color3.fromRGB(180, 176, 160), Enum.Material.Slate)
 gearOn(monster, monsterRig.leftArm, "Claw_B", Vector3.new(0.08, 0.6, 0.08), CFrame.new(0, -1.35, -0.2), Color3.fromRGB(180, 176, 160), Enum.Material.Slate)
 local anchorAttachment = Instance.new("Part")
@@ -2159,7 +2292,7 @@ local function trapModel(name, trapType)
 end
 
 local function trapTrigger(mdl, size, cframe)
-	local trigger = part(mdl, "Trigger", size, cframe, Color3.fromRGB(200, 60, 60), Enum.Material.Metal, {
+	local trigger = part(mdl, "Trigger", size, cframe, Color3.fromRGB(200, 60, 60), Enum.Material.CorrodedMetal, {
 		collide = false,
 		query = false,
 		touch = true,
@@ -2176,48 +2309,48 @@ part(punji, "PitFrame", Vector3.new(6, 0.4, 6), CFrame.new(0, -0.2, 0), C.MudDar
 for index = 1, 6 do
 	local x = -2 + ((index - 1) % 3) * 2
 	local z = -1 + math.floor((index - 1) / 3) * 2
-	local spike = part(punji, "Spike_" .. index, Vector3.new(0.16, 2.2, 0.16), CFrame.new(x, -1.1, z) * CFrame.Angles(math.rad(6), 0, math.rad(-4)), Color3.fromRGB(96, 74, 44), Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
+	local spike = part(punji, "Spike_" .. index, Vector3.new(0.16, 2.2, 0.16), CFrame.new(x, -1.1, z) * CFrame.Angles(math.rad(6), 0, math.rad(-4)), Color3.fromRGB(96, 74, 44), Enum.Material.WoodPlanks, { shape = Enum.PartType.Cylinder })
 	spike.CFrame = spike.CFrame * CFrame.Angles(0, 0, math.rad(90))
 end
 local punjiLid = part(punji, "FragileLid", Vector3.new(6, 0.12, 6), CFrame.new(0, 0.06, 0), C.Mud, Enum.Material.Ground)
 punjiLid:SetAttribute("FragileLid", true)
 trapTrigger(punji, Vector3.new(6.5, 3, 6.5), CFrame.new(0, 1.2, 0))
-part(punji, "EscapeAnchor", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0.4, 3.2), Color3.fromRGB(80, 80, 200), Enum.Material.Metal, { collide = false, query = false, touch = false, transparency = 1 })
+part(punji, "EscapeAnchor", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, 0.4, 3.2), Color3.fromRGB(80, 80, 200), Enum.Material.CorrodedMetal, { collide = false, query = false, touch = false, transparency = 1 })
 
 -- 2. Бамбуковый хлыст
 local whip = trapModel("Trap_BambooWhip", "BambooWhip")
-part(whip, "Base_Log", Vector3.new(1.2, 1.2, 1.2), CFrame.new(-2.6, 0.6, 0), C.WoodDark, Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
-local whipArm = part(whip, "WhipArm", Vector3.new(0.24, 0.24, 5.6), CFrame.new(0, 3.2, 0) * CFrame.Angles(math.rad(62), 0, 0), Color3.fromRGB(122, 104, 60), Enum.Material.Wood)
+part(whip, "Base_Log", Vector3.new(1.2, 1.2, 1.2), CFrame.new(-2.6, 0.6, 0), C.WoodDark, Enum.Material.WoodPlanks, { shape = Enum.PartType.Cylinder })
+local whipArm = part(whip, "WhipArm", Vector3.new(0.24, 0.24, 5.6), CFrame.new(0, 3.2, 0) * CFrame.Angles(math.rad(62), 0, 0), Color3.fromRGB(122, 104, 60), Enum.Material.WoodPlanks)
 whipArm:SetAttribute("WhipArm", true)
-part(whip, "Wire", Vector3.new(5.4, 0.05, 0.05), CFrame.new(0.4, 1.4, 0), Color3.fromRGB(150, 140, 120), Enum.Material.Metal, { collide = false, query = false })
+part(whip, "Wire", Vector3.new(5.4, 0.05, 0.05), CFrame.new(0.4, 1.4, 0), Color3.fromRGB(150, 140, 120), Enum.Material.CorrodedMetal, { collide = false, query = false })
 trapTrigger(whip, Vector3.new(6, 3.4, 2.4), CFrame.new(0, 1.6, 0))
 whip:SetAttribute("SafeCrawlHeight", 1.2)
 
 -- 3. Шипастый маятник
 local pendulum = trapModel("Trap_SpikedPendulum", "SpikedPendulum")
-part(pendulum, "Pivot_Mount", Vector3.new(1.2, 0.4, 1.2), CFrame.new(0, 6.6, 0), C.Steel, Enum.Material.Metal)
+part(pendulum, "Pivot_Mount", Vector3.new(1.2, 0.4, 1.2), CFrame.new(0, 6.6, 0), C.Steel, Enum.Material.CorrodedMetal)
 part(pendulum, "Rod", Vector3.new(0.2, 4.4, 0.2), CFrame.new(0, 4.4, 0), C.Rust, Enum.Material.CorrodedMetal)
 local ball = part(pendulum, "SpikedBall", Vector3.new(1.5, 1.5, 1.5), CFrame.new(0, 1.9, 0), C.Rust, Enum.Material.CorrodedMetal, { shape = Enum.PartType.Ball })
 ball:SetAttribute("PendulumHead", true)
 for index = 1, 6 do
 	local angle = (index / 6) * math.pi * 2
-	part(pendulum, "PendulumSpike_" .. index, Vector3.new(0.12, 0.7, 0.12), CFrame.new(math.cos(angle) * 0.85, 1.9, math.sin(angle) * 0.85) * CFrame.Angles(math.rad(90), 0, angle), C.Steel, Enum.Material.Metal, { collide = false, query = false })
+	part(pendulum, "PendulumSpike_" .. index, Vector3.new(0.12, 0.7, 0.12), CFrame.new(math.cos(angle) * 0.85, 1.9, math.sin(angle) * 0.85) * CFrame.Angles(math.rad(90), 0, angle), C.Steel, Enum.Material.CorrodedMetal, { collide = false, query = false })
 end
 trapTrigger(pendulum, Vector3.new(6, 7, 2.4), CFrame.new(0, 3, 0))
 
 -- 4. Растяжка с гранатой
 local grenade = trapModel("Trap_TripwireGrenade", "TripwireGrenade")
-part(grenade, "Post_A", Vector3.new(0.2, 2, 0.2), CFrame.new(-2.8, 1, 0), C.WoodDark, Enum.Material.Wood)
-part(grenade, "Post_B", Vector3.new(0.2, 2, 0.2), CFrame.new(2.8, 1, 0), C.WoodDark, Enum.Material.Wood)
-part(grenade, "Wire", Vector3.new(5.6, 0.04, 0.04), CFrame.new(0, 1.2, 0), Color3.fromRGB(160, 150, 130), Enum.Material.Metal, { collide = false, query = false })
-local grenadeBody = part(grenade, "Grenade", Vector3.new(0.5, 0.7, 0.5), CFrame.new(2.6, 1.7, 0), Color3.fromRGB(62, 70, 44), Enum.Material.Metal, { shape = Enum.PartType.Ball })
+part(grenade, "Post_A", Vector3.new(0.2, 2, 0.2), CFrame.new(-2.8, 1, 0), C.WoodDark, Enum.Material.WoodPlanks)
+part(grenade, "Post_B", Vector3.new(0.2, 2, 0.2), CFrame.new(2.8, 1, 0), C.WoodDark, Enum.Material.WoodPlanks)
+part(grenade, "Wire", Vector3.new(5.6, 0.04, 0.04), CFrame.new(0, 1.2, 0), Color3.fromRGB(160, 150, 130), Enum.Material.CorrodedMetal, { collide = false, query = false })
+local grenadeBody = part(grenade, "Grenade", Vector3.new(0.5, 0.7, 0.5), CFrame.new(2.6, 1.7, 0), Color3.fromRGB(62, 70, 44), Enum.Material.CorrodedMetal, { shape = Enum.PartType.Ball })
 grenadeBody:SetAttribute("Grenade", true)
 trapTrigger(grenade, Vector3.new(6, 3, 2), CFrame.new(0, 1.4, 0))
 
 -- 5. Патрон-шип в ногу
 local cartridge = trapModel("Trap_CartridgeSpike", "CartridgeSpike")
-part(cartridge, "Tube", Vector3.new(0.4, 0.8, 0.4), CFrame.new(0, 0.1, 0), C.Steel, Enum.Material.Metal, { shape = Enum.PartType.Cylinder })
-local cartridgeSpike = part(cartridge, "Spike", Vector3.new(0.1, 1.2, 0.1), CFrame.new(0, 0.6, 0), Color3.fromRGB(180, 150, 90), Enum.Material.Metal)
+part(cartridge, "Tube", Vector3.new(0.4, 0.8, 0.4), CFrame.new(0, 0.1, 0), C.Steel, Enum.Material.CorrodedMetal, { shape = Enum.PartType.Cylinder })
+local cartridgeSpike = part(cartridge, "Spike", Vector3.new(0.1, 1.2, 0.1), CFrame.new(0, 0.6, 0), Color3.fromRGB(180, 150, 90), Enum.Material.CorrodedMetal)
 cartridgeSpike:SetAttribute("CartridgeSpike", true)
 trapTrigger(cartridge, Vector3.new(3, 1.6, 3), CFrame.new(0, 0.8, 0))
 
@@ -2228,17 +2361,17 @@ local spiderHatch = part(spider, "Hatch", Vector3.new(3, 0.12, 3), CFrame.new(0,
 spiderHatch:SetAttribute("Hatch", true)
 part(spider, "Hole", Vector3.new(2.6, 0.1, 2.6), CFrame.new(0, 0.05, 0), C.Black, Enum.Material.Slate, { collide = false, query = false })
 trapTrigger(spider, Vector3.new(4, 1.4, 4), CFrame.new(0, 0.7, 0))
-local ambush = part(spider, "AmbushAnchor", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, -2.6, 0), Color3.fromRGB(200, 60, 60), Enum.Material.Metal, { collide = false, query = false, touch = false, transparency = 1 })
+local ambush = part(spider, "AmbushAnchor", Vector3.new(0.4, 0.4, 0.4), CFrame.new(0, -2.6, 0), Color3.fromRGB(200, 60, 60), Enum.Material.CorrodedMetal, { collide = false, query = false, touch = false, transparency = 1 })
 ambush:SetAttribute("AmbushAnchor", true)
 
 -- 7. Бамбуковая гадюка над лазом
 local viper = trapModel("Trap_BambooViper", "BambooViper")
-local viperTube = part(viper, "BambooTube", Vector3.new(0.7, 3, 0.7), CFrame.new(0, 3.2, -1.6), Color3.fromRGB(112, 116, 60), Enum.Material.Wood, { shape = Enum.PartType.Cylinder })
+local viperTube = part(viper, "BambooTube", Vector3.new(0.7, 3, 0.7), CFrame.new(0, 3.2, -1.6), Color3.fromRGB(112, 116, 60), Enum.Material.WoodPlanks, { shape = Enum.PartType.Cylinder })
 viperTube.CFrame = viperTube.CFrame * CFrame.Angles(0, 0, math.rad(90))
 local snake = model(viper, "Viper")
-part(snake, "Body_A", Vector3.new(0.42, 0.42, 1.3), CFrame.new(0, 3.4, -0.6), Color3.fromRGB(64, 76, 40), Enum.Material.Fabric, { shape = Enum.PartType.Ball })
-part(snake, "Body_B", Vector3.new(0.36, 0.36, 1.0), CFrame.new(0, 3.3, 0.4), Color3.fromRGB(58, 70, 36), Enum.Material.Fabric, { shape = Enum.PartType.Ball })
-local snakeHead = part(snake, "Head", Vector3.new(0.5, 0.34, 0.7), CFrame.new(0, 3.26, 1.0), Color3.fromRGB(72, 84, 44), Enum.Material.Fabric)
+part(snake, "Body_A", Vector3.new(0.42, 0.42, 1.3), CFrame.new(0, 3.4, -0.6), Color3.fromRGB(64, 76, 40), Enum.Material.Ground, { shape = Enum.PartType.Ball })
+part(snake, "Body_B", Vector3.new(0.36, 0.36, 1.0), CFrame.new(0, 3.3, 0.4), Color3.fromRGB(58, 70, 36), Enum.Material.Ground, { shape = Enum.PartType.Ball })
+local snakeHead = part(snake, "Head", Vector3.new(0.5, 0.34, 0.7), CFrame.new(0, 3.26, 1.0), Color3.fromRGB(72, 84, 44), Enum.Material.Ground)
 snakeHead:SetAttribute("SnakeHead", true)
 trapTrigger(viper, Vector3.new(4, 4, 4), CFrame.new(0, 2, 0))
 

@@ -22,6 +22,7 @@ local Net = {}
 
 local eventCache = {}
 local bindableCache = {}
+local bindableEventCache = {}
 local FOLDER_NAME = GameConfig.Remotes.Folder
 local CLIENT_TIMEOUT = 20
 
@@ -43,6 +44,14 @@ local function eventName(kind)
 	local name = GameConfig.Remotes.Events[kind]
 	if not name then
 		error(string.format("Net: неизвестный ключ RemoteEvent '%s'. Добавь его в GameConfig.Remotes.Events", tostring(kind)), 3)
+	end
+	return name
+end
+
+local function bindableEventName(kind)
+	local name = GameConfig.Remotes.BindableEvents and GameConfig.Remotes.BindableEvents[kind]
+	if not name then
+		error(string.format("Net: неизвестный ключ BindableEvent '%s'. Добавь его в GameConfig.Remotes.BindableEvents", tostring(kind)), 3)
 	end
 	return name
 end
@@ -105,6 +114,31 @@ function Net.Bindable(kind)
 	return fn
 end
 
+--- BindableEvent по ключу ("StartRound", "RequestEnding", "RoundPhase").
+function Net.BindableEvent(kind)
+	local cached = bindableEventCache[kind]
+	if cached and cached.Parent ~= nil then
+		return cached
+	end
+	local folder = getFolder()
+	if not folder then
+		return nil
+	end
+	local name = bindableEventName(kind)
+	local event = folder:FindFirstChild(name)
+	if not event then
+		if RunService:IsServer() then
+			event = Instance.new("BindableEvent")
+			event.Name = name
+			event.Parent = folder
+		else
+			return nil
+		end
+	end
+	bindableEventCache[kind] = event
+	return event
+end
+
 --- Создаёт все Remote-объекты из GameConfig (вызывается один раз на сервере).
 function Net.EnsureAll()
 	local folder = getFolder()
@@ -125,6 +159,20 @@ function Net.EnsureAll()
 			warn("[Net] создан отсутствующий RemoteEvent: " .. name .. " (" .. tostring(kind) .. ")")
 		end
 		eventCache[kind] = folder:FindFirstChild(name)
+	end
+	for kind, name in pairs(GameConfig.Remotes.BindableEvents or {}) do
+		local existing = folder:FindFirstChild(name)
+		if existing and not existing:IsA("BindableEvent") then
+			existing:Destroy()
+			existing = nil
+		end
+		if not existing then
+			local event = Instance.new("BindableEvent")
+			event.Name = name
+			event.Parent = folder
+			warn("[Net] создан отсутствующий BindableEvent: " .. name .. " (" .. tostring(kind) .. ")")
+		end
+		bindableEventCache[kind] = folder:FindFirstChild(name)
 	end
 	for kind, name in pairs(GameConfig.Remotes.Bindables) do
 		local existing = folder:FindFirstChild(name)
