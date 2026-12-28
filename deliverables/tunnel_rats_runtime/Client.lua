@@ -1128,11 +1128,6 @@ local function updateCamera(_deltaTime: number)
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = settings.FieldOfView
-	-- Predict only the local Neck pose for smooth rendering.  The server still
-	-- owns the replicated look intent and every root/body rotation.
-	if character and os.clock() >= scareCameraUntil and type(Character.ApplyLook) == "function" then
-		Character.ApplyLook(character, yaw, pitch)
-	end
 	if os.clock() < scareCameraUntil and scareCameraAnchor and scareCameraTarget
 		and scareCameraAnchor.Parent and scareCameraTarget.Parent then
 		local scareFrame = CFrame.lookAt(scareCameraAnchor.Position, scareCameraTarget.Position)
