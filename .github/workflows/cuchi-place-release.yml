@@ -1,0 +1,66 @@
+name: CU CHI 1968 — релиз места
+
+# Зачем этот workflow: у GitHub ссылка на raw-файл отдаётся с
+# Content-Disposition: inline, поэтому .rbxlx (это XML) браузер открывает
+# как текст. Ассеты релиза отдаются как attachment — ссылка сразу скачивает файл.
+# Отсюда постоянная прямая ссылка:
+#   https://github.com/m98978672-boop/games/releases/download/cuchi-1968-place/CuChi1968.rbxlx
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - cu-chi-tunnels/CuChi1968.rbxlx
+      - .github/workflows/cuchi-place-release.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cuchi-place-release
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FILE: cu-chi-tunnels/CuChi1968.rbxlx
+      TAG: cuchi-1968-place
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверить, что место не пустое и похоже на .rbxlx
+        run: |
+          set -euo pipefail
+          test -s "$FILE"
+          head -c 400 "$FILE" | grep -q '<roblox'
+          SIZE=$(wc -c < "$FILE")
+          echo "размер места: $SIZE байт"
+          test "$SIZE" -gt 50000
+
+      - name: Перезалить ассет в релиз
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "CU CHI 1968 — готовое место (Place)" \
+              --notes "Готовый Roblox Place для Roblox-хоррора в туннелях Кути.
+
+          **Скачать:** CuChi1968.rbxlx (ассет ниже) — ссылка сразу сохраняет файл.
+
+          **Открыть:** Roblox Studio → File → Open from File… → Play.
+          В лагере: СОЗДАТЬ ОТРЯД → ВЫСАДКА В ТУННЕЛИ. Затем Lighting → Technology = ShadowMap,
+          Ctrl+S, File → Publish to Roblox As…
+
+          Состав: 21 скрипт (4 ModuleScript в ReplicatedStorage, 2 серверных ModuleScript,
+          Script Builder + 8 серверных Script, 5 LocalScript), 37 объектов.
+          Пересборка: node cu-chi-tunnels/tools/build-place.mjs"
+          fi
+          gh release upload "$TAG" "$FILE" --clobber
+
+      - name: Показать ссылку на скачивание
+        run: |
+          echo "### Прямая ссылка на место" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/download/$TAG/CuChi1968.rbxlx" >> "$GITHUB_STEP_SUMMARY"

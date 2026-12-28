@@ -69,6 +69,19 @@
 Пересобрать место после правок скриптов: `node cu-chi-tunnels/tools/build-place.mjs`
 (упаковщик `tools/build-place.mjs` читает `.luau`-файлы и пишет `CuChi1968.rbxlx`).
 
+**Прямая ссылка для скачивания** (браузер сохраняет файл, а не показывает XML):
+
+```
+https://github.com/m98978672-boop/games/releases/download/cuchi-1968-place/CuChi1968.rbxlx
+```
+
+Её перезаливает workflow `.github/workflows/cuchi-place-release.yml` при каждом коммите,
+который меняет `CuChi1968.rbxlx`. Почему не raw-ссылка: GitHub отдаёт raw-файлы с
+`Content-Disposition: inline`, и `.rbxlx` (это XML) открывается как текст; ассеты релиза
+отдаются как `attachment`, поэтому скачиваются. Резервные варианты — архив
+`cu-chi-tunnels/CuChi1968-place.zip` (110 КБ, внутри тот же `.rbxlx`) и
+`curl -LO <raw-ссылка>` в терминале.
+
 ### Вариант Б (ручной, из пустого места)
 
 1. Создай новый Place (Baseplate), удали `Baseplate`.
