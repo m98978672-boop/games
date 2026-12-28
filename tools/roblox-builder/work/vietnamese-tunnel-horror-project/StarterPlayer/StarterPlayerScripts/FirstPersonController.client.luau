@@ -152,9 +152,6 @@ local function animateCrawl(motors, alpha, phase, isLocal)
 	for _, side in ipairs({{"Right", 1}, {"Left", -1}}) do
 		local name, sign = side[1], side[2]
 		local arm = rx(math.rad(148) + s * sign * 0.45, 0, sign * 0.25)
-		set(name .. "Shoulder", arm)
-		set(name .. " Shoulder", arm)
-		set(name .. "Elbow", rx(math.rad(30) - s * sign * 0.3, 0, 0))
 		local leg = rx(math.rad(8) - s * sign * 0.35, 0, sign * 0.2)
 		set(name .. "Hip", leg)
 		set(name .. " Hip", leg)
@@ -231,27 +228,16 @@ RunService.PreSimulation:Connect(function(dt)
 			local wag = math.sin(os.clock() * 7)
 			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
 			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(55) + wag * 0.22, 0, 0.35 + wag * 0.1)) end
-			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(50), 0, -0.3)) end
-			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-35), 0, 0)) end
 		elseif healingAlly then
 			-- руки тянутся к раненому, пока держится кнопка перевязки
 			local reach = math.sin(os.clock() * 3) * 0.06
 			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
 			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(62) + reach, 0, 0.18)) end
-			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(58) - reach, 0, -0.18)) end
-			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-25), 0, 0)) end
-			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-20), 0, 0)) end
 		elseif mapOpen then
 			-- обе руки держат карту перед собой
 			local swayM = math.sin(os.clock() * 1.8) * 0.04
 			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
 			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(52) + swayM, 0, 0.32)) end
-			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(52) - swayM, 0, -0.32)) end
-			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
-			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
 		elseif aiming then
 			local nowC = os.clock()
 			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
@@ -277,13 +263,8 @@ RunService.PreSimulation:Connect(function(dt)
 			local rotation = CFrame.Angles(math.rad(90) + pitchComp + swayY, swayX, 0)
 				* CFrame.Angles(-equipAmt * 0.55 - kick * 0.16 + dry * 0.1 + flashDip * 0.3, equipAmt * 0.25, chalkAmt * math.sin(nowC * 5) * 0.12)
 			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
-			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
 			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры (при осмотре подходит позже)
 			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitchComp * 0.6, 0, -0.38)) end
-			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
-			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(-kick * 0.35 - equipAmt * 0.3 - dry * 0.5 + chalkAmt * math.cos(nowC * 5) * 0.12, 0, 0)) end
-			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
 		end
 
 		if rig.alpha > 0 then
@@ -384,6 +365,10 @@ local function isArmName(name)
 end
 
 local function updateTransparency(character)
+	-- лицо на голове (SurfaceGui) в первом лице не светим: часть прозрачна, а GUI на ней остался бы виден
+	local headPart = character:FindFirstChild("Head")
+	local faceGui = headPart and headPart:FindFirstChild("MorphFace")
+	if faceGui then faceGui.Enabled = false end
 	for _, d in ipairs(character:GetDescendants()) do
 		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
 		if d:FindFirstAncestorWhichIsA("Tool") then
@@ -471,6 +456,9 @@ RunService:BindToRenderStep("HorrorFirstPerson", Enum.RenderPriority.Camera.Valu
 				for _, d in ipairs(character:GetDescendants()) do
 					if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end
 				end
+				local headPart = character:FindFirstChild("Head")
+				local faceGui = headPart and headPart:FindFirstChild("MorphFace")
+				if faceGui then faceGui.Enabled = true end
 			end
 		end
 		return

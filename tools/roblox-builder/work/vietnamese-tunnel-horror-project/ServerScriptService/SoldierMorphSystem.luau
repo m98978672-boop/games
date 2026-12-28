@@ -69,44 +69,64 @@ local function paint(character, rolled, style)
 	end
 end
 
-local function addFace(character, folder)
+local function addFace(character, folder, style)
 	local head = character:FindFirstChild("Head")
 	if not head then return end
 	for _, d in ipairs(head:GetChildren()) do
-		if d:IsA("Decal") then d:Destroy() end
+		if d:IsA("Decal") or d.Name == "MorphFace" then d:Destroy() end
 	end
+	-- лицо рисуем прямо на передней грани головы (SurfaceGui): гарантированно на месте,
+	-- не висит в воздухе и не тонет. В первом лице FPC его отключает вместе с головой.
+	local sg = Instance.new("SurfaceGui")
+	sg.Name = "MorphFace"
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 60
+	sg.LightInfluence = 0.4
+	sg.Parent = head
+	local function box(name, size, pos, color, rot)
+		local f = Instance.new("Frame")
+		f.Name = name
+		f.Size = size
+		f.Position = pos
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = 0
+		f.BorderSizePixel = 0
+		f.Rotation = rot or 0
+		f.Parent = sg
+		return f
+	end
+	local white = Color3.fromRGB(238, 232, 212)
+	local dark = Color3.fromRGB(16, 10, 7)
+	box("EyeWhiteL", UDim2.fromScale(0.17, 0.13), UDim2.fromScale(0.32, 0.42), white)
+	box("EyeWhiteR", UDim2.fromScale(0.17, 0.13), UDim2.fromScale(0.68, 0.42), white)
+	box("EyeL", UDim2.fromScale(0.08, 0.09), UDim2.fromScale(0.32, 0.43), dark)
+	box("EyeR", UDim2.fromScale(0.08, 0.09), UDim2.fromScale(0.68, 0.43), dark)
+	box("BrowL", UDim2.fromScale(0.22, 0.045), UDim2.fromScale(0.32, 0.32), Color3.fromRGB(38, 26, 15), 14)
+	box("BrowR", UDim2.fromScale(0.22, 0.045), UDim2.fromScale(0.68, 0.32), Color3.fromRGB(38, 26, 15), -14)
+	box("Nose", UDim2.fromScale(0.07, 0.13), UDim2.fromScale(0.5, 0.56), style.skin:Lerp(Color3.new(0, 0, 0), 0.28))
+	box("Mouth", UDim2.fromScale(0.3, 0.06), UDim2.fromScale(0.5, 0.74), Color3.fromRGB(70, 36, 28))
+	-- уши по бокам головы: силуэт читается сбоку и в три четверти
 	local sx, sy, sz = head.Size.X, head.Size.Y, head.Size.Z
-	local function piece(name, size, offset, color, rotZ)
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.Material = Enum.Material.SmoothPlastic
-		part.Color = color
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.CastShadow = false
-		part.Massless = true
-		part.Anchored = false
-		local cf = CFrame.new(offset) * CFrame.Angles(0, 0, rotZ or 0)
-		part.CFrame = head.CFrame * cf
-		part.Parent = folder
+	for i, side in ipairs({-1, 1}) do
+		local ear = Instance.new("Part")
+		ear.Name = i == 1 and "EarL" or "EarR"
+		ear.Size = Vector3.new(0.1, sy * 0.24, sz * 0.34)
+		ear.Material = Enum.Material.SmoothPlastic
+		ear.Color = style.skin:Lerp(Color3.new(0, 0, 0), 0.12)
+		ear.CanCollide = false
+		ear.CanTouch = false
+		ear.CanQuery = false
+		ear.CastShadow = false
+		ear.Massless = true
+		ear.CFrame = head.CFrame * CFrame.new(side * (sx / 2 + 0.03), -sy * 0.02, 0)
+		ear.Parent = folder
 		local weld = Instance.new("WeldConstraint")
 		weld.Part0 = head
-		weld.Part1 = part
-		weld.Parent = part
+		weld.Part1 = ear
+		weld.Parent = ear
 	end
-	-- детали утоплены в голову наполовину и выступают наружу: лицо не висит в воздухе и не тонет в каске
-	local z = -sz / 2
-	local white, dark = Color3.fromRGB(240, 234, 216), Color3.fromRGB(14, 9, 6)
-	piece("EyeWhiteL", Vector3.new(sx * 0.28, sy * 0.2, 0.1), Vector3.new(-sx * 0.23, sy * 0.06, z - 0.01), white)
-	piece("EyeWhiteR", Vector3.new(sx * 0.28, sy * 0.2, 0.1), Vector3.new(sx * 0.23, sy * 0.06, z - 0.01), white)
-	piece("EyeL", Vector3.new(sx * 0.14, sy * 0.17, 0.11), Vector3.new(-sx * 0.23, sy * 0.06, z - 0.045), dark)
-	piece("EyeR", Vector3.new(sx * 0.14, sy * 0.17, 0.11), Vector3.new(sx * 0.23, sy * 0.06, z - 0.045), dark)
-	piece("BrowL", Vector3.new(sx * 0.34, sy * 0.09, 0.1), Vector3.new(-sx * 0.23, sy * 0.23, z - 0.03), Color3.fromRGB(36, 24, 14), math.rad(16))
-	piece("BrowR", Vector3.new(sx * 0.34, sy * 0.09, 0.1), Vector3.new(sx * 0.23, sy * 0.23, z - 0.03), Color3.fromRGB(36, 24, 14), -math.rad(16))
-	piece("Nose", Vector3.new(sx * 0.13, sy * 0.19, 0.15), Vector3.new(0, -sy * 0.09, z - 0.04), Color3.fromRGB(168, 122, 90))
-	piece("Mouth", Vector3.new(sx * 0.4, sy * 0.11, 0.1), Vector3.new(0, -sy * 0.3, z - 0.02), Color3.fromRGB(72, 36, 28))
 end
 
 function SoldierMorphSystem.Apply(character, roleId)
@@ -124,7 +144,7 @@ function SoldierMorphSystem.Apply(character, roleId)
 	local folder = Instance.new("Folder")
 	folder.Name = "SoldierGear"
 	folder.Parent = character
-	addFace(character, folder) -- лицо из геометрии: видно в третьем лице, в первом скрыто FPC
+	addFace(character, folder, style)
 
 	for _, source in ipairs(template:GetChildren()) do
 		local host, hostName = resolve(character, source:GetAttribute("AttachTo"))

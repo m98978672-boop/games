@@ -1557,44 +1557,64 @@
     	end
     end
     
-    local function addFace(character, folder)
+    local function addFace(character, folder, style)
     	local head = character:FindFirstChild("Head")
     	if not head then return end
     	for _, d in ipairs(head:GetChildren()) do
-    		if d:IsA("Decal") then d:Destroy() end
+    		if d:IsA("Decal") or d.Name == "MorphFace" then d:Destroy() end
     	end
+    	-- лицо рисуем прямо на передней грани головы (SurfaceGui): гарантированно на месте,
+    	-- не висит в воздухе и не тонет. В первом лице FPC его отключает вместе с головой.
+    	local sg = Instance.new("SurfaceGui")
+    	sg.Name = "MorphFace"
+    	sg.Face = Enum.NormalId.Front
+    	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+    	sg.PixelsPerStud = 60
+    	sg.LightInfluence = 0.4
+    	sg.Parent = head
+    	local function box(name, size, pos, color, rot)
+    		local f = Instance.new("Frame")
+    		f.Name = name
+    		f.Size = size
+    		f.Position = pos
+    		f.AnchorPoint = Vector2.new(0.5, 0.5)
+    		f.BackgroundColor3 = color
+    		f.BackgroundTransparency = 0
+    		f.BorderSizePixel = 0
+    		f.Rotation = rot or 0
+    		f.Parent = sg
+    		return f
+    	end
+    	local white = Color3.fromRGB(238, 232, 212)
+    	local dark = Color3.fromRGB(16, 10, 7)
+    	box("EyeWhiteL", UDim2.fromScale(0.17, 0.13), UDim2.fromScale(0.32, 0.42), white)
+    	box("EyeWhiteR", UDim2.fromScale(0.17, 0.13), UDim2.fromScale(0.68, 0.42), white)
+    	box("EyeL", UDim2.fromScale(0.08, 0.09), UDim2.fromScale(0.32, 0.43), dark)
+    	box("EyeR", UDim2.fromScale(0.08, 0.09), UDim2.fromScale(0.68, 0.43), dark)
+    	box("BrowL", UDim2.fromScale(0.22, 0.045), UDim2.fromScale(0.32, 0.32), Color3.fromRGB(38, 26, 15), 14)
+    	box("BrowR", UDim2.fromScale(0.22, 0.045), UDim2.fromScale(0.68, 0.32), Color3.fromRGB(38, 26, 15), -14)
+    	box("Nose", UDim2.fromScale(0.07, 0.13), UDim2.fromScale(0.5, 0.56), style.skin:Lerp(Color3.new(0, 0, 0), 0.28))
+    	box("Mouth", UDim2.fromScale(0.3, 0.06), UDim2.fromScale(0.5, 0.74), Color3.fromRGB(70, 36, 28))
+    	-- уши по бокам головы: силуэт читается сбоку и в три четверти
     	local sx, sy, sz = head.Size.X, head.Size.Y, head.Size.Z
-    	local function piece(name, size, offset, color, rotZ)
-    		local part = Instance.new("Part")
-    		part.Name = name
-    		part.Size = size
-    		part.Material = Enum.Material.SmoothPlastic
-    		part.Color = color
-    		part.CanCollide = false
-    		part.CanTouch = false
-    		part.CanQuery = false
-    		part.CastShadow = false
-    		part.Massless = true
-    		part.Anchored = false
-    		local cf = CFrame.new(offset) * CFrame.Angles(0, 0, rotZ or 0)
-    		part.CFrame = head.CFrame * cf
-    		part.Parent = folder
+    	for i, side in ipairs({-1, 1}) do
+    		local ear = Instance.new("Part")
+    		ear.Name = i == 1 and "EarL" or "EarR"
+    		ear.Size = Vector3.new(0.1, sy * 0.24, sz * 0.34)
+    		ear.Material = Enum.Material.SmoothPlastic
+    		ear.Color = style.skin:Lerp(Color3.new(0, 0, 0), 0.12)
+    		ear.CanCollide = false
+    		ear.CanTouch = false
+    		ear.CanQuery = false
+    		ear.CastShadow = false
+    		ear.Massless = true
+    		ear.CFrame = head.CFrame * CFrame.new(side * (sx / 2 + 0.03), -sy * 0.02, 0)
+    		ear.Parent = folder
     		local weld = Instance.new("WeldConstraint")
     		weld.Part0 = head
-    		weld.Part1 = part
-    		weld.Parent = part
+    		weld.Part1 = ear
+    		weld.Parent = ear
     	end
-    	-- детали утоплены в голову наполовину и выступают наружу: лицо не висит в воздухе и не тонет в каске
-    	local z = -sz / 2
-    	local white, dark = Color3.fromRGB(240, 234, 216), Color3.fromRGB(14, 9, 6)
-    	piece("EyeWhiteL", Vector3.new(sx * 0.28, sy * 0.2, 0.1), Vector3.new(-sx * 0.23, sy * 0.06, z - 0.01), white)
-    	piece("EyeWhiteR", Vector3.new(sx * 0.28, sy * 0.2, 0.1), Vector3.new(sx * 0.23, sy * 0.06, z - 0.01), white)
-    	piece("EyeL", Vector3.new(sx * 0.14, sy * 0.17, 0.11), Vector3.new(-sx * 0.23, sy * 0.06, z - 0.045), dark)
-    	piece("EyeR", Vector3.new(sx * 0.14, sy * 0.17, 0.11), Vector3.new(sx * 0.23, sy * 0.06, z - 0.045), dark)
-    	piece("BrowL", Vector3.new(sx * 0.34, sy * 0.09, 0.1), Vector3.new(-sx * 0.23, sy * 0.23, z - 0.03), Color3.fromRGB(36, 24, 14), math.rad(16))
-    	piece("BrowR", Vector3.new(sx * 0.34, sy * 0.09, 0.1), Vector3.new(sx * 0.23, sy * 0.23, z - 0.03), Color3.fromRGB(36, 24, 14), -math.rad(16))
-    	piece("Nose", Vector3.new(sx * 0.13, sy * 0.19, 0.15), Vector3.new(0, -sy * 0.09, z - 0.04), Color3.fromRGB(168, 122, 90))
-    	piece("Mouth", Vector3.new(sx * 0.4, sy * 0.11, 0.1), Vector3.new(0, -sy * 0.3, z - 0.02), Color3.fromRGB(72, 36, 28))
     end
     
     function SoldierMorphSystem.Apply(character, roleId)
@@ -1612,7 +1632,7 @@
     	local folder = Instance.new("Folder")
     	folder.Name = "SoldierGear"
     	folder.Parent = character
-    	addFace(character, folder) -- лицо из геометрии: видно в третьем лице, в первом скрыто FPC
+    	addFace(character, folder, style)
     
     	for _, source in ipairs(template:GetChildren()) do
     		local host, hostName = resolve(character, source:GetAttribute("AttachTo"))
@@ -7914,9 +7934,6 @@
       	for _, side in ipairs({{"Right", 1}, {"Left", -1}}) do
       		local name, sign = side[1], side[2]
       		local arm = rx(math.rad(148) + s * sign * 0.45, 0, sign * 0.25)
-      		set(name .. "Shoulder", arm)
-      		set(name .. " Shoulder", arm)
-      		set(name .. "Elbow", rx(math.rad(30) - s * sign * 0.3, 0, 0))
       		local leg = rx(math.rad(8) - s * sign * 0.35, 0, sign * 0.2)
       		set(name .. "Hip", leg)
       		set(name .. " Hip", leg)
@@ -7993,27 +8010,16 @@
       			local wag = math.sin(os.clock() * 7)
       			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
       			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-      			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(55) + wag * 0.22, 0, 0.35 + wag * 0.1)) end
-      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(50), 0, -0.3)) end
-      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-35), 0, 0)) end
       		elseif healingAlly then
       			-- руки тянутся к раненому, пока держится кнопка перевязки
       			local reach = math.sin(os.clock() * 3) * 0.06
       			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
       			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-      			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(62) + reach, 0, 0.18)) end
-      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(58) - reach, 0, -0.18)) end
-      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-25), 0, 0)) end
-      			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-20), 0, 0)) end
       		elseif mapOpen then
       			-- обе руки держат карту перед собой
       			local swayM = math.sin(os.clock() * 1.8) * 0.04
       			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
       			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-      			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(52) + swayM, 0, 0.32)) end
-      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(52) - swayM, 0, -0.32)) end
-      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
-      			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
       		elseif aiming then
       			local nowC = os.clock()
       			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
@@ -8039,13 +8045,8 @@
       			local rotation = CFrame.Angles(math.rad(90) + pitchComp + swayY, swayX, 0)
       				* CFrame.Angles(-equipAmt * 0.55 - kick * 0.16 + dry * 0.1 + flashDip * 0.3, equipAmt * 0.25, chalkAmt * math.sin(nowC * 5) * 0.12)
       			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
-      			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
       			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры (при осмотре подходит позже)
       			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitchComp * 0.6, 0, -0.38)) end
-      			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
-      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(-kick * 0.35 - equipAmt * 0.3 - dry * 0.5 + chalkAmt * math.cos(nowC * 5) * 0.12, 0, 0)) end
-      			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
       		end
       
       		if rig.alpha > 0 then
@@ -8146,6 +8147,10 @@
       end
       
       local function updateTransparency(character)
+      	-- лицо на голове (SurfaceGui) в первом лице не светим: часть прозрачна, а GUI на ней остался бы виден
+      	local headPart = character:FindFirstChild("Head")
+      	local faceGui = headPart and headPart:FindFirstChild("MorphFace")
+      	if faceGui then faceGui.Enabled = false end
       	for _, d in ipairs(character:GetDescendants()) do
       		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
       		if d:FindFirstAncestorWhichIsA("Tool") then
@@ -8233,6 +8238,9 @@
       				for _, d in ipairs(character:GetDescendants()) do
       					if d:IsA("BasePart") then d.LocalTransparencyModifier = 0 end
       				end
+      				local headPart = character:FindFirstChild("Head")
+      				local faceGui = headPart and headPart:FindFirstChild("MorphFace")
+      				if faceGui then faceGui.Enabled = true end
       			end
       		end
       		return
