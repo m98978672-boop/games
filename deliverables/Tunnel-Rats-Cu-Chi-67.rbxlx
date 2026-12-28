@@ -45918,84 +45918,98 @@ return WallMarkUtil
 					<BinaryString name="Tags">SG9ycm9yUmVtb3Rl</BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteFunction" referent="RBX0000000000000000000000000000121C">
+			<Item class="RemoteFunction" referent="RBX0000000000000000000000000000121D">
 				<Properties>
 					<string name="Name">TunnelRatsSettingsGet</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX0000000000000000000000000000121D">
+			<Item class="RemoteEvent" referent="RBX0000000000000000000000000000121E">
 				<Properties>
 					<string name="Name">TunnelRatsSettingsSave</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX0000000000000000000000000000121E">
+			<Item class="RemoteEvent" referent="RBX0000000000000000000000000000121F">
 				<Properties>
 					<string name="Name">TunnelRatsSettingsChanged</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX0000000000000000000000000000121F">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001220">
 				<Properties>
 					<string name="Name">TunnelRatsRoleRequest</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001220">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001221">
 				<Properties>
 					<string name="Name">TunnelRatsReadyRequest</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001221">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001222">
 				<Properties>
 					<string name="Name">TunnelRatsModeRequest</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001222">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001223">
 				<Properties>
 					<string name="Name">TunnelRatsReturnRequest</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001223">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001224">
 				<Properties>
 					<string name="Name">TunnelRatsLobbyUpdated</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteFunction" referent="RBX00000000000000000000000000001224">
+			<Item class="RemoteFunction" referent="RBX00000000000000000000000000001225">
 				<Properties>
 					<string name="Name">TunnelRatsLobbyGet</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001225">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001226">
 				<Properties>
 					<string name="Name">TunnelRatsGameEvent</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001226">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001227">
 				<Properties>
 					<string name="Name">TunnelRatsShoot</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
-			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001227">
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001228">
+				<Properties>
+					<string name="Name">TunnelRatsEquip</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<BinaryString name="Tags"></BinaryString>
+				</Properties>
+			</Item>
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001229">
+				<Properties>
+					<string name="Name">TunnelRatsBadgeRequest</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<BinaryString name="Tags"></BinaryString>
+				</Properties>
+			</Item>
+			<Item class="RemoteEvent" referent="RBX0000000000000000000000000000122A">
 				<Properties>
 					<string name="Name">TunnelRatsHealRequest</string>
 					<BinaryString name="AttributesSerialize"></BinaryString>
@@ -46480,6 +46494,33 @@ local TRANSLATIONS: { [string]: { string } } = {
 	flashlightRequired = { "Find a flashlight first.", "Сначала найдите фонарь.", "Primero encuentra una linterna.", "Trouvez d'abord une lampe torche.", "Finde zuerst eine Taschenlampe.", "Encontre primeiro uma lanterna." },
 	mapRequired = { "Find the old paper map first.", "Сначала найдите старую бумажную карту.", "Primero encuentra el mapa de papel viejo.", "Trouvez d'abord la vieille carte en papier.", "Finde zuerst die alte Papierkarte.", "Encontre primeiro o mapa de papel antigo." },
 	players = { "Players", "Игроки", "Jugadores", "Joueurs", "Spieler", "Jogadores" },
+	crawl = { "Crawl", "Ползти", "Gatear", "Ramper", "Kriechen", "Rastejar" },
+	stand = { "Stand", "Встать", "Levantarse", "Se lever", "Aufstehen", "Levantar" },
+	crawling = { "CRAWLING", "ПОЛЗЁТ", "GATEANDO", "RAMPANT", "KRIECHEN", "RASTEJANDO" },
+	crouching = { "CROUCHING", "ПРИСЕЛ", "AGACHADO", "ACCROUPI", "DUCKEND", "AGACHADO" },
+	standing = { "STANDING", "СТОИТ", "DE PIE", "DEBOUT", "STEHEND", "DE PÉ" },
+	map = { "MAP", "КАРТА", "MAPA", "CARTE", "KARTE", "MAPA" },
+	documents = { "DOCUMENTS", "ДОКУМЕНТЫ", "DOCUMENTOS", "DOCUMENTS", "DOKUMENTE", "DOCUMENTOS" },
+	notes = { "NOTES", "ЗАПИСКИ", "NOTAS", "NOTES", "NOTIZEN", "NOTAS" },
+	objectiveHatch = { "OBJECTIVE: open the hatch and descend into the tunnel", "ЦЕЛЬ: откройте люк и спуститесь в туннель", "OBJETIVO: abre la escotilla y baja al túnel", "OBJECTIF : ouvrez la trappe et descendez", "AUFGABE: Luke öffnen und in den Tunnel", "OBJETIVO: abra a escotilha e desça" },
+	objectiveNotes = { "OBJECTIVE: find the three ritual notes", "ЦЕЛЬ: найдите три записки ритуала", "OBJETIVO: encuentra las tres notas", "OBJECTIF : trouvez les trois notes", "AUFGABE: Finde die drei Notizen", "OBJETIVO: encontre as três notas" },
+	objectiveEscape = { "OBJECTIVE: find the documents and reach the real exit", "ЦЕЛЬ: найдите документы и настоящий выход", "OBJETIVO: encuentra los documentos y la salida real", "OBJECTIF : trouvez les documents et la sortie réelle", "AUFGABE: Dokumente und echten Ausgang finden", "OBJETIVO: encontre os documentos e a saída real" },
+	objectiveEscapeC4 = { "OBJECTIVE: escape before the C4 detonates", "ЦЕЛЬ: спасайтесь до взрыва C4", "OBJETIVO: escápate antes de la explosión", "OBJECTIF : sortez avant l'explosion", "AUFGABE: Entkommen vor der Explosion", "OBJETIVO: escape antes da explosão" },
+	objectiveHelicopter = { "OBJECTIVE: reach the extraction helicopter", "ЦЕЛЬ: добритесь до вертолёта эвакуации", "OBJETIVO: llega al helicóptero", "OBJECTIF : rejoignez l'hélicoptère", "AUFGABE: Erreiche den Hubschrauber", "OBJETIVO: chegue ao helicóptero" },
+	mapFound = { "Old map added to the team inventory.", "Карта добавлена в инвентарь команды.", "Mapa añadido al inventario del equipo.", "Carte ajoutée à l'inventaire de l'équipe.", "Karte zum Team-Inventar hinzugefügt.", "Mapa adicionado ao inventário da equipe." },
+	documentsFound = { "Intelligence documents added to the team inventory.", "Документы добавлены в инвентарь команды.", "Documentos añadidos al inventario del equipo.", "Documents ajoutés à l'inventaire de l'équipe.", "Dokumente zum Team-Inventar hinzugefügt.", "Documentos adicionados ao inventário da equipe." },
+	c4Found = { "C4 added to the team inventory.", "C4 добавлен в инвентарь команды.", "C4 añadido al inventario del equipo.", "C4 ajouté à l'inventaire de l'équipe.", "C4 zum Team-Inventar hinzugefügt.", "C4 adicionado ao inventário da equipe." },
+	crawlZoneRequired = { "You must remain prone inside this crawlspace.", "В этом лазе нужно оставаться в положении лёжа.", "Debes permanecer boca abajo en este paso.", "Vous devez rester à plat dans ce passage.", "Du musst in diesem Schlupf flach liegen bleiben.", "Você deve permanecer deitado neste passage." },
+	batteryEmpty = { "The flashlight battery is empty.", "Батарейка фонаря разрядилась.", "La batería de la linterna está vacía.", "La pile de la lampe est vide.", "Die Taschenlampenbatterie ist leer.", "A bateria da lanterna está vazia." },
+	batteryFull = { "The flashlight battery is already full.", "Батарейка фонаря уже заряжена.", "La batería de la linterna ya está cargada.", "La pile de la lampe est déjà chargée.", "Die Taschenlampenbatterie ist bereits voll.", "A bateria da lanterna já está carregada." },
+	c4Required = { "Find C4 before planting the charge.", "Сначала найдите C4.", "Encuentra C4 antes de colocar la carga.", "Trouvez le C4 avant de poser la charge.", "Finde C4 vor dem Platzieren.", "Encontre o C4 antes de plantar." },
+	radioStatic = { "Radio static...", "Радиопомехи...", "Estática de radio...", "Statique radio...", "Funkrauschen...", "Estática de rádio..." },
+	audioFallback = { "Template audio assets are empty; showing a visual caption fallback.", "Звуковые ассеты шаблона пусты; показываю визуальную подсказку.", "Los assets de audio de la plantilla están vacíos; muestro una señal visual.", "Les assets audio du template sont vides ; j’affiche un indice visuel.", "Die Audio-Assets der Vorlage sind leer; ich zeige einen visuellen Hinweis.", "Os assets de áudio do template estão vazios; mostrando uma indicação visual." },
+	visualScareFallback = { "VISUAL CUE — AUDIO FALLBACK", "ВИЗУАЛЬНЫЙ СИГНАЛ — ЗВУКОВОЙ FALLBACK", "SEÑAL VISUAL — FALLBACK DE AUDIO", "INDICE VISUEL — FALLBACK AUDIO", "VISUELLER HINWEIS — AUDIO-FALLBACK", "INDICAÇÃO VISUAL — FALLBACK DE ÁUDIO" },
+	r6PoseFallback = { "R6 motor pose", "Поза R6", "Posición R6", "Pose R6", "R6-Posen", "Pose R6" },
+	badgeUnavailable = { "Badge unavailable: no BadgeId is configured in this template.", "Значок недоступен: BadgeId не задан в шаблоне.", "Insignia no disponible: no hay BadgeId en la plantilla.", "Badge indisponible : aucun BadgeId dans le template.", "Abzeichen nicht verfügbar: keine BadgeId in der Vorlage.", "Insígnia indisponível: nenhum BadgeId no template." },
+	extractionRequired = { "Call extraction before leaving immediately.", "Сначала вызовите эвакуацию.", "Llama a la evacuación antes de irte.", "Appelez l'évacuation avant de partir.", "Rufe die Evakuierung vor dem sofortigen Gehen an.", "Chame a evacuação antes de salir." },
+	ammoFull = { "The pistol ammo pouch is full.", "Патронная сумка пистолета полна.", "La bolsa de munición está llena.", "Le chargeur est plein.", "Das Munitionsfach ist voll.", "O carregador está cheio." },
 	roleSelected = { "Role selected", "Роль выбрана", "Rol seleccionado", "Rôle sélectionné", "Rolle ausgewählt", "Função selecionada" },
 	scare1 = { "The tunnel horror attacks.", "Тварь из туннеля атакует.", "El horror del túnel ataca.", "L'horreur du tunnel attaque.", "Das Tunnel-Ungeheuer attackiert.", "O horror do túnel ataca." },
 	scare2 = { "A figure is standing in the dark.", "В темноте стоит силуэт.", "Una figura está de pie en la oscuridad.", "Une silhouette se tient dans l'obscurité.", "Eine Gestalt steht in der Dunkelheit.", "Uma figura está de pé na escuridão." },
@@ -46560,6 +46601,9 @@ local ALIASES: { [string]: string } = {
 	["ВЕРНУТЬСЯ В ЛОББИ"] = "returnLobby",
 	["Открыто концовок: 1/5"] = "endingsOne",
 	["Прочитать записку"] = "readNote",
+	["Записка ритуала 1/3"] = "noteObject1",
+	["Записка ритуала 2/3"] = "noteObject2",
+	["Записка ритуала 3/3"] = "noteObject3",
 	["Взять старую карту"] = "takeMap",
 	["Потрёпанная карта туннелей"] = "oldMapObject",
 	["Подобрать патроны"] = "takeAmmo",
@@ -46600,6 +46644,15 @@ function Shared.KeyForText(value: any): string?
 	if TRANSLATIONS[value] ~= nil then
 		return value
 	end
+	-- Authored GUI text exists in several languages.  Match every row so a
+	-- player who changes language can still localize the original template.
+	for key, row in pairs(TRANSLATIONS) do
+		for _, translatedValue in ipairs(row) do
+			if value == translatedValue then
+				return key
+			end
+		end
+	end
 	return nil
 end
 
@@ -46621,6 +46674,9 @@ local PROMPT_TRANSLATIONS: { [string]: { string } } = {
 	selectFriends = { "Select: With friends", "Выбрать: С друзьями", "Seleccionar: Con amigos", "Sélectionner : Avec des amis", "Mit Freunden auswählen", "Selecionar: Com amigos" },
 	selectPublic = { "Select: Public", "Выбрать: Публичная", "Seleccionar: Pública", "Sélectionner : Publique", "Öffentlich auswählen", "Selecionar: Pública" },
 	readNote = { "Read note", "Прочитать записку", "Leer nota", "Lire la note", "Notiz lesen", "Ler nota" },
+	noteObject1 = { "Ritual note 1", "Ритуальная записка 1", "Nota ritual 1", "Note rituelle 1", "Ritualnotiz 1", "Nota ritualística 1" },
+	noteObject2 = { "Ritual note 2", "Ритуальная записка 2", "Nota ritual 2", "Note rituelle 2", "Ritualnotiz 2", "Nota ritualística 2" },
+	noteObject3 = { "Ritual note 3", "Ритуальная записка 3", "Nota ritual 3", "Note rituelle 3", "Ritualnotiz 3", "Nota ritualística 3" },
 	takeMap = { "Take old map", "Взять старую карту", "Tomar mapa viejo", "Prendre la vieille carte", "Alte Karte nehmen", "Pegar mapa velho" },
 	oldMapObject = { "Torn tunnel map", "Потрёпанная карта туннелей", "Mapa de túneles roto", "Carte de tunnels déchirée", "Zerrissene Tunnelkarte", "Mapa de túneis rasgado" },
 	takeAmmo = { "Pick up ammo", "Подобрать патроны", "Recoger munición", "Ramasser les munitions", "Munition aufnehmen", "Pegar munição" },
@@ -46690,6 +46746,226 @@ return Shared
 			</Properties>
 		</Item>
 		<Item class="ModuleScript" referent="RBX0000000000000000000000000000121B">
+			<Properties>
+				<string name="Name">TunnelRatsCharacter</string>
+				<ProtectedString name="Source"><![CDATA[--!strict
+-- Shared character geometry and the server-driven prone/crawl pose.
+-- The original template has placeholder Animation assets.  A real R6 motor
+-- pose is used instead of pretending that an empty AnimationId is playable.
+local CollectionService = game:GetService("CollectionService")
+
+local Character = {}
+local records: { [Instance]: any } = setmetatable({}, { __mode = "k" })
+
+local BODY_PARTS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local MOTOR_NAMES = { "RootJoint", "Neck", "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" }
+
+local function capture(character: Model): any
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid?
+	if root == nil or humanoid == nil then
+		return nil
+	end
+	local record: any = {
+		Character = character,
+		Root = root,
+		Humanoid = humanoid,
+		RootSize = root.Size,
+		RootCanCollide = root.CanCollide,
+		RootCanTouch = root.CanTouch,
+		HipHeight = humanoid.HipHeight,
+		Parts = {},
+		Motors = {},
+		Crawling = nil,
+		Crouching = nil,
+	}
+	for _, name in ipairs(BODY_PARTS) do
+		local part = character:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			record.Parts[part] = { CanCollide = part.CanCollide, CanTouch = part.CanTouch }
+		end
+	end
+	for _, name in ipairs(MOTOR_NAMES) do
+		local motor = character:FindFirstChild(name, true)
+		if motor and motor:IsA("Motor6D") then
+			record.Motors[motor] = { C0 = motor.C0, C1 = motor.C1 }
+		end
+	end
+	records[character] = record
+	return record
+end
+
+local function getRecord(character: Model): any
+	local record = records[character]
+	if record == nil or record.Character ~= character or record.Root.Parent == nil then
+		record = capture(character)
+	end
+	return record
+end
+
+local function restoreRecord(record: any)
+	local root = record.Root :: BasePart
+	local humanoid = record.Humanoid :: Humanoid
+	if root.Parent == nil or humanoid.Parent == nil then
+		return
+	end
+	root.Size = record.RootSize
+	root.CanCollide = record.RootCanCollide
+	root.CanTouch = record.RootCanTouch
+	humanoid.HipHeight = record.HipHeight
+	for part, saved in pairs(record.Parts) do
+		if part.Parent ~= nil then
+			part.CanCollide = saved.CanCollide
+			part.CanTouch = saved.CanTouch
+		end
+	end
+	for motor, saved in pairs(record.Motors) do
+		if motor.Parent ~= nil then
+			motor.C0 = saved.C0
+			motor.C1 = saved.C1
+		end
+	end
+end
+
+local function rotateMotor(record: any, name: string, x: number, y: number, z: number)
+	for motor, saved in pairs(record.Motors) do
+		if motor.Name == name and motor.Parent ~= nil then
+			-- C0 is the animated side of a Motor6D.  Multiplying on the
+			-- right applies a local rotation without destroying the bind pose.
+			motor.C0 = saved.C0 * CFrame.Angles(x, y, z)
+			return
+		end
+	end
+end
+
+local function applyProneMotors(record: any)
+	-- R6 has no crouch animation in the supplied template.  These motor
+	-- rotations put the torso horizontal, keep the head looking forward, and
+	-- extend the arms/legs into a crawl rather than merely lowering the camera.
+	rotateMotor(record, "RootJoint", -math.rad(82), 0, 0)
+	rotateMotor(record, "Neck", math.rad(82), 0, 0)
+	rotateMotor(record, "Right Shoulder", -math.rad(68), 0, math.rad(-18))
+	rotateMotor(record, "Left Shoulder", -math.rad(68), 0, math.rad(18))
+	rotateMotor(record, "Right Hip", math.rad(68), 0, math.rad(8))
+	rotateMotor(record, "Left Hip", math.rad(68), 0, math.rad(-8))
+end
+
+-- Called only by the server.  Changing collision here (rather than only on a
+-- LocalScript) makes the low crawl volume authoritative for every client.
+function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouching: boolean)
+	local record = getRecord(character)
+	if record == nil then
+		return
+	end
+	local root = record.Root :: BasePart
+	local humanoid = record.Humanoid :: Humanoid
+	if root.Parent == nil or humanoid.Parent == nil then
+		return
+	end
+	local changed = record.Crawling ~= crawling or record.Crouching ~= crouching
+	if changed then
+		if crawling then
+			-- The root becomes the low collision volume while the visible R6
+			-- parts are posed separately.  Restore all original values on stand.
+			root.Size = Vector3.new(math.max(record.RootSize.X, 1.6), 0.75, math.max(record.RootSize.Z, 3.2))
+			root.CanCollide = true
+			root.CanTouch = true
+			for part, _ in pairs(record.Parts) do
+				if part.Parent ~= nil then
+					part.CanCollide = false
+					part.CanTouch = false
+				end
+			end
+			humanoid.HipHeight = 0.65
+		elseif crouching then
+			restoreRecord(record)
+			humanoid.HipHeight = math.max(0.8, record.HipHeight * 0.65)
+		else
+			restoreRecord(record)
+		end
+		record.Crawling = crawling
+		record.Crouching = crouching
+		character:SetAttribute("TunnelRatsCrawlPose", crawling)
+		character:SetAttribute("TunnelRatsCrouchPose", crouching and not crawling)
+	end
+	if crawling then
+		-- Reapply after the default animator has had a chance to update joints.
+		applyProneMotors(record)
+	end
+end
+
+function Character.Reset(character: Model)
+	local record = records[character]
+	if record then
+		restoreRecord(record)
+		records[character] = nil
+	end
+	if character.Parent ~= nil then
+		character:SetAttribute("TunnelRatsCrawlPose", false)
+		character:SetAttribute("TunnelRatsCrouchPose", false)
+	end
+end
+
+function Character.IsInsidePart(position: Vector3, part: BasePart?, padding: number?): boolean
+	if part == nil or part.Parent == nil then
+		return false
+	end
+	local extra = padding or 0
+	local localPosition = part.CFrame:PointToObjectSpace(position)
+	local half = part.Size * 0.5
+	return math.abs(localPosition.X) <= half.X + extra
+		and math.abs(localPosition.Y) <= half.Y + extra
+		and math.abs(localPosition.Z) <= half.Z + extra
+end
+
+function Character.GetCrawlZone(root: BasePart?): BasePart?
+	if root == nil then
+		return nil
+	end
+	local point = root.Position + Vector3.new(0, 0.75, 0)
+	for _, zone in ipairs(CollectionService:GetTagged("CrawlZone")) do
+		if zone:IsA("BasePart") and Character.IsInsidePart(point, zone, 0.35) then
+			return zone
+		end
+	end
+	return nil
+end
+
+function Character.GetEnvironment(root: BasePart?): (boolean, boolean, BasePart?)
+	if root == nil then
+		return false, false, nil
+	end
+	local point = root.Position + Vector3.new(0, 1, 0)
+	local underwater = false
+	local airPocket = false
+	local water: BasePart? = nil
+	for _, zone in ipairs(CollectionService:GetTagged("AirPocket")) do
+		if zone:IsA("BasePart") and Character.IsInsidePart(point, zone, 0.1) then
+			airPocket = true
+		end
+	end
+	for _, zone in ipairs(CollectionService:GetTagged("WaterVolume")) do
+		if zone:IsA("BasePart") and Character.IsInsidePart(point, zone, 0.1) then
+			local surfaceY = tonumber(zone:GetAttribute("SurfaceY")) or zone.CFrame.Position.Y + zone.Size.Y * 0.5
+			if point.Y <= surfaceY then
+				underwater = true
+				water = zone
+			end
+		end
+	end
+	if airPocket then
+		underwater = false
+	end
+	return underwater, airPocket, water
+end
+
+return Character
+]]></ProtectedString>
+				<BinaryString name="AttributesSerialize">AQAAABEAAABUdW5uZWxSYXRzUnVudGltZQMB</BinaryString>
+				<BinaryString name="Tags"></BinaryString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX0000000000000000000000000000121C">
 			<Properties>
 				<string name="Name">TunnelRatsClientUI</string>
 				<ProtectedString name="Source"><![CDATA[--!strict
@@ -46778,6 +47054,7 @@ function ClientUI.Create(context: any): any
 	local readyRequest = remotes:WaitForChild("TunnelRatsReadyRequest") :: RemoteEvent
 	local modeRequest = remotes:WaitForChild("TunnelRatsModeRequest") :: RemoteEvent
 	local returnRequest = remotes:WaitForChild("TunnelRatsReturnRequest") :: RemoteEvent
+	local badgeRequest = remotes:WaitForChild("TunnelRatsBadgeRequest") :: RemoteEvent
 
 	local settings: any = Shared.SanitizeSettings(nil, Shared.DEFAULTS)
 	local language = "en"
@@ -46794,6 +47071,8 @@ function ClientUI.Create(context: any): any
 	local chooseLanguage: (string) -> () = function() end
 	local promptActionKeys: { [Instance]: string } = {}
 	local promptObjectKeys: { [Instance]: string } = {}
+	local lastLobbyEntries: any = nil
+	local lastEndingArgs: any = nil
 
 	local screen = make("ScreenGui", {
 		Name = "TunnelRatsSettingsUI",
@@ -46806,9 +47085,7 @@ function ClientUI.Create(context: any): any
 	local function setKey(instance: Instance, key: string, suffix: string?)
 		keyCache[instance] = key
 		instance:SetAttribute("TunnelRatsKey", key)
-		if suffix then
-			instance:SetAttribute("TunnelRatsSuffix", suffix)
-		end
+		instance:SetAttribute("TunnelRatsSuffix", suffix)
 	end
 
 	local function translated(key: string): string
@@ -46816,6 +47093,9 @@ function ClientUI.Create(context: any): any
 	end
 
 	local function localizeInstance(instance: Instance)
+		if instance:GetAttribute("TunnelRatsDynamic") == true then
+			return
+		end
 		if instance:IsA("TextLabel") or instance:IsA("TextButton") then
 			local textObject = instance :: TextLabel
 			local key = keyCache[instance] or instance:GetAttribute("TunnelRatsKey") or Shared.KeyForText(textObject.Text)
@@ -46873,7 +47153,6 @@ function ClientUI.Create(context: any): any
 		for _, child in ipairs(playerGui:GetChildren()) do
 			localizeRoot(child)
 		end
-		localizeRoot(Workspace)
 		applyTextScale()
 	end
 
@@ -46926,8 +47205,9 @@ function ClientUI.Create(context: any): any
 		local languageButton = button(languageRow, "Language_" .. languageInfo.Code, languageInfo.Native, UDim2.new(0, 0, 0, 0), UDim2.new(0.16, -6, 1, 0), DARK, 14)
 		languageButton.LayoutOrder = index
 		languageButtons[languageInfo.Code] = languageButton
+		local languageCode = languageInfo.Code
 		languageButton.MouseButton1Click:Connect(function()
-			chooseLanguage(languageInfo.Code)
+			chooseLanguage(languageCode)
 		end)
 	end
 
@@ -47063,8 +47343,9 @@ function ClientUI.Create(context: any): any
 		local choices: { [string]: TextButton } = {}
 		for choiceIndex, quality in ipairs({ "Low", "Medium", "High" }) do
 			local choice = button(row, quality, translated(quality:lower()), UDim2.new(0.53, (choiceIndex - 1) * 74, 0.5, -15), UDim2.new(0, 68, 0, 30), DARK, 12)
+			local qualityName = quality
 			choice.MouseButton1Click:Connect(function()
-				settings.Quality = quality
+				settings.Quality = qualityName
 				commit()
 			end)
 			choices[quality] = choice
@@ -47149,8 +47430,9 @@ function ClientUI.Create(context: any): any
 	for index, languageInfo in ipairs(Shared.LANGUAGES) do
 		local choice = button(splashButtons, "Language_" .. languageInfo.Code, languageInfo.Native, UDim2.new(0, 0, 0, 0), UDim2.new(0.16, -6, 1, 0), DARK, 14)
 		choice.LayoutOrder = index
+		local languageCode = languageInfo.Code
 		choice.MouseButton1Click:Connect(function()
-			chooseLanguage(languageInfo.Code)
+			chooseLanguage(languageCode)
 		end)
 	end
 
@@ -47193,8 +47475,9 @@ function ClientUI.Create(context: any): any
 			local roleKey = role == "RadioOperator" and "radioOperator" or role == "Demolitions" and "demolitions" or role:lower()
 			setKey(roleButton, roleKey)
 			roleButtons[role] = roleButton
+			local roleName = role
 			roleButton.MouseButton1Click:Connect(function()
-				roleRequest:FireServer(role)
+				roleRequest:FireServer(roleName)
 			end)
 		end
 		local readyButton = lobbyGui:FindFirstChild("ReadyButton", true)
@@ -47218,7 +47501,6 @@ function ClientUI.Create(context: any): any
 	if returnButton and returnButton:IsA("TextButton") then
 		returnButton.MouseButton1Click:Connect(function()
 			returnRequest:FireServer()
-			endingGui.Enabled = false
 		end)
 	end
 
@@ -47256,6 +47538,12 @@ function ClientUI.Create(context: any): any
 		end
 		refreshControls()
 		localizeAll()
+		if lastLobbyEntries then
+			api.SetLobby(lastLobbyEntries)
+		end
+		if lastEndingArgs and endingGui and endingGui.Enabled then
+			api.ShowEnding(lastEndingArgs[1], lastEndingArgs[2], lastEndingArgs[3], lastEndingArgs[4], true)
+		end
 		if context.OnSettingsChanged then
 			context.OnSettingsChanged(settings)
 		end
@@ -47288,6 +47576,10 @@ function ClientUI.Create(context: any): any
 		if rolePanel then
 			rolePanel.Visible = true
 		end
+		local hud = playerGui:FindFirstChild("HorrorHUD")
+		if hud then
+			hud.Enabled = false
+		end
 		local ending = playerGui:FindFirstChild("EndingScreenUI")
 		if ending then
 			ending.Enabled = false
@@ -47311,6 +47603,14 @@ function ClientUI.Create(context: any): any
 		if type(entries) ~= "table" then
 			return
 		end
+		lastLobbyEntries = entries
+		local localEntry: any = nil
+		for _, entry in ipairs(entries) do
+			if entry.UserId == player.UserId then
+				localEntry = entry
+				break
+			end
+		end
 		if lobbyGui then
 			for index = 1, 4 do
 				local slot = lobbyGui:FindFirstChild("PlayerSlot_" .. index, true)
@@ -47318,11 +47618,15 @@ function ClientUI.Create(context: any): any
 					local nameLabel = slot:FindFirstChild("NameLabel")
 					local readyLabel = slot:FindFirstChild("ReadyLabel")
 					local entry = entries[index]
+					slot:SetAttribute("UserId", entry and entry.UserId or 0)
+					slot:SetAttribute("Ready", entry and entry.Ready == true)
 					if nameLabel and nameLabel:IsA("TextLabel") then
 						if entry then
 							keyCache[nameLabel] = nil
+							nameLabel:SetAttribute("TunnelRatsDynamic", true)
 							nameLabel.Text = entry.Name
 						else
+							nameLabel:SetAttribute("TunnelRatsDynamic", false)
 							setKey(nameLabel, "waitingPlayer")
 						end
 					end
@@ -47335,15 +47639,32 @@ function ClientUI.Create(context: any): any
 			local statusLabel = lobbyGui:FindFirstChild("StatusLabel", true)
 			if statusLabel and statusLabel:IsA("TextLabel") then
 				keyCache[statusLabel] = nil
+				statusLabel:SetAttribute("TunnelRatsDynamic", true)
 				statusLabel.Text = string.format("%s: %d/4", translated("players"), #entries)
+			end
+			local endingsLabel = lobbyGui:FindFirstChild("EndingsLabel", true)
+			if endingsLabel and endingsLabel:IsA("TextLabel") then
+				local count = tonumber(localEntry and localEntry.UnlockedEndings) or 0
+				endingsLabel:SetAttribute("TunnelRatsDynamic", true)
+				endingsLabel.Text = (translated("endingsProgress"):gsub("%d+/5", tostring(count) .. "/5"))
 			end
 		end
 		for role, roleButton in pairs(roleButtons) do
-			roleButton.BackgroundColor3 = player:GetAttribute("TunnelRatsRole") == role and OLIVE or DARK
+			local selectedRole = localEntry and localEntry.Role or player:GetAttribute("TunnelRatsRole")
+			roleButton.BackgroundColor3 = selectedRole == role and OLIVE or DARK
 		end
 		local readyButton = lobbyGui and lobbyGui:FindFirstChild("ReadyButton", true)
 		if readyButton and readyButton:IsA("TextButton") then
-			setKey(readyButton, player:GetAttribute("TunnelRatsReady") == true and "ready" or "notReady")
+			local isReady = localEntry and localEntry.Ready == true or player:GetAttribute("TunnelRatsReady") == true
+			setKey(readyButton, isReady and "ready" or "notReady")
+		end
+		local selectedMode = localEntry and localEntry.Mode or player:GetAttribute("TunnelRatsGameMode") or "Friends"
+		for _, modeName in ipairs({ "FriendsButton", "PublicButton" }) do
+			local modeButton = lobbyGui and lobbyGui:FindFirstChild(modeName, true)
+			if modeButton and modeButton:IsA("TextButton") then
+				local mode = modeName == "PublicButton" and "Public" or "Friends"
+				modeButton.BackgroundColor3 = selectedMode == mode and OLIVE or DARK
+			end
 		end
 		localizeAll()
 	end
@@ -47355,6 +47676,7 @@ function ClientUI.Create(context: any): any
 		local subtitle = hud and hud:FindFirstChild("SubtitleLabel", true)
 		if subtitle and subtitle:IsA("TextLabel") then
 			keyCache[subtitle] = nil
+			subtitle:SetAttribute("TunnelRatsDynamic", true)
 			subtitle.Text = translated(key)
 			subtitle.Visible = settings.Subtitles
 			task.delay(4, function()
@@ -47371,12 +47693,14 @@ function ClientUI.Create(context: any): any
 		local subtitle = hud and hud:FindFirstChild("SubtitleLabel", true)
 		if subtitle and subtitle:IsA("TextLabel") then
 			keyCache[subtitle] = nil
+			subtitle:SetAttribute("TunnelRatsDynamic", true)
 			subtitle.Text = value
 			subtitle.Visible = settings.Subtitles
 		end
 	end
 
-	function api.ShowEnding(endingId: number)
+	function api.ShowEnding(endingId: number, survivors: number?, elapsed: number?, unlocked: number?, refreshOnly: boolean?)
+		lastEndingArgs = { endingId, survivors, elapsed, unlocked }
 		if not endingGui then
 			endingGui = playerGui:FindFirstChild("EndingScreenUI")
 		end
@@ -47393,7 +47717,8 @@ function ClientUI.Create(context: any): any
 		local descriptionLabel = background:FindFirstChild("EndingDescription")
 		if indexLabel and indexLabel:IsA("TextLabel") then
 			keyCache[indexLabel] = nil
-			indexLabel.Text = endingId .. " / 5"
+			indexLabel:SetAttribute("TunnelRatsDynamic", true)
+			indexLabel.Text = (translated("endingIndex"):gsub("1 / 5", endingId .. " / 5"))
 		end
 		local titleKey = endingId == 1 and "extraction" or "ending" .. endingId .. "Title"
 		local descriptionKey = endingId == 1 and "endingExtractionDescription" or "ending" .. endingId .. "Description"
@@ -47402,6 +47727,58 @@ function ClientUI.Create(context: any): any
 		end
 		if descriptionLabel and descriptionLabel:IsA("TextLabel") then
 			setKey(descriptionLabel, descriptionKey)
+		end
+		local survivorLabel = background:FindFirstChild("Stat_Survivors", true)
+		if survivorLabel and survivorLabel:IsA("TextLabel") then
+			survivorLabel:SetAttribute("TunnelRatsDynamic", true)
+			survivorLabel.Text = (translated("survivors"):gsub("%d+/4", tostring(survivors or 0) .. "/4", 1))
+		end
+		local timeLabel = background:FindFirstChild("Stat_Time", true)
+		if timeLabel and timeLabel:IsA("TextLabel") then
+			local seconds = math.max(0, elapsed or 0)
+			local timeText = string.format("%02d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
+			timeLabel:SetAttribute("TunnelRatsDynamic", true)
+			timeLabel.Text = (translated("time"):gsub("%d%d:%d%d", timeText))
+		end
+		local marksLabel = background:FindFirstChild("Stat_Marks", true)
+		if marksLabel and marksLabel:IsA("TextLabel") then
+			local markCount = tonumber(Workspace:GetAttribute("TunnelRatsTotalMarks")) or 0
+			marksLabel:SetAttribute("TunnelRatsDynamic", true)
+			marksLabel.Text = (translated("marks"):gsub("%d+", tostring(markCount), 1))
+		end
+		local progressLabel = background:FindFirstChild("ProgressLabel")
+		if progressLabel and progressLabel:IsA("TextLabel") then
+			local count = unlocked or tonumber(player:GetAttribute("TunnelRatsUnlockedEndings")) or endingId
+			progressLabel:SetAttribute("TunnelRatsDynamic", true)
+			progressLabel.Text = (translated("endingsProgress"):gsub("%d+/5", tostring(count) .. "/5"))
+		end
+		local badge = background:FindFirstChild("BadgeNotice")
+		if badge then
+			local endingsData = endingGui:FindFirstChild("EndingsData")
+			local endingConfig = endingsData and endingsData:FindFirstChild("Ending_" .. tostring(endingId))
+			local badgeId = tonumber(endingConfig and endingConfig:GetAttribute("BadgeId"))
+				or tonumber(badge:GetAttribute("BadgeId")) or 0
+			badge:SetAttribute("BadgeId", badgeId)
+			badge:SetAttribute("TunnelRatsDynamic", true)
+			local badgeLabel = badge:FindFirstChild("BadgeLabel", true)
+			if badgeLabel and badgeLabel:IsA("TextLabel") then
+				badgeLabel:SetAttribute("TunnelRatsDynamic", true)
+			end
+			if not refreshOnly then
+				badge.Visible = false
+				badge:SetAttribute("TunnelRatsBadgeAwarded", false)
+				if badgeId > 0 then
+					badgeRequest:FireServer(endingId)
+				else
+					badge.Visible = true
+					if badgeLabel and badgeLabel:IsA("TextLabel") then
+						badgeLabel.Text = Shared.Translate("badgeUnavailable", language)
+					end
+				end
+			elseif badge.Visible and badgeLabel and badgeLabel:IsA("TextLabel") then
+				local awarded = badge:GetAttribute("TunnelRatsBadgeAwarded") == true
+				badgeLabel.Text = Shared.Translate(awarded and "badge" or "badgeUnavailable", language)
+			end
 		end
 		localizeAll()
 	end
@@ -48810,7 +49187,7 @@ return ClientUI
 				</Item>
 			</Item>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000001228">
+		<Item class="ModuleScript" referent="RBX0000000000000000000000000000122B">
 			<Properties>
 				<string name="Name">TunnelRatsGameplay</string>
 				<ProtectedString name="Source"><![CDATA[--!strict
@@ -48821,6 +49198,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
 local PathfindingService = game:GetService("PathfindingService")
 local TweenService = game:GetService("TweenService")
 
@@ -48829,6 +49207,7 @@ local Game = {}
 
 local gameEvent: RemoteEvent
 local shootRemote: RemoteEvent
+local onEnding: ((Player, number) -> ())? = nil
 local enemiesFolder: Folder
 local started = false
 local enemySerial = 0
@@ -48841,6 +49220,27 @@ local scareCooldown: { [string]: number } = {}
 local spawnedEnemies: { Model } = {}
 local shootConnected = false
 local terrainApplied = false
+local collectedNotes: { [number]: boolean } = {}
+local c4Deadline = 0
+local c4Planter: Player? = nil
+local extractionDeadline = 0
+local helicopterArrived = false
+local helicopterHome: CFrame? = nil
+local helicopterHiddenPivot: CFrame? = nil
+local falseExitPending = false
+local pickupHomes: { [Model]: CFrame } = {}
+local pickupCollision: { [Model]: { [BasePart]: boolean } } = {}
+local trapLidHomes: { [BasePart]: CFrame } = {}
+local cursedHeart: Model? = nil
+local cursedHeartHome: CFrame? = nil
+local cursedHeartDestroyed = false
+local hatchHome: CFrame? = nil
+local escapeDoorCollision: { [BasePart]: boolean } = {}
+local promptEnabled: { [ProximityPrompt]: boolean } = {}
+local scareEnabled: { [BasePart]: boolean } = {}
+local noteReadStates: { [Model]: { Read: any } } = {}
+local lifecycleSerial = 0
+local worldTweens: { [Instance]: any } = {}
 
 local function isPlaying(): boolean
 	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
@@ -48857,6 +49257,117 @@ local function ensureFolder(parent: Instance, name: string): Folder
 	return folder
 end
 
+local function entranceHatch(): BasePart?
+	local surface = Workspace:FindFirstChild("Map_Surface")
+	local entrance = surface and surface:FindFirstChild("TunnelEntrance")
+	local lid = entrance and entrance:FindFirstChild("HatchLid")
+	return lid and lid:IsA("BasePart") and lid or nil
+end
+
+local function captureCursedHeart(model: Model)
+	if cursedHeart ~= model then
+		cursedHeart = model
+		cursedHeartHome = nil
+		cursedHeartDestroyed = model:GetAttribute("Destroyed") == true
+	end
+	if cursedHeartHome == nil then
+		local ok, pivot = pcall(function()
+			return model:GetPivot()
+		end)
+		if ok then
+			cursedHeartHome = pivot
+		end
+	end
+end
+
+local function pivotModel(model: Model, pivot: CFrame): boolean
+	local ok, pivotError = pcall(function()
+		if model.PrimaryPart == nil then
+			model.PrimaryPart = model:FindFirstChildOfClass("BasePart")
+		end
+		model:PivotTo(pivot)
+	end)
+	if not ok then
+		warn("[TunnelRats] Could not move model " .. model.Name .. ": " .. tostring(pivotError))
+	end
+	return ok
+end
+
+local function captureWorldState()
+	for _, descendant in ipairs(Workspace:GetDescendants()) do
+		if descendant:IsA("Model") and CollectionService:HasTag(descendant, "CursedHeart") then
+			captureCursedHeart(descendant)
+		end
+		if descendant:IsA("ProximityPrompt") and promptEnabled[descendant] == nil then
+			promptEnabled[descendant] = descendant.Enabled
+		elseif descendant:IsA("BasePart") then
+			if CollectionService:HasTag(descendant, "ScareTrigger") and scareEnabled[descendant] == nil then
+				scareEnabled[descendant] = descendant:GetAttribute("Enabled") ~= false
+			end
+			if descendant:GetAttribute("OpensOnC4") == true or descendant.Name:match("^C4EscapeDoor_Plank") then
+				if escapeDoorCollision[descendant] == nil then
+					escapeDoorCollision[descendant] = descendant.CanCollide
+				end
+			end
+		elseif descendant:IsA("Model") and tonumber(descendant:GetAttribute("NoteIndex")) ~= nil then
+			if noteReadStates[descendant] == nil then
+				noteReadStates[descendant] = { Read = descendant:GetAttribute("Read") }
+			end
+		end
+	end
+	local hatch = entranceHatch()
+	if hatch and hatchHome == nil then
+		hatchHome = hatch.CFrame
+	end
+end
+
+local function setEscapeDoors(open: boolean)
+	for _, descendant in ipairs(Workspace:GetDescendants()) do
+		if descendant:IsA("BasePart") and (descendant:GetAttribute("OpensOnC4") == true or descendant.Name:match("^C4EscapeDoor_Plank")) then
+			if escapeDoorCollision[descendant] == nil then
+				escapeDoorCollision[descendant] = descendant.CanCollide
+			end
+			descendant.CanCollide = not open
+		end
+	end
+end
+
+local function playWorldTween(instance: Instance, tween: any)
+	local previous = worldTweens[instance]
+	if previous then
+		pcall(function()
+			previous:Cancel()
+		end)
+	end
+	worldTweens[instance] = tween
+	tween.Completed:Connect(function()
+		if worldTweens[instance] == tween then
+			worldTweens[instance] = nil
+		end
+	end)
+	tween:Play()
+end
+
+local function setHelicopterHidden(helicopter: Model)
+	if helicopterHome == nil then
+		local ok, pivot = pcall(function()
+			return helicopter:GetPivot()
+		end)
+		if ok then
+			helicopterHome = pivot
+		end
+	end
+	if helicopterHiddenPivot == nil and helicopterHome then
+		-- Keep the authored orientation, but move the whole model below the
+		-- playable map.  This pivot is also used after every lobby reset.
+		helicopterHiddenPivot = helicopterHome * CFrame.new(0, -100, 0)
+	end
+	if helicopterHiddenPivot then
+		helicopter:PivotTo(helicopterHiddenPivot)
+	end
+	helicopter:SetAttribute("State", "Hidden")
+end
+
 local function playerFromHit(hit: BasePart): Player?
 	local model = hit:FindFirstAncestorOfClass("Model")
 	return model and Players:GetPlayerFromCharacter(model) or nil
@@ -48870,6 +49381,74 @@ end
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
 	return character and character:FindFirstChildOfClass("Humanoid") or nil
+end
+
+local function findTool(player: Player, name: string): Tool?
+	local character = player.Character
+	if character then
+		local equipped = character:FindFirstChild(name)
+		if equipped and equipped:IsA("Tool") then
+			return equipped
+		end
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = backpack and backpack:FindFirstChild(name)
+	if tool and tool:IsA("Tool") then
+		return tool
+	end
+	return nil
+end
+
+local function giveTool(player: Player, name: string)
+	if name == "OldPaperMap" and player:GetAttribute("HasOldMap") ~= true then
+		return
+	end
+	if findTool(player, name) then
+		return
+	end
+	local template = ReplicatedStorage:FindFirstChild("Assets")
+		and ReplicatedStorage:FindFirstChild("Assets"):FindFirstChild("Tools")
+		and ReplicatedStorage:FindFirstChild("Assets"):FindFirstChild("Tools"):FindFirstChild(name)
+	if not template or not template:IsA("Tool") then
+		return
+	end
+	task.spawn(function()
+		local backpack = player:FindFirstChildOfClass("Backpack") or player:WaitForChild("Backpack", 5)
+		if not backpack or findTool(player, name) then
+			return
+		end
+		if name == "OldPaperMap" and player:GetAttribute("HasOldMap") ~= true then
+			return
+		end
+		local tool = template:Clone()
+		tool.Name = name
+		tool.CanBeDropped = false
+		tool.RequiresHandle = false
+		tool:SetAttribute("TunnelRatsGear", name)
+		tool.Parent = backpack
+	end)
+end
+
+local function setTeamAttribute(key: string, value: any)
+	Workspace:SetAttribute("TunnelRatsTeam_" .. key, value)
+	for _, player in ipairs(Players:GetPlayers()) do
+		player:SetAttribute(key, value)
+	end
+	if gameEvent then
+		gameEvent:FireAllClients("InventoryChanged", key, value)
+	end
+end
+
+local function syncNotes()
+	local count = 0
+	for index = 1, 3 do
+		local owned = collectedNotes[index] == true
+		if owned then
+			count += 1
+		end
+		setTeamAttribute("RitualNote_" .. index, owned)
+	end
+	setTeamAttribute("RitualNotes", count)
 end
 
 local function nearestPlayer(position: Vector3, maxDistance: number): (Player?, BasePart?, number)
@@ -48915,13 +49494,17 @@ local function disablePromptsUnder(model: Model)
 end
 
 local function animateTrapLid(model: Model, opening: boolean)
-	local lid = model:FindFirstChild("Lid", true) or model:FindFirstChild("TrapLid", true)
+	local lid = model:FindFirstChild("Lid", true) or model:FindFirstChild("TrapLid", true) or model:FindFirstChild("HatchLid", true)
 	if lid and lid:IsA("BasePart") then
-		local offset = opening and Vector3.new(0, 2.5, 0) or Vector3.zero
+		if trapLidHomes[lid] == nil then
+			trapLidHomes[lid] = lid.CFrame
+		end
+		local home = trapLidHomes[lid]
+		local target = opening and (home + Vector3.new(0, 2.5, 0)) or home
 		local tween = TweenService:Create(lid, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			CFrame = lid.CFrame + offset,
+			CFrame = target,
 		})
-		tween:Play()
+		playWorldTween(lid, tween)
 	end
 end
 
@@ -49084,6 +49667,9 @@ local function spawnEnemyAt(spawn: BasePart, forcedType: string?): Model?
 	model.Parent = ensureFolder(Workspace, "Enemies")
 	model:PivotTo(spawn.CFrame * CFrame.new(0, 3, 0))
 	model:SetAttribute("TunnelRatsEnemy", true)
+	-- The authored Animation IDs are empty in this template. Default R6
+	-- locomotion is the explicit fallback; no empty animation is played.
+	model:SetAttribute("TunnelRatsAnimationFallback", "DefaultR6Locomotion")
 	model:SetAttribute("EnemyType", templateName)
 	model:SetAttribute("EnemyId", enemySerial)
 	table.insert(spawnedEnemies, model)
@@ -49211,12 +49797,14 @@ local function onTrapTouch(trigger: BasePart, hit: BasePart)
 			end
 		end
 	elseif trapType == "SpiderHole" then
+		model:SetAttribute("Armed", false)
 		animateTrapLid(model, true)
 		local ambush = model:FindFirstChild("AmbushSpawn", true)
 		if ambush and ambush:IsA("BasePart") then
 			spawnEnemyAt(ambush, "NPC_Vietcong")
 		end
 	elseif trapType == "PunjiPit" then
+		model:SetAttribute("Armed", false)
 		animateTrapLid(model, true)
 	end
 	if gameEvent then
@@ -49240,14 +49828,31 @@ local function triggerScare(trigger: BasePart, player: Player)
 	if not isPlaying() or trigger:GetAttribute("Enabled") == false then
 		return
 	end
+	local oxygenThreshold = tonumber(trigger:GetAttribute("OxygenThreshold"))
+	if oxygenThreshold then
+		local oxygen = (tonumber(player:GetAttribute("TunnelRatsOxygen")) or 100) / 100
+		if oxygen > oxygenThreshold then
+			return
+		end
+	end
 	local key = trigger.Name .. ":" .. player.UserId
 	local cooldown = tonumber(trigger:GetAttribute("Cooldown")) or 0
 	if os.clock() - (scareCooldown[key] or 0) < cooldown then
 		return
 	end
+	if trigger:GetAttribute("OneShot") == true then
+		trigger:SetAttribute("Enabled", false)
+	end
 	scareCooldown[key] = os.clock()
 	local id = tonumber(trigger:GetAttribute("ScareId")) or 1
-	local soundName = trigger:GetAttribute("Sound") or ""
+	local defaultSounds = {
+		[1] = "Scare_1_MonsterJumpscare",
+		[2] = "Scare_2_Hallucination",
+		[3] = "Scare_3_VietcongAmbush",
+		[4] = "Scare_4_UnderwaterGhost",
+		[5] = "Scare_5_LightsFlicker",
+	}
+	local soundName = trigger:GetAttribute("Sound") or defaultSounds[id] or ""
 	local scareType = trigger:GetAttribute("ScareType") or "Scare"
 	if gameEvent then
 		gameEvent:FireClient(player, "Scare", id, soundName, scareType)
@@ -49290,10 +49895,38 @@ local function finishEnding(player: Player, endingId: number)
 		return
 	end
 	endingActive = true
+	c4Deadline = 0
+	extractionDeadline = 0
+	Workspace:SetAttribute("TunnelRatsC4Remaining", 0)
+	Workspace:SetAttribute("TunnelRatsExtractionRemaining", 0)
 	Workspace:SetAttribute("TunnelRatsLastEnding", endingId)
+	Workspace:SetAttribute("TunnelRatsLastEndingPlayer", player.UserId)
 	Workspace:SetAttribute("TunnelRatsGameState", "Ending")
+	local survivors = 0
+	if endingId ~= 4 and endingId ~= 5 then
+		for _, teammate in ipairs(Players:GetPlayers()) do
+			local humanoid = humanoidOf(teammate)
+			if humanoid and humanoid.Health > 0 then
+				survivors += 1
+			end
+		end
+	elseif endingId == 4 then
+		survivors = 1
+	end
+	local startedAt = tonumber(Workspace:GetAttribute("TunnelRatsMatchStartedAt")) or os.clock()
+	local elapsed = os.clock() - startedAt
+	Workspace:SetAttribute("TunnelRatsLastSurvivors", survivors)
+	Workspace:SetAttribute("TunnelRatsLastElapsed", elapsed)
+	if onEnding then
+		local callbackOk, callbackError = pcall(onEnding, player, endingId)
+		if not callbackOk then
+			warn("[TunnelRats] Ending progress callback failed: " .. tostring(callbackError))
+		end
+	end
+	local unlocked = player:GetAttribute("TunnelRatsUnlockedEndings") or 0
+	Workspace:SetAttribute("TunnelRatsLastUnlocked", unlocked)
 	if gameEvent then
-		gameEvent:FireAllClients("Ending", endingId, player.UserId)
+		gameEvent:FireAllClients("Ending", endingId, player.UserId, survivors, elapsed, unlocked)
 	end
 end
 
@@ -49301,13 +49934,46 @@ local function attemptEnding(player: Player, endingId: number)
 	if not isPlaying() then
 		return
 	end
-	if endingId == 1 and not player:GetAttribute("Intel_Documents") and not player:GetAttribute("ExtractionCalled") then
-		if gameEvent then
-			gameEvent:FireClient(player, "Message", "documentsRequired")
-		end
+	if endingId == 2 and player:GetAttribute("C4Planted") == true then
+		finishEnding(player, 2)
 		return
 	end
+	if endingId == 1 then
+		if not player:GetAttribute("Intel_Documents") and not player:GetAttribute("Documents") then
+			gameEvent:FireClient(player, "Message", "documentsRequired")
+			return
+		end
+		if not helicopterArrived then
+			gameEvent:FireClient(player, "Message", "extractionRequired")
+			return
+		end
+	end
 	finishEnding(player, endingId)
+end
+
+local function triggerFalseExit(player: Player)
+	if falseExitPending or not isPlaying() or endingActive then
+		return
+	end
+	falseExitPending = true
+	local scheduledLifecycle = lifecycleSerial
+	if gameEvent then
+		gameEvent:FireAllClients("Ending5Ambush")
+	end
+	for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
+		if spawn:IsA("BasePart") and spawn:GetAttribute("EndingLink") == 5 then
+			spawnEnemyAt(spawn)
+		end
+	end
+	task.delay(2.5, function()
+		if scheduledLifecycle ~= lifecycleSerial then
+			return
+		end
+		falseExitPending = false
+		if isPlaying() and not endingActive then
+			finishEnding(player, 5)
+		end
+	end)
 end
 
 local function setupExits()
@@ -49317,7 +49983,22 @@ local function setupExits()
 			trigger.Touched:Connect(function(hit)
 				local player = playerFromHit(hit)
 				if player then
-					attemptEnding(player, trigger:GetAttribute("ExitType") == "False" and 5 or 1)
+					if trigger:GetAttribute("ExitType") == "False" then
+						triggerFalseExit(player)
+					else
+						attemptEnding(player, 1)
+					end
+				end
+			end)
+		end
+	end
+	for _, trigger in ipairs(CollectionService:GetTagged("HeliBoardZone")) do
+		if trigger:IsA("BasePart") and not trigger:GetAttribute("TunnelRatsBoardConnected") then
+			trigger:SetAttribute("TunnelRatsBoardConnected", true)
+			trigger.Touched:Connect(function(hit)
+				local player = playerFromHit(hit)
+				if player and helicopterArrived then
+					attemptEnding(player, 1)
 				end
 			end)
 		end
@@ -49329,6 +50010,32 @@ local function interactionKey(action: any): string
 		return ""
 	end
 	return Shared.KeyForPrompt(action) or action
+end
+
+local function consumeInteraction(prompt: ProximityPrompt, model: Model?, removeModel: boolean?)
+	prompt.Enabled = false
+	if removeModel and model and model.Parent then
+		if pickupHomes[model] == nil then
+			local ok, pivot = pcall(function()
+				return model:GetPivot()
+			end)
+			if ok then
+				pickupHomes[model] = pivot
+			end
+			local collision: { [BasePart]: boolean } = {}
+			for _, descendant in ipairs(model:GetDescendants()) do
+				if descendant:IsA("BasePart") then
+					collision[descendant] = descendant.CanCollide
+					descendant.CanCollide = false
+				end
+			end
+			pickupCollision[model] = collision
+		end
+		model:SetAttribute("Collected", true)
+		if pickupHomes[model] then
+			model:PivotTo(CFrame.new(0, -1000, 0))
+		end
+	end
 end
 
 local function onInteraction(prompt: ProximityPrompt, player: Player)
@@ -49346,34 +50053,82 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 	end
 	local model = prompt:FindFirstAncestorOfClass("Model")
 	if key == "openHatch" then
+		setTeamAttribute("HatchOpen", true)
+		local lid = entranceHatch()
+			if lid then
+				lid:SetAttribute("IsOpen", true)
+				if hatchHome == nil then
+					hatchHome = lid.CFrame
+				end
+				local tween = TweenService:Create(lid, TweenInfo.new(0.9), { CFrame = hatchHome * CFrame.Angles(0, 0, math.rad(-105)) })
+				playWorldTween(lid, tween)
+			end
 		local root = rootOf(player)
 		if root then
 			root.CFrame = CFrame.new(30, -25, 0)
 		end
-		player:SetAttribute("HatchOpen", true)
+	elseif key == "takeMap" then
+		setTeamAttribute("HasOldMap", true)
+		for _, teammate in ipairs(Players:GetPlayers()) do
+			giveTool(teammate, "OldPaperMap")
+		end
+		consumeInteraction(prompt, model, true)
 	elseif key == "takeDocuments" then
-		player:SetAttribute("Intel_Documents", true)
-		player:SetAttribute("Documents", true)
-		prompt.Enabled = false
+		setTeamAttribute("Intel_Documents", true)
+		setTeamAttribute("Documents", true)
+		consumeInteraction(prompt, model, true)
 	elseif key == "takeC4" then
-		player:SetAttribute("HasC4", true)
-		prompt.Enabled = false
+		setTeamAttribute("HasC4", true)
+		consumeInteraction(prompt, model, true)
 	elseif key == "readNote" then
-		local notes = math.min(3, (tonumber(player:GetAttribute("RitualNotes")) or 0) + 1)
-		player:SetAttribute("RitualNotes", notes)
-		prompt.Enabled = false
+		local noteIndex = model and tonumber(model:GetAttribute("NoteIndex")) or 0
+		if noteIndex < 1 or noteIndex > 3 then
+			return
+		end
+		if not collectedNotes[noteIndex] then
+			collectedNotes[noteIndex] = true
+			syncNotes()
+			if gameEvent then
+				gameEvent:FireAllClients("NoteRead", model:GetAttribute("NoteText") or "", noteIndex)
+			end
+		end
+		if model then
+			model:SetAttribute("Read", true)
+		end
+		consumeInteraction(prompt, model, false)
 	elseif key == "takeAmmo" then
-		player:SetAttribute("AmmoBonus", (tonumber(player:GetAttribute("AmmoBonus")) or 0) + 14)
-		prompt.Enabled = false
+		local pistol = findTool(player, "Pistol")
+		if pistol == nil then
+			return
+		end
+		local current = tonumber(pistol:GetAttribute("Ammo")) or 0
+		local maximum = tonumber(pistol:GetAttribute("MaxAmmo")) or 7
+		if current >= maximum then
+			gameEvent:FireClient(player, "Message", "ammoFull")
+			return
+		end
+		local amount = model and tonumber(model:GetAttribute("Amount")) or 2
+		local updatedAmmo = math.min(maximum, current + amount)
+		pistol:SetAttribute("Ammo", updatedAmmo)
+		player:SetAttribute("TunnelRatsAmmo", updatedAmmo)
+		player:SetAttribute("AmmoBonus", 0)
+		consumeInteraction(prompt, model, true)
 	elseif key == "takeBattery" then
-		player:SetAttribute("BatteryBonus", (tonumber(player:GetAttribute("BatteryBonus")) or 0) + 50)
-		prompt.Enabled = false
+		local currentBattery = tonumber(player:GetAttribute("TunnelRatsBattery")) or 100
+		if currentBattery >= 100 then
+			gameEvent:FireClient(player, "Message", "batteryFull")
+			return
+		end
+		local charge = model and tonumber(model:GetAttribute("Charge")) or 35
+		player:SetAttribute("BatteryBonus", (tonumber(player:GetAttribute("BatteryBonus")) or 0) + charge)
+		consumeInteraction(prompt, model, true)
 	elseif key == "takeMedkit" then
 		local humanoid = humanoidOf(player)
-		if humanoid then
-			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 50)
+		if humanoid == nil or humanoid.Health >= humanoid.MaxHealth then
+			return
 		end
-		prompt.Enabled = false
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 50)
+		consumeInteraction(prompt, model, true)
 	elseif key == "defuse" and model then
 		model:SetAttribute("Armed", false)
 		model:SetAttribute("Defused", true)
@@ -49383,38 +50138,60 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 			local otherRoot = rootOf(other)
 			local root = rootOf(player)
 			local humanoid = humanoidOf(other)
-			if otherRoot and root and humanoid and (otherRoot.Position - root.Position).Magnitude <= 12 and humanoid.Health < humanoid.MaxHealth then
-				humanoid.Health = math.min(humanoid.MaxHealth, 50)
+				if otherRoot and root and humanoid and (otherRoot.Position - root.Position).Magnitude <= 12 and humanoid.Health < humanoid.MaxHealth then
+					humanoid.Health = math.min(humanoid.MaxHealth, math.max(humanoid.Health, 50))
+					gameEvent:FireClient(other, "Healed", humanoid.Health)
 				break
 			end
 		end
+	elseif key == "listenRadio" then
+		gameEvent:FireClient(player, "RadioPlayed", "Amb_Whisper")
 	elseif key == "callExtraction" then
-		if player:GetAttribute("Intel_Documents") then
-			player:SetAttribute("ExtractionCalled", true)
-			prompt.Enabled = false
-			task.delay(30, function()
-				finishEnding(player, 1)
-			end)
-		else
-			if gameEvent then
-				gameEvent:FireClient(player, "Message", "documentsRequired")
-			end
+		if not player:GetAttribute("Intel_Documents") and not player:GetAttribute("Documents") then
+			gameEvent:FireClient(player, "Message", "documentsRequired")
+			return
 		end
+		if extractionDeadline > 0 or helicopterArrived then
+			return
+		end
+		setTeamAttribute("ExtractionCalled", true)
+		extractionDeadline = os.clock() + 30
+		helicopterArrived = false
+		Workspace:SetAttribute("TunnelRatsExtractionRemaining", 30)
+		Workspace:SetAttribute("TunnelRatsHelicopterArrived", false)
+		local helicopter = Workspace:FindFirstChild("Helicopter_UH1", true)
+		if helicopter and helicopter:IsA("Model") and helicopterHome then
+			setHelicopterHidden(helicopter)
+			helicopter:SetAttribute("State", "Incoming")
+		end
+		consumeInteraction(prompt, model, false)
+		gameEvent:FireAllClients("ExtractionCalled", 30)
 	elseif key == "leaveImmediately" then
+		if not helicopterArrived then
+			gameEvent:FireClient(player, "Message", "extractionRequired")
+			return
+		end
 		finishEnding(player, 4)
 	elseif key == "plantC4" then
-		if player:GetAttribute("HasC4") or player:GetAttribute("TunnelRatsRole") == "Demolitions" then
-			player:SetAttribute("C4Planted", true)
-			prompt.Enabled = false
-			for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
-				if spawn:GetAttribute("OnlyAfterC4") then
-					spawnEnemyAt(spawn)
-				end
-			end
-			task.delay(45, function()
-				finishEnding(player, 2)
-			end)
+		if c4Deadline > 0 then
+			return
 		end
+		if not player:GetAttribute("HasC4") and player:GetAttribute("TunnelRatsRole") ~= "Demolitions" then
+			gameEvent:FireClient(player, "Message", "c4Required")
+			return
+		end
+		setTeamAttribute("C4Planted", true)
+		c4Planter = player
+		c4Deadline = os.clock() + 45
+		Workspace:SetAttribute("TunnelRatsC4Remaining", 45)
+		consumeInteraction(prompt, model, false)
+		setEscapeDoors(true)
+		for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
+			if spawn:GetAttribute("OnlyAfterC4") then
+				spawnEnemyAt(spawn)
+			end
+		end
+		gameEvent:FireAllClients("C4Planted", 45)
 	elseif isModeInteraction then
 		player:SetAttribute("TunnelRatsGameMode", key == "selectPublic" and "Public" or "Friends")
 	end
@@ -49504,6 +50281,7 @@ function Game.Shoot(player: Player, origin: any, direction: any)
 	end
 	lastShot[player.UserId] = now
 	tool:SetAttribute("Ammo", ammo - 1)
+	player:SetAttribute("TunnelRatsAmmo", ammo - 1)
 	local unitDirection = direction.Unit
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -49523,7 +50301,10 @@ function Game.Shoot(player: Player, origin: any, direction: any)
 			end
 		elseif model and CollectionService:HasTag(model, "CursedHeart") then
 			if (tonumber(player:GetAttribute("RitualNotes")) or 0) >= 3 then
-				model:Destroy()
+				captureCursedHeart(model)
+				model:SetAttribute("Destroyed", true)
+				disablePromptsUnder(model)
+				pivotModel(model, CFrame.new(0, -1000, 0))
 				finishEnding(player, 3)
 			elseif gameEvent then
 				gameEvent:FireClient(player, "Message", "notesRequired")
@@ -49538,7 +50319,8 @@ end
 local function spawnInitialEnemies()
 	local monsterSpawned = false
 	for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
-		if spawn:IsA("BasePart") and not spawn:GetAttribute("OnlyAfterC4") then
+		if spawn:IsA("BasePart") and not spawn:GetAttribute("OnlyAfterC4")
+			and spawn:GetAttribute("Ambush") ~= true and spawn:GetAttribute("Active") ~= false then
 			local enemyType = spawn:GetAttribute("EnemyType") or "NPC_Vietcong"
 			if enemyType == "Monster_TunnelHorror" then
 				if not monsterSpawned then
@@ -49551,6 +50333,68 @@ local function spawnInitialEnemies()
 		end
 	end
 end
+
+local timerPush = 0
+
+local function setupHelicopter()
+	local helicopter = Workspace:FindFirstChild("Helicopter_UH1", true)
+	if helicopter and helicopter:IsA("Model") then
+		setHelicopterHidden(helicopter)
+	end
+	helicopterArrived = false
+	Workspace:SetAttribute("TunnelRatsHelicopterArrived", false)
+end
+
+local function updateTimers()
+	if not started or not isPlaying() then
+		return
+	end
+	local now = os.clock()
+	if c4Deadline > 0 then
+		local remaining = math.max(0, c4Deadline - now)
+		Workspace:SetAttribute("TunnelRatsC4Remaining", remaining)
+		if remaining <= 0 then
+			c4Deadline = 0
+			Workspace:SetAttribute("TunnelRatsC4Remaining", 0)
+			gameEvent:FireAllClients("C4Exploded")
+			local planter = c4Planter
+			c4Planter = nil
+			if planter then
+				finishEnding(planter, 2)
+			end
+		end
+	end
+	if endingActive then
+		return
+	end
+	if extractionDeadline > 0 then
+		local remaining = math.max(0, extractionDeadline - now)
+		Workspace:SetAttribute("TunnelRatsExtractionRemaining", remaining)
+		if remaining <= 0 then
+			extractionDeadline = 0
+			helicopterArrived = true
+			Workspace:SetAttribute("TunnelRatsExtractionRemaining", 0)
+			Workspace:SetAttribute("TunnelRatsHelicopterArrived", true)
+			local helicopter = Workspace:FindFirstChild("Helicopter_UH1", true)
+			if helicopter and helicopter:IsA("Model") and helicopterHome then
+				helicopter:PivotTo(helicopterHome)
+				helicopter:SetAttribute("State", "Landed")
+			end
+			gameEvent:FireAllClients("HelicopterArrived")
+		end
+	end
+	if now - timerPush >= 0.1 then
+		timerPush = now
+		if c4Deadline > 0 then
+			Workspace:SetAttribute("TunnelRatsC4Remaining", math.max(0, c4Deadline - now))
+		end
+		if extractionDeadline > 0 then
+			Workspace:SetAttribute("TunnelRatsExtractionRemaining", math.max(0, extractionDeadline - now))
+		end
+	end
+end
+
+RunService.Heartbeat:Connect(updateTimers)
 
 local function applyTerrainOperations()
 	if terrainApplied then
@@ -49579,11 +50423,18 @@ function Game.Start(remotes: any)
 		error("Gameplay.Start requires the server remotes table")
 	end
 	started = true
+	lifecycleSerial += 1
+	Workspace:SetAttribute("TunnelRatsC4Remaining", 0)
+	Workspace:SetAttribute("TunnelRatsExtractionRemaining", 0)
+	Workspace:SetAttribute("TunnelRatsHelicopterArrived", false)
 	gameEvent = remotes.GameEvent
 	shootRemote = remotes.Shoot
+	onEnding = type(remotes.OnEnding) == "function" and remotes.OnEnding or nil
 	local ok, startError = pcall(function()
+		captureWorldState()
 		proceduralizeMap()
 		applyTerrainOperations()
+		setupHelicopter()
 		setupTraps()
 		setupScares()
 		setupExits()
@@ -49599,12 +50450,22 @@ function Game.Start(remotes: any)
 		shootRemote.OnServerEvent:Connect(Game.Shoot)
 	end
 	Workspace:SetAttribute("TunnelRatsGameplayReady", true)
-	print("[TunnelRats] Gameplay started: 3 sectors, 8 traps, 5 scare triggers, 5 endings")
+	local trapCount = tonumber(Workspace:GetAttribute("TunnelRatsTrapCount")) or 0
+	print("[TunnelRats] Gameplay started: 3 sectors, " .. trapCount .. " traps, 5 scare triggers, 5 endings")
 end
 
 function Game.Reset()
+	lifecycleSerial += 1
 	endingActive = false
 	started = false
+	c4Deadline = 0
+	extractionDeadline = 0
+	c4Planter = nil
+	helicopterArrived = false
+	falseExitPending = false
+	onEnding = nil
+	collectedNotes = {}
+	timerPush = 0
 	for _, model in ipairs(spawnedEnemies) do
 		if model.Parent then
 			model:Destroy()
@@ -49616,19 +50477,101 @@ function Game.Reset()
 	lastEnemyShot = {}
 	trapCooldown = {}
 	scareCooldown = {}
+	for model, pivot in pairs(pickupHomes) do
+		if model.Parent then
+			model:PivotTo(pivot)
+			model:SetAttribute("Collected", nil)
+		end
+	end
+	for model, collision in pairs(pickupCollision) do
+		for part, canCollide in pairs(collision) do
+			if part.Parent then
+				part.CanCollide = canCollide
+			end
+		end
+	end
+	pickupHomes = {}
+	pickupCollision = {}
 	for _, model in ipairs(CollectionService:GetTagged("Trap")) do
 		if model:IsA("Model") then
 			model:SetAttribute("Armed", true)
 			model:SetAttribute("Defused", false)
 		end
 	end
-	-- Pickups and trap prompts are disabled during a match. Re-enable the
-	-- authored prompts so a second match starts with the same available items.
-	for _, descendant in ipairs(Workspace:GetDescendants()) do
-		if descendant:IsA("ProximityPrompt") then
-			descendant.Enabled = true
+	for prompt, enabled in pairs(promptEnabled) do
+		if prompt.Parent then
+			prompt.Enabled = enabled
 		end
 	end
+	promptEnabled = {}
+	for trigger, enabled in pairs(scareEnabled) do
+		if trigger.Parent then
+			trigger:SetAttribute("Enabled", enabled)
+		end
+	end
+	scareEnabled = {}
+	for model, state in pairs(noteReadStates) do
+		if model.Parent then
+			model:SetAttribute("Read", state.Read)
+		end
+	end
+	noteReadStates = {}
+	for _instance, tween in pairs(worldTweens) do
+		pcall(function()
+			tween:Cancel()
+		end)
+	end
+	worldTweens = {}
+	for lid, home in pairs(trapLidHomes) do
+		if lid.Parent then
+			lid.CFrame = home
+		end
+	end
+	trapLidHomes = {}
+	if cursedHeart and cursedHeart.Parent then
+		if cursedHeartHome then
+			pivotModel(cursedHeart, cursedHeartHome)
+		end
+		cursedHeart:SetAttribute("Destroyed", cursedHeartDestroyed)
+	end
+	cursedHeart = nil
+	cursedHeartHome = nil
+	cursedHeartDestroyed = false
+	for part, canCollide in pairs(escapeDoorCollision) do
+		if part.Parent then
+			part.CanCollide = canCollide
+		end
+	end
+	escapeDoorCollision = {}
+	local lid = entranceHatch()
+	if lid then
+		lid.CFrame = hatchHome or CFrame.new(31.4, 0.8, 0)
+		lid:SetAttribute("IsOpen", false)
+	end
+	local helicopter = Workspace:FindFirstChild("Helicopter_UH1", true)
+	if helicopter and helicopter:IsA("Model") then
+		setHelicopterHidden(helicopter)
+	end
+	for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap", "RitualNotes", "RitualNote_1", "RitualNote_2", "RitualNote_3" }) do
+		Workspace:SetAttribute("TunnelRatsTeam_" .. key, nil)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap" }) do
+			player:SetAttribute(key, nil)
+		end
+		player:SetAttribute("RitualNotes", 0)
+		for noteIndex = 1, 3 do
+			player:SetAttribute("RitualNote_" .. noteIndex, nil)
+		end
+	end
+	Workspace:SetAttribute("TunnelRatsC4Remaining", 0)
+	Workspace:SetAttribute("TunnelRatsExtractionRemaining", 0)
+	Workspace:SetAttribute("TunnelRatsHelicopterArrived", false)
+	Workspace:SetAttribute("TunnelRatsLastEnding", nil)
+	Workspace:SetAttribute("TunnelRatsLastEndingPlayer", nil)
+	Workspace:SetAttribute("TunnelRatsLastSurvivors", nil)
+	Workspace:SetAttribute("TunnelRatsLastElapsed", nil)
+	Workspace:SetAttribute("TunnelRatsLastUnlocked", nil)
 	Workspace:SetAttribute("TunnelRatsGameplayReady", false)
 end
 
@@ -49638,14 +50581,14 @@ return Game
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="Configuration" referent="RBX00000000000000000000000000001229">
+		<Item class="Configuration" referent="RBX0000000000000000000000000000122C">
 			<Properties>
 				<string name="Name">TunnelRatsRuntimeManifest</string>
-				<BinaryString name="AttributesSerialize">CAAAAAsAAABFbmRpbmdDb3VudAQFAAAACQAAAExhbmd1YWdlcwIRAAAAZW4scnUsZXMsZnIsZGUscHQKAAAAU2NhcmVDb3VudAQFAAAACwAAAFNlY3RvckNvdW50BAMAAAANAAAAU291cmNlQXJjaGl2ZQIhAAAAcm9ibG94LXR1bm5lbC1ob3Jyb3ItdGVtcGxhdGUuemlwBQAAAFN0YWdlAikAAABTZXR0aW5nc0xvY2FsaXphdGlvbkFuZFBsYXlhYmxlRm91bmRhdGlvbgkAAABUcmFwQ291bnQECAAAAAcAAABWZXJzaW9uAgUAAAAxLjEuMA==</BinaryString>
+				<BinaryString name="AttributesSerialize">DAAAABEAAABBbmltYXRpb25GYWxsYmFjawI6AAAAUjYgTW90b3I2RCBwcm9uZSBwb3NlOyBlbXB0eSBBbmltYXRpb24gSURzIGFyZSBub3QgcGxheWVkLg0AAABBdWRpb0ZhbGxiYWNrAksAAABOYW1lZCB0ZW1wbGF0ZSBzb3VuZHMgaGF2ZSBlbXB0eSBJRHM7IGNsaWVudCBjYXB0aW9ucy92aXN1YWwgY3VlcyBhcmUgdXNlZC4RAAAAQXV0aG9yZWRUcmFwQ291bnQEBgAAAAsAAABFbmRpbmdDb3VudAQFAAAACQAAAExhbmd1YWdlcwIRAAAAZW4scnUsZXMsZnIsZGUscHQKAAAAU2NhcmVDb3VudAQFAAAACwAAAFNlY3RvckNvdW50BAMAAAANAAAAU291cmNlQXJjaGl2ZQIhAAAAcm9ibG94LXR1bm5lbC1ob3Jyb3ItdGVtcGxhdGUuemlwBQAAAFN0YWdlAiwAAABBdXRob3JpdGF0aXZlTW92ZW1lbnRDcmF3bENvb3BBbmRGaXZlRW5kaW5ncwkAAABUcmFwQ291bnQECAAAAA4AAABUcmFwR2VuZXJhdGlvbgIuAAAAU2l4IGF1dGhvcmVkIG1vZGVscyBwbHVzIHR3byBwcm9jZWR1cmFsIGNsb25lcwcAAABWZXJzaW9uAgUAAAAxLjMuMA==</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX0000000000000000000000000000122F">
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001232">
 			<Properties>
 				<string name="Name">BuildTunnelHorrorTemplate</string>
 				<ProtectedString name="Source"><![CDATA[--[[
@@ -52348,7 +53291,7 @@ end
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000001230">
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001233">
 			<Properties>
 				<string name="Name">TerrainFillOperations</string>
 				<ProtectedString name="Source"><![CDATA[-- Recovered from the ZIP exporter's Terrain:FillBlock log.
@@ -56487,23 +57430,29 @@ return {
 			</Item>
 		</Item>
 	</Item>
-	<Item class="ServerScriptService" referent="RBX0000000000000000000000000000122A">
+	<Item class="ServerScriptService" referent="RBX0000000000000000000000000000122D">
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
-		<Item class="Script" referent="RBX0000000000000000000000000000122B">
+		<Item class="Script" referent="RBX0000000000000000000000000000122E">
 			<Properties>
 				<string name="Name">TunnelRatsServer</string>
 				<ProtectedString name="Source"><![CDATA[--!strict
--- Server authoritative settings, persistence, lobby and character setup.
+-- Server authoritative settings, persistence, lobby, character and runtime state.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+local BadgeService = game:GetService("BadgeService")
+local StarterGui = game:GetService("StarterGui")
+local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
+local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
 
 local function ensureChild(parent: Instance, name: string, className: string): Instance
 	local existing = parent:FindFirstChild(name)
@@ -56511,7 +57460,6 @@ local function ensureChild(parent: Instance, name: string, className: string): I
 		return existing
 	end
 	if existing then
-		-- Do not destroy an unrelated object with the same name.
 		local suffix = 2
 		while parent:FindFirstChild(name .. "_" .. suffix) do
 			suffix += 1
@@ -56524,8 +57472,8 @@ local function ensureChild(parent: Instance, name: string, className: string): I
 	return created
 end
 
-if game.Workspace:GetAttribute("TunnelRatsGameState") == nil then
-	game.Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
+if Workspace:GetAttribute("TunnelRatsGameState") == nil then
+	Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
 end
 
 local remotes = ensureChild(ReplicatedStorage, "Remotes", "Folder")
@@ -56540,7 +57488,15 @@ local lobbyUpdated = ensureChild(remotes, "TunnelRatsLobbyUpdated", "RemoteEvent
 local lobbyGet = ensureChild(remotes, "TunnelRatsLobbyGet", "RemoteFunction") :: RemoteFunction
 local gameEvent = ensureChild(remotes, "TunnelRatsGameEvent", "RemoteEvent") :: RemoteEvent
 local shoot = ensureChild(remotes, "TunnelRatsShoot", "RemoteEvent") :: RemoteEvent
+local equipRequest = ensureChild(remotes, "TunnelRatsEquip", "RemoteEvent") :: RemoteEvent
+local badgeRequest = ensureChild(remotes, "TunnelRatsBadgeRequest", "RemoteEvent") :: RemoteEvent
 local healRequest = ensureChild(remotes, "TunnelRatsHealRequest", "RemoteEvent") :: RemoteEvent
+-- These names are part of the supplied template's public remote contract.
+local crouchState = ensureChild(remotes, "CrouchState", "RemoteEvent") :: RemoteEvent
+local toggleFlashlight = ensureChild(remotes, "ToggleFlashlight", "RemoteEvent") :: RemoteEvent
+local placeWallMark = ensureChild(remotes, "PlaceWallMark", "RemoteEvent") :: RemoteEvent
+local oxygenUpdate = ensureChild(remotes, "OxygenUpdate", "RemoteEvent") :: RemoteEvent
+local requestTeamInventory = ensureChild(remotes, "RequestTeamInventory", "RemoteFunction") :: RemoteFunction
 
 local dataStore: DataStore?
 do
@@ -56554,15 +57510,24 @@ do
 	end
 end
 
+local endingStore: DataStore? = nil
+do
+	local ok, store = pcall(function()
+		return DataStoreService:GetDataStore("TunnelRatsEndingsV1")
+	end)
+	if ok then
+		endingStore = store
+	else
+		warn("[TunnelRats] Ending DataStore unavailable; unlocked endings last for this server session")
+	end
+end
+
 local settingsCache: { [number]: any } = {}
 local savedCache: { [number]: boolean } = {}
 local revisions: { [number]: number } = {}
-local roles = {
-	Rifleman = true,
-	Medic = true,
-	RadioOperator = true,
-	Demolitions = true,
-}
+local endingsLoaded: { [number]: boolean } = {}
+local roles = { Rifleman = true, Medic = true, RadioOperator = true, Demolitions = true }
+local refreshWorldLobby: (() -> ())? = nil
 
 local function currentSettings(player: Player): (any, boolean)
 	local cached = settingsCache[player.UserId]
@@ -56634,7 +57599,6 @@ settingsSave.OnServerEvent = function(player: Player, incoming: any)
 	if settingsCache[player.UserId] == nil then
 		old, hasSaved = loadSettings(player)
 	end
-	-- SanitizeSettings allow-lists every key and clamps every numeric value.
 	local clean = Shared.SanitizeSettings(incoming, old)
 	settingsCache[player.UserId] = clean
 	savedCache[player.UserId] = true
@@ -56642,31 +57606,443 @@ settingsSave.OnServerEvent = function(player: Player, incoming: any)
 	player:SetAttribute("TunnelRatsSettingsSaved", true)
 	notifySettings(player, clean, true)
 	persistSettings(player, clean)
+	if refreshWorldLobby then
+		refreshWorldLobby()
+	end
+end
+
+local unlockedEndings: { [number]: { [number]: boolean } } = {}
+local lastRecordedEnding = 0
+local lastEndingPlayer = 0
+local badgeRequests: { [number]: boolean } = {}
+
+local function unlockedCount(userId: number): number
+	local count = 0
+	for _endingId, _unlocked in pairs(unlockedEndings[userId] or {}) do
+		count += 1
+	end
+	return count
+end
+
+local function cleanUnlocked(value: any): { [number]: boolean }
+	local result: { [number]: boolean } = {}
+	if type(value) ~= "table" then
+		return result
+	end
+	for endingId = 1, 5 do
+		if value[endingId] == true or value[tostring(endingId)] == true then
+			result[endingId] = true
+		end
+	end
+	return result
+end
+
+local function loadUnlockedEndings(player: Player)
+	local userId = player.UserId
+	local existing = unlockedEndings[userId] or {}
+	-- Publish the table before yielding so an ending earned while GetAsync is
+	-- in flight is merged into this same table rather than overwritten later.
+	unlockedEndings[userId] = existing
+	if endingStore ~= nil and endingsLoaded[userId] ~= true then
+		local ok, stored = pcall(function()
+			return endingStore:GetAsync(userId)
+		end)
+		if ok then
+			for endingId, unlocked in pairs(cleanUnlocked(stored)) do
+				if unlocked then
+					existing[endingId] = true
+				end
+			end
+			endingsLoaded[userId] = true
+		else
+			warn("[TunnelRats] Could not load unlocked endings for user " .. tostring(userId))
+		end
+	end
+	unlockedEndings[userId] = existing
+	player:SetAttribute("TunnelRatsUnlockedEndings", unlockedCount(userId))
+end
+
+local function persistUnlockedEndings(userId: number)
+	if endingStore == nil then
+		return
+	end
+	local snapshot = cleanUnlocked(unlockedEndings[userId])
+	task.spawn(function()
+		local ok = pcall(function()
+			endingStore:UpdateAsync(userId, function(oldValue)
+				local merged = cleanUnlocked(oldValue)
+				for endingId, unlocked in pairs(snapshot) do
+					if unlocked then
+						merged[endingId] = true
+					end
+				end
+				return merged
+			end)
+		end)
+		if not ok then
+			warn("[TunnelRats] Could not save unlocked endings for user " .. tostring(userId))
+		end
+	end)
+end
+
+-- Workspace is server-owned.  Localization of world signs and prompts must
+-- happen here, never from the LocalScript in ClientUI.  The host player's
+-- language is used for the shared world; each player's HUD remains independent.
+local worldTextKeys: { [Instance]: string } = setmetatable({}, { __mode = "k" })
+local worldPromptActionKeys: { [Instance]: string } = setmetatable({}, { __mode = "k" })
+local worldPromptObjectKeys: { [Instance]: string } = setmetatable({}, { __mode = "k" })
+
+local function localizeWorld(language: string)
+	local function visit(instance: Instance)
+		if instance:GetAttribute("TunnelRatsDynamic") ~= true then
+			if instance:IsA("TextLabel") or instance:IsA("TextButton") then
+				local textObject = instance :: TextLabel
+				local key = worldTextKeys[instance]
+					or instance:GetAttribute("TunnelRatsKey")
+					or Shared.KeyForText(textObject.Text)
+				if key then
+					worldTextKeys[instance] = key
+					instance:SetAttribute("TunnelRatsKey", key)
+					local suffix = instance:GetAttribute("TunnelRatsSuffix") or ""
+					textObject.Text = Shared.Translate(key, language) .. suffix
+				end
+			elseif instance:IsA("ProximityPrompt") then
+				local prompt = instance :: ProximityPrompt
+				local actionKey = worldPromptActionKeys[instance] or Shared.KeyForPrompt(prompt.ActionText)
+				local objectKey = worldPromptObjectKeys[instance] or Shared.KeyForPrompt(prompt.ObjectText)
+				if actionKey then
+					worldPromptActionKeys[instance] = actionKey
+					prompt.ActionText = Shared.TranslatePrompt(actionKey, language)
+				end
+				if objectKey then
+					worldPromptObjectKeys[instance] = objectKey
+					prompt.ObjectText = Shared.TranslatePrompt(objectKey, language)
+				end
+			end
+		end
+		for _, child in ipairs(instance:GetChildren()) do
+			visit(child)
+		end
+	end
+	for _, name in ipairs({ "Map_Lobby", "Map_Surface", "Map_Tunnels", "Map_Underwater", "Map_Extraction", "Traps", "ScareTriggers" }) do
+		local root = Workspace:FindFirstChild(name)
+		if root then
+			visit(root)
+		end
+	end
 end
 
 local function lobbySnapshot(): { any }
 	local result: { any } = {}
 	for _, player in ipairs(Players:GetPlayers()) do
+		local endingIds: { number } = {}
+		for endingId, unlocked in pairs(unlockedEndings[player.UserId] or {}) do
+			if unlocked then
+				table.insert(endingIds, endingId)
+			end
+		end
+		table.sort(endingIds)
 		table.insert(result, {
 			UserId = player.UserId,
 			Name = player.Name,
 			Ready = player:GetAttribute("TunnelRatsReady") == true,
 			Role = player:GetAttribute("TunnelRatsRole") or "Rifleman",
+			Mode = player:GetAttribute("TunnelRatsGameMode") or "Friends",
+			UnlockedEndings = unlockedCount(player.UserId),
+			UnlockedEndingIds = endingIds,
 		})
 	end
 	return result
 end
 
+refreshWorldLobby = function()
+	local players = Players:GetPlayers()
+	table.sort(players, function(a: Player, b: Player)
+		return a.UserId < b.UserId
+	end)
+	local host = players[1]
+	local language = "en"
+	if host then
+		local cached = settingsCache[host.UserId]
+		local candidate = type(cached) == "table" and cached.Language or host:GetAttribute("TunnelRatsLanguage")
+		if Shared.IsLanguage(candidate) then
+			language = candidate
+		end
+	elseif Shared.IsLanguage(Workspace:GetAttribute("TunnelRatsWorldLanguage")) then
+		language = Workspace:GetAttribute("TunnelRatsWorldLanguage")
+	end
+	if Workspace:GetAttribute("TunnelRatsWorldLanguage") ~= language then
+		Workspace:SetAttribute("TunnelRatsWorldLanguage", language)
+	end
+	local localized, localizationError = pcall(localizeWorld, language)
+	if not localized then
+		warn("[TunnelRats] World localization failed: " .. tostring(localizationError))
+	end
+
+	local snapshot = lobbySnapshot()
+	local hostEntry: any = nil
+	if host then
+		for _, entry in ipairs(snapshot) do
+			if entry.UserId == host.UserId then
+				hostEntry = entry
+				break
+			end
+		end
+	end
+	local unlockedIds: { [number]: boolean } = {}
+	if hostEntry and type(hostEntry.UnlockedEndingIds) == "table" then
+		for _, endingId in ipairs(hostEntry.UnlockedEndingIds) do
+			if type(endingId) == "number" and endingId >= 1 and endingId <= 5 then
+				unlockedIds[endingId] = true
+			end
+		end
+	end
+	local unlockedCount = tonumber(hostEntry and hostEntry.UnlockedEndings) or 0
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
+	local board = lobby and lobby:FindFirstChild("EndingsBoard", true)
+	if board then
+		board:SetAttribute("Unlocked", unlockedCount)
+		board:SetAttribute("Total", 5)
+		local counter = board:FindFirstChild("Counter", true)
+		if counter and counter:IsA("TextLabel") then
+			counter:SetAttribute("TunnelRatsDynamic", true)
+			counter.Text = (Shared.Translate("endingsProgress", language):gsub("%d+/5", tostring(unlockedCount) .. "/5", 1))
+		end
+		for endingId = 1, 5 do
+			local endingLabel = board:FindFirstChild("Ending_" .. endingId, true)
+			if endingLabel and endingLabel:IsA("TextLabel") then
+				endingLabel:SetAttribute("TunnelRatsDynamic", true)
+				if unlockedIds[endingId] then
+					local titleKey = endingId == 1 and "extraction" or "ending" .. endingId .. "Title"
+					endingLabel.Text = tostring(endingId) .. ". " .. Shared.Translate(titleKey, language)
+				else
+					endingLabel.Text = tostring(endingId) .. ". ? ? ?"
+				end
+			end
+		end
+	end
+end
+
 local function broadcastLobby()
 	local snapshot = lobbySnapshot()
-	-- Client.lua listens on TunnelRatsGameEvent; keep the dedicated remote in
-	-- sync as well for older clients that already use it.
 	lobbyUpdated:FireAllClients(snapshot)
 	gameEvent:FireAllClients("LobbyUpdated", snapshot)
+	if refreshWorldLobby then
+		refreshWorldLobby()
+	end
+end
+
+local function recordEndingProgress()
+	local endingId = tonumber(Workspace:GetAttribute("TunnelRatsLastEnding")) or 0
+	local userId = tonumber(Workspace:GetAttribute("TunnelRatsLastEndingPlayer")) or 0
+	if endingId < 1 or endingId > 5 or userId == 0 then
+		return
+	end
+	if lastRecordedEnding == endingId and lastEndingPlayer == userId then
+		return
+	end
+	lastRecordedEnding = endingId
+	lastEndingPlayer = userId
+	local unlocked = unlockedEndings[userId] or {}
+	unlockedEndings[userId] = unlocked
+	if not unlocked[endingId] then
+		unlocked[endingId] = true
+		persistUnlockedEndings(userId)
+	end
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		player:SetAttribute("TunnelRatsUnlockedEndings", unlockedCount(userId))
+		broadcastLobby()
+	end
+end
+
+badgeRequest.OnServerEvent = function(player: Player, endingId: any)
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Ending"
+		or Workspace:GetAttribute("TunnelRatsLastEndingPlayer") ~= player.UserId
+		or Workspace:GetAttribute("TunnelRatsLastEnding") ~= endingId
+		or type(endingId) ~= "number" or badgeRequests[player.UserId] == true then
+		return
+	end
+	badgeRequests[player.UserId] = true
+	local endingGui = StarterGui:FindFirstChild("EndingScreenUI")
+	local endingsData = endingGui and endingGui:FindFirstChild("EndingsData")
+	local config = endingsData and endingsData:FindFirstChild("Ending_" .. tostring(endingId))
+	local badgeId = tonumber(config and config:GetAttribute("BadgeId")) or 0
+	local awarded = false
+	if badgeId > 0 then
+		awarded = pcall(function()
+			BadgeService:AwardBadge(player.UserId, badgeId)
+		end)
+	end
+	gameEvent:FireClient(player, "BadgeResult", endingId, awarded, badgeId)
 end
 
 lobbyGet.OnServerInvoke = function()
 	return lobbySnapshot()
+end
+
+local function rootOf(player: Player): BasePart?
+	local character = player.Character
+	return character and (character:FindFirstChild("HumanoidRootPart") :: BasePart?) or nil
+end
+
+local function humanoidOf(player: Player): Humanoid?
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid") or nil
+end
+
+local function findTool(player: Player, name: string): Tool?
+	local character = player.Character
+	if character then
+		local equipped = character:FindFirstChild(name)
+		if equipped and equipped:IsA("Tool") then
+			return equipped
+		end
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = backpack and backpack:FindFirstChild(name)
+	if tool and tool:IsA("Tool") then
+		return tool
+	end
+	return nil
+end
+
+local EQUIPPABLE_TOOLS = { Pistol = true, Flashlight = true, ChalkMarker = true, OldPaperMap = true }
+
+local function equipTool(player: Player, name: string): boolean
+	if not EQUIPPABLE_TOOLS[name] then
+		return false
+	end
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = findTool(player, name)
+	if character == nil or tool == nil then
+		return false
+	end
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Tool") and child ~= tool and backpack then
+			child.Parent = backpack
+		end
+	end
+	tool.Parent = character
+	return true
+end
+
+local function unequipTools(player: Player)
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if character == nil or backpack == nil then
+		return
+	end
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Tool") then
+			child.Parent = backpack
+		end
+	end
+end
+
+local function removeTool(player: Player, name: string)
+	for _, container in ipairs({ player.Character, player:FindFirstChildOfClass("Backpack") }) do
+		if container then
+			local tool = container:FindFirstChild(name)
+			if tool then
+				tool:Destroy()
+			end
+		end
+	end
+end
+
+local function newRuntimeState(): any
+	return {
+		Crawling = false,
+		Crouching = false,
+		Sprinting = false,
+		Stamina = 100,
+		Oxygen = 100,
+		Battery = 100,
+		FlashlightOn = false,
+		DrownDamage = 0,
+		LastOxygenPush = 0,
+	}
+end
+
+local runtimeState: { [number]: any } = {}
+local movementInput: { [number]: any } = {}
+local wallMarks: { [number]: { BasePart } } = {}
+local lastMarkTime: { [number]: number } = {}
+
+local function clearWallMarks()
+	for userId, marks in pairs(wallMarks) do
+		for _, mark in ipairs(marks) do
+			if mark.Parent then
+				mark:Destroy()
+			end
+		end
+		wallMarks[userId] = nil
+	end
+	lastMarkTime = {}
+end
+
+local function stateFor(player: Player): any
+	local state = runtimeState[player.UserId]
+	if state == nil then
+		state = newRuntimeState()
+		runtimeState[player.UserId] = state
+	end
+	return state
+end
+
+local function setAttribute(instance: Instance, name: string, value: any)
+	if instance:GetAttribute(name) ~= value then
+		instance:SetAttribute(name, value)
+	end
+end
+
+local function syncPlayerQuestAttributes(player: Player)
+	for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap", "RitualNote_1", "RitualNote_2", "RitualNote_3" }) do
+		player:SetAttribute(key, Workspace:GetAttribute("TunnelRatsTeam_" .. key))
+	end
+	player:SetAttribute("RitualNotes", tonumber(Workspace:GetAttribute("TunnelRatsTeam_RitualNotes")) or 0)
+end
+
+local function resetPlayerAfterDeath(player: Player, character: Model)
+	if player.Character ~= nil and player.Character ~= character then
+		return
+	end
+	local state = stateFor(player)
+	state.Crawling = false
+	state.Crouching = false
+	state.Sprinting = false
+	state.Stamina = 100
+	state.Oxygen = 100
+	state.DrownDamage = 0
+	state.FlashlightOn = false
+	state.LastOxygenPush = 0
+	movementInput[player.UserId] = {}
+	for _, attribute in ipairs({ "TunnelRatsCrawling", "TunnelRatsCrouching", "TunnelRatsForcedCrawl", "TunnelRatsSprinting", "TunnelRatsUnderwater", "TunnelRatsAirPocket", "TunnelRatsFlashlightOn" }) do
+		player:SetAttribute(attribute, false)
+	end
+	player:SetAttribute("TunnelRatsMoveState", "Stand")
+	player:SetAttribute("TunnelRatsStamina", 100)
+	player:SetAttribute("TunnelRatsOxygen", 100)
+	syncPlayerQuestAttributes(player)
+	Character.Reset(character)
+end
+
+local function updateFlashlightTool(player: Player)
+	local state = stateFor(player)
+	local tool = findTool(player, "Flashlight")
+	if tool then
+		tool:SetAttribute("Battery", state.Battery)
+		tool:SetAttribute("IsOn", state.FlashlightOn and state.Battery > 0)
+		for _, descendant in ipairs(tool:GetDescendants()) do
+			if descendant:IsA("Light") then
+				descendant.Enabled = state.FlashlightOn and state.Battery > 0
+			end
+		end
+	end
+	setAttribute(player, "TunnelRatsBattery", state.Battery)
+	setAttribute(player, "TunnelRatsFlashlightOn", state.FlashlightOn and state.Battery > 0)
 end
 
 local function giveGear(player: Player)
@@ -56680,43 +58056,67 @@ local function giveGear(player: Player)
 	if tools == nil then
 		return
 	end
+	local state = stateFor(player)
+	if player:GetAttribute("HasOldMap") ~= true then
+		removeTool(player, "OldPaperMap")
+	end
 	for _, template in ipairs(tools:GetChildren()) do
 		if template:IsA("Tool") then
-			local alreadyGiven = false
-			for _, item in ipairs(backpack:GetChildren()) do
-				if item:IsA("Tool") and item:GetAttribute("TunnelRatsGear") == template.Name then
-					alreadyGiven = true
-					break
+			-- The paper map is a quest pickup, not starter gear.
+			if template.Name == "OldPaperMap" and player:GetAttribute("HasOldMap") ~= true then
+				continue
+			end
+			local existing = findTool(player, template.Name)
+				if existing then
+					if template.Name == "Pistol" then
+						local savedAmmo = tonumber(player:GetAttribute("TunnelRatsAmmo")) or tonumber(existing:GetAttribute("Ammo")) or 7
+						existing:SetAttribute("Ammo", savedAmmo)
+						existing:SetAttribute("MaxAmmo", 7)
+				elseif template.Name == "Flashlight" then
+					existing:SetAttribute("Battery", state.Battery)
+					existing:SetAttribute("MaxBattery", 100)
+				end
+				continue
+			end
+			local tool = template:Clone()
+			tool.Name = template.Name
+			tool:SetAttribute("TunnelRatsGear", template.Name)
+			tool.CanBeDropped = false
+			tool.RequiresHandle = false
+				if template.Name == "Pistol" then
+					tool:SetAttribute("Ammo", tonumber(player:GetAttribute("TunnelRatsAmmo")) or 7)
+					tool:SetAttribute("MaxAmmo", 7)
+			elseif template.Name == "Flashlight" then
+				tool:SetAttribute("Battery", state.Battery)
+				tool:SetAttribute("MaxBattery", 100)
+				tool:SetAttribute("IsOn", false)
+			end
+			local handle = tool:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				handle.Anchored = false
+				handle.CanCollide = false
+				handle.Massless = true
+			end
+			if template.Name == "Flashlight" then
+				local emitter = tool:FindFirstChild("LightEmitter")
+				if emitter and not emitter:FindFirstChild("TunnelRatsFlashlight") then
+					local light = Instance.new("SpotLight")
+					light.Name = "TunnelRatsFlashlight"
+					light.Enabled = false
+					light.Brightness = 3
+					light.Range = 35
+					light.Angle = 45
+					light.Face = Enum.NormalId.Back
+					light.Parent = emitter
 				end
 			end
-			if not alreadyGiven then
-				local tool = template:Clone()
-				tool.Name = template.Name
-				tool:SetAttribute("TunnelRatsGear", template.Name)
-				tool.CanBeDropped = false
-				tool.RequiresHandle = false
-				local handle = tool:FindFirstChild("Handle")
-				if handle and handle:IsA("BasePart") then
-					handle.Anchored = false
-					handle.CanCollide = false
-					handle.Massless = true
-				end
-				if template.Name == "Flashlight" then
-					local emitter = tool:FindFirstChild("LightEmitter")
-					if emitter and not emitter:FindFirstChild("TunnelRatsFlashlight") then
-						local light = Instance.new("SpotLight")
-						light.Name = "TunnelRatsFlashlight"
-						light.Enabled = false
-						light.Brightness = 3
-						light.Range = 35
-						light.Angle = 45
-						light.Face = Enum.NormalId.Back
-						light.Parent = emitter
-					end
-				end
-				tool.Parent = backpack
-			end
+			tool.Parent = backpack
 		end
+	end
+	updateFlashlightTool(player)
+	if Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+		and not (character:FindFirstChild("Pistol") and character:FindFirstChild("Pistol"):IsA("Tool")) then
+		equipTool(player, "Pistol")
 	end
 end
 
@@ -56731,7 +58131,7 @@ local function setRole(player: Player, role: string): boolean
 end
 
 roleRequest.OnServerEvent = function(player: Player, role: any)
-	if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
 	if type(role) == "string" then
@@ -56740,18 +58140,24 @@ roleRequest.OnServerEvent = function(player: Player, role: any)
 end
 
 local startScheduled = false
+local startGeneration = 0
 local function startGame()
 	if startScheduled then
 		return
 	end
-	if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
 	startScheduled = true
+	startGeneration += 1
+	local scheduledGeneration = startGeneration
 	task.delay(2, function()
+		if scheduledGeneration ~= startGeneration or not startScheduled then
+			return
+		end
 		local players = Players:GetPlayers()
-		local startZone = game.Workspace:FindFirstChild("Map_Lobby")
-			and game.Workspace:FindFirstChild("Map_Lobby"):FindFirstChild("StartZone")
+		local startZone = Workspace:FindFirstChild("Map_Lobby")
+			and Workspace:FindFirstChild("Map_Lobby"):FindFirstChild("StartZone")
 		local minPlayers = startZone and tonumber(startZone:GetAttribute("MinPlayers")) or 1
 		local maxPlayers = startZone and tonumber(startZone:GetAttribute("MaxPlayers")) or 4
 		if #players < minPlayers or #players > maxPlayers then
@@ -56764,18 +58170,61 @@ local function startGame()
 				return
 			end
 		end
-		if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
+		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 			startScheduled = false
 			return
 		end
-		startScheduled = false
-		game.Workspace:SetAttribute("TunnelRatsGameState", "Playing")
+			startScheduled = false
+			for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap", "RitualNotes", "RitualNote_1", "RitualNote_2", "RitualNote_3" }) do
+				Workspace:SetAttribute("TunnelRatsTeam_" .. key, nil)
+			end
+			for _, player in ipairs(players) do
+				for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap" }) do
+					player:SetAttribute(key, nil)
+				end
+				player:SetAttribute("RitualNotes", 0)
+				for noteIndex = 1, 3 do
+					player:SetAttribute("RitualNote_" .. noteIndex, nil)
+				end
+				removeTool(player, "OldPaperMap")
+			end
+			Workspace:SetAttribute("TunnelRatsLastEnding", nil)
+			Workspace:SetAttribute("TunnelRatsLastEndingPlayer", nil)
+			Workspace:SetAttribute("TunnelRatsLastSurvivors", nil)
+			Workspace:SetAttribute("TunnelRatsLastElapsed", nil)
+			Workspace:SetAttribute("TunnelRatsLastUnlocked", nil)
+			lastRecordedEnding = 0
+			lastEndingPlayer = 0
+			badgeRequests = {}
+			Workspace:SetAttribute("TunnelRatsGameState", "Playing")
+			Workspace:SetAttribute("TunnelRatsMatchStartedAt", os.clock())
+		for _, player in ipairs(players) do
+			runtimeState[player.UserId] = newRuntimeState()
+			movementInput[player.UserId] = {}
+			player:SetAttribute("TunnelRatsCrawling", false)
+			player:SetAttribute("TunnelRatsCrouching", false)
+			player:SetAttribute("TunnelRatsForcedCrawl", false)
+			player:SetAttribute("TunnelRatsSprinting", false)
+			player:SetAttribute("TunnelRatsStamina", 100)
+			player:SetAttribute("TunnelRatsOxygen", 100)
+			player:SetAttribute("TunnelRatsBattery", 100)
+			player:SetAttribute("TunnelRatsAmmo", 7)
+			player:SetAttribute("TunnelRatsFlashlightOn", false)
+			player:SetAttribute("TunnelRatsWallMarks", 0)
+			player:SetAttribute("TunnelRatsMoveState", "Stand")
+			player:SetAttribute("TunnelRatsUnderwater", false)
+			player:SetAttribute("TunnelRatsAirPocket", false)
+			player:SetAttribute("BatteryBonus", 0)
+			player:SetAttribute("AmmoBonus", 0)
+		end
+		clearWallMarks()
+		Workspace:SetAttribute("TunnelRatsTotalMarks", 0)
 		gameEvent:FireAllClients("Started")
 		local ok, gameplay = pcall(function()
 			return require(ServerStorage:WaitForChild("TunnelRatsGameplay"))
 		end)
 		if not ok or type(gameplay) ~= "table" or type(gameplay.Start) ~= "function" then
-			game.Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
+			Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
 			gameEvent:FireAllClients("ReturnedToLobby")
 			warn("[TunnelRats] Gameplay module could not be loaded")
 			return
@@ -56785,24 +58234,37 @@ local function startGame()
 				GameEvent = gameEvent,
 				Shoot = shoot,
 				HealRequest = healRequest,
+				OnEnding = function(player: Player, endingId: number)
+					Workspace:SetAttribute("TunnelRatsLastEnding", endingId)
+					Workspace:SetAttribute("TunnelRatsLastEndingPlayer", player.UserId)
+					recordEndingProgress()
+				end,
 			})
 		end)
 		if not startedOk then
 			if type(gameplay.Reset) == "function" then
 				pcall(gameplay.Reset)
 			end
-			game.Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
+			Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
 			gameEvent:FireAllClients("ReturnedToLobby")
 			warn("[TunnelRats] Gameplay start failed: " .. tostring(startError))
 			return
 		end
+		local surface = Workspace:FindFirstChild("Map_Surface")
+		local spawns = surface and surface:FindFirstChild("SurfaceSpawns")
 		for index, player in ipairs(players) do
 			task.spawn(function()
 				local character = player.Character or player:LoadCharacter()
 				if character == nil then
 					return
 				end
-				character:PivotTo(CFrame.new(30, -25 + index * 2, 0))
+				local spawn = spawns and spawns:FindFirstChild("SurfaceSpawn_" .. index)
+					or spawns and spawns:FindFirstChild("SurfaceSpawn_1")
+				if spawn and spawn:IsA("BasePart") then
+					character:PivotTo(spawn.CFrame * CFrame.new(0, 2, 0))
+				else
+					character:PivotTo(CFrame.new(18, 3, index * 4 - 6))
+				end
 				giveGear(player)
 			end)
 		end
@@ -56823,10 +58285,7 @@ local function maybeStart()
 end
 
 readyRequest.OnServerEvent = function(player: Player, ready: any)
-	if type(ready) ~= "boolean" then
-		return
-	end
-	if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
+	if type(ready) ~= "boolean" or Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
 	player:SetAttribute("TunnelRatsReady", ready)
@@ -56835,7 +58294,7 @@ readyRequest.OnServerEvent = function(player: Player, ready: any)
 end
 
 modeRequest.OnServerEvent = function(player: Player, mode: any)
-	if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
 	if mode ~= "Friends" and mode ~= "Public" then
@@ -56846,49 +58305,84 @@ modeRequest.OnServerEvent = function(player: Player, mode: any)
 end
 
 local function resetToLobby()
+	startGeneration += 1
 	startScheduled = false
-	game.Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
+	lastRecordedEnding = 0
+	lastEndingPlayer = 0
+	badgeRequests = {}
+	Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
 	local ok, gameplay = pcall(function()
 		return require(ServerStorage:WaitForChild("TunnelRatsGameplay"))
 	end)
 	if ok and type(gameplay) == "table" and type(gameplay.Reset) == "function" then
 		pcall(gameplay.Reset)
 	end
-	local lobby = game.Workspace:FindFirstChild("Map_Lobby")
+	clearWallMarks()
+	Workspace:SetAttribute("TunnelRatsTotalMarks", 0)
+	for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap", "RitualNotes", "RitualNote_1", "RitualNote_2", "RitualNote_3" }) do
+		Workspace:SetAttribute("TunnelRatsTeam_" .. key, nil)
+	end
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
 	local spawns = lobby and lobby:FindFirstChild("LobbySpawns")
 	for index, player in ipairs(Players:GetPlayers()) do
 		player:SetAttribute("TunnelRatsReady", false)
 		for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap" }) do
 			player:SetAttribute(key, nil)
 		end
+		for noteIndex = 1, 3 do
+			player:SetAttribute("RitualNote_" .. noteIndex, nil)
+		end
 		player:SetAttribute("RitualNotes", 0)
+		removeTool(player, "OldPaperMap")
 		player:SetAttribute("AmmoBonus", 0)
 		player:SetAttribute("BatteryBonus", 0)
+		player:SetAttribute("TunnelRatsWallMarks", 0)
+		player:SetAttribute("TunnelRatsAmmo", 7)
+		player:SetAttribute("TunnelRatsCrawling", false)
+		player:SetAttribute("TunnelRatsCrouching", false)
+		player:SetAttribute("TunnelRatsForcedCrawl", false)
+		player:SetAttribute("TunnelRatsSprinting", false)
+		player:SetAttribute("TunnelRatsStamina", 100)
+		player:SetAttribute("TunnelRatsOxygen", 100)
+		player:SetAttribute("TunnelRatsBattery", 100)
+		player:SetAttribute("TunnelRatsFlashlightOn", false)
+		player:SetAttribute("TunnelRatsMoveState", "Stand")
+		player:SetAttribute("TunnelRatsUnderwater", false)
+		player:SetAttribute("TunnelRatsAirPocket", false)
+		runtimeState[player.UserId] = newRuntimeState()
+		movementInput[player.UserId] = {}
+		local character = player.Character
+		if character then
+			unequipTools(player)
+			Character.Reset(character)
+		end
 		local spawn = spawns and spawns:FindFirstChild("LobbySpawn_" .. index)
 			or spawns and spawns:FindFirstChild("LobbySpawn_1")
-		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if spawn and root then
-			root.CFrame = spawn.CFrame + Vector3.new(0, 2, 0)
+			root.CFrame = spawn.CFrame * CFrame.new(0, 2, 0)
 		end
+		giveGear(player)
+		updateFlashlightTool(player)
 	end
-	game.Workspace:SetAttribute("TunnelRatsLastEnding", nil)
+	Workspace:SetAttribute("TunnelRatsLastEnding", nil)
+	Workspace:SetAttribute("TunnelRatsLastEndingPlayer", nil)
+	Workspace:SetAttribute("TunnelRatsLastSurvivors", nil)
+	Workspace:SetAttribute("TunnelRatsLastElapsed", nil)
+	Workspace:SetAttribute("TunnelRatsLastUnlocked", nil)
 	gameEvent:FireAllClients("ReturnedToLobby")
 	broadcastLobby()
 end
 
 returnRequest.OnServerEvent = function(_player: Player)
-	-- A client can return only after the server has recorded an ending. This
-	-- prevents a malicious remote from aborting an active match.
-	if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Ending"
-		or game.Workspace:GetAttribute("TunnelRatsLastEnding") == nil then
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Ending"
+		or Workspace:GetAttribute("TunnelRatsLastEnding") == nil then
 		return
 	end
 	resetToLobby()
 end
 
 healRequest.OnServerEvent = function(player: Player)
-	-- Gameplay owns healing so distance, role and cooldown stay server-side.
 	local ok, gameplay = pcall(function()
 		return require(ServerStorage:WaitForChild("TunnelRatsGameplay"))
 	end)
@@ -56897,18 +58391,17 @@ healRequest.OnServerEvent = function(player: Player)
 	end
 end
 
--- Lobby prompts are connected by the server before Gameplay.Start runs. The
--- gameplay module later skips prompts already marked as connected, avoiding
--- duplicate handlers while still supporting the in-tunnel interactions.
+-- Lobby prompts are connected before Gameplay.Start runs.  Gameplay skips
+-- prompts already carrying this marker, avoiding duplicate handlers.
 do
-	local lobby = game.Workspace:FindFirstChild("Map_Lobby")
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
 	local startZone = lobby and lobby:FindFirstChild("StartZone", true)
 	local startPrompt = startZone and startZone:FindFirstChild("Prompt", true)
 	if startPrompt and startPrompt:IsA("ProximityPrompt")
 		and not startPrompt:GetAttribute("TunnelRatsInteractionConnected") then
 		startPrompt:SetAttribute("TunnelRatsInteractionConnected", true)
 		startPrompt.Triggered:Connect(function(_player: Player)
-			if game.Workspace:GetAttribute("TunnelRatsGameState") == "Lobby" then
+			if Workspace:GetAttribute("TunnelRatsGameState") == "Lobby" then
 				startGame()
 			end
 		end)
@@ -56916,19 +58409,322 @@ do
 	for _, entry in ipairs({ { "ModeButton_Friends", "Friends" }, { "ModeButton_Public", "Public" } }) do
 		local modeButton = lobby and lobby:FindFirstChild(entry[1], true)
 		local prompt = modeButton and modeButton:FindFirstChild("Prompt", true)
+		local modeValue = entry[2]
 		if prompt and prompt:IsA("ProximityPrompt")
 			and not prompt:GetAttribute("TunnelRatsInteractionConnected") then
 			prompt:SetAttribute("TunnelRatsInteractionConnected", true)
 			prompt.Triggered:Connect(function(player: Player)
-				if game.Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
+				if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 					return
 				end
-				player:SetAttribute("TunnelRatsGameMode", entry[2])
+				player:SetAttribute("TunnelRatsGameMode", modeValue)
 				broadcastLobby()
 			end)
 		end
 	end
 end
+
+-- Client movement is only an input intent.  The server decides the actual
+-- state, including the no-standing rule inside an authored CrawlZone.
+crouchState.OnServerEvent = function(player: Player, incoming: any)
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+		movementInput[player.UserId] = {}
+		return
+	end
+	local input: any = movementInput[player.UserId] or {}
+	if type(incoming) == "table" then
+		input.Crawling = incoming.Crawling == true
+		input.Crouching = incoming.Crouching == true and input.Crawling ~= true
+		input.Sprinting = incoming.Sprinting == true
+		input.Moving = incoming.Moving == true
+		if type(incoming.Yaw) == "number" and incoming.Yaw == incoming.Yaw
+			and math.abs(incoming.Yaw) < 1000 then
+			input.Yaw = incoming.Yaw
+		end
+	elseif type(incoming) == "boolean" then
+		input.Crawling = incoming
+		input.Crouching = false
+	elseif incoming == "Crawl" or incoming == "Stand" then
+		input.Crawling = incoming == "Crawl"
+		input.Crouching = false
+	else
+		return
+	end
+	local root = rootOf(player)
+	if input.Crawling == false and Character.GetCrawlZone(root) ~= nil then
+		input.Crawling = true
+		gameEvent:FireClient(player, "Message", "crawlZoneRequired")
+	end
+	movementInput[player.UserId] = input
+end
+
+toggleFlashlight.OnServerEvent = function(player: Player, desired: any)
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+		return
+	end
+	local state = stateFor(player)
+	local tool = findTool(player, "Flashlight")
+	if tool == nil then
+		gameEvent:FireClient(player, "Message", "flashlightRequired")
+		return
+	end
+	if desired == nil then
+		state.FlashlightOn = not state.FlashlightOn
+	elseif type(desired) == "boolean" then
+		state.FlashlightOn = desired
+	else
+		return
+	end
+	if state.FlashlightOn and state.Battery <= 0 then
+		state.FlashlightOn = false
+		gameEvent:FireClient(player, "Message", "batteryEmpty")
+	end
+	updateFlashlightTool(player)
+	gameEvent:FireClient(player, "FlashlightChanged", state.FlashlightOn, state.Battery)
+end
+
+equipRequest.OnServerEvent = function(player: Player, name: any)
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or type(name) ~= "string" then
+		return
+	end
+	equipTool(player, name)
+end
+
+local MARK_TYPES = { Arrow = true, Cross = true, Skull = true, Safe = true }
+local MARK_SYMBOLS = { Arrow = "➔", Cross = "✖", Skull = "☠", Safe = "✔" }
+local MARK_COLORS = {
+	Arrow = Color3.fromRGB(228, 226, 216),
+	Cross = Color3.fromRGB(170, 36, 30),
+	Skull = Color3.fromRGB(228, 226, 216),
+	Safe = Color3.fromRGB(64, 140, 70),
+}
+
+local function markCFrame(position: Vector3, normal: Vector3): CFrame
+	local up = Vector3.new(0, 1, 0)
+	if math.abs(normal.Y) > 0.95 then
+		up = Vector3.new(0, 0, -1)
+	end
+	return CFrame.lookAt(position + normal * 0.03, position + normal * 1.03, up)
+end
+
+placeWallMark.OnServerEvent = function(player: Player, origin: any, direction: any, markType: any)
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
+		or type(origin) ~= "Vector3" or type(direction) ~= "Vector3"
+		or type(markType) ~= "string" or not MARK_TYPES[markType] then
+		return
+	end
+	local root = rootOf(player)
+	if root == nil or (origin - (root.Position + Vector3.new(0, 1.5, 0))).Magnitude > 4
+		or direction.Magnitude < 0.1 or direction.Magnitude > 3 then
+		return
+	end
+	local now = os.clock()
+	if now - (lastMarkTime[player.UserId] or 0) < 1.5 then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { player.Character }
+	params.IgnoreWater = true
+	local hit = Workspace:Raycast(origin, direction.Unit * 10, params)
+	if hit == nil or not hit.Instance:IsA("BasePart") then
+		return
+	end
+	local target = hit.Instance :: BasePart
+	if target:GetAttribute("IsTemplate") == true or target:GetAttribute("WallMark") == true then
+		return
+	end
+	lastMarkTime[player.UserId] = now
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local templates = assets and assets:FindFirstChild("WallMarks")
+	local templateName = markType == "Arrow" and "WallMarkTemplate" or "WallMark_" .. markType
+	local template = templates and templates:FindFirstChild(templateName)
+	local marksFolder = Workspace:FindFirstChild("WallMarks")
+	if marksFolder == nil then
+		marksFolder = Instance.new("Folder")
+		marksFolder.Name = "WallMarks"
+		marksFolder.Parent = Workspace
+	end
+	local mark: BasePart
+	if template and template:IsA("BasePart") then
+		mark = template:Clone() :: BasePart
+	else
+		mark = Instance.new("Part")
+		mark.Size = Vector3.new(2.4, 2.4, 0.05)
+		local surface = Instance.new("SurfaceGui")
+		surface.Name = "MarkGui"
+		surface.Face = Enum.NormalId.Front
+		surface.Parent = mark
+		local symbol = Instance.new("TextLabel")
+		symbol.Name = "Symbol"
+		symbol.Size = UDim2.fromScale(1, 1)
+		symbol.BackgroundTransparency = 1
+		symbol.Parent = surface
+	end
+	mark.Name = "WallMark_" .. markType
+	mark.Anchored = true
+	mark.CanCollide = false
+	mark.CanQuery = false
+	mark.CanTouch = false
+	mark.Transparency = 1
+	mark.CastShadow = false
+	mark.CFrame = markCFrame(hit.Position, hit.Normal)
+	mark:SetAttribute("MarkType", markType)
+	mark:SetAttribute("OwnerUserId", player.UserId)
+	mark:SetAttribute("IsTemplate", false)
+	local gui = mark:FindFirstChild("MarkGui")
+	local symbol = gui and gui:FindFirstChild("Symbol")
+	if symbol and symbol:IsA("TextLabel") then
+		symbol.Text = MARK_SYMBOLS[markType]
+		symbol.TextColor3 = MARK_COLORS[markType]
+	end
+	mark.Parent = marksFolder
+	local owned = wallMarks[player.UserId] or {}
+	table.insert(owned, mark)
+	while #owned > 12 do
+		local oldest = table.remove(owned, 1)
+		if oldest.Parent then
+			oldest:Destroy()
+		end
+	end
+	wallMarks[player.UserId] = owned
+	setAttribute(player, "TunnelRatsWallMarks", #owned)
+	Workspace:SetAttribute("TunnelRatsTotalMarks", (tonumber(Workspace:GetAttribute("TunnelRatsTotalMarks")) or 0) + 1)
+	gameEvent:FireAllClients("WallMarkPlaced", player.UserId, markType, #owned)
+	gameEvent:FireClient(player, "MarkPlaced", markType)
+end
+
+requestTeamInventory.OnServerInvoke = function(player: Player): any
+	local function teamValue(key: string): any
+		local value = Workspace:GetAttribute("TunnelRatsTeam_" .. key)
+		if value == nil then
+			value = player:GetAttribute(key)
+		end
+		return value
+	end
+	return {
+		Map = teamValue("HasOldMap") == true,
+		Documents = teamValue("Intel_Documents") == true or teamValue("Documents") == true,
+		C4 = teamValue("HasC4") == true,
+		Notes = tonumber(teamValue("RitualNotes")) or 0,
+		C4Planted = teamValue("C4Planted") == true,
+		ExtractionCalled = teamValue("ExtractionCalled") == true,
+	}
+end
+
+local function updateMovement(player: Player, deltaTime: number)
+	local character = player.Character
+	local humanoid = humanoidOf(player)
+	local root = rootOf(player)
+	if character == nil or humanoid == nil or root == nil then
+		return
+	end
+	local state = stateFor(player)
+	local input = movementInput[player.UserId] or {}
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+		if state.Crawling or state.Crouching or state.Sprinting then
+			Character.ApplyPhysicalState(character, false, false)
+			state.Crawling = false
+			state.Crouching = false
+			state.Sprinting = false
+		end
+		humanoid.WalkSpeed = 10
+		humanoid.JumpPower = 50
+		humanoid.JumpHeight = 7.2
+		humanoid.CameraOffset = Vector3.zero
+		setAttribute(player, "TunnelRatsCrawling", false)
+		setAttribute(player, "TunnelRatsCrouching", false)
+		setAttribute(player, "TunnelRatsForcedCrawl", false)
+		setAttribute(player, "TunnelRatsSprinting", false)
+		setAttribute(player, "TunnelRatsMoveState", "Stand")
+		return
+	end
+	local forcedCrawl = Character.GetCrawlZone(root) ~= nil
+	local crawling = forcedCrawl or input.Crawling == true
+	local crouching = input.Crouching == true and not crawling
+	local moving = input.Moving == true
+	local sprinting = input.Sprinting == true and moving and not crawling and not crouching and state.Stamina > 0
+	if sprinting then
+		state.Stamina = math.max(0, state.Stamina - 18 * deltaTime)
+		if state.Stamina <= 0 then
+			sprinting = false
+		end
+	else
+		state.Stamina = math.min(100, state.Stamina + 12 * deltaTime)
+	end
+	state.Crawling = crawling
+	state.Crouching = crouching
+	state.Sprinting = sprinting
+	if type(input.Yaw) == "number" and (moving or crawling) then
+		if state.ViewYaw == nil or math.abs(input.Yaw - state.ViewYaw) > 0.001 then
+			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, input.Yaw, 0)
+			state.ViewYaw = input.Yaw
+		end
+	end
+	humanoid.WalkSpeed = crawling and 5 or crouching and 6 or sprinting and 15 or 10
+	humanoid.JumpPower = crawling and 0 or 50
+	humanoid.JumpHeight = crawling and 0 or 7.2
+	humanoid.AutoJumpEnabled = false
+	humanoid.CameraOffset = Vector3.new(0, crawling and -2.2 or crouching and -0.6 or 0, 0)
+	Character.ApplyPhysicalState(character, crawling, crouching)
+	setAttribute(player, "TunnelRatsCrawling", crawling)
+	setAttribute(player, "TunnelRatsCrouching", crouching)
+	setAttribute(player, "TunnelRatsForcedCrawl", forcedCrawl)
+	setAttribute(player, "TunnelRatsSprinting", sprinting)
+	setAttribute(player, "TunnelRatsStamina", state.Stamina)
+	setAttribute(player, "TunnelRatsMoveState", crawling and "Crawl" or crouching and "Crouch" or sprinting and "Sprint" or "Stand")
+
+	local underwater, airPocket, _water = Character.GetEnvironment(root)
+	if underwater then
+		state.Oxygen = math.max(0, state.Oxygen - 5 * deltaTime)
+		if state.Oxygen <= 0 then
+			state.DrownDamage += deltaTime
+			if state.DrownDamage >= 1 then
+				state.DrownDamage -= 1
+				humanoid:TakeDamage(15)
+				gameEvent:FireClient(player, "PlayerHurt", 15, "Drowning")
+			end
+		end
+	else
+		state.Oxygen = math.min(100, state.Oxygen + (airPocket and 30 or 30) * deltaTime)
+		state.DrownDamage = 0
+	end
+	setAttribute(player, "TunnelRatsOxygen", state.Oxygen)
+	setAttribute(player, "TunnelRatsUnderwater", underwater)
+	setAttribute(player, "TunnelRatsAirPocket", airPocket)
+	if os.clock() - state.LastOxygenPush >= 0.25 then
+		state.LastOxygenPush = os.clock()
+		oxygenUpdate:FireClient(player, state.Oxygen, underwater, airPocket)
+	end
+
+	local batteryBonus = tonumber(player:GetAttribute("BatteryBonus")) or 0
+	if batteryBonus > 0 then
+		state.Battery = math.min(100, state.Battery + batteryBonus)
+		player:SetAttribute("BatteryBonus", 0)
+	end
+	if state.FlashlightOn then
+		state.Battery = math.max(0, state.Battery - 1.35 * deltaTime)
+		if state.Battery <= 0 then
+			state.FlashlightOn = false
+			gameEvent:FireClient(player, "Message", "batteryEmpty")
+		end
+	end
+	updateFlashlightTool(player)
+end
+
+local movementAccumulator = 0
+RunService.Heartbeat:Connect(function(deltaTime: number)
+	movementAccumulator += deltaTime
+	if movementAccumulator < 0.05 then
+		return
+	end
+	local elapsed = movementAccumulator
+	movementAccumulator = 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		updateMovement(player, elapsed)
+	end
+	recordEndingProgress()
+end)
 
 local function initializePlayer(player: Player, existing: boolean)
 	if not existing then
@@ -56937,14 +58733,41 @@ local function initializePlayer(player: Player, existing: boolean)
 	else
 		player:SetAttribute("TunnelRatsRole", player:GetAttribute("TunnelRatsRole") or "Rifleman")
 	end
-	player.CharacterAdded:Connect(function()
+	runtimeState[player.UserId] = newRuntimeState()
+	movementInput[player.UserId] = {}
+	player:SetAttribute("TunnelRatsCrawling", false)
+	player:SetAttribute("TunnelRatsCrouching", false)
+	player:SetAttribute("TunnelRatsForcedCrawl", false)
+	player:SetAttribute("TunnelRatsSprinting", false)
+	player:SetAttribute("TunnelRatsMoveState", "Stand")
+	player:SetAttribute("TunnelRatsUnderwater", false)
+	player:SetAttribute("TunnelRatsAirPocket", false)
+	player:SetAttribute("TunnelRatsStamina", 100)
+	player:SetAttribute("TunnelRatsOxygen", 100)
+	player:SetAttribute("TunnelRatsBattery", 100)
+	player:SetAttribute("TunnelRatsAmmo", 7)
+	player:SetAttribute("TunnelRatsFlashlightOn", false)
+	player:SetAttribute("TunnelRatsWallMarks", 0)
+	player:SetAttribute("TunnelRatsUnlockedEndings", unlockedCount(player.UserId))
+	syncPlayerQuestAttributes(player)
+	player.CharacterAdded:Connect(function(character: Model)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid:GetAttribute("TunnelRatsDeathConnected") ~= true then
+			humanoid:SetAttribute("TunnelRatsDeathConnected", true)
+			humanoid.Died:Connect(function()
+				resetPlayerAfterDeath(player, character)
+			end)
+		end
 		task.spawn(function()
+			Character.Reset(character)
+			syncPlayerQuestAttributes(player)
 			giveGear(player)
 			local role = player:GetAttribute("TunnelRatsRole") or "Rifleman"
 			setRole(player, role)
 		end)
 	end)
 	task.spawn(function()
+		loadUnlockedEndings(player)
 		local settings, hasSaved = loadSettings(player)
 		notifySettings(player, settings, hasSaved)
 		if existing then
@@ -56962,39 +58785,48 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	settingsCache[player.UserId] = nil
 	savedCache[player.UserId] = nil
 	revisions[player.UserId] = nil
+	runtimeState[player.UserId] = nil
+	movementInput[player.UserId] = nil
+	for _, mark in ipairs(wallMarks[player.UserId] or {}) do
+		if mark.Parent then
+			mark:Destroy()
+		end
+	end
+	wallMarks[player.UserId] = nil
+	lastMarkTime[player.UserId] = nil
+	badgeRequests[player.UserId] = nil
 	broadcastLobby()
 end)
 
--- Existing players are possible when a server script is inserted in Studio.
 for _, player in ipairs(Players:GetPlayers()) do
 	initializePlayer(player, true)
 end
 
 broadcastLobby()
-print("[TunnelRats] Server settings/lobby initialized; DataStore=", dataStore ~= nil)
+print("[TunnelRats] Server settings/lobby/runtime initialized; DataStore=", dataStore ~= nil)
 ]]></ProtectedString>
 				<BinaryString name="AttributesSerialize">AQAAABEAAABUdW5uZWxSYXRzUnVudGltZQMB</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
 	</Item>
-	<Item class="StarterPlayer" referent="RBX0000000000000000000000000000122C">
+	<Item class="StarterPlayer" referent="RBX0000000000000000000000000000122F">
 		<Properties>
 			<string name="Name">StarterPlayer</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
-		<Item class="StarterPlayerScripts" referent="RBX0000000000000000000000000000122D">
+		<Item class="StarterPlayerScripts" referent="RBX00000000000000000000000000001230">
 			<Properties>
 				<string name="Name">StarterPlayerScripts</string>
 				<BinaryString name="AttributesSerialize"></BinaryString>
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
-			<Item class="LocalScript" referent="RBX0000000000000000000000000000122E">
+			<Item class="LocalScript" referent="RBX00000000000000000000000000001231">
 				<Properties>
 					<string name="Name">TunnelRatsClient</string>
 					<ProtectedString name="Source"><![CDATA[--!strict
--- Client controller: first-person movement, equipment, audio and event presentation.
+-- Client controller: first-person camera, input, equipment, audio and HUD.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -57005,21 +58837,34 @@ local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
+local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
 local ClientUI = require(ReplicatedStorage:WaitForChild("TunnelRatsClientUI"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local equipRequest = remotes:WaitForChild("TunnelRatsEquip") :: RemoteEvent
 local settingsGet = remotes:WaitForChild("TunnelRatsSettingsGet") :: RemoteFunction
 local shoot = remotes:WaitForChild("TunnelRatsShoot") :: RemoteEvent
 local heal = remotes:WaitForChild("TunnelRatsHealRequest") :: RemoteEvent
 local gameEvent = remotes:WaitForChild("TunnelRatsGameEvent") :: RemoteEvent
 local settingsChanged = remotes:WaitForChild("TunnelRatsSettingsChanged") :: RemoteEvent
 local lobbyGet = remotes:WaitForChild("TunnelRatsLobbyGet") :: RemoteFunction
+local crouchState = remotes:WaitForChild("CrouchState") :: RemoteEvent
+local toggleFlashlightRemote = remotes:WaitForChild("ToggleFlashlight") :: RemoteEvent
+local placeWallMark = remotes:WaitForChild("PlaceWallMark") :: RemoteEvent
+local oxygenUpdate = remotes:WaitForChild("OxygenUpdate") :: RemoteEvent
 
 local settings: any = Shared.SanitizeSettings(nil, Shared.DEFAULTS)
 local ui: any = nil
 local crawling = false
 local crouching = false
+local sprinting = false
+local crawlIntent = false
+local crouchIntent = false
+local sprintIntent = false
 local flashlightOn = false
 local battery = 100
+local stamina = 100
+local oxygen = 100
+local underwater = false
 local yaw = 0
 local pitch = 0
 local scareUntil = 0
@@ -57028,9 +58873,22 @@ local selectedMark = "Arrow"
 local mapOpen = false
 local markOpen = false
 local currentCharacter: Model? = nil
+local cameraEye: Vector3? = nil
 local baseSoundVolumes: { [Instance]: number } = {}
 local baseGroupVolumes: { [Instance]: number } = {}
 local soundsByName: { [string]: Sound } = {}
+-- A record is required even for non-positional sounds: assigning nil as the
+-- table value would otherwise make stopAllSounds forget the clone.
+local activeSounds: { [Sound]: { Anchor: BasePart? } } = {}
+local lastMovementPush = 0
+local lastInteractionPush = 0
+local lastFlashlightValue: boolean? = nil
+local stoppedAnimationTracks: { AnimationTrack } = {}
+local hurtUntil = 0
+local hitConfirmedUntil = 0
+local assetFallbackShown = false
+local playSound: (string, Vector3?) -> boolean
+local updateMap: () -> ()
 
 local function playerGui(): PlayerGui
 	return player:WaitForChild("PlayerGui")
@@ -57043,9 +58901,9 @@ end
 local function categoryVolume(groupName: string): number
 	if groupName == "Ambience" or groupName == "Underwater" then
 		return settings.AmbienceVolume
-	elseif groupName == "Enemies" or groupName == "Jumpscares" then
+ elseif groupName == "Enemies" or groupName == "Jumpscares" then
 		return settings.EnemyVolume
-	end
+ end
 	return settings.SFXVolume
 end
 
@@ -57055,7 +58913,6 @@ local function applyAudioSettings()
 			if baseGroupVolumes[descendant] == nil then
 				baseGroupVolumes[descendant] = descendant.Volume
 			end
-			-- The group applies master volume; the individual Sound applies its category.
 			descendant.Volume = baseGroupVolumes[descendant] * settings.MasterVolume
 		elseif descendant:IsA("Sound") then
 			if baseSoundVolumes[descendant] == nil then
@@ -57106,70 +58963,40 @@ local function onSettingsChanged(incoming: any)
 	applyVisualSettings(incoming)
 end
 
+local function isEndingVisible(): boolean
+	local ending = playerGui():FindFirstChild("EndingScreenUI")
+	return ending ~= nil and ending.Enabled == true
+end
+
 local function setMouseMode()
 	if not ui then
 		return
 	end
-	local visibleCursor = ui.IsSettingsOpen() or not ui.IsLanguageChosen()
+	local visibleCursor = ui.IsSettingsOpen() or not ui.IsLanguageChosen() or mapOpen or markOpen
+		or isEndingVisible() or Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
 	UserInputService.MouseBehavior = visibleCursor and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
 end
 
-local function applyMovement()
-	local character = player.Character
-	if not character then
-		return
-	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end	humanoid.WalkSpeed = crawling and 4 or crouching and 8 or 16
-	humanoid.JumpPower = crawling and 0 or 50
-	humanoid.JumpHeight = crawling and 0 or 7.2
-	humanoid.AutoJumpEnabled = false
-	humanoid.CameraOffset = Vector3.new(0, crawling and -0.55 or crouching and -0.25 or 0, 0)
+local function blockingInput(): boolean
+	return not ui or ui.IsSettingsOpen() or not ui.IsLanguageChosen()
+		or focusedTextBox() or isEndingVisible()
+		or Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
 end
 
-local function setupCharacter(character: Model)
-	currentCharacter = character
-	applyMovement()
-	local head = character:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		local camera = Workspace.CurrentCamera
-		if camera then
-			camera.CameraType = Enum.CameraType.Scriptable
-			local yawValue, pitchValue = head.CFrame:ToEulerAnglesYXZ()
-			yaw = yawValue
-			pitch = pitchValue
-		end
-	end
+local function blockingGameplayInput(): boolean
+	return blockingInput() or mapOpen or markOpen
 end
 
-local function toggleCrawl()
-	if not ui or ui.IsSettingsOpen() then
-		return
-	end
-	crawling = not crawling
-	if crawling then
-		crouching = false
-	end
-	applyMovement()
-end
-
-local function setCrouching(value: boolean)
-	if crawling then
-		return
-	end
-	crouching = value
-	applyMovement()
-end
-
-local function findTool(name: string): Tool?
+local function findTool(name: string, equippedOnly: boolean?): Tool?
 	local character = player.Character
 	if character then
 		local equipped = character:FindFirstChild(name)
 		if equipped and equipped:IsA("Tool") then
 			return equipped
 		end
+	end
+	if equippedOnly then
+		return nil
 	end
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	local tool = backpack and backpack:FindFirstChild(name)
@@ -57205,36 +59032,177 @@ local function setFlashlightLight(enabled: boolean)
 	end
 end
 
-local function toggleFlashlight()
-	if not findTool("Flashlight") then
-		if ui then
-			ui.ShowMessage("flashlightRequired")
+local function sendMovement(force: boolean?)
+	if not ui or not ui.IsLanguageChosen() then
+		return
+	end
+	local now = os.clock()
+	if not force and now - lastMovementPush < 0.1 then
+		return
+	end
+	lastMovementPush = now
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	crouchState:FireServer({
+		Crawling = crawlIntent,
+		Crouching = crouchIntent and not crawlIntent,
+		Sprinting = sprintIntent and moving,
+		Moving = moving,
+		-- The server, not the LocalScript, applies this yaw to the character.
+		Yaw = yaw,
+	})
+end
+
+local function setPoseFallback(active: boolean)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if active then
+		if animator then
+			for _, track in ipairs(animator:GetChildren()) do
+				if track:IsA("AnimationTrack") and track.IsPlaying then
+					track:Stop()
+					if not table.find(stoppedAnimationTracks, track) then
+						table.insert(stoppedAnimationTracks, track)
+					end
+				end
+			end
 		end
+	else
+		for _, track in ipairs(stoppedAnimationTracks) do
+			if track.Parent then
+				track:Play()
+			end
+		end
+		stoppedAnimationTracks = {}
+	end
+	if character then
+		character:SetAttribute("TunnelRatsAnimationFallback", active and "R6MotorPose" or nil)
+	end
+end
+
+local function syncRuntimeState()
+	local crawlingValue = player:GetAttribute("TunnelRatsCrawling") == true
+	local crouchingValue = player:GetAttribute("TunnelRatsCrouching") == true
+	crawling = crawlingValue
+	setPoseFallback(crawlingValue)
+	crouching = crouchingValue and not crawlingValue
+	sprinting = player:GetAttribute("TunnelRatsSprinting") == true and not crawling
+	stamina = tonumber(player:GetAttribute("TunnelRatsStamina")) or stamina
+	oxygen = tonumber(player:GetAttribute("TunnelRatsOxygen")) or oxygen
+	underwater = player:GetAttribute("TunnelRatsUnderwater") == true
+	battery = tonumber(player:GetAttribute("TunnelRatsBattery")) or battery
+	local flashlightValue = player:GetAttribute("TunnelRatsFlashlightOn") == true
+	if flashlightValue ~= flashlightOn or lastFlashlightValue == nil then
+		flashlightOn = flashlightValue
+		setFlashlightLight(flashlightOn and battery > 0)
+		lastFlashlightValue = flashlightValue
+	end
+end
+
+local function setupCharacter(character: Model)
+	currentCharacter = character
+	cameraEye = nil
+	mapOpen = false
+	markOpen = false
+	crawlIntent = false
+	crouchIntent = false
+	sprintIntent = false
+	stoppedAnimationTracks = {}
+	lastFlashlightValue = nil
+	scareUntil = 0
+	hurtUntil = 0
+	hitConfirmedUntil = 0
+	local head = character:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local camera = Workspace.CurrentCamera
+		if camera then
+			camera.CameraType = Enum.CameraType.Scriptable
+			local yawValue, _pitchValue, _rollValue = head.CFrame:ToEulerAnglesYXZ()
+			yaw = yawValue
+			pitch = 0
+		end
+	end
+	syncRuntimeState()
+	sendMovement(true)
+	setMouseMode()
+end
+
+local function toggleCrawl()
+	if blockingGameplayInput() then
+		return
+	end
+	-- This is an input intent, not the crawl implementation.  Server.lua
+	-- validates it, applies the prone R6 pose and changes the collision volume.
+	crawlIntent = not crawlIntent
+	if crawlIntent then
+		crouchIntent = false
+	end
+	sprintIntent = false
+	sendMovement(true)
+end
+
+local function setCrouching(value: boolean)
+	if crawlIntent or crawling or (value and blockingGameplayInput()) then
+		return
+	end
+	crouchIntent = value
+	sendMovement(true)
+end
+
+local function equipTool(name: string)
+	if blockingGameplayInput() then
+		return
+	end
+	equipRequest:FireServer(name)
+end
+
+local function toggleFlashlight()
+	if blockingGameplayInput() then
+		return
+	end
+	if not findTool("Flashlight") then
+		ui.ShowMessage("flashlightRequired")
 		return
 	end
 	flashlightOn = not flashlightOn and battery > 0
 	setFlashlightLight(flashlightOn)
+	toggleFlashlightRemote:FireServer(flashlightOn)
+end
+
+local function hud(): Instance?
+	return playerGui():FindFirstChild("HorrorHUD")
+end
+
+local function setOverlayVisibility()
+	local interface = hud()
+	local map = interface and interface:FindFirstChild("OldMapOverlay", true)
+	local wheel = interface and interface:FindFirstChild("WallMarkWheel", true)
+	if map then
+		map.Visible = mapOpen
+		map:SetAttribute("TeamHasMap", player:GetAttribute("HasOldMap") == true or findTool("OldPaperMap") ~= nil)
+	end
+	if wheel then
+		wheel.Visible = markOpen
+	end
+	setMouseMode()
 end
 
 local function toggleMap()
-	local hasMap = findTool("OldPaperMap") ~= nil
+	if blockingInput() then
+		return
+	end
+	local hasMap = player:GetAttribute("HasOldMap") == true or findTool("OldPaperMap") ~= nil
 	if not hasMap then
-		if ui then
-			ui.ShowMessage("mapRequired")
-		end
+		ui.ShowMessage("mapRequired")
 		return
 	end
 	mapOpen = not mapOpen
 	markOpen = false
-	local hud = playerGui():FindFirstChild("HorrorHUD")
-	local overlay = hud and hud:FindFirstChild("OldMapOverlay", true)
-	if overlay then
-		overlay.Visible = mapOpen
-	end
-	local wheel = hud and hud:FindFirstChild("WallMarkWheel", true)
-	if wheel then
-		wheel.Visible = false
-	end
+	setOverlayVisibility()
+	updateMap()
+	playSound(mapOpen and "Map_Unfold" or "Map_Fold", nil)
 end
 
 local function markSymbol(markType: string): string
@@ -57249,84 +59217,69 @@ else
 	end
 end
 
-local function createWallMark(markType: string)
-	local character = player.Character
+local function requestWallMark(markType: string?)
+	if blockingInput() or mapOpen then
+		return
+	end
 	local camera = Workspace.CurrentCamera
-	if not character or not camera then
+	if camera == nil then
 		return
 	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-	local hit = Workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * 10, params)
-	if not hit or not hit.Instance:IsA("BasePart") then
-		return
-	end
-	local target = hit.Instance :: BasePart
-	local mark = Instance.new("Part")
-	mark.Name = "TunnelRatsWallMark"
-	mark.Size = Vector3.new(0.15, 0.15, 0.15)
-	mark.CFrame = target.CFrame
-	mark.Anchored = true
-	mark.CanCollide = false
-	mark.CanQuery = false
-	mark.Transparency = 1
-	mark.Parent = Workspace
-	local surface = Instance.new("SurfaceGui")
-	surface.Name = "MarkSurface"
-	surface.Face = Enum.NormalId.Front
-	surface.Parent = mark
-	local text = Instance.new("TextLabel")
-	text.Name = "MarkText"
-	text.Size = UDim2.fromScale(1, 1)
-	text.BackgroundTransparency = 1
-	text.Text = markSymbol(markType)
-	text.TextColor3 = Color3.fromRGB(220, 200, 140)
-	text.TextSize = 42
-	text.Font = Enum.Font.PermanentMarker
-	text.Parent = surface
-	task.delay(90, function()
-		if mark.Parent then
-			mark:Destroy()
-		end
-	end)
+	selectedMark = markType or selectedMark
+	placeWallMark:FireServer(camera.CFrame.Position, camera.CFrame.LookVector, selectedMark)
+	markOpen = false
+	setOverlayVisibility()
 end
 
 local function toggleMarkWheel()
-	local hud = playerGui():FindFirstChild("HorrorHUD")
-	local wheel = hud and hud:FindFirstChild("WallMarkWheel", true)
-	if not wheel then
+	if blockingInput() then
 		return
 	end
 	markOpen = not markOpen
 	mapOpen = false
-	local map = hud:FindFirstChild("OldMapOverlay", true)
-	if map then
-		map.Visible = false
-	end
-	wheel.Visible = markOpen
+	setOverlayVisibility()
 end
 
 local function tryShoot()
-	if not ui or ui.IsSettingsOpen() or not ui.IsLanguageChosen() then
+	if blockingGameplayInput() then
 		return
 	end
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
-	if not character or not head or not findTool("Pistol") then
+	local pistol = findTool("Pistol", true)
+	if not character or not head or not pistol then
 		return
 	end
-	local equipped = character:FindFirstChild("Pistol")
+	local ammo = tonumber(pistol:GetAttribute("Ammo")) or 0
+	if ammo <= 0 then
+		ui.ShowMessage("emptyWeapon")
+		return
+	end
 	local camera = Workspace.CurrentCamera
-	if not equipped or not camera then
-		return
+	if camera then
+		shoot:FireServer(head, camera.CFrame.LookVector)
 	end
-	shoot:FireServer(head, camera.CFrame.LookVector)
 end
 
-local function playSound(name: string, position: Vector3?): boolean
+local function cacheSounds()
+	for _, descendant in ipairs(SoundService:GetDescendants()) do
+		if descendant:IsA("Sound") and descendant:GetAttribute("TunnelRatsTransient") ~= true then
+			soundsByName[descendant.Name] = descendant
+		end
+	end
+end
+
+playSound = function(name: string, position: Vector3?): boolean
+	cacheSounds()
 	local template = soundsByName[name]
-	if not template or template:GetAttribute("Placeholder") == true or tostring(template.SoundId) == "" then
+	-- The supplied template contains named Sound nodes with empty SoundId
+	-- values.  Never pretend those placeholders produced audio: show a visible
+	-- caption fallback once and return false so callers can use visual cues.
+	if not template or tostring(template.SoundId) == "" then
+		if not assetFallbackShown and ui then
+			assetFallbackShown = true
+			ui.ShowSubtitle(Shared.Translate("audioFallback", settings.Language))
+		end
 		return false
 	end
 	local clone = template:Clone() :: Sound
@@ -57344,44 +59297,86 @@ local function playSound(name: string, position: Vector3?): boolean
 		anchor.Parent = Workspace
 		parent = anchor
 	end
+	clone:SetAttribute("TunnelRatsTransient", true)
 	clone.Parent = parent
 	clone.RollOffMaxDistance = 90
-	clone.Playing = true
-	clone.Ended:Connect(function()
+	local group = clone.SoundGroup
+	baseSoundVolumes[clone] = clone.Volume
+	clone.Volume = clone.Volume * categoryVolume(group and group.Name or "SFX")
+	if group == nil then
+		clone.Volume *= settings.MasterVolume
+	end
+	local function cleanup()
+		activeSounds[clone] = nil
+		baseSoundVolumes[clone] = nil
 		if clone.Parent then
 			clone:Destroy()
 		end
 		if anchor and anchor.Parent then
 			anchor:Destroy()
 		end
-	end)
+	end
+	activeSounds[clone] = { Anchor = anchor }
+	clone.Ended:Connect(cleanup)
+	clone.Playing = true
 	if not clone.Looped then
-		task.delay(30, function()
-			if clone.Parent then
-				clone:Destroy()
-			end
-			if anchor and anchor.Parent then
-				anchor:Destroy()
-			end
-		end)
+		task.delay(30, cleanup)
 	end
 	return true
+end
+
+local function stopAllSounds()
+	local active = activeSounds
+	activeSounds = {}
+	for sound, state in pairs(active) do
+		baseSoundVolumes[sound] = nil
+		if sound.Parent then
+			sound:Destroy()
+		end
+		local anchor = state.Anchor
+		if anchor and anchor.Parent then
+			anchor:Destroy()
+		end
+	end
+end
+
+local function startMatchAudio()
+	stopAllSounds()
+	playSound("Amb_JungleNight", nil)
+	playSound("Amb_TunnelDrone", nil)
 end
 
 local function showScare(id: number, soundName: string)
 	scareSerial += 1
 	local serial = scareSerial
 	scareUntil = os.clock() + 1.2
+	if soundName == "" then
+		local fallbackSounds = {
+			[1] = "Scare_1_MonsterJumpscare",
+			[2] = "Scare_2_Hallucination",
+			[3] = "Scare_3_VietcongAmbush",
+			[4] = "Scare_4_UnderwaterGhost",
+			[5] = "Scare_5_LightsFlicker",
+		}
+		soundName = fallbackSounds[id] or ""
+	end
 	playSound(soundName, nil)
-	local hud = playerGui():FindFirstChild("HorrorHUD")
-	local overlay = hud and hud:FindFirstChild("JumpscareOverlay", true)
+	local interface = hud()
+	local overlay = interface and interface:FindFirstChild("JumpscareOverlay", true)
 	if not overlay then
 		return
 	end
 	overlay.Visible = true
+	local image = overlay:FindFirstChild("ScareImage", true)
+	if image and image:IsA("ImageLabel") and image.Image == "" then
+		image.BackgroundColor3 = Color3.fromRGB(45, 8, 8)
+		image.BackgroundTransparency = 0.15
+		image:SetAttribute("TunnelRatsDynamic", true)
+	end
 	local placeholder = overlay:FindFirstChild("Placeholder", true)
 	if placeholder and placeholder:IsA("TextLabel") then
-		placeholder.Text = ""
+		placeholder:SetAttribute("TunnelRatsDynamic", true)
+		placeholder.Text = Shared.Translate("visualScareFallback", settings.Language) .. " " .. tostring(id)
 	end
 	local caption = overlay:FindFirstChild("ScareCaption", true)
 	if not caption then
@@ -57398,6 +59393,7 @@ local function showScare(id: number, soundName: string)
 		caption.ZIndex = 60
 		caption.Parent = overlay
 	end
+	caption:SetAttribute("TunnelRatsDynamic", true)
 	caption.Text = Shared.Translate("scare" .. id, settings.Language)
 	task.delay(1.2, function()
 		if serial == scareSerial and overlay.Parent then
@@ -57406,62 +59402,282 @@ local function showScare(id: number, soundName: string)
 	end)
 end
 
-local function updateCamera()
+local function clearTransientVisuals()
+	scareSerial += 1
+	scareUntil = 0
+	hurtUntil = 0
+	hitConfirmedUntil = 0
+	local interface = hud()
+	local overlay = interface and interface:FindFirstChild("JumpscareOverlay", true)
+	if overlay then
+		overlay.Visible = false
+	end
+end
+
+local function updateCamera(deltaTime: number)
 	local character = player.Character
-	local head = character and character:FindFirstChild("Head")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local head = character and character:FindFirstChild("Head") :: BasePart?
 	local camera = Workspace.CurrentCamera
-	if not head or not camera then
+	if not root or not camera then
 		return
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = settings.FieldOfView
+	local eyeHeight = crawling and 0.65 or crouching and 1.15 or 1.65
+	local desiredEye = root.Position + Vector3.new(0, eyeHeight, 0)
+	if head and not crawling then
+		desiredEye = head.Position + Vector3.new(0, 0.15, 0)
+	end
+	if cameraEye == nil then
+		cameraEye = desiredEye
+	else
+		local blend = 1 - math.exp(-deltaTime * 24)
+		cameraEye = cameraEye:Lerp(desiredEye, blend)
+	end
+	local lookRotation = CFrame.Angles(pitch, yaw, 0)
+	local look = lookRotation.LookVector
 	local shake = os.clock() < scareUntil and settings.CameraShake * 0.06 or 0
-	local offset = Vector3.new(math.sin(os.clock() * 47) * shake, math.cos(os.clock() * 61) * shake, 0)
-	camera.CFrame = CFrame.new(head.Position + Vector3.new(0, 0.2, 0)) * CFrame.Angles(pitch, yaw, 0) * CFrame.new(offset)
+	local shakeRotation = CFrame.Angles(
+		math.sin(os.clock() * 47) * shake,
+		math.cos(os.clock() * 61) * shake,
+		0
+	)
+	camera.CFrame = CFrame.lookAt(cameraEye, cameraEye + (lookRotation * shakeRotation).LookVector)
+	camera.Focus = camera.CFrame
+	-- Body yaw is applied by Server.lua from the validated movement intent.
+	-- A LocalScript must never rewrite HumanoidRootPart: doing so would bypass
+	-- server collision and let a client teleport or rotate through geometry.
+end
+
+local function setBarFill(bar: Instance?, value: number)
+	local fill = bar and bar:FindFirstChild("Fill")
+	if fill and fill:IsA("Frame") then
+		fill.Size = UDim2.new(math.clamp(value, 0, 1), 0, 1, 0)
+	end
+end
+
+local function setBarCaption(bar: Instance?, value: string)
+	local caption = bar and bar:FindFirstChild("Caption")
+	if caption and caption:IsA("TextLabel") then
+		caption:SetAttribute("TunnelRatsDynamic", true)
+		caption.Text = value
+	end
+end
+
+local function markDynamic(instance: Instance?)
+	if instance then
+		instance:SetAttribute("TunnelRatsDynamic", true)
+	end
+end
+
+updateMap = function()
+	local interface = hud()
+	local overlay = interface and interface:FindFirstChild("OldMapOverlay", true)
+	local mapTool = findTool("OldPaperMap")
+	local roots: { Instance } = {}
+	if overlay then
+		table.insert(roots, overlay)
+	end
+	if mapTool then
+		table.insert(roots, mapTool)
+	end
+	if #roots == 0 then
+		return
+	end
+	local hasMap = player:GetAttribute("HasOldMap") == true or mapTool ~= nil
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local u = root and math.clamp((root.Position.X - 14) / (396 - 14), 0.02, 0.98) or 0.5
+	local v = root and math.clamp((root.Position.Z + 106) / (162 + 106), 0.02, 0.98) or 0.5
+	for _, mapRoot in ipairs(roots) do
+		mapRoot:SetAttribute("TeamHasMap", hasMap)
+		if hasMap then
+			for _, descendant in ipairs(mapRoot:GetDescendants()) do
+				if descendant:IsA("TextLabel") and descendant:GetAttribute("TracksPlayer") == true then
+					markDynamic(descendant)
+					descendant.Position = UDim2.fromScale(u, v)
+					descendant.Text = Shared.Translate("youAreHere", settings.Language)
+				elseif descendant:GetAttribute("Hidden") == true and descendant:GetAttribute("Flooded") ~= true then
+					descendant.Visible = true
+				end
+			end
+		end
+	end
+end
+
+local function updateInteractionHint()
+	local interface = hud()
+	local hint = interface and interface:FindFirstChild("InteractHint", true)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hint or not hint:IsA("TextLabel") or not root or Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+		if hint then
+			hint.Visible = false
+		end
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	local best: ProximityPrompt? = nil
+	local bestDistance = math.huge
+	for _, descendant in ipairs(Workspace:GetDescendants()) do
+		if descendant:IsA("ProximityPrompt") and descendant.Enabled then
+			local owner = descendant.Parent
+			if owner and owner:IsA("BasePart") then
+				local distance = (root.Position - owner.Position).Magnitude
+				if distance <= descendant.MaxActivationDistance + 1 and distance < bestDistance then
+					if camera == nil or camera.CFrame.LookVector:Dot((owner.Position - camera.CFrame.Position).Unit) > 0.15 then
+						best = descendant
+						bestDistance = distance
+					end
+				end
+			end
+		end
+	end
+	if best then
+		markDynamic(hint)
+		hint.Text = "[E] " .. best.ActionText
+		hint.Visible = true
+	else
+		hint.Visible = false
+	end
 end
 
 local function updateHUD(deltaTime: number)
-	if flashlightOn then
-		battery = math.max(0, battery - deltaTime * 1.35)
-		if battery <= 0 then
-			flashlightOn = false
-			setFlashlightLight(false)
-		end
+	syncRuntimeState()
+	if not blockingGameplayInput() then
+		sprintIntent = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and not crawling and not crouching and stamina > 0
+	else
+		sprintIntent = false
 	end
-	local gui = player:FindFirstChild("PlayerGui")
-	local hud = gui and gui:FindFirstChild("HorrorHUD")
-	if not hud then
+	local interface = hud()
+	if not interface then
 		return
 	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		local healthBar = hud:FindFirstChild("HealthBar", true)
-		local fill = healthBar and healthBar:FindFirstChild("Fill")
-		if fill then
-			fill.Size = UDim2.new(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 0, 1, 0)
-		end
-		local caption = healthBar and healthBar:FindFirstChild("Caption")
-		if caption and caption:IsA("TextLabel") then
-			caption.Text = "HP " .. math.ceil(humanoid.Health)
-		end
+		local healthBar = interface:FindFirstChild("HealthBar", true)
+		setBarFill(healthBar, humanoid.Health / math.max(1, humanoid.MaxHealth))
+		setBarCaption(healthBar, "HP " .. math.ceil(humanoid.Health))
 	end
-	local crosshair = hud:FindFirstChild("Crosshair", true)
-	if crosshair then
-		crosshair.Visible = settings.Crosshair
+	local staminaBar = interface:FindFirstChild("StaminaBar", true)
+	setBarFill(staminaBar, stamina / 100)
+	setBarCaption(staminaBar, tostring(math.ceil(stamina)))
+	local oxygenBar = interface:FindFirstChild("OxygenBar", true)
+	if oxygenBar then
+		oxygenBar.Visible = underwater or oxygen < 99.9
+		setBarFill(oxygenBar, oxygen / 100)
+		setBarCaption(oxygenBar, tostring(math.ceil(oxygen)))
 	end
-	local hints = hud:FindFirstChild("KeyHints", true)
-	if hints then
-		hints.Visible = settings.KeyHints
+	local underwaterOverlay = interface:FindFirstChild("UnderwaterOverlay", true)
+	if underwaterOverlay then
+		underwaterOverlay.Visible = underwater
 	end
-	local batteryLabel = hud:FindFirstChild("BatteryLabel", true)
-	if batteryLabel and batteryLabel:IsA("TextLabel") then
-		batteryLabel.Text = math.ceil(battery) .. "%"
+	local healthVignette = interface:FindFirstChild("HealthVignette", true)
+	if healthVignette then
+		healthVignette.BackgroundTransparency = os.clock() < hurtUntil and 0.25 or 1
 	end
 	local pistol = findTool("Pistol")
-	local ammoLabel = hud:FindFirstChild("AmmoLabel", true)
-	if pistol and ammoLabel and ammoLabel:IsA("TextLabel") then
-		ammoLabel.Text = tostring(pistol:GetAttribute("Ammo") or 0) .. " / 7"
+	local ammoLabel = interface:FindFirstChild("AmmoLabel", true)
+	if ammoLabel and ammoLabel:IsA("TextLabel") then
+		markDynamic(ammoLabel)
+		local ammo = pistol and tonumber(pistol:GetAttribute("Ammo")) or 0
+		local maxAmmo = pistol and tonumber(pistol:GetAttribute("MaxAmmo")) or 7
+		ammoLabel.Text = tostring(ammo or 0) .. " / " .. tostring(maxAmmo or 7)
+	end
+	local batteryLabel = interface:FindFirstChild("BatteryLabel", true)
+	if batteryLabel and batteryLabel:IsA("TextLabel") then
+		markDynamic(batteryLabel)
+		batteryLabel.Text = math.ceil(battery) .. "%"
+	end
+	local batteryBar = interface:FindFirstChild("BatteryBar", true)
+	setBarFill(batteryBar, battery / 100)
+	setBarCaption(batteryBar, "")
+	local crosshair = interface:FindFirstChild("Crosshair", true)
+	if crosshair then
+		crosshair.Visible = settings.Crosshair and not mapOpen and not markOpen
+		if crosshair:IsA("Frame") then
+			local hit = os.clock() < hitConfirmedUntil
+			crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or Color3.fromRGB(216, 198, 152)
+		end
+	end
+	local hints = interface:FindFirstChild("KeyHints", true)
+	if hints then
+		hints.Visible = settings.KeyHints
+		local firstHint = hints:FindFirstChild("Hint_1", true)
+		if firstHint and firstHint:IsA("TextLabel") then
+			markDynamic(firstHint)
+			firstHint.Text = "[C] " .. (crawling and Shared.Translate("stand", settings.Language) or Shared.Translate("crawl", settings.Language))
+		end
+	end
+	local crawlState = interface:FindFirstChild("CrawlStateLabel", true)
+	if crawlState and crawlState:IsA("TextLabel") then
+		markDynamic(crawlState)
+		crawlState.Text = (crawling and Shared.Translate("crawling", settings.Language) or crouching and Shared.Translate("crouching", settings.Language) or Shared.Translate("standing", settings.Language))
+			if crawling then
+				crawlState.Text ..= " · " .. Shared.Translate("r6PoseFallback", settings.Language)
+			end
+	end
+	local hasMap = player:GetAttribute("HasOldMap") == true or findTool("OldPaperMap") ~= nil
+	local hasDocuments = player:GetAttribute("Intel_Documents") == true or player:GetAttribute("Documents") == true
+	local hasC4 = player:GetAttribute("HasC4") == true
+	local notes = tonumber(player:GetAttribute("RitualNotes")) or 0
+	local slots = {
+		Slot_Map = hasMap,
+		Slot_Documents = hasDocuments,
+		Slot_C4 = hasC4,
+		Slot_Notes = notes > 0,
+	}
+	for name, owned in pairs(slots) do
+		local slot = interface:FindFirstChild(name, true)
+		if slot and slot:IsA("TextLabel") then
+			markDynamic(slot)
+			slot:SetAttribute("Owned", owned)
+			if name == "Slot_Map" then
+				slot.Text = Shared.Translate("map", settings.Language) .. (owned and " ✓" or " —")
+			elseif name == "Slot_Documents" then
+				slot.Text = Shared.Translate("documents", settings.Language) .. (owned and " ✓" or " —")
+			elseif name == "Slot_C4" then
+				slot.Text = "C4 " .. (owned and "✓" or "—")
+			else
+				slot.Text = Shared.Translate("notes", settings.Language) .. " " .. notes .. "/3"
+			end
+		end
+	end
+	local objective = interface:FindFirstChild("ObjectiveLabel", true)
+	if objective and objective:IsA("TextLabel") then
+		markDynamic(objective)
+		local key = "objectiveHatch"
+		if player:GetAttribute("C4Planted") == true then
+			key = "objectiveEscapeC4"
+		elseif player:GetAttribute("ExtractionCalled") == true then
+			key = "objectiveHelicopter"
+		elseif hasDocuments then
+			key = "objectiveEscape"
+		elseif notes < 3 then
+			key = "objectiveNotes"
+		end
+		objective.Text = Shared.Translate(key, settings.Language)
+	end
+	local wheel = interface:FindFirstChild("WallMarkWheel", true)
+	local counter = wheel and wheel:FindFirstChild("Counter", true)
+	if counter and counter:IsA("TextLabel") then
+		markDynamic(counter)
+		local used = tonumber(player:GetAttribute("TunnelRatsWallMarks")) or 0
+		counter.Text = tostring(math.max(0, 12 - used)) .. "/12"
+	end
+	local timer = interface:FindFirstChild("EscapeTimerLabel", true)
+	if timer and timer:IsA("TextLabel") then
+		markDynamic(timer)
+		local c4Remaining = tonumber(Workspace:GetAttribute("TunnelRatsC4Remaining")) or 0
+		local extractionRemaining = tonumber(Workspace:GetAttribute("TunnelRatsExtractionRemaining")) or 0
+		local remaining = c4Remaining > 0 and c4Remaining or extractionRemaining
+		timer.Visible = remaining > 0
+		if remaining > 0 then
+			timer.Text = string.format("%.1f", remaining)
+		end
+	end
+	if mapOpen then
+		updateMap()
 	end
 end
 
@@ -57469,10 +59685,33 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	if input.KeyCode == Enum.KeyCode.P and not focusedTextBox() then
 		if ui then
 			ui.ToggleSettings()
+			setMouseMode()
 		end
 		return
 	end
-	if processed or not ui or ui.IsSettingsOpen() or not ui.IsLanguageChosen() or focusedTextBox() then
+	if input.KeyCode == Enum.KeyCode.Escape then
+		if ui and ui.IsSettingsOpen() then
+			ui.CloseSettings()
+		elseif mapOpen or markOpen then
+			mapOpen = false
+			markOpen = false
+			setOverlayVisibility()
+		end
+		return
+	end
+	if processed or blockingInput() then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.LeftShift then
+		sprintIntent = true
+		sendMovement(true)
+		return
+	end
+	if not markOpen and input.KeyCode == Enum.KeyCode.One then
+		equipTool("Pistol")
+		return
+	elseif not markOpen and input.KeyCode == Enum.KeyCode.Two then
+		equipTool("Flashlight")
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.C then
@@ -57486,7 +59725,13 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	elseif input.KeyCode == Enum.KeyCode.G then
 		toggleMarkWheel()
 	elseif input.KeyCode == Enum.KeyCode.H then
-		heal:FireServer()
+		if not blockingGameplayInput() then
+			heal:FireServer()
+		end
+	elseif markOpen and input.KeyCode.Value >= Enum.KeyCode.One.Value and input.KeyCode.Value <= Enum.KeyCode.Four.Value then
+		local index = input.KeyCode.Value - Enum.KeyCode.One.Value + 1
+		local markTypes = { "Arrow", "Cross", "Skull", "Safe" }
+		requestWallMark(markTypes[index])
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 		tryShoot()
 	end
@@ -57495,11 +59740,15 @@ end)
 UserInputService.InputEnded:Connect(function(input: InputObject)
 	if input.KeyCode == Enum.KeyCode.LeftControl then
 		setCrouching(false)
+	elseif input.KeyCode == Enum.KeyCode.LeftShift then
+		sprinting = false
+		sprintIntent = false
+		sendMovement(true)
 	end
 end)
 
 UserInputService.InputChanged:Connect(function(input: InputObject)
-	if input.UserInputType ~= Enum.UserInputType.MouseMovement or not ui or ui.IsSettingsOpen() or not ui.IsLanguageChosen() or focusedTextBox() then
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement or blockingGameplayInput() then
 		return
 	end
 	local sensitivity = settings.MouseSensitivity * 0.002
@@ -57518,27 +59767,65 @@ settingsChanged.OnClientEvent:Connect(function(incoming: any, hasSaved: boolean)
 	end
 end)
 
+oxygenUpdate.OnClientEvent:Connect(function(value: number, isUnderwater: boolean, airPocket: boolean)
+	oxygen = value
+	underwater = isUnderwater and not airPocket
+end)
+
 gameEvent.OnClientEvent:Connect(function(event: string, ...)
 	local payload = { ... }
-	if event == "Started" then
-		if ui then
-			ui.SetGameStarted()
-		end
+		if event == "Started" then
+			if ui then
+				ui.SetGameStarted()
+			end
+			startMatchAudio()
+			clearTransientVisuals()
+			crawlIntent = false
+			crouchIntent = false
+			sprintIntent = false
+			mapOpen = false
+			markOpen = false
+			sendMovement(true)
+		setOverlayVisibility()
 	elseif event == "LobbyUpdated" then
 		if ui then
 			ui.SetLobby(payload[1])
 		end
-	elseif event == "Scare" then
-		showScare(payload[1] or 1, payload[2] or "")
-	elseif event == "Ending" then
-		if ui then
-			ui.ShowEnding(payload[1] or 1)
-		end
+		elseif event == "Scare" then
+			showScare(payload[1] or 1, payload[2] or "")
+		elseif event == "Ending5Ambush" then
+			showScare(3, "Scare_Ending5Stinger")
+			elseif event == "Ending" then
+			stopAllSounds()
+			clearTransientVisuals()
+			crawlIntent = false
+			crouchIntent = false
+			sprintIntent = false
+			mapOpen = false
+			markOpen = false
+			sendMovement(true)
+			if ui then
+				ui.ShowEnding(payload[1] or 1, payload[3], payload[4], payload[5])
+			end
+			local endingSound = ({ [2] = "C4_Explosion", [3] = "Heart_Destroy", [4] = "Radio_Call", [5] = "Scare_Ending5Stinger" })[payload[1]]
+			if endingSound then
+				playSound(endingSound, nil)
+			end
+			setMouseMode()
 	elseif event == "Message" then
 		if ui then
 			ui.ShowMessage(payload[1] or "")
 		end
-	elseif event == "ReturnedToLobby" then
+		elseif event == "ReturnedToLobby" then
+			stopAllSounds()
+			clearTransientVisuals()
+			playSound("Amb_LobbyRadioStatic", nil)
+			crawlIntent = false
+			crouchIntent = false
+			sprintIntent = false
+			mapOpen = false
+			markOpen = false
+			sendMovement(true)
 		local gui = playerGui()
 		local lobby = gui:FindFirstChild("LobbyUI")
 		local ending = gui:FindFirstChild("EndingScreenUI")
@@ -57551,34 +59838,93 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 		if ui then
 			ui.ShowLobby()
 		end
-	elseif event == "ShotFired" then
-		playSound("Pistol_Fire", payload[1])
-	elseif event == "EnemyShot" then
+		setMouseMode()
+		elseif event == "ShotFired" then
+			playSound("Pistol_Fire", payload[1])
+		elseif event == "HitConfirmed" then
+			hitConfirmedUntil = os.clock() + 0.12
+		elseif event == "EnemyShot" then
 		playSound("VC_RifleShot", payload[1])
 	elseif event == "EnemyDied" then
 		playSound("VC_Death", nil)
 	elseif event == "TrapTriggered" then
 		playSound("Trap_TripwireSnap", nil)
 	elseif event == "PlayerHurt" then
+		hurtUntil = os.clock() + 0.35
 		playSound("Player_Hurt", nil)
+	elseif event == "Healed" then
+		if ui then
+			ui.ShowSubtitle("+" .. tostring(payload[1] or 0) .. " HP")
+		end
+	elseif event == "FlashlightChanged" then
+		flashlightOn = payload[1] == true
+		battery = tonumber(payload[2]) or battery
+		setFlashlightLight(flashlightOn)
+		elseif event == "WallMarkPlaced" then
+			if payload[1] ~= player.UserId then
+				playSound("Chalk_Draw", nil)
+			end
+		elseif event == "MarkPlaced" then
+			playSound("Chalk_Draw", nil)
+			elseif event == "InventoryChanged" then
+			setOverlayVisibility()
+			updateMap()
+	elseif event == "RadioPlayed" then
+		playSound(payload[1] or "Amb_Whisper", nil)
+		if ui then
+			ui.ShowSubtitle(Shared.Translate("radioStatic", settings.Language))
+		end
+	elseif event == "C4Planted" then
+		playSound("C4_Plant", nil)
+	elseif event == "C4Exploded" then
+		playSound("C4_Explosion", nil)
+	elseif event == "ExtractionCalled" then
+		playSound("Radio_Call", nil)
+		elseif event == "HelicopterArrived" then
+			playSound("Helicopter_Loop", nil)
+		elseif event == "BadgeResult" then
+			local ending = playerGui():FindFirstChild("EndingScreenUI")
+			local background = ending and ending:FindFirstChild("Background", true)
+			local badge = background and background:FindFirstChild("BadgeNotice", true)
+			if badge then
+				badge.Visible = true
+				badge:SetAttribute("TunnelRatsBadgeAwarded", payload[2] == true)
+				badge:SetAttribute("TunnelRatsBadgeId", payload[3] or 0)
+				local badgeLabel = badge:FindFirstChild("BadgeLabel", true)
+				if badgeLabel and badgeLabel:IsA("TextLabel") then
+					badgeLabel:SetAttribute("TunnelRatsDynamic", true)
+					badgeLabel.Text = Shared.Translate(payload[2] and "badge" or "badgeUnavailable", settings.Language)
+				end
+			end
+		elseif event == "NoteRead" then
+		if ui then
+			ui.ShowSubtitle(payload[1] or "")
+		end
+	elseif event == "Interacted" then
+		if payload[1] == "takeMap" then
+			ui.ShowMessage("mapFound")
+		elseif payload[1] == "takeDocuments" then
+			ui.ShowMessage("documentsFound")
+		elseif payload[1] == "takeC4" then
+			ui.ShowMessage("c4Found")
+		end
 	end
 end)
 
-RunService.RenderStepped:Connect(function()
-	updateCamera()
+RunService.RenderStepped:Connect(function(deltaTime: number)
+	updateCamera(deltaTime)
 end)
 
 RunService.Heartbeat:Connect(function(deltaTime: number)
 	updateHUD(deltaTime)
+	sendMovement(false)
+	if os.clock() - lastInteractionPush >= 0.2 then
+		lastInteractionPush = os.clock()
+		updateInteractionHint()
+	end
 end)
 
--- Cache the authored sound templates once. Empty IDs remain inspectable but are
--- never sent to Sound:Play as if they were real audio assets.
-for _, descendant in ipairs(SoundService:GetDescendants()) do
-	if descendant:IsA("Sound") then
-		soundsByName[descendant.Name] = descendant
-	end
-end
+cacheSounds()
 
 ui = ClientUI.Create({
 	Shared = Shared,
@@ -57607,37 +59953,51 @@ if lobbyOk then
 end
 applyVisualSettings(ui.GetSettings())
 setMouseMode()
--- The server may have broadcast Started while ClientUI was waiting for the
--- authored ScreenGuis. Workspace attributes are authoritative and let us recover
--- that state even if the one-shot remote event arrived before `ui` existed.
 local recoveredState = Workspace:GetAttribute("TunnelRatsGameState")
-if recoveredState == "Playing" then
-	ui.SetGameStarted()
-elseif recoveredState == "Ending" then
-	ui.SetGameStarted()
-	ui.ShowEnding(tonumber(Workspace:GetAttribute("TunnelRatsLastEnding")) or 1)
-else
-	ui.ShowLobby()
-end
+	if recoveredState == "Playing" then
+		ui.SetGameStarted()
+		startMatchAudio()
+	elseif recoveredState == "Ending" then
+		ui.SetGameStarted()
+		ui.ShowEnding(
+			tonumber(Workspace:GetAttribute("TunnelRatsLastEnding")) or 1,
+			tonumber(Workspace:GetAttribute("TunnelRatsLastSurvivors")) or 0,
+			tonumber(Workspace:GetAttribute("TunnelRatsLastElapsed")) or 0,
+			tonumber(Workspace:GetAttribute("TunnelRatsLastUnlocked")) or 0
+		)
+	else
+		ui.ShowLobby()
+		playSound("Amb_LobbyRadioStatic", nil)
+	end
 if player.Character then
 	setupCharacter(player.Character)
 end
 
--- Wire the existing mark buttons without replacing their original layout.
-local hud = playerGui():WaitForChild("HorrorHUD", 5)
-if hud then
-	for _, descendant in ipairs(hud:GetDescendants()) do
+-- Wire the authored mark buttons without replacing their original layout.
+local interface = playerGui():WaitForChild("HorrorHUD", 5)
+if interface then
+	for _, descendant in ipairs(interface:GetDescendants()) do
 		if descendant:IsA("TextButton") and descendant.Name:match("^Mark_") then
+			local markType = descendant:GetAttribute("MarkType") or "Arrow"
 			descendant.MouseButton1Click:Connect(function()
-				selectedMark = descendant:GetAttribute("MarkType") or "Arrow"
-				markOpen = false
-				local wheel = hud:FindFirstChild("WallMarkWheel", true)
-				if wheel then
-					wheel.Visible = false
-				end
-				createWallMark(selectedMark)
+				selectedMark = markType
+				requestWallMark(selectedMark)
 			end)
 		end
+	end
+	-- A small state readout makes the physical crawl state visible without
+	-- replacing any of the supplied HUD elements.
+	if not interface:FindFirstChild("CrawlStateLabel", true) then
+		local stateLabel = Instance.new("TextLabel")
+		stateLabel.Name = "CrawlStateLabel"
+		stateLabel.Position = UDim2.new(0, 24, 1, -136)
+		stateLabel.Size = UDim2.new(0, 260, 0, 20)
+		stateLabel.BackgroundTransparency = 1
+		stateLabel.TextColor3 = Color3.fromRGB(196, 176, 120)
+		stateLabel.TextSize = 14
+		stateLabel.Font = Enum.Font.RobotoMono
+		stateLabel.TextXAlignment = Enum.TextXAlignment.Left
+		stateLabel.Parent = interface
 	end
 end
 
@@ -57649,21 +60009,21 @@ print("[TunnelRats] Client controller initialized")
 			</Item>
 		</Item>
 	</Item>
-	<Item class="Players" referent="RBX00000000000000000000000000001231">
+	<Item class="Players" referent="RBX00000000000000000000000000001234">
 		<Properties>
 			<string name="Name">Players</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
 	</Item>
-	<Item class="ScriptContext" referent="RBX00000000000000000000000000001232">
+	<Item class="ScriptContext" referent="RBX00000000000000000000000000001235">
 		<Properties>
 			<string name="Name">ScriptContext</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
 	</Item>
-	<Item class="Teams" referent="RBX00000000000000000000000000001233">
+	<Item class="Teams" referent="RBX00000000000000000000000000001236">
 		<Properties>
 			<string name="Name">Teams</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
