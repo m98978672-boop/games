@@ -20,7 +20,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const EXPECTED_FILES = [
   'README.md',
+  'CuChi1968.rbxlx',
   'studio/Builder.luau',
+  'tools/build-place.mjs',
   'src/ReplicatedStorage/Modules/GameConfig.luau',
   'src/ReplicatedStorage/Modules/AudioConfig.luau',
   'src/ReplicatedStorage/Modules/AudioManager.luau',

@@ -76,9 +76,23 @@ local function onCharacterAdded(player, character)
 
 	-- Морф: применяем к уже живому персонажу, пистолет выдаёт EquipmentSystem.
 	local role = player:GetAttribute(ATTR.Role) or "Assault"
+	-- Наборы солдат создаёт Builder: если сервер стартовал раньше сценария,
+	-- ждём папку и пробуем морф ещё несколько раз.
 	local ok, roleInfo = SoldierMorphSystem.Apply(player, character, role)
 	if not ok then
 		warn("[CharacterService] морф не применён: " .. tostring(roleInfo))
+		task.spawn(function()
+			for attempt = 1, 6 do
+				task.wait(1)
+				if not character.Parent or character ~= player.Character then
+					return
+				end
+				local retryOk = SoldierMorphSystem.Apply(player, character, player:GetAttribute(ATTR.Role) or role)
+				if retryOk then
+					return
+				end
+			end
+		end)
 	end
 
 	-- В лобби оружие заблокировано, в туннелях — нет.

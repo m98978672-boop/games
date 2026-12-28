@@ -756,6 +756,22 @@ local function onCharacterAdded(player, character)
 	syncCommonAttributes(player, state)
 
 	givePistol(player, character, state)
+	-- Шаблон Tools/Pistol создаёт Builder. Если Play стартовал раньше него,
+	-- выдаём пистолет повторно, как только шаблон появился.
+	if not state.pistolTool then
+		task.spawn(function()
+			for _ = 1, 6 do
+				task.wait(1)
+				if state.character ~= character or not character.Parent then
+					return
+				end
+				if state.pistolTool and state.pistolTool.Parent then
+					return
+				end
+				givePistol(player, character, state)
+			end
+		end)
+	end
 end
 
 -- ===========================================================================

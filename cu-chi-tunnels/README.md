@@ -48,12 +48,28 @@
 | `src/StarterPlayer/StarterPlayerScripts/MapClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/MapClient` |
 | `src/StarterPlayer/StarterPlayerScripts/JumpscareClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/JumpscareClient` |
 | `studio/Builder.luau` | Command Bar | вставляется в Command Bar Studio, в Explorer не остаётся |
+| `CuChi1968.rbxlx` | готовое место | `File → Open from File…` — все скрипты уже на своих путях |
 
 Имена **ModuleScript / Script / LocalScript** должны совпадать с таблицей: модули подключаются
 через `require(script.Parent:WaitForChild("SoldierMorphSystem"))` и
 `require(Modules:WaitForChild("GameConfig"))`, скрипты — по именам в дереве.
 
 ## 2. Установка
+
+### Вариант А (быстрый): открыть готовое место `CuChi1968.rbxlx`
+
+1. `Roblox Studio → File → Open from File…` → выбери `cu-chi-tunnels/CuChi1968.rbxlx`.
+2. Нажми `Play`. Script `Builder` в `ServerScriptService` за доли секунды строит лагерь,
+   поляну с люком, префабы трёх ярусов, солдат, врагов, ловушек и весь интерфейс.
+   Все 20 скриптов игры уже лежат по путям из §1 — вставлять ничего не нужно.
+3. В лагере: `LobbyUI → СОЗДАТЬ ОТРЯД → ВЫСАДКА В ТУННЕЛИ`.
+4. `Lighting → Technology = ShadowMap` выстави один раз в Properties (Studio не даёт
+   скрипту менять эту опцию), `Ctrl+S` — и геометрия останется в файле места.
+
+Пересобрать место после правок скриптов: `node cu-chi-tunnels/tools/build-place.mjs`
+(упаковщик `tools/build-place.mjs` читает `.luau`-файлы и пишет `CuChi1968.rbxlx`).
+
+### Вариант Б (ручной, из пустого места)
 
 1. Создай новый Place (Baseplate), удали `Baseplate`.
 2. `View → Command Bar`, вставь **весь** `studio/Builder.luau`, Enter.
@@ -355,12 +371,19 @@ BasePart** (`ActionText = "Взять"`). Промпт внутри `Model` не
 ## 10. Проверка кода в репозитории
 
 ```bash
+node cu-chi-tunnels/tools/build-place.mjs   # упаковать CuChi1968.rbxlx из .luau
 node cu-chi-tunnels/tools/audit.mjs
 # синтаксис Luau дополнительно проверяется, если рядом доступен пакет luau-web:
 #   npm i --no-save luau-web
 ```
 
-Аудит проверяет: наличие всех 21 файлов и их описание в `README.md`; совпадение имён
+`tools/build-place.mjs` собирает `CuChi1968.rbxlx`: Workspace + Lighting + все модули
+(`ReplicatedStorage/Modules`), 11 серверных скриптов (включая `Builder`), 5 клиентских
+LocalScript в `StarterPlayer/StarterPlayerScripts`, папку-инструкцию в Workspace.
+Мир генерируется `Builder`-ом при Play — упаковщик не исполняет Luau, но гарантирует,
+что Explorer совпадает с README, а Builder идемпотентен.
+
+Аудит проверяет: наличие всех 23 файлов и их описание в `README.md`; совпадение имён
 `RemoteEvent`/`BindableFunction`/`BindableEvent` в `GameConfig`, `studio/Builder.luau` и в
 каждом вызове `Net.Event/Net.Bindable/Net.BindableEvent`; что `ATTR.*`, `TAGS.*`,
 `NotifyKinds.*` объявлены; что префабы из `MapGenerator.PREFABS` реально создаются Builder'ом;
