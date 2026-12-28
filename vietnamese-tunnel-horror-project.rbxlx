@@ -383,6 +383,12 @@
     	gear(m, "Head", "CamoBand", V(1.6, 0.14, 1.7), CF(0, 0.55, 0), M.Grass, rgb(70, 74, 38), true, true)
     	gear(m, "Head", "Cigarettes", V(0.14, 0.34, 0.44), CF(0.8, 0.62, 0), M.Fabric, rgb(215, 210, 190), true)
     	gear(m, "Torso", "Binoculars", V(0.6, 0.35, 0.3), CF(0, 0.05, -0.68), M.Metal, rgb(35, 35, 35))
+    	gear(m, "Torso", "OfficerStar", V(0.34, 0.34, 0.06), CF(0.55, 0.55, -0.7) * ANG(0, 0, 45), M.Metal, rgb(210, 170, 70))
+    	gear(m, "Torso", "BinocularStrap", V(0.16, 1.5, 0.05), CF(-0.2, 0.05, -0.62) * ANG(0, 0, 32), M.Fabric, rgb(80, 58, 34))
+    	gear(m, "Waist", "MapCase", V(0.32, 0.85, 0.95), CF(1.15, -0.15, 0.15), M.Leather, rgb(96, 64, 34))
+    	gear(m, "Torso", "CmdBackPanel", V(1.25, 0.9, 0.08), CF(0, 0.15, 0.6), M.Fabric, rgb(112, 98, 62))
+    	gear(m, "Torso", "CmdChevron1", V(0.7, 0.13, 0.1), CF(0, 0.28, 0.65), M.Metal, rgb(210, 170, 70))
+    	gear(m, "Torso", "CmdChevron2", V(0.7, 0.13, 0.1), CF(0, 0.02, 0.65), M.Metal, rgb(210, 170, 70))
     
     	m = soldier(2, "Medic", "Медик", false)
     	helmet(m)
@@ -394,6 +400,20 @@
     	gear(m, "Waist", "MedBagCross", V(0.04, 0.35, 0.12), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
     	gear(m, "Waist", "MedBagCross2", V(0.05, 0.12, 0.35), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
     	gear(m, "Torso", "Bandage", V(0.35, 0.35, 0.22), CF(-0.6, 0.35, -0.64), M.Fabric, rgb(205, 200, 180))
+    	-- белый чехол каски и кресты спереди/сзади/сверху + медпакет с крестом на спине
+    	gear(m, "Head", "HelmetCover", V(1.62, 1.08, 1.72), CF(0, 0.47, 0), M.Fabric, rgb(205, 198, 175), true, true)
+    	gear(m, "Head", "CrossFrontV", V(0.14, 0.42, 0.05), CF(0, 0.58, -0.92), M.Fabric, rgb(150, 35, 28), true)
+    	gear(m, "Head", "CrossFrontH", V(0.42, 0.14, 0.05), CF(0, 0.58, -0.92), M.Fabric, rgb(150, 35, 28), true)
+    	gear(m, "Head", "CrossRearPanel", V(0.55, 0.55, 0.05), CF(0, 0.58, 0.88), M.Fabric, rgb(225, 220, 200), true)
+    	gear(m, "Head", "CrossRearV", V(0.14, 0.42, 0.05), CF(0, 0.58, 0.92), M.Fabric, rgb(150, 35, 28), true)
+    	gear(m, "Head", "CrossRearH", V(0.42, 0.14, 0.05), CF(0, 0.58, 0.92), M.Fabric, rgb(150, 35, 28), true)
+    	gear(m, "Head", "CrossTopPad", V(0.62, 0.05, 0.62), CF(0, 1.02, 0), M.Fabric, rgb(225, 220, 200), true)
+    	gear(m, "Head", "CrossTopV", V(0.44, 0.06, 0.14), CF(0, 1.05, 0), M.Fabric, rgb(150, 35, 28), true)
+    	gear(m, "Head", "CrossTopH", V(0.14, 0.06, 0.44), CF(0, 1.05, 0), M.Fabric, rgb(150, 35, 28), true)
+    	gear(m, "Torso", "MedPack", V(1.35, 1.45, 0.5), CF(0, -0.05, 0.82), M.Fabric, rgb(190, 182, 158))
+    	gear(m, "Torso", "MedPackPanel", V(0.85, 0.85, 0.06), CF(0, -0.02, 1.09), M.Fabric, rgb(225, 220, 200))
+    	gear(m, "Torso", "MedPackCrossV", V(0.16, 0.62, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
+    	gear(m, "Torso", "MedPackCrossH", V(0.62, 0.16, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
     
     	m = soldier(3, "RTO", "Радист", false)
     	webbing(m)
@@ -403,6 +423,13 @@
     	gear(m, "Torso", "PRC25_Panel", V(1.3, 0.3, 0.55), CF(0, 0.9, 0.85), M.Metal, rgb(40, 42, 32), true)
     	gear(m, "Torso", "Antenna", V(0.07, 3, 0.07), CF(0.55, 2.3, 0.95) * ANG(8, 0, -6), M.Metal, rgb(25, 25, 25), true)
     	gear(m, "Torso", "Handset", V(0.22, 0.65, 0.25), CF(-0.7, 0.45, -0.65), M.Metal, rgb(30, 30, 28))
+    	gear(m, "Torso", "RadioStripe", V(1.0, 0.16, 0.06), CF(0, 0.48, 1.2), M.Metal, rgb(120, 190, 190), true)
+    	gear(m, "Torso", "RadioCable", V(0.09, 1.5, 0.09), CF(0.72, 0.1, 0.62) * ANG(0, 0, -24), M.Metal, rgb(25, 25, 25), true)
+    	gear(m, "Torso", "AntennaTip", V(0.16, 0.22, 0.16), CF(0.78, 3.82, 0.92), M.Metal, rgb(180, 60, 40), true)
+    	gear(m, "Head", "EarCupL", V(0.18, 0.42, 0.42), CF(-0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
+    	gear(m, "Head", "EarCupR", V(0.18, 0.42, 0.42), CF(0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
+    	gear(m, "Head", "HeadsetBand", V(1.45, 0.12, 0.18), CF(0, 0.48, 0), M.Metal, rgb(35, 35, 38), true)
+    	gear(m, "Head", "MicBoom", V(0.08, 0.08, 0.55), CF(0.55, -0.28, -0.55) * ANG(0, 18, 0), M.Metal, rgb(35, 35, 38), true)
     
     	m = soldier(4, "Assault", "Штурмовик", true)
     	helmet(m)
@@ -416,6 +443,16 @@
     	gear(m, "Waist", "AmmoPouch", V(0.9, 0.55, 0.35), CF(0, -0.05, 0.7), M.Fabric, canvas)
     	gear(m, "LeftHand", "GloveL", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
     	gear(m, "RightHand", "GloveR", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
+    	gear(m, "Torso", "VestStripe1", V(1.5, 0.14, 0.07), CF(0, 0.35, -0.72), M.Fabric, rgb(34, 38, 24))
+    	gear(m, "Torso", "VestStripe2", V(1.5, 0.14, 0.07), CF(0, 0, -0.72), M.Fabric, rgb(34, 38, 24))
+    	gear(m, "Torso", "VestStripe3", V(1.5, 0.14, 0.07), CF(0, -0.35, -0.72), M.Fabric, rgb(34, 38, 24))
+    	gear(m, "Torso", "GrenadeL", V(0.34, 0.55, 0.3), CF(-0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
+    	gear(m, "Torso", "GrenadeR", V(0.34, 0.55, 0.3), CF(0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
+    	gear(m, "Torso", "AssaultBackPanel", V(1.25, 0.95, 0.08), CF(0, 0.1, 0.71), M.Fabric, rgb(40, 46, 28))
+    	gear(m, "Torso", "AssaultBackMark1", V(0.8, 0.16, 0.08), CF(0, 0.24, 0.76), M.Fabric, rgb(205, 200, 175))
+    	gear(m, "Torso", "AssaultBackMark2", V(0.8, 0.16, 0.08), CF(0, -0.04, 0.76), M.Fabric, rgb(205, 200, 175))
+    	gear(m, "Head", "HelmetStripeL", V(0.08, 0.34, 1.2), CF(-0.8, 0.45, 0), M.Fabric, rgb(205, 200, 175), true)
+    	gear(m, "Head", "HelmetStripeR", V(0.08, 0.34, 1.2), CF(0.8, 0.45, 0), M.Fabric, rgb(205, 200, 175), true)
     end
     
     ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -2282,7 +2319,7 @@
     		kind = "Monster", cfg = CFG.Monster, anchorCF = anchor,
     		isMonster = true, dead = false, attackNextAt = 0, lastAlertAt = 0,
     		spawnCF = clone:GetPivot(),
-    		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0,
+    		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0, animSeed = rng:NextNumber(0, 20),
     		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
     		muzzlePart = clone:FindFirstChild("Barrel", true),
     	}
@@ -2323,6 +2360,7 @@
     		if troot then
     			if e.target ~= target and now - e.lastAlertAt > 4 then
     				e.lastAlertAt = now
+    				e.alertAt = now -- поза тревоги: резкий поворот/поднятая рука
     				if not e.isMonster then sound("VietcongAlert", rootPos) end
     			end
     			e.target = target
@@ -2417,6 +2455,8 @@
     				e.humanoid:MoveTo(rootPos)
     				if now >= e.attackNextAt then
     					e.attackNextAt = now + e.cfg.ShotCd
+    					e.reloadAt = now + e.cfg.Burst * 0.14 + 0.55 -- после очереди ствол уводится вниз
+    					e.reloadDur = 0.85
     					local shooter = e
     					task.spawn(function()
     						for _ = 1, shooter.cfg.Burst do
@@ -2505,7 +2545,7 @@
     		target = nil, lastKnown = nil, path = nil, waypoints = nil, wpIndex = 2,
     		attackNextAt = 0, lastAlertAt = 0, nextPathAt = 0,
     		spawnCF = model:GetPivot(), wanderAt = 0,
-    		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0,
+    		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0, animSeed = rng:NextNumber(0, 20),
     		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
     		muzzlePart = model:FindFirstChild("Barrel", true),
     	}
@@ -2514,6 +2554,8 @@
     	hum.Died:Connect(function()
     		if rec.dead then return end
     		rec.dead = true
+    		rec.deathAt = os.clock()
+    		rec.deathSpin = rng:NextNumber(-1, 1)
     		sound("VietcongDeath", root.Position)
     		burstFX(root.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 25, 20), 16, 0.7)
     		-- трофей: с убитого врага часто выпадают патроны
@@ -2564,7 +2606,9 @@
     
     ---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ ВРАГОВ
     -- У ригов из билдера нет Animate-скрипта: позы задаём прямо в Motor6D.Transform
-    -- (значение реплицируется клиентам). Ходьба/бег, прицел, взмахи, отдача, вздрог при уроне.
+    -- (значение реплицируется клиентам). Состояния: покой (дыхание/осмотр), ходьба/бег,
+    -- присед у стрелков, крадущийся подход скаута, тревога, перезарядка, вздрагивание
+    -- и шатание от урона, рывок при ударе, плавание, падение при смерти.
     local function poseJoint(motor, rotation)
     	if not motor then return end
     	motor.Transform = motor.C0:Inverse() * rotation * motor.C0
@@ -2575,23 +2619,76 @@
     		local dt = RunService.Heartbeat:Wait()
     		local now = os.clock()
     		for _, e in ipairs(enemies) do
-    			if e.dead or not e.model.Parent or not e.motors then continue end
+    			if not e.model.Parent or not e.motors then continue end
     			local m = e.motors
     			local hum = e.humanoid
-    			if e.lastHealth ~= nil and hum.Health < e.lastHealth then e.flinchAt = now end
+    			local seed = e.animSeed or 0
+    			if e.dead then
+    				-- падение: корпус заваливается за ~0.8 сек, конечности вразвал, голова набок
+    				local t = e.deathAt and math.clamp((now - e.deathAt) / 0.8, 0, 1) or 1
+    				local ease = 1 - (1 - t) * (1 - t)
+    				local spin = e.deathSpin or 0.4
+    				poseJoint(m.RootJoint, CFrame.Angles(1.35 * ease, spin * ease * 0.7, 0.25 * ease) * CFrame.new(0, -0.2 * ease, 0))
+    				poseJoint(m["Right Hip"], CFrame.Angles(0.5 * ease, 0.3 * ease, -0.2 * ease))
+    				poseJoint(m["Left Hip"], CFrame.Angles(-0.35 * ease, -0.25 * ease, 0.3 * ease))
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(0.9 + 0.5 * ease, 0, 0.7 + 0.5 * ease))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(0.4 + 0.3 * ease, 0, -(0.8 + 0.4 * ease)))
+    				poseJoint(m.Neck, CFrame.Angles(0.5 * ease, spin * ease, 0.3 * ease))
+    				continue
+    			end
+    			if e.lastHealth ~= nil and hum.Health < e.lastHealth then
+    				e.flinchAt = now
+    				if e.lastHealth - hum.Health >= 18 then e.staggerAt = now end -- сильный урон: шатание
+    			end
     			e.lastHealth = hum.Health
     			local vel = e.root.AssemblyLinearVelocity
     			local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
     			local moving = speed > 0.8 or hum.MoveDirection.Magnitude > 0.2
     			if moving then e.phase = (e.phase or 0) + dt * speed * (e.isMonster and 1.05 or 1.45) end
     			local ph = e.phase or 0
+    			local moveTarget = moving and 1 or 0
+    			e.moveAmt = (e.moveAmt or 0) + (moveTarget - (e.moveAmt or 0)) * math.min(1, dt * 7)
+    			local moveAmt, idleAmt = e.moveAmt, 1 - e.moveAmt
+    			local speedNorm = math.clamp(speed / (e.cfg.Speed or 10), 0, 1.6)
     			local swing = moving and math.sin(ph) or 0
-    			local bob = moving and math.abs(math.sin(ph)) * (e.isMonster and 0.16 or 0.08) or 0
+    			local amp = 0.4 + 0.55 * math.min(speedNorm, 1.3) -- амплитуда растёт от шага к бегу
+    			local bob = moving and math.abs(math.sin(ph)) * (e.isMonster and 0.2 or 0.1) or 0
+    			local breathe = math.sin(now * 1.7 + seed) * 0.025 * idleAmt
     			local flinch = e.flinchAt and math.max(0, 1 - (now - e.flinchAt) / 0.3) or 0
-    			poseJoint(m.RootJoint, CFrame.Angles((e.isMonster and 0.38 or 0.07) - flinch * 0.3, 0, math.sin(ph) * 0.03) * CFrame.new(0, bob, 0))
-    			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.7, 0, 0.04))
-    			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.7, 0, -0.04))
-    			-- голова следит за целью; у монстра ещё и нервный тик
+    			local stagger = e.staggerAt and math.max(0, 1 - (now - e.staggerAt) / 0.7) or 0
+    			local alert = e.alertAt and math.max(0, 1 - (now - e.alertAt) / 0.6) or 0
+    			local strike = 0
+    			if e.swingAt then
+    				local t = (now - e.swingAt) / 0.38
+    				if t >= 0 and t <= 1 then strike = math.sin(t * math.pi) end
+    			end
+    			local recoil = e.shotAt and math.max(0, 1 - (now - e.shotAt) / 0.18) or 0
+    			local reloadAmt = 0
+    			if e.reloadAt then
+    				local rt = (now - e.reloadAt) / (e.reloadDur or 0.85)
+    				if rt >= 0 and rt <= 1 then reloadAmt = math.sin(rt * math.pi) end
+    			end
+    			-- прицел/присед/крадущийся подход
+    			local aim = e.aiming and 1 or 0
+    			e.aimAmt = (e.aimAmt or 0) + (aim - (e.aimAmt or 0)) * math.min(1, dt * 8)
+    			local a = e.aimAmt or 0
+    			local lookDist = e.lookPos and (e.lookPos - e.root.Position).Magnitude or 999
+    			local sneakTarget = (e.kind == "Scout" and e.target and lookDist < 14 and lookDist > 4 and not e.aiming) and 1 or 0
+    			e.sneakAmt = (e.sneakAmt or 0) + (sneakTarget - (e.sneakAmt or 0)) * math.min(1, dt * 5)
+    			local sneak = e.sneakAmt or 0
+    			local crouch = a * (1 - moveAmt) -- стрелок встал и целится: присед
+    			local swimming = hum:GetState() == Enum.HumanoidStateType.Swimming
+    			local freefall = hum:GetState() == Enum.HumanoidStateType.Freefall
+    			-- корпус
+    			local alertYaw = alert * 0.3 * ((e.headYaw or 0) >= 0 and 1 or -1)
+    			local basePitch = (e.isMonster and 0.38 or 0.07) + sneak * 0.38 + crouch * 0.22 + strike * 0.45
+    				- flinch * 0.25 - stagger * 0.5 + breathe
+    			local rootOffset = CFrame.new(0, bob - crouch * 0.38 - sneak * 0.22, -strike * 0.7)
+    			poseJoint(m.RootJoint, CFrame.Angles(basePitch, alertYaw, math.sin(ph) * 0.03 * moveAmt + stagger * 0.35) * rootOffset)
+    			local idleSway = math.sin(now * 0.8 + seed) * 0.03 * idleAmt
+    			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.72 * amp + sneak * 0.3 + crouch * 0.35 + idleSway, 0, 0.04))
+    			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.72 * amp - sneak * 0.15 - crouch * 0.2 - idleSway, 0, -0.04))
+    			-- голова следит за целью; без цели в покое — осматривается; у монстра нервный тик
     			local yaw = 0
     			if e.lookPos then
     				local dir = e.lookPos - e.root.Position
@@ -2600,28 +2697,35 @@
     					yaw = math.clamp(math.atan2(localDir.X, -localDir.Z), -1.1, 1.1)
     				end
     			end
-    			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * 6)
-    			local twitch = e.isMonster and (math.sin(now * 9) * 0.05 + math.sin(now * 2.3) * 0.08) or 0
-    			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2, e.headYaw or 0, twitch))
-    			-- руки по типу врага
-    			local strike = 0
-    			if e.swingAt then
-    				local t = (now - e.swingAt) / 0.38
-    				if t >= 0 and t <= 1 then strike = math.sin(t * math.pi) end
+    			if not e.target and not moving then
+    				yaw = math.sin(now * 0.35 + seed) * 0.55
     			end
-    			local recoil = e.shotAt and math.max(0, 1 - (now - e.shotAt) / 0.18) or 0
+    			local headRate = alert > 0 and 18 or 6
+    			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * headRate)
+    			local twitch = 0
     			if e.isMonster then
-    				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 - strike * 1.5 - flinch * 0.5, 0, 0.22))
-    				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55, 0, -0.22))
+    				twitch = math.sin(now * 9 + seed) * 0.05 + math.sin(now * 2.3 + seed) * 0.08
+    				local burst = math.max(0, math.sin(now * 1.4 + seed)) -- редкие судорожные подёргивания
+    				twitch += burst ^ 6 * math.sin(now * 27) * 0.18
+    			end
+    			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2 - stagger * 0.25 + reloadAmt * 0.35 + crouch * 0.1, e.headYaw or 0, twitch))
+    			-- руки по типу врага
+    			if swimming then
+    				local paddle = math.sin(now * 6 + seed)
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(1.2 + paddle * 0.5, 0, 0.4))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(1.2 - paddle * 0.5, 0, -0.4))
+    				poseJoint(m["Right Hip"], CFrame.Angles(paddle * 0.4, 0, 0.05))
+    				poseJoint(m["Left Hip"], CFrame.Angles(-paddle * 0.4, 0, -0.05))
+    			elseif e.isMonster then
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 * amp - strike * 1.5 - flinch * 0.5 - stagger * 0.6 + breathe * 2 + alert * 0.4, 0, 0.22 + twitch))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55 * amp + breathe * 2, 0, -0.22 - twitch))
     			elseif e.kind == "Scout" then
-    				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5, 0, 0.25 + strike * 0.15))
-    				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65, 0, -0.12))
+    				local tap = math.sin(now * 2.1 + seed) * 0.07 * idleAmt -- мачете постукивает в покое
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5 - stagger * 0.6 - sneak * math.rad(22) + tap + alert * math.rad(18) + (freefall and 0.4 or 0), 0, 0.25 + strike * 0.15 + sneak * 0.2))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65 * amp - sneak * 0.3 - breathe * 1.5, 0, -0.12))
     			else
-    				local aim = e.aiming and 1 or 0
-    				e.aimAmt = (e.aimAmt or 0) + (aim - (e.aimAmt or 0)) * math.min(1, dt * 8)
-    				local a = e.aimAmt
-    				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4, 0, 0.18 - 0.1 * a))
-    				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a), 0, -0.15 + 0.08 * a))
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4 - stagger * 0.5 - reloadAmt * math.rad(38) + breathe * 1.5 + alert * math.rad(18), 0, 0.18 - 0.1 * a + reloadAmt * 0.12))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a) * amp - reloadAmt * math.rad(42) - flinch * 0.3, 0, -0.15 + 0.08 * a))
     			end
     		end
     	end
@@ -2634,7 +2738,7 @@
     		-- чистка мёртвых из списка
     		local alive = {}
     		for _, e in ipairs(enemies) do
-    			if not e.dead and e.model.Parent then table.insert(alive, e) end
+    			if e.model.Parent then table.insert(alive, e) end -- мёртвые остаются до Destroy: им нужна поза падения
     		end
     		enemies = alive
     		for _, e in ipairs(enemies) do
@@ -2737,6 +2841,7 @@
     	target:SetAttribute("Poisoned", false)
     	target:SetAttribute("SpeedMultiplier", 1)
     	sound("Bandage", targetRoot.Position)
+    	healer:SetAttribute("HealingAlly", false)
     	notify(target, "Перевязка сделана")
     end
     
@@ -3570,7 +3675,9 @@
     -- Коннекторы: EntryPoint модуля в (0,0,0), движение вперёд по -Z; ExitPoint — куда ставить следующий модуль.
     -- Вызывается LobbyManager перед высадкой: MapGenerator.Generate() -> true/false.
     -- Гарантирует критический путь: RustKey_Crowbar (Сектор 1), 3 вентиля + все комнаты (Сектор 2),
-    -- Exit_True/Exit_False и SecretAltarRoom (Сектор 3). При неудаче — Retry-Seed до 15 попыток.
+    -- Exit_True/Exit_False и SecretAltarRoom (Сектор 3). При неудаче — Retry-Seed до 25 попыток.
+    -- Сектор 2 собирается детерминированным каркасом-«змейкой» (комнаты на критическом пути,
+    -- вентили в боковых тупиках): старая очередь терминалов физически не могла выдать все комнаты.
     -- Также ведёт кислород: атрибуты игрока Underwater/Oxygen по объёмам WaterVolume/AirPocket.
     
     local Players = game:GetService("Players")
@@ -3614,6 +3721,16 @@
     local function deadEndName(sector) return "S" .. sector .. "_DeadEnd" end
     local function pickFiller(sector)
     	local pool = FILLERS[sector]
+    	return pool[rng:NextInteger(1, #pool)]
+    end
+    -- прямые участки без поворотов: для каркаса Сектора 2 и боковых ответвлений к тупикам
+    local STRAIGHTISH = {
+    	[1] = {"S1_Straight", "S1_Straight", "S1_Long", "S1_Crawl"},
+    	[2] = {"S2_Straight", "S2_Straight", "S2_Long", "S2_Crawl"},
+    	[3] = {"S3_Straight", "S3_Straight"},
+    }
+    local function pickStraightish(sector)
+    	local pool = STRAIGHTISH[sector]
     	return pool[rng:NextInteger(1, #pool)]
     end
     local function pickFork(sector)
@@ -3885,10 +4002,16 @@
     	end
     	-- терминальный модуль
     	local clone = placeTerminus(terminusName, link, folder, state)
+    	if not clone and terminusName == "S3_SecretPassage" then
+    		clone = placeModule(terminusName, link, folder, true) -- критический путь: стык важнее AABB
+    	end
     	if not clone then
     		local dn = deadEndName(sector)
     		if terminusName ~= dn then
     			clone = placeTerminus(dn, link, folder, state)
+    		end
+    		if not clone and terminusName == dn then
+    			clone = placeModule(dn, link, folder, true) -- тупик с ключом/вентилем не теряем из-за AABB
     		end
     		if not clone then capAt(link, folder, sector) end
     		return
@@ -3983,6 +4106,56 @@
     	return list
     end
     
+    ---------------------------------------------------------------- КАРКАС СЕКТОРА 2 (гарантированный)
+    -- Старая схема (очередь терминалов + вложенные развилки) не могла выдать все комнаты:
+    -- две FORK на спину порождали максимум 6 слотов при очереди из 7, а Room_DeepSector
+    -- стояла последней и не назначалась никогда. Здесь критический путь фиксирован:
+    -- шахта -> HQ -> (прямая -> развилка R/L -> прямая -> комната) x4 -> затвор -> шахта.
+    -- Направления поворотов чередуются R,L,R,L: путь идёт змейкой по широким ячейкам (~36 studs),
+    -- комнаты 24x24 не перекрываются. Случайность — длины/типы прямых участков, порядок комнат
+    -- (кроме HQ) и длина боковых ответвлений к тупикам с вентилями.
+    local function buildSector2(startLink, folder, state)
+    	local roomOrder = shuffle({"Room_Warehouse", "Room_Medbay", "Room_Torture", "Room_DeepSector"})
+    	local function straight(link) return expectExit(pickStraightish(2), link, folder) end
+    	local function roomAt(link, index)
+    		local name = roomOrder[index]
+    		state.rooms[name] = true
+    		return expectExit(name, link, folder)
+    	end
+    	local function forkTurn(link, mainDir)
+    		local clone, exits = placeTry("S2_Fork", link, folder)
+    		if not clone or #exits == 0 then return nil end
+    		local cls = classifyExits(exits, link)
+    		local mainCF = cls[mainDir]
+    		local sideCF = cls[mainDir == "L" and "R" or "L"]
+    		if not mainCF or not sideCF then return nil end
+    		-- боковое ответвление: короткий прямой участок (иногда лаз) и тупик — там вентиль
+    		local sideLink = sideCF
+    		if rng:NextNumber() < 0.75 then
+    			local sideClone, sideExits = placeTry(pickStraightish(2), sideLink, folder)
+    			if sideClone and sideExits[1] then sideLink = sideExits[1].cf end
+    		end
+    		placeTry(deadEndName(2), sideLink, folder)
+    		return mainCF
+    	end
+    
+    	local link = straight(startLink)
+    	if not link then return nil end
+    	state.rooms.Room_HQ = true
+    	link = expectExit("Room_HQ", link, folder)
+    	for i = 1, 4 do
+    		if not link then return nil end
+    		link = straight(link)
+    		if not link then return nil end
+    		link = forkTurn(link, i % 2 == 1 and "R" or "L")
+    		if not link then return nil end
+    		link = straight(link)
+    		if not link then return nil end
+    		link = roomAt(link, i)
+    	end
+    	return link
+    end
+    
     local function buildSectors(seed)
     	rng = Random.new(seed)
     	placedBoxes = {}
@@ -4006,15 +4179,14 @@
     	link = expectExit("S1_Shaft", link, f1)
     	if not link then return false end
     
-    	state.terminiQueue = {"S2_DeadEnd", "Room_Warehouse", "S2_DeadEnd", "Room_Medbay", "Room_Torture", "S2_DeadEnd", "Room_DeepSector"}
-    	link = spine(2, f2, link, {"RAND", "Room_HQ", "RAND", "FORK", "RAND", "FORK"}, state)
+    	link = buildSector2(link, f2, state)
     	if not link then return false end
     	link = expectExit("S2_Gate", link, f2)
     	if not link then return false end
     	link = expectExit("S2_Shaft", link, f2)
     	if not link then return false end
     
-    	state.terminiQueue = {"S3_DeadEnd", "S3_SecretPassage"}
+    	state.terminiQueue = {"S3_SecretPassage", "S3_DeadEnd"} -- проход с алтарём назначаем первым
     	link = spine(3, f3, link, {"RAND", "S3_Submerged", "RAND", "FORK"}, state)
     	if not link then return false end
     
@@ -4077,13 +4249,16 @@
     		end
     	end
     	if not state.keyPlaced then
-    		-- запасная точка: любая ItemPoint Сектора 1 (критический путь важнее тупика)
-    		for _, rec in ipairs(records) do
-    			if rec.sector == 1 and rec.markers.ItemPoint then
-    				if placeItemClone("RustKey_Crowbar", rec.markers.ItemPoint[1], rec.folder) then
-    					state.keyPlaced = true
+    		-- запасная точка: любая размеченная точка Сектора 1 (критический путь важнее тупика)
+    		for _, key in ipairs({"ItemPoint", "EnemySpawn", "TrapPoint", "CrawlTrapPoint"}) do
+    			if state.keyPlaced then break end
+    			for _, rec in ipairs(records) do
+    				if rec.sector == 1 and rec.markers[key] then
+    					if placeItemClone("RustKey_Crowbar", rec.markers[key][1], rec.folder) then
+    						state.keyPlaced = true
+    					end
+    					break
     				end
-    				break
     			end
     		end
     	end
@@ -4105,7 +4280,7 @@
     		local extra = {}
     		for _, rec in ipairs(records) do
     			if rec.sector == 2 then
-    				for _, key in ipairs({"ItemPoint", "EnemySpawn"}) do
+    				for _, key in ipairs({"ItemPoint", "EnemySpawn", "TrapPoint"}) do
     					local points = rec.markers[key]
     					if points then
     						for _, cf in ipairs(points) do table.insert(extra, {cf = cf, folder = rec.folder}) end
@@ -4225,6 +4400,16 @@
     local BOOTS = Color3.fromRGB(30, 24, 18)
     local SKIN = Color3.fromRGB(190, 142, 104)
     
+    -- форма красит тело ПОД КЛАСС: силуэт/знаки даёт шаблон в ServerStorage/Soldiers,
+    -- а цвет формы, ботинок и кожи различает классы даже без снаряжения
+    local ROLE_STYLES = {
+    	Commander = {shirt = Color3.fromRGB(96, 84, 54), trousers = Color3.fromRGB(66, 58, 38), boots = Color3.fromRGB(52, 36, 22), skin = Color3.fromRGB(196, 150, 110)},
+    	Medic = {shirt = Color3.fromRGB(126, 118, 90), trousers = Color3.fromRGB(88, 84, 64), boots = Color3.fromRGB(60, 44, 28), skin = Color3.fromRGB(210, 170, 130)},
+    	RTO = {shirt = Color3.fromRGB(64, 78, 64), trousers = Color3.fromRGB(50, 60, 48), boots = Color3.fromRGB(34, 30, 24), skin = Color3.fromRGB(176, 128, 92)},
+    	Assault = {shirt = Color3.fromRGB(56, 64, 40), trousers = Color3.fromRGB(44, 50, 32), boots = Color3.fromRGB(24, 22, 18), skin = Color3.fromRGB(188, 140, 102)},
+    }
+    local DEFAULT_STYLE = {shirt = OLIVE, trousers = TROUSERS, boots = BOOTS, skin = SKIN}
+    
     local SoldierMorphSystem = {}
     
     local function resolve(character, key)
@@ -4242,7 +4427,7 @@
     	return nil
     end
     
-    local function paint(character, rolled)
+    local function paint(character, rolled, style)
     	for _, child in ipairs(character:GetChildren()) do
     		if child:IsA("Accessory") or child:IsA("Shirt") or child:IsA("Pants") or child:IsA("ShirtGraphic") or child:IsA("BodyColors") then
     			child:Destroy()
@@ -4252,17 +4437,17 @@
     		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
     		local n = d.Name
     		local color
-    		if n == "Head" then
-    			color = SKIN
+    		if n == "Head" or n == "Neck" then
+    			color = style.skin
     		elseif string.find(n, "Hand") or (rolled and string.find(n, "LowerArm")) then
-    			-- R6: вся рука одной деталью — красим её в цвет рубашки (рукав), голыми остаются только кисти R15
-    			color = SKIN
+    			-- R15: кисти (и предплечья с засученными рукавами) — кожа; R6: рука целиком в цвете формы
+    			color = style.skin
     		elseif string.find(n, "Foot") then
-    			color = BOOTS
+    			color = style.boots
     		elseif string.find(n, "Leg") or n == "LowerTorso" then
-    			color = TROUSERS
+    			color = style.trousers
     		else
-    			color = OLIVE
+    			color = style.shirt
     		end
     		d.Color = color
     		if n ~= "Head" then
@@ -4274,15 +4459,43 @@
     	end
     end
     
-    local function ensureFace(character)
+    local function addFace(character, folder)
     	local head = character:FindFirstChild("Head")
-    	if not head or head:FindFirstChildOfClass("Decal") then return end
-    	local decal = Instance.new("Decal")
-    	decal.Name = "face"
-    	decal.Texture = "rbxasset://textures/face.png"
-    	decal.Face = Enum.NormalId.Front
-    	decal.Transparency = 0.1
-    	decal.Parent = head
+    	if not head then return end
+    	for _, d in ipairs(head:GetChildren()) do
+    		if d:IsA("Decal") then d:Destroy() end
+    	end
+    	local sx, sy, sz = head.Size.X, head.Size.Y, head.Size.Z
+    	local function piece(name, size, offset, color, rotZ)
+    		local part = Instance.new("Part")
+    		part.Name = name
+    		part.Size = size
+    		part.Material = Enum.Material.SmoothPlastic
+    		part.Color = color
+    		part.CanCollide = false
+    		part.CanTouch = false
+    		part.CanQuery = false
+    		part.CastShadow = false
+    		part.Massless = true
+    		part.Anchored = false
+    		local cf = CFrame.new(offset) * CFrame.Angles(0, 0, rotZ or 0)
+    		part.CFrame = head.CFrame * cf
+    		part.Parent = folder
+    		local weld = Instance.new("WeldConstraint")
+    		weld.Part0 = head
+    		weld.Part1 = part
+    		weld.Parent = part
+    	end
+    	local z = -sz / 2
+    	local white, dark = Color3.fromRGB(228, 222, 205), Color3.fromRGB(18, 12, 8)
+    	piece("EyeWhiteL", Vector3.new(sx * 0.24, sy * 0.17, 0.04), Vector3.new(-sx * 0.22, sy * 0.08, z - 0.02), white)
+    	piece("EyeWhiteR", Vector3.new(sx * 0.24, sy * 0.17, 0.04), Vector3.new(sx * 0.22, sy * 0.08, z - 0.02), white)
+    	piece("EyeL", Vector3.new(sx * 0.11, sy * 0.13, 0.04), Vector3.new(-sx * 0.22, sy * 0.08, z - 0.045), dark)
+    	piece("EyeR", Vector3.new(sx * 0.11, sy * 0.13, 0.04), Vector3.new(sx * 0.22, sy * 0.08, z - 0.045), dark)
+    	piece("BrowL", Vector3.new(sx * 0.3, sy * 0.07, 0.04), Vector3.new(-sx * 0.22, sy * 0.22, z - 0.03), Color3.fromRGB(40, 28, 16), math.rad(14))
+    	piece("BrowR", Vector3.new(sx * 0.3, sy * 0.07, 0.04), Vector3.new(sx * 0.22, sy * 0.22, z - 0.03), Color3.fromRGB(40, 28, 16), -math.rad(14))
+    	piece("Nose", Vector3.new(sx * 0.11, sy * 0.16, 0.07), Vector3.new(0, -sy * 0.04, z - 0.04), Color3.fromRGB(165, 120, 88))
+    	piece("Mouth", Vector3.new(sx * 0.36, sy * 0.09, 0.04), Vector3.new(0, -sy * 0.26, z - 0.02), Color3.fromRGB(70, 38, 30))
     end
     
     function SoldierMorphSystem.Apply(character, roleId)
@@ -4294,12 +4507,13 @@
     	local old = character:FindFirstChild("SoldierGear")
     	if old then old:Destroy() end
     
-    	paint(character, template:GetAttribute("RolledSleeves"))
-    	ensureFace(character)
+    	local style = ROLE_STYLES[roleId] or DEFAULT_STYLE
+    	paint(character, template:GetAttribute("RolledSleeves"), style)
     
     	local folder = Instance.new("Folder")
     	folder.Name = "SoldierGear"
     	folder.Parent = character
+    	addFace(character, folder) -- лицо из геометрии: видно в третьем лице, в первом скрыто FPC
     
     	for _, source in ipairs(template:GetChildren()) do
     		local host, hostName = resolve(character, source:GetAttribute("AttachTo"))
@@ -5062,8 +5276,9 @@
     	end
     end
     
-    -- position == nil -> звук в голове игрока (2D)
-    function AudioManager.Play(name, position)
+    -- position == nil -> звук в голове игрока (2D); options = {volume=множитель, speed=множитель, pan=-1..1}
+    local STEP_NAMES = {StepMud = true, StepWood = true, Crawl = true, MonsterStep = true}
+    function AudioManager.Play(name, position, options)
     	build()
     	local template = templates[name]
     	if not template then
@@ -5079,6 +5294,15 @@
     		sound.Parent = holder
     	else
     		sound.Parent = worldGroup
+    	end
+    	if options then
+    		if options.volume then sound.Volume *= options.volume end
+    		if options.speed then sound.PlaybackSpeed *= options.speed end
+    		if options.pan then sound.Pan = math.clamp(options.pan, -1, 1) end
+    	elseif STEP_NAMES[name] then
+    		-- одинаковый сэмпл шагов подряд звучит как «повтор»; каждый шаг чуть разный
+    		sound.PlaybackSpeed *= 0.92 + math.random() * 0.16
+    		sound.Volume *= 0.85 + math.random() * 0.3
     	end
     	sound:Play()
     	if not sound.Looped then
@@ -5122,7 +5346,17 @@
     		end
     	end
     
-    	local stepDistance = {}
+    	local stepState = {} -- [player] = {pos, acc, stride, side, lastAt, char}
+    	local function muteRunning(character)
+    		if not character then return end
+    		for _, d in ipairs(character:GetDescendants()) do
+    			if d:IsA("Sound") and d.Name == "Running" then
+    				if d.Volume ~= 0 then d.Volume = 0 end
+    				if d.SoundId ~= "" then d.SoundId = "" end
+    				if d.Playing then d.Playing = false end
+    			end
+    		end
+    	end
     	local nextAmbient, envTimer = 0, 0
     	RunService.Heartbeat:Connect(function(dt)
     		local camera = workspace.CurrentCamera
@@ -5132,6 +5366,7 @@
     		envTimer += dt
     		if envTimer > 0.2 then
     			envTimer = 0
+    			for _, other in ipairs(Players:GetPlayers()) do muteRunning(other.Character) end
     			local underwater = underground and isWater(camPos)
     			reverb.Enabled = underground and not underwater
     			muffle.Enabled = underwater
@@ -5160,21 +5395,36 @@
     			end
     		end
     
-    		-- шаги всех игроков считаются локально по пройденному расстоянию
+    		-- шаги всех игроков: по ФАКТИЧЕСКОМУ перемещению корня. Раньше считали velocity*dt:
+    		-- у стены/в упоре скорость оставалась >0, и шаги «повторялись», хотя персонаж стоял.
     		for _, other in ipairs(Players:GetPlayers()) do
     			local character = other.Character
     			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
     			local root = character and character:FindFirstChild("HumanoidRootPart")
     			if humanoid and root and humanoid.Health > 0 then
-    				local velocity = root.AssemblyLinearVelocity
-    				local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
     				local crawling = character:GetAttribute("Crawling") == true
     				local swimming = humanoid:GetState() == Enum.HumanoidStateType.Swimming
-    				if speed > 1 and (swimming or humanoid.FloorMaterial ~= Enum.Material.Air) then
-    					local travelled = (stepDistance[other] or 0) + speed * dt
-    					local stride = crawling and 2.6 or (swimming and 5 or 4.2)
-    					if travelled >= stride then
-    						travelled = 0
+    				local grounded = swimming or humanoid.FloorMaterial ~= Enum.Material.Air
+    				local state = stepState[other]
+    				if not state or state.char ~= character then
+    					state = {pos = root.Position, acc = 0, stride = 4.2, side = 1, lastAt = 0, char = character}
+    					stepState[other] = state
+    				end
+    				local delta = root.Position - state.pos
+    				local moved = Vector3.new(delta.X, 0, delta.Z).Magnitude
+    				state.pos = root.Position
+    				local velSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+    				if moved > 12 or not grounded then
+    					state.acc = 0 -- телепорт/падение: не шагаем
+    				elseif moved > 0.02 then -- фактическое движение; velocity чужого персонажа может не реплицироваться
+    					state.acc += moved
+    					local now = os.clock()
+    					if state.acc >= state.stride and now - state.lastAt > 0.17 then
+    						state.acc = 0
+    						state.lastAt = now
+    						state.side = -state.side -- чередуем левую/правую ногу
+    						local baseStride = crawling and 2.6 or (swimming and 5 or (velSpeed > 16 and 5.4 or 4.2))
+    						state.stride = baseStride * (0.85 + math.random() * 0.35)
     						local name = "StepMud"
     						if swimming then
     							name = "Swim"
@@ -5183,9 +5433,9 @@
     						elseif humanoid.FloorMaterial == Enum.Material.WoodPlanks then
     							name = "StepWood"
     						end
-    						AudioManager.Play(name, root.Position - Vector3.new(0, 1, 0))
+    						local pos = root.Position + root.CFrame.RightVector * (state.side * 0.55) - Vector3.new(0, 1, 0)
+    						AudioManager.Play(name, pos, {volume = 0.8 + math.random() * 0.4, speed = 0.9 + math.random() * 0.2})
     					end
-    					stepDistance[other] = travelled
     				end
     			end
     		end
@@ -5193,15 +5443,12 @@
     
     	-- встроенные "пластиковые" шаги Roblox отключаем
     	local function quiet(character)
-    		local root = character:WaitForChild("HumanoidRootPart", 10)
-    		if not root then return end
-    		local function mute(child)
-    			if child:IsA("Sound") and child.Name == "Running" then
-    				child.SoundId = ""
-    			end
-    		end
-    		for _, child in ipairs(root:GetChildren()) do mute(child) end
-    		root.ChildAdded:Connect(mute)
+    		muteRunning(character)
+    		if character:GetAttribute("RunningMutedHook") then return end
+    		character:SetAttribute("RunningMutedHook", true)
+    		character.DescendantAdded:Connect(function(d)
+    			if d:IsA("Sound") and d.Name == "Running" then muteRunning(character) end
+    		end)
     	end
     	local function hook(other)
     		other.CharacterAdded:Connect(quiet)
@@ -5209,7 +5456,7 @@
     	end
     	Players.PlayerAdded:Connect(hook)
     	for _, other in ipairs(Players:GetPlayers()) do hook(other) end
-    	Players.PlayerRemoving:Connect(function(other) stepDistance[other] = nil end)
+    	Players.PlayerRemoving:Connect(function(other) stepState[other] = nil end)
     end
     
     return AudioManager
@@ -5645,6 +5892,12 @@
       	gear(m, &quot;Head&quot;, &quot;CamoBand&quot;, V(1.6, 0.14, 1.7), CF(0, 0.55, 0), M.Grass, rgb(70, 74, 38), true, true)
       	gear(m, &quot;Head&quot;, &quot;Cigarettes&quot;, V(0.14, 0.34, 0.44), CF(0.8, 0.62, 0), M.Fabric, rgb(215, 210, 190), true)
       	gear(m, &quot;Torso&quot;, &quot;Binoculars&quot;, V(0.6, 0.35, 0.3), CF(0, 0.05, -0.68), M.Metal, rgb(35, 35, 35))
+      	gear(m, &quot;Torso&quot;, &quot;OfficerStar&quot;, V(0.34, 0.34, 0.06), CF(0.55, 0.55, -0.7) * ANG(0, 0, 45), M.Metal, rgb(210, 170, 70))
+      	gear(m, &quot;Torso&quot;, &quot;BinocularStrap&quot;, V(0.16, 1.5, 0.05), CF(-0.2, 0.05, -0.62) * ANG(0, 0, 32), M.Fabric, rgb(80, 58, 34))
+      	gear(m, &quot;Waist&quot;, &quot;MapCase&quot;, V(0.32, 0.85, 0.95), CF(1.15, -0.15, 0.15), M.Leather, rgb(96, 64, 34))
+      	gear(m, &quot;Torso&quot;, &quot;CmdBackPanel&quot;, V(1.25, 0.9, 0.08), CF(0, 0.15, 0.6), M.Fabric, rgb(112, 98, 62))
+      	gear(m, &quot;Torso&quot;, &quot;CmdChevron1&quot;, V(0.7, 0.13, 0.1), CF(0, 0.28, 0.65), M.Metal, rgb(210, 170, 70))
+      	gear(m, &quot;Torso&quot;, &quot;CmdChevron2&quot;, V(0.7, 0.13, 0.1), CF(0, 0.02, 0.65), M.Metal, rgb(210, 170, 70))
       
       	m = soldier(2, &quot;Medic&quot;, &quot;Медик&quot;, false)
       	helmet(m)
@@ -5656,6 +5909,20 @@
       	gear(m, &quot;Waist&quot;, &quot;MedBagCross&quot;, V(0.04, 0.35, 0.12), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
       	gear(m, &quot;Waist&quot;, &quot;MedBagCross2&quot;, V(0.05, 0.12, 0.35), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
       	gear(m, &quot;Torso&quot;, &quot;Bandage&quot;, V(0.35, 0.35, 0.22), CF(-0.6, 0.35, -0.64), M.Fabric, rgb(205, 200, 180))
+      	-- белый чехол каски и кресты спереди/сзади/сверху + медпакет с крестом на спине
+      	gear(m, &quot;Head&quot;, &quot;HelmetCover&quot;, V(1.62, 1.08, 1.72), CF(0, 0.47, 0), M.Fabric, rgb(205, 198, 175), true, true)
+      	gear(m, &quot;Head&quot;, &quot;CrossFrontV&quot;, V(0.14, 0.42, 0.05), CF(0, 0.58, -0.92), M.Fabric, rgb(150, 35, 28), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossFrontH&quot;, V(0.42, 0.14, 0.05), CF(0, 0.58, -0.92), M.Fabric, rgb(150, 35, 28), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossRearPanel&quot;, V(0.55, 0.55, 0.05), CF(0, 0.58, 0.88), M.Fabric, rgb(225, 220, 200), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossRearV&quot;, V(0.14, 0.42, 0.05), CF(0, 0.58, 0.92), M.Fabric, rgb(150, 35, 28), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossRearH&quot;, V(0.42, 0.14, 0.05), CF(0, 0.58, 0.92), M.Fabric, rgb(150, 35, 28), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossTopPad&quot;, V(0.62, 0.05, 0.62), CF(0, 1.02, 0), M.Fabric, rgb(225, 220, 200), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossTopV&quot;, V(0.44, 0.06, 0.14), CF(0, 1.05, 0), M.Fabric, rgb(150, 35, 28), true)
+      	gear(m, &quot;Head&quot;, &quot;CrossTopH&quot;, V(0.14, 0.06, 0.44), CF(0, 1.05, 0), M.Fabric, rgb(150, 35, 28), true)
+      	gear(m, &quot;Torso&quot;, &quot;MedPack&quot;, V(1.35, 1.45, 0.5), CF(0, -0.05, 0.82), M.Fabric, rgb(190, 182, 158))
+      	gear(m, &quot;Torso&quot;, &quot;MedPackPanel&quot;, V(0.85, 0.85, 0.06), CF(0, -0.02, 1.09), M.Fabric, rgb(225, 220, 200))
+      	gear(m, &quot;Torso&quot;, &quot;MedPackCrossV&quot;, V(0.16, 0.62, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
+      	gear(m, &quot;Torso&quot;, &quot;MedPackCrossH&quot;, V(0.62, 0.16, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
       
       	m = soldier(3, &quot;RTO&quot;, &quot;Радист&quot;, false)
       	webbing(m)
@@ -5665,6 +5932,13 @@
       	gear(m, &quot;Torso&quot;, &quot;PRC25_Panel&quot;, V(1.3, 0.3, 0.55), CF(0, 0.9, 0.85), M.Metal, rgb(40, 42, 32), true)
       	gear(m, &quot;Torso&quot;, &quot;Antenna&quot;, V(0.07, 3, 0.07), CF(0.55, 2.3, 0.95) * ANG(8, 0, -6), M.Metal, rgb(25, 25, 25), true)
       	gear(m, &quot;Torso&quot;, &quot;Handset&quot;, V(0.22, 0.65, 0.25), CF(-0.7, 0.45, -0.65), M.Metal, rgb(30, 30, 28))
+      	gear(m, &quot;Torso&quot;, &quot;RadioStripe&quot;, V(1.0, 0.16, 0.06), CF(0, 0.48, 1.2), M.Metal, rgb(120, 190, 190), true)
+      	gear(m, &quot;Torso&quot;, &quot;RadioCable&quot;, V(0.09, 1.5, 0.09), CF(0.72, 0.1, 0.62) * ANG(0, 0, -24), M.Metal, rgb(25, 25, 25), true)
+      	gear(m, &quot;Torso&quot;, &quot;AntennaTip&quot;, V(0.16, 0.22, 0.16), CF(0.78, 3.82, 0.92), M.Metal, rgb(180, 60, 40), true)
+      	gear(m, &quot;Head&quot;, &quot;EarCupL&quot;, V(0.18, 0.42, 0.42), CF(-0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
+      	gear(m, &quot;Head&quot;, &quot;EarCupR&quot;, V(0.18, 0.42, 0.42), CF(0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
+      	gear(m, &quot;Head&quot;, &quot;HeadsetBand&quot;, V(1.45, 0.12, 0.18), CF(0, 0.48, 0), M.Metal, rgb(35, 35, 38), true)
+      	gear(m, &quot;Head&quot;, &quot;MicBoom&quot;, V(0.08, 0.08, 0.55), CF(0.55, -0.28, -0.55) * ANG(0, 18, 0), M.Metal, rgb(35, 35, 38), true)
       
       	m = soldier(4, &quot;Assault&quot;, &quot;Штурмовик&quot;, true)
       	helmet(m)
@@ -5678,6 +5952,16 @@
       	gear(m, &quot;Waist&quot;, &quot;AmmoPouch&quot;, V(0.9, 0.55, 0.35), CF(0, -0.05, 0.7), M.Fabric, canvas)
       	gear(m, &quot;LeftHand&quot;, &quot;GloveL&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
       	gear(m, &quot;RightHand&quot;, &quot;GloveR&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
+      	gear(m, &quot;Torso&quot;, &quot;VestStripe1&quot;, V(1.5, 0.14, 0.07), CF(0, 0.35, -0.72), M.Fabric, rgb(34, 38, 24))
+      	gear(m, &quot;Torso&quot;, &quot;VestStripe2&quot;, V(1.5, 0.14, 0.07), CF(0, 0, -0.72), M.Fabric, rgb(34, 38, 24))
+      	gear(m, &quot;Torso&quot;, &quot;VestStripe3&quot;, V(1.5, 0.14, 0.07), CF(0, -0.35, -0.72), M.Fabric, rgb(34, 38, 24))
+      	gear(m, &quot;Torso&quot;, &quot;GrenadeL&quot;, V(0.34, 0.55, 0.3), CF(-0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
+      	gear(m, &quot;Torso&quot;, &quot;GrenadeR&quot;, V(0.34, 0.55, 0.3), CF(0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
+      	gear(m, &quot;Torso&quot;, &quot;AssaultBackPanel&quot;, V(1.25, 0.95, 0.08), CF(0, 0.1, 0.71), M.Fabric, rgb(40, 46, 28))
+      	gear(m, &quot;Torso&quot;, &quot;AssaultBackMark1&quot;, V(0.8, 0.16, 0.08), CF(0, 0.24, 0.76), M.Fabric, rgb(205, 200, 175))
+      	gear(m, &quot;Torso&quot;, &quot;AssaultBackMark2&quot;, V(0.8, 0.16, 0.08), CF(0, -0.04, 0.76), M.Fabric, rgb(205, 200, 175))
+      	gear(m, &quot;Head&quot;, &quot;HelmetStripeL&quot;, V(0.08, 0.34, 1.2), CF(-0.8, 0.45, 0), M.Fabric, rgb(205, 200, 175), true)
+      	gear(m, &quot;Head&quot;, &quot;HelmetStripeR&quot;, V(0.08, 0.34, 1.2), CF(0.8, 0.45, 0), M.Fabric, rgb(205, 200, 175), true)
       end
       
       ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -6831,11 +7115,13 @@
       	if not deployed() or mapRoot.Visible or wheelRoot.Visible or os.clock() < nextShot then return end
       	nextShot = os.clock() + GameConfig.PistolCooldown
       	if (player:GetAttribute("Ammo") or 0) <= 0 then
+      		player:SetAttribute("WeaponDryAt", os.clock()) -- кисть дёргается на пустом щелчке
       		AudioManager.Play("PistolEmpty")
       		showMessage("Щёлк. Патронов нет.")
       		return
       	end
       	local camera = workspace.CurrentCamera
+      	player:SetAttribute("WeaponKickAt", os.clock()) -- отдача руки в FirstPersonController
       	Remotes.PistolFire:FireServer(camera.CFrame.Position, camera.CFrame.LookVector)
       	AudioManager.Play("PistolShot")
       	CameraFX.Recoil(3.5)
@@ -6904,6 +7190,7 @@
       		if tool.Name == "Pistol" then
       			shoot()
       		elseif tool.Name == "Flashlight" then
+      			player:SetAttribute("FlashDipAt", os.clock())
       			Remotes.FlashlightToggle:FireServer()
       		elseif tool.Name == "Chalk" and deployed() and not mapRoot.Visible then
       			wheelRoot.Visible = true
@@ -7074,6 +7361,7 @@
       	if processed or not deployed() or not livingCharacter() then return end
       	local key = input.KeyCode
       	if key == Enum.KeyCode.F then
+      		player:SetAttribute("FlashDipAt", os.clock())
       		Remotes.FlashlightToggle:FireServer()
       	elseif key == Enum.KeyCode.G then
       		if not mapRoot.Visible then wheelRoot.Visible = not wheelRoot.Visible end
@@ -7088,6 +7376,15 @@
       ProximityPromptService.PromptShown:Connect(function(prompt)
       	if prompt:GetAttribute("ItemId") == "HealAlly" then
       		prompt.HoldDuration = player:GetAttribute("Role") == 2 and GameConfig.MedicAllyHealTime or GameConfig.AllyHealTime
+      		if not prompt:GetAttribute("AnimHooked") then
+      			prompt:SetAttribute("AnimHooked", true)
+      			prompt.PromptButtonHoldBegan:Connect(function() player:SetAttribute("HealingAlly", true) end)
+      			local function stopHealAnim()
+      				player:SetAttribute("HealingAlly", false)
+      			end
+      			prompt.PromptButtonHoldEnded:Connect(stopHealAnim)
+      			prompt.PromptHidden:Connect(stopHealAnim)
+      		end
       	end
       end)
       
@@ -7505,9 +7802,25 @@
       
       		-- рука с оружием/мелом следует за взглядом
       		local tool = character:FindFirstChildOfClass("Tool")
+      		if isLocal then
+      			local toolName = tool and tool.Name or nil
+      			if rig.toolName ~= toolName then
+      				rig.toolName = toolName
+      				if toolName then rig.equipAt = os.clock() end -- осмотр оружия при взятии
+      			end
+      		end
+      		local function guiOpen(i)
+      			local g = overlays[i]
+      			local root = g and g:FindFirstChild("Root")
+      			return g ~= nil and g.Enabled and root ~= nil and root.Visible
+      		end
       		local healingSelf = isLocal and player:GetAttribute("HealingSelf") == true
-      		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5 and not healingSelf
-      		if not (aiming or healingSelf or rig.alpha > 0 or rig.posed) then continue end
+      		local healingAlly = isLocal and player:GetAttribute("HealingAlly") == true
+      		local mapOpen = isLocal and guiOpen(1)
+      		local wheelOpen = isLocal and guiOpen(2)
+      		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5
+      			and not healingSelf and not healingAlly and not mapOpen
+      		if not (aiming or healingSelf or healingAlly or mapOpen or rig.alpha > 0 or rig.posed) then continue end
       		local motors = getMotors(character)
       		if healingSelf then
       			-- перевязка: правая рука елозит бинтом у груди, левая держит повязку
@@ -7517,16 +7830,54 @@
       			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(55) + wag * 0.22, 0, 0.35 + wag * 0.1)) end
       			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(50), 0, -0.3)) end
       			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-35), 0, 0)) end
+      		elseif healingAlly then
+      			-- руки тянутся к раненому, пока держится кнопка перевязки
+      			local reach = math.sin(os.clock() * 3) * 0.06
+      			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
+      			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+      			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(62) + reach, 0, 0.18)) end
+      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(58) - reach, 0, -0.18)) end
+      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-25), 0, 0)) end
+      			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-20), 0, 0)) end
+      		elseif mapOpen then
+      			-- обе руки держат карту перед собой
+      			local swayM = math.sin(os.clock() * 1.8) * 0.04
+      			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
+      			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+      			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(52) + swayM, 0, 0.32)) end
+      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(52) - swayM, 0, -0.32)) end
+      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
+      			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
       		elseif aiming then
+      			local nowC = os.clock()
       			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
+      			-- короткие жесты поверх прицела: осмотр при взятии, отдача, сухой щелчок, взмах фонаря, мел
+      			local equipAmt = 0
+      			if rig.equipAt then
+      				local et = (nowC - rig.equipAt) / 0.55
+      				if et >= 0 and et < 1 then equipAmt = math.sin(et * math.pi) end
+      			end
+      			local kick, dry, flashDip, chalkAmt = 0, 0, 0, 0
+      			if tool.Name == "Pistol" then
+      				local kickAt = player:GetAttribute("WeaponKickAt")
+      				if kickAt then kick = math.max(0, 1 - (nowC - kickAt) / 0.16) end
+      				local dryAt = player:GetAttribute("WeaponDryAt")
+      				if dryAt then dry = math.max(0, 1 - (nowC - dryAt) / 0.22) end
+      			elseif tool.Name == "Flashlight" then
+      				local flashAt = player:GetAttribute("FlashDipAt")
+      				if flashAt then flashDip = math.max(0, 1 - (nowC - flashAt) / 0.35) end
+      			elseif tool.Name == "Chalk" and wheelOpen then
+      				chalkAmt = 1
+      			end
       			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
+      				* CFrame.Angles(-equipAmt * 0.55 - kick * 0.16 + dry * 0.1 + flashDip * 0.3, equipAmt * 0.25, chalkAmt * math.sin(nowC * 5) * 0.12)
       			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
       			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
-      			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры
+      			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры (при осмотре подходит позже)
       			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) + pitch * 0.6, 0, -0.38)) end
+      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitch * 0.6, 0, -0.38)) end
       			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
-      			if motors.RightElbow then motors.RightElbow.Transform = CFrame.identity end
+      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(-kick * 0.35 - equipAmt * 0.3 - dry * 0.5 + chalkAmt * math.cos(nowC * 5) * 0.12, 0, 0)) end
       			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
       		end
       

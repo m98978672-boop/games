@@ -3,7 +3,9 @@
 -- Коннекторы: EntryPoint модуля в (0,0,0), движение вперёд по -Z; ExitPoint — куда ставить следующий модуль.
 -- Вызывается LobbyManager перед высадкой: MapGenerator.Generate() -> true/false.
 -- Гарантирует критический путь: RustKey_Crowbar (Сектор 1), 3 вентиля + все комнаты (Сектор 2),
--- Exit_True/Exit_False и SecretAltarRoom (Сектор 3). При неудаче — Retry-Seed до 15 попыток.
+-- Exit_True/Exit_False и SecretAltarRoom (Сектор 3). При неудаче — Retry-Seed до 25 попыток.
+-- Сектор 2 собирается детерминированным каркасом-«змейкой» (комнаты на критическом пути,
+-- вентили в боковых тупиках): старая очередь терминалов физически не могла выдать все комнаты.
 -- Также ведёт кислород: атрибуты игрока Underwater/Oxygen по объёмам WaterVolume/AirPocket.
 
 local Players = game:GetService("Players")
@@ -47,6 +49,16 @@ local ENEMY_TEMPLATE = {
 local function deadEndName(sector) return "S" .. sector .. "_DeadEnd" end
 local function pickFiller(sector)
 	local pool = FILLERS[sector]
+	return pool[rng:NextInteger(1, #pool)]
+end
+-- прямые участки без поворотов: для каркаса Сектора 2 и боковых ответвлений к тупикам
+local STRAIGHTISH = {
+	[1] = {"S1_Straight", "S1_Straight", "S1_Long", "S1_Crawl"},
+	[2] = {"S2_Straight", "S2_Straight", "S2_Long", "S2_Crawl"},
+	[3] = {"S3_Straight", "S3_Straight"},
+}
+local function pickStraightish(sector)
+	local pool = STRAIGHTISH[sector]
 	return pool[rng:NextInteger(1, #pool)]
 end
 local function pickFork(sector)
@@ -318,10 +330,16 @@ branch = function(exitCF, sector, folder, terminusName, depth, state)
 	end
 	-- терминальный модуль
 	local clone = placeTerminus(terminusName, link, folder, state)
+	if not clone and terminusName == "S3_SecretPassage" then
+		clone = placeModule(terminusName, link, folder, true) -- критический путь: стык важнее AABB
+	end
 	if not clone then
 		local dn = deadEndName(sector)
 		if terminusName ~= dn then
 			clone = placeTerminus(dn, link, folder, state)
+		end
+		if not clone and terminusName == dn then
+			clone = placeModule(dn, link, folder, true) -- тупик с ключом/вентилем не теряем из-за AABB
 		end
 		if not clone then capAt(link, folder, sector) end
 		return
@@ -416,6 +434,56 @@ local function shuffle(list)
 	return list
 end
 
+---------------------------------------------------------------- КАРКАС СЕКТОРА 2 (гарантированный)
+-- Старая схема (очередь терминалов + вложенные развилки) не могла выдать все комнаты:
+-- две FORK на спину порождали максимум 6 слотов при очереди из 7, а Room_DeepSector
+-- стояла последней и не назначалась никогда. Здесь критический путь фиксирован:
+-- шахта -> HQ -> (прямая -> развилка R/L -> прямая -> комната) x4 -> затвор -> шахта.
+-- Направления поворотов чередуются R,L,R,L: путь идёт змейкой по широким ячейкам (~36 studs),
+-- комнаты 24x24 не перекрываются. Случайность — длины/типы прямых участков, порядок комнат
+-- (кроме HQ) и длина боковых ответвлений к тупикам с вентилями.
+local function buildSector2(startLink, folder, state)
+	local roomOrder = shuffle({"Room_Warehouse", "Room_Medbay", "Room_Torture", "Room_DeepSector"})
+	local function straight(link) return expectExit(pickStraightish(2), link, folder) end
+	local function roomAt(link, index)
+		local name = roomOrder[index]
+		state.rooms[name] = true
+		return expectExit(name, link, folder)
+	end
+	local function forkTurn(link, mainDir)
+		local clone, exits = placeTry("S2_Fork", link, folder)
+		if not clone or #exits == 0 then return nil end
+		local cls = classifyExits(exits, link)
+		local mainCF = cls[mainDir]
+		local sideCF = cls[mainDir == "L" and "R" or "L"]
+		if not mainCF or not sideCF then return nil end
+		-- боковое ответвление: короткий прямой участок (иногда лаз) и тупик — там вентиль
+		local sideLink = sideCF
+		if rng:NextNumber() < 0.75 then
+			local sideClone, sideExits = placeTry(pickStraightish(2), sideLink, folder)
+			if sideClone and sideExits[1] then sideLink = sideExits[1].cf end
+		end
+		placeTry(deadEndName(2), sideLink, folder)
+		return mainCF
+	end
+
+	local link = straight(startLink)
+	if not link then return nil end
+	state.rooms.Room_HQ = true
+	link = expectExit("Room_HQ", link, folder)
+	for i = 1, 4 do
+		if not link then return nil end
+		link = straight(link)
+		if not link then return nil end
+		link = forkTurn(link, i % 2 == 1 and "R" or "L")
+		if not link then return nil end
+		link = straight(link)
+		if not link then return nil end
+		link = roomAt(link, i)
+	end
+	return link
+end
+
 local function buildSectors(seed)
 	rng = Random.new(seed)
 	placedBoxes = {}
@@ -439,15 +507,14 @@ local function buildSectors(seed)
 	link = expectExit("S1_Shaft", link, f1)
 	if not link then return false end
 
-	state.terminiQueue = {"S2_DeadEnd", "Room_Warehouse", "S2_DeadEnd", "Room_Medbay", "Room_Torture", "S2_DeadEnd", "Room_DeepSector"}
-	link = spine(2, f2, link, {"RAND", "Room_HQ", "RAND", "FORK", "RAND", "FORK"}, state)
+	link = buildSector2(link, f2, state)
 	if not link then return false end
 	link = expectExit("S2_Gate", link, f2)
 	if not link then return false end
 	link = expectExit("S2_Shaft", link, f2)
 	if not link then return false end
 
-	state.terminiQueue = {"S3_DeadEnd", "S3_SecretPassage"}
+	state.terminiQueue = {"S3_SecretPassage", "S3_DeadEnd"} -- проход с алтарём назначаем первым
 	link = spine(3, f3, link, {"RAND", "S3_Submerged", "RAND", "FORK"}, state)
 	if not link then return false end
 
@@ -510,13 +577,16 @@ local function furnish(state)
 		end
 	end
 	if not state.keyPlaced then
-		-- запасная точка: любая ItemPoint Сектора 1 (критический путь важнее тупика)
-		for _, rec in ipairs(records) do
-			if rec.sector == 1 and rec.markers.ItemPoint then
-				if placeItemClone("RustKey_Crowbar", rec.markers.ItemPoint[1], rec.folder) then
-					state.keyPlaced = true
+		-- запасная точка: любая размеченная точка Сектора 1 (критический путь важнее тупика)
+		for _, key in ipairs({"ItemPoint", "EnemySpawn", "TrapPoint", "CrawlTrapPoint"}) do
+			if state.keyPlaced then break end
+			for _, rec in ipairs(records) do
+				if rec.sector == 1 and rec.markers[key] then
+					if placeItemClone("RustKey_Crowbar", rec.markers[key][1], rec.folder) then
+						state.keyPlaced = true
+					end
+					break
 				end
-				break
 			end
 		end
 	end
@@ -538,7 +608,7 @@ local function furnish(state)
 		local extra = {}
 		for _, rec in ipairs(records) do
 			if rec.sector == 2 then
-				for _, key in ipairs({"ItemPoint", "EnemySpawn"}) do
+				for _, key in ipairs({"ItemPoint", "EnemySpawn", "TrapPoint"}) do
 					local points = rec.markers[key]
 					if points then
 						for _, cf in ipairs(points) do table.insert(extra, {cf = cf, folder = rec.folder}) end

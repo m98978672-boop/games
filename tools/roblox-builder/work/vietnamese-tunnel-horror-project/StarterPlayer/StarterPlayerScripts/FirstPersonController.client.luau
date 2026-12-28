@@ -200,9 +200,25 @@ RunService.PreSimulation:Connect(function(dt)
 
 		-- рука с оружием/мелом следует за взглядом
 		local tool = character:FindFirstChildOfClass("Tool")
+		if isLocal then
+			local toolName = tool and tool.Name or nil
+			if rig.toolName ~= toolName then
+				rig.toolName = toolName
+				if toolName then rig.equipAt = os.clock() end -- осмотр оружия при взятии
+			end
+		end
+		local function guiOpen(i)
+			local g = overlays[i]
+			local root = g and g:FindFirstChild("Root")
+			return g ~= nil and g.Enabled and root ~= nil and root.Visible
+		end
 		local healingSelf = isLocal and player:GetAttribute("HealingSelf") == true
-		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5 and not healingSelf
-		if not (aiming or healingSelf or rig.alpha > 0 or rig.posed) then continue end
+		local healingAlly = isLocal and player:GetAttribute("HealingAlly") == true
+		local mapOpen = isLocal and guiOpen(1)
+		local wheelOpen = isLocal and guiOpen(2)
+		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5
+			and not healingSelf and not healingAlly and not mapOpen
+		if not (aiming or healingSelf or healingAlly or mapOpen or rig.alpha > 0 or rig.posed) then continue end
 		local motors = getMotors(character)
 		if healingSelf then
 			-- перевязка: правая рука елозит бинтом у груди, левая держит повязку
@@ -212,16 +228,54 @@ RunService.PreSimulation:Connect(function(dt)
 			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(55) + wag * 0.22, 0, 0.35 + wag * 0.1)) end
 			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(50), 0, -0.3)) end
 			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-35), 0, 0)) end
+		elseif healingAlly then
+			-- руки тянутся к раненому, пока держится кнопка перевязки
+			local reach = math.sin(os.clock() * 3) * 0.06
+			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
+			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(62) + reach, 0, 0.18)) end
+			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(58) - reach, 0, -0.18)) end
+			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-25), 0, 0)) end
+			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-20), 0, 0)) end
+		elseif mapOpen then
+			-- обе руки держат карту перед собой
+			local swayM = math.sin(os.clock() * 1.8) * 0.04
+			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
+			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(52) + swayM, 0, 0.32)) end
+			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(52) - swayM, 0, -0.32)) end
+			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
+			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-38), 0, 0)) end
 		elseif aiming then
+			local nowC = os.clock()
 			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
+			-- короткие жесты поверх прицела: осмотр при взятии, отдача, сухой щелчок, взмах фонаря, мел
+			local equipAmt = 0
+			if rig.equipAt then
+				local et = (nowC - rig.equipAt) / 0.55
+				if et >= 0 and et < 1 then equipAmt = math.sin(et * math.pi) end
+			end
+			local kick, dry, flashDip, chalkAmt = 0, 0, 0, 0
+			if tool.Name == "Pistol" then
+				local kickAt = player:GetAttribute("WeaponKickAt")
+				if kickAt then kick = math.max(0, 1 - (nowC - kickAt) / 0.16) end
+				local dryAt = player:GetAttribute("WeaponDryAt")
+				if dryAt then dry = math.max(0, 1 - (nowC - dryAt) / 0.22) end
+			elseif tool.Name == "Flashlight" then
+				local flashAt = player:GetAttribute("FlashDipAt")
+				if flashAt then flashDip = math.max(0, 1 - (nowC - flashAt) / 0.35) end
+			elseif tool.Name == "Chalk" and wheelOpen then
+				chalkAmt = 1
+			end
 			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
+				* CFrame.Angles(-equipAmt * 0.55 - kick * 0.16 + dry * 0.1 + flashDip * 0.3, equipAmt * 0.25, chalkAmt * math.sin(nowC * 5) * 0.12)
 			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
 			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
-			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры
+			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры (при осмотре подходит позже)
 			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) + pitch * 0.6, 0, -0.38)) end
+			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitch * 0.6, 0, -0.38)) end
 			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
-			if motors.RightElbow then motors.RightElbow.Transform = CFrame.identity end
+			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(-kick * 0.35 - equipAmt * 0.3 - dry * 0.5 + chalkAmt * math.cos(nowC * 5) * 0.12, 0, 0)) end
 			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
 		end
 

@@ -279,7 +279,7 @@ local function wakeMonster()
 		kind = "Monster", cfg = CFG.Monster, anchorCF = anchor,
 		isMonster = true, dead = false, attackNextAt = 0, lastAlertAt = 0,
 		spawnCF = clone:GetPivot(),
-		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0,
+		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0, animSeed = rng:NextNumber(0, 20),
 		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
 		muzzlePart = clone:FindFirstChild("Barrel", true),
 	}
@@ -320,6 +320,7 @@ local function tickEnemy(e)
 		if troot then
 			if e.target ~= target and now - e.lastAlertAt > 4 then
 				e.lastAlertAt = now
+				e.alertAt = now -- поза тревоги: резкий поворот/поднятая рука
 				if not e.isMonster then sound("VietcongAlert", rootPos) end
 			end
 			e.target = target
@@ -414,6 +415,8 @@ local function tickEnemy(e)
 				e.humanoid:MoveTo(rootPos)
 				if now >= e.attackNextAt then
 					e.attackNextAt = now + e.cfg.ShotCd
+					e.reloadAt = now + e.cfg.Burst * 0.14 + 0.55 -- после очереди ствол уводится вниз
+					e.reloadDur = 0.85
 					local shooter = e
 					task.spawn(function()
 						for _ = 1, shooter.cfg.Burst do
@@ -502,7 +505,7 @@ local function activate(model)
 		target = nil, lastKnown = nil, path = nil, waypoints = nil, wpIndex = 2,
 		attackNextAt = 0, lastAlertAt = 0, nextPathAt = 0,
 		spawnCF = model:GetPivot(), wanderAt = 0,
-		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0,
+		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0, animSeed = rng:NextNumber(0, 20),
 		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
 		muzzlePart = model:FindFirstChild("Barrel", true),
 	}
@@ -511,6 +514,8 @@ local function activate(model)
 	hum.Died:Connect(function()
 		if rec.dead then return end
 		rec.dead = true
+		rec.deathAt = os.clock()
+		rec.deathSpin = rng:NextNumber(-1, 1)
 		sound("VietcongDeath", root.Position)
 		burstFX(root.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 25, 20), 16, 0.7)
 		-- трофей: с убитого врага часто выпадают патроны
@@ -561,7 +566,9 @@ end)
 
 ---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ ВРАГОВ
 -- У ригов из билдера нет Animate-скрипта: позы задаём прямо в Motor6D.Transform
--- (значение реплицируется клиентам). Ходьба/бег, прицел, взмахи, отдача, вздрог при уроне.
+-- (значение реплицируется клиентам). Состояния: покой (дыхание/осмотр), ходьба/бег,
+-- присед у стрелков, крадущийся подход скаута, тревога, перезарядка, вздрагивание
+-- и шатание от урона, рывок при ударе, плавание, падение при смерти.
 local function poseJoint(motor, rotation)
 	if not motor then return end
 	motor.Transform = motor.C0:Inverse() * rotation * motor.C0
@@ -572,23 +579,76 @@ task.spawn(function()
 		local dt = RunService.Heartbeat:Wait()
 		local now = os.clock()
 		for _, e in ipairs(enemies) do
-			if e.dead or not e.model.Parent or not e.motors then continue end
+			if not e.model.Parent or not e.motors then continue end
 			local m = e.motors
 			local hum = e.humanoid
-			if e.lastHealth ~= nil and hum.Health < e.lastHealth then e.flinchAt = now end
+			local seed = e.animSeed or 0
+			if e.dead then
+				-- падение: корпус заваливается за ~0.8 сек, конечности вразвал, голова набок
+				local t = e.deathAt and math.clamp((now - e.deathAt) / 0.8, 0, 1) or 1
+				local ease = 1 - (1 - t) * (1 - t)
+				local spin = e.deathSpin or 0.4
+				poseJoint(m.RootJoint, CFrame.Angles(1.35 * ease, spin * ease * 0.7, 0.25 * ease) * CFrame.new(0, -0.2 * ease, 0))
+				poseJoint(m["Right Hip"], CFrame.Angles(0.5 * ease, 0.3 * ease, -0.2 * ease))
+				poseJoint(m["Left Hip"], CFrame.Angles(-0.35 * ease, -0.25 * ease, 0.3 * ease))
+				poseJoint(m["Right Shoulder"], CFrame.Angles(0.9 + 0.5 * ease, 0, 0.7 + 0.5 * ease))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(0.4 + 0.3 * ease, 0, -(0.8 + 0.4 * ease)))
+				poseJoint(m.Neck, CFrame.Angles(0.5 * ease, spin * ease, 0.3 * ease))
+				continue
+			end
+			if e.lastHealth ~= nil and hum.Health < e.lastHealth then
+				e.flinchAt = now
+				if e.lastHealth - hum.Health >= 18 then e.staggerAt = now end -- сильный урон: шатание
+			end
 			e.lastHealth = hum.Health
 			local vel = e.root.AssemblyLinearVelocity
 			local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 			local moving = speed > 0.8 or hum.MoveDirection.Magnitude > 0.2
 			if moving then e.phase = (e.phase or 0) + dt * speed * (e.isMonster and 1.05 or 1.45) end
 			local ph = e.phase or 0
+			local moveTarget = moving and 1 or 0
+			e.moveAmt = (e.moveAmt or 0) + (moveTarget - (e.moveAmt or 0)) * math.min(1, dt * 7)
+			local moveAmt, idleAmt = e.moveAmt, 1 - e.moveAmt
+			local speedNorm = math.clamp(speed / (e.cfg.Speed or 10), 0, 1.6)
 			local swing = moving and math.sin(ph) or 0
-			local bob = moving and math.abs(math.sin(ph)) * (e.isMonster and 0.16 or 0.08) or 0
+			local amp = 0.4 + 0.55 * math.min(speedNorm, 1.3) -- амплитуда растёт от шага к бегу
+			local bob = moving and math.abs(math.sin(ph)) * (e.isMonster and 0.2 or 0.1) or 0
+			local breathe = math.sin(now * 1.7 + seed) * 0.025 * idleAmt
 			local flinch = e.flinchAt and math.max(0, 1 - (now - e.flinchAt) / 0.3) or 0
-			poseJoint(m.RootJoint, CFrame.Angles((e.isMonster and 0.38 or 0.07) - flinch * 0.3, 0, math.sin(ph) * 0.03) * CFrame.new(0, bob, 0))
-			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.7, 0, 0.04))
-			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.7, 0, -0.04))
-			-- голова следит за целью; у монстра ещё и нервный тик
+			local stagger = e.staggerAt and math.max(0, 1 - (now - e.staggerAt) / 0.7) or 0
+			local alert = e.alertAt and math.max(0, 1 - (now - e.alertAt) / 0.6) or 0
+			local strike = 0
+			if e.swingAt then
+				local t = (now - e.swingAt) / 0.38
+				if t >= 0 and t <= 1 then strike = math.sin(t * math.pi) end
+			end
+			local recoil = e.shotAt and math.max(0, 1 - (now - e.shotAt) / 0.18) or 0
+			local reloadAmt = 0
+			if e.reloadAt then
+				local rt = (now - e.reloadAt) / (e.reloadDur or 0.85)
+				if rt >= 0 and rt <= 1 then reloadAmt = math.sin(rt * math.pi) end
+			end
+			-- прицел/присед/крадущийся подход
+			local aim = e.aiming and 1 or 0
+			e.aimAmt = (e.aimAmt or 0) + (aim - (e.aimAmt or 0)) * math.min(1, dt * 8)
+			local a = e.aimAmt or 0
+			local lookDist = e.lookPos and (e.lookPos - e.root.Position).Magnitude or 999
+			local sneakTarget = (e.kind == "Scout" and e.target and lookDist < 14 and lookDist > 4 and not e.aiming) and 1 or 0
+			e.sneakAmt = (e.sneakAmt or 0) + (sneakTarget - (e.sneakAmt or 0)) * math.min(1, dt * 5)
+			local sneak = e.sneakAmt or 0
+			local crouch = a * (1 - moveAmt) -- стрелок встал и целится: присед
+			local swimming = hum:GetState() == Enum.HumanoidStateType.Swimming
+			local freefall = hum:GetState() == Enum.HumanoidStateType.Freefall
+			-- корпус
+			local alertYaw = alert * 0.3 * ((e.headYaw or 0) >= 0 and 1 or -1)
+			local basePitch = (e.isMonster and 0.38 or 0.07) + sneak * 0.38 + crouch * 0.22 + strike * 0.45
+				- flinch * 0.25 - stagger * 0.5 + breathe
+			local rootOffset = CFrame.new(0, bob - crouch * 0.38 - sneak * 0.22, -strike * 0.7)
+			poseJoint(m.RootJoint, CFrame.Angles(basePitch, alertYaw, math.sin(ph) * 0.03 * moveAmt + stagger * 0.35) * rootOffset)
+			local idleSway = math.sin(now * 0.8 + seed) * 0.03 * idleAmt
+			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.72 * amp + sneak * 0.3 + crouch * 0.35 + idleSway, 0, 0.04))
+			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.72 * amp - sneak * 0.15 - crouch * 0.2 - idleSway, 0, -0.04))
+			-- голова следит за целью; без цели в покое — осматривается; у монстра нервный тик
 			local yaw = 0
 			if e.lookPos then
 				local dir = e.lookPos - e.root.Position
@@ -597,28 +657,35 @@ task.spawn(function()
 					yaw = math.clamp(math.atan2(localDir.X, -localDir.Z), -1.1, 1.1)
 				end
 			end
-			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * 6)
-			local twitch = e.isMonster and (math.sin(now * 9) * 0.05 + math.sin(now * 2.3) * 0.08) or 0
-			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2, e.headYaw or 0, twitch))
-			-- руки по типу врага
-			local strike = 0
-			if e.swingAt then
-				local t = (now - e.swingAt) / 0.38
-				if t >= 0 and t <= 1 then strike = math.sin(t * math.pi) end
+			if not e.target and not moving then
+				yaw = math.sin(now * 0.35 + seed) * 0.55
 			end
-			local recoil = e.shotAt and math.max(0, 1 - (now - e.shotAt) / 0.18) or 0
+			local headRate = alert > 0 and 18 or 6
+			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * headRate)
+			local twitch = 0
 			if e.isMonster then
-				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 - strike * 1.5 - flinch * 0.5, 0, 0.22))
-				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55, 0, -0.22))
+				twitch = math.sin(now * 9 + seed) * 0.05 + math.sin(now * 2.3 + seed) * 0.08
+				local burst = math.max(0, math.sin(now * 1.4 + seed)) -- редкие судорожные подёргивания
+				twitch += burst ^ 6 * math.sin(now * 27) * 0.18
+			end
+			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2 - stagger * 0.25 + reloadAmt * 0.35 + crouch * 0.1, e.headYaw or 0, twitch))
+			-- руки по типу врага
+			if swimming then
+				local paddle = math.sin(now * 6 + seed)
+				poseJoint(m["Right Shoulder"], CFrame.Angles(1.2 + paddle * 0.5, 0, 0.4))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(1.2 - paddle * 0.5, 0, -0.4))
+				poseJoint(m["Right Hip"], CFrame.Angles(paddle * 0.4, 0, 0.05))
+				poseJoint(m["Left Hip"], CFrame.Angles(-paddle * 0.4, 0, -0.05))
+			elseif e.isMonster then
+				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 * amp - strike * 1.5 - flinch * 0.5 - stagger * 0.6 + breathe * 2 + alert * 0.4, 0, 0.22 + twitch))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55 * amp + breathe * 2, 0, -0.22 - twitch))
 			elseif e.kind == "Scout" then
-				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5, 0, 0.25 + strike * 0.15))
-				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65, 0, -0.12))
+				local tap = math.sin(now * 2.1 + seed) * 0.07 * idleAmt -- мачете постукивает в покое
+				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5 - stagger * 0.6 - sneak * math.rad(22) + tap + alert * math.rad(18) + (freefall and 0.4 or 0), 0, 0.25 + strike * 0.15 + sneak * 0.2))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65 * amp - sneak * 0.3 - breathe * 1.5, 0, -0.12))
 			else
-				local aim = e.aiming and 1 or 0
-				e.aimAmt = (e.aimAmt or 0) + (aim - (e.aimAmt or 0)) * math.min(1, dt * 8)
-				local a = e.aimAmt
-				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4, 0, 0.18 - 0.1 * a))
-				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a), 0, -0.15 + 0.08 * a))
+				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4 - stagger * 0.5 - reloadAmt * math.rad(38) + breathe * 1.5 + alert * math.rad(18), 0, 0.18 - 0.1 * a + reloadAmt * 0.12))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a) * amp - reloadAmt * math.rad(42) - flinch * 0.3, 0, -0.15 + 0.08 * a))
 			end
 		end
 	end
@@ -631,7 +698,7 @@ task.spawn(function()
 		-- чистка мёртвых из списка
 		local alive = {}
 		for _, e in ipairs(enemies) do
-			if not e.dead and e.model.Parent then table.insert(alive, e) end
+			if e.model.Parent then table.insert(alive, e) end -- мёртвые остаются до Destroy: им нужна поза падения
 		end
 		enemies = alive
 		for _, e in ipairs(enemies) do

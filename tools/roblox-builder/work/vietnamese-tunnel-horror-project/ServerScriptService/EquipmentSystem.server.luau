@@ -55,6 +55,7 @@ local function heal(healer, target)
 	target:SetAttribute("Poisoned", false)
 	target:SetAttribute("SpeedMultiplier", 1)
 	sound("Bandage", targetRoot.Position)
+	healer:SetAttribute("HealingAlly", false)
 	notify(target, "Перевязка сделана")
 end
 

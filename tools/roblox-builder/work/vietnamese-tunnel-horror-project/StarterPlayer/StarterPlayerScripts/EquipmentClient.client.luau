@@ -87,11 +87,13 @@ local function shoot()
 	if not deployed() or mapRoot.Visible or wheelRoot.Visible or os.clock() < nextShot then return end
 	nextShot = os.clock() + GameConfig.PistolCooldown
 	if (player:GetAttribute("Ammo") or 0) <= 0 then
+		player:SetAttribute("WeaponDryAt", os.clock()) -- кисть дёргается на пустом щелчке
 		AudioManager.Play("PistolEmpty")
 		showMessage("Щёлк. Патронов нет.")
 		return
 	end
 	local camera = workspace.CurrentCamera
+	player:SetAttribute("WeaponKickAt", os.clock()) -- отдача руки в FirstPersonController
 	Remotes.PistolFire:FireServer(camera.CFrame.Position, camera.CFrame.LookVector)
 	AudioManager.Play("PistolShot")
 	CameraFX.Recoil(3.5)
@@ -160,6 +162,7 @@ local function hookTool(tool)
 		if tool.Name == "Pistol" then
 			shoot()
 		elseif tool.Name == "Flashlight" then
+			player:SetAttribute("FlashDipAt", os.clock())
 			Remotes.FlashlightToggle:FireServer()
 		elseif tool.Name == "Chalk" and deployed() and not mapRoot.Visible then
 			wheelRoot.Visible = true
@@ -330,6 +333,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not deployed() or not livingCharacter() then return end
 	local key = input.KeyCode
 	if key == Enum.KeyCode.F then
+		player:SetAttribute("FlashDipAt", os.clock())
 		Remotes.FlashlightToggle:FireServer()
 	elseif key == Enum.KeyCode.G then
 		if not mapRoot.Visible then wheelRoot.Visible = not wheelRoot.Visible end
@@ -344,6 +348,15 @@ end)
 ProximityPromptService.PromptShown:Connect(function(prompt)
 	if prompt:GetAttribute("ItemId") == "HealAlly" then
 		prompt.HoldDuration = player:GetAttribute("Role") == 2 and GameConfig.MedicAllyHealTime or GameConfig.AllyHealTime
+		if not prompt:GetAttribute("AnimHooked") then
+			prompt:SetAttribute("AnimHooked", true)
+			prompt.PromptButtonHoldBegan:Connect(function() player:SetAttribute("HealingAlly", true) end)
+			local function stopHealAnim()
+				player:SetAttribute("HealingAlly", false)
+			end
+			prompt.PromptButtonHoldEnded:Connect(stopHealAnim)
+			prompt.PromptHidden:Connect(stopHealAnim)
+		end
 	end
 end)
 

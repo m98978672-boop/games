@@ -61,8 +61,9 @@ local function build()
 	end
 end
 
--- position == nil -> звук в голове игрока (2D)
-function AudioManager.Play(name, position)
+-- position == nil -> звук в голове игрока (2D); options = {volume=множитель, speed=множитель, pan=-1..1}
+local STEP_NAMES = {StepMud = true, StepWood = true, Crawl = true, MonsterStep = true}
+function AudioManager.Play(name, position, options)
 	build()
 	local template = templates[name]
 	if not template then
@@ -78,6 +79,15 @@ function AudioManager.Play(name, position)
 		sound.Parent = holder
 	else
 		sound.Parent = worldGroup
+	end
+	if options then
+		if options.volume then sound.Volume *= options.volume end
+		if options.speed then sound.PlaybackSpeed *= options.speed end
+		if options.pan then sound.Pan = math.clamp(options.pan, -1, 1) end
+	elseif STEP_NAMES[name] then
+		-- одинаковый сэмпл шагов подряд звучит как «повтор»; каждый шаг чуть разный
+		sound.PlaybackSpeed *= 0.92 + math.random() * 0.16
+		sound.Volume *= 0.85 + math.random() * 0.3
 	end
 	sound:Play()
 	if not sound.Looped then
@@ -121,7 +131,17 @@ function AudioManager.Start()
 		end
 	end
 
-	local stepDistance = {}
+	local stepState = {} -- [player] = {pos, acc, stride, side, lastAt, char}
+	local function muteRunning(character)
+		if not character then return end
+		for _, d in ipairs(character:GetDescendants()) do
+			if d:IsA("Sound") and d.Name == "Running" then
+				if d.Volume ~= 0 then d.Volume = 0 end
+				if d.SoundId ~= "" then d.SoundId = "" end
+				if d.Playing then d.Playing = false end
+			end
+		end
+	end
 	local nextAmbient, envTimer = 0, 0
 	RunService.Heartbeat:Connect(function(dt)
 		local camera = workspace.CurrentCamera
@@ -131,6 +151,7 @@ function AudioManager.Start()
 		envTimer += dt
 		if envTimer > 0.2 then
 			envTimer = 0
+			for _, other in ipairs(Players:GetPlayers()) do muteRunning(other.Character) end
 			local underwater = underground and isWater(camPos)
 			reverb.Enabled = underground and not underwater
 			muffle.Enabled = underwater
@@ -159,21 +180,36 @@ function AudioManager.Start()
 			end
 		end
 
-		-- шаги всех игроков считаются локально по пройденному расстоянию
+		-- шаги всех игроков: по ФАКТИЧЕСКОМУ перемещению корня. Раньше считали velocity*dt:
+		-- у стены/в упоре скорость оставалась >0, и шаги «повторялись», хотя персонаж стоял.
 		for _, other in ipairs(Players:GetPlayers()) do
 			local character = other.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if humanoid and root and humanoid.Health > 0 then
-				local velocity = root.AssemblyLinearVelocity
-				local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 				local crawling = character:GetAttribute("Crawling") == true
 				local swimming = humanoid:GetState() == Enum.HumanoidStateType.Swimming
-				if speed > 1 and (swimming or humanoid.FloorMaterial ~= Enum.Material.Air) then
-					local travelled = (stepDistance[other] or 0) + speed * dt
-					local stride = crawling and 2.6 or (swimming and 5 or 4.2)
-					if travelled >= stride then
-						travelled = 0
+				local grounded = swimming or humanoid.FloorMaterial ~= Enum.Material.Air
+				local state = stepState[other]
+				if not state or state.char ~= character then
+					state = {pos = root.Position, acc = 0, stride = 4.2, side = 1, lastAt = 0, char = character}
+					stepState[other] = state
+				end
+				local delta = root.Position - state.pos
+				local moved = Vector3.new(delta.X, 0, delta.Z).Magnitude
+				state.pos = root.Position
+				local velSpeed = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+				if moved > 12 or not grounded then
+					state.acc = 0 -- телепорт/падение: не шагаем
+				elseif moved > 0.02 then -- фактическое движение; velocity чужого персонажа может не реплицироваться
+					state.acc += moved
+					local now = os.clock()
+					if state.acc >= state.stride and now - state.lastAt > 0.17 then
+						state.acc = 0
+						state.lastAt = now
+						state.side = -state.side -- чередуем левую/правую ногу
+						local baseStride = crawling and 2.6 or (swimming and 5 or (velSpeed > 16 and 5.4 or 4.2))
+						state.stride = baseStride * (0.85 + math.random() * 0.35)
 						local name = "StepMud"
 						if swimming then
 							name = "Swim"
@@ -182,9 +218,9 @@ function AudioManager.Start()
 						elseif humanoid.FloorMaterial == Enum.Material.WoodPlanks then
 							name = "StepWood"
 						end
-						AudioManager.Play(name, root.Position - Vector3.new(0, 1, 0))
+						local pos = root.Position + root.CFrame.RightVector * (state.side * 0.55) - Vector3.new(0, 1, 0)
+						AudioManager.Play(name, pos, {volume = 0.8 + math.random() * 0.4, speed = 0.9 + math.random() * 0.2})
 					end
-					stepDistance[other] = travelled
 				end
 			end
 		end
@@ -192,15 +228,12 @@ function AudioManager.Start()
 
 	-- встроенные "пластиковые" шаги Roblox отключаем
 	local function quiet(character)
-		local root = character:WaitForChild("HumanoidRootPart", 10)
-		if not root then return end
-		local function mute(child)
-			if child:IsA("Sound") and child.Name == "Running" then
-				child.SoundId = ""
-			end
-		end
-		for _, child in ipairs(root:GetChildren()) do mute(child) end
-		root.ChildAdded:Connect(mute)
+		muteRunning(character)
+		if character:GetAttribute("RunningMutedHook") then return end
+		character:SetAttribute("RunningMutedHook", true)
+		character.DescendantAdded:Connect(function(d)
+			if d:IsA("Sound") and d.Name == "Running" then muteRunning(character) end
+		end)
 	end
 	local function hook(other)
 		other.CharacterAdded:Connect(quiet)
@@ -208,7 +241,7 @@ function AudioManager.Start()
 	end
 	Players.PlayerAdded:Connect(hook)
 	for _, other in ipairs(Players:GetPlayers()) do hook(other) end
-	Players.PlayerRemoving:Connect(function(other) stepDistance[other] = nil end)
+	Players.PlayerRemoving:Connect(function(other) stepState[other] = nil end)
 end
 
 return AudioManager
