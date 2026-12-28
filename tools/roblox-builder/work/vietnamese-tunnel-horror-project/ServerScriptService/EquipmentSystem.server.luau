@@ -295,11 +295,11 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------- МЕЛ
-local SYMBOLS = {Arrow = "➔", Danger = "✖", Skull = "☠", Checked = "✔"}
+local VALID_MARKS = {Arrow = true, Danger = true, Skull = true, Checked = true}
 
 Remotes.PlaceMark.OnServerEvent:Connect(function(player, markType, lookOrigin, lookDirection)
-	local symbol = SYMBOLS[markType]
-	if not symbol or typeof(lookOrigin) ~= "Vector3" or typeof(lookDirection) ~= "Vector3" then return end
+	if not VALID_MARKS[markType] then return end
+	if typeof(lookOrigin) ~= "Vector3" or typeof(lookDirection) ~= "Vector3" then return end
 	if lookDirection.Magnitude ~= lookDirection.Magnitude or lookDirection.Magnitude < 0.5 then return end
 	local character, _, root = alive(player)
 	if not character or not deployed(player) then return end
@@ -354,16 +354,43 @@ Remotes.PlaceMark.OnServerEvent:Connect(function(player, markType, lookOrigin, l
 	gui.Face = Enum.NormalId.Front
 	gui.LightInfluence = 1
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 50
+	gui.PixelsPerStud = 60
 	gui.Parent = mark
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = symbol
-	label.TextScaled = true
-	label.Font = Enum.Font.PermanentMarker
-	label.TextColor3 = markType == "Danger" and Color3.fromRGB(215, 90, 70) or Color3.fromRGB(232, 230, 215)
-	label.Parent = gui
+	-- метку рисуем фигурами из Frame-ов: шрифтовые символы (☠ ➔) во многих шрифтах не рендерятся
+	local chalk = markType == "Danger" and Color3.fromRGB(220, 95, 70) or Color3.fromRGB(235, 232, 215)
+	local dark = Color3.fromRGB(25, 20, 16)
+	local function bar(w, h, x, y, rot, color)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Size = UDim2.fromScale(w, h)
+		f.Position = UDim2.fromScale(x, y)
+		f.Rotation = rot or 0
+		f.BackgroundColor3 = color or chalk
+		f.BorderSizePixel = 0
+		f.Parent = gui
+		return f
+	end
+	if markType == "Arrow" then
+		-- стрелка вправо в плоскости метки (мировая ориентация — через right/basis выше)
+		bar(0.52, 0.13, 0.4, 0.5)
+		bar(0.34, 0.13, 0.67, 0.37, -42)
+		bar(0.34, 0.13, 0.67, 0.63, 42)
+	elseif markType == "Danger" then
+		bar(0.55, 0.14, 0.5, 0.5, 45)
+		bar(0.55, 0.14, 0.5, 0.5, -45)
+	elseif markType == "Checked" then
+		bar(0.3, 0.13, 0.34, 0.59, 48)
+		bar(0.56, 0.13, 0.62, 0.45, -48)
+	else -- Skull
+		local head = bar(0.44, 0.5, 0.5, 0.4)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = head
+		bar(0.26, 0.18, 0.5, 0.71)
+		bar(0.09, 0.12, 0.41, 0.42, 0, dark)
+		bar(0.09, 0.12, 0.59, 0.42, 0, dark)
+		bar(0.08, 0.1, 0.5, 0.57, 45, dark)
+	end
 	mark.Parent = marksFolder
 
 	local marks = marksFolder:GetChildren()

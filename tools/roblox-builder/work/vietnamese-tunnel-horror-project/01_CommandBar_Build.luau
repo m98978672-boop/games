@@ -407,9 +407,15 @@ end
 do
 	local skin = rgb(176, 130, 92)
 	local function face(m)
-		rigGear(m, "Head", "EyeL", V(0.18, 0.09, 0.05), CF(-0.24, 4.7, -0.61), M.Slate, rgb(15, 10, 8))
-		rigGear(m, "Head", "EyeR", V(0.18, 0.09, 0.05), CF(0.24, 4.7, -0.61), M.Slate, rgb(15, 10, 8))
-		rigGear(m, "Head", "Mouth", V(0.4, 0.06, 0.05), CF(0, 4.25, -0.61), M.Slate, rgb(70, 35, 30))
+		-- белки, зрачки, грозные брови, нос и рот — лицо читается с пары метров
+		rigGear(m, "Head", "EyeWhiteL", V(0.3, 0.24, 0.04), CF(-0.27, 4.72, -0.6), M.SmoothPlastic, rgb(228, 222, 205))
+		rigGear(m, "Head", "EyeWhiteR", V(0.3, 0.24, 0.04), CF(0.27, 4.72, -0.6), M.SmoothPlastic, rgb(228, 222, 205))
+		rigGear(m, "Head", "EyeL", V(0.14, 0.17, 0.05), CF(-0.27, 4.72, -0.63), M.Slate, rgb(12, 8, 6))
+		rigGear(m, "Head", "EyeR", V(0.14, 0.17, 0.05), CF(0.27, 4.72, -0.63), M.Slate, rgb(12, 8, 6))
+		rigGear(m, "Head", "BrowL", V(0.36, 0.08, 0.05), CF(-0.27, 4.93, -0.62) * ANG(0, 0, 18), M.Slate, rgb(35, 24, 16))
+		rigGear(m, "Head", "BrowR", V(0.36, 0.08, 0.05), CF(0.27, 4.93, -0.62) * ANG(0, 0, -18), M.Slate, rgb(35, 24, 16))
+		rigGear(m, "Head", "Nose", V(0.12, 0.18, 0.07), CF(0, 4.52, -0.63), M.SmoothPlastic, rgb(150, 105, 75))
+		rigGear(m, "Head", "Mouth", V(0.44, 0.1, 0.05), CF(0, 4.27, -0.61), M.Slate, rgb(60, 28, 24))
 	end
 	local function scarf(m, color)
 		rigGear(m, "Torso", "Scarf", V(1.5, 0.35, 1.15), CF(0, 3.95, 0), M.Fabric, color)
@@ -462,10 +468,13 @@ do
 		rigGear(mon, "Torso", "Rib", V(1.7 - i * 0.1, 0.12, 0.1), CF(0, 3.6 - i * 0.32, -0.54), M.Slate, rgb(160, 148, 125))
 		rigGear(mon, "Torso", "Spine", V(0.25, 0.25, 0.4), CF(0, 3.7 - i * 0.4, 0.6) * ANG(45, 0, 0), M.Slate, rgb(150, 135, 110))
 	end
-	rigGear(mon, "Head", "SocketL", V(0.35, 0.3, 0.06), CF(-0.27, 4.75, -0.6), M.Slate, rgb(5, 2, 2))
-	rigGear(mon, "Head", "SocketR", V(0.35, 0.3, 0.06), CF(0.27, 4.75, -0.6), M.Slate, rgb(5, 2, 2))
-	rigGear(mon, "Head", "EyeL", V(0.1, 0.1, 0.05), CF(-0.27, 4.75, -0.64), M.Neon, rgb(200, 170, 110))
-	rigGear(mon, "Head", "EyeR", V(0.1, 0.1, 0.05), CF(0.27, 4.75, -0.64), M.Neon, rgb(200, 170, 110))
+	rigGear(mon, "Head", "SocketL", V(0.38, 0.34, 0.06), CF(-0.27, 4.78, -0.6), M.Slate, rgb(5, 2, 2))
+	rigGear(mon, "Head", "SocketR", V(0.38, 0.34, 0.06), CF(0.27, 4.78, -0.6), M.Slate, rgb(5, 2, 2))
+	rigGear(mon, "Head", "EyeL", V(0.16, 0.2, 0.05), CF(-0.27, 4.78, -0.64), M.Neon, rgb(210, 175, 105))
+	rigGear(mon, "Head", "EyeR", V(0.16, 0.2, 0.05), CF(0.27, 4.78, -0.64), M.Neon, rgb(210, 175, 105))
+	rigGear(mon, "Head", "BrowL", V(0.44, 0.12, 0.07), CF(-0.28, 5.02, -0.62) * ANG(0, 0, 24), M.Slate, rgb(30, 22, 16))
+	rigGear(mon, "Head", "BrowR", V(0.44, 0.12, 0.07), CF(0.28, 5.02, -0.62) * ANG(0, 0, -24), M.Slate, rgb(30, 22, 16))
+	rigGear(mon, "Head", "Nose", V(0.14, 0.2, 0.07), CF(0, 4.55, -0.63), M.SmoothPlastic, rgb(105, 95, 78))
 	rigGear(mon, "Head", "Maw", V(0.7, 0.5, 0.07), CF(0, 4.2, -0.6), M.Slate, rgb(25, 0, 0))
 	for i = -2, 2 do
 		rigGear(mon, "Head", "Tooth", V(0.07, 0.18, 0.05), CF(i * 0.13, 4.38 - (i % 2) * 0.34, -0.66), M.Slate, rgb(200, 185, 140))

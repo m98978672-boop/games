@@ -355,17 +355,18 @@ local function ensureBeam()
 	beamPart.Name = "FlashBeam"
 	beamPart.Anchored, beamPart.CanCollide, beamPart.CanTouch, beamPart.CanQuery = true, false, false, false
 	beamPart.Transparency = 1
+	beamPart.CastShadow = false
 	beamPart.Size = Vector3.one * 0.2
 	beamPart.Parent = workspace.CurrentCamera
 	beam = Instance.new("SpotLight")
 	beam.Face = Enum.NormalId.Front
-	beam.Angle = 55
-	beam.Range = 52
+	beam.Angle = 68
+	beam.Range = 72
 	beam.Color = Color3.fromRGB(255, 236, 190)
 	beam.Shadows = true
 	beam.Parent = beamPart
 	spill = Instance.new("PointLight")
-	spill.Range = 9
+	spill.Range = 16
 	spill.Color = Color3.fromRGB(255, 225, 170)
 	spill.Parent = beamPart
 end
@@ -479,17 +480,18 @@ RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value 
 	if on then
 		local flickerUntil = workspace:GetAttribute("FlickerUntil") -- приближение монстра (Часть 2)
 		if flickerUntil and workspace:GetServerTimeNow() < flickerUntil then
-			power = math.noise(os.clock() * 18, 0) > 0 and 1 or 0.08
+			power = math.noise(os.clock() * 18, 0) > 0 and 1 or 0.15
 		elseif battery < GameConfig.BatteryLowPercent then
-			local weak = 0.35 + 0.65 * battery / GameConfig.BatteryLowPercent
-			power = math.noise(os.clock() * 9, 3) > -0.12 and weak or 0.05
+			local weak = 0.5 + 0.5 * battery / GameConfig.BatteryLowPercent
+			power = math.noise(os.clock() * 9, 3) > -0.3 and weak or 0.12
 		end
 	end
-	beamPart.CFrame = camera.CFrame * CFrame.new(0.5, -0.45, -0.3)
+	-- источник света ближе к центру камеры и вынесен вперёд: у стены луч не режется геометрией
+	beamPart.CFrame = camera.CFrame * CFrame.new(0.35, -0.35, -0.9)
 	beam.Enabled = on
 	spill.Enabled = on
-	beam.Brightness = 3.2 * power
-	spill.Brightness = 0.35 * power
+	beam.Brightness = 5.2 * power
+	spill.Brightness = 0.7 * power
 
 	-- свой нагрудный свет гасим локально, чтобы не было двойного пятна
 	if character then

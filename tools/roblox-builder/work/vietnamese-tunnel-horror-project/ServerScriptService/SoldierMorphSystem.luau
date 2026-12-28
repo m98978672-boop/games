@@ -38,7 +38,8 @@ local function paint(character, rolled)
 		local color
 		if n == "Head" then
 			color = SKIN
-		elseif string.find(n, "Hand") or (rolled and (string.find(n, "LowerArm") or n == "Left Arm" or n == "Right Arm")) then
+		elseif string.find(n, "Hand") or (rolled and string.find(n, "LowerArm")) then
+			-- R6: вся рука одной деталью — красим её в цвет рубашки (рукав), голыми остаются только кисти R15
 			color = SKIN
 		elseif string.find(n, "Foot") then
 			color = BOOTS
@@ -57,6 +58,17 @@ local function paint(character, rolled)
 	end
 end
 
+local function ensureFace(character)
+	local head = character:FindFirstChild("Head")
+	if not head or head:FindFirstChildOfClass("Decal") then return end
+	local decal = Instance.new("Decal")
+	decal.Name = "face"
+	decal.Texture = "rbxasset://textures/face.png"
+	decal.Face = Enum.NormalId.Front
+	decal.Transparency = 0.1
+	decal.Parent = head
+end
+
 function SoldierMorphSystem.Apply(character, roleId)
 	local template = Soldiers:FindFirstChild(roleId)
 	if not template then
@@ -67,6 +79,7 @@ function SoldierMorphSystem.Apply(character, roleId)
 	if old then old:Destroy() end
 
 	paint(character, template:GetAttribute("RolledSleeves"))
+	ensureFace(character)
 
 	local folder = Instance.new("Folder")
 	folder.Name = "SoldierGear"

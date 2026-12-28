@@ -217,6 +217,10 @@ RunService.PreSimulation:Connect(function(dt)
 			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
 			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
 			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
+			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры
+			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) + pitch * 0.6, 0, -0.38)) end
+			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
 			if motors.RightElbow then motors.RightElbow.Transform = CFrame.identity end
 			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
 		end
@@ -309,11 +313,16 @@ end
 ---------------------------------------------------------------- КАДР
 local LIMB_WORDS = {"Arm", "Hand", "Leg", "Foot", "Torso"}
 
+local function weldedToHead(part)
+	local weld = part:FindFirstChildOfClass("WeldConstraint")
+	return weld ~= nil and weld.Part0 ~= nil and weld.Part0.Name == "Head"
+end
+
 local function updateTransparency(character)
 	for _, d in ipairs(character:GetDescendants()) do
 		if not d:IsA("BasePart") or d.Name == "HumanoidRootPart" then continue end
 		local hidden = d.Name == "Head" or d:GetAttribute("HideInFirstPerson") == true
-			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil
+			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil or weldedToHead(d)
 		if hidden then
 			d.LocalTransparencyModifier = 1
 		elseif d:FindFirstAncestorWhichIsA("Tool") or d:GetAttribute("Gear") then

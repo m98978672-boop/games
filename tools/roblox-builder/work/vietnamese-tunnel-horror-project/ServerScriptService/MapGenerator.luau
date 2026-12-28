@@ -78,18 +78,26 @@ local function sectorFolder(sector)
 end
 
 local function loadTemplates()
-	if next(templates) then return true end
 	local root = ServerStorage:FindFirstChild("MapModules")
 	if not root then
-		warn("[MapGenerator] Нет ServerStorage/MapModules — сначала запусти Command Bar сборщик (01_CommandBar_Build)")
+		warn("[MapGenerator] Нет ServerStorage/MapModules — мир ещё строится или не собран")
 		return false
 	end
+	-- перечитываем каждый раз: во время авто-сборки мира набор может быть частичным,
+	-- кэшировать его нельзя (иначе Generate навсегда останется с полупустым набором)
+	templates = {}
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("Model") and d:GetAttribute("ModuleName") then
 			templates[d.Name] = d
 		end
 	end
-	return next(templates) ~= nil
+	local count = 0
+	for _ in pairs(templates) do count += 1 end
+	if count < 20 then
+		warn(("[MapGenerator] Префабов карты только %d (норма ~45) — мир ещё строится, подожди и попробуй ещё раз"):format(count))
+		return false
+	end
+	return true
 end
 
 ---------------------------------------------------------------- ГЕОМЕТРИЯ
@@ -320,7 +328,6 @@ branch = function(exitCF, sector, folder, terminusName, depth, state)
 	end
 	-- потайной проход: фронт закрываем, боковой лаз ведёт в алтарь
 	if terminusName == "S3_SecretPassage" then
-		local _, exits = placeModule("S3_Cap", link, folder, true) -- заглушка ниже не используется
 		local spExits = {}
 		for _, e in ipairs(clone:GetDescendants()) do
 			if e:IsA("BasePart") and e.Name == "ExitPoint" then
@@ -329,10 +336,22 @@ branch = function(exitCF, sector, folder, terminusName, depth, state)
 		end
 		local cls = classifyExits(spExits, link)
 		if cls.F then capAt(cls.F, folder, sector) end
-		if cls.R then capAt(cls.R, folder, sector) end
-		if cls.L then
-			if placeTerminus("SecretAltarRoom", cls.L, folder, state) then
-				state.altarPlaced = true
+		for _, dir in ipairs({"L", "R"}) do
+			local cf = cls[dir]
+			if cf then
+				if not state.altarPlaced then
+					local altar = placeTerminus("SecretAltarRoom", cf, folder, state)
+					if not altar then
+						altar = placeModule("SecretAltarRoom", cf, folder, true) -- fallback: стык важнее AABB
+					end
+					if altar then
+						state.altarPlaced = true
+					else
+						capAt(cf, folder, sector)
+					end
+				else
+					capAt(cf, folder, sector)
+				end
 			end
 		end
 	end
@@ -420,7 +439,7 @@ local function buildSectors(seed)
 	link = expectExit("S1_Shaft", link, f1)
 	if not link then return false end
 
-	state.terminiQueue = {"Room_Warehouse", "Room_Medbay", "Room_Torture", "Room_DeepSector", "S2_DeadEnd", "S2_DeadEnd", "S2_DeadEnd"}
+	state.terminiQueue = {"S2_DeadEnd", "Room_Warehouse", "S2_DeadEnd", "Room_Medbay", "Room_Torture", "S2_DeadEnd", "Room_DeepSector"}
 	link = spine(2, f2, link, {"RAND", "Room_HQ", "RAND", "FORK", "RAND", "FORK"}, state)
 	if not link then return false end
 	link = expectExit("S2_Gate", link, f2)
@@ -490,6 +509,17 @@ local function furnish(state)
 			break
 		end
 	end
+	if not state.keyPlaced then
+		-- запасная точка: любая ItemPoint Сектора 1 (критический путь важнее тупика)
+		for _, rec in ipairs(records) do
+			if rec.sector == 1 and rec.markers.ItemPoint then
+				if placeItemClone("RustKey_Crowbar", rec.markers.ItemPoint[1], rec.folder) then
+					state.keyPlaced = true
+				end
+				break
+			end
+		end
+	end
 
 	-- 3 вентиля Сектора 2
 	local valvePoints = {}
@@ -502,6 +532,26 @@ local function furnish(state)
 	for i = 1, math.min(3, #valvePoints) do
 		if placeItemClone("SectorValve", valvePoints[i].cf, valvePoints[i].folder) then
 			state.valvesPlaced += 1
+		end
+	end
+	if state.valvesPlaced < 3 then
+		local extra = {}
+		for _, rec in ipairs(records) do
+			if rec.sector == 2 then
+				for _, key in ipairs({"ItemPoint", "EnemySpawn"}) do
+					local points = rec.markers[key]
+					if points then
+						for _, cf in ipairs(points) do table.insert(extra, {cf = cf, folder = rec.folder}) end
+					end
+				end
+			end
+		end
+		shuffle(extra)
+		for _, pt in ipairs(extra) do
+			if state.valvesPlaced >= 3 then break end
+			if placeItemClone("SectorValve", pt.cf, pt.folder) then
+				state.valvesPlaced += 1
+			end
 		end
 	end
 
@@ -559,26 +609,32 @@ function MapGenerator.Generate(seed)
 	startOxygen()
 
 	local baseSeed = seed or (math.floor(os.clock() * 1000) % 100000000 + 1)
-	for attempt = 1, 15 do
+	for attempt = 1, 25 do
 		local ok, state = buildSectors(baseSeed + attempt - 1)
 		if ok then
 			furnish(state)
-			local roomsOk = state.rooms.Room_HQ and state.rooms.Room_Warehouse and state.rooms.Room_Medbay
-				and state.rooms.Room_Torture and state.rooms.Room_DeepSector
-			if state.keyPlaced and state.valvesPlaced >= 3 and roomsOk and state.exitsPlaced and state.altarPlaced then
+			-- проверяем по фактически поставленным модулям: Room_HQ ставится через spine
+			-- (не через placeTerminus) и в state.rooms не попадал — раньше проверка всегда была false
+			local placed = {}
+			for _, rec in ipairs(records) do placed[rec.name] = true end
+			local roomsOk = placed.Room_HQ and placed.Room_Warehouse and placed.Room_Medbay
+				and placed.Room_Torture and placed.Room_DeepSector
+			local altarOk = placed.SecretAltarRoom == true
+			local exitsOk = placed.Exit_True and placed.Exit_False
+			if state.keyPlaced and state.valvesPlaced >= 3 and roomsOk and exitsOk and altarOk then
 				generated = true
 				seedUsed = baseSeed + attempt - 1
 				print(("[MapGenerator] Карта готова (seed %d, попытка %d)"):format(seedUsed, attempt))
 				return true, nil
 			end
 			warn(("[MapGenerator] Попытка %d: не собран критический путь (key=%s valves=%d rooms=%s exits=%s altar=%s)"):format(
-				attempt, tostring(state.keyPlaced), state.valvesPlaced, tostring(roomsOk), tostring(state.exitsPlaced), tostring(state.altarPlaced)))
+				attempt, tostring(state.keyPlaced), state.valvesPlaced, tostring(roomsOk), tostring(exitsOk), tostring(altarOk)))
 		else
 			warn(("[MapGenerator] Попытка %d: цепочка модулей оборвалась, повторяю с новым seed"):format(attempt))
 		end
 	end
 	generated = false
-	return false, "Не удалось собрать критический путь карты за 15 попыток"
+	return false, "Не удалось собрать критический путь карты за 25 попыток"
 end
 
 function MapGenerator.IsGenerated() return generated end
