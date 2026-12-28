@@ -542,6 +542,8 @@ local function ensureCenterReticle(): Frame?
 	-- repairs an authored offset instead of relying on a default GUI layout.
 	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
 	crosshair.Position = UDim2.fromScale(0.5, 0.5)
+	-- A pixel offset on a scale-based position would move the reticle away
+	-- from the actual camera ray, even when the scale is exactly centered.
 	crosshair.Size = UDim2.new(0, 6, 0, 6)
 	crosshair.BackgroundTransparency = 0
 	crosshair.BorderSizePixel = 0
@@ -1774,9 +1776,13 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 end)
 
 RunService.RenderStepped:Connect(function(deltaTime: number)
+	-- PlayerModule's camera controller runs at RenderPriority.Camera.  Update
+	-- after it so its per-frame CFrame/MouseBehavior writes cannot undo the
+	-- custom first-person camera or the locked FPS pointer.
+	setMouseMode()
 	updateMouseLook()
 	updateCamera(deltaTime)
-end)
+end, Enum.RenderPriority.Last.Value)
 
 RunService.Heartbeat:Connect(function(deltaTime: number)
 	setMouseMode()

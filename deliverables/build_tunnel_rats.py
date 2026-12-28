@@ -27,6 +27,62 @@ SERVICE_ORDER = [
 ]
 EXTRA_SERVICES = ["Players", "StarterPlayer", "ServerScriptService", "ScriptContext", "Teams"]
 
+# Roblox's current XML writer uses the saved/internal names for these properties.
+# The public names remain useful in Luau, but writing both names can be ignored
+# or produce conflicting values when a place is loaded by Studio.
+WELD_ENDPOINT_PROPERTIES = {"Part0": "Part0Internal", "Part1": "Part1Internal"}
+CONTENT_PROPERTIES = {
+    ("Sound", "SoundId"): "AudioContent",
+    ("Animation", "AnimationId"): "AnimationContent",
+    ("ImageLabel", "Image"): "ImageContent",
+}
+
+# Enum.Font -> Font.Family from Roblox's Font.fromEnum documentation.  The
+# variants which share a family are folded into the same asset; their weight and
+# style are restored below.  Keeping this table here makes the XML independent
+# of the mock Roblox runtime used to produce scene JSON.
+FONT_FAMILY_ALIASES = {
+    "Antique": "RomanAntique",
+    "Arcade": "PressStart2P",
+    "Arial": "Arimo",
+    "ArialBold": "Arimo",
+    "ArimoBold": "Arimo",
+    "Bodoni": "AccanthisADFStd",
+    "BuilderSansMedium": "BuilderSans",
+    "BuilderSansBold": "BuilderSans",
+    "BuilderSansExtraBold": "BuilderSans",
+    "Cartoon": "ComicNeueAngular",
+    "Code": "Inconsolata",
+    "Fantasy": "Balthazar",
+    "Garamond": "Guru",
+    "Gotham": "Montserrat",
+    "GothamMedium": "Montserrat",
+    "GothamBold": "Montserrat",
+    "GothamBlack": "Montserrat",
+    "Highway": "HighwayGothic",
+    "Legacy": "LegacyArial",
+    "SciFi": "Zekton",
+    "SourceSans": "SourceSansPro",
+    "SourceSansBold": "SourceSansPro",
+    "SourceSansItalic": "SourceSansPro",
+    "SourceSansLight": "SourceSansPro",
+    "SourceSansSemibold": "SourceSansPro",
+}
+FONT_WEIGHTS = {
+    "ArialBold": 700,
+    "ArimoBold": 700,
+    "BuilderSansMedium": 500,
+    "BuilderSansBold": 700,
+    "BuilderSansExtraBold": 800,
+    "GothamMedium": 500,
+    "GothamBold": 700,
+    "GothamBlack": 900,
+    "SourceSansLight": 300,
+    "SourceSansSemibold": 600,
+    "SourceSansBold": 700,
+}
+FONT_STYLES = {"SourceSansItalic": "Italic"}
+
 
 def clean_xml(text: str) -> str:
     """XML 1.0 cannot contain most C0 control characters."""
@@ -296,7 +352,25 @@ class PlaceBuilder:
         except KeyError as exc:
             raise ValueError(f"unknown enum item {value}") from exc
 
-    def _property(self, node: dict, prop: str, value: object, path: str) -> str:
+    def _font_face(self, value: object, path: str) -> str:
+        if not isinstance(value, str) or not value.startswith("enum:Font."):
+            raise ValueError(f"expected Enum.Font at {path}, got {value!r}")
+        font_name = value.split(".", 1)[1]
+        if font_name in ("Unknown", ""):
+            raise ValueError(f"cannot serialize unknown font at {path}")
+        family_name = FONT_FAMILY_ALIASES.get(font_name, font_name)
+        family = f"rbxasset://fonts/families/{family_name}.json"
+        weight = FONT_WEIGHTS.get(font_name, 400)
+        style = FONT_STYLES.get(font_name, "Normal")
+        return (
+            f'<Font name="FontFace"><Family><url>{text(family)}</url></Family>'
+            f'<Weight>{weight}</Weight><Style>{text(style)}</Style></Font>'
+        )
+
+    def _property(
+        self, node: dict, prop: str, value: object, path: str,
+        *, serialized_name_override: str | None = None,
+    ) -> str:
         class_name = node["c"]
         member = self._find_member(class_name, prop)
         if member is None:
@@ -305,7 +379,32 @@ class PlaceBuilder:
         category = value_type.get("Category")
         kind = value_type.get("Name")
         base_part = self._is_a(class_name, "BasePart")
-        serialized_name = prop
+        serialized_name = serialized_name_override or prop
+
+        # Studio persists weld endpoints through their internal saved names.
+        # Motor6D is a JointInstance and deliberately keeps public Part0/Part1.
+        if class_name == "WeldConstraint" and prop in WELD_ENDPOINT_PROPERTIES:
+            serialized_name = WELD_ENDPOINT_PROPERTIES[prop]
+        if class_name in ("TextLabel", "TextButton", "TextBox") and prop == "Font":
+            return self._font_face(value, path)
+
+        # Current Studio writes the Content twin, not both the legacy ContentId
+        # and the new Content property.  The Luau legacy name remains supported
+        # at runtime, but the place file should use the current serialized form.
+        content_name = CONTENT_PROPERTIES.get((class_name, prop))
+        if content_name is not None:
+            serialized_name = content_name
+            kind = "Content"
+        if class_name == "WeldConstraint" and prop == "Enabled":
+            # State is the saved weld switch in current Studio XML (3 = on,
+            # 0 = off); Enabled is its script-facing, non-saved alias.
+            return simple("int", "State", 3 if value else 0)
+        if class_name == "ScreenGui" and prop == "IgnoreGuiInset":
+            # IgnoreGuiInset=true corresponds to DeviceSafeInsets; false is
+            # CoreUISafeInsets.  An explicit ScreenInsets property takes
+            # precedence in _render_node.
+            inset = "DeviceSafeInsets" if value else "CoreUISafeInsets"
+            return simple("token", "ScreenInsets", self._enum(f"enum:ScreenInsets.{inset}"))
 
         # Roblox's native BasePart XML uses these legacy serialized names.
         if base_part and prop == "Color" and category == "DataType" and kind == "Color3":
@@ -441,10 +540,29 @@ class PlaceBuilder:
         lines = [f'{indent}<Item class={attribute(node["c"])} referent={attribute(self.referents[node_id])}>']
         lines.append(indent + "\t<Properties>")
         lines.append(indent + "\t\t" + simple("string", "Name", node["n"]))
-        for prop, value in (node.get("p") or {}).items():
+        properties = node.get("p") or {}
+        for prop, value in properties.items():
             if prop == "Name":
                 continue
+            if node["c"] == "ScreenGui" and prop == "IgnoreGuiInset" and "ScreenInsets" in properties:
+                continue
+            if node["c"] == "WeldConstraint" and prop == "Enabled" and "State" in properties:
+                continue
+            if node["c"] == "UICorner" and prop == "CornerRadius":
+                # CornerRadius is a script-facing convenience property.  Studio
+                # saves one UDim for each corner instead.
+                for radius_name in (
+                    "BottomLeftRadius", "BottomRightRadius",
+                    "TopLeftRadius", "TopRightRadius",
+                ):
+                    lines.append(indent + "\t\t" + self._property(
+                        node, prop, value, path, serialized_name_override=radius_name,
+                    ))
+                continue
             lines.append(indent + "\t\t" + self._property(node, prop, value, path))
+        if node["c"] == "WeldConstraint" and "State" not in properties and "Enabled" not in properties:
+            # State=3 is the current Studio representation of an enabled weld.
+            lines.append(indent + "\t\t" + simple("int", "State", 3))
         lines.append(indent + "\t\t" + self._binary("AttributesSerialize", self._attributes_blob(node.get("a") or {})))
         lines.append(indent + "\t\t" + self._binary("Tags", self._tags_blob(node.get("t") or [])))
         lines.append(indent + "\t</Properties>")

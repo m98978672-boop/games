@@ -128,11 +128,27 @@ def main() -> int:
     upsert(server_service, "TunnelRatsServer", "Script", args.runtime / "Server.lua")
 
     starter_player = service("StarterPlayer")
+    # The supplied runtime uses an R6 rig (Head/Torso/limbs and Motor6D pose
+    # fallbacks).  The mock scene omitted StarterPlayer entirely, so without
+    # these saved defaults Studio falls back to its R15 avatar default.
+    starter_player.setdefault("p", {}).update({
+        "GameSettingsAvatar": "enum:GameAvatarType.R6",
+        "LoadCharacterAppearance": True,
+        "CreateDefaultPlayerModule": True,
+        "CameraMode": "enum:CameraMode.Classic",
+        "DevComputerCameraMovementMode": "enum:DevComputerCameraMovementMode.Classic",
+        "EnableMouseLockOption": False,
+    })
     starter_scripts = next((child for child in starter_player.setdefault("ch", []) if child.get("n") == "StarterPlayerScripts"), None)
     if starter_scripts is None:
         starter_scripts = make("StarterPlayerScripts", "StarterPlayerScripts")
         starter_player["ch"].append(starter_scripts)
     upsert(starter_scripts, "TunnelRatsClient", "LocalScript", args.runtime / "Client.lua")
+    # Keep the standard character-script injection point present.  It is empty
+    # intentionally: the custom avatar is loaded by Roblox, not replaced by a
+    # second, incomplete rig.
+    if not any(child.get("n") == "StarterCharacterScripts" for child in starter_player["ch"]):
+        starter_player["ch"].append(make("StarterCharacterScripts", "StarterCharacterScripts"))
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(scene, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
