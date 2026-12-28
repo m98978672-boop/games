@@ -291,7 +291,7 @@ local STORY_ITEMS = {
 	RustKey_Crowbar = true, Intel_Documents = true, Explosives_C4 = true,
 	RitualNote_1 = true, RitualNote_2 = true, RitualNote_3 = true,
 	SectorValve = true, Blast_Anchor = true, ExtractionRadio = true,
-	Gate_RustKey = true, BulkheadGate = true,
+	Gate_RustKey = true, BulkheadGate = true, HatchDown = true,
 }
 
 local function consumeModel(prompt)
@@ -309,7 +309,21 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 	local part = prompt.Parent
 	if not part or (root.Position - part.Position).Magnitude > prompt.MaxActivationDistance + 4 then return end
 
-	if itemId == "RustKey_Crowbar" then
+	if itemId == "HatchDown" then
+		-- спуск по шахте: переносим к выходу S1_Shaft на дне (лестница рядом — можно и по ней)
+		local runtime = workspace:FindFirstChild("Map_Runtime")
+		local s1 = runtime and runtime:FindFirstChild("Sector1")
+		local shaft = s1 and s1:FindFirstChild("S1_Shaft")
+		local exitPart = shaft and shaft:FindFirstChild("ExitPoint", true)
+		if exitPart then
+			local cf = exitPart.CFrame
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0, 4, 0), cf.Position + cf.LookVector + Vector3.new(0, 4, 0))
+			sound("Valve", part.Position)
+			notify(player, "Ты на дне шахты. Вперёд по туннелю")
+		end
+
+	elseif itemId == "RustKey_Crowbar" then
 		player:SetAttribute("HasRustKey", true)
 		consumeModel(prompt)
 		sound("Pickup", part.Position)

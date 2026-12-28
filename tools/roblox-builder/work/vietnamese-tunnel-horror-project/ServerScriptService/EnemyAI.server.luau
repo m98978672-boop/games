@@ -270,7 +270,7 @@ local function computePath(e, dest)
 		e.waypoints = nil
 	end
 	e.pathDest = dest
-	e.nextPathAt = os.clock() + 4
+	e.nextPathAt = os.clock() + 18 -- путь не пересчитываем по таймеру: только от смены цели/Blocked/застревания
 	e.lastPos = e.root.Position
 	e.lastPosAt = os.clock()
 end
@@ -473,7 +473,14 @@ local function tickEnemy(e)
 	end
 	e.lastHealthTick = e.humanoid.Health
 
-	local target, dist = sense(e)
+	local target, dist
+	if e.nextSenseAt and now < e.nextSenseAt then
+		target, dist = e.sensedTarget, e.sensedDist -- зрение обновляем не чаще 0.3с: рейкасты дорогие
+	else
+		target, dist = sense(e)
+		e.sensedTarget, e.sensedDist = target, dist
+		e.nextSenseAt = now + 0.3
+	end
 	if target then
 		local _, troot = aliveChar(target)
 		if troot then
@@ -679,7 +686,7 @@ local function tickEnemy(e)
 	end
 
 	-- движение к цели/последней известной точке
-	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt + 6 then
+	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt then
 		computePath(e, dest)
 	end
 	if not followPath(e, now) then
@@ -804,7 +811,7 @@ task.spawn(function()
 	local runtime = workspace:WaitForChild("Map_Runtime")
 	watchFolder(runtime)
 	while true do
-		task.wait(4)
+		task.wait(12)
 		if runtime.Parent then
 			for _, d in ipairs(runtime:GetDescendants()) do
 				if d:IsA("Model") then activate(d) end

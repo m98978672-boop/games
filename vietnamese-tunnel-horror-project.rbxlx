@@ -828,21 +828,25 @@
     end
     
     -- переход на ярус ниже (40 studs по лестнице)
-    local function shaft(parent, name, sector)
+    local function shaft(parent, name, sector, openTop)
     	local m, pal = module(parent, name, sector, "Shaft")
     	block(m, pal, "TopFloor", -4, 4, -1, 0, 0, -2, true)
-    	block(m, pal, "TopCeiling", -4, 4, 6, 7, 0, -10)
-    	block(m, pal, "WallL", -4, -3, -40, 6, 0, -10)
-    	block(m, pal, "WallR", 3, 4, -40, 6, 0, -10)
-    	block(m, pal, "FrontWall", -3, 3, -40, -1, -1, -2)
-    	block(m, pal, "BackWall", -3, 3, -34, 6, -9, -10)
+    	local wallTop = openTop and 0 or 6
+    	if not openTop then block(m, pal, "TopCeiling", -4, 4, 6, 7, 0, -10) end
+    	-- у входной шахты потолка нет: яма открыта в небо (прежняя плита на y=6 висела над поляной)
+    	block(m, pal, "WallL", -4, -3, -40, wallTop, 0, -10)
+    	block(m, pal, "WallR", 3, 4, -40, wallTop, 0, -10)
+    	block(m, pal, "BackWall", -3, 3, -34, wallTop, -9, -10)
     	block(m, pal, "BottomFloor", -4, 4, -41, -40, -1, -10, true)
-    	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(2, 42, 2), CFrame = CF(0, -19, -3), Material = M.Wood, Color = woodC}, m)
+    	-- лестница у переднего левого угла: с площадки (z 0..-2) шагнул на неё — и спускайся.
+    	-- (прежняя FrontWall во всю высоту и лестница за ней делали шахту запечатанной стеной)
+    	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -2.6), Material = M.Wood, Color = woodC}, m)
     	exitPoint(m, CF(0, -40, -10))
     	return m
     end
-    shaft(S1F, "S1_Shaft", 1)
-    shaft(S2F, "S2_Shaft", 2)
+    shaft(S1F, "S1_Shaft", 1, true) -- входная: открыта на поверхность
+    shaft(S1F, "S1_ShaftB", 1, false) -- такая же, но закрытая (между Сектором 1 и 2)
+    shaft(S2F, "S2_Shaft", 2, false)
     
     -- комнаты 22x22, высота 9
     local function room(parent, name, sector, kind, hasExit)
@@ -1147,22 +1151,15 @@
     do
     	local S = new("Model", {Name = "Map_Surface"}, workspace)
     	local grass = rgb(42, 56, 28)
-    	part(S, "GroundN", V(160, 2, 77), CF(0, -1, -41.5), M.Grass, grass)
-    	part(S, "GroundS", V(160, 2, 77), CF(0, -1, 41.5), M.Grass, grass)
-    	part(S, "GroundW", V(77, 2, 6), CF(-41.5, -1, 0), M.Grass, grass)
-    	part(S, "GroundE", V(77, 2, 6), CF(41.5, -1, 0), M.Grass, grass)
-    	local wall = rgb(60, 44, 30)
-    	-- шахта от -25 до 0, на дне выход в сторону -Z
-    	part(S, "ShaftW", V(1, 24, 8), CF(-3.5, -14, 0), M.Ground, wall)
-    	part(S, "ShaftE", V(1, 24, 8), CF(3.5, -14, 0), M.Ground, wall)
-    	part(S, "ShaftS", V(6, 24, 1), CF(0, -14, 3.5), M.Ground, wall)
-    	part(S, "ShaftN", V(6, 17, 1), CF(0, -10.5, -3.5), M.Ground, wall)
-    	part(S, "BottomW", V(1, 6, 8), CF(-3.5, -22, 0), M.Ground, wall)
-    	part(S, "BottomE", V(1, 6, 8), CF(3.5, -22, 0), M.Ground, wall)
-    	part(S, "BottomS", V(6, 6, 1), CF(0, -22, 3.5), M.Ground, wall)
-    	part(S, "BottomFloor", V(8, 1, 7), CF(0, -25.5, 0.5), M.Mud, rgb(50, 38, 26))
-    	new("TrussPart", {Name = "Ladder", Anchored = true, Size = V(2, 26, 2), CFrame = CF(0, -12, 2), Material = M.Wood, Color = woodC}, S)
-    	part(S, "HatchLid", V(6.4, 0.5, 6.4), CF(-7, 1.6, 0) * ANG(0, 0, -28), M.WoodPlanks, woodC)
+    	-- яма люка точно над шахтой генератора (S1_Shaft в начале координат): x[-4,4], z[-9,0];
+    	-- передняя полоса z[0,-2] закрыта площадкой самой шахты. Своей дублирующей шахты на поверхности НЕТ —
+    	-- раньше две шахты накладывались со сдвигом в 7 стадов и спуск уводил в пустоту.
+    	part(S, "GroundN", V(160, 2, 71), CF(0, -1, -44.5), M.Grass, grass)
+    	part(S, "GroundS", V(160, 2, 80), CF(0, -1, 40), M.Grass, grass)
+    	part(S, "GroundW", V(76, 2, 9), CF(-42, -1, -4.5), M.Grass, grass)
+    	part(S, "GroundE", V(76, 2, 9), CF(42, -1, -4.5), M.Grass, grass)
+    	local hatchLid = part(S, "HatchLid", V(6.4, 0.5, 6.4), CF(0, 0.26, 3.4), M.WoodPlanks, woodC)
+    	prompt(hatchLid, "Спуститься", "Люк в туннели", "HatchDown", 0) -- кнопка: спуск по шахте вниз (или сам по лестнице)
     	for _, x in ipairs({-3.3, 3.3}) do deco(S, "HatchRim", V(0.6, 0.3, 7.2), CF(x, 0.15, 0), M.Wood, woodC) end
     	for i = 1, 4 do
     		marker(S, "Spawn" .. i, CF(-9 + (i - 1) * 6, 0.1, 18))
@@ -2622,15 +2619,8 @@
     end
     
     local function hatchLink()
-    	local surface = workspace:FindFirstChild("Map_Surface")
-    	local hatch = surface and surface:FindFirstChild("HatchLid", true)
-    	if hatch and hatch:IsA("BasePart") then
-    		local cf = hatch.CFrame
-    		local yaw = math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
-    		return CFrame.new(cf.Position.X, 0, cf.Position.Z) * CFrame.Angles(0, yaw, 0)
-    	end
-    	warn("[MapGenerator] Не нашёл HatchLid на Map_Surface — стартую с (-7,0,0)")
-    	return CFrame.new(-7, 0, 0)
+    	-- яма люка на поверхности вырезана точно под шахту в начале координат (x[-4,4], z[-9,0])
+    	return CFrame.new(0, 0, 0)
     end
     
     ---------------------------------------------------------------- СБОРКА ЗАБЕГА
@@ -2712,7 +2702,7 @@
     	if not link then return false end
     	link = expectExit("S1_Gate", link, f1)
     	if not link then return false end
-    	link = expectExit("S1_Shaft", link, f1)
+    	link = expectExit("S1_ShaftB", link, f1) -- закрытая версия (входная S1_Shaft открыта в небо)
     	if not link then return false end
     
     	link = buildSector2(link, f2, state)
@@ -4146,7 +4136,7 @@
     		e.waypoints = nil
     	end
     	e.pathDest = dest
-    	e.nextPathAt = os.clock() + 4
+    	e.nextPathAt = os.clock() + 18 -- путь не пересчитываем по таймеру: только от смены цели/Blocked/застревания
     	e.lastPos = e.root.Position
     	e.lastPosAt = os.clock()
     end
@@ -4349,7 +4339,14 @@
     	end
     	e.lastHealthTick = e.humanoid.Health
     
-    	local target, dist = sense(e)
+    	local target, dist
+    	if e.nextSenseAt and now < e.nextSenseAt then
+    		target, dist = e.sensedTarget, e.sensedDist -- зрение обновляем не чаще 0.3с: рейкасты дорогие
+    	else
+    		target, dist = sense(e)
+    		e.sensedTarget, e.sensedDist = target, dist
+    		e.nextSenseAt = now + 0.3
+    	end
     	if target then
     		local _, troot = aliveChar(target)
     		if troot then
@@ -4555,7 +4552,7 @@
     	end
     
     	-- движение к цели/последней известной точке
-    	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt + 6 then
+    	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt then
     		computePath(e, dest)
     	end
     	if not followPath(e, now) then
@@ -4680,7 +4677,7 @@
     	local runtime = workspace:WaitForChild("Map_Runtime")
     	watchFolder(runtime)
     	while true do
-    		task.wait(4)
+    		task.wait(12)
     		if runtime.Parent then
     			for _, d in ipairs(runtime:GetDescendants()) do
     				if d:IsA("Model") then activate(d) end
@@ -5476,7 +5473,7 @@
     	RustKey_Crowbar = true, Intel_Documents = true, Explosives_C4 = true,
     	RitualNote_1 = true, RitualNote_2 = true, RitualNote_3 = true,
     	SectorValve = true, Blast_Anchor = true, ExtractionRadio = true,
-    	Gate_RustKey = true, BulkheadGate = true,
+    	Gate_RustKey = true, BulkheadGate = true, HatchDown = true,
     }
     
     local function consumeModel(prompt)
@@ -5494,7 +5491,21 @@
     	local part = prompt.Parent
     	if not part or (root.Position - part.Position).Magnitude > prompt.MaxActivationDistance + 4 then return end
     
-    	if itemId == "RustKey_Crowbar" then
+    	if itemId == "HatchDown" then
+    		-- спуск по шахте: переносим к выходу S1_Shaft на дне (лестница рядом — можно и по ней)
+    		local runtime = workspace:FindFirstChild("Map_Runtime")
+    		local s1 = runtime and runtime:FindFirstChild("Sector1")
+    		local shaft = s1 and s1:FindFirstChild("S1_Shaft")
+    		local exitPart = shaft and shaft:FindFirstChild("ExitPoint", true)
+    		if exitPart then
+    			local cf = exitPart.CFrame
+    			root.AssemblyLinearVelocity = Vector3.zero
+    			root.CFrame = CFrame.lookAt(cf.Position + Vector3.new(0, 4, 0), cf.Position + cf.LookVector + Vector3.new(0, 4, 0))
+    			sound("Valve", part.Position)
+    			notify(player, "Ты на дне шахты. Вперёд по туннелю")
+    		end
+    
+    	elseif itemId == "RustKey_Crowbar" then
     		player:SetAttribute("HasRustKey", true)
     		consumeModel(prompt)
     		sound("Pickup", part.Position)
@@ -6292,7 +6303,7 @@
     					end
     				end
     				-- БЛИЗКИЙ ВРАГ: его стон/дыхание слышно позиционно — главный нагнетатель
-    				if nowClock - enemyScanAt > 3 then
+    				if nowClock - enemyScanAt > 8 then
     					enemyScanAt = nowClock
     					refreshEnemyRoots()
     				end
@@ -7213,21 +7224,25 @@
       end
       
       -- переход на ярус ниже (40 studs по лестнице)
-      local function shaft(parent, name, sector)
+      local function shaft(parent, name, sector, openTop)
       	local m, pal = module(parent, name, sector, &quot;Shaft&quot;)
       	block(m, pal, &quot;TopFloor&quot;, -4, 4, -1, 0, 0, -2, true)
-      	block(m, pal, &quot;TopCeiling&quot;, -4, 4, 6, 7, 0, -10)
-      	block(m, pal, &quot;WallL&quot;, -4, -3, -40, 6, 0, -10)
-      	block(m, pal, &quot;WallR&quot;, 3, 4, -40, 6, 0, -10)
-      	block(m, pal, &quot;FrontWall&quot;, -3, 3, -40, -1, -1, -2)
-      	block(m, pal, &quot;BackWall&quot;, -3, 3, -34, 6, -9, -10)
+      	local wallTop = openTop and 0 or 6
+      	if not openTop then block(m, pal, &quot;TopCeiling&quot;, -4, 4, 6, 7, 0, -10) end
+      	-- у входной шахты потолка нет: яма открыта в небо (прежняя плита на y=6 висела над поляной)
+      	block(m, pal, &quot;WallL&quot;, -4, -3, -40, wallTop, 0, -10)
+      	block(m, pal, &quot;WallR&quot;, 3, 4, -40, wallTop, 0, -10)
+      	block(m, pal, &quot;BackWall&quot;, -3, 3, -34, wallTop, -9, -10)
       	block(m, pal, &quot;BottomFloor&quot;, -4, 4, -41, -40, -1, -10, true)
-      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(2, 42, 2), CFrame = CF(0, -19, -3), Material = M.Wood, Color = woodC}, m)
+      	-- лестница у переднего левого угла: с площадки (z 0..-2) шагнул на неё — и спускайся.
+      	-- (прежняя FrontWall во всю высоту и лестница за ней делали шахту запечатанной стеной)
+      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(1.4, 42, 1.6), CFrame = CF(-2.4, -19, -2.6), Material = M.Wood, Color = woodC}, m)
       	exitPoint(m, CF(0, -40, -10))
       	return m
       end
-      shaft(S1F, &quot;S1_Shaft&quot;, 1)
-      shaft(S2F, &quot;S2_Shaft&quot;, 2)
+      shaft(S1F, &quot;S1_Shaft&quot;, 1, true) -- входная: открыта на поверхность
+      shaft(S1F, &quot;S1_ShaftB&quot;, 1, false) -- такая же, но закрытая (между Сектором 1 и 2)
+      shaft(S2F, &quot;S2_Shaft&quot;, 2, false)
       
       -- комнаты 22x22, высота 9
       local function room(parent, name, sector, kind, hasExit)
@@ -7532,22 +7547,15 @@
       do
       	local S = new(&quot;Model&quot;, {Name = &quot;Map_Surface&quot;}, workspace)
       	local grass = rgb(42, 56, 28)
-      	part(S, &quot;GroundN&quot;, V(160, 2, 77), CF(0, -1, -41.5), M.Grass, grass)
-      	part(S, &quot;GroundS&quot;, V(160, 2, 77), CF(0, -1, 41.5), M.Grass, grass)
-      	part(S, &quot;GroundW&quot;, V(77, 2, 6), CF(-41.5, -1, 0), M.Grass, grass)
-      	part(S, &quot;GroundE&quot;, V(77, 2, 6), CF(41.5, -1, 0), M.Grass, grass)
-      	local wall = rgb(60, 44, 30)
-      	-- шахта от -25 до 0, на дне выход в сторону -Z
-      	part(S, &quot;ShaftW&quot;, V(1, 24, 8), CF(-3.5, -14, 0), M.Ground, wall)
-      	part(S, &quot;ShaftE&quot;, V(1, 24, 8), CF(3.5, -14, 0), M.Ground, wall)
-      	part(S, &quot;ShaftS&quot;, V(6, 24, 1), CF(0, -14, 3.5), M.Ground, wall)
-      	part(S, &quot;ShaftN&quot;, V(6, 17, 1), CF(0, -10.5, -3.5), M.Ground, wall)
-      	part(S, &quot;BottomW&quot;, V(1, 6, 8), CF(-3.5, -22, 0), M.Ground, wall)
-      	part(S, &quot;BottomE&quot;, V(1, 6, 8), CF(3.5, -22, 0), M.Ground, wall)
-      	part(S, &quot;BottomS&quot;, V(6, 6, 1), CF(0, -22, 3.5), M.Ground, wall)
-      	part(S, &quot;BottomFloor&quot;, V(8, 1, 7), CF(0, -25.5, 0.5), M.Mud, rgb(50, 38, 26))
-      	new(&quot;TrussPart&quot;, {Name = &quot;Ladder&quot;, Anchored = true, Size = V(2, 26, 2), CFrame = CF(0, -12, 2), Material = M.Wood, Color = woodC}, S)
-      	part(S, &quot;HatchLid&quot;, V(6.4, 0.5, 6.4), CF(-7, 1.6, 0) * ANG(0, 0, -28), M.WoodPlanks, woodC)
+      	-- яма люка точно над шахтой генератора (S1_Shaft в начале координат): x[-4,4], z[-9,0];
+      	-- передняя полоса z[0,-2] закрыта площадкой самой шахты. Своей дублирующей шахты на поверхности НЕТ —
+      	-- раньше две шахты накладывались со сдвигом в 7 стадов и спуск уводил в пустоту.
+      	part(S, &quot;GroundN&quot;, V(160, 2, 71), CF(0, -1, -44.5), M.Grass, grass)
+      	part(S, &quot;GroundS&quot;, V(160, 2, 80), CF(0, -1, 40), M.Grass, grass)
+      	part(S, &quot;GroundW&quot;, V(76, 2, 9), CF(-42, -1, -4.5), M.Grass, grass)
+      	part(S, &quot;GroundE&quot;, V(76, 2, 9), CF(42, -1, -4.5), M.Grass, grass)
+      	local hatchLid = part(S, &quot;HatchLid&quot;, V(6.4, 0.5, 6.4), CF(0, 0.26, 3.4), M.WoodPlanks, woodC)
+      	prompt(hatchLid, &quot;Спуститься&quot;, &quot;Люк в туннели&quot;, &quot;HatchDown&quot;, 0) -- кнопка: спуск по шахте вниз (или сам по лестнице)
       	for _, x in ipairs({-3.3, 3.3}) do deco(S, &quot;HatchRim&quot;, V(0.6, 0.3, 7.2), CF(x, 0.15, 0), M.Wood, woodC) end
       	for i = 1, 4 do
       		marker(S, &quot;Spawn&quot; .. i, CF(-9 + (i - 1) * 6, 0.1, 18))

@@ -414,15 +414,8 @@ local function expectExit(name, link, folder)
 end
 
 local function hatchLink()
-	local surface = workspace:FindFirstChild("Map_Surface")
-	local hatch = surface and surface:FindFirstChild("HatchLid", true)
-	if hatch and hatch:IsA("BasePart") then
-		local cf = hatch.CFrame
-		local yaw = math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
-		return CFrame.new(cf.Position.X, 0, cf.Position.Z) * CFrame.Angles(0, yaw, 0)
-	end
-	warn("[MapGenerator] Не нашёл HatchLid на Map_Surface — стартую с (-7,0,0)")
-	return CFrame.new(-7, 0, 0)
+	-- яма люка на поверхности вырезана точно под шахту в начале координат (x[-4,4], z[-9,0])
+	return CFrame.new(0, 0, 0)
 end
 
 ---------------------------------------------------------------- СБОРКА ЗАБЕГА
@@ -504,7 +497,7 @@ local function buildSectors(seed)
 	if not link then return false end
 	link = expectExit("S1_Gate", link, f1)
 	if not link then return false end
-	link = expectExit("S1_Shaft", link, f1)
+	link = expectExit("S1_ShaftB", link, f1) -- закрытая версия (входная S1_Shaft открыта в небо)
 	if not link then return false end
 
 	link = buildSector2(link, f2, state)
