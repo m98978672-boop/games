@@ -29,6 +29,10 @@ local lastShake = CFrame.identity
 local lastLook = nil
 local swayX, swayY = 0, 0
 local rigs = {} -- [character] = {alpha, phase, posed}
+local stamina, exhausted = 100, false
+local sprintAttrState = false
+local prevVy, landDip = 0, 0
+local dustTimer = 0
 
 ---------------------------------------------------------------- СОСТОЯНИЕ
 local function isDeployed()
@@ -196,10 +200,19 @@ RunService.PreSimulation:Connect(function(dt)
 
 		-- рука с оружием/мелом следует за взглядом
 		local tool = character:FindFirstChildOfClass("Tool")
-		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5
-		if not (aiming or rig.alpha > 0 or rig.posed) then continue end
+		local healingSelf = isLocal and player:GetAttribute("HealingSelf") == true
+		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5 and not healingSelf
+		if not (aiming or healingSelf or rig.alpha > 0 or rig.posed) then continue end
 		local motors = getMotors(character)
-		if aiming then
+		if healingSelf then
+			-- перевязка: правая рука елозит бинтом у груди, левая держит повязку
+			local wag = math.sin(os.clock() * 7)
+			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
+			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(55) + wag * 0.22, 0, 0.35 + wag * 0.1)) end
+			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(50), 0, -0.3)) end
+			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-35), 0, 0)) end
+		elseif aiming then
 			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
 			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
 			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
@@ -259,7 +272,8 @@ applyCameraMode()
 
 ---------------------------------------------------------------- ОКРУЖЕНИЕ (локально)
 local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-local surface = {Ambient = Lighting.Ambient, Outdoor = Lighting.OutdoorAmbient, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd}
+local surface = {Ambient = Lighting.Ambient, Outdoor = Lighting.OutdoorAmbient, FogColor = Lighting.FogColor, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd}
+local envTarget = {Ambient = surface.Ambient, Outdoor = surface.Outdoor, FogColor = surface.FogColor, FogStart = surface.FogStart, FogEnd = surface.FogEnd}
 local wasUnderground = false
 local function updateEnvironment()
 	local underground = workspace.CurrentCamera.CFrame.Position.Y < GameConfig.TunnelDepth
@@ -267,18 +281,29 @@ local function updateEnvironment()
 	wasUnderground = underground
 	if underground then
 		if atmosphere then atmosphere.Parent = nil end -- с Atmosphere свойства FogEnd не действуют
-		Lighting.Ambient = Color3.fromRGB(3, 3, 3)
-		Lighting.OutdoorAmbient = Color3.new(0, 0, 0)
-		Lighting.FogColor = Color3.new(0, 0, 0)
-		Lighting.FogStart = GameConfig.TunnelFogStart
-		Lighting.FogEnd = GameConfig.TunnelFogEnd
+		envTarget.Ambient = Color3.fromRGB(3, 3, 3)
+		envTarget.Outdoor = Color3.new(0, 0, 0)
+		envTarget.FogColor = Color3.new(0, 0, 0)
+		envTarget.FogStart = GameConfig.TunnelFogStart
+		envTarget.FogEnd = GameConfig.TunnelFogEnd
 	else
 		if atmosphere then atmosphere.Parent = Lighting end
-		Lighting.Ambient = surface.Ambient
-		Lighting.OutdoorAmbient = surface.Outdoor
-		Lighting.FogStart = surface.FogStart
-		Lighting.FogEnd = surface.FogEnd
+		envTarget.Ambient = surface.Ambient
+		envTarget.Outdoor = surface.Outdoor
+		envTarget.FogColor = surface.FogColor
+		envTarget.FogStart = surface.FogStart
+		envTarget.FogEnd = surface.FogEnd
 	end
+end
+
+-- туман и свет плавно перетекают при спуске/подъёме, а не щёлкают
+local function applyEnvironment(dt)
+	local k = math.min(1, dt * 2.5)
+	Lighting.FogStart += (envTarget.FogStart - Lighting.FogStart) * k
+	Lighting.FogEnd += (envTarget.FogEnd - Lighting.FogEnd) * k
+	Lighting.Ambient = Lighting.Ambient:Lerp(envTarget.Ambient, k)
+	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(envTarget.Outdoor, k)
+	Lighting.FogColor = Lighting.FogColor:Lerp(envTarget.FogColor, k)
 end
 
 ---------------------------------------------------------------- КАДР
@@ -304,6 +329,28 @@ local function updateTransparency(character)
 	end
 end
 
+-- локальная пыль при ползке: эмиттер следует за камерой, частицы остаются в мире
+local dustPart, dustEmitter
+local function ensureDust()
+	if dustPart and dustPart.Parent then return end
+	dustPart = Instance.new("Part")
+	dustPart.Name = "CrawlDust"
+	dustPart.Anchored, dustPart.CanCollide, dustPart.CanTouch, dustPart.CanQuery = true, false, false, false
+	dustPart.Transparency = 1
+	dustPart.Size = Vector3.one * 0.2
+	dustPart.Parent = workspace.CurrentCamera
+	dustEmitter = Instance.new("ParticleEmitter")
+	dustEmitter.Color = ColorSequence.new(Color3.fromRGB(150, 135, 110))
+	dustEmitter.Size = NumberSequence.new(0.5, 1.8)
+	dustEmitter.Transparency = NumberSequence.new(0.75, 1)
+	dustEmitter.Lifetime = NumberRange.new(0.7, 1.4)
+	dustEmitter.Speed = NumberRange.new(0.3, 0.9)
+	dustEmitter.SpreadAngle = Vector2.new(70, 70)
+	dustEmitter.Rate = 0
+	dustEmitter.LightInfluence = 0
+	dustEmitter.Parent = dustPart
+end
+
 -- убираем тряску прошлого кадра, чтобы она не накапливалась
 RunService:BindToRenderStep("HorrorUndoShake", Enum.RenderPriority.Camera.Value - 1, function()
 	local camera = workspace.CurrentCamera
@@ -319,6 +366,7 @@ RunService:BindToRenderStep("HorrorFirstPerson", Enum.RenderPriority.Camera.Valu
 	local open = overlayOpen()
 	local character, humanoid, root = getCharacter()
 	updateEnvironment()
+	applyEnvironment(dt)
 
 	local crosshair = hud:FindFirstChild("Crosshair")
 	if crosshair then crosshair.Visible = deployed and not open and character ~= nil end
@@ -344,20 +392,53 @@ RunService:BindToRenderStep("HorrorFirstPerson", Enum.RenderPriority.Camera.Valu
 	updateTransparency(character)
 
 	local multiplier = player:GetAttribute("SpeedMultiplier") or 1
-	humanoid.WalkSpeed = (wantCrawl and GameConfig.CrawlSpeed or GameConfig.WalkSpeed) * multiplier
-
 	local velocity = root.AssemblyLinearVelocity
 	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 	local moving = speed > 1 and humanoid.FloorMaterial ~= Enum.Material.Air
+
+	-- спринт на Shift со стаминой; бег слышат враги (EquipmentSystem шлёт NoiseEvent)
+	local sprinting = false
+	if not wantCrawl and (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)) then
+		if moving and stamina > 0 and not exhausted then sprinting = true end
+	end
+	if sprinting then
+		stamina = math.max(0, stamina - dt * 20)
+		if stamina <= 0 then exhausted = true end
+	else
+		stamina = math.min(100, stamina + dt * 14)
+		if stamina > 25 then exhausted = false end
+	end
+	if sprinting ~= sprintAttrState then
+		sprintAttrState = sprinting
+		player:SetAttribute("Sprinting", sprinting)
+	end
+	humanoid.WalkSpeed = (wantCrawl and GameConfig.CrawlSpeed or GameConfig.WalkSpeed * (sprinting and 1.55 or 1)) * multiplier
 	bobWeight += ((moving and 1 or 0) - bobWeight) * math.min(1, dt * 8)
 	bobTime += dt * math.max(speed, 0) * 0.75
-	local amplitude = (wantCrawl and 0.09 or 0.12) * bobWeight
-	local bob = Vector3.new(math.cos(bobTime) * amplitude * 0.6, -math.abs(math.sin(bobTime)) * amplitude, 0)
+	-- приземление после падения: короткое проседание камеры
+	if humanoid.FloorMaterial ~= Enum.Material.Air and prevVy < -26 and velocity.Y > -4 then
+		landDip = math.min(0.45, -prevVy * 0.008)
+	end
+	prevVy = velocity.Y
+	landDip = math.max(0, landDip - dt * 1.8)
+
+	local amplitude = (wantCrawl and 0.09 or 0.12) * bobWeight * (sprinting and 1.5 or 1)
+	local bob = Vector3.new(math.cos(bobTime) * amplitude * 0.6, -math.abs(math.sin(bobTime)) * amplitude - landDip, 0)
 
 	local rig = rigs[character]
 	local alpha = rig and rig.alpha or 0
 	local target = Vector3.new(0, GameConfig.CrawlCameraOffsetY * alpha, GameConfig.CameraForward) + bob
 	humanoid.CameraOffset = humanoid.CameraOffset:Lerp(target, math.min(1, dt * 14))
+
+	ensureDust()
+	dustPart.CFrame = camera.CFrame * CFrame.new(0, -1.1, 0.6)
+	dustTimer += dt
+	if dustTimer > 0.14 then
+		dustTimer = 0
+		if wantCrawl and moving and camera.CFrame.Position.Y < GameConfig.TunnelDepth then
+			dustEmitter:Emit(2)
+		end
+	end
 
 	if camera.CameraType ~= Enum.CameraType.Scriptable then
 		local look = camera.CFrame.LookVector

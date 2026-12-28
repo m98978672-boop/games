@@ -163,6 +163,7 @@ local function onPlayer(player)
 		-- смерть или респаун возвращает в лагерь
 		player:SetAttribute("Deployed", false)
 		player:SetAttribute("FlashOn", false)
+		player:SetAttribute("HealingSelf", false)
 	end)
 end
 Players.PlayerAdded:Connect(onPlayer)
@@ -257,12 +258,34 @@ Remotes.FlashlightToggle.OnServerEvent:Connect(function(player)
 end)
 
 local tick = 0
+local stepNoisePos, stepNoiseAt = {}, {}
 RunService.Heartbeat:Connect(function(dt)
 	tick += dt
 	if tick < 0.25 then return end
 	local elapsed = tick
 	tick = 0
 	for _, player in ipairs(Players:GetPlayers()) do
+		-- враги слышат шаги: бег громче ходьбы, ползком — почти бесшумно
+		if deployed(player) then
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local lastPos = stepNoisePos[player]
+				stepNoisePos[player] = root.Position
+				if lastPos and os.clock() >= (stepNoiseAt[player] or 0) then
+					local speed = (root.Position - lastPos).Magnitude / elapsed
+					local radius = 0
+					if player:GetAttribute("Sprinting") == true and speed > 13 then
+						radius = 42
+					elseif speed > 2 and player.Character:GetAttribute("Crawling") ~= true then
+						radius = 16
+					end
+					if radius > 0 then
+						stepNoiseAt[player] = os.clock() + 0.9
+						Bindables.NoiseEvent:Fire(root.Position, radius)
+					end
+				end
+			end
+		end
 		if deployed(player) and player:GetAttribute("FlashOn") then
 			local battery = math.max(0, (player:GetAttribute("Battery") or 0) - elapsed * 100 / GameConfig.BatterySeconds)
 			player:SetAttribute("Battery", battery)
@@ -363,10 +386,12 @@ Remotes.Heal.OnServerEvent:Connect(function(player)
 	end
 	healing[player] = true
 	local duration = player:GetAttribute("Role") == 2 and GameConfig.MedicSelfHealTime or GameConfig.SelfHealTime
+	player:SetAttribute("HealingSelf", true) -- клиент анимирует руку с бинтом
 	notify(player, "Перевязываешься... не двигайся")
 	local start = root.Position
 	task.delay(duration, function()
 		healing[player] = nil
+		if player.Parent then player:SetAttribute("HealingSelf", false) end
 		local _, _, now = alive(player)
 		if now == root and (now.Position - start).Magnitude < 3 then
 			heal(player, player)

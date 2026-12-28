@@ -129,9 +129,68 @@ local function notifySquad(text)
 end
 local function sound(name, position) PlaySoundRemote:FireAllClients(name, position) end
 
+local function burstFX(position, color, count, size)
+	local part = Instance.new("Part")
+	part.Name = "FXBurst"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Transparency = 1
+	part.Size = Vector3.one * 0.2
+	part.Position = position
+	part.Parent = workspace
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color)
+	emitter.Size = NumberSequence.new(size or 0.8, (size or 0.8) * 3)
+	emitter.Transparency = NumberSequence.new(0.5, 1)
+	emitter.Lifetime = NumberRange.new(0.6, 1.4)
+	emitter.Speed = NumberRange.new(1, 5)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightInfluence = 0
+	emitter.Parent = part
+	emitter:Emit(count or 12)
+	task.delay(2.5, function() if part.Parent then part:Destroy() end end)
+end
+
+local function blastFX(position)
+	burstFX(position, Color3.fromRGB(210, 160, 100), 22, 1.2)
+	burstFX(position, Color3.fromRGB(70, 65, 60), 18, 1.8)
+	local ball = Instance.new("Part")
+	ball.Shape = Enum.PartType.Ball
+	ball.Name = "BlastBall"
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanTouch = false
+	ball.CanQuery = false
+	ball.CastShadow = false
+	ball.Material = Enum.Material.Neon
+	ball.Color = Color3.fromRGB(255, 170, 80)
+	ball.Transparency = 0.35
+	ball.Size = Vector3.one * 2
+	ball.Position = position
+	ball.Parent = workspace
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 175, 90)
+	light.Range = 34
+	light.Brightness = 6
+	light.Parent = ball
+	TweenService:Create(ball, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{Size = Vector3.one * 13, Transparency = 1}):Play()
+	task.delay(0.5, function() if ball.Parent then ball:Destroy() end end)
+end
+
+
 local function fireEnding(player, id)
 	if not player or ended[player] then return end
 	ended[player] = true
+	local rootPart = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local rootPos = rootPart and rootPart.Position or nil
+	if id == 3 or id == 5 then
+		PlaySoundRemote:FireClient(player, "JumpscareSting", rootPos)
+	elseif id == 1 then
+		PlaySoundRemote:FireClient(player, "HeliFar", rootPos)
+	end
 	unlockEnding(id)
 	ShowEndingRemote:FireClient(player, id, TITLES[id], TEXTS[id])
 	if id == 5 then
@@ -144,6 +203,9 @@ local function resetRunState()
 	valvesTurned = 0
 	radioCalled = false
 	blastActive = false
+	workspace:SetAttribute("ValvesTurned", 0)
+	workspace:SetAttribute("RadioCalled", false)
+	workspace:SetAttribute("BlastEndsAt", 0)
 	ended = {}
 	exitCooldown = {}
 	runWasAlive = false
@@ -184,6 +246,7 @@ end
 ---------------------------------------------------------------- ВЗРЫВ C4 (концовка 2)
 local function startBlast(anchorPos)
 	blastActive = true
+	workspace:SetAttribute("BlastEndsAt", workspace:GetServerTimeNow() + 45)
 	notifySquad("C4 заложена! 45 секунд — БЕГИТЕ К ВЫХОДУ!")
 	sound("Trap_FalseCollapse", anchorPos)
 	NoiseEvent:Fire(anchorPos, 140, "Big")
@@ -206,7 +269,9 @@ local function startBlast(anchorPos)
 	task.delay(45, function()
 		if not blastActive then return end
 		blastActive = false
+		workspace:SetAttribute("BlastEndsAt", 0)
 		sound("GrenadeBlast", anchorPos)
+		blastFX(anchorPos)
 		NoiseEvent:Fire(anchorPos, 160, "Big")
 		for _, p in ipairs(deployedPlayers()) do
 			if not ended[p] then
@@ -280,6 +345,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		if model then model:SetAttribute("Turned", true) end
 		prompt.Enabled = false
 		valvesTurned += 1
+		workspace:SetAttribute("ValvesTurned", valvesTurned)
 		-- крутим колесо вентиля, если оно найдено в модели
 		local wheel = model and model:FindFirstChild("Wheel", true)
 		if wheel and wheel:IsA("BasePart") then
@@ -333,6 +399,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 		end
 		if player:GetAttribute("HasIntel") == true then
 			radioCalled = true
+			workspace:SetAttribute("RadioCalled", true)
 			sound("HeliFar", part.Position)
 			notifySquad("Рация: вертолёт вылетел! ВСЕ — в зону посадки на поляне!")
 		else
@@ -342,6 +409,7 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
 			end
 			if anyIntel then
 				radioCalled = true
+			workspace:SetAttribute("RadioCalled", true)
 				sound("HeliFar", part.Position)
 				notifySquad("Рация: вертолёт вылетел! ВСЕ — в зону посадки на поляне!")
 			else

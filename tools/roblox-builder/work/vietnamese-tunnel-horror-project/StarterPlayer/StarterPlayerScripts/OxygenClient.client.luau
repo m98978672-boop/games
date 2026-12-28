@@ -13,8 +13,20 @@ gui.DisplayOrder = 90
 gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
+-- синяя вуаль под водой на весь экран
+local tint = Instance.new("Frame")
+tint.Name = "UnderwaterTint"
+tint.Size = UDim2.fromScale(1, 1)
+tint.BackgroundColor3 = Color3.fromRGB(6, 18, 30)
+tint.BackgroundTransparency = 0.62
+tint.BorderSizePixel = 0
+tint.ZIndex = 1
+tint.Visible = false
+tint.Parent = gui
+
 local bar = Instance.new("Frame")
 bar.Name = "Bar"
+bar.ZIndex = 3
 bar.AnchorPoint = Vector2.new(0.5, 1)
 bar.Position = UDim2.new(0.5, 0, 1, -16)
 bar.Size = UDim2.fromOffset(260, 16)
@@ -32,6 +44,7 @@ fill.Parent = bar
 
 local label = Instance.new("TextLabel")
 label.Name = "Caption"
+label.ZIndex = 3
 label.AnchorPoint = Vector2.new(0.5, 1)
 label.Position = UDim2.new(0.5, 0, 1, -36)
 label.Size = UDim2.fromOffset(260, 16)
@@ -57,6 +70,12 @@ task.spawn(function()
 		if visible then
 			fill.Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1)
 			fill.BackgroundColor3 = value < 30 and LOW_COLOR or OK_COLOR
+			-- при нехватке воздуха вуаль пульсирует темнее
+			bar.BackgroundTransparency = value < 30 and 0.05 + math.abs(math.sin(os.clock() * 4)) * 0.2 or 0.15
+		end
+		tint.Visible = underwater
+		if underwater then
+			tint.BackgroundTransparency = value < 30 and 0.45 or 0.62
 		end
 	end
 end)

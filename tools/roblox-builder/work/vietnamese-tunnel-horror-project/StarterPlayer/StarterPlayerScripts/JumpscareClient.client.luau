@@ -10,6 +10,7 @@ local Debris = game:GetService("Debris")
 
 local player = Players.LocalPlayer
 local CameraFX = require(ReplicatedStorage:WaitForChild("CameraFX"))
+local AudioManager = require(ReplicatedStorage:WaitForChild("AudioManager"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local JumpscareRemote = Remotes:WaitForChild("Jumpscare")
 
@@ -86,7 +87,8 @@ JumpscareRemote.OnClientEvent:Connect(function(mode, arg)
 	if mode == "MonsterCapture" then
 		-- Монстр уже перед камерой (сервер прислал JumpscareCamAnchor): удар тряской и тьмой
 		flash(Color3.fromRGB(0, 0, 0), 0.55, 0.7)
-		CameraFX.Shake(1.3, 0.9)
+		CameraFX.Shake(1.8, 1.2)
+		AudioManager.Play("JumpscareSting")
 	elseif mode == "Hallucination" then
 		if typeof(arg) == "CFrame" then
 			ghostAt(arg)
@@ -102,6 +104,7 @@ JumpscareRemote.OnClientEvent:Connect(function(mode, arg)
 	elseif mode == "Trap" then
 		flash(Color3.fromRGB(120, 10, 10), 0.5, 0.55)
 		CameraFX.Shake(0.9, 0.5)
+		AudioManager.Play("JumpscareSting")
 	end
 end)
 

@@ -29,6 +29,7 @@ return {
 	Pickup = s(CLICK, 0.7, 0.8),
 	Bandage = s(B .. "action_get_up.mp3", 0.7, 0.7),
 	Valve = s(B .. "swordlunge.wav", 1, 0.25, false, 200),
+	RadioStatic = s(PING, 0.45, 3.2, false, 60),
 	-- ловушки
 	Trap_PunjiPit = s(SNAP, 1, 0.6),
 	Trap_BambooWhip = s(SWING, 1, 0.8),
@@ -45,10 +46,14 @@ return {
 	VietcongDeath = s(GROAN, 0.8, 0.9),
 	MonsterRumble = s(FALL, 1, 0.18, true, 250),
 	MonsterRoar = s(GROAN, 1, 0.35, false, 250),
+	MonsterStep = s(THUD, 0.85, 0.45, false, 170),
+	MonsterBreath = s(GROAN, 0.55, 0.32, true, 70),
+	ScoutSwing = s(SWING, 0.65, 1.35, false, 70),
 	Jumpscare = s(GROAN, 1, 0.55),
+	JumpscareSting = s(GROAN, 1, 2.4, false, 140),
 	Whisper = s(FALL, 0.25, 0.4),
 	Bubbles = s(SWIM, 0.4, 0.6, true),
-	Heartbeat = s(THUD, 0.7, 0.5),
+	Heartbeat = s(THUD, 0.7, 0.5, true),
 	-- окружение
 	Crickets = s(PING, 0.04, 2.6),
 	HeliFar = s(FALL, 0.18, 0.3, true),

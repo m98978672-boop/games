@@ -338,6 +338,7 @@
     		-- смерть или респаун возвращает в лагерь
     		player:SetAttribute("Deployed", false)
     		player:SetAttribute("FlashOn", false)
+    		player:SetAttribute("HealingSelf", false)
     	end)
     end
     Players.PlayerAdded:Connect(onPlayer)
@@ -432,12 +433,34 @@
     end)
     
     local tick = 0
+    local stepNoisePos, stepNoiseAt = {}, {}
     RunService.Heartbeat:Connect(function(dt)
     	tick += dt
     	if tick < 0.25 then return end
     	local elapsed = tick
     	tick = 0
     	for _, player in ipairs(Players:GetPlayers()) do
+    		-- враги слышат шаги: бег громче ходьбы, ползком — почти бесшумно
+    		if deployed(player) then
+    			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    			if root then
+    				local lastPos = stepNoisePos[player]
+    				stepNoisePos[player] = root.Position
+    				if lastPos and os.clock() >= (stepNoiseAt[player] or 0) then
+    					local speed = (root.Position - lastPos).Magnitude / elapsed
+    					local radius = 0
+    					if player:GetAttribute("Sprinting") == true and speed > 13 then
+    						radius = 42
+    					elseif speed > 2 and player.Character:GetAttribute("Crawling") ~= true then
+    						radius = 16
+    					end
+    					if radius > 0 then
+    						stepNoiseAt[player] = os.clock() + 0.9
+    						Bindables.NoiseEvent:Fire(root.Position, radius)
+    					end
+    				end
+    			end
+    		end
     		if deployed(player) and player:GetAttribute("FlashOn") then
     			local battery = math.max(0, (player:GetAttribute("Battery") or 0) - elapsed * 100 / GameConfig.BatterySeconds)
     			player:SetAttribute("Battery", battery)
@@ -538,10 +561,12 @@
     	end
     	healing[player] = true
     	local duration = player:GetAttribute("Role") == 2 and GameConfig.MedicSelfHealTime or GameConfig.SelfHealTime
+    	player:SetAttribute("HealingSelf", true) -- клиент анимирует руку с бинтом
     	notify(player, "Перевязываешься... не двигайся")
     	local start = root.Position
     	task.delay(duration, function()
     		healing[player] = nil
+    		if player.Parent then player:SetAttribute("HealingSelf", false) end
     		local _, _, now = alive(player)
     		if now == root and (now.Position - start).Magnitude < 3 then
     			heal(player, player)
@@ -1267,6 +1292,58 @@
     	CameraShakeRemote:FireClient(p, intensity, duration)
     end
     
+    local function burstFX(position, color, count, size)
+    	local part = Instance.new("Part")
+    	part.Name = "FXBurst"
+    	part.Anchored = true
+    	part.CanCollide = false
+    	part.CanTouch = false
+    	part.CanQuery = false
+    	part.Transparency = 1
+    	part.Size = Vector3.one * 0.2
+    	part.Position = position
+    	part.Parent = workspace
+    	local emitter = Instance.new("ParticleEmitter")
+    	emitter.Color = ColorSequence.new(color)
+    	emitter.Size = NumberSequence.new(size or 0.8, (size or 0.8) * 3)
+    	emitter.Transparency = NumberSequence.new(0.5, 1)
+    	emitter.Lifetime = NumberRange.new(0.6, 1.4)
+    	emitter.Speed = NumberRange.new(1, 5)
+    	emitter.SpreadAngle = Vector2.new(180, 180)
+    	emitter.LightInfluence = 0
+    	emitter.Parent = part
+    	emitter:Emit(count or 12)
+    	task.delay(2.5, function() if part.Parent then part:Destroy() end end)
+    end
+    
+    local function blastFX(position)
+    	burstFX(position, Color3.fromRGB(210, 160, 100), 22, 1.2)
+    	burstFX(position, Color3.fromRGB(70, 65, 60), 18, 1.8)
+    	local ball = Instance.new("Part")
+    	ball.Shape = Enum.PartType.Ball
+    	ball.Name = "BlastBall"
+    	ball.Anchored = true
+    	ball.CanCollide = false
+    	ball.CanTouch = false
+    	ball.CanQuery = false
+    	ball.CastShadow = false
+    	ball.Material = Enum.Material.Neon
+    	ball.Color = Color3.fromRGB(255, 170, 80)
+    	ball.Transparency = 0.35
+    	ball.Size = Vector3.one * 2
+    	ball.Position = position
+    	ball.Parent = workspace
+    	local light = Instance.new("PointLight")
+    	light.Color = Color3.fromRGB(255, 175, 90)
+    	light.Range = 34
+    	light.Brightness = 6
+    	light.Parent = ball
+    	TweenService:Create(ball, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    		{Size = Vector3.one * 13, Transparency = 1}):Play()
+    	task.delay(0.5, function() if ball.Parent then ball:Destroy() end end)
+    end
+    
+    
     local function characterOf(player)
     	local ch = player and player.Character
     	if not ch then return nil, nil end
@@ -1390,6 +1467,7 @@
     		damage(player, 30)
     		setBleeding(player, 25)
     		sound("Trap_PunjiPit", trigger.Position)
+    		burstFX(trigger.Position + Vector3.new(0, 1, 0), Color3.fromRGB(120, 25, 20), 10, 0.5)
     		shake(player, 0.8, 0.5)
     		notify(player, "КОЛЬЯ! Кровотечение — перевяжись и выбирайся [E]")
     		NoiseEvent:Fire(root.Position, 50)
@@ -1468,6 +1546,7 @@
     				task.wait(0.24)
     			end
     			sound("GrenadeBlast", pos)
+    			blastFX(pos)
     			NoiseEvent:Fire(pos, 130, "Big")
     			for _, p in ipairs(Players:GetPlayers()) do
     				if p:GetAttribute("Deployed") then
@@ -1547,6 +1626,7 @@
     		trigger.CanTouch = false
     		local pos = trigger.Position
     		sound("Trap_FalseCollapse", pos)
+    		burstFX(pos + Vector3.new(0, 3, 0), Color3.fromRGB(120, 100, 70), 24, 1.6)
     		NoiseEvent:Fire(pos, 110, "Big")
     		for _, p in ipairs(Players:GetPlayers()) do
     			if p:GetAttribute("Deployed") then
@@ -1947,6 +2027,35 @@
     	end
     end)
     
+    -- фонарь долго выключен под землёй: тьма начинает подсовывать силуэты
+    local flashOffSince = {}
+    task.spawn(function()
+    	while true do
+    		task.wait(2)
+    		for _, p in ipairs(Players:GetPlayers()) do
+    			if not p:GetAttribute("Deployed") then
+    				flashOffSince[p] = nil
+    				continue
+    			end
+    			local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+    			local underground = root and root.Position.Y < GameConfig.TunnelDepth
+    			if underground and p:GetAttribute("FlashOn") ~= true then
+    				if not flashOffSince[p] then flashOffSince[p] = os.clock() end
+    				if os.clock() - flashOffSince[p] > 150 and os.clock() >= (screamerCd[p] or 0) then
+    					flashOffSince[p] = os.clock()
+    					screamerCd[p] = os.clock() + 90
+    					local pos = root.Position + root.LookVector * 12 + Vector3.new(0, 1, 0)
+    					JumpscareRemote:FireClient(p, "Hallucination", CFrame.new(pos, root.Position))
+    					PlaySoundRemote:FireClient(p, "Whisper", pos)
+    					CameraShakeRemote:FireClient(p, 0.4, 0.7)
+    				end
+    			else
+    				flashOffSince[p] = nil
+    			end
+    		end
+    	end
+    end)
+    
     print("[JumpscareSystem] Готов: ScreamerPoint/подводные силуэты/шёпоты активны")
     ]]></ProtectedString>
       </Properties>
@@ -1966,6 +2075,8 @@
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local ServerStorage = game:GetService("ServerStorage")
     local PathfindingService = game:GetService("PathfindingService")
+    local RunService = game:GetService("RunService")
+    local TweenService = game:GetService("TweenService")
     
     local Remotes = ReplicatedStorage:WaitForChild("Remotes")
     local Bindables = ServerStorage:WaitForChild("Bindables")
@@ -2002,6 +2113,79 @@
     	return hum, root, ch
     end
     
+    local function collectMotors(model)
+    	local m = {}
+    	for _, d in ipairs(model:GetDescendants()) do
+    		if d:IsA("Motor6D") then m[d.Name] = d end
+    	end
+    	return m
+    end
+    
+    local function burstFX(position, color, count, size)
+    	local part = Instance.new("Part")
+    	part.Name = "FXBurst"
+    	part.Anchored = true
+    	part.CanCollide = false
+    	part.CanTouch = false
+    	part.CanQuery = false
+    	part.Transparency = 1
+    	part.Size = Vector3.one * 0.2
+    	part.Position = position
+    	part.Parent = workspace
+    	local emitter = Instance.new("ParticleEmitter")
+    	emitter.Color = ColorSequence.new(color)
+    	emitter.Size = NumberSequence.new(size or 0.8, (size or 0.8) * 3)
+    	emitter.Transparency = NumberSequence.new(0.5, 1)
+    	emitter.Lifetime = NumberRange.new(0.5, 1.1)
+    	emitter.Speed = NumberRange.new(1, 4)
+    	emitter.SpreadAngle = Vector2.new(180, 180)
+    	emitter.LightInfluence = 0
+    	emitter.Parent = part
+    	emitter:Emit(count or 10)
+    	task.delay(2, function() if part.Parent then part:Destroy() end end)
+    end
+    
+    local function muzzleFX(position)
+    	burstFX(position, Color3.fromRGB(225, 185, 115), 3, 0.3)
+    	local part = Instance.new("Part")
+    	part.Name = "MuzzleFlash"
+    	part.Anchored = true
+    	part.CanCollide = false
+    	part.CanTouch = false
+    	part.CanQuery = false
+    	part.Transparency = 1
+    	part.Size = Vector3.one * 0.2
+    	part.Position = position
+    	part.Parent = workspace
+    	local light = Instance.new("PointLight")
+    	light.Color = Color3.fromRGB(255, 185, 95)
+    	light.Range = 16
+    	light.Brightness = 4
+    	light.Parent = part
+    	task.delay(0.08, function() if part.Parent then part:Destroy() end end)
+    end
+    
+    local function tracerFX(fromPos, toPos)
+    	local delta = toPos - fromPos
+    	local len = delta.Magnitude
+    	if len < 2 then return end
+    	local part = Instance.new("Part")
+    	part.Name = "Tracer"
+    	part.Anchored = true
+    	part.CanCollide = false
+    	part.CanTouch = false
+    	part.CanQuery = false
+    	part.CastShadow = false
+    	part.Material = Enum.Material.Neon
+    	part.Color = Color3.fromRGB(255, 190, 100)
+    	part.Transparency = 0.3
+    	part.Size = Vector3.new(0.09, 0.09, len)
+    	part.CFrame = CFrame.lookAt((fromPos + toPos) / 2, toPos)
+    	part.Parent = workspace
+    	TweenService:Create(part, TweenInfo.new(0.09), {Transparency = 1}):Play()
+    	task.delay(0.11, function() if part.Parent then part:Destroy() end end)
+    end
+    
     local function hasLOS(e, targetPlayer, targetRoot, targetChar)
     	local eHead = e.head and e.head.Position or e.root.Position
     	local tHead = targetChar:FindFirstChild("Head")
@@ -2026,6 +2210,7 @@
     					if e.kind ~= "Monster" then
     						if ch:GetAttribute("Crawling") == true then sight *= 0.55 end
     						if p:GetAttribute("FlashOn") then sight *= 1.35 end
+    						if root.AssemblyLinearVelocity.Magnitude > 16 then sight *= 1.25 end
     					end
     					if dist < sight and (e.kind == "Monster" or hasLOS(e, p, root, ch)) then
     						best, bestDist = p, dist
@@ -2085,17 +2270,15 @@
     end
     
     local function nearestDeployedAlive()
-    	local best, bestDist = nil, math.huge
+    	local list = {}
     	for _, p in ipairs(Players:GetPlayers()) do
     		if p:GetAttribute("Deployed") then
     			local _, root = aliveChar(p)
-    			if root then
-    				local dist = root.Position.Magnitude
-    				if dist < bestDist then best, bestDist = p, dist end
-    			end
+    			if root then table.insert(list, p) end
     		end
     	end
-    	return best
+    	if #list == 0 then return nil end
+    	return list[rng:NextInteger(1, #list)]
     end
     
     ---------------------------------------------------------------- МОНСТР
@@ -2161,12 +2344,17 @@
     		kind = "Monster", cfg = CFG.Monster, anchorCF = anchor,
     		isMonster = true, dead = false, attackNextAt = 0, lastAlertAt = 0,
     		spawnCF = clone:GetPivot(),
+    		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0,
+    		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
+    		muzzlePart = clone:FindFirstChild("Barrel", true),
     	}
     	monster.rec = rec
     	monster.active = true
     	table.insert(enemies, rec)
     
     	sound("MonsterRoar", pos)
+    	burstFX(pos + Vector3.new(0, 3, 0), Color3.fromRGB(12, 10, 14), 26, 1.6)
+    	workspace:SetAttribute("FlickerUntil", workspace:GetServerTimeNow() + 2)
     	for _, p in ipairs(Players:GetPlayers()) do
     		if p:GetAttribute("Deployed") then shake(p, 0.35, 0.8) end
     	end
@@ -2201,6 +2389,7 @@
     			end
     			e.target = target
     			e.lastKnown = troot.Position
+    			e.lookPos = troot.Position
     		end
     	end
     
@@ -2240,6 +2429,7 @@
     	local _, targetRoot = target and aliveChar(target)
     
     	-- атаки
+    	e.aiming = false
     	if target and targetRoot then
     		local d = (targetRoot.Position - rootPos).Magnitude
     			-- приближение Монстра: фонарь начинает мигать (клиент читает FlickerUntil)
@@ -2251,6 +2441,7 @@
     				e.attackNextAt = now + e.cfg.MeleeCd
     				damagePlayer(target, e.cfg.MeleeDamage)
     				-- спека: перед скримером фонарь мигает и гаснет, затем захват
+    				e.swingAt = now
     				local anchorCF, blastPos = e.anchorCF or e.head, targetRoot.Position
     				task.spawn(function()
     					local wasOn = target:GetAttribute("FlashOn") == true
@@ -2275,12 +2466,14 @@
     			if d < e.cfg.MeleeRange and now >= e.attackNextAt then
     				e.attackNextAt = now + e.cfg.MeleeCd
     				damagePlayer(target, e.cfg.MeleeDamage)
-    				sound("Trap_BambooWhip", rootPos)
+    				e.swingAt = now
+    				sound("ScoutSwing", rootPos)
     				shake(target, 0.35, 0.3)
     			end
     		else
     			-- Guard / Sapper: дистанция и очереди
     			if visible and d >= e.cfg.MinRange and d <= e.cfg.MaxRange then
+    				e.aiming = true
     				local look = Vector3.new(targetRoot.Position.X, rootPos.Y, targetRoot.Position.Z)
     				e.root.CFrame = CFrame.lookAt(rootPos, look)
     				e.humanoid:MoveTo(rootPos)
@@ -2293,6 +2486,10 @@
     							local humT, rootT, charT = aliveChar(target)
     							if not humT then return end
     							sound("VietcongShot", shooter.root.Position)
+    							shooter.shotAt = os.clock()
+    							local fromPos = shooter.muzzlePart and shooter.muzzlePart.WorldPosition or (shooter.root.Position + Vector3.new(0, 3, 0))
+    							muzzleFX(fromPos)
+    							tracerFX(fromPos, rootT.Position + Vector3.new(0, 2, 0))
     							local dd = (rootT.Position - shooter.root.Position).Magnitude
     							local chance = math.clamp(0.95 - dd / 110, 0.2, 0.85)
     							if shooter.kind == "Sapper" then chance = math.clamp(0.92 - dd / 130, 0.3, 0.9) end
@@ -2322,6 +2519,19 @@
     			e.lastKnown = nil
     			e.path = nil
     			if e.isMonster then e.target = nil end
+    		end
+    	end
+    
+    	-- шаги слышно всем: монстр топает тяжело, остальные — по грязи
+    	if e.stepPos then
+    		local moved = (rootPos - e.stepPos).Magnitude
+    		e.stepPos = rootPos
+    		if moved > 0.5 then
+    			e.stepAcc = (e.stepAcc or 0) + moved
+    			if e.stepAcc >= (e.isMonster and 6 or 4.2) then
+    				e.stepAcc = 0
+    				sound(e.isMonster and "MonsterStep" or "StepMud", rootPos)
+    			end
     		end
     	end
     end
@@ -2357,6 +2567,9 @@
     		target = nil, lastKnown = nil, path = nil, waypoints = nil, wpIndex = 2,
     		attackNextAt = 0, lastAlertAt = 0, nextPathAt = 0,
     		spawnCF = model:GetPivot(), wanderAt = 0,
+    		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0,
+    		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
+    		muzzlePart = model:FindFirstChild("Barrel", true),
     	}
     	table.insert(enemies, rec)
     
@@ -2364,6 +2577,18 @@
     		if rec.dead then return end
     		rec.dead = true
     		sound("VietcongDeath", root.Position)
+    		burstFX(root.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 25, 20), 16, 0.7)
+    		-- трофей: с убитого врага часто выпадают патроны
+    		if rng:NextNumber() < 0.45 then
+    			local items = ServerStorage:FindFirstChild("Items")
+    			local ammo = items and items:FindFirstChild("AmmoBox")
+    			local runtime = workspace:FindFirstChild("Map_Runtime")
+    			if ammo and runtime then
+    				local drop = ammo:Clone()
+    				drop:PivotTo(CFrame.new(root.Position + Vector3.new(0, 1.5, 0)))
+    				drop.Parent = runtime
+    			end
+    		end
     		task.delay(18, function()
     			if model.Parent then model:Destroy() end
     		end)
@@ -2396,6 +2621,71 @@
     	end
     	if kind == "Big" and not monster.active and monster.wakeAt then
     		monster.wakeAt = math.min(monster.wakeAt, os.clock() + 6)
+    	end
+    end)
+    
+    ---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ ВРАГОВ
+    -- У ригов из билдера нет Animate-скрипта: позы задаём прямо в Motor6D.Transform
+    -- (значение реплицируется клиентам). Ходьба/бег, прицел, взмахи, отдача, вздрог при уроне.
+    local function poseJoint(motor, rotation)
+    	if not motor then return end
+    	motor.Transform = motor.C0:Inverse() * rotation * motor.C0
+    end
+    
+    task.spawn(function()
+    	while true do
+    		local dt = RunService.Heartbeat:Wait()
+    		local now = os.clock()
+    		for _, e in ipairs(enemies) do
+    			if e.dead or not e.model.Parent or not e.motors then continue end
+    			local m = e.motors
+    			local hum = e.humanoid
+    			if e.lastHealth ~= nil and hum.Health < e.lastHealth then e.flinchAt = now end
+    			e.lastHealth = hum.Health
+    			local vel = e.root.AssemblyLinearVelocity
+    			local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+    			local moving = speed > 0.8 or hum.MoveDirection.Magnitude > 0.2
+    			if moving then e.phase = (e.phase or 0) + dt * speed * (e.isMonster and 1.05 or 1.45) end
+    			local ph = e.phase or 0
+    			local swing = moving and math.sin(ph) or 0
+    			local bob = moving and math.abs(math.sin(ph)) * (e.isMonster and 0.16 or 0.08) or 0
+    			local flinch = e.flinchAt and math.max(0, 1 - (now - e.flinchAt) / 0.3) or 0
+    			poseJoint(m.RootJoint, CFrame.Angles((e.isMonster and 0.38 or 0.07) - flinch * 0.3, 0, math.sin(ph) * 0.03) * CFrame.new(0, bob, 0))
+    			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.7, 0, 0.04))
+    			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.7, 0, -0.04))
+    			-- голова следит за целью; у монстра ещё и нервный тик
+    			local yaw = 0
+    			if e.lookPos then
+    				local dir = e.lookPos - e.root.Position
+    				if dir.Magnitude > 1 then
+    					local localDir = e.root.CFrame:VectorToObjectSpace(dir)
+    					yaw = math.clamp(math.atan2(localDir.X, -localDir.Z), -1.1, 1.1)
+    				end
+    			end
+    			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * 6)
+    			local twitch = e.isMonster and (math.sin(now * 9) * 0.05 + math.sin(now * 2.3) * 0.08) or 0
+    			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2, e.headYaw or 0, twitch))
+    			-- руки по типу врага
+    			local strike = 0
+    			if e.swingAt then
+    				local t = (now - e.swingAt) / 0.38
+    				if t >= 0 and t <= 1 then strike = math.sin(t * math.pi) end
+    			end
+    			local recoil = e.shotAt and math.max(0, 1 - (now - e.shotAt) / 0.18) or 0
+    			if e.isMonster then
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 - strike * 1.5 - flinch * 0.5, 0, 0.22))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55, 0, -0.22))
+    			elseif e.kind == "Scout" then
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5, 0, 0.25 + strike * 0.15))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65, 0, -0.12))
+    			else
+    				local aim = e.aiming and 1 or 0
+    				e.aimAmt = (e.aimAmt or 0) + (aim - (e.aimAmt or 0)) * math.min(1, dt * 8)
+    				local a = e.aimAmt
+    				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4, 0, 0.18 - 0.1 * a))
+    				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a), 0, -0.15 + 0.08 * a))
+    			end
+    		end
     	end
     end)
     
@@ -2583,9 +2873,68 @@
     end
     local function sound(name, position) PlaySoundRemote:FireAllClients(name, position) end
     
+    local function burstFX(position, color, count, size)
+    	local part = Instance.new("Part")
+    	part.Name = "FXBurst"
+    	part.Anchored = true
+    	part.CanCollide = false
+    	part.CanTouch = false
+    	part.CanQuery = false
+    	part.Transparency = 1
+    	part.Size = Vector3.one * 0.2
+    	part.Position = position
+    	part.Parent = workspace
+    	local emitter = Instance.new("ParticleEmitter")
+    	emitter.Color = ColorSequence.new(color)
+    	emitter.Size = NumberSequence.new(size or 0.8, (size or 0.8) * 3)
+    	emitter.Transparency = NumberSequence.new(0.5, 1)
+    	emitter.Lifetime = NumberRange.new(0.6, 1.4)
+    	emitter.Speed = NumberRange.new(1, 5)
+    	emitter.SpreadAngle = Vector2.new(180, 180)
+    	emitter.LightInfluence = 0
+    	emitter.Parent = part
+    	emitter:Emit(count or 12)
+    	task.delay(2.5, function() if part.Parent then part:Destroy() end end)
+    end
+    
+    local function blastFX(position)
+    	burstFX(position, Color3.fromRGB(210, 160, 100), 22, 1.2)
+    	burstFX(position, Color3.fromRGB(70, 65, 60), 18, 1.8)
+    	local ball = Instance.new("Part")
+    	ball.Shape = Enum.PartType.Ball
+    	ball.Name = "BlastBall"
+    	ball.Anchored = true
+    	ball.CanCollide = false
+    	ball.CanTouch = false
+    	ball.CanQuery = false
+    	ball.CastShadow = false
+    	ball.Material = Enum.Material.Neon
+    	ball.Color = Color3.fromRGB(255, 170, 80)
+    	ball.Transparency = 0.35
+    	ball.Size = Vector3.one * 2
+    	ball.Position = position
+    	ball.Parent = workspace
+    	local light = Instance.new("PointLight")
+    	light.Color = Color3.fromRGB(255, 175, 90)
+    	light.Range = 34
+    	light.Brightness = 6
+    	light.Parent = ball
+    	TweenService:Create(ball, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    		{Size = Vector3.one * 13, Transparency = 1}):Play()
+    	task.delay(0.5, function() if ball.Parent then ball:Destroy() end end)
+    end
+    
+    
     local function fireEnding(player, id)
     	if not player or ended[player] then return end
     	ended[player] = true
+    	local rootPart = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    	local rootPos = rootPart and rootPart.Position or nil
+    	if id == 3 or id == 5 then
+    		PlaySoundRemote:FireClient(player, "JumpscareSting", rootPos)
+    	elseif id == 1 then
+    		PlaySoundRemote:FireClient(player, "HeliFar", rootPos)
+    	end
     	unlockEnding(id)
     	ShowEndingRemote:FireClient(player, id, TITLES[id], TEXTS[id])
     	if id == 5 then
@@ -2598,6 +2947,9 @@
     	valvesTurned = 0
     	radioCalled = false
     	blastActive = false
+    	workspace:SetAttribute("ValvesTurned", 0)
+    	workspace:SetAttribute("RadioCalled", false)
+    	workspace:SetAttribute("BlastEndsAt", 0)
     	ended = {}
     	exitCooldown = {}
     	runWasAlive = false
@@ -2638,6 +2990,7 @@
     ---------------------------------------------------------------- ВЗРЫВ C4 (концовка 2)
     local function startBlast(anchorPos)
     	blastActive = true
+    	workspace:SetAttribute("BlastEndsAt", workspace:GetServerTimeNow() + 45)
     	notifySquad("C4 заложена! 45 секунд — БЕГИТЕ К ВЫХОДУ!")
     	sound("Trap_FalseCollapse", anchorPos)
     	NoiseEvent:Fire(anchorPos, 140, "Big")
@@ -2660,7 +3013,9 @@
     	task.delay(45, function()
     		if not blastActive then return end
     		blastActive = false
+    		workspace:SetAttribute("BlastEndsAt", 0)
     		sound("GrenadeBlast", anchorPos)
+    		blastFX(anchorPos)
     		NoiseEvent:Fire(anchorPos, 160, "Big")
     		for _, p in ipairs(deployedPlayers()) do
     			if not ended[p] then
@@ -2734,6 +3089,7 @@
     		if model then model:SetAttribute("Turned", true) end
     		prompt.Enabled = false
     		valvesTurned += 1
+    		workspace:SetAttribute("ValvesTurned", valvesTurned)
     		-- крутим колесо вентиля, если оно найдено в модели
     		local wheel = model and model:FindFirstChild("Wheel", true)
     		if wheel and wheel:IsA("BasePart") then
@@ -2787,6 +3143,7 @@
     		end
     		if player:GetAttribute("HasIntel") == true then
     			radioCalled = true
+    			workspace:SetAttribute("RadioCalled", true)
     			sound("HeliFar", part.Position)
     			notifySquad("Рация: вертолёт вылетел! ВСЕ — в зону посадки на поляне!")
     		else
@@ -2796,6 +3153,7 @@
     			end
     			if anyIntel then
     				radioCalled = true
+    			workspace:SetAttribute("RadioCalled", true)
     				sound("HeliFar", part.Position)
     				notifySquad("Рация: вертолёт вылетел! ВСЕ — в зону посадки на поляне!")
     			else
@@ -3085,6 +3443,21 @@
         Проверочный маршрут Части 2: старт через панель отрядов → люк → Сектор 1: найти ключ в тупике →
         затвор → Сектор 2: Штаб (карта+intel), Склад (C4), 3 вентиля → гермодверь → Сектор 3: под водой
         к воздушному карману → развилка: Exit_True → поляна → рация → зона посадки.
+        
+        ## Доработки: анимации, эффекты, звук, стелс
+        - **Анимации врагов** (EnemyAI, процедурно в Motor6D): ходьба/бег с покачиванием, голова следит за целью,
+          разведчик замахивается мачете, автоматчики целятся и дергаются от отдачи, вздрог при попадании,
+          монстр идёт сгорбившись с нервным тиком головы. Анимация перевязки у игрока (атрибут HealingSelf).
+        - **Эффекты**: трассеры и вспышки выстрелов (игрок и враги), дым у дула/попаданий, хитмаркер «✕»,
+          взрыв-шары и пыль у гранат, обвалов, ворот и C4, пыль из-под колен при ползке, проседание камеры
+          при приземлении, пульс красной виньетки при низком HP, синяя вуаль под водой, пыль при смерти врагов.
+        - **Звук**: шаги врагов (монстр топает отдельно), сердцебиение при низком HP/кислороде/монстре рядом,
+          дыхание монстра, стингер скримеров, радиопомехи у радиста при открытии карты. Позиционные лупы
+          больше не висят вечно.
+        - **Геймплей**: спринт на Shift со стаминой (бег слышат враги!), стелс-шум шагов для ИИ
+          (ползком почти бесшумно), трекер текущих целей и компас на HUD, точки целей на карте,
+          патроны с убитых врагов, силуэт в темноте при долго выключенном фонаре, фонарь мигает
+          при приближении монстра. Плавный переход света/тумана на границе «поверхность/туннели».
         </string>
           </Properties>
         </Item>
@@ -3187,6 +3560,7 @@
     	Pickup = s(CLICK, 0.7, 0.8),
     	Bandage = s(B .. "action_get_up.mp3", 0.7, 0.7),
     	Valve = s(B .. "swordlunge.wav", 1, 0.25, false, 200),
+    	RadioStatic = s(PING, 0.45, 3.2, false, 60),
     	-- ловушки
     	Trap_PunjiPit = s(SNAP, 1, 0.6),
     	Trap_BambooWhip = s(SWING, 1, 0.8),
@@ -3203,10 +3577,14 @@
     	VietcongDeath = s(GROAN, 0.8, 0.9),
     	MonsterRumble = s(FALL, 1, 0.18, true, 250),
     	MonsterRoar = s(GROAN, 1, 0.35, false, 250),
+    	MonsterStep = s(THUD, 0.85, 0.45, false, 170),
+    	MonsterBreath = s(GROAN, 0.55, 0.32, true, 70),
+    	ScoutSwing = s(SWING, 0.65, 1.35, false, 70),
     	Jumpscare = s(GROAN, 1, 0.55),
+    	JumpscareSting = s(GROAN, 1, 2.4, false, 140),
     	Whisper = s(FALL, 0.25, 0.4),
     	Bubbles = s(SWIM, 0.4, 0.6, true),
-    	Heartbeat = s(THUD, 0.7, 0.5),
+    	Heartbeat = s(THUD, 0.7, 0.5, true),
     	-- окружение
     	Crickets = s(PING, 0.04, 2.6),
     	HeliFar = s(FALL, 0.18, 0.3, true),
@@ -3305,6 +3683,11 @@
     		task.delay(8, function()
     			if holder then holder:Destroy() else sound:Destroy() end
     		end)
+    	elseif position then
+    		-- позиционный луп (гул монстра и т.п.) не должен висеть вечно
+    		task.delay(15, function()
+    			if holder then holder:Destroy() else sound:Destroy() end
+    		end)
     	end
     	return sound
     end
@@ -3354,6 +3737,14 @@
     			local deployed = player:GetAttribute("Deployed") == true
     			loop("TunnelDrone", deployed and underground)
     			loop("HeliFar", deployed and not underground)
+    			-- сердцебиение: мало здоровья / мало кислорода / монстр рядом (FlickerUntil)
+    			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    			local health = hum and hum.Health or 100
+    			local o2 = player:GetAttribute("Oxygen") or 100
+    			local flickerUntil = workspace:GetAttribute("FlickerUntil")
+    			local monsterNear = flickerUntil ~= nil and workspace:GetServerTimeNow() < flickerUntil
+    			loop("Heartbeat", deployed and (health < 35 or o2 < 30 or monsterNear))
+    			loop("MonsterBreath", deployed and monsterNear)
     		end
     
     		if os.clock() > nextAmbient and player:GetAttribute("Deployed") then
@@ -4862,6 +5253,10 @@
       local lastLook = nil
       local swayX, swayY = 0, 0
       local rigs = {} -- [character] = {alpha, phase, posed}
+      local stamina, exhausted = 100, false
+      local sprintAttrState = false
+      local prevVy, landDip = 0, 0
+      local dustTimer = 0
       
       ---------------------------------------------------------------- СОСТОЯНИЕ
       local function isDeployed()
@@ -5029,10 +5424,19 @@
       
       		-- рука с оружием/мелом следует за взглядом
       		local tool = character:FindFirstChildOfClass("Tool")
-      		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5
-      		if not (aiming or rig.alpha > 0 or rig.posed) then continue end
+      		local healingSelf = isLocal and player:GetAttribute("HealingSelf") == true
+      		local aiming = isLocal and tool ~= nil and isDeployed() and rig.alpha < 0.5 and not healingSelf
+      		if not (aiming or healingSelf or rig.alpha > 0 or rig.posed) then continue end
       		local motors = getMotors(character)
-      		if aiming then
+      		if healingSelf then
+      			-- перевязка: правая рука елозит бинтом у груди, левая держит повязку
+      			local wag = math.sin(os.clock() * 7)
+      			local rShoulder = motors.RightShoulder or motors["Right Shoulder"]
+      			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
+      			if rShoulder then rShoulder.Transform = jointPose(rShoulder, CFrame.Angles(math.rad(55) + wag * 0.22, 0, 0.35 + wag * 0.1)) end
+      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(50), 0, -0.3)) end
+      			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(math.rad(-35), 0, 0)) end
+      		elseif aiming then
       			local pitch = math.asin(math.clamp(workspace.CurrentCamera.CFrame.LookVector.Y, -0.95, 0.95))
       			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
       			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
@@ -5092,7 +5496,8 @@
       
       ---------------------------------------------------------------- ОКРУЖЕНИЕ (локально)
       local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-      local surface = {Ambient = Lighting.Ambient, Outdoor = Lighting.OutdoorAmbient, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd}
+      local surface = {Ambient = Lighting.Ambient, Outdoor = Lighting.OutdoorAmbient, FogColor = Lighting.FogColor, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd}
+      local envTarget = {Ambient = surface.Ambient, Outdoor = surface.Outdoor, FogColor = surface.FogColor, FogStart = surface.FogStart, FogEnd = surface.FogEnd}
       local wasUnderground = false
       local function updateEnvironment()
       	local underground = workspace.CurrentCamera.CFrame.Position.Y < GameConfig.TunnelDepth
@@ -5100,18 +5505,29 @@
       	wasUnderground = underground
       	if underground then
       		if atmosphere then atmosphere.Parent = nil end -- с Atmosphere свойства FogEnd не действуют
-      		Lighting.Ambient = Color3.fromRGB(3, 3, 3)
-      		Lighting.OutdoorAmbient = Color3.new(0, 0, 0)
-      		Lighting.FogColor = Color3.new(0, 0, 0)
-      		Lighting.FogStart = GameConfig.TunnelFogStart
-      		Lighting.FogEnd = GameConfig.TunnelFogEnd
+      		envTarget.Ambient = Color3.fromRGB(3, 3, 3)
+      		envTarget.Outdoor = Color3.new(0, 0, 0)
+      		envTarget.FogColor = Color3.new(0, 0, 0)
+      		envTarget.FogStart = GameConfig.TunnelFogStart
+      		envTarget.FogEnd = GameConfig.TunnelFogEnd
       	else
       		if atmosphere then atmosphere.Parent = Lighting end
-      		Lighting.Ambient = surface.Ambient
-      		Lighting.OutdoorAmbient = surface.Outdoor
-      		Lighting.FogStart = surface.FogStart
-      		Lighting.FogEnd = surface.FogEnd
+      		envTarget.Ambient = surface.Ambient
+      		envTarget.Outdoor = surface.Outdoor
+      		envTarget.FogColor = surface.FogColor
+      		envTarget.FogStart = surface.FogStart
+      		envTarget.FogEnd = surface.FogEnd
       	end
+      end
+      
+      -- туман и свет плавно перетекают при спуске/подъёме, а не щёлкают
+      local function applyEnvironment(dt)
+      	local k = math.min(1, dt * 2.5)
+      	Lighting.FogStart += (envTarget.FogStart - Lighting.FogStart) * k
+      	Lighting.FogEnd += (envTarget.FogEnd - Lighting.FogEnd) * k
+      	Lighting.Ambient = Lighting.Ambient:Lerp(envTarget.Ambient, k)
+      	Lighting.OutdoorAmbient = Lighting.OutdoorAmbient:Lerp(envTarget.Outdoor, k)
+      	Lighting.FogColor = Lighting.FogColor:Lerp(envTarget.FogColor, k)
       end
       
       ---------------------------------------------------------------- КАДР
@@ -5137,6 +5553,28 @@
       	end
       end
       
+      -- локальная пыль при ползке: эмиттер следует за камерой, частицы остаются в мире
+      local dustPart, dustEmitter
+      local function ensureDust()
+      	if dustPart and dustPart.Parent then return end
+      	dustPart = Instance.new("Part")
+      	dustPart.Name = "CrawlDust"
+      	dustPart.Anchored, dustPart.CanCollide, dustPart.CanTouch, dustPart.CanQuery = true, false, false, false
+      	dustPart.Transparency = 1
+      	dustPart.Size = Vector3.one * 0.2
+      	dustPart.Parent = workspace.CurrentCamera
+      	dustEmitter = Instance.new("ParticleEmitter")
+      	dustEmitter.Color = ColorSequence.new(Color3.fromRGB(150, 135, 110))
+      	dustEmitter.Size = NumberSequence.new(0.5, 1.8)
+      	dustEmitter.Transparency = NumberSequence.new(0.75, 1)
+      	dustEmitter.Lifetime = NumberRange.new(0.7, 1.4)
+      	dustEmitter.Speed = NumberRange.new(0.3, 0.9)
+      	dustEmitter.SpreadAngle = Vector2.new(70, 70)
+      	dustEmitter.Rate = 0
+      	dustEmitter.LightInfluence = 0
+      	dustEmitter.Parent = dustPart
+      end
+      
       -- убираем тряску прошлого кадра, чтобы она не накапливалась
       RunService:BindToRenderStep("HorrorUndoShake", Enum.RenderPriority.Camera.Value - 1, function()
       	local camera = workspace.CurrentCamera
@@ -5152,6 +5590,7 @@
       	local open = overlayOpen()
       	local character, humanoid, root = getCharacter()
       	updateEnvironment()
+      	applyEnvironment(dt)
       
       	local crosshair = hud:FindFirstChild("Crosshair")
       	if crosshair then crosshair.Visible = deployed and not open and character ~= nil end
@@ -5177,20 +5616,53 @@
       	updateTransparency(character)
       
       	local multiplier = player:GetAttribute("SpeedMultiplier") or 1
-      	humanoid.WalkSpeed = (wantCrawl and GameConfig.CrawlSpeed or GameConfig.WalkSpeed) * multiplier
-      
       	local velocity = root.AssemblyLinearVelocity
       	local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
       	local moving = speed > 1 and humanoid.FloorMaterial ~= Enum.Material.Air
+      
+      	-- спринт на Shift со стаминой; бег слышат враги (EquipmentSystem шлёт NoiseEvent)
+      	local sprinting = false
+      	if not wantCrawl and (UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)) then
+      		if moving and stamina > 0 and not exhausted then sprinting = true end
+      	end
+      	if sprinting then
+      		stamina = math.max(0, stamina - dt * 20)
+      		if stamina <= 0 then exhausted = true end
+      	else
+      		stamina = math.min(100, stamina + dt * 14)
+      		if stamina > 25 then exhausted = false end
+      	end
+      	if sprinting ~= sprintAttrState then
+      		sprintAttrState = sprinting
+      		player:SetAttribute("Sprinting", sprinting)
+      	end
+      	humanoid.WalkSpeed = (wantCrawl and GameConfig.CrawlSpeed or GameConfig.WalkSpeed * (sprinting and 1.55 or 1)) * multiplier
       	bobWeight += ((moving and 1 or 0) - bobWeight) * math.min(1, dt * 8)
       	bobTime += dt * math.max(speed, 0) * 0.75
-      	local amplitude = (wantCrawl and 0.09 or 0.12) * bobWeight
-      	local bob = Vector3.new(math.cos(bobTime) * amplitude * 0.6, -math.abs(math.sin(bobTime)) * amplitude, 0)
+      	-- приземление после падения: короткое проседание камеры
+      	if humanoid.FloorMaterial ~= Enum.Material.Air and prevVy < -26 and velocity.Y > -4 then
+      		landDip = math.min(0.45, -prevVy * 0.008)
+      	end
+      	prevVy = velocity.Y
+      	landDip = math.max(0, landDip - dt * 1.8)
+      
+      	local amplitude = (wantCrawl and 0.09 or 0.12) * bobWeight * (sprinting and 1.5 or 1)
+      	local bob = Vector3.new(math.cos(bobTime) * amplitude * 0.6, -math.abs(math.sin(bobTime)) * amplitude - landDip, 0)
       
       	local rig = rigs[character]
       	local alpha = rig and rig.alpha or 0
       	local target = Vector3.new(0, GameConfig.CrawlCameraOffsetY * alpha, GameConfig.CameraForward) + bob
       	humanoid.CameraOffset = humanoid.CameraOffset:Lerp(target, math.min(1, dt * 14))
+      
+      	ensureDust()
+      	dustPart.CFrame = camera.CFrame * CFrame.new(0, -1.1, 0.6)
+      	dustTimer += dt
+      	if dustTimer > 0.14 then
+      		dustTimer = 0
+      		if wantCrawl and moving and camera.CFrame.Position.Y < GameConfig.TunnelDepth then
+      			dustEmitter:Emit(2)
+      		end
+      	end
       
       	if camera.CameraType ~= Enum.CameraType.Scriptable then
       		local look = camera.CFrame.LookVector
@@ -5278,6 +5750,26 @@
       player.CharacterAdded:Connect(watchDamage)
       if player.Character then task.spawn(watchDamage, player.Character) end
       
+      local hitmark = Instance.new("TextLabel")
+      hitmark.AnchorPoint = Vector2.new(0.5, 0.5)
+      hitmark.Position = UDim2.fromScale(0.5, 0.5)
+      hitmark.Size = UDim2.fromOffset(70, 70)
+      hitmark.BackgroundTransparency = 1
+      hitmark.Text = "✕"
+      hitmark.Font = Enum.Font.GothamBlack
+      hitmark.TextSize = 36
+      hitmark.TextColor3 = Color3.fromRGB(230, 60, 45)
+      hitmark.TextTransparency = 1
+      hitmark.ZIndex = 60
+      hitmark.Parent = playerGui
+      local hitmarkTween = nil
+      local function showHitmark()
+      	hitmark.TextTransparency = 0
+      	if hitmarkTween then hitmarkTween:Cancel() end
+      	hitmarkTween = TweenService:Create(hitmark, TweenInfo.new(0.35), {TextTransparency = 1})
+      	hitmarkTween:Play()
+      end
+      
       ---------------------------------------------------------------- ПИСТОЛЕТ
       local nextShot = 0
       local function shoot()
@@ -5328,6 +5820,25 @@
       	task.delay(0.07, function() light:Destroy() end)
       	smoke(flash, 6, 0.25)
       	if didHit then smoke(spot(hitPosition), 5, 0.3) end
+      	if didHit and typeof(hitPosition) == "Vector3" then
+      		local delta = hitPosition - muzzle
+      		local len = delta.Magnitude
+      		if len > 2 then
+      			local tracer = Instance.new("Part")
+      			tracer.Name = "Tracer"
+      			tracer.Anchored, tracer.CanCollide, tracer.CanTouch, tracer.CanQuery = true, false, false, false
+      			tracer.CastShadow = false
+      			tracer.Material = Enum.Material.Neon
+      			tracer.Color = Color3.fromRGB(255, 190, 100)
+      			tracer.Transparency = 0.35
+      			tracer.Size = Vector3.new(0.07, 0.07, len)
+      			tracer.CFrame = CFrame.lookAt((muzzle + hitPosition) / 2, hitPosition)
+      			tracer.Parent = workspace
+      			TweenService:Create(tracer, TweenInfo.new(0.08), {Transparency = 1}):Play()
+      			task.delay(0.1, function() if tracer.Parent then tracer:Destroy() end end)
+      		end
+      		if shooter == player then showHitmark() end
+      	end
       	if shooter ~= player then AudioManager.Play("PistolShot", muzzle) end
       end)
       
@@ -5455,6 +5966,13 @@
       			end
       		end
       	end
+      	for _, o in ipairs(mapData.objectives or {}) do
+      		local dotPos = markerTransform(o.position.X, o.position.Z)
+      		local dot = ink(canvas, UDim2.fromOffset(9, 9), dotPos, Color3.fromRGB(190, 30, 20), 0)
+      		local corner = Instance.new("UICorner")
+      		corner.CornerRadius = UDim.new(0.5, 0)
+      		corner.Parent = dot
+      	end
       	meMarker = inkText("✚", UDim2.fromScale(0.5, 0.5), Color3.fromRGB(170, 25, 15), 22)
       end
       
@@ -5482,6 +6000,7 @@
       	wheelRoot.Visible = false
       	tier = currentTier()
       	mapRoot.Visible = true
+      	if player:GetAttribute("Role") == 3 then AudioManager.Play("RadioStatic") end
       	AudioManager.Play("MapPaper")
       	drawMap()
       	Remotes.MapData:FireServer()
@@ -5543,6 +6062,91 @@
       local grainTimer = 0
       local grainParts = grain:GetChildren()
       
+      ---------------------------------------------------------------- ТРЕКЕР ЦЕЛЕЙ И КОМПАС
+      local objectiveGui = Instance.new("ScreenGui")
+      objectiveGui.Name = "ObjectiveHUD"
+      objectiveGui.DisplayOrder = 80
+      objectiveGui.ResetOnSpawn = false
+      objectiveGui.Parent = playerGui
+      
+      local objectiveLabel = Instance.new("TextLabel")
+      objectiveLabel.AnchorPoint = Vector2.new(0, 0)
+      objectiveLabel.Position = UDim2.fromOffset(12, 118)
+      objectiveLabel.Size = UDim2.fromOffset(370, 76)
+      objectiveLabel.BackgroundColor3 = Color3.fromRGB(8, 8, 6)
+      objectiveLabel.BackgroundTransparency = 0.45
+      objectiveLabel.BorderSizePixel = 0
+      objectiveLabel.Font = Enum.Font.SpecialElite
+      objectiveLabel.TextSize = 15
+      objectiveLabel.TextColor3 = Color3.fromRGB(225, 215, 180)
+      objectiveLabel.TextWrapped = true
+      objectiveLabel.TextXAlignment = Enum.TextXAlignment.Left
+      objectiveLabel.TextYAlignment = Enum.TextYAlignment.Top
+      objectiveLabel.Parent = objectiveGui
+      
+      local compassLabel = Instance.new("TextLabel")
+      compassLabel.AnchorPoint = Vector2.new(0.5, 0)
+      compassLabel.Position = UDim2.new(0.5, 0, 0, 10)
+      compassLabel.Size = UDim2.fromOffset(150, 30)
+      compassLabel.BackgroundTransparency = 1
+      compassLabel.Font = Enum.Font.GothamBold
+      compassLabel.TextSize = 20
+      compassLabel.TextColor3 = Color3.fromRGB(230, 225, 200)
+      compassLabel.TextStrokeTransparency = 0.3
+      compassLabel.Parent = objectiveGui
+      
+      local CARDINALS = {"С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"}
+      local function updateObjective(camera)
+      	local camY = camera.CFrame.Position.Y
+      	local look = camera.CFrame.LookVector
+      	local deg = math.deg(math.atan2(look.X, -look.Z)) % 360
+      	compassLabel.Text = CARDINALS[math.floor((deg + 22.5) / 45) % 8 + 1] .. " " .. math.floor(deg) .. "°"
+      	compassLabel.Visible = deployed()
+      	local text
+      	local blastEndsAt = workspace:GetAttribute("BlastEndsAt") or 0
+      	if not deployed() then
+      		text = "Лагерь: собери отряд в панели «ОТРЯДЫ» -> «Начать высадку»"
+      	elseif workspace:GetAttribute("RadioCalled") == true then
+      		text = "ВЕРТОЛЁТ В ПУТИ — все в зону посадки на поляне!"
+      	elseif blastEndsAt > 0 and workspace:GetServerTimeNow() < blastEndsAt then
+      		text = "ОБВАЛ ЧЕРЕЗ " .. math.ceil(blastEndsAt - workspace:GetServerTimeNow()) .. " СЕК — БЕГИТЕ К ВЫХОДУ!"
+      	elseif camY > -8 then
+      		text = "Спустись в люк. В Секторе 1 в тупиках лежит ржавый ключ-монтировка"
+      	elseif camY > -45 then
+      		text = player:GetAttribute("HasRustKey") == true
+      			and "Ключ есть — открой им затвор в Сектор 2"
+      			or "Ищи ржавый ключ-монтировку в тупиках Сектора 1. Метки мелом [G] помогут не заблудиться"
+      	elseif camY > -85 then
+      		local parts = {}
+      		if player:GetAttribute("HasIntel") ~= true then
+      			table.insert(parts, "Штаб: забери карту [M] и разведданные")
+      		end
+      		local valves = workspace:GetAttribute("ValvesTurned") or 0
+      		if valves < 3 then
+      			table.insert(parts, "Поверни вентили: " .. valves .. "/3 — откроют гермодверь в Сектор 3")
+      		end
+      		if player:GetAttribute("HasC4") == true then
+      			table.insert(parts, "C4: опора в Глубоком секторе — концовка 2 (по желанию)")
+      		end
+      		if #parts == 0 then parts[1] = "Гермодверь открыта — путь в Сектор 3" end
+      		text = table.concat(parts, ". ")
+      	else
+      		local notes = player:GetAttribute("RitualNotes") or 0
+      		local parts = {"Следи за кислородом: под водой прячься в воздушные карманы"}
+      		if notes < 3 then
+      			table.insert(parts, "Ритуальные записки: " .. notes .. "/3")
+      		else
+      			table.insert(parts, "Потайной проход в алтарь: расстреляй проклятое сердце")
+      		end
+      		table.insert(parts, "Финальная развилка: Exit_True — выход, Exit_False — засада")
+      		text = table.concat(parts, ". ")
+      	end
+      	objectiveLabel.Text = text
+      	objectiveGui.Enabled = true
+      end
+      
+      local objTimer = 0
+      
       RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value + 2, function(dt)
       	ensureBeam()
       	local camera = workspace.CurrentCamera
@@ -5585,6 +6189,15 @@
       	end
       
       	stats.Visible = active
+      	if active and humanoid.Health < 35 then
+      		hud.DamageFlash.BackgroundTransparency = 0.6 + math.sin(os.clock() * 5) * 0.2
+      	end
+      
+      	objTimer += dt
+      	if objTimer > 0.25 then
+      		objTimer = 0
+      		updateObjective(camera)
+      	end
       	if not active then
       		mapRoot.Visible = false
       		wheelRoot.Visible = false
@@ -5599,6 +6212,7 @@
       	stats.HealthLabel.Text = "Здоровье: " .. math.ceil(humanoid.Health) .. status
       	stats.AmmoLabel.Text = "M1911: " .. (player:GetAttribute("Ammo") or 0)
       	stats.BatteryLabel.Text = "Фонарь: " .. math.ceil(battery) .. "%" .. (on and " ●" or " ○")
+      
       
       	if mapRoot.Visible then
       		local position = camera.CFrame.Position
@@ -5644,6 +6258,7 @@
       
       local player = Players.LocalPlayer
       local CameraFX = require(ReplicatedStorage:WaitForChild("CameraFX"))
+      local AudioManager = require(ReplicatedStorage:WaitForChild("AudioManager"))
       local Remotes = ReplicatedStorage:WaitForChild("Remotes")
       local JumpscareRemote = Remotes:WaitForChild("Jumpscare")
       
@@ -5720,7 +6335,8 @@
       	if mode == "MonsterCapture" then
       		-- Монстр уже перед камерой (сервер прислал JumpscareCamAnchor): удар тряской и тьмой
       		flash(Color3.fromRGB(0, 0, 0), 0.55, 0.7)
-      		CameraFX.Shake(1.3, 0.9)
+      		CameraFX.Shake(1.8, 1.2)
+      		AudioManager.Play("JumpscareSting")
       	elseif mode == "Hallucination" then
       		if typeof(arg) == "CFrame" then
       			ghostAt(arg)
@@ -5736,6 +6352,7 @@
       	elseif mode == "Trap" then
       		flash(Color3.fromRGB(120, 10, 10), 0.5, 0.55)
       		CameraFX.Shake(0.9, 0.5)
+      		AudioManager.Play("JumpscareSting")
       	end
       end)
       
@@ -5956,8 +6573,20 @@
       gui.ResetOnSpawn = false
       gui.Parent = playerGui
       
+      -- синяя вуаль под водой на весь экран
+      local tint = Instance.new("Frame")
+      tint.Name = "UnderwaterTint"
+      tint.Size = UDim2.fromScale(1, 1)
+      tint.BackgroundColor3 = Color3.fromRGB(6, 18, 30)
+      tint.BackgroundTransparency = 0.62
+      tint.BorderSizePixel = 0
+      tint.ZIndex = 1
+      tint.Visible = false
+      tint.Parent = gui
+      
       local bar = Instance.new("Frame")
       bar.Name = "Bar"
+      bar.ZIndex = 3
       bar.AnchorPoint = Vector2.new(0.5, 1)
       bar.Position = UDim2.new(0.5, 0, 1, -16)
       bar.Size = UDim2.fromOffset(260, 16)
@@ -5975,6 +6604,7 @@
       
       local label = Instance.new("TextLabel")
       label.Name = "Caption"
+      label.ZIndex = 3
       label.AnchorPoint = Vector2.new(0.5, 1)
       label.Position = UDim2.new(0.5, 0, 1, -36)
       label.Size = UDim2.fromOffset(260, 16)
@@ -6000,6 +6630,12 @@
       		if visible then
       			fill.Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1)
       			fill.BackgroundColor3 = value < 30 and LOW_COLOR or OK_COLOR
+      			-- при нехватке воздуха вуаль пульсирует темнее
+      			bar.BackgroundTransparency = value < 30 and 0.05 + math.abs(math.sin(os.clock() * 4)) * 0.2 or 0.15
+      		end
+      		tint.Visible = underwater
+      		if underwater then
+      			tint.BackgroundTransparency = value < 30 and 0.45 or 0.62
       		end
       	end
       end)

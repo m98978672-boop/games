@@ -28,6 +28,58 @@ local function shake(p, intensity, duration)
 	CameraShakeRemote:FireClient(p, intensity, duration)
 end
 
+local function burstFX(position, color, count, size)
+	local part = Instance.new("Part")
+	part.Name = "FXBurst"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Transparency = 1
+	part.Size = Vector3.one * 0.2
+	part.Position = position
+	part.Parent = workspace
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color)
+	emitter.Size = NumberSequence.new(size or 0.8, (size or 0.8) * 3)
+	emitter.Transparency = NumberSequence.new(0.5, 1)
+	emitter.Lifetime = NumberRange.new(0.6, 1.4)
+	emitter.Speed = NumberRange.new(1, 5)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightInfluence = 0
+	emitter.Parent = part
+	emitter:Emit(count or 12)
+	task.delay(2.5, function() if part.Parent then part:Destroy() end end)
+end
+
+local function blastFX(position)
+	burstFX(position, Color3.fromRGB(210, 160, 100), 22, 1.2)
+	burstFX(position, Color3.fromRGB(70, 65, 60), 18, 1.8)
+	local ball = Instance.new("Part")
+	ball.Shape = Enum.PartType.Ball
+	ball.Name = "BlastBall"
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanTouch = false
+	ball.CanQuery = false
+	ball.CastShadow = false
+	ball.Material = Enum.Material.Neon
+	ball.Color = Color3.fromRGB(255, 170, 80)
+	ball.Transparency = 0.35
+	ball.Size = Vector3.one * 2
+	ball.Position = position
+	ball.Parent = workspace
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 175, 90)
+	light.Range = 34
+	light.Brightness = 6
+	light.Parent = ball
+	TweenService:Create(ball, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{Size = Vector3.one * 13, Transparency = 1}):Play()
+	task.delay(0.5, function() if ball.Parent then ball:Destroy() end end)
+end
+
+
 local function characterOf(player)
 	local ch = player and player.Character
 	if not ch then return nil, nil end
@@ -151,6 +203,7 @@ traps.Trap_PunjiPit = function(model)
 		damage(player, 30)
 		setBleeding(player, 25)
 		sound("Trap_PunjiPit", trigger.Position)
+		burstFX(trigger.Position + Vector3.new(0, 1, 0), Color3.fromRGB(120, 25, 20), 10, 0.5)
 		shake(player, 0.8, 0.5)
 		notify(player, "КОЛЬЯ! Кровотечение — перевяжись и выбирайся [E]")
 		NoiseEvent:Fire(root.Position, 50)
@@ -229,6 +282,7 @@ traps.Trap_TripwireGrenade = function(model)
 				task.wait(0.24)
 			end
 			sound("GrenadeBlast", pos)
+			blastFX(pos)
 			NoiseEvent:Fire(pos, 130, "Big")
 			for _, p in ipairs(Players:GetPlayers()) do
 				if p:GetAttribute("Deployed") then
@@ -308,6 +362,7 @@ traps.Trap_FalseCollapse = function(model)
 		trigger.CanTouch = false
 		local pos = trigger.Position
 		sound("Trap_FalseCollapse", pos)
+		burstFX(pos + Vector3.new(0, 3, 0), Color3.fromRGB(120, 100, 70), 24, 1.6)
 		NoiseEvent:Fire(pos, 110, "Big")
 		for _, p in ipairs(Players:GetPlayers()) do
 			if p:GetAttribute("Deployed") then

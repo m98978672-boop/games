@@ -10,6 +10,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local PathfindingService = game:GetService("PathfindingService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Bindables = ServerStorage:WaitForChild("Bindables")
@@ -46,6 +48,79 @@ local function aliveChar(player)
 	return hum, root, ch
 end
 
+local function collectMotors(model)
+	local m = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("Motor6D") then m[d.Name] = d end
+	end
+	return m
+end
+
+local function burstFX(position, color, count, size)
+	local part = Instance.new("Part")
+	part.Name = "FXBurst"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Transparency = 1
+	part.Size = Vector3.one * 0.2
+	part.Position = position
+	part.Parent = workspace
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(color)
+	emitter.Size = NumberSequence.new(size or 0.8, (size or 0.8) * 3)
+	emitter.Transparency = NumberSequence.new(0.5, 1)
+	emitter.Lifetime = NumberRange.new(0.5, 1.1)
+	emitter.Speed = NumberRange.new(1, 4)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.LightInfluence = 0
+	emitter.Parent = part
+	emitter:Emit(count or 10)
+	task.delay(2, function() if part.Parent then part:Destroy() end end)
+end
+
+local function muzzleFX(position)
+	burstFX(position, Color3.fromRGB(225, 185, 115), 3, 0.3)
+	local part = Instance.new("Part")
+	part.Name = "MuzzleFlash"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.Transparency = 1
+	part.Size = Vector3.one * 0.2
+	part.Position = position
+	part.Parent = workspace
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 185, 95)
+	light.Range = 16
+	light.Brightness = 4
+	light.Parent = part
+	task.delay(0.08, function() if part.Parent then part:Destroy() end end)
+end
+
+local function tracerFX(fromPos, toPos)
+	local delta = toPos - fromPos
+	local len = delta.Magnitude
+	if len < 2 then return end
+	local part = Instance.new("Part")
+	part.Name = "Tracer"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.fromRGB(255, 190, 100)
+	part.Transparency = 0.3
+	part.Size = Vector3.new(0.09, 0.09, len)
+	part.CFrame = CFrame.lookAt((fromPos + toPos) / 2, toPos)
+	part.Parent = workspace
+	TweenService:Create(part, TweenInfo.new(0.09), {Transparency = 1}):Play()
+	task.delay(0.11, function() if part.Parent then part:Destroy() end end)
+end
+
 local function hasLOS(e, targetPlayer, targetRoot, targetChar)
 	local eHead = e.head and e.head.Position or e.root.Position
 	local tHead = targetChar:FindFirstChild("Head")
@@ -70,6 +145,7 @@ local function sense(e)
 					if e.kind ~= "Monster" then
 						if ch:GetAttribute("Crawling") == true then sight *= 0.55 end
 						if p:GetAttribute("FlashOn") then sight *= 1.35 end
+						if root.AssemblyLinearVelocity.Magnitude > 16 then sight *= 1.25 end
 					end
 					if dist < sight and (e.kind == "Monster" or hasLOS(e, p, root, ch)) then
 						best, bestDist = p, dist
@@ -129,17 +205,15 @@ local function followPath(e, now)
 end
 
 local function nearestDeployedAlive()
-	local best, bestDist = nil, math.huge
+	local list = {}
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("Deployed") then
 			local _, root = aliveChar(p)
-			if root then
-				local dist = root.Position.Magnitude
-				if dist < bestDist then best, bestDist = p, dist end
-			end
+			if root then table.insert(list, p) end
 		end
 	end
-	return best
+	if #list == 0 then return nil end
+	return list[rng:NextInteger(1, #list)]
 end
 
 ---------------------------------------------------------------- МОНСТР
@@ -205,12 +279,17 @@ local function wakeMonster()
 		kind = "Monster", cfg = CFG.Monster, anchorCF = anchor,
 		isMonster = true, dead = false, attackNextAt = 0, lastAlertAt = 0,
 		spawnCF = clone:GetPivot(),
+		motors = collectMotors(clone), phase = 0, stepPos = pos, stepAcc = 0,
+		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
+		muzzlePart = clone:FindFirstChild("Barrel", true),
 	}
 	monster.rec = rec
 	monster.active = true
 	table.insert(enemies, rec)
 
 	sound("MonsterRoar", pos)
+	burstFX(pos + Vector3.new(0, 3, 0), Color3.fromRGB(12, 10, 14), 26, 1.6)
+	workspace:SetAttribute("FlickerUntil", workspace:GetServerTimeNow() + 2)
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p:GetAttribute("Deployed") then shake(p, 0.35, 0.8) end
 	end
@@ -245,6 +324,7 @@ local function tickEnemy(e)
 			end
 			e.target = target
 			e.lastKnown = troot.Position
+			e.lookPos = troot.Position
 		end
 	end
 
@@ -284,6 +364,7 @@ local function tickEnemy(e)
 	local _, targetRoot = target and aliveChar(target)
 
 	-- атаки
+	e.aiming = false
 	if target and targetRoot then
 		local d = (targetRoot.Position - rootPos).Magnitude
 			-- приближение Монстра: фонарь начинает мигать (клиент читает FlickerUntil)
@@ -295,6 +376,7 @@ local function tickEnemy(e)
 				e.attackNextAt = now + e.cfg.MeleeCd
 				damagePlayer(target, e.cfg.MeleeDamage)
 				-- спека: перед скримером фонарь мигает и гаснет, затем захват
+				e.swingAt = now
 				local anchorCF, blastPos = e.anchorCF or e.head, targetRoot.Position
 				task.spawn(function()
 					local wasOn = target:GetAttribute("FlashOn") == true
@@ -319,12 +401,14 @@ local function tickEnemy(e)
 			if d < e.cfg.MeleeRange and now >= e.attackNextAt then
 				e.attackNextAt = now + e.cfg.MeleeCd
 				damagePlayer(target, e.cfg.MeleeDamage)
-				sound("Trap_BambooWhip", rootPos)
+				e.swingAt = now
+				sound("ScoutSwing", rootPos)
 				shake(target, 0.35, 0.3)
 			end
 		else
 			-- Guard / Sapper: дистанция и очереди
 			if visible and d >= e.cfg.MinRange and d <= e.cfg.MaxRange then
+				e.aiming = true
 				local look = Vector3.new(targetRoot.Position.X, rootPos.Y, targetRoot.Position.Z)
 				e.root.CFrame = CFrame.lookAt(rootPos, look)
 				e.humanoid:MoveTo(rootPos)
@@ -337,6 +421,10 @@ local function tickEnemy(e)
 							local humT, rootT, charT = aliveChar(target)
 							if not humT then return end
 							sound("VietcongShot", shooter.root.Position)
+							shooter.shotAt = os.clock()
+							local fromPos = shooter.muzzlePart and shooter.muzzlePart.WorldPosition or (shooter.root.Position + Vector3.new(0, 3, 0))
+							muzzleFX(fromPos)
+							tracerFX(fromPos, rootT.Position + Vector3.new(0, 2, 0))
 							local dd = (rootT.Position - shooter.root.Position).Magnitude
 							local chance = math.clamp(0.95 - dd / 110, 0.2, 0.85)
 							if shooter.kind == "Sapper" then chance = math.clamp(0.92 - dd / 130, 0.3, 0.9) end
@@ -366,6 +454,19 @@ local function tickEnemy(e)
 			e.lastKnown = nil
 			e.path = nil
 			if e.isMonster then e.target = nil end
+		end
+	end
+
+	-- шаги слышно всем: монстр топает тяжело, остальные — по грязи
+	if e.stepPos then
+		local moved = (rootPos - e.stepPos).Magnitude
+		e.stepPos = rootPos
+		if moved > 0.5 then
+			e.stepAcc = (e.stepAcc or 0) + moved
+			if e.stepAcc >= (e.isMonster and 6 or 4.2) then
+				e.stepAcc = 0
+				sound(e.isMonster and "MonsterStep" or "StepMud", rootPos)
+			end
 		end
 	end
 end
@@ -401,6 +502,9 @@ local function activate(model)
 		target = nil, lastKnown = nil, path = nil, waypoints = nil, wpIndex = 2,
 		attackNextAt = 0, lastAlertAt = 0, nextPathAt = 0,
 		spawnCF = model:GetPivot(), wanderAt = 0,
+		motors = collectMotors(model), phase = 0, stepPos = root.Position, stepAcc = 0,
+		lastHealth = hum.Health, swingAt = nil, shotAt = nil, aiming = false,
+		muzzlePart = model:FindFirstChild("Barrel", true),
 	}
 	table.insert(enemies, rec)
 
@@ -408,6 +512,18 @@ local function activate(model)
 		if rec.dead then return end
 		rec.dead = true
 		sound("VietcongDeath", root.Position)
+		burstFX(root.Position + Vector3.new(0, 2, 0), Color3.fromRGB(120, 25, 20), 16, 0.7)
+		-- трофей: с убитого врага часто выпадают патроны
+		if rng:NextNumber() < 0.45 then
+			local items = ServerStorage:FindFirstChild("Items")
+			local ammo = items and items:FindFirstChild("AmmoBox")
+			local runtime = workspace:FindFirstChild("Map_Runtime")
+			if ammo and runtime then
+				local drop = ammo:Clone()
+				drop:PivotTo(CFrame.new(root.Position + Vector3.new(0, 1.5, 0)))
+				drop.Parent = runtime
+			end
+		end
 		task.delay(18, function()
 			if model.Parent then model:Destroy() end
 		end)
@@ -440,6 +556,71 @@ NoiseEvent.Event:Connect(function(position, radius, kind)
 	end
 	if kind == "Big" and not monster.active and monster.wakeAt then
 		monster.wakeAt = math.min(monster.wakeAt, os.clock() + 6)
+	end
+end)
+
+---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ ВРАГОВ
+-- У ригов из билдера нет Animate-скрипта: позы задаём прямо в Motor6D.Transform
+-- (значение реплицируется клиентам). Ходьба/бег, прицел, взмахи, отдача, вздрог при уроне.
+local function poseJoint(motor, rotation)
+	if not motor then return end
+	motor.Transform = motor.C0:Inverse() * rotation * motor.C0
+end
+
+task.spawn(function()
+	while true do
+		local dt = RunService.Heartbeat:Wait()
+		local now = os.clock()
+		for _, e in ipairs(enemies) do
+			if e.dead or not e.model.Parent or not e.motors then continue end
+			local m = e.motors
+			local hum = e.humanoid
+			if e.lastHealth ~= nil and hum.Health < e.lastHealth then e.flinchAt = now end
+			e.lastHealth = hum.Health
+			local vel = e.root.AssemblyLinearVelocity
+			local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+			local moving = speed > 0.8 or hum.MoveDirection.Magnitude > 0.2
+			if moving then e.phase = (e.phase or 0) + dt * speed * (e.isMonster and 1.05 or 1.45) end
+			local ph = e.phase or 0
+			local swing = moving and math.sin(ph) or 0
+			local bob = moving and math.abs(math.sin(ph)) * (e.isMonster and 0.16 or 0.08) or 0
+			local flinch = e.flinchAt and math.max(0, 1 - (now - e.flinchAt) / 0.3) or 0
+			poseJoint(m.RootJoint, CFrame.Angles((e.isMonster and 0.38 or 0.07) - flinch * 0.3, 0, math.sin(ph) * 0.03) * CFrame.new(0, bob, 0))
+			poseJoint(m["Right Hip"], CFrame.Angles(swing * 0.7, 0, 0.04))
+			poseJoint(m["Left Hip"], CFrame.Angles(-swing * 0.7, 0, -0.04))
+			-- голова следит за целью; у монстра ещё и нервный тик
+			local yaw = 0
+			if e.lookPos then
+				local dir = e.lookPos - e.root.Position
+				if dir.Magnitude > 1 then
+					local localDir = e.root.CFrame:VectorToObjectSpace(dir)
+					yaw = math.clamp(math.atan2(localDir.X, -localDir.Z), -1.1, 1.1)
+				end
+			end
+			e.headYaw = (e.headYaw or 0) + (yaw - (e.headYaw or 0)) * math.min(1, dt * 6)
+			local twitch = e.isMonster and (math.sin(now * 9) * 0.05 + math.sin(now * 2.3) * 0.08) or 0
+			poseJoint(m.Neck, CFrame.Angles((e.isMonster and -0.25 or 0) + flinch * 0.2, e.headYaw or 0, twitch))
+			-- руки по типу врага
+			local strike = 0
+			if e.swingAt then
+				local t = (now - e.swingAt) / 0.38
+				if t >= 0 and t <= 1 then strike = math.sin(t * math.pi) end
+			end
+			local recoil = e.shotAt and math.max(0, 1 - (now - e.shotAt) / 0.18) or 0
+			if e.isMonster then
+				poseJoint(m["Right Shoulder"], CFrame.Angles(0.5 + swing * 0.55 - strike * 1.5 - flinch * 0.5, 0, 0.22))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(0.5 - swing * 0.55, 0, -0.22))
+			elseif e.kind == "Scout" then
+				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(65) - strike * math.rad(75) - flinch * 0.5, 0, 0.25 + strike * 0.15))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(-swing * 0.65, 0, -0.12))
+			else
+				local aim = e.aiming and 1 or 0
+				e.aimAmt = (e.aimAmt or 0) + (aim - (e.aimAmt or 0)) * math.min(1, dt * 8)
+				local a = e.aimAmt
+				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a) - recoil * 0.18 - flinch * 0.4, 0, 0.18 - 0.1 * a))
+				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a) - swing * 0.6 * (1 - a), 0, -0.15 + 0.08 * a))
+			end
+		end
 	end
 end)
 

@@ -84,6 +84,11 @@ function AudioManager.Play(name, position)
 		task.delay(8, function()
 			if holder then holder:Destroy() else sound:Destroy() end
 		end)
+	elseif position then
+		-- позиционный луп (гул монстра и т.п.) не должен висеть вечно
+		task.delay(15, function()
+			if holder then holder:Destroy() else sound:Destroy() end
+		end)
 	end
 	return sound
 end
@@ -133,6 +138,14 @@ function AudioManager.Start()
 			local deployed = player:GetAttribute("Deployed") == true
 			loop("TunnelDrone", deployed and underground)
 			loop("HeliFar", deployed and not underground)
+			-- сердцебиение: мало здоровья / мало кислорода / монстр рядом (FlickerUntil)
+			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local health = hum and hum.Health or 100
+			local o2 = player:GetAttribute("Oxygen") or 100
+			local flickerUntil = workspace:GetAttribute("FlickerUntil")
+			local monsterNear = flickerUntil ~= nil and workspace:GetServerTimeNow() < flickerUntil
+			loop("Heartbeat", deployed and (health < 35 or o2 < 30 or monsterNear))
+			loop("MonsterBreath", deployed and monsterNear)
 		end
 
 		if os.clock() > nextAmbient and player:GetAttribute("Deployed") then

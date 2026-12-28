@@ -61,6 +61,26 @@ end
 player.CharacterAdded:Connect(watchDamage)
 if player.Character then task.spawn(watchDamage, player.Character) end
 
+local hitmark = Instance.new("TextLabel")
+hitmark.AnchorPoint = Vector2.new(0.5, 0.5)
+hitmark.Position = UDim2.fromScale(0.5, 0.5)
+hitmark.Size = UDim2.fromOffset(70, 70)
+hitmark.BackgroundTransparency = 1
+hitmark.Text = "✕"
+hitmark.Font = Enum.Font.GothamBlack
+hitmark.TextSize = 36
+hitmark.TextColor3 = Color3.fromRGB(230, 60, 45)
+hitmark.TextTransparency = 1
+hitmark.ZIndex = 60
+hitmark.Parent = playerGui
+local hitmarkTween = nil
+local function showHitmark()
+	hitmark.TextTransparency = 0
+	if hitmarkTween then hitmarkTween:Cancel() end
+	hitmarkTween = TweenService:Create(hitmark, TweenInfo.new(0.35), {TextTransparency = 1})
+	hitmarkTween:Play()
+end
+
 ---------------------------------------------------------------- ПИСТОЛЕТ
 local nextShot = 0
 local function shoot()
@@ -111,6 +131,25 @@ Remotes.PistolFX.OnClientEvent:Connect(function(shooter, muzzle, hitPosition, di
 	task.delay(0.07, function() light:Destroy() end)
 	smoke(flash, 6, 0.25)
 	if didHit then smoke(spot(hitPosition), 5, 0.3) end
+	if didHit and typeof(hitPosition) == "Vector3" then
+		local delta = hitPosition - muzzle
+		local len = delta.Magnitude
+		if len > 2 then
+			local tracer = Instance.new("Part")
+			tracer.Name = "Tracer"
+			tracer.Anchored, tracer.CanCollide, tracer.CanTouch, tracer.CanQuery = true, false, false, false
+			tracer.CastShadow = false
+			tracer.Material = Enum.Material.Neon
+			tracer.Color = Color3.fromRGB(255, 190, 100)
+			tracer.Transparency = 0.35
+			tracer.Size = Vector3.new(0.07, 0.07, len)
+			tracer.CFrame = CFrame.lookAt((muzzle + hitPosition) / 2, hitPosition)
+			tracer.Parent = workspace
+			TweenService:Create(tracer, TweenInfo.new(0.08), {Transparency = 1}):Play()
+			task.delay(0.1, function() if tracer.Parent then tracer:Destroy() end end)
+		end
+		if shooter == player then showHitmark() end
+	end
 	if shooter ~= player then AudioManager.Play("PistolShot", muzzle) end
 end)
 
@@ -238,6 +277,13 @@ local function drawMap()
 			end
 		end
 	end
+	for _, o in ipairs(mapData.objectives or {}) do
+		local dotPos = markerTransform(o.position.X, o.position.Z)
+		local dot = ink(canvas, UDim2.fromOffset(9, 9), dotPos, Color3.fromRGB(190, 30, 20), 0)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = dot
+	end
 	meMarker = inkText("✚", UDim2.fromScale(0.5, 0.5), Color3.fromRGB(170, 25, 15), 22)
 end
 
@@ -265,6 +311,7 @@ local function toggleMap()
 	wheelRoot.Visible = false
 	tier = currentTier()
 	mapRoot.Visible = true
+	if player:GetAttribute("Role") == 3 then AudioManager.Play("RadioStatic") end
 	AudioManager.Play("MapPaper")
 	drawMap()
 	Remotes.MapData:FireServer()
@@ -326,6 +373,91 @@ end
 local grainTimer = 0
 local grainParts = grain:GetChildren()
 
+---------------------------------------------------------------- ТРЕКЕР ЦЕЛЕЙ И КОМПАС
+local objectiveGui = Instance.new("ScreenGui")
+objectiveGui.Name = "ObjectiveHUD"
+objectiveGui.DisplayOrder = 80
+objectiveGui.ResetOnSpawn = false
+objectiveGui.Parent = playerGui
+
+local objectiveLabel = Instance.new("TextLabel")
+objectiveLabel.AnchorPoint = Vector2.new(0, 0)
+objectiveLabel.Position = UDim2.fromOffset(12, 118)
+objectiveLabel.Size = UDim2.fromOffset(370, 76)
+objectiveLabel.BackgroundColor3 = Color3.fromRGB(8, 8, 6)
+objectiveLabel.BackgroundTransparency = 0.45
+objectiveLabel.BorderSizePixel = 0
+objectiveLabel.Font = Enum.Font.SpecialElite
+objectiveLabel.TextSize = 15
+objectiveLabel.TextColor3 = Color3.fromRGB(225, 215, 180)
+objectiveLabel.TextWrapped = true
+objectiveLabel.TextXAlignment = Enum.TextXAlignment.Left
+objectiveLabel.TextYAlignment = Enum.TextYAlignment.Top
+objectiveLabel.Parent = objectiveGui
+
+local compassLabel = Instance.new("TextLabel")
+compassLabel.AnchorPoint = Vector2.new(0.5, 0)
+compassLabel.Position = UDim2.new(0.5, 0, 0, 10)
+compassLabel.Size = UDim2.fromOffset(150, 30)
+compassLabel.BackgroundTransparency = 1
+compassLabel.Font = Enum.Font.GothamBold
+compassLabel.TextSize = 20
+compassLabel.TextColor3 = Color3.fromRGB(230, 225, 200)
+compassLabel.TextStrokeTransparency = 0.3
+compassLabel.Parent = objectiveGui
+
+local CARDINALS = {"С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"}
+local function updateObjective(camera)
+	local camY = camera.CFrame.Position.Y
+	local look = camera.CFrame.LookVector
+	local deg = math.deg(math.atan2(look.X, -look.Z)) % 360
+	compassLabel.Text = CARDINALS[math.floor((deg + 22.5) / 45) % 8 + 1] .. " " .. math.floor(deg) .. "°"
+	compassLabel.Visible = deployed()
+	local text
+	local blastEndsAt = workspace:GetAttribute("BlastEndsAt") or 0
+	if not deployed() then
+		text = "Лагерь: собери отряд в панели «ОТРЯДЫ» -> «Начать высадку»"
+	elseif workspace:GetAttribute("RadioCalled") == true then
+		text = "ВЕРТОЛЁТ В ПУТИ — все в зону посадки на поляне!"
+	elseif blastEndsAt > 0 and workspace:GetServerTimeNow() < blastEndsAt then
+		text = "ОБВАЛ ЧЕРЕЗ " .. math.ceil(blastEndsAt - workspace:GetServerTimeNow()) .. " СЕК — БЕГИТЕ К ВЫХОДУ!"
+	elseif camY > -8 then
+		text = "Спустись в люк. В Секторе 1 в тупиках лежит ржавый ключ-монтировка"
+	elseif camY > -45 then
+		text = player:GetAttribute("HasRustKey") == true
+			and "Ключ есть — открой им затвор в Сектор 2"
+			or "Ищи ржавый ключ-монтировку в тупиках Сектора 1. Метки мелом [G] помогут не заблудиться"
+	elseif camY > -85 then
+		local parts = {}
+		if player:GetAttribute("HasIntel") ~= true then
+			table.insert(parts, "Штаб: забери карту [M] и разведданные")
+		end
+		local valves = workspace:GetAttribute("ValvesTurned") or 0
+		if valves < 3 then
+			table.insert(parts, "Поверни вентили: " .. valves .. "/3 — откроют гермодверь в Сектор 3")
+		end
+		if player:GetAttribute("HasC4") == true then
+			table.insert(parts, "C4: опора в Глубоком секторе — концовка 2 (по желанию)")
+		end
+		if #parts == 0 then parts[1] = "Гермодверь открыта — путь в Сектор 3" end
+		text = table.concat(parts, ". ")
+	else
+		local notes = player:GetAttribute("RitualNotes") or 0
+		local parts = {"Следи за кислородом: под водой прячься в воздушные карманы"}
+		if notes < 3 then
+			table.insert(parts, "Ритуальные записки: " .. notes .. "/3")
+		else
+			table.insert(parts, "Потайной проход в алтарь: расстреляй проклятое сердце")
+		end
+		table.insert(parts, "Финальная развилка: Exit_True — выход, Exit_False — засада")
+		text = table.concat(parts, ". ")
+	end
+	objectiveLabel.Text = text
+	objectiveGui.Enabled = true
+end
+
+local objTimer = 0
+
 RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value + 2, function(dt)
 	ensureBeam()
 	local camera = workspace.CurrentCamera
@@ -368,6 +500,15 @@ RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value 
 	end
 
 	stats.Visible = active
+	if active and humanoid.Health < 35 then
+		hud.DamageFlash.BackgroundTransparency = 0.6 + math.sin(os.clock() * 5) * 0.2
+	end
+
+	objTimer += dt
+	if objTimer > 0.25 then
+		objTimer = 0
+		updateObjective(camera)
+	end
 	if not active then
 		mapRoot.Visible = false
 		wheelRoot.Visible = false
@@ -382,6 +523,7 @@ RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value 
 	stats.HealthLabel.Text = "Здоровье: " .. math.ceil(humanoid.Health) .. status
 	stats.AmmoLabel.Text = "M1911: " .. (player:GetAttribute("Ammo") or 0)
 	stats.BatteryLabel.Text = "Фонарь: " .. math.ceil(battery) .. "%" .. (on and " ●" or " ○")
+
 
 	if mapRoot.Visible then
 		local position = camera.CFrame.Position

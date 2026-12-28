@@ -95,4 +95,33 @@ task.spawn(function()
 	end
 end)
 
+-- фонарь долго выключен под землёй: тьма начинает подсовывать силуэты
+local flashOffSince = {}
+task.spawn(function()
+	while true do
+		task.wait(2)
+		for _, p in ipairs(Players:GetPlayers()) do
+			if not p:GetAttribute("Deployed") then
+				flashOffSince[p] = nil
+				continue
+			end
+			local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+			local underground = root and root.Position.Y < GameConfig.TunnelDepth
+			if underground and p:GetAttribute("FlashOn") ~= true then
+				if not flashOffSince[p] then flashOffSince[p] = os.clock() end
+				if os.clock() - flashOffSince[p] > 150 and os.clock() >= (screamerCd[p] or 0) then
+					flashOffSince[p] = os.clock()
+					screamerCd[p] = os.clock() + 90
+					local pos = root.Position + root.LookVector * 12 + Vector3.new(0, 1, 0)
+					JumpscareRemote:FireClient(p, "Hallucination", CFrame.new(pos, root.Position))
+					PlaySoundRemote:FireClient(p, "Whisper", pos)
+					CameraShakeRemote:FireClient(p, 0.4, 0.7)
+				end
+			else
+				flashOffSince[p] = nil
+			end
+		end
+	end
+end)
+
 print("[JumpscareSystem] Готов: ScreamerPoint/подводные силуэты/шёпоты активны")
