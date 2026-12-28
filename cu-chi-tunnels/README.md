@@ -47,6 +47,7 @@
 | `src/StarterPlayer/StarterPlayerScripts/LobbyClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/LobbyClient` |
 | `src/StarterPlayer/StarterPlayerScripts/MapClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/MapClient` |
 | `src/StarterPlayer/StarterPlayerScripts/JumpscareClient.luau` | **LocalScript** | `StarterPlayer/StarterPlayerScripts/JumpscareClient` |
+| `src/ServerScriptService/BakeWorld.luau` | **Script** (`Disabled = true`) | `ServerScriptService/BakeWorld` — запекает мир в файл в режиме **Run** (F8) |
 | `studio/Builder.luau` | Command Bar | вставляется в Command Bar Studio, в Explorer не остаётся |
 | `CuChi1968.rbxlx` | готовое место | `File → Open from File…` — все скрипты уже на своих путях |
 
@@ -81,6 +82,23 @@ https://github.com/m98978672-boop/games/releases/download/cuchi-1968-place/CuChi
 отдаются как `attachment`, поэтому скачиваются. Резервные варианты — архив
 `cu-chi-tunnels/CuChi1968-place.zip` (110 КБ, внутри тот же `.rbxlx`) и
 `curl -LO <raw-ссылка>` в терминале.
+
+### Вариант В: запечь мир в файл, чтобы карта была видна без Play
+
+По умолчанию в `.rbxlx` лежат только скрипты: лагерь строит Script `Builder` при старте
+сервера, а туннели — `MapGenerator` уже в раунде, после «ВЫСАДКА В ТУННЕЛИ». Поэтому в
+редакторе `Workspace` почти пустой, а «карты нет». Запечь её в файл:
+
+1. `ServerScriptService → BakeWorld → Disabled = false` (по умолчанию `true`).
+2. Нажми **`Run` (F8)**, не `Play`. Именно Run выполняет скрипты в самом месте,
+   поэтому созданная геометрия остаётся, а `Play` её отбрасывает после `Stop`.
+3. Дождись в Output: `[Bake] готово: сид …, комнат N, ярусов 3, X с`.
+4. `Stop` → `Ctrl+S`. Три яруса, ветки, ловушки и `Spawn_У_Люка` останутся в файле.
+5. Верни `BakeWorld → Disabled = true`; `Builder` тоже можно выключить, мир уже внутри.
+
+Сид задаётся константой `FIXED_SEED` в начале `BakeWorld`. В обычном раунде карта
+всё равно генерируется заново на каждую высадку — запекание нужно для правок в редакторе
+и для «быстрого старта» в туннелях.
 
 ### Вариант Б (ручной, из пустого места)
 

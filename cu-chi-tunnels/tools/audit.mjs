@@ -41,6 +41,7 @@ const EXPECTED_FILES = [
   'src/ServerScriptService/EnemyAI.luau',
   'src/ServerScriptService/JumpscareSystem.luau',
   'src/ServerScriptService/EndingSystem.luau',
+  'src/ServerScriptService/BakeWorld.luau',
   'src/StarterPlayer/StarterPlayerScripts/LobbyClient.luau',
   'src/StarterPlayer/StarterPlayerScripts/MapClient.luau',
   'src/StarterPlayer/StarterPlayerScripts/JumpscareClient.luau',

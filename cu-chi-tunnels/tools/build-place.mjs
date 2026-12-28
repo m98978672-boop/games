@@ -96,6 +96,8 @@ const serverScripts = [
   ['EnemyAI', 'src/ServerScriptService/EnemyAI.luau'],
   ['JumpscareSystem', 'src/ServerScriptService/JumpscareSystem.luau'],
   ['EndingSystem', 'src/ServerScriptService/EndingSystem.luau'],
+  // Инструмент разработчика: запекает мир в файл в режиме Run (F8). Выключен.
+  ['BakeWorld', 'src/ServerScriptService/BakeWorld.luau', true],
 ]
 
 const clientScripts = [
@@ -154,7 +156,10 @@ const serverScriptServiceItem = item('ServerScriptService', 'ServerScriptService
   // Builder первым: он создаёт ReplicatedStorage/Remotes, Tools, ServerStorage и мир.
   sourceScript('Script', 'Builder', read('studio/Builder.luau'), false),
   ...serverModules.map(([name, rel]) => sourceScript('ModuleScript', name, read(rel), undefined)),
-  ...serverScripts.map(([name, rel]) => sourceScript('Script', name, read(rel), false)),
+  // Третий элемент — Disabled: BakeWorld лежит в месте выключенным, его включает сам разработчик.
+  ...serverScripts.map(([name, rel, disabled]) =>
+    sourceScript('Script', name, read(rel), disabled === undefined ? false : disabled)
+  ),
 ])
 
 const starterPlayerScriptsItem = item(
