@@ -59651,6 +59651,11 @@ local hitConfirmedUntil = 0
 local assetFallbackShown = false
 local playSound: (string, Vector3?) -> boolean
 local updateMap: () -> ()
+local detailsHUDUntil = 0
+local ammoHUDUntil = 0
+local lastObjectiveText: string? = nil
+local lastQuestSignature: string? = nil
+local lastPistolEquipped = false
 
 local function playerGui(): PlayerGui
 	return player:WaitForChild("PlayerGui")
@@ -59731,12 +59736,15 @@ local function isEndingVisible(): boolean
 end
 
 local function setMouseMode()
-	if not ui then
-		return
-	end
-	local visibleCursor = ui.IsSettingsOpen() or not ui.IsLanguageChosen() or mapOpen or markOpen
-		or isEndingVisible() or Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
-	UserInputService.MouseBehavior = visibleCursor and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	-- Keep the native cursor under the pointer in every gameplay state.  The
+	-- camera still consumes MouseMovement.Delta below; LockCenter would hide
+	-- and pin the cursor instead of letting it follow the mouse.
+	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	UserInputService.MouseIconEnabled = true
+end
+
+local function revealHUDDetails(seconds: number)
+	detailsHUDUntil = math.max(detailsHUDUntil, os.clock() + seconds)
 end
 
 local function blockingInput(): boolean
@@ -60493,7 +60501,7 @@ local function updateInteractionHint()
 	local interface = hud()
 	local hint = interface and interface:FindFirstChild("InteractHint", true)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not hint or not hint:IsA("TextLabel") or not root or Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+	if not hint or not hint:IsA("TextLabel") or not root or blockingInput() then
 		if hint then
 			hint.Visible = false
 		end
@@ -60575,9 +60583,20 @@ local function updateHUD(deltaTime: number)
 	end
 	local healthVignette = interface:FindFirstChild("HealthVignette", true)
 	if healthVignette then
+		local lowHealth = humanoid ~= nil and humanoid.Health <= humanoid.MaxHealth * 0.3
+		healthVignette.Visible = os.clock() < hurtUntil or (lowHealth and not blockingInput())
 		healthVignette.BackgroundTransparency = os.clock() < hurtUntil and 0.25 or 1
 	end
-	local pistol = findTool("Pistol")
+	local fearVignette = interface:FindFirstChild("FearVignette", true)
+	if fearVignette then
+		fearVignette.Visible = os.clock() < scareUntil or hallucinationUntil > 0
+	end
+	local pistol = findTool("Pistol", true)
+	local pistolEquipped = pistol ~= nil
+	if pistolEquipped and not lastPistolEquipped then
+		ammoHUDUntil = os.clock() + 4
+	end
+	lastPistolEquipped = pistolEquipped
 	local ammoLabel = interface:FindFirstChild("AmmoLabel", true)
 	if ammoLabel and ammoLabel:IsA("TextLabel") then
 		markDynamic(ammoLabel)
@@ -60595,7 +60614,7 @@ local function updateHUD(deltaTime: number)
 	setBarCaption(batteryBar, "")
 	local crosshair = interface:FindFirstChild("Crosshair", true)
 	if crosshair then
-		crosshair.Visible = settings.Crosshair and not mapOpen and not markOpen
+		crosshair.Visible = settings.Crosshair and pistolEquipped and not blockingGameplayInput()
 		if crosshair:IsA("Frame") then
 			local hit = os.clock() < hitConfirmedUntil
 			crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or Color3.fromRGB(216, 198, 152)
@@ -60603,7 +60622,8 @@ local function updateHUD(deltaTime: number)
 	end
 	local hints = interface:FindFirstChild("KeyHints", true)
 	if hints then
-		hints.Visible = settings.KeyHints
+		hints.Visible = settings.KeyHints and not blockingGameplayInput()
+			and (detailsHUDUntil > os.clock() or crawling or crouching)
 		local firstHint = hints:FindFirstChild("Hint_1", true)
 		if firstHint and firstHint:IsA("TextLabel") then
 			markDynamic(firstHint)
@@ -60613,6 +60633,8 @@ local function updateHUD(deltaTime: number)
 	local crawlState = interface:FindFirstChild("CrawlStateLabel", true)
 	if crawlState and crawlState:IsA("TextLabel") then
 		markDynamic(crawlState)
+		crawlState.Visible = not blockingGameplayInput()
+			and (detailsHUDUntil > os.clock() or crawling or crouching)
 		crawlState.Text = (crawling and Shared.Translate("crawling", settings.Language) or crouching and Shared.Translate("crouching", settings.Language) or Shared.Translate("standing", settings.Language))
 			if crawling then
 				crawlState.Text ..= " · " .. Shared.Translate("r6PoseFallback", settings.Language)
@@ -60644,6 +60666,12 @@ local function updateHUD(deltaTime: number)
 			end
 		end
 	end
+	local questSignature = tostring(hasMap) .. "|" .. tostring(hasDocuments) .. "|"
+		.. tostring(hasC4) .. "|" .. tostring(notes)
+	if questSignature ~= lastQuestSignature then
+		lastQuestSignature = questSignature
+		revealHUDDetails(5)
+	end
 	local objective = interface:FindFirstChild("ObjectiveLabel", true)
 	if objective and objective:IsA("TextLabel") then
 		markDynamic(objective)
@@ -60658,6 +60686,10 @@ local function updateHUD(deltaTime: number)
 			key = "objectiveNotes"
 		end
 		objective.Text = Shared.Translate(key, settings.Language)
+		if objective.Text ~= lastObjectiveText then
+			lastObjectiveText = objective.Text
+			revealHUDDetails(6)
+		end
 	end
 	local wheel = interface:FindFirstChild("WallMarkWheel", true)
 	local counter = wheel and wheel:FindFirstChild("Counter", true)
@@ -60676,6 +60708,30 @@ local function updateHUD(deltaTime: number)
 		if remaining > 0 then
 			timer.Text = string.format("%.1f", remaining)
 		end
+	end
+	local now = os.clock()
+	local statusPanel = interface:FindFirstChild("StatusPanel", true)
+	if statusPanel then
+		local healthMissing = humanoid ~= nil and humanoid.Health < humanoid.MaxHealth
+		local statusNeeded = healthMissing or stamina < 99.9 or crawling or crouching
+			or underwater or oxygen < 99.9 or (flashlightOn and battery < 99.9)
+		statusPanel.Visible = not blockingInput() and (statusNeeded or detailsHUDUntil > now)
+	end
+	local ammoPanel = interface:FindFirstChild("AmmoPanel", true)
+	if ammoPanel then
+		ammoPanel.Visible = pistolEquipped and ammoHUDUntil > now and not blockingGameplayInput()
+	end
+	local objectiveVisible = not blockingInput() and detailsHUDUntil > now
+	if objective then
+		objective.Visible = objectiveVisible
+	end
+	local questRow = interface:FindFirstChild("QuestRow", true)
+	if questRow then
+		questRow.Visible = objectiveVisible
+	end
+	local subtitle = interface:FindFirstChild("SubtitleLabel", true)
+	if subtitle and subtitle:IsA("TextLabel") then
+		subtitle.Visible = settings.Subtitles and subtitle.Text ~= ""
 	end
 	if mapOpen then
 		updateMap()
@@ -60792,7 +60848,9 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			mapOpen = false
 			markOpen = false
 			sendMovement(true)
-		setOverlayVisibility()
+			revealHUDDetails(8)
+			ammoHUDUntil = os.clock() + 4
+			setOverlayVisibility()
 		elseif event == "LobbyUpdated" then
 			if ui then
 				ui.SetLobby(payload[1])
@@ -60890,6 +60948,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 		end
 		setMouseMode()
 		elseif event == "ShotFired" then
+			ammoHUDUntil = os.clock() + 3
 			playSound("Pistol_Fire", payload[1])
 		elseif event == "HitConfirmed" then
 			hitConfirmedUntil = os.clock() + 0.12
@@ -60918,6 +60977,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 		elseif event == "MarkPlaced" then
 			playSound("Chalk_Draw", nil)
 			elseif event == "InventoryChanged" then
+			revealHUDDetails(5)
 			setOverlayVisibility()
 			updateMap()
 	elseif event == "RadioPlayed" then
@@ -61008,6 +61068,8 @@ setMouseMode()
 local recoveredState = Workspace:GetAttribute("TunnelRatsGameState")
 	if recoveredState == "Playing" then
 		ui.SetGameStarted()
+		revealHUDDetails(8)
+		ammoHUDUntil = os.clock() + 4
 		startMatchAudio()
 	elseif recoveredState == "Ending" then
 		ui.SetGameStarted()
