@@ -211,14 +211,27 @@ export function classifyFile(name) {
     return { kind: 'skip', reason: 'мусор архиватора / скриншоты / кэш / node_modules' };
   }
   const ext = path.posix.extname(lower);
-  if (ext === '.lua') {
-    if (/(^|[^a-z])client([^a-z]|$)/.test(base) || lower.includes('/client/') || base.startsWith('client')) {
-      return { kind: 'script', className: 'LocalScript', service: 'StarterGui' };
+  if (ext === '.lua' || ext === '.luau') {
+    // Command Bar-скрипт («01_CommandBar_Build.luau») — не сервис-cкрипт:
+    // его вставляют ручками в Command Bar внутри Studio. Кладём в ServerStorage.
+    if (/command\s*bar/i.test(base)) return { kind: 'commandbar' };
+    // Суффиксы в стиле Rojo: *.server.luau → Script, *.client.luau → LocalScript
+    let className = 'ModuleScript';
+    if (/\.server\.(lua|luau)$/.test(base) || /(^|[^a-z])server([^a-z]|$)/.test(base) || lower.includes('/server/') || base.startsWith('server')) {
+      className = 'Script';
+    } else if (/\.client\.(lua|luau)$/.test(base) || /(^|[^a-z])client([^a-z]|$)/.test(base) || lower.includes('/client/') || base.startsWith('client')) {
+      className = 'LocalScript';
     }
-    if (/(^|[^a-z])server([^a-z]|$)/.test(base) || lower.includes('/server/') || base.startsWith('server')) {
-      return { kind: 'script', className: 'Script', service: 'ServerScriptService' };
+    // Если путь начинается с имени сервиса (ReplicatedStorage/...,
+    // ServerScriptService/..., StarterPlayer/...) — уважаем его как есть.
+    const KNOWN_SERVICES = { replicatedstorage: 'ReplicatedStorage', serverscriptservice: 'ServerScriptService', serverstorage: 'ServerStorage', startergui: 'StarterGui', starterplayer: 'StarterPlayer' };
+    const firstSeg = lower.split('/')[0];
+    let service = KNOWN_SERVICES[firstSeg] || null;
+    if (!service) {
+      service = className === 'Script' ? 'ServerScriptService'
+        : className === 'LocalScript' ? 'StarterGui' : 'ReplicatedStorage';
     }
-    return { kind: 'script', className: 'ModuleScript', service: 'ReplicatedStorage' };
+    return { kind: 'script', className, service };
   }
   if (TEXT_EXT.has(ext)) return { kind: 'text' };
   if (BINARY_EXT.has(ext)) return { kind: 'binary' };
@@ -377,17 +390,13 @@ function folderItem(xml, name, children) {
 /** Строит дерево Folder-ов по путям файлов. transform(file) → Item-строка. */
 function buildTree(xml, files, transform) {
   // files: [{ path: 'a/b/c.txt', ... }]
-  const root = new Map(); // name -> { files: [], dirs: Map }
-  const ensureDir = (map, name) => {
-    if (!map.has(name)) map.set(name, { files: [], dirs: new Map() });
-    return map.get(name);
-  };
+  // Корень — полноценный узел { dirs: Map, files: [] }: файлы без подпапки
+  // обязаны попадать в результат, а не в одноразовый массив.
+  const rootNode = { dirs: new Map(), files: [] };
   for (const f of files) {
     const parts = f.path.split('/').filter(Boolean);
     const fileName = parts.pop() || 'file';
-    let node = { files: [], dirs: root };
-    // root — это Map; оборачиваем
-    let cur = { dirs: root, files: [] };
+    let cur = rootNode;
     for (const d of parts) {
       if (!cur.dirs.has(d)) cur.dirs.set(d, { dirs: new Map(), files: [] });
       cur = cur.dirs.get(d);
@@ -400,7 +409,7 @@ function buildTree(xml, files, transform) {
     for (const f of node.files) out.push(transform(f));
     return out;
   };
-  return render({ dirs: root, files: [] });
+  return render(rootNode);
 }
 
 // ------------------------------------------------------------- сборка
@@ -459,9 +468,19 @@ export function buildPlaceXml({ placeName, files, parts, stats, baseZ = null }) 
 
   // --- скрипты ---
   const luaFiles = files.filter((f) => f.kind === 'script');
-  const serverScripts = luaFiles.filter((f) => f.className === 'Script');
-  const clientScripts = luaFiles.filter((f) => f.className === 'LocalScript');
-  const moduleScripts = luaFiles.filter((f) => f.className === 'ModuleScript');
+  // Путь внутри сервиса: отрезаем сегмент-имя сервиса, если он был в ZIP
+  // (ReplicatedStorage/GameConfig.luau → GameConfig.luau в ReplicatedStorage)
+  const SERVICE_SEGS = ['replicatedstorage', 'serverscriptservice', 'serverstorage', 'startergui', 'starterplayer'];
+  const relPath = (name) => {
+    const segs = String(name).replace(/\\/g, '/').split('/').filter(Boolean);
+    if (segs.length > 1 && SERVICE_SEGS.includes(segs[0].toLowerCase())) segs.shift();
+    return segs.join('/');
+  };
+  // Имя скрипта в Studio: EquipmentSystem.server.luau → EquipmentSystem
+  const scriptName = (fn) => String(fn).replace(/\.(server|client)\.(luau|lua)$/i, '').replace(/\.(luau|lua)$/i, '');
+  const byService = (s) => luaFiles.filter((f) => f.service === s);
+  const mkTree = (list) => buildTree(xml, list.map((f) => ({ path: relPath(f.name), f })), (node) =>
+    scriptItem(xml, node.f.className, scriptName(node.fileName), node.f.text));
 
   const mainLua = `-- ${placeName} — собрано из ZIP через Roblox Builder
 -- Этот скрипт — заглушка-старт: он печатает список файлов и ждёт
@@ -478,16 +497,15 @@ if sourceFiles then
 end
 `;
 
-  const serverTree = buildTree(xml, serverScripts.map((f) => ({ path: f.name, f })), (node) =>
-    scriptItem(xml, 'Script', path.posix.basename(node.fileName, '.lua'), node.f.text));
-  const clientTree = buildTree(xml, clientScripts.map((f) => ({ path: f.name, f })), (node) =>
-    scriptItem(xml, 'LocalScript', path.posix.basename(node.fileName, '.lua'), node.f.text));
-  const moduleTree = buildTree(xml, moduleScripts.map((f) => ({ path: f.name, f })), (node) =>
-    scriptItem(xml, 'ModuleScript', path.posix.basename(node.fileName, '.lua'), node.f.text));
+  const sssTree = mkTree(byService('ServerScriptService'));
+  const rsTree = mkTree(byService('ReplicatedStorage'));
+  const sgTree = mkTree(byService('StarterGui'));
+  const spTree = mkTree(byService('StarterPlayer'));
+  const ssTree = mkTree(byService('ServerStorage'));
 
   const serverScriptService = xml.item('ServerScriptService', 'ServerScriptService', [], [
     scriptItem(xml, 'Script', 'Main', mainLua),
-    ...(serverTree.length ? [folderItem(xml, 'ScriptsFromZip', serverTree)] : []),
+    ...(sssTree.length ? [folderItem(xml, 'ScriptsFromZip', sssTree)] : []),
   ]);
 
   // --- исходники (текст) ---
@@ -521,22 +539,31 @@ return {
   const replicated = xml.item('ReplicatedStorage', 'ReplicatedStorage', [], [
     scriptItem(xml, 'ModuleScript', 'PlaceData', placeDataLua),
     ...(sourceTree.length ? [folderItem(xml, 'SourceFiles', sourceTree)] : []),
-    ...(moduleTree.length ? [folderItem(xml, 'SourceScripts', moduleTree)] : []),
+    ...(rsTree.length ? [folderItem(xml, 'SourceScripts', rsTree)] : []),
   ]);
+
+  // Command Bar-скрипты сборки мира — StringValue в ServerStorage:
+  // в Studio их копируют в Command Bar и запускают один раз в режиме редактирования.
+  const commandbarItems = files.filter((f) => f.kind === 'commandbar')
+    .map((f) => stringValueItem(xml, path.posix.basename(f.name), f.text || ''));
 
   const serverStorage = xml.item('ServerStorage', 'ServerStorage', [], [
     ...(assetItems.length ? [folderItem(xml, 'Assets', assetItems)] : []),
+    ...(commandbarItems.length ? [folderItem(xml, 'CommandBarScripts', commandbarItems)] : []),
+    ...(ssTree.length ? [folderItem(xml, 'ScriptsFromZip', ssTree)] : []),
   ]);
 
   const starterGui = xml.item('StarterGui', 'StarterGui', [], [
-    ...(clientTree.length ? [folderItem(xml, 'ClientScripts', clientTree)] : []),
+    ...(sgTree.length ? [folderItem(xml, 'ClientScripts', sgTree)] : []),
   ]);
+
+  const starterPlayer = xml.item('StarterPlayer', 'StarterPlayer', [], spTree);
 
   const lighting = xml.item('Lighting', 'Lighting', [], []);
 
   // Формат RBXLX: сервисы — Item-ы ПРЯМО под <roblox> (без обёртки DataModel),
   // файл начинается сразу с байтов "<roblox" и заканчивается ровно "</roblox>".
-  const services = [workspace, serverScriptService, replicated, serverStorage, starterGui, lighting]
+  const services = [workspace, serverScriptService, replicated, serverStorage, starterGui, starterPlayer, lighting]
     .map((s) => s.split('\n').map((l) => '  ' + l).join('\n'))
     .join('\n');
   return `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">\n` +
@@ -695,7 +722,7 @@ export function buildFromZip(zipPath, { name = null, outDir = DEFAULT_OUT } = {}
   for (const rf of rawFiles) {
     const cls = classifyFile(rf.name);
     const entry = { name: rf.name, data: rf.data, ...cls };
-    if (cls.kind === 'script' || cls.kind === 'text') {
+    if (cls.kind === 'script' || cls.kind === 'text' || cls.kind === 'commandbar') {
       entry.text = isProbablyText(rf.data) ? decodeText(rf.data) : '';
       if (cls.kind === 'text' && entry.text) {
         for (const p of extractPartsFromText(entry.text, rf.name)) {

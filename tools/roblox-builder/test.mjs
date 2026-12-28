@@ -15,6 +15,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 assert.equal(classifyFile('src/server/main.lua').className, 'Script');
 assert.equal(classifyFile('src/client/hud.lua').className, 'LocalScript');
 assert.equal(classifyFile('shared/util.lua').className, 'ModuleScript');
+// .luau + суффиксы Rojo + папки-сервисы (как в vietnamese-tunnel-horror-project)
+assert.equal(classifyFile('ServerScriptService/EquipmentSystem.server.luau').className, 'Script');
+assert.equal(classifyFile('ServerScriptService/EquipmentSystem.server.luau').service, 'ServerScriptService');
+assert.equal(classifyFile('StarterPlayer/StarterPlayerScripts/EquipmentClient.client.luau').className, 'LocalScript');
+assert.equal(classifyFile('StarterPlayer/StarterPlayerScripts/EquipmentClient.client.luau').service, 'StarterPlayer');
+assert.equal(classifyFile('ReplicatedStorage/GameConfig.luau').className, 'ModuleScript');
+assert.equal(classifyFile('ReplicatedStorage/GameConfig.luau').service, 'ReplicatedStorage');
+assert.equal(classifyFile('01_CommandBar_Build.luau').kind, 'commandbar');
 assert.equal(classifyFile('.shots/menu.png').kind, 'skip');
 assert.equal(classifyFile('package-lock.json').kind, 'skip');
 assert.equal(classifyFile('node_modules/react/index.js').kind, 'skip');
