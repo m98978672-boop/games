@@ -7,11 +7,77 @@ local Workspace = game:GetService("Workspace")
 
 local Character = {}
 local records: { [Instance]: any } = setmetatable({}, { __mode = "k" })
+-- Reset clears the active pose record, but not the original bind geometry.
+-- Keeping this separate prevents a crawl-posed rig from becoming its own
+-- standing reference on a later spawn/reset.
+local bindGeometry: { [Instance]: any } = setmetatable({}, { __mode = "k" })
 
 local CRAWL_COLLIDER_NAME = "TunnelRatsCrawlCollider"
 local CRAWL_HEIGHT = 0.75
 local CRAWL_LENGTH = 3.2
-local CRAWL_HIP_HEIGHT = 0.65
+local CROUCH_DROP = 1.0
+
+local function hasR6Parts(character: Model): boolean
+	return character:FindFirstChild("Torso") ~= nil
+		and (character:FindFirstChild("Left Leg") ~= nil or character:FindFirstChild("Right Leg") ~= nil)
+end
+
+-- Measure the bind pose instead of assuming that every avatar has the same leg
+-- length.  In particular, the custom monster rig has a different root/torso
+-- offset from the default R6 player.  The root's local Y axis is used so a yaw
+-- rotation does not change the result.
+local function measureStandingGeometry(character: Model, root: BasePart, humanoid: Humanoid): (number, number, boolean)
+	local isR6 = hasR6Parts(character)
+	local leftLeg = character:FindFirstChild("Left Leg") :: BasePart?
+	local rightLeg = character:FindFirstChild("Right Leg") :: BasePart?
+	local legLength = leftLeg and leftLeg.Size.Y or rightLeg and rightLeg.Size.Y or 0
+	local footParts: { BasePart } = {}
+	if isR6 then
+		if leftLeg then
+			table.insert(footParts, leftLeg)
+		end
+		if rightLeg then
+			table.insert(footParts, rightLeg)
+		end
+	else
+		local leftFoot = character:FindFirstChild("LeftFoot") :: BasePart?
+		local rightFoot = character:FindFirstChild("RightFoot") :: BasePart?
+		if leftFoot then
+			table.insert(footParts, leftFoot)
+		end
+		if rightFoot then
+			table.insert(footParts, rightFoot)
+		end
+	end
+
+	local lowestBottom: number? = nil
+	for _, part in ipairs(footParts) do
+		local ok, localPosition = pcall(function()
+			return root.CFrame:PointToObjectSpace(part.Position)
+		end)
+		if ok and localPosition then
+			local bottom = localPosition.Y - part.Size.Y * 0.5
+			if lowestBottom == nil or bottom < lowestBottom then
+				lowestBottom = bottom
+			end
+		end
+	end
+
+	local clearance: number
+	if lowestBottom ~= nil and lowestBottom < -root.Size.Y * 0.5 - 0.001 then
+		clearance = -lowestBottom
+	elseif #footParts == 0 then
+		-- A lightweight/custom rig without legs has no separate foot reference.
+		-- Its root bottom is the safest available standing reference.
+		clearance = root.Size.Y * 0.5
+	elseif isR6 then
+		-- Fallback for a rig whose joints have not reached their bind pose yet.
+		clearance = legLength + root.Size.Y * 0.5 + humanoid.HipHeight
+	else
+		clearance = root.Size.Y * 0.5 + humanoid.HipHeight
+	end
+	return math.max(0.25, clearance), legLength, isR6
+end
 
 local function capture(character: Model): any
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -25,34 +91,57 @@ local function capture(character: Model): any
 	if staleCollider then
 		staleCollider:Destroy()
 	end
+
+	local bind = bindGeometry[character]
+	if bind == nil then
+		local standingClearance, legLength, isR6 = measureStandingGeometry(character, root, humanoid)
+		bind = {
+			RootSize = root.Size,
+			RootCanCollide = root.CanCollide,
+			RootCanTouch = root.CanTouch,
+			HipHeight = humanoid.HipHeight,
+			StandingRootClearance = standingClearance,
+			LegLength = legLength,
+			IsR6 = isR6,
+			Parts = {},
+			Motors = {},
+		}
+		bindGeometry[character] = bind
+	end
+	-- Add newly cloned parts without overwriting the original bind values.
+	-- This matters when capture happens after Reset while the old pose was active.
+	for _, descendant in ipairs(character:GetDescendants()) do
+		if descendant.Name ~= CRAWL_COLLIDER_NAME then
+			if descendant:IsA("BasePart") and bind.Parts[descendant] == nil then
+				bind.Parts[descendant] = {
+					CanCollide = descendant.CanCollide,
+					CanTouch = descendant.CanTouch,
+				}
+			elseif descendant:IsA("Motor6D") and bind.Motors[descendant] == nil then
+				bind.Motors[descendant] = { C0 = descendant.C0, C1 = descendant.C1 }
+			end
+		end
+	end
+
 	local record: any = {
 		Character = character,
 		Root = root,
 		Humanoid = humanoid,
-		RootSize = root.Size,
-		RootCanCollide = root.CanCollide,
-		RootCanTouch = root.CanTouch,
-		HipHeight = humanoid.HipHeight,
-		Parts = {},
-		Motors = {},
+		RootSize = bind.RootSize,
+		RootCanCollide = bind.RootCanCollide,
+		RootCanTouch = bind.RootCanTouch,
+		HipHeight = bind.HipHeight,
+		StandingRootClearance = bind.StandingRootClearance,
+		LegLength = bind.LegLength,
+		IsR6 = bind.IsR6,
+		Parts = bind.Parts,
+		Motors = bind.Motors,
 		Crawling = nil,
 		Crouching = nil,
 		CrawlCollider = nil,
 		CrawlWeld = nil,
 		AnimationTime = 0,
 	}
-	for _, descendant in ipairs(character:GetDescendants()) do
-		if descendant.Name ~= CRAWL_COLLIDER_NAME then
-			if descendant:IsA("BasePart") then
-				record.Parts[descendant] = {
-					CanCollide = descendant.CanCollide,
-					CanTouch = descendant.CanTouch,
-				}
-			elseif descendant:IsA("Motor6D") then
-				record.Motors[descendant] = { C0 = descendant.C0, C1 = descendant.C1 }
-			end
-		end
-	end
 	records[character] = record
 	return record
 end
@@ -234,6 +323,9 @@ function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, qu
 	end
 	local cf = queryCFrame or root.CFrame
 	local size = querySize or root.Size
+	if cf == nil or size == nil then
+		return false
+	end
 	local ok, parts = pcall(function()
 		local params = OverlapParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
@@ -268,7 +360,11 @@ function Character.HasOverheadClearance(character: Model, standingSize: Vector3?
 	local size = standingSize or (record and record.RootSize) or Vector3.new(root.Size.X, 2, root.Size.Z)
 	local queryCFrame = standingCFrame or root.CFrame
 	local origin = root.Position + Vector3.new(0, 0.35, 0)
-	local distance = math.max(3.2, size.Y + 2.5)
+	-- Measure to the proposed standing top, not just the current crawl root.
+	-- The root-to-foot clearance also covers tall custom rigs whose head is
+	-- much higher than HumanoidRootPart + root.Size.Y * 0.5.
+	local standingReach = math.max(size.Y * 0.5, record and record.StandingRootClearance or 0)
+	local distance = math.max(0.5, queryCFrame.Position.Y + standingReach - origin.Y + 1)
 	local raycastOk, hit = pcall(function()
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
@@ -284,31 +380,130 @@ function Character.HasOverheadClearance(character: Model, standingSize: Vector3?
 	return not Character.HasBlockingOverlap(character, queryCFrame, size)
 end
 
--- Make a small, checked correction when a character is already intersecting a
--- wall after a spawn, pose change, or teleport.  No unchecked teleport is done.
+-- Check whether a character is intersecting world geometry.  Do not guess an
+-- exit by moving the root through a wall: a final box that happens to be empty
+-- does not prove that the path to it was safe.  Ordinary physics contact is left
+-- to the engine; explicit teleports must validate their destination first.
 function Character.TryDepenetrate(character: Model): boolean
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root == nil then
 		return false
 	end
-	if not Character.HasBlockingOverlap(character) then
-		return true
+	return not Character.HasBlockingOverlap(character)
+end
+
+-- Distance from the supporting surface to the center of HumanoidRootPart in
+-- the standing bind pose.  Prefer the measured rig geometry; the Roblox formula
+-- is only a fallback for a rig whose joints have not been posed yet.
+function Character.GetStandingRootClearance(character: Model): number
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid?
+	if root == nil or humanoid == nil then
+		return 3
 	end
-	local current = root.CFrame
-	local candidates = {
-		current + Vector3.new(0, 0.25, 0),
-		current + Vector3.new(0, 0.5, 0),
-		current + Vector3.new(0, 1, 0),
-		current * CFrame.new(0, 0, 0.5),
-		current * CFrame.new(0, 0, 1),
-	}
-	for _, candidate in ipairs(candidates) do
-		if not Character.HasBlockingOverlap(character, candidate) then
-			root.CFrame = candidate
-			return true
+	local record = getRecord(character)
+	if record and record.StandingRootClearance ~= nil then
+		return record.StandingRootClearance
+	end
+	return 3
+end
+
+-- surfaceCFrame describes the supporting top surface, not the center of a
+-- SpawnLocation.  The small margin prevents physics jitter from starting with
+-- the feet already inside the floor.
+function Character.GetRootCFrameAbove(character: Model, surfaceCFrame: CFrame): CFrame
+	local clearance = Character.GetStandingRootClearance(character) + 0.1
+	return surfaceCFrame * CFrame.new(0, clearance, 0)
+end
+
+function Character.GetStandingRootSize(character: Model): Vector3?
+	local record = records[character]
+	if record and record.RootSize ~= nil then
+		return record.RootSize
+	end
+	local bind = bindGeometry[character]
+	if bind and bind.RootSize ~= nil then
+		return bind.RootSize
+	end
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root and root.Size or nil
+end
+
+-- Find a collidable supporting surface below an authored spawn/anchor.  The
+-- returned frame keeps the anchor's X/Z and rotation, but uses the hit's Y.
+-- Non-collidable trigger parts are skipped instead of being mistaken for floors.
+-- maxDistance is the desired depth below the anchor center.  The ray starts
+-- above the marker so tall trigger volumes do not hide the supporting floor.
+function Character.FindSupportingSurface(character: Model, anchor: BasePart, maxDistance: number): CFrame?
+	if anchor.Parent == nil or maxDistance <= 0 then
+		return nil
+	end
+	local ok, rotation = pcall(function()
+		return anchor.CFrame.Rotation
+	end)
+	if not ok or rotation == nil then
+		rotation = CFrame.new().Rotation
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	-- The authored marker is not a supporting floor, even when a mock or an
+	-- older Studio version does not honor CanQuery filtering.
+	params.FilterDescendantsInstances = { character, anchor }
+	params.IgnoreWater = true
+	local direction = Vector3.new(0, -1, 0)
+	local origin = Vector3.new(
+		anchor.Position.X,
+		anchor.Position.Y + anchor.Size.Y * 0.5 + 0.25,
+		anchor.Position.Z
+	)
+	local minimumY = anchor.Position.Y - maxDistance
+	for _ = 1, 12 do
+		local remaining = origin.Y - minimumY
+		if remaining <= 0 then
+			return nil
 		end
+		local queryOk, hit = pcall(function()
+			return Workspace:Raycast(origin, direction * remaining, params)
+		end)
+		if not queryOk or not hit or not hit.Instance or not hit.Instance:IsA("BasePart") then
+			return nil
+		end
+		local part = hit.Instance :: BasePart
+		local hitY = hit.Position.Y
+		local normalY = hit.Normal and hit.Normal.Y or 1
+		local isSupport = part ~= anchor
+			and part.CanCollide == true
+			and part.CanQuery ~= false
+			and not part:IsDescendantOf(character)
+			and hitY <= anchor.Position.Y + 0.25
+			and hitY >= minimumY - 0.001
+			and normalY >= 0.5
+		if isSupport then
+			return CFrame.new(anchor.Position.X, hitY, anchor.Position.Z) * rotation
+		end
+		-- Continue below a trigger, ceiling, or side hit.  Never return a
+		-- non-supporting part as the floor merely because it was hit first.
+		if hitY >= origin.Y then
+			return nil
+		end
+		origin = hit.Position + direction * 0.05
 	end
-	return false
+	return nil
+end
+
+function Character.GetSpawnCFrame(character: Model, spawn: BasePart): CFrame?
+	local surface = Character.FindSupportingSurface(character, spawn, math.max(4, spawn.Size.Y * 0.5 + 4))
+	if surface then
+		return Character.GetRootCFrameAbove(character, surface)
+	end
+	-- Older Studio versions and lightweight mocks may not implement Raycast.
+	-- Authored spawn/enemy markers are thin pads whose bottom is the floor
+	-- reference.  Never apply that assumption to a tall trigger volume.
+	if spawn.Size.Y <= 0.5 then
+		local bottomSurface = spawn.CFrame * CFrame.new(0, -spawn.Size.Y * 0.5, 0)
+		return Character.GetRootCFrameAbove(character, bottomSurface)
+	end
+	return nil
 end
 
 -- Move a player character by its HumanoidRootPart, not by Model.PrimaryPart.
@@ -320,17 +515,36 @@ function Character.PivotToRoot(character: Model, targetCFrame: CFrame): boolean
 	if root == nil then
 		return false
 	end
+	local standingSize = Character.GetStandingRootSize(character)
+	if standingSize ~= nil and Character.HasBlockingOverlap(character, targetCFrame, standingSize) then
+		return false
+	end
 	local ok = pcall(function()
+		local pivotOffset = CFrame.new()
+		pcall(function()
+			pivotOffset = root.PivotOffset or pivotOffset
+		end)
 		character.PrimaryPart = root
-		character:PivotTo(targetCFrame)
+		-- A model pivot is PrimaryPart.CFrame * PrimaryPart.PivotOffset.  Include
+		-- that offset so PivotTo places the root itself at targetCFrame instead of
+		-- leaving an R6 Head offset in the transform.
+		character:PivotTo(targetCFrame * pivotOffset)
 	end)
 	if ok then
 		return true
 	end
-	-- Keep older Studio builds and lightweight hosts usable.  Humanoid root
-	-- transforms still drive the connected rig when Model:PivotTo is unavailable.
-	root.CFrame = targetCFrame
-	return true
+	-- Moving only HumanoidRootPart leaves the connected avatar behind and can
+	-- snag it on geometry.  If the model pivot could not be performed, fail
+	-- instead of silently doing a different, unsafe teleport.
+	return false
+end
+
+function Character.PivotToSpawn(character: Model, spawn: BasePart): boolean
+	local targetCFrame = Character.GetSpawnCFrame(character, spawn)
+	if targetCFrame == nil then
+		return false
+	end
+	return Character.PivotToRoot(character, targetCFrame)
 end
 
 -- Set the R6/R15 head's world orientation without moving its joint position.
@@ -360,42 +574,77 @@ function Character.ApplyLook(character: Model, yaw: number, pitch: number): bool
 	return true
 end
 
-local function ensureCrawlCollider(record: any, size: Vector3)
-	local root = record.Root :: BasePart
-	local collider = record.CrawlCollider :: BasePart?
-	if collider and collider.Parent then
-		collider.Size = size
-		return
+local function currentRootClearance(root: BasePart, record: any): number
+	if record.Crawling == true then
+		return root.Size.Y * 0.5
+	elseif record.Crouching == true then
+		return math.max(CRAWL_HEIGHT * 0.5, record.StandingRootClearance - CROUCH_DROP)
 	end
-	collider = Instance.new("Part")
-	collider.Name = CRAWL_COLLIDER_NAME
-	collider.Size = size
-	collider.CFrame = root.CFrame
-	collider.Anchored = false
-	collider.CanCollide = true
-	collider.CanTouch = false
-	collider.CanQuery = false
-	collider.Transparency = 1
-	collider.CastShadow = false
-	collider.Parent = record.Character
-	-- The low part, rather than the full-size root or limbs, is the only
-	-- collidable character volume while crawling.  A weld makes it follow the
-	-- vertical root without rotating or teleporting the avatar.
-	local ok, weld = pcall(function()
-		local created = Instance.new("WeldConstraint")
-		created.Name = "TunnelRatsCrawlWeld"
-		created.Part0 = root
-		created.Part1 = collider
-		created.Parent = collider
-		return created
-	end)
-	record.CrawlCollider = collider
-	record.CrawlWeld = ok and weld or nil
+	return record.StandingRootClearance
 end
 
--- Called only by the server.  Changing collision here (rather than only on a
--- LocalScript) makes the low crawl volume authoritative for every client.
--- Returns false when the requested volume or standing clearance is blocked.
+local function findSupportingFloorY(character: Model, root: BasePart, record: any): number?
+	-- Use the actual floor when available.  This also handles a crouch transition,
+	-- where root.Position - standingClearance is no longer a reliable foot
+	-- position.  Non-query trigger volumes are deliberately ignored.
+	local ok, hit = pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		params.IgnoreWater = true
+		local distance = math.max(4, record.StandingRootClearance + 4)
+		return Workspace:Raycast(root.Position + Vector3.new(0, 0.1, 0), Vector3.new(0, -distance, 0), params)
+	end)
+	if ok and hit and hit.Instance and hit.Instance:IsA("BasePart")
+		and hit.Instance.CanCollide and hit.Instance.CanQuery ~= false
+		and not hit.Instance:IsDescendantOf(character) then
+		-- A floor far below a jumping character is not a reason to snap the
+		-- character down when its stance changes.  Accept only a nearby support
+		-- surface; otherwise retain the current relative foot height.
+		local expectedFootY = root.Position.Y - currentRootClearance(root, record)
+		if math.abs(hit.Position.Y - expectedFootY) <= 0.75 then
+			return hit.Position.Y
+		end
+	end
+	return nil
+end
+
+local function transitionGroundY(character: Model, root: BasePart, record: any): number
+	local floorY = findSupportingFloorY(character, root, record)
+	if floorY ~= nil then
+		return floorY
+	end
+	return root.Position.Y - currentRootClearance(root, record)
+end
+
+local function hipHeightForClearance(record: any, clearance: number, rootHeight: number): number
+	-- Humanoid uses different formulas for R6 and R15.  Solve for the hip value
+	-- that puts the root at the requested height above the supporting floor.
+	if record.IsR6 then
+		return clearance - record.LegLength - rootHeight * 0.5
+	end
+	return clearance - rootHeight * 0.5
+end
+
+local function makeCrawlCollision(record: any)
+	local root = record.Root :: BasePart
+	-- Keep the root as the physical collider.  A second welded collider can
+	-- confuse Humanoid floor detection and, on newer avatar settings, can kill
+	-- the character when its weld is changed.  Touch remains enabled so traps,
+	-- exits, and other Touched-based gameplay continue to work while crawling.
+	root.CanCollide = true
+	root.CanTouch = true
+	for part, _ in pairs(record.Parts) do
+		if part.Parent ~= nil and part ~= root then
+			part.CanCollide = false
+			-- Do not disable CanTouch here.  It is independent of CanCollide and
+			-- is required by the game's trigger system.
+		end
+	end
+end
+
+-- Called only by the server.  Returns false when the requested volume or
+-- standing clearance is blocked, leaving the last safe pose untouched.
 function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouching: boolean): boolean
 	local record = getRecord(character)
 	if record == nil then
@@ -406,74 +655,99 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 	if root.Parent == nil or humanoid.Parent == nil then
 		return false
 	end
+	-- Crawl takes precedence over crouch.  Normalize before comparing state so
+	-- a caller that sends both flags cannot repeatedly reapply the same pose.
+	crouching = crouching and not crawling
 	local changed = record.Crawling ~= crawling or record.Crouching ~= crouching
-	if changed then
-		local wasCrawling = record.Crawling == true
-		local targetSize = crawling
-			and Vector3.new(math.max(record.RootSize.X, 1.6), CRAWL_HEIGHT, math.max(record.RootSize.Z, CRAWL_LENGTH))
-			or record.RootSize
-		-- Resizing a part about its center moves its bottom face.  Preserve the
-		-- bottom face instead: otherwise standing from a floor-settled crawl
-		-- puts the tall root through the floor and the clearance check rejects
-		-- every attempt to stand.
-		local targetCFrame = root.CFrame * CFrame.new(0, (targetSize.Y - root.Size.Y) * 0.5, 0)
-		if crawling then
-			if Character.HasBlockingOverlap(character, targetCFrame, targetSize) then
-				return false
-			end
-		elseif wasCrawling then
-			if not Character.HasOverheadClearance(character, record.RootSize, targetCFrame)
-				or Character.HasBlockingOverlap(character, targetCFrame, record.RootSize) then
-				return false
-			end
-		elseif crouching and Character.HasBlockingOverlap(character, targetCFrame, targetSize) then
+	if not changed then
+		return true
+	end
+
+	local wasCrawling = record.Crawling == true
+	local wasCrouching = record.Crouching == true
+	local hadPose = record.Crawling ~= nil or record.Crouching ~= nil
+	if not hadPose and not crawling and not crouching then
+		restoreRecord(record)
+		record.Crawling = false
+		record.Crouching = false
+		character:SetAttribute("TunnelRatsCrawlPose", false)
+		character:SetAttribute("TunnelRatsCrouchPose", false)
+		return true
+	end
+
+	local groundY = transitionGroundY(character, root, record)
+	local targetSize = crawling
+		and Vector3.new(math.max(record.RootSize.X, 1.6), CRAWL_HEIGHT, math.max(record.RootSize.Z, CRAWL_LENGTH))
+		or record.RootSize
+	local targetClearance: number
+	if crawling then
+		targetClearance = CRAWL_HEIGHT * 0.5
+	elseif crouching then
+		targetClearance = math.max(CRAWL_HEIGHT * 0.5, record.StandingRootClearance - CROUCH_DROP)
+	else
+		targetClearance = record.StandingRootClearance
+	end
+	local targetCenterY = groundY + targetClearance
+	local targetCFrame = root.CFrame * CFrame.new(0, targetCenterY - root.Position.Y, 0)
+
+	if crawling then
+		if Character.HasBlockingOverlap(character, targetCFrame, targetSize) then
 			return false
 		end
-		if crawling and record.Crouching == true then
-			restoreRecord(record)
+	elseif wasCrawling or wasCrouching or crouching then
+		if not Character.HasOverheadClearance(character, record.RootSize, targetCFrame)
+			or Character.HasBlockingOverlap(character, targetCFrame, record.RootSize) then
+			return false
 		end
-		if crawling then
-			-- Keep the root's original dimensions available for standing, but
-			-- make the dedicated low part the sole character collider.
-			root.Size = targetSize
-			root.CFrame = targetCFrame
-			root.CanCollide = false
-			root.CanTouch = false
-			for part, _ in pairs(record.Parts) do
-				if part.Parent ~= nil then
-					part.CanCollide = false
-					part.CanTouch = false
-				end
-			end
-			humanoid.HipHeight = CRAWL_HIP_HEIGHT
-			ensureCrawlCollider(record, targetSize)
-			record.AnimationTime = 0
-			applyCrawlMotors(record, 0, false)
-		elseif crouching then
-			restoreRecord(record)
-			if wasCrawling then
-				root.CFrame = targetCFrame
-			end
-			humanoid.HipHeight = math.max(0.8, record.HipHeight * 0.65)
-		else
-			restoreRecord(record)
-			if wasCrawling then
-				root.CFrame = targetCFrame
-			end
-		end
-		record.Crawling = crawling
-		record.Crouching = crouching
-		character:SetAttribute("TunnelRatsCrawlPose", crawling)
-		character:SetAttribute("TunnelRatsCrouchPose", crouching and not crawling)
 	end
+
+	if crawling then
+		if wasCrouching then
+			restoreRecord(record)
+		end
+		-- Remove a collider left by an older runtime before using the root itself.
+		destroyCrawlCollider(record)
+		root.Size = targetSize
+		root.CFrame = targetCFrame
+		makeCrawlCollision(record)
+		humanoid.HipHeight = hipHeightForClearance(record, targetClearance, targetSize.Y)
+		record.AnimationTime = 0
+		applyCrawlMotors(record, 0, false)
+	elseif crouching then
+		restoreRecord(record)
+		root.CFrame = targetCFrame
+		humanoid.HipHeight = hipHeightForClearance(record, targetClearance, record.RootSize.Y)
+	else
+		restoreRecord(record)
+		root.CFrame = targetCFrame
+		-- Preserve the measured bind-pose clearance even for a custom rig whose
+		-- authored root offset differs from Roblox's default R6 formula.
+		humanoid.HipHeight = hipHeightForClearance(record, targetClearance, record.RootSize.Y)
+	end
+	record.Crawling = crawling
+	record.Crouching = crouching and not crawling
+	character:SetAttribute("TunnelRatsCrawlPose", crawling)
+	character:SetAttribute("TunnelRatsCrouchPose", crouching and not crawling)
 	return true
 end
 
 function Character.Reset(character: Model)
 	local record = records[character]
+	if record == nil and bindGeometry[character] ~= nil then
+		-- Recreate a record from the saved bind values before restoring.  The
+		-- current root/motors may still be in the crawl pose.
+		record = capture(character)
+	end
 	if record then
 		restoreRecord(record)
 		records[character] = nil
+	else
+		-- Also clean up a collider left by an older runtime or an interrupted
+		-- respawn, even when no Lua record survived.
+		local staleCollider = character:FindFirstChild(CRAWL_COLLIDER_NAME)
+		if staleCollider then
+			staleCollider:Destroy()
+		end
 	end
 	if character.Parent ~= nil then
 		character:SetAttribute("TunnelRatsCrawlPose", false)
@@ -497,7 +771,9 @@ function Character.GetCrawlZone(root: BasePart?): BasePart?
 	if root == nil then
 		return nil
 	end
-	local point = root.Position + Vector3.new(0, 0.75, 0)
+	-- Test the root center itself.  Adding a fixed upward offset can put a
+	-- standing player above a low CrawlZone before the zone can force the pose.
+	local point = root.Position
 	for _, zone in ipairs(CollectionService:GetTagged("CrawlZone")) do
 		if zone:IsA("BasePart") and Character.IsInsidePart(point, zone, 0.35) then
 			return zone

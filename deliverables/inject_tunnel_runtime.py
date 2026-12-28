@@ -198,9 +198,15 @@ def main() -> int:
             flags=re.DOTALL,
         )
         source = re.sub(r"(CrawlSpeed\s*=\s*)5\b", r"\g<1>6", source, count=1)
-        source = re.sub(r"(CrawlCameraOffsetY\s*=\s*)-2\.2\b", r"\g<1>-1.9", source, count=1)
+        source = re.sub(
+            r"(CrawlCameraOffsetY\s*=\s*)-?(?:\d+(?:\.\d*)?|\.\d+)",
+            r"\g<1>-1.375",
+            source,
+            count=1,
+        )
         movement_overrides = (
             "\n" + reviewed_marker + "\n"
+            "GameConfig.Movement.CrawlCameraOffsetY = -1.375\n"
             "GameConfig.Movement.CrawlCameraOffsetZ = -0.5\n"
             "GameConfig.Movement.CrawlCollisionHeight = 0.75\n"
             "GameConfig.Movement.CrawlCollisionLength = 3.2\n"

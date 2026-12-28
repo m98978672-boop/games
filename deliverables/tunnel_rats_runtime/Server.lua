@@ -1126,10 +1126,12 @@ local function startGame()
 				local spawn = spawns and spawns:FindFirstChild("SurfaceSpawn_" .. index)
 					or spawns and spawns:FindFirstChild("SurfaceSpawn_1")
 				if spawn and spawn:IsA("BasePart") then
-					Character.PivotToRoot(character, spawn.CFrame * CFrame.new(0, 2, 0))
+					Character.PivotToSpawn(character, spawn)
 				else
-					Character.PivotToRoot(character, CFrame.new(18, 3, index * 4 - 6))
+					local fallbackSurface = CFrame.new(18, 0, index * 4 - 6)
+					Character.PivotToRoot(character, Character.GetRootCFrameAbove(character, fallbackSurface))
 				end
+				Character.TryDepenetrate(character)
 				-- Initial match equip is explicit; routine gear refreshes must not
 				-- undo a player's manual unequip.
 				giveGear(player, true)
@@ -1227,7 +1229,7 @@ local function resetToLobby()
 		local spawn = spawns and spawns:FindFirstChild("LobbySpawn_" .. index)
 			or spawns and spawns:FindFirstChild("LobbySpawn_1")
 		if spawn and character then
-			Character.PivotToRoot(character, spawn.CFrame * CFrame.new(0, 2, 0))
+			Character.PivotToSpawn(character, spawn)
 		end
 		giveGear(player)
 		updateFlashlightTool(player)
@@ -1636,7 +1638,7 @@ local function updateMovement(player: Player, deltaTime: number)
 	-- Humanoid.CameraOffset is also useful to Roblox's native camera fallback.
 	-- Client.lua smoothly interpolates this same object-space offset for its
 	-- Scriptable camera, so there is no jump between the two camera paths.
-	humanoid.CameraOffset = crawling and Vector3.new(0, -1.9, -0.5)
+	humanoid.CameraOffset = crawling and Vector3.new(0, -1.375, -0.5)
 		or crouching and Vector3.new(0, -0.6, -0.2)
 		or Vector3.new(0, 0, -0.45)
 	applyLookIntent(character, input)

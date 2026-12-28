@@ -71,7 +71,9 @@ local firstPersonRenderStates: { [Instance]: any } = {}
 local crawlCameraBlend = 0
 local crawlPhase = 0
 local STAND_CAMERA_OFFSET = Vector3.new(0, 0, -0.45)
-local CRAWL_CAMERA_OFFSET = Vector3.new(0, -1.9, -0.5)
+-- The crawl root center is 0.375 studs above the floor.  With the normal
+-- 1.65-stud eye height, -1.375 puts the eye at 0.65 rather than below the floor.
+local CRAWL_CAMERA_OFFSET = Vector3.new(0, -1.375, -0.5)
 local RETICLE_COLOR = Color3.fromRGB(255, 255, 255)
 local hallucinationUntil = 0
 local localGhost: Model? = nil
@@ -211,41 +213,26 @@ local function isEndingVisible(): boolean
 	return ending ~= nil and ending.Enabled == true
 end
 
-local function isLobbyArea(root: BasePart?): boolean
-	if root == nil then
-		return Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
-	end
-	local lobby = Workspace:FindFirstChild("Map_Lobby")
-	local room = lobby and lobby:FindFirstChild("LobbyRoom", true)
-	local zone = room and room:FindFirstChild("RoomZone", true)
-	if zone and zone:IsA("BasePart") and Character.IsInsidePart(root.Position, zone, 2) then
-		return true
-	end
-	local floor = room and room:FindFirstChild("Floor", true)
-	if floor and floor:IsA("BasePart") and Character.IsInsidePart(root.Position, floor, 3) then
-		return true
-	end
-	-- The authored lobby is west of the surface spawn area.  This fallback is
-	-- only for older places that do not contain the RoomZone metadata.
-	return root.Position.X < -100
-end
-
-local function isFirstPersonArea(root: BasePart?): boolean
-	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
-		and not isEndingVisible() and not isLobbyArea(root)
+-- The game is a first-person experience, including the lobby.  In particular,
+-- do not let a transient lobby root position select the old 8-stud orbit while
+-- the server is moving the player to the surface.  Only the ending/cinematic
+-- screen uses the classic orbit camera.
+local function isFirstPersonArea(_root: BasePart?): boolean
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	return state ~= "Ending" and not isEndingVisible()
 end
 
 local function setMouseMode()
-	-- LockFirstPerson is area-specific, not a global StarterPlayer setting:
-	-- Map_Lobby and every closed/open menu need a free cursor.  The custom
-	-- camera below remains in control of the actual view, while these Player
-	-- properties keep Roblox's native input/transparency contract consistent.
+	-- LockFirstPerson is a runtime setting, not a global StarterPlayer setting.
+	-- Opening a menu releases the pointer without switching the view back to an
+	-- orbit camera.  The custom camera remains in control of the actual view,
+	-- while these Player properties keep Roblox's native input/transparency
+	-- contract consistent.
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local firstPersonArea = isFirstPersonArea(root)
 	local fpsLookActive = firstPersonArea and not blockingGameplayInput()
-	-- CameraMode follows the physical area.  Opening a menu releases the
-	-- pointer, but must not silently switch surface/tunnel gameplay back to an
-	-- orbit camera mode.
+	-- Opening a menu releases the pointer, but must not silently switch
+	-- surface/tunnel gameplay (or the lobby) back to an orbit camera mode.
 	local cameraModeClassic = Enum.CameraMode and Enum.CameraMode.Classic or "Classic"
 	local cameraModeFirstPerson = Enum.CameraMode and Enum.CameraMode.LockFirstPerson or "LockFirstPerson"
 	pcall(function()
@@ -535,12 +522,13 @@ local function applyFirstPersonRenderState(instance: Instance, hidden: boolean, 
 	end
 end
 
--- Hide only the local client's head, accessories, marked equipment, and radio
--- view models.  Torso/arms/legs and ordinary held tools are explicitly kept
--- visible to counter Roblox's native LockFirstPerson body-hiding behavior.
--- LocalTransparencyModifier is not replicated, so teammates keep their normal
--- view of this character.  Decals use transparency rather than the nonexistent
--- Decal.Visible property; legacy Texture nodes are left untouched.
+-- Hide the local client's complete avatar in first person, including torso,
+-- arms, legs, and their descendants.  A held tool is the exception: its
+-- decorative parts remain as the view model instead of making the avatar look
+-- like a third-person character.  LocalTransparencyModifier is not replicated,
+-- so teammates keep their normal view of this character.  Decals use
+-- transparency rather than the nonexistent Decal.Visible property; legacy
+-- Texture nodes are left untouched.
 local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 	if not character then
 		if not hidden then
@@ -555,6 +543,7 @@ local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 		local isMarkedEquipment = false
 		local isRadio = false
 		local isHeldTool = false
+		local isBodyPart = false
 		local current: Instance? = descendant
 		while current and current ~= character do
 			isAccessory = isAccessory or current:IsA("Accessory")
@@ -564,22 +553,26 @@ local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 			-- world radios are never affected.
 			isRadio = isRadio or isRadioEquipmentName(current.Name)
 			isHeldTool = isHeldTool or current:IsA("Tool")
+			-- Check ancestors as well as the part itself.  Meshes, decals, and
+			-- accessory pieces parented to a limb must disappear with that limb.
+			isBodyPart = isBodyPart or (current:IsA("BasePart") and FIRST_PERSON_BODY_PARTS[current.Name] == true)
 			current = current.Parent
 		end
-		local shouldHide = hidden and (isHead or isAccessory or isMarkedEquipment or isRadio)
-		local isBodyPart = descendant:IsA("BasePart") and FIRST_PERSON_BODY_PARTS[descendant.Name] == true
-		local isRenderCandidate = isHead or isAccessory or isMarkedEquipment or isRadio or isBodyPart or isHeldTool
+		-- A tool parented beneath a hand is still a view model, not avatar skin.
+		-- Leave every tool render property alone: forcing LocalTransparencyModifier
+		-- to zero would destroy authored values such as the flashlight lens and
+		-- its intentionally invisible LightEmitter.
+		isBodyPart = isBodyPart and not isHeldTool
+		local shouldHide = hidden and (isHead or isAccessory or isBodyPart
+			or (not isHeldTool and (isMarkedEquipment or isRadio)))
+		local isRenderCandidate = isHead or isAccessory or isMarkedEquipment or isRadio or isBodyPart
 		if isRenderCandidate then
-			-- Capture even on a lobby/third-person pass.  Otherwise a part first
+			-- Capture even on a lobby/first-person pass.  Otherwise a part first
 			-- seen after native first-person hiding can never be restored later.
 			rememberFirstPersonRenderState(descendant, hidden)
 		end
 		if shouldHide then
 			applyFirstPersonRenderState(descendant, true)
-		elseif hidden and (isBodyPart or isHeldTool) then
-			-- The handle may remain transparent, but decorative tool parts must
-			-- not disappear with the native first-person character.
-			applyFirstPersonRenderState(descendant, false, descendant.Name ~= "Handle")
 		end
 	end
 	if not hidden then
@@ -1380,7 +1373,10 @@ local function updateMouseLook()
 	-- InputChanged below; polling absolute coordinates there
 	-- would fight the locked pointer and could apply a delta twice.
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if isFirstPersonArea(root) then
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	-- Playing uses InputChanged deltas with the locked pointer.  The lobby keeps
+	-- a free cursor, so its first-person view still uses absolute mouse motion.
+	if state == "Playing" and isFirstPersonArea(root) then
 		return
 	end
 	local location = UserInputService:GetMouseLocation()
@@ -1460,8 +1456,8 @@ local function updateCamera(deltaTime: number)
 	end
 	local dt = math.max(0.001, deltaTime or 0.016)
 	if not firstPersonArea then
-		-- Map_Lobby and the ending use a classic orbit view with a free cursor.
-		-- Gameplay menus keep the current first-person view but release input.
+		-- Only the ending/cinematic presentation uses the classic orbit view.
+		-- Lobby and gameplay always stay at eye level; menus merely release input.
 		crawlCameraBlend = math.max(0, crawlCameraBlend - dt * 6)
 		local orbitRotation = CFrame.Angles(math.clamp(pitch, -0.65, 0.65), yaw, 0)
 		local orbitOffset = orbitRotation * Vector3.new(0, 0, 8)
@@ -1489,7 +1485,9 @@ local function updateCamera(deltaTime: number)
 		crawlPhase = 0
 	end
 	-- Interpolate in root/yaw space so looking up or down never turns the
-	-- vertical crawl offset into a sideways displacement.
+	-- vertical crawl offset into a sideways displacement.  The crawl root is
+	-- already low, so the offset is calibrated to the floor rather than added
+	-- to the old standing-root height.
 	local offset = Vector3.new(
 		STAND_CAMERA_OFFSET.X + (CRAWL_CAMERA_OFFSET.X - STAND_CAMERA_OFFSET.X) * crawlCameraBlend,
 		STAND_CAMERA_OFFSET.Y + (CRAWL_CAMERA_OFFSET.Y - STAND_CAMERA_OFFSET.Y) * crawlCameraBlend,
@@ -1931,6 +1929,9 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			if ui then
 				ui.SetGameStarted()
 			end
+			-- The server publishes Playing just before it teleports players to the
+			-- surface.  Switch immediately instead of showing one lobby orbit frame.
+			setMouseMode()
 			startMatchAudio()
 			clearTransientVisuals()
 			crawlIntent = false

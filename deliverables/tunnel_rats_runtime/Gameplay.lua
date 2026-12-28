@@ -11,6 +11,7 @@ local PathfindingService = game:GetService("PathfindingService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
+local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
 local configOk, configModule = pcall(function()
 	return require(ReplicatedStorage:WaitForChild("GameConfig"))
 end)
@@ -219,6 +220,16 @@ end
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
 	return character and character:FindFirstChildOfClass("Humanoid") or nil
+end
+
+-- All player teleports go through the same root pivot and collision check.
+-- surfaceCFrame is the top of the supporting floor, not a trigger's center.
+local function pivotPlayerToSurface(player: Player, surfaceCFrame: CFrame): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	return Character.PivotToRoot(character, Character.GetRootCFrameAbove(character, surfaceCFrame))
 end
 
 local function findTool(player: Player, name: string): Tool?
@@ -715,7 +726,10 @@ local function spawnEnemyAt(spawn: BasePart, forcedType: string?): Model?
 	humanoid.JumpPower = 0
 	humanoid.AutoJumpEnabled = false
 	model.Parent = ensureFolder(Workspace, "Enemies")
-	model:PivotTo(spawn.CFrame * CFrame.new(0, 3, 0))
+	if not Character.PivotToSpawn(model, spawn) then
+		model:Destroy()
+		return nil
+	end
 	model:SetAttribute("TunnelRatsEnemy", true)
 	-- The authored Animation IDs are empty in this template. Default R6
 	-- locomotion is the explicit fallback; no empty animation is played.
@@ -1321,9 +1335,14 @@ local function triggerFalseExit(player: Player)
 		end
 	end
 	local ambushZone = clearing and clearing:FindFirstChild("Ending5_AmbushZone", true)
-	local root = rootOf(player)
-	if ambushZone and ambushZone:IsA("BasePart") and root then
-		root.CFrame = ambushZone.CFrame * CFrame.new(0, 3, 0)
+	local playerCharacter = player.Character
+	if ambushZone and ambushZone:IsA("BasePart") and playerCharacter then
+		-- This zone is a trigger volume, not a floor.  Find the actual ground
+		-- below it instead of assuming a map-specific Y coordinate.
+		local surface = Character.FindSupportingSurface(playerCharacter, ambushZone, math.max(4, ambushZone.Size.Y * 0.5 + 2))
+		if surface then
+			pivotPlayerToSurface(player, surface)
+		end
 	end
 	if gameEvent then
 		gameEvent:FireAllClients("Ending5Ambush")
@@ -1433,18 +1452,23 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 	if key == "openHatch" then
 		setTeamAttribute("HatchOpen", true)
 		local lid = entranceHatch()
-			if lid then
-				lid:SetAttribute("IsOpen", true)
-				if hatchHome == nil then
-					hatchHome = lid.CFrame
-				end
-				local tween = TweenService:Create(lid, TweenInfo.new(0.9), { CFrame = hatchHome * CFrame.Angles(0, 0, math.rad(-105)) })
-				playWorldTween(lid, tween)
+		if lid then
+			lid:SetAttribute("IsOpen", true)
+			if hatchHome == nil then
+				hatchHome = lid.CFrame
 			end
-		local root = rootOf(player)
-		if root then
-			root.CFrame = CFrame.new(30, -25, 0)
+			local tween = TweenService:Create(lid, TweenInfo.new(0.9), { CFrame = hatchHome * CFrame.Angles(0, 0, math.rad(-105)) })
+			playWorldTween(lid, tween)
 		end
+		local tunnels = Workspace:FindFirstChild("Map_Tunnels")
+		local junctions = tunnels and tunnels:FindFirstChild("Junctions", true)
+		local entry = junctions and junctions:FindFirstChild("N_Entry", true)
+		local floor = entry and entry:FindFirstChild("Floor", true)
+		local surface = CFrame.new(30, -30, 0)
+		if floor and floor:IsA("BasePart") then
+			surface = floor.CFrame * CFrame.new(0, floor.Size.Y * 0.5, 0)
+		end
+		pivotPlayerToSurface(player, surface)
 	elseif key == "takeMap" then
 		setTeamAttribute("HasOldMap", true)
 		for _, teammate in ipairs(Players:GetPlayers()) do
@@ -1531,8 +1555,13 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 			end
 			victimHumanoid.Health = math.min(victimHumanoid.MaxHealth, math.max(victimHumanoid.Health, 50))
 			local anchor = pit:FindFirstChild("RescueAnchor", true)
-			if anchor and anchor:IsA("BasePart") then
-				victimRoot.CFrame = anchor.CFrame * CFrame.new(0, 2, 0)
+			if anchor and anchor:IsA("BasePart") and victim.Character then
+				-- RescueAnchor is a non-collidable marker.  Use the floor beneath
+				-- it (the adjacent tunnel floor), not the marker's own top.
+				local surface = Character.FindSupportingSurface(victim.Character, anchor, 4)
+				if surface then
+					pivotPlayerToSurface(victim, surface)
+				end
 			end
 			pit:SetAttribute("RescueAvailable", false)
 			setRescuePrompt(pit, false)
