@@ -322,8 +322,9 @@ do
 		return p
 	end
 	local function helmet(m)
-		gear(m, "Head", "M1_Dome", V(1.55, 1.05, 1.65), CF(0, 0.45, 0), M.Fabric, olive, true, true)
-		gear(m, "Head", "M1_Brim", V(1.7, 0.18, 1.82), CF(0, 0.38, 0), M.Metal, oliveDark, true, true)
+		-- купол шире головы (голова 1.2): кромка-полочка на уровне лба, а не шар внутри головы
+		gear(m, "Head", "M1_Dome", V(1.8, 1.1, 1.8), CF(0, 0.5, 0.02), M.Metal, olive, true, true)
+		gear(m, "Head", "M1_Brim", V(2.0, 0.18, 2.0), CF(0, 0.16, 0.02), M.Metal, oliveDark, true, true)
 	end
 	local function webbing(m)
 		for _, x in ipairs({-0.6, 0.6}) do
@@ -342,8 +343,8 @@ do
 	local m = soldier(1, "Commander", "Командир", true)
 	helmet(m)
 	webbing(m)
-	gear(m, "Head", "CamoBand", V(1.6, 0.14, 1.7), CF(0, 0.55, 0), M.Grass, rgb(70, 74, 38), true, true)
-	gear(m, "Head", "Cigarettes", V(0.14, 0.34, 0.44), CF(0.8, 0.62, 0), M.Fabric, rgb(215, 210, 190), true)
+	gear(m, "Head", "CamoBand", V(1.88, 0.16, 1.88), CF(0, 0.66, 0.02), M.Grass, rgb(70, 74, 38), true, true)
+	gear(m, "Head", "Cigarettes", V(0.14, 0.3, 0.4), CF(0.82, 0.58, 0.18), M.Fabric, rgb(215, 210, 190), true)
 	gear(m, "Torso", "Binoculars", V(0.6, 0.35, 0.3), CF(0, 0.05, -0.68), M.Metal, rgb(35, 35, 35))
 	gear(m, "Torso", "OfficerStar", V(0.34, 0.34, 0.06), CF(0.55, 0.55, -0.7) * ANG(0, 0, 45), M.Metal, rgb(210, 170, 70))
 	gear(m, "Torso", "BinocularStrap", V(0.16, 1.5, 0.05), CF(-0.2, 0.05, -0.62) * ANG(0, 0, 32), M.Fabric, rgb(80, 58, 34))
@@ -355,23 +356,23 @@ do
 	m = soldier(2, "Medic", "Медик", false)
 	helmet(m)
 	webbing(m)
-	gear(m, "Head", "CrossBack", V(0.55, 0.55, 0.05), CF(0, 0.58, -0.82), M.Fabric, rgb(185, 180, 165), true)
-	gear(m, "Head", "CrossV", V(0.13, 0.4, 0.04), CF(0, 0.58, -0.86), M.Fabric, rgb(120, 40, 35), true)
-	gear(m, "Head", "CrossH", V(0.4, 0.13, 0.04), CF(0, 0.58, -0.87), M.Fabric, rgb(120, 40, 35), true)
+	gear(m, "Head", "CrossBack", V(0.55, 0.55, 0.05), CF(0, 0.6, -0.9), M.Fabric, rgb(185, 180, 165), true)
+	gear(m, "Head", "CrossV", V(0.13, 0.4, 0.04), CF(0, 0.6, -0.94), M.Fabric, rgb(120, 40, 35), true)
+	gear(m, "Head", "CrossH", V(0.4, 0.13, 0.04), CF(0, 0.6, -0.95), M.Fabric, rgb(120, 40, 35), true)
 	gear(m, "Waist", "MedBag", V(0.5, 0.9, 1), CF(1.3, -0.3, 0), M.Fabric, canvas)
 	gear(m, "Waist", "MedBagCross", V(0.04, 0.35, 0.12), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
 	gear(m, "Waist", "MedBagCross2", V(0.05, 0.12, 0.35), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
 	gear(m, "Torso", "Bandage", V(0.35, 0.35, 0.22), CF(-0.6, 0.35, -0.64), M.Fabric, rgb(205, 200, 180))
 	-- белый чехол каски и кресты спереди/сзади/сверху + медпакет с крестом на спине
-	gear(m, "Head", "HelmetCover", V(1.62, 1.08, 1.72), CF(0, 0.47, 0), M.Fabric, rgb(205, 198, 175), true, true)
-	gear(m, "Head", "CrossFrontV", V(0.14, 0.42, 0.05), CF(0, 0.58, -0.92), M.Fabric, rgb(150, 35, 28), true)
-	gear(m, "Head", "CrossFrontH", V(0.42, 0.14, 0.05), CF(0, 0.58, -0.92), M.Fabric, rgb(150, 35, 28), true)
-	gear(m, "Head", "CrossRearPanel", V(0.55, 0.55, 0.05), CF(0, 0.58, 0.88), M.Fabric, rgb(225, 220, 200), true)
-	gear(m, "Head", "CrossRearV", V(0.14, 0.42, 0.05), CF(0, 0.58, 0.92), M.Fabric, rgb(150, 35, 28), true)
-	gear(m, "Head", "CrossRearH", V(0.42, 0.14, 0.05), CF(0, 0.58, 0.92), M.Fabric, rgb(150, 35, 28), true)
-	gear(m, "Head", "CrossTopPad", V(0.62, 0.05, 0.62), CF(0, 1.02, 0), M.Fabric, rgb(225, 220, 200), true)
-	gear(m, "Head", "CrossTopV", V(0.44, 0.06, 0.14), CF(0, 1.05, 0), M.Fabric, rgb(150, 35, 28), true)
-	gear(m, "Head", "CrossTopH", V(0.14, 0.06, 0.44), CF(0, 1.05, 0), M.Fabric, rgb(150, 35, 28), true)
+	gear(m, "Head", "HelmetCover", V(1.9, 1.16, 1.9), CF(0, 0.52, 0.02), M.Fabric, rgb(205, 198, 175), true, true)
+	gear(m, "Head", "CrossFrontV", V(0.14, 0.42, 0.05), CF(0, 0.62, -0.98), M.Fabric, rgb(150, 35, 28), true)
+	gear(m, "Head", "CrossFrontH", V(0.42, 0.14, 0.05), CF(0, 0.62, -0.98), M.Fabric, rgb(150, 35, 28), true)
+	gear(m, "Head", "CrossRearPanel", V(0.55, 0.55, 0.05), CF(0, 0.6, 0.92), M.Fabric, rgb(225, 220, 200), true)
+	gear(m, "Head", "CrossRearV", V(0.14, 0.42, 0.05), CF(0, 0.6, 0.97), M.Fabric, rgb(150, 35, 28), true)
+	gear(m, "Head", "CrossRearH", V(0.42, 0.14, 0.05), CF(0, 0.6, 0.97), M.Fabric, rgb(150, 35, 28), true)
+	gear(m, "Head", "CrossTopPad", V(0.62, 0.05, 0.62), CF(0, 1.08, 0.02), M.Fabric, rgb(225, 220, 200), true)
+	gear(m, "Head", "CrossTopV", V(0.44, 0.06, 0.14), CF(0, 1.12, 0.02), M.Fabric, rgb(150, 35, 28), true)
+	gear(m, "Head", "CrossTopH", V(0.14, 0.06, 0.44), CF(0, 1.12, 0.02), M.Fabric, rgb(150, 35, 28), true)
 	gear(m, "Torso", "MedPack", V(1.35, 1.45, 0.5), CF(0, -0.05, 0.82), M.Fabric, rgb(190, 182, 158))
 	gear(m, "Torso", "MedPackPanel", V(0.85, 0.85, 0.06), CF(0, -0.02, 1.09), M.Fabric, rgb(225, 220, 200))
 	gear(m, "Torso", "MedPackCrossV", V(0.16, 0.62, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
@@ -379,8 +380,8 @@ do
 
 	m = soldier(3, "RTO", "Радист", false)
 	webbing(m)
-	gear(m, "Head", "Boonie_Crown", V(1.35, 0.6, 1.35), CF(0, 0.6, 0), M.Fabric, olive, true, true)
-	gear(m, "Head", "Boonie_Brim", V(2, 0.12, 2), CF(0, 0.45, 0), M.Fabric, oliveDark, true, true)
+	gear(m, "Head", "Boonie_Crown", V(1.32, 0.55, 1.32), CF(0, 0.58, 0), M.Fabric, olive, true, true)
+	gear(m, "Head", "Boonie_Brim", V(2.1, 0.1, 2.1), CF(0, 0.34, 0), M.Fabric, oliveDark, true, true)
 	gear(m, "Torso", "PRC25", V(1.5, 1.5, 0.65), CF(0, 0, 0.85), M.Metal, rgb(66, 72, 46), true)
 	gear(m, "Torso", "PRC25_Panel", V(1.3, 0.3, 0.55), CF(0, 0.9, 0.85), M.Metal, rgb(40, 42, 32), true)
 	gear(m, "Torso", "Antenna", V(0.07, 3, 0.07), CF(0.55, 2.3, 0.95) * ANG(8, 0, -6), M.Metal, rgb(25, 25, 25), true)
@@ -397,7 +398,7 @@ do
 	helmet(m)
 	webbing(m)
 	for i = -1, 1 do
-		gear(m, "Head", "Tally", V(0.04, 0.26, 0.04), CF(i * 0.12, 0.62, -0.84) * ANG(0, 0, 12), M.Metal, rgb(200, 195, 175), true)
+		gear(m, "Head", "Tally", V(0.05, 0.26, 0.05), CF(i * 0.13, 0.66, -0.9) * ANG(0, 0, 12), M.Metal, rgb(200, 195, 175), true)
 	end
 	gear(m, "Torso", "FlakFront", V(1.95, 1.55, 0.22), CF(0, -0.02, -0.57), M.Fabric, rgb(92, 96, 62))
 	gear(m, "Torso", "FlakBack", V(1.95, 1.55, 0.22), CF(0, -0.02, 0.57), M.Fabric, rgb(92, 96, 62))
@@ -411,8 +412,8 @@ do
 	gear(m, "Torso", "AssaultBackPanel", V(1.25, 0.95, 0.08), CF(0, 0.1, 0.71), M.Fabric, rgb(40, 46, 28))
 	gear(m, "Torso", "AssaultBackMark1", V(0.8, 0.16, 0.08), CF(0, 0.24, 0.76), M.Fabric, rgb(205, 200, 175))
 	gear(m, "Torso", "AssaultBackMark2", V(0.8, 0.16, 0.08), CF(0, -0.04, 0.76), M.Fabric, rgb(205, 200, 175))
-	gear(m, "Head", "HelmetStripeL", V(0.08, 0.34, 1.2), CF(-0.8, 0.45, 0), M.Fabric, rgb(205, 200, 175), true)
-	gear(m, "Head", "HelmetStripeR", V(0.08, 0.34, 1.2), CF(0.8, 0.45, 0), M.Fabric, rgb(205, 200, 175), true)
+	gear(m, "Head", "HelmetStripeL", V(0.06, 0.3, 1.1), CF(-0.92, 0.5, 0.02), M.Fabric, rgb(205, 200, 175), true)
+	gear(m, "Head", "HelmetStripeR", V(0.06, 0.3, 1.1), CF(0.92, 0.5, 0.02), M.Fabric, rgb(205, 200, 175), true)
 end
 
 ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -1252,7 +1253,7 @@ do
 	label(stats, "HealthLabel", "", UDim2.fromOffset(360, 24), UDim2.new(0, 28, 1, -98))
 	label(stats, "AmmoLabel", "", UDim2.fromOffset(260, 30), UDim2.new(1, -28, 1, -112), Vector2.new(1, 0), 24)
 	label(stats, "BatteryLabel", "", UDim2.fromOffset(260, 24), UDim2.new(1, -28, 1, -76), Vector2.new(1, 0))
-	label(stats, "Hint", "[F] фонарь  [C] ползти  [G] мел  [M] карта  [H] бинт  [1-3] инвентарь", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 76), nil, 15, rgb(205, 198, 170))
+	label(stats, "Hint", "[F] фонарь  [C] ползти  [G] мел  [M] карта  [H] бинт  [1-3] инвентарь", UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 122), nil, 15, rgb(205, 198, 170))
 	for _, n in ipairs({"RoleLabel", "HealthLabel", "AmmoLabel", "BatteryLabel", "Hint"}) do
 		stats[n].TextStrokeTransparency = 0.2
 	end
@@ -1319,7 +1320,8 @@ do
 		BackgroundColor3 = rgb(15, 15, 10), TextColor3 = rgb(230, 220, 190), Font = Enum.Font.Code, TextSize = 20, ClearTextOnFocus = false}, panel)
 	button(panel, "SizeButton", "Мест: 4", UDim2.fromOffset(200, 30), UDim2.fromOffset(210, 78))
 	button(panel, "Create", "Создать отряд", UDim2.fromOffset(400, 34), UDim2.fromOffset(10, 116))
-	local list = new("ScrollingFrame", {Name = "RoomList", Size = UDim2.fromOffset(400, 150), Position = UDim2.fromOffset(10, 160),
+	label(panel, "Hint", "Как играть: создай отряд или кликни готовый в списке → позови людей ниже → командир жмёт «В БОЙ»", UDim2.new(1, -20, 0, 14), UDim2.fromOffset(10, 152), nil, 12, rgb(176, 168, 140))
+	local list = new("ScrollingFrame", {Name = "RoomList", Size = UDim2.fromOffset(400, 142), Position = UDim2.fromOffset(10, 168),
 		BackgroundTransparency = 0.6, BackgroundColor3 = rgb(0, 0, 0), BorderSizePixel = 0, ScrollBarThickness = 6,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new()}, panel)
 	new("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, list)

@@ -292,6 +292,19 @@ LobbyRequest.OnServerEvent:Connect(function(player, action, a1, a2, a3)
 		return
 	end
 
+	if action == "Kick" then
+		local room = rooms[roomOf[player] or 0]
+		if not room or room.Leader ~= player.UserId then return end
+		local targetId = tonumber(a1)
+		local target = targetId and Players:GetPlayerByUserId(targetId)
+		if not target or target == player or roomOf[target] ~= room.Id then return end
+		removeFromRoom(target)
+		notify(player, "Выкинул из отряда: " .. target.DisplayName)
+		notify(target, "Командир выкинул тебя из отряда")
+		broadcast()
+		return
+	end
+
 	if action == "Start" then
 		local room = rooms[roomOf[player] or 0]
 		if not room then

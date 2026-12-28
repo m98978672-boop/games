@@ -472,6 +472,85 @@ local function updateObjective(camera)
 	objectiveGui.Enabled = true
 end
 
+---------------------------------------------------------------- МАРКЕРЫ ПРЕДМЕТОВ ЦЕЛИ
+-- ромбы с расстоянием над тем, что нужно сейчас: ключ, разведданные, карта, вентили, записки, выход.
+-- в темноте туннелей иначе предметы не найти (предметы лежат в тупиках).
+local markerCache = {} -- {{model, part, objective}}
+local markerGuis = {} -- [part] = {gui, label}
+local markerScanAt = 0
+local MARKER_COLOR = Color3.fromRGB(255, 199, 92)
+local EXIT_COLOR = Color3.fromRGB(140, 255, 160)
+
+local function refreshMarkerCache()
+	local runtime = workspace:FindFirstChild("Map_Runtime")
+	if not runtime then return end
+	local found = {}
+	for _, d in ipairs(runtime:GetDescendants()) do
+		if d:IsA("Model") and d:GetAttribute("Objective") then
+			local part = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
+			if part then
+				table.insert(found, {model = d, part = part, objective = d:GetAttribute("Objective")})
+			end
+		end
+	end
+	if #found > 0 then markerCache = found end
+end
+
+local function markerFor(entry, text, color)
+	local rec = markerGuis[entry.part]
+	if not rec then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "ObjectiveMarker"
+		gui.Size = UDim2.fromOffset(160, 42)
+		gui.StudsOffset = Vector3.new(0, 2.6, 0)
+		gui.AlwaysOnTop = true
+		gui.MaxDistance = 110
+		gui.Adornee = entry.part
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, 0, 1, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 15
+		lbl.TextStrokeTransparency = 0.1
+		lbl.Parent = gui
+		gui.Parent = entry.part
+		rec = {gui = gui, label = lbl}
+		markerGuis[entry.part] = rec
+	end
+	rec.label.Text = text
+	rec.label.TextColor3 = color
+	if rec.gui.Parent then rec.gui.Enabled = true end
+end
+
+local function updateMarkers(rootPos)
+	for _, rec in pairs(markerGuis) do
+		if rec.gui.Parent then rec.gui.Enabled = false end
+	end
+	if not deployed() or not rootPos then return end
+	local function nearest(objective, unturnedOnly)
+		local best, bestDist = nil, math.huge
+		for _, e in ipairs(markerCache) do
+			if e.objective == objective and e.part.Parent
+				and not (unturnedOnly and e.model:GetAttribute("Turned")) then
+				local d = (e.part.Position - rootPos).Magnitude
+				if d < bestDist then best, bestDist = e, d end
+			end
+		end
+		return best, bestDist
+	end
+	local function show(objective, label, color, unturnedOnly)
+		local e, d = nearest(objective, unturnedOnly)
+		if e then markerFor(e, "◆ " .. label .. " · " .. math.floor(d) .. "м", color or MARKER_COLOR) end
+	end
+	if player:GetAttribute("HasRustKey") ~= true then show("Ключ", "ключ") end
+	if player:GetAttribute("HasIntel") ~= true then show("Разведданные", "разведданные") end
+	if not player:GetAttribute("HasMap") then show("Карта", "карта") end
+	if (player:GetAttribute("RitualNotes") or 0) < 3 then show("Записка", "записка") end
+	if player:GetAttribute("HasC4") == true then show("Точка подрыва", "точка подрыва") end
+	if (workspace:GetAttribute("ValvesTurned") or 0) < 3 then show("Вентиль", "вентиль", nil, true) end
+	if workspace:GetAttribute("RadioCalled") == true then show("Выход", "ВЫХОД", EXIT_COLOR) end
+end
+
 local objTimer = 0
 
 RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value + 2, function(dt)
@@ -525,6 +604,12 @@ RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value 
 	if objTimer > 0.25 then
 		objTimer = 0
 		updateObjective(camera)
+		if os.clock() - markerScanAt > 3 then
+			markerScanAt = os.clock()
+			refreshMarkerCache()
+		end
+		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
+		updateMarkers(rootPart and rootPart.Position or nil)
 	end
 	if not active then
 		mapRoot.Visible = false

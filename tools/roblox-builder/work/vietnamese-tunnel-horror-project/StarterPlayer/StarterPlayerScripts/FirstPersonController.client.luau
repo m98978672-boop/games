@@ -367,14 +367,8 @@ end
 ---------------------------------------------------------------- КАДР
 -- в первом лице видно только руки и инструменты: торс, ноги и всё навешенное на них
 -- (рюкзак, разгрузка, пояс) прячем целиком — иначе на бегу/спринте в кадр лезет своё туловище
-local function weldHostName(part)
-	local weld = part:FindFirstChildOfClass("WeldConstraint")
-	if weld and weld.Part0 then return weld.Part0.Name end
-	return nil
-end
-
 local function isBodyName(name)
-	return name == "Torso" or name == "UpperTorso" or name == "LowerTorso"
+	return name == "Head" or name == "Torso" or name == "UpperTorso" or name == "LowerTorso"
 		or string.find(name, "Leg") ~= nil or string.find(name, "Foot") ~= nil
 end
 
@@ -389,18 +383,33 @@ local function updateTransparency(character)
 			d.LocalTransparencyModifier = 0
 			continue
 		end
-		local host = weldHostName(d)
-		local hidden = d.Name == "Head" or isBodyName(d.Name)
-			or d:GetAttribute("HideInFirstPerson") == true
-			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil
-			or (host ~= nil and (host == "Head" or isBodyName(host)))
-		if hidden then
-			d.LocalTransparencyModifier = 1
-		elseif isArmName(d.Name) or (host ~= nil and isArmName(host)) or d:GetAttribute("Gear") then
-			d.LocalTransparencyModifier = 0
+		local hidden
+		if isBodyName(d.Name) or d:GetAttribute("HideInFirstPerson") == true
+			or d:FindFirstAncestorWhichIsA("Accessory") ~= nil then
+			hidden = true
+		elseif isArmName(d.Name) then
+			hidden = false
 		else
-			d.LocalTransparencyModifier = 1
+			-- снаряжение решает по НАСТОЯЩИМ связям: приварено к руке — видно, к торсу/голове/ногам — нет.
+			-- (прежняя проверка сварки на самой детали не видела привязку, и куски разгрузки парили перед глазами)
+			local hasArmPeer, hasBodyPeer = false, false
+			for _, peer in ipairs(d:GetConnectedParts()) do
+				if peer ~= d then
+					if isArmName(peer.Name) then hasArmPeer = true end
+					if isBodyName(peer.Name) then hasBodyPeer = true end
+				end
+			end
+			if hasBodyPeer and not hasArmPeer then
+				hidden = true
+			elseif hasArmPeer then
+				hidden = false
+			elseif d:GetAttribute("Gear") then
+				hidden = false -- непривязанное снаряжение не трогаем
+			else
+				hidden = true
+			end
 		end
+		d.LocalTransparencyModifier = hidden and 1 or 0
 	end
 end
 

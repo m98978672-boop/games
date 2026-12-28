@@ -96,16 +96,17 @@ local function addFace(character, folder)
 		weld.Part1 = part
 		weld.Parent = part
 	end
+	-- детали утоплены в голову наполовину и выступают наружу: лицо не висит в воздухе и не тонет в каске
 	local z = -sz / 2
-	local white, dark = Color3.fromRGB(228, 222, 205), Color3.fromRGB(18, 12, 8)
-	piece("EyeWhiteL", Vector3.new(sx * 0.24, sy * 0.17, 0.06), Vector3.new(-sx * 0.22, sy * 0.04, z - 0.1), white)
-	piece("EyeWhiteR", Vector3.new(sx * 0.24, sy * 0.17, 0.06), Vector3.new(sx * 0.22, sy * 0.04, z - 0.1), white)
-	piece("EyeL", Vector3.new(sx * 0.11, sy * 0.13, 0.06), Vector3.new(-sx * 0.22, sy * 0.04, z - 0.13), dark)
-	piece("EyeR", Vector3.new(sx * 0.11, sy * 0.13, 0.06), Vector3.new(sx * 0.22, sy * 0.04, z - 0.13), dark)
-	piece("BrowL", Vector3.new(sx * 0.3, sy * 0.07, 0.06), Vector3.new(-sx * 0.22, sy * 0.18, z - 0.11), Color3.fromRGB(40, 28, 16), math.rad(14))
-	piece("BrowR", Vector3.new(sx * 0.3, sy * 0.07, 0.06), Vector3.new(sx * 0.22, sy * 0.18, z - 0.11), Color3.fromRGB(40, 28, 16), -math.rad(14))
-	piece("Nose", Vector3.new(sx * 0.11, sy * 0.16, 0.1), Vector3.new(0, -sy * 0.08, z - 0.12), Color3.fromRGB(165, 120, 88))
-	piece("Mouth", Vector3.new(sx * 0.36, sy * 0.09, 0.06), Vector3.new(0, -sy * 0.28, z - 0.1), Color3.fromRGB(70, 38, 30))
+	local white, dark = Color3.fromRGB(240, 234, 216), Color3.fromRGB(14, 9, 6)
+	piece("EyeWhiteL", Vector3.new(sx * 0.28, sy * 0.2, 0.1), Vector3.new(-sx * 0.23, sy * 0.06, z - 0.01), white)
+	piece("EyeWhiteR", Vector3.new(sx * 0.28, sy * 0.2, 0.1), Vector3.new(sx * 0.23, sy * 0.06, z - 0.01), white)
+	piece("EyeL", Vector3.new(sx * 0.14, sy * 0.17, 0.11), Vector3.new(-sx * 0.23, sy * 0.06, z - 0.045), dark)
+	piece("EyeR", Vector3.new(sx * 0.14, sy * 0.17, 0.11), Vector3.new(sx * 0.23, sy * 0.06, z - 0.045), dark)
+	piece("BrowL", Vector3.new(sx * 0.34, sy * 0.09, 0.1), Vector3.new(-sx * 0.23, sy * 0.23, z - 0.03), Color3.fromRGB(36, 24, 14), math.rad(16))
+	piece("BrowR", Vector3.new(sx * 0.34, sy * 0.09, 0.1), Vector3.new(sx * 0.23, sy * 0.23, z - 0.03), Color3.fromRGB(36, 24, 14), -math.rad(16))
+	piece("Nose", Vector3.new(sx * 0.13, sy * 0.19, 0.15), Vector3.new(0, -sy * 0.09, z - 0.04), Color3.fromRGB(168, 122, 90))
+	piece("Mouth", Vector3.new(sx * 0.4, sy * 0.11, 0.1), Vector3.new(0, -sy * 0.3, z - 0.02), Color3.fromRGB(72, 36, 28))
 end
 
 function SoldierMorphSystem.Apply(character, roleId)
@@ -145,6 +146,15 @@ function SoldierMorphSystem.Apply(character, roleId)
 		if (hostName == "LeftHand" or hostName == "RightHand")
 			and (string.sub(piece.Name, 1, 5) == "Glove" or string.sub(piece.Name, 1, 6) == "Bracer") then
 			piece.Size = Vector3.new(0.58, 0.42, 0.58) -- R15-кисть меньше R6-руки: не кубы-кулаки
+		end
+		-- головные детали (каска, кресты, наушники) масштабируем под РЕАЛЬНУЮ голову:
+		-- шаблоны рисовались под голову 1.2³, у R6 голова 2×1×1 — без масштаба каска тонет в ней шаром
+		if source:GetAttribute("AttachTo") == "Head" and offset then
+			local hs = host.Size
+			local k = Vector3.new(hs.X / 1.2, hs.Y / 1.2, hs.Z / 1.2)
+			local op = offset.Position
+			offset = CFrame.new(op.X * k.X, op.Y * k.Y, op.Z * k.Z) * (offset - op)
+			piece.Size = Vector3.new(piece.Size.X * k.X, piece.Size.Y * k.Y, piece.Size.Z * k.Z)
 		end
 		piece.CFrame = host.CFrame * offset
 		piece:SetAttribute("Gear", true)
