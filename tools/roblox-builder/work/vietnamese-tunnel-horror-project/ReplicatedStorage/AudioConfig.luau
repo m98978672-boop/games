@@ -51,12 +51,15 @@ return {
 	ScoutSwing = s(SWING, 0.65, 1.35, false, 70),
 	Jumpscare = s(GROAN, 1, 0.55),
 	JumpscareSting = s(GROAN, 1, 2.4, false, 140),
-	Whisper = s(FALL, 0.25, 0.4),
+	Whisper = s(FALL, 0.5, 0.4),
 	Bubbles = s(SWIM, 0.4, 0.6, true),
 	Heartbeat = s(THUD, 0.7, 0.5, true),
 	-- окружение
-	Crickets = s(PING, 0.04, 2.6),
+	Crickets = s(PING, 0.1, 2.6),
+	CricketsLoop = s(PING, 0.05, 2.6, true),
+	WindLoop = s(FALL, 0.07, 0.5, true),
 	HeliFar = s(FALL, 0.18, 0.3, true),
-	TunnelDrone = s(FALL, 0.08, 0.12, true),
-	Drip = s(SPLASH, 0.12, 2.2),
+	TunnelDrone = s(FALL, 0.2, 0.16, true),
+	TunnelDrone2 = s(GROAN, 0.1, 0.07, true), -- второй диссонирующий слой гула
+	Drip = s(SPLASH, 0.3, 1.9),
 }

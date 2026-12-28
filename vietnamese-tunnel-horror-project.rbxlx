@@ -6022,14 +6022,17 @@
     	ScoutSwing = s(SWING, 0.65, 1.35, false, 70),
     	Jumpscare = s(GROAN, 1, 0.55),
     	JumpscareSting = s(GROAN, 1, 2.4, false, 140),
-    	Whisper = s(FALL, 0.25, 0.4),
+    	Whisper = s(FALL, 0.5, 0.4),
     	Bubbles = s(SWIM, 0.4, 0.6, true),
     	Heartbeat = s(THUD, 0.7, 0.5, true),
     	-- окружение
-    	Crickets = s(PING, 0.04, 2.6),
+    	Crickets = s(PING, 0.1, 2.6),
+    	CricketsLoop = s(PING, 0.05, 2.6, true),
+    	WindLoop = s(FALL, 0.07, 0.5, true),
     	HeliFar = s(FALL, 0.18, 0.3, true),
-    	TunnelDrone = s(FALL, 0.08, 0.12, true),
-    	Drip = s(SPLASH, 0.12, 2.2),
+    	TunnelDrone = s(FALL, 0.2, 0.16, true),
+    	TunnelDrone2 = s(GROAN, 0.1, 0.07, true), -- второй диссонирующий слой гула
+    	Drip = s(SPLASH, 0.3, 1.9),
     }
     ]]></ProtectedString>
       </Properties>
@@ -6203,7 +6206,25 @@
     			end
     		end
     	end
-    	local nextAmbient, envTimer = 0, 0
+    	-- кэш корней врагов для позиционных звуковых подсказок близости (нагнетание)
+    	local enemyRoots = {}
+    	local enemyScanAt, nextEnemyCue = 0, 0
+    	local function refreshEnemyRoots()
+    		enemyRoots = {}
+    		local runtime = workspace:FindFirstChild("Map_Runtime")
+    		if not runtime then return end
+    		for _, d in ipairs(runtime:GetDescendants()) do
+    			if d:IsA("Model") and (d:GetAttribute("EnemyKind") or string.find(d.Name, "Monster")) then
+    				local root = d:FindFirstChild("HumanoidRootPart")
+    				local hum = d:FindFirstChildOfClass("Humanoid")
+    				if root and hum then
+    					table.insert(enemyRoots, {root = root, hum = hum, name = d.Name})
+    				end
+    			end
+    		end
+    	end
+    
+    	local nextAmbient, envTimer = os.clock() + 6, 0
     	RunService.Heartbeat:Connect(function(dt)
     		local camera = workspace.CurrentCamera
     		local camPos = camera.CFrame.Position
@@ -6219,7 +6240,10 @@
     			loop("Bubbles", underwater)
     			local deployed = player:GetAttribute("Deployed") == true
     			loop("TunnelDrone", deployed and underground)
+    			loop("TunnelDrone2", deployed and underground)
     			loop("HeliFar", deployed and not underground)
+    			loop("CricketsLoop", not underground) -- ночной лагерь/поверхность
+    			loop("WindLoop", not underground)
     			-- сердцебиение: мало здоровья / мало кислорода / монстр рядом (FlickerUntil)
     			local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
     			local health = hum and hum.Health or 100
@@ -6230,14 +6254,83 @@
     			loop("MonsterBreath", deployed and monsterNear)
     		end
     
-    		if os.clock() > nextAmbient and player:GetAttribute("Deployed") then
+    		if player:GetAttribute("Deployed") then
+    			local nowClock = os.clock()
+    			local ahead = camera.CFrame.LookVector
+    			local side = Vector3.new(-ahead.Z, 0, ahead.X)
     			if underground then
-    				nextAmbient = os.clock() + math.random(20, 60) / 10
-    				local offset = Vector3.new(math.random(-18, 18), math.random(-2, 4), math.random(-18, 18))
-    				AudioManager.Play("Drip", camPos + offset)
+    				-- ХОРРОР-СОБЫТИЯ ТУННЕЛЕЙ: капли, скрежет, шёпот за спиной, далёкие стоны, осыпается земля
+    				if nowClock > nextAmbient then
+    					local deep = camPos.Y < -48 -- Сектор 3
+    					local flickerNow = workspace:GetAttribute("FlickerUntil")
+    					local humNow = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+    					local tense = (flickerNow ~= nil and workspace:GetServerTimeNow() < flickerNow) or (humNow ~= nil and humNow.Health < 35)
+    					nextAmbient = nowClock + math.random(6, 16) / (tense and 2 or 1)
+    					local roll = math.random()
+    					if roll < 0.3 then
+    						local base = camPos + Vector3.new(math.random(-16, 16), math.random(-2, 2), math.random(-16, 16))
+    						AudioManager.Play("Drip", base, {volume = 0.7 + math.random() * 0.6, speed = 0.8 + math.random() * 0.5})
+    						if math.random() < 0.5 then
+    							task.delay(0.7 + math.random() * 0.8, function()
+    								AudioManager.Play("Drip", base, {volume = 0.5, speed = 0.9})
+    							end)
+    						end
+    					elseif roll < 0.48 then
+    						local dir = ahead * math.random(10, 30) + side * math.random(-24, 24)
+    						AudioManager.Play("Valve", camPos + dir + Vector3.new(0, math.random(-2, 3), 0), {volume = 0.16 + math.random() * 0.14, speed = 0.5 + math.random() * 0.7})
+    					elseif roll < 0.66 or (deep and roll < 0.8) then
+    						local behind = -ahead * (deep and math.random(4, 7) or math.random(6, 11)) + side * math.random(-4, 4)
+    						AudioManager.Play("Whisper", camPos + behind, {volume = deep and 1.3 or 0.9, speed = 0.75 + math.random() * 0.4, pan = math.random() < 0.5 and -0.7 or 0.7})
+    					elseif roll < 0.82 then
+    						local dir = ahead * math.random(15, 40) + side * math.random(-30, 30)
+    						AudioManager.Play("VietcongAlert", camPos + dir, {volume = 0.35, speed = 0.4 + math.random() * 0.3})
+    					elseif roll < 0.93 then
+    						local dir = ahead * math.random(12, 28) + side * math.random(-18, 18)
+    						AudioManager.Play("Trap_FalseCollapse", camPos + dir, {volume = 0.14, speed = 0.7 + math.random() * 0.5})
+    					else
+    						AudioManager.Play("RadioStatic", nil, {volume = 0.7, speed = 0.8 + math.random() * 0.6})
+    					end
+    				end
+    				-- БЛИЗКИЙ ВРАГ: его стон/дыхание слышно позиционно — главный нагнетатель
+    				if nowClock - enemyScanAt > 3 then
+    					enemyScanAt = nowClock
+    					refreshEnemyRoots()
+    				end
+    				if nowClock > nextEnemyCue then
+    					local bestRoot, bestDist, bestName = nil, math.huge, ""
+    					for _, rec in ipairs(enemyRoots) do
+    						if rec.root.Parent and rec.hum.Health > 0 then
+    							local dist = (rec.root.Position - camPos).Magnitude
+    							if dist < bestDist then bestRoot, bestDist, bestName = rec.root, dist, rec.name end
+    						end
+    					end
+    					if bestRoot and bestDist < 38 then
+    						nextEnemyCue = nowClock + math.random(35, 80) / 10 / math.max(0.35, bestDist / 38)
+    						if string.find(bestName, "Monster") then
+    							AudioManager.Play("MonsterRoar", bestRoot.Position, {volume = 0.5, speed = 0.8})
+    						else
+    							AudioManager.Play("VietcongAlert", bestRoot.Position, {
+    								volume = math.clamp(1.2 - bestDist / 38, 0.25, 1),
+    								speed = 0.35 + math.random() * 0.2,
+    							})
+    						end
+    					else
+    						nextEnemyCue = nowClock + 1.5
+    					end
+    				end
     			else
-    				nextAmbient = os.clock() + math.random(3, 12) / 10
-    				AudioManager.Play("Crickets", camPos + Vector3.new(math.random(-30, 30), 0, math.random(-30, 30)))
+    				-- ПОВЕРХНОСТЬ: сверчки, ветер в голове шёпотом, далёкий вертолёт
+    				if nowClock > nextAmbient then
+    					nextAmbient = nowClock + math.random(4, 10)
+    					local roll = math.random()
+    					if roll < 0.55 then
+    						AudioManager.Play("Crickets", camPos + Vector3.new(math.random(-25, 25), 0, math.random(-25, 25)), {volume = 1.4, speed = 0.9 + math.random() * 0.3})
+    					elseif roll < 0.8 then
+    						AudioManager.Play("Whisper", camPos + Vector3.new(0, 2, 0) - ahead * 8, {volume = 0.5, speed = 0.8})
+    					else
+    						AudioManager.Play("RadioStatic", nil, {volume = 0.5, speed = 1})
+    					end
+    				end
     			end
     		end
     
