@@ -1126,9 +1126,9 @@ local function startGame()
 				local spawn = spawns and spawns:FindFirstChild("SurfaceSpawn_" .. index)
 					or spawns and spawns:FindFirstChild("SurfaceSpawn_1")
 				if spawn and spawn:IsA("BasePart") then
-					character:PivotTo(spawn.CFrame * CFrame.new(0, 2, 0))
+					Character.PivotToRoot(character, spawn.CFrame * CFrame.new(0, 2, 0))
 				else
-					character:PivotTo(CFrame.new(18, 3, index * 4 - 6))
+					Character.PivotToRoot(character, CFrame.new(18, 3, index * 4 - 6))
 				end
 				-- Initial match equip is explicit; routine gear refreshes must not
 				-- undo a player's manual unequip.
@@ -1226,9 +1226,8 @@ local function resetToLobby()
 		end
 		local spawn = spawns and spawns:FindFirstChild("LobbySpawn_" .. index)
 			or spawns and spawns:FindFirstChild("LobbySpawn_1")
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if spawn and root then
-			root.CFrame = spawn.CFrame * CFrame.new(0, 2, 0)
+		if spawn and character then
+			Character.PivotToRoot(character, spawn.CFrame * CFrame.new(0, 2, 0))
 		end
 		giveGear(player)
 		updateFlashlightTool(player)

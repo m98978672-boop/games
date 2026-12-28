@@ -311,6 +311,28 @@ function Character.TryDepenetrate(character: Model): boolean
 	return false
 end
 
+-- Move a player character by its HumanoidRootPart, not by Model.PrimaryPart.
+-- R6 characters can have Head as their default PrimaryPart; using PivotTo
+-- directly on such a model moves the head and leaves the movement root behind.
+-- This is a server-only operation, like ApplyPhysicalState and ApplyLook.
+function Character.PivotToRoot(character: Model, targetCFrame: CFrame): boolean
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return false
+	end
+	local ok = pcall(function()
+		character.PrimaryPart = root
+		character:PivotTo(targetCFrame)
+	end)
+	if ok then
+		return true
+	end
+	-- Keep older Studio builds and lightweight hosts usable.  Humanoid root
+	-- transforms still drive the connected rig when Model:PivotTo is unavailable.
+	root.CFrame = targetCFrame
+	return true
+end
+
 -- Set the R6/R15 head's world orientation without moving its joint position.
 -- The server calls this after body/pose updates; using the Neck motor keeps the
 -- head attached to the torso instead of teleporting a BasePart through physics.
