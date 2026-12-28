@@ -12,6 +12,16 @@ local player = Players.LocalPlayer
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
 local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
 local ClientUI = require(ReplicatedStorage:WaitForChild("TunnelRatsClientUI"))
+local AudioConfig: any = {}
+local audioConfigModule = ReplicatedStorage:FindFirstChild("TunnelRatsAudioConfig")
+if audioConfigModule then
+	local configOk, configValue = pcall(function()
+		return require(audioConfigModule)
+	end)
+	if configOk and type(configValue) == "table" then
+		AudioConfig = configValue
+	end
+end
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local equipRequest = remotes:WaitForChild("TunnelRatsEquip") :: RemoteEvent
 local unequipRequest = remotes:WaitForChild("TunnelRatsUnequip") :: RemoteEvent
@@ -32,6 +42,10 @@ local crawling = false
 local crouching = false
 local sprinting = false
 local crawlIntent = false
+-- C toggles crawl; LeftControl is a hold-to-crawl alternative.  Keeping the
+-- two intents separate lets releasing Ctrl stop a held crawl without cancelling
+-- a crawl toggled with C.
+local crawlHeld = false
 local crouchIntent = false
 local sprintIntent = false
 local flashlightOn = false
@@ -48,8 +62,14 @@ local scareCameraAnchor: BasePart? = nil
 local scareCameraTarget: BasePart? = nil
 local lastUnderwaterEffect: boolean? = nil
 local lastHeadHideCheck = 0
-local headPartTransparency: { [BasePart]: number } = {}
-local headDecalVisibility: { [Decal]: boolean } = {}
+-- Original local-only render values are saved once.  In particular, Decal and
+-- Texture do not have a Visible property in the Roblox API; LocalTransparencyModifier
+-- is the correct way to hide a face without changing replicated Transparency.
+local firstPersonRenderStates: { [Instance]: any } = {}
+local crawlCameraBlend = 0
+local crawlPhase = 0
+local STAND_CAMERA_OFFSET = Vector3.new(0, 0, -0.45)
+local CRAWL_CAMERA_OFFSET = Vector3.new(0, -1.9, -0.5)
 local hallucinationUntil = 0
 local localGhost: Model? = nil
 local lightFlickerSerial = 0
@@ -64,22 +84,23 @@ local soundsByName: { [string]: Sound } = {}
 -- A record is required even for non-positional sounds: assigning nil as the
 -- table value would otherwise make stopAllSounds forget the clone.
 local activeSounds: { [Sound]: { Anchor: BasePart? } } = {}
--- The supplied template deliberately contains empty SoundId placeholders.
--- These two IDs are published in Roblox's official Create player tools
--- tutorial (Equip and Activate).  They are used only when a matching placeholder
--- is empty; authored, non-empty SoundIds always take precedence.
-local soundAssetOverrides: { [string]: string } = {
-	Pistol_Fire = "rbxassetid://130113322",
-	VC_RifleShot = "rbxassetid://130113322",
-	Pistol_EmptyClick = "rbxassetid://282906960",
-	Flashlight_Click = "rbxassetid://282906960",
-	Flashlight_Flicker = "rbxassetid://282906960",
-	Chalk_Draw = "rbxassetid://130113322",
-	Item_Pickup = "rbxassetid://282906960",
-	Map_Unfold = "rbxassetid://282906960",
-	Map_Fold = "rbxassetid://282906960",
-	Hatch_Open = "rbxassetid://130113322",
-}
+-- Resolve the single AudioConfig module into runtime lookups.  There are no
+-- hardcoded audio IDs in Client.lua: the module owns every asset and source URL.
+local soundAssetOverrides: { [string]: string } = {}
+local soundAssetSources: { [string]: string } = {}
+do
+	local assets = type(AudioConfig) == "table" and AudioConfig.Assets or {}
+	local configuredSounds = type(AudioConfig) == "table" and AudioConfig.Sounds or {}
+	if type(assets) == "table" and type(configuredSounds) == "table" then
+		for soundName, assetKey in pairs(configuredSounds) do
+			local asset = assets[assetKey]
+			if type(asset) == "table" and type(asset.Id) == "number" and asset.Id > 0 then
+				soundAssetOverrides[soundName] = "rbxassetid://" .. string.format("%.0f", asset.Id)
+				soundAssetSources[soundName] = type(asset.Url) == "string" and asset.Url or ""
+			end
+		end
+	end
+end
 local lastMovementPush = 0
 local lastInteractionPush = 0
 local lastFlashlightValue: boolean? = nil
@@ -187,13 +208,47 @@ local function isEndingVisible(): boolean
 	return ending ~= nil and ending.Enabled == true
 end
 
+local function isLobbyArea(root: BasePart?): boolean
+	if root == nil then
+		return Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
+	end
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
+	local room = lobby and lobby:FindFirstChild("LobbyRoom", true)
+	local zone = room and room:FindFirstChild("RoomZone", true)
+	if zone and zone:IsA("BasePart") and Character.IsInsidePart(root.Position, zone, 2) then
+		return true
+	end
+	local floor = room and room:FindFirstChild("Floor", true)
+	if floor and floor:IsA("BasePart") and Character.IsInsidePart(root.Position, floor, 3) then
+		return true
+	end
+	-- The authored lobby is west of the surface spawn area.  This fallback is
+	-- only for older places that do not contain the RoomZone metadata.
+	return root.Position.X < -100
+end
+
+local function isFirstPersonArea(root: BasePart?): boolean
+	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing" and not isLobbyArea(root)
+end
+
 local function setMouseMode()
-	-- Playing uses the standard FPS contract: LockCenter keeps the pointer
-	-- centered and InputChanged supplies its movement delta.  Lobby,
-	-- settings, map, ending, and other modal states deliberately keep a free
-	-- cursor so their buttons remain usable.
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	local fpsLookActive = state == "Playing" and not blockingGameplayInput()
+	-- LockFirstPerson is area-specific, not a global StarterPlayer setting:
+	-- Map_Lobby and every closed/open menu need a free cursor.  The custom
+	-- camera below remains in control of the actual view, while these Player
+	-- properties keep Roblox's native input/transparency contract consistent.
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local firstPersonArea = isFirstPersonArea(root)
+	local fpsLookActive = firstPersonArea and not blockingGameplayInput()
+	-- CameraMode follows the physical area.  Opening a menu releases the
+	-- pointer, but must not silently switch surface/tunnel gameplay back to an
+	-- orbit camera mode.
+	local cameraModeClassic = Enum.CameraMode and Enum.CameraMode.Classic or "Classic"
+	local cameraModeFirstPerson = Enum.CameraMode and Enum.CameraMode.LockFirstPerson or "LockFirstPerson"
+	pcall(function()
+		player.CameraMode = firstPersonArea and not isEndingVisible() and cameraModeFirstPerson or cameraModeClassic
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = firstPersonArea and 0.5 or 12
+	end)
 	local touchDevice = UserInputService.TouchEnabled == true
 	local behavior = fpsLookActive and not touchDevice and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
 	local modeChanged = not mouseModeInitialized or previousFpsLookActive ~= fpsLookActive
@@ -335,8 +390,8 @@ local function sendMovement(force: boolean?)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
 	crouchState:FireServer({
-		Crawling = crawlIntent,
-		Crouching = crouchIntent and not crawlIntent,
+		Crawling = crawlIntent or crawlHeld,
+		Crouching = crouchIntent and not (crawlIntent or crawlHeld),
 		Sprinting = sprintIntent and moving,
 		Moving = moving,
 		-- The server applies look to the Neck motor and large body turns to the
@@ -401,40 +456,125 @@ local function syncRuntimeState()
 	end
 end
 
--- The camera is first-person, so the local avatar must not render its head or
--- hair into the near plane.  LocalTransparencyModifier is deliberately used
--- instead of Transparency: it affects only this client and is not replicated
--- to teammates.  Decals (the face) need the same treatment because a decal can
--- remain visible even when its parent part is transparent.
+local FIRST_PERSON_BODY_PARTS = {
+	Torso = true,
+	UpperTorso = true,
+	LowerTorso = true,
+	["Left Arm"] = true,
+	["Right Arm"] = true,
+	LeftUpperArm = true,
+	RightUpperArm = true,
+	LeftLowerArm = true,
+	RightLowerArm = true,
+	LeftHand = true,
+	RightHand = true,
+	["Left Leg"] = true,
+	["Right Leg"] = true,
+	LeftUpperLeg = true,
+	RightUpperLeg = true,
+	LeftLowerLeg = true,
+	RightLowerLeg = true,
+	LeftFoot = true,
+	RightFoot = true,
+}
+
+local function isRenderTransparencyObject(instance: Instance): boolean
+	return instance:IsA("BasePart") or instance:IsA("Decal") or instance:IsA("Texture")
+end
+
+local function isRenderVisibleObject(instance: Instance): boolean
+	return instance:IsA("GuiObject") or instance:IsA("Frame") or instance:IsA("TextLabel")
+		or instance:IsA("TextButton") or instance:IsA("ImageLabel") or instance:IsA("ImageButton")
+		or instance:IsA("TextBox") or instance:IsA("ScrollingFrame")
+end
+
+local function isRadioEquipmentName(name: string): boolean
+	local lower = name:lower()
+	return lower:find("prc", 1, true) ~= nil or lower:find("radio", 1, true) ~= nil
+		or lower:find("walkietalkie", 1, true) ~= nil or lower:find("walkie_talkie", 1, true) ~= nil
+end
+
+local function rememberFirstPersonRenderState(instance: Instance): any
+	local state = firstPersonRenderStates[instance]
+	if state then
+		return state
+	end
+	state = {}
+	if isRenderTransparencyObject(instance) then
+		state.HasTransparency = true
+		state.Transparency = instance.LocalTransparencyModifier or 0
+	end
+	if isRenderVisibleObject(instance) then
+		state.HasVisible = true
+		state.Visible = instance.Visible ~= false
+	end
+	firstPersonRenderStates[instance] = state
+	return state
+end
+
+local function applyFirstPersonRenderState(instance: Instance, hidden: boolean, forceVisible: boolean?)
+	local state = rememberFirstPersonRenderState(instance)
+	if state.HasTransparency and isRenderTransparencyObject(instance) then
+		instance.LocalTransparencyModifier = hidden and 1 or forceVisible and 0 or state.Transparency
+	end
+	if state.HasVisible and isRenderVisibleObject(instance) then
+		instance.Visible = not hidden and (forceVisible and true or state.Visible) or false
+	end
+end
+
+-- Hide only the local client's head, accessories, marked equipment, and radio
+-- view models.  Torso/arms/legs and ordinary held tools are explicitly kept
+-- visible to counter Roblox's native LockFirstPerson body-hiding behavior.
+-- LocalTransparencyModifier is not replicated, so teammates keep their normal
+-- view of this character.  Decal/Texture use transparency rather than the
+-- nonexistent Decal.Visible property.
 local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 	if not character then
+		if not hidden then
+			firstPersonRenderStates = {}
+		end
 		return
 	end
+	local head = character:FindFirstChild("Head")
 	for _, descendant in ipairs(character:GetDescendants()) do
-		local name = descendant.Name:lower()
-		if descendant:IsA("BasePart") and (descendant.Name == "Head" or name:find("hair", 1, true)) then
-			if headPartTransparency[descendant] == nil then
-				headPartTransparency[descendant] = descendant.LocalTransparencyModifier
-			end
-			descendant.LocalTransparencyModifier = hidden and 1 or headPartTransparency[descendant]
-		elseif descendant:IsA("Accessory") then
-			local handle = descendant:FindFirstChild("Handle")
-			if handle and handle:IsA("BasePart") then
-				if headPartTransparency[handle] == nil then
-					headPartTransparency[handle] = handle.LocalTransparencyModifier
-				end
-				handle.LocalTransparencyModifier = hidden and 1 or headPartTransparency[handle]
-			end
-		elseif descendant:IsA("Decal") and descendant.Parent and descendant.Parent.Name == "Head" then
-			if headDecalVisibility[descendant] == nil then
-				headDecalVisibility[descendant] = descendant.Visible
-			end
-			descendant.Visible = hidden and false or headDecalVisibility[descendant]
+		local isHead = head ~= nil and (descendant == head or descendant:IsDescendantOf(head))
+		local isAccessory = false
+		local isMarkedEquipment = false
+		local isRadio = false
+		local isHeldTool = false
+		local current: Instance? = descendant
+		while current and current ~= character do
+			isAccessory = isAccessory or current:IsA("Accessory")
+			isMarkedEquipment = isMarkedEquipment or current:GetAttribute("HideInFirstPerson") == true
+			-- Radio equipment can be a Tool, a Model, or individual welded
+			-- parts.  Only ancestors inside this character are inspected, so
+			-- world radios are never affected.
+			isRadio = isRadio or isRadioEquipmentName(current.Name)
+			isHeldTool = isHeldTool or current:IsA("Tool")
+			current = current.Parent
+		end
+		local shouldHide = hidden and (isHead or isAccessory or isMarkedEquipment or isRadio)
+		local isBodyPart = descendant:IsA("BasePart") and FIRST_PERSON_BODY_PARTS[descendant.Name] == true
+		if shouldHide then
+			applyFirstPersonRenderState(descendant, true)
+		elseif hidden and (isBodyPart or isHeldTool) then
+			-- The handle may remain transparent, but decorative tool parts must
+			-- not disappear with the native first-person character.
+			applyFirstPersonRenderState(descendant, false, descendant.Name ~= "Handle")
 		end
 	end
 	if not hidden then
-		headPartTransparency = {}
-		headDecalVisibility = {}
+		for instance, state in pairs(firstPersonRenderStates) do
+			if instance.Parent then
+				if state.HasTransparency and isRenderTransparencyObject(instance) then
+					instance.LocalTransparencyModifier = state.Transparency
+				end
+				if state.HasVisible and isRenderVisibleObject(instance) then
+					instance.Visible = state.Visible
+				end
+			end
+		end
+		firstPersonRenderStates = {}
 	end
 end
 
@@ -443,9 +583,11 @@ local function setupCharacter(character: Model)
 	lastMouseLocation = nil
 	lastTouchPosition = nil
 	touchLookActive = false
-	headPartTransparency = {}
-	headDecalVisibility = {}
-	setFirstPersonHeadHidden(character, true)
+	firstPersonRenderStates = {}
+	setFirstPersonHeadHidden(character, isFirstPersonArea(character:FindFirstChild("HumanoidRootPart")))
+	crawlHeld = false
+	crawlCameraBlend = 0
+	crawlPhase = 0
 	cameraEye = nil
 	mapOpen = false
 	markOpen = false
@@ -481,9 +623,10 @@ local function toggleCrawl()
 	if blockingMenuInput() then
 		return
 	end
-	-- This is an input intent, not the crawl implementation.  Server.lua
-	-- validates it, applies the prone R6 pose and changes the collision volume.
+	-- C toggles crawling.  The server validates the request and applies the
+	-- low collision volume and procedural Motor6D cycle.
 	crawlIntent = not crawlIntent
+	crawlHeld = false
 	if crawlIntent then
 		crouchIntent = false
 	end
@@ -491,11 +634,15 @@ local function toggleCrawl()
 	sendMovement(true)
 end
 
-local function setCrouching(value: boolean)
-	if crawlIntent or crawling or (value and blockingMenuInput()) then
+local function setCrawlHeld(value: boolean)
+	if value and blockingMenuInput() then
 		return
 	end
-	crouchIntent = value
+	crawlHeld = value
+	if value then
+		crouchIntent = false
+		sprintIntent = false
+	end
 	sendMovement(true)
 end
 
@@ -681,6 +828,13 @@ local function cacheSounds()
 	for _, descendant in ipairs(SoundService:GetDescendants()) do
 		if descendant:IsA("Sound") and descendant:GetAttribute("TunnelRatsTransient") ~= true then
 			soundsByName[descendant.Name] = descendant
+			local configuredId = soundAssetOverrides[descendant.Name]
+			if configuredId then
+				descendant.SoundId = configuredId
+				descendant:SetAttribute("Placeholder", false)
+				descendant:SetAttribute("TunnelRatsAudioConfigured", true)
+				descendant:SetAttribute("TunnelRatsAudioSource", soundAssetSources[descendant.Name] or "")
+			end
 		end
 	end
 end
@@ -694,6 +848,9 @@ local function createOverrideSound(name: string, assetId: string): Sound
 	local template = Instance.new("Sound")
 	template.Name = name
 	template.SoundId = assetId
+	template:SetAttribute("Placeholder", false)
+	template:SetAttribute("TunnelRatsAudioConfigured", true)
+	template:SetAttribute("TunnelRatsAudioSource", soundAssetSources[name] or "")
 	template.Looped = false
 	template.Volume = 0.7
 	if group then
@@ -742,8 +899,12 @@ playSound = function(name: string, position: Vector3?): boolean
 		return false
 	end
 	local clone = cloned :: Sound
-	if tostring(clone.SoundId or "") == "" and override then
+	-- The single config is authoritative even if an older place contains a
+	-- nonempty but broken authored ID; never silently prefer that stale ID.
+	if override then
 		clone.SoundId = override
+		clone:SetAttribute("TunnelRatsAudioConfigured", true)
+		clone:SetAttribute("TunnelRatsAudioSource", soundAssetSources[name] or "")
 	end
 	if tostring(clone.SoundId or "") == "" then
 		showAudioFallback()
@@ -1012,15 +1173,69 @@ end
 local function guiObjectIsVisible(object: Instance): boolean
 	local current: Instance? = object
 	while current do
-		if current:IsA("ScreenGui") and current.Enabled == false then
+		if (current:IsA("ScreenGui") or current:IsA("LayerCollector")) and current.Enabled == false then
 			return false
 		end
-		if current:IsA("GuiObject") and current.Visible == false then
+		if (current:IsA("GuiObject") or current:IsA("Frame") or current:IsA("TextLabel")
+			or current:IsA("TextButton") or current:IsA("ImageLabel") or current:IsA("ImageButton")) and current.Visible == false then
 			return false
 		end
 		current = current.Parent
 	end
 	return true
+end
+
+-- GuiButton.Modal belongs to the button, not ScreenGui.  A visible menu button
+-- may release the pointer; an invisible/closed one must never do so.  Audit both
+-- PlayerGui and the authored lobby SurfaceGuis every frame so cloned or newly
+-- opened menus cannot leave a stale Modal button behind.
+local function auditModalButtons()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local freeCursor = not (isFirstPersonArea(root) and not blockingGameplayInput())
+	-- Keep the known menu/overlay roots in sync with their actual state.  In
+	-- particular, a closed Modal button must not remain visible through an
+	-- ancestor that was left enabled by an older place or a state transition.
+	local interface = hud()
+	if interface then
+		local map = interface:FindFirstChild("OldMapOverlay", true)
+		local wheel = interface:FindFirstChild("WallMarkWheel", true)
+		local scare = interface:FindFirstChild("JumpscareOverlay", true)
+		if map then
+			map.Visible = mapOpen
+		end
+		if wheel then
+			wheel.Visible = markOpen
+		end
+		if scare and os.clock() >= scareUntil then
+			scare.Visible = false
+		end
+	end
+	if ui then
+		local settingsGui = playerGui():FindFirstChild("TunnelRatsSettingsUI")
+		local layer = settingsGui and settingsGui:FindFirstChild("SettingsLayer")
+		if layer and not ui.IsSettingsOpen() then
+			layer.Visible = false
+		end
+	end
+	local function visit(rootInstance: Instance)
+		for _, descendant in ipairs(rootInstance:GetDescendants()) do
+			if descendant:IsA("TextButton") or descendant:IsA("ImageButton") then
+				local visible = guiObjectIsVisible(descendant)
+				local shouldModal = visible and freeCursor
+				pcall(function()
+					if descendant.Modal ~= shouldModal then
+						descendant.Modal = shouldModal
+					end
+					descendant:SetAttribute("TunnelRatsModal", shouldModal)
+				end)
+			end
+		end
+	end
+	visit(playerGui())
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
+	if lobby then
+		visit(lobby)
+	end
 end
 
 local function pointerOverInteractiveGui(position: Vector2?): boolean
@@ -1070,8 +1285,8 @@ local function updateMouseLook()
 	-- Lobby retains its free-cursor menu behavior.  Playing is handled by
 	-- InputChanged below; polling absolute coordinates there
 	-- would fight the locked pointer and could apply a delta twice.
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	if state ~= "Lobby" then
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if isFirstPersonArea(root) then
 		return
 	end
 	local location = UserInputService:GetMouseLocation()
@@ -1116,20 +1331,24 @@ UserInputService.InputChanged:Connect(function(input: InputObject)
 	end
 end)
 
-local function updateCamera(_deltaTime: number)
+local function updateCamera(deltaTime: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local head = character and character:FindFirstChild("Head") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid") :: Humanoid?
 	local camera = Workspace.CurrentCamera
 	if not root or not camera then
 		return
 	end
-	if character and os.clock() - lastHeadHideCheck >= 0.25 then
-		lastHeadHideCheck = os.clock()
-		setFirstPersonHeadHidden(character, true)
-	end
+	local firstPersonArea = isFirstPersonArea(root)
+	-- Reapply local visibility after Roblox's camera/transparency scripts.  The
+	-- function is idempotent and also picks up newly cloned accessories/tools.
+	setFirstPersonHeadHidden(character, firstPersonArea)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = settings.FieldOfView
+	pcall(function()
+		camera.CameraSubject = humanoid
+		camera.HeadLocked = true
+	end)
 	if os.clock() < scareCameraUntil and scareCameraAnchor and scareCameraTarget
 		and scareCameraAnchor.Parent and scareCameraTarget.Parent then
 		local scareFrame = CFrame.lookAt(scareCameraAnchor.Position, scareCameraTarget.Position)
@@ -1137,32 +1356,71 @@ local function updateCamera(_deltaTime: number)
 		camera.Focus = scareFrame
 		return
 	end
-	local lookRotation = CFrame.Angles(pitch, yaw, 0)
-	-- The camera and the server-driven Neck use the same yaw/pitch.  Keep the
-	-- eye at the head instead of pushing it through the face along LookVector;
-	-- the local head/hair hiding prevents the near plane from showing the avatar.
-	local desiredEye: Vector3
-	if head then
-		local eyeHeight = crawling and 0.1 or crouching and 0.2 or 0.25
-		desiredEye = head.Position + Vector3.new(0, eyeHeight, 0)
+	local dt = math.max(0.001, deltaTime or 0.016)
+	if not firstPersonArea then
+		-- Map_Lobby and the ending use a classic orbit view with a free cursor.
+		-- Gameplay menus keep the current first-person view but release input.
+		crawlCameraBlend = math.max(0, crawlCameraBlend - dt * 6)
+		local orbitRotation = CFrame.Angles(math.clamp(pitch, -0.65, 0.65), yaw, 0)
+		local orbitOffset = orbitRotation * Vector3.new(0, 0, 8)
+		local desiredEye = root.Position + Vector3.new(0, 2, 0) + orbitOffset
+		cameraEye = desiredEye
+		local focus = CFrame.new(root.Position + Vector3.new(0, 1, 0))
+		camera.CFrame = CFrame.lookAt(desiredEye, focus.Position)
+		camera.Focus = focus
+		if humanoid then
+			humanoid.CameraOffset = Vector3.zero
+		end
+		return
+	end
+	local targetBlend = crawling and 1 or crouching and 0.45 or 0
+	local blendSpeed = targetBlend > crawlCameraBlend and 9 or 6
+	local alpha = 1 - math.exp(-dt * blendSpeed)
+	crawlCameraBlend += (targetBlend - crawlCameraBlend) * alpha
+	if math.abs(targetBlend - crawlCameraBlend) < 0.001 then
+		crawlCameraBlend = targetBlend
+	end
+	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	if crawling then
+		crawlPhase += dt * (moving and 7 or 2)
 	else
-		local eyeHeight = crawling and 0.65 or crouching and 1.15 or 1.65
-		desiredEye = root.Position + Vector3.new(0, eyeHeight, 0)
+		crawlPhase = 0
+	end
+	-- Interpolate in root/yaw space so looking up or down never turns the
+	-- vertical crawl offset into a sideways displacement.
+	local offset = Vector3.new(
+		STAND_CAMERA_OFFSET.X + (CRAWL_CAMERA_OFFSET.X - STAND_CAMERA_OFFSET.X) * crawlCameraBlend,
+		STAND_CAMERA_OFFSET.Y + (CRAWL_CAMERA_OFFSET.Y - STAND_CAMERA_OFFSET.Y) * crawlCameraBlend,
+		STAND_CAMERA_OFFSET.Z + (CRAWL_CAMERA_OFFSET.Z - STAND_CAMERA_OFFSET.Z) * crawlCameraBlend
+	)
+	local eyeOffset = Vector3.new(0, 1.65, 0) + offset
+	local eyeFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0) * CFrame.new(eyeOffset)
+	local desiredEye = eyeFrame.Position
+	if crawling and crawlCameraBlend > 0.01 then
+		-- Only a few hundredths of a stud: enough to sell the crawl cycle without
+		-- putting feet or the avatar's torso into the near plane.
+		local bobAmount = moving and 1 or 0.25
+		desiredEye += Vector3.new(0, math.sin(crawlPhase * 2) * 0.025 * crawlCameraBlend * bobAmount, 0)
 	end
 	cameraEye = desiredEye
+	if humanoid then
+		-- Keep the native fallback in sync as well; Server.lua remains the
+		-- authority for the replicated character state.
+		pcall(function()
+			humanoid.CameraOffset = offset
+		end)
+	end
+	local lookRotation = CFrame.Angles(pitch, yaw, 0)
 	local shake = os.clock() < scareUntil and settings.CameraShake * 0.06 or 0
 	local shakeRotation = CFrame.Angles(
 		math.sin(os.clock() * 47) * shake,
 		math.cos(os.clock() * 61) * shake,
 		0
 	)
-	-- Multiply the eye translation by the yaw/pitch rotation directly.  This
-	-- keeps the center reticle aligned with the actual camera forward vector.
 	camera.CFrame = CFrame.new(cameraEye) * lookRotation * shakeRotation
 	camera.Focus = camera.CFrame
 	-- Body yaw is applied by Server.lua from the validated movement intent.
-	-- A LocalScript must never rewrite HumanoidRootPart: doing so would bypass
-	-- server collision and let a client teleport or rotate through geometry.
+	-- A LocalScript never rewrites HumanoidRootPart.
 end
 
 local function setBarFill(bar: Instance?, value: number)
@@ -1519,7 +1777,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	if input.KeyCode == Enum.KeyCode.C then
 		toggleCrawl()
 	elseif input.KeyCode == Enum.KeyCode.LeftControl then
-		setCrouching(true)
+		setCrawlHeld(true)
 	elseif input.KeyCode == Enum.KeyCode.F then
 		toggleFlashlight()
 	elseif input.KeyCode == Enum.KeyCode.M then
@@ -1545,7 +1803,7 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 		lastTouchPosition = nil
 	end
 	if input.KeyCode == Enum.KeyCode.LeftControl then
-		setCrouching(false)
+		setCrawlHeld(false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
 		sprinting = false
 		sprintIntent = false
@@ -1582,6 +1840,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			startMatchAudio()
 			clearTransientVisuals()
 			crawlIntent = false
+			crawlHeld = false
 			crouchIntent = false
 			sprintIntent = false
 			mapOpen = false
@@ -1646,6 +1905,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			stopAllSounds()
 			clearTransientVisuals()
 			crawlIntent = false
+			crawlHeld = false
 			crouchIntent = false
 			sprintIntent = false
 			mapOpen = false
@@ -1668,6 +1928,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			clearTransientVisuals()
 			playSound("Amb_LobbyRadioStatic", nil)
 			crawlIntent = false
+			crawlHeld = false
 			crouchIntent = false
 			sprintIntent = false
 			mapOpen = false
@@ -1778,13 +2039,16 @@ end)
 RunService.RenderStepped:Connect(function(deltaTime: number)
 	-- PlayerModule's camera controller runs at RenderPriority.Camera.  Update
 	-- after it so its per-frame CFrame/MouseBehavior writes cannot undo the
-	-- custom first-person camera or the locked FPS pointer.
+	-- custom first-person camera or the locked FPS pointer.  Refresh Modal
+	-- flags first so closing a menu cannot leave a one-frame stale pointer lock.
+	auditModalButtons()
 	setMouseMode()
 	updateMouseLook()
 	updateCamera(deltaTime)
 end, Enum.RenderPriority.Last.Value)
 
 RunService.Heartbeat:Connect(function(deltaTime: number)
+	auditModalButtons()
 	setMouseMode()
 	updateHUD(deltaTime)
 	sendMovement(false)
@@ -1808,7 +2072,11 @@ ui = ClientUI.Create({
 	end,
 })
 ensureUnequipButton()
+-- The authored HUD owns the gameplay reticle and its visibility setting.
+-- CoreGuiType has no Crosshair item, so do not issue a nonexistent CoreGUI
+-- request or disable unrelated core interface elements here.
 ensureCenterReticle()
+auditModalButtons()
 
 local ok, initialSettings, hasSaved = pcall(function()
 	return settingsGet:InvokeServer()

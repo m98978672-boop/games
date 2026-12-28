@@ -707,6 +707,11 @@ function ClientUI.Create(context: any): any
 		if lobbyGui then
 			lobbyGui.Enabled = false
 		end
+		-- A previous ending must not remain as a closed-but-still-enabled
+		-- modal layer when a new match starts.
+		if endingGui then
+			endingGui.Enabled = false
+		end
 		if rolePanel then
 			rolePanel.Visible = false
 		end

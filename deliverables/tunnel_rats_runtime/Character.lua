@@ -1,21 +1,29 @@
 --!strict
--- Shared character geometry and the server-driven prone/crawl pose.
--- The original template has placeholder Animation assets.  A real R6 motor
--- pose is used instead of pretending that an empty AnimationId is playable.
+-- Shared character geometry, authoritative crawl collision, and procedural R6/R15 motion.
+-- No Humanoid.Sit/PlatformStand and no root-part pitch are used.  The root stays
+-- vertical; the visible body is posed through Motor6D joints instead.
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Character = {}
 local records: { [Instance]: any } = setmetatable({}, { __mode = "k" })
 
-local BODY_PARTS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
-local MOTOR_NAMES = { "RootJoint", "Neck", "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" }
+local CRAWL_COLLIDER_NAME = "TunnelRatsCrawlCollider"
+local CRAWL_HEIGHT = 0.75
+local CRAWL_LENGTH = 3.2
+local CRAWL_HIP_HEIGHT = 0.65
 
 local function capture(character: Model): any
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid?
 	if root == nil or humanoid == nil then
 		return nil
+	end
+	-- A record can be lost while a character is being reset.  Do not leave an
+	-- old low collider behind when capturing the new geometry.
+	local staleCollider = character:FindFirstChild(CRAWL_COLLIDER_NAME)
+	if staleCollider then
+		staleCollider:Destroy()
 	end
 	local record: any = {
 		Character = character,
@@ -29,17 +37,20 @@ local function capture(character: Model): any
 		Motors = {},
 		Crawling = nil,
 		Crouching = nil,
+		CrawlCollider = nil,
+		CrawlWeld = nil,
+		AnimationTime = 0,
 	}
-	for _, name in ipairs(BODY_PARTS) do
-		local part = character:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			record.Parts[part] = { CanCollide = part.CanCollide, CanTouch = part.CanTouch }
-		end
-	end
-	for _, name in ipairs(MOTOR_NAMES) do
-		local motor = character:FindFirstChild(name, true)
-		if motor and motor:IsA("Motor6D") then
-			record.Motors[motor] = { C0 = motor.C0, C1 = motor.C1 }
+	for _, descendant in ipairs(character:GetDescendants()) do
+		if descendant.Name ~= CRAWL_COLLIDER_NAME then
+			if descendant:IsA("BasePart") then
+				record.Parts[descendant] = {
+					CanCollide = descendant.CanCollide,
+					CanTouch = descendant.CanTouch,
+				}
+			elseif descendant:IsA("Motor6D") then
+				record.Motors[descendant] = { C0 = descendant.C0, C1 = descendant.C1 }
+			end
 		end
 	end
 	records[character] = record
@@ -54,12 +65,26 @@ local function getRecord(character: Model): any
 	return record
 end
 
+local function destroyCrawlCollider(record: any)
+	local weld = record.CrawlWeld :: WeldConstraint?
+	local collider = record.CrawlCollider :: BasePart?
+	if weld and weld.Parent then
+		weld:Destroy()
+	end
+	if collider and collider.Parent then
+		collider:Destroy()
+	end
+	record.CrawlWeld = nil
+	record.CrawlCollider = nil
+end
+
 local function restoreRecord(record: any)
 	local root = record.Root :: BasePart
 	local humanoid = record.Humanoid :: Humanoid
 	if root.Parent == nil or humanoid.Parent == nil then
 		return
 	end
+	destroyCrawlCollider(record)
 	root.Size = record.RootSize
 	root.CanCollide = record.RootCanCollide
 	root.CanTouch = record.RootCanTouch
@@ -81,24 +106,50 @@ end
 local function rotateMotor(record: any, name: string, x: number, y: number, z: number)
 	for motor, saved in pairs(record.Motors) do
 		if motor.Name == name and motor.Parent ~= nil then
-			-- C0 is the animated side of a Motor6D.  Multiplying on the
-			-- right applies a local rotation without destroying the bind pose.
+			-- Always apply the offset to the captured bind pose.  This prevents
+			-- per-frame animation from accumulating rotations.
 			motor.C0 = saved.C0 * CFrame.Angles(x, y, z)
 			return
 		end
 	end
 end
 
-local function applyProneMotors(record: any)
-	-- R6 has no crouch animation in the supplied template.  These motor
-	-- rotations put the torso horizontal, keep the head looking forward, and
-	-- extend the arms/legs into a crawl rather than merely lowering the camera.
-	rotateMotor(record, "RootJoint", -math.rad(82), 0, 0)
-	rotateMotor(record, "Neck", math.rad(82), 0, 0)
-	rotateMotor(record, "Right Shoulder", -math.rad(68), 0, math.rad(-18))
-	rotateMotor(record, "Left Shoulder", -math.rad(68), 0, math.rad(18))
-	rotateMotor(record, "Right Hip", math.rad(68), 0, math.rad(8))
-	rotateMotor(record, "Left Hip", math.rad(68), 0, math.rad(-8))
+local function applyCrawlMotors(record: any, phase: number, moving: boolean)
+	-- This is a procedural crawl cycle, not a fixed prone pose.  The root
+	-- remains vertical; the torso makes a modest joint rotation and the limbs
+	-- alternate around that pose.  R15 names are included alongside R6 names.
+	local amplitude = moving and 0.58 or 0.07
+	local swing = math.sin(phase) * amplitude
+	local counterSwing = math.cos(phase) * amplitude * 0.45
+	local breath = math.sin(phase * 0.5) * 0.025
+	rotateMotor(record, "RootJoint", -0.72 + breath, 0, 0)
+	rotateMotor(record, "Waist", -0.10 + breath * 0.5, 0, 0)
+	rotateMotor(record, "Neck", 0.72 - breath, 0, 0)
+	rotateMotor(record, "Right Shoulder", -0.34 + swing, 0, -0.12)
+	rotateMotor(record, "Left Shoulder", -0.34 - swing, 0, 0.12)
+	rotateMotor(record, "RightShoulder", -0.34 + swing, 0, -0.12)
+	rotateMotor(record, "LeftShoulder", -0.34 - swing, 0, 0.12)
+	rotateMotor(record, "Right Hip", 0.34 - swing, 0, 0.08)
+	rotateMotor(record, "Left Hip", 0.34 + swing, 0, -0.08)
+	rotateMotor(record, "RightHip", 0.34 - swing, 0, 0.08)
+	rotateMotor(record, "LeftHip", 0.34 + swing, 0, -0.08)
+	rotateMotor(record, "RightElbow", -0.18 - counterSwing, 0, 0)
+	rotateMotor(record, "LeftElbow", -0.18 + counterSwing, 0, 0)
+	rotateMotor(record, "RightKnee", 0.22 + counterSwing, 0, 0)
+	rotateMotor(record, "LeftKnee", 0.22 - counterSwing, 0, 0)
+end
+
+-- Advance the procedural motor cycle.  The server calls this at its movement
+-- rate so the pose replicates; the client only uses it for camera bob.
+function Character.UpdateCrawlAnimation(character: Model, deltaTime: number, moving: boolean): boolean
+	local record = getRecord(character)
+	if record == nil or record.Crawling ~= true then
+		return false
+	end
+	local dt = math.max(0, deltaTime or 0.016)
+	record.AnimationTime = (record.AnimationTime or 0) + dt * (moving and 3.1 or 1.15)
+	applyCrawlMotors(record, record.AnimationTime, moving == true)
+	return true
 end
 
 -- Return true only for a collidable world part that intersects the proposed
@@ -118,8 +169,8 @@ function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, qu
 		return Workspace:GetPartBoundsInBox(cf, size, params)
 	end)
 	-- Older Studio versions and lightweight mocks may not implement box
-	-- queries.  Fail open rather than freezing movement; pose changes still
-	-- use the normal physics engine in that case.
+	-- queries.  Fail open rather than freezing movement; the physics engine
+	-- still prevents the character from entering solid geometry.
 	if not ok or type(parts) ~= "table" then
 		return false
 	end
@@ -133,6 +184,33 @@ function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, qu
 		end
 	end
 	return false
+end
+
+-- Explicitly check the space above a crawling character before allowing it to
+-- stand.  The ray starts at the low body and reaches through the normal standing
+-- height; the box check afterward also catches side walls and low ceilings.
+function Character.HasOverheadClearance(character: Model, standingSize: Vector3?): boolean
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return false
+	end
+	local record = getRecord(character)
+	local size = standingSize or (record and record.RootSize) or Vector3.new(root.Size.X, 2, root.Size.Z)
+	local origin = root.Position + Vector3.new(0, 0.35, 0)
+	local distance = math.max(3.2, size.Y + 2.5)
+	local raycastOk, hit = pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		return Workspace:Raycast(origin, Vector3.new(0, distance, 0), params)
+	end)
+	if raycastOk and hit and hit.Instance and hit.Instance:IsA("BasePart")
+		and hit.Instance.CanCollide and not hit.Instance:IsDescendantOf(character) then
+		return false
+	end
+	-- If Raycast is unavailable in an older mock/Studio build, retain the
+	-- conservative box fallback rather than standing blindly into a ceiling.
+	return not Character.HasBlockingOverlap(character, CFrame.new(root.Position), size)
 end
 
 -- Make a small, checked correction when a character is already intersecting a
@@ -162,14 +240,14 @@ function Character.TryDepenetrate(character: Model): boolean
 	return false
 end
 
--- Set the R6 head's world orientation without moving its joint position.  The
--- server calls this after body/pose updates; using the Neck motor keeps the
+-- Set the R6/R15 head's world orientation without moving its joint position.
+-- The server calls this after body/pose updates; using the Neck motor keeps the
 -- head attached to the torso instead of teleporting a BasePart through physics.
 function Character.ApplyLook(character: Model, yaw: number, pitch: number): boolean
 	if yaw ~= yaw or pitch ~= pitch then
 		return false
 	end
-	local torso = character:FindFirstChild("Torso") :: BasePart?
+	local torso = character:FindFirstChild("Torso") or character:FindFirstChild("UpperTorso") :: BasePart?
 	local head = character:FindFirstChild("Head") :: BasePart?
 	local neck = torso and torso:FindFirstChild("Neck")
 	if not torso or not head or not neck or not neck:IsA("Motor6D") then
@@ -177,6 +255,9 @@ function Character.ApplyLook(character: Model, yaw: number, pitch: number): bool
 	end
 	local ok, c0 = pcall(function()
 		local desiredHead = CFrame.new(head.CFrame.Position) * CFrame.Angles(pitch, yaw, 0)
+		-- Roblox joints maintain Part0.CFrame * C0 == Part1.CFrame * C1.
+		-- Solve that equation for C0; this preserves the head's joint position
+		-- while changing only its orientation.
 		return torso.CFrame:Inverse() * desiredHead * neck.C1
 	end)
 	if not ok then
@@ -186,10 +267,42 @@ function Character.ApplyLook(character: Model, yaw: number, pitch: number): bool
 	return true
 end
 
+local function ensureCrawlCollider(record: any, size: Vector3)
+	local root = record.Root :: BasePart
+	local collider = record.CrawlCollider :: BasePart?
+	if collider and collider.Parent then
+		collider.Size = size
+		return
+	end
+	collider = Instance.new("Part")
+	collider.Name = CRAWL_COLLIDER_NAME
+	collider.Size = size
+	collider.CFrame = root.CFrame
+	collider.Anchored = false
+	collider.CanCollide = true
+	collider.CanTouch = false
+	collider.CanQuery = false
+	collider.Transparency = 1
+	collider.CastShadow = false
+	collider.Parent = record.Character
+	-- The low part, rather than the full-size root or limbs, is the only
+	-- collidable character volume while crawling.  A weld makes it follow the
+	-- vertical root without rotating or teleporting the avatar.
+	local ok, weld = pcall(function()
+		local created = Instance.new("WeldConstraint")
+		created.Name = "TunnelRatsCrawlWeld"
+		created.Part0 = root
+		created.Part1 = collider
+		created.Parent = collider
+		return created
+	end)
+	record.CrawlCollider = collider
+	record.CrawlWeld = ok and weld or nil
+end
+
 -- Called only by the server.  Changing collision here (rather than only on a
 -- LocalScript) makes the low crawl volume authoritative for every client.
--- Returns false when the requested volume would intersect world geometry, so
--- the caller can retain the previous safe pose instead of getting stuck.
+-- Returns false when the requested volume or standing clearance is blocked.
 function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouching: boolean): boolean
 	local record = getRecord(character)
 	if record == nil then
@@ -203,24 +316,38 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 	local changed = record.Crawling ~= crawling or record.Crouching ~= crouching
 	if changed then
 		local targetSize = crawling
-			and Vector3.new(math.max(record.RootSize.X, 1.6), 0.75, math.max(record.RootSize.Z, 3.2))
+			and Vector3.new(math.max(record.RootSize.X, 1.6), CRAWL_HEIGHT, math.max(record.RootSize.Z, CRAWL_LENGTH))
 			or record.RootSize
-		if Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
+		if crawling and Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
 			return false
 		end
+		if not crawling and record.Crawling == true then
+			if not Character.HasOverheadClearance(character, record.RootSize)
+				or Character.HasBlockingOverlap(character, root.CFrame, record.RootSize) then
+				return false
+			end
+		elseif not crawling and Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
+			return false
+		end
+		if crawling and record.Crouching == true then
+			restoreRecord(record)
+		end
 		if crawling then
-			-- The root becomes the low collision volume while the visible R6
-			-- parts are posed separately.  Restore all original values on stand.
+			-- Keep the root's original dimensions available for standing, but
+			-- make the dedicated low part the sole character collider.
 			root.Size = targetSize
-			root.CanCollide = true
-			root.CanTouch = true
+			root.CanCollide = false
+			root.CanTouch = false
 			for part, _ in pairs(record.Parts) do
 				if part.Parent ~= nil then
 					part.CanCollide = false
 					part.CanTouch = false
 				end
 			end
-			humanoid.HipHeight = 0.65
+			humanoid.HipHeight = CRAWL_HIP_HEIGHT
+			ensureCrawlCollider(record, targetSize)
+			record.AnimationTime = 0
+			applyCrawlMotors(record, 0, false)
 		elseif crouching then
 			restoreRecord(record)
 			humanoid.HipHeight = math.max(0.8, record.HipHeight * 0.65)
@@ -231,10 +358,6 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 		record.Crouching = crouching
 		character:SetAttribute("TunnelRatsCrawlPose", crawling)
 		character:SetAttribute("TunnelRatsCrouchPose", crouching and not crawling)
-	end
-	if crawling then
-		-- Reapply after the default animator has had a chance to update joints.
-		applyProneMotors(record)
 	end
 	return true
 end

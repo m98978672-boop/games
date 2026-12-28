@@ -53,6 +53,8 @@ pcall(function()
 	StarterPlayer.EnableMouseLockOption = false
 end)
 local function configureMouse(player: Player)
+	-- Shift-lock is disabled so it cannot re-enable the native cursor while a
+	-- menu is closed.  The client owns the per-area CameraMode and zoom values.
 	player.DevEnableMouseLock = false
 end
 
@@ -1411,25 +1413,34 @@ local function applyLookIntent(character: Model, input: any)
 end
 
 local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number)
-	local ok, currentYaw = pcall(function()
+	local ok, currentYaw, currentPitch, currentRoll = pcall(function()
 		return root.CFrame:ToEulerAnglesYXZ()
 	end)
 	if not ok then
 		return
+	end
+	-- Always remove pitch/roll from the root, not just when a turn is needed.
+	-- Crawling is expressed by Motor6D joints and the low collider; it must not
+	-- become a 90-degree rotation of HumanoidRootPart.
+	if math.abs(currentPitch or 0) > 0.001 or math.abs(currentRoll or 0) > 0.001 then
+		local vertical = CFrame.new(root.Position) * CFrame.Angles(0, currentYaw, 0)
+		if not Character.HasBlockingOverlap(character, vertical) then
+			root.CFrame = vertical
+		end
 	end
 	local difference = (targetYaw - currentYaw + math.pi) % (math.pi * 2) - math.pi
 	local threshold = math.rad(configNumber("Movement", "BodyTurnThresholdDegrees", 55))
 	if math.abs(difference) < threshold then
 		return
 	end
-	-- Rotate relative to the current root, preserving its position and avoiding
+	-- Rotate relative to a vertical root, preserving its position and avoiding
 	-- the old absolute-yaw snap that could place the capsule inside a wall.
 	local maxStep = math.rad(configNumber("Movement", "BodyTurnSpeedDegrees", 180)) * deltaTime
 	local step = math.clamp(difference, -maxStep, maxStep)
 	if math.abs(step) < 0.0001 then
 		return
 	end
-	local candidate = root.CFrame * CFrame.Angles(0, step, 0)
+	local candidate = CFrame.new(root.Position) * CFrame.Angles(0, currentYaw + step, 0)
 	if not Character.HasBlockingOverlap(character, candidate) then
 		root.CFrame = candidate
 	end
@@ -1493,26 +1504,35 @@ local function updateMovement(player: Player, deltaTime: number)
 	local underwater, airPocket, water = Character.GetEnvironment(root)
 	if not Character.ApplyPhysicalState(character, crawling, crouching) then
 		-- Keep the last safe pose when a low ceiling or wall makes the requested
-		-- volume invalid.  The next input can retry after the player moves.
+		-- volume invalid.  In particular, standing is rejected until the explicit
+		-- overhead raycast and standing-volume checks both succeed.
 		crawling = previousCrawling
 		crouching = previousCrouching
 	end
 	if crawling then
 		crouching = false
 	end
+	-- Advance real Motor6D crawl motion after the physical state has been
+	-- accepted.  The server remains authoritative; no root-part tilt is used.
+	Character.UpdateCrawlAnimation(character, deltaTime, moving and not underwater)
 	sprinting = input.Sprinting == true and moving and not crawling and not crouching and state.Stamina > 0
 	state.Crawling = crawling
 	state.Crouching = crouching
 	state.Sprinting = sprinting
 	humanoid.WalkSpeed = underwater and configNumber("Movement", "SwimSpeed", 8)
-		or crawling and configNumber("Movement", "CrawlSpeed", 5)
+		or crawling and configNumber("Movement", "CrawlSpeed", 6)
 		or crouching and 6
 		or sprinting and configNumber("Movement", "SprintSpeed", 15)
 		or configNumber("Movement", "WalkSpeed", 10)
 	humanoid.JumpPower = (crawling or underwater) and 0 or 50
 	humanoid.JumpHeight = (crawling or underwater) and 0 or 7.2
 	humanoid.AutoJumpEnabled = false
-	humanoid.CameraOffset = Vector3.new(0, crawling and configNumber("Movement", "CrawlCameraOffsetY", -2.2) or crouching and -0.6 or 0, 0)
+	-- Humanoid.CameraOffset is also useful to Roblox's native camera fallback.
+	-- Client.lua smoothly interpolates this same object-space offset for its
+	-- Scriptable camera, so there is no jump between the two camera paths.
+	humanoid.CameraOffset = crawling and Vector3.new(0, -1.9, -0.5)
+		or crouching and Vector3.new(0, -0.6, -0.2)
+		or Vector3.new(0, 0, -0.45)
 	applyLookIntent(character, input)
 	setAttribute(player, "TunnelRatsCrawling", crawling)
 	setAttribute(player, "TunnelRatsCrouching", crouching)

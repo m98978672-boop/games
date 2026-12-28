@@ -9,7 +9,36 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
+
+
+def audio_config_projections(config_path: Path) -> dict[str, tuple[str, str]]:
+    """Read the single Luau audio table without maintaining a second ID list.
+
+    The returned mapping is sound name -> (asset id, catalog URL).  The Luau
+    module remains authoritative at runtime; this projection only prevents an
+    exported place from retaining empty placeholder assets.
+    """
+    source = config_path.read_text(encoding="utf-8")
+    assets: dict[str, tuple[str, str]] = {}
+    asset_rows = re.findall(r"(?m)^\s*([A-Za-z][A-Za-z0-9]*)\s*=\s*\{([^\n]*)\},?\s*$", source)
+    for key, row in asset_rows:
+        asset_id = re.search(r"\bId\s*=\s*(\d+)", row)
+        url = re.search(r'\bUrl\s*=\s*"([^"]+)"', row)
+        if asset_id and url:
+            assets[key] = (asset_id.group(1), url.group(1))
+    if "Sounds = {" not in source:
+        raise ValueError(f"AudioConfig has no Sounds table: {config_path}")
+    sound_source = source.split("Sounds = {", 1)[1]
+    projections: dict[str, tuple[str, str]] = {}
+    for sound_name, asset_key in re.findall(
+        r"(?m)^\s*([A-Za-z][A-Za-z0-9_]*)\s*=\s*\"([A-Za-z][A-Za-z0-9]*)\"",
+        sound_source,
+    ):
+        if asset_key in assets:
+            projections[sound_name] = assets[asset_key]
+    return projections
 
 
 REMOTES = {
@@ -87,10 +116,87 @@ def main() -> int:
         return existing
 
     replicated = service("ReplicatedStorage")
+
+    # Keep the original generated GameConfig, but make the reviewed movement
+    # values explicit in the scene that is actually serialized into the place.
+    # This avoids a runtime fallback changing while the authored module still
+    # says CrawlSpeed=5.
+    game_config = next(
+        (child for child in replicated.get("ch", []) if child.get("n") == "GameConfig"),
+        None,
+    )
+    if game_config is not None:
+        source = game_config.setdefault("p", {}).get("Source", "")
+        # Remove our previous injected block before adding the current one.  This
+        # makes repeated injector runs update values instead of preserving a
+        # stale override merely because the key is already present.
+        reviewed_marker = "-- Reviewed first-person crawl constants (injected runtime build)."
+        source = re.sub(
+            r"\n" + re.escape(reviewed_marker) + r".*?(?=\nreturn GameConfig\n)",
+            "",
+            source,
+            flags=re.DOTALL,
+        )
+        source = re.sub(r"(CrawlSpeed\s*=\s*)5\b", r"\g<1>6", source, count=1)
+        source = re.sub(r"(CrawlCameraOffsetY\s*=\s*)-2\.2\b", r"\g<1>-1.9", source, count=1)
+        movement_overrides = (
+            "\n" + reviewed_marker + "\n"
+            "GameConfig.Movement.CrawlCameraOffsetZ = -0.5\n"
+            "GameConfig.Movement.CrawlCollisionHeight = 0.75\n"
+            "GameConfig.Movement.CrawlCollisionLength = 3.2\n"
+            "GameConfig.Movement.StandClearanceHeight = 4.5\n"
+        )
+        source = source.replace("\nreturn GameConfig\n", movement_overrides + "\nreturn GameConfig\n", 1)
+        game_config.setdefault("p", {})["Source"] = source
+
+    # Closed Modal buttons must not release the first-person pointer.  Start
+    # with every authored button non-modal; Client.lua enables Modal only for
+    # visible lobby/menu/ending buttons and disables it again when closed.
+    def prepare_gui(node: dict) -> None:
+        if node.get("c") in {"TextButton", "ImageButton"}:
+            node.setdefault("p", {})["Modal"] = False
+        for child in node.get("ch", []):
+            prepare_gui(child)
+
+    for service_node in services.values():
+        prepare_gui(service_node)
+
+    # Project the module's own mappings into authored Sound placeholders.  This
+    # is a serialization convenience, not another audio configuration: the
+    # Luau module remains the sole source of IDs and catalog URLs.
+    projections = audio_config_projections(args.runtime / "AudioConfig.lua")
+    configured_sound_count = 0
+    missing_sound_names: set[str] = set()
+
+    def apply_audio_projection(node: dict) -> None:
+        nonlocal configured_sound_count
+        if node.get("c") == "Sound":
+            sound_name = str(node.get("n", ""))
+            projection = projections.get(sound_name)
+            if projection is None:
+                missing_sound_names.add(sound_name)
+            else:
+                asset_id, catalog_url = projection
+                node.setdefault("p", {})["SoundId"] = f"rbxassetid://{asset_id}"
+                attributes = node.setdefault("a", {})
+                attributes["Placeholder"] = False
+                attributes["TunnelRatsAudioConfigured"] = True
+                attributes["TunnelRatsAudioSource"] = catalog_url
+                configured_sound_count += 1
+        for child in node.get("ch", []):
+            apply_audio_projection(child)
+
+    for service_node in services.values():
+        apply_audio_projection(service_node)
+    if missing_sound_names:
+        print("warning: sounds without AudioConfig mappings:", ", ".join(sorted(missing_sound_names)))
+    print(f"projected {configured_sound_count} authored sounds from TunnelRatsAudioConfig")
+
     for module_name, filename in (
         ("TunnelRatsShared", "Shared.lua"),
         ("TunnelRatsCharacter", "Character.lua"),
         ("TunnelRatsClientUI", "ClientUI.lua"),
+        ("TunnelRatsAudioConfig", "AudioConfig.lua"),
     ):
         upsert(replicated, module_name, "ModuleScript", args.runtime / filename)
 
@@ -118,9 +224,9 @@ def main() -> int:
             "TrapGeneration": "Six authored models plus two procedural clones",
             "ScareCount": 5,
             "EndingCount": 5,
-            "AudioFallback": "Empty template sounds use captions unless a verified Roblox Tool equip/activate override is available.",
-            "ToolAudioAssets": "Official Create player tools tutorial: Equip=282906960; Activate=130113322",
-            "AnimationFallback": "R6 Motor6D prone pose; empty Animation IDs are not played.",
+            "AudioConfig": "ReplicatedStorage.TunnelRatsAudioConfig (single audited asset table)",
+            "AudioFallback": "Missing or unconfigured sounds show the existing caption fallback; playback permission is verified separately in Studio.",
+            "AnimationFallback": "Procedural R6/R15 Motor6D crawl and look pose; AvatarJointUpgrade serialized rollout is disabled; empty Animation IDs are not played.",
         },
     )
 
@@ -133,9 +239,18 @@ def main() -> int:
     # these saved defaults Studio falls back to its R15 avatar default.
     starter_player.setdefault("p", {}).update({
         "GameSettingsAvatar": "enum:GameAvatarType.R6",
+        # This serialized rollout property is writable in a place even though
+        # StarterPlayer.AvatarJointUpgrade itself is RobloxScriptSecurity.  Keep
+        # Motor6D joints so Character.lua never tries to write AnimationConstraint's
+        # read-only C0/C1 aliases on upgraded R15 avatars.
+        "AvatarJointUpgrade_SerializedRollout": "enum:RolloutState.Disabled",
         "LoadCharacterAppearance": True,
         "CreateDefaultPlayerModule": True,
+        # Lobby starts in Classic with a free cursor.  Client.lua switches to
+        # LockFirstPerson and fixes both zoom values at 0.5 in surface/tunnels.
         "CameraMode": "enum:CameraMode.Classic",
+        "CameraMinZoomDistance": 0.5,
+        "CameraMaxZoomDistance": 12,
         "DevComputerCameraMovementMode": "enum:DevComputerCameraMovementMode.Classic",
         "EnableMouseLockOption": False,
     })

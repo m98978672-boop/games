@@ -480,6 +480,7 @@ CU CHI — 1967</string>
 							<Color3 name="BackgroundColor3"><R>0.33725490196078434</R><G>0.35294117647058826</G><B>0.21176470588235294</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0.42</XS><XO>0</XO><YS>0.5</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize"></BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -495,6 +496,7 @@ CU CHI — 1967</string>
 							<Color3 name="BackgroundColor3"><R>0.22745098039215686</R><G>0.24313725490196078</G><B>0.1568627450980392</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0.42</XS><XO>0</XO><YS>0.5</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize"></BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -47666,9 +47668,9 @@ GameConfig.Flashlight = {
 GameConfig.Movement = {
 	WalkSpeed = 10,
 	SprintSpeed = 15,
-	CrawlSpeed = 5,
+	CrawlSpeed = 6,
 	SwimSpeed = 8,
-	CrawlCameraOffsetY = -2.2,
+	CrawlCameraOffsetY = -1.9,
 	CrawlHeightLimit = 3.2, -- высота лаза в studs
 	StaminaMax = 100,
 	StaminaDrainPerSecond = 18,
@@ -47766,6 +47768,12 @@ GameConfig.Tags = {
 	PatrolWaypoint = "PatrolWaypoint", ExitTrigger = "ExitTrigger", BlastAnchor = "BlastAnchor",
 	CursedHeart = "CursedHeart", TunnelLamp = "TunnelLamp",
 }
+
+-- Reviewed first-person crawl constants (injected runtime build).
+GameConfig.Movement.CrawlCameraOffsetZ = -0.5
+GameConfig.Movement.CrawlCollisionHeight = 0.75
+GameConfig.Movement.CrawlCollisionLength = 3.2
+GameConfig.Movement.StandClearanceHeight = 4.5
 
 return GameConfig
 ]]></ProtectedString>
@@ -48396,23 +48404,31 @@ return Shared
 			<Properties>
 				<string name="Name">TunnelRatsCharacter</string>
 				<ProtectedString name="Source"><![CDATA[--!strict
--- Shared character geometry and the server-driven prone/crawl pose.
--- The original template has placeholder Animation assets.  A real R6 motor
--- pose is used instead of pretending that an empty AnimationId is playable.
+-- Shared character geometry, authoritative crawl collision, and procedural R6/R15 motion.
+-- No Humanoid.Sit/PlatformStand and no root-part pitch are used.  The root stays
+-- vertical; the visible body is posed through Motor6D joints instead.
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
 
 local Character = {}
 local records: { [Instance]: any } = setmetatable({}, { __mode = "k" })
 
-local BODY_PARTS = { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
-local MOTOR_NAMES = { "RootJoint", "Neck", "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip" }
+local CRAWL_COLLIDER_NAME = "TunnelRatsCrawlCollider"
+local CRAWL_HEIGHT = 0.75
+local CRAWL_LENGTH = 3.2
+local CRAWL_HIP_HEIGHT = 0.65
 
 local function capture(character: Model): any
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = character:FindFirstChildOfClass("Humanoid") :: Humanoid?
 	if root == nil or humanoid == nil then
 		return nil
+	end
+	-- A record can be lost while a character is being reset.  Do not leave an
+	-- old low collider behind when capturing the new geometry.
+	local staleCollider = character:FindFirstChild(CRAWL_COLLIDER_NAME)
+	if staleCollider then
+		staleCollider:Destroy()
 	end
 	local record: any = {
 		Character = character,
@@ -48426,17 +48442,20 @@ local function capture(character: Model): any
 		Motors = {},
 		Crawling = nil,
 		Crouching = nil,
+		CrawlCollider = nil,
+		CrawlWeld = nil,
+		AnimationTime = 0,
 	}
-	for _, name in ipairs(BODY_PARTS) do
-		local part = character:FindFirstChild(name)
-		if part and part:IsA("BasePart") then
-			record.Parts[part] = { CanCollide = part.CanCollide, CanTouch = part.CanTouch }
-		end
-	end
-	for _, name in ipairs(MOTOR_NAMES) do
-		local motor = character:FindFirstChild(name, true)
-		if motor and motor:IsA("Motor6D") then
-			record.Motors[motor] = { C0 = motor.C0, C1 = motor.C1 }
+	for _, descendant in ipairs(character:GetDescendants()) do
+		if descendant.Name ~= CRAWL_COLLIDER_NAME then
+			if descendant:IsA("BasePart") then
+				record.Parts[descendant] = {
+					CanCollide = descendant.CanCollide,
+					CanTouch = descendant.CanTouch,
+				}
+			elseif descendant:IsA("Motor6D") then
+				record.Motors[descendant] = { C0 = descendant.C0, C1 = descendant.C1 }
+			end
 		end
 	end
 	records[character] = record
@@ -48451,12 +48470,26 @@ local function getRecord(character: Model): any
 	return record
 end
 
+local function destroyCrawlCollider(record: any)
+	local weld = record.CrawlWeld :: WeldConstraint?
+	local collider = record.CrawlCollider :: BasePart?
+	if weld and weld.Parent then
+		weld:Destroy()
+	end
+	if collider and collider.Parent then
+		collider:Destroy()
+	end
+	record.CrawlWeld = nil
+	record.CrawlCollider = nil
+end
+
 local function restoreRecord(record: any)
 	local root = record.Root :: BasePart
 	local humanoid = record.Humanoid :: Humanoid
 	if root.Parent == nil or humanoid.Parent == nil then
 		return
 	end
+	destroyCrawlCollider(record)
 	root.Size = record.RootSize
 	root.CanCollide = record.RootCanCollide
 	root.CanTouch = record.RootCanTouch
@@ -48478,24 +48511,50 @@ end
 local function rotateMotor(record: any, name: string, x: number, y: number, z: number)
 	for motor, saved in pairs(record.Motors) do
 		if motor.Name == name and motor.Parent ~= nil then
-			-- C0 is the animated side of a Motor6D.  Multiplying on the
-			-- right applies a local rotation without destroying the bind pose.
+			-- Always apply the offset to the captured bind pose.  This prevents
+			-- per-frame animation from accumulating rotations.
 			motor.C0 = saved.C0 * CFrame.Angles(x, y, z)
 			return
 		end
 	end
 end
 
-local function applyProneMotors(record: any)
-	-- R6 has no crouch animation in the supplied template.  These motor
-	-- rotations put the torso horizontal, keep the head looking forward, and
-	-- extend the arms/legs into a crawl rather than merely lowering the camera.
-	rotateMotor(record, "RootJoint", -math.rad(82), 0, 0)
-	rotateMotor(record, "Neck", math.rad(82), 0, 0)
-	rotateMotor(record, "Right Shoulder", -math.rad(68), 0, math.rad(-18))
-	rotateMotor(record, "Left Shoulder", -math.rad(68), 0, math.rad(18))
-	rotateMotor(record, "Right Hip", math.rad(68), 0, math.rad(8))
-	rotateMotor(record, "Left Hip", math.rad(68), 0, math.rad(-8))
+local function applyCrawlMotors(record: any, phase: number, moving: boolean)
+	-- This is a procedural crawl cycle, not a fixed prone pose.  The root
+	-- remains vertical; the torso makes a modest joint rotation and the limbs
+	-- alternate around that pose.  R15 names are included alongside R6 names.
+	local amplitude = moving and 0.58 or 0.07
+	local swing = math.sin(phase) * amplitude
+	local counterSwing = math.cos(phase) * amplitude * 0.45
+	local breath = math.sin(phase * 0.5) * 0.025
+	rotateMotor(record, "RootJoint", -0.72 + breath, 0, 0)
+	rotateMotor(record, "Waist", -0.10 + breath * 0.5, 0, 0)
+	rotateMotor(record, "Neck", 0.72 - breath, 0, 0)
+	rotateMotor(record, "Right Shoulder", -0.34 + swing, 0, -0.12)
+	rotateMotor(record, "Left Shoulder", -0.34 - swing, 0, 0.12)
+	rotateMotor(record, "RightShoulder", -0.34 + swing, 0, -0.12)
+	rotateMotor(record, "LeftShoulder", -0.34 - swing, 0, 0.12)
+	rotateMotor(record, "Right Hip", 0.34 - swing, 0, 0.08)
+	rotateMotor(record, "Left Hip", 0.34 + swing, 0, -0.08)
+	rotateMotor(record, "RightHip", 0.34 - swing, 0, 0.08)
+	rotateMotor(record, "LeftHip", 0.34 + swing, 0, -0.08)
+	rotateMotor(record, "RightElbow", -0.18 - counterSwing, 0, 0)
+	rotateMotor(record, "LeftElbow", -0.18 + counterSwing, 0, 0)
+	rotateMotor(record, "RightKnee", 0.22 + counterSwing, 0, 0)
+	rotateMotor(record, "LeftKnee", 0.22 - counterSwing, 0, 0)
+end
+
+-- Advance the procedural motor cycle.  The server calls this at its movement
+-- rate so the pose replicates; the client only uses it for camera bob.
+function Character.UpdateCrawlAnimation(character: Model, deltaTime: number, moving: boolean): boolean
+	local record = getRecord(character)
+	if record == nil or record.Crawling ~= true then
+		return false
+	end
+	local dt = math.max(0, deltaTime or 0.016)
+	record.AnimationTime = (record.AnimationTime or 0) + dt * (moving and 3.1 or 1.15)
+	applyCrawlMotors(record, record.AnimationTime, moving == true)
+	return true
 end
 
 -- Return true only for a collidable world part that intersects the proposed
@@ -48515,8 +48574,8 @@ function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, qu
 		return Workspace:GetPartBoundsInBox(cf, size, params)
 	end)
 	-- Older Studio versions and lightweight mocks may not implement box
-	-- queries.  Fail open rather than freezing movement; pose changes still
-	-- use the normal physics engine in that case.
+	-- queries.  Fail open rather than freezing movement; the physics engine
+	-- still prevents the character from entering solid geometry.
 	if not ok or type(parts) ~= "table" then
 		return false
 	end
@@ -48530,6 +48589,33 @@ function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, qu
 		end
 	end
 	return false
+end
+
+-- Explicitly check the space above a crawling character before allowing it to
+-- stand.  The ray starts at the low body and reaches through the normal standing
+-- height; the box check afterward also catches side walls and low ceilings.
+function Character.HasOverheadClearance(character: Model, standingSize: Vector3?): boolean
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return false
+	end
+	local record = getRecord(character)
+	local size = standingSize or (record and record.RootSize) or Vector3.new(root.Size.X, 2, root.Size.Z)
+	local origin = root.Position + Vector3.new(0, 0.35, 0)
+	local distance = math.max(3.2, size.Y + 2.5)
+	local raycastOk, hit = pcall(function()
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		return Workspace:Raycast(origin, Vector3.new(0, distance, 0), params)
+	end)
+	if raycastOk and hit and hit.Instance and hit.Instance:IsA("BasePart")
+		and hit.Instance.CanCollide and not hit.Instance:IsDescendantOf(character) then
+		return false
+	end
+	-- If Raycast is unavailable in an older mock/Studio build, retain the
+	-- conservative box fallback rather than standing blindly into a ceiling.
+	return not Character.HasBlockingOverlap(character, CFrame.new(root.Position), size)
 end
 
 -- Make a small, checked correction when a character is already intersecting a
@@ -48559,14 +48645,14 @@ function Character.TryDepenetrate(character: Model): boolean
 	return false
 end
 
--- Set the R6 head's world orientation without moving its joint position.  The
--- server calls this after body/pose updates; using the Neck motor keeps the
+-- Set the R6/R15 head's world orientation without moving its joint position.
+-- The server calls this after body/pose updates; using the Neck motor keeps the
 -- head attached to the torso instead of teleporting a BasePart through physics.
 function Character.ApplyLook(character: Model, yaw: number, pitch: number): boolean
 	if yaw ~= yaw or pitch ~= pitch then
 		return false
 	end
-	local torso = character:FindFirstChild("Torso") :: BasePart?
+	local torso = character:FindFirstChild("Torso") or character:FindFirstChild("UpperTorso") :: BasePart?
 	local head = character:FindFirstChild("Head") :: BasePart?
 	local neck = torso and torso:FindFirstChild("Neck")
 	if not torso or not head or not neck or not neck:IsA("Motor6D") then
@@ -48574,6 +48660,9 @@ function Character.ApplyLook(character: Model, yaw: number, pitch: number): bool
 	end
 	local ok, c0 = pcall(function()
 		local desiredHead = CFrame.new(head.CFrame.Position) * CFrame.Angles(pitch, yaw, 0)
+		-- Roblox joints maintain Part0.CFrame * C0 == Part1.CFrame * C1.
+		-- Solve that equation for C0; this preserves the head's joint position
+		-- while changing only its orientation.
 		return torso.CFrame:Inverse() * desiredHead * neck.C1
 	end)
 	if not ok then
@@ -48583,10 +48672,42 @@ function Character.ApplyLook(character: Model, yaw: number, pitch: number): bool
 	return true
 end
 
+local function ensureCrawlCollider(record: any, size: Vector3)
+	local root = record.Root :: BasePart
+	local collider = record.CrawlCollider :: BasePart?
+	if collider and collider.Parent then
+		collider.Size = size
+		return
+	end
+	collider = Instance.new("Part")
+	collider.Name = CRAWL_COLLIDER_NAME
+	collider.Size = size
+	collider.CFrame = root.CFrame
+	collider.Anchored = false
+	collider.CanCollide = true
+	collider.CanTouch = false
+	collider.CanQuery = false
+	collider.Transparency = 1
+	collider.CastShadow = false
+	collider.Parent = record.Character
+	-- The low part, rather than the full-size root or limbs, is the only
+	-- collidable character volume while crawling.  A weld makes it follow the
+	-- vertical root without rotating or teleporting the avatar.
+	local ok, weld = pcall(function()
+		local created = Instance.new("WeldConstraint")
+		created.Name = "TunnelRatsCrawlWeld"
+		created.Part0 = root
+		created.Part1 = collider
+		created.Parent = collider
+		return created
+	end)
+	record.CrawlCollider = collider
+	record.CrawlWeld = ok and weld or nil
+end
+
 -- Called only by the server.  Changing collision here (rather than only on a
 -- LocalScript) makes the low crawl volume authoritative for every client.
--- Returns false when the requested volume would intersect world geometry, so
--- the caller can retain the previous safe pose instead of getting stuck.
+-- Returns false when the requested volume or standing clearance is blocked.
 function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouching: boolean): boolean
 	local record = getRecord(character)
 	if record == nil then
@@ -48600,24 +48721,38 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 	local changed = record.Crawling ~= crawling or record.Crouching ~= crouching
 	if changed then
 		local targetSize = crawling
-			and Vector3.new(math.max(record.RootSize.X, 1.6), 0.75, math.max(record.RootSize.Z, 3.2))
+			and Vector3.new(math.max(record.RootSize.X, 1.6), CRAWL_HEIGHT, math.max(record.RootSize.Z, CRAWL_LENGTH))
 			or record.RootSize
-		if Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
+		if crawling and Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
 			return false
 		end
+		if not crawling and record.Crawling == true then
+			if not Character.HasOverheadClearance(character, record.RootSize)
+				or Character.HasBlockingOverlap(character, root.CFrame, record.RootSize) then
+				return false
+			end
+		elseif not crawling and Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
+			return false
+		end
+		if crawling and record.Crouching == true then
+			restoreRecord(record)
+		end
 		if crawling then
-			-- The root becomes the low collision volume while the visible R6
-			-- parts are posed separately.  Restore all original values on stand.
+			-- Keep the root's original dimensions available for standing, but
+			-- make the dedicated low part the sole character collider.
 			root.Size = targetSize
-			root.CanCollide = true
-			root.CanTouch = true
+			root.CanCollide = false
+			root.CanTouch = false
 			for part, _ in pairs(record.Parts) do
 				if part.Parent ~= nil then
 					part.CanCollide = false
 					part.CanTouch = false
 				end
 			end
-			humanoid.HipHeight = 0.65
+			humanoid.HipHeight = CRAWL_HIP_HEIGHT
+			ensureCrawlCollider(record, targetSize)
+			record.AnimationTime = 0
+			applyCrawlMotors(record, 0, false)
 		elseif crouching then
 			restoreRecord(record)
 			humanoid.HipHeight = math.max(0.8, record.HipHeight * 0.65)
@@ -48628,10 +48763,6 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 		record.Crouching = crouching
 		character:SetAttribute("TunnelRatsCrawlPose", crawling)
 		character:SetAttribute("TunnelRatsCrouchPose", crouching and not crawling)
-	end
-	if crawling then
-		-- Reapply after the default animator has had a chance to update joints.
-		applyProneMotors(record)
 	end
 	return true
 end
@@ -49424,6 +49555,11 @@ function ClientUI.Create(context: any): any
 		if lobbyGui then
 			lobbyGui.Enabled = false
 		end
+		-- A previous ending must not remain as a closed-but-still-enabled
+		-- modal layer when a new match starts.
+		if endingGui then
+			endingGui.Enabled = false
+		end
 		if rolePanel then
 			rolePanel.Visible = false
 		end
@@ -49663,6 +49799,120 @@ function ClientUI.Create(context: any): any
 end
 
 return ClientUI
+]]></ProtectedString>
+				<BinaryString name="AttributesSerialize">AQAAABEAAABUdW5uZWxSYXRzUnVudGltZQMB</BinaryString>
+				<BinaryString name="Tags"></BinaryString>
+			</Properties>
+		</Item>
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001234">
+			<Properties>
+				<string name="Name">TunnelRatsAudioConfig</string>
+				<ProtectedString name="Source"><![CDATA[--!strict
+-- Single source of truth for every Tunnel Rats Sound and playSound call.
+-- Asset IDs were checked against the public Creator Store catalog pages on
+-- 2026-12-27.  Catalog presence does not guarantee Studio playback permission;
+-- the experience owner must still allow the assets in Studio/Game Settings.
+local AudioConfig = {
+	Version = 1,
+	Verification = "Public Creator Store catalog pages fetched; Studio playback permission is separate.",
+	Assets = {
+		JungleFrogs = { Id = 9112808170, Title = "Jungle Frogs 1 (SFX)", Url = "https://create.roblox.com/store/asset/9112808170/Jungle-Frogs-1-SFX" },
+		EerieAmbience = { Id = 9112775414, Title = "Eerie Ambience 2 (SFX)", Url = "https://create.roblox.com/store/asset/9112775414/Eerie-Ambience-2-SFX" },
+		WaterDrips = { Id = 9112902491, Title = "Water Drip Single Drops Into Tin Bucket 5 (SFX)", Url = "https://create.roblox.com/store/asset/9112902491/Water-Drip-Single-Drops-Into-Tin-Bucket-5-SFX" },
+		Thunder = { Id = 236328715, Title = "ThunderFarDist6", Url = "https://create.roblox.com/store/asset/236328715/ThunderFarDist6" },
+		RadioStatic = { Id = 8028069841, Title = "Radio Static Loop", Url = "https://create.roblox.com/store/asset/8028069841/Radio-Static-Loop" },
+		Heartbeat = { Id = 102383912898742, Title = "Heartbeat", Url = "https://create.roblox.com/store/asset/102383912898742/Heartbeat" },
+		Gunshot = { Id = 140374131796632, Title = "Gunshot fire", Url = "https://create.roblox.com/store/asset/140374131796632/Gunshot-fire" },
+		RifleShot = { Id = 108351465141904, Title = "Gun shot sound", Url = "https://create.roblox.com/store/asset/108351465141904/Gun-shot-sound" },
+		UIClick = { Id = 82845990304289, Title = "User Interface / Glass Style Button Click", Url = "https://create.roblox.com/store/asset/82845990304289/User-Interface-Glass-Style-Button-Click" },
+		StaticBurst = { Id = 9117059321, Title = "Nasa Static Burst 6 (SFX)", Url = "https://create.roblox.com/store/asset/9117059321/Nasa-Static-Burst-6-SFX" },
+		Paper = { Id = 9117221130, Title = "Paper Handling 9 (SFX)", Url = "https://create.roblox.com/store/asset/9117221130/Paper-Handling-9-SFX" },
+		DoorCreak = { Id = 125209584906878, Title = "Door Creak Open", Url = "https://create.roblox.com/store/asset/125209584906878/Door-Creak-Open" },
+		Beep = { Id = 2734549871, Title = "Beep", Url = "https://create.roblox.com/store/asset/2734549871/Beep" },
+		Helicopter = { Id = 140033290, Title = "Helicopter", Url = "https://create.roblox.com/store/asset/140033290/Helicopter" },
+		PoliceRadio = { Id = 9117757042, Title = "Police Radio 1 (SFX)", Url = "https://create.roblox.com/store/asset/9117757042/Police-Radio-1-SFX" },
+		Explosion = { Id = 138533090376585, Title = "Explosion Blast Impact Boom", Url = "https://create.roblox.com/store/asset/138533090376585/Explosion-Blast-Impact-Boom" },
+		Grenade = { Id = 139210252225248, Title = "grenade explosion", Url = "https://create.roblox.com/store/asset/139210252225248/grenade-explosion" },
+		MetalCreak = { Id = 9116554136, Title = "Metal Creak Twisting Apart Cracking Breaks 5 (SFX)", Url = "https://create.roblox.com/store/asset/9116554136/Metal-Creak-Twisting-Apart-Cracking-Breaks-5-SFX" },
+		Footsteps = { Id = 7149444180, Title = "Footsteps - Sound Effect", Url = "https://create.roblox.com/store/asset/7149444180/Footsteps-Sound-Effect" },
+		FootstepDirt = { Id = 9083822528, Title = "Footsteps - Dirt", Url = "https://create.roblox.com/store/asset/9083822528/Footsteps-Dirt" },
+		FootstepWood = { Id = 9083826864, Title = "Footsteps - Wood", Url = "https://create.roblox.com/store/asset/9083826864/Footsteps-Wood" },
+		HeartbeatFast = { Id = 6724333590, Title = "Heartbeat Sound (Slow to fast)", Url = "https://create.roblox.com/store/asset/6724333590/Heartbeat-Sound-Slow-to-fast" },
+		MaleScream = { Id = 9125652432, Title = "Male Scream Short Yelling Bursts Death Cries (SFX)", Url = "https://create.roblox.com/store/asset/9125652432/Male-Scream-Short-Yelling-Bursts-Death-Cries-SFX" },
+		MonsterRoar = { Id = 9113980319, Title = "Creature Mix Giant Crab Monster Roar Growl 1 (SFX)", Url = "https://create.roblox.com/store/asset/9113980319/Creature-Mix-Giant-Crab-Monster-Roar-Growl-1-SFX" },
+		MonsterScreech = { Id = 9125474863, Title = "Creature Screech Pterodactyl Vocals Screams (SFX)", Url = "https://create.roblox.com/store/asset/9125474863/Creature-Screech-Pterodactyl-Vocals-Screams-SFX" },
+		MonsterBreathing = { Id = 9113984056, Title = "Creature Mix Weird Deep Monster Breathing 3 (SFX)", Url = "https://create.roblox.com/store/asset/9113984056/Creature-Mix-Weird-Deep-Monster-Breathing-3-SFX" },
+		Jumpscare = { Id = 6754147732, Title = "Horror Jumpscare Sound Effect", Url = "https://create.roblox.com/store/asset/6754147732/Horror-Jumpscare-Sound-Effect" },
+		Spotlight = { Id = 8234003805, Title = "Spotlight Sound", Url = "https://create.roblox.com/store/asset/8234003805/Spotlight-Sound" },
+		WaterSplash = { Id = 6569949256, Title = "Water Splash Sound Effect", Url = "https://create.roblox.com/store/asset/6569949256/Water-Splash-Sound-Effect" },
+		WaterBubbles = { Id = 9120311809, Title = "Underwater Bubbles Med Length 1 (SFX)", Url = "https://create.roblox.com/store/asset/9120311809/Underwater-Bubbles-Med-Length-1-SFX" },
+		WaterSplashShort = { Id = 7137631084, Title = "Splash Splashing Water Sound Effect", Url = "https://create.roblox.com/store/asset/7137631084/Splash-Splashing-Water-Sound-Effect" },
+		WaterSplashClassic = { Id = 142431247, Title = "Water Splash Sound", Url = "https://create.roblox.com/store/asset/142431247/Water-Splash-Sound" },
+	},
+	-- Every authored SoundService name, plus Map_Fold used by the map toggle.
+	-- Values refer only to Assets above; no second asset-ID list exists here.
+	Sounds = {
+		Amb_JungleNight = "JungleFrogs",
+		Amb_TunnelDrone = "EerieAmbience",
+		Amb_WaterDrips = "WaterDrips",
+		Amb_Whisper = "MonsterBreathing",
+		Amb_DistantArtillery = "Thunder",
+		Amb_LobbyRadioStatic = "RadioStatic",
+		Amb_Heartbeat = "Heartbeat",
+		Pistol_Fire = "Gunshot",
+		Pistol_EmptyClick = "UIClick",
+		Flashlight_Click = "UIClick",
+		Flashlight_Flicker = "StaticBurst",
+		Chalk_Draw = "Paper",
+		Map_Unfold = "Paper",
+		Map_Fold = "Paper",
+		Item_Pickup = "UIClick",
+		Hatch_Open = "DoorCreak",
+		Ladder_Climb = "FootstepWood",
+		Trap_PunjiFall = "Explosion",
+		Trap_TripwireSnap = "UIClick",
+		Trap_GrenadeExplosion = "Grenade",
+		Trap_SpiderHoleOpen = "DoorCreak",
+		C4_Plant = "UIClick",
+		C4_Beep = "Beep",
+		C4_Explosion = "Explosion",
+		Tunnel_Collapse = "Grenade",
+		Helicopter_Loop = "Helicopter",
+		Radio_Call = "PoliceRadio",
+		Heart_Destroy = "MetalCreak",
+		Footstep_Dirt = "FootstepDirt",
+		Footstep_Wood = "FootstepWood",
+		Crawl_Loop = "FootstepDirt",
+		Breath_Heavy = "MonsterBreathing",
+		Player_Hurt = "MaleScream",
+		Player_Death = "MaleScream",
+		Heartbeat_Fast = "HeartbeatFast",
+		VC_Shout_1 = "MaleScream",
+		VC_Shout_2 = "MaleScream",
+		VC_Alert = "MaleScream",
+		VC_RifleShot = "RifleShot",
+		VC_Footsteps = "Footsteps",
+		VC_Death = "MaleScream",
+		Monster_Growl = "MonsterRoar",
+		Monster_Screech = "MonsterScreech",
+		Monster_Crawl = "MonsterBreathing",
+		Scare_1_MonsterJumpscare = "Jumpscare",
+		Scare_2_Hallucination = "MonsterBreathing",
+		Scare_3_VietcongAmbush = "MaleScream",
+		Scare_4_UnderwaterGhost = "WaterBubbles",
+		Scare_5_LightsFlicker = "Spotlight",
+		Scare_FalseFootsteps = "Footsteps",
+		Scare_Ending5Stinger = "MonsterScreech",
+		Water_Splash = "WaterSplash",
+		Water_Bubbles = "WaterBubbles",
+		Water_SwimLoop = "WaterSplashShort",
+		Water_Submerge = "WaterSplashClassic",
+		Water_Emerge = "WaterSplash",
+		Water_Drowning = "WaterBubbles",
+	},
+}
+
+return AudioConfig
 ]]></ProtectedString>
 				<BinaryString name="AttributesSerialize">AQAAABEAAABUdW5uZWxSYXRzUnVudGltZQMB</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
@@ -53176,11 +53426,11 @@ return Game
 		<Item class="Configuration" referent="RBX0000000000000000000000000000122D">
 			<Properties>
 				<string name="Name">TunnelRatsRuntimeManifest</string>
-				<BinaryString name="AttributesSerialize">DQAAABEAAABBbmltYXRpb25GYWxsYmFjawI6AAAAUjYgTW90b3I2RCBwcm9uZSBwb3NlOyBlbXB0eSBBbmltYXRpb24gSURzIGFyZSBub3QgcGxheWVkLg0AAABBdWRpb0ZhbGxiYWNrAmYAAABFbXB0eSB0ZW1wbGF0ZSBzb3VuZHMgdXNlIGNhcHRpb25zIHVubGVzcyBhIHZlcmlmaWVkIFJvYmxveCBUb29sIGVxdWlwL2FjdGl2YXRlIG92ZXJyaWRlIGlzIGF2YWlsYWJsZS4RAAAAQXV0aG9yZWRUcmFwQ291bnQEBgAAAAsAAABFbmRpbmdDb3VudAQFAAAACQAAAExhbmd1YWdlcwIRAAAAZW4scnUsZXMsZnIsZGUscHQKAAAAU2NhcmVDb3VudAQFAAAACwAAAFNlY3RvckNvdW50BAMAAAANAAAAU291cmNlQXJjaGl2ZQIhAAAAcm9ibG94LXR1bm5lbC1ob3Jyb3ItdGVtcGxhdGUuemlwBQAAAFN0YWdlAiwAAABBdXRob3JpdGF0aXZlTW92ZW1lbnRDcmF3bENvb3BBbmRGaXZlRW5kaW5ncw8AAABUb29sQXVkaW9Bc3NldHMCSgAAAE9mZmljaWFsIENyZWF0ZSBwbGF5ZXIgdG9vbHMgdHV0b3JpYWw6IEVxdWlwPTI4MjkwNjk2MDsgQWN0aXZhdGU9MTMwMTEzMzIyCQAAAFRyYXBDb3VudAQIAAAADgAAAFRyYXBHZW5lcmF0aW9uAi4AAABTaXggYXV0aG9yZWQgbW9kZWxzIHBsdXMgdHdvIHByb2NlZHVyYWwgY2xvbmVzBwAAAFZlcnNpb24CBQAAADEuMy4w</BinaryString>
+				<BinaryString name="AttributesSerialize">DgAAABEAAABBbmltYXRpb25GYWxsYmFjawKFAAAAUHJvY2VkdXJhbCBSNi9SMTUgTW90b3I2RCBjcmF3bCBhbmQgbG9vayBwb3NlOyBBdmF0YXJKb2ludFVwZ3JhZGUgc2VyaWFsaXplZCByb2xsb3V0IGlzIGRpc2FibGVkOyBlbXB0eSBBbmltYXRpb24gSURzIGFyZSBub3QgcGxheWVkLgsAAABBdWRpb0NvbmZpZwJEAAAAUmVwbGljYXRlZFN0b3JhZ2UuVHVubmVsUmF0c0F1ZGlvQ29uZmlnIChzaW5nbGUgYXVkaXRlZCBhc3NldCB0YWJsZSkNAAAAQXVkaW9GYWxsYmFjawJ4AAAATWlzc2luZyBvciB1bmNvbmZpZ3VyZWQgc291bmRzIHNob3cgdGhlIGV4aXN0aW5nIGNhcHRpb24gZmFsbGJhY2s7IHBsYXliYWNrIHBlcm1pc3Npb24gaXMgdmVyaWZpZWQgc2VwYXJhdGVseSBpbiBTdHVkaW8uEQAAAEF1dGhvcmVkVHJhcENvdW50BAYAAAALAAAARW5kaW5nQ291bnQEBQAAAAkAAABMYW5ndWFnZXMCEQAAAGVuLHJ1LGVzLGZyLGRlLHB0CgAAAFNjYXJlQ291bnQEBQAAAAsAAABTZWN0b3JDb3VudAQDAAAADQAAAFNvdXJjZUFyY2hpdmUCIQAAAHJvYmxveC10dW5uZWwtaG9ycm9yLXRlbXBsYXRlLnppcAUAAABTdGFnZQIsAAAAQXV0aG9yaXRhdGl2ZU1vdmVtZW50Q3Jhd2xDb29wQW5kRml2ZUVuZGluZ3MPAAAAVG9vbEF1ZGlvQXNzZXRzAkoAAABPZmZpY2lhbCBDcmVhdGUgcGxheWVyIHRvb2xzIHR1dG9yaWFsOiBFcXVpcD0yODI5MDY5NjA7IEFjdGl2YXRlPTEzMDExMzMyMgkAAABUcmFwQ291bnQECAAAAA4AAABUcmFwR2VuZXJhdGlvbgIuAAAAU2l4IGF1dGhvcmVkIG1vZGVscyBwbHVzIHR3byBwcm9jZWR1cmFsIGNsb25lcwcAAABWZXJzaW9uAgUAAAAxLjMuMA==</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000001234">
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001235">
 			<Properties>
 				<string name="Name">BuildTunnelHorrorTemplate</string>
 				<ProtectedString name="Source"><![CDATA[--[[
@@ -55883,7 +56133,7 @@ end
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000001235">
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001236">
 			<Properties>
 				<string name="Name">TerrainFillOperations</string>
 				<ProtectedString name="Source"><![CDATA[-- Recovered from the ZIP exporter's Terrain:FillBlock log.
@@ -57941,6 +58191,7 @@ return {
 							<Color3 name="BackgroundColor3"><R>0.33725490196078434</R><G>0.35294117647058826</G><B>0.21176470588235294</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEAQAAAAgAAABNYXJrVHlwZQIFAAAAQXJyb3c=</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58001,6 +58252,7 @@ return {
 							<Color3 name="BackgroundColor3"><R>0.1568627450980392</R><G>0.16470588235294117</G><B>0.12549019607843137</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEAgAAAAgAAABNYXJrVHlwZQIFAAAAQ3Jvc3M=</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58061,6 +58313,7 @@ return {
 							<Color3 name="BackgroundColor3"><R>0.1568627450980392</R><G>0.16470588235294117</G><B>0.12549019607843137</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEAwAAAAgAAABNYXJrVHlwZQIFAAAAU2t1bGw=</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58121,6 +58374,7 @@ return {
 							<Color3 name="BackgroundColor3"><R>0.1568627450980392</R><G>0.16470588235294117</G><B>0.12549019607843137</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEBAAAAAgAAABNYXJrVHlwZQIEAAAAU2FmZQ==</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58646,6 +58900,7 @@ return {
 							<Color3 name="BackgroundColor3"><R>0.33725490196078434</R><G>0.35294117647058826</G><B>0.21176470588235294</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0.5</XS><XO>-4</XO><YS>1</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize"></BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58673,6 +58928,7 @@ return {
 							<Color3 name="BackgroundColor3"><R>0.1568627450980392</R><G>0.16470588235294117</G><B>0.12549019607843137</B></Color3>
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0.5</XS><XO>-4</XO><YS>1</YS><YO>0</YO></UDim2>
+							<bool name="Modal">false</bool>
 							<BinaryString name="AttributesSerialize"></BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58701,6 +58957,7 @@ return {
 						<Color3 name="BackgroundColor3"><R>0.25098039215686274</R><G>0.43137254901960786</G><B>0.21176470588235294</B></Color3>
 						<int name="BorderSizePixel">0</int>
 						<UDim2 name="Size"><XS>1</XS><XO>-40</XO><YS>0</YS><YO>52</YO></UDim2>
+						<bool name="Modal">false</bool>
 						<BinaryString name="AttributesSerialize">AQAAAAUAAABSZWFkeQMA</BinaryString>
 						<BinaryString name="Tags"></BinaryString>
 					</Properties>
@@ -58980,6 +59237,7 @@ return {
 						<Color3 name="BackgroundColor3"><R>0.33725490196078434</R><G>0.35294117647058826</G><B>0.21176470588235294</B></Color3>
 						<int name="BorderSizePixel">0</int>
 						<UDim2 name="Size"><XS>0</XS><XO>300</XO><YS>0</YS><YO>50</YO></UDim2>
+						<bool name="Modal">false</bool>
 						<BinaryString name="AttributesSerialize">AQAAAAYAAABBY3Rpb24CDQAAAFJldHVyblRvTG9iYnk=</BinaryString>
 						<BinaryString name="Tags"></BinaryString>
 					</Properties>
@@ -59199,10 +59457,10 @@ return {
 					<string name="Name">Amb_JungleNight</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9112808170</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgJFAAAA0J3QvtGH0L3Ri9C1INC00LbRg9C90LPQu9C4OiDRhtC40LrQsNC00YssINC70Y/Qs9GD0YjQutC4LCDQstC10YLQtdGACwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgJFAAAA0J3QvtGH0L3Ri9C1INC00LbRg9C90LPQu9C4OiDRhtC40LrQsNC00YssINC70Y/Qs9GD0YjQutC4LCDQstC10YLQtdGACwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJDAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTEyODA4MTcwL0p1bmdsZS1Gcm9ncy0xLVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59211,10 +59469,10 @@ return {
 					<string name="Name">Amb_TunnelDrone</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.4</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9112775414</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIyAAAA0J3QuNC30LrQuNC5INCz0YPQuyDQt9C10LzQu9C4INCyINGC0YPQvdC90LXQu9GP0YULAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIyAAAA0J3QuNC30LrQuNC5INCz0YPQuyDQt9C10LzQu9C4INCyINGC0YPQvdC90LXQu9GP0YULAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAkUAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMTI3NzU0MTQvRWVyaWUtQW1iaWVuY2UtMi1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59223,10 +59481,10 @@ return {
 					<string name="Name">Amb_WaterDrips</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.35</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9112902491</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIbAAAA0JrQsNC/0LvQuCDQstC+0LTRiywg0Y3RhdC+CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIbAAAA0JrQsNC/0LvQuCDQstC+0LTRiywg0Y3RhdC+CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJeAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTEyOTAyNDkxL1dhdGVyLURyaXAtU2luZ2xlLURyb3BzLUludG8tVGluLUJ1Y2tldC01LVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59235,10 +59493,10 @@ return {
 					<string name="Name">Amb_Whisper</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.25</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9113984056</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgJBAAAA0KjRkdC/0L7RgiDQvdCwINCy0YzQtdGC0L3QsNC80YHQutC+0LwgKNCz0LDQu9C70Y7RhtC40L3QsNGG0LjQuCkLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgJBAAAA0KjRkdC/0L7RgiDQvdCwINCy0YzQtdGC0L3QsNC80YHQutC+0LwgKNCz0LDQu9C70Y7RhtC40L3QsNGG0LjQuCkLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmAAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMTM5ODQwNTYvQ3JlYXR1cmUtTWl4LVdlaXJkLURlZXAtTW9uc3Rlci1CcmVhdGhpbmctMy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59247,10 +59505,10 @@ return {
 					<string name="Name">Amb_DistantArtillery</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://236328715</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIyAAAA0JTQsNC70ZHQutC40LUg0YDQsNC30YDRi9Cy0Ysg0LDRgNGC0LjQu9C70LXRgNC40LgLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIyAAAA0JTQsNC70ZHQutC40LUg0YDQsNC30YDRi9Cy0Ysg0LDRgNGC0LjQu9C70LXRgNC40LgLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAj8AAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzIzNjMyODcxNS9UaHVuZGVyRmFyRGlzdDY=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59259,10 +59517,10 @@ return {
 					<string name="Name">Amb_LobbyRadioStatic</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.3</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://8028069841</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIkAAAA0KDQsNC00LjQvtC/0L7QvNC10YXQuCDQsiDQu9C+0LHQsdC4CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIkAAAA0KDQsNC00LjQvtC/0L7QvNC10YXQuCDQsiDQu9C+0LHQsdC4CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJCAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC84MDI4MDY5ODQxL1JhZGlvLVN0YXRpYy1Mb29w</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59271,10 +59529,10 @@ return {
 					<string name="Name">Amb_Heartbeat</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000011</Ref>
 					<float name="Volume">0.6</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://102383912898742</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIzAAAA0KHQtdGA0LTRhtC10LHQuNC10L3QuNC1ICjRgdGC0YDQsNGFIC8gQ3Vyc2VkSGVhcnQpCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIzAAAA0KHQtdGA0LTRhtC10LHQuNC10L3QuNC1ICjRgdGC0YDQsNGFIC8gQ3Vyc2VkSGVhcnQpCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQI/AAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC8xMDIzODM5MTI4OTg3NDIvSGVhcnRiZWF0</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59317,10 +59575,10 @@ return {
 					<string name="Name">Pistol_Fire</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://140374131796632</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIwAAAA0JLRi9GB0YLRgNC10Lsg0YHRgtCw0YDQvtCz0L4g0L/QuNGB0YLQvtC70LXRgtCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIwAAAA0JLRi9GB0YLRgNC10Lsg0YHRgtCw0YDQvtCz0L4g0L/QuNGB0YLQvtC70LXRgtCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJCAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC8xNDAzNzQxMzE3OTY2MzIvR3Vuc2hvdC1maXJl</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59329,10 +59587,10 @@ return {
 					<string name="Name">Pistol_EmptyClick</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://82845990304289</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIkAAAA0KnQtdC70YfQvtC6INCx0LXQtyDQv9Cw0YLRgNC+0L3QvtCyCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIkAAAA0KnQtdC70YfQvtC6INCx0LXQtyDQv9Cw0YLRgNC+0L3QvtCyCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJcAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC84Mjg0NTk5MDMwNDI4OS9Vc2VyLUludGVyZmFjZS1HbGFzcy1TdHlsZS1CdXR0b24tQ2xpY2s=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59341,10 +59599,10 @@ return {
 					<string name="Name">Flashlight_Click</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://82845990304289</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIpAAAA0JrQu9C40Log0YTQvtC90LDRgNC40LrQsCDQstC60Lsv0LLRi9C60LsLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIpAAAA0JrQu9C40Log0YTQvtC90LDRgNC40LrQsCDQstC60Lsv0LLRi9C60LsLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAlwAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzgyODQ1OTkwMzA0Mjg5L1VzZXItSW50ZXJmYWNlLUdsYXNzLVN0eWxlLUJ1dHRvbi1DbGljaw==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59353,10 +59611,10 @@ return {
 					<string name="Name">Flashlight_Flicker</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9117059321</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgJIAAAA0KLRgNC10YHQuiDQvNC10YDRhtCw0Y7RidC10LPQviDRhNC+0L3QsNGA0Y8g0L/QtdGA0LXQtCDRgNCw0LfRgNGP0LTQvtC8CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgJIAAAA0KLRgNC10YHQuiDQvNC10YDRhtCw0Y7RidC10LPQviDRhNC+0L3QsNGA0Y8g0L/QtdGA0LXQtCDRgNCw0LfRgNGP0LTQvtC8CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJIAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTE3MDU5MzIxL05hc2EtU3RhdGljLUJ1cnN0LTYtU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59365,10 +59623,10 @@ return {
 					<string name="Name">Chalk_Draw</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9117221130</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgI4AAAA0KDQuNGB0L7QstCw0L3QuNC1INC80LXQu9C+0Lwv0YPQs9C70ZHQvCDQv9C+INGB0YLQtdC90LULAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgI4AAAA0KDQuNGB0L7QstCw0L3QuNC1INC80LXQu9C+0Lwv0YPQs9C70ZHQvCDQv9C+INGB0YLQtdC90LULAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAkUAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMTcyMjExMzAvUGFwZXItSGFuZGxpbmctOS1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59377,10 +59635,10 @@ return {
 					<string name="Name">Map_Unfold</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.6</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9117221130</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIzAAAA0KjQvtGA0L7RhSDRgdGC0LDRgNC+0Lkg0LHRg9C80LDQttC90L7QuSDQutCw0YDRgtGLCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIzAAAA0KjQvtGA0L7RhSDRgdGC0LDRgNC+0Lkg0LHRg9C80LDQttC90L7QuSDQutCw0YDRgtGLCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJFAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTE3MjIxMTMwL1BhcGVyLUhhbmRsaW5nLTktU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59389,10 +59647,10 @@ return {
 					<string name="Name">Item_Pickup</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://82845990304289</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIdAAAA0J/QvtC00LHQvtGAINC/0YDQtdC00LzQtdGC0LALAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIdAAAA0J/QvtC00LHQvtGAINC/0YDQtdC00LzQtdGC0LALAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAlwAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzgyODQ1OTkwMzA0Mjg5L1VzZXItSW50ZXJmYWNlLUdsYXNzLVN0eWxlLUJ1dHRvbi1DbGljaw==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59401,10 +59659,10 @@ return {
 					<string name="Name">Hatch_Open</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://125209584906878</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIqAAAA0KHQutGA0LjQvyDQtNC10YDQtdCy0Y/QvdC90L7Qs9C+INC70Y7QutCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIqAAAA0KHQutGA0LjQvyDQtNC10YDQtdCy0Y/QvdC90L7Qs9C+INC70Y7QutCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJFAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC8xMjUyMDk1ODQ5MDY4NzgvRG9vci1DcmVhay1PcGVu</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59413,10 +59671,10 @@ return {
 					<string name="Name">Ladder_Climb</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9083826864</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIkAAAA0JvQsNC30LDQvdC40LUg0L/QviDQu9C10YHRgtC90LjRhtC1CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIkAAAA0JvQsNC30LDQvdC40LUg0L/QviDQu9C10YHRgtC90LjRhtC1CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQI/AAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MDgzODI2ODY0L0Zvb3RzdGVwcy1Xb29k</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59425,10 +59683,10 @@ return {
 					<string name="Name">Trap_PunjiFall</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://138533090376585</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIjAAAA0J/RgNC+0LLQsNC7INCyINGP0LzRgyDQn9GD0L3QtNC20LgLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIjAAAA0J/RgNC+0LLQsNC7INCyINGP0LzRgyDQn9GD0L3QtNC20LgLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAlEAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzEzODUzMzA5MDM3NjU4NS9FeHBsb3Npb24tQmxhc3QtSW1wYWN0LUJvb20=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59437,10 +59695,10 @@ return {
 					<string name="Name">Trap_TripwireSnap</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://82845990304289</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIZAAAA0KHRgNGL0LIg0YDQsNGB0YLRj9C20LrQuAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIZAAAA0KHRgNGL0LIg0YDQsNGB0YLRj9C20LrQuAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCXAAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvODI4NDU5OTAzMDQyODkvVXNlci1JbnRlcmZhY2UtR2xhc3MtU3R5bGUtQnV0dG9uLUNsaWNr</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59449,10 +59707,10 @@ return {
 					<string name="Name">Trap_GrenadeExplosion</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://139210252225248</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIZAAAA0JLQt9GA0YvQsiDQs9GA0LDQvdCw0YLRiwsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIZAAAA0JLQt9GA0YvQsiDQs9GA0LDQvdCw0YLRiwsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCRwAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvMTM5MjEwMjUyMjI1MjQ4L2dyZW5hZGUtZXhwbG9zaW9u</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59461,10 +59719,10 @@ return {
 					<string name="Name">Trap_SpiderHoleOpen</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://125209584906878</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgI5AAAA0KDQtdC30LrQviDQvtGC0LrRgNGL0LLQsNGO0YnQuNC50YHRjyDQu9GO0Lot0LfQsNGB0LDQtNCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgI5AAAA0KDQtdC30LrQviDQvtGC0LrRgNGL0LLQsNGO0YnQuNC50YHRjyDQu9GO0Lot0LfQsNGB0LDQtNCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJFAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC8xMjUyMDk1ODQ5MDY4NzgvRG9vci1DcmVhay1PcGVu</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59473,10 +59731,10 @@ return {
 					<string name="Name">C4_Plant</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://82845990304289</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIVAAAA0KPRgdGC0LDQvdC+0LLQutCwIEM0CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIVAAAA0KPRgdGC0LDQvdC+0LLQutCwIEM0CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJcAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC84Mjg0NTk5MDMwNDI4OS9Vc2VyLUludGVyZmFjZS1HbGFzcy1TdHlsZS1CdXR0b24tQ2xpY2s=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59485,10 +59743,10 @@ return {
 					<string name="Name">C4_Beep</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://2734549871</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIaAAAA0J/QuNGB0Log0YLQsNC50LzQtdGA0LAgQzQLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIaAAAA0J/QuNGB0Log0YLQsNC50LzQtdGA0LAgQzQLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAjUAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzI3MzQ1NDk4NzEvQmVlcA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59497,10 +59755,10 @@ return {
 					<string name="Name">C4_Explosion</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://138533090376585</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgINAAAA0JLQt9GA0YvQsiBDNAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgINAAAA0JLQt9GA0YvQsiBDNAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCUQAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvMTM4NTMzMDkwMzc2NTg1L0V4cGxvc2lvbi1CbGFzdC1JbXBhY3QtQm9vbQ==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59509,10 +59767,10 @@ return {
 					<string name="Name">Tunnel_Collapse</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://139210252225248</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIhAAAA0J7QsdGA0YPRiNC10L3QuNC1INGC0YPQvdC90LXQu9GPCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIhAAAA0J7QsdGA0YPRiNC10L3QuNC1INGC0YPQvdC90LXQu9GPCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJHAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC8xMzkyMTAyNTIyMjUyNDgvZ3JlbmFkZS1leHBsb3Npb24=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59521,10 +59779,10 @@ return {
 					<string name="Name">Helicopter_Loop</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://140033290</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIiAAAA0JLQtdGA0YLQvtC70ZHRgiBVSC0xICjQv9C10YLQu9GPKQsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIiAAAA0JLQtdGA0YLQvtC70ZHRgiBVSC0xICjQv9C10YLQu9GPKQsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCOgAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvMTQwMDMzMjkwL0hlbGljb3B0ZXI=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59533,10 +59791,10 @@ return {
 					<string name="Name">Radio_Call</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9117757042</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgItAAAA0JLRi9C30L7QsiDRjdCy0LDQutGD0LDRhtC40Lgg0L/QviDRgNCw0YbQuNC4CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgItAAAA0JLRi9C30L7QsiDRjdCy0LDQutGD0LDRhtC40Lgg0L/QviDRgNCw0YbQuNC4CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJDAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTE3NzU3MDQyL1BvbGljZS1SYWRpby0xLVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59545,10 +59803,10 @@ return {
 					<string name="Name">Heart_Destroy</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000001B</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9116554136</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgI2AAAA0KDQsNC30YDRg9GI0LXQvdC40LUg0L/RgNC+0LrQu9GP0YLQvtCz0L4g0YHQtdGA0LTRhtCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgI2AAAA0KDQsNC30YDRg9GI0LXQvdC40LUg0L/RgNC+0LrQu9GP0YLQvtCz0L4g0YHQtdGA0LTRhtCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJhAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTE2NTU0MTM2L01ldGFsLUNyZWFrLVR3aXN0aW5nLUFwYXJ0LUNyYWNraW5nLUJyZWFrcy01LVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59591,10 +59849,10 @@ return {
 					<string name="Name">Footstep_Dirt</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9083822528</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIYAAAA0KjQsNCz0Lgg0L/QviDQt9C10LzQu9C1CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIYAAAA0KjQsNCz0Lgg0L/QviDQt9C10LzQu9C1CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQI/AAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MDgzODIyNTI4L0Zvb3RzdGVwcy1EaXJ0</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59603,10 +59861,10 @@ return {
 					<string name="Name">Footstep_Wood</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9083826864</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIaAAAA0KjQsNCz0Lgg0L/QviDQtNC10YDQtdCy0YMLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIaAAAA0KjQsNCz0Lgg0L/QviDQtNC10YDQtdCy0YMLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAj8AAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkwODM4MjY4NjQvRm9vdHN0ZXBzLVdvb2Q=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59615,10 +59873,10 @@ return {
 					<string name="Name">Crawl_Loop</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9083822528</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIeAAAA0J/QvtC70LfQsNC90LjQtSDQv9C+INC70LDQt9GDCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIeAAAA0J/QvtC70LfQsNC90LjQtSDQv9C+INC70LDQt9GDCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQI/AAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MDgzODIyNTI4L0Zvb3RzdGVwcy1EaXJ0</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59627,10 +59885,10 @@ return {
 					<string name="Name">Breath_Heavy</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.4</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9113984056</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgI7AAAA0KLRj9C20ZHQu9C+0LUg0LTRi9GF0LDQvdC40LUgKNC90LjQt9C60LDRjyDRgdGC0LDQvNC40L3QsCkLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgI7AAAA0KLRj9C20ZHQu9C+0LUg0LTRi9GF0LDQvdC40LUgKNC90LjQt9C60LDRjyDRgdGC0LDQvNC40L3QsCkLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmAAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMTM5ODQwNTYvQ3JlYXR1cmUtTWl4LVdlaXJkLURlZXAtTW9uc3Rlci1CcmVhdGhpbmctMy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59639,10 +59897,10 @@ return {
 					<string name="Name">Player_Hurt</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIdAAAA0J/QvtC70YPRh9C10L3QuNC1INGD0YDQvtC90LALAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIdAAAA0J/QvtC70YPRh9C10L3QuNC1INGD0YDQvtC90LALAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmEAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMjU2NTI0MzIvTWFsZS1TY3JlYW0tU2hvcnQtWWVsbGluZy1CdXJzdHMtRGVhdGgtQ3JpZXMtU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59651,10 +59909,10 @@ return {
 					<string name="Name">Player_Death</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIZAAAA0KHQvNC10YDRgtGMINC40LPRgNC+0LrQsAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIZAAAA0KHQvNC10YDRgtGMINC40LPRgNC+0LrQsAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCYQAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvOTEyNTY1MjQzMi9NYWxlLVNjcmVhbS1TaG9ydC1ZZWxsaW5nLUJ1cnN0cy1EZWF0aC1Dcmllcy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59663,10 +59921,10 @@ return {
 					<string name="Name">Heartbeat_Fast</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000032</Ref>
 					<float name="Volume">0.6</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://6724333590</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIxAAAA0KPRh9Cw0YnRkdC90L3Ri9C5INC/0YPQu9GM0YEg0L/RgNC4INGB0YLRgNCw0YXQtQsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIxAAAA0KPRh9Cw0YnRkdC90L3Ri9C5INC/0YPQu9GM0YEg0L/RgNC4INGB0YLRgNCw0YXQtQsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCTQAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvNjcyNDMzMzU5MC9IZWFydGJlYXQtU291bmQtU2xvdy10by1mYXN0</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59709,10 +59967,10 @@ return {
 					<string name="Name">VC_Shout_1</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIgAAAA0JrRgNC40Log0LLRjNC10YLQvdCw0LzRhtCwIOKEljELAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIgAAAA0JrRgNC40Log0LLRjNC10YLQvdCw0LzRhtCwIOKEljELAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmEAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMjU2NTI0MzIvTWFsZS1TY3JlYW0tU2hvcnQtWWVsbGluZy1CdXJzdHMtRGVhdGgtQ3JpZXMtU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59721,10 +59979,10 @@ return {
 					<string name="Name">VC_Shout_2</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIgAAAA0JrRgNC40Log0LLRjNC10YLQvdCw0LzRhtCwIOKEljILAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIgAAAA0JrRgNC40Log0LLRjNC10YLQvdCw0LzRhtCwIOKEljILAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmEAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMjU2NTI0MzIvTWFsZS1TY3JlYW0tU2hvcnQtWWVsbGluZy1CdXJzdHMtRGVhdGgtQ3JpZXMtU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59733,10 +59991,10 @@ return {
 					<string name="Name">VC_Alert</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIuAAAA0JLRjNC10YLQvdCw0LzQtdGGINC30LDQvNC10YLQuNC7INC40LPRgNC+0LrQsAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIuAAAA0JLRjNC10YLQvdCw0LzQtdGGINC30LDQvNC10YLQuNC7INC40LPRgNC+0LrQsAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCYQAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvOTEyNTY1MjQzMi9NYWxlLVNjcmVhbS1TaG9ydC1ZZWxsaW5nLUJ1cnN0cy1EZWF0aC1Dcmllcy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59745,10 +60003,10 @@ return {
 					<string name="Name">VC_RifleShot</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://108351465141904</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIfAAAA0JLRi9GB0YLRgNC10Lsg0LLQuNC90YLQvtCy0LrQuAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIfAAAA0JLRi9GB0YLRgNC10Lsg0LLQuNC90YLQvtCy0LrQuAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCRAAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvMTA4MzUxNDY1MTQxOTA0L0d1bi1zaG90LXNvdW5k</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59757,10 +60015,10 @@ return {
 					<string name="Name">VC_Footsteps</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://7149444180</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIXAAAA0KjQsNCz0Lgg0L/QsNGC0YDRg9C70Y8LAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIXAAAA0KjQsNCz0Lgg0L/QsNGC0YDRg9C70Y8LAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAkcAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzcxNDk0NDQxODAvRm9vdHN0ZXBzLVNvdW5kLUVmZmVjdA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59769,10 +60027,10 @@ return {
 					<string name="Name">VC_Death</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIfAAAA0KHQvNC10YDRgtGMINCy0YzQtdGC0L3QsNC80YbQsAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIfAAAA0KHQvNC10YDRgtGMINCy0YzQtdGC0L3QsNC80YbQsAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCYQAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvOTEyNTY1MjQzMi9NYWxlLVNjcmVhbS1TaG9ydC1ZZWxsaW5nLUJ1cnN0cy1EZWF0aC1Dcmllcy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59781,10 +60039,10 @@ return {
 					<string name="Name">Monster_Growl</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9113980319</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIVAAAA0KDRi9C6INC80L7QvdGB0YLRgNCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIVAAAA0KDRi9C6INC80L7QvdGB0YLRgNCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJhAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTEzOTgwMzE5L0NyZWF0dXJlLU1peC1HaWFudC1DcmFiLU1vbnN0ZXItUm9hci1Hcm93bC0xLVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59793,10 +60051,10 @@ return {
 					<string name="Name">Monster_Screech</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125474863</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIpAAAA0JLQuNC30LMg0LzQvtC90YHRgtGA0LAg0L/RgNC4INCw0YLQsNC60LULAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIpAAAA0JLQuNC30LMg0LzQvtC90YHRgtGA0LAg0L/RgNC4INCw0YLQsNC60LULAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmAAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMjU0NzQ4NjMvQ3JlYXR1cmUtU2NyZWVjaC1QdGVyb2RhY3R5bC1Wb2NhbHMtU2NyZWFtcy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59805,10 +60063,10 @@ return {
 					<string name="Name">Monster_Crawl</string>
 					<Ref name="SoundGroup">RBX0000000000000000000000000000003C</Ref>
 					<float name="Volume">0.6</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9113984056</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIrAAAA0KHQutGA0LXQttC10YIg0LrQvtCz0YLQtdC5INC/0L4g0LfQtdC80LvQtQsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIrAAAA0KHQutGA0LXQttC10YIg0LrQvtCz0YLQtdC5INC/0L4g0LfQtdC80LvQtQsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCYAAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvOTExMzk4NDA1Ni9DcmVhdHVyZS1NaXgtV2VpcmQtRGVlcC1Nb25zdGVyLUJyZWF0aGluZy0zLVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59851,10 +60109,10 @@ return {
 					<string name="Name">Scare_1_MonsterJumpscare</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://6754147732</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIrAAAA0KHQutGA0LjQvNC10YAgMTog0LDRgtCw0LrQsCDQvNC+0L3RgdGC0YDQsAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIrAAAA0KHQutGA0LjQvNC10YAgMTog0LDRgtCw0LrQsCDQvNC+0L3RgdGC0YDQsAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCTgAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvNjc1NDE0NzczMi9Ib3Jyb3ItSnVtcHNjYXJlLVNvdW5kLUVmZmVjdA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59863,10 +60121,10 @@ return {
 					<string name="Name">Scare_2_Hallucination</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9113984056</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIrAAAA0KHQutGA0LjQvNC10YAgMjog0YHQuNC70YPRjdGCICsg0YjRkdC/0L7RggsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIrAAAA0KHQutGA0LjQvNC10YAgMjog0YHQuNC70YPRjdGCICsg0YjRkdC/0L7RggsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCYAAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvOTExMzk4NDA1Ni9DcmVhdHVyZS1NaXgtV2VpcmQtRGVlcC1Nb25zdGVyLUJyZWF0aGluZy0zLVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59875,10 +60133,10 @@ return {
 					<string name="Name">Scare_3_VietcongAmbush</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125652432</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIeAAAA0KHQutGA0LjQvNC10YAgMzog0LfQsNGB0LDQtNCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIeAAAA0KHQutGA0LjQvNC10YAgMzog0LfQsNGB0LDQtNCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJhAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTI1NjUyNDMyL01hbGUtU2NyZWFtLVNob3J0LVllbGxpbmctQnVyc3RzLURlYXRoLUNyaWVzLVNGWA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59887,10 +60145,10 @@ return {
 					<string name="Name">Scare_4_UnderwaterGhost</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9120311809</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIyAAAA0KHQutGA0LjQvNC10YAgNDog0L/RgNC40LfRgNCw0Log0L/QvtC0INCy0L7QtNC+0LkLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIyAAAA0KHQutGA0LjQvNC10YAgNDog0L/RgNC40LfRgNCw0Log0L/QvtC0INCy0L7QtNC+0LkLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAlQAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMjAzMTE4MDkvVW5kZXJ3YXRlci1CdWJibGVzLU1lZC1MZW5ndGgtMS1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59899,10 +60157,10 @@ return {
 					<string name="Name">Scare_5_LightsFlicker</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://8234003805</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgItAAAA0KHQutGA0LjQvNC10YAgNTog0LzQtdGA0YbQsNC90LjQtSDRgdCy0LXRgtCwCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgItAAAA0KHQutGA0LjQvNC10YAgNTog0LzQtdGA0YbQsNC90LjQtSDRgdCy0LXRgtCwCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJAAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC84MjM0MDAzODA1L1Nwb3RsaWdodC1Tb3VuZA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59911,10 +60169,10 @@ return {
 					<string name="Name">Scare_FalseFootsteps</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://7149444180</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIiAAAA0JvQvtC20L3Ri9C1INGI0LDQs9C4INC/0L7Qt9Cw0LTQuAsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIiAAAA0JvQvtC20L3Ri9C1INGI0LDQs9C4INC/0L7Qt9Cw0LTQuAsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCRwAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvNzE0OTQ0NDE4MC9Gb290c3RlcHMtU291bmQtRWZmZWN0</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59923,10 +60181,10 @@ return {
 					<string name="Name">Scare_Ending5Stinger</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000048</Ref>
 					<float name="Volume">1</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9125474863</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgI7AAAA0KHRgtC40L3Qs9C10YAg0LrQvtC90YbQvtCy0LrQuCA1ICjQu9C+0LbQvdGL0Lkg0LLRi9GF0L7QtCkLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgI7AAAA0KHRgtC40L3Qs9C10YAg0LrQvtC90YbQvtCy0LrQuCA1ICjQu9C+0LbQvdGL0Lkg0LLRi9GF0L7QtCkLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAmAAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzkxMjU0NzQ4NjMvQ3JlYXR1cmUtU2NyZWVjaC1QdGVyb2RhY3R5bC1Wb2NhbHMtU2NyZWFtcy1TRlg=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59969,10 +60227,10 @@ return {
 					<string name="Name">Water_Splash</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000052</Ref>
 					<float name="Volume">0.8</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://6569949256</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIsAAAA0JLRgdC/0LvQtdGB0Log0L/RgNC4INCy0YXQvtC00LUg0LIg0LLQvtC00YMLAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIsAAAA0JLRgdC/0LvQtdGB0Log0L/RgNC4INCy0YXQvtC00LUg0LIg0LLQvtC00YMLAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAkoAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzY1Njk5NDkyNTYvV2F0ZXItU3BsYXNoLVNvdW5kLUVmZmVjdA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59981,10 +60239,10 @@ return {
 					<string name="Name">Water_Bubbles</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000052</Ref>
 					<float name="Volume">0.6</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9120311809</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIqAAAA0JHRg9C70YzQutCw0L3RjNC1INCy0L7QtNGLIC8g0L/Rg9C30YvRgNC4CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIqAAAA0JHRg9C70YzQutCw0L3RjNC1INCy0L7QtNGLIC8g0L/Rg9C30YvRgNC4CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJUAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTIwMzExODA5L1VuZGVyd2F0ZXItQnViYmxlcy1NZWQtTGVuZ3RoLTEtU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -59993,10 +60251,10 @@ return {
 					<string name="Name">Water_SwimLoop</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000052</Ref>
 					<float name="Volume">0.5</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://7137631084</uri></Content>
 					<bool name="Looped">true</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIQAAAA0J/Qu9Cw0LLQsNC90LjQtQsAAABQbGFjZWhvbGRlcgMB</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIQAAAA0J/Qu9Cw0LLQsNC90LjQtQsAAABQbGFjZWhvbGRlcgMAGQAAAFR1bm5lbFJhdHNBdWRpb0NvbmZpZ3VyZWQDARUAAABUdW5uZWxSYXRzQXVkaW9Tb3VyY2UCVAAAAGh0dHBzOi8vY3JlYXRlLnJvYmxveC5jb20vc3RvcmUvYXNzZXQvNzEzNzYzMTA4NC9TcGxhc2gtU3BsYXNoaW5nLVdhdGVyLVNvdW5kLUVmZmVjdA==</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -60005,10 +60263,10 @@ return {
 					<string name="Name">Water_Submerge</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000052</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://142431247</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIUAAAA0J/QvtCz0YDRg9C20LXQvdC40LULAAAAUGxhY2Vob2xkZXIDAQ==</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIUAAAA0J/QvtCz0YDRg9C20LXQvdC40LULAAAAUGxhY2Vob2xkZXIDABkAAABUdW5uZWxSYXRzQXVkaW9Db25maWd1cmVkAwEVAAAAVHVubmVsUmF0c0F1ZGlvU291cmNlAkIAAABodHRwczovL2NyZWF0ZS5yb2Jsb3guY29tL3N0b3JlL2Fzc2V0LzE0MjQzMTI0Ny9XYXRlci1TcGxhc2gtU291bmQ=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -60017,10 +60275,10 @@ return {
 					<string name="Name">Water_Emerge</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000052</Ref>
 					<float name="Volume">0.7</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://6569949256</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIbAAAA0JLRgdC/0LvRi9GC0LjQtSArINCy0LTQvtGFCwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIbAAAA0JLRgdC/0LvRi9GC0LjQtSArINCy0LTQvtGFCwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJKAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC82NTY5OTQ5MjU2L1dhdGVyLVNwbGFzaC1Tb3VuZC1FZmZlY3Q=</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -60029,10 +60287,10 @@ return {
 					<string name="Name">Water_Drowning</string>
 					<Ref name="SoundGroup">RBX00000000000000000000000000000052</Ref>
 					<float name="Volume">0.9</float>
-					<Content name="AudioContent"><null></null></Content>
+					<Content name="AudioContent"><uri>rbxassetid://9120311809</uri></Content>
 					<bool name="Looped">false</bool>
 					<float name="RollOffMaxDistance">90</float>
-					<BinaryString name="AttributesSerialize">AgAAAAsAAABEZXNjcmlwdGlvbgIYAAAA0JfQsNGF0LvRkdCx0YvQstCw0L3QuNC1CwAAAFBsYWNlaG9sZGVyAwE=</BinaryString>
+					<BinaryString name="AttributesSerialize">BAAAAAsAAABEZXNjcmlwdGlvbgIYAAAA0JfQsNGF0LvRkdCx0YvQstCw0L3QuNC1CwAAAFBsYWNlaG9sZGVyAwAZAAAAVHVubmVsUmF0c0F1ZGlvQ29uZmlndXJlZAMBFQAAAFR1bm5lbFJhdHNBdWRpb1NvdXJjZQJUAAAAaHR0cHM6Ly9jcmVhdGUucm9ibG94LmNvbS9zdG9yZS9hc3NldC85MTIwMzExODA5L1VuZGVyd2F0ZXItQnViYmxlcy1NZWQtTGVuZ3RoLTEtU0ZY</BinaryString>
 					<BinaryString name="Tags">U291bmRQbGFjZWhvbGRlcg==</BinaryString>
 				</Properties>
 			</Item>
@@ -60102,6 +60360,8 @@ pcall(function()
 	StarterPlayer.EnableMouseLockOption = false
 end)
 local function configureMouse(player: Player)
+	-- Shift-lock is disabled so it cannot re-enable the native cursor while a
+	-- menu is closed.  The client owns the per-area CameraMode and zoom values.
 	player.DevEnableMouseLock = false
 end
 
@@ -61460,25 +61720,34 @@ local function applyLookIntent(character: Model, input: any)
 end
 
 local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number)
-	local ok, currentYaw = pcall(function()
+	local ok, currentYaw, currentPitch, currentRoll = pcall(function()
 		return root.CFrame:ToEulerAnglesYXZ()
 	end)
 	if not ok then
 		return
+	end
+	-- Always remove pitch/roll from the root, not just when a turn is needed.
+	-- Crawling is expressed by Motor6D joints and the low collider; it must not
+	-- become a 90-degree rotation of HumanoidRootPart.
+	if math.abs(currentPitch or 0) > 0.001 or math.abs(currentRoll or 0) > 0.001 then
+		local vertical = CFrame.new(root.Position) * CFrame.Angles(0, currentYaw, 0)
+		if not Character.HasBlockingOverlap(character, vertical) then
+			root.CFrame = vertical
+		end
 	end
 	local difference = (targetYaw - currentYaw + math.pi) % (math.pi * 2) - math.pi
 	local threshold = math.rad(configNumber("Movement", "BodyTurnThresholdDegrees", 55))
 	if math.abs(difference) < threshold then
 		return
 	end
-	-- Rotate relative to the current root, preserving its position and avoiding
+	-- Rotate relative to a vertical root, preserving its position and avoiding
 	-- the old absolute-yaw snap that could place the capsule inside a wall.
 	local maxStep = math.rad(configNumber("Movement", "BodyTurnSpeedDegrees", 180)) * deltaTime
 	local step = math.clamp(difference, -maxStep, maxStep)
 	if math.abs(step) < 0.0001 then
 		return
 	end
-	local candidate = root.CFrame * CFrame.Angles(0, step, 0)
+	local candidate = CFrame.new(root.Position) * CFrame.Angles(0, currentYaw + step, 0)
 	if not Character.HasBlockingOverlap(character, candidate) then
 		root.CFrame = candidate
 	end
@@ -61542,26 +61811,35 @@ local function updateMovement(player: Player, deltaTime: number)
 	local underwater, airPocket, water = Character.GetEnvironment(root)
 	if not Character.ApplyPhysicalState(character, crawling, crouching) then
 		-- Keep the last safe pose when a low ceiling or wall makes the requested
-		-- volume invalid.  The next input can retry after the player moves.
+		-- volume invalid.  In particular, standing is rejected until the explicit
+		-- overhead raycast and standing-volume checks both succeed.
 		crawling = previousCrawling
 		crouching = previousCrouching
 	end
 	if crawling then
 		crouching = false
 	end
+	-- Advance real Motor6D crawl motion after the physical state has been
+	-- accepted.  The server remains authoritative; no root-part tilt is used.
+	Character.UpdateCrawlAnimation(character, deltaTime, moving and not underwater)
 	sprinting = input.Sprinting == true and moving and not crawling and not crouching and state.Stamina > 0
 	state.Crawling = crawling
 	state.Crouching = crouching
 	state.Sprinting = sprinting
 	humanoid.WalkSpeed = underwater and configNumber("Movement", "SwimSpeed", 8)
-		or crawling and configNumber("Movement", "CrawlSpeed", 5)
+		or crawling and configNumber("Movement", "CrawlSpeed", 6)
 		or crouching and 6
 		or sprinting and configNumber("Movement", "SprintSpeed", 15)
 		or configNumber("Movement", "WalkSpeed", 10)
 	humanoid.JumpPower = (crawling or underwater) and 0 or 50
 	humanoid.JumpHeight = (crawling or underwater) and 0 or 7.2
 	humanoid.AutoJumpEnabled = false
-	humanoid.CameraOffset = Vector3.new(0, crawling and configNumber("Movement", "CrawlCameraOffsetY", -2.2) or crouching and -0.6 or 0, 0)
+	-- Humanoid.CameraOffset is also useful to Roblox's native camera fallback.
+	-- Client.lua smoothly interpolates this same object-space offset for its
+	-- Scriptable camera, so there is no jump between the two camera paths.
+	humanoid.CameraOffset = crawling and Vector3.new(0, -1.9, -0.5)
+		or crouching and Vector3.new(0, -0.6, -0.2)
+		or Vector3.new(0, 0, -0.45)
 	applyLookIntent(character, input)
 	setAttribute(player, "TunnelRatsCrawling", crawling)
 	setAttribute(player, "TunnelRatsCrouching", crouching)
@@ -61742,6 +62020,9 @@ print("[TunnelRats] Server settings/lobby/runtime initialized; DataStore=", data
 			<token name="CameraMode">0</token>
 			<token name="DevComputerCameraMovementMode">1</token>
 			<bool name="EnableMouseLockOption">false</bool>
+			<token name="AvatarJointUpgrade_SerializedRollout">1</token>
+			<float name="CameraMinZoomDistance">0.5</float>
+			<float name="CameraMaxZoomDistance">12</float>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
@@ -61768,6 +62049,16 @@ local player = Players.LocalPlayer
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
 local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
 local ClientUI = require(ReplicatedStorage:WaitForChild("TunnelRatsClientUI"))
+local AudioConfig: any = {}
+local audioConfigModule = ReplicatedStorage:FindFirstChild("TunnelRatsAudioConfig")
+if audioConfigModule then
+	local configOk, configValue = pcall(function()
+		return require(audioConfigModule)
+	end)
+	if configOk and type(configValue) == "table" then
+		AudioConfig = configValue
+	end
+end
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local equipRequest = remotes:WaitForChild("TunnelRatsEquip") :: RemoteEvent
 local unequipRequest = remotes:WaitForChild("TunnelRatsUnequip") :: RemoteEvent
@@ -61788,6 +62079,10 @@ local crawling = false
 local crouching = false
 local sprinting = false
 local crawlIntent = false
+-- C toggles crawl; LeftControl is a hold-to-crawl alternative.  Keeping the
+-- two intents separate lets releasing Ctrl stop a held crawl without cancelling
+-- a crawl toggled with C.
+local crawlHeld = false
 local crouchIntent = false
 local sprintIntent = false
 local flashlightOn = false
@@ -61804,8 +62099,14 @@ local scareCameraAnchor: BasePart? = nil
 local scareCameraTarget: BasePart? = nil
 local lastUnderwaterEffect: boolean? = nil
 local lastHeadHideCheck = 0
-local headPartTransparency: { [BasePart]: number } = {}
-local headDecalVisibility: { [Decal]: boolean } = {}
+-- Original local-only render values are saved once.  In particular, Decal and
+-- Texture do not have a Visible property in the Roblox API; LocalTransparencyModifier
+-- is the correct way to hide a face without changing replicated Transparency.
+local firstPersonRenderStates: { [Instance]: any } = {}
+local crawlCameraBlend = 0
+local crawlPhase = 0
+local STAND_CAMERA_OFFSET = Vector3.new(0, 0, -0.45)
+local CRAWL_CAMERA_OFFSET = Vector3.new(0, -1.9, -0.5)
 local hallucinationUntil = 0
 local localGhost: Model? = nil
 local lightFlickerSerial = 0
@@ -61820,22 +62121,23 @@ local soundsByName: { [string]: Sound } = {}
 -- A record is required even for non-positional sounds: assigning nil as the
 -- table value would otherwise make stopAllSounds forget the clone.
 local activeSounds: { [Sound]: { Anchor: BasePart? } } = {}
--- The supplied template deliberately contains empty SoundId placeholders.
--- These two IDs are published in Roblox's official Create player tools
--- tutorial (Equip and Activate).  They are used only when a matching placeholder
--- is empty; authored, non-empty SoundIds always take precedence.
-local soundAssetOverrides: { [string]: string } = {
-	Pistol_Fire = "rbxassetid://130113322",
-	VC_RifleShot = "rbxassetid://130113322",
-	Pistol_EmptyClick = "rbxassetid://282906960",
-	Flashlight_Click = "rbxassetid://282906960",
-	Flashlight_Flicker = "rbxassetid://282906960",
-	Chalk_Draw = "rbxassetid://130113322",
-	Item_Pickup = "rbxassetid://282906960",
-	Map_Unfold = "rbxassetid://282906960",
-	Map_Fold = "rbxassetid://282906960",
-	Hatch_Open = "rbxassetid://130113322",
-}
+-- Resolve the single AudioConfig module into runtime lookups.  There are no
+-- hardcoded audio IDs in Client.lua: the module owns every asset and source URL.
+local soundAssetOverrides: { [string]: string } = {}
+local soundAssetSources: { [string]: string } = {}
+do
+	local assets = type(AudioConfig) == "table" and AudioConfig.Assets or {}
+	local configuredSounds = type(AudioConfig) == "table" and AudioConfig.Sounds or {}
+	if type(assets) == "table" and type(configuredSounds) == "table" then
+		for soundName, assetKey in pairs(configuredSounds) do
+			local asset = assets[assetKey]
+			if type(asset) == "table" and type(asset.Id) == "number" and asset.Id > 0 then
+				soundAssetOverrides[soundName] = "rbxassetid://" .. string.format("%.0f", asset.Id)
+				soundAssetSources[soundName] = type(asset.Url) == "string" and asset.Url or ""
+			end
+		end
+	end
+end
 local lastMovementPush = 0
 local lastInteractionPush = 0
 local lastFlashlightValue: boolean? = nil
@@ -61943,13 +62245,47 @@ local function isEndingVisible(): boolean
 	return ending ~= nil and ending.Enabled == true
 end
 
+local function isLobbyArea(root: BasePart?): boolean
+	if root == nil then
+		return Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
+	end
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
+	local room = lobby and lobby:FindFirstChild("LobbyRoom", true)
+	local zone = room and room:FindFirstChild("RoomZone", true)
+	if zone and zone:IsA("BasePart") and Character.IsInsidePart(root.Position, zone, 2) then
+		return true
+	end
+	local floor = room and room:FindFirstChild("Floor", true)
+	if floor and floor:IsA("BasePart") and Character.IsInsidePart(root.Position, floor, 3) then
+		return true
+	end
+	-- The authored lobby is west of the surface spawn area.  This fallback is
+	-- only for older places that do not contain the RoomZone metadata.
+	return root.Position.X < -100
+end
+
+local function isFirstPersonArea(root: BasePart?): boolean
+	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing" and not isLobbyArea(root)
+end
+
 local function setMouseMode()
-	-- Playing uses the standard FPS contract: LockCenter keeps the pointer
-	-- centered and InputChanged supplies its movement delta.  Lobby,
-	-- settings, map, ending, and other modal states deliberately keep a free
-	-- cursor so their buttons remain usable.
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	local fpsLookActive = state == "Playing" and not blockingGameplayInput()
+	-- LockFirstPerson is area-specific, not a global StarterPlayer setting:
+	-- Map_Lobby and every closed/open menu need a free cursor.  The custom
+	-- camera below remains in control of the actual view, while these Player
+	-- properties keep Roblox's native input/transparency contract consistent.
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local firstPersonArea = isFirstPersonArea(root)
+	local fpsLookActive = firstPersonArea and not blockingGameplayInput()
+	-- CameraMode follows the physical area.  Opening a menu releases the
+	-- pointer, but must not silently switch surface/tunnel gameplay back to an
+	-- orbit camera mode.
+	local cameraModeClassic = Enum.CameraMode and Enum.CameraMode.Classic or "Classic"
+	local cameraModeFirstPerson = Enum.CameraMode and Enum.CameraMode.LockFirstPerson or "LockFirstPerson"
+	pcall(function()
+		player.CameraMode = firstPersonArea and not isEndingVisible() and cameraModeFirstPerson or cameraModeClassic
+		player.CameraMinZoomDistance = 0.5
+		player.CameraMaxZoomDistance = firstPersonArea and 0.5 or 12
+	end)
 	local touchDevice = UserInputService.TouchEnabled == true
 	local behavior = fpsLookActive and not touchDevice and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
 	local modeChanged = not mouseModeInitialized or previousFpsLookActive ~= fpsLookActive
@@ -62091,8 +62427,8 @@ local function sendMovement(force: boolean?)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
 	crouchState:FireServer({
-		Crawling = crawlIntent,
-		Crouching = crouchIntent and not crawlIntent,
+		Crawling = crawlIntent or crawlHeld,
+		Crouching = crouchIntent and not (crawlIntent or crawlHeld),
 		Sprinting = sprintIntent and moving,
 		Moving = moving,
 		-- The server applies look to the Neck motor and large body turns to the
@@ -62157,40 +62493,125 @@ local function syncRuntimeState()
 	end
 end
 
--- The camera is first-person, so the local avatar must not render its head or
--- hair into the near plane.  LocalTransparencyModifier is deliberately used
--- instead of Transparency: it affects only this client and is not replicated
--- to teammates.  Decals (the face) need the same treatment because a decal can
--- remain visible even when its parent part is transparent.
+local FIRST_PERSON_BODY_PARTS = {
+	Torso = true,
+	UpperTorso = true,
+	LowerTorso = true,
+	["Left Arm"] = true,
+	["Right Arm"] = true,
+	LeftUpperArm = true,
+	RightUpperArm = true,
+	LeftLowerArm = true,
+	RightLowerArm = true,
+	LeftHand = true,
+	RightHand = true,
+	["Left Leg"] = true,
+	["Right Leg"] = true,
+	LeftUpperLeg = true,
+	RightUpperLeg = true,
+	LeftLowerLeg = true,
+	RightLowerLeg = true,
+	LeftFoot = true,
+	RightFoot = true,
+}
+
+local function isRenderTransparencyObject(instance: Instance): boolean
+	return instance:IsA("BasePart") or instance:IsA("Decal") or instance:IsA("Texture")
+end
+
+local function isRenderVisibleObject(instance: Instance): boolean
+	return instance:IsA("GuiObject") or instance:IsA("Frame") or instance:IsA("TextLabel")
+		or instance:IsA("TextButton") or instance:IsA("ImageLabel") or instance:IsA("ImageButton")
+		or instance:IsA("TextBox") or instance:IsA("ScrollingFrame")
+end
+
+local function isRadioEquipmentName(name: string): boolean
+	local lower = name:lower()
+	return lower:find("prc", 1, true) ~= nil or lower:find("radio", 1, true) ~= nil
+		or lower:find("walkietalkie", 1, true) ~= nil or lower:find("walkie_talkie", 1, true) ~= nil
+end
+
+local function rememberFirstPersonRenderState(instance: Instance): any
+	local state = firstPersonRenderStates[instance]
+	if state then
+		return state
+	end
+	state = {}
+	if isRenderTransparencyObject(instance) then
+		state.HasTransparency = true
+		state.Transparency = instance.LocalTransparencyModifier or 0
+	end
+	if isRenderVisibleObject(instance) then
+		state.HasVisible = true
+		state.Visible = instance.Visible ~= false
+	end
+	firstPersonRenderStates[instance] = state
+	return state
+end
+
+local function applyFirstPersonRenderState(instance: Instance, hidden: boolean, forceVisible: boolean?)
+	local state = rememberFirstPersonRenderState(instance)
+	if state.HasTransparency and isRenderTransparencyObject(instance) then
+		instance.LocalTransparencyModifier = hidden and 1 or forceVisible and 0 or state.Transparency
+	end
+	if state.HasVisible and isRenderVisibleObject(instance) then
+		instance.Visible = not hidden and (forceVisible and true or state.Visible) or false
+	end
+end
+
+-- Hide only the local client's head, accessories, marked equipment, and radio
+-- view models.  Torso/arms/legs and ordinary held tools are explicitly kept
+-- visible to counter Roblox's native LockFirstPerson body-hiding behavior.
+-- LocalTransparencyModifier is not replicated, so teammates keep their normal
+-- view of this character.  Decal/Texture use transparency rather than the
+-- nonexistent Decal.Visible property.
 local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 	if not character then
+		if not hidden then
+			firstPersonRenderStates = {}
+		end
 		return
 	end
+	local head = character:FindFirstChild("Head")
 	for _, descendant in ipairs(character:GetDescendants()) do
-		local name = descendant.Name:lower()
-		if descendant:IsA("BasePart") and (descendant.Name == "Head" or name:find("hair", 1, true)) then
-			if headPartTransparency[descendant] == nil then
-				headPartTransparency[descendant] = descendant.LocalTransparencyModifier
-			end
-			descendant.LocalTransparencyModifier = hidden and 1 or headPartTransparency[descendant]
-		elseif descendant:IsA("Accessory") then
-			local handle = descendant:FindFirstChild("Handle")
-			if handle and handle:IsA("BasePart") then
-				if headPartTransparency[handle] == nil then
-					headPartTransparency[handle] = handle.LocalTransparencyModifier
-				end
-				handle.LocalTransparencyModifier = hidden and 1 or headPartTransparency[handle]
-			end
-		elseif descendant:IsA("Decal") and descendant.Parent and descendant.Parent.Name == "Head" then
-			if headDecalVisibility[descendant] == nil then
-				headDecalVisibility[descendant] = descendant.Visible
-			end
-			descendant.Visible = hidden and false or headDecalVisibility[descendant]
+		local isHead = head ~= nil and (descendant == head or descendant:IsDescendantOf(head))
+		local isAccessory = false
+		local isMarkedEquipment = false
+		local isRadio = false
+		local isHeldTool = false
+		local current: Instance? = descendant
+		while current and current ~= character do
+			isAccessory = isAccessory or current:IsA("Accessory")
+			isMarkedEquipment = isMarkedEquipment or current:GetAttribute("HideInFirstPerson") == true
+			-- Radio equipment can be a Tool, a Model, or individual welded
+			-- parts.  Only ancestors inside this character are inspected, so
+			-- world radios are never affected.
+			isRadio = isRadio or isRadioEquipmentName(current.Name)
+			isHeldTool = isHeldTool or current:IsA("Tool")
+			current = current.Parent
+		end
+		local shouldHide = hidden and (isHead or isAccessory or isMarkedEquipment or isRadio)
+		local isBodyPart = descendant:IsA("BasePart") and FIRST_PERSON_BODY_PARTS[descendant.Name] == true
+		if shouldHide then
+			applyFirstPersonRenderState(descendant, true)
+		elseif hidden and (isBodyPart or isHeldTool) then
+			-- The handle may remain transparent, but decorative tool parts must
+			-- not disappear with the native first-person character.
+			applyFirstPersonRenderState(descendant, false, descendant.Name ~= "Handle")
 		end
 	end
 	if not hidden then
-		headPartTransparency = {}
-		headDecalVisibility = {}
+		for instance, state in pairs(firstPersonRenderStates) do
+			if instance.Parent then
+				if state.HasTransparency and isRenderTransparencyObject(instance) then
+					instance.LocalTransparencyModifier = state.Transparency
+				end
+				if state.HasVisible and isRenderVisibleObject(instance) then
+					instance.Visible = state.Visible
+				end
+			end
+		end
+		firstPersonRenderStates = {}
 	end
 end
 
@@ -62199,9 +62620,11 @@ local function setupCharacter(character: Model)
 	lastMouseLocation = nil
 	lastTouchPosition = nil
 	touchLookActive = false
-	headPartTransparency = {}
-	headDecalVisibility = {}
-	setFirstPersonHeadHidden(character, true)
+	firstPersonRenderStates = {}
+	setFirstPersonHeadHidden(character, isFirstPersonArea(character:FindFirstChild("HumanoidRootPart")))
+	crawlHeld = false
+	crawlCameraBlend = 0
+	crawlPhase = 0
 	cameraEye = nil
 	mapOpen = false
 	markOpen = false
@@ -62237,9 +62660,10 @@ local function toggleCrawl()
 	if blockingMenuInput() then
 		return
 	end
-	-- This is an input intent, not the crawl implementation.  Server.lua
-	-- validates it, applies the prone R6 pose and changes the collision volume.
+	-- C toggles crawling.  The server validates the request and applies the
+	-- low collision volume and procedural Motor6D cycle.
 	crawlIntent = not crawlIntent
+	crawlHeld = false
 	if crawlIntent then
 		crouchIntent = false
 	end
@@ -62247,11 +62671,15 @@ local function toggleCrawl()
 	sendMovement(true)
 end
 
-local function setCrouching(value: boolean)
-	if crawlIntent or crawling or (value and blockingMenuInput()) then
+local function setCrawlHeld(value: boolean)
+	if value and blockingMenuInput() then
 		return
 	end
-	crouchIntent = value
+	crawlHeld = value
+	if value then
+		crouchIntent = false
+		sprintIntent = false
+	end
 	sendMovement(true)
 end
 
@@ -62437,6 +62865,13 @@ local function cacheSounds()
 	for _, descendant in ipairs(SoundService:GetDescendants()) do
 		if descendant:IsA("Sound") and descendant:GetAttribute("TunnelRatsTransient") ~= true then
 			soundsByName[descendant.Name] = descendant
+			local configuredId = soundAssetOverrides[descendant.Name]
+			if configuredId then
+				descendant.SoundId = configuredId
+				descendant:SetAttribute("Placeholder", false)
+				descendant:SetAttribute("TunnelRatsAudioConfigured", true)
+				descendant:SetAttribute("TunnelRatsAudioSource", soundAssetSources[descendant.Name] or "")
+			end
 		end
 	end
 end
@@ -62450,6 +62885,9 @@ local function createOverrideSound(name: string, assetId: string): Sound
 	local template = Instance.new("Sound")
 	template.Name = name
 	template.SoundId = assetId
+	template:SetAttribute("Placeholder", false)
+	template:SetAttribute("TunnelRatsAudioConfigured", true)
+	template:SetAttribute("TunnelRatsAudioSource", soundAssetSources[name] or "")
 	template.Looped = false
 	template.Volume = 0.7
 	if group then
@@ -62498,8 +62936,12 @@ playSound = function(name: string, position: Vector3?): boolean
 		return false
 	end
 	local clone = cloned :: Sound
-	if tostring(clone.SoundId or "") == "" and override then
+	-- The single config is authoritative even if an older place contains a
+	-- nonempty but broken authored ID; never silently prefer that stale ID.
+	if override then
 		clone.SoundId = override
+		clone:SetAttribute("TunnelRatsAudioConfigured", true)
+		clone:SetAttribute("TunnelRatsAudioSource", soundAssetSources[name] or "")
 	end
 	if tostring(clone.SoundId or "") == "" then
 		showAudioFallback()
@@ -62768,15 +63210,69 @@ end
 local function guiObjectIsVisible(object: Instance): boolean
 	local current: Instance? = object
 	while current do
-		if current:IsA("ScreenGui") and current.Enabled == false then
+		if (current:IsA("ScreenGui") or current:IsA("LayerCollector")) and current.Enabled == false then
 			return false
 		end
-		if current:IsA("GuiObject") and current.Visible == false then
+		if (current:IsA("GuiObject") or current:IsA("Frame") or current:IsA("TextLabel")
+			or current:IsA("TextButton") or current:IsA("ImageLabel") or current:IsA("ImageButton")) and current.Visible == false then
 			return false
 		end
 		current = current.Parent
 	end
 	return true
+end
+
+-- GuiButton.Modal belongs to the button, not ScreenGui.  A visible menu button
+-- may release the pointer; an invisible/closed one must never do so.  Audit both
+-- PlayerGui and the authored lobby SurfaceGuis every frame so cloned or newly
+-- opened menus cannot leave a stale Modal button behind.
+local function auditModalButtons()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local freeCursor = not (isFirstPersonArea(root) and not blockingGameplayInput())
+	-- Keep the known menu/overlay roots in sync with their actual state.  In
+	-- particular, a closed Modal button must not remain visible through an
+	-- ancestor that was left enabled by an older place or a state transition.
+	local interface = hud()
+	if interface then
+		local map = interface:FindFirstChild("OldMapOverlay", true)
+		local wheel = interface:FindFirstChild("WallMarkWheel", true)
+		local scare = interface:FindFirstChild("JumpscareOverlay", true)
+		if map then
+			map.Visible = mapOpen
+		end
+		if wheel then
+			wheel.Visible = markOpen
+		end
+		if scare and os.clock() >= scareUntil then
+			scare.Visible = false
+		end
+	end
+	if ui then
+		local settingsGui = playerGui():FindFirstChild("TunnelRatsSettingsUI")
+		local layer = settingsGui and settingsGui:FindFirstChild("SettingsLayer")
+		if layer and not ui.IsSettingsOpen() then
+			layer.Visible = false
+		end
+	end
+	local function visit(rootInstance: Instance)
+		for _, descendant in ipairs(rootInstance:GetDescendants()) do
+			if descendant:IsA("TextButton") or descendant:IsA("ImageButton") then
+				local visible = guiObjectIsVisible(descendant)
+				local shouldModal = visible and freeCursor
+				pcall(function()
+					if descendant.Modal ~= shouldModal then
+						descendant.Modal = shouldModal
+					end
+					descendant:SetAttribute("TunnelRatsModal", shouldModal)
+				end)
+			end
+		end
+	end
+	visit(playerGui())
+	local lobby = Workspace:FindFirstChild("Map_Lobby")
+	if lobby then
+		visit(lobby)
+	end
 end
 
 local function pointerOverInteractiveGui(position: Vector2?): boolean
@@ -62826,8 +63322,8 @@ local function updateMouseLook()
 	-- Lobby retains its free-cursor menu behavior.  Playing is handled by
 	-- InputChanged below; polling absolute coordinates there
 	-- would fight the locked pointer and could apply a delta twice.
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	if state ~= "Lobby" then
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if isFirstPersonArea(root) then
 		return
 	end
 	local location = UserInputService:GetMouseLocation()
@@ -62872,20 +63368,24 @@ UserInputService.InputChanged:Connect(function(input: InputObject)
 	end
 end)
 
-local function updateCamera(_deltaTime: number)
+local function updateCamera(deltaTime: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local head = character and character:FindFirstChild("Head") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid") :: Humanoid?
 	local camera = Workspace.CurrentCamera
 	if not root or not camera then
 		return
 	end
-	if character and os.clock() - lastHeadHideCheck >= 0.25 then
-		lastHeadHideCheck = os.clock()
-		setFirstPersonHeadHidden(character, true)
-	end
+	local firstPersonArea = isFirstPersonArea(root)
+	-- Reapply local visibility after Roblox's camera/transparency scripts.  The
+	-- function is idempotent and also picks up newly cloned accessories/tools.
+	setFirstPersonHeadHidden(character, firstPersonArea)
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = settings.FieldOfView
+	pcall(function()
+		camera.CameraSubject = humanoid
+		camera.HeadLocked = true
+	end)
 	if os.clock() < scareCameraUntil and scareCameraAnchor and scareCameraTarget
 		and scareCameraAnchor.Parent and scareCameraTarget.Parent then
 		local scareFrame = CFrame.lookAt(scareCameraAnchor.Position, scareCameraTarget.Position)
@@ -62893,32 +63393,71 @@ local function updateCamera(_deltaTime: number)
 		camera.Focus = scareFrame
 		return
 	end
-	local lookRotation = CFrame.Angles(pitch, yaw, 0)
-	-- The camera and the server-driven Neck use the same yaw/pitch.  Keep the
-	-- eye at the head instead of pushing it through the face along LookVector;
-	-- the local head/hair hiding prevents the near plane from showing the avatar.
-	local desiredEye: Vector3
-	if head then
-		local eyeHeight = crawling and 0.1 or crouching and 0.2 or 0.25
-		desiredEye = head.Position + Vector3.new(0, eyeHeight, 0)
+	local dt = math.max(0.001, deltaTime or 0.016)
+	if not firstPersonArea then
+		-- Map_Lobby and the ending use a classic orbit view with a free cursor.
+		-- Gameplay menus keep the current first-person view but release input.
+		crawlCameraBlend = math.max(0, crawlCameraBlend - dt * 6)
+		local orbitRotation = CFrame.Angles(math.clamp(pitch, -0.65, 0.65), yaw, 0)
+		local orbitOffset = orbitRotation * Vector3.new(0, 0, 8)
+		local desiredEye = root.Position + Vector3.new(0, 2, 0) + orbitOffset
+		cameraEye = desiredEye
+		local focus = CFrame.new(root.Position + Vector3.new(0, 1, 0))
+		camera.CFrame = CFrame.lookAt(desiredEye, focus.Position)
+		camera.Focus = focus
+		if humanoid then
+			humanoid.CameraOffset = Vector3.zero
+		end
+		return
+	end
+	local targetBlend = crawling and 1 or crouching and 0.45 or 0
+	local blendSpeed = targetBlend > crawlCameraBlend and 9 or 6
+	local alpha = 1 - math.exp(-dt * blendSpeed)
+	crawlCameraBlend += (targetBlend - crawlCameraBlend) * alpha
+	if math.abs(targetBlend - crawlCameraBlend) < 0.001 then
+		crawlCameraBlend = targetBlend
+	end
+	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	if crawling then
+		crawlPhase += dt * (moving and 7 or 2)
 	else
-		local eyeHeight = crawling and 0.65 or crouching and 1.15 or 1.65
-		desiredEye = root.Position + Vector3.new(0, eyeHeight, 0)
+		crawlPhase = 0
+	end
+	-- Interpolate in root/yaw space so looking up or down never turns the
+	-- vertical crawl offset into a sideways displacement.
+	local offset = Vector3.new(
+		STAND_CAMERA_OFFSET.X + (CRAWL_CAMERA_OFFSET.X - STAND_CAMERA_OFFSET.X) * crawlCameraBlend,
+		STAND_CAMERA_OFFSET.Y + (CRAWL_CAMERA_OFFSET.Y - STAND_CAMERA_OFFSET.Y) * crawlCameraBlend,
+		STAND_CAMERA_OFFSET.Z + (CRAWL_CAMERA_OFFSET.Z - STAND_CAMERA_OFFSET.Z) * crawlCameraBlend
+	)
+	local eyeOffset = Vector3.new(0, 1.65, 0) + offset
+	local eyeFrame = CFrame.new(root.Position) * CFrame.Angles(0, yaw, 0) * CFrame.new(eyeOffset)
+	local desiredEye = eyeFrame.Position
+	if crawling and crawlCameraBlend > 0.01 then
+		-- Only a few hundredths of a stud: enough to sell the crawl cycle without
+		-- putting feet or the avatar's torso into the near plane.
+		local bobAmount = moving and 1 or 0.25
+		desiredEye += Vector3.new(0, math.sin(crawlPhase * 2) * 0.025 * crawlCameraBlend * bobAmount, 0)
 	end
 	cameraEye = desiredEye
+	if humanoid then
+		-- Keep the native fallback in sync as well; Server.lua remains the
+		-- authority for the replicated character state.
+		pcall(function()
+			humanoid.CameraOffset = offset
+		end)
+	end
+	local lookRotation = CFrame.Angles(pitch, yaw, 0)
 	local shake = os.clock() < scareUntil and settings.CameraShake * 0.06 or 0
 	local shakeRotation = CFrame.Angles(
 		math.sin(os.clock() * 47) * shake,
 		math.cos(os.clock() * 61) * shake,
 		0
 	)
-	-- Multiply the eye translation by the yaw/pitch rotation directly.  This
-	-- keeps the center reticle aligned with the actual camera forward vector.
 	camera.CFrame = CFrame.new(cameraEye) * lookRotation * shakeRotation
 	camera.Focus = camera.CFrame
 	-- Body yaw is applied by Server.lua from the validated movement intent.
-	-- A LocalScript must never rewrite HumanoidRootPart: doing so would bypass
-	-- server collision and let a client teleport or rotate through geometry.
+	-- A LocalScript never rewrites HumanoidRootPart.
 end
 
 local function setBarFill(bar: Instance?, value: number)
@@ -63275,7 +63814,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 	if input.KeyCode == Enum.KeyCode.C then
 		toggleCrawl()
 	elseif input.KeyCode == Enum.KeyCode.LeftControl then
-		setCrouching(true)
+		setCrawlHeld(true)
 	elseif input.KeyCode == Enum.KeyCode.F then
 		toggleFlashlight()
 	elseif input.KeyCode == Enum.KeyCode.M then
@@ -63301,7 +63840,7 @@ UserInputService.InputEnded:Connect(function(input: InputObject)
 		lastTouchPosition = nil
 	end
 	if input.KeyCode == Enum.KeyCode.LeftControl then
-		setCrouching(false)
+		setCrawlHeld(false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
 		sprinting = false
 		sprintIntent = false
@@ -63338,6 +63877,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			startMatchAudio()
 			clearTransientVisuals()
 			crawlIntent = false
+			crawlHeld = false
 			crouchIntent = false
 			sprintIntent = false
 			mapOpen = false
@@ -63402,6 +63942,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			stopAllSounds()
 			clearTransientVisuals()
 			crawlIntent = false
+			crawlHeld = false
 			crouchIntent = false
 			sprintIntent = false
 			mapOpen = false
@@ -63424,6 +63965,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			clearTransientVisuals()
 			playSound("Amb_LobbyRadioStatic", nil)
 			crawlIntent = false
+			crawlHeld = false
 			crouchIntent = false
 			sprintIntent = false
 			mapOpen = false
@@ -63534,13 +64076,16 @@ end)
 RunService.RenderStepped:Connect(function(deltaTime: number)
 	-- PlayerModule's camera controller runs at RenderPriority.Camera.  Update
 	-- after it so its per-frame CFrame/MouseBehavior writes cannot undo the
-	-- custom first-person camera or the locked FPS pointer.
+	-- custom first-person camera or the locked FPS pointer.  Refresh Modal
+	-- flags first so closing a menu cannot leave a one-frame stale pointer lock.
+	auditModalButtons()
 	setMouseMode()
 	updateMouseLook()
 	updateCamera(deltaTime)
 end, Enum.RenderPriority.Last.Value)
 
 RunService.Heartbeat:Connect(function(deltaTime: number)
+	auditModalButtons()
 	setMouseMode()
 	updateHUD(deltaTime)
 	sendMovement(false)
@@ -63564,7 +64109,11 @@ ui = ClientUI.Create({
 	end,
 })
 ensureUnequipButton()
+-- The authored HUD owns the gameplay reticle and its visibility setting.
+-- CoreGuiType has no Crosshair item, so do not issue a nonexistent CoreGUI
+-- request or disable unrelated core interface elements here.
 ensureCenterReticle()
+auditModalButtons()
 
 local ok, initialSettings, hasSaved = pcall(function()
 	return settingsGet:InvokeServer()
@@ -63647,21 +64196,21 @@ print("[TunnelRats] Client controller initialized")
 			</Properties>
 		</Item>
 	</Item>
-	<Item class="Players" referent="RBX00000000000000000000000000001236">
+	<Item class="Players" referent="RBX00000000000000000000000000001237">
 		<Properties>
 			<string name="Name">Players</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
 	</Item>
-	<Item class="ScriptContext" referent="RBX00000000000000000000000000001237">
+	<Item class="ScriptContext" referent="RBX00000000000000000000000000001238">
 		<Properties>
 			<string name="Name">ScriptContext</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
 	</Item>
-	<Item class="Teams" referent="RBX00000000000000000000000000001238">
+	<Item class="Teams" referent="RBX00000000000000000000000000001239">
 		<Properties>
 			<string name="Name">Teams</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
