@@ -46488,6 +46488,13 @@ local TRANSLATIONS: { [string]: { string } } = {
 	readyStatus = { "READY", "ГОТОВ", "LISTO", "PRÊT", "BEREIT", "PRONTO" },
 	notReadyStatus = { "NOT READY", "НЕ ГОТОВ", "NO LISTO", "PAS PRÊT", "NICHT BEREIT", "NÃO PRONTO" },
 	documentsRequired = { "Find the intelligence documents first.", "Сначала найдите разведданные.", "Primero encuentra los documentos de inteligencia.", "Trouvez d'abord les documents de renseignement.", "Finde zuerst die Aufklärungsdokumente.", "Encontre primeiro os documentos de inteligência." },
+	rescueRequired = { "Bring a living teammate into the pit first.", "Сначала приведите живого напарника к яме.", "Trae primero a un compañero vivo a la fosa.", "Amenez d'abord un coéquipier vivant près de la fosse.", "Bringe zuerst einen lebenden Kameraden zur Grube.", "Traga primeiro um companheiro vivo para a cova." },
+	teamRequired = { "Every living teammate must board the helicopter.", "Все живые напарники должны сесть в вертолёт.", "Todos los compañeros vivos deben subir al helicóptero.", "Tous les coéquipiers vivants doivent monter dans l’hélicoptère.", "Alle lebenden Kameraden müssen in den Hubschrauber.", "Todos os companheiros vivos devem embarcar no helicóptero." },
+	teammatesRequired = { "A living teammate must remain below to leave immediately.", "Для немедленного отлёта живой напарник должен остаться внизу.", "Debe quedar un compañero vivo abajo para irte inmediatamente.", "Un coéquipier vivant doit rester en bas pour partir immédiatement.", "Ein lebender Kamerad muss unten bleiben, um sofort abzufliegen.", "Um sair imediatamente, um companheiro vivo deve ficar embaixo." },
+	flashlightStun = { "The monster is stunned by your light.", "Свет фонаря оглушил монстра.", "Tu luz aturde al monstruo.", "Votre lumière étourdit le monstre.", "Dein Licht betäubt das Monster.", "Sua luz atordoa o monstro." },
+	monsterBanished = { "The monster has vanished.", "Монстр исчез.", "El monstruo ha desaparecido.", "Le monstre a disparu.", "Das Monster ist verschwunden.", "O monstro desapareceu." },
+	secretDoorBroken = { "The rotten planks give way.", "Гнилые доски поддались.", "Las tablas podridas ceden.", "Les planches pourries cèdent.", "Die faulen Bretter geben nach.", "As tábuas podres cedem." },
+	teammateRescued = { "Teammate rescued.", "Напарник спасён.", "Compañero rescatado.", "Coéquipier secouru.", "Kamerad gerettet.", "Companheiro resgatado." },
 	medicRequired = { "Only the medic can heal.", "Только санитар может лечить.", "Solo el médico puede curar.", "Seul le médecin peut soigner.", "Nur der Sanitäter kann heilen.", "Somente o médico pode curar." },
 	emptyWeapon = { "The pistol is empty.", "Пистолет пуст.", "La pistola está vacía.", "Le pistolet est vide.", "Die Pistole ist leer.", "A pistola está vazia." },
 	notesRequired = { "Three ritual notes are required.", "Нужны три записки ритуала.", "Se necesitan tres notas del ritual.", "Trois notes du rituel sont nécessaires.", "Drei Ritualnotizen sind erforderlich.", "São necessárias três notas do ritual." },
@@ -46686,6 +46693,8 @@ local PROMPT_TRANSLATIONS: { [string]: { string } } = {
 	takeMedkit = { "Take medkit", "Взять аптечку", "Tomar botiquín", "Prendre la trousse", "Erste-Hilfe-Kasten nehmen", "Pegar kit médico" },
 	medkitObject = { "Field medkit", "Полевая аптечка", "Botiquín de campaña", "Trousse de premiers soins", "Feld-Erste-Hilfe-Kasten", "Kit médico de campanha" },
 	defuse = { "Defuse", "Обезвредить", "Desactivar", "Désactiver", "Entschärfen", "Desativar" },
+	breakPlanks = { "Break rotten planks", "Сломать гнилые доски", "Romper tablas podridas", "Briser les planches pourries", "Faule Bretter einreißen", "Quebrar tábuas podres" },
+	planksObject = { "Rotten planks", "Гнилые доски", "Tablas podridas", "Planches pourries", "Faule Bretter", "Tábuas podres" },
 	tripwireObject = { "Tripwire grenade", "Растяжка с гранатой", "Granada de tripwire", "Grenade à fil de fer", "Stolperdraht-Granate", "Granada de arame" },
 	rescue = { "Rescue teammate", "Вытащить напарника", "Rescatar compañero", "Secourir un coéquipier", "Kameraden retten", "Resgatar companheiro" },
 	punjiObject = { "Punji pit", "Яма Пунджи", "Fosa Punji", "Fosse Punji", "Punji-Graben", "Fossa Punji" },
@@ -46935,7 +46944,12 @@ function Character.GetEnvironment(root: BasePart?): (boolean, boolean, BasePart?
 	if root == nil then
 		return false, false, nil
 	end
-	local point = root.Position + Vector3.new(0, 1, 0)
+	-- Oxygen is determined by the head, not by the feet.  This matters at the
+	-- waterline and in the low air pocket, where root and head are on opposite
+	-- sides of SurfaceY.
+	local character = root:FindFirstAncestorOfClass("Model")
+	local head = character and character:FindFirstChild("Head", true)
+	local point = head and head:IsA("BasePart") and head.Position or (root.Position + Vector3.new(0, 1, 0))
 	local underwater = false
 	local airPocket = false
 	local water: BasePart? = nil
@@ -47583,6 +47597,24 @@ function ClientUI.Create(context: any): any
 		local ending = playerGui:FindFirstChild("EndingScreenUI")
 		if ending then
 			ending.Enabled = false
+		end
+	end
+
+	function api.ShowLobbyCountdown(value: number?)
+		if not lobbyGui then
+			return
+		end
+		if type(value) ~= "number" or value <= 0 then
+			if lastLobbyEntries then
+				api.SetLobby(lastLobbyEntries)
+			end
+			return
+		end
+		lobbyGui.Enabled = true
+		local statusLabel = lobbyGui:FindFirstChild("StatusLabel", true)
+		if statusLabel and statusLabel:IsA("TextLabel") then
+			statusLabel:SetAttribute("TunnelRatsDynamic", true)
+			statusLabel.Text = tostring(math.ceil(value)) .. " ..."
 		end
 	end
 
@@ -49203,6 +49235,10 @@ local PathfindingService = game:GetService("PathfindingService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
+local configOk, configModule = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("GameConfig"))
+end)
+local GameConfig: any = configOk and type(configModule) == "table" and configModule or {}
 local Game = {}
 
 local gameEvent: RemoteEvent
@@ -49230,6 +49266,7 @@ local helicopterHiddenPivot: CFrame? = nil
 local falseExitPending = false
 local pickupHomes: { [Model]: CFrame } = {}
 local pickupCollision: { [Model]: { [BasePart]: boolean } } = {}
+local lootInstances: { [BasePart]: Model } = {}
 local trapLidHomes: { [BasePart]: CFrame } = {}
 local cursedHeart: Model? = nil
 local cursedHeartHome: CFrame? = nil
@@ -49239,11 +49276,26 @@ local escapeDoorCollision: { [BasePart]: boolean } = {}
 local promptEnabled: { [ProximityPrompt]: boolean } = {}
 local scareEnabled: { [BasePart]: boolean } = {}
 local noteReadStates: { [Model]: { Read: any } } = {}
+local damageZoneCooldown: { [string]: number } = {}
+local damageZoneConnected: { [BasePart]: boolean } = {}
+local trapLidCollision: { [BasePart]: boolean } = {}
+local secretDoorStates: { [BasePart]: { CanCollide: boolean, CanQuery: boolean, Transparency: number } } = {}
+local blastStates: { [BasePart]: number } = {}
+local enemyNoise: { [number]: { Position: Vector3, Time: number, Radius: number } } = {}
+local rareMonsterClock = 0
+local patrolWaypoints: { BasePart } = {}
+local patrolWaypointsReady = false
 local lifecycleSerial = 0
 local worldTweens: { [Instance]: any } = {}
 
 local function isPlaying(): boolean
 	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+end
+
+local function configNumber(group: string, key: string, fallback: number): number
+	local values = type(GameConfig) == "table" and GameConfig[group]
+	local value = type(values) == "table" and tonumber(values[key])
+	return value ~= nil and value or fallback
 end
 
 local function ensureFolder(parent: Instance, name: string): Folder
@@ -49303,6 +49355,16 @@ local function captureWorldState()
 		elseif descendant:IsA("BasePart") then
 			if CollectionService:HasTag(descendant, "ScareTrigger") and scareEnabled[descendant] == nil then
 				scareEnabled[descendant] = descendant:GetAttribute("Enabled") ~= false
+			end
+			if descendant:GetAttribute("Breakable") == true and secretDoorStates[descendant] == nil then
+				secretDoorStates[descendant] = {
+					CanCollide = descendant.CanCollide,
+					CanQuery = descendant.CanQuery,
+					Transparency = descendant.Transparency,
+				}
+			end
+			if descendant.Name == "BlastZone" and blastStates[descendant] == nil then
+				blastStates[descendant] = descendant.Transparency
 			end
 			if descendant:GetAttribute("OpensOnC4") == true or descendant.Name:match("^C4EscapeDoor_Plank") then
 				if escapeDoorCollision[descendant] == nil then
@@ -49493,13 +49555,120 @@ local function disablePromptsUnder(model: Model)
 	end
 end
 
+local function findTaggedAncestor(instance: Instance?, tag: string): Instance?
+	local current = instance
+	while current do
+		if CollectionService:HasTag(current, tag) then
+			return current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+local function breakSecretDoor(door: BasePart, player: Player)
+	if not door.Parent or door:GetAttribute("Breakable") ~= true or door:GetAttribute("Broken") == true then
+		return
+	end
+	local hits = (tonumber(door:GetAttribute("Hits")) or 0) + 1
+	door:SetAttribute("Hits", hits)
+	if hits < (tonumber(door:GetAttribute("HitsToBreak")) or 1) then
+		return
+	end
+	door:SetAttribute("Broken", true)
+	door.CanCollide = false
+	door.CanQuery = false
+	door.Transparency = 1
+	local owner = door:FindFirstAncestorOfClass("Model")
+	if owner then
+		owner:SetAttribute("Broken", true)
+	end
+	for _, descendant in ipairs(door:GetDescendants()) do
+		if descendant:IsA("ProximityPrompt") then
+			descendant.Enabled = false
+		end
+	end
+	if gameEvent then
+		gameEvent:FireAllClients("SecretDoorBroken", door.Name, player.UserId)
+	end
+end
+
+local function setRescuePrompt(model: Model?, enabled: boolean)
+	if not model then
+		return
+	end
+	local anchor = model:FindFirstChild("RescueAnchor", true)
+	if not anchor then
+		return
+	end
+	for _, descendant in ipairs(anchor:GetDescendants()) do
+		if descendant:IsA("ProximityPrompt") then
+			descendant.Enabled = enabled
+			descendant.HoldDuration = 2
+		end
+	end
+	if not enabled then
+		-- A rescued pit is no longer a rescue objective.
+		model:SetAttribute("RescueAvailable", false)
+	end
+end
+
+local function pitVictim(model: Model, rescuer: Player): (Player?, BasePart?, Humanoid?)
+	local zone = model:FindFirstChild("DamageZone", true)
+	if not zone or not zone:IsA("BasePart") then
+		return nil, nil, nil
+	end
+	local radius = math.max(zone.Size.X, zone.Size.Z) * 0.75 + 2
+	for _, player in ipairs(Players:GetPlayers()) do
+		if player ~= rescuer then
+			local root = rootOf(player)
+			local humanoid = humanoidOf(player)
+			if root and humanoid and humanoid.Health > 0
+				and (root.Position - zone.Position).Magnitude <= radius
+				and math.abs(root.Position.Y - zone.Position.Y) <= zone.Size.Y + 4 then
+				return player, root, humanoid
+			end
+		end
+	end
+	return nil, nil, nil
+end
+
+local function damageZoneTouch(zone: BasePart, hit: BasePart)
+	if not isPlaying() then
+		return
+	end
+	local model = zone:FindFirstAncestorOfClass("Model")
+	if not model or model:GetAttribute("TrapType") ~= "PunjiPit" or model:GetAttribute("Armed") ~= false then
+		return
+	end
+	if zone.Parent == nil then
+		return
+	end
+	local player = playerFromHit(hit)
+	if not player then
+		return
+	end
+	local key = zone.Name .. ":" .. player.UserId
+	local now = os.clock()
+	if now - (damageZoneCooldown[key] or 0) < 1 then
+		return
+	end
+	damageZoneCooldown[key] = now
+	local amount = tonumber(zone:GetAttribute("Damage")) or tonumber(model:GetAttribute("Damage")) or 60
+	damagePlayer(player, amount, "PunjiPit")
+end
+
 local function animateTrapLid(model: Model, opening: boolean)
 	local lid = model:FindFirstChild("Lid", true) or model:FindFirstChild("TrapLid", true) or model:FindFirstChild("HatchLid", true)
 	if lid and lid:IsA("BasePart") then
 		if trapLidHomes[lid] == nil then
 			trapLidHomes[lid] = lid.CFrame
+			trapLidCollision[lid] = lid.CanCollide
 		end
 		local home = trapLidHomes[lid]
+		-- Opening a pit must remove its floor collision.  Merely moving the
+		-- lid upwards leaves an invisible ceiling above the player's head.
+		lid.CanCollide = not opening and trapLidCollision[lid] or false
 		local target = opening and (home + Vector3.new(0, 2.5, 0)) or home
 		local tween = TweenService:Create(lid, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			CFrame = target,
@@ -49564,6 +49733,52 @@ local function proceduralizeMap()
 	end
 	for _, loot in ipairs(CollectionService:GetTagged("LootSpawn")) do
 		loot:SetAttribute("ProceduralChance", rng:NextNumber())
+	end
+end
+
+local LOOT_TEMPLATES = {
+	Ammo = "AmmoBox",
+	Battery = "BatteryPickup",
+	Medkit = "MedkitPickup",
+	OldPaperMap = "OldPaperMap_Pickup",
+}
+
+local function setupLoot()
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local pickups = assets and assets:FindFirstChild("Pickups")
+	if not pickups or not pickups:IsA("Folder") then
+		warn("[TunnelRats] Pickup templates are unavailable; authored loot markers will remain empty")
+		return
+	end
+	for _, marker in ipairs(CollectionService:GetTagged("LootSpawn")) do
+		if marker:IsA("BasePart") and marker.Parent and lootInstances[marker] == nil then
+			local lootType = marker:GetAttribute("LootType")
+			local templateName = type(lootType) == "string" and LOOT_TEMPLATES[lootType] or nil
+			local template = templateName and pickups:FindFirstChild(templateName)
+			local chance = tonumber(marker:GetAttribute("Chance")) or 1
+			local roll = tonumber(marker:GetAttribute("ProceduralChance"))
+			if template and template:IsA("Model") and (roll == nil or roll <= chance) then
+				local pickup = template:Clone() :: Model
+				pickup.Name = template.Name
+				pickup.Parent = marker
+				pickup:SetAttribute("LootSpawn", marker.Name)
+				if pivotModel(pickup, marker.CFrame) then
+					-- The source templates contain a mixture of anchored and
+					-- welded parts.  Anchor the complete clone after pivoting so
+					-- it cannot drift away from its authored spawn marker.
+					for _, descendant in ipairs(pickup:GetDescendants()) do
+						if descendant:IsA("BasePart") then
+							descendant.Anchored = true
+						end
+					end
+					lootInstances[marker] = pickup
+					marker:SetAttribute("LootSpawned", true)
+				else
+					pickup:Destroy()
+					warn("[TunnelRats] Could not place loot from marker " .. marker.Name)
+				end
+			end
+		end
 	end
 end
 
@@ -49659,9 +49874,10 @@ local function spawnEnemyAt(spawn: BasePart, forcedType: string?): Model?
 		model:Destroy()
 		return nil
 	end
-	humanoid.MaxHealth = templateName == "Monster_TunnelHorror" and 240 or 100
+	local monster = templateName == "Monster_TunnelHorror"
+	humanoid.MaxHealth = monster and configNumber("Monster", "Health", 100000) or configNumber("Vietcong", "Health", 100)
 	humanoid.Health = humanoid.MaxHealth
-	humanoid.WalkSpeed = templateName == "Monster_TunnelHorror" and 10 or 7
+	humanoid.WalkSpeed = monster and configNumber("Monster", "ChaseSpeed", 19) or configNumber("Vietcong", "WalkSpeed", 9)
 	humanoid.JumpPower = 0
 	humanoid.AutoJumpEnabled = false
 	model.Parent = ensureFolder(Workspace, "Enemies")
@@ -49674,6 +49890,11 @@ local function spawnEnemyAt(spawn: BasePart, forcedType: string?): Model?
 	model:SetAttribute("EnemyId", enemySerial)
 	table.insert(spawnedEnemies, model)
 	lastEnemyShot[model.Name] = 0
+	model:SetAttribute("StunnedUntil", 0)
+	model:SetAttribute("FlashlightStunCooldown", 0)
+	if gameEvent then
+		gameEvent:FireAllClients("MonsterEvent", monster and "Spawn" or "EnemySpawn", model.Name)
+	end
 	humanoid.Died:Connect(function()
 		if gameEvent then
 			gameEvent:FireAllClients("EnemyDied", model.Name, templateName)
@@ -49690,16 +49911,202 @@ local function spawnEnemyAt(spawn: BasePart, forcedType: string?): Model?
 	return model
 end
 
+local function patrolPoints(): { BasePart }
+	if not patrolWaypointsReady then
+		patrolWaypointsReady = true
+		for _, point in ipairs(CollectionService:GetTagged("PatrolWaypoint")) do
+			if point:IsA("BasePart") then
+				table.insert(patrolWaypoints, point)
+			end
+		end
+	end
+	return patrolWaypoints
+end
+
+local function nextPatrolDestination(model: Model, root: BasePart, spawn: BasePart): Vector3
+	local points = patrolPoints()
+	if #points == 0 then
+		return spawn.Position + Vector3.new(0, 3, 0)
+	end
+	local targetName = model:GetAttribute("PatrolTarget")
+	local target: BasePart? = nil
+	if type(targetName) == "string" then
+		for _, point in ipairs(points) do
+			if point.Name == targetName then
+				target = point
+				break
+			end
+		end
+	end
+	if target and (root.Position - target.Position).Magnitude > 3 then
+		return target.Position + Vector3.new(0, 3, 0)
+	end
+	local nearest: BasePart? = nil
+	local nearestDistance = math.huge
+	for _, point in ipairs(points) do
+		local distance = (root.Position - point.Position).Magnitude
+		if distance < nearestDistance then
+			nearest, nearestDistance = point, distance
+		end
+	end
+	if not nearest then
+		return spawn.Position + Vector3.new(0, 3, 0)
+	end
+	if nearestDistance > 3 and not target then
+		model:SetAttribute("PatrolTarget", nearest.Name)
+		return nearest.Position + Vector3.new(0, 3, 0)
+	end
+	-- Follow the authored waypoint graph instead of walking through walls.
+	local links = tostring(nearest:GetAttribute("Links") or "")
+	local candidates: { BasePart } = {}
+	for nodeName in string.gmatch(links, "[^,]+") do
+		for _, point in ipairs(points) do
+			if point:GetAttribute("Node") == nodeName and point ~= nearest then
+				table.insert(candidates, point)
+			end
+		end
+	end
+	local nextPoint = target
+	if #candidates > 0 then
+		nextPoint = candidates[math.random(#candidates)]
+	elseif #points > 1 then
+		nextPoint = points[math.random(#points)]
+	end
+	if nextPoint then
+		model:SetAttribute("PatrolTarget", nextPoint.Name)
+		return nextPoint.Position + Vector3.new(0, 3, 0)
+	end
+	return nearest.Position + Vector3.new(0, 3, 0)
+end
+
+local function enemyHasLineOfSight(model: Model, root: BasePart, target: Player, targetRoot: BasePart): boolean
+	local origin = root.Position + Vector3.new(0, 2, 0)
+	local destination = targetRoot.Position + Vector3.new(0, 1.5, 0)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { model, target.Character }
+	params.IgnoreWater = true
+	local ok, hit = pcall(function()
+		return Workspace:Raycast(origin, (destination - origin).Unit * (destination - origin).Magnitude, params)
+	end)
+	if not ok or not hit or not hit.Instance then
+		-- The mock and some terrain configurations do not expose a raycast;
+		-- distance/perception still works there, while a real obstruction wins.
+		return not ok or hit == nil
+	end
+	if hit.Instance == targetRoot or hit.Instance:IsDescendantOf(targetRoot) then
+		return true
+	end
+	if target.Character and hit.Instance:IsDescendantOf(target.Character) then
+		return true
+	end
+	return false
+end
+
+local function findEnemyTarget(model: Model, root: BasePart): (Player?, BasePart?, number)
+	local monster = model:GetAttribute("EnemyType") == "Monster_TunnelHorror"
+	local bestPlayer: Player? = nil
+	local bestRoot: BasePart? = nil
+	local bestDistance = math.huge
+	for _, player in ipairs(Players:GetPlayers()) do
+		local targetRoot = rootOf(player)
+		local humanoid = humanoidOf(player)
+		if targetRoot and humanoid and humanoid.Health > 0 then
+			local distance = (targetRoot.Position - root.Position).Magnitude
+			local vision = monster and 42 or configNumber("Vietcong", "VisionRange", 45)
+			if player:GetAttribute("TunnelRatsFlashlightOn") == true then
+				vision += monster and 28 or 10
+			end
+			if distance <= vision and enemyHasLineOfSight(model, root, player, targetRoot) then
+				if distance < bestDistance then
+					bestPlayer, bestRoot, bestDistance = player, targetRoot, distance
+				end
+			end
+		end
+	end
+	return bestPlayer, bestRoot, bestDistance
+end
+
+local function findNoiseDestination(root: BasePart, monster: boolean): Vector3?
+	local now = os.clock()
+	local hearing = monster and 55 or configNumber("Vietcong", "HearingRange", 30)
+	local best: Vector3? = nil
+	local bestDistance = hearing
+	for _userId, noise in pairs(enemyNoise) do
+		if now - noise.Time <= 8 and (noise.Position - root.Position).Magnitude <= math.min(hearing, noise.Radius) then
+			local distance = (noise.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = noise.Position, distance
+			end
+		end
+	end
+	return best
+end
+
+local function livingMonster(): boolean
+	for _, model in ipairs(spawnedEnemies) do
+		if model.Parent and model:GetAttribute("EnemyType") == "Monster_TunnelHorror" then
+			local humanoid = model:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function spawnRareMonster()
+	if livingMonster() then
+		return nil
+	end
+	local candidates: { BasePart } = {}
+	for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
+		if spawn:IsA("BasePart") and spawn:GetAttribute("EnemyType") == "Monster_TunnelHorror"
+			and spawn:GetAttribute("OnlyAfterC4") ~= true and spawn:GetAttribute("Active") ~= false then
+			table.insert(candidates, spawn)
+		end
+	end
+	if #candidates == 0 then
+		return nil
+	end
+	return spawnEnemyAt(candidates[math.random(#candidates)], "Monster_TunnelHorror")
+end
+
 enemyBrain = function(model: Model, humanoid: Humanoid, root: BasePart, spawn: BasePart)
 	local lastPath = 0
 	local destination: Vector3? = nil
 	while model.Parent and humanoid.Health > 0 and isPlaying() do
-		local target, targetRoot, distance = nearestPlayer(root.Position, 70)
+		local now = os.clock()
+		local monster = model:GetAttribute("EnemyType") == "Monster_TunnelHorror"
+		local stunnedUntil = tonumber(model:GetAttribute("StunnedUntil")) or 0
+		if now < stunnedUntil then
+			humanoid.WalkSpeed = 0
+			humanoid:MoveTo(root.Position)
+			task.wait(0.2)
+			continue
+		end
+		humanoid.WalkSpeed = monster and configNumber("Monster", "ChaseSpeed", 19) or configNumber("Vietcong", "WalkSpeed", 9)
+		local target, targetRoot, distance = findEnemyTarget(model, root)
+		if monster and target and targetRoot and target:GetAttribute("TunnelRatsFlashlightOn") == true
+			and distance <= 42 and now >= (tonumber(model:GetAttribute("FlashlightStunCooldown")) or 0)
+			and enemyHasLineOfSight(model, root, target, targetRoot) then
+			local stunTime = configNumber("Monster", "FlashlightStunTime", 2.5)
+			model:SetAttribute("StunnedUntil", now + stunTime)
+			model:SetAttribute("FlashlightStunCooldown", now + stunTime + 4)
+			humanoid.WalkSpeed = 0
+			if gameEvent then
+				gameEvent:FireAllClients("MonsterEvent", "Stunned", target.UserId, model.Name)
+			end
+			task.wait(0.2)
+			continue
+		end
 		if target and targetRoot then
-			local stopDistance = model:GetAttribute("EnemyType") == "Monster_TunnelHorror" and 3 or 10
+			model:SetAttribute("AIState", "Chase")
+			local stopDistance = monster and configNumber("Monster", "KillDistance", 4) or 10
 			if distance > stopDistance then
-				if os.clock() - lastPath > 1.5 then
-					lastPath = os.clock()
+				if now - lastPath > 1.5 or destination == nil then
+					lastPath = now
+					destination = targetRoot.Position
 					local ok, path = pcall(function()
 						if PathfindingService.FindPathAsync ~= nil then
 							return PathfindingService:FindPathAsync(root.Position, targetRoot.Position)
@@ -49712,12 +50119,7 @@ enemyBrain = function(model: Model, humanoid: Humanoid, root: BasePart, spawn: B
 						local waypoints = path:GetWaypoints()
 						if #waypoints > 1 then
 							destination = waypoints[2].Position
-						else
-							destination = targetRoot.Position
 						end
-					else
-						-- A missing navmesh must not freeze the encounter.
-						destination = targetRoot.Position
 					end
 				end
 				if destination then
@@ -49726,16 +50128,21 @@ enemyBrain = function(model: Model, humanoid: Humanoid, root: BasePart, spawn: B
 			else
 				humanoid:MoveTo(root.Position)
 				local key = model.Name
-				local cooldown = model:GetAttribute("EnemyType") == "Monster_TunnelHorror" and 1.1 or 1.8
-				if os.clock() - (lastEnemyShot[key] or 0) >= cooldown then
-					lastEnemyShot[key] = os.clock()
+				local cooldown = monster and 1.1 or configNumber("Vietcong", "FireCooldown", 1.6)
+				if now - (lastEnemyShot[key] or 0) >= cooldown then
+					lastEnemyShot[key] = now
 					enemyShoot(model, root, target, targetRoot)
 				end
 			end
 		else
-			-- Return to the authored spawn when no player is in detection range.
-			if (root.Position - spawn.Position).Magnitude > 5 then
-				humanoid:MoveTo(spawn.Position + Vector3.new(0, 3, 0))
+			local noise = findNoiseDestination(root, monster)
+			if noise then
+				model:SetAttribute("AIState", "Investigate")
+				humanoid:MoveTo(noise)
+			else
+				model:SetAttribute("AIState", "Patrol")
+				destination = nextPatrolDestination(model, root, spawn)
+				humanoid:MoveTo(destination)
 			end
 		end
 		task.wait(0.25)
@@ -49745,7 +50152,21 @@ end
 enemyShoot = function(model: Model, root: BasePart, target: Player, targetRoot: BasePart)
 	local direction = targetRoot.Position - root.Position
 	local distance = direction.Magnitude
-	if distance <= 0 or distance > 45 then
+	if distance <= 0 then
+		return
+	end
+	local monster = model:GetAttribute("EnemyType") == "Monster_TunnelHorror"
+	if monster then
+		if distance > configNumber("Monster", "KillDistance", 4) + 1 then
+			return
+		end
+		damagePlayer(target, 22, "Monster")
+		if gameEvent then
+			gameEvent:FireAllClients("MonsterEvent", "Attack", target.UserId, model.Name, root.Position)
+		end
+		return
+	end
+	if distance > 45 then
 		return
 	end
 	local params = RaycastParams.new()
@@ -49753,13 +50174,25 @@ enemyShoot = function(model: Model, root: BasePart, target: Player, targetRoot: 
 	params.FilterDescendantsInstances = { model, target.Character }
 	params.IgnoreWater = true
 	local hit = Workspace:Raycast(root.Position, direction.Unit * distance, params)
-	if hit and hit.Instance ~= targetRoot then
+	if hit and hit.Instance ~= targetRoot and not hit.Instance:IsDescendantOf(targetRoot) then
 		return
 	end
-	local monster = model:GetAttribute("EnemyType") == "Monster_TunnelHorror"
-	damagePlayer(target, monster and 22 or math.random(6, 12), "Enemy")
+	damagePlayer(target, configNumber("Vietcong", "Damage", 25), "Enemy")
 	if gameEvent then
 		gameEvent:FireAllClients("EnemyShot", root.Position, target.UserId)
+	end
+end
+
+local function damagePlayersInRadius(center: Vector3, radius: number, amount: number, source: string)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local root = rootOf(player)
+		if root and (root.Position - center).Magnitude <= radius then
+			-- Keep the close-range hit dangerous without making the explosion
+			-- twice as strong as the authored trap damage.
+			local distance = (root.Position - center).Magnitude
+			local falloff = math.clamp(1 - (distance / math.max(1, radius)) * 0.35, 0.65, 1)
+			damagePlayer(player, amount * falloff, source)
+		end
 	end
 end
 
@@ -49783,32 +50216,48 @@ local function onTrapTouch(trigger: BasePart, hit: BasePart)
 		return
 	end
 	trapCooldown[key] = os.clock()
-	local damage = tonumber(model:GetAttribute("Damage")) or 40
-	damagePlayer(player, damage, "Trap")
+	model:SetAttribute("Triggered", true)
 	local trapType = model:GetAttribute("TrapType") or "Trap"
+	local damage = tonumber(model:GetAttribute("Damage")) or 40
 	if trapType == "Tripwire" then
 		model:SetAttribute("Armed", false)
 		model:SetAttribute("Defused", true)
 		disablePromptsUnder(model)
-		for _, other in ipairs(Players:GetPlayers()) do
-			local root = rootOf(other)
-			if root and (root.Position - trigger.Position).Magnitude <= 8 then
-				damagePlayer(other, 25, "Explosion")
+		local blast = model:FindFirstChild("BlastZone", true)
+		local radius = tonumber(model:GetAttribute("BlastRadius"))
+			or (blast and tonumber(blast:GetAttribute("Radius"))) or 10
+		local blastDamage = blast and tonumber(blast:GetAttribute("Damage")) or damage
+		damagePlayersInRadius(trigger.Position, radius, blastDamage, "Explosion")
+		if blast and blast:IsA("BasePart") then
+			-- A short visible flash makes the server-authored area effect
+			-- readable even when the template's audio IDs are empty.
+			if blastStates[blast] == nil then
+				blastStates[blast] = blast.Transparency
 			end
+			blast.Transparency = 0
+			local tween = TweenService:Create(blast, TweenInfo.new(0.45), { Transparency = 0.85 })
+			playWorldTween(blast, tween)
 		end
+	elseif trapType == "PunjiPit" then
+		-- The TouchTrigger opens the pit; DamageZone, rather than this
+		-- trigger, applies the falling/bleeding damage.
+		model:SetAttribute("Armed", false)
+		model:SetAttribute("RescueAvailable", true)
+		animateTrapLid(model, true)
+		setRescuePrompt(model, true)
 	elseif trapType == "SpiderHole" then
+		damagePlayer(player, damage, "Trap")
 		model:SetAttribute("Armed", false)
 		animateTrapLid(model, true)
 		local ambush = model:FindFirstChild("AmbushSpawn", true)
 		if ambush and ambush:IsA("BasePart") then
 			spawnEnemyAt(ambush, "NPC_Vietcong")
 		end
-	elseif trapType == "PunjiPit" then
-		model:SetAttribute("Armed", false)
-		animateTrapLid(model, true)
+	else
+		damagePlayer(player, damage, "Trap")
 	end
 	if gameEvent then
-		gameEvent:FireAllClients("TrapTriggered", model.Name, player.UserId)
+		gameEvent:FireAllClients("TrapTriggered", model.Name, player.UserId, trapType, trigger.Position)
 	end
 end
 
@@ -49816,9 +50265,23 @@ local function setupTraps()
 	ensureTraps()
 	for _, trigger in ipairs(CollectionService:GetTagged("TrapTrigger")) do
 		if trigger:IsA("BasePart") and not trigger:GetAttribute("TunnelRatsTrapConnected") then
+			-- CanQuery controls queries/raycasts, not Touched.  Keep the
+			-- authored CanQuery=false value and explicitly enable touch so
+			-- trigger zones work even if a template exports CanTouch=false.
+			trigger.CanTouch = true
 			trigger:SetAttribute("TunnelRatsTrapConnected", true)
 			trigger.Touched:Connect(function(hit)
 				onTrapTouch(trigger, hit)
+			end)
+		end
+	end
+	for _, zone in ipairs(CollectionService:GetTagged("DamageZone")) do
+		if zone:IsA("BasePart") and not damageZoneConnected[zone] then
+			damageZoneConnected[zone] = true
+			zone.CanTouch = true
+			zone.CanCollide = false
+			zone.Touched:Connect(function(hit)
+				damageZoneTouch(zone, hit)
 			end)
 		end
 	end
@@ -49834,6 +50297,10 @@ local function triggerScare(trigger: BasePart, player: Player)
 		if oxygen > oxygenThreshold then
 			return
 		end
+	end
+	local chance = tonumber(trigger:GetAttribute("Chance")) or 1
+	if chance < 1 and math.random() > chance then
+		return
 	end
 	local key = trigger.Name .. ":" .. player.UserId
 	local cooldown = tonumber(trigger:GetAttribute("Cooldown")) or 0
@@ -49858,21 +50325,29 @@ local function triggerScare(trigger: BasePart, player: Player)
 		gameEvent:FireClient(player, "Scare", id, soundName, scareType)
 	end
 	if id == 1 then
-		local spawn = Workspace:FindFirstChild("Monster_Spawn_Torture", true)
-		if spawn and spawn:IsA("BasePart") then
-			spawnEnemyAt(spawn, "Monster_TunnelHorror")
+		if not livingMonster() then
+			local spawn = Workspace:FindFirstChild("Monster_Spawn_Torture", true)
+			if spawn and spawn:IsA("BasePart") then
+				spawnEnemyAt(spawn, "Monster_TunnelHorror")
+			end
+		elseif gameEvent then
+			gameEvent:FireAllClients("MonsterEvent", "Attack", player.UserId, "Monster_TunnelHorror", rootOf(player) and rootOf(player).Position or Vector3.zero)
 		end
 	elseif id == 3 then
 		local spawn = Workspace:FindFirstChild("Scare3_AmbushSpawn", true)
 		if spawn and spawn:IsA("BasePart") then
 			spawnEnemyAt(spawn, "NPC_Vietcong")
 		end
+	elseif id == 5 and gameEvent then
+		local duration = tonumber(trigger:GetAttribute("FlickerDuration")) or 3.5
+		gameEvent:FireAllClients("LightsFlicker", duration)
 	end
 end
 
 local function setupScares()
 	for _, trigger in ipairs(CollectionService:GetTagged("ScareTrigger")) do
 		if trigger:IsA("BasePart") and not trigger:GetAttribute("TunnelRatsScareConnected") then
+			trigger.CanTouch = true
 			trigger:SetAttribute("TunnelRatsScareConnected", true)
 			trigger.Touched:Connect(function(hit)
 				local player = playerFromHit(hit)
@@ -49913,6 +50388,9 @@ local function finishEnding(player: Player, endingId: number)
 	elseif endingId == 4 then
 		survivors = 1
 	end
+	if endingId == 2 and Workspace:GetAttribute("TunnelRatsEndingOutcome") == "Collapsed" then
+		survivors = 0
+	end
 	local startedAt = tonumber(Workspace:GetAttribute("TunnelRatsMatchStartedAt")) or os.clock()
 	local elapsed = os.clock() - startedAt
 	Workspace:SetAttribute("TunnelRatsLastSurvivors", survivors)
@@ -49930,6 +50408,44 @@ local function finishEnding(player: Player, endingId: number)
 	end
 end
 
+local function teamHas(player: Player, key: string): boolean
+	return player:GetAttribute(key) == true or Workspace:GetAttribute("TunnelRatsTeam_" .. key) == true
+end
+
+local function livingTeammatesBelow(player: Player): number
+	local count = 0
+	for _, teammate in ipairs(Players:GetPlayers()) do
+		if teammate ~= player then
+			local root = rootOf(teammate)
+			local humanoid = humanoidOf(teammate)
+			if root and humanoid and humanoid.Health > 0 and root.Position.Y < 0 then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+local function playerInsideZone(player: Player, zone: BasePart): boolean
+	local root = rootOf(player)
+	if not root then
+		return false
+	end
+	local radius = math.max(zone.Size.X, zone.Size.Z) * 0.75 + 2
+	return (root.Position - zone.Position).Magnitude <= radius
+		and math.abs(root.Position.Y - zone.Position.Y) <= zone.Size.Y + 3
+end
+
+local function allLivingPlayersInZone(zone: BasePart): boolean
+	for _, player in ipairs(Players:GetPlayers()) do
+		local humanoid = humanoidOf(player)
+		if humanoid and humanoid.Health > 0 and not playerInsideZone(player, zone) then
+			return false
+		end
+	end
+	return true
+end
+
 local function attemptEnding(player: Player, endingId: number)
 	if not isPlaying() then
 		return
@@ -49939,8 +50455,12 @@ local function attemptEnding(player: Player, endingId: number)
 		return
 	end
 	if endingId == 1 then
-		if not player:GetAttribute("Intel_Documents") and not player:GetAttribute("Documents") then
+		if not teamHas(player, "Intel_Documents") and not teamHas(player, "Documents") then
 			gameEvent:FireClient(player, "Message", "documentsRequired")
+			return
+		end
+		if not teamHas(player, "ExtractionCalled") then
+			gameEvent:FireClient(player, "Message", "extractionRequired")
 			return
 		end
 		if not helicopterArrived then
@@ -49957,6 +50477,20 @@ local function triggerFalseExit(player: Player)
 	end
 	falseExitPending = true
 	local scheduledLifecycle = lifecycleSerial
+	local clearing = Workspace:FindFirstChild("AmbushClearing", true)
+	local floodlight = clearing and clearing:FindFirstChild("AmbushFloodlight", true)
+	if floodlight then
+		for _, descendant in ipairs(floodlight:GetDescendants()) do
+			if descendant:IsA("Light") then
+				descendant.Enabled = true
+			end
+		end
+	end
+	local ambushZone = clearing and clearing:FindFirstChild("Ending5_AmbushZone", true)
+	local root = rootOf(player)
+	if ambushZone and ambushZone:IsA("BasePart") and root then
+		root.CFrame = ambushZone.CFrame * CFrame.new(0, 3, 0)
+	end
 	if gameEvent then
 		gameEvent:FireAllClients("Ending5Ambush")
 	end
@@ -49979,12 +50513,17 @@ end
 local function setupExits()
 	for _, trigger in ipairs(CollectionService:GetTagged("ExitTrigger")) do
 		if trigger:IsA("BasePart") and not trigger:GetAttribute("TunnelRatsExitConnected") then
+			trigger.CanTouch = true
 			trigger:SetAttribute("TunnelRatsExitConnected", true)
 			trigger.Touched:Connect(function(hit)
 				local player = playerFromHit(hit)
 				if player then
 					if trigger:GetAttribute("ExitType") == "False" then
 						triggerFalseExit(player)
+					elseif c4Deadline > 0 and teamHas(player, "C4Planted") then
+						Workspace:SetAttribute("TunnelRatsC4Escaped", true)
+						Workspace:SetAttribute("TunnelRatsEndingOutcome", "Escaped")
+						finishEnding(player, 2)
 					else
 						attemptEnding(player, 1)
 					end
@@ -49994,10 +50533,15 @@ local function setupExits()
 	end
 	for _, trigger in ipairs(CollectionService:GetTagged("HeliBoardZone")) do
 		if trigger:IsA("BasePart") and not trigger:GetAttribute("TunnelRatsBoardConnected") then
+			trigger.CanTouch = true
 			trigger:SetAttribute("TunnelRatsBoardConnected", true)
 			trigger.Touched:Connect(function(hit)
 				local player = playerFromHit(hit)
 				if player and helicopterArrived then
+					if not allLivingPlayersInZone(trigger) then
+						gameEvent:FireClient(player, "Message", "teamRequired")
+						return
+					end
 					attemptEnding(player, 1)
 				end
 			end)
@@ -50129,19 +50673,54 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 		end
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 50)
 		consumeInteraction(prompt, model, true)
+	elseif key == "breakPlanks" then
+		local door = prompt.Parent
+		if door and door:IsA("BasePart") then
+			breakSecretDoor(door, player)
+		end
 	elseif key == "defuse" and model then
 		model:SetAttribute("Armed", false)
 		model:SetAttribute("Defused", true)
 		disablePromptsUnder(model)
 	elseif key == "rescue" then
-		for _, other in ipairs(Players:GetPlayers()) do
-			local otherRoot = rootOf(other)
-			local root = rootOf(player)
-			local humanoid = humanoidOf(other)
+		local pit = model and model:GetAttribute("TrapType") == "PunjiPit" and model or nil
+		if pit then
+			if pit:GetAttribute("RescueAvailable") ~= true then
+				return
+			end
+			local victim, victimRoot, victimHumanoid = pitVictim(pit, player)
+			if not victim or not victimRoot or not victimHumanoid then
+				if gameEvent then
+					gameEvent:FireClient(player, "Message", "rescueRequired")
+				end
+				return
+			end
+			victimHumanoid.Health = math.min(victimHumanoid.MaxHealth, math.max(victimHumanoid.Health, 50))
+			local anchor = pit:FindFirstChild("RescueAnchor", true)
+			if anchor and anchor:IsA("BasePart") then
+				victimRoot.CFrame = anchor.CFrame * CFrame.new(0, 2, 0)
+			end
+			pit:SetAttribute("RescueAvailable", false)
+			setRescuePrompt(pit, false)
+			animateTrapLid(pit, false)
+			if gameEvent then
+				gameEvent:FireClient(victim, "Healed", victimHumanoid.Health)
+				gameEvent:FireAllClients("Rescued", pit.Name, victim.UserId, player.UserId)
+			end
+		else
+			-- Keep the original teammate-rescue interaction for any other
+			-- authored rescue prompt, while pit prompts use the rules above.
+			for _, other in ipairs(Players:GetPlayers()) do
+				local otherRoot = rootOf(other)
+				local root = rootOf(player)
+				local humanoid = humanoidOf(other)
 				if otherRoot and root and humanoid and (otherRoot.Position - root.Position).Magnitude <= 12 and humanoid.Health < humanoid.MaxHealth then
 					humanoid.Health = math.min(humanoid.MaxHealth, math.max(humanoid.Health, 50))
-					gameEvent:FireClient(other, "Healed", humanoid.Health)
-				break
+					if gameEvent then
+						gameEvent:FireClient(other, "Healed", humanoid.Health)
+					end
+					break
+				end
 			end
 		end
 	elseif key == "listenRadio" then
@@ -50155,9 +50734,13 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 			return
 		end
 		setTeamAttribute("ExtractionCalled", true)
-		extractionDeadline = os.clock() + 30
+		if model then
+			model:SetAttribute("Called", true)
+		end
+		local helicopterETA = model and tonumber(model:GetAttribute("HelicopterETA")) or 30
+		extractionDeadline = os.clock() + helicopterETA
 		helicopterArrived = false
-		Workspace:SetAttribute("TunnelRatsExtractionRemaining", 30)
+		Workspace:SetAttribute("TunnelRatsExtractionRemaining", helicopterETA)
 		Workspace:SetAttribute("TunnelRatsHelicopterArrived", false)
 		local helicopter = Workspace:FindFirstChild("Helicopter_UH1", true)
 		if helicopter and helicopter:IsA("Model") and helicopterHome then
@@ -50165,10 +50748,14 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 			helicopter:SetAttribute("State", "Incoming")
 		end
 		consumeInteraction(prompt, model, false)
-		gameEvent:FireAllClients("ExtractionCalled", 30)
+		gameEvent:FireAllClients("ExtractionCalled", helicopterETA)
 	elseif key == "leaveImmediately" then
 		if not helicopterArrived then
 			gameEvent:FireClient(player, "Message", "extractionRequired")
+			return
+		end
+		if livingTeammatesBelow(player) == 0 then
+			gameEvent:FireClient(player, "Message", "teammatesRequired")
 			return
 		end
 		finishEnding(player, 4)
@@ -50176,14 +50763,20 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 		if c4Deadline > 0 then
 			return
 		end
-		if not player:GetAttribute("HasC4") and player:GetAttribute("TunnelRatsRole") ~= "Demolitions" then
+		if prompt.Parent == nil or prompt.Parent.Name ~= "Blast_Anchor" then
+			return
+		end
+		if not teamHas(player, "HasC4") then
 			gameEvent:FireClient(player, "Message", "c4Required")
 			return
 		end
+		prompt.Parent:SetAttribute("Planted", true)
 		setTeamAttribute("C4Planted", true)
+		Workspace:SetAttribute("TunnelRatsC4Escaped", false)
 		c4Planter = player
-		c4Deadline = os.clock() + 45
-		Workspace:SetAttribute("TunnelRatsC4Remaining", 45)
+		local c4Timer = tonumber(prompt.Parent:GetAttribute("Timer")) or configNumber("C4", "Timer", 45)
+		c4Deadline = os.clock() + c4Timer
+		Workspace:SetAttribute("TunnelRatsC4Remaining", c4Timer)
 		consumeInteraction(prompt, model, false)
 		setEscapeDoors(true)
 		for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
@@ -50191,7 +50784,7 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 				spawnEnemyAt(spawn)
 			end
 		end
-		gameEvent:FireAllClients("C4Planted", 45)
+		gameEvent:FireAllClients("C4Planted", c4Timer)
 	elseif isModeInteraction then
 		player:SetAttribute("TunnelRatsGameMode", key == "selectPublic" and "Public" or "Friends")
 	end
@@ -50201,6 +50794,19 @@ local function onInteraction(prompt: ProximityPrompt, player: Player)
 end
 
 local function setupInteractions()
+	local door = Workspace:FindFirstChild("SecretDoor_RottenPlanks", true)
+	if door and door:IsA("BasePart") and not door:FindFirstChild("Prompt", true) then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "Prompt"
+		prompt.Enabled = true
+		prompt.ActionText = "Break rotten planks"
+		prompt.ObjectText = "Rotten planks"
+		prompt.HoldDuration = 1.2
+		prompt.MaxActivationDistance = 5
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = door
+		promptEnabled[prompt] = true
+	end
 	for _, descendant in ipairs(Workspace:GetDescendants()) do
 		if descendant:IsA("ProximityPrompt") and not descendant:GetAttribute("TunnelRatsInteractionConnected") then
 			descendant:SetAttribute("TunnelRatsInteractionConnected", true)
@@ -50269,30 +50875,45 @@ function Game.Shoot(player: Player, origin: any, direction: any)
 		return
 	end
 	local now = os.clock()
-	if now - (lastShot[player.UserId] or 0) < 0.35 then
+	if now - (lastShot[player.UserId] or 0) < configNumber("Pistol", "FireCooldown", 0.35) then
 		return
 	end
 	local ammo = tonumber(tool:GetAttribute("Ammo")) or 0
 	if ammo <= 0 then
 		if gameEvent then
 			gameEvent:FireClient(player, "Message", "emptyWeapon")
+			gameEvent:FireClient(player, "WeaponEmpty")
 		end
 		return
 	end
 	lastShot[player.UserId] = now
 	tool:SetAttribute("Ammo", ammo - 1)
 	player:SetAttribute("TunnelRatsAmmo", ammo - 1)
+	-- Gunfire is a noise event for the AI, not just a client visual effect.
+	enemyNoise[player.UserId] = { Position = root.Position, Time = now, Radius = 55 }
 	local unitDirection = direction.Unit
+	local rayOrigin = origin.Position
+	local muzzle = origin:FindFirstChild("MuzzleAttachment", true)
+	if muzzle and muzzle:IsA("Attachment") and muzzle.WorldPosition then
+		rayOrigin = muzzle.WorldPosition
+	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
 	params.IgnoreWater = true
-	local hit = Workspace:Raycast(origin.Position, unitDirection * 200, params)
+	local hit = Workspace:Raycast(rayOrigin, unitDirection * configNumber("Pistol", "Range", 200), params)
 	if hit and hit.Instance then
 		local model = hit.Instance:FindFirstAncestorOfClass("Model")
+		local shootable = findTaggedAncestor(hit.Instance, "Shootable")
 		if model and model:GetAttribute("TunnelRatsEnemy") then
 			local humanoid = model:FindFirstChildOfClass("Humanoid")
-			if humanoid then
+			if model:GetAttribute("EnemyType") == "Monster_TunnelHorror" then
+				-- The monster is a light/darkness encounter, not a normal
+				-- health-bar enemy.  Pistol fire alerts it but cannot kill it.
+				if gameEvent then
+					gameEvent:FireAllClients("MonsterEvent", "Shot", model.Name, player.UserId)
+				end
+			elseif humanoid then
 				local damage = player:GetAttribute("TunnelRatsRole") == "Rifleman" and 55 or 40
 				humanoid:TakeDamage(damage)
 				if gameEvent then
@@ -50305,29 +50926,36 @@ function Game.Shoot(player: Player, origin: any, direction: any)
 				model:SetAttribute("Destroyed", true)
 				disablePromptsUnder(model)
 				pivotModel(model, CFrame.new(0, -1000, 0))
+				for _, enemy in ipairs(spawnedEnemies) do
+					if enemy.Parent and enemy:GetAttribute("EnemyType") == "Monster_TunnelHorror" then
+						enemy:SetAttribute("Destroyed", true)
+						enemy:Destroy()
+					end
+				end
+				if gameEvent then
+					gameEvent:FireAllClients("MonsterEvent", "Banished", model.Name)
+				end
 				finishEnding(player, 3)
 			elseif gameEvent then
 				gameEvent:FireClient(player, "Message", "notesRequired")
 			end
+		elseif shootable and shootable:IsA("BasePart") and shootable:GetAttribute("Breakable") == true then
+			breakSecretDoor(shootable, player)
 		end
 	end
 	if gameEvent then
-		gameEvent:FireAllClients("ShotFired", origin.Position, unitDirection)
+		gameEvent:FireAllClients("ShotFired", rayOrigin, unitDirection)
 	end
 end
 
 local function spawnInitialEnemies()
-	local monsterSpawned = false
 	for _, spawn in ipairs(CollectionService:GetTagged("EnemySpawn")) do
 		if spawn:IsA("BasePart") and not spawn:GetAttribute("OnlyAfterC4")
 			and spawn:GetAttribute("Ambush") ~= true and spawn:GetAttribute("Active") ~= false then
 			local enemyType = spawn:GetAttribute("EnemyType") or "NPC_Vietcong"
-			if enemyType == "Monster_TunnelHorror" then
-				if not monsterSpawned then
-					spawnEnemyAt(spawn, enemyType)
-					monsterSpawned = true
-				end
-			else
+			-- Monster spawns are reserved for scripted scares and the rare
+			-- spawn timer; ordinary Vietcong patrols are present at match start.
+			if enemyType ~= "Monster_TunnelHorror" then
 				spawnEnemyAt(spawn, enemyType)
 			end
 		end
@@ -50350,12 +50978,21 @@ local function updateTimers()
 		return
 	end
 	local now = os.clock()
+	if now - rareMonsterClock >= 60 then
+		rareMonsterClock = now
+		local chance = configNumber("Monster", "SpawnChancePerMinute", 0.18)
+		if #Players:GetPlayers() > 0 and math.random() < chance then
+			spawnRareMonster()
+		end
+	end
 	if c4Deadline > 0 then
 		local remaining = math.max(0, c4Deadline - now)
 		Workspace:SetAttribute("TunnelRatsC4Remaining", remaining)
 		if remaining <= 0 then
 			c4Deadline = 0
 			Workspace:SetAttribute("TunnelRatsC4Remaining", 0)
+			local escaped = Workspace:GetAttribute("TunnelRatsC4Escaped") == true
+			Workspace:SetAttribute("TunnelRatsEndingOutcome", escaped and "Escaped" or "Collapsed")
 			gameEvent:FireAllClients("C4Exploded")
 			local planter = c4Planter
 			c4Planter = nil
@@ -50424,6 +51061,7 @@ function Game.Start(remotes: any)
 	end
 	started = true
 	lifecycleSerial += 1
+	rareMonsterClock = os.clock()
 	Workspace:SetAttribute("TunnelRatsC4Remaining", 0)
 	Workspace:SetAttribute("TunnelRatsExtractionRemaining", 0)
 	Workspace:SetAttribute("TunnelRatsHelicopterArrived", false)
@@ -50438,6 +51076,7 @@ function Game.Start(remotes: any)
 		setupTraps()
 		setupScares()
 		setupExits()
+		setupLoot()
 		setupInteractions()
 		spawnInitialEnemies()
 	end)
@@ -50476,6 +51115,9 @@ function Game.Reset()
 	lastHeal = {}
 	lastEnemyShot = {}
 	trapCooldown = {}
+	damageZoneCooldown = {}
+	enemyNoise = {}
+	rareMonsterClock = 0
 	scareCooldown = {}
 	for model, pivot in pairs(pickupHomes) do
 		if model.Parent then
@@ -50492,10 +51134,23 @@ function Game.Reset()
 	end
 	pickupHomes = {}
 	pickupCollision = {}
+	for marker, pickup in pairs(lootInstances) do
+		if pickup.Parent then
+			pickup:Destroy()
+		end
+		if marker.Parent then
+			marker:SetAttribute("LootSpawned", nil)
+		end
+	end
+	lootInstances = {}
 	for _, model in ipairs(CollectionService:GetTagged("Trap")) do
 		if model:IsA("Model") then
 			model:SetAttribute("Armed", true)
 			model:SetAttribute("Defused", false)
+			model:SetAttribute("Triggered", nil)
+			model:SetAttribute("RescueAvailable", nil)
+			setRescuePrompt(model, false)
+			model:SetAttribute("RescueAvailable", nil)
 		end
 	end
 	for prompt, enabled in pairs(promptEnabled) do
@@ -50525,9 +51180,11 @@ function Game.Reset()
 	for lid, home in pairs(trapLidHomes) do
 		if lid.Parent then
 			lid.CFrame = home
+			lid.CanCollide = trapLidCollision[lid] == true
 		end
 	end
 	trapLidHomes = {}
+	trapLidCollision = {}
 	if cursedHeart and cursedHeart.Parent then
 		if cursedHeartHome then
 			pivotModel(cursedHeart, cursedHeartHome)
@@ -50543,6 +51200,37 @@ function Game.Reset()
 		end
 	end
 	escapeDoorCollision = {}
+	for part, state in pairs(secretDoorStates) do
+		if part.Parent then
+			part.CanCollide = state.CanCollide
+			part.CanQuery = state.CanQuery
+			part.Transparency = state.Transparency
+			part:SetAttribute("Broken", nil)
+			part:SetAttribute("Hits", nil)
+		end
+	end
+	secretDoorStates = {}
+	for part, transparency in pairs(blastStates) do
+		if part.Parent then
+			part.Transparency = transparency
+		end
+	end
+	blastStates = {}
+	for _, descendant in ipairs(Workspace:GetDescendants()) do
+		if descendant.Name == "Blast_Anchor" then
+			descendant:SetAttribute("Planted", false)
+		elseif descendant.Name == "ExtractionRadio" then
+			descendant:SetAttribute("Called", false)
+		elseif descendant.Name == "AmbushFloodlight" then
+			for _, light in ipairs(descendant:GetDescendants()) do
+				if light:IsA("Light") then
+					light.Enabled = false
+				end
+			end
+		end
+	end
+	Workspace:SetAttribute("TunnelRatsC4Escaped", false)
+	Workspace:SetAttribute("TunnelRatsEndingOutcome", nil)
 	local lid = entranceHatch()
 	if lid then
 		lid.CFrame = hatchHome or CFrame.new(31.4, 0.8, 0)
@@ -57453,6 +58141,16 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
 local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
+local configOk, configModule = pcall(function()
+	return require(ReplicatedStorage:WaitForChild("GameConfig"))
+end)
+local GameConfig: any = configOk and type(configModule) == "table" and configModule or {}
+
+local function configNumber(group: string, key: string, fallback: number): number
+	local values = type(GameConfig) == "table" and GameConfig[group]
+	local value = type(values) == "table" and tonumber(values[key])
+	return value ~= nil and value or fallback
+end
 
 local function ensureChild(parent: Instance, name: string, className: string): Instance
 	local existing = parent:FindFirstChild(name)
@@ -57591,7 +58289,7 @@ settingsGet.OnServerInvoke = function(player: Player): (any, boolean)
 	return loadSettings(player)
 end
 
-settingsSave.OnServerEvent = function(player: Player, incoming: any)
+settingsSave.OnServerEvent:Connect(function(player: Player, incoming: any)
 	if type(incoming) ~= "table" then
 		return
 	end
@@ -57609,7 +58307,7 @@ settingsSave.OnServerEvent = function(player: Player, incoming: any)
 	if refreshWorldLobby then
 		refreshWorldLobby()
 	end
-end
+end)
 
 local unlockedEndings: { [number]: { [number]: boolean } } = {}
 local lastRecordedEnding = 0
@@ -57856,7 +58554,7 @@ local function recordEndingProgress()
 	end
 end
 
-badgeRequest.OnServerEvent = function(player: Player, endingId: any)
+badgeRequest.OnServerEvent:Connect(function(player: Player, endingId: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Ending"
 		or Workspace:GetAttribute("TunnelRatsLastEndingPlayer") ~= player.UserId
 		or Workspace:GetAttribute("TunnelRatsLastEnding") ~= endingId
@@ -57875,7 +58573,7 @@ badgeRequest.OnServerEvent = function(player: Player, endingId: any)
 		end)
 	end
 	gameEvent:FireClient(player, "BadgeResult", endingId, awarded, badgeId)
-end
+end)
 
 lobbyGet.OnServerInvoke = function()
 	return lobbySnapshot()
@@ -57957,9 +58655,9 @@ local function newRuntimeState(): any
 		Crawling = false,
 		Crouching = false,
 		Sprinting = false,
-		Stamina = 100,
-		Oxygen = 100,
-		Battery = 100,
+		Stamina = configNumber("Movement", "StaminaMax", 100),
+		Oxygen = configNumber("Oxygen", "Max", 100),
+		Battery = configNumber("Flashlight", "MaxBattery", 100),
 		FlashlightOn = false,
 		DrownDamage = 0,
 		LastOxygenPush = 0,
@@ -58130,17 +58828,26 @@ local function setRole(player: Player, role: string): boolean
 	return true
 end
 
-roleRequest.OnServerEvent = function(player: Player, role: any)
+roleRequest.OnServerEvent:Connect(function(player: Player, role: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
 	if type(role) == "string" then
 		setRole(player, role)
 	end
-end
+end)
 
 local startScheduled = false
 local startGeneration = 0
+local function clearLobbyCountdown()
+	Workspace:SetAttribute("TunnelRatsLobbyCountdown", nil)
+	gameEvent:FireAllClients("LobbyCountdown", 0)
+end
+local function cancelStartCountdown()
+	startScheduled = false
+	startGeneration += 1
+	clearLobbyCountdown()
+end
 local function startGame()
 	if startScheduled then
 		return
@@ -58151,7 +58858,21 @@ local function startGame()
 	startScheduled = true
 	startGeneration += 1
 	local scheduledGeneration = startGeneration
-	task.delay(2, function()
+	local countdown = math.max(1, math.floor(tonumber(GameConfig.LobbyCountdown) or 5))
+	local function publishCountdown(value: number)
+		if scheduledGeneration ~= startGeneration or not startScheduled then
+			return
+		end
+		Workspace:SetAttribute("TunnelRatsLobbyCountdown", value)
+		gameEvent:FireAllClients("LobbyCountdown", value)
+	end
+	publishCountdown(countdown)
+	for elapsed = 1, countdown - 1 do
+		task.delay(elapsed, function()
+			publishCountdown(countdown - elapsed)
+		end)
+	end
+	task.delay(countdown, function()
 		if scheduledGeneration ~= startGeneration or not startScheduled then
 			return
 		end
@@ -58161,20 +58882,21 @@ local function startGame()
 		local minPlayers = startZone and tonumber(startZone:GetAttribute("MinPlayers")) or 1
 		local maxPlayers = startZone and tonumber(startZone:GetAttribute("MaxPlayers")) or 4
 		if #players < minPlayers or #players > maxPlayers then
-			startScheduled = false
+			cancelStartCountdown()
 			return
 		end
 		for _, player in ipairs(players) do
 			if player:GetAttribute("TunnelRatsReady") ~= true then
-				startScheduled = false
+				cancelStartCountdown()
 				return
 			end
 		end
 		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
-			startScheduled = false
+			cancelStartCountdown()
 			return
 		end
-			startScheduled = false
+		startScheduled = false
+		clearLobbyCountdown()
 			for _, key in ipairs({ "Intel_Documents", "Documents", "HasC4", "C4Planted", "ExtractionCalled", "HatchOpen", "HasOldMap", "RitualNotes", "RitualNote_1", "RitualNote_2", "RitualNote_3" }) do
 				Workspace:SetAttribute("TunnelRatsTeam_" .. key, nil)
 			end
@@ -58250,6 +58972,11 @@ local function startGame()
 			warn("[TunnelRats] Gameplay start failed: " .. tostring(startError))
 			return
 		end
+		-- Gameplay creates loot and secret-door prompts at match start.  Refresh
+		-- the shared world text so those new prompts use the host's language.
+		if refreshWorldLobby then
+			refreshWorldLobby()
+		end
 		local surface = Workspace:FindFirstChild("Map_Surface")
 		local spawns = surface and surface:FindFirstChild("SurfaceSpawns")
 		for index, player in ipairs(players) do
@@ -58284,16 +59011,16 @@ local function maybeStart()
 	startGame()
 end
 
-readyRequest.OnServerEvent = function(player: Player, ready: any)
+readyRequest.OnServerEvent:Connect(function(player: Player, ready: any)
 	if type(ready) ~= "boolean" or Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
 	player:SetAttribute("TunnelRatsReady", ready)
 	broadcastLobby()
 	maybeStart()
-end
+end)
 
-modeRequest.OnServerEvent = function(player: Player, mode: any)
+modeRequest.OnServerEvent:Connect(function(player: Player, mode: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Lobby" then
 		return
 	end
@@ -58302,7 +59029,7 @@ modeRequest.OnServerEvent = function(player: Player, mode: any)
 	end
 	player:SetAttribute("TunnelRatsGameMode", mode)
 	broadcastLobby()
-end
+end)
 
 local function resetToLobby()
 	startGeneration += 1
@@ -58310,6 +59037,7 @@ local function resetToLobby()
 	lastRecordedEnding = 0
 	lastEndingPlayer = 0
 	badgeRequests = {}
+	clearLobbyCountdown()
 	Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
 	local ok, gameplay = pcall(function()
 		return require(ServerStorage:WaitForChild("TunnelRatsGameplay"))
@@ -58374,22 +59102,22 @@ local function resetToLobby()
 	broadcastLobby()
 end
 
-returnRequest.OnServerEvent = function(_player: Player)
+returnRequest.OnServerEvent:Connect(function(_player: Player)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Ending"
 		or Workspace:GetAttribute("TunnelRatsLastEnding") == nil then
 		return
 	end
 	resetToLobby()
-end
+end)
 
-healRequest.OnServerEvent = function(player: Player)
+healRequest.OnServerEvent:Connect(function(player: Player)
 	local ok, gameplay = pcall(function()
 		return require(ServerStorage:WaitForChild("TunnelRatsGameplay"))
 	end)
 	if ok and type(gameplay) == "table" and type(gameplay.Heal) == "function" then
 		gameplay.Heal(player)
 	end
-end
+end)
 
 -- Lobby prompts are connected before Gameplay.Start runs.  Gameplay skips
 -- prompts already carrying this marker, avoiding duplicate handlers.
@@ -58426,7 +59154,7 @@ end
 
 -- Client movement is only an input intent.  The server decides the actual
 -- state, including the no-standing rule inside an authored CrawlZone.
-crouchState.OnServerEvent = function(player: Player, incoming: any)
+crouchState.OnServerEvent:Connect(function(player: Player, incoming: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
 		movementInput[player.UserId] = {}
 		return
@@ -58456,9 +59184,9 @@ crouchState.OnServerEvent = function(player: Player, incoming: any)
 		gameEvent:FireClient(player, "Message", "crawlZoneRequired")
 	end
 	movementInput[player.UserId] = input
-end
+end)
 
-toggleFlashlight.OnServerEvent = function(player: Player, desired: any)
+toggleFlashlight.OnServerEvent:Connect(function(player: Player, desired: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
 		return
 	end
@@ -58481,14 +59209,14 @@ toggleFlashlight.OnServerEvent = function(player: Player, desired: any)
 	end
 	updateFlashlightTool(player)
 	gameEvent:FireClient(player, "FlashlightChanged", state.FlashlightOn, state.Battery)
-end
+end)
 
-equipRequest.OnServerEvent = function(player: Player, name: any)
+equipRequest.OnServerEvent:Connect(function(player: Player, name: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or type(name) ~= "string" then
 		return
 	end
 	equipTool(player, name)
-end
+end)
 
 local MARK_TYPES = { Arrow = true, Cross = true, Skull = true, Safe = true }
 local MARK_SYMBOLS = { Arrow = "➔", Cross = "✖", Skull = "☠", Safe = "✔" }
@@ -58504,10 +59232,11 @@ local function markCFrame(position: Vector3, normal: Vector3): CFrame
 	if math.abs(normal.Y) > 0.95 then
 		up = Vector3.new(0, 0, -1)
 	end
-	return CFrame.lookAt(position + normal * 0.03, position + normal * 1.03, up)
+	local offset = configNumber("WallMarks", "SurfaceOffset", 0.03)
+	return CFrame.lookAt(position + normal * offset, position + normal * (offset + 1), up)
 end
 
-placeWallMark.OnServerEvent = function(player: Player, origin: any, direction: any, markType: any)
+placeWallMark.OnServerEvent:Connect(function(player: Player, origin: any, direction: any, markType: any)
 	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing"
 		or type(origin) ~= "Vector3" or type(direction) ~= "Vector3"
 		or type(markType) ~= "string" or not MARK_TYPES[markType] then
@@ -58519,14 +59248,14 @@ placeWallMark.OnServerEvent = function(player: Player, origin: any, direction: a
 		return
 	end
 	local now = os.clock()
-	if now - (lastMarkTime[player.UserId] or 0) < 1.5 then
+	if now - (lastMarkTime[player.UserId] or 0) < configNumber("WallMarks", "Cooldown", 1.5) then
 		return
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { player.Character }
 	params.IgnoreWater = true
-	local hit = Workspace:Raycast(origin, direction.Unit * 10, params)
+	local hit = Workspace:Raycast(origin, direction.Unit * configNumber("WallMarks", "MaxDistance", 10), params)
 	if hit == nil or not hit.Instance:IsA("BasePart") then
 		return
 	end
@@ -58581,7 +59310,7 @@ placeWallMark.OnServerEvent = function(player: Player, origin: any, direction: a
 	mark.Parent = marksFolder
 	local owned = wallMarks[player.UserId] or {}
 	table.insert(owned, mark)
-	while #owned > 12 do
+	while #owned > configNumber("WallMarks", "MaxPerPlayer", 12) do
 		local oldest = table.remove(owned, 1)
 		if oldest.Parent then
 			oldest:Destroy()
@@ -58592,7 +59321,7 @@ placeWallMark.OnServerEvent = function(player: Player, origin: any, direction: a
 	Workspace:SetAttribute("TunnelRatsTotalMarks", (tonumber(Workspace:GetAttribute("TunnelRatsTotalMarks")) or 0) + 1)
 	gameEvent:FireAllClients("WallMarkPlaced", player.UserId, markType, #owned)
 	gameEvent:FireClient(player, "MarkPlaced", markType)
-end
+end)
 
 requestTeamInventory.OnServerInvoke = function(player: Player): any
 	local function teamValue(key: string): any
@@ -58628,7 +59357,7 @@ local function updateMovement(player: Player, deltaTime: number)
 			state.Crouching = false
 			state.Sprinting = false
 		end
-		humanoid.WalkSpeed = 10
+		humanoid.WalkSpeed = configNumber("Movement", "WalkSpeed", 10)
 		humanoid.JumpPower = 50
 		humanoid.JumpHeight = 7.2
 		humanoid.CameraOffset = Vector3.zero
@@ -58643,14 +59372,15 @@ local function updateMovement(player: Player, deltaTime: number)
 	local crawling = forcedCrawl or input.Crawling == true
 	local crouching = input.Crouching == true and not crawling
 	local moving = input.Moving == true
+	local staminaMax = configNumber("Movement", "StaminaMax", 100)
 	local sprinting = input.Sprinting == true and moving and not crawling and not crouching and state.Stamina > 0
 	if sprinting then
-		state.Stamina = math.max(0, state.Stamina - 18 * deltaTime)
+		state.Stamina = math.max(0, state.Stamina - configNumber("Movement", "StaminaDrainPerSecond", 18) * deltaTime)
 		if state.Stamina <= 0 then
 			sprinting = false
 		end
 	else
-		state.Stamina = math.min(100, state.Stamina + 12 * deltaTime)
+		state.Stamina = math.min(staminaMax, state.Stamina + configNumber("Movement", "StaminaRegenPerSecond", 12) * deltaTime)
 	end
 	state.Crawling = crawling
 	state.Crouching = crouching
@@ -58661,37 +59391,53 @@ local function updateMovement(player: Player, deltaTime: number)
 			state.ViewYaw = input.Yaw
 		end
 	end
-	humanoid.WalkSpeed = crawling and 5 or crouching and 6 or sprinting and 15 or 10
-	humanoid.JumpPower = crawling and 0 or 50
-	humanoid.JumpHeight = crawling and 0 or 7.2
+
+	-- Environment is sampled at the head.  Swimming changes movement even
+	-- while the server is enforcing the low crawl collision volume.
+	local underwater, airPocket, water = Character.GetEnvironment(root)
+	humanoid.WalkSpeed = underwater and configNumber("Movement", "SwimSpeed", 8)
+		or crawling and configNumber("Movement", "CrawlSpeed", 5)
+		or crouching and 6
+		or sprinting and configNumber("Movement", "SprintSpeed", 15)
+		or configNumber("Movement", "WalkSpeed", 10)
+	humanoid.JumpPower = (crawling or underwater) and 0 or 50
+	humanoid.JumpHeight = (crawling or underwater) and 0 or 7.2
 	humanoid.AutoJumpEnabled = false
-	humanoid.CameraOffset = Vector3.new(0, crawling and -2.2 or crouching and -0.6 or 0, 0)
+	humanoid.CameraOffset = Vector3.new(0, crawling and configNumber("Movement", "CrawlCameraOffsetY", -2.2) or crouching and -0.6 or 0, 0)
 	Character.ApplyPhysicalState(character, crawling, crouching)
 	setAttribute(player, "TunnelRatsCrawling", crawling)
 	setAttribute(player, "TunnelRatsCrouching", crouching)
 	setAttribute(player, "TunnelRatsForcedCrawl", forcedCrawl)
 	setAttribute(player, "TunnelRatsSprinting", sprinting)
 	setAttribute(player, "TunnelRatsStamina", state.Stamina)
-	setAttribute(player, "TunnelRatsMoveState", crawling and "Crawl" or crouching and "Crouch" or sprinting and "Sprint" or "Stand")
+	setAttribute(player, "TunnelRatsMoveState", crawling and "Crawl" or crouching and "Crouch" or sprinting and "Sprint" or underwater and "Swim" or "Stand")
 
-	local underwater, airPocket, _water = Character.GetEnvironment(root)
-	if underwater then
-		state.Oxygen = math.max(0, state.Oxygen - 5 * deltaTime)
+	local oxygenMax = configNumber("Oxygen", "Max", 100)
+	local drainsOxygen = not underwater or water == nil or water:GetAttribute("DrainsOxygen") ~= false
+	if underwater and drainsOxygen then
+		state.Oxygen = math.max(0, state.Oxygen - configNumber("Oxygen", "DrainPerSecond", 5) * deltaTime)
 		if state.Oxygen <= 0 then
 			state.DrownDamage += deltaTime
 			if state.DrownDamage >= 1 then
-				state.DrownDamage -= 1
-				humanoid:TakeDamage(15)
-				gameEvent:FireClient(player, "PlayerHurt", 15, "Drowning")
+				local ticks = math.floor(state.DrownDamage)
+				state.DrownDamage -= ticks
+				local damage = configNumber("Oxygen", "DrownDamagePerSecond", 15) * ticks
+				humanoid:TakeDamage(damage)
+				gameEvent:FireClient(player, "PlayerHurt", damage, "Drowning")
 			end
+		else
+			state.DrownDamage = 0
 		end
 	else
-		state.Oxygen = math.min(100, state.Oxygen + (airPocket and 30 or 30) * deltaTime)
+		state.Oxygen = math.min(oxygenMax, state.Oxygen + configNumber("Oxygen", "RegenPerSecond", 30) * deltaTime)
 		state.DrownDamage = 0
 	end
 	setAttribute(player, "TunnelRatsOxygen", state.Oxygen)
 	setAttribute(player, "TunnelRatsUnderwater", underwater)
 	setAttribute(player, "TunnelRatsAirPocket", airPocket)
+	local sector = underwater and "Underwater" or root.Position.Y < -5 and "Tunnels" or "Surface"
+	setAttribute(player, "TunnelRatsSector", sector)
+	Workspace:SetAttribute("TunnelRatsSector", sector)
 	if os.clock() - state.LastOxygenPush >= 0.25 then
 		state.LastOxygenPush = os.clock()
 		oxygenUpdate:FireClient(player, state.Oxygen, underwater, airPocket)
@@ -58699,14 +59445,19 @@ local function updateMovement(player: Player, deltaTime: number)
 
 	local batteryBonus = tonumber(player:GetAttribute("BatteryBonus")) or 0
 	if batteryBonus > 0 then
-		state.Battery = math.min(100, state.Battery + batteryBonus)
+		state.Battery = math.min(configNumber("Flashlight", "MaxBattery", 100), state.Battery + batteryBonus)
 		player:SetAttribute("BatteryBonus", 0)
 	end
 	if state.FlashlightOn then
-		state.Battery = math.max(0, state.Battery - 1.35 * deltaTime)
+		state.Battery = math.max(0, state.Battery - configNumber("Flashlight", "DrainPerSecond", 1.35) * deltaTime)
 		if state.Battery <= 0 then
 			state.FlashlightOn = false
 			gameEvent:FireClient(player, "Message", "batteryEmpty")
+		elseif state.Battery < configNumber("Flashlight", "FlickerBelow", 20) then
+			if os.clock() >= (state.NextFlicker or 0) then
+				state.NextFlicker = os.clock() + math.random() * 0.55 + 0.05
+				gameEvent:FireClient(player, "FlashlightFlicker")
+			end
 		end
 	end
 	updateFlashlightTool(player)
@@ -58804,6 +59555,7 @@ end
 
 broadcastLobby()
 print("[TunnelRats] Server settings/lobby/runtime initialized; DataStore=", dataStore ~= nil)
+
 ]]></ProtectedString>
 				<BinaryString name="AttributesSerialize">AQAAABEAAABUdW5uZWxSYXRzUnVudGltZQMB</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
@@ -58869,6 +59621,16 @@ local yaw = 0
 local pitch = 0
 local scareUntil = 0
 local scareSerial = 0
+local scareCameraUntil = 0
+local scareCameraAnchor: BasePart? = nil
+local scareCameraTarget: BasePart? = nil
+local lastUnderwaterEffect: boolean? = nil
+local lastHeadHideCheck = 0
+local headPartTransparency: { [BasePart]: number } = {}
+local headDecalVisibility: { [Decal]: boolean } = {}
+local hallucinationUntil = 0
+local localGhost: Model? = nil
+local lightFlickerSerial = 0
 local selectedMark = "Arrow"
 local mapOpen = false
 local markOpen = false
@@ -59032,6 +59794,43 @@ local function setFlashlightLight(enabled: boolean)
 	end
 end
 
+local function setUnderwaterEffects(active: boolean)
+	if lastUnderwaterEffect == active then
+		return
+	end
+	lastUnderwaterEffect = active
+	for _, descendant in ipairs(SoundService:GetDescendants()) do
+		if descendant:IsA("EqualizerSoundEffect") and descendant.Name == "UnderwaterMuffle" then
+			descendant.Enabled = active
+		end
+	end
+	local correction = Lighting:FindFirstChild("UnderwaterColorCorrection")
+	if correction and correction:IsA("ColorCorrectionEffect") then
+		correction.Enabled = active
+	end
+	if active then
+		playSound("Water_Submerge", nil)
+		playSound("Water_Bubbles", nil)
+	else
+		playSound("Water_Emerge", nil)
+	end
+end
+
+local function flickerFlashlight()
+	playSound("Flashlight_Flicker", nil)
+	local character = player.Character
+	local head = character and character:FindFirstChild("Head")
+	local light = head and head:FindFirstChild("TunnelRatsClientFlashlight")
+	if light then
+		light.Enabled = false
+		task.delay(0.07, function()
+			if light.Parent then
+				light.Enabled = flashlightOn and battery > 0
+			end
+		end)
+	end
+end
+
 local function sendMovement(force: boolean?)
 	if not ui or not ui.IsLanguageChosen() then
 		return
@@ -59092,6 +59891,7 @@ local function syncRuntimeState()
 	stamina = tonumber(player:GetAttribute("TunnelRatsStamina")) or stamina
 	oxygen = tonumber(player:GetAttribute("TunnelRatsOxygen")) or oxygen
 	underwater = player:GetAttribute("TunnelRatsUnderwater") == true
+	setUnderwaterEffects(underwater)
 	battery = tonumber(player:GetAttribute("TunnelRatsBattery")) or battery
 	local flashlightValue = player:GetAttribute("TunnelRatsFlashlightOn") == true
 	if flashlightValue ~= flashlightOn or lastFlashlightValue == nil then
@@ -59101,8 +59901,48 @@ local function syncRuntimeState()
 	end
 end
 
+-- The camera is first-person, so the local avatar must not render its head or
+-- hair into the near plane.  LocalTransparencyModifier is deliberately used
+-- instead of Transparency: it affects only this client and is not replicated
+-- to teammates.  Decals (the face) need the same treatment because a decal can
+-- remain visible even when its parent part is transparent.
+local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
+	if not character then
+		return
+	end
+	for _, descendant in ipairs(character:GetDescendants()) do
+		local name = descendant.Name:lower()
+		if descendant:IsA("BasePart") and (descendant.Name == "Head" or name:find("hair", 1, true)) then
+			if headPartTransparency[descendant] == nil then
+				headPartTransparency[descendant] = descendant.LocalTransparencyModifier
+			end
+			descendant.LocalTransparencyModifier = hidden and 1 or headPartTransparency[descendant]
+		elseif descendant:IsA("Accessory") then
+			local handle = descendant:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				if headPartTransparency[handle] == nil then
+					headPartTransparency[handle] = handle.LocalTransparencyModifier
+				end
+				handle.LocalTransparencyModifier = hidden and 1 or headPartTransparency[handle]
+			end
+		elseif descendant:IsA("Decal") and descendant.Parent and descendant.Parent.Name == "Head" then
+			if headDecalVisibility[descendant] == nil then
+				headDecalVisibility[descendant] = descendant.Visible
+			end
+			descendant.Visible = hidden and false or headDecalVisibility[descendant]
+		end
+	end
+	if not hidden then
+		headPartTransparency = {}
+		headDecalVisibility = {}
+	end
+end
+
 local function setupCharacter(character: Model)
 	currentCharacter = character
+	headPartTransparency = {}
+	headDecalVisibility = {}
+	setFirstPersonHeadHidden(character, true)
 	cameraEye = nil
 	mapOpen = false
 	markOpen = false
@@ -59112,6 +59952,9 @@ local function setupCharacter(character: Model)
 	stoppedAnimationTracks = {}
 	lastFlashlightValue = nil
 	scareUntil = 0
+	scareCameraUntil = 0
+	scareCameraAnchor = nil
+	scareCameraTarget = nil
 	hurtUntil = 0
 	hitConfirmedUntil = 0
 	local head = character:FindFirstChild("Head")
@@ -59257,7 +60100,12 @@ local function tryShoot()
 	end
 	local camera = Workspace.CurrentCamera
 	if camera then
-		shoot:FireServer(head, camera.CFrame.LookVector)
+		-- Use the authored muzzle as the server ray origin when available;
+		-- the server still validates that it belongs to this character.
+		local handle = pistol:FindFirstChild("Handle")
+		-- The attachment is intentionally not sent over the remote: the
+		-- server resolves it from the validated Handle instance.
+		shoot:FireServer(handle or head, camera.CFrame.LookVector)
 	end
 end
 
@@ -59346,6 +60194,101 @@ local function startMatchAudio()
 	playSound("Amb_TunnelDrone", nil)
 end
 
+local function setHallucinationVisible(visible: boolean)
+	local figure = Workspace:FindFirstChild("HallucinationFigure", true)
+	if not figure then
+		return
+	end
+	for _, descendant in ipairs(figure:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			descendant.LocalTransparencyModifier = visible and 0 or 1
+		end
+	end
+end
+
+local function showLocalGhost()
+	if localGhost and localGhost.Parent then
+		localGhost:Destroy()
+	end
+	local spawn = Workspace:FindFirstChild("GhostSpawnPoint", true)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local camera = Workspace.CurrentCamera
+	local position = spawn and spawn:IsA("BasePart") and spawn.Position
+		or root and camera and (root.Position + camera.CFrame.LookVector * 6)
+		or Vector3.zero
+	local ghost = Instance.new("Model")
+	ghost.Name = "TunnelRatsLocalGhost"
+	for _, entry in ipairs({ { "Head", Vector3.new(0, 1.2, 0), Vector3.new(1.4, 1.4, 1.4) }, { "Body", Vector3.new(0, -0.8, 0), Vector3.new(1.8, 3.2, 0.8) } }) do
+		local part = Instance.new("Part")
+		part.Name = entry[1]
+		part.Size = entry[3]
+		part.CFrame = CFrame.new(position + entry[2])
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.Transparency = 0.35
+		part.Color = Color3.fromRGB(190, 220, 214)
+		part.Parent = ghost
+	end
+	local ok = pcall(function()
+		ghost.Parent = Workspace
+	end)
+	if ok then
+		localGhost = ghost
+		task.delay(1.4, function()
+			if localGhost == ghost and ghost.Parent then
+				ghost:Destroy()
+				localGhost = nil
+			end
+		end)
+	else
+		ghost:Destroy()
+	end
+end
+
+local function flickerWorldLights(duration: number)
+	lightFlickerSerial += 1
+	local serial = lightFlickerSerial
+	local oldBrightness = Lighting.Brightness
+	local lights: { Light } = {}
+	local lightStates: { [Light]: boolean } = {}
+	for _, descendant in ipairs(Workspace:GetDescendants()) do
+		if descendant:IsA("Light") then
+			table.insert(lights, descendant)
+			lightStates[descendant] = descendant.Enabled ~= false
+		end
+	end
+	local function applyFrame(frame: number)
+		if serial ~= lightFlickerSerial then
+			return
+		end
+		Lighting.Brightness = frame % 2 == 0 and oldBrightness or math.max(0.05, oldBrightness * 0.15)
+		for _, light in ipairs(lights) do
+			pcall(function()
+				light.Enabled = frame % 2 == 0 and (lightStates[light] ~= false)
+			end)
+		end
+	end
+	for frame = 1, 5 do
+		task.delay(frame * 0.09, function()
+			applyFrame(frame)
+		end)
+	end
+	task.delay(math.max(0.6, duration), function()
+		if serial ~= lightFlickerSerial then
+			return
+		end
+		Lighting.Brightness = oldBrightness
+		for _, light in ipairs(lights) do
+			pcall(function()
+				light.Enabled = lightStates[light] ~= false
+			end)
+		end
+		setFlashlightLight(flashlightOn and battery > 0)
+	end)
+	playSound("Scare_FalseFootsteps", nil)
+end
+
 local function showScare(id: number, soundName: string)
 	scareSerial += 1
 	local serial = scareSerial
@@ -59359,6 +60302,19 @@ local function showScare(id: number, soundName: string)
 			[5] = "Scare_5_LightsFlicker",
 		}
 		soundName = fallbackSounds[id] or ""
+	end
+	if id == 2 then
+		hallucinationUntil = os.clock() + 4
+		setHallucinationVisible(true)
+		task.delay(4, function()
+			if serial == scareSerial then
+				setHallucinationVisible(false)
+			end
+		end)
+	elseif id == 4 then
+		showLocalGhost()
+	elseif id == 5 then
+		flickerWorldLights(3.5)
 	end
 	playSound(soundName, nil)
 	local interface = hud()
@@ -59405,6 +60361,17 @@ end
 local function clearTransientVisuals()
 	scareSerial += 1
 	scareUntil = 0
+	scareCameraUntil = 0
+	scareCameraAnchor = nil
+	scareCameraTarget = nil
+	hallucinationUntil = 0
+	setHallucinationVisible(false)
+	lightFlickerSerial += 1
+	Lighting.Brightness = settings.AmbientBrightness
+	if localGhost and localGhost.Parent then
+		localGhost:Destroy()
+	end
+	localGhost = nil
 	hurtUntil = 0
 	hitConfirmedUntil = 0
 	local interface = hud()
@@ -59414,7 +60381,7 @@ local function clearTransientVisuals()
 	end
 end
 
-local function updateCamera(deltaTime: number)
+local function updateCamera(_deltaTime: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local head = character and character:FindFirstChild("Head") :: BasePart?
@@ -59422,20 +60389,37 @@ local function updateCamera(deltaTime: number)
 	if not root or not camera then
 		return
 	end
+	if character and os.clock() - lastHeadHideCheck >= 0.25 then
+		lastHeadHideCheck = os.clock()
+		setFirstPersonHeadHidden(character, true)
+	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = settings.FieldOfView
-	local eyeHeight = crawling and 0.65 or crouching and 1.15 or 1.65
-	local desiredEye = root.Position + Vector3.new(0, eyeHeight, 0)
-	if head and not crawling then
-		desiredEye = head.Position + Vector3.new(0, 0.15, 0)
-	end
-	if cameraEye == nil then
-		cameraEye = desiredEye
-	else
-		local blend = 1 - math.exp(-deltaTime * 24)
-		cameraEye = cameraEye:Lerp(desiredEye, blend)
+	if os.clock() < scareCameraUntil and scareCameraAnchor and scareCameraTarget
+		and scareCameraAnchor.Parent and scareCameraTarget.Parent then
+		local scareFrame = CFrame.lookAt(scareCameraAnchor.Position, scareCameraTarget.Position)
+		camera.CFrame = scareFrame
+		camera.Focus = scareFrame
+		return
 	end
 	local lookRotation = CFrame.Angles(pitch, yaw, 0)
+	-- Move the eye out of the head along the viewing direction.  In particular,
+	-- do not use Head.Position + 0.15: that point is inside the head/hair mesh.
+	-- Snapping this first-person eye also prevents interpolation from dragging
+	-- the camera back through the avatar while the player turns.
+	local flatLook = CFrame.Angles(0, yaw, 0).LookVector
+	local desiredEye: Vector3
+	if head then
+		local eyeHeight = crawling and 0.2 or crouching and 0.35 or 0.45
+		-- Start beyond the authored head bounds, not at its center.  The
+		-- local head/hair hiding above is a second safeguard for accessories.
+		local headForward = head.Size.Z * 0.5 + (crawling and 0.2 or 0.3)
+		desiredEye = head.Position + Vector3.new(0, eyeHeight, 0) + flatLook * headForward
+	else
+		local eyeHeight = crawling and 0.65 or crouching and 1.15 or 1.65
+		desiredEye = root.Position + Vector3.new(0, eyeHeight, 0) + flatLook * 0.35
+	end
+	cameraEye = desiredEye
 	local look = lookRotation.LookVector
 	local shake = os.clock() < scareUntil and settings.CameraShake * 0.06 or 0
 	local shakeRotation = CFrame.Angles(
@@ -59543,6 +60527,23 @@ end
 
 local function updateHUD(deltaTime: number)
 	syncRuntimeState()
+	if hallucinationUntil > 0 then
+		local figure = Workspace:FindFirstChild("HallucinationFigure", true)
+		local camera = Workspace.CurrentCamera
+		if os.clock() >= hallucinationUntil then
+			setHallucinationVisible(false)
+			hallucinationUntil = 0
+		elseif figure and camera and flashlightOn then
+			local figurePart = figure:FindFirstChild("Head", true) or figure:FindFirstChildOfClass("BasePart")
+			if figurePart and figurePart:IsA("BasePart") then
+				local toFigure = figurePart.Position - camera.CFrame.Position
+				if toFigure.Magnitude <= 42 and toFigure.Unit and camera.CFrame.LookVector:Dot(toFigure.Unit) > 0.96 then
+					setHallucinationVisible(false)
+					hallucinationUntil = 0
+				end
+			end
+		end
+	end
 	if not blockingGameplayInput() then
 		sprintIntent = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) and not crawling and not crouching and stamina > 0
 	else
@@ -59757,6 +60758,10 @@ UserInputService.InputChanged:Connect(function(input: InputObject)
 	pitch = math.clamp(pitch, -1.45, 1.45)
 end)
 
+player.CharacterRemoving:Connect(function(character: Model)
+	setFirstPersonHeadHidden(character, false)
+end)
+
 player.CharacterAdded:Connect(function(character: Model)
 	setupCharacter(character)
 end)
@@ -59770,6 +60775,7 @@ end)
 oxygenUpdate.OnClientEvent:Connect(function(value: number, isUnderwater: boolean, airPocket: boolean)
 	oxygen = value
 	underwater = isUnderwater and not airPocket
+	setUnderwaterEffects(underwater)
 end)
 
 gameEvent.OnClientEvent:Connect(function(event: string, ...)
@@ -59787,12 +60793,56 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			markOpen = false
 			sendMovement(true)
 		setOverlayVisibility()
-	elseif event == "LobbyUpdated" then
-		if ui then
-			ui.SetLobby(payload[1])
-		end
+		elseif event == "LobbyUpdated" then
+			if ui then
+				ui.SetLobby(payload[1])
+			end
+		elseif event == "LobbyCountdown" then
+			if ui then
+				local countdown = tonumber(payload[1]) or 0
+				ui.ShowLobbyCountdown(countdown)
+				ui.ShowSubtitle(countdown > 0 and (tostring(countdown) .. " ...") or "")
+			end
 		elseif event == "Scare" then
 			showScare(payload[1] or 1, payload[2] or "")
+		elseif event == "MonsterEvent" then
+			local monsterEvent = payload[1]
+			if monsterEvent == "Attack" and payload[2] == player.UserId then
+				local enemies = Workspace:FindFirstChild("Enemies", true)
+				local monster = enemies and enemies:FindFirstChild(tostring(payload[3] or ""), true)
+				if monster then
+					local anchor = monster:FindFirstChild("JumpscareCamAnchor", true)
+					local target = monster:FindFirstChild("Head", true) or monster:FindFirstChildOfClass("BasePart")
+					if anchor and anchor:IsA("BasePart") and target and target:IsA("BasePart") then
+						scareCameraAnchor = anchor
+						scareCameraTarget = target
+						scareCameraUntil = os.clock() + 1.1
+					end
+				end
+				showScare(1, "Scare_1_MonsterJumpscare")
+			elseif monsterEvent == "Stunned" and payload[2] == player.UserId then
+				if ui then
+					ui.ShowSubtitle(Shared.Translate("flashlightStun", settings.Language))
+				end
+			elseif monsterEvent == "Banished" then
+				if ui then
+					ui.ShowSubtitle(Shared.Translate("monsterBanished", settings.Language))
+				end
+			end
+		elseif event == "LightsFlicker" then
+			flickerWorldLights(tonumber(payload[1]) or 3.5)
+		elseif event == "WeaponEmpty" then
+			playSound("Pistol_EmptyClick", nil)
+		elseif event == "FlashlightFlicker" then
+			flickerFlashlight()
+		elseif event == "SecretDoorBroken" then
+			if ui then
+				ui.ShowSubtitle(Shared.Translate("secretDoorBroken", settings.Language))
+			end
+		elseif event == "Rescued" then
+			if ui then
+				ui.ShowSubtitle(Shared.Translate("teammateRescued", settings.Language))
+			end
 		elseif event == "Ending5Ambush" then
 			showScare(3, "Scare_Ending5Stinger")
 			elseif event == "Ending" then
@@ -59847,8 +60897,9 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 		playSound("VC_RifleShot", payload[1])
 	elseif event == "EnemyDied" then
 		playSound("VC_Death", nil)
-	elseif event == "TrapTriggered" then
-		playSound("Trap_TripwireSnap", nil)
+		elseif event == "TrapTriggered" then
+			local trapSound = ({ Tripwire = "Trap_GrenadeExplosion", PunjiPit = "Trap_PunjiFall", SpiderHole = "Trap_SpiderHoleOpen" })[payload[3]]
+			playSound(trapSound or "Trap_TripwireSnap", nil)
 	elseif event == "PlayerHurt" then
 		hurtUntil = os.clock() + 0.35
 		playSound("Player_Hurt", nil)
@@ -59924,6 +60975,7 @@ RunService.Heartbeat:Connect(function(deltaTime: number)
 	end
 end)
 
+setHallucinationVisible(false)
 cacheSounds()
 
 ui = ClientUI.Create({
