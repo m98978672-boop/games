@@ -146,43 +146,105 @@ def main() -> int:
                         "Massless": True,
                     })
 
-    # Keep the authored reticle consistent with the runtime-created fallback.
+    # Keep one authored reticle in its own ScreenGui. HorrorHUD is disabled in
+    # Lobby, so the first-person dot must not be a descendant of that GUI.
     starter_gui = services.get("StarterGui")
     if starter_gui is not None:
-        hud = next((node for node in descendants(starter_gui) if node.get("n") == "HorrorHUD"), None)
-        crosshair = hud and next((node for node in descendants(hud) if node.get("n") == "Crosshair"), None)
-        if crosshair is not None and crosshair.get("c") == "Frame":
-            crosshair.setdefault("p", {}).update({
-                "AnchorPoint": [0.5, 0.5],
-                "Position": [0.5, 0, 0.5, 0],
-                "Size": [0, 6, 0, 6],
-                "BackgroundColor3": [255, 255, 255],
-                "BackgroundTransparency": 0,
-                "Active": False,
-                "ZIndex": 10,
+        def direct_child(parent: dict, name: str) -> dict | None:
+            return next(
+                (child for child in parent.get("ch", []) if child.get("n") == name),
+                None,
+            )
+
+        def detach_node(parent: dict, target: dict) -> bool:
+            for child in list(parent.get("ch", [])):
+                if child is target:
+                    parent["ch"].remove(child)
+                    return True
+                if detach_node(child, target):
+                    return True
+            return False
+
+        reticle = direct_child(starter_gui, "TunnelRatsReticle")
+        if reticle is None:
+            reticle = make("TunnelRatsReticle", "ScreenGui")
+            starter_gui.setdefault("ch", []).append(reticle)
+        else:
+            reticle["c"] = "ScreenGui"
+        reticle.setdefault("p", {}).update({
+            "Enabled": True,
+            "ResetOnSpawn": False,
+            "IgnoreGuiInset": True,
+            "DisplayOrder": 20,
+            "ZIndexBehavior": "enum:ZIndexBehavior.Sibling",
+        })
+
+        crosshair = direct_child(reticle, "Crosshair")
+        hud = next(
+            (node for node in descendants(starter_gui) if node.get("n") == "HorrorHUD"),
+            None,
+        )
+        legacy = hud and next(
+            (node for node in descendants(hud) if node.get("n") == "Crosshair"),
+            None,
+        )
+        if crosshair is None and legacy is not None and legacy.get("c") == "Frame":
+            # Preserve the authored Frame, UICorner, UIStroke, and their IDs.
+            if detach_node(starter_gui, legacy):
+                crosshair = legacy
+        if crosshair is not None and crosshair.get("c") != "Frame":
+            detach_node(starter_gui, crosshair)
+            crosshair = None
+        if crosshair is None:
+            crosshair = make("Crosshair", "Frame")
+        if crosshair not in reticle.get("ch", []):
+            reticle.setdefault("ch", []).append(crosshair)
+
+        # Remove only duplicate reticle nodes in the two owned locations. Do
+        # not prune unrelated GUI elements that happen to share a name.
+        for root in (reticle, hud):
+            if root is None:
+                continue
+            for node in list(descendants(root)):
+                if node is not crosshair and node.get("n") == "Crosshair":
+                    detach_node(root, node)
+
+        crosshair.setdefault("p", {}).update({
+            "AnchorPoint": [0.5, 0.5],
+            "Position": [0.5, 0, 0.5, 0],
+            "Size": [0, 6, 0, 6],
+            "BackgroundColor3": [255, 255, 255],
+            "BackgroundTransparency": 0,
+            "Active": False,
+            "Visible": True,
+            "ZIndex": 10,
+        })
+        corner = direct_child(crosshair, "UICorner")
+        if corner is None or corner.get("c") != "UICorner":
+            if corner is not None:
+                detach_node(crosshair, corner)
+            corner = make("UICorner", "UICorner", p={"CornerRadius": [0, 3]})
+            crosshair.setdefault("ch", []).append(corner)
+        else:
+            corner.setdefault("p", {})["CornerRadius"] = [0, 3]
+        stroke = direct_child(crosshair, "UIStroke")
+        if stroke is None or stroke.get("c") != "UIStroke":
+            if stroke is not None:
+                detach_node(crosshair, stroke)
+            stroke = make("UIStroke", "UIStroke", p={
+                "Color": [0, 0, 0],
+                "Thickness": 2,
+                "Transparency": 0,
+                "ApplyStrokeMode": "enum:ApplyStrokeMode.Border",
             })
-            corner = next((node for node in crosshair.get("ch", []) if node.get("c") == "UICorner"), None)
-            if corner is None:
-                corner = make("UICorner", "UICorner", p={"CornerRadius": [0, 3]})
-                crosshair.setdefault("ch", []).append(corner)
-            else:
-                corner.setdefault("p", {})["CornerRadius"] = [0, 3]
-            stroke = next((node for node in crosshair.get("ch", []) if node.get("c") == "UIStroke"), None)
-            if stroke is None:
-                stroke = make("UIStroke", "UIStroke", p={
-                    "Color": [0, 0, 0],
-                    "Thickness": 2,
-                    "Transparency": 0,
-                    "ApplyStrokeMode": "enum:ApplyStrokeMode.Border",
-                })
-                crosshair.setdefault("ch", []).append(stroke)
-            else:
-                stroke.setdefault("p", {}).update({
-                    "Color": [0, 0, 0],
-                    "Thickness": 2,
-                    "Transparency": 0,
-                    "ApplyStrokeMode": "enum:ApplyStrokeMode.Border",
-                })
+            crosshair.setdefault("ch", []).append(stroke)
+        else:
+            stroke.setdefault("p", {}).update({
+                "Color": [0, 0, 0],
+                "Thickness": 2,
+                "Transparency": 0,
+                "ApplyStrokeMode": "enum:ApplyStrokeMode.Border",
+            })
 
     # Keep the original generated GameConfig, but make the reviewed movement
     # values explicit in the scene that is actually serialized into the place.

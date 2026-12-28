@@ -725,25 +725,54 @@ local function hud(): Instance?
 end
 
 local function ensureCenterReticle(): Frame?
-	local interface = hud()
-	if not interface then
-		return nil
+	-- Keep the aim dot outside HorrorHUD. ShowLobby disables that HUD, but the
+	-- lobby is still a first-person view and must not disable the reticle too.
+	local gui = playerGui()
+	local interface = gui:FindFirstChild("TunnelRatsReticle")
+	if interface and not interface:IsA("ScreenGui") then
+		-- The name is owned by this controller. Replace an invalid authored node
+		-- instead of creating another same-named GUI on every heartbeat.
+		interface:Destroy()
+		interface = nil
 	end
-	local crosshair = interface:FindFirstChild("Crosshair", true)
+	if not interface then
+		interface = Instance.new("ScreenGui")
+		interface.Name = "TunnelRatsReticle"
+		interface.Parent = gui
+	end
+	interface.Enabled = true
+	interface.ResetOnSpawn = false
+	interface.IgnoreGuiInset = true
+	interface.DisplayOrder = 20
+	if Enum.ZIndexBehavior then
+		interface.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	end
+	local crosshair = interface:FindFirstChild("Crosshair")
+	if crosshair and not crosshair:IsA("Frame") then
+		crosshair:Destroy()
+		crosshair = nil
+	end
 	if not crosshair then
-		crosshair = Instance.new("Frame")
-		crosshair.Name = "Crosshair"
-		crosshair.Parent = interface
+		-- Reuse the authored dot when possible instead of leaving a second dot
+		-- behind in the HUD. The fallback is only for older places.
+		local legacyHud = gui:FindFirstChild("HorrorHUD")
+		local legacy = legacyHud and legacyHud:FindFirstChild("Crosshair", true)
+		if legacy and legacy:IsA("Frame") then
+			crosshair = legacy
+			crosshair.Parent = interface
+		else
+			crosshair = Instance.new("Frame")
+			crosshair.Name = "Crosshair"
+			crosshair.Parent = interface
+		end
 	end
 	if not crosshair:IsA("Frame") then
 		return nil
 	end
-	-- Anchor and position both refer to the exact screen center.  This also
+	-- Anchor and position both refer to the exact screen center. This also
 	-- repairs an authored offset instead of relying on a default GUI layout.
 	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
 	crosshair.Position = UDim2.fromScale(0.5, 0.5)
-	-- A pixel offset on a scale-based position would move the reticle away
-	-- from the actual camera ray, even when the scale is exactly centered.
 	crosshair.Size = UDim2.new(0, 6, 0, 6)
 	crosshair.BackgroundColor3 = RETICLE_COLOR
 	crosshair.BackgroundTransparency = 0
@@ -1804,6 +1833,17 @@ end
 
 local function updateHUD(deltaTime: number)
 	syncRuntimeState()
+	-- Update the independent reticle before the HUD early-out. It remains
+	-- available in the first-person lobby, but modal UI still suppresses it.
+	local crosshair = ensureCenterReticle()
+	if crosshair then
+		local state = Workspace:GetAttribute("TunnelRatsGameState")
+		local reticleAllowed = (state == "Playing" and not blockingGameplayInput())
+			or (state == "Lobby" and not blockingMenuInput())
+		crosshair.Visible = settings.Crosshair and reticleAllowed
+		local hit = os.clock() < hitConfirmedUntil
+		crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or RETICLE_COLOR
+	end
 	if hallucinationUntil > 0 then
 		local figure = Workspace:FindFirstChild("HallucinationFigure", true)
 		local camera = Workspace.CurrentCamera
@@ -1886,16 +1926,6 @@ local function updateHUD(deltaTime: number)
 		unequipButton.Text = Shared.Translate("unequip", settings.Language)
 		unequipButton.Visible = Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
 			and not blockingGameplayInput()
-	end
-	local crosshair = ensureCenterReticle()
-	if crosshair then
-		-- The dot marks the FPS aim direction even when the player has put
-		-- the pistol away; it is not a weapon-ammo indicator.
-		crosshair.Visible = settings.Crosshair
-			and Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
-			and not blockingGameplayInput()
-		local hit = os.clock() < hitConfirmedUntil
-		crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or RETICLE_COLOR
 	end
 	local hints = interface:FindFirstChild("KeyHints", true)
 	if hints then
@@ -2367,7 +2397,7 @@ ui = ClientUI.Create({
 	end,
 })
 ensureUnequipButton()
--- The authored HUD owns the gameplay reticle and its visibility setting.
+-- The dedicated reticle GUI is independent of HorrorHUD's lobby visibility.
 -- CoreGuiType has no Crosshair item, so do not issue a nonexistent CoreGUI
 -- request or disable unrelated core interface elements here.
 ensureCenterReticle()

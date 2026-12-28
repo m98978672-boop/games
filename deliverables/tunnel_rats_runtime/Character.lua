@@ -561,11 +561,15 @@ function Character.ApplyLook(character: Model, yaw: number, pitch: number): bool
 		return false
 	end
 	local ok, c0 = pcall(function()
-		local desiredHead = CFrame.new(head.CFrame.Position) * CFrame.Angles(pitch, yaw, 0)
-		-- Roblox joints maintain Part0.CFrame * C0 == Part1.CFrame * C1.
-		-- Solve that equation for C0; this preserves the head's joint position
-		-- while changing only its orientation.
-		return torso.CFrame:Inverse() * desiredHead * neck.C1
+		-- Motor6D uses Part0.CFrame * C0 == Part1.CFrame * C1.  Keep the
+		-- current joint position fixed and rotate the joint so the resulting
+		-- head orientation is the camera's world orientation.  If C1 has a
+		-- translation, the head rotates around the joint instead of snapping
+		-- to an absolute world position.
+		local joint = torso.CFrame * neck.C0
+		local desiredJoint = CFrame.new(joint.Position)
+			* CFrame.Angles(pitch, yaw, 0) * neck.C1.Rotation
+		return torso.CFrame:Inverse() * desiredJoint
 	end)
 	if not ok then
 		return false
