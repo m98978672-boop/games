@@ -395,93 +395,49 @@
     		gear(m, "Head", "M1_Brim", V(2.0, 0.18, 2.0), CF(0, 0.16, 0.02), M.Metal, oliveDark, true, true)
     	end
     	local function webbing(m)
-    		for _, x in ipairs({-0.6, 0.6}) do
-    			gear(m, "Torso", "Strap", V(0.22, 1.65, 1.08), CF(x, 0, 0), M.Fabric, canvas)
-    		end
-    		gear(m, "Waist", "Belt", V(2.1, 0.28, 1.1), CF(0, 0.05, 0), M.Fabric, canvas)
-    		gear(m, "Waist", "PouchL", V(0.45, 0.5, 0.3), CF(-0.6, -0.05, -0.65), M.Fabric, canvas)
-    		gear(m, "Waist", "PouchR", V(0.45, 0.5, 0.3), CF(0.6, -0.05, -0.65), M.Fabric, canvas)
-    		gear(m, "Waist", "Canteen", V(0.55, 0.7, 0.4), CF(-0.75, -0.2, 0.7), M.Fabric, oliveDark)
+    		-- минимум снаряжения: ремень, два подсумка, фляга, перчатки и наручи. Никаких касок и навесного.
+    		gear(m, "Waist", "Belt", V(2.05, 0.22, 1.06), CF(0, 0.02, 0), M.Fabric, canvas)
+    		gear(m, "Waist", "PouchL", V(0.42, 0.45, 0.24), CF(-0.55, -0.02, -0.6), M.Fabric, canvas)
+    		gear(m, "Waist", "PouchR", V(0.42, 0.45, 0.24), CF(0.55, -0.02, -0.6), M.Fabric, canvas)
+    		gear(m, "Waist", "Canteen", V(0.45, 0.6, 0.3), CF(-0.82, -0.15, 0.62), M.Fabric, oliveDark)
     		gear(m, "LeftHand", "BracerL", V(0.98, 0.55, 0.98), CF(0, 0.55, 0), M.Leather, rgb(52, 40, 26))
     		gear(m, "RightHand", "BracerR", V(0.98, 0.55, 0.98), CF(0, 0.55, 0), M.Leather, rgb(52, 40, 26))
     		gear(m, "LeftHand", "GloveL", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
     		gear(m, "RightHand", "GloveR", V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
     	end
     
+    	local GOLD = rgb(215, 175, 75)
+    
     	local m = soldier(1, "Commander", "Командир", true)
-    	helmet(m)
     	webbing(m)
-    	gear(m, "Head", "CamoBand", V(1.88, 0.16, 1.88), CF(0, 0.66, 0.02), M.Grass, rgb(70, 74, 38), true, true)
-    	gear(m, "Head", "Cigarettes", V(0.14, 0.3, 0.4), CF(0.82, 0.58, 0.18), M.Fabric, rgb(215, 210, 190), true)
-    	gear(m, "Torso", "Binoculars", V(0.6, 0.35, 0.3), CF(0, 0.05, -0.68), M.Metal, rgb(35, 35, 35))
-    	gear(m, "Torso", "OfficerStar", V(0.34, 0.34, 0.06), CF(0.55, 0.55, -0.7) * ANG(0, 0, 45), M.Metal, rgb(210, 170, 70))
-    	gear(m, "Torso", "BinocularStrap", V(0.16, 1.5, 0.05), CF(-0.2, 0.05, -0.62) * ANG(0, 0, 32), M.Fabric, rgb(80, 58, 34))
-    	gear(m, "Waist", "MapCase", V(0.32, 0.85, 0.95), CF(1.15, -0.15, 0.15), M.Leather, rgb(96, 64, 34))
-    	gear(m, "Torso", "CmdBackPanel", V(1.25, 0.9, 0.08), CF(0, 0.15, 0.6), M.Fabric, rgb(112, 98, 62))
-    	gear(m, "Torso", "CmdChevron1", V(0.7, 0.13, 0.1), CF(0, 0.28, 0.65), M.Metal, rgb(210, 170, 70))
-    	gear(m, "Torso", "CmdChevron2", V(0.7, 0.13, 0.1), CF(0, 0.02, 0.65), M.Metal, rgb(210, 170, 70))
+    	gear(m, "Torso", "CmdDiamond", V(0.36, 0.36, 0.06), CF(0.5, 0.5, -0.56) * ANG(0, 0, 45), M.Metal, GOLD)
+    	gear(m, "Torso", "CmdBar", V(0.4, 0.1, 0.06), CF(0.5, 0.2, -0.56), M.Metal, GOLD)
+    	gear(m, "Torso", "CmdBackBar", V(0.7, 0.12, 0.06), CF(0, 0.45, 0.56), M.Metal, GOLD)
     
     	m = soldier(2, "Medic", "Медик", false)
-    	helmet(m)
     	webbing(m)
-    	gear(m, "Head", "CrossBack", V(0.55, 0.55, 0.05), CF(0, 0.6, -0.9), M.Fabric, rgb(185, 180, 165), true)
-    	gear(m, "Head", "CrossV", V(0.13, 0.4, 0.04), CF(0, 0.6, -0.94), M.Fabric, rgb(120, 40, 35), true)
-    	gear(m, "Head", "CrossH", V(0.4, 0.13, 0.04), CF(0, 0.6, -0.95), M.Fabric, rgb(120, 40, 35), true)
-    	gear(m, "Waist", "MedBag", V(0.5, 0.9, 1), CF(1.3, -0.3, 0), M.Fabric, canvas)
-    	gear(m, "Waist", "MedBagCross", V(0.04, 0.35, 0.12), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
-    	gear(m, "Waist", "MedBagCross2", V(0.05, 0.12, 0.35), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
-    	gear(m, "Torso", "Bandage", V(0.35, 0.35, 0.22), CF(-0.6, 0.35, -0.64), M.Fabric, rgb(205, 200, 180))
-    	-- белый чехол каски и кресты спереди/сзади/сверху + медпакет с крестом на спине
-    	gear(m, "Head", "HelmetCover", V(1.9, 1.16, 1.9), CF(0, 0.52, 0.02), M.Fabric, rgb(205, 198, 175), true, true)
-    	gear(m, "Head", "CrossFrontV", V(0.14, 0.42, 0.05), CF(0, 0.62, -0.98), M.Fabric, rgb(150, 35, 28), true)
-    	gear(m, "Head", "CrossFrontH", V(0.42, 0.14, 0.05), CF(0, 0.62, -0.98), M.Fabric, rgb(150, 35, 28), true)
-    	gear(m, "Head", "CrossRearPanel", V(0.55, 0.55, 0.05), CF(0, 0.6, 0.92), M.Fabric, rgb(225, 220, 200), true)
-    	gear(m, "Head", "CrossRearV", V(0.14, 0.42, 0.05), CF(0, 0.6, 0.97), M.Fabric, rgb(150, 35, 28), true)
-    	gear(m, "Head", "CrossRearH", V(0.42, 0.14, 0.05), CF(0, 0.6, 0.97), M.Fabric, rgb(150, 35, 28), true)
-    	gear(m, "Head", "CrossTopPad", V(0.62, 0.05, 0.62), CF(0, 1.08, 0.02), M.Fabric, rgb(225, 220, 200), true)
-    	gear(m, "Head", "CrossTopV", V(0.44, 0.06, 0.14), CF(0, 1.12, 0.02), M.Fabric, rgb(150, 35, 28), true)
-    	gear(m, "Head", "CrossTopH", V(0.14, 0.06, 0.44), CF(0, 1.12, 0.02), M.Fabric, rgb(150, 35, 28), true)
-    	gear(m, "Torso", "MedPack", V(1.35, 1.45, 0.5), CF(0, -0.05, 0.82), M.Fabric, rgb(190, 182, 158))
-    	gear(m, "Torso", "MedPackPanel", V(0.85, 0.85, 0.06), CF(0, -0.02, 1.09), M.Fabric, rgb(225, 220, 200))
-    	gear(m, "Torso", "MedPackCrossV", V(0.16, 0.62, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
-    	gear(m, "Torso", "MedPackCrossH", V(0.62, 0.16, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
+    	gear(m, "Torso", "MedPlate", V(0.52, 0.52, 0.05), CF(0, 0.35, -0.55), M.Fabric, rgb(228, 222, 205))
+    	gear(m, "Torso", "MedCrossV", V(0.13, 0.4, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
+    	gear(m, "Torso", "MedCrossH", V(0.4, 0.13, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
+    	gear(m, "Torso", "MedBackPlate", V(0.44, 0.44, 0.05), CF(0, 0.35, 0.55), M.Fabric, rgb(228, 222, 205))
+    	gear(m, "Torso", "MedBackCrossV", V(0.11, 0.34, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
+    	gear(m, "Torso", "MedBackCrossH", V(0.34, 0.11, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
     
     	m = soldier(3, "RTO", "Радист", false)
     	webbing(m)
-    	gear(m, "Head", "Boonie_Crown", V(1.32, 0.55, 1.32), CF(0, 0.58, 0), M.Fabric, olive, true, true)
-    	gear(m, "Head", "Boonie_Brim", V(2.1, 0.1, 2.1), CF(0, 0.34, 0), M.Fabric, oliveDark, true, true)
-    	gear(m, "Torso", "PRC25", V(1.5, 1.5, 0.65), CF(0, 0, 0.85), M.Metal, rgb(66, 72, 46), true)
-    	gear(m, "Torso", "PRC25_Panel", V(1.3, 0.3, 0.55), CF(0, 0.9, 0.85), M.Metal, rgb(40, 42, 32), true)
-    	gear(m, "Torso", "Antenna", V(0.07, 3, 0.07), CF(0.55, 2.3, 0.95) * ANG(8, 0, -6), M.Metal, rgb(25, 25, 25), true)
-    	gear(m, "Torso", "Handset", V(0.22, 0.65, 0.25), CF(-0.7, 0.45, -0.65), M.Metal, rgb(30, 30, 28))
-    	gear(m, "Torso", "RadioStripe", V(1.0, 0.16, 0.06), CF(0, 0.48, 1.2), M.Metal, rgb(120, 190, 190), true)
-    	gear(m, "Torso", "RadioCable", V(0.09, 1.5, 0.09), CF(0.72, 0.1, 0.62) * ANG(0, 0, -24), M.Metal, rgb(25, 25, 25), true)
-    	gear(m, "Torso", "AntennaTip", V(0.16, 0.22, 0.16), CF(0.78, 3.82, 0.92), M.Metal, rgb(180, 60, 40), true)
-    	gear(m, "Head", "EarCupL", V(0.18, 0.42, 0.42), CF(-0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
-    	gear(m, "Head", "EarCupR", V(0.18, 0.42, 0.42), CF(0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
-    	gear(m, "Head", "HeadsetBand", V(1.45, 0.12, 0.18), CF(0, 0.48, 0), M.Metal, rgb(35, 35, 38), true)
-    	gear(m, "Head", "MicBoom", V(0.08, 0.08, 0.55), CF(0.55, -0.28, -0.55) * ANG(0, 18, 0), M.Metal, rgb(35, 35, 38), true)
+    	gear(m, "Torso", "RadioPlate", V(0.44, 0.44, 0.06), CF(0, 0.35, -0.56), M.Metal, rgb(42, 48, 36))
+    	gear(m, "Torso", "RadioDot", V(0.15, 0.15, 0.07), CF(0, 0.32, -0.6), M.Metal, rgb(120, 210, 215))
+    	gear(m, "Torso", "RadioBar", V(0.3, 0.07, 0.07), CF(0, 0.54, -0.6), M.Metal, rgb(120, 210, 215))
+    	gear(m, "Torso", "RadioBack", V(0.4, 0.4, 0.06), CF(0, 0.35, 0.56), M.Metal, rgb(42, 48, 36))
+    	gear(m, "Torso", "RadioBackDot", V(0.13, 0.13, 0.07), CF(0, 0.35, 0.6), M.Metal, rgb(120, 210, 215))
     
     	m = soldier(4, "Assault", "Штурмовик", true)
-    	helmet(m)
     	webbing(m)
-    	for i = -1, 1 do
-    		gear(m, "Head", "Tally", V(0.05, 0.26, 0.05), CF(i * 0.13, 0.66, -0.9) * ANG(0, 0, 12), M.Metal, rgb(200, 195, 175), true)
+    	for row = 0, 1 do
+    		gear(m, "Torso", "ChevronL", V(0.34, 0.09, 0.06), CF(-0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, 32), M.Fabric, rgb(205, 200, 175))
+    		gear(m, "Torso", "ChevronR", V(0.34, 0.09, 0.06), CF(0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, -32), M.Fabric, rgb(205, 200, 175))
     	end
-    	gear(m, "Torso", "FlakFront", V(1.95, 1.55, 0.22), CF(0, -0.02, -0.57), M.Fabric, rgb(92, 96, 62))
-    	gear(m, "Torso", "FlakBack", V(1.95, 1.55, 0.22), CF(0, -0.02, 0.57), M.Fabric, rgb(92, 96, 62))
-    	gear(m, "Torso", "FlakZip", V(0.07, 1.5, 0.04), CF(0, -0.02, -0.7), M.Metal, rgb(45, 45, 35))
-    	gear(m, "Waist", "AmmoPouch", V(0.9, 0.55, 0.35), CF(0, -0.05, 0.7), M.Fabric, canvas)
-    	gear(m, "Torso", "VestStripe1", V(1.5, 0.14, 0.07), CF(0, 0.35, -0.72), M.Fabric, rgb(34, 38, 24))
-    	gear(m, "Torso", "VestStripe2", V(1.5, 0.14, 0.07), CF(0, 0, -0.72), M.Fabric, rgb(34, 38, 24))
-    	gear(m, "Torso", "VestStripe3", V(1.5, 0.14, 0.07), CF(0, -0.35, -0.72), M.Fabric, rgb(34, 38, 24))
-    	gear(m, "Torso", "GrenadeL", V(0.34, 0.55, 0.3), CF(-0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
-    	gear(m, "Torso", "GrenadeR", V(0.34, 0.55, 0.3), CF(0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
-    	gear(m, "Torso", "AssaultBackPanel", V(1.25, 0.95, 0.08), CF(0, 0.1, 0.71), M.Fabric, rgb(40, 46, 28))
-    	gear(m, "Torso", "AssaultBackMark1", V(0.8, 0.16, 0.08), CF(0, 0.24, 0.76), M.Fabric, rgb(205, 200, 175))
-    	gear(m, "Torso", "AssaultBackMark2", V(0.8, 0.16, 0.08), CF(0, -0.04, 0.76), M.Fabric, rgb(205, 200, 175))
-    	gear(m, "Head", "HelmetStripeL", V(0.06, 0.3, 1.1), CF(-0.92, 0.5, 0.02), M.Fabric, rgb(205, 200, 175), true)
-    	gear(m, "Head", "HelmetStripeR", V(0.06, 0.3, 1.1), CF(0.92, 0.5, 0.02), M.Fabric, rgb(205, 200, 175), true)
+    	gear(m, "Torso", "AssaultBackBar", V(0.6, 0.1, 0.06), CF(0, 0.4, 0.56), M.Fabric, rgb(205, 200, 175))
     end
     
     ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -6677,93 +6633,49 @@
       		gear(m, &quot;Head&quot;, &quot;M1_Brim&quot;, V(2.0, 0.18, 2.0), CF(0, 0.16, 0.02), M.Metal, oliveDark, true, true)
       	end
       	local function webbing(m)
-      		for _, x in ipairs({-0.6, 0.6}) do
-      			gear(m, &quot;Torso&quot;, &quot;Strap&quot;, V(0.22, 1.65, 1.08), CF(x, 0, 0), M.Fabric, canvas)
-      		end
-      		gear(m, &quot;Waist&quot;, &quot;Belt&quot;, V(2.1, 0.28, 1.1), CF(0, 0.05, 0), M.Fabric, canvas)
-      		gear(m, &quot;Waist&quot;, &quot;PouchL&quot;, V(0.45, 0.5, 0.3), CF(-0.6, -0.05, -0.65), M.Fabric, canvas)
-      		gear(m, &quot;Waist&quot;, &quot;PouchR&quot;, V(0.45, 0.5, 0.3), CF(0.6, -0.05, -0.65), M.Fabric, canvas)
-      		gear(m, &quot;Waist&quot;, &quot;Canteen&quot;, V(0.55, 0.7, 0.4), CF(-0.75, -0.2, 0.7), M.Fabric, oliveDark)
+      		-- минимум снаряжения: ремень, два подсумка, фляга, перчатки и наручи. Никаких касок и навесного.
+      		gear(m, &quot;Waist&quot;, &quot;Belt&quot;, V(2.05, 0.22, 1.06), CF(0, 0.02, 0), M.Fabric, canvas)
+      		gear(m, &quot;Waist&quot;, &quot;PouchL&quot;, V(0.42, 0.45, 0.24), CF(-0.55, -0.02, -0.6), M.Fabric, canvas)
+      		gear(m, &quot;Waist&quot;, &quot;PouchR&quot;, V(0.42, 0.45, 0.24), CF(0.55, -0.02, -0.6), M.Fabric, canvas)
+      		gear(m, &quot;Waist&quot;, &quot;Canteen&quot;, V(0.45, 0.6, 0.3), CF(-0.82, -0.15, 0.62), M.Fabric, oliveDark)
       		gear(m, &quot;LeftHand&quot;, &quot;BracerL&quot;, V(0.98, 0.55, 0.98), CF(0, 0.55, 0), M.Leather, rgb(52, 40, 26))
       		gear(m, &quot;RightHand&quot;, &quot;BracerR&quot;, V(0.98, 0.55, 0.98), CF(0, 0.55, 0), M.Leather, rgb(52, 40, 26))
       		gear(m, &quot;LeftHand&quot;, &quot;GloveL&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
       		gear(m, &quot;RightHand&quot;, &quot;GloveR&quot;, V(1.06, 0.3, 1.06), CF(0, 0.05, 0), M.Leather, rgb(40, 32, 24))
       	end
       
+      	local GOLD = rgb(215, 175, 75)
+      
       	local m = soldier(1, &quot;Commander&quot;, &quot;Командир&quot;, true)
-      	helmet(m)
       	webbing(m)
-      	gear(m, &quot;Head&quot;, &quot;CamoBand&quot;, V(1.88, 0.16, 1.88), CF(0, 0.66, 0.02), M.Grass, rgb(70, 74, 38), true, true)
-      	gear(m, &quot;Head&quot;, &quot;Cigarettes&quot;, V(0.14, 0.3, 0.4), CF(0.82, 0.58, 0.18), M.Fabric, rgb(215, 210, 190), true)
-      	gear(m, &quot;Torso&quot;, &quot;Binoculars&quot;, V(0.6, 0.35, 0.3), CF(0, 0.05, -0.68), M.Metal, rgb(35, 35, 35))
-      	gear(m, &quot;Torso&quot;, &quot;OfficerStar&quot;, V(0.34, 0.34, 0.06), CF(0.55, 0.55, -0.7) * ANG(0, 0, 45), M.Metal, rgb(210, 170, 70))
-      	gear(m, &quot;Torso&quot;, &quot;BinocularStrap&quot;, V(0.16, 1.5, 0.05), CF(-0.2, 0.05, -0.62) * ANG(0, 0, 32), M.Fabric, rgb(80, 58, 34))
-      	gear(m, &quot;Waist&quot;, &quot;MapCase&quot;, V(0.32, 0.85, 0.95), CF(1.15, -0.15, 0.15), M.Leather, rgb(96, 64, 34))
-      	gear(m, &quot;Torso&quot;, &quot;CmdBackPanel&quot;, V(1.25, 0.9, 0.08), CF(0, 0.15, 0.6), M.Fabric, rgb(112, 98, 62))
-      	gear(m, &quot;Torso&quot;, &quot;CmdChevron1&quot;, V(0.7, 0.13, 0.1), CF(0, 0.28, 0.65), M.Metal, rgb(210, 170, 70))
-      	gear(m, &quot;Torso&quot;, &quot;CmdChevron2&quot;, V(0.7, 0.13, 0.1), CF(0, 0.02, 0.65), M.Metal, rgb(210, 170, 70))
+      	gear(m, &quot;Torso&quot;, &quot;CmdDiamond&quot;, V(0.36, 0.36, 0.06), CF(0.5, 0.5, -0.56) * ANG(0, 0, 45), M.Metal, GOLD)
+      	gear(m, &quot;Torso&quot;, &quot;CmdBar&quot;, V(0.4, 0.1, 0.06), CF(0.5, 0.2, -0.56), M.Metal, GOLD)
+      	gear(m, &quot;Torso&quot;, &quot;CmdBackBar&quot;, V(0.7, 0.12, 0.06), CF(0, 0.45, 0.56), M.Metal, GOLD)
       
       	m = soldier(2, &quot;Medic&quot;, &quot;Медик&quot;, false)
-      	helmet(m)
       	webbing(m)
-      	gear(m, &quot;Head&quot;, &quot;CrossBack&quot;, V(0.55, 0.55, 0.05), CF(0, 0.6, -0.9), M.Fabric, rgb(185, 180, 165), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossV&quot;, V(0.13, 0.4, 0.04), CF(0, 0.6, -0.94), M.Fabric, rgb(120, 40, 35), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossH&quot;, V(0.4, 0.13, 0.04), CF(0, 0.6, -0.95), M.Fabric, rgb(120, 40, 35), true)
-      	gear(m, &quot;Waist&quot;, &quot;MedBag&quot;, V(0.5, 0.9, 1), CF(1.3, -0.3, 0), M.Fabric, canvas)
-      	gear(m, &quot;Waist&quot;, &quot;MedBagCross&quot;, V(0.04, 0.35, 0.12), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
-      	gear(m, &quot;Waist&quot;, &quot;MedBagCross2&quot;, V(0.05, 0.12, 0.35), CF(1.57, -0.2, 0), M.Fabric, rgb(120, 40, 35))
-      	gear(m, &quot;Torso&quot;, &quot;Bandage&quot;, V(0.35, 0.35, 0.22), CF(-0.6, 0.35, -0.64), M.Fabric, rgb(205, 200, 180))
-      	-- белый чехол каски и кресты спереди/сзади/сверху + медпакет с крестом на спине
-      	gear(m, &quot;Head&quot;, &quot;HelmetCover&quot;, V(1.9, 1.16, 1.9), CF(0, 0.52, 0.02), M.Fabric, rgb(205, 198, 175), true, true)
-      	gear(m, &quot;Head&quot;, &quot;CrossFrontV&quot;, V(0.14, 0.42, 0.05), CF(0, 0.62, -0.98), M.Fabric, rgb(150, 35, 28), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossFrontH&quot;, V(0.42, 0.14, 0.05), CF(0, 0.62, -0.98), M.Fabric, rgb(150, 35, 28), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossRearPanel&quot;, V(0.55, 0.55, 0.05), CF(0, 0.6, 0.92), M.Fabric, rgb(225, 220, 200), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossRearV&quot;, V(0.14, 0.42, 0.05), CF(0, 0.6, 0.97), M.Fabric, rgb(150, 35, 28), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossRearH&quot;, V(0.42, 0.14, 0.05), CF(0, 0.6, 0.97), M.Fabric, rgb(150, 35, 28), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossTopPad&quot;, V(0.62, 0.05, 0.62), CF(0, 1.08, 0.02), M.Fabric, rgb(225, 220, 200), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossTopV&quot;, V(0.44, 0.06, 0.14), CF(0, 1.12, 0.02), M.Fabric, rgb(150, 35, 28), true)
-      	gear(m, &quot;Head&quot;, &quot;CrossTopH&quot;, V(0.14, 0.06, 0.44), CF(0, 1.12, 0.02), M.Fabric, rgb(150, 35, 28), true)
-      	gear(m, &quot;Torso&quot;, &quot;MedPack&quot;, V(1.35, 1.45, 0.5), CF(0, -0.05, 0.82), M.Fabric, rgb(190, 182, 158))
-      	gear(m, &quot;Torso&quot;, &quot;MedPackPanel&quot;, V(0.85, 0.85, 0.06), CF(0, -0.02, 1.09), M.Fabric, rgb(225, 220, 200))
-      	gear(m, &quot;Torso&quot;, &quot;MedPackCrossV&quot;, V(0.16, 0.62, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
-      	gear(m, &quot;Torso&quot;, &quot;MedPackCrossH&quot;, V(0.62, 0.16, 0.08), CF(0, -0.02, 1.13), M.Fabric, rgb(150, 35, 28))
+      	gear(m, &quot;Torso&quot;, &quot;MedPlate&quot;, V(0.52, 0.52, 0.05), CF(0, 0.35, -0.55), M.Fabric, rgb(228, 222, 205))
+      	gear(m, &quot;Torso&quot;, &quot;MedCrossV&quot;, V(0.13, 0.4, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
+      	gear(m, &quot;Torso&quot;, &quot;MedCrossH&quot;, V(0.4, 0.13, 0.06), CF(0, 0.35, -0.58), M.Fabric, rgb(170, 35, 28))
+      	gear(m, &quot;Torso&quot;, &quot;MedBackPlate&quot;, V(0.44, 0.44, 0.05), CF(0, 0.35, 0.55), M.Fabric, rgb(228, 222, 205))
+      	gear(m, &quot;Torso&quot;, &quot;MedBackCrossV&quot;, V(0.11, 0.34, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
+      	gear(m, &quot;Torso&quot;, &quot;MedBackCrossH&quot;, V(0.34, 0.11, 0.06), CF(0, 0.35, 0.58), M.Fabric, rgb(170, 35, 28))
       
       	m = soldier(3, &quot;RTO&quot;, &quot;Радист&quot;, false)
       	webbing(m)
-      	gear(m, &quot;Head&quot;, &quot;Boonie_Crown&quot;, V(1.32, 0.55, 1.32), CF(0, 0.58, 0), M.Fabric, olive, true, true)
-      	gear(m, &quot;Head&quot;, &quot;Boonie_Brim&quot;, V(2.1, 0.1, 2.1), CF(0, 0.34, 0), M.Fabric, oliveDark, true, true)
-      	gear(m, &quot;Torso&quot;, &quot;PRC25&quot;, V(1.5, 1.5, 0.65), CF(0, 0, 0.85), M.Metal, rgb(66, 72, 46), true)
-      	gear(m, &quot;Torso&quot;, &quot;PRC25_Panel&quot;, V(1.3, 0.3, 0.55), CF(0, 0.9, 0.85), M.Metal, rgb(40, 42, 32), true)
-      	gear(m, &quot;Torso&quot;, &quot;Antenna&quot;, V(0.07, 3, 0.07), CF(0.55, 2.3, 0.95) * ANG(8, 0, -6), M.Metal, rgb(25, 25, 25), true)
-      	gear(m, &quot;Torso&quot;, &quot;Handset&quot;, V(0.22, 0.65, 0.25), CF(-0.7, 0.45, -0.65), M.Metal, rgb(30, 30, 28))
-      	gear(m, &quot;Torso&quot;, &quot;RadioStripe&quot;, V(1.0, 0.16, 0.06), CF(0, 0.48, 1.2), M.Metal, rgb(120, 190, 190), true)
-      	gear(m, &quot;Torso&quot;, &quot;RadioCable&quot;, V(0.09, 1.5, 0.09), CF(0.72, 0.1, 0.62) * ANG(0, 0, -24), M.Metal, rgb(25, 25, 25), true)
-      	gear(m, &quot;Torso&quot;, &quot;AntennaTip&quot;, V(0.16, 0.22, 0.16), CF(0.78, 3.82, 0.92), M.Metal, rgb(180, 60, 40), true)
-      	gear(m, &quot;Head&quot;, &quot;EarCupL&quot;, V(0.18, 0.42, 0.42), CF(-0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
-      	gear(m, &quot;Head&quot;, &quot;EarCupR&quot;, V(0.18, 0.42, 0.42), CF(0.68, 0.05, 0), M.Metal, rgb(35, 35, 38), true)
-      	gear(m, &quot;Head&quot;, &quot;HeadsetBand&quot;, V(1.45, 0.12, 0.18), CF(0, 0.48, 0), M.Metal, rgb(35, 35, 38), true)
-      	gear(m, &quot;Head&quot;, &quot;MicBoom&quot;, V(0.08, 0.08, 0.55), CF(0.55, -0.28, -0.55) * ANG(0, 18, 0), M.Metal, rgb(35, 35, 38), true)
+      	gear(m, &quot;Torso&quot;, &quot;RadioPlate&quot;, V(0.44, 0.44, 0.06), CF(0, 0.35, -0.56), M.Metal, rgb(42, 48, 36))
+      	gear(m, &quot;Torso&quot;, &quot;RadioDot&quot;, V(0.15, 0.15, 0.07), CF(0, 0.32, -0.6), M.Metal, rgb(120, 210, 215))
+      	gear(m, &quot;Torso&quot;, &quot;RadioBar&quot;, V(0.3, 0.07, 0.07), CF(0, 0.54, -0.6), M.Metal, rgb(120, 210, 215))
+      	gear(m, &quot;Torso&quot;, &quot;RadioBack&quot;, V(0.4, 0.4, 0.06), CF(0, 0.35, 0.56), M.Metal, rgb(42, 48, 36))
+      	gear(m, &quot;Torso&quot;, &quot;RadioBackDot&quot;, V(0.13, 0.13, 0.07), CF(0, 0.35, 0.6), M.Metal, rgb(120, 210, 215))
       
       	m = soldier(4, &quot;Assault&quot;, &quot;Штурмовик&quot;, true)
-      	helmet(m)
       	webbing(m)
-      	for i = -1, 1 do
-      		gear(m, &quot;Head&quot;, &quot;Tally&quot;, V(0.05, 0.26, 0.05), CF(i * 0.13, 0.66, -0.9) * ANG(0, 0, 12), M.Metal, rgb(200, 195, 175), true)
+      	for row = 0, 1 do
+      		gear(m, &quot;Torso&quot;, &quot;ChevronL&quot;, V(0.34, 0.09, 0.06), CF(-0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, 32), M.Fabric, rgb(205, 200, 175))
+      		gear(m, &quot;Torso&quot;, &quot;ChevronR&quot;, V(0.34, 0.09, 0.06), CF(0.17, 0.48 - row * 0.24, -0.56) * ANG(0, 0, -32), M.Fabric, rgb(205, 200, 175))
       	end
-      	gear(m, &quot;Torso&quot;, &quot;FlakFront&quot;, V(1.95, 1.55, 0.22), CF(0, -0.02, -0.57), M.Fabric, rgb(92, 96, 62))
-      	gear(m, &quot;Torso&quot;, &quot;FlakBack&quot;, V(1.95, 1.55, 0.22), CF(0, -0.02, 0.57), M.Fabric, rgb(92, 96, 62))
-      	gear(m, &quot;Torso&quot;, &quot;FlakZip&quot;, V(0.07, 1.5, 0.04), CF(0, -0.02, -0.7), M.Metal, rgb(45, 45, 35))
-      	gear(m, &quot;Waist&quot;, &quot;AmmoPouch&quot;, V(0.9, 0.55, 0.35), CF(0, -0.05, 0.7), M.Fabric, canvas)
-      	gear(m, &quot;Torso&quot;, &quot;VestStripe1&quot;, V(1.5, 0.14, 0.07), CF(0, 0.35, -0.72), M.Fabric, rgb(34, 38, 24))
-      	gear(m, &quot;Torso&quot;, &quot;VestStripe2&quot;, V(1.5, 0.14, 0.07), CF(0, 0, -0.72), M.Fabric, rgb(34, 38, 24))
-      	gear(m, &quot;Torso&quot;, &quot;VestStripe3&quot;, V(1.5, 0.14, 0.07), CF(0, -0.35, -0.72), M.Fabric, rgb(34, 38, 24))
-      	gear(m, &quot;Torso&quot;, &quot;GrenadeL&quot;, V(0.34, 0.55, 0.3), CF(-0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
-      	gear(m, &quot;Torso&quot;, &quot;GrenadeR&quot;, V(0.34, 0.55, 0.3), CF(0.72, -0.15, -0.66), M.Metal, rgb(70, 84, 48))
-      	gear(m, &quot;Torso&quot;, &quot;AssaultBackPanel&quot;, V(1.25, 0.95, 0.08), CF(0, 0.1, 0.71), M.Fabric, rgb(40, 46, 28))
-      	gear(m, &quot;Torso&quot;, &quot;AssaultBackMark1&quot;, V(0.8, 0.16, 0.08), CF(0, 0.24, 0.76), M.Fabric, rgb(205, 200, 175))
-      	gear(m, &quot;Torso&quot;, &quot;AssaultBackMark2&quot;, V(0.8, 0.16, 0.08), CF(0, -0.04, 0.76), M.Fabric, rgb(205, 200, 175))
-      	gear(m, &quot;Head&quot;, &quot;HelmetStripeL&quot;, V(0.06, 0.3, 1.1), CF(-0.92, 0.5, 0.02), M.Fabric, rgb(205, 200, 175), true)
-      	gear(m, &quot;Head&quot;, &quot;HelmetStripeR&quot;, V(0.06, 0.3, 1.1), CF(0.92, 0.5, 0.02), M.Fabric, rgb(205, 200, 175), true)
+      	gear(m, &quot;Torso&quot;, &quot;AssaultBackBar&quot;, V(0.6, 0.1, 0.06), CF(0, 0.4, 0.56), M.Fabric, rgb(205, 200, 175))
       end
       
       ---------------------------------------------------------------- ВЬЕТНАМЦЫ И МОНСТР (ServerStorage/Enemies)
@@ -7918,6 +7830,12 @@
       ---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ
       -- rotation задаётся в пространстве родительской части, поэтому одинаково работает на R6 и R15
       local function jointPose(motor, rotation, offset)
+      	-- новые суставы (AnimationConstraint): их Transform ведёт Animator.
+      	-- Записывать туда конъюгацию от C0 нельзя — рука выворачивается в «палку».
+      	-- Возвращаем текущее значение: присвоение становится нейтральным.
+      	if motor:IsA("AnimationConstraint") then
+      		return motor.Transform
+      	end
       	local c0 = motor.C0.Rotation
       	return c0:Inverse() * CFrame.new(offset or Vector3.zero) * rotation * c0
       end
@@ -8073,13 +7991,14 @@
       			elseif tool.Name == "Chalk" and wheelOpen then
       				chalkAmt = 1
       			end
-      			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
+      			local pitchComp = -math.clamp(pitch, -1.15, 1.15) -- рука следует за взглядом: вниз-вниз, вверх-вверх
+      			local rotation = CFrame.Angles(math.rad(90) + pitchComp + swayY, swayX, 0)
       				* CFrame.Angles(-equipAmt * 0.55 - kick * 0.16 + dry * 0.1 + flashDip * 0.3, equipAmt * 0.25, chalkAmt * math.sin(nowC * 5) * 0.12)
       			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
       			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
       			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры (при осмотре подходит позже)
       			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitch * 0.6, 0, -0.38)) end
+      			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitchComp * 0.6, 0, -0.38)) end
       			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
       			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(-kick * 0.35 - equipAmt * 0.3 - dry * 0.5 + chalkAmt * math.cos(nowC * 5) * 0.12, 0, 0)) end
       			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
@@ -8869,39 +8788,70 @@
       		gui.Adornee = entry.part
       		local lbl = Instance.new("TextLabel")
       		lbl.Size = UDim2.new(1, 0, 1, 0)
-      		lbl.BackgroundTransparency = 1
+      		lbl.BackgroundColor3 = Color3.fromRGB(10, 10, 8)
+      		lbl.BackgroundTransparency = 0.35
       		lbl.Font = Enum.Font.GothamBold
-      		lbl.TextSize = 15
-      		lbl.TextStrokeTransparency = 0.1
+      		lbl.TextSize = 16
+      		lbl.TextStrokeTransparency = 0.15
       		lbl.Parent = gui
+      		local corner = Instance.new("UICorner")
+      		corner.CornerRadius = UDim.new(0, 9)
+      		corner.Parent = lbl
+      		local stroke = Instance.new("UIStroke")
+      		stroke.Thickness = 1.5
+      		stroke.Transparency = 0.35
+      		stroke.Parent = lbl
       		gui.Parent = entry.part
-      		rec = {gui = gui, label = lbl}
+      		rec = {gui = gui, label = lbl, stroke = stroke}
       		markerGuis[entry.part] = rec
       	end
       	rec.label.Text = text
       	rec.label.TextColor3 = color
+      	if rec.stroke then rec.stroke.Color = color end
       	if rec.gui.Parent then rec.gui.Enabled = true end
       end
       
-      local function updateMarkers(rootPos)
+      -- стрелка у компаса: показывает направление на ближайшую нужную цель
+      local arrowLabel = Instance.new("TextLabel")
+      arrowLabel.AnchorPoint = Vector2.new(0.5, 0)
+      arrowLabel.Position = UDim2.new(0.5, -108, 0, 4)
+      arrowLabel.Size = UDim2.fromOffset(34, 34)
+      arrowLabel.BackgroundTransparency = 1
+      arrowLabel.Font = Enum.Font.GothamBold
+      arrowLabel.TextSize = 24
+      arrowLabel.Text = "▲"
+      arrowLabel.TextColor3 = Color3.fromRGB(255, 199, 92)
+      arrowLabel.TextStrokeTransparency = 0.2
+      arrowLabel.Visible = false
+      arrowLabel.Parent = objectiveGui
+      
+      local function updateMarkers(rootPos, camera)
       	for _, rec in pairs(markerGuis) do
       		if rec.gui.Parent then rec.gui.Enabled = false end
       	end
+      	arrowLabel.Visible = false
       	if not deployed() or not rootPos then return end
+      	local nearestOverall = nil
       	local function nearest(objective, unturnedOnly)
       		local best, bestDist = nil, math.huge
       		for _, e in ipairs(markerCache) do
       			if e.objective == objective and e.part.Parent
-      				and not (unturnedOnly and e.model:GetAttribute("Turned")) then
+      				and not (unturnedOnly and e.model:GetAttribute("Turned"))
+      				and math.abs(e.part.Position.Y - rootPos.Y) <= 26 then -- тот же уровень: с поверхности не показываем подземные предметы
       				local d = (e.part.Position - rootPos).Magnitude
-      				if d < bestDist then best, bestDist = e, d end
+      				if d < bestDist and d <= 110 then best, bestDist = e, d end
       			end
       		end
       		return best, bestDist
       	end
       	local function show(objective, label, color, unturnedOnly)
       		local e, d = nearest(objective, unturnedOnly)
-      		if e then markerFor(e, "◆ " .. label .. " · " .. math.floor(d) .. "м", color or MARKER_COLOR) end
+      		if e then
+      			markerFor(e, "◆ " .. label .. " · " .. math.floor(d) .. "м", color or MARKER_COLOR)
+      			if not nearestOverall or d < nearestOverall.d then
+      				nearestOverall = {pos = e.part.Position, d = d}
+      			end
+      		end
       	end
       	if player:GetAttribute("HasRustKey") ~= true then show("Ключ", "ключ") end
       	if player:GetAttribute("HasIntel") ~= true then show("Разведданные", "разведданные") end
@@ -8910,6 +8860,11 @@
       	if player:GetAttribute("HasC4") == true then show("Точка подрыва", "точка подрыва") end
       	if (workspace:GetAttribute("ValvesTurned") or 0) < 3 then show("Вентиль", "вентиль", nil, true) end
       	if workspace:GetAttribute("RadioCalled") == true then show("Выход", "ВЫХОД", EXIT_COLOR) end
+      	if nearestOverall and camera then
+      		local localDir = camera.CFrame:VectorToObjectSpace(nearestOverall.pos - rootPos)
+      		arrowLabel.Rotation = math.deg(math.atan2(localDir.X, -localDir.Z))
+      		arrowLabel.Visible = true
+      	end
       end
       
       local objTimer = 0
@@ -8970,7 +8925,7 @@
       			refreshMarkerCache()
       		end
       		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-      		updateMarkers(rootPart and rootPart.Position or nil)
+      		updateMarkers(rootPart and rootPart.Position or nil, camera)
       	end
       	if not active then
       		mapRoot.Visible = false

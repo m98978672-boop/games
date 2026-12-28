@@ -112,6 +112,12 @@ ContextActionService:SetTitle("Crawl", "Ползти")
 ---------------------------------------------------------------- ПРОЦЕДУРНАЯ АНИМАЦИЯ
 -- rotation задаётся в пространстве родительской части, поэтому одинаково работает на R6 и R15
 local function jointPose(motor, rotation, offset)
+	-- новые суставы (AnimationConstraint): их Transform ведёт Animator.
+	-- Записывать туда конъюгацию от C0 нельзя — рука выворачивается в «палку».
+	-- Возвращаем текущее значение: присвоение становится нейтральным.
+	if motor:IsA("AnimationConstraint") then
+		return motor.Transform
+	end
 	local c0 = motor.C0.Rotation
 	return c0:Inverse() * CFrame.new(offset or Vector3.zero) * rotation * c0
 end
@@ -267,13 +273,14 @@ RunService.PreSimulation:Connect(function(dt)
 			elseif tool.Name == "Chalk" and wheelOpen then
 				chalkAmt = 1
 			end
-			local rotation = CFrame.Angles(math.rad(90) + pitch + swayY, swayX, 0)
+			local pitchComp = -math.clamp(pitch, -1.15, 1.15) -- рука следует за взглядом: вниз-вниз, вверх-вверх
+			local rotation = CFrame.Angles(math.rad(90) + pitchComp + swayY, swayX, 0)
 				* CFrame.Angles(-equipAmt * 0.55 - kick * 0.16 + dry * 0.1 + flashDip * 0.3, equipAmt * 0.25, chalkAmt * math.sin(nowC * 5) * 0.12)
 			local shoulder = motors.RightShoulder or motors["Right Shoulder"]
 			if shoulder then shoulder.Transform = jointPose(shoulder, rotation) end
 			-- вторая рука поддерживает оружие снизу вместо маха ходьбы у камеры (при осмотре подходит позже)
 			local lShoulder = motors.LeftShoulder or motors["Left Shoulder"]
-			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitch * 0.6, 0, -0.38)) end
+			if lShoulder then lShoulder.Transform = jointPose(lShoulder, CFrame.Angles(math.rad(68) - equipAmt * 0.3 + pitchComp * 0.6, 0, -0.38)) end
 			if motors.LeftElbow then motors.LeftElbow.Transform = jointPose(motors.LeftElbow, CFrame.Angles(math.rad(-28), 0, 0)) end
 			if motors.RightElbow then motors.RightElbow.Transform = jointPose(motors.RightElbow, CFrame.Angles(-kick * 0.35 - equipAmt * 0.3 - dry * 0.5 + chalkAmt * math.cos(nowC * 5) * 0.12, 0, 0)) end
 			if motors.RightWrist then motors.RightWrist.Transform = CFrame.identity end
