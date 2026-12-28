@@ -226,6 +226,13 @@
     	m.WorldPivot = CF()
     	root.PivotOffset = CF(0, -rootSize.Y / 2, 0)
     	if itemId then prompt(root, action, label, itemId, hold) end
+    	-- тусклый тёплый блик: предмет заметно в темноте уголком глаза — без подписей и маркеров в мире
+    	new("PointLight", {Color = rgb(255, 196, 120), Range = 5, Brightness = 0.85, Shadows = false}, root)
+    	new("ParticleEmitter", {
+    		Rate = 2.5, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(0.2, 0.7),
+    		SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.14),
+    		Transparency = NumberSequence.new(0.35, 1), Color = ColorSequence.new(rgb(255, 215, 150)), LightInfluence = 0,
+    	}, root)
     	return m, root
     end
     
@@ -778,6 +785,9 @@
     	corridor(m, pal, 0, -10)
     	local g = new("Model", {Name = gateName}, m)
     	local door = part(g, "Door", V(6, 6, 0.8), CF(0, 3, -5), mat, color)
+    	-- красная лампа над запертой дверью: издалека видно «вот сюда с ключом», без всяких подписей
+    	local lamp = part(g, "GateLamp", V(0.55, 0.55, 0.55), CF(0, 5.3, -4.3), M.Neon, rgb(255, 120, 60))
+    	pointLight(lamp, rgb(255, 110, 55), 10, 1.4)
     	g.PrimaryPart = door
     	for _, y in ipairs({1.2, 4.8}) do
     		deco(g, "Band", V(6, 0.4, 0.15), CF(0, y, -4.52), M.CorrodedMetal, rgb(80, 55, 35))
@@ -4529,6 +4539,9 @@
     		computePath(e, dest)
     	end
     	if not followPath(e, now) then
+    		if (rootPos - dest).Magnitude >= 4 and not e.path then
+    			e.humanoid:MoveTo(dest) -- навмеш не дал пути: идём напрямую (коридоры прямые), лишь бы не стоять столбом
+    		end
     		if (rootPos - dest).Magnitude < 4 then
     			if e.patrolDest and dest == e.patrolDest then
     				startLifePause(e, now) -- дошёл: теперь что-то поделает на месте
@@ -4640,7 +4653,21 @@
     	end)
     end
     
-    watchFolder(workspace:WaitForChild("Map_Runtime", 30))
+    -- Map_Runtime рождается только при старте отряда — минутами позже загрузки скрипта.
+    -- Ждать без таймаута (прежние 30 секунд истекали до старта, и враги навсегда оставались
+    -- неактивированными статуями) + пересканирование каждые 4 секунды для надёжности.
+    task.spawn(function()
+    	local runtime = workspace:WaitForChild("Map_Runtime")
+    	watchFolder(runtime)
+    	while true do
+    		task.wait(4)
+    		if runtime.Parent then
+    			for _, d in ipairs(runtime:GetDescendants()) do
+    				if d:IsA("Model") then activate(d) end
+    			end
+    		end
+    	end
+    end)
     watchFolder(workspace:FindFirstChild("Map_TestTunnel"))
     
     -- слух: шум выстрелов/вентилей/гранат идёт через Bindable NoiseEvent (position, radius, kind?)
@@ -4675,12 +4702,7 @@
     	motor.Transform = motor.C0:Inverse() * rotation * motor.C0
     end
     
-    task.spawn(function()
-    	while true do
-    		local dt = RunService.Heartbeat:Wait()
-    		local now = os.clock()
-    		for _, e in ipairs(enemies) do
-    			if not e.model.Parent or not e.motors then continue end
+    local function animateEnemy(e, dt, now)
     			local m = e.motors
     			local hum = e.humanoid
     			local seed = e.animSeed or 0
@@ -4695,7 +4717,7 @@
     				poseJoint(m["Right Shoulder"], CFrame.Angles(0.9 + 0.5 * ease, 0, 0.7 + 0.5 * ease))
     				poseJoint(m["Left Shoulder"], CFrame.Angles(0.4 + 0.3 * ease, 0, -(0.8 + 0.4 * ease)))
     				poseJoint(m.Neck, CFrame.Angles(0.5 * ease, spin * ease, 0.3 * ease))
-    				continue
+    				return
     			end
     			if e.lastHealth ~= nil and hum.Health < e.lastHealth then
     				e.flinchAt = now
@@ -4803,6 +4825,18 @@
     			else
     				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a + lCheck * 40) - recoil * 0.18 - flinch * 0.4 - stagger * 0.5 - reloadAmt * math.rad(38) + breathe * 1.5 + alert * math.rad(18), 0, 0.18 - 0.1 * a + reloadAmt * 0.12))
     				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a + lCheck * 34) - swing * 0.6 * (1 - a) * amp - reloadAmt * math.rad(42) - flinch * 0.3, 0, -0.15 + 0.08 * a))
+    			end
+    end
+    
+    task.spawn(function()
+    	while true do
+    		local dt = RunService.Heartbeat:Wait()
+    		local now = os.clock()
+    		for _, e in ipairs(enemies) do
+    			local ok = pcall(animateEnemy, e, dt, now)
+    			if not ok and not e.warnedAnimate then
+    				e.warnedAnimate = true
+    				warn("[EnemyAI] Ошибка анимации врага " .. tostring(e.kind))
     			end
     		end
     	end
@@ -6464,6 +6498,13 @@
       	m.WorldPivot = CF()
       	root.PivotOffset = CF(0, -rootSize.Y / 2, 0)
       	if itemId then prompt(root, action, label, itemId, hold) end
+      	-- тусклый тёплый блик: предмет заметно в темноте уголком глаза — без подписей и маркеров в мире
+      	new(&quot;PointLight&quot;, {Color = rgb(255, 196, 120), Range = 5, Brightness = 0.85, Shadows = false}, root)
+      	new(&quot;ParticleEmitter&quot;, {
+      		Rate = 2.5, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(0.2, 0.7),
+      		SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.14),
+      		Transparency = NumberSequence.new(0.35, 1), Color = ColorSequence.new(rgb(255, 215, 150)), LightInfluence = 0,
+      	}, root)
       	return m, root
       end
       
@@ -7016,6 +7057,9 @@
       	corridor(m, pal, 0, -10)
       	local g = new(&quot;Model&quot;, {Name = gateName}, m)
       	local door = part(g, &quot;Door&quot;, V(6, 6, 0.8), CF(0, 3, -5), mat, color)
+      	-- красная лампа над запертой дверью: издалека видно «вот сюда с ключом», без всяких подписей
+      	local lamp = part(g, &quot;GateLamp&quot;, V(0.55, 0.55, 0.55), CF(0, 5.3, -4.3), M.Neon, rgb(255, 120, 60))
+      	pointLight(lamp, rgb(255, 110, 55), 10, 1.4)
       	g.PrimaryPart = door
       	for _, y in ipairs({1.2, 4.8}) do
       		deco(g, &quot;Band&quot;, V(6, 0.4, 0.15), CF(0, y, -4.52), M.CorrodedMetal, rgb(80, 55, 35))
@@ -8721,8 +8765,8 @@
       		text = "СЕКТОР 0 · ПОВЕРХНОСТЬ: иди к люку у лагеря и спускайся вниз [E]"
       	elseif camY > -45 then
       		text = player:GetAttribute("HasRustKey") == true
-      			and "СЕКТОР 1: ключ есть → иди к затвору с решёткой и открой его ключом — проход в Сектор 2"
-      			or "СЕКТОР 1: ржавый ключ-монтировка лежит в тупиковых комнатах → подбери его и найди затвор в Сектор 2. Мелки [G] помогут не плутать"
+      			and "СЕКТОР 1 · ШАГ 2/2: иди к запертой деревянной двери с красной лампой в конце главного хода и зажми [E] на 2 секунды — ключ откроет проход в Сектор 2"
+      			or "СЕКТОР 1 · ШАГ 1/2: ржавый ключ лежит в КОНЦЕ боковой ветки-тупика (сверни с главного хода и иди до упора; ключ тускло блестит в темноте). Шаг 2 — запертая дверь с красной лампой в конце главного хода"
       	elseif camY > -85 then
       		local parts = {"СЕКТОР 2"}
       		if player:GetAttribute("HasIntel") ~= true then
@@ -8750,121 +8794,6 @@
       	end
       	objectiveLabel.Text = text
       	objectiveGui.Enabled = true
-      end
-      
-      ---------------------------------------------------------------- МАРКЕРЫ ПРЕДМЕТОВ ЦЕЛИ
-      -- ромбы с расстоянием над тем, что нужно сейчас: ключ, разведданные, карта, вентили, записки, выход.
-      -- в темноте туннелей иначе предметы не найти (предметы лежат в тупиках).
-      local markerCache = {} -- {{model, part, objective}}
-      local markerGuis = {} -- [part] = {gui, label}
-      local markerScanAt = 0
-      local MARKER_COLOR = Color3.fromRGB(255, 199, 92)
-      local EXIT_COLOR = Color3.fromRGB(140, 255, 160)
-      
-      local function refreshMarkerCache()
-      	local runtime = workspace:FindFirstChild("Map_Runtime")
-      	if not runtime then return end
-      	local found = {}
-      	for _, d in ipairs(runtime:GetDescendants()) do
-      		if d:IsA("Model") and d:GetAttribute("Objective") then
-      			local part = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
-      			if part then
-      				table.insert(found, {model = d, part = part, objective = d:GetAttribute("Objective")})
-      			end
-      		end
-      	end
-      	if #found > 0 then markerCache = found end
-      end
-      
-      local function markerFor(entry, text, color)
-      	local rec = markerGuis[entry.part]
-      	if not rec then
-      		local gui = Instance.new("BillboardGui")
-      		gui.Name = "ObjectiveMarker"
-      		gui.Size = UDim2.fromOffset(160, 42)
-      		gui.StudsOffset = Vector3.new(0, 2.6, 0)
-      		gui.AlwaysOnTop = true
-      		gui.MaxDistance = 110
-      		gui.Adornee = entry.part
-      		local lbl = Instance.new("TextLabel")
-      		lbl.Size = UDim2.new(1, 0, 1, 0)
-      		lbl.BackgroundColor3 = Color3.fromRGB(10, 10, 8)
-      		lbl.BackgroundTransparency = 0.35
-      		lbl.Font = Enum.Font.GothamBold
-      		lbl.TextSize = 16
-      		lbl.TextStrokeTransparency = 0.15
-      		lbl.Parent = gui
-      		local corner = Instance.new("UICorner")
-      		corner.CornerRadius = UDim.new(0, 9)
-      		corner.Parent = lbl
-      		local stroke = Instance.new("UIStroke")
-      		stroke.Thickness = 1.5
-      		stroke.Transparency = 0.35
-      		stroke.Parent = lbl
-      		gui.Parent = entry.part
-      		rec = {gui = gui, label = lbl, stroke = stroke}
-      		markerGuis[entry.part] = rec
-      	end
-      	rec.label.Text = text
-      	rec.label.TextColor3 = color
-      	if rec.stroke then rec.stroke.Color = color end
-      	if rec.gui.Parent then rec.gui.Enabled = true end
-      end
-      
-      -- стрелка у компаса: показывает направление на ближайшую нужную цель
-      local arrowLabel = Instance.new("TextLabel")
-      arrowLabel.AnchorPoint = Vector2.new(0.5, 0)
-      arrowLabel.Position = UDim2.new(0.5, -108, 0, 4)
-      arrowLabel.Size = UDim2.fromOffset(34, 34)
-      arrowLabel.BackgroundTransparency = 1
-      arrowLabel.Font = Enum.Font.GothamBold
-      arrowLabel.TextSize = 24
-      arrowLabel.Text = "▲"
-      arrowLabel.TextColor3 = Color3.fromRGB(255, 199, 92)
-      arrowLabel.TextStrokeTransparency = 0.2
-      arrowLabel.Visible = false
-      arrowLabel.Parent = objectiveGui
-      
-      local function updateMarkers(rootPos, camera)
-      	for _, rec in pairs(markerGuis) do
-      		if rec.gui.Parent then rec.gui.Enabled = false end
-      	end
-      	arrowLabel.Visible = false
-      	if not deployed() or not rootPos then return end
-      	local nearestOverall = nil
-      	local function nearest(objective, unturnedOnly)
-      		local best, bestDist = nil, math.huge
-      		for _, e in ipairs(markerCache) do
-      			if e.objective == objective and e.part.Parent
-      				and not (unturnedOnly and e.model:GetAttribute("Turned"))
-      				and math.abs(e.part.Position.Y - rootPos.Y) <= 26 then -- тот же уровень: с поверхности не показываем подземные предметы
-      				local d = (e.part.Position - rootPos).Magnitude
-      				if d < bestDist and d <= 110 then best, bestDist = e, d end
-      			end
-      		end
-      		return best, bestDist
-      	end
-      	local function show(objective, label, color, unturnedOnly)
-      		local e, d = nearest(objective, unturnedOnly)
-      		if e then
-      			markerFor(e, "◆ " .. label .. " · " .. math.floor(d) .. "м", color or MARKER_COLOR)
-      			if not nearestOverall or d < nearestOverall.d then
-      				nearestOverall = {pos = e.part.Position, d = d}
-      			end
-      		end
-      	end
-      	if player:GetAttribute("HasRustKey") ~= true then show("Ключ", "ключ") end
-      	if player:GetAttribute("HasIntel") ~= true then show("Разведданные", "разведданные") end
-      	if not player:GetAttribute("HasMap") then show("Карта", "карта") end
-      	if (player:GetAttribute("RitualNotes") or 0) < 3 then show("Записка", "записка") end
-      	if player:GetAttribute("HasC4") == true then show("Точка подрыва", "точка подрыва") end
-      	if (workspace:GetAttribute("ValvesTurned") or 0) < 3 then show("Вентиль", "вентиль", nil, true) end
-      	if workspace:GetAttribute("RadioCalled") == true then show("Выход", "ВЫХОД", EXIT_COLOR) end
-      	if nearestOverall and camera then
-      		local localDir = camera.CFrame:VectorToObjectSpace(nearestOverall.pos - rootPos)
-      		arrowLabel.Rotation = math.deg(math.atan2(localDir.X, -localDir.Z))
-      		arrowLabel.Visible = true
-      	end
       end
       
       local objTimer = 0
@@ -8920,12 +8849,6 @@
       	if objTimer > 0.25 then
       		objTimer = 0
       		updateObjective(camera)
-      		if os.clock() - markerScanAt > 3 then
-      			markerScanAt = os.clock()
-      			refreshMarkerCache()
-      		end
-      		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-      		updateMarkers(rootPart and rootPart.Position or nil, camera)
       	end
       	if not active then
       		mapRoot.Visible = false

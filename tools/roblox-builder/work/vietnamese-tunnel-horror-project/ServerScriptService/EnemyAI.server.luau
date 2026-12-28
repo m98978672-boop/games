@@ -683,6 +683,9 @@ local function tickEnemy(e)
 		computePath(e, dest)
 	end
 	if not followPath(e, now) then
+		if (rootPos - dest).Magnitude >= 4 and not e.path then
+			e.humanoid:MoveTo(dest) -- навмеш не дал пути: идём напрямую (коридоры прямые), лишь бы не стоять столбом
+		end
 		if (rootPos - dest).Magnitude < 4 then
 			if e.patrolDest and dest == e.patrolDest then
 				startLifePause(e, now) -- дошёл: теперь что-то поделает на месте
@@ -794,7 +797,21 @@ local function watchFolder(folder)
 	end)
 end
 
-watchFolder(workspace:WaitForChild("Map_Runtime", 30))
+-- Map_Runtime рождается только при старте отряда — минутами позже загрузки скрипта.
+-- Ждать без таймаута (прежние 30 секунд истекали до старта, и враги навсегда оставались
+-- неактивированными статуями) + пересканирование каждые 4 секунды для надёжности.
+task.spawn(function()
+	local runtime = workspace:WaitForChild("Map_Runtime")
+	watchFolder(runtime)
+	while true do
+		task.wait(4)
+		if runtime.Parent then
+			for _, d in ipairs(runtime:GetDescendants()) do
+				if d:IsA("Model") then activate(d) end
+			end
+		end
+	end
+end)
 watchFolder(workspace:FindFirstChild("Map_TestTunnel"))
 
 -- слух: шум выстрелов/вентилей/гранат идёт через Bindable NoiseEvent (position, radius, kind?)
@@ -829,12 +846,7 @@ local function poseJoint(motor, rotation)
 	motor.Transform = motor.C0:Inverse() * rotation * motor.C0
 end
 
-task.spawn(function()
-	while true do
-		local dt = RunService.Heartbeat:Wait()
-		local now = os.clock()
-		for _, e in ipairs(enemies) do
-			if not e.model.Parent or not e.motors then continue end
+local function animateEnemy(e, dt, now)
 			local m = e.motors
 			local hum = e.humanoid
 			local seed = e.animSeed or 0
@@ -849,7 +861,7 @@ task.spawn(function()
 				poseJoint(m["Right Shoulder"], CFrame.Angles(0.9 + 0.5 * ease, 0, 0.7 + 0.5 * ease))
 				poseJoint(m["Left Shoulder"], CFrame.Angles(0.4 + 0.3 * ease, 0, -(0.8 + 0.4 * ease)))
 				poseJoint(m.Neck, CFrame.Angles(0.5 * ease, spin * ease, 0.3 * ease))
-				continue
+				return
 			end
 			if e.lastHealth ~= nil and hum.Health < e.lastHealth then
 				e.flinchAt = now
@@ -957,6 +969,18 @@ task.spawn(function()
 			else
 				poseJoint(m["Right Shoulder"], CFrame.Angles(math.rad(35 + 52 * a + lCheck * 40) - recoil * 0.18 - flinch * 0.4 - stagger * 0.5 - reloadAmt * math.rad(38) + breathe * 1.5 + alert * math.rad(18), 0, 0.18 - 0.1 * a + reloadAmt * 0.12))
 				poseJoint(m["Left Shoulder"], CFrame.Angles(math.rad(30 + 55 * a + lCheck * 34) - swing * 0.6 * (1 - a) * amp - reloadAmt * math.rad(42) - flinch * 0.3, 0, -0.15 + 0.08 * a))
+			end
+end
+
+task.spawn(function()
+	while true do
+		local dt = RunService.Heartbeat:Wait()
+		local now = os.clock()
+		for _, e in ipairs(enemies) do
+			local ok = pcall(animateEnemy, e, dt, now)
+			if not ok and not e.warnedAnimate then
+				e.warnedAnimate = true
+				warn("[EnemyAI] Ошибка анимации врага " .. tostring(e.kind))
 			end
 		end
 	end

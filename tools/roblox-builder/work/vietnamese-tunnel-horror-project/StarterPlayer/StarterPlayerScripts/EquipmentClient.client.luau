@@ -441,8 +441,8 @@ local function updateObjective(camera)
 		text = "СЕКТОР 0 · ПОВЕРХНОСТЬ: иди к люку у лагеря и спускайся вниз [E]"
 	elseif camY > -45 then
 		text = player:GetAttribute("HasRustKey") == true
-			and "СЕКТОР 1: ключ есть → иди к затвору с решёткой и открой его ключом — проход в Сектор 2"
-			or "СЕКТОР 1: ржавый ключ-монтировка лежит в тупиковых комнатах → подбери его и найди затвор в Сектор 2. Мелки [G] помогут не плутать"
+			and "СЕКТОР 1 · ШАГ 2/2: иди к запертой деревянной двери с красной лампой в конце главного хода и зажми [E] на 2 секунды — ключ откроет проход в Сектор 2"
+			or "СЕКТОР 1 · ШАГ 1/2: ржавый ключ лежит в КОНЦЕ боковой ветки-тупика (сверни с главного хода и иди до упора; ключ тускло блестит в темноте). Шаг 2 — запертая дверь с красной лампой в конце главного хода"
 	elseif camY > -85 then
 		local parts = {"СЕКТОР 2"}
 		if player:GetAttribute("HasIntel") ~= true then
@@ -470,121 +470,6 @@ local function updateObjective(camera)
 	end
 	objectiveLabel.Text = text
 	objectiveGui.Enabled = true
-end
-
----------------------------------------------------------------- МАРКЕРЫ ПРЕДМЕТОВ ЦЕЛИ
--- ромбы с расстоянием над тем, что нужно сейчас: ключ, разведданные, карта, вентили, записки, выход.
--- в темноте туннелей иначе предметы не найти (предметы лежат в тупиках).
-local markerCache = {} -- {{model, part, objective}}
-local markerGuis = {} -- [part] = {gui, label}
-local markerScanAt = 0
-local MARKER_COLOR = Color3.fromRGB(255, 199, 92)
-local EXIT_COLOR = Color3.fromRGB(140, 255, 160)
-
-local function refreshMarkerCache()
-	local runtime = workspace:FindFirstChild("Map_Runtime")
-	if not runtime then return end
-	local found = {}
-	for _, d in ipairs(runtime:GetDescendants()) do
-		if d:IsA("Model") and d:GetAttribute("Objective") then
-			local part = d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
-			if part then
-				table.insert(found, {model = d, part = part, objective = d:GetAttribute("Objective")})
-			end
-		end
-	end
-	if #found > 0 then markerCache = found end
-end
-
-local function markerFor(entry, text, color)
-	local rec = markerGuis[entry.part]
-	if not rec then
-		local gui = Instance.new("BillboardGui")
-		gui.Name = "ObjectiveMarker"
-		gui.Size = UDim2.fromOffset(160, 42)
-		gui.StudsOffset = Vector3.new(0, 2.6, 0)
-		gui.AlwaysOnTop = true
-		gui.MaxDistance = 110
-		gui.Adornee = entry.part
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, 0, 1, 0)
-		lbl.BackgroundColor3 = Color3.fromRGB(10, 10, 8)
-		lbl.BackgroundTransparency = 0.35
-		lbl.Font = Enum.Font.GothamBold
-		lbl.TextSize = 16
-		lbl.TextStrokeTransparency = 0.15
-		lbl.Parent = gui
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 9)
-		corner.Parent = lbl
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 1.5
-		stroke.Transparency = 0.35
-		stroke.Parent = lbl
-		gui.Parent = entry.part
-		rec = {gui = gui, label = lbl, stroke = stroke}
-		markerGuis[entry.part] = rec
-	end
-	rec.label.Text = text
-	rec.label.TextColor3 = color
-	if rec.stroke then rec.stroke.Color = color end
-	if rec.gui.Parent then rec.gui.Enabled = true end
-end
-
--- стрелка у компаса: показывает направление на ближайшую нужную цель
-local arrowLabel = Instance.new("TextLabel")
-arrowLabel.AnchorPoint = Vector2.new(0.5, 0)
-arrowLabel.Position = UDim2.new(0.5, -108, 0, 4)
-arrowLabel.Size = UDim2.fromOffset(34, 34)
-arrowLabel.BackgroundTransparency = 1
-arrowLabel.Font = Enum.Font.GothamBold
-arrowLabel.TextSize = 24
-arrowLabel.Text = "▲"
-arrowLabel.TextColor3 = Color3.fromRGB(255, 199, 92)
-arrowLabel.TextStrokeTransparency = 0.2
-arrowLabel.Visible = false
-arrowLabel.Parent = objectiveGui
-
-local function updateMarkers(rootPos, camera)
-	for _, rec in pairs(markerGuis) do
-		if rec.gui.Parent then rec.gui.Enabled = false end
-	end
-	arrowLabel.Visible = false
-	if not deployed() or not rootPos then return end
-	local nearestOverall = nil
-	local function nearest(objective, unturnedOnly)
-		local best, bestDist = nil, math.huge
-		for _, e in ipairs(markerCache) do
-			if e.objective == objective and e.part.Parent
-				and not (unturnedOnly and e.model:GetAttribute("Turned"))
-				and math.abs(e.part.Position.Y - rootPos.Y) <= 26 then -- тот же уровень: с поверхности не показываем подземные предметы
-				local d = (e.part.Position - rootPos).Magnitude
-				if d < bestDist and d <= 110 then best, bestDist = e, d end
-			end
-		end
-		return best, bestDist
-	end
-	local function show(objective, label, color, unturnedOnly)
-		local e, d = nearest(objective, unturnedOnly)
-		if e then
-			markerFor(e, "◆ " .. label .. " · " .. math.floor(d) .. "м", color or MARKER_COLOR)
-			if not nearestOverall or d < nearestOverall.d then
-				nearestOverall = {pos = e.part.Position, d = d}
-			end
-		end
-	end
-	if player:GetAttribute("HasRustKey") ~= true then show("Ключ", "ключ") end
-	if player:GetAttribute("HasIntel") ~= true then show("Разведданные", "разведданные") end
-	if not player:GetAttribute("HasMap") then show("Карта", "карта") end
-	if (player:GetAttribute("RitualNotes") or 0) < 3 then show("Записка", "записка") end
-	if player:GetAttribute("HasC4") == true then show("Точка подрыва", "точка подрыва") end
-	if (workspace:GetAttribute("ValvesTurned") or 0) < 3 then show("Вентиль", "вентиль", nil, true) end
-	if workspace:GetAttribute("RadioCalled") == true then show("Выход", "ВЫХОД", EXIT_COLOR) end
-	if nearestOverall and camera then
-		local localDir = camera.CFrame:VectorToObjectSpace(nearestOverall.pos - rootPos)
-		arrowLabel.Rotation = math.deg(math.atan2(localDir.X, -localDir.Z))
-		arrowLabel.Visible = true
-	end
 end
 
 local objTimer = 0
@@ -640,12 +525,6 @@ RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value 
 	if objTimer > 0.25 then
 		objTimer = 0
 		updateObjective(camera)
-		if os.clock() - markerScanAt > 3 then
-			markerScanAt = os.clock()
-			refreshMarkerCache()
-		end
-		local rootPart = character and character:FindFirstChild("HumanoidRootPart")
-		updateMarkers(rootPart and rootPart.Position or nil, camera)
 	end
 	if not active then
 		mapRoot.Visible = false

@@ -158,6 +158,13 @@ local function itemModel(name, itemId, action, label, rootSize, mat, color, hold
 	m.WorldPivot = CF()
 	root.PivotOffset = CF(0, -rootSize.Y / 2, 0)
 	if itemId then prompt(root, action, label, itemId, hold) end
+	-- тусклый тёплый блик: предмет заметно в темноте уголком глаза — без подписей и маркеров в мире
+	new("PointLight", {Color = rgb(255, 196, 120), Range = 5, Brightness = 0.85, Shadows = false}, root)
+	new("ParticleEmitter", {
+		Rate = 2.5, Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(0.2, 0.7),
+		SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.14),
+		Transparency = NumberSequence.new(0.35, 1), Color = ColorSequence.new(rgb(255, 215, 150)), LightInfluence = 0,
+	}, root)
 	return m, root
 end
 
@@ -710,6 +717,9 @@ local function gate(parent, name, sector, gateName, mat, color)
 	corridor(m, pal, 0, -10)
 	local g = new("Model", {Name = gateName}, m)
 	local door = part(g, "Door", V(6, 6, 0.8), CF(0, 3, -5), mat, color)
+	-- красная лампа над запертой дверью: издалека видно «вот сюда с ключом», без всяких подписей
+	local lamp = part(g, "GateLamp", V(0.55, 0.55, 0.55), CF(0, 5.3, -4.3), M.Neon, rgb(255, 120, 60))
+	pointLight(lamp, rgb(255, 110, 55), 10, 1.4)
 	g.PrimaryPart = door
 	for _, y in ipairs({1.2, 4.8}) do
 		deco(g, "Band", V(6, 0.4, 0.15), CF(0, y, -4.52), M.CorrodedMetal, rgb(80, 55, 35))
