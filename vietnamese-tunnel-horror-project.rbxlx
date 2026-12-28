@@ -40,11 +40,11 @@
       </Properties>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="RBX0000000000000000000000000000000F">
+  <Item class="ServerScriptService" referent="RBX00000000000000000000000000000019">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="RBX0000000000000000000000000000000D">
+    <Item class="Script" referent="RBX00000000000000000000000000000017">
       <Properties>
         <string name="Name">Main</string>
         <ProtectedString name="Source"><![CDATA[-- Vietnamese Tunnel Horror Project — собрано из ZIP через Roblox Builder
@@ -53,7 +53,7 @@
     -- Исходники лежат в ReplicatedStorage/SourceFiles, Lua-модули —
     -- в ReplicatedStorage/SourceScripts. Карта уже стоит в Workspace.
     
-    print("[Vietnamese Tunnel Horror Project] Место собрано из ZIP: файлов 10, скриптов 8, блоков 0")
+    print("[Vietnamese Tunnel Horror Project] Место собрано из ZIP: файлов 21, скриптов 18, блоков 0")
     
     local ReplicatedStorage = game:GetService("ReplicatedStorage")
     local sourceFiles = ReplicatedStorage:FindFirstChild("SourceFiles")
@@ -63,7 +63,7 @@
     ]]></ProtectedString>
       </Properties>
     </Item>
-    <Item class="Folder" referent="RBX0000000000000000000000000000000E">
+    <Item class="Folder" referent="RBX00000000000000000000000000000018">
       <Properties>
         <string name="Name">ScriptsFromZip</string>
       </Properties>
@@ -645,31 +645,2312 @@
       ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="ModuleScript" referent="RBX00000000000000000000000000000006">
+        <Properties>
+          <string name="Name">MapGenerator</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/MapGenerator (ModuleScript)
+      -- Процедурная сборка карты забега в Workspace/Map_Runtime из префабов ServerStorage/MapModules.
+      -- Коннекторы: EntryPoint модуля в (0,0,0), движение вперёд по -Z; ExitPoint — куда ставить следующий модуль.
+      -- Вызывается LobbyManager перед высадкой: MapGenerator.Generate() -> true/false.
+      -- Гарантирует критический путь: RustKey_Crowbar (Сектор 1), 3 вентиля + все комнаты (Сектор 2),
+      -- Exit_True/Exit_False и SecretAltarRoom (Сектор 3). При неудаче — Retry-Seed до 15 попыток.
+      -- Также ведёт кислород: атрибуты игрока Underwater/Oxygen по объёмам WaterVolume/AirPocket.
+      
+      local Players = game:GetService("Players")
+      local ServerStorage = game:GetService("ServerStorage")
+      
+      local MapGenerator = {}
+      
+      local templates = {} -- имя -> Model-префаб из ServerStorage/MapModules
+      local placedBoxes = {} -- занятые AABB {min, max}
+      local records = {} -- {name, sector, folder, markers}
+      local rng = Random.new(1968)
+      local generated = false
+      local seedUsed = 0
+      local oxygenStarted = false
+      local inWater, inAir = {}, {}
+      
+      local MARKERS = {
+      	TrapPoint = true, CrawlTrapPoint = true, ItemPoint = true, EnemySpawn = true,
+      	KeyPoint = true, ValvePoint = true, ScreamerPoint = true,
+      }
+      
+      local FILLERS = {
+      	[1] = {"S1_Straight", "S1_Straight", "S1_Long", "S1_Crawl", "S1_TurnL", "S1_TurnR"},
+      	[2] = {"S2_Straight", "S2_Straight", "S2_Long", "S2_Crawl", "S2_TurnL", "S2_TurnR"},
+      	[3] = {"S3_Straight", "S3_Straight", "S3_TurnL", "S3_TurnR"},
+      }
+      local TRAPS = {
+      	[1] = {"Trap_PunjiPit", "Trap_TripwireGrenade", "Trap_CartridgeSpike", "Trap_BambooWhip"},
+      	[2] = {"Trap_SpikedPendulum", "Trap_PunjiPit", "Trap_TripwireGrenade", "Trap_BambooViper", "Trap_SpiderHole"},
+      	[3] = {"Trap_PunjiPit", "Trap_SpiderHole", "Trap_BambooViper", "Trap_FalseCollapse"},
+      }
+      local ENEMIES = {
+      	[1] = {"Scout", "Scout"},
+      	[2] = {"Guard", "Guard", "Sapper"},
+      	[3] = {"Sapper", "Scout"},
+      }
+      local ENEMY_TEMPLATE = {
+      	Scout = "NPC_Vietcong_Scout", Guard = "NPC_Vietcong_Guard", Sapper = "NPC_Vietcong_Sapper",
+      }
+      
+      local function deadEndName(sector) return "S" .. sector .. "_DeadEnd" end
+      local function pickFiller(sector)
+      	local pool = FILLERS[sector]
+      	return pool[rng:NextInteger(1, #pool)]
+      end
+      local function pickFork(sector)
+      	if sector == 1 and rng:NextNumber() < 0.5 then return "S1_Cross" end
+      	return "S" .. sector .. "_Fork"
+      end
+      
+      ---------------------------------------------------------------- ПАПКИ / ШАБЛОНЫ
+      local function runtimeFolder()
+      	local f = workspace:FindFirstChild("Map_Runtime")
+      	if not f then
+      		f = Instance.new("Folder")
+      		f.Name = "Map_Runtime"
+      		f.Parent = workspace
+      	end
+      	return f
+      end
+      
+      local function sectorFolder(sector)
+      	local root = runtimeFolder()
+      	local f = root:FindFirstChild("Sector" .. sector)
+      	if not f then
+      		f = Instance.new("Folder")
+      		f.Name = "Sector" .. sector
+      		f:SetAttribute("Sector", sector)
+      		f.Parent = root
+      	end
+      	return f
+      end
+      
+      local function loadTemplates()
+      	if next(templates) then return true end
+      	local root = ServerStorage:FindFirstChild("MapModules")
+      	if not root then
+      		warn("[MapGenerator] Нет ServerStorage/MapModules — сначала запусти Command Bar сборщик (01_CommandBar_Build)")
+      		return false
+      	end
+      	for _, d in ipairs(root:GetDescendants()) do
+      		if d:IsA("Model") and d:GetAttribute("ModuleName") then
+      			templates[d.Name] = d
+      		end
+      	end
+      	return next(templates) ~= nil
+      end
+      
+      ---------------------------------------------------------------- ГЕОМЕТРИЯ
+      local function boxFromCF(cf, size)
+      	local min = Vector3.new(math.huge, math.huge, math.huge)
+      	local max = Vector3.new(-math.huge, -math.huge, -math.huge)
+      	local hx, hy, hz = size.X / 2, size.Y / 2, size.Z / 2
+      	for _, sx in ipairs({-1, 1}) do
+      		for _, sy in ipairs({-1, 1}) do
+      			for _, sz in ipairs({-1, 1}) do
+      				local p = cf * Vector3.new(sx * hx, sy * hy, sz * hz)
+      				min = Vector3.new(math.min(min.X, p.X), math.min(min.Y, p.Y), math.min(min.Z, p.Z))
+      				max = Vector3.new(math.max(max.X, p.X), math.max(max.Y, p.Y), math.max(max.Z, p.Z))
+      			end
+      		end
+      	end
+      	-- небольшая усадка: стыки коннекторов合法но касаются/перекрываются на <1 stud
+      	local s = Vector3.new(0.8, 0.8, 0.8)
+      	return {min = min + s, max = max - s}
+      end
+      
+      local function overlaps(a, b)
+      	return a.min.X < b.max.X and b.min.X < a.max.X
+      		and a.min.Y < b.max.Y and b.min.Y < a.max.Y
+      		and a.min.Z < b.max.Z and b.min.Z < a.max.Z
+      end
+      
+      -- Классификация выходов по направлению: L / R / F относительно входа модуля
+      local function classifyExits(exits, baseCF)
+      	local out = {}
+      	local right = baseCF.RightVector
+      	for _, e in ipairs(exits) do
+      		local d = e.cf.LookVector:Dot(right)
+      		local dir = d > 0.5 and "R" or (d < -0.5 and "L" or "F")
+      		if not out[dir] then out[dir] = e.cf end
+      	end
+      	return out
+      end
+      
+      local function pickMainDir(cls)
+      	if cls.F then return "F" end
+      	local dirs = {}
+      	for d in pairs(cls) do table.insert(dirs, d) end
+      	return dirs[rng:NextInteger(1, #dirs)]
+      end
+      
+      ---------------------------------------------------------------- ВОДА / КИСЛОРОД
+      local function playerOfPart(hit)
+      	local character = hit:FindFirstAncestorOfClass("Model")
+      	if not character then return nil end
+      	return Players:GetPlayerFromCharacter(character)
+      end
+      
+      local function watchVolume(part, store, resize)
+      	if resize then part.Size = resize end
+      	part.CanCollide = false
+      	part.CanQuery = false
+      	part.CanTouch = true
+      	part.Transparency = 1
+      	part.Touched:Connect(function(hit)
+      		if hit.Name ~= "HumanoidRootPart" then return end
+      		local p = playerOfPart(hit)
+      		if p then store[p] = (store[p] or 0) + 1 end
+      	end)
+      	part.TouchEnded:Connect(function(hit)
+      		if hit.Name ~= "HumanoidRootPart" then return end
+      		local p = playerOfPart(hit)
+      		if p and store[p] then
+      			store[p] -= 1
+      			if store[p] <= 0 then store[p] = nil end
+      		end
+      	end)
+      end
+      
+      local function startOxygen()
+      	if oxygenStarted then return end
+      	oxygenStarted = true
+      	local function resetPlayer(p)
+      		p:SetAttribute("Oxygen", 100)
+      		p:SetAttribute("Underwater", false)
+      		p.CharacterAdded:Connect(function()
+      			p:SetAttribute("Oxygen", 100)
+      			p:SetAttribute("Underwater", false)
+      		end)
+      	end
+      	Players.PlayerAdded:Connect(resetPlayer)
+      	for _, p in ipairs(Players:GetPlayers()) do resetPlayer(p) end
+      	local bindables = ServerStorage:WaitForChild("Bindables", 10)
+      	local deploy = bindables and bindables:FindFirstChild("DeploySquad")
+      	if deploy then
+      		deploy.Event:Connect(function(squad)
+      			for _, p in ipairs(squad) do
+      				p:SetAttribute("Oxygen", 100)
+      				p:SetAttribute("Underwater", false)
+      			end
+      		end)
+      	end
+      	task.spawn(function()
+      		while true do
+      			task.wait(0.25)
+      			for _, p in ipairs(Players:GetPlayers()) do
+      				if p:GetAttribute("Deployed") then
+      					local uw = (inWater[p] or 0) > 0 and (inAir[p] or 0) == 0
+      					p:SetAttribute("Underwater", uw)
+      					local o2 = p:GetAttribute("Oxygen") or 100
+      					if uw then o2 = math.max(0, o2 - 1.75) else o2 = math.min(100, o2 + 6.25) end
+      					p:SetAttribute("Oxygen", o2)
+      					if o2 <= 0 then
+      						local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+      						if hum and hum.Health > 0 then hum:TakeDamage(2) end
+      					end
+      				end
+      			end
+      		end
+      	end)
+      end
+      
+      ---------------------------------------------------------------- УСТАНОВКА МОДУЛЕЙ
+      local function placeModule(name, linkCF, folder, ignoreOverlap)
+      	local prefab = templates[name]
+      	if not prefab then
+      		warn("[MapGenerator] Нет префаба модуля: " .. name)
+      		return nil
+      	end
+      	if not ignoreOverlap then
+      		local pcf, psize = prefab:GetBoundingBox()
+      		local cand = boxFromCF(linkCF * pcf, psize)
+      		for _, b in ipairs(placedBoxes) do
+      			if overlaps(cand, b) then return nil end
+      		end
+      	end
+      
+      	local clone = prefab:Clone()
+      	local exits, markers, volumes = {}, {}, {}
+      	for _, d in ipairs(clone:GetDescendants()) do
+      		if d:IsA("BasePart") then
+      			if d.Name == "ExitPoint" then
+      				table.insert(exits, {cf = linkCF * d.CFrame, index = d:GetAttribute("Index") or 1})
+      			elseif d.Name == "WaterVolume" then
+      				table.insert(volumes, {part = d, store = inWater})
+      			elseif d.Name == "AirPocket" then
+      				table.insert(volumes, {part = d, store = inAir, resize = Vector3.new(5, 2.5, 10)})
+      			elseif MARKERS[d.Name] then
+      				markers[d.Name] = markers[d.Name] or {}
+      				table.insert(markers[d.Name], linkCF * d.CFrame)
+      				if d.Name == "ScreamerPoint" then d.CanTouch = true end
+      			end
+      		end
+      	end
+      
+      	clone:PivotTo(linkCF)
+      	clone.Parent = folder
+      	for _, v in ipairs(volumes) do watchVolume(v.part, v.store, v.resize) end
+      
+      	local cf, size = clone:GetBoundingBox()
+      	table.insert(placedBoxes, boxFromCF(cf, size))
+      	table.insert(records, {
+      		name = name,
+      		sector = folder:GetAttribute("Sector"),
+      		folder = folder,
+      		model = clone,
+      		markers = markers,
+      	})
+      	return clone, exits
+      end
+      
+      local function placeTry(name, linkCF, folder)
+      	local clone, exits = placeModule(name, linkCF, folder, false)
+      	if clone then return clone, exits, true end
+      	clone, exits = placeModule(name, linkCF, folder, true)
+      	return clone, exits, false
+      end
+      
+      local function capAt(exitCF, folder, sector)
+      	placeModule("S" .. sector .. "_Cap", exitCF, folder, true)
+      end
+      
+      ---------------------------------------------------------------- ВЕТКИ И ЦЕПОЧКИ
+      local branch -- forward declaration
+      
+      local function placeTerminus(name, linkCF, folder, state)
+      	local clone = placeModule(name, linkCF, folder, false)
+      	if clone then
+      		if string.sub(name, 1, 5) == "Room_" or name == "SecretAltarRoom" then
+      			state.rooms[name] = true
+      		end
+      		return clone
+      	end
+      	return nil
+      end
+      
+      branch = function(exitCF, sector, folder, terminusName, depth, state)
+      	local link = exitCF
+      	-- развилка в начале ветки: умножает слоты под терминальные модули
+      	if depth < 2 and #state.terminiQueue > 0 then
+      		local forkName = pickFork(sector)
+      		local clone, exits = placeModule(forkName, link, folder, false)
+      		if clone then
+      			local cls = classifyExits(exits, link)
+      			local main = pickMainDir(cls)
+      			for dir, cf in pairs(cls) do
+      				if dir ~= main then
+      					local nextT = table.remove(state.terminiQueue, 1)
+      					if nextT then
+      						branch(cf, sector, folder, nextT, depth + 1, state)
+      					else
+      						capAt(cf, folder, sector)
+      					end
+      				end
+      			end
+      			link = cls[main]
+      		end
+      	end
+      	-- 0-1 модуль-филлер перед терминальным
+      	if rng:NextNumber() < 0.6 then
+      		local clone, exits = placeModule(pickFiller(sector), link, folder, false)
+      		if clone and exits[1] then link = exits[1].cf end
+      	end
+      	-- терминальный модуль
+      	local clone = placeTerminus(terminusName, link, folder, state)
+      	if not clone then
+      		local dn = deadEndName(sector)
+      		if terminusName ~= dn then
+      			clone = placeTerminus(dn, link, folder, state)
+      		end
+      		if not clone then capAt(link, folder, sector) end
+      		return
+      	end
+      	-- потайной проход: фронт закрываем, боковой лаз ведёт в алтарь
+      	if terminusName == "S3_SecretPassage" then
+      		local _, exits = placeModule("S3_Cap", link, folder, true) -- заглушка ниже не используется
+      		local spExits = {}
+      		for _, e in ipairs(clone:GetDescendants()) do
+      			if e:IsA("BasePart") and e.Name == "ExitPoint" then
+      				table.insert(spExits, {cf = e.CFrame, index = e:GetAttribute("Index") or 1})
+      			end
+      		end
+      		local cls = classifyExits(spExits, link)
+      		if cls.F then capAt(cls.F, folder, sector) end
+      		if cls.R then capAt(cls.R, folder, sector) end
+      		if cls.L then
+      			if placeTerminus("SecretAltarRoom", cls.L, folder, state) then
+      				state.altarPlaced = true
+      			end
+      		end
+      	end
+      end
+      
+      local function spine(sector, folder, startLink, template, state)
+      	local link = startLink
+      	for _, token in ipairs(template) do
+      		local name = token
+      		if token == "RAND" then name = pickFiller(sector)
+      		elseif token == "FORK" then name = pickFork(sector) end
+      
+      		local clone, exits = placeModule(name, link, folder, false)
+      		if not clone then clone, exits = placeModule(name, link, folder, true) end
+      		if not clone or #exits == 0 then return nil end
+      
+      		local cls = classifyExits(exits, link)
+      		local main = pickMainDir(cls)
+      		for dir, cf in pairs(cls) do
+      			if dir ~= main then
+      				local nextT = table.remove(state.terminiQueue, 1)
+      				if nextT then
+      					branch(cf, sector, folder, nextT, 0, state)
+      				elseif rng:NextNumber() < 0.7 then
+      					branch(cf, sector, folder, deadEndName(sector), 0, state)
+      				else
+      					capAt(cf, folder, sector)
+      				end
+      			end
+      		end
+      		link = cls[main]
+      	end
+      	return link
+      end
+      
+      local function expectExit(name, link, folder)
+      	local clone, exits = placeTry(name, link, folder)
+      	if not clone or #exits == 0 then return nil end
+      	local cls = classifyExits(exits, link)
+      	local main = pickMainDir(cls)
+      	return cls[main]
+      end
+      
+      local function hatchLink()
+      	local surface = workspace:FindFirstChild("Map_Surface")
+      	local hatch = surface and surface:FindFirstChild("HatchLid", true)
+      	if hatch and hatch:IsA("BasePart") then
+      		local cf = hatch.CFrame
+      		local yaw = math.atan2(-cf.LookVector.X, -cf.LookVector.Z)
+      		return CFrame.new(cf.Position.X, 0, cf.Position.Z) * CFrame.Angles(0, yaw, 0)
+      	end
+      	warn("[MapGenerator] Не нашёл HatchLid на Map_Surface — стартую с (-7,0,0)")
+      	return CFrame.new(-7, 0, 0)
+      end
+      
+      ---------------------------------------------------------------- СБОРКА ЗАБЕГА
+      local function shuffle(list)
+      	for i = #list, 2, -1 do
+      		local j = rng:NextInteger(1, i)
+      		list[i], list[j] = list[j], list[i]
+      	end
+      	return list
+      end
+      
+      local function buildSectors(seed)
+      	rng = Random.new(seed)
+      	placedBoxes = {}
+      	records = {}
+      
+      	local root = runtimeFolder()
+      	for _, c in ipairs(root:GetChildren()) do c:Destroy() end
+      	local f1, f2, f3 = sectorFolder(1), sectorFolder(2), sectorFolder(3)
+      
+      	local state = {terminiQueue = {}, rooms = {}, altarPlaced = false, exitsPlaced = false}
+      
+      	local link = hatchLink()
+      	link = expectExit("S1_Shaft", link, f1)
+      	if not link then return false end
+      
+      	state.terminiQueue = {"S1_DeadEnd"}
+      	link = spine(1, f1, link, {"RAND", "RAND", "FORK", "RAND", "RAND"}, state)
+      	if not link then return false end
+      	link = expectExit("S1_Gate", link, f1)
+      	if not link then return false end
+      	link = expectExit("S1_Shaft", link, f1)
+      	if not link then return false end
+      
+      	state.terminiQueue = {"Room_Warehouse", "Room_Medbay", "Room_Torture", "Room_DeepSector", "S2_DeadEnd", "S2_DeadEnd", "S2_DeadEnd"}
+      	link = spine(2, f2, link, {"RAND", "Room_HQ", "RAND", "FORK", "RAND", "FORK"}, state)
+      	if not link then return false end
+      	link = expectExit("S2_Gate", link, f2)
+      	if not link then return false end
+      	link = expectExit("S2_Shaft", link, f2)
+      	if not link then return false end
+      
+      	state.terminiQueue = {"S3_DeadEnd", "S3_SecretPassage"}
+      	link = spine(3, f3, link, {"RAND", "S3_Submerged", "RAND", "FORK"}, state)
+      	if not link then return false end
+      
+      	-- финальная развилка: налево Exit_True, направо Exit_False
+      	local ffClone, ffExits = placeTry("FinalFork", link, f3)
+      	if not ffClone then return false end
+      	local cls = classifyExits(ffExits, link)
+      	local placedTrue, placedFalse = false, false
+      	if cls.L then placedTrue = placeModule("Exit_True", cls.L, f3, false) ~= nil or placeModule("Exit_True", cls.L, f3, true) ~= nil end
+      	if cls.R then placedFalse = placeModule("Exit_False", cls.R, f3, false) ~= nil or placeModule("Exit_False", cls.R, f3, true) ~= nil end
+      	state.exitsPlaced = placedTrue and placedFalse
+      
+      	return true, state
+      end
+      
+      ---------------------------------------------------------------- РАССТАНОВКА СОДЕРЖИМОГО
+      local function placeItemClone(itemName, cf, folder)
+      	local items = ServerStorage:FindFirstChild("Items")
+      	local prefab = items and items:FindFirstChild(itemName)
+      	if not prefab then return nil end
+      	local clone = prefab:Clone()
+      	clone:PivotTo(cf)
+      	clone.Parent = folder
+      	return clone
+      end
+      
+      local function placeTrapClone(trapName, cf, folder)
+      	local traps = ServerStorage:FindFirstChild("Traps")
+      	local prefab = traps and traps:FindFirstChild(trapName)
+      	if not prefab then return nil end
+      	local clone = prefab:Clone()
+      	clone:PivotTo(cf)
+      	clone.Parent = folder
+      	return clone
+      end
+      
+      local function placeEnemyClone(kind, cf, folder, sector)
+      	local enemies = ServerStorage:FindFirstChild("Enemies")
+      	local prefab = enemies and enemies:FindFirstChild(ENEMY_TEMPLATE[kind])
+      	if not prefab then return nil end
+      	local clone = prefab:Clone()
+      	clone:PivotTo(cf * CFrame.Angles(0, math.rad(180), 0))
+      	clone:SetAttribute("EnemyKind", kind)
+      	clone:SetAttribute("Sector", sector)
+      	clone.Parent = folder
+      	return clone
+      end
+      
+      local function furnish(state)
+      	state.keyPlaced = false
+      	state.valvesPlaced = 0
+      
+      	-- ключ от затвора Сектора 1 — в первом тупике ветки
+      	for _, rec in ipairs(records) do
+      		if rec.name == "S1_DeadEnd" and rec.markers.KeyPoint then
+      			if placeItemClone("RustKey_Crowbar", rec.markers.KeyPoint[1], rec.folder) then
+      				state.keyPlaced = true
+      			end
+      			break
+      		end
+      	end
+      
+      	-- 3 вентиля Сектора 2
+      	local valvePoints = {}
+      	for _, rec in ipairs(records) do
+      		if rec.sector == 2 and rec.markers.ValvePoint then
+      			for _, cf in ipairs(rec.markers.ValvePoint) do table.insert(valvePoints, {cf = cf, folder = rec.folder}) end
+      		end
+      	end
+      	shuffle(valvePoints)
+      	for i = 1, math.min(3, #valvePoints) do
+      		if placeItemClone("SectorValve", valvePoints[i].cf, valvePoints[i].folder) then
+      			state.valvesPlaced += 1
+      		end
+      	end
+      
+      	-- расходка по ItemPoint
+      	for _, rec in ipairs(records) do
+      		local points = rec.markers.ItemPoint
+      		if points then
+      			for _, cf in ipairs(points) do
+      				if rng:NextNumber() < 0.45 then
+      					local itemName = rng:NextNumber() < 0.55 and "AmmoBox" or "BatteryPickup"
+      					placeItemClone(itemName, cf, rec.folder)
+      				end
+      			end
+      		end
+      	end
+      
+      	-- ловушки
+      	local trapChance = {[1] = 0.3, [2] = 0.45, [3] = 0.4}
+      	for _, rec in ipairs(records) do
+      		if rec.markers.TrapPoint then
+      			for _, cf in ipairs(rec.markers.TrapPoint) do
+      				if rng:NextNumber() < trapChance[rec.sector] then
+      					local pool = TRAPS[rec.sector]
+      					placeTrapClone(pool[rng:NextInteger(1, #pool)], cf, rec.folder)
+      				end
+      			end
+      		end
+      		if rec.markers.CrawlTrapPoint and rng:NextNumber() < 0.5 then
+      			local pool = {"Trap_BambooWhip", "Trap_CartridgeSpike"}
+      			placeTrapClone(pool[rng:NextInteger(1, #pool)], rec.markers.CrawlTrapPoint[1], rec.folder)
+      		end
+      	end
+      
+      	-- враги по EnemySpawn с квотами по секторам
+      	for sector = 1, 3 do
+      		local points = {}
+      		for _, rec in ipairs(records) do
+      			if rec.sector == sector and rec.markers.EnemySpawn then
+      				for _, cf in ipairs(rec.markers.EnemySpawn) do
+      					table.insert(points, {cf = cf, folder = rec.folder})
+      				end
+      			end
+      		end
+      		shuffle(points)
+      		for i, kind in ipairs(ENEMIES[sector]) do
+      			local pt = points[i]
+      			if pt then placeEnemyClone(kind, pt.cf, pt.folder, sector) end
+      		end
+      	end
+      end
+      
+      ---------------------------------------------------------------- ПУБЛИЧНЫЙ API
+      function MapGenerator.Generate(seed)
+      	if not loadTemplates() then return false, "Нет префабов карты (ServerStorage/MapModules пуст)" end
+      	startOxygen()
+      
+      	local baseSeed = seed or (math.floor(os.clock() * 1000) % 100000000 + 1)
+      	for attempt = 1, 15 do
+      		local ok, state = buildSectors(baseSeed + attempt - 1)
+      		if ok then
+      			furnish(state)
+      			local roomsOk = state.rooms.Room_HQ and state.rooms.Room_Warehouse and state.rooms.Room_Medbay
+      				and state.rooms.Room_Torture and state.rooms.Room_DeepSector
+      			if state.keyPlaced and state.valvesPlaced >= 3 and roomsOk and state.exitsPlaced and state.altarPlaced then
+      				generated = true
+      				seedUsed = baseSeed + attempt - 1
+      				print(("[MapGenerator] Карта готова (seed %d, попытка %d)"):format(seedUsed, attempt))
+      				return true, nil
+      			end
+      			warn(("[MapGenerator] Попытка %d: не собран критический путь (key=%s valves=%d rooms=%s exits=%s altar=%s)"):format(
+      				attempt, tostring(state.keyPlaced), state.valvesPlaced, tostring(roomsOk), tostring(state.exitsPlaced), tostring(state.altarPlaced)))
+      		else
+      			warn(("[MapGenerator] Попытка %d: цепочка модулей оборвалась, повторяю с новым seed"):format(attempt))
+      		end
+      	end
+      	generated = false
+      	return false, "Не удалось собрать критический путь карты за 15 попыток"
+      end
+      
+      function MapGenerator.IsGenerated() return generated end
+      function MapGenerator.GetSeed() return seedUsed end
+      
+      return MapGenerator
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX00000000000000000000000000000007">
+        <Properties>
+          <string name="Name">TrapSystem</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/TrapSystem (Script)
+      -- Активирует ловушки-куклы из ServerStorage/Traps, расставленные MapGenerator в Workspace/Map_Runtime:
+      -- punji-яма с кровотечением, бамбуковый хлыст (проползание на C), шипастый маятник, растяжка с гранатой,
+      -- трубка-патрон в ногу (хромота), люк-засада SpiderHole, падающая змея (яд), ложный обвал с балками.
+      -- Срабатывания только по HumanoidRootPart высаженных живых игроков; кровотечение/яд снимает бинт (EquipmentSystem).
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local ServerStorage = game:GetService("ServerStorage")
+      local TweenService = game:GetService("TweenService")
+      local ProximityPromptService = game:GetService("ProximityPromptService")
+      
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local Bindables = ServerStorage:WaitForChild("Bindables")
+      local Notify = Remotes:WaitForChild("Notify")
+      local PlaySoundRemote = Remotes:WaitForChild("PlaySound")
+      local CameraShakeRemote = Remotes:WaitForChild("CameraShake")
+      local JumpscareRemote = Remotes:WaitForChild("Jumpscare")
+      local NoiseEvent = Bindables:WaitForChild("NoiseEvent")
+      
+      local function sound(name, position)
+      	PlaySoundRemote:FireAllClients(name, position)
+      end
+      local function notify(p, text)
+      	Notify:FireClient(p, text)
+      end
+      local function shake(p, intensity, duration)
+      	CameraShakeRemote:FireClient(p, intensity, duration)
+      end
+      
+      local function characterOf(player)
+      	local ch = player and player.Character
+      	if not ch then return nil, nil end
+      	local hum = ch:FindFirstChildOfClass("Humanoid")
+      	local root = ch:FindFirstChild("HumanoidRootPart")
+      	if not hum or not root or hum.Health <= 0 then return nil, nil end
+      	return hum, root
+      end
+      
+      local function playerOfHit(hit)
+      	if hit.Name ~= "HumanoidRootPart" then return nil end
+      	local character = hit:FindFirstAncestorOfClass("Model")
+      	if not character then return nil end
+      	local player = Players:GetPlayerFromCharacter(character)
+      	if not player or not player:GetAttribute("Deployed") then return nil end
+      	return player
+      end
+      
+      local function isCrawling(player)
+      	local ch = player.Character
+      	return ch ~= nil and ch:GetAttribute("Crawling") == true
+      end
+      
+      -- кулдауны: конкретная ловушка + игрок
+      local cds = {}
+      local function ready(model, player, seconds)
+      	local byPlayer = cds[model]
+      	if not byPlayer then byPlayer = {}; cds[model] = byPlayer end
+      	local untilT = byPlayer[player] or 0
+      	if os.clock() < untilT then return false end
+      	byPlayer[player] = os.clock() + seconds
+      	return true
+      end
+      
+      -- кровотечение / яд (тикают здесь, снимает бинт EquipmentSystem или истечение срока)
+      local bleedUntil, poisonUntil = {}, {}
+      local function setBleeding(player, seconds)
+      	bleedUntil[player] = os.clock() + seconds
+      	player:SetAttribute("Bleeding", true)
+      end
+      local function setPoisoned(player, seconds)
+      	poisonUntil[player] = os.clock() + seconds
+      	player:SetAttribute("Poisoned", true)
+      end
+      
+      task.spawn(function()
+      	while true do
+      		task.wait(1)
+      		local now = os.clock()
+      		for _, p in ipairs(Players:GetPlayers()) do
+      			local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+      			if hum and hum.Health > 0 and p:GetAttribute("Deployed") then
+      				if p:GetAttribute("Bleeding") then
+      					if bleedUntil[p] and now < bleedUntil[p] then
+      						hum:TakeDamage(2)
+      					else
+      						p:SetAttribute("Bleeding", false)
+      						bleedUntil[p] = nil
+      					end
+      				end
+      				if p:GetAttribute("Poisoned") then
+      					if poisonUntil[p] and now < poisonUntil[p] then
+      						hum:TakeDamage(3)
+      					else
+      						p:SetAttribute("Poisoned", false)
+      						poisonUntil[p] = nil
+      					end
+      				end
+      			end
+      		end
+      	end
+      end)
+      
+      local function damage(player, amount)
+      	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+      	if hum and hum.Health > 0 then hum:TakeDamage(amount) end
+      end
+      
+      ---------------------------------------------------------------- ОБЩИЕ КОНСТРУКТОРЫ
+      local function watchTrigger(model, onTouch)
+      	local trigger = model.PrimaryPart
+      	if not trigger or not trigger:IsA("BasePart") then return end
+      	trigger.CanTouch = true
+      	trigger.Touched:Connect(function(hit)
+      		local player = playerOfHit(hit)
+      		if player then onTouch(player, model, trigger) end
+      	end)
+      	return trigger
+      end
+      
+      local function findPart(model, name)
+      	for _, d in ipairs(model:GetDescendants()) do
+      		if d:IsA("BasePart") and d.Name == name then return d end
+      	end
+      	return nil
+      end
+      
+      ---------------------------------------------------------------- ЛОВУШКИ
+      local traps = {}
+      
+      -- яма с кольями: падение, кровотечение, подсказка «выбраться»
+      traps.Trap_PunjiPit = function(model)
+      	local cover = findPart(model, "Cover")
+      	if cover then
+      		local prompt = cover:FindFirstChildOfClass("ProximityPrompt")
+      		if not prompt then
+      			prompt = Instance.new("ProximityPrompt")
+      			prompt.ActionText = "Выбраться"
+      			prompt.ObjectText = "Колья под крышкой"
+      			prompt.HoldDuration = 1.2
+      			prompt.MaxActivationDistance = 9
+      			prompt.RequiresLineOfSight = false
+      			prompt:SetAttribute("ItemId", "TrapEscape")
+      			prompt.Parent = cover
+      		end
+      	end
+      	watchTrigger(model, function(player, m, trigger)
+      		if isCrawling(player) then return end -- ползком по крышке — безопасно
+      		if not ready(m, player, 2) then return end
+      		local _, root = characterOf(player)
+      		damage(player, 30)
+      		setBleeding(player, 25)
+      		sound("Trap_PunjiPit", trigger.Position)
+      		shake(player, 0.8, 0.5)
+      		notify(player, "КОЛЬЯ! Кровотечение — перевяжись и выбирайся [E]")
+      		NoiseEvent:Fire(root.Position, 50)
+      	end)
+      end
+      
+      -- бамбуковый хлыст на нити: под ним только ползком
+      traps.Trap_BambooWhip = function(model)
+      	watchTrigger(model, function(player, m, trigger)
+      		if isCrawling(player) then return end
+      		if not ready(m, player, 1.5) then return end
+      		damage(player, 22)
+      		setBleeding(player, 10)
+      		sound("Trap_BambooWhip", trigger.Position)
+      		shake(player, 0.7, 0.4)
+      		notify(player, "Хлыст! Ползи [C] под нитью")
+      	end)
+      end
+      
+      -- шипастый маятник: качается на WeldConstraint к Pivot (покачивание у ярусов 2-3)
+      traps.Trap_SpikedPendulum = function(model)
+      	local pivot = findPart(model, "Pivot")
+      	local log = findPart(model, "Log")
+      	if pivot and log then
+      		local function weld(part0, part1)
+      			if not part1 then return end
+      			part1.Anchored = true
+      			local w = Instance.new("WeldConstraint")
+      			w.Part0 = part0
+      			w.Part1 = part1
+      			w.Parent = part0
+      		end
+      		weld(pivot, findPart(model, "Arm"))
+      		weld(pivot, log)
+      		for _, d in ipairs(log:GetDescendants()) do
+      			if d:IsA("BasePart") then weld(log, d) end
+      		end
+      		-- шипы, приваренные дочерними к Log в кукле, могут лежать рядом — приварим все Spike модели к Log
+      		for _, d in ipairs(model:GetDescendants()) do
+      			if d:IsA("BasePart") and d.Name == "Spike" and d.Parent == model then weld(log, d) end
+      		end
+      
+      		pivot.Anchored = true
+      		local baseCF = pivot.CFrame
+      		local tween = TweenService:Create(pivot,
+      			TweenInfo.new(1.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+      			{CFrame = baseCF * CFrame.Angles(math.rad(38), 0, 0)})
+      		tween:Play()
+      		model.Destroying:Connect(function() tween:Cancel() end)
+      
+      		log.CanTouch = true
+      		log.Touched:Connect(function(hit)
+      			local player = playerOfHit(hit)
+      			if not player or not ready(model, player, 1.5) then return end
+      			damage(player, 28)
+      			setBleeding(player, 12)
+      			sound("Trap_SpikedPendulum", log.Position)
+      			shake(player, 0.8, 0.45)
+      			notify(player, "Шипастое бревно!")
+      		end)
+      	end
+      end
+      
+      -- растяжка с гранатой: звон скобы 1.2 сек — успеть отбежать
+      traps.Trap_TripwireGrenade = function(model)
+      	local armed = false
+      	local trigger = watchTrigger(model, function(player, m, trig)
+      		if armed then return end
+      		armed = true
+      		trig.CanTouch = false
+      		local pos = trig.Position
+      		task.spawn(function()
+      			for _ = 1, 5 do
+      				if not model.Parent then return end
+      				sound("Trap_TripwireGrenade", pos)
+      				task.wait(0.24)
+      			end
+      			sound("GrenadeBlast", pos)
+      			NoiseEvent:Fire(pos, 130, "Big")
+      			for _, p in ipairs(Players:GetPlayers()) do
+      				if p:GetAttribute("Deployed") then
+      					local _, root = characterOf(p)
+      					if root then
+      						local dist = (root.Position - pos).Magnitude
+      						if dist < 20 then
+      							local dmg = math.max(8, 70 * (1 - dist / 20))
+      							damage(p, dmg)
+      							shake(p, math.clamp(1.4 - dist / 20, 0.3, 1.4), 0.6)
+      						end
+      					end
+      				end
+      			end
+      		end)
+      	end)
+      end
+      
+      -- скрытая трубка с патроном в ногу: хромота на 20 секунд
+      traps.Trap_CartridgeSpike = function(model)
+      	watchTrigger(model, function(player, m, trigger)
+      		if not ready(m, player, 3) then return end
+      		damage(player, 15)
+      		setBleeding(player, 12)
+      		player:SetAttribute("SpeedMultiplier", 0.55)
+      		task.delay(20, function()
+      			if player.Parent and player:GetAttribute("SpeedMultiplier") == 0.55 then
+      				player:SetAttribute("SpeedMultiplier", 1)
+      			end
+      		end)
+      		sound("Trap_CartridgeSpike", trigger.Position)
+      		shake(player, 0.6, 0.4)
+      		notify(player, "Патрон в ногу! Хромаешь 20 сек — бинт поможет")
+      	end)
+      end
+      
+      -- люк-засада: скример, урон, шум привлекает врагов
+      traps.Trap_SpiderHole = function(model)
+      	watchTrigger(model, function(player, m, trigger)
+      		if not ready(m, player, 8) then return end
+      		JumpscareRemote:FireClient(player, "Trap", 0.8)
+      		sound("Trap_SpiderHole", trigger.Position)
+      		shake(player, 0.9, 0.5)
+      		damage(player, 10)
+      		NoiseEvent:Fire(trigger.Position, 60)
+      		notify(player, "Люк захлопнулся под тобой!")
+      	end)
+      end
+      
+      -- падающая змея над лазом: 15 сек яда
+      traps.Trap_BambooViper = function(model)
+      	watchTrigger(model, function(player, m, trigger)
+      		if not ready(m, player, 5) then return end
+      		damage(player, 8)
+      		setPoisoned(player, 15)
+      		sound("Trap_BambooViper", trigger.Position)
+      		shake(player, 0.5, 0.4)
+      		notify(player, "Змея укусила! Яд 15 сек — бинт вытягивает (медик быстрее)")
+      	end)
+      end
+      
+      -- ложный обвал: приманка роняет балки и заваливает проход
+      traps.Trap_FalseCollapse = function(model)
+      	local triggered = false
+      	watchTrigger(model, function(player, m, trigger)
+      		if triggered then return end
+      		triggered = true
+      		trigger.CanTouch = false
+      		local pos = trigger.Position
+      		sound("Trap_FalseCollapse", pos)
+      		NoiseEvent:Fire(pos, 110, "Big")
+      		for _, p in ipairs(Players:GetPlayers()) do
+      			if p:GetAttribute("Deployed") then
+      				local _, root = characterOf(p)
+      				if root and (root.Position - pos).Magnitude < 30 then
+      					shake(p, 1.1, 0.7)
+      				end
+      			end
+      		end
+      		for _, d in ipairs(model:GetDescendants()) do
+      			if d:IsA("BasePart") and d.Name == "Beam" then
+      				d.Anchored = false
+      				d.CanCollide = true
+      				d.AssemblyLinearVelocity = Vector3.new(0, -3, 0)
+      			end
+      		end
+      		for _, p in ipairs(Players:GetPlayers()) do
+      			if p:GetAttribute("Deployed") then
+      				local _, root = characterOf(p)
+      				if root and (root.Position - pos).Magnitude < 8 then
+      					damage(p, 30)
+      					notify(p, "Обвал! Балки перекрыли проход")
+      				end
+      			end
+      		end
+      	end)
+      end
+      
+      ---------------------------------------------------------------- РЕГИСТРАЦИЯ
+      local processed = setmetatable({}, {__mode = "k"})
+      
+      local function setupModel(model)
+      	if processed[model] then return end
+      	local trapType = model:GetAttribute("TrapType")
+      	local fn = trapType and traps[trapType]
+      	if not fn then return end
+      	processed[model] = true
+      	local ok, err = pcall(fn, model)
+      	if not ok then
+      		warn("[TrapSystem] Ошибка установки " .. tostring(trapType) .. ": " .. tostring(err))
+      	end
+      end
+      
+      local runtime = workspace:WaitForChild("Map_Runtime", 30)
+      if runtime then
+      	for _, d in ipairs(runtime:GetDescendants()) do
+      		if d:IsA("Model") then setupModel(d) end
+      	end
+      	runtime.DescendantAdded:Connect(function(d)
+      		if d:IsA("Model") then setupModel(d) end
+      	end)
+      end
+      
+      -- побег из punji-ямы: поднять игрока за край
+      ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+      	if prompt:GetAttribute("ItemId") ~= "TrapEscape" then return end
+      	local _, root = characterOf(player)
+      	if not root then return end
+      	local model = prompt.Parent and prompt.Parent:FindFirstAncestorOfClass("Model")
+      	if not model then return end
+      	local pivot = model:GetPivot()
+      	if (root.Position - pivot.Position).Magnitude > 10 then return end
+      	local target = pivot.Position + pivot.LookVector * 4 + Vector3.new(0, 3, 0)
+      	root.CFrame = CFrame.new(target, target + pivot.LookVector)
+      	notify(player, "Выбрался! Перевяжись поскорее")
+      end)
+      
+      print("[TrapSystem] Готов: ловушки активируются при расстановке MapGenerator")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX00000000000000000000000000000008">
+        <Properties>
+          <string name="Name">LobbyManager</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/LobbyManager (Script)
+      -- Комнаты отрядов в лобби: создание (Публичная / Только друзья / 4-значный пароль), список комнат,
+      -- вход/выход и старт высадки. В Studio (или при UsePlaceTeleport=false) генерирует карту через
+      -- MapGenerator и высаживает отряд к люку; в продакшене переносит отряд на ReserveServer.
+      -- Протокол (ReplicatedStorage/Remotes/LobbyRequest:FireServer):
+      --   "List" | "Create"(visibility, password, maxSize) | "Join"(roomId, password) | "Leave" | "Start" | "Respawn"
+      -- Ответ: LobbyUpdate:FireClient({rooms={...}, yourRoom=id|0, isLeader=bool})
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local ServerStorage = game:GetService("ServerStorage")
+      local ServerScriptService = game:GetService("ServerScriptService")
+      local RunService = game:GetService("RunService")
+      local TeleportService = game:GetService("TeleportService")
+      
+      local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local Bindables = ServerStorage:WaitForChild("Bindables")
+      local LobbyRequest = Remotes:WaitForChild("LobbyRequest")
+      local LobbyUpdate = Remotes:WaitForChild("LobbyUpdate")
+      local Notify = Remotes:WaitForChild("Notify")
+      local DeploySquad = Bindables:WaitForChild("DeploySquad")
+      
+      local rooms = {} -- id -> {Id, Name, Leader, Visibility, Password, Max, Members={UserId}}
+      local roomOf = {} -- Player -> roomId
+      local nextId = 1
+      
+      local function notify(p, text)
+      	Notify:FireClient(p, text)
+      end
+      
+      local function roomPlayers(room)
+      	local list = {}
+      	for _, uid in ipairs(room.Members) do
+      		local pl = Players:GetPlayerByUserId(uid)
+      		if pl then table.insert(list, pl) end
+      	end
+      	return list
+      end
+      
+      local function sendUpdate(p)
+      	local list = {}
+      	for _, room in pairs(rooms) do
+      		table.insert(list, {
+      			Id = room.Id, Name = room.Name, Leader = room.Leader,
+      			Count = #roomPlayers(room), Max = room.Max,
+      			Visibility = room.Visibility, HasPassword = room.Password ~= "",
+      		})
+      	end
+      	table.sort(list, function(a, b) return a.Id < b.Id end)
+      	local myId = roomOf[p] or 0
+      	local room = rooms[myId]
+      	LobbyUpdate:FireClient(p, {
+      		rooms = list,
+      		yourRoom = myId,
+      		isLeader = room ~= nil and room.Leader == p.UserId or false,
+      		memberCount = room and #roomPlayers(room) or 0,
+      		maxSize = room and room.Max or GameConfig.MaxSquadSize,
+      	})
+      end
+      
+      local function broadcast()
+      	for _, p in ipairs(Players:GetPlayers()) do sendUpdate(p) end
+      end
+      
+      local function removeFromRoom(p)
+      	local id = roomOf[p]
+      	if not id then return end
+      	local room = rooms[id]
+      	roomOf[p] = nil
+      	if room then
+      		local members = {}
+      		for _, uid in ipairs(room.Members) do
+      			if uid ~= p.UserId then table.insert(members, uid) end
+      		end
+      		room.Members = members
+      		if #members == 0 then
+      			rooms[id] = nil
+      		elseif room.Leader == p.UserId then
+      			room.Leader = members[1]
+      		end
+      	end
+      	broadcast()
+      end
+      
+      LobbyRequest.OnServerEvent:Connect(function(player, action, a1, a2, a3)
+      	if action == "Respawn" then
+      		-- кнопка «В лагерь» на экране концовки: респаун на LobbySpawn
+      		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+      		if hum and hum.Health > 0 then hum.Health = 0 end
+      		return
+      	end
+      
+      	if action == "List" then
+      		sendUpdate(player)
+      		return
+      	end
+      
+      	if action == "Leave" then
+      		removeFromRoom(player)
+      		notify(player, "Ты вышел из отряда")
+      		return
+      	end
+      
+      	if action == "Create" then
+      		local visibility, password, maxSize = a1, a2, a3
+      		if visibility ~= "Public" and visibility ~= "Friends" and visibility ~= "Password" then
+      			visibility = "Public"
+      		end
+      		if typeof(password) ~= "string" then password = "" end
+      		password = string.sub(password, 1, 8)
+      		if visibility ~= "Password" then password = "" end
+      		if visibility == "Password" and #password == 0 then
+      			notify(player, "Введи 4-значный пароль для закрытого отряда")
+      			return
+      		end
+      		maxSize = math.clamp(math.floor(tonumber(maxSize) or GameConfig.MaxSquadSize), 1, GameConfig.MaxSquadSize)
+      
+      		removeFromRoom(player)
+      		local id = nextId
+      		nextId += 1
+      		rooms[id] = {
+      			Id = id,
+      			Name = "Отряд " .. player.DisplayName,
+      			Leader = player.UserId,
+      			Visibility = visibility,
+      			Password = password,
+      			Max = maxSize,
+      			Members = {player.UserId},
+      		}
+      		roomOf[player] = id
+      		notify(player, "Отряд создан. Нажми «Начать высадку», когда все соберутся")
+      		broadcast()
+      		return
+      	end
+      
+      	if action == "Join" then
+      		local id = tonumber(a1)
+      		local room = id and rooms[id]
+      		if not room then
+      			notify(player, "Комната не найдена (отряд распался?)")
+      			return
+      		end
+      		if roomOf[player] == id then return end
+      		if #roomPlayers(room) >= room.Max then
+      			notify(player, "Отряд полон")
+      			return
+      		end
+      		if room.Visibility == "Password" and a2 ~= room.Password then
+      			notify(player, "Неверный пароль")
+      			return
+      		end
+      		if room.Visibility == "Friends" and room.Leader ~= player.UserId then
+      			local ok, isFriend = pcall(function() return player:IsFriendsWithAsync(room.Leader) end)
+      			if not (ok and isFriend) then
+      				notify(player, "Этот отряд — только для друзей командира")
+      				return
+      			end
+      		end
+      
+      		removeFromRoom(player)
+      		table.insert(room.Members, player.UserId)
+      		roomOf[player] = id
+      		notify(player, "Ты в отряде: " .. room.Name)
+      		broadcast()
+      		return
+      	end
+      
+      	if action == "Start" then
+      		local room = rooms[roomOf[player] or 0]
+      		if not room then
+      			notify(player, "Сначала создай отряд")
+      			return
+      		end
+      		if room.Leader ~= player.UserId then
+      			notify(player, "Только командир отряда начинает высадку")
+      			return
+      		end
+      		local squad = roomPlayers(room)
+      		if #squad == 0 then return end
+      
+      		if GameConfig.UsePlaceTeleport and not RunService:IsStudio() then
+      			local ok, code = pcall(function() return TeleportService:ReserveServer(game.PlaceId) end)
+      			if not (ok and code) then
+      				notify(player, "Не удалось зарезервировать сервер")
+      				return
+      			end
+      			for _, p in ipairs(squad) do notify(p, "Перенос на сервер туннелей Кути...") end
+      			local ok2, err = pcall(function()
+      				TeleportService:TeleportToPrivateServer(game.PlaceId, code, squad, nil, {RoomId = room.Id})
+      			end)
+      			if not ok2 then
+      				warn("[LobbyManager] TeleportToPrivateServer: " .. tostring(err))
+      				for _, p in ipairs(squad) do notify(p, "Не удалось перенести отряд, попробуйте ещё раз") end
+      			end
+      			return
+      		end
+      
+      		-- Студийный / локальный путь: генерируем карту здесь и сейчас, потом высаживаем отряд
+      		for _, p in ipairs(squad) do notify(p, "Генерация туннелей Кути...") end
+      		local MapGenerator = require(ServerScriptService:WaitForChild("MapGenerator"))
+      		local ok, err = MapGenerator.Generate()
+      		if not ok then
+      			warn("[LobbyManager] MapGenerator: " .. tostring(err))
+      			notify(player, "Генерация карты не удалась (" .. tostring(err) .. "), попробуй ещё раз")
+      			return
+      		end
+      		DeploySquad:Fire(squad)
+      		return
+      	end
+      end)
+      
+      Players.PlayerRemoving:Connect(function(player)
+      	removeFromRoom(player)
+      end)
+      
+      Players.PlayerAdded:Connect(function(player)
+      	task.delay(1.5, function()
+      		if player.Parent then sendUpdate(player) end
+      	end)
+      end)
+      
+      print("[LobbyManager] Готов: комнаты отрядов активны")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX00000000000000000000000000000009">
+        <Properties>
+          <string name="Name">JumpscareSystem</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/JumpscareSystem (Script)
+      -- Скримеры среды: галлюцинация-силуэт в Комнате пыток (ScreamerPoint), подводный силуэт при кислороде <30%,
+      -- редкие далёкие шёпоты под землёй. Захват Монстра и ловушечные скримеры шлют EnemyAI/TrapSystem напрямую.
+      -- Клиентскую часть (призрак, вспышки, тряска) выполняет StarterPlayerScripts/JumpscareClient.
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      
+      local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local PlaySoundRemote = Remotes:WaitForChild("PlaySound")
+      local CameraShakeRemote = Remotes:WaitForChild("CameraShake")
+      local JumpscareRemote = Remotes:WaitForChild("Jumpscare")
+      
+      local rng = Random.new(13)
+      local processed = setmetatable({}, {__mode = "k"})
+      local screamerCd = {}
+      
+      local function playerOfHit(hit)
+      	if hit.Name ~= "HumanoidRootPart" then return nil end
+      	local character = hit:FindFirstAncestorOfClass("Model")
+      	if not character then return nil end
+      	local player = Players:GetPlayerFromCharacter(character)
+      	if not player or not player:GetAttribute("Deployed") then return nil end
+      	return player
+      end
+      
+      local function tryScreamer(part)
+      	if processed[part] then return end
+      	processed[part] = true
+      	part.CanTouch = true
+      	part.Touched:Connect(function(hit)
+      		local player = playerOfHit(hit)
+      		if not player then return end
+      		if os.clock() < (screamerCd[player] or 0) then return end
+      		screamerCd[player] = os.clock() + 25
+      		JumpscareRemote:FireClient(player, "Hallucination", part.CFrame)
+      		PlaySoundRemote:FireClient(player, "Whisper", part.Position)
+      		CameraShakeRemote:FireClient(player, 0.3, 0.6)
+      	end)
+      end
+      
+      local runtime = workspace:WaitForChild("Map_Runtime", 30)
+      if runtime then
+      	for _, d in ipairs(runtime:GetDescendants()) do
+      		if d:IsA("BasePart") and d.Name == "ScreamerPoint" then tryScreamer(d) end
+      	end
+      	runtime.DescendantAdded:Connect(function(d)
+      		if d:IsA("BasePart") and d.Name == "ScreamerPoint" then tryScreamer(d) end
+      	end)
+      end
+      
+      -- подводный силуэт: кислород ниже 30%
+      local underwaterWarnedAt = {}
+      task.spawn(function()
+      	while true do
+      		task.wait(1)
+      		for _, p in ipairs(Players:GetPlayers()) do
+      			if p:GetAttribute("Deployed") then
+      				local o2 = p:GetAttribute("Oxygen")
+      				if o2 ~= nil and o2 < 30 and o2 > 0 and os.clock() >= (underwaterWarnedAt[p] or 0) then
+      					underwaterWarnedAt[p] = os.clock() + 12
+      					JumpscareRemote:FireClient(p, "Underwater")
+      					local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+      					if root then
+      						PlaySoundRemote:FireClient(p, "Heartbeat", root.Position)
+      					end
+      				end
+      			end
+      		end
+      	end
+      end)
+      
+      -- редкие далёкие шёпоты под землёй: силуэт мелькает впереди по туннелю
+      task.spawn(function()
+      	while true do
+      		task.wait(rng:NextInteger(80, 160))
+      		local candidates = {}
+      		for _, p in ipairs(Players:GetPlayers()) do
+      			if p:GetAttribute("Deployed") then
+      				local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+      				if root and root.Position.Y < GameConfig.TunnelDepth then
+      					table.insert(candidates, p)
+      				end
+      			end
+      		end
+      		if #candidates > 0 then
+      			local p = candidates[rng:NextInteger(1, #candidates)]
+      			local root = p.Character:FindFirstChild("HumanoidRootPart")
+      			local pos = root.Position + root.LookVector * 14 + Vector3.new(0, 1, 0)
+      			JumpscareRemote:FireClient(p, "Hallucination", CFrame.new(pos, root.Position))
+      			PlaySoundRemote:FireClient(p, "Whisper", pos)
+      			CameraShakeRemote:FireClient(p, 0.2, 0.5)
+      		end
+      	end
+      end)
+      
+      print("[JumpscareSystem] Готов: ScreamerPoint/подводные силуэты/шёпоты активны")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX0000000000000000000000000000000A">
+        <Properties>
+          <string name="Name">EnemyAI</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/EnemyAI (Script)
+      -- Вьетконговцы (Scout с мачете / Guard с АК / Sapper с СКС) и Монстр из ServerStorage/Enemies.
+      -- Активирует клонов MapGenerator в Workspace/Map_Runtime (атрибут EnemyKind или имя модели),
+      -- плюс тестового Guard в Map_TestTunnel. Сенсоры: зрение (LOS raycast, фонарь выдаёт, ползком хуже видно),
+      -- слух через Bindable NoiseEvent (выстрелы EquipmentSystem уже фаерят его). Движение — PathfindingService.
+      -- Монстр: просыпается через 2-4 мин после высадки или от большого шума (вентиль/граната),
+      -- неубиваем пулями, захват камеры через JumpscareCamAnchor.
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local ServerStorage = game:GetService("ServerStorage")
+      local PathfindingService = game:GetService("PathfindingService")
+      
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local Bindables = ServerStorage:WaitForChild("Bindables")
+      local PlaySoundRemote = Remotes:WaitForChild("PlaySound")
+      local CameraShakeRemote = Remotes:WaitForChild("CameraShake")
+      local JumpscareRemote = Remotes:WaitForChild("Jumpscare")
+      local NoiseEvent = Bindables:WaitForChild("NoiseEvent")
+      local DeploySquad = Bindables:WaitForChild("DeploySquad")
+      
+      local rng = Random.new(1968)
+      local enemies = {} -- записи живых врагов
+      local processed = setmetatable({}, {__mode = "k"})
+      
+      local CFG = {
+      	Scout = {Health = 60, Speed = 9.5, Sight = 26, MeleeRange = 4.5, MeleeDamage = 18, MeleeCd = 0.9},
+      	Guard = {Health = 100, Speed = 8.5, Sight = 44, ShotCd = 1.5, Burst = 3, Damage = 11, MinRange = 9, MaxRange = 60},
+      	Sapper = {Health = 120, Speed = 8, Sight = 40, ShotCd = 2.3, Burst = 1, Damage = 26, MinRange = 10, MaxRange = 65},
+      	Monster = {Health = 100000, Speed = 13.5, Sight = 220, MeleeRange = 4.5, MeleeDamage = 30, MeleeCd = 1.1},
+      }
+      
+      local function sound(name, position)
+      	PlaySoundRemote:FireAllClients(name, position)
+      end
+      local function shake(player, intensity, duration)
+      	CameraShakeRemote:FireClient(player, intensity, duration)
+      end
+      
+      local function aliveChar(player)
+      	local ch = player and player.Character
+      	if not ch then return nil, nil, nil end
+      	local hum = ch:FindFirstChildOfClass("Humanoid")
+      	local root = ch:FindFirstChild("HumanoidRootPart")
+      	if not hum or not root or hum.Health <= 0 then return nil, nil, nil end
+      	return hum, root, ch
+      end
+      
+      local function hasLOS(e, targetPlayer, targetRoot, targetChar)
+      	local eHead = e.head and e.head.Position or e.root.Position
+      	local tHead = targetChar:FindFirstChild("Head")
+      	local targetPos = tHead and tHead.Position or targetRoot.Position
+      	if (targetPos - eHead).Magnitude < 6 then return true end
+      	local params = RaycastParams.new()
+      	params.FilterType = Enum.RaycastFilterType.Exclude
+      	params.FilterDescendantsInstances = {e.model, targetChar}
+      	local result = workspace:Raycast(eHead, targetPos - eHead, params)
+      	return result == nil
+      end
+      
+      local function sense(e)
+      	local best, bestDist = nil, math.huge
+      	for _, p in ipairs(Players:GetPlayers()) do
+      		if p:GetAttribute("Deployed") then
+      			local _, root, ch = aliveChar(p)
+      			if root then
+      				local dist = (root.Position - e.root.Position).Magnitude
+      				if dist < bestDist then
+      					local sight = e.cfg.Sight
+      					if e.kind ~= "Monster" then
+      						if ch:GetAttribute("Crawling") == true then sight *= 0.55 end
+      						if p:GetAttribute("FlashOn") then sight *= 1.35 end
+      					end
+      					if dist < sight and (e.kind == "Monster" or hasLOS(e, p, root, ch)) then
+      						best, bestDist = p, dist
+      					end
+      				end
+      			end
+      		end
+      	end
+      	return best, bestDist
+      end
+      
+      local function computePath(e, dest)
+      	local path = PathfindingService:CreatePath({
+      		AgentRadius = 2,
+      		AgentHeight = 5,
+      		AgentCanJump = false,
+      		AgentCanClimb = false,
+      		WaypointSpacing = 4,
+      	})
+      	local ok = pcall(function() path:ComputeAsync(e.root.Position, dest) end)
+      	if ok and path.Status == Enum.PathStatus.Success then
+      		e.path = path
+      		e.waypoints = path:GetWaypoints()
+      		e.wpIndex = 2
+      		path.Blocked:Connect(function() e.nextPathAt = 0 end)
+      	else
+      		e.path = nil
+      		e.waypoints = nil
+      	end
+      	e.pathDest = dest
+      	e.nextPathAt = os.clock() + 4
+      	e.lastPos = e.root.Position
+      	e.lastPosAt = os.clock()
+      end
+      
+      local function followPath(e, now)
+      	if not e.path or not e.waypoints then return false end
+      	local wp = e.waypoints[e.wpIndex]
+      	if not wp then
+      		e.path = nil
+      		return false
+      	end
+      	if (e.root.Position - wp.Position).Magnitude < 3.5 then
+      		e.wpIndex += 1
+      		return followPath(e, now)
+      	end
+      	-- застрял — пересчитать путь
+      	if e.lastPos and (e.root.Position - e.lastPos).Magnitude < 1.2 and now - e.lastPosAt > 2.5 and now >= (e.nextPathAt or 0) - 3.5 then
+      		e.nextPathAt = 0
+      	end
+      	if e.lastPosAt and now - e.lastPosAt > 2.5 then
+      		e.lastPos = e.root.Position
+      		e.lastPosAt = now
+      	end
+      	e.humanoid:MoveTo(wp.Position)
+      	return true
+      end
+      
+      local function nearestDeployedAlive()
+      	local best, bestDist = nil, math.huge
+      	for _, p in ipairs(Players:GetPlayers()) do
+      		if p:GetAttribute("Deployed") then
+      			local _, root = aliveChar(p)
+      			if root then
+      				local dist = root.Position.Magnitude
+      				if dist < bestDist then best, bestDist = p, dist end
+      			end
+      		end
+      	end
+      	return best
+      end
+      
+      ---------------------------------------------------------------- МОНСТР
+      local monster = {active = false, rec = nil, wakeAt = nil, warned = false, started = false}
+      local EnemiesFolder = ServerStorage:WaitForChild("Enemies", 10)
+      
+      local function scheduleMonster(delay)
+      	monster.wakeAt = os.clock() + (delay or rng:NextInteger(120, 240))
+      	monster.warned = false
+      end
+      
+      local function vanishMonster()
+      	if monster.rec then
+      		monster.rec.dead = true
+      		if monster.rec.model.Parent then monster.rec.model:Destroy() end
+      	end
+      	monster.rec = nil
+      	monster.active = false
+      	scheduleMonster(rng:NextInteger(90, 180))
+      end
+      
+      local function wakeMonster()
+      	local template = EnemiesFolder and EnemiesFolder:FindFirstChild("Monster_TunnelHorror")
+      	local target = nearestDeployedAlive()
+      	if not template or not target then
+      		scheduleMonster(45)
+      		return
+      	end
+      	local _, troot = aliveChar(target)
+      	if not troot then
+      		scheduleMonster(45)
+      		return
+      	end
+      
+      	local clone = template:Clone()
+      	local hum = clone:FindFirstChildOfClass("Humanoid")
+      	local root = clone:FindFirstChild("HumanoidRootPart")
+      	local head = clone:FindFirstChild("Head")
+      	if not hum or not root then
+      		clone:Destroy()
+      		scheduleMonster(60)
+      		return
+      	end
+      	hum.MaxHealth = CFG.Monster.Health
+      	hum.Health = CFG.Monster.Health
+      	hum.WalkSpeed = CFG.Monster.Speed
+      	root.Anchored = false
+      
+      	-- появляется за спиной цели (ищет пол под ногами), иначе — рядом с целью
+      	local cand = troot.Position - troot.LookVector * 22
+      	local params = RaycastParams.new()
+      	params.FilterType = Enum.RaycastFilterType.Exclude
+      	params.FilterDescendantsInstances = {target.Character}
+      	local down = workspace:Raycast(cand + Vector3.new(0, 30, 0), Vector3.new(0, -70, 0), params)
+      	local pos = down and (down.Position + Vector3.new(0, 3, 0)) or cand + Vector3.new(0, 3, 0)
+      	clone:PivotTo(CFrame.new(pos, pos + troot.LookVector))
+      	clone:SetAttribute("EnemyKind", "Monster")
+      	clone.Parent = workspace:WaitForChild("Map_Runtime", 5) or workspace
+      
+      	local anchor = clone:FindFirstChild("JumpscareCamAnchor", true)
+      	local rec = {
+      		model = clone, humanoid = hum, root = root, head = head,
+      		kind = "Monster", cfg = CFG.Monster, anchorCF = anchor,
+      		isMonster = true, dead = false, attackNextAt = 0, lastAlertAt = 0,
+      		spawnCF = clone:GetPivot(),
+      	}
+      	monster.rec = rec
+      	monster.active = true
+      	table.insert(enemies, rec)
+      
+      	sound("MonsterRoar", pos)
+      	for _, p in ipairs(Players:GetPlayers()) do
+      		if p:GetAttribute("Deployed") then shake(p, 0.35, 0.8) end
+      	end
+      	print("[EnemyAI] Монстр проснулся")
+      end
+      
+      DeploySquad.Event:Connect(function()
+      	if not monster.started then
+      		monster.started = true
+      		scheduleMonster()
+      	end
+      end)
+      
+      ---------------------------------------------------------------- ЛОГИКА ТИКА
+      local function damagePlayer(player, amount)
+      	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+      	if hum and hum.Health > 0 then hum:TakeDamage(amount) end
+      end
+      
+      local function tickEnemy(e)
+      	if e.dead or not e.model.Parent then return end
+      	local now = os.clock()
+      	local rootPos = e.root.Position
+      
+      	local target, dist = sense(e)
+      	if target then
+      		local _, troot = aliveChar(target)
+      		if troot then
+      			if e.target ~= target and now - e.lastAlertAt > 4 then
+      				e.lastAlertAt = now
+      				if not e.isMonster then sound("VietcongAlert", rootPos) end
+      			end
+      			e.target = target
+      			e.lastKnown = troot.Position
+      		end
+      	end
+      
+      	-- цель для движения
+      	local dest = nil
+      	if e.target then
+      		local _, troot = aliveChar(e.target)
+      		if troot then
+      			dest = troot.Position
+      		else
+      			e.target = nil
+      		end
+      	end
+      	if not dest and e.lastKnown then dest = e.lastKnown end
+      
+      	-- Монстр без живых целей растворяется
+      	if e.isMonster and not dest then
+      		vanishMonster()
+      		return
+      	end
+      
+      	-- idle: бродит около точки спавна
+      	if not dest then
+      		if not e.wanderAt or now >= e.wanderAt then
+      			e.wanderAt = now + rng:NextInteger(6, 10)
+      			local base = e.spawnCF.Position
+      			local off = Vector3.new(rng:NextInteger(-12, 12), 0, rng:NextInteger(-12, 12))
+      			e.lastKnown = base + off
+      			dest = e.lastKnown
+      			e.nextPathAt = 0
+      		else
+      			return
+      		end
+      	end
+      
+      	local visible = target ~= nil and e.target == target
+      	local _, targetRoot = target and aliveChar(target)
+      
+      	-- атаки
+      	if target and targetRoot then
+      		local d = (targetRoot.Position - rootPos).Magnitude
+      		if e.isMonster then
+      			if d < e.cfg.MeleeRange and now >= e.attackNextAt then
+      				e.attackNextAt = now + e.cfg.MeleeCd
+      				damagePlayer(target, e.cfg.MeleeDamage)
+      				JumpscareRemote:FireClient(target, "MonsterCapture", e.anchorCF or e.head)
+      				sound("Jumpscare", targetRoot.Position)
+      				shake(target, 1.2, 0.8)
+      				vanishMonster()
+      				return
+      			end
+      		elseif e.kind == "Scout" then
+      			if d < e.cfg.MeleeRange and now >= e.attackNextAt then
+      				e.attackNextAt = now + e.cfg.MeleeCd
+      				damagePlayer(target, e.cfg.MeleeDamage)
+      				sound("Trap_BambooWhip", rootPos)
+      				shake(target, 0.35, 0.3)
+      			end
+      		else
+      			-- Guard / Sapper: дистанция и очереди
+      			if visible and d >= e.cfg.MinRange and d <= e.cfg.MaxRange then
+      				local look = Vector3.new(targetRoot.Position.X, rootPos.Y, targetRoot.Position.Z)
+      				e.root.CFrame = CFrame.lookAt(rootPos, look)
+      				e.humanoid:MoveTo(rootPos)
+      				if now >= e.attackNextAt then
+      					e.attackNextAt = now + e.cfg.ShotCd
+      					local shooter = e
+      					task.spawn(function()
+      						for _ = 1, shooter.cfg.Burst do
+      							if shooter.dead or not shooter.model.Parent then return end
+      							local humT, rootT, charT = aliveChar(target)
+      							if not humT then return end
+      							sound("VietcongShot", shooter.root.Position)
+      							local dd = (rootT.Position - shooter.root.Position).Magnitude
+      							local chance = math.clamp(0.95 - dd / 110, 0.2, 0.85)
+      							if shooter.kind == "Sapper" then chance = math.clamp(0.92 - dd / 130, 0.3, 0.9) end
+      							if hasLOS(shooter, target, rootT, charT) and rng:NextNumber() < chance then
+      								damagePlayer(target, shooter.cfg.Damage)
+      								shake(target, 0.3, 0.25)
+      							end
+      							task.wait(0.14)
+      						end
+      					end)
+      				end
+      				return
+      			elseif d < e.cfg.MeleeRange and now >= e.attackNextAt then
+      				e.attackNextAt = now + 1.2
+      				damagePlayer(target, 10)
+      				shake(target, 0.3, 0.3)
+      			end
+      		end
+      	end
+      
+      	-- движение к цели/последней известной точке
+      	if not e.path or not e.pathDest or (e.pathDest - dest).Magnitude > 10 or now >= e.nextPathAt + 6 then
+      		computePath(e, dest)
+      	end
+      	if not followPath(e, now) then
+      		if (rootPos - dest).Magnitude < 4 then
+      			e.lastKnown = nil
+      			e.path = nil
+      			if e.isMonster then e.target = nil end
+      		end
+      	end
+      end
+      
+      ---------------------------------------------------------------- АКТИВАЦИЯ
+      local function kindFromName(name)
+      	if string.find(name, "Monster") then return "Monster" end
+      	if string.find(name, "Scout") then return "Scout" end
+      	if string.find(name, "Guard") then return "Guard" end
+      	if string.find(name, "Sapper") then return "Sapper" end
+      	return nil
+      end
+      
+      local function activate(model)
+      	if processed[model] then return end
+      	local kind = model:GetAttribute("EnemyKind") or kindFromName(model.Name)
+      	if not kind or kind == "Monster" then return end
+      	local hum = model:FindFirstChildOfClass("Humanoid")
+      	local root = model:FindFirstChild("HumanoidRootPart")
+      	if not hum or not root then return end
+      	processed[model] = true
+      
+      	local cfg = CFG[kind]
+      	hum.MaxHealth = cfg.Health
+      	hum.Health = cfg.Health
+      	hum.WalkSpeed = cfg.Speed
+      	root.Anchored = false
+      
+      	local rec = {
+      		model = model, humanoid = hum, root = root,
+      		head = model:FindFirstChild("Head"),
+      		kind = kind, cfg = cfg, isMonster = false, dead = false,
+      		target = nil, lastKnown = nil, path = nil, waypoints = nil, wpIndex = 2,
+      		attackNextAt = 0, lastAlertAt = 0, nextPathAt = 0,
+      		spawnCF = model:GetPivot(), wanderAt = 0,
+      	}
+      	table.insert(enemies, rec)
+      
+      	hum.Died:Connect(function()
+      		if rec.dead then return end
+      		rec.dead = true
+      		sound("VietcongDeath", root.Position)
+      		task.delay(18, function()
+      			if model.Parent then model:Destroy() end
+      		end)
+      	end)
+      end
+      
+      local function watchFolder(folder)
+      	if not folder then return end
+      	for _, d in ipairs(folder:GetDescendants()) do
+      		if d:IsA("Model") then activate(d) end
+      	end
+      	folder.DescendantAdded:Connect(function(d)
+      		if d:IsA("Model") then activate(d) end
+      	end)
+      end
+      
+      watchFolder(workspace:WaitForChild("Map_Runtime", 30))
+      watchFolder(workspace:FindFirstChild("Map_TestTunnel"))
+      
+      -- слух: шум выстрелов/вентилей/гранат идёт через Bindable NoiseEvent (position, radius, kind?)
+      NoiseEvent.Event:Connect(function(position, radius, kind)
+      	if typeof(position) ~= "Vector3" then return end
+      	local r = tonumber(radius) or 60
+      	for _, e in ipairs(enemies) do
+      		if not e.dead and e.model.Parent and (e.root.Position - position).Magnitude < r then
+      			e.lastKnown = position
+      			e.target = nil
+      			e.nextPathAt = 0
+      		end
+      	end
+      	if kind == "Big" and not monster.active and monster.wakeAt then
+      		monster.wakeAt = math.min(monster.wakeAt, os.clock() + 6)
+      	end
+      end)
+      
+      -- главный цикл врагов
+      task.spawn(function()
+      	while true do
+      		task.wait(0.2)
+      		-- чистка мёртвых из списка
+      		local alive = {}
+      		for _, e in ipairs(enemies) do
+      			if not e.dead and e.model.Parent then table.insert(alive, e) end
+      		end
+      		enemies = alive
+      		for _, e in ipairs(enemies) do
+      			local ok, err = pcall(tickEnemy, e)
+      			if not ok and not e.warnedOnce then
+      				e.warnedOnce = true
+      				warn("[EnemyAI] Ошибка тика " .. tostring(e.kind) .. ": " .. tostring(err))
+      			end
+      		end
+      	end
+      end)
+      
+      -- цикл пробуждения Монстра
+      task.spawn(function()
+      	while true do
+      		task.wait(1)
+      		if monster.started and not monster.active and monster.wakeAt then
+      			local now = os.clock()
+      			if not monster.warned and now >= monster.wakeAt - 3 then
+      				monster.warned = true
+      				local target = nearestDeployedAlive()
+      				local _, troot = target and aliveChar(target)
+      				sound("MonsterRumble", troot and troot.Position or Vector3.new(0, 0, 0))
+      				for _, p in ipairs(Players:GetPlayers()) do
+      					if p:GetAttribute("Deployed") then shake(p, 0.2, 1.4) end
+      				end
+      			end
+      			if now >= monster.wakeAt then
+      				local ok, err = pcall(wakeMonster)
+      				if not ok then
+      					warn("[EnemyAI] wakeMonster: " .. tostring(err))
+      					scheduleMonster(60)
+      				end
+      			end
+      		end
+      	end
+      end)
+      
+      print("[EnemyAI] Готов: вьетконговцы и Монстр ждут расстановки MapGenerator")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="Script" referent="RBX0000000000000000000000000000000B">
+        <Properties>
+          <string name="Name">EndingsSystem</string>
+          <ProtectedString name="Source"><![CDATA[-- ServerScriptService/EndingsSystem (Script)
+      -- Сюжетные предметы и цели, ворота, C4 с 45-секундным побегом, рация/вертолёт и все 5 концовок.
+      -- Сюжетные ProximityPrompt (ItemId на деталях из билдера) обрабатывает только этот скрипт;
+      -- патроны/батареи/карту по-прежнему выдаёт EquipmentSystem. Прогресс концовок хранится атрибутами
+      -- на ServerStorage/EndingsProgress и дублируется в DataStore (в Studio тихо откатывается к памяти).
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local ServerStorage = game:GetService("ServerStorage")
+      local TweenService = game:GetService("TweenService")
+      local ProximityPromptService = game:GetService("ProximityPromptService")
+      local DataStoreService = game:GetService("DataStoreService")
+      
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local Bindables = ServerStorage:WaitForChild("Bindables")
+      local Notify = Remotes:WaitForChild("Notify")
+      local PlaySoundRemote = Remotes:WaitForChild("PlaySound")
+      local CameraShakeRemote = Remotes:WaitForChild("CameraShake")
+      local ShowEndingRemote = Remotes:WaitForChild("ShowEnding")
+      local NoiseEvent = Bindables:WaitForChild("NoiseEvent")
+      local DeploySquad = Bindables:WaitForChild("DeploySquad")
+      local ShootableHit = Bindables:WaitForChild("ShootableHit")
+      local ItemCollected = Bindables:WaitForChild("ItemCollected")
+      
+      local TITLES = {
+      	[1] = "Эвакуация на рассвете",
+      	[2] = "Погребённые заживо",
+      	[3] = "Тайна проклятия",
+      	[4] = "Крысиная нора",
+      	[5] = "Ложный выход",
+      }
+      local TEXTS = {
+      	[1] = "Вертолёт уносит отряд над джунглями. Разведданные у командира, туннели остаются позади — в темноте, которая теперь навсегда останется там.",
+      	[2] = "Земля содрогается. Ты вырываешься на поверхность за миг до обвала — и туннели Кути глотают свой секрет.",
+      	[3] = "Проклятое сердце раскалывается от выстрела. Шёпот смолкает... но что-то прямо перед тобой всё ещё дышит.",
+      	[4] = "Винт вертолёта — и земля уходит вниз. Ты спасся. А внизу, в темноте, ещё горят фонари твоих друзей.",
+      	[5] = "Фонарь гаснет последним. Туннели Кути не отпускают тех, кто не вышел к рассвету.",
+      }
+      
+      ---------------------------------------------------------------- ПРОГРЕСС КОНЦОВОК
+      local progress = ServerStorage:FindFirstChild("EndingsProgress")
+      if not progress then
+      	progress = Instance.new("Folder")
+      	progress.Name = "EndingsProgress"
+      	progress.Parent = ServerStorage
+      end
+      local unlocked = {}
+      for i = 1, 5 do unlocked[i] = progress:GetAttribute("Ending" .. i) == true end
+      
+      local endingsStore
+      pcall(function() endingsStore = DataStoreService:GetDataStore("VietTunnelsEndings_v1") end)
+      
+      local function countUnlocked()
+      	local n = 0
+      	for i = 1, 5 do if unlocked[i] then n += 1 end end
+      	return n
+      end
+      
+      local function updateBoard()
+      	local lobby = workspace:FindFirstChild("Map_Lobby")
+      	local board = lobby and lobby:FindFirstChild("EndingsBoard", true)
+      	local gui = board and (board:FindFirstChildWhichIsA("SurfaceGui", true))
+      	local label = gui and gui:FindFirstChildWhichIsA("TextLabel", true)
+      	if label then
+      		label.Text = "Открыто концовок: " .. countUnlocked() .. " / 5"
+      	end
+      end
+      
+      local function loadPlayerProgress(player)
+      	if not endingsStore then return end
+      	local ok, data = pcall(function() return endingsStore:GetAsync("u_" .. player.UserId) end)
+      	if ok and typeof(data) == "table" then
+      		for i = 1, 5 do
+      			if data[i] then unlocked[i] = true end
+      		end
+      		updateBoard()
+      	end
+      end
+      
+      Players.PlayerAdded:Connect(loadPlayerProgress)
+      for _, p in ipairs(Players:GetPlayers()) do task.spawn(loadPlayerProgress, p) end
+      
+      local function unlockEnding(id)
+      	if unlocked[id] then return end
+      	unlocked[id] = true
+      	progress:SetAttribute("Ending" .. id, true)
+      	updateBoard()
+      	if endingsStore then
+      		for _, p in ipairs(Players:GetPlayers()) do
+      			task.spawn(function()
+      				pcall(function()
+      					endingsStore:SetAsync("u_" .. p.UserId, unlocked)
+      				end)
+      			end)
+      		end
+      	end
+      end
+      updateBoard()
+      
+      ---------------------------------------------------------------- СОСТОЯНИЕ ЗАБЕГА
+      local valvesTurned = 0
+      local radioCalled = false
+      local blastActive = false
+      local ended = {} -- Player -> true (концовка уже показана)
+      local lastSquad = {}
+      local runWasAlive = false
+      local exitCooldown = {}
+      
+      local function aliveChar(player)
+      	local ch = player and player.Character
+      	if not ch then return nil, nil end
+      	local hum = ch:FindFirstChildOfClass("Humanoid")
+      	local root = ch:FindFirstChild("HumanoidRootPart")
+      	if not hum or not root or hum.Health <= 0 then return nil, nil end
+      	return hum, root
+      end
+      
+      local function deployedPlayers()
+      	local list = {}
+      	for _, p in ipairs(Players:GetPlayers()) do
+      		if p:GetAttribute("Deployed") then table.insert(list, p) end
+      	end
+      	return list
+      end
+      
+      local function notify(p, text) Notify:FireClient(p, text) end
+      local function notifySquad(text)
+      	for _, p in ipairs(deployedPlayers()) do notify(p, text) end
+      end
+      local function sound(name, position) PlaySoundRemote:FireAllClients(name, position) end
+      
+      local function fireEnding(player, id)
+      	if not player or ended[player] then return end
+      	ended[player] = true
+      	unlockEnding(id)
+      	ShowEndingRemote:FireClient(player, id, TITLES[id], TEXTS[id])
+      	if id == 5 then
+      		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+      		if hum and hum.Health > 0 then hum.Health = 0 end
+      	end
+      end
+      
+      local function resetRunState()
+      	valvesTurned = 0
+      	radioCalled = false
+      	blastActive = false
+      	ended = {}
+      	exitCooldown = {}
+      	runWasAlive = false
+      end
+      
+      DeploySquad.Event:Connect(function(squad)
+      	resetRunState()
+      	lastSquad = squad or {}
+      	for _, p in ipairs(lastSquad) do
+      		p:SetAttribute("HasRustKey", false)
+      		p:SetAttribute("HasIntel", false)
+      		p:SetAttribute("HasC4", false)
+      		p:SetAttribute("RitualNotes", 0)
+      	end
+      end)
+      
+      ---------------------------------------------------------------- ВОРОТА
+      local function findRuntimeModel(name)
+      	local root = workspace:FindFirstChild("Map_Runtime")
+      	if not root then return nil end
+      	for _, d in ipairs(root:GetDescendants()) do
+      		if d:IsA("Model") and d.Name == name then return d end
+      	end
+      	return nil
+      end
+      
+      local function openGate(name)
+      	local gate = findRuntimeModel(name)
+      	if not gate then return end
+      	local door = gate.PrimaryPart or gate:FindFirstChild("Door", true)
+      	if not door then return end
+      	door.CanCollide = false
+      	sound("Valve", door.Position)
+      	local target = door.CFrame * CFrame.new(0, 6, 0)
+      	TweenService:Create(door, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = target}):Play()
+      end
+      
+      ---------------------------------------------------------------- ВЗРЫВ C4 (концовка 2)
+      local function startBlast(anchorPos)
+      	blastActive = true
+      	notifySquad("C4 заложена! 45 секунд — БЕГИТЕ К ВЫХОДУ!")
+      	sound("Trap_FalseCollapse", anchorPos)
+      	NoiseEvent:Fire(anchorPos, 140, "Big")
+      	task.spawn(function()
+      		local warned = {[30] = true, [15] = true, [5] = true}
+      		while blastActive do
+      			task.wait(1)
+      			if not blastActive then return end
+      			local left = 45 - (os.clock() - (startBlast.at or os.clock()))
+      			for mark in pairs(warned) do
+      				if left <= mark and left > mark - 1.2 then
+      					notifySquad("Обвал через " .. mark .. " сек!")
+      					for _, p in ipairs(deployedPlayers()) do
+      						CameraShakeRemote:FireClient(p, 0.5, 0.5)
+      					end
+      				end
+      			end
+      		end
+      	end)
+      	task.delay(45, function()
+      		if not blastActive then return end
+      		blastActive = false
+      		sound("GrenadeBlast", anchorPos)
+      		NoiseEvent:Fire(anchorPos, 160, "Big")
+      		for _, p in ipairs(deployedPlayers()) do
+      			if not ended[p] then
+      				local _, root = aliveChar(p)
+      				if root and root.Position.Y < -60 then
+      					fireEnding(p, 5)
+      				else
+      					notify(p, "Обвал позади. Туннели обрушились.")
+      				end
+      			end
+      		end
+      	end)
+      end
+      
+      ---------------------------------------------------------------- СЮЖЕТНЫЕ ПРЕДМЕТЫ
+      local STORY_ITEMS = {
+      	RustKey_Crowbar = true, Intel_Documents = true, Explosives_C4 = true,
+      	RitualNote_1 = true, RitualNote_2 = true, RitualNote_3 = true,
+      	SectorValve = true, Blast_Anchor = true, ExtractionRadio = true,
+      	Gate_RustKey = true, BulkheadGate = true,
+      }
+      
+      local function consumeModel(prompt)
+      	prompt.Enabled = false
+      	local model = prompt.Parent and prompt.Parent:FindFirstAncestorOfClass("Model")
+      	if model then task.delay(0.1, function() if model.Parent then model:Destroy() end end) end
+      end
+      
+      ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+      	local itemId = prompt:GetAttribute("ItemId")
+      	if not itemId or not STORY_ITEMS[itemId] then return end
+      	local hum, root = aliveChar(player)
+      	if not hum then return end
+      	if not player:GetAttribute("Deployed") and itemId ~= "ExtractionRadio" then return end
+      	local part = prompt.Parent
+      	if not part or (root.Position - part.Position).Magnitude > prompt.MaxActivationDistance + 4 then return end
+      
+      	if itemId == "RustKey_Crowbar" then
+      		player:SetAttribute("HasRustKey", true)
+      		consumeModel(prompt)
+      		sound("Pickup", part.Position)
+      		notify(player, "Ржавый ключ-монтировка. Им можно открыть засов в Сектор 2")
+      		ItemCollected:Fire(player, itemId)
+      
+      	elseif itemId == "Intel_Documents" then
+      		player:SetAttribute("HasIntel", true)
+      		consumeModel(prompt)
+      		sound("Pickup", part.Position)
+      		notifySquad("Разведданные у отряда! Теперь — к выходу и рации на поляне")
+      		ItemCollected:Fire(player, itemId)
+      
+      	elseif string.sub(itemId, 1, 11) == "RitualNote_" then
+      		local idx = tonumber(string.sub(itemId, 12)) or 0
+      		local got = player:GetAttribute("RitualNotes") or 0
+      		player:SetAttribute("RitualNotes", got + 1)
+      		consumeModel(prompt)
+      		sound("Whisper", part.Position)
+      		notify(player, "Ритуальная записка " .. idx .. "/3 прочитана (" .. (got + 1) .. "/3)")
+      		ItemCollected:Fire(player, itemId)
+      
+      	elseif itemId == "Explosives_C4" then
+      		player:SetAttribute("HasC4", true)
+      		consumeModel(prompt)
+      		sound("Pickup", part.Position)
+      		notify(player, "Взрывчатка C4. Точка закладки — несущая опора в Глубоком секторе")
+      		ItemCollected:Fire(player, itemId)
+      
+      	elseif itemId == "SectorValve" then
+      		local model = part:FindFirstAncestorOfClass("Model")
+      		if model and model:GetAttribute("Turned") then return end
+      		if model then model:SetAttribute("Turned", true) end
+      		prompt.Enabled = false
+      		valvesTurned += 1
+      		-- крутим колесо вентиля, если оно найдено в модели
+      		local wheel = model and model:FindFirstChild("Wheel", true)
+      		if wheel and wheel:IsA("BasePart") then
+      			TweenService:Create(wheel, TweenInfo.new(2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+      				{CFrame = wheel.CFrame * CFrame.Angles(0, 0, math.rad(360))}):Play()
+      		end
+      		sound("Valve", part.Position)
+      		NoiseEvent:Fire(part.Position, 110, "Big")
+      		notifySquad("Вентиль повёрнут: " .. valvesTurned .. "/3. Скрип слышат все...")
+      		ItemCollected:Fire(player, itemId)
+      		if valvesTurned >= 3 then
+      			openGate("BulkheadGate")
+      			notifySquad("Гермодверь ОТКРЫТА! Путь в Сектор 3 свободен")
+      		end
+      
+      	elseif itemId == "Gate_RustKey" then
+      		local hasKey = player:GetAttribute("HasRustKey") == true
+      		if not hasKey then
+      			for _, p in ipairs(deployedPlayers()) do
+      				if p:GetAttribute("HasRustKey") then hasKey = true break end
+      			end
+      		end
+      		if hasKey then
+      			prompt.Enabled = false
+      			openGate("Gate_RustKey")
+      			notifySquad("Засов открыт ключом! Вперёд, в Сектор 2")
+      		else
+      			notify(player, "Заперто. Нужен ржавый ключ-монтировка из веток Сектора 1")
+      			sound("Valve", part.Position)
+      		end
+      
+      	elseif itemId == "BulkheadGate" then
+      		notify(player, "Гермодверь. Повёрнуто вентилей: " .. valvesTurned .. "/3 — ищи вентили в ветках Сектора 2")
+      		sound("Valve", part.Position)
+      
+      	elseif itemId == "Blast_Anchor" then
+      		if blastActive then return end
+      		if player:GetAttribute("HasC4") then
+      			player:SetAttribute("HasC4", false)
+      			startBlast.at = os.clock()
+      			startBlast(part.Position)
+      			ItemCollected:Fire(player, itemId)
+      		else
+      			notify(player, "Нужна взрывчатка C4 (Склад в Секторе 2)")
+      		end
+      
+      	elseif itemId == "ExtractionRadio" then
+      		if radioCalled then
+      			notify(player, "Вертолёт уже в пути — все в зону посадки!")
+      			return
+      		end
+      		if player:GetAttribute("HasIntel") == true then
+      			radioCalled = true
+      			sound("HeliFar", part.Position)
+      			notifySquad("Рация: вертолёт вылетел! ВСЕ — в зону посадки на поляне!")
+      		else
+      			local anyIntel = false
+      			for _, p in ipairs(deployedPlayers()) do
+      				if p:GetAttribute("HasIntel") then anyIntel = true break end
+      			end
+      			if anyIntel then
+      				radioCalled = true
+      				sound("HeliFar", part.Position)
+      				notifySquad("Рация: вертолёт вылетел! ВСЕ — в зону посадки на поляне!")
+      			else
+      				notify(player, "Без разведданных вертолёт не прилетит. Intel — в Штабе (Сектор 2)")
+      				sound("PistolEmpty", part.Position)
+      			end
+      		end
+      	end
+      end)
+      
+      ---------------------------------------------------------------- СЕРДЦЕ (концовка 3)
+      ShootableHit.Event:Connect(function(player, hit)
+      	if not hit or hit:GetAttribute("Shootable") ~= "CursedHeart" then return end
+      	local notes = player:GetAttribute("RitualNotes") or 0
+      	if notes >= 3 then
+      		sound("MonsterRoar", hit.Position)
+      		for _, p in ipairs(deployedPlayers()) do
+      			CameraShakeRemote:FireClient(p, 0.9, 0.8)
+      			fireEnding(p, 3)
+      		end
+      	else
+      		notify(player, "Сердце не поддаётся... Нужны все 3 ритуальные записки (у тебя " .. notes .. "/3)")
+      	end
+      end)
+      
+      ---------------------------------------------------------------- ВЫХОДЫ И ЭВАКУАЦИЯ
+      local function teleportToExtraction(player)
+      	local extraction = workspace:FindFirstChild("Map_Extraction")
+      	local idx = player:GetAttribute("Role") or 1
+      	local marker = extraction and extraction:FindFirstChild("Spawn" .. idx, true)
+      	local _, root = aliveChar(player)
+      	if not root then return end
+      	if marker and marker:IsA("BasePart") then
+      		local cf = marker.CFrame
+      		root.CFrame = CFrame.new(cf.Position + Vector3.new(0, 3, 0), cf.Position + cf.LookVector)
+      	else
+      		root.CFrame = CFrame.new(0, 5, 40)
+      	end
+      end
+      
+      local processedExitParts = setmetatable({}, {__mode = "k"})
+      local function watchExitPart(part)
+      	if processedExitParts[part] then return end
+      	processedExitParts[part] = true
+      	part.CanTouch = true
+      	part.Touched:Connect(function(hit)
+      		if hit.Name ~= "HumanoidRootPart" then return end
+      		local character = hit:FindFirstAncestorOfClass("Model")
+      		local player = character and Players:GetPlayerFromCharacter(character)
+      		if not player or not player:GetAttribute("Deployed") or ended[player] then return end
+      		if os.clock() < (exitCooldown[player] or 0) then return end
+      		exitCooldown[player] = os.clock() + 3
+      
+      		local exitType = part:GetAttribute("ExitType")
+      		if exitType == "Exit_True" then
+      			if blastActive then
+      				teleportToExtraction(player)
+      				fireEnding(player, 2)
+      			else
+      				teleportToExtraction(player)
+      				notify(player, "Поляна эвакуации. Рация у вертолёта — вызывай, если разведданные у отряда")
+      			end
+      		elseif exitType == "Exit_False" then
+      			notify(player, "ЗАПАДНЯ!")
+      			sound("VietcongAlert", part.Position)
+      			NoiseEvent:Fire(part.Position, 80, "Big")
+      			local enemies = ServerStorage:FindFirstChild("Enemies")
+      			local template = enemies and enemies:FindFirstChild("NPC_Vietcong_Scout")
+      			local runtime = workspace:FindFirstChild("Map_Runtime")
+      			if template and runtime then
+      				for i = 1, 2 do
+      					local clone = template:Clone()
+      					local pos = part.Position - part.CFrame.LookVector * (8 + i * 4) + Vector3.new(0, 2, 0)
+      					clone:PivotTo(CFrame.new(pos, part.Position))
+      					clone:SetAttribute("EnemyKind", "Scout")
+      					clone.Parent = runtime
+      				end
+      			end
+      		end
+      	end)
+      end
+      
+      local function watchRuntime()
+      	local runtime = workspace:WaitForChild("Map_Runtime", 30)
+      	if not runtime then return end
+      	for _, d in ipairs(runtime:GetDescendants()) do
+      		if d:IsA("BasePart") and d.Name == "ExitTrigger" then watchExitPart(d) end
+      	end
+      	runtime.DescendantAdded:Connect(function(d)
+      		if d:IsA("BasePart") and d.Name == "ExitTrigger" then watchExitPart(d) end
+      	end)
+      end
+      task.spawn(watchRuntime)
+      
+      -- посадка в вертолёт: концовки 1 и 4
+      task.spawn(function()
+      	while true do
+      		task.wait(0.5)
+      		if radioCalled then
+      			local extraction = workspace:FindFirstChild("Map_Extraction")
+      			local zone = extraction and extraction:FindFirstChild("BoardingZone", true)
+      			if zone and zone:IsA("BasePart") then
+      				local aliveDeployed, inZone = {}, {}
+      				for _, p in ipairs(deployedPlayers()) do
+      					local hum, root = aliveChar(p)
+      					if hum and root then
+      						table.insert(aliveDeployed, p)
+      						local localPos = zone.CFrame:PointToObjectSpace(root.Position)
+      						local half = zone.Size / 2
+      						if math.abs(localPos.X) <= half.X and math.abs(localPos.Y) <= half.Y and math.abs(localPos.Z) <= half.Z then
+      							table.insert(inZone, p)
+      						end
+      					end
+      				end
+      				if #inZone > 0 then
+      					if #inZone >= #aliveDeployed then
+      						for _, p in ipairs(inZone) do fireEnding(p, 1) end
+      					else
+      						for _, p in ipairs(inZone) do fireEnding(p, 4) end
+      					end
+      				end
+      			end
+      		end
+      	end
+      end)
+      
+      -- гибель всего отряда — концовка 5
+      -- (смотрим по lastSquad: после смерти и респауна атрибут Deployed уже false)
+      task.spawn(function()
+      	while true do
+      		task.wait(1)
+      		local anyAliveDeployed = false
+      		for _, p in ipairs(lastSquad) do
+      			if p.Parent and p:GetAttribute("Deployed") and aliveChar(p) then
+      				anyAliveDeployed = true
+      				break
+      			end
+      		end
+      		if anyAliveDeployed then
+      			runWasAlive = true
+      		elseif runWasAlive then
+      			runWasAlive = false
+      			for _, p in ipairs(lastSquad) do
+      				if p.Parent then fireEnding(p, 5) end
+      			end
+      			blastActive = false
+      		end
+      	end
+      end)
+      
+      print("[EndingsSystem] Готов: сюжетные предметы, ворота, C4 и 5 концовок активны")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="ReplicatedStorage" referent="RBX00000000000000000000000000000014">
+  <Item class="ReplicatedStorage" referent="RBX0000000000000000000000000000001E">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="ModuleScript" referent="RBX00000000000000000000000000000011">
+    <Item class="ModuleScript" referent="RBX0000000000000000000000000000001B">
       <Properties>
         <string name="Name">PlaceData</string>
         <ProtectedString name="Source"><![CDATA[-- Метаданные места (сгенерировано сборщиком)
     return {
     	Name = "Vietnamese Tunnel Horror Project",
-    	Files = 10,
-    	Scripts = 8,
+    	Files = 21,
+    	Scripts = 18,
     	Parts = 0,
-    	SourceZip = "vietnamese-tunnel-horror-project (1).zip",
+    	SourceZip = "vietnamese-tunnel-horror-project.zip",
     }
     ]]></ProtectedString>
       </Properties>
     </Item>
-    <Item class="Folder" referent="RBX00000000000000000000000000000012">
+    <Item class="Folder" referent="RBX0000000000000000000000000000001C">
       <Properties>
         <string name="Name">SourceFiles</string>
       </Properties>
-      <Item class="StringValue" referent="RBX00000000000000000000000000000010">
+      <Item class="StringValue" referent="RBX0000000000000000000000000000001A">
         <Properties>
           <string name="Name">README.md</string>
           <string name="Value"># Туннели Кути, 1968 — Часть 1
@@ -721,15 +3002,71 @@
       
       ## Звуки
       В `AudioConfig` стоят временные встроенные звуки Roblox с изменённой высотой тона. Для финальной атмосферы замени `Id` на свои из Creator Store. Если звук не загрузился, в Output появится `[AudioMissing]`.
+      
+      ## Часть 2 — генератор карты, лобби, ловушки, враги, скримеры, концовки
+      
+      Установка — после Части 1 (01_CommandBar_Build + 8 скриптов):
+      
+      1. Открой пустой **Baseplate** (или уже собранный мир Части 1) в Roblox Studio, включи View → Command Bar.
+      2. Вставь весь `02_CommandBar_Part2.luau` в Command Bar и нажми Enter — создадутся 10 пустых скриптов с правильными типами.
+      3. Открой каждый новый скрипт, удали содержимое и вставь код из одноимённого файла:
+      
+      | Путь в Explorer | Тип | Файл |
+      |---|---|---|
+      | ServerScriptService/MapGenerator | ModuleScript | ServerScriptService/MapGenerator.luau |
+      | ServerScriptService/LobbyManager | Script | ServerScriptService/LobbyManager.server.luau |
+      | ServerScriptService/TrapSystem | Script | ServerScriptService/TrapSystem.server.luau |
+      | ServerScriptService/EnemyAI | Script | ServerScriptService/EnemyAI.server.luau |
+      | ServerScriptService/JumpscareSystem | Script | ServerScriptService/JumpscareSystem.server.luau |
+      | ServerScriptService/EndingsSystem | Script | ServerScriptService/EndingsSystem.server.luau |
+      | StarterPlayer/StarterPlayerScripts/LobbyClient | LocalScript | .../LobbyClient.client.luau |
+      | StarterPlayer/StarterPlayerScripts/JumpscareClient | LocalScript | .../JumpscareClient.client.luau |
+      | StarterPlayer/StarterPlayerScripts/EndingClient | LocalScript | .../EndingClient.client.luau |
+      | StarterPlayer/StarterPlayerScripts/OxygenClient | LocalScript | .../OxygenClient.client.luau |
+      
+      4. Нажми **Play**. В лагере справа панель «ОТРЯДЫ»: создай отряд (режим Публичная / Друзья / Пароль, мест 1–4),
+         позови друзей в тот же сервер Studio — и жми **«Начать высадку»**. LobbyManager сгенерирует карту
+         (MapGenerator, Retry-Seed) и высадит отряд к люку. Быстрый тест без лобби по-прежнему работает:
+         рация на столе лагеря (QuickDeploy из Части 1) — но без LobbyManager карта не сгенерируется,
+         поэтому для полного забега нужен именно старт через панель отрядов.
+      
+      ### Что делает Часть 2
+      
+      - **MapGenerator** собирает забег из префабов `ServerStorage/MapModules`: ствол вниз от люка,
+        Сектор 1 (с ключом `RustKey_Crowbar` в тупике ветки → затвор `Gate_RustKey`), Сектор 2
+        (Штаб с картой и разведданными, Склад с C4, Медпункт, Комната пыток, Глубокий сектор с точкой подрыва,
+        3 вентиля `SectorValve` → гермодверь `BulkheadGate`), Сектор 3 (затопленные и подводные участки
+        с кислородом и воздушным карманом, потайной проход в алтарь, финальная развилка
+        `Exit_True`/`Exit_False`). Проверка перекрытий AABB + Retry-Seed до 15 попыток,
+        все свободные торцы закрываются `DeadEnds`/`Caps`. Вода: атрибуты игрока `Underwater`/`Oxygen`.
+      - **LobbyManager** — комнаты 1–4 игрока (публичные / друзья через `IsFriendsWithAsync` / пароль),
+        список отрядов, старт высадки; в продакшене при `GameConfig.UsePlaceTeleport=true` увозит отряд
+        на `TeleportService:ReserveServer`, в Studio сразу генерирует карту.
+      - **TrapSystem** — все 8 ловушек Кути по-настоящему: punji-яма с кровотечением и подсказкой выбраться,
+        хлыст (только ползком), качающийся маятник, растяжка с гранатой (1.2 сек на отбежать, шум привлекает Монстра),
+        патрон в ногу (хромота), люк-засада со скримером, змея (яд), ложный обвал с падающими балками.
+      - **EnemyAI** — Scout (мачете), Guard (АК, очереди), Sapper (СКС) на PathfindingService:
+        видят свет фонаря, реагируют на шум выстрелов, вентилей и взрывов. Редкий **Монстр**:
+        просыпается через 2–4 минуты или от большого шума, пули его не берут, захват камеры по `JumpscareCamAnchor`.
+      - **JumpscareSystem + JumpscareClient** — галлюцинация-силуэт в Комнате пыток, подводный силуэт при O₂ &lt; 30%,
+        редкие шёпоты под землёй, тряска/вспышки локально у каждого игрока.
+      - **EndingsSystem + EndingClient** — сюжетные предметы, ворота, C4 с 45-секундным побегом,
+        рация и посадка в вертолёт, доска «Открыто концовок: X / 5» в лобби, все 5 концовок:
+        1 «Эвакуация на рассвете», 2 «Погребённые заживо», 3 «Тайна проклятия» (3 записки + выстрел в сердце),
+        4 «Крысиная нора», 5 «Ложный выход». Прогресс пишется в DataStore (в Studio — в память).
+      
+      Проверочный маршрут Части 2: старт через панель отрядов → люк → Сектор 1: найти ключ в тупике →
+      затвор → Сектор 2: Штаб (карта+intel), Склад (C4), 3 вентиля → гермодверь → Сектор 3: под водой
+      к воздушному карману → развилка: Exit_True → поляна → рация → зона посадки.
       </string>
         </Properties>
       </Item>
     </Item>
-    <Item class="Folder" referent="RBX00000000000000000000000000000013">
+    <Item class="Folder" referent="RBX0000000000000000000000000000001D">
       <Properties>
         <string name="Name">SourceScripts</string>
       </Properties>
-      <Item class="ModuleScript" referent="RBX00000000000000000000000000000006">
+      <Item class="ModuleScript" referent="RBX0000000000000000000000000000000C">
         <Properties>
           <string name="Name">GameConfig</string>
           <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/GameConfig (ModuleScript)
@@ -792,7 +3129,7 @@
       ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX00000000000000000000000000000007">
+      <Item class="ModuleScript" referent="RBX0000000000000000000000000000000D">
         <Properties>
           <string name="Name">AudioConfig</string>
           <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/AudioConfig (ModuleScript)
@@ -855,7 +3192,7 @@
       ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX00000000000000000000000000000008">
+      <Item class="ModuleScript" referent="RBX0000000000000000000000000000000E">
         <Properties>
           <string name="Name">AudioManager</string>
           <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/AudioManager (ModuleScript, клиентский)
@@ -1062,7 +3399,7 @@
       ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="RBX00000000000000000000000000000009">
+      <Item class="ModuleScript" referent="RBX0000000000000000000000000000000F">
         <Properties>
           <string name="Name">CameraFX</string>
           <ProtectedString name="Source"><![CDATA[-- ReplicatedStorage/CameraFX (ModuleScript): общее состояние тряски и отдачи для клиентских скриптов
@@ -1101,15 +3438,15 @@
       </Item>
     </Item>
   </Item>
-  <Item class="ServerStorage" referent="RBX00000000000000000000000000000017">
+  <Item class="ServerStorage" referent="RBX00000000000000000000000000000022">
     <Properties>
       <string name="Name">ServerStorage</string>
     </Properties>
-    <Item class="Folder" referent="RBX00000000000000000000000000000016">
+    <Item class="Folder" referent="RBX00000000000000000000000000000021">
       <Properties>
         <string name="Name">CommandBarScripts</string>
       </Properties>
-      <Item class="StringValue" referent="RBX00000000000000000000000000000015">
+      <Item class="StringValue" referent="RBX0000000000000000000000000000001F">
         <Properties>
           <string name="Name">01_CommandBar_Build.luau</string>
           <string name="Value">--[[
@@ -2393,22 +4730,82 @@
       </string>
         </Properties>
       </Item>
+      <Item class="StringValue" referent="RBX00000000000000000000000000000020">
+        <Properties>
+          <string name="Name">02_CommandBar_Part2.luau</string>
+          <string name="Value">--[[
+      	ТУННЕЛИ КУТИ 1968 — ЧАСТЬ 2: СОЗДАНИЕ ПУСТЫХ СКРИПТОВ
+      	Запускать ПОСЛЕ 01_CommandBar_Build: вставить целиком в Command Bar (режим РЕДАКТИРОВАНИЯ) и нажать Enter.
+      	Создаёт пустые скрипты с правильными типами по точным путям Explorer.
+      	Код внутри существующих скриптов не трогается. Потом открой каждый скрипт, удали содержимое
+      	и вставь код из одноимённого .luau файла Части 2:
+      	  ServerScriptService/MapGenerator.luau        (ModuleScript)
+      	  ServerScriptService/LobbyManager.server.luau (Script)
+      	  ServerScriptService/TrapSystem.server.luau   (Script)
+      	  ServerScriptService/EnemyAI.server.luau      (Script)
+      	  ServerScriptService/JumpscareSystem.server.luau (Script)
+      	  ServerScriptService/EndingsSystem.server.luau   (Script)
+      	  StarterPlayer/StarterPlayerScripts/LobbyClient.client.luau   (LocalScript)
+      	  StarterPlayer/StarterPlayerScripts/JumpscareClient.client.luau (LocalScript)
+      	  StarterPlayer/StarterPlayerScripts/EndingClient.client.luau  (LocalScript)
+      	  StarterPlayer/StarterPlayerScripts/OxygenClient.client.luau  (LocalScript)
+      ]]
+      
+      local SSS = game:GetService(&quot;ServerScriptService&quot;)
+      local SP = game:GetService(&quot;StarterPlayer&quot;)
+      local CHS = game:GetService(&quot;ChangeHistoryService&quot;)
+      
+      local SPS = SP:WaitForChild(&quot;StarterPlayerScripts&quot;)
+      
+      local function new(className, props, parent)
+      	local o = Instance.new(className)
+      	for k, v in pairs(props or {}) do o[k] = v end
+      	o.Parent = parent
+      	return o
+      end
+      
+      local function ensure(parent, className, name)
+      	local found = parent:FindFirstChild(name)
+      	if found and found.ClassName ~= className then
+      		warn(&quot;[Сборщик-2] &quot; .. name .. &quot; имеет тип &quot; .. found.ClassName .. &quot;, нужен &quot; .. className)
+      	elseif not found then
+      		new(className, {Name = name}, parent)
+      	end
+      end
+      
+      ensure(SSS, &quot;ModuleScript&quot;, &quot;MapGenerator&quot;)
+      ensure(SSS, &quot;Script&quot;, &quot;LobbyManager&quot;)
+      ensure(SSS, &quot;Script&quot;, &quot;TrapSystem&quot;)
+      ensure(SSS, &quot;Script&quot;, &quot;EnemyAI&quot;)
+      ensure(SSS, &quot;Script&quot;, &quot;JumpscareSystem&quot;)
+      ensure(SSS, &quot;Script&quot;, &quot;EndingsSystem&quot;)
+      
+      ensure(SPS, &quot;LocalScript&quot;, &quot;LobbyClient&quot;)
+      ensure(SPS, &quot;LocalScript&quot;, &quot;JumpscareClient&quot;)
+      ensure(SPS, &quot;LocalScript&quot;, &quot;EndingClient&quot;)
+      ensure(SPS, &quot;LocalScript&quot;, &quot;OxygenClient&quot;)
+      
+      CHS:SetWaypoint(&quot;Cu Chi tunnels part 2 scripts&quot;)
+      print(&quot;[Сборщик-2] Готово. Теперь вставь код Части 2 в 10 созданных скриптов (см. README) и нажми Play.&quot;)
+      </string>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="StarterGui" referent="RBX00000000000000000000000000000018">
+  <Item class="StarterGui" referent="RBX00000000000000000000000000000023">
     <Properties>
       <string name="Name">StarterGui</string>
     </Properties>
   </Item>
-  <Item class="StarterPlayer" referent="RBX00000000000000000000000000000019">
+  <Item class="StarterPlayer" referent="RBX00000000000000000000000000000024">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="Folder" referent="RBX0000000000000000000000000000000C">
+    <Item class="Folder" referent="RBX00000000000000000000000000000016">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="RBX0000000000000000000000000000000A">
+      <Item class="LocalScript" referent="RBX00000000000000000000000000000010">
         <Properties>
           <string name="Name">FirstPersonController</string>
           <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/FirstPersonController (LocalScript)
@@ -2792,7 +5189,7 @@
       ]]></ProtectedString>
         </Properties>
       </Item>
-      <Item class="LocalScript" referent="RBX0000000000000000000000000000000B">
+      <Item class="LocalScript" referent="RBX00000000000000000000000000000011">
         <Properties>
           <string name="Name">EquipmentClient</string>
           <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/EquipmentClient (LocalScript)
@@ -3209,9 +5606,385 @@
       ]]></ProtectedString>
         </Properties>
       </Item>
+      <Item class="LocalScript" referent="RBX00000000000000000000000000000012">
+        <Properties>
+          <string name="Name">JumpscareClient</string>
+          <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/JumpscareClient (LocalScript)
+      -- Клиентские скримеры по RemoteEvent Jumpscare (сервер): захват Монстра, галлюцинация-силуэт,
+      -- подводная тьма, ловушечный скример. Тряска — через общий CameraFX (FirstPersonController его читает),
+      -- звук шлёт сервер через PlaySound. Всё локально: призрак не реплицируется.
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      local TweenService = game:GetService("TweenService")
+      local Debris = game:GetService("Debris")
+      
+      local player = Players.LocalPlayer
+      local CameraFX = require(ReplicatedStorage:WaitForChild("CameraFX"))
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local JumpscareRemote = Remotes:WaitForChild("Jumpscare")
+      
+      -- вспышка на весь экран
+      local playerGui = player:WaitForChild("PlayerGui")
+      local flashGui = Instance.new("ScreenGui")
+      flashGui.Name = "JumpscareFlashFX"
+      flashGui.DisplayOrder = 200
+      flashGui.IgnoreGuiInset = true
+      flashGui.ResetOnSpawn = false
+      flashGui.Parent = playerGui
+      
+      local flashFrame = Instance.new("Frame")
+      flashFrame.Name = "Flash"
+      flashFrame.Size = UDim2.fromScale(1, 1)
+      flashFrame.BackgroundTransparency = 1
+      flashFrame.BorderSizePixel = 0
+      flashFrame.Active = false
+      flashFrame.Parent = flashGui
+      
+      local flashTween = nil
+      local function flash(color, alpha, duration)
+      	if flashTween then flashTween:Cancel() end
+      	flashFrame.BackgroundColor3 = color
+      	flashFrame.BackgroundTransparency = 1 - alpha
+      	flashTween = TweenService:Create(flashFrame, TweenInfo.new(duration or 0.55), {BackgroundTransparency = 1})
+      	flashTween:Play()
+      end
+      
+      -- локальный силуэт (галлюцинация): тёмная фигура в точке cf, смотрит на камеру
+      local function ghostAt(cf)
+      	local camera = workspace.CurrentCamera
+      	if not camera then return end
+      	local pos = cf.Position + Vector3.new(0, 2.4, 0)
+      	local model = Instance.new("Model")
+      	model.Name = "HallucinationGhost"
+      
+      	local function part(name, size, offset)
+      		local p = Instance.new("Part")
+      		p.Name = name
+      		p.Size = size
+      		p.Anchored = true
+      		p.CanCollide = false
+      		p.CanTouch = false
+      		p.CanQuery = false
+      		p.CastShadow = false
+      		p.Material = Enum.Material.Slate
+      		p.Color = Color3.fromRGB(5, 5, 8)
+      		p.Transparency = 0.35
+      		p.CFrame = CFrame.new(pos) * CFrame.new(offset)
+      		p.Parent = model
+      		return p
+      	end
+      	part("Torso", Vector3.new(2, 3.2, 1), Vector3.new(0, 0, 0))
+      	part("Head", Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 2.2, 0))
+      	part("ArmL", Vector3.new(0.5, 2.8, 0.5), Vector3.new(-1.4, -0.3, 0))
+      	part("ArmR", Vector3.new(0.5, 2.8, 0.5), Vector3.new(1.4, -0.3, 0))
+      
+      	model:PivotTo(CFrame.new(pos, camera.CFrame.Position))
+      	model.Parent = workspace
+      	Debris:AddItem(model, 2.2)
+      
+      	task.spawn(function()
+      		task.wait(0.7)
+      		for _, d in ipairs(model:GetDescendants()) do
+      			if d:IsA("BasePart") then
+      				TweenService:Create(d, TweenInfo.new(1.1), {Transparency = 1}):Play()
+      			end
+      		end
+      	end)
+      end
+      
+      JumpscareRemote.OnClientEvent:Connect(function(mode, arg)
+      	if mode == "MonsterCapture" then
+      		-- Монстр уже перед камерой (сервер прислал JumpscareCamAnchor): удар тряской и тьмой
+      		flash(Color3.fromRGB(0, 0, 0), 0.55, 0.7)
+      		CameraFX.Shake(1.3, 0.9)
+      	elseif mode == "Hallucination" then
+      		if typeof(arg) == "CFrame" then
+      			ghostAt(arg)
+      		end
+      		flash(Color3.fromRGB(0, 0, 0), 0.25, 0.5)
+      		CameraFX.Shake(0.5, 0.5)
+      	elseif mode == "Underwater" then
+      		flash(Color3.fromRGB(8, 14, 22), 0.45, 1.1)
+      		CameraFX.Shake(0.3, 0.4)
+      	elseif mode == "Trap" then
+      		flash(Color3.fromRGB(120, 10, 10), 0.5, 0.55)
+      		CameraFX.Shake(0.9, 0.5)
+      	end
+      end)
+      
+      print("[JumpscareClient] Готов: локальные скримеры активны")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX00000000000000000000000000000013">
+        <Properties>
+          <string name="Name">EndingClient</string>
+          <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/EndingClient (LocalScript)
+      -- Экран концовки: оживляет готовый StarterGui/EndingScreenUI (Root/Title/Description/Continue).
+      -- Сервер шлёт ShowEnding(endingId, title, text). Кнопка «В лагерь» = респаун в лобби через LobbyManager.
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      
+      local player = Players.LocalPlayer
+      local playerGui = player:WaitForChild("PlayerGui", 15)
+      local gui = playerGui and playerGui:WaitForChild("EndingScreenUI", 15)
+      if not gui then
+      	warn("[EndingClient] Нет StarterGui/EndingScreenUI — сначала запусти Command Bar сборщик (01_CommandBar_Build)")
+      	return
+      end
+      local root = gui:WaitForChild("Root", 10)
+      local titleLabel = root and root:FindFirstChild("Title", true)
+      local descLabel = root and root:FindFirstChild("Description", true)
+      local continueButton = root and root:FindFirstChild("Continue", true)
+      if not (root and titleLabel and descLabel and continueButton) then
+      	warn("[EndingClient] В EndingScreenUI не хватает Root/Title/Description/Continue — пересоберите мир (01_CommandBar_Build)")
+      	return
+      end
+      
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local ShowEndingRemote = Remotes:WaitForChild("ShowEnding")
+      local LobbyRequest = Remotes:WaitForChild("LobbyRequest")
+      
+      ShowEndingRemote.OnClientEvent:Connect(function(endingId, title, text)
+      	titleLabel.Text = tostring(title or "")
+      	descLabel.Text = tostring(text or "")
+      	root.Visible = true
+      	-- FirstPersonController сам не лочит мышь, пока виден EndingScreenUI
+      end)
+      
+      continueButton.MouseButton1Click:Connect(function()
+      	root.Visible = false
+      	LobbyRequest:FireServer("Respawn")
+      end)
+      
+      print("[EndingClient] Готов: экран концовок активен")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX00000000000000000000000000000014">
+        <Properties>
+          <string name="Name">LobbyClient</string>
+          <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/LobbyClient (LocalScript)
+      -- Оживляет готовый StarterGui/LobbyUI из Command Bar сборщика: режимы отряда, пароль, размер,
+      -- список комнат (LobbyUpdate с сервера), создание/вход/старт. В высадке панель скрыта (атрибут Deployed).
+      
+      local Players = game:GetService("Players")
+      local ReplicatedStorage = game:GetService("ReplicatedStorage")
+      
+      local player = Players.LocalPlayer
+      local playerGui = player:WaitForChild("PlayerGui", 15)
+      local gui = playerGui and playerGui:WaitForChild("LobbyUI", 15)
+      if not gui then
+      	warn("[LobbyClient] Нет StarterGui/LobbyUI — сначала запусти Command Bar сборщик (01_CommandBar_Build)")
+      	return
+      end
+      local root = gui:WaitForChild("Root", 10)
+      if not root then
+      	warn("[LobbyClient] В LobbyUI нет Root — пересоберите мир через 01_CommandBar_Build")
+      	return
+      end
+      
+      local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+      local LobbyRequest = Remotes:WaitForChild("LobbyRequest")
+      local LobbyUpdate = Remotes:WaitForChild("LobbyUpdate")
+      
+      local modeButtons = {
+      	Public = root:WaitForChild("ModePublic", 5),
+      	Friends = root:WaitForChild("ModeFriends", 5),
+      	Password = root:WaitForChild("ModePassword", 5),
+      }
+      local passwordBox = root:WaitForChild("PasswordBox", 5)
+      local sizeButton = root:WaitForChild("SizeButton", 5)
+      local createButton = root:WaitForChild("Create", 5)
+      local listFrame = root:WaitForChild("RoomList", 5)
+      local startButton = root:WaitForChild("Start", 5)
+      local leaveButton = root:WaitForChild("Leave", 5)
+      if not (passwordBox and sizeButton and createButton and listFrame and startButton and leaveButton) then
+      	warn("[LobbyClient] В LobbyUI не хватает элементов — пересоберите мир через 01_CommandBar_Build")
+      	return
+      end
+      
+      local ACTIVE = Color3.fromRGB(92, 74, 42)
+      local IDLE = Color3.fromRGB(52, 46, 32)
+      local mode = "Public"
+      local sizes = {4, 3, 2, 1}
+      local sizeIndex = 1
+      local yourRoom = 0
+      
+      local function refreshMode()
+      	for name, btn in pairs(modeButtons) do
+      		if btn then btn.BackgroundColor3 = name == mode and ACTIVE or IDLE end
+      	end
+      	passwordBox.Visible = mode == "Password"
+      end
+      
+      for name, btn in pairs(modeButtons) do
+      	if btn then
+      		btn.MouseButton1Click:Connect(function()
+      			mode = name
+      			refreshMode()
+      		end)
+      	end
+      end
+      refreshMode()
+      
+      sizeButton.MouseButton1Click:Connect(function()
+      	sizeIndex = sizeIndex % #sizes + 1
+      	sizeButton.Text = "Мест: " .. sizes[sizeIndex]
+      end)
+      
+      createButton.MouseButton1Click:Connect(function()
+      	local password = mode == "Password" and passwordBox.Text or ""
+      	LobbyRequest:FireServer("Create", mode, password, sizes[sizeIndex])
+      end)
+      
+      startButton.MouseButton1Click:Connect(function()
+      	LobbyRequest:FireServer("Start")
+      end)
+      
+      leaveButton.MouseButton1Click:Connect(function()
+      	LobbyRequest:FireServer("Leave")
+      end)
+      
+      LobbyUpdate.OnClientEvent:Connect(function(data)
+      	if typeof(data) ~= "table" then return end
+      	yourRoom = data.yourRoom or 0
+      
+      	if yourRoom ~= 0 then
+      		local label = "Отряд: " .. tostring(data.memberCount or 1) .. "/" .. tostring(data.maxSize or 4)
+      		startButton.Text = (data.isLeader and "НАЧАТЬ ВЫСАДКУ\n" or "Ждём командира\n") .. label
+      	else
+      		startButton.Text = "Начать высадку"
+      	end
+      
+      	for _, child in ipairs(listFrame:GetChildren()) do
+      		if child:IsA("GuiObject") and not child:IsA("UIListLayout") then
+      			child:Destroy()
+      		end
+      	end
+      
+      	local rooms = data.rooms or {}
+      	for i, room in ipairs(rooms) do
+      		local suffix = ""
+      		if room.HasPassword then suffix ..= " [пароль]" end
+      		if room.Visibility == "Friends" then suffix ..= " [друзья]" end
+      		local isMine = room.Id == yourRoom
+      		if isMine then suffix ..= " [ты]" end
+      
+      		local row = Instance.new("TextButton")
+      		row.Name = "Room_" .. room.Id
+      		row.Size = UDim2.new(1, -6, 0, 34)
+      		row.LayoutOrder = i
+      		row.BackgroundColor3 = isMine and ACTIVE or IDLE
+      		row.BorderSizePixel = 0
+      		row.TextColor3 = Color3.fromRGB(230, 220, 190)
+      		row.Font = Enum.Font.SpecialElite
+      		row.TextSize = 17
+      		row.AutoButtonColor = not isMine
+      		row.Text = room.Name .. "  [" .. room.Count .. "/" .. room.Max .. "]" .. suffix
+      		row.Parent = listFrame
+      
+      		if not isMine then
+      			local roomId = room.Id
+      			row.MouseButton1Click:Connect(function()
+      				LobbyRequest:FireServer("Join", roomId, passwordBox.Text)
+      			end)
+      		end
+      	end
+      end)
+      
+      local function updateVisibility()
+      	gui.Enabled = player:GetAttribute("Deployed") ~= true
+      	if gui.Enabled then
+      		LobbyRequest:FireServer("List")
+      	end
+      end
+      player:GetAttributeChangedSignal("Deployed"):Connect(updateVisibility)
+      updateVisibility()
+      
+      task.delay(1, function()
+      	LobbyRequest:FireServer("List")
+      end)
+      
+      print("[LobbyClient] Готов: LobbyUI оживлён")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
+      <Item class="LocalScript" referent="RBX00000000000000000000000000000015">
+        <Properties>
+          <string name="Name">OxygenClient</string>
+          <ProtectedString name="Source"><![CDATA[-- StarterPlayer/StarterPlayerScripts/OxygenClient (LocalScript)
+      -- Полоска кислорода для подводных участков Сектора 3. Источник правды — сервер (MapGenerator):
+      -- атрибуты игрока Underwater (bool) и Oxygen (0..100). Видна под водой и пока кислород не полный.
+      
+      local Players = game:GetService("Players")
+      
+      local player = Players.LocalPlayer
+      local playerGui = player:WaitForChild("PlayerGui")
+      
+      local gui = Instance.new("ScreenGui")
+      gui.Name = "OxygenUI"
+      gui.DisplayOrder = 90
+      gui.ResetOnSpawn = false
+      gui.Parent = playerGui
+      
+      local bar = Instance.new("Frame")
+      bar.Name = "Bar"
+      bar.AnchorPoint = Vector2.new(0.5, 1)
+      bar.Position = UDim2.new(0.5, 0, 1, -16)
+      bar.Size = UDim2.fromOffset(260, 16)
+      bar.BackgroundColor3 = Color3.fromRGB(10, 14, 12)
+      bar.BackgroundTransparency = 0.15
+      bar.BorderSizePixel = 0
+      bar.Parent = gui
+      
+      local fill = Instance.new("Frame")
+      fill.Name = "Fill"
+      fill.Size = UDim2.fromScale(1, 1)
+      fill.BackgroundColor3 = Color3.fromRGB(170, 200, 210)
+      fill.BorderSizePixel = 0
+      fill.Parent = bar
+      
+      local label = Instance.new("TextLabel")
+      label.Name = "Caption"
+      label.AnchorPoint = Vector2.new(0.5, 1)
+      label.Position = UDim2.new(0.5, 0, 1, -36)
+      label.Size = UDim2.fromOffset(260, 16)
+      label.BackgroundTransparency = 1
+      label.Text = "КИСЛОРОД"
+      label.Font = Enum.Font.SpecialElite
+      label.TextSize = 13
+      label.TextColor3 = Color3.fromRGB(200, 215, 215)
+      label.TextStrokeTransparency = 0.4
+      label.Parent = gui
+      
+      local LOW_COLOR = Color3.fromRGB(205, 70, 55)
+      local OK_COLOR = Color3.fromRGB(170, 200, 210)
+      
+      task.spawn(function()
+      	while true do
+      		task.wait(0.12)
+      		local oxygen = player:GetAttribute("Oxygen")
+      		local underwater = player:GetAttribute("Underwater") == true
+      		local value = typeof(oxygen) == "number" and oxygen or 100
+      		local visible = underwater or value < 99
+      		gui.Enabled = visible
+      		if visible then
+      			fill.Size = UDim2.fromScale(math.clamp(value / 100, 0, 1), 1)
+      			fill.BackgroundColor3 = value < 30 and LOW_COLOR or OK_COLOR
+      		end
+      	end
+      end)
+      
+      print("[OxygenClient] Готов: полоска кислорода активна")
+      ]]></ProtectedString>
+        </Properties>
+      </Item>
     </Item>
   </Item>
-  <Item class="Lighting" referent="RBX0000000000000000000000000000001A">
+  <Item class="Lighting" referent="RBX00000000000000000000000000000025">
     <Properties>
       <string name="Name">Lighting</string>
     </Properties>

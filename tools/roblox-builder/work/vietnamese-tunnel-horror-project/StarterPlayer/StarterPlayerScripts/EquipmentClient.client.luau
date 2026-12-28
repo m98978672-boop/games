@@ -1,0 +1,411 @@
+-- StarterPlayer/StarterPlayerScripts/EquipmentClient (LocalScript)
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local Debris = game:GetService("Debris")
+
+local GameConfig = require(ReplicatedStorage:WaitForChild("GameConfig"))
+local AudioManager = require(ReplicatedStorage:WaitForChild("AudioManager"))
+local CameraFX = require(ReplicatedStorage:WaitForChild("CameraFX"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local hud = playerGui:WaitForChild("HorrorHUD")
+local stats = hud:WaitForChild("Stats")
+local mapRoot = playerGui:WaitForChild("OldMapOverlay"):WaitForChild("Root")
+local paper = mapRoot:WaitForChild("Paper")
+local canvas = paper:WaitForChild("Canvas")
+local wheelRoot = playerGui:WaitForChild("WallMarkWheel"):WaitForChild("Root")
+local grain = playerGui:WaitForChild("FilmGrain"):WaitForChild("FilmGrain")
+
+local function deployed()
+	return player:GetAttribute("Deployed") == true
+end
+
+local function livingCharacter()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then return character, humanoid end
+	return nil
+end
+
+---------------------------------------------------------------- СООБЩЕНИЯ И УРОН
+local messageId = 0
+local function showMessage(text)
+	messageId += 1
+	local id = messageId
+	hud.Message.Text = text
+	task.delay(4, function()
+		if id == messageId then hud.Message.Text = "" end
+	end)
+end
+Remotes.Notify.OnClientEvent:Connect(showMessage)
+
+local function watchDamage(character)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not humanoid then return end
+	local last = humanoid.Health
+	humanoid.HealthChanged:Connect(function(health)
+		if health < last and deployed() then
+			hud.DamageFlash.BackgroundTransparency = 0.45
+			TweenService:Create(hud.DamageFlash, TweenInfo.new(0.8), {BackgroundTransparency = 1}):Play()
+			CameraFX.Shake(math.clamp((last - health) / 8, 1, 5), 0.4)
+		end
+		last = health
+	end)
+end
+player.CharacterAdded:Connect(watchDamage)
+if player.Character then task.spawn(watchDamage, player.Character) end
+
+---------------------------------------------------------------- ПИСТОЛЕТ
+local nextShot = 0
+local function shoot()
+	if not deployed() or mapRoot.Visible or wheelRoot.Visible or os.clock() < nextShot then return end
+	nextShot = os.clock() + GameConfig.PistolCooldown
+	if (player:GetAttribute("Ammo") or 0) <= 0 then
+		AudioManager.Play("PistolEmpty")
+		showMessage("Щёлк. Патронов нет.")
+		return
+	end
+	local camera = workspace.CurrentCamera
+	Remotes.PistolFire:FireServer(camera.CFrame.Position, camera.CFrame.LookVector)
+	AudioManager.Play("PistolShot")
+	CameraFX.Recoil(3.5)
+	CameraFX.Shake(2, 0.18)
+end
+
+Remotes.PistolFX.OnClientEvent:Connect(function(shooter, muzzle, hitPosition, didHit)
+	local function spot(position)
+		local p = Instance.new("Part")
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+		p.Transparency = 1
+		p.Size = Vector3.one * 0.2
+		p.Position = position
+		p.Parent = workspace.CurrentCamera
+		Debris:AddItem(p, 1.5)
+		return p
+	end
+	local function smoke(parent, count, size)
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Color = ColorSequence.new(Color3.fromRGB(140, 135, 125))
+		emitter.Size = NumberSequence.new(size, size * 3)
+		emitter.Transparency = NumberSequence.new(0.6, 1)
+		emitter.Lifetime = NumberRange.new(0.5, 1)
+		emitter.Speed = NumberRange.new(0.5, 2)
+		emitter.SpreadAngle = Vector2.new(40, 40)
+		emitter.LightInfluence = 1
+		emitter.Enabled = false
+		emitter.Parent = parent
+		emitter:Emit(count)
+	end
+	local flash = spot(muzzle)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 190, 100)
+	light.Range = 22
+	light.Brightness = 5
+	light.Parent = flash
+	task.delay(0.07, function() light:Destroy() end)
+	smoke(flash, 6, 0.25)
+	if didHit then smoke(spot(hitPosition), 5, 0.3) end
+	if shooter ~= player then AudioManager.Play("PistolShot", muzzle) end
+end)
+
+local function hookTool(tool)
+	if not tool:IsA("Tool") or tool:GetAttribute("Hooked") then return end
+	tool:SetAttribute("Hooked", true)
+	tool.Activated:Connect(function()
+		if tool.Name == "Pistol" then
+			shoot()
+		elseif tool.Name == "Flashlight" then
+			Remotes.FlashlightToggle:FireServer()
+		elseif tool.Name == "Chalk" and deployed() and not mapRoot.Visible then
+			wheelRoot.Visible = true
+		end
+	end)
+end
+local function hookCharacter(character)
+	-- свою кнопку "Перевязать" себе не показываем
+	local function hideOwnPrompt(d)
+		if d.Name == "HealPrompt" and d:IsA("ProximityPrompt") then d.Enabled = false end
+	end
+	character.DescendantAdded:Connect(hideOwnPrompt)
+	for _, d in ipairs(character:GetDescendants()) do hideOwnPrompt(d) end
+	character.ChildAdded:Connect(hookTool)
+	for _, child in ipairs(character:GetChildren()) do hookTool(child) end
+end
+player.CharacterAdded:Connect(function(character)
+	mapRoot.Visible = false
+	wheelRoot.Visible = false
+	hookCharacter(character)
+end)
+if player.Character then hookCharacter(player.Character) end
+
+---------------------------------------------------------------- КОЛЕСО МЕТОК
+for _, name in ipairs({"Arrow", "Danger", "Skull", "Checked"}) do
+	wheelRoot:WaitForChild(name).Activated:Connect(function()
+		wheelRoot.Visible = false
+		local camera = workspace.CurrentCamera
+		Remotes.PlaceMark:FireServer(name, camera.CFrame.Position, camera.CFrame.LookVector)
+	end)
+end
+
+---------------------------------------------------------------- КАРТА
+local mapData = nil
+local tier = 1
+local meMarker, markerTransform = nil, nil
+
+local function ink(parent, size, position, color, transparency)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Size = size
+	f.Position = position
+	f.BackgroundColor3 = color
+	f.BackgroundTransparency = transparency or 0
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	return f
+end
+
+local function inkText(text, position, color, size)
+	local t = Instance.new("TextLabel")
+	t.AnchorPoint = Vector2.new(0.5, 0.5)
+	t.Position = position
+	t.Size = UDim2.fromOffset(150, size + 4)
+	t.BackgroundTransparency = 1
+	t.Font = Enum.Font.PermanentMarker
+	t.TextSize = size
+	t.TextColor3 = color
+	t.Text = text
+	t.ZIndex = 3
+	t.Parent = canvas
+	return t
+end
+
+local ROOM_NAMES = {
+	Room_HQ = "Штаб", Room_Warehouse = "Склад", Room_Medbay = "Медпункт", Room_Torture = "Допросная",
+	Room_DeepSector = "Глубокий сектор", Gate = "Затвор", Shaft = "Спуск",
+}
+
+local function drawMap()
+	canvas:ClearAllChildren()
+	meMarker, markerTransform = nil, nil
+	for i = 1, 3 do
+		paper["Tier" .. i].BackgroundColor3 = i == tier and Color3.fromRGB(125, 40, 28) or Color3.fromRGB(52, 46, 32)
+	end
+	if not mapData then return end
+	local list = {}
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, m in ipairs(mapData.modules) do
+		if m.tier == tier then
+			table.insert(list, m)
+			minX, maxX = math.min(minX, m.x - m.w / 2), math.max(maxX, m.x + m.w / 2)
+			minZ, maxZ = math.min(minZ, m.z - m.d / 2), math.max(maxZ, m.z + m.d / 2)
+		end
+	end
+	if #list == 0 then
+		inkText("Не разведано", UDim2.fromScale(0.5, 0.5), Color3.fromRGB(55, 36, 20), 24)
+		return
+	end
+	local view = canvas.AbsoluteSize
+	local scale = math.min(view.X / (maxX - minX + 12), view.Y / (maxZ - minZ + 12), 6)
+	local cx, cz = (minX + maxX) / 2, (minZ + maxZ) / 2
+	markerTransform = function(x, z)
+		return UDim2.new(0.5, (x - cx) * scale, 0.5, (z - cz) * scale)
+	end
+	for _, m in ipairs(list) do
+		local color = Color3.fromRGB(70, 48, 28)
+		if m.kind == "Flooded" or m.kind == "Submerged" then
+			color = Color3.fromRGB(56, 72, 80)
+		elseif string.sub(m.kind, 1, 4) == "Room" or m.kind == "SecretAltarRoom" then
+			color = Color3.fromRGB(100, 68, 36)
+		end
+		-- потайной алтарь на карте не отмечен
+		if m.kind ~= "SecretAltarRoom" then
+			local rect = ink(canvas, UDim2.fromOffset(math.max(3, m.w * scale - 1), math.max(3, m.d * scale - 1)), markerTransform(m.x, m.z), color, 0.15)
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(45, 28, 14)
+			stroke.Thickness = 1
+			stroke.Parent = rect
+			if ROOM_NAMES[m.kind] then
+				inkText(ROOM_NAMES[m.kind], markerTransform(m.x, m.z), Color3.fromRGB(235, 220, 185), 13)
+			end
+			if m.kind == "Exit_True" then
+				inkText("★ ВЫХОД", markerTransform(m.x, m.z), Color3.fromRGB(160, 25, 15), 22)
+			end
+		end
+	end
+	meMarker = inkText("✚", UDim2.fromScale(0.5, 0.5), Color3.fromRGB(170, 25, 15), 22)
+end
+
+Remotes.MapData.OnClientEvent:Connect(function(data)
+	mapData = data
+	task.wait() -- ждём расчёта AbsoluteSize
+	if mapRoot.Visible then drawMap() end
+end)
+
+local function currentTier()
+	local y = workspace.CurrentCamera.CFrame.Position.Y
+	if y > -45 then return 1 elseif y > -85 then return 2 end
+	return 3
+end
+
+local function toggleMap()
+	if mapRoot.Visible then
+		mapRoot.Visible = false
+		return
+	end
+	if not player:GetAttribute("HasMap") then
+		showMessage("Карты нет. Говорят, она в штабе...")
+		return
+	end
+	wheelRoot.Visible = false
+	tier = currentTier()
+	mapRoot.Visible = true
+	AudioManager.Play("MapPaper")
+	drawMap()
+	Remotes.MapData:FireServer()
+end
+
+paper:WaitForChild("Close").Activated:Connect(function() mapRoot.Visible = false end)
+for i = 1, 3 do
+	paper:WaitForChild("Tier" .. i).Activated:Connect(function()
+		tier = i
+		drawMap()
+	end)
+end
+
+---------------------------------------------------------------- КЛАВИШИ
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or not deployed() or not livingCharacter() then return end
+	local key = input.KeyCode
+	if key == Enum.KeyCode.F then
+		Remotes.FlashlightToggle:FireServer()
+	elseif key == Enum.KeyCode.G then
+		if not mapRoot.Visible then wheelRoot.Visible = not wheelRoot.Visible end
+	elseif key == Enum.KeyCode.M then
+		toggleMap()
+	elseif key == Enum.KeyCode.H then
+		Remotes.Heal:FireServer()
+	end
+end)
+
+-- медик держит кнопку перевязки меньше
+ProximityPromptService.PromptShown:Connect(function(prompt)
+	if prompt:GetAttribute("ItemId") == "HealAlly" then
+		prompt.HoldDuration = player:GetAttribute("Role") == 2 and GameConfig.MedicAllyHealTime or GameConfig.AllyHealTime
+	end
+end)
+
+---------------------------------------------------------------- ЛУЧ ФОНАРЯ (у себя светит из камеры)
+local beamPart, beam, spill
+local function ensureBeam()
+	if beamPart and beamPart.Parent then return end
+	beamPart = Instance.new("Part")
+	beamPart.Name = "FlashBeam"
+	beamPart.Anchored, beamPart.CanCollide, beamPart.CanTouch, beamPart.CanQuery = true, false, false, false
+	beamPart.Transparency = 1
+	beamPart.Size = Vector3.one * 0.2
+	beamPart.Parent = workspace.CurrentCamera
+	beam = Instance.new("SpotLight")
+	beam.Face = Enum.NormalId.Front
+	beam.Angle = 55
+	beam.Range = 52
+	beam.Color = Color3.fromRGB(255, 236, 190)
+	beam.Shadows = true
+	beam.Parent = beamPart
+	spill = Instance.new("PointLight")
+	spill.Range = 9
+	spill.Color = Color3.fromRGB(255, 225, 170)
+	spill.Parent = beamPart
+end
+
+local grainTimer = 0
+local grainParts = grain:GetChildren()
+
+RunService:BindToRenderStep("HorrorEquipment", Enum.RenderPriority.Camera.Value + 2, function(dt)
+	ensureBeam()
+	local camera = workspace.CurrentCamera
+	local character, humanoid = livingCharacter()
+	local active = deployed() and character ~= nil
+
+	grainTimer += dt
+	if grainTimer > 1 / 18 then
+		grainTimer = 0
+		for _ = 1, 70 do
+			local speck = grainParts[math.random(#grainParts)]
+			speck.Position = UDim2.fromScale(math.random(), math.random())
+		end
+	end
+
+	local on = active and player:GetAttribute("FlashOn") == true
+	local battery = player:GetAttribute("Battery") or 0
+	local power = 1
+	if on then
+		local flickerUntil = workspace:GetAttribute("FlickerUntil") -- приближение монстра (Часть 2)
+		if flickerUntil and workspace:GetServerTimeNow() < flickerUntil then
+			power = math.noise(os.clock() * 18, 0) > 0 and 1 or 0.08
+		elseif battery < GameConfig.BatteryLowPercent then
+			local weak = 0.35 + 0.65 * battery / GameConfig.BatteryLowPercent
+			power = math.noise(os.clock() * 9, 3) > -0.12 and weak or 0.05
+		end
+	end
+	beamPart.CFrame = camera.CFrame * CFrame.new(0.5, -0.45, -0.3)
+	beam.Enabled = on
+	spill.Enabled = on
+	beam.Brightness = 3.2 * power
+	spill.Brightness = 0.35 * power
+
+	-- свой нагрудный свет гасим локально, чтобы не было двойного пятна
+	if character then
+		local torso = character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")
+		local attachment = torso and torso:FindFirstChild("FlashAttachment")
+		local chest = attachment and attachment:FindFirstChild("ChestLight")
+		if chest then chest.Enabled = false end
+	end
+
+	stats.Visible = active
+	if not active then
+		mapRoot.Visible = false
+		wheelRoot.Visible = false
+		return
+	end
+
+	local role = GameConfig.Roles[player:GetAttribute("Role") or 1]
+	stats.RoleLabel.Text = role.Title
+	local status = ""
+	if player:GetAttribute("Bleeding") then status ..= "  КРОВОТЕЧЕНИЕ" end
+	if player:GetAttribute("Poisoned") then status ..= "  ЯД" end
+	stats.HealthLabel.Text = "Здоровье: " .. math.ceil(humanoid.Health) .. status
+	stats.AmmoLabel.Text = "M1911: " .. (player:GetAttribute("Ammo") or 0)
+	stats.BatteryLabel.Text = "Фонарь: " .. math.ceil(battery) .. "%" .. (on and " ●" or " ○")
+
+	if mapRoot.Visible then
+		local position = camera.CFrame.Position
+		if meMarker and markerTransform then
+			meMarker.Visible = tier == currentTier()
+			meMarker.Position = markerTransform(position.X, position.Z)
+		end
+		-- радист ловит пеленг на ближайшую цель
+		local text = ""
+		if player:GetAttribute("Role") == 3 and mapData then
+			local nearest, best = nil, math.huge
+			for _, o in ipairs(mapData.objectives) do
+				local distance = (o.position - position).Magnitude
+				if distance < best then nearest, best = o, distance end
+			end
+			if nearest then
+				local offset = nearest.position - position
+				local arrows = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"}
+				local bearing = math.atan2(offset.X, -offset.Z) -- 0 = север карты
+				local index = math.floor((bearing / (math.pi / 4)) + 0.5) % 8 + 1
+				local level = offset.Y < -15 and ", ниже" or (offset.Y > 15 and ", выше" or "")
+				text = "PRC-25: " .. nearest.name .. " " .. arrows[index] .. " ~" .. math.floor(best) .. level
+			end
+		end
+		paper.Radio.Text = text
+	end
+end)
