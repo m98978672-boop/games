@@ -182,6 +182,23 @@
   ],
   "expeditions": [
     {
+      "date": "2026-12-28 20:18 UTC",
+      "url": "https://ellisonleao.github.io/clumsy-bird/",
+      "status": "played",
+      "dir": "qwen-home/bridge/expeditions/20261228-2018-ellisonleao-github-io",
+      "screenshots": [
+        "01-open.png",
+        "02-after-play.png",
+        "03-play.png",
+        "04-play.png"
+      ],
+      "kind": "game",
+      "storyLine": "",
+      "storyMap": {},
+      "hasVideo": true,
+      "video": "video.webm"
+    },
+    {
       "date": "2026-12-21 19:24 UTC",
       "url": "https://ellisonleao.github.io/clumsy-bird/",
       "status": "played",
@@ -248,40 +265,10 @@
       "storyMap": {},
       "hasVideo": true,
       "video": ""
-    },
-    {
-      "date": "2026-11-24 05:05 UTC",
-      "url": "https://colinhuang314.github.io/Lost-Spot-Twine-/",
-      "status": "played",
-      "dir": "qwen-home/bridge/expeditions/20261124-0514-colinhuang314-github-io",
-      "screenshots": [
-        "01-open.png",
-        "02-after-play.png",
-        "03-story.png",
-        "03-story-01.png"
-      ],
-      "kind": "story",
-      "storyLine": "прошла историю: 350 выборов, 6 захода(ов), 86 мест в карте, концовок видела 1, нашла: chips on the bottom, find your favorite, you found · финал: ↶ Congratulations ! You finished the game! The End",
-      "storyMap": {
-        "places": 86,
-        "links": 154,
-        "tried": 137,
-        "finds": [
-          "chips on the bottom",
-          "find your favorite",
-          "you found",
-          "you grab",
-          "you pick up"
-        ],
-        "tired": 11,
-        "energetic": 6
-      },
-      "hasVideo": true,
-      "video": ""
     }
   ],
   "motivation": {
-    "points": 341,
+    "points": 366,
     "level": "Легенда моста",
     "achievements": [
       {
@@ -291,15 +278,15 @@
         "at": "2026-11-30 22:52 UTC"
       },
       {
-        "id": "veteran-exp",
-        "title": "Ветеран экспедиций",
-        "reward": "сама предлагает маршрут недели в журнале моста",
-        "at": "2026-12-07 23:14 UTC"
-      },
-      {
         "id": "three-pipes",
         "title": "Три трубы за матч",
         "reward": "вечер свободной экспедиции по своему выбору",
+        "at": "2026-12-15 07:00 UTC"
+      },
+      {
+        "id": "veteran-exp",
+        "title": "Ветеран экспедиций",
+        "reward": "сама предлагает маршрут недели в журнале моста",
         "at": "2026-12-15 07:00 UTC"
       },
       {
@@ -330,12 +317,6 @@
     "pendingDuties": [],
     "closedDuties": [],
     "lastEvents": [
-      {
-        "id": "creation:episode:ep-20261123-5-truby",
-        "at": "2026-11-23 20:39 UTC",
-        "delta": 8,
-        "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: 5 труб по табло!» "
-      },
       {
         "id": "creation:episode:ep-20261123-7-truby",
         "at": "2026-11-23 20:44 UTC",
@@ -377,11 +358,15 @@
         "at": "2026-12-21 19:24 UTC",
         "delta": 8,
         "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: 3 трубы по табло!» "
+      },
+      {
+        "id": "creation:episode:ep-20261228-1-truby",
+        "at": "2026-12-28 20:18 UTC",
+        "delta": 8,
+        "text": "собрала выпуск блога «Квеня играет в Clumsy Bird: 1 труб по табло!» "
       }
     ],
     "eventIds": [
-      "20261124-0514-colinhuang314-github-io:played",
-      "20261124-0514-colinhuang314-github-io:video",
       "20261130-2252-ellisonleao-github-io:played",
       "20261130-2252-ellisonleao-github-io:video",
       "20261130-2252-ellisonleao-github-io:eyes",
@@ -398,6 +383,10 @@
       "20261221-1924-ellisonleao-github-io:video",
       "20261221-1924-ellisonleao-github-io:eyes",
       "20261221-1924-ellisonleao-github-io:steps",
+      "20261228-2018-ellisonleao-github-io:played",
+      "20261228-2018-ellisonleao-github-io:video",
+      "20261228-2018-ellisonleao-github-io:eyes",
+      "20261228-2018-ellisonleao-github-io:steps",
       "creation:game:ptica-i-truby",
       "creation:game:zvezdny-dozhd",
       "creation:game:zmeika",
@@ -409,15 +398,16 @@
       "creation:episode:ep-20261130-2-truby",
       "creation:episode:ep-20261207-1-truby",
       "creation:episode:ep-20261215-4-truby",
-      "creation:episode:ep-20261221-3-truby"
+      "creation:episode:ep-20261221-3-truby",
+      "creation:episode:ep-20261228-1-truby"
     ],
     "reportsCounted": 5,
     "playedCount": 5,
     "bestStepsEver": 4,
     "gamesMade": 3,
-    "episodesMade": 9,
+    "episodesMade": 10,
     "ownWantsDone": 0,
-    "updatedAt": "2026-12-28 17:57 UTC",
+    "updatedAt": "2026-12-28 20:18 UTC",
     "seenJournal": [
       "20261122-2158-ellisonleao-github-io:played",
       "20261122-2158-ellisonleao-github-io:video",
@@ -517,6 +507,10 @@
       "20261221-1924-ellisonleao-github-io:played",
       "20261221-1924-ellisonleao-github-io:steps",
       "20261221-1924-ellisonleao-github-io:video",
+      "20261228-2018-ellisonleao-github-io:eyes",
+      "20261228-2018-ellisonleao-github-io:played",
+      "20261228-2018-ellisonleao-github-io:steps",
+      "20261228-2018-ellisonleao-github-io:video",
       "creation:episode:ep-20261123-2-truby",
       "creation:episode:ep-20261123-4-truby",
       "creation:episode:ep-20261123-5-truby",
@@ -527,6 +521,7 @@
       "creation:episode:ep-20261207-1-truby",
       "creation:episode:ep-20261215-4-truby",
       "creation:episode:ep-20261221-3-truby",
+      "creation:episode:ep-20261228-1-truby",
       "creation:game:ptica-i-truby",
       "creation:game:zmeika",
       "creation:game:zvezdny-dozhd"
