@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Lighting = game:GetService("Lighting")
 local SoundService = game:GetService("SoundService")
 local RunService = game:GetService("RunService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local player = Players.LocalPlayer
 local Shared = require(ReplicatedStorage:WaitForChild("TunnelRatsShared"))
@@ -62,14 +63,16 @@ local scareCameraAnchor: BasePart? = nil
 local scareCameraTarget: BasePart? = nil
 local lastUnderwaterEffect: boolean? = nil
 local lastHeadHideCheck = 0
--- Original local-only render values are saved once.  In particular, Decal and
--- Texture do not have a Visible property in the Roblox API; LocalTransparencyModifier
--- is the correct way to hide a face without changing replicated Transparency.
+-- Original local-only render values are saved once.  Decal has no Visible
+-- property in the Roblox API; LocalTransparencyModifier hides the face without
+-- changing replicated Transparency.  Legacy Texture is not written because it
+-- does not expose that modifier either.
 local firstPersonRenderStates: { [Instance]: any } = {}
 local crawlCameraBlend = 0
 local crawlPhase = 0
 local STAND_CAMERA_OFFSET = Vector3.new(0, 0, -0.45)
 local CRAWL_CAMERA_OFFSET = Vector3.new(0, -1.9, -0.5)
+local RETICLE_COLOR = Color3.fromRGB(255, 255, 255)
 local hallucinationUntil = 0
 local localGhost: Model? = nil
 local lightFlickerSerial = 0
@@ -228,7 +231,8 @@ local function isLobbyArea(root: BasePart?): boolean
 end
 
 local function isFirstPersonArea(root: BasePart?): boolean
-	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing" and not isLobbyArea(root)
+	return Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+		and not isEndingVisible() and not isLobbyArea(root)
 end
 
 local function setMouseMode()
@@ -245,7 +249,7 @@ local function setMouseMode()
 	local cameraModeClassic = Enum.CameraMode and Enum.CameraMode.Classic or "Classic"
 	local cameraModeFirstPerson = Enum.CameraMode and Enum.CameraMode.LockFirstPerson or "LockFirstPerson"
 	pcall(function()
-		player.CameraMode = firstPersonArea and not isEndingVisible() and cameraModeFirstPerson or cameraModeClassic
+		player.CameraMode = firstPersonArea and cameraModeFirstPerson or cameraModeClassic
 		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = firstPersonArea and 0.5 or 12
 	end)
@@ -479,7 +483,10 @@ local FIRST_PERSON_BODY_PARTS = {
 }
 
 local function isRenderTransparencyObject(instance: Instance): boolean
-	return instance:IsA("BasePart") or instance:IsA("Decal") or instance:IsA("Texture")
+	-- Legacy Texture has no LocalTransparencyModifier in the Roblox API.  Writing
+	-- it would abort the whole avatar pass; BasePart and Decal support the
+	-- non-replicated modifier used here.
+	return instance:IsA("BasePart") or instance:IsA("Decal")
 end
 
 local function isRenderVisibleObject(instance: Instance): boolean
@@ -494,7 +501,7 @@ local function isRadioEquipmentName(name: string): boolean
 		or lower:find("walkietalkie", 1, true) ~= nil or lower:find("walkie_talkie", 1, true) ~= nil
 end
 
-local function rememberFirstPersonRenderState(instance: Instance): any
+local function rememberFirstPersonRenderState(instance: Instance, hidden: boolean?): any
 	local state = firstPersonRenderStates[instance]
 	if state then
 		return state
@@ -502,7 +509,13 @@ local function rememberFirstPersonRenderState(instance: Instance): any
 	state = {}
 	if isRenderTransparencyObject(instance) then
 		state.HasTransparency = true
-		state.Transparency = instance.LocalTransparencyModifier or 0
+		local modifier = instance.LocalTransparencyModifier or 0
+		-- Native LockFirstPerson may hide a newly cloned part before this pass.
+		-- Do not save that transient value as the third-person baseline.
+		if hidden and modifier >= 1 then
+			modifier = 0
+		end
+		state.Transparency = modifier
 	end
 	if isRenderVisibleObject(instance) then
 		state.HasVisible = true
@@ -513,7 +526,7 @@ local function rememberFirstPersonRenderState(instance: Instance): any
 end
 
 local function applyFirstPersonRenderState(instance: Instance, hidden: boolean, forceVisible: boolean?)
-	local state = rememberFirstPersonRenderState(instance)
+	local state = rememberFirstPersonRenderState(instance, hidden or forceVisible == true)
 	if state.HasTransparency and isRenderTransparencyObject(instance) then
 		instance.LocalTransparencyModifier = hidden and 1 or forceVisible and 0 or state.Transparency
 	end
@@ -526,8 +539,8 @@ end
 -- view models.  Torso/arms/legs and ordinary held tools are explicitly kept
 -- visible to counter Roblox's native LockFirstPerson body-hiding behavior.
 -- LocalTransparencyModifier is not replicated, so teammates keep their normal
--- view of this character.  Decal/Texture use transparency rather than the
--- nonexistent Decal.Visible property.
+-- view of this character.  Decals use transparency rather than the nonexistent
+-- Decal.Visible property; legacy Texture nodes are left untouched.
 local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 	if not character then
 		if not hidden then
@@ -555,6 +568,12 @@ local function setFirstPersonHeadHidden(character: Model?, hidden: boolean)
 		end
 		local shouldHide = hidden and (isHead or isAccessory or isMarkedEquipment or isRadio)
 		local isBodyPart = descendant:IsA("BasePart") and FIRST_PERSON_BODY_PARTS[descendant.Name] == true
+		local isRenderCandidate = isHead or isAccessory or isMarkedEquipment or isRadio or isBodyPart or isHeldTool
+		if isRenderCandidate then
+			-- Capture even on a lobby/third-person pass.  Otherwise a part first
+			-- seen after native first-person hiding can never be restored later.
+			rememberFirstPersonRenderState(descendant, hidden)
+		end
 		if shouldHide then
 			applyFirstPersonRenderState(descendant, true)
 		elseif hidden and (isBodyPart or isHeldTool) then
@@ -692,11 +711,24 @@ local function ensureCenterReticle(): Frame?
 	-- A pixel offset on a scale-based position would move the reticle away
 	-- from the actual camera ray, even when the scale is exactly centered.
 	crosshair.Size = UDim2.new(0, 6, 0, 6)
+	crosshair.BackgroundColor3 = RETICLE_COLOR
 	crosshair.BackgroundTransparency = 0
 	crosshair.BorderSizePixel = 0
 	crosshair.Active = false
-	crosshair.ZIndex = 100
+	crosshair.ZIndex = 10
 	crosshair:SetAttribute("TunnelRatsDynamic", true)
+	local stroke = crosshair:FindFirstChild("UIStroke")
+	if not stroke or not stroke:IsA("UIStroke") then
+		stroke = Instance.new("UIStroke")
+		stroke.Name = "UIStroke"
+		stroke.Parent = crosshair
+	end
+	stroke.Color = Color3.fromRGB(0, 0, 0)
+	stroke.Thickness = 2
+	stroke.Transparency = 0
+	if Enum.ApplyStrokeMode then
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	end
 	return crosshair :: Frame
 end
 
@@ -797,6 +829,61 @@ local function toggleMarkWheel()
 	mapOpen = false
 	setOverlayVisibility()
 end
+
+local NUMBER_KEY_TOOL = {
+	[Enum.KeyCode.One] = "Pistol",
+	[Enum.KeyCode.Two] = "Flashlight",
+}
+local MARK_KEY_TO_TYPE = {
+	[Enum.KeyCode.One] = "Arrow",
+	[Enum.KeyCode.Two] = "Cross",
+	[Enum.KeyCode.Three] = "Skull",
+	[Enum.KeyCode.Four] = "Safe",
+}
+
+-- Return true when this key belongs to the game rather than the native
+-- Backpack.  ContextActionService uses the same result to sink the key, which
+-- prevents Roblox from also toggling the tool before our remote arrives.
+local function handleNumberKey(keyCode: KeyCode): boolean
+	if markOpen then
+		local markType = MARK_KEY_TO_TYPE[keyCode]
+		if markType then
+			requestWallMark(markType)
+			return true
+		end
+		return false
+	end
+	local toolName = NUMBER_KEY_TOOL[keyCode]
+	if toolName then
+		equipTool(toolName)
+		return true
+	end
+	return false
+end
+
+-- Bind only the keys whose behavior is owned by this controller.  Three and
+-- Four still pass through outside the mark wheel so the authored Backpack can
+-- equip ChalkMarker and OldPaperMap.  Older mocks/Studio builds may not expose
+-- this service; the InputBegan fallback below remains intact.
+pcall(function()
+	for _, entry in ipairs({
+		{ "TunnelRatsEquipOne", Enum.KeyCode.One },
+		{ "TunnelRatsEquipTwo", Enum.KeyCode.Two },
+		{ "TunnelRatsMarkThree", Enum.KeyCode.Three },
+		{ "TunnelRatsMarkFour", Enum.KeyCode.Four },
+	}) do
+		local keyCode = entry[2]
+		ContextActionService:BindActionAtPriority(entry[1], function(_, inputState)
+			if inputState ~= Enum.UserInputState.Begin then
+				return Enum.ContextActionResult.Pass
+			end
+			if handleNumberKey(keyCode) then
+				return Enum.ContextActionResult.Sink
+			end
+			return Enum.ContextActionResult.Pass
+		end, false, 10000, keyCode)
+	end
+end)
 
 local function tryShoot()
 	if blockingGameplayInput() then
@@ -1328,6 +1415,14 @@ UserInputService.InputChanged:Connect(function(input: InputObject)
 		elseif input.Delta then
 			applyLookDelta(input.Delta.X, input.Delta.Y)
 		end
+	elseif input.UserInputType == Enum.UserInputType.MouseWheel then
+		-- LockFirstPerson should not offer a zoom wheel.  Reassert both limits
+		-- after native input processing as well as during the per-frame refresh.
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if isFirstPersonArea(root) then
+			player.CameraMinZoomDistance = 0.5
+			player.CameraMaxZoomDistance = 0.5
+		end
 	end
 end)
 
@@ -1347,7 +1442,7 @@ local function updateCamera(deltaTime: number)
 	camera.FieldOfView = settings.FieldOfView
 	pcall(function()
 		camera.CameraSubject = humanoid
-		camera.HeadLocked = true
+		camera.HeadLocked = firstPersonArea
 	end)
 	if os.clock() < scareCameraUntil and scareCameraAnchor and scareCameraTarget
 		and scareCameraAnchor.Parent and scareCameraTarget.Parent then
@@ -1607,7 +1702,7 @@ local function updateHUD(deltaTime: number)
 			and Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
 			and not blockingGameplayInput()
 		local hit = os.clock() < hitConfirmedUntil
-		crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or Color3.fromRGB(216, 198, 152)
+		crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or RETICLE_COLOR
 	end
 	local hints = interface:FindFirstChild("KeyHints", true)
 	if hints then
@@ -1767,11 +1862,7 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		end
 		return
 	end
-	if not markOpen and input.KeyCode == Enum.KeyCode.One then
-		equipTool("Pistol")
-		return
-	elseif not markOpen and input.KeyCode == Enum.KeyCode.Two then
-		equipTool("Flashlight")
+	if handleNumberKey(input.KeyCode) then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.C then
@@ -1788,10 +1879,6 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		if not blockingGameplayInput() then
 			heal:FireServer()
 		end
-	elseif markOpen and input.KeyCode.Value >= Enum.KeyCode.One.Value and input.KeyCode.Value <= Enum.KeyCode.Four.Value then
-		local index = input.KeyCode.Value - Enum.KeyCode.One.Value + 1
-		local markTypes = { "Arrow", "Cross", "Skull", "Safe" }
-		requestWallMark(markTypes[index])
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 		tryShoot()
 	end
@@ -2093,7 +2180,6 @@ if lobbyOk then
 	ui.SetLobby(lobbyEntries)
 end
 applyVisualSettings(ui.GetSettings())
-setMouseMode()
 local recoveredState = Workspace:GetAttribute("TunnelRatsGameState")
 	if recoveredState == "Playing" then
 		ui.SetGameStarted()
@@ -2115,6 +2201,9 @@ local recoveredState = Workspace:GetAttribute("TunnelRatsGameState")
 if player.Character then
 	setupCharacter(player.Character)
 end
+-- Capture the avatar's original local render state before enabling native
+-- LockFirstPerson; setupCharacter also refreshes the mode for this area.
+setMouseMode()
 
 -- Wire the authored mark buttons without replacing their original layout.
 local interface = playerGui():WaitForChild("HorrorHUD", 5)

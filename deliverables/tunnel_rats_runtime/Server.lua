@@ -511,6 +511,9 @@ end
 local stateFor: (Player) -> any
 local updateFlashlightTool: (Player) -> ()
 local stopFlashlight: (Player) -> ()
+local watchPlayerTools: (Player) -> ()
+local selectedTools: { [number]: Tool? } = {}
+local reconcilingTools: { [number]: boolean } = {}
 
 local function prepareTool(tool: Tool): boolean
 	-- Roblox's default equip path welds a direct Handle to the right hand.
@@ -598,12 +601,9 @@ local function equipTool(player: Player, name: string, userInitiated: boolean?):
 	if not prepareTool(tool) then
 		return false
 	end
-	if character:FindFirstChild(name) == tool then
-		if userInitiated == true then
-			clearUnequipped(player, name)
-		end
-		return true
-	end
+	watchPlayerTools(player)
+	selectedTools[player.UserId] = tool
+	local wasEquipped = character:FindFirstChild(name) == tool
 	local flashlightUnequipped = false
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Tool") and child ~= tool and backpack then
@@ -613,6 +613,14 @@ local function equipTool(player: Player, name: string, userInitiated: boolean?):
 	end
 	if flashlightUnequipped then
 		stopFlashlight(player)
+	end
+	if wasEquipped then
+		-- Even an already-equipped tool must not leave a second tool in the
+		-- character when Roblox equipped it outside our remote request.
+		if userInitiated == true then
+			clearUnequipped(player, name)
+		end
+		return true
 	end
 	tool.Parent = character
 	if userInitiated == true then
@@ -640,6 +648,10 @@ local function unequipTool(player: Player, name: string): boolean
 	if not tool or not tool:IsA("Tool") then
 		return false
 	end
+	watchPlayerTools(player)
+	if selectedTools[player.UserId] == tool then
+		selectedTools[player.UserId] = nil
+	end
 	tool.Parent = backpack
 	if name == "Flashlight" then
 		stopFlashlight(player)
@@ -654,6 +666,8 @@ local function unequipTools(player: Player)
 	if character == nil or backpack == nil then
 		return
 	end
+	watchPlayerTools(player)
+	selectedTools[player.UserId] = nil
 	local hadFlashlight = false
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Tool") then
@@ -668,6 +682,98 @@ local function unequipTools(player: Player)
 	-- Q also means "stay unarmed" when nothing is currently equipped.
 	for name in pairs(EQUIPPABLE_TOOLS) do
 		markUnequipped(player, name)
+	end
+end
+
+local function enforceSingleEquippedTool(player: Player, preferred: Tool?)
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if character == nil or backpack == nil then
+		return
+	end
+	local equipped: { Tool } = {}
+	for _, child in ipairs(character:GetChildren()) do
+		if child:IsA("Tool") then
+			table.insert(equipped, child)
+		end
+	end
+	if #equipped == 0 then
+		selectedTools[player.UserId] = nil
+		return
+	elseif #equipped == 1 then
+		selectedTools[player.UserId] = equipped[1]
+		return
+	end
+	local keep = preferred or selectedTools[player.UserId]
+	local found = false
+	for _, tool in ipairs(equipped) do
+		found = found or tool == keep
+	end
+	if not found then
+		-- This fallback is only for a multi-tool state that predates the
+		-- parent-change watcher.  Normal equips supply the selected tool.
+		keep = equipped[#equipped]
+	end
+	selectedTools[player.UserId] = keep
+	reconcilingTools[player.UserId] = true
+	local hadFlashlight = false
+	for _, oldTool in ipairs(equipped) do
+		if oldTool ~= keep then
+			hadFlashlight = hadFlashlight or oldTool.Name == "Flashlight"
+			oldTool.Parent = backpack
+		end
+	end
+	reconcilingTools[player.UserId] = nil
+	if hadFlashlight then
+		stopFlashlight(player)
+	end
+end
+
+local watchedTools: { [Tool]: boolean } = setmetatable({}, { __mode = "k" })
+local function watchTool(player: Player, tool: Tool)
+	if watchedTools[tool] then
+		return
+	end
+	watchedTools[tool] = true
+	-- Tool.Equipped/Unequipped only fire in LocalScripts.  AncestryChanged is
+	-- available to this server Script and observes native backpack equips too.
+	if not tool.AncestryChanged or not tool.AncestryChanged.Connect then
+		return
+	end
+	tool.AncestryChanged:Connect(function(_, newParent)
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		if newParent == player.Character and tool.Parent == player.Character then
+			selectedTools[player.UserId] = tool
+			if not reconcilingTools[player.UserId] then
+				task.spawn(function()
+					if tool.Parent == player.Character then
+						enforceSingleEquippedTool(player, tool)
+					end
+				end)
+			end
+		elseif newParent == backpack and tool.Parent == backpack then
+			if not reconcilingTools[player.UserId] and selectedTools[player.UserId] == tool then
+				selectedTools[player.UserId] = nil
+			end
+			if not reconcilingTools[player.UserId] and tool.Name == "Flashlight"
+				and stateFor(player).FlashlightOn then
+				stopFlashlight(player)
+			end
+		end
+	end)
+end
+
+watchPlayerTools = function(player: Player)
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	for _, container in ipairs({ character, backpack }) do
+		if container then
+			for _, child in ipairs(container:GetChildren()) do
+				if child:IsA("Tool") then
+					watchTool(player, child)
+				end
+			end
+		end
 	end
 end
 
@@ -840,6 +946,7 @@ local function giveGear(player: Player, autoEquipPistol: boolean?)
 			tool.Parent = backpack
 		end
 	end
+	watchPlayerTools(player)
 	updateFlashlightTool(player)
 	if autoEquipPistol == true and Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
 		and not (manuallyUnequipped[player.UserId] and manuallyUnequipped[player.UserId].Pistol)
@@ -1613,6 +1720,8 @@ RunService.Heartbeat:Connect(function(deltaTime: number)
 	local elapsed = movementAccumulator
 	movementAccumulator = 0
 	for _, player in ipairs(Players:GetPlayers()) do
+		watchPlayerTools(player)
+		enforceSingleEquippedTool(player)
 		updateMovement(player, elapsed)
 	end
 	recordEndingProgress()
@@ -1644,6 +1753,7 @@ local function initializePlayer(player: Player, existing: boolean)
 	player:SetAttribute("TunnelRatsUnlockedEndings", unlockedCount(player.UserId))
 	syncPlayerQuestAttributes(player)
 	player.CharacterAdded:Connect(function(character: Model)
+		selectedTools[player.UserId] = nil
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid:GetAttribute("TunnelRatsDeathConnected") ~= true then
 			humanoid:SetAttribute("TunnelRatsDeathConnected", true)

@@ -152,6 +152,78 @@ function Character.UpdateCrawlAnimation(character: Model, deltaTime: number, mov
 	return true
 end
 
+local function vectorDot(a: Vector3, b: Vector3): number
+	return a.X * b.X + a.Y * b.Y + a.Z * b.Z
+end
+
+local function vectorCross(a: Vector3, b: Vector3): Vector3
+	return Vector3.new(
+		a.Y * b.Z - a.Z * b.Y,
+		a.Z * b.X - a.X * b.Z,
+		a.X * b.Y - a.Y * b.X
+	)
+end
+
+local function boxAxes(cf: CFrame): { Vector3 }
+	-- CFrame's axes are available in Studio.  The identity fallback keeps the
+	-- lightweight mock useful for axis-aligned regression cases.
+	local ok, right, up, back = pcall(function()
+		return cf.RightVector, cf.UpVector, cf.LookVector
+	end)
+	if ok and right and up and back then
+		return { right, up, back }
+	end
+	return { Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(0, 0, 1) }
+end
+
+-- Separating-axis test for the two oriented bounding boxes.  GetPartBoundsInBox
+-- is only a broad-phase query in some Studio versions; checking the actual boxes
+-- prevents a high lintel or a supporting floor from being mistaken for a wall.
+-- Contact is treated as support, with a small tolerance for physics jitter.
+local function orientedBoxesOverlap(a: CFrame, aSize: Vector3, b: CFrame, bSize: Vector3): boolean
+	local aAxes = boxAxes(a)
+	local bAxes = boxAxes(b)
+	local aHalf = { aSize.X * 0.5, aSize.Y * 0.5, aSize.Z * 0.5 }
+	local bHalf = { bSize.X * 0.5, bSize.Y * 0.5, bSize.Z * 0.5 }
+	local aPosition = a.Position
+	local bPosition = b.Position
+	local delta = { bPosition.X - aPosition.X, bPosition.Y - aPosition.Y, bPosition.Z - aPosition.Z }
+	local function separatingAxis(axis: Vector3): boolean
+		local length = math.sqrt(vectorDot(axis, axis))
+		if length < 0.000001 then
+			return false
+		end
+		local x, y, z = axis.X / length, axis.Y / length, axis.Z / length
+		local unit = Vector3.new(x, y, z)
+		local distance = math.abs(delta[1] * x + delta[2] * y + delta[3] * z)
+		local radiusA = 0
+		local radiusB = 0
+		for i = 1, 3 do
+			radiusA += aHalf[i] * math.abs(vectorDot(aAxes[i], unit))
+			radiusB += bHalf[i] * math.abs(vectorDot(bAxes[i], unit))
+		end
+		return distance >= radiusA + radiusB - 0.02
+	end
+	for i = 1, 3 do
+		if separatingAxis(aAxes[i]) then
+			return false
+		end
+	end
+	for i = 1, 3 do
+		if separatingAxis(bAxes[i]) then
+			return false
+		end
+	end
+	for i = 1, 3 do
+		for j = 1, 3 do
+			if separatingAxis(vectorCross(aAxes[i], bAxes[j])) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- Return true only for a collidable world part that intersects the proposed
 -- character volume.  The floor directly underneath the root is supporting
 -- geometry, not a reason to keep nudging the avatar upward.
@@ -174,11 +246,9 @@ function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, qu
 	if not ok or type(parts) ~= "table" then
 		return false
 	end
-	local rootBottom = cf.Position.Y - size.Y * 0.5
 	for _, part in ipairs(parts) do
 		if part:IsA("BasePart") and part.CanCollide and not part:IsDescendantOf(character) then
-			local partTop = part.CFrame.Position.Y + part.Size.Y * 0.5
-			if partTop > rootBottom + 0.08 then
+			if orientedBoxesOverlap(cf, size, part.CFrame, part.Size) then
 				return true
 			end
 		end
@@ -189,13 +259,14 @@ end
 -- Explicitly check the space above a crawling character before allowing it to
 -- stand.  The ray starts at the low body and reaches through the normal standing
 -- height; the box check afterward also catches side walls and low ceilings.
-function Character.HasOverheadClearance(character: Model, standingSize: Vector3?): boolean
+function Character.HasOverheadClearance(character: Model, standingSize: Vector3?, standingCFrame: CFrame?): boolean
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root == nil then
 		return false
 	end
 	local record = getRecord(character)
 	local size = standingSize or (record and record.RootSize) or Vector3.new(root.Size.X, 2, root.Size.Z)
+	local queryCFrame = standingCFrame or root.CFrame
 	local origin = root.Position + Vector3.new(0, 0.35, 0)
 	local distance = math.max(3.2, size.Y + 2.5)
 	local raycastOk, hit = pcall(function()
@@ -210,7 +281,7 @@ function Character.HasOverheadClearance(character: Model, standingSize: Vector3?
 	end
 	-- If Raycast is unavailable in an older mock/Studio build, retain the
 	-- conservative box fallback rather than standing blindly into a ceiling.
-	return not Character.HasBlockingOverlap(character, CFrame.new(root.Position), size)
+	return not Character.HasBlockingOverlap(character, queryCFrame, size)
 end
 
 -- Make a small, checked correction when a character is already intersecting a
@@ -315,18 +386,25 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 	end
 	local changed = record.Crawling ~= crawling or record.Crouching ~= crouching
 	if changed then
+		local wasCrawling = record.Crawling == true
 		local targetSize = crawling
 			and Vector3.new(math.max(record.RootSize.X, 1.6), CRAWL_HEIGHT, math.max(record.RootSize.Z, CRAWL_LENGTH))
 			or record.RootSize
-		if crawling and Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
-			return false
-		end
-		if not crawling and record.Crawling == true then
-			if not Character.HasOverheadClearance(character, record.RootSize)
-				or Character.HasBlockingOverlap(character, root.CFrame, record.RootSize) then
+		-- Resizing a part about its center moves its bottom face.  Preserve the
+		-- bottom face instead: otherwise standing from a floor-settled crawl
+		-- puts the tall root through the floor and the clearance check rejects
+		-- every attempt to stand.
+		local targetCFrame = root.CFrame * CFrame.new(0, (targetSize.Y - root.Size.Y) * 0.5, 0)
+		if crawling then
+			if Character.HasBlockingOverlap(character, targetCFrame, targetSize) then
 				return false
 			end
-		elseif not crawling and Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
+		elseif wasCrawling then
+			if not Character.HasOverheadClearance(character, record.RootSize, targetCFrame)
+				or Character.HasBlockingOverlap(character, targetCFrame, record.RootSize) then
+				return false
+			end
+		elseif crouching and Character.HasBlockingOverlap(character, targetCFrame, targetSize) then
 			return false
 		end
 		if crawling and record.Crouching == true then
@@ -336,6 +414,7 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 			-- Keep the root's original dimensions available for standing, but
 			-- make the dedicated low part the sole character collider.
 			root.Size = targetSize
+			root.CFrame = targetCFrame
 			root.CanCollide = false
 			root.CanTouch = false
 			for part, _ in pairs(record.Parts) do
@@ -350,9 +429,15 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 			applyCrawlMotors(record, 0, false)
 		elseif crouching then
 			restoreRecord(record)
+			if wasCrawling then
+				root.CFrame = targetCFrame
+			end
 			humanoid.HipHeight = math.max(0.8, record.HipHeight * 0.65)
 		else
 			restoreRecord(record)
+			if wasCrawling then
+				root.CFrame = targetCFrame
+			end
 		end
 		record.Crawling = crawling
 		record.Crouching = crouching

@@ -117,6 +117,66 @@ def main() -> int:
 
     replicated = service("ReplicatedStorage")
 
+    # Normalize the authored equipment, not just clones made by the server.
+    # Handles were the remaining collidable parts in the supplied templates.
+    base_part_classes = {
+        "Part", "SpawnLocation", "Seat", "VehicleSeat", "WedgePart",
+        "CornerWedgePart", "TrussPart", "MeshPart", "UnionOperation",
+    }
+
+    def descendants(node: dict):
+        for child in node.get("ch", []):
+            yield child
+            yield from descendants(child)
+
+    assets = next((child for child in replicated.get("ch", []) if child.get("n") == "Assets"), None)
+    tools = assets and next((child for child in assets.get("ch", []) if child.get("n") == "Tools"), None)
+    if tools is not None:
+        for tool in tools.get("ch", []):
+            if tool.get("c") != "Tool":
+                continue
+            tool.setdefault("p", {}).update({"RequiresHandle": True, "CanBeDropped": False})
+            for descendant in descendants(tool):
+                if descendant.get("c") in base_part_classes:
+                    descendant.setdefault("p", {}).update({
+                        "Anchored": False,
+                        "CanCollide": False,
+                        "CanTouch": False,
+                        "CanQuery": False,
+                        "Massless": True,
+                    })
+
+    # Keep the authored reticle consistent with the runtime-created fallback.
+    starter_gui = services.get("StarterGui")
+    if starter_gui is not None:
+        hud = next((node for node in descendants(starter_gui) if node.get("n") == "HorrorHUD"), None)
+        crosshair = hud and next((node for node in descendants(hud) if node.get("n") == "Crosshair"), None)
+        if crosshair is not None and crosshair.get("c") == "Frame":
+            crosshair.setdefault("p", {}).update({
+                "AnchorPoint": [0.5, 0.5],
+                "Position": [0.5, 0, 0.5, 0],
+                "Size": [0, 6, 0, 6],
+                "BackgroundColor3": [255, 255, 255],
+                "BackgroundTransparency": 0,
+                "ZIndex": 10,
+            })
+            stroke = next((node for node in crosshair.get("ch", []) if node.get("c") == "UIStroke"), None)
+            if stroke is None:
+                stroke = make("UIStroke", "UIStroke", p={
+                    "Color": [0, 0, 0],
+                    "Thickness": 2,
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "enum:ApplyStrokeMode.Border",
+                })
+                crosshair.setdefault("ch", []).append(stroke)
+            else:
+                stroke.setdefault("p", {}).update({
+                    "Color": [0, 0, 0],
+                    "Thickness": 2,
+                    "Transparency": 0,
+                    "ApplyStrokeMode": "enum:ApplyStrokeMode.Border",
+                })
+
     # Keep the original generated GameConfig, but make the reviewed movement
     # values explicit in the scene that is actually serialized into the place.
     # This avoids a runtime fallback changing while the authored module still
