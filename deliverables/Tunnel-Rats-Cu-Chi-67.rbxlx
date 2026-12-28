@@ -46793,6 +46793,7 @@ return Shared
 -- The original template has placeholder Animation assets.  A real R6 motor
 -- pose is used instead of pretending that an empty AnimationId is playable.
 local CollectionService = game:GetService("CollectionService")
+local Workspace = game:GetService("Workspace")
 
 local Character = {}
 local records: { [Instance]: any } = setmetatable({}, { __mode = "k" })
@@ -46890,24 +46891,117 @@ local function applyProneMotors(record: any)
 	rotateMotor(record, "Left Hip", math.rad(68), 0, math.rad(-8))
 end
 
+-- Return true only for a collidable world part that intersects the proposed
+-- character volume.  The floor directly underneath the root is supporting
+-- geometry, not a reason to keep nudging the avatar upward.
+function Character.HasBlockingOverlap(character: Model, queryCFrame: CFrame?, querySize: Vector3?): boolean
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return false
+	end
+	local cf = queryCFrame or root.CFrame
+	local size = querySize or root.Size
+	local ok, parts = pcall(function()
+		local params = OverlapParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { character }
+		return Workspace:GetPartBoundsInBox(cf, size, params)
+	end)
+	-- Older Studio versions and lightweight mocks may not implement box
+	-- queries.  Fail open rather than freezing movement; pose changes still
+	-- use the normal physics engine in that case.
+	if not ok or type(parts) ~= "table" then
+		return false
+	end
+	local rootBottom = cf.Position.Y - size.Y * 0.5
+	for _, part in ipairs(parts) do
+		if part:IsA("BasePart") and part.CanCollide and not part:IsDescendantOf(character) then
+			local partTop = part.CFrame.Position.Y + part.Size.Y * 0.5
+			if partTop > rootBottom + 0.08 then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Make a small, checked correction when a character is already intersecting a
+-- wall after a spawn, pose change, or teleport.  No unchecked teleport is done.
+function Character.TryDepenetrate(character: Model): boolean
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return false
+	end
+	if not Character.HasBlockingOverlap(character) then
+		return true
+	end
+	local current = root.CFrame
+	local candidates = {
+		current + Vector3.new(0, 0.25, 0),
+		current + Vector3.new(0, 0.5, 0),
+		current + Vector3.new(0, 1, 0),
+		current * CFrame.new(0, 0, 0.5),
+		current * CFrame.new(0, 0, 1),
+	}
+	for _, candidate in ipairs(candidates) do
+		if not Character.HasBlockingOverlap(character, candidate) then
+			root.CFrame = candidate
+			return true
+		end
+	end
+	return false
+end
+
+-- Set the R6 head's world orientation without moving its joint position.  The
+-- server calls this after body/pose updates; using the Neck motor keeps the
+-- head attached to the torso instead of teleporting a BasePart through physics.
+function Character.ApplyLook(character: Model, yaw: number, pitch: number): boolean
+	if yaw ~= yaw or pitch ~= pitch then
+		return false
+	end
+	local torso = character:FindFirstChild("Torso") :: BasePart?
+	local head = character:FindFirstChild("Head") :: BasePart?
+	local neck = torso and torso:FindFirstChild("Neck")
+	if not torso or not head or not neck or not neck:IsA("Motor6D") then
+		return false
+	end
+	local ok, c0 = pcall(function()
+		local desiredHead = CFrame.new(head.CFrame.Position) * CFrame.Angles(pitch, yaw, 0)
+		return torso.CFrame:Inverse() * desiredHead * neck.C1
+	end)
+	if not ok then
+		return false
+	end
+	neck.C0 = c0
+	return true
+end
+
 -- Called only by the server.  Changing collision here (rather than only on a
 -- LocalScript) makes the low crawl volume authoritative for every client.
-function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouching: boolean)
+-- Returns false when the requested volume would intersect world geometry, so
+-- the caller can retain the previous safe pose instead of getting stuck.
+function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouching: boolean): boolean
 	local record = getRecord(character)
 	if record == nil then
-		return
+		return false
 	end
 	local root = record.Root :: BasePart
 	local humanoid = record.Humanoid :: Humanoid
 	if root.Parent == nil or humanoid.Parent == nil then
-		return
+		return false
 	end
 	local changed = record.Crawling ~= crawling or record.Crouching ~= crouching
 	if changed then
+		local targetSize = crawling
+			and Vector3.new(math.max(record.RootSize.X, 1.6), 0.75, math.max(record.RootSize.Z, 3.2))
+			or record.RootSize
+		if Character.HasBlockingOverlap(character, root.CFrame, targetSize) then
+			return false
+		end
 		if crawling then
 			-- The root becomes the low collision volume while the visible R6
 			-- parts are posed separately.  Restore all original values on stand.
-			root.Size = Vector3.new(math.max(record.RootSize.X, 1.6), 0.75, math.max(record.RootSize.Z, 3.2))
+			root.Size = targetSize
 			root.CanCollide = true
 			root.CanTouch = true
 			for part, _ in pairs(record.Parts) do
@@ -46932,6 +47026,7 @@ function Character.ApplyPhysicalState(character: Model, crawling: boolean, crouc
 		-- Reapply after the default animator has had a chance to update joints.
 		applyProneMotors(record)
 	end
+	return true
 end
 
 function Character.Reset(character: Model)
@@ -49578,22 +49673,45 @@ local function prepareTool(tool: Tool): boolean
 		handle.Name = "Handle"
 		handle.Size = Vector3.new(0.5, 0.5, 0.5)
 		handle.Parent = tool
-		for _, descendant in ipairs(tool:GetDescendants()) do
-			if descendant:IsA("BasePart") and descendant ~= handle then
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = handle
-				weld.Part1 = descendant
-				weld.Parent = handle
-			end
-		end
 	end
 	tool.PrimaryPart = handle
-	handle.Anchored = false
-	handle.CanCollide = false
-	handle.Massless = true
 	for _, descendant in ipairs(tool:GetDescendants()) do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = false
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+			descendant.CanQuery = false
+			descendant.Massless = true
+		end
+	end
+	local connected: { [BasePart]: boolean } = { [handle] = true }
+	local changed = true
+	while changed do
+		changed = false
+		for _, descendant in ipairs(tool:GetDescendants()) do
+			if descendant:IsA("WeldConstraint") or descendant:IsA("Motor6D") then
+				local first = descendant.Part0
+				local second = descendant.Part1
+				if first and second and first:IsA("BasePart") and second:IsA("BasePart") then
+					if connected[first] and not connected[second] then
+						connected[second] = true
+						changed = true
+					elseif connected[second] and not connected[first] then
+						connected[first] = true
+						changed = true
+					end
+				end
+			end
+		end
+	end
+	for _, descendant in ipairs(tool:GetDescendants()) do
+		if descendant:IsA("BasePart") and descendant ~= handle and not connected[descendant] then
+			local weld = Instance.new("WeldConstraint")
+			weld.Name = "TunnelRatsWeld_" .. descendant.Name
+			weld.Part0 = handle
+			weld.Part1 = descendant
+			weld.Parent = handle
+			connected[descendant] = true
 		end
 	end
 	return true
@@ -51412,7 +51530,7 @@ return Game
 		<Item class="Configuration" referent="RBX0000000000000000000000000000122C">
 			<Properties>
 				<string name="Name">TunnelRatsRuntimeManifest</string>
-				<BinaryString name="AttributesSerialize">DAAAABEAAABBbmltYXRpb25GYWxsYmFjawI6AAAAUjYgTW90b3I2RCBwcm9uZSBwb3NlOyBlbXB0eSBBbmltYXRpb24gSURzIGFyZSBub3QgcGxheWVkLg0AAABBdWRpb0ZhbGxiYWNrAksAAABOYW1lZCB0ZW1wbGF0ZSBzb3VuZHMgaGF2ZSBlbXB0eSBJRHM7IGNsaWVudCBjYXB0aW9ucy92aXN1YWwgY3VlcyBhcmUgdXNlZC4RAAAAQXV0aG9yZWRUcmFwQ291bnQEBgAAAAsAAABFbmRpbmdDb3VudAQFAAAACQAAAExhbmd1YWdlcwIRAAAAZW4scnUsZXMsZnIsZGUscHQKAAAAU2NhcmVDb3VudAQFAAAACwAAAFNlY3RvckNvdW50BAMAAAANAAAAU291cmNlQXJjaGl2ZQIhAAAAcm9ibG94LXR1bm5lbC1ob3Jyb3ItdGVtcGxhdGUuemlwBQAAAFN0YWdlAiwAAABBdXRob3JpdGF0aXZlTW92ZW1lbnRDcmF3bENvb3BBbmRGaXZlRW5kaW5ncwkAAABUcmFwQ291bnQECAAAAA4AAABUcmFwR2VuZXJhdGlvbgIuAAAAU2l4IGF1dGhvcmVkIG1vZGVscyBwbHVzIHR3byBwcm9jZWR1cmFsIGNsb25lcwcAAABWZXJzaW9uAgUAAAAxLjMuMA==</BinaryString>
+				<BinaryString name="AttributesSerialize">DQAAABEAAABBbmltYXRpb25GYWxsYmFjawI6AAAAUjYgTW90b3I2RCBwcm9uZSBwb3NlOyBlbXB0eSBBbmltYXRpb24gSURzIGFyZSBub3QgcGxheWVkLg0AAABBdWRpb0ZhbGxiYWNrAmYAAABFbXB0eSB0ZW1wbGF0ZSBzb3VuZHMgdXNlIGNhcHRpb25zIHVubGVzcyBhIHZlcmlmaWVkIFJvYmxveCBUb29sIGVxdWlwL2FjdGl2YXRlIG92ZXJyaWRlIGlzIGF2YWlsYWJsZS4RAAAAQXV0aG9yZWRUcmFwQ291bnQEBgAAAAsAAABFbmRpbmdDb3VudAQFAAAACQAAAExhbmd1YWdlcwIRAAAAZW4scnUsZXMsZnIsZGUscHQKAAAAU2NhcmVDb3VudAQFAAAACwAAAFNlY3RvckNvdW50BAMAAAANAAAAU291cmNlQXJjaGl2ZQIhAAAAcm9ibG94LXR1bm5lbC1ob3Jyb3ItdGVtcGxhdGUuemlwBQAAAFN0YWdlAiwAAABBdXRob3JpdGF0aXZlTW92ZW1lbnRDcmF3bENvb3BBbmRGaXZlRW5kaW5ncw8AAABUb29sQXVkaW9Bc3NldHMCSgAAAE9mZmljaWFsIENyZWF0ZSBwbGF5ZXIgdG9vbHMgdHV0b3JpYWw6IEVxdWlwPTI4MjkwNjk2MDsgQWN0aXZhdGU9MTMwMTEzMzIyCQAAAFRyYXBDb3VudAQIAAAADgAAAFRyYXBHZW5lcmF0aW9uAi4AAABTaXggYXV0aG9yZWQgbW9kZWxzIHBsdXMgdHdvIHByb2NlZHVyYWwgY2xvbmVzBwAAAFZlcnNpb24CBQAAADEuMy4w</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
@@ -58781,8 +58899,8 @@ local stopFlashlight: (Player) -> ()
 
 local function prepareTool(tool: Tool): boolean
 	-- Roblox's default equip path welds a direct Handle to the right hand.
-	-- Do not disable RequiresHandle: without that contract a cloned tool can
-	-- remain at its authored world position and appear to be invisible.
+	-- Keep that contract: without it a cloned tool can remain at its authored
+	-- world position and appear to vanish as soon as it is equipped.
 	tool.RequiresHandle = true
 	tool.CanBeDropped = false
 	local handle = tool:FindFirstChild("Handle")
@@ -58796,22 +58914,57 @@ local function prepareTool(tool: Tool): boolean
 		handle.Name = "Handle"
 		handle.Size = Vector3.new(0.5, 0.5, 0.5)
 		handle.Parent = tool
-		for _, descendant in ipairs(tool:GetDescendants()) do
-			if descendant:IsA("BasePart") and descendant ~= handle then
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0 = handle
-				weld.Part1 = descendant
-				weld.Parent = handle
-			end
-		end
 	end
 	tool.PrimaryPart = handle
-	handle.Anchored = false
-	handle.CanCollide = false
-	handle.Massless = true
+
+	-- A held tool is a view model, not a physics obstacle.  In particular, the
+	-- authored Pistol/Flashlight/Map Handles were collidable even though their
+	-- decorative parts were not; that could push the avatar or knock the tool
+	-- out of its grip.  Make the whole held model non-colliding and massless.
 	for _, descendant in ipairs(tool:GetDescendants()) do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = false
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+			descendant.CanQuery = false
+			descendant.Massless = true
+		end
+	end
+
+	-- weldModel in the original builder already welds these assets.  Also
+	-- repair older/malformed clones instead of assuming that every part is
+	-- connected to the Handle.  Do not duplicate an existing handle joint.
+	local connected: { [BasePart]: boolean } = { [handle] = true }
+	-- Follow existing joints through the whole tool, not just direct Handle
+	-- welds.  This avoids adding a second constraint to an indirectly welded
+	-- decorative part, which could fight the authored transform.
+	local changed = true
+	while changed do
+		changed = false
+		for _, descendant in ipairs(tool:GetDescendants()) do
+			if descendant:IsA("WeldConstraint") or descendant:IsA("Motor6D") then
+				local first = descendant.Part0
+				local second = descendant.Part1
+				if first and second and first:IsA("BasePart") and second:IsA("BasePart") then
+					if connected[first] and not connected[second] then
+						connected[second] = true
+						changed = true
+					elseif connected[second] and not connected[first] then
+						connected[first] = true
+						changed = true
+					end
+				end
+			end
+		end
+	end
+	for _, descendant in ipairs(tool:GetDescendants()) do
+		if descendant:IsA("BasePart") and descendant ~= handle and not connected[descendant] then
+			local weld = Instance.new("WeldConstraint")
+			weld.Name = "TunnelRatsWeld_" .. descendant.Name
+			weld.Part0 = handle
+			weld.Part1 = descendant
+			weld.Parent = handle
+			connected[descendant] = true
 		end
 	end
 	return true
@@ -58830,6 +58983,12 @@ local function equipTool(player: Player, name: string, userInitiated: boolean?):
 	if not prepareTool(tool) then
 		return false
 	end
+	if character:FindFirstChild(name) == tool then
+		if userInitiated == true then
+			clearUnequipped(player, name)
+		end
+		return true
+	end
 	local flashlightUnequipped = false
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Tool") and child ~= tool and backpack then
@@ -58845,6 +59004,7 @@ local function equipTool(player: Player, name: string, userInitiated: boolean?):
 		-- Only the explicitly equipped tool leaves the manual-unequip list.
 		clearUnequipped(player, name)
 	end
+	gameEvent:FireClient(player, "ToolEquipped", name)
 	return true
 end
 
@@ -59428,6 +59588,10 @@ crouchState.OnServerEvent:Connect(function(player: Player, incoming: any)
 			and math.abs(incoming.Yaw) < 1000 then
 			input.Yaw = incoming.Yaw
 		end
+		if type(incoming.Pitch) == "number" and incoming.Pitch == incoming.Pitch
+			and math.abs(incoming.Pitch) < 10 then
+			input.Pitch = math.clamp(incoming.Pitch, -1.45, 1.45)
+		end
 	elseif type(incoming) == "boolean" then
 		input.Crawling = incoming
 		input.Crouching = false
@@ -59480,8 +59644,8 @@ equipRequest.OnServerEvent:Connect(function(player: Player, name: any)
 	local character = player.Character
 	local equipped = character and character:FindFirstChild(name)
 	if equipped and equipped:IsA("Tool") then
-		-- Pressing the same slot again is an explicit unequip, not a request
-		-- that the next gear refresh immediately reverses.
+		-- Preserve the established same-slot toggle; Q and the explicit button
+		-- remain available as separate manual unequip paths.
 		unequipTool(player, name)
 	else
 		equipTool(player, name, true)
@@ -59626,6 +59790,38 @@ requestTeamInventory.OnServerInvoke = function(player: Player): any
 	}
 end
 
+local function applyLookIntent(character: Model, input: any)
+	if type(input.Yaw) == "number" then
+		local lookPitch = type(input.Pitch) == "number" and input.Pitch or 0
+		Character.ApplyLook(character, input.Yaw, lookPitch)
+	end
+end
+
+local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number)
+	local ok, currentYaw = pcall(function()
+		return root.CFrame:ToEulerAnglesYXZ()
+	end)
+	if not ok then
+		return
+	end
+	local difference = (targetYaw - currentYaw + math.pi) % (math.pi * 2) - math.pi
+	local threshold = math.rad(configNumber("Movement", "BodyTurnThresholdDegrees", 55))
+	if math.abs(difference) < threshold then
+		return
+	end
+	-- Rotate relative to the current root, preserving its position and avoiding
+	-- the old absolute-yaw snap that could place the capsule inside a wall.
+	local maxStep = math.rad(configNumber("Movement", "BodyTurnSpeedDegrees", 180)) * deltaTime
+	local step = math.clamp(difference, -maxStep, maxStep)
+	if math.abs(step) < 0.0001 then
+		return
+	end
+	local candidate = root.CFrame * CFrame.Angles(0, step, 0)
+	if not Character.HasBlockingOverlap(character, candidate) then
+		root.CFrame = candidate
+	end
+end
+
 local function updateMovement(player: Player, deltaTime: number)
 	local character = player.Character
 	local humanoid = humanoidOf(player)
@@ -59652,11 +59848,14 @@ local function updateMovement(player: Player, deltaTime: number)
 		setAttribute(player, "TunnelRatsForcedCrawl", false)
 		setAttribute(player, "TunnelRatsSprinting", false)
 		setAttribute(player, "TunnelRatsMoveState", "Stand")
+		applyLookIntent(character, input)
 		return
 	end
 	local forcedCrawl = Character.GetCrawlZone(root) ~= nil
 	local crawling = forcedCrawl or input.Crawling == true
 	local crouching = input.Crouching == true and not crawling
+	local previousCrawling = state.Crawling == true
+	local previousCrouching = state.Crouching == true
 	local moving = input.Moving == true
 	local staminaMax = configNumber("Movement", "StaminaMax", 100)
 	local sprinting = input.Sprinting == true and moving and not crawling and not crouching and state.Stamina > 0
@@ -59668,19 +59867,30 @@ local function updateMovement(player: Player, deltaTime: number)
 	else
 		state.Stamina = math.min(staminaMax, state.Stamina + configNumber("Movement", "StaminaRegenPerSecond", 12) * deltaTime)
 	end
-	state.Crawling = crawling
-	state.Crouching = crouching
-	state.Sprinting = sprinting
-	if type(input.Yaw) == "number" and (moving or crawling) then
-		if state.ViewYaw == nil or math.abs(input.Yaw - state.ViewYaw) > 0.001 then
-			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, input.Yaw, 0)
-			state.ViewYaw = input.Yaw
-		end
+	if type(input.Yaw) == "number" then
+		turnBodyToward(character, root, input.Yaw, deltaTime)
+	end
+	if os.clock() - (state.LastDepenetrationCheck or 0) >= 0.5 then
+		state.LastDepenetrationCheck = os.clock()
+		Character.TryDepenetrate(character)
 	end
 
 	-- Environment is sampled at the head.  Swimming changes movement even
 	-- while the server is enforcing the low crawl collision volume.
 	local underwater, airPocket, water = Character.GetEnvironment(root)
+	if not Character.ApplyPhysicalState(character, crawling, crouching) then
+		-- Keep the last safe pose when a low ceiling or wall makes the requested
+		-- volume invalid.  The next input can retry after the player moves.
+		crawling = previousCrawling
+		crouching = previousCrouching
+	end
+	if crawling then
+		crouching = false
+	end
+	sprinting = input.Sprinting == true and moving and not crawling and not crouching and state.Stamina > 0
+	state.Crawling = crawling
+	state.Crouching = crouching
+	state.Sprinting = sprinting
 	humanoid.WalkSpeed = underwater and configNumber("Movement", "SwimSpeed", 8)
 		or crawling and configNumber("Movement", "CrawlSpeed", 5)
 		or crouching and 6
@@ -59690,7 +59900,7 @@ local function updateMovement(player: Player, deltaTime: number)
 	humanoid.JumpHeight = (crawling or underwater) and 0 or 7.2
 	humanoid.AutoJumpEnabled = false
 	humanoid.CameraOffset = Vector3.new(0, crawling and configNumber("Movement", "CrawlCameraOffsetY", -2.2) or crouching and -0.6 or 0, 0)
-	Character.ApplyPhysicalState(character, crawling, crouching)
+	applyLookIntent(character, input)
 	setAttribute(player, "TunnelRatsCrawling", crawling)
 	setAttribute(player, "TunnelRatsCrouching", crouching)
 	setAttribute(player, "TunnelRatsForcedCrawl", forcedCrawl)
@@ -59855,7 +60065,6 @@ end
 
 broadcastLobby()
 print("[TunnelRats] Server settings/lobby/runtime initialized; DataStore=", dataStore ~= nil)
-
 ]]></ProtectedString>
 				<BinaryString name="AttributesSerialize">AQAAABEAAABUdW5uZWxSYXRzUnVudGltZQMB</BinaryString>
 				<BinaryString name="Tags"></BinaryString>
@@ -59943,10 +60152,28 @@ local soundsByName: { [string]: Sound } = {}
 -- A record is required even for non-positional sounds: assigning nil as the
 -- table value would otherwise make stopAllSounds forget the clone.
 local activeSounds: { [Sound]: { Anchor: BasePart? } } = {}
+-- The supplied template deliberately contains empty SoundId placeholders.
+-- These two IDs are published in Roblox's official Create player tools
+-- tutorial (Equip and Activate).  They are used only when a matching placeholder
+-- is empty; authored, non-empty SoundIds always take precedence.
+local soundAssetOverrides: { [string]: string } = {
+	Pistol_Fire = "rbxassetid://130113322",
+	VC_RifleShot = "rbxassetid://130113322",
+	Pistol_EmptyClick = "rbxassetid://282906960",
+	Flashlight_Click = "rbxassetid://282906960",
+	Flashlight_Flicker = "rbxassetid://282906960",
+	Chalk_Draw = "rbxassetid://130113322",
+	Item_Pickup = "rbxassetid://282906960",
+	Map_Unfold = "rbxassetid://282906960",
+	Map_Fold = "rbxassetid://282906960",
+	Hatch_Open = "rbxassetid://130113322",
+}
 local lastMovementPush = 0
 local lastInteractionPush = 0
 local lastFlashlightValue: boolean? = nil
 local stoppedAnimationTracks: { AnimationTrack } = {}
+local poseFallbackCharacter: Model? = nil
+local poseFallbackActive: boolean? = nil
 local hurtUntil = 0
 local hitConfirmedUntil = 0
 local assetFallbackShown = false
@@ -60188,7 +60415,7 @@ local function sendMovement(force: boolean?)
 		return
 	end
 	local now = os.clock()
-	if not force and now - lastMovementPush < 0.1 then
+	if not force and now - lastMovementPush < 0.05 then
 		return
 	end
 	lastMovementPush = now
@@ -60200,13 +60427,22 @@ local function sendMovement(force: boolean?)
 		Crouching = crouchIntent and not crawlIntent,
 		Sprinting = sprintIntent and moving,
 		Moving = moving,
-		-- The server, not the LocalScript, applies this yaw to the character.
+		-- The server applies look to the Neck motor and large body turns to the
+		-- root.  Sending pitch as well keeps the visible head aligned with camera.
 		Yaw = yaw,
+		Pitch = pitch,
 	})
 end
 
 local function setPoseFallback(active: boolean)
 	local character = player.Character
+	-- syncRuntimeState runs every Heartbeat.  Do not stop/restart animation
+	-- tracks or rewrite the character attribute when the pose has not changed.
+	if character == poseFallbackCharacter and active == poseFallbackActive then
+		return
+	end
+	poseFallbackCharacter = character
+	poseFallbackActive = active
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
 	if active then
@@ -60305,6 +60541,8 @@ local function setupCharacter(character: Model)
 	crouchIntent = false
 	sprintIntent = false
 	stoppedAnimationTracks = {}
+	poseFallbackCharacter = nil
+	poseFallbackActive = nil
 	lastFlashlightValue = nil
 	scareUntil = 0
 	scareCameraUntil = 0
@@ -60367,10 +60605,38 @@ local function toggleFlashlight()
 	flashlightOn = not flashlightOn and battery > 0
 	setFlashlightLight(flashlightOn)
 	toggleFlashlightRemote:FireServer(flashlightOn)
+	playSound("Flashlight_Click", nil)
 end
 
 local function hud(): Instance?
 	return playerGui():FindFirstChild("HorrorHUD")
+end
+
+local function ensureCenterReticle(): Frame?
+	local interface = hud()
+	if not interface then
+		return nil
+	end
+	local crosshair = interface:FindFirstChild("Crosshair", true)
+	if not crosshair then
+		crosshair = Instance.new("Frame")
+		crosshair.Name = "Crosshair"
+		crosshair.Parent = interface
+	end
+	if not crosshair:IsA("Frame") then
+		return nil
+	end
+	-- Anchor and position both refer to the exact screen center.  This also
+	-- repairs an authored offset instead of relying on a default GUI layout.
+	crosshair.AnchorPoint = Vector2.new(0.5, 0.5)
+	crosshair.Position = UDim2.fromScale(0.5, 0.5)
+	crosshair.Size = UDim2.new(0, 6, 0, 6)
+	crosshair.BackgroundTransparency = 0
+	crosshair.BorderSizePixel = 0
+	crosshair.Active = false
+	crosshair.ZIndex = 100
+	crosshair:SetAttribute("TunnelRatsDynamic", true)
+	return crosshair :: Frame
 end
 
 local function ensureUnequipButton(): TextButton?
@@ -60505,20 +60771,70 @@ local function cacheSounds()
 	end
 end
 
+local function createOverrideSound(name: string, assetId: string): Sound
+	local group: SoundGroup? = nil
+	local candidate = SoundService:FindFirstChild("SFX")
+	if candidate and candidate:IsA("SoundGroup") then
+		group = candidate :: SoundGroup
+	end
+	local template = Instance.new("Sound")
+	template.Name = name
+	template.SoundId = assetId
+	template.Looped = false
+	template.Volume = 0.7
+	if group then
+		template.SoundGroup = group
+	end
+	template.Parent = group or SoundService
+	soundsByName[name] = template
+	return template
+end
+
+local function showAudioFallback()
+	if not assetFallbackShown and ui then
+		assetFallbackShown = true
+		ui.ShowSubtitle(Shared.Translate("audioFallback", settings.Language))
+	end
+end
+
 playSound = function(name: string, position: Vector3?): boolean
-	cacheSounds()
+	-- Most effects reuse the initial cache.  Rescan only when a new name is
+	-- requested, rather than walking every SoundService descendant per effect.
 	local template = soundsByName[name]
-	-- The supplied template contains named Sound nodes with empty SoundId
-	-- values.  Never pretend those placeholders produced audio: show a visible
-	-- caption fallback once and return false so callers can use visual cues.
-	if not template or tostring(template.SoundId) == "" then
-		if not assetFallbackShown and ui then
-			assetFallbackShown = true
-			ui.ShowSubtitle(Shared.Translate("audioFallback", settings.Language))
-		end
+	if template and template.Parent == nil then
+		soundsByName[name] = nil
+		template = nil
+	end
+	if not template then
+		cacheSounds()
+		template = soundsByName[name]
+	end
+	local override = soundAssetOverrides[name]
+	if not template and override then
+		template = createOverrideSound(name, override)
+	end
+	-- Never pretend an empty placeholder produced audio.  A verified override
+	-- is applied to the clone below; all other missing assets keep the visible
+	-- caption fallback and return false for callers that use visual cues.
+	if not template or (tostring(template.SoundId or "") == "" and not override) then
+		showAudioFallback()
 		return false
 	end
-	local clone = template:Clone() :: Sound
+	local cloneOk, cloned = pcall(function()
+		return template:Clone()
+	end)
+	if not cloneOk or not cloned then
+		showAudioFallback()
+		return false
+	end
+	local clone = cloned :: Sound
+	if tostring(clone.SoundId or "") == "" and override then
+		clone.SoundId = override
+	end
+	if tostring(clone.SoundId or "") == "" then
+		showAudioFallback()
+		return false
+	end
 	local anchor: BasePart? = nil
 	local parent: Instance = SoundService
 	if position then
@@ -60537,8 +60853,9 @@ playSound = function(name: string, position: Vector3?): boolean
 	clone.Parent = parent
 	clone.RollOffMaxDistance = 90
 	local group = clone.SoundGroup
-	baseSoundVolumes[clone] = clone.Volume
-	clone.Volume = clone.Volume * categoryVolume(group and group.Name or "SFX")
+	local volume = tonumber(clone.Volume) or 1
+	baseSoundVolumes[clone] = volume
+	clone.Volume = volume * categoryVolume(group and group.Name or "SFX")
 	if group == nil then
 		clone.Volume *= settings.MasterVolume
 	end
@@ -60553,8 +60870,17 @@ playSound = function(name: string, position: Vector3?): boolean
 		end
 	end
 	activeSounds[clone] = { Anchor = anchor }
-	clone.Ended:Connect(cleanup)
-	clone.Playing = true
+	if clone.Ended then
+		clone.Ended:Connect(cleanup)
+	end
+	local playOk = pcall(function()
+		clone.Playing = true
+	end)
+	if not playOk then
+		cleanup()
+		showAudioFallback()
+		return false
+	end
 	if not clone.Looped then
 		task.delay(30, cleanup)
 	end
@@ -60890,6 +61216,11 @@ local function updateCamera(_deltaTime: number)
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = settings.FieldOfView
+	-- Predict only the local Neck pose for smooth rendering.  The server still
+	-- owns the replicated look intent and every root/body rotation.
+	if character and os.clock() >= scareCameraUntil and type(Character.ApplyLook) == "function" then
+		Character.ApplyLook(character, yaw, pitch)
+	end
 	if os.clock() < scareCameraUntil and scareCameraAnchor and scareCameraTarget
 		and scareCameraAnchor.Parent and scareCameraTarget.Parent then
 		local scareFrame = CFrame.lookAt(scareCameraAnchor.Position, scareCameraTarget.Position)
@@ -60898,21 +61229,16 @@ local function updateCamera(_deltaTime: number)
 		return
 	end
 	local lookRotation = CFrame.Angles(pitch, yaw, 0)
-	-- Move the eye out of the head along the viewing direction.  In particular,
-	-- do not use Head.Position + 0.15: that point is inside the head/hair mesh.
-	-- Snapping this first-person eye also prevents interpolation from dragging
-	-- the camera back through the avatar while the player turns.
-	local flatLook = CFrame.Angles(0, yaw, 0).LookVector
+	-- The camera and the server-driven Neck use the same yaw/pitch.  Keep the
+	-- eye at the head instead of pushing it through the face along LookVector;
+	-- the local head/hair hiding prevents the near plane from showing the avatar.
 	local desiredEye: Vector3
 	if head then
-		local eyeHeight = crawling and 0.2 or crouching and 0.35 or 0.45
-		-- Start beyond the authored head bounds, not at its center.  The
-		-- local head/hair hiding above is a second safeguard for accessories.
-		local headForward = head.Size.Z * 0.5 + (crawling and 0.2 or 0.3)
-		desiredEye = head.Position + Vector3.new(0, eyeHeight, 0) + flatLook * headForward
+		local eyeHeight = crawling and 0.1 or crouching and 0.2 or 0.25
+		desiredEye = head.Position + Vector3.new(0, eyeHeight, 0)
 	else
 		local eyeHeight = crawling and 0.65 or crouching and 1.15 or 1.65
-		desiredEye = root.Position + Vector3.new(0, eyeHeight, 0) + flatLook * 0.35
+		desiredEye = root.Position + Vector3.new(0, eyeHeight, 0)
 	end
 	cameraEye = desiredEye
 	local shake = os.clock() < scareUntil and settings.CameraShake * 0.06 or 0
@@ -61106,17 +61432,15 @@ local function updateHUD(deltaTime: number)
 		unequipButton.Visible = Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
 			and not blockingGameplayInput()
 	end
-	local crosshair = interface:FindFirstChild("Crosshair", true)
+	local crosshair = ensureCenterReticle()
 	if crosshair then
 		-- The dot marks the FPS aim direction even when the player has put
 		-- the pistol away; it is not a weapon-ammo indicator.
 		crosshair.Visible = settings.Crosshair
 			and Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
 			and not blockingGameplayInput()
-		if crosshair:IsA("Frame") then
-			local hit = os.clock() < hitConfirmedUntil
-			crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or Color3.fromRGB(216, 198, 152)
-		end
+		local hit = os.clock() < hitConfirmedUntil
+		crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or Color3.fromRGB(216, 198, 152)
 	end
 	local hints = interface:FindFirstChild("KeyHints", true)
 	if hints then
@@ -61472,11 +61796,13 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 		if ui then
 			ui.ShowSubtitle("+" .. tostring(payload[1] or 0) .. " HP")
 		end
-	elseif event == "FlashlightChanged" then
-		flashlightOn = payload[1] == true
-		battery = tonumber(payload[2]) or battery
-		setFlashlightLight(flashlightOn)
-		elseif event == "WallMarkPlaced" then
+		elseif event == "FlashlightChanged" then
+			flashlightOn = payload[1] == true
+			battery = tonumber(payload[2]) or battery
+			setFlashlightLight(flashlightOn)
+		elseif event == "ToolEquipped" then
+			playSound("Item_Pickup", nil)
+			elseif event == "WallMarkPlaced" then
 			if payload[1] ~= player.UserId then
 				playSound("Chalk_Draw", nil)
 			end
@@ -61517,8 +61843,20 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 		if ui then
 			ui.ShowSubtitle(payload[1] or "")
 		end
-	elseif event == "Interacted" then
-		if payload[1] == "takeMap" then
+		elseif event == "Interacted" then
+			local interactionSound = ({
+				openHatch = "Hatch_Open",
+				takeMap = "Item_Pickup",
+				takeDocuments = "Item_Pickup",
+				takeC4 = "Item_Pickup",
+				takeAmmo = "Item_Pickup",
+				takeBattery = "Item_Pickup",
+				takeMedkit = "Item_Pickup",
+			})[payload[1]]
+			if interactionSound then
+				playSound(interactionSound, nil)
+			end
+			if payload[1] == "takeMap" then
 			ui.ShowMessage("mapFound")
 		elseif payload[1] == "takeDocuments" then
 			ui.ShowMessage("documentsFound")
@@ -61557,6 +61895,7 @@ ui = ClientUI.Create({
 	end,
 })
 ensureUnequipButton()
+ensureCenterReticle()
 
 local ok, initialSettings, hasSaved = pcall(function()
 	return settingsGet:InvokeServer()
